@@ -367,7 +367,9 @@ public static class ConstructorDeLineasDeInventario
                     if (l.Difference > 0m)
                     {
                         d.Agregar(arqueo.Operation, R.MedioDePago, true, l.Difference, medio, [], dim: l.PaymentMeansCode);
-                        d.Agregar(arqueo.Operation, R.Sobrante, false, l.Difference, medio with { PaymentMeansCode = null, ReasonCode = nameof(CashDifferenceTreatment.Surplus) }, [], dim: l.PaymentMeansCode);
+                        // 2026-11-28: el sobrante lleva al cajero como tercero (la cuenta puede ser por pagar al cajero).
+                        d.Agregar(arqueo.Operation, R.Sobrante, false, l.Difference, medio with { PaymentMeansCode = null, ReasonCode = nameof(CashDifferenceTreatment.Surplus) }, [],
+                            tercero: arqueo.Cashier.PersonPublicId, dim: l.PaymentMeansCode);
                     }
                     else if (l.Difference < 0m)
                     {
