@@ -59,7 +59,4 @@ public record PersonDto
     public bool IsCustomer { get; init; }
     public bool IsSupplier { get; init; }
     public bool ReceivesInvoice { get; init; }
-
-    /// <summary>Feature 029 (FR-010): la versión leída, para que una ficha de rol no pise el cambio de otro.</summary>
-    public string? Version { get; init; }
 }

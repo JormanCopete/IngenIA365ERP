@@ -32,4 +32,4 @@ Los demás, los de siempre (`Person.TaxIdDuplicate`, `Person.TaxIdDeleted`, `Per
 
 ## Campo nuevo en lecturas
 
-`version` (texto) en `GET /api/core/people/{id}`, `/api/core/associates/{id}`, `/api/payroll/employees/{id}` y la fila de vendedor.
+`version` (texto) en `GET /api/core/people/{id}` (`PersonEditDto`), `/api/core/associates/{id}`, `/api/payroll/employees/{id}` y la fila de vendedor.

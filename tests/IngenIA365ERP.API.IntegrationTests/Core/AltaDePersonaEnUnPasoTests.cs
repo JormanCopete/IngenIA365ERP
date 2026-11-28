@@ -323,7 +323,8 @@ public class AltaDePersonaEnUnPasoTests(CentralIdentityApiFixture fx)
         edicion.StatusCode.Should().Be(HttpStatusCode.NoContent, await edicion.Content.ReadAsStringAsync());
         (await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}")).GetProperty("secondLastName").GetString().Should().Be("Correa");
         (await GetAsync(http, ctx.TokenAdmin, $"/api/core/associates/{asociadoId}")).GetProperty("contributionRate").GetDecimal().Should().Be(8m);
-        (await EsperarEventoAsync(http, ctx.TokenAdmin, "UpdateAssociateWithPerson", "Correa"))
+        // AuditBehavior parte el nombre: «UpdateAssociateWithPersonCommand» → acción Update, entidad AssociateWithPerson.
+        (await EsperarEventoAsync(http, ctx.TokenAdmin, "Update", "AssociateWithPerson", "Correa"))
             .Should().BeTrue("el guardado es UNA operación de auditoría con los cambios de los dos");
 
         // La versión que se leyó antes ya no vale: 409, sin pisar.
@@ -364,7 +365,7 @@ public class AltaDePersonaEnUnPasoTests(CentralIdentityApiFixture fx)
             employeeVersion = ficha.GetProperty("version").GetString(),
         });
         editarEmpleado.StatusCode.Should().Be(HttpStatusCode.NoContent, await editarEmpleado.Content.ReadAsStringAsync());
-        (await GetAsync(http, ctx.TokenAdmin, $"/api/payroll/employees/{empleadoId}")).GetProperty("baseSalary").GetDecimal().Should().Be(2_800_000m);
+        (await GetAsync(http, ctx.TokenAdmin, $"/api/payroll/employees/{empleadoId}")).GetProperty("salary").GetDecimal().Should().Be(2_800_000m);
         var conRoles = await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}");
         conRoles.GetProperty("isAssociate").GetBoolean().Should().BeTrue();
         conRoles.GetProperty("isEmployee").GetBoolean().Should().BeTrue();
@@ -419,12 +420,15 @@ public class AltaDePersonaEnUnPasoTests(CentralIdentityApiFixture fx)
     }
 
     /// <summary>La auditoría se vacía a Mongo cada pocos segundos; se pregunta hasta que llegue o venza el plazo.</summary>
-    private static async Task<bool> EsperarEventoAsync(HttpClient http, string token, string accion, string texto)
+    private static Task<bool> EsperarEventoAsync(HttpClient http, string token, string accion, string texto) =>
+        EsperarEventoAsync(http, token, accion, null, texto);
+
+    private static async Task<bool> EsperarEventoAsync(HttpClient http, string token, string accion, string? entidad, string texto)
     {
         var limite = DateTime.UtcNow.AddSeconds(20);
         do
         {
-            if (await HayEventoAsync(http, token, accion, null, texto)) return true;
+            if (await HayEventoAsync(http, token, accion, entidad, texto)) return true;
             await Task.Delay(500);
         } while (DateTime.UtcNow < limite);
         return false;
