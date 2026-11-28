@@ -196,7 +196,10 @@ public sealed record ProblemaConecta(
     string? DianMessage,
     string? RuleId,
     IReadOnlyList<string>? RuleIds,
-    IReadOnlyList<string>? Errors,
+    // «errors» llega como lista de textos (los problemas propios de Conecta) o como objeto campo → mensajes (el 400 de validación del
+    // modelo de ASP.NET). Se lee sin tipo: con la lista tipada, un 400 de validación dejaba ilegible todo el problema y el ERP sólo
+    // decía «HTTP 400» (prueba T052, 2026-11-28). Lo legible lo da Errores.
+    JsonElement? Errors,
     string? Provider,
     string? Prefix,
     string? TraceId,
@@ -222,6 +225,44 @@ public sealed record ProblemaConecta(
         Type?.TrimEnd('/').EndsWith("/" + sufijo, StringComparison.OrdinalIgnoreCase) == true
         || string.Equals(Type, sufijo, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>El texto para la pantalla: el detalle, o el título.</summary>
-    public string Texto => !string.IsNullOrWhiteSpace(Detail) ? Detail! : Title ?? "Conecta respondió un error sin detalle.";
+    /// <summary>
+    /// Los errores como textos: cada elemento de una lista, o «campo: mensaje» por cada mensaje de un objeto de validación. Lo que no es
+    /// texto se omite.
+    /// </summary>
+    public IReadOnlyList<string> Errores
+    {
+        get
+        {
+            if (Errors is not { } e) return [];
+            var textos = new List<string>();
+            if (e.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var x in e.EnumerateArray())
+                    if (x.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(x.GetString())) textos.Add(x.GetString()!);
+            }
+            else if (e.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var campo in e.EnumerateObject())
+                {
+                    var mensajes = campo.Value.ValueKind == JsonValueKind.Array ? campo.Value.EnumerateArray().ToList() : [campo.Value];
+                    foreach (var m in mensajes)
+                        if (m.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(m.GetString()))
+                            textos.Add(string.IsNullOrWhiteSpace(campo.Name) ? m.GetString()! : $"{campo.Name}: {m.GetString()}");
+                }
+            }
+            return textos;
+        }
+    }
+
+    /// <summary>El texto para la pantalla: el detalle, el título con los errores de validación, o el título.</summary>
+    public string Texto
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(Detail)) return Detail!;
+            var errores = Errores;
+            var titulo = Title ?? "Conecta respondió un error sin detalle.";
+            return errores.Count == 0 ? titulo : $"{titulo} {string.Join(" · ", errores)}";
+        }
+    }
 }
