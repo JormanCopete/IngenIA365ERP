@@ -97,7 +97,8 @@ public static class TraductorDeResultadosConecta
             409 when Contiene(problema, "numeración") || problema?.Prefix is not null => Con(ChannelOutcome.ChannelUnavailable, Rechazo(ReglaNumeracion, texto,
                 $"La numeración {(problema?.Prefix ?? string.Empty)} no está vigente o se agotó en Conecta.")),
             409 => Con(ChannelOutcome.ChannelUnavailable, Rechazo(ReglaCanal, texto, "El canal de emisión de la cooperativa en Conecta no está listo.")),
-            400 or 413 => Con(ChannelOutcome.InvalidData, Rechazo(ReglaValidacion, texto, "Conecta no pudo leer el documento: avise a soporte.")),
+            400 or 413 => Con(ChannelOutcome.InvalidData, Rechazo(ReglaValidacion, texto,
+                problema is null ? "Conecta no pudo leer el documento: avise a soporte." : $"Conecta no pudo leer el documento ({texto}): avise a soporte.")),
             422 => Con(ChannelOutcome.InvalidData, Validacion(problema, texto)),
             429 => Con(ChannelOutcome.ChannelUnavailable, Rechazo(ReglaLimite, texto, "Conecta pidió esperar (límite de peticiones); se reintenta.")),
             >= 500 => Con(ChannelOutcome.InProcess, new MensajeDelCanal(ReglaServidor, TipoDeMensajeDelCanal.Notificacion, texto,
@@ -194,7 +195,7 @@ public static class TraductorDeResultadosConecta
         var mensajes = new List<MensajeDelCanal>();
         foreach (var regla in problema?.RuleIds ?? [])
             mensajes.Add(Rechazo(regla, texto, $"Conecta no aceptó el documento por la regla {regla}: {texto}"));
-        foreach (var error in problema?.Errors ?? [])
+        foreach (var error in problema?.Errores ?? [])
             mensajes.Add(Rechazo(ReglaValidacion, error, error));
         if (problema?.RuleId is { Length: > 0 } una && mensajes.Count == 0)
             mensajes.Add(Rechazo(una, texto, texto));

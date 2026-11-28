@@ -369,6 +369,31 @@ public class ConstructorDelCanonicoTests
     }
 
     [Fact]
+    public void En_v2_el_comprador_sin_municipio_lleva_la_direccion_completa_del_emisor()
+    {
+        // Prueba T052 (2026-11-28): Conecta rechazó con 400 al consumidor final por ciudad, departamento y dirección vacíos.
+        var sinMunicipio = Foto() with { MunicipalityDaneCode = null, Address = null, CityName = null, DepartmentName = null };
+        var contexto = ContextoConecta() with { MunicipioDelEmisor = ("CALI", "VALLE DEL CAUCA") };
+
+        var c = Construir(Factura() with { Contrapartes = [sinMunicipio] }, contexto);
+
+        c.Documento.Issuer.Address.Should().Be(new DireccionCanonica("CRA 1 # 2-3", "76001", "CO", "CALI", "76", "VALLE DEL CAUCA"));
+        c.Documento.Counterparty.Address.Should().Be(c.Documento.Issuer.Address);
+        Construir(Factura() with { Contrapartes = [sinMunicipio] }, contexto).Json.Should().Be(c.Json, "determinista");
+    }
+
+    [Fact]
+    public void En_v1_el_comprador_sin_municipio_no_cambia()
+    {
+        var sinMunicipio = Foto() with { MunicipalityDaneCode = null, Address = null };
+
+        var c = Construir(Factura() with { Contrapartes = [sinMunicipio] });
+
+        c.Documento.Counterparty.Address.CityDaneCode.Should().BeNull();
+        c.Json.Should().NotContain("cityName");
+    }
+
+    [Fact]
     public void Una_persona_juridica_no_lleva_nombres_ni_apellidos_ni_en_v2()
     {
         var juridica = FotoConNombres() with { OrganizationType = "1", IdTypeCode = "31", TaxId = "900123456", CheckDigit = "8", LegalName = "COOP S.A." };
