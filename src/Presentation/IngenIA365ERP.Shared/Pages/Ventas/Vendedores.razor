@@ -91,6 +91,10 @@
                 else
                 {
                     <AvisoDePersonaEnFicha Persona="@_persona" Rol="RolDeFicha.Vendedor" />
+                    @if (!_persona.Nueva)
+                    {
+                        <PermissionGate Required="Core.People.Update" Fallback="@AvisoDePersonaEnFicha.SinPermiso(RolDeFicha.Vendedor)" />
+                    }
                     <SfTab @bind-SelectedItem="_pestana">
                         <TabItems>
                             <TabItem>
@@ -210,7 +214,7 @@
     protected override async Task OnInitializedAsync()
     {
         _puedeCrearPersona = await Permisos.TieneAsync("Core.People.Create");
-        _puedeEditarPersona = await Permisos.TieneAsync(PersonaEnFicha.PermisoDeEditar);
+        _puedeEditarPersona = await Permisos.TieneAsync("Core.People.Update");
         await CargarAsync();
     }
 

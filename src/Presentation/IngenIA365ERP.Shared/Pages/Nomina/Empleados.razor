@@ -103,6 +103,10 @@
         <Content>
             <IndicadorDeCarga Cargando="@(_guardado.Activa || _cargaDialogo.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
             <AvisoDePersonaEnFicha Persona="@_persona" Rol="RolDeFicha.Empleado" />
+            @if (!_persona.Nueva)
+            {
+                <PermissionGate Required="Core.People.Update" Fallback="@AvisoDePersonaEnFicha.SinPermiso(RolDeFicha.Empleado)" />
+            }
             <SfTab @bind-SelectedItem="_pestana">
                 <TabItems>
                     <TabItem>
@@ -398,7 +402,7 @@
     private async Task CalcularPermisosAsync()
     {
         _puedeCrearPersona = await Permisos.TieneAsync("Core.People.Create");
-        _puedeEditarPersona = await Permisos.TieneAsync(PersonaEnFicha.PermisoDeEditar);
+        _puedeEditarPersona = await Permisos.TieneAsync("Core.People.Update");
     }
 
     private async Task LoadLookups()

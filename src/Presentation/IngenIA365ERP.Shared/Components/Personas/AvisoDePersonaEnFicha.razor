@@ -1,20 +1,16 @@
 @using IngenIA365ERP.Shared.Models.Personas
 
 @*
-    Feature 029: lo que una ficha de rol (Asociados, Empleados, Vendedores) dice sobre la persona que contiene. Sin el permiso de editarla,
-    por qué no se puede digitar (FR-005); con otros roles, que corregirla los afecta también (FR-011). Con persona nueva no dice nada.
+    Feature 029: lo que una ficha de rol (Asociados, Empleados, Vendedores) dice sobre la persona que contiene: si tiene otros roles, que
+    corregirla los afecta también (FR-011). El aviso sin permiso (FR-005) lo pone cada página con
+    <PermissionGate Required="Core.People.Update" Fallback="@AvisoDePersonaEnFicha.SinPermiso(…)" />, en la página y no aquí, porque el mapa
+    del menú sólo lee los PermissionGate de las páginas y así sigue sabiendo que la pantalla usa ese permiso.
 *@
 
-@if (Persona is not null && !Persona.Nueva)
+@if (Persona is not null && !Persona.Nueva && Persona.Editable)
 {
-    @if (Persona.SoloLecturaPorPermiso)
-    {
-        <div class="aviso aviso-info" role="note">
-            No tienes permiso para editar los datos de la persona; los cambios del @NombreDelRol sí se guardan.
-        </div>
-    }
     var otros = Persona.OtrosRoles(Rol);
-    @if (otros.Count > 0 && Persona.Editable)
+    @if (otros.Count > 0)
     {
         <div class="aviso aviso-info" role="note">
             Esta persona también es @Unir(otros). Lo que corrijas de sus datos personales se verá en todos sus roles.
@@ -27,7 +23,12 @@
 
     [Parameter, EditorRequired] public RolDeFicha Rol { get; set; }
 
-    private string NombreDelRol => Rol switch
+    /// <summary>El aviso de quien no puede editar la persona: el rol sí se guarda.</summary>
+    public static RenderFragment SinPermiso(RolDeFicha rol) => @<div class="aviso aviso-info" role="note">
+        No tienes permiso para editar los datos de la persona; los cambios del @NombreDelRol(rol) sí se guardan.
+    </div>;
+
+    private static string NombreDelRol(RolDeFicha rol) => rol switch
     {
         RolDeFicha.Asociado => "asociado",
         RolDeFicha.Empleado => "empleado",
