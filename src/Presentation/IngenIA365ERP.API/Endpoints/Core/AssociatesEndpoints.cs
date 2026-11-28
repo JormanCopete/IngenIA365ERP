@@ -3,6 +3,7 @@ using IngenIA365ERP.API.Endpoints.Common;
 using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.Application.Core.Associates.Commands.RegisterAssociate;
 using IngenIA365ERP.Application.Core.Associates.Commands.RegisterAssociateWithPerson;
+using IngenIA365ERP.Application.Core.Associates.Commands.SaveAssociateWithPerson;
 using IngenIA365ERP.Application.Core.Associates.Commands.UpdateAssociate;
 using IngenIA365ERP.Application.Core.Associates.Imports;
 using IngenIA365ERP.Application.Core.Associates.Queries;
@@ -67,6 +68,29 @@ public class AssociatesEndpoints : ICarterModule
             var result = await sender.Send(command);
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).WithName("UpdateAssociate").RequirePermission("Core.Associates.Update");
+
+        // Feature 029 (HU1, HU4): la ficha guarda la afiliación y, si vino, la corrección de la persona en un paso. La ruta exige el
+        // permiso del rol; el de la persona (Core.People.Update) lo comprueba el handler sólo si hay corrección.
+        group.MapPut("/{id:guid}/with-person", async (Guid id, UpdateAssociateWithPersonCommand command, ISender sender) =>
+        {
+            command = command with
+            {
+                AssociatePublicId = id,
+                Associate = command.Associate is null ? null! : command.Associate with { PublicId = id },
+            };
+            var result = await sender.Send(command);
+            return result.IsSuccess ? (object)Results.NoContent() : result;
+        }).WithName("UpdateAssociateWithPerson")
+          .AddEndpointFilter<ErrorEnvelopeFilter>()
+          .RequirePermission("Core.Associates.Update");
+
+        group.MapPost("/for-person", async (RegisterAssociateForPersonCommand command, ISender sender) =>
+        {
+            var result = await sender.Send(command);
+            return result.IsSuccess ? (object)Results.Created($"/api/core/associates/{result.Value}", result.Value) : result;
+        }).WithName("RegisterAssociateForPerson")
+          .AddEndpointFilter<ErrorEnvelopeFilter>()
+          .RequirePermission("Core.Associates.Create");
 
         // Feature 016 (US3): GET /api/core/associates/template.xlsx y POST /api/core/associates/import?mode=review|apply, con la
         // mecánica común de plantillas (Core.Associates.View para descargar, Core.Associates.Create para importar; actualizar un

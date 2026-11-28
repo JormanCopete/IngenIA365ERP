@@ -270,6 +270,13 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   De paso: `PAY_Employees.TerminationCause` era el `varchar(4)` del código SOLIDO y la pantalla lo
   pedía como texto libre (500 con cualquier motivo real); pasó a 120 con validador
   (`MotivoDeRetiroComoTexto`).
+  **Feature 029 (2026-11-28, rama `029-ficha-persona-con-rol`, sin merge)**: Asociados, Empleados y Vendedores corrigen la persona
+  **en la misma ficha** (con `Core.People.Update`; sin él, campos bloqueados con aviso) y guardan persona y rol en **un paso**
+  (`PUT …/{id}/with-person`, `POST …/for-person`: un comando que llama al manejador del rol directo dentro de `EdicionConPersona`, un
+  `SaveChangesAsync`, un evento). Las reglas de editar persona viven en `EdicionDePersona` (las usa también `UpdatePersonCommand`), que
+  no sella `UpdatedAt` si nada cambió. Las lecturas devuelven `version` (`VersionDeRegistro`) y una versión vieja responde 409
+  `*.ChangedMeanwhile`. Las cuatro secciones de persona (con Datos tributarios) van primero en las tres fichas, que abren en la pestaña
+  del rol al editar. Sin migración.
 - **Contabilidad (feature 009, en la rama `009-contabilidad-niif`, entrega E1)**: contabilidad
   NIIF nueva sobre 29 tablas `ACC_*`; las 33 heredadas se retiran con la migración par
   `ContabilidadNiif`, que es **destructiva con guarda** (falla si `ACC_JournalEntries` o

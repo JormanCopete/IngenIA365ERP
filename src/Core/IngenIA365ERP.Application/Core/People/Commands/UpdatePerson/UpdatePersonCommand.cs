@@ -1,4 +1,3 @@
-using IngenIA365ERP.Domain.Common.Identidad;
 using FluentValidation;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
@@ -27,8 +26,7 @@ public record UpdatePersonCommand : PersonInput, IRequest<Result>
 
 public class UpdatePersonCommandHandler(
     IApplicationDbContext context,
-    IDateTimeService dateTime,
-    ICurrentUserService currentUser,
+    EdicionDePersona edicion,
     PersonFactory personas)
     : IRequestHandler<UpdatePersonCommand, Result>
 {
@@ -39,84 +37,9 @@ public class UpdatePersonCommandHandler(
         if (person is null)
             return Result.Failure(new Error("Person.NotFound", "Persona no encontrada."));
 
-        // Feature 017: el número se guarda normalizado sólo si cambió (una fila vieja con puntos que
-        // se edita sin tocar el documento no se reescribe) y el usuario se recalcula con tipo y número.
-        var cambiaDocumento = person.TaxId != request.TaxId || person.IdType != request.IdType;
-        var cambiaDigito = !string.Equals(Vacio(person.TaxIdCheckDigit), Vacio(request.TaxIdCheckDigit), StringComparison.Ordinal);
-        var taxId = person.TaxId == request.TaxId ? request.TaxId : UsuarioDeDocumento.NormalizarNumero(request.TaxId);
-
-        // 2026-11-16: las reglas del documento (catálogo de tipos, número normalizado, NIT sin DV y DV de la DIAN) se aplican sólo si
-        // cambió el tipo o el número —o el DV, y entonces sólo la del DV—: una fila vieja que se edita sin tocar su documento no se bloquea.
-        if (cambiaDocumento || cambiaDigito)
-        {
-            var falla = DocumentoDePersona.Fallas(request.IdType, request.TaxId, request.TaxIdCheckDigit)
-                .FirstOrDefault(f => cambiaDocumento || f.Propiedad == nameof(PersonInput.TaxIdCheckDigit));
-            if (falla is not null)
-                return Result.Failure(new Error(DocumentoDePersona.CodigoInvalido, falla.Mensaje));
-        }
-
-        if (cambiaDocumento)
-        {
-            // Mismo criterio que al crear: eliminadas incluidas, porque el índice único no las distingue.
-            var colision = await personas.ColisionDeDocumentoAsync(request.IdType, taxId, excluirId: person.Id, ct);
-            if (colision is not null)
-                return Result.Failure(colision);
-        }
-
-        int? cityId = null;
-        if (request.CityPublicId.HasValue)
-        {
-            cityId = await context.Cities.AsNoTracking()
-                .Where(c => c.PublicId == request.CityPublicId.Value && !c.IsDeleted)
-                .Select(c => (int?)c.Id)
-                .FirstOrDefaultAsync(ct);
-            // 2026-11-16: la ciudad que la persona ya tenía se acepta sin cambio aunque se haya dado de baja; antes impedía guardar
-            // cualquier otro dato de la persona (Person.CityNotFound). Una ciudad retirada nueva sigue rechazándose.
-            if (cityId is null && person.CityId is { } actual)
-            {
-                var esLaActual = await context.Cities.IgnoreQueryFilters().AsNoTracking()
-                    .AnyAsync(c => c.Id == actual && c.PublicId == request.CityPublicId.Value, ct);
-                if (esLaActual) cityId = actual;
-            }
-            if (cityId is null)
-                return Result.Failure(new Error("Person.CityNotFound", "Ciudad no encontrada."));
-        }
-
-        person.IdType = request.IdType;
-        person.TaxId = taxId;
-        if (cambiaDocumento)
-            person.Username = UsuarioDeDocumento.DerivarParaPersona(request.IdType, taxId);
-        person.TaxIdCheckDigit = request.TaxIdCheckDigit;
-        person.IdIssuedAt = request.IdIssuedAt;
-        person.IdIssueDate = request.IdIssueDate;
-        var nombres = PersonFactory.NombresAGuardar(request);
-        (person.FirstName, person.LastName) = (nombres.Nombre, nombres.Apellido);
-        person.SecondLastName = nombres.SegundoApellido;
-        person.OtherNames = nombres.OtrosNombres;
-        person.BusinessName = Vacio(request.BusinessName);
-        person.PersonType = request.PersonType;
-        person.Address = Vacio(request.Address);
-        person.Phone1 = request.Phone1;
-        person.Phone2 = request.Phone2;
-        person.Mobile = request.Mobile;
-        person.Email = Vacio(request.Email);
-        person.CityId = cityId;
-        person.Gender = request.Gender;
-        person.MaritalStatus = request.MaritalStatus;
-        person.DateOfBirth = request.DateOfBirth;
-        person.EducationLevel = request.EducationLevel;
-        // Banderas simples: las edita Personas. Las derivadas no se tocan aquí.
-        person.IsThirdParty = request.IsThirdParty;
-        person.IsAdvisor = request.IsAdvisor;
-        person.IsCustomer = request.IsCustomer;
-        person.IsSupplier = request.IsSupplier;
-        person.ReceivesInvoice = request.ReceivesInvoice;
-        // Perfil tributario (feature 012, T173): sólo lo que viene; un PUT sin él no lo borra.
-        PersonFactory.AplicarPerfilTributario(request, person);
-        if (!string.IsNullOrWhiteSpace(request.Status))
-            person.Status = request.Status;
-        person.UpdatedAt = dateTime.UtcNow;
-        person.UpdatedBy = currentUser.UserName;
+        // Feature 029: las reglas viven en EdicionDePersona, que comparten las fichas de rol.
+        var aplicado = await edicion.AplicarAsync(person, request, ct);
+        if (aplicado.IsFailure) return aplicado;
 
         try
         {
@@ -124,13 +47,11 @@ public class UpdatePersonCommandHandler(
         }
         catch (DbUpdateException ex) when (PersonFactory.EsColisionDeDocumento(ex))
         {
-            var colision = await personas.TraducirColisionAsync(ex, request.IdType, taxId, ct);
+            var colision = await personas.TraducirColisionAsync(ex, request.IdType, person.TaxId, ct);
             return Result.Failure(colision!);
         }
         return Result.Success();
     }
-
-    private static string? Vacio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 }
 
 public class UpdatePersonCommandValidator : AbstractValidator<UpdatePersonCommand>

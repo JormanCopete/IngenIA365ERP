@@ -3,6 +3,7 @@ using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.Application.Payroll.EmployeeTax;
 using IngenIA365ERP.Application.Payroll.EmployeeManagement.Commands.RegisterEmployee;
 using IngenIA365ERP.Application.Payroll.EmployeeManagement.Commands.RegisterEmployeeWithPerson;
+using IngenIA365ERP.Application.Payroll.EmployeeManagement.Commands.SaveEmployeeWithPerson;
 using IngenIA365ERP.Application.Payroll.EmployeeManagement.Commands.UpdateEmployee;
 using IngenIA365ERP.Application.Payroll.EmployeeManagement.Queries;
 using MediatR;
@@ -81,6 +82,29 @@ public class EmployeesEndpoints : ICarterModule
             var result = await sender.Send(command);
             return result.IsSuccess ? Results.NoContent() : Results.BadRequest(result.Error);
         }).WithName("UpdateEmployee").RequirePermission("Payroll.Employees.Update");
+
+        // Feature 029 (HU2, HU4): la ficha guarda los datos laborales y, si vino, la corrección de la persona en un paso. El permiso de
+        // la persona (Core.People.Update) lo comprueba el handler sólo si hay corrección.
+        group.MapPut("/{id:guid}/with-person", async (Guid id, UpdateEmployeeWithPersonCommand command, ISender sender) =>
+        {
+            command = command with
+            {
+                EmployeePublicId = id,
+                Employee = command.Employee is null ? null! : command.Employee with { EmployeePublicId = id },
+            };
+            var result = await sender.Send(command);
+            return result.IsSuccess ? (object)Results.NoContent() : result;
+        }).WithName("UpdateEmployeeWithPerson")
+          .AddEndpointFilter<ErrorEnvelopeFilter>()
+          .RequirePermission("Payroll.Employees.Update");
+
+        group.MapPost("/for-person", async (RegisterEmployeeForPersonCommand command, ISender sender) =>
+        {
+            var result = await sender.Send(command);
+            return result.IsSuccess ? (object)Results.Created($"/api/payroll/employees/{result.Value}", result.Value) : result;
+        }).WithName("RegisterEmployeeForPerson")
+          .AddEndpointFilter<ErrorEnvelopeFilter>()
+          .RequirePermission("Payroll.Employees.Create");
 
         // Feature 010 (US3): «Terminar contrato» ya no vive aquí. POST /{id}/terminate cerraba la ficha con
         // un motivo de texto libre y sin liquidación; hoy el retiro se registra en

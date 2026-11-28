@@ -147,6 +147,16 @@ public sealed partial class InventarioClient
         CancellationToken ct = default) =>
         EnviarAsync<EmptyResponse>(HttpMethod.Put, $"{RutaDeVendedores}/{id}", request, operacion, ct);
 
+    /// <summary>Feature 029: el rol y, si vino, la corrección de la persona en un paso.</summary>
+    public Task<ResultadoDeInventario<EmptyResponse>> ActualizarVendedorConPersonaAsync(Guid id, EdicionVendedorConPersonaRequest request,
+        ClaveDeOperacion operacion, CancellationToken ct = default) =>
+        EnviarAsync<EmptyResponse>(HttpMethod.Put, $"{RutaDeVendedores}/{id}/with-person", request, operacion, ct);
+
+    /// <summary>Feature 029: dar el rol a una persona existente corrigiendo sus datos en el mismo paso.</summary>
+    public Task<ResultadoDeInventario<VendedorCreadoDto>> DarRolDeVendedorConCorreccionAsync(VendedorConCorreccionRequest request,
+        ClaveDeOperacion operacion, CancellationToken ct = default) =>
+        EnviarAsync<VendedorCreadoDto>(HttpMethod.Post, $"{RutaDeVendedores}/for-person", request, operacion, ct);
+
     public Task<ResultadoDeInventario<EmptyResponse>> RetirarVendedorAsync(Guid id, string motivo, ClaveDeOperacion operacion, CancellationToken ct = default) =>
         EnviarAsync<EmptyResponse>(HttpMethod.Post, $"{RutaDeVendedores}/{id}/retire", new MotivoDeInventarioRequest(motivo), operacion, ct);
 

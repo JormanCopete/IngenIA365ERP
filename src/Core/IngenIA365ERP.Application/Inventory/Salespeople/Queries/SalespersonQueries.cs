@@ -16,7 +16,9 @@ public sealed record SalespersonDto(
     SalespersonPersonDto Person,
     int? SalespersonType,
     bool AppliesCommission,
-    bool IsActive);
+    bool IsActive,
+    // Feature 029 (FR-010): la versión del rol que leyó la ficha.
+    string? Version = null);
 
 public sealed record SalespersonPersonDto(Guid PersonPublicId, string Name, string IdNumber);
 
@@ -47,17 +49,24 @@ public sealed class ListSalespeopleQueryHandler(IApplicationDbContext db) : IReq
 
         var pagina = new PageRequest(request.Page, request.PageSize);
         var total = await consulta.LongCountAsync(ct);
-        var items = await consulta
+        var filas = await consulta
             .OrderBy(x => x.s.IsDeleted).ThenBy(x => x.p.LastName).ThenBy(x => x.p.FirstName).ThenBy(x => x.s.Id)
             .Skip((pagina.SafePage - 1) * pagina.SafePageSize)
             .Take(pagina.SafePageSize)
-            .Select(x => new SalespersonDto(
-                x.s.PublicId,
-                new SalespersonPersonDto(x.p.PublicId, (x.p.FirstName + " " + x.p.LastName).Trim(), x.p.TaxId),
-                x.s.SalespersonType,
-                x.s.AppliesCommission,
-                !x.s.IsDeleted))
+            .Select(x => new
+            {
+                Dto = new SalespersonDto(
+                    x.s.PublicId,
+                    new SalespersonPersonDto(x.p.PublicId, (x.p.FirstName + " " + x.p.LastName).Trim(), x.p.TaxId),
+                    x.s.SalespersonType,
+                    x.s.AppliesCommission,
+                    !x.s.IsDeleted,
+                    null),
+                x.s.CreatedAt,
+                x.s.UpdatedAt,
+            })
             .ToListAsync(ct);
+        var items = filas.Select(f => f.Dto with { Version = IngenIA365ERP.Application.Common.Concurrencia.VersionDeRegistro.De(f.CreatedAt, f.UpdatedAt) }).ToList();
 
         return Result.Success(new PagedResult<SalespersonDto>(items, pagina.SafePage, pagina.SafePageSize, total));
     }

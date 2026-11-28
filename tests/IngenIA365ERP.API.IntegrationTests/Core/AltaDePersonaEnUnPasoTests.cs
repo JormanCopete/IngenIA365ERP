@@ -282,12 +282,121 @@ public class AltaDePersonaEnUnPasoTests(CentralIdentityApiFixture fx)
         (await TotalAsync(http, ctx.TokenAdmin, $"/api/core/people?SearchTerm={documento}&IsSalesperson=true")).Should().Be(0);
     }
 
+    // ------------------------------------------------------------------- 029 --
+
+    /// <summary>
+    /// Feature 029 (HU1, HU2, FR-003, FR-010): las fichas de Asociados, Empleados y Vendedores guardan la corrección de la persona y el
+    /// rol en un paso, por las rutas <c>with-person</c>; una versión vieja se rechaza con 409; quien sólo lee no llega (404).
+    /// </summary>
+    [Fact]
+    public async Task Las_fichas_de_rol_corrigen_la_persona_y_el_rol_en_un_paso()
+    {
+        var ctx = await PrepararAsync(fx);
+        using var http = fx.CreateClient();
+        var documento = Documento();
+
+        var alta = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Post, "/api/core/associates/with-person",
+            new { person = Persona(documento, "Irene"), associate = Afiliacion() });
+        alta.StatusCode.Should().Be(HttpStatusCode.Created, await alta.Content.ReadAsStringAsync());
+        var ids = await LeerAsync(alta);
+        var personaId = ids.GetProperty("personPublicId").GetGuid();
+        var asociadoId = ids.GetProperty("associatePublicId").GetGuid();
+
+        var persona = await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}");
+        var versionPersona = persona.GetProperty("version").GetString();
+        var asociado = await GetAsync(http, ctx.TokenAdmin, $"/api/core/associates/{asociadoId}");
+        var versionAsociado = asociado.GetProperty("version").GetString();
+        versionPersona.Should().NotBeNullOrEmpty();
+
+        // Asociados: segundo apellido y tasa de aporte en un solo guardado.
+        var datos = new
+        {
+            idType = "C", taxId = documento, firstName = "Irene", lastName = "UnPaso", secondLastName = "Correa",
+            email = $"irene.{documento}@coop.nomina.test",
+        };
+        var edicion = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Put, $"/api/core/associates/{asociadoId}/with-person", new
+        {
+            person = new { data = datos, version = versionPersona },
+            associate = new { joinDate = new DateOnly(2026, 9, 15), contributionRate = 8m, status = "A" },
+            associateVersion = versionAsociado,
+        });
+        edicion.StatusCode.Should().Be(HttpStatusCode.NoContent, await edicion.Content.ReadAsStringAsync());
+        (await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}")).GetProperty("secondLastName").GetString().Should().Be("Correa");
+        (await GetAsync(http, ctx.TokenAdmin, $"/api/core/associates/{asociadoId}")).GetProperty("contributionRate").GetDecimal().Should().Be(8m);
+        // AuditBehavior parte el nombre: «UpdateAssociateWithPersonCommand» → acción Update, entidad AssociateWithPerson.
+        (await EsperarEventoAsync(http, ctx.TokenAdmin, "Update", "AssociateWithPerson", "Correa"))
+            .Should().BeTrue("el guardado es UNA operación de auditoría con los cambios de los dos");
+
+        // La versión que se leyó antes ya no vale: 409, sin pisar.
+        var vieja = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Put, $"/api/core/associates/{asociadoId}/with-person", new
+        {
+            person = new { data = datos with { secondLastName = "Pisada" }, version = versionPersona },
+            associate = new { contributionRate = 8m, status = "A" },
+        });
+        vieja.StatusCode.Should().Be(HttpStatusCode.Conflict, await vieja.Content.ReadAsStringAsync());
+        (await LeerAsync(vieja)).GetProperty("code").GetString().Should().Be("Person.ChangedMeanwhile");
+        (await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}")).GetProperty("secondLastName").GetString().Should().Be("Correa");
+
+        // Un error del rol no deja la persona cambiada (retirar es de la Cartera).
+        var actual = (await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}")).GetProperty("version").GetString();
+        var rolInvalido = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Put, $"/api/core/associates/{asociadoId}/with-person", new
+        {
+            person = new { data = datos with { secondLastName = "SinGuardar" }, version = actual },
+            associate = new { contributionRate = -1m, status = "A" },
+        });
+        rolInvalido.IsSuccessStatusCode.Should().BeFalse();
+        (await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}")).GetProperty("secondLastName").GetString().Should().Be("Correa");
+
+        // Empleados: registrar a la misma persona como empleada corrigiendo su celular en el mismo paso.
+        var empleo = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Post, "/api/payroll/employees/for-person", new
+        {
+            person = new { data = datos with { secondLastName = "Correa" } },
+            employee = new
+            {
+                personPublicId = personaId, baseSalary = 2_600_000m, contractType = 1, hireDate = new DateTime(2026, 9, 15), payrollBankAccountType = 1,
+            },
+        });
+        empleo.StatusCode.Should().Be(HttpStatusCode.Created, await empleo.Content.ReadAsStringAsync());
+        var empleadoId = (await LeerAsync(empleo)).GetGuid();
+        var ficha = await GetAsync(http, ctx.TokenAdmin, $"/api/payroll/employees/{empleadoId}");
+        var editarEmpleado = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Put, $"/api/payroll/employees/{empleadoId}/with-person", new
+        {
+            employee = new { baseSalary = 2_800_000m, contractType = 1, payrollBankAccountType = 1 },
+            employeeVersion = ficha.GetProperty("version").GetString(),
+        });
+        editarEmpleado.StatusCode.Should().Be(HttpStatusCode.NoContent, await editarEmpleado.Content.ReadAsStringAsync());
+        (await GetAsync(http, ctx.TokenAdmin, $"/api/payroll/employees/{empleadoId}")).GetProperty("salary").GetDecimal().Should().Be(2_800_000m);
+        var conRoles = await GetAsync(http, ctx.TokenAdmin, $"/api/core/people/{personaId}");
+        conRoles.GetProperty("isAssociate").GetBoolean().Should().BeTrue();
+        conRoles.GetProperty("isEmployee").GetBoolean().Should().BeTrue();
+
+        // Vendedores: dar el rol con corrección y editarlo con la clave de idempotencia.
+        var vendedor = await EnviarConClaveAsync(http, ctx.TokenAdmin, "/api/inventory/salespeople/for-person", new
+        {
+            personPublicId = personaId, salespersonType = 1, appliesCommission = false,
+            person = new { data = datos with { secondLastName = "Correa", firstName = "Irene" } },
+        });
+        vendedor.StatusCode.Should().Be(HttpStatusCode.Created, await vendedor.Content.ReadAsStringAsync());
+        var vendedorId = (await LeerAsync(vendedor)).GetProperty("salespersonPublicId").GetGuid();
+        var fila = (await GetAsync(http, ctx.TokenAdmin, $"/api/inventory/salespeople?search={documento}"))
+            .GetProperty("items").EnumerateArray().Single(v => v.GetProperty("salespersonPublicId").GetGuid() == vendedorId);
+        var editarVendedor = await EnviarConClaveAsync(http, ctx.TokenAdmin, $"/api/inventory/salespeople/{vendedorId}/with-person",
+            new { salespersonType = 2, appliesCommission = true, salespersonVersion = fila.GetProperty("version").GetString() }, HttpMethod.Put);
+        editarVendedor.IsSuccessStatusCode.Should().BeTrue(await editarVendedor.Content.ReadAsStringAsync());
+
+        // Quien sólo lee no llega a la ruta (404 indistinguible).
+        var sinPermiso = await EnviarAsync(http, ctx.TokenSoloLectura, HttpMethod.Put, $"/api/core/associates/{asociadoId}/with-person",
+            new { associate = new { contributionRate = 1m, status = "A" } });
+        sinPermiso.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
     // ---------------------------------------------------------------------- ayudas --
 
     /// <summary>Las escrituras de Inventario exigen <c>Idempotency-Key</c>.</summary>
-    private static async Task<HttpResponseMessage> EnviarConClaveAsync(HttpClient http, string token, string url, object cuerpo)
+    private static async Task<HttpResponseMessage> EnviarConClaveAsync(HttpClient http, string token, string url, object cuerpo,
+        HttpMethod? metodo = null)
     {
-        using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = System.Net.Http.Json.JsonContent.Create(cuerpo) };
+        using var req = new HttpRequestMessage(metodo ?? HttpMethod.Post, url) { Content = System.Net.Http.Json.JsonContent.Create(cuerpo) };
         req.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
         req.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
         return await http.SendAsync(req);
@@ -311,12 +420,15 @@ public class AltaDePersonaEnUnPasoTests(CentralIdentityApiFixture fx)
     }
 
     /// <summary>La auditoría se vacía a Mongo cada pocos segundos; se pregunta hasta que llegue o venza el plazo.</summary>
-    private static async Task<bool> EsperarEventoAsync(HttpClient http, string token, string accion, string texto)
+    private static Task<bool> EsperarEventoAsync(HttpClient http, string token, string accion, string texto) =>
+        EsperarEventoAsync(http, token, accion, null, texto);
+
+    private static async Task<bool> EsperarEventoAsync(HttpClient http, string token, string accion, string? entidad, string texto)
     {
         var limite = DateTime.UtcNow.AddSeconds(20);
         do
         {
-            if (await HayEventoAsync(http, token, accion, null, texto)) return true;
+            if (await HayEventoAsync(http, token, accion, entidad, texto)) return true;
             await Task.Delay(500);
         } while (DateTime.UtcNow < limite);
         return false;
