@@ -1,0 +1,39 @@
+@using IngenIA365ERP.Shared.Models.Personas
+
+@*
+    Feature 029: lo que una ficha de rol (Asociados, Empleados, Vendedores) dice sobre la persona que contiene. Sin el permiso de editarla,
+    por qué no se puede digitar (FR-005); con otros roles, que corregirla los afecta también (FR-011). Con persona nueva no dice nada.
+*@
+
+@if (Persona is not null && !Persona.Nueva)
+{
+    @if (Persona.SoloLecturaPorPermiso)
+    {
+        <div class="aviso aviso-info" role="note">
+            No tienes permiso para editar los datos de la persona; los cambios del @NombreDelRol sí se guardan.
+        </div>
+    }
+    var otros = Persona.OtrosRoles(Rol);
+    @if (otros.Count > 0 && Persona.Editable)
+    {
+        <div class="aviso aviso-info" role="note">
+            Esta persona también es @Unir(otros). Lo que corrijas de sus datos personales se verá en todos sus roles.
+        </div>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public PersonaEnFicha? Persona { get; set; }
+
+    [Parameter, EditorRequired] public RolDeFicha Rol { get; set; }
+
+    private string NombreDelRol => Rol switch
+    {
+        RolDeFicha.Asociado => "asociado",
+        RolDeFicha.Empleado => "empleado",
+        _ => "vendedor",
+    };
+
+    private static string Unir(IReadOnlyList<string> roles) =>
+        roles.Count == 1 ? roles[0] : string.Join(", ", roles.Take(roles.Count - 1)) + " y " + roles[^1];
+}
