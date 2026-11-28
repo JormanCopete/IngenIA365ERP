@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.EntityFrameworkCore;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
@@ -38,6 +39,13 @@ public sealed record ContextoDelCanonico
     public DocumentoCorregidoCanonico? Corregido { get; init; }
 
     public SoftwarePosCanonico? SoftwarePos { get; init; }
+
+    /// <summary>
+    /// Feature 028: el municipio y el departamento por nombre del emisor, de DIVIPOLA (<c>COR_Cities</c>) por su código. Sólo los usa el
+    /// esquema v2 (Conecta), que exige la dirección completa del comprador y la toma del emisor cuando el comprador no tiene municipio
+    /// (el consumidor final). Nulo sin consulta. (nuevo)
+    /// </summary>
+    public (string Ciudad, string Departamento)? MunicipioDelEmisor { get; init; }
 }
 
 /// <summary>El número que asignó la numeración y lo sellado, para <see cref="ConstructorDelCanonico.ConstruirAsync"/>. (nuevo)</summary>
@@ -83,7 +91,7 @@ public sealed record CanonicoConstruido(DocumentoElectronicoCanonico Documento, 
 /// </para>
 /// (nuevo)
 /// </summary>
-public sealed class ConstructorDelCanonico(ILectorDeParametros parametros)
+public sealed class ConstructorDelCanonico(ILectorDeParametros parametros, IApplicationDbContext? db = null)
 {
     private const string Unidades = "Inventario › Unidades";
     private const string PermisoUnidades = "Inventory.Catalog.Manage";
@@ -129,7 +137,25 @@ public sealed class ConstructorDelCanonico(ILectorDeParametros parametros)
             Emisor = emisor,
             Corregido = corregido,
             SoftwarePos = numeracion.SoftwarePos,
+            MunicipioDelEmisor = await MunicipioDelEmisorAsync(numeracion.Configuracion, ct),
         });
+    }
+
+    /// <summary>
+    /// El municipio del emisor por nombre, sólo para el esquema v2 (Conecta). DIVIPOLA es un catálogo fijo: la reconstrucción da los
+    /// mismos bytes. (nuevo)
+    /// </summary>
+    private async Task<(string Ciudad, string Departamento)?> MunicipioDelEmisorAsync(ElectronicEmissionSetting configuracion, CancellationToken ct)
+    {
+        if (db is null || EsquemaDelCanonico.Para(configuracion.ChannelCode) < DocumentoElectronicoCanonico.VersionConDatosDeConecta) return null;
+        var codigo = configuracion.IssuerMunicipalityDaneCode?.Trim();
+        if (string.IsNullOrEmpty(codigo)) return null;
+        var fila = await db.Cities.AsNoTracking()
+            .Where(c => c.DaneCode == codigo)
+            .OrderBy(c => c.Name)
+            .Select(c => new { c.Name, Departamento = c.Department.Name })
+            .FirstOrDefaultAsync(ct);
+        return fila is null ? null : (fila.Name, fila.Departamento);
     }
 
     private async Task<bool> LeerAsync(string clave, DateOnly fecha, CancellationToken ct)
@@ -171,8 +197,12 @@ public sealed class ConstructorDelCanonico(ILectorDeParametros parametros)
         var emitidoEn = new DateTimeOffset(DateTime.SpecifyKind(entrada.ConfirmedAtUtc, DateTimeKind.Utc)).ToOffset(IDateTimeService.DesfaseColombia);
 
         // ---- partes
-        var emisor = Emisor(contexto, catalogo, fecha, faltan);
+        var emisor = Emisor(contexto, catalogo, fecha, faltan, esquema);
         var contraparte = Contraparte(entrada, catalogo, fecha, faltan, esquema);
+        // v2 (Conecta): sin municipio (el consumidor final), el comprador va con la dirección completa del emisor; Conecta exige ciudad,
+        // departamento y dirección no vacíos, como hace él mismo con el consumidor final del documento equivalente (prueba T052).
+        if (esquema >= DocumentoElectronicoCanonico.VersionConDatosDeConecta && string.IsNullOrWhiteSpace(contraparte.Address.CityDaneCode))
+            contraparte = contraparte with { Address = emisor.Address with { CountryCode = contraparte.Address.CountryCode ?? emisor.Address.CountryCode } };
 
         // ---- líneas, impuestos y retenciones
         var lineas = new List<LineaCanonica>();
@@ -408,7 +438,8 @@ public sealed class ConstructorDelCanonico(ILectorDeParametros parametros)
 
     // ------------------------------------------------------------------------------------------ partes --
 
-    private static ParteCanonica Emisor(ContextoDelCanonico contexto, CatalogoDian catalogo, DateOnly fecha, List<DatoFaltante> faltan)
+    private static ParteCanonica Emisor(ContextoDelCanonico contexto, CatalogoDian catalogo, DateOnly fecha, List<DatoFaltante> faltan,
+        int esquema = 1)
     {
         var s = contexto.Configuracion;
         void Exigir(string valor, string campo, string que)
@@ -434,7 +465,11 @@ public sealed class ConstructorDelCanonico(ILectorDeParametros parametros)
             Name = s.IssuerBusinessName.Trim(),
             Responsibilities = catalogo.ResponsabilidadesDe(new MarcasTributarias(e.GranContribuyente, e.Autorretenedor, e.AgenteDeRetencionIva, false), fecha),
             TaxSchemeCode = catalogo.EsquemaTributarioDe(e.ResponsableDeIva, fecha) ?? string.Empty,
-            Address = new DireccionCanonica(s.IssuerAddress.Trim(), s.IssuerMunicipalityDaneCode.Trim(), catalogo.PaisPorDefecto(fecha)),
+            Address = esquema >= DocumentoElectronicoCanonico.VersionConDatosDeConecta
+                ? new DireccionCanonica(s.IssuerAddress.Trim(), s.IssuerMunicipalityDaneCode.Trim(), catalogo.PaisPorDefecto(fecha),
+                    contexto.MunicipioDelEmisor?.Ciudad, NombresDePersona.Departamento(s.IssuerMunicipalityDaneCode.Trim()),
+                    contexto.MunicipioDelEmisor?.Departamento)
+                : new DireccionCanonica(s.IssuerAddress.Trim(), s.IssuerMunicipalityDaneCode.Trim(), catalogo.PaisPorDefecto(fecha)),
             Email = s.IssuerEmail.Trim(),
         };
     }
