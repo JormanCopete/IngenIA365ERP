@@ -154,7 +154,7 @@ public sealed class MoveSurplusToIncomeCommandHandler(
         await cerrojo.TomarSetupAsync(ct: ct);
         sobrante.Status = CashSurplusState.MovedToIncome;
         sobrante.MovedToIncomeAt = reloj.UtcNow;
-        await emision.SobranteAIngresoAsync(sobrante, linea, oficina, aprobador, hoy, ct);
+        await emision.SobranteAIngresoAsync(sobrante, linea, oficina, aprobador, hoy, sesion.CashierUserId, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new CashSurplusDto(sobrante.PublicId, sobrante.Amount, sobrante.ToIncomeFrom, sobrante.Status));
     }
