@@ -23,7 +23,7 @@ public class GetPersonByPublicIdQueryHandler(
         if (person is null)
             return Result.Failure<PersonDto>(Error.NotFound);
 
-        var dto = mapper.Map<PersonDto>(person);
+        var dto = mapper.Map<PersonDto>(person) with { Version = IngenIA365ERP.Application.Common.Concurrencia.VersionDeRegistro.De(person) };
         return Result.Success(dto);
     }
 }

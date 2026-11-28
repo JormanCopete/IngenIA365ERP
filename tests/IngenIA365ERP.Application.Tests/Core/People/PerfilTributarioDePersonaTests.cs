@@ -83,7 +83,7 @@ public class PerfilTributarioDePersonaTests
         var alta = await new CreatePersonCommandHandler(d.Altas).Handle(Comando(ConPerfilCompleto(PersonasTestData.Entrada())), CancellationToken.None);
 
         // Un cliente viejo (o Empleados/Asociados de antes) manda la persona sin el perfil: nulo = no cambia.
-        var r = await new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas).Handle(
+        var r = await new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas).Handle(
             Actualizar(alta.Value, PersonasTestData.Entrada() with { Email = "nuevo@demo.co" }), CancellationToken.None);
 
         r.IsSuccess.Should().BeTrue(r.Error.Message);
@@ -107,7 +107,7 @@ public class PerfilTributarioDePersonaTests
         var d = new PersonasTestData();
         var alta = await new CreatePersonCommandHandler(d.Altas).Handle(Comando(ConPerfilCompleto(PersonasTestData.Entrada())), CancellationToken.None);
 
-        var r = await new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas).Handle(
+        var r = await new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas).Handle(
             Actualizar(alta.Value, PersonasTestData.Entrada() with { IsVatResponsible = false, IsObligatedToInvoice = false, WithholdingExempt = false, CiiuCode = "" }),
             CancellationToken.None);
 

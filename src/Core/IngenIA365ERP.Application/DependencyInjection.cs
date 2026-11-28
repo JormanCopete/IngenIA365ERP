@@ -1012,6 +1012,8 @@ public static class DependencyInjection
         // un solo sitio. Los usan los comandos simples y los compuestos «con persona», que
         // guardan todo en un solo SaveChanges.
         services.AddScoped<Core.People.Services.PersonFactory>();
+        services.AddScoped<Core.People.Services.EdicionDePersona>();
+        services.AddScoped<Core.People.Services.EdicionConPersona>();
         // Feature 017: «Correo o usuario» → identidad, en un solo sitio (research R5).
         services.AddScoped<Identity.Auth.ResolutorDeIdentificador>();
         services.AddScoped<Identity.AuditoriaDeIdentidad>();
