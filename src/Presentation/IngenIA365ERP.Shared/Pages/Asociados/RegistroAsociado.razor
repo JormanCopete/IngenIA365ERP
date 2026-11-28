@@ -521,7 +521,7 @@
         return AbrirConPersonaExistenteAsync(person.PublicId);
     }
 
-    /// <summary>Persona existente: datos personales de sólo lectura (FR-005); si ya es asociada se edita su afiliación (US2.2).</summary>
+    /// <summary>Persona existente: se corrige en la misma ficha si se tiene el permiso (feature 029); si ya es asociada se edita su afiliación (US2.2).</summary>
     private async Task AbrirConPersonaExistenteAsync(Guid personaId)
     {
         using var carga = _cargaDialogo.Iniciar();

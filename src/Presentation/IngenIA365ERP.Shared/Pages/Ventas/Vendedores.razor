@@ -10,8 +10,8 @@
 <PageTitle>Vendedores - IngenIA365ERP</PageTitle>
 
 @* Feature 012, T436 (FR-031, FR-092; contracts/api.md §31, contracts/plantillas.md §9): el rol vendedor de una persona del
-   maestro. Feature 008, fase 2: la persona existente se muestra de sólo lectura («Editar datos de la persona» abre
-   PersonaDialog) y la nueva se registra con su rol en un paso (POST …/salespeople/with-person). Dar el rol a quien lo tuvo lo restaura con el mismo identificador (los documentos que lo citan siguen
+   maestro. Feature 029: la persona existente se corrige en la misma ficha (con Core.People.Update) y se guarda con el rol en
+   un paso (PUT …/{id}/with-person, POST …/for-person); la nueva se registra con su rol en un paso (POST …/salespeople/with-person). Dar el rol a quien lo tuvo lo restaura con el mismo identificador (los documentos que lo citan siguen
    apuntando a él); retirarlo pide motivo. La plantilla 9 se revisa antes de aplicar. Reemplaza a /inventario/vendedores. *@
 <PermissionGate Required="Inventory.Salespeople.View" MostrarAviso="true">
 <div class="pagina">
@@ -90,17 +90,33 @@
                 }
                 else
                 {
-                    @if (!_personaNueva)
-                    {
-                        <div class="persona-solo-lectura">
-                            <span class="muted">Datos personales de <strong>@_personaModelo.NombreVisible</strong> — se leen aquí; se editan en Personas.</span>
-                            <PermissionGate Required="Core.People.Update">
-                                <SfButton CssClass="e-small" IconCss="e-icons e-edit" OnClick="@(() => _mostrarDialogoDePersona = true)">Editar datos de la persona</SfButton>
-                            </PermissionGate>
-                        </div>
-                    }
-                    <SfTab>
+                    <AvisoDePersonaEnFicha Persona="@_persona" Rol="RolDeFicha.Vendedor" />
+                    <SfTab @bind-SelectedItem="_pestana">
                         <TabItems>
+                            <TabItem>
+                                <ChildContent><TabHeader Text="Identificación" /></ChildContent>
+                                <ContentTemplate>
+                                    <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
+                                </ContentTemplate>
+                            </TabItem>
+                            <TabItem>
+                                <ChildContent><TabHeader Text="Contacto" /></ChildContent>
+                                <ContentTemplate>
+                                    <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" Ciudades="@_ciudades" />
+                                </ContentTemplate>
+                            </TabItem>
+                            <TabItem>
+                                <ChildContent><TabHeader Text="Demografía" /></ChildContent>
+                                <ContentTemplate>
+                                    <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
+                                </ContentTemplate>
+                            </TabItem>
+                            <TabItem>
+                                <ChildContent><TabHeader Text="Datos tributarios" /></ChildContent>
+                                <ContentTemplate>
+                                    <PersonaCampos Seccion="SeccionDePersona.DatosTributarios" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
+                                </ContentTemplate>
+                            </TabItem>
                             <TabItem>
                                 <ChildContent><TabHeader Text="Vendedor" /></ChildContent>
                                 <ContentTemplate>
@@ -108,24 +124,6 @@
                                         <label class="campo">Tipo de vendedor <input type="number" min="0" class="e-input" @bind="_tipo" /></label>
                                         <SfCheckBox @bind-Checked="_comision" TChecked="bool" Label="Aplica comisión" />
                                     </div>
-                                </ContentTemplate>
-                            </TabItem>
-                            <TabItem>
-                                <ChildContent><TabHeader Text="Identificación" /></ChildContent>
-                                <ContentTemplate>
-                                    <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" />
-                                </ContentTemplate>
-                            </TabItem>
-                            <TabItem>
-                                <ChildContent><TabHeader Text="Contacto" /></ChildContent>
-                                <ContentTemplate>
-                                    <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" Ciudades="@_ciudades" />
-                                </ContentTemplate>
-                            </TabItem>
-                            <TabItem>
-                                <ChildContent><TabHeader Text="Demografía" /></ChildContent>
-                                <ContentTemplate>
-                                    <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" />
                                 </ContentTemplate>
                             </TabItem>
                         </TabItems>
@@ -174,8 +172,6 @@
     </DialogTemplates>
 </SfDialog>
 
-@* El único sitio que escribe una persona existente: el diálogo compartido (feature 008). *@
-<PersonaDialog @bind-Visible="_mostrarDialogoDePersona" PersonaPublicId="@_personaPublicId" OnGuardado="@PersonaEditadaAsync" />
 </PermissionGate>
 
 @code {
@@ -187,14 +183,22 @@
     private List<VendedorDto> _vendedores = [];
     private long _total;
     private string _buscar = string.Empty;
-    private bool _conRetirados, _mostrarDialogo, _mostrarRetiro, _mostrarPlantilla, _mostrarDialogoDePersona, _puedeCrearPersona, _comision;
+    private bool _conRetirados, _mostrarDialogo, _mostrarRetiro, _mostrarPlantilla, _puedeCrearPersona, _puedeEditarPersona, _comision;
     /// <summary>El diálogo ya tiene persona (existente o nueva) y muestra sus datos.</summary>
     private bool _conPersona;
-    /// <summary>Alta en un paso: la persona no existe todavía y sus campos se digitan aquí.</summary>
-    private bool _personaNueva;
+    /// <summary>
+    /// Feature 029: la persona de la ficha. Nueva, se registra con el rol (fase 2 de la 008); existente, se corrige aquí mismo con el
+    /// permiso y se guarda con el rol en un paso.
+    /// </summary>
+    private PersonaEnFicha _persona = PersonaEnFicha.Vacia();
+    private bool _personaNueva => _persona.Nueva;
+    private PersonaFormularioModelo _personaModelo => _persona.Modelo;
+
+    /// <summary>La pestaña abierta: Identificación con persona nueva, Vendedor con persona existente (FR-007).</summary>
+    private int _pestana;
+    private const int PestanaDelRol = 4;
     private VendedorDto? _editado, _aRetirar;
     private Guid? _personaPublicId, _personaAbiertaPorRuta;
-    private PersonaFormularioModelo _personaModelo = PersonaFormularioModelo.Nuevo();
     private IReadOnlyList<OpcionDeCiudad> _ciudades = [];
     private Colision? _colision;
     private int? _tipo;
@@ -206,6 +210,7 @@
     protected override async Task OnInitializedAsync()
     {
         _puedeCrearPersona = await Permisos.TieneAsync("Core.People.Create");
+        _puedeEditarPersona = await Permisos.TieneAsync(PersonaEnFicha.PermisoDeEditar);
         await CargarAsync();
     }
 
@@ -231,9 +236,10 @@
     private void AbrirAlta()
     {
         _editado = null;
-        _conPersona = _personaNueva = false;
+        _conPersona = false;
         _personaPublicId = null;
-        _personaModelo = PersonaFormularioModelo.Nuevo();
+        _persona = PersonaEnFicha.Vacia();
+        _pestana = 0;
         _colision = null;
         _tipo = null;
         _comision = false;
@@ -263,7 +269,7 @@
 
     private Task ElegirPersonaAsync(PersonSearchPicker.PersonSearchItem persona) => AbrirConPersonaExistenteAsync(persona.PublicId);
 
-    /// <summary>Persona existente: sus datos de sólo lectura y los del rol editables.</summary>
+    /// <summary>Persona existente: se corrige en la misma ficha si se tiene el permiso (feature 029); abre en la pestaña del rol.</summary>
     private async Task AbrirConPersonaExistenteAsync(Guid personaId)
     {
         using var carga = _cargaDialogo.Iniciar();
@@ -277,8 +283,8 @@
             return;
         }
         _personaPublicId = personaId;
-        _personaNueva = false;
-        _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
+        _persona = PersonaEnFicha.DeExistente(persona.Value, _puedeEditarPersona);
+        _pestana = PestanaDelRol;
         _conPersona = true;
         if (_editado is null)
         {
@@ -293,8 +299,9 @@
         _colision = null;
         _error = null;
         _personaPublicId = null;
-        _personaNueva = _conPersona = true;
-        _personaModelo = PersonaFormularioModelo.Nuevo(termino.All(char.IsDigit) ? termino : null);
+        _conPersona = true;
+        _persona = PersonaEnFicha.DeNueva(termino.All(char.IsDigit) ? termino : null);
+        _pestana = 0;
         _titulo = "Nuevo vendedor (persona nueva)";
         using var carga = _cargaDialogo.Iniciar();
         await CargarCiudadesAsync();
@@ -307,30 +314,21 @@
         catch (Exception ex) { await Notification.WarningAsync($"No se pudieron cargar las ciudades: {ex.Message}"); }
     }
 
-    /// <summary>Volvió el diálogo compartido de Personas: se refrescan los datos de sólo lectura.</summary>
-    private async Task PersonaEditadaAsync(Guid personaId)
-    {
-        _mostrarDialogoDePersona = false;
-        var persona = await Personas.ObtenerAsync(personaId);
-        if (persona.IsSuccess && persona.Value is not null) _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
-        await CargarAsync();
-    }
-
     private async Task GuardarAsync()
     {
         _error = null;
         _colision = null;
-        if (_personaNueva)
-        {
-            var avisos = _personaModelo.Validar();
-            if (avisos.Count > 0) { _error = avisos[0]; return; }
-        }
+        // Feature 029: la persona se valida en el alta y cuando se corrigió algo; sin cambios no viaja (FR-004).
+        var avisos = _persona.Validar();
+        if (avisos.Count > 0) { _error = avisos[0]; return; }
+        var correccion = _persona.Correccion();
         using var carga = _guardado.Iniciar();
         if (_editado is { } v)
         {
-            var r = await Inventario.ActualizarVendedorAsync(v.SalespersonPublicId, new ActualizarVendedorRequest(_tipo, _comision, null), _clave);
-            if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo guardar."; return; }
-            await Notification.SuccessAsync("Vendedor actualizado.");
+            var r = await Inventario.ActualizarVendedorConPersonaAsync(v.SalespersonPublicId,
+                new EdicionVendedorConPersonaRequest(correccion, _tipo, _comision, v.Version, null), _clave);
+            if (!r.IsSuccess) { FalloAlGuardar(r.ErrorCode, r.ErrorMessage, "No se pudo guardar."); return; }
+            await Notification.SuccessAsync(correccion is null ? "Vendedor actualizado." : "Vendedor y datos de la persona actualizados.");
         }
         else if (_personaNueva)
         {
@@ -358,16 +356,33 @@
         else if (_personaPublicId is { } persona)
         {
             var nombre = _personaModelo.NombreVisible;
-            var r = await Inventario.CrearVendedorAsync(new CrearVendedorRequest(persona, _tipo, _comision, null), _clave);
+            var r = await Inventario.DarRolDeVendedorConCorreccionAsync(new VendedorConCorreccionRequest(persona, correccion, _tipo, _comision, null), _clave);
             if (!r.IsSuccess)
             {
-                _error = r.ErrorCode == "Inventory.Salesperson.AlreadyActive" ? $"{nombre} ya es vendedor." : r.ErrorMessage ?? "No se pudo dar el rol.";
+                if (r.ErrorCode == "Inventory.Salesperson.AlreadyActive") _error = $"{nombre} ya es vendedor.";
+                else FalloAlGuardar(r.ErrorCode, r.ErrorMessage, "No se pudo dar el rol.");
                 return;
             }
             await Notification.SuccessAsync(r.Value!.Restored ? $"{nombre} vuelve a ser vendedor (se restauró su ficha)." : $"{nombre} ahora es vendedor.");
         }
         _mostrarDialogo = false;
         await CargarAsync();
+    }
+
+    /// <summary>Feature 029: un error de la persona lleva a su pestaña (FR-009); una versión vieja pide recargar (FR-010).</summary>
+    private void FalloAlGuardar(string? codigo, string? mensaje, string porDefecto)
+    {
+        if (PersonaEnFicha.SeccionDelError(codigo, mensaje) is { } seccion)
+            _pestana = seccion switch
+            {
+                SeccionDePersona.Contacto => 1,
+                SeccionDePersona.Demografia => 2,
+                SeccionDePersona.DatosTributarios => 3,
+                _ => 0,
+            };
+        _error = mensaje ?? porDefecto;
+        // La misma clave con otro cuerpo sería un conflicto de idempotencia: el reintento corregido lleva una nueva.
+        _clave = new ClaveDeOperacion();
     }
 
     /// <summary>El documento ya es de una persona viva: se sigue con ella, sin perder lo digitado del rol.</summary>
