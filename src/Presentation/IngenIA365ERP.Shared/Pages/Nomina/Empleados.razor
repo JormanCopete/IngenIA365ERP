@@ -102,35 +102,31 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@(_guardado.Activa || _cargaDialogo.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
-            @if (!_personaNueva)
-            {
-                <div class="persona-solo-lectura">
-                    <span class="muted">
-                        Datos personales de <strong>@_personaModelo.NombreVisible</strong> — se leen aquí; se editan en Personas.
-                    </span>
-                    <PermissionGate Required="Core.People.Update">
-                        <SfButton CssClass="e-small" IconCss="e-icons e-edit" OnClick="@(() => _showPersonaDialog = true)">Editar datos de la persona</SfButton>
-                    </PermissionGate>
-                </div>
-            }
-            <SfTab>
+            <AvisoDePersonaEnFicha Persona="@_persona" Rol="RolDeFicha.Empleado" />
+            <SfTab @bind-SelectedItem="_pestana">
                 <TabItems>
                     <TabItem>
                         <ChildContent><TabHeader Text="Identificación" /></ChildContent>
                         <ContentTemplate>
-                            <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" />
+                            <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
                         </ContentTemplate>
                     </TabItem>
                     <TabItem>
                         <ChildContent><TabHeader Text="Contacto" /></ChildContent>
                         <ContentTemplate>
-                            <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" Ciudades="@_ciudades" />
+                            <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" Ciudades="@_ciudades" />
                         </ContentTemplate>
                     </TabItem>
                     <TabItem>
                         <ChildContent><TabHeader Text="Demografía" /></ChildContent>
                         <ContentTemplate>
-                            <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" />
+                            <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
+                        </ContentTemplate>
+                    </TabItem>
+                    <TabItem>
+                        <ChildContent><TabHeader Text="Datos tributarios" /></ChildContent>
+                        <ContentTemplate>
+                            <PersonaCampos Seccion="SeccionDePersona.DatosTributarios" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
                         </ContentTemplate>
                     </TabItem>
 
@@ -297,8 +293,6 @@
     </DialogButtons>
 </SfDialog>
 
-@* El único sitio que escribe la persona: el diálogo compartido de Personas (FR-005). *@
-<PersonaDialog @bind-Visible="_showPersonaDialog" PersonaPublicId="@_personPublicId" OnGuardado="@PersonaEditadaAsync" />
 
 @* ===== Terminar contrato (feature 010, US3): el diálogo compartido registra la terminación y abre la definitiva ===== *@
 <DialogoDeTerminacion @ref="_registroDeTerminacion" @bind-Visible="_showTerminateDialog"
@@ -324,15 +318,25 @@
     private bool _showSelectPerson;
 
     // Diálogo: registrar / editar
-    private bool _showEditDialog, _showPersonaDialog;
+    private bool _showEditDialog;
     private bool _saving;
     private bool _isNewEmployee;
-    /// <summary>Modo alta en un paso: la persona no existe todavía y sus campos se editan aquí (FR-001).</summary>
-    private bool _personaNueva;
+    /// <summary>
+    /// Feature 029: la persona de la ficha. Nueva, se registra con la ficha laboral (FR-001 de la 008); existente, se corrige aquí mismo
+    /// con el permiso y se guarda con la ficha en un paso.
+    /// </summary>
+    private PersonaEnFicha _persona = PersonaEnFicha.Vacia();
+    private bool _personaNueva => _persona.Nueva;
+    private PersonaFormularioModelo _personaModelo => _persona.Modelo;
+    private bool _puedeEditarPersona;
+    private string? _employeeVersion;
+
+    /// <summary>La pestaña abierta: Identificación con persona nueva, Datos laborales al editar (FR-007).</summary>
+    private int _pestana;
+    private const int PestanaDelRol = 4;
     private string _dialogTitle = "";
     private Guid? _employeePublicId;     // null si es nuevo
     private Guid? _personPublicId;       // null si la persona es nueva
-    private PersonaFormularioModelo _personaModelo = PersonaFormularioModelo.Nuevo();
     private EmployeeModel _employeeModel = new();
     private Guid? _centroFiltro;
     private Guid? _centroOriginal;
@@ -391,8 +395,11 @@
         }
     }
 
-    private async Task CalcularPermisosAsync() =>
+    private async Task CalcularPermisosAsync()
+    {
         _puedeCrearPersona = await Permisos.TieneAsync("Core.People.Create");
+        _puedeEditarPersona = await Permisos.TieneAsync(PersonaEnFicha.PermisoDeEditar);
+    }
 
     private async Task LoadLookups()
     {
@@ -511,8 +518,7 @@
             return;
         }
         _personPublicId = personaId;
-        _personaNueva = false;
-        _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
+        _persona = PersonaEnFicha.DeExistente(persona.Value, _puedeEditarPersona);
 
         if (persona.Value.IsEmployee)
         {
@@ -543,9 +549,8 @@
         _showSelectPerson = false;
         _colision = null;
         _personPublicId = null;
-        _personaNueva = true;
         // Sólo dígitos → es el documento; con nombre, el documento queda vacío.
-        _personaModelo = PersonaFormularioModelo.Nuevo(termino.All(char.IsDigit) ? termino : null);
+        _persona = PersonaEnFicha.DeNueva(termino.All(char.IsDigit) ? termino : null);
         AbrirRegistro("Registrar empleado (persona nueva)");
     }
 
@@ -563,6 +568,8 @@
             PayrollPlanPublicId = (_planes.FirstOrDefault(p => p.IsDefault) ?? _planes.FirstOrDefault())?.PublicId,
         };
         _planOriginal = _employeeModel.PayrollPlanPublicId;
+        _employeeVersion = null;
+        _pestana = _persona.Nueva ? 0 : PestanaDelRol;
         _showEditDialog = true;
     }
 
@@ -574,6 +581,8 @@
         _employeeModel = MapEmployeeDto(ficha);
         _planOriginal = ficha.PayrollPlanPublicId; _planDesde = DateTime.Today;
         _centroOriginal = ficha.CostCenterPublicId;
+        _employeeVersion = ficha.Version;
+        _pestana = PestanaDelRol;
         _showEditDialog = true;
     }
 
@@ -598,8 +607,7 @@
                 return;
             }
             _personPublicId = ficha.PersonPublicId;
-            _personaNueva = false;
-            _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
+            _persona = PersonaEnFicha.DeExistente(persona.Value, _puedeEditarPersona);
             _colision = null;
             AbrirEdicion(ficha);
         }
@@ -609,21 +617,13 @@
         }
     }
 
-    /// <summary>Volvió el diálogo compartido de Personas: se refrescan los datos de sólo lectura.</summary>
-    private async Task PersonaEditadaAsync(Guid personaId)
-    {
-        var persona = await Personas.ObtenerAsync(personaId);
-        if (persona.IsSuccess && persona.Value is not null)
-            _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
-        await LoadData();
-    }
-
     private void CancelEdit()
     {
         _showEditDialog = false;
         _employeePublicId = null;
         _colision = null;
-        _personaModelo = PersonaFormularioModelo.Nuevo();
+        _persona = PersonaEnFicha.Vacia();
+        _employeeVersion = null;
         _employeeModel = new EmployeeModel();
     }
 
@@ -633,11 +633,9 @@
     {
         if (_saving) return;
 
-        if (_personaNueva)
-        {
-            var avisos = _personaModelo.Validar();
-            if (avisos.Count > 0) { await Notification.WarningAsync(avisos[0]); return; }
-        }
+        // Feature 029: la persona se valida en el alta y cuando se corrigió algo; sin cambios no viaja (FR-004).
+        var avisos = _persona.Validar();
+        if (avisos.Count > 0) { await Notification.WarningAsync(avisos[0]); return; }
         if (_employeeModel.BaseSalary <= 0)
         {
             await Notification.WarningAsync("El salario base debe ser mayor a 0.");
@@ -666,12 +664,13 @@
                 return;
             }
 
-            // Persona existente: la ficha va sola; los datos personales NO se tocan desde aquí (FR-005).
-            HttpResponseMessage resEmp;
+            // Persona existente: la ficha y, si se corrigió, la persona, en un paso (feature 029, FR-003).
+            var correccion = _persona.Correccion();
             if (_isNewEmployee)
             {
-                resEmp = await Http.PostAsJsonAsync("/api/payroll/employees",
-                    PayloadLaboral() with { PersonPublicId = _personPublicId!.Value });
+                var r = await Personas.EmplearPersonaExistenteAsync(new EmpleoConCorreccionRequest(correccion,
+                    PayloadLaboral() with { PersonPublicId = _personPublicId!.Value }));
+                if (!r.IsSuccess) { await FalloAlGuardarAsync(r.ErrorCode, r.ErrorMessage, "Error al registrar el empleado"); return; }
             }
             else
             {
@@ -694,32 +693,30 @@
                     CostCenterPublicId = _employeeModel.CostCenterPublicId,
                     ClearCostCenter = _employeeModel.CostCenterPublicId is null && _centroOriginal is not null
                 };
-                resEmp = await Http.PutAsJsonAsync($"/api/payroll/employees/{_employeePublicId}", updatePayload);
+                var r = await Personas.ActualizarEmpleadoConPersonaAsync(_employeePublicId!.Value,
+                    new EdicionEmpleadoConPersonaRequest(correccion, updatePayload, _employeeVersion));
+                if (!r.IsSuccess) { await FalloAlGuardarAsync(r.ErrorCode, r.ErrorMessage, "Error al guardar el empleado"); return; }
+
                 // El plan no va en el PUT: cambiarlo lleva fecha de efecto y sus propias reglas.
-                if (resEmp.IsSuccessStatusCode && _employeeModel.PayrollPlanPublicId is { } planNuevo && planNuevo != _planOriginal)
+                if (_employeeModel.PayrollPlanPublicId is { } planNuevo && planNuevo != _planOriginal)
                 {
                     var resPlan = await Http.PostAsJsonAsync($"/api/payroll/employees/{_employeePublicId}/plan",
                         new { PlanPublicId = planNuevo, EffectiveFrom = _planDesde });
                     if (!resPlan.IsSuccessStatusCode)
                     {
                         await Notification.ShowErrorAsync(resPlan, "Los datos se guardaron, pero el cambio de plan no");
-                        resEmp = resPlan;
+                        _showEditDialog = false;
+                        await LoadData();
+                        return;
                     }
                 }
             }
 
-            if (resEmp.IsSuccessStatusCode)
-            {
-                await Notification.SuccessAsync(_isNewEmployee
-                    ? "Empleado registrado correctamente."
-                    : "Empleado actualizado correctamente.");
-                _showEditDialog = false;
-                await LoadData();
-            }
-            else
-            {
-                await Notification.ShowErrorAsync(resEmp, "Error al guardar datos del empleado");
-            }
+            await Notification.SuccessAsync(_isNewEmployee
+                ? "Empleado registrado correctamente."
+                : correccion is null ? "Empleado actualizado correctamente." : "Empleado y datos de la persona actualizados correctamente.");
+            _showEditDialog = false;
+            await LoadData();
         }
         catch (Exception ex)
         {
@@ -739,6 +736,27 @@
         _employeeModel.PayrollPlanPublicId, _employeeModel.PayrollBankPublicId,
         string.IsNullOrWhiteSpace(_employeeModel.PayrollBankAccountNumber) ? null : _employeeModel.PayrollBankAccountNumber,
         _employeeModel.PayrollBankAccountType, _employeeModel.CostCenterPublicId);
+
+    /// <summary>Feature 029: un error de la persona lleva a su pestaña (FR-009); una versión vieja pide recargar (FR-010).</summary>
+    private async Task FalloAlGuardarAsync(string? codigo, string? mensaje, string titulo)
+    {
+        if (PersonaEnFicha.SeccionDelError(codigo, mensaje) is { } seccion)
+            _pestana = seccion switch
+            {
+                SeccionDePersona.Contacto => 1,
+                SeccionDePersona.Demografia => 2,
+                SeccionDePersona.DatosTributarios => 3,
+                _ => 0,
+            };
+        if (codigo is not null && codigo.EndsWith(".ChangedMeanwhile", StringComparison.Ordinal))
+        {
+            await Notification.WarningAsync(mensaje ?? "Alguien más cambió esta ficha. Ciérrala y ábrela de nuevo.");
+            return;
+        }
+        await Notification.ErrorAsync(codigo == "Generic.NotFound"
+            ? $"{titulo}: {NotificationServiceExtensions.SinPermiso}"
+            : $"{titulo}: {mensaje}");
+    }
 
     /// <summary>Documento duplicado o de una eliminada: se ofrece la salida junto al formulario (FR-007, FR-016); lo demás, como aviso.</summary>
     private async Task FalloDelAltaAsync(string? codigo, string? mensaje)
@@ -867,6 +885,8 @@
     private class EmployeeDetailDto
     {
         public Guid PublicId { get; set; }
+        /// <summary>Feature 029 (FR-010): la versión de la ficha que se leyó.</summary>
+        public string? Version { get; set; }
         public Guid PersonPublicId { get; set; }
         public string FirstName { get; set; } = "";
         public string LastName { get; set; } = "";
