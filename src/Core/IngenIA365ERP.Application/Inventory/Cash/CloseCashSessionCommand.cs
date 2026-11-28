@@ -451,8 +451,10 @@ public sealed class ArqueoDeLaSesion(IApplicationDbContext db, IDateTimeService 
         // 2026-11-24: con el arqueo sencillo (Caja.ArqueoEstricto apagado) el faltante va al gasto (decisión del dueño) y el motivo se pide sólo fuera de
         // la tolerancia.
         var estricto = await sesiones.ArqueoEstrictoAsync(ct);
+        // 2026-11-28: con el arqueo sencillo manda Caja.FaltanteDelArqueoSencillo, leído al arquear; un cajero sin persona sigue al gasto.
         var tratamiento = !estricto
-            ? CashDifferenceTreatment.ShortageToExpense
+            ? (sesion.CashierPersonId is not null && await sesiones.TratamientoDelFaltanteAsync(ct) == EvaluadorDeArqueo.FaltanteACargoDelCajero
+                ? CashDifferenceTreatment.ShortageToCashier : CashDifferenceTreatment.ShortageToExpense)
             : EvaluadorDeArqueo.TratamientoDelFaltanteDesde(string.IsNullOrWhiteSpace(sesion.ShortageTreatment)
                 ? EvaluadorDeArqueo.FaltanteAlGasto : sesion.ShortageTreatment);
         var resultado = EvaluadorDeArqueo.Evaluar(esperado, preparados.Select(p => new ConteoDeMedio(p.PaymentMeansId, p.Counted, p.Reason)).ToList(), tratamiento,

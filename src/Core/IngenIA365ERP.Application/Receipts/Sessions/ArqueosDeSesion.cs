@@ -111,7 +111,12 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
                 c.Reason));
         }
 
-        var resultado = ArqueoDeCaja.Arquear(esperado, conteos, estricto ? sellados.ShortageTreatment : CountTreatment.Expense,
+        // 2026-11-28: con el arqueo sencillo el faltante va al gasto o, con Caja.FaltanteDelArqueoSencillo = «Cajero», a la cuenta por cobrar al cajero.
+        // Un cajero sin persona no puede ser tercero de la cuenta por cobrar: su faltante sigue al gasto.
+        var faltanteSencillo = await FaltanteDelArqueoSencillo.AlCajeroAsync(parametros, reloj.HoyLocal, ct)
+            && await db.Users.AsNoTracking().IgnoreQueryFilters().AnyAsync(u => u.Id == sesion.CashierUserId && u.PersonId != null, ct)
+                ? CountTreatment.CashierReceivable : CountTreatment.Expense;
+        var resultado = ArqueoDeCaja.Arquear(esperado, conteos, estricto ? sellados.ShortageTreatment : faltanteSencillo,
             motivoSoloFueraDeTolerancia: !estricto);
         if (resultado.SinMotivo.Count > 0) return Falla(ErroresDeRecaudo.SinMotivo(resultado.SinMotivo));
         return Result.Success(new Evaluado(resultado, detalle, estricto));

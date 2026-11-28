@@ -60,11 +60,15 @@ public sealed class SesionesDeCaja(
 
     /// <summary>
     /// 2026-11-26: el tratamiento del faltante (<c>Caja.TratamientoFaltante</c>, el de Recaudo, común a las dos cajas), en el vocabulario del punto de venta.
-    /// Con el arqueo sencillo va al gasto, como en Recaudo. Sin lector de parámetros, al gasto.
+    /// Con el arqueo sencillo, el de Caja.FaltanteDelArqueoSencillo, como en Recaudo. Sin lector de parámetros, al gasto.
     /// </summary>
     public async Task<string> TratamientoDelFaltanteAsync(CancellationToken ct)
     {
-        if (parametros is null || reloj is null || !await ArqueoEstrictoAsync(ct)) return EvaluadorDeArqueo.FaltanteAlGasto;
+        if (parametros is null || reloj is null) return EvaluadorDeArqueo.FaltanteAlGasto;
+        // 2026-11-28: con el arqueo sencillo manda Caja.FaltanteDelArqueoSencillo (al gasto por defecto, o al cajero).
+        if (!await ArqueoEstrictoAsync(ct))
+            return await IngenIA365ERP.Application.Receipts.Common.FaltanteDelArqueoSencillo.AlCajeroAsync(parametros, reloj.HoyLocal, ct)
+                ? EvaluadorDeArqueo.FaltanteACargoDelCajero : EvaluadorDeArqueo.FaltanteAlGasto;
         var valor = await parametros.TextoAsync(IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaTratamientoFaltante, reloj.HoyLocal, ct);
         return valor == "CashierReceivable" ? EvaluadorDeArqueo.FaltanteACargoDelCajero : EvaluadorDeArqueo.FaltanteAlGasto;
     }

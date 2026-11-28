@@ -83,8 +83,8 @@ viene apagado**, y entonces el arqueo es sencillo:
   abren en cero) y lo digitado distinto sólo se avisa.
 - No hay arqueo ciego, aunque `Caja.ArqueoCiego` esté encendido.
 - El motivo se pide sólo si la diferencia pasa la tolerancia del medio.
-- La diferencia queda resuelta al cerrar, sin que otra persona la apruebe. El faltante va **al gasto** (decisión del dueño). En Recaudo, la línea
-  queda aprobada por quien cerró con el motivo «arqueo sencillo».
+- La diferencia queda resuelta al cerrar, sin que otra persona la apruebe. El faltante va **al gasto**, salvo que `Caja.FaltanteDelArqueoSencillo`
+  diga «Cajero» (ver abajo). En Recaudo, la línea queda aprobada por quien cerró con el motivo «arqueo sencillo».
 - Tarjetas y transferencias se cuentan con un total, sin lote de datáfono ni cotejo pago por pago.
 - La caja olvidada la cierra su cajero, o un supervisor sin testigo.
 - El movimiento con la bóveda no pide segundo custodio ni sello. El acta del sorpresivo y los soportes del ajuste y de la reclasificación son
@@ -94,6 +94,17 @@ viene apagado**, y entonces el arqueo es sencillo:
 `Caja.CajeroCierraSuSesionOlvidada` y `Caja.CajeroApruebaSuDiferencia`.
 
 El parámetro **no se sella al abrir**: se lee al momento de cada operación, así que cambiarlo rige también para las cajas que ya están abiertas.
+
+### Faltante y sobrante a cargo del cajero (2026-11-28)
+
+Pedido del dueño para COOFLOPAL: con el arqueo sencillo, el faltante como cuenta por cobrar al cajero y el sobrante como cuenta por pagar al cajero.
+
+- **`Caja.FaltanteDelArqueoSencillo`** (`RCD`, lo leen las dos cajas al arquear): «Gasto» (de fábrica, como hasta ese día) o «Cajero». Con «Cajero»
+  el faltante va al rol «Cuenta por cobrar al cajero» en Recaudo (y queda en Faltantes por cobrar) y al rol «Faltante» en el punto de venta, con el
+  cajero como tercero. Un cajero sin persona vinculada sigue al gasto.
+- **El sobrante lleva siempre al cajero como tercero**, en el arqueo, en el ajuste de sesión que sube lo contado y cuando el sobrante pasa a ingreso.
+  Si es una cuenta por pagar al cajero o un ingreso lo decide la matriz: rol «Sobrantes de caja» en Recaudo, «Sobrante» en el punto de venta.
+- La cuenta de cada rol debe estar habilitada para el módulo (Recaudo, Inventario) y, si es por cajero, exigir tercero.
 La pantalla lo pregunta en `GET /api/receipts/sessions/count-policy`.
 
 Lo vigilan `ArqueoSencilloTests` (Recaudo) y las pruebas del arqueo sencillo en `CashCommandsTests` (punto de venta). Las e2e de la caja de Recaudo
@@ -115,6 +126,6 @@ Pedido del dueño: «en Mi caja no me cuenta las ventas que hice por factura de 
   como el punto de venta; con el estricto sigue exigiendo el fondo.
 - **Un solo parámetro para las dos cajas.** `Caja.UnaSesionPorCajero` y `Caja.TratamientoFaltante` son los de Recaudo (`RCD`) y los lee
   también el punto de venta, como `Caja.ArqueoEstricto` y `Caja.SoloCajerosAsignados`. Los de Inventario se retiraron. El faltante va al gasto
-  por defecto y siempre con el arqueo sencillo.
+  por defecto y, con el arqueo sencillo, según `Caja.FaltanteDelArqueoSencillo` (desde el 2026-11-28).
 - **El cierre del día del punto de venta** no se hace con diferencias de arqueo esperando aprobación (`Inventory.DayClose.DifferencesPending`).
 - **El cierre del día de Recaudo** cuenta los recibos vigentes y, aparte, los anulados (antes las anulaciones salían siempre en cero).
