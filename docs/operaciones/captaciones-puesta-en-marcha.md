@@ -201,7 +201,9 @@ Detalles que importan:
   «actualizar datos».
 - El **interés causado y no liquidado** entra como saldo inicial del interés por pagar y **no se vuelve a causar**: la primera liquidación lo
   liquida.
-- En aportes, `minimoNoReducible`, `ingresoRegistrado` y `cuotaPactada` son **informativos**: se guardan en la fila y sólo avisan.
+- En aportes, `minimoNoReducible` e `ingresoRegistrado` son **informativos**: se guardan en la fila y sólo avisan. `cuotaPactada` (desde el
+  2026-11-28) **rige**: vacía, la cuenta cobra la cuota de la línea; con valor, al activar queda como cuota propia de la cuenta, con la periodicidad y el
+  día de la línea, y `0` = esa cuenta no cobra cuota (por ejemplo, la segunda cuenta de aportes de un asociado). Se corrige después en la cuenta, con motivo.
 
 **Aplicar la carga** («Aplicar la carga…», con motivo): valida entre partes y, con un error, **no guarda nada**. Si aplica, calcula el cuadre,
 deja la carga `Applied` con su **plazo de activación** (corte + `Captaciones.DiasMaximosFechaValor`) y emite el informativo

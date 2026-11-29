@@ -666,7 +666,7 @@ internal sealed class LecturaDeParteDeCaptaciones(
                 "La cuota de la línea es un porcentaje del ingreso y la fila no trae el ingreso registrado: revise el ingreso del asociado en Asociados.");
         if (cuota is not null)
             fila.Aviso(C.CuotaPactada, "Lending.Migration.InstallmentDiffers",
-                "La cuota pactada se conserva como dato de la carga: la cuota exigible después de activar la calcula la línea.");
+                "La cuota pactada queda como cuota propia de la cuenta al activar (con la periodicidad de la línea); 0 = la cuenta no cobra cuota.");
 
         if (asociado is { AsociadaAlCorte: false })
             fila.Error(C.Asociado, "Lending.Savings.MembersOnly", "Una cuenta de aportes es de un asociado vigente al corte, y esta persona no lo estaba.");
