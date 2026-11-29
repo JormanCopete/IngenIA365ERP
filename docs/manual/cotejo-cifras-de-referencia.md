@@ -16,8 +16,9 @@ Menú **Implantación** (sólo lo ven quienes tienen alguno de sus permisos):
 
 El inventario se coteja aparte, en **Inventario › Cifras de referencia**.
 
-Los permisos los siembra la API al arrancar. El administrador de la cooperativa los tiene. A los demás roles se asignan a quien hace la
-implantación.
+Los permisos los siembra la API al arrancar. Los tienen el administrador de la cooperativa y el rol integrado **Implantación**
+(`Implantacion`), que la API crea en cada cooperativa con sólo estos cuatro permisos: se le suma al usuario que hace la implantación además de
+su rol de siempre. Ningún otro rol integrado los trae.
 
 ## Cómo se usa
 

@@ -8,7 +8,7 @@ namespace IngenIA365ERP.Identity.Seed;
 /// <summary>
 /// Los permisos del cotejo con cifras de referencia de la implantación (2026-11-28): uno por área, porque cada cotejo muestra los saldos de
 /// su módulo (y el de Cartera, Captaciones y Asociados, datos personales). Los siembra la API al arrancar, como los demás catálogos; CompanyAdmin
-/// los recibe por <c>*</c> y ningún otro rol integrado los trae: se asignan a quien hace la implantación. (nuevo)
+/// los recibe por <c>*</c> y el rol integrado <c>Implantacion</c> sólo trae estos cuatro (<see cref="BuiltInRolesSeeder"/>). (nuevo)
 /// </summary>
 public static class ImplantacionPermissionCatalogSeeder
 {
