@@ -25,7 +25,7 @@ public class SegundoApellidoYOtrosNombresTests
         guardada.OtherNames.Should().Be("María");
         guardada.LastName.Should().Be("Pérez", "el primer apellido no se toca");
 
-        var r = await new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas).Handle(new UpdatePersonCommand
+        var r = await new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas).Handle(new UpdatePersonCommand
         {
             PublicId = guardada.PublicId, IdType = "C", TaxId = guardada.TaxId, FirstName = "Ana", LastName = "Pérez", SecondLastName = "", OtherNames = "  ",
         }, CancellationToken.None);

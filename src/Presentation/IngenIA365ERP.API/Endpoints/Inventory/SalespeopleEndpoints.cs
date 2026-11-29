@@ -8,6 +8,7 @@ using IngenIA365ERP.Application.Inventory.Salespeople.Commands.RegisterSalespers
 using IngenIA365ERP.Application.Inventory.Salespeople.Commands.UpdateSalesperson;
 using IngenIA365ERP.Application.Inventory.Salespeople.Import;
 using IngenIA365ERP.Application.Inventory.Salespeople.Queries;
+using IngenIA365ERP.Application.Inventory.Salespeople.Commands.SaveSalespersonWithPerson;
 using MediatR;
 
 namespace IngenIA365ERP.API.Endpoints.Inventory;
@@ -77,6 +78,25 @@ public class SalespeopleEndpoints : ICarterModule
                     OperationKey = http.ClaveDeOperacion(),
                 }, ct))
             .WithName("Inventory_Salespeople_Update")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .ConClaveDeOperacion()
+            .RequirePermission(Administrar);
+
+        // Feature 029 (HU2, HU4): la ficha guarda el rol y, si vino, la corrección de la persona en un paso. El permiso de la persona
+        // (Core.People.Update) lo comprueba el handler sólo si hay corrección.
+        group.MapPut("/{id:guid}/with-person", async (Guid id, UpdateSalespersonWithPersonCommand command, HttpContext http, ISender sender, CancellationToken ct) =>
+                await sender.Send(command with { SalespersonPublicId = id, OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Inventory_Salespeople_UpdateWithPerson")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .ConClaveDeOperacion()
+            .RequirePermission(Administrar);
+
+        group.MapPost("/for-person", async (RegisterSalespersonForPersonCommand command, HttpContext http, ISender sender, CancellationToken ct) =>
+            {
+                var r = await sender.Send(command with { OperationKey = http.ClaveDeOperacion() }, ct);
+                return r.IsSuccess ? (object)Results.Created($"/api/inventory/salespeople/{r.Value.SalespersonPublicId}", r.Value) : r;
+            })
+            .WithName("Inventory_Salespeople_RegisterForPerson")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()
             .RequirePermission(Administrar);

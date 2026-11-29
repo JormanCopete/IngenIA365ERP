@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Concurrencia;
 ﻿using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Core.People.Services;
@@ -171,7 +172,9 @@ public record AssociateEditDto(
     string? SpouseEmployer,
     decimal SpouseSalary,
     string? SpousePosition,
-    string? SpouseProfession);
+    string? SpouseProfession,
+    // Feature 029 (FR-010): la versión que leyó la ficha.
+    string? Version = null);
 
 /// <summary>
 /// Recupera el rol asociado para una persona dada (si existe).
@@ -225,7 +228,8 @@ public class GetAssociateByPersonIdQueryHandler(IApplicationDbContext context)
             entity.IsSiplaExempt, entity.SinglePromissoryNote, entity.PledgesContributions, entity.InManagement,
             entity.IsFromGovernment, entity.IsPublicResourceAdmin, entity.IsPensioner, entity.IsInsubordinate,
             entity.IsOnVacation, entity.IsOnUnpaidLeave,
-            entity.SpouseEmployer, entity.SpouseSalary, entity.SpousePosition, entity.SpouseProfession));
+            entity.SpouseEmployer, entity.SpouseSalary, entity.SpousePosition, entity.SpouseProfession,
+            VersionDeRegistro.De(entity)));
     }
 }
 
@@ -306,6 +310,7 @@ public class GetAssociateByIdQueryHandler(IApplicationDbContext context)
             entity.SpouseEmployer,
             entity.SpouseSalary,
             entity.SpousePosition,
-            entity.SpouseProfession));
+            entity.SpouseProfession,
+            VersionDeRegistro.De(entity)));
     }
 }

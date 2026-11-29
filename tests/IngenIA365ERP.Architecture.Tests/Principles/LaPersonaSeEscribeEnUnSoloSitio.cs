@@ -69,6 +69,63 @@ public class LaPersonaSeEscribeEnUnSoloSitio
             "(feature 008, FR-006; Principio V):\n  " + string.Join("\n  ", escritores));
     }
 
+    /// <summary>Feature 029: las fichas de rol que contienen a la persona.</summary>
+    private static readonly string[] FichasDeRol =
+    [
+        Path.Combine("Pages", "Asociados", "RegistroAsociado.razor"),
+        Path.Combine("Pages", "Nomina", "Empleados.razor"),
+        Path.Combine("Pages", "Ventas", "Vendedores.razor"),
+    ];
+
+    /// <summary>
+    /// Feature 029 (FR-001, FR-006, SC-002): las fichas de Asociados, Empleados y Vendedores editan la persona ahí mismo, con las cuatro
+    /// secciones de Personas, y ya no abren el diálogo encima («Editar datos de la persona»). Hasta el 2026-11-28 lo abrían, mostraban
+    /// «Guardar cambios» con los campos bloqueados y no pedían los datos tributarios.
+    /// </summary>
+    [Fact]
+    public void Las_fichas_de_rol_editan_la_persona_en_la_misma_ficha()
+    {
+        string[] secciones = ["Identificacion", "Contacto", "Demografia", "DatosTributarios"];
+        var fallas = new List<string>();
+        foreach (var ficha in FichasDeRol)
+        {
+            var texto = File.ReadAllText(Path.Combine(Shared, ficha));
+            if (Regex.IsMatch(texto, @"<PersonaDialog\b"))
+                fallas.Add($"{ficha}: abre PersonaDialog para editar la persona (debe editarse en la misma ficha)");
+            if (texto.Contains("Editar datos de la persona", StringComparison.Ordinal))
+                fallas.Add($"{ficha}: conserva el botón «Editar datos de la persona»");
+            foreach (var seccion in secciones.Where(x => !texto.Contains($"SeccionDePersona.{x}", StringComparison.Ordinal)))
+                fallas.Add($"{ficha}: le falta la sección {seccion} de la persona");
+            if (!texto.Contains("<AvisoDePersonaEnFicha", StringComparison.Ordinal))
+                fallas.Add($"{ficha}: no usa AvisoDePersonaEnFicha (aviso sin permiso y otros roles)");
+            if (!texto.Contains("PersonaEnFicha.DeExistente", StringComparison.Ordinal))
+                fallas.Add($"{ficha}: no arma la persona con PersonaEnFicha");
+        }
+
+        Assert.True(fallas.Count == 0, "Las fichas de rol deben editar la persona en la misma ficha (feature 029):\n  " + string.Join("\n  ", fallas));
+    }
+
+    /// <summary>
+    /// Feature 029 (FR-003, FR-013): la corrección de la persona desde una ficha de rol viaja con el rol por las rutas en un paso
+    /// (<c>with-person</c>, <c>for-person</c>); ninguna ficha guarda el rol por su ruta suelta mientras la persona se edita aparte.
+    /// </summary>
+    [Fact]
+    public void Las_fichas_de_rol_guardan_persona_y_rol_en_un_paso()
+    {
+        var sueltas = new Regex(@"(PostAsJsonAsync|PutAsJsonAsync)\s*\(\s*\$?""/api/(core/associates|payroll/employees)(/\{[^}]+\})?""",
+            RegexOptions.Compiled);
+        var fallas = FichasDeRol
+            .Where(f => sueltas.IsMatch(File.ReadAllText(Path.Combine(Shared, f))))
+            .ToList();
+        var vendedores = File.ReadAllText(Path.Combine(Shared, FichasDeRol[2]));
+        if (Regex.IsMatch(vendedores, @"\bActualizarVendedorAsync\s*\("))
+            fallas.Add(FichasDeRol[2] + " (ActualizarVendedorAsync)");
+
+        Assert.True(fallas.Count == 0,
+            "Estas fichas guardan el rol por la ruta suelta; persona y rol van juntos por with-person/for-person (feature 029):\n  " +
+            string.Join("\n  ", fallas));
+    }
+
     [Fact]
     public void Ninguna_pantalla_declara_su_propio_modelo_de_persona()
     {

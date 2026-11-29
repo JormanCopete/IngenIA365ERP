@@ -121,35 +121,35 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@(_guardado.Activa || _cargaDialogo.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
-            @if (!_personaNueva)
+            <AvisoDePersonaEnFicha Persona="@_persona" Rol="RolDeFicha.Asociado" />
+            @if (!_persona.Nueva)
             {
-                <div class="persona-solo-lectura">
-                    <span class="muted">
-                        Datos personales de <strong>@_personaModelo.NombreVisible</strong> — se leen aquí; se editan en Personas.
-                    </span>
-                    <PermissionGate Required="Core.People.Update">
-                        <SfButton CssClass="e-small" IconCss="e-icons e-edit" OnClick="@(() => _showPersonaDialog = true)">Editar datos de la persona</SfButton>
-                    </PermissionGate>
-                </div>
+                <PermissionGate Required="Core.People.Update" Fallback="@AvisoDePersonaEnFicha.SinPermiso(RolDeFicha.Asociado)" />
             }
-            <SfTab>
+            <SfTab @bind-SelectedItem="_pestana">
                 <TabItems>
                     <TabItem>
                         <ChildContent><TabHeader Text="Identificación" /></ChildContent>
                         <ContentTemplate>
-                            <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" />
+                            <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
                         </ContentTemplate>
                     </TabItem>
                     <TabItem>
                         <ChildContent><TabHeader Text="Contacto" /></ChildContent>
                         <ContentTemplate>
-                            <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" Ciudades="@_ciudades" />
+                            <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" Ciudades="@_ciudades" />
                         </ContentTemplate>
                     </TabItem>
                     <TabItem>
                         <ChildContent><TabHeader Text="Demografía" /></ChildContent>
                         <ContentTemplate>
-                            <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_personaModelo" Deshabilitado="@(!_personaNueva)" />
+                            <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
+                        </ContentTemplate>
+                    </TabItem>
+                    <TabItem>
+                        <ChildContent><TabHeader Text="Datos tributarios" /></ChildContent>
+                        <ContentTemplate>
+                            <PersonaCampos Seccion="SeccionDePersona.DatosTributarios" Modelo="@_persona.Modelo" Deshabilitado="@(!_persona.Editable)" />
                         </ContentTemplate>
                     </TabItem>
 
@@ -330,8 +330,6 @@
     </DialogButtons>
 </SfDialog>
 
-@* El único sitio que escribe la persona: el diálogo compartido de Personas (FR-005). *@
-<PersonaDialog @bind-Visible="_showPersonaDialog" PersonaPublicId="@_personPublicId" OnGuardado="@PersonaEditadaAsync" />
 
 @code {
     /// <summary>Feature 008: llegar con <c>?persona=</c> (desde Personas › Roles › «Registrar como asociado…») abre el diálogo con esa persona.</summary>
@@ -364,15 +362,24 @@
     private bool _showSelectPerson;
 
     // Diálogo: registrar / editar
-    private bool _showEditDialog, _showPersonaDialog;
+    private bool _showEditDialog;
     private bool _saving;
     private bool _isNewAssociate;
-    /// <summary>Modo alta en un paso: la persona no existe todavía y sus campos se editan aquí (FR-001).</summary>
-    private bool _personaNueva;
+    /// <summary>
+    /// Feature 029: la persona de la ficha. Nueva, se registra con la afiliación (FR-001 de la 008); existente, se corrige aquí mismo
+    /// con el permiso y se guarda con la afiliación en un paso.
+    /// </summary>
+    private PersonaEnFicha _persona = PersonaEnFicha.Vacia();
+    private PersonaFormularioModelo _personaModelo => _persona.Modelo;
+    private bool _puedeEditarPersona;
+    private string? _associateVersion;
+
+    /// <summary>La pestaña abierta: Identificación con persona nueva, Afiliación al editar (FR-007).</summary>
+    private int _pestana;
+    private const int PestanaDelRol = 4;
     private string _dialogTitle = "";
     private Guid? _associatePublicId;
     private Guid? _personPublicId;
-    private PersonaFormularioModelo _personaModelo = PersonaFormularioModelo.Nuevo();
     private AssociateModel _associateModel = new();
     private Colision? _colision;
     private bool _mostrarImportacion;
@@ -401,8 +408,11 @@
         }
     }
 
-    private async Task CalcularPermisosAsync() =>
+    private async Task CalcularPermisosAsync()
+    {
         _puedeCrearPersona = await Permisos.TieneAsync("Core.People.Create");
+        _puedeEditarPersona = await Permisos.TieneAsync("Core.People.Update");
+    }
 
     private async Task LoadLookups()
     {
@@ -515,7 +525,7 @@
         return AbrirConPersonaExistenteAsync(person.PublicId);
     }
 
-    /// <summary>Persona existente: datos personales de sólo lectura (FR-005); si ya es asociada se edita su afiliación (US2.2).</summary>
+    /// <summary>Persona existente: se corrige en la misma ficha si se tiene el permiso (feature 029); si ya es asociada se edita su afiliación (US2.2).</summary>
     private async Task AbrirConPersonaExistenteAsync(Guid personaId)
     {
         using var carga = _cargaDialogo.Iniciar();
@@ -527,8 +537,7 @@
             return;
         }
         _personPublicId = personaId;
-        _personaNueva = false;
-        _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
+        _persona = PersonaEnFicha.DeExistente(persona.Value, _puedeEditarPersona);
 
         if (persona.Value.IsAssociate)
         {
@@ -558,8 +567,7 @@
         _showSelectPerson = false;
         _colision = null;
         _personPublicId = null;
-        _personaNueva = true;
-        _personaModelo = PersonaFormularioModelo.Nuevo(termino.All(char.IsDigit) ? termino : null);
+        _persona = PersonaEnFicha.DeNueva(termino.All(char.IsDigit) ? termino : null);
         AbrirRegistro("Registrar asociado (persona nueva)");
     }
 
@@ -569,6 +577,8 @@
         _isNewAssociate = true;
         _dialogTitle = titulo;
         _associateModel = new AssociateModel { JoinDateDt = DateTime.Today, Status = "A" };
+        _associateVersion = null;
+        _pestana = _persona.Nueva ? 0 : PestanaDelRol;
         _showEditDialog = true;
     }
 
@@ -578,6 +588,8 @@
         _isNewAssociate = false;
         _dialogTitle = $"Editar asociado: {_personaModelo.NombreVisible}";
         _associateModel = MapAssociateDto(afiliacion);
+        _associateVersion = afiliacion.Version;
+        _pestana = PestanaDelRol;
         _showEditDialog = true;
     }
 
@@ -595,8 +607,7 @@
                 return;
             }
             _personPublicId = afiliacion.PersonPublicId;
-            _personaNueva = false;
-            _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
+            _persona = PersonaEnFicha.DeExistente(persona.Value, _puedeEditarPersona);
             _colision = null;
             AbrirEdicion(afiliacion);
         }
@@ -604,15 +615,6 @@
         {
             await Notification.ErrorAsync($"Error al cargar asociado: {ex.Message}");
         }
-    }
-
-    /// <summary>Volvió el diálogo compartido de Personas: se refrescan los datos de sólo lectura.</summary>
-    private async Task PersonaEditadaAsync(Guid personaId)
-    {
-        var persona = await Personas.ObtenerAsync(personaId);
-        if (persona.IsSuccess && persona.Value is not null)
-            _personaModelo = PersonaFormularioModelo.DesdeDto(persona.Value);
-        await LoadData();
     }
 
     private static AssociateModel MapAssociateDto(AssociateEditDto a) => new()
@@ -649,7 +651,8 @@
         _showEditDialog = false;
         _associatePublicId = null;
         _colision = null;
-        _personaModelo = PersonaFormularioModelo.Nuevo();
+        _persona = PersonaEnFicha.Vacia();
+        _associateVersion = null;
         _associateModel = new AssociateModel();
     }
 
@@ -659,22 +662,20 @@
     {
         if (_saving) return;
 
-        if (_personaNueva)
-        {
-            var avisos = _personaModelo.Validar();
-            if (avisos.Count > 0) { await Notification.WarningAsync(avisos[0]); return; }
-        }
+        // Feature 029: la persona se valida en el alta y cuando se corrigió algo; sin cambios no viaja (FR-004).
+        var avisos = _persona.Validar();
+        if (avisos.Count > 0) { await Notification.WarningAsync(avisos[0]); return; }
 
         _saving = true;
         _colision = null;
         using var guardado = _guardado.Iniciar();
         try
         {
-            if (_isNewAssociate && _personaNueva)
+            if (_isNewAssociate && _persona.Nueva)
             {
                 // Un solo paso: persona y afiliación juntas o ninguna (FR-001).
                 var r = await Personas.RegistrarAsociadoConPersonaAsync(
-                    new AltaAsociadoConPersonaRequest(_personaModelo.AInput(), PayloadAfiliacion()));
+                    new AltaAsociadoConPersonaRequest(_persona.Modelo.AInput(), PayloadAfiliacion()));
                 if (!r.IsSuccess) { await FalloDelAltaAsync(r.ErrorCode, r.ErrorMessage); return; }
                 await Notification.SuccessAsync("Persona y asociado registrados correctamente.");
                 _showEditDialog = false;
@@ -682,31 +683,26 @@
                 return;
             }
 
-            // Persona existente: la afiliación va sola; los datos personales NO se tocan desde aquí (FR-005).
-            HttpResponseMessage resAssoc;
+            // Persona existente: la afiliación y, si se corrigió, la persona, en un paso (feature 029, FR-003).
+            var correccion = _persona.Correccion();
             if (_isNewAssociate)
             {
-                resAssoc = await Http.PostAsJsonAsync("/api/core/associates",
-                    PayloadAfiliacion() with { PersonPublicId = _personPublicId!.Value });
+                var r = await Personas.AfiliarPersonaExistenteAsync(new AfiliacionConCorreccionRequest(correccion,
+                    PayloadAfiliacion() with { PersonPublicId = _personPublicId!.Value }));
+                if (!r.IsSuccess) { await FalloAlGuardarAsync(r.ErrorCode, r.ErrorMessage, "Error al registrar el asociado"); return; }
             }
             else
             {
-                resAssoc = await Http.PutAsJsonAsync($"/api/core/associates/{_associatePublicId}",
-                    PayloadAfiliacion() with { Status = _associateModel.Status });
+                var r = await Personas.ActualizarAsociadoConPersonaAsync(_associatePublicId!.Value, new EdicionAsociadoConPersonaRequest(correccion,
+                    PayloadAfiliacion() with { Status = _associateModel.Status }, _associateVersion));
+                if (!r.IsSuccess) { await FalloAlGuardarAsync(r.ErrorCode, r.ErrorMessage, "Error al guardar el asociado"); return; }
             }
 
-            if (resAssoc.IsSuccessStatusCode)
-            {
-                await Notification.SuccessAsync(_isNewAssociate
-                    ? "Asociado registrado correctamente."
-                    : "Asociado actualizado correctamente.");
-                _showEditDialog = false;
-                await LoadData();
-            }
-            else
-            {
-                await Notification.ShowErrorAsync(resAssoc, "Error al guardar datos del asociado");
-            }
+            await Notification.SuccessAsync(_isNewAssociate
+                ? "Asociado registrado correctamente."
+                : correccion is null ? "Asociado actualizado correctamente." : "Asociado y datos de la persona actualizados correctamente.");
+            _showEditDialog = false;
+            await LoadData();
         }
         catch (Exception ex)
         {
@@ -716,6 +712,27 @@
         {
             _saving = false;
         }
+    }
+
+    /// <summary>Feature 029: un error de la persona lleva a su pestaña (FR-009); una versión vieja pide recargar (FR-010).</summary>
+    private async Task FalloAlGuardarAsync(string? codigo, string? mensaje, string titulo)
+    {
+        if (PersonaEnFicha.SeccionDelError(codigo, mensaje) is { } seccion)
+            _pestana = seccion switch
+            {
+                SeccionDePersona.Contacto => 1,
+                SeccionDePersona.Demografia => 2,
+                SeccionDePersona.DatosTributarios => 3,
+                _ => 0,
+            };
+        if (codigo is not null && codigo.EndsWith(".ChangedMeanwhile", StringComparison.Ordinal))
+        {
+            await Notification.WarningAsync(mensaje ?? "Alguien más cambió esta ficha. Ciérrala y ábrela de nuevo.");
+            return;
+        }
+        await Notification.ErrorAsync(codigo == "Generic.NotFound"
+            ? $"{titulo}: {NotificationServiceExtensions.SinPermiso}"
+            : $"{titulo}: {mensaje}");
     }
 
     /// <summary>Los 24 campos de <c>AssociateInput</c>; con <c>PersonPublicId</c> es <c>RegisterAssociateCommand</c>, con <c>Status</c> el PUT.</summary>
@@ -828,6 +845,8 @@
     private class AssociateEditDto
     {
         public Guid PublicId { get; set; }
+        /// <summary>Feature 029 (FR-010): la versión de la afiliación que se leyó.</summary>
+        public string? Version { get; set; }
         public Guid PersonPublicId { get; set; }
         public string PersonName { get; set; } = "";
         public string IdentificationNumber { get; set; } = "";
