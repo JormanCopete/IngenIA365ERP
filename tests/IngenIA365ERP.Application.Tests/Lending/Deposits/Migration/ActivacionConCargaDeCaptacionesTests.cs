@@ -86,6 +86,29 @@ public sealed class ActivacionConCargaDeCaptacionesTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task La_cuota_pactada_de_la_carga_queda_como_cuota_propia_y_cero_no_cobra()
+    {
+        _m.SaldoContable = rol => rol == "AportesSociales" ? 5_000_000m : 0m;
+        var carga = await _m.CargaAsync(LineNature.Contribution);
+        var sinCuota = M.Aporte("1001", "AP-77");
+        sinCuota[C.CuotaPactada] = "0";
+        var conOtra = M.Aporte("1002", "AP-78");
+        conOtra[C.CuotaPactada] = "35019";
+        await _m.CargarAsync(carga, P.ContributionAccounts, sinCuota, conOtra);
+        (await _m.AplicarAsync(carga)).IsSuccess.Should().BeTrue();
+        carga = await _m.RecargarAsync(carga);
+        var punto = _m.Acta(carga.PublicId);
+        await AceptarTodoAsync(carga, punto);
+
+        var r = await _m.ActivarAsync(carga, punto);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : string.Empty);
+        var cuentas = await _m.Db.MemberAccounts.AsNoTracking().ToDictionaryAsync(a => a.Number, a => a.ContributionInstallmentAmount);
+        cuentas["AP-77"].Should().Be(0m, "0 = esa cuenta no cobra cuota");
+        cuentas["AP-78"].Should().Be(35_019m);
+    }
+
+    [Fact]
     public async Task Cada_cuenta_nace_con_su_saldo_inicial_por_concepto_al_corte_sin_hechos_contables_US9_4()
     {
         var carga = await AportesAplicadosAsync();

@@ -79,7 +79,7 @@ public class MigrationContributionAccountRow : AuditableEntity, IHechoInmutable
     /// <summary>El ingreso registrado, base de una cuota por porcentaje del ingreso (informativo, research E120).</summary>
     public decimal? RegisteredIncome { get; init; }
 
-    /// <summary>La cuota pactada si difiere de la de la línea (aviso; informativo, research E120).</summary>
+    /// <summary>La cuota pactada: al activar queda como cuota propia de la cuenta (0 = no cobra cuota; 2026-11-28, enmienda de research E120).</summary>
     public decimal? InstallmentAmount { get; init; }
 
     /// <summary>Σ de las cuatro clases.</summary>

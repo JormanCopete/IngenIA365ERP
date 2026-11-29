@@ -88,7 +88,8 @@ public static class CuotaPropiaDeAportes
         if (faltan.Count > 0)
             return Result.Failure(new ErrorConDatos(CodigoCuotaRequerida,
                 $"La cooperativa pide la cuota de cada cuenta de aportes: falta {string.Join(", ", faltan)}.", new { field = "contributionInstallment", missing = faltan }));
-        if (e!.Amount <= 0m) return Invalida("La cuota de aportes es mayor que cero.", "amount");
+        // 2026-11-28: 0 = la cuenta no cobra cuota (una segunda cuenta de aportes del asociado, por ejemplo).
+        if (e!.Amount < 0m) return Invalida("La cuota de aportes no puede ser negativa (0 = la cuenta no cobra cuota).", "amount");
         if (CuotasDeAportes.MesesPorPeriodo(e.Periodicity!.Value) == 0) return Invalida("Las cuotas de aportes son periódicas: elija una periodicidad.", "periodicity");
         if (e.FirstDueDate < apertura)
             return Invalida($"La fecha del primer pago no puede ser anterior a la apertura de la cuenta ({apertura:dd/MM/yyyy}).", "firstDueDate");

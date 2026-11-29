@@ -154,6 +154,12 @@ public sealed class GeneradorDeCuotas(
                     RegistroDeCuentas.MarcarCuotaGenerada(control, periodo.Clave);
                     continue;
                 }
+                // 2026-11-28: cuota propia 0 = la cuenta no cobra cuota; el período se da por generado para que no se cobre hacia atrás si cambia.
+                if (cuenta.ContributionInstallmentAmount == 0m)
+                {
+                    RegistroDeCuentas.MarcarCuotaGenerada(control, periodo.Clave);
+                    continue;
+                }
                 var version = VigenciaBitemporal.VigenteDeCartera(versiones, periodo.Desde, DateTime.MaxValue) ?? vigente;
                 var generada = await CuotaAsync(corrida, cuenta, version, periodo, ingreso, ct);
                 generadas.Add(generada);

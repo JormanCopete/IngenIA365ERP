@@ -128,6 +128,26 @@ public sealed class CuotaPropiaDeAportesTests : IDisposable
     }
 
     [Fact]
+    public async Task Con_cuota_cero_la_cuenta_no_cobra_y_al_corregirla_cobra_solo_hacia_adelante()
+    {
+        await CuotaDeLaCuentaAsync();
+        var linea = await _a.C.LineaDeAportesAsync(propia: AportesDePrueba.Version());
+        var cuenta = await _a.C.AbiertaAsync(_a.C.Apertura(linea, _a.C.Ana) with { ContributionInstallment = Propia(0m) });
+
+        await _a.GenerarAsync(cuenta, new DateOnly(2027, 1, 21));
+        (await _a.Db.AccountInstallments.CountAsync()).Should().Be(0, "cuota 0: diciembre y enero no generan cuota");
+
+        var handler = new SetContributionInstallmentCommandHandler(_a.Db, _a.G.Alcance, _a.G.Auditoria, _a.C.Parametros(), _a.G.Reloj);
+        var r = await handler.Handle(new SetContributionInstallmentCommand(cuenta.PublicId, Propia(40_000m), "Empieza a aportar por esta cuenta"), default);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        _a.Db.ChangeTracker.Clear();
+
+        await _a.GenerarAsync(cuenta, new DateOnly(2027, 2, 21));
+        var cuota = await _a.Db.AccountInstallments.AsNoTracking().SingleAsync();
+        (cuota.Amount, cuota.DueDate).Should().Be((40_000m, new DateOnly(2027, 2, 20)), "no se cobra hacia atrás lo que valía 0");
+    }
+
+    [Fact]
     public void Validar_pide_lo_que_falta_y_no_admite_el_debito_automatico()
     {
         var hoy = CuentasDePrueba.Hoy;
@@ -135,8 +155,10 @@ public sealed class CuotaPropiaDeAportesTests : IDisposable
         CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(PaymentChannel: RepaymentChannel.Cashier), false, hoy).IsSuccess.Should().BeTrue();
         CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(PaymentChannel: RepaymentChannel.DirectDebit), false, hoy).Error.Code
             .Should().Be(CuotaPropiaDeAportes.CodigoCanalNoAdmitido);
-        CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(Amount: 0m, Periodicity: RepaymentPeriodicity.Monthly, FirstDueDate: hoy,
+        CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(Amount: -1m, Periodicity: RepaymentPeriodicity.Monthly, FirstDueDate: hoy,
             PaymentChannel: RepaymentChannel.Cashier), true, hoy).Error.Code.Should().Be(CuotaPropiaDeAportes.CodigoCuotaInvalida);
+        CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(Amount: 0m, Periodicity: RepaymentPeriodicity.Monthly, FirstDueDate: hoy,
+            PaymentChannel: RepaymentChannel.Cashier), true, hoy).IsSuccess.Should().BeTrue("0 = la cuenta no cobra cuota");
         CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(10m, RepaymentPeriodicity.SinglePayment, hoy, RepaymentChannel.Cashier), true, hoy)
             .Error.Code.Should().Be(CuotaPropiaDeAportes.CodigoCuotaInvalida);
         CuotaPropiaDeAportes.Validar(new ContributionAccountInstallmentInput(Amount: 10m), true, hoy).Error.Message
