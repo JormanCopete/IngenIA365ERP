@@ -96,6 +96,22 @@ public sealed class PersonasClient(HttpClient http, CentralAuthClient auth)
     public Task<InvitationApiResult<AltaAsociadoConPersonaResultado>> RegistrarAsociadoConPersonaAsync(AltaAsociadoConPersonaRequest request, CancellationToken ct = default) =>
         EnviarAsync<AltaAsociadoConPersonaResultado>(HttpMethod.Post, "/api/core/associates/with-person", request, ct);
 
+    /// <summary>Feature 029: la ficha de Asociados guarda la afiliación y, si vino, la corrección de la persona en un paso.</summary>
+    public Task<InvitationApiResult<EmptyResponse>> ActualizarAsociadoConPersonaAsync(Guid asociado, EdicionAsociadoConPersonaRequest request, CancellationToken ct = default) =>
+        EnviarAsync<EmptyResponse>(HttpMethod.Put, $"/api/core/associates/{asociado}/with-person", request, ct);
+
+    /// <summary>Feature 029: afiliar a una persona existente corrigiendo sus datos en el mismo paso.</summary>
+    public Task<InvitationApiResult<Guid>> AfiliarPersonaExistenteAsync(AfiliacionConCorreccionRequest request, CancellationToken ct = default) =>
+        EnviarAsync<Guid>(HttpMethod.Post, "/api/core/associates/for-person", request, ct);
+
+    /// <summary>Feature 029: la ficha de Empleados guarda los datos laborales y, si vino, la corrección de la persona en un paso.</summary>
+    public Task<InvitationApiResult<EmptyResponse>> ActualizarEmpleadoConPersonaAsync(Guid empleado, EdicionEmpleadoConPersonaRequest request, CancellationToken ct = default) =>
+        EnviarAsync<EmptyResponse>(HttpMethod.Put, $"/api/payroll/employees/{empleado}/with-person", request, ct);
+
+    /// <summary>Feature 029: registrar como empleado a una persona existente corrigiendo sus datos en el mismo paso.</summary>
+    public Task<InvitationApiResult<Guid>> EmplearPersonaExistenteAsync(EmpleoConCorreccionRequest request, CancellationToken ct = default) =>
+        EnviarAsync<Guid>(HttpMethod.Post, "/api/payroll/employees/for-person", request, ct);
+
     private async Task<InvitationApiResult<T>> EnviarAsync<T>(HttpMethod metodo, string url, object? cuerpo, CancellationToken ct)
     {
         var token = auth.CurrentAccessToken;

@@ -58,6 +58,9 @@ public sealed record PersonaDto
     public bool IcaWithholdingExempt { get; init; }
     public string? CiiuCode { get; init; }
 
+    /// <summary>Feature 029 (FR-010): la versión leída; la ficha de rol la devuelve al guardar la corrección.</summary>
+    public string? Version { get; init; }
+
     public string NombreVisible => NombreDePersona.Visible(BusinessName, FirstName, OtherNames, LastName, SecondLastName);
 }
 
@@ -187,6 +190,21 @@ public sealed record OpcionDeCiudad(Guid? PublicId, string Name, string? Departm
     public string Texto =>
         (string.IsNullOrWhiteSpace(DepartmentName) ? Name : $"{Name} ({DepartmentName})") + (Retirada ? " — retirada" : "");
 }
+
+/// <summary>Feature 029: la corrección de la persona que viaja con el rol (<c>CorreccionDePersona</c> del servidor).</summary>
+public sealed record CorreccionDePersonaDto(PersonaEntradaDto Data, string? Version);
+
+/// <summary>Feature 029: el cuerpo de <c>PUT /api/core/associates/{id}/with-person</c>.</summary>
+public sealed record EdicionAsociadoConPersonaRequest(CorreccionDePersonaDto? Person, object Associate, string? AssociateVersion);
+
+/// <summary>Feature 029: el cuerpo de <c>POST /api/core/associates/for-person</c>.</summary>
+public sealed record AfiliacionConCorreccionRequest(CorreccionDePersonaDto? Person, object Associate);
+
+/// <summary>Feature 029: el cuerpo de <c>PUT /api/payroll/employees/{id}/with-person</c>.</summary>
+public sealed record EdicionEmpleadoConPersonaRequest(CorreccionDePersonaDto? Person, object Employee, string? EmployeeVersion);
+
+/// <summary>Feature 029: el cuerpo de <c>POST /api/payroll/employees/for-person</c>.</summary>
+public sealed record EmpleoConCorreccionRequest(CorreccionDePersonaDto? Person, object Employee);
 
 /// <summary>«Registrar como…» desde el diálogo de persona: el rol y la persona <b>cargada en el diálogo</b> (2026-11-16).</summary>
 public sealed record RolARegistrar(string Rol, Guid PersonaPublicId);

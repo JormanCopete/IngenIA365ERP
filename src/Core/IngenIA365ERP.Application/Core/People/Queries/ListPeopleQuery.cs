@@ -208,6 +208,9 @@ public record PersonEditDto(
     /// la mostraba vacía y el guardado siguiente la borraba. Ahora vuelve con su nombre y esta marca, y guardarla sin cambio se acepta.
     /// </summary>
     public bool CityRetired { get; init; }
+
+    /// <summary>Feature 029 (FR-010): la versión leída, para que una ficha de rol no pise el cambio de otro.</summary>
+    public string? Version { get; init; }
 }
 
 public record GetPersonByIdQuery(Guid PublicId) : IRequest<Result<PersonEditDto>>;
@@ -287,6 +290,7 @@ public class GetPersonByIdQueryHandler(IApplicationDbContext context)
             IcaWithholdingExempt = person.IcaWithholdingExempt,
             CiiuCode = person.CiiuCode,
             CityRetired = ciudadRetirada,
+            Version = IngenIA365ERP.Application.Common.Concurrencia.VersionDeRegistro.De(person),
         });
     }
 }
