@@ -352,9 +352,14 @@
 
     // -------------------------------------------------------------------------------- cuota de aportes (2026-11-24) --
 
-    private static string TextoDeCuota(CuotaDeLaCuentaDeAportesDto q) => q is { OwnInstallment: true, Amount: { } valor }
-        ? $"{Pesos(valor)} · {TextosDeCartera.Periodicidad(q.Periodicity ?? 0)}{(q.FirstDueDate is { } f ? $" · primer pago {f:dd/MM/yyyy}" : "")}"
-        : "La de la línea";
+    // 2026-11-28: una cuota propia 0 (p. ej. la migrada de una segunda cuenta) no cobra; sin periodicidad propia rige la de la línea.
+    private static string TextoDeCuota(CuotaDeLaCuentaDeAportesDto q) => q switch
+    {
+        { OwnInstallment: true, Amount: 0m } => "Sin cuota: esta cuenta no cobra cuota",
+        { OwnInstallment: true, Amount: { } valor } =>
+            $"{Pesos(valor)} · {(q.Periodicity is { } p ? TextosDeCartera.Periodicidad(p) : "periodicidad de la línea")}{(q.FirstDueDate is { } f ? $" · primer pago {f:dd/MM/yyyy}" : "")}",
+        _ => "La de la línea",
+    };
 
     private async Task AbrirCorreccionDeCuotaAsync()
     {
