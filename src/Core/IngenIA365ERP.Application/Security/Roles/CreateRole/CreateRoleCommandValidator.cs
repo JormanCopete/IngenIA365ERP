@@ -24,7 +24,7 @@ public static class ReglasDeRol
 {
     /// <summary>Códigos de los roles integrados: ninguno personalizado puede tomarlos.</summary>
     public static readonly string[] ReservedBuiltInCodes =
-        ["CompanyAdmin", "Auditor", "Operator", "ReadOnly"];
+        ["CompanyAdmin", "Auditor", "Operator", "ReadOnly", "Implantacion"];
 
     public static IRuleBuilderOptions<T, string> CodigoDeRol<T>(this IRuleBuilder<T, string> regla) =>
         regla

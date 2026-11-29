@@ -17,6 +17,7 @@ namespace IngenIA365ERP.Identity.Seed;
 ///  - <b>Auditor</b>: solo lectura + audit log + export. NO se puede eliminar.
 ///  - <b>Operator</b>: operación regular (transacciones, sin admin).
 ///  - <b>ReadOnly</b>: solo consultas.
+///  - <b>Implantacion</b>: el cotejo con cifras de referencia (2026-11-28).
 ///
 /// El patrón de permisos por rol se expresa con globs (<c>Admin.*</c>, <c>*.View</c>)
 /// y se resuelve contra el catálogo en <c>SEC_Permissions</c>. Idempotente:
@@ -34,6 +35,9 @@ public static class BuiltInRolesSeeder
             "Operación regular: transacciones del día a día, sin administración."),
         ("ReadOnly", "Solo Lectura",
             "Consultas sobre todos los módulos. No puede crear / editar."),
+        // Implantación (2026-11-28): quien carga y coteja las cifras de referencia al poner en marcha una cooperativa.
+        ("Implantacion", "Implantación",
+            "Cotejo de las cifras de referencia de la implantación: contabilidad, cartera, aportes y ahorros, asociados."),
     ];
 
     /// <summary>
@@ -128,6 +132,9 @@ public static class BuiltInRolesSeeder
                             // Feature 020 (R19): la operación diaria de Transporte; retirar, cambiar propietario, importar y facturar no.
                             .. TransportPermissionCatalogSeeder.DelOperador],
         ["ReadOnly"]     = ["*.View"],
+        // Implantación (2026-11-28): sólo el cotejo con cifras de referencia (los cuatro Implantacion.Cotejo.*). Se suma a otro rol
+        // del usuario; no trae lecturas de los módulos más allá de LecturaDeMaestros, que reciben todos.
+        ["Implantacion"] = ["Implantacion.Cotejo.*"],
         // Feature 012 (T126, T48; contracts/api.md §1.2): a propósito, ningún patrón nombra Inventory.*,
         // ElectronicInvoicing.*, Core.Taxes.*, Core.PaymentMeans.* ni Accounting.Inventory*: los tres roles de
         // arriba reciben sólo su *.View (las lecturas sensibles usan otra acción) y CompanyAdmin todo por "*".
