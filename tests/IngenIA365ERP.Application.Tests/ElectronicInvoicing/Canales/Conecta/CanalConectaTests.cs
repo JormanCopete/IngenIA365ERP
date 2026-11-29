@@ -347,6 +347,33 @@ public class CanalConectaTests
 
     // ------------------------------------------------------------------------------------------ errores RFC 9457 (T023) --
 
+    [Fact]
+    public async Task Un_400_de_validacion_del_modelo_trae_sus_errores_al_mensaje()
+    {
+        // Prueba T052 (2026-11-28): el 400 de validación de ASP.NET trae «errors» como objeto campo → mensajes; con la lista tipada el
+        // problema quedaba ilegible y la pantalla sólo decía «HTTP 400».
+        _stub.RespuestasDeEmision.Enqueue((HttpStatusCode.BadRequest,
+            "{\"type\":\"https://tools.ietf.org/html/rfc9110#section-15.5.1\",\"title\":\"One or more validation errors occurred.\",\"status\":400," +
+            "\"errors\":{\"customer.email\":[\"El correo es obligatorio.\"],\"\":[\"Cuerpo inválido.\"]},\"traceId\":\"00-abc\"}"));
+        var d = Factura();
+
+        var r = await ConectaDePrueba.Canal(_stub).EmitirAsync(d, ConectaDePrueba.Contexto(Cooperativa, d), default);
+
+        r.Outcome.Should().Be(ChannelOutcome.InvalidData);
+        var m = r.Mensajes.Single(x => x.Regla == TraductorDeResultadosConecta.ReglaValidacion);
+        m.Texto.Should().Contain("customer.email: El correo es obligatorio.").And.Contain("Cuerpo inválido.");
+        m.Traduccion.Should().Contain("customer.email: El correo es obligatorio.");
+    }
+
+    [Fact]
+    public void Los_errores_en_lista_siguen_leyendose()
+    {
+        var p = ProblemaConecta.Leer("{\"title\":\"proveedor\",\"errors\":[\"apellidos obligatorio\",\"\"]}");
+
+        p.Should().NotBeNull();
+        p!.Errores.Should().Equal("apellidos obligatorio");
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, "{\"title\":\"Falta la cabecera\"}", ChannelOutcome.InvalidData, "CONECTA-VALIDACION")]
     [InlineData(HttpStatusCode.Forbidden, "{\"title\":\"x\"}", ChannelOutcome.ChannelUnavailable, "CONECTA-PERMISO")]

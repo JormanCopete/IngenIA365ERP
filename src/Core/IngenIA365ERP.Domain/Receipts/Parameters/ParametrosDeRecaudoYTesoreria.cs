@@ -73,6 +73,16 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string CajaArqueoEstricto = "Caja.ArqueoEstricto";
 
     /// <summary>
+    /// 2026-11-28 (pedido del dueño): a dónde va el faltante del arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la
+    /// del punto de venta: «Gasto» (el defecto, como hasta ese día) o «Cajero», a la cuenta por cobrar al cajero con él como tercero. El sobrante va siempre
+    /// a su rol de sobrantes con el cajero como tercero; la cuenta (por pagar al cajero o ingreso) la decide la matriz.
+    /// </summary>
+    public const string CajaFaltanteDelArqueoSencillo = "Caja.FaltanteDelArqueoSencillo";
+
+    /// <summary>Valores de <see cref="CajaFaltanteDelArqueoSencillo"/>.</summary>
+    public const string FaltanteAlGasto = "Gasto", FaltanteAlCajero = "Cajero";
+
+    /// <summary>
     /// 2026-11-23 (pedido del dueño): cómo se cuenta el efectivo al abrir y al arquear, en la caja de Recaudo y en la del punto de venta:
     /// por billetes y monedas, con un solo valor, o lo elige quien cuenta (el defecto). Los movimientos con la bóveda siguen por denominaciones.
     /// </summary>
@@ -226,6 +236,9 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaArqueoEstricto,
                 "Arqueo estricto en la caja de Recaudo y en la del punto de venta. Con «No» (el defecto) el arqueo es sencillo: se ve lo esperado, el motivo se pide sólo si la diferencia pasa la tolerancia, la diferencia queda resuelta al cerrar con el faltante al gasto, la sesión olvidada la cierra su cajero o un supervisor sin testigo, el movimiento con la bóveda no pide segundo custodio y el acta y los soportes son opcionales. Con «Sí» rigen el arqueo ciego, la doble custodia, el tratamiento del faltante y la aprobación por otra persona.",
                 false, R1),
+            Eleccion(ModuloRecaudo, CajaFaltanteDelArqueoSencillo,
+                "A dónde va el faltante con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta: «Gasto» (el defecto) o «Cajero», a la cuenta por cobrar al cajero (rol «Cuenta por cobrar al cajero» en Recaudo, «Faltante» en el punto de venta) con él como tercero. El sobrante lleva siempre al cajero como tercero; si va a una cuenta por pagar al cajero o al ingreso lo decide la cuenta del rol «Sobrantes de caja» (Recaudo) y «Sobrante» (punto de venta).",
+                [FaltanteAlGasto, FaltanteAlCajero], FaltanteAlGasto, R1),
             SiNo(ModuloRecaudo, CajaCajeroApruebaSuDiferencia,
                 "Quien contó o cerró la sesión aprueba con motivo su propia diferencia de arqueo sobre la tolerancia (sin otra persona): para cooperativas donde una sola persona atiende la caja. El tope del permiso Receipts.Count.ApproveDifference sigue rigiendo.",
                 false, R1),

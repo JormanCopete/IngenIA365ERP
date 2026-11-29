@@ -65,7 +65,7 @@ public class RevisionDeCrearYEditarPersonaTests
     {
         var d = new PersonasTestData();
         var vieja = d.Persona("1"); // fila heredada: CC de un dígito
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -80,7 +80,7 @@ public class RevisionDeCrearYEditarPersonaTests
     {
         var d = new PersonasTestData();
         var p = d.Persona("1023456789");
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -134,7 +134,7 @@ public class RevisionDeCrearYEditarPersonaTests
         var p = d.Persona("900123456");
         p.IdType = "NI";
         d.Db.SaveChanges();
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -156,7 +156,7 @@ public class RevisionDeCrearYEditarPersonaTests
         p.PersonType = "02";
         p.BusinessName = "VIEJA S.A.S.";
         d.Db.SaveChanges();
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -180,7 +180,7 @@ public class RevisionDeCrearYEditarPersonaTests
         p.SecondLastName = "Gómez";
         p.OtherNames = "María";
         d.Db.SaveChanges();
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -229,7 +229,7 @@ public class RevisionDeCrearYEditarPersonaTests
         var p = d.Persona("1023456789");
         p.CityId = retirada.Id;
         d.Db.SaveChanges();
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -249,7 +249,7 @@ public class RevisionDeCrearYEditarPersonaTests
         var p = d.Persona("1023456789");
         p.CityId = viva.Id;
         d.Db.SaveChanges();
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {

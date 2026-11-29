@@ -88,7 +88,8 @@ public class IdentidadConDocumento
         [
             "/ResolutorDePersonaPorDocumento.cs",
             "/PersonFactory.cs",
-            "/UpdatePersonCommand.cs",
+            // Feature 029: las reglas de UpdatePersonCommand se mudaron aquí; compara el número de la MISMA persona para saber si cambió.
+            "/EdicionDePersona.cs",
             // Empresas (COR_Companies), no personas.
             "/CreateCompanyCommand.cs",
             "/UpdateCompanyCommand.cs",

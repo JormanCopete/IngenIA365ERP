@@ -16,7 +16,7 @@ public class UpdatePersonCommandHandlerTests
     {
         var d = new PersonasTestData();
         var p = d.Persona(asociada: true, empleada: true);
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -41,7 +41,7 @@ public class UpdatePersonCommandHandlerTests
         var d = new PersonasTestData();
         var ana = d.Persona("1001");
         d.Persona("1002", "Carlos", "Gómez");
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -58,7 +58,7 @@ public class UpdatePersonCommandHandlerTests
         var d = new PersonasTestData();
         var ana = d.Persona("1001");
         d.Persona("1002", "Carlos", "Gómez", eliminada: true);
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {
@@ -73,7 +73,7 @@ public class UpdatePersonCommandHandlerTests
     {
         var d = new PersonasTestData();
         var ana = d.Persona("1001");
-        var handler = new UpdatePersonCommandHandler(d.Db, d.Clock, d.User, d.Personas);
+        var handler = new UpdatePersonCommandHandler(d.Db, new IngenIA365ERP.Application.Core.People.Services.EdicionDePersona(d.Db, d.Clock, d.User, d.Personas), d.Personas);
 
         var r = await handler.Handle(new UpdatePersonCommand
         {

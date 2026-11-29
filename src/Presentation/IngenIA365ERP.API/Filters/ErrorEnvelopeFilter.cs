@@ -160,6 +160,10 @@ public sealed class ErrorEnvelopeFilter : IEndpointFilter
             // una peticion mal formada, no una regla de negocio. Sin esta linea caia al 422 por defecto.
             "Operation.KeyRequired" => StatusCodes.Status400BadRequest,
 
+            // Feature 028 (R1, T013): un cuerpo que trae las recogidas en «payoffs» y en «ownLoanPayoffs» a la vez no se puede leer; lo detecta
+            // la aplicación (RecogidasPedidas) y sale con el mismo 400 que el manejador de excepciones da a un JSON ilegible.
+            "Request.BodyInvalid" => StatusCodes.Status400BadRequest,
+
             // Feature 012 (T21, contracts/api.md §7): una clave fuera del catalogo de parametros es un recurso que no
             // existe. No termina en ".NotFound" y sin esta linea caia al 422 por defecto.
             "Parameters.KeyNotFound" => StatusCodes.Status404NotFound,
@@ -185,6 +189,11 @@ public sealed class ErrorEnvelopeFilter : IEndpointFilter
             "Channel.Disabled" or "Channel.Notice.TotalMismatch" => StatusCodes.Status409Conflict,
             "Channel.Person.NotEnabled" => StatusCodes.Status404NotFound,
             "Channel.Service.TenantMismatch" => StatusCodes.Status403Forbidden,
+
+            // Feature 029: la ficha de rol trajo la corrección de la persona sin el permiso de editarla, o alguien cambió la ficha mientras
+            // se editaba (se recarga, no se pisa).
+            "Person.UpdateNotAllowed" => StatusCodes.Status403Forbidden,
+            _ when code.EndsWith(".ChangedMeanwhile", StringComparison.Ordinal) => StatusCodes.Status409Conflict,
             _ when code.StartsWith("Validation.", StringComparison.Ordinal) => StatusCodes.Status400BadRequest,
             _ when code.EndsWith(".NotFound", StringComparison.Ordinal) => StatusCodes.Status404NotFound,
             _ when code.EndsWith(".Unauthorized", StringComparison.Ordinal) => StatusCodes.Status401Unauthorized,
