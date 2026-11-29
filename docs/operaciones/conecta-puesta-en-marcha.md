@@ -83,7 +83,7 @@ relee en a lo sumo 5 minutos, sin reiniciar.
 Lista de chequeo, **todas** antes de empezar:
 
 - [x] D1 desplegado en Conecta (v0.1.4, 2026-11-28).
-- [ ] `ElectronicInvoicing__Channels__CONECTA__ConectaAceptaNumeroDelErp=true` en el overlay de PDN y los prefijos reales con
+- [ ] `ElectronicInvoicing__Channels__CONECTA__ConectaAceptaNumeroDelErp=true` en el overlay de PDN (GitOps preparado el 2026-11-29) y los prefijos reales con
   `clientAssignsNumber`.
 - [ ] Pruebas del paso 4 bien en `CONECTA-PRUEBAS` (factura, nota crédito y nota débito), con el contador.
 - [ ] Puntos «por cotejar» revisados con el contador (`specs/028-canal-conecta/contracts/canal-conecta.md` §4):
@@ -94,11 +94,45 @@ Lista de chequeo, **todas** antes de empezar:
 - [ ] Secret `{tenant}.CONECTA.json` cargado (otro cliente API, el de producción).
 - [ ] Quien activa tiene `ElectronicInvoicing.Settings.ActivateProduction`.
 
-Luego:
+### 5.1 Antes de la ventana (se deja listo días u horas antes; nada de esto emite)
 
-1. Nueva vigencia con canal «IngenIA Conecta – producción», servicio `PDN`, escribiendo `PRODUCCION`.
-2. Verificar credencial (debe decir `Production`).
-3. Primera factura real, en presencia del contador.
+1. **GitOps**: `ElectronicInvoicing__Channels__CONECTA__ConectaAceptaNumeroDelErp=true` en el overlay de PDN y sincronizar.
+   Mientras ninguna cooperativa tenga una vigencia `CONECTA`, encenderla no cambia nada.
+2. **Secret**: el administrador de Conecta crea el cliente API de producción y se carga sin pasar por el chat:
+
+   ```powershell
+   .\tools\scripts\crear-secreto-facturacion-electronica.ps1 -Ambiente pdn -Tenant <publicId de la cooperativa en el ERP> -Canal CONECTA -Campos clientId,clientSecret
+   ```
+
+3. **Conecta**: el tenant queda en `Production`, con el canal listo (`missing` vacío) y cada prefijo real registrado,
+   enlazado a la numeración del proveedor y con `clientAssignsNumber`. Los prefijos son los de la factura, la nota
+   crédito y la nota débito. Se anota el contador de cada uno.
+4. **Datos para la ventana**: resolución real de la factura (número, fecha, prefijo, rango, vigencia) y prefijos de las
+   notas, tal como están en el proveedor. El emisor del ERP (razón social, NIT, dirección, municipio, correo) debe
+   coincidir con el RUT. Si no coincide, la DIAN avisa `FAJ43b`.
+5. **Producto de prueba**: un servicio **excluido** de IVA con precio digitado en la venta. Con IVA, 1 peso se parte en
+   0,84 + 0,16 y los redondeos de la DIAN complican la prueba.
+
+### 5.2 La ventana (unos 15 minutos, con las cajas sin vender)
+
+1. **Resolución real**: en Maestros › Resoluciones DIAN, se registra con ambiente «Producción». El rango arranca por
+   encima del contador de Conecta. Se asocia al canal `CONECTA` desde hoy.
+2. **Prefijo de la factura**: el plano de tipos de documento (`inventory.document-types`) cambia el prefijo fiscal del
+   tipo que usan las cajas y la oficina (p. ej. `FE`) al prefijo real. La pantalla no lo edita, el plano sí. Lo ya
+   emitido conserva su prefijo y sigue por su canal.
+3. **Prefijo y siguiente número de las notas**: el mismo plano fija el consecutivo de `NC` y del tipo de nota débito con
+   el prefijo del proveedor y el siguiente número por encima de su contador en Conecta.
+4. **Nueva vigencia**: canal «IngenIA Conecta – producción», el tenant de producción, servicio `PDN`, correo al
+   comprador y motivo. Se escribe `PRODUCCION`.
+5. **Verificar credencial**: debe decir `Production` y los prefijos enlazados. Con un fallo, se vuelve a la vigencia
+   anterior (§6) y se revisa la tabla del §8.
+6. **Factura de 1 peso**: consumidor final, con el servicio de prueba a precio digitado 1. Se comprueba §4.2: estado
+   «Validado», CUFE, archivos y número en Conecta.
+7. **Nota crédito total** sobre esa factura: «Validado» y CUDE.
+8. Se abren las cajas. Desde aquí cada venta es real.
+
+Lo que no se puede deshacer: un número validado por la DIAN en producción ya está expedido. Volver a `SIMULADO` sólo
+evita los siguientes.
 
 Lo numerado antes en pruebas **no pasa** a producción: sigue por su canal y su ambiente (§10.5 de `dian.md`).
 
