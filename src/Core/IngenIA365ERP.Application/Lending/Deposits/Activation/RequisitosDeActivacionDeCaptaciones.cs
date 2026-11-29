@@ -101,7 +101,8 @@ public sealed class RequisitosDeActivacionDeCaptaciones(
     /// <summary>
     /// Los requisitos para activar <paramref name="naturaleza"/> el <paramref name="fecha"/>, mirado <paramref name="hoy"/>, con la carga
     /// <paramref name="carga"/> (US9, T155) o sin ella (FR-117): con carga, <c>LoadApplied</c> (aplicada y de la naturaleza), <c>DifferencesAccepted</c>
-    /// (cuadre sin diferencias o todas aceptadas) y <c>DateInTerm</c> (corte + 1, sin pasar el plazo de la carga) se miran de verdad.
+    /// (cuadre sin diferencias o todas aceptadas) y <c>DateInTerm</c> (corte + 1, sin pasar el plazo de la carga; desde el 2026-11-29 puede
+    /// registrarse antes de que llegue, como Cartera) se miran de verdad.
     /// </summary>
     public async Task<EvaluacionDeActivacion> EvaluarAsync(LineNature naturaleza, DateOnly fecha, DateOnly hoy, Domain.Entities.Lending.Migration.MigrationLoad? carga,
         CancellationToken ct)
@@ -133,11 +134,11 @@ public sealed class RequisitosDeActivacionDeCaptaciones(
                 : Falta(DiferenciasAceptadas, "aceptar con motivo y acta las diferencias del cuadre, o corregir la carga", "Cartera", "/cartera/captaciones/migracion",
                     "Lending.Migration.AcceptDifferences"));
             var esperada = carga.CutoffDate.AddDays(1);
-            requisitos.Add(fecha == esperada && fecha <= hoy && (carga.ActivationDeadline is not { } plazo || hoy <= plazo)
+            requisitos.Add(fecha == esperada && (carga.ActivationDeadline is not { } plazo || hoy <= plazo)
                 ? Cumple(FechaEnPlazo, string.Create(CultureInfo.InvariantCulture,
                     $"La activación rige desde el {fecha:yyyy-MM-dd}, el día siguiente al corte, dentro del plazo ({carga.ActivationDeadline:yyyy-MM-dd})."))
                 : Falta(FechaEnPlazo, string.Create(CultureInfo.InvariantCulture,
-                        $"activar el {esperada:yyyy-MM-dd} (el día siguiente al corte), ya llegado y a más tardar el {carga.ActivationDeadline:yyyy-MM-dd}"),
+                        $"activar el {esperada:yyyy-MM-dd} (el día siguiente al corte; se puede registrar antes) y a más tardar el {carga.ActivationDeadline:yyyy-MM-dd}"),
                     "Cartera", "/cartera/captaciones/activacion", "Lending.Deposits.Activate"));
         }
 
