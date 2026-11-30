@@ -119,7 +119,23 @@ public class LibrosQueriesTests
                 new PostingLine { AccountId = credito.Id, Credit = valor, Detail = "C", BranchId = sucursal },
             ], kind));
 
+        /// <summary>
+        /// El balance por naturaleza sin la columna «Naturaleza» (2026-11-29): estas pruebas leen las columnas por posición desde
+        /// antes de que existiera, y lo que prueban son los números. La columna y el formato débito/crédito tienen sus propias pruebas.
+        /// </summary>
         public async Task<TablaExportable> BalanceAsync(FiltrosDeInforme? filtros = null)
+        {
+            var t = await BalanceCompletoAsync(filtros);
+            var i = t.Columnas.ToList().FindIndex(c => c.Nombre == "Naturaleza");
+            return t with
+            {
+                Columnas = [.. t.Columnas.Where((_, j) => j != i)],
+                Filas = [.. t.Filas.Select(f => f with { Valores = [.. f.Valores.Where((_, j) => j != i)] })],
+                Totales = t.Totales is null ? null : t.Totales with { Valores = [.. t.Totales.Valores.Where((_, j) => j != i)] },
+            };
+        }
+
+        public async Task<TablaExportable> BalanceCompletoAsync(FiltrosDeInforme? filtros = null)
         {
             var r = await Balance().Handle(new TrialBalanceQuery(filtros ?? new FiltrosDeInforme()), CancellationToken.None);
             r.IsSuccess.Should().BeTrue(r.Error.Message);
@@ -421,6 +437,85 @@ public class LibrosQueriesTests
         t.Filas[cuenta1305 + 1].Valores[0].Should().Be("130505", "las agrupaciones no se abren por tercero");
         Numero(t.Totales!, 3).Should().Be(150m);
     }
+
+    [Fact]
+    public async Task Con_debito_y_credito_separados_cada_saldo_va_en_su_lado_y_los_totales_prueban_el_cuadre()
+    {
+        var e = new Escenario();
+        await e.ContabilizarAsync(e.Caja, e.Ingreso, 80m, fecha: Marzo10);
+        await e.ContabilizarAsync(e.Caja, e.Ingreso, 20m);
+
+        var t = await e.BalanceCompletoAsync(new FiltrosDeInforme { From = new DateOnly(2026, 3, 11), Presentation = PresentacionDeSaldos.DebitoCredito });
+
+        t.Columnas.Where(c => !c.EsOculta).Select(c => c.Nombre).Should().Equal("Código", "Nombre", "Naturaleza",
+            "Saldo anterior débito", "Saldo anterior crédito", "Débitos", "Créditos", "Saldo final débito", "Saldo final crédito");
+        var caja = Fila(t, "110505");
+        caja.Valores[2].Should().Be("Débito");
+        new[] { Numero(caja, 3), Numero(caja, 4), Numero(caja, 5), Numero(caja, 6), Numero(caja, 7), Numero(caja, 8) }
+            .Should().Equal(80m, 0m, 20m, 0m, 100m, 0m);
+        var ingreso = Fila(t, "413505");
+        ingreso.Valores[2].Should().Be("Crédito");
+        new[] { Numero(ingreso, 3), Numero(ingreso, 4), Numero(ingreso, 5), Numero(ingreso, 6), Numero(ingreso, 7), Numero(ingreso, 8) }
+            .Should().Equal(0m, 80m, 0m, 20m, 0m, 100m);
+
+        var totales = t.Totales!;
+        new[] { Numero(totales, 3), Numero(totales, 4), Numero(totales, 5), Numero(totales, 6), Numero(totales, 7), Numero(totales, 8) }
+            .Should().Equal([80m, 80m, 20m, 20m, 100m, 100m], "se suman sólo las cuentas de movimiento, no los niveles de arriba");
+        t.Notas.Should().Contain(n => n.StartsWith("Cuadre:") && n.EndsWith("Cuadra."));
+    }
+
+    [Fact]
+    public async Task Por_naturaleza_lleva_la_columna_naturaleza_y_es_el_defecto_de_la_api()
+    {
+        var e = new Escenario();
+        await e.ContabilizarAsync(e.Caja, e.Ingreso, 100m);
+
+        var t = await e.BalanceCompletoAsync();
+
+        t.Columnas.Where(c => !c.EsOculta).Select(c => c.Nombre).Should().Equal("Código", "Nombre", "Naturaleza", "Saldo inicial", "Débitos", "Créditos", "Saldo final");
+        Fila(t, "413505").Valores[2].Should().Be("Crédito");
+        Numero(t.Totales!, 4).Should().Be(100m);
+        t.Totales!.Valores[3].Should().BeNull("los saldos con signo no se suman");
+    }
+
+    [Fact]
+    public async Task Solo_saldos_contrarios_lista_las_cuentas_contra_su_naturaleza_y_los_totales_siguen_siendo_de_todas()
+    {
+        var e = new Escenario();
+        await e.ContabilizarAsync(e.Caja, e.Ingreso, 100m);
+        await e.ContabilizarAsync(e.Gasto, e.Caja, 130m);
+
+        var t = await e.BalanceCompletoAsync(new FiltrosDeInforme { OnlyContrary = true, Presentation = PresentacionDeSaldos.DebitoCredito, Level = 6 });
+
+        var caja = Fila(t, "110505");
+        caja.Valores[2].Should().Be("Débito · saldo contrario");
+        Numero(caja, 8).Should().Be(30m, "la caja quedó con saldo crédito");
+        t.Filas.Select(f => f.Valores[0]).Should().NotContain(new object[] { "413505", "510505" });
+        Numero(t.Totales!, 5).Should().Be(230m);
+        Numero(t.Totales!, 7).Should().Be(130m);
+        Numero(t.Totales!, 8).Should().Be(130m);
+    }
+
+    [Fact]
+    public async Task Incluir_cuentas_sin_saldo_lista_tambien_las_del_plan_sin_movimiento()
+    {
+        var e = new Escenario();
+        await e.ContabilizarAsync(e.Caja, e.Ingreso, 100m);
+
+        var sin = await e.BalanceCompletoAsync(new FiltrosDeInforme { Level = 6 });
+        var con = await e.BalanceCompletoAsync(new FiltrosDeInforme { Level = 6, IncludeZero = true });
+
+        sin.Filas.Select(f => f.Valores[0]).Should().NotContain("510505");
+        con.Filas.Select(f => f.Valores[0]).Should().Contain("510505");
+    }
+
+    [Theory]
+    [InlineData("debit-credit", true)]
+    [InlineData("NATURE", true)]
+    [InlineData(null, true)]
+    [InlineData("lado", false)]
+    public void La_presentacion_admite_debito_credito_o_naturaleza(string? presentacion, bool valida) =>
+        new TrialBalanceQueryValidator().Validate(new TrialBalanceQuery(new FiltrosDeInforme { Presentation = presentacion })).IsValid.Should().Be(valida);
 
     // ---------------------------------------------------------------------- libro mayor y balances --
 

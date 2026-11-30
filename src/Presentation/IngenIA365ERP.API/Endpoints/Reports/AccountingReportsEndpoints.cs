@@ -48,6 +48,10 @@ public class AccountingReportsEndpoints : ICarterModule
         public bool? OnlyMovement { get; set; }
         /// <summary>Libro auxiliar: columnas opcionales de las líneas, separadas por coma.</summary>
         public string? Columns { get; set; }
+        /// <summary>Balance de prueba (2026-11-29): <c>debit-credit</c> o <c>nature</c> (defecto).</summary>
+        public string? Presentation { get; set; }
+        public bool? OnlyContrary { get; set; }
+        public bool? IncludeZero { get; set; }
         public string? Format { get; set; }
 
         public FiltrosDeInforme ToFiltros() => new()
@@ -70,6 +74,9 @@ public class AccountingReportsEndpoints : ICarterModule
             IncludeClosing = IncludeClosing ?? false,
             OnlyMovement = OnlyMovement ?? false,
             Columns = Columns,
+            Presentation = Presentation,
+            OnlyContrary = OnlyContrary ?? false,
+            IncludeZero = IncludeZero ?? false,
             Format = Format,
         };
     }
