@@ -174,6 +174,8 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.MensajesAlDeudo
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.OriginacionClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.CuposClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.DesembolsosClient>();
+// 2026-11-27 (feature 028, T018): los productos para recoger con el desembolso de un crédito nuevo.
+builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.RecogidasClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.GarantiasClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.DocumentosParaFirmaClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.ArchivosDeDesembolsoClient>();
@@ -197,6 +199,7 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.CaptacionesClie
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.IImpresionDeDocumentos, IngenIA365ERP.Shared.Services.ImpresionEnElNavegador>();
 // Feature 009: cliente tipado de contabilidad (mismo molde que NominaClient).
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Contabilidad.ContabilidadClient>();
+builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Implantacion.CotejoClient>();
 // Feature 012, US7 (T532): el lado contable de la integración con Inventario (matriz, tipos de comprobante, completitud, lotes).
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Contabilidad.IntegracionContableClient>();
 // Feature 013, US7 (T0663): el lado contable de la integración con Cartera (matriz, tipos de comprobante, completitud, lotes, indicadores)

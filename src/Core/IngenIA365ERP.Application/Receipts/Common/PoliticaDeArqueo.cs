@@ -17,6 +17,16 @@ public static class ArqueoEstricto
         parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaArqueoEstricto, fecha, ct);
 }
 
+/// <summary>
+/// 2026-11-28 (pedido del dueño): si con el arqueo sencillo el faltante va a la cuenta por cobrar al cajero (<c>Caja.FaltanteDelArqueoSencillo</c> =
+/// «Cajero») en vez del gasto. Lo leen la caja de Recaudo y la del punto de venta. (nuevo)
+/// </summary>
+public static class FaltanteDelArqueoSencillo
+{
+    public static async Task<bool> AlCajeroAsync(ParametrosDeCaja parametros, DateOnly fecha, CancellationToken ct) =>
+        await parametros.TextoAsync(ParametrosDeRecaudoYTesoreria.CajaFaltanteDelArqueoSencillo, fecha, ct) == ParametrosDeRecaudoYTesoreria.FaltanteAlCajero;
+}
+
 /// <summary>2026-11-25 (pedido del dueño): si sólo los cajeros asignados abren la caja, en Recaudo, en el punto de venta y en la caja única. (nuevo)</summary>
 public static class SoloCajerosAsignados
 {

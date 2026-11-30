@@ -154,7 +154,8 @@ public sealed partial class EmisionDeRecaudo
 
     /// <summary>
     /// <c>DiferenciaDeArqueoAprobada</c> de una línea con diferencia: faltante a <c>CuentaPorCobrarCajero</c> (tercero el cajero) o <c>GastoFaltante</c> contra
-    /// el rol del medio; sobrante del rol del medio a <c>SobrantesDeCaja</c>. Sin guardar.
+    /// el rol del medio; sobrante del rol del medio a <c>SobrantesDeCaja</c>, con el cajero como tercero (2026-11-28: la cuenta puede ser por pagar al
+    /// cajero). Sin guardar.
     /// </summary>
     public async Task<IntegrationMessage> DiferenciaDeArqueoAsync(CashCountLine linea, CashSession sesion, Guid? cajeroPersonaPublicId, int aprobadorUserId,
         DateOnly fecha, CancellationToken ct)
@@ -171,7 +172,7 @@ public sealed partial class EmisionDeRecaudo
             CountTreatment.Expense =>
                 [Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, valor, oficina), Linea(rolDelMedio, RolesDeRecaudo.Credito, valor, medio)],
             CountTreatment.Surplus =>
-                [Linea(rolDelMedio, RolesDeRecaudo.Debito, valor, medio), Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, valor, oficina)],
+                [Linea(rolDelMedio, RolesDeRecaudo.Debito, valor, medio), Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, valor, oficina, cajeroPersonaPublicId)],
             _ => throw new ArgumentOutOfRangeException(nameof(linea), linea.Treatment, "Una línea sin diferencia no emite."),
         };
         var contenido = new DiferenciaDeArqueoDeRecaudoAprobadaV1
@@ -205,8 +206,10 @@ public sealed partial class EmisionDeRecaudo
         var oficina = await DimensionesDeOficinaAsync(oficinaId, ct);
         var rolDelMedio = RolDelMedio((PaymentMeansClass)(medio.MeansClass ?? 99));
         var valor = Math.Abs(ajuste.Amount);
+        // 2026-11-28: el sobrante lleva al cajero como tercero, como el del arqueo.
+        var cajero = ajuste.Amount >= 0m ? await PersonaDelCajeroAsync(sesion.CashierUserId, ct) : null;
         IReadOnlyList<FactLineV1> lineas = ajuste.Amount >= 0m
-            ? [Linea(rolDelMedio, RolesDeRecaudo.Debito, valor, medio), Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, valor, oficina)]
+            ? [Linea(rolDelMedio, RolesDeRecaudo.Debito, valor, medio), Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, valor, oficina, cajero)]
             : [Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, valor, oficina), Linea(rolDelMedio, RolesDeRecaudo.Credito, valor, medio)];
         var contenido = new AjusteDeSesionRegistradoV1
         {
@@ -226,11 +229,15 @@ public sealed partial class EmisionDeRecaudo
         return await EmitirAsync(contenido, ajuste.PublicId, ClaseAjuste, codigoDelTipo, ajuste.Number, fecha, oficinaId, null, ct);
     }
 
-    /// <summary><c>SobranteLlevadoAIngreso</c>: <c>IngresoSobrantes</c> ← <c>SobrantesDeCaja</c>. Sin guardar.</summary>
+    /// <summary>
+    /// <c>SobranteLlevadoAIngreso</c>: <c>IngresoSobrantes</c> ← <c>SobrantesDeCaja</c>, este con el cajero de la sesión como tercero, el mismo con que
+    /// entró (2026-11-28). Sin guardar.
+    /// </summary>
     public async Task<IntegrationMessage> SobranteAIngresoAsync(CashSurplus sobrante, CashCountLine linea, int oficinaId, int aprobadorUserId, DateOnly fecha,
-        CancellationToken ct)
+        int cajeroUserId, CancellationToken ct)
     {
         var oficina = await DimensionesDeOficinaAsync(oficinaId, ct);
+        var cajero = await PersonaDelCajeroAsync(cajeroUserId, ct);
         var contenido = new SobranteLlevadoAIngresoV1
         {
             SurplusPublicId = sobrante.PublicId,
@@ -241,12 +248,19 @@ public sealed partial class EmisionDeRecaudo
             ApprovedBy = await UsuarioAsync(aprobadorUserId, ct),
             Lines =
             [
-                Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Debito, sobrante.Amount, oficina),
+                Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Debito, sobrante.Amount, oficina, cajero),
                 Linea(RolesDeRecaudo.IngresoSobrantes, RolesDeRecaudo.Credito, sobrante.Amount, oficina),
             ],
         };
         return await EmitirAsync(contenido, sobrante.PublicId, ClaseSobrante, TipoSobrante, sobrante.PublicId.ToString("N")[..12], fecha, oficinaId, null, ct);
     }
+
+    /// <summary>La persona (PublicId) del usuario cajero, o nula si no tiene.</summary>
+    private async Task<Guid?> PersonaDelCajeroAsync(int cajeroUserId, CancellationToken ct) =>
+        await (from u in db.Users.AsNoTracking().IgnoreQueryFilters()
+               join p in db.People.AsNoTracking().IgnoreQueryFilters() on u.PersonId equals (int?)p.Id
+               where u.Id == cajeroUserId
+               select (Guid?)p.PublicId).FirstOrDefaultAsync(ct);
 
     private async Task<int> OficinaDeLaCajaAsync(int cashBoxId, CancellationToken ct) =>
         await (from c in db.CashBoxes.AsNoTracking()

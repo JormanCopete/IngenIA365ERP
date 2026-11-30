@@ -156,6 +156,9 @@ public sealed class NacimientoDeCuentasMigradas(
                 else await numerador.NumerarCuentaAsync(cuenta, linea.Code, linea.Prefijo, ct);
                 cuenta.Activar(activacion, ahora);
                 if (c.Inactiva) cuenta.Inactivar(corte, ahora);
+                // 2026-11-28 (pedido del dueño): la cuota pactada de la carga queda como cuota propia de la cuenta de aportes —con la periodicidad y el
+                // día de la línea— y rige el generador de cuotas; 0 = esa cuenta no cobra cuota. Sin cuota pactada, rige la línea.
+                if (aportes?.InstallmentAmount is { } pactada) cuenta.ContributionInstallmentAmount = pactada;
                 // US6: el embargo de un CDAT migrado es la marca hasta que la entrega de embargos registre la orden (research E148).
                 if (cdat is { IsGarnished: true }) cuenta.IsGarnished = true;
                 db.MemberAccounts.Add(cuenta);

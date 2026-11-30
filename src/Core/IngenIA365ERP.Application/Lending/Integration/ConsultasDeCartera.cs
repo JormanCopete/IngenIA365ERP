@@ -32,8 +32,9 @@ namespace IngenIA365ERP.Application.Lending.Integration;
 /// —bloquear, la confirmación de quien cobra o la aprobación de un supervisor presente, que la consulta recibe como evidencia— y desde
 /// <c>Bloqueos.DiasDeMoraParaBloquear</c> no se vende; los dos parámetros por línea (la de la consulta) con caída al general, y
 /// <c>ArrearsAction</c> dice lo que falta;</item>
-/// <item>el cupo que aplica y su disponible (<see cref="DisponibleDeCupo.ParaVentaAsync"/>: cupo − saldos vivos − reservas − aprobadas sin desembolsar,
-/// como deudor y codeudor);</item>
+/// <item>el cupo que aplica a la línea de la consulta y su disponible (<see cref="DisponibleDeCupo.ParaVentaAsync"/>: el de la línea, el rotativo de la
+/// línea, el rotativo general o el consolidado —el mismo orden que la reserva—; cupo − saldos vivos − reservas − aprobadas sin desembolsar, como deudor
+/// y codeudor);</item>
 /// <item>las líneas activas de origen comercial que admiten el tipo de comprador, con plazo y cuotas máximas y las periodicidades de Comercial con
 /// equivalencia (<c>LND_CommercialTermEquivalences</c>) que la línea admite;</item>
 /// <item>la lectura <c>Lending.CreditStatus.Queried</c> con la huella de entradas y respuesta; su <c>EventId</c> es el <c>EvidenceId</c>
@@ -70,7 +71,10 @@ public sealed class ConsultasDeCartera(
         if (persona is null)
             return await ConEvidenciaAsync(consulta, new EstadoCrediticioDto(EstadosCrediticios.NoRelationship, null, [], null) { AllowsSale = false }, ct);
 
-        var cupo = await cupos.ParaVentaAsync(persona.Id, null, fecha, ct);
+        // 2026-11-30 (COOFLOPAL): el cupo se mide con la línea de la venta, como la reserva y el nacimiento. Hasta ese día la consulta pasaba la línea
+        // nula y sólo veía el rotativo general o el consolidado: con los cupos de ventas a crédito a clientes ligados a su línea, todo tercero salía
+        // «sin relación» y Comercial no le vendía a crédito.
+        var cupo = await cupos.ParaVentaAsync(persona.Id, await mora.LineaAsync(consulta.CreditLineCode, ct), fecha, ct);
         var lineas = await LineasAsync(consulta.MeansClass, fecha, ct);
         var motivo = await MotivoDeBloqueoAsync(persona.Id, persona.PublicId, ct);
         // Decisión del dueño del 2026-11-12: la mora pasa por la regla única (MoraParaVenderDeCartera), con la línea de la venta y la evidencia que trae.

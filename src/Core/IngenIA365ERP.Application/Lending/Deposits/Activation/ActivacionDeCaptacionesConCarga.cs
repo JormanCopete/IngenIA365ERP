@@ -205,7 +205,8 @@ public sealed class ActivacionDeCaptacionesConCarga(
         if (carga is null || carga.Nature != naturaleza) return Result.Failure<Validacion>(ErroresDeActivacion.CargaNoEncontrada(cargaPublicId));
         if (fecha != carga.CutoffDate.AddDays(1)) return Result.Failure<Validacion>(ErroresDeActivacion.CorteInvalido(carga.CutoffDate));
         var hoy = reloj.HoyLocal;
-        if (fecha > hoy) return Result.Failure<Validacion>(ErroresDeActivacionDeCaptaciones.FechaFutura(fecha, hoy));
+        // 2026-11-29 (pedido del dueño, implantación): con carga la fecha es siempre corte + 1 y se puede registrar antes de que llegue,
+        // como la activación de Cartera; así aportes y captaciones se activan el mismo día que Cartera para revisarlos antes de operar.
         if (carga is { Status: MigrationLoadStatus.Applied, ActivationDeadline: { } plazo } && hoy > plazo)
             return Result.Failure<Validacion>(ErroresDeMigracion.PlazoVencido(plazo));
 

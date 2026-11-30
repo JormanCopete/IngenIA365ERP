@@ -48,6 +48,10 @@ public class AccountingReportsEndpoints : ICarterModule
         public bool? OnlyMovement { get; set; }
         /// <summary>Libro auxiliar: columnas opcionales de las líneas, separadas por coma.</summary>
         public string? Columns { get; set; }
+        /// <summary>Balance de prueba (2026-11-29): <c>debit-credit</c> o <c>nature</c> (defecto).</summary>
+        public string? Presentation { get; set; }
+        public bool? OnlyContrary { get; set; }
+        public bool? IncludeZero { get; set; }
         public string? Format { get; set; }
 
         public FiltrosDeInforme ToFiltros() => new()
@@ -70,6 +74,9 @@ public class AccountingReportsEndpoints : ICarterModule
             IncludeClosing = IncludeClosing ?? false,
             OnlyMovement = OnlyMovement ?? false,
             Columns = Columns,
+            Presentation = Presentation,
+            OnlyContrary = OnlyContrary ?? false,
+            IncludeZero = IncludeZero ?? false,
             Format = Format,
         };
     }
@@ -89,6 +96,20 @@ public class AccountingReportsEndpoints : ICarterModule
         group.MapGet("/trial-balance", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
                 await EntregaDeInformes.EntregarAsync(await sender.Send(new TrialBalanceQuery(q.ToFiltros()), ct), q.Format, "balance-de-prueba"))
             .WithName("Reportes_Contabilidad_TrialBalance")
+            .RequirePermission("Accounting.Reports.View")
+            .RequirePermissionWhenExporting("Accounting.Reports.Export");
+
+        // 2026-11-27 (pedido del dueño): el balance de prueba con cada auxiliar abierto en plano por tercero, documento cruce y centro de costo,
+        // y los saldos de una cuenta (o rango) con el mismo detalle; la cuenta es obligatoria en el segundo.
+        group.MapGet("/trial-balance-detailed", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new DetailedTrialBalanceQuery(q.ToFiltros(), false), ct), q.Format, "balance-de-prueba-detallado"))
+            .WithName("Reportes_Contabilidad_TrialBalanceDetailed")
+            .RequirePermission("Accounting.Reports.View")
+            .RequirePermissionWhenExporting("Accounting.Reports.Export");
+
+        group.MapGet("/account-balances", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new DetailedTrialBalanceQuery(q.ToFiltros(), true), ct), q.Format, "saldos-por-cuenta"))
+            .WithName("Reportes_Contabilidad_AccountBalances")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 

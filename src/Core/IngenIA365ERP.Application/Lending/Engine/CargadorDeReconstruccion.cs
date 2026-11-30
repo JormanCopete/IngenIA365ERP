@@ -421,6 +421,8 @@ public sealed class CargadorDeReconstruccion(IApplicationDbContext db, ISeriesRe
         LoanOperationKind.Waiver => Novelties.DecisionDeCondonacion.Leer(o.Payload)?.Contenido(),
         // K4 (T0948): el gasto de cobranza informado, con su decisión.
         LoanOperationKind.Charge => Collections.Fees.DecisionDeCargo.Leer(o.Payload)?.Contenido(),
+        // 2026-11-29 (pedido del dueño): los ciclos pagados en el sistema anterior que el plan migrado no corrió.
+        LoanOperationKind.PrepaidCyclesAtCutoff => Migration.CiclosPagadosAlCorte.DecisionDeCiclosPagados.Leer(o.Payload)?.Contenido(),
         _ => null,
     };
 

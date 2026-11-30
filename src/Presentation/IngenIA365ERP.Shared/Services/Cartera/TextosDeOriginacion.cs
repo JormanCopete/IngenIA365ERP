@@ -27,6 +27,40 @@ public static class TextosDeOriginacion
 
     public static string Periodicidad(int? v) => v is { } p ? De(Periodicidades, p) : "—";
 
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): el campo «Cuotas» es el número de pagos, no el plazo en meses (24 quincenales son 12 meses). Esta nota
+    /// lo dice junto al campo: el plazo en meses que dan las cuotas y el rango de cuotas que admite la línea con esa periodicidad, con las
+    /// mismas cuentas del servidor (meses = cuotas × días ÷ 30, por arriba; cuotas = meses × 30 ÷ días, por arriba, y el tope de cuotas).
+    /// </summary>
+    public static string EquivalenciaDeCuotas(int cuotas, int periodicidad, int? minimoMeses, int? maximoMeses, int? maximoCuotas)
+    {
+        if (periodicidad <= 0) return "";
+        var unidad = Periodicidad(periodicidad).ToLowerInvariant();
+        string Cuotas(int n) => n == 1 ? $"1 cuota {unidad}" : $"{n.ToString(CultureInfo.InvariantCulture)} cuotas {unidad}es";
+        static string Meses(int n) => n == 1 ? "1 mes" : $"{n.ToString(CultureInfo.InvariantCulture)} meses";
+        static int PorArriba(int a, int b) => Math.Max(1, (a + b - 1) / b);
+
+        var partes = new List<string>();
+        if (cuotas > 0 && periodicidad != 30)
+        {
+            var dias = cuotas * periodicidad;
+            partes.Add(dias % 30 == 0
+                ? $"{Cuotas(cuotas)} = {Meses(dias / 30)}"
+                : $"{Cuotas(cuotas)} ≈ {(dias / 30m).ToString("0.#", Colombia)} meses");
+        }
+        if (minimoMeses is { } min && maximoMeses is { } max)
+        {
+            var desde = PorArriba(min * 30, periodicidad);
+            var hasta = Math.Min(PorArriba(max * 30, periodicidad), maximoCuotas ?? int.MaxValue);
+            var rango = $"la línea admite de {desde.ToString(CultureInfo.InvariantCulture)} a {hasta.ToString(CultureInfo.InvariantCulture)} cuotas ({min.ToString(CultureInfo.InvariantCulture)} a {Meses(max)})";
+            if (cuotas > 0 && (cuotas < desde || cuotas > hasta)) rango += ": quedan fuera del rango";
+            partes.Add(rango);
+        }
+        if (partes.Count == 0) return "";
+        var texto = string.Join(" · ", partes);
+        return char.ToUpperInvariant(texto[0]) + texto[1..] + ".";
+    }
+
     public static IReadOnlyList<(int Valor, string Texto)> SistemasDeAmortizacion { get; } =
         [(1, "Cuota fija"), (2, "Abono constante a capital"), (3, "Al vencimiento")];
 
@@ -82,12 +116,32 @@ public static class TextosDeOriginacion
     /// </summary>
     public static string NotaDeValidacion(string? errorCode, System.Text.Json.JsonElement? detalle)
     {
+        if (string.Equals(errorCode, CodigosDeValidacion.DescuentoInsuficiente, StringComparison.Ordinal)) return NotaDeDescuento(detalle);
         if (!string.Equals(errorCode, CodigosDeValidacion.CapacidadNoValidada, StringComparison.Ordinal)) return "";
         var noAlcanza = detalle is { ValueKind: System.Text.Json.JsonValueKind.Object } d
             && d.TryGetProperty("insufficient", out var i) && i.ValueKind == System.Text.Json.JsonValueKind.True;
         return noAlcanza
             ? " · no se validan ingresos y gastos en esta línea; atención: los ingresos declarados no alcanzan"
             : " · no se validan ingresos y gastos en esta línea";
+    }
+
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): por qué bloquea la capacidad de descuento. Con pago por nómina la ley (Ley 1527 de 2012) limita lo que se
+    /// descuenta a una fracción del ingreso neto, y esta validación no la apaga «Originacion.ValidarIngresosYGastos»: sin el ingreso mensual de la
+    /// solicitud no cabe ninguna cuota.
+    /// </summary>
+    public static string NotaDeDescuento(System.Text.Json.JsonElement? detalle)
+    {
+        if (detalle is not { ValueKind: System.Text.Json.JsonValueKind.Object } d) return "";
+        decimal Leer(string nombre) => d.TryGetProperty(nombre, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDecimal() : 0m;
+        var ingreso = Leer("income");
+        var fraccion = Leer("fraction");
+        var porcentaje = (fraccion * 100m).ToString("0.##", Colombia);
+        if (ingreso <= 0m)
+            return $" · falta el ingreso mensual neto del solicitante: el crédito se paga por nómina y la ley permite descontar hasta el {porcentaje} % "
+                   + "de ese ingreso. Corrija la solicitud y digítelo, o cambie la forma de pago a «Caja». No se apaga con «Validar ingresos y gastos»";
+        return $" · los descuentos vigentes ({Leer("currentDeductions").ToString("C0", Colombia)}) más la cuota ({Leer("simulatedInstallment").ToString("C0", Colombia)}) "
+               + $"pasan del {porcentaje} % del ingreso neto ({ingreso.ToString("C0", Colombia)}): se pueden descontar hasta {Leer("allowed").ToString("C0", Colombia)}";
     }
 
     /// <summary>La clase de aviso del sistema de diseño para una validación: «No aplica» que avisa que lo declarado no alcanza va como alerta.</summary>

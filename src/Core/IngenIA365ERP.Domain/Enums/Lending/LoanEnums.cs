@@ -146,6 +146,15 @@ public enum LoanOperationKind
     PreferenceChange = 12,
     CreditBalanceResolution = 13,
     ProvisionalCollection = 14,
+
+    /// <summary>
+    /// 2026-11-29 (pedido del dueño): los <b>ciclos pagados al corte</b> de un crédito migrado y ya activado —cuotas que el deudor pagó por
+    /// adelantado en el sistema anterior: el saldo cargado ya las descuenta, pero el plan migrado quedó con la siguiente cuota pendiente en el mes del
+    /// ciclo pagado—. Corre el plan migrado tantos períodos como ciclos pagados (el interés arranca en el inicio del período corrido) y, si la
+    /// activación sumó el interés del período completo, lo reversa con un ajuste del corte negativo. Lo escribe la plantilla
+    /// <c>lending.prepaid-cycles-at-cutoff</c>. (nuevo)
+    /// </summary>
+    PrepaidCyclesAtCutoff = 15,
 }
 
 /// <summary>Estado del crédito (spec, Key Entities; data-model §8.1).</summary>

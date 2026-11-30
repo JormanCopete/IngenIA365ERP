@@ -8,7 +8,9 @@ using QuestPDF.Infrastructure;
 namespace IngenIA365ERP.API.Reports;
 
 /// <summary>
-/// La orden de compra en PDF (feature 012, I5, T790; FR-048; contracts/api.md §14.9, §17.1), en el molde de
+/// La orden de compra en PDF (feature 012, I5, T790; FR-048; contracts/api.md §14.9, §17.1) y, desde el 2026-11-30, cualquier documento de
+/// compra (recepción, factura del proveedor, soporte, notas, devoluciones) con su título, el número del proveedor, las retenciones y el neto
+/// a pagar; sin precios (una recepción sin orden), sólo las cantidades. En el molde de
 /// <see cref="VoucherPrintReport"/>: encabezado de la cooperativa, el proveedor de su copia fiscal, la bodega de entrega, la entrega
 /// esperada, las condiciones, las líneas con precio pactado y descuento, los impuestos estimados a la fecha de la orden y los totales.
 /// Un borrador o una orden en aprobación llevan la marca «BORRADOR» o «EN APROBACIÓN» y no tienen número; una anulada, «ANULADA». La sirve
@@ -21,6 +23,8 @@ public static class PurchaseOrderReport
     public static byte[] Generate(OrdenDeCompraImprimible o)
     {
         ArgumentNullException.ThrowIfNull(o);
+        var esOrden = o.Class == DocumentClass.PurchaseOrder;
+        var conPrecios = o.Lineas.Any(l => l.UnitPrice != 0m || l.NetAmount != 0m);
         var marca = o.Status switch
         {
             DocumentStatus.Draft => "BORRADOR — sin número",
@@ -52,11 +56,13 @@ public static class PurchaseOrderReport
                         });
                         row.ConstantItem(220).AlignRight().Column(c =>
                         {
-                            c.Item().Text("ORDEN DE COMPRA").Bold().FontSize(13);
+                            c.Item().Text(o.Titulo).Bold().FontSize(13);
                             c.Item().Text(o.DocumentTypeName).FontSize(8);
                             c.Item().Text(marca).Bold().FontSize(11);
                             c.Item().Text($"Fecha {o.OperationDate.ToString("dd/MM/yyyy", Co)}");
-                            if (o.ExpectedDate is { } entrega) c.Item().Text($"Entrega esperada {entrega.ToString("dd/MM/yyyy", Co)}").SemiBold();
+                            if (esOrden && o.ExpectedDate is { } entrega) c.Item().Text($"Entrega esperada {entrega.ToString("dd/MM/yyyy", Co)}").SemiBold();
+                            if (!string.IsNullOrWhiteSpace(o.SupplierDocument)) c.Item().Text($"Documento del proveedor {o.SupplierDocument}").SemiBold();
+                            if (!esOrden && o.DueDate is { } vence) c.Item().Text($"Vence {vence.ToString("dd/MM/yyyy", Co)}");
                         });
                     });
                     col.Item().PaddingTop(4).PaddingBottom(4).LineHorizontal(1);
@@ -79,7 +85,7 @@ public static class PurchaseOrderReport
                         row.ConstantItem(20);
                         row.RelativeItem().Column(c =>
                         {
-                            c.Item().Text("Entregar en").Bold();
+                            c.Item().Text(esOrden ? "Entregar en" : "Bodega").Bold();
                             if (o.Bodega is { } b)
                             {
                                 c.Item().Text($"{b.Name} ({b.Code})");
@@ -87,13 +93,41 @@ public static class PurchaseOrderReport
                             }
                             if (!string.IsNullOrWhiteSpace(o.PaymentTerms))
                             {
-                                c.Item().PaddingTop(4).Text("Condiciones").Bold();
+                                c.Item().PaddingTop(4).Text(esOrden ? "Condiciones" : "Notas").Bold();
                                 c.Item().Text(o.PaymentTerms);
                             }
                         });
                     });
 
-                    col.Item().PaddingTop(8).Table(table =>
+                    if (!conPrecios) col.Item().PaddingTop(8).Table(table =>
+                    {
+                        table.ColumnsDefinition(cols =>
+                        {
+                            cols.ConstantColumn(20);
+                            cols.ConstantColumn(70);
+                            cols.RelativeColumn(4);
+                            cols.ConstantColumn(50);
+                            cols.ConstantColumn(70);
+                        });
+                        table.Header(h =>
+                        {
+                            foreach (var (titulo, derecha) in new[] { ("#", false), ("Código", false), ("Producto", false), ("Unidad", false), ("Cantidad", true) })
+                            {
+                                var celda = h.Cell().BorderBottom(1).Padding(2);
+                                if (derecha) celda.AlignRight().Text(titulo).Bold(); else celda.Text(titulo).Bold();
+                            }
+                        });
+                        foreach (var l in o.Lineas)
+                        {
+                            table.Cell().Padding(2).Text(l.LineNumber.ToString(Co));
+                            table.Cell().Padding(2).Text(l.ProductCode);
+                            table.Cell().Padding(2).Text(l.ProductName);
+                            table.Cell().Padding(2).Text(l.UnitCode);
+                            table.Cell().Padding(2).AlignRight().Text(l.Quantity.ToString("0.####", Co));
+                        }
+                    });
+
+                    if (conPrecios) col.Item().PaddingTop(8).Table(table =>
                     {
                         table.ColumnsDefinition(cols =>
                         {
@@ -128,7 +162,7 @@ public static class PurchaseOrderReport
                         }
                     });
 
-                    col.Item().PaddingTop(6).AlignRight().Width(260).Column(c =>
+                    if (conPrecios) col.Item().PaddingTop(6).AlignRight().Width(260).Column(c =>
                     {
                         Total(c, "Subtotal", o.Subtotal, false);
                         if (o.DiscountTotal > 0m) Total(c, "Descuentos", -o.DiscountTotal, false);
@@ -138,22 +172,36 @@ public static class PurchaseOrderReport
                             Total(c, $"{i.Kind}{tarifa} sobre {Pesos(i.Base)}", i.Amount, false);
                         }
                         Total(c, "Total", o.Total, true);
-                        c.Item().PaddingTop(2).Text("Impuestos estimados a la fecha de la orden; las retenciones las liquida la factura.").FontSize(7).Italic();
+                        if (esOrden)
+                        {
+                            c.Item().PaddingTop(2).Text("Impuestos estimados a la fecha de la orden; las retenciones las liquida la factura.").FontSize(7).Italic();
+                        }
+                        else if (o.Retenciones.Count > 0)
+                        {
+                            foreach (var i in o.Retenciones)
+                            {
+                                var tarifa = i.Rate is { } r ? $" {(r * 100m).ToString("0.###", Co)} %" : string.Empty;
+                                Total(c, $"{i.Kind}{tarifa} sobre {Pesos(i.Base)}", -i.Amount, false);
+                            }
+                            Total(c, "Neto a pagar", o.AmountDue, true);
+                        }
                     });
+
+                    if (!string.IsNullOrWhiteSpace(o.Cufe)) col.Item().PaddingTop(6).Text($"CUFE/CUDE {o.Cufe}").FontSize(7);
 
                     col.Item().PaddingTop(30).Row(row =>
                     {
                         Firma(row, "Elaboró", o.ElaboradaPor ?? string.Empty);
                         row.ConstantItem(30);
-                        Firma(row, "Aprobó", string.Empty);
+                        Firma(row, esOrden ? "Aprobó" : "Revisó", string.Empty);
                         row.ConstantItem(30);
-                        Firma(row, "Proveedor (recibido)", string.Empty);
+                        Firma(row, esOrden ? "Proveedor (recibido)" : o.Class == DocumentClass.PurchaseReceipt ? "Recibió" : "Aprobó", string.Empty);
                     });
                 });
 
                 page.Footer().AlignCenter().Text(x =>
                 {
-                    x.Span($"Orden de compra {o.DisplayNumber ?? "(borrador)"} · impresa el {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · página ").FontSize(7);
+                    x.Span($"{o.Titulo.ToLower(Co)} {o.DisplayNumber ?? "(borrador)"} · impresa el {DateTime.UtcNow:yyyy-MM-dd HH:mm} UTC · página ").FontSize(7);
                     x.CurrentPageNumber().FontSize(7);
                     x.Span(" de ").FontSize(7);
                     x.TotalPages().FontSize(7);

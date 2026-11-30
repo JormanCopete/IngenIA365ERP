@@ -232,7 +232,8 @@ public sealed record FijarAlcanceRequest(IReadOnlyList<BodegaPedidaDto> Warehous
 
 public sealed record PersonaDelVendedorDto(Guid PersonPublicId, string Name, string IdNumber);
 
-public sealed record VendedorDto(Guid SalespersonPublicId, PersonaDelVendedorDto Person, int? SalespersonType, bool AppliesCommission, bool IsActive);
+public sealed record VendedorDto(Guid SalespersonPublicId, PersonaDelVendedorDto Person, int? SalespersonType, bool AppliesCommission, bool IsActive,
+    string? Version = null);
 
 public sealed record CrearVendedorRequest(Guid PersonPublicId, int? SalespersonType, bool? AppliesCommission, string? Reason);
 
@@ -250,6 +251,14 @@ public sealed record DatosDelVendedorDto(int? SalespersonType, bool? AppliesComm
 public sealed record AltaVendedorConPersonaResultado(Guid PersonPublicId, Guid SalespersonPublicId);
 
 public sealed record ActualizarVendedorRequest(int? SalespersonType, bool AppliesCommission, string? Reason);
+
+/// <summary>Feature 029: el cuerpo de <c>PUT …/salespeople/{id}/with-person</c>.</summary>
+public sealed record EdicionVendedorConPersonaRequest(IngenIA365ERP.Shared.Services.Core.CorreccionDePersonaDto? Person, int? SalespersonType,
+    bool AppliesCommission, string? SalespersonVersion, string? Reason);
+
+/// <summary>Feature 029: el cuerpo de <c>POST …/salespeople/for-person</c>.</summary>
+public sealed record VendedorConCorreccionRequest(Guid PersonPublicId, IngenIA365ERP.Shared.Services.Core.CorreccionDePersonaDto? Person,
+    int? SalespersonType, bool? AppliesCommission, string? Reason);
 
 // ---------------------------------------------------------------------------------- textos de presentación --
 

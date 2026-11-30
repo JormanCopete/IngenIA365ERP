@@ -24,6 +24,7 @@ public static class TextosDeInformesDeCartera
         LoanOperationKind.PreferenceChange => "Cambio de preferencia",
         LoanOperationKind.CreditBalanceResolution => "Resolución de saldo a favor",
         LoanOperationKind.ProvisionalCollection => "Cobro provisional",
+        LoanOperationKind.PrepaidCyclesAtCutoff => "Ciclos pagados al corte",
         _ => clase.ToString(),
     };
 
@@ -85,6 +86,7 @@ public static class TextosDeInformesDeCartera
         PaymentModality.ExtraordinaryPrincipal => "Abono extraordinario a capital",
         PaymentModality.SpecificInstallment => "Cuota específica",
         PaymentModality.FreeAmount => "Valor libre",
+        PaymentModality.PayoffExceptCurrentInstallment => "Cancelación salvo la cuota causada",
         null => "Sin modalidad",
         _ => modalidad.ToString()!,
     };

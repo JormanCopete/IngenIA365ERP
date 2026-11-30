@@ -149,7 +149,9 @@ public record EmployeeDetailDto(
     // Centro de costo contable del empleado (nulo = sin centro: cuentas por defecto del concepto).
     Guid? CostCenterPublicId = null,
     string? CostCenterCode = null,
-    string? CostCenterName = null);
+    string? CostCenterName = null,
+    // Feature 029 (FR-010): la versión de la ficha que leyó la pantalla.
+    string? Version = null);
 
 // --- List Employees ---
 
@@ -449,6 +451,7 @@ public class GetEmployeeByIdQueryHandler(IApplicationDbContext context, IDateTim
             NombreDePersona.Completo(person),
             centroPublicId,
             centroCodigo,
-            centroNombre));
+            centroNombre,
+            IngenIA365ERP.Application.Common.Concurrencia.VersionDeRegistro.De(employee)));
     }
 }

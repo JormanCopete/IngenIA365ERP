@@ -21,6 +21,14 @@ public static class FiltrosPorVista
 
     public static bool MuestraConTerceros(string vista) => vista == ContabilidadClient.Vistas.BalanceDePrueba;
 
+    /// <summary>2026-11-29: la presentación de los saldos, «sólo saldos contrarios» y «cuentas sin saldo» son del balance de prueba.</summary>
+    public static bool MuestraOpcionesDeBalance(string vista) => vista == ContabilidadClient.Vistas.BalanceDePrueba;
+
+    /// <summary>Valor de la preferencia guardada (<c>debito-credito</c> | <c>naturaleza</c>) a valor de la API, y al revés.</summary>
+    public static string PresentacionDesdePreferencia(string? preferencia) => preferencia == "naturaleza" ? "nature" : "debit-credit";
+
+    public static string PreferenciaDesdePresentacion(string? presentacion) => presentacion == "nature" ? "naturaleza" : "debito-credito";
+
     /// <summary>
     /// Apaga en el modelo lo que la vista nueva no muestra, para que no viaje a la API a ciegas. Lo
     /// que la vista sí muestra se conserva: cambiar de informe no es perder los filtros.
@@ -29,5 +37,6 @@ public static class FiltrosPorVista
     {
         if (!MuestraNivel(vistaNueva)) filtros.Level = null;
         if (!MuestraConTerceros(vistaNueva)) filtros.WithThirdParties = false;
+        if (!MuestraOpcionesDeBalance(vistaNueva)) { filtros.OnlyContrary = false; filtros.IncludeZero = false; }
     }
 }

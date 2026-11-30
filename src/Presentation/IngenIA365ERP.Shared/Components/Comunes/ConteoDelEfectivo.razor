@@ -19,7 +19,7 @@
     else
     {
         <label class="campo">@Etiqueta
-            <CampoDeValor Valor="@ValorGlobal" ValorChanged="@CambiarValorAsync" Ayuda="@Ayuda" Placeholder="0" />
+            <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" Valor="@ValorGlobal" ValorChanged="@CambiarValorAsync" Ayuda="@Ayuda" Placeholder="0" />
         </label>
     }
     @if (!string.IsNullOrEmpty(Ayuda))

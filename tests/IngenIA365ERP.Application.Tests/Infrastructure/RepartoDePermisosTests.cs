@@ -31,7 +31,9 @@ public class RepartoDePermisosTests
          // Feature 013 (T0138): la Cartera nueva, con sus exclusiones de CompanyAdmin.
          .. LendingPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}"),
          // Feature 015 (T0044): Recaudo, Tesorería y sus piezas de plataforma.
-         .. ReceiptsAndTreasuryPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}")];
+         .. ReceiptsAndTreasuryPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}"),
+         // Implantación (2026-11-28): el cotejo con cifras de referencia.
+         .. ImplantacionPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}")];
 
     public static TheoryData<string> RolesBuiltIn =>
         [.. BuiltInRolesSeeder.PermissionPatterns.Keys];
@@ -66,6 +68,17 @@ public class RepartoDePermisosTests
         concedidos.Should().Contain("Admin.Branches.Create");
         concedidos.Should().Contain("Security.Users.AssignRole");
         concedidos.Should().NotContain("Admin.Tenants.Suspend");
+    }
+
+    [Fact]
+    public void Implantacion_RecibeSoloElCotejo()
+    {
+        var cotejo = ImplantacionPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}").ToList();
+
+        BuiltInRolesSeeder.CodigosParaRol("Implantacion", Catalogo).Should().BeEquivalentTo(cotejo);
+        BuiltInRolesSeeder.CodigosParaRol("CompanyAdmin", Catalogo).Should().Contain(cotejo);
+        foreach (var rol in new[] { "Operator", "ReadOnly", "Auditor" })
+            BuiltInRolesSeeder.CodigosParaRol(rol, Catalogo).Should().NotContain(cotejo, $"«{rol}» no coteja");
     }
 
     [Fact]
@@ -180,7 +193,8 @@ public class RepartoDePermisosTests
         var lecturas = AccountingPermissionCatalogSeeder.Catalog.Where(p => p.Action == "View").Select(p => $"{p.Resource}.{p.Action}").ToList();
         lecturas.Should().NotBeEmpty();
 
-        foreach (var rol in BuiltInRolesSeeder.PermissionPatterns.Keys)
+        // Implantacion (2026-11-28) es un rol acotado al cotejo que se suma a otro: no trae la lectura de los módulos.
+        foreach (var rol in BuiltInRolesSeeder.PermissionPatterns.Keys.Where(r => r != "Implantacion"))
         {
             var concedidos = BuiltInRolesSeeder.CodigosParaRol(rol, Catalogo);
             concedidos.Should().Contain(lecturas, $"«{rol}» conserva la lectura de toda la contabilidad");

@@ -207,18 +207,20 @@ recibe el sistema externo) o el número interno. Al salir del campo se muestra e
 propietario, y la línea guarda la placa. **Sin placa o lateral la venta no se cobra ni se confirma.**
 
 **Vehículos que no son de la cooperativa** (desde el 2026-11-25): los servicios también se venden a
-clientes externos. Si lo digitado no es de ningún vehículo del parque y es un **número de 1 a 10 dígitos**,
+clientes externos. Si lo digitado no es de ningún vehículo del parque y son **de 1 a 10 letras o números**
+(desde el 2026-11-30; antes, sólo números),
 se toma como el **lateral de un vehículo externo**, y desde el 2026-11-26 la línea **pide además su placa**:
 
 - en el **POS** aparece al lado el campo «Placa del vehículo externo» y el foco va a él;
 - en la **factura de oficina** aparece debajo del lateral, en la misma columna.
 
 **Sin la placa el externo no se cobra ni se confirma** («falta placa del vehículo externo»). La placa se
-escribe con o sin guion, de 5 a 10 letras o números; si es la placa de un vehículo del parque se rechaza
-(ese vehículo se vende por su placa, no como externo). La línea muestra «WDK637 · lateral 618 · fuera del
+escribe con o sin guion, de 5 a 10 letras o números, **cualquiera**: desde el 2026-11-30 también se acepta
+si coincide con la de un vehículo del parque (pedido del dueño). Si el lateral es de un vehículo del parque, la
+línea es ese vehículo y una placa digitada aparte no se usa. La línea muestra «WDK637 · lateral 618 · fuera del
 parque» y guarda `618/WDK637`, que es lo que sale en la tirilla y en la factura. El cargo nace sin vehículo y
 **el aviso al sistema externo sale con el lateral y la placa** (el número interno va vacío). Una placa sola
-que no está en el parque se sigue rechazando: los externos se identifican por el lateral. El lateral de un
+que no está en el parque se toma como lateral de un externo y pide su placa. El lateral de un
 vehículo retirado cuenta como externo.
 
 Los externos vendidos antes del 2026-11-26 no tienen placa: su aviso sale con el lateral también como

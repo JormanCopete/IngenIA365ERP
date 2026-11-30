@@ -62,7 +62,9 @@ public sealed class GetMyPreferencesQueryHandler(
             TamanoTextoEstadoDeCuenta: Valor(UserSettingKeys.TamanoTextoEstadoDeCuenta) ?? "normal",
             DecimalesEstadoDeCuenta: Valor(UserSettingKeys.DecimalesEstadoDeCuenta) == "si",
             // 2026-11-23: cómo imprime la caja el recibo (sin fila = preguntar).
-            ImpresionReciboCaja: Valor(UserSettingKeys.ImpresionReciboCaja) ?? "preguntar"));
+            ImpresionReciboCaja: Valor(UserSettingKeys.ImpresionReciboCaja) ?? "preguntar",
+            // 2026-11-29: el balance de prueba con débito y crédito separados, salvo que el usuario elija por naturaleza.
+            BalanceDePruebaPresentacion: Valor(UserSettingKeys.BalanceDePruebaPresentacion) ?? "debito-credito"));
     }
 
     private IReadOnlyList<AccesoDirectoDto> LeerAccesos(string? json, Guid centralUserId)

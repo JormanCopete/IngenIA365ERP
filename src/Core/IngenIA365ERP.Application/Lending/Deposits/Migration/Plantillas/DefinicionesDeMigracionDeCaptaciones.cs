@@ -337,7 +337,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         new(Columnas.AportesRevalorizados, TipoDeValor.Monto, Reglas: "vacío = 0", Ejemplo: ""),
         new(Columnas.MinimoNoReducible, TipoDeValor.Monto, Reglas: "si el estatuto fija uno individual; vacío = el de la línea", Ejemplo: ""),
         new(Columnas.IngresoRegistrado, TipoDeValor.Monto, Reglas: "con cuota por porcentaje del ingreso: el ingreso registrado del asociado (aviso si no coincide)", Ejemplo: ""),
-        new(Columnas.CuotaPactada, TipoDeValor.Monto, Reglas: "si difiere de la cuota de la línea, aviso", Ejemplo: ""),
+        new(Columnas.CuotaPactada, TipoDeValor.Monto, Reglas: "vacía = rige la cuota de la línea; con valor, al activar queda como cuota propia de la cuenta (0 = la cuenta no cobra cuota)", Ejemplo: ""),
     ]);
 
     // ------------------------------------------------------------------------------------------ 4.5 account-installments --

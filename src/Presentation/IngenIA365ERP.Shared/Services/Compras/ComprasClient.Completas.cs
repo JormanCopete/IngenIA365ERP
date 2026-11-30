@@ -29,19 +29,26 @@ public sealed partial class ComprasClient
     public Task<ResultadoDeInventario<DocumentoDeCompraDto>> ObtenerOrdenAsync(Guid id, CancellationToken ct = default) => ObtenerAsync(Rutas.Ordenes, id, ct);
 
     /// <summary>La orden en PDF. Es una lectura: sin clave.</summary>
-    public async Task<InvitationApiResult<ArchivoDescargado>> DescargarOrdenEnPdfAsync(Guid id, CancellationToken ct = default)
+    public Task<InvitationApiResult<ArchivoDescargado>> DescargarOrdenEnPdfAsync(Guid id, CancellationToken ct = default) =>
+        DescargarPdfAsync($"{Rutas.Ordenes}/{id}/pdf", $"orden-{id:N}.pdf", ct);
+
+    /// <summary>Cualquier documento de compra en PDF (recepción, factura del proveedor, soporte, notas…). Es una lectura: sin clave.</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> DescargarDocumentoEnPdfAsync(Guid id, CancellationToken ct = default) =>
+        DescargarPdfAsync($"{Base}/documents/{id}/pdf", $"compra-{id:N}.pdf", ct);
+
+    private async Task<InvitationApiResult<ArchivoDescargado>> DescargarPdfAsync(string ruta, string nombrePorDefecto, CancellationToken ct)
     {
         if (auth.CurrentAccessToken is null)
             return InvitationApiResult<ArchivoDescargado>.Failure("Identity.NoAccessToken", "Falta el token. Vuelve a iniciar sesión.", 401);
         try
         {
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"{Rutas.Ordenes}/{id}/pdf");
+            using var req = new HttpRequestMessage(HttpMethod.Get, ruta);
             using var resp = await http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode) return await CentralAuthApi.ParseAsync<ArchivoDescargado>(resp, ct);
             var bytes = await resp.Content.ReadAsByteArrayAsync(ct);
             var nombre = resp.Content.Headers.ContentDisposition?.FileNameStar
                          ?? resp.Content.Headers.ContentDisposition?.FileName?.Trim('"')
-                         ?? $"orden-{id:N}.pdf";
+                         ?? nombrePorDefecto;
             return InvitationApiResult<ArchivoDescargado>.Success(new ArchivoDescargado(nombre, resp.Content.Headers.ContentType?.MediaType ?? "application/pdf", bytes));
         }
         catch (HttpRequestException ex)

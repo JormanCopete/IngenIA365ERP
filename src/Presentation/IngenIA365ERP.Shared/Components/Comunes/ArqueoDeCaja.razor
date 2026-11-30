@@ -45,11 +45,11 @@
                                                 <select class="e-input" value="@(l.Datafono?.ToString() ?? "")" aria-label="Datáfono"
                                                         @onchange="@(e => l.Datafono = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                                                     <option value="">Elija…</option>
-                                                    @foreach (var d in m.Datafonos) { <option value="@d.Id">@d.Rotulo@(d.Esperado is { } esp && !Ciego ? $" · esperado {esp:N0}" : "")</option> }
+                                                    @foreach (var d in m.Datafonos) { <option value="@d.Id">@d.Rotulo@(d.Esperado is { } esp && !Ciego ? $" · esperado {LecturaDeValor.MostrarMonto(esp)}" : "")</option> }
                                                 </select>
                                             </td>
                                             <td><input class="e-input" maxlength="20" value="@l.Numero" aria-label="Número del lote" @onchange="@(e => l.Numero = e.Value?.ToString() ?? "")" /></td>
-                                            <td class="numero"><CampoDeValor Valor="@l.Valor" ValorChanged="@(v => { l.Valor = v ?? 0m; m.Contado = m.Lotes.Sum(x => x.Valor); })" /></td>
+                                            <td class="numero"><CampoDeValor Decimales="2" DecimalesSoloSiHay="true" Valor="@l.Valor" ValorChanged="@(v => { l.Valor = v ?? 0m; m.Contado = m.Lotes.Sum(x => x.Valor); })" /></td>
                                             <td class="numero"><input class="e-input numero" type="number" min="0" step="1" value="@l.Cantidad" aria-label="Pagos del lote"
                                                                       @onchange="@(e => l.Cantidad = int.TryParse(e.Value?.ToString(), out var n) ? n : 0)" /></td>
                                             <td><SfButton CssClass="e-flat" OnClick="@(() => { m.Lotes.Remove(l); m.Contado = m.Lotes.Sum(x => x.Valor); })">Quitar</SfButton></td>
@@ -72,7 +72,7 @@
                                         <tr>
                                             <td><input type="checkbox" checked="@m.Cotejados.Contains(id)" aria-label="@($"Cotejado {r.Referencia}")"
                                                        @onchange="@(e => Cotejar(m, id, e.Value is true))" /></td>
-                                            <td>@r.Documento</td><td>@r.Referencia</td><td class="numero">@r.Valor.ToString("N0")</td>
+                                            <td>@r.Documento</td><td>@r.Referencia</td><td class="numero">@LecturaDeValor.MostrarMonto(r.Valor)</td>
                                         </tr>
                                     }
                                 </tbody>
@@ -81,7 +81,7 @@
                         break;
                     default:
                         <label class="campo">Total contado
-                            <CampoDeValor Valor="@m.Contado" ValorChanged="@(v => m.Contado = v ?? 0m)" Placeholder="0" />
+                            <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" Valor="@m.Contado" ValorChanged="@(v => m.Contado = v ?? 0m)" Placeholder="0" />
                             <span class="hint">La suma de los comprobantes de este medio.</span>
                         </label>
                         break;
@@ -89,7 +89,7 @@
                 @if (m.Esperado is { } esperado)
                 {
                     <p class="@(m.FueraDeTolerancia ? "aviso aviso-alerta" : "texto-tenue")">
-                        Esperado @esperado.ToString("N0") · contado @m.Contado.ToString("N0") · diferencia @m.Diferencia!.Value.ToString("N0")
+                        Esperado @LecturaDeValor.MostrarMonto(esperado) · contado @LecturaDeValor.MostrarMonto(m.Contado) · diferencia @LecturaDeValor.MostrarMonto(m.Diferencia)
                         @if (!string.IsNullOrEmpty(m.DetalleDelEsperado)) { <span class="hint"> (@m.DetalleDelEsperado)</span> }
                     </p>
                 }
@@ -116,16 +116,16 @@
                         {
                             <tr class="@(m.FueraDeTolerancia ? "fila-alerta" : null)">
                                 <td>@m.Nombre</td>
-                                @if (!Ciego) { <td class="numero">@(m.Esperado?.ToString("N0") ?? "—")</td> }
-                                <td class="numero">@m.Contado.ToString("N0")</td>
-                                @if (!Ciego) { <td class="numero">@(m.Diferencia?.ToString("N0") ?? "—")</td> }
+                                @if (!Ciego) { <td class="numero">@(m.Esperado is { } esp ? LecturaDeValor.MostrarMonto(esp) : "—")</td> }
+                                <td class="numero">@LecturaDeValor.MostrarMonto(m.Contado)</td>
+                                @if (!Ciego) { <td class="numero">@(m.Diferencia is { } dif ? LecturaDeValor.MostrarMonto(dif) : "—")</td> }
                             </tr>
                         }
                     </tbody>
                     <tfoot>
-                        <tr><th>Total</th>@if (!Ciego) { <th class="numero">@Medios.Sum(m => m.Esperado ?? 0m).ToString("N0")</th> }
-                            <th class="numero">@Medios.Sum(m => m.Contado).ToString("N0")</th>
-                            @if (!Ciego) { <th class="numero">@Medios.Sum(m => m.Diferencia ?? 0m).ToString("N0")</th> }</tr>
+                        <tr><th>Total</th>@if (!Ciego) { <th class="numero">@LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Esperado ?? 0m))</th> }
+                            <th class="numero">@LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Contado))</th>
+                            @if (!Ciego) { <th class="numero">@LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Diferencia ?? 0m))</th> }</tr>
                     </tfoot>
                 </table>
             </div>

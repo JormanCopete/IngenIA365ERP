@@ -26,6 +26,14 @@ public class ParametrosDeCarteraTests
         { "Pagos.InteresesAlPagarAntesDelVencimiento", "Corrido", [N, L], EntregaDeCartera.K1 },
         // 2026-11-26 (pedido del dueño): el descuento de intereses por pago anticipado en caja, por empresa y por línea (0 = sin descuento).
         { "Pagos.DescuentoPorPagoAnticipado", "0", [N, L], EntregaDeCartera.K1 },
+        // 2026-11-27 (feature 028): la recogida de créditos y productos en el desembolso; cada defecto es lo de siempre.
+        { "Pagos.CuotaEnviadaAlCancelar", "Incluir", [N, L], EntregaDeCartera.K1 },
+        { "Recogida.CuotaCausada", "Incluir", [N, L], EntregaDeCartera.K1 },
+        { "Recogida.InteresesProporcionales", "ComoAlCancelar", [N, L], EntregaDeCartera.K1 },
+        { "Recogida.ProductosAdmitidos", "Creditos:Total,Parcial", [N, L], EntregaDeCartera.K1 },
+        { "Recogida.AlDesembolsar", "Recalcular", [N, L], EntregaDeCartera.K1 },
+        { "Recogida.ToleranciaDeDiferencia", "", [N], EntregaDeCartera.K1 },
+        { "Recogida.GiroPosteriorDeCreditoRecogido", "SaldoDeLaPagaduria", [N], EntregaDeCartera.K1 },
         // 2026-11-16 (pedido del dueño): el orden de los rubros en que un pago cubre lo que debe un crédito, por empresa.
         { "Pagos.PrelacionDeRubros", "Seguro,Administracion,Interes,CuotasExtras,Capital", [N], EntregaDeCartera.K1 },
         { "Mora.ToleranciaDeSaldoVencido", "0", [N, L], EntregaDeCartera.K1 },
@@ -74,6 +82,9 @@ public class ParametrosDeCarteraTests
         { "Cupo.MoraMaximaParaVender", "0", [N, L], EntregaDeCartera.K1 },
         // Decisión del dueño del 2026-11-12: la política de la mora para vender, por empresa y por línea.
         { "Cupo.PoliticaDeMoraParaVender", "Bloquear", [N, L], EntregaDeCartera.K1 },
+        // 2026-11-30 (pedido del dueño, COOFLOPAL): el cupo por defecto de los clientes sin cupo otorgado.
+        { "Cupo.ClientesConCupoPorDefecto", "false", [N], EntregaDeCartera.K1 },
+        { "Cupo.MontoPorDefectoDeClientes", "0", [N], EntregaDeCartera.K1 },
         { "Bloqueos.DiasDeMoraParaBloquear", "30", [N], EntregaDeCartera.K1 },
         { "Segregacion.Incompatibilidades", "[{\"a\": \"Decidir\", \"b\": \"Desembolsar\", \"activo\": true}, {\"a\": \"Analizar\", \"b\": \"Decidir\", \"activo\": false}, {\"a\": \"Desembolsar\", \"b\": \"AnularOrdenDeGiro\", \"activo\": false}, {\"a\": \"ArmarLoteDeCastigo\", \"b\": \"AplicarCastigo\", \"activo\": false}, {\"a\": \"CargarMigracion\", \"b\": \"AceptarDiferencias\", \"activo\": false}]", [N], EntregaDeCartera.K1 },
         // 2026-11-17 (pedido del dueño, COOFLOPAL): quien radica una solicitud de crédito también la decide; de fábrica, no.

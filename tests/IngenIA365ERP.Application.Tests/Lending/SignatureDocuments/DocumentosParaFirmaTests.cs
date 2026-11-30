@@ -153,6 +153,27 @@ public sealed class DocumentosParaFirmaTests : IAsyncLifetime
         datos.Should().Contain(CamposDelSistema.PagaduriaNombre);
     }
 
+    /// <summary>2026-11-30 (pedido del dueño): con el crédito ya desembolsado también se genera; el pagaré nuevo respalda al crédito y
+    /// volver a generar usa ese mismo.</summary>
+    [Fact]
+    public async Task Con_el_credito_desembolsado_genera_el_pagare_ligado_al_credito_y_no_otro()
+    {
+        var s = await _d.AprobadaAsync();
+        var desembolso = await _d.DesembolsadoAsync(_d.Entrada(s));
+        _d.Db.ChangeTracker.Clear();
+        await CargarBaseAsync();
+
+        var r = await GenerarAsync(s.PublicId);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : string.Empty);
+        (await GenerarAsync(s.PublicId)).IsSuccess.Should().BeTrue();
+
+        var credito = await _d.Db.Loans.SingleAsync(l => l.PublicId == desembolso.LoanPublicId);
+        var pagare = await _d.Db.PromissoryNotes.SingleAsync();
+        pagare.LoanId.Should().Be(credito.Id);
+        pagare.Number.Should().Be(s.Number);
+        (await _d.Db.SignatureDocumentSets.CountAsync()).Should().Be(2);
+    }
+
     [Fact]
     public async Task Volver_a_generar_reemplaza_el_juego_y_no_crea_otro_pagare()
     {
