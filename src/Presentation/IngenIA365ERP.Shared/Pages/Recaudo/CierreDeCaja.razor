@@ -36,7 +36,7 @@
                     <ChildContent>
                         @if (res.AmountToApprove > 0)
                         {
-                            <p class="aviso aviso-alerta">Quedó una diferencia por @res.AmountToApprove.ToString("N0") que tiene que aprobar otra persona en «Cajas del día».</p>
+                            <p class="aviso aviso-alerta">Quedó una diferencia por @LecturaDeValor.MostrarMonto(res.AmountToApprove) que tiene que aprobar otra persona en «Cajas del día».</p>
                         }
                     </ChildContent>
                     <Acciones>
@@ -175,7 +175,7 @@
                 Esperado = esperado is null ? null : esperado.Expected + extra,
                 Tolerancia = m.Tolerance,
                 DetalleDelEsperado = esperado is null ? null
-                    : $"base {esperado.Base:N0} · recibos {esperado.Receipts:N0} · entradas {esperado.In:N0} · salidas {esperado.Out:N0}{(extra != 0m ? $" · punto de venta {extra:N0}" : "")}",
+                    : $"base {LecturaDeValor.MostrarMonto(esperado.Base)} · recibos {LecturaDeValor.MostrarMonto(esperado.Receipts)} · entradas {LecturaDeValor.MostrarMonto(esperado.In)} · salidas {LecturaDeValor.MostrarMonto(esperado.Out)}{(extra != 0m ? $" · punto de venta {LecturaDeValor.MostrarMonto(extra)}" : "")}",
                 Datafonos = (m.CardTerminals ?? []).Select(t => new DatafonoDeConteo(t.CardTerminalPublicId, $"{t.Code} · {t.CardAcquirerCode}")).ToList(),
             };
         }).ToList();
