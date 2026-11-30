@@ -25,18 +25,8 @@ public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, Guardad
             return null;
         }
 
-        var canonico = await artefactos.CanonicoVerificadoAsync(documento, version, ct);
-        if (canonico.IsFailure) return null;
-
-        var pdf = renderer.Renderizar(new SolicitudDeRepresentacion(
-            canonico.Value,
-            documento.Status,
-            documento.ContingencyType,
-            documento.UniqueCode,
-            documento.QrContent,
-            LeyendasDeRepresentacion.Para(documento.Kind, documento.Status, documento.ContingencyType, documento.Environment,
-                !string.IsNullOrWhiteSpace(documento.UniqueCode)),
-            LeyendasDeRepresentacion.FormatoDe(documento.Kind)));
+        var pdf = await RenderizarAsync(documento, version, ct);
+        if (pdf is null) return null;
 
         if (await artefactos.GuardarAsync(documento, version.VersionNumber, ArtefactosElectronicos.GraphicRepresentation, GuardadoDeArtefactos.TipoPdf,
                 pdf, ct) is { } id)
@@ -45,5 +35,30 @@ public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, Guardad
             await db.SaveChangesAsync(ct);
         }
         return pdf;
+    }
+
+    /// <summary>
+    /// La representación de la versión con la plantilla de hoy, sin guardarla: la primera vez la guarda <see cref="GenerarAsync"/>; la carta
+    /// la imprime siempre así (2026-11-30, pedido del dueño: las ya guardadas decían «Medio 10» en vez del nombre del medio de pago). Nulo sin
+    /// renderizador o si el canónico no se pudo verificar. <paramref name="atencion"/>: los renglones de caja, cajero y vendedor que pone el
+    /// módulo fuente.
+    /// </summary>
+    public async Task<byte[]?> RenderizarAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct,
+        IReadOnlyList<string>? atencion = null)
+    {
+        if (renderer is null) return null;
+        var construido = await artefactos.ConstruidoVerificadoAsync(documento, version, ct);
+        if (construido.IsFailure) return null;
+        return renderer.Renderizar(new SolicitudDeRepresentacion(
+            construido.Value.Documento,
+            documento.Status,
+            documento.ContingencyType,
+            documento.UniqueCode,
+            documento.QrContent,
+            LeyendasDeRepresentacion.Para(documento.Kind, documento.Status, documento.ContingencyType, documento.Environment,
+                !string.IsNullOrWhiteSpace(documento.UniqueCode)),
+            LeyendasDeRepresentacion.FormatoDe(documento.Kind),
+            construido.Value.NombresDeMedios,
+            atencion));
     }
 }

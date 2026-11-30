@@ -561,7 +561,10 @@ public class CashCommandsTests
         segundo.Value.Version.Should().Be(2);
 
         var detalle = await new GetDayCloseQueryHandler(t.Db, t.K.Alcance).Handle(new GetDayCloseQuery(segundo.Value.DayClosePublicId), default);
-        detalle.Value.Lines.Should().ContainSingle().Which.Should().Be(new DayCloseLineDto("EFECTIVO", total, total, 0m, 1));
+        var lineaDelDia = detalle.Value.Lines.Should().ContainSingle().Which;
+        (lineaDelDia with { PaymentMeansName = null }).Should().Be(new DayCloseLineDto("EFECTIVO", total, total, 0m, 1));
+        // 2026-11-30 (pedido del dueño): la línea trae también el nombre del medio, que es lo que se muestra.
+        lineaDelDia.PaymentMeansName.Should().NotBeNullOrWhiteSpace();
         detalle.Value.Sessions.Select(s => s.CashSessionPublicId).Should().Equal(t.V.Sesion.PublicId);
         t.Db.DayCloseLines.Where(l => !l.IsDeleted).Select(l => l.DetailKey).Distinct()
             .Should().Equal(DayCloseLine.Clave(t.V.Efectivo.Id, null, null));

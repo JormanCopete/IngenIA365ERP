@@ -143,7 +143,9 @@ public sealed class EntregaDeDocumentos(
     IEnumerable<IRepresentacionDeVentaEnPdf> representaciones,
     ISender? sender = null,
     ElectronicInvoicing.Documents.EntregaAlComprador? entregaAlComprador = null,
-    IDateTimeService? reloj = null)
+    IDateTimeService? reloj = null,
+    ElectronicInvoicing.Documents.GeneracionDeRepresentacion? representacionElectronica = null,
+    IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
 {
     public const string RepresentationUnavailableCode = "Inventory.Document.RepresentationUnavailable";
 
@@ -176,7 +178,20 @@ public sealed class EntregaDeDocumentos(
     {
         TicketDto? modelo = null;
         EnlaceDeDescargaDto? enlace = null;
-        if (formato == CashRegisterPrintFormat.Letter)
+        byte[]? pdf = null;
+        string? archivo = null;
+        if (formato == CashRegisterPrintFormat.Letter && !enviarCorreo && representacionElectronica is not null
+            && await db.ElectronicDocumentVersions.Where(v => v.ElectronicDocumentId == e.Id).OrderByDescending(v => v.VersionNumber).FirstOrDefaultAsync(ct)
+                is { } vigente
+            && await representacionElectronica.RenderizarAsync(e, vigente, ct, await AtencionAsync(d, copia, ct)) is { } fresco)
+        {
+            // 2026-11-30 (pedido del dueño): la carta se arma con la plantilla de hoy, así los medios de pago salen con su nombre también en las
+            // facturas cuya representación se guardó antes (decía «Medio 10»). La guardada sigue siendo la del correo (con correo la respuesta
+            // es el sobre, no el archivo); si no se puede armar, baja ésa.
+            pdf = fresco;
+            archivo = $"{e.Number}{(copia ? "-copia" : string.Empty)}.pdf";
+        }
+        else if (formato == CashRegisterPrintFormat.Letter)
         {
             if (sender is null)
                 return Result.Failure<EntregaDto>(new Error(RepresentationUnavailableCode, "La representación en carta todavía no está disponible en este despliegue."));
@@ -199,7 +214,23 @@ public sealed class EntregaDeDocumentos(
             enviado = r.Value;
         }
         if (!copia && e.DeliveredAt is null) e.DeliveredAt = reloj?.UtcNow ?? DateTime.UtcNow;
-        return Result.Success(new EntregaDto(d.PublicId, formato, copia, modelo, null, null, enviado, enlace));
+        return Result.Success(new EntregaDto(d.PublicId, formato, copia, modelo, pdf, archivo, enviado, enlace));
+    }
+
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): la caja con su cajero y el vendedor de la venta, como los pone la tirilla, para la carta. Sin sesión de caja
+    /// (la factura de oficina), quien la elaboró.
+    /// </summary>
+    private async Task<IReadOnlyList<string>> AtencionAsync(InventoryDocument d, bool copia, CancellationToken ct)
+    {
+        var t = (await tirilla.ConstruirAsync(d, CashRegisterPrintFormat.Letter, copia, ct)).Document;
+        var renglones = new List<string>();
+        if (!string.IsNullOrWhiteSpace(t.CashRegisterCode)) renglones.Add($"Caja {t.CashRegisterCode}");
+        if (!string.IsNullOrWhiteSpace(t.CashierName)) renglones.Add($"Cajero {t.CashierName}");
+        else if (!string.IsNullOrWhiteSpace(d.CreatedBy))
+            renglones.Add($"Elaboró {(usuarios is null ? d.CreatedBy : (await usuarios.FormateadorAsync([d.CreatedBy], ct)).Texto(d.CreatedBy))}");
+        if (!string.IsNullOrWhiteSpace(t.SalespersonName)) renglones.Add($"Vendedor {t.SalespersonName}");
+        return renglones;
     }
 
     /// <summary>El documento, si está en el alcance del usuario (por su bodega o su punto); si no, el 404 del documento.</summary>

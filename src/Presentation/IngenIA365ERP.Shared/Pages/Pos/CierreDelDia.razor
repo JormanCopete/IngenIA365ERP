@@ -155,7 +155,7 @@
                             <tbody>
                                 @foreach (var l in d.Lines)
                                 {
-                                    <tr><td>@l.PaymentMeansCode</td><td class="numero">@l.Expected.ToString("N0")</td><td class="numero">@l.Counted.ToString("N0")</td>
+                                    <tr><td>@TextosDeVentas.NombreDeMedio(l.PaymentMeansName, l.PaymentMeansCode)</td><td class="numero">@l.Expected.ToString("N0")</td><td class="numero">@l.Counted.ToString("N0")</td>
                                         <td class="numero @ClaseDeDiferencia(l.Difference)">@l.Difference.ToString("N0")</td><td class="numero">@l.PaymentsCount</td></tr>
                                 }
                             </tbody>
@@ -175,7 +175,7 @@
                                 <tbody>
                                     @foreach (var t in d.Cards)
                                     {
-                                        <tr><td>@t.PaymentMeansCode</td><td>@t.AcquirerCode</td><td>@t.CardTerminalCode</td><td>@(t.BatchNumbers.Count > 0 ? string.Join(", ", t.BatchNumbers) : "sin lote registrado")</td>
+                                        <tr><td>@TextosDeVentas.NombreDeMedio(t.PaymentMeansName, t.PaymentMeansCode)</td><td>@t.AcquirerCode</td><td>@t.CardTerminalCode</td><td>@(t.BatchNumbers.Count > 0 ? string.Join(", ", t.BatchNumbers) : "sin lote registrado")</td>
                                             <td class="numero">@t.Expected.ToString("N0")</td><td class="numero">@t.Counted.ToString("N0")</td><td class="numero">@t.Count</td></tr>
                                     }
                                 </tbody>
@@ -214,7 +214,7 @@
                                     {
                                         <tr class="fila-de-diferencia">
                                             <td></td>
-                                            <td colspan="3">@x.PaymentMeansCode · @TextosDeVentas.TratamientoDeDiferencia(x.Treatment)</td>
+                                            <td colspan="3">@TextosDeVentas.NombreDeMedio(x.PaymentMeansName, x.PaymentMeansCode) · @TextosDeVentas.TratamientoDeDiferencia(x.Treatment)</td>
                                             <td class="numero">@x.Expected.ToString("N0")</td>
                                             <td class="numero">@x.Counted.ToString("N0")</td>
                                             <td class="numero @ClaseDeDiferencia(x.Difference)">@x.Difference.ToString("N0")</td>

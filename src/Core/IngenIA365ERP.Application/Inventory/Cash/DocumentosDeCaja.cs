@@ -193,7 +193,9 @@ public sealed class GetCashMovementReceiptQueryHandler(IApplicationDbContext db,
             DatosDeVentasYCaja.TipoDeMovimiento(dto.Kind),
             await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == sesion.PointOfSaleId).Select(p => p.Code).FirstOrDefaultAsync(ct) ?? string.Empty,
             await db.CashRegisters.AsNoTracking().IgnoreQueryFilters().Where(c => c.Id == sesion.CashRegisterId).Select(c => c.Code).FirstOrDefaultAsync(ct) ?? string.Empty,
-            dto.SourcePaymentMeansCode, dto.TargetPaymentMeansCode, dto.Destination is null ? null : DatosDeVentasYCaja.Destino(dto.Destination),
+            // 2026-11-30 (pedido del dueño): el comprobante dice el nombre del medio («Efectivo»), no su código; sin nombre, el código.
+            dto.SourcePaymentMeansName ?? dto.SourcePaymentMeansCode,
+            dto.TargetPaymentMeansCode is null ? null : dto.TargetPaymentMeansName ?? dto.TargetPaymentMeansCode, dto.Destination is null ? null : DatosDeVentasYCaja.Destino(dto.Destination),
             dto.DestinationCashRegisterCode, dto.Amount, dto.Reason, denominaciones, u3?.TextoONada(sesion.CashierName) ?? sesion.CashierName, recibe, u3?.Texto(aprobo) ?? aprobo));
     }
 }

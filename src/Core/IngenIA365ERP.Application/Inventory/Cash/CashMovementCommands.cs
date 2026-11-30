@@ -530,7 +530,11 @@ public static class VistaDeMovimientosDeCaja
     {
         if (filas.Count == 0) return [];
         var medioIds = filas.SelectMany(f => new[] { f.Detalle.SourcePaymentMeansId, f.Detalle.TargetPaymentMeansId ?? 0 }).Distinct().ToList();
-        var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => medioIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Code, ct);
+        var datosDeMedios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => medioIds.Contains(m.Id))
+            .Select(m => new { m.Id, m.Code, m.Name }).ToListAsync(ct);
+        var medios = datosDeMedios.ToDictionary(m => m.Id, m => m.Code);
+        // 2026-11-30 (pedido del dueño): la pantalla y el comprobante del movimiento muestran el nombre del medio, no su código.
+        var nombres = datosDeMedios.ToDictionary(m => m.Id, m => m.Name);
         var sesionIds = filas.Select(f => f.Detalle.CashSessionId).Distinct().ToList();
         var sesiones = await db.CashSessions.AsNoTracking().Where(s => sesionIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.PublicId, ct);
         var cajaIds = filas.Select(f => f.Detalle.DestinationCashRegisterId).OfType<int>().Distinct().ToList();
@@ -540,6 +544,7 @@ public static class VistaDeMovimientosDeCaja
             sesiones.GetValueOrDefault(f.Detalle.CashSessionId), f.Detalle.Kind, medios.GetValueOrDefault(f.Detalle.SourcePaymentMeansId) ?? string.Empty,
             f.Detalle.TargetPaymentMeansId is int t ? medios.GetValueOrDefault(t) : null, f.Detalle.Destination,
             f.Detalle.DestinationCashRegisterId is int c ? cajas.GetValueOrDefault(c) : null, f.Detalle.Amount, f.Documento.Reason ?? string.Empty,
-            f.Documento.CreatedBy, null)).ToList();
+            f.Documento.CreatedBy, null, nombres.GetValueOrDefault(f.Detalle.SourcePaymentMeansId),
+            f.Detalle.TargetPaymentMeansId is int tn ? nombres.GetValueOrDefault(tn) : null)).ToList();
     }
 }

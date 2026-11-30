@@ -103,7 +103,7 @@
                             <tbody>
                                 @foreach (var l in c.Lines.Where(l => l.Expected != 0 || l.Counted != 0 || l.Difference != 0))
                                 {
-                                    <tr class="@(l.Difference != 0 ? "fila-de-diferencia" : "")"><td>@l.MeansCode</td><td class="numero">@l.Expected.ToString("N0")</td>
+                                    <tr class="@(l.Difference != 0 ? "fila-de-diferencia" : "")"><td>@(l.MeansName ?? l.MeansCode)</td><td class="numero">@l.Expected.ToString("N0")</td>
                                         <td class="numero">@l.Counted.ToString("N0")</td><td class="numero @ClaseDeDiferencia(l.Difference)">@l.Difference.ToString("N0")</td></tr>
                                 }
                             </tbody>

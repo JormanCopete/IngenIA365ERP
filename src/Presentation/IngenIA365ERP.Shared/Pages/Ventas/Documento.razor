@@ -135,7 +135,7 @@
                         {
                             <tr>
                                 <td>@p.LineNumber</td><td>@TextosDeVentas.DireccionDePago(p.Direction)</td>
-                                <td>@p.MeansCode · @TextosDeVentas.ClaseDeMedio(p.MeansClass)</td><td class="numero">@p.Amount.ToString("N0")</td>
+                                <td>@TextosDeVentas.MedioConClase(p.MeansName, p.MeansCode, p.MeansClass)</td><td class="numero">@p.Amount.ToString("N0")</td>
                                 <td class="numero">@p.Tendered?.ToString("N0")@(p.Change > 0m ? $" / {p.Change:N0}" : "")</td>
                                 <td>@p.Reference @p.AuthorizationCode</td>
                                 <td>@(p.Last4 is { } l ? $"{p.NetworkCode} ****{l}" : "")@(p.BatchNumber is { } b ? $" lote {b}" : "")@(p.AcquirerCode is { } a ? $" · {a}" : "")</td>
@@ -165,7 +165,7 @@
                                     @foreach (var p in cr.Payments)
                                     {
                                         <tr>
-                                            <td>@p.MeansCode · @TextosDeVentas.ClaseDeMedio(p.MeansClass)</td><td class="numero">@p.Amount.ToString("N0")</td>
+                                            <td>@TextosDeVentas.MedioConClase(p.MeansName, p.MeansCode, p.MeansClass)</td><td class="numero">@p.Amount.ToString("N0")</td>
                                             <td class="numero">@p.Installments</td><td class="numero">@p.TermDays</td><td class="numero">@p.PeriodicityDays</td>
                                             <td>@p.FirstDueDate?.ToString("dd/MM/yyyy")</td><td>@p.FinalDueDate?.ToString("dd/MM/yyyy")</td><td>@p.SuggestedLineCode</td>
                                             <td>@TextosDeVentas.OrigenDeCredito(p.CreditOrigin)@(p.PendingValidation ? " · pendiente de validar" : "")</td>

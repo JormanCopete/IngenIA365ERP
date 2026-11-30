@@ -342,7 +342,11 @@ public sealed class GetDayCloseQueryHandler(IApplicationDbContext db, IAlcanceDe
 
         var lineas = await db.DayCloseLines.AsNoTracking().Where(l => l.DayCloseId == cierre.Id && !l.IsDeleted).OrderBy(l => l.Id).ToListAsync(ct);
         var medioIds = lineas.Select(l => l.PaymentMeansId).Distinct().ToList();
-        var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => medioIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Code, ct);
+        var datosDeMedios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => medioIds.Contains(m.Id))
+            .Select(m => new { m.Id, m.Code, m.Name }).ToListAsync(ct);
+        var medios = datosDeMedios.ToDictionary(m => m.Id, m => m.Code);
+        // 2026-11-30 (pedido del dueño): la pantalla y el impreso muestran el nombre del medio, no su código.
+        var nombres = datosDeMedios.ToDictionary(m => m.Id, m => m.Name);
         var adquirenteIds = lineas.Select(l => l.CardAcquirerId).OfType<int>().Distinct().ToList();
         var adquirentes = await db.CardAcquirers.AsNoTracking().IgnoreQueryFilters().Where(a => adquirenteIds.Contains(a.Id)).ToDictionaryAsync(a => a.Id, a => a.Code, ct);
         var terminalIds = lineas.Select(l => l.CardTerminalId).OfType<int>().Distinct().ToList();
@@ -352,13 +356,14 @@ public sealed class GetDayCloseQueryHandler(IApplicationDbContext db, IAlcanceDe
         return Result.Success(new DayCloseDetailDto(
             (await VistaDeCierresDelDia.DtosAsync(db, [cierre], ct))[0],
             lineas.Where(l => l.CardAcquirerId is null && l.CardTerminalId is null)
-                .Select(l => new DayCloseLineDto(medios.GetValueOrDefault(l.PaymentMeansId) ?? string.Empty, l.ExpectedAmount, l.CountedAmount, l.DifferenceAmount, l.PaymentCount))
+                .Select(l => new DayCloseLineDto(medios.GetValueOrDefault(l.PaymentMeansId) ?? string.Empty, l.ExpectedAmount, l.CountedAmount, l.DifferenceAmount, l.PaymentCount,
+                    nombres.GetValueOrDefault(l.PaymentMeansId)))
                 .ToList(),
             lineas.Where(l => l.CardTerminalId is not null)
                 .Select(l => new DayCloseCardDto(medios.GetValueOrDefault(l.PaymentMeansId) ?? string.Empty,
                     l.CardAcquirerId is int a ? adquirentes.GetValueOrDefault(a) : null, terminales.GetValueOrDefault(l.CardTerminalId!.Value),
                     l.BatchNumbersJson is null ? [] : JsonSerializer.Deserialize<List<string>>(l.BatchNumbersJson) ?? [],
-                    l.ExpectedAmount, l.CountedAmount, l.PaymentCount))
+                    l.ExpectedAmount, l.CountedAmount, l.PaymentCount, nombres.GetValueOrDefault(l.PaymentMeansId)))
                 .ToList(),
             sesiones));
     }
@@ -386,7 +391,8 @@ public sealed class GetDayCloseQueryHandler(IApplicationDbContext db, IAlcanceDe
                 .Select(l => new { l.CashCountId, l.PaymentMeansId, l.ExpectedAmount, l.CountedAmount, l.DifferenceAmount, l.Reason, l.Treatment }).ToListAsync(ct))
             .ToLookup(l => l.CashCountId);
         var medioIds = diferencias.SelectMany(g => g).Select(l => l.PaymentMeansId).Distinct().ToList();
-        var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => medioIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Code, ct);
+        var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => medioIds.Contains(m.Id))
+            .Select(m => new { m.Id, m.Code, m.Name }).ToDictionaryAsync(m => m.Id, ct);
         var usuarioIds = arqueos.Values.Select(a => a.CountedByUserId).Distinct().ToList();
         var usuarios = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => usuarioIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Username, ct);
 
@@ -396,8 +402,8 @@ public sealed class GetDayCloseQueryHandler(IApplicationDbContext db, IAlcanceDe
             return new DayCloseSessionDto(s.PublicId, s.Caja, s.CashierName, s.OpenedAt, s.ClosedAt, s.OpeningBase,
                 a?.TotalExpected, a?.TotalCounted, a?.TotalDifference, a is null ? null : usuarios.GetValueOrDefault(a.CountedByUserId), s.Unida,
                 a is null ? [] : diferencias[a.Id]
-                    .Select(l => new DayCloseSessionDifferenceDto(medios.GetValueOrDefault(l.PaymentMeansId) ?? string.Empty, l.ExpectedAmount, l.CountedAmount,
-                        l.DifferenceAmount, l.Reason, l.Treatment))
+                    .Select(l => new DayCloseSessionDifferenceDto(medios.GetValueOrDefault(l.PaymentMeansId)?.Code ?? string.Empty, l.ExpectedAmount, l.CountedAmount,
+                        l.DifferenceAmount, l.Reason, l.Treatment, medios.GetValueOrDefault(l.PaymentMeansId)?.Name))
                     .ToList());
         }).ToList();
     }

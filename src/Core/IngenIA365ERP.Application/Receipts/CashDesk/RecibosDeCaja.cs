@@ -36,7 +36,7 @@ public static class RecibosDeCaja
                             join p in db.PaymentMeans.AsNoTracking().IgnoreQueryFilters() on m.PaymentMeansId equals p.Id
                             where m.ReceiptId == r.Id
                             orderby m.Ordinal
-                            select new MedioDelReciboDto(m.PublicId, p.Code, m.Amount, m.Reference, m.Status)).ToListAsync(ct);
+                            select new MedioDelReciboDto(m.PublicId, p.Code, m.Amount, m.Reference, m.Status, p.Name)).ToListAsync(ct);
         return new ReceiptDto(r.PublicId, r.Number, r.Status, r.Channel, r.ValueDate, r.RegisteredAt, pagador.PublicId, OperacionesDeCaja.Nombre(pagador), efectua,
             r.PayerIsThirdParty, masked, r.TotalApplied, r.TotalMeans, r.ChangeGiven, r.VerificationCode, aplicaciones, medios);
     }
