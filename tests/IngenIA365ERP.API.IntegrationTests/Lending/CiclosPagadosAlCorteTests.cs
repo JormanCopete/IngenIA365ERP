@@ -104,6 +104,79 @@ public sealed class CiclosPagadosAlCorteTests(CentralIdentityApiFixture fx)
         Errores(await CarteraE2E.LeerAsync(repetida)).Should().Contain(e => e.GetProperty("code").GetString() == "Lending.PrepaidCycles.LoanNotEligible");
     }
 
+    /// <summary>
+    /// 2026-11-30 (producción): el ciclo diario corrió el día de la activación antes de cargar la plantilla y causó ese día con el plan anterior. La
+    /// plantilla lo corrige: un ajuste de causación que deja en cero lo causado después del corte y el interés del período al corte reversado.
+    /// </summary>
+    [Fact]
+    public async Task Si_el_ciclo_diario_ya_causo_con_el_plan_anterior_la_plantilla_lo_corrige_con_un_ajuste_de_causacion()
+    {
+        var hoy = CarteraE2E.Hoy(fx);
+        var corte = hoy.AddDays(-1);
+        var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "ciclos_causados", corte.Year);
+        using var http = fx.CreateClient();
+        var admin = coop.TokenAdmin;
+        await CarteraE2E.PersonaDelAdministradorAsync(http, coop);
+        await LineaAsync(fx, coop, corte);
+        await CarteraE2E.RecaudoYTesoreriaRealesAsync(fx, http, coop, corte);
+        await CarteraE2E.AdvertirSinReglaContableAsync(http, admin, corte);
+        var usuarios = await UsuariosDeCartera.CrearAsync(fx, coop);
+        var oficina = $"Agencia {usuarios.O1.Codigo}";
+
+        var (deudor, _) = await PersonaAsync(http, admin, "Deudor", "Causado");
+        const string numero = "CP-0002";
+        var carga = await CrearCargaAsync(http, admin, corte, "Cartera con ciclos pagados ya causada (e2e)", periodoCompleto: true);
+        await CargarAsync(http, admin, carga, P.Loans, [Credito(numero, deudor, oficina, corte.AddDays(-60), 1_200_000m, 12)]);
+        await CargarAsync(http, admin, carga, P.Installments, Cuotas(numero, corte, 10, 100_000m));
+        await CargarAsync(http, admin, carga, P.Balances, [Saldo(numero, "Principal", 1_000_000m)]);
+        await CargarAsync(http, admin, carga, P.RiskData, [Riesgo(numero)]);
+        var aplicar = await AplicarAsync(http, admin, carga, "Carga con ciclos pagados ya causada (e2e)");
+        aplicar.StatusCode.Should().Be(HttpStatusCode.OK, await aplicar.Content.ReadAsStringAsync());
+        await CarteraE2E.RequisitosDeActivacionAsync(fx, coop, corte);
+        var punto = await CarteraE2E.ActaDeActivacionAsync(http, coop, carga, hoy);
+        await AceptarDiferenciasAsync(http, admin, carga, punto);
+        var activar = await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, "/api/lending/activation", new
+        {
+            migrationLoadPublicId = carga, activationDate = hoy, sessionItemPublicId = punto, acknowledgeWarnings = true,
+            reason = "Activación con ciclos pagados ya causada (e2e)", payrollWarningAcknowledged = true,
+        });
+        activar.StatusCode.Should().Be(HttpStatusCode.Created, await activar.Content.ReadAsStringAsync());
+
+        // El ciclo diario de hoy causa con el plan anterior antes de la plantilla.
+        await CausacionE2E.CicloDeHoyAsync(fx, http, admin, coop.TenantPublicId);
+        var causado = await InteresDespuesDelCorteAsync(numero, coop.TenantPublicId, corte);
+        causado.Should().BeGreaterThan(0m, "el ciclo causó el interés del día con el plan anterior");
+
+        var antes = await PlanAsync(numero, coop.TenantPublicId);
+        var ciclo = antes.First(c => c.DueDate > corte).DueDate.ToString("yyyyMM", CultureInfo.InvariantCulture);
+        var bien = await ImportarAsync(http, admin, [(deudor, numero, ciclo)], "review");
+        (await CarteraE2E.LeerAsync(bien)).GetProperty("valid").GetBoolean().Should().BeTrue(await bien.Content.ReadAsStringAsync());
+        var aplicada = await ImportarAsync(http, admin, [(deudor, numero, ciclo)], "apply");
+        aplicada.StatusCode.Should().Be(HttpStatusCode.OK, await aplicada.Content.ReadAsStringAsync());
+        (await CarteraE2E.LeerAsync(aplicada)).GetProperty("applied").GetBoolean().Should().BeTrue(await aplicada.Content.ReadAsStringAsync());
+
+        (await PlanAsync(numero, coop.TenantPublicId)).Select(c => c.DueDate).Should().Equal(antes.Select(c => c.DueDate.AddMonths(1)));
+        (await InteresDespuesDelCorteAsync(numero, coop.TenantPublicId, corte)).Should().Be(0m,
+            "lo causado con el plan anterior y el interés del período al corte quedan reversados: el ciclo ya está pagado");
+        var filas = await EnLaBaseAsync(fx, coop.TenantPublicId, async db =>
+        {
+            var id = await db.Loans.Where(l => l.Number == numero).Select(l => l.Id).SingleAsync();
+            return await db.LoanTransactions.Where(t => t.LoanId == id && t.ValueDate > corte
+                && (t.Kind == LoanTransactionKind.AccrualAdjustment || t.Kind == LoanTransactionKind.CutoverInterestAdjustment)).ToListAsync();
+        });
+        filas.Should().Contain(t => t.Kind == LoanTransactionKind.AccrualAdjustment && t.Amount < 0m, "lo causado de más se reversa con un ajuste");
+        filas.Should().OnlyContain(t => t.MessagePublicId != null, "cada fila con su hecho contable");
+    }
+
+    private Task<decimal> InteresDespuesDelCorteAsync(string numero, Guid tenant, DateOnly corte) => EnLaBaseAsync(fx, tenant, async db =>
+    {
+        var id = await db.Loans.Where(l => l.Number == numero).Select(l => l.Id).SingleAsync();
+        return await db.LoanTransactions.Where(t => t.LoanId == id && t.ValueDate > corte && t.Concept == LoanConcept.CurrentInterest
+                && (t.Kind == LoanTransactionKind.Accrual || t.Kind == LoanTransactionKind.AccrualAdjustment
+                    || t.Kind == LoanTransactionKind.CutoverInterestAdjustment))
+            .SumAsync(t => t.Amount);
+    });
+
     private sealed record CuotaDelPlan(int Number, DateOnly DueDate, decimal Principal);
 
     private Task<List<CuotaDelPlan>> PlanAsync(string numero, Guid tenant) => EnLaBaseAsync(fx, tenant, async db =>

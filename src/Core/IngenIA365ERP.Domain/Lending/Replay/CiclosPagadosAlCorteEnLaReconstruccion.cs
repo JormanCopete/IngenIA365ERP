@@ -49,8 +49,15 @@ public sealed class InterpreteDeCiclosPagadosAlCorte : IInterpreteDeOperacion
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(condiciones);
         var corte = plan.Entrada.FechaDesembolso;
-        var cuotas = plan.Cuotas.Select(q => new CuotaMigrada(q.Numero, q.Vencimiento.AddMonths(ciclos), q.Capital) { Desde = q.Desde.AddMonths(ciclos) })
-            .ToList();
+        // El período de la primera cuota pendiente empieza donde vencía el último ciclo pagado (no en el inicio que traía corrido: en un crédito cargado
+        // con el período completo ese inicio es el desembolso original); las siguientes empiezan donde vence la anterior.
+        var primera = plan.Cuotas.FirstOrDefault(q => q.Vencimiento > corte)?.Numero;
+        var cuotas = plan.Cuotas.Select(q => new CuotaMigrada(q.Numero, q.Vencimiento.AddMonths(ciclos), q.Capital)
+        {
+            Desde = primera is null || q.Numero < primera ? q.Desde.AddMonths(ciclos)
+                : q.Numero == primera ? q.Vencimiento.AddMonths(ciclos - 1)
+                : null,
+        }).ToList();
         return GeneradorDePlan.DesdeMigracion(new EntradaDePlanMigrado(corte, cuotas.Sum(q => q.Capital), cuotas, condiciones.Periodicidad, sistema,
             condiciones.TasaEfectivaAnual, condiciones.Convencion, condiciones.Equivalencia, condiciones.Redondeo)
         {
