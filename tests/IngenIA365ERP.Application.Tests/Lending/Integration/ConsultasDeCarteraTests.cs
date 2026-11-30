@@ -143,6 +143,29 @@ public sealed class ConsultasDeCarteraTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task El_cupo_rotativo_de_la_linea_de_la_venta_le_da_relacion_a_un_no_asociado()
+    {
+        // 2026-11-30 (COOFLOPAL): los cupos de ventas a crédito a clientes se cargaron ligados a la línea de la venta y la consulta sólo buscaba el
+        // rotativo general: todo tercero salía «sin relación» y Comercial no le vendía a crédito.
+        var linea = await _v.Db.CreditLines.AsNoTracking().SingleAsync(l => l.Code == "CONLIB");
+        _v.Db.CreditLimits.Add(CreditLimit.NuevaVersion(_v.O.Carla.Id, CreditLimitKind.Revolving, linea.Id, 2_000_000m, CreditLimitOrigin.Assigned,
+            new DateOnly(2026, 1, 1), 1, _v.G.UtcNow.AddDays(-30), "Cupo de la línea de la venta", null));
+        _v.Db.SaveChanges();
+
+        var conLinea = await ConsultarConLineaAsync(_v.O.Carla, "conlib");
+        (conLinea.Status, conLinea.AllowsSale, conLinea.TotalQuota, conLinea.AvailableQuota)
+            .Should().Be((EstadosCrediticios.Active, true, 2_000_000m, 2_000_000m), "la consulta mide el cupo con la línea de la venta, como la reserva");
+
+        var sinLinea = await ConsultarConLineaAsync(_v.O.Carla, null);
+        (sinLinea.Status, sinLinea.AllowsSale).Should().Be((EstadosCrediticios.NoRelationship, false),
+            "sin línea en la consulta sólo aplican el rotativo general y el consolidado");
+    }
+
+    private Task<EstadoCrediticioDto> ConsultarConLineaAsync(Domain.Entities.Core.Person persona, string? linea) =>
+        _v.Consultas().EstadoCrediticioAsync(new ConsultaCrediticia(persona.PublicId, PaymentMeansClass.CustomerCredit, 300_000m, VentasACreditoDePrueba.Hoy,
+            "MOSTRADOR") { CreditLineCode = linea }, default);
+
+    [Fact]
     public async Task El_consolidado_cuenta_lo_que_la_persona_debe_como_codeudora()
     {
         _v.Db.CreditLimits.Add(CreditLimit.NuevaVersion(_v.Ana.Id, CreditLimitKind.Consolidated, null, 5_000_000m, CreditLimitOrigin.Assigned,
