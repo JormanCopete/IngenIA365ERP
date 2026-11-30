@@ -31,7 +31,8 @@ public sealed record ResumenDeVentaDto(
     DateOnly? ValidUntil = null,
     int UseCount = 0,
     string? InvoicingState = null,
-    string? CreatedByName = null)
+    string? CreatedByName = null,
+    string? AnnulledByNote = null)
 {
     public string Numero => Number is { } n ? $"{Prefix}{n}" : "(borrador)";
 }
@@ -99,7 +100,8 @@ public sealed record LineaDeVentaDto(
     Guid? OriginLinePublicId = null,
     decimal? Pending = null,
     bool PriceEnteredAtSale = false,
-    string? ItemReference = null);
+    string? ItemReference = null,
+    bool MovesStock = false);
 
 public sealed record TotalesDeVentaDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal WithholdingTotal, decimal Total, decimal AmountDue);
 
@@ -177,7 +179,10 @@ public sealed record DocumentoDeVentaDto(
     IReadOnlyList<DocumentoReferidoDeInventarioDto>? Origins = null,
     IReadOnlyList<UsoDeDocumentoDto>? Uses = null,
     bool CanVoid = false,
-    decimal? DocumentDiscountRate = null)
+    decimal? DocumentDiscountRate = null,
+    string? Reason = null,
+    bool ReturnsGoods = false,
+    bool IsFullReversal = false)
 {
     public string Numero => Number is { } n ? $"{Prefix}{n}" : "(borrador)";
 

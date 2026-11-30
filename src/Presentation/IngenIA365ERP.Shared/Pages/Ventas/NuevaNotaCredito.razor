@@ -102,6 +102,19 @@
 </div>
 </PermissionGate>
 
+<SfDialog @bind-Visible="_mostrarSinDevolucion" Header="¿Anular sin devolver la mercancía?" Width="560px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <p class="aviso aviso-alerta">La nota anula toda la venta pero no devuelve la mercancía: lo vendido sigue por fuera del inventario. Hágalo así sólo si
+                la mercancía no volvió (por ejemplo, el cliente se la quedó o se perdió).</p>
+            <div class="toolbar">
+                <SfButton CssClass="e-primary" OnClick="@MarcarLaDevolucion">Volver y marcar la devolución</SfButton>
+                <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@ConfirmarSinDevolucionAsync">Confirmar sin devolución</SfButton>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
 @code {
     private sealed class LineaForm(LineaDeVentaDto origen)
     {
@@ -126,7 +139,21 @@
     private Guid? _tipo, _bodega;
     private DateOnly? _fecha = DateOnly.FromDateTime(DateTime.Today);
     private bool _anulacionTotal, _conDevolucion = true;
+    private bool _mostrarSinDevolucion, _sinDevolucionAceptada;
     private string? _concepto, _motivo;
+
+    private async Task ConfirmarSinDevolucionAsync()
+    {
+        _mostrarSinDevolucion = false;
+        _sinDevolucionAceptada = true;
+        await ConfirmarAsync();
+    }
+
+    private void MarcarLaDevolucion()
+    {
+        _mostrarSinDevolucion = false;
+        _conDevolucion = true;
+    }
 
     protected override async Task OnInitializedAsync()
     {
@@ -164,8 +191,43 @@
         _tipo = r.Value.DocumentType.PublicId;
         _fecha = r.Value.OperationDate;
         if (_origen is null && r.Value.Links.Origin is { } o) await CargarOrigenAsync(o.PublicId);
+        CargarLoDelBorrador(r.Value);
         _reintegros = new CobroMultiple(r.Value.Totals.AmountDue);
     }
+
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): la nota en borrador vuelve con lo que ya tenía —motivo, concepto, anulación total, devolución, bodega y lo de
+    /// cada línea—. «Anular» en la venta abre aquí la nota que no pudo confirmar en un paso, y hasta ese día la pantalla la mostraba en blanco: al
+    /// volver a guardarla se perdía lo elegido (COOFLOPAL, NC2 del 30/11, quedó sin devolución de mercancía).
+    /// </summary>
+    private void CargarLoDelBorrador(DocumentoDeVentaDto nota)
+    {
+        _motivo = nota.Reason;
+        _concepto = nota.CorrectionConceptCode;
+        _anulacionTotal = nota.IsFullReversal;
+        _conDevolucion = nota.ReturnsGoods;
+        _bodega = nota.ReturnsGoods ? nota.Warehouse?.PublicId : null;
+        _sinDevolucionAceptada = false;
+        foreach (var l in _lineas)
+        {
+            l.Cantidad = null;
+            l.Valor = null;
+        }
+        if (nota.IsFullReversal) return;
+        foreach (var deNota in nota.Lines)
+        {
+            if (_lineas.FirstOrDefault(l => l.Origen.LinePublicId == deNota.OriginLinePublicId) is not { } forma) continue;
+            // Una línea por valor lleva un neto distinto del proporcional a su cantidad (el servidor guarda la cantidad vendida y el valor pedido).
+            var proporcional = forma.Origen.QuantityBase > 0m
+                ? Math.Round(forma.Origen.Subtotal * deNota.QuantityBase / forma.Origen.QuantityBase, 2, MidpointRounding.AwayFromZero)
+                : forma.Origen.Subtotal;
+            if (Math.Abs(proporcional - deNota.Subtotal) > 0.01m) forma.Valor = deNota.Subtotal;
+            else forma.Cantidad = deNota.Quantity;
+        }
+    }
+
+    /// <summary>¿La venta tiene productos que mueven existencias? (los servicios no).</summary>
+    private bool VentaConMercancia => _origen?.Lines.Any(l => l.MovesStock) == true;
 
     private BorradorDeNotaRequest Pedido() => new(
         _origen!.DocumentPublicId, _motivo!.Trim(), _anulacionTotal, _conDevolucion,
@@ -194,6 +256,13 @@
     private async Task ConfirmarAsync()
     {
         if (_doc is null) return;
+        // 2026-11-30: anular toda una venta con mercancía sin devolverla deja lo vendido por fuera del inventario. Es válido (la mercancía no
+        // volvió), pero se pide confirmarlo; no se bloquea.
+        if (_anulacionTotal && !_conDevolucion && VentaConMercancia && !_sinDevolucionAceptada)
+        {
+            _mostrarSinDevolucion = true;
+            return;
+        }
         if (!await GuardarAsync(true)) return;
         using var guardado = _guardado.Iniciar();
         var r = await Ventas.ConfirmarAsync(VentasClient.Rutas.Notas, _doc.DocumentPublicId, _doc.Totals.AmountDue, _doc.RowVersion, _claveConfirmar);
