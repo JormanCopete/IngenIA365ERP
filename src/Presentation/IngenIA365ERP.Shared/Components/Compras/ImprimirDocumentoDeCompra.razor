@@ -1,0 +1,56 @@
+@using IngenIA365ERP.Shared.Services.Compras
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject ComprasClient Compras
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@inject IJSRuntime JS
+
+@*
+    «Imprimir» y «Descargar PDF» de un documento de compra (2026-11-30, pedido del dueño: la compra directa, la recepción y la factura del
+    proveedor no tenían cómo imprimirse). Usa GET /api/inventory/purchases/documents/{id}/pdf, el mismo dibujo de la orden de compra con el
+    título de la clase, el número del proveedor, las retenciones y el neto a pagar. Sin documento guardado no se muestra.
+*@
+@if (Documento is { } id)
+{
+    <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@_pdf.Activa" OnClick="@(() => ImprimirAsync(id))">@(_pdf.Activa ? "Generando…" : "Imprimir")</SfButton>
+    <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_pdf.Activa" OnClick="@(() => DescargarAsync(id))">PDF</SfButton>
+}
+
+@code {
+    /// <summary>El documento de compra guardado (recepción, factura del proveedor…); nulo mientras no exista.</summary>
+    [Parameter] public Guid? Documento { get; set; }
+
+    private readonly EstadoDeCarga _pdf = new();
+
+    private async Task<ArchivoDescargado?> PdfAsync(Guid id)
+    {
+        var r = await Compras.DescargarDocumentoEnPdfAsync(id);
+        if (r.IsSuccess && r.Value is not null) return r.Value;
+        await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el PDF.");
+        return null;
+    }
+
+    private async Task DescargarAsync(Guid id)
+    {
+        using var carga = _pdf.Iniciar();
+        if (await PdfAsync(id) is { } archivo) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+    }
+
+    private async Task ImprimirAsync(Guid id)
+    {
+        using var carga = _pdf.Iniciar();
+        if (await PdfAsync(id) is not { } archivo) return;
+        try
+        {
+            using var flujo = new MemoryStream(archivo.Contenido);
+            using var referencia = new DotNetStreamReference(flujo);
+            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
+        }
+        catch (JSException)
+        {
+            // Sin descargas.js (prerenderizado) no se imprime desde el navegador: se entrega el archivo para imprimirlo desde el visor.
+            await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+        }
+    }
+}
