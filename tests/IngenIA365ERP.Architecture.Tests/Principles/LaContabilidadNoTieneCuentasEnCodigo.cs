@@ -37,9 +37,9 @@ public class LaContabilidadNoTieneCuentasEnCodigo
         // del archivo se buscan en el plan.
         Path.Combine("Implantacion", "Cotejo", "FuentesContables.cs"),
         Path.Combine("Implantacion", "Cotejo", "FuentesDeCartera.cs"),
-        // Anticipos de cuotas al corte (2026-11-29): los ejemplos de la plantilla —un documento (1098765432), un ciclo (202612) y el valor de una
+        // Ciclos pagados al corte (2026-11-29): los ejemplos de la plantilla —un documento (1098765432), un ciclo (202612) y el valor de una
         // cuota (250000)—. Ninguno es una cuenta.
-        Path.Combine("Lending", "Migration", "AnticiposAlCorte", "ImportAdvancesAtCutoffCommand.cs"),
+        Path.Combine("Lending", "Migration", "CiclosPagadosAlCorte", "ImportPrepaidCyclesCommand.cs"),
     };
 
     [Fact]

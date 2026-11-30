@@ -179,6 +179,32 @@ public sealed class RegistroDeCartera(IApplicationDbContext db)
         return fila;
     }
 
+    /// <summary>
+    /// 2026-11-29 (pedido del dueño): la reversa del <b>interés del período al corte</b> de un crédito cuyo período ya estaba pagado en el sistema anterior
+    /// (los ciclos pagados al corte): una fila <c>CutoverInterestAdjustment</c> <b>negativa</b> en la misma cuota y la misma fecha que el ajuste que anula,
+    /// con su hecho <c>InteresDelCorte</c> negativo (el asiento se invierte). Es entrada de la reconstrucción como el ajuste: los dos netean en cero.
+    /// </summary>
+    public LoanTransaction RegistrarReversoDelAjusteDelCorte(int loanId, int cuota, decimal ajuste, DateOnly fecha, int processRunId, DateOnly fechaContable,
+        DateTime registradoEn, Guid? mensaje)
+    {
+        if (ajuste <= 0m) throw new ArgumentOutOfRangeException(nameof(ajuste), ajuste, "Se reversa un interés del período al corte mayor que cero.");
+        var fila = new LoanTransaction
+        {
+            LoanId = loanId,
+            ProcessRunId = processRunId,
+            Kind = LoanTransactionKind.CutoverInterestAdjustment,
+            Concept = LoanConcept.CurrentInterest,
+            InstallmentNumber = cuota,
+            Amount = -ajuste,
+            ValueDate = fecha,
+            AccountingDate = fechaContable,
+            RegisteredAt = Utc(registradoEn),
+            MessagePublicId = mensaje,
+        };
+        RegistrarTransacciones([fila]);
+        return fila;
+    }
+
     /// <summary>Agrega una versión de condiciones del crédito (hecho; la arma el motor o el comando que cambia condiciones).</summary>
     public void RegistrarVersionDeCondiciones(LoanTermsVersion version)
     {

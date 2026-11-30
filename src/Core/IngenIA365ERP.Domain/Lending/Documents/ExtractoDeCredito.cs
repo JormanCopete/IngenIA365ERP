@@ -243,7 +243,7 @@ public static class ExtractoDeCredito
         LoanOperationKind.Disbursement => "Desembolso",
         LoanOperationKind.Payment => "Pago",
         LoanOperationKind.ProvisionalCollection => "Recaudo provisional",
-        LoanOperationKind.AdvanceAtCutoff => "Anticipo de cuotas al corte",
+        LoanOperationKind.PrepaidCyclesAtCutoff => "Ciclos pagados al corte",
         _ => "Operación",
     };
 }
