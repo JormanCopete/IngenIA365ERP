@@ -106,10 +106,10 @@ public class VentasDeServiciosDeVehiculoTests
     }
 
     [Theory]
-    [InlineData("RET111")]
-    [InlineData("NOEXISTE")]
     [InlineData("12345678901")]
-    public async Task Una_placa_que_no_esta_en_el_parque_no_sirve(string digitado)
+    [InlineData("ABCDEFGHIJK")]
+    [InlineData("AB#1")]
+    public async Task Lo_que_no_es_del_parque_ni_cabe_como_lateral_no_sirve(string digitado)
     {
         await SembrarAsync();
 
@@ -125,6 +125,8 @@ public class VentasDeServiciosDeVehiculoTests
     [InlineData(" 7 ", "7")]
     [InlineData("303", "303")] // el lateral de un vehículo retirado ya no es del parque
     [InlineData("1234567890", "1234567890")]
+    [InlineData("RET111", "RET111")] // 2026-11-30: cualquier lateral, también con letras
+    [InlineData("noexiste", "NOEXISTE")]
     public async Task Un_numero_fuera_del_parque_es_el_lateral_de_un_vehiculo_externo(string digitado, string guardado)
     {
         await SembrarAsync();
@@ -143,6 +145,9 @@ public class VentasDeServiciosDeVehiculoTests
     [InlineData("618/wdk-637", "618/WDK637", "WDK637")]
     [InlineData(" 7 / abc 12d ", "7/ABC12D", "ABC12D")]
     [InlineData("303/RET111", "303/RET111", "RET111")] // la placa de un retirado ya no es del parque
+    [InlineData("618/abc-123", "618/ABC123", "ABC123")] // 2026-11-30: también la placa de un vehículo del parque
+    [InlineData("10547/WDK834", "10547/WDK834", "WDK834")]
+    [InlineData("A12/ZZZ999", "A12/ZZZ999", "ZZZ999")]
     public async Task El_lateral_externo_con_su_placa_queda_completo(string digitado, string guardado, string placa)
     {
         await SembrarAsync();
@@ -155,13 +160,25 @@ public class VentasDeServiciosDeVehiculoTests
         r.Value.Etiqueta.Should().Contain(placa).And.Contain("fuera del parque");
     }
 
+    /// <summary>2026-11-30 (pedido del dueño): el lateral del parque con una placa aparte no se rechaza: es el vehículo del parque.</summary>
+    [Theory]
+    [InlineData("101/ZZZ999")]
+    [InlineData("ABC123/ZZZ999")]
+    public async Task El_vehiculo_del_parque_con_placa_aparte_es_el_del_parque(string digitado)
+    {
+        await SembrarAsync();
+
+        var r = await Puerto().ResolverAsync(_radio, digitado, CancellationToken.None);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        r.Value.Valor.Should().Be("ABC123");
+        r.Value.FaltaComplemento.Should().BeNull();
+    }
+
     [Theory]
     [InlineData("618/AB", "Transport.Sale.ExternalPlateInvalid")]
     [InlineData("618/ABC#12", "Transport.Sale.ExternalPlateInvalid")]
-    [InlineData("618/abc-123", "Transport.Sale.ExternalPlateInFleet")] // la placa es de un vehículo del parque
-    [InlineData("101/ZZZ999", "Transport.Sale.FleetVehicleNoExternalPlate")] // el lateral es de un vehículo del parque
-    [InlineData("ABC123/ZZZ999", "Transport.Sale.FleetVehicleNoExternalPlate")]
-    [InlineData("NOEXISTE/ZZZ999", "Transport.Sale.VehicleNotFound")]
+    [InlineData("NO#EXISTE/ZZZ999", "Transport.Sale.VehicleNotFound")]
     public async Task La_placa_del_externo_se_valida(string digitado, string codigo)
     {
         await SembrarAsync();

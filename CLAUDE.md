@@ -1169,7 +1169,7 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     Migración aditiva `VentaDeServicioAVehiculoExterno` (`VehicleId` y `OwnerPersonId` nulos). **Desde el 2026-11-26 el externo pide
     también su placa** (pedido del dueño): el puerto `IReferenciaDeLineaDeVenta` admite un complemento genérico (`FaltaComplemento`,
     `RotuloDelComplemento`, separador `ReferenciaDeLinea.Separador` = `/`) y Comercial no confirma una línea que lo pide
-    (`Inventory.Line.ReferenceComplementRequired`); la línea guarda `lateral/placa`, la placa no puede ser del parque, el cargo la lleva en
+    (`Inventory.Line.ReferenceComplementRequired`); la línea guarda `lateral/placa` (desde el 2026-11-30 el lateral admite letras y la placa puede coincidir con una del parque; el lateral del parque con placa aparte es el del parque), el cargo la lleva en
     `ServiceCharge.ExternalPlate` y el aviso la manda en `vehiculo.placa` (el lateral como placa queda sólo para los cargos anteriores).
     Migración aditiva `PlacaDelVehiculoExterno`.
   - **Suscripciones, lista y facturación** (2026-11-25, pedido del dueño, sin migración):
