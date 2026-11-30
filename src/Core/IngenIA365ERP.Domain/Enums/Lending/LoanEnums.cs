@@ -146,6 +146,14 @@ public enum LoanOperationKind
     PreferenceChange = 12,
     CreditBalanceResolution = 13,
     ProvisionalCollection = 14,
+
+    /// <summary>
+    /// 2026-11-29 (pedido del dueño): el <b>anticipo de cuotas al corte</b> de un crédito migrado y ya activado —las cuotas
+    /// que el deudor pagó por adelantado en el sistema anterior y que la carga no trajo—. Suma <c>Advance</c> por cuota (filas <c>OpeningBalance</c>,
+    /// como la carga) sin tocar el plan ni emitir hechos: Contabilidad ya tiene ese pasivo en la apertura. El día que vence la cuota, el anticipo la
+    /// cubre como cualquier otro (<c>AnticipoAplicado</c>). Lo escribe la plantilla <c>lending.advances-at-cutoff</c>. (nuevo)
+    /// </summary>
+    AdvanceAtCutoff = 15,
 }
 
 /// <summary>Estado del crédito (spec, Key Entities; data-model §8.1).</summary>

@@ -173,6 +173,16 @@ concilia las ventas; los créditos nacen al activar.
 **Cobros provisionales** (`lending.provisional-collections`): una sola hoja, **sólo se revisa** (`/api/lending/activation/provisional-
 collections/review`); la revisión deja el archivo como adjunto y la activación lo vuelve a validar y guarda las filas. No hay `apply`.
 
+**Anticipos de cuotas al corte** (`lending.advances-at-cutoff`, 2026-11-29, pedido del dueño): las cuotas que el deudor pagó por adelantado
+en el sistema anterior y que la carga no trajo, **después de activar** (la carga activada ya no se cambia). Una fila por cuota: `documento`
+(el del deudor), `numeroDeCredito` (el de Cartera), `ciclo` AAAAMM (la única cuota del plan que vence en ese mes) o `cuota` (manda sobre el
+ciclo), `valor` y `observaciones`. Sólo créditos migrados, activos y en pesos; la cuota tiene que vencer **después de hoy** y de la última
+causación (un anticipo que llega el día del vencimiento ya no la cubre: ésa se aplica en la caja) y no tener anticipo. Aplicar escribe por
+crédito una operación `AdvanceAtCutoff` (`ANC-`) con `+Advance` por cuota en filas `OpeningBalance`, **sin hechos contables**: el pasivo ya
+está en la apertura, en la cuenta del rol de anticipos de la matriz de Cartera (si no, la conciliación lo muestra). El día que vence la
+cuota, el ciclo diario la cubre con el anticipo (`AnticipoAplicado`): no queda vencida ni se cobra; lo que pase de la cuota queda como
+anticipo de las siguientes.
+
 **Orden de carga** de una cooperativa que inicia (plantillas.md §0.1): lo que no tiene plantilla (personas, oficinas vinculadas, valores
 nacionales, perfil, órganos, roles); líneas y matriz contable; vinculados, saldos de aportes y listas restrictivas; la carga de migración;
 la aceptación de diferencias con acta; la activación con los cobros provisionales.
@@ -192,6 +202,7 @@ la aceptación de diferencias con acta; la activación con los cobros provisiona
 | `lending.contribution-balances` | Saldos de aportes y ahorro permanente para el cupo por múltiplo | `/api/lending/contribution-balances` | `Lending.Templates.View` / `Lending.CreditLimits.Assign` | K1 |
 | `lending.migration.{parte}` | Las 17 partes de la carga de migración (§5a) | `/api/lending/migration/loads/{id}/parts/{parte}` | `Lending.Templates.View` / `Lending.Migration.Load` | K1 |
 | `lending.provisional-collections` | Cobros provisionales entre el corte y la activación (sólo se revisa, §5a) | `/api/lending/activation/provisional-collections` | `Lending.Templates.View` / `Lending.Activation.Execute` | K1 |
+| `lending.advances-at-cutoff` | Anticipos de cuotas pagadas en el sistema anterior, después de activar (§5a) | `/api/lending/migration/advances-at-cutoff` | `Lending.Templates.View` / `Lending.Migration.Load` | K1 |
 | `lending.payroll-agreements` | Pagadurías, convenios, contactos y códigos de respuesta (3 hojas) | `/api/lending/payroll-agreements` | `Lending.PayrollAgreements.View` / `.Manage` | K2 |
 | `lending.arrears-history` | Historial de mora complementario para la pérdida esperada | `/api/lending/risk/arrears-history` | `Lending.Templates.View` / `Lending.ArrearsHistory.Import` | K6a |
 
