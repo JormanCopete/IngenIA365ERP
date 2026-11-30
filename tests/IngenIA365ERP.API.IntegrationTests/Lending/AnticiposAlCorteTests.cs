@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using FluentAssertions;
+using IngenIA365ERP.API.IntegrationTests.Accounting;
 using IngenIA365ERP.API.IntegrationTests.Identity;
 using IngenIA365ERP.API.IntegrationTests.Inventory;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -95,6 +96,15 @@ public sealed class AnticiposAlCorteTests(CentralIdentityApiFixture fx)
             "el anticipo ya está en la apertura contable: no emite hechos");
         anticipos.Single(t => t.InstallmentNumber == 1).Amount.Should().Be(150_000m);
         anticipos.Single(t => t.InstallmentNumber == 2).Amount.Should().Be(100_000m);
+
+        // ------------------------------------------- el informe «Cuotas anticipadas»: las dos cuotas, por aplicar, con su anticipo --
+        var informe = new ContabilidadE2E.Tabla(await CarteraE2E.GetAsync(http, admin,
+            $"/api/reports/lending/advance-installments?status=Pending&from={hoy:yyyy-MM-dd}&to={hoy:yyyy-MM-dd}"));
+        var delCredito = informe.Filas.Where(f => ContabilidadE2E.Tabla.Texto(f, informe.Indice("Crédito")) == numero).ToList();
+        delCredito.Should().HaveCount(2);
+        delCredito.Select(f => (ContabilidadE2E.Tabla.Numero(f, informe.Indice("Cuota")), ContabilidadE2E.Tabla.Numero(f, informe.Indice("Anticipo"))))
+            .Should().BeEquivalentTo([(1m, 150_000m), (2m, 100_000m)]);
+        delCredito.Should().OnlyContain(f => ContabilidadE2E.Tabla.Texto(f, informe.Indice("Documento")) == deudor);
 
         // --------------------------------------------------------------------------- la misma cuota no se carga dos veces --
         var repetida = await ImportarAsync(http, admin, [(deudor, numero, ciclo, null, 150_000m)], "review");

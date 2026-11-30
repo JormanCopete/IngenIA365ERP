@@ -163,6 +163,8 @@ public class LasConsultasDeCarteraRespetanElAlcance
         "Core/IngenIA365ERP.Application/Lending/Reports/GetLendingDashboardQuery.cs",
         // Feature 028 (HU8, T053): las recogidas por la oficina y la línea del crédito nuevo (AmbitoDeInformeDeCartera).
         "Core/IngenIA365ERP.Application/Lending/Reports/Vistas/PayoffsReportQuery.cs",
+        // 2026-11-29 (implantación): las cuotas anticipadas leen los créditos por AmbitoDeInformeDeCartera (CarteraAlCorte).
+        "Core/IngenIA365ERP.Application/Lending/Reports/Vistas/AdvanceInstallmentsReportQuery.cs",
         // Feature 014, US1 (T066): el catálogo común de líneas filtra por PorLinea; el detalle y las versiones de una línea fuera del alcance (o de
         // una naturaleza cuyo View no tiene quien pregunta) responden el 404 de la línea (LectorDeLineasDeCaptacion.LineaEnAlcanceAsync).
         "Core/IngenIA365ERP.Application/Lending/Deposits/Lines/LendingLineQueries.cs",
