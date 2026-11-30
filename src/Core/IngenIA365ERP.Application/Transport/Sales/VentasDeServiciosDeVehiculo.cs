@@ -69,9 +69,7 @@ public sealed class VentasDeServiciosDeVehiculo(
 
             var placa = Placa.Normalizar(complemento);
             if (!Placa.EsValida(placa)) return Result.Failure<ReferenciaDeLineaResuelta>(Errores.PlacaExternaInvalida(complemento.Trim()));
-            var delParque = await db.Vehicles.AsNoTracking().Where(v => v.Status != VehicleStatus.Retired && v.Plate == placa)
-                .Select(v => v.InternalNumber).FirstOrDefaultAsync(ct);
-            if (delParque is not null) return Result.Failure<ReferenciaDeLineaResuelta>(Errores.PlacaDelParque(placa, delParque));
+            // 2026-11-30 (pedido del dueño): el externo lleva la placa que digiten, aunque coincida con la de un vehículo del parque.
             return Result.Success(new ReferenciaDeLineaResuelta(Guardada(buscado, placa), $"{placa} · lateral {buscado} · fuera del parque"));
         }
 
@@ -81,8 +79,7 @@ public sealed class VentasDeServiciosDeVehiculo(
             : candidatos.Count == 1 ? candidatos[0]
             : null;
         if (elegido is null) return Result.Failure<ReferenciaDeLineaResuelta>(Errores.Ambigua(parte.Trim()));
-        // Un vehículo del parque se conoce por su ficha: no lleva placa aparte.
-        if (complemento is not null) return Result.Failure<ReferenciaDeLineaResuelta>(Errores.DelParqueSinPlacaAparte(parte.Trim(), elegido.Plate));
+        // Un vehículo del parque se conoce por su ficha: si digitaron una placa aparte, no se usa (2026-11-30: sin rechazar).
 
         var dueño = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == elegido.OwnerPersonId).FirstOrDefaultAsync(ct);
         var etiqueta = string.Join(" · ", new[]
@@ -192,12 +189,15 @@ public sealed class VentasDeServiciosDeVehiculo(
         return Result.Success(true);
     }
 
-    /// <summary>El lateral de un vehículo que no está en el parque: de 1 a 10 dígitos.</summary>
+    /// <summary>
+    /// El lateral de un vehículo que no está en el parque: de 1 a 10 letras o números (2026-11-30, pedido del dueño: cualquier lateral;
+    /// antes, sólo números).
+    /// </summary>
     public static class LateralExterno
     {
         public const int LargoMaximo = 10;
 
-        public static bool Es(string texto) => texto.Length is > 0 and <= LargoMaximo && texto.All(char.IsAsciiDigit);
+        public static bool Es(string texto) => texto.Length is > 0 and <= LargoMaximo && texto.All(char.IsAsciiLetterOrDigit);
     }
 
     /// <summary>Lo digitado o guardado partido en la referencia y su complemento («618/ABC123»); sin separador, el complemento es nulo.</summary>
@@ -223,17 +223,11 @@ public sealed class VentasDeServiciosDeVehiculo(
         public static Error SinReferencia() => new("Transport.Sale.VehicleRequired", "Digite la placa o el lateral del vehículo.");
 
         public static Error NoExiste(string texto) => new ErrorConDatos("Transport.Sale.VehicleNotFound",
-            $"No hay un vehículo vinculado con placa o lateral «{texto}». Si el vehículo no es de la cooperativa, digite su lateral (sólo números).",
+            $"No hay un vehículo vinculado con placa o lateral «{texto}». El lateral de un vehículo externo es de 1 a {LateralExterno.LargoMaximo} letras o números.",
             new { reference = texto });
 
         public static Error PlacaExternaInvalida(string texto) => new ErrorConDatos("Transport.Sale.ExternalPlateInvalid",
             $"«{texto}» no es una placa válida: de {Placa.LargoMinimo} a {Placa.LargoMaximo} letras o números.", new { plate = texto });
-
-        public static Error PlacaDelParque(string placa, string interno) => new ErrorConDatos("Transport.Sale.ExternalPlateInFleet",
-            $"La placa {placa} es del vehículo {interno} de la cooperativa: digite esa placa en vez del lateral.", new { plate = placa, internalNumber = interno });
-
-        public static Error DelParqueSinPlacaAparte(string texto, string placa) => new ErrorConDatos("Transport.Sale.FleetVehicleNoExternalPlate",
-            $"«{texto}» es el vehículo {placa} de la cooperativa: no lleva placa aparte.", new { reference = texto, plate = placa });
 
         public static Error Ambigua(string texto) => new ErrorConDatos("Transport.Sale.VehicleAmbiguous",
             $"«{texto}» es el lateral o el número interno de más de un vehículo: digite la placa.", new { reference = texto });
