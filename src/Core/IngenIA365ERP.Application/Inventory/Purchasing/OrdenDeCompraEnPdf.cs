@@ -54,10 +54,43 @@ public sealed record OrdenDeCompraImprimible(
     string? ElaboradaPor,
     DateTime? ConfirmadaEl)
 {
-    /// <summary>El nombre del archivo: <c>orden-de-compra-{número}.pdf</c> o, sin número, <c>orden-de-compra-borrador-…</c>.</summary>
-    public string NombreDelArchivo => DisplayNumber is { } n
-        ? $"orden-de-compra-{n}.pdf"
-        : $"orden-de-compra-borrador-{PublicId.ToString("N", CultureInfo.InvariantCulture)[..8]}.pdf";
+    /// <summary>
+    /// La clase del documento (2026-11-30, pedido del dueño): el mismo PDF imprime la orden y los demás documentos de compra —recepción,
+    /// factura del proveedor (también la de la compra directa), documento soporte, notas y devoluciones—. Por defecto, la orden.
+    /// </summary>
+    public DocumentClass Class { get; init; } = DocumentClass.PurchaseOrder;
+
+    /// <summary>El número del documento del proveedor (prefijo y número), en la factura, el soporte y la nota.</summary>
+    public string? SupplierDocument { get; init; }
+
+    /// <summary>El CUFE o CUDE del documento del proveedor, si es electrónico.</summary>
+    public string? Cufe { get; init; }
+
+    /// <summary>El vencimiento del documento del proveedor.</summary>
+    public DateOnly? DueDate { get; init; }
+
+    /// <summary>Las retenciones practicadas, agrupadas por tarifa; la orden no las lleva (las liquida la factura).</summary>
+    public IReadOnlyList<ImpuestoDeLaOrden> Retenciones { get; init; } = [];
+
+    public decimal WithholdingTotal { get; init; }
+
+    /// <summary>Lo que se le debe al proveedor: el total menos las retenciones.</summary>
+    public decimal AmountDue { get; init; }
+
+    /// <summary>El título impreso según la clase.</summary>
+    public string Titulo => DocumentosDeCompraEnPdf.Titulo(Class);
+
+    /// <summary>El nombre del archivo: <c>{clase}-{número}.pdf</c> o, sin número, <c>{clase}-borrador-…</c>.</summary>
+    public string NombreDelArchivo
+    {
+        get
+        {
+            var clase = DocumentosDeCompraEnPdf.Archivo(Class);
+            return DisplayNumber is { } n
+                ? $"{clase}-{n}.pdf"
+                : $"{clase}-borrador-{PublicId.ToString("N", CultureInfo.InvariantCulture)[..8]}.pdf";
+        }
+    }
 }
 
 /// <summary>
@@ -116,34 +149,70 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
             productos.GetValueOrDefault(l.ProductId)?.Name ?? string.Empty, unidades.GetValueOrDefault(l.UnitId) ?? string.Empty,
             l.Quantity, l.UnitPrice, l.DiscountAmount, l.NetAmount)).ToList();
 
-        IReadOnlyList<ImpuestoDeLaOrden> impuestos = [];
+        IReadOnlyList<ImpuestoDeLaOrden> impuestos = [], retenciones = [];
         decimal subtotal = orden.Subtotal, descuentos = orden.DiscountTotal, impuestosTotal = orden.TaxTotal, total = orden.Total;
-        if (orden.CounterpartyPersonId is not null && vivas.Count > 0)
+        decimal retenido = orden.WithholdingTotal, aPagar = orden.AmountDue;
+        var esOrden = orden.Class == DocumentClass.PurchaseOrder;
+
+        // Lo confirmado (que no sea la orden) se imprime con la foto tributaria que guardó al confirmar y sus totales: lo que quedó
+        // registrado, no un recálculo a hoy. La orden y los borradores siguen con el cálculo a la fecha del documento.
+        IReadOnlyList<Domain.Taxes.RenglonTributario>? renglones = null;
+        if (!esOrden && orden.Status is DocumentStatus.Confirmed or DocumentStatus.Voided)
+        {
+            var tributaria = await db.DocumentTaxLines.AsNoTracking().Where(t => t.DocumentId == orden.Id).ToListAsync(ct);
+            if (tributaria.Count > 0) renglones = CalculoTributarioDeCompra.DesdeLaFoto(tributaria, new Dictionary<int, int>());
+        }
+        else if (orden.CounterpartyPersonId is not null && vivas.Count > 0)
         {
             var calculado = await calculo.CalcularAsync(orden, tipo, ct);
             if (calculado.IsSuccess)
             {
-                impuestos = calculado.Value.Renglones.Where(r => !r.EsRetencion)
-                    .GroupBy(r => (r.TaxRateCode, r.Kind, r.Rate))
-                    .Select(g => new ImpuestoDeLaOrden(g.Key.TaxRateCode, Etiqueta(g.Key.Kind), g.Key.Rate, g.Sum(r => r.Base), g.Sum(r => r.Amount)))
-                    .ToList();
+                renglones = calculado.Value.Renglones;
                 (subtotal, descuentos, impuestosTotal, total) = (calculado.Value.Totales.Subtotal, calculado.Value.Totales.DiscountTotal,
                     calculado.Value.Totales.TaxTotal, calculado.Value.Totales.Total);
+                (retenido, aPagar) = (calculado.Value.Totales.WithholdingTotal, calculado.Value.Totales.AmountDue);
             }
         }
+        if (renglones is not null)
+        {
+            impuestos = Agrupar(renglones.Where(r => !r.EsRetencion));
+            if (!esOrden) retenciones = Agrupar(renglones.Where(r => r.EsRetencion));
+        }
+
+        static IReadOnlyList<ImpuestoDeLaOrden> Agrupar(IEnumerable<Domain.Taxes.RenglonTributario> renglones) => renglones
+            .GroupBy(r => (r.TaxRateCode, r.Kind, r.Rate))
+            .Select(g => new ImpuestoDeLaOrden(g.Key.TaxRateCode, Etiqueta(g.Key.Kind), g.Key.Rate, g.Sum(r => r.Base), g.Sum(r => r.Amount)))
+            .ToList();
 
         static string Etiqueta(Domain.Enums.Core.TaxKind kind) => kind switch
         {
             Domain.Enums.Core.TaxKind.Iva => "IVA",
             Domain.Enums.Core.TaxKind.Inc => "INC",
             Domain.Enums.Core.TaxKind.Ica => "ICA",
+            Domain.Enums.Core.TaxKind.ReteFuente => "Retención en la fuente",
+            Domain.Enums.Core.TaxKind.ReteIva => "ReteIVA",
+            Domain.Enums.Core.TaxKind.ReteIca => "ReteICA",
             _ => "Impuesto",
         };
+
+        var delProveedor = esOrden ? null : await db.SupplierInvoiceDetails.AsNoTracking().Where(d => d.DocumentId == orden.Id)
+            .Select(d => new { d.SupplierPrefix, d.SupplierNumber, d.Cufe, d.DueDate }).FirstOrDefaultAsync(ct);
 
         var elaboro = (usuarios is null ? null : await usuarios.DeUsuarioAsync(orden.CreatedByUserId, ct)) ?? await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == orden.CreatedByUserId).Select(u => u.Username).FirstOrDefaultAsync(ct);
         return new OrdenDeCompraImprimible(orden.PublicId, VistaDeDocumentos.NumeroVisible(orden.Prefix, orden.Number), tipo.Name, orden.Status,
             orden.OperationDate, orden.ExpectedDate, orden.Notes, cooperativa, proveedor, bodega, lineas, impuestos,
-            subtotal, descuentos, impuestosTotal, total, elaboro, orden.ConfirmedAt);
+            subtotal, descuentos, impuestosTotal, total, elaboro, orden.ConfirmedAt)
+        {
+            Class = orden.Class,
+            SupplierDocument = delProveedor is null || string.IsNullOrWhiteSpace(delProveedor.SupplierNumber)
+                ? (esOrden ? null : orden.ExternalReference)
+                : $"{delProveedor.SupplierPrefix}{delProveedor.SupplierNumber}",
+            Cufe = delProveedor?.Cufe,
+            DueDate = delProveedor?.DueDate ?? orden.DueDate,
+            Retenciones = retenciones,
+            WithholdingTotal = esOrden ? 0m : retenido,
+            AmountDue = esOrden ? total : aPagar,
+        };
     }
 }
 
@@ -162,6 +231,56 @@ public sealed class GetPurchaseOrderPdfQueryHandler(VistaDeDocumentos vista, Mod
         if (orden is null || orden.Class != DocumentClass.PurchaseOrder) return Result.Failure<OrdenDeCompraEnPdfDto>(InventoryErrors.DocumentNotFound());
         return await OrdenesDeCompraEnPdf.GenerarAsync(orden, modelo, generadores, ct);
     }
+}
+
+/// <summary>
+/// Cualquier documento de compra en PDF (<c>GET /api/inventory/purchases/documents/{id}/pdf</c>, <c>Inventory.Purchases.View</c>;
+/// 2026-11-30, pedido del dueño: la compra directa, la recepción y la factura del proveedor no tenían cómo imprimirse). El mismo modelo
+/// y el mismo dibujo de la orden; con alcance: fuera de él, o si la clase no se imprime, el 404 del documento. (nuevo)
+/// </summary>
+public sealed record GetPurchaseDocumentPdfQuery(Guid DocumentPublicId) : IRequest<Result<OrdenDeCompraEnPdfDto>>;
+
+public sealed class GetPurchaseDocumentPdfQueryHandler(VistaDeDocumentos vista, ModeloDeOrdenDeCompra modelo, IEnumerable<IOrdenDeCompraEnPdf> generadores)
+    : IRequestHandler<GetPurchaseDocumentPdfQuery, Result<OrdenDeCompraEnPdfDto>>
+{
+    public async Task<Result<OrdenDeCompraEnPdfDto>> Handle(GetPurchaseDocumentPdfQuery request, CancellationToken ct)
+    {
+        var documento = await vista.BuscarAsync(request.DocumentPublicId, DocumentClassGroup.Purchases, seguir: false, ct);
+        if (documento is null || !DocumentosDeCompraEnPdf.SeImprime(documento.Class)) return Result.Failure<OrdenDeCompraEnPdfDto>(InventoryErrors.DocumentNotFound());
+        return await OrdenesDeCompraEnPdf.GenerarAsync(documento, modelo, generadores, ct);
+    }
+}
+
+/// <summary>Qué documentos de compra se imprimen, con qué título y con qué nombre de archivo. (nuevo)</summary>
+public static class DocumentosDeCompraEnPdf
+{
+    public static bool SeImprime(DocumentClass clase) => clase is DocumentClass.PurchaseRequest or DocumentClass.PurchaseOrder
+        or DocumentClass.PurchaseReceipt or DocumentClass.SupplierInvoice or DocumentClass.SupplierNote or DocumentClass.SupportDocument
+        or DocumentClass.SupportDocumentAdjustmentNote or DocumentClass.SupplierReturn;
+
+    public static string Titulo(DocumentClass clase) => clase switch
+    {
+        DocumentClass.PurchaseRequest => "SOLICITUD DE COMPRA",
+        DocumentClass.PurchaseReceipt => "RECEPCIÓN DE MERCANCÍA",
+        DocumentClass.SupplierInvoice => "FACTURA DE PROVEEDOR",
+        DocumentClass.SupplierNote => "NOTA DE PROVEEDOR",
+        DocumentClass.SupportDocument => "DOCUMENTO SOPORTE",
+        DocumentClass.SupportDocumentAdjustmentNote => "NOTA DE AJUSTE AL DOCUMENTO SOPORTE",
+        DocumentClass.SupplierReturn => "DEVOLUCIÓN A PROVEEDOR",
+        _ => "ORDEN DE COMPRA",
+    };
+
+    public static string Archivo(DocumentClass clase) => clase switch
+    {
+        DocumentClass.PurchaseRequest => "solicitud-de-compra",
+        DocumentClass.PurchaseReceipt => "recepcion",
+        DocumentClass.SupplierInvoice => "factura-de-proveedor",
+        DocumentClass.SupplierNote => "nota-de-proveedor",
+        DocumentClass.SupportDocument => "documento-soporte",
+        DocumentClass.SupportDocumentAdjustmentNote => "nota-de-ajuste-soporte",
+        DocumentClass.SupplierReturn => "devolucion-a-proveedor",
+        _ => "orden-de-compra",
+    };
 }
 
 /// <summary>Lo que comparten el PDF y el envío. (nuevo)</summary>
