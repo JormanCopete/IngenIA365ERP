@@ -164,6 +164,8 @@ public class LendingReportsEndpoints : ICarterModule
         group.MapVistaDeCartera(PendingInstallmentsReportQueryHandler.Vista, (f, q) => new PendingInstallmentsReportQuery(f, Texto(q, "status")));
         group.MapVistaDeCartera(AssociatesReportQueryHandler.Vista, (f, q) => new AssociatesReportQuery(f, Texto(q, "status")));
         group.MapVistaDeCartera(AccountingReconciliationReportQueryHandler.Vista, (f, _) => new AccountingReconciliationReportQuery(f));
+        // 2026-11-29 (pedido del dueño, revisión de la implantación): las cuotas anticipadas, por aplicar y aplicadas en el rango (status), con datos del deudor.
+        group.MapVistaDeCartera(AdvanceInstallmentsReportQueryHandler.Vista, (f, q) => new AdvanceInstallmentsReportQuery(f, Texto(q, "status")));
         // 2026-11-27 (feature 028, HU8, T053; api.md §5): las recogidas de los desembolsos del rango (branch, line, advisor y productKind), con datos del
         // deudor.
         group.MapVistaDeCartera(PayoffsReportQueryHandler.Vista, (f, q) => new PayoffsReportQuery(f, Texto(q, PayoffsReportQueryHandler.FiltroDeClase)));

@@ -37,12 +37,12 @@ public sealed class InformesYTableroDeCarteraTests(CentralIdentityApiFixture fx)
     private static readonly string[] VistasDeK1 =
     [
         "aging", "placement", "receipts", "transactions", "usury", "debtor-messages", "migration-reconciliation", "line-balances", "person-statement", "payoffs",
-        "portfolio-summary", "portfolio-detail", "pending-installments", "associates", "accounting-reconciliation",
+        "portfolio-summary", "portfolio-detail", "pending-installments", "associates", "accounting-reconciliation", "advance-installments",
     ];
     private static readonly string[] ConDatosDelDeudor =
     [
         "aging", "transactions", "usury", "debtor-messages", "migration-reconciliation", "person-statement", "payoffs", "portfolio-detail",
-        "pending-installments", "associates",
+        "pending-installments", "associates", "advance-installments",
     ];
 
     /// <summary>K2 (fase 15, T0850): las dos vistas de la libranza, publicadas desde que la entrega vigente es K2; la del cuadre trae datos del deudor.</summary>
