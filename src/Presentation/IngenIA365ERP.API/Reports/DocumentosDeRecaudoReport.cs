@@ -41,7 +41,8 @@ public static class DocumentosDeRecaudoReport
                 });
                 foreach (var l in m.Lines)
                 {
-                    t.Cell().Padding(2).Text(l.MeansCode);
+                    // 2026-11-30 (pedido del dueño): el nombre del medio («Efectivo»), no su código; sin nombre, el código.
+                    t.Cell().Padding(2).Text(string.IsNullOrWhiteSpace(l.MeansName) ? l.MeansCode : l.MeansName);
                     t.Cell().Padding(2).AlignRight().Text(Pesos(l.Expected));
                     t.Cell().Padding(2).AlignRight().Text(Pesos(l.Counted));
                     t.Cell().Padding(2).AlignRight().Text(Pesos(l.Difference));
@@ -346,7 +347,7 @@ public static class DocumentosDeRecaudoReport
             });
             foreach (var l in lineas)
             {
-                t.Cell().Padding(2).Text($"{l.MeansCode} · {l.MeansName}");
+                t.Cell().Padding(2).Text(string.IsNullOrWhiteSpace(l.MeansName) ? l.MeansCode : l.MeansName);
                 t.Cell().Padding(2).AlignRight().Text(Pesos(l.Expected));
                 t.Cell().Padding(2).AlignRight().Text(Pesos(l.Counted));
                 t.Cell().Padding(2).AlignRight().Text(Pesos(l.Difference));

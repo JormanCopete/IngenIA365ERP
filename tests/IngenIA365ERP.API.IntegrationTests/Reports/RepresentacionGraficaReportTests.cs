@@ -47,6 +47,25 @@ public class RepresentacionGraficaReportTests
             LeyendasDeRepresentacion.Para(tipo, estado, null, DianEnvironment.Testing, qr is not null),
             LeyendasDeRepresentacion.FormatoDe(tipo)));
 
+    /// <summary>2026-11-30 (pedido del dueño): el medio de pago sale con su nombre, como en la tirilla, no con el código DIAN.</summary>
+    [Fact]
+    public void El_medio_de_pago_sale_con_el_nombre_de_la_cooperativa()
+    {
+        var s = new SolicitudDeRepresentacion(Canonico(ElectronicDocumentKind.Invoice), ElectronicDocumentStatus.Validated, null, null, null, [],
+            FormatoDeRepresentacion.Carta, ["Nequi"]);
+
+        RepresentacionGraficaReport.NombreDelMedio(s, 0).Should().Be("Nequi");
+    }
+
+    [Fact]
+    public void Sin_el_nombre_de_la_cooperativa_sale_el_del_anexo_DIAN()
+    {
+        var s = new SolicitudDeRepresentacion(Canonico(ElectronicDocumentKind.Invoice), ElectronicDocumentStatus.Validated, null, null, null, [],
+            FormatoDeRepresentacion.Carta);
+
+        RepresentacionGraficaReport.NombreDelMedio(s, 0).Should().NotBe("Medio 10").And.NotBeNullOrWhiteSpace();
+    }
+
     [Theory]
     [InlineData(ElectronicDocumentKind.Invoice)]
     [InlineData(ElectronicDocumentKind.PosEquivalent)]

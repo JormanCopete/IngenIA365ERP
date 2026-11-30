@@ -166,7 +166,8 @@ public sealed record AplicacionDelReciboDto(Guid PublicId, int Ordinal, Applicat
 }
 
 /// <summary>Un medio del recibo.</summary>
-public sealed record MedioDelReciboDto(Guid PublicId, string MeansCode, decimal Amount, string? Reference, ReceiptMeansState Status);
+/// <remarks>2026-11-30 (pedido del dueño): lleva el nombre del medio, que es lo que se muestra; el código queda para cruzar.</remarks>
+public sealed record MedioDelReciboDto(Guid PublicId, string MeansCode, decimal Amount, string? Reference, ReceiptMeansState Status, string? MeansName = null);
 
 /// <summary>El recibo; con pagador tercero y <see cref="Masked"/>, sin productos ni saldos del beneficiario.</summary>
 public sealed record ReceiptDto(

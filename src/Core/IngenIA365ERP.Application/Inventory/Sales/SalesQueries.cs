@@ -28,7 +28,8 @@ namespace IngenIA365ERP.Application.Inventory.Sales;
 // ------------------------------------------------------------------------------------------------ los DTO --
 
 /// <summary>Un pago en la lista (§18.1). (nuevo)</summary>
-public sealed record SalesPaymentSummaryDto(string MeansCode, PaymentMeansClass MeansClass, decimal Amount);
+/// <remarks>2026-11-30 (pedido del dueño): lleva el nombre del medio de la cooperativa, que es lo que se muestra; el código queda para cruzar.</remarks>
+public sealed record SalesPaymentSummaryDto(string MeansCode, PaymentMeansClass MeansClass, decimal Amount, string? MeansName = null);
 
 /// <summary><c>SalesDocumentSummaryDto</c> (§18.1). (nuevo)</summary>
 public sealed record SalesDocumentSummaryDto(
@@ -168,7 +169,8 @@ public sealed record DocumentPaymentDto(
     VoucherRedemptionStatus? VoucherRedemptionStatus,
     Guid? OwnBankAccountPublicId = null,
     string? OwnBankAccountLabel = null,
-    DocumentPaymentCheckDto? Check = null);
+    DocumentPaymentCheckDto? Check = null,
+    string? MeansName = null);
 
 /// <summary>Feature 022 (T044; FR-048): los datos del cheque guardados en el pago. (nuevo)</summary>
 public sealed record DocumentPaymentCheckDto(Guid? BankPublicId, string? BankName, string? Number, string? AccountNumber, DateOnly? IssueDate, bool SamePlace,
@@ -369,6 +371,7 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
         var tipoIds = filas.Select(d => d.DocumentTypeId).Distinct().ToList();
         var tipos = await db.InventoryDocumentTypes.AsNoTracking().Where(t => tipoIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Code, ct);
         var pagos = (await db.DocumentPayments.AsNoTracking().Where(p => ids.Contains(p.DocumentId) && !p.IsDeleted).ToListAsync(ct)).ToLookup(p => p.DocumentId);
+        var nombresDeMedios = await NombresDeMedios.DeAsync(db, pagos.SelectMany(g => g).Select(p => p.PaymentMeansId), ct);
         var puntoIds = filas.Select(d => d.PointOfSaleId).OfType<int>().Distinct().ToList();
         var puntos = await db.PointsOfSale.AsNoTracking().Where(p => puntoIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Code, ct);
         var cajaIds = filas.Select(d => d.CashRegisterId).OfType<int>().Distinct().ToList();
@@ -425,7 +428,7 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
             d.SalespersonId is int v ? vendedores.GetValueOrDefault(v) : null,
             d.Total, d.AmountDue,
             pagos[d.Id].Where(x => x.Direction == PaymentDirection.Received || d.Class != DocumentClass.Voiding).OrderBy(x => x.LineNumber)
-                .Select(x => new SalesPaymentSummaryDto(x.MeansCode, x.MeansClass, x.Amount)).ToList(),
+                .Select(x => new SalesPaymentSummaryDto(x.MeansCode, x.MeansClass, x.Amount, nombresDeMedios.GetValueOrDefault(x.PaymentMeansId))).ToList(),
             d.PostingMode, estadoDe.GetValueOrDefault(d.PublicId),
             d.Status == DocumentStatus.Confirmed && d.PointOfSaleId is not null && !entregados.Contains(d.Id),
             pagos[d.Id].Any(x => x.PendingValidation),
@@ -664,6 +667,7 @@ public sealed class GetSalesDocumentQueryHandler(IApplicationDbContext db, Vista
         var sesiones = await db.CashSessions.AsNoTracking().Where(s => sesionIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.PublicId, ct);
         var bancoIds = pagos.Select(p => p.BankId).Concat(pagos.Select(p => p.CheckBankId)).OfType<int>().Distinct().ToList();
         var bancos = await db.Banks.AsNoTracking().Where(b => bancoIds.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.PublicId, ct);
+        var nombresDeMedios = await NombresDeMedios.DeAsync(db, pagos.Select(p => p.PaymentMeansId), ct);
         return pagos.Select(p => new DocumentPaymentDto(p.PublicId, p.LineNumber, p.Direction, p.Amount, p.AmountTendered, p.ChangeGiven ?? 0m, p.MeansCode,
             p.MeansClass, p.CardNetworkCode, p.CardAcquirerCode, p.BankId is int b ? bancos.GetValueOrDefault(b) : null, p.Reference, p.AuthorizationCode,
             p.Last4, p.TerminalBatchNumber, p.CashSessionId is int s ? sesiones.GetValueOrDefault(s) : null, p.PendingValidation, p.CreditOrigin,
@@ -671,7 +675,8 @@ public sealed class GetSalesDocumentQueryHandler(IApplicationDbContext db, Vista
             p.MeansClass == PaymentMeansClass.Check
                 ? new DocumentPaymentCheckDto(p.CheckBankId is int cb ? bancos.GetValueOrDefault(cb) : null, p.CheckBankName, p.CheckNumber, p.CheckAccountNumber,
                     p.CheckIssueDate, p.CheckSamePlace ?? false, p.CheckDrawerName)
-                : null)).ToList();
+                : null,
+            nombresDeMedios.GetValueOrDefault(p.PaymentMeansId))).ToList();
     }
 
     private async Task<SalesLinksDto> VinculosAsync(InventoryDocument d, CancellationToken ct)
@@ -749,6 +754,9 @@ public sealed record CreditPaymentDto(
 
     /// <summary>Feature 013 (T0598, T18): la última respuesta de Cartera para este pago; nula mientras no llegue.</summary>
     public LendingObligationResponseDto? LendingObligation { get; init; }
+
+    /// <summary>2026-11-30 (pedido del dueño): el nombre del medio de la cooperativa, que es lo que se muestra; nulo, se muestra el código.</summary>
+    public string? MeansName { get; init; }
 }
 
 /// <summary>
@@ -810,6 +818,7 @@ public sealed class GetSalesDocumentCreditQueryHandler(
             .Where(p => p.DocumentId == d.Id && !p.IsDeleted && p.Direction == PaymentDirection.Received
                 && (p.MeansClass == PaymentMeansClass.AssociateCredit || p.MeansClass == PaymentMeansClass.CustomerCredit))
             .OrderBy(p => p.LineNumber).ToListAsync(ct);
+        var nombresDeMedios = await NombresDeMedios.DeAsync(db, pagos.Select(p => p.PaymentMeansId), ct);
         var fuentes = pagos.Select(p => p.PublicId).ToList();
         var solicitudes = await db.ApprovalRequests.AsNoTracking().Include(r => r.Decisions)
             .Where(r => r.SourceType == ApprovalSourceTypes.DocumentPayment && fuentes.Contains(r.SourcePublicId) && r.Status != ApprovalRequestStatus.Cancelled)
@@ -854,9 +863,24 @@ public sealed class GetSalesDocumentCreditQueryHandler(
                         ? new LendingObligationResponseDto(r.MessageType, r.Outcome.ToString(), r.ObligationPublicId, r.ObligationNumber, r.ValidationStatus?.ToString(),
                             r.ReasonCode, r.Reason, r.Retryable, r.ReceivedAt)
                         : null,
+                    MeansName = nombresDeMedios.GetValueOrDefault(p.PaymentMeansId),
                 };
             }).ToList(),
             pagos.Select(p => p.AccountsReceivableRecordedBy).FirstOrDefault(s => s is not null),
             lendingMessages));
+    }
+}
+
+/// <summary>
+/// 2026-11-30 (pedido del dueño): el nombre de cada medio de pago de la cooperativa, para mostrar «Efectivo» y no «EFE» en las ventas. El pago guarda
+/// el código sellado; el nombre se lee del medio, también si ya se dio de baja. (nuevo)
+/// </summary>
+internal static class NombresDeMedios
+{
+    public static async Task<IReadOnlyDictionary<int, string>> DeAsync(IApplicationDbContext db, IEnumerable<int> medioIds, CancellationToken ct)
+    {
+        var ids = medioIds.Distinct().ToList();
+        if (ids.Count == 0) return new Dictionary<int, string>();
+        return await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Name, ct);
     }
 }

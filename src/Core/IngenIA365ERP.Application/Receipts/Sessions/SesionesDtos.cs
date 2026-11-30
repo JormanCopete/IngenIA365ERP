@@ -75,7 +75,8 @@ public sealed record CashCountLineDto(
     CountTreatment Treatment,
     string? Reason,
     bool PendingApproval,
-    DateTime? ApprovedAt);
+    DateTime? ApprovedAt,
+    string? MeansName = null);
 
 /// <summary>El arqueo de una sesión o de una bóveda, con el estado en que dejó la sesión.</summary>
 public sealed record CashCountDto(
@@ -127,7 +128,9 @@ public sealed record DayCloseDto(
     string? ReopenReason = null,
     string? ReopenedByName = null);
 
-public sealed record DayCloseLineDto(Guid PaymentMeansPublicId, string MeansCode, decimal Expected, decimal Counted, decimal Difference);
+/// <remarks>2026-11-30 (pedido del dueño): lleva el nombre del medio, que es lo que muestran la pantalla y el impreso; el código queda para cruzar.</remarks>
+public sealed record DayCloseLineDto(Guid PaymentMeansPublicId, string MeansCode, decimal Expected, decimal Counted, decimal Difference,
+    string? MeansName = null);
 
 /// <summary>Un movimiento de bóveda.</summary>
 public sealed record VaultMovementDto(Guid PublicId, string Number, VaultMovementKind Kind, decimal Amount, string? BagSeal, string? Reason, DateTime MovedAt);

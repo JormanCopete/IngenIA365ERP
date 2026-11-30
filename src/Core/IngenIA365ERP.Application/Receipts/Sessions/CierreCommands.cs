@@ -676,7 +676,7 @@ public static class CierresDelDia
                             join m in db.PaymentMeans.AsNoTracking().IgnoreQueryFilters() on l.PaymentMeansId equals m.Id
                             where l.DayCloseId == c.Id
                             orderby m.Code
-                            select new DayCloseLineDto(m.PublicId, m.Code, l.Expected, l.Counted, l.Difference)).ToListAsync(ct);
+                            select new DayCloseLineDto(m.PublicId, m.Code, l.Expected, l.Counted, l.Difference, m.Name)).ToListAsync(ct);
         // 2026-11-26, caja única: lo que entró del punto de venta va incluido en lo esperado y se dice aparte (el cierre del día del punto de venta ya no lo suma).
         var delPunto = await (from m in db.CashMovements.AsNoTracking()
                               join s in db.ReceiptsCashSessions.AsNoTracking() on m.CashSessionId equals s.Id

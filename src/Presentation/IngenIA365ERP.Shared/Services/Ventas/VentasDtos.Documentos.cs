@@ -6,7 +6,7 @@ namespace IngenIA365ERP.Shared.Services.Ventas;
 // Espejos de las ventas de oficina (feature 012, I3, T633; contracts/api.md §18.1–§18.3): la consulta de documentos de venta, su
 // detalle, los borradores de factura y de nota. (nuevos)
 
-public sealed record PagoResumidoDto(string MeansCode, int MeansClass, decimal Amount);
+public sealed record PagoResumidoDto(string MeansCode, int MeansClass, decimal Amount, string? MeansName = null);
 
 public sealed record ResumenDeVentaDto(
     Guid DocumentPublicId,
@@ -127,7 +127,8 @@ public sealed record PagoDelDocumentoDto(
     int? VoucherRedemptionStatus,
     Guid? OwnBankAccountPublicId = null,
     string? OwnBankAccountLabel = null,
-    ChequeDelPagoDto? Check = null);
+    ChequeDelPagoDto? Check = null,
+    string? MeansName = null);
 
 /// <summary>Feature 022 (T044; FR-048): los datos del cheque guardados en el pago.</summary>
 public sealed record ChequeDelPagoDto(Guid? BankPublicId, string? BankName, string? Number, string? AccountNumber, DateOnly? IssueDate, bool SamePlace,
@@ -404,6 +405,9 @@ public sealed record PagoACreditoDto(Guid DocumentPaymentPublicId, string MeansC
 {
     /// <summary>Feature 013 (T0600): el número reservado en Cartera al confirmar; nulo si no hubo reserva.</summary>
     public string? ReservedLoanNumber { get; init; }
+
+    /// <summary>2026-11-30 (pedido del dueño): el nombre del medio, que es lo que se muestra; nulo, el código.</summary>
+    public string? MeansName { get; init; }
 
     /// <summary>Feature 013 (T0600): la última respuesta de Cartera para el pago; nula mientras no llegue.</summary>
     public RespuestaDeCarteraDto? LendingObligation { get; init; }

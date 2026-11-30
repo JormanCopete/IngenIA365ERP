@@ -66,7 +66,8 @@ public sealed record CashCountLineDto(
     decimal Difference,
     decimal Tolerance,
     bool WithinTolerance,
-    CashDifferenceTreatment? Treatment);
+    CashDifferenceTreatment? Treatment,
+    string? PaymentMeansName = null);
 
 /// <summary>El detalle de una sesión (<c>GET /cash-sessions/{id}</c>, §21.1). (nuevo)</summary>
 public sealed record CashSessionDetailDto(
@@ -140,7 +141,9 @@ public sealed record CashMovementDto(
     decimal Amount,
     string Reason,
     string? CreatedByName,
-    string? ApprovedByName);
+    string? ApprovedByName,
+    string? SourcePaymentMeansName = null,
+    string? TargetPaymentMeansName = null);
 
 // ------------------------------------------------------------------------------------------------ cierre del día --
 
@@ -158,11 +161,13 @@ public sealed record DayCloseDto(
     decimal Total);
 
 /// <summary>Una línea por medio del cierre del día (§21.4 <c>lines</c>). (nuevo)</summary>
-public sealed record DayCloseLineDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, int PaymentsCount);
+/// <remarks>2026-11-30 (pedido del dueño): lleva también el nombre del medio, que es lo que se muestra; el código queda para cruzar.</remarks>
+public sealed record DayCloseLineDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, int PaymentsCount,
+    string? PaymentMeansName = null);
 
 /// <summary>El detalle de tarjetas por adquirente y datáfono (§21.4 <c>cards</c>). (nuevo)</summary>
 public sealed record DayCloseCardDto(string PaymentMeansCode, string? AcquirerCode, string? CardTerminalCode, IReadOnlyList<string> BatchNumbers,
-    decimal Expected, decimal Counted, int Count);
+    decimal Expected, decimal Counted, int Count, string? PaymentMeansName = null);
 
 /// <summary>
 /// Una sesión consolidada en el cierre del día (§21.4 <c>sessions</c>). 2026-11-25 (pedido del dueño: «ver el cierre del día bien detallado»): suma
@@ -186,7 +191,7 @@ public sealed record DayCloseSessionDto(
 
 /// <summary>Un medio que difiere en el arqueo de una sesión del cierre del día: lo esperado, lo contado, la diferencia, el motivo y el tratamiento. (nuevo)</summary>
 public sealed record DayCloseSessionDifferenceDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, string? Reason,
-    CashDifferenceTreatment? Treatment);
+    CashDifferenceTreatment? Treatment, string? PaymentMeansName = null);
 
 /// <summary>El detalle del cierre del día (<c>GET /day-closes/{id}</c>, §21.4). (nuevo)</summary>
 public sealed record DayCloseDetailDto(

@@ -70,7 +70,8 @@ public static class CashCountReport
                         });
                         foreach (var l in m.Lines)
                         {
-                            table.Cell().Padding(2).Text($"{l.PaymentMeansCode} · {l.PaymentMeansName}").SemiBold();
+                            // 2026-11-30 (pedido del dueño): sólo el nombre del medio; sin nombre, el código.
+                            table.Cell().Padding(2).Text(string.IsNullOrWhiteSpace(l.PaymentMeansName) ? l.PaymentMeansCode : l.PaymentMeansName).SemiBold();
                             table.Cell().Padding(2).AlignRight().Text(Pesos(l.Expected));
                             table.Cell().Padding(2).AlignRight().Text(Pesos(l.Counted));
                             var diferencia = table.Cell().Padding(2).AlignRight().Text(Pesos(l.Difference));

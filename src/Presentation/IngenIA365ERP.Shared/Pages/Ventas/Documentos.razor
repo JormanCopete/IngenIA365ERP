@@ -148,7 +148,7 @@
                             <td>@TextosDeInventario.Clase(d.Class)</td><td>@d.OperationDate.ToString("dd/MM/yyyy")</td>
                             <td>@d.PointOfSaleCode@(d.CashRegisterCode is { } c ? $" / {c}" : "")</td><td>@d.CounterpartyName</td><td>@d.SalespersonName</td>
                             <td>@(d.CreatedByName ?? "—")</td>
-                            <td>@string.Join(", ", d.Payments.Select(p => $"{p.MeansCode} {p.Amount:N0}"))</td>
+                            <td>@string.Join(", ", d.Payments.Select(p => $"{TextosDeVentas.NombreDeMedio(p.MeansName, p.MeansCode)} {p.Amount:N0}"))</td>
                             <td class="numero">@d.Total.ToString("N0")</td>
                             <td>@TextosDeInventario.Estado(d.Status)@if (d.AnnulledByNote is { Length: > 0 } nota) { <br /><span class="badge badge-alerta" title="Anulada con una nota crédito total confirmada">Anulada con @nota</span> }@if (TextosDeFacturacionElectronica.EstadoPorNombre(d.ElectronicStatus) is { } dian) { <br /><small class="texto-tenue">DIAN: @TextosDeFacturacionElectronica.Estado(dian)</small> }</td>
                         </tr>

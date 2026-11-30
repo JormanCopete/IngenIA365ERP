@@ -246,7 +246,7 @@ public sealed record AplicacionDelReciboDto(Guid PublicId, int Ordinal, int Targ
     public decimal? AdvanceDiscount { get; init; }
 }
 
-public sealed record MedioDelReciboDto(Guid PublicId, string MeansCode, decimal Amount, string? Reference, int Status);
+public sealed record MedioDelReciboDto(Guid PublicId, string MeansCode, decimal Amount, string? Reference, int Status, string? MeansName = null);
 
 public sealed record ReciboDto(Guid PublicId, string Number, int Status, int Channel, DateOnly ValueDate, DateTime RegisteredAt, Guid PayerPersonPublicId,
     string PayerName, Guid? DeliveredByPersonPublicId, bool PayerIsThirdParty, bool Masked, decimal TotalApplied, decimal TotalMeans, decimal ChangeGiven,
