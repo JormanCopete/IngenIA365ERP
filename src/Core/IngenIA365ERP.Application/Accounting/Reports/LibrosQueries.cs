@@ -1,3 +1,4 @@
+using System.Globalization;
 using FluentValidation;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -131,15 +132,23 @@ public static class LibrosQueries
     /// al final con su código, para que ningún peso se pierda de la vista.
     /// </summary>
     public static async Task<List<FilaExportable>> FilasPorNivelAsync(
-        IApplicationDbContext db, JerarquiaDelPlan plan, Dictionary<int, SumasDeCuenta> porMovimiento, int nivel, CancellationToken ct)
+        IApplicationDbContext db, JerarquiaDelPlan plan, Dictionary<int, SumasDeCuenta> porMovimiento, int nivel, CancellationToken ct,
+        Func<CuentaDeFila, SumasDeCuenta, object?[]>? valores = null, Func<CuentaDeFila, SumasDeCuenta, bool>? incluir = null, bool incluirCeros = false)
     {
+        valores ??= ValoresPorNaturaleza;
         var agregadas = plan.Agregar(porMovimiento);
         var filas = new List<FilaExportable>();
         foreach (var cuenta in plan.Cuentas)
         {
             if (cuenta.Level > nivel) continue;
-            if (!agregadas.TryGetValue(cuenta.Id, out var s) || s.EsCero) continue;
-            filas.Add(FilaDeCuenta(plan, cuenta, s));
+            if (!agregadas.TryGetValue(cuenta.Id, out var s) || s.EsCero)
+            {
+                if (!incluirCeros) continue;
+                s = SumasDeCuenta.Cero;
+            }
+            var c = new CuentaDeFila(cuenta.Code, cuenta.Name, cuenta.Nature, cuenta.PublicId);
+            if (incluir is not null && !incluir(c, s)) continue;
+            filas.Add(new FilaExportable(valores(c, s), SeccionDeClase(plan, cuenta), Resaltada: cuenta.Level == 1));
         }
 
         var faltantes = agregadas.Keys.Where(id => plan.PorId(id) is null).ToList();
@@ -150,13 +159,20 @@ public static class LibrosQueries
             foreach (var e in eliminadas.OrderBy(x => x.Code, StringComparer.Ordinal))
             {
                 var s = agregadas[e.Id];
-                filas.Add(new FilaExportable(
-                    [e.Code, $"{e.Name} (eliminada)", s.SaldoInicial(e.Nature), s.Debitos, s.Creditos, s.SaldoFinal(e.Nature), Nodo(e.Code), e.PublicId],
-                    "Cuentas fuera del plan"));
+                var c = new CuentaDeFila(e.Code, $"{e.Name} (eliminada)", e.Nature, e.PublicId);
+                if (incluir is not null && !incluir(c, s)) continue;
+                filas.Add(new FilaExportable(valores(c, s), "Cuentas fuera del plan"));
             }
         }
         return filas;
     }
+
+    /// <summary>Lo que una fila de balance necesita saber de su cuenta.</summary>
+    public sealed record CuentaDeFila(string Code, string Name, AccountNature Nature, Guid PublicId);
+
+    /// <summary>Las seis columnas clásicas (código, nombre, saldo inicial, débitos, créditos, saldo final) y las dos ocultas.</summary>
+    public static object?[] ValoresPorNaturaleza(CuentaDeFila c, SumasDeCuenta s) =>
+        [c.Code, c.Name, s.SaldoInicial(c.Nature), s.Debitos, s.Creditos, s.SaldoFinal(c.Nature), Nodo(c.Code), c.PublicId];
 
     public static FilaExportable FilaDeCuenta(JerarquiaDelPlan plan, JerarquiaDelPlan.Cuenta cuenta, SumasDeCuenta s) =>
         new([cuenta.Code, cuenta.Name, s.SaldoInicial(cuenta.Nature), s.Debitos, s.Creditos, s.SaldoFinal(cuenta.Nature), Nodo(cuenta.Code), cuenta.PublicId],
@@ -176,6 +192,14 @@ public static class LibrosQueries
         valores[3] = porMovimiento.Values.Sum(s => s.Debitos);
         valores[4] = porMovimiento.Values.Sum(s => s.Creditos);
         return new FilaExportable(valores, Resaltada: true);
+    }
+
+    /// <summary>Las sumas por tercero vueltas a sumar por cuenta.</summary>
+    public static Dictionary<int, SumasDeCuenta> SumarPorCuenta(Dictionary<(int CuentaId, int? PersonaId), SumasDeCuenta> porTercero)
+    {
+        var r = new Dictionary<int, SumasDeCuenta>();
+        foreach (var (k, v) in porTercero) r[k.CuentaId] = r.GetValueOrDefault(k.CuentaId, SumasDeCuenta.Cero).Mas(v);
+        return r;
     }
 
     /// <summary>Nombre visible y documento de los terceros pedidos, incluidos los dados de baja (conservan sus movimientos).</summary>
@@ -201,6 +225,8 @@ public sealed class FiltrosDeLibrosValidator : AbstractValidator<FiltrosDeInform
         RuleFor(x => x.Level).InclusiveBetween(1, LibrosQueries.NivelMaximo).When(x => x.Level is not null)
             .WithMessage($"El nivel de detalle va de 1 a {LibrosQueries.NivelMaximo}.");
         RuleFor(x => x.Format).Must(LibrosQueries.FormatoAdmitido).WithMessage("El formato debe ser json, xlsx, pdf o docx.");
+        RuleFor(x => x.Presentation).Must(PresentacionDeSaldos.EsValida)
+            .WithMessage("La presentación de los saldos debe ser «debit-credit» (débito y crédito separados) o «nature» (por naturaleza).");
     }
 }
 
@@ -225,10 +251,26 @@ public sealed class TrialBalanceQueryHandler(
 {
     public const string Vista = "trial-balance";
 
-    private static readonly IReadOnlyList<ColumnaExportable> Columnas =
+    private static readonly CultureInfo Pesos = CultureInfo.GetCultureInfo("es-CO");
+
+    /// <summary>Por naturaleza (el defecto de la API): una columna de saldo con signo, como fue siempre, más la naturaleza.</summary>
+    public static readonly IReadOnlyList<ColumnaExportable> ColumnasPorNaturaleza =
     [
-        new("Código"), new("Nombre"),
+        new("Código"), new("Nombre"), new("Naturaleza"),
         new("Saldo inicial", TipoDeColumna.Moneda), new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda), new("Saldo final", TipoDeColumna.Moneda),
+        new("Nodo", Clave: LibrosQueries.ClaveNodo), new("Cuenta", Clave: LibrosQueries.ClaveCuenta),
+    ];
+
+    /// <summary>
+    /// Débito y crédito separados (2026-11-29, pedido del dueño): el saldo anterior y el final en dos columnas cada uno, el
+    /// formato clásico de los balances de prueba, cuyos totales prueban el cuadre de un vistazo.
+    /// </summary>
+    public static readonly IReadOnlyList<ColumnaExportable> ColumnasSeparadas =
+    [
+        new("Código"), new("Nombre"), new("Naturaleza"),
+        new("Saldo anterior débito", TipoDeColumna.Moneda), new("Saldo anterior crédito", TipoDeColumna.Moneda),
+        new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda),
+        new("Saldo final débito", TipoDeColumna.Moneda), new("Saldo final crédito", TipoDeColumna.Moneda),
         new("Nodo", Clave: LibrosQueries.ClaveNodo), new("Cuenta", Clave: LibrosQueries.ClaveCuenta),
     ];
 
@@ -237,54 +279,127 @@ public sealed class TrialBalanceQueryHandler(
         var ctx = await MovimientosContables.PrepararAsync(db, alcance, clock, request.Filtros, ct);
         if (ctx.IsFailure) return Result.Failure<TablaExportable>(ctx.Error);
         var c = ctx.Value;
+        var f = request.Filtros;
+        var separados = f.SaldosSeparados;
+        var columnas = separados ? ColumnasSeparadas : ColumnasPorNaturaleza;
 
         var plan = await JerarquiaDelPlan.CargarAsync(db, ct);
-        var nivel = request.Filtros.Level ?? await LibrosQueries.NivelDeMovimientoAsync(db, plan, ct);
+        var nivel = f.Level ?? await LibrosQueries.NivelDeMovimientoAsync(db, plan, ct);
         var porMovimiento = await LibrosQueries.SumasPorCuentaAsync(db, c, ct);
 
-        var filas = await LibrosQueries.FilasPorNivelAsync(db, plan, porMovimiento, nivel, ct);
-        if (request.Filtros.WithThirdParties) filas = await AbrirPorTerceroAsync(c, plan, filas, ct);
+        // Con «sólo contrarios» y terceros, una cuenta de movimiento sin saldo contrario se queda si alguno de sus terceros lo tiene
+        // (el proveedor con saldo débito dentro de una cuenta por pagar acreedora): esa decisión la toma la apertura por tercero.
+        var filtrarAqui = f.OnlyContrary && !f.WithThirdParties;
+        var filas = await LibrosQueries.FilasPorNivelAsync(db, plan, porMovimiento, nivel, ct,
+            (cuenta, s) => Valores(separados, cuenta.Code, cuenta.Name, cuenta.Nature, s, LibrosQueries.Nodo(cuenta.Code), cuenta.PublicId),
+            filtrarAqui ? (cuenta, s) => EsContrario(cuenta.Nature, s) : null,
+            f.IncludeZero && !f.OnlyContrary);
+        if (f.WithThirdParties) filas = await AbrirPorTerceroAsync(c, plan, filas, separados, f.OnlyContrary, ct);
 
-        var notas = (await EncabezadoDeInforme.NotasAsync(db, user, clock, request.Filtros, c.PeriodoTexto, c, ct)).ToList();
-        notas.Add("Totales: suma de débitos y créditos del período; los saldos no se suman porque mezclan naturalezas.");
+        var notas = (await EncabezadoDeInforme.NotasAsync(db, user, clock, f, c.PeriodoTexto, c, ct)).ToList();
+        var cuadre = Cuadre.De(porMovimiento.Values);
+        notas.Add(separados
+            ? "Totales: suma de las cuentas de movimiento con cada saldo en su lado (débito o crédito); los niveles de arriba no se vuelven a sumar."
+            : "Totales: suma de débitos y créditos del período; los saldos con signo no se suman porque mezclan naturalezas (el cuadre de saldos va en la nota siguiente).");
+        notas.Add(cuadre.Nota(Pesos));
+        if (f.OnlyContrary) notas.Add("Sólo se listan los saldos contrarios a la naturaleza de la cuenta; los totales son de todas las cuentas.");
 
-        var tabla = new TablaExportable("Balance de prueba", $"Nivel {nivel} · {c.PeriodoTexto}", Columnas, filas,
-            LibrosQueries.Totales(porMovimiento, Columnas.Count), notas);
+        var totales = separados
+            ? new FilaExportable(["Totales", string.Empty, string.Empty, cuadre.AnteriorDebito, cuadre.AnteriorCredito, cuadre.Debitos, cuadre.Creditos,
+                cuadre.FinalDebito, cuadre.FinalCredito, null, null], Resaltada: true)
+            : new FilaExportable(["Totales", string.Empty, string.Empty, null, cuadre.Debitos, cuadre.Creditos, null, null, null], Resaltada: true);
 
-        if (request.Filtros.EsExportacion)
-            await audit.EmitirExportacionAsync(Vista, request.Filtros, request.Filtros.FormatoNormalizado, tabla.Filas.Count, ct);
+        var tabla = new TablaExportable("Balance de prueba", $"Nivel {nivel} · {c.PeriodoTexto}", columnas, filas, totales, notas);
+
+        if (f.EsExportacion)
+            await audit.EmitirExportacionAsync(Vista, f, f.FormatoNormalizado, tabla.Filas.Count, ct);
         return Result.Success(tabla);
+    }
+
+    /// <summary>El saldo final va contra la naturaleza: una caja con saldo crédito, un proveedor con saldo débito.</summary>
+    public static bool EsContrario(AccountNature naturaleza, SumasDeCuenta s) => s.SaldoFinal(naturaleza) < 0m;
+
+    private static string TextoDeNaturaleza(AccountNature naturaleza, SumasDeCuenta s) =>
+        (naturaleza == AccountNature.Debit ? "Débito" : "Crédito") + (EsContrario(naturaleza, s) ? " · saldo contrario" : string.Empty);
+
+    private static object?[] Valores(bool separados, string codigo, string nombre, AccountNature naturaleza, SumasDeCuenta s, string nodo, Guid? cuenta)
+    {
+        var texto = TextoDeNaturaleza(naturaleza, s);
+        if (!separados)
+            return [codigo, nombre, texto, s.SaldoInicial(naturaleza), s.Debitos, s.Creditos, s.SaldoFinal(naturaleza), nodo, cuenta];
+        var inicial = s.DebitoInicial - s.CreditoInicial;
+        var final = inicial + s.Debitos - s.Creditos;
+        return [codigo, nombre, texto, Math.Max(inicial, 0m), Math.Max(-inicial, 0m), s.Debitos, s.Creditos, Math.Max(final, 0m), Math.Max(-final, 0m), nodo, cuenta];
+    }
+
+    /// <summary>
+    /// La prueba del cuadre: cada cuenta de movimiento con su saldo en su lado. Sin filtros que recorten el libro (cuenta,
+    /// tercero, documento, centro de costo), el saldo anterior y el final cuadran débito contra crédito porque cada comprobante
+    /// entró cuadrado.
+    /// </summary>
+    public sealed record Cuadre(decimal AnteriorDebito, decimal AnteriorCredito, decimal Debitos, decimal Creditos, decimal FinalDebito, decimal FinalCredito)
+    {
+        public static Cuadre De(IEnumerable<SumasDeCuenta> cuentas)
+        {
+            decimal ad = 0m, ac = 0m, d = 0m, cr = 0m, fd = 0m, fc = 0m;
+            foreach (var s in cuentas)
+            {
+                var inicial = s.DebitoInicial - s.CreditoInicial;
+                var final = inicial + s.Debitos - s.Creditos;
+                ad += Math.Max(inicial, 0m); ac += Math.Max(-inicial, 0m);
+                d += s.Debitos; cr += s.Creditos;
+                fd += Math.Max(final, 0m); fc += Math.Max(-final, 0m);
+            }
+            return new Cuadre(ad, ac, d, cr, fd, fc);
+        }
+
+        public bool Cuadra => AnteriorDebito == AnteriorCredito && Debitos == Creditos && FinalDebito == FinalCredito;
+
+        public string Nota(IFormatProvider formato) => string.Format(formato,
+            "Cuadre: saldo anterior débito {0:N2} y crédito {1:N2}; movimientos débito {2:N2} y crédito {3:N2}; saldo final débito {4:N2} y crédito {5:N2}. {6}",
+            AnteriorDebito, AnteriorCredito, Debitos, Creditos, FinalDebito, FinalCredito,
+            Cuadra
+                ? "Cuadra."
+                : string.Format(formato, "Diferencia en el saldo final: {0:N2} (con filtros de cuenta, tercero, documento o centro de costo es normal que no cuadre).",
+                    FinalDebito - FinalCredito));
     }
 
     /// <summary>
     /// Debajo de cada cuenta de movimiento (la que no tiene hijos en el plan) una fila por tercero
     /// con movimiento o saldo, y «Sin tercero» para lo que no lleva; la sección es la cuenta y el
-    /// nodo el del libro auxiliar (<c>person:código|tercero</c>) para seguir profundizando.
+    /// nodo el del libro auxiliar (<c>person:código|tercero</c>) para seguir profundizando. Con
+    /// <paramref name="soloContrarios"/> quedan los terceros con saldo contrario y las cuentas que lo son o que los tienen.
     /// </summary>
-    private async Task<List<FilaExportable>> AbrirPorTerceroAsync(MovimientosContables.Contexto c, JerarquiaDelPlan plan, List<FilaExportable> filas, CancellationToken ct)
+    private async Task<List<FilaExportable>> AbrirPorTerceroAsync(MovimientosContables.Contexto c, JerarquiaDelPlan plan, List<FilaExportable> filas,
+        bool separados, bool soloContrarios, CancellationToken ct)
     {
         var porTercero = await LibrosQueries.SumasPorCuentaYTerceroAsync(db, c, ct);
         var terceros = await LibrosQueries.TercerosAsync(db, porTercero.Keys.Where(k => k.PersonaId is not null).Select(k => k.PersonaId!.Value).Distinct().ToList(), ct);
+        var agregadas = soloContrarios ? plan.Agregar(LibrosQueries.SumarPorCuenta(porTercero)) : [];
 
         var resultado = new List<FilaExportable>(filas.Count * 2);
         foreach (var fila in filas)
         {
-            resultado.Add(fila);
             var cuenta = fila.Valores[0] is string codigo ? plan.PorCodigo(codigo) : null;
-            if (cuenta is null || plan.TieneHijos(cuenta.Id)) continue;
+            var cuentaContraria = soloContrarios && cuenta is not null && agregadas.TryGetValue(cuenta.Id, out var sc) && EsContrario(cuenta.Nature, sc);
+            if (cuenta is null || plan.TieneHijos(cuenta.Id))
+            {
+                if (!soloContrarios || cuentaContraria) resultado.Add(fila);
+                continue;
+            }
 
-            var hijas = porTercero.Where(x => x.Key.CuentaId == cuenta.Id && !x.Value.EsCero)
+            var hijas = porTercero.Where(x => x.Key.CuentaId == cuenta.Id && !x.Value.EsCero && (!soloContrarios || EsContrario(cuenta.Nature, x.Value)))
                 .Select(x => (x.Key.PersonaId, Sumas: x.Value, Tercero: x.Key.PersonaId is { } id && terceros.TryGetValue(id, out var t) ? t : default))
-                .OrderBy(x => x.PersonaId is null ? 1 : 0).ThenBy(x => x.Tercero.Nombre, StringComparer.CurrentCultureIgnoreCase);
+                .OrderBy(x => x.PersonaId is null ? 1 : 0).ThenBy(x => x.Tercero.Nombre, StringComparer.CurrentCultureIgnoreCase).ToList();
+            if (soloContrarios && !cuentaContraria && hijas.Count == 0) continue;
+            resultado.Add(fila);
             foreach (var h in hijas)
             {
                 var (codigoTercero, nombre) = h.PersonaId is null
                     ? (string.Empty, "Sin tercero")
                     : h.Tercero.Nombre is null ? (string.Empty, "(tercero no encontrado)") : (h.Tercero.TaxId, h.Tercero.Nombre);
                 var nodo = $"person:{cuenta.Code}|{(h.PersonaId is null ? "none" : h.Tercero.PublicId.ToString())}";
-                resultado.Add(new FilaExportable(
-                    [codigoTercero, nombre, h.Sumas.SaldoInicial(cuenta.Nature), h.Sumas.Debitos, h.Sumas.Creditos, h.Sumas.SaldoFinal(cuenta.Nature), nodo, null],
-                    $"{cuenta.Code} {cuenta.Name}"));
+                resultado.Add(new FilaExportable(Valores(separados, codigoTercero, nombre, cuenta.Nature, h.Sumas, nodo, null), $"{cuenta.Code} {cuenta.Name}"));
             }
         }
         return resultado;

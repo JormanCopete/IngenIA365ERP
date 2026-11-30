@@ -113,6 +113,19 @@
                 {
                     <label class="campo-check"><input type="checkbox" checked="@Modelo.WithThirdParties" @onchange="@(e => Modelo.WithThirdParties = e.Value is true)" /> Con terceros</label>
                 }
+                @if (MostrarOpcionesDeBalance)
+                {
+                    <label class="campo">Saldos
+                        <select class="e-input" value="@(Modelo.Presentation ?? "debit-credit")" @onchange="@(e => Modelo.Presentation = e.Value?.ToString())">
+                            <option value="debit-credit">Débito y crédito separados</option>
+                            <option value="nature">Por naturaleza (con signo)</option>
+                        </select>
+                    </label>
+                    <label class="campo-check" title="Cuentas o terceros cuyo saldo final va contra la naturaleza: una caja con saldo crédito, un proveedor con saldo débito">
+                        <input type="checkbox" checked="@Modelo.OnlyContrary" @onchange="@(e => Modelo.OnlyContrary = e.Value is true)" /> Sólo saldos contrarios a la naturaleza
+                    </label>
+                    <label class="campo-check"><input type="checkbox" checked="@Modelo.IncludeZero" @onchange="@(e => Modelo.IncludeZero = e.Value is true)" /> Incluir cuentas sin saldo ni movimiento</label>
+                }
                 @if (MostrarSoloMovimiento)
                 {
                     <label class="campo-check" title="Lista sólo las cuentas de detalle, sin clases ni grupos, y abre cada una en sus movimientos">
@@ -151,6 +164,8 @@
     [Parameter] public bool MostrarConTerceros { get; set; }
     /// <summary>Libro auxiliar (2026-11-15): la casilla «Sólo cuentas de movimiento».</summary>
     [Parameter] public bool MostrarSoloMovimiento { get; set; }
+    /// <summary>Balance de prueba (2026-11-29): presentación de los saldos, sólo contrarios y cuentas sin saldo.</summary>
+    [Parameter] public bool MostrarOpcionesDeBalance { get; set; }
     [Parameter] public bool MostrarIncluirCierre { get; set; } = true;
     /// <summary>Empieza abierto (cuando llegó con filtros desde otra pantalla conviene verlos).</summary>
     [Parameter] public bool Abierto { get; set; }
@@ -218,6 +233,7 @@
         Modelo.CrossDocumentType = null; Modelo.CrossDocumentNumber = null;
         Modelo.CostCenter = null; Modelo.Branch = null; Modelo.VoucherType = null; Modelo.Origin = null; Modelo.User = null;
         Modelo.Level = null; Modelo.WithThirdParties = false; Modelo.IncludeClosing = false; Modelo.OnlyMovement = false;
+        Modelo.OnlyContrary = false; Modelo.IncludeZero = false;
         return Task.CompletedTask;
     }
 

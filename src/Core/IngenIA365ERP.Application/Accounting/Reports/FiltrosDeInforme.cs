@@ -56,7 +56,20 @@ public sealed record FiltrosDeInforme
     /// <see cref="Domain.Accounting.ColumnasDelLibroAuxiliar"/> separados por coma; vacío = las de por defecto.
     /// </summary>
     public string? Columns { get; init; }
+    /// <summary>
+    /// 2026-11-29 (pedido del dueño), sólo en el balance de prueba: cómo se ven los saldos. <c>debit-credit</c> = saldo anterior y
+    /// final en dos columnas cada uno (débito y crédito), con totales que prueban el cuadre; <c>nature</c> o vacío = una columna con
+    /// signo según la naturaleza, como fue siempre (la API conserva ese defecto; la pantalla manda la preferencia del usuario).
+    /// </summary>
+    public string? Presentation { get; init; }
+    /// <summary>2026-11-29, balance de prueba: sólo las filas cuyo saldo final va contra la naturaleza de la cuenta.</summary>
+    public bool OnlyContrary { get; init; }
+    /// <summary>2026-11-29, balance de prueba: también las cuentas del plan sin saldo ni movimiento.</summary>
+    public bool IncludeZero { get; init; }
     public string? Format { get; init; }
+
+    /// <summary>El balance va con saldos débito y crédito separados.</summary>
+    public bool SaldosSeparados => string.Equals(Presentation?.Trim(), PresentacionDeSaldos.DebitoCredito, StringComparison.OrdinalIgnoreCase);
 
     public DateOnly Hasta(DateOnly hoy) => To ?? hoy;
     public DateOnly Desde(DateOnly hoy) => From ?? new DateOnly(Hasta(hoy).Year, 1, 1);
@@ -77,6 +90,18 @@ public sealed record FiltrosDeInforme
         var numero = partes.Length > 1 && !string.IsNullOrWhiteSpace(partes[1]) ? partes[1] : null;
         return (tipo, numero);
     }
+}
+
+/// <summary>Las dos maneras de mostrar los saldos del balance de prueba (<see cref="FiltrosDeInforme.Presentation"/>).</summary>
+public static class PresentacionDeSaldos
+{
+    public const string DebitoCredito = "debit-credit";
+    public const string Naturaleza = "nature";
+
+    public static bool EsValida(string? valor) =>
+        string.IsNullOrWhiteSpace(valor)
+        || string.Equals(valor.Trim(), DebitoCredito, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(valor.Trim(), Naturaleza, StringComparison.OrdinalIgnoreCase);
 }
 
 /// <summary>
@@ -125,6 +150,8 @@ public static class EncabezadoDeInforme
         if (f.WithThirdParties) partes.Add("con terceros");
         if (f.IncludeClosing) partes.Add("incluye el cierre");
         if (f.OnlyMovement) partes.Add("sólo cuentas de movimiento");
+        if (f.OnlyContrary) partes.Add("sólo saldos contrarios a la naturaleza");
+        if (f.IncludeZero) partes.Add("incluye cuentas sin saldo ni movimiento");
         if (c.Alcance.Restringido) partes.Add("sólo las sucursales asignadas a quien consulta");
         return partes.Count == 0 ? "ninguno" : string.Join("; ", partes);
     }
