@@ -59,7 +59,8 @@ internal static class SeleccionDePlantillas
         var todas = await db.SignatureDocumentTemplates.AsNoTracking().Where(t => !t.IsDeleted && t.IsActive).ToListAsync(ct);
         var consulta = seguirPagare ? db.PromissoryNotes : db.PromissoryNotes.AsNoTracking();
         var pagare = await consulta
-            .Where(p => p.ApplicationId == s.Id && p.LoanId == null && !p.IsDeleted && p.Status != PromissoryNoteStatus.Voided)
+            // Desembolsada, el pagaré ya pasó al crédito (AsignarCredito): también es el de la solicitud.
+            .Where(p => p.ApplicationId == s.Id && (p.LoanId == null || YaDesembolsada(s.Status)) && !p.IsDeleted && p.Status != PromissoryNoteStatus.Voided)
             .OrderByDescending(p => p.Id).FirstOrDefaultAsync(ct);
         // El desmaterializado se firma en el depósito de valores: el pagaré y su carta no se imprimen.
         var desmaterializado = pagare?.Kind == PromissoryNoteKind.Dematerialized;
@@ -75,8 +76,13 @@ internal static class SeleccionDePlantillas
     public static SignatureDocumentSetDto Dto(SignatureDocumentSet j) => new(j.PublicId, j.GeneratedAt, j.Status.ToString(), j.AttachmentPublicId,
         JsonSerializer.Deserialize<List<SignatureSetDocumentDto>>(j.DocumentsJson, GenerateSignatureDocumentsCommandHandler.Json) ?? []);
 
+    /// <summary>2026-11-30 (pedido del dueño): también se generan, o se vuelven a generar, con el crédito ya desembolsado.</summary>
+    public static bool YaDesembolsada(CreditApplicationStatus estado) => estado is CreditApplicationStatus.Disbursed or CreditApplicationStatus.Granted;
+
+    public static bool PermiteGenerar(CreditApplicationStatus estado) => estado == CreditApplicationStatus.Approved || YaDesembolsada(estado);
+
     public static string? PorQueNo(CreditApplication s, DateOnly hoy) =>
-        s.Status != CreditApplicationStatus.Approved
+        !PermiteGenerar(s.Status)
             ? ErroresDeDocumentosParaFirma.NoAprobada(s.Status.ToString()).Message
             : s.AprobacionVencida(hoy) ? "La aprobación de la solicitud venció: vuelva a decidirla antes de generar los documentos." : null;
 }
@@ -151,7 +157,7 @@ public sealed class GenerateSignatureDocumentsCommandHandler(
         if (leida.IsFailure) return Falla(leida.Error);
         var s = leida.Value;
         var hoy = reloj.HoyLocal;
-        if (s.Status != CreditApplicationStatus.Approved) return Falla(ErroresDeDocumentosParaFirma.NoAprobada(s.Status.ToString()));
+        if (!SeleccionDePlantillas.PermiteGenerar(s.Status)) return Falla(ErroresDeDocumentosParaFirma.NoAprobada(s.Status.ToString()));
         if (s.AprobacionVencida(hoy)) return Falla(new Error(ErroresDeDocumentosParaFirma.CodigoNoAprobada, SeleccionDePlantillas.PorQueNo(s, hoy)!));
 
         var (plantillas, pagare, _) = await SeleccionDePlantillas.LeerAsync(db, s, seguirPagare: true, ct);
@@ -177,10 +183,15 @@ public sealed class GenerateSignatureDocumentsCommandHandler(
         // El pagaré: el vivo, o uno físico nuevo con el número de la solicitud si hay plantilla de pagaré.
         if (pagare is null && plantillas.Any(t => t.Kind == SignatureDocumentKind.PromissoryNote))
         {
+            // Desembolsada sin pagaré: el nuevo respalda al crédito que nació de la solicitud.
+            var credito = SeleccionDePlantillas.YaDesembolsada(s.Status)
+                ? await db.Loans.AsNoTracking().Where(l => l.ApplicationId == s.Id).OrderBy(l => l.Id).Select(l => (int?)l.Id).FirstOrDefaultAsync(ct)
+                : null;
             pagare = new PromissoryNote
             {
                 Kind = PromissoryNoteKind.Physical,
                 ApplicationId = s.Id,
+                LoanId = credito,
                 IssuedOn = hoy,
                 Status = PromissoryNoteStatus.Created,
                 Number = s.Number,
