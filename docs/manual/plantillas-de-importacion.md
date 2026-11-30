@@ -177,10 +177,12 @@ collections/review`); la revisión deja el archivo como adjunto y la activación
 adelantado en el sistema anterior, **después de activar** (la carga activada ya no se cambia). El saldo cargado ya los descuenta, pero el plan
 migrado deja la siguiente cuota pendiente en el mes del ciclo pagado. Una fila por ciclo: `documento` (el del deudor), `numeroDeCredito` (el de
 Cartera), `ciclo` AAAAMM, `valor` (informativo) y `observaciones`. Los ciclos de un crédito son meses seguidos desde el de su primera cuota sin
-vencer al corte. Sólo créditos migrados, activos, mensuales, en pesos, **sin operaciones después de la carga** y **antes del primer ciclo diario
-después del corte** (`LastAccruedDate` ≤ corte). Aplicar escribe una operación `PrepaidCyclesAtCutoff` (`CPC-`) fechada al corte que **corre el
-plan** esos meses (cada cuota conserva número y capital; el interés corre desde su nuevo inicio) y la versión del plan; si la activación sumó el
-interés del período completo, lo **reversa** con un ajuste del corte negativo y su `InteresDelCorte` negativo (corrida `CutoverRecalculation`).
+vencer al corte. Sólo créditos migrados, activos, mensuales, en pesos y **sin operaciones después de la carga**. Aplicar escribe una operación
+`PrepaidCyclesAtCutoff` (`CPC-`) fechada al corte que **corre el plan** esos meses (cada cuota conserva número y capital; la primera pendiente
+empieza donde vencía el último ciclo pagado y no causa corriente antes) y la versión del plan; si la activación sumó el interés del período
+completo, lo **reversa** con un ajuste del corte negativo y su `InteresDelCorte` negativo (corrida `CutoverRecalculation`). Si el ciclo diario ya
+causó días después del corte con el plan anterior (2026-11-30), la misma corrida los **reversa** con filas de ajuste de causación y su
+`AjusteDeCausacionPorFechaValor`; cualquier otra diferencia con el libro (pagos, hechos, saldo a favor) no se escribe.
 
 **Orden de carga** de una cooperativa que inicia (plantillas.md §0.1): lo que no tiene plantilla (personas, oficinas vinculadas, valores
 nacionales, perfil, órganos, roles); líneas y matriz contable; vinculados, saldos de aportes y listas restrictivas; la carga de migración;
