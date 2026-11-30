@@ -8,13 +8,13 @@
             <tbody>
                 @foreach (var l in Lineas)
                 {
-                    <tr><td>@l.Medio</td><td class="numero">@l.Esperado.ToString("N0")</td><td class="numero">@l.Contado.ToString("N0")</td>
-                        <td class="numero">@l.Diferencia.ToString("N0")</td><td>@l.Tratamiento</td></tr>
+                    <tr><td>@l.Medio</td><td class="numero">@LecturaDeValor.MostrarMonto(l.Esperado)</td><td class="numero">@LecturaDeValor.MostrarMonto(l.Contado)</td>
+                        <td class="numero">@LecturaDeValor.MostrarMonto(l.Diferencia)</td><td>@l.Tratamiento</td></tr>
                 }
             </tbody>
             <tfoot>
-                <tr><th>Total</th><th class="numero">@Lineas.Sum(l => l.Esperado).ToString("N0")</th><th class="numero">@Lineas.Sum(l => l.Contado).ToString("N0")</th>
-                    <th class="numero">@Lineas.Sum(l => l.Diferencia).ToString("N0")</th><th></th></tr>
+                <tr><th>Total</th><th class="numero">@LecturaDeValor.MostrarMonto(Lineas.Sum(l => l.Esperado))</th><th class="numero">@LecturaDeValor.MostrarMonto(Lineas.Sum(l => l.Contado))</th>
+                    <th class="numero">@LecturaDeValor.MostrarMonto(Lineas.Sum(l => l.Diferencia))</th><th></th></tr>
             </tfoot>
         </table>
     </div>

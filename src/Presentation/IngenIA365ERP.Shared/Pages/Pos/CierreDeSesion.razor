@@ -136,7 +136,7 @@
                 Esperado = r.Value.Blind ? null : l.Expected,
                 Tolerancia = l.Tolerance,
                 DetalleDelEsperado = l.Expected is null ? null
-                    : $"base {l.OpeningBase:N0} · ventas {l.Sales:N0} · reintegros {l.Refunds:N0} · entradas {l.MovementsIn:N0} · salidas {l.MovementsOut:N0}",
+                    : $"base {LecturaDeValor.MostrarMonto(l.OpeningBase)} · ventas {LecturaDeValor.MostrarMonto(l.Sales)} · reintegros {LecturaDeValor.MostrarMonto(l.Refunds)} · entradas {LecturaDeValor.MostrarMonto(l.MovementsIn)} · salidas {LecturaDeValor.MostrarMonto(l.MovementsOut)}",
                 Datafonos = (l.Terminals ?? []).Select(t => new DatafonoDeConteo(t.CardTerminalPublicId, t.AcquirerCode is { } a ? $"{t.Code} · {a}" : t.Code,
                     t.Expected, t.PaymentsCount)).ToList(),
                 Referencias = (l.References ?? []).Select(x => new ReferenciaDeConteo(x.DocumentPaymentPublicId, x.DocumentNumber ?? "", x.Reference ?? "", x.Amount)).ToList(),
