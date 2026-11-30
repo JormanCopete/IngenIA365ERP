@@ -39,7 +39,7 @@ public class EnumeracionesDeCarteraTests
             ("CutoverInterestAdjustment", 24)],
         [typeof(LoanOperationKind)] = [("Disbursement", 1), ("OpeningBalance", 2), ("Payment", 3), ("PaymentReversal", 4),
             ("DisbursementReversal", 5), ("RateReset", 6), ("TermsChange", 7), ("Charge", 8), ("Waiver", 9), ("CommercialAdjustment", 10),
-            ("WriteOff", 11), ("PreferenceChange", 12), ("CreditBalanceResolution", 13), ("ProvisionalCollection", 14)],
+            ("WriteOff", 11), ("PreferenceChange", 12), ("CreditBalanceResolution", 13), ("ProvisionalCollection", 14), ("AdvanceAtCutoff", 15)],
         [typeof(LoanStatus)] = [("PendingDisbursement", 1), ("Active", 2), ("PaidOff", 3), ("WrittenOff", 4), ("Voided", 5), ("Novated", 6)],
         [typeof(LoanOrigin)] = [("Origination", 1), ("Commercial", 2), ("Migration", 3), ("BulkCharge", 4)],
         [typeof(SaleObligationStatus)] = [("Validated", 1), ("ValidationFailed", 2), ("Migrated", 3), ("CancelledBeforeCutoff", 4)],

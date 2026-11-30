@@ -6,6 +6,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Imports;
 using IngenIA365ERP.Application.Lending.Migration;
+using IngenIA365ERP.Application.Lending.Migration.AnticiposAlCorte;
 using IngenIA365ERP.Domain.Enums.Lending;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -120,6 +121,20 @@ public class MigrationEndpoints : ICarterModule
             .WithName("Lending_MigrationLoads_AcceptDifferences")
             .ConClaveDeOperacion()
             .RequirePermission(AceptarDiferencias);
+
+        // 2026-11-29 (pedido del dueño): las cuotas pagadas por adelantado en el sistema anterior, en créditos migrados ya activados
+        // (plantilla lending.advances-at-cutoff). La plantilla vacía y la importación con el permiso de la migración; sin descarga con datos.
+        var anticipos = LendingGroup.Grupo(app, "/migration/advances-at-cutoff", "Cartera Migración");
+        anticipos.MapPlantilla(
+            () => PlantillaDeAnticiposAlCorte.Definicion,
+            "plantilla-cartera-anticipos-al-corte",
+            Permiso,
+            Permiso,
+            "Lending_Migration_AdvancesAtCutoff",
+            ExportarDatosPersonales,
+            AuditEventTypes.LendingReportExported,
+            importar: (modo, archivo, motivo, clave) =>
+                new ImportAdvancesAtCutoffCommand(modo, archivo, motivo ?? string.Empty) { OperationKey = clave });
     }
 
     /// <summary>La parte de la ruta (<c>{part}</c>); nula si no es una de las 17.</summary>

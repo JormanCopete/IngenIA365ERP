@@ -384,6 +384,8 @@ public static class ReconstruccionDeCredito
         [LoanOperationKind.Waiver] = new InterpreteDeCondonacion(),
         // K4 (T0948): el gasto de cobranza ya informado al deudor.
         [LoanOperationKind.Charge] = new InterpreteDeCargo(),
+        // 2026-11-29 (pedido del dueño): el anticipo de cuotas pagadas en el sistema anterior, cargado después de activar.
+        [LoanOperationKind.AdvanceAtCutoff] = new InterpreteDeAnticipoAlCorte(),
     };
 
     /// <summary>Las tasas del día ya calculadas: la raíz de cada EA es cara y los créditos comparten tasas y usuras (memo puro).</summary>
