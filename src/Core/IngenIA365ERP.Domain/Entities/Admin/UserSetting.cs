@@ -119,6 +119,12 @@ public static class UserSettingKeys
     /// </summary>
     public const string ImpresionReciboCaja = "recaudo.caja.impresion";
 
+    /// <summary>
+    /// 2026-11-29 (pedido del dueño): cómo muestra el balance de prueba los saldos (<c>debito-credito</c> | <c>naturaleza</c>; sin fila =
+    /// débito y crédito separados).
+    /// </summary>
+    public const string BalanceDePruebaPresentacion = "contabilidad.balance-de-prueba.presentacion";
+
     /// <summary>Claves cuyo valor NO depende de la cooperativa.</summary>
     public static readonly IReadOnlySet<string> Globales =
         new HashSet<string>(StringComparer.Ordinal) { Tema, Densidad, Escala, Contraste, EnterAvanza };
@@ -128,7 +134,7 @@ public static class UserSettingKeys
         new HashSet<string>(StringComparer.Ordinal)
         {
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento,
-            TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ImpresionReciboCaja,
+            TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion,
         };
 
     public static bool EsValida(string clave) =>
@@ -151,6 +157,7 @@ public static class UserSettingKeys
             [TamanoTextoEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal) { "pequeno", "normal", "grande" },
             [DecimalesEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
             [ImpresionReciboCaja] = new HashSet<string>(StringComparer.Ordinal) { "preguntar", "tirilla", "carta" },
+            [BalanceDePruebaPresentacion] = new HashSet<string>(StringComparer.Ordinal) { "debito-credito", "naturaleza" },
         };
 }
 
