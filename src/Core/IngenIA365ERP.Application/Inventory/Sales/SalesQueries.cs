@@ -54,7 +54,8 @@ public sealed record SalesDocumentSummaryDto(
     DateOnly? ValidUntil = null,
     int UseCount = 0,
     string? InvoicingState = null,
-    string? CreatedByName = null);
+    string? CreatedByName = null,
+    string? AnnulledByNote = null);
 
 /// <summary>
 /// 2026-11-12: un documento que nació de éste por el ciclo comercial —la venta o el pedido en que se cargó una cotización (<c>FromOrder</c>)—,
@@ -138,7 +139,8 @@ public sealed record SalesLineDto(
     Guid? OriginLinePublicId = null,
     decimal? Pending = null,
     bool PriceEnteredAtSale = false,
-    string? ItemReference = null);
+    string? ItemReference = null,
+    bool MovesStock = false);
 
 /// <summary>Los totales (§18.1, T26). (nuevo)</summary>
 public sealed record SalesTotalsDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal WithholdingTotal, decimal Total, decimal AmountDue);
@@ -229,7 +231,10 @@ public sealed record SalesDocumentDto(
     IReadOnlyList<DocumentoReferidoDto>? Origins = null,
     IReadOnlyList<SalesDocumentUseDto>? Uses = null,
     bool CanVoid = false,
-    decimal? DocumentDiscountRate = null);
+    decimal? DocumentDiscountRate = null,
+    string? Reason = null,
+    bool ReturnsGoods = false,
+    bool IsFullReversal = false);
 
 // ---------------------------------------------------------------------------------------------- consultas --
 
@@ -400,6 +405,18 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
                 : await FacturacionAsync(await db.InventoryDocuments.AsNoTracking().Include(d => d.Lines).Where(d => remisiones.Contains(d.Id)).ToListAsync(ct), ct);
         }
 
+        // 2026-11-30 (pedido del dueño): una venta electrónica no cambia de estado al anularse —la anula su nota crédito total confirmada— y la lista
+        // la seguía mostrando sólo «Confirmada». Ahora dice con qué nota quedó anulada.
+        var confirmadas = filas.Where(d => d.Status == DocumentStatus.Confirmed).Select(d => d.Id).ToList();
+        var anuladaCon = confirmadas.Count == 0
+            ? new Dictionary<int, string>()
+            : (await db.DocumentLinks.AsNoTracking()
+                    .Where(l => !l.IsDeleted && l.Kind == DocumentLinkKind.NoteOf && confirmadas.Contains(l.SourceDocumentId)
+                        && l.TargetDocument!.Status == DocumentStatus.Confirmed && l.TargetDocument.IsFullReversal)
+                    .Select(l => new { l.SourceDocumentId, NotaId = l.TargetDocument!.Id, l.TargetDocument.Prefix, l.TargetDocument.Number }).ToListAsync(ct))
+                .GroupBy(x => x.SourceDocumentId)
+                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.NotaId).Select(x => VistaDeDocumentos.NumeroVisible(x.Prefix, x.Number) ?? string.Empty).First());
+
         var items = filas.Select(d => new SalesDocumentSummaryDto(
             d.PublicId, d.Class, tipos.GetValueOrDefault(d.DocumentTypeId) ?? string.Empty, d.Prefix, d.Number, d.Status, d.OperationDate,
             d.PointOfSaleId is int p ? puntos.GetValueOrDefault(p) : null,
@@ -413,7 +430,8 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
             d.Status == DocumentStatus.Confirmed && d.PointOfSaleId is not null && !entregados.Contains(d.Id),
             pagos[d.Id].Any(x => x.PendingValidation),
             d.CounterpartyPersonId is int cp && personas.TryGetValue(cp, out var persona) ? persona.PublicId : null,
-            d.ValidUntil, usos.GetValueOrDefault(d.Id), facturacion.GetValueOrDefault(d.Id), creadores.GetValueOrDefault(d.CreatedByUserId))).ToList();
+            d.ValidUntil, usos.GetValueOrDefault(d.Id), facturacion.GetValueOrDefault(d.Id), creadores.GetValueOrDefault(d.CreatedByUserId),
+            anuladaCon.GetValueOrDefault(d.Id))).ToList();
         return Result.Success(new PagedResult<SalesDocumentSummaryDto>(items, pagina, tamano, total));
     }
 
@@ -510,7 +528,9 @@ public sealed class GetSalesDocumentQueryHandler(IApplicationDbContext db, Vista
             d.ValidUntil, d.CorrectionConceptCode, await OrigenesAsync(d, ct), await UsosAsync(d, ct),
             // 2026-11-12: «Anular» lo decide la regla de la clase (un fiscal electrónico se corrige con su nota), no la pantalla.
             d.Status == DocumentStatus.Confirmed && ClasesDeDocumento.SeAnulaConAnulacion(d.Class),
-            TasaDelDescuentoAlTotal(lineas)));
+            TasaDelDescuentoAlTotal(lineas),
+            // 2026-11-30: la nota en borrador vuelve a la pantalla con lo que ya tenía (motivo, anulación total y devolución): antes se perdía.
+            d.Reason, d.ReturnsGoods, d.IsFullReversal));
     }
 
     /// <summary>
@@ -554,7 +574,11 @@ public sealed class GetSalesDocumentQueryHandler(IApplicationDbContext db, Vista
         var productoIds = vivas.Select(l => l.ProductId).Distinct().ToList();
         var productos = await db.Products.AsNoTracking().Where(p => productoIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => new ReferenciaDto(p.PublicId, p.Code, p.Name), ct);
         // 2026-11-17: la pantalla relee el precio de una línea de precio digitado en la venta desde su precio de lista (no hay descuento).
-        var dePrecioLibre = (await db.Products.AsNoTracking().Where(p => productoIds.Contains(p.Id) && p.PriceEnteredAtSale).Select(p => p.Id).ToListAsync(ct)).ToHashSet();
+        // 2026-11-30: y sabe qué líneas mueven existencias (todo menos los servicios), para avisar al anular sin devolución.
+        var marcas = await db.Products.AsNoTracking().Where(p => productoIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.PriceEnteredAtSale, p.Kind }).ToListAsync(ct);
+        var dePrecioLibre = marcas.Where(p => p.PriceEnteredAtSale).Select(p => p.Id).ToHashSet();
+        var mueveExistencias = marcas.Where(p => p.Kind != ProductKind.Service).Select(p => p.Id).ToHashSet();
         var unidadIds = vivas.Select(l => l.UnitId).Distinct().ToList();
         var unidades = await db.UnitsOfMeasure.AsNoTracking().Where(u => unidadIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => new UnidadDto(u.PublicId, u.Code), ct);
         var listaIds = vivas.Select(l => l.PriceListId).OfType<int>().Distinct().ToList();
@@ -599,7 +623,7 @@ public sealed class GetSalesDocumentQueryHandler(IApplicationDbContext db, Vista
                 deLinea, l.NetAmount, l.NetAmount + deLinea.Where(t => t.Treatment == TaxTreatment.Generated).Sum(t => t.Amount), bajo,
                 origenDeLinea.TryGetValue(l.Id, out var origen) ? origen : null,
                 pendiente?.TryGetValue(l.Id, out var queda) == true ? queda : null,
-                dePrecioLibre.Contains(l.ProductId), l.ItemReference);
+                dePrecioLibre.Contains(l.ProductId), l.ItemReference, mueveExistencias.Contains(l.ProductId));
         }).ToList();
     }
 

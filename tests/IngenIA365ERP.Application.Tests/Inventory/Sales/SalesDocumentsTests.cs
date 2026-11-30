@@ -141,6 +141,31 @@ public class SalesDocumentsTests
     }
 
     [Fact]
+    public async Task El_borrador_de_la_nota_trae_lo_que_tenia_y_la_venta_anulada_lo_dice_en_la_lista()
+    {
+        // 2026-11-30 (COOFLOPAL): la nota que «Anular» no pudo confirmar en un paso se abría en blanco y al volver a guardarla se perdía la
+        // devolución; y la venta anulada con su nota seguía en la lista sólo como «Confirmada».
+        var v = await VentasDePrueba.CrearAsync();
+        var venta = await v.VentaConfirmadaAsync(lineas: [v.Linea(v.P1, 2m)]);
+        var nota = await v.NotaAsync(new CreditNoteDraftInput(venta.PublicId, "Anula la venta", true, true, [], []));
+        nota.IsSuccess.Should().BeTrue(nota.IsFailure ? nota.Error.Message : string.Empty);
+
+        var borrador = await new GetSalesDocumentQueryHandler(v.Db, v.K.Vista(), v.K.Alcance).Handle(new GetSalesDocumentQuery(nota.Value.PublicId), default);
+
+        (borrador.Value.Reason, borrador.Value.IsFullReversal, borrador.Value.ReturnsGoods).Should().Be(("Anula la venta", true, true));
+        borrador.Value.Lines.Should().OnlyContain(l => l.MovesStock, "el producto es inventariable: anularlo sin devolución pide confirmarlo");
+
+        var listar = new ListSalesDocumentsQueryHandler(v.Db, v.K.Alcance);
+        (await listar.Handle(new ListSalesDocumentsQuery(), default)).Value.Items.Single(d => d.DocumentPublicId == venta.PublicId)
+            .AnnulledByNote.Should().BeNull("la nota en borrador todavía no anula nada");
+
+        (await v.ConfirmarAsync(nota.Value.PublicId)).IsSuccess.Should().BeTrue();
+        var confirmada = v.Documento(nota.Value.PublicId);
+        (await listar.Handle(new ListSalesDocumentsQuery(), default)).Value.Items.Single(d => d.DocumentPublicId == venta.PublicId)
+            .AnnulledByNote.Should().Be($"{confirmada.Prefix}{confirmada.Number}");
+    }
+
+    [Fact]
     public async Task Acreditar_mas_de_lo_que_queda_es_ExceedsRemaining_con_data_lines()
     {
         var v = await VentasDePrueba.CrearAsync();

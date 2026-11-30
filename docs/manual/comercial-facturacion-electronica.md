@@ -170,6 +170,16 @@ En el detalle de la venta (Ventas → Documentos de venta):
 
 - «Anular» sobre un documento electrónico emite, en una sola confirmación, la **nota crédito total** (o la nota de ajuste
   del documento equivalente POS) con la devolución. No se anula con un documento contrario como el resto.
+- Si hay pagos que reintegrar, la nota no se confirma en un paso: queda en borrador y se abre para registrar los
+  reintegros. Desde el 2026-11-30 la nota abre con lo que ya tenía: motivo, concepto, «Anula toda la venta», «Con
+  devolución de mercancía» y la bodega. Antes abría en blanco y al volver a guardarla se podía perder la devolución.
+- Confirmar una anulación total **sin** devolución sobre una venta con mercancía pide confirmarlo: lo vendido sigue por
+  fuera del inventario. Sirve cuando la mercancía no volvió. Una vez confirmada así, ya no admite otra nota con devolución,
+  porque el saldo de la venta quedó en cero, y la mercancía sólo vuelve con un ajuste de entrada.
+- La venta electrónica anulada **no cambia de estado** —sigue «Confirmada» ante la DIAN, con su nota—. La lista de
+  documentos de venta la marca «Anulada con NC…» en la columna Estado.
+- «Por entregar», junto al número, no es mercancía: indica que el documento electrónico validado todavía no consta como
+  entregado al cliente (por correo, por el proveedor o en la caja). La marca desaparece cuando se registra la entrega.
 - Sobre un **documento equivalente POS** ya expedido, «Pedir factura» emite la nota de ajuste del documento equivalente
   y la factura a nombre del comprador en una sola operación. Se usa cuando el comprador pide la factura después de pagar
   en caja. En el POS, con F4 y «el comprador pide factura», la venta sale como factura desde el principio.
