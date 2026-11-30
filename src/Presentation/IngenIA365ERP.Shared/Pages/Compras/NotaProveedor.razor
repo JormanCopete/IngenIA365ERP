@@ -19,6 +19,7 @@
         <h3>@Titulo</h3>
         <div class="toolbar">
             <a class="e-btn e-outline" href="/compras/notas-proveedor">Volver a la lista</a>
+            <ImprimirDocumentoDeCompra Documento="@_doc?.Document.PublicId" />
             @if (Puede("Void"))
             {
                 <PermissionGate Required="Inventory.Purchases.Void">

@@ -233,6 +233,10 @@
                 <div class="aviso aviso-alerta"><ul>@foreach (var a in r.Warnings) { <li>@a.Message</li> }</ul></div>
             }
             <ImpuestosDeCompra Renglones="@r.TaxLines" Totales="@r.Totals" />
+            <div class="toolbar">
+                <span class="texto-tenue">Recepción:</span> <ImprimirDocumentoDeCompra Documento="@r.Receipt.PublicId" />
+                <span class="texto-tenue">Factura:</span> <ImprimirDocumentoDeCompra Documento="@r.SupplierInvoice.PublicId" />
+            </div>
             <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@NuevaCompra">Otra compra</SfButton></div>
         }
     </IndicadorDeCarga>
