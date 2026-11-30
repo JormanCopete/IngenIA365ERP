@@ -33,6 +33,25 @@ El cupo que sirve para comprar en el almacén es el **rotativo** de la persona (
 el **origen comercial** y el tipo de comprador (asociado o cliente). El disponible es el de siempre: cupo − saldos vivos como deudor y
 codeudor − reservas vigentes − solicitudes aprobadas sin desembolsar.
 
+Desde el 2026-11-30 la consulta mide el cupo **con la línea de la venta**, igual que la reserva: aplica el cupo de esa línea, el rotativo
+de esa línea, el rotativo sin línea o el consolidado, en ese orden. Hasta ese día la consulta no miraba la línea y un rotativo ligado a una
+línea no le servía al cliente.
+
+Un **asociado** compra a crédito aunque no tenga cupo. Un **cliente** (no asociado) necesita un cupo; si no lo tiene, sale «sin relación»
+(`NoRelationship`) y no se le vende a crédito. Para no otorgarlo a mano a cada cliente nuevo hay dos parámetros de Cartera (Cartera →
+Configuración → Parámetros):
+
+| Parámetro | De fábrica | Qué hace |
+|---|---|---|
+| `Cupo.ClientesConCupoPorDefecto` | No | «Sí»: el cliente sin cupo otorgado compra con el cupo por defecto. |
+| `Cupo.MontoPorDefectoDeClientes` | 0 | El monto, en pesos, del cupo por defecto; con 0 no hay. |
+
+El cupo por defecto **no se guarda**: se calcula en cada venta como un consolidado (el monto menos lo que la persona ya debe como deudora y
+codeudora, sus reservas y sus aprobadas sin desembolsar), y ningún crédito ni reserva lo toma. Un cupo otorgado a la persona manda sobre el
+de defecto, así que a un cliente se le puede dar más (o menos) en `/cartera/cupos`. La mora, los bloqueos, las listas y la autorización de
+datos se siguen revisando. Lo usan la consulta, la reserva y la evaluación de la venta al nacer la obligación, todas por
+`DisponibleDeCupo.ParaVentaAsync`.
+
 Al elegir un medio de crédito, Comercial pregunta a Cartera (con el plazo de `Cartera.ConsultaSegundos`) y recibe:
 
 - el **estado** (`Active`, `InArrears` con los días de mora, `Blocked` con el motivo en español, `NoRelationship`) y si **admite la venta**

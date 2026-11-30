@@ -98,11 +98,17 @@ public sealed class EvaluacionDeVentaACredito(
                 ? new VerificacionDeVenta(Cupo, false, ErroresDeOriginacion.CodigoCupoInsuficiente, "El cliente no tiene cupo otorgado para comprar a crédito.")
                 : new VerificacionDeVenta(Cupo, true, Evidence: new { limit = (decimal?)null }));
         else
+        {
+            // 2026-11-30: el cupo por defecto de los clientes no está guardado; la evidencia lo dice en vez de nombrar un cupo que no existe.
+            object evidencia = cupo.PorDefecto
+                ? new { defaultLimit = true, limit = cupo.Limite, available = cupo.Disponible }
+                : new { creditLimit = cupo.Cupo.PublicId, limit = cupo.Limite, available = cupo.Disponible };
             v.Add(valor <= cupo.Disponible
-                ? new VerificacionDeVenta(Cupo, true, Evidence: new { creditLimit = cupo.Cupo.PublicId, limit = cupo.Limite, available = cupo.Disponible })
+                ? new VerificacionDeVenta(Cupo, true, Evidence: evidencia)
                 : new VerificacionDeVenta(Cupo, false, ErroresDeOriginacion.CodigoCupoInsuficiente,
                     $"La venta ({ErroresDeOriginacion.Pesos(valor)}) supera el cupo disponible a su fecha ({ErroresDeOriginacion.Pesos(cupo.Disponible)}).",
-                    new { creditLimit = cupo.Cupo.PublicId, limit = cupo.Limite, available = cupo.Disponible }));
+                    evidencia));
+        }
 
         var medida = await concentracion.MedirAsync(persona.Id, valor, false, fecha, null, ct);
         if (medida.IsFailure)
