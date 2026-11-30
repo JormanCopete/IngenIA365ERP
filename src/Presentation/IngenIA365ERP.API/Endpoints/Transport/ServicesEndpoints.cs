@@ -30,7 +30,7 @@ public sealed class ServicesEndpoints : ICarterModule
         p.MapGet("/", async (ISender x, CancellationToken ct) => await x.Send(new ListBillingPoliciesQuery(), ct))
             .WithName("Transport_BillingPolicies_List").RequirePermission(new AlgunPermiso(TransportPermissions.ServiceSetupManage, TransportPermissions.BillingView));
         p.MapPost("/", async (PoliticaRequest b, ISender x, CancellationToken ct) =>
-                await x.Send(new SetBillingPolicyCommand(b.ValidFrom, b.Proration, b.SalesDocumentTypeCode ?? "", b.WarehouseCode, b.SalesPointCode, b.DueDay), ct))
+                await x.Send(new SetBillingPolicyCommand(b.ValidFrom, b.Proration, b.SalesDocumentTypeCode ?? "", b.WarehouseCode, b.SalesPointCode, b.DueDay, b.DueInDays), ct))
             .WithName("Transport_BillingPolicies_Set").RequirePermission(TransportPermissions.ServiceSetupManage);
 
         var v = TransportGroup.Grupo(app, "/vehicles/{vehicleId:guid}/subscriptions", "Transporte Servicios");
@@ -56,7 +56,7 @@ public sealed class ServicesEndpoints : ICarterModule
             (modo, archivo, motivo, existentes, clave) => new ImportSubscriptionsCommand(modo, archivo, motivo, existentes) { OperationKey = clave });
     }
 
-    public sealed record PoliticaRequest(DateOnly ValidFrom, ProrationPolicy Proration, string? SalesDocumentTypeCode, string? WarehouseCode, string? SalesPointCode, short DueDay);
+    public sealed record PoliticaRequest(DateOnly ValidFrom, ProrationPolicy Proration, string? SalesDocumentTypeCode, string? WarehouseCode, string? SalesPointCode, short DueDay, short? DueInDays = null);
 
     public sealed record SuscripcionRequest(Guid? ServicePublicId, DateOnly From, DateOnly? To, decimal? Price, string? Reason);
 
