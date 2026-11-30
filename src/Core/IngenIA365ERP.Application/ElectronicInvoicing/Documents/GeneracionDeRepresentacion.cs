@@ -57,10 +57,11 @@ public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, Guardad
                     break;
             }
         }
-        return (await RenderizarAsync(documento, version, ct), null);
+        return (await GuardarLaDelErpAsync(documento, version, ct), null);
     }
 
-    private async Task<byte[]?> RenderizarAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct)
+    /// <summary>Renderiza la del ERP con <see cref="RenderizarAsync"/> y la guarda como la representación de la versión.</summary>
+    private async Task<byte[]?> GuardarLaDelErpAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct)
     {
         if (renderer is null)
         {
