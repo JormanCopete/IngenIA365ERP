@@ -88,6 +88,19 @@ public static class TextosDeFacturacionElectronica
         [2] = "Channel",
     };
 
+    /// <summary><c>GraphicRepresentationBy</c> (feature 028): de dónde sale el PDF que se muestra y se adjunta al correo.</summary>
+    public static IReadOnlyDictionary<int, string> OrigenesDeRepresentacion { get; } = new Dictionary<int, string>
+    {
+        [1] = "La del ERP",
+        [2] = "La del proveedor (si no la entrega, la del ERP)",
+    };
+
+    public static IReadOnlyDictionary<int, string> NombresDeOrigenDeRepresentacion { get; } = new Dictionary<int, string>
+    {
+        [1] = "Erp",
+        [2] = "Channel",
+    };
+
     /// <summary><c>VeredictoFiscal</c> de la preparación.</summary>
     public static IReadOnlyDictionary<int, string> Veredictos { get; } = new Dictionary<int, string>
     {
@@ -241,6 +254,7 @@ public static class TextosDeFacturacionElectronica
     public static string Modo(int valor) => Texto(Modos, valor);
     public static string Ambiente(int valor) => Texto(Ambientes, valor);
     public static string EntregaDeCorreo(int valor) => Texto(EntregasDeCorreo, valor);
+    public static string OrigenDeRepresentacion(int valor) => Texto(OrigenesDeRepresentacion, valor);
     public static string Veredicto(int valor) => Texto(Veredictos, valor);
     public static string TipoDeDocumento(int valor) => Texto(TiposDeDocumento, valor);
     public static string Estado(int valor) => Texto(Estados, valor);

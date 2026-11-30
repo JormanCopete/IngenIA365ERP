@@ -61,6 +61,12 @@ public class ElectronicEmissionSetting : AuditableEntity
     /// <summary><c>Channel</c> sólo si <c>CapacidadesDelCanal</c> lo ofrece.</summary>
     public EmailDeliveryBy EmailDeliveryBy { get; set; } = EmailDeliveryBy.Erp;
 
+    /// <summary>
+    /// La representación gráfica que se guarda, se muestra y se adjunta: la del ERP o la del proveedor (<c>Channel</c>, sólo si
+    /// <c>CapacidadesDelCanal.DevuelvePdf</c>). Sin la del proveedor, la del ERP. (nuevo, 028)
+    /// </summary>
+    public GraphicRepresentationBy GraphicRepresentationBy { get; set; } = GraphicRepresentationBy.Erp;
+
     /// <summary>NIT del emisor (máx. 15), propuesto desde <c>COR_Companies</c> y confirmado aquí.</summary>
     public string IssuerTaxId { get; set; } = string.Empty;
 

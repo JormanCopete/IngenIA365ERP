@@ -16,7 +16,10 @@ namespace IngenIA365ERP.Application.ElectronicInvoicing.Channels;
 /// <param name="ContingenciaDelFacturador">Transmite tipo 03 referido al número de papel.</param>
 /// <param name="InformaContingenciaDian">Distingue «DIAN no disponible» de un error.</param>
 /// <param name="EsAsincrono">La respuesta definitiva puede llegar por consulta.</param>
-/// <param name="DevuelvePdf">Devuelve su propia representación (el ERP no la guarda: la representación es la del ERP).</param>
+/// <param name="DevuelvePdf">
+/// Devuelve su propia representación. Por defecto la representación es la del ERP; con <c>GraphicRepresentationBy = Channel</c> el ERP guarda
+/// la del proveedor (<see cref="TipoDeArtefacto.RepresentacionGrafica"/>) y, si no la hay, la suya.
+/// </param>
 /// <param name="PuedeEnviarCorreo">Puede entregar el documento por correo (<c>EmailDeliveryBy = Channel</c>).</param>
 /// <param name="ConsultaRangos">Ofrece GetNumberingRange.</param>
 /// <param name="ConsultaAdquirente">Ofrece GetAcquirer (Res. 202/2025).</param>
@@ -95,6 +98,9 @@ public enum TipoDeArtefacto
     XmlFirmado = 1,
     ApplicationResponse = 2,
     AttachedDocument = 3,
+
+    /// <summary>El PDF del proveedor (sólo si <see cref="CapacidadesDelCanal.DevuelvePdf"/>). (nuevo, 028)</summary>
+    RepresentacionGrafica = 4,
 }
 
 /// <summary>Un artefacto devuelto por el canal. Se guarda como adjunto del módulo que no se borra (§12).</summary>

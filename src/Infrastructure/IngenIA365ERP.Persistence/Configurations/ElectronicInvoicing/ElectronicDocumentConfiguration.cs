@@ -51,6 +51,7 @@ public class ElectronicDocumentConfiguration : IEntityTypeConfiguration<Electron
         builder.Property(e => e.ValidatedAt);
         builder.Property(e => e.DeliveredAt);
         builder.Property(e => e.EmailDeliveryBy).HasConversion<int>().IsRequired();
+        builder.Property(e => e.GraphicRepresentationBy).HasConversion<int>().IsRequired();
         builder.Property(e => e.EmailSentAt);
         builder.Property(e => e.RejectedBy).HasConversion<int?>();
         builder.Property(e => e.RejectionReason).HasMaxLength(500);

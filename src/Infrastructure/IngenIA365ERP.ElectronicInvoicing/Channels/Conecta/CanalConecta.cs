@@ -341,6 +341,7 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
         {
             TipoDeArtefacto.XmlFirmado => ("xml", "xml"),
             TipoDeArtefacto.ApplicationResponse => ("dian-response", "respuesta-dian"),
+            TipoDeArtefacto.RepresentacionGrafica => ("pdf", "representacion"),
             _ => ("attached", "attached"),
         };
         var (respuesta, sinToken) = await EnviarAsync(sesion, emision: false,
@@ -348,9 +349,18 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
         if (sinToken is not null) return null;
         using (respuesta)
         {
-            if (!respuesta!.IsSuccessStatusCode) return null;
+            if (!respuesta!.IsSuccessStatusCode)
+            {
+                // El PDF del proveedor no es obligatorio: 404 es «no lo entregó» y el ERP usa el suyo. Cualquier otra falla es pasajera y se
+                // reintenta, para no quedarse con el del ERP por un error de red (feature 028, pedido del dueño del 2026-11-30).
+                if (tipo == TipoDeArtefacto.RepresentacionGrafica && respuesta.StatusCode != HttpStatusCode.NotFound)
+                    throw new HttpRequestException($"Conecta respondió {(int)respuesta.StatusCode} al pedir el PDF.", null, respuesta.StatusCode);
+                return null;
+            }
             var bytes = await respuesta.Content.ReadAsByteArrayAsync(ct);
             if (bytes.Length == 0) return null;
+            if (tipo == TipoDeArtefacto.RepresentacionGrafica)
+                return new ArtefactoDelCanal(tipo, $"{d.DocumentNumber}-{sufijo}.pdf", "application/pdf", bytes);
             var tipoDeContenido = respuesta.Content.Headers.ContentType?.MediaType ?? "application/xml";
             var extension = tipoDeContenido.Contains("zip", StringComparison.OrdinalIgnoreCase) ? "zip" : "xml";
             return new ArtefactoDelCanal(tipo, $"{d.DocumentNumber}-{sufijo}.{extension}", tipoDeContenido, bytes);

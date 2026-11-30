@@ -125,7 +125,8 @@ public sealed class SeguimientoDelDocumento(
             byte[]? pdf = null;
             if (representacion is not null && version.GraphicPdfAttachmentPublicId is null)
             {
-                pdf = await representacion.GenerarAsync(documento, version, ct);
+                (pdf, var pendiente) = await representacion.IntentarAsync(documento, version, ct);
+                if (pendiente is not null) return pendiente;
                 if (version.GraphicPdfAttachmentPublicId is null && pdf is not null)
                     return "Representación gráfica: el almacén de adjuntos no la guardó.";
             }
