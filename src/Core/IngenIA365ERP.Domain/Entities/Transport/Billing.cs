@@ -83,6 +83,12 @@ public class BillingPolicy : AuditableEntity
     /// <summary>Día del mes en que vence la cuota (1..28); 0 = el último día del mes.</summary>
     public short DueDay { get; set; }
 
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): días desde la fecha de la factura hasta el vencimiento de la cuota (1..360). Si viene, manda sobre
+    /// <see cref="DueDay"/>: así se factura cualquier día del mes y la cuota siempre vence después de la factura.
+    /// </summary>
+    public short? DueInDays { get; set; }
+
     public bool VigenteEn(DateOnly fecha) => ValidFrom <= fecha && (ValidTo is null || ValidTo >= fecha);
 }
 

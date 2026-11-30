@@ -148,8 +148,7 @@ public sealed class FacturadorDeVehiculo(
             });
         }
 
-        var vence = politica.DueDay is >= 1 and <= 28 ? new DateOnly(periodo.Anio, periodo.Mes, politica.DueDay) : periodo.Fin;
-        if (vence < fecha) vence = fecha;
+        var vence = Vencimiento(politica, periodo, fecha);
         var borrador = new SaveInventoryDraftRequest(tipo.Value, fecha, bodega, null, null, dueño.PublicId, referencia, null, null,
             Recortar($"Servicios de {periodo.Texto()} · vehículo {v.Plate} (N.º {v.InternalNumber})", 1000), null, null, null, lineas,
             Sales: new DatosDeVentaDelBorrador(null, vence, null, []));
@@ -258,6 +257,26 @@ public sealed class FacturadorDeVehiculo(
 
     /// <summary>Lo que pasa cuando un cargo queda pagado al facturar (la emisión al conector, fase de envíos). Sin guardar.</summary>
     private Task AlPagarAsync(ServiceCharge cargo, CancellationToken ct) => notificador?.AlPagarAsync(cargo, ct) ?? Task.CompletedTask;
+
+    /// <summary>
+    /// El vencimiento de la cuota (2026-11-30, pedido del dueño: se factura en lote cualquier día). Con <see cref="BillingPolicy.DueInDays"/>, la
+    /// fecha de la factura más esos días. Si no, el día de la política en el mes del período (0 = el último); y si ese día ya llegó, el mismo día
+    /// del mes siguiente. Antes quedaba en la fecha de la factura: plazo 0 y Comercial rechazaba el crédito («fuera de lo que admite el medio»).
+    /// </summary>
+    public static DateOnly Vencimiento(BillingPolicy politica, PeriodoDeServicio periodo, DateOnly fecha)
+    {
+        ArgumentNullException.ThrowIfNull(politica);
+        if (politica.DueInDays is > 0 and var dias) return fecha.AddDays(dias);
+        var vence = politica.DueDay is >= 1 and <= 28 ? new DateOnly(periodo.Anio, periodo.Mes, politica.DueDay) : periodo.Fin;
+        while (vence <= fecha)
+        {
+            var siguiente = vence.AddMonths(1);
+            vence = politica.DueDay is >= 1 and <= 28
+                ? new DateOnly(siguiente.Year, siguiente.Month, politica.DueDay)
+                : new DateOnly(siguiente.Year, siguiente.Month, DateTime.DaysInMonth(siguiente.Year, siguiente.Month));
+        }
+        return vence;
+    }
 
     private static FacturaDeVehiculo Omision(Error e) => FacturaDeVehiculo.Omitido(e.Code, e.Message);
 
