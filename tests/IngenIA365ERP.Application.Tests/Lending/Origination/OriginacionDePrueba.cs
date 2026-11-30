@@ -303,7 +303,7 @@ internal sealed class OriginacionDePrueba : IDisposable
     public Application.Lending.Attributions.AtribucionDelDecisor Atribucion() => new(Db, G.Permisos);
     public GuardiaDeCanalesExternos Guardia() => new(Options.Create(Opciones));
     public Application.Lending.Origination.CreditLimits.BloqueosDelDeudor BloqueosReales() => new(Db);
-    public Application.Lending.Origination.CreditLimits.DisponibleDeCupo Disponible() => new(Db, new VersionVigenteDeLinea(Db));
+    public Application.Lending.Origination.CreditLimits.DisponibleDeCupo Disponible() => new(Db, new VersionVigenteDeLinea(Db), G.Parametros());
     public Application.Lending.Origination.CreditLimits.EnrutamientoDeCupo EnrutamientoDeCupo() =>
         new(Db, new MatrizVigenteDeAtribuciones(Db), Exposicion(), new VinculadosVigentes(Db), new VersionVigenteDeLinea(Db), G.Reloj);
     public DecisionSobreSolicitud DecisionDeSolicitud() =>

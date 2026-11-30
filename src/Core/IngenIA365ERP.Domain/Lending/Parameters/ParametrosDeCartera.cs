@@ -316,6 +316,15 @@ public static class ParametrosDeCartera
     /// <see cref="BloqueosDiasDeMoraParaBloquear"/> manda sobre cualquiera de los tres. (nuevo)
     /// </summary>
     public const string CupoPoliticaDeMoraParaVender = "Cupo.PoliticaDeMoraParaVender";
+
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño, COOFLOPAL): un cliente que no es asociado y no tiene cupo otorgado compra a crédito con el cupo por defecto
+    /// (<see cref="CupoMontoPorDefectoDeClientes"/>) en vez de quedar «sin relación». De fábrica «No»: sin cupo no se le vende a crédito. (nuevo)
+    /// </summary>
+    public const string CupoClientesConCupoPorDefecto = "Cupo.ClientesConCupoPorDefecto";
+
+    /// <summary>2026-11-30: el monto, en pesos, del cupo por defecto de los clientes; con 0 no hay cupo por defecto aunque esté encendido. (nuevo)</summary>
+    public const string CupoMontoPorDefectoDeClientes = "Cupo.MontoPorDefectoDeClientes";
     public const string BloqueosDiasDeMoraParaBloquear = "Bloqueos.DiasDeMoraParaBloquear";
     public const string SegregacionIncompatibilidades = "Segregacion.Incompatibilidades";
 
@@ -1001,6 +1010,16 @@ public static class ParametrosDeCartera
             + "cobra confirma que vio la mora y «Aprobacion» vende con la aprobación de un supervisor presente. El bloqueo automático por días de mora "
             + "manda sobre los tres.",
             ["Bloquear", "Advertir", "Aprobacion"], "Bloquear", K1, General, Linea) with { PendienteDeValidar = PendienteContadora },
+        // 2026-11-30 (pedido del dueño, COOFLOPAL): el cupo por defecto de los clientes, para no otorgarlo a mano a cada cliente nuevo.
+        SiNo(Modulo, CupoClientesConCupoPorDefecto,
+            "Un cliente que no es asociado y no tiene cupo otorgado compra a crédito con el cupo por defecto: el monto de «Cupo.MontoPorDefectoDeClientes» "
+            + "menos lo que ya debe. Un cupo otorgado a la persona manda sobre el de defecto. Con «No», al cliente sin cupo no se le vende a crédito. "
+            + "La mora, los bloqueos y la autorización de datos se siguen revisando.",
+            false, K1, General),
+        NumeroDecimal(Modulo, CupoMontoPorDefectoDeClientes,
+            "Monto, en pesos, del cupo por defecto de los clientes sin cupo otorgado. Sólo rige si «Cupo.ClientesConCupoPorDefecto» está en «Sí»; "
+            + "con 0 no hay cupo por defecto.",
+            "0", K1, General) with { Minimo = 0m },
         Entero(Modulo, BloqueosDiasDeMoraParaBloquear, "Días de mora desde los que se bloquea al deudor.", "30", K1, General)
             with { Minimo = 1m, PendienteDeValidar = PendienteContadora },
         Texto(SegregacionIncompatibilidades,
