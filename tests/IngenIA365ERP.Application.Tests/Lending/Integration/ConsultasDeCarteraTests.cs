@@ -161,6 +161,52 @@ public sealed class ConsultasDeCarteraTests : IAsyncLifetime
             "sin línea en la consulta sólo aplican el rotativo general y el consolidado");
     }
 
+    // ------------------------------------------------------------------------------------- cupo por defecto de clientes --
+    // 2026-11-30 (pedido del dueño, COOFLOPAL): Cupo.ClientesConCupoPorDefecto y Cupo.MontoPorDefectoDeClientes.
+
+    [Fact]
+    public async Task Con_el_cupo_por_defecto_encendido_un_cliente_sin_cupo_compra_hasta_el_monto_menos_lo_que_debe()
+    {
+        await ParametroAsync(ParametrosDeCartera.CupoClientesConCupoPorDefecto, "true");
+        await ParametroAsync(ParametrosDeCartera.CupoMontoPorDefectoDeClientes, "1000000");
+        _v.O.Credito(_v.O.Carla, 300_000m, "CR-CARLA");
+
+        var e = await ConsultarConLineaAsync(_v.O.Carla, "CONLIB");
+
+        (e.Status, e.AllowsSale, e.TotalQuota, e.AvailableQuota).Should().Be((EstadosCrediticios.Active, true, 1_000_000m, 700_000m),
+            "el cupo por defecto se mide como un consolidado: el monto menos lo que la persona ya debe");
+
+        var cupo = await _v.O.Disponible().ParaVentaAsync(_v.O.Carla.Id, null, VentasACreditoDePrueba.Hoy, default);
+        (cupo!.PorDefecto, cupo.Cupo.Id).Should().Be((true, 0), "no se guarda: la reserva y el nacimiento no lo enlazan (sólo toman un Id > 0)");
+    }
+
+    [Fact]
+    public async Task El_cupo_por_defecto_no_rige_apagado()
+    {
+        await ParametroAsync(ParametrosDeCartera.CupoMontoPorDefectoDeClientes, "1000000");
+
+        (await ConsultarConLineaAsync(_v.O.Carla, "CONLIB")).Status.Should().Be(EstadosCrediticios.NoRelationship, "de fábrica está apagado");
+    }
+
+    [Fact]
+    public async Task El_cupo_por_defecto_no_rige_con_monto_cero()
+    {
+        await ParametroAsync(ParametrosDeCartera.CupoClientesConCupoPorDefecto, "true");
+
+        (await ConsultarConLineaAsync(_v.O.Carla, "CONLIB")).Status.Should().Be(EstadosCrediticios.NoRelationship, "el monto de fábrica es 0");
+    }
+
+    [Fact]
+    public async Task Un_cupo_otorgado_manda_sobre_el_de_defecto_y_el_asociado_no_lo_toma()
+    {
+        await ParametroAsync(ParametrosDeCartera.CupoClientesConCupoPorDefecto, "true");
+        await ParametroAsync(ParametrosDeCartera.CupoMontoPorDefectoDeClientes, "1000000");
+        _v.Rotativo(_v.O.Carla, 250_000m);
+
+        (await ConsultarConLineaAsync(_v.O.Carla, "CONLIB")).TotalQuota.Should().Be(250_000m, "el cupo otorgado a la persona manda");
+        (await ConsultarAsync()).AvailableQuota.Should().BeNull("Ana es asociada: el cupo por defecto es de los clientes y ella no lo necesita");
+    }
+
     private Task<EstadoCrediticioDto> ConsultarConLineaAsync(Domain.Entities.Core.Person persona, string? linea) =>
         _v.Consultas().EstadoCrediticioAsync(new ConsultaCrediticia(persona.PublicId, PaymentMeansClass.CustomerCredit, 300_000m, VentasACreditoDePrueba.Hoy,
             "MOSTRADOR") { CreditLineCode = linea }, default);

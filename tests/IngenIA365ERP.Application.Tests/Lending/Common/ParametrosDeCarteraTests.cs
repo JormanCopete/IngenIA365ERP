@@ -82,6 +82,9 @@ public class ParametrosDeCarteraTests
         { "Cupo.MoraMaximaParaVender", "0", [N, L], EntregaDeCartera.K1 },
         // Decisión del dueño del 2026-11-12: la política de la mora para vender, por empresa y por línea.
         { "Cupo.PoliticaDeMoraParaVender", "Bloquear", [N, L], EntregaDeCartera.K1 },
+        // 2026-11-30 (pedido del dueño, COOFLOPAL): el cupo por defecto de los clientes sin cupo otorgado.
+        { "Cupo.ClientesConCupoPorDefecto", "false", [N], EntregaDeCartera.K1 },
+        { "Cupo.MontoPorDefectoDeClientes", "0", [N], EntregaDeCartera.K1 },
         { "Bloqueos.DiasDeMoraParaBloquear", "30", [N], EntregaDeCartera.K1 },
         { "Segregacion.Incompatibilidades", "[{\"a\": \"Decidir\", \"b\": \"Desembolsar\", \"activo\": true}, {\"a\": \"Analizar\", \"b\": \"Decidir\", \"activo\": false}, {\"a\": \"Desembolsar\", \"b\": \"AnularOrdenDeGiro\", \"activo\": false}, {\"a\": \"ArmarLoteDeCastigo\", \"b\": \"AplicarCastigo\", \"activo\": false}, {\"a\": \"CargarMigracion\", \"b\": \"AceptarDiferencias\", \"activo\": false}]", [N], EntregaDeCartera.K1 },
         // 2026-11-17 (pedido del dueño, COOFLOPAL): quien radica una solicitud de crédito también la decide; de fábrica, no.
