@@ -24,6 +24,7 @@ public static class TextosDeInformesDeCartera
         LoanOperationKind.PreferenceChange => "Cambio de preferencia",
         LoanOperationKind.CreditBalanceResolution => "Resolución de saldo a favor",
         LoanOperationKind.ProvisionalCollection => "Cobro provisional",
+        LoanOperationKind.AdvanceAtCutoff => "Anticipo de cuotas al corte",
         _ => clase.ToString(),
     };
 
