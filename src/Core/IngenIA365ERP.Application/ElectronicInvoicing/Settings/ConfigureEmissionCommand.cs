@@ -39,7 +39,8 @@ public sealed record ConfigureEmissionCommand(
     string? IssuerEmail = null,
     Guid? ChannelTenantId = null,
     string? ChannelEndpoint = null,
-    string? ConfirmProduction = null)
+    string? ConfirmProduction = null,
+    GraphicRepresentationBy GraphicRepresentationBy = GraphicRepresentationBy.Erp)
     : IRequest<Result<ElectronicEmissionSettingDto>>, IConMotivo, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -52,6 +53,7 @@ public sealed class ConfigureEmissionCommandValidator : ValidadorConMotivo<Confi
         RuleFor(x => x.Mode).IsInEnum();
         RuleFor(x => x.Environment).IsInEnum();
         RuleFor(x => x.EmailDeliveryBy).IsInEnum();
+        RuleFor(x => x.GraphicRepresentationBy).IsInEnum();
         RuleFor(x => x.ChannelCode).NotEmpty().WithMessage("Indique el canal.").MaximumLength(40);
         RuleFor(x => x.SoftwareId).MaximumLength(36);
         RuleFor(x => x.TestSetId).MaximumLength(36);
@@ -87,6 +89,8 @@ public sealed class ConfigureEmissionCommandHandler(
             return Falla(ErroresDeNumeracionYConfiguracion.SimulatedInProduction());
         if (request.EmailDeliveryBy == EmailDeliveryBy.Channel && !capacidades.PuedeEnviarCorreo)
             return Falla(ErroresDeNumeracionYConfiguracion.ChannelCannotSendEmail(canal));
+        if (request.GraphicRepresentationBy == GraphicRepresentationBy.Channel && !capacidades.DevuelvePdf)
+            return Falla(ErroresDeNumeracionYConfiguracion.ChannelHasNoPdf(canal));
 
         // Feature 028 (contracts/canal-conecta.md §9): un canal con parámetros exige su ambiente, su tenant y un extremo de la lista blanca; uno
         // de producción, además, un proceso de producción, el permiso propio y la confirmación escrita.
@@ -143,6 +147,7 @@ public sealed class ConfigureEmissionCommandHandler(
             ChannelTenantId = tenantDelCanal,
             ChannelEndpoint = extremo,
             EmailDeliveryBy = request.EmailDeliveryBy,
+            GraphicRepresentationBy = request.GraphicRepresentationBy,
             IssuerTaxId = Dato(request.IssuerTaxId, anterior?.IssuerTaxId, empresa?.TaxId),
             IssuerCheckDigit = Dato(request.IssuerCheckDigit, anterior?.IssuerCheckDigit, empresa?.TaxIdCheckDigit),
             IssuerBusinessName = Dato(request.IssuerBusinessName, anterior?.IssuerBusinessName, empresa?.Name),

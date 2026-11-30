@@ -176,6 +176,7 @@ public sealed class EmitRadianEventCommandHandler(
             CounterpartyName = Recortar(e.Supplier.Name, 200),
             TotalAmount = 0m,
             EmailDeliveryBy = configuracion.EmailDeliveryBy,
+            GraphicRepresentationBy = configuracion.GraphicRepresentationBy,
             WaitsForDocument = espera is { Status: not (ElectronicDocumentStatus.Validated or ElectronicDocumentStatus.ValidatedWithNotices) } ? espera : null,
             NextAttemptAt = ahora,
         };

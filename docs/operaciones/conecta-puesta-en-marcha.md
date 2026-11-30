@@ -60,6 +60,10 @@ relee en a lo sumo 5 minutos, sin reiniciar.
    - la cooperativa en Conecta (el identificador del paso 1.1);
    - el servicio (`QA` o `PDN`);
    - correo al comprador (por defecto lo envía el ERP; con «el canal» lo envía Conecta: nunca los dos);
+   - **representación gráfica (PDF)**: «la del ERP» (por defecto) o «la del proveedor». Con la del proveedor, el ERP baja
+     el PDF de Factible por Conecta (`GET /v1/documents/{id}/pdf`) al validarse el documento, lo guarda como su
+     representación, lo muestra y lo adjunta al correo. Si el proveedor no lo entrega, lo vuelve a pedir en los
+     siguientes seguimientos (tres) y después usa la del ERP. Queda sellada en cada documento al numerarlo;
    - el motivo.
 3. **Verificar credencial**. El resultado debe decir algo como «Conecta (PDN) · cooperativa … · Habilitation ·
    proveedor factible · prefijos enlazados: SETT». Si falla, el mensaje dice qué: ambiente, NIT distinto, falta algo
@@ -123,7 +127,8 @@ Lista de chequeo, **todas** antes de empezar:
 3. **Prefijo y siguiente número de las notas**: el mismo plano fija el consecutivo de `NC` y del tipo de nota débito con
    el prefijo del proveedor y el siguiente número por encima de su contador en Conecta.
 4. **Nueva vigencia**: canal «IngenIA Conecta – producción», el tenant de producción, servicio `PDN`, correo al
-   comprador y motivo. Se escribe `PRODUCCION`.
+   comprador, representación gráfica y motivo. Se escribe `PRODUCCION`. Si el correo lo envía el ERP, en Conecta el
+   canal debe tener `issuerDeliversToCustomer=true` (Conecta v0.1.7): si no, el comprador recibe dos correos.
 5. **Verificar credencial**: debe decir `Production` y los prefijos enlazados. Con un fallo, se vuelve a la vigencia
    anterior (§6) y se revisa la tabla del §8.
 6. **Factura de 1 peso**: consumidor final, con el servicio de prueba a precio digitado 1. Se comprueba §4.2: estado

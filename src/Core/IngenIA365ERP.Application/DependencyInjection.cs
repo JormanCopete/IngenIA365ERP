@@ -635,6 +635,7 @@ public static class DependencyInjection
         services.AddScoped<ElectronicInvoicing.Documents.GuardadoDeArtefactos>();
         services.AddScoped<ElectronicInvoicing.Contingencies.ContingenciaDeLaDian>();
         services.AddScoped<ElectronicInvoicing.Documents.GeneracionDeRepresentacion>();
+        services.AddScoped<ElectronicInvoicing.Documents.RepresentacionDelProveedor>();
         services.AddScoped<ElectronicInvoicing.Documents.EntregaAlComprador>();
         services.AddScoped<ElectronicInvoicing.Documents.IntentoAnteElCanal>();
         // Feature 023 (research R7, R4): el seguimiento durable (representación, canónico, correo) y los manejadores de los avisos fe.*.

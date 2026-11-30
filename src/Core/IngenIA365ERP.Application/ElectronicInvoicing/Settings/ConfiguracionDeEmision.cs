@@ -30,7 +30,8 @@ public sealed record ElectronicEmissionSettingDto(
     string Reason,
     string? CreatedByName,
     Guid? ChannelTenantId = null,
-    string? ChannelEndpoint = null);
+    string? ChannelEndpoint = null,
+    GraphicRepresentationBy GraphicRepresentationBy = GraphicRepresentationBy.Erp);
 
 /// <summary>Las capacidades de un canal para la pantalla (api.md §24.1, <c>availableChannels[].capabilities</c>). (nuevo)</summary>
 public sealed record CapacidadesDelCanalDto(
@@ -79,7 +80,8 @@ public static class ConfiguracionDeEmision
     public static ElectronicEmissionSettingDto ADto(ElectronicEmissionSetting s) => new(
         s.PublicId, s.Mode, s.ChannelCode, s.Environment, s.SoftwareId, s.TestSetId, s.TestSetAcceptedAt, s.EmailDeliveryBy, s.IsEnabled,
         s.CredentialVerifiedAt, s.IssuerTaxId, s.IssuerCheckDigit, s.IssuerBusinessName, s.IssuerAddress, s.IssuerMunicipalityDaneCode,
-        s.IssuerEmail, s.ValidFrom, s.ValidTo, s.Reason, s.CreatedBy, s.ChannelTenantId, s.ChannelEndpoint);
+        s.IssuerEmail, s.ValidFrom, s.ValidTo, s.Reason, s.CreatedBy, s.ChannelTenantId, s.ChannelEndpoint,
+        s.GraphicRepresentationBy);
 
     public static CanalDisponibleDto Canal(ICanalDeEmisionElectronica canal)
     {

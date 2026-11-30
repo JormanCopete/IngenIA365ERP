@@ -81,6 +81,7 @@
                     <div class="kpi-card"><span class="label">Ambiente</span><span>@Ambiente(v.Environment)</span></div>
                     <div class="kpi-card"><span class="label">Emisión</span><span>@(v.IsEnabled ? "Activa" : "Desactivada")</span></div>
                     <div class="kpi-card"><span class="label">Correo al comprador</span><span>@EntregaDeCorreo(v.EmailDeliveryBy)</span></div>
+                    <div class="kpi-card"><span class="label">Representación gráfica</span><span>@OrigenDeRepresentacion(v.GraphicRepresentationBy)</span></div>
                     <div class="kpi-card"><span class="label">Vigente</span><span>desde @v.ValidFrom.ToString("dd/MM/yyyy")@(v.ValidTo is { } h ? $" hasta {h:dd/MM/yyyy}" : "")</span></div>
                     <div class="kpi-card"><span class="label">Software</span><span>@(v.SoftwareId ?? "—")@(v.TestSetId is { } t ? $" · set {t}" : "")@(v.TestSetAcceptedAt is { } a ? $" · aceptado {a.ToLocalTime():dd/MM/yyyy}" : "")</span></div>
                     <div class="kpi-card"><span class="label">Emisor</span><span>@v.IssuerBusinessName · NIT @v.IssuerTaxId-@v.IssuerCheckDigit · @v.IssuerMunicipalityDaneCode · @v.IssuerEmail</span></div>
@@ -188,6 +189,12 @@
                     <label class="campo">Correo al comprador
                         <select class="e-input" @bind="_f.Correo">@foreach (var (v, t) in EntregasDeCorreo) { <option value="@v">@t</option> }</select>
                     </label>
+                    @if (CanalElegido?.Capabilities.ReturnsPdf == true)
+                    {
+                        <label class="campo">Representación gráfica (PDF)
+                            <select class="e-input" @bind="_f.Representacion">@foreach (var (v, t) in OrigenesDeRepresentacion) { <option value="@v">@t</option> }</select>
+                        </label>
+                    }
                     <label class="campo">Desde * <input type="date" class="e-input" value="@_f.Desde.ToString("yyyy-MM-dd")" @onchange="@(e => _f.Desde = LeerFecha(e.Value) ?? _f.Desde)" /></label>
                     <label class="campo-check"><input type="checkbox" @bind="_f.Activa" /> Emisión activa</label>
                     <label class="campo">NIT del emisor <input class="e-input" @bind="_f.Nit" maxlength="15" /></label>
@@ -232,6 +239,7 @@
         public string? Software { get; set; }
         public string? SetDePruebas { get; set; }
         public int Correo { get; set; } = 1;
+        public int Representacion { get; set; } = 1;
         public bool Activa { get; set; } = true;
         public DateOnly Desde { get; set; } = DateOnly.FromDateTime(DateTime.Today);
         public string? Nit { get; set; }
@@ -316,6 +324,7 @@
         {
             Modo = actual?.Mode ?? 1, Canal = actual?.ChannelCode ?? _config?.AvailableChannels.FirstOrDefault()?.ChannelCode ?? "",
             Ambiente = actual?.Environment ?? 2, Software = actual?.SoftwareId, SetDePruebas = actual?.TestSetId, Correo = actual?.EmailDeliveryBy ?? 1,
+            Representacion = actual?.GraphicRepresentationBy ?? 1,
             Activa = actual?.IsEnabled ?? true, Desde = DateOnly.FromDateTime(DateTime.Today.AddDays(1)),
             Nit = actual?.IssuerTaxId, Dv = actual?.IssuerCheckDigit, RazonSocial = actual?.IssuerBusinessName, Direccion = actual?.IssuerAddress,
             Municipio = actual?.IssuerMunicipalityDaneCode, CorreoEmisor = actual?.IssuerEmail,
@@ -334,7 +343,8 @@
             Nombre(NombresDeModo, _f.Modo)!, _f.Canal, Nombre(NombresDeAmbiente, _f.Ambiente)!, Limpio(_f.Software), Limpio(_f.SetDePruebas),
             Nombre(NombresDeEntregaDeCorreo, _f.Correo)!, _f.Activa, _f.Desde, _f.Motivo.Trim(), Limpio(_f.Nit), Limpio(_f.Dv), Limpio(_f.RazonSocial),
             Limpio(_f.Direccion), Limpio(_f.Municipio), Limpio(_f.CorreoEmisor),
-            Guid.TryParse(_f.TenantDelCanal, out var tenantDelCanal) ? tenantDelCanal : null, Limpio(_f.Extremo), Limpio(_f.Confirmacion));
+            Guid.TryParse(_f.TenantDelCanal, out var tenantDelCanal) ? tenantDelCanal : null, Limpio(_f.Extremo), Limpio(_f.Confirmacion),
+            Nombre(NombresDeOrigenDeRepresentacion, CanalElegido?.Capabilities.ReturnsPdf == true ? _f.Representacion : 1)!);
         var r = await Facturacion.ConfigurarAsync(request, _claveVigencia);
         if (!r.IsSuccess)
         {
