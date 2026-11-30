@@ -25,7 +25,9 @@ public sealed record SolicitudDeRepresentacion(
     string? UniqueCode,
     string? QrContent,
     IReadOnlyList<string> Leyendas,
-    FormatoDeRepresentacion Formato);
+    FormatoDeRepresentacion Formato,
+    IReadOnlyList<string>? NombresDeMedios = null,
+    IReadOnlyList<string>? Atencion = null);
 
 /// <summary>
 /// La representación gráfica del ERP (feature 012, I4, T719; contracts/dian.md §13.1): <b>una sola plantilla</b> para todos los canales y para el

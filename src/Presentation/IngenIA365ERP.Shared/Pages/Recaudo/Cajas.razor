@@ -138,7 +138,7 @@
                                     @foreach (var l in a.Lines.Where(l => l.Expected != 0 || l.Counted != 0 || l.Difference != 0))
                                     {
                                         <tr class="@(l.Difference != 0 ? "fila-de-diferencia" : "")">
-                                            <td>@l.MeansCode</td><td class="numero">@l.Expected.ToString("N0")</td><td class="numero">@l.Counted.ToString("N0")</td>
+                                            <td>@(l.MeansName ?? l.MeansCode)</td><td class="numero">@l.Expected.ToString("N0")</td><td class="numero">@l.Counted.ToString("N0")</td>
                                             <td class="numero @ClaseDeDiferencia(l.Difference)">@l.Difference.ToString("N0")</td>
                                             <td>@(l.Difference == 0 ? "" : SesionesClient.Tratamiento(l.Treatment))</td>
                                             <td>@(l.Difference == 0 ? "" : string.IsNullOrWhiteSpace(l.Reason) ? "sin motivo" : $"«{l.Reason}»")</td>
@@ -171,7 +171,7 @@
                 @foreach (var l in _pendientes)
                 {
                     <div class="info-card">
-                        <p><strong>@l.MeansCode</strong>: esperado @l.Expected.ToString("N0"), contado @l.Counted.ToString("N0"), diferencia @l.Difference.ToString("N0")
+                        <p><strong>@(l.MeansName ?? l.MeansCode)</strong>: esperado @l.Expected.ToString("N0"), contado @l.Counted.ToString("N0"), diferencia @l.Difference.ToString("N0")
                             (tolerancia @l.Tolerance.ToString("N0")). @l.Reason</p>
                         <div class="form-grid">
                             @if (l.Difference < 0)

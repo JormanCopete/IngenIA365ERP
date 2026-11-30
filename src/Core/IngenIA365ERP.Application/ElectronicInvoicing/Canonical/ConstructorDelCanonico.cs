@@ -68,7 +68,12 @@ public sealed record NumeracionDelEvento(ElectronicEmissionSetting Configuracion
 public sealed record EventoConstruido(EventoRadianCanonico Evento, string Json, string CanonicalSha256, string EconomicFingerprint);
 
 /// <summary>El canónico construido con su JSON, su SHA-256 (<c>CanonicalSha256</c>) y su huella económica (<c>EconomicFingerprint</c>). (nuevo)</summary>
-public sealed record CanonicoConstruido(DocumentoElectronicoCanonico Documento, string Json, string CanonicalSha256, string EconomicFingerprint);
+/// <remarks>
+/// 2026-11-30 (pedido del dueño): <see cref="NombresDeMedios"/> lleva el nombre del medio de pago de la cooperativa de cada pago, en el orden de
+/// <c>Documento.Payments</c>, para la representación gráfica («Efectivo», no «Medio 10»). No entra al canónico ni a su huella.
+/// </remarks>
+public sealed record CanonicoConstruido(DocumentoElectronicoCanonico Documento, string Json, string CanonicalSha256, string EconomicFingerprint,
+    IReadOnlyList<string>? NombresDeMedios = null);
 
 /// <summary>
 /// El <b>único</b> constructor de <see cref="DocumentoElectronicoCanonico"/> (feature 012, I4, T703; contracts/dian.md §4): toma la
@@ -313,7 +318,8 @@ public sealed class ConstructorDelCanonico(ILectorDeParametros parametros, IAppl
         };
 
         var json = SerializadorCanonico.Serializar(documento);
-        return Result.Success(new CanonicoConstruido(documento, json, SerializadorCanonico.Sha256(json), HuellaEconomica.Calcular(DatosFiscales(documento))));
+        return Result.Success(new CanonicoConstruido(documento, json, SerializadorCanonico.Sha256(json), HuellaEconomica.Calcular(DatosFiscales(documento)),
+            entrada.Pagos.Select(p => p.MeansName).ToList()));
     }
 
     /// <summary>

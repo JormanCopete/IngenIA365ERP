@@ -58,7 +58,7 @@
                         var mov = m;
                         <tr>
                             <td>@(m.Number ?? "(borrador)")</td><td>@TextosDeVentas.ClaseDeMovimiento(m.Kind)</td>
-                            <td>@m.SourcePaymentMeansCode@(m.TargetPaymentMeansCode is { } t ? $" → {t}" : "")</td>
+                            <td>@TextosDeVentas.NombreDeMedio(m.SourcePaymentMeansName, m.SourcePaymentMeansCode)@(m.TargetPaymentMeansCode is { } t ? $" → {TextosDeVentas.NombreDeMedio(m.TargetPaymentMeansName, t)}" : "")</td>
                             <td>@TextosDeVentas.DestinoDeMovimiento(m.Destination)@(m.DestinationCashRegisterCode is { } c ? $" {c}" : "")</td>
                             <td class="numero">@m.Amount.ToString("N0")</td><td>@m.Reason</td><td>@m.CreatedByName</td><td>@m.ApprovedByName</td>
                             <td>@TextosDeInventario.Estado(m.Status)</td>

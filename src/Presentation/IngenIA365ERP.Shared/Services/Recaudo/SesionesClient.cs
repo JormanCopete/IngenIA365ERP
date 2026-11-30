@@ -51,7 +51,7 @@ public sealed record MovimientoDeCajaDto(Guid PublicId, string Number, int Kind,
     Guid? CounterpartSessionPublicId, Guid? VaultPublicId, string Reason, DateTime MovedAt);
 
 public sealed record LineaDeArqueoDto(Guid PublicId, Guid PaymentMeansPublicId, string MeansCode, int Method, decimal Expected, decimal Counted, decimal Difference,
-    decimal Tolerance, bool WithinTolerance, int Treatment, string? Reason, bool PendingApproval, DateTime? ApprovedAt);
+    decimal Tolerance, bool WithinTolerance, int Treatment, string? Reason, bool PendingApproval, DateTime? ApprovedAt, string? MeansName = null);
 
 public sealed record ArqueoDto(Guid PublicId, int Kind, DateTime CountedAt, decimal TotalExpected, decimal TotalCounted, decimal TotalDifference,
     decimal AmountToApprove, int? SessionStatus, IReadOnlyList<LineaDeArqueoDto> Lines);
@@ -94,7 +94,8 @@ public sealed record SorpresivoRequest(Guid SessionPublicId, Guid? MinutesAttach
 
 public sealed record AjusteDeSesionDto(Guid PublicId, string Number, int Kind, Guid PaymentMeansPublicId, decimal Amount, string Reason, DateTime AdjustedAt);
 
-public sealed record LineaDelCierreDelDiaDto(Guid PaymentMeansPublicId, string MeansCode, decimal Expected, decimal Counted, decimal Difference);
+public sealed record LineaDelCierreDelDiaDto(Guid PaymentMeansPublicId, string MeansCode, decimal Expected, decimal Counted, decimal Difference,
+    string? MeansName = null);
 
 public sealed record CierreDelDiaDto(Guid PublicId, Guid CollectionPointPublicId, DateOnly BusinessDate, int SessionCount, int ReceiptCount, int VoidingCount,
     decimal Expected, decimal Counted, decimal Difference, DateTime ClosedAt, string VerificationCode, bool ByDelegate, IReadOnlyList<LineaDelCierreDelDiaDto> Lines,

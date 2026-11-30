@@ -382,6 +382,22 @@ public static class TextosDeVentas
 
     public static string ClaseDeMedio(int v) => Texto(ClasesDeMedio, v, "Medio");
 
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): un medio de pago se muestra por su nombre («Efectivo», «Nequi»), no por su código; sin nombre, el código.
+    /// </summary>
+    public static string NombreDeMedio(string? nombre, string? codigo) => string.IsNullOrWhiteSpace(nombre) ? codigo ?? string.Empty : nombre;
+
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): el nombre del medio con su clase («Nequi · Transferencia»); la clase se omite si dice lo mismo que el nombre
+    /// («Efectivo»).
+    /// </summary>
+    public static string MedioConClase(string? nombre, string? codigo, int clase)
+    {
+        var medio = NombreDeMedio(nombre, codigo);
+        var texto = ClaseDeMedio(clase);
+        return string.Equals(medio, texto, StringComparison.CurrentCultureIgnoreCase) ? medio : $"{medio} · {texto}";
+    }
+
     /// <summary>2026-11-27 (feature 028, E4, T086): <c>PaymentMeansClass.InternalOffset</c>, del sistema.</summary>
     public const int MedioCruceInterno = 22;
     public static string TipoDeTarjeta(int v) => Texto(TiposDeTarjeta, v, "Tarjeta");
