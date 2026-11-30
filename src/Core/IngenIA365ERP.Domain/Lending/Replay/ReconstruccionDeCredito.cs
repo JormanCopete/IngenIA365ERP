@@ -73,6 +73,19 @@ public sealed class ContextoDeReconstruccion
 
     internal IReadOnlyDictionary<(LoanConcept, int?), decimal> SaldosFueraDeCausacion => _saldos;
 
+    /// <summary>
+    /// 2026-11-29 (pedido del dueño): el último día cuyo interés corriente ya pagó el deudor en el sistema anterior (los ciclos pagados al corte): hasta
+    /// ese día, inclusive, el crédito no causa corriente. Nulo, como siempre.
+    /// </summary>
+    public DateOnly? CorrientePagadaHasta { get; private set; }
+
+    /// <summary>2026-11-29: el interés corriente ya está pagado hasta <paramref name="dia"/> (lo fija <c>InterpreteDeCiclosPagadosAlCorte</c>).</summary>
+    public void PagarCorrienteHasta(DateOnly dia)
+    {
+        CorrientePagadaHasta = dia;
+        Version++;
+    }
+
     public void CambiarPlan(PlanDePagos plan)
     {
         Plan = plan ?? throw new ArgumentNullException(nameof(plan));
@@ -384,8 +397,8 @@ public static class ReconstruccionDeCredito
         [LoanOperationKind.Waiver] = new InterpreteDeCondonacion(),
         // K4 (T0948): el gasto de cobranza ya informado al deudor.
         [LoanOperationKind.Charge] = new InterpreteDeCargo(),
-        // 2026-11-29 (pedido del dueño): el anticipo de cuotas pagadas en el sistema anterior, cargado después de activar.
-        [LoanOperationKind.AdvanceAtCutoff] = new InterpreteDeAnticipoAlCorte(),
+        // 2026-11-29 (pedido del dueño): los ciclos pagados en el sistema anterior que el plan migrado no corrió.
+        [LoanOperationKind.PrepaidCyclesAtCutoff] = new InterpreteDeCiclosPagadosAlCorte(),
     };
 
     /// <summary>Las tasas del día ya calculadas: la raíz de cada EA es cara y los créditos comparten tasas y usuras (memo puro).</summary>
@@ -1005,6 +1018,8 @@ public static class ReconstruccionDeCredito
             if (_c.FallecimientoDesde is { } fallecido) Poner(fallecido.AddDays(-1));
             // 2026-11-27 (feature 028, D13 ajustada): en la proyección del interés proporcional, la base cambia desde el día siguiente a su fecha.
             if (entrada.SoloSuCapital is { } solo) Poner(solo.Desde);
+            // 2026-11-29 (pedido del dueño): el último día ya pagado en el sistema anterior; la corriente vuelve a causar desde el siguiente.
+            if (_ctx.CorrientePagadaHasta is { } pagada) Poner(pagada);
             return s;
         }
 
@@ -1160,7 +1175,11 @@ public static class ReconstruccionDeCredito
             var salida = new Dictionary<ClaveDeCausacion, VentanaDeseada>();
             var cuotas = plan.Cuotas;
 
-            if (plan.PeriodosDeGracia.Count > 0 && d <= cuotas[0].Desde)
+            // 2026-11-29 (pedido del dueño): los días cuyo interés ya se pagó en el sistema anterior (ciclos pagados al corte) no causan corriente.
+            if (_ctx.CorrientePagadaHasta is { } pagada && d <= pagada)
+            {
+            }
+            else if (plan.PeriodosDeGracia.Count > 0 && d <= cuotas[0].Desde)
             {
                 var todo = 0m;
                 foreach (var q in cuotas) todo += _ctx.CapitalPendiente(q);
