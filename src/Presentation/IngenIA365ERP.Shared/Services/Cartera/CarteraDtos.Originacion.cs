@@ -164,6 +164,9 @@ public static class CodigosDeValidacion
 {
     /// <summary>La línea o la empresa no valida ingresos y gastos (<c>Originacion.ValidarIngresosYGastos</c> = «No»).</summary>
     public const string CapacidadNoValidada = "Lending.Capacity.NotValidated";
+
+    /// <summary>Con pago por nómina, los descuentos más la cuota pasan de la fracción del ingreso neto que permite la ley.</summary>
+    public const string DescuentoInsuficiente = "Lending.Capacity.DeductionInsufficient";
 }
 
 public sealed record ValidacionDeSolicitudDto(int Kind, int Stage, PersonaDeCarteraDto? Person, int Outcome, bool IsExceptionable, string? ErrorCode,

@@ -994,7 +994,8 @@ public static class ParametrosDeCartera
         SiNo(Modulo, OriginacionValidarIngresosYGastos,
             "Las solicitudes de crédito validan la capacidad de pago con los ingresos y gastos declarados. Con «No» la solicitud se radica, se analiza "
             + "y se aprueba aunque no tenga ingresos ni gastos, y si los declarados no alcanzan sólo se avisa. No cambia la capacidad de descuento de la "
-            + "libranza y la nómina propia ni la relación cuota/ingreso de vivienda, que son límites legales.",
+            + "libranza y la nómina propia ni la relación cuota/ingreso de vivienda, que son límites legales: un crédito que se paga por nómina sigue "
+            + "pidiendo el ingreso mensual neto del solicitante, y sin él la capacidad de descuento bloquea.",
             true, K1, General, Linea),
         Entero(Modulo, ReservasDiasDeVigencia, "Días que dura una reserva de cupo para una venta a crédito.", "5", K1, General)
             with { Minimo = 1m, PendienteDeValidar = PendienteContadora },

@@ -157,7 +157,13 @@
                             @foreach (var p in TextosDeOriginacion.PreferenciasDeAbono) { <option value="@p.Valor">@p.Texto</option> }
                         </select>
                     </label>
-                    <label class="campo">Ingreso mensual del solicitante <input class="e-input" type="number" min="0" step="1000" @bind="_ingreso" disabled="@(!Edita("Capacidad"))" /></label>
+                    <label class="campo">Ingreso mensual del solicitante@(_formaDePago == 2 ? " *" : "") <input class="e-input" type="number" min="0" step="1000" @bind="_ingreso" disabled="@(!Edita("Capacidad"))" /></label>
+                    @if (_formaDePago == 2)
+                    {
+                        @* 2026-11-30 (pedido del dueño): con nómina propia la capacidad de descuento se mide siempre, aunque la línea no valide ingresos y gastos. *@
+                        <p class="texto-tenue">Con pago por nómina propia digite el ingreso mensual <strong>neto</strong>: la ley limita lo que se descuenta a una
+                            parte de ese ingreso y, sin él, la validación «Capacidad de descuento» bloquea. No se apaga con «Validar ingresos y gastos».</p>
+                    }
                     <label class="campo">Gasto mensual <input class="e-input" type="number" min="0" step="1000" @bind="_gasto" disabled="@(!Edita("Capacidad"))" /></label>
                     <label class="campo">Cuotas que paga a otras entidades <input class="e-input" type="number" min="0" step="1000" @bind="_externas" disabled="@(!Edita("Capacidad"))" /></label>
                     @if (EsVivienda)
