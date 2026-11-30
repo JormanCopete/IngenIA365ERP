@@ -148,12 +148,13 @@ public enum LoanOperationKind
     ProvisionalCollection = 14,
 
     /// <summary>
-    /// 2026-11-29 (pedido del dueño): el <b>anticipo de cuotas al corte</b> de un crédito migrado y ya activado —las cuotas
-    /// que el deudor pagó por adelantado en el sistema anterior y que la carga no trajo—. Suma <c>Advance</c> por cuota (filas <c>OpeningBalance</c>,
-    /// como la carga) sin tocar el plan ni emitir hechos: Contabilidad ya tiene ese pasivo en la apertura. El día que vence la cuota, el anticipo la
-    /// cubre como cualquier otro (<c>AnticipoAplicado</c>). Lo escribe la plantilla <c>lending.advances-at-cutoff</c>. (nuevo)
+    /// 2026-11-29 (pedido del dueño): los <b>ciclos pagados al corte</b> de un crédito migrado y ya activado —cuotas que el deudor pagó por
+    /// adelantado en el sistema anterior: el saldo cargado ya las descuenta, pero el plan migrado quedó con la siguiente cuota pendiente en el mes del
+    /// ciclo pagado—. Corre el plan migrado tantos períodos como ciclos pagados (el interés arranca en el inicio del período corrido) y, si la
+    /// activación sumó el interés del período completo, lo reversa con un ajuste del corte negativo. Lo escribe la plantilla
+    /// <c>lending.prepaid-cycles-at-cutoff</c>. (nuevo)
     /// </summary>
-    AdvanceAtCutoff = 15,
+    PrepaidCyclesAtCutoff = 15,
 }
 
 /// <summary>Estado del crédito (spec, Key Entities; data-model §8.1).</summary>
