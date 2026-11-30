@@ -79,7 +79,23 @@ public static class ErroresDeDocumentosParaFirma
         "No hay plantillas de documentos para firma activas que apliquen a esta solicitud. Configúrelas en Cartera › Documentos para firma.");
 
     public static Error NoAprobada(string estado) => new ErrorConDatos(CodigoNoAprobada,
-        $"La solicitud está en «{estado}»: los documentos para firma se generan con la solicitud aprobada y vigente.", new { status = estado });
+        $"La solicitud está en «{EstadoEnEspanol(estado)}»: los documentos para firma se generan con la solicitud aprobada y vigente, o con el crédito ya desembolsado.",
+        new { status = estado });
+
+    /// <summary>2026-11-30: el bloque se ve desde el borrador; el estado se dice en español.</summary>
+    private static string EstadoEnEspanol(string estado) => estado switch
+    {
+        "Draft" => "borrador",
+        "Submitted" => "radicada",
+        "PendingDecision" => "pendiente de decisión",
+        "Returned" => "devuelta",
+        "Approved" => "aprobada",
+        "Denied" => "negada",
+        "Disbursed" => "desembolsada",
+        "Granted" => "otorgada",
+        "Cancelled" => "anulada",
+        _ => estado,
+    };
 
     public static Error FaltanCampos(IReadOnlyList<(string Codigo, string Nombre)> faltan) => new ErrorConDatos(CodigoFaltanCampos,
         $"Faltan datos para generar los documentos: {string.Join(", ", faltan.Select(f => f.Nombre))}.",

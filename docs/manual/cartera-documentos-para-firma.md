@@ -83,8 +83,11 @@ La lista completa, con ejemplos, está en la misma pantalla («Cómo se escribe 
 
 ## 3. Generar en la solicitud
 
-En el detalle de una solicitud **aprobada** aparece «Documentos para firma» (leerlo pide `Lending.Applications.Read`; generar,
-`Lending.PromissoryNotes.Manage`):
+El detalle de la solicitud muestra «Documentos para firma» desde el **borrador** (desde el 2026-11-30; no en las negadas ni anuladas). Antes de
+aprobar dice qué documentos aplicarán y por qué todavía no se generan; se generan con la solicitud **aprobada** y vigente y, desde el
+2026-11-30, también con el crédito **ya desembolsado**: usa el pagaré que pasó al crédito o, si no tenía, crea uno físico ligado al crédito
+(leerlo pide
+`Lending.Applications.Read`; generar, `Lending.PromissoryNotes.Manage`):
 
 1. Dice qué documentos aplican y el número del pagaré.
 2. Pide los campos propios que se digitan (los obligatorios no dejan generar vacíos).
