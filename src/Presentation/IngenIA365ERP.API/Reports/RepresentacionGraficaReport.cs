@@ -65,6 +65,8 @@ public static class RepresentacionGraficaReport
                             doc.Item().AlignRight().Text($"Expedición {Fecha(c.IssuedAt)}");
                             if (c.DueDate is { } vence) doc.Item().AlignRight().Text($"Vencimiento {vence:yyyy-MM-dd}");
                             doc.Item().AlignRight().Text($"Forma de pago {FormaDePago(c.PaymentForm)}");
+                            // 2026-11-30 (pedido del dueño): caja, cajero y vendedor, como en la tirilla.
+                            foreach (var renglon in s.Atencion ?? []) doc.Item().AlignRight().Text(renglon);
                         });
                     });
                     foreach (var leyenda in s.Leyendas)
@@ -124,7 +126,7 @@ public static class RepresentacionGraficaReport
                         {
                             Impuestos(izq, c);
                             Retenciones(izq, c);
-                            Pagos(izq, c);
+                            Pagos(izq, s);
                             foreach (var nota in c.Notes) izq.Item().PaddingTop(4).Text(nota).FontSize(8);
                         });
                         row.ConstantItem(210).Column(der => Totales(der, c));
@@ -194,7 +196,7 @@ public static class RepresentacionGraficaReport
                     Totales(col, c);
                     Impuestos(col, c);
                     Retenciones(col, c);
-                    Pagos(col, c);
+                    Pagos(col, s);
                     col.Item().PaddingTop(4).Column(pie => CodigoYContingencia(pie, s));
                     if (qr is not null) col.Item().PaddingTop(4).AlignCenter().Width(90).Image(qr);
                     if (c.Pos?.Software is { } software)
@@ -238,12 +240,28 @@ public static class RepresentacionGraficaReport
             col.Item().Text($"{Tarifa(r.DianTaxCode, r.Rate, null)}: base {Pesos(r.Base)} · valor {Pesos(r.Amount)}");
     }
 
-    private static void Pagos(ColumnDescriptor col, DocumentoElectronicoCanonico c)
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): el medio sale con su nombre, como en la tirilla («Efectivo», «Nequi»), no con el código DIAN. El nombre es
+    /// el del medio de la cooperativa; sin él, el del anexo DIAN; sin ninguno, el código.
+    /// </summary>
+    private static void Pagos(ColumnDescriptor col, SolicitudDeRepresentacion s)
     {
+        var c = s.Canonico;
         if (c.Payments.Count == 0) return;
         col.Item().PaddingTop(4).Text("Medios de pago").Bold();
-        foreach (var p in c.Payments)
-            col.Item().Text($"Medio {p.DianPaymentMeansCode}{(string.IsNullOrWhiteSpace(p.Reference) ? string.Empty : $" · {p.Reference}")}: {Pesos(p.Amount)}");
+        for (var i = 0; i < c.Payments.Count; i++)
+        {
+            var p = c.Payments[i];
+            col.Item().Text($"{NombreDelMedio(s, i)}{(string.IsNullOrWhiteSpace(p.Reference) ? string.Empty : $" · {p.Reference}")}: {Pesos(p.Amount)}");
+        }
+    }
+
+    internal static string NombreDelMedio(SolicitudDeRepresentacion s, int indice)
+    {
+        if (s.NombresDeMedios is { } nombres && indice < nombres.Count && !string.IsNullOrWhiteSpace(nombres[indice])) return nombres[indice];
+        var codigo = s.Canonico.Payments[indice].DianPaymentMeansCode;
+        return Application.ElectronicInvoicing.Catalogs.CatalogoDian.Embebido
+            .MedioDePago(codigo, DateOnly.FromDateTime(s.Canonico.IssuedAt.Date))?.Nombre ?? $"Medio {codigo}";
     }
 
     private static void CodigoYContingencia(ColumnDescriptor col, SolicitudDeRepresentacion s)

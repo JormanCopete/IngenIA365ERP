@@ -114,7 +114,7 @@
                             {
                                 <p class="aviso aviso-info caja-anticipos">
                                     <b>Anticipos:</b>
-                                    @string.Join(" · ", anticipos.Select(a => $"{a.ConceptName} {V(a.Balance)}{(a.MeansCode is { } m ? $" (se cruza con el medio {m})" : "")}"))
+                                    @string.Join(" · ", anticipos.Select(a => $"{a.ConceptName} {V(a.Balance)}{(a.MeansCode is { } m ? $" (se cruza con el medio {a.MeansName ?? m})" : "")}"))
                                 </p>
                             }
                             @if (_pagable.Count == 0)
@@ -420,7 +420,7 @@
                                 @foreach (var a in _recibo.Applications) { <li>@a.Ordinal. @CajaClient.Destino(a.Target) @a.ProductNumber · @V(a.Amount)@(a.ModuleVoucherNumber is { } c ? $" · comprobante {c}" : "")</li> }
                             </ul>
                             <ul class="caja-aplicaciones">
-                                @foreach (var m in _recibo.Means) { <li>@m.MeansCode · @V(m.Amount)@(m.Reference is { Length: > 0 } r ? $" · ref. {r}" : "")</li> }
+                                @foreach (var m in _recibo.Means) { <li>@(m.MeansName ?? m.MeansCode) · @V(m.Amount)@(m.Reference is { Length: > 0 } r ? $" · ref. {r}" : "")</li> }
                             </ul>
                             @* Feature 015, R1 (T0365; FR-020, FR-045): por correo, sólo con la autorización del canal; el servidor dice si salió. *@
                             <label class="campo">Correo (opcional)

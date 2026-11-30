@@ -40,7 +40,7 @@ public sealed record SesionDeCajaDto(
 public sealed record SesionAbiertaDto(SesionDeCajaDto Session, DocumentoDeCajaDto? BaseIncomeDocument, IReadOnlyList<AvisoDeInventarioDto> Warnings);
 
 public sealed record LineaDeArqueoDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, decimal Tolerance, bool WithinTolerance,
-    int? Treatment);
+    int? Treatment, string? PaymentMeansName = null);
 
 public sealed record DetalleDeSesionDto(
     SesionDeCajaDto Session,
@@ -125,7 +125,9 @@ public sealed record MovimientoDeCajaDto(
     decimal Amount,
     string Reason,
     string? CreatedByName,
-    string? ApprovedByName);
+    string? ApprovedByName,
+    string? SourcePaymentMeansName = null,
+    string? TargetPaymentMeansName = null);
 
 /// <summary>Un movimiento de caja (§21.3): clase y destino por nombre; la reclasificación dice el pago y el medio al que pasa.</summary>
 public sealed record MovimientoDeCajaRequest(
@@ -161,10 +163,11 @@ public sealed record CierreDelDiaDto(
     string? ReopenReason,
     decimal Total);
 
-public sealed record LineaDelCierreDelDiaDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, int PaymentsCount);
+public sealed record LineaDelCierreDelDiaDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, int PaymentsCount,
+    string? PaymentMeansName = null);
 
 public sealed record TarjetaDelCierreDelDiaDto(string PaymentMeansCode, string? AcquirerCode, string? CardTerminalCode, IReadOnlyList<string> BatchNumbers,
-    decimal Expected, decimal Counted, int Count);
+    decimal Expected, decimal Counted, int Count, string? PaymentMeansName = null);
 
 /// <summary>
 /// Una sesión del cierre del día. Desde el 2026-11-25 trae lo que dio su arqueo (base, esperado, contado, diferencia, quién arqueó) y los medios que
@@ -185,7 +188,8 @@ public sealed record SesionDelCierreDelDiaDto(
     IReadOnlyList<DiferenciaDeSesionDelCierreDto>? Differences = null);
 
 /// <summary>Un medio que difiere en el arqueo de una sesión del cierre del día (tratamiento: 1 sobrante, 2 a cargo del cajero, 3 al gasto).</summary>
-public sealed record DiferenciaDeSesionDelCierreDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, string? Reason, int? Treatment);
+public sealed record DiferenciaDeSesionDelCierreDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, string? Reason, int? Treatment,
+    string? PaymentMeansName = null);
 
 public sealed record DetalleDelCierreDelDiaDto(
     CierreDelDiaDto DayClose,

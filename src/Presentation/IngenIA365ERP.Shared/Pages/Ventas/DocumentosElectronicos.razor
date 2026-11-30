@@ -249,7 +249,7 @@
                                         @foreach (var p in venta.Payments.OrderBy(x => x.LineNumber))
                                         {
                                             <tr>
-                                                <td>@p.MeansCode · @TextosDeVentas.ClaseDeMedio(p.MeansClass)</td>
+                                                <td>@TextosDeVentas.MedioConClase(p.MeansName, p.MeansCode, p.MeansClass)</td>
                                                 <td class="numero">@p.Amount.ToString("N0")</td>
                                                 <td class="numero">@p.Tendered?.ToString("N0")@(p.Change > 0m ? $" / {p.Change:N0}" : "")</td>
                                                 <td>@p.Reference @p.AuthorizationCode</td>

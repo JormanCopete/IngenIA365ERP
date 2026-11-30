@@ -415,7 +415,8 @@ public sealed class GetCashSessionQueryHandler(IApplicationDbContext db, Sesione
                             join m in db.PaymentMeans.AsNoTracking().IgnoreQueryFilters() on l.PaymentMeansId equals m.Id
                             where c.CashSessionId == sesion.Id && !c.IsDeleted && !l.IsDeleted
                             orderby m.DisplayOrder, m.Code
-                            select new CashCountLineDto(m.Code, l.ExpectedAmount, l.CountedAmount, l.DifferenceAmount, l.ToleranceAmount, l.WithinTolerance, l.Treatment))
+                            select new CashCountLineDto(m.Code, l.ExpectedAmount, l.CountedAmount, l.DifferenceAmount, l.ToleranceAmount, l.WithinTolerance, l.Treatment,
+                                m.Name))
             .ToListAsync(ct);
 
         // pendingDeliveries: la entrega pendiente del documento electrónico llega con I4 (US8); en I3 no hay ninguna.

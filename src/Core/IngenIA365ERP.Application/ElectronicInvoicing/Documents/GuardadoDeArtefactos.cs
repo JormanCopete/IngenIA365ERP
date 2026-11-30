@@ -95,13 +95,21 @@ public sealed class GuardadoDeArtefactos(ISender sender, IReconstruccionDelCanon
     public async Task<Result<DocumentoElectronicoCanonico>> CanonicoVerificadoAsync(ElectronicDocument documento, ElectronicDocumentVersion version,
         CancellationToken ct)
     {
+        var construido = await ConstruidoVerificadoAsync(documento, version, ct);
+        return construido.IsFailure ? Result.Failure<DocumentoElectronicoCanonico>(construido.Error) : Result.Success(construido.Value.Documento);
+    }
+
+    /// <summary>Lo mismo que <see cref="CanonicoVerificadoAsync"/>, con lo que no entra al canónico (los nombres de los medios de pago).</summary>
+    public async Task<Result<CanonicoConstruido>> ConstruidoVerificadoAsync(ElectronicDocument documento, ElectronicDocumentVersion version,
+        CancellationToken ct)
+    {
         var reconstruido = await reconstruccion.ReconstruirAsync(documento, version, ct);
         if (reconstruido.IsFailure)
         {
             logger.LogCritical("[FE.CanonicoSinReconstruir] El documento {Numero} v{Version} no se pudo volver a armar: {Codigo} {Mensaje}",
                 documento.Number, version.VersionNumber, reconstruido.Error.Code, reconstruido.Error.Message);
             await AlertarSinValidarAsync(documento, $"No se pudo volver a armar para transmitirlo: {reconstruido.Error.Message}", ct);
-            return Result.Failure<DocumentoElectronicoCanonico>(reconstruido.Error);
+            return Result.Failure<CanonicoConstruido>(reconstruido.Error);
         }
 
         if (!string.Equals(reconstruido.Value.CanonicalSha256, version.CanonicalSha256, StringComparison.OrdinalIgnoreCase))
@@ -110,7 +118,7 @@ public sealed class GuardadoDeArtefactos(ISender sender, IReconstruccionDelCanon
                 documento.Number, version.VersionNumber, reconstruido.Value.CanonicalSha256, version.CanonicalSha256);
             await AlertarSinValidarAsync(documento,
                 "Al volver a armarlo no coincide con lo que se registró al confirmarlo (la huella del documento cambió): no se transmitió.", ct);
-            return Result.Failure<DocumentoElectronicoCanonico>(ErroresDeDocumentosElectronicos.CanonicalMismatch(documento.Number));
+            return Result.Failure<CanonicoConstruido>(ErroresDeDocumentosElectronicos.CanonicalMismatch(documento.Number));
         }
 
         if (version.CanonicalAttachmentPublicId is null
@@ -118,7 +126,7 @@ public sealed class GuardadoDeArtefactos(ISender sender, IReconstruccionDelCanon
                 Encoding.UTF8.GetBytes(reconstruido.Value.Json), ct) is { } id)
             version.FijarArtefacto(ArtefactoDeVersion.Canonico, id);
 
-        return Result.Success(reconstruido.Value.Documento);
+        return Result.Success(reconstruido.Value);
     }
 
     /// <summary>El canónico de la versión vuelto a armar, sin comprobarlo ni subirlo (lo usa la nota que esperaba al original, T738). (nuevo)</summary>

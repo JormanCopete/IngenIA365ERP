@@ -77,7 +77,7 @@
                     <p>@a.Ordinal. @CajaClient.Destino(a.Target) @a.ProductNumber · @CajaClient.Modalidad(a.LoanModality) · @a.Amount.ToString("N0") · comprobante @a.ModuleVoucherNumber
                         @(a.FinalityUntil is { } f ? $"· en firme desde {f:yyyy-MM-dd}" : "")</p>
                 }
-                @foreach (var m in _detalle.Means) { <p>@m.MeansCode · @m.Amount.ToString("N0") @m.Reference</p> }
+                @foreach (var m in _detalle.Means) { <p>@(m.MeansName ?? m.MeansCode) · @m.Amount.ToString("N0") @m.Reference</p> }
                 <p>Vueltas @_detalle.ChangeGiven.ToString("N0")</p>
             </div>
         }
