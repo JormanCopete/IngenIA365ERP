@@ -18,6 +18,7 @@ using IngenIA365ERP.Application.Lending.Ledger;
 using IngenIA365ERP.Application.Lending.Payments;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Lending.Integration;
+using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Entities.Lending.Operations;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending;
@@ -129,8 +130,9 @@ public static class ErroresDeCiclosPagados
 /// <list type="bullet">
 /// <item>migrado, activo, mensual, en pesos, con el documento de su deudor y <b>sin ninguna operación después del saldo inicial</b>;</item>
 /// <item>los ciclos son meses seguidos y el primero es el mes de la primera cuota que vence después del corte;</item>
-/// <item>Cartera no ha causado nada después del corte (<c>LastAccruedDate</c> ≤ corte): corregido después, el plan anterior ya habría causado y
-/// reconocido; eso se corrige por novedad;</item>
+/// <item>si Cartera ya causó días después del corte con el plan anterior (2026-11-30: el ciclo diario corrió antes de cargar la plantilla), lo causado
+/// de más se corrige con filas de ajuste de causación y su <c>AjusteDeCausacionPorFechaValor</c>, como el recálculo del corte; cualquier otra
+/// diferencia con el libro (hechos, saldo a favor, pagos) no se escribe;</item>
 /// <item>aplicar escribe por <see cref="RegistroDeCartera"/> la operación <c>PrepaidCyclesAtCutoff</c> fechada al corte (sin filas), la versión del
 /// plan corrido y, si la activación le sumó el interés del período completo, su reversa: una fila <c>CutoverInterestAdjustment</c> negativa en la misma
 /// cuota y fecha con su <c>InteresDelCorte</c> negativo (una corrida <c>CutoverRecalculation</c> ya terminada, como la de la activación).</item>
@@ -238,10 +240,6 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                 return (Credito, ErroresDeCiclosPagados.CodigoCredito,
                     $"El crédito {numero} ya tiene operaciones después de la carga (pagos, novedades o una corrección anterior): sus ciclos se corrigen por novedad.");
             var corte = operaciones[0].ValueDate;
-            var marca = await db.LoanControls.AsNoTracking().Where(c => c.LoanId == loanId).Select(c => c.LastAccruedDate).FirstAsync(token);
-            if (marca > corte)
-                return (Credito, ErroresDeCiclosPagados.CodigoCausado, string.Create(CultureInfo.InvariantCulture,
-                    $"Cartera ya causó el crédito {numero} hasta el {marca:yyyy-MM-dd} con el plan anterior: la plantilla sólo corrige antes del primer ciclo diario después del corte ({corte:yyyy-MM-dd})."));
             var cargado = await cargador.CargarAsync(loanId, null, corte, token);
             if (cargado is not { Listo: true })
                 return (Credito, ErroresDeCiclosPagados.CodigoCredito, $"El crédito {numero} no se pudo leer: {cargado?.Error?.Message}");
@@ -281,14 +279,18 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                 .GroupBy(v => v.LoanId).Select(g => new { LoanId = g.Key, Ultima = g.Max(v => v.VersionNumber) }).ToDictionaryAsync(x => x.LoanId, x => x.Ultima, token);
             var reversas = new List<(CreditoCargado Cargado, AjusteDelCorte Ajuste)>();
             var corridos = new List<(CreditoACorrer Credito, CreditoCargado Cargado, LoanOperation Operacion, EntradaDeReconstruccion Entrada)>();
+            var ajustesDeCausacion = new List<(CreditoCargado Cargado, IReadOnlyList<DiferenciaDeLibro> Diferencias)>();
 
+            var controles = new Dictionary<int, LoanControl>();
             foreach (var c in aCorrer)
             {
                 var credito = await db.Loans.FirstAsync(l => l.Id == c.LoanId, token);
                 var control = await db.LoanControls.FirstAsync(x => x.LoanId == c.LoanId, token);
+                controles[c.LoanId] = control;
                 var corte = aperturas[c.LoanId].ValueDate;
                 var marca = control.LastAccruedDate;
-                var cargado = await cargador.CargarAsync(c.LoanId, null, corte, token);
+                // Hasta lo causado: si el ciclo diario ya corrió, la entrada trae el interés del período al corte de la activación.
+                var cargado = await cargador.CargarAsync(c.LoanId, null, marca > corte ? marca : corte, token);
                 if (cargado is not { Listo: true })
                 {
                     c.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, ErroresDeCiclosPagados.CodigoCredito,
@@ -334,44 +336,79 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                 {
                     AjustesDelCorte = [.. cargado.Entrada!.AjustesDelCorte, .. ajustes.Select(a => a with { Monto = -a.Monto })],
                 };
+                // Las reversas del interés del período van en el libro real como si ya estuvieran: así no salen otra vez como diferencia.
+                var reversasDelLibro = ajustes.Select(a =>
+                    new MovimientoDeLibro(a.Fecha, LoanTransactionKind.CutoverInterestAdjustment, LoanConcept.CurrentInterest, a.Cuota, -a.Monto)).ToList();
                 EfectoEnElLibro efecto;
                 try
                 {
                     var libro = marca >= corte ? (await cargador.LibroAsync([c.LoanId], marca, token))[c.LoanId] : [];
-                    efecto = EfectoEnElLibro.Calcular(cargado.Entrada!, entrada, CargadorDeReconstruccion.IdEnLaEntrada(operacion), corte, marca, libro, []);
+                    efecto = EfectoEnElLibro.Calcular(cargado.Entrada!, entrada, CargadorDeReconstruccion.IdEnLaEntrada(operacion), corte, marca, libro,
+                        reversasDelLibro);
                 }
                 catch (ReglaDeCarteraException ex)
                 {
                     c.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, ex.Problema.Codigo, ex.Problema.Mensaje);
                     return;
                 }
-                if (efecto.Diferencias.Any(d => d.Diferencia != 0m) || efecto.Propias.Count > 0)
+                var diferencias = efecto.Diferencias.Where(d => d.Diferencia != 0m).ToList();
+                if (efecto.Propias.Count > 0 || diferencias.Any(d => !EsAjusteDeCausacion(d)))
                 {
                     c.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, ErroresDeCiclosPagados.CodigoLibro,
-                        $"Correr el plan del crédito {credito.Number} cambiaría días ya causados: no se escribe nada.");
+                        $"Correr el plan del crédito {credito.Number} cambiaría hechos ya registrados (no sólo la causación): no se escribe nada.");
                     return;
                 }
                 reversas.AddRange(ajustes.Select(a => (cargado, a)));
+                if (diferencias.Count > 0) ajustesDeCausacion.Add((cargado, diferencias));
                 corridos.Add((c, cargado, operacion, entrada));
                 registradas.Add((operacion, credito.Number, c.Filas.Count, ajustes.Sum(a => a.Monto)));
             }
 
             // La reversa del interés del período completo: una corrida ya terminada y su InteresDelCorte negativo, como la de la activación.
-            if (reversas.Count > 0)
+            if (reversas.Count > 0 || ajustesDeCausacion.Count > 0)
             {
+                var dias = reversas.Select(r => r.Ajuste.Fecha).Concat(ajustesDeCausacion.SelectMany(a => a.Diferencias.Select(d => d.Dia))).ToList();
+                var afectados = reversas.Select(r => r.Cargado.Credito.Id).Concat(ajustesDeCausacion.Select(a => a.Cargado.Credito.Id)).Distinct().Count();
                 var corrida = new LendingProcessRun
                 {
                     Kind = LendingProcessKind.CutoverRecalculation, ProcessDate = reloj.HoyLocal, Status = LendingProcessRunStatus.Completed,
                     RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Name,
                     ExecutionOrigin = "Ciclos pagados al corte (plantilla)",
-                    Reason = "Reversa del interés del período al corte de créditos con el ciclo ya pagado en el sistema anterior", InformationCutoffAt = ahora,
-                    RequestedAt = ahora, StartedAt = ahora, FinishedAt = ahora, AffectedFrom = reversas.Min(r => r.Ajuste.Fecha),
-                    AffectedTo = reversas.Max(r => r.Ajuste.Fecha), TotalLoans = reversas.Select(r => r.Cargado.Credito.Id).Distinct().Count(),
-                    ProcessedLoans = reversas.Select(r => r.Cargado.Credito.Id).Distinct().Count(), BatchCount = 1,
+                    Reason = "Reversa del interés del período al corte y de lo causado con el plan anterior de créditos con el ciclo ya pagado en el sistema anterior",
+                    InformationCutoffAt = ahora, RequestedAt = ahora, StartedAt = ahora, FinishedAt = ahora, AffectedFrom = dias.Min(), AffectedTo = dias.Max(),
+                    TotalLoans = afectados, ProcessedLoans = afectados, BatchCount = 1,
                 };
                 db.LendingProcessRuns.Add(corrida);
                 await db.SaveChangesAsync(token);
-                var datos = await partes.DatosAsync(reversas.Select(r => r.Cargado).DistinctBy(x => x.Credito.Id), token);
+                var datos = await partes.DatosAsync(reversas.Select(r => r.Cargado).Concat(ajustesDeCausacion.Select(a => a.Cargado))
+                    .DistinctBy(x => x.Credito.Id), token);
+
+                // Lo causado con el plan anterior después del corte: filas de ajuste de causación con su AjusteDeCausacionPorFechaValor, por día.
+                foreach (var porDia in ajustesDeCausacion.SelectMany(a => a.Diferencias.Select(d => (a.Cargado, Diferencia: d))).GroupBy(x => x.Diferencia.Dia))
+                {
+                    var dia = porDia.Key;
+                    var contable = await fechaContable.CalcularAsync(dia, token);
+                    if (contable.IsFailure)
+                    {
+                        corridos[0].Credito.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, contable.Error.Code, contable.Error.Message);
+                        return;
+                    }
+                    var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [dia] = 1 },
+                        usuario) { FechaDeRegistro = dia };
+                    var afv = await partes.MasivasAsync(origen, porDia.GroupBy(x => x.Cargado.Credito.Id).Select(g => new LineaDeCausacion(datos[g.Key], dia,
+                            g.Select(x => new MovimientoDeLibro(dia, LoanTransactionKind.AccrualAdjustment, x.Diferencia.Concepto, x.Diferencia.Cuota,
+                                x.Diferencia.Diferencia)).ToList())).ToList(),
+                        AjusteDeCausacionPorFechaValorV1.Type, ct: token);
+                    if (afv.IsFailure)
+                    {
+                        corridos[0].Credito.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, afv.Error.Code, afv.Error.Message);
+                        return;
+                    }
+                    foreach (var (cargadoDelDia, x) in porDia)
+                        registro.RegistrarTransacciones(RegistroDeCartera.Diferencias(cargadoDelDia.Credito.Id, [x], null, corrida.Id, contable.Value, ahora,
+                            afv.Value.Mensaje(cargadoDelDia.Credito.Id, dia, x.Concepto)));
+                }
+
                 foreach (var porFecha in reversas.GroupBy(r => r.Ajuste.Fecha))
                 {
                     var fecha = porFecha.Key;
@@ -405,6 +442,26 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                     registro.RegistrarPlanRegenerado(c.LoanId, versiones.GetValueOrDefault(c.LoanId) + 1, cargado.Vigentes, operacion, plan, entrada.Festivos, ahora,
                         null, corte);
             }
+
+            // Si el ciclo diario ya corrió: una versión nueva de la posición de cada día causado después del corte (la que cambió).
+            var causados = corridos.Where(x => controles[x.Credito.LoanId].LastAccruedDate > x.Operacion.ValueDate).ToList();
+            if (causados.Count > 0)
+            {
+                var desde = causados.Min(x => x.Operacion.ValueDate).AddDays(1);
+                var hasta = causados.Max(x => controles[x.Credito.LoanId].LastAccruedDate);
+                var ultimas = await PosicionesDeCartera.UltimasAsync(db, causados.Select(x => x.Credito.LoanId).ToList(), desde, hasta, token);
+                foreach (var (c, cargado, operacion, entrada) in causados)
+                {
+                    var control = controles[c.LoanId];
+                    for (var dia = operacion.ValueDate.AddDays(1); dia <= control.LastAccruedDate; dia = dia.AddDays(1))
+                    {
+                        var u = ultimas.GetValueOrDefault((c.LoanId, dia));
+                        if (u.Version == 0) continue;
+                        registro.PosicionVersionada(control, MotorDeCartera.Reconstruir(entrada, dia), cargado.Credito, cargado.Vigentes, u.Version, u.Huella,
+                            ahora);
+                    }
+                }
+            }
         }
 
         async Task DespuesDeGuardarAsync(ContextoDeImportacion ctx, CancellationToken token)
@@ -427,6 +484,10 @@ public sealed class ImportPrepaidCyclesCommandHandler(
         fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.Ciclo, ImportErrors.CellFormat, "El ciclo se escribe AAAAMM (por ejemplo 202612).");
         return null;
     }
+
+    /// <summary>Lo que se corrige como ajuste de causación: ni hechos, ni saldo a favor, ni reparto de pagos, ni corrección monetaria.</summary>
+    private static bool EsAjusteDeCausacion(DiferenciaDeLibro d) =>
+        !d.DeHechos && !d.DePago && !d.DeCorreccionMonetaria && d.Concepto != LoanConcept.CreditBalance;
 
     private static string Recortar(string texto) => texto.Length > 200 ? texto[..200] : texto;
 }
