@@ -82,12 +82,32 @@ public static class TextosDeOriginacion
     /// </summary>
     public static string NotaDeValidacion(string? errorCode, System.Text.Json.JsonElement? detalle)
     {
+        if (string.Equals(errorCode, CodigosDeValidacion.DescuentoInsuficiente, StringComparison.Ordinal)) return NotaDeDescuento(detalle);
         if (!string.Equals(errorCode, CodigosDeValidacion.CapacidadNoValidada, StringComparison.Ordinal)) return "";
         var noAlcanza = detalle is { ValueKind: System.Text.Json.JsonValueKind.Object } d
             && d.TryGetProperty("insufficient", out var i) && i.ValueKind == System.Text.Json.JsonValueKind.True;
         return noAlcanza
             ? " · no se validan ingresos y gastos en esta línea; atención: los ingresos declarados no alcanzan"
             : " · no se validan ingresos y gastos en esta línea";
+    }
+
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño): por qué bloquea la capacidad de descuento. Con pago por nómina la ley (Ley 1527 de 2012) limita lo que se
+    /// descuenta a una fracción del ingreso neto, y esta validación no la apaga «Originacion.ValidarIngresosYGastos»: sin el ingreso mensual de la
+    /// solicitud no cabe ninguna cuota.
+    /// </summary>
+    public static string NotaDeDescuento(System.Text.Json.JsonElement? detalle)
+    {
+        if (detalle is not { ValueKind: System.Text.Json.JsonValueKind.Object } d) return "";
+        decimal Leer(string nombre) => d.TryGetProperty(nombre, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number ? v.GetDecimal() : 0m;
+        var ingreso = Leer("income");
+        var fraccion = Leer("fraction");
+        var porcentaje = (fraccion * 100m).ToString("0.##", Colombia);
+        if (ingreso <= 0m)
+            return $" · falta el ingreso mensual neto del solicitante: el crédito se paga por nómina y la ley permite descontar hasta el {porcentaje} % "
+                   + "de ese ingreso. Corrija la solicitud y digítelo, o cambie la forma de pago a «Caja». No se apaga con «Validar ingresos y gastos»";
+        return $" · los descuentos vigentes ({Leer("currentDeductions").ToString("C0", Colombia)}) más la cuota ({Leer("simulatedInstallment").ToString("C0", Colombia)}) "
+               + $"pasan del {porcentaje} % del ingreso neto ({ingreso.ToString("C0", Colombia)}): se pueden descontar hasta {Leer("allowed").ToString("C0", Colombia)}";
     }
 
     /// <summary>La clase de aviso del sistema de diseño para una validación: «No aplica» que avisa que lo declarado no alcanza va como alerta.</summary>
