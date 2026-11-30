@@ -120,6 +120,16 @@ public enum EmailDeliveryBy
     Channel = 2,
 }
 
+/// <summary>
+/// De dónde sale la representación gráfica (el PDF) que se muestra y se adjunta al correo (feature 028, pedido del dueño del 2026-11-30):
+/// la del ERP o la del proveedor del canal. Si el proveedor no la entrega, se usa la del ERP. (nuevo)
+/// </summary>
+public enum GraphicRepresentationBy
+{
+    Erp = 1,
+    Channel = 2,
+}
+
 /// <summary>Qué código único lleva el documento (data-model §26).</summary>
 public enum UniqueCodeKind
 {

@@ -1,6 +1,7 @@
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Domain.Entities.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Entities.ElectronicInvoicing.Transactions;
+using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 using Microsoft.Extensions.Logging;
 
 namespace IngenIA365ERP.Application.ElectronicInvoicing.Documents;
@@ -11,14 +12,56 @@ namespace IngenIA365ERP.Application.ElectronicInvoicing.Documents;
 /// sus leyendas, y el QR <b>tal como lo devolvió el canal</b>. El PDF queda como artefacto de la versión (<c>GraphicPdfAttachmentPublicId</c>,
 /// una sola vez) y las reimpresiones usan el guardado. Si la versión ya lo tiene, no genera otro. Mientras la API no registre el renderizador
 /// (T750), no genera. (nuevo)
+/// <para>
+/// Feature 028 (pedido del dueño del 2026-11-30): con <c>GraphicRepresentationBy = Channel</c> y el documento validado, guarda la del proveedor
+/// (<see cref="RepresentacionDelProveedor"/>). Si el proveedor todavía no la tiene, espera <see cref="IntentosAntesDeLaPropia"/> seguimientos y
+/// después usa la del ERP; si no se le pudo preguntar, queda pendiente y el seguimiento reintenta.
+/// </para>
 /// </summary>
 public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, GuardadoDeArtefactos artefactos, ILogger<GeneracionDeRepresentacion> logger,
-    IRepresentacionGraficaRenderer? renderer = null)
+    IRepresentacionGraficaRenderer? renderer = null, RepresentacionDelProveedor? proveedor = null)
 {
-    /// <summary>El PDF generado (para entregarlo sin volver a leerlo), o nulo si ya existía o no hay renderizador.</summary>
-    public async Task<byte[]?> GenerarAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct)
+    /// <summary>Cuántos seguimientos fallidos se espera el PDF del proveedor antes de usar el del ERP.</summary>
+    public const int IntentosAntesDeLaPropia = 3;
+
+    /// <summary>El PDF guardado (para entregarlo sin volver a leerlo), o nulo si ya existía o no hay renderizador.</summary>
+    public async Task<byte[]?> GenerarAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct) =>
+        (await IntentarAsync(documento, version, ct)).Pdf;
+
+    /// <summary>
+    /// Como <see cref="GenerarAsync"/>, y además el motivo si quedó pendiente de la representación del proveedor (el seguimiento lo reintenta).
+    /// </summary>
+    public async Task<(byte[]? Pdf, string? Pendiente)> IntentarAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct)
     {
-        if (version.GraphicPdfAttachmentPublicId is not null) return null;
+        if (version.GraphicPdfAttachmentPublicId is not null) return (null, null);
+        if (proveedor is not null && documento.GraphicRepresentationBy == GraphicRepresentationBy.Channel
+            && documento.Status is ElectronicDocumentStatus.Validated or ElectronicDocumentStatus.ValidatedWithNotices)
+        {
+            var delProveedor = await proveedor.PedirAsync(documento, ct);
+            switch (delProveedor.Desenlace)
+            {
+                case DesenlaceDeRepresentacionDelProveedor.Entregado:
+                    if (await artefactos.GuardarAsync(documento, version.VersionNumber, ArtefactosElectronicos.GraphicRepresentation,
+                            GuardadoDeArtefactos.TipoPdf, delProveedor.Bytes!, ct) is not { } id)
+                        return (null, "Representación del proveedor: el almacén de adjuntos no la guardó.");
+                    version.FijarArtefacto(ArtefactoDeVersion.RepresentacionGrafica, id);
+                    await db.SaveChangesAsync(ct);
+                    return (delProveedor.Bytes, null);
+                default:
+                    // Ni «no la tiene» ni «no respondió» frenan la entrega al comprador para siempre: tras unos seguimientos, la del ERP.
+                    if (documento.FollowUpAttempts < IntentosAntesDeLaPropia)
+                        return (null, delProveedor.Desenlace == DesenlaceDeRepresentacionDelProveedor.Pendiente
+                            ? $"Representación del proveedor: {delProveedor.Motivo}"
+                            : "Representación del proveedor: todavía no la entrega; se vuelve a pedir.");
+                    logger.LogInformation("[FE.RepresentacionDelErp] {Numero}: {Motivo} Se usa la del ERP.", documento.Number, delProveedor.Motivo);
+                    break;
+            }
+        }
+        return (await RenderizarAsync(documento, version, ct), null);
+    }
+
+    private async Task<byte[]?> RenderizarAsync(ElectronicDocument documento, ElectronicDocumentVersion version, CancellationToken ct)
+    {
         if (renderer is null)
         {
             logger.LogDebug("[FE.SinRenderizador] {Numero}: la representación gráfica no está registrada en este proceso.", documento.Number);
