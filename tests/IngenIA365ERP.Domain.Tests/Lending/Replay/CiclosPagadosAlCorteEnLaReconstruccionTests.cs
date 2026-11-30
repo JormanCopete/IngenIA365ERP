@@ -96,4 +96,36 @@ public class CiclosPagadosAlCorteEnLaReconstruccionTests
         alVencer.Saldo(LoanConcept.CurrentInterest, 1).Should().Be(alVencer.Plan!.Cuotas[0].Interes,
             "el deudor paga en enero el interés de un período, del 2 de diciembre al 2 de enero");
     }
+
+    /// <summary>
+    /// 2026-11-30 (producción): un crédito cargado con el período completo trae la primera cuota desde el desembolso original. Correrla no deja ese inicio:
+    /// la corriente queda pagada hasta el vencimiento del ciclo pagado, y el interés del período al corte reversado no deja nada causado al día siguiente.
+    /// </summary>
+    [Fact]
+    public void Con_el_inicio_en_el_desembolso_original_la_corriente_queda_pagada_hasta_el_vencimiento_del_ciclo()
+    {
+        var dia = Corte.AddDays(1);
+        var ajuste = new AjusteDelCorte(dia, 1, 30_000m, CreditosDePrueba.Instante(Corte, 1));
+        static EntradaDeReconstruccion DesdeElDesembolso(EntradaDeReconstruccion e) => e with
+        {
+            Operaciones = [e.Operaciones[0] with
+            {
+                CuotasMigradas = e.Operaciones[0].CuotasMigradas!.Select(q => q with
+                {
+                    Vencimiento = q.Vencimiento.AddDays(12), Desde = q.Numero == 1 ? new DateOnly(2026, 9, 30) : null,
+                }).ToList(),
+            }, .. e.Operaciones.Skip(1)],
+        };
+        var sin = DesdeElDesembolso(Migrado()) with { AjustesDelCorte = [ajuste] };
+        var con = DesdeElDesembolso(ConCiclos(1)) with { AjustesDelCorte = [ajuste, ajuste with { Monto = -30_000m }] };
+
+        var plan = MotorDeCartera.Reconstruir(con, dia).Plan!;
+        plan.Cuotas[0].Desde.Should().Be(new DateOnly(2026, 12, 14), "el período empieza donde vencía el ciclo pagado");
+        plan.Cuotas[0].Vencimiento.Should().Be(new DateOnly(2027, 1, 14));
+        MotorDeCartera.Reconstruir(sin, dia, Corte).Libro.Movimientos.Should().Contain(m => m.Clase == LoanTransactionKind.Accrual && m.Monto > 0m);
+        MotorDeCartera.Reconstruir(con, dia, Corte).Libro.Movimientos.Where(m => m.Concepto == LoanConcept.CurrentInterest).Sum(m => m.Monto)
+            .Should().Be(0m, "ni causación ni interés del período al corte el día siguiente");
+        MotorDeCartera.Reconstruir(con, new DateOnly(2026, 12, 14), Corte).Libro.Movimientos
+            .Where(m => m.Clase == LoanTransactionKind.Accrual).Should().BeEmpty("hasta el vencimiento del ciclo pagado no se causa");
+    }
 }
