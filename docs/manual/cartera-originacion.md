@@ -113,6 +113,12 @@ elige sola.
   amarillo, sin bloquear. No cambia la capacidad de descuento (libranza y nómina propia) ni la relación
   cuota/ingreso de vivienda, que son límites legales. Las solicitudes en trámite toman el valor nuevo al
   volver a evaluarse antes de decidir.
+- **Capacidad de descuento con pago por nómina** (explicada el 2026-11-30). Un crédito con forma de pago «Nómina
+  propia» o libranza mide siempre lo que se descuenta contra el ingreso mensual **neto** de la solicitud (Ley 1527
+  de 2012: hasta el 50 %, o la fracción de `Libranza.CapacidadDeDescuento`), aunque la línea no valide ingresos y
+  gastos. Sin ese ingreso la validación bloquea y no admite excepción. La solicitud lo dice: en el formulario, con
+  nómina propia el ingreso lleva asterisco y una nota; en las validaciones, «falta el ingreso mensual neto…» o las
+  cifras (descuentos vigentes, cuota, tope). Se resuelve digitando el ingreso neto o con la forma de pago «Caja».
 - **Forma de pago**: en K1 sólo nómina propia (`OwnPayroll`), y sólo si la persona es empleada
   (`Lending.Application.PaymentFormNotAllowed`). Un convenio de libranza responde
   `Lending.PayrollAgreement.NotAvailable` hasta K2. La certificación de la nómina va como documento.
