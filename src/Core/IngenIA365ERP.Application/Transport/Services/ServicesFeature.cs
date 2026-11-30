@@ -450,7 +450,7 @@ public sealed class SetSubscriptionPriceCommandHandler(IApplicationDbContext db,
 }
 
 public sealed record BillingPolicyDto(Guid PublicId, DateOnly ValidFrom, DateOnly? ValidTo, ProrationPolicy Proration, string SalesDocumentTypeCode,
-    string? WarehouseCode, string? SalesPointCode, short DueDay);
+    string? WarehouseCode, string? SalesPointCode, short DueDay, short? DueInDays = null);
 
 public sealed record ListBillingPoliciesQuery : IRequest<Result<IReadOnlyList<BillingPolicyDto>>>;
 
@@ -458,13 +458,13 @@ public sealed class ListBillingPoliciesQueryHandler(IApplicationDbContext db) : 
 {
     public async Task<Result<IReadOnlyList<BillingPolicyDto>>> Handle(ListBillingPoliciesQuery request, CancellationToken ct) =>
         Result.Success<IReadOnlyList<BillingPolicyDto>>(await db.TransportBillingPolicies.AsNoTracking().OrderByDescending(p => p.ValidFrom)
-            .Select(p => new BillingPolicyDto(p.PublicId, p.ValidFrom, p.ValidTo, p.Proration, p.SalesDocumentTypeCode, p.WarehouseCode, p.SalesPointCode, p.DueDay))
+            .Select(p => new BillingPolicyDto(p.PublicId, p.ValidFrom, p.ValidTo, p.Proration, p.SalesDocumentTypeCode, p.WarehouseCode, p.SalesPointCode, p.DueDay, p.DueInDays))
             .ToListAsync(ct));
 }
 
 /// <summary>Una política de facturación con vigencia (T106; FR-034): cierra la vigente la víspera; no hay cruces.</summary>
 public sealed record SetBillingPolicyCommand(DateOnly ValidFrom, ProrationPolicy Proration, string SalesDocumentTypeCode, string? WarehouseCode,
-    string? SalesPointCode, short DueDay) : IRequest<Result<Guid>>;
+    string? SalesPointCode, short DueDay, short? DueInDays = null) : IRequest<Result<Guid>>;
 
 public sealed class SetBillingPolicyCommandValidator : AbstractValidator<SetBillingPolicyCommand>
 {
@@ -476,6 +476,8 @@ public sealed class SetBillingPolicyCommandValidator : AbstractValidator<SetBill
         RuleFor(x => x.WarehouseCode).MaximumLength(10);
         RuleFor(x => x.SalesPointCode).MaximumLength(10);
         RuleFor(x => x.DueDay).InclusiveBetween((short)0, (short)28).WithMessage("El día de vencimiento va de 1 a 28 (0 = último día del mes).");
+        RuleFor(x => x.DueInDays).InclusiveBetween((short)1, (short)360).When(x => x.DueInDays is not null)
+            .WithMessage("Los días para vencer van de 1 a 360.");
     }
 }
 
@@ -503,6 +505,7 @@ public sealed class SetBillingPolicyCommandHandler(IApplicationDbContext db) : I
             WarehouseCode = string.IsNullOrWhiteSpace(request.WarehouseCode) ? null : request.WarehouseCode.Trim().ToUpperInvariant(),
             SalesPointCode = string.IsNullOrWhiteSpace(request.SalesPointCode) ? null : request.SalesPointCode.Trim().ToUpperInvariant(),
             DueDay = request.DueDay,
+            DueInDays = request.DueInDays,
         };
         db.TransportBillingPolicies.Add(nueva);
         await db.SaveChangesAsync(ct);

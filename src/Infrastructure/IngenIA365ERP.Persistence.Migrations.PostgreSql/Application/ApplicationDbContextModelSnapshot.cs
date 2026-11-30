@@ -68806,6 +68806,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<short>("DueDay")
                         .HasColumnType("smallint");
 
+                    b.Property<short?>("DueInDays")
+                        .HasColumnType("smallint");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")

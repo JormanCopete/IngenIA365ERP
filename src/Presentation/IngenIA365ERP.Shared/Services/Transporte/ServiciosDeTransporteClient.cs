@@ -90,7 +90,7 @@ public sealed class ServicioEntradaDto
 }
 
 public sealed record PoliticaDeFacturacionDto(Guid PublicId, DateOnly ValidFrom, DateOnly? ValidTo, int Proration, string SalesDocumentTypeCode, string? WarehouseCode,
-    string? SalesPointCode, short DueDay);
+    string? SalesPointCode, short DueDay, short? DueInDays = null);
 
 public sealed class PoliticaEntradaDto
 {
@@ -100,6 +100,7 @@ public sealed class PoliticaEntradaDto
     public string? WarehouseCode { get; set; }
     public string? SalesPointCode { get; set; }
     public short DueDay { get; set; }
+    public short? DueInDays { get; set; }
 }
 
 public sealed record OmisionDto(Guid VehiclePublicId, string Plate, string InternalNumber, string Code, string Reason);
