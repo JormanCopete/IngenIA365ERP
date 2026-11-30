@@ -345,6 +345,48 @@ public class CanalConectaTests
         consulta.Artefactos.Select(a => a.Tipo).Should().BeEquivalentTo([TipoDeArtefacto.ApplicationResponse, TipoDeArtefacto.XmlFirmado, TipoDeArtefacto.AttachedDocument]);
     }
 
+    // ------------------------------------------------------------------- representación del proveedor (2026-11-30) --
+
+    private async Task<(CanalConecta Canal, DocumentoElectronicoCanonico Doc, ResultadoDeCanal Emision)> EmitidaAsync()
+    {
+        var d = Factura();
+        var canal = ConectaDePrueba.Canal(_stub);
+        var r = await canal.EmitirAsync(d, ConectaDePrueba.Contexto(Cooperativa, d), default);
+        r.Outcome.Should().Be(ChannelOutcome.Validated);
+        return (canal, d, r);
+    }
+
+    [Fact]
+    public async Task El_PDF_del_proveedor_se_descarga_como_representacion_grafica()
+    {
+        var (canal, d, r) = await EmitidaAsync();
+
+        var pdf = await canal.DescargarArtefactoAsync(new ReferenciaDeEnvio("SETT", 98594, DianEnvironment.Testing, r.UniqueCode, r.ExternalReference),
+            TipoDeArtefacto.RepresentacionGrafica, ConectaDePrueba.Contexto(Cooperativa, d), default);
+
+        pdf.Outcome.Should().Be(ChannelOutcome.Validated);
+        var a = pdf.Artefactos.Should().ContainSingle().Subject;
+        a.Tipo.Should().Be(TipoDeArtefacto.RepresentacionGrafica);
+        a.ContentType.Should().Be("application/pdf");
+        a.NombreDeArchivo.Should().EndWith(".pdf");
+        _stub.Peticiones.Last().RequestUri!.AbsolutePath.Should().EndWith("/pdf");
+    }
+
+    [Fact]
+    public async Task Sin_PDF_del_proveedor_404_es_NotFound_y_otro_error_es_pasajero()
+    {
+        var (canal, d, r) = await EmitidaAsync();
+        var referencia = new ReferenciaDeEnvio("SETT", 98594, DianEnvironment.Testing, r.UniqueCode, r.ExternalReference);
+
+        _stub.RespuestaDelPdf = HttpStatusCode.NotFound;
+        (await canal.DescargarArtefactoAsync(referencia, TipoDeArtefacto.RepresentacionGrafica, ConectaDePrueba.Contexto(Cooperativa, d), default))
+            .Outcome.Should().Be(ChannelOutcome.NotFound);
+
+        _stub.RespuestaDelPdf = HttpStatusCode.ServiceUnavailable;
+        (await canal.DescargarArtefactoAsync(referencia, TipoDeArtefacto.RepresentacionGrafica, ConectaDePrueba.Contexto(Cooperativa, d), default))
+            .Outcome.Should().Be(ChannelOutcome.ChannelUnavailable);
+    }
+
     // ------------------------------------------------------------------------------------------ errores RFC 9457 (T023) --
 
     [Fact]
