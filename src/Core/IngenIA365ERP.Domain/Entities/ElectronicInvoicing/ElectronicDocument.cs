@@ -106,6 +106,9 @@ public class ElectronicDocument : AuditableEntity
     /// <summary>Sellado de la configuración.</summary>
     public EmailDeliveryBy EmailDeliveryBy { get; set; } = EmailDeliveryBy.Erp;
 
+    /// <summary>Sellado de la configuración, como <see cref="EmailDeliveryBy"/>. (nuevo, 028)</summary>
+    public GraphicRepresentationBy GraphicRepresentationBy { get; set; } = GraphicRepresentationBy.Erp;
+
     public DateTime? EmailSentAt { get; set; }
 
     /// <summary>La versión vigente (<c>COR_ElectronicDocumentVersions</c>).</summary>

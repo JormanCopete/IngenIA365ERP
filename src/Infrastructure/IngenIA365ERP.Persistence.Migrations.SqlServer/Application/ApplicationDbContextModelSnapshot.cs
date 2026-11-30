@@ -17659,6 +17659,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<int>("GraphicRepresentationBy")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -17876,6 +17879,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasColumnType("int");
 
                     b.Property<int>("Environment")
+                        .HasColumnType("int");
+
+                    b.Property<int>("GraphicRepresentationBy")
                         .HasColumnType("int");
 
                     b.Property<bool>("IsDeleted")
@@ -69386,6 +69392,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<short>("DueDay")
+                        .HasColumnType("smallint");
+
+                    b.Property<short?>("DueInDays")
                         .HasColumnType("smallint");
 
                     b.Property<bool>("IsDeleted")

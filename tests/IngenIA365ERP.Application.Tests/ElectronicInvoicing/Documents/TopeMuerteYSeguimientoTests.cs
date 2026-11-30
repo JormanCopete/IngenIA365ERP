@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Alerts;
 using IngenIA365ERP.Application.Common.Integration.DeadLetters;
 using IngenIA365ERP.Application.Common.Mensajeria;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.ElectronicInvoicing;
 using IngenIA365ERP.Application.ElectronicInvoicing.Channels;
 using IngenIA365ERP.Application.ElectronicInvoicing.Documents;
 using IngenIA365ERP.Domain.ElectronicInvoicing;
@@ -161,6 +162,72 @@ public class TopeMuerteYSeguimientoTests
         x.FollowUpDueAt.Should().BeNull();
         x.FollowUpLastError.Should().NotBeNullOrWhiteSpace();
         await _s.Alertas.Received(1).LevantarAsync(Arg.Is<AlertaALevantar>(a => a.TypeCode == TiposDeAlerta.SeguimientoDetenido), Arg.Any<CancellationToken>());
+    }
+
+    // ------------------------------------------------------------------- representación del proveedor (028) --
+
+    private static readonly byte[] PdfDelProveedor = "%PDF-proveedor"u8.ToArray();
+    private static readonly byte[] PdfDelErp = "%PDF-erp"u8.ToArray();
+
+    private SeguimientoDelDocumento SeguimientoConRepresentacion(IRepresentacionGraficaRenderer renderer) => new(_s.E.Db,
+        new ArrendamientoEnMemoria(_s.E.Db), _s.Artefactos(), _s.Esperas, Topes(), _s.Alertas, _s.E.Reloj, NullLogger<SeguimientoDelDocumento>.Instance,
+        new GeneracionDeRepresentacion(_s.E.Db, _s.Artefactos(), NullLogger<GeneracionDeRepresentacion>.Instance, renderer,
+            new RepresentacionDelProveedor(_s.E.Db, new RegistroDeCanales(_s.Canal), _s.E.Credenciales, _s.E.Tenant)));
+
+    /// <summary>Una factura validada de una vigencia con la representación del proveedor, con su canal que devuelve PDF.</summary>
+    private async Task<(ElectronicDocument Doc, IRepresentacionGraficaRenderer Renderer)> ValidadaConPdfDelProveedorAsync()
+    {
+        _s.Configuracion.GraphicRepresentationBy = GraphicRepresentationBy.Channel;
+        await _s.E.Db.SaveChangesAsync();
+        _s.Canal.Capacidades = CanalDePrueba.Completas() with { DevuelvePdf = true };
+        var d = await _s.FacturaAsync();
+        d.GraphicRepresentationBy.Should().Be(GraphicRepresentationBy.Channel, "se sella de la vigencia al registrar");
+        d.Status = ElectronicDocumentStatus.Validated;
+        d.UniqueCode = "cufe-1";
+        await _s.E.Db.SaveChangesAsync();
+        var renderer = Substitute.For<IRepresentacionGraficaRenderer>();
+        renderer.Renderizar(Arg.Any<SolicitudDeRepresentacion>()).Returns(PdfDelErp);
+        return (d, renderer);
+    }
+
+    private static ResultadoDeCanal ConPdf() => new(ChannelOutcome.Validated, "cufe-1", null, null, null, null, [],
+        [new ArtefactoDelCanal(TipoDeArtefacto.RepresentacionGrafica, "SETP990000123-representacion.pdf", "application/pdf", PdfDelProveedor)],
+        null, null, null, 1);
+
+    [Fact]
+    public async Task Con_la_representacion_del_proveedor_se_guarda_su_PDF_y_no_se_genera_la_del_ERP()
+    {
+        var (d, renderer) = await ValidadaConPdfDelProveedorAsync();
+        _s.Canal.Descargas.Enqueue(ConPdf());
+        _s.Adelantar();
+
+        var r = await SeguimientoConRepresentacion(renderer).CompletarAsync(d.PublicId, default);
+
+        r.Value.Hecho.Should().BeTrue(r.Value.Detalle);
+        _s.Subidas.Should().Contain(u => u.ContentType == "application/pdf" && u.Content.SequenceEqual(PdfDelProveedor));
+        renderer.DidNotReceive().Renderizar(Arg.Any<SolicitudDeRepresentacion>());
+        (await RecargarAsync(d)).Versions.Single().GraphicPdfAttachmentPublicId.Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Si_el_proveedor_no_entrega_su_PDF_se_espera_unos_seguimientos_y_despues_se_usa_la_del_ERP()
+    {
+        var (d, renderer) = await ValidadaConPdfDelProveedorAsync();
+        for (var i = 0; i <= GeneracionDeRepresentacion.IntentosAntesDeLaPropia; i++)
+            _s.Canal.Descargas.Enqueue(ResultadoDeCanal.Sin(ChannelOutcome.NotFound));
+
+        for (var i = 0; i < GeneracionDeRepresentacion.IntentosAntesDeLaPropia; i++)
+        {
+            _s.Adelantar();
+            (await SeguimientoConRepresentacion(renderer).CompletarAsync(d.PublicId, default)).Value.Hecho.Should().BeFalse();
+        }
+        renderer.DidNotReceive().Renderizar(Arg.Any<SolicitudDeRepresentacion>());
+
+        _s.Adelantar();
+        var r = await SeguimientoConRepresentacion(renderer).CompletarAsync(d.PublicId, default);
+
+        r.Value.Hecho.Should().BeTrue(r.Value.Detalle);
+        _s.Subidas.Should().Contain(u => u.ContentType == "application/pdf" && u.Content.SequenceEqual(PdfDelErp));
     }
 
     // ------------------------------------------------------------------------------------------------ reproceso --

@@ -27,7 +27,10 @@ public sealed class CanalGuionado(string codigo = "SIMULADO") : ICanalDeEmisionE
 {
     public string ChannelCode { get; } = codigo;
 
-    public CapacidadesDelCanal Capacidades { get; } = CanalDePrueba.Completas();
+    public CapacidadesDelCanal Capacidades { get; set; } = CanalDePrueba.Completas();
+
+    /// <summary>Lo que responde cada descarga de artefacto (la representación del proveedor); vacía, no se admite.</summary>
+    public Queue<ResultadoDeCanal> Descargas { get; } = new();
 
     public Queue<ResultadoDeCanal> Emisiones { get; } = new();
 
@@ -49,8 +52,11 @@ public sealed class CanalGuionado(string codigo = "SIMULADO") : ICanalDeEmisionE
 
     public Task<ResultadoDeCanal> EmitirEventoAsync(EventoRadianCanonico evento, ContextoDeCanal contexto, CancellationToken ct) => throw new NotSupportedException();
 
-    public Task<ResultadoDeCanal> DescargarArtefactoAsync(ReferenciaDeEnvio referencia, TipoDeArtefacto tipo, ContextoDeCanal contexto, CancellationToken ct) =>
-        throw new NotSupportedException();
+    public Task<ResultadoDeCanal> DescargarArtefactoAsync(ReferenciaDeEnvio referencia, TipoDeArtefacto tipo, ContextoDeCanal contexto, CancellationToken ct)
+    {
+        Llamadas.Add(($"Descargar:{tipo}", contexto.IdempotencyKey, referencia.Numero));
+        return Descargas.Count > 0 ? Task.FromResult(Descargas.Dequeue()) : throw new NotSupportedException();
+    }
 
     public Task<ResultadoDeCanal> ProbarAsync(ContextoDeCanal contexto, CancellationToken ct) => Task.FromResult(ResultadoDeCanal.Sin(ChannelOutcome.Validated));
 

@@ -84,6 +84,7 @@ public sealed class RegistroDeDocumentoElectronico(IApplicationDbContext db, IDa
             CounterpartyName = Recortar(canonico.Counterparty.Name, 200),
             TotalAmount = canonico.Totals.Payable,
             EmailDeliveryBy = configuracion.EmailDeliveryBy,
+            GraphicRepresentationBy = configuracion.GraphicRepresentationBy,
             CorrectsDocumentId = pedido.Corrige?.Id,
             WaitsForDocumentId = pedido.EsperaA?.Id,
             NextAttemptAt = ahora,

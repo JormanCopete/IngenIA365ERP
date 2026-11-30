@@ -57,13 +57,13 @@
         <h4>Política de facturación</h4>
         <IndicadorDeCarga Cargando="@_carga.Activa">
             <table class="data-grid">
-                <thead><tr><th>Desde</th><th>Hasta</th><th>Cobro a mitad de mes</th><th>Tipo de documento</th><th>Bodega</th><th>Día de vencimiento</th></tr></thead>
+                <thead><tr><th>Desde</th><th>Hasta</th><th>Cobro a mitad de mes</th><th>Tipo de documento</th><th>Bodega</th><th>Vencimiento</th></tr></thead>
                 <tbody>
                     @foreach (var p in _politicas)
                     {
                         <tr>
                             <td>@p.ValidFrom.ToString("dd/MM/yyyy")</td><td>@p.ValidTo?.ToString("dd/MM/yyyy")</td><td>@(p.Proration == 2 ? "Proporcional a los días" : "Mes completo")</td>
-                            <td>@p.SalesDocumentTypeCode</td><td>@p.WarehouseCode</td><td>@(p.DueDay == 0 ? "Último del mes" : p.DueDay.ToString())</td>
+                            <td>@p.SalesDocumentTypeCode</td><td>@p.WarehouseCode</td><td>@(p.DueInDays is > 0 ? $"{p.DueInDays} días después de la factura" : p.DueDay == 0 ? "Último del mes" : $"Día {p.DueDay}")</td>
                         </tr>
                     }
                 </tbody>
@@ -77,6 +77,7 @@
                     <label class="campo">Tipo de documento de venta * <input class="e-input" @bind="_p.SalesDocumentTypeCode" maxlength="10" /></label>
                     <label class="campo">Bodega * <input class="e-input" @bind="_p.WarehouseCode" maxlength="10" /></label>
                     <label class="campo">Día de vencimiento (0 = último) <input type="number" class="e-input" @bind="_p.DueDay" min="0" max="28" /></label>
+                    <label class="campo">Días para vencer desde la factura <input type="number" class="e-input" @bind="_p.DueInDays" min="1" max="360" placeholder="vacío = usa el día" /></label>
                 </div>
                 <div class="toolbar"><SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_p.SalesDocumentTypeCode))" OnClick="@GuardarPoliticaAsync">Guardar política</SfButton></div>
             </PermissionGate>

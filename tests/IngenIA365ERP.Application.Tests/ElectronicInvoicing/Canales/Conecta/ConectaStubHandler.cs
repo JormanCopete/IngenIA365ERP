@@ -57,6 +57,9 @@ public sealed class ConectaStubHandler : HttpMessageHandler
     /// <summary>Respuestas forzadas a la próxima emisión (código y cuerpo).</summary>
     public Queue<(HttpStatusCode Codigo, string Cuerpo)> RespuestasDeEmision { get; } = new();
 
+    /// <summary>Cómo responde <c>GET /v1/documents/{id}/pdf</c>: 200 con un PDF, 404 (el proveedor no lo entregó) o un error.</summary>
+    public HttpStatusCode RespuestaDelPdf { get; set; } = HttpStatusCode.OK;
+
     /// <summary>Cuántos 401 responde la API antes de aceptar el token.</summary>
     public int NoAutorizadosPendientes { get; set; }
 
@@ -201,6 +204,13 @@ public sealed class ConectaStubHandler : HttpMessageHandler
             });
         }
         var artefacto = partes[3];
+        if (artefacto == "pdf")
+        {
+            if (RespuestaDelPdf != HttpStatusCode.OK) return new HttpResponseMessage(RespuestaDelPdf);
+            var pdf = new ByteArrayContent(Encoding.ASCII.GetBytes($"%PDF-1.4 {d.Numero}"));
+            pdf.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = pdf };
+        }
         var listo = artefacto switch
         {
             "xml" => d.Codigo is not null,

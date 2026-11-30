@@ -17534,6 +17534,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<int>("GraphicRepresentationBy")
+                        .HasColumnType("integer");
+
                     b.Property<bool>("IsDeleted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -17750,6 +17753,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasColumnType("integer");
 
                     b.Property<int>("Environment")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("GraphicRepresentationBy")
                         .HasColumnType("integer");
 
                     b.Property<bool>("IsDeleted")
@@ -68798,6 +68804,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasColumnType("character varying(100)");
 
                     b.Property<short>("DueDay")
+                        .HasColumnType("smallint");
+
+                    b.Property<short?>("DueInDays")
                         .HasColumnType("smallint");
 
                     b.Property<bool>("IsDeleted")

@@ -83,6 +83,7 @@ public sealed class TransmitByCurrentChannelCommandHandler(IApplicationDbContext
         documento.ChannelCode = nuevo;
         documento.SoftwareId = vigente.SoftwareId;
         documento.EmailDeliveryBy = vigente.EmailDeliveryBy;
+        documento.GraphicRepresentationBy = vigente.GraphicRepresentationBy;
         documento.NextAttemptAt = reloj.UtcNow;
         await db.SaveChangesAsync(ct);
         return Result.Success(new CambioDeCanalDto(documento.PublicId, sellado, nuevo, documento.Status));

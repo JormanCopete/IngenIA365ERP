@@ -34,6 +34,7 @@ public static class ErroresDeNumeracionYConfiguracion
     public const string NoResolutionForChannelCode = "ElectronicInvoicing.Settings.NoResolutionForChannel";
     public const string SimulatedInProductionCode = "ElectronicInvoicing.Settings.SimulatedInProduction";
     public const string ChannelCannotSendEmailCode = "ElectronicInvoicing.Settings.ChannelCannotSendEmail";
+    public const string ChannelHasNoPdfCode = "ElectronicInvoicing.Settings.ChannelHasNoPdf";
     public const string SettingsOverlapsCode = "ElectronicInvoicing.Settings.Overlaps";
     public const string SettingsMissingCode = "ElectronicInvoicing.Settings.Missing";
     public const string CredentialMismatchCode = "ElectronicInvoicing.CredentialMismatch";
@@ -140,6 +141,11 @@ public static class ErroresDeNumeracionYConfiguracion
     public static Error ChannelCannotSendEmail(string canal) =>
         new ErrorConDatos(ChannelCannotSendEmailCode,
             $"El canal {canal} no entrega el documento por correo: elija que lo envíe el ERP.", new { channelCode = canal });
+
+    /// <summary>La representación del proveedor con un canal que no la devuelve. (nuevo, 028)</summary>
+    public static Error ChannelHasNoPdf(string canal) =>
+        new ErrorConDatos(ChannelHasNoPdfCode,
+            $"El canal {canal} no entrega su propia representación gráfica: elija la del ERP.", new { channelCode = canal });
 
     public static Error SettingsOverlaps(DateOnly validFrom) =>
         new ErrorConDatos(SettingsOverlapsCode,

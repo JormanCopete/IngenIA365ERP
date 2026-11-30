@@ -89,6 +89,17 @@ public class ConfiguracionYResolucionesTests
     }
 
     [Fact]
+    public async Task La_representacion_del_proveedor_exige_un_canal_que_devuelva_PDF_y_se_guarda_en_la_vigencia()
+    {
+        var r = await Configurar().Handle(Pedido() with { GraphicRepresentationBy = GraphicRepresentationBy.Channel }, default);
+        r.Error.Code.Should().Be(ErroresDeNumeracionYConfiguracion.ChannelHasNoPdfCode);
+
+        var ok = await Configurar().Handle(Pedido(), default);
+        ok.IsSuccess.Should().BeTrue(ok.IsFailure ? ok.Error.Message : "");
+        ok.Value.GraphicRepresentationBy.Should().Be(GraphicRepresentationBy.Erp);
+    }
+
+    [Fact]
     public async Task Rechaza_el_simulado_en_produccion()
     {
         var r = await Configurar().Handle(Pedido(ambiente: DianEnvironment.Production), default);

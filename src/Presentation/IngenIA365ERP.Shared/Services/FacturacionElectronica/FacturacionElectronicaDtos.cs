@@ -29,7 +29,8 @@ public sealed record VigenciaDeEmisionDto(
     string Reason,
     string? CreatedByName,
     Guid? ChannelTenantId = null,
-    string? ChannelEndpoint = null);
+    string? ChannelEndpoint = null,
+    int GraphicRepresentationBy = 1);
 
 public sealed record CapacidadesDelCanalDto(
     IReadOnlyList<string> DocumentKinds,
@@ -84,7 +85,8 @@ public sealed record ConfiguracionDeEmisionRequest(
     string? IssuerEmail = null,
     Guid? ChannelTenantId = null,
     string? ChannelEndpoint = null,
-    string? ConfirmProduction = null);
+    string? ConfirmProduction = null,
+    string GraphicRepresentationBy = "Erp");
 
 public sealed record MensajeDelCanalDto(string Rule, string Kind, string Text, string? Translation);
 
