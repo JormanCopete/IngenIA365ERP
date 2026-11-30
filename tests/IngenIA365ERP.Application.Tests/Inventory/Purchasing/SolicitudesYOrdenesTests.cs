@@ -413,6 +413,32 @@ public class SolicitudesYOrdenesTests
     // ---------------------------------------------------------------------------------------- PDF y envío --
 
     [Fact]
+    public async Task La_recepcion_confirmada_se_imprime_con_su_titulo_y_las_lineas_de_la_orden()
+    {
+        var c = await CrearAsync();
+        var (orden, linea) = await OrdenConfirmadaAsync(c, 100m, 1_000m);
+        var recibida = await RecibirAsync(c, linea, 60m);
+        (await c.ConfirmarAsync(recibida.Value.PublicId)).IsSuccess.Should().BeTrue();
+        var pdf = new PdfDePrueba();
+
+        var r = await new GetPurchaseDocumentPdfQueryHandler(c.K.Vista(), new ModeloDeOrdenDeCompra(c.C.Db, c.Calculo()), [pdf])
+            .Handle(new GetPurchaseDocumentPdfQuery(recibida.Value.PublicId), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        r.Value.FileName.Should().StartWith("recepcion-");
+        var modelo = pdf.Ultima!;
+        modelo.Class.Should().Be(DocumentClass.PurchaseReceipt);
+        modelo.Titulo.Should().Be("RECEPCIÓN DE MERCANCÍA");
+        modelo.Proveedor.Name.Should().Be("Distribuidora del Valle S.A.S.");
+        modelo.Lineas.Should().ContainSingle().Which.Quantity.Should().Be(60m);
+
+        // La orden también sale por la ruta común, con su título de siempre.
+        (await new GetPurchaseDocumentPdfQueryHandler(c.K.Vista(), new ModeloDeOrdenDeCompra(c.C.Db, c.Calculo()), [pdf])
+            .Handle(new GetPurchaseDocumentPdfQuery(orden.PublicId), default)).Value.FileName.Should().StartWith("orden-de-compra-");
+        pdf.Ultima!.Titulo.Should().Be("ORDEN DE COMPRA");
+    }
+
+    [Fact]
     public async Task El_PDF_lleva_la_copia_fiscal_del_proveedor_la_entrega_las_condiciones_los_impuestos_y_los_totales()
     {
         var c = await CrearAsync();

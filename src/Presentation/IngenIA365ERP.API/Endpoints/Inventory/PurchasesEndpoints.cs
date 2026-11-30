@@ -38,6 +38,17 @@ public class PurchasesEndpoints : ICarterModule
     {
         var compras = app.MapGroup(Ruta).WithTags("Inventory Purchases").RequireAuthorization();
 
+        // 2026-11-30 (pedido del dueño): cualquier documento de compra en PDF —recepción, factura del proveedor (también la de la compra
+        // directa), soporte, notas, devoluciones, solicitud y orden—, con el mismo dibujo de la orden.
+        compras.MapGet("/documents/{id:guid}/pdf", async (Guid id, ISender sender, CancellationToken ct) =>
+            {
+                var pdf = await sender.Send(new GetPurchaseDocumentPdfQuery(id), ct);
+                return pdf.IsSuccess ? (object)Results.File(pdf.Value.Pdf, "application/pdf", pdf.Value.FileName) : pdf;
+            })
+            .WithName("Inventory_Purchases_Documents_Pdf")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(Ver);
+
         // ---------------------------------------------------------------------------------- recepciones (§14.2) --
         var recepciones = compras.MapGroup("/receipts");
         recepciones.MapGet("/", async ([AsParameters] FiltrosDeComprasRequest f, ISender sender, CancellationToken ct) =>
