@@ -1,0 +1,259 @@
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Recaudo
+@using IngenIA365ERP.Shared.Services.Security
+@inject CajaClient Cliente
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@inject IJSRuntime JS
+@inject IngenIA365ERP.Shared.Services.IImpresionDeDocumentos Impresora
+@inject NavigationManager Navegacion
+
+@* 2026-11-30 (pedido del dueño): el recibo completo en una ventana —encabezado, pagador, cada producto con su desglose y su comprobante, cada medio, las
+   anulaciones— y desde ahí imprimirlo (tirilla de 80 mm, carta o PDF, original o copia), enviarlo por correo, pedir su anulación o abrir el crédito. *@
+<SfDialog Visible="@(Recibo is not null)" VisibleChanged="@CambiarVisibilidadAsync" Header="@Titulo" Width="900px" IsModal="true" ShowCloseIcon="true"
+          AllowDragging="true" CssClass="ventana-de-recibo">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando el recibo…">
+                @if (_detalle is { } d)
+                {
+                    var doc = d.Document;
+                    <div class="kpi-grid">
+                        <div class="kpi-card"><span class="label">Estado</span><span>@TextosDeRecibos.Estado(d.Status)</span></div>
+                        <div class="kpi-card"><span class="label">Aplicado</span><span class="kpi-value">@LecturaDeValor.MostrarMonto(doc.TotalApplied)</span></div>
+                        @if (doc.TotalDiscount != 0m)
+                        {
+                            <div class="kpi-card"><span class="label">Descuento por anticipo</span><span>@LecturaDeValor.MostrarMonto(doc.TotalDiscount)</span></div>
+                        }
+                        <div class="kpi-card"><span class="label">Recibido</span><span>@LecturaDeValor.MostrarMonto(doc.TotalMeans)</span></div>
+                        <div class="kpi-card"><span class="label">Vueltas</span><span>@LecturaDeValor.MostrarMonto(doc.ChangeGiven)</span></div>
+                    </div>
+
+                    <section class="info-card" aria-label="Datos del recibo">
+                        <div class="form-grid">
+                            <div><span class="label">Código de verificación</span><br />@doc.VerificationCode</div>
+                            <div><span class="label">Fecha valor</span><br />@doc.ValueDate.ToString("yyyy-MM-dd")</div>
+                            <div><span class="label">Registrado</span><br />@doc.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</div>
+                            <div><span class="label">Fecha contable propuesta</span><br />@d.ProposedAccountingDate.ToString("yyyy-MM-dd")</div>
+                            <div><span class="label">Canal</span><br />@TextosDeRecibos.Canal(d.Channel)</div>
+                            <div><span class="label">Oficina</span><br />@doc.Office</div>
+                            <div><span class="label">Punto y caja</span><br />@(string.Join(" · ", new[] { doc.CollectionPoint, doc.CashBox }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } pc ? pc : "—")</div>
+                            <div><span class="label">Cajero</span><br />@(doc.Cashier ?? "—")</div>
+                            <div><span class="label">Pagador</span><br />@doc.Payer @(doc.PayerTaxId is { } t ? $"· {t}" : "") @(doc.PayerIsThirdParty ? "(tercero)" : "")</div>
+                            @if (!string.IsNullOrWhiteSpace(doc.DeliveredBy))
+                            {
+                                <div><span class="label">Entregó el dinero</span><br />@doc.DeliveredBy</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(doc.SourceOfFunds))
+                            {
+                                <div><span class="label">Origen de fondos</span><br />@doc.SourceOfFunds</div>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(d.BackdateReason))
+                            {
+                                <div class="campo-ancho"><span class="label">Motivo de la fecha valor anterior</span><br />@d.BackdateReason</div>
+                            }
+                        </div>
+                        @if (doc.PayerIsThirdParty)
+                        {
+                            <p class="texto-tenue">Pagó un tercero: el producto va enmascarado y sin saldos.</p>
+                        }
+                    </section>
+
+                    <h4>Lo que pagó</h4>
+                    <div class="tabla-desplazable">
+                        <table class="data-grid">
+                            <thead><tr><th>#</th><th>Concepto</th><th>Producto</th><th>Modalidad</th><th class="numero">Valor</th><th class="numero">Descuento</th><th>Comprobante</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var l in doc.Lines.OrderBy(x => x.Ordinal))
+                                {
+                                    var producto = d.Products.FirstOrDefault(p => p.Ordinal == l.Ordinal);
+                                    <tr class="@(producto is { Status: not 1 } ? "fila-alerta" : null)">
+                                        <td>@l.Ordinal</td>
+                                        <td>@l.Description @(producto is { Status: 2 } ? "(reversado por el módulo)" : producto is { Status: 3 } ? "(anulado)" : "")</td>
+                                        <td>@l.Product</td>
+                                        <td>@(l.Modality ?? l.Choice ?? "")</td>
+                                        <td class="numero">@LecturaDeValor.MostrarMonto(l.Amount)</td>
+                                        <td class="numero">@(l.AdvanceDiscount is { } ad && ad != 0m ? LecturaDeValor.MostrarMonto(ad) : "")</td>
+                                        <td>@l.ModuleVoucher @(l.FinalityUntil is { } f ? $"· en firme desde {f:yyyy-MM-dd}" : "")</td>
+                                        <td>
+                                            @if (producto is { Target: 1, ProductPublicId: { } credito })
+                                            {
+                                                <SfButton CssClass="e-flat" OnClick="@(() => Navegacion.NavigateTo($"cartera/creditos/{credito}"))">Ver crédito</SfButton>
+                                            }
+                                        </td>
+                                    </tr>
+                                    @if (l.Breakdown is { } b && (b.Concepts.Count > 0 || b.Periods.Count > 0))
+                                    {
+                                        <tr>
+                                            <td></td>
+                                            <td colspan="7" class="texto-tenue">
+                                                @string.Join(" · ", b.Concepts.Select(c => $"{c.Name} {LecturaDeValor.MostrarMonto(c.Amount)}"))
+                                                @string.Join(" · ", b.Periods.Select(p => $"{p.Period} {LecturaDeValor.MostrarMonto(p.Amount)}"))
+                                                @(b.Installments.Count > 0 ? $" · cuotas {string.Join(", ", b.Installments)}" : "")
+                                                @(b.PayoffAfter is { } s ? $" · saldo después {LecturaDeValor.MostrarMonto(s)}" : "")
+                                                @(b.AccountBalanceAfter is { } sa ? $" · saldo de la cuenta {LecturaDeValor.MostrarMonto(sa)}" : "")
+                                                @(b.NextDueDate is { } nd ? $" · próximo vencimiento {nd:yyyy-MM-dd}" : "")
+                                                @(b.PaidOff ? " · quedó cancelado" : "")
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <h4>Cómo pagó</h4>
+                    <div class="tabla-desplazable">
+                        <table class="data-grid">
+                            <thead><tr><th>Medio</th><th>Referencia</th><th class="numero">Valor</th></tr></thead>
+                            <tbody>
+                                @foreach (var m in doc.Means)
+                                {
+                                    <tr><td>@(m.Name ?? m.Code) <span class="texto-tenue">(@m.Code)</span>@(string.IsNullOrEmpty(m.Last4) ? "" : $" ****{m.Last4}")</td>
+                                        <td>@m.Reference</td><td class="numero">@LecturaDeValor.MostrarMonto(m.Amount)</td></tr>
+                                }
+                                @if (doc.ChangeGiven != 0m)
+                                {
+                                    <tr><td>Vueltas entregadas</td><td></td><td class="numero">-@LecturaDeValor.MostrarMonto(doc.ChangeGiven)</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (d.Voidings.Count > 0)
+                    {
+                        <h4>Anulación</h4>
+                        @foreach (var v in d.Voidings)
+                        {
+                            <p class="@(v.Status == 2 ? "aviso aviso-alerta" : "texto-tenue")">
+                                @(v.Number is { } n ? $"{n} · " : "")@TextosDeRecibos.EstadoDeAnulacion(v.Status) · pedida por @(v.RequestedBy ?? "—") el @v.RequestedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                                · motivo: @v.Reason
+                                @if (v.DecidedAt is { } da)
+                                {
+                                    <span> · decidida por @(v.DecidedBy ?? "—") el @da.ToLocalTime().ToString("yyyy-MM-dd HH:mm")@(string.IsNullOrWhiteSpace(v.DecisionReason) ? "" : $": {v.DecisionReason}")</span>
+                                }
+                            </p>
+                        }
+                    }
+
+                    <PermissionGate Required="Receipts.Receipt.Print">
+                        <section class="info-card" aria-label="Imprimir y enviar">
+                            <div class="toolbar">
+                                <label class="campo-check"><input type="checkbox" @bind="_copia" /> Marcar como COPIA</label>
+                                <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@_accion.Activa" OnClick="@(() => ImprimirAsync(false))">Imprimir tirilla</SfButton>
+                                <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@_accion.Activa" OnClick="@(() => ImprimirAsync(true))">Imprimir carta</SfButton>
+                                <SfButton CssClass="e-flat" IconCss="e-icons e-download" Disabled="@_accion.Activa" OnClick="@(() => DescargarAsync(false))">PDF tirilla</SfButton>
+                                <SfButton CssClass="e-flat" IconCss="e-icons e-download" Disabled="@_accion.Activa" OnClick="@(() => DescargarAsync(true))">PDF carta</SfButton>
+                            </div>
+                            <div class="toolbar">
+                                <input class="e-input" type="email" placeholder="Correo (vacío: el del pagador)" @bind="_correo" aria-label="Correo para enviar el recibo" />
+                                <SfButton CssClass="e-outline" IconCss="e-icons e-send" Disabled="@_accion.Activa" OnClick="@EnviarAsync">Enviar por correo</SfButton>
+                            </div>
+                        </section>
+                    </PermissionGate>
+                }
+            </IndicadorDeCarga>
+        </Content>
+        <FooterTemplate>
+            <div class="toolbar">
+                @if (_detalle is { Status: 1 } d1)
+                {
+                    <PermissionGate Required="Receipts.Voiding.Request">
+                        <SfButton CssClass="e-outline" OnClick="@(() => Navegacion.NavigateTo($"recaudo/anulaciones?numero={Uri.EscapeDataString(d1.Document.Number)}"))">Pedir la anulación</SfButton>
+                    </PermissionGate>
+                }
+                else if (_detalle is { Status: 2 })
+                {
+                    <SfButton CssClass="e-outline" OnClick="@(() => Navegacion.NavigateTo("recaudo/anulaciones?estado=1"))">Ver la anulación</SfButton>
+                }
+                <SfButton CssClass="e-primary" OnClick="@CerrarAsync">Cerrar</SfButton>
+            </div>
+        </FooterTemplate>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    /// <summary>El recibo a mostrar; nulo, la ventana cerrada.</summary>
+    [Parameter] public FilaDeReciboDto? Recibo { get; set; }
+
+    [Parameter] public EventCallback Cerrada { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _accion = new();
+    private DetalleDeReciboDto? _detalle;
+    private Guid? _cargado;
+    private bool _copia = true;
+    private string? _correo;
+
+    private string Titulo => Recibo is null ? "Recibo" : $"Recibo {Recibo.Number} · {Recibo.PayerName}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Recibo is null) { _detalle = null; _cargado = null; return; }
+        if (_cargado == Recibo.PublicId) return;
+        _cargado = Recibo.PublicId;
+        _detalle = null;
+        _copia = true;
+        _correo = null;
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.DetalleDeReciboAsync(Recibo.PublicId);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo cargar el recibo."); return; }
+        _detalle = r.Value;
+    }
+
+    private async Task CambiarVisibilidadAsync(bool visible)
+    {
+        if (!visible) await CerrarAsync();
+    }
+
+    private Task CerrarAsync() => Cerrada.InvokeAsync();
+
+    private async Task DescargarAsync(bool carta)
+    {
+        if (Recibo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Cliente.DocumentoAsync(Recibo.PublicId, carta, _copia);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el recibo."); return; }
+        await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+    }
+
+    /// <summary>La tirilla como imagen en una página de 80 mm (como en la caja); la carta, el PDF al diálogo de impresión. Si no se puede, se descarga.</summary>
+    private async Task ImprimirAsync(bool carta)
+    {
+        if (Recibo is null) return;
+        using var carga = _accion.Iniciar();
+        if (!carta)
+        {
+            var img = await Cliente.TirillaComoImagenAsync(Recibo.PublicId, _copia);
+            if (img.IsSuccess && img.Value is not null)
+            {
+                var html = "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Recibo de caja</title><style>"
+                    + "@page{size:80mm auto;margin:0}html,body{margin:0;padding:0}img{display:block;width:80mm;height:auto}"
+                    + "</style></head><body><img alt=\"Recibo de caja\" src=\"data:image/png;base64,"
+                    + Convert.ToBase64String(img.Value.Contenido) + "\"></body></html>";
+                if (await Impresora.ImprimirAsync(html, "Recibo de caja")) return;
+            }
+        }
+        var r = await Cliente.DocumentoAsync(Recibo.PublicId, carta, _copia);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el recibo."); return; }
+        try
+        {
+            using var flujo = new MemoryStream(r.Value!.Contenido);
+            using var referencia = new DotNetStreamReference(flujo);
+            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
+        }
+        catch (JSException)
+        {
+            await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+        }
+    }
+
+    private async Task EnviarAsync()
+    {
+        if (Recibo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Cliente.AvisarAsync(Recibo.PublicId, string.IsNullOrWhiteSpace(_correo) ? null : _correo.Trim(), new IngenIA365ERP.Shared.Services.Http.ClaveDeOperacion());
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar el recibo."); return; }
+        await Notification.SuccessAsync(r.Value?.Message ?? "Recibo enviado.");
+    }
+}

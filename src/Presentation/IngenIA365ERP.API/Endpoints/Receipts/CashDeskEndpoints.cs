@@ -73,6 +73,30 @@ public class CashDeskEndpoints : ICarterModule
         recibos.MapGet("/", async (DateOnly? from, DateOnly? to, Guid? person, string? number, Guid? session, ISender s, CancellationToken ct) =>
                 await s.Send(new ListReceiptsQuery(from, to, person, number, session), ct))
             .WithName("Receipts_Receipts_List").RequirePermission(Ver);
+        // 2026-11-30 (pedido del dueño): la consulta de recibos con más filtros, paginada y con totales; su resumen, su exportación con el mismo filtro
+        // (exige exportar informes de Recaudo y queda en la auditoría como las demás exportaciones), las opciones de los filtros y el detalle completo.
+        recibos.MapGet("/page", async ([AsParameters] FiltroDeRecibos filtro, ISender s, CancellationToken ct) =>
+                await s.Send(new ListReceiptsPageQuery(filtro), ct))
+            .WithName("Receipts_Receipts_Page").RequirePermission(Ver);
+        recibos.MapGet("/summary", async ([AsParameters] FiltroDeRecibos filtro, ISender s, CancellationToken ct) =>
+                await s.Send(new GetReceiptsSummaryQuery(filtro), ct))
+            .WithName("Receipts_Receipts_Summary").RequirePermission(Ver);
+        recibos.MapGet("/filter-options", async (ISender s, CancellationToken ct) => await s.Send(new GetReceiptFilterOptionsQuery(), ct))
+            .WithName("Receipts_Receipts_FilterOptions").RequirePermission(Ver);
+        recibos.MapGet("/export", async ([AsParameters] FiltroDeRecibos filtro, HttpContext http, ISender s,
+                Application.Receipts.Common.AuditoriaDeRecaudo auditoria, CancellationToken ct) =>
+            {
+                var formato = string.IsNullOrWhiteSpace(filtro.Format) ? "xlsx" : filtro.Format;
+                var resultado = await s.Send(new ExportReceiptsQuery(filtro), ct);
+                if (resultado.IsSuccess && IngenIA365ERP.API.Reports.EntregaDeInformes.EsExportacion(formato) && IngenIA365ERP.API.Reports.EntregaDeInformes.EsFormatoValido(formato))
+                    await auditoria.InformeExportadoAsync("receipts", IngenIA365ERP.API.Reports.EntregaDeInformes.Normalizar(formato), resultado.Value.Filas.Count,
+                        filtro.ParaAuditoria(), ct);
+                return await IngenIA365ERP.API.Reports.EntregaDeInformes.EntregarAsync(resultado, formato, "recibos", http);
+            })
+            .WithName("Receipts_Receipts_Export").RequirePermission(Ver)
+            .RequirePermission(Endpoints.Reports.ReceiptsReportsEndpoints.PermisoDeExportar);
+        recibos.MapGet("/{id:guid}/detail", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetReceiptDetailQuery(id), ct))
+            .WithName("Receipts_Receipts_Detail").RequirePermission(Ver);
         recibos.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetReceiptQuery(id), ct))
             .WithName("Receipts_Receipts_Get").RequirePermission(Ver);
         // 2026-11-24: format=thermal-image devuelve la tirilla como PNG de 80 mm, para que el navegador la imprima a tamaño real.
