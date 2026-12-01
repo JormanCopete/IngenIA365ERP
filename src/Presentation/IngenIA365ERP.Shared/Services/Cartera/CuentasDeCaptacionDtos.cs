@@ -71,14 +71,27 @@ public sealed class CuotaDeLaCuentaDeAportesRequest
     public string? Reason { get; set; }
 }
 
-/// <summary>2026-11-24: lo que pide la apertura de una cuenta de aportes: el origen de la cuota y los canales ofrecidos.</summary>
-public sealed record ModoDeCuotaDeAportesDto(string Mode, IReadOnlyList<int> Channels)
+/// <summary>
+/// 2026-11-24: lo que pide la apertura de una cuenta de aportes: el origen de la cuota y los canales ofrecidos; con la línea (2026-12-01), la cuota que ella
+/// propone.
+/// </summary>
+public sealed record ModoDeCuotaDeAportesDto(string Mode, IReadOnlyList<int> Channels, CuotaDeLaLineaDeAportesDto? Line = null)
 {
     public bool DeLaCuenta => Mode == "DeLaCuenta";
 }
 
-/// <summary>2026-11-24: la cuota de una cuenta de aportes; sin cuota propia rige la de la línea.</summary>
-public sealed record CuotaDeLaCuentaDeAportesDto(bool OwnInstallment, decimal? Amount, int? Periodicity, DateOnly? FirstDueDate, int? PaymentChannel);
+/// <summary>2026-12-01: la cuota que propone una línea de aportes (valor nulo = no se puede calcular sin el titular), su periodicidad y día de vencimiento.</summary>
+public sealed record CuotaDeLaLineaDeAportesDto(decimal? Amount, int Periodicity, byte? DueDay);
+
+/// <summary>
+/// 2026-11-24: la cuota de una cuenta de aportes; sin cuota propia rige la de la línea. <see cref="CurrentAmount"/> y <see cref="CurrentPeriodicity"/>
+/// (2026-12-01): las que rigen hoy, propias o de la línea.
+/// </summary>
+public sealed record CuotaDeLaCuentaDeAportesDto(bool OwnInstallment, decimal? Amount, int? Periodicity, DateOnly? FirstDueDate, int? PaymentChannel)
+{
+    public decimal? CurrentAmount { get; init; }
+    public int? CurrentPeriodicity { get; init; }
+}
 
 /// <summary>El cuerpo de <c>PUT /api/lending/accounts/{id}/parties</c>: el conjunto completo.</summary>
 public sealed class CambiarPartesRequest

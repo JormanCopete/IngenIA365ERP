@@ -63,8 +63,9 @@ public class MemberAccountsEndpoints : ICarterModule
             .RequirePermission(Abrir);
 
         // 2026-11-24: la cuota propia de una cuenta de aportes (Aportes.OrigenDeLaCuota): qué pide la apertura y la corrección con motivo.
-        cuentas.MapGet("/contribution-installment-mode", async (ISender sender, CancellationToken ct) =>
-                await sender.Send(new GetContributionInstallmentModeQuery(), ct))
+        // 2026-12-01: con ?line= trae también la cuota que propone esa línea de aportes (la apertura la precarga).
+        cuentas.MapGet("/contribution-installment-mode", async (Guid? line, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetContributionInstallmentModeQuery(line), ct))
             .WithName("Lending_Accounts_ContributionInstallmentMode")
             .RequirePermission(Abrir);
 

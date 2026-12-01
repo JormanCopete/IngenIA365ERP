@@ -244,16 +244,22 @@
                     Las cuotas ya generadas no cambian: lo corregido rige para las que faltan. Queda en la auditoría con su motivo.
                 </p>
                 <div class="form-grid">
+                    @* 2026-12-01: la periodicidad es la que rige (de la línea o la que la cuenta ya tenía); la fecha del primer descuento se corrige en los dos
+                       modos y una fecha nueva no puede ser anterior a hoy. *@
                     @if (_cuotaPropia)
                     {
                         <label class="campo">Cuota * <input class="e-input numero" type="number" min="0" step="1" @bind="_correccion.Amount" /></label>
-                        <label class="campo">Periodicidad *
-                            <select class="e-input" @bind="_correccion.Periodicity">
-                                @foreach (var p in TextosDeCartera.Periodicidades.Where(p => p.Valor != 0)) { <option value="@p.Valor">@p.Texto</option> }
-                            </select>
-                        </label>
-                        <label class="campo">Fecha del primer pago * <input class="e-input" type="date" @bind="_correccion.FirstDueDate" /></label>
                     }
+                    else
+                    {
+                        <label class="campo">Cuota <input class="e-input numero" readonly value="@(_cuenta?.ContributionInstallment?.CurrentAmount is { } deLinea ? Pesos(deLinea) : "—")" /></label>
+                    }
+                    <label class="campo">Periodicidad
+                        <input class="e-input" readonly value="@(_cuenta?.ContributionInstallment?.CurrentPeriodicity is { } per ? TextosDeCartera.Periodicidad(per) : "—")" />
+                    </label>
+                    <label class="campo">Fecha del primer descuento@(_cuotaPropia ? " *" : "")
+                        <input class="e-input" type="date" @bind="_correccion.FirstDueDate" />
+                    </label>
                     <label class="campo">Canal de pago@(_cuotaPropia ? " *" : "")
                         <select class="e-input" @bind="_correccion.PaymentChannel">
                             <option value="">@(_cuotaPropia ? "Elija el canal…" : "Sin canal fijo")</option>
@@ -264,7 +270,7 @@
                 </div>
                 @if (!_cuotaPropia)
                 {
-                    <p class="texto-tenue">La cuota, la periodicidad y el día de vencimiento son los de la línea («Aportes.OrigenDeLaCuota» en Parámetros de Cartera).</p>
+                    <p class="texto-tenue">La cuota y la periodicidad son las de la línea («Aportes.OrigenDeLaCuota» en Parámetros de Cartera); el día de vencimiento es el de la fecha del primer descuento.</p>
                 }
                 @foreach (var e in _erroresDeCuota) { <p class="aviso aviso-error" role="alert">@e</p> }
                 <div class="toolbar">
@@ -352,21 +358,23 @@
 
     // -------------------------------------------------------------------------------- cuota de aportes (2026-11-24) --
 
-    // 2026-11-28: una cuota propia 0 (p. ej. la migrada de una segunda cuenta) no cobra; sin periodicidad propia rige la de la línea.
-    private static string TextoDeCuota(CuotaDeLaCuentaDeAportesDto q) => q switch
+    // 2026-11-28: una cuota propia 0 (p. ej. la migrada de una segunda cuenta) no cobra; sin periodicidad propia rige la de la línea. 2026-12-01: la cuota
+    // y la periodicidad que rigen (propias o de la línea) y la fecha del primer descuento.
+    private static string TextoDeCuota(CuotaDeLaCuentaDeAportesDto q)
     {
-        { OwnInstallment: true, Amount: 0m } => "Sin cuota: esta cuenta no cobra cuota",
-        { OwnInstallment: true, Amount: { } valor } =>
-            $"{Pesos(valor)} · {(q.Periodicity is { } p ? TextosDeCartera.Periodicidad(p) : "periodicidad de la línea")}{(q.FirstDueDate is { } f ? $" · primer pago {f:dd/MM/yyyy}" : "")}",
-        _ => "La de la línea",
-    };
+        if (q is { OwnInstallment: true, Amount: 0m }) return "Sin cuota: esta cuenta no cobra cuota";
+        var valor = q.CurrentAmount is { } v ? Pesos(v) : "La de la línea";
+        var periodicidad = q.CurrentPeriodicity is { } p ? $" · {TextosDeCartera.Periodicidad(p)}" : string.Empty;
+        var primer = q.FirstDueDate is { } f ? $" · primer descuento {f:dd/MM/yyyy}" : string.Empty;
+        return $"{valor}{periodicidad}{primer}{(q.OwnInstallment ? string.Empty : " (de la línea)")}";
+    }
 
     private async Task AbrirCorreccionDeCuotaAsync()
     {
         if (_cuenta?.ContributionInstallment is not { } q) return;
         _correccion = new CuotaDeLaCuentaDeAportesRequest
         {
-            Amount = q.Amount, Periodicity = q.Periodicity ?? 30, FirstDueDate = q.FirstDueDate, PaymentChannel = q.PaymentChannel,
+            Amount = q.Amount ?? q.CurrentAmount, Periodicity = q.Periodicity, FirstDueDate = q.FirstDueDate, PaymentChannel = q.PaymentChannel,
         };
         _erroresDeCuota = [];
         _claveDeCuota = new ClaveDeOperacion();
@@ -384,8 +392,9 @@
         var pedido = new CuotaDeLaCuentaDeAportesRequest
         {
             Amount = _cuotaPropia ? _correccion.Amount : null,
-            Periodicity = _cuotaPropia ? _correccion.Periodicity : null,
-            FirstDueDate = _cuotaPropia ? _correccion.FirstDueDate : null,
+            // 2026-12-01: la periodicidad no se digita: se conserva la propia de la cuenta (con cuota propia) o rige la de la línea.
+            Periodicity = _cuotaPropia ? _cuenta?.ContributionInstallment?.Periodicity : null,
+            FirstDueDate = _correccion.FirstDueDate,
             PaymentChannel = _correccion.PaymentChannel,
             Reason = _correccion.Reason?.Trim(),
         };
