@@ -20,7 +20,7 @@ namespace IngenIA365ERP.Application.Receipts.CashDesk;
 /// anticipa o abona, siempre que lo vencido se cubra primero.
 /// </remarks>
 public sealed record PoliticaDeCaja(bool ConMoraSoloExigible, bool AnticipoMinimoUnaCuota, IReadOnlyList<string> PrelacionPorClase,
-    bool CargarExigibleAlElegir = false, bool ConMoraPermiteAnticipar = false)
+    bool CargarExigibleAlElegir = false, bool ConMoraPermiteAnticipar = false, bool RedondeoAlPeso = false)
 {
     public const string Aportes = "Aportes";
     public const string Creditos = "Creditos";
@@ -34,7 +34,8 @@ public sealed record PoliticaDeCaja(bool ConMoraSoloExigible, bool AnticipoMinim
         DefectoSiNo(ParametrosDeRecaudoYTesoreria.CajaAnticipoMinimoUnaCuota),
         Clases(Defecto(ParametrosDeRecaudoYTesoreria.CajaPrelacionPorClase)),
         DefectoSiNo(ParametrosDeRecaudoYTesoreria.CajaCargarExigibleAlElegir),
-        DefectoSiNo(ParametrosDeRecaudoYTesoreria.CajaConMoraPermiteAnticipar));
+        DefectoSiNo(ParametrosDeRecaudoYTesoreria.CajaConMoraPermiteAnticipar),
+        DefectoSiNo(ParametrosDeRecaudoYTesoreria.CajaRedondeoAlPeso));
 
     /// <summary>Las reglas vigentes a <paramref name="fecha"/> por el único lector de parámetros; sin él, los defectos.</summary>
     public static async Task<PoliticaDeCaja> LeerAsync(ParametrosDeCaja? parametros, DateOnly fecha, CancellationToken ct)
@@ -45,7 +46,8 @@ public sealed record PoliticaDeCaja(bool ConMoraSoloExigible, bool AnticipoMinim
             await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaAnticipoMinimoUnaCuota, fecha, ct),
             Clases(await parametros.TextoAsync(ParametrosDeRecaudoYTesoreria.CajaPrelacionPorClase, fecha, ct)),
             await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaCargarExigibleAlElegir, fecha, ct),
-            await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaConMoraPermiteAnticipar, fecha, ct));
+            await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaConMoraPermiteAnticipar, fecha, ct),
+            await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaRedondeoAlPeso, fecha, ct));
     }
 
     /// <summary>Las clases de la prelación escrita («Aportes, Creditos»), con su nombre canónico, sin repetir y sin las que no existen.</summary>

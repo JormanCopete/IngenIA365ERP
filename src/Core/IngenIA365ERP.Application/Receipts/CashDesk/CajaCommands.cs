@@ -277,8 +277,11 @@ public sealed class UpdateCashOperationItemsCommandHandler(
         var titularPorDefecto = await db.People.AsNoTracking().Where(p => p.Id == (operacion.BeneficiaryPersonId ?? operacion.PayerPersonId))
             .Select(p => p.PublicId).FirstAsync(ct);
 
+        // 2026-12-01 (Caja.RedondeoAlPeso): el redondeo que puso la caja no lo elige el cajero: si vuelve con los ítems, se descarta y se calcula otra vez.
+        var redondeosGuardados = OperacionesDeCaja.Items(operacion).Where(i => i.IsRounding).Select(i => i.ItemId).ToHashSet();
         // Cada ítem con su identificador desde ahora: las reglas de la caja lo nombran en su rechazo.
-        var pedidos = request.Items.Select(p => p with { ItemId = p.ItemId ?? Guid.NewGuid() }).ToList();
+        var pedidos = request.Items.Where(p => p.ItemId is not { } id || !redondeosGuardados.Contains(id))
+            .Select(p => p with { ItemId = p.ItemId ?? Guid.NewGuid() }).ToList();
         var politica = await PoliticaDeCaja.LeerAsync(parametros, operacion.ValueDate, ct);
         var reglas = new ReglasDeLaCaja(db, obligaciones, cuentas, contabilidad);
         var porLaRegla = (await reglas.EvaluarAsync(politica, titularPorDefecto, operacion.ValueDate,
@@ -371,6 +374,7 @@ public sealed class UpdateCashOperationItemsCommandHandler(
             }
         }
         if (rechazos.Count > 0) return Result.Failure<CashOperationDto>(ErroresDeRecaudo.ItemRechazado(rechazos));
+        if (politica.RedondeoAlPeso) items = await RedondeoAlPeso.AgregarAsync(obligaciones, operacion.ValueDate, items, previos, ct);
 
         operacion.ItemsJson = OperacionesDeCaja.Json(items);
         // Los ítems cambiaron: la imputación anterior ya no vale.

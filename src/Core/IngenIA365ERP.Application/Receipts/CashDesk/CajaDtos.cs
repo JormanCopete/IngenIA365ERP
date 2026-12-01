@@ -105,6 +105,13 @@ public sealed record ItemDeCajaDto(
     /// <summary>2026-11-26: la fracción del interés de la cuota con que se calculó el descuento; nula sin descuento. (nuevo)</summary>
     public decimal? AdvanceDiscountFraction { get; init; }
 
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño, <c>Caja.RedondeoAlPeso</c>): el ítem que pone la caja con los centavos que le faltan a lo que se paga de un crédito para
+    /// llegar al peso siguiente; entra al mismo crédito como valor libre. Lo arma el servidor en cada paso de ítems (los que llegan con su id se descartan y se
+    /// vuelven a calcular) y las reglas de la caja no lo miran. (nuevo)
+    /// </summary>
+    public bool IsRounding { get; init; }
+
     /// <summary>2026-11-26: lo que el asociado paga por el ítem en medios: el valor menos el descuento. (nuevo)</summary>
     public decimal AmountToPay => Amount - AdvanceDiscount;
 }

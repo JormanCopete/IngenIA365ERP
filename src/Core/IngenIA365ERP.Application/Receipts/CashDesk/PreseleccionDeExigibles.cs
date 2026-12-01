@@ -88,7 +88,7 @@ public sealed class PreselectPayablesCommandHandler(
         // Lo que ya estaba y no es de esos productos se conserva (con su id).
         var productos = exigibles.Select(e => e.ProductPublicId).ToHashSet();
         var conservados = OperacionesDeCaja.Items(operacion)
-            .Where(i => i.ProductPublicId is null || !productos.Contains(i.ProductPublicId))
+            .Where(i => !i.IsRounding && (i.ProductPublicId is null || !productos.Contains(i.ProductPublicId)))
             .Select(i => new ItemPedidoDto(i.Target, i.Amount, i.ProductPublicId, i.BeneficiaryPersonPublicId, i.LoanModality, i.AccountModality, i.Choice,
                 i.InstallmentNumber, i.InstallmentPublicIds, i.AdvanceNoticeAccepted, i.MiscConceptPublicId, i.CrossDocument, i.InvoicePublicId, i.ItemId, i.PendingTarget,
                 i.LoadObligationPublicId, i.ProductReference, i.AdvanceDiscount > 0m))
