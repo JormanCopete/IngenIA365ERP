@@ -29,24 +29,41 @@
 
     @* 2026-11-17: una ventana abierta con «Abrir en ventana nueva» (ventanas.js) hereda la sesión de la que la abrió, o
        empieza sin ella si la cooperativa no lo permite. Va aquí, en línea y antes de Blazor, porque la sesión se lee del
-       sessionStorage al arrancar. Sólo copia de una ventana del mismo origen, sólo una vez (el nombre cambia) y sólo las
-       claves de la app. *@
+       sessionStorage al arrancar. Sólo las claves de la app y sólo una vez: el traspaso se borra al leerlo y la marca sale de
+       la URL.
+       2026-12-01: la ventana ya no lee window.opener. Se abre con noopener, porque con opener las dos ventanas corrían en el
+       mismo hilo y la caja se congelaba mientras la otra arrancaba o pintaba. La sesión llega por el traspaso
+       ingenia365-traspaso:{ficha} que deja ventanas.js en localStorage (30 s, un solo uso). *@
     <script>
         (function () {
             try {
-                var n = window.name || '';
-                if (n.indexOf('erp-ventana:') !== 0 || n === 'erp-ventana:abierta') return;
-                window.name = 'erp-ventana:abierta';
+                var T = 'ingenia365-traspaso:';
                 var P = 'ingenia365:';
+                var ahora = Date.now();
+                // Traspasos vencidos que nadie recogió (la ventana no abrió o se cerró antes).
+                Object.keys(localStorage).forEach(function (k) {
+                    if (k.indexOf(T) !== 0) return;
+                    var v = null;
+                    try { v = JSON.parse(localStorage.getItem(k) || 'null'); } catch (x) { v = null; }
+                    if (!v || !(v.expira > ahora)) localStorage.removeItem(k);
+                });
+                var u = new URL(location.href);
+                var m = u.searchParams.get('erp-ventana');
+                if (!m) return;
+                u.searchParams.delete('erp-ventana');
+                history.replaceState(history.state, '', u.pathname + u.search + u.hash);
                 var propias = function (s) { return Object.keys(s).filter(function (k) { return k.indexOf(P) === 0; }); };
-                if (n.indexOf('erp-ventana:con-sesion:') !== 0) {
+                if (m.indexOf('s.') !== 0) {
                     propias(sessionStorage).forEach(function (k) { sessionStorage.removeItem(k); });
                     return;
                 }
-                if (sessionStorage.getItem(P + 'auth_token')) return;
-                var o = window.opener;
-                if (!o || o.location.origin !== location.origin) return;
-                propias(o.sessionStorage).forEach(function (k) { sessionStorage.setItem(k, o.sessionStorage.getItem(k)); });
+                var clave = T + m.substring(2);
+                var crudo = localStorage.getItem(clave);
+                localStorage.removeItem(clave);
+                if (!crudo || sessionStorage.getItem(P + 'auth_token')) return;
+                var t = JSON.parse(crudo);
+                if (!t || !(t.expira > ahora) || !t.datos) return;
+                Object.keys(t.datos).forEach(function (k) { if (k.indexOf(P) === 0) sessionStorage.setItem(k, t.datos[k]); });
             } catch (e) {
                 /* Sin acceso a la ventana que la abrió, ésta pide entrar: es lo de antes. */
                 console.warn('La ventana nueva no pudo tomar la sesión de la que la abrió.', e);
