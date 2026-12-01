@@ -214,6 +214,11 @@
                                             }
                                         </div>
                                     }
+                                    @if (RedondeoDe(item) is { } redondeo)
+                                    {
+                                        @* 2026-12-01 (pedido del dueño, Caja.RedondeoAlPeso): los centavos que faltan para el peso entran al crédito como anticipo. *@
+                                        <p class="texto-apoyo" data-ayuda="La caja cobra cada crédito en pesos enteros: los centavos que faltan entran a este mismo crédito como anticipo de la cuota siguiente.">Redondeo al peso +@V(redondeo.Amount) · entra al crédito como anticipo</p>
+                                    }
                                     @if (obligacion is not null)
                                     {
                                         <div class="texto-tenue">
@@ -614,7 +619,20 @@
     /// <summary>
     /// Lo que paga la persona: lo de los ítems menos el descuento por pago anticipado que asume la cooperativa (2026-11-26), según la última simulación.
     /// </summary>
-    private decimal TotalItems => _items.Sum(i => i.Amount) - TotalDescuentos;
+    private decimal TotalItems => _items.Sum(i => i.Amount) - TotalDescuentos + TotalRedondeo;
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño, <c>Caja.RedondeoAlPeso</c>): los centavos que la última simulación sumó a cada crédito para cobrarlo en pesos enteros. Sólo
+    /// los de créditos que siguen en «Qué paga»; el servidor los recalcula en cada simulación.
+    /// </summary>
+    private decimal TotalRedondeo => (_operacion?.Items ?? []).Where(x => x.IsRounding && _items.Any(i => i.Target == 1 && i.ProductPublicId == x.ProductPublicId))
+        .Sum(x => x.Amount);
+
+    /// <summary>El redondeo del crédito de <paramref name="i"/>, sólo bajo su último ítem.</summary>
+    private ItemDeCajaDto? RedondeoDe(ItemPedidoRequest i) =>
+        i.Target == 1 && i.ProductPublicId is { } producto && _items.LastOrDefault(x => x.Target == 1 && x.ProductPublicId == producto)?.ItemId == i.ItemId
+            ? _operacion?.Items.FirstOrDefault(x => x.IsRounding && x.ProductPublicId == producto)
+            : null;
 
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado de los ítems que lo llevan, según la última simulación.</summary>
     private decimal TotalDescuentos => _items.Where(i => i.ApplyAdvanceDiscount).Sum(DescuentoDe);
@@ -1202,7 +1220,7 @@
         }
         _operacion = r.Value;
         _items.Clear();
-        foreach (var i in _operacion!.Items)
+        foreach (var i in _operacion!.Items.Where(x => !x.IsRounding))
         {
             _items.Add(new ItemPedidoRequest(i.Target, i.Amount, i.ProductPublicId, i.BeneficiaryPersonPublicId, i.LoanModality, i.AccountModality, i.Choice,
                 i.InstallmentNumber, i.InstallmentPublicIds, i.AdvanceNoticeAccepted, i.MiscConceptPublicId, i.CrossDocument, i.InvoicePublicId, i.ItemId,

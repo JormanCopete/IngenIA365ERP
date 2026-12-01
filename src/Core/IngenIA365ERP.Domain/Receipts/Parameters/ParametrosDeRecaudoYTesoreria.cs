@@ -61,6 +61,13 @@ public static class ParametrosDeRecaudoYTesoreria
     /// o usar cualquier otra modalidad, siempre que lo vencido se cubra primero. De fábrica «No»: con mora sólo lo exigible, como hasta ese día.
     /// </summary>
     public const string CajaConMoraPermiteAnticipar = "Caja.ConMoraPermiteAnticipar";
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): la caja cobra cada crédito en pesos enteros. Si lo que se paga de un crédito trae centavos, la caja le suma los que
+    /// faltan para el peso siguiente y entran al mismo crédito como valor libre (anticipo de la cuota siguiente); si el crédito no tiene dónde recibirlos
+    /// (una cancelación), se cobran los centavos. De fábrica «Sí».
+    /// </summary>
+    public const string CajaRedondeoAlPeso = "Caja.RedondeoAlPeso";
     public const string CajaCajeroCierraSuSesionOlvidada = "Caja.CajeroCierraSuSesionOlvidada";
     public const string CajaCajeroApruebaSuDiferencia = "Caja.CajeroApruebaSuDiferencia";
 
@@ -248,6 +255,9 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaConMoraPermiteAnticipar,
                 "Con «Con mora sólo lo exigible» encendido, permite que el mismo recibo pague lo vencido y además anticipe cuotas, abone a capital o use otra modalidad. Anticipo, valor libre, cuota del ciclo y abono a capital cubren primero lo vencido; una cuota futura se anticipa sólo detrás de «Lo exigible» por lo vencido, en el mismo recibo.",
                 false, R1),
+            SiNo(ModuloRecaudo, CajaRedondeoAlPeso,
+                "La caja cobra cada crédito en pesos enteros: si lo que se paga trae centavos, suma los que faltan para el peso siguiente y entran al mismo crédito como anticipo de la cuota siguiente. Si el crédito no tiene dónde recibirlos (una cancelación), se cobran los centavos.",
+                true, R1),
             SiNo(ModuloRecaudo, CajaAnticipoMinimoUnaCuota,
                 "Un crédito sin nada exigible exige en caja al menos una cuota completa en la cuota del ciclo, y en la cuota específica lo que cuesta anticiparla completa.",
                 true, R1),

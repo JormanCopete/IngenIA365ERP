@@ -206,7 +206,8 @@ public sealed class ConfirmacionDeRecibo(
             .Select(p => p.PublicId).FirstAsync(ct);
         var reglas = new ReglasDeLaCaja(db, obligaciones, cuentas, contabilidad);
         var deLaRegla = await reglas.EvaluarAsync(
-            await PoliticaDeCaja.LeerAsync(parametros, operacion.ValueDate, ct), titularDeLaOperacion, operacion.ValueDate, items.Select(ItemDeLaRegla.De).ToList(), ct);
+            await PoliticaDeCaja.LeerAsync(parametros, operacion.ValueDate, ct), titularDeLaOperacion, operacion.ValueDate,
+            items.Where(i => !i.IsRounding).Select(ItemDeLaRegla.De).ToList(), ct);
         if (deLaRegla.Count > 0) return Result.Failure<ReceiptDto>(ErroresDeRecaudo.ItemRechazado(deLaRegla.Select(r => r.Dato).ToList()));
         // 2026-11-26 (pedido del dueño): el descuento por pago anticipado se vuelve a calcular; si cambió (otra fracción, otra cuota), se simula otra vez.
         foreach (var i in items.Where(i => i.AdvanceDiscount > 0m))
