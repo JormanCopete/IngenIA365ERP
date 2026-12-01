@@ -196,7 +196,10 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
             a.Choice switch { 1 => "Reducir el plazo", 2 => "Reducir la cuota", _ => null }, a.AdvanceNoticeAccepted, a.FinalityUntil)
         {
             Breakdown = a.Ordinal >= 1 && a.Ordinal <= itemsDeLaOperacion.Count ? itemsDeLaOperacion[a.Ordinal - 1].Breakdown : null,
-            Modality = a.Target == ApplicationTarget.Loan ? Modalidad(a.LoanModality) : null,
+            // 2026-12-01 (Caja.RedondeoAlPeso): los centavos que la caja sumó para cobrar el crédito en pesos enteros se leen como tales.
+            Modality = a.Target != ApplicationTarget.Loan ? null
+                : a.Ordinal >= 1 && a.Ordinal <= itemsDeLaOperacion.Count && itemsDeLaOperacion[a.Ordinal - 1].IsRounding ? "Redondeo al peso"
+                : Modalidad(a.LoanModality),
             AdvanceDiscount = a.AdvanceDiscount,
         }).ToList();
         var nombresDeMedios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(p => medios.Select(m => m.PaymentMeansId).Contains(p.Id))

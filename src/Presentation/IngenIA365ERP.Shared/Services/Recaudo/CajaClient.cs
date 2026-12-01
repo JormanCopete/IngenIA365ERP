@@ -195,6 +195,9 @@ public sealed record ItemDeCajaDto(Guid ItemId, int Target, decimal Amount, Guid
 
     /// <summary>2026-11-26: la fracción del interés con que se calculó el descuento.</summary>
     public decimal? AdvanceDiscountFraction { get; init; }
+
+    /// <summary>2026-12-01 (pedido del dueño, <c>Caja.RedondeoAlPeso</c>): el ítem que pone la caja con los centavos que le faltan a un crédito para el peso siguiente.</summary>
+    public bool IsRounding { get; init; }
 }
 
 /// <summary>2026-11-17: lo que un pago abona a un rubro (capital, interés corriente, interés de mora, seguro…).</summary>
