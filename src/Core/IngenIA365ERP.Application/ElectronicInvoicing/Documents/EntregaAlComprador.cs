@@ -141,7 +141,7 @@ public sealed class EntregaAlComprador(
         var zip = Empaquetar(documento.Number, attachedDocument, pdf);
         if (zip is not null) adjuntos.Add(new EmailAttachment($"{documento.Number}.zip", GuardadoDeArtefactos.TipoZip, zip));
 
-        var (tipoDeDocumento, tipoEnFrase) = NombreDelTipo(documento.DianDocumentTypeCode);
+        var (tipoDeDocumento, tipoEnFrase) = NombreDelTipo(documento.Kind);
         var modelo = new Dictionary<string, string?>
         {
             ["TipoDeDocumento"] = tipoDeDocumento,
@@ -196,16 +196,16 @@ public sealed class EntregaAlComprador(
     }
 
     /// <summary>
-    /// El nombre del documento para el título y para la frase del correo (con su artículo), por el código DIAN del tipo. Lo que no se reconoce
+    /// El nombre del documento para el título y para la frase del correo (con su artículo), por la clase del documento (no por el código DIAN: los códigos viven en el catálogo). Lo que no se reconoce
     /// sale como «documento electrónico». (2026-11-30: el correo decía «Documento electrónico» para todo.)
     /// </summary>
-    public static (string Titulo, string EnFrase) NombreDelTipo(string? codigoDian) => codigoDian switch
+    public static (string Titulo, string EnFrase) NombreDelTipo(ElectronicDocumentKind clase) => clase switch
     {
-        "01" or "02" or "03" or "04" => ("Factura electrónica de venta", "la factura electrónica de venta"),
-        "91" => ("Nota crédito electrónica", "la nota crédito electrónica"),
-        "92" => ("Nota débito electrónica", "la nota débito electrónica"),
-        "20" => ("Documento equivalente electrónico", "el documento equivalente electrónico"),
-        "94" => ("Nota de ajuste del documento equivalente", "la nota de ajuste del documento equivalente"),
+        ElectronicDocumentKind.Invoice => ("Factura electrónica de venta", "la factura electrónica de venta"),
+        ElectronicDocumentKind.CreditNote => ("Nota crédito electrónica", "la nota crédito electrónica"),
+        ElectronicDocumentKind.DebitNote => ("Nota débito electrónica", "la nota débito electrónica"),
+        ElectronicDocumentKind.PosEquivalent => ("Documento equivalente electrónico", "el documento equivalente electrónico"),
+        ElectronicDocumentKind.PosAdjustmentNote => ("Nota de ajuste del documento equivalente", "la nota de ajuste del documento equivalente"),
         _ => ("Documento electrónico", "el documento electrónico"),
     };
 
