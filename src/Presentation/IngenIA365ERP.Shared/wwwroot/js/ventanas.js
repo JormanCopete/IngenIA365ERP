@@ -11,15 +11,17 @@
 
    La sesión: si la cooperativa lo permite (Security.Session.NewWindowInheritsSession),
    la ventana nueva la hereda de la que la abrió —sin volver a entrar— y las dos
-   quedan en el mismo grupo (inactividad común; cerrar sesión cierra todas). Lo
-   copia un guion en la cabeza de App.razor ANTES de que arranque Blazor, mirando el
-   nombre de la ventana:
+   quedan en el mismo grupo (inactividad común; cerrar sesión cierra todas). La
+   ventana se abre SIEMPRE con noopener (2026-12-01: con opener las dos corrían en
+   el mismo hilo y una congelaba a la otra). La URL lleva ?erp-ventana=…:
 
-     erp-ventana:con-sesion:N   copia la sesión de window.opener (mismo origen);
-     erp-ventana:sin-sesion:N   la borra, por si el navegador la copió solo.
+     s.{ficha}   tomar la sesión del traspaso ingenia365-traspaso:{ficha} (localStorage,
+                 un solo uso, 30 s);
+     n.{ficha}   empezar sin sesión.
 
-   Ese guion cambia el nombre a erp-ventana:abierta para que un F5 posterior no
-   vuelva a copiar nada. MAUI no carga este archivo: allí no hay ventanas.
+   Lo recoge un guion en la cabeza de App.razor ANTES de que arranque Blazor, que
+   borra el traspaso y quita la marca de la URL, así un F5 no vuelve a copiar nada.
+   MAUI no carga este archivo: allí no hay ventanas.
    ========================================================================== */
 
 window.erpVentanas = (function () {
@@ -51,15 +53,51 @@ window.erpVentanas = (function () {
         const arriba = Math.max(0, (window.screenY || 0) + paso);
         consecutivo++;
 
-        const nombre = 'erp-ventana:' + (heredar ? 'con-sesion:' : 'sin-sesion:') + Date.now() + '-' + consecutivo;
-        const rasgos = 'popup=yes,width=' + ancho + ',height=' + alto + ',left=' + izquierda + ',top=' + arriba
-            + (heredar ? '' : ',noopener');
-        const w = window.open(url.pathname + url.search + url.hash, nombre, rasgos);
-        // Con noopener el navegador devuelve null aunque la abra: no se sabe si la bloqueó.
-        if (!heredar) return true;
-        if (!w) return false;
-        try { w.focus(); } catch (e) { /* otra ventana: el foco lo decide el sistema */ }
+        /* 2026-12-01: SIEMPRE con noopener. Una ventana del mismo origen que conserva window.opener queda en el mismo
+           grupo de navegación que la que la abrió y el navegador las corre en el MISMO hilo: mientras la nueva arrancaba
+           Blazor WebAssembly o pintaba una pantalla pesada (el estado de cuenta), la caja se congelaba. Sin opener, la
+           sesión viaja por un traspaso de un solo uso en localStorage que el guion de App.razor recoge y borra. */
+        const ficha = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2))
+            + '-' + consecutivo;
+        if (heredar && !dejarTraspaso(ficha)) return abrirSinSesion(url, ancho, alto, izquierda, arriba);
+        url.searchParams.set(MARCA, (heredar ? 's.' : 'n.') + ficha);
+        window.open(url.pathname + url.search + url.hash, '_blank', rasgos(ancho, alto, izquierda, arriba));
+        // Con noopener el navegador devuelve null aunque la abra: no se sabe si la bloqueó (lo avisa su propio ícono).
         return true;
+    }
+
+    const MARCA = 'erp-ventana';
+    const PREFIJO = 'ingenia365:';
+    const TRASPASO = 'ingenia365-traspaso:';
+    const VIGENCIA_TRASPASO_MS = 30000;
+
+    function rasgos(ancho, alto, izquierda, arriba) {
+        return 'popup=yes,noopener,width=' + ancho + ',height=' + alto + ',left=' + izquierda + ',top=' + arriba;
+    }
+
+    function abrirSinSesion(url, ancho, alto, izquierda, arriba) {
+        url.searchParams.set(MARCA, 'n.0');
+        window.open(url.pathname + url.search + url.hash, '_blank', rasgos(ancho, alto, izquierda, arriba));
+        return true;
+    }
+
+    /* Deja las claves de la app del sessionStorage para que las tome la ventana nueva, una sola vez y por 30 s. Si sigue
+       ahí al vencer, se borra. false si no hay almacenamiento: la ventana nueva pide entrar, como antes sin acceso. */
+    function dejarTraspaso(ficha) {
+        try {
+            const datos = {};
+            for (let i = 0; i < sessionStorage.length; i++) {
+                const k = sessionStorage.key(i);
+                if (k && k.indexOf(PREFIJO) === 0) datos[k] = sessionStorage.getItem(k);
+            }
+            localStorage.setItem(TRASPASO + ficha, JSON.stringify({ expira: Date.now() + VIGENCIA_TRASPASO_MS, datos: datos }));
+            setTimeout(function () {
+                try { localStorage.removeItem(TRASPASO + ficha); } catch (e) { /* nada que limpiar */ }
+            }, VIGENCIA_TRASPASO_MS);
+            return true;
+        } catch (e) {
+            return false;
+        }
     }
 
     /* ---------- Enlaces de la app ---------- */
