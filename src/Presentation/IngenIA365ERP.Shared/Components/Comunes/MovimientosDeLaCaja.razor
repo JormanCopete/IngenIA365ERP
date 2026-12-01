@@ -1,0 +1,51 @@
+@* 2026-12-01 (pedido del dueño): en el arqueo, igual en Recaudo y en el punto de venta, lo que la caja movió de efectivo —lo entregado a la caja
+   principal o a otra caja, lo recibido de ellas, lo llevado a la caja fuerte o sacado de ella— y lo vendido a crédito. Es informativo: lo esperado ya
+   cuenta los movimientos y lo vendido a crédito no entra a la caja, por eso no se cuenta. (nuevo) *@
+@if (Movimientos.Count > 0)
+{
+    <section class="info-card" aria-label="Movimientos de efectivo">
+        <h5>Movimientos de efectivo</h5>
+        <div class="tabla-desplazable">
+            <table class="data-grid">
+                <thead><tr><th>Número</th><th>Movimiento</th><th>Con</th><th class="numero">Valor</th><th>Motivo</th></tr></thead>
+                <tbody>
+                    @foreach (var m in Movimientos)
+                    {
+                        <tr><td>@m.Numero</td><td>@m.Descripcion</td><td>@m.Con</td><td class="numero">@LecturaDeValor.MostrarMonto(m.Valor)</td><td>@m.Motivo</td></tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><th colspan="3">Neto</th><th class="numero">@LecturaDeValor.MostrarMonto(Movimientos.Sum(m => m.Valor))</th><th></th></tr>
+                </tfoot>
+            </table>
+        </div>
+        <p class="hint">Ya están incluidos en lo esperado: positivo entró a la caja, negativo salió.</p>
+    </section>
+}
+@if (Creditos.Count > 0)
+{
+    <section class="info-card" aria-label="Ventas a crédito">
+        <h5>Ventas a crédito (no se cuentan)</h5>
+        <div class="tabla-desplazable">
+            <table class="data-grid">
+                <thead><tr><th>Medio</th><th class="numero">Valor</th></tr></thead>
+                <tbody>
+                    @foreach (var c in Creditos)
+                    {
+                        <tr><td>@c.Medio</td><td class="numero">@LecturaDeValor.MostrarMonto(c.Valor)</td></tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><th>Total a crédito</th><th class="numero">@LecturaDeValor.MostrarMonto(Creditos.Sum(c => c.Valor))</th></tr>
+                </tfoot>
+            </table>
+        </div>
+        <p class="hint">Lo vendido a crédito no entra a la caja: queda por cobrar en Cartera.</p>
+    </section>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<FilaDeMovimientoDeCaja> Movimientos { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<VentaACreditoDeCaja> Creditos { get; set; } = [];
+}
