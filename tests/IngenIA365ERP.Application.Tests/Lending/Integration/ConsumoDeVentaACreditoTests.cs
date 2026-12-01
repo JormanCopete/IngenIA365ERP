@@ -40,6 +40,28 @@ public sealed class ConsumoDeVentaACreditoTests : IAsyncLifetime
     // ------------------------------------------------------------------------------------------------------- nacimiento --
 
     [Fact]
+    public async Task La_venta_de_una_cuota_toma_la_periodicidad_por_defecto_de_la_linea_y_no_pago_unico()
+    {
+        // 2026-11-30 (pedido del dueño): Comercial manda «SinglePayment» siempre que la venta es de una cuota; la obligación nace con la
+        // periodicidad por defecto de la línea (mensual en la de prueba), una cuota y el vencimiento de la venta.
+        _v.Db.CommercialTermEquivalences.Add(Domain.Entities.Lending.Configuration.CommercialTermEquivalence.Nueva(CommercialTermKind.Periodicity,
+            "SINGLEPAYMENT", RepaymentPeriodicity.SinglePayment, null, new DateOnly(2026, 1, 1), 1, DateTime.UtcNow.AddDays(-60)));
+        await _v.Db.SaveChangesAsync();
+        _v.Db.ChangeTracker.Clear();
+        var venta = _v.NuevaVenta(300_000m);
+
+        var (_, r) = await _v.VenderAsync(venta, VentasACreditoDePrueba.ContenidoV2(venta, periodicidad: "SinglePayment", cuotas: 1));
+
+        r.Should().BeOfType<ResultadoDeConsumo.Processed>();
+        var credito = await _v.CreditoDeAsync(venta);
+        var condiciones = await _v.Db.LoanTermsVersions.AsNoTracking().SingleAsync(t => t.LoanId == credito.Id);
+        condiciones.Periodicity.Should().Be(RepaymentPeriodicity.Monthly);
+        condiciones.AmortizationSystem.Should().NotBe(AmortizationSystem.Bullet);
+        var plan = await _v.Db.RepaymentScheduleVersions.AsNoTracking().SingleAsync(p => p.LoanId == credito.Id);
+        plan.InstallmentCount.Should().Be(1);
+    }
+
+    [Fact]
     public async Task Una_v2_validada_crea_la_obligacion_en_especie_con_la_fecha_y_la_factura_de_la_venta()
     {
         var venta = _v.NuevaVenta(600_000m);
