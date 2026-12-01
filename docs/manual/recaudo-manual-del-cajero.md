@@ -259,3 +259,16 @@ también al asociado aunque la pagaduría o la nómina ya se la vayan a desconta
   `Receipts.Receipt.ModalityNotAdmitted`.
 - **El recibo de una recogida en el desembolso** (el que paga facturas a crédito cuando un crédito nuevo las recoge) no se anula desde la caja:
   responde `Receipts.LoanPayoff.VoidWithTheLoan` y se anula anulando el crédito nuevo antes del giro.
+
+## 14. La caja desde el 2026-12-01 (pedido del dueño): cada crédito en pesos enteros
+
+Con `Caja.RedondeoAlPeso` (Recaudo → Configuración → Parámetros; «Sí» de fábrica) la caja nunca cobra centavos de un crédito:
+
+- Si lo que el recibo paga de un crédito (todos sus ítems, menos el descuento por pago anticipado) trae centavos, la caja suma los que faltan para el
+  peso siguiente. Bajo el crédito se ve «Redondeo al peso +0,71 · entra al crédito como anticipo» y el total a pagar ya viene en pesos enteros.
+- Esos centavos entran **al mismo crédito** como un pago de valor libre, aplicado después de lo que eligió el cajero: cubren lo exigible que quedara y, si
+  no queda nada, anticipan la cuota siguiente. En el recibo aparecen como una aplicación aparte del mismo crédito.
+- Las reglas de la caja (con mora sólo lo exigible, al menos una cuota, la prelación) no miran el redondeo: no lo elige el cajero.
+- Si el crédito no tiene dónde recibirlos (una cancelación total, la última cuota), se cobra con sus centavos y el ítem lo avisa.
+- Las cuentas de aportes y ahorros, las facturas y los conceptos varios no se redondean.
+- Con «No» la caja cobra los centavos como hasta ese día.
