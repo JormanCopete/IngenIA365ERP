@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
+using IngenIA365ERP.Application.Common.Integration.Transport;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -174,7 +175,7 @@ public sealed class VoidBulkChargeLineCommandHandler(
 public sealed record GetBulkChargeOptionsQuery : IRequest<Result<BulkChargeOptionsDto>>;
 
 public sealed class GetBulkChargeOptionsQueryHandler(IApplicationDbContext db, VersionVigenteDeLinea versiones, ILectorDeParametros parametros,
-    IDateTimeService reloj) : IRequestHandler<GetBulkChargeOptionsQuery, Result<BulkChargeOptionsDto>>
+    IDateTimeService reloj, IUnidadesDeCobroPorReferencia? unidades = null) : IRequestHandler<GetBulkChargeOptionsQuery, Result<BulkChargeOptionsDto>>
 {
     public async Task<Result<BulkChargeOptionsDto>> Handle(GetBulkChargeOptionsQuery request, CancellationToken ct)
     {
@@ -191,7 +192,8 @@ public sealed class GetBulkChargeOptionsQueryHandler(IApplicationDbContext db, V
                 v.LeerFormasDePago(), v.BulkChargeReportsToBureaus, v.BulkChargeEntersCollection));
         }
         var segregar = await parametros.LeerComoAsync<bool>(ParametrosDeCartera.Modulo, ParametrosDeCartera.SegregacionCargoMasivoPorOtraPersona, hoy, ct: ct);
-        return Result.Success(new BulkChargeOptionsDto(opciones, segregar is { IsSuccess: true, Value: true }));
+        var conUnidades = unidades is not null && await unidades.DisponibleAsync(ct);
+        return Result.Success(new BulkChargeOptionsDto(opciones, segregar is { IsSuccess: true, Value: true }, conUnidades));
     }
 }
 
@@ -268,11 +270,11 @@ public sealed class ListBulkChargeLinesQueryHandler(IApplicationDbContext db, IA
         var total = await consulta.CountAsync(ct);
         var tam = Math.Clamp(request.PageSize, 1, 500);
         var pagina = Math.Max(1, request.Page);
-        var filas = await consulta.OrderBy(x => x.p.LastName).ThenBy(x => x.p.FirstName).ThenBy(x => x.l.Id).Skip((pagina - 1) * tam).Take(tam)
+        var filas = await consulta.OrderBy(x => x.p.LastName).ThenBy(x => x.p.FirstName).ThenBy(x => x.l.Reference).ThenBy(x => x.l.Id).Skip((pagina - 1) * tam).Take(tam)
             .Select(x => new BulkChargeLineDto(x.l.PublicId, x.p.PublicId, x.p.TaxId,
                 x.p.BusinessName ?? (x.p.FirstName + " " + x.p.LastName), x.Agencia, x.l.Amount, x.l.Installments, x.l.FirstDueDate, x.l.RepaymentChannel,
                 x.l.Status, x.l.Reason, x.l.ReasonDetail, x.l.Warning, x.Credito == null ? null : x.Credito.PublicId,
-                x.Credito == null ? null : x.Credito.Number, x.l.SourceRow, x.l.ProcessedAt))
+                x.Credito == null ? null : x.Credito.Number, x.l.SourceRow, x.l.ProcessedAt, x.l.Reference == "" ? null : x.l.Reference))
             .ToListAsync(ct);
         return Result.Success(new BulkChargeLinesPageDto(filas, total, pagina, tam));
     }

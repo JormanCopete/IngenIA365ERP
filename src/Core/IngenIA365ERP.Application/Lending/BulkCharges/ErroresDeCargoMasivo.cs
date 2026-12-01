@@ -51,5 +51,11 @@ public static class ErroresDeCargoMasivo
 
     public static Error LineaDeCorridaInexistente() => new(CodigoLineaDeCorridaInexistente, "El asociado no está en esta corrida.");
 
+    public const string CodigoUnidadesNoDisponibles = "Lending.BulkCharge.ChargeUnitsUnavailable";
+
+    /// <summary>2026-11-30: el origen «vehículos del parque» sin el módulo Transporte encendido en la cooperativa.</summary>
+    public static Error UnidadesNoDisponibles() => new(CodigoUnidadesNoDisponibles,
+        "Los cargos por vehículo necesitan el módulo Transporte encendido en la cooperativa. Pídale al administrador de la plataforma que lo habilite o elija «Asociados activos».");
+
     public static Error NoEsPlano() => new(CodigoNoEsPlano, "Esta corrida toma a los asociados de los filtros, no de un plano.");
 }

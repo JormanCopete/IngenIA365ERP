@@ -46,7 +46,11 @@ public sealed record BulkChargeLineOptionDto(
     bool ReportsToBureaus,
     bool EntersCollection);
 
-public sealed record BulkChargeOptionsDto(IReadOnlyList<BulkChargeLineOptionDto> Lines, bool SegregationRequired);
+/// <summary>
+/// Las opciones de la pantalla. <c>ChargeUnitsAvailable</c> (2026-11-30): si se ofrece el origen «Vehículos del parque» (<see cref="BulkChargeSource.ChargeUnits"/>),
+/// que exige Transporte encendido en la cooperativa.
+/// </summary>
+public sealed record BulkChargeOptionsDto(IReadOnlyList<BulkChargeLineOptionDto> Lines, bool SegregationRequired, bool ChargeUnitsAvailable = false);
 
 /// <summary>Cuántos quedaron fuera por cada motivo.</summary>
 public sealed record BulkChargeReasonCountDto(string Reason, int Count);
@@ -132,7 +136,8 @@ public sealed record BulkChargeLineDto(
     Guid? LoanPublicId,
     string? LoanNumber,
     int? SourceRow,
-    DateTime? ProcessedAt);
+    DateTime? ProcessedAt,
+    string? Reference = null);
 
 public sealed record BulkChargeLinesPageDto(IReadOnlyList<BulkChargeLineDto> Items, int Total, int Page, int PageSize);
 
