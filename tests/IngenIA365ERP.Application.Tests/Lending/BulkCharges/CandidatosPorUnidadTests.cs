@@ -43,6 +43,15 @@ public class CandidatosPorUnidadTests
     }
 
     [Fact]
+    public void Cada_candidato_lleva_el_numero_de_su_unidad()
+    {
+        var candidatos = CandidatosPorUnidad([new UnidadDeCobro(1, "VQA665", 9, "246"), new UnidadDeCobro(1, "WDK926", 9, null)], Fichas,
+            FiltrosResueltos.Ninguno);
+
+        candidatos.Select(c => c.UnitNumber).Should().Equal("246", null);
+    }
+
+    [Fact]
     public void La_oficina_es_la_de_la_ficha_del_dueno_y_sin_ella_la_del_vehiculo()
     {
         var candidatos = CandidatosPorUnidad(Parque, Fichas, FiltrosResueltos.Ninguno);

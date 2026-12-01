@@ -58,6 +58,12 @@ public class BulkChargeLine : AuditableEntity
     /// </summary>
     public string Reference { get; init; } = string.Empty;
 
+    /// <summary>
+    /// El número con que nace la obligación (2026-11-30, pedido del dueño): en el origen por unidades, con el prefijo de la línea en
+    /// <c>CargoMasivo.PrefijoDelNumero</c>, el prefijo, el período y el número de la unidad (<c>43-202612000246</c>). Nulo: el consecutivo de siempre.
+    /// </summary>
+    public string? LoanNumber { get; init; }
+
     /// <summary>Verdadero en <c>Pending</c> (de una corrida confirmada) y <c>Created</c>: ocupa el período del asociado en la línea.</summary>
     public bool HoldsPeriod { get; private set; }
 
@@ -65,12 +71,12 @@ public class BulkChargeLine : AuditableEntity
 
     /// <summary>Una línea de la vista previa que queda fuera, con su motivo.</summary>
     public static BulkChargeLine Omitida(int corrida, int persona, int linea, int periodo, int oficina, string motivo, string? detalle, int? fila = null,
-        string? referencia = null)
+        string? referencia = null, string? numero = null)
     {
         var l = new BulkChargeLine
         {
             RunId = corrida, PersonId = persona, CreditLineId = linea, Period = periodo, BranchId = oficina, SourceRow = fila,
-            Reference = referencia ?? string.Empty,
+            Reference = referencia ?? string.Empty, LoanNumber = numero,
         };
         l.Omitir(motivo, detalle, null);
         return l;
@@ -147,9 +153,15 @@ public static class MotivosDeCargoMasivo
     /// <summary>La unidad de cobro (el vehículo) ya no está vigente al ejecutar: se retiró o se inactivó después de confirmar (2026-11-30).</summary>
     public const string UnidadNoVigente = "UnitNotActive";
 
+    /// <summary>
+    /// Aviso (no impide el cargo): la línea numera por unidad (<c>CargoMasivo.PrefijoDelNumero</c>) y la unidad no tiene número (sin lateral), así que la
+    /// obligación toma el consecutivo (2026-11-30).
+    /// </summary>
+    public const string UnidadSinNumero = "UnitWithoutNumber";
+
     public static IReadOnlyList<string> Todos { get; } =
     [
         Retirado, Fallecido, RetiroEnTramite, YaCargado, NoAsociado, SinPagaduria, SinNominaPropia, FormaNoAdmitida, ReglaDeLinea, TieneMovimientos, Anulado,
-        UnidadNoVigente,
+        UnidadNoVigente, UnidadSinNumero,
     ];
 }

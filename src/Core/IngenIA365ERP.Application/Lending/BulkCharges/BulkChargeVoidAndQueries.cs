@@ -274,7 +274,7 @@ public sealed class ListBulkChargeLinesQueryHandler(IApplicationDbContext db, IA
             .Select(x => new BulkChargeLineDto(x.l.PublicId, x.p.PublicId, x.p.TaxId,
                 x.p.BusinessName ?? (x.p.FirstName + " " + x.p.LastName), x.Agencia, x.l.Amount, x.l.Installments, x.l.FirstDueDate, x.l.RepaymentChannel,
                 x.l.Status, x.l.Reason, x.l.ReasonDetail, x.l.Warning, x.Credito == null ? null : x.Credito.PublicId,
-                x.Credito == null ? null : x.Credito.Number, x.l.SourceRow, x.l.ProcessedAt, x.l.Reference == "" ? null : x.l.Reference))
+                x.Credito == null ? x.l.LoanNumber : x.Credito.Number, x.l.SourceRow, x.l.ProcessedAt, x.l.Reference == "" ? null : x.l.Reference))
             .ToListAsync(ct);
         return Result.Success(new BulkChargeLinesPageDto(filas, total, pagina, tam));
     }

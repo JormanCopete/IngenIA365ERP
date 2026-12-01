@@ -186,6 +186,7 @@ public static class TextosDeCargosMasivos
         "HasMovements" => "Tiene movimientos",
         "Voided" => "Anulado",
         "UnitNotActive" => "Vehículo ya no vigente",
+        "UnitWithoutNumber" => "Sin lateral: número consecutivo",
         _ => motivo,
     };
 
