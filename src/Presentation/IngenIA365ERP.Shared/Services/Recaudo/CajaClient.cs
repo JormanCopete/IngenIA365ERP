@@ -359,6 +359,30 @@ public sealed class CajaClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<ReciboDto>> ReciboAsync(Guid recibo, CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<ReciboDto>(http, auth, HttpMethod.Get, $"{Base}/receipts/{recibo}", null, null, ct);
 
+    /// <summary>2026-11-30 (pedido del dueño): una página de recibos con los totales de todo lo filtrado.</summary>
+    public Task<ResultadoDeInventario<PaginaDeRecibosDto>> PaginaDeRecibosAsync(FiltroDeRecibos filtro, int pagina, int tamano, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<PaginaDeRecibosDto>(http, auth, HttpMethod.Get, EnvioDeVentas.ConQuery($"{Base}/receipts/page",
+            EnvioDeVentas.Query([.. filtro.Pares(), ("page", pagina.ToString()), ("pageSize", tamano.ToString())])), null, null, ct);
+
+    /// <summary>2026-11-30: el resumen de lo filtrado por cajero, medio, día, caja o canal.</summary>
+    public Task<ResultadoDeInventario<ResumenDeRecibosDto>> ResumenDeRecibosAsync(FiltroDeRecibos filtro, string agrupar, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<ResumenDeRecibosDto>(http, auth, HttpMethod.Get, EnvioDeVentas.ConQuery($"{Base}/receipts/summary",
+            EnvioDeVentas.Query([.. filtro.Pares(), ("groupBy", agrupar)])), null, null, ct);
+
+    /// <summary>2026-11-30: cajeros, medios y cajas para los filtros.</summary>
+    public Task<ResultadoDeInventario<OpcionesDeFiltroDeRecibosDto>> OpcionesDeFiltroDeRecibosAsync(CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<OpcionesDeFiltroDeRecibosDto>(http, auth, HttpMethod.Get, $"{Base}/receipts/filter-options", null, null, ct);
+
+    /// <summary>2026-11-30: lo filtrado en Excel o PDF: <c>list</c>, <c>detail</c> o <c>summary</c> (con <paramref name="agrupar"/>).</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> ExportarRecibosAsync(FiltroDeRecibos filtro, string vista, string formato, string? agrupar,
+        CancellationToken ct = default) =>
+        EnvioDeVentas.DescargarAsync(http, auth, EnvioDeVentas.ConQuery($"{Base}/receipts/export",
+            EnvioDeVentas.Query([.. filtro.Pares(), ("view", vista), ("format", formato), ("groupBy", agrupar)])), $"recibos.{formato}", ct);
+
+    /// <summary>2026-11-30: el recibo completo para la ventana de detalle.</summary>
+    public Task<ResultadoDeInventario<DetalleDeReciboDto>> DetalleDeReciboAsync(Guid recibo, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<DetalleDeReciboDto>(http, auth, HttpMethod.Get, $"{Base}/receipts/{recibo}/detail", null, null, ct);
+
     public Task<InvitationApiResult<ArchivoDescargado>> DocumentoAsync(Guid recibo, bool carta, bool copia, CancellationToken ct = default) =>
         EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/receipts/{recibo}/document?format={(carta ? "letter" : "thermal")}&copy={(copia ? "true" : "false")}",
             "recibo.pdf", ct);

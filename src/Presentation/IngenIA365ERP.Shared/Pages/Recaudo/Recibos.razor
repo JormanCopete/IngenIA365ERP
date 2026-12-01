@@ -2,125 +2,442 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Recaudo
+@using IngenIA365ERP.Shared.Components.Recaudo
 @inject CajaClient Cliente
 @inject INotificationService Notification
 @inject DescargaDeArchivos Descargas
 @inject NavigationManager Navegacion
+@inject IJSRuntime JS
 
 <PageTitle>Recibos - IngenIA365ERP</PageTitle>
 
 @* Feature 015, US3 (T0121; FR-044, FR-045, FR-177): los recibos al alcance, su detalle (con pagador tercero, el producto enmascarado y sin saldos) y la
-   reimpresión con la marca «COPIA». *@
+   reimpresión con la marca «COPIA».
+   2026-11-30 (pedido del dueño): más filtros (cajero, medios, caja, canal, estado, destino, producto, valor, descuento), paginación con los totales de
+   todo lo filtrado, columnas a elección (se recuerdan en el equipo), orden por columna, un resumen por cajero, medio, día, caja o canal, exportación a
+   Excel y PDF con el mismo filtro y la ventana con el recibo completo para imprimirlo de todas las formas. *@
 <PermissionGate Required="Receipts.Receipt.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Recibos</h3>
         <div class="toolbar">
-            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@BuscarAsync">Buscar</SfButton>
+            <SfButton CssClass="e-primary" IconCss="e-icons e-search" Disabled="@_carga.Activa" OnClick="@BuscarDesdeElInicioAsync">Buscar</SfButton>
+            <SfButton CssClass="e-flat" Disabled="@_carga.Activa" OnClick="@LimpiarAsync">Limpiar</SfButton>
+            <PermissionGate Required="Receipts.Reports.Export">
+                <SfButton CssClass="e-outline" IconCss="e-icons e-export-excel" Disabled="@_exportando.Activa" OnClick="@(() => ExportarAsync("xlsx"))">Excel</SfButton>
+                <SfButton CssClass="e-outline" IconCss="e-icons e-export-pdf" Disabled="@_exportando.Activa" OnClick="@(() => ExportarAsync("pdf"))">PDF</SfButton>
+                <select class="e-input" value="@_vistaDeExportacion" aria-label="Qué exportar" @onchange="@(e => _vistaDeExportacion = e.Value?.ToString() ?? "list")">
+                    <option value="list">Un renglón por recibo</option>
+                    <option value="detail">Con productos y medios</option>
+                    <option value="summary">El resumen</option>
+                </select>
+            </PermissionGate>
         </div>
     </div>
-    @* 2026-11-24 (pedido del dueño): también por el pagador, buscado por su documento o su nombre; con pagador, las fechas pueden quedar vacías para
-       ver todos sus recibos. *@
-    <div class="form-grid">
-        <label class="campo">Desde <input class="e-input" type="date" @bind="_desde" /></label>
-        <label class="campo">Hasta <input class="e-input" type="date" @bind="_hasta" /></label>
-        <label class="campo">Número <input class="e-input" @bind="_numero" /></label>
-        <label class="campo campo-ancho">Pagador (documento o nombre)
-            <PersonSearchPicker Selected="@_pagador" SelectedChanged="@CambiarPagadorAsync" Compacto="true" ShowHelpText="false"
-                                Placeholder="Documento o nombre del pagador…" />
-        </label>
-    </div>
-    @if (_pagador is not null)
+
+    <section class="info-card" aria-label="Filtros">
+        <div class="form-grid">
+            <label class="campo">Desde <input class="e-input" type="date" @bind="_filtro.Desde" /></label>
+            <label class="campo">Hasta <input class="e-input" type="date" @bind="_filtro.Hasta" /></label>
+            <label class="campo">Número <input class="e-input" data-enter="propio" @bind="_filtro.Numero" @bind:event="oninput" @onkeydown="@TeclaAsync" /></label>
+            <label class="campo campo-ancho">Pagador (documento o nombre)
+                <PersonSearchPicker Selected="@_pagador" SelectedChanged="@CambiarPagadorAsync" Compacto="true" ShowHelpText="false"
+                                    Placeholder="Documento o nombre del pagador…" />
+            </label>
+            <label class="campo">Cajero
+                <select class="e-input" value="@(_filtro.Cajero ?? "")" @onchange="@(e => _filtro.Cajero = Vacio(e.Value))">
+                    <option value="">Todos</option>
+                    @foreach (var c in _opciones?.Cashiers ?? []) { <option value="@c.Value">@c.Name</option> }
+                </select>
+            </label>
+            <label class="campo">Estado
+                <select class="e-input" value="@(_filtro.Estado?.ToString() ?? "")" @onchange="@(e => _filtro.Estado = Entero(e.Value))">
+                    <option value="">Todos</option>
+                    <option value="1">Vigente</option>
+                    <option value="2">Anulación por aprobar</option>
+                    <option value="3">Anulado</option>
+                </select>
+            </label>
+        </div>
+        <SfButton CssClass="e-flat" IconCss="@(_masFiltros ? "e-icons e-chevron-up" : "e-icons e-chevron-down")" OnClick="@(() => _masFiltros = !_masFiltros)">
+            @(_masFiltros ? "Menos filtros" : "Más filtros")@(FiltrosAdicionales > 0 ? $" ({FiltrosAdicionales})" : "")
+        </SfButton>
+        @if (_masFiltros)
+        {
+            <div class="form-grid">
+                <label class="campo">Caja
+                    <select class="e-input" value="@(_filtro.Caja?.ToString() ?? "")" @onchange="@(e => _filtro.Caja = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                        <option value="">Todas</option>
+                        @foreach (var c in _opciones?.CashBoxes ?? []) { <option value="@c.Value">@c.Name</option> }
+                    </select>
+                </label>
+                <label class="campo">Canal
+                    <select class="e-input" value="@(_filtro.Canal?.ToString() ?? "")" @onchange="@(e => _filtro.Canal = Entero(e.Value))">
+                        <option value="">Todos</option>
+                        @foreach (var c in TextosDeRecibos.Canales) { <option value="@c.Valor">@c.Nombre</option> }
+                    </select>
+                </label>
+                <label class="campo">Pagó a
+                    <select class="e-input" value="@(_filtro.Destino?.ToString() ?? "")" @onchange="@(e => _filtro.Destino = Entero(e.Value))">
+                        <option value="">Cualquier destino</option>
+                        @foreach (var c in TextosDeRecibos.Destinos) { <option value="@c.Valor">@c.Nombre</option> }
+                    </select>
+                </label>
+                <label class="campo">Número del producto <input class="e-input" @bind="_filtro.Producto" placeholder="Crédito, cuenta…" /></label>
+                <label class="campo">Valor desde <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" Valor="@_filtro.ValorDesde" ValorChanged="@(v => _filtro.ValorDesde = v)" /></label>
+                <label class="campo">Valor hasta <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" Valor="@_filtro.ValorHasta" ValorChanged="@(v => _filtro.ValorHasta = v)" /></label>
+                <label class="campo-check"><input type="checkbox" @bind="_filtro.ConDescuento" /> Sólo con descuento por pago anticipado</label>
+            </div>
+            <fieldset class="campo campo-ancho">
+                <legend>Medios de pago (el recibo tiene al menos uno de los marcados)</legend>
+                <div class="toolbar">
+                    @foreach (var m in _opciones?.Means ?? [])
+                    {
+                        var codigo = m.Value;
+                        <label class="campo-check"><input type="checkbox" checked="@_filtro.Medios.Contains(codigo)" @onchange="@(e => MarcarMedio(codigo, e.Value is true))" /> @m.Name</label>
+                    }
+                </div>
+            </fieldset>
+        }
+        @if (_pagador is not null)
+        {
+            <p class="texto-tenue">Recibos de @_pagador.FullName@(_filtro.Desde is null && _filtro.Hasta is null ? " en cualquier fecha" : " en el rango de fechas"). Borre las
+                fechas para ver todos.</p>
+        }
+    </section>
+
+    @if (_pagina?.Totals is { } t)
     {
-        <p class="texto-tenue">Recibos de @_pagador.FullName@(_desde is null && _hasta is null ? " en cualquier fecha" : " en el rango de fechas"). Borre las fechas para
-            ver todos.</p>
+        <div class="kpi-grid">
+            <div class="kpi-card"><span class="kpi-value">@t.Count.ToString("N0")</span><span class="kpi-label">Recibos vigentes@(t.Voided > 0 ? $" · {t.Voided:N0} anulados o en anulación" : "")</span></div>
+            <div class="kpi-card"><span class="kpi-value">@LecturaDeValor.MostrarMonto(t.TotalApplied)</span><span class="kpi-label">Aplicado</span></div>
+            <div class="kpi-card"><span class="kpi-value">@LecturaDeValor.MostrarMonto(t.Discount)</span><span class="kpi-label">Descuento por anticipo</span></div>
+            <div class="kpi-card"><span class="kpi-value">@LecturaDeValor.MostrarMonto(t.Received)</span><span class="kpi-label">Recibido (medios menos vueltas)</span></div>
+        </div>
+    }
+
+    <div class="toolbar">
+        <SfButton CssClass="@(_pestana == "lista" ? "e-primary" : "e-outline")" OnClick="@(() => CambiarPestanaAsync("lista"))">Recibos</SfButton>
+        <SfButton CssClass="@(_pestana == "resumen" ? "e-primary" : "e-outline")" OnClick="@(() => CambiarPestanaAsync("resumen"))">Resumen</SfButton>
+        @if (_pestana == "lista")
+        {
+            <SfButton CssClass="e-flat" IconCss="e-icons e-column-chooser" OnClick="@(() => _elegirColumnas = !_elegirColumnas)">Columnas</SfButton>
+        }
+        else
+        {
+            <label class="campo">Agrupar por
+                <select class="e-input" value="@_agrupar" @onchange="@(e => CambiarAgrupacionAsync(e.Value?.ToString()))">
+                    <option value="cashier">Cajero</option>
+                    <option value="means">Medio de pago</option>
+                    <option value="day">Día</option>
+                    <option value="cashBox">Caja</option>
+                    <option value="channel">Canal</option>
+                </select>
+            </label>
+        }
+    </div>
+    @if (_pestana == "lista" && _elegirColumnas)
+    {
+        <div class="info-card toolbar" aria-label="Columnas visibles">
+            @foreach (var c in Columnas)
+            {
+                var clave = c.Clave;
+                <label class="campo-check"><input type="checkbox" checked="@_visibles.Contains(clave)" @onchange="@(e => CambiarColumnaAsync(clave, e.Value is true))" /> @c.Nombre</label>
+            }
+        </div>
     }
 
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Buscando…">
-        <table class="data-grid">
-            <thead><tr><th>Número</th><th>Fecha valor</th><th>Pagador</th><th>Aplicado</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var r in _recibos)
-                {
-                    <tr>
-                        <td>@r.Number</td><td>@r.ValueDate.ToString("yyyy-MM-dd")</td><td>@r.PayerName @(r.PayerIsThirdParty ? "(tercero)" : "")</td>
-                        <td>@r.TotalApplied.ToString("N0")</td><td>@(r.Status switch { 1 => "Vigente", 2 => "Anulación por aprobar", 3 => "Anulado", _ => "—" })</td>
-                        <td>
-                            <SfButton CssClass="e-flat" OnClick="@(() => _detalle = r)">Ver</SfButton>
-                            <PermissionGate Required="Receipts.Receipt.Print">
-                                <SfButton CssClass="e-flat" OnClick="@(() => ReimprimirAsync(r, false))">Copia tirilla</SfButton>
-                                <SfButton CssClass="e-flat" OnClick="@(() => ReimprimirAsync(r, true))">Copia carta</SfButton>
-                            </PermissionGate>
-                            @if (r.Status == 1)
-                            {
-                                @* 2026-11-18 (pedido del dueño): la anulación se pide desde el recibo, con su número ya puesto. *@
-                                <PermissionGate Required="Receipts.Voiding.Request">
-                                    <SfButton CssClass="e-flat" OnClick="@(() => Navegacion.NavigateTo($"recaudo/anulaciones?numero={Uri.EscapeDataString(r.Number)}"))">Anular</SfButton>
-                                </PermissionGate>
-                            }
-                            else if (r.Status == 2)
-                            {
-                                <SfButton CssClass="e-flat" OnClick="@(() => Navegacion.NavigateTo("recaudo/anulaciones?estado=1"))">Ver la anulación</SfButton>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        @if (_detalle is not null)
+        @if (_pestana == "lista")
         {
-            <div class="info-card">
-                <h4>Recibo @_detalle.Number · código @_detalle.VerificationCode</h4>
-                @if (_detalle.Masked) { <p class="texto-tenue">Pagó un tercero: el producto va enmascarado y sin saldos.</p> }
-                @foreach (var a in _detalle.Applications)
-                {
-                    <p>@a.Ordinal. @CajaClient.Destino(a.Target) @a.ProductNumber · @CajaClient.Modalidad(a.LoanModality) · @a.Amount.ToString("N0") · comprobante @a.ModuleVoucherNumber
-                        @(a.FinalityUntil is { } f ? $"· en firme desde {f:yyyy-MM-dd}" : "")</p>
-                }
-                @foreach (var m in _detalle.Means) { <p>@(m.MeansName ?? m.MeansCode) · @m.Amount.ToString("N0") @m.Reference</p> }
-                <p>Vueltas @_detalle.ChangeGiven.ToString("N0")</p>
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead>
+                        <tr>
+                            @foreach (var c in Columnas.Where(c => _visibles.Contains(c.Clave)))
+                            {
+                                var col = c;
+                                <th class="@(col.Numero ? "numero" : null)">
+                                    @if (col.Orden is { } orden)
+                                    {
+                                        <button type="button" class="enlace" @onclick="@(() => OrdenarAsync(orden))">@col.Nombre @Flecha(orden)</button>
+                                    }
+                                    else { @col.Nombre }
+                                </th>
+                            }
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in _pagina?.Items ?? [])
+                        {
+                            var fila = r;
+                            <tr class="@(r.Status != 1 ? "fila-alerta" : null)" @ondblclick="@(() => _abierto = fila)">
+                                @foreach (var c in Columnas.Where(c => _visibles.Contains(c.Clave)))
+                                {
+                                    <td class="@(c.Numero ? "numero" : null)">@c.Valor(r)</td>
+                                }
+                                <td>
+                                    <SfButton CssClass="e-flat" IconCss="e-icons e-eye" OnClick="@(() => _abierto = fila)">Ver</SfButton>
+                                    <PermissionGate Required="Receipts.Receipt.Print">
+                                        <SfButton CssClass="e-flat" IconCss="e-icons e-print" Title="Descargar una copia en tirilla" OnClick="@(() => CopiaAsync(fila))">Copia</SfButton>
+                                    </PermissionGate>
+                                    @if (r.Status == 1)
+                                    {
+                                        <PermissionGate Required="Receipts.Voiding.Request">
+                                            <SfButton CssClass="e-flat" OnClick="@(() => Navegacion.NavigateTo($"recaudo/anulaciones?numero={Uri.EscapeDataString(fila.Number)}"))">Anular</SfButton>
+                                        </PermissionGate>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                        @if (_pagina is { Items.Count: 0 })
+                        {
+                            <tr><td colspan="@(_visibles.Count + 1)" class="texto-tenue">No hay recibos con ese filtro.</td></tr>
+                        }
+                    </tbody>
+                    @if (_pagina is { Items.Count: > 0 } p)
+                    {
+                        <tfoot>
+                            <tr>
+                                @foreach (var c in Columnas.Where(c => _visibles.Contains(c.Clave)))
+                                {
+                                    <th class="@(c.Numero ? "numero" : null)">@(c.Total is { } tot ? LecturaDeValor.MostrarMonto(p.Items.Where(x => x.Status == 1).Sum(tot)) : c == Columnas.First(x => _visibles.Contains(x.Clave)) ? "Vigentes de la página" : "")</th>
+                                }
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
             </div>
+            @if (_pagina is { } pg)
+            {
+                <div class="toolbar">
+                    <SfButton CssClass="e-flat" Disabled="@(pg.Page <= 1 || _carga.Activa)" OnClick="@(() => IrAPaginaAsync(pg.Page - 1))">Anterior</SfButton>
+                    <span class="texto-tenue">Página @pg.Page de @Math.Max(1, (pg.TotalCount + pg.PageSize - 1) / pg.PageSize) · @pg.TotalCount.ToString("N0") recibo(s)</span>
+                    <SfButton CssClass="e-flat" Disabled="@(pg.Page * pg.PageSize >= pg.TotalCount || _carga.Activa)" OnClick="@(() => IrAPaginaAsync(pg.Page + 1))">Siguiente</SfButton>
+                    <label class="campo">Por página
+                        <select class="e-input" value="@_tamano" @onchange="@(e => CambiarTamanoAsync(e.Value?.ToString()))">
+                            <option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="200">200</option>
+                        </select>
+                    </label>
+                </div>
+                <p class="hint">Doble clic en un recibo, o «Ver», para abrirlo completo e imprimirlo.</p>
+            }
+        }
+        else if (_resumen is { } res)
+        {
+            var esMedio = res.GroupBy == "means";
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead>
+                        <tr><th>@NombreDelGrupo(res.GroupBy)</th><th class="numero">Recibos</th>
+                            @if (!esMedio) { <th class="numero">Aplicado</th><th class="numero">Descuento</th> }
+                            <th class="numero">@(esMedio ? "Valor" : "Recibido")</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var g in res.Groups)
+                        {
+                            <tr><td>@g.Name</td><td class="numero">@(g.Count == 0 ? "" : g.Count.ToString("N0"))</td>
+                                @if (!esMedio) { <td class="numero">@LecturaDeValor.MostrarMonto(g.TotalApplied)</td><td class="numero">@LecturaDeValor.MostrarMonto(g.Discount)</td> }
+                                <td class="numero">@LecturaDeValor.MostrarMonto(g.Amount)</td></tr>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr><th>Total</th><th class="numero">@(esMedio ? "" : res.Groups.Sum(g => g.Count).ToString("N0"))</th>
+                            @if (!esMedio) { <th class="numero">@LecturaDeValor.MostrarMonto(res.Groups.Sum(g => g.TotalApplied))</th><th class="numero">@LecturaDeValor.MostrarMonto(res.Groups.Sum(g => g.Discount))</th> }
+                            <th class="numero">@LecturaDeValor.MostrarMonto(res.Groups.Sum(g => g.Amount))</th></tr>
+                    </tfoot>
+                </table>
+            </div>
+            @foreach (var n in res.Notes) { <p class="hint">@n</p> }
         }
     </IndicadorDeCarga>
 </div>
+
+<DetalleDeRecibo Recibo="@_abierto" Cerrada="@(() => _abierto = null)" />
 </PermissionGate>
 
 @code {
+    private const string ClaveDeColumnas = "recaudo.recibos.columnas";
+
+    private sealed record Columna(string Clave, string Nombre, Func<FilaDeReciboDto, string> Valor, bool Numero = false, string? Orden = null,
+        Func<FilaDeReciboDto, decimal>? Total = null);
+
+    private static readonly IReadOnlyList<Columna> Columnas =
+    [
+        new("numero", "Número", r => r.Number, Orden: "number"),
+        new("fecha", "Fecha valor", r => r.ValueDate.ToString("yyyy-MM-dd"), Orden: "date"),
+        new("hora", "Registrado", r => r.RegisteredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm"), Orden: "registered"),
+        new("pagador", "Pagador", r => r.PayerName + (r.PayerIsThirdParty ? " (tercero)" : "")),
+        new("documento", "Documento", r => r.PayerTaxId ?? ""),
+        new("cajero", "Cajero", r => r.Cashier ?? ""),
+        new("caja", "Caja", r => r.CashBox ?? ""),
+        new("oficina", "Oficina", r => r.Office),
+        new("canal", "Canal", r => TextosDeRecibos.Canal(r.Channel)),
+        new("medios", "Medios", r => r.MeansSummary),
+        new("productos", "Productos", r => r.ProductsSummary),
+        new("aplicado", "Aplicado", r => LecturaDeValor.MostrarMonto(r.TotalApplied), true, "amount", r => r.TotalApplied),
+        new("descuento", "Descuento", r => r.Discount == 0m ? "" : LecturaDeValor.MostrarMonto(r.Discount), true, Total: r => r.Discount),
+        new("recibido", "Recibido", r => LecturaDeValor.MostrarMonto(r.Received), true, Total: r => r.Received),
+        new("vueltas", "Vueltas", r => r.ChangeGiven == 0m ? "" : LecturaDeValor.MostrarMonto(r.ChangeGiven), true, Total: r => r.ChangeGiven),
+        new("estado", "Estado", r => TextosDeRecibos.Estado(r.Status)),
+    ];
+
+    private static readonly string[] ColumnasPorDefecto = ["numero", "fecha", "hora", "pagador", "documento", "cajero", "medios", "productos", "aplicado", "recibido", "estado"];
+
     private readonly EstadoDeCarga _carga = new();
-    private IReadOnlyList<ReciboDto> _recibos = [];
-    private ReciboDto? _detalle;
-    private DateOnly? _desde = DateOnly.FromDateTime(DateTime.Now), _hasta = DateOnly.FromDateTime(DateTime.Now);
-    private string? _numero;
+    private readonly EstadoDeCarga _exportando = new();
+    private FiltroDeRecibos _filtro = Nuevo();
     private PersonSearchPicker.PersonSearchItem? _pagador;
+    private OpcionesDeFiltroDeRecibosDto? _opciones;
+    private PaginaDeRecibosDto? _pagina;
+    private ResumenDeRecibosDto? _resumen;
+    private FilaDeReciboDto? _abierto;
+    private HashSet<string> _visibles = [.. ColumnasPorDefecto];
+    private bool _masFiltros, _elegirColumnas;
+    private string _pestana = "lista", _agrupar = "cashier", _vistaDeExportacion = "list";
+    private int _tamano = 50, _numeroDePagina = 1;
+
+    private static FiltroDeRecibos Nuevo() => new() { Desde = DateOnly.FromDateTime(DateTime.Now), Hasta = DateOnly.FromDateTime(DateTime.Now) };
+
+    private int FiltrosAdicionales => (_filtro.Caja is null ? 0 : 1) + (_filtro.Canal is null ? 0 : 1) + (_filtro.Destino is null ? 0 : 1)
+        + (string.IsNullOrWhiteSpace(_filtro.Producto) ? 0 : 1) + (_filtro.ValorDesde is null && _filtro.ValorHasta is null ? 0 : 1) + (_filtro.ConDescuento ? 1 : 0)
+        + (_filtro.Medios.Count > 0 ? 1 : 0);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var opciones = await Cliente.OpcionesDeFiltroDeRecibosAsync();
+        if (opciones.IsSuccess) _opciones = opciones.Value;
+        await BuscarAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            var guardadas = await JS.InvokeAsync<string?>("localStorage.getItem", ClaveDeColumnas);
+            if (!string.IsNullOrWhiteSpace(guardadas))
+            {
+                var claves = guardadas.Split(',', StringSplitOptions.RemoveEmptyEntries).Where(c => Columnas.Any(x => x.Clave == c)).ToHashSet();
+                if (claves.Count > 0) { _visibles = claves; StateHasChanged(); }
+            }
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
+    private async Task CambiarColumnaAsync(string clave, bool visible)
+    {
+        if (visible) _visibles.Add(clave);
+        else if (_visibles.Count > 1) _visibles.Remove(clave);
+        try { await JS.InvokeVoidAsync("localStorage.setItem", ClaveDeColumnas, string.Join(',', Columnas.Select(c => c.Clave).Where(_visibles.Contains))); }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
+    }
+
+    private static string? Vacio(object? v) => string.IsNullOrWhiteSpace(v?.ToString()) ? null : v!.ToString();
+
+    private static int? Entero(object? v) => int.TryParse(v?.ToString(), out var n) ? n : null;
+
+    private void MarcarMedio(string codigo, bool marcado)
+    {
+        if (marcado) { if (!_filtro.Medios.Contains(codigo)) _filtro.Medios.Add(codigo); }
+        else _filtro.Medios.Remove(codigo);
+    }
 
     private async Task CambiarPagadorAsync(PersonSearchPicker.PersonSearchItem? pagador)
     {
         _pagador = pagador;
-        await BuscarAsync();
+        _filtro.Pagador = pagador?.PublicId;
+        await BuscarDesdeElInicioAsync();
     }
 
-    protected override Task OnInitializedAsync() => BuscarAsync();
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await BuscarDesdeElInicioAsync();
+    }
 
+    private async Task LimpiarAsync()
+    {
+        _filtro = Nuevo();
+        _pagador = null;
+        await BuscarDesdeElInicioAsync();
+    }
+
+    private Task BuscarDesdeElInicioAsync()
+    {
+        _numeroDePagina = 1;
+        return BuscarAsync();
+    }
+
+    private Task IrAPaginaAsync(int pagina)
+    {
+        _numeroDePagina = pagina;
+        return BuscarAsync();
+    }
+
+    private Task CambiarTamanoAsync(string? valor)
+    {
+        _tamano = int.TryParse(valor, out var n) ? n : 50;
+        return BuscarDesdeElInicioAsync();
+    }
+
+    private Task OrdenarAsync(string orden)
+    {
+        if (_filtro.Orden == orden) _filtro.Descendente = !_filtro.Descendente;
+        else { _filtro.Orden = orden; _filtro.Descendente = true; }
+        return BuscarDesdeElInicioAsync();
+    }
+
+    private string Flecha(string orden) => _filtro.Orden == orden ? (_filtro.Descendente ? "▼" : "▲") : "";
+
+    private Task CambiarPestanaAsync(string pestana)
+    {
+        _pestana = pestana;
+        if (pestana == "resumen") _vistaDeExportacion = "summary";
+        else if (_vistaDeExportacion == "summary") _vistaDeExportacion = "list";
+        return BuscarAsync();
+    }
+
+    private Task CambiarAgrupacionAsync(string? agrupar)
+    {
+        _agrupar = string.IsNullOrWhiteSpace(agrupar) ? "cashier" : agrupar;
+        return BuscarAsync();
+    }
+
+    private static string NombreDelGrupo(string g) => g switch
+    {
+        "means" => "Medio de pago", "day" => "Día", "cashBox" => "Caja", "channel" => "Canal", _ => "Cajero",
+    };
+
+    /// <summary>La página y los totales; en la pestaña del resumen, también el resumen.</summary>
     private async Task BuscarAsync()
     {
         using var carga = _carga.Iniciar();
-        // 2026-11-18: con número se busca ese recibo en cualquier fecha (y «5» encuentra el «000005»); sin número, el rango de fechas.
-        if (!string.IsNullOrWhiteSpace(_numero))
-        {
-            var uno = await Cliente.ReciboPorNumeroAsync(_numero);
-            if (!uno.IsSuccess) { await Notification.ErrorAsync(uno.ErrorMessage ?? "No se pudieron consultar los recibos."); return; }
-            _recibos = uno.Value is { } x ? [x] : [];
-            return;
-        }
-        var r = await Cliente.RecibosAsync(_desde, _hasta, null, pagador: _pagador?.PublicId);
+        var r = await Cliente.PaginaDeRecibosAsync(_filtro, _numeroDePagina, _tamano);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los recibos."); return; }
-        _recibos = r.Value ?? [];
+        _pagina = r.Value;
+        if (_pestana == "resumen")
+        {
+            var s = await Cliente.ResumenDeRecibosAsync(_filtro, _agrupar);
+            if (!s.IsSuccess) { await Notification.ErrorAsync(s.ErrorMessage ?? "No se pudo armar el resumen."); return; }
+            _resumen = s.Value;
+        }
     }
 
-    private async Task ReimprimirAsync(ReciboDto recibo, bool carta)
+    /// <summary>La copia rápida: la tirilla con la marca «COPIA», descargada. Las demás formas de imprimir están en la ventana del recibo.</summary>
+    private async Task CopiaAsync(FilaDeReciboDto recibo)
     {
-        var r = await Cliente.DocumentoAsync(recibo.PublicId, carta, copia: true);
+        var r = await Cliente.DocumentoAsync(recibo.PublicId, carta: false, copia: true);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar la copia."); return; }
+        await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+    }
+
+    private async Task ExportarAsync(string formato)
+    {
+        using var carga = _exportando.Iniciar();
+        var r = await Cliente.ExportarRecibosAsync(_filtro, _vistaDeExportacion, formato, _vistaDeExportacion == "summary" ? _agrupar : null);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar."); return; }
         await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
     }
 }
