@@ -31,11 +31,17 @@ public enum BulkChargeLineStatus
     Voided = 5,
 }
 
-/// <summary>De dónde salen los asociados de la corrida: los filtros sobre los asociados activos o un plano. (nuevo)</summary>
+/// <summary>
+/// De dónde salen los asociados de la corrida: los filtros sobre los asociados activos, un plano o, desde el 2026-11-30 (pedido del dueño: COOFLOPAL
+/// cobra el fondo de solidaridad por vehículo), las <b>unidades de cobro</b> de otro módulo —hoy los vehículos activos del parque de Transporte— con su
+/// dueño como deudor: una línea, y una obligación, por unidad, con su referencia (la placa). Cartera las conoce sólo por el puerto
+/// <c>IUnidadesDeCobroPorReferencia</c>. (nuevo)
+/// </summary>
 public enum BulkChargeSource
 {
     Filters = 1,
     File = 2,
+    ChargeUnits = 3,
 }
 
 /// <summary>Cómo se elige la forma de pago: una fija para todos o la de la ficha de cada asociado (con la de defecto de la línea si no la admite). (nuevo)</summary>

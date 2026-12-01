@@ -6,6 +6,7 @@ using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Inventory;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
+using IngenIA365ERP.Application.Common.Integration.Transport;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Configuration;
@@ -34,7 +35,8 @@ public sealed record LineaCalculada(
     string? Reason,
     string? Detail,
     string? Warning,
-    int? SourceRow);
+    int? SourceRow,
+    string Reference = "");
 
 /// <summary>El resultado de calcular una corrida: sus líneas, su huella, la versión de la línea y la decisión contable.</summary>
 public sealed record CalculoDeCorrida(
@@ -77,7 +79,8 @@ public sealed class CorridasDeCargoMasivo(
     IApplicationDbContext db,
     VersionVigenteDeLinea versiones,
     SimuladorDeCredito simulador,
-    ValidacionPreviaContableDeCartera validacionPrevia)
+    ValidacionPreviaContableDeCartera validacionPrevia,
+    IUnidadesDeCobroPorReferencia? unidades = null)
 {
     public const string TipoDeComprobante = "CO";
 
@@ -130,6 +133,9 @@ public sealed class CorridasDeCargoMasivo(
         var v = version.Version;
         if (ValidarDatos(run, v) is { } invalido) return Result.Failure<CalculoDeCorrida>(invalido);
 
+        if (run.Source == BulkChargeSource.ChargeUnits && (unidades is null || !await unidades.DisponibleAsync(ct)))
+            return Result.Failure<CalculoDeCorrida>(ErroresDeCargoMasivo.UnidadesNoDisponibles());
+
         var origen = OrigenDeCargoMasivo.Leer(run.FiltersJson);
         var candidatos = await CandidatosAsync(run, origen, ct);
         var contexto = await ContextoAsync(run, candidatos.Select(c => c.PersonId).Distinct().ToList(), ct);
@@ -146,7 +152,8 @@ public sealed class CorridasDeCargoMasivo(
             var primerPago = c.FirstDueDate ?? run.FirstDueDate;
             var oficina = c.BranchId ?? principal;
             LineaCalculada Omitir(string motivo, string? detalle) =>
-                new(c.PersonId, oficina, monto, cuotas, primerPago, RepaymentChannel.Cashier, null, BulkChargeLineStatus.Skipped, motivo, detalle, null, c.Row);
+                new(c.PersonId, oficina, monto, cuotas, primerPago, RepaymentChannel.Cashier, null, BulkChargeLineStatus.Skipped, motivo, detalle, null, c.Row,
+                    c.Reference);
 
             if (c.Error is { } error)
             {
@@ -159,9 +166,11 @@ public sealed class CorridasDeCargoMasivo(
                 lineas.Add(Omitir(motivo, null));
                 continue;
             }
-            if (contexto.YaCargados.TryGetValue(c.PersonId, out var otraCorrida))
+            if (contexto.YaCargados.TryGetValue(ReglasDeCargoMasivo.Ocupacion(c.PersonId, c.Reference), out var otraCorrida))
             {
-                lineas.Add(Omitir(MotivosDeCargoMasivo.YaCargado, $"Ya tiene el cargo de este período en la corrida {otraCorrida}."));
+                lineas.Add(Omitir(MotivosDeCargoMasivo.YaCargado, c.Reference.Length == 0
+                    ? $"Ya tiene el cargo de este período en la corrida {otraCorrida}."
+                    : $"{c.Reference} ya tiene el cargo de este período en la corrida {otraCorrida}."));
                 continue;
             }
 
@@ -208,7 +217,7 @@ public sealed class CorridasDeCargoMasivo(
                 continue;
             }
             lineas.Add(new LineaCalculada(c.PersonId, oficina, monto, cuotas, primerPago, canal, convenio, BulkChargeLineStatus.Pending, null, null,
-                forma.Aviso, c.Row));
+                forma.Aviso, c.Row, c.Reference));
         }
 
         var incluidas = lineas.Where(l => l.Status == BulkChargeLineStatus.Pending).ToList();
@@ -295,12 +304,12 @@ public sealed class CorridasDeCargoMasivo(
         {
             BulkChargeLine fila;
             if (l.Status == BulkChargeLineStatus.Skipped)
-                fila = BulkChargeLine.Omitida(run.Id, l.PersonId, run.CreditLineId, run.Period, l.BranchId, l.Reason!, l.Detail, l.SourceRow);
+                fila = BulkChargeLine.Omitida(run.Id, l.PersonId, run.CreditLineId, run.Period, l.BranchId, l.Reason!, l.Detail, l.SourceRow, l.Reference);
             else
                 fila = new BulkChargeLine
                 {
                     RunId = run.Id, PersonId = l.PersonId, CreditLineId = run.CreditLineId, Period = run.Period, BranchId = l.BranchId,
-                    SourceRow = l.SourceRow, Warning = l.Warning,
+                    SourceRow = l.SourceRow, Warning = l.Warning, Reference = l.Reference,
                 };
             fila.Amount = l.Amount;
             fila.Installments = l.Installments;
@@ -315,22 +324,32 @@ public sealed class CorridasDeCargoMasivo(
             ahora);
     }
 
-    /// <summary>La huella de la corrida: sus datos y la decisión de cada asociado, en orden de persona.</summary>
+    /// <summary>
+    /// La huella de la corrida: sus datos y la decisión de cada asociado, en orden de persona (y de referencia). La referencia sólo entra si la hay, así la
+    /// huella de las corridas de los demás orígenes no cambia.
+    /// </summary>
     public static string Huella(BulkChargeRun run, int versionId, IReadOnlyList<LineaCalculada> lineas)
     {
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();
         sb.Append(inv, $"{run.CreditLineId}|{versionId}|{run.Period}|{run.ChargeDate:yyyy-MM-dd}|{run.Amount:0.00}|{run.Installments}|{run.Periodicity}|")
             .Append(inv, $"{run.ChannelMode}|{run.RepaymentChannel}|{run.PaymentCycle}|{run.FirstDueDate:yyyy-MM-dd}|{run.CounterpartMode}|{run.CounterpartPersonId}\n");
-        foreach (var l in lineas.OrderBy(l => l.PersonId).ThenBy(l => l.SourceRow))
-            sb.Append(inv, $"{l.PersonId}|{l.Status}|{l.Reason}|{l.Amount:0.00}|{l.Installments}|{l.FirstDueDate:yyyy-MM-dd}|{l.Channel}|{l.AgreementId}|{l.BranchId}\n");
+        foreach (var l in lineas.OrderBy(l => l.PersonId).ThenBy(l => l.SourceRow).ThenBy(l => l.Reference, StringComparer.Ordinal))
+        {
+            sb.Append(inv, $"{l.PersonId}|{l.Status}|{l.Reason}|{l.Amount:0.00}|{l.Installments}|{l.FirstDueDate:yyyy-MM-dd}|{l.Channel}|{l.AgreementId}|{l.BranchId}");
+            if (l.Reference.Length > 0) sb.Append('|').Append(l.Reference);
+            sb.Append('\n');
+        }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
     }
 
     // ------------------------------------------------------------------------------------------------------ población --
 
-    /// <summary>Un candidato: la persona con lo de su ficha de asociado y, del plano, sus valores propios o el error de su fila.</summary>
-    private sealed record Candidato(
+    /// <summary>
+    /// Un candidato: la persona con lo de su ficha de asociado y, del plano, sus valores propios o el error de su fila; de una unidad de cobro, su
+    /// referencia.
+    /// </summary>
+    internal sealed record Candidato(
         int PersonId,
         int? BranchId,
         string? DeductionType,
@@ -341,7 +360,49 @@ public sealed class CorridasDeCargoMasivo(
         DateOnly? FirstDueDate,
         RepaymentChannel? RepaymentChannel,
         string? Error = null,
-        string? ErrorDetail = null);
+        string? ErrorDetail = null,
+        string Reference = "");
+
+    /// <summary>Lo de la ficha de asociado de un dueño que los filtros miran.</summary>
+    internal sealed record FichaDelDueno(int? BranchId, string? DeductionType, string? DeductionPeriod, int? EmployerCompanyId);
+
+    /// <summary>Los filtros ya resueltos a identificadores internos (nulos = sin filtro).</summary>
+    internal sealed record FiltrosResueltos(
+        IReadOnlyCollection<int>? Oficinas,
+        IReadOnlyCollection<string>? TiposDeDescuento,
+        IReadOnlyCollection<string>? PeriodosDeDescuento,
+        IReadOnlyCollection<int>? Empresas)
+    {
+        public static FiltrosResueltos Ninguno { get; } = new(null, null, null, null);
+
+        public bool Vacios => Oficinas is null && TiposDeDescuento is null && PeriodosDeDescuento is null && Empresas is null;
+
+        public bool Admite(FichaDelDueno f) =>
+            (Oficinas is null || f.BranchId is { } o && Oficinas.Contains(o))
+            && (TiposDeDescuento is null || f.DeductionType is { } t && TiposDeDescuento.Contains(t.Trim().ToUpperInvariant()))
+            && (PeriodosDeDescuento is null || f.DeductionPeriod is { } p && PeriodosDeDescuento.Contains(p.Trim().ToUpperInvariant()))
+            && (Empresas is null || f.EmployerCompanyId is { } e && Empresas.Contains(e));
+    }
+
+    /// <summary>
+    /// Los candidatos de las unidades de cobro (2026-11-30): uno por unidad, con su dueño como deudor y la referencia de la unidad, aunque el dueño tenga
+    /// varias. Los filtros de la corrida (agencia, tipo y período de descuento, empresa) miran la ficha de asociado del dueño: con filtros, el dueño sin
+    /// ficha o con una que no cumple queda fuera; sin filtros, entra y las exclusiones de siempre (no asociado, retirado, fallecido, retiro en trámite) lo
+    /// dejan omitido con su motivo. La oficina es la de la ficha del dueño; sin ella, la de la unidad.
+    /// </summary>
+    internal static List<Candidato> CandidatosPorUnidad(IReadOnlyList<UnidadDeCobro> unidadesVigentes, IReadOnlyDictionary<int, FichaDelDueno> fichas,
+        FiltrosResueltos filtros)
+    {
+        var resultado = new List<Candidato>(unidadesVigentes.Count);
+        foreach (var u in unidadesVigentes)
+        {
+            var ficha = fichas.TryGetValue(u.PersonId, out var f) ? f : null;
+            if (!filtros.Vacios && (ficha is null || !filtros.Admite(ficha))) continue;
+            resultado.Add(new Candidato(u.PersonId, ficha?.BranchId ?? u.BranchId, ficha?.DeductionType, ficha?.EmployerCompanyId, null, null, null, null,
+                null, Reference: u.Reference));
+        }
+        return resultado;
+    }
 
     private async Task<List<Candidato>> CandidatosAsync(BulkChargeRun run, OrigenDeCargoMasivo origen, CancellationToken ct)
     {
@@ -361,6 +422,18 @@ public sealed class CorridasDeCargoMasivo(
         }
 
         var filtros = origen.Filters ?? new BulkChargeFiltersInput();
+        if (run.Source == BulkChargeSource.ChargeUnits)
+        {
+            var vigentes = unidades is null ? [] : await unidades.VigentesAsync(ct);
+            var duenos = vigentes.Select(u => u.PersonId).Distinct().ToList();
+            var fichasDeDuenos = new Dictionary<int, FichaDelDueno>();
+            foreach (var trozo in duenos.Chunk(1000))
+                foreach (var a in await db.Associates.AsNoTracking().Where(a => trozo.Contains(a.PersonId) && !a.IsDeleted)
+                             .Select(a => new { a.PersonId, a.BranchId, a.DeductionType, a.DeductionPeriod, a.EmployerCompanyId }).ToListAsync(ct))
+                    fichasDeDuenos.TryAdd(a.PersonId, new FichaDelDueno(a.BranchId, a.DeductionType, a.DeductionPeriod, a.EmployerCompanyId));
+            return CandidatosPorUnidad(vigentes, fichasDeDuenos, await ResolverFiltrosAsync(filtros, ct));
+        }
+
         var consulta = db.Associates.AsNoTracking().Where(a => !a.IsDeleted && a.Status != null && a.Status.Trim().ToUpper() == "A");
         if (filtros.BranchPublicIds is { Count: > 0 } agencias)
         {
@@ -387,6 +460,19 @@ public sealed class CorridasDeCargoMasivo(
             .Select(a => new Candidato(a.PersonId, a.BranchId, a.DeductionType, a.EmployerCompanyId, null, null, null, null, null)).ToList();
     }
 
+    private async Task<FiltrosResueltos> ResolverFiltrosAsync(BulkChargeFiltersInput filtros, CancellationToken ct)
+    {
+        List<int>? oficinas = null, empresas = null;
+        if (filtros.BranchPublicIds is { Count: > 0 } agencias)
+            oficinas = await db.Branches.AsNoTracking().Where(b => agencias.Contains(b.PublicId)).Select(b => b.Id).ToListAsync(ct);
+        if (filtros.EmployerCompanyPublicIds is { Count: > 0 } ids)
+            empresas = await db.EmployerCompanies.AsNoTracking().Where(e => ids.Contains(e.PublicId)).Select(e => e.Id).ToListAsync(ct);
+        return new FiltrosResueltos(oficinas,
+            filtros.DeductionTypes is { Count: > 0 } t ? t.Select(x => x.Trim().ToUpperInvariant()).ToList() : null,
+            filtros.DeductionPeriods is { Count: > 0 } p ? p.Select(x => x.Trim().ToUpperInvariant()).ToList() : null,
+            empresas);
+    }
+
     /// <summary>Lo que se consulta de una vez para todos los candidatos.</summary>
     private sealed class Contexto
     {
@@ -394,7 +480,8 @@ public sealed class CorridasDeCargoMasivo(
         public required Dictionary<int, (string? Estado, DateOnly? Retiro, DateOnly? Reingreso)> Fichas { get; init; }
         public required HashSet<int> ConCasoDeFallecimiento { get; init; }
         public required HashSet<int> ConRetiroVivo { get; init; }
-        public required Dictionary<int, string> YaCargados { get; init; }
+        /// <summary>Quién ya tiene el cargo del período en otra corrida, por persona y referencia (<see cref="ReglasDeCargoMasivo.Ocupacion"/>).</summary>
+        public required Dictionary<string, string> YaCargados { get; init; }
         public required Dictionary<int, int> ConvenioPorEmpresa { get; init; }
         public int? ConvenioDeNominaPropia { get; init; }
 
@@ -413,7 +500,7 @@ public sealed class CorridasDeCargoMasivo(
         var f = new Dictionary<int, (string? Estado, DateOnly? Retiro, DateOnly? Reingreso)>();
         var casos = new HashSet<int>();
         var retiros = new HashSet<int>();
-        var cargados = new Dictionary<int, string>();
+        var cargados = new Dictionary<string, string>(StringComparer.Ordinal);
         var vivos = MembershipWithdrawal.Vivos.ToArray();
         foreach (var trozo in personas.Chunk(1000))
         {
@@ -431,8 +518,8 @@ public sealed class CorridasDeCargoMasivo(
                                   join r in db.BulkChargeRuns.AsNoTracking() on l.RunId equals r.Id
                                   where trozo.Contains(l.PersonId) && l.CreditLineId == run.CreditLineId && l.Period == run.Period && l.HoldsPeriod
                                         && !l.IsDeleted && l.RunId != run.Id
-                                  select new { l.PersonId, r.Number }).ToListAsync(ct);
-            foreach (var o in ocupados) cargados.TryAdd(o.PersonId, o.Number);
+                                  select new { l.PersonId, l.Reference, r.Number }).ToListAsync(ct);
+            foreach (var o in ocupados) cargados.TryAdd(ReglasDeCargoMasivo.Ocupacion(o.PersonId, o.Reference), o.Number);
         }
 
         // La pagaduría de cada empresa empleadora: la persona con su NIT y su convenio activo que no es la nómina propia.

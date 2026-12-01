@@ -103,6 +103,10 @@
                         <select class="e-input" value="@_origen" @onchange="@(e => _origen = Numero(e.Value) ?? 1)">
                             <option value="1">Asociados activos (filtros)</option>
                             <option value="2">Un plano</option>
+                            @if (_opciones?.ChargeUnitsAvailable == true || _origen == TextosDeCargosMasivos.OrigenVehiculos)
+                            {
+                                <option value="3">Vehículos del parque (uno por vehículo)</option>
+                            }
                         </select>
                     </label>
                 </div>
@@ -115,10 +119,21 @@
                     </p>
                 }
 
-                @if (_origen == 1)
+                @if (_origen != TextosDeCargosMasivos.OrigenPlano)
                 {
                     <h5>Filtros (opcionales; sin marcar = todos)</h5>
-                    <p class="texto-tenue">Siempre quedan fuera los retirados, los fallecidos, los que tienen retiro en trámite y los que ya tienen el cargo del período.</p>
+                    @if (_origen == TextosDeCargosMasivos.OrigenVehiculos)
+                    {
+                        <p class="texto-tenue">
+                            Un cargo por cada vehículo activo del parque, a nombre de su dueño: quien tiene ocho vehículos recibe ocho cargos. Los filtros miran la
+                            ficha de asociado del dueño. Siempre quedan fuera los vehículos retirados o inactivos, los dueños retirados, fallecidos o con retiro en
+                            trámite (con su motivo) y el vehículo que ya tiene el cargo del período.
+                        </p>
+                    }
+                    else
+                    {
+                        <p class="texto-tenue">Siempre quedan fuera los retirados, los fallecidos, los que tienen retiro en trámite y los que ya tienen el cargo del período.</p>
+                    }
                     <h6>Agencias</h6>
                     <div class="rejilla-checks">
                         @foreach (var a in _agencias)
@@ -198,7 +213,8 @@
                     · @(r.ChannelMode == 2 ? "forma de pago de cada asociado" : TextosDeCargosMasivos.FormaDePago(r.RepaymentChannel))
                     · @TextosDeCargosMasivos.CicloDePago(r.PaymentCycle)
                     · contrapartida: @(r.CounterpartMode == 2 ? r.CounterpartPersonName ?? "un proveedor" : "el mismo asociado")
-                    @if (r.Source == 2) { <span> · plano con @r.FileRows filas</span> }
+                    @if (r.Source == TextosDeCargosMasivos.OrigenPlano) { <span> · plano con @r.FileRows filas</span> }
+                    @if (r.Source == TextosDeCargosMasivos.OrigenVehiculos) { <span> · un cargo por vehículo del parque</span> }
                 </p>
                 <p class="texto-tenue">
                     Preparada por @(r.PreparedByName ?? "—")
@@ -289,7 +305,7 @@
             <IndicadorDeCarga Cargando="@_lineas.Activa">
                 <div class="tabla-desplazable">
                     <table class="data-grid">
-                        <thead><tr><th>Documento</th><th>Asociado</th><th>Agencia</th><th class="numero">Valor</th><th class="numero">Cuotas</th><th>Primer pago</th><th>Forma de pago</th><th>Estado</th><th>Motivo</th><th>Obligación</th><th></th></tr></thead>
+                        <thead><tr><th>Documento</th><th>Asociado</th>@if (ConReferencia) { <th>Referencia</th> }<th>Agencia</th><th class="numero">Valor</th><th class="numero">Cuotas</th><th>Primer pago</th><th>Forma de pago</th><th>Estado</th><th>Motivo</th><th>Obligación</th><th></th></tr></thead>
                         <tbody>
                             @foreach (var l in _filas)
                             {
@@ -297,6 +313,7 @@
                                 <tr>
                                     <td>@linea.PersonDocument</td>
                                     <td>@linea.PersonName</td>
+                                    @if (ConReferencia) { <td>@(linea.Reference ?? "—")</td> }
                                     <td>@(linea.BranchName ?? "—")</td>
                                     <td class="numero">@TextosDeCreditos.Pesos(linea.Amount)</td>
                                     <td class="numero">@linea.Installments</td>
@@ -388,6 +405,9 @@
     private CargoMasivoDto? _corrida;
     private List<ItemCrudo> _agencias = [];
     private List<LineaDeCorridaDeCargoMasivoDto> _filas = [];
+
+    /// <summary>La columna «Referencia» (la placa) sale en las corridas por vehículo o si alguna línea la trae.</summary>
+    private bool ConReferencia => _corrida?.Source == TextosDeCargosMasivos.OrigenVehiculos || _filas.Any(f => f.Reference is not null);
     private LineaDeCorridaDeCargoMasivoDto? _lineaPorAnular;
     private ClaveDeOperacion _clave = new(), _claveDeAnulacion = new();
     private CancellationTokenSource? _refresco;
@@ -574,8 +594,8 @@
             TextosDeCargosMasivos.NombreDeCiclo(_ciclo),
             _contrapartida == 2 ? "Person" : "Debtor",
             _contrapartida == 2 ? _proveedor?.PublicId : null,
-            _origen == 2 ? "File" : "Filters",
-            _origen == 1 ? new FiltrosDeCargoMasivoDto([.. _agenciasElegidas], [.. _tiposElegidos], [.. _periodosElegidos]) : null);
+            TextosDeCargosMasivos.NombreDeOrigen(_origen),
+            _origen != TextosDeCargosMasivos.OrigenPlano ? new FiltrosDeCargoMasivoDto([.. _agenciasElegidas], [.. _tiposElegidos], [.. _periodosElegidos]) : null);
     }
 
     private async Task GuardarAsync()

@@ -93,8 +93,11 @@ public class BulkChargeLineConfiguration : IEntityTypeConfiguration<BulkChargeLi
         builder.HasOne<PayrollAgreement>().WithMany().HasForeignKey(e => e.PayrollAgreementId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Loan>().WithMany().HasForeignKey(e => e.LoanId).OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasIndex(e => new { e.CreditLineId, e.PersonId, e.Period }).IsUnique()
-            .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period").HasFilter("[HoldsPeriod] = 1 AND [IsDeleted] = 0");
+        // 2026-11-30 (migración CargoMasivoPorUnidad): la referencia de la unidad de cobro (la placa) entra a la unicidad; vacía, no nula, en los demás
+        // orígenes, así sigue siendo uno por persona y el índice dice lo mismo en los dos motores (PostgreSQL no iguala los NULL).
+        builder.Property(e => e.Reference).HasMaxLength(40).IsRequired().HasDefaultValue(string.Empty);
+        builder.HasIndex(e => new { e.CreditLineId, e.PersonId, e.Period, e.Reference }).IsUnique()
+            .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period_Reference").HasFilter("[HoldsPeriod] = 1 AND [IsDeleted] = 0");
         builder.HasIndex(e => new { e.RunId, e.Status }).HasDatabaseName("IX_LND_BulkChargeLines_Run_Status");
         builder.HasIndex(e => e.PersonId).HasDatabaseName("IX_LND_BulkChargeLines_PersonId");
         builder.HasIndex(e => e.BranchId).HasDatabaseName("IX_LND_BulkChargeLines_BranchId");

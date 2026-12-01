@@ -7,7 +7,7 @@ namespace IngenIA365ERP.Domain.Entities.Lending.BulkCharges;
 /// <c>LND_BulkChargeLines</c> (feature 026): un asociado de la corrida de cargos masivos, con lo que se le carga (valor, cuotas, primer pago, forma de pago y
 /// convenio), su resultado y su motivo, y la obligación creada. <see cref="HoldsPeriod"/> es verdadero desde que la corrida se confirma mientras la línea
 /// está pendiente o creada (un borrador no reserva nada): un índice único filtrado por línea de crédito, persona y período impide un segundo cargo del
-/// mismo período. Sin diferencias de auditoría: son muchas y el evento es el de la corrida. (nuevo)
+/// mismo período (desde el 2026-11-30 también por <see cref="Reference"/>: la unidad de cobro). Sin diferencias de auditoría: son muchas y el evento es el de la corrida. (nuevo)
 /// </summary>
 [SinDiffDeAuditoria]
 public class BulkChargeLine : AuditableEntity
@@ -52,15 +52,26 @@ public class BulkChargeLine : AuditableEntity
     /// <summary>La fila del plano de la que salió.</summary>
     public int? SourceRow { get; init; }
 
+    /// <summary>
+    /// La referencia de la unidad de cobro (2026-11-30, origen <see cref="BulkChargeSource.ChargeUnits"/>: la placa del vehículo, o su lateral si no tiene
+    /// placa); vacía en los demás orígenes. Entra a la unicidad: un dueño con ocho vehículos tiene ocho cargos del período, uno por vehículo.
+    /// </summary>
+    public string Reference { get; init; } = string.Empty;
+
     /// <summary>Verdadero en <c>Pending</c> (de una corrida confirmada) y <c>Created</c>: ocupa el período del asociado en la línea.</summary>
     public bool HoldsPeriod { get; private set; }
 
     public DateTime? ProcessedAt { get; private set; }
 
     /// <summary>Una línea de la vista previa que queda fuera, con su motivo.</summary>
-    public static BulkChargeLine Omitida(int corrida, int persona, int linea, int periodo, int oficina, string motivo, string? detalle, int? fila = null)
+    public static BulkChargeLine Omitida(int corrida, int persona, int linea, int periodo, int oficina, string motivo, string? detalle, int? fila = null,
+        string? referencia = null)
     {
-        var l = new BulkChargeLine { RunId = corrida, PersonId = persona, CreditLineId = linea, Period = periodo, BranchId = oficina, SourceRow = fila };
+        var l = new BulkChargeLine
+        {
+            RunId = corrida, PersonId = persona, CreditLineId = linea, Period = periodo, BranchId = oficina, SourceRow = fila,
+            Reference = referencia ?? string.Empty,
+        };
         l.Omitir(motivo, detalle, null);
         return l;
     }
@@ -133,6 +144,12 @@ public static class MotivosDeCargoMasivo
     public const string TieneMovimientos = "HasMovements";
     public const string Anulado = "Voided";
 
+    /// <summary>La unidad de cobro (el vehículo) ya no está vigente al ejecutar: se retiró o se inactivó después de confirmar (2026-11-30).</summary>
+    public const string UnidadNoVigente = "UnitNotActive";
+
     public static IReadOnlyList<string> Todos { get; } =
-        [Retirado, Fallecido, RetiroEnTramite, YaCargado, NoAsociado, SinPagaduria, SinNominaPropia, FormaNoAdmitida, ReglaDeLinea, TieneMovimientos, Anulado];
+    [
+        Retirado, Fallecido, RetiroEnTramite, YaCargado, NoAsociado, SinPagaduria, SinNominaPropia, FormaNoAdmitida, ReglaDeLinea, TieneMovimientos, Anulado,
+        UnidadNoVigente,
+    ];
 }

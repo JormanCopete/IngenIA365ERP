@@ -2,6 +2,7 @@ using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Execution;
 using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
+using IngenIA365ERP.Application.Common.Integration.Transport;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Persistence;
@@ -120,7 +121,8 @@ public sealed class EjecutorDeCargoMasivo(
     FechaContable fechaContable,
     LendingAuditEmitter auditoria,
     IDateTimeService reloj,
-    ILogger<EjecutorDeCargoMasivo> logger) : EjecutorDeCargoMasivoBase(db, cerrojo, reloj, logger), IEjecutorDeCorridaDeCartera
+    ILogger<EjecutorDeCargoMasivo> logger,
+    IUnidadesDeCobroPorReferencia? unidades = null) : EjecutorDeCargoMasivoBase(db, cerrojo, reloj, logger), IEjecutorDeCorridaDeCartera
 {
     public LendingProcessKind Clase => LendingProcessKind.BulkCharge;
 
@@ -161,6 +163,14 @@ public sealed class EjecutorDeCargoMasivo(
                 if (await corridas.ExclusionActualAsync(linea.PersonId, run.ChargeDate, ct) is { } motivo)
                 {
                     linea.Omitir(motivo, null, Reloj.UtcNow);
+                    await Db.SaveChangesAsync(ct);
+                    return Result.Success();
+                }
+                // 2026-11-30: la unidad de cobro (el vehículo) que se retiró o se inactivó después de confirmar tampoco se carga.
+                if (run.Source == BulkChargeSource.ChargeUnits && linea.Reference.Length > 0
+                    && (unidades is null || !await unidades.SigueVigenteAsync(linea.PersonId, linea.Reference, ct)))
+                {
+                    linea.Omitir(MotivosDeCargoMasivo.UnidadNoVigente, $"{linea.Reference} ya no está vigente.", Reloj.UtcNow);
                     await Db.SaveChangesAsync(ct);
                     return Result.Success();
                 }

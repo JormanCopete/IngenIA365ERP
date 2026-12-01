@@ -27527,6 +27527,13 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasDefaultValue("");
+
                     b.Property<int>("RepaymentChannel")
                         .HasColumnType("integer");
 
@@ -27577,9 +27584,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.HasIndex("RunId", "Status")
                         .HasDatabaseName("IX_LND_BulkChargeLines_Run_Status");
 
-                    b.HasIndex("CreditLineId", "PersonId", "Period")
+                    b.HasIndex("CreditLineId", "PersonId", "Period", "Reference")
                         .IsUnique()
-                        .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period")
+                        .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period_Reference")
                         .HasFilter("\"HoldsPeriod\" = TRUE AND \"IsDeleted\" = FALSE");
 
                     b.ToTable("LND_BulkChargeLines", "dbo");

@@ -156,7 +156,7 @@ public class EnumeracionesDeCarteraTests
         // 2026-11-25 (feature 026): los cargos masivos.
         [typeof(BulkChargeRunStatus)] = [("Draft", 1), ("Queued", 2), ("Running", 3), ("Completed", 4), ("Voiding", 5), ("Voided", 6), ("Discarded", 7)],
         [typeof(BulkChargeLineStatus)] = [("Pending", 1), ("Created", 2), ("Skipped", 3), ("Failed", 4), ("Voided", 5)],
-        [typeof(BulkChargeSource)] = [("Filters", 1), ("File", 2)],
+        [typeof(BulkChargeSource)] = [("Filters", 1), ("File", 2), ("ChargeUnits", 3)],
         [typeof(BulkChargeChannelMode)] = [("Fixed", 1), ("FromAssociate", 2)],
         [typeof(BulkChargeCounterpart)] = [("Debtor", 1), ("Person", 2)],
         // 2026-11-27 (feature 028): la recogida de créditos y productos en el desembolso.
