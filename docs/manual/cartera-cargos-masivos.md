@@ -48,8 +48,8 @@ Si falta la regla y `Contabilidad.FaltaDeRegla` está en «Bloquear», la corrid
    la contrapartida es el mismo asociado o un proveedor.
    - **Forma de pago «la de cada asociado»**: la ficha con descuento por nómina va a la pagaduría de su empresa empleadora si tiene convenio, o
      a la nómina propia; cualquier otra, a caja. Si la línea no admite la que resulta, va la de defecto de la línea, con aviso.
-2. **A quién**: los asociados activos, con filtros opcionales de agencia, forma y período de descuento de la ficha y empresa empleadora; o un
-   **plano** (ver §4).
+2. **A quién**: los asociados activos, con filtros opcionales de agencia, forma y período de descuento de la ficha y empresa empleadora; un
+   **plano** (ver §4); o los **vehículos del parque** (ver §3a), un cargo por vehículo.
 3. **Vista previa**: incluidos, omitidos con su motivo, total y la evaluación contable. **No crea nada.** Se recalcula cuantas veces se quiera.
 4. **Confirmar**: vuelve a calcular. Si algo cambió desde la vista previa (alguien se retiró, ya tiene el cargo, cambió la línea), pide revisarla
    de nuevo. Confirmada, la corrida avanza **en segundo plano**, por tandas; si se interrumpe, sigue donde iba.
@@ -61,13 +61,34 @@ Si falta la regla y `Contabilidad.FaltaDeRegla` está en «Bloquear», la corrid
 | Retirado | Ficha en estado `R` o con fecha de retiro cumplida (salvo reingreso posterior) |
 | Fallecido | Persona marcada fallecida o con un caso de fallecimiento abierto |
 | Retiro en trámite | Retiro de asociado radicado, aprobado, liquidado o por rehacer |
-| Ya tiene el cargo del período | Otra corrida de la misma línea y el mismo período ya se lo cargó |
+| Ya tiene el cargo del período | Otra corrida de la misma línea y el mismo período ya se lo cargó (por vehículo: a ese vehículo) |
+| Vehículo ya no vigente | Por vehículo: se retiró o se inactivó entre la confirmación y la ejecución |
 | Sin pagaduría / sin convenio de nómina propia | La forma de pago lo necesita y no lo hay |
 
 Quien está en **cobro jurídico sí se incluye**. Lo que cambie entre la confirmación y la ejecución (un retiro, por ejemplo) se vuelve a mirar
 con cada asociado.
 
-**Un asociado no recibe dos cargos de la misma línea en el mismo período.** Repetir la corrida no duplica nada.
+**Un asociado no recibe dos cargos de la misma línea en el mismo período** (con «Vehículos del parque», un vehículo). Repetir la corrida no
+duplica nada.
+
+### 3a. Por vehículo del parque
+
+Desde el 2026-11-30 (pedido del dueño: COOFLOPAL cobra el fondo de solidaridad por cada vehículo, no por asociado), «A quién» ofrece
+**«Vehículos del parque (uno por vehículo)»** cuando la cooperativa tiene el módulo Transporte encendido. Sin él, la opción no aparece y una corrida
+que la pida responde `Lending.BulkCharge.ChargeUnitsUnavailable`.
+
+- **Una línea, y una obligación, por vehículo activo**: estado activo y sin fecha de retiro. Los inactivos y los retirados no se cobran. El deudor
+  es el **propietario actual**; quien tiene ocho vehículos recibe ocho cargos. Los asociados sin vehículo no entran.
+- **La referencia** de cada línea es la **placa** (sin placa, el lateral; sin ninguno, el número interno). Sale en la columna «Referencia» de la
+  vista previa y del detalle, y entra a la unicidad: un vehículo no se carga dos veces en el período, pero los otros vehículos del mismo dueño sí.
+- **Las exclusiones miran al dueño**: no asociado, retirado, fallecido o con retiro en trámite. La línea del vehículo queda omitida con ese motivo;
+  no desaparece. Al ejecutar se vuelve a mirar el dueño y el vehículo: el que se retiró o se inactivó después de confirmar queda omitido como
+  «Vehículo ya no vigente».
+- **Los filtros** (agencia, tipo y período de descuento, empresa) miran la **ficha de asociado del dueño**. Con algún filtro, el vehículo cuyo dueño
+  no tiene ficha o no cumple queda fuera de la corrida (no aparece como omitido). Sin filtros, todos los vehículos activos entran.
+- **La agencia** de la obligación es la de la ficha del dueño; si no tiene, la del vehículo.
+- Todo lo demás es igual: el plan, la forma de pago (la de la corrida o la de la ficha del dueño), la contabilidad (un solo comprobante `CO`) y la
+  anulación.
 
 ### Segregación
 

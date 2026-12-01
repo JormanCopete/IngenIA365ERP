@@ -27751,6 +27751,13 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)")
+                        .HasDefaultValue("");
+
                     b.Property<int>("RepaymentChannel")
                         .HasColumnType("int");
 
@@ -27801,9 +27808,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.HasIndex("RunId", "Status")
                         .HasDatabaseName("IX_LND_BulkChargeLines_Run_Status");
 
-                    b.HasIndex("CreditLineId", "PersonId", "Period")
+                    b.HasIndex("CreditLineId", "PersonId", "Period", "Reference")
                         .IsUnique()
-                        .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period")
+                        .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period_Reference")
                         .HasFilter("[HoldsPeriod] = 1 AND [IsDeleted] = 0");
 
                     b.ToTable("LND_BulkChargeLines", "dbo");

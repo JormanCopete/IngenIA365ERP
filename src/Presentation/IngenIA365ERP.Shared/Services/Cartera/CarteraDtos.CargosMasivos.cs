@@ -46,7 +46,8 @@ public sealed record LineaDeCargoMasivoDto(
     bool ReportsToBureaus,
     bool EntersCollection);
 
-public sealed record OpcionesDeCargoMasivoDto(IReadOnlyList<LineaDeCargoMasivoDto> Lines, bool SegregationRequired);
+/// <summary>Las opciones. <c>ChargeUnitsAvailable</c> (2026-11-30): se ofrece «Vehículos del parque» (Transporte encendido en la cooperativa).</summary>
+public sealed record OpcionesDeCargoMasivoDto(IReadOnlyList<LineaDeCargoMasivoDto> Lines, bool SegregationRequired, bool ChargeUnitsAvailable = false);
 
 public sealed record MotivoConteoDeCargoMasivoDto(string Reason, int Count);
 
@@ -130,13 +131,24 @@ public sealed record LineaDeCorridaDeCargoMasivoDto(
     Guid? LoanPublicId,
     string? LoanNumber,
     int? SourceRow,
-    DateTime? ProcessedAt);
+    DateTime? ProcessedAt,
+    string? Reference = null);
 
 public sealed record PaginaDeLineasDeCargoMasivoDto(IReadOnlyList<LineaDeCorridaDeCargoMasivoDto> Items, int Total, int Page, int PageSize);
 
 /// <summary>Los textos de la pantalla de cargos masivos: estados, motivos, formas de pago, periodicidades y ciclos. (nuevo)</summary>
 public static class TextosDeCargosMasivos
 {
+    /// <summary>De dónde salen los asociados: filtros, plano o (2026-11-30) los vehículos del parque, uno por vehículo con su dueño.</summary>
+    public const int OrigenFiltros = 1, OrigenPlano = 2, OrigenVehiculos = 3;
+
+    public static string NombreDeOrigen(int origen) => origen switch
+    {
+        OrigenPlano => "File",
+        OrigenVehiculos => "ChargeUnits",
+        _ => "Filters",
+    };
+
     public const int Borrador = 1, EnCola = 2, EnCurso = 3, Terminada = 4, Anulando = 5, Anulada = 6, Descartada = 7;
     public const int LineaPendiente = 1, LineaCreada = 2, LineaOmitida = 3, LineaFallida = 4, LineaAnulada = 5;
 
@@ -173,6 +185,7 @@ public static class TextosDeCargosMasivos
         "LineRule" => "Regla de la línea",
         "HasMovements" => "Tiene movimientos",
         "Voided" => "Anulado",
+        "UnitNotActive" => "Vehículo ya no vigente",
         _ => motivo,
     };
 
