@@ -92,7 +92,14 @@ public sealed class DeliverSalesDocumentCommandHandler(
 /// entrega pero con <c>copy = true</c> y la marca «COPIA», desde la copia fiscal vigente (FR-011). Sirve para cualquier grupo; queda
 /// auditada como <c>Inventory.Document.Reprinted</c>. (nuevo)
 /// </summary>
-public sealed record ReprintDocumentCommand(Guid DocumentPublicId, CashRegisterPrintFormat Format, string? Reason = null)
+/// <remarks>
+/// 2026-12-01 (pedido del dueño, POS): <c>DianRepresentation</c> devuelve la representación gráfica <b>guardada</b> al validarse —la del
+/// proveedor o la del ERP, la misma del correo al comprador— como PDF, sólo de un documento validado por la DIAN
+/// (<c>ElectronicInvoicing.Document.NotDeliverable</c> o <c>.RepresentationPending</c> si no); queda auditada con formato <c>Dian</c>.
+/// <c>InlinePdf</c> pide la carta como archivo y no como enlace firmado, para imprimirla en el acto desde la caja.
+/// </remarks>
+public sealed record ReprintDocumentCommand(Guid DocumentPublicId, CashRegisterPrintFormat Format, string? Reason = null,
+    bool DianRepresentation = false, bool InlinePdf = false)
     : IRequest<Result<EntregaDto>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -111,6 +118,9 @@ public sealed class ReprintDocumentCommandValidator : AbstractValidator<ReprintD
 public sealed class ReprintDocumentCommandHandler(IApplicationDbContext db, EntregaDeDocumentos entrega, IAuditoriaDelPuntoDeVenta auditoria)
     : IRequestHandler<ReprintDocumentCommand, Result<EntregaDto>>
 {
+    /// <summary>El formato que anota la auditoría para la copia de la representación gráfica guardada.</summary>
+    public const string FormatoDian = "Dian";
+
     public async Task<Result<EntregaDto>> Handle(ReprintDocumentCommand request, CancellationToken ct)
     {
         var documento = await entrega.DocumentoAsync(request.DocumentPublicId, soloVentas: false, ct);
@@ -118,13 +128,24 @@ public sealed class ReprintDocumentCommandHandler(IApplicationDbContext db, Entr
         var d = documento.Value;
         if (d.Status is not (DocumentStatus.Confirmed or DocumentStatus.Voided)) return Result.Failure<EntregaDto>(InventoryErrors.NotConfirmed(d.Status));
 
+        if (request.DianRepresentation)
+        {
+            var dian = await entrega.RepresentacionDianAsync(d, ct);
+            if (dian.IsFailure) return dian;
+            await auditoria.AnotarAsync(AuditEventTypes.InventoryDocumentReprinted, request, d.PublicId,
+                new { format = FormatoDian, reason = request.Reason }, ct,
+                new Dictionary<string, string> { [AuditoriaDelPuntoDeVenta.ClaveDeFormato] = FormatoDian });
+            await db.SaveChangesAsync(ct);
+            return dian;
+        }
+
         // I4 (T743): la copia de un electrónico sale del PDF guardado o, en tirilla, de su copia fiscal con el bloque electrónico y «COPIA».
         var electronico = d.Status == DocumentStatus.Confirmed
             ? await entrega.ElectronicoAsync(d, ct, pendienteEnTirilla: request.Format != CashRegisterPrintFormat.Letter)
             : Result.Success<Domain.Entities.ElectronicInvoicing.ElectronicDocument?>(null);
         if (electronico.IsFailure) return Result.Failure<EntregaDto>(electronico.Error);
         var r = electronico.Value is { } e
-            ? await entrega.EntregarElectronicoAsync(d, e, request.Format, copia: true, enviarCorreo: false, ct)
+            ? await entrega.EntregarElectronicoAsync(d, e, request.Format, copia: true, enviarCorreo: false, ct, pdfEnLinea: request.InlinePdf)
             : await entrega.EntregarAsync(d, request.Format, copia: true, enviarCorreo: false, null, ct);
         if (r.IsFailure) return r;
         await auditoria.AnotarAsync(AuditEventTypes.InventoryDocumentReprinted, request, d.PublicId,
@@ -175,7 +196,7 @@ public sealed class EntregaDeDocumentos(
     /// primera entrega anota <c>DeliveredAt</c> (deja de estar pendiente de entrega).
     /// </summary>
     public async Task<Result<EntregaDto>> EntregarElectronicoAsync(InventoryDocument d, ElectronicDocument e, CashRegisterPrintFormat formato, bool copia,
-        bool enviarCorreo, CancellationToken ct)
+        bool enviarCorreo, CancellationToken ct, bool pdfEnLinea = false)
     {
         TicketDto? modelo = null;
         EnlaceDeDescargaDto? enlace = null;
@@ -192,6 +213,13 @@ public sealed class EntregaDeDocumentos(
             // facturas cuya representación se guardó antes (decía «Medio 10»). La guardada sigue siendo la del correo (con correo la respuesta
             // es el sobre, no el archivo); si no se puede armar, baja ésa.
             pdf = fresco;
+            archivo = $"{e.Number}{(copia ? "-copia" : string.Empty)}.pdf";
+        }
+        else if (formato == CashRegisterPrintFormat.Letter && pdfEnLinea && !enviarCorreo && entregaAlComprador is not null
+                 && await entregaAlComprador.RepresentacionGuardadaAsync(e, ct) is { } guardada)
+        {
+            // 2026-12-01 (POS): la caja imprime la carta en el acto; el enlace firmado obliga a guardar el archivo antes de imprimirlo.
+            pdf = guardada;
             archivo = $"{e.Number}{(copia ? "-copia" : string.Empty)}.pdf";
         }
         else if (formato == CashRegisterPrintFormat.Letter)
@@ -218,6 +246,25 @@ public sealed class EntregaDeDocumentos(
         }
         if (!copia && e.DeliveredAt is null) e.DeliveredAt = reloj?.UtcNow ?? DateTime.UtcNow;
         return Result.Success(new EntregaDto(d.PublicId, formato, copia, modelo, pdf, archivo, enviado, enlace));
+    }
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño, POS): la representación gráfica guardada de un documento <b>validado</b> por la DIAN —la del proveedor o la
+    /// del ERP, la misma que recibió el comprador—, como PDF. Una venta sin documento electrónico, o uno sin validar, responde
+    /// <c>NotDeliverable</c> con su estado; validado sin la representación guardada todavía, <c>RepresentationPending</c>.
+    /// </summary>
+    public async Task<Result<EntregaDto>> RepresentacionDianAsync(InventoryDocument d, CancellationToken ct)
+    {
+        var e = GuardiaDeEmisionFiscal.TipoElectronicoDe(d.Class) is null
+            ? null
+            : await db.ElectronicDocuments.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.SourceModule == FuenteDeEmisionDeInventario.Modulo && x.SourceDocumentPublicId == d.PublicId, ct);
+        if (e is null) return Result.Failure<EntregaDto>(ErroresDelPos.NotDeliverable(d.Status));
+        if (!RepresentacionDianDisponible.Validado(e.Status))
+            return Result.Failure<EntregaDto>(ErroresDeDocumentosElectronicos.NotDeliverable(e.Status));
+        if (entregaAlComprador is null || await entregaAlComprador.RepresentacionGuardadaAsync(e, ct) is not { } pdf)
+            return Result.Failure<EntregaDto>(ErroresDeDocumentosElectronicos.RepresentationPending());
+        return Result.Success(new EntregaDto(d.PublicId, CashRegisterPrintFormat.Letter, true, null, pdf, $"{e.Number}-dian.pdf", false));
     }
 
     /// <summary>
@@ -280,4 +327,14 @@ public sealed class EntregaDeDocumentos(
             formato == CashRegisterPrintFormat.Letter ? pdf : null,
             formato == CashRegisterPrintFormat.Letter ? archivo : null, enviado));
     }
+}
+
+/// <summary>
+/// 2026-12-01 (pedido del dueño, POS): cuándo se ofrece «Formato DIAN» —la representación gráfica guardada—: sólo con el documento validado
+/// por la DIAN (con o sin notificaciones). Lo usan la reimpresión y la lista de ventas, para que el botón y el servidor digan lo mismo.
+/// </summary>
+public static class RepresentacionDianDisponible
+{
+    public static bool Validado(ElectronicDocumentStatus estado) =>
+        estado is ElectronicDocumentStatus.Validated or ElectronicDocumentStatus.ValidatedWithNotices;
 }

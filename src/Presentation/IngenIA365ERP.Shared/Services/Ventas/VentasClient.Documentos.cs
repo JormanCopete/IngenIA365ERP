@@ -35,6 +35,8 @@ public sealed partial class VentasClient
             ("paymentMeans", Texto(f.PaymentMeans)), ("minTotal", f.MinTotal?.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             ("maxTotal", f.MaxTotal?.ToString(System.Globalization.CultureInfo.InvariantCulture)),
             ("electronicStatus", string.IsNullOrWhiteSpace(f.ElectronicStatus) ? null : f.ElectronicStatus),
+            ("mine", Texto(f.Mine)), ("document", Texto(f.Document)),
+            .. (f.Classes ?? []).Select(c => ("classes", (string?)c.ToString(System.Globalization.CultureInfo.InvariantCulture))),
     ];
 
     // ------------------------------------------------------------------------------- la cotización como base (2026-11-12) --
