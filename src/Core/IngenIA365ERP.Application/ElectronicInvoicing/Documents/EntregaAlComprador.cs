@@ -141,13 +141,16 @@ public sealed class EntregaAlComprador(
         var zip = Empaquetar(documento.Number, attachedDocument, pdf);
         if (zip is not null) adjuntos.Add(new EmailAttachment($"{documento.Number}.zip", GuardadoDeArtefactos.TipoZip, zip));
 
+        var (tipoDeDocumento, tipoEnFrase) = NombreDelTipo(documento.DianDocumentTypeCode);
         var modelo = new Dictionary<string, string?>
         {
+            ["TipoDeDocumento"] = tipoDeDocumento,
+            ["TipoEnFrase"] = tipoEnFrase,
             ["Comprador"] = comprador.Name,
             ["Emisor"] = emisor.Name,
             ["Numero"] = documento.Number,
             ["Fecha"] = documento.IssueDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-            ["Total"] = documento.TotalAmount.ToString("N2", CultureInfo.GetCultureInfo("es-CO")),
+            ["Total"] = "$ " + documento.TotalAmount.ToString("N2", CultureInfo.GetCultureInfo("es-CO")),
             ["CodigoUnico"] = documento.UniqueCode ?? "pendiente de validación de la DIAN",
         };
         var html = plantillas is null ? null : await plantillas.RenderHtmlAsync(Plantilla, modelo, ct);
@@ -191,6 +194,20 @@ public sealed class EntregaAlComprador(
         }
         return salida.ToArray();
     }
+
+    /// <summary>
+    /// El nombre del documento para el título y para la frase del correo (con su artículo), por el código DIAN del tipo. Lo que no se reconoce
+    /// sale como «documento electrónico». (2026-11-30: el correo decía «Documento electrónico» para todo.)
+    /// </summary>
+    public static (string Titulo, string EnFrase) NombreDelTipo(string? codigoDian) => codigoDian switch
+    {
+        "01" or "02" or "03" or "04" => ("Factura electrónica de venta", "la factura electrónica de venta"),
+        "91" => ("Nota crédito electrónica", "la nota crédito electrónica"),
+        "92" => ("Nota débito electrónica", "la nota débito electrónica"),
+        "20" => ("Documento equivalente electrónico", "el documento equivalente electrónico"),
+        "94" => ("Nota de ajuste del documento equivalente", "la nota de ajuste del documento equivalente"),
+        _ => ("Documento electrónico", "el documento electrónico"),
+    };
 
     private static bool EsZip(byte[] b) => b.Length > 3 && b[0] == (byte)'P' && b[1] == (byte)'K';
 
