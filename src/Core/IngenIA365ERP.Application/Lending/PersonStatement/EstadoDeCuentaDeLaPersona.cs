@@ -4,8 +4,10 @@ using IngenIA365ERP.Application.Attachments.Common;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Storage;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.NationalValues;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Lending.Deposits.Accounts;
+using IngenIA365ERP.Application.Lending.Deposits.Contributions;
 using IngenIA365ERP.Application.Lending.Documents;
 using IngenIA365ERP.Application.Lending.Loans;
 using IngenIA365ERP.Application.Lending.Origination.CreditLimits;
@@ -162,7 +164,7 @@ public sealed class GetPersonAccountStatementQueryValidator : AbstractValidator<
 }
 
 public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext db, ISender sender, IDateTimeService reloj, IBlobStore store,
-    IAttachmentCipher? cifrado = null)
+    IAttachmentCipher? cifrado = null, IValoresNacionales? valores = null)
     : IRequestHandler<GetPersonAccountStatementQuery, Result<EstadoDeCuentaDeLaPersonaDto>>
 {
     private const int Tope = 200;
@@ -198,16 +200,24 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
         if (cuentas.IsSuccess)
         {
             var ids = cuentas.Value.Items.Select(c => c.PublicId).ToList();
-            var aperturas = await db.MemberAccounts.AsNoTracking().Where(a => ids.Contains(a.PublicId))
-                .ToDictionaryAsync(a => a.PublicId, a => a.OpenedOn, ct);
+            var entidades = await db.MemberAccounts.AsNoTracking().Where(a => ids.Contains(a.PublicId)).ToDictionaryAsync(a => a.PublicId, ct);
+            // 2026-12-01 (pedido del dueño): una cuenta de aportes muestra su cuota, periodicidad, primer y próximo vencimiento y lo vencido.
+            var cuotas = await CuotasDeAportesAsync(entidades.Values, fecha, ct);
             foreach (var c in cuentas.Value.Items)
             {
                 if (!request.IncludeClosed && c.Status is MemberAccountStatus.Closed) continue;
+                var entidad = entidades.GetValueOrDefault(c.PublicId);
+                var q = entidad is null ? null : cuotas.GetValueOrDefault(entidad.Id);
                 productos.Add(new ProductoDelEstadoDeCuentaDto(
                     "Cuenta", c.PublicId, c.Number, $"{c.Line.Code} · {c.Line.Name}", Naturaleza(c.Nature, c.DepositClass), "Titular",
-                    EstadoDeCuenta(c.Status), c.Office?.Name, aperturas.TryGetValue(c.PublicId, out var abierta) ? abierta : null,
-                    null, c.Balance, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                    null, null, null, null, c.Available, null));
+                    EstadoDeCuenta(c.Status), c.Office?.Name, entidad?.OpenedOn,
+                    ValorInicial: null, Saldo: c.Balance, ParaCancelar: null,
+                    Cuota: q?.Cuota, Periodicidad: q is null ? null : Periodicidad(q.Periodicidad), Plazo: null, PlazoMeses: null, Tasa: null,
+                    TipoDeCuota: null, PrimerVencimiento: q?.PrimerVencimiento, ProximoVencimiento: q?.ProximoVencimiento,
+                    ValorProximaCuota: q?.ValorProximaCuota, UltimoVencimiento: null, CuotasPagadas: q?.CuotasPagadas,
+                    CuotasPendientes: q?.CuotasPendientes, CuotasVencidas: q?.CuotasVencidas, CuotasAnticipadas: null, CuotasExtras: null,
+                    DiasDeMora: null, ValorVencido: q?.ValorVencido, InteresCorriente: null, InteresDeMora: null, Seguro: null, Anticipo: null,
+                    Disponible: c.Available, Calificacion: null));
             }
         }
         else
@@ -316,6 +326,26 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
     }
 
     public const string NaturalezaAportes = "Aportes";
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): la cuota de cada cuenta de aportes que rige a <paramref name="fecha"/> (<see cref="CondicionesDeCuotaDeAportes"/>,
+    /// el mismo sitio que lee el generador) con sus cuotas generadas y lo pagado de cada una. Las cuentas de captación no aparecen. Los aportes no causan
+    /// mora: los días de mora quedan vacíos y sólo se cuenta lo vencido.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<int, ResumenDeCuotasDeAportes>> CuotasDeAportesAsync(IEnumerable<Domain.Entities.Lending.Deposits.Accounts.MemberAccount> cuentas,
+        DateOnly fecha, CancellationToken ct)
+    {
+        var deAportes = cuentas.Where(a => a.Nature == LineNature.Contribution).ToList();
+        if (deAportes.Count == 0) return new Dictionary<int, ResumenDeCuotasDeAportes>();
+        var condiciones = await CondicionesDeCuotaDeAportes.DeCuentasAsync(db, valores, deAportes, fecha, ct);
+        var ids = deAportes.Select(a => a.Id).ToArray();
+        var leidas = (await LectorDeCuotas.DeCuentasAsync(db, ids, ct)).GroupBy(q => q.Cuota.MemberAccountId)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<CuotaLeida>)g.ToList());
+        var ultimos = await db.MemberAccountControls.AsNoTracking().Where(c => ids.Contains(c.MemberAccountId))
+            .Select(c => new { c.MemberAccountId, c.LastInstallmentPeriod }).ToDictionaryAsync(c => c.MemberAccountId, c => c.LastInstallmentPeriod, ct);
+        return condiciones.ToDictionary(k => k.Key,
+            k => CondicionesDeCuotaDeAportes.Resumir(k.Value, leidas.GetValueOrDefault(k.Key) ?? [], ultimos.GetValueOrDefault(k.Key), fecha));
+    }
 
     /// <summary>
     /// 2026-11-24 (feature 025, HU6, FR-019): la cuota regular del plan —el total más frecuente entre las cuotas que no son extraordinarias ni de

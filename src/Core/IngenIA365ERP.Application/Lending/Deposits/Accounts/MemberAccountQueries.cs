@@ -2,6 +2,7 @@ using FluentValidation;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.NationalValues;
 using IngenIA365ERP.Application.Common.Paging;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Deposits.Accounts.Parties;
@@ -146,13 +147,14 @@ public sealed class GetMemberAccountQueryHandler(
     IApplicationDbContext db,
     IAlcanceDeCartera alcance,
     LendingAuditEmitter auditoria,
-    IDateTimeService reloj) : IRequestHandler<GetMemberAccountQuery, Result<MemberAccountDto>>
+    IDateTimeService reloj,
+    IValoresNacionales? valores = null) : IRequestHandler<GetMemberAccountQuery, Result<MemberAccountDto>>
 {
     public async Task<Result<MemberAccountDto>> Handle(GetMemberAccountQuery request, CancellationToken ct)
     {
         var leida = await LectorDeCuentas.CuentaEnAlcanceAsync(db, alcance, auditoria, request.AccountPublicId, seguir: false, ct);
         if (leida.IsFailure) return Result.Failure<MemberAccountDto>(leida.Error);
-        var dto = await LectorDeCuentas.DtoAsync(db, leida.Value, reloj.HoyLocal, ct);
+        var dto = await LectorDeCuentas.DtoAsync(db, leida.Value, reloj.HoyLocal, ct, valores: valores);
         // US16 (T164): el detalle muestra los saldos del titular: lectura sensible.
         await auditoria.EmitirSaldoDeCuentaVistoAsync(leida.Value.PublicId, "detail", new { date = reloj.HoyLocal }, ct);
         return Result.Success(dto);
