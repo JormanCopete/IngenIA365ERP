@@ -2,6 +2,7 @@ using Carter;
 using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.Application.Lending.Disbursements;
 using IngenIA365ERP.Application.Lending.Loans;
+using IngenIA365ERP.Application.Lending.Loans.MigratedVoid;
 using IngenIA365ERP.Application.Lending.Loans.TermChange;
 using IngenIA365ERP.Application.Lending.Settlement;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -27,6 +28,9 @@ public class LoansEndpoints : ICarterModule
 
     /// <summary>2026-11-24 (pedido del dueño): cambiar el plazo de un crédito sin pagos ni causación.</summary>
     public const string CambiarPlazo = "Lending.Loans.ChangeTerm";
+
+    /// <summary>2026-12-01 (pedido del dueño): anular créditos de la carga inicial sin movimientos.</summary>
+    public const string AnularCarga = "Lending.Loans.VoidMigrated";
 
     public void AddRoutes(IEndpointRouteBuilder app)
     {
@@ -118,6 +122,20 @@ public class LoansEndpoints : ICarterModule
             .WithName("Lending_Loans_TermChange")
             .ConClaveDeOperacion()
             .RequirePermission(CambiarPlazo);
+
+        creditos.MapGet("/migrated-void/candidates", async (Guid? line, string? search, ISender sender, CancellationToken ct) =>
+                await sender.Send(new ListMigratedVoidCandidatesQuery(line, search), ct))
+            .WithName("Lending_Loans_MigratedVoidCandidates")
+            .RequirePermission(AnularCarga);
+
+        creditos.MapPost("/migrated-void", async (AnulacionDeLaCargaRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+                await sender.Send(new VoidMigratedLoansCommand(body.LoanPublicIds ?? [], body.Reason ?? string.Empty)
+                {
+                    OperationKey = http.ClaveDeOperacion(),
+                }, ct))
+            .WithName("Lending_Loans_MigratedVoid")
+            .ConClaveDeOperacion()
+            .RequirePermission(AnularCarga);
     }
 
     /// <summary>
@@ -137,4 +155,6 @@ public class LoansEndpoints : ICarterModule
 
     /// <summary>El cambio de plazo: las cuotas nuevas, el primer vencimiento (opcional; sin él, el de hoy) y el motivo.</summary>
     public sealed record CambioDePlazoRequest(int Installments, DateOnly? FirstDueDate, string? Reason);
+
+    public sealed record AnulacionDeLaCargaRequest(IReadOnlyList<Guid>? LoanPublicIds, string? Reason);
 }
