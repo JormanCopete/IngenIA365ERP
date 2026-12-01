@@ -448,15 +448,18 @@ public sealed class CajaClient(HttpClient http, CentralAuthClient auth)
              + "que tenga. Úsela cuando el asociado quiere saldar el crédito: el valor se propone solo; lo que sobre se devuelve.",
         2 => "Lo vencido: paga sólo las cuotas ya vencidas, con su mora. Úsela para poner al día un crédito atrasado; lo que pase de lo vencido no se aplica.",
         3 => "Cuota del ciclo: paga lo vencido y la cuota del período. Si esa cuota todavía no vence, lo que le toca queda como anticipo de esa cuota (no "
-             + "reduce intereses). Es la de todos los meses.",
+             + "reduce intereses). Es la de todos los meses. Si la cooperativa encendió «¿Sólo la modalidad Anticipo deja anticipo?», abona de una vez a "
+             + "las cuotas siguientes —interés ya causado y capital, por la prelación— hasta agotar el valor, y el saldo baja en el momento.",
         4 => "Anticipo: paga lo vencido y el resto queda guardado como anticipo; cada cuota se paga sola con él cuando vence. No reduce intereses ni "
              + "abona a capital antes de tiempo. Úsela cuando el asociado deja plata para las próximas cuotas.",
         5 => "Abono extraordinario a capital: paga lo vencido y el resto baja el capital; el deudor elige si se reduce el plazo o la cuota. Sí reduce "
              + "intereses. Si alcanza todo el capital, se aplica como cancelación.",
         6 => "Cuota específica: paga sólo la cuota que indique (el número), si las anteriores están pagas o la línea lo permite. Si todavía no vence, "
-             + "queda como anticipo de esa cuota.",
+             + "queda como anticipo de esa cuota (salvo que la cooperativa encendiera «¿Sólo la modalidad Anticipo deja anticipo?»: entonces abona a "
+             + "esa cuota de una vez).",
         7 => "Valor libre: paga lo vencido por la prelación y el resto queda como anticipo general (como «Anticipo»). Úsela cuando el asociado trae un "
-             + "valor que no corresponde a una cuota.",
+             + "valor que no corresponde a una cuota. Si la cooperativa encendió «¿Sólo la modalidad Anticipo deja anticipo?», el resto abona de una vez "
+             + "a las cuotas siguientes, como la cuota del ciclo.",
         8 => "Todo menos la cuota enviada: cancela todo lo que debe el crédito salvo la cuota del período que ya va en el archivo de la pagaduría o en la "
              + "nómina; esa cuota queda en el crédito y la paga su canal (dentro del tope legal del prepago, con el interés proporcional; fuera, tal como se envió). "
              + "Úsela para no cobrarle al asociado una cuota que ya le van a descontar.",

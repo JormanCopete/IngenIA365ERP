@@ -39,6 +39,15 @@ public sealed record SolicitudDeDistribucion(PaymentModality Modalidad, decimal 
     public bool PeriodoCalendario { get; init; }
 
     /// <summary>
+    /// 2026-12-01 (pedido del dueño): <c>Pagos.AnticipoSoloConModalidadAnticipo</c> = Sí, leído a la fecha valor y sellado en la decisión del pago. Sólo la
+    /// modalidad «Anticipo» deja anticipo: «Cuota del período» y «Valor libre» abonan de una vez, después de lo exigible, a los rubros de las cuotas
+    /// siguientes —lo que el libro ya trae: el capital y el interés que la causación ya reconoció— en orden de cuota y con la prelación de la empresa dentro
+    /// de cada una, hasta agotar el valor; la «Cuota específica» abona a su cuota aunque no haya vencido. Falso —un pago que no lo trae— es lo de siempre.
+    /// (nuevo)
+    /// </summary>
+    public bool AbonoInmediato { get; init; }
+
+    /// <summary>
     /// 2026-11-27 (feature 028, D13 ajustada por el dueño; Ley 1555 de 2012): en <see cref="PaymentModality.PayoffExceptCurrentInstallment"/>, la cuota que se
     /// deja lleva el <b>interés proporcional</b> (<see cref="AplicadorDePagos.ReglaDeLaCuotaDejadaProporcional"/>): lo causado hasta la fecha valor sobre todo
     /// el saldo y, de ahí a su vencimiento, sólo sobre su propio capital (<see cref="EstadoDelCredito.InteresPorCausarSobreSuCapital"/>); el interés de esos días

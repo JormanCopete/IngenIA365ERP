@@ -26,6 +26,8 @@ public class ParametrosDeCarteraTests
         { "Pagos.InteresesAlPagarAntesDelVencimiento", "Corrido", [N, L], EntregaDeCartera.K1 },
         // 2026-11-26 (pedido del dueño): el descuento de intereses por pago anticipado en caja, por empresa y por línea (0 = sin descuento).
         { "Pagos.DescuentoPorPagoAnticipado", "0", [N, L], EntregaDeCartera.K1 },
+        // 2026-12-01 (pedido del dueño): sólo la modalidad «Anticipo» deja anticipo, por empresa y por línea (No = lo de siempre).
+        { "Pagos.AnticipoSoloConModalidadAnticipo", "false", [N, L], EntregaDeCartera.K1 },
         // 2026-11-27 (feature 028): la recogida de créditos y productos en el desembolso; cada defecto es lo de siempre.
         { "Pagos.CuotaEnviadaAlCancelar", "Incluir", [N, L], EntregaDeCartera.K1 },
         { "Recogida.CuotaCausada", "Incluir", [N, L], EntregaDeCartera.K1 },

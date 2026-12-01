@@ -224,6 +224,16 @@ public sealed class InteresesAlCancelar(ReglasDeParametrosDeCartera parametros, 
     /// 2026-11-26 (pedido del dueño): la fracción del interés de una cuota anticipada que la cooperativa descuenta en caja
     /// (<c>Pagos.DescuentoPorPagoAnticipado</c>, la de la línea con caída al general); ilegible o fuera de 0..1 = sin descuento. (nuevo)
     /// </summary>
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): <c>Pagos.AnticipoSoloConModalidadAnticipo</c> a <paramref name="fecha"/> (el de la línea con caída al general);
+    /// ilegible = No (lo de siempre). (nuevo)
+    /// </summary>
+    public async Task<bool> AnticipoSoloConModalidadAnticipoAsync(DateOnly fecha, int lineaId, CancellationToken ct)
+    {
+        var leido = await parametros.LeerAsync(ParametrosDeCartera.PagosAnticipoSoloConModalidadAnticipo, fecha, null, ParameterScopeKind.CreditLine, lineaId, ct);
+        return leido.IsSuccess && leido.Value.Valor is true;
+    }
+
     public async Task<decimal> DescuentoPorPagoAnticipadoAsync(DateOnly fecha, int lineaId, CancellationToken ct)
     {
         var leido = await parametros.LeerAsync(ParametrosDeCartera.PagosDescuentoPorPagoAnticipado, fecha, null, ParameterScopeKind.CreditLine, lineaId, ct);
