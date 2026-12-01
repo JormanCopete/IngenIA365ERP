@@ -217,8 +217,18 @@ public sealed class CorridasDeCargoMasivo(
         {
             var muestra = simulaciones.Values.First(s => s.IsSuccess).Value;
             var oficinas = incluidas.Select(l => l.BranchId).Distinct().ToList();
-            var sucursales = await db.Branches.AsNoTracking().Where(b => oficinas.Contains(b.Id)).Select(b => b.PublicId).ToListAsync(ct);
-            var hechos = sucursales.Select(s => HechoParaValidar(linea, muestra, s, run.ChargeDate, run.Amount)).ToList();
+            var sucursales = await db.Branches.AsNoTracking().Where(b => oficinas.Contains(b.Id)).Select(b => new { b.Id, b.PublicId }).ToListAsync(ct);
+            // 2026-11-30 (pedido del dueño): el hecho de prueba lleva un deudor real de cada sucursal y el tercero de la contrapartida, como el que se
+            // emite al confirmar. Sin ellos, una contrapartida en una cuenta que exige tercero (FDOSOL → 26480502) daba «falta la regla» y no dejaba confirmar.
+            var primeros = incluidas.GroupBy(l => l.BranchId).ToDictionary(g => g.Key, g => g.First().PersonId);
+            var ids = primeros.Values.Append(run.CounterpartPersonId ?? 0).Distinct().ToList();
+            var guids = await db.People.AsNoTracking().Where(p => ids.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.PublicId, ct);
+            var hechos = sucursales.Select(s =>
+            {
+                var deudor = primeros.TryGetValue(s.Id, out var pid) && guids.TryGetValue(pid, out var g) ? g : Guid.Empty;
+                var contraparte = run.CounterpartPersonId is int cp && guids.TryGetValue(cp, out var gc) ? gc : deudor;
+                return HechoParaValidar(linea, muestra, s.PublicId, run.ChargeDate, run.Amount, deudor, contraparte);
+            }).ToList();
             contable = await validacionPrevia.DecidirAsync(hechos, OrigenDeValidacionPrevia.Pantalla, $"el cargo masivo de {linea.Code}", alertar: false,
                 ct);
         }
@@ -235,7 +245,8 @@ public sealed class CorridasDeCargoMasivo(
     }
 
     /// <summary>El hecho como se emitiría, para la validación previa: capital contra la contrapartida del cargo de la línea, en la sucursal.</summary>
-    public static MensajeContableDto HechoParaValidar(CreditLine linea, SimulacionCalculada sim, Guid sucursal, DateOnly fecha, decimal monto)
+    public static MensajeContableDto HechoParaValidar(CreditLine linea, SimulacionCalculada sim, Guid sucursal, DateOnly fecha, decimal monto,
+        Guid deudor = default, Guid contraparte = default)
     {
         var sobre = new IntegrationEnvelopeV1
         {
@@ -248,6 +259,8 @@ public sealed class CorridasDeCargoMasivo(
         };
         var contenido = new CargoMasivoRegistradoV1
         {
+            DebtorPersonPublicId = deudor,
+            CounterpartPersonPublicId = contraparte,
             ValueDate = fecha,
             Dimensions = new LoanFactDimensionsV1
             {
