@@ -14,6 +14,7 @@ namespace IngenIA365ERP.Application.Transport.Integration;
 /// <item>vigente es el vehículo <see cref="VehicleStatus.Active"/> sin fecha de retiro (el inactivo y el retirado no se cobran);</item>
 /// <item>la referencia es la placa; sin placa, el lateral (código radio-móvil); sin ninguno, el número interno;</item>
 /// <item>la persona es el propietario actual del vehículo y la oficina, la del vehículo;</item>
+/// <item>el número de la unidad es el lateral (código radio-móvil), con el que la obligación se numera si la línea tiene prefijo (2026-11-30);</item>
 /// <item>sin Transporte encendido en la cooperativa no hay unidades.</item>
 /// </list>
 /// (nuevo)
@@ -32,7 +33,8 @@ public sealed class VehiculosComoUnidadesDeCobro(IApplicationDbContext db, IModu
         var vehiculos = await Vigentes()
             .Select(v => new { v.OwnerPersonId, v.Plate, v.RadioCode, v.InternalNumber, v.BranchId }).ToListAsync(ct);
         return vehiculos
-            .Select(v => new UnidadDeCobro(v.OwnerPersonId, Referencia(v.Plate, v.RadioCode, v.InternalNumber), v.BranchId))
+            .Select(v => new UnidadDeCobro(v.OwnerPersonId, Referencia(v.Plate, v.RadioCode, v.InternalNumber), v.BranchId,
+                string.IsNullOrWhiteSpace(v.RadioCode) ? null : v.RadioCode.Trim()))
             .Where(u => u.Reference.Length > 0)
             .OrderBy(u => u.Reference, StringComparer.Ordinal).ToList();
     }

@@ -9,6 +9,7 @@ using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
 using IngenIA365ERP.Application.Common.Integration.Transport;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Configuration;
 using IngenIA365ERP.Application.Lending.Integration;
 using IngenIA365ERP.Application.Lending.Origination;
@@ -17,7 +18,9 @@ using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Processes;
 using IngenIA365ERP.Domain.Enums.Integration;
 using IngenIA365ERP.Domain.Enums.Lending;
+using IngenIA365ERP.Domain.Enums.Parameters;
 using IngenIA365ERP.Domain.Lending.BulkCharges;
+using IngenIA365ERP.Domain.Lending.Parameters;
 using Microsoft.EntityFrameworkCore;
 
 namespace IngenIA365ERP.Application.Lending.BulkCharges;
@@ -36,7 +39,8 @@ public sealed record LineaCalculada(
     string? Detail,
     string? Warning,
     int? SourceRow,
-    string Reference = "");
+    string Reference = "",
+    string? LoanNumber = null);
 
 /// <summary>El resultado de calcular una corrida: sus líneas, su huella, la versión de la línea y la decisión contable.</summary>
 public sealed record CalculoDeCorrida(
@@ -80,6 +84,7 @@ public sealed class CorridasDeCargoMasivo(
     VersionVigenteDeLinea versiones,
     SimuladorDeCredito simulador,
     ValidacionPreviaContableDeCartera validacionPrevia,
+    ReglasDeParametrosDeCartera parametros,
     IUnidadesDeCobroPorReferencia? unidades = null)
 {
     public const string TipoDeComprobante = "CO";
@@ -143,6 +148,12 @@ public sealed class CorridasDeCargoMasivo(
         var principal = await db.Branches.AsNoTracking().Where(b => !b.IsDeleted).OrderBy(b => b.Id).Select(b => (int?)b.Id).FirstOrDefaultAsync(ct)
                         ?? 0;
 
+        // 2026-11-30 (pedido del dueño): con prefijo en la línea, cada obligación de una unidad nace con su número (prefijo, período y lateral). Un número
+        // que ya existe en Cartera (lo cargado del sistema anterior o de otra corrida) o que se repite en la corrida queda fuera como ya cargado.
+        var numeros = await NumerosPorUnidadAsync(run, candidatos, ct);
+        var existentes = await NumerosExistentesAsync(numeros.Values.OfType<string>().ToList(), ct);
+        var usados = new HashSet<string>(StringComparer.Ordinal);
+
         var lineas = new List<LineaCalculada>(candidatos.Count);
         var simulaciones = new Dictionary<(decimal, int, DateOnly), Result<SimulacionCalculada>>();
         foreach (var c in candidatos)
@@ -151,9 +162,10 @@ public sealed class CorridasDeCargoMasivo(
             var cuotas = c.Installments ?? run.Installments;
             var primerPago = c.FirstDueDate ?? run.FirstDueDate;
             var oficina = c.BranchId ?? principal;
+            var numero = numeros.TryGetValue(c, out var n) ? n : null;
             LineaCalculada Omitir(string motivo, string? detalle) =>
                 new(c.PersonId, oficina, monto, cuotas, primerPago, RepaymentChannel.Cashier, null, BulkChargeLineStatus.Skipped, motivo, detalle, null, c.Row,
-                    c.Reference);
+                    c.Reference, numero);
 
             if (c.Error is { } error)
             {
@@ -171,6 +183,16 @@ public sealed class CorridasDeCargoMasivo(
                 lineas.Add(Omitir(MotivosDeCargoMasivo.YaCargado, c.Reference.Length == 0
                     ? $"Ya tiene el cargo de este período en la corrida {otraCorrida}."
                     : $"{c.Reference} ya tiene el cargo de este período en la corrida {otraCorrida}."));
+                continue;
+            }
+            if (numero is not null && existentes.Contains(numero))
+            {
+                lineas.Add(Omitir(MotivosDeCargoMasivo.YaCargado, $"La obligación {numero} ya existe en Cartera."));
+                continue;
+            }
+            if (numero is not null && !usados.Add(numero))
+            {
+                lineas.Add(Omitir(MotivosDeCargoMasivo.YaCargado, $"El número {numero} se repite en la corrida: revise el lateral de {c.Reference}."));
                 continue;
             }
 
@@ -216,8 +238,9 @@ public sealed class CorridasDeCargoMasivo(
                 lineas.Add(Omitir(MotivosDeCargoMasivo.ReglaDeLinea, sim.Error.Message));
                 continue;
             }
+            var aviso = forma.Aviso ?? (numeros.Count > 0 && numero is null ? MotivosDeCargoMasivo.UnidadSinNumero : null);
             lineas.Add(new LineaCalculada(c.PersonId, oficina, monto, cuotas, primerPago, canal, convenio, BulkChargeLineStatus.Pending, null, null,
-                forma.Aviso, c.Row, c.Reference));
+                aviso, c.Row, c.Reference, numero));
         }
 
         var incluidas = lineas.Where(l => l.Status == BulkChargeLineStatus.Pending).ToList();
@@ -243,6 +266,35 @@ public sealed class CorridasDeCargoMasivo(
         }
         return Result.Success(new CalculoDeCorrida(lineas, Huella(run, v.Id, lineas), v.Id, contable));
     }
+
+    /// <summary>
+    /// El número de la obligación de cada candidato de una corrida por unidades (2026-11-30): con el prefijo de la línea en
+    /// <c>CargoMasivo.PrefijoDelNumero</c> a la fecha del cargo, el de <see cref="ReglasDeCargoMasivo.NumeroPorUnidad"/>, que es nulo si la unidad no
+    /// tiene número. Vacío si la corrida no es por unidades o la línea no tiene prefijo (el consecutivo de siempre).
+    /// </summary>
+    private async Task<Dictionary<Candidato, string?>> NumerosPorUnidadAsync(BulkChargeRun run, IReadOnlyList<Candidato> candidatos, CancellationToken ct)
+    {
+        var resultado = new Dictionary<Candidato, string?>(ReferenceEqualityComparer.Instance);
+        if (run.Source != BulkChargeSource.ChargeUnits || candidatos.Count == 0) return resultado;
+        var leido = await parametros.LeerAsync(ParametrosDeCartera.CargoMasivoPrefijoDelNumero, run.ChargeDate, null, ParameterScopeKind.CreditLine,
+            run.CreditLineId, ct);
+        var prefijo = leido.IsSuccess ? leido.Value.Texto.Trim() : string.Empty;
+        if (prefijo.Length == 0) return resultado;
+        foreach (var c in candidatos) resultado[c] = ReglasDeCargoMasivo.NumeroPorUnidad(prefijo, run.Period, c.UnitNumber);
+        return resultado;
+    }
+
+    /// <summary>Los números de obligación que ya existen en Cartera, de los que se van a usar.</summary>
+    private async Task<HashSet<string>> NumerosExistentesAsync(IReadOnlyList<string> numeros, CancellationToken ct)
+    {
+        var existentes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var trozo in numeros.Distinct(StringComparer.Ordinal).Chunk(1000))
+            existentes.UnionWith(await db.Loans.AsNoTracking().Where(l => trozo.Contains(l.Number)).Select(l => l.Number).ToListAsync(ct));
+        return existentes;
+    }
+
+    /// <summary>¿Ya existe en Cartera una obligación con ese número? Se relee al ejecutar cada línea.</summary>
+    public Task<bool> NumeroEnUsoAsync(string numero, CancellationToken ct) => db.Loans.AsNoTracking().AnyAsync(l => l.Number == numero, ct);
 
     /// <summary>La simulación del plan de una obligación con el simulador de la línea, dentro de sus rangos.</summary>
     public async Task<Result<SimulacionCalculada>> SimularAsync(CreditLine linea, BulkChargeRun run, decimal monto, int cuotas, DateOnly primerPago,
@@ -317,12 +369,13 @@ public sealed class CorridasDeCargoMasivo(
         {
             BulkChargeLine fila;
             if (l.Status == BulkChargeLineStatus.Skipped)
-                fila = BulkChargeLine.Omitida(run.Id, l.PersonId, run.CreditLineId, run.Period, l.BranchId, l.Reason!, l.Detail, l.SourceRow, l.Reference);
+                fila = BulkChargeLine.Omitida(run.Id, l.PersonId, run.CreditLineId, run.Period, l.BranchId, l.Reason!, l.Detail, l.SourceRow, l.Reference,
+                    l.LoanNumber);
             else
                 fila = new BulkChargeLine
                 {
                     RunId = run.Id, PersonId = l.PersonId, CreditLineId = run.CreditLineId, Period = run.Period, BranchId = l.BranchId,
-                    SourceRow = l.SourceRow, Warning = l.Warning, Reference = l.Reference,
+                    SourceRow = l.SourceRow, Warning = l.Warning, Reference = l.Reference, LoanNumber = l.LoanNumber,
                 };
             fila.Amount = l.Amount;
             fila.Installments = l.Installments;
@@ -351,6 +404,7 @@ public sealed class CorridasDeCargoMasivo(
         {
             sb.Append(inv, $"{l.PersonId}|{l.Status}|{l.Reason}|{l.Amount:0.00}|{l.Installments}|{l.FirstDueDate:yyyy-MM-dd}|{l.Channel}|{l.AgreementId}|{l.BranchId}");
             if (l.Reference.Length > 0) sb.Append('|').Append(l.Reference);
+            if (l.LoanNumber is not null) sb.Append("|#").Append(l.LoanNumber);
             sb.Append('\n');
         }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
@@ -374,7 +428,8 @@ public sealed class CorridasDeCargoMasivo(
         RepaymentChannel? RepaymentChannel,
         string? Error = null,
         string? ErrorDetail = null,
-        string Reference = "");
+        string Reference = "",
+        string? UnitNumber = null);
 
     /// <summary>Lo de la ficha de asociado de un dueño que los filtros miran.</summary>
     internal sealed record FichaDelDueno(int? BranchId, string? DeductionType, string? DeductionPeriod, int? EmployerCompanyId);
@@ -412,7 +467,7 @@ public sealed class CorridasDeCargoMasivo(
             var ficha = fichas.TryGetValue(u.PersonId, out var f) ? f : null;
             if (!filtros.Vacios && (ficha is null || !filtros.Admite(ficha))) continue;
             resultado.Add(new Candidato(u.PersonId, ficha?.BranchId ?? u.BranchId, ficha?.DeductionType, ficha?.EmployerCompanyId, null, null, null, null,
-                null, Reference: u.Reference));
+                null, Reference: u.Reference, UnitNumber: u.Number));
         }
         return resultado;
     }
