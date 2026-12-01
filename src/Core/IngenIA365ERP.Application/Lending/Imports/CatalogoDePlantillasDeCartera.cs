@@ -397,6 +397,15 @@ public static class CatalogoDePlantillasDeCartera
             "Los asociados de una corrida de cargos masivos en borrador (origen «plano»): uno por fila, con su valor, cuotas, primer pago y forma de pago propios si se quiere.",
             ["Datos"], "/api/lending/bulk-charges/plano", "Lending.BulkCharges.Run", "Lending.BulkCharges.Run", EntregaDeCartera.K1,
             PersonalData: true, BulkCharges.PlantillaDeCargosMasivos.Definicion),
+        // 2026-12-01 (pedido del dueño): las cuentas de una actualización masiva de cuotas de aportes y los asociados de una apertura masiva (origen «plano»).
+        new(Deposits.BulkAccounts.PlantillasDeCorridasDeAportes.ClaveDeCuotas, "Cuotas de aportes",
+            "Las cuentas de aportes de una actualización masiva de cuotas en borrador (origen «plano»): una por fila, por su número, con la cuota y el canal propios si se quiere.",
+            ["Datos"], "/api/lending/contribution-installment-runs/plano", "Lending.Accounts.BulkInstallments", "Lending.Accounts.BulkInstallments",
+            EntregaDeCartera.K7, PersonalData: true, Deposits.BulkAccounts.PlantillasDeCorridasDeAportes.Cuotas),
+        new(Deposits.BulkAccounts.PlantillasDeCorridasDeAportes.ClaveDeAperturas, "Apertura de cuentas de aportes",
+            "Los asociados de una apertura masiva de cuentas de aportes en borrador (origen «plano»): uno por fila, con el número elegido de la cuenta, la cuota, la fecha del primer descuento y el canal propios si se quiere.",
+            ["Datos"], "/api/lending/contribution-opening-runs/plano", "Lending.Accounts.BulkOpen", "Lending.Accounts.BulkOpen", EntregaDeCartera.K7,
+            PersonalData: true, Deposits.BulkAccounts.PlantillasDeCorridasDeAportes.Aperturas),
     ];
 
     /// <summary>La fila del registro de las 17 partes de la migración: cada parte es <c>lending.migration.{parte}</c> (US8, T0737).</summary>

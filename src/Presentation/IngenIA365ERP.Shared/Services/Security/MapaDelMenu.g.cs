@@ -51,6 +51,8 @@ public static partial class MapaDelMenu
         new("Captaciones y aportes", "Configuración", "Líneas de aportes", "/cartera/lineas?naturaleza=aportes", ["Lending.ContributionLines.View"], ["Lending.CreditLines.View", "Lending.DepositLines.View", "Lending.ContributionLines.View"], ["Lending.CreditLines.Manage"]),
         new("Captaciones y aportes", "Cuentas", "Cuentas de ahorro y aportes", "/cartera/ahorros", ["Lending.Accounts.Read"], ["Lending.Accounts.Read"], ["Lending.Accounts.Open"]),
         new("Captaciones y aportes", "Cuentas", "Aportes sociales", "/cartera/aportes", ["Lending.Accounts.Read"], ["Lending.Accounts.Read"], ["Lending.Contributions.Manage"]),
+        new("Captaciones y aportes", "Cuentas", "Cuotas masivas de aportes", "/cartera/cuotas-de-aportes", ["Lending.Accounts.BulkInstallments"], ["Lending.Accounts.BulkInstallments"], []),
+        new("Captaciones y aportes", "Cuentas", "Apertura masiva de aportes", "/cartera/apertura-de-aportes", ["Lending.Accounts.BulkOpen"], ["Lending.Accounts.BulkOpen"], []),
         new("Captaciones y aportes", "Cuentas", "CDAT", "/cartera/cdat", ["Lending.Accounts.Read"], ["Lending.Accounts.Read"], ["Lending.TermDeposits.Constitute", "Lending.Accounts.View"]),
         new("Captaciones y aportes", "Cuentas", "Embargos", "/cartera/embargos", ["Lending.Accounts.Read"], ["Lending.Accounts.Read"], ["Lending.Garnishments.Register", "Lending.Garnishments.Release"]),
         new("Captaciones y aportes", "Cuentas", "Retiros de asociado", "/cartera/retiros-asociado", ["Lending.MembershipWithdrawals.File", "Lending.MembershipWithdrawals.Approve", "Lending.MembershipWithdrawals.Settle"], ["Lending.MembershipWithdrawals.File"], []),

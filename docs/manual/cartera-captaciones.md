@@ -33,6 +33,7 @@
 | Tema | Manual | Operación |
 |---|---|---|
 | Línea de aportes, cuota periódica, recaudo por Nómina y pagadurías, consulta de aportes para créditos, devoluciones y cesiones | [cartera-captaciones-aportes-y-retiro-del-asociado.md](cartera-captaciones-aportes-y-retiro-del-asociado.md) §1–§4 | [captaciones-puesta-en-marcha.md](../operaciones/captaciones-puesta-en-marcha.md) |
+| Cuotas masivas de aportes (cambiar la cuota de muchas cuentas desde un mes, programar, deshacer) y apertura masiva de cuentas de aportes | [cartera-captaciones-corridas-masivas.md](cartera-captaciones-corridas-masivas.md) | — |
 | Retiro del asociado: radicación, acta, liquidación con cruce a los créditos, pérdidas, devolución y mínimo irreducible | [cartera-captaciones-aportes-y-retiro-del-asociado.md](cartera-captaciones-aportes-y-retiro-del-asociado.md) §5–§8 | — |
 | Grupos de archivo y equivalencias de una pagaduría (aportes y ahorros) | [cartera-libranza-y-pagadurias.md](cartera-libranza-y-pagadurias.md) §9a | — |
 | Catálogo común de líneas, apertura de cuentas, titulares, menores y beneficiarios | [cartera-captaciones-lineas-y-apertura.md](cartera-captaciones-lineas-y-apertura.md) | — |

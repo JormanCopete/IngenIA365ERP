@@ -37,6 +37,19 @@ public interface ICierreDelDiaDeCaptaciones
     Task EjecutarAsync(LendingProcessRun corrida, DateOnly d, CancellationToken ct);
 }
 
+/// <summary>
+/// Lo que corre una vez al empezar el paso de captaciones de un día, antes de las tandas de cuentas (2026-12-01, pedido del dueño): lo que tiene que regir
+/// ese día antes de que se generen las cuotas (las actualizaciones masivas de la cuota programadas para el mes). Un fallo se registra y no detiene la
+/// corrida. (nuevo)
+/// </summary>
+public interface IInicioDelDiaDeCaptaciones
+{
+    /// <summary>El nombre, para el registro.</summary>
+    string Nombre { get; }
+
+    Task EjecutarAsync(LendingProcessRun corrida, DateOnly d, CancellationToken ct);
+}
+
 /// <summary>Lo que hizo el paso de captaciones en una corrida: si corrió, cuántas cuentas, tandas y fallidas. (nuevo)</summary>
 public sealed record ResultadoDelPasoDeCaptaciones(bool Corrio, int Cuentas, int Tandas, int Fallidas)
 {
@@ -57,7 +70,8 @@ public sealed class PasoDeCaptaciones(
     IEnumerable<ISubpasoDeCaptaciones> subpasos,
     ILogger<PasoDeCaptaciones>? logger = null,
     IEnumerable<ICierreDelDiaDeCaptaciones>? cierres = null,
-    Processes.LatidoDeLaCorrida? latido = null)
+    Processes.LatidoDeLaCorrida? latido = null,
+    IEnumerable<IInicioDelDiaDeCaptaciones>? inicios = null)
 {
     private const int LargoDelMensaje = 1000;
 
@@ -81,6 +95,20 @@ public sealed class PasoDeCaptaciones(
         if (naturalezas.Count == 0) return ResultadoDelPasoDeCaptaciones.NoCorrio;
 
         corrida.CurrentStep = PasosDelCiclo.Captaciones;
+
+        // 2026-12-01: lo que rige desde este día, antes de generar las cuotas (las actualizaciones masivas de la cuota programadas). No detiene la corrida.
+        foreach (var inicio in inicios ?? [])
+        {
+            try
+            {
+                await inicio.EjecutarAsync(corrida, d, ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning(ex, "[Cartera.CaptacionesInicioDelDiaFallido] {Inicio} falló el {Fecha}.", inicio.Nombre, d);
+            }
+        }
+
         var cursor = 0;
         int cuentas = 0, tandas = 0, fallidas = 0;
         while (true)

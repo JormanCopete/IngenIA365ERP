@@ -308,4 +308,7 @@ public enum LendingNumberKind
 
     /// <summary>2026-11-25 (pedido del dueño; feature 026): la corrida de cargos masivos (<c>CGM-</c>; columna entera: sin migración).</summary>
     BulkChargeRun = 22,
+
+    /// <summary>2026-12-01 (pedido del dueño): la corrida masiva de aportes (<c>APM-</c>; columna entera: sin migración).</summary>
+    ContributionBulkRun = 23,
 }

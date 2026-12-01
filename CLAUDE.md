@@ -1133,6 +1133,17 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
   los siete layouts (T235), promover (T236), MAUI a mano y cargar los valores nacionales sin semilla; preguntas abiertas
   en `specs/014-ahorros-aportes-cdt/research.md`.
 
+- **Corridas masivas de aportes (2026-12-01, pedido del dueño)**: «Cuotas masivas de aportes» (`/cartera/cuotas-de-aportes`, `Lending.Accounts.BulkInstallments`)
+  y «Apertura masiva de aportes» (`/cartera/apertura-de-aportes`, `Lending.Accounts.BulkOpen`): borrador con filtros o plano, vista previa con huella,
+  confirmar con motivo (`LND_ContributionBulkRuns`/`Lines`, `APM-…`, migración aditiva `CorridasMasivasDeAportes`).
+  - **Actualización**: poner un valor, subir o bajar un porcentaje, volver a la cuota de la línea o sólo el canal, desde un mes. El mes en curso se aplica
+    al confirmar (la cuota ya generada no cambia); el futuro queda `Scheduled` y lo aplica `CuotasMasivasProgramadas` al empezar el paso de captaciones del
+    primer día del mes, antes de generar la cuota (`IInicioDelDiaDeCaptaciones`). La cuenta que cambió desde la vista previa queda fuera. Se deshace mientras
+    ninguna cuenta haya generado cuota después (`LastPeriodAtApply`).
+  - **Apertura**: cada cuenta por `AperturaDeCuentas.AbrirAsync`, por tandas (`/next`), la línea marcada dentro de la transacción de la apertura.
+  - La versión nueva de una línea de aportes con otra cuota avisa cuántas cuentas tienen cuota propia (`own-installments`) y abre la actualización llena.
+    Receta: `docs/manual/cartera-captaciones-corridas-masivas.md`.
+
 - **Transporte y conectores (feature 020, rama `020-transporte-servicios-conectores`, 2026-11-08; sin merge ni despliegue)**: vehículos,
   propietario, documentos, conductores, servicios por vehículo facturados cada mes por Comercial y el aviso a sistemas externos al quedar
   pagado un servicio. Reglas que no se negocian:
