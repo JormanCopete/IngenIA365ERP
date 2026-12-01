@@ -106,15 +106,30 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+                @* 2026-12-01 (pedido del dueño): las opciones salen de la configuración de la oficina (Recaudo → Configuración → Bóvedas): con «caja
+                   principal» se le entrega el efectivo a la caja principal; la caja fuerte o bóveda guarda el efectivo y su saldo se ve como referencia. *@
+                @if (_destinos?.Message is { } aviso)
+                {
+                    <p class="aviso aviso-alerta">@aviso</p>
+                }
+                @if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: null } sinAbrir)
+                {
+                    <p class="aviso aviso-info">La caja principal @sinAbrir.CashBoxCode no está abierta hoy: cuando abra, aquí podrá entregarle el efectivo.</p>
+                }
+                @if (_destinos?.Vault is { } fuerte)
+                {
+                    <p class="texto-apoyo">Saldo de la @NombreDeLaBoveda: <strong>@LecturaDeValor.MostrarMonto(fuerte.Balance)</strong>@(fuerte.Usable ? "" : $" · {fuerte.NotUsableReason}")</p>
+                }
                 <div class="form-grid">
                     <label class="campo">Movimiento
-                        <select class="e-input" @bind="_claseDeMovimiento">
-                            <option value="2">Recibir de la bóveda</option>
-                            <option value="3">Llevar a la bóveda</option>
-                            <option value="4">Pasar a otra caja</option>
+                        <select class="e-input" @bind="_opcion">
+                            @foreach (var (valor, texto) in OpcionesDeMovimiento())
+                            {
+                                <option value="@valor">@texto</option>
+                            }
                         </select>
                     </label>
-                    @if (_claseDeMovimiento == 4)
+                    @if (_opcion == OpcionOtraCaja)
                     {
                         <label class="campo">Caja que recibe
                             <select class="e-input" @bind="_contraparte">
@@ -123,7 +138,7 @@
                             </select>
                         </label>
                     }
-                    else if (_politica.Estricto)
+                    else if (_opcion is OpcionLlevar or OpcionSacar && _politica.Estricto)
                     {
                         <label class="campo">Segundo custodio
                             <select class="e-input" @bind="_segundoCustodio">
@@ -132,6 +147,15 @@
                             </select>
                         </label>
                         <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
+                    }
+                    else if (_opcion is OpcionLlevar or OpcionSacar && _destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } conCustodio)
+                    {
+                        <label class="campo">Custodio que @(_opcion == OpcionLlevar ? "recibe" : "entrega") *
+                            <select class="e-input" @bind="_segundoCustodio">
+                                <option value="">Elija el custodio…</option>
+                                @foreach (var u in conCustodio.Custodians) { <option value="@u.UserPublicId">@u.UserName</option> }
+                            </select>
+                        </label>
                     }
                     <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
                 </div>
@@ -192,7 +216,24 @@
     private string _contraparte = "", _segundoCustodio = "", _desde = "", _hacia = "";
     private string? _sello, _motivo, _huella, _motivoDeAprobacion;
     private Guid? _soporte, _aprobacion;
-    private int _claseDeMovimiento = 3;
+    private const string OpcionPrincipal = "principal", OpcionLlevar = "llevar", OpcionSacar = "sacar", OpcionOtraCaja = "otra";
+    private string _opcion = OpcionOtraCaja;
+    private DestinosDelEfectivoDto? _destinos;
+
+    private string NombreDeLaBoveda => _destinos?.Mode == 1 ? "bóveda" : "caja fuerte";
+
+    /// <summary>2026-12-01: sólo lo que la oficina de la caja tiene configurado, en el orden en que se usa.</summary>
+    private IEnumerable<(string Valor, string Texto)> OpcionesDeMovimiento()
+    {
+        if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: not null } principal)
+            yield return (OpcionPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.CashierName})");
+        if (_destinos?.Vault is { Usable: true })
+        {
+            yield return (OpcionLlevar, $"Llevar a la {NombreDeLaBoveda}");
+            yield return (OpcionSacar, $"Sacar de la {NombreDeLaBoveda}");
+        }
+        yield return (OpcionOtraCaja, "Pasar a otra caja");
+    }
     private decimal _valor;
     private bool _movimientoVisible, _reclasificacionVisible;
     private Func<Guid, Task>? _repetir;
@@ -274,7 +315,14 @@
         _contraparte = "";
         _segundoCustodio = "";
         _sello = null;
+        _destinos = null;
         _movimientoVisible = true;
+        if (_actual is not null)
+        {
+            var destinos = await Cliente.DestinosAsync(_actual.PublicId);
+            _destinos = destinos.IsSuccess ? destinos.Value : null;
+        }
+        _opcion = OpcionesDeMovimiento().First().Valor;
         // Las otras cajas abiertas hoy (para pasar efectivo) y, con el arqueo estricto, quién puede ser segundo custodio.
         var abiertas = await Cliente.SesionesAsync(estado: 1);
         _otrasAbiertas = abiertas.IsSuccess && abiertas.Value is not null ? abiertas.Value.Where(x => x.PublicId != _actual?.PublicId).ToList() : [];
@@ -290,8 +338,16 @@
         if (_actual is null) return;
         if (string.IsNullOrWhiteSpace(_motivo)) { await Notification.WarningAsync("Escriba el motivo."); return; }
         using var g = _guardado.Iniciar();
-        var r = await Cliente.MoverAsync(_actual.PublicId, new MovimientoRequest(_claseDeMovimiento, Billetes(_movimiento), _motivo.Trim(),
-            Guid.TryParse(_contraparte, out var c) ? c : null, Guid.TryParse(_segundoCustodio, out var s) ? s : null, _sello), _clave);
+        var (clase, contraparte) = _opcion switch
+        {
+            OpcionPrincipal => (4, _destinos?.MainCashBox?.SessionPublicId),
+            OpcionLlevar => (3, (Guid?)null),
+            OpcionSacar => (2, (Guid?)null),
+            _ => (4, Guid.TryParse(_contraparte, out var c) ? c : (Guid?)null),
+        };
+        if (clase == 4 && contraparte is null) { await Notification.WarningAsync("Elija la caja que recibe."); return; }
+        var r = await Cliente.MoverAsync(_actual.PublicId, new MovimientoRequest(clase, Billetes(_movimiento), _motivo.Trim(),
+            contraparte, clase != 4 && Guid.TryParse(_segundoCustodio, out var s) ? s : null, clase != 4 ? _sello : null), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el movimiento."); return; }
         _clave = new ClaveDeOperacion();
         _movimientoVisible = false;

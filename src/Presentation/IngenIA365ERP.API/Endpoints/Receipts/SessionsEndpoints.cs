@@ -78,6 +78,11 @@ public class SessionsEndpoints : ICarterModule
             .WithName("Receipts_Sessions_Get").RequirePermission(Ver);
         g.MapGet("/{id:guid}/expected", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetSessionExpectedQuery(id), ct))
             .WithName("Receipts_Sessions_Expected").RequirePermission(VerEsperado);
+        // 2026-12-01: a dónde lleva esta caja su efectivo (caja principal, caja fuerte) y sus movimientos de efectivo para el arqueo.
+        g.MapGet("/{id:guid}/cash-destinations", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetCashDestinationsQuery(id), ct))
+            .WithName("Receipts_Sessions_CashDestinations").RequirePermission(Mover);
+        g.MapGet("/{id:guid}/cash-moves", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListSessionCashMovesQuery(id), ct))
+            .WithName("Receipts_Sessions_CashMoves").RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver));
         g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty, body.CounterpartSessionPublicId,
                     body.SecondCustodianUserPublicId, body.BagSeal) { OperationKey = http.ClaveDeOperacion() }, ct))

@@ -78,7 +78,10 @@
                     }
                     <div>
                         <label>Modo</label>
-                        <select class="form-control" @bind="_modo"><option value="1">Bóveda propia</option><option value="2">Caja principal como bóveda</option></select>
+                        <select class="form-control" @bind="_modo"><option value="1">Bóveda propia</option><option value="2">Caja principal</option></select>
+                        <span class="hint">@(_modo == 2
+                            ? "Los cajeros le entregan el efectivo a la caja principal. La bóveda queda como caja fuerte de la oficina: guarda el efectivo y su saldo se ve como referencia (quién la usa: Caja.QuienUsaLaBoveda)."
+                            : "Los cajeros llevan el efectivo a la bóveda y lo sacan de ella.") Con Caja.BovedaConCustodio, quien la usa es su custodio o nombra al que recibe.</span>
                     </div>
                     @if (_modo == 2)
                     {
