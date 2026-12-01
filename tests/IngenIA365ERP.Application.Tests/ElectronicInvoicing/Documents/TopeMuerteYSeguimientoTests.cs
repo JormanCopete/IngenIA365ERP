@@ -210,6 +210,28 @@ public class TopeMuerteYSeguimientoTests
     }
 
     [Fact]
+    public async Task En_carta_la_representacion_del_proveedor_no_se_rearma_con_la_plantilla_del_ERP()
+    {
+        var (d, renderer) = await ValidadaConPdfDelProveedorAsync();
+        var sender = Substitute.For<MediatR.ISender>();
+        var enlace = new IngenIA365ERP.Application.Attachments.Common.EnlaceDeDescargaDto(true, "https://firmado/pdf", DateTimeOffset.UtcNow.AddSeconds(60));
+        sender.Send(Arg.Any<GetElectronicArtifactLinkQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(enlace));
+        var entrega = new IngenIA365ERP.Application.Inventory.Sales.EntregaDeDocumentos(_s.E.Db,
+            Substitute.For<IngenIA365ERP.Application.Common.Interfaces.Security.IAlcanceDeInventario>(),
+            new IngenIA365ERP.Application.Inventory.Sales.ConstructorDeTirilla(_s.E.Db),
+            Substitute.For<IngenIA365ERP.Application.Common.Interfaces.Notifications.IEmailSender>(), [], sender, null, _s.E.Reloj,
+            new GeneracionDeRepresentacion(_s.E.Db, _s.Artefactos(), NullLogger<GeneracionDeRepresentacion>.Instance, renderer));
+
+        var r = await entrega.EntregarElectronicoAsync(new IngenIA365ERP.Domain.Entities.Inventory.Documents.InventoryDocument(), d,
+            IngenIA365ERP.Application.Inventory.Pos.CashRegisterPrintFormat.Letter, copia: true, enviarCorreo: false, default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        r.Value.Link.Should().Be(enlace, "la carta baja la representación guardada, que es la del proveedor");
+        r.Value.Pdf.Should().BeNull();
+        renderer.DidNotReceive().Renderizar(Arg.Any<SolicitudDeRepresentacion>());
+    }
+
+    [Fact]
     public async Task Si_el_proveedor_no_entrega_su_PDF_se_espera_unos_seguimientos_y_despues_se_usa_la_del_ERP()
     {
         var (d, renderer) = await ValidadaConPdfDelProveedorAsync();

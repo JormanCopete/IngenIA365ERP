@@ -14,6 +14,7 @@ using IngenIA365ERP.Application.Inventory.Common;
 using IngenIA365ERP.Application.Inventory.Documents;
 using IngenIA365ERP.Application.Inventory.Pos;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
+using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Documents;
 using MediatR;
@@ -180,7 +181,9 @@ public sealed class EntregaDeDocumentos(
         EnlaceDeDescargaDto? enlace = null;
         byte[]? pdf = null;
         string? archivo = null;
+        // La representación del proveedor (028, 2026-11-30) no se rearma: la carta baja la guardada, que es la suya.
         if (formato == CashRegisterPrintFormat.Letter && !enviarCorreo && representacionElectronica is not null
+            && e.GraphicRepresentationBy != GraphicRepresentationBy.Channel
             && await db.ElectronicDocumentVersions.Where(v => v.ElectronicDocumentId == e.Id).OrderByDescending(v => v.VersionNumber).FirstOrDefaultAsync(ct)
                 is { } vigente
             && await representacionElectronica.RenderizarAsync(e, vigente, ct, await AtencionAsync(d, copia, ct)) is { } fresco)
