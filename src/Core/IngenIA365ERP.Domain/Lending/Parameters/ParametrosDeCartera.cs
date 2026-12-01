@@ -83,6 +83,14 @@ public static class ParametrosDeCartera
     public const string PagosDescuentoPorPagoAnticipado = "Pagos.DescuentoPorPagoAnticipado";
 
     /// <summary>
+    /// 2026-12-01 (pedido del dueño): si sólo la modalidad «Anticipo» deja anticipo. Con Sí, «Cuota del período», «Valor libre» y «Cuota específica»
+    /// abonan de una vez —después de lo exigible, a los rubros que el libro ya trae de las cuotas siguientes, en orden de cuota y con la prelación de la
+    /// empresa— y el saldo baja en el momento. No (de fábrica) = lo de siempre: lo que no ha vencido queda como anticipo hasta el vencimiento. Por empresa y
+    /// por línea; cada pago sella la regla con que se aplicó. (nuevo)
+    /// </summary>
+    public const string PagosAnticipoSoloConModalidadAnticipo = "Pagos.AnticipoSoloConModalidadAnticipo";
+
+    /// <summary>
     /// 2026-11-27 (pedido del dueño; feature 028, D4): si una cancelación en caja cobra la cuota ya enviada a la pagaduría o a la nómina propia:
     /// <see cref="CuotaIncluir"/> (de fábrica, lo de siempre: la cancela entera), <see cref="CuotaExcluir"/> (propone cancelar todo menos esa cuota,
     /// que queda tal como se envió) o <see cref="CuotaPreguntar"/> (el cajero elige). La caja siempre avisa que la cuota está enviada. Por empresa y por
@@ -814,6 +822,13 @@ public static class ParametrosDeCartera
         {
             Minimo = 0m, Maximo = 1m,
         },
+        // 2026-12-01 (pedido del dueño): sólo la modalidad «Anticipo» deja anticipo, por empresa y por línea.
+        SiNo(Modulo, PagosAnticipoSoloConModalidadAnticipo,
+            "¿Sólo la modalidad «Anticipo» deja anticipo? Sí: «Cuota del período», «Valor libre» y «Cuota específica» abonan de una vez a las cuotas "
+            + "siguientes aunque no hayan vencido —el capital y el interés que la causación ya reconoció, en orden de cuota y con la prelación de rubros— y el "
+            + "saldo baja en el momento; lo que el valor no alcanza queda pendiente en su cuota. No: lo que no ha vencido queda como anticipo y se aplica el "
+            + "día del vencimiento. Rige para los pagos desde su vigencia: los ya aplicados no cambian.",
+            false, K1, General, Linea),
         // 2026-11-27 (feature 028, D4): la cuota ya enviada a la pagaduría en una cancelación en caja, por empresa y por línea.
         Eleccion(Modulo, PagosCuotaEnviadaAlCancelar,
             "¿Una cancelación en caja cobra la cuota ya enviada a la pagaduría o a la nómina propia? «Incluir»: la cancela entera, como siempre. "

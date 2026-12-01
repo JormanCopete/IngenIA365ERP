@@ -116,6 +116,17 @@ public sealed record DecisionDePago
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? LeftInstallmentInterest { get; init; }
 
+    /// <summary>El valor de <see cref="Prepayment"/> que sella el abono inmediato. (nuevo)</summary>
+    public const string AbonoInmediato = "AbonoInmediato";
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): <c>AbonoInmediato</c> si el pago se repartió con <c>Pagos.AnticipoSoloConModalidadAnticipo</c> = Sí («Cuota del
+    /// período», «Valor libre» y «Cuota específica» abonan de una vez a las cuotas siguientes en vez de dejar anticipo). Nulo —lo de siempre, o un pago
+    /// anterior— y la decisión se sella igual que antes. Lo lee la reconstrucción. Sin columna nueva. (nuevo)
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Prepayment { get; init; }
+
     public string Serializar() => JsonSerializer.Serialize(this, Json);
 
     /// <summary>
@@ -133,6 +144,8 @@ public sealed record DecisionDePago
             PeriodoCalendario = string.Equals(AccrualPeriod, Domain.Lending.Parameters.ParametrosDeCartera.PeriodoCalendario, StringComparison.Ordinal),
             // 2026-11-27 (feature 028, D13 ajustada): la cuota dejada con el interés proporcional.
             CuotaDejadaProporcional = string.Equals(LeftInstallmentRule, AplicadorDePagos.ReglaDeLaCuotaDejadaProporcional, StringComparison.Ordinal),
+            // 2026-12-01 (pedido del dueño): el abono inmediato.
+            AbonoInmediato = string.Equals(Prepayment, AbonoInmediato, StringComparison.Ordinal),
         };
 
     /// <summary>

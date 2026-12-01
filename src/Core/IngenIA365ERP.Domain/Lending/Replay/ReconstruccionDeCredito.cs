@@ -1383,6 +1383,8 @@ public static class ReconstruccionDeCredito
                 Eleccion = pago.Eleccion, Cuota = pago.Cuota, CuotaCompleta = pago.CuotaCompleta, PeriodoCalendario = pago.PeriodoCalendario,
                 // 2026-11-27 (feature 028, D13 ajustada): la cuota dejada con el interés proporcional, como lo selló su decisión.
                 CuotaDejadaProporcional = pago.CuotaDejadaProporcional,
+                // 2026-12-01 (pedido del dueño): el abono inmediato, como lo selló su decisión.
+                AbonoInmediato = pago.AbonoInmediato,
             };
             // 2026-11-16 (pedido del dueño): con el orden de rubros sellado en su decisión; sin él, la prelación de la línea, la de siempre.
             var prelacion = contexto.PrelacionCon(pago.Rubros);

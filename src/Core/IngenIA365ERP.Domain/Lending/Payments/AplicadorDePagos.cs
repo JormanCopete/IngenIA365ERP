@@ -139,6 +139,10 @@ public static class AplicadorDePagos
                 return Cerrar(estado, cubetas, salida with { Lineas = lineas, Excedente = resto });
             }
 
+            case PaymentModality.CycleInstallment when solicitud.AbonoInmediato:
+            case PaymentModality.FreeAmount when solicitud.AbonoInmediato:
+                return AbonoInmediato(estado, cubetas, exigibles, salida, solicitud);
+
             case PaymentModality.CycleInstallment:
             {
                 var (lineas, resto) = Repartir(exigibles, solicitud.Valor);
@@ -198,7 +202,8 @@ public static class AplicadorDePagos
                 var numero = solicitud.Cuota!.Value;
                 var cuota = estado.Plan.Cuotas.First(c => c.Numero == numero);
                 var deLaCuota = cubetas.Where(c => c.Orden == numero).ToList();
-                if (cuota.Vencimiento <= v)
+                // 2026-12-01 (pedido del dueño): con el abono inmediato, la cuota elegida se abona de una vez aunque no haya vencido (lo que el libro trae de ella).
+                if (cuota.Vencimiento <= v || solicitud.AbonoInmediato)
                 {
                     var (lineas, resto) = Repartir(deLaCuota, solicitud.Valor);
                     return Cerrar(estado, cubetas, salida with { Lineas = lineas, Excedente = resto });
@@ -582,6 +587,24 @@ public static class AplicadorDePagos
         {
             Proporcional = proporcional, QuedaTalComoSeEnvio = Math.Max(0m, comoSeEnvio),
         };
+    }
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño; <see cref="SolicitudDeDistribucion.AbonoInmediato"/>): «Cuota del período» y «Valor libre» sin anticipo. Primero lo
+    /// exigible, como siempre; después los rubros de las cuotas siguientes que el libro ya trae —el capital y el interés que la causación ya reconoció—, cuota
+    /// por cuota y, dentro de cada una, con la prelación de la empresa, hasta agotar el valor: lo que no alcanza queda pendiente en su cuota. Si el valor (con
+    /// el anticipo que el crédito ya tenga) cubre todo, es una cancelación, con sus reglas. Lo que sobre vuelve como excedente. (nuevo)
+    /// </summary>
+    private static DistribucionDePago AbonoInmediato(EstadoDelCredito estado, List<Cubeta> cubetas, List<Cubeta> exigibles, DistribucionDePago salida,
+        SolicitudDeDistribucion solicitud)
+    {
+        var total = cubetas.Sum(c => c.Monto);
+        if (total > 0m && solicitud.Valor + Math.Max(0m, estado.Anticipo) >= total)
+            return Cancelacion(estado, cubetas, salida, [], solicitud.CuotaCompleta, solicitud.PeriodoCalendario);
+        // Las siguientes en orden de cuota; OrderBy es estable, así cada cuota conserva el orden de la prelación entre sus rubros.
+        var siguientes = cubetas.Where(c => !exigibles.Contains(c)).OrderBy(c => c.Orden ?? 0);
+        var (lineas, resto) = Repartir([.. exigibles, .. siguientes], solicitud.Valor);
+        return Cerrar(estado, cubetas, salida with { Lineas = lineas, Excedente = resto });
     }
 
     private static DistribucionDePago Cerrar(EstadoDelCredito estado, List<Cubeta> cubetas, DistribucionDePago d) =>

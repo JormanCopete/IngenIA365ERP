@@ -47,6 +47,12 @@ public sealed record ContenidoDePago(PaymentModality Modalidad, decimal Valor)
     /// como se envió (D13-A). (nuevo)
     /// </summary>
     public bool CuotaDejadaProporcional { get; init; }
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): el pago se aplicó con <c>Pagos.AnticipoSoloConModalidadAnticipo</c> = Sí, sellado en su decisión
+    /// (<see cref="SolicitudDeDistribucion.AbonoInmediato"/>). Falso —un pago anterior que no lo trae— deja anticipo como siempre. (nuevo)
+    /// </summary>
+    public bool AbonoInmediato { get; init; }
 }
 
 /// <summary>
