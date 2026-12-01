@@ -374,6 +374,16 @@ public sealed record SimulacionDeCambioDePlazoDto(
 /// <summary>El cuerpo del cambio de plazo: las cuotas nuevas, el primer vencimiento (opcional) y el motivo.</summary>
 public sealed record CambioDePlazoRequest(int Installments, DateOnly? FirstDueDate, string Reason);
 
+/// <summary>2026-12-01: un crédito de la carga inicial que se puede anular (vigente y sin movimientos).</summary>
+public sealed record CreditoAnulableDeLaCargaDto(Guid LoanPublicId, string Number, Guid DebtorPublicId, string DebtorName, string DebtorDocument,
+    string CreditLineCode, string CreditLineName, DateOnly OpenedOn, decimal Principal, decimal OpeningBalance);
+
+/// <summary>2026-12-01: la anulación de créditos de la carga: cuáles y por cuánto.</summary>
+public sealed record AnulacionDeLaCargaRequest(IReadOnlyList<Guid> LoanPublicIds, string Reason);
+
+/// <summary>2026-12-01: lo que quedó anulado.</summary>
+public sealed record AnulacionDeLaCargaDto(int Voided, decimal OpeningBalance, IReadOnlyList<string> Numbers);
+
 /// <summary>El cambio de plazo registrado.</summary>
 public sealed record CambioDePlazoRegistradoDto(
     Guid OperationPublicId,
