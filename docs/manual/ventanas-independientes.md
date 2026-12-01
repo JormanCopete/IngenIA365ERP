@@ -14,8 +14,14 @@ estado de cuenta en otra, el libro auxiliar al lado del comprobante. En MAUI no 
 - **El botón de la barra superior**, junto a la ayuda, abre la pantalla actual en otra ventana. Así se «duplica» una
   pantalla sin la pestaña del navegador.
 
-Si el navegador bloquea la ventana, aparece un aviso: hay que permitir las ventanas emergentes del sitio con el ícono a la
-derecha de la barra de direcciones.
+Si el navegador bloquea la ventana, lo avisa con su ícono a la derecha de la barra de direcciones: hay que permitir las ventanas
+emergentes del sitio.
+
+**Cada ventana trabaja sin frenar a las demás** (desde el 2026-12-01). Hasta ese día la ventana nueva quedaba unida a la que la
+abrió (`window.opener`), y el navegador corre en un mismo hilo las ventanas del mismo sitio unidas así. Mientras la nueva
+arrancaba o pintaba una pantalla pesada, la que la abrió se congelaba: la caja de `/recaudo/caja` se quedaba quieta al abrir el
+estado de cuenta. Pasaba con cualquier pareja de pantallas, y en cadena con las ventanas abiertas desde otra ventana. Ahora la
+ventana se abre siempre suelta (`noopener`) y cada una corre en su propio proceso.
 
 ## La sesión
 
@@ -39,15 +45,16 @@ que se abre desde su ícono.
 
 ## Cómo funciona por dentro
 
-- `wwwroot/js/ventanas.js` (Shared) abre la ventana con `window.open(…, 'popup')` y un nombre que dice si lleva la sesión:
-  `erp-ventana:con-sesion:…` o `erp-ventana:sin-sesion:…`. También pone el botón flotante del menú y atiende Ctrl, Mayús y
+- `wwwroot/js/ventanas.js` (Shared) abre la ventana con `window.open(…, 'popup,noopener')` y la marca `?erp-ventana=` en la
+  URL: `s.{ficha}` si lleva la sesión, `n.{ficha}` si no. Si la lleva, antes deja las claves `ingenia365:` del `sessionStorage`
+  en `localStorage` bajo `ingenia365-traspaso:{ficha}`, por 30 segundos y para un solo uso. También pone el botón flotante del menú y atiende Ctrl, Mayús y
   la rueda. Del lado de C# lo usan `VentanasDeLaAplicacion`, el botón del `MainLayout` y la configuración desde
   `AvisoDeVencimientoDeSesion`.
 - Un guion en la cabeza de `App.razor` actúa **antes de que arranque Blazor**:
-  - si la ventana debe heredar, copia las claves `ingenia365:` del `sessionStorage` de `window.opener`, sólo del mismo
-    origen;
+  - si la ventana debe heredar, toma el traspaso de su ficha, lo borra y copia sus claves `ingenia365:` al `sessionStorage`;
   - si no, las borra;
-  - en los dos casos cambia el nombre a `erp-ventana:abierta`, para que un F5 no vuelva a copiar nada.
+  - en los dos casos quita la marca de la URL antes de que la lea Blazor, para que un F5 no vuelva a copiar nada;
+  - en cada carga borra los traspasos vencidos que nadie recogió.
 - El grupo es la clave `session_group` de la sesión. Su estado vive en `localStorage` bajo `ingenia365:grupo:{grupo}`, con la
   última actividad y la marca de cerrada; se poda a las 13 horas. Lo leen y escriben `pestanas.js` y
   `ICoordinacionEntrePestanas` (`LeerGrupoAsync`, `AnunciarActividadAsync`, `AnunciarCierreAsync`).
