@@ -58,6 +58,12 @@ public sealed record PagoDistribuido(
     /// decisión (<c>LeftInstallmentRule</c>). En las demás modalidades, tal como se envió (no se mira). (nuevo)
     /// </summary>
     public ReglaDeCuotaDejada ReglaDeLaCuotaDejada { get; init; } = ReglaDeCuotaDejada.TalComoSeEnvio;
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): se repartió con abono inmediato (<c>Pagos.AnticipoSoloConModalidadAnticipo</c> de la línea a la fecha valor); se sella
+    /// en la decisión (<c>Prepayment</c>) para que la reconstrucción lo repita. (nuevo)
+    /// </summary>
+    public bool AbonoInmediato { get; init; }
 }
 
 /// <summary>Un pago que el contrato aplica: quién recauda, la forma, el ítem y la validación previa del lote. (nuevo)</summary>
@@ -206,6 +212,8 @@ public sealed class AplicacionDePagos(
         var calendario = await PeriodoCalendarioAsync(credito, estado, fechaValor, ct);
         // 2026-11-27 (feature 028, D13 ajustada): con qué regla deja la cuota la cancelación salvo la cuota causada (el motivo legal; la caja y la recogida igual).
         var dejada = modalidad == PaymentModality.PayoffExceptCurrentInstallment ? await CuotaDejadaAsync(credito, estado, ct) : ReglaDeCuotaDejada.TalComoSeEnvio;
+        // 2026-12-01 (pedido del dueño): sólo la modalidad «Anticipo» deja anticipo (Pagos.AnticipoSoloConModalidadAnticipo de la línea a la fecha valor).
+        var inmediato = await AbonoInmediatoAsync(credito, estado, modalidad, fechaValor, ct);
         if (valor <= 0m && modalidad is PaymentModality.FullPayoff or PaymentModality.PastDue or PaymentModality.PayoffExceptCurrentInstallment)
             valor = modalidad switch
             {
@@ -221,7 +229,7 @@ public sealed class AplicacionDePagos(
         var solicitud = new SolicitudDeDistribucion(modalidad, valor, fechaValor)
         {
             Eleccion = eleccion, Cuota = cuota, CuotaCompleta = modo.CuotaCompleta, PeriodoCalendario = calendario,
-            CuotaDejadaProporcional = dejada.Proporcional,
+            CuotaDejadaProporcional = dejada.Proporcional, AbonoInmediato = inmediato,
         };
         // 2026-11-16 (pedido del dueño): el orden de rubros de la empresa a la fecha valor (salvo que la línea tenga su propia lista).
         var prelacion = await PrelacionAsync(condiciones.Prelacion, fechaValor, ct);
@@ -237,7 +245,7 @@ public sealed class AplicacionDePagos(
                 : [];
             return Result.Success(new PagoDistribuido(credito, cargado, estado, d, huella, alternativas, dePreferencia)
             {
-                Intereses = modo, Rubros = prelacion.Rubros, PeriodoCalendario = calendario, ReglaDeLaCuotaDejada = dejada,
+                Intereses = modo, Rubros = prelacion.Rubros, PeriodoCalendario = calendario, ReglaDeLaCuotaDejada = dejada, AbonoInmediato = inmediato,
             });
         }
         catch (ReglaDeCarteraException ex)
@@ -278,7 +286,7 @@ public sealed class AplicacionDePagos(
             new ContenidoDePago(d.Modalidad, d.Valor - d.Excedente)
             {
                 Eleccion = d.Eleccion, Cuota = d.Cuota, CuotaCompleta = p.Intereses.CuotaCompleta, Rubros = p.Rubros, PeriodoCalendario = p.PeriodoCalendario,
-                CuotaDejadaProporcional = d.CuotaDejadaProporcional,
+                CuotaDejadaProporcional = d.CuotaDejadaProporcional, AbonoInmediato = p.AbonoInmediato,
             });
     }
 
@@ -404,6 +412,19 @@ public sealed class AplicacionDePagos(
     /// 2026-11-26 (pedido del dueño): la fracción del interés de una cuota anticipada que la cooperativa descuenta en caja para la línea de
     /// <paramref name="credito"/> a <paramref name="fecha"/> (<c>Pagos.DescuentoPorPagoAnticipado</c>). Cero en UVR o en un programa sin el servicio. (nuevo)
     /// </summary>
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): ¿el pago de <paramref name="credito"/> en <paramref name="modalidad"/> abona de una vez en vez de dejar anticipo
+    /// (<c>Pagos.AnticipoSoloConModalidadAnticipo</c> de la línea a <paramref name="fecha"/>)? Sólo «Cuota del período», «Valor libre» y «Cuota específica»
+    /// lo miran; nunca en UVR ni en un programa sin el servicio. (nuevo)
+    /// </summary>
+    public async Task<bool> AbonoInmediatoAsync(Loan credito, EstadoDelCredito estado, PaymentModality modalidad, DateOnly fecha, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(credito);
+        ArgumentNullException.ThrowIfNull(estado);
+        return modalidad is PaymentModality.CycleInstallment or PaymentModality.FreeAmount or PaymentModality.SpecificInstallment
+               && intereses is not null && !estado.EnUvr && await intereses.AnticipoSoloConModalidadAnticipoAsync(fecha, credito.CreditLineId, ct);
+    }
+
     public async Task<decimal> DescuentoPorPagoAnticipadoAsync(Loan credito, EstadoDelCredito estado, DateOnly fecha, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(credito);
@@ -521,6 +542,8 @@ public sealed class AplicacionDePagos(
             AllocationRubrics = d.Rubros?.Texto,
             // 2026-11-24 (feature 025, fase 5): el período calendario con que se repartió; nulo por el ciclo de la cuota (las decisiones de siempre no cambian).
             AccrualPeriod = d.PeriodoCalendario ? Domain.Lending.Parameters.ParametrosDeCartera.PeriodoCalendario : null,
+            // 2026-12-01 (pedido del dueño): el abono inmediato con que se repartió; nulo si dejó anticipo como siempre (las decisiones de siempre no cambian).
+            Prepayment = d.AbonoInmediato ? DecisionDePago.AbonoInmediato : null,
             // 2026-11-27 (feature 028, R4): la cuota que dejó la cancelación salvo la cuota causada (en Installment), con qué regla y el interés del período
             // que se causó en ella; nulos en todo lo demás, así las decisiones de siempre se sellan igual.
             // 2026-11-27 (feature 028, D13 ajustada): tal como se envió o proporcional (dentro del tope legal del prepago), con su motivo.
@@ -582,6 +605,7 @@ public sealed class AplicacionDePagos(
                 Rubros = d.Rubros,
                 PeriodoCalendario = d.PeriodoCalendario,
                 CuotaDejadaProporcional = dist.CuotaDejadaProporcional,
+                AbonoInmediato = d.AbonoInmediato,
             });
         var libro = marca >= v ? (await cargador.LibroAsync([credito.Id], marca, ct))[credito.Id] : [];
         var efecto = EfectoEnElLibro.Calcular(entrada, conElPago, id, v, marca, libro, []);

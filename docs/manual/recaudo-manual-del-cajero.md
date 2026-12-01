@@ -272,3 +272,19 @@ Con `Caja.RedondeoAlPeso` (Recaudo → Configuración → Parámetros; «Sí» d
 - Si el crédito no tiene dónde recibirlos (una cancelación total, la última cuota), se cobra con sus centavos y el ítem lo avisa.
 - Las cuentas de aportes y ahorros, las facturas y los conceptos varios no se redondean.
 - Con «No» la caja cobra los centavos como hasta ese día.
+
+## 15. Desde el 2026-12-01 (pedido del dueño): sólo la modalidad «Anticipo» deja anticipo
+
+Con `Pagos.AnticipoSoloConModalidadAnticipo` en «Sí» (Cartera → Parámetros; por empresa o por línea, «No» de fábrica):
+
+- **«Cuota del período»** y **«Valor libre»** cubren primero lo vencido y después, sin esperar el vencimiento, los rubros de las cuotas siguientes que el
+  crédito ya trae —el interés que la causación ya reconoció y el capital—, cuota por cuota y con la prelación de rubros de la empresa dentro de cada una,
+  hasta agotar el valor digitado. Lo que no alcanza queda pendiente en su cuota. El saldo baja en el momento y no queda nada en «Otros anticipos».
+  Ejemplo: la cuota siguiente trae capital 10 e interés 5 y se digitan 12: con la prelación «interés antes que capital» paga 5 de interés y 7 de capital,
+  y quedan 3 de capital pendientes.
+- **«Cuota específica»** abona a la cuota elegida aunque no haya vencido.
+- **«Anticipo»** sigue siendo anticipo: se guarda y paga cada cuota el día que vence.
+- Si el valor alcanza para todo lo que debe el crédito, es una cancelación.
+- El interés que todavía no se ha causado no se cobra: sólo lo que el crédito ya trae. Con la causación al inicio del ciclo, el interés del período ya está.
+- Cada pago guarda la regla con que se aplicó: encender o apagar el parámetro no cambia los pagos anteriores. Los anticipos ya recibidos se aplican solos
+  al vencimiento, como siempre.
