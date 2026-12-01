@@ -99,6 +99,10 @@ public sealed class ConversionDeVentaACredito(IApplicationDbContext db, VersionV
 
         var terminos = venta.Condiciones;
         var periodicidad = await equivalencias.PeriodicidadAsync(terminos.Periodicity, venta.Fecha, ct);
+        // 2026-11-30 (pedido del dueño): Comercial manda «pago único» siempre que la venta es de una cuota; ésa no es una elección de
+        // periodicidad, así que la obligación toma la periodicidad por defecto de la línea (una cuota, con el vencimiento de la venta).
+        if (periodicidad == RepaymentPeriodicity.SinglePayment && terminos.Installments <= 1)
+            periodicidad = linea.Value.Version.Version.DefaultPeriodicity;
         if (periodicidad is not { } per || !linea.Value.Version.Version.LeerPeriodicidades().Contains(per))
             return Result.Failure<VentaConvertida>(ErroresDeVentasACredito.SinEquivalencia("periodicidad", terminos.Periodicity));
         var dias = await equivalencias.DiasPorUnidadAsync(terminos.TermUnit, venta.Fecha, ct);
