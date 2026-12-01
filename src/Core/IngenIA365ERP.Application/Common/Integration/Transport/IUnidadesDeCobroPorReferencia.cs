@@ -6,9 +6,10 @@ namespace IngenIA365ERP.Application.Common.Integration.Transport;
 
 /// <summary>
 /// Una unidad de cobro vigente (nuevo): la persona que paga (el dueño), la referencia con que se identifica en la corrida (la placa, o el lateral si no
-/// tiene) y la oficina de la unidad si la tiene (<c>COR_Branches.Id</c>), que sólo se usa si el dueño no tiene la suya.
+/// tiene), la oficina de la unidad si la tiene (<c>COR_Branches.Id</c>), que sólo se usa si el dueño no tiene la suya, y el número de la unidad (el
+/// lateral), con el que la obligación se numera si la línea tiene prefijo (<c>CargoMasivo.PrefijoDelNumero</c>, 2026-11-30).
 /// </summary>
-public sealed record UnidadDeCobro(int PersonId, string Reference, int? BranchId);
+public sealed record UnidadDeCobro(int PersonId, string Reference, int? BranchId, string? Number = null);
 
 /// <summary>
 /// <b>Las unidades de cobro por referencia</b> (2026-11-30), de sólo lectura: hoy, los vehículos activos y no retirados del parque de Transporte con su

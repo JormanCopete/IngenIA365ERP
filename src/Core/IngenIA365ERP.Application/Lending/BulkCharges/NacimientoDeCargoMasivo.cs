@@ -80,7 +80,10 @@ public sealed class NacimientoDeCargoMasivo(
             OpenedOn = fecha,
             BulkChargeLineId = linea.Id,
         };
-        await numerador.NumerarCreditoAsync(credito, TramoDeDesembolso.PrefijoDeCredito, ct);
+        // 2026-11-30 (pedido del dueño): la obligación de una unidad de cobro nace con el número que le dio la vista previa (prefijo, período y lateral);
+        // sin él, el consecutivo de siempre. El índice único de LND_Loans.Number cierra la carrera con otra corrida.
+        if (linea.LoanNumber is { Length: > 0 } propio) NumeradorDeCartera.NumerarCreditoConNumeroPropio(credito, propio);
+        else await numerador.NumerarCreditoAsync(credito, TramoDeDesembolso.PrefijoDeCredito, ct);
         db.Loans.Add(credito);
         var control = registro.IniciarControl(credito, fecha, ahora);
 

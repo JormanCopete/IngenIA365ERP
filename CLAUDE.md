@@ -1044,7 +1044,10 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     vehículo activo con su dueño como deudor, por el puerto **`IUnidadesDeCobroPorReferencia`** (`Common/Integration/Transport`, lo implementa
     `VehiculosComoUnidadesDeCobro`; sin Transporte encendido, `Lending.BulkCharge.ChargeUnitsUnavailable`; lo vigila `LaCarteraNoConoceTransporte`). La
     línea guarda la placa en `Reference` y la unicidad pasa a línea + persona + período + referencia (vacía en los demás orígenes). Migración aditiva
-    `CargoMasivoPorUnidad`.
+    `CargoMasivoPorUnidad`. **El número** (mismo día): con `CargoMasivo.PrefijoDelNumero` en la línea (vacío de fábrica = el consecutivo `CR-…`), la
+    obligación nace con prefijo + aaaamm + lateral en seis dígitos (`ReglasDeCargoMasivo.NumeroPorUnidad`, `43-202612000246`, como el sistema
+    anterior); la vista previa lo guarda en `LND_BulkChargeLines.LoanNumber` y un número que ya existe en Cartera queda omitido como ya cargado (así no
+    se cobra otra vez el mes migrado). Migración aditiva `NumeroDelCargoPorUnidad`.
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor

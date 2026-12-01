@@ -87,6 +87,15 @@ que la pida responde `Lending.BulkCharge.ChargeUnitsUnavailable`.
 - **Los filtros** (agencia, tipo y período de descuento, empresa) miran la **ficha de asociado del dueño**. Con algún filtro, el vehículo cuyo dueño
   no tiene ficha o no cumple queda fuera de la corrida (no aparece como omitido). Sin filtros, todos los vehículos activos entran.
 - **La agencia** de la obligación es la de la ficha del dueño; si no tiene, la del vehículo.
+- **El número de la obligación** (2026-11-30, pedido del dueño). De fábrica es el consecutivo de siempre (`CR-…`). Con
+  `CargoMasivo.PrefijoDelNumero` en la línea (Cartera → Parámetros, por línea; hasta ocho letras, dígitos o guiones), cada obligación nace con el
+  **prefijo + el período (aaaamm) + el lateral del vehículo con ceros hasta seis dígitos**, como las numeraba el sistema anterior: con `43-`, el
+  lateral 246 en diciembre de 2026 es `43-202612000246`.
+  - La vista previa muestra el número en la columna «Obligación» antes de confirmar.
+  - **Un número que ya existe en Cartera no se vuelve a cargar**: la línea queda omitida como «Ya tiene el cargo del período» con el número. Así el
+    mes que ya se cargó en el sistema anterior (las obligaciones migradas `43-202611…`) no se cobra dos veces. Se vuelve a mirar al ejecutar.
+  - Un vehículo sin lateral toma el consecutivo, con el aviso «Sin lateral: número consecutivo». Dos vehículos con el mismo lateral: el segundo
+    queda omitido; corrija el lateral en Transporte y recalcule.
 - Todo lo demás es igual: el plan, la forma de pago (la de la corrida o la de la ficha del dueño), la contabilidad (un solo comprobante `CO`) y la
   anulación.
 

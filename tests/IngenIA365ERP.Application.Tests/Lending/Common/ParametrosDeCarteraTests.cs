@@ -100,6 +100,8 @@ public class ParametrosDeCarteraTests
         { "Segregacion.CambioDePlazoPorOtraPersona", "false", [N], EntregaDeCartera.K1 },
         // 2026-11-25 (feature 026): quien prepara la corrida de cargos masivos no la confirma; de fábrica, no.
         { "Segregacion.CargoMasivoPorOtraPersona", "false", [N], EntregaDeCartera.K1 },
+        // 2026-11-30 (pedido del dueño): el prefijo del número de las obligaciones por vehículo del parque; vacío, el consecutivo.
+        { "CargoMasivo.PrefijoDelNumero", "", [N, L], EntregaDeCartera.K1 },
         { "Libranza.CapacidadDeDescuento", "", [N], EntregaDeCartera.K2 },
         { "Libranza.VentanaDeGiroDias", "3", [N], EntregaDeCartera.K2 },
         { "Libranza.UmbralDeMoraDePagaduria", "", [N], EntregaDeCartera.K2 },
@@ -279,6 +281,22 @@ public class ParametrosDeCarteraTests
         ParametrosDeCartera.Definiciones.Where(d => d.Clave.StartsWith("Castigo.", StringComparison.Ordinal)).Should().HaveCount(3)
             .And.OnlyContain(d => d.DisponibleEnLaEntrega() && d.DisponibleDesde == (EntregaDeModulo)EntregaDeCartera.K3 && d.PendienteDeValidar != null);
         ParametrosDeCartera.Definiciones.Should().OnlyContain(d => d.DisponibleEnLaEntrega(), "K11 es la última entrega: no queda clave por ofrecer");
+    }
+
+    [Fact]
+    public void El_prefijo_del_numero_del_cargo_masivo_es_vacio_de_fabrica_por_linea_y_cabe_en_el_numero()
+    {
+        // 2026-11-30 (pedido del dueño): vacío, el consecutivo de siempre; con «43-», el número del sistema anterior por vehículo.
+        var d = ParametrosDeCartera.Definiciones.Single(x => x.Clave == ParametrosDeCartera.CargoMasivoPrefijoDelNumero);
+
+        d.DefectoSeguro.Should().BeEmpty();
+        d.AmbitosAdmitidos.Should().BeEquivalentTo([N, L]);
+        d.DisponibleEnLaEntrega().Should().BeTrue();
+        d.Interpretar("").Admitido.Should().BeTrue();
+        d.Interpretar("43-").Admitido.Should().BeTrue();
+        d.Interpretar("ABCDEFGH").Admitido.Should().BeTrue();
+        d.Interpretar("ABCDEFGHI").Admitido.Should().BeFalse("con nueve caracteres el número ya no cabe en veinte");
+        d.Interpretar("43 /").Admitido.Should().BeFalse();
     }
 
     [Fact]

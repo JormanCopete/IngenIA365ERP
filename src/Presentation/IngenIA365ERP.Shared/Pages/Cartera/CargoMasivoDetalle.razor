@@ -323,14 +323,14 @@
                                     <td>
                                         @TextosDeCargosMasivos.Motivo(linea.Reason)
                                         @if (linea.ReasonDetail is { } detalle) { <span class="texto-tenue"> · @detalle</span> }
-                                        @if (linea.Warning is { } aviso) { <span class="texto-tenue"> · @aviso</span> }
+                                        @if (linea.Warning is { } aviso) { <span class="texto-tenue"> · @TextosDeCargosMasivos.Motivo(aviso)</span> }
                                     </td>
                                     <td>
                                         @if (linea.LoanPublicId is { } credito)
                                         {
                                             <a href="/cartera/creditos/@credito">@(linea.LoanNumber ?? "Ver")</a>
                                         }
-                                        else { <span>—</span> }
+                                        else { <span class="texto-tenue">@(linea.LoanNumber ?? "—")</span> }
                                     </td>
                                     <td>
                                         @if (linea.Status == TextosDeCargosMasivos.LineaCreada)
