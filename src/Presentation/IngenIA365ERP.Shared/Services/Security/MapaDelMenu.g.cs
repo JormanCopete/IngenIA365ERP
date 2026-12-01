@@ -198,7 +198,7 @@ public static partial class MapaDelMenu
         new("Tarjeta Debito", null, "Param. Convenio", "/debito/parametros-convenio", ["Debit.Settings.View"], [], ["Debit.Settings.Manage"]),
         new("Tarjeta Debito", null, "Datafonos", "/debito/datafonos", ["Debit.Settings.View"], [], ["Debit.Settings.Manage"]),
         new("Recaudo", "Caja", "Caja", "/recaudo/caja", ["Receipts.Receipt.Register"], ["Receipts.Receipt.Register"], ["Receipts.Voiding.Request"]),
-        new("Recaudo", "Caja", "Recibos", "/recaudo/recibos", ["Receipts.Receipt.View"], ["Receipts.Receipt.View"], ["Receipts.Receipt.Print", "Receipts.Voiding.Request"]),
+        new("Recaudo", "Caja", "Recibos", "/recaudo/recibos", ["Receipts.Receipt.View"], ["Receipts.Receipt.View"], ["Receipts.Reports.Export", "Receipts.Receipt.Print", "Receipts.Voiding.Request"]),
         new("Recaudo", "Caja", "Mi caja", "/recaudo/sesiones", ["Receipts.Session.Open"], ["Receipts.Session.Open"], ["Receipts.Session.View", "Receipts.Receipt.Register", "Receipts.Session.Close", "Receipts.Session.Move", "Receipts.Session.Reclassify"]),
         new("Recaudo", "Caja", "Cajas del día", "/recaudo/cajas", ["Receipts.Session.View"], ["Receipts.Session.View"], ["Receipts.Session.CloseForgotten", "Receipts.Count.ApproveDifference", "Receipts.Session.SurpriseCount", "Receipts.Session.Adjust"]),
         new("Recaudo", "Caja", "Cierre del día", "/recaudo/cierre-del-dia", ["Receipts.Session.View"], ["Receipts.Session.View"], ["Receipts.Day.Close", "Receipts.Reports.View", "Receipts.Count.ApproveDifference"]),
