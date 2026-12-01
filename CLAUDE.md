@@ -1040,6 +1040,11 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
   - Permisos `Lending.BulkCharges.Read/Run/Void`, parámetro `Segregacion.CargoMasivoPorOtraPersona`, pantallas `/cartera/cargos-masivos`. Migración
     aditiva `CargosMasivos`. Receta: `docs/manual/cartera-cargos-masivos.md`. E2e `CargosMasivosTests` verde en PostgreSQL y SQL
     Server. Pendiente: la cuenta de contrapartida de `FDOSOL` (contadora) y la exportación a Excel y PDF del detalle.
+  - **Por vehículo** (2026-11-30, pedido del dueño): el origen «Vehículos del parque» (`BulkChargeSource.ChargeUnits`) crea una línea y una obligación por
+    vehículo activo con su dueño como deudor, por el puerto **`IUnidadesDeCobroPorReferencia`** (`Common/Integration/Transport`, lo implementa
+    `VehiculosComoUnidadesDeCobro`; sin Transporte encendido, `Lending.BulkCharge.ChargeUnitsUnavailable`; lo vigila `LaCarteraNoConoceTransporte`). La
+    línea guarda la placa en `Reference` y la unicidad pasa a línea + persona + período + referencia (vacía en los demás orígenes). Migración aditiva
+    `CargoMasivoPorUnidad`.
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor

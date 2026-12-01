@@ -1173,6 +1173,8 @@ public static class DependencyInjection
         services.AddScoped<Transport.Billing.INotificadorDeCargos>(sp => sp.GetRequiredService<Transport.Notifications.EmisionDeSolicitudDeConector>());
         // 2026-11-18: los servicios de vehículo vendidos en Comercial con la placa o el lateral en la línea.
         services.AddScoped<Inventory.Sales.IReferenciaDeLineaDeVenta, Transport.Sales.VentasDeServiciosDeVehiculo>();
+        // 2026-11-30: los vehículos del parque como unidades de cobro de los cargos masivos de Cartera (Cartera no conoce Transporte).
+        services.AddScoped<Common.Integration.Transport.IUnidadesDeCobroPorReferencia, Transport.Integration.VehiculosComoUnidadesDeCobro>();
         services.AddScoped<Common.Integration.IDestinoDeMensajes, Transport.Integration.DestinoTransporte>();
         services.AddScoped<Common.Integration.IDestinoDeMensajes, Core.Connectors.DestinoConectores>();
     }

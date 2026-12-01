@@ -15,6 +15,14 @@ public static class ReglasDeCargoMasivo
     public const string CodigoSinTercero = "Lending.BulkCharge.CounterpartRequired";
     public const string CodigoPrimerPagoAnterior = "Lending.BulkCharge.FirstDueDateBeforeCharge";
 
+    /// <summary>
+    /// La clave con que una línea ocupa el período de la línea de crédito (la misma del índice único <c>UK_LND_BulkChargeLines_Line_Person_Period_Reference</c>):
+    /// la persona y la referencia de la unidad de cobro, vacía fuera del origen por unidades (2026-11-30). Así un dueño no recibe dos cargos del mismo
+    /// vehículo en el período, pero sí uno por cada vehículo; y para los demás orígenes sigue siendo uno por persona.
+    /// </summary>
+    public static string Ocupacion(int persona, string? referencia) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{persona}|{(referencia ?? string.Empty).Trim()}");
+
     /// <summary>Lo que se sabe del asociado para decidir si se le carga.</summary>
     public sealed record Asociado(
         bool EsAsociado,
