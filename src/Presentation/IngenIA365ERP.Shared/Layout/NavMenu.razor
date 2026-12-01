@@ -321,6 +321,10 @@
             <PermissionGate Required="Lending.BulkCharges.Read">
                 <NavLink href="/cartera/cargos-masivos" class="nav-subitem">Cargos masivos</NavLink>
             </PermissionGate>
+            @* 2026-12-01 (pedido del dueño): anular créditos de la carga inicial sin movimientos (un saldo inicial cargado por error). *@
+            <PermissionGate Required="Lending.Loans.VoidMigrated">
+                <NavLink href="/cartera/anular-carga" class="nav-subitem">Anular créditos de la carga</NavLink>
+            </PermissionGate>
             @* US9 (T0715): los cierres del mes —calificación, deterioro, reapertura— y la calificación informativa. *@
             <PermissionGate Required="Lending.Ratings.Read">
                 <NavLink href="/cartera/cierres" class="nav-subitem">Cierres del mes</NavLink>

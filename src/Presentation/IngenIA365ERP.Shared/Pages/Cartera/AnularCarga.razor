@@ -1,0 +1,152 @@
+@page "/cartera/anular-carga"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Http
+@inject CreditosClient Cliente
+@inject LineasDeCreditoClient Lineas
+@inject INotificationService Notification
+
+<PageTitle>Anular créditos de la carga - IngenIA365ERP</PageTitle>
+
+@* 2026-12-01 (pedido del dueño): anular créditos de la carga inicial que no tienen movimientos —un saldo inicial cargado por error—. Sólo se listan los
+   vigentes cuyo libro no tiene nada más que su saldo inicial; el servidor lo vuelve a comprobar al anular. No genera comprobante (la carga tampoco):
+   si la apertura contable trajo ese saldo, la contadora lo ajusta. Receta: docs/manual/cartera-anular-creditos-de-la-carga.md. *@
+<PermissionGate Required="Lending.Loans.VoidMigrated" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Anular créditos de la carga</h3>
+    </div>
+    <p class="texto-tenue">
+        Deja anulados créditos que entraron con la carga inicial y todavía no tienen ningún movimiento (ni pagos, ni causación, ni novedades): el
+        crédito queda en cero y en estado «Anulado», con el motivo, quién y cuándo. No genera comprobante contable, porque la carga tampoco lo generó.
+        Un crédito que ya tiene movimientos se corrige con una novedad o una condonación.
+    </p>
+
+    <div class="toolbar">
+        <label class="campo">Línea
+            <select class="e-input" @bind="_linea">
+                <option value="">Todas</option>
+                @foreach (var l in _lineas) { <option value="@l.PublicId">@l.Code · @l.Name</option> }
+            </select>
+        </label>
+        <label class="campo campo-ancho">Deudor, documento o número
+            <input class="e-input" @bind="_buscar" placeholder="Documento, nombre o número del crédito" />
+        </label>
+        <SfButton CssClass="e-primary" IconCss="e-icons e-search" Disabled="@_carga.Activa" OnClick="@CargarAsync">Buscar</SfButton>
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        @if (_consultado)
+        {
+            <p class="texto-apoyo">
+                @_filas.Count crédito(s) anulables · saldo inicial @TextosDeCreditos.Pesos(_filas.Sum(f => f.OpeningBalance)) ·
+                elegidos @_elegidos.Count por @TextosDeCreditos.Pesos(_filas.Where(f => _elegidos.Contains(f.LoanPublicId)).Sum(f => f.OpeningBalance))
+            </p>
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" checked="@(_filas.Count > 0 && _elegidos.Count == _filas.Count)" @onchange="@ElegirTodos" title="Elegir todos" /></th>
+                            <th>Número</th><th>Deudor</th><th>Documento</th><th>Línea</th><th>Fecha</th><th class="numero">Capital</th><th class="numero">Saldo inicial</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var f in _filas)
+                        {
+                            var fila = f;
+                            <tr>
+                                <td><input type="checkbox" checked="@_elegidos.Contains(fila.LoanPublicId)" @onchange="@(e => Elegir(fila.LoanPublicId, e))" /></td>
+                                <td><a href="/cartera/creditos/@fila.LoanPublicId">@fila.Number</a></td>
+                                <td>@fila.DebtorName</td>
+                                <td>@fila.DebtorDocument</td>
+                                <td>@fila.CreditLineCode · @fila.CreditLineName</td>
+                                <td>@TextosDeCreditos.Fecha(fila.OpenedOn)</td>
+                                <td class="numero">@TextosDeCreditos.Pesos(fila.Principal)</td>
+                                <td class="numero">@TextosDeCreditos.Pesos(fila.OpeningBalance)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_filas.Count == 0) { <p class="texto-tenue">No hay créditos de la carga sin movimientos con ese filtro.</p> }
+        }
+    </IndicadorDeCarga>
+
+    @if (_elegidos.Count > 0)
+    {
+        <div class="info-card">
+            <label class="campo campo-ancho">Motivo (obligatorio)
+                <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" placeholder="Por ejemplo: saldo inicial cargado por error en la implantación"></textarea>
+            </label>
+            <label class="campo">
+                <input type="checkbox" @bind="_entiendo" /> Entiendo que se anulan @_elegidos.Count crédito(s) y no se puede deshacer desde la pantalla
+            </label>
+            @if (!string.IsNullOrEmpty(_error)) { <p class="texto-alerta">@_error</p> }
+            <div class="toolbar">
+                <SfButton CssClass="e-danger" Disabled="@(_accion.Activa || !_entiendo || string.IsNullOrWhiteSpace(_motivo))" OnClick="@AnularAsync">
+                    Anular @_elegidos.Count crédito(s)
+                </SfButton>
+            </div>
+        </div>
+    }
+</div>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _accion = new();
+    private IReadOnlyList<LineaDeCreditoResumenDto> _lineas = [];
+    private List<CreditoAnulableDeLaCargaDto> _filas = [];
+    private readonly HashSet<Guid> _elegidos = [];
+    private string? _linea, _buscar, _motivo, _error;
+    private bool _consultado, _entiendo;
+    private ClaveDeOperacion _clave = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var lineas = await Lineas.LineasAsync(new FiltrosDeLineas(IncludeClosed: true));
+        _lineas = lineas.Value ?? [];
+    }
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await Cliente.AnulablesDeLaCargaAsync(Guid.TryParse(_linea, out var l) ? l : null, _buscar);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer los créditos de la carga."); return; }
+        _filas = r.Value ?? [];
+        _elegidos.Clear();
+        _entiendo = false;
+        _consultado = true;
+    }
+
+    private void ElegirTodos(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _elegidos.Clear();
+        if (e.Value is true) foreach (var f in _filas) _elegidos.Add(f.LoanPublicId);
+        _entiendo = false;
+    }
+
+    private void Elegir(Guid credito, Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        if (e.Value is true) _elegidos.Add(credito); else _elegidos.Remove(credito);
+        _entiendo = false;
+    }
+
+    private async Task AnularAsync()
+    {
+        using var accion = _accion.Iniciar();
+        _error = null;
+        var r = await Cliente.AnularDeLaCargaAsync(new AnulacionDeLaCargaRequest([.. _elegidos], _motivo!.Trim()), _clave);
+        if (!r.IsSuccess)
+        {
+            _error = r.ErrorMessage ?? "No se pudieron anular los créditos.";
+            return;
+        }
+        _clave = new ClaveDeOperacion();
+        _motivo = null;
+        await Notification.SuccessAsync($"Se anularon {r.Value?.Voided} crédito(s) de la carga por {TextosDeCreditos.Pesos(r.Value?.OpeningBalance ?? 0m)}.");
+        await CargarAsync();
+    }
+}

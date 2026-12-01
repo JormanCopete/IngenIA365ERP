@@ -93,6 +93,16 @@ public sealed class CreditosClient(HttpClient http, CentralAuthClient auth)
         CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<CambioDePlazoRegistradoDto>(http, auth, HttpMethod.Post, $"{RutaDeCreditos}/{credito}/term-change", request, clave, ct);
 
+    /// <summary>2026-12-01: los créditos de la carga inicial que se pueden anular (vigentes y sin movimientos), por línea y deudor o número.</summary>
+    public Task<ResultadoDeInventario<List<CreditoAnulableDeLaCargaDto>>> AnulablesDeLaCargaAsync(Guid? linea, string? buscar, CancellationToken ct = default) =>
+        Enviar<List<CreditoAnulableDeLaCargaDto>>(HttpMethod.Get, ConQuery($"{RutaDeCreditos}/migrated-void/candidates", Query(
+            ("line", Texto(linea)), ("search", string.IsNullOrWhiteSpace(buscar) ? null : buscar.Trim()))), ct);
+
+    /// <summary>2026-12-01: anula créditos de la carga inicial sin movimientos, con motivo y clave.</summary>
+    public Task<ResultadoDeInventario<AnulacionDeLaCargaDto>> AnularDeLaCargaAsync(AnulacionDeLaCargaRequest request, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<AnulacionDeLaCargaDto>(http, auth, HttpMethod.Post, $"{RutaDeCreditos}/migrated-void", request, clave, ct);
+
     private Task<ResultadoDeInventario<T>> Enviar<T>(HttpMethod metodo, string url, CancellationToken ct) =>
         EnvioDeVentas.EnviarAsync<T>(http, auth, metodo, url, null, null, ct);
 }
