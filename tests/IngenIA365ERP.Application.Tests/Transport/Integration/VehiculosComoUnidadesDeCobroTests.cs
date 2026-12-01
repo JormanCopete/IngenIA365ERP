@@ -65,6 +65,16 @@ public class VehiculosComoUnidadesDeCobroTests
     }
 
     [Fact]
+    public async Task El_numero_de_la_unidad_es_el_lateral()
+    {
+        Sembrar();
+        var unidades = await new VehiculosComoUnidadesDeCobro(_db, Modulos(true)).VigentesAsync(default);
+
+        unidades.Where(u => u.PersonId == _dueno.Id).Select(u => u.Number).Should().Equal("101", "102", "103");
+        unidades.Single(u => u.PersonId == _otro.Id).Number.Should().Be("204");
+    }
+
+    [Fact]
     public async Task Sin_placa_la_referencia_es_el_lateral()
     {
         Sembrar();

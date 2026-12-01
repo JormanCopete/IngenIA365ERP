@@ -377,6 +377,17 @@ public static class ParametrosDeCartera
     /// <summary>2026-11-25 (pedido del dueño; feature 026): quien prepara una corrida de cargos masivos no la confirma (no de fábrica). (nuevo)</summary>
     public const string SegregacionCargoMasivoPorOtraPersona = "Segregacion.CargoMasivoPorOtraPersona";
 
+    /// <summary>
+    /// 2026-11-30 (pedido del dueño: COOFLOPAL numera el fondo de solidaridad de cada vehículo como el sistema anterior, <c>43-202611001310</c>): el
+    /// prefijo del número de las obligaciones que nacen de una corrida de cargos masivos por vehículo del parque. El número es el prefijo, el período
+    /// (aaaamm) y el lateral con ceros hasta seis dígitos (<see cref="BulkCharges.ReglasDeCargoMasivo.NumeroPorUnidad"/>). Vacío de fábrica: el
+    /// consecutivo de siempre (CR-…). Por línea. (nuevo)
+    /// </summary>
+    public const string CargoMasivoPrefijoDelNumero = "CargoMasivo.PrefijoDelNumero";
+
+    /// <summary>El patrón del prefijo: letras, dígitos y guiones, hasta ocho, para que el número quepa en veinte.</summary>
+    public const string PatronDelPrefijoDelNumero = "^[A-Za-z0-9-]{0,8}$";
+
     // ---------------------------------------------------------------------------------------------------- libranza (K2) --
     public const string LibranzaCapacidadDeDescuento = "Libranza.CapacidadDeDescuento";
     public const string LibranzaVentanaDeGiroDias = "Libranza.VentanaDeGiroDias";
@@ -1074,6 +1085,14 @@ public static class ParametrosDeCartera
             "Una corrida de cargos masivos la confirma una persona distinta de quien la preparó. Con «No», quien la preparó también puede confirmarla.",
             false, K1, General)
             with { PermisoAdicional = PermisoDeSegregacion },
+        // 2026-11-30 (pedido del dueño): el número de las obligaciones de una corrida por vehículo del parque.
+        Texto(CargoMasivoPrefijoDelNumero,
+            "Prefijo del número de las obligaciones que nacen de una corrida de cargos masivos por vehículo del parque. El número es el prefijo, el "
+            + "período (año y mes) y el lateral del vehículo con ceros hasta seis dígitos: con «43-», el lateral 246 en diciembre de 2026 es "
+            + "43-202612000246. Un número que ya existe no se vuelve a cargar. Vacío: el consecutivo de siempre. Hasta ocho letras, dígitos o guiones. "
+            + "Rige la línea del cargo.",
+            "", K1, patron: PatronDelPrefijoDelNumero, admiteVacio: true)
+            with { AmbitosAdmitidos = [General, Linea] },
 
         // ------------------------------------------------------------------------------------------------ libranza (K2) --
         NumeroDecimal(Modulo, LibranzaCapacidadDeDescuento,

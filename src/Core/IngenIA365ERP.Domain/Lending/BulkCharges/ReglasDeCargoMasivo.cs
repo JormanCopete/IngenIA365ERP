@@ -23,6 +23,28 @@ public static class ReglasDeCargoMasivo
     public static string Ocupacion(int persona, string? referencia) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{persona}|{(referencia ?? string.Empty).Trim()}");
 
+    /// <summary>Lo más largo que puede ser el número de una obligación (<c>LND_Loans.Number</c>).</summary>
+    public const int LargoDelNumeroDeObligacion = 20;
+
+    /// <summary>Los dígitos con que va el número de la unidad (el lateral) dentro del número de la obligación, con ceros a la izquierda.</summary>
+    public const int DigitosDelNumeroDeUnidad = 6;
+
+    /// <summary>
+    /// El número de la obligación de una unidad de cobro (2026-11-30, pedido del dueño: COOFLOPAL numera el fondo de solidaridad de cada vehículo como el
+    /// sistema anterior): el prefijo de la línea, el período (aaaamm) y el número de la unidad (el lateral) con ceros a la izquierda hasta seis dígitos.
+    /// Prefijo «43-», período 202612 y lateral «246» dan <c>43-202612000246</c>. Nulo si falta el prefijo o el número de la unidad, o si no cabe en el
+    /// número de una obligación: la obligación toma entonces el consecutivo de siempre.
+    /// </summary>
+    public static string? NumeroPorUnidad(string? prefijo, int periodo, string? numeroDeUnidad)
+    {
+        var p = prefijo?.Trim() ?? string.Empty;
+        var n = numeroDeUnidad?.Trim().ToUpperInvariant() ?? string.Empty;
+        if (p.Length == 0 || n.Length == 0) return null;
+        var numero = string.Create(System.Globalization.CultureInfo.InvariantCulture,
+            $"{p}{periodo:D6}{n.PadLeft(DigitosDelNumeroDeUnidad, '0')}");
+        return numero.Length <= LargoDelNumeroDeObligacion ? numero : null;
+    }
+
     /// <summary>Lo que se sabe del asociado para decidir si se le carga.</summary>
     public sealed record Asociado(
         bool EsAsociado,

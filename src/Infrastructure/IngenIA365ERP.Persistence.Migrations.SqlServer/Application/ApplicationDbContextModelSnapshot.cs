@@ -27728,6 +27728,10 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<int?>("LoanId")
                         .HasColumnType("int");
 
+                    b.Property<string>("LoanNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<int?>("PayrollAgreementId")
                         .HasColumnType("int");
 

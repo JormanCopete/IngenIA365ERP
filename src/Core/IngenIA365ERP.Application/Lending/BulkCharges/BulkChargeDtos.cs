@@ -134,6 +134,7 @@ public sealed record BulkChargeLineDto(
     string? ReasonDetail,
     string? Warning,
     Guid? LoanPublicId,
+    // El número de la obligación creada; antes de crearla, el que tendrá si la línea numera por unidad (CargoMasivo.PrefijoDelNumero).
     string? LoanNumber,
     int? SourceRow,
     DateTime? ProcessedAt,

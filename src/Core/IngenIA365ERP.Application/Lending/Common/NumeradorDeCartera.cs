@@ -179,6 +179,20 @@ public sealed class NumeradorDeCartera(IApplicationDbContext db, ICerrojoDeCarte
     }
 
     /// <summary>
+    /// 2026-11-30 (pedido del dueño): la obligación de un cargo masivo por unidad de cobro nace con el número que le dio la vista previa —el prefijo de
+    /// la línea, el período y el lateral (<c>ReglasDeCargoMasivo.NumeroPorUnidad</c>), como las numeraba el sistema anterior—, no con el consecutivo.
+    /// La unicidad la cuidan la vista previa (omite el número que ya existe), el ejecutor (lo relee) y el índice único de <c>LND_Loans.Number</c>.
+    /// </summary>
+    public static void NumerarCreditoConNumeroPropio(Domain.Entities.Lending.Loans.Loan credito, string numero)
+    {
+        ArgumentNullException.ThrowIfNull(credito);
+        ArgumentException.ThrowIfNullOrWhiteSpace(numero);
+        if (!string.IsNullOrEmpty(credito.Number))
+            throw new InvalidOperationException($"El crédito {credito.PublicId} ya tiene número.");
+        credito.Number = numero.Trim();
+    }
+
+    /// <summary>
     /// US6 (T0590; FR-057, C20): el crédito que nace de una venta toma el número que el numerador asignó a su reserva (<c>LND_LoanNumberReservations</c>,
     /// clase <c>Loan</c>): el número nunca se reasigna y la reserva sólo se usa una vez.
     /// </summary>

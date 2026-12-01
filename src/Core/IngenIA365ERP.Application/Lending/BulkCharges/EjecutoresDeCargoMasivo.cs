@@ -174,6 +174,13 @@ public sealed class EjecutorDeCargoMasivo(
                     await Db.SaveChangesAsync(ct);
                     return Result.Success();
                 }
+                // 2026-11-30: el número propio de la obligación que alguien usó después de confirmar no se repite: queda como ya cargado.
+                if (linea.LoanNumber is { Length: > 0 } numero && await corridas.NumeroEnUsoAsync(numero, ct))
+                {
+                    linea.Omitir(MotivosDeCargoMasivo.YaCargado, $"La obligación {numero} ya existe en Cartera.", Reloj.UtcNow);
+                    await Db.SaveChangesAsync(ct);
+                    return Result.Success();
+                }
                 var nacido = await nacimiento.NacerAsync(contexto, linea, ct);
                 return nacido.IsSuccess ? Result.Success() : Result.Failure(nacido.Error);
             }, PasoDeCargo, ct);

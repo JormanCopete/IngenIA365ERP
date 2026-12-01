@@ -27504,6 +27504,10 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<int?>("LoanId")
                         .HasColumnType("integer");
 
+                    b.Property<string>("LoanNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<int?>("PayrollAgreementId")
                         .HasColumnType("integer");
 

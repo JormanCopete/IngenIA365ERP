@@ -96,6 +96,8 @@ public class BulkChargeLineConfiguration : IEntityTypeConfiguration<BulkChargeLi
         // 2026-11-30 (migración CargoMasivoPorUnidad): la referencia de la unidad de cobro (la placa) entra a la unicidad; vacía, no nula, en los demás
         // orígenes, así sigue siendo uno por persona y el índice dice lo mismo en los dos motores (PostgreSQL no iguala los NULL).
         builder.Property(e => e.Reference).HasMaxLength(40).IsRequired().HasDefaultValue(string.Empty);
+        // 2026-11-30: el número con que nace la obligación de una unidad de cobro (nulo = el consecutivo); cabe en LND_Loans.Number.
+        builder.Property(e => e.LoanNumber).HasMaxLength(20);
         builder.HasIndex(e => new { e.CreditLineId, e.PersonId, e.Period, e.Reference }).IsUnique()
             .HasDatabaseName("UK_LND_BulkChargeLines_Line_Person_Period_Reference").HasFilter("[HoldsPeriod] = 1 AND [IsDeleted] = 0");
         builder.HasIndex(e => new { e.RunId, e.Status }).HasDatabaseName("IX_LND_BulkChargeLines_Run_Status");
