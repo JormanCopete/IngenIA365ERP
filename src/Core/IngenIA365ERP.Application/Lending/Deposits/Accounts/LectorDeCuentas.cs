@@ -2,6 +2,7 @@ using System.Globalization;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.NationalValues;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Deposits.Lines;
 using IngenIA365ERP.Domain.Entities.Core;
@@ -144,9 +145,12 @@ public static class LectorDeCuentas
         return capital < version.MinOpeningAmount;
     }
 
-    /// <summary>La cuenta con todo lo suyo a <paramref name="fecha"/>.</summary>
+    /// <summary>
+    /// La cuenta con todo lo suyo a <paramref name="fecha"/>. En una de aportes, también la cuota y la periodicidad que rigen (2026-12-01); sin
+    /// <paramref name="valores"/>, la cuota que es fracción del salario mínimo queda nula.
+    /// </summary>
     public static async Task<MemberAccountDto> DtoAsync(IApplicationDbContext db, MemberAccount cuenta, DateOnly fecha, CancellationToken ct,
-        IReadOnlyList<MemberAccountWarningDto>? avisos = null)
+        IReadOnlyList<MemberAccountWarningDto>? avisos = null, IValoresNacionales? valores = null)
     {
         var linea = await LectorDeLineasDeCaptacion.ReferenciaAsync(db, cuenta.CreditLineId, ct)
                     ?? new LendingLineRefDto(Guid.Empty, string.Empty, string.Empty);
@@ -162,6 +166,9 @@ public static class LectorDeCuentas
         var control = await db.MemberAccountControls.AsNoTracking().Where(c => c.MemberAccountId == cuenta.Id)
             .Select(c => (DateOnly?)c.LastAccruedDate).FirstOrDefaultAsync(ct);
         var titularFallecido = await Deceased.TitularesFallecidos.EsAsync(db, cuenta.HolderPersonId, ct);
+        var cuota = cuenta.Nature == LineNature.Contribution
+            ? (await Contributions.CondicionesDeCuotaDeAportes.DeCuentasAsync(db, valores, [cuenta], fecha, ct)).GetValueOrDefault(cuenta.Id)
+            : null;
 
         return new MemberAccountDto(cuenta.PublicId, cuenta.Number, cuenta.Nature, cuenta.DepositClass, cuenta.Status, linea, oficina,
             personas[cuenta.HolderPersonId], cuenta.HandlingMode,
@@ -175,7 +182,7 @@ public static class LectorDeCuentas
                 cuenta.TechnicalNegativeSince is not null),
             avisos ?? [],
             await Contractual.RespuestasDeContractual.ResumenAsync(db, cuenta, fecha, ct),
-            CuotaPropiaDeAportes.Dto(cuenta));
+            CuotaPropiaDeAportes.Dto(cuenta, cuota));
     }
 
     public static MemberAccountPartyDto Parte(MemberAccountParty p, IReadOnlyDictionary<int, MemberAccountPersonDto> personas) =>

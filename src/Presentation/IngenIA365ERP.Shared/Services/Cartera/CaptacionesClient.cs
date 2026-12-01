@@ -104,8 +104,10 @@ public sealed partial class CaptacionesClient(HttpClient http, CentralAuthClient
         Enviar<CuentaDto>(HttpMethod.Post, RutaDeCuentas, request, clave, ct);
 
     /// <summary>2026-11-24: si la cooperativa pide la cuota al abrir cada cuenta de aportes y los canales de pago que ofrece.</summary>
-    public Task<ResultadoDeInventario<ModoDeCuotaDeAportesDto>> ModoDeCuotaDeAportesAsync(CancellationToken ct = default) =>
-        Enviar<ModoDeCuotaDeAportesDto>(HttpMethod.Get, $"{RutaDeCuentas}/contribution-installment-mode", null, null, ct);
+    /// <summary>2026-12-01: con <paramref name="linea"/>, también la cuota que propone esa línea de aportes.</summary>
+    public Task<ResultadoDeInventario<ModoDeCuotaDeAportesDto>> ModoDeCuotaDeAportesAsync(Guid? linea = null, CancellationToken ct = default) =>
+        Enviar<ModoDeCuotaDeAportesDto>(HttpMethod.Get,
+            $"{RutaDeCuentas}/contribution-installment-mode{(linea is { } id ? $"?line={id}" : string.Empty)}", null, null, ct);
 
     /// <summary>2026-11-24: corrige la cuota de una cuenta de aportes, con motivo; rige para las cuotas que todavía no se generaron.</summary>
     public Task<ResultadoDeInventario<CuentaDto>> CorregirCuotaDeAportesAsync(Guid cuenta, CuotaDeLaCuentaDeAportesRequest request, ClaveDeOperacion clave,

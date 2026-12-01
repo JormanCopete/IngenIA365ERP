@@ -31,8 +31,10 @@ paz y salvo, el mínimo, el límite de participación, la consulta de los crédi
   y la de **ahorro permanente** (otra cuota de la cuenta permanente, enlazada); si el asociado no tiene cuenta permanente viva sólo se exige la de
   aportes.
 - **Generación**: el paso de captaciones del ciclo diario genera las cuotas al vencer su período.
-- **Cuota propia de la cuenta** (2026-11-24, `Aportes.OrigenDeLaCuota = DeLaCuenta`): la cuenta que tiene cuota, periodicidad y fecha del primer pago
+- **Cuota propia de la cuenta** (2026-11-24, `Aportes.OrigenDeLaCuota = DeLaCuenta`): la cuenta que tiene cuota, periodicidad y fecha del primer descuento
   propias se genera con ellas y no con las de la línea (ver [cartera-captaciones-lineas-y-apertura.md](cartera-captaciones-lineas-y-apertura.md) §3).
+  Desde el 2026-12-01 la fecha del primer descuento se pide también con la cuota de la línea: su día es el vencimiento de cada cuota. Lo que rige
+  (propio o de la línea) lo dice un solo sitio, `CondicionesDeCuotaDeAportes`, que leen el generador, la apertura, la ficha y el estado de cuenta.
 - **Canal de pago de la cuenta** (2026-11-24): sin canal fijo, la nómina y la pagaduría la descuentan como siempre; con «Caja», ninguna de las dos;
   con «Nómina», sólo la nómina; con «Pagaduría (libranza)», sólo el archivo de la pagaduría. La caja la recibe siempre.
 - **Recaudo**: sólo por el **contrato de cuentas** (`ConsignarAsync`), en la transacción del recaudador: Recaudo, Tesorería, Nómina o la pagaduría.

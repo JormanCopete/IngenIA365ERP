@@ -114,23 +114,29 @@
                             <input class="e-input" maxlength="6" placeholder="El siguiente" @bind="_pedido.ContributionNumber" />
                             <span class="texto-tenue">La cuenta queda línea-documento-número (APORTES-16261749-2). Vacío: el siguiente del asociado.</span>
                         </label>
-                        @* 2026-11-24: la cuota propia de la cuenta y su canal de pago (Aportes.OrigenDeLaCuota en Parámetros de Cartera). *@
-                        @if (CuotaDeLaCuenta)
-                        {
-                            <label class="campo">Cuota *
+                        @* 2026-11-24: la cuota propia de la cuenta y su canal de pago (Aportes.OrigenDeLaCuota en Parámetros de Cartera). 2026-12-01 (pedido del
+                           dueño): la cuota la propone la línea y se cambia si la cooperativa pide la de cada cuenta; la periodicidad es la de la línea; la fecha
+                           del primer descuento se pide siempre y no puede ser anterior a hoy. *@
+                        <label class="campo">Cuota@(CuotaDeLaCuenta ? " *" : "")
+                            @if (CuotaDeLaCuenta)
+                            {
                                 <input class="e-input numero" type="number" min="0" step="1" @bind="_cuota.Amount" />
-                                <span class="texto-tenue">El valor de cada cuota de esta cuenta.</span>
-                            </label>
-                            <label class="campo">Periodicidad *
-                                <select class="e-input" @bind="_cuota.Periodicity">
-                                    @foreach (var p in TextosDeCartera.Periodicidades.Where(p => p.Valor != 0)) { <option value="@p.Valor">@p.Texto</option> }
-                                </select>
-                            </label>
-                            <label class="campo">Fecha del primer pago *
-                                <input class="e-input" type="date" @bind="_cuota.FirstDueDate" />
-                                <span class="texto-tenue">La primera cuota vence ese día. En las mensuales o mayores, las siguientes vencen ese mismo día; en las semanales y quincenales, al final de cada período.</span>
-                            </label>
-                        }
+                                <span class="texto-tenue">La propone la línea (@TextoCuotaDeLaLinea). 0 = esta cuenta no cobra cuota.</span>
+                            }
+                            else
+                            {
+                                <input class="e-input numero" readonly value="@TextoCuotaDeLaLinea" />
+                                <span class="texto-tenue">La de la línea. Para digitar la de cada cuenta: «Aportes.OrigenDeLaCuota» en Parámetros de Cartera.</span>
+                            }
+                        </label>
+                        <label class="campo">Periodicidad
+                            <input class="e-input" readonly value="@TextoPeriodicidadDeLaLinea" />
+                            <span class="texto-tenue">La de la línea.</span>
+                        </label>
+                        <label class="campo">Fecha del primer descuento *
+                            <input class="e-input" type="date" min="@_hoy.ToString("yyyy-MM-dd")" @bind="_cuota.FirstDueDate" />
+                            <span class="texto-tenue">No puede ser anterior a hoy. La primera cuota vence ese día; en las mensuales o mayores, las siguientes vencen ese mismo día de cada período.</span>
+                        </label>
                         <label class="campo">Canal de pago@(CuotaDeLaCuenta ? " *" : "")
                             <select class="e-input" @bind="_cuota.PaymentChannel">
                                 <option value="">@(CuotaDeLaCuenta ? "Elija el canal…" : "Sin canal fijo")</option>
@@ -243,7 +249,16 @@
     private AbrirCuentaRequest _pedido = new();
     private CuotaDeLaCuentaDeAportesRequest _cuota = new();
     private ModoDeCuotaDeAportesDto? _modoDeCuota;
+    private CuotaDeLaLineaDeAportesDto? _cuotaDeLaLinea;
+    private DateOnly _hoy = DiaDeCaja.Hoy();
     private bool CuotaDeLaCuenta => _modoDeCuota?.DeLaCuenta == true;
+    private string TextoCuotaDeLaLinea => _cuotaDeLaLinea switch
+    {
+        null => "—",
+        { Amount: { } valor } => Pesos(valor),
+        _ => "según el ingreso del asociado",
+    };
+    private string TextoPeriodicidadDeLaLinea => _cuotaDeLaLinea is { } c ? TextosDeCartera.Periodicidad(c.Periodicity) : "—";
     private IEnumerable<(int Valor, string Texto)> CanalesDeAportes =>
         TextosDeCaptaciones.CanalesDePagoDeAportes.Where(c => _modoDeCuota is null || _modoDeCuota.Channels.Contains(c.Valor));
     private int _alVencer, _admitidos = 3;
@@ -310,7 +325,8 @@
         _oficinas = (await Inventario.ListarSucursalesAsync()).Value ?? [];
         if (_oficinas.Count == 1) _oficina = _oficinas[0].PublicId;
         _modoDeCuota = (await Cliente.ModoDeCuotaDeAportesAsync()).Value;
-        if (CuotaDeLaCuenta) _cuota.Periodicity = 30;
+        _cuotaDeLaLinea = null;
+        _hoy = DiaDeCaja.Hoy();
     }
 
     private async Task CambiarTitularAsync(PersonSearchPicker.PersonSearchItem? persona)
@@ -335,6 +351,18 @@
             _admitidos = linea.Value?.DepositVersion?.Contractual?.MaturityDestinations ?? 3;
         }
         if (!EsAportes) _pedido.ContributionNumber = null;
+        _cuotaDeLaLinea = null;
+        if (EsAportes && _linea is { } deAportes)
+        {
+            // 2026-12-01: la cuota y la periodicidad que propone la línea; con la cuota de cada cuenta, la cuota se precarga y se puede cambiar.
+            using var carga = _cargaApertura.Iniciar();
+            var modo = (await Cliente.ModoDeCuotaDeAportesAsync(deAportes)).Value;
+            if (modo is not null) _modoDeCuota = modo;
+            _cuotaDeLaLinea = modo?.Line;
+            _cuota.Amount = CuotaDeLaCuenta ? _cuotaDeLaLinea?.Amount : null;
+            _cuota.Periodicity = null;
+            _cuota.FirstDueDate ??= PrimerDescuentoPropuesto(_cuotaDeLaLinea?.DueDay);
+        }
         if (EsAportes)
         {
             _pedido.Parties.Clear();
@@ -391,12 +419,17 @@
         _pedido.LinePublicId = _linea.Value;
         _pedido.OfficePublicId = _oficina.Value;
         _pedido.SourceOfFunds = _origenDeFondos is { } origen ? new OrigenDeFondosRequest(origen) : null;
-        _pedido.ContributionInstallment = EsAportes && (CuotaDeLaCuenta || _cuota.PaymentChannel is not null)
+        if (EsAportes)
+        {
+            // 2026-12-01: la fecha del primer descuento se pide siempre y no puede ser anterior a hoy (el servidor también lo valida).
+            if (_cuota.FirstDueDate is not { } primerDescuento) { _errores = ["Indique la fecha del primer descuento."]; return; }
+            if (primerDescuento < DiaDeCaja.Hoy()) { _errores = [$"La fecha del primer descuento no puede ser anterior a hoy ({DiaDeCaja.Hoy():dd/MM/yyyy})."]; return; }
+        }
+        _pedido.ContributionInstallment = EsAportes
             ? new CuotaDeLaCuentaDeAportesRequest
             {
                 Amount = CuotaDeLaCuenta ? _cuota.Amount : null,
-                Periodicity = CuotaDeLaCuenta ? _cuota.Periodicity : null,
-                FirstDueDate = CuotaDeLaCuenta ? _cuota.FirstDueDate : null,
+                FirstDueDate = _cuota.FirstDueDate,
                 PaymentChannel = _cuota.PaymentChannel,
             }
             : null;
@@ -417,4 +450,15 @@
     }
 
     private static string Pesos(decimal valor) => "$ " + valor.ToString("N0", Es);
+
+    /// <summary>2026-12-01: con día de vencimiento en la línea, el próximo de ese día desde hoy; sin él, la fecha se digita.</summary>
+    private DateOnly? PrimerDescuentoPropuesto(byte? dia)
+    {
+        if (dia is not { } d || d == 0) return null;
+        var mes = new DateOnly(_hoy.Year, _hoy.Month, 1);
+        var propuesta = mes.AddDays(Math.Min(d, DateTime.DaysInMonth(mes.Year, mes.Month)) - 1);
+        if (propuesta >= _hoy) return propuesta;
+        mes = mes.AddMonths(1);
+        return mes.AddDays(Math.Min(d, DateTime.DaysInMonth(mes.Year, mes.Month)) - 1);
+    }
 }
