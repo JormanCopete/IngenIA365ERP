@@ -330,7 +330,9 @@ public sealed record ResultadoDeCobroDto(
 // ------------------------------------------------------------------------------------- entrega --
 
 /// <summary><c>POST …/deliver</c> y <c>/reprint</c>: formato por nombre, si se manda por correo y a cuál, y el motivo de la copia.</summary>
-public sealed record EntregaRequest(string Format, bool? SendEmail = null, string? Email = null, string? Reason = null);
+/// <remarks>2026-12-01 (POS): <c>DianRepresentation</c> pide la representación gráfica guardada al validarse; <c>InlinePdf</c>, la carta como archivo.</remarks>
+public sealed record EntregaRequest(string Format, bool? SendEmail = null, string? Email = null, string? Reason = null, bool? DianRepresentation = null,
+    bool? InlinePdf = null);
 
 /// <summary>
 /// La entrega o la reimpresión: una tirilla vuelve como modelo (<see cref="Ticket"/>); una carta, como archivo PDF

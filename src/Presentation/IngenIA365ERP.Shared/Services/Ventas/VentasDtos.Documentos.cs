@@ -32,7 +32,9 @@ public sealed record ResumenDeVentaDto(
     int UseCount = 0,
     string? InvoicingState = null,
     string? CreatedByName = null,
-    string? AnnulledByNote = null)
+    string? AnnulledByNote = null,
+    bool DianPrintable = false,
+    DateTime? ConfirmedAt = null)
 {
     public string Numero => Number is { } n ? $"{Prefix}{n}" : "(borrador)";
 }
@@ -279,6 +281,15 @@ public sealed class FiltroDeVentas
 
     /// <summary>El estado ante la DIAN por su nombre («Pending», «Validated», «Rejected»…).</summary>
     public string? ElectronicStatus { get; set; }
+
+    /// <summary>2026-12-01 (POS): varias clases a la vez (se suman a <see cref="Class"/> si viene).</summary>
+    public IReadOnlyList<int>? Classes { get; set; }
+
+    /// <summary>2026-12-01 (POS): sólo los documentos que hizo el usuario de la sesión.</summary>
+    public bool? Mine { get; set; }
+
+    /// <summary>2026-12-01 (POS): un solo documento por su PublicId (la última venta de la caja).</summary>
+    public Guid? Document { get; set; }
 }
 
 public sealed record LineaDeVentaRequest(Guid ProductPublicId, Guid UnitPublicId, decimal Quantity, decimal? UnitPrice = null, DescuentoRequest? Discount = null,

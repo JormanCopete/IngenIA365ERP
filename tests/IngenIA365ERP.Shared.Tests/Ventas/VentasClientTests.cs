@@ -302,6 +302,34 @@ public class VentasClientTests
     }
 
     [Fact]
+    public async Task La_lista_para_reimprimir_manda_varias_clases_solo_mias_y_un_documento()
+    {
+        _servidor.Responder = _ => ServidorDeIntegracion.Json(HttpStatusCode.OK, new { items = Array.Empty<object>(), page = 1, pageSize = 20, totalCount = 0 });
+        var id = Guid.NewGuid();
+
+        var r = await _cliente.ListarDocumentosAsync(new FiltroDeVentas { Classes = [26, 28], Mine = true, Document = id });
+
+        r.IsSuccess.Should().BeTrue(r.ErrorMessage);
+        _servidor.Vistas.Single().Ruta.Should().Be($"/api/inventory/sales/documents?page=1&pageSize=20&mine=true&document={id}&classes=26&classes=28");
+    }
+
+    [Fact]
+    public async Task Reimprimir_en_formato_DIAN_lo_pide_en_el_cuerpo_y_devuelve_el_pdf()
+    {
+        var id = Guid.NewGuid();
+        _servidor.Responder = _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new ByteArrayContent("%PDF-1.7"u8.ToArray()) { Headers = { ContentType = new("application/pdf") } },
+        };
+
+        var r = await _cliente.ReimprimirAsync(id, new EntregaRequest(TextosDeVentas.NombreDeFormato(216), DianRepresentation: true), new ClaveDeOperacion());
+
+        r.IsSuccess.Should().BeTrue(r.ErrorMessage);
+        r.Value!.Archivo!.TipoContenido.Should().Be("application/pdf");
+        _servidor.Vistas.Single().Cuerpo.Should().Contain("\"dianRepresentation\":true");
+    }
+
+    [Fact]
     public async Task Entregar_una_tirilla_devuelve_el_modelo_y_una_carta_el_pdf()
     {
         var id = Guid.NewGuid();

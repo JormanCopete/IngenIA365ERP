@@ -264,7 +264,7 @@
 }
 
 @* ------------------------------------------------------------------------------------ diálogos --*@
-<SfDialog @bind-Visible="_mostrarDialogo" Header="@TituloDelDialogo" Width="@(_dialogo == Dialogo.Cotizacion ? "1000px" : "620px")" IsModal="true" ShowCloseIcon="true" Closed="@EnfocarSegunElModoAsync">
+<SfDialog @bind-Visible="_mostrarDialogo" Header="@TituloDelDialogo" Width="@(_dialogo is Dialogo.Cotizacion or Dialogo.Ventas ? "1000px" : _dialogo == Dialogo.Reimprimir ? "860px" : "620px")" IsModal="true" ShowCloseIcon="true" Closed="@EnfocarSegunElModoAsync">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_trabajo.Activa" Texto="…">
@@ -361,8 +361,12 @@
                                                 Explicacion="Sólo cotizaciones confirmadas. Vigente, la venta respeta sus precios y descuentos; vencida, toma los precios de hoy. Las líneas se agregan a la venta en curso (o a una nueva) y después todo se puede cambiar. Doble clic o Enter sobre una fila la carga." />
                         break;
                     case Dialogo.Reimprimir:
-                        <label class="campo campo-ancho">Motivo de la copia <input id="pos-dialogo" class="e-input" @bind="_motivo" maxlength="300" data-ayuda="El motivo queda en la auditoría." /></label>
-                        <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@ReimprimirAsync">Reimprimir (COPIA)</SfButton></div>
+                        @* 2026-12-01 (pedido del dueño): la última venta en tirilla, carta o la representación que validó la DIAN. *@
+                        <VentasParaReimprimir @key="_ultimoDocumento" Documento="@_ultimoDocumento" FormatoTirilla="@FormatoDeTirilla" Impreso="@CerrarDialogo" />
+                        break;
+                    case Dialogo.Ventas:
+                        @* 2026-12-01 (pedido del dueño): cualquier venta, por defecto las facturas del día hechas por este usuario. *@
+                        <VentasParaReimprimir @key="_aperturaDeVentas" Fecha="@_sesion?.OperatingDate" FormatoTirilla="@FormatoDeTirilla" />
                         break;
                 }
                 </div>
@@ -376,11 +380,11 @@
 @code {
     private enum Modo { Vendiendo, Cobrando, Esperando, Entregada }
 
-    private enum Dialogo { Ninguno, Buscar, Cantidad, Cliente, Vendedor, Descuento, Suspender, Recuperar, Descartar, Reimprimir, Cotizacion }
+    private enum Dialogo { Ninguno, Buscar, Cantidad, Cliente, Vendedor, Descuento, Suspender, Recuperar, Descartar, Reimprimir, Cotizacion, Ventas }
 
     private readonly EstadoDeCarga _arranque = new(), _trabajo = new();
     private readonly ClaveDeOperacion _claveAbrir = new(), _claveLectura = new(), _claveCabecera = new(), _claveLinea = new(), _claveSuspender = new(),
-        _claveRecuperar = new(), _claveDescartar = new(), _claveCobro = new(), _claveEntrega = new(), _claveReimpresion = new(), _claveCotizacion = new();
+        _claveRecuperar = new(), _claveDescartar = new(), _claveCobro = new(), _claveEntrega = new(), _claveCotizacion = new();
     private DotNetObjectReference<PuntoDeVenta>? _referencia;
     private SesionDeCajaDto? _sesion;
     private PendientesDeEntrega? _pendientes;
@@ -440,6 +444,7 @@
     private bool _entregadaEnJs;
 
     /// <summary>2026-11-12: cargar una cotización pide además ver las ventas (Inventory.Sales.View); sin él el comando se apaga.</summary>
+    private int _aperturaDeVentas;
     private bool _puedeVerCotizaciones;
 
     /// <summary>Cada apertura de «Cargar cotización» es un buscador nuevo (@key).</summary>
@@ -455,7 +460,8 @@
         Dialogo.Suspender => _luegoRecuperar ? "Suspender y ver las suspendidas (F9)" : "Suspender la venta (F8)",
         Dialogo.Recuperar => "Recuperar una venta (F9)",
         Dialogo.Descartar => "Descartar la venta",
-        Dialogo.Reimprimir => "Reimprimir la última venta",
+        Dialogo.Reimprimir => "Reimprimir la última venta (Ctrl+Alt+R)",
+        Dialogo.Ventas => "Ventas para reimprimir (Ctrl+Alt+H)",
         Dialogo.Cotizacion => "Cargar cotización (Ctrl+Alt+O)",
         _ => "",
     };
@@ -789,7 +795,8 @@
         new("Ctrl+Alt+O", "cargar cotización", AbrirCotizacionesAsync, () => PuedeEmpezar && _puedeVerCotizaciones, PorQueNo: PorQueNoCotizacion),
         new("Ctrl+Alt+M", "movimiento de caja", () => IrAsync("/pos/movimientos-de-caja"), () => Lista),
         new("Ctrl+Alt+C", "cerrar caja", () => IrAsync($"/pos/sesiones/{SesionId}/cierre"), () => Lista),
-        new("Ctrl+Alt+R", "reimprimir", () => AbrirConMotivoAsync(Dialogo.Reimprimir), () => Lista && _ultimoDocumento is not null),
+        new("Ctrl+Alt+R", "reimprimir", () => AbrirAsync(Dialogo.Reimprimir), () => Lista && _ultimoDocumento is not null),
+        new("Ctrl+Alt+H", "ventas para reimprimir", AbrirVentasParaReimprimirAsync, () => Lista && _puedeVerCotizaciones, PorQueNo: PorQueNoVentas),
         new("Ctrl+Alt+D", "descartar venta", () => AbrirConMotivoAsync(Dialogo.Descartar), () => ConVenta),
     ]);
 
@@ -971,6 +978,18 @@
         Nav.NavigateTo(ruta);
         return Task.CompletedTask;
     }
+
+    /// <summary>2026-12-01: la ventana «Ventas para reimprimir» arranca de cero cada vez (filtros por defecto).</summary>
+    private Task AbrirVentasParaReimprimirAsync()
+    {
+        _aperturaDeVentas++;
+        return AbrirAsync(Dialogo.Ventas);
+    }
+
+    private string? PorQueNoVentas() => !Lista ? null
+        : !_puedeVerCotizaciones ? "Su rol no consulta las ventas: pida el permiso de ver ventas para buscar otras ventas." : null;
+
+    private void CerrarDialogo() => _mostrarDialogo = false;
 
     private Task AbrirConMotivoAsync(Dialogo dialogo)
     {
@@ -1423,18 +1442,6 @@
             await Notification.WarningAsync("No se pudo abrir la impresión en este equipo: la tirilla está en pantalla.");
         // 2026-11-12: la impresión se queda con el foco; vuelve a «Nueva venta» (tirilla en pantalla) o al campo de lectura.
         if (!_mostrarDialogo) await EnfocarSegunElModoAsync();
-    }
-
-    private async Task ReimprimirAsync()
-    {
-        if (_ultimoDocumento is not { } documento) return;
-        using var trabajo = _trabajo.Iniciar();
-        var r = await Ventas.ReimprimirAsync(documento, new EntregaRequest(TextosDeVentas.NombreDeFormato(FormatoDeTirilla), Reason: string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim()),
-            _claveReimpresion);
-        if (!r.IsSuccess || r.Value?.Ticket is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reimprimir."); return; }
-        _mostrarDialogo = false;
-        _tirilla = r.Value.Ticket;
-        await ImprimirAsync();
     }
 
     /// <summary>
