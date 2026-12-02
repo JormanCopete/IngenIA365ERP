@@ -1,5 +1,7 @@
 @page "/recaudo/configuracion/conceptos"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Contabilidad
+@using IngenIA365ERP.Shared.Services.Contabilidad
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Recaudo
 @inject ConfiguracionDeRecaudoClient Configuracion
@@ -8,12 +10,14 @@
 
 <PageTitle>Conceptos varios - IngenIA365ERP</PageTitle>
 
-@* Feature 015, US1 (T0077; FR-027, FR-179): los conceptos de ingreso y egreso no ligados a un producto. Uno gravado «exige factura»: no se cobra sin la
-   factura de Comercial como documento cruce. Los del sistema no se inactivan.
-   2026-11-16 (pedido del dueño, conceptos como el SOAT): cada concepto dice cómo funciona su tercero —quien paga, un tercero fijo (p. ej. la
-   aseguradora, a cuyo nombre queda el registro contable para girarle después) o el que elija el cajero— y puede traer un valor sugerido. La cuenta
-   contable sale de la matriz de Recaudo (Contabilidad › Recaudo › Matriz, rol «Concepto vario» con el código del concepto): aquí se muestra cuál es y
-   se avisa si falta, porque sin ella el recibo no se contabiliza. *@
+@* Feature 015, US1 (T0077; FR-027, FR-179): los conceptos de ingreso y egreso no ligados a un producto. Los del sistema no se inactivan.
+   2026-11-16 (pedido del dueño, conceptos como el SOAT): cada concepto dice cómo funciona su tercero —quien paga, un tercero fijo o el que elija el cajero— y
+   puede traer un valor sugerido.
+   2026-12-01 (pedido del dueño: SOAT con varias aseguradoras, SOLIDARIA con un tercero fijo, y los varios «dinámicos, seguros y flexibles»):
+   - la cuenta se elige aquí y queda como la regla propia del concepto en la matriz de Recaudo (hace falta el permiso de la matriz); lo que la cuenta exige
+     (tercero, documento cruce, centro de costo) se respeta al guardar y en la caja;
+   - el documento cruce es opcional, obligatorio o por período ({código}-{aaaamm} de la fecha valor);
+   - «el que elija el cajero» puede limitarse a una lista de terceros permitidos, con uno propuesto; así también va el recaudo para terceros. *@
 <PermissionGate Required="Receipts.Setup.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -35,17 +39,20 @@
         {
             <div class="tabla-desplazable">
                 <table class="data-grid">
-                    <thead><tr><th>Código</th><th>Nombre</th><th>Sentido</th><th>Tercero contable</th><th>Uso</th><th>Cuenta</th><th>Valor sugerido</th><th>Documento cruce</th><th>Factura</th><th>Aprobación</th><th>Máximo</th><th>Del sistema</th><th>Estado</th><th></th></tr></thead>
+                    <thead><tr><th>Código</th><th>Nombre</th><th>Sentido</th><th>Tercero contable</th><th>Uso</th><th>Cuenta</th><th>Documento cruce</th><th class="numero">Valor sugerido</th><th class="numero">Máximo</th><th>Del sistema</th><th>Estado</th><th></th></tr></thead>
                     <tbody>
                         @foreach (var c in _conceptos)
                         {
                             <tr>
                                 <td>@c.Code</td><td>@c.Name</td><td>@(c.Direction == 2 ? "Egreso" : "Ingreso")</td><td>@ModoDeTercero(c)</td>
                                 <td>@(c.CollectedForThirdParty ? "Recaudo para terceros" : c.IsAdvance ? $"Anticipo · se cruza con {c.AdvanceMeansCode}{(c.AdvanceCreditLineCode is { } l ? $" · solo en la línea {l}" : "")}" : "")</td>
-                                <td class="@(c.AccountCode is null ? "texto-alerta" : null)">@(c.AccountCode is { } cuenta ? $"{cuenta} · {c.AccountName}" : "Sin cuenta en la matriz")</td>
+                                <td class="@(c.AccountCode is null || !c.AccountRuleSpecific ? "texto-alerta" : null)">
+                                    @(c.AccountCode is { } cuenta ? $"{cuenta} · {c.AccountName}" : "Sin cuenta")
+                                    @if (c.AccountCode is not null && !c.AccountRuleSpecific) { <br /><small>regla general: elija la cuenta propia del concepto</small> }
+                                </td>
+                                <td>@ModoDeCruce(c.CrossDocumentMode)</td>
                                 <td class="numero">@c.SuggestedAmount?.ToString("N0")</td>
-                                <td>@SiNo(c.RequiresCrossDocument)</td><td>@SiNo(c.RequiresInvoice)</td><td>@SiNo(c.RequiresApproval)</td>
-                                <td>@c.MaxAmount?.ToString("N0")</td><td>@SiNo(c.IsSystem)</td><td>@ConfiguracionDeRecaudoClient.Estado(c.Status)</td>
+                                <td class="numero">@c.MaxAmount?.ToString("N0")</td><td>@SiNo(c.IsSystem)</td><td>@ConfiguracionDeRecaudoClient.Estado(c.Status)</td>
                                 <td>
                                     <PermissionGate Required="Receipts.Setup.Manage">
                                         <SfButton CssClass="e-flat" OnClick="@(() => Abrir(c))">Editar</SfButton>
@@ -64,7 +71,7 @@
     </IndicadorDeCarga>
 </div>
 
-<SfDialog @bind-Visible="_visible" Header="@(_editando is null ? "Nuevo concepto vario" : "Editar concepto vario")" Width="640px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_visible" Header="@(_editando is null ? "Nuevo concepto vario" : "Editar concepto vario")" Width="720px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
@@ -82,12 +89,36 @@
                         <div><label>Código</label><input class="form-control" value="@_editando.Code" readonly /></div>
                     }
                     <div><label>Nombre</label><input class="form-control" @bind="_nombre" maxlength="150" /></div>
+
+                    @* 2026-12-01: la cuenta del concepto, que queda como su regla propia en la matriz de Recaudo. *@
+                    <div class="campo-ancho">
+                        <label>Cuenta contable</label>
+                        <BuscadorDeCuenta Modulo="CNT" Cuenta="@_cuenta" CuentaChanged="@(c => { _cuenta = c; _cuentaCambio = true; })" CodigoInicial="@_codigoDeCuentaInicial"
+                                          Ayuda="La cuenta a la que va lo recaudado con este concepto (p. ej. la cuenta por pagar al tercero). Tiene que estar habilitada para Recaudo." />
+                        @if (_cuenta is { } elegida)
+                        {
+                            <small class="texto-apoyo">Exige: @Exige(elegida.RequiresThirdParty, elegida.RequiresCrossDocument, elegida.RequiresCostCenter)</small>
+                        }
+                        @if (_editando is { AccountCode: { } codigo, AccountRuleSpecific: false } && !_cuentaCambio)
+                        {
+                            <small class="texto-alerta">Hoy va a @codigo por una regla general de la matriz (la de todos los conceptos sin regla propia). Elija la cuenta para que tenga la suya.</small>
+                        }
+                    </div>
+
                     <div>
                         <label>Tercero contable</label>
-                        <select class="form-control" @bind="_modoDeTercero">
+                        <select class="form-control" value="@_modoDeTercero" @onchange="@(e => _modoDeTercero = int.TryParse(e.Value?.ToString(), out var m) ? m : 1)">
                             <option value="1">Quien paga</option>
-                            <option value="2">Un tercero fijo (p. ej. la aseguradora)</option>
-                            <option value="3">El que elija el cajero</option>
+                            <option value="2">Un tercero fijo (p. ej. SOLIDARIA)</option>
+                            <option value="3">El que elija el cajero (p. ej. la aseguradora del SOAT)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Documento cruce</label>
+                        <select class="form-control" value="@_modoDeCruce" @onchange="@(e => _modoDeCruce = int.TryParse(e.Value?.ToString(), out var m) ? m : 0)">
+                            <option value="0">Opcional</option>
+                            <option value="1">Obligatorio (lo digita el cajero)</option>
+                            <option value="2">Por período ({código}-{aaaamm})</option>
                         </select>
                     </div>
                     @if (_modoDeTercero == 2)
@@ -97,15 +128,39 @@
                             <PersonSearchPicker Selected="@_terceroFijo" SelectedChanged="@(p => _terceroFijo = p)" Compacto="true" ShowHelpText="false" />
                         </div>
                     }
+                    @if (_modoDeTercero == 3)
+                    {
+                        <div class="campo-ancho">
+                            <label>Terceros permitidos (vacío = cualquier persona)</label>
+                            <PersonSearchPicker Selected="@null" SelectedChanged="@AgregarPermitido" Compacto="true" ShowHelpText="false" />
+                            @if (_permitidos.Count > 0)
+                            {
+                                <table class="data-grid">
+                                    <thead><tr><th>Tercero</th><th>Propuesto</th><th></th></tr></thead>
+                                    <tbody>
+                                        @foreach (var t in _permitidos)
+                                        {
+                                            var tercero = t;
+                                            <tr>
+                                                <td>@t.Name<br /><small>@t.TaxId</small></td>
+                                                <td><input type="radio" name="propuesto" checked="@t.IsDefault" @onchange="@(() => Proponer(tercero))" /></td>
+                                                <td><SfButton CssClass="e-flat" OnClick="@(() => _permitidos.Remove(tercero))">Quitar</SfButton></td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            }
+                        </div>
+                    }
                     <div><label>Valor sugerido (opcional)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_sugerido" Format="N0" Min="0" /></div>
-                    <div><label><input type="checkbox" @bind="_tercero" /> Exige tercero</label></div>
-                    <div><label><input type="checkbox" @bind="_cruce" /> Exige documento cruce</label></div>
-                    <div><label><input type="checkbox" @bind="_factura" /> Exige factura (concepto gravado)</label></div>
-                    <div><label><input type="checkbox" @bind="_aprobacion" /> Exige aprobación</label></div>
                     <div><label>Valor máximo (opcional)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_maximo" Format="N0" Min="0" /></div>
+                    @if (_modoDeTercero == 1)
+                    {
+                        <div><label><input type="checkbox" @bind="_tercero" /> Exige identificar a quien paga</label></div>
+                    }
                     @* 2026-11-23 (pedido del dueño): recaudo para terceros (el «solidario») y anticipo de concepto (la administración pagada antes de causarse). *@
-                    <div class="campo-ancho"><label><input type="checkbox" checked="@_paraTerceros" @onchange="@(e => { _paraTerceros = e.Value is true; if (_paraTerceros) { _anticipo = false; _modoDeTercero = 2; _cruce = true; } })" />
-                        Recaudo para terceros: lo recibido es del tercero fijo y se le paga después</label></div>
+                    <div class="campo-ancho"><label><input type="checkbox" checked="@_paraTerceros" @onchange="@CambiarParaTerceros" />
+                        Recaudo para terceros: lo recibido es del tercero (fijo o el elegido de la lista) y se le paga después</label></div>
                     <div class="campo-ancho"><label><input type="checkbox" checked="@_anticipo" @onchange="@(e => { _anticipo = e.Value is true; if (_anticipo) { _paraTerceros = false; _modoDeTercero = 1; _factura = false; } })" />
                         Anticipo: queda como saldo a favor del asociado en este concepto y se cruza después en la caja</label></div>
                     @if (_anticipo)
@@ -127,24 +182,20 @@
                 </div>
                 @if (_paraTerceros)
                 {
-                    <p class="hint">Recaudo para terceros: la caja propone el documento cruce del período ({código}-{aaaamm}). En la matriz de Recaudo el rol «Concepto vario»
-                        con este código va a la cuenta por pagar al tercero (p. ej. 24109505), exigiendo tercero y documento cruce. Se liquida en Recaudo → Recaudo para
-                        terceros, que crea la orden de pago en Tesorería.</p>
+                    <p class="hint">Recaudo para terceros: la cuenta es la cuenta por pagar al tercero (p. ej. 24109503 del SOAT o 24109504 de SOLIDARIA), con documento cruce por
+                        período. Se liquida en Recaudo → Recaudo para terceros, que crea la orden de pago en Tesorería.</p>
                 }
                 @if (_anticipo)
                 {
-                    <p class="hint">Anticipo: en la matriz de Recaudo el rol «Concepto vario» con este código y el rol «Medio por cobrar» con el medio elegido van a la cuenta
-                        del anticipo (p. ej. 272095001). El medio tiene que estar habilitado en los puntos de recaudo. Los saldos del sistema anterior se cargan con la
-                        plantilla «Anticipos de concepto al corte».</p>
-                    <p class="hint">Con la línea de Cartera, cuando se factura un cargo a crédito de esa línea (por ejemplo, la administración del vehículo), el anticipo se
-                        cruza solo contra la cuota, hasta lo disponible, con un recibo «Cruce de anticipo» (cree en Tipos de documento uno de esa clase). Si no se puede,
-                        llega la alerta «Anticipo por cruzar en la caja». Sin línea, el anticipo se cruza a mano en la caja.</p>
+                    <p class="hint">Anticipo: la cuenta del concepto y el rol «Medio por cobrar» del medio elegido en la matriz de Recaudo van a la cuenta del anticipo
+                        (p. ej. 272095001). El medio tiene que estar habilitado en los puntos de recaudo. Los saldos del sistema anterior se cargan con la plantilla
+                        «Anticipos de concepto al corte».</p>
                 }
-                <p class="hint">Un concepto que exige factura exige también el tercero y el documento cruce. La cuenta contable se configura en la matriz de
-                    Recaudo de Contabilidad con el rol «Concepto vario» y este código.</p>
-                @if (_editando is { AccountCode: null })
+                <p class="hint">Cambiar la cuenta cambia la matriz contable de Recaudo desde hoy (lo ya contabilizado no cambia) y pide el permiso de la matriz. El concepto
+                    se cobra en la caja con cualquier medio de pago y por banco (partidas del extracto).</p>
+                @if (_factura)
                 {
-                    <p class="aviso aviso-alerta">Este concepto todavía no tiene cuenta en la matriz de Recaudo: sin ella el recibo no se contabiliza.</p>
+                    <p class="aviso aviso-alerta">Este concepto exige la factura de Comercial como documento cruce.</p>
                 }
             </IndicadorDeCarga>
         </Content>
@@ -165,22 +216,39 @@
     private string _nombre = "";
     private int _sentido = 1;
     private decimal? _maximo, _sugerido;
-    private int _modoDeTercero = 1;
+    private int _modoDeTercero = 1, _modoDeCruce;
     private PersonSearchPicker.PersonSearchItem? _terceroFijo;
+    private bool _tercero, _factura, _aprobacion, _visible, _duplicado;
 
-    private static string ModoDeTercero(ConceptoVarioDto c) => c.ThirdPartyMode switch
-    {
-        2 => c.DefaultThirdPartyName is { } nombre ? $"Fijo: {nombre}" : "Fijo",
-        3 => "Lo elige el cajero",
-        _ => c.RequiresThirdParty ? "Quien paga (exigido)" : "Quien paga",
-    };
-    private bool _tercero, _cruce, _factura, _aprobacion, _visible, _duplicado;
+    // 2026-12-01: la cuenta del concepto y los terceros permitidos.
+    private CuentaBuscadaDto? _cuenta;
+    private string? _codigoDeCuentaInicial;
+    private bool _cuentaCambio;
+    private List<TerceroPermitidoDto> _permitidos = [];
 
     // 2026-11-23: recaudo para terceros y anticipo con su medio (los medios de la clase «otro», 99).
     private bool _paraTerceros, _anticipo;
     private Guid? _medioDelAnticipo;
     private string? _lineaQueCubre;
     private IReadOnlyList<IngenIA365ERP.Shared.Services.Core.MedioDePagoDto> _mediosOtro = [];
+
+    private static string ModoDeTercero(ConceptoVarioDto c) => c.ThirdPartyMode switch
+    {
+        2 => c.DefaultThirdPartyName is { } nombre ? $"Fijo: {nombre}" : "Fijo",
+        3 => c.AllowedThirdParties is { Count: > 0 } lista ? $"Lo elige el cajero entre {lista.Count}" : "Lo elige el cajero",
+        _ => c.RequiresThirdParty ? "Quien paga (exigido)" : "Quien paga",
+    };
+
+    private static string ModoDeCruce(int modo) => modo switch { 1 => "Obligatorio", 2 => "Por período", _ => "Opcional" };
+
+    private static string Exige(bool tercero, bool cruce, bool centro)
+    {
+        var partes = new List<string>();
+        if (tercero) partes.Add("tercero");
+        if (cruce) partes.Add("documento cruce");
+        if (centro) partes.Add("centro de costo");
+        return partes.Count == 0 ? "nada adicional" : string.Join(", ", partes);
+    }
 
     private static string SiNo(bool v) => v ? "Sí" : "No";
 
@@ -206,7 +274,7 @@
         _nombre = c?.Name ?? "";
         _sentido = c?.Direction ?? 1;
         _tercero = c?.RequiresThirdParty ?? false;
-        _cruce = c?.RequiresCrossDocument ?? false;
+        _modoDeCruce = c?.CrossDocumentMode ?? 0;
         _factura = c?.RequiresInvoice ?? false;
         _aprobacion = c?.RequiresApproval ?? false;
         _maximo = c?.MaxAmount;
@@ -219,28 +287,61 @@
         _terceroFijo = c?.DefaultThirdPartyPublicId is { } fijo
             ? new PersonSearchPicker.PersonSearchItem { PublicId = fijo, FullName = c.DefaultThirdPartyName ?? "Tercero", IdentificationNumber = string.Empty }
             : null;
+        _permitidos = c?.AllowedThirdParties?.ToList() ?? [];
+        // La cuenta propia del concepto se muestra en el buscador; la de una regla general sólo se avisa.
+        _cuenta = null;
+        _codigoDeCuentaInicial = c is { AccountRuleSpecific: true } ? c.AccountCode : null;
+        _cuentaCambio = false;
         _duplicado = false;
         _clave = new ClaveDeOperacion();
         _visible = true;
     }
 
+    private void CambiarParaTerceros(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        _paraTerceros = e.Value is true;
+        if (!_paraTerceros) return;
+        _anticipo = false;
+        if (_modoDeTercero == 1) _modoDeTercero = 2;
+        if (_modoDeCruce == 0) _modoDeCruce = 2;
+    }
+
+    private void AgregarPermitido(PersonSearchPicker.PersonSearchItem? p)
+    {
+        if (p is null || _permitidos.Any(t => t.PersonPublicId == p.PublicId)) return;
+        _permitidos.Add(new TerceroPermitidoDto(p.PublicId, p.FullName, p.IdentificationNumber, _permitidos.Count == 0));
+    }
+
+    private void Proponer(TerceroPermitidoDto elegido) =>
+        _permitidos = _permitidos.Select(t => t with { IsDefault = t.PersonPublicId == elegido.PersonPublicId }).ToList();
+
     private async Task GuardarAsync()
     {
         if (string.IsNullOrWhiteSpace(_nombre)) { await Notification.WarningAsync("Escriba el nombre."); return; }
         if (_modoDeTercero == 2 && _terceroFijo is null) { await Notification.WarningAsync("Elija el tercero fijo del concepto."); return; }
+        if (_paraTerceros && _modoDeTercero == 3 && _permitidos.Count == 0)
+        {
+            await Notification.WarningAsync("El recaudo para terceros con tercero elegido por el cajero necesita la lista de terceros permitidos.");
+            return;
+        }
         var fijo = _modoDeTercero == 2 ? _terceroFijo?.PublicId : null;
+        var permitidos = _modoDeTercero == 3 ? _permitidos.Select(t => new TerceroPermitidoRequest(t.PersonPublicId, t.IsDefault)).ToList() : [];
+        // La cuenta sólo viaja si se eligió una (así guardar sin tocarla no pide el permiso de la matriz).
+        Guid? cuenta = _cuentaCambio ? _cuenta?.PublicId : null;
         using var guardado = _guardado.Iniciar();
         Services.Inventario.ResultadoDeInventario<ConceptoVarioDto> r;
         if (_editando is null)
         {
             if (string.IsNullOrWhiteSpace(_codigo)) { await Notification.WarningAsync("Escriba el código."); return; }
-            r = await Configuracion.CrearConceptoAsync(new CrearConceptoRequest(_codigo, _nombre.Trim(), _sentido, _tercero, _cruce, _factura, _aprobacion, _maximo,
-                _modoDeTercero, fijo, _sugerido, _paraTerceros, _anticipo, _anticipo ? _medioDelAnticipo : null, _anticipo ? _lineaQueCubre : null), _clave);
+            r = await Configuracion.CrearConceptoAsync(new CrearConceptoRequest(_codigo, _nombre.Trim(), _sentido, _tercero, _modoDeCruce != 0, _factura, _aprobacion, _maximo,
+                _modoDeTercero, fijo, _sugerido, _paraTerceros, _anticipo, _anticipo ? _medioDelAnticipo : null, _anticipo ? _lineaQueCubre : null,
+                _modoDeCruce, cuenta, permitidos), _clave);
         }
         else
         {
-            r = await Configuracion.EditarConceptoAsync(_editando.PublicId, new EditarConceptoRequest(_nombre.Trim(), _tercero, _cruce, _factura, _aprobacion, _maximo,
-                _modoDeTercero, fijo, _sugerido, _paraTerceros, _anticipo, _anticipo ? _medioDelAnticipo : null, _anticipo ? _lineaQueCubre : null), _clave);
+            r = await Configuracion.EditarConceptoAsync(_editando.PublicId, new EditarConceptoRequest(_nombre.Trim(), _tercero, _modoDeCruce != 0, _factura, _aprobacion, _maximo,
+                _modoDeTercero, fijo, _sugerido, _paraTerceros, _anticipo, _anticipo ? _medioDelAnticipo : null, _anticipo ? _lineaQueCubre : null,
+                _modoDeCruce, cuenta, permitidos), _clave);
         }
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el concepto."); return; }
         _visible = false;

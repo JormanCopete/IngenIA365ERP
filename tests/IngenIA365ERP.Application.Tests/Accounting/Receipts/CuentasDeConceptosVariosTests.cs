@@ -2,6 +2,9 @@ using FluentAssertions;
 using IngenIA365ERP.Application.Accounting.Receipts;
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
+using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Enums.Accounting;
+using Microsoft.EntityFrameworkCore;
 using IngenIA365ERP.Application.Tests.Common;
 using IngenIA365ERP.Domain.Entities.Accounting.Integration;
 using MediatR;
@@ -49,5 +52,76 @@ public class CuentasDeConceptosVariosTests
     {
         (await Contabilidad.CuentasDeConceptosVariosAsync(["SOAT"], Hoy, default)).Should().BeEmpty();
         (await new ContabilidadParaRecaudo(Substitute.For<ISender>()).CuentasDeConceptosVariosAsync(["SOAT"], Hoy, default)).Should().BeEmpty();
+    }
+
+    // ------------------------------------------------------------- 2026-12-01: la cuenta del concepto desde su configuración --
+
+    private readonly ISender _sender = Substitute.For<ISender>();
+
+    private ContabilidadParaRecaudo ConSender => new(_sender, _db, new ResolutorDeLaMatriz(_db));
+
+    [Fact]
+    public async Task Dice_si_la_regla_es_la_propia_del_concepto_y_lo_que_exige_la_cuenta()
+    {
+        var soat = Cuenta("24109503", tercero: true, cruce: true);
+        var general = Cuenta("24109502", tercero: true);
+        _db.ChartOfAccounts.AddRange(soat, general);
+        _db.ReceiptsPostingRules.Add(Regla<ReceiptsPostingRule>(RolesDeRecaudo.ConceptoVario, soat, dimensiones: r => r.MiscConceptCode = "SOAT"));
+        _db.ReceiptsPostingRules.Add(Regla<ReceiptsPostingRule>(RolesDeRecaudo.ConceptoVario, general));
+        await _db.SaveChangesAsync();
+
+        var cuentas = await Contabilidad.CuentasDeConceptosVariosAsync(["SOAT", "RENDIM"], Hoy, default);
+
+        cuentas["SOAT"].Specific.Should().BeTrue();
+        cuentas["SOAT"].RequiresCrossDocument.Should().BeTrue();
+        cuentas["SOAT"].RequiresThirdParty.Should().BeTrue();
+        cuentas["SOAT"].AccountPublicId.Should().Be(soat.PublicId);
+        cuentas["RENDIM"].Specific.Should().BeFalse("lo captura la regla general");
+    }
+
+    [Fact]
+    public async Task Una_cuenta_sin_Recaudo_no_sirve_y_dice_como_habilitarla()
+    {
+        var cuenta = Cuenta("24109504", AccountingModules.Accounting | AccountingModules.Treasury);
+        _db.ChartOfAccounts.Add(cuenta);
+        await _db.SaveChangesAsync();
+
+        var r = await Contabilidad.CuentaParaConceptoAsync("SOLID", cuenta.PublicId, default);
+
+        r.Error.Code.Should().Be(ContabilidadParaRecaudo.CodigoCuentaNoElegible);
+        r.Error.Message.Should().Contain("no está habilitada para Recaudo");
+        (await Contabilidad.FijarCuentaDeConceptoVarioAsync("SOLID", cuenta.PublicId, Hoy, default)).IsFailure.Should().BeTrue();
+        await _sender.DidNotReceiveWithAnyArgs().Send(default(CreateModulePostingRuleCommand)!, default);
+    }
+
+    [Fact]
+    public async Task Sin_regla_propia_crea_la_del_concepto_por_el_comando_de_la_matriz()
+    {
+        var cuenta = Cuenta("24109504");
+        _db.ChartOfAccounts.Add(cuenta);
+        await _db.SaveChangesAsync();
+        _sender.Send(Arg.Any<CreateModulePostingRuleCommand>(), Arg.Any<CancellationToken>()).Returns(Result.Failure<ReglaDeModuloDto>(new Error("x", "y")));
+
+        await ConSender.FijarCuentaDeConceptoVarioAsync("SOLID", cuenta.PublicId, Hoy, default);
+
+        await _sender.Received(1).Send(Arg.Is<CreateModulePostingRuleCommand>(c => c.Module == "REC" && c.Role == RolesDeRecaudo.ConceptoVario
+            && c.Dimensions!.MiscConceptCode == "SOLID" && c.AccountPublicId == cuenta.PublicId && c.ValidFrom == Hoy && c.FactType == null), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Si_ya_va_a_esa_cuenta_no_hace_nada_y_la_del_mismo_dia_sin_movimientos_se_corrige_en_su_sitio()
+    {
+        var antes = Cuenta("24109503");
+        var ahora = Cuenta("24109504");
+        _db.ChartOfAccounts.AddRange(antes, ahora);
+        var regla = Regla<ReceiptsPostingRule>(RolesDeRecaudo.ConceptoVario, antes, desde: Hoy, dimensiones: r => r.MiscConceptCode = "SOLID");
+        _db.ReceiptsPostingRules.Add(regla);
+        await _db.SaveChangesAsync();
+
+        (await ConSender.FijarCuentaDeConceptoVarioAsync("SOLID", antes.PublicId, Hoy, default)).IsSuccess.Should().BeTrue();
+        (await ConSender.FijarCuentaDeConceptoVarioAsync("SOLID", ahora.PublicId, Hoy, default)).IsSuccess.Should().BeTrue();
+
+        (await _db.ReceiptsPostingRules.AsNoTracking().SingleAsync()).AccountId.Should().Be(ahora.Id, "corregida en su sitio, sin versión de un día");
+        await _sender.DidNotReceiveWithAnyArgs().Send(default(CreateModulePostingRuleCommand)!, default);
     }
 }

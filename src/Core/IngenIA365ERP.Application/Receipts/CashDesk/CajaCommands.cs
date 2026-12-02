@@ -80,9 +80,11 @@ public sealed class GetPayablesQueryHandler(
             .ToListAsync(ct);
         // 2026-11-16 (pedido del dueño): cómo funciona el tercero de cada concepto, con su tercero fijo y su valor sugerido.
         var fijos = await TercerosDeConceptos.FijosAsync(db, activos, ct);
+        // 2026-12-01 (pedido del dueño): el modo del documento cruce y los terceros entre los que elige el cajero.
+        var permitidos = await TercerosDeConceptos.PermitidosAsync(db, activos.Select(c => c.Id).ToList(), ct);
         var conceptos = activos.Select(c => new ConceptoVarioPagableDto(c.PublicId, c.Code, c.Name, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresInvoice,
                 c.MaxAmount, c.ThirdPartyMode, fijos.GetValueOrDefault(c.Id)?.PublicId, fijos.GetValueOrDefault(c.Id)?.Nombre, c.SuggestedAmount,
-                c.CollectedForThirdParty, c.IsAdvance))
+                c.CollectedForThirdParty, c.IsAdvance, c.CrossDocumentMode, permitidos.GetValueOrDefault(c.Id) ?? []))
             .ToList();
         var politica = await PoliticaDeCaja.LeerAsync(parametros, hoy, ct);
 
@@ -361,14 +363,21 @@ public sealed class UpdateCashOperationItemsCommandHandler(
                 default:
                 {
                     var concepto = await db.MiscConcepts.AsNoTracking().FirstOrDefaultAsync(c => c.PublicId == pedido.MiscConceptPublicId, ct);
-                    var error = ReglasDeConcepto.Validar(concepto, pedido, operacion.BeneficiaryPersonId is not null || pedido.BeneficiaryPersonPublicId is not null
+                    // 2026-12-01 (pedido del dueño): el documento cruce del período lo pone el servidor con la fecha valor si el ítem no trae otro.
+                    var cruce = concepto is { CrossDocumentMode: MiscConceptCrossDocumentMode.ByPeriod } && string.IsNullOrWhiteSpace(pedido.CrossDocument)
+                        ? concepto.CruceDelPeriodo(operacion.ValueDate) : pedido.CrossDocument;
+                    var error = ReglasDeConcepto.Validar(concepto, pedido with { CrossDocument = cruce }, operacion.BeneficiaryPersonId is not null || pedido.BeneficiaryPersonPublicId is not null
                         || concepto?.ThirdPartyMode == MiscConceptThirdPartyMode.FixedThirdParty);
+                    // 2026-12-01: y lo que exige la cuenta a la que va (el documento cruce que la cuenta pide y el concepto no) se pide aquí, no en la bandeja.
+                    if (error is null && contabilidad is not null && string.IsNullOrWhiteSpace(cruce)
+                        && (await contabilidad.CuentasDeConceptosVariosAsync([concepto!.Code], operacion.ValueDate, ct)).GetValueOrDefault(concepto.Code) is { RequiresCrossDocument: true })
+                        error = ErroresDeRecaudo.CruceRequerido(concepto.Code);
                     if (error is not null) { rechazos.Add(new { itemId = id, code = error.Code, message = error.Message }); continue; }
                     // 2026-11-16 (pedido del dueño): el tercero según cómo funciona el concepto —quien paga, el tercero fijo (se fuerza) o el que elige el cajero—.
                     var tercero = await TercerosDeConceptos.BeneficiarioAsync(db, concepto!, pedido.BeneficiaryPersonPublicId, titular, ct);
                     if (tercero.IsFailure) { rechazos.Add(new { itemId = id, code = tercero.Error.Code, message = tercero.Error.Message }); continue; }
                     items.Add(new ItemDeCajaDto(id, pedido.Target, pedido.Amount, null, concepto!.Code, tercero.Value, null, null, null, null, null, false,
-                        pedido.MiscConceptPublicId, pedido.CrossDocument?.Trim(), pedido.InvoicePublicId, null, pedido.Amount, 0m, false, false, [], []));
+                        pedido.MiscConceptPublicId, cruce?.Trim(), pedido.InvoicePublicId, null, pedido.Amount, 0m, false, false, [], []));
                     break;
                 }
             }

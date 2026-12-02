@@ -17,7 +17,8 @@ namespace IngenIA365ERP.Shared.Services.Recaudo;
 /// </summary>
 public sealed record ConceptoVarioPagableDto(Guid MiscConceptPublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument,
     bool RequiresInvoice, decimal? MaxAmount, int ThirdPartyMode = 1, Guid? DefaultThirdPartyPublicId = null, string? DefaultThirdPartyName = null,
-    decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false);
+    decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false, int CrossDocumentMode = 0,
+    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null);
 
 /// <summary>2026-11-23: un anticipo de concepto disponible de la persona, con el medio con que la caja lo cruza.</summary>
 public sealed record AnticipoDisponibleDto(Guid MiscConceptPublicId, string ConceptCode, string ConceptName, decimal Balance, Guid? MeansPublicId, string? MeansCode,
