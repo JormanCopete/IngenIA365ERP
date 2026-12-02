@@ -67008,6 +67008,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("DeliveryMovementId")
+                        .HasColumnType("int");
+
                     b.Property<int>("DocumentTypeId")
                         .HasColumnType("int");
 
@@ -67076,6 +67079,11 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
 
                     b.HasIndex("CounterpartSessionId")
                         .HasDatabaseName("IX_RCD_CashMovements_CounterpartSessionId");
+
+                    b.HasIndex("DeliveryMovementId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_CashMovements_DeliveryMovementId")
+                        .HasFilter("[IsDeleted] = 0 AND [DeliveryMovementId] IS NOT NULL");
 
                     b.HasIndex("FromMeansId");
 
@@ -86764,6 +86772,11 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSession", null)
                         .WithMany()
                         .HasForeignKey("CounterpartSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashMovement", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryMovementId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Configuration.ReceiptDocumentType", null)
