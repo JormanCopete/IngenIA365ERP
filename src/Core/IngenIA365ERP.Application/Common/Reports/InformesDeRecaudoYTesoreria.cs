@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Common.Models;
+﻿using IngenIA365ERP.Application.Common.Models;
 
 namespace IngenIA365ERP.Application.Common.Reports;
 
@@ -36,6 +36,11 @@ public sealed class FiltrosDeInformeDeRecaudoYTesoreria
     public Guid? CashBox { get; set; }
     public Guid? Account { get; set; }
     public string? GroupBy { get; set; }
+
+    /// <summary>2026-12-02 (pedido del dueño): el propio de <c>cash-box-movement</c>; <c>true</c> abre, una por una, las ventas del punto de venta de la caja
+    /// única. Por defecto no.</summary>
+    public bool? PosDetail { get; set; }
+
     public string? Format { get; set; }
 
     public DateOnly Desde(DateOnly hoy) => From ?? new DateOnly(hoy.Year, hoy.Month, 1);
@@ -74,6 +79,7 @@ public sealed class FiltrosDeInformeDeRecaudoYTesoreria
         G("cashBox", CashBox);
         G("account", Account);
         if (!string.IsNullOrWhiteSpace(GroupBy)) d["groupBy"] = GroupBy.Trim();
+        if (PosDetail == true) d["posDetail"] = "true";
         return d;
     }
 }
