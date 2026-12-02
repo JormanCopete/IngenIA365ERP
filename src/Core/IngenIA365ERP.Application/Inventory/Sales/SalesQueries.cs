@@ -56,7 +56,9 @@ public sealed record SalesDocumentSummaryDto(
     int UseCount = 0,
     string? InvoicingState = null,
     string? CreatedByName = null,
-    string? AnnulledByNote = null);
+    string? AnnulledByNote = null,
+    bool DianPrintable = false,
+    DateTime? ConfirmedAt = null);
 
 /// <summary>
 /// 2026-11-12: un documento que nació de éste por el ciclo comercial —la venta o el pedido en que se cargó una cotización (<c>FromOrder</c>)—,
@@ -269,7 +271,10 @@ public sealed record ListSalesDocumentsQuery(
     string? CreatedBy = null,
     Guid? PaymentMeans = null,
     decimal? MinTotal = null,
-    decimal? MaxTotal = null) : IRequest<Result<PagedResult<SalesDocumentSummaryDto>>>;
+    decimal? MaxTotal = null,
+    IReadOnlyList<DocumentClass>? Classes = null,
+    bool? Mine = null,
+    Guid? Document = null) : IRequest<Result<PagedResult<SalesDocumentSummaryDto>>>;
 
 /// <summary>
 /// 2026-11-12: <see cref="ListSalesDocumentsQuery.Validity"/> filtra las cotizaciones confirmadas vigentes o vencidas a hoy
@@ -277,7 +282,14 @@ public sealed record ListSalesDocumentsQuery(
 /// remisiones confirmadas por su estado de facturación (<see cref="EstadoDeFacturacion"/>, calculado de los vínculos). Cada fila dice además
 /// la vigencia, cuántas veces se usó (ventas y pedidos que nacieron de ella, sin los descartados) y el estado de facturación de una remisión.
 /// </summary>
-public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAlcanceDeInventario alcanceDeLaPeticion, IDateTimeService? reloj = null)
+/// <remarks>
+/// 2026-12-01 (pedido del dueño, «Ventas para reimprimir» del POS): <see cref="ListSalesDocumentsQuery.Classes"/> filtra por varias clases a la vez
+/// (<see cref="ListSalesDocumentsQuery.Document"/>: uno solo, la última venta de la caja) y <see cref="ListSalesDocumentsQuery.Mine"/> por quien hizo el documento —el usuario de la petición, por su <c>SEC_Users.Id</c>, no por el
+/// nombre—; cada fila dice si su representación DIAN ya se puede imprimir (<see cref="SalesDocumentSummaryDto.DianPrintable"/>: validada y
+/// con la representación gráfica guardada) y cuándo se confirmó.
+/// </remarks>
+public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAlcanceDeInventario alcanceDeLaPeticion, IDateTimeService? reloj = null,
+    IActorActual? actorActual = null)
     : IRequestHandler<ListSalesDocumentsQuery, Result<PagedResult<SalesDocumentSummaryDto>>>
 {
     public async Task<Result<PagedResult<SalesDocumentSummaryDto>>> Handle(ListSalesDocumentsQuery request, CancellationToken ct)
@@ -289,6 +301,18 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
             .DocumentosVisibles(alcance, db.DocumentLinks.AsNoTracking(), db.InventoryDocuments.AsNoTracking());
 
         if (request.Class is { } clase) consulta = consulta.Where(d => d.Class == clase);
+        if (request.Document is { } unico) consulta = consulta.Where(d => d.PublicId == unico);
+        if (request.Classes is { Count: > 0 } clases)
+        {
+            var lista = clases.Distinct().ToList();
+            consulta = consulta.Where(d => lista.Contains(d.Class));
+        }
+        if (request.Mine == true)
+        {
+            var actor = actorActual is null ? null : await actorActual.ObtenerAsync(ct);
+            if (actor?.UserId is int yo) consulta = consulta.Where(d => d.CreatedByUserId == yo);
+            else consulta = consulta.Where(_ => false);
+        }
         if (request.DocumentType is { } tipo) consulta = consulta.Where(d => d.DocumentType!.PublicId == tipo);
         if (request.Status is { } estado) consulta = consulta.Where(d => d.Status == estado);
         if (request.From is { } desde) consulta = consulta.Where(d => d.OperationDate >= desde);
@@ -388,8 +412,16 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
         var publicos = filas.Select(d => d.PublicId).ToList();
         var estados = await db.ElectronicDocuments.AsNoTracking()
             .Where(e => e.SourceModule == FuenteDeEmisionDeInventario.Modulo && publicos.Contains(e.SourceDocumentPublicId))
-            .Select(e => new { e.SourceDocumentPublicId, e.Status }).ToListAsync(ct);
+            .Select(e => new
+            {
+                e.SourceDocumentPublicId,
+                e.Status,
+                ConRepresentacion = db.ElectronicDocumentVersions.Where(v => v.ElectronicDocumentId == e.Id)
+                    .OrderByDescending(v => v.VersionNumber).Select(v => v.GraphicPdfAttachmentPublicId).FirstOrDefault() != null,
+            }).ToListAsync(ct);
         var estadoDe = estados.GroupBy(e => e.SourceDocumentPublicId).ToDictionary(g => g.Key, g => g.First().Status.ToString());
+        var imprimibleDian = estados.Where(e => e.ConRepresentacion && RepresentacionDianDisponible.Validado(e.Status))
+            .Select(e => e.SourceDocumentPublicId).ToHashSet();
 
         // 2026-11-12: cuántas veces se usó cada cotización (ventas y pedidos vivos que nacieron de ella) y el estado de facturación de las remisiones.
         var cotizaciones = filas.Where(d => d.Class == DocumentClass.SalesQuote).Select(d => d.Id).ToList();
@@ -434,7 +466,7 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
             pagos[d.Id].Any(x => x.PendingValidation),
             d.CounterpartyPersonId is int cp && personas.TryGetValue(cp, out var persona) ? persona.PublicId : null,
             d.ValidUntil, usos.GetValueOrDefault(d.Id), facturacion.GetValueOrDefault(d.Id), creadores.GetValueOrDefault(d.CreatedByUserId),
-            anuladaCon.GetValueOrDefault(d.Id))).ToList();
+            anuladaCon.GetValueOrDefault(d.Id), imprimibleDian.Contains(d.PublicId), d.ConfirmedAt)).ToList();
         return Result.Success(new PagedResult<SalesDocumentSummaryDto>(items, pagina, tamano, total));
     }
 

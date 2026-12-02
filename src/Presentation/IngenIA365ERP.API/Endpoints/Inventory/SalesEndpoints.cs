@@ -263,10 +263,10 @@ public class SalesEndpoints : ICarterModule
                 DocumentClass? @class, Guid? documentType, DocumentStatus? status, DateOnly? from, DateOnly? to, Guid? pointOfSale, Guid? cashRegister,
                 Guid? cashSession, Guid? person, Guid? salesperson, long? number, string? electronicStatus, bool? pendingDelivery,
                 bool? pendingValidation, int? page, int? pageSize, string? validity, string? invoicing, string? customer, string? createdBy,
-                Guid? paymentMeans, decimal? minTotal, decimal? maxTotal, ISender sender, CancellationToken ct) =>
+                Guid? paymentMeans, decimal? minTotal, decimal? maxTotal, DocumentClass[]? classes, bool? mine, Guid? document, ISender sender, CancellationToken ct) =>
                 await sender.Send(new ListSalesDocumentsQuery(@class, documentType, status, from, to, pointOfSale, cashRegister, cashSession, person,
                     salesperson, number, electronicStatus, pendingDelivery, pendingValidation, page ?? 1, pageSize ?? 20, validity, invoicing, customer, createdBy,
-                    paymentMeans, minTotal, maxTotal), ct))
+                    paymentMeans, minTotal, maxTotal, classes, mine, document), ct))
             .WithName("Inventory_Sales_Documents_List")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission(Ver);
@@ -438,8 +438,12 @@ public class SalesEndpoints : ICarterModule
             ? Results.File(pdf, "application/pdf", entrega.Value.FileName ?? $"venta-{entrega.Value.DocumentPublicId:N}.pdf")
             : entrega;
 
-    /// <summary><c>POST …/deliver</c> y <c>/reprint</c>: formato (tirilla o carta), si se manda por correo y a cuál.</summary>
-    public sealed record EntregaRequest(CashRegisterPrintFormat? Format, bool? SendEmail, string? Email, string? Reason);
+    /// <summary>
+    /// <c>POST …/deliver</c> y <c>/reprint</c>: formato (tirilla o carta), si se manda por correo y a cuál. Sólo en <c>/reprint</c> (2026-12-01, POS):
+    /// <c>DianRepresentation</c> pide la representación gráfica guardada al validarse y <c>InlinePdf</c> la carta como archivo, no como enlace.
+    /// </summary>
+    public sealed record EntregaRequest(CashRegisterPrintFormat? Format, bool? SendEmail, string? Email, string? Reason, bool? DianRepresentation = null,
+        bool? InlinePdf = null);
 
     /// <summary><c>POST …/invoice-instead</c> (§18.3.1): a nombre de quién va la factura, el motivo y lo que la persona vio a pagar. (nuevo)</summary>
     public sealed record FacturaEnLugarRequest(Guid BuyerPersonPublicId, string? Reason, decimal ExpectedAmountDue);
