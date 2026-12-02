@@ -57,10 +57,11 @@ public sealed class InterpreteDeCorreccionDeLaCarga : IInterpreteDeOperacion
     }
 
     /// <summary>
-    /// El plan migrado con la primera cuota pendiente al corte venciendo en <paramref name="primerVencimiento"/> y cada una de las siguientes un período
-    /// después (mensual: el mismo día de los meses siguientes); las vencidas al corte no cambian. La primera pendiente conserva su inicio si es anterior al
-    /// vencimiento nuevo. Lanza <see cref="CodigoInvalido"/> si la fecha no es posterior al corte, si no hay cuotas pendientes o si varias pendientes no son
-    /// mensuales.
+    /// El plan migrado con su primera cuota venciendo en <paramref name="primerVencimiento"/> y cada una de las siguientes un período después (mensual: el
+    /// mismo día de los meses siguientes). Todas las cuotas del plan migrado estaban pendientes al corte —la carga sólo trae lo que se debe—, también la que
+    /// se cargó con un vencimiento anterior al corte (2026-12-02, COOFLOPAL: ventas con el primer descuento corrido que quedaron vencidas sin estarlo): por eso
+    /// se corren todas desde la primera. La primera conserva su inicio si es anterior al vencimiento nuevo. Lanza <see cref="CodigoInvalido"/> si la fecha no
+    /// es posterior al corte, si el plan no tiene cuotas o si varias cuotas no son mensuales.
     /// </summary>
     public static PlanDePagos Correr(PlanDePagos plan, DateOnly primerVencimiento, CondicionesDeCredito condiciones, AmortizationSystem sistema,
         decimal? tasaMensual)
@@ -71,10 +72,10 @@ public sealed class InterpreteDeCorreccionDeLaCarga : IInterpreteDeOperacion
         if (primerVencimiento <= corte)
             throw new ReglaDeCarteraException(ProblemaDeCartera.Con(CodigoInvalido,
                 $"El primer vencimiento corregido tiene que ser posterior al corte ({corte:yyyy-MM-dd}).", "firstDueDate", primerVencimiento));
-        var pendientes = plan.Cuotas.Where(q => q.Vencimiento > corte).Select(q => q.Numero).ToList();
+        var pendientes = plan.Cuotas.Select(q => q.Numero).ToList();
         if (pendientes.Count == 0)
             throw new ReglaDeCarteraException(ProblemaDeCartera.Con(CodigoInvalido,
-                "El crédito no tiene cuotas que venzan después del corte: no hay primer vencimiento que corregir.", "firstDueDate", primerVencimiento));
+                "El crédito no tiene cuotas en su plan: no hay primer vencimiento que corregir.", "firstDueDate", primerVencimiento));
         if (pendientes.Count > 1 && condiciones.Periodicidad != RepaymentPeriodicity.Monthly)
             throw new ReglaDeCarteraException(ProblemaDeCartera.Con(CodigoInvalido,
                 "El primer vencimiento sólo se corrige en un crédito mensual cuando tiene varias cuotas pendientes.", "firstDueDate", primerVencimiento));
