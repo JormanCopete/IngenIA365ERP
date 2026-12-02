@@ -108,7 +108,15 @@ En el arqueo, en Recaudo y en el punto de venta, aparecen dos cuadros informativ
 entregado a la caja principal o a otra caja, lo recibido, lo llevado a la caja fuerte o sacado de ella; lo esperado ya los cuenta) y
 **Ventas a crédito (no se cuentan)**, por medio: lo vendido a crédito no entra a la caja, queda por cobrar en Cartera.
 
-Las cajas del punto de venta que no están en caja única todavía no entregan a la caja principal de Recaudo (va aparte).
+**Las cajas del punto de venta que no están en la caja única** entregan a la caja principal con `Caja.PuntoDeVentaEntregaALaCajaPrincipal`
+(`No` de fábrica; rige desde el día en que su vigencia queda en `Sí`). El cajero del punto de venta cierra como siempre, con «Va a la caja
+fuerte o a la caja principal», y el retiro le aparece a la caja principal en Mi caja como «La caja del punto de venta … retiró X: Recibir».
+
+- La cajera principal lo cuenta y lo confirma, y entra a su caja por lo contado. Lo que no reciba un día le sigue apareciendo al siguiente.
+- La contabilidad lleva lo retirado del puente del punto de venta a la caja.
+- Si cuenta menos, la diferencia va a la cuenta por cobrar del cajero del punto de venta (con `Caja.FaltanteDelArqueoSencillo = Cajero`) o
+  al gasto. Si cuenta más, va a sobrantes.
+- No se devuelve, porque la sesión del punto de venta ya cerró. Quien retiró no lo confirma.
 
 ## El parámetro `Caja.ArqueoEstricto`
 

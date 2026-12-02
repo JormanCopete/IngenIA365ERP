@@ -1,0 +1,107 @@
+using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Inventory.Cash;
+using IngenIA365ERP.Application.Receipts.Accounting;
+using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Domain.Entities.Receipts.Sessions;
+using IngenIA365ERP.Domain.Enums.Receipts;
+using IngenIA365ERP.Domain.Receipts.Parameters;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+
+namespace IngenIA365ERP.Application.Receipts.Sessions;
+
+// 2026-12-01 (pedido del dueño), Caja.PuntoDeVentaEntregaALaCajaPrincipal: en una oficina con caja principal, el efectivo que una caja del punto de venta
+// que no está en la caja única retira a la caja fuerte (al cerrar o a mano) lo recibe y lo cuenta la caja principal. Aparece en sus entregas por recibir
+// desde el inicio de la vigencia del parámetro en «Sí» hasta el día de su sesión (lo que no recibió un día lo recibe el siguiente); al recibirlo entra a
+// su caja por lo contado (FromPointOfSaleDelivery) y la contabilidad lleva lo retirado del puente del punto de venta a la caja, con la diferencia al
+// cajero del punto de venta o al gasto (Caja.FaltanteDelArqueoSencillo) o a sobrantes. El retiro del punto de venta no cambia: su sesión ya cerró con su
+// arqueo. No se devuelve: el dinero ya salió de la caja del punto de venta. (nuevo)
+public static class EntregasDelPuntoDeVenta
+{
+    /// <summary>La oficina y el rango de fechas de los retiros que esta sesión recibe, o nulo si no es la caja principal o el parámetro no rige.</summary>
+    public static async Task<(int Oficina, DateOnly Desde, DateOnly Hasta)?> AlcanceAsync(IApplicationDbContext db, ParametrosDeCaja parametros,
+        CashSession sesion, CancellationToken ct)
+    {
+        var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+        var boveda = await db.Vaults.AsNoTracking().FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
+        if (boveda is not { Mode: VaultMode.MainCashBox } || boveda.MainCashBoxId != sesion.CashBoxId) return null;
+        var dia = await DestinosDelEfectivo.DiaAsync(db, sesion, ct);
+        return await parametros.EnSiDesdeAsync(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEntregaALaCajaPrincipal, dia, ct) is { } desde
+            ? (oficina, desde, dia)
+            : null;
+    }
+
+    /// <summary>Los retiros del punto de venta que la caja principal todavía no recibió.</summary>
+    public static async Task<IReadOnlyList<RetiroDelPuntoDeVentaDto>> PendientesAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros,
+        CashSession sesion, Guid? uno, CancellationToken ct)
+    {
+        if (await AlcanceAsync(db, parametros, sesion, ct) is not { } alcance) return [];
+        var retiros = await sender.Send(new ListPosWithdrawalsToSafeQuery(alcance.Oficina, alcance.Desde, alcance.Hasta, uno), ct);
+        if (retiros.IsFailure || retiros.Value.Count == 0) return [];
+        var ids = retiros.Value.Select(r => (Guid?)r.DocumentPublicId).ToList();
+        var recibidos = await db.CashMovements.AsNoTracking().Where(m => ids.Contains(m.PosMovementDocumentPublicId))
+            .Select(m => m.PosMovementDocumentPublicId).ToListAsync(ct);
+        return retiros.Value.Where(r => !recibidos.Contains(r.DocumentPublicId)).ToList();
+    }
+
+    public static string Rotulo(RetiroDelPuntoDeVentaDto r) => $"{r.CashRegisterCode} · {r.PointOfSaleName} · {r.CashierName}";
+
+    public static EntregaPorRecibirDto Dto(RetiroDelPuntoDeVentaDto r) =>
+        new(r.DocumentPublicId, r.Number, true, Rotulo(r), r.Amount, [], r.ClosingWithdrawal ? "Retiro de cierre del punto de venta" : "Retiro a la caja fuerte",
+            r.ConfirmedAt, FromPointOfSale: true);
+
+    /// <summary>La recepción, contada, de un retiro del punto de venta en la sesión de la caja principal.</summary>
+    internal static async Task<Result<CashMovementDto>> RecibirAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros,
+        ICerrojoDeRecaudo cerrojo, NumeradorDeRecaudo numerador, SegregacionDeRecaudo segregacion, EmisionDeRecaudo emision, IDateTimeService reloj,
+        CashSession sesion, Guid retiroPublicId, IReadOnlyList<DenominacionContadaDto> contadas, string? motivo, int usuario, CancellationToken ct)
+    {
+        var retiro = (await PendientesAsync(db, sender, parametros, sesion, retiroPublicId, ct)).FirstOrDefault();
+        if (retiro is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La entrega a esta caja"));
+        if (await segregacion.MismaPersonaAsync(usuario, retiro.CashierUserId, ct))
+            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La entrega la confirma quien la recibe, no quien la entregó."));
+        if (ValoresSelladosDeLaSesion.De(sesion).CashMeansId is not { } efectivo)
+            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe no tiene efectivo sellado."));
+        var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, contadas, ct);
+        if (denominaciones.IsFailure) return Result.Failure<CashMovementDto>(denominaciones.Error);
+        var valor = denominaciones.Value.Sum(d => d.Valor);
+        if (valor <= 0m) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Cuente lo que recibe."));
+        if (valor != retiro.Amount && string.IsNullOrWhiteSpace(motivo))
+            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
+                $"Contó {valor:N0} y el punto de venta retiró {retiro.Amount:N0}: escriba el motivo de la diferencia."));
+
+        await cerrojo.TomarSetupAsync(ct: ct);
+        await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
+        await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
+        if (await db.CashMovements.AnyAsync(m => m.PosMovementDocumentPublicId == retiro.DocumentPublicId, ct))
+            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Ese retiro del punto de venta ya se recibió."));
+
+        var hoy = reloj.HoyLocal;
+        var (_, punto) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+        var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);
+        var texto = $"Recibido de {Rotulo(retiro)} ({retiro.Number})" + (string.IsNullOrWhiteSpace(motivo) ? string.Empty : $": {motivo.Trim()}");
+        var movimiento = new CashMovement
+        {
+            DocumentTypeId = tipo.Id,
+            Kind = CashMovementKindR.FromPointOfSaleDelivery,
+            CashSessionId = sesion.Id,
+            PosMovementDocumentPublicId = retiro.DocumentPublicId,
+            FromMeansId = efectivo,
+            Amount = valor,
+            Reason = texto.Length > 500 ? texto[..500] : texto,
+            MovedAt = reloj.UtcNow,
+            RegisteredByUserId = usuario,
+        };
+        await numerador.NumerarAsync(movimiento, tipo.Code, prefijo, ct);
+        db.CashMovements.Add(movimiento);
+        await db.SaveChangesAsync(ct);
+        foreach (var (d, cantidad, monto) in denominaciones.Value)
+            db.CashMovementDenominations.Add(new CashMovementDenomination { CashMovementId = movimiento.Id, CashDenominationId = d.Id, Quantity = cantidad, Amount = monto });
+        await emision.RecepcionDelPuntoDeVentaAsync(movimiento, sesion, retiro.Amount, retiro.CashierUserId,
+            await FaltanteDelArqueoSencillo.AlCajeroAsync(parametros, hoy, ct), hoy, tipo.Code, ct);
+        await db.SaveChangesAsync(ct);
+        await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
+        await db.SaveChangesAsync(ct);
+        return Result.Success(await MovimientosDeCaja.DtoAsync(db, movimiento, ct));
+    }
+}
