@@ -61,6 +61,10 @@ public class CajaPrincipalYCajaFuerteTests
         var r = await MoverAsync(cajera, CashMovementKindR.TransferBetweenBoxes, destinos.MainCashBox.SessionPublicId);
 
         r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        r.Value.Kind.Should().Be(CashMovementKindR.DeliveryToBox, "por defecto la recibe quien la cuenta");
+        _c.E.Como(_c.E.OtroCajero);
+        (await _c.Recibir().Handle(new ReceiveCashDeliveryCommand(principal.PublicId, r.Value.PublicId, CajaDePrueba.Billetes((_c.B50, 2))), default))
+            .IsSuccess.Should().BeTrue();
         (await EfectivoAsync(cajera)).Should().Be(400_000);
         (await EfectivoAsync(principal)).Should().Be(600_000);
         var propios = await MovimientosAsync(cajera);

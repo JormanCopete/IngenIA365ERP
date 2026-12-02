@@ -157,8 +157,13 @@ public static class DestinosDelEfectivo
     {
         var movimientos = await db.CashMovements.AsNoTracking()
             .Where(m => (m.CashSessionId == sesion.Id && m.Kind != CashMovementKindR.Opening && m.Kind != CashMovementKindR.MeansReclassification)
-                        || (m.CounterpartSessionId == sesion.Id && m.Kind == CashMovementKindR.TransferBetweenBoxes))
+                        || (m.CounterpartSessionId == sesion.Id
+                            && (m.Kind == CashMovementKindR.TransferBetweenBoxes || m.Kind == CashMovementKindR.DeliveryReceived)))
             .OrderBy(m => m.MovedAt).ThenBy(m => m.Id).ToListAsync(ct);
+        // 2026-12-01, Caja.EntregaConConfirmacion: las entregas de esta sesión y lo que la otra caja contó de cada una.
+        var entregasIds = movimientos.Where(m => m.Kind == CashMovementKindR.DeliveryReceived && m.DeliveryMovementId != null)
+            .Select(m => m.DeliveryMovementId!.Value).ToList();
+        var entregado = await db.CashMovements.AsNoTracking().Where(m => entregasIds.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.Amount, ct);
         var otras = movimientos.Select(m => m.CashSessionId == sesion.Id ? m.CounterpartSessionId : m.CashSessionId).OfType<int>().Distinct().ToList();
         var cajas = await (from s in db.ReceiptsCashSessions.AsNoTracking()
                            join c in db.CashBoxes.AsNoTracking() on s.CashBoxId equals c.Id
@@ -173,23 +178,38 @@ public static class DestinosDelEfectivo
         var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(p => medioIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.Name, ct);
         bool EsPrincipal(int? s) => s is { } x && cajaDeSesion.TryGetValue(x, out var caja) && principales.Contains(caja);
 
+        var recibidas = movimientos.Where(m => m.Kind == CashMovementKindR.DeliveryReceived).Select(m => m.DeliveryMovementId).OfType<int>().ToHashSet();
+        string Hacia(int? otra) => EsPrincipal(otra) ? "la caja principal" : "otra caja";
+
         return movimientos.Select(m =>
         {
             var propio = m.CashSessionId == sesion.Id;
             var otra = propio ? m.CounterpartSessionId : m.CashSessionId;
+            if (m.Kind == CashMovementKindR.DeliveryReceived && !propio)
+            {
+                // La recepción de una entrega de esta sesión: sólo cuenta la diferencia, que vuelve aquí.
+                var dado = m.DeliveryMovementId is { } e ? entregado.GetValueOrDefault(e) : 0m;
+                if (m.Amount == dado) return (MovimientoDeEfectivoDto?)null;
+                return new MovimientoDeEfectivoDto(m.PublicId, m.Number, m.Kind,
+                    m.Amount == 0m ? $"Entrega devuelta por {Hacia(otra)}" : $"Diferencia en la entrega ({Hacia(otra)} contó {m.Amount:N0})",
+                    dado - m.Amount, otra is { } o1 ? rotulos.GetValueOrDefault(o1) : null, m.Reason, m.MovedAt);
+            }
             var (texto, signo) = m.Kind switch
             {
+                CashMovementKindR.DeliveryToBox => ($"Entregado a {Hacia(otra)}{(recibidas.Contains(m.Id) ? string.Empty : " (por recibir)")}", -1m),
+                CashMovementKindR.DeliveryReceived when m.Amount == 0m => ($"Entrega de {Hacia(otra)} devuelta", 1m),
+                CashMovementKindR.DeliveryReceived => ($"Recibido de {Hacia(otra)}", 1m),
                 CashMovementKindR.TransferBetweenBoxes when propio => (EsPrincipal(otra) ? "Entregado a la caja principal" : "Pasado a otra caja", -1m),
                 CashMovementKindR.TransferBetweenBoxes => (EsPrincipal(otra) ? "Recibido de la caja principal" : "Recibido de otra caja", 1m),
                 CashMovementKindR.WithdrawToVault => ("Llevado a la caja fuerte", -1m),
                 CashMovementKindR.SupplyFromVault => ("Sacado de la caja fuerte", 1m),
                 CashMovementKindR.FromPointOfSale => ($"Del punto de venta ({(m.FromMeansId is { } f ? medios.GetValueOrDefault(f) : null) ?? "efectivo"})", 1m),
-                CashMovementKindR.Custody => ("En custodia", -1m),
-                CashMovementKindR.CustodyRelease => ("Devuelto de custodia", 1m),
+                CashMovementKindR.Custody => ("Recibido en custodia", 1m),
+                CashMovementKindR.CustodyRelease => ("Entregado de custodia", -1m),
                 _ => (m.Kind.ToString(), 1m),
             };
             return new MovimientoDeEfectivoDto(m.PublicId, m.Number, m.Kind, texto, signo * m.Amount,
                 otra is { } o ? rotulos.GetValueOrDefault(o) : null, m.Reason, m.MovedAt);
-        }).ToList();
+        }).OfType<MovimientoDeEfectivoDto>().ToList();
     }
 }

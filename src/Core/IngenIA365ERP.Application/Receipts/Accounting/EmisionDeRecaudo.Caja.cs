@@ -43,6 +43,12 @@ public sealed partial class EmisionDeRecaudo
                 Linea(RolesDeRecaudo.Boveda, RolesDeRecaudo.Debito, movimiento.Amount, await DimensionesDeOficinaAsync(boveda!.BranchId, ct)),
                 Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, movimiento.Amount, caja),
             ],
+            // 2026-12-01: la recepción de una entrega emite como el traslado, desde la caja que recibe (sesion) y por lo que contó.
+            CashMovementKindR.DeliveryReceived =>
+            [
+                Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, caja),
+                Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, movimiento.Amount, await DimensionesDeCajaAsync(contraparte!.CashBoxId, movimiento.FromMeansId, ct)),
+            ],
             CashMovementKindR.TransferBetweenBoxes =>
             [
                 Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, await DimensionesDeCajaAsync(contraparte!.CashBoxId, movimiento.FromMeansId, ct)),

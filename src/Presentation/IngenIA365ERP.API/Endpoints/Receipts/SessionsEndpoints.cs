@@ -83,6 +83,16 @@ public class SessionsEndpoints : ICarterModule
             .WithName("Receipts_Sessions_CashDestinations").RequirePermission(Mover);
         g.MapGet("/{id:guid}/cash-moves", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListSessionCashMovesQuery(id), ct))
             .WithName("Receipts_Sessions_CashMoves").RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver));
+        // 2026-12-01, Caja.EntregaConConfirmacion: las entregas entre cajas que espera recibir o que entregó, y su recepción o devolución.
+        g.MapGet("/{id:guid}/pending-deliveries", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListPendingDeliveriesQuery(id), ct))
+            .WithName("Receipts_Sessions_PendingDeliveries").RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver));
+        g.MapPost("/{id:guid}/deliveries/{deliveryId:guid}/receive", async (Guid id, Guid deliveryId, RecepcionDeEntregaRequest body, HttpContext http, ISender s,
+                CancellationToken ct) =>
+                await s.Send(new ReceiveCashDeliveryCommand(id, deliveryId, body.Denominations ?? [], body.Reason) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_ReceiveDelivery").ConClaveDeOperacion().RequirePermission(Mover);
+        g.MapPost("/deliveries/{deliveryId:guid}/return", async (Guid deliveryId, DevolucionDeEntregaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new ReturnCashDeliveryCommand(deliveryId, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_ReturnDelivery").ConClaveDeOperacion().RequirePermission(Mover);
         g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty, body.CounterpartSessionPublicId,
                     body.SecondCustodianUserPublicId, body.BagSeal) { OperationKey = http.ClaveDeOperacion() }, ct))
@@ -183,6 +193,10 @@ public class SessionsEndpoints : ICarterModule
 
     public sealed record MovimientoRequest(CashMovementKindR Kind, IReadOnlyList<DenominacionContadaDto>? Denominations, string? Reason,
         Guid? CounterpartSessionPublicId, Guid? SecondCustodianUserPublicId, string? BagSeal);
+
+    public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaDto>? Denominations, string? Reason);
+
+    public sealed record DevolucionDeEntregaRequest(string? Reason);
 
     public sealed record ReclasificacionRequest(Guid FromMeansPublicId, Guid ToMeansPublicId, decimal Amount, string? Reason, Guid? SupportAttachmentPublicId);
 

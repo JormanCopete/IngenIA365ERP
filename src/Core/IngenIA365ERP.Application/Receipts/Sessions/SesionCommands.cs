@@ -381,11 +381,14 @@ public sealed class RegisterCashMovementCommandHandler(
         else if (request.Kind == CashMovementKindR.WithdrawToVault)
             await MovimientosDeBoveda.SumarAsync(db, boveda!, denominaciones.Value, ct);
 
+        // 2026-12-01, Caja.EntregaConConfirmacion: el traslado queda como entrega por recibir; entra a la otra caja cuando su cajero la cuenta.
+        var porRecibir = request.Kind == CashMovementKindR.TransferBetweenBoxes
+                         && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaEntregaConConfirmacion, hoy, ct);
         var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);
         var movimiento = new CashMovement
         {
             DocumentTypeId = tipo.Id,
-            Kind = request.Kind,
+            Kind = porRecibir ? CashMovementKindR.DeliveryToBox : request.Kind,
             CashSessionId = sesion.Id,
             CounterpartSessionId = contraparte?.Id,
             VaultId = boveda?.Id,
@@ -425,7 +428,7 @@ public sealed class RegisterCashMovementCommandHandler(
         foreach (var (d, cantidad, monto) in denominaciones.Value)
             db.CashMovementDenominations.Add(new CashMovementDenomination { CashMovementId = movimiento.Id, CashDenominationId = d.Id, Quantity = cantidad, Amount = monto });
 
-        await emision.MovimientoDeCajaAsync(movimiento, sesion, contraparte, boveda, hoy, tipo.Code, ct);
+        if (!porRecibir) await emision.MovimientoDeCajaAsync(movimiento, sesion, contraparte, boveda, hoy, tipo.Code, ct);
         await db.SaveChangesAsync(ct);
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         if (contraparte is not null) await SesionesDeCaja.ProyectarAsync(db, contraparte, ct);

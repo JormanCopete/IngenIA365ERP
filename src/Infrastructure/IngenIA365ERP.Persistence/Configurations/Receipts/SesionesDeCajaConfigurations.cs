@@ -169,6 +169,7 @@ public class CashMovementConfiguration : IEntityTypeConfiguration<CashMovement>
         builder.HasOne<User>().WithMany().HasForeignKey(e => e.SecondCustodianUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(e => e.RegisteredByUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Receipt>().WithMany().HasForeignKey(e => e.ReceiptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CashMovement>().WithMany().HasForeignKey(e => e.DeliveryMovementId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(e => e.Number).HasMaxLength(30).IsRequired();
         builder.Property(e => e.Kind).HasConversion<int>();
         builder.Property(e => e.Amount).Monto();
@@ -178,6 +179,9 @@ public class CashMovementConfiguration : IEntityTypeConfiguration<CashMovement>
         builder.HasIndex(e => e.CashSessionId).HasDatabaseName($"IX_{Tabla}_CashSessionId");
         builder.HasIndex(e => e.CounterpartSessionId).HasDatabaseName($"IX_{Tabla}_CounterpartSessionId");
         builder.HasIndex(e => e.ReceiptId).HasDatabaseName($"IX_{Tabla}_ReceiptId");
+        // 2026-12-01: una sola recepción por entrega.
+        builder.HasIndex(e => e.DeliveryMovementId).IsUnique().HasFilter("[IsDeleted] = 0 AND [DeliveryMovementId] IS NOT NULL")
+            .HasDatabaseName($"UK_{Tabla}_DeliveryMovementId");
     }
 }
 
