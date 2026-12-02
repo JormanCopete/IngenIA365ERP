@@ -47,6 +47,28 @@ La diferencia la aprueba el supervisor con su motivo y, si pasa del monto de su 
 cuenta por cobrar al cajero o a gasto según `Caja.TratamientoFaltante`; el sobrante espera `Caja.Sobrantes.DiasAntesDeIngreso` días
 antes de pasar a ingreso (sin valor, no pasa solo; **pendiente de la contadora**, P8).
 
+### Cuadrar la caja de un cajero: el informe «Movimiento de caja» (2026-12-01)
+
+En `/recaudo/informes`, «Movimiento de caja» (`cash-box-movement`), con rango de fechas, punto y caja. Sale una sección por sesión (día, punto y
+caja, cajero) con:
+
+1. **Saldo inicial**: la base de apertura, en el efectivo.
+2. **Cada comprobante en orden de hora**, con su entrada o salida y el saldo que va quedando:
+   - recibos de caja, por medio y con el efectivo neto de las vueltas;
+   - la anulación de un recibo, en la sesión del recibo como la cuenta el arqueo;
+   - egresos y egresos anulados;
+   - provisión y traslado a la bóveda;
+   - traslados entre cajas;
+   - reclasificación de medio;
+   - custodia;
+   - lo recibido del punto de venta con la caja única.
+3. **El arqueo de cierre** por medio (esperado, contado y diferencia; en rojo si hay diferencia) y el saldo final de la sesión.
+
+El último saldo es el mismo que espera el arqueo: lo calcula con las mismas reglas que `SesionesDeCaja.EsperadoAsync`. Se exporta a Excel y PDF.
+
+Las ventas de una caja del punto de venta **sin** caja única no entran aquí. Para ellas están «Ventas por sesión de caja» y «Detalle de ventas por
+medio de pago» en Ventas. El saldo de la cuenta contable de caja con su saldo inicial está en el libro auxiliar de Contabilidad.
+
 ## 4. Bóveda y remesas
 
 Con `Caja.DobleCustodia` (por defecto sí) cada movimiento de bóveda lleva dos custodios. La remesa al banco se despacha desde

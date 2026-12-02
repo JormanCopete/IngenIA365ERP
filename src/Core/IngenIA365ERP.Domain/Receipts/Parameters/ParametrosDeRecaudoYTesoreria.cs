@@ -109,6 +109,36 @@ public static class ParametrosDeRecaudoYTesoreria
     /// </summary>
     public const string CajaSoloCajerosAsignados = "Caja.SoloCajerosAsignados";
 
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): si la caja fuerte o bóveda de la oficina tiene custodio. Con «Sí», quien lleva o saca efectivo de ella es uno de sus
+    /// custodios vigentes o nombra al custodio que lo recibe o lo entrega. Con «No» (el defecto) cualquier cajero de la oficina la usa y el saldo queda como
+    /// referencia.
+    /// </summary>
+    public const string CajaBovedaConCustodio = "Caja.BovedaConCustodio";
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): qué cajas llevan y sacan efectivo de la caja fuerte cuando la oficina trabaja con caja principal
+    /// (<c>RCD_Vaults.Mode</c> = caja principal): todas (el defecto) o sólo la caja principal. Con bóveda propia la usan todas.
+    /// </summary>
+    public const string CajaQuienUsaLaBoveda = "Caja.QuienUsaLaBoveda";
+
+    /// <summary>Valores de <see cref="CajaQuienUsaLaBoveda"/>.</summary>
+    public const string BovedaTodasLasCajas = "TodasLasCajas", BovedaSoloCajaPrincipal = "SoloCajaPrincipal";
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): la entrega de efectivo de una caja a otra (a la caja principal o a otra caja de la oficina) la confirma quien recibe.
+    /// Con «Sí» (el defecto) la entrega sale de inmediato de la caja que entrega pero entra a la que recibe sólo cuando su cajero la cuenta y la confirma; si
+    /// cuenta distinto, la diferencia vuelve al arqueo de quien entregó, y ninguna de las dos cierra con entregas por recibir. Con «No» el traslado es de un
+    /// solo paso.
+    /// </summary>
+    public const string CajaEntregaConConfirmacion = "Caja.EntregaConConfirmacion";
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): en una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a
+    /// la caja fuerte lo recibe y lo cuenta la caja principal de Recaudo. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.
+    /// </summary>
+    public const string CajaPuntoDeVentaEntregaALaCajaPrincipal = "Caja.PuntoDeVentaEntregaALaCajaPrincipal";
+
     /// <summary>Valores de <see cref="CajaFormaDeConteoDelEfectivo"/>.</summary>
     public const string ConteoAElegir = "AElegir", ConteoPorDenominaciones = "Denominaciones", ConteoPorValorGlobal = "ValorGlobal";
     public const string CajaAnticipoMinimoUnaCuota = "Caja.AnticipoMinimoUnaCuota";
@@ -240,6 +270,18 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaSoloCajerosAsignados,
                 "Sólo los cajeros asignados abren la caja, en Recaudo, en el punto de venta y en la caja única. En Recaudo los cajeros se asignan en Configuración → Cajas y cajeros; en el punto de venta, en Ventas → Puntos de venta → Cajas → «Cajeros» (una caja del punto de venta unida a una de Recaudo también la abren los cajeros de esa caja). Una caja del punto de venta sin cajeros asignados la abre cualquiera con acceso al punto. Con «No» no se mira la asignación al abrir.",
                 true, R0),
+            SiNo(ModuloRecaudo, CajaBovedaConCustodio,
+                "La caja fuerte o bóveda de la oficina tiene custodio: quien lleva o saca efectivo de ella es uno de sus custodios o nombra al custodio que lo recibe o lo entrega (Configuración de Recaudo → Bóvedas → Custodios). Con «No» cualquier cajero de la oficina la usa y su saldo queda como referencia.",
+                false, R1),
+            Eleccion(ModuloRecaudo, CajaQuienUsaLaBoveda,
+                "Cuando la oficina trabaja con caja principal (los cajeros le entregan el efectivo a la caja principal), qué cajas llevan y sacan efectivo de la caja fuerte: «TodasLasCajas» (el defecto) o «SoloCajaPrincipal». Con bóveda propia la usan todas.",
+                [BovedaTodasLasCajas, BovedaSoloCajaPrincipal], BovedaTodasLasCajas, R1),
+            SiNo(ModuloRecaudo, CajaPuntoDeVentaEntregaALaCajaPrincipal,
+                "En una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a la caja fuerte —al cerrar o a mano— lo recibe y lo cuenta la caja principal de Recaudo, en «Entregas por recibir» de Mi caja. Si cuenta distinto, la diferencia va al cajero del punto de venta o al gasto según Caja.FaltanteDelArqueoSencillo, y el sobrante a sobrantes de caja. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.",
+                false, R1),
+            SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
+                "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",
+                true, R1),
             SiNo(ModuloRecaudo, CajaArqueoEstricto,
                 "Arqueo estricto en la caja de Recaudo y en la del punto de venta. Con «No» (el defecto) el arqueo es sencillo: se ve lo esperado, el motivo se pide sólo si la diferencia pasa la tolerancia, la diferencia queda resuelta al cerrar con el faltante al gasto, la sesión olvidada la cierra su cajero o un supervisor sin testigo, el movimiento con la bóveda no pide segundo custodio y el acta y los soportes son opcionales. Con «Sí» rigen el arqueo ciego, la doble custodia, el tratamiento del faltante y la aprobación por otra persona.",
                 false, R1),

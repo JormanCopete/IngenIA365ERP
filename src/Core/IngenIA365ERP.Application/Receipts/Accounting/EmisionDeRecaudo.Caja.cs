@@ -43,6 +43,12 @@ public sealed partial class EmisionDeRecaudo
                 Linea(RolesDeRecaudo.Boveda, RolesDeRecaudo.Debito, movimiento.Amount, await DimensionesDeOficinaAsync(boveda!.BranchId, ct)),
                 Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, movimiento.Amount, caja),
             ],
+            // 2026-12-01: la recepción de una entrega emite como el traslado, desde la caja que recibe (sesion) y por lo que contó.
+            CashMovementKindR.DeliveryReceived =>
+            [
+                Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, caja),
+                Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, movimiento.Amount, await DimensionesDeCajaAsync(contraparte!.CashBoxId, movimiento.FromMeansId, ct)),
+            ],
             CashMovementKindR.TransferBetweenBoxes =>
             [
                 Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, await DimensionesDeCajaAsync(contraparte!.CashBoxId, movimiento.FromMeansId, ct)),
@@ -72,6 +78,42 @@ public sealed partial class EmisionDeRecaudo
             Lines = lineas,
         };
         return await EmitirAsync(contenido, movimiento.PublicId, ClaseMovimientoDeCaja, codigoDelTipo, movimiento.Number, fecha, oficinaId, null, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-01: <c>MovimientoDeCajaRegistrado</c> de lo que la caja principal recibió de un retiro del punto de venta: <c>Caja</c> por lo contado contra
+    /// <c>PuenteDelPuntoDeVenta</c> por lo retirado (la caja fuerte de Comercial, a donde el punto de venta lo llevó). Si contó menos, la diferencia va a
+    /// <c>CuentaPorCobrarCajero</c> (tercero el cajero del punto de venta) o a <c>GastoFaltante</c>; si contó más, a <c>SobrantesDeCaja</c>. Sin guardar.
+    /// </summary>
+    public async Task<IntegrationMessage> RecepcionDelPuntoDeVentaAsync(CashMovement movimiento, CashSession sesion, decimal retirado, int cajeroDelPuntoUserId,
+        bool faltanteAlCajero, DateOnly fecha, string codigoDelTipo, CancellationToken ct)
+    {
+        var caja = await DimensionesDeCajaAsync(sesion.CashBoxId, movimiento.FromMeansId, ct);
+        var oficinaId = await OficinaDeLaCajaAsync(sesion.CashBoxId, ct);
+        var oficina = await DimensionesDeOficinaAsync(oficinaId, ct);
+        var cajero = await PersonaDelCajeroAsync(cajeroDelPuntoUserId, ct);
+        var lineas = new List<FactLineV1>();
+        if (movimiento.Amount > 0m) lineas.Add(Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, caja));
+        var diferencia = retirado - movimiento.Amount;
+        if (diferencia > 0m)
+            lineas.Add(faltanteAlCajero
+                ? Linea(RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.Debito, diferencia, oficina, cajero)
+                : Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, diferencia, oficina));
+        lineas.Add(Linea(RolesDeRecaudo.PuenteDelPuntoDeVenta, RolesDeRecaudo.Credito, retirado, oficina));
+        if (diferencia < 0m) lineas.Add(Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, -diferencia, oficina, cajero));
+        var contenido = new MovimientoDeCajaDeRecaudoRegistradoV1
+        {
+            MovementPublicId = movimiento.PublicId,
+            Number = movimiento.Number,
+            Kind = movimiento.Kind.ToString(),
+            SessionPublicId = sesion.PublicId,
+            Amount = movimiento.Amount,
+            OperationDate = fecha,
+            Reason = movimiento.Reason,
+            RegisteredBy = await UsuarioAsync(ct),
+            Lines = lineas,
+        };
+        return await EmitirAsync(contenido, movimiento.PublicId, ClaseMovimientoDeCaja, codigoDelTipo, movimiento.Number, fecha, oficinaId, cajero, ct);
     }
 
     /// <summary>

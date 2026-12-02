@@ -76,7 +76,11 @@ public enum CashBoxBaseMode
     FixedFund = 2,
 }
 
-/// <summary>Una bóveda propia de la oficina o la caja principal que hace de bóveda (FR-180). (nuevo)</summary>
+/// <summary>
+/// Una bóveda propia de la oficina o la caja principal que hace de bóveda (FR-180). 2026-12-01 (pedido del dueño): con <see cref="MainCashBox"/> los cajeros le
+/// entregan el efectivo a la caja principal (un traslado entre cajas) y la bóveda queda como caja fuerte de la oficina; con <see cref="Vault"/> lo llevan a
+/// la bóveda. Hasta ese día el modo sólo se guardaba. (nuevo)
+/// </summary>
 public enum VaultMode
 {
     Vault = 1,

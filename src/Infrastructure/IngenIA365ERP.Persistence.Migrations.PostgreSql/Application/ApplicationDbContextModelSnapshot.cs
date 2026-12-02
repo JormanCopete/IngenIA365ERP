@@ -66522,6 +66522,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<int?>("DeliveryMovementId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("DocumentTypeId")
                         .HasColumnType("integer");
 
@@ -66543,6 +66546,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("PosMovementDocumentPublicId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
@@ -66591,7 +66597,17 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.HasIndex("CounterpartSessionId")
                         .HasDatabaseName("IX_RCD_CashMovements_CounterpartSessionId");
 
+                    b.HasIndex("DeliveryMovementId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_CashMovements_DeliveryMovementId")
+                        .HasFilter("\"IsDeleted\" = FALSE AND \"DeliveryMovementId\" IS NOT NULL");
+
                     b.HasIndex("FromMeansId");
+
+                    b.HasIndex("PosMovementDocumentPublicId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_CashMovements_PosMovementDocumentPublicId")
+                        .HasFilter("\"IsDeleted\" = FALSE AND \"PosMovementDocumentPublicId\" IS NOT NULL");
 
                     b.HasIndex("PublicId")
                         .IsUnique()
@@ -86203,6 +86219,11 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSession", null)
                         .WithMany()
                         .HasForeignKey("CounterpartSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashMovement", null)
+                        .WithMany()
+                        .HasForeignKey("DeliveryMovementId")
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Configuration.ReceiptDocumentType", null)

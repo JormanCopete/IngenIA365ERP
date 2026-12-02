@@ -64,16 +64,18 @@
             }
             else
             {
+                <MovimientosDeLaCaja Movimientos="@_movimientosDeCaja" Creditos="@_creditos" />
                 <ArqueoDeCaja Medios="@_medios" Denominaciones="@_denominaciones" FormaDelEfectivo="@_politica.FormaDelEfectivo" Estricto="@_politica.Estricto"
                               Ciego="@_ciego" Ocupado="@_guardado.Activa" Confirmar="@CerrarAsync">
                     <Extra>
                         <label class="campo">Al cerrar, el efectivo
                             <select class="e-input" value="@(_destino ?? "")" @onchange="@(e => _destino = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString())">
                                 <option value="">Queda en la caja</option>
-                                <option value="Safe">Va a la caja fuerte</option>
+                                <option value="Safe">Va a la caja fuerte o a la caja principal</option>
                                 <option value="Deposit">Va a consignar</option>
                             </select>
-                            <span class="hint">Con fondo fijo, sale lo contado menos el fondo.</span>
+                            <span class="hint">Con fondo fijo, sale lo contado menos el fondo. Si la oficina trabaja con caja principal, la cajera principal lo
+                                recibe y lo cuenta en Recaudo; si cuenta distinto, la diferencia queda como faltante o sobrante de esta caja.</span>
                         </label>
                     </Extra>
                     <Cancelar>
@@ -93,6 +95,8 @@
 @code {
     [Parameter] public Guid Id { get; set; }
 
+    private const int ClaseCreditoAsociado = 4, ClaseCreditoCliente = 5, EstadoConfirmado = 2, ClaseIngresoDeBase = 4, ClaseReclasificacion = 5;
+
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private readonly ClaveDeOperacion _claveCierre = new(), _claveRecuento = new();
     private SesionDeCajaDto? _sesion;
@@ -103,6 +107,8 @@
     private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
     private ResultadoDeCierreDto? _resultado;
     private string? _destino;
+    private IReadOnlyList<FilaDeMovimientoDeCaja> _movimientosDeCaja = [];
+    private IReadOnlyList<VentaACreditoDeCaja> _creditos = [];
 
     protected override async Task OnParametersSetAsync()
     {
@@ -121,6 +127,17 @@
         var r = await Ventas.EsperadoAsync(Id);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo calcular lo esperado."); return; }
         _ciego = r.Value.Blind;
+        // 2026-12-01 (pedido del dueño): informativo en el arqueo, lo vendido a crédito (no entra a la caja ni se cuenta) y los movimientos de la caja.
+        _creditos = r.Value.Lines.Where(l => l.PaymentMeans.Class is ClaseCreditoAsociado or ClaseCreditoCliente)
+            .Select(l => new VentaACreditoDeCaja(TextosDeVentas.NombreDeMedio(l.PaymentMeans.Name, l.PaymentMeans.Code),
+                l.Sales is { } v ? v - (l.Refunds ?? 0m) : l.Expected ?? 0m))
+            .Where(c => c.Valor != 0m).ToList();
+        var movimientos = await Ventas.ListarMovimientosAsync(sesion: Id, tamano: 100);
+        _movimientosDeCaja = movimientos.IsSuccess && movimientos.Value is not null
+            ? movimientos.Value.Items.Where(m => m.Status == EstadoConfirmado && m.Kind != ClaseReclasificacion)
+                .Select(m => new FilaDeMovimientoDeCaja(m.Number ?? "", TextosDeVentas.ClaseDeMovimiento(m.Kind), m.DestinationCashRegisterCode,
+                    m.Kind == ClaseIngresoDeBase ? m.Amount : -m.Amount, m.Reason)).ToList()
+            : [];
         _medios = r.Value.Lines.Where(l => l.PaymentMeans.CountMethod != 4).Select(l =>
         {
             var metodo = l.PaymentMeans.CountMethod;
