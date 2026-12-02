@@ -1,4 +1,5 @@
-using FluentAssertions;
+﻿using FluentAssertions;
+using IngenIA365ERP.Application.Common.Integration.Inventory;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Receipts.Reports;
 using IngenIA365ERP.Application.Receipts.Sessions;
@@ -19,7 +20,18 @@ public class MovimientoDeCajaTests
 {
     private readonly EscenarioDeRecaudo _e = new();
 
-    private ReceiptsReportQueryHandler Handler() => new(_e.Db, _e.Alcance, _e.Reloj);
+    private ReceiptsReportQueryHandler Handler(IVentasDeLaCajaUnida? punto = null) => new(_e.Db, _e.Alcance, _e.Reloj, ventasDeLaCajaUnida: punto);
+
+    private sealed class PuntoDeVentaFalso(params PagoDeLaCajaUnidaDto[] pagos) : IVentasDeLaCajaUnida
+    {
+        public Task<IReadOnlyList<PagoDeLaCajaUnidaDto>> PorSesionesDeRecaudoAsync(IReadOnlyCollection<Guid> sesionesDeRecaudo, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<PagoDeLaCajaUnidaDto>>(pagos.Where(p => sesionesDeRecaudo.Contains(p.ReceiptsSessionPublicId)).ToList());
+    }
+
+    private PuntoDeVentaFalso VentasDelPunto(CashSession sesion) => new(
+        new PagoDeLaCajaUnidaDto(sesion.PublicId, sesion.OpenedAt.AddMinutes(15), "FV-10", _e.PersonaCajera.Id, "EF", false, 30_000m),
+        new PagoDeLaCajaUnidaDto(sesion.PublicId, sesion.OpenedAt.AddMinutes(25), "FV-11", null, "EF", false, 20_000m),
+        new PagoDeLaCajaUnidaDto(sesion.PublicId, sesion.OpenedAt.AddMinutes(35), "NC-1", null, "EF", true, 5_000m));
 
     private static FiltrosDeInformeDeRecaudoYTesoreria Filtros() => new() { From = EscenarioDeRecaudo.Hoy, To = EscenarioDeRecaudo.Hoy };
 
@@ -125,5 +137,65 @@ public class MovimientoDeCajaTests
         linea.Valores[9].Should().Be(-5_000m);
         linea.Resaltada.Should().BeTrue();
         r.Value.Totales!.Valores[9].Should().Be(-5_000m);
+    }
+
+    [Fact]
+    public void El_detalle_del_punto_de_venta_es_un_filtro_propio_apagado_por_defecto()
+    {
+        VistasDeRecaudo.Buscar(VistasDeRecaudo.MovimientoDeCaja)!.OwnFilters.Should().Contain("posDetail");
+        new FiltrosDeInformeDeRecaudoYTesoreria().PosDetail.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Sin_pedirlo_no_abre_las_ventas_del_punto_de_venta()
+    {
+        var sesion = Sesion();
+
+        var r = await Handler(VentasDelPunto(sesion)).Handle(new ReceiptsReportQuery(VistasDeRecaudo.MovimientoDeCaja, Filtros()), default);
+
+        r.Value.Filas.Should().NotContain(f => (string?)f.Valores[2] == "FV-10");
+    }
+
+    [Fact]
+    public async Task Pedido_abre_las_ventas_debajo_de_lo_recibido_del_punto_sin_mover_el_saldo_ni_los_totales()
+    {
+        var sesion = Sesion();
+        _e.Db.CashMovements.Add(new CashMovement
+        {
+            Number = "MV-2", Kind = CashMovementKindR.FromPointOfSale, CashSessionId = sesion.Id, Amount = 45_000m, Reason = "Punto de venta",
+            MovedAt = sesion.OpenedAt.AddMinutes(70), RegisteredByUserId = _e.Cajera.Id,
+        });
+        _e.Db.SaveChanges();
+        var sin = await Handler().Handle(new ReceiptsReportQuery(VistasDeRecaudo.MovimientoDeCaja, Filtros()), default);
+        var filtros = Filtros();
+        filtros.PosDetail = true;
+
+        var r = await Handler(VentasDelPunto(sesion)).Handle(new ReceiptsReportQuery(VistasDeRecaudo.MovimientoDeCaja, filtros), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        var numeros = r.Value.Filas.Select(f => (string?)f.Valores[2]).ToList();
+        numeros.Should().ContainInOrder("MV-2", "FV-10", "FV-11", "NC-1");
+        var venta = r.Value.Filas.Single(f => (string?)f.Valores[2] == "FV-10");
+        venta.Valores[5].Should().Be(30_000m);
+        venta.Valores[7].Should().BeNull("el detalle es informativo y no mueve el saldo");
+        r.Value.Filas.Single(f => (string?)f.Valores[2] == "NC-1").Valores[6].Should().Be(5_000m);
+        var total = r.Value.Filas.Single(f => (string?)f.Valores[1] == "   Total del punto de venta");
+        total.Valores[5].Should().Be(50_000m);
+        total.Valores[6].Should().Be(5_000m);
+        r.Value.Filas[^1].Valores[7].Should().Be(sin.Value.Filas[^1].Valores[7]);
+        r.Value.Totales!.Valores.Should().BeEquivalentTo(sin.Value.Totales!.Valores);
+    }
+
+    [Fact]
+    public async Task Con_la_sesion_del_punto_sin_recibir_las_muestra_al_final_como_pendientes()
+    {
+        var sesion = Sesion();
+        var filtros = Filtros();
+        filtros.PosDetail = true;
+
+        var r = await Handler(VentasDelPunto(sesion)).Handle(new ReceiptsReportQuery(VistasDeRecaudo.MovimientoDeCaja, filtros), default);
+
+        r.Value.Filas.Should().Contain(f => ((string?)f.Valores[1] ?? "").Contains("aún no recibidas"));
+        r.Value.Filas.Select(f => (string?)f.Valores[2]).Should().ContainInOrder("MV-1", "FV-10");
     }
 }
