@@ -744,6 +744,7 @@ listas» (hasta que el oficial libere) **se calculan** y la respuesta los muestr
 | `POST /{id}/analysis` | Applications.Analyze | `RecordCreditApplicationAnalysisCommand` | `{ income, expenses, externalInstallments, notes, recommendation? }` → `CreditApplicationDto` (recalcula capacidad y vuelve a enrutar) | `Lending.Application.NotInAnalysis`, `Lending.Segregation.Conflict` | K1 |
 | `POST /{id}/checks/rerun` | Applications.Analyze | `RerunCreditApplicationChecksCommand` | `{ checks?: [Screening \| Bureau \| Capacity \| PayrollCapacity \| Consolidated \| CreditLimit \| Concentration \| Usury \| Requirements] }` → `checks[]` | | K1 |
 | `GET /{id}/routing` | Applications.Read | `GetCreditApplicationRoutingQuery` | → `{ matrixVersion, effectiveLevel, reasons[], consolidatedAmount, nonExceptionable[], contentSha256 }` | | K1 |
+| `GET /{id}/disbursement-requirements` **(2026-12-02)** | Applications.Read | `GetDisbursementRequirementsQuery` | → `{ required[], pending[] { kind, reason }, shortfalls[], ready }`: lo que la regla de garantías de la versión vigente hoy exige para desembolsar (monto aprobado o pedido, plazo) y lo que falta, con las mismas reglas que el desembolso (`GarantiasExigidas`); desde el borrador, sólo lee | `Lending.Application.NotFound` | — |
 | `POST /{id}/disbursement-preview` | Disbursements.Execute | `PreviewDisbursementQuery` | §9.1 | §9.1 | K1 |
 | `POST /{id}/cancel` | Applications.Cancel | `CancelCreditApplicationCommand` | `{ kind: Annulment \| Withdrawal, reason }` → 204; no genera cartera (FR-047) | `Lending.Application.AlreadyDisbursed` | K1 |
 
@@ -925,6 +926,7 @@ hasta que haya contrato, T73).
 | `GET /?loanPublicId=&applicationPublicId=&status=&page=` | Guarantees.Read | `ListPromissoryNotesQuery` | → lista `PromissoryNoteDto { publicId, form: Physical \| Dematerialized, status, number?, channelCode?, externalNoteId?, simulated, signers[], custody?, events[] }` | | K1 |
 | `POST /` | PromissoryNotes.Manage | `CreatePromissoryNoteCommand` | `{ ownerKind: Application \| Loan, ownerPublicId, form, physicalNumber?, custodyLocation? }` → 201; el desmaterializado pide la creación al depósito y queda `PendingSignature` | `Lending.Adapter.Unavailable`, `Core.ExternalChannel.NotConfigured`, `Lending.PromissoryNote.AlreadyExists` | K1 |
 | `POST /{id}/refresh` | PromissoryNotes.Manage | `RefreshPromissoryNoteStatusCommand` | → `PromissoryNoteDto` (consulta el estado al depósito; la tarea `cartera.pagares` lo hace sola) | `Lending.Adapter.Unavailable` | K1 |
+| `POST /{id}/signed` **(2026-12-02)** | PromissoryNotes.Manage | `MarkPromissoryNoteSignedCommand` | `{ signedOn }` → `PromissoryNoteDto` en `Signed` (sólo físico creado o pendiente de firma; la fecha no futura ni anterior a la emisión). Perfecciona el físico para desembolsar sin escaneo | `Lending.PromissoryNote.InvalidState` | — |
 | `POST /{id}/physical-custody` | PromissoryNotes.Manage | `RegisterPhysicalPromissoryNoteCustodyCommand` | `{ signedAt, custodyLocation, attachmentPublicId }` → `PromissoryNoteDto` en `InCustody` (sólo físico) | `Lending.PromissoryNote.InvalidState` | K1 |
 | `POST /{id}/endorse` · `/{id}/void` | PromissoryNotes.Manage | `EndorsePromissoryNoteCommand` · `VoidPromissoryNoteCommand` | `{ endorseePersonPublicId?, reason }` → `PromissoryNoteDto` | `Lending.PromissoryNote.InvalidState`, `Lending.Adapter.SimulatedInProduction` | K1 |
 
@@ -2042,12 +2044,12 @@ los adopta o los cambia.
 `/credit-lines/{id}/close|reopen`, `/parameters/{key}/history|versions`, `/fact-types`,
 `/attribution-matrices/preview`, `/alerts`, `/alerts/{id}/attend`, `/alert-types/{typeCode}/versions`,
 `/simulations/schedule/pdf|send`, `/applications/{id}/{documents, submit, analysis, checks/rerun, routing,
-disbursement-preview, cancel}`, `/pending-decisions`, `/credit-limits/{id}/decisions|prepayment-preference|end|revalidate`,
+disbursement-preview, disbursement-requirements, cancel}`, `/pending-decisions`, `/credit-limits/{id}/decisions|prepayment-preference|end|revalidate`,
 `/credit-limits/availability`, `/loans/{id}/{validation-failure/confirm, validation-failure/decisions,
 prepayment-preference, void, schedule, schedule/versions, operations, operations/{operationId}, transactions,
 payroll-transfer}`, `/loans/{id}/operations/{operationId}/reversal-preview|reverse`, `/screening-results` (lista
 y detalle), `/bureau-queries/{id}/download-link`, `/sessions/{id}/presence-challenge`, `/sessions/items`,
-`/collaterals/{id}/status|release`, `/promissory-notes/{id}/{refresh, physical-custody, endorse, void}`,
+`/collaterals/{id}/status|release`, `/promissory-notes/{id}/{refresh, signed, physical-custody, endorse, void}`,
 `/disbursement-orders/{id}/void|reissue`, `/disbursement-files/{preview, source-accounts, {id}/void}`,
 `/risk/monthly-closes/{year}/{month}/{readiness, close}`, `/risk/monthly-closes/{id}/{loans, changes,
 reconciliation, reopen}`, `/risk/impairment-model`, `/risk/arrears-history/completeness`,

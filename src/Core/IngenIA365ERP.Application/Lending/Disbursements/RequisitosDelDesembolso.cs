@@ -496,55 +496,14 @@ public sealed class RequisitosDelDesembolso(
     private async Task<IReadOnlyList<GarantiaPendienteDto>> GarantiasAsync(CreditApplication s, VersionDeLineaLeida version, decimal monto,
         IReadOnlyList<CreditApplicationParty> partes, DateOnly fecha, List<Error> hallados, CancellationToken ct)
     {
-        var plazo = s.TermMonths ?? 0;
-        var regla = version.Garantias.OrderBy(g => g.Order).FirstOrDefault(g =>
-            (g.MinAmount is not { } mn || monto >= mn) && (g.MaxAmount is not { } mx || monto <= mx)
-            && (g.MinTermMonths is not { } pmn || plazo >= pmn) && (g.MaxTermMonths is not { } pmx || plazo <= pmx));
-        var pendientes = new List<GarantiaPendienteDto>();
-        if (regla is null) return pendientes;
-
+        // 2026-12-02: la evaluación vive en GarantiasExigidas, que la solicitud también lee para decir qué falta antes de desembolsar.
+        var regla = GarantiasExigidas.ReglaQueCasa(version.Garantias, monto, s.TermMonths ?? 0);
         var codeudores = partes.Count(p => p.Role == CreditPartyRole.CoDebtor);
-        if (codeudores < regla.RequiredCoDebtors)
-            hallados.Add(new ErrorConDatos(ErroresDeOriginacion.CodigoCodeudoresInsuficientes,
-                $"La línea exige {regla.RequiredCoDebtors} codeudores para este monto y plazo; la solicitud tiene {codeudores}.",
-                new { required = regla.RequiredCoDebtors, present = codeudores, ruleOrder = regla.Order }));
-
-        var admitidas = ListaDeEnums.Leer<CollateralKind>(regla.AdmittedKinds);
-        var garantias = await db.Collaterals.AsNoTracking().Where(c => c.ApplicationId == s.Id && !c.IsDeleted).ToListAsync(ct);
-        var reales = admitidas.Where(k => k is CollateralKind.Pledge or CollateralKind.Mortgage or CollateralKind.GuaranteeFund or CollateralKind.Contributions).ToHashSet();
-        if (regla.MinimumCoverage is { } exigida && reales.Count > 0)
-        {
-            var perfeccionadas = garantias.Where(c => reales.Contains(c.Kind) && c.PerfeccionadaA(fecha)).ToList();
-            var cobertura = monto == 0m ? 0m : perfeccionadas.Sum(c => c.AdmissibleValue) / monto;
-            if (perfeccionadas.Count == 0)
-            {
-                var sinPerfeccionar = garantias.Where(c => reales.Contains(c.Kind)).ToList();
-                pendientes.AddRange(sinPerfeccionar.Count > 0
-                    ? sinPerfeccionar.Select(c => new GarantiaPendienteDto(c.Kind.ToString(), $"la garantía {c.Description} está en «{c.Status}»"))
-                    : [new GarantiaPendienteDto(string.Join("|", reales), "falta registrar la garantía que exige la línea")]);
-            }
-            else if (cobertura < exigida)
-                hallados.Add(ErroresDeDesembolso.CoberturaInsuficiente(exigida, decimal.Round(cobertura, 6), regla.Order));
-        }
-
-        if (regla.RequiredPromissoryNoteKind is not null || admitidas.Contains(CollateralKind.PromissoryNote))
-        {
-            var pagares = await db.PromissoryNotes.AsNoTracking()
-                .Where(p => p.ApplicationId == s.Id && !p.IsDeleted && p.Status != PromissoryNoteStatus.Voided)
-                .ToListAsync(ct);
-            var deLaClase = pagares.Where(p => regla.RequiredPromissoryNoteKind is not { } k || p.Kind == k).ToList();
-            var perfeccionado = deLaClase.FirstOrDefault(p => p.Perfeccionado);
-            if (perfeccionado is null)
-                pendientes.Add(new GarantiaPendienteDto(nameof(CollateralKind.PromissoryNote), deLaClase.Count == 0
-                    ? "falta el pagaré"
-                    : $"el pagaré está en «{deLaClase[0].Status}»: falta la firma o la custodia"));
-            else if (perfeccionado.Kind == PromissoryNoteKind.Dematerialized
-                     && guardia.Evaluar(EfectoLegalDeCanal.PromissoryNotePerfection, perfeccionado.CustodianChannelCode, perfeccionado.IsSimulated).ComoError() is { } simulado)
-                hallados.Insert(0, simulado);
-        }
-
-        if (pendientes.Count > 0) hallados.Insert(0, ErroresDeDesembolso.GarantiasPendientes(pendientes));
-        return pendientes;
+        var evaluadas = await GarantiasExigidas.EvaluarAsync(db, guardia, s, regla, monto, codeudores, fecha, ct);
+        hallados.AddRange(evaluadas.Faltas);
+        if (evaluadas.Simulado is { } simulado) hallados.Insert(0, simulado);
+        if (evaluadas.Pendientes.Count > 0) hallados.Insert(0, ErroresDeDesembolso.GarantiasPendientes(evaluadas.Pendientes));
+        return evaluadas.Pendientes;
     }
 
     /// <summary>El beneficiario: el deudor si no viene; su cuenta la de la entrada o, si no trae, la registrada en su persona (I10).</summary>

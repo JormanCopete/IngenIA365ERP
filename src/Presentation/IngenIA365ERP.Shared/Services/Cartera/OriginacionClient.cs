@@ -77,6 +77,10 @@ public sealed class OriginacionClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<EnrutamientoDeSolicitudDto>> EnrutamientoAsync(Guid id, CancellationToken ct = default) =>
         Enviar<EnrutamientoDeSolicitudDto>(HttpMethod.Get, $"{RutaDeSolicitudes}/{id}/routing", null, null, ct);
 
+    /// <summary>2026-12-02: lo que la línea exige para desembolsar y lo que falta hoy, desde el borrador.</summary>
+    public Task<ResultadoDeInventario<RequisitosParaDesembolsarDto>> RequisitosParaDesembolsarAsync(Guid id, CancellationToken ct = default) =>
+        Enviar<RequisitosParaDesembolsarDto>(HttpMethod.Get, $"{RutaDeSolicitudes}/{id}/disbursement-requirements", null, null, ct);
+
     /// <summary>El borrador nuevo (sin número; el número lo da la radicación).</summary>
     public Task<ResultadoDeInventario<SolicitudDto>> CrearAsync(SolicitudRequest request, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<SolicitudDto>(HttpMethod.Post, RutaDeSolicitudes, request, clave, ct);

@@ -54,6 +54,10 @@ public sealed class GarantiasClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<PagareDto>> ActualizarPagareAsync(Guid pagare, CancellationToken ct = default) =>
         Enviar<PagareDto>(HttpMethod.Post, $"{RutaDePagares}/{pagare}/refresh", null, null, ct);
 
+    /// <summary>2026-12-02: el pagaré físico firmado, sin escanearlo; queda perfeccionado para desembolsar.</summary>
+    public Task<ResultadoDeInventario<PagareDto>> MarcarFirmadoAsync(Guid pagare, DateOnly firmadoEl, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<PagareDto>(HttpMethod.Post, $"{RutaDePagares}/{pagare}/signed", new FirmaDePagareRequest(firmadoEl), clave, ct);
+
     public Task<ResultadoDeInventario<PagareDto>> CustodiaAsync(Guid pagare, CustodiaDePagareRequest request, ClaveDeOperacion clave,
         CancellationToken ct = default) =>
         Enviar<PagareDto>(HttpMethod.Post, $"{RutaDePagares}/{pagare}/physical-custody", request, clave, ct);
