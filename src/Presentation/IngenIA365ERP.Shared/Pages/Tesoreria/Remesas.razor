@@ -1,61 +1,139 @@
 @page "/tesoreria/remesas"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Recaudo
 @using IngenIA365ERP.Shared.Services.Tesoreria
 @inject ChequesYRemesasClient ChequesApi
+@inject CuentasBancariasClient CuentasPropias
+@inject ConfiguracionDeRecaudoClient Recaudo
+@inject IngenIA365ERP.Shared.Services.Adjuntos.AdjuntosClient Adjuntos
 @inject INotificationService Notification
 
 <PageTitle>Remesas - IngenIA365ERP</PageTitle>
 
 @* Feature 015, US19 (T0230; FR-035, FR-105): las remesas de efectivo entre las bóvedas y los bancos con los días en tránsito; confirmar la que llegó al banco con la
-   constancia o con la línea del extracto. La remesa sale de la bóveda desde «Bóveda» de Recaudo. *@
+   constancia o con la línea del extracto. La remesa sale de la bóveda desde «Bóveda» de Recaudo.
+   2026-12-01 (revisión de Recaudo): la constancia se sube aquí (antes se digitaba su identificador, con una sola caja para todas las filas) y Tesorería registra la
+   remesa del banco a la bóveda, que la bóveda recibe eligiéndola de la lista. *@
 <PermissionGate Required="Treasury.Remittances.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Remesas de efectivo</h3>
         <div class="toolbar">
-            <select class="e-input" @bind="_estado">
+            <select class="e-input" @bind="_estado" @bind:after="CargarAsync">
                 <option value="0">Todas</option>
                 <option value="1">En tránsito</option>
                 <option value="2">Confirmadas</option>
             </select>
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
+            <PermissionGate Required="Treasury.Remittances.Confirm">
+                <SfButton CssClass="e-primary" OnClick="@AbrirBancoABovedaAsync">Del banco a la bóveda</SfButton>
+            </PermissionGate>
         </div>
     </div>
 
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando remesas…">
-        <table class="data-grid">
-            <thead><tr><th>Número</th><th>Dirección</th><th>Cuenta</th><th>Valor</th><th>Sello</th><th>Salió</th><th>Días en tránsito</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var r in _remesas)
-                {
-                    <tr class="@(r.Status == 1 && r.DaysInTransit > 2 ? "fila-alerta" : "")">
-                        <td>@r.Number</td><td>@(r.Direction == 1 ? "Bóveda → banco" : "Banco → bóveda")</td><td>@r.BankAccountCode</td><td>@r.Amount.ToString("N2")</td><td>@r.BagSeal</td>
-                        <td>@r.DispatchDate.ToString("dd/MM/yyyy")</td><td>@r.DaysInTransit</td><td>@(r.Status == 1 ? "En tránsito" : r.Status == 2 ? "Confirmada" : r.Status.ToString())</td>
-                        <td>
-                            @if (r.Status == 1 && r.Direction == 1)
-                            {
-                                <PermissionGate Required="Treasury.Remittances.Confirm">
-                                    <input class="e-input" placeholder="Soporte (adjunto)" @bind="_soporte" />
-                                    <SfButton CssClass="e-flat" OnClick="@(() => ConfirmarAsync(r))">Confirmar</SfButton>
-                                </PermissionGate>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        <div class="tabla-desplazable">
+            <table class="data-grid">
+                <thead><tr><th>Número</th><th>Dirección</th><th>Cuenta</th><th class="numero">Valor</th><th>Sello</th><th>Salió</th><th class="numero">Días en tránsito</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var r in _remesas)
+                    {
+                        <tr class="@(r.Status == 1 && r.DaysInTransit > 2 ? "fila-alerta" : "")">
+                            <td>@r.Number</td><td>@(r.Direction == 1 ? "Bóveda → banco" : "Banco → bóveda")</td><td>@r.BankAccountCode</td><td class="numero">@r.Amount.ToString("N2")</td><td>@r.BagSeal</td>
+                            <td>@r.DispatchDate.ToString("dd/MM/yyyy")</td><td class="numero">@r.DaysInTransit</td><td>@Estado(r)</td>
+                            <td>
+                                @if (r.Status == 1 && r.Direction == 1)
+                                {
+                                    <PermissionGate Required="Treasury.Remittances.Confirm">
+                                        <SfButton CssClass="e-flat" OnClick="@(() => AbrirConfirmacionAsync(r))">Confirmar</SfButton>
+                                    </PermissionGate>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
     </IndicadorDeCarga>
+
+    @if (_confirmar is { } c)
+    {
+        <section class="info-card">
+            <h4>Confirmar la remesa @c.Number (@c.Amount.ToString("N2")) con la constancia del banco</h4>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Confirmando…">
+                <SubirSoporte OwnerEntityType="TreasuryRemittanceSupport" OwnerEntityPublicId="@c.PublicId" Rotulo="Adjuntar la constancia" OnSubido="@(() => SoportesAsync(c))" />
+                <label class="campo">Constancia *
+                    <select class="e-input" @bind="_soporte">
+                        <option value="">Elija la constancia…</option>
+                        @foreach (var s in _soportes) { <option value="@s.PublicId">@s.FileName</option> }
+                    </select>
+                </label>
+                <div class="toolbar">
+                    <SfButton CssClass="e-flat" OnClick="@(() => _confirmar = null)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || !Guid.TryParse(_soporte, out _))" OnClick="@ConfirmarAsync">Confirmar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </section>
+    }
+
+    @if (_bancoABoveda)
+    {
+        <section class="info-card">
+            <h4>Remesa del banco a la bóveda</h4>
+            <p class="texto-apoyo">Sale el efectivo de la cuenta y queda en tránsito; la bóveda lo recibe en Recaudo › Bóveda › «Remesa que vuelve del banco».</p>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Registrando…">
+                <div class="form-grid">
+                    <label class="campo">Cuenta del banco *
+                        <select class="e-input" @bind="_cuenta">
+                            <option value="">— Elija —</option>
+                            @foreach (var a in _cuentas) { <option value="@a.PublicId">@a.Code · @a.BankName · @a.Name</option> }
+                        </select>
+                    </label>
+                    <label class="campo">Bóveda *
+                        <select class="e-input" @bind="_boveda">
+                            <option value="">— Elija —</option>
+                            @foreach (var b in _bovedas) { <option value="@b.PublicId">@b.BranchName</option> }
+                        </select>
+                    </label>
+                    <label class="campo">Valor * <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N0" Min="0" /></label>
+                    <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
+                </div>
+                @if (_bovedas.Count == 0)
+                {
+                    <p class="texto-tenue">No hay bóvedas visibles: se crean en Recaudo › Configuración › Bóvedas.</p>
+                }
+                <div class="toolbar">
+                    <SfButton CssClass="e-flat" OnClick="@(() => _bancoABoveda = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _valor <= 0 || !Guid.TryParse(_cuenta, out _) || !Guid.TryParse(_boveda, out _))"
+                              OnClick="@RegistrarBancoABovedaAsync">Registrar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </section>
+    }
 </div>
 </PermissionGate>
 
 @code {
-    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private IReadOnlyList<RemesaDto> _remesas = [];
     private int _estado = 1;
-    private string? _soporte;
+
+    private RemesaDto? _confirmar;
+    private string _soporte = "";
+    private List<IngenIA365ERP.Shared.Services.Adjuntos.AdjuntoDto> _soportes = [];
+
+    private bool _bancoABoveda;
+    private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
+    private IReadOnlyList<BovedaDto> _bovedas = [];
+    private string _cuenta = "", _boveda = "";
+    private decimal _valor;
+    private string? _sello;
+    private ClaveDeOperacion _clave = new();
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private static string Estado(RemesaDto r) => r.Status switch { 1 => "En tránsito", 2 => "Confirmada", 3 => "Vencida", 4 => "Anulada", _ => r.Status.ToString() };
 
     private async Task CargarAsync()
     {
@@ -65,12 +143,50 @@
         _remesas = r.Value ?? [];
     }
 
-    private async Task ConfirmarAsync(RemesaDto r)
+    private async Task AbrirConfirmacionAsync(RemesaDto r)
     {
-        if (!Guid.TryParse(_soporte, out var soporte)) { await Notification.WarningAsync("Adjunte el soporte del banco."); return; }
-        using var carga = _carga.Iniciar();
+        _confirmar = r;
+        _soporte = "";
+        await SoportesAsync(r);
+    }
+
+    private async Task SoportesAsync(RemesaDto r)
+    {
+        var s = await Adjuntos.ListarAsync("TreasuryRemittanceSupport", r.PublicId);
+        _soportes = s.IsSuccess ? (s.Value ?? []).Where(x => x.Disponible).ToList() : [];
+        if (_soportes.Count > 0) _soporte = _soportes[^1].PublicId.ToString();
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        if (_confirmar is not { } r || !Guid.TryParse(_soporte, out var soporte)) return;
+        using var g = _guardado.Iniciar();
         var c = await ChequesApi.ConfirmarRemesaAsync(r.PublicId, new ConfirmarRemesaRequest(soporte, null, null), new ClaveDeOperacion());
         if (!c.IsSuccess) { await Notification.ErrorAsync(c.ErrorMessage ?? "No se pudo confirmar la remesa."); return; }
+        _confirmar = null;
+        await Notification.SuccessAsync($"Remesa {r.Number} confirmada.");
+        await CargarAsync();
+    }
+
+    private async Task AbrirBancoABovedaAsync()
+    {
+        _bancoABoveda = true;
+        (_cuenta, _boveda, _valor, _sello, _clave) = ("", "", 0m, null, new ClaveDeOperacion());
+        using var g = _guardado.Iniciar();
+        var cuentas = await CuentasPropias.CuentasAsync();
+        _cuentas = cuentas.IsSuccess && cuentas.Value is not null ? cuentas.Value.Where(c => c.Status == 1).ToList() : [];
+        var bovedas = await Recaudo.BovedasAsync();
+        _bovedas = bovedas.IsSuccess && bovedas.Value is not null ? bovedas.Value.Where(b => b.Status == 1).ToList() : [];
+    }
+
+    private async Task RegistrarBancoABovedaAsync()
+    {
+        if (!Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_boveda, out var boveda) || _bovedas.FirstOrDefault(b => b.PublicId == boveda) is not { } b) return;
+        using var g = _guardado.Iniciar();
+        var r = await ChequesApi.BancoABovedaAsync(new BancoABovedaRequest(cuenta, boveda, b.BranchPublicId, _valor, _sello, null, null), _clave);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la remesa."); return; }
+        _bancoABoveda = false;
+        await Notification.SuccessAsync($"Remesa {r.Value!.Number} en tránsito a la bóveda de {b.BranchName}.");
         await CargarAsync();
     }
 }

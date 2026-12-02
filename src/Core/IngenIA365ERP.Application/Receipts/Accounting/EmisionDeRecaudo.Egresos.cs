@@ -74,7 +74,7 @@ public sealed partial class EmisionDeRecaudo
             CashDisbursementKind.MiscExpense => Linea(RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.Debito, egreso.Amount, dimCaja with
             {
                 MiscConceptCode = await db.MiscConcepts.AsNoTracking().Where(c => c.Id == egreso.MiscConceptId).Select(c => c.Code).FirstOrDefaultAsync(ct),
-            }, beneficiario, egreso.Number),
+            }, beneficiario, egreso.ProductNumber ?? egreso.Number),
             _ => Linea(RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.Debito, egreso.Amount, dimCaja with
             {
                 TargetModule = ModulosDeOrigen.Cartera,

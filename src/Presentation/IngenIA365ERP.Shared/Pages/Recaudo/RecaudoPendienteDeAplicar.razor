@@ -23,7 +23,8 @@
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
         </div>
     </div>
-    <p class="texto-apoyo">Cuando Cartera o Captaciones se activan, aplique aquí cada valor en su crédito o cuenta: la fecha valor es la del recibo.</p>
+    <p class="texto-apoyo">Lo que la caja recibió antes de activar Cartera o Captaciones para personas de la carga inicial. Una vez activados no nacen pendientes nuevos: aplique aquí
+        cada valor en su crédito o cuenta (la fecha valor es la del recibo) y consulte la historia con «Todos».</p>
 
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando los pendientes…">
         @if (_pendientes.Count == 0)
@@ -74,7 +75,8 @@
                     {
                         <label class="campo">Modalidad
                             <select class="e-input" @bind="_modalidad">
-                                @foreach (var m in new[] { 3, 2, 1, 4, 7 }) { <option value="@m">@CajaClient.Modalidad(m)</option> }
+                                @* 2026-12-01: sin «Cancelación total», que casi siempre se rechaza porque el valor del pendiente no es el de cancelar. *@
+                            @foreach (var m in new[] { 3, 2, 4, 7 }) { <option value="@m">@CajaClient.Modalidad(m)</option> }
                             </select>
                         </label>
                     }
@@ -127,12 +129,18 @@
         _clave = new ClaveDeOperacion();
         using var carga = _aplicando.Iniciar();
         // Lo que la persona puede pagar ahora que el módulo está activado: de ahí se elige el crédito o la cuenta.
-        var r = await Cliente.LoQuePuedePagarAsync(p.PersonPublicId, null, true);
+        var r = await Cliente.LoQuePuedePagarAsync(p.PersonPublicId, null, false);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar lo de la persona."); return; }
         _productos = p.TargetModule == 1
             ? (r.Value.Obligations?.Obligations ?? []).Select(o => (o.ObligationPublicId, $"{o.Number} · {o.CreditLineName}")).ToList()
             : (r.Value.Accounts?.Accounts ?? []).Select(c => (c.AccountPublicId, $"{c.Number} · {c.LineName}")).ToList();
-        if (_productos.Count == 0) await Notification.WarningAsync("El módulo todavía no está activado o la persona no tiene productos: se aplica el día de la activación.");
+        // 2026-12-01: el producto de la referencia del pendiente queda propuesto.
+        if (_productos.FirstOrDefault(x => !string.IsNullOrWhiteSpace(p.ProductReference) && x.Texto.StartsWith(p.ProductReference.Trim() + " ", StringComparison.OrdinalIgnoreCase)) is { Id: var propuesto } && propuesto != Guid.Empty)
+            _producto = propuesto.ToString();
+        if (_productos.Count == 0)
+            await Notification.WarningAsync(p.TargetModule == 1
+                ? "La persona no tiene créditos vigentes (o Cartera todavía no está activada): no hay dónde aplicar este valor."
+                : "La persona no tiene cuentas vigentes (o Captaciones todavía no está activada): no hay dónde aplicar este valor.");
     }
 
     private async Task AplicarAsync()

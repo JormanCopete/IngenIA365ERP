@@ -50,13 +50,29 @@
                                     <option value="4">Egreso vario</option>
                                 </select>
                             </label>
-                            <div class="campo">Titular *
-                                <PersonSearchPicker Selected="_titular" SelectedChanged="@TitularElegidoAsync" Compacto="true" />
-                            </div>
+                            @if (_clase == 4 && ConceptoElegido is { ThirdPartyMode: 2 } fijo)
+                            {
+                                <div class="campo">A nombre de <b>@(fijo.DefaultThirdPartyName ?? "el tercero del concepto")</b></div>
+                            }
+                            else if (_clase == 4 && ConceptoElegido is { ThirdPartyMode: 3, AllowedThirdParties.Count: > 0 } elegible)
+                            {
+                                <label class="campo">A nombre de *
+                                    <select class="e-input" @bind="_terceroDelConcepto">
+                                        <option value="">— Elija —</option>
+                                        @foreach (var t in elegible.AllowedThirdParties!) { <option value="@t.PersonPublicId">@t.Name</option> }
+                                    </select>
+                                </label>
+                            }
+                            else
+                            {
+                                <div class="campo">Titular *
+                                    <PersonSearchPicker Selected="_titular" SelectedChanged="@TitularElegidoAsync" Compacto="true" />
+                                </div>
+                            }
                             @if (_clase is 1 or 5 or 2)
                             {
-                                <label class="campo">@(_clase == 2 ? "Crédito" : "Cuenta") *
-                                    <select class="e-input" @bind="_producto">
+                                <label class="campo">@(_clase == 2 ? "Crédito con saldo a favor" : "Cuenta de ahorro") *
+                                    <select class="e-input" @bind="_producto" @bind:after="ProductoElegido">
                                         <option value="">— Elija —</option>
                                         @foreach (var (id, texto) in _productos) { <option value="@id">@texto</option> }
                                     </select>
@@ -74,11 +90,22 @@
                             @if (_clase == 4)
                             {
                                 <label class="campo">Concepto *
-                                    <select class="e-input" @bind="_concepto">
+                                    <select class="e-input" @bind="_concepto" @bind:after="ConceptoCambio">
                                         <option value="">— Elija —</option>
                                         @foreach (var c in _conceptos) { <option value="@c.PublicId">@c.Code · @c.Name</option> }
                                     </select>
                                 </label>
+                                @if (ConceptoElegido is { CrossDocumentMode: > 0 })
+                                {
+                                    <label class="campo">Documento cruce *
+                                        <input class="e-input" maxlength="60" @bind="_cruce" data-ayuda="El documento que este egreso cancela; por período es {código}-{aaaamm}." />
+                                    </label>
+                                }
+                                @if (_conceptos.Count == 0)
+                                {
+                                    <p class="texto-tenue campo-ancho">No hay conceptos de egreso activos: créelos en Recaudo › Configuración › Conceptos varios (sentido «Egreso»). El
+                                        egreso vario se enciende con el parámetro «Caja.EgresosVarios».</p>
+                                }
                             }
                             <label class="campo">Valor *
                                 <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N0" Min="0" />
@@ -165,6 +192,39 @@
         }
     </IndicadorDeCarga>
 
+    @* 2026-12-01 (revisión de Recaudo): los egresos de un día de todas las cajas al alcance, sin necesidad de tener la caja abierta. *@
+    <section class="info-card">
+        <h4>Egresos de un día</h4>
+        <div class="toolbar">
+            <label class="campo">Día <input type="date" class="e-input" value="@_dia.ToString("yyyy-MM-dd")"
+                                            @onchange="@(e => _dia = DateOnly.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : _dia)" /></label>
+            <SfButton CssClass="e-outline" Disabled="@_consulta.Activa" OnClick="@ConsultarDiaAsync">Consultar</SfButton>
+        </div>
+        <IndicadorDeCarga Cargando="@_consulta.Activa" Texto="Consultando…">
+            @if (_delDia is { } delDia)
+            {
+                @if (delDia.Count == 0) { <p class="texto-tenue">No hubo egresos ese día.</p> }
+                else
+                {
+                    <div class="tabla-desplazable">
+                        <table class="data-grid">
+                            <thead><tr><th>Número</th><th>Clase</th><th>Titular</th><th>Producto o documento</th><th class="numero">Valor</th><th>Estado</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var e in delDia)
+                                {
+                                    <tr><td>@e.Number</td><td>@Clase(e.Kind)</td><td>@e.BeneficiaryName</td><td>@e.ProductNumber</td><td class="numero">@e.Amount.ToString("N0")</td>
+                                        <td>@(e.Status == 2 ? $"Anulado ({e.VoidingNumber})" : "Entregado")</td>
+                                        <td><SfButton CssClass="e-flat" OnClick="@(() => DocumentoAsync(e))">Documento</SfButton></td></tr>
+                                }
+                            </tbody>
+                            <tfoot><tr><td colspan="4">Total entregado</td><td class="numero">@delDia.Where(x => x.Status != 2).Sum(x => x.Amount).ToString("N0")</td><td colspan="2"></td></tr></tfoot>
+                        </table>
+                    </div>
+                }
+            }
+        </IndicadorDeCarga>
+    </section>
+
     @if (_aprobacion is not null)
     {
         <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
@@ -174,7 +234,17 @@
 </PermissionGate>
 
 @code {
-    private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private readonly EstadoDeCarga _carga = new(), _guardado = new(), _consulta = new();
+    private DateOnly _dia = DateOnly.FromDateTime(DateTime.Today);
+    private IReadOnlyList<EgresoDeCajaDto>? _delDia;
+
+    private async Task ConsultarDiaAsync()
+    {
+        using var c = _consulta.Iniciar();
+        var r = await Cliente.EgresosAsync(null, _dia);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los egresos del día."); return; }
+        _delDia = r.Value ?? [];
+    }
     private SesionDeCajaDto? _sesion;
     private IReadOnlyList<EgresoDeCajaDto> _egresos = [];
     private PersonSearchPicker.PersonSearchItem? _titular, _recibe;
@@ -193,14 +263,41 @@
     private Func<Guid?, Task>? _repetir;
     private ClaveDeOperacion _clave = new();
 
-    private bool Listo => _titular is not null && _valor > 0m && _clase switch
+    private bool Listo => TitularDelEgreso is not null && _valor > 0m && _clase switch
     {
         1 or 5 => Guid.TryParse(_producto, out _) && _firmasVerificadas,
         2 => Guid.TryParse(_producto, out _),
         3 => Guid.TryParse(_saldo, out _),
-        4 => Guid.TryParse(_concepto, out _) && !string.IsNullOrWhiteSpace(_motivo),
+        4 => Guid.TryParse(_concepto, out _) && !string.IsNullOrWhiteSpace(_motivo) && (ConceptoElegido is not { CrossDocumentMode: > 0 } || !string.IsNullOrWhiteSpace(_cruce)),
         _ => false,
     };
+
+    // 2026-12-01 (pedido del dueño): el egreso vario sigue las reglas de su concepto —a nombre del tercero fijo o de uno de la lista, con su documento cruce—.
+    private string _terceroDelConcepto = "";
+    private string? _cruce;
+    private List<ObligacionPagableDto> _creditosConSaldo = [];
+
+    private ConceptoVarioDto? ConceptoElegido => Guid.TryParse(_concepto, out var id) ? _conceptos.FirstOrDefault(c => c.PublicId == id) : null;
+
+    /// <summary>A nombre de quién va el egreso: el tercero fijo del concepto, el elegido de su lista o el titular buscado.</summary>
+    private Guid? TitularDelEgreso => _clase == 4 && ConceptoElegido is { } c
+        ? c.ThirdPartyMode == 2 ? c.DefaultThirdPartyPublicId
+          : c.ThirdPartyMode == 3 && c.AllowedThirdParties is { Count: > 0 } ? (Guid.TryParse(_terceroDelConcepto, out var t) ? t : null)
+          : _titular?.PublicId
+        : _titular?.PublicId;
+
+    private void ConceptoCambio()
+    {
+        _terceroDelConcepto = ConceptoElegido?.AllowedThirdParties?.FirstOrDefault(t => t.IsDefault)?.PersonPublicId.ToString() ?? "";
+        _cruce = ConceptoElegido is { CrossDocumentMode: 2 } c ? $"{c.Code}-{DateTime.Today:yyyyMM}" : null;
+        if (ConceptoElegido is { SuggestedAmount: { } sugerido } && _valor == 0m) _valor = sugerido;
+    }
+
+    /// <summary>El saldo a favor del crédito elegido se propone como valor.</summary>
+    private void ProductoElegido()
+    {
+        if (_clase == 2 && Guid.TryParse(_producto, out var id) && _creditosConSaldo.FirstOrDefault(o => o.ObligationPublicId == id) is { } o) _valor = o.CreditBalance;
+    }
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -224,6 +321,8 @@
     private async Task CambioDeClaseAsync()
     {
         _clave = new ClaveDeOperacion();
+        // 2026-12-01: lo de la clase anterior no viaja a la nueva.
+        (_concepto, _terceroDelConcepto, _cruce, _motivo, _valor, _firmasVerificadas) = ("", "", null, null, 0m, false);
         if (_clase == 4 && _conceptos.Count == 0)
         {
             var c = await Configuracion.ConceptosAsync(incluirInactivos: false);
@@ -243,16 +342,22 @@
         using var g = _guardado.Iniciar();
         if (_clase == 3)
         {
-            var s = await Saldos.SaldosAsync(1);
-            _saldos = (s.Value ?? []).Where(x => x.PersonPublicId == persona.PublicId && x.Balance > 0m).ToList();
+            var s = await Saldos.SaldosAsync(1, persona: persona.PublicId);
+            // Los anticipos de concepto (orígenes 8 y 9) se cruzan en la caja con su medio: no se devuelven.
+            _saldos = (s.Value ?? []).Where(x => x.PersonPublicId == persona.PublicId && x.Balance > 0m && x.Origin is not (8 or 9)).ToList();
+            if (_saldos.Count == 0) await Notification.InfoAsync("La persona no tiene saldos a favor por devolver.");
             return;
         }
         if (_clase == 4) return;
         var r = await Caja.LoQuePuedePagarAsync(persona.PublicId, null, false);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los productos de la persona."); return; }
+        // 2026-12-01: sólo los créditos con saldo a favor (con cuánto) y sólo las cuentas de ahorro (los aportes no se retiran en la caja).
+        _creditosConSaldo = (r.Value.Obligations?.Obligations ?? []).Where(o => o.CreditBalance > 0m).ToList();
         _productos = _clase == 2
-            ? (r.Value.Obligations?.Obligations ?? []).Select(o => (o.ObligationPublicId, $"{o.Number} · {o.CreditLineName}")).ToList()
-            : (r.Value.Accounts?.Accounts ?? []).Select(c => (c.AccountPublicId, $"{c.Number} · {c.LineName}")).ToList();
+            ? _creditosConSaldo.Select(o => (o.ObligationPublicId, $"{o.Number} · {o.CreditLineName} · saldo a favor {o.CreditBalance:N0}")).ToList()
+            : (r.Value.Accounts?.Accounts ?? []).Where(c => c.Nature == 2).Select(c => (c.AccountPublicId, $"{c.Number} · {c.LineName}")).ToList();
+        if (_productos.Count == 0)
+            await Notification.InfoAsync(_clase == 2 ? "La persona no tiene créditos con saldo a favor." : "La persona no tiene cuentas de ahorro.");
     }
 
     private async Task CargarFirmasAsync()
@@ -266,13 +371,13 @@
 
     private async Task EgresarAsync(Guid? aprobacion)
     {
-        if (_sesion is null || _titular is null) return;
+        if (_sesion is null || TitularDelEgreso is not { } titular) return;
         using (_guardado.Iniciar())
         {
-            var request = new EgresoRequest(_sesion.PublicId, _clase, _titular.PublicId, _valor, Guid.TryParse(_producto, out var p) ? p : null,
+            var request = new EgresoRequest(_sesion.PublicId, _clase, titular, _valor, Guid.TryParse(_producto, out var p) ? p : null,
                 Guid.TryParse(_saldo, out var s) ? s : null, Guid.TryParse(_concepto, out var c) ? c : null, _recibe?.PublicId,
-                _clase is 1 or 5 && _firmasVerificadas ? [_titular.PublicId] : null, Guid.TryParse(_firma, out var firma) ? firma : null,
-                string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim());
+                _clase is 1 or 5 && _firmasVerificadas ? [titular] : null, Guid.TryParse(_firma, out var firma) ? firma : null,
+                string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _clase == 4 && !string.IsNullOrWhiteSpace(_cruce) ? _cruce.Trim() : null);
             var r = await Cliente.EgresarAsync(request, _clave, aprobacion);
             if (PideAprobacion(r, $"Egreso de {_valor:N0}", EgresarAsync)) return;
             if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo entregar el egreso."); return; }

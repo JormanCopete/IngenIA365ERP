@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using IngenIA365ERP.Application.Common.Models;
 using System.Security.Cryptography;
 using System.Text;
 using IngenIA365ERP.Application.Common.Alerts;
@@ -178,6 +179,11 @@ public sealed class AplicacionNoInteractiva(
 
         var actor = await actorActual.ObtenerAsync(ct);
         var hoy = reloj.HoyLocal;
+        // 2026-12-01 (pedido del dueño): un concepto vario que entra por banco o por un proceso cumple las mismas reglas que en la caja —activo y de ingreso, su
+        // tope, su tercero (fijo, de la lista o quien paga) y su documento cruce (el del período si el concepto lo lleva)—.
+        var normalizadas = await ConceptosConSusReglasAsync(linea, ct);
+        if (normalizadas.IsFailure) return Rechazo(normalizadas.Error.Code, normalizadas.Error.Message);
+        linea = linea with { Parts = normalizadas.Value };
         var titulares = linea.Parts.Select(p => p.BeneficiaryPersonPublicId).Append(linea.PayerPersonPublicId).Distinct().ToList();
         var personas = await db.People.AsNoTracking().Where(p => titulares.Contains(p.PublicId)).ToDictionaryAsync(p => p.PublicId, p => p.Id, ct);
         if (!personas.TryGetValue(linea.PayerPersonPublicId, out var pagador)) return Rechazo(ErroresDeRecaudo.CodigoNoEncontrado, "El pagador no existe en el maestro de personas.");
@@ -519,6 +525,33 @@ public sealed class AplicacionNoInteractiva(
             .FirstOrDefaultAsync(ct)
         ?? await db.PaymentMeans.AsNoTracking().Where(m => (m.Class == PaymentMeansClass.Transfer || m.Class == PaymentMeansClass.BankDeposit) && m.IsActive)
             .OrderBy(m => m.DisplayOrder).ThenBy(m => m.Id).Select(m => (int?)m.Id).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): las partes de concepto vario con las reglas del concepto aplicadas (las demás pasan igual). El tercero sale de
+    /// <see cref="Common.TercerosDeConceptos.BeneficiarioAsync"/> con el de la parte; el documento cruce del período se pone si falta. (nuevo)
+    /// </summary>
+    private async Task<Result<IReadOnlyList<ParteNoInteractiva>>> ConceptosConSusReglasAsync(LineaNoInteractiva linea, CancellationToken ct)
+    {
+        if (linea.Parts.All(p => p.Target != ApplicationTarget.MiscConcept)) return Result.Success(linea.Parts);
+        var salida = new List<ParteNoInteractiva>(linea.Parts.Count);
+        foreach (var p in linea.Parts)
+        {
+            if (p.Target != ApplicationTarget.MiscConcept) { salida.Add(p); continue; }
+            var concepto = p.MiscConceptPublicId is { } id ? await db.MiscConcepts.AsNoTracking().FirstOrDefaultAsync(c => c.PublicId == id, ct) : null;
+            if (concepto is null || concepto.Status != ReceiptsCatalogStatus.Active || concepto.Direction != MiscConceptDirection.Income)
+                return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(ErroresDeRecaudo.ConceptoInvalido());
+            if (concepto.MaxAmount is { } maximo && p.Amount > maximo)
+                return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(new Error(ErroresDeRecaudo.CodigoConceptoInvalido, $"El concepto {concepto.Code} admite hasta {maximo:N0}."));
+            var cruce = concepto.CrossDocumentMode == MiscConceptCrossDocumentMode.ByPeriod && string.IsNullOrWhiteSpace(p.CrossDocument)
+                ? concepto.CruceDelPeriodo(linea.ValueDate) : p.CrossDocument?.Trim();
+            if (concepto.RequiresCrossDocument && string.IsNullOrWhiteSpace(cruce))
+                return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(ErroresDeRecaudo.CruceRequerido(concepto.Code));
+            var tercero = await Common.TercerosDeConceptos.BeneficiarioAsync(db, concepto, p.BeneficiaryPersonPublicId, p.BeneficiaryPersonPublicId, ct);
+            if (tercero.IsFailure) return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(tercero.Error);
+            salida.Add(p with { BeneficiaryPersonPublicId = tercero.Value, CrossDocument = cruce });
+        }
+        return Result.Success<IReadOnlyList<ParteNoInteractiva>>(salida);
+    }
 
     private async Task<IReadOnlyDictionary<Guid, int>> ConceptosAsync(IReadOnlyList<ParteNoInteractiva> partes, CancellationToken ct)
     {

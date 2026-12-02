@@ -68,7 +68,7 @@ public sealed class ConciliacionMinimaTests(CentralIdentityApiFixture fx)
         var numeroDelCheque = cheque.GetProperty("checkNumber").GetInt64();
         await ChequesYRemesasE2E.EntregarAsync(http, admin, Id(cheque), hoy);
 
-        var boveda = await ChequesYRemesasE2E.BovedaConEfectivoAsync(http, esc, 10);
+        var boveda = await ChequesYRemesasE2E.BovedaConEfectivoAsync(http, esc, 10, cuenta);
         var remesa = (await ChequesYRemesasE2E.RemesarAsync(http, esc, boveda, cuenta, await ChequesYRemesasE2E.ActaAsync(http, admin, boveda.Boveda), 10, Sello))
             .GetProperty("remittancePublicId").GetGuid();
 

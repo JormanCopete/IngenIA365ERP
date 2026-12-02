@@ -130,10 +130,11 @@ public static class CodigosDeConceptosVarios
 internal static class ConceptosDeRecaudo
 {
     public static MiscConceptDto Dto(MiscConcept c, TerceroDeConcepto? fijo = null, CuentaDeConceptoVarioDto? cuenta = null,
-        (Guid PublicId, string Code)? medio = null) => new(c.PublicId, c.Code, c.Name,
+        (Guid PublicId, string Code)? medio = null, IReadOnlyList<TerceroPermitidoDto>? permitidos = null) => new(c.PublicId, c.Code, c.Name,
         c.Direction, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresInvoice, c.RequiresApproval, c.MaxAmount, c.IsSystem, c.Status, c.ThirdPartyMode,
         fijo?.PublicId, fijo?.Nombre, c.SuggestedAmount, cuenta?.AccountCode, cuenta?.AccountName, c.CollectedForThirdParty, c.IsAdvance, medio?.PublicId, medio?.Code,
-        c.AdvanceCreditLineCode);
+        c.AdvanceCreditLineCode, c.CrossDocumentMode, cuenta?.AccountPublicId is { } a && a != Guid.Empty ? a : null, cuenta?.Specific ?? false,
+        cuenta?.RequiresThirdParty ?? false, cuenta?.RequiresCrossDocument ?? false, cuenta?.RequiresCostCenter ?? false, permitidos ?? []);
 
     /// <summary>
     /// 2026-11-23 (cruce automático): la línea de Cartera que cubre el anticipo, en mayúsculas y sin espacios; nula si el concepto no es anticipo o no la dice
@@ -158,8 +159,9 @@ internal static class ConceptosDeRecaudo
         var medios = ids.Count == 0
             ? new Dictionary<int, (Guid, string)>()
             : await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => (m.PublicId, m.Code), ct);
+        var permitidos = await TercerosDeConceptos.PermitidosAsync(db, conceptos.Select(c => c.Id).ToList(), ct);
         return conceptos.Select(c => Dto(c, fijos.GetValueOrDefault(c.Id), cuentas.GetValueOrDefault(c.Code),
-            c.AdvanceMeansId is { } m && medios.TryGetValue(m, out var medio) ? medio : null)).ToList();
+            c.AdvanceMeansId is { } m && medios.TryGetValue(m, out var medio) ? medio : null, permitidos.GetValueOrDefault(c.Id))).ToList();
     }
 
     public static async Task<MiscConceptDto> DtoAsync(IApplicationDbContext db, IContabilidadParaRecaudo? contabilidad, IDateTimeService? reloj, MiscConcept c,
@@ -177,13 +179,14 @@ internal static class ConceptosDeRecaudo
     /// ese medio no es de otro anticipo. Las dos no van juntas. Devuelve el Id del medio (nulo si no es anticipo).
     /// </summary>
     public static async Task<Result<int?>> MarcasAsync(IApplicationDbContext db, Guid? concepto, MiscConceptDirection sentido, MiscConceptThirdPartyMode modo,
-        bool exigeFactura, bool paraTerceros, bool anticipo, Guid? medio, CancellationToken ct)
+        bool exigeFactura, bool paraTerceros, bool anticipo, Guid? medio, CancellationToken ct, int tercerosPermitidos = 0)
     {
         static Result<int?> No(string m) => Result.Failure<int?>(new Error(CodigoMarcasIncompatibles, m));
         if (paraTerceros && anticipo) return No("Un concepto no puede ser a la vez recaudo para terceros y anticipo.");
         if ((paraTerceros || anticipo) && sentido != MiscConceptDirection.Income) return No("El recaudo para terceros y el anticipo son conceptos de ingreso.");
-        if (paraTerceros && modo != MiscConceptThirdPartyMode.FixedThirdParty)
-            return No("El recaudo para terceros lleva el tercero fijo: es a quien se le paga lo recaudado.");
+        // 2026-12-01 (pedido del dueño, el SOAT con varias aseguradoras): también con el tercero que elige el cajero, siempre que sea de una lista cerrada.
+        if (paraTerceros && !(modo == MiscConceptThirdPartyMode.FixedThirdParty || (modo == MiscConceptThirdPartyMode.ChosenByCashier && tercerosPermitidos > 0)))
+            return No("El recaudo para terceros va a nombre de a quien se le paga: un tercero fijo, o el que elija el cajero de la lista de terceros permitidos.");
         if (!anticipo) return Result.Success<int?>(null);
         if (modo != MiscConceptThirdPartyMode.Payer) return No("El anticipo queda a nombre de quien paga: el tercero del concepto es «quien paga».");
         if (exigeFactura) return No("Un anticipo no exige factura: el cargo todavía no existe.");
@@ -202,6 +205,94 @@ internal static class ConceptosDeRecaudo
         if (modo != MiscConceptThirdPartyMode.FixedThirdParty) return Result.Success<int?>(null);
         var id = publico is { } p ? await db.People.AsNoTracking().Where(x => x.PublicId == p).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct) : null;
         return id is null ? Result.Failure<int?>(ErroresDeRecaudo.PersonaNoEncontrada()) : Result.Success(id);
+    }
+}
+
+/// <summary>
+/// 2026-12-01 (pedido del dueño: SOAT, SOLIDARIA y los varios «dinámicos, seguros y flexibles»): lo común de crear y editar un concepto vario sobre su documento
+/// cruce, sus terceros permitidos y su cuenta. La cuenta no se guarda en Recaudo: se fija como la regla propia del concepto en la matriz de Recaudo por el puerto de
+/// Contabilidad, y sólo con el permiso de la matriz (<c>Accounting.ReceiptsMatrix.Manage</c>). Lo que la cuenta exige se respeta al guardar. (nuevo)
+/// </summary>
+internal static class ConfiguracionDeConceptos
+{
+    public const string PermisoDeLaMatriz = "Accounting.ReceiptsMatrix.Manage";
+    public const string CodigoCuentaSinPermiso = "Receipts.MiscConcept.AccountForbidden";
+    public const string CodigoExigenciasDeLaCuenta = "Receipts.MiscConcept.AccountRequirements";
+    public const int MaximoDeTerceros = 50;
+
+    /// <summary>El modo del documento cruce: el pedido o, sin él, el que dicen las marcas de siempre; el recaudo para terceros y la factura nunca quedan sin cruce.</summary>
+    public static MiscConceptCrossDocumentMode Modo(MiscConceptCrossDocumentMode? pedido, bool exigeCruce, bool exigeFactura, bool paraTerceros)
+    {
+        var modo = pedido ?? (paraTerceros ? MiscConceptCrossDocumentMode.ByPeriod : exigeCruce ? MiscConceptCrossDocumentMode.Required : MiscConceptCrossDocumentMode.None);
+        if (modo == MiscConceptCrossDocumentMode.None && paraTerceros) return MiscConceptCrossDocumentMode.ByPeriod;
+        if (modo == MiscConceptCrossDocumentMode.None && exigeFactura) return MiscConceptCrossDocumentMode.Required;
+        return modo;
+    }
+
+    /// <summary>
+    /// Los terceros permitidos pedidos, resueltos a personas: nula = no se tocan (editar sin la lista); vacía fuera de «el que elija el cajero». A lo sumo uno
+    /// propuesto, sin repetidos, hasta <see cref="MaximoDeTerceros"/>.
+    /// </summary>
+    public static async Task<Result<List<(int PersonId, bool IsDefault)>?>> TercerosAsync(IApplicationDbContext db, MiscConceptThirdPartyMode modo,
+        IReadOnlyList<TerceroPermitidoRequest>? pedidos, CancellationToken ct)
+    {
+        if (pedidos is null) return Result.Success<List<(int, bool)>?>(null);
+        if (modo != MiscConceptThirdPartyMode.ChosenByCashier) return Result.Success<List<(int, bool)>?>([]);
+        var unicos = pedidos.GroupBy(p => p.PersonPublicId).Select(g => new TerceroPermitidoRequest(g.Key, g.Any(x => x.IsDefault))).ToList();
+        if (unicos.Count > MaximoDeTerceros)
+            return Result.Failure<List<(int, bool)>?>(new Error(CodigosDeConceptosVarios.MarcasIncompatibles, $"Un concepto admite hasta {MaximoDeTerceros} terceros permitidos."));
+        if (unicos.Count(p => p.IsDefault) > 1)
+            return Result.Failure<List<(int, bool)>?>(new Error(CodigosDeConceptosVarios.MarcasIncompatibles, "Sólo un tercero permitido puede ser el propuesto."));
+        var ids = unicos.Select(p => p.PersonPublicId).ToList();
+        var personas = await db.People.AsNoTracking().Where(p => ids.Contains(p.PublicId)).ToDictionaryAsync(p => p.PublicId, p => p.Id, ct);
+        if (personas.Count != ids.Count) return Result.Failure<List<(int, bool)>?>(ErroresDeRecaudo.PersonaNoEncontrada());
+        return Result.Success<List<(int, bool)>?>(unicos.Select(p => (personas[p.PersonPublicId], p.IsDefault)).ToList());
+    }
+
+    /// <summary>Deja la lista de terceros permitidos del concepto como la pedida (sin guardar): da de baja los que salen, agrega los nuevos y marca el propuesto.</summary>
+    public static async Task ReemplazarTercerosAsync(IApplicationDbContext db, MiscConcept concepto, List<(int PersonId, bool IsDefault)> lista, CancellationToken ct)
+    {
+        var actuales = concepto.Id == 0 ? [] : await db.MiscConceptThirdParties.Where(t => t.MiscConceptId == concepto.Id).ToListAsync(ct);
+        foreach (var sale in actuales.Where(a => lista.All(l => l.PersonId != a.PersonId))) db.MiscConceptThirdParties.Remove(sale);
+        foreach (var (persona, propuesto) in lista)
+        {
+            if (actuales.FirstOrDefault(a => a.PersonId == persona) is { } existente) existente.IsDefault = propuesto;
+            else db.MiscConceptThirdParties.Add(new MiscConceptThirdParty { MiscConceptId = concepto.Id, PersonId = persona, IsDefault = propuesto });
+        }
+    }
+
+    /// <summary>
+    /// La cuenta con que quedará el concepto y si cambia: la pedida (con el permiso de la matriz y si sirve para Recaudo) o, sin pedir una distinta, la que la matriz
+    /// le da hoy. Nula si no tiene ninguna.
+    /// </summary>
+    public static async Task<Result<(CuentaDeConceptoVarioDto? Cuenta, bool Cambia)>> CuentaAsync(IContabilidadParaRecaudo? contabilidad,
+        IngenIA365ERP.Application.Payroll.Services.IPermissionChecker? permisos, string codigo, Guid? pedida, DateOnly hoy, CancellationToken ct)
+    {
+        var actual = contabilidad is null ? null
+            : (await contabilidad.CuentasDeConceptosVariosAsync([codigo], hoy, ct)).GetValueOrDefault(codigo);
+        if (pedida is not { } cuenta || (actual is { Specific: true } && actual.AccountPublicId == cuenta))
+            return Result.Success<(CuentaDeConceptoVarioDto?, bool)>((actual, false));
+        if (permisos is not null && !await permisos.HasPermissionAsync(PermisoDeLaMatriz, ct))
+            return Result.Failure<(CuentaDeConceptoVarioDto?, bool)>(new Error(CodigoCuentaSinPermiso,
+                "Cambiar la cuenta del concepto cambia la matriz contable de Recaudo: hace falta el permiso «Accounting.ReceiptsMatrix.Manage». Guarde sin cambiar la cuenta o pídale a Contabilidad que la fije."));
+        if (contabilidad is null) return Result.Failure<(CuentaDeConceptoVarioDto?, bool)>(SinContabilidadParaConceptos.Error);
+        var elegida = await contabilidad.CuentaParaConceptoAsync(codigo, cuenta, ct);
+        return elegida.IsFailure
+            ? Result.Failure<(CuentaDeConceptoVarioDto?, bool)>(elegida.Error)
+            : Result.Success<(CuentaDeConceptoVarioDto?, bool)>((elegida.Value, true));
+    }
+
+    /// <summary>Lo que la cuenta exige y el concepto no cumple: documento cruce sin modo, o centro de costo sin centro en la regla. Nulo si cumple.</summary>
+    public static Error? Exigencias(CuentaDeConceptoVarioDto? cuenta, bool cambia, MiscConceptCrossDocumentMode modo)
+    {
+        if (cuenta is null) return null;
+        if (cuenta.RequiresCrossDocument && modo == MiscConceptCrossDocumentMode.None)
+            return new Error(CodigoExigenciasDeLaCuenta,
+                $"La cuenta {cuenta.AccountCode} exige documento cruce: en el concepto elija «obligatorio» o «por período» para que la caja lo pida.");
+        if (cuenta.RequiresCostCenter && (cambia || !cuenta.RuleHasCostCenter))
+            return new Error(CodigoExigenciasDeLaCuenta,
+                $"La cuenta {cuenta.AccountCode} exige centro de costo: fije la regla del concepto con su centro de costo en Contabilidad › Recaudo › Matriz.");
+        return null;
     }
 }
 
@@ -232,7 +323,8 @@ public sealed record CreateMiscConceptCommand(
     string Code, string Name, MiscConceptDirection Direction, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresInvoice,
     bool RequiresApproval, decimal? MaxAmount, MiscConceptThirdPartyMode ThirdPartyMode = MiscConceptThirdPartyMode.Payer, Guid? DefaultThirdPartyPublicId = null,
     decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null,
-    string? AdvanceCreditLineCode = null)
+    string? AdvanceCreditLineCode = null, MiscConceptCrossDocumentMode? CrossDocumentMode = null, Guid? AccountPublicId = null,
+    IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null)
     : IRequest<Result<MiscConceptDto>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -252,7 +344,8 @@ public sealed class CreateMiscConceptCommandValidator : AbstractValidator<Create
     }
 }
 
-public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IContabilidadParaRecaudo? contabilidad = null, IDateTimeService? reloj = null)
+public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IContabilidadParaRecaudo? contabilidad = null, IDateTimeService? reloj = null,
+    IngenIA365ERP.Application.Payroll.Services.IPermissionChecker? permisos = null)
     : IRequestHandler<CreateMiscConceptCommand, Result<MiscConceptDto>>
 {
     public async Task<Result<MiscConceptDto>> Handle(CreateMiscConceptCommand request, CancellationToken ct)
@@ -262,9 +355,17 @@ public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IC
             return Result.Failure<MiscConceptDto>(CodigoDeCatalogo.Duplicado("un concepto vario", codigo, existente.Name, existente.PublicId));
         var tercero = await ConceptosDeRecaudo.TerceroFijoAsync(db, request.ThirdPartyMode, request.DefaultThirdPartyPublicId, ct);
         if (tercero.IsFailure) return Result.Failure<MiscConceptDto>(tercero.Error);
+        // 2026-12-01 (pedido del dueño): terceros permitidos, documento cruce y cuenta.
+        var permitidos = await ConfiguracionDeConceptos.TercerosAsync(db, request.ThirdPartyMode, request.AllowedThirdParties ?? [], ct);
+        if (permitidos.IsFailure) return Result.Failure<MiscConceptDto>(permitidos.Error);
         var marcas = await ConceptosDeRecaudo.MarcasAsync(db, null, request.Direction, request.ThirdPartyMode, request.RequiresInvoice, request.CollectedForThirdParty,
-            request.IsAdvance, request.AdvanceMeansPublicId, ct);
+            request.IsAdvance, request.AdvanceMeansPublicId, ct, permitidos.Value!.Count);
         if (marcas.IsFailure) return Result.Failure<MiscConceptDto>(marcas.Error);
+        var modo = ConfiguracionDeConceptos.Modo(request.CrossDocumentMode, request.RequiresCrossDocument, request.RequiresInvoice, request.CollectedForThirdParty);
+        var hoy = reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.Now);
+        var cuenta = await ConfiguracionDeConceptos.CuentaAsync(contabilidad, permisos, codigo, request.AccountPublicId, hoy, ct);
+        if (cuenta.IsFailure) return Result.Failure<MiscConceptDto>(cuenta.Error);
+        if (ConfiguracionDeConceptos.Exigencias(cuenta.Value.Cuenta, cuenta.Value.Cambia, modo) is { } exigencia) return Result.Failure<MiscConceptDto>(exigencia);
         var concepto = new MiscConcept
         {
             Code = codigo,
@@ -284,9 +385,21 @@ public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IC
             AdvanceMeansId = marcas.Value,
             AdvanceCreditLineCode = ConceptosDeRecaudo.LineaQueCubre(request.IsAdvance, request.AdvanceCreditLineCode),
         };
-        if (concepto.CollectedForThirdParty) concepto.RequiresCrossDocument = true;
+        concepto.CrossDocumentMode = modo;
+        concepto.RequiresCrossDocument = modo != MiscConceptCrossDocumentMode.None;
         db.MiscConcepts.Add(concepto);
         await db.SaveChangesAsync(ct);
+        if (permitidos.Value.Count > 0)
+        {
+            await ConfiguracionDeConceptos.ReemplazarTercerosAsync(db, concepto, permitidos.Value, ct);
+            await db.SaveChangesAsync(ct);
+        }
+        if (cuenta.Value.Cambia)
+        {
+            var fijada = await contabilidad!.FijarCuentaDeConceptoVarioAsync(codigo, request.AccountPublicId!.Value, hoy, ct);
+            if (fijada.IsFailure)
+                return Result.Failure<MiscConceptDto>(new Error(fijada.Error.Code, $"El concepto {codigo} quedó creado, pero sin su cuenta: {fijada.Error.Message}"));
+        }
         return Result.Success(await ConceptosDeRecaudo.DtoAsync(db, contabilidad, reloj, concepto, ct));
     }
 }
@@ -296,7 +409,8 @@ public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IC
 public sealed record UpdateMiscConceptCommand(
     Guid PublicId, string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresInvoice, bool RequiresApproval, decimal? MaxAmount,
     MiscConceptThirdPartyMode ThirdPartyMode = MiscConceptThirdPartyMode.Payer, Guid? DefaultThirdPartyPublicId = null, decimal? SuggestedAmount = null,
-    bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null, string? AdvanceCreditLineCode = null)
+    bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null, string? AdvanceCreditLineCode = null,
+    MiscConceptCrossDocumentMode? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null)
     : IRequest<Result<MiscConceptDto>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -315,7 +429,8 @@ public sealed class UpdateMiscConceptCommandValidator : AbstractValidator<Update
     }
 }
 
-public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IContabilidadParaRecaudo? contabilidad = null, IDateTimeService? reloj = null)
+public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IContabilidadParaRecaudo? contabilidad = null, IDateTimeService? reloj = null,
+    IngenIA365ERP.Application.Payroll.Services.IPermissionChecker? permisos = null)
     : IRequestHandler<UpdateMiscConceptCommand, Result<MiscConceptDto>>
 {
     public async Task<Result<MiscConceptDto>> Handle(UpdateMiscConceptCommand request, CancellationToken ct)
@@ -324,9 +439,20 @@ public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IC
         if (concepto is null) return Result.Failure<MiscConceptDto>(ErroresDeRecaudo.NoEncontrado("El concepto"));
         var tercero = await ConceptosDeRecaudo.TerceroFijoAsync(db, request.ThirdPartyMode, request.DefaultThirdPartyPublicId, ct);
         if (tercero.IsFailure) return Result.Failure<MiscConceptDto>(tercero.Error);
+        // 2026-12-01 (pedido del dueño): terceros permitidos (nula = se conservan), documento cruce y cuenta.
+        var permitidos = await ConfiguracionDeConceptos.TercerosAsync(db, request.ThirdPartyMode, request.AllowedThirdParties, ct);
+        if (permitidos.IsFailure) return Result.Failure<MiscConceptDto>(permitidos.Error);
+        var cuantos = permitidos.Value?.Count
+            ?? (request.ThirdPartyMode == MiscConceptThirdPartyMode.ChosenByCashier
+                ? await db.MiscConceptThirdParties.AsNoTracking().CountAsync(t => t.MiscConceptId == concepto.Id, ct) : 0);
         var marcas = await ConceptosDeRecaudo.MarcasAsync(db, concepto.PublicId, concepto.Direction, request.ThirdPartyMode, request.RequiresInvoice,
-            request.CollectedForThirdParty, request.IsAdvance, request.AdvanceMeansPublicId, ct);
+            request.CollectedForThirdParty, request.IsAdvance, request.AdvanceMeansPublicId, ct, cuantos);
         if (marcas.IsFailure) return Result.Failure<MiscConceptDto>(marcas.Error);
+        var modo = ConfiguracionDeConceptos.Modo(request.CrossDocumentMode, request.RequiresCrossDocument, request.RequiresInvoice, request.CollectedForThirdParty);
+        var hoy = reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.Now);
+        var cuenta = await ConfiguracionDeConceptos.CuentaAsync(contabilidad, permisos, concepto.Code, request.AccountPublicId, hoy, ct);
+        if (cuenta.IsFailure) return Result.Failure<MiscConceptDto>(cuenta.Error);
+        if (ConfiguracionDeConceptos.Exigencias(cuenta.Value.Cuenta, cuenta.Value.Cambia, modo) is { } exigencia) return Result.Failure<MiscConceptDto>(exigencia);
         // 2026-11-23: un concepto que ya recibió anticipos no deja de ser anticipo (sus saldos se cruzan con su medio).
         if (concepto.IsAdvance && !request.IsAdvance && await db.PayerCreditBalances.AsNoTracking().AnyAsync(s => s.MiscConceptId == concepto.Id, ct))
             return Result.Failure<MiscConceptDto>(new Error(ConceptosDeRecaudo.CodigoMarcasIncompatibles,
@@ -337,14 +463,22 @@ public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IC
         concepto.AdvanceCreditLineCode = ConceptosDeRecaudo.LineaQueCubre(request.IsAdvance, request.AdvanceCreditLineCode);
         concepto.Name = request.Name.Trim();
         concepto.RequiresThirdParty = request.RequiresThirdParty || request.RequiresInvoice;
-        concepto.RequiresCrossDocument = request.RequiresCrossDocument || request.RequiresInvoice || request.CollectedForThirdParty;
+        concepto.CrossDocumentMode = modo;
+        concepto.RequiresCrossDocument = modo != MiscConceptCrossDocumentMode.None;
         concepto.RequiresInvoice = request.RequiresInvoice;
         concepto.RequiresApproval = request.RequiresApproval;
         concepto.MaxAmount = request.MaxAmount;
         concepto.ThirdPartyMode = request.ThirdPartyMode;
         concepto.DefaultThirdPartyPersonId = tercero.Value;
         concepto.SuggestedAmount = request.SuggestedAmount;
+        if (permitidos.Value is { } lista) await ConfiguracionDeConceptos.ReemplazarTercerosAsync(db, concepto, lista, ct);
         await db.SaveChangesAsync(ct);
+        if (cuenta.Value.Cambia)
+        {
+            var fijada = await contabilidad!.FijarCuentaDeConceptoVarioAsync(concepto.Code, request.AccountPublicId!.Value, hoy, ct);
+            if (fijada.IsFailure)
+                return Result.Failure<MiscConceptDto>(new Error(fijada.Error.Code, $"El concepto {concepto.Code} quedó guardado, pero la cuenta no cambió: {fijada.Error.Message}"));
+        }
         return Result.Success(await ConceptosDeRecaudo.DtoAsync(db, contabilidad, reloj, concepto, ct));
     }
 }

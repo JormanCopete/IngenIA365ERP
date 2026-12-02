@@ -31,11 +31,19 @@ public static class ClasesDeOrdenDeRecaudo
 }
 
 /// <summary><c>GET /api/receipts/payer-credit-balances?state=&amp;person=</c> (<c>Receipts.CreditBalances.View</c>): los saldos a favor de las oficinas al alcance. (nuevo)</summary>
-public sealed record ListPayerCreditBalancesQuery(PayerCreditBalanceState? State = null, Guid? PersonPublicId = null) : IRequest<Result<IReadOnlyList<PayerCreditBalanceDto>>>;
+/// <remarks>
+/// 2026-12-01: <see cref="IncludeAdvances"/> falso deja fuera los anticipos de concepto (se cruzan en la caja, no se devuelven), y el tope de filas se aplica después
+/// del alcance de oficinas y por lo más reciente primero (antes eran los 500 más viejos de todas las oficinas y los anticipos migrados los llenaban).
+/// </remarks>
+public sealed record ListPayerCreditBalancesQuery(PayerCreditBalanceState? State = null, Guid? PersonPublicId = null, bool IncludeAdvances = true)
+    : IRequest<Result<IReadOnlyList<PayerCreditBalanceDto>>>;
 
 public sealed class ListPayerCreditBalancesQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IDateTimeService reloj)
     : IRequestHandler<ListPayerCreditBalancesQuery, Result<IReadOnlyList<PayerCreditBalanceDto>>>
 {
+    /// <summary>Lo que trae la lista: los más recientes al alcance (para ver otros, se filtra por persona).</summary>
+    public const int MaximoDeFilas = 1000;
+
     public async Task<Result<IReadOnlyList<PayerCreditBalanceDto>>> Handle(ListPayerCreditBalancesQuery request, CancellationToken ct)
     {
         var mio = await alcance.ObtenerAsync(ct);
@@ -46,7 +54,10 @@ public sealed class ListPayerCreditBalancesQueryHandler(IApplicationDbContext db
             var persona = await db.People.AsNoTracking().Where(x => x.PublicId == p).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
             consulta = consulta.Where(s => s.PersonId == persona);
         }
-        var filas = (await consulta.OrderBy(s => s.OpenedOn).Take(500).ToListAsync(ct)).Where(s => mio.IncluyeOficina(s.BranchId)).ToList();
+        if (!request.IncludeAdvances)
+            consulta = consulta.Where(s => s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance);
+        var filas = (await consulta.OrderByDescending(s => s.OpenedOn).ThenByDescending(s => s.Id).ToListAsync(ct))
+            .Where(s => mio.IncluyeOficina(s.BranchId)).Take(MaximoDeFilas).OrderBy(s => s.OpenedOn).ToList();
         var lista = new List<PayerCreditBalanceDto>(filas.Count);
         foreach (var s in filas) lista.Add(await SaldosAFavor.DtoAsync(db, s, reloj.HoyLocal, ct));
         return Result.Success<IReadOnlyList<PayerCreditBalanceDto>>(lista);

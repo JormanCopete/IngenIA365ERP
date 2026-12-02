@@ -386,6 +386,8 @@ public static class AdjuntosDeModulo
     private static readonly string[] PermisosQueSubenSoportesDeCaja =
         ["Receipts.Session.Reclassify", "Receipts.Session.Adjust", "Receipts.Session.SurpriseCount", "Receipts.Session.Close",
          "Receipts.Session.CloseForgotten", "Receipts.Vault.Move", "Receipts.Count.ApproveDifference",
+         // 2026-12-01: el acta de la remesa de la bóveda al banco la sube quien remesa.
+         "Receipts.Vault.Remit",
          // R1 (fase 26): la firma de quien recibe un egreso de caja, con la sesión como dueño.
          "Receipts.Disbursements.Register"];
 
@@ -416,6 +418,12 @@ public static class AdjuntosDeModulo
 
     /// <summary>El extracto bancario cargado (FR-196): se lee con <c>Treasury.Statements.View</c>.</summary>
     public const string ExtractoDeTesoreria = "TreasuryStatement";
+
+    /// <summary>
+    /// 2026-12-01 (revisión de Recaudo): la constancia del banco con que se confirma una remesa de efectivo (antes se digitaba su identificador). El dueño es la
+    /// <b>remesa</b>; se sube con <c>Treasury.Remittances.Confirm</c>, se lee con <c>Treasury.Remittances.View</c> y no se borra. (nuevo)
+    /// </summary>
+    public const string SoporteDeRemesa = "TreasuryRemittanceSupport";
 
     /// <summary>La constancia de entrega de un cheque girado: se lee con <c>Treasury.Checks.View</c>.</summary>
     public const string ConstanciaDeEntregaDeCheque = "TreasuryDeliveryReceipt";
@@ -496,6 +504,7 @@ public static class AdjuntosDeModulo
         [RespuestaDelBancoDeTesoreria] = "Treasury.Orders.View",
         [ExtractoDeTesoreria] = "Treasury.Statements.View",
         [SoporteDeResultadoDelGiro] = "Treasury.Orders.View",
+        [SoporteDeRemesa] = "Treasury.Remittances.View",
         [ConstanciaDeEntregaDeCheque] = "Treasury.Checks.View",
         [CertificacionBancariaDePersona] = VerCuentasDePersona,
         [EvidenciaDeGoLive] = "Platform.GoLive.View",
@@ -893,6 +902,13 @@ public static class AdjuntosDeModulo
                 ? null
                 : new ErrorConDatos(AttachmentErrorCodes.OwnerLocked, "El reporte ya no espera el comprobante del cargue: no está generado o ya se marcó cargado.",
                     new { ownerEntityType });
+        }
+        if (ownerEntityType == SoporteDeRemesa)
+        {
+            // 2026-12-01: la constancia de una remesa que exista, de quien confirma remesas.
+            if (!await permisos.HasPermissionAsync("Treasury.Remittances.Confirm", ct) || !await db.CashRemittances.AnyAsync(r => r.PublicId == ownerEntityPublicId, ct))
+                return new Error("Generic.NotFound", "Remesa no encontrada.");
+            return null;
         }
         if (ownerEntityType == SoporteDeResultadoDelGiro)
         {

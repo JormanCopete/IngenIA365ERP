@@ -8,13 +8,15 @@
 <PageTitle>Reversos de los módulos - IngenIA365ERP</PageTitle>
 
 @* Feature 015, US5 (T0181; FR-059, FR-063, FR-195): las aplicaciones de un recibo que Cartera o Captaciones reversaron. Recaudo nunca devuelve ni reaplica solo: una
-   persona confirma si el dinero se recibió (nace un saldo a favor del pagador) o no (el medio se da de baja). *@
+   persona confirma si el dinero se recibió (nace un saldo a favor del pagador) o no (el medio se da de baja).
+   2026-12-01 (revisión de Recaudo): cada reverso se confirma en su propio cuadro con su nota; «no se recibió» no se ofrece cuando se pagó en efectivo (la caja lo
+   contó); el módulo se muestra por su nombre y el saldo a favor que nace tiene su enlace. *@
 <PermissionGate Required="Receipts.Reversals.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Reversos de los módulos</h3>
         <div class="toolbar">
-            <select class="e-input" @bind="_causa">
+            <select class="e-input" @bind="_causa" @bind:after="CargarAsync">
                 <option value="3">Por confirmar</option>
                 <option value="1">Dinero recibido</option>
                 <option value="2">Dinero no recibido</option>
@@ -26,37 +28,77 @@
     </div>
 
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando reversos…">
-        <table class="data-grid">
-            <thead><tr><th>Recibo</th><th>Producto</th><th>Módulo</th><th>Reverso</th><th>Valor</th><th>Motivo</th><th>Causa</th><th>Confirmó</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var r in _reversos)
-                {
-                    <tr class="@(r.Cause == 3 ? "fila-alerta" : "")">
-                        <td>@r.ReceiptNumber</td><td>@r.ProductNumber</td><td>@r.Module</td><td>@r.ModuleReversalNumber</td><td>@r.Amount.ToString("N2")</td>
-                        <td>@r.Reason</td><td>@Causa(r.Cause)</td><td>@r.ConfirmedByName</td>
-                        <td>
-                            @if (r.Cause == 3)
-                            {
-                                <PermissionGate Required="Receipts.Reversals.Resolve">
-                                    <SfButton CssClass="e-flat" OnClick="@(() => ConfirmarAsync(r, 1))">Dinero recibido</SfButton>
-                                    <SfButton CssClass="e-flat" OnClick="@(() => ConfirmarAsync(r, 2))">No se recibió</SfButton>
-                                </PermissionGate>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
-        <label class="campo">Cómo confirmó el dinero (extracto, arqueo…) * <input class="e-input" @bind="_nota" maxlength="500" /></label>
+        @if (_reversos.Count == 0)
+        {
+            <p class="texto-tenue">No hay reversos con este filtro.</p>
+        }
+        else
+        {
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Recibo</th><th>Producto</th><th>Módulo</th><th>Reverso</th><th>Medio</th><th class="numero">Valor</th><th>Motivo</th><th>Causa</th><th>Confirmó</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var r in _reversos)
+                        {
+                            <tr class="@(r.Cause == 3 ? "fila-alerta" : "")">
+                                <td>@r.ReceiptNumber</td><td>@r.ProductNumber</td><td>@Modulo(r)</td><td>@r.ModuleReversalNumber</td><td>@Medio(r.MeansClass)</td>
+                                <td class="numero">@r.Amount.ToString("N2")</td><td>@r.Reason</td><td>@Causa(r.Cause)</td>
+                                <td>@r.ConfirmedByName<br /><small>@r.ConfirmationNote</small></td>
+                                <td>
+                                    @if (r.Cause == 3)
+                                    {
+                                        <PermissionGate Required="Receipts.Reversals.Resolve">
+                                            <SfButton CssClass="e-flat" OnClick="@(() => Abrir(r))">Confirmar</SfButton>
+                                        </PermissionGate>
+                                    }
+                                    else if (r.PayerCreditBalancePublicId is not null)
+                                    {
+                                        <a href="/recaudo/saldos-a-favor">Ver el saldo a favor</a>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
     </IndicadorDeCarga>
+
+    @if (_elegido is { } e)
+    {
+        <section class="info-card">
+            <h4>Reverso @e.ModuleReversalNumber del recibo @e.ReceiptNumber (@e.Amount.ToString("N2"))</h4>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Confirmando…">
+                <div class="form-grid">
+                    <label class="campo">¿Se recibió el dinero? *
+                        <select class="e-input" @bind="_respuesta">
+                            <option value="1">Sí: nace un saldo a favor del pagador</option>
+                            @if (e.MeansClass != 1) { <option value="2">No: el medio se da de baja (cheque devuelto, transferencia que no llegó)</option> }
+                        </select>
+                    </label>
+                    <label class="campo campo-ancho">Cómo lo confirmó (extracto, arqueo…) * <input class="e-input" @bind="_nota" maxlength="500" /></label>
+                </div>
+                @if (e.MeansClass == 1)
+                {
+                    <p class="texto-apoyo">Se pagó en efectivo y la caja lo contó: el dinero se recibió.</p>
+                }
+                <div class="toolbar">
+                    <SfButton CssClass="e-flat" OnClick="@(() => _elegido = null)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_nota))" OnClick="@ConfirmarAsync">Confirmar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </section>
+    }
 </div>
 </PermissionGate>
 
 @code {
-    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private IReadOnlyList<ReversoDeModuloDto> _reversos = [];
-    private int _causa = 3;
+    private int _causa = 3, _respuesta = 1;
     private string? _nota;
+    private ReversoDeModuloDto? _elegido;
+    private ClaveDeOperacion _clave = new();
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
 
@@ -70,14 +112,38 @@
 
     private static string Causa(int c) => c switch { 1 => "Dinero recibido", 2 => "Dinero no recibido", 3 => "Por confirmar", 4 => "Vuelve al anticipo", _ => "—" };
 
-    private async Task ConfirmarAsync(ReversoDeModuloDto reverso, int causa)
+    /// <summary>El módulo por su nombre: Cartera reversa pagos de créditos y consignaciones de cuentas (Captaciones).</summary>
+    private static string Modulo(ReversoDeModuloDto r) =>
+        r.MessageType.Contains("Consignacion", StringComparison.OrdinalIgnoreCase) ? "Captaciones" : r.Module == "CAR" ? "Cartera" : r.Module;
+
+    private static string Medio(int? clase) => clase switch
     {
-        if (string.IsNullOrWhiteSpace(_nota)) { await Notification.WarningAsync("Escriba cómo confirmó el dinero."); return; }
-        using var g = _carga.Iniciar();
-        var r = await AnulacionesApi.ConfirmarCausaAsync(reverso.PublicId, new CausaDelReversoRequest(causa, _nota.Trim()), new ClaveDeOperacion());
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la causa."); return; }
+        1 => "Efectivo", 2 => "Tarjeta crédito", 3 => "Tarjeta débito", 6 => "Consignación", 7 => "Transferencia", 9 => "Cheque", null => "—", _ => "Otro",
+    };
+
+    private void Abrir(ReversoDeModuloDto r)
+    {
+        _elegido = r;
+        _respuesta = 1;
         _nota = null;
-        await Notification.SuccessAsync(causa == 1 ? "Confirmado: nació un saldo a favor del pagador." : "Confirmado: el medio quedó dado de baja.");
+        _clave = new ClaveDeOperacion();
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        if (_elegido is not { } e || string.IsNullOrWhiteSpace(_nota)) return;
+        using var g = _guardado.Iniciar();
+        var r = await AnulacionesApi.ConfirmarCausaAsync(e.PublicId, new CausaDelReversoRequest(_respuesta, _nota.Trim()), _clave);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la causa."); return; }
+        _elegido = null;
+        // El mensaje dice lo que de verdad pasó: un medio de anticipo vuelve al anticipo sea cual sea la respuesta.
+        await Notification.SuccessAsync(r.Value?.Cause switch
+        {
+            1 => "Confirmado: nació un saldo a favor del pagador.",
+            2 => "Confirmado: el medio quedó dado de baja.",
+            4 => "El pago se hizo con un anticipo: el valor volvió al anticipo.",
+            _ => "Confirmado.",
+        });
         await CargarAsync();
     }
 }

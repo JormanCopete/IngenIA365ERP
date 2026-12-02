@@ -3,83 +3,101 @@
 @using IngenIA365ERP.Shared.Components.Recaudo
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Recaudo
+@using IngenIA365ERP.Shared.Services.Security
 @inject SesionesClient Sesiones
 @inject ConfiguracionDeRecaudoClient Configuracion
 @inject IngenIA365ERP.Shared.Services.Tesoreria.ChequesYRemesasClient RemesasApi
+@inject IngenIA365ERP.Shared.Services.Adjuntos.AdjuntosClient Adjuntos
+@inject PermisosDelUsuario Permisos
 @inject INotificationService Notification
 
 <PageTitle>Bóveda - IngenIA365ERP</PageTitle>
 
 @* Feature 015, US2 (T0098; FR-035, FR-036, FR-182): la bóveda de la oficina —su saldo por denominación y sus movimientos— y lo que se registra desde ella
-   con doble custodia: la remesa que vuelve del banco, el conteo y el billete retenido con su acta. Abastecer una caja y recibir de ella se hacen desde la
-   sesión de la caja. *@
+   con doble custodia: la remesa al banco, la remesa que vuelve del banco, el conteo y el billete retenido con su acta. Abastecer una caja y recibir de ella
+   se hacen desde la sesión de la caja.
+   2026-12-01 (revisión de Recaudo, pedido del dueño): la abre quien opera la bóveda; sin bóvedas dice cómo crearlas; el segundo custodio sale de los custodios de la
+   bóveda; el acta se sube aquí mismo; la remesa que vuelve se elige de las remesas en tránsito de Tesorería; «Remesa al banco» sólo para quien puede remesar; el
+   conteo muestra la diferencia contra el saldo antes de registrarlo. *@
 <PermissionGate Required="Receipts.Vault.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Bóveda</h3>
         <div class="toolbar">
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
-            <PermissionGate Required="Receipts.Vault.Move">
-                <SfButton CssClass="e-primary" Disabled="@string.IsNullOrEmpty(_boveda)" OnClick="@(() => { _clave = new(); _visible = true; })">Registrar movimiento</SfButton>
+            <PermissionGate Required="Receipts.Vault.Move" AnyOf="@(new[] { "Receipts.Vault.Remit" })">
+                <SfButton CssClass="e-primary" Disabled="@(BovedaElegida is null)" OnClick="@AbrirAsync">Registrar movimiento</SfButton>
             </PermissionGate>
         </div>
     </div>
 
-    <label class="campo">Bóveda
-        <select class="e-input" @bind="_boveda" @bind:after="CargarAsync">
-            <option value="">Elija la bóveda…</option>
-            @foreach (var b in _bovedas) { <option value="@b.PublicId">@b.BranchName</option> }
-        </select>
-    </label>
-
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando…">
+        @if (_bovedas.Count == 0 && !_carga.Activa)
+        {
+            <p class="aviso aviso-alerta">No hay bóvedas configuradas. Créela en <a href="/recaudo/configuracion/bovedas">Recaudo › Configuración › Bóvedas</a> (una por oficina,
+                propia o la caja principal) con sus custodios. Mientras no exista, «Recibir de la bóveda» y «Llevar a la bóveda» de Mi caja no funcionan.</p>
+        }
+        else
+        {
+            <label class="campo">Bóveda
+                <select class="e-input" @bind="_boveda" @bind:after="CargarAsync">
+                    @foreach (var b in _bovedas) { <option value="@b.PublicId">@b.BranchName@(b.Status != 1 ? " (inactiva)" : "")</option> }
+                </select>
+            </label>
+            @if (BovedaElegida is { } elegida && CustodiosVigentes(elegida).Count < 2)
+            {
+                <p class="aviso aviso-alerta">Esta bóveda tiene @CustodiosVigentes(elegida).Count custodio(s): con doble custodia hacen falta dos personas distintas. Asígnelos en
+                    <a href="/recaudo/configuracion/bovedas">Bóvedas</a>.</p>
+            }
+        }
         @if (_detalle is not null)
         {
             <div class="kpi-card"><span>Saldo</span><strong>@_detalle.Balance.ToString("N0")</strong></div>
             <table class="data-grid">
-                <thead><tr><th>Denominación</th><th>Cantidad</th><th>Valor</th></tr></thead>
+                <thead><tr><th>Denominación</th><th class="numero">Cantidad</th><th class="numero">Valor</th></tr></thead>
                 <tbody>
-                    @foreach (var d in _detalle.Denominations) { <tr><td>@d.Value.ToString("N0")</td><td>@d.Quantity</td><td>@d.Amount.ToString("N0")</td></tr> }
+                    @foreach (var d in _detalle.Denominations) { <tr><td>@d.Value.ToString("N0")</td><td class="numero">@d.Quantity</td><td class="numero">@d.Amount.ToString("N0")</td></tr> }
                 </tbody>
             </table>
             <h4>Movimientos</h4>
-            <table class="data-grid">
-                <thead><tr><th>Número</th><th>Clase</th><th>Valor</th><th>Sello</th><th>Motivo</th><th>Fecha</th></tr></thead>
-                <tbody>
-                    @foreach (var m in _detalle.Movements)
-                    {
-                        <tr><td>@m.Number</td><td>@Clase(m.Kind)</td><td>@m.Amount.ToString("N0")</td><td>@m.BagSeal</td><td>@m.Reason</td><td>@m.MovedAt.ToLocalTime().ToString("g")</td></tr>
-                    }
-                </tbody>
-            </table>
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Número</th><th>Clase</th><th class="numero">Valor</th><th>Sello</th><th>Motivo</th><th>Fecha</th></tr></thead>
+                    <tbody>
+                        @foreach (var m in _detalle.Movements)
+                        {
+                            <tr><td>@m.Number</td><td>@Clase(m.Kind)</td><td class="numero">@m.Amount.ToString("N0")</td><td>@m.BagSeal</td><td>@m.Reason</td><td>@m.MovedAt.ToLocalTime().ToString("g")</td></tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         }
     </IndicadorDeCarga>
 </div>
 
-<SfDialog @bind-Visible="_visible" Header="Movimiento de bóveda" Width="560px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_visible" Header="Movimiento de bóveda" Width="620px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
                 <div class="form-grid">
                     <label class="campo">Clase
-                        <select class="e-input" @bind="_clase">
-                            <option value="3">Remesa al banco</option>
-                            <option value="4">Remesa que vuelve del banco</option>
-                            <option value="5">Conteo</option>
-                            <option value="6">Billete retenido</option>
+                        <select class="e-input" @bind="_clase" @bind:after="ClaseCambio">
+                            @if (_puedeRemesar) { <option value="3">Remesa al banco</option> }
+                            @if (_puedeMover)
+                            {
+                                <option value="4">Remesa que vuelve del banco</option>
+                                <option value="5">Conteo</option>
+                                <option value="6">Billete retenido</option>
+                            }
                         </select>
                     </label>
                     <label class="campo">Segundo custodio
                         <select class="e-input" @bind="_segundo">
                             <option value="">Elija el custodio…</option>
-                            @foreach (var u in _usuarios) { <option value="@u.PublicId">@u.Username</option> }
+                            @if (BovedaElegida is { } b) { foreach (var u in CustodiosVigentes(b)) { <option value="@u.UserPublicId">@u.UserName</option> } }
                         </select>
                     </label>
-                    <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
-                    @if (_clase is 3 or 6)
-                    {
-                        <label class="campo">Acta (adjunto) * <input class="e-input" @bind="_acta" /></label>
-                    }
+                    <label class="campo">Sello de la bolsa @(_clase == 3 ? "*" : "") <input class="e-input" @bind="_sello" maxlength="40" /></label>
                     @if (_clase == 3)
                     {
                         @* US19 (T0230): la remesa al banco va a una cuenta propia de recaudo y queda en tránsito hasta que Tesorería la confirma. *@
@@ -92,11 +110,36 @@
                     }
                     @if (_clase == 4)
                     {
-                        <label class="campo">Remesa del banco (identificador) <input class="e-input" @bind="_remesaQueVuelve" /></label>
+                        <label class="campo campo-ancho">Remesa que llega *
+                            <select class="e-input" @bind="_remesaQueVuelve">
+                                <option value="">Elija la remesa…</option>
+                                @foreach (var r in _porRecibir) { <option value="@r.RemittancePublicId">@r.Number · @r.Amount.ToString("N0") · sello @r.BagSeal · @r.DispatchDate.ToString("dd/MM/yyyy")</option> }
+                            </select>
+                        </label>
+                        @if (_porRecibir.Count == 0)
+                        {
+                            <small class="texto-tenue campo-ancho">No hay remesas del banco en camino a esta bóveda: Tesorería la registra en Tesorería › Remesas.</small>
+                        }
+                    }
+                    @if (_clase is 3 or 6 && BovedaElegida is { } conActa)
+                    {
+                        <div class="campo campo-ancho">
+                            <SubirSoporte OwnerEntityType="@AdjuntosDeRecaudo.SoporteDeCaja" OwnerEntityPublicId="@conActa.PublicId" Rotulo="Adjuntar el acta" OnSubido="@CargarActasAsync" />
+                            <label class="campo">Acta *
+                                <select class="e-input" @bind="_acta">
+                                    <option value="">Elija el acta…</option>
+                                    @foreach (var a in _actas) { <option value="@a.PublicId">@a.FileName</option> }
+                                </select>
+                            </label>
+                        </div>
                     }
                     <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
                 </div>
                 <ConteoDeBilletes Denominaciones="_denominaciones" Cantidades="_cantidades" />
+                <p class="texto-apoyo">Contado: <b>@Contado.ToString("N0")</b>
+                    @if (_clase == 4 && RemesaElegida is { } remesa && remesa.Amount != Contado) { <span class="texto-alerta"> · la remesa es por @remesa.Amount.ToString("N0")</span> }
+                    @if (_clase == 5 && _detalle is not null) { <span class="@(Contado == _detalle.Balance ? "" : "texto-alerta")"> · diferencia contra el saldo: @((Contado - _detalle.Balance).ToString("N0"))</span> }
+                </p>
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -109,10 +152,11 @@
 
 @code {
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    // Los permisos que deciden qué clases de movimiento se ofrecen (los mismos de los PermissionGate de arriba).
+    private const string PermisoDeMover="Receipts.Vault.Move", PermisoDeRemesar="Receipts.Vault.Remit";
     private ClaveDeOperacion _clave = new();
     private IReadOnlyList<BovedaDto> _bovedas = [];
     private IReadOnlyList<DenominacionDeCajaDto> _denominaciones = [];
-    private IReadOnlyList<Services.Inventario.PersonaDeLaCooperativaDto> _usuarios = [];
     private readonly Dictionary<Guid, int> _cantidades = [];
     private DetalleDeBovedaDto? _detalle;
     private string _boveda = "", _segundo = "", _acta = "";
@@ -120,21 +164,35 @@
     private int _clase = 4;
     private string _cuentaDeRemesa = "", _remesaQueVuelve = "";
     private IReadOnlyList<IngenIA365ERP.Shared.Services.Tesoreria.CuentaDeRecaudoDto> _cuentas = [];
-    private bool _visible;
+    private IReadOnlyList<RemesaPorRecibirDto> _porRecibir = [];
+    private List<IngenIA365ERP.Shared.Services.Adjuntos.AdjuntoDto> _actas = [];
+    private bool _visible, _puedeMover, _puedeRemesar;
+
+    private BovedaDto? BovedaElegida => Guid.TryParse(_boveda, out var id) ? _bovedas.FirstOrDefault(b => b.PublicId == id) : null;
+
+    private RemesaPorRecibirDto? RemesaElegida => Guid.TryParse(_remesaQueVuelve, out var id) ? _porRecibir.FirstOrDefault(r => r.RemittancePublicId == id) : null;
+
+    private decimal Contado => _cantidades.Where(c => c.Value > 0)
+        .Sum(c => (_denominaciones.FirstOrDefault(d => d.CashDenominationPublicId == c.Key)?.Value ?? 0m) * c.Value);
+
+    private static IReadOnlyList<CustodioDto> CustodiosVigentes(BovedaDto b)
+    {
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        return b.Custodians.Where(c => c.ValidFrom <= hoy && (c.ValidTo is null || c.ValidTo >= hoy)).ToList();
+    }
 
     protected override async Task OnInitializedAsync()
     {
         using (var carga = _carga.Iniciar())
         {
+            _puedeMover = await Permisos.TieneAsync(PermisoDeMover);
+            _puedeRemesar = await Permisos.TieneAsync(PermisoDeRemesar);
             var b = await Configuracion.BovedasAsync();
             if (b.IsSuccess && b.Value is not null) _bovedas = b.Value;
+            else if (!b.IsSuccess) await Notification.ErrorAsync(b.ErrorMessage ?? "No se pudieron consultar las bóvedas.");
             var d = await Sesiones.DenominacionesAsync();
             if (d.IsSuccess && d.Value is not null) _denominaciones = d.Value.Where(x => x.IsActive).OrderByDescending(x => x.Value).ToList();
-            var u = await Configuracion.UsuariosAsync();
-            if (u.IsSuccess && u.Value is not null) _usuarios = u.Value.Items.Where(x => x.IsActive).ToList();
-            _boveda = _bovedas.FirstOrDefault()?.PublicId.ToString() ?? "";
-            var cuentas = await RemesasApi.CuentasDeRecaudoAsync();
-            if (cuentas.IsSuccess && cuentas.Value is not null) _cuentas = cuentas.Value.Where(c => c.IsActive).ToList();
+            _boveda = _bovedas.FirstOrDefault(x => x.Status == 1)?.PublicId.ToString() ?? _bovedas.FirstOrDefault()?.PublicId.ToString() ?? "";
         }
         await CargarAsync();
     }
@@ -148,6 +206,36 @@
         _detalle = r.Value;
     }
 
+    private async Task AbrirAsync()
+    {
+        if (BovedaElegida is not { } b) return;
+        _clave = new();
+        _cantidades.Clear();
+        (_segundo, _acta, _sello, _motivo, _cuentaDeRemesa, _remesaQueVuelve) = ("", "", null, null, "", "");
+        _clase = _puedeMover ? 4 : 3;
+        _visible = true;
+        using var g = _guardado.Iniciar();
+        var remesas = await Sesiones.RemesasPorRecibirAsync(b.PublicId);
+        _porRecibir = remesas.IsSuccess && remesas.Value is not null ? remesas.Value : [];
+        if (_puedeRemesar)
+        {
+            var cuentas = await RemesasApi.CuentasDeRecaudoAsync(b.BranchPublicId);
+            if (cuentas.IsSuccess && cuentas.Value is not null) _cuentas = cuentas.Value.Where(c => c.IsActive).ToList();
+        }
+        await CargarActasAsync();
+    }
+
+    private void ClaseCambio() => (_acta, _remesaQueVuelve) = ("", "");
+
+    private async Task CargarActasAsync()
+    {
+        if (BovedaElegida is not { } b) return;
+        var r = await Adjuntos.ListarAsync(AdjuntosDeRecaudo.SoporteDeCaja, b.PublicId);
+        if (!r.IsSuccess) return;
+        _actas = (r.Value ?? []).Where(x => x.Disponible).ToList();
+        if (_actas.Count > 0 && string.IsNullOrEmpty(_acta)) _acta = _actas[^1].PublicId.ToString();
+    }
+
     private static string Clase(int clase) => clase switch
     {
         1 => "Abastece una caja",
@@ -156,6 +244,7 @@
         4 => "Remesa que vuelve",
         5 => "Conteo",
         6 => "Billete retenido",
+        7 => "Saldo inicial",
         _ => "—",
     };
 
@@ -163,6 +252,8 @@
     {
         if (!Guid.TryParse(_boveda, out var boveda)) return;
         if (string.IsNullOrWhiteSpace(_motivo)) { await Notification.WarningAsync("Escriba el motivo."); return; }
+        if (_clase == 4 && RemesaElegida is null) { await Notification.WarningAsync("Elija la remesa que llega del banco."); return; }
+        if (_clase is 3 or 6 && !Guid.TryParse(_acta, out _)) { await Notification.WarningAsync("Adjunte y elija el acta."); return; }
         using var g = _guardado.Iniciar();
         var billetes = _cantidades.Where(c => c.Value > 0).Select(c => new DenominacionContadaRequest(c.Key, c.Value)).ToList();
         if (_clase == 3)
@@ -175,8 +266,6 @@
             var remesa = await RemesasApi.RemesarAsync(boveda, new IngenIA365ERP.Shared.Services.Tesoreria.RemesarDesdeBovedaRequest(cuenta, billetes, _sello.Trim(), actaDeRemesa,
                 Guid.TryParse(_segundo, out var sr) ? sr : null, _motivo.Trim()), _clave);
             if (!remesa.IsSuccess) { await Notification.ErrorAsync(remesa.ErrorMessage ?? "No se pudo despachar la remesa."); return; }
-            _clave = new ClaveDeOperacion();
-            _cantidades.Clear();
             _visible = false;
             await Notification.SuccessAsync($"Remesa {remesa.Value!.RemittanceNumber} en tránsito al banco.");
             await CargarAsync();
@@ -185,8 +274,6 @@
         var r = await Sesiones.MoverBovedaAsync(boveda, new MovimientoDeBovedaRequest(_clase, billetes, _motivo.Trim(), Guid.TryParse(_segundo, out var s) ? s : null,
             _sello, Guid.TryParse(_acta, out var a) ? a : null, Guid.TryParse(_remesaQueVuelve, out var rv) ? rv : null), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el movimiento."); return; }
-        _clave = new ClaveDeOperacion();
-        _cantidades.Clear();
         _visible = false;
         await Notification.SuccessAsync($"Movimiento {r.Value!.Number} registrado.");
         await CargarAsync();

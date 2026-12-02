@@ -117,4 +117,23 @@ public class ReversosDeModulosTests
         (await Confirmar().Handle(new ConfirmModuleReversalCauseCommand(reverso.PublicId, ModuleReversalCause.MoneyNotReceived, "otra vez")
             { OperationKey = Guid.NewGuid() }, default)).Error.Code.Should().Be("Receipts.Reversal.CauseAlreadyConfirmed");
     }
+
+    [Fact]
+    public async Task Lo_pagado_en_efectivo_no_se_da_de_baja_como_no_recibido()
+    {
+        await ReciboAsync();
+        var porcion = _k.C.E.Db.ReceiptApplicationPortions.Single();
+        await Consumir().Handle(new ConsumeLendingPaymentReversalCommand([Aviso(porcion.IdempotencyKey)]), default);
+        var reverso = _k.C.E.Db.ModuleReversals.Single();
+        _k.C.E.Como(_k.C.E.Supervisor);
+
+        var r = await Confirmar().Handle(new ConfirmModuleReversalCauseCommand(reverso.PublicId, ModuleReversalCause.MoneyNotReceived, "No llegó")
+            { OperationKey = Guid.NewGuid() }, default);
+
+        r.Error.Code.Should().Be("Receipts.ModuleReversal.CashWasReceived", "la caja contó el efectivo");
+        _k.C.E.Db.ReceiptMeans.Single().Status.Should().NotBe(Domain.Enums.Receipts.ReceiptMeansState.WrittenOff);
+        var bien = await Confirmar().Handle(new ConfirmModuleReversalCauseCommand(reverso.PublicId, ModuleReversalCause.MoneyReceived, "Visto en el arqueo")
+            { OperationKey = Guid.NewGuid() }, default);
+        bien.Value.MeansClass.Should().Be(Domain.Enums.Core.PaymentMeansClass.Cash);
+    }
 }
