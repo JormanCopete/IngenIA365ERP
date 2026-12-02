@@ -133,6 +133,12 @@ public static class ParametrosDeRecaudoYTesoreria
     /// </summary>
     public const string CajaEntregaConConfirmacion = "Caja.EntregaConConfirmacion";
 
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): en una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a
+    /// la caja fuerte lo recibe y lo cuenta la caja principal de Recaudo. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.
+    /// </summary>
+    public const string CajaPuntoDeVentaEntregaALaCajaPrincipal = "Caja.PuntoDeVentaEntregaALaCajaPrincipal";
+
     /// <summary>Valores de <see cref="CajaFormaDeConteoDelEfectivo"/>.</summary>
     public const string ConteoAElegir = "AElegir", ConteoPorDenominaciones = "Denominaciones", ConteoPorValorGlobal = "ValorGlobal";
     public const string CajaAnticipoMinimoUnaCuota = "Caja.AnticipoMinimoUnaCuota";
@@ -270,6 +276,9 @@ public static class ParametrosDeRecaudoYTesoreria
             Eleccion(ModuloRecaudo, CajaQuienUsaLaBoveda,
                 "Cuando la oficina trabaja con caja principal (los cajeros le entregan el efectivo a la caja principal), qué cajas llevan y sacan efectivo de la caja fuerte: «TodasLasCajas» (el defecto) o «SoloCajaPrincipal». Con bóveda propia la usan todas.",
                 [BovedaTodasLasCajas, BovedaSoloCajaPrincipal], BovedaTodasLasCajas, R1),
+            SiNo(ModuloRecaudo, CajaPuntoDeVentaEntregaALaCajaPrincipal,
+                "En una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a la caja fuerte —al cerrar o a mano— lo recibe y lo cuenta la caja principal de Recaudo, en «Entregas por recibir» de Mi caja. Si cuenta distinto, la diferencia va al cajero del punto de venta o al gasto según Caja.FaltanteDelArqueoSencillo, y el sobrante a sobrantes de caja. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.",
+                false, R1),
             SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
                 "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",
                 true, R1),

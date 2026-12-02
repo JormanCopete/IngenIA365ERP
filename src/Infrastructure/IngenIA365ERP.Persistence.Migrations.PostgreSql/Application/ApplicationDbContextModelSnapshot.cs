@@ -66472,6 +66472,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
 
+                    b.Property<Guid?>("PosMovementDocumentPublicId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
 
@@ -66525,6 +66528,11 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasFilter("\"IsDeleted\" = FALSE AND \"DeliveryMovementId\" IS NOT NULL");
 
                     b.HasIndex("FromMeansId");
+
+                    b.HasIndex("PosMovementDocumentPublicId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_CashMovements_PosMovementDocumentPublicId")
+                        .HasFilter("\"IsDeleted\" = FALSE AND \"PosMovementDocumentPublicId\" IS NOT NULL");
 
                     b.HasIndex("PublicId")
                         .IsUnique()

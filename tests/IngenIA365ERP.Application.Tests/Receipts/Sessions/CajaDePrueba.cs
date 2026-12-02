@@ -34,6 +34,7 @@ internal sealed class CajaDePrueba
     public ICerrojoDeRecaudo Cerrojo { get; } = Substitute.For<ICerrojoDeRecaudo>();
     public IContabilidadParaRecaudo Contabilidad { get; } = Substitute.For<IContabilidadParaRecaudo>();
     public IMotorDeAprobaciones Motor { get; } = Substitute.For<IMotorDeAprobaciones>();
+    public MediatR.ISender Sender { get; } = Substitute.For<MediatR.ISender>();
 
     public CollectionPoint Punto { get; }
 
@@ -111,7 +112,8 @@ internal sealed class CajaDePrueba
     public GetSessionExpectedQueryHandler Esperado() => new(E.Db, E.Alcance, E.Parametros, E.Reloj);
     public GetCurrentSessionQueryHandler Actual() => new(E.Db, E.Actor);
     public RegisterCashMovementCommandHandler Mover() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, E.Segregacion, Emision, E.Parametros);
-    public ReceiveCashDeliveryCommandHandler Recibir() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, E.Segregacion, Emision);
+    public ReceiveCashDeliveryCommandHandler Recibir() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, E.Segregacion, Emision, Sender, E.Parametros);
+    public ListPendingDeliveriesQueryHandler Pendientes() => new(E.Db, E.Alcance, Sender, E.Parametros);
     public ReturnCashDeliveryCommandHandler Devolver() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, Emision);
     public ReclassifyMeansCommandHandler Reclasificar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, Presente, Emision, E.Parametros);
     public RegisterClosingCountCommandHandler Contar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Arqueos, E.Alertas, E.Parametros, E.Segregacion);

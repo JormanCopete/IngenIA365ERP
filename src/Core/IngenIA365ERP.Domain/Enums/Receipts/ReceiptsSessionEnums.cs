@@ -48,6 +48,13 @@ public enum CashMovementKindR
     /// esperado de quien recibe; la diferencia con lo entregado vuelve a lo esperado de quien entregó. Emite <c>Caja</c> ← <c>Caja</c> por lo recibido.
     /// </summary>
     DeliveryReceived = 12,
+
+    /// <summary>
+    /// 2026-12-01, <c>Caja.PuntoDeVentaEntregaALaCajaPrincipal</c> (nuevo): lo que la caja principal recibió, contado, de un retiro a la caja fuerte de una caja
+    /// del punto de venta que no está en la caja única. En el arqueo es una entrada del efectivo; emite <c>Caja</c> por lo recibido contra
+    /// <c>PuenteDelPuntoDeVenta</c> por lo retirado, y la diferencia al cajero del punto de venta, al gasto o a sobrantes.
+    /// </summary>
+    FromPointOfSaleDelivery = 13,
 }
 
 /// <summary>Qué se hace con una diferencia de arqueo (data-model §2.3): nada, cuenta por cobrar al cajero, gasto o sobrante.</summary>

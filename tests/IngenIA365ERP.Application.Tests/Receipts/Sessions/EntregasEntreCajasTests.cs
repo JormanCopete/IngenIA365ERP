@@ -36,7 +36,7 @@ public class EntregasEntreCajasTests
         _c.Recibir().Handle(new ReceiveCashDeliveryCommand(destino.PublicId, entrega.PublicId, CajaDePrueba.Billetes((_c.B50, billetes)), motivo), default);
 
     private async Task<IReadOnlyList<EntregaPorRecibirDto>> PendientesAsync(CashSessionDto sesion) =>
-        (await new ListPendingDeliveriesQueryHandler(_c.E.Db, _c.E.Alcance).Handle(new ListPendingDeliveriesQuery(sesion.PublicId), default)).Value;
+        (await _c.Pendientes().Handle(new ListPendingDeliveriesQuery(sesion.PublicId), default)).Value;
 
     [Fact]
     public async Task La_entrega_sale_de_quien_entrega_y_entra_a_la_otra_caja_solo_cuando_la_recibe()

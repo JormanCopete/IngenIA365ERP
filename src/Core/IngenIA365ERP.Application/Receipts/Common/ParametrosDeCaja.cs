@@ -1,6 +1,7 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Domain.Common.Parametros;
+using IngenIA365ERP.Domain.Enums.Parameters;
 using IngenIA365ERP.Domain.Receipts.Parameters;
 
 namespace IngenIA365ERP.Application.Receipts.Common;
@@ -17,6 +18,17 @@ public sealed class ParametrosDeCaja(ILectorDeParametros lector)
 
     public async Task<bool> SiNoAsync(string clave, DateOnly fecha, CancellationToken ct) =>
         (await ValorAsync(clave, fecha, ct)) is bool b ? b : string.Equals(Defecto(clave), "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// 2026-12-01: desde cuándo rige en «Sí» una clave sí/no a la fecha —el inicio de su vigencia general vigente— o nulo si no está en «Sí» por una vigencia
+    /// guardada (el defecto no cuenta: no tiene fecha de inicio).
+    /// </summary>
+    public async Task<DateOnly?> EnSiDesdeAsync(string clave, DateOnly fecha, CancellationToken ct)
+    {
+        var vigente = (await lector.VigenciasAsync(Modulo, clave, ct))
+            .Where(v => v.ScopeKind == ParameterScopeKind.None && v.VigenteEn(fecha)).OrderByDescending(v => v.ValidFrom).FirstOrDefault();
+        return vigente is not null && bool.TryParse(vigente.Value, out var si) && si ? vigente.ValidFrom : null;
+    }
 
     public async Task<int?> EnteroAsync(string clave, DateOnly fecha, CancellationToken ct) =>
         (await ValorAsync(clave, fecha, ct)) switch

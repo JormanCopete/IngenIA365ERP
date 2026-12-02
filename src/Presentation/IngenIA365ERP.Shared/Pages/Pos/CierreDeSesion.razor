@@ -71,10 +71,11 @@
                         <label class="campo">Al cerrar, el efectivo
                             <select class="e-input" value="@(_destino ?? "")" @onchange="@(e => _destino = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString())">
                                 <option value="">Queda en la caja</option>
-                                <option value="Safe">Va a la caja fuerte</option>
+                                <option value="Safe">Va a la caja fuerte o a la caja principal</option>
                                 <option value="Deposit">Va a consignar</option>
                             </select>
-                            <span class="hint">Con fondo fijo, sale lo contado menos el fondo.</span>
+                            <span class="hint">Con fondo fijo, sale lo contado menos el fondo. Si la oficina trabaja con caja principal, la cajera principal lo
+                                recibe y lo cuenta en Recaudo; si cuenta distinto, la diferencia queda como faltante o sobrante de esta caja.</span>
                         </label>
                     </Extra>
                     <Cancelar>
