@@ -399,6 +399,8 @@ public static class ReconstruccionDeCredito
         [LoanOperationKind.Charge] = new InterpreteDeCargo(),
         // 2026-11-29 (pedido del dueño): los ciclos pagados en el sistema anterior que el plan migrado no corrió.
         [LoanOperationKind.PrepaidCyclesAtCutoff] = new InterpreteDeCiclosPagadosAlCorte(),
+        // 2026-12-02 (pedido del dueño): la corrección de un crédito de la carga (primer vencimiento e interés cargado).
+        [LoanOperationKind.MigratedLoadCorrection] = new InterpreteDeCorreccionDeLaCarga(),
     };
 
     /// <summary>Las tasas del día ya calculadas: la raíz de cada EA es cara y los créditos comparten tasas y usuras (memo puro).</summary>
