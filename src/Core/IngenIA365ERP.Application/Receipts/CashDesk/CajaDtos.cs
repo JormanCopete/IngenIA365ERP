@@ -11,7 +11,9 @@ namespace IngenIA365ERP.Application.Receipts.CashDesk;
 /// </summary>
 public sealed record ConceptoVarioPagableDto(Guid MiscConceptPublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument,
     bool RequiresInvoice, decimal? MaxAmount, MiscConceptThirdPartyMode ThirdPartyMode = MiscConceptThirdPartyMode.Payer, Guid? DefaultThirdPartyPublicId = null,
-    string? DefaultThirdPartyName = null, decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false);
+    string? DefaultThirdPartyName = null, decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false,
+    MiscConceptCrossDocumentMode CrossDocumentMode = MiscConceptCrossDocumentMode.None,
+    IReadOnlyList<Setup.TerceroPermitidoDto>? AllowedThirdParties = null);
 
 /// <summary>
 /// Lo que una persona puede pagar: sus obligaciones, sus cuentas, lo exigible de aportes y ahorros, y los conceptos varios (FR-037). 2026-11-16 (pedido del dueño):

@@ -102,6 +102,31 @@ public class MiscConcept : AuditableEntity
     /// línea (<c>ObligacionCreada</c>), Recaudo le cruza solo el anticipo del deudor. Nula: el anticipo se cruza a mano en la caja.
     /// </summary>
     public string? AdvanceCreditLineCode { get; set; }
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): cómo lleva el documento cruce (<see cref="MiscConceptCrossDocumentMode"/>). <see cref="RequiresCrossDocument"/> se mantiene
+    /// en línea con él (verdadero salvo «ninguno») para quien lo lee. Los existentes: «obligatorio» si lo exigían, «por período» si eran recaudo para terceros.
+    /// </summary>
+    public MiscConceptCrossDocumentMode CrossDocumentMode { get; set; } = MiscConceptCrossDocumentMode.None;
+
+    /// <summary>El documento cruce del período para <paramref name="fechaValor"/>: <c>{código}-{aaaamm}</c>. (nuevo)</summary>
+    public string CruceDelPeriodo(DateOnly fechaValor) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Code}-{fechaValor:yyyyMM}");
+}
+
+/// <summary>
+/// <c>RCD_MiscConceptThirdParties</c> (2026-12-01, pedido del dueño: el SOAT se causa a nombre de una de varias aseguradoras): los terceros entre los que el cajero
+/// elige en un concepto «el que elija el cajero». Sin filas, cualquier persona (como antes). Uno puede ser el propuesto. (nuevo)
+/// </summary>
+public class MiscConceptThirdParty : AuditableEntity
+{
+    public int MiscConceptId { get; set; }
+
+    /// <summary>La persona (<c>COR_People</c>).</summary>
+    public int PersonId { get; set; }
+
+    /// <summary>El que la caja propone al agregar el concepto.</summary>
+    public bool IsDefault { get; set; }
 }
 
 /// <summary>

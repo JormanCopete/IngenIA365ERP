@@ -79,10 +79,45 @@ public interface IContabilidadParaRecaudo
     /// </summary>
     Task<IReadOnlyDictionary<string, CuentaDeConceptoVarioDto>> CuentasDeConceptosVariosAsync(IReadOnlyCollection<string> codigos, DateOnly fecha, CancellationToken ct) =>
         Task.FromResult<IReadOnlyDictionary<string, CuentaDeConceptoVarioDto>>(new Dictionary<string, CuentaDeConceptoVarioDto>());
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): ¿la cuenta sirve para un concepto vario de Recaudo (de movimiento, activa y habilitada para Recaudo)? Devuelve lo que exige
+    /// (tercero, documento cruce, centro de costo) para que la configuración del concepto lo respete. Sin Contabilidad (un doble), el rechazo. (nuevo)
+    /// </summary>
+    Task<Result<CuentaDeConceptoVarioDto>> CuentaParaConceptoAsync(string codigoDelConcepto, Guid cuentaPublicId, CancellationToken ct) =>
+        Task.FromResult(Result.Failure<CuentaDeConceptoVarioDto>(SinContabilidadParaConceptos.Error));
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): que el concepto vario <paramref name="codigoDelConcepto"/> vaya a la cuenta <paramref name="cuentaPublicId"/> desde
+    /// <paramref name="desde"/>: la regla propia del concepto (rol <c>ConceptoVario</c>, cualquier hecho, sólo el código del concepto) en la matriz de Recaudo, con las
+    /// mismas reglas que la pantalla de la matriz (nada retroactivo sobre lo contabilizado). Si ya va ahí, no hace nada. Guarda por su cuenta. (nuevo)
+    /// </summary>
+    Task<Result> FijarCuentaDeConceptoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
+        Task.FromResult(Result.Failure(SinContabilidadParaConceptos.Error));
 }
 
-/// <summary>2026-11-16: la cuenta de la matriz de Recaudo para un concepto vario, informativa (código y nombre del auxiliar). (nuevo)</summary>
-public sealed record CuentaDeConceptoVarioDto(string ConceptCode, string AccountCode, string AccountName);
+/// <summary>2026-12-01: el rechazo cuando Contabilidad no responde a la cuenta de un concepto. (nuevo)</summary>
+public static class SinContabilidadParaConceptos
+{
+    public static readonly Error Error = new("Receipts.MiscConcept.AccountingUnavailable",
+        "Contabilidad no responde: la cuenta del concepto se configura en la matriz de Recaudo.");
+}
+
+/// <summary>
+/// 2026-11-16: la cuenta de la matriz de Recaudo para un concepto vario, informativa (código y nombre del auxiliar).
+/// 2026-12-01: con su <c>PublicId</c>, si la regla es la propia del concepto (<c>Specific</c>) o una general que lo captura, y lo que la cuenta exige.
+/// (nuevo)
+/// </summary>
+public sealed record CuentaDeConceptoVarioDto(
+    string ConceptCode,
+    string AccountCode,
+    string AccountName,
+    Guid AccountPublicId = default,
+    bool Specific = true,
+    bool RequiresThirdParty = false,
+    bool RequiresCrossDocument = false,
+    bool RequiresCostCenter = false,
+    bool RuleHasCostCenter = false);
 
 /// <summary>Lo que Tesorería pregunta a Contabilidad (interfaces.md §3). (nuevo)</summary>
 public interface IContabilidadParaTesoreria

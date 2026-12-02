@@ -265,6 +265,17 @@
                                             {
                                                 <span class="campo">Tercero: <b>@(concepto.DefaultThirdPartyName ?? "el del concepto")</b></span>
                                             }
+                                            else if (concepto.ThirdPartyMode == 3 && concepto.AllowedThirdParties is { Count: > 0 } permitidos)
+                                            {
+                                                @* 2026-12-01 (pedido del dueño): con lista de terceros permitidos (las aseguradoras del SOAT), sólo uno de ellos. *@
+                                                <label class="campo campo-ancho">Tercero *
+                                                    <select class="e-input" value="@(item.BeneficiaryPersonPublicId?.ToString() ?? "")" data-ayuda="A nombre de quién queda lo recaudado con este concepto."
+                                                            @onchange="@(e => CambiarTerceroPermitido(item, e.Value?.ToString()))">
+                                                        <option value="">Elija el tercero…</option>
+                                                        @foreach (var t in permitidos) { <option value="@t.PersonPublicId">@t.Name@(string.IsNullOrEmpty(t.TaxId) ? "" : $" · {t.TaxId}")</option> }
+                                                    </select>
+                                                </label>
+                                            }
                                             else if (concepto.ThirdPartyMode == 3)
                                             {
                                                 <label class="campo campo-ancho">Tercero *
@@ -274,7 +285,7 @@
                                             @if (concepto.RequiresCrossDocument || concepto.RequiresInvoice)
                                             {
                                                 <label class="campo">Documento cruce *
-                                                    <input class="e-input" maxlength="60" value="@item.CrossDocument" data-ayuda="El número del documento que este pago cancela (p. ej. la póliza)."
+                                                    <input class="e-input" maxlength="60" value="@item.CrossDocument" data-ayuda="@(concepto.CrossDocumentMode == 2 ? "El período que se le liquida al tercero ({código}-{aaaamm}); cámbielo si paga otro período." : "El número del documento que este pago cancela (p. ej. la póliza).")"
                                                            @onchange="@(e => CambiarCruce(item, e.Value?.ToString()))" />
                                                 </label>
                                             }
@@ -925,8 +936,14 @@
     /// <remarks>2026-11-23: el recaudo para terceros propone el documento cruce del período ({código}-{aaaamm}), el que se le liquida al tercero.</remarks>
     private void AgregarConcepto(ConceptoVarioPagableDto k) =>
         Agregar(new ItemPedidoRequest(3, k.SuggestedAmount ?? 0m, MiscConceptPublicId: k.MiscConceptPublicId,
-            BeneficiaryPersonPublicId: k.ThirdPartyMode == 2 ? k.DefaultThirdPartyPublicId : null,
-            CrossDocument: k.CollectedForThirdParty ? $"{k.Code}-{Hoy:yyyyMM}" : null), $"Concepto {k.Code}{(k.IsAdvance ? " (anticipo)" : "")}");
+            BeneficiaryPersonPublicId: k.ThirdPartyMode == 2 ? k.DefaultThirdPartyPublicId
+                : k.ThirdPartyMode == 3 ? k.AllowedThirdParties?.FirstOrDefault(t => t.IsDefault)?.PersonPublicId : null,
+            // 2026-12-01: el documento cruce del período cuando el concepto lo lleva así.
+            CrossDocument: k.CrossDocumentMode == 2 || k.CollectedForThirdParty ? $"{k.Code}-{Hoy:yyyyMM}" : null), $"Concepto {k.Code}{(k.IsAdvance ? " (anticipo)" : "")}");
+
+    /// <summary>2026-12-01: el tercero elegido de la lista de terceros permitidos del concepto.</summary>
+    private void CambiarTerceroPermitido(ItemPedidoRequest i, string? valor) =>
+        Reemplazar(i, Vigente(i) with { BeneficiaryPersonPublicId = Guid.TryParse(valor, out var g) ? g : null });
 
     /// <summary>
     /// Cambia un ítem por su versión nueva, buscándolo por su identificador. 2026-11-17: antes se buscaba el registro mismo (IndexOf); si entre el

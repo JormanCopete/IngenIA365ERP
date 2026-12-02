@@ -83,7 +83,20 @@ public sealed record MiscConceptDto(
     bool IsAdvance = false,
     Guid? AdvanceMeansPublicId = null,
     string? AdvanceMeansCode = null,
-    string? AdvanceCreditLineCode = null);
+    string? AdvanceCreditLineCode = null,
+    MiscConceptCrossDocumentMode CrossDocumentMode = MiscConceptCrossDocumentMode.None,
+    Guid? AccountPublicId = null,
+    bool AccountRuleSpecific = false,
+    bool AccountRequiresThirdParty = false,
+    bool AccountRequiresCrossDocument = false,
+    bool AccountRequiresCostCenter = false,
+    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null);
+
+/// <summary>2026-12-01 (pedido del dueño): un tercero entre los que el cajero elige en un concepto vario (las aseguradoras del SOAT). (nuevo)</summary>
+public sealed record TerceroPermitidoDto(Guid PersonPublicId, string Name, string? TaxId, bool IsDefault);
+
+/// <summary>2026-12-01: un tercero permitido pedido al crear o editar un concepto. (nuevo)</summary>
+public sealed record TerceroPermitidoRequest(Guid PersonPublicId, bool IsDefault = false);
 
 public sealed record ContingencyBookDto(
     Guid PublicId,
