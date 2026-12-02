@@ -423,6 +423,8 @@ public sealed class CargadorDeReconstruccion(IApplicationDbContext db, ISeriesRe
         LoanOperationKind.Charge => Collections.Fees.DecisionDeCargo.Leer(o.Payload)?.Contenido(),
         // 2026-11-29 (pedido del dueño): los ciclos pagados en el sistema anterior que el plan migrado no corrió.
         LoanOperationKind.PrepaidCyclesAtCutoff => Migration.CiclosPagadosAlCorte.DecisionDeCiclosPagados.Leer(o.Payload)?.Contenido(),
+        // 2026-12-02 (pedido del dueño): la corrección de un crédito de la carga (primer vencimiento e interés cargado).
+        LoanOperationKind.MigratedLoadCorrection => Migration.CorreccionDeLaCarga.DecisionDeCorreccionDeLaCarga.Leer(o.Payload)?.Contenido(),
         _ => null,
     };
 

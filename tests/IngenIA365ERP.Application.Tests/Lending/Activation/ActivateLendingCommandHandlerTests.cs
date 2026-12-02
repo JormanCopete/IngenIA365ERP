@@ -226,7 +226,8 @@ public sealed class ActivateLendingCommandHandlerTests : IAsyncLifetime
         cr100.Should().BeEquivalentTo(new
         {
             Origin = LoanOrigin.Migration, Status = LoanStatus.Active, DebtorPersonId = _a.O.Ana.Id, CreditLineId = _a.LineaId, ApprovedAmount = _a.Capital,
-            OpenedOn = Corte, SourceInvoiceNumber = "FV-MIG", SourcePaymentPublicId = (Guid?)_a.Ventas["FV-MIG"].Pago,
+            // 2026-12-02: la fecha del crédito es la de su desembolso en el plano, no el corte.
+            OpenedOn = Corte.AddDays(-90), SourceInvoiceNumber = "FV-MIG", SourcePaymentPublicId = (Guid?)_a.Ventas["FV-MIG"].Pago,
             SaleObligationStatus = (SaleObligationStatus?)SaleObligationStatus.Migrated, DebtorKind = DebtorKind.Associate,
         }, o => o.ExcludingMissingMembers());
         cr100.MigrationLoadId.Should().Be(_a.Carga.Id);

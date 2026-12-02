@@ -155,6 +155,14 @@ public enum LoanOperationKind
     /// <c>lending.prepaid-cycles-at-cutoff</c>. (nuevo)
     /// </summary>
     PrepaidCyclesAtCutoff = 15,
+
+    /// <summary>
+    /// 2026-12-02 (pedido del dueño, COOFLOPAL): la <b>corrección de un crédito de la carga</b> ya activado, cuando el plano traía otra cosa: el primer
+    /// vencimiento (las cuotas pendientes se corren a él) y el interés corriente que se cargó (se quita como saldo inicial, sin hecho contable, igual que
+    /// la anulación de la carga). La tasa en cero va en una versión de condiciones <c>CutoverCorrection</c>. Lo escribe la plantilla
+    /// <c>lending.migrated-load-corrections</c>. (nuevo)
+    /// </summary>
+    MigratedLoadCorrection = 16,
 }
 
 /// <summary>Estado del crédito (spec, Key Entities; data-model §8.1).</summary>
