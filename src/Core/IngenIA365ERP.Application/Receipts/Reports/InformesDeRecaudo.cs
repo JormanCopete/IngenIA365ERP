@@ -45,6 +45,9 @@ public static class VistasDeRecaudo
     /// <summary>2026-11-23 (pedido del dueño): lo recibido para terceros con los conceptos marcados «recaudo para terceros».</summary>
     public const string RecaudoParaTerceros = "third-party-collections";
 
+    /// <summary>2026-12-01 (pedido del dueño): el movimiento de cada sesión de caja con saldo inicial, cada comprobante con su saldo y el arqueo.</summary>
+    public const string MovimientoDeCaja = "cash-box-movement";
+
     /// <summary>
     /// Los conceptos de las cifras de referencia del paralelo, cargados con la plantilla <c>recaudo.cifras-de-referencia</c> con la fecha de corte = el día:
     /// <c>PARALELO.MEDIO</c> con el código del medio de pago como dimensión, y <c>PARALELO.PRODUCTO</c> con <see cref="ProductosDelParalelo"/>. (nuevo)
@@ -98,6 +101,9 @@ public static class VistasDeRecaudo
         // 2026-11-23 (pedido del dueño).
         new(RecaudoParaTerceros, "Recaudo para terceros", "Lo recibido con los conceptos de recaudo para terceros: quién pagó, cuánto, el tercero y el documento cruce que se le liquida.",
             "recaudo-para-terceros", ["from", "to", "branch"]),
+        // 2026-12-01 (pedido del dueño): para cuadrar la caja de cada cajero.
+        new(MovimientoDeCaja, "Movimiento de caja", "Por caja, día y cajero: el saldo inicial (la base de apertura), cada comprobante —recibos, anulaciones, egresos, bóveda, traslados y punto de venta— con su saldo, y el arqueo de cierre por medio: esperado, contado y diferencia.",
+            "movimiento-de-caja", Rango),
     ];
 
     public static VistaDeInformeDeRecaudoYTesoreria? Buscar(string clave) => Todas.FirstOrDefault(v => v.Key == clave);
@@ -147,6 +153,7 @@ public sealed partial class ReceiptsReportQueryHandler(IApplicationDbContext db,
             VistasDeRecaudo.Canales => Result.Success(await CanalesAsync(ambito, desde, hasta, ct)),
             VistasDeRecaudo.Convenios => Result.Success(await ConveniosAsync(ambito, desde, hasta, ct)),
             VistasDeRecaudo.RecaudoParaTerceros => Result.Success(await RecaudoParaTercerosAsync(ambito, desde, hasta, ct)),
+            VistasDeRecaudo.MovimientoDeCaja => Result.Success(await MovimientoDeCajaAsync(ambito, desde, hasta, ct)),
             _ => Result.Failure<TablaExportable>(new Error(CodigoVistaDesconocida, $"«{request.Vista}» no es una vista de Recaudo.")),
         };
     }
