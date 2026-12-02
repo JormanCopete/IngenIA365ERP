@@ -31,6 +31,10 @@ public static class TextosDeCartera
     public static IReadOnlyList<(int Valor, string Texto)> Garantias { get; } =
         [(1, "Pagaré"), (2, "Codeudor"), (3, "Prenda"), (4, "Hipoteca"), (5, "Fondo de garantías"), (6, "Aportes")];
 
+    /// <summary>2026-12-02: el pagaré que exige una regla de garantías (<c>PromissoryNoteKind</c>); el generado por el sistema primero.</summary>
+    public static IReadOnlyList<(int Valor, string Texto)> FormasDePagare { get; } =
+        [(3, "Generado por el sistema"), (1, "Físico"), (2, "Desmaterializado")];
+
     /// <summary>Los sujetos de una decisión de Cartera (<c>LendingDecisionSubjects</c>): viajan como texto.</summary>
     public static IReadOnlyList<(string Codigo, string Texto)> Sujetos { get; } =
     [

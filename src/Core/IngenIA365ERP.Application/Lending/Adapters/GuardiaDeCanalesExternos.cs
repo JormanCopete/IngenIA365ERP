@@ -82,8 +82,8 @@ public sealed class GuardiaDeCanalesExternos(IOptions<CanalesExternosOptions> op
         ArgumentNullException.ThrowIfNull(pagare);
         if (!pagare.Perfeccionado)
             return VeredictoDeEfectoLegal.SinEfecto($"El pagaré está en «{pagare.Status}»: falta la firma o la custodia.",
-                pagare.Kind == PromissoryNoteKind.Physical
-                    ? "Registre la custodia del pagaré físico firmado."
+                pagare.SeFirmaEnPapel
+                    ? "Márquelo firmado o registre la custodia del pagaré firmado."
                     : "Actualice el estado del pagaré en el depósito cuando los firmantes firmen.");
         return pagare.Kind == PromissoryNoteKind.Dematerialized
             ? Evaluar(EfectoLegalDeCanal.PromissoryNotePerfection, pagare.CustodianChannelCode, pagare.IsSimulated)

@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Attachments.Common;
 using IngenIA365ERP.Application.Attachments.UploadAttachment;
 using IngenIA365ERP.Application.Common.Interfaces.Storage;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Lending.Disbursements.PromissoryNotes;
 using IngenIA365ERP.Application.Lending.SignatureDocuments;
 using IngenIA365ERP.Application.Tests.Lending.Disbursements;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -100,7 +101,7 @@ public sealed class DocumentosParaFirmaTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Genera_el_pagare_y_la_carta_con_el_pagare_fisico_numerado_como_la_solicitud()
+    public async Task Genera_el_pagare_y_la_carta_con_el_pagare_generado_por_el_sistema_numerado_como_la_solicitud()
     {
         await CargarBaseAsync();
         var s = await _d.AprobadaAsync();
@@ -112,13 +113,15 @@ public sealed class DocumentosParaFirmaTests : IAsyncLifetime
         r.Value.Warnings.Should().Contain(w => w.Contains("sin validar"));
 
         var pagare = await _d.Db.PromissoryNotes.SingleAsync();
-        pagare.Kind.Should().Be(PromissoryNoteKind.Physical);
+        pagare.Kind.Should().Be(PromissoryNoteKind.SystemGenerated);
         pagare.Status.Should().Be(PromissoryNoteStatus.Created);
         pagare.Number.Should().Be(s.Number);
 
         var juego = await _d.Db.SignatureDocumentSets.SingleAsync();
         juego.Status.Should().Be(SignatureDocumentSetStatus.Active);
         juego.PromissoryNotePublicId.Should().Be(pagare.PublicId);
+        // 2026-12-02: el pagaré generado se ve desde la solicitud: su ficha trae el PDF vigente en que salió.
+        (await DepositoDelPagare.DtosAsync(_d.Db, null, [pagare], default))[0].GeneratedDocument.Should().Be(juego.AttachmentPublicId);
         _subidas.Should().ContainSingle().Which.OwnerEntityType.Should().Be(AdjuntosDeModulo.DocumentosParaFirmaDeCartera);
 
         var paquete = _pintados.Single();

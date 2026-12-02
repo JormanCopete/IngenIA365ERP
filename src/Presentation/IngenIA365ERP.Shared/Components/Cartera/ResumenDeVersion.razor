@@ -69,7 +69,7 @@
         <ul>
             @foreach (var g in V.CollateralRules.OrderBy(g => g.Order))
             {
-                <li>@Rango(g.AmountFrom, g.AmountTo): @TextosDeCartera.Lista(TextosDeCartera.Garantias, g.AdmittedKinds)@(g.CoDebtors > 0 ? $" · {g.CoDebtors} codeudor(es)" : "")</li>
+                <li>@Rango(g.AmountFrom, g.AmountTo): @TextosDeCartera.Lista(TextosDeCartera.Garantias, g.AdmittedKinds)@(g.CoDebtors > 0 ? $" · {g.CoDebtors} codeudor(es)" : "")@(g.PromissoryNoteKind is { } forma ? $" · pagaré {TextosDeCartera.FormasDePagare.FirstOrDefault(f => f.Valor == forma).Texto?.ToLowerInvariant()}" : "")</li>
             }
         </ul>
     }

@@ -47,9 +47,10 @@ public sealed class RegisterPhysicalPromissoryNoteCustodyCommandHandler(
         var leido = await DepositoDelPagare.LeerAsync(db, alcance, auditoria, request.PromissoryNotePublicId, seguir: true, ct);
         if (leido.IsFailure) return Falla(leido.Error);
         var p = leido.Value.Pagare;
-        if (p.Kind != PromissoryNoteKind.Physical || p.Status is not (PromissoryNoteStatus.Created or PromissoryNoteStatus.Signed))
-            return Falla(ErroresDePagare.EstadoInvalido(p.Status.ToString(), p.Kind == PromissoryNoteKind.Physical
-                ? "sólo se registra la custodia de un pagaré físico creado o firmado."
+        // 2026-12-02: también el generado por el sistema, que se firma en papel como el físico.
+        if (!p.SeFirmaEnPapel || p.Status is not (PromissoryNoteStatus.Created or PromissoryNoteStatus.Signed))
+            return Falla(ErroresDePagare.EstadoInvalido(p.Status.ToString(), p.SeFirmaEnPapel
+                ? "sólo se registra la custodia de un pagaré creado o firmado."
                 : "la custodia la informa el depósito: actualice el estado del pagaré desmaterializado."));
 
         var documento = await db.Attachments.AsNoTracking().AnyAsync(a => a.PublicId == request.AttachmentPublicId
