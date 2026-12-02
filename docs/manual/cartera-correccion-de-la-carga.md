@@ -14,9 +14,9 @@ Con la carga activada no se puede volver a cargar. Si el crédito no tiene nada 
 
 Un crédito se corrige por aquí sólo si:
 
-- entró con la **carga inicial** y está **vigente**;
-- no tiene **operaciones después del saldo inicial** (pagos, novedades, condonaciones, ciclos pagados al corte u otra corrección). Un pago anulado y su
-  reverso no cuentan. La causación diaria sí se permite: lo causado de más se reversa;
+- entró con la **carga inicial** y está **vigente o cancelado**;
+- después del saldo inicial sólo tiene **pagos** (no novedades, condonaciones, ciclos pagados al corte ni otra corrección). Un pago anulado y su reverso
+  no cuentan. La causación diaria sí se permite: lo causado de más se reversa;
 - el primer vencimiento nuevo es **posterior al corte** (la corrección no crea mora hacia atrás) y, si quedan varias cuotas, el crédito es mensual.
 
 ## Cómo
@@ -47,6 +47,16 @@ Un crédito se corrige por aquí sólo si:
 - **Interés cargado**: sale con una fila de saldo inicial negativa. **No genera comprobante**, como la carga, cuyo saldo entró a Contabilidad por la
   apertura. Si la apertura contable trajo ese interés (o la cuenta de orden del suspenso), la contadora lo ajusta con un comprobante manual.
 
+## Créditos con pagos (desde el 2026-12-02)
+
+Si un pago ya cubrió el interés que se quita, ese pago **se redistribuye**: lo recibido no cambia, pero cubre otros conceptos. La diferencia se registra
+con el hecho `PagoRedistribuidoPorValorNacional` (el mismo de la corrección de un valor nacional y del recálculo del corte); el pago y su recibo no se
+tocan.
+
+- En un crédito vigente, lo que el pago había llevado a interés pasa a capital. Si con eso el crédito queda sin deuda, pasa a **cancelado** el día de
+  su último pago.
+- Si el pago ya había cancelado el crédito, lo que cubrió de interés queda como **saldo a favor** del deudor, para devolverlo o usarlo en su próximo pago.
+
 ## Contabilidad
 
 | Qué | Hecho |
@@ -54,6 +64,7 @@ Un crédito se corrige por aquí sólo si:
 | Interés del período al corte reversado | `InteresDelCorte` negativo (como los ciclos pagados al corte) |
 | Interés causado después del corte reversado | `AjusteDeCausacionPorFechaValor` |
 | Interés corriente cargado que sale | Ninguno: comprobante manual de la contadora si la apertura lo trajo |
+| Pago que había cubierto ese interés | `PagoRedistribuidoPorValorNacional` (a capital o a saldo a favor) |
 
 ## Fecha del crédito
 
