@@ -70,7 +70,16 @@ public static class TextosDeDesembolso
         _ => [],
     };
 
-    public static string FormaDePagare(string? v) => v switch { "Physical" => "Físico", "Dematerialized" => "Desmaterializado", _ => v ?? "—" };
+    public static string FormaDePagare(string? v) => v switch
+    {
+        "SystemGenerated" => "Generado por el sistema",
+        "Physical" => "Físico",
+        "Dematerialized" => "Desmaterializado",
+        _ => v ?? "—",
+    };
+
+    /// <summary>2026-12-02: el pagaré que se firma en papel (generado por el sistema o físico): se marca firmado o se registra su custodia.</summary>
+    public static bool SeFirmaEnPapel(string? forma) => forma is "SystemGenerated" or "Physical";
 
     public static string EstadoDePagare(string? v) => v switch
     {

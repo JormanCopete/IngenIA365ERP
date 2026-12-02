@@ -431,7 +431,7 @@
         <h4>Garantías</h4>
         <div class="tabla-desplazable">
             <table class="data-grid">
-                <thead><tr><th>Monto desde</th><th>Monto hasta</th><th>Plazo desde</th><th>Plazo hasta</th><th>Codeudores</th><th>Tipos admitidos</th><th>Cobertura mínima (%)</th><th>Aportes cuentan</th><th></th></tr></thead>
+                <thead><tr><th>Monto desde</th><th>Monto hasta</th><th>Plazo desde</th><th>Plazo hasta</th><th>Codeudores</th><th>Tipos admitidos</th><th>Pagaré exigido</th><th>Cobertura mínima (%)</th><th>Aportes cuentan</th><th></th></tr></thead>
                 <tbody>
                     @foreach (var g in V.CollateralRules)
                     {
@@ -448,6 +448,17 @@
                                     var valor = t.Valor;
                                     <label class="campo-check"><input type="checkbox" checked="@regla.AdmittedKinds.Contains(valor)" @onchange="@(e => Alternar(regla.AdmittedKinds, valor, e.Value))" /> @t.Texto</label>
                                 }
+                            </td>
+                            @* 2026-12-02 (pedido del dueño): qué pagaré exige la regla para desembolsar; antes sólo se podía fijar por la API. *@
+                            <td>
+                                <select class="e-input" aria-label="Pagaré exigido" value="@(regla.PromissoryNoteKind?.ToString() ?? "")"
+                                        @onchange="@(e => regla.PromissoryNoteKind = int.TryParse(e.Value?.ToString(), out var forma) ? forma : null)">
+                                    <option value="">No exige</option>
+                                    @foreach (var f in TextosDeCartera.FormasDePagare)
+                                    {
+                                        <option value="@f.Valor">@f.Texto</option>
+                                    }
+                                </select>
                             </td>
                             <td><input class="e-input numero" type="number" step="0.01" min="0" value="@Pct(regla.MinCoverage)" @onchange="@(e => regla.MinCoverage = LeerPct(e.Value))" /></td>
                             <td><input type="checkbox" @bind="regla.ContributionsCount" /></td>

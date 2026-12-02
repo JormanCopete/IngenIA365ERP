@@ -76,6 +76,7 @@ public static class GarantiasExigidas
                 pendientes.Add(new GarantiaPendienteDto(nameof(CollateralKind.PromissoryNote), deLaClase.Count == 0
                     ? pagares.Count > 0 && regla.RequiredPromissoryNoteKind is { } clase
                         ? $"falta el pagaré {FormaDelPagare(clase)}: el que tiene la solicitud es {FormaDelPagare(pagares[0].Kind)}"
+                          + (clase == PromissoryNoteKind.SystemGenerated ? "; anúlelo y genere el pagaré con los documentos para firma de la solicitud" : string.Empty)
                         : "falta el pagaré: genérelo con los documentos para firma de la solicitud o regístrelo, y márquelo firmado cuando el deudor lo firme"
                     : PorQueNoCuenta(deLaClase[0])));
             else if (perfeccionado.Kind == PromissoryNoteKind.Dematerialized
@@ -92,9 +93,14 @@ public static class GarantiasExigidas
         var lista = new List<string>();
         var admitidas = ListaDeEnums.Leer<CollateralKind>(regla.AdmittedKinds);
         if (regla.RequiredPromissoryNoteKind is { } forma)
-            lista.Add(forma == PromissoryNoteKind.Physical ? "pagaré físico firmado o en custodia" : "pagaré desmaterializado en custodia del depósito de valores");
+            lista.Add(forma switch
+            {
+                PromissoryNoteKind.Physical => "pagaré físico firmado o en custodia",
+                PromissoryNoteKind.SystemGenerated => "pagaré generado por el sistema y marcado firmado",
+                _ => "pagaré desmaterializado en custodia del depósito de valores",
+            });
         else if (admitidas.Contains(CollateralKind.PromissoryNote))
-            lista.Add("pagaré firmado (físico firmado o en custodia, o desmaterializado en custodia del depósito)");
+            lista.Add("pagaré firmado (generado por el sistema o físico, firmado o en custodia; o desmaterializado en custodia del depósito)");
         if (regla.RequiredCoDebtors > 0)
             lista.Add(regla.RequiredCoDebtors == 1 ? "1 codeudor" : $"{regla.RequiredCoDebtors} codeudores");
         var reales = Reales(admitidas);
@@ -116,9 +122,11 @@ public static class GarantiasExigidas
     private static string PorQueNoCuenta(PromissoryNote p)
     {
         var numero = p.Number is { Length: > 0 } n ? $" No. {n}" : string.Empty;
-        return p.Kind == PromissoryNoteKind.Physical
+        return p.SeFirmaEnPapel
             ? p.Status switch
             {
+                PromissoryNoteStatus.Created or PromissoryNoteStatus.PendingSignature when p.Kind == PromissoryNoteKind.SystemGenerated =>
+                    $"el pagaré{numero} está generado y sin firmar: cuando el deudor lo firme, márquelo firmado en la solicitud",
                 PromissoryNoteStatus.Created or PromissoryNoteStatus.PendingSignature =>
                     $"el pagaré{numero} está creado y sin firmar: cuando el deudor lo firme, márquelo firmado o registre su custodia en la solicitud",
                 _ => $"el pagaré{numero} está {EstadoDelPagare(p.Status)}",
@@ -136,7 +144,12 @@ public static class GarantiasExigidas
         _ => "pagaré",
     };
 
-    private static string FormaDelPagare(PromissoryNoteKind k) => k == PromissoryNoteKind.Physical ? "físico" : "desmaterializado";
+    private static string FormaDelPagare(PromissoryNoteKind k) => k switch
+    {
+        PromissoryNoteKind.Physical => "físico",
+        PromissoryNoteKind.SystemGenerated => "generado por el sistema",
+        _ => "desmaterializado",
+    };
 
     private static string EstadoDeGarantia(CollateralStatus e) => e switch
     {

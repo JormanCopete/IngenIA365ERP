@@ -83,23 +83,30 @@ La lista completa, con ejemplos, está en la misma pantalla («Cómo se escribe 
 
 ## 3. Generar en la solicitud
 
-Desde el 2026-12-02 «Documentos para firma» va **dentro de la sección «Pagaré»** de «Garantías y pagaré», como la primera forma de tener el pagaré;
-crearlo a mano (otro número o desmaterializado) queda en «Registrar el pagaré de otra forma». Quien no ve las garantías lo sigue viendo aparte.
+Desde el 2026-12-02 «Documentos para firma» va **dentro de la sección «Pagaré»** de «Garantías y pagaré». La sección pregunta la **forma del
+pagaré**, con tres opciones:
+
+- **Generado por el sistema** (la de por defecto): los documentos para firma lo crean con el número de la solicitud y «Ver el pagaré» abre el PDF
+  en que salió. Se imprime, se firma y se marca firmado.
+- **Físico**: un pagaré propio de la cooperativa, con su número (sin número, el de la solicitud).
+- **Desmaterializado**: por el depósito de valores.
+
+Quien no ve las garantías sigue viendo «Documentos para firma» aparte.
 
 El detalle de la solicitud muestra «Documentos para firma» desde el **borrador** (desde el 2026-11-30; no en las negadas ni anuladas). Antes de
 aprobar dice qué documentos aplicarán y por qué todavía no se generan; se generan con la solicitud **aprobada** y vigente y, desde el
-2026-11-30, también con el crédito **ya desembolsado**: usa el pagaré que pasó al crédito o, si no tenía, crea uno físico ligado al crédito
+2026-11-30, también con el crédito **ya desembolsado**: usa el pagaré que pasó al crédito o, si no tenía, crea uno generado por el sistema ligado al crédito
 (leerlo pide
 `Lending.Applications.Read`; generar, `Lending.PromissoryNotes.Manage`):
 
 1. Dice qué documentos aplican y el número del pagaré.
 2. Pide los campos propios que se digitan (los obligatorios no dejan generar vacíos).
-3. **Generar documentos para firma** arma el PDF y lo descarga. Si la solicitud no tenía pagaré, crea el **pagaré físico** con el número de la
-   solicitud; si ya tenía uno físico, usa su número (desde el 2026-12-02, el que se crea a mano sin número toma el de la solicitud, que es el que sale impreso). Con un
+3. **Generar documentos para firma** arma el PDF y lo descarga. Si la solicitud no tenía pagaré, crea el **pagaré generado por el sistema** con
+   el número de la solicitud (hasta el 2026-12-02 lo creaba «físico»); si ya tenía uno, usa su número (desde el 2026-12-02, el que se crea a mano sin número toma el de la solicitud, que es el que sale impreso). Con un
    pagaré desmaterializado no imprime el pagaré ni la carta (se firman en el depósito).
 4. Avisa lo que salió con raya (dato que falta en la persona o en la cooperativa) y las plantillas sin validar.
 5. Se imprime y se firma (con huella si la plantilla la pide). Firmado, **«Marcar firmado»** con la fecha de la firma (desde el 2026-12-02,
-   `POST /api/lending/promissory-notes/{id}/signed`, `Lending.PromissoryNotes.Manage`): el pagaré físico queda «Firmado», que ya permite
+   `POST /api/lending/promissory-notes/{id}/signed`, `Lending.PromissoryNotes.Manage`): el pagaré generado o físico queda «Firmado», que ya permite
    desembolsar, sin escanearlo. Si se quiere guardar la copia, «Registrar la custodia con el pagaré firmado escaneado» la sube y lo deja «En
    custodia». La libranza se sube como soporte de la solicitud.
 
@@ -107,6 +114,10 @@ aprobar dice qué documentos aplicarán y por qué todavía no se generan; se ge
 garantías de la línea (pagaré, codeudores, cobertura) y, aprobada, lo que falta uno por uno, con las mismas reglas que el desembolso
 (`GET /api/lending/applications/{id}/disbursement-requirements`, `Lending.Applications.Read`; `GarantiasExigidas`). La pantalla de desembolso lista
 lo mismo con un enlace a la solicitud.
+
+**Qué pagaré exige la línea** (desde el 2026-12-02): en Cartera › Líneas de crédito, cada regla de garantías tiene la columna «Pagaré exigido»
+(No exige, Generado por el sistema, Físico, Desmaterializado); antes sólo se fijaba por la API. Una línea que exige el **generado por el sistema** no
+acepta un pagaré físico: la solicitud dice que lo anule y genere el pagaré con los documentos para firma.
 
 Volver a generar deja el juego anterior como «Reemplazado» (se conserva y se puede bajar). Cada juego guarda su PDF (adjunto que no se borra),
 su huella SHA-256, la versión de cada plantilla y los valores con que salió.

@@ -117,7 +117,7 @@ public class EnumeracionesDeCarteraTests
         [typeof(BureauQueryPurpose)] = [("Application", 1), ("CreditLimit", 2)],
         [typeof(CollateralKind)] = [("PromissoryNote", 1), ("CoDebtor", 2), ("Pledge", 3), ("Mortgage", 4), ("GuaranteeFund", 5), ("Contributions", 6)],
         [typeof(CollateralStatus)] = [("Constituted", 1), ("Valid", 2), ("Released", 3), ("Extinguished", 4), ("Executed", 5)],
-        [typeof(PromissoryNoteKind)] = [("Physical", 1), ("Dematerialized", 2)],
+        [typeof(PromissoryNoteKind)] = [("Physical", 1), ("Dematerialized", 2), ("SystemGenerated", 3)],
         [typeof(PromissoryNoteStatus)] = [("Created", 1), ("PendingSignature", 2), ("Signed", 3), ("InCustody", 4), ("Endorsed", 5), ("Voided", 6)],
         [typeof(CreditLimitKind)] = [("Consolidated", 1), ("ByLine", 2), ("Revolving", 3)],
         [typeof(CreditLimitOrigin)] = [("Calculated", 1), ("Assigned", 2), ("Migration", 3)],

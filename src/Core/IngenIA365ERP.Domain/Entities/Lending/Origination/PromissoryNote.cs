@@ -4,9 +4,9 @@ using IngenIA365ERP.Domain.Enums.Lending;
 namespace IngenIA365ERP.Domain.Entities.Lending.Origination;
 
 /// <summary>
-/// <c>LND_PromissoryNotes</c> (feature 013; data-model §2.9; FR-044, FR-045, T73): pagaré físico o desmaterializado, con canal de
-/// custodia sellado e id externo (F-19). Al menos uno de <see cref="ApplicationId"/> y <see cref="LoanId"/>. Desembolsar exige
-/// <c>Signed</c> (físico) o <c>InCustody</c> (desmaterializado). No es hecho.
+/// <c>LND_PromissoryNotes</c> (feature 013; data-model §2.9; FR-044, FR-045, T73): pagaré físico, desmaterializado o generado por el sistema, con
+/// canal de custodia sellado e id externo (F-19). Al menos uno de <see cref="ApplicationId"/> y <see cref="LoanId"/>. Desembolsar exige
+/// <c>Signed</c> (físico o generado) o <c>InCustody</c> (desmaterializado). No es hecho.
 /// </summary>
 public class PromissoryNote : AuditableEntity
 {
@@ -66,10 +66,16 @@ public class PromissoryNote : AuditableEntity
     /// </summary>
     public bool Perfeccionado => !IsDeleted && Kind switch
     {
-        PromissoryNoteKind.Physical => Status is PromissoryNoteStatus.Signed or PromissoryNoteStatus.InCustody,
+        PromissoryNoteKind.Physical or PromissoryNoteKind.SystemGenerated => Status is PromissoryNoteStatus.Signed or PromissoryNoteStatus.InCustody,
         PromissoryNoteKind.Dematerialized => Status == PromissoryNoteStatus.InCustody,
         _ => false,
     };
+
+    /// <summary>
+    /// 2026-12-02: se firma en papel —el físico y el generado por el sistema—: se marca firmado o se registra su custodia en la solicitud. El
+    /// desmaterializado se firma en el depósito.
+    /// </summary>
+    public bool SeFirmaEnPapel => Kind is PromissoryNoteKind.Physical or PromissoryNoteKind.SystemGenerated;
 
     /// <summary>Pasa el pagaré de la solicitud al crédito que nació (nulo → valor, una vez).</summary>
     public void AsignarCredito(int loanId)
