@@ -42,6 +42,9 @@ public sealed class OrdenesManualesClient(HttpClient http, CentralAuthClient aut
 {
     private const string Base = "/api/treasury";
 
+    /// <summary>El dueño del soporte de una orden manual: el beneficiario (<c>AdjuntosDeModulo.SoporteDeOrdenManual</c>), porque la orden todavía no existe.</summary>
+    public const string DuenoDeSoportes = "TreasuryManualOrderSupport";
+
     public Task<ResultadoDeInventario<IReadOnlyList<ConceptoDeOrdenManualDto>>> ConceptosAsync(bool incluirInactivos = false, CancellationToken ct = default) =>
         Enviar<IReadOnlyList<ConceptoDeOrdenManualDto>>(HttpMethod.Get, $"{Base}/manual-order-concepts?includeInactive={(incluirInactivos ? "true" : "false")}", null, null, ct);
 
