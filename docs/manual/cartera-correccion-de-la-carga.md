@@ -28,7 +28,7 @@ Un crédito se corrige por aquí sólo si:
    |---|---|
    | `documento` | El documento del deudor. |
    | `numeroDeCredito` | El número del crédito en Cartera. |
-   | `primerVencimiento` | Vacío = no cambia. Si no, el vencimiento de la primera cuota pendiente al corte; las siguientes, un mes después cada una. |
+   | `primerVencimiento` | Vacío = no cambia. Si no, el vencimiento de la primera cuota del plan cargado, también si se cargó vencida antes del corte; las siguientes, un mes después cada una. |
    | `sinInteresCorriente` | `sí` = la tasa corriente queda en cero desde el corte y se reversa el interés corriente causado desde entonces. La mora no cambia. |
    | `quitarInteresCargado` | `sí` = sale el interés corriente (también en suspenso) que traía el saldo inicial. |
    | `observaciones` | Nota libre. |
@@ -39,7 +39,8 @@ Un crédito se corrige por aquí sólo si:
 
 - La operación **«Corrección de la carga»** (`CCG-…`, clase `MigratedLoadCorrection`) fechada al corte, con lo que se corrigió, en el estado de cuenta y
   en la auditoría (`Lending.Operation.Registered`).
-- **Primer vencimiento**: una versión nueva del plan, vigente desde el corte, con las cuotas pendientes corridas. Cada cuota conserva su número y su
+- **Primer vencimiento**: una versión nueva del plan, vigente desde el corte, con todas sus cuotas corridas desde la primera (la carga sólo trae lo que se
+  debía al corte; desde el 2026-12-02 también la que se cargó vencida). Cada cuota conserva su número y su
   capital. Si el crédito quedó en mora por la fecha equivocada, deja de estarlo.
 - **Sin interés corriente**: una versión de condiciones «corrección de la carga» con la tasa en cero desde el corte. El interés del período al corte
   (`InteresDelCorte`) y lo causado después se reversan, cada uno con su hecho contable. La mora sigue con su tasa desde el primer vencimiento.

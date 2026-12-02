@@ -56,7 +56,7 @@ public static class PlantillaDeCorreccionDeLaCarga
             new(Columnas.NumeroDeCredito, TipoDeValor.Texto, Obligatoria: true, Largo: 30,
                 Reglas: "llave; un crédito migrado y activo, con el número que tiene en Cartera, sin operaciones después de la carga", Ejemplo: "20-127798"),
             new(Columnas.PrimerVencimiento, TipoDeValor.Fecha,
-                Reglas: "vacío = no cambia; si no, el vencimiento de la primera cuota pendiente al corte (posterior al corte); las siguientes, un mes después cada una",
+                Reglas: "vacío = no cambia; si no, el vencimiento de la primera cuota del plan cargado, aunque se haya cargado vencida (posterior al corte); las siguientes, un mes después cada una",
                 Ejemplo: "2027-01-06"),
             new(Columnas.SinInteresCorriente, TipoDeValor.SiNo,
                 Reglas: "sí = la tasa corriente queda en cero desde el corte y se reversa el interés corriente causado desde entonces (la mora no cambia)",
