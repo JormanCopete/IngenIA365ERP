@@ -280,6 +280,12 @@ public static class DependencyInjection
         services.AddScoped<Lending.Deposits.Accrual.ISubpasoDeCaptaciones, Lending.Deposits.Accrual.MayoriaDeEdad>();
         // US3 (T082): las cuotas exigibles de aportes y del ahorro permanente, después de la mayoría de edad.
         services.AddScoped<Lending.Deposits.Accrual.ISubpasoDeCaptaciones, Lending.Deposits.Contributions.GeneradorDeCuotas>();
+        // 2026-12-01 (pedido del dueño): las corridas masivas de aportes —actualización de la cuota y apertura— y la aplicación de las programadas al
+        // empezar el paso de captaciones del primer día de su mes, antes de generar las cuotas.
+        services.AddScoped<Lending.Deposits.BulkAccounts.CorridasMasivasDeAportes>();
+        services.AddScoped<Lending.Deposits.BulkAccounts.AplicacionDeCuotasMasivas>();
+        services.AddScoped<Lending.Deposits.BulkAccounts.AperturaMasivaDeAportes>();
+        services.AddScoped<Lending.Deposits.Accrual.IInicioDelDiaDeCaptaciones, Lending.Deposits.BulkAccounts.CuotasMasivasProgramadas>();
         // Feature 013 (T0284–T0289, US17): el alcance por oficina y línea (la API registra el de la petición; aquí, el que falla
         // cerrado), el salto común de oficinas que también usa UserBranchScope, el único escritor de LND_CaseParticipations, las
         // lecturas sensibles de Cartera y el último rechazo de forma de la petición (para Lending.Request.Rejected).

@@ -340,6 +340,17 @@ public sealed class NumeradorDeCartera(IApplicationDbContext db, ICerrojoDeCarte
     public async Task SerializarCorridasDeCargosAsync(CancellationToken ct = default) =>
         _ = await SecuenciaAsync(LendingNumberKind.BulkChargeRun, string.Empty, "CGM-", ct);
 
+    /// <summary>2026-12-01 (pedido del dueño): el número de una corrida masiva de aportes (<c>APM-000001</c>).</summary>
+    public Task<string> NumeroDeCorridaDeAportesAsync(CancellationToken ct = default) =>
+        AsignarAsync(LendingNumberKind.ContributionBulkRun, string.Empty, "APM-", ct);
+
+    /// <summary>
+    /// 2026-12-01: toma (y bloquea hasta el final de la transacción en curso) la fila de numeración de las corridas masivas de aportes sin consumir número:
+    /// confirmar, aplicar, avanzar y deshacer corridas se hacen una a la vez en la cooperativa.
+    /// </summary>
+    public async Task SerializarCorridasDeAportesAsync(CancellationToken ct = default) =>
+        _ = await SecuenciaAsync(LendingNumberKind.ContributionBulkRun, string.Empty, "APM-", ct);
+
     /// <summary>
     /// El número de una orden de giro de cuentas (data-model §3.9): el mismo consecutivo de las órdenes de desembolso (<c>DisbursementOrder</c>),
     /// que salta los números de las dos tablas.

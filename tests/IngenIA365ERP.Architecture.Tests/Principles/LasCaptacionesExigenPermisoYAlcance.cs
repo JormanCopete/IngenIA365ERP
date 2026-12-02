@@ -91,7 +91,9 @@ public class LasCaptacionesExigenPermisoYAlcance
     /// </summary>
     // US12 (T203): DistribucionesDeAsamblea exige alcance total (una decisión de asamblea es de toda la cooperativa) y responde el 404 de lo inexistente.
     // US14 (T210): VistaDeFallecimientos exige el alcance sobre todas las cuentas del titular fallecido (y sobre la cuenta de destino de un traslado).
-    private static readonly string[] AyudantesConAlcance = ["SolicitudesDeAportes", "DistribucionesDeAsamblea", "VistaDeFallecimientos"];
+    // 2026-12-01: CorridasMasivasDeAportes lee la corrida sólo si su línea está en el alcance (el 404 si no) y deja fuera las cuentas de otras oficinas.
+    private static readonly string[] AyudantesConAlcance =
+        ["SolicitudesDeAportes", "DistribucionesDeAsamblea", "VistaDeFallecimientos", "CorridasMasivasDeAportes"];
 
     private static readonly Regex ConsultaOComando = new(@"public\s+sealed\s+record\s+(\w+(Query|Command))\b", RegexOptions.Compiled);
 

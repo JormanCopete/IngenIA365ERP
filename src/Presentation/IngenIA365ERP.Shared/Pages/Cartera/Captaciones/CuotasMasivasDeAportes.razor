@@ -1,0 +1,8 @@
+@page "/cartera/cuotas-de-aportes"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Cartera
+
+@* 2026-12-01 (pedido del dueño): la lista de las actualizaciones masivas de la cuota de aportes. La página exige su permiso; el contenido es común a las dos clases de corrida. *@
+<PermissionGate Required="Lending.Accounts.BulkInstallments" MostrarAviso="true">
+    <ListaDeCorridasDeAportes Clase="TextosDeCorridasDeAportes.Actualizacion" />
+</PermissionGate>

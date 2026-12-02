@@ -34,6 +34,10 @@ namespace IngenIA365ERP.Identity.Seed;
 /// <para>
 /// Feature 026 (2026-11-25): suma los tres de los cargos masivos (<c>Lending.BulkCharges.*</c>).
 /// </para>
+///
+/// <para>
+/// 2026-12-01 (pedido del dueño): suma los dos de las corridas masivas de aportes (<c>Lending.Accounts.BulkInstallments</c> y <c>.BulkOpen</c>).
+/// </para>
 /// </summary>
 public static class LendingPermissionCatalogSeeder
 {
@@ -212,6 +216,9 @@ public static class LendingPermissionCatalogSeeder
         ("Lending.Accounts",            "Withdraw",            "Retirar por orden de giro y por el contrato hasta el monto atribuido"),
         ("Lending.Accounts",            "Transfer",            "Trasladar entre cuentas desde la pantalla"),
         ("Lending.Accounts",            "Reverse",             "Reversar una operación de cuenta registrada por la Cartera"),
+        // 2026-12-01 (pedido del dueño): las corridas masivas de aportes.
+        ("Lending.Accounts",            "BulkInstallments",    "Actualizar en masa la cuota y el canal de las cuentas de aportes, programarla y deshacerla"),
+        ("Lending.Accounts",            "BulkOpen",            "Abrir en masa cuentas de aportes a los asociados"),
         ("Lending.Accounts.Parties",    "Manage",              "Administrar titulares, firmantes, representantes y beneficiarios de las cuentas"),
         ("Lending.TermDeposits",        "Constitute",          "Simular y constituir CDAT"),
         ("Lending.TermDeposits",        "Renew",               "Renovar un CDAT o cambiar su instrucción al vencimiento"),

@@ -94,6 +94,8 @@ En `/cartera/ahorros`, «Abrir cuenta». Reglas:
     cuotas que todavía no se generaron; las generadas no cambian. Con cuota propia (o con «DeLaCuenta») se corrigen la cuota, la fecha del primer
     descuento y el canal; con la de la línea, la fecha y el canal. Una fecha nueva no puede ser anterior a hoy; la que la cuenta ya tenía se
     conserva aunque lo sea (las cargadas del sistema anterior).
+  - **En masa** (2026-12-01): «Cuotas masivas de aportes» cambia la cuota o el canal de muchas cuentas desde un mes (el futuro queda programado) y «Apertura
+    masiva de aportes» abre cuentas a los asociados sin una; ver [cartera-captaciones-corridas-masivas.md](cartera-captaciones-corridas-masivas.md).
   - La ficha de la cuenta y el **estado de cuenta de la persona** muestran la cuota y la periodicidad que rigen (propias o de la línea), la fecha
     del primer descuento, el próximo vencimiento con su valor y las cuotas pagadas, pendientes y vencidas con su valor. Los días de mora y el
     interés de mora quedan vacíos.
