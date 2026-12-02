@@ -152,6 +152,8 @@
 
 @code {
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    // Los permisos que deciden qué clases de movimiento se ofrecen (los mismos de los PermissionGate de arriba).
+    private const string PermisoDeMover="Receipts.Vault.Move", PermisoDeRemesar="Receipts.Vault.Remit";
     private ClaveDeOperacion _clave = new();
     private IReadOnlyList<BovedaDto> _bovedas = [];
     private IReadOnlyList<DenominacionDeCajaDto> _denominaciones = [];
@@ -183,8 +185,8 @@
     {
         using (var carga = _carga.Iniciar())
         {
-            _puedeMover = await Permisos.TieneAsync("Receipts.Vault.Move");
-            _puedeRemesar = await Permisos.TieneAsync("Receipts.Vault.Remit");
+            _puedeMover = await Permisos.TieneAsync(PermisoDeMover);
+            _puedeRemesar = await Permisos.TieneAsync(PermisoDeRemesar);
             var b = await Configuracion.BovedasAsync();
             if (b.IsSuccess && b.Value is not null) _bovedas = b.Value;
             else if (!b.IsSuccess) await Notification.ErrorAsync(b.ErrorMessage ?? "No se pudieron consultar las bóvedas.");
