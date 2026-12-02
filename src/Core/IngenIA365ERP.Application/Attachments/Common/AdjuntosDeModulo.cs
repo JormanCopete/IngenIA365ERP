@@ -425,6 +425,13 @@ public static class AdjuntosDeModulo
     /// </summary>
     public const string SoporteDeRemesa = "TreasuryRemittanceSupport";
 
+    /// <summary>
+    /// 2026-12-02: el soporte de una orden de pago manual (factura, cuenta de cobro o acta). La orden todavía no existe cuando se sube, así que el dueño es el
+    /// <b>beneficiario</b> (su <c>PublicId</c> de persona); se sube con <c>Treasury.ManualOrders.Create</c>, se lee con el mismo permiso y no se borra. Antes la
+    /// pantalla pedía el identificador del adjunto en un cuadro de texto y no había cómo subirlo. (nuevo)
+    /// </summary>
+    public const string SoporteDeOrdenManual = "TreasuryManualOrderSupport";
+
     /// <summary>La constancia de entrega de un cheque girado: se lee con <c>Treasury.Checks.View</c>.</summary>
     public const string ConstanciaDeEntregaDeCheque = "TreasuryDeliveryReceipt";
 
@@ -505,6 +512,7 @@ public static class AdjuntosDeModulo
         [ExtractoDeTesoreria] = "Treasury.Statements.View",
         [SoporteDeResultadoDelGiro] = "Treasury.Orders.View",
         [SoporteDeRemesa] = "Treasury.Remittances.View",
+        [SoporteDeOrdenManual] = "Treasury.ManualOrders.Create",
         [ConstanciaDeEntregaDeCheque] = "Treasury.Checks.View",
         [CertificacionBancariaDePersona] = VerCuentasDePersona,
         [EvidenciaDeGoLive] = "Platform.GoLive.View",
@@ -902,6 +910,13 @@ public static class AdjuntosDeModulo
                 ? null
                 : new ErrorConDatos(AttachmentErrorCodes.OwnerLocked, "El reporte ya no espera el comprobante del cargue: no está generado o ya se marcó cargado.",
                     new { ownerEntityType });
+        }
+        if (ownerEntityType == SoporteDeOrdenManual)
+        {
+            // 2026-12-02: el soporte de una orden manual, del beneficiario que exista, de quien prepara órdenes manuales.
+            if (!await permisos.HasPermissionAsync("Treasury.ManualOrders.Create", ct) || !await db.People.AnyAsync(p => p.PublicId == ownerEntityPublicId, ct))
+                return new Error("Generic.NotFound", "Persona no encontrada.");
+            return null;
         }
         if (ownerEntityType == SoporteDeRemesa)
         {
