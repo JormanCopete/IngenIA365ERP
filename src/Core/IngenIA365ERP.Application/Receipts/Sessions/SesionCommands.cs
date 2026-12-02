@@ -327,6 +327,12 @@ public sealed class RegisterCashMovementCommandHandler(
             if (operableContraparte.IsFailure) return Result.Failure<CashMovementDto>(operableContraparte.Error);
             if (ValoresSelladosDeLaSesion.De(contraparte).CashMeansId is null)
                 return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe no tiene efectivo sellado."));
+            // 2026-12-01: el traslado es entre cajas de la misma oficina y del mismo día (antes admitía cualquier caja abierta al alcance).
+            var (oficinaQueRecibe, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, contraparte, ct);
+            if (oficinaQueRecibe != oficina)
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe es de otra oficina: el efectivo sólo pasa entre cajas de la misma oficina."));
+            if (await DestinosDelEfectivo.DiaAsync(db, contraparte, ct) != await DestinosDelEfectivo.DiaAsync(db, sesion, ct))
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe es de otro día: el efectivo sólo pasa entre cajas del mismo día."));
         }
 
         Vault? boveda = null;
@@ -334,11 +340,16 @@ public sealed class RegisterCashMovementCommandHandler(
         if (request.Kind is CashMovementKindR.SupplyFromVault or CashMovementKindR.WithdrawToVault)
         {
             boveda = await db.Vaults.FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
-            if (boveda is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La bóveda de la oficina"));
+            if (boveda is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(DestinosDelEfectivo.SinBoveda));
             if (boveda.Status != ReceiptsCatalogStatus.Active) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.BovedaInactiva());
+            // 2026-12-01: con caja principal, Caja.QuienUsaLaBoveda dice si las demás cajas usan la caja fuerte.
+            var uso = await DestinosDelEfectivo.PuedeUsarLaBovedaAsync(parametros, boveda, sesion, hoy, ct);
+            if (uso.IsFailure) return Result.Failure<CashMovementDto>(uso.Error);
             // 2026-11-24: la doble custodia de la sesión rige sólo con el arqueo estricto (Caja.ArqueoEstricto).
-            var custodia = await MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId,
-                sellados.DoubleCustody && await ArqueoEstricto.EsAsync(parametros, hoy, ct), hoy, ct);
+            var estricta = sellados.DoubleCustody && await ArqueoEstricto.EsAsync(parametros, hoy, ct);
+            var custodia = !estricta && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaBovedaConCustodio, hoy, ct)
+                ? await DestinosDelEfectivo.CustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, hoy, ct)
+                : await MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, estricta, hoy, ct);
             if (custodia.IsFailure) return Result.Failure<CashMovementDto>(custodia.Error);
             segundo = custodia.Value;
         }
@@ -370,11 +381,14 @@ public sealed class RegisterCashMovementCommandHandler(
         else if (request.Kind == CashMovementKindR.WithdrawToVault)
             await MovimientosDeBoveda.SumarAsync(db, boveda!, denominaciones.Value, ct);
 
+        // 2026-12-01, Caja.EntregaConConfirmacion: el traslado queda como entrega por recibir; entra a la otra caja cuando su cajero la cuenta.
+        var porRecibir = request.Kind == CashMovementKindR.TransferBetweenBoxes
+                         && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaEntregaConConfirmacion, hoy, ct);
         var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);
         var movimiento = new CashMovement
         {
             DocumentTypeId = tipo.Id,
-            Kind = request.Kind,
+            Kind = porRecibir ? CashMovementKindR.DeliveryToBox : request.Kind,
             CashSessionId = sesion.Id,
             CounterpartSessionId = contraparte?.Id,
             VaultId = boveda?.Id,
@@ -414,7 +428,7 @@ public sealed class RegisterCashMovementCommandHandler(
         foreach (var (d, cantidad, monto) in denominaciones.Value)
             db.CashMovementDenominations.Add(new CashMovementDenomination { CashMovementId = movimiento.Id, CashDenominationId = d.Id, Quantity = cantidad, Amount = monto });
 
-        await emision.MovimientoDeCajaAsync(movimiento, sesion, contraparte, boveda, hoy, tipo.Code, ct);
+        if (!porRecibir) await emision.MovimientoDeCajaAsync(movimiento, sesion, contraparte, boveda, hoy, tipo.Code, ct);
         await db.SaveChangesAsync(ct);
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         if (contraparte is not null) await SesionesDeCaja.ProyectarAsync(db, contraparte, ct);

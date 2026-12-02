@@ -72,6 +72,44 @@ descargar. Los faltantes salen en rojo, los sobrantes en ámbar, y cada medio qu
 
 En Recaudo la misma pantalla sirve para el arqueo sorpresivo (`?modo=sorpresivo`) y para cerrar la caja olvidada de otro (`?modo=olvidada`).
 
+## A dónde lleva el cajero su efectivo (2026-12-01)
+
+Cada oficina lo dice en **Recaudo → Configuración → Bóvedas** (una por oficina):
+
+| Modo | El cajero, en «Movimiento de efectivo» de Mi caja |
+|---|---|
+| **Caja principal** | «Entregar a la caja principal»: el sistema toma la sesión que la caja principal tenga abierta ese día. La bóveda queda como **caja fuerte** de la oficina. |
+| **Bóveda propia** | «Llevar a la bóveda» y «Sacar de la bóveda». |
+
+En los dos modos la caja fuerte o bóveda guarda el efectivo y su saldo se ve como referencia en el mismo diálogo y en la pantalla Bóveda;
+desde ella salen las remesas al banco. Dos parámetros de Recaudo, con vigencia:
+
+- `Caja.QuienUsaLaBoveda` — con caja principal, si llevan y sacan de la caja fuerte todas las cajas (`TodasLasCajas`, el defecto) o sólo la
+  principal (`SoloCajaPrincipal`). Con bóveda propia la usan todas.
+- `Caja.BovedaConCustodio` — `No` por defecto. Con `Sí`, quien lleva o saca efectivo es custodio vigente o nombra al custodio que lo recibe
+  o lo entrega (Bóvedas → Custodios). Con el arqueo estricto rige la doble custodia de siempre.
+
+**Quien recibe confirma** (`Caja.EntregaConConfirmacion`, `Sí` por defecto). La entrega a la caja principal o a otra caja sale de inmediato
+de lo esperado de quien entrega, pero entra a la caja que recibe sólo cuando su cajero la cuenta. En Mi caja le aparece «… le entregó X:
+Recibir»; el conteo viene lleno con lo entregado y se corrige lo que se cuente distinto.
+
+- **Si cuenta distinto**, escribe el motivo, y la diferencia vuelve al arqueo de quien entregó: si no tiene ese dinero, es su faltante, con su
+  tratamiento de siempre.
+- **Devolverla.** Quien recibe puede «Devolver sin recibir», y quien entregó puede «Retirar la entrega» mientras nadie la haya recibido. En
+  los dos casos vuelve entera a quien la entregó.
+- **El cierre.** Ninguna de las dos cajas cierra con entregas por recibir.
+- **Contabilidad.** Sólo la recepción contabiliza (Caja ← Caja, por lo recibido).
+- **Con `No`**, el traslado entra de una vez a la otra caja, como antes.
+
+«Pasar a otra caja» sigue, sólo entre cajas de la **misma oficina y el mismo día**. Sin bóveda configurada, el diálogo dice qué falta y
+dónde configurarlo (antes respondía «La bóveda de la oficina no existe»).
+
+En el arqueo, en Recaudo y en el punto de venta, aparecen dos cuadros informativos que no entran al cuadre: **Movimientos de efectivo** (lo
+entregado a la caja principal o a otra caja, lo recibido, lo llevado a la caja fuerte o sacado de ella; lo esperado ya los cuenta) y
+**Ventas a crédito (no se cuentan)**, por medio: lo vendido a crédito no entra a la caja, queda por cobrar en Cartera.
+
+Las cajas del punto de venta que no están en caja única todavía no entregan a la caja principal de Recaudo (va aparte).
+
 ## El parámetro `Caja.ArqueoEstricto`
 
 Es un parámetro de `RCD` que leen las dos cajas; se cambia en **Recaudo → Configuración → Parámetros** (desde el 2026-11-25). **De fábrica

@@ -191,7 +191,7 @@ public sealed class ConfiguracionDeRecaudoClient(HttpClient http, CentralAuthCli
 
     public static string EstadoDeTalonario(int estado) => estado switch { 1 => "Activo", 2 => "Agotado", 3 => "Anulado", _ => "" };
 
-    public static string ModoDeBoveda(int modo) => modo == 2 ? "Caja principal como bóveda" : "Bóveda propia";
+    public static string ModoDeBoveda(int modo) => modo == 2 ? "Caja principal (con caja fuerte)" : "Bóveda propia";
 
     // ------------------------------------------------------------- cuentas de transferencia (segunda ronda del 2026-10-27, D-f) --
 

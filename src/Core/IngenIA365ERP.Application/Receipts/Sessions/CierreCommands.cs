@@ -326,6 +326,8 @@ internal static class PrecondicionesDelCierre
             var operable = SesionesDeCaja.Operable(sesion);
             if (operable.IsFailure) return Falla(operable.Error);
         }
+        // 2026-12-01, Caja.EntregaConConfirmacion: ninguna de las dos cajas cierra con entregas por recibir.
+        if (await EntregasEntreCajas.BloqueoDelCierreAsync(db, sesion.Id, ct) is { } bloqueo) return Falla(ErroresDeRecaudo.MovimientoInvalido(bloqueo));
         return Result.Success((sesion, olvidada));
 
         static Result<(CashSession, bool)> Falla(Error e) => Result.Failure<(CashSession, bool)>(e);
@@ -350,6 +352,7 @@ internal static class PrecondicionesDelCierre
         }
         if (estricto && (idTestigo is null || await segregacion.MismaPersonaAsync(supervisor, sesion.CashierUserId, ct)))
             return Falla(ErroresDeRecaudo.TestigoRequerido());
+        if (await EntregasEntreCajas.BloqueoDelCierreAsync(db, sesion.Id, ct) is { } bloqueo) return Falla(ErroresDeRecaudo.MovimientoInvalido(bloqueo));
         return Result.Success((sesion, idTestigo));
 
         static Result<(CashSession, int?)> Falla(Error e) => Result.Failure<(CashSession, int?)>(e);

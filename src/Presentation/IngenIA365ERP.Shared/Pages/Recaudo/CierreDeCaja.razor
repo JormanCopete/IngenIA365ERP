@@ -54,6 +54,7 @@
             }
             else
             {
+                <MovimientosDeLaCaja Movimientos="@_movimientosDeEfectivo" Creditos="@_creditos" />
                 <ArqueoDeCaja @ref="_arqueo" Medios="@_medios" Denominaciones="@_denominaciones" FormaDelEfectivo="@_politica.FormaDelEfectivo"
                               Estricto="@_politica.Estricto" Ciego="@_ciego" Ocupado="@_guardado.Activa" PuedeConfirmar="@PuedeConfirmar"
                               TextoConfirmar="@(EsSorpresivo ? "Registrar el arqueo" : "Cerrar la caja")" Confirmar="@ConfirmarAsync">
@@ -109,6 +110,8 @@
     private string _testigo = "";
     private Guid? _acta;
     private ArqueoDto? _resultado;
+    private IReadOnlyList<FilaDeMovimientoDeCaja> _movimientosDeEfectivo = [];
+    private IReadOnlyList<VentaACreditoDeCaja> _creditos = [];
 
     private bool EsSorpresivo => string.Equals(Modo, "sorpresivo", StringComparison.OrdinalIgnoreCase);
     private bool EsOlvidadaDeOtro => !EsSorpresivo && !_propia && _sesion?.Status == SesionesClient.EstadoOlvidada;
@@ -162,6 +165,14 @@
         _ciego = !e.IsSuccess || e.Value is null || e.Value.Hidden;
         var cu = await Cliente.CajaUnicaAsync(s.PublicId);
         IReadOnlyList<CajaUnicaMedioDto> delPunto = cu is { IsSuccess: true, Value: { PosSessionOpen: true } caja } ? caja.Means : [];
+        // 2026-12-01 (pedido del dueño): informativo, lo que la caja entregó, recibió o llevó a la caja fuerte y lo vendido a crédito en el punto de venta.
+        var mov = await Cliente.MovimientosDeEfectivoAsync(s.PublicId);
+        _movimientosDeEfectivo = mov.IsSuccess && mov.Value is not null
+            ? mov.Value.Select(x => new FilaDeMovimientoDeCaja(x.Number, x.Description, x.Counterpart, x.Amount, x.Reason)).ToList()
+            : [];
+        _creditos = cu is { IsSuccess: true, Value.Credits: { } creditos }
+            ? creditos.Select(c => new VentaACreditoDeCaja(c.Code, c.Expected ?? 0m)).ToList()
+            : [];
         _medios = s.Means.Where(m => m.CountMethod != SinArqueo).OrderBy(m => m.DisplayOrder).Select(m =>
         {
             var esperado = _ciego ? null : e.Value!.Means.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId);
