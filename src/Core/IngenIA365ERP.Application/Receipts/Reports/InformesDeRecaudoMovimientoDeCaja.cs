@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
@@ -11,12 +11,16 @@ namespace IngenIA365ERP.Application.Receipts.Reports;
 // mismo que ArqueoDeCaja.Esperado (SesionesDeCaja.CobrosAsync y MovimientosAsync): los recibos por medio con el efectivo neto de las vueltas, el recibo anulado
 // y su anulación (en la sesión del recibo, como en el arqueo), los egresos y los egresos anulados, la bóveda, los traslados entre cajas, la reclasificación de
 // medio, la custodia y lo que entra del punto de venta con la caja única. Así el último saldo de la sesión es el esperado del arqueo.
+// 2026-12-02 (pedido del dueño): con «posDetail» (apagado por defecto) abre, una por una, las ventas y reintegros de la sesión del punto de venta unida
+// (caja única) debajo de «Recibido del punto de venta». Son informativas: ya están en esa línea, así que no mueven el saldo ni los totales.
 public sealed partial class ReceiptsReportQueryHandler
 {
+    private const string RecibidoDelPuntoDeVenta = "Recibido del punto de venta";
+
     private sealed record MovimientoDeCajaFila(DateTime Hora, int Orden, string Concepto, string? Comprobante, string? Detalle, int? Medio, string? MedioTexto,
         decimal Entrada, decimal Salida);
 
-    private async Task<TablaExportable> MovimientoDeCajaAsync(Ambito a, DateOnly desde, DateOnly hasta, CancellationToken ct)
+    private async Task<TablaExportable> MovimientoDeCajaAsync(Ambito a, DateOnly desde, DateOnly hasta, bool detalleDelPuntoDeVenta, CancellationToken ct)
     {
         var sesiones = await (from s in db.ReceiptsCashSessions.AsNoTracking()
                               join d in db.CollectionPointDays.AsNoTracking() on s.CollectionPointDayId equals d.Id
@@ -59,9 +63,14 @@ public sealed partial class ReceiptsReportQueryHandler
                              select new { Sesion = c.CashSessionId!.Value, Arqueo = c.Id, c.CountedAt, l.PaymentMeansId, l.Expected, l.Counted, l.Difference })
             .ToListAsync(ct);
 
+        var ventasDelPunto = detalleDelPuntoDeVenta && ventasDeLaCajaUnida is not null
+            ? await ventasDeLaCajaUnida.PorSesionesDeRecaudoAsync(sesiones.Select(s => s.PublicId).ToList(), ct)
+            : [];
+
         var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().ToDictionaryAsync(m => m.Id, m => m.Code, ct);
         var personas = await PersonasAsync(recibos.Select(r => r.PayerPersonId).Concat(egresos.Select(e => e.BeneficiaryPersonId))
-            .Concat(egresosAnulados.Select(e => e.BeneficiaryPersonId)), ct);
+            .Concat(egresosAnulados.Select(e => e.BeneficiaryPersonId))
+            .Concat(ventasDelPunto.Where(v => v.CounterpartyPersonId is not null).Select(v => v.CounterpartyPersonId!.Value)), ct);
         var usuarios = await UsuariosAsync(sesiones.Select(s => s.CashierUserId), ct);
         var otrasSesiones = movimientos.Where(m => m.Kind == CashMovementKindR.TransferBetweenBoxes)
             .SelectMany(m => new[] { m.CashSessionId, m.CounterpartSessionId ?? 0 }).Where(x => x != 0).Distinct().ToList();
@@ -114,7 +123,7 @@ public sealed partial class ReceiptsReportQueryHandler
                     CashMovementKindR.WithdrawToVault => new(m.MovedAt, 1, "Traslado a la bóveda", m.Number, m.Reason, medio, null, 0m, m.Amount),
                     CashMovementKindR.Custody => new(m.MovedAt, 1, "Recibido en custodia", m.Number, m.Reason, medio, null, m.Amount, 0m),
                     CashMovementKindR.CustodyRelease => new(m.MovedAt, 1, "Entrega de custodia", m.Number, m.Reason, medio, null, 0m, m.Amount),
-                    CashMovementKindR.FromPointOfSale => new(m.MovedAt, 1, "Recibido del punto de venta", m.Number, m.Reason, medio, null, m.Amount, 0m),
+                    CashMovementKindR.FromPointOfSale => new(m.MovedAt, 1, RecibidoDelPuntoDeVenta, m.Number, m.Reason, medio, null, m.Amount, 0m),
                     CashMovementKindR.TransferBetweenBoxes => new(m.MovedAt, 1, "Traslado a otra caja",
                         m.Number, m.CounterpartSessionId is { } otra ? $"A la caja {CajaDe(otra)}" : m.Reason, medio, null, 0m, m.Amount),
                     CashMovementKindR.MeansReclassification => new(m.MovedAt, 1, "Reclasificación de medio", m.Number, m.Reason, null,
@@ -129,6 +138,19 @@ public sealed partial class ReceiptsReportQueryHandler
             var saldo = s.OpeningBase;
             filas.Add(new FilaExportable([s.OpenedAt.HoraLocal(desfase), "Saldo inicial (base de apertura)", null, null, Medio(efectivo), null, null, saldo, null, null,
                 s.PublicId], seccion, Resaltada: true));
+            var delPunto = ventasDelPunto.Where(v => v.ReceiptsSessionPublicId == s.PublicId).OrderBy(v => v.At).ToList();
+            var detalleMostrado = delPunto.Count == 0;
+            void DetalleDelPunto(string titulo)
+            {
+                detalleMostrado = true;
+                filas.Add(new FilaExportable([null, titulo, null, null, null, null, null, null, null, null, s.PublicId], seccion));
+                foreach (var v in delPunto)
+                    filas.Add(new FilaExportable([v.At.HoraLocal(desfase), v.Refund ? "   · Reintegro del punto de venta" : "   · Venta del punto de venta",
+                        v.DocumentNumber, v.CounterpartyPersonId is { } c ? Persona(c) : null, v.MeansCode, v.Refund ? null : v.Amount, v.Refund ? v.Amount : null,
+                        null, null, null, s.PublicId], seccion));
+                filas.Add(new FilaExportable([null, "   Total del punto de venta", $"{delPunto.Count(v => !v.Refund)} pagos", null, null,
+                    delPunto.Where(v => !v.Refund).Sum(v => v.Amount), delPunto.Where(v => v.Refund).Sum(v => v.Amount), null, null, null, s.PublicId], seccion));
+            }
             foreach (var f in lista.OrderBy(f => f.Hora).ThenBy(f => f.Orden))
             {
                 saldo += f.Entrada - f.Salida;
@@ -136,7 +158,11 @@ public sealed partial class ReceiptsReportQueryHandler
                 totalSalidas += f.Salida;
                 filas.Add(new FilaExportable([f.Hora.HoraLocal(desfase), f.Concepto, f.Comprobante, f.Detalle, f.MedioTexto ?? Medio(f.Medio),
                     f.Entrada == 0m ? null : f.Entrada, f.Salida == 0m ? null : f.Salida, saldo, null, null, s.PublicId], seccion));
+                if (!detalleMostrado && f.Concepto == RecibidoDelPuntoDeVenta)
+                    DetalleDelPunto("   Detalle del punto de venta (informativo: ya está en la línea anterior)");
             }
+            if (!detalleMostrado)
+                DetalleDelPunto("   Ventas del punto de venta aún no recibidas en la caja (informativo: no están en el saldo)");
             totalFinal += saldo;
 
             var cierre = arqueos.Where(x => x.Sesion == s.Id).GroupBy(x => x.Arqueo).OrderByDescending(g => g.First().CountedAt).FirstOrDefault();

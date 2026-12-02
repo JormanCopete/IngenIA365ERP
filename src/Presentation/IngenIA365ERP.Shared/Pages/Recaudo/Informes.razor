@@ -1,4 +1,4 @@
-@page "/recaudo/informes"
+﻿@page "/recaudo/informes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Recaudo
 @using IngenIA365ERP.Shared.Services.Nomina
@@ -76,6 +76,12 @@
                         </select>
                     </label>
                 }
+                @if (_vista?.OwnFilters?.Contains("posDetail") == true)
+                {
+                    <label class="campo-check" data-ayuda="Con la caja única, abre una por una las ventas y reintegros del punto de venta que componen «Recibido del punto de venta». Son informativas: no cambian el saldo.">
+                        <input type="checkbox" @bind="_detallePunto" /> Ver las ventas del punto de venta una por una
+                    </label>
+                }
                 <SfButton CssClass="e-primary" IconCss="e-icons e-search" Disabled="@(_carga.Activa || _vista is null)" OnClick="@AplicarAsync">Consultar</SfButton>
             </div>
             <p class="texto-tenue">@(_vista?.Description)</p>
@@ -104,6 +110,7 @@
     private DateOnly? _desde, _hasta, _corte;
     private Guid? _punto, _caja;
     private string _agrupar = "means";
+    private bool _detallePunto;
     private string _aplicado = string.Empty;
     private TablaReporteDto? _tabla;
     private bool _iniciado;
@@ -155,6 +162,7 @@
         if (Usa("point")) Poner("point", _punto?.ToString());
         if (Usa("cashBox")) Poner("cashBox", _caja?.ToString());
         if (_vista?.OwnFilters?.Contains("groupBy") == true) Poner("groupBy", _agrupar);
+        if (_vista?.OwnFilters?.Contains("posDetail") == true && _detallePunto) Poner("posDetail", "true");
         return string.Join('&', partes);
     }
 

@@ -103,7 +103,7 @@ public static class VistasDeRecaudo
             "recaudo-para-terceros", ["from", "to", "branch"]),
         // 2026-12-01 (pedido del dueño): para cuadrar la caja de cada cajero.
         new(MovimientoDeCaja, "Movimiento de caja", "Por caja, día y cajero: el saldo inicial (la base de apertura), cada comprobante —recibos, anulaciones, egresos, bóveda, traslados y punto de venta— con su saldo, y el arqueo de cierre por medio: esperado, contado y diferencia.",
-            "movimiento-de-caja", Rango),
+            "movimiento-de-caja", Rango, ["posDetail"]),
     ];
 
     public static VistaDeInformeDeRecaudoYTesoreria? Buscar(string clave) => Todas.FirstOrDefault(v => v.Key == clave);
@@ -115,7 +115,8 @@ public sealed record ReceiptsReportQuery(string Vista, FiltrosDeInformeDeRecaudo
 public sealed partial class ReceiptsReportQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IDateTimeService reloj,
     IngenIA365ERP.Application.Common.Integration.Payroll.IRecaudoDeNominaParaConsolidado? nomina = null,
     IngenIA365ERP.Application.Common.Integration.Lending.IDebitoAutomaticoParaConsolidado? debitoAutomatico = null,
-    IngenIA365ERP.Application.Common.Integration.Inventory.IEfectivoDelPuntoDeVenta? puntoDeVenta = null)
+    IngenIA365ERP.Application.Common.Integration.Inventory.IEfectivoDelPuntoDeVenta? puntoDeVenta = null,
+    IngenIA365ERP.Application.Common.Integration.Inventory.IVentasDeLaCajaUnida? ventasDeLaCajaUnida = null)
     : IRequestHandler<ReceiptsReportQuery, Result<TablaExportable>>
 {
     public const string CodigoVistaDesconocida = "Receipts.Report.UnknownView";
@@ -153,7 +154,7 @@ public sealed partial class ReceiptsReportQueryHandler(IApplicationDbContext db,
             VistasDeRecaudo.Canales => Result.Success(await CanalesAsync(ambito, desde, hasta, ct)),
             VistasDeRecaudo.Convenios => Result.Success(await ConveniosAsync(ambito, desde, hasta, ct)),
             VistasDeRecaudo.RecaudoParaTerceros => Result.Success(await RecaudoParaTercerosAsync(ambito, desde, hasta, ct)),
-            VistasDeRecaudo.MovimientoDeCaja => Result.Success(await MovimientoDeCajaAsync(ambito, desde, hasta, ct)),
+            VistasDeRecaudo.MovimientoDeCaja => Result.Success(await MovimientoDeCajaAsync(ambito, desde, hasta, f.PosDetail == true, ct)),
             _ => Result.Failure<TablaExportable>(new Error(CodigoVistaDesconocida, $"«{request.Vista}» no es una vista de Recaudo.")),
         };
     }
