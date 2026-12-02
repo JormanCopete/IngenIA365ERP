@@ -134,7 +134,7 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
     /// </summary>
     public async Task<IReadOnlyList<CuentaPorPagarDto>> CuentasPorPagarAsync(FiltroDeCuentasPorPagar filtro, CancellationToken ct)
     {
-        var cuentas = await db.TreasuryPostingRules.AsNoTracking().Where(r => r.Role == RolCuentaPorPagarContable).Select(r => r.AccountId).Distinct().ToListAsync(ct);
+        var cuentas = await CuentasPorPagarContables.IdsAsync(db, ct);
         if (cuentas.Count == 0) return [];
         int? persona = filtro.PersonPublicId is { } pp
             ? await db.People.AsNoTracking().Where(p => p.PublicId == pp).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct)
@@ -152,6 +152,7 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
     }
 
     /// <summary>El rol de la matriz de Tesorería de las cuentas por pagar contables (contabilidad.md §5, T2).</summary>
+    /// <remarks>2026-12-01: las cuentas que Tesorería paga como cuentas por pagar contables las dice <see cref="CuentasPorPagarContables"/>.</remarks>
     public const string RolCuentaPorPagarContable = IngenIA365ERP.Application.Common.Integration.Contracts.Treasury.RolesDeTesoreriaT2.CuentaPorPagarContable;
 
     /// <summary>La cuenta contable vinculada a la cuenta propia en la fecha (el vínculo vigente entonces).</summary>
@@ -165,4 +166,24 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
     /// <summary>La completitud de la matriz de Tesorería (fase 19, T0303).</summary>
     public async Task<CompletitudContableDeModuloDto> CompletitudDeLaMatrizAsync(DateOnly fecha, CancellationToken ct) =>
         await Receipts.CompletitudDeModulo.LeerAsync(sender, Posting.ModuloContable.Tesoreria, await EstadoDelPeriodoAsync(fecha, ct), fecha, ct);
+}
+
+/// <summary>
+/// Las cuentas que Tesorería paga como cuentas por pagar contables (por tercero y documento cruce): las del rol <c>CuentaPorPagarContable</c> de su matriz y, desde el
+/// 2026-12-01 (pedido del dueño: SOAT en 24109503 y SOLIDARIA en 24109504), las cuentas de pasivo (clase 2) a las que la matriz de Recaudo lleva un concepto vario —lo
+/// recaudado para un tercero—, sin repetirlas en la matriz de Tesorería. Lo leen la consulta de cuentas por pagar y el pago de una de ellas. (nuevo)
+/// </summary>
+public static class CuentasPorPagarContables
+{
+    public static async Task<IReadOnlyList<int>> IdsAsync(IApplicationDbContext db, CancellationToken ct)
+    {
+        var deTesoreria = await db.TreasuryPostingRules.AsNoTracking().Where(r => r.Role == ContabilidadParaTesoreria.RolCuentaPorPagarContable)
+            .Select(r => r.AccountId).Distinct().ToListAsync(ct);
+        const string concepto = IngenIA365ERP.Application.Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario;
+        var deConceptos = await (from r in db.ReceiptsPostingRules.AsNoTracking()
+                                 join a in db.ChartOfAccounts.AsNoTracking() on r.AccountId equals a.Id
+                                 where r.Role == concepto && a.Code.StartsWith("2")
+                                 select r.AccountId).Distinct().ToListAsync(ct);
+        return deTesoreria.Union(deConceptos).ToList();
+    }
 }

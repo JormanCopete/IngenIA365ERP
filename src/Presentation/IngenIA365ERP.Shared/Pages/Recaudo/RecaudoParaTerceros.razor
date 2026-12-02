@@ -26,6 +26,10 @@
     <p class="texto-apoyo">Lo recibido en recibos vigentes con los conceptos de recaudo para terceros. «Por liquidar» es lo pendiente de la cuenta por pagar al tercero en
         Contabilidad menos lo que ya está en órdenes de Tesorería.</p>
 
+    @if (_sinTesoreria)
+    {
+        <p class="aviso aviso-alerta">No se pudo consultar Tesorería (hace falta el permiso de cuentas por pagar): se ve lo recaudado, sin lo pendiente ni lo liquidado.</p>
+    }
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Consultando lo recaudado…">
         @if (_resultado is { } r)
         {
@@ -46,7 +50,7 @@
                                 <td>
                                     <PermissionGate Required="Treasury.Payables.Manage">
                                         <SfButton CssClass="e-outline e-small" Disabled="@(porLiquidar <= 0m || _liquidando.Activa)"
-                                                  title="@(cuenta is null ? "Contabilidad no tiene la cuenta por pagar de este tercero y documento cruce: revise la matriz de Recaudo del concepto." : null)"
+                                                  title="@(cuenta is null ? "Contabilidad todavía no tiene la cuenta por pagar de este tercero y documento cruce: los recibos se contabilizan en su lote; si ya pasaron, revise la cuenta del concepto (tiene que ser de pasivo y exigir tercero y documento cruce)." : null)"
                                                   OnClick="@(() => LiquidarAsync(fila, porLiquidar))">Liquidar</SfButton>
                                     </PermissionGate>
                                 </td>
@@ -80,8 +84,9 @@
     private DateOnly _desde = new(DateTime.Today.Year, DateTime.Today.Month, 1), _hasta = DateOnly.FromDateTime(DateTime.Today);
     private RecaudoParaTercerosResultadoDto? _resultado;
 
-    /// <summary>Las cuentas por pagar de Tesorería de cada tercero, por su documento cruce.</summary>
-    private readonly Dictionary<Guid, IReadOnlyList<CuentaPorPagarDto>> _cuentas = [];
+    /// <summary>Las cuentas por pagar contables de Tesorería, por tercero y documento cruce (2026-12-01: una sola consulta, no una por tercero).</summary>
+    private readonly Dictionary<(Guid, string), CuentaPorPagarDto> _cuentas = [];
+    private bool _sinTesoreria;
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -92,15 +97,16 @@
         var r = await Recaudo.RecaudoParaTercerosAsync(_desde, _hasta);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar el recaudo para terceros."); return; }
         _resultado = r.Value;
-        foreach (var tercero in r.Value.Summary.Select(x => x.ThirdPartyPublicId).Distinct())
-        {
-            var cuentas = await CuentasPorPagar.CuentasAsync(tercero, null);
-            _cuentas[tercero] = cuentas.IsSuccess && cuentas.Value is not null ? cuentas.Value : [];
-        }
+        _sinTesoreria = false;
+        if (r.Value.Summary.Count == 0) return;
+        var cuentas = await CuentasPorPagar.CuentasAsync(null, null);
+        if (!cuentas.IsSuccess || cuentas.Value is null) { _sinTesoreria = true; return; }
+        foreach (var c in cuentas.Value.Where(c => c.Source == "AccountingPayable"))
+            _cuentas[(c.PersonPublicId, c.Document.Trim().ToUpperInvariant())] = c;
     }
 
     private CuentaPorPagarDto? Cuenta(RecaudoParaTercerosDto x) =>
-        _cuentas.GetValueOrDefault(x.ThirdPartyPublicId)?.FirstOrDefault(c => c.Source == "AccountingPayable" && string.Equals(c.Document, x.CrossDocument, StringComparison.OrdinalIgnoreCase));
+        _cuentas.GetValueOrDefault((x.ThirdPartyPublicId, x.CrossDocument.Trim().ToUpperInvariant()));
 
     /// <summary>Crea en Tesorería la orden de pago al tercero por lo que falta liquidar de ese documento cruce.</summary>
     private async Task LiquidarAsync(RecaudoParaTercerosDto x, decimal valor)
