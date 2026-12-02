@@ -40,6 +40,8 @@ public class LaContabilidadNoTieneCuentasEnCodigo
         // Ciclos pagados al corte (2026-11-29): los ejemplos de la plantilla —un documento (1098765432), un ciclo (202612) y el valor de una
         // cuota (250000)—. Ninguno es una cuenta.
         Path.Combine("Lending", "Migration", "CiclosPagadosAlCorte", "ImportPrepaidCyclesCommand.cs"),
+        // Corrección de créditos de la carga (2026-12-02): los ejemplos de la plantilla —un documento (1098765432) y un número de crédito (20-127798)—.
+        Path.Combine("Lending", "Migration", "CorreccionDeLaCarga", "ImportMigratedCorrectionsCommand.cs"),
     };
 
     [Fact]

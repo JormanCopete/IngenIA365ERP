@@ -367,6 +367,11 @@ public static class CatalogoDePlantillasDeCartera
             "Los ciclos que el deudor pagó por adelantado en el sistema anterior: corre el plan migrado y no cobra el interés de lo ya pagado.",
             ["Datos"], "/api/lending/migration/prepaid-cycles-at-cutoff", "Lending.Templates.View", DefinicionesDeMigracion.PermisoDeImportacion,
             EntregaDeCartera.K1, PersonalData: true, Migration.CiclosPagadosAlCorte.PlantillaDeCiclosPagadosAlCorte.Definicion),
+        // 2026-12-02 (pedido del dueño): la corrección de créditos de la carga (primer vencimiento, tasa en cero, interés cargado), después de activar.
+        new(Migration.CorreccionDeLaCarga.PlantillaDeCorreccionDeLaCarga.Clave, "Corrección de créditos de la carga",
+            "Corrige créditos de la carga ya activados: el primer vencimiento, la tasa en cero y el interés corriente cargado; reversa lo causado de más.",
+            ["Datos"], "/api/lending/migration/load-corrections", "Lending.Templates.View", DefinicionesDeMigracion.PermisoDeImportacion,
+            EntregaDeCartera.K1, PersonalData: true, Migration.CorreccionDeLaCarga.PlantillaDeCorreccionDeLaCarga.Definicion),
         new("lending.arrears-history", "Historial de mora complementario", "Los meses de mora que faltan para la pérdida esperada.",
             ["Datos"], "/api/lending/risk/arrears-history", "Lending.Templates.View", "Lending.ArrearsHistory.Import", EntregaDeCartera.K6a, PersonalData: true,
             Risk.PlantillaDeHistorialComplementario.Definicion),
