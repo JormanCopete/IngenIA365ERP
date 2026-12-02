@@ -113,6 +113,8 @@ public static class ArqueoDeCaja
                 case CashMovementKindR.CashDisbursementReturn:
                 // 2026-11-23, caja única: lo del punto de venta vinculado entra como una entrada de su medio.
                 case CashMovementKindR.FromPointOfSale:
+                // 2026-12-01: lo recibido de una caja del punto de venta que no está en la caja única.
+                case CashMovementKindR.FromPointOfSaleDelivery:
                     De(m.PaymentMeansId)[3] += m.Amount;
                     break;
                 case CashMovementKindR.WithdrawToVault:

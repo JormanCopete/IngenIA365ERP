@@ -182,6 +182,8 @@ public class CashMovementConfiguration : IEntityTypeConfiguration<CashMovement>
         // 2026-12-01: una sola recepción por entrega.
         builder.HasIndex(e => e.DeliveryMovementId).IsUnique().HasFilter("[IsDeleted] = 0 AND [DeliveryMovementId] IS NOT NULL")
             .HasDatabaseName($"UK_{Tabla}_DeliveryMovementId");
+        builder.HasIndex(e => e.PosMovementDocumentPublicId).IsUnique().HasFilter("[IsDeleted] = 0 AND [PosMovementDocumentPublicId] IS NOT NULL")
+            .HasDatabaseName($"UK_{Tabla}_PosMovementDocumentPublicId");
     }
 }
 

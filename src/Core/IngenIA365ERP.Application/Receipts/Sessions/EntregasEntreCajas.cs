@@ -21,7 +21,7 @@ namespace IngenIA365ERP.Application.Receipts.Sessions;
 
 /// <summary>Una entrega por recibir, vista desde una de sus dos sesiones. <see cref="Incoming"/>: esta sesión la recibe. (nuevo)</summary>
 public sealed record EntregaPorRecibirDto(Guid PublicId, string Number, bool Incoming, string? Counterpart, decimal Amount,
-    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt);
+    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt, bool FromPointOfSale = false);
 
 /// <summary>Una denominación de lo entregado. (nuevo)</summary>
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
@@ -29,14 +29,19 @@ public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal
 /// <summary><c>GET /api/receipts/sessions/{id}/pending-deliveries</c>: lo que esta sesión tiene por recibir y lo que entregó y nadie ha recibido. (nuevo)</summary>
 public sealed record ListPendingDeliveriesQuery(Guid SessionPublicId) : IRequest<Result<IReadOnlyList<EntregaPorRecibirDto>>>;
 
-public sealed class ListPendingDeliveriesQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance)
+public sealed class ListPendingDeliveriesQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, ISender sender, ParametrosDeCaja parametros)
     : IRequestHandler<ListPendingDeliveriesQuery, Result<IReadOnlyList<EntregaPorRecibirDto>>>
 {
     public async Task<Result<IReadOnlyList<EntregaPorRecibirDto>>> Handle(ListPendingDeliveriesQuery request, CancellationToken ct)
     {
         var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: false, ct);
         if (sesion is null) return Result.Failure<IReadOnlyList<EntregaPorRecibirDto>>(ErroresDeRecaudo.NoEncontrado("La sesión"));
-        return Result.Success(await EntregasEntreCajas.PendientesAsync(db, sesion.Id, ct));
+        var entreCajas = await EntregasEntreCajas.PendientesAsync(db, sesion.Id, ct);
+        // 2026-12-01: y los retiros de las cajas del punto de venta que recibe la caja principal (Caja.PuntoDeVentaEntregaALaCajaPrincipal).
+        var delPunto = sesion.Status == CashSessionState.Open
+            ? (await EntregasDelPuntoDeVenta.PendientesAsync(db, sender, parametros, sesion, null, ct)).Select(EntregasDelPuntoDeVenta.Dto)
+            : [];
+        return Result.Success<IReadOnlyList<EntregaPorRecibirDto>>([.. entreCajas, .. delPunto]);
     }
 }
 
@@ -72,7 +77,9 @@ public sealed class ReceiveCashDeliveryCommandHandler(
     ICerrojoDeRecaudo cerrojo,
     NumeradorDeRecaudo numerador,
     SegregacionDeRecaudo segregacion,
-    EmisionDeRecaudo emision) : IRequestHandler<ReceiveCashDeliveryCommand, Result<CashMovementDto>>
+    EmisionDeRecaudo emision,
+    ISender sender,
+    ParametrosDeCaja parametros) : IRequestHandler<ReceiveCashDeliveryCommand, Result<CashMovementDto>>
 {
     public async Task<Result<CashMovementDto>> Handle(ReceiveCashDeliveryCommand request, CancellationToken ct)
     {
@@ -84,7 +91,10 @@ public sealed class ReceiveCashDeliveryCommandHandler(
         if (operable.IsFailure) return Result.Failure<CashMovementDto>(operable.Error);
         var entrega = await db.CashMovements.AsNoTracking()
             .FirstOrDefaultAsync(m => m.PublicId == request.DeliveryPublicId && m.Kind == CashMovementKindR.DeliveryToBox && m.CounterpartSessionId == sesion.Id, ct);
-        if (entrega is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La entrega a esta caja"));
+        // 2026-12-01: si no es de otra caja de Recaudo, puede ser un retiro de una caja del punto de venta (Caja.PuntoDeVentaEntregaALaCajaPrincipal).
+        if (entrega is null)
+            return await EntregasDelPuntoDeVenta.RecibirAsync(db, sender, parametros, cerrojo, numerador, segregacion, emision, reloj, sesion,
+                request.DeliveryPublicId, request.Denominations, request.Reason, usuario, ct);
         var origen = await db.ReceiptsCashSessions.FirstAsync(s => s.Id == entrega.CashSessionId, ct);
         // Quien entregó no confirma su propia entrega.
         if (await segregacion.MismaPersonaAsync(usuario, origen.CashierUserId, ct))
@@ -137,7 +147,9 @@ public sealed class ReturnCashDeliveryCommandHandler(
         if (actor.UserId is not { } usuario) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("El usuario"));
         var entrega = await db.CashMovements.AsNoTracking()
             .FirstOrDefaultAsync(m => m.PublicId == request.DeliveryPublicId && m.Kind == CashMovementKindR.DeliveryToBox, ct);
-        if (entrega?.CounterpartSessionId is not { } destinoId) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La entrega"));
+        // Lo retirado de una caja del punto de venta no vuelve: su sesión ya cerró con su arqueo.
+        if (entrega?.CounterpartSessionId is not { } destinoId)
+            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La entrega entre cajas de Recaudo (lo del punto de venta no se devuelve: recíbalo con lo que cuente)"));
         var origen = await db.ReceiptsCashSessions.FirstAsync(s => s.Id == entrega.CashSessionId, ct);
         var destino = await db.ReceiptsCashSessions.FirstAsync(s => s.Id == destinoId, ct);
         // La ve quien ve alguna de las dos cajas.

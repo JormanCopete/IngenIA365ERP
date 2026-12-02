@@ -64,7 +64,7 @@ public sealed record MovimientoDeEfectivoDto(Guid PublicId, string Number, int K
 /// 2026-12-01, Caja.EntregaConConfirmacion: una entrega entre cajas por recibir, vista desde una de las dos. <see cref="Incoming"/>: esta caja la recibe.
 /// </summary>
 public sealed record EntregaPorRecibirDto(Guid PublicId, string Number, bool Incoming, string? Counterpart, decimal Amount,
-    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt);
+    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt, bool FromPointOfSale = false);
 
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
 
