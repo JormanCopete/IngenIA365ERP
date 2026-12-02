@@ -89,7 +89,8 @@ public sealed class CreatePromissoryNoteCommandHandler(
                 LoanId = esCredito ? dueno.LoanId : null,
                 IssuedOn = hoy,
                 Status = PromissoryNoteStatus.Created,
-                Number = string.IsNullOrWhiteSpace(request.PhysicalNumber) ? null : request.PhysicalNumber.Trim(),
+                // 2026-12-02: sin número, el de la solicitud, que es el que imprimen los documentos para firma (SOL-000001 de COOFLOPAL quedó sin él).
+                Number = !string.IsNullOrWhiteSpace(request.PhysicalNumber) ? request.PhysicalNumber.Trim() : esCredito ? null : dueno.Numero,
                 PhysicalLocation = string.IsNullOrWhiteSpace(request.CustodyLocation) ? null : request.CustodyLocation.Trim(),
             };
         }

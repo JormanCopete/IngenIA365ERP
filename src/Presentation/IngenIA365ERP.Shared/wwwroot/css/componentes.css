@@ -1173,6 +1173,10 @@ input[type="checkbox"], input[type="radio"] {
 .mas-datos > summary { cursor: pointer; padding: var(--pad-xs) var(--pad-md); font-size: var(--texto-sm); color: var(--texto-secundario); }
 .mas-datos[open] > summary { border-bottom: 1px solid var(--borde); }
 .mas-datos > .form-grid { padding: var(--pad-sm) var(--pad-md); margin-bottom: 0; }
+.mas-datos > .toolbar { padding: var(--pad-sm) var(--pad-md); margin-bottom: 0; }
+.info-card .mas-datos { margin-top: var(--gap-sm); }
+.documentos-del-pagare { margin: var(--gap-sm) 0; }
+.documentos-del-pagare > h5 { margin: 0 0 var(--gap-xs); }
 .lineas-comerciales tr.fila-activa > td { background: var(--acento-suave); }
 .ventana-comercial .ventana-pie-fila .pos-a-pagar { font-size: var(--texto-lg); }
 .pestanas { display: flex; gap: var(--gap-xs); margin-bottom: var(--gap-sm); }

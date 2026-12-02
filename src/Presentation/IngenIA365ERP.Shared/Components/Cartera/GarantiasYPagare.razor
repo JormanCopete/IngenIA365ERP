@@ -11,6 +11,28 @@
 <div class="info-card">
     <h4>Garantías y pagaré</h4>
     <IndicadorDeCarga Cargando="@_carga.Activa">
+        @* 2026-12-02 (pedido del dueño): lo que la línea exige para desembolsar se ve desde el borrador, y aprobada, lo que falta. *@
+        @if (Requisitos is { } req && (req.Required.Count > 0 || !req.Ready))
+        {
+            <div class="@(req.Ready ? "aviso aviso-ok" : Solicitud.Status == 5 ? "aviso aviso-error" : "aviso aviso-info")" role="status">
+                @if (req.Required.Count > 0)
+                {
+                    <p><strong>Para desembolsar, la línea exige:</strong> @string.Join("; ", req.Required).</p>
+                }
+                @if (req.Ready)
+                {
+                    <p>Está completo.</p>
+                }
+                else
+                {
+                    <p><strong>Falta:</strong></p>
+                    <ul>
+                        @foreach (var falta in req.Pending) { <li>@Mayuscula(falta.Reason).</li> }
+                        @foreach (var falta in req.Shortfalls) { <li>@falta</li> }
+                    </ul>
+                }
+            </div>
+        }
         @if (_garantias.Count > 0)
         {
             <table class="data-grid">
@@ -79,47 +101,74 @@
         @if (_pagare is { } p)
         {
             <p>
-                @TextosDeDesembolso.FormaDePagare(p.Form) · @TextosDeDesembolso.EstadoDePagare(p.Status)@(p.Number is { } n ? $" · {n}" : "")
+                @TextosDeDesembolso.FormaDePagare(p.Form) · @TextosDeDesembolso.EstadoDePagare(p.Status)@(p.Number is { } n ? $" · No. {n}" : "")
                 @if (p.Perfected) { <span class="e-badge e-badge-success">Perfeccionado</span> }
                 @if (p.Simulated) { <span class="e-badge e-badge-warning">Depósito simulado: sin efecto legal en producción</span> }
                 @if (p.SignatureRejected) { <span class="e-badge e-badge-danger">El firmante rechazó la firma</span> }
             </p>
+        }
+        else
+        {
+            <p class="texto-tenue">La solicitud todavía no tiene pagaré.</p>
+        }
+
+        @* 2026-12-02 (pedido del dueño): la primera forma de tener el pagaré es generarlo aquí con los documentos para firma, que lo crean con el número
+           de la solicitud; firmado, se marca «Firmado» y queda listo para desembolsar. La custodia con el escaneo y el registro a mano quedan aparte. *@
+        @if (Solicitud.Status is not (6 or 9))
+        {
+            <DocumentosParaFirmaDeSolicitud Solicitud="@Solicitud.PublicId" DentroDelPagare="true" OnGenerado="@CambioAsync" />
+        }
+
+        @if (_pagare is { } pagare)
+        {
             <PermissionGate Required="Lending.PromissoryNotes.Manage">
-                <div class="toolbar">
-                    @if (p.Form == "Dematerialized" && p.Status is "Created" or "PendingSignature" or "Signed")
-                    {
+                @if (pagare.Form == "Physical" && pagare.Status is "Created" or "PendingSignature")
+                {
+                    <p>Cuando lo firmen, márquelo firmado:</p>
+                    <div class="toolbar">
+                        <label class="campo">Firmado el <input class="e-input" type="date" @bind="_firmadoEl" max="@HoyIso" /></label>
+                        <SfButton CssClass="e-primary" Disabled="@(_accion.Activa || _firmadoEl is null)" OnClick="@MarcarFirmadoAsync">Marcar firmado</SfButton>
+                    </div>
+                }
+                @if (pagare.Form == "Dematerialized" && pagare.Status is "Created" or "PendingSignature" or "Signed")
+                {
+                    <div class="toolbar">
                         <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@ActualizarAsync">Actualizar estado</SfButton>
-                    }
-                    @if (p.Form == "Physical" && p.Status is "Created" or "Signed")
-                    {
-                        <SubirSoporte OwnerEntityType="@GarantiasClient.DuenoDeDocumentos" OwnerEntityPublicId="@p.PublicId" OnSubido="@CargarAsync" />
-                        <label class="campo">Custodia <input class="e-input" @bind="_custodia" maxlength="120" /></label>
-                        <SfButton CssClass="e-outline" Disabled="@(_accion.Activa || p.Documents.Count == 0 || string.IsNullOrWhiteSpace(_custodia))" OnClick="@CustodiaAsync">Registrar custodia</SfButton>
-                    }
-                </div>
+                    </div>
+                }
+                @if (pagare.Form == "Physical" && pagare.Status is "Created" or "Signed")
+                {
+                    <details class="mas-datos">
+                        <summary>Registrar la custodia con el pagaré firmado escaneado (opcional)</summary>
+                        <div class="toolbar">
+                            <SubirSoporte OwnerEntityType="@GarantiasClient.DuenoDeDocumentos" OwnerEntityPublicId="@pagare.PublicId" OnSubido="@CargarAsync" />
+                            <label class="campo">Custodia <input class="e-input" @bind="_custodia" maxlength="120" placeholder="Dónde queda el original" /></label>
+                            <SfButton CssClass="e-outline" Disabled="@(_accion.Activa || pagare.Documents.Count == 0 || string.IsNullOrWhiteSpace(_custodia))" OnClick="@CustodiaAsync">Registrar custodia</SfButton>
+                        </div>
+                    </details>
+                }
             </PermissionGate>
         }
         else if (Solicitud.Status is not (6 or 7 or 8 or 9))
         {
             <PermissionGate Required="Lending.PromissoryNotes.Manage">
-                <div class="toolbar">
-                    <label class="campo">Forma
-                        <select class="e-input" @bind="_formaDelPagare">
-                            <option value="Physical">Físico</option>
-                            <option value="Dematerialized">Desmaterializado (depósito de valores)</option>
-                        </select>
-                    </label>
-                    @if (_formaDelPagare == "Physical")
-                    {
-                        <label class="campo">Número <input class="e-input" @bind="_numeroFisico" maxlength="40" /></label>
-                    }
-                    <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@CrearPagareAsync">Crear pagaré</SfButton>
-                </div>
+                <details class="mas-datos">
+                    <summary>Registrar el pagaré de otra forma (con otro número o desmaterializado)</summary>
+                    <div class="toolbar">
+                        <label class="campo">Forma
+                            <select class="e-input" @bind="_formaDelPagare">
+                                <option value="Physical">Físico</option>
+                                <option value="Dematerialized">Desmaterializado (depósito de valores)</option>
+                            </select>
+                        </label>
+                        @if (_formaDelPagare == "Physical")
+                        {
+                            <label class="campo">Número <input class="e-input" @bind="_numeroFisico" maxlength="40" placeholder="@Solicitud.Number" /></label>
+                        }
+                        <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@CrearPagareAsync">Crear pagaré</SfButton>
+                    </div>
+                </details>
             </PermissionGate>
-        }
-        else
-        {
-            <p class="texto-tenue">Sin pagaré.</p>
         }
     </IndicadorDeCarga>
 </div>
@@ -141,6 +190,12 @@
 @code {
     [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
 
+    /// <summary>2026-12-02: lo que la línea exige para desembolsar y lo que falta (lo lee la página de la solicitud).</summary>
+    [Parameter] public RequisitosParaDesembolsarDto? Requisitos { get; set; }
+
+    /// <summary>2026-12-02: avisa que cambió una garantía o el pagaré, para que la página vuelva a leer lo que falta.</summary>
+    [Parameter] public EventCallback OnCambio { get; set; }
+
     private sealed class NuevaGarantia
     {
         public string Clase { get; set; } = "Pledge";
@@ -159,6 +214,7 @@
     private GarantiaDto? _garantia;
     private string _estado = "Valid", _formaDelPagare = "Physical";
     private string? _motivo, _numeroFisico, _custodia;
+    private DateOnly? _firmadoEl = DateOnly.FromDateTime(DateTime.Today);
     private bool _mostrarEstado;
     private ClaveDeOperacion _clave = new();
 
@@ -187,7 +243,7 @@
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la garantía."); return; }
         _nueva = new NuevaGarantia();
         _clave = new ClaveDeOperacion();
-        await CargarAsync();
+        await CambioAsync();
     }
 
     private void AbrirEstado(GarantiaDto garantia, string estado)
@@ -206,7 +262,7 @@
         var r = await ClienteDeGarantias.CambiarEstadoAsync(_garantia.PublicId, new EstadoDeGarantiaRequest(_estado, _motivo.Trim()), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo cambiar el estado."); return; }
         _mostrarEstado = false;
-        await CargarAsync();
+        await CambioAsync();
     }
 
     private async Task CrearPagareAsync()
@@ -215,7 +271,7 @@
         var r = await ClienteDeGarantias.CrearPagareAsync(new PagareRequest("Application", Solicitud.PublicId, _formaDelPagare,
             string.IsNullOrWhiteSpace(_numeroFisico) ? null : _numeroFisico.Trim()), new ClaveDeOperacion());
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo crear el pagaré."); return; }
-        await CargarAsync();
+        await CambioAsync();
     }
 
     private async Task ActualizarAsync()
@@ -225,6 +281,7 @@
         var r = await ClienteDeGarantias.ActualizarPagareAsync(_pagare.PublicId);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "El depósito de valores no respondió."); return; }
         _pagare = r.Value;
+        await OnCambio.InvokeAsync();
     }
 
     private async Task CustodiaAsync()
@@ -234,6 +291,28 @@
         var r = await ClienteDeGarantias.CustodiaAsync(p.PublicId, new CustodiaDePagareRequest(DateTime.UtcNow, _custodia.Trim(), p.Documents[^1]),
             new ClaveDeOperacion());
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la custodia."); return; }
-        await CargarAsync();
+        await CambioAsync();
     }
+
+    /// <summary>2026-12-02: el físico firmado, sin escanearlo; queda perfeccionado para desembolsar.</summary>
+    private async Task MarcarFirmadoAsync()
+    {
+        if (_pagare is not { } p || _firmadoEl is not { } firmado) return;
+        using var carga = _accion.Iniciar();
+        var r = await ClienteDeGarantias.MarcarFirmadoAsync(p.PublicId, firmado, new ClaveDeOperacion());
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo marcar firmado el pagaré."); return; }
+        await Notification.SuccessAsync("Pagaré marcado firmado: ya no impide desembolsar.");
+        await CambioAsync();
+    }
+
+    /// <summary>Vuelve a leer garantías y pagaré y avisa a la página (que vuelve a leer lo que falta).</summary>
+    private async Task CambioAsync()
+    {
+        await CargarAsync();
+        await OnCambio.InvokeAsync();
+    }
+
+    private static string HoyIso => DateTime.Today.ToString("yyyy-MM-dd");
+
+    private static string Mayuscula(string texto) => texto.Length == 0 ? texto : char.ToUpperInvariant(texto[0]) + texto[1..];
 }
