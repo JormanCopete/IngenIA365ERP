@@ -21,7 +21,8 @@ namespace IngenIA365ERP.Application.Lending.Disbursements.PromissoryNotes;
 /// <list type="bullet">
 /// <item>un solo pagaré vivo (no anulado) por dueño (<c>Lending.PromissoryNote.AlreadyExists</c>); una solicitud negada, cancelada o ya desembolsada
 /// y un crédito que no está vivo no lo reciben (<c>Lending.PromissoryNote.InvalidState</c>);</item>
-/// <item>el <b>físico</b> nace <c>Created</c> con su número y su custodia; se perfecciona al registrar la custodia del firmado;</item>
+/// <item>el <b>físico</b> y el <b>generado por el sistema</b> nacen <c>Created</c> con su número (sin él, el de la solicitud) y su custodia; se
+/// perfeccionan al marcarlos firmados o al registrar la custodia del firmado;</item>
 /// <item>el <b>desmaterializado</b> se pide al depósito del canal vigente (<c>COR_ExternalChannelSettings</c>; sin él,
 /// <c>Core.ExternalChannel.NotConfigured</c>) con el deudor y los codeudores como firmantes y el <c>PublicId</c> del pagaré como clave; canal caído o
 /// circuito abierto → <c>Lending.Adapter.Unavailable</c>; un rechazo del depósito → <c>Lending.PromissoryNote.DepositoryRejected</c>. Sella el canal,
@@ -79,12 +80,13 @@ public sealed class CreatePromissoryNoteCommandHandler(
         var hoy = reloj.HoyLocal;
         var publicId = Guid.NewGuid();
         PromissoryNote pagare;
-        if (request.Form == PromissoryNoteKind.Physical)
+        // 2026-12-02: el generado por el sistema nace como el físico (se firma en papel); lo normal es que lo cree la generación de los documentos para firma.
+        if (request.Form is PromissoryNoteKind.Physical or PromissoryNoteKind.SystemGenerated)
         {
             pagare = new PromissoryNote
             {
                 PublicId = publicId,
-                Kind = PromissoryNoteKind.Physical,
+                Kind = request.Form,
                 ApplicationId = dueno.ApplicationId,
                 LoanId = esCredito ? dueno.LoanId : null,
                 IssuedOn = hoy,

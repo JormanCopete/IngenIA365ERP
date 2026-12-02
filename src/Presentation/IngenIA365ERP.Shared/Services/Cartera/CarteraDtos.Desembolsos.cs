@@ -361,6 +361,9 @@ public sealed record PagareDto(
     public bool SignatureRejected { get; init; }
     public IReadOnlyList<Guid> Documents { get; init; } = [];
 
+    /// <summary>2026-12-02: el PDF vigente de los documentos para firma en que salió el pagaré, para verlo desde la solicitud. (nuevo)</summary>
+    public Guid? GeneratedDocument { get; init; }
+
     /// <summary>2026-11-27 (feature 028, FR-027d): «Por liberar al girar el crédito …» si un desembolso sin girar canceló su crédito. (nuevo)</summary>
     public string? ReleaseNotice { get; init; }
 }

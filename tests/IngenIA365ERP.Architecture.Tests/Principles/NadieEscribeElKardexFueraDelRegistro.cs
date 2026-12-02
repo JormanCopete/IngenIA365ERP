@@ -29,9 +29,12 @@ public class NadieEscribeElKardexFueraDelRegistro
     /// <summary>Los conjuntos del contexto que las guardan.</summary>
     private static readonly string[] Conjuntos = ["KardexEntries", "StockBalances", "StockDetails", "CostStates"];
 
-    /// <summary>Asignaciones a propiedades que sólo tienen las proyecciones (acceso por miembro: no atrapa inicializadores de DTO).</summary>
+    /// <summary>
+    /// Asignaciones a propiedades que sólo tienen las proyecciones (acceso por miembro: no atrapa inicializadores de DTO). La flecha <c>=&gt;</c> no es
+    /// asignación (2026-12-02: <c>PromissoryNoteKind.Physical =&gt;</c> en un <c>switch</c> de Cartera la tomaba por una).
+    /// </summary>
     private static readonly Regex AsignacionDeProyeccion =
-        new(@"\.\s*(Physical|Reserved|LastMovementDate|AverageCost|LastUnitCost)\s*(\+|-)?=(?!=)", RegexOptions.Compiled);
+        new(@"\.\s*(Physical|Reserved|LastMovementDate|AverageCost|LastUnitCost)\s*(\+|-)?=(?![=>])", RegexOptions.Compiled);
 
     [Fact]
     public void Solo_el_registro_y_la_reconstruccion_modifican_las_proyecciones()

@@ -164,11 +164,17 @@ public enum CollateralStatus
     Executed = 5,
 }
 
-/// <summary>Pagaré físico o desmaterializado.</summary>
+/// <summary>Pagaré físico, desmaterializado o generado por el sistema.</summary>
 public enum PromissoryNoteKind
 {
     Physical = 1,
     Dematerialized = 2,
+
+    /// <summary>
+    /// 2026-12-02 (pedido del dueño): el que el sistema genera con los documentos para firma de la solicitud y se ve desde ella. Se imprime y se firma
+    /// en papel, como el físico, y queda listo para desembolsar al marcarlo firmado (o al registrar su custodia).
+    /// </summary>
+    SystemGenerated = 3,
 }
 
 /// <summary>Estado del pagaré (F-19).</summary>

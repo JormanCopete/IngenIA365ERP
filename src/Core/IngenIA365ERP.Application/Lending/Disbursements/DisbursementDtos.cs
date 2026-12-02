@@ -352,6 +352,12 @@ public sealed record PromissoryNoteDto(
     public IReadOnlyList<Guid> Documents { get; init; } = [];
 
     /// <summary>
+    /// 2026-12-02 (pedido del dueño: «que se pueda ver por el sistema»): el PDF vigente de los documentos para firma en que salió el pagaré (adjunto del
+    /// juego <c>Active</c> ligado a él); nulo si no se generó. (nuevo)
+    /// </summary>
+    public Guid? GeneratedDocument { get; init; }
+
+    /// <summary>
     /// 2026-11-27 (feature 028, T039; FR-027d): «Por liberar al girar el crédito {número}» si el crédito del pagaré lo canceló el desembolso de otro que
     /// todavía no está girado; nulo en los demás casos. (nuevo)
     /// </summary>

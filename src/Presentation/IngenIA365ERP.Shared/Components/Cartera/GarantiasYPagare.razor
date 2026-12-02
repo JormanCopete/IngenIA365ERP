@@ -1,12 +1,16 @@
+@using IngenIA365ERP.Shared.Services.Adjuntos
 @using IngenIA365ERP.Shared.Services.Cartera
 @using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Nomina
 @inject GarantiasClient ClienteDeGarantias
+@inject AdjuntosClient Adjuntos
+@inject DescargaDeArchivos Descargas
 @inject INotificationService Notification
 
 @* Feature 013, US3 (T0460; FR-043, FR-044, T71–T73; contracts/api.md §6): la zona «Garantías y pagaré» del expediente de una solicitud.
    Garantías reales o de fondo: registrarlas mientras la solicitud no esté decidida, pasarlas de estado (constituida → perfeccionada →
-   extinguida o ejecutada) y adjuntar sus documentos (avalúo, póliza, registro) directo al almacén. El pagaré: físico (con su custodia y el
-   documento firmado) o desmaterializado por el depósito de valores vigente, con «Actualizar estado» para traer la firma. Un pagaré del
+   extinguida o ejecutada) y adjuntar sus documentos (avalúo, póliza, registro) directo al almacén. El pagaré: generado por el sistema (por defecto
+   desde el 2026-12-02), físico (con su custodia y el documento firmado) o desmaterializado por el depósito de valores vigente, con «Actualizar estado» para traer la firma. Un pagaré del
    depósito simulado se marca: en producción no tiene efecto legal. *@
 <div class="info-card">
     <h4>Garantías y pagaré</h4>
@@ -106,15 +110,47 @@
                 @if (p.Simulated) { <span class="e-badge e-badge-warning">Depósito simulado: sin efecto legal en producción</span> }
                 @if (p.SignatureRejected) { <span class="e-badge e-badge-danger">El firmante rechazó la firma</span> }
             </p>
+            @if (p.GeneratedDocument is { } pdf)
+            {
+                <div class="toolbar">
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-eye" Disabled="@_viendo.Activa" OnClick="@(() => VerPagareAsync(pdf))">Ver el pagaré</SfButton>
+                </div>
+            }
         }
         else
         {
             <p class="texto-tenue">La solicitud todavía no tiene pagaré.</p>
         }
 
-        @* 2026-12-02 (pedido del dueño): la primera forma de tener el pagaré es generarlo aquí con los documentos para firma, que lo crean con el número
-           de la solicitud; firmado, se marca «Firmado» y queda listo para desembolsar. La custodia con el escaneo y el registro a mano quedan aparte. *@
-        @if (Solicitud.Status is not (6 or 9))
+        @* 2026-12-02 (pedido del dueño): el pagaré es «Generado por el sistema» por defecto —lo crean los documentos para firma con el número de la
+           solicitud, se ve desde aquí y, firmado, se marca «Firmado»—; «Físico» y «Desmaterializado» quedan como las otras dos formas. *@
+        @if (_pagare is null && Solicitud.Status is not (6 or 7 or 8 or 9))
+        {
+            <PermissionGate Required="Lending.PromissoryNotes.Manage">
+                <div class="toolbar">
+                    <label class="campo">Forma del pagaré
+                        <select class="e-input" @bind="_formaDelPagare">
+                            <option value="SystemGenerated">Generado por el sistema</option>
+                            <option value="Physical">Físico</option>
+                            <option value="Dematerialized">Desmaterializado (depósito de valores)</option>
+                        </select>
+                    </label>
+                    @if (_formaDelPagare == "Physical")
+                    {
+                        <label class="campo">Número <input class="e-input" @bind="_numeroFisico" maxlength="40" placeholder="@Solicitud.Number" /></label>
+                    }
+                    @if (_formaDelPagare != "SystemGenerated")
+                    {
+                        <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@CrearPagareAsync">Crear pagaré</SfButton>
+                    }
+                </div>
+            </PermissionGate>
+            @if (_formaDelPagare == "SystemGenerated")
+            {
+                <DocumentosParaFirmaDeSolicitud Solicitud="@Solicitud.PublicId" DentroDelPagare="true" OnGenerado="@CambioAsync" />
+            }
+        }
+        else if (Solicitud.Status is not (6 or 9) && _pagare?.Form != "Dematerialized")
         {
             <DocumentosParaFirmaDeSolicitud Solicitud="@Solicitud.PublicId" DentroDelPagare="true" OnGenerado="@CambioAsync" />
         }
@@ -122,9 +158,9 @@
         @if (_pagare is { } pagare)
         {
             <PermissionGate Required="Lending.PromissoryNotes.Manage">
-                @if (pagare.Form == "Physical" && pagare.Status is "Created" or "PendingSignature")
+                @if (TextosDeDesembolso.SeFirmaEnPapel(pagare.Form) && pagare.Status is "Created" or "PendingSignature")
                 {
-                    <p>Cuando lo firmen, márquelo firmado:</p>
+                    <p>Cuando el deudor lo firme, márquelo firmado:</p>
                     <div class="toolbar">
                         <label class="campo">Firmado el <input class="e-input" type="date" @bind="_firmadoEl" max="@HoyIso" /></label>
                         <SfButton CssClass="e-primary" Disabled="@(_accion.Activa || _firmadoEl is null)" OnClick="@MarcarFirmadoAsync">Marcar firmado</SfButton>
@@ -136,7 +172,7 @@
                         <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@ActualizarAsync">Actualizar estado</SfButton>
                     </div>
                 }
-                @if (pagare.Form == "Physical" && pagare.Status is "Created" or "Signed")
+                @if (TextosDeDesembolso.SeFirmaEnPapel(pagare.Form) && pagare.Status is "Created" or "Signed")
                 {
                     <details class="mas-datos">
                         <summary>Registrar la custodia con el pagaré firmado escaneado (opcional)</summary>
@@ -147,27 +183,6 @@
                         </div>
                     </details>
                 }
-            </PermissionGate>
-        }
-        else if (Solicitud.Status is not (6 or 7 or 8 or 9))
-        {
-            <PermissionGate Required="Lending.PromissoryNotes.Manage">
-                <details class="mas-datos">
-                    <summary>Registrar el pagaré de otra forma (con otro número o desmaterializado)</summary>
-                    <div class="toolbar">
-                        <label class="campo">Forma
-                            <select class="e-input" @bind="_formaDelPagare">
-                                <option value="Physical">Físico</option>
-                                <option value="Dematerialized">Desmaterializado (depósito de valores)</option>
-                            </select>
-                        </label>
-                        @if (_formaDelPagare == "Physical")
-                        {
-                            <label class="campo">Número <input class="e-input" @bind="_numeroFisico" maxlength="40" placeholder="@Solicitud.Number" /></label>
-                        }
-                        <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@CrearPagareAsync">Crear pagaré</SfButton>
-                    </div>
-                </details>
             </PermissionGate>
         }
     </IndicadorDeCarga>
@@ -206,13 +221,13 @@
         public byte? Grado { get; set; } = 1;
     }
 
-    private readonly EstadoDeCarga _carga = new(), _accion = new();
+    private readonly EstadoDeCarga _carga = new(), _accion = new(), _viendo = new();
     private List<GarantiaDto> _garantias = [];
     private PagareDto? _pagare;
     private NuevaGarantia _nueva = new();
     private Guid? _adjuntarA;
     private GarantiaDto? _garantia;
-    private string _estado = "Valid", _formaDelPagare = "Physical";
+    private string _estado = "Valid", _formaDelPagare = "SystemGenerated";
     private string? _motivo, _numeroFisico, _custodia;
     private DateOnly? _firmadoEl = DateOnly.FromDateTime(DateTime.Today);
     private bool _mostrarEstado;
@@ -294,7 +309,7 @@
         await CambioAsync();
     }
 
-    /// <summary>2026-12-02: el físico firmado, sin escanearlo; queda perfeccionado para desembolsar.</summary>
+    /// <summary>2026-12-02: el generado por el sistema o el físico, firmado y sin escanearlo; queda perfeccionado para desembolsar.</summary>
     private async Task MarcarFirmadoAsync()
     {
         if (_pagare is not { } p || _firmadoEl is not { } firmado) return;
@@ -313,6 +328,30 @@
     }
 
     private static string HoyIso => DateTime.Today.ToString("yyyy-MM-dd");
+
+    /// <summary>2026-12-02: el PDF en que salió el pagaré generado por el sistema (el juego vigente de los documentos para firma).</summary>
+    private async Task VerPagareAsync(Guid adjunto)
+    {
+        using var viendo = _viendo.Iniciar();
+        var enlace = await Adjuntos.EnlaceDeDescargaAsync(adjunto);
+        if (!enlace.IsSuccess || enlace.Value is null) { await Notification.ErrorAsync(enlace.ErrorMessage ?? "No se pudo abrir el pagaré."); return; }
+        var nombre = $"Pagare-{_pagare?.Number ?? Solicitud.Number}.pdf";
+        try
+        {
+            if (enlace.Value is { Direct: true, Url: { } url })
+            {
+                await Adjuntos.DescargarAsync(url, nombre);
+                return;
+            }
+            using var resp = await Adjuntos.AbrirPorLaApiAsync(adjunto);
+            if (!resp.IsSuccessStatusCode) { await Notification.ErrorAsync("No se pudo abrir el pagaré."); return; }
+            await Descargas.GuardarAsync(nombre, "application/pdf", await resp.Content.ReadAsByteArrayAsync());
+        }
+        catch (JSException ex)
+        {
+            await Notification.ErrorAsync($"El navegador no pudo abrir el archivo: {ex.Message}");
+        }
+    }
 
     private static string Mayuscula(string texto) => texto.Length == 0 ? texto : char.ToUpperInvariant(texto[0]) + texto[1..];
 }

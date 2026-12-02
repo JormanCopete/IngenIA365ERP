@@ -923,11 +923,11 @@ hasta que haya contrato, T73).
 
 | Ruta | Permiso | Comando / consulta | Cuerpo → respuesta | Errores | E |
 |---|---|---|---|---|---|
-| `GET /?loanPublicId=&applicationPublicId=&status=&page=` | Guarantees.Read | `ListPromissoryNotesQuery` | → lista `PromissoryNoteDto { publicId, form: Physical \| Dematerialized, status, number?, channelCode?, externalNoteId?, simulated, signers[], custody?, events[] }` | | K1 |
+| `GET /?loanPublicId=&applicationPublicId=&status=&page=` | Guarantees.Read | `ListPromissoryNotesQuery` | → lista `PromissoryNoteDto { publicId, form: Physical \| Dematerialized \| SystemGenerated, status, number?, channelCode?, externalNoteId?, simulated, signers[], custody?, events[] }` | | K1 |
 | `POST /` | PromissoryNotes.Manage | `CreatePromissoryNoteCommand` | `{ ownerKind: Application \| Loan, ownerPublicId, form, physicalNumber?, custodyLocation? }` → 201; el desmaterializado pide la creación al depósito y queda `PendingSignature` | `Lending.Adapter.Unavailable`, `Core.ExternalChannel.NotConfigured`, `Lending.PromissoryNote.AlreadyExists` | K1 |
 | `POST /{id}/refresh` | PromissoryNotes.Manage | `RefreshPromissoryNoteStatusCommand` | → `PromissoryNoteDto` (consulta el estado al depósito; la tarea `cartera.pagares` lo hace sola) | `Lending.Adapter.Unavailable` | K1 |
-| `POST /{id}/signed` **(2026-12-02)** | PromissoryNotes.Manage | `MarkPromissoryNoteSignedCommand` | `{ signedOn }` → `PromissoryNoteDto` en `Signed` (sólo físico creado o pendiente de firma; la fecha no futura ni anterior a la emisión). Perfecciona el físico para desembolsar sin escaneo | `Lending.PromissoryNote.InvalidState` | — |
-| `POST /{id}/physical-custody` | PromissoryNotes.Manage | `RegisterPhysicalPromissoryNoteCustodyCommand` | `{ signedAt, custodyLocation, attachmentPublicId }` → `PromissoryNoteDto` en `InCustody` (sólo físico) | `Lending.PromissoryNote.InvalidState` | K1 |
+| `POST /{id}/signed` **(2026-12-02)** | PromissoryNotes.Manage | `MarkPromissoryNoteSignedCommand` | `{ signedOn }` → `PromissoryNoteDto` en `Signed` (sólo un físico o generado por el sistema creado o pendiente de firma; la fecha no futura ni anterior a la emisión). Lo perfecciona para desembolsar sin escaneo | `Lending.PromissoryNote.InvalidState` | — |
+| `POST /{id}/physical-custody` | PromissoryNotes.Manage | `RegisterPhysicalPromissoryNoteCustodyCommand` | `{ signedAt, custodyLocation, attachmentPublicId }` → `PromissoryNoteDto` en `InCustody` (físico o generado por el sistema, 2026-12-02) | `Lending.PromissoryNote.InvalidState` | K1 |
 | `POST /{id}/endorse` · `/{id}/void` | PromissoryNotes.Manage | `EndorsePromissoryNoteCommand` · `VoidPromissoryNoteCommand` | `{ endorseePersonPublicId?, reason }` → `PromissoryNoteDto` | `Lending.PromissoryNote.InvalidState`, `Lending.Adapter.SimulatedInProduction` | K1 |
 
 `PromissoryNoteStatus` (§27): `Created`, `PendingSignature`, `Signed`, `InCustody`, `Endorsed`, `Voided`. En
@@ -2194,7 +2194,7 @@ número y salen como número (`EnumPorNombreONumero`). Constante `LendingDecisio
   Relative = 6 }`.
 - **Garantías, pagarés y cupos**: `CollateralKind { PromissoryNote = 1, CoDebtor = 2, Pledge = 3, Mortgage = 4,
   GuaranteeFund = 5, Contributions = 6 }`, `CollateralStatus { Constituted = 1, Valid = 2, Released = 3,
-  Extinguished = 4, Executed = 5 }`, `PromissoryNoteKind { Physical = 1, Dematerialized = 2 }`,
+  Extinguished = 4, Executed = 5 }`, `PromissoryNoteKind { Physical = 1, Dematerialized = 2, SystemGenerated = 3 }` (el 3 desde el 2026-12-02: lo crean los documentos para firma),
   `PromissoryNoteStatus { Created = 1, PendingSignature = 2, Signed = 3, InCustody = 4, Endorsed = 5, Voided = 6 }`,
   `CreditLimitKind { Consolidated = 1, ByLine = 2, Revolving = 3 }`, `CreditLimitOrigin { Calculated = 1,
   Assigned = 2, Migration = 3 }` (el estado del cupo es texto de presentación, sin enum guardado),
