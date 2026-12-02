@@ -85,6 +85,8 @@ public class MovimientosDeCajaTests
     [Fact]
     public async Task El_traslado_entre_cajas_mueve_lo_esperado_de_una_a_otra()
     {
+        // Sin confirmación (Caja.EntregaConConfirmacion = No) el traslado es de un solo paso.
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaEntregaConConfirmacion, "false");
         var origen = await _c.AbrirAsync();
         var destino = await _c.AbrirAsync(_c.C2, _c.E.OtroCajero);
         _c.E.Como(_c.E.Cajera);

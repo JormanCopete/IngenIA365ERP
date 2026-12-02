@@ -93,6 +93,15 @@ public sealed record BaseDeApertura(Guid Caja, decimal? Valor, IReadOnlyDictiona
 /// <summary>Una línea del resultado del arqueo.</summary>
 public sealed record LineaDelResultado(string Medio, decimal Esperado, decimal Contado, decimal Diferencia, string Tratamiento);
 
+/// <summary>
+/// 2026-12-01 (pedido del dueño): un movimiento de efectivo de la caja para el cuadro informativo del arqueo (lo entregado a la caja principal, lo llevado a
+/// la caja fuerte, lo recibido de otra caja), con signo: positivo entra a la caja.
+/// </summary>
+public sealed record FilaDeMovimientoDeCaja(string Numero, string Descripcion, string? Con, decimal Valor, string? Motivo);
+
+/// <summary>2026-12-01 (pedido del dueño): lo vendido a crédito por un medio, informativo en el arqueo (no entra a la caja ni se cuenta).</summary>
+public sealed record VentaACreditoDeCaja(string Medio, decimal Valor);
+
 /// <summary>Una caja de la consulta «Cajas del día».</summary>
 public sealed record FilaDeCaja(Guid Id, DateOnly Dia, string Punto, string Caja, string Cajero, string Estado, bool Abierta, DateTime AbiertaEl,
     DateTime? CerradaEl, decimal Base, string? Movido = null, bool Pendiente = false);

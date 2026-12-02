@@ -26,7 +26,7 @@ namespace IngenIA365ERP.Application.Receipts.Sessions;
 
 /// <summary>La caja del punto de venta de la caja única, para la pantalla de la sesión. Lo esperado sale nulo con arqueo ciego. (nuevo)</summary>
 public sealed record CajaUnicaDto(bool Enabled, Guid? PosCashRegisterPublicId, Guid? PosSessionPublicId, string? CashRegisterCode, string? PointOfSaleName,
-    bool PosSessionOpen, IReadOnlyList<CajaUnicaMedioDto> Means);
+    bool PosSessionOpen, IReadOnlyList<CajaUnicaMedioDto> Means, IReadOnlyList<CajaUnicaMedioDto>? Credits = null);
 
 public sealed record CajaUnicaMedioDto(Guid PaymentMeansPublicId, string Code, decimal? Expected);
 
@@ -258,8 +258,13 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
             ? []
             : vinculada.Means.Where(m => pendiente.ContainsKey(m.PaymentMeansId)).GroupBy(m => m.PaymentMeansId)
                 .Select(g => new CajaUnicaMedioDto(g.First().PaymentMeansPublicId, g.First().Code, ciego ? null : pendiente[g.Key])).ToList();
+        // 2026-12-01 (pedido del dueño): lo vendido a crédito en el punto de venta, informativo en el arqueo (no entra a la caja ni se cuenta).
+        var creditos = vinculada is null
+            ? []
+            : vinculada.Means.Where(m => IngenIA365ERP.Domain.Sales.Payments.ClasesDeMedio.EsCredito(m.Class) && m.Expected != 0m).GroupBy(m => m.PaymentMeansId)
+                .Select(g => new CajaUnicaMedioDto(g.First().PaymentMeansPublicId, g.First().Code, g.Sum(x => x.Expected))).ToList();
         return Result.Success(new CajaUnicaDto(rige, caja, vinculada?.PublicId, vinculada?.CashRegisterCode, vinculada?.PointOfSaleName,
-            vinculada?.Open ?? false, medios));
+            vinculada?.Open ?? false, medios, creditos));
     }
 
     /// <summary>Una clave de operación por paso, derivada de la de la petición: la misma petición repetida da las mismas claves.</summary>
