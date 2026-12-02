@@ -66,6 +66,12 @@ caja, cajero) con:
 
 El último saldo es el mismo que espera el arqueo: lo calcula con las mismas reglas que `SesionesDeCaja.EsperadoAsync`. Se exporta a Excel y PDF.
 
+**Ventas del punto de venta una por una (2026-12-02)**: la casilla «Ver las ventas del punto de venta una por una» (`posDetail=true`, apagada por
+defecto) abre, debajo de «Recibido del punto de venta», cada venta y reintegro de la sesión del punto de venta unida (caja única): hora, documento,
+cliente, medio y valor, con su total. Lee la misma regla del esperado del punto (documento confirmado, pago vivo) y deja fuera los medios de crédito.
+Son **informativas**: ya están en «Recibido del punto de venta», así que no mueven el saldo ni los totales. Si la sesión del punto aún no se ha
+recibido en la caja (sigue abierta), salen al final como «aún no recibidas». Comercial las ofrece por el puerto `IVentasDeLaCajaUnida`.
+
 Las ventas de una caja del punto de venta **sin** caja única no entran aquí. Para ellas están «Ventas por sesión de caja» y «Detalle de ventas por
 medio de pago» en Ventas. El saldo de la cuenta contable de caja con su saldo inicial está en el libro auxiliar de Contabilidad.
 

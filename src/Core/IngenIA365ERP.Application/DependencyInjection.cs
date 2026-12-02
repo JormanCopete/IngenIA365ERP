@@ -389,6 +389,7 @@ public static class DependencyInjection
         services.AddScoped<Common.Integration.Receipts.IReferenciasDePago>(sp => sp.GetRequiredService<Receipts.Agreements.ReferenciasDePagoDeRecaudo>());
         // Feature 015, R1 (fase 29; E-03): el efectivo del punto de venta para el registro único de efectivo de Recaudo.
         services.AddScoped<Common.Integration.Inventory.IEfectivoDelPuntoDeVenta, Inventory.Integration.EfectivoDelPuntoDeVenta>();
+        services.AddScoped<Common.Integration.Inventory.IVentasDeLaCajaUnida, Inventory.Integration.VentasDeLaCajaUnida>();
         services.AddScoped<Receipts.Compliance.PreparacionDelReporteDeTransacciones>();
         services.AddScoped<Receipts.Compliance.GeneracionDelReporteDeTransacciones>();
         // Feature 015, R1 (fase 31; E-05, D26): las consultas de sólo lectura del consolidado de Recaudo.
