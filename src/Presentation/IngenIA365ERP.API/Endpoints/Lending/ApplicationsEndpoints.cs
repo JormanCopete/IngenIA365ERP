@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Carter;
 using IngenIA365ERP.API.Filters;
+using IngenIA365ERP.Application.Lending.Disbursements;
 using IngenIA365ERP.Application.Lending.Origination;
 using IngenIA365ERP.Domain.Enums.Lending;
 using MediatR;
@@ -47,6 +48,12 @@ public class ApplicationsEndpoints : ICarterModule
         solicitudes.MapGet("/{id:guid}/routing", async (Guid id, ISender sender, CancellationToken ct) =>
                 await sender.Send(new GetCreditApplicationRoutingQuery(id), ct))
             .WithName("Lending_Applications_Routing")
+            .RequirePermission(Leer);
+
+        // 2026-12-02: lo que la línea exige para desembolsar y lo que falta, desde el borrador (las mismas reglas que el desembolso).
+        solicitudes.MapGet("/{id:guid}/disbursement-requirements", async (Guid id, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetDisbursementRequirementsQuery(id), ct))
+            .WithName("Lending_Applications_DisbursementRequirements")
             .RequirePermission(Leer);
 
         solicitudes.MapPost("/", async (CreditApplicationInput body, HttpContext http, ISender sender, CancellationToken ct) =>

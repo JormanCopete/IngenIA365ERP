@@ -83,6 +83,9 @@ La lista completa, con ejemplos, está en la misma pantalla («Cómo se escribe 
 
 ## 3. Generar en la solicitud
 
+Desde el 2026-12-02 «Documentos para firma» va **dentro de la sección «Pagaré»** de «Garantías y pagaré», como la primera forma de tener el pagaré;
+crearlo a mano (otro número o desmaterializado) queda en «Registrar el pagaré de otra forma». Quien no ve las garantías lo sigue viendo aparte.
+
 El detalle de la solicitud muestra «Documentos para firma» desde el **borrador** (desde el 2026-11-30; no en las negadas ni anuladas). Antes de
 aprobar dice qué documentos aplicarán y por qué todavía no se generan; se generan con la solicitud **aprobada** y vigente y, desde el
 2026-11-30, también con el crédito **ya desembolsado**: usa el pagaré que pasó al crédito o, si no tenía, crea uno físico ligado al crédito
@@ -92,10 +95,18 @@ aprobar dice qué documentos aplicarán y por qué todavía no se generan; se ge
 1. Dice qué documentos aplican y el número del pagaré.
 2. Pide los campos propios que se digitan (los obligatorios no dejan generar vacíos).
 3. **Generar documentos para firma** arma el PDF y lo descarga. Si la solicitud no tenía pagaré, crea el **pagaré físico** con el número de la
-   solicitud; si ya tenía uno físico, usa su número. Con un pagaré desmaterializado no imprime el pagaré ni la carta (se firman en el depósito).
+   solicitud; si ya tenía uno físico, usa su número (desde el 2026-12-02, el que se crea a mano sin número toma el de la solicitud, que es el que sale impreso). Con un
+   pagaré desmaterializado no imprime el pagaré ni la carta (se firman en el depósito).
 4. Avisa lo que salió con raya (dato que falta en la persona o en la cooperativa) y las plantillas sin validar.
-5. Se imprime, se firma (con huella si la plantilla la pide) y **la copia firmada se sube como siempre**: el pagaré y la carta en «Garantías y
-   pagaré» (luego «Registrar custodia», que lo deja firmado y permite desembolsar) y la libranza como soporte de la solicitud.
+5. Se imprime y se firma (con huella si la plantilla la pide). Firmado, **«Marcar firmado»** con la fecha de la firma (desde el 2026-12-02,
+   `POST /api/lending/promissory-notes/{id}/signed`, `Lending.PromissoryNotes.Manage`): el pagaré físico queda «Firmado», que ya permite
+   desembolsar, sin escanearlo. Si se quiere guardar la copia, «Registrar la custodia con el pagaré firmado escaneado» la sube y lo deja «En
+   custodia». La libranza se sube como soporte de la solicitud.
+
+**Lo que exige la línea para desembolsar** (desde el 2026-12-02): «Garantías y pagaré» y «Qué sigue» dicen desde el borrador lo que pide la regla de
+garantías de la línea (pagaré, codeudores, cobertura) y, aprobada, lo que falta uno por uno, con las mismas reglas que el desembolso
+(`GET /api/lending/applications/{id}/disbursement-requirements`, `Lending.Applications.Read`; `GarantiasExigidas`). La pantalla de desembolso lista
+lo mismo con un enlace a la solicitud.
 
 Volver a generar deja el juego anterior como «Reemplazado» (se conserva y se puede bajar). Cada juego guarda su PDF (adjunto que no se borra),
 su huella SHA-256, la versión de cada plantilla y los valores con que salió.

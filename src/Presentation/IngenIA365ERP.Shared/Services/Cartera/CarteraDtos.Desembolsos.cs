@@ -38,6 +38,16 @@ public sealed record AprobacionDelDesembolsoDto(DateOnly? ExpiresAt, bool Valid)
 public sealed record GarantiasDelDesembolsoDto(bool Perfected, IReadOnlyList<GarantiaPendienteDto> Pending);
 
 /// <summary>
+/// 2026-12-02: lo que la línea exige para desembolsar la solicitud y lo que falta hoy (<c>GET …/applications/{id}/disbursement-requirements</c>), con
+/// las mismas reglas que el desembolso. <see cref="Required"/> vacío = la línea no exige garantías ni pagaré.
+/// </summary>
+public sealed record RequisitosParaDesembolsarDto(
+    IReadOnlyList<string> Required,
+    IReadOnlyList<GarantiaPendienteDto> Pending,
+    IReadOnlyList<string> Shortfalls,
+    bool Ready);
+
+/// <summary>
 /// Un producto que recoge el desembolso, a la fecha valor. 2026-11-27 (feature 028, T042; api.md §3): con lo proyectado en la solicitud, lo de ahora, lo que
 /// se aplica, la diferencia (ahora − proyectado) por concepto con sus causas, si se omite (ya cancelado), si pasa de la tolerancia y la cuota causada.
 /// Clase, modo y causas viajan como texto (<c>Loan</c>, <c>Total</c>/<c>Partial</c>, <c>Payments</c>…).
@@ -358,3 +368,6 @@ public sealed record PagareDto(
 public sealed record PagareRequest(string OwnerKind, Guid OwnerPublicId, string Form, string? PhysicalNumber = null, string? CustodyLocation = null);
 
 public sealed record CustodiaDePagareRequest(DateTime SignedAt, string CustodyLocation, Guid AttachmentPublicId);
+
+/// <summary>2026-12-02: el día en que el deudor firmó el pagaré físico (<c>POST …/promissory-notes/{id}/signed</c>).</summary>
+public sealed record FirmaDePagareRequest(DateOnly SignedOn);

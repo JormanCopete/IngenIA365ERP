@@ -10,8 +10,9 @@
 @* 2026-11-18 (pedido del dueño): los documentos para firma de la solicitud —pagaré, carta de instrucciones, libranza si el crédito se paga por
    nómina y los demás que la cooperativa configure en Cartera › Documentos para firma—. Se generan con la solicitud aprobada, en un PDF para imprimir
    y firmar; la copia firmada se sube como siempre (custodia del pagaré, soportes). Volver a generar reemplaza el juego anterior, que se conserva. *@
-<div class="info-card">
-    <h4>Documentos para firma</h4>
+@* 2026-12-02 (pedido del dueño): dentro de la zona «Pagaré» de la solicitud, como la primera forma de tener el pagaré. *@
+<div class="@(DentroDelPagare ? "documentos-del-pagare" : "info-card")">
+    @if (DentroDelPagare) { <h5>Generar el pagaré y los documentos para firma</h5> } else { <h4>Documentos para firma</h4> }
     <IndicadorDeCarga Cargando="@_carga.Activa">
         @if (_estado is { } e)
         {
@@ -96,6 +97,12 @@
 @code {
     [Parameter, EditorRequired] public Guid Solicitud { get; set; }
 
+    /// <summary>2026-12-02: va dentro de la zona «Pagaré» (sin tarjeta propia).</summary>
+    [Parameter] public bool DentroDelPagare { get; set; }
+
+    /// <summary>2026-12-02: avisa que se generaron (pueden haber creado el pagaré o puesto su número).</summary>
+    [Parameter] public EventCallback OnGenerado { get; set; }
+
     private readonly EstadoDeCarga _carga = new(), _generando = new(), _bajando = new();
     private DocumentosParaFirmaDeSolicitudDto? _estado;
     private JuegoGeneradoDto? _ultimo;
@@ -138,6 +145,7 @@
         _ultimo = r.Value;
         await Notification.SuccessAsync("Documentos generados. Descárguelos, imprímalos y hágalos firmar.");
         await CargarAsync();
+        await OnGenerado.InvokeAsync();
         if (r.Value?.Set is { } juego) await DescargarAsync(juego);
     }
 
