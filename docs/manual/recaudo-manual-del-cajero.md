@@ -282,7 +282,11 @@ Con `Pagos.AnticipoSoloConModalidadAnticipo` en «Sí» (Cartera → Parámetros
   hasta agotar el valor digitado. Lo que no alcanza queda pendiente en su cuota. El saldo baja en el momento y no queda nada en «Otros anticipos».
   Ejemplo: la cuota siguiente trae capital 10 e interés 5 y se digitan 12: con la prelación «interés antes que capital» paga 5 de interés y 7 de capital,
   y quedan 3 de capital pendientes.
-- **«Cuota específica»** abona a la cuota elegida aunque no haya vencido.
+- **«Cuota específica»** abona a la cuota elegida aunque no haya vencido: lo que el crédito ya trae de ella (el capital y el interés reconocido) baja en el
+  momento. Desde el 2026-12-02, si la cuota es de un período que no ha empezado, su interés todavía no existe en el crédito: esa parte queda como anticipo
+  de la misma cuota y la cubre el día que vence. Así Cartera recibe la cuota completa, como pide el descuento por pago anticipado. Sólo vuelve a la caja
+  lo que pase del valor de la cuota. Hasta ese día ese interés sobraba y la caja no dejaba confirmar el recibo («Sobran … que ninguna aplicación
+  recibe»).
 - **«Anticipo»** sigue siendo anticipo: se guarda y paga cada cuota el día que vence.
 - Si el valor alcanza para todo lo que debe el crédito, es una cancelación.
 - El interés que todavía no se ha causado no se cobra: sólo lo que el crédito ya trae. Con la causación al inicio del ciclo, el interés del período ya está.

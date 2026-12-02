@@ -202,11 +202,27 @@ public static class AplicadorDePagos
                 var numero = solicitud.Cuota!.Value;
                 var cuota = estado.Plan.Cuotas.First(c => c.Numero == numero);
                 var deLaCuota = cubetas.Where(c => c.Orden == numero).ToList();
-                // 2026-12-01 (pedido del dueño): con el abono inmediato, la cuota elegida se abona de una vez aunque no haya vencido (lo que el libro trae de ella).
-                if (cuota.Vencimiento <= v || solicitud.AbonoInmediato)
+                if (cuota.Vencimiento <= v)
                 {
                     var (lineas, resto) = Repartir(deLaCuota, solicitud.Valor);
                     return Cerrar(estado, cubetas, salida with { Lineas = lineas, Excedente = resto });
+                }
+                // 2026-12-01 (pedido del dueño): con el abono inmediato, la cuota elegida se abona de una vez aunque no haya vencido (lo que el libro trae de
+                // ella). 2026-12-02 (COOFLOPAL, cuota con descuento por pago anticipado): lo que el libro todavía no trae —el interés de un período que no ha
+                // empezado— queda como anticipo de esa misma cuota y la cubre al vencer, así Cartera recibe la cuota completa; sólo vuelve al recaudador lo
+                // que pase de su valor. Antes ese interés volvía como excedente y la caja no dejaba confirmar («Sobran … que ninguna aplicación recibe»).
+                if (solicitud.AbonoInmediato)
+                {
+                    var (lineas, resto) = Repartir(deLaCuota, solicitud.Valor);
+                    var porReconocer = Math.Max(0m, ValorDeCuota(estado, cuota) - deLaCuota.Sum(c => c.Monto) - Anticipo(estado, numero));
+                    var alAnticipo = Math.Min(resto, porReconocer);
+                    var abonada = Cerrar(estado, cubetas, salida with
+                    {
+                        Lineas = lineas, Anticipo = alAnticipo, CuotaDelAnticipo = alAnticipo > 0m ? numero : null, Excedente = resto - alAnticipo,
+                        Avisos = alAnticipo > 0m && !Reconocida(estado, numero) ? [AvisoAnticipoNoReduceIntereses] : [],
+                    });
+                    // Con interés por reconocer, el crédito no queda cancelado aunque se pague todo lo que el libro trae.
+                    return alAnticipo > 0m ? abonada with { Cancela = false } : abonada;
                 }
                 var falta = Math.Max(0m, ValorDeCuota(estado, cuota) - Anticipo(estado, numero));
                 var anticipo = Math.Min(solicitud.Valor, falta);
