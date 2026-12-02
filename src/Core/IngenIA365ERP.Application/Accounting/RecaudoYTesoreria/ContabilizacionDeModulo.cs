@@ -225,8 +225,7 @@ public sealed class ConsumoDeModulo(IApplicationDbContext db, IActorActual actor
             .Where(l => l.Rol == Treasury.ContabilidadParaTesoreria.RolCuentaPorPagarContable && l.Tercero is not null && !string.IsNullOrWhiteSpace(l.Cruce))
             .Select(l => (Tercero: l.Tercero!.Value, Cruce: l.Cruce!)).Distinct().ToList();
         if (pedidas.Count == 0) return null;
-        var cuentasDelRol = await db.TreasuryPostingRules.AsNoTracking().Where(r => r.Role == Treasury.ContabilidadParaTesoreria.RolCuentaPorPagarContable)
-            .Select(r => r.AccountId).Distinct().ToListAsync(ct);
+        var cuentasDelRol = await Treasury.CuentasPorPagarContables.IdsAsync(db, ct);
         if (cuentasDelRol.Count == 0) return null;
 
         var resultado = new Dictionary<(Guid, string), ChartOfAccount>();

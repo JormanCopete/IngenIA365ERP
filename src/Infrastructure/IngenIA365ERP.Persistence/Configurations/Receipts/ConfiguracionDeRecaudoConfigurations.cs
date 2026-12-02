@@ -124,6 +124,23 @@ public class MiscConceptConfiguration : IEntityTypeConfiguration<MiscConcept>
         builder.Property(e => e.IsAdvance).HasDefaultValue(false);
         builder.HasOne<Domain.Entities.Core.Payments.PaymentMeans>().WithMany().HasForeignKey(e => e.AdvanceMeansId).OnDelete(DeleteBehavior.Restrict);
         builder.Property(e => e.AdvanceCreditLineCode).HasMaxLength(20);
+        // 2026-12-01 (migración ConceptosVariosConCuentaYTerceros): cómo lleva el documento cruce.
+        builder.Property(e => e.CrossDocumentMode).HasConversion<int>().HasDefaultValue(MiscConceptCrossDocumentMode.None);
+    }
+}
+
+/// <summary><c>RCD_MiscConceptThirdParties</c> (2026-12-01): los terceros entre los que elige el cajero. Una persona, una vez por concepto. (nuevo)</summary>
+public class MiscConceptThirdPartyConfiguration : IEntityTypeConfiguration<MiscConceptThirdParty>
+{
+    public const string Tabla = "RCD_MiscConceptThirdParties";
+
+    public void Configure(EntityTypeBuilder<MiscConceptThirdParty> builder)
+    {
+        builder.ComoEntidadDeRecaudo(Tabla);
+        builder.HasOne<MiscConcept>().WithMany().HasForeignKey(e => e.MiscConceptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Person>().WithMany().HasForeignKey(e => e.PersonId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(e => e.IsDefault).HasDefaultValue(false);
+        builder.HasIndex(e => new { e.MiscConceptId, e.PersonId }).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName($"UK_{Tabla}_Concept_Person");
     }
 }
 

@@ -1,0 +1,33 @@
+@using IngenIA365ERP.Shared.Services.Core
+
+@* 2026-12-01 (revisión de Recaudo, pedido del dueño): cómo gira Tesorería una devolución —transferencia a una cuenta activa del beneficiario o cheque—. Sin cuenta, la
+   orden llega a Tesorería pendiente de destino y allá se completa. Lo usan las devoluciones de saldos a favor. *@
+<label class="campo">Forma *
+    <select class="e-input" value="@Forma" @onchange="@(e => FormaChanged.InvokeAsync(e.Value?.ToString() ?? "Transfer"))">
+        <option value="Transfer">Transferencia</option>
+        <option value="Check">Cheque</option>
+    </select>
+</label>
+@if (Forma == "Transfer")
+{
+    <label class="campo">Cuenta del beneficiario
+        <select class="e-input" value="@(Cuenta?.ToString() ?? "")" @onchange="@(e => CuentaChanged.InvokeAsync(Guid.TryParse(e.Value?.ToString(), out var g) ? g : null))">
+            <option value="">Sin cuenta (Tesorería la completa)</option>
+            @foreach (var c in Cuentas) { <option value="@c.PublicId">@c.BankName · @c.AccountType · @Enmascarar(c.AccountNumber)</option> }
+        </select>
+    </label>
+    @if (Cuentas.Count == 0)
+    {
+        <small class="texto-tenue campo-ancho">El beneficiario no tiene cuentas activas: regístrela en su ficha (Cuentas bancarias) o gire con cheque.</small>
+    }
+}
+
+@code {
+    [Parameter] public string Forma { get; set; } = "Transfer";
+    [Parameter] public EventCallback<string> FormaChanged { get; set; }
+    [Parameter] public Guid? Cuenta { get; set; }
+    [Parameter] public EventCallback<Guid?> CuentaChanged { get; set; }
+    [Parameter] public IReadOnlyList<CuentaBancariaDePersonaDto> Cuentas { get; set; } = [];
+
+    private static string Enmascarar(string numero) => numero.Length <= 4 ? numero : new string('•', 4) + numero[^4..];
+}

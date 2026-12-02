@@ -205,7 +205,7 @@ public static partial class MapaDelMenu
         new("Recaudo", "Caja", "Mi caja", "/recaudo/sesiones", ["Receipts.Session.Open"], ["Receipts.Session.Open"], ["Receipts.Session.View", "Receipts.Receipt.Register", "Receipts.Session.Close", "Receipts.Session.Move", "Receipts.Session.Reclassify"]),
         new("Recaudo", "Caja", "Cajas del día", "/recaudo/cajas", ["Receipts.Session.View"], ["Receipts.Session.View"], ["Receipts.Session.CloseForgotten", "Receipts.Count.ApproveDifference", "Receipts.Session.SurpriseCount", "Receipts.Session.Adjust"]),
         new("Recaudo", "Caja", "Cierre del día", "/recaudo/cierre-del-dia", ["Receipts.Session.View"], ["Receipts.Session.View"], ["Receipts.Day.Close", "Receipts.Reports.View", "Receipts.Count.ApproveDifference"]),
-        new("Recaudo", "Caja", "Bóveda", "/recaudo/boveda", ["Receipts.Vault.View"], ["Receipts.Vault.View"], ["Receipts.Vault.Move"]),
+        new("Recaudo", "Caja", "Bóveda", "/recaudo/boveda", ["Receipts.Vault.View"], ["Receipts.Vault.View"], ["Receipts.Vault.Move", "Receipts.Vault.Remit"]),
         new("Recaudo", "Caja", "Anulaciones de recibos", "/recaudo/anulaciones", ["Receipts.Voiding.Request", "Receipts.Voiding.Approve"], ["Receipts.Voiding.Request", "Receipts.Voiding.Approve", "Receipts.Voiding.Direct"], []),
         new("Recaudo", "Caja", "Reversos de los módulos", "/recaudo/reversos-de-modulos", ["Receipts.Reversals.View"], ["Receipts.Reversals.View"], ["Receipts.Reversals.Resolve"]),
         new("Recaudo", "Caja", "Saldos a favor", "/recaudo/saldos-a-favor", ["Receipts.CreditBalances.View"], ["Receipts.CreditBalances.View"], ["Receipts.CreditBalances.Resolve"]),

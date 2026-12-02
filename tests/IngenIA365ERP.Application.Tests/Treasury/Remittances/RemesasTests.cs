@@ -72,7 +72,10 @@ public class RemesasTests
         var sin = await confirmar.Handle(new ConfirmRemittanceCommand(remesa.PublicId) { OperationKey = Guid.NewGuid() }, default);
         sin.Error.Code.Should().Be(ErroresDeTesoreria.RemesaSinSoporte().Code);
 
-        var r = await confirmar.Handle(new ConfirmRemittanceCommand(remesa.PublicId, Guid.NewGuid()) { OperationKey = Guid.NewGuid() }, default);
+        (await confirmar.Handle(new ConfirmRemittanceCommand(remesa.PublicId, Guid.NewGuid()) { OperationKey = Guid.NewGuid() }, default)).Error.Code
+            .Should().Be(ErroresDeTesoreria.RemesaSinSoporte().Code, "2026-12-01: la constancia citada tiene que ser un adjunto disponible");
+
+        var r = await confirmar.Handle(new ConfirmRemittanceCommand(remesa.PublicId, Adjunto(_t.E.Db, remesa.PublicId)) { OperationKey = Guid.NewGuid() }, default);
         r.Value.Status.Should().Be(RemittanceState.Confirmed);
         r.Value.ConfirmedOn.Should().Be(EscenarioDeRecaudo.Hoy);
         var hecho = await _t.E.Db.IntegrationMessages.SingleAsync(m => m.Type == RemesaConfirmadaV1.Type);
@@ -132,11 +135,12 @@ public class RemesasTests
             c.Emision, new AuditoriaDeRecaudo(c.E.Servicios, NullLogger<AuditoriaDeRecaudo>.Instance));
         var cuenta = Guid.NewGuid();
 
-        var sinSegundo = await despachar.Handle(new DispatchVaultRemittanceCommand(c.Boveda.PublicId, cuenta, CajaDePrueba.Billetes((c.B50, 4)), "S-9", Guid.NewGuid())
+        var acta = Adjunto(c.E.Db, c.Boveda.PublicId);
+        var sinSegundo = await despachar.Handle(new DispatchVaultRemittanceCommand(c.Boveda.PublicId, cuenta, CajaDePrueba.Billetes((c.B50, 4)), "S-9", acta)
             { OperationKey = Guid.NewGuid() }, default);
         sinSegundo.Error.Code.Should().Be(ErroresDeRecaudo.DobleCustodia().Code);
 
-        var r = await despachar.Handle(new DispatchVaultRemittanceCommand(c.Boveda.PublicId, cuenta, CajaDePrueba.Billetes((c.B50, 4)), "S-9", Guid.NewGuid(),
+        var r = await despachar.Handle(new DispatchVaultRemittanceCommand(c.Boveda.PublicId, cuenta, CajaDePrueba.Billetes((c.B50, 4)), "S-9", acta,
             c.E.OtroCajero.PublicId) { OperationKey = Guid.NewGuid() }, default);
 
         r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Code : null);
@@ -148,5 +152,18 @@ public class RemesasTests
         movimiento.RemittancePublicId.Should().Be(remesa);
         (await c.E.Db.VaultDenominationBalances.SingleAsync()).Quantity.Should().Be(6);
         (await c.E.Db.IntegrationMessages.AnyAsync(m => m.Type == RemesaDespachadaV1.Type)).Should().BeTrue();
+    }
+
+    /// <summary>2026-12-01: un adjunto disponible (el acta o la constancia que el servidor ahora comprueba).</summary>
+    private static Guid Adjunto(IngenIA365ERP.Application.Tests.Common.TestApplicationDbContext db, Guid dueno)
+    {
+        var a = new Domain.Entities.Core.Attachment
+        {
+            OwnerEntityType = "ReceiptsCashSupport", OwnerEntityPublicId = dueno, FileName = "acta.pdf", ContentType = "application/pdf", SizeBytes = 10,
+            Sha256Hex = new string('c', 64), StoragePath = "x",
+        };
+        db.Attachments.Add(a);
+        db.SaveChanges();
+        return a.PublicId;
     }
 }

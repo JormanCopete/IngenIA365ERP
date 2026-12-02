@@ -146,7 +146,7 @@ internal sealed class CajaDePrueba
     {
         E.Como(E.Supervisor);
         var r = await MoverBoveda().Handle(new RegisterVaultMovementCommand(Boveda.PublicId, VaultMovementKind.RemittanceIn, Billetes(billetes), "Fondo inicial",
-            E.OtroCajero.PublicId), default);
+            E.OtroCajero.PublicId, RemittancePublicId: Guid.NewGuid()), default);
         if (r.IsFailure) throw new InvalidOperationException(r.Error.Code + ": " + r.Error.Message);
     }
 

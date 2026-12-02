@@ -2,6 +2,7 @@
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Models;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -92,9 +93,73 @@ public sealed class ContabilidadParaRecaudo(
             var linea = new LineaDeHecho(Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario, false, 0m, null, null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { [MatricesDeRecaudoYTesoreria.Concepto] = codigo }, null);
             var resuelta = matriz.Resolver(recibo, linea, fecha);
-            if (resuelta.IsSuccess) salida[codigo] = new CuentaDeConceptoVarioDto(codigo, resuelta.Value.Cuenta.Code, resuelta.Value.Cuenta.Name);
+            if (resuelta.IsFailure) continue;
+            // 2026-12-01: ¿la regla que gana es la propia del concepto o una general que lo captura?
+            var regla = matriz.Reglas.FirstOrDefault(r => r.PublicId == resuelta.Value.ReglaPublicId);
+            var propia = regla is not null && string.Equals(regla.MiscConceptCode?.Trim(), codigo, StringComparison.OrdinalIgnoreCase);
+            salida[codigo] = Dto(codigo, resuelta.Value.Cuenta, propia, resuelta.Value.CostCenterId is not null);
         }
         return salida;
+    }
+
+    private static CuentaDeConceptoVarioDto Dto(string codigo, Domain.Entities.Accounting.ChartOfAccount c, bool propia, bool conCentro) =>
+        new(codigo, c.Code, c.Name, c.PublicId, propia, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresCostCenter, conCentro);
+
+    /// <summary>La cuenta elegida no sirve para Recaudo. (nuevo)</summary>
+    public const string CodigoCuentaNoElegible = "Receipts.MiscConcept.AccountNotEligible";
+
+    /// <summary>2026-12-01 (pedido del dueño): la cuenta elegida para un concepto vario, si sirve para Recaudo, con lo que exige. (nuevo)</summary>
+    public async Task<Result<CuentaDeConceptoVarioDto>> CuentaParaConceptoAsync(string codigoDelConcepto, Guid cuentaPublicId, CancellationToken ct)
+    {
+        if (db is null) return Result.Failure<CuentaDeConceptoVarioDto>(SinContabilidadParaConceptos.Error);
+        var cuenta = await db.ChartOfAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PublicId == cuentaPublicId, ct);
+        if (cuenta is null) return Result.Failure<CuentaDeConceptoVarioDto>(new Error(CodigoCuentaNoElegible, "No existe esa cuenta."));
+        if (!cuenta.IsMovement || !cuenta.IsActive)
+            return Result.Failure<CuentaDeConceptoVarioDto>(new Error(CodigoCuentaNoElegible,
+                $"La cuenta {cuenta.Code} no sirve para un concepto: tiene que ser auxiliar (de movimiento) y estar activa."));
+        if (!Posting.ModuloContable.Habilitada(cuenta.EnabledModules, Posting.ModuloContable.Recaudo))
+            return Result.Failure<CuentaDeConceptoVarioDto>(new Error(CodigoCuentaNoElegible,
+                $"La cuenta {cuenta.Code} · {cuenta.Name} no está habilitada para Recaudo: habilítela en el plan de cuentas (módulos de la cuenta) y vuelva a guardar."));
+        return Result.Success(Dto(codigoDelConcepto, cuenta, true, false));
+    }
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): la regla propia del concepto en la matriz de Recaudo. Si la vigente a <paramref name="desde"/> ya va a la cuenta, nada. Si la
+    /// propia empezó ese mismo día o después y nada se contabilizó con ella, se corrige en su sitio (un error del mismo día no deja una versión de un día); si no,
+    /// versión nueva por <see cref="CreateModulePostingRuleCommand"/>, que cierra la anterior la víspera y rechaza lo retroactivo. (nuevo)
+    /// </summary>
+    public async Task<Result> FijarCuentaDeConceptoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct)
+    {
+        if (db is null) return Result.Failure(SinContabilidadParaConceptos.Error);
+        var elegible = await CuentaParaConceptoAsync(codigoDelConcepto, cuentaPublicId, ct);
+        if (elegible.IsFailure) return Result.Failure(elegible.Error);
+        var codigo = codigoDelConcepto.Trim();
+        const string rol = Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario;
+        const string cualquiera = Domain.Entities.Accounting.Integration.ReglaContableDeModulo.Cualquiera;
+        var propias = await db.ReceiptsPostingRules
+            .Where(r => r.Role == rol && r.FactType == cualquiera && r.MiscConceptCode == codigo
+                        && r.BranchCode == null && r.CollectionPointCode == null && r.CashBoxCode == null && r.MeansCode == null && r.MeansClass == null
+                        && r.TargetModule == null && r.TargetNature == null && r.CollectorClass == null && r.OwnBankAccountCode == null && r.OrderOrigin == null
+                        && r.OrderKind == null && r.Cause == null)
+            .ToListAsync(ct);
+        var cuentaId = await db.ChartOfAccounts.AsNoTracking().Where(a => a.PublicId == cuentaPublicId).Select(a => a.Id).FirstAsync(ct);
+        var vigente = propias.Where(r => r.VigenteEn(desde)).OrderByDescending(r => r.ValidFrom).FirstOrDefault();
+        if (vigente is not null && vigente.AccountId == cuentaId && propias.All(r => r.ValidFrom <= desde)) return Result.Success();
+        var posterior = propias.Where(r => r.ValidFrom >= desde).OrderByDescending(r => r.ValidFrom).FirstOrDefault();
+        if (posterior is not null)
+        {
+            var modulo = MatricesDeRecaudoYTesoreria.De(Posting.ModuloContable.Recaudo)!;
+            if (await CreateModulePostingRuleCommandHandler.UltimoContabilizadoQueCoincideAsync(db, modulo, posterior, ct) is null)
+            {
+                posterior.AccountId = cuentaId;
+                await db.SaveChangesAsync(ct);
+                return Result.Success();
+            }
+        }
+        var creada = await sender.Send(new CreateModulePostingRuleCommand(Posting.ModuloContable.Recaudo, null, rol,
+            new DimensionesDeReglaDeModuloDto(MiscConceptCode: codigo), cuentaPublicId, null, desde, $"Cuenta del concepto vario {codigo}",
+            $"Cuenta del concepto vario {codigo}, desde su configuración en Recaudo."), ct);
+        return creada.IsSuccess ? Result.Success() : Result.Failure(creada.Error);
     }
 }
 
