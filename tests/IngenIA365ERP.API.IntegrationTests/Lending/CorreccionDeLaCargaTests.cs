@@ -116,6 +116,78 @@ public sealed class CorreccionDeLaCargaTests(CentralIdentityApiFixture fx)
         Errores(await CarteraE2E.LeerAsync(repetida)).Should().Contain(e => e.GetProperty("code").GetString() == "Lending.MigratedCorrection.LoanNotEligible");
     }
 
+    /// <summary>
+    /// 2026-12-02 (producción, POLCEEXC con pagos): el deudor canceló pagando también el interés corriente que no se debía cobrar. La corrección con
+    /// «sin interés corriente» redistribuye ese pago (<c>PagoRedistribuidoPorValorNacional</c>): el interés que pagó queda como saldo a favor y el
+    /// crédito sigue cancelado.
+    /// </summary>
+    [Fact]
+    public async Task Con_un_pago_que_cubrio_el_interes_la_correccion_lo_redistribuye_con_su_hecho()
+    {
+        var hoy = CarteraE2E.Hoy(fx);
+        var corte = hoy.AddDays(-1);
+        var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "correccion_con_pago", corte.Year);
+        using var http = fx.CreateClient();
+        var admin = coop.TokenAdmin;
+        await CarteraE2E.PersonaDelAdministradorAsync(http, coop);
+        await LineaAsync(fx, coop, corte);
+        await CarteraE2E.RecaudoYTesoreriaRealesAsync(fx, http, coop, corte);
+        await CarteraE2E.AdvertirSinReglaContableAsync(http, admin, corte);
+        var usuarios = await UsuariosDeCartera.CrearAsync(fx, coop);
+        var oficina = $"Agencia {usuarios.O1.Codigo}";
+
+        var (deudor, persona) = await PersonaAsync(http, admin, "Deudor", "ConPago");
+        const string numero = "CG-0002";
+        // Sin el período completo al corte: el pago de cancelación cubre sólo el interés causado (como la póliza que se anuló y se volvió a cobrar en producción).
+        var carga = await CrearCargaAsync(http, admin, corte, "Cartera con pago por corregir (e2e)", periodoCompleto: false);
+        await CargarAsync(http, admin, carga, P.Loans, [Credito(numero, deudor, oficina, corte.AddDays(-60), 1_200_000m, 12)]);
+        await CargarAsync(http, admin, carga, P.Installments, Cuotas(numero, corte, 10, 100_000m));
+        await CargarAsync(http, admin, carga, P.Balances, [Saldo(numero, "Principal", 1_000_000m)]);
+        await CargarAsync(http, admin, carga, P.RiskData, [Riesgo(numero)]);
+        (await AplicarAsync(http, admin, carga, "Carga con pago (e2e)")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await CarteraE2E.RequisitosDeActivacionAsync(fx, coop, corte);
+        var punto = await CarteraE2E.ActaDeActivacionAsync(http, coop, carga, hoy);
+        await AceptarDiferenciasAsync(http, admin, carga, punto);
+        var activar = await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, "/api/lending/activation", new
+        {
+            migrationLoadPublicId = carga, activationDate = hoy, sessionItemPublicId = punto, acknowledgeWarnings = true,
+            reason = "Activación con pago por corregir (e2e)", payrollWarningAcknowledged = true,
+        });
+        activar.StatusCode.Should().Be(HttpStatusCode.Created, await activar.Content.ReadAsStringAsync());
+        await CausacionE2E.CicloDeHoyAsync(fx, http, admin, coop.TenantPublicId);
+        var interes = await InteresCorrienteAsync(numero, coop.TenantPublicId, corte);
+        interes.Should().BeGreaterThan(0m);
+
+        // El deudor cancela: paga el capital y el interés corriente causado.
+        var credito = await EnLaBaseAsync(fx, coop.TenantPublicId, db => db.Loans.Where(l => l.Number == numero).Select(l => l.PublicId).SingleAsync());
+        var simulado = await PagosE2E.SimularAsync(http, usuarios, credito, "FullPayoff", 5_000_000m, hoy);
+        var total = simulado.GetProperty("value").GetProperty("appliedAmount").GetDecimal();
+        total.Should().Be(1_000_000m + interes, simulado.ToString());
+        await PagosE2E.AplicadoAsync(http, usuarios, PagosE2E.Pago(credito, persona, "FullPayoff", total, hoy));
+        (await EnLaBaseAsync(fx, coop.TenantPublicId, db => db.Loans.Where(l => l.Number == numero).Select(l => l.Status).SingleAsync()))
+            .Should().Be(LoanStatus.PaidOff);
+
+        // La corrección: sin interés corriente; el pago se redistribuye y el interés pagado queda a favor del deudor.
+        var bien = await ImportarAsync(http, admin, [(deudor, numero, null, true, false)], "review");
+        (await CarteraE2E.LeerAsync(bien)).GetProperty("valid").GetBoolean().Should().BeTrue(await bien.Content.ReadAsStringAsync());
+        var aplicada = await ImportarAsync(http, admin, [(deudor, numero, null, true, false)], "apply");
+        aplicada.StatusCode.Should().Be(HttpStatusCode.OK, await aplicada.Content.ReadAsStringAsync());
+        (await CarteraE2E.LeerAsync(aplicada)).GetProperty("applied").GetBoolean().Should().BeTrue(await aplicada.Content.ReadAsStringAsync());
+
+        var (estado, aFavor, reparto, interesNeto) = await EnLaBaseAsync(fx, coop.TenantPublicId, async db =>
+        {
+            var l = await db.Loans.Where(x => x.Number == numero).SingleAsync();
+            var filas = await db.LoanTransactions.Where(t => t.LoanId == l.Id).ToListAsync();
+            return (l.Status, filas.Where(t => t.Concept == LoanConcept.CreditBalance).Sum(t => t.Amount),
+                filas.Where(t => t.Kind == LoanTransactionKind.PaymentReallocation).ToList(),
+                filas.Where(t => t.Concept == LoanConcept.CurrentInterest).Sum(t => t.Amount));
+        });
+        estado.Should().Be(LoanStatus.PaidOff);
+        reparto.Should().NotBeEmpty().And.OnlyContain(t => t.MessagePublicId != null, "el pago redistribuido lleva su hecho contable");
+        aFavor.Should().Be(interes, "el interés corriente que pagó queda a su favor");
+        interesNeto.Should().Be(0m, "el interés corriente queda en cero: ni causado ni cobrado");
+    }
+
     private Task<decimal> InteresCorrienteAsync(string numero, Guid tenant, DateOnly corte) => EnLaBaseAsync(fx, tenant, async db =>
     {
         var id = await db.Loans.Where(l => l.Number == numero).Select(l => l.Id).SingleAsync();
