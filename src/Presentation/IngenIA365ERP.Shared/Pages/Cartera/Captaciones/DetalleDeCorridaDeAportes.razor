@@ -1,0 +1,784 @@
+@using System.Globalization
+@using IngenIA365ERP.Shared.Services
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Components.Inventario
+@inject CorridasDeAportesClient Corridas
+@inject HttpClient Http
+@inject INotificationService Notification
+@inject NavigationManager Navegacion
+@inject DescargaDeArchivos Descargas
+
+<PageTitle>@Titulo - IngenIA365ERP</PageTitle>
+
+@* 2026-12-01 (pedido del dueño): una corrida masiva de aportes en sus pasos (la montan CuotaMasivaDeAportes y AperturaMasivaDeAportesDetalle). (a) Los datos: la línea y, en la actualización, qué se le hace a la cuota
+   (poner un valor, subir o bajar un porcentaje, volver a la cuota de la línea o sólo el canal) y desde qué mes; en la apertura, la cuota, la fecha del primer
+   descuento, el canal y la oficina; y a quién: filtros o plano. Crear calcula la vista previa y cambiar la recalcula. (b) La vista previa: incluidas y
+   omitidas por motivo; confirmar pide el motivo y manda la huella revisada. (c) Confirmada: la actualización del mes en curso queda aplicada y la de un mes
+   futuro queda programada (se cancela con motivo); la aplicada se deshace con motivo; la apertura abre las cuentas por tandas. Las cuentas se ven y se
+   exportan. Receta: docs/manual/cartera-captaciones-corridas-masivas.md. *@
+<div class="pagina">
+    <div class="page-header">
+        <h3>@(_corrida is { } c ? $"{Titulo} {c.Number} · {TextosDeCorridasDeAportes.Estado(c.Status)}" : $"Nueva corrida · {Titulo.ToLowerInvariant()}")</h3>
+        <SfButton CssClass="e-outline" IconCss="e-icons e-arrow-left" OnClick="@(() => Navegacion.NavigateTo(RutaBase))">Volver a las corridas</SfButton>
+    </div>
+
+    @if (EsEditable)
+    {
+        <div class="info-card">
+            <h4>1. Datos de la corrida</h4>
+            <IndicadorDeCarga Cargando="@(_opcionesCarga.Activa || _accion.Activa)" Texto="@(_accion.Activa ? "Calculando la vista previa…" : "Leyendo las líneas…")">
+                @if (_opciones is { Lines.Count: 0 })
+                {
+                    <p class="aviso aviso-info">No hay líneas de aportes activas en su alcance.</p>
+                }
+                <div class="form-grid">
+                    <label class="campo">Línea de aportes *
+                        <select class="e-input" value="@_lineaId" @onchange="@(e => ElegirLinea(e.Value?.ToString()))">
+                            <option value="">Elegir…</option>
+                            @foreach (var l in _opciones?.Lines ?? []) { <option value="@l.CreditLinePublicId">@l.Code · @l.Name</option> }
+                        </select>
+                    </label>
+                    @if (EsActualizacion)
+                    {
+                        <label class="campo">Qué se le hace a la cuota *
+                            <select class="e-input" value="@_accionElegida" @onchange="@(e => _accionElegida = Numero(e.Value) ?? TextosDeCorridasDeAportes.PonerValor)">
+                                @foreach (var a in TextosDeCorridasDeAportes.Acciones) { <option value="@a.Valor">@a.Texto</option> }
+                            </select>
+                        </label>
+                        @if (_accionElegida == TextosDeCorridasDeAportes.PonerValor)
+                        {
+                            <label class="campo">Cuota nueva *
+                                <input type="number" class="e-input" min="0" step="1" @bind="_valor" data-ayuda="0 = la cuenta no cobra cuota." />
+                            </label>
+                        }
+                        @if (_accionElegida == TextosDeCorridasDeAportes.Porcentaje)
+                        {
+                            <label class="campo">Porcentaje *
+                                <input type="number" class="e-input" step="0.01" @bind="_porcentaje" data-ayuda="Positivo sube, negativo baja. Con el redondeo de la línea." />
+                            </label>
+                        }
+                        <label class="campo">Canal de pago @(_accionElegida == TextosDeCorridasDeAportes.SoloCanal ? "*" : "")
+                            <select class="e-input" value="@(_canal?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="@(e => _canal = Numero(e.Value))">
+                                <option value="">No cambia</option>
+                                @foreach (var c in TextosDeCorridasDeAportes.Canales) { <option value="@c.Valor">@c.Texto</option> }
+                            </select>
+                        </label>
+                        <label class="campo">Rige desde el mes *
+                            <input type="month" class="e-input" value="@_mes" min="@MesMinimo" @onchange="@(e => _mes = e.Value?.ToString())"
+                                   data-ayuda="Un mes que todavía no empieza deja la corrida programada: se aplica el primer día de ese mes." />
+                        </label>
+                    }
+                    else
+                    {
+                        @if (_opciones?.InstallmentFromAccount == true)
+                        {
+                            <label class="campo">Cuota *
+                                <input type="number" class="e-input" min="0" step="1" @bind="_valor" data-ayuda="La propone la línea. 0 = la cuenta no cobra cuota." />
+                            </label>
+                        }
+                        <label class="campo">Fecha del primer descuento *
+                            <input type="date" class="e-input" value="@Texto(_primerDescuento)" min="@Texto(Hoy)"
+                                   @onchange="@(e => _primerDescuento = Fecha(e.Value) ?? _primerDescuento)" data-ayuda="No anterior a hoy. Su día es el vencimiento de cada cuota." />
+                        </label>
+                        <label class="campo">Canal de pago @(_opciones?.InstallmentFromAccount == true ? "*" : "")
+                            <select class="e-input" value="@(_canal?.ToString(CultureInfo.InvariantCulture) ?? "")" @onchange="@(e => _canal = Numero(e.Value))">
+                                <option value="">@(_opciones?.InstallmentFromAccount == true ? "Elegir…" : "Sin canal fijo")</option>
+                                @foreach (var c in TextosDeCorridasDeAportes.Canales) { <option value="@c.Valor">@c.Texto</option> }
+                            </select>
+                        </label>
+                        <label class="campo">Oficina si el asociado no tiene
+                            <select class="e-input" value="@(_oficina?.ToString() ?? "")" @onchange="@(e => _oficina = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                                <option value="">Ninguna (queda fuera)</option>
+                                @foreach (var a in _agencias) { <option value="@a.PublicId">@a.Name</option> }
+                            </select>
+                        </label>
+                    }
+                    <label class="campo">A quién *
+                        <select class="e-input" value="@_origen" @onchange="@(e => _origen = Numero(e.Value) ?? TextosDeCorridasDeAportes.OrigenFiltros)">
+                            <option value="1">@(EsActualizacion ? "Las cuentas de la línea (filtros)" : "Asociados activos sin cuenta (filtros)")</option>
+                            <option value="2">Un plano</option>
+                        </select>
+                    </label>
+                </div>
+                @if (Linea is { } li)
+                {
+                    <p class="texto-tenue">
+                        La línea @li.Code propone hoy una cuota de @(li.Installment is { } q ? TextosDeCreditos.Pesos(q) : "un valor que depende de cada asociado")
+                        @TextosDeCargosMasivos.Periodicidad(li.Periodicity).ToLowerInvariant()@(li.DueDay is { } d ? $", el día {d}" : "").
+                        @if (EsActualizacion) { <span> Las cuentas que siguen la cuota de la línea cambian solas con una versión nueva de la línea; esta corrida es para las de cuota propia (o para devolverlas a la línea).</span> }
+                        else if (_opciones?.MultipleAccountsPerMember == true) { <span> Con filtros entran los asociados sin cuenta viva en esta línea; con plano se puede abrir otra cuenta con su número.</span> }
+                    </p>
+                }
+
+                @if (_origen == TextosDeCorridasDeAportes.OrigenFiltros)
+                {
+                    <h5>Filtros (opcionales; sin marcar = todos)</h5>
+                    <h6>Oficinas</h6>
+                    <div class="rejilla-checks">
+                        @foreach (var a in _agencias)
+                        {
+                            var agencia = a;
+                            <label class="campo-check">
+                                <input type="checkbox" checked="@_agenciasElegidas.Contains(agencia.PublicId)" @onchange="@(e => Marcar(_agenciasElegidas, agencia.PublicId, e.Value is true))" />
+                                @agencia.Name
+                            </label>
+                        }
+                    </div>
+                    @if (EsActualizacion)
+                    {
+                        <h6>Estado de la cuenta</h6>
+                        <div class="rejilla-checks">
+                            @foreach (var s in EstadosDeCuenta)
+                            {
+                                var estado = s;
+                                <label class="campo-check">
+                                    <input type="checkbox" checked="@_estadosElegidos.Contains(estado.Nombre)" @onchange="@(e => Marcar(_estadosElegidos, estado.Nombre, e.Value is true))" />
+                                    @estado.Texto
+                                </label>
+                            }
+                        </div>
+                        <h6>Canal de pago actual</h6>
+                        <div class="rejilla-checks">
+                            @foreach (var c in TextosDeCorridasDeAportes.Canales)
+                            {
+                                var canal = c;
+                                <label class="campo-check">
+                                    <input type="checkbox" checked="@_canalesElegidos.Contains(canal.Nombre)" @onchange="@(e => Marcar(_canalesElegidos, canal.Nombre, e.Value is true))" />
+                                    @canal.Texto
+                                </label>
+                            }
+                            <label class="campo-check">
+                                <input type="checkbox" checked="@_sinCanal" @onchange="@(e => _sinCanal = e.Value is true)" /> Sin canal fijo
+                            </label>
+                        </div>
+                        <div class="form-grid">
+                            <label class="campo">Cuota actual
+                                <select class="e-input" value="@_cuotaPropia" @onchange="@(e => _cuotaPropia = e.Value?.ToString() ?? "")">
+                                    <option value="">Todas</option>
+                                    <option value="si">Sólo las de cuota propia</option>
+                                    <option value="no">Sólo las que siguen la línea</option>
+                                </select>
+                            </label>
+                            <label class="campo">Cuota que rige, desde
+                                <input type="number" class="e-input" min="0" step="1" @bind="_cuotaDesde" />
+                            </label>
+                            <label class="campo">hasta
+                                <input type="number" class="e-input" min="0" step="1" @bind="_cuotaHasta" />
+                            </label>
+                        </div>
+                    }
+                    else
+                    {
+                        <h6>Tipo de descuento</h6>
+                        <div class="rejilla-checks">
+                            @foreach (var t in TiposDeDescuento)
+                            {
+                                var tipo = t;
+                                <label class="campo-check">
+                                    <input type="checkbox" checked="@_tiposElegidos.Contains(tipo.Codigo)" @onchange="@(e => Marcar(_tiposElegidos, tipo.Codigo, e.Value is true))" />
+                                    @tipo.Texto
+                                </label>
+                            }
+                        </div>
+                        <h6>Período de descuento</h6>
+                        <div class="rejilla-checks">
+                            @foreach (var p in PeriodosDeDescuento)
+                            {
+                                var per = p;
+                                <label class="campo-check">
+                                    <input type="checkbox" checked="@_periodosElegidos.Contains(per.Codigo)" @onchange="@(e => Marcar(_periodosElegidos, per.Codigo, e.Value is true))" />
+                                    @per.Texto
+                                </label>
+                            }
+                        </div>
+                        <p class="texto-tenue">Siempre quedan fuera los retirados, los fallecidos, los que tienen retiro en trámite y a quienes les faltan datos.</p>
+                    }
+                }
+                else
+                {
+                    <p class="texto-tenue">Con plano, los filtros no aplican. Guarde el borrador y luego cargue el plano con la columna «corrida» = el número del borrador.</p>
+                }
+
+                @if (_error is not null) { <p class="aviso aviso-error" role="alert">@_error</p> }
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@(_accion.Activa || _opciones is null)" OnClick="@GuardarAsync">@(_corrida is null ? "Preparar y ver la vista previa" : "Guardar cambios y recalcular")</SfButton>
+                    @if (_corrida is not null)
+                    {
+                        <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@RecalcularAsync">Recalcular vista previa</SfButton>
+                        <SfButton CssClass="e-flat" Disabled="@_accion.Activa" OnClick="@(() => AbrirMotivo(Motivo.Descartar))">Descartar</SfButton>
+                    }
+                </div>
+            </IndicadorDeCarga>
+        </div>
+
+        @if (_corrida is { Source: TextosDeCorridasDeAportes.OrigenPlano } enPlano)
+        {
+            <div class="info-card">
+                <h4>Plano</h4>
+                <p class="texto-tenue">
+                    Filas cargadas en el borrador: @enPlano.FileRows. El archivo lleva en la columna «corrida» el número @enPlano.Number.
+                    @(EsActualizacion ? "Cada fila es una cuenta por su número; la cuota y el canal propios son opcionales." : "Cada fila es un asociado por su documento; el número de la cuenta, la cuota, la fecha y el canal propios son opcionales.")
+                </p>
+                <ImportarPlantilla RutaBase="@($"{CorridasDeAportesClient.Ruta(Clase)}/plano")" ConDatos="false"
+                                   PermisoDeDescarga="@Permiso" PermisoDeImportacion="@Permiso"
+                                   Aplicado="@(_ => CargarAsync())" />
+            </div>
+        }
+    }
+
+    @if (_corrida is { } r)
+    {
+        <div class="info-card">
+            <IndicadorDeCarga Cargando="@(_detalle.Activa || _accion.Activa)" Texto="@(_abriendo ? "Abriendo cuentas…" : "Leyendo la corrida…")">
+                <h4>@(r.Status == TextosDeCorridasDeAportes.Borrador ? "2. Vista previa" : "Resultado")</h4>
+                <p class="texto-tenue">
+                    @r.CreditLineCode · @r.CreditLineName
+                    @if (EsActualizacion)
+                    {
+                        <span> · @TextosDeCorridasDeAportes.Accion(r.Action)@(r.Action == TextosDeCorridasDeAportes.PonerValor && r.Amount is { } v ? $": {TextosDeCreditos.Pesos(v)}" : "")@(r.Percent is { } p ? $": {p:0.##} %" : "")</span>
+                        <span> · canal: @(r.RepaymentChannel is null ? "no cambia" : TextosDeCorridasDeAportes.Canal(r.RepaymentChannel))</span>
+                        <span> · rige desde @TextosDeCorridasDeAportes.Mes(r.EffectiveFrom)</span>
+                    }
+                    else
+                    {
+                        <span> · cuota @(r.Amount is { } a ? TextosDeCreditos.Pesos(a) : "de la línea") · primer descuento el @(r.FirstDueDate is { } f ? TextosDeCreditos.Fecha(f) : "—")</span>
+                        <span> · canal: @TextosDeCorridasDeAportes.Canal(r.RepaymentChannel)</span>
+                        @if (r.OfficeName is { } of) { <span> · oficina por defecto: @of</span> }
+                    }
+                    @if (r.LineInstallment is { } cl) { <span> · la línea propone @TextosDeCreditos.Pesos(cl)</span> }
+                    @if (r.Source == TextosDeCorridasDeAportes.OrigenPlano) { <span> · plano con @r.FileRows filas</span> }
+                </p>
+                <p class="texto-tenue">
+                    Preparada por @(r.PreparedByName ?? "—")
+                    @if (r.ConfirmedAt is { } conf) { <span> · confirmada por @(r.ConfirmedByName ?? "—") el @TextosDeCreditos.Instante(conf)</span> }
+                    @if (r.Reason is { } motivo) { <span> · motivo: @motivo</span> }
+                    @if (r.CompletedAt is { } fin) { <span> · aplicada el @TextosDeCreditos.Instante(fin)</span> }
+                    @if (r.DiscardReason is { } cancelada) { <span> · cancelada: @cancelada</span> }
+                    @if (r.UndoReason is { } deshecha) { <span> · deshecha: @deshecha</span> }
+                </p>
+                @if (r.Status == TextosDeCorridasDeAportes.Borrador && r.WillBeScheduled)
+                {
+                    <p class="aviso aviso-info">Rige desde un mes que todavía no empieza: al confirmarla queda programada y se aplica el primer día de @TextosDeCorridasDeAportes.Mes(r.EffectiveFrom).</p>
+                }
+                @if (r.Status == TextosDeCorridasDeAportes.Borrador && EsActualizacion && !r.WillBeScheduled)
+                {
+                    <p class="aviso aviso-info">Rige desde este mes: al confirmarla se aplica de una vez. La cuota de este mes que ya se generó no cambia.</p>
+                }
+                @if (r.Status == TextosDeCorridasDeAportes.Programada)
+                {
+                    <p class="aviso aviso-info">Programada: se aplica el primer día de @TextosDeCorridasDeAportes.Mes(r.EffectiveFrom), antes de generar la cuota de ese mes.</p>
+                }
+
+                <div class="kpi-grid kpi-compacto">
+                    @if (r.Status is TextosDeCorridasDeAportes.Borrador or TextosDeCorridasDeAportes.Programada or TextosDeCorridasDeAportes.EnCurso)
+                    {
+                        <div class="kpi-card"><span class="kpi-value">@r.IncludedCount</span><span class="kpi-label">@(r.Status == TextosDeCorridasDeAportes.EnCurso ? "Por abrir" : "Incluidas")</span></div>
+                    }
+                    <div class="kpi-card"><span class="kpi-value">@r.AppliedCount</span><span class="kpi-label">@(EsActualizacion ? "Aplicadas" : "Abiertas")</span></div>
+                    <div class="kpi-card"><span class="kpi-value">@r.SkippedCount</span><span class="kpi-label">Omitidas</span></div>
+                    <div class="kpi-card"><span class="kpi-value">@r.FailedCount</span><span class="kpi-label">Fallidas</span></div>
+                    @if (r.UndoneCount > 0) { <div class="kpi-card"><span class="kpi-value">@r.UndoneCount</span><span class="kpi-label">Deshechas</span></div> }
+                </div>
+
+                @if (r.SkippedByReason is { Count: > 0 } omitidos)
+                {
+                    <h5>Omitidas o fallidas por motivo</h5>
+                    <div class="tabla-desplazable">
+                        <table class="data-grid">
+                            <thead><tr><th>Motivo</th><th class="numero">Cuentas</th></tr></thead>
+                            <tbody>
+                                @foreach (var o in omitidos) { <tr><td>@TextosDeCorridasDeAportes.Motivo(o.Reason)</td><td class="numero">@o.Count</td></tr> }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+
+                @if (_errorDeAccion is not null) { <p class="aviso aviso-error" role="alert">@_errorDeAccion</p> }
+                <div class="toolbar">
+                    @if (r.Status == TextosDeCorridasDeAportes.Borrador)
+                    {
+                        <SfButton CssClass="e-primary" Disabled="@(_accion.Activa || !r.CanConfirm || string.IsNullOrEmpty(r.PreviewSha256))" OnClick="@(() => AbrirMotivo(Motivo.Confirmar))">Confirmar…</SfButton>
+                    }
+                    @if (r.Status == TextosDeCorridasDeAportes.Programada)
+                    {
+                        <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@(() => AbrirMotivo(Motivo.Cancelar))">Cancelar la programación…</SfButton>
+                    }
+                    @if (r.CanUndo)
+                    {
+                        <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@(() => AbrirMotivo(Motivo.Deshacer))">Deshacer…</SfButton>
+                    }
+                    @if (r.Status == TextosDeCorridasDeAportes.EnCurso)
+                    {
+                        <SfButton CssClass="e-primary" Disabled="@_accion.Activa" OnClick="@AbrirCuentasAsync">@(r.AppliedCount + r.FailedCount > 0 ? "Continuar la apertura" : "Abrir las cuentas")</SfButton>
+                    }
+                    <PermissionGate Required="Lending.Reports.Export">
+                        <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_accion.Activa" OnClick="@(() => ExportarAsync("xlsx"))">Excel</SfButton>
+                    </PermissionGate>
+                </div>
+                @if (_abriendo) { <p class="texto-tenue">Abriendo cuentas por tandas: @_progreso</p> }
+            </IndicadorDeCarga>
+        </div>
+
+        <div class="info-card">
+            <h4>@(EsActualizacion ? "Cuentas" : "Asociados")</h4>
+            <div class="toolbar">
+                <label class="campo">Estado
+                    <select class="e-input" @bind="_estadoDeLinea">
+                        <option value="">Todos</option>
+                        @foreach (var e in TextosDeCorridasDeAportes.EstadosDeLinea) { <option value="@e.Nombre">@e.Texto</option> }
+                    </select>
+                </label>
+                <SfButton CssClass="e-outline e-small" Disabled="@_lineas.Activa" OnClick="@(() => CargarLineasAsync(1))">Filtrar</SfButton>
+            </div>
+            <IndicadorDeCarga Cargando="@_lineas.Activa">
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead>
+                            <tr>
+                                @if (r.Source == TextosDeCorridasDeAportes.OrigenPlano) { <th class="numero">Fila</th> }
+                                <th>Documento</th><th>Asociado</th><th>Cuenta</th><th>Oficina</th>
+                                @if (EsActualizacion) { <th>Cuota antes</th><th>Canal antes</th> }
+                                <th>Cuota @(EsActualizacion ? "después" : "")</th><th>Canal @(EsActualizacion ? "después" : "")</th>
+                                @if (!EsActualizacion) { <th>Primer descuento</th> }
+                                <th>Estado</th><th>Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var l in _filas)
+                            {
+                                var linea = l;
+                                <tr>
+                                    @if (r.Source == TextosDeCorridasDeAportes.OrigenPlano) { <td class="numero">@linea.SourceRow</td> }
+                                    <td>@linea.PersonDocument</td>
+                                    <td>@linea.PersonName</td>
+                                    <td>
+                                        @if (linea.AccountPublicId is { } cuenta) { <a href="/cartera/ahorros/@cuenta">@(linea.AccountNumber ?? "Ver")</a> }
+                                        else { <span class="texto-tenue">@(linea.AccountNumber ?? (linea.RequestedNumber is { } n ? $"(n.º {n})" : "—"))</span> }
+                                    </td>
+                                    <td>@(linea.BranchName ?? "—")</td>
+                                    @if (EsActualizacion)
+                                    {
+                                        <td>@TextosDeCorridasDeAportes.Cuota(linea.BeforeAmount, linea.EffectiveBefore)</td>
+                                        <td>@TextosDeCorridasDeAportes.Canal(linea.BeforeChannel)</td>
+                                    }
+                                    <td>@TextosDeCorridasDeAportes.Cuota(linea.AfterAmount, linea.EffectiveAfter)</td>
+                                    <td>@TextosDeCorridasDeAportes.Canal(linea.AfterChannel)</td>
+                                    @if (!EsActualizacion) { <td>@(linea.FirstDueDate is { } fd ? TextosDeCreditos.Fecha(fd) : "—")</td> }
+                                    <td>@TextosDeCorridasDeAportes.EstadoDeLinea(linea.Status)</td>
+                                    <td>
+                                        @TextosDeCorridasDeAportes.Motivo(linea.Reason)
+                                        @if (linea.ReasonDetail is { } detalle) { <span class="texto-tenue"> · @detalle</span> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (_filas.Count == 0) { <p class="texto-tenue">No hay cuentas con ese filtro.</p> }
+                @if (_totalDeLineas > TamanoDeLineas)
+                {
+                    <div class="toolbar">
+                        <SfButton CssClass="e-flat e-small" Disabled="@(_paginaDeLineas <= 1)" OnClick="@(() => CargarLineasAsync(_paginaDeLineas - 1))">Anterior</SfButton>
+                        <span>Página @_paginaDeLineas de @((_totalDeLineas + TamanoDeLineas - 1) / TamanoDeLineas)</span>
+                        <SfButton CssClass="e-flat e-small" Disabled="@(_paginaDeLineas * TamanoDeLineas >= _totalDeLineas)" OnClick="@(() => CargarLineasAsync(_paginaDeLineas + 1))">Siguiente</SfButton>
+                    </div>
+                }
+            </IndicadorDeCarga>
+        </div>
+    }
+    else if (Id is not null)
+    {
+        <IndicadorDeCarga Cargando="@_detalle.Activa" Texto="Leyendo la corrida…">
+            @if (!_detalle.Activa) { <p class="texto-tenue">No se encontró la corrida.</p> }
+        </IndicadorDeCarga>
+    }
+</div>
+
+<SfDialog @bind-Visible="_mostrarMotivo" Header="@TituloDelMotivo" Width="560px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_accion.Activa" Texto="Registrando…">
+                <p>@TextoDelMotivo</p>
+                @if (_motivoPedido != Motivo.Descartar)
+                {
+                    <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
+                }
+                @if (_errorDeMotivo is not null) { <p class="aviso aviso-error" role="alert">@_errorDeMotivo</p> }
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@(_accion.Activa || (_motivoPedido != Motivo.Descartar && string.IsNullOrWhiteSpace(_motivo)))" OnClick="@EjecutarMotivoAsync">@TituloDelMotivo</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarMotivo = false)">Volver</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    private const int TamanoDeLineas = 100;
+
+    private static readonly (string Codigo, string Texto)[] TiposDeDescuento = [("C", "Caja (C)"), ("N", "Nómina (N)")];
+    private static readonly (string Codigo, string Texto)[] PeriodosDeDescuento = [("M", "Mensual (M)"), ("Q", "Quincenal (Q)")];
+    private static readonly (string Nombre, string Texto)[] EstadosDeCuenta = [("Active", "Activas"), ("Inactive", "Inactivas")];
+
+    private enum Motivo { Confirmar, Cancelar, Deshacer, Descartar }
+
+    /// <summary>La clase de corrida (1 = actualización de cuotas, 2 = apertura); la pone la página de la ruta, que exige su permiso.</summary>
+    [Parameter] public int Clase { get; set; } = TextosDeCorridasDeAportes.Actualizacion;
+
+    [Parameter] public Guid? Id { get; set; }
+
+    /// <summary>Desde el aviso de la versión nueva de una línea: la línea, la cuota propia de antes, la nueva y el mes (aaaa-mm).</summary>
+    [Parameter] public Guid? LineaInicial { get; set; }
+    [Parameter] public decimal? CuotaActualInicial { get; set; }
+    [Parameter] public decimal? CuotaNuevaInicial { get; set; }
+    [Parameter] public string? DesdeInicial { get; set; }
+
+    private readonly EstadoDeCarga _opcionesCarga = new(), _detalle = new(), _lineas = new(), _accion = new();
+    private OpcionesDeCorridaDeAportesDto? _opciones;
+    private CorridaDeAportesDto? _corrida;
+    private List<ItemCrudo> _agencias = [];
+    private List<LineaDeCorridaDeAportesDto> _filas = [];
+    private ClaveDeOperacion _clave = new(), _claveDeMotivo = new();
+
+    // Los datos del formulario.
+    private string? _lineaId, _mes, _estadoDeLinea, _error, _errorDeAccion, _errorDeMotivo, _motivo, _progreso;
+    private string _cuotaPropia = "";
+    private decimal? _valor, _porcentaje, _cuotaDesde, _cuotaHasta;
+    private int? _canal;
+    private int _accionElegida = TextosDeCorridasDeAportes.PonerValor, _origen = TextosDeCorridasDeAportes.OrigenFiltros, _paginaDeLineas = 1, _totalDeLineas;
+    private DateOnly _primerDescuento;
+    private Guid? _oficina;
+    private HashSet<Guid> _agenciasElegidas = [];
+    private HashSet<string> _tiposElegidos = [], _periodosElegidos = [], _estadosElegidos = [], _canalesElegidos = [];
+    private bool _sinCanal, _mostrarMotivo, _abriendo;
+    private Motivo _motivoPedido;
+
+    private bool EsActualizacion => Clase == TextosDeCorridasDeAportes.Actualizacion;
+    private string RutaBase => EsActualizacion ? "/cartera/cuotas-de-aportes" : "/cartera/apertura-de-aportes";
+    private string Titulo => EsActualizacion ? "Cuotas masivas de aportes" : "Apertura masiva de aportes";
+    private string Permiso => EsActualizacion ? "Lending.Accounts.BulkInstallments" : "Lending.Accounts.BulkOpen";
+    private DateOnly Hoy => _opciones?.Today ?? DateOnly.FromDateTime(DateTime.Today);
+    private string MesMinimo => Hoy.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+    private bool EsEditable => _corrida is null ? Id is null : _corrida.Status == TextosDeCorridasDeAportes.Borrador;
+    private LineaDeAportesParaCorridaDto? Linea => Guid.TryParse(_lineaId, out var id) ? _opciones?.Lines.FirstOrDefault(l => l.CreditLinePublicId == id) : null;
+
+    private string TituloDelMotivo => _motivoPedido switch
+    {
+        Motivo.Confirmar => "Confirmar la corrida",
+        Motivo.Cancelar => "Cancelar la programación",
+        Motivo.Deshacer => "Deshacer la corrida",
+        _ => "Descartar el borrador",
+    };
+
+    private string TextoDelMotivo => _motivoPedido switch
+    {
+        Motivo.Confirmar when !EsActualizacion => $"Se abrirán {_corrida?.IncludedCount} cuentas de aportes por tandas. El motivo queda en la auditoría.",
+        Motivo.Confirmar when _corrida?.WillBeScheduled == true =>
+            $"La corrida queda programada: el primer día de {TextosDeCorridasDeAportes.Mes(_corrida.EffectiveFrom)} cambia la cuota de {_corrida.IncludedCount} cuentas. El motivo queda en la auditoría.",
+        Motivo.Confirmar => $"Se cambia ya la cuota de {_corrida?.IncludedCount} cuentas; la cuota de este mes ya generada no cambia. El motivo queda en la auditoría.",
+        Motivo.Cancelar => "La corrida no se aplicará. El motivo queda en la auditoría.",
+        Motivo.Deshacer => "Cada cuenta vuelve a la cuota y el canal que tenía antes, si ninguna generó todavía cuota con el valor nuevo. El motivo queda en la auditoría.",
+        _ => "El borrador se descarta y sus cuentas no cambian.",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        using (_opcionesCarga.Iniciar())
+        {
+            var o = await Corridas.OpcionesAsync(Clase);
+            if (!o.IsSuccess) await Notification.ErrorAsync(o.ErrorMessage ?? "No se pudieron leer las líneas de aportes.");
+            else _opciones = o.Value;
+            _agencias = await Http.TryGetListAsync<ItemCrudo>("/api/core/branches?PageNumber=1&PageSize=500&SortBy=name");
+        }
+        if (Id is null)
+        {
+            _mes = MesMinimo;
+            _primerDescuento = Hoy;
+            var inicial = LineaInicial?.ToString() ?? (_opciones?.Lines is { Count: 1 } unica ? unica[0].CreditLinePublicId.ToString() : null);
+            if (inicial is not null) ElegirLinea(inicial);
+            // Desde el aviso de la línea: las de cuota propia igual a la anterior pasan a la cuota nueva desde la fecha de la versión.
+            if (CuotaActualInicial is { } actual)
+            {
+                _cuotaPropia = "si";
+                _cuotaDesde = _cuotaHasta = actual;
+            }
+            if (CuotaNuevaInicial is { } nueva)
+            {
+                _accionElegida = TextosDeCorridasDeAportes.PonerValor;
+                _valor = nueva;
+            }
+            if (!string.IsNullOrWhiteSpace(DesdeInicial)) _mes = DesdeInicial;
+        }
+        else
+        {
+            await CargarAsync();
+        }
+    }
+
+    private static string Texto(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    private static DateOnly? Fecha(object? valor) =>
+        DateOnly.TryParseExact(valor?.ToString(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) ? f : null;
+
+    private static int? Numero(object? valor) => int.TryParse(valor?.ToString(), out var n) ? n : null;
+
+    private static void Marcar<T>(HashSet<T> conjunto, T valor, bool marcado)
+    {
+        if (marcado) conjunto.Add(valor);
+        else conjunto.Remove(valor);
+    }
+
+    /// <summary>Elegir la línea propone, en la apertura, su cuota y el próximo día de vencimiento como primer descuento.</summary>
+    private void ElegirLinea(string? valor)
+    {
+        _lineaId = valor;
+        if (Linea is not { } l || EsActualizacion) return;
+        if (_opciones?.InstallmentFromAccount == true) _valor = l.Installment;
+        if (l.DueDay is { } dia)
+        {
+            var hoy = Hoy;
+            var propuesto = new DateOnly(hoy.Year, hoy.Month, Math.Min(dia, DateTime.DaysInMonth(hoy.Year, hoy.Month)));
+            if (propuesto < hoy)
+            {
+                var siguiente = hoy.AddMonths(1);
+                propuesto = new DateOnly(siguiente.Year, siguiente.Month, Math.Min(dia, DateTime.DaysInMonth(siguiente.Year, siguiente.Month)));
+            }
+            _primerDescuento = propuesto;
+        }
+    }
+
+    private void LlenarFormulario(CorridaDeAportesDto c)
+    {
+        _lineaId = c.CreditLinePublicId.ToString();
+        _origen = c.Source;
+        _valor = c.Amount;
+        _porcentaje = c.Percent;
+        _canal = c.RepaymentChannel;
+        _accionElegida = c.Action ?? TextosDeCorridasDeAportes.PonerValor;
+        _mes = c.EffectiveFrom?.ToString("yyyy-MM", CultureInfo.InvariantCulture) ?? _mes;
+        if (c.FirstDueDate is { } f) _primerDescuento = f;
+        _oficina = c.OfficePublicId;
+        _agenciasElegidas = [.. c.Filters?.BranchPublicIds ?? []];
+        _tiposElegidos = [.. c.Filters?.DeductionTypes ?? []];
+        _periodosElegidos = [.. c.Filters?.DeductionPeriods ?? []];
+        _estadosElegidos = [.. (c.Filters?.Statuses ?? []).Select(s => s == 2 ? "Active" : s == 3 ? "Inactive" : s.ToString(CultureInfo.InvariantCulture))];
+        _canalesElegidos = [.. (c.Filters?.Channels ?? []).Select(x => TextosDeCorridasDeAportes.NombreDeCanal(x)).OfType<string>()];
+        _sinCanal = c.Filters?.WithoutChannel ?? false;
+        _cuotaPropia = c.Filters?.OwnInstallment switch { true => "si", false => "no", _ => "" };
+        _cuotaDesde = c.Filters?.AmountFrom;
+        _cuotaHasta = c.Filters?.AmountTo;
+    }
+
+    private async Task CargarAsync()
+    {
+        var id = _corrida?.PublicId ?? Id;
+        if (id is null) return;
+        using (_detalle.Iniciar())
+        {
+            var r = await Corridas.CorridaAsync(Clase, id.Value);
+            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer la corrida."); return; }
+            Mostrar(r.Value);
+        }
+        await CargarLineasAsync(_paginaDeLineas);
+    }
+
+    private void Mostrar(CorridaDeAportesDto? corrida)
+    {
+        _corrida = corrida;
+        if (corrida is { Status: TextosDeCorridasDeAportes.Borrador }) LlenarFormulario(corrida);
+    }
+
+    private async Task CargarLineasAsync(int pagina)
+    {
+        if (_corrida is not { } c) return;
+        using var carga = _lineas.Iniciar();
+        var r = await Corridas.LineasAsync(Clase, c.PublicId, string.IsNullOrEmpty(_estadoDeLinea) ? null : _estadoDeLinea, pagina, TamanoDeLineas);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer las cuentas de la corrida."); return; }
+        _filas = [.. r.Value?.Items ?? []];
+        _totalDeLineas = r.Value?.Total ?? 0;
+        _paginaDeLineas = pagina;
+    }
+
+    // ------------------------------------------------------------------------------------------------ preparar --
+
+    private string? Validar()
+    {
+        if (Linea is null) return "Elija la línea de aportes.";
+        if (EsActualizacion)
+        {
+            if (_accionElegida == TextosDeCorridasDeAportes.PonerValor && _valor is not >= 0) return "Escriba la cuota nueva (cero o más).";
+            if (_accionElegida == TextosDeCorridasDeAportes.Porcentaje && _porcentaje is null or 0) return "Escriba el porcentaje.";
+            if (_accionElegida == TextosDeCorridasDeAportes.SoloCanal && _canal is null) return "Elija el canal de pago nuevo.";
+            if (MesElegido() is null) return "Elija desde qué mes rige.";
+        }
+        else
+        {
+            if (_primerDescuento < Hoy) return "La fecha del primer descuento no puede ser anterior a hoy.";
+            if (_opciones?.InstallmentFromAccount == true && _valor is not >= 0) return "Escriba la cuota de las cuentas nuevas.";
+            if (_opciones?.InstallmentFromAccount == true && _canal is null) return "Elija el canal de pago.";
+        }
+        return null;
+    }
+
+    private DateOnly? MesElegido() =>
+        DateOnly.TryParseExact((_mes ?? "") + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) ? f : null;
+
+    private CorridaDeAportesRequest Pedido() => new()
+    {
+        CreditLinePublicId = Linea!.CreditLinePublicId,
+        Source = _origen == TextosDeCorridasDeAportes.OrigenPlano ? "File" : "Filters",
+        Filters = _origen == TextosDeCorridasDeAportes.OrigenPlano ? null : new FiltrosDeCorridaDeAportesDto
+        {
+            BranchPublicIds = [.. _agenciasElegidas],
+            Statuses = EsActualizacion ? [.. _estadosElegidos] : null,
+            Channels = EsActualizacion ? [.. _canalesElegidos] : null,
+            WithoutChannel = EsActualizacion && _sinCanal,
+            OwnInstallment = EsActualizacion ? _cuotaPropia switch { "si" => true, "no" => false, _ => null } : null,
+            AmountFrom = EsActualizacion ? _cuotaDesde : null,
+            AmountTo = EsActualizacion ? _cuotaHasta : null,
+            DeductionTypes = EsActualizacion ? null : [.. _tiposElegidos],
+            DeductionPeriods = EsActualizacion ? null : [.. _periodosElegidos],
+        },
+        Action = EsActualizacion ? TextosDeCorridasDeAportes.NombreDeAccion(_accionElegida) : null,
+        Amount = EsActualizacion
+            ? _accionElegida == TextosDeCorridasDeAportes.PonerValor ? _valor : null
+            : _opciones?.InstallmentFromAccount == true ? _valor : null,
+        Percent = EsActualizacion && _accionElegida == TextosDeCorridasDeAportes.Porcentaje ? _porcentaje : null,
+        RepaymentChannel = TextosDeCorridasDeAportes.NombreDeCanal(_canal),
+        EffectiveFrom = EsActualizacion ? MesElegido() : null,
+        FirstDueDate = EsActualizacion ? null : _primerDescuento,
+        OfficePublicId = EsActualizacion ? null : _oficina,
+    };
+
+    private async Task GuardarAsync()
+    {
+        _error = null;
+        if (Validar() is { } invalido) { _error = invalido; return; }
+        using (_accion.Iniciar())
+        {
+            var r = _corrida is { } c ? await Corridas.CambiarAsync(Clase, c.PublicId, Pedido(), _clave) : await Corridas.CrearAsync(Clase, Pedido(), _clave);
+            if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo preparar la corrida."; return; }
+            _clave = new ClaveDeOperacion();
+            var nueva = _corrida is null;
+            Mostrar(r.Value);
+            if (nueva && r.Value is { } creada) Navegacion.NavigateTo($"{RutaBase}/{creada.PublicId}", replace: true);
+            await Notification.SuccessAsync($"Corrida {r.Value?.Number} preparada: revise la vista previa antes de confirmar.");
+        }
+        await CargarLineasAsync(1);
+    }
+
+    private async Task RecalcularAsync()
+    {
+        if (_corrida is not { } c) return;
+        _error = null;
+        using (_accion.Iniciar())
+        {
+            var r = await Corridas.RecalcularAsync(Clase, c.PublicId, new ClaveDeOperacion());
+            if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo recalcular la vista previa."; return; }
+            Mostrar(r.Value);
+        }
+        await CargarLineasAsync(1);
+    }
+
+    // ------------------------------------------------------------------------------ confirmar, cancelar, deshacer --
+
+    private void AbrirMotivo(Motivo que)
+    {
+        _motivoPedido = que;
+        _motivo = _errorDeMotivo = null;
+        _claveDeMotivo = new ClaveDeOperacion();
+        _mostrarMotivo = true;
+    }
+
+    private async Task EjecutarMotivoAsync()
+    {
+        if (_corrida is not { } c) return;
+        var cambio = false;
+        using (_accion.Iniciar())
+        {
+            _errorDeMotivo = null;
+            var motivo = _motivo?.Trim() ?? string.Empty;
+            var r = _motivoPedido switch
+            {
+                Motivo.Confirmar => await Corridas.ConfirmarAsync(Clase, c.PublicId, c.PreviewSha256 ?? string.Empty, motivo, _claveDeMotivo),
+                Motivo.Cancelar => await Corridas.DescartarAsync(Clase, c.PublicId, motivo, _claveDeMotivo),
+                Motivo.Deshacer => await Corridas.DeshacerAsync(c.PublicId, motivo, _claveDeMotivo),
+                _ => await Corridas.DescartarAsync(Clase, c.PublicId, null, _claveDeMotivo),
+            };
+            if (!r.IsSuccess)
+            {
+                _errorDeMotivo = r.ErrorMessage ?? "No se pudo registrar.";
+                cambio = _motivoPedido == Motivo.Confirmar && (r.ErrorCode == CorridasDeAportesClient.VistaPreviaCambiada || r.StatusCode == 409);
+            }
+            else
+            {
+                _mostrarMotivo = false;
+                Mostrar(r.Value);
+                await Notification.SuccessAsync(_motivoPedido switch
+                {
+                    Motivo.Confirmar when r.Value?.Status == TextosDeCorridasDeAportes.Programada => "Corrida confirmada y programada.",
+                    Motivo.Confirmar when r.Value?.Status == TextosDeCorridasDeAportes.EnCurso => "Corrida confirmada: abra las cuentas.",
+                    Motivo.Confirmar => $"Corrida aplicada: {r.Value?.AppliedCount} cuentas cambiaron.",
+                    Motivo.Cancelar => "Programación cancelada.",
+                    Motivo.Deshacer => $"Corrida deshecha: {r.Value?.UndoneCount} cuentas volvieron a lo de antes.",
+                    _ => "Borrador descartado.",
+                });
+            }
+        }
+        if (cambio)
+        {
+            _mostrarMotivo = false;
+            await CargarAsync();
+            _errorDeAccion = (_errorDeMotivo ?? "") + " La vista previa se recargó: revísela y vuelva a confirmar.";
+            return;
+        }
+        await CargarLineasAsync(1);
+    }
+
+    // ----------------------------------------------------------------------------------------------- apertura --
+
+    /// <summary>Abre las cuentas tanda por tanda hasta que no quedan; si algo corta, se continúa con el mismo botón.</summary>
+    private async Task AbrirCuentasAsync()
+    {
+        if (_corrida is not { } c) return;
+        _errorDeAccion = null;
+        _abriendo = true;
+        using (_accion.Iniciar())
+        {
+            try
+            {
+                while (true)
+                {
+                    var r = await Corridas.SiguienteTandaAsync(c.PublicId, new ClaveDeOperacion());
+                    if (!r.IsSuccess || r.Value is not { } tanda) { _errorDeAccion = r.ErrorMessage ?? "No se pudo abrir la tanda."; break; }
+                    _corrida = tanda.Run;
+                    _progreso = $"{tanda.Run.AppliedCount} abiertas, {tanda.Run.FailedCount} fallidas, {tanda.Pending} por abrir.";
+                    StateHasChanged();
+                    if (tanda.Pending == 0 || tanda.Opened + tanda.Failed == 0) break;
+                }
+            }
+            finally
+            {
+                _abriendo = false;
+            }
+        }
+        if (_corrida?.Status == TextosDeCorridasDeAportes.Aplicada) await Notification.SuccessAsync($"Apertura terminada: {_corrida.AppliedCount} cuentas abiertas.");
+        await CargarLineasAsync(1);
+    }
+
+    private async Task ExportarAsync(string formato)
+    {
+        if (_corrida is not { } c) return;
+        using (_accion.Iniciar())
+        {
+            var r = await Corridas.ExportarAsync(Clase, c.PublicId, formato);
+            if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar."); return; }
+            await Descargas.GuardarAsync($"{c.Number}.{formato}", r.Value.TipoContenido, r.Value.Contenido);
+        }
+    }
+
+    private sealed class ItemCrudo { public Guid PublicId { get; set; } public string Name { get; set; } = ""; }
+}

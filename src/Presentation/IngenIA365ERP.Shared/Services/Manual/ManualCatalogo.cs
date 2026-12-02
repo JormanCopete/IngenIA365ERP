@@ -1263,6 +1263,31 @@ public static class ManualCatalogo
             ["captaciones-lineas", "captaciones-cuentas", "captaciones-retiros-asociado", "captaciones-asamblea", "registro-de-asociados"],
             ["/cartera/aportes/{Id:guid}"], TipoDeTema.Proceso));
 
+        // 2026-12-01 (pedido del dueño): las corridas masivas de aportes. La receta completa, en docs/manual/cartera-captaciones-corridas-masivas.md.
+        t.Add(Proceso("captaciones-cuotas-masivas", "Cuotas masivas de aportes", Modulos.Captaciones, "/cartera/cuotas-de-aportes",
+            "Cambiar la cuota (o sólo el canal de pago) de muchas cuentas de aportes de una línea a la vez, desde un mes: poner un valor, subir o bajar un porcentaje o devolverlas a la cuota de la línea. El mes en curso se aplica al confirmar; un mes futuro queda programado.",
+            [
+                P("Captaciones y aportes → Cuotas masivas de aportes", "«Nueva corrida»: la línea, qué se le hace a la cuota, el canal (si cambia) y desde qué mes rige, y a quién: las cuentas de la línea con filtros (oficina, estado, canal, cuota propia o de la línea, rango de la cuota) o un plano con el número de cada cuenta.", "/cartera/cuotas-de-aportes/nueva", "Abrir Nueva corrida"),
+                P("Revisar la vista previa", "Cada cuenta con su cuota antes y después; las que quedan fuera dicen por qué (ya tiene ese valor, sigue la línea, está en otra programada…). Se cambia y se recalcula cuantas veces se quiera."),
+                P("Confirmar con motivo", "Si rige desde este mes, las cuentas cambian ya (la cuota de este mes ya generada no cambia); si rige desde un mes futuro, queda programada y se aplica el primer día de ese mes, antes de generar la cuota. La programada se cancela con motivo."),
+                P("Deshacer", "Con motivo, mientras ninguna cuenta haya generado cuota con el valor nuevo: cada cuenta vuelve a lo de antes."),
+                P("Al cambiar la línea", "Al registrar una versión de la línea de aportes con otra cuota, la línea avisa cuántas cuentas tienen cuota propia (no cambian solas) y abre esta opción con los datos puestos.", "/cartera/lineas?naturaleza=aportes", "Abrir Líneas de aportes"),
+            ],
+            ["cuotas masivas", "cuota de aportes", "actualizar cuota", "subir aporte", "aporte mensual", "programada", "rige desde", "deshacer", "plano", "canal de pago"],
+            ["Aportes activados.", "Permisos Lending.Accounts.BulkInstallments y Lending.Accounts.Read; exportar pide los de exportar informes de Cartera."],
+            ["captaciones-aportes", "captaciones-apertura-masiva"], ["/cartera/cuotas-de-aportes/nueva"], TipoDeTema.Proceso));
+
+        t.Add(Proceso("captaciones-apertura-masiva", "Apertura masiva de aportes", Modulos.Captaciones, "/cartera/apertura-de-aportes",
+            "Abrir una cuenta de aportes a cada asociado elegido —los activos sin cuenta en la línea, o los de un plano—, con la cuota, la fecha del primer descuento y el canal de pago de la corrida.",
+            [
+                P("Captaciones y aportes → Apertura masiva de aportes", "«Nueva corrida»: la línea, la cuota (si la cooperativa la digita por cuenta; propone la de la línea), la fecha del primer descuento (no anterior a hoy), el canal, la oficina para quien no tiene una en su ficha, y a quién: asociados activos con filtros o un plano (documento y, con varias cuentas por asociado, el número de la cuenta).", "/cartera/apertura-de-aportes/nueva", "Abrir Nueva corrida"),
+                P("Revisar la vista previa", "Quedan fuera los retirados, fallecidos o con retiro en trámite, a quienes les faltan datos, quien ya tiene la cuenta o el número pedido, y quien no tiene oficina."),
+                P("Confirmar y abrir", "Con motivo; después «Abrir las cuentas» las abre por tandas por el mismo camino que la apertura de una en una (listas restrictivas incluidas). Si algo corta, «Continuar la apertura» sigue con las que faltan."),
+            ],
+            ["apertura masiva", "abrir cuentas de aportes", "cuentas de aportes", "asociados sin cuenta", "plano", "numero de cuenta", "vehiculo"],
+            ["Aportes activados.", "Permisos Lending.Accounts.BulkOpen y Lending.Accounts.Read."],
+            ["captaciones-aportes", "captaciones-cuotas-masivas"], ["/cartera/apertura-de-aportes/nueva"], TipoDeTema.Proceso));
+
         // Feature 014, US6 (T179): CDAT —lista, calendario, tasas negociadas, constitución y ficha—. Detalle en
         // docs/manual/cartera-captaciones-cdat-y-contractual.md §1–§6.
         t.Add(Proceso("captaciones-cdat", "CDAT", Modulos.Captaciones, "/cartera/cdat",

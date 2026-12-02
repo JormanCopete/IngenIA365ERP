@@ -192,6 +192,10 @@ public sealed class LendingAuditEmitter(IServiceProvider servicios, ILogger<Lend
     public Task<Guid?> EmitirCargoMasivoAsync(string tipo, Guid runPublicId, object detalle, CancellationToken ct = default) =>
         EmitAsync(tipo, "BulkChargeRun", runPublicId, detalle, ct);
 
+    /// <summary>2026-12-01 (pedido del dueño): un evento de una corrida masiva de aportes (confirmada, aplicada, cancelada o deshecha).</summary>
+    public Task<Guid?> EmitirCorridaDeAportesAsync(string tipo, Guid runPublicId, object detalle, CancellationToken ct = default) =>
+        EmitAsync(tipo, "ContributionBulkRun", runPublicId, detalle, ct);
+
     /// <summary>
     /// Feature 014, US4 (T123; api.md §4): las operaciones o el libro de una cuenta de un titular vistos en la pantalla (FR-003). Como los archivos de módulo,
     /// no va en <see cref="LecturasSensibles"/>, la lista cerrada de la 013.

@@ -134,6 +134,8 @@ public class ModeloDeCarteraNucleoTests
         "LND_AccrualProcesses", "LND_AccrualProcessFacts", "LND_AccrualProcessLines",
         // Feature 026 (2026-11-25, CargosMasivos): la corrida de cargos masivos y sus líneas
         "LND_BulkChargeRuns", "LND_BulkChargeLines",
+        // 2026-12-01 (CorridasMasivasDeAportes): las corridas masivas de aportes y sus cuentas
+        "LND_ContributionBulkRuns", "LND_ContributionBulkRunLines",
         // 2026-11-18 (DocumentosParaFirma): las plantillas de los documentos para firma, sus campos propios y los juegos generados
         "LND_SignatureDocumentTemplates", "LND_SignatureDocumentFields", "LND_SignatureDocumentSets",
     ];
@@ -234,7 +236,7 @@ public class ModeloDeCarteraNucleoTests
         var tablas = DeCartera(Modelo(postgres)).Select(e => e.GetTableName()).ToList();
 
         tablas.Should().OnlyHaveUniqueItems().And.BeEquivalentTo(Tablas);
-        Tablas.Should().HaveCount(195,
+        Tablas.Should().HaveCount(197,
             "74 de negocio + 17 de preparación (data-model §14) + 2 del grupo conectado (C112) + 7 de CarteraRiesgo (US9) + 8 de CarteraLibranza (K2)"
             + " + 9 de CarteraNovedades (K3) + 11 de CarteraCobranza (K4) + 2 de CarteraInformes (K5) + 2 de CarteraPerdidaEsperada (K6a)"
             + " + 7 del libro de cuentas de la feature 014 (K7, CaptacionesAportes) + 3 de las versiones de líneas de captación y aportes (US1)"
@@ -247,7 +249,8 @@ public class ModeloDeCarteraNucleoTests
             + " + 3 del proceso de causación, sus hechos y sus líneas (feature 024, fase 3)"
             + " + 3 de los documentos para firma: plantillas, campos propios y juegos (2026-11-18)"
             + " + 1 de las ediciones de la solicitud radicada (2026-11-25)"
-            + " + 2 de la recogida proyectada y la aplicada (feature 028, 2026-11-27)");
+            + " + 2 de la recogida proyectada y la aplicada (feature 028, 2026-11-27)"
+            + " + 2 de las corridas masivas de aportes y sus cuentas (2026-12-01)");
     }
 
     [Theory]

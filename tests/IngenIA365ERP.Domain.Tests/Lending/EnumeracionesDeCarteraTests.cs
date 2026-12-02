@@ -63,7 +63,7 @@ public class EnumeracionesDeCarteraTests
             // Feature 024, fase 3 (2026-11-16): el proceso de causación.
             ("AccrualProcess", 21),
             // Feature 026 (2026-11-25): la corrida de cargos masivos.
-            ("BulkChargeRun", 22)],
+            ("BulkChargeRun", 22), ("ContributionBulkRun", 23)],
 
         // ---------------------------------------------------------------------------------------- condiciones financieras --
         [typeof(DayCountConvention)] = [("Thirty360", 1), ("Actual365", 2), ("Actual360", 3)],
@@ -159,6 +159,12 @@ public class EnumeracionesDeCarteraTests
         [typeof(BulkChargeSource)] = [("Filters", 1), ("File", 2), ("ChargeUnits", 3)],
         [typeof(BulkChargeChannelMode)] = [("Fixed", 1), ("FromAssociate", 2)],
         [typeof(BulkChargeCounterpart)] = [("Debtor", 1), ("Person", 2)],
+        // 2026-12-01: las corridas masivas de aportes.
+        [typeof(ContributionBulkRunKind)] = [("InstallmentUpdate", 1), ("AccountOpening", 2)],
+        [typeof(ContributionBulkRunStatus)] = [("Draft", 1), ("Scheduled", 2), ("Running", 3), ("Completed", 4), ("Discarded", 5), ("Undone", 6)],
+        [typeof(ContributionBulkLineStatus)] = [("Included", 1), ("Skipped", 2), ("Applied", 3), ("Failed", 4), ("Undone", 5)],
+        [typeof(ContributionInstallmentAction)] = [("SetAmount", 1), ("ChangePercent", 2), ("FollowLine", 3), ("KeepAmount", 4)],
+        [typeof(ContributionBulkSource)] = [("Filters", 1), ("File", 2)],
         // 2026-11-27 (feature 028): la recogida de créditos y productos en el desembolso.
         [typeof(PayoffProductKind)] = [("Loan", 1), ("Account", 2), ("CommercialReceivable", 3)],
         [typeof(PayoffMode)] = [("Total", 1), ("Partial", 2), ("Installments", 3), ("Deposit", 4)],

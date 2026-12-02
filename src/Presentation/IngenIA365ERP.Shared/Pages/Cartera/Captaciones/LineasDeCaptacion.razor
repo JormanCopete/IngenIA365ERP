@@ -3,6 +3,7 @@
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
 @inject CaptacionesClient Cliente
+@inject CorridasDeAportesClient CorridasDeAportes
 @inject INotificationService Notification
 
 @* Feature 014, US1 (T070; FR-027–FR-029, FR-038; contracts/api.md §3; research E43): las líneas de captación o de aportes del catálogo común de la
@@ -98,6 +99,23 @@
                         </label>
                     </div>
                     @if (d.CloseNotes is { } notas) { <p class="texto-tenue">Cerrada: @notas</p> }
+                    @* 2026-12-01 (pedido del dueño): la versión nueva cambió la cuota; las cuentas con cuota propia no la siguen solas. *@
+                    @if (_avisoDeCuotas is { } aviso)
+                    {
+                        <div class="aviso aviso-info" role="status">
+                            <span>
+                                La versión nueva cambia la cuota a @Pesos(aviso.Nueva) desde el @aviso.Desde.ToString("dd/MM/yyyy"). @aviso.Resumen.FollowingLine
+                                @(aviso.Resumen.FollowingLine == 1 ? "cuenta sigue" : "cuentas siguen") la cuota de la línea y cambian solas; @aviso.Resumen.WithOwn
+                                @(aviso.Resumen.WithOwn == 1 ? "tiene" : "tienen") cuota propia y no cambian@(aviso.ConLaAnterior > 0 ? $" ({aviso.ConLaAnterior} con la cuota anterior, {Pesos(aviso.Anterior!.Value)})" : "").
+                            </span>
+                            @if (aviso.Resumen.WithOwn > 0)
+                            {
+                                <PermissionGate Required="Lending.Accounts.BulkInstallments">
+                                    <a class="e-btn e-small e-outline" href="@aviso.Enlace">Actualizar las de cuota propia…</a>
+                                </PermissionGate>
+                            }
+                        </div>
+                    }
 
                     <div class="info-card">
                         <h4>Versión vigente el @d.Date.ToString("dd/MM/yyyy")</h4>
@@ -318,6 +336,7 @@
     private async Task LeerDetalleAsync(Guid linea)
     {
         using var carga = _cargaDetalle.Iniciar();
+        if (_detalle?.PublicId != linea) _avisoDeCuotas = null;
         var r = await Cliente.LineaAsync(linea, _fecha);
         if (!r.IsSuccess) { _detalle = null; _errorDetalle = r.ErrorMessage ?? "No se pudo leer la línea."; return; }
         _detalle = r.Value;
@@ -398,9 +417,33 @@
         if (errores is not null) { _erroresVersion = [.. errores]; return; }
         _mostrarVersion = false;
         await Notification.SuccessAsync("Versión registrada.");
-        await LeerDetalleAsync(_detalle.PublicId);
+        var anterior = _detalle.ContributionVersion?.Installment.Amount;
+        var linea = _detalle.PublicId;
+        var nueva = !EsCaptacion ? _nuevaDeAportes : null;
+        await LeerDetalleAsync(linea);
         await CargarAsync();
+        if (nueva is { Installment.Amount: { } cuotaNueva } && cuotaNueva != anterior) await AvisarCuotasPropiasAsync(linea, anterior, cuotaNueva, nueva.ValidFrom);
     }
+
+    /// <summary>
+    /// 2026-12-01 (pedido del dueño): con una cuota nueva, cuántas cuentas siguen la línea (cambian solas) y cuántas tienen cuota propia (no cambian), con el
+    /// enlace a la actualización masiva ya llena: las de cuota propia igual a la anterior pasan a la nueva desde el mes de la versión.
+    /// </summary>
+    private async Task AvisarCuotasPropiasAsync(Guid linea, decimal? anterior, decimal nueva, DateOnly desde)
+    {
+        var r = await CorridasDeAportes.CuotasPropiasAsync(linea);
+        if (!r.IsSuccess || r.Value is not { } resumen) return;
+        var conLaAnterior = anterior is { } a ? resumen.ByAmount.Where(x => x.Amount == a).Sum(x => x.Accounts) : 0;
+        var mes = new DateOnly(desde.Year, desde.Month, 1);
+        if (mes < new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1)) mes = new DateOnly(DateTime.Today.Year, DateTime.Today.Month, 1);
+        var consulta = $"linea={linea}&cuotaNueva={nueva.ToString(System.Globalization.CultureInfo.InvariantCulture)}&desde={mes:yyyy-MM}"
+                       + (anterior is { } ant && conLaAnterior > 0 ? $"&cuotaActual={ant.ToString(System.Globalization.CultureInfo.InvariantCulture)}" : "");
+        _avisoDeCuotas = new AvisoDeCuotas(resumen, anterior, nueva, desde, conLaAnterior, $"/cartera/cuotas-de-aportes/nueva?{consulta}");
+    }
+
+    private sealed record AvisoDeCuotas(ResumenDeCuotasPropiasDto Resumen, decimal? Anterior, decimal Nueva, DateOnly Desde, int ConLaAnterior, string Enlace);
+
+    private AvisoDeCuotas? _avisoDeCuotas;
 
     // -------------------------------------------------------------------------------------------------------- textos --
 

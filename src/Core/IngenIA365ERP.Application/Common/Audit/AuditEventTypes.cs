@@ -304,6 +304,12 @@ public static class AuditEventTypes
     public const string LendingBulkChargeVoided = "Lending.BulkCharge.Voided";
     public const string LendingBulkChargeLineVoided = "Lending.BulkCharge.LineVoided";
 
+    // 2026-12-01 (pedido del dueño): las corridas masivas de aportes (actualización de la cuota y apertura de cuentas).
+    public const string LendingContributionBulkConfirmed = "Lending.ContributionBulk.Confirmed";
+    public const string LendingContributionBulkApplied = "Lending.ContributionBulk.Applied";
+    public const string LendingContributionBulkDiscarded = "Lending.ContributionBulk.Discarded";
+    public const string LendingContributionBulkUndone = "Lending.ContributionBulk.Undone";
+
     // US13 (T0784, T0785): la emisión de un documento al deudor (también lectura de sus datos: cuenta como lectura sensible, nota 10 de PG) y su
     // anulación manual. La reimpresión y la verificación son Lending.Document.Reprinted y .Verified, de la lista cerrada.
     public const string LendingDocumentIssued = "Lending.Document.Issued";
