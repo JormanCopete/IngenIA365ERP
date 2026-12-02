@@ -245,9 +245,9 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                 .Select(o => new { o.Kind, o.ValueDate }).ToListAsync(token);
             // 2026-12-02: los pagos sí se admiten (su reparto se corrige con PagoRedistribuidoPorValorNacional); cualquier otra operación no.
             if (operaciones.Count(o => o.Kind == LoanOperationKind.OpeningBalance) != 1
-                || operaciones.Any(o => o.Kind is not (LoanOperationKind.OpeningBalance or LoanOperationKind.Payment)))
+                || operaciones.Any(o => o.Kind is not (LoanOperationKind.OpeningBalance or LoanOperationKind.Payment or LoanOperationKind.MigratedLoadCorrection)))
                 return (ColCredito, ErroresDeCorreccionDeLaCarga.CodigoCredito,
-                    $"El crédito {numero} ya tiene operaciones después de la carga distintas de pagos (novedades, condonaciones o una corrección anterior): se corrige por novedad o condonación.");
+                    $"El crédito {numero} ya tiene operaciones después de la carga distintas de pagos y correcciones de la carga (novedades, condonaciones, ciclos pagados al corte): se corrige por novedad o condonación.");
             var corte = operaciones.Single(o => o.Kind == LoanOperationKind.OpeningBalance).ValueDate;
             var cargado = await cargador.CargarAsync(loanId, null, corte, token);
             if (cargado is not { Listo: true })
@@ -316,7 +316,8 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                 // La tasa en cero: una versión de condiciones CutoverCorrection vigente desde el corte (la reconstrucción la toma desde el origen).
                 LoanTermsVersion? nuevas = null;
                 var vigentes = condicionesVigentes[c.LoanId];
-                if (c.Decision.ZeroRate)
+                // Sólo si la tasa no está ya en cero (una corrección anterior): volver a corregir completa lo que faltó sin otra versión de condiciones.
+                if (c.Decision.ZeroRate && ((vigentes.AnnualRate ?? 0m) != 0m || (vigentes.MonthlyRate ?? 0m) != 0m))
                 {
                     nuevas = RecalculoDelCorte.CondicionesCorregidas(vigentes, vigentes.VersionNumber + 1, apertura.Id, corte, ahora, 0m);
                 }
@@ -336,7 +337,7 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                     ActorKind = actor.Kind,
                     ActorUserId = actor.UserId,
                     OriginUserCentralId = actor.CentralUserId,
-                    IdempotencyKey = string.Create(CultureInfo.InvariantCulture, $"MigratedCorrection:{credito.PublicId:N}"),
+                    IdempotencyKey = string.Create(CultureInfo.InvariantCulture, $"MigratedCorrection:{credito.PublicId:N}:{numero}"),
                     Reason = Recortar("Corrección de la carga: " + string.Join("; ", Que(c.Decision))
                                       + (request.Reason is { Length: > 0 } motivo ? $" ({motivo})" : string.Empty)),
                     Payload = payload,
