@@ -163,6 +163,13 @@
                 <PermissionGate Required="Lending.Accounts.Read">
                     <NavLink href="/cartera/aportes" class="nav-subitem">Aportes sociales</NavLink>
                 </PermissionGate>
+                @* 2026-12-01 (pedido del dueño): las corridas masivas de aportes —cambiar la cuota de muchas cuentas desde un mes y abrir cuentas en masa—. *@
+                <PermissionGate Required="Lending.Accounts.BulkInstallments">
+                    <NavLink href="/cartera/cuotas-de-aportes" class="nav-subitem">Cuotas masivas de aportes</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Accounts.BulkOpen">
+                    <NavLink href="/cartera/apertura-de-aportes" class="nav-subitem">Apertura masiva de aportes</NavLink>
+                </PermissionGate>
                 @* US6 (T179): los CDAT —lista, calendario de vencimientos y tasas negociadas por decidir—; la constitución (/cartera/cdat/nuevo) y la ficha
                    (/cartera/cdat/{id}) se abren desde allí. *@
                 <PermissionGate Required="Lending.Accounts.Read">

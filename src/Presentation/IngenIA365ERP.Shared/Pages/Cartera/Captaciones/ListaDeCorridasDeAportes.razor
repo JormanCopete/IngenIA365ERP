@@ -1,0 +1,130 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@inject CorridasDeAportesClient Corridas
+@inject INotificationService Notification
+@inject NavigationManager Navegacion
+
+<PageTitle>@Titulo - IngenIA365ERP</PageTitle>
+
+@* 2026-12-01 (pedido del dueño): la lista de las corridas masivas de aportes (la montan CuotasMasivasDeAportes y AperturaMasivaDeAportes). «Cuotas masivas» cambia la cuota (o sólo el canal) de muchas cuentas de una línea a la
+   vez, desde un mes —si el mes no ha empezado queda programada—; «Apertura masiva» abre una cuenta de aportes a cada asociado elegido. Las dos se
+   preparan con filtros o con un plano, se revisan en la vista previa y se confirman con motivo. Receta: docs/manual/cartera-captaciones-corridas-masivas.md. *@
+<div class="pagina">
+    <div class="page-header">
+        <h3>@Titulo</h3>
+        <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Navegacion.NavigateTo($"{RutaBase}/nueva"))">Nueva corrida</SfButton>
+    </div>
+    <p class="texto-tenue">
+        @if (Clase == TextosDeCorridasDeAportes.Apertura)
+        {
+            <span>Abre una cuenta de aportes de la línea a cada asociado elegido —los que no tienen una viva, o los del plano—, con la cuota, la fecha del
+                primer descuento y el canal de pago de la corrida. Confirmada, la pantalla abre las cuentas por tandas.</span>
+        }
+        else
+        {
+            <span>Cambia la cuota de las cuentas de aportes de una línea —poner un valor, subir o bajar un porcentaje o volver a la cuota de la línea— o sólo su
+                canal de pago, desde un mes. La cuota ya generada del mes en curso no cambia; si el mes todavía no empieza, la corrida queda programada y se
+                aplica el primer día de ese mes. Se puede deshacer mientras ninguna cuenta haya cobrado con el valor nuevo.</span>
+        }
+    </p>
+
+    <div class="toolbar">
+        <label class="campo">Línea
+            <select class="e-input" @bind="_linea">
+                <option value="">Todas</option>
+                @foreach (var l in _lineas) { <option value="@l.CreditLinePublicId">@l.Code · @l.Name</option> }
+            </select>
+        </label>
+        <label class="campo">Estado
+            <select class="e-input" @bind="_estado">
+                <option value="">Todos</option>
+                @foreach (var e in TextosDeCorridasDeAportes.Estados) { <option value="@e.Nombre">@e.Texto</option> }
+            </select>
+        </label>
+        <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@(() => CargarAsync(1))">Consultar</SfButton>
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        <div class="tabla-desplazable">
+            <table class="data-grid">
+                <thead>
+                    <tr>
+                        <th>Número</th><th>Estado</th><th>Línea</th>
+                        @if (Clase == TextosDeCorridasDeAportes.Actualizacion) { <th>Acción</th><th>Rige desde</th> }
+                        <th class="numero">Incluidas</th><th class="numero">Aplicadas</th><th class="numero">Omitidas</th><th class="numero">Fallidas</th><th>Creada</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var f in _filas)
+                    {
+                        var fila = f;
+                        <tr>
+                            <td>@fila.Number</td>
+                            <td>@TextosDeCorridasDeAportes.Estado(fila.Status)</td>
+                            <td>@fila.CreditLineCode · @fila.CreditLineName</td>
+                            @if (Clase == TextosDeCorridasDeAportes.Actualizacion)
+                            {
+                                <td>@TextosDeCorridasDeAportes.Accion(fila.Action)</td>
+                                <td>@TextosDeCorridasDeAportes.Mes(fila.EffectiveFrom)</td>
+                            }
+                            <td class="numero">@fila.IncludedCount</td>
+                            <td class="numero">@fila.AppliedCount</td>
+                            <td class="numero">@fila.SkippedCount</td>
+                            <td class="numero">@fila.FailedCount</td>
+                            <td>@TextosDeCreditos.Instante(fila.CreatedAt)</td>
+                            <td><a href="@($"{RutaBase}/{fila.PublicId}")">Ver</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_filas.Count == 0) { <p class="texto-tenue">No hay corridas con ese filtro.</p> }
+        @if (_pagina > 1 || _filas.Count == TamanoDePagina)
+        {
+            <div class="toolbar">
+                <SfButton CssClass="e-flat e-small" Disabled="@(_pagina <= 1)" OnClick="@(() => CargarAsync(_pagina - 1))">Anterior</SfButton>
+                <span>Página @_pagina</span>
+                <SfButton CssClass="e-flat e-small" Disabled="@(_filas.Count < TamanoDePagina)" OnClick="@(() => CargarAsync(_pagina + 1))">Siguiente</SfButton>
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    private const int TamanoDePagina = 50;
+
+    private readonly EstadoDeCarga _carga = new();
+    private List<LineaDeAportesParaCorridaDto> _lineas = [];
+    private List<CorridaDeAportesEnListaDto> _filas = [];
+    private string? _linea, _estado;
+    private int _pagina = 1;
+    private int _clase;
+
+    /// <summary>La clase de corrida (1 = actualización de cuotas, 2 = apertura); la pone la página de la ruta, que exige su permiso.</summary>
+    [Parameter] public int Clase { get; set; } = TextosDeCorridasDeAportes.Actualizacion;
+    private string RutaBase => Clase == TextosDeCorridasDeAportes.Apertura ? "/cartera/apertura-de-aportes" : "/cartera/cuotas-de-aportes";
+    private string Titulo => Clase == TextosDeCorridasDeAportes.Apertura ? "Apertura masiva de aportes" : "Cuotas masivas de aportes";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Clase == _clase) return;
+        _clase = Clase;
+        _linea = null;
+        _estado = null;
+        using (_carga.Iniciar())
+        {
+            var o = await Corridas.OpcionesAsync(Clase);
+            _lineas = o.IsSuccess ? o.Value?.Lines ?? [] : [];
+        }
+        await CargarAsync(1);
+    }
+
+    private async Task CargarAsync(int pagina)
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Corridas.ListarAsync(Clase, Guid.TryParse(_linea, out var l) ? l : null, string.IsNullOrEmpty(_estado) ? null : _estado, pagina,
+            TamanoDePagina);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer las corridas."); return; }
+        _filas = r.Value ?? [];
+        _pagina = pagina;
+    }
+}

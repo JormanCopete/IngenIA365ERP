@@ -627,7 +627,8 @@ public static class ParametrosDeCartera
 
     /// <summary>
     /// 2026-11-24 (pedido del dueño): de dónde sale la cuota periódica de una cuenta de aportes. «DeLaLinea» (de fábrica): la de la versión de la línea,
-    /// como siempre. «DeLaCuenta»: quien abre la cuenta digita su cuota, periodicidad, fecha del primer pago y canal de pago, y quedan en la cuenta. (nuevo)
+    /// como siempre. «DeLaCuenta»: quien abre la cuenta digita su cuota (la pantalla propone la de la línea) y su canal de pago, y quedan en la cuenta.
+    /// 2026-12-01: la periodicidad es siempre la de la línea y la fecha del primer descuento se pide en los dos modos. (nuevo)
     /// </summary>
     public const string AportesOrigenDeLaCuota = "Aportes.OrigenDeLaCuota";
 
@@ -1523,9 +1524,10 @@ public static class ParametrosDeCartera
             + "«No», una sola cuenta de aportes viva por asociado.",
             true, K7, General),
         Eleccion(Modulo, AportesOrigenDeLaCuota,
-            "De dónde sale la cuota periódica de una cuenta de aportes: «DeLaLinea» toma la cuota, la periodicidad y el día de vencimiento de la línea, "
-            + "iguales para todas sus cuentas; «DeLaCuenta» los pide al abrir cada cuenta (cuota, periodicidad, fecha del primer pago y canal de pago: "
-            + "caja, nómina o pagaduría) y quedan en la cuenta. Cambiarlo no toca las cuentas ya abiertas.",
+            "De dónde sale la cuota periódica de una cuenta de aportes: «DeLaLinea» toma la cuota de la línea, igual para todas sus cuentas; "
+            + "«DeLaCuenta» la pide al abrir cada cuenta (propone la de la línea; 0 = no cobra) junto con el canal de pago (caja, nómina o pagaduría), "
+            + "y queda en la cuenta. En los dos modos la periodicidad es la de la línea y la fecha del primer descuento se pide al abrir: su día es el "
+            + "vencimiento de cada cuota. Cambiarlo no toca las cuentas ya abiertas.",
             [CuotaDeLaLinea, CuotaDeLaCuenta], CuotaDeLaLinea, K7, General),
         SiNo(Modulo, RiesgoDescuentoAportesDeterioro,
             "Los aportes del deudor descuentan de la base del deterioro individual y del valor expuesto del activo de la pérdida esperada cuando la norma "
