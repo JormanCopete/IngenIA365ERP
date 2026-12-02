@@ -58,7 +58,8 @@ public class DocumentsEndpoints : ICarterModule
         // grupo; las ventas usan tirilla o carta. Queda auditada (ReprintDocumentCommand) y lleva clave de operación.
         group.MapPost("/{id:guid}/reprint", async (Guid id, SalesEndpoints.EntregaRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
                 SalesEndpoints.ComoArchivoOJson(http, await sender.Send(new IngenIA365ERP.Application.Inventory.Sales.ReprintDocumentCommand(
-                    id, body.Format ?? IngenIA365ERP.Application.Inventory.Pos.CashRegisterPrintFormat.Ticket80, body.Reason)
+                    id, body.Format ?? IngenIA365ERP.Application.Inventory.Pos.CashRegisterPrintFormat.Ticket80, body.Reason,
+                    body.DianRepresentation == true, body.InlinePdf == true)
                 {
                     OperationKey = http.ClaveDeOperacion(),
                 }, ct)))

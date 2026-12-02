@@ -1,0 +1,260 @@
+@using IngenIA365ERP.Shared.Services.Adjuntos
+@using IngenIA365ERP.Shared.Services.FacturacionElectronica
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Ventas
+@inject VentasClient Ventas
+@inject IImpresionDeDocumentos Impresion
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@inject AdjuntosClient Adjuntos
+@inject IJSRuntime JS
+
+@* 2026-12-01 (pedido del dueño): la reimpresión del punto de venta. Con Documento es la última venta de la caja (Ctrl+Alt+R); sin él es la
+   ventana «Ventas para reimprimir» (Ctrl+Alt+H): por defecto las facturas del día de la caja hechas por el usuario de la sesión, con
+   tipo, número, cliente, fechas y «Sólo mías» para ampliar. Cada venta ofrece tres copias, todas con la marca «COPIA» y en la auditoría:
+   - Tirilla: la de siempre; si la DIAN aún no valida, sale sin código único y con la leyenda de pendiente, como salió la original.
+   - Carta: la misma carta de Ventas, pero se imprime en el acto (InlinePdf: el servidor la manda como archivo y no como enlace).
+   - DIAN: la representación gráfica guardada al validarse —la del proveedor o la del ERP, la que recibió el comprador—. Sólo se habilita
+     con la venta validada y su representación guardada (DianPrintable, que calcula el servidor con la misma regla que la reimpresión).
+   El motivo es opcional y vale para cualquier copia que se haga desde aquí. *@
+<div class="pos-reimpresion">
+    @if (Documento is null)
+    {
+        <div class="form-grid">
+            <label class="campo">Tipo
+                <select class="e-input" @bind="_tipo" @bind:after="BuscarDesdeElInicioAsync">
+                    <option value="@TipoFacturas">Facturas</option>
+                    <option value="@TipoTodas">Todas las ventas</option>
+                    <option value="@TipoNotas">Notas</option>
+                </select>
+            </label>
+            <label class="campo">Número
+                <input id="@IdDelPrimerCampo" class="e-input" type="number" min="1" @bind="_numero" @onkeydown="AlPulsarEnFiltroAsync" data-enter="propio"
+                       data-ayuda="Sólo el consecutivo, sin el prefijo." />
+            </label>
+            <label class="campo">Cliente
+                <input class="e-input" @bind="_cliente" @onkeydown="AlPulsarEnFiltroAsync" data-enter="propio" maxlength="100" data-ayuda="Documento o nombre." />
+            </label>
+            <label class="campo">Desde <input class="e-input" type="date" @bind="_desde" /></label>
+            <label class="campo">Hasta <input class="e-input" type="date" @bind="_hasta" /></label>
+            <label class="campo-check">
+                <input type="checkbox" @bind="_soloMias" @bind:after="BuscarDesdeElInicioAsync" /> Sólo mías
+            </label>
+        </div>
+        <div class="toolbar">
+            <SfButton CssClass="e-primary" IconCss="e-icons e-search" Disabled="@_carga.Activa" OnClick="@BuscarDesdeElInicioAsync">Buscar</SfButton>
+        </div>
+    }
+    <label class="campo campo-ancho">Motivo de la copia
+        <input id="@(Documento is null ? null : IdDelPrimerCampo)" class="e-input" @bind="_motivo" maxlength="250"
+               data-ayuda="Opcional. Queda en la auditoría con la copia." />
+    </label>
+
+    <IndicadorDeCarga Cargando="@(_carga.Activa || _impresion.Activa)" Texto="@(_impresion.Activa ? "Preparando la copia…" : "Cargando…")">
+        @if (Documento is { } unico && _sinConsulta)
+        {
+            @* Sin permiso para consultar ventas no se sabe su estado ante la DIAN: tirilla y carta, como antes; «Formato DIAN» no. *@
+            <p class="texto-secundario">Su rol no consulta las ventas: sin «Formato DIAN». La carta de una venta electrónica sale cuando la DIAN la valida.</p>
+            <div class="toolbar">
+                <SfButton CssClass="e-primary" Disabled="@_impresion.Activa" OnClick="@(() => ImprimirAsync(unico, "la última venta", Copia.Tirilla))">Tirilla (COPIA)</SfButton>
+                <SfButton CssClass="e-flat" Disabled="@_impresion.Activa" OnClick="@(() => ImprimirAsync(unico, "la última venta", Copia.Carta))">Carta</SfButton>
+            </div>
+        }
+        else if (_filas.Count == 0 && !_carga.Activa)
+        {
+            <p class="texto-secundario">@(Documento is null ? "No hay ventas con esos filtros." : "No se encontró la venta.")</p>
+        }
+        else
+        {
+            <table class="data-grid">
+                <thead>
+                    <tr><th>Venta</th><th>Fecha</th><th>Cliente</th><th class="numero">Total</th><th>Ante la DIAN</th><th></th></tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in _filas)
+                    {
+                        var estado = TextosDeFacturacionElectronica.EstadoPorNombre(d.ElectronicStatus);
+                        var carta = estado is not { } e || AccionesDelDocumentoElectronico.Entregable(e);
+                        <tr>
+                            <td>@d.Numero@(d.AnnulledByNote is { } nota ? $" (anulada con {nota})" : null)</td>
+                            <td>@(d.ConfirmedAt is { } hora ? hora.ToLocalTime().ToString("dd/MM HH:mm") : d.OperationDate.ToString("dd/MM/yyyy"))</td>
+                            <td>@d.CounterpartyName</td>
+                            <td class="numero">@d.Total.ToString("N0")</td>
+                            <td>@(estado is { } valor ? TextosDeFacturacionElectronica.Estado(valor) : "No electrónica")</td>
+                            <td class="acciones">
+                                <SfButton CssClass="e-flat" Disabled="@_impresion.Activa" OnClick="@(() => ImprimirAsync(d.DocumentPublicId, d.Numero, Copia.Tirilla))">Tirilla</SfButton>
+                                <SfButton CssClass="e-flat" Disabled="@(_impresion.Activa || !carta)" OnClick="@(() => ImprimirAsync(d.DocumentPublicId, d.Numero, Copia.Carta))"
+                                          title="@(carta ? "Copia en carta" : "La carta sale cuando la DIAN valide la venta")">Carta</SfButton>
+                                <SfButton CssClass="e-flat" Disabled="@(_impresion.Activa || !d.DianPrintable)" OnClick="@(() => ImprimirAsync(d.DocumentPublicId, d.Numero, Copia.Dian))"
+                                          title="@PorQueNoDian(d, estado)">Formato DIAN</SfButton>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (Documento is null && _total > TamanoDePagina)
+            {
+                <div class="toolbar">
+                    <SfButton CssClass="e-flat" Disabled="@(_carga.Activa || _pagina <= 1)" OnClick="@(() => IrAPaginaAsync(_pagina - 1))">Anterior</SfButton>
+                    <span>Página @_pagina de @Paginas</span>
+                    <SfButton CssClass="e-flat" Disabled="@(_carga.Activa || _pagina >= Paginas)" OnClick="@(() => IrAPaginaAsync(_pagina + 1))">Siguiente</SfButton>
+                </div>
+            }
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    /// <summary>Una sola venta (la última de la caja); sin ella, la lista con filtros.</summary>
+    [Parameter] public Guid? Documento { get; set; }
+
+    /// <summary>El día de la caja: la lista arranca en esa fecha.</summary>
+    [Parameter] public DateOnly? Fecha { get; set; }
+
+    /// <summary>El formato de tirilla de la caja (58 u 80).</summary>
+    [Parameter] public int FormatoTirilla { get; set; } = 80;
+
+    /// <summary>El id del primer campo, que el POS enfoca al abrir el diálogo.</summary>
+    [Parameter] public string IdDelPrimerCampo { get; set; } = "pos-dialogo";
+
+    /// <summary>Después de imprimir una copia (el POS cierra el diálogo de la última venta).</summary>
+    [Parameter] public EventCallback Impreso { get; set; }
+
+    private enum Copia { Tirilla, Carta, Dian }
+
+    private const int FormatoCarta = 216;
+    private const int TamanoDePagina = 20;
+    private const string TipoFacturas = "facturas", TipoTodas = "todas", TipoNotas = "notas";
+
+    /// <summary>
+    /// Qué clases trae cada tipo (<c>DocumentClass</c>): facturas = factura de venta, factura desde remisiones y documento equivalente POS;
+    /// todas = además el comprobante no electrónico; notas = crédito, débito, ajuste del documento equivalente y las de papel.
+    /// </summary>
+    internal static IReadOnlyList<int> ClasesDe(string tipo) => tipo switch
+    {
+        TipoTodas => [26, 27, 28, 29],
+        TipoNotas => [30, 31, 32, 33, 35],
+        _ => [26, 27, 28],
+    };
+
+    private readonly EstadoDeCarga _carga = new(), _impresion = new();
+    private List<ResumenDeVentaDto> _filas = [];
+    private string _tipo = TipoFacturas;
+    private int? _numero;
+    private string? _cliente, _motivo;
+    private DateOnly? _desde, _hasta;
+    private bool _soloMias = true;
+    private int _pagina = 1;
+    private long _total;
+    private Guid? _cargado;
+    private bool _sinConsulta;
+    private bool _iniciado;
+
+    private int Paginas => (int)Math.Max(1, (_total + TamanoDePagina - 1) / TamanoDePagina);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Documento is { } id)
+        {
+            if (_cargado == id) return;
+            _cargado = id;
+            await BuscarAsync();
+            return;
+        }
+        if (_iniciado) return;
+        _iniciado = true;
+        _desde = _hasta = Fecha ?? DateOnly.FromDateTime(DateTime.Today);
+        await BuscarAsync();
+    }
+
+    private async Task AlPulsarEnFiltroAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await BuscarDesdeElInicioAsync();
+    }
+
+    private Task BuscarDesdeElInicioAsync()
+    {
+        _pagina = 1;
+        return BuscarAsync();
+    }
+
+    private Task IrAPaginaAsync(int pagina)
+    {
+        _pagina = Math.Clamp(pagina, 1, Paginas);
+        return BuscarAsync();
+    }
+
+    private async Task BuscarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var filtro = Documento is { } id
+            ? new FiltroDeVentas { Document = id, PageSize = 1 }
+            : new FiltroDeVentas
+            {
+                Classes = ClasesDe(_tipo),
+                Number = _numero is > 0 ? _numero : null,
+                Customer = string.IsNullOrWhiteSpace(_cliente) ? null : _cliente.Trim(),
+                From = _desde,
+                To = _hasta,
+                Mine = _soloMias ? true : null,
+                Page = _pagina,
+                PageSize = TamanoDePagina,
+            };
+        var r = await Ventas.ListarDocumentosAsync(filtro);
+        _sinConsulta = Documento is not null && r.StatusCode == 403;
+        if (!r.IsSuccess || r.Value is null)
+        {
+            _filas = [];
+            _total = 0;
+            if (_sinConsulta) return;
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las ventas.");
+            return;
+        }
+        _filas = [.. r.Value.Items];
+        _total = r.Value.TotalCount;
+    }
+
+    private static string PorQueNoDian(ResumenDeVentaDto d, int? estado) =>
+        d.DianPrintable ? "La representación gráfica que validó la DIAN (la misma del correo al comprador)"
+        : estado is null ? "No es una venta electrónica"
+        : estado is TextosDeFacturacionElectronica.EstadoValidado or TextosDeFacturacionElectronica.EstadoValidadoConNotificaciones
+            ? "La representación gráfica todavía se está guardando: intente en un momento"
+        : "La DIAN aún no la valida";
+
+    private async Task ImprimirAsync(Guid documento, string numero, Copia copia)
+    {
+        using var impresion = _impresion.Iniciar();
+        var request = new EntregaRequest(
+            TextosDeVentas.NombreDeFormato(copia == Copia.Tirilla ? FormatoTirilla : FormatoCarta),
+            Reason: string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(),
+            DianRepresentation: copia == Copia.Dian ? true : null,
+            InlinePdf: copia == Copia.Carta ? true : null);
+        var r = await Ventas.ReimprimirAsync(documento, request, new ClaveDeOperacion());
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reimprimir."); return; }
+
+        if (r.Value.Ticket is { } tirilla)
+        {
+            if (!await Impresion.ImprimirAsync(HtmlDeTirilla.Documento(tirilla), numero))
+                await Notification.WarningAsync("No se pudo abrir la impresión en este equipo: elija «Carta» para tener el PDF.");
+        }
+        else if (r.Value.Archivo is { } archivo) await ImprimirPdfAsync(archivo);
+        else if (r.Value.Link is { Url: { } url }) await Adjuntos.DescargarAsync(url, $"{numero}.pdf");
+        await Impreso.InvokeAsync();
+    }
+
+    /// <summary>El PDF se imprime en el acto (descargas.imprimirPdf); si el navegador no deja, se entrega el archivo para imprimirlo desde el visor.</summary>
+    private async Task ImprimirPdfAsync(ArchivoDescargado archivo)
+    {
+        try
+        {
+            using var flujo = new MemoryStream(archivo.Contenido);
+            using var referencia = new DotNetStreamReference(flujo);
+            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
+        }
+        catch (JSException)
+        {
+            await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+        }
+    }
+}

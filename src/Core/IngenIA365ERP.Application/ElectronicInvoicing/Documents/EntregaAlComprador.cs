@@ -211,6 +211,16 @@ public sealed class EntregaAlComprador(
 
     private static bool EsZip(byte[] b) => b.Length > 3 && b[0] == (byte)'P' && b[1] == (byte)'K';
 
+    /// <summary>
+    /// 2026-12-01 (POS): la representación gráfica guardada de la versión vigente —la del correo al comprador—, o nula si todavía no está.
+    /// </summary>
+    public async Task<byte[]?> RepresentacionGuardadaAsync(ElectronicDocument documento, CancellationToken ct)
+    {
+        var adjunto = await db.ElectronicDocumentVersions.AsNoTracking().Where(v => v.ElectronicDocumentId == documento.Id)
+            .OrderByDescending(v => v.VersionNumber).Select(v => v.GraphicPdfAttachmentPublicId).FirstOrDefaultAsync(ct);
+        return await LeerAsync(adjunto, ct);
+    }
+
     private async Task<byte[]?> LeerAsync(Guid? adjunto, CancellationToken ct)
     {
         if (adjunto is not { } id) return null;
