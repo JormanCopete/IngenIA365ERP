@@ -196,15 +196,21 @@
                 }
             </div>
 
-            <PermissionGate Required="Lending.Guarantees.Read">
-                <GarantiasYPagare Solicitud="@s" />
-            </PermissionGate>
             @* 2026-11-18: el pagaré, la carta de instrucciones y la libranza para imprimir y firmar, desde las plantillas de la cooperativa.
-               2026-11-30 (pedido del dueño): se ve desde el borrador; antes de aprobar dice qué aplica y por qué todavía no se genera. *@
-            @if (s.Status is not (6 or 9))
-            {
-                <DocumentosParaFirmaDeSolicitud Solicitud="@s.PublicId" />
-            }
+               2026-11-30 (pedido del dueño): se ve desde el borrador; antes de aprobar dice qué aplica y por qué todavía no se genera.
+               2026-12-02 (pedido del dueño): los documentos para firma van dentro de «Pagaré», como la primera forma de tenerlo; aparte sólo para quien no
+               ve las garantías. La zona dice también lo que la línea exige para desembolsar y lo que falta. *@
+            <PermissionGate Required="Lending.Guarantees.Read">
+                <ChildContent>
+                    <GarantiasYPagare Solicitud="@s" Requisitos="@_requisitos" OnCambio="@CargarRequisitosAsync" />
+                </ChildContent>
+                <Fallback>
+                    @if (s.Status is not (6 or 9))
+                    {
+                        <DocumentosParaFirmaDeSolicitud Solicitud="@s.PublicId" />
+                    }
+                </Fallback>
+            </PermissionGate>
 
             @if (s.Checks.Count > 0)
             {
@@ -326,6 +332,7 @@
     private readonly EstadoDeCarga _carga = new(), _accion = new();
     private SolicitudDto? _s;
     private EnrutamientoDeSolicitudDto? _ruta;
+    private RequisitosParaDesembolsarDto? _requisitos;
     private List<AdjuntoDto> _sinAsociar = [];
     private readonly Dictionary<Guid, string?> _requisitoDe = [];
     private string? _error, _errorDialogo, _motivo, _central = "DATACREDITO";
@@ -344,7 +351,14 @@
         if (!r.IsSuccess) { _s = null; _error = r.ErrorMessage ?? "La solicitud no existe."; return; }
         _s = r.Value;
         _ruta = _s is { Status: >= 2 } ? (await Originacion.EnrutamientoAsync(Id)).Value : null;
+        await CargarRequisitosAsync();
         await CargarAdjuntosAsync();
+    }
+
+    /// <summary>2026-12-02: lo que la línea exige para desembolsar y lo que falta, mientras la solicitud no se haya desembolsado ni cerrado.</summary>
+    private async Task CargarRequisitosAsync()
+    {
+        _requisitos = _s is { Status: >= 1 and <= 5 } ? (await Originacion.RequisitosParaDesembolsarAsync(Id)).Value : null;
     }
 
     /// <summary>Lo que falta para avanzar la solicitud en su estado, dicho para quien la tiene abierta.</summary>
@@ -377,11 +391,25 @@
                     : "Está pendiente de decisión.");
                 break;
             case 5:
-                lista.Add(s.Approval is { Expired: true }
-                    ? "La aprobación venció: hay que decidirla de nuevo antes de desembolsar."
-                    : $"Registre y perfeccione las garantías y el pagaré, y desembolse{(s.Approval?.ExpiresAt is { } v ? $" antes del {v:dd/MM/yyyy}" : "")}.");
+                var plazo = s.Approval?.ExpiresAt is { } v ? $" antes del {v:dd/MM/yyyy}" : "";
+                if (s.Approval is { Expired: true })
+                    lista.Add("La aprobación venció: hay que decidirla de nuevo antes de desembolsar.");
+                else if (_requisitos is { Ready: false } req)
+                {
+                    // 2026-12-02: lo que falta, uno por uno, con las mismas reglas que el desembolso.
+                    lista.AddRange(req.Pending.Select(p => $"Falta para desembolsar: {p.Reason}."));
+                    lista.AddRange(req.Shortfalls.Select(f => $"Falta para desembolsar: {f}"));
+                    lista.Add($"Resuelto eso, desembolse{plazo}.");
+                }
+                else
+                    lista.Add(_requisitos is { Required.Count: > 0 }
+                        ? $"Las garantías y el pagaré que exige la línea están completos: desembolse{plazo}."
+                        : $"Desembolse{plazo}.");
                 break;
         }
+        // 2026-12-02 (pedido del dueño): desde el borrador se sabe qué exige la línea para desembolsar, no al final.
+        if (s.Status is >= 1 and <= 4 && _requisitos is { Required.Count: > 0 } exige)
+            lista.Add($"Para desembolsar, la línea exige: {string.Join("; ", exige.Required)}.");
         return lista;
     }
 

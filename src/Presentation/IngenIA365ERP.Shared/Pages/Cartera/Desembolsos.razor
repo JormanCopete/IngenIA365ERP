@@ -130,8 +130,12 @@
                     </p>
                     @if (!p.Collaterals.Perfected)
                     {
-                        <p class="aviso aviso-alerta">Garantías pendientes:</p>
-                        <ul>@foreach (var g in p.Collaterals.Pending) { <li>@TextosDeDesembolso.ClaseDeGarantia(g.Kind): @g.Reason</li> }</ul>
+                        @* 2026-12-02 (pedido del dueño): qué falta exactamente, uno por uno, y dónde se resuelve. *@
+                        <div class="aviso aviso-error">
+                            <p><strong>Falta para desembolsar:</strong></p>
+                            <ul>@foreach (var g in p.Collaterals.Pending) { <li>@TextosDeDesembolso.Pendiente(g.Reason)</li> }</ul>
+                            <p><a href="@($"/cartera/solicitudes/{_solicitud!.PublicId}")">Resolverlo en la solicitud</a></p>
+                        </div>
                     }
                     @if (p.Payoffs.Count > 0)
                     {
@@ -155,7 +159,10 @@
                     {
                         <p class="aviso aviso-error">Usted decidió este crédito: otra persona debe desembolsarlo.</p>
                     }
-                    @foreach (var b in p.Blocking) { <p class="aviso aviso-error">@TextosDeDesembolso.Bloqueo(b)</p> }
+                    @foreach (var b in p.Blocking.Where(b => b != TextosDeDesembolso.GarantiasPendientes || p.Collaterals.Perfected))
+                    {
+                        <p class="aviso aviso-error">@TextosDeDesembolso.Bloqueo(b)</p>
+                    }
                     @foreach (var w in p.Warnings) { <p class="aviso aviso-alerta">@w</p> }
                 </div>
                 <div class="info-card">

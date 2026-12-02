@@ -83,6 +83,13 @@ public static class TextosDeDesembolso
         _ => v ?? "—",
     };
 
+    /// <summary>2026-12-02: el código de las garantías o el pagaré sin perfeccionar; su detalle va en la lista de lo que falta.</summary>
+    public const string GarantiasPendientes = "Lending.Disbursement.GuaranteesPending";
+
+    /// <summary>2026-12-02: un pendiente de garantía como frase («El pagaré No. … está creado y sin firmar: …»).</summary>
+    public static string Pendiente(string motivo) =>
+        string.IsNullOrWhiteSpace(motivo) ? "—" : char.ToUpperInvariant(motivo[0]) + motivo[1..] + (motivo.EndsWith('.') ? "" : ".");
+
     /// <summary>Qué significa cada código que impide desembolsar, en palabras de quien opera.</summary>
     public static string Bloqueo(string codigo) => codigo switch
     {
