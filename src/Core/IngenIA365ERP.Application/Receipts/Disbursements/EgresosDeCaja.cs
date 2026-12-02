@@ -192,7 +192,8 @@ public sealed record RegisterCashDisbursementCommand(
     Guid? ReceivedByPersonPublicId = null,
     IReadOnlyList<Guid>? SignerPersonPublicIds = null,
     Guid? SignatureAttachmentPublicId = null,
-    string? Reason = null) : IRequest<Result<CashDisbursementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
+    string? Reason = null,
+    string? CrossDocument = null) : IRequest<Result<CashDisbursementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
 {
     public Guid OperationKey { get; init; }
 
@@ -215,6 +216,7 @@ public sealed class RegisterCashDisbursementCommandValidator : AbstractValidator
         RuleFor(x => x.MiscConceptPublicId).NotEmpty().When(x => x.Kind == CashDisbursementKind.MiscExpense).WithMessage("Indique el concepto del egreso.");
         RuleFor(x => x.Reason).NotEmpty().When(x => x.Kind == CashDisbursementKind.MiscExpense).WithMessage("El egreso vario lleva su motivo.");
         RuleFor(x => x.Reason).MaximumLength(500);
+        RuleFor(x => x.CrossDocument).MaximumLength(60);
     }
 }
 
@@ -251,7 +253,24 @@ public sealed class RegisterCashDisbursementCommandHandler(
         var sellados = ValoresSelladosDeLaSesion.De(sesion);
         var hoy = reloj.HoyLocal;
 
-        var beneficiario = await db.People.AsNoTracking().Where(p => p.PublicId == request.BeneficiaryPersonPublicId).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+        // 2026-12-01 (pedido del dueño): el egreso vario cumple las reglas de su concepto como el ingreso en la caja: el tercero según su modo (fijo, de la lista o el
+        // titular) y el documento cruce (el del período si el concepto lo lleva; obligatorio si lo exige). El cruce se guarda en ProductNumber (el egreso vario no
+        // tiene producto) y viaja como cruce de la línea del concepto.
+        var beneficiarioPedido = request.BeneficiaryPersonPublicId;
+        string? cruceDelEgreso = null;
+        if (request.Kind == CashDisbursementKind.MiscExpense
+            && await db.MiscConcepts.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == request.MiscConceptPublicId, ct) is { } delEgreso)
+        {
+            var tercero = await TercerosDeConceptos.BeneficiarioAsync(db, delEgreso, request.BeneficiaryPersonPublicId, request.BeneficiaryPersonPublicId, ct);
+            if (tercero.IsFailure) return Result.Failure<CashDisbursementDto>(tercero.Error);
+            beneficiarioPedido = tercero.Value;
+            cruceDelEgreso = delEgreso.CrossDocumentMode == MiscConceptCrossDocumentMode.ByPeriod && string.IsNullOrWhiteSpace(request.CrossDocument)
+                ? delEgreso.CruceDelPeriodo(hoy) : request.CrossDocument?.Trim();
+            if (delEgreso.RequiresCrossDocument && string.IsNullOrWhiteSpace(cruceDelEgreso))
+                return Result.Failure<CashDisbursementDto>(ErroresDeRecaudo.CruceRequerido(delEgreso.Code));
+        }
+
+        var beneficiario = await db.People.AsNoTracking().Where(p => p.PublicId == beneficiarioPedido).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
         if (beneficiario is null) return Result.Failure<CashDisbursementDto>(ErroresDeRecaudo.NoEncontrado("El beneficiario"));
         int? recibe = null;
         if (request.ReceivedByPersonPublicId is { } r && r != request.BeneficiaryPersonPublicId)
@@ -352,7 +371,7 @@ public sealed class RegisterCashDisbursementCommandHandler(
             SignersJson = firmantes.Count > 0 ? EgresosDeCaja.Firmantes(firmantes) : null, SignatureAttachmentPublicId = request.SignatureAttachmentPublicId,
             IdempotencyKey = string.Empty, OperationKey = clave, OperationDate = hoy, RegisteredAt = reloj.UtcNow, Reason = request.Reason,
             VerificationCode = CloseCollectionPointDayCommandHandler.CodigoDeVerificacion(), MiscConceptId = concepto, PayerCreditBalanceId = saldoDePagador?.Id,
-            ApprovalRequestPublicId = aprobacionVaria,
+            ApprovalRequestPublicId = aprobacionVaria, ProductNumber = request.Kind == CashDisbursementKind.MiscExpense ? cruceDelEgreso : null,
         };
 
         // 7. La autorización del módulo.
@@ -372,8 +391,12 @@ public sealed class RegisterCashDisbursementCommandHandler(
                     // Sobre la atribución, Captaciones deja la solicitud de aprobación: la caja la pide presente y repite con X-Approval-Request.
                     if (retiro.Code == CodigosDelContratoDeCuentas.PendienteDeAprobacion
                         && EgresosDeCaja.AprobacionDelModulo(retiro.Data) is { } pedida)
+                    {
+                        // 2026-12-01: con la huella de lo que se aprueba; sin ella, la aprobación presente se rechazaba siempre (huella vacía).
+                        var huella = await db.ApprovalRequests.AsNoTracking().Where(a => a.PublicId == pedida).Select(a => a.ContentSha256).FirstOrDefaultAsync(ct);
                         return Result.Failure<CashDisbursementDto>(ErroresDeRecaudo.PresenciaRequerida(pedida, ApprovalSubjects.AccountWithdrawal, valor,
-                            "Lending.Accounts.Withdraw"));
+                            "Lending.Accounts.Withdraw", string.IsNullOrEmpty(huella) ? null : huella));
+                    }
                     return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.RechazadoPorElModulo(retiro.Code, retiro.Message));
                 }
                 var v = retiro.Value;

@@ -74,9 +74,10 @@ public sealed class AnulacionesClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<ReversoDeModuloDto>> ConfirmarCausaAsync(Guid reverso, CausaDelReversoRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<ReversoDeModuloDto>(HttpMethod.Post, $"{Base}/module-reversals/{reverso}/confirm-cause", r, clave, ct);
 
-    public Task<ResultadoDeInventario<IReadOnlyList<SaldoAFavorDto>>> SaldosAsync(int? estado = null, CancellationToken ct = default) =>
-        Enviar<IReadOnlyList<SaldoAFavorDto>>(HttpMethod.Get, EnvioDeVentas.ConQuery($"{Base}/payer-credit-balances", EnvioDeVentas.Query(("state", EnvioDeVentas.Texto(estado)))),
-            null, null, ct);
+    /// <remarks>2026-12-01: por persona y sin los anticipos de concepto (<paramref name="anticipos"/> falso).</remarks>
+    public Task<ResultadoDeInventario<IReadOnlyList<SaldoAFavorDto>>> SaldosAsync(int? estado = null, Guid? persona = null, bool anticipos = true, CancellationToken ct = default) =>
+        Enviar<IReadOnlyList<SaldoAFavorDto>>(HttpMethod.Get, EnvioDeVentas.ConQuery($"{Base}/payer-credit-balances", EnvioDeVentas.Query(("state", EnvioDeVentas.Texto(estado)),
+            ("person", EnvioDeVentas.Texto(persona)), ("advances", anticipos ? null : "false"))), null, null, ct);
 
     public Task<ResultadoDeInventario<SaldoAFavorDto>> DevolverPorOrdenAsync(Guid saldo, DevolucionPorOrdenRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<SaldoAFavorDto>(HttpMethod.Post, $"{Base}/payer-credit-balances/{saldo}/refund-by-order", r, clave, ct);

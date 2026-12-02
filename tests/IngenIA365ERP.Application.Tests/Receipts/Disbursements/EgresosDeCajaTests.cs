@@ -183,4 +183,80 @@ public sealed class EgresosDeCajaTests
         r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoListaVinculante);
         await _p.K.Cuentas.DidNotReceive().RetirarAsync(Arg.Any<SolicitudDeRetiro>(), Arg.Any<CancellationToken>());
     }
+
+    // ----------------------------------------------------------------------- 2026-12-01: revisión de Recaudo --
+
+    [Fact]
+    public async Task El_egreso_vario_va_a_nombre_del_tercero_fijo_del_concepto_con_su_cruce_del_periodo()
+    {
+        await _p.K.AbrirAsync();
+        _p.K.C.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaEgresosVarios, "true");
+        var solidaria = new Domain.Entities.Core.Person { BusinessName = "Solidaria S.A.", TaxId = "860524654" };
+        _p.K.C.E.Db.People.Add(solidaria);
+        await _p.K.C.E.Db.SaveChangesAsync();
+        var concepto = new MiscConcept
+        {
+            Code = "DEVSOL", Name = "Devolución Solidaria", Direction = MiscConceptDirection.Expense, ThirdPartyMode = MiscConceptThirdPartyMode.FixedThirdParty,
+            DefaultThirdPartyPersonId = solidaria.Id, CrossDocumentMode = MiscConceptCrossDocumentMode.ByPeriod, RequiresCrossDocument = true,
+        };
+        _p.K.C.E.Db.MiscConcepts.Add(concepto);
+        await _p.K.C.E.Db.SaveChangesAsync();
+
+        var r = await RegistrarAsync(new RegisterCashDisbursementCommand(_p.K.Sesion.PublicId, CashDisbursementKind.MiscExpense, _p.K.Asociado.PublicId, 20_000m,
+            MiscConceptPublicId: concepto.PublicId, Reason: "Devolución") { OperationKey = Guid.NewGuid() });
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.BeneficiaryPersonPublicId.Should().Be(solidaria.PublicId, "el tercero fijo se fuerza");
+        r.Value.ProductNumber.Should().Be($"DEVSOL-{EscenarioDeRecaudo.Hoy:yyyyMM}");
+    }
+
+    [Fact]
+    public async Task El_egreso_vario_con_cruce_obligatorio_no_sale_sin_el()
+    {
+        await _p.K.AbrirAsync();
+        _p.K.C.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaEgresosVarios, "true");
+        var concepto = new MiscConcept
+        {
+            Code = "REEMB", Name = "Reembolso", Direction = MiscConceptDirection.Expense, CrossDocumentMode = MiscConceptCrossDocumentMode.Required, RequiresCrossDocument = true,
+        };
+        _p.K.C.E.Db.MiscConcepts.Add(concepto);
+        await _p.K.C.E.Db.SaveChangesAsync();
+        RegisterCashDisbursementCommand Vario(string? cruce) => new(_p.K.Sesion.PublicId, CashDisbursementKind.MiscExpense, _p.K.Asociado.PublicId, 10_000m,
+            MiscConceptPublicId: concepto.PublicId, Reason: "Reembolso", CrossDocument: cruce) { OperationKey = Guid.NewGuid() };
+
+        (await RegistrarAsync(Vario(null))).Error.Code.Should().Be(ErroresDeRecaudo.CruceRequerido("REEMB").Code);
+        var r = await RegistrarAsync(Vario("FAC-77"));
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.ProductNumber.Should().Be("FAC-77");
+    }
+
+    [Fact]
+    public async Task La_aprobacion_que_pide_Captaciones_viaja_con_su_huella()
+    {
+        await _p.K.AbrirAsync();
+        var solicitud = Guid.NewGuid();
+        _p.AprobacionDeCaptaciones = solicitud;
+        _p.K.C.E.Db.ApprovalRequests.Add(new Domain.Entities.Approvals.ApprovalRequest { PublicId = solicitud, Subject = ApprovalSubjects.AccountWithdrawal, ContentSha256 = "abc123" });
+        await _p.K.C.E.Db.SaveChangesAsync();
+
+        var pedida = await RegistrarAsync(_p.Retiro(200_000m));
+
+        pedida.Error.Code.Should().Be(ErroresDeRecaudo.CodigoPresenciaRequerida);
+        ((ErrorConDatos)pedida.Error).Data.ToString().Should().Contain("abc123", "sin la huella, la aprobación presente se rechazaba siempre");
+    }
+
+    [Fact]
+    public async Task La_lista_de_saldos_a_favor_deja_fuera_los_anticipos_cuando_se_pide()
+    {
+        SaldosAFavor.Reconocer(_p.K.C.E.Db, _p.K.Asociado.Id, PayerCreditBalanceOrigin.VoidAfterSessionClose, Guid.NewGuid(), "AN-1", _p.K.C.E.OficinaA.Id,
+            80_000m, EscenarioDeRecaudo.Hoy, null, DateTime.UtcNow);
+        SaldosAFavor.Reconocer(_p.K.C.E.Db, _p.K.Asociado.Id, PayerCreditBalanceOrigin.MigratedAdvance, Guid.NewGuid(), "ANT-1", _p.K.C.E.OficinaA.Id,
+            30_000m, EscenarioDeRecaudo.Hoy, null, DateTime.UtcNow);
+        await _p.K.C.E.Db.SaveChangesAsync();
+        var consulta = new ListPayerCreditBalancesQueryHandler(_p.K.C.E.Db, _p.K.C.E.Alcance, _p.K.C.E.Reloj);
+
+        (await consulta.Handle(new ListPayerCreditBalancesQuery(PayerCreditBalanceState.Open), default)).Value.Should().HaveCount(2);
+        var sin = await consulta.Handle(new ListPayerCreditBalancesQuery(PayerCreditBalanceState.Open, _p.K.Asociado.PublicId, IncludeAdvances: false), default);
+        sin.Value.Should().ContainSingle().Which.OriginDocumentNumber.Should().Be("AN-1");
+    }
 }
