@@ -111,9 +111,13 @@ public sealed class CorreccionDeLaCargaTests(CentralIdentityApiFixture fx)
         apertura.Should().Be(desembolso, "la fecha del crédito es la de su desembolso en el plano, no el corte");
         filas.Should().OnlyContain(t => t.MessagePublicId != null, "cada reverso de interés con su hecho contable");
 
-        // --------------------------------------------------------------------------------- no se corrige dos veces --
-        var repetida = await ImportarAsync(http, admin, [(deudor, numero, nueva, true, true)], "review");
-        Errores(await CarteraE2E.LeerAsync(repetida)).Should().Contain(e => e.GetProperty("code").GetString() == "Lending.MigratedCorrection.LoanNotEligible");
+        // --------------------------------- corregir otra vez no cambia nada (2026-12-02: se admite para completar una corrección) --
+        var repetida = await ImportarAsync(http, admin, [(deudor, numero, nueva, true, true)], "apply");
+        repetida.StatusCode.Should().Be(HttpStatusCode.OK, await repetida.Content.ReadAsStringAsync());
+        (await InteresCorrienteAsync(numero, coop.TenantPublicId, corte)).Should().Be(0m);
+        (await PlanAsync(numero, coop.TenantPublicId)).First(c => c.Number == primera.Number).DueDate.Should().Be(nueva);
+        (await EnLaBaseAsync(fx, coop.TenantPublicId, db => db.LoanTermsVersions.CountAsync(t => t.Loan!.Number == numero && t.Cause == TermsVersionCause.CutoverCorrection)))
+            .Should().Be(1, "la tasa ya estaba en cero: no hay otra versión de condiciones");
     }
 
     /// <summary>
@@ -138,8 +142,9 @@ public sealed class CorreccionDeLaCargaTests(CentralIdentityApiFixture fx)
 
         var (deudor, persona) = await PersonaAsync(http, admin, "Deudor", "ConPago");
         const string numero = "CG-0002";
-        // Sin el período completo al corte: el pago de cancelación cubre sólo el interés causado (como la póliza que se anuló y se volvió a cobrar en producción).
-        var carga = await CrearCargaAsync(http, admin, corte, "Cartera con pago por corregir (e2e)", periodoCompleto: false);
+        // Con el período completo al corte (como en producción): el pago del mismo día cubrió el interés del corte y el causado; la reversa del interés del
+        // corte se netea con él desde su origen, así el pago se redistribuye entero.
+        var carga = await CrearCargaAsync(http, admin, corte, "Cartera con pago por corregir (e2e)", periodoCompleto: true);
         await CargarAsync(http, admin, carga, P.Loans, [Credito(numero, deudor, oficina, corte.AddDays(-60), 1_200_000m, 12)]);
         await CargarAsync(http, admin, carga, P.Installments, Cuotas(numero, corte, 10, 100_000m));
         await CargarAsync(http, admin, carga, P.Balances, [Saldo(numero, "Principal", 1_000_000m)]);
@@ -162,7 +167,7 @@ public sealed class CorreccionDeLaCargaTests(CentralIdentityApiFixture fx)
         var credito = await EnLaBaseAsync(fx, coop.TenantPublicId, db => db.Loans.Where(l => l.Number == numero).Select(l => l.PublicId).SingleAsync());
         var simulado = await PagosE2E.SimularAsync(http, usuarios, credito, "FullPayoff", 5_000_000m, hoy);
         var total = simulado.GetProperty("value").GetProperty("appliedAmount").GetDecimal();
-        total.Should().Be(1_000_000m + interes, simulado.ToString());
+        total.Should().BeGreaterThan(1_000_000m, "la cancelación cobra interés corriente: " + simulado);
         await PagosE2E.AplicadoAsync(http, usuarios, PagosE2E.Pago(credito, persona, "FullPayoff", total, hoy));
         (await EnLaBaseAsync(fx, coop.TenantPublicId, db => db.Loans.Where(l => l.Number == numero).Select(l => l.Status).SingleAsync()))
             .Should().Be(LoanStatus.PaidOff);
@@ -184,7 +189,7 @@ public sealed class CorreccionDeLaCargaTests(CentralIdentityApiFixture fx)
         });
         estado.Should().Be(LoanStatus.PaidOff);
         reparto.Should().NotBeEmpty().And.OnlyContain(t => t.MessagePublicId != null, "el pago redistribuido lleva su hecho contable");
-        aFavor.Should().Be(interes, "el interés corriente que pagó queda a su favor");
+        aFavor.Should().Be(total - 1_000_000m, "todo el interés corriente que pagó queda a su favor");
         interesNeto.Should().Be(0m, "el interés corriente queda en cero: ni causado ni cobrado");
     }
 

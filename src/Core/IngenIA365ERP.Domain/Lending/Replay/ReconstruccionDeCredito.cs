@@ -640,8 +640,14 @@ public static class ReconstruccionDeCredito
             .ToList();
 
         // 2026-11-24 (feature 025, fase 3): los ajustes del corte conocidos en R hasta D, en orden; se aplican el día de su fecha, después de las operaciones.
+        // 2026-12-02 (COOFLOPAL, corrección de la carga): los de un mismo día y cuota se netean y van con el R del primero. La reversa de un ajuste (fila
+        // negativa, firmada después) lo anula desde su origen: si no, un pago del mismo día registrado entre los dos cubría el ajuste y, al reversarlo,
+        // el interés quedaba negativo.
         private readonly Queue<AjusteDelCorte> _ajustes = new(entrada.AjustesDelCorte
             .Where(a => a.RegistradoEn <= entrada.InformacionHasta && a.Monto != 0m && a.Fecha <= fecha)
+            .GroupBy(a => (a.Fecha, a.Cuota))
+            .Select(g => new AjusteDelCorte(g.Key.Fecha, g.Key.Cuota, g.Sum(a => a.Monto), g.Min(a => a.RegistradoEn)))
+            .Where(a => a.Monto != 0m)
             .OrderBy(a => a.Fecha).ThenBy(a => a.Cuota));
 
         public EstadoDelCredito Ejecutar()
