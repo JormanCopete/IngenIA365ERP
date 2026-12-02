@@ -35,7 +35,8 @@ public sealed record EgresoDeCajaDto(Guid PublicId, string Number, int Kind, Gui
     bool GmfByOrigin, DateOnly OperationDate, DateTime RegisteredAt, int Status, string VerificationCode, string? Reason, string? VoidingNumber);
 
 public sealed record EgresoRequest(Guid SessionPublicId, int Kind, Guid BeneficiaryPersonPublicId, decimal Amount, Guid? ProductPublicId, Guid? PayerCreditBalancePublicId,
-    Guid? MiscConceptPublicId, Guid? ReceivedByPersonPublicId, IReadOnlyList<Guid>? SignerPersonPublicIds, Guid? SignatureAttachmentPublicId, string? Reason);
+    Guid? MiscConceptPublicId, Guid? ReceivedByPersonPublicId, IReadOnlyList<Guid>? SignerPersonPublicIds, Guid? SignatureAttachmentPublicId, string? Reason,
+    string? CrossDocument = null);
 
 public sealed record AnularEgresoRequest(Guid SessionPublicId, string Reason);
 

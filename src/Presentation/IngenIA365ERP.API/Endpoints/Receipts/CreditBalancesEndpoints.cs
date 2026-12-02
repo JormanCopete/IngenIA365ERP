@@ -17,8 +17,8 @@ public class CreditBalancesEndpoints : ICarterModule
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var g = ReceiptsGroup.Grupo(app, "/payer-credit-balances", "Recaudo Saldos a favor");
-        g.MapGet("/", async (PayerCreditBalanceState? state, Guid? person, ISender s, CancellationToken ct) =>
-                await s.Send(new ListPayerCreditBalancesQuery(state, person), ct))
+        g.MapGet("/", async (PayerCreditBalanceState? state, Guid? person, bool? advances, ISender s, CancellationToken ct) =>
+                await s.Send(new ListPayerCreditBalancesQuery(state, person, advances ?? true), ct))
             .WithName("Receipts_PayerCreditBalances_List").RequirePermission(new AlgunPermiso(Ver, Resolver));
         g.MapPost("/{id:guid}/refund-by-order", async (Guid id, DevolucionRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new RefundPayerCreditBalanceByOrderCommand(id, body.Amount, body.PersonBankAccountPublicId, body.Form ?? "Transfer")

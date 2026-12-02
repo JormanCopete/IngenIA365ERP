@@ -1,67 +1,128 @@
 @page "/recaudo/saldos-a-favor"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Recaudo
+@using IngenIA365ERP.Shared.Services.Core
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Recaudo
 @inject AnulacionesClient AnulacionesApi
+@inject CajaClient Caja
+@inject ConfiguracionDeRecaudoClient Configuracion
+@inject CuentasBancariasDePersonaClient CuentasBancarias
 @inject INotificationService Notification
 
 <PageTitle>Saldos a favor - IngenIA365ERP</PageTitle>
 
-@* Feature 015, US5 (T0181; FR-053, FR-054): los saldos a favor de los pagadores con su antigüedad —se devuelven por orden de pago a Tesorería o se aplican con un
-   recibo nuevo— y la devolución del saldo a favor de Cartera por el recaudador. La orden se cierra cuando Tesorería la informa girada; rechazada, el saldo se reabre. *@
+@* Feature 015, US5 (T0181; FR-053, FR-054): los saldos a favor de los pagadores con su antigüedad y la devolución del saldo a favor de Cartera por el recaudador. Se
+   devuelven por orden de pago a Tesorería (aquí) o en efectivo desde la caja (Egresos de caja, «Saldo a favor de un pagador»). La orden se cierra cuando Tesorería
+   la informa girada; rechazada, el saldo se reabre.
+   2026-12-01 (revisión del módulo, pedido del dueño): la devolución pide valor, forma (transferencia o cheque) y la cuenta del beneficiario (sin cuenta, Tesorería
+   la deja pendiente de destino); la de Cartera se arma con buscadores, no con identificadores; se filtra por persona y los anticipos de concepto (que se cruzan en
+   la caja) quedan fuera salvo que se pidan. *@
 <PermissionGate Required="Receipts.CreditBalances.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Saldos a favor</h3>
         <div class="toolbar">
-            <select class="e-input" @bind="_estado">
+            <select class="e-input" @bind="_estado" @bind:after="CargarAsync">
                 <option value="1">Abiertos</option>
                 <option value="2">Resueltos</option>
                 <option value="0">Todos</option>
             </select>
+            <label class="campo"><input type="checkbox" @bind="_conAnticipos" @bind:after="CargarAsync" /> Incluir anticipos de concepto</label>
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
         </div>
     </div>
+    <div class="campo">Persona (opcional)
+        <PersonSearchPicker Selected="_persona" SelectedChanged="@(async p => { _persona = p; await CargarAsync(); })" Compacto="true" ShowHelpText="false" />
+    </div>
 
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando saldos…">
-        <table class="data-grid">
-            <thead><tr><th>Pagador</th><th>Documento</th><th>Origen</th><th>Valor</th><th>Saldo</th><th>Antigüedad</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var s in _saldos)
-                {
-                    var anticipo = s.Origin is 8 or 9;
-                    <tr class="@(s.AgeDays > 30 && s.Status == 1 && !anticipo ? "fila-alerta" : "")">
-                        <td>@s.PersonName<br /><small>@s.PersonTaxId</small></td><td>@s.OriginDocumentNumber</td><td>@Origen(s.Origin)</td>
-                        <td>@s.Amount.ToString("N2")</td><td>@s.Balance.ToString("N2")</td><td>@s.AgeDays días</td><td>@(s.Status == 1 ? "Abierto" : "Resuelto")</td>
-                        <td>
-                            @if (anticipo)
-                            {
-                                <span class="texto-tenue">Se cruza en la caja con su medio</span>
-                            }
-                            else if (s.Status == 1 && s.Balance > 0)
-                            {
-                                <PermissionGate Required="Receipts.CreditBalances.Resolve">
-                                    <SfButton CssClass="e-flat" OnClick="@(() => DevolverAsync(s))">Devolver por orden de pago</SfButton>
-                                </PermissionGate>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        @if (_saldos.Count == 0)
+        {
+            <p class="texto-tenue">No hay saldos a favor con estos filtros.</p>
+        }
+        else
+        {
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Pagador</th><th>Documento</th><th>Origen</th><th class="numero">Valor</th><th class="numero">Saldo</th><th>Antigüedad</th><th>Estado</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in _saldos)
+                        {
+                            var anticipo = s.Origin is 8 or 9;
+                            <tr class="@(s.AgeDays > 30 && s.Status == 1 && !anticipo ? "fila-alerta" : "")">
+                                <td>@s.PersonName<br /><small>@s.PersonTaxId</small></td><td>@s.OriginDocumentNumber</td><td>@Origen(s.Origin)</td>
+                                <td class="numero">@s.Amount.ToString("N2")</td><td class="numero">@s.Balance.ToString("N2")</td><td>@s.AgeDays días</td><td>@Estado(s)</td>
+                                <td>
+                                    @if (anticipo)
+                                    {
+                                        <span class="texto-tenue">Se cruza en la caja con su medio</span>
+                                    }
+                                    else if (s.Status == 1 && s.Balance > 0)
+                                    {
+                                        <PermissionGate Required="Receipts.CreditBalances.Resolve">
+                                            <SfButton CssClass="e-flat" OnClick="@(() => AbrirDevolucionAsync(s))">Devolver por orden de pago</SfButton>
+                                        </PermissionGate>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_saldos.Count >= 1000)
+            {
+                <p class="texto-tenue">Se muestran los 1.000 más recientes: filtre por persona para ver otros.</p>
+            }
+        }
     </IndicadorDeCarga>
+
+    @if (_devolver is { } d)
+    {
+        <section class="info-card">
+            <h4>Devolver a @d.PersonName el saldo de @d.OriginDocumentNumber (disponible @d.Balance.ToString("N2"))</h4>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Enviando la orden a Tesorería…">
+                <div class="form-grid">
+                    <label class="campo">Valor *
+                        <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N2" Min="0" Max="@d.Balance" />
+                    </label>
+                    <FormaYCuentaDeDevolucion Forma="@_forma" FormaChanged="@(f => _forma = f)" Cuenta="@_cuentaDestino" CuentaChanged="@(c => _cuentaDestino = c)" Cuentas="@_cuentasDestino" />
+                </div>
+                <div class="toolbar">
+                    <SfButton CssClass="e-flat" OnClick="@(() => _devolver = null)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _valor <= 0 || _valor > d.Balance)" OnClick="@DevolverAsync">Enviar la orden</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </section>
+    }
 
     <PermissionGate Required="Receipts.CreditBalances.Resolve">
         <section class="info-card">
             <h4>Devolver un saldo a favor de Cartera</h4>
+            <p class="texto-apoyo">El saldo a favor que quedó en un crédito (un pago de más, una cancelación). En efectivo se entrega desde la caja: Egresos de caja, «Saldo a favor de un crédito».</p>
             <IndicadorDeCarga Cargando="@_cartera.Activa" Texto="Pidiendo la devolución…">
                 <div class="form-grid">
-                    <label class="campo">Obligación (identificador) * <input class="e-input" @bind="_obligacion" /></label>
-                    <label class="campo">Beneficiario (identificador) * <input class="e-input" @bind="_beneficiario" /></label>
-                    <label class="campo">Oficina (identificador) * <input class="e-input" @bind="_oficina" /></label>
-                    <label class="campo">Valor * <input type="number" class="e-input" @bind="_valor" /></label>
+                    <div class="campo">Deudor *
+                        <PersonSearchPicker Selected="_deudor" SelectedChanged="@DeudorElegidoAsync" Compacto="true" ShowHelpText="false" />
+                    </div>
+                    <label class="campo">Crédito con saldo a favor *
+                        <select class="e-input" @bind="_obligacion" @bind:after="ObligacionElegida">
+                            <option value="">— Elija —</option>
+                            @foreach (var o in _creditos) { <option value="@o.ObligationPublicId">@o.Number · @o.CreditLineName · @o.CreditBalance.ToString("N2")</option> }
+                        </select>
+                    </label>
+                    <label class="campo">Oficina *
+                        <select class="e-input" @bind="_oficina">
+                            <option value="">— Elija —</option>
+                            @foreach (var o in _oficinas) { <option value="@o.PublicId">@o.Name</option> }
+                        </select>
+                    </label>
+                    <label class="campo">Valor *
+                        <SfNumericTextBox TValue="decimal" @bind-Value="_valorCartera" Format="N2" Min="0" />
+                    </label>
+                    <FormaYCuentaDeDevolucion Forma="@_formaCartera" FormaChanged="@(f => _formaCartera = f)" Cuenta="@_cuentaCartera" CuentaChanged="@(c => _cuentaCartera = c)" Cuentas="@_cuentasDelDeudor" />
                 </div>
-                <div class="toolbar"><SfButton CssClass="e-primary" Disabled="@_cartera.Activa" OnClick="@DevolverDeCarteraAsync">Devolver por orden de pago</SfButton></div>
+                <div class="toolbar"><SfButton CssClass="e-primary" Disabled="@(_cartera.Activa || !ListoCartera)" OnClick="@DevolverDeCarteraAsync">Devolver por orden de pago</SfButton></div>
             </IndicadorDeCarga>
         </section>
     </PermissionGate>
@@ -69,19 +130,42 @@
 </PermissionGate>
 
 @code {
-    private readonly EstadoDeCarga _carga = new(), _cartera = new();
+    private readonly EstadoDeCarga _carga = new(), _cartera = new(), _guardado = new();
     private IReadOnlyList<SaldoAFavorDto> _saldos = [];
     private int _estado = 1;
-    private string _obligacion = "", _beneficiario = "", _oficina = "";
-    private decimal _valor;
-    private ClaveDeOperacion _claveCartera = new();
+    private bool _conAnticipos;
+    private PersonSearchPicker.PersonSearchItem? _persona;
 
-    protected override async Task OnInitializedAsync() => await CargarAsync();
+    // La devolución de un saldo del pagador.
+    private SaldoAFavorDto? _devolver;
+    private decimal _valor;
+    private string _forma = "Transfer";
+    private Guid? _cuentaDestino;
+    private IReadOnlyList<CuentaBancariaDePersonaDto> _cuentasDestino = [];
+
+    // La devolución de un saldo de Cartera.
+    private PersonSearchPicker.PersonSearchItem? _deudor;
+    private List<ObligacionPagableDto> _creditos = [];
+    private IReadOnlyList<OficinaDeRecaudoItem> _oficinas = [];
+    private IReadOnlyList<CuentaBancariaDePersonaDto> _cuentasDelDeudor = [];
+    private string _obligacion = "", _oficina = "", _formaCartera = "Transfer";
+    private Guid? _cuentaCartera;
+    private decimal _valorCartera;
+    private ClaveDeOperacion _claveCartera = new(), _clave = new();
+
+    private bool ListoCartera => _deudor is not null && Guid.TryParse(_obligacion, out _) && Guid.TryParse(_oficina, out _) && _valorCartera > 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _oficinas = await Configuracion.OficinasAsync();
+        if (_oficinas.Count == 1) _oficina = _oficinas[0].PublicId.ToString();
+        await CargarAsync();
+    }
 
     private async Task CargarAsync()
     {
         using var carga = _carga.Iniciar();
-        var r = await AnulacionesApi.SaldosAsync(_estado == 0 ? null : _estado);
+        var r = await AnulacionesApi.SaldosAsync(_estado == 0 ? null : _estado, _persona?.PublicId, _conAnticipos);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los saldos a favor."); return; }
         _saldos = r.Value ?? [];
     }
@@ -94,27 +178,72 @@
         8 => "Anticipo de concepto", 9 => "Anticipo de concepto (carga inicial)", _ => "—",
     };
 
-    private async Task DevolverAsync(SaldoAFavorDto s)
+    /// <summary>2026-12-01: abierto con saldo cero es que está en una orden de pago que Tesorería todavía no gira.</summary>
+    private static string Estado(SaldoAFavorDto s) => s.Status == 1 ? (s.Balance == 0m ? "En orden de pago" : "Abierto") : "Resuelto";
+
+    private async Task<IReadOnlyList<CuentaBancariaDePersonaDto>> CuentasDeAsync(Guid persona)
     {
-        using var g = _carga.Iniciar();
-        var r = await AnulacionesApi.DevolverPorOrdenAsync(s.PublicId, new DevolucionPorOrdenRequest(s.Balance, null, "Transfer"), new ClaveDeOperacion());
+        var r = await CuentasBancarias.ListarAsync(persona);
+        return r.IsSuccess && r.Value is not null ? r.Value.Where(c => c.Status == 2).ToList() : [];
+    }
+
+    private async Task AbrirDevolucionAsync(SaldoAFavorDto s)
+    {
+        using var g = _guardado.Iniciar();
+        _devolver = s;
+        _valor = s.Balance;
+        _forma = "Transfer";
+        _clave = new ClaveDeOperacion();
+        _cuentasDestino = await CuentasDeAsync(s.PersonPublicId);
+        _cuentaDestino = _cuentasDestino.FirstOrDefault()?.PublicId;
+    }
+
+    private async Task DevolverAsync()
+    {
+        if (_devolver is not { } s) return;
+        using var g = _guardado.Iniciar();
+        var r = await AnulacionesApi.DevolverPorOrdenAsync(s.PublicId, new DevolucionPorOrdenRequest(_valor, _forma == "Transfer" ? _cuentaDestino : null, _forma), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo pedir la devolución."); return; }
-        await Notification.SuccessAsync("Orden de pago enviada a Tesorería: el saldo se cierra cuando la gire.");
+        _devolver = null;
+        await Notification.SuccessAsync(_forma == "Transfer" && _cuentaDestino is null
+            ? "Orden enviada a Tesorería sin cuenta destino: Tesorería la completa antes de girarla."
+            : "Orden de pago enviada a Tesorería: el saldo se cierra cuando la gire.");
         await CargarAsync();
+    }
+
+    private async Task DeudorElegidoAsync(PersonSearchPicker.PersonSearchItem? p)
+    {
+        _deudor = p;
+        (_obligacion, _creditos, _cuentasDelDeudor, _cuentaCartera, _valorCartera) = ("", [], [], null, 0m);
+        if (p is null) return;
+        using var g = _cartera.Iniciar();
+        var r = await Caja.LoQuePuedePagarAsync(p.PublicId, null, false);
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los créditos de la persona."); return; }
+        _creditos = (r.Value.Obligations?.Obligations ?? []).Where(o => o.CreditBalance > 0m).ToList();
+        if (_creditos.Count == 0) await Notification.InfoAsync("La persona no tiene créditos con saldo a favor.");
+        _cuentasDelDeudor = await CuentasDeAsync(p.PublicId);
+        _cuentaCartera = _cuentasDelDeudor.FirstOrDefault()?.PublicId;
+    }
+
+    private void ObligacionElegida()
+    {
+        if (Guid.TryParse(_obligacion, out var id) && _creditos.FirstOrDefault(o => o.ObligationPublicId == id) is { } o) _valorCartera = o.CreditBalance;
     }
 
     private async Task DevolverDeCarteraAsync()
     {
-        if (!Guid.TryParse(_obligacion, out var obligacion) || !Guid.TryParse(_beneficiario, out var beneficiario) || !Guid.TryParse(_oficina, out var oficina) || _valor <= 0)
+        if (_deudor is null || !Guid.TryParse(_obligacion, out var obligacion) || !Guid.TryParse(_oficina, out var oficina) || _valorCartera <= 0)
         {
-            await Notification.WarningAsync("Indique la obligación, el beneficiario, la oficina y el valor.");
+            await Notification.WarningAsync("Indique el deudor, el crédito, la oficina y el valor.");
             return;
         }
         using var g = _cartera.Iniciar();
-        var r = await AnulacionesApi.DevolverSaldoDeCarteraAsync(new DevolverSaldoDeCarteraRequest(obligacion, _valor, beneficiario, oficina, null, "Transfer"), _claveCartera);
+        var r = await AnulacionesApi.DevolverSaldoDeCarteraAsync(new DevolverSaldoDeCarteraRequest(obligacion, _valorCartera, _deudor.PublicId, oficina,
+            _formaCartera == "Transfer" ? _cuentaCartera : null, _formaCartera), _claveCartera);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo devolver el saldo de Cartera."); return; }
         _claveCartera = new();
         await Notification.SuccessAsync($"Orden {r.Value!.PaymentOrderNumber} enviada a Tesorería.");
+        await DeudorElegidoAsync(_deudor);
         await CargarAsync();
     }
 }
