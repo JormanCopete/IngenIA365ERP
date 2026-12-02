@@ -2,6 +2,7 @@ using FluentAssertions;
 using IngenIA365ERP.Domain.Common;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending;
+using IngenIA365ERP.Domain.Lending.Payments;
 using IngenIA365ERP.Domain.Lending.Replay;
 using IngenIA365ERP.Domain.Lending.Schedules;
 
@@ -81,6 +82,33 @@ public class CorreccionDeLaCargaEnLaReconstruccionTests
         antes.CapitalVencido.Should().Be(100_000m, "se cargó vencida el 7 de noviembre");
         despues.Plan!.Cuotas.Single().Vencimiento.Should().Be(new DateOnly(2027, 1, 6));
         despues.CapitalVencido.Should().Be(0m, "vence en el primer descuento del plano");
+    }
+
+    /// <summary>
+    /// 2026-12-02 (producción): el interés del período al corte (firmado a las 06:00), un pago del mismo día que lo cubrió (a las 15:00) y su reversa al
+    /// corregir la carga (a las 20:00). La reversa lo anula desde su origen: el pago no cubre interés y nada queda negativo.
+    /// </summary>
+    [Fact]
+    public void La_reversa_del_interes_del_corte_lo_anula_antes_de_un_pago_del_mismo_dia()
+    {
+        var dia = Corte.AddDays(1);
+        var pago = new EntradaDeOperacion("P1", LoanOperationKind.Payment, dia, CreditosDePrueba.Instante(dia, 15), 3)
+        {
+            Contenido = new ContenidoDePago(PaymentModality.FullPayoff, 101_000m),
+        };
+        var e = Migrado() with { Operaciones = [.. Migrado().Operaciones, pago] };
+        var conAjuste = e with { AjustesDelCorte = [new AjusteDelCorte(dia, 1, 1_000m, CreditosDePrueba.Instante(dia, 6))] };
+        var reversado = conAjuste with
+        {
+            AjustesDelCorte = [.. conAjuste.AjustesDelCorte, new AjusteDelCorte(dia, 1, -1_000m, CreditosDePrueba.Instante(dia, 20))],
+        };
+
+        var antes = MotorDeCartera.Reconstruir(conAjuste, dia);
+        var despues = MotorDeCartera.Reconstruir(reversado, dia);
+
+        antes.Pagos["P1"].Lineas.Where(l => l.Concepto == LoanConcept.CurrentInterest).Sum(l => l.Monto).Should().Be(1_000m, "el pago cubrió el interés del corte");
+        despues.Pagos["P1"].Lineas.Where(l => l.Concepto == LoanConcept.CurrentInterest).Sum(l => l.Monto).Should().Be(0m, "reversado, nunca existió");
+        despues.Saldo(LoanConcept.CurrentInterest).Should().Be(0m, "nada queda negativo");
     }
 
     [Fact]
