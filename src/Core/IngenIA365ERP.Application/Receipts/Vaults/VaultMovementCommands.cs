@@ -23,6 +23,10 @@ namespace IngenIA365ERP.Application.Receipts.Vaults;
 /// <summary>Lo común de los movimientos de bóveda. (nuevo)</summary>
 public static class MovimientosDeBoveda
 {
+    /// <summary>2026-12-01: el acta citada es un adjunto que existe y está disponible (subido y revisado).</summary>
+    public static Task<bool> ActaDisponibleAsync(IApplicationDbContext db, Guid acta, CancellationToken ct) =>
+        db.Attachments.AsNoTracking().AnyAsync(a => a.PublicId == acta && a.Status == IngenIA365ERP.Domain.Enums.Core.EstadoDeAdjunto.Available, ct);
+
     /// <summary>El prefijo de la numeración de los movimientos de bóveda (otra fila de <c>COR_Sequences</c> del tipo <c>MC</c>; DT §2.7).</summary>
     public const string PrefijoDeBoveda = "BV";
 
@@ -194,9 +198,17 @@ public sealed class RegisterVaultMovementCommandHandler(
         if (boveda.Status != ReceiptsCatalogStatus.Active) return Result.Failure<VaultMovementDto>(ErroresDeRecaudo.BovedaInactiva());
         if (request.Kind == VaultMovementKind.RetainedCounterfeit && request.MinutesAttachmentPublicId is null)
             return Result.Failure<VaultMovementDto>(ErroresDeRecaudo.ActaRequerida());
+        // 2026-12-01: el acta citada es un adjunto disponible.
+        if (request.MinutesAttachmentPublicId is { } acta && !await MovimientosDeBoveda.ActaDisponibleAsync(db, acta, ct))
+            return Result.Failure<VaultMovementDto>(ErroresDeRecaudo.ActaRequerida());
         var dobleCustodia = await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaDobleCustodia, hoy, ct);
         var segundo = await MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, dobleCustodia, hoy, ct);
         if (segundo.IsFailure) return Result.Failure<VaultMovementDto>(segundo.Error);
+        // 2026-12-01 (revisión de Recaudo): la remesa que vuelve del banco es una remesa de Tesorería en tránsito; sin ella, el efectivo entraba a la bóveda contra el
+        // tránsito sin contrapartida y lo descuadraba.
+        if (request.Kind == VaultMovementKind.RemittanceIn && request.RemittancePublicId is null)
+            return Result.Failure<VaultMovementDto>(ErroresDeRecaudo.RemesaNoCoincide(
+                "Elija la remesa que Tesorería envió del banco a esta bóveda (Tesorería › Remesas › Del banco a la bóveda)."));
         var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, request.Denominations, ct);
         if (denominaciones.IsFailure) return Result.Failure<VaultMovementDto>(denominaciones.Error);
         var valor = denominaciones.Value.Sum(d => d.Valor);
@@ -242,5 +254,28 @@ public sealed class RegisterVaultMovementCommandHandler(
         if (request.Kind == VaultMovementKind.RemittanceIn) await emision.MovimientoDeBovedaAsync(movimiento, boveda, hoy, tipo.Code, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(MovimientosDeBoveda.Dto(movimiento));
+    }
+}
+
+/// <summary>
+/// <c>GET /api/receipts/vaults/{id}/incoming-remittances</c> (<c>Receipts.Vault.View</c>; 2026-12-01, revisión de Recaudo): las remesas del banco a esta bóveda que siguen
+/// en tránsito, para recibir una de ellas («Remesa que vuelve del banco») en vez de digitar su identificador. Por el puerto de Tesorería. (nuevo)
+/// </summary>
+public sealed record ListIncomingVaultRemittancesQuery(Guid VaultPublicId)
+    : IRequest<Result<IReadOnlyList<IngenIA365ERP.Application.Common.Integration.Treasury.RemesaPorRecibirDto>>>;
+
+public sealed class ListIncomingVaultRemittancesQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance,
+    IEnumerable<IngenIA365ERP.Application.Common.Integration.Treasury.IRemesasDeTesoreria> remesas)
+    : IRequestHandler<ListIncomingVaultRemittancesQuery, Result<IReadOnlyList<IngenIA365ERP.Application.Common.Integration.Treasury.RemesaPorRecibirDto>>>
+{
+    public async Task<Result<IReadOnlyList<IngenIA365ERP.Application.Common.Integration.Treasury.RemesaPorRecibirDto>>> Handle(ListIncomingVaultRemittancesQuery request,
+        CancellationToken ct)
+    {
+        var boveda = await BovedasDeRecaudo.VisibleAsync(db, alcance, request.VaultPublicId, seguir: false, ct);
+        if (boveda is null)
+            return Result.Failure<IReadOnlyList<IngenIA365ERP.Application.Common.Integration.Treasury.RemesaPorRecibirDto>>(ErroresDeRecaudo.NoEncontrado("La bóveda"));
+        var lista = new List<IngenIA365ERP.Application.Common.Integration.Treasury.RemesaPorRecibirDto>();
+        foreach (var puerto in remesas) lista.AddRange(await puerto.PorRecibirAsync(boveda.PublicId, ct));
+        return Result.Success<IReadOnlyList<IngenIA365ERP.Application.Common.Integration.Treasury.RemesaPorRecibirDto>>(lista);
     }
 }

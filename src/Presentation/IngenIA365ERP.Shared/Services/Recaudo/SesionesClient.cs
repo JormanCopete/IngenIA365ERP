@@ -109,6 +109,9 @@ public sealed record SaldoDeBovedaDto(Guid DenominationPublicId, decimal Value, 
 public sealed record DetalleDeBovedaDto(Guid PublicId, Guid BranchPublicId, string BranchName, int Mode, int Status, decimal Balance,
     IReadOnlyList<SaldoDeBovedaDto> Denominations, IReadOnlyList<MovimientoDeBovedaDto> Movements);
 
+/// <summary>2026-12-01: una remesa del banco en camino a la bóveda.</summary>
+public sealed record RemesaPorRecibirDto(Guid RemittancePublicId, string Number, decimal Amount, string? BagSeal, DateOnly DispatchDate);
+
 public sealed record MovimientoDeBovedaRequest(int Kind, IReadOnlyList<DenominacionContadaRequest> Denominations, string Reason, Guid? SecondCustodianUserPublicId,
     string? BagSeal, Guid? MinutesAttachmentPublicId, Guid? RemittancePublicId);
 
@@ -213,6 +216,10 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<DetalleDeBovedaDto>> BovedaAsync(Guid boveda, CancellationToken ct = default) =>
         Get<DetalleDeBovedaDto>($"{Base}/vaults/{boveda}", ct);
+
+    /// <summary>2026-12-01: las remesas del banco a la bóveda que siguen en tránsito.</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<RemesaPorRecibirDto>>> RemesasPorRecibirAsync(Guid boveda, CancellationToken ct = default) =>
+        Get<IReadOnlyList<RemesaPorRecibirDto>>($"{Base}/vaults/{boveda}/incoming-remittances", ct);
 
     public Task<ResultadoDeInventario<MovimientoDeBovedaDto>> MoverBovedaAsync(Guid boveda, MovimientoDeBovedaRequest r, ClaveDeOperacion clave,
         CancellationToken ct = default) =>

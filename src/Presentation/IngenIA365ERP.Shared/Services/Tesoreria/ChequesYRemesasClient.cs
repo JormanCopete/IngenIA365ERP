@@ -31,6 +31,10 @@ public sealed record EntregarChequeRequest(Guid DeliveryReceiptAttachmentPublicI
 
 public sealed record ConfirmarRemesaRequest(Guid? SupportAttachmentPublicId, Guid? StatementLinePublicId, DateOnly? ConfirmedOn);
 
+/// <summary>2026-12-01: la remesa de efectivo del banco a la bóveda de una oficina (<c>POST /api/treasury/remittances/bank-to-vault</c>).</summary>
+public sealed record BancoABovedaRequest(Guid BankAccountPublicId, Guid VaultPublicId, Guid BranchPublicId, decimal Amount, string? BagSeal, Guid? MinutesAttachmentPublicId,
+    Guid? LiquidityFundUsePublicId);
+
 public sealed record CuentaDeRecaudoDto(Guid PublicId, string Code, string BankName, string? BankTransferCode, string AccountType, string AccountNumberMasked,
     Guid? BranchPublicId, bool IsCollection, bool IsActive);
 
@@ -83,6 +87,10 @@ public sealed class ChequesYRemesasClient(HttpClient http, CentralAuthClient aut
 
     public Task<ResultadoDeInventario<RemesaDto>> ConfirmarRemesaAsync(Guid remesa, ConfirmarRemesaRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<RemesaDto>(HttpMethod.Post, $"{Base}/remittances/{remesa}/confirm", r, clave, ct);
+
+    /// <summary>2026-12-01: Tesorería saca efectivo del banco para la bóveda; queda en tránsito hasta que la bóveda la recibe.</summary>
+    public Task<ResultadoDeInventario<RemesaDto>> BancoABovedaAsync(BancoABovedaRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<RemesaDto>(HttpMethod.Post, $"{Base}/remittances/bank-to-vault", r, clave, ct);
 
     public Task<ResultadoDeInventario<IReadOnlyList<CuentaDeRecaudoDto>>> CuentasDeRecaudoAsync(Guid? oficina = null, CancellationToken ct = default) =>
         Enviar<IReadOnlyList<CuentaDeRecaudoDto>>(HttpMethod.Get, EnvioDeVentas.ConQuery("/api/receipts/own-bank-accounts",

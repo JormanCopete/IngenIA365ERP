@@ -148,16 +148,77 @@ cruce hecho a mano en la caja.
 
 En Saldos a favor se ve con el origen «Anticipo de concepto».
 
+### Conceptos varios: cuenta, tercero y documento cruce (2026-12-01)
+
+Cada concepto vario se configura en un solo sitio, Recaudo › Configuración › Conceptos varios:
+
+- **Cuenta contable.** Se elige con el buscador. Queda como la regla propia del concepto en la matriz de Recaudo desde hoy; lo ya
+  contabilizado no cambia.
+  - Hace falta el permiso de la matriz (`Accounting.ReceiptsMatrix.Manage`). Sin él se guarda el concepto, pero no se cambia la cuenta.
+  - La cuenta tiene que ser auxiliar, estar activa y estar **habilitada para Recaudo** en el plan de cuentas. Si no lo está, el mensaje
+    lo dice.
+  - La pantalla muestra lo que la cuenta exige (tercero, documento cruce, centro de costo) y avisa cuando el concepto cae en la regla
+    **general** de la matriz, la de todos los conceptos sin regla propia.
+- **Tercero contable.** Hay tres modos:
+  - quien paga;
+  - un tercero fijo, por ejemplo SOLIDARIA;
+  - el que elija el cajero, con o sin una **lista de terceros permitidos** (las aseguradoras del SOAT) y uno propuesto. Con lista, la
+    caja muestra sólo esos y el servidor rechaza otro (`Receipts.Receipt.ThirdPartyNotAllowed`).
+- **Documento cruce.** Hay tres modos:
+  - opcional;
+  - obligatorio: lo digita el cajero;
+  - por período: `{código}-{aaaamm}` de la fecha valor. Lo pone el servidor si el cajero no escribe otro.
+
+  Si la cuenta exige documento cruce, el concepto no se guarda en «opcional», y la caja lo pide antes de cobrar.
+- **Por dónde entra.** El concepto se cobra en la caja con cualquier medio de pago. Lo que entra por banco (partidas identificadas y
+  procesos) cumple las mismas reglas.
+- **Egreso vario.** Un concepto de egreso sigue las mismas reglas de tercero y de documento cruce.
+
+**Ejemplos (COOFLOPAL):**
+
+| Concepto | Cuenta | Tercero | Documento cruce |
+|---|---|---|---|
+| SOAT | 24109503 | Lo elige el cajero, de la lista de aseguradoras | Por período |
+| SOLIDARIA | 24109504 | Fijo | Por período |
+| Varios de ingreso | La que defina la contadora | Quien paga | Opcional |
+
 ### Recaudo para terceros (el «solidario»)
 
 Para lo que se recibe de los asociados y después se le paga a un tercero:
 
-1. **Concepto vario.** De ingreso, con el tercero **fijo** (a quien se le paga) y marcado **«Recaudo para terceros»**. Exige documento
-   cruce, y la caja propone el del período: `{código}-{aaaamm}`, por ejemplo `SOLID-202611`.
-2. **Matriz.** El rol «Concepto vario» con ese código va a la cuenta por pagar al tercero (p. ej. 24109505), exigiendo tercero y
-   documento cruce.
+1. **Concepto vario.** De ingreso, marcado **«Recaudo para terceros»**. Va a nombre del tercero fijo o del que elija el cajero de la
+   lista de terceros permitidos. El documento cruce queda por período (`SOLID-202612`).
+2. **Cuenta.** La cuenta por pagar al tercero (p. ej. 24109503 o 24109504), elegida en el concepto, de pasivo y habilitada para Recaudo
+   y Tesorería. Tesorería la reconoce como cuenta por pagar sin regla adicional en su matriz.
 3. **Recaudo › Recaudo para terceros.** Muestra, por tercero, concepto y documento cruce, lo recaudado y lo que dice Contabilidad
    (pendiente y en órdenes).
    - **«Liquidar»** crea en Tesorería la orden de pago al tercero por lo que falta (permiso `Treasury.Payables.Manage`). Se gira
      como cualquier orden.
    - Abajo, y en el centro de informes (vista «Recaudo para terceros»), está quién pagó y cuánto.
+
+### Bóveda, saldos a favor, reversos y egresos (revisión del 2026-12-01)
+
+- **Bóveda** (Recaudo › Bóveda).
+  - La abre quien la opera (`Receipts.Vault.View`). Sin bóvedas, la pantalla dice dónde crearlas.
+  - El segundo custodio se elige entre los custodios de la bóveda.
+  - El acta se sube ahí mismo.
+  - **La remesa que vuelve del banco** se elige de las remesas en tránsito: Tesorería la registra en Tesorería › Remesas › «Del banco
+    a la bóveda».
+  - «Remesa al banco» sólo aparece a quien puede remesar.
+  - El conteo muestra la diferencia contra el saldo antes de registrarlo.
+- **Tesorería › Remesas.** La constancia del banco se sube en la confirmación de cada remesa.
+- **Saldos a favor.** La devolución por orden pide:
+  - el valor;
+  - la forma: transferencia a una cuenta activa del beneficiario, o cheque. Sin cuenta, Tesorería la completa antes de girar.
+
+  Además:
+  - la devolución de un saldo de Cartera se arma con buscadores: deudor, crédito con saldo a favor y oficina;
+  - se filtra por persona, y los anticipos de concepto quedan fuera salvo que se pidan;
+  - un saldo «En orden de pago» espera el giro.
+- **Reversos de los módulos.**
+  - Cada reverso se confirma en su cuadro, con su nota.
+  - «No se recibió» no se ofrece si se pagó en efectivo (`Receipts.ModuleReversal.CashWasReceived`).
+- **Egresos de caja.**
+  - Sólo ofrecen créditos con saldo a favor y cuentas de ahorro.
+  - La aprobación de un retiro por encima del tope funciona.
+  - Hay consulta de los egresos de un día de todas las cajas.

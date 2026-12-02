@@ -115,7 +115,9 @@ public static class MatricesDeRecaudoYTesoreria
             H(PartidaPorIdentificarReconocidaV1.Type, "Partida por identificar reconocida", "RB", [RolesDeRecaudo.PartidasPorIdentificar], RolesDeRecaudo.BancoRecaudo),
             H(PartidaClasificadaV1.Type, "Partida clasificada", "RB", [RolesDeRecaudo.ConceptoVario], RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.BancoRecaudo),
             H(PartidaDevueltaAlConsignanteV1.Type, "Partida devuelta al consignante", "RB", [RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.PuenteDeDevolucion]),
-            H(MovimientoDeCajaDeRecaudoRegistradoV1.Type, "Movimiento de caja", "MC", [RolesDeRecaudo.Caja, RolesDeRecaudo.Boveda], RolesDeRecaudo.PuenteDelPuntoDeVenta),
+            // 2026-12-01: la remesa que vuelve del banco a la bóveda acredita el efectivo en tránsito (antes el rol no se admitía y el movimiento no se contabilizaba).
+            H(MovimientoDeCajaDeRecaudoRegistradoV1.Type, "Movimiento de caja", "MC", [RolesDeRecaudo.Caja, RolesDeRecaudo.Boveda], RolesDeRecaudo.PuenteDelPuntoDeVenta,
+                RolesDeRecaudo.EfectivoEnTransito),
             H(MedioReclasificadoV1.Type, "Medio reclasificado", "MC", [RolesDeRecaudo.Caja],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar),
             H(DiferenciaDeArqueoDeRecaudoAprobadaV1.Type, "Diferencia de arqueo aprobada", "MC", [RolesDeRecaudo.Caja],
