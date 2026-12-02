@@ -135,7 +135,17 @@ public interface IRemesasDeTesoreria
     /// guardar. Lanza si la remesa no es de esa bóveda o no es por ese valor. (nuevo)
     /// </summary>
     Task<EstadoDeRemesaDto> RecibidaEnBovedaAsync(Guid remittancePublicId, Guid vaultPublicId, Guid vaultMovementPublicId, decimal amount, CancellationToken ct);
+
+    /// <summary>
+    /// 2026-12-01 (revisión de Recaudo): las remesas del banco a la bóveda que siguen en tránsito, para que la bóveda elija la que recibe (antes se digitaba su
+    /// identificador). Sin Tesorería, ninguna. (nuevo)
+    /// </summary>
+    Task<IReadOnlyList<RemesaPorRecibirDto>> PorRecibirAsync(Guid vaultPublicId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<RemesaPorRecibirDto>>([]);
 }
+
+/// <summary>2026-12-01: una remesa del banco en camino a la bóveda. (nuevo)</summary>
+public sealed record RemesaPorRecibirDto(Guid RemittancePublicId, string Number, decimal Amount, string? BagSeal, DateOnly DispatchDate);
 
 /// <summary>Ofrece Tesorería → usa Recaudo (T0): la orden de pago de una devolución. (nuevo)</summary>
 public interface IOrdenesDePagoDeTesoreria

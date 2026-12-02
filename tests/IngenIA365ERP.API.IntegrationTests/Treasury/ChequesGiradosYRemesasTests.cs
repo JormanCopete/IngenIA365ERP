@@ -95,7 +95,7 @@ public sealed class ChequesGiradosYRemesasTests(CentralIdentityApiFixture fx)
             .Should().Be((int)PaymentOrderState.Sent, "B sigue emitido sin entregar");
 
         // 5. La remesa de la bóveda al banco: sin segundo custodio, la doble custodia la rechaza; con él, acta y sello, queda en tránsito.
-        var boveda = await ChequesYRemesasE2E.BovedaConEfectivoAsync(http, esc, 20);
+        var boveda = await ChequesYRemesasE2E.BovedaConEfectivoAsync(http, esc, 20, t.CuentaDePagos);
         var acta = await ChequesYRemesasE2E.ActaAsync(http, t.Admin, boveda.Boveda);
         var sinCustodio = await InventarioE2E.MandarAsync(http, t.Admin, HttpMethod.Post, $"/api/receipts/vaults/{boveda.Boveda}/remittances", new
         {
@@ -188,7 +188,11 @@ public static class ChequesYRemesasE2E
     /// La bóveda de la sucursal principal con dos custodios (el administrador y el jefe: la doble custodia exige dos personas) y <paramref name="billetes"/> de
     /// 50.000 recibidos con el segundo custodio.
     /// </summary>
-    public static async Task<BovedaConBillete> BovedaConEfectivoAsync(HttpClient http, DesembolsoE2E.Escenario esc, int billetes)
+    /// <remarks>
+    /// 2026-12-01 (revisión de Recaudo): el efectivo entra a la bóveda con una remesa de Tesorería del banco a la bóveda (<paramref name="cuenta"/>); la bóveda la recibe
+    /// citándola, porque sin ella el tránsito quedaba sin contrapartida.
+    /// </remarks>
+    public static async Task<BovedaConBillete> BovedaConEfectivoAsync(HttpClient http, DesembolsoE2E.Escenario esc, int billetes, Guid cuenta)
     {
         var admin = esc.Coop.TokenAdmin;
         var boveda = (await RecaudoYTesoreriaE2E.LeerAsync(await InventarioE2E.MandarAsync(http, admin, HttpMethod.Post, "/api/receipts/vaults",
@@ -198,10 +202,12 @@ public static class ChequesYRemesasE2E
         TesoreriaE2E.EsExito(await InventarioE2E.MandarAsync(http, admin, HttpMethod.Post, $"/api/receipts/vaults/{boveda}/custodians",
             new { userPublicIds = new[] { administrador, segundo } }), "los custodios de la bóveda");
         var billete = await CajaE2E.BilleteAsync(http, admin, 50_000m);
+        var remesa = (await RecaudoYTesoreriaE2E.LeerAsync(await InventarioE2E.MandarAsync(http, admin, HttpMethod.Post, "/api/treasury/remittances/bank-to-vault",
+            new { bankAccountPublicId = cuenta, vaultPublicId = boveda, branchPublicId = esc.Coop.SucursalPrincipal, amount = billetes * 50_000m }))).GetProperty("publicId").GetGuid();
         TesoreriaE2E.EsExito(await InventarioE2E.MandarAsync(http, admin, HttpMethod.Post, $"/api/receipts/vaults/{boveda}/movements", new
         {
             kind = "RemittanceIn", denominations = new[] { new { denominationPublicId = billete, quantity = billetes } }, reason = "Efectivo recibido del banco (e2e)",
-            secondCustodianUserPublicId = segundo,
+            secondCustodianUserPublicId = segundo, remittancePublicId = remesa,
         }), "el efectivo que entra a la bóveda");
         return new BovedaConBillete(boveda, billete, segundo);
     }

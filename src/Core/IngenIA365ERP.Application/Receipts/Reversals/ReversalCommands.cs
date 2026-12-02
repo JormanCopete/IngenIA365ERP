@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Common.Scope;
 using IngenIA365ERP.Application.Receipts.Accounting;
 using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Application.Receipts.CreditBalances;
+using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -31,10 +32,12 @@ public sealed record ModuleReversalDto(
     DateTime? ConfirmedAt,
     string? ConfirmationNote,
     Guid? PayerCreditBalancePublicId,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    PaymentMeansClass? MeansClass = null);
 
 /// <summary><c>GET /api/receipts/module-reversals?state=</c> (<c>Receipts.Reversals.View</c>): los reversos de los recibos al alcance, por causa. (nuevo)</summary>
-public sealed record ListModuleReversalsQuery(ModuleReversalCause? State = null) : IRequest<Result<IReadOnlyList<ModuleReversalDto>>>;
+/// <remarks>2026-12-01: con la clase del medio que pagó (el efectivo no se da de baja) y por un reverso (<see cref="ReversalPublicId"/>) sin el tope de filas.</remarks>
+public sealed record ListModuleReversalsQuery(ModuleReversalCause? State = null, Guid? ReversalPublicId = null) : IRequest<Result<IReadOnlyList<ModuleReversalDto>>>;
 
 public sealed class ListModuleReversalsQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance) : IRequestHandler<ListModuleReversalsQuery, Result<IReadOnlyList<ModuleReversalDto>>>
 {
@@ -48,11 +51,21 @@ public sealed class ListModuleReversalsQueryHandler(IApplicationDbContext db, IA
                        from u in us.DefaultIfEmpty()
                        join s in db.PayerCreditBalances.AsNoTracking() on m.PayerCreditBalanceId equals s.Id into ss
                        from s in ss.DefaultIfEmpty()
-                       select new { m, a.ProductNumber, r.PublicId, r.Number, r.BranchId, Confirmo = u != null ? u.Username : null, Saldo = s != null ? (Guid?)s.PublicId : null };
+                       join p in db.ReceiptApplicationPortions.AsNoTracking() on m.PortionId equals p.Id into ps
+                       from p in ps.DefaultIfEmpty()
+                       join me in db.ReceiptMeans.AsNoTracking() on p.ReceiptMeansId equals me.Id into mes
+                       from me in mes.DefaultIfEmpty()
+                       select new
+                       {
+                           m, a.ProductNumber, r.PublicId, r.Number, r.BranchId, Confirmo = u != null ? u.Username : null, Saldo = s != null ? (Guid?)s.PublicId : null,
+                           Clase = me != null ? (PaymentMeansClass?)me.MeansClass : null,
+                       };
         if (request.State is { } e) consulta = consulta.Where(x => x.m.Cause == e);
+        if (request.ReversalPublicId is { } uno) consulta = consulta.Where(x => x.m.PublicId == uno);
         var filas = (await consulta.OrderByDescending(x => x.m.Id).Take(200).ToListAsync(ct)).Where(x => mio.IncluyeOficina(x.BranchId)).ToList();
         return Result.Success<IReadOnlyList<ModuleReversalDto>>(filas.Select(x => new ModuleReversalDto(x.m.PublicId, x.PublicId, x.Number, x.ProductNumber, x.m.Module,
-            x.m.MessageType, x.m.ModuleReversalNumber, x.m.Amount, x.m.Reason, x.m.Cause, x.Confirmo, x.m.ConfirmedAt, x.m.ConfirmationNote, x.Saldo, x.m.CreatedAt)).ToList());
+            x.m.MessageType, x.m.ModuleReversalNumber, x.m.Amount, x.m.Reason, x.m.Cause, x.Confirmo, x.m.ConfirmedAt, x.m.ConfirmationNote, x.Saldo, x.m.CreatedAt,
+            x.Clase)).ToList());
     }
 }
 
@@ -104,6 +117,10 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
         var ahora = reloj.UtcNow;
         var porcion = reverso.PortionId is { } pid ? await db.ReceiptApplicationPortions.AsNoTracking().FirstOrDefaultAsync(p => p.Id == pid, ct) : null;
         var medio = porcion is null ? null : await db.ReceiptMeans.FirstOrDefaultAsync(m => m.Id == porcion.ReceiptMeansId, ct);
+        // 2026-12-01 (revisión de Recaudo): el efectivo se contó en la caja: «no se recibió» no aplica (el medio entero quedaba dado de baja y la caja descuadrada).
+        if (request.Cause == ModuleReversalCause.MoneyNotReceived && medio is { MeansClass: PaymentMeansClass.Cash })
+            return Result.Failure<ModuleReversalDto>(new Error("Receipts.ModuleReversal.CashWasReceived",
+                "El recibo se pagó en efectivo y la caja lo contó: el dinero sí se recibió. Confirme «Dinero recibido» (nace un saldo a favor del pagador)."));
         // 2026-11-23: lo pagado con el medio de un anticipo de concepto no fue dinero; sea cual sea la causa elegida, el valor vuelve al anticipo.
         var deAnticipo = medio is not null && await CreditBalances.AnticiposDeConcepto.EsMedioDeAnticipoAsync(db, medio.PaymentMeansId, ct);
         if (deAnticipo)
@@ -134,7 +151,8 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
         await auditoria.AgregarAsync("Receipts.ModuleReversal.CauseConfirmed", "ModuleReversal", reverso.PublicId, null,
             new { receipt = recibo.Number, cause = reverso.Cause.ToString(), amount = reverso.Amount, note = reverso.ConfirmationNote, by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);
-        var dto = (await new ListModuleReversalsQueryHandler(db, alcance).Handle(new ListModuleReversalsQuery(), ct)).Value.First(x => x.PublicId == reverso.PublicId);
+        // 2026-12-01: la fila del reverso, sin el tope de la lista (con más de 200 reversos nuevos, First fallaba después de guardar).
+        var dto = (await new ListModuleReversalsQueryHandler(db, alcance).Handle(new ListModuleReversalsQuery(ReversalPublicId: reverso.PublicId), ct)).Value.Single();
         return Result.Success(dto);
     }
 }

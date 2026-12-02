@@ -797,6 +797,22 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     (`Inventory.CashSession.CashierNotAssigned`); «Mi caja» muestra las ajenas sin dejarlas elegir.
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
+- **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:
+  - **El concepto vario elige su cuenta** en su configuración y queda como su regla propia en la matriz de Recaudo, por el puerto de Contabilidad
+    (`IContabilidadParaRecaudo.FijarCuentaDeConceptoVarioAsync`), sólo con `Accounting.ReceiptsMatrix.Manage`. Lo que la cuenta exige se respeta al guardar y
+    en la caja (`ConfiguracionDeConceptos`).
+  - **Documento cruce** `CrossDocumentMode` (opcional, obligatorio, por período `{código}-{aaaamm}` de la fecha valor, que pone el servidor). **Terceros
+    permitidos** `RCD_MiscConceptThirdParties` para «el que elija el cajero». El recaudo para terceros admite tercero fijo o de la lista.
+  - Lo que entra por banco (`AplicacionNoInteractiva`) y el egreso vario cumplen las mismas reglas.
+  - Tesorería paga como cuenta por pagar contable también las cuentas de pasivo de los conceptos varios (`CuentasPorPagarContables`).
+  - Revisión de Bóveda, Remesas, Saldos a favor, Reversos y Egresos:
+    - la remesa que vuelve del banco cita la remesa en tránsito (`incoming-remittances`);
+    - el acta y la constancia son adjuntos disponibles (tipo nuevo `TreasuryRemittanceSupport`);
+    - el efectivo no se da de baja como «no recibido»;
+    - la aprobación de un retiro sobre la atribución lleva su huella;
+    - la devolución por orden lleva forma y cuenta.
+  - Migración aditiva `ConceptosVariosConCuentaYTerceros`. Receta: `docs/manual/recaudo-manual-del-supervisor.md`.
+
 - **Lo vencido y el anticipo en el mismo recibo (2026-11-26, pedido del dueño)**:
   - **Qué es mora en la caja.** La caja mira lo **vencido**: lo exigible sin el interés ya causado del período calendario en curso. Cartera lo publica
     como `DueWithoutPeriodInProgress` en el listado y el detalle; `ReglasDeLaCaja.Vencido` lo lee. Así, por período calendario, el asociado al día ya

@@ -14,7 +14,7 @@ public sealed record AnulacionDto(Guid PublicId, string? Number, Guid ReceiptPub
 /// <summary>Un reverso del módulo. (nuevo)</summary>
 public sealed record ReversoDeModuloDto(Guid PublicId, Guid ReceiptPublicId, string ReceiptNumber, string? ProductNumber, string Module, string MessageType,
     string ModuleReversalNumber, decimal Amount, string Reason, int Cause, string? ConfirmedByName, DateTime? ConfirmedAt, string? ConfirmationNote,
-    Guid? PayerCreditBalancePublicId, DateTime CreatedAt);
+    Guid? PayerCreditBalancePublicId, DateTime CreatedAt, int? MeansClass = null);
 
 public sealed record MovimientoDeSaldoDto(Guid PublicId, int Kind, decimal Amount, string? DocumentNumber, DateTime RecordedAt, string? Note);
 

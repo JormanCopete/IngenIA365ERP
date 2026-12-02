@@ -70,6 +70,8 @@ public sealed class DispatchVaultRemittanceCommandHandler(
         var boveda = await BovedasDeRecaudo.VisibleAsync(db, alcance, request.VaultPublicId, seguir: true, ct);
         if (boveda is null) return Result.Failure<VaultRemittanceDto>(ErroresDeRecaudo.NoEncontrado("La bóveda"));
         if (boveda.Status != ReceiptsCatalogStatus.Active) return Result.Failure<VaultRemittanceDto>(ErroresDeRecaudo.BovedaInactiva());
+        // 2026-12-01 (revisión de Recaudo): el acta es un adjunto disponible, no un identificador cualquiera.
+        if (!await MovimientosDeBoveda.ActaDisponibleAsync(db, request.MinutesAttachmentPublicId, ct)) return Result.Failure<VaultRemittanceDto>(ErroresDeRecaudo.ActaRequerida());
         var dobleCustodia = await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaDobleCustodia, hoy, ct);
         var segundo = await MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, dobleCustodia, hoy, ct);
         if (segundo.IsFailure) return Result.Failure<VaultRemittanceDto>(segundo.Error);

@@ -177,8 +177,9 @@ public class SetupEndpoints : ICarterModule
 
     private static void Bovedas(RouteGroupBuilder g)
     {
+        // 2026-12-01 (revisión de Recaudo): la pantalla de la bóveda la abre quien la opera (Receipts.Vault.View), no sólo quien configura.
         g.MapGet("/", async (ISender s, CancellationToken ct) => await s.Send(new ListVaultsQuery(), ct))
-            .WithName("Receipts_Vaults_List").RequirePermission(PermisoDeConsulta);
+            .WithName("Receipts_Vaults_List").RequirePermission(new AlgunPermiso(PermisoDeConsulta, VaultsEndpoints.Ver));
         g.MapPost("/", async (CreateVaultCommand body, HttpContext http, ISender s, CancellationToken ct) =>
                 ReceiptsGroup.Creado(await s.Send(body with { OperationKey = http.ClaveDeOperacion() }, ct), v => $"/api/receipts/vaults/{v.PublicId}"))
             .WithName("Receipts_Vaults_Create").ConClaveDeOperacion().RequirePermission(PermisoDeConfiguracion);

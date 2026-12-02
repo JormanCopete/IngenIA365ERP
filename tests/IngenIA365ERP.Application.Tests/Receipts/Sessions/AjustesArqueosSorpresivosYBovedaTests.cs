@@ -92,8 +92,12 @@ public class AjustesArqueosSorpresivosYBovedaTests
             CajaDePrueba.Billetes((_c.B50, 1)), "Billete falso", _c.E.OtroCajero.PublicId), default);
         sinActa.Error.Code.Should().Be(ErroresDeRecaudo.CodigoActaRequerida);
 
-        var r = await _c.MoverBoveda().Handle(new RegisterVaultMovementCommand(_c.Boveda.PublicId, VaultMovementKind.RetainedCounterfeit,
+        var noExiste = await _c.MoverBoveda().Handle(new RegisterVaultMovementCommand(_c.Boveda.PublicId, VaultMovementKind.RetainedCounterfeit,
             CajaDePrueba.Billetes((_c.B50, 1)), "Billete falso", _c.E.OtroCajero.PublicId, MinutesAttachmentPublicId: Guid.NewGuid()), default);
+        noExiste.Error.Code.Should().Be(ErroresDeRecaudo.CodigoActaRequerida, "2026-12-01: el acta citada tiene que ser un adjunto disponible");
+
+        var r = await _c.MoverBoveda().Handle(new RegisterVaultMovementCommand(_c.Boveda.PublicId, VaultMovementKind.RetainedCounterfeit,
+            CajaDePrueba.Billetes((_c.B50, 1)), "Billete falso", _c.E.OtroCajero.PublicId, MinutesAttachmentPublicId: await ActaAsync()), default);
 
         r.IsSuccess.Should().BeTrue();
         r.Value.Amount.Should().Be(0);
@@ -120,5 +124,31 @@ public class AjustesArqueosSorpresivosYBovedaTests
         var r = await _c.MoverBoveda().Handle(new RegisterVaultMovementCommand(_c.Boveda.PublicId, VaultMovementKind.RemittanceIn,
             CajaDePrueba.Billetes((_c.B50, 1)), "Remesa devuelta"), default);
         r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoDobleCustodia);
+    }
+
+    // ----------------------------------------------------------------------- 2026-12-01: revisión de Recaudo --
+
+    private async Task<Guid> ActaAsync()
+    {
+        var acta = new Domain.Entities.Core.Attachment
+        {
+            OwnerEntityType = "ReceiptsCashSupport", OwnerEntityPublicId = _c.Boveda.PublicId, FileName = "acta.pdf", ContentType = "application/pdf", SizeBytes = 10,
+            Sha256Hex = new string('a', 64), StoragePath = "x",
+        };
+        _c.E.Db.Attachments.Add(acta);
+        await _c.E.Db.SaveChangesAsync();
+        return acta.PublicId;
+    }
+
+    [Fact]
+    public async Task La_remesa_que_vuelve_del_banco_cita_la_remesa_de_Tesoreria()
+    {
+        _c.E.Como(_c.E.Supervisor);
+
+        var r = await _c.MoverBoveda().Handle(new RegisterVaultMovementCommand(_c.Boveda.PublicId, VaultMovementKind.RemittanceIn,
+            CajaDePrueba.Billetes((_c.B50, 1)), "Del banco", _c.E.OtroCajero.PublicId), default);
+
+        r.Error.Code.Should().Be("Receipts.Vault.RemittanceMismatch", "sin la remesa, el efectivo en tránsito queda sin contrapartida");
+        (await MovimientosDeBoveda.SaldoAsync(_c.E.Db, _c.Boveda.Id, default)).Should().Be(0);
     }
 }

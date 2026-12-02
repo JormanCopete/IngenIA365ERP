@@ -61,6 +61,13 @@ public sealed class RemesasDeTesoreria(IApplicationDbContext db, NumeradorDeTeso
         return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
     }
 
+    /// <summary>2026-12-01: las remesas del banco a la bóveda en tránsito, las más viejas primero.</summary>
+    public async Task<IReadOnlyList<RemesaPorRecibirDto>> PorRecibirAsync(Guid vaultPublicId, CancellationToken ct) =>
+        await db.CashRemittances.AsNoTracking()
+            .Where(r => r.VaultPublicId == vaultPublicId && r.Direction == RemittanceDirection.BankToVault && r.Status == RemittanceState.InTransit)
+            .OrderBy(r => r.DispatchDate).ThenBy(r => r.Id)
+            .Select(r => new RemesaPorRecibirDto(r.PublicId, r.Number, r.Amount, r.BagSeal, r.DispatchDate)).ToListAsync(ct);
+
     public async Task<EstadoDeRemesaDto> RecibidaEnBovedaAsync(Guid remittancePublicId, Guid vaultPublicId, Guid vaultMovementPublicId, decimal amount, CancellationToken ct)
     {
         var r = await db.CashRemittances.FirstOrDefaultAsync(x => x.PublicId == remittancePublicId, ct)
@@ -137,6 +144,10 @@ public sealed class ConfirmRemittanceCommandHandler(
         if (leida.Status != RemittanceState.InTransit || leida.Direction != RemittanceDirection.VaultToBank)
             return Result.Failure<CashRemittanceDto>(ErroresDeTesoreria.RemesaNoEnTransito(leida.Status.ToString()));
         if (request.SupportAttachmentPublicId is null && request.StatementLinePublicId is null) return Result.Failure<CashRemittanceDto>(ErroresDeTesoreria.RemesaSinSoporte());
+        // 2026-12-01 (revisión de Recaudo): la constancia citada es un adjunto disponible.
+        if (request.SupportAttachmentPublicId is { } constancia
+            && !await db.Attachments.AsNoTracking().AnyAsync(a => a.PublicId == constancia && a.Status == Domain.Enums.Core.EstadoDeAdjunto.Available, ct))
+            return Result.Failure<CashRemittanceDto>(ErroresDeTesoreria.RemesaSinSoporte());
         if (request.StatementLinePublicId is { } linea
             && !await db.TreasuryBankStatementLines.AsNoTracking().AnyAsync(l => l.PublicId == linea && l.BankAccountId == leida.BankAccountId, ct))
             return Result.Failure<CashRemittanceDto>(ErroresDeTesoreria.RemesaDeOtraCuenta());

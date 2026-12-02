@@ -23,6 +23,9 @@ public class VaultsEndpoints : ICarterModule
         var g = ReceiptsGroup.Grupo(app, "/vaults", "Recaudo Bóveda");
         g.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetVaultDetailQuery(id), ct))
             .WithName("Receipts_Vaults_Detail").RequirePermission(Ver);
+        // 2026-12-01 (revisión de Recaudo): las remesas del banco a la bóveda en tránsito, para elegir la que se recibe.
+        g.MapGet("/{id:guid}/incoming-remittances", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListIncomingVaultRemittancesQuery(id), ct))
+            .WithName("Receipts_Vaults_IncomingRemittances").RequirePermission(Ver);
         g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoDeBovedaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new RegisterVaultMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty, body.SecondCustodianUserPublicId,
                     body.BagSeal, body.MinutesAttachmentPublicId, body.RemittancePublicId) { OperationKey = http.ClaveDeOperacion() }, ct))
