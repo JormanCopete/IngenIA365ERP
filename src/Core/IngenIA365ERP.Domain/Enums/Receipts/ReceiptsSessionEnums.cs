@@ -36,6 +36,18 @@ public enum CashMovementKindR
     /// <c>PuenteDelPuntoDeVenta</c>), porque el punto de venta lo retira a la caja fuerte al cerrar; los demás medios siguen en las cuentas de Comercial.
     /// </summary>
     FromPointOfSale = 10,
+
+    /// <summary>
+    /// 2026-12-01, <c>Caja.EntregaConConfirmacion</c> (nuevo): la entrega de efectivo a otra caja de la oficina que espera que quien recibe la cuente. Sale de
+    /// lo esperado de quien entrega al registrarla y no entra a la otra caja hasta su <see cref="DeliveryReceived"/>. No emite hecho contable.
+    /// </summary>
+    DeliveryToBox = 11,
+
+    /// <summary>
+    /// 2026-12-01 (nuevo): la recepción de una <see cref="DeliveryToBox"/> en la caja que recibe, por lo que su cajero contó (cero = devuelta). Entra a lo
+    /// esperado de quien recibe; la diferencia con lo entregado vuelve a lo esperado de quien entregó. Emite <c>Caja</c> ← <c>Caja</c> por lo recibido.
+    /// </summary>
+    DeliveryReceived = 12,
 }
 
 /// <summary>Qué se hace con una diferencia de arqueo (data-model §2.3): nada, cuenta por cobrar al cajero, gasto o sobrante.</summary>

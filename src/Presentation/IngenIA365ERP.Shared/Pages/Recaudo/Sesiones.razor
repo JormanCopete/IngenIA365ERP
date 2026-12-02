@@ -6,6 +6,7 @@
 @inject SesionesClient Cliente
 @inject ConfiguracionDeRecaudoClient Configuracion
 @inject INotificationService Notification
+@implements IDisposable
 
 <PageTitle>Mi caja - IngenIA365ERP</PageTitle>
 
@@ -65,6 +66,26 @@
                         {
                             <p class="aviso aviso-alerta">Caja única: la caja del punto de venta de esta caja no está abierta.
                                 <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@AbrirCajaDelPuntoDeVentaAsync">Abrir la caja del punto de venta</SfButton></p>
+                        }
+                    }
+                    @* 2026-12-01, Caja.EntregaConConfirmacion: lo que le entregaron y tiene que contar, y lo que entregó y todavía no reciben. *@
+                    @foreach (var e in _entregas)
+                    {
+                        @if (e.Incoming)
+                        {
+                            <p class="aviso aviso-alerta">@e.Counterpart le entregó <strong>@e.Amount.ToString("N0")</strong> (@e.Number). Cuéntelo y confirme lo que recibe;
+                                no entra a su caja hasta que lo confirme.
+                                <PermissionGate Required="Receipts.Session.Move">
+                                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@(() => AbrirRecepcion(e))">Recibir</SfButton>
+                                </PermissionGate></p>
+                        }
+                        else
+                        {
+                            <p class="aviso aviso-info">Entregó <strong>@e.Amount.ToString("N0")</strong> a @e.Counterpart (@e.Number): por recibir. Su caja no cierra hasta que
+                                lo confirmen.
+                                <PermissionGate Required="Receipts.Session.Move">
+                                    <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => AbrirDevolucion(e))">Retirar la entrega</SfButton>
+                                </PermissionGate></p>
                         }
                     }
                 </Avisos>
@@ -170,6 +191,44 @@
     </DialogButtons>
 </SfDialog>
 
+<SfDialog @bind-Visible="_recepcionVisible" Header="@(_devolver ? "Devolver la entrega" : "Recibir la entrega")" Width="560px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+                @if (_entrega is { } en)
+                {
+                    <p>@(en.Incoming ? $"{en.Counterpart} le entregó" : $"Entregó a {en.Counterpart}") <strong>@en.Amount.ToString("N0")</strong> (@en.Number). @en.Reason</p>
+                    @if (_devolver)
+                    {
+                        <p class="aviso aviso-info">@(en.Incoming ? "La entrega vuelve entera a la caja que la entregó." : "La entrega vuelve entera a su caja.")</p>
+                    }
+                    else
+                    {
+                        <p class="ayuda">Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de
+                            quien entregó.</p>
+                        <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
+                        @if (TotalRecibido != en.Amount)
+                        {
+                            <p class="aviso aviso-alerta">Contó @TotalRecibido.ToString("N0") y le entregaron @en.Amount.ToString("N0"): diferencia de
+                                @((en.Amount - TotalRecibido).ToString("N0")).</p>
+                        }
+                    }
+                    <label class="campo">Motivo @(_devolver || TotalRecibido != en.Amount ? "" : "(opcional)")
+                        <input class="e-input" @bind="_motivoDeEntrega" maxlength="400" />
+                    </label>
+                }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        @if (!_devolver && _entrega is { Incoming: true })
+        {
+            <DialogButton Content="Devolver sin recibir" OnClick="@(() => _devolver = true)" Disabled="@_guardado.Activa" />
+        }
+        <DialogButton Content="@(_devolver ? "Devolver" : "Confirmar lo recibido")" IsPrimary="true" OnClick="@ConfirmarEntregaAsync" Disabled="@_guardado.Activa" />
+    </DialogButtons>
+</SfDialog>
+
 <SfDialog @bind-Visible="_reclasificacionVisible" Header="Reclasificar un medio" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
@@ -219,6 +278,13 @@
     private const string OpcionPrincipal = "principal", OpcionLlevar = "llevar", OpcionSacar = "sacar", OpcionOtraCaja = "otra";
     private string _opcion = OpcionOtraCaja;
     private DestinosDelEfectivoDto? _destinos;
+    private IReadOnlyList<EntregaPorRecibirDto> _entregas = [];
+    private EntregaPorRecibirDto? _entrega;
+    private readonly Dictionary<Guid, int> _recibido = [];
+    private string? _motivoDeEntrega;
+    private bool _recepcionVisible, _devolver;
+    private System.Threading.Timer? _vigia;
+    private decimal TotalRecibido => _denominaciones.Sum(d => _recibido.GetValueOrDefault(d.Id) * d.Valor);
 
     private string NombreDeLaBoveda => _destinos?.Mode == 1 ? "bóveda" : "caja fuerte";
 
@@ -251,6 +317,59 @@
                 : [];
         }
         await CargarAsync();
+        // 2026-12-01: las entregas de otras cajas llegan mientras la pantalla está abierta; se miran cada 30 segundos.
+        _vigia = new System.Threading.Timer(_ => InvokeAsync(VigilarEntregasAsync), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    public void Dispose() => _vigia?.Dispose();
+
+    private async Task VigilarEntregasAsync()
+    {
+        if (_actual is not { Status: 1 } s || _recepcionVisible || _guardado.Activa) return;
+        var antes = _entregas.Count;
+        await CargarEntregasAsync(s.PublicId);
+        if (_entregas.Count != antes) StateHasChanged();
+    }
+
+    private async Task CargarEntregasAsync(Guid sesion)
+    {
+        var r = await Cliente.EntregasPorRecibirAsync(sesion);
+        _entregas = r.IsSuccess && r.Value is not null ? r.Value : [];
+    }
+
+    private void AbrirRecepcion(EntregaPorRecibirDto e)
+    {
+        _entrega = e;
+        _devolver = false;
+        _motivoDeEntrega = null;
+        _recibido.Clear();
+        foreach (var d in e.Denominations) _recibido[d.DenominationPublicId] = d.Quantity;
+        _recepcionVisible = true;
+    }
+
+    private void AbrirDevolucion(EntregaPorRecibirDto e)
+    {
+        AbrirRecepcion(e);
+        _devolver = true;
+    }
+
+    private async Task ConfirmarEntregaAsync()
+    {
+        if (_actual is null || _entrega is not { } e) return;
+        if ((_devolver || TotalRecibido != e.Amount) && string.IsNullOrWhiteSpace(_motivoDeEntrega))
+        {
+            await Notification.WarningAsync(_devolver ? "Escriba por qué se devuelve." : "Escriba el motivo de la diferencia.");
+            return;
+        }
+        using var g = _guardado.Iniciar();
+        var r = _devolver
+            ? await Cliente.DevolverEntregaAsync(e.PublicId, new DevolucionDeEntregaRequest(_motivoDeEntrega!.Trim()), _clave)
+            : await Cliente.RecibirEntregaAsync(_actual.PublicId, e.PublicId, new RecepcionDeEntregaRequest(Billetes(_recibido), _motivoDeEntrega?.Trim()), _clave);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar."); return; }
+        _clave = new ClaveDeOperacion();
+        _recepcionVisible = false;
+        await Notification.SuccessAsync(_devolver ? "Entrega devuelta." : $"Entrega recibida ({r.Value!.Number}).");
+        await CargarAsync();
     }
 
     private async Task CargarAsync()
@@ -261,8 +380,10 @@
         _esperado = null;
         _esperados = null;
         _cajaUnica = null;
+        _entregas = [];
         if (_actual is { } s)
         {
+            await CargarEntregasAsync(s.PublicId);
             var cu = await Cliente.CajaUnicaAsync(s.PublicId);
             _cajaUnica = cu.IsSuccess ? cu.Value : null;
             // Lo esperado se ve con Receipts.Session.ViewExpected; sin el permiso, la consulta falla y no se muestra.
@@ -351,7 +472,9 @@
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el movimiento."); return; }
         _clave = new ClaveDeOperacion();
         _movimientoVisible = false;
-        await Notification.SuccessAsync($"Movimiento {r.Value!.Number} registrado.");
+        await Notification.SuccessAsync(r.Value!.Kind == 11
+            ? $"Entrega {r.Value.Number} registrada: queda por recibir hasta que la otra caja la cuente y la confirme."
+            : $"Movimiento {r.Value.Number} registrado.");
         await CargarAsync();
     }
 

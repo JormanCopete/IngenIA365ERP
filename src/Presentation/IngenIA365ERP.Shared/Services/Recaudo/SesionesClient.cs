@@ -60,6 +60,18 @@ public sealed record DestinosDelEfectivoDto(int? Mode, CajaPrincipalDestinoDto? 
 public sealed record MovimientoDeEfectivoDto(Guid PublicId, string Number, int Kind, string Description, decimal Amount, string? Counterpart, string Reason,
     DateTime MovedAt);
 
+/// <summary>
+/// 2026-12-01, Caja.EntregaConConfirmacion: una entrega entre cajas por recibir, vista desde una de las dos. <see cref="Incoming"/>: esta caja la recibe.
+/// </summary>
+public sealed record EntregaPorRecibirDto(Guid PublicId, string Number, bool Incoming, string? Counterpart, decimal Amount,
+    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt);
+
+public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
+
+public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaRequest> Denominations, string? Reason);
+
+public sealed record DevolucionDeEntregaRequest(string Reason);
+
 public sealed record CajaUnicaMedioDto(Guid PaymentMeansPublicId, string Code, decimal? Expected);
 
 public sealed record EsperadoDeSesionDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached);
@@ -199,6 +211,20 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
     /// <summary>2026-12-01: los movimientos de efectivo de la sesión, para el arqueo.</summary>
     public Task<ResultadoDeInventario<IReadOnlyList<MovimientoDeEfectivoDto>>> MovimientosDeEfectivoAsync(Guid sesion, CancellationToken ct = default) =>
         Get<IReadOnlyList<MovimientoDeEfectivoDto>>($"{Base}/sessions/{sesion}/cash-moves", ct);
+
+    /// <summary>2026-12-01: las entregas entre cajas que esta caja tiene por recibir o que entregó y nadie ha recibido.</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<EntregaPorRecibirDto>>> EntregasPorRecibirAsync(Guid sesion, CancellationToken ct = default) =>
+        Get<IReadOnlyList<EntregaPorRecibirDto>>($"{Base}/sessions/{sesion}/pending-deliveries", ct);
+
+    /// <summary>2026-12-01: la caja que recibe confirma la entrega con lo que contó.</summary>
+    public Task<ResultadoDeInventario<MovimientoDeCajaDto>> RecibirEntregaAsync(Guid sesion, Guid entrega, RecepcionDeEntregaRequest r, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<MovimientoDeCajaDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/deliveries/{entrega}/receive", r, clave, null, ct);
+
+    /// <summary>2026-12-01: la entrega vuelve entera a quien la entregó (la devuelve quien recibe o la retira quien entregó).</summary>
+    public Task<ResultadoDeInventario<MovimientoDeCajaDto>> DevolverEntregaAsync(Guid entrega, DevolucionDeEntregaRequest r, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<MovimientoDeCajaDto>(HttpMethod.Post, $"{Base}/sessions/deliveries/{entrega}/return", r, clave, null, ct);
 
     public Task<ResultadoDeInventario<MovimientoDeCajaDto>> MoverAsync(Guid sesion, MovimientoRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<MovimientoDeCajaDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/movements", r, clave, null, ct);

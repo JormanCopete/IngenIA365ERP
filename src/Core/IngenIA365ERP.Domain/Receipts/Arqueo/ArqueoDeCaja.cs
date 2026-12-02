@@ -124,6 +124,12 @@ public static class ArqueoDeCaja
                 case CashMovementKindR.TransferBetweenBoxes:
                     De(m.PaymentMeansId)[m.EsOrigen ? 4 : 3] += m.Amount;
                     break;
+                // 2026-12-01, Caja.EntregaConConfirmacion: la entrega sale de quien entrega (origen) y la recepción entra a quien recibe; la diferencia que
+                // vuelve a quien entregó llega como una recepción que no es suya (entra) o, si recibieron de más, como una entrega más (sale).
+                case CashMovementKindR.DeliveryToBox:
+                case CashMovementKindR.DeliveryReceived:
+                    De(m.PaymentMeansId)[(m.Kind == CashMovementKindR.DeliveryToBox) == m.EsOrigen ? 4 : 3] += m.Amount;
+                    break;
                 case CashMovementKindR.MeansReclassification:
                     De(m.PaymentMeansId)[4] += m.Amount;
                     De(m.ToPaymentMeansId ?? throw new ArgumentException("La reclasificación no trae el medio destino.", nameof(pedido)))[3] += m.Amount;

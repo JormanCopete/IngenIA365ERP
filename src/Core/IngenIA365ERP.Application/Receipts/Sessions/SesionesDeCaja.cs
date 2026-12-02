@@ -126,6 +126,11 @@ public static class SesionesDeCaja
             if (medio is null) continue;
             lista.Add(new MovimientoDeLaSesion(m.Kind, medio.Value, null, m.Amount, EsOrigen: false));
         }
+        // 2026-12-01, Caja.EntregaConConfirmacion: lo que la otra caja contó distinto de lo que esta le entregó vuelve a esta sesión (o sale, si contó de más).
+        foreach (var (medio, diferencia) in await EntregasRecibidasConDiferenciaAsync(db, sesion, medioDelEfectivo, ct))
+            lista.Add(diferencia > 0m
+                ? new MovimientoDeLaSesion(CashMovementKindR.DeliveryReceived, medio, null, diferencia, EsOrigen: true)
+                : new MovimientoDeLaSesion(CashMovementKindR.DeliveryToBox, medio, null, -diferencia, EsOrigen: true));
         // Feature 015, R1 (T0372; R-14): los egresos de caja de la sesión salen del efectivo —también el que después se anuló: la sesión que lo entregó no
         // cambia— y el dinero de un egreso anulado vuelve como entrada de la sesión donde se anula.
         if (medioDelEfectivo is { } efectivo)
@@ -139,6 +144,17 @@ public static class SesionesDeCaja
             lista.AddRange(vueltos.Select(v => new MovimientoDeLaSesion(CashMovementKindR.CashDisbursementReturn, efectivo, null, v, EsOrigen: false)));
         }
         return lista;
+    }
+
+    /// <summary>2026-12-01: las entregas de esta sesión que la otra caja recibió por otro valor, con la diferencia (positiva = recibieron menos). (nuevo)</summary>
+    private static async Task<IReadOnlyList<(int Medio, decimal Diferencia)>> EntregasRecibidasConDiferenciaAsync(IApplicationDbContext db, CashSession sesion,
+        int? medioDelEfectivo, CancellationToken ct)
+    {
+        var filas = await (from r in db.CashMovements.AsNoTracking()
+                           join e in db.CashMovements.AsNoTracking() on r.DeliveryMovementId equals e.Id
+                           where r.Kind == CashMovementKindR.DeliveryReceived && e.CashSessionId == sesion.Id && r.Amount != e.Amount
+                           select new { Medio = e.FromMeansId, Diferencia = e.Amount - r.Amount }).ToListAsync(ct);
+        return filas.Where(f => (f.Medio ?? medioDelEfectivo) is not null).Select(f => ((f.Medio ?? medioDelEfectivo)!.Value, f.Diferencia)).ToList();
     }
 
     /// <summary>Lo esperado por medio a este momento.</summary>
