@@ -203,9 +203,10 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                         $"La fila del crédito {numero} no corrige nada: escriba el primer vencimiento o marque «sin interés corriente» o «quitar el interés cargado».");
                     continue;
                 }
-                if (!creditos.TryGetValue(numero, out var credito) || credito.Origin != LoanOrigin.Migration || credito.Status != LoanStatus.Active)
+                if (!creditos.TryGetValue(numero, out var credito) || credito.Origin != LoanOrigin.Migration
+                    || credito.Status is not (LoanStatus.Active or LoanStatus.PaidOff))
                 {
-                    fila.Error(ColCredito, ErroresDeCorreccionDeLaCarga.CodigoCredito, $"El crédito {numero} no existe o no es un crédito migrado y activo.");
+                    fila.Error(ColCredito, ErroresDeCorreccionDeLaCarga.CodigoCredito, $"El crédito {numero} no existe o no es un crédito migrado, vigente o cancelado.");
                     continue;
                 }
                 if (!string.Equals(documentos.GetValueOrDefault(credito.DebtorPersonId), documento, StringComparison.Ordinal))
@@ -242,10 +243,12 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
             var operaciones = await db.LoanOperations.AsNoTracking()
                 .Where(o => o.LoanId == loanId && o.ReversedByOperationId == null && o.ReversesOperationId == null)
                 .Select(o => new { o.Kind, o.ValueDate }).ToListAsync(token);
-            if (operaciones.Count != 1 || operaciones[0].Kind != LoanOperationKind.OpeningBalance)
+            // 2026-12-02: los pagos sí se admiten (su reparto se corrige con PagoRedistribuidoPorValorNacional); cualquier otra operación no.
+            if (operaciones.Count(o => o.Kind == LoanOperationKind.OpeningBalance) != 1
+                || operaciones.Any(o => o.Kind is not (LoanOperationKind.OpeningBalance or LoanOperationKind.Payment)))
                 return (ColCredito, ErroresDeCorreccionDeLaCarga.CodigoCredito,
-                    $"El crédito {numero} ya tiene operaciones después de la carga (pagos, novedades o una corrección anterior): se corrige por novedad o condonación.");
-            var corte = operaciones[0].ValueDate;
+                    $"El crédito {numero} ya tiene operaciones después de la carga distintas de pagos (novedades, condonaciones o una corrección anterior): se corrige por novedad o condonación.");
+            var corte = operaciones.Single(o => o.Kind == LoanOperationKind.OpeningBalance).ValueDate;
             var cargado = await cargador.CargarAsync(loanId, null, corte, token);
             if (cargado is not { Listo: true })
                 return (ColCredito, ErroresDeCorreccionDeLaCarga.CodigoCredito, $"El crédito {numero} no se pudo leer: {cargado?.Error?.Message}");
@@ -290,6 +293,8 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
             var corregidos = new List<(FilaLeida Fila, CreditoCargado Cargado, LoanOperation Operacion, EntradaDeReconstruccion Entrada,
                 LoanTermsVersion? Condiciones)>();
             var ajustesDeCausacion = new List<(CreditoCargado Cargado, IReadOnlyList<DiferenciaDeLibro> Diferencias)>();
+            var repartos = new List<(CreditoCargado Cargado, IReadOnlyList<DiferenciaDeLibro> Diferencias)>();
+            var cancelados = new List<(Loan Credito, DateOnly Fecha)>();
             var propias = new List<(int LoanId, LoanOperation Operacion, MovimientoDeLibro Fila)>();
             var controles = new Dictionary<int, LoanControl>();
 
@@ -357,9 +362,10 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                 var reversasDelLibro = ajustes.Select(a =>
                     new MovimientoDeLibro(a.Fecha, LoanTransactionKind.CutoverInterestAdjustment, LoanConcept.CurrentInterest, a.Cuota, -a.Monto)).ToList();
                 EfectoEnElLibro efecto;
+                IReadOnlyList<MovimientoDeLibro> libro;
                 try
                 {
-                    var libro = marca >= corte ? (await cargador.LibroAsync([c.LoanId], marca, token))[c.LoanId] : [];
+                    libro = marca >= corte ? (await cargador.LibroAsync([c.LoanId], marca, token))[c.LoanId] : [];
                     efecto = EfectoEnElLibro.Calcular(cargado.Entrada!, entrada, CargadorDeReconstruccion.IdEnLaEntrada(operacion), corte, marca, libro,
                         reversasDelLibro);
                 }
@@ -368,16 +374,39 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                     c.Fila.Error(ColCredito, ex.Problema.Codigo, ex.Problema.Mensaje);
                     return;
                 }
-                var diferencias = efecto.Diferencias.Where(d => d.Diferencia != 0m).ToList();
-                if (efecto.Propias.Any(m => m.Clase != LoanTransactionKind.OpeningBalance) || diferencias.Any(d => !EsAjusteDeCausacion(d)))
+                // 2026-12-02: el reparto de los pagos se compara aparte (como el recálculo del corte y la corrección de un valor nacional): el interés que un
+                // pago cubrió y ya no se debe es una diferencia de su reparto (PagoRedistribuidoPorValorNacional), no un hecho distinto.
+                var diferencias = marca < corte
+                    ? []
+                    : new LibroTeorico(efecto.Despues.Libro.Movimientos.Where(m => m.Dia >= corte && m.Dia <= marca))
+                        .DiferenciasSeparandoLaCorreccionMonetaria(libro.Where(m => m.Dia >= corte && m.Dia <= marca)
+                            .Concat(efecto.Propias.Where(m => m.Dia <= marca))
+                            .Concat(reversasDelLibro.Where(m => m.Dia >= corte && m.Dia <= marca)).ToList(), marca, separarPagos: true)
+                        .Where(d => d.Diferencia != 0m).ToList();
+                if (efecto.Propias.Any(m => m.Clase != LoanTransactionKind.OpeningBalance) || diferencias.Any(d => !EsAjusteDeCausacion(d) && !EsReparto(d)))
                 {
                     c.Fila.Error(ColCredito, ErroresDeCorreccionDeLaCarga.CodigoLibro,
-                        $"Corregir el crédito {credito.Number} cambiaría hechos ya registrados (no sólo la causación): no se escribe nada.");
+                        $"Corregir el crédito {credito.Number} cambiaría hechos ya registrados (no sólo la causación y el reparto de sus pagos): no se escribe nada. "
+                        + string.Join("; ", efecto.Propias.Where(m => m.Clase != LoanTransactionKind.OpeningBalance).Select(m => $"{m.Clase} {m.Concepto} {m.Monto}")
+                            .Concat(diferencias.Where(d => !EsAjusteDeCausacion(d) && !EsReparto(d)).Select(d => $"{d.Concepto} cuota {d.Cuota} {d.Dia:yyyy-MM-dd} {d.Diferencia} (hechos {d.DeHechos}, pago {d.DePago})"))));
                     return;
                 }
                 propias.AddRange(efecto.Propias.Select(m => (c.LoanId, operacion, m)));
                 reversas.AddRange(ajustes.Select(a => (cargado, a)));
-                if (diferencias.Count > 0) ajustesDeCausacion.Add((cargado, diferencias));
+                var deCausacion = diferencias.Where(EsAjusteDeCausacion).ToList();
+                var deReparto = diferencias.Where(EsReparto).ToList();
+                // Lo recibido no cambia: si sin el interés quitado el pago cubre menos de lo que se debía, lo que sobra de él queda a favor del deudor
+                // (en el mismo PagoRedistribuidoPorValorNacional, como la corrección de un valor nacional), el día del pago.
+                var sobra = LibroTeorico.DescuadreDelReparto(deReparto);
+                if (sobra > 0m)
+                    deReparto.Add(new DiferenciaDeLibro(deReparto.Max(x => x.Dia), LoanConcept.CreditBalance, null, 0m, sobra) { DePago = true, DeHechos = true });
+                if (deCausacion.Count > 0) ajustesDeCausacion.Add((cargado, deCausacion));
+                if (deReparto.Count > 0) repartos.Add((cargado, deReparto));
+                // 2026-12-02: si sin el interés quitado los pagos cubren todo lo que se debe, el crédito queda cancelado el día de su último pago.
+                if (credito.Status == LoanStatus.Active && deReparto.Count > 0 && Deuda(efecto.Despues) == 0m)
+                    cancelados.Add((credito, await db.LoanOperations.AsNoTracking()
+                        .Where(o => o.LoanId == c.LoanId && o.Kind == LoanOperationKind.Payment && o.ReversedByOperationId == null)
+                        .MaxAsync(o => o.ValueDate, token)));
                 corregidos.Add((c, cargado, operacion, entrada, nuevas));
                 registradas.Add((operacion, credito.Number, c.Decision,
                     ajustes.Sum(a => a.Monto) - diferencias.Where(d => d.Concepto == LoanConcept.CurrentInterest).Sum(d => d.Diferencia)
@@ -392,10 +421,11 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
             foreach (var (loanId, operacion, fila) in propias)
                 registro.RegistrarTransacciones([RegistroDeCartera.FilaDeCorreccionDeLaCarga(loanId, fila, operacion, operacion.AccountingDate, ahora)]);
 
-            if (reversas.Count > 0 || ajustesDeCausacion.Count > 0)
+            if (reversas.Count > 0 || ajustesDeCausacion.Count > 0 || repartos.Count > 0)
             {
-                var dias = reversas.Select(r => r.Ajuste.Fecha).Concat(ajustesDeCausacion.SelectMany(a => a.Diferencias.Select(d => d.Dia))).ToList();
-                var afectados = reversas.Select(r => r.Cargado.Credito.Id).Concat(ajustesDeCausacion.Select(a => a.Cargado.Credito.Id)).Distinct().Count();
+                var dias = reversas.Select(r => r.Ajuste.Fecha).Concat(ajustesDeCausacion.Concat(repartos).SelectMany(a => a.Diferencias.Select(d => d.Dia))).ToList();
+                var afectados = reversas.Select(r => r.Cargado.Credito.Id).Concat(ajustesDeCausacion.Concat(repartos).Select(a => a.Cargado.Credito.Id))
+                    .Distinct().Count();
                 var corrida = new LendingProcessRun
                 {
                     Kind = LendingProcessKind.CutoverRecalculation, ProcessDate = reloj.HoyLocal, Status = LendingProcessRunStatus.Completed,
@@ -407,7 +437,7 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                 };
                 db.LendingProcessRuns.Add(corrida);
                 await db.SaveChangesAsync(token);
-                var datos = await partes.DatosAsync(reversas.Select(r => r.Cargado).Concat(ajustesDeCausacion.Select(a => a.Cargado))
+                var datos = await partes.DatosAsync(reversas.Select(r => r.Cargado).Concat(ajustesDeCausacion.Concat(repartos).Select(a => a.Cargado))
                     .DistinctBy(x => x.Credito.Id), token);
                 // Una tanda por día y por hecho: la llave única de las partes (corrida, tanda, sucursal, hecho) no lleva la fecha.
                 var tandas = 0;
@@ -434,6 +464,32 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                     foreach (var (cargadoDelDia, x) in porDia)
                         registro.RegistrarTransacciones(RegistroDeCartera.Diferencias(cargadoDelDia.Credito.Id, [x], null, corrida.Id, contable.Value, ahora,
                             afv.Value.Mensaje(cargadoDelDia.Credito.Id, dia, x.Concepto)));
+                }
+
+                // El reparto de los pagos que cambió (el interés quitado pasa a capital o a saldo a favor): PagoRedistribuidoPorValorNacional, por día valor,
+                // como el recálculo del corte.
+                foreach (var porDia in repartos.SelectMany(a => a.Diferencias.Select(d => (a.Cargado, Diferencia: d))).GroupBy(x => x.Diferencia.Dia))
+                {
+                    var dia = porDia.Key;
+                    var contable = await fechaContable.CalcularAsync(dia, token);
+                    if (contable.IsFailure)
+                    {
+                        corregidos[0].Fila.Fila.Error(ColCredito, contable.Error.Code, contable.Error.Message);
+                        return;
+                    }
+                    var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [dia] = ++tandas },
+                        usuario) { FechaDeRegistro = dia };
+                    var prn = await partes.MasivasAsync(origen, porDia.GroupBy(x => x.Cargado.Credito.Id).Select(g => new LineaDeCausacion(datos[g.Key], dia,
+                            g.Select(x => new MovimientoDeLibro(dia, LoanTransactionKind.PaymentReallocation, x.Diferencia.Concepto, x.Diferencia.Cuota,
+                                x.Diferencia.Diferencia)).ToList())).ToList(),
+                        PagoRedistribuidoPorValorNacionalV1.Type, ct: token);
+                    if (prn.IsFailure)
+                    {
+                        corregidos[0].Fila.Fila.Error(ColCredito, prn.Error.Code, prn.Error.Message);
+                        return;
+                    }
+                    registro.RegistrarTransacciones(porDia.Select(x => RegistroDeCartera.DiferenciaDeReparto(x.Cargado.Credito.Id, x.Diferencia, corrida.Id,
+                        contable.Value, ahora, prn.Value.Mensaje(x.Cargado.Credito.Id, dia, x.Diferencia.Concepto))).ToList());
                 }
 
                 foreach (var porFecha in reversas.GroupBy(r => r.Ajuste.Fecha))
@@ -470,6 +526,10 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                     registro.RegistrarPlanRegenerado(c.LoanId, planes.GetValueOrDefault(c.LoanId) + 1, nuevas ?? cargado.Vigentes, operacion, plan,
                         entrada.Festivos, ahora, null, corte);
             }
+
+            // El crédito que sin el interés quitado quedó pagado del todo pasa a cancelado.
+            foreach (var (credito, fecha) in cancelados)
+                RegistroDeCartera.CambiarEstado(credito, LoanStatus.PaidOff, fecha, "Cancelado al corregir la carga: sin el interés que no se debía cobrar, sus pagos cubren todo.");
 
             // Si el ciclo diario ya corrió: una versión nueva de la posición de cada día causado después del corte.
             var causados = corregidos.Where(x => controles[x.Fila.LoanId].LastAccruedDate > x.Operacion.ValueDate).ToList();
@@ -509,6 +569,13 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
         if (d.ZeroRate) yield return "sin interés corriente";
         if (d.RemoveLoadedInterest) yield return "sin el interés cargado";
     }
+
+    /// <summary>2026-12-02: el reparto de un pago que cambió (sin corrección monetaria): va en <c>PagoRedistribuidoPorValorNacional</c>.</summary>
+    private static bool EsReparto(DiferenciaDeLibro d) => d.DePago && !d.DeCorreccionMonetaria;
+
+    /// <summary>Lo que el deudor debe en el estado: todo saldo positivo salvo el anticipo y el saldo a favor.</summary>
+    private static decimal Deuda(EstadoDelCredito estado) =>
+        estado.Saldos.Where(s => s.Concepto is not (LoanConcept.Advance or LoanConcept.CreditBalance)).Sum(s => Math.Max(0m, s.Valor));
 
     /// <summary>Lo que se corrige como ajuste de causación: ni hechos, ni saldo a favor, ni reparto de pagos, ni corrección monetaria.</summary>
     private static bool EsAjusteDeCausacion(DiferenciaDeLibro d) =>
