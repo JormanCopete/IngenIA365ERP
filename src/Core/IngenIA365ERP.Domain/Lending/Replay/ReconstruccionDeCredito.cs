@@ -670,7 +670,10 @@ public static class ReconstruccionDeCredito
                 var aplico = AplicarAnticipos(c);
                 while (pendientes.Count > 0 && pendientes.Peek().FechaValor <= c)
                 {
-                    Aplicar(pendientes.Dequeue());
+                    // 2026-12-02: el ajuste del corte firmado antes que la operación del mismo día va primero (como lo vio la caja al simular).
+                    var operacion = pendientes.Dequeue();
+                    AplicarAjustes(c, operacion.RegistradoEn);
+                    Aplicar(operacion);
                     aplico = true;
                 }
                 if (AplicarAjustes(c)) aplico = true;
@@ -687,7 +690,12 @@ public static class ReconstruccionDeCredito
                 c = siguiente.Count > 0 ? siguiente.Min : fecha;
             }
             AplicarAnticipos(fecha);
-            while (pendientes.Count > 0) Aplicar(pendientes.Dequeue());
+            while (pendientes.Count > 0)
+            {
+                var operacion = pendientes.Dequeue();
+                AplicarAjustes(fecha, operacion.RegistradoEn);
+                Aplicar(operacion);
+            }
             AplicarAjustes(fecha);
 
             var plan = _ctx.Plan!;
@@ -738,11 +746,14 @@ public static class ReconstruccionDeCredito
         /// <summary>
         /// 2026-11-24 (feature 025, fase 3): aplica los ajustes del corte con fecha hasta <paramref name="dia"/>: cada uno suma al interés corriente de su
         /// cuota, fuera de la causación (fila <c>CutoverInterestAdjustment</c>). Devuelve si aplicó alguno.
+        /// <para>2026-12-02: con <paramref name="registradosHasta"/>, sólo los registrados hasta ese instante: los que se firmaron antes que una operación
+        /// del mismo día se aplican antes que ella. Hasta esa fecha el ajuste del día iba siempre después de las operaciones: el pago del día de la firma se
+        /// repartía al simular con el interés del corte y al aplicar sin él, y lo que la caja cobró por ese interés no quedaba en el libro.</para>
         /// </summary>
-        private bool AplicarAjustes(DateOnly dia)
+        private bool AplicarAjustes(DateOnly dia, DateTime? registradosHasta = null)
         {
             var aplico = false;
-            while (_ajustes.Count > 0 && _ajustes.Peek().Fecha <= dia)
+            while (_ajustes.Count > 0 && _ajustes.Peek().Fecha <= dia && (registradosHasta is null || _ajustes.Peek().RegistradoEn <= registradosHasta))
             {
                 var a = _ajustes.Dequeue();
                 _ctx.Mover(a.Fecha, LoanTransactionKind.CutoverInterestAdjustment, LoanConcept.CurrentInterest, a.Cuota, a.Monto, null);
