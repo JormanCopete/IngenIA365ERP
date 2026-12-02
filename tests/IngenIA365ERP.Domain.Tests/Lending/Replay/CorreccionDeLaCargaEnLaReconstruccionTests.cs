@@ -59,6 +59,30 @@ public class CorreccionDeLaCargaEnLaReconstruccionTests
         despues.CapitalVencido.Should().Be(0m, "vence el 28 de febrero, como el primer descuento del plano");
     }
 
+    /// <summary>
+    /// 2026-12-02 (producción): la venta con el primer descuento corrido se cargó con su vencimiento antes del corte (7 de noviembre) y quedó vencida sin
+    /// estarlo. La corrección también la corre: vence en el primer descuento del plano y deja de estar en mora.
+    /// </summary>
+    [Fact]
+    public void La_cuota_cargada_vencida_antes_del_corte_tambien_se_corre()
+    {
+        var e = Migrado();
+        var vencida = e with
+        {
+            Operaciones = [e.Operaciones[0] with
+            {
+                CuotasMigradas = [new CuotaMigrada(1, new DateOnly(2026, 11, 7), 100_000m)],
+            }],
+        };
+
+        var antes = MotorDeCartera.Reconstruir(vencida, new DateOnly(2026, 12, 2));
+        var despues = MotorDeCartera.Reconstruir(Corregido(vencida, new DateOnly(2027, 1, 6)), new DateOnly(2026, 12, 2));
+
+        antes.CapitalVencido.Should().Be(100_000m, "se cargó vencida el 7 de noviembre");
+        despues.Plan!.Cuotas.Single().Vencimiento.Should().Be(new DateOnly(2027, 1, 6));
+        despues.CapitalVencido.Should().Be(0m, "vence en el primer descuento del plano");
+    }
+
     [Fact]
     public void Varias_cuotas_pendientes_quedan_mensuales_desde_la_fecha_nueva()
     {
