@@ -3,6 +3,7 @@
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Tesoreria
 @inject ChequesYRemesasClient ChequesApi
+@inject LotesClient LotesApi
 @inject INotificationService Notification
 @inject IngenIA365ERP.Shared.Services.Adjuntos.AdjuntosClient Adjuntos
 @inject IngenIA365ERP.Shared.Services.Nomina.DescargaDeArchivos Descargas
@@ -34,14 +35,28 @@
             <h4>Emitir los cheques de un lote</h4>
             <IndicadorDeCarga Cargando="@_emision.Activa" Texto="Emitiendo…">
                 <div class="form-grid">
-                    <label class="campo">Lote (identificador) <input class="e-input" @bind="_lote" /></label>
+                    @* 2026-12-02: el lote se elige de la lista de lotes de cheques aprobados o enviados (antes se pedía su identificador interno, que ninguna pantalla
+                       mostraba); la chequera, entre las de la cuenta del lote. *@
+                    <label class="campo">Lote de cheques
+                        <select class="e-input" @bind="_lote" @bind:after="@(() => _chequera = "")">
+                            <option value="">— Elija —</option>
+                            @foreach (var l in _lotesDeCheques)
+                            {
+                                <option value="@l.PublicId">@l.Number · @l.BankAccountCode · @l.OrderCount orden(es) · @l.Total.ToString("N2")</option>
+                            }
+                        </select>
+                    </label>
                     <label class="campo">Chequera
                         <select class="e-input" @bind="_chequera">
                             <option value="">— Elija —</option>
-                            @foreach (var k in _chequeras.Where(x => x.Status == 1)) { <option value="@k.PublicId">@k.BankAccountCode · desde @k.NextNumber</option> }
+                            @foreach (var k in ChequerasDelLote) { <option value="@k.PublicId">@k.BankAccountCode · desde @k.NextNumber</option> }
                         </select>
                     </label>
                 </div>
+                @if (_lotesDeCheques.Count == 0)
+                {
+                    <p class="aviso aviso-info">No hay lotes de cheques aprobados. Arme uno en Lotes de pago con la forma «Cheques» y que otra persona lo apruebe.</p>
+                }
                 <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@EmitirAsync">Emitir</SfButton></div>
             </IndicadorDeCarga>
         </section>
@@ -109,12 +124,26 @@
     private int _estado;
     private string _lote = "", _chequera = "";
     private string? _constancia, _motivo;
+    private IReadOnlyList<LoteDePagoDto> _lotesDeCheques = [];
+
+    /// <summary>Las chequeras activas de la cuenta del lote elegido (el servidor rechaza una de otra cuenta); sin lote, todas las activas.</summary>
+    private IEnumerable<ChequeraDto> ChequerasDelLote =>
+        _chequeras.Where(x => x.Status == 1
+            && (_lotesDeCheques.FirstOrDefault(l => l.PublicId.ToString() == _lote) is not { } lote || x.BankAccountCode == lote.BankAccountCode));
 
     protected override async Task OnInitializedAsync()
     {
         var k = await ChequesApi.ChequerasAsync();
         if (k.IsSuccess) _chequeras = k.Value ?? [];
+        await CargarLotesAsync();
         await CargarAsync();
+    }
+
+    /// <summary>Los lotes de forma «Cheques» (3) aprobados (3), enviados (5) o confirmados en parte (6): los que el servidor deja emitir.</summary>
+    private async Task CargarLotesAsync()
+    {
+        var l = await LotesApi.LotesAsync();
+        _lotesDeCheques = l.IsSuccess ? l.Value?.Where(x => x.Form == 3 && x.Status is 3 or 5 or 6).ToList() ?? [] : [];
     }
 
     private async Task CargarAsync()
@@ -132,6 +161,7 @@
         var r = await ChequesApi.EmitirDelLoteAsync(lote, new EmitirChequesRequest(chequera, true, true), new ClaveDeOperacion());
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron emitir los cheques."); return; }
         await Notification.SuccessAsync($"{r.Value?.Count ?? 0} cheque(s) emitidos.");
+        await CargarLotesAsync();
         await CargarAsync();
     }
 

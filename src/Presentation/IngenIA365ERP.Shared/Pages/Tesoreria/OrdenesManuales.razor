@@ -26,7 +26,7 @@
             </select>
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
             <PermissionGate Required="Treasury.ManualOrders.Create">
-                <SfButton CssClass="e-primary" Disabled="@(_conceptos.Count == 0)" OnClick="@(() => { _clave = new(); _visible = true; })">Preparar una orden</SfButton>
+                <SfButton CssClass="e-primary" Disabled="@(_conceptos.Count == 0)" OnClick="@AbrirPreparacion">Preparar una orden</SfButton>
             </PermissionGate>
         </div>
     </div>
@@ -110,8 +110,24 @@
                     }
                     <label class="campo">Valor bruto * <input class="e-input" type="number" step="0.01" @bind="_bruto" /></label>
                     <label class="campo">Retención en la fuente <input class="e-input" type="number" step="0.01" @bind="_retencion" /></label>
-                    <label class="campo">Soporte (adjunto) * <input class="e-input" @bind="_soporte" /></label>
                     <label class="campo campo-ancho">Concepto del pago * <input class="e-input" @bind="_texto" maxlength="120" /></label>
+                </div>
+                @* 2026-12-02: el soporte se sube aquí (antes se pedía el identificador del adjunto en un cuadro de texto y no había cómo subirlo). Su dueño es el
+                   beneficiario, porque la orden todavía no existe. *@
+                <div class="campo campo-ancho">Soporte (factura, cuenta de cobro o acta) *
+                    @if (_beneficiario is null)
+                    {
+                        <p class="texto-apoyo">Elija primero el beneficiario.</p>
+                    }
+                    else
+                    {
+                        <SubirSoporte OwnerEntityType="@OrdenesManualesClient.DuenoDeSoportes" OwnerEntityPublicId="@_beneficiario.PublicId"
+                                      Rotulo="Adjuntar el soporte" OnDisponible="@SoporteDisponible" />
+                        @if (_soporteNombre is not null)
+                        {
+                            <p class="aviso aviso-ok">Soporte adjunto, @_soporteNombre.</p>
+                        }
+                    }
                 </div>
                 @if (ConceptoElegido is { RequiresWithholding: true } elegido)
                 {
@@ -136,7 +152,7 @@
     private PersonSearchPicker.PersonSearchItem? _beneficiario;
     private int _aprobacion, _forma = 1;
     private string _concepto = "", _cuentaDestino = "", _soporte = "";
-    private string? _texto, _cCodigo, _cNombre, _cNota;
+    private string? _texto, _cCodigo, _cNombre, _cNota, _soporteNombre;
     private decimal _bruto, _retencion, _cTope;
     private bool _visible, _cRetencion;
 
@@ -164,10 +180,27 @@
     {
         _beneficiario = persona;
         _cuentaDestino = "";
+        _soporte = "";
+        _soporteNombre = null;
         _cuentasDelBeneficiario = [];
         if (persona is null) return;
         var r = await CuentasDePersona.ListarAsync(persona.PublicId);
         if (r.IsSuccess && r.Value is not null) _cuentasDelBeneficiario = r.Value.Where(x => x.Status == 2).ToList();
+    }
+
+    /// <summary>El soporte quedó disponible en el almacén: es el que se cita al preparar.</summary>
+    private void SoporteDisponible(Guid adjunto)
+    {
+        _soporte = adjunto.ToString();
+        _soporteNombre = "listo para preparar la orden";
+    }
+
+    private void AbrirPreparacion()
+    {
+        _clave = new();
+        _soporte = "";
+        _soporteNombre = null;
+        _visible = true;
     }
 
     private async Task PrepararAsync()
