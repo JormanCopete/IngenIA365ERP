@@ -386,6 +386,9 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                 await db.SaveChangesAsync(token);
                 var datos = await partes.DatosAsync(reversas.Select(r => r.Cargado).Concat(ajustesDeCausacion.Select(a => a.Cargado))
                     .DistinctBy(x => x.Credito.Id), token);
+                // Una tanda por día y por hecho: la llave única de las partes (corrida, tanda, sucursal, hecho) no lleva la fecha (2026-12-02: con dos
+                // días causados después del corte, la tanda 1 de cada día chocaba).
+                var tandas = 0;
 
                 // Lo causado con el plan anterior después del corte: filas de ajuste de causación con su AjusteDeCausacionPorFechaValor, por día.
                 foreach (var porDia in ajustesDeCausacion.SelectMany(a => a.Diferencias.Select(d => (a.Cargado, Diferencia: d))).GroupBy(x => x.Diferencia.Dia))
@@ -397,7 +400,7 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                         corridos[0].Credito.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, contable.Error.Code, contable.Error.Message);
                         return;
                     }
-                    var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [dia] = 1 },
+                    var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [dia] = ++tandas },
                         usuario) { FechaDeRegistro = dia };
                     var afv = await partes.MasivasAsync(origen, porDia.GroupBy(x => x.Cargado.Credito.Id).Select(g => new LineaDeCausacion(datos[g.Key], dia,
                             g.Select(x => new MovimientoDeLibro(dia, LoanTransactionKind.AccrualAdjustment, x.Diferencia.Concepto, x.Diferencia.Cuota,
@@ -422,7 +425,7 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                         corridos[0].Credito.Filas[0].Fila.Error(PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito, contable.Error.Code, contable.Error.Message);
                         return;
                     }
-                    var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [fecha] = 1 },
+                    var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [fecha] = ++tandas },
                         usuario) { FechaDeRegistro = fecha };
                     var idc = await partes.MasivasAsync(origen, porFecha.Select(r => new LineaDeCausacion(datos[r.Cargado.Credito.Id], fecha,
                         [new MovimientoDeLibro(fecha, LoanTransactionKind.CutoverInterestAdjustment, LoanConcept.CurrentInterest, r.Ajuste.Cuota, -r.Ajuste.Monto)]))
@@ -436,6 +439,7 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                         registro.RegistrarReversoDelAjusteDelCorte(r.Cargado.Credito.Id, r.Ajuste.Cuota, r.Ajuste.Monto, fecha, corrida.Id, contable.Value, ahora,
                             idc.Value.Mensaje(r.Cargado.Credito.Id, fecha, LoanConcept.CurrentInterest));
                 }
+                corrida.BatchCount = tandas;
             }
 
             // La versión del plan corrido, vigente desde el corte.
