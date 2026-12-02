@@ -111,8 +111,62 @@ public class AbonoInmediatoTests
         var d = Distribuir(AlDia(), PaymentModality.SpecificInstallment, c5.Capital + 1_000m, cuota: 5);
 
         d.Lineas.Select(l => (l.Cuota, l.Concepto, l.Monto)).Should().Equal((5, LoanConcept.Principal, c5.Capital));
+        d.Anticipo.Should().Be(1_000m, "el interés de la cuota 5 todavía no está en el libro: lo cubre al vencer");
+        d.CuotaDelAnticipo.Should().Be(5);
+        d.Excedente.Should().Be(0m);
+        CuadraElValor(d);
+    }
+
+    /// <summary>
+    /// 2026-12-02 (COOFLOPAL, crédito 65-83226): la cuota específica completa de un período que no ha empezado —la del descuento por pago anticipado—. El
+    /// capital se abona de una vez y el interés, que la causación todavía no reconoció, queda como anticipo de la cuota; antes volvía como excedente y la
+    /// caja rechazaba el recibo. Sólo lo que pasa del valor de la cuota vuelve al recaudador.
+    /// </summary>
+    [Fact]
+    public void La_cuota_especifica_completa_de_un_periodo_sin_empezar_deja_su_interes_como_anticipo()
+    {
+        var estado = AlDia();
+        var c5 = Plan.Cuotas[4];
+        var valor = AplicadorDePagos.ValorDeCuota(estado, c5);
+
+        var d = Distribuir(estado, PaymentModality.SpecificInstallment, valor, cuota: 5);
+
+        d.Lineas.Select(l => (l.Cuota, l.Concepto, l.Monto)).Should().Equal((5, LoanConcept.Principal, c5.Capital));
+        d.Anticipo.Should().Be(c5.Interes);
+        d.CuotaDelAnticipo.Should().Be(5);
+        d.Excedente.Should().Be(0m, "Cartera recibe la cuota completa");
+        d.Cancela.Should().BeFalse();
+        CuadraElValor(d);
+
+        var conDeMas = Distribuir(estado, PaymentModality.SpecificInstallment, valor + 2_500m, cuota: 5);
+        conDeMas.Anticipo.Should().Be(c5.Interes);
+        conDeMas.Excedente.Should().Be(2_500m, "lo que pasa del valor de la cuota vuelve al recaudador");
+    }
+
+    [Fact]
+    public void La_cuota_especifica_de_un_periodo_ya_reconocido_se_abona_entera_sin_anticipo()
+    {
+        var c1 = Plan.Cuotas[0];
+        var conTodoElInteres = EstadoDelCredito.Armado(AntesDelPrimerVencimiento, Plan,
+            [.. Plan.Cuotas.Select(c => new SaldoDeCuota(c.Numero, LoanConcept.Principal, c.Capital)), new SaldoDeCuota(1, LoanConcept.CurrentInterest, c1.Interes)]);
+
+        var d = Distribuir(conTodoElInteres, PaymentModality.SpecificInstallment, AplicadorDePagos.ValorDeCuota(conTodoElInteres, c1), cuota: 1);
+
+        d.Lineas.Sum(l => l.Monto).Should().Be(c1.Capital + c1.Interes);
         d.Anticipo.Should().Be(0m);
-        d.Excedente.Should().Be(1_000m, "lo que excede la cuota vuelve al recaudador");
+        d.Excedente.Should().Be(0m);
+    }
+
+    [Fact]
+    public void La_cuota_especifica_que_cubre_lo_ultimo_del_libro_no_cancela_si_falta_su_interes()
+    {
+        var ultima = Plan.Cuotas[^1];
+        var soloLaUltima = EstadoDelCredito.Armado(AntesDelPrimerVencimiento, Plan, [new SaldoDeCuota(ultima.Numero, LoanConcept.Principal, ultima.Capital)]);
+
+        var d = Distribuir(soloLaUltima, PaymentModality.SpecificInstallment, ultima.Capital + ultima.Interes, cuota: ultima.Numero);
+
+        d.Anticipo.Should().Be(ultima.Interes);
+        d.Cancela.Should().BeFalse("el interés de la última cuota todavía se debe");
     }
 
     [Fact]
