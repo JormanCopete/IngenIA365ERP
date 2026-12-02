@@ -46,6 +46,12 @@ public class CashMovement : AuditableEntity, IHechoInmutable, IngenIA365ERP.Doma
     /// </summary>
     public int? DeliveryMovementId { get; set; }
 
+    /// <summary>
+    /// 2026-12-01 (nuevo): en una <see cref="CashMovementKindR.FromPointOfSaleDelivery"/>, el documento del retiro del punto de venta (<c>INV_Documents.PublicId</c>;
+    /// sin llave foránea: es de otro módulo). Una sola recepción por retiro.
+    /// </summary>
+    public Guid? PosMovementDocumentPublicId { get; set; }
+
     /// <summary>El segundo custodio con <c>Caja.DobleCustodia</c> (FR-182).</summary>
     public int? SecondCustodianUserId { get; set; }
 

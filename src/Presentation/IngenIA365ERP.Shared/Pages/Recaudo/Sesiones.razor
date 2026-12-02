@@ -73,8 +73,8 @@
                     {
                         @if (e.Incoming)
                         {
-                            <p class="aviso aviso-alerta">@e.Counterpart le entregó <strong>@e.Amount.ToString("N0")</strong> (@e.Number). Cuéntelo y confirme lo que recibe;
-                                no entra a su caja hasta que lo confirme.
+                            <p class="aviso aviso-alerta">@(e.FromPointOfSale ? $"La caja del punto de venta {e.Counterpart} retiró" : $"{e.Counterpart} le entregó")
+                                <strong>@e.Amount.ToString("N0")</strong> (@e.Number). Cuéntelo y confirme lo que recibe; no entra a su caja hasta que lo confirme.
                                 <PermissionGate Required="Receipts.Session.Move">
                                     <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@(() => AbrirRecepcion(e))">Recibir</SfButton>
                                 </PermissionGate></p>
@@ -204,8 +204,9 @@
                     }
                     else
                     {
-                        <p class="ayuda">Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de
-                            quien entregó.</p>
+                        <p class="ayuda">@(en.FromPointOfSale
+                            ? "Cuente lo que recibe del punto de venta. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la política de la cooperativa."
+                            : "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de quien entregó.")</p>
                         <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
                         @if (TotalRecibido != en.Amount)
                         {
@@ -221,7 +222,7 @@
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        @if (!_devolver && _entrega is { Incoming: true })
+        @if (!_devolver && _entrega is { Incoming: true, FromPointOfSale: false })
         {
             <DialogButton Content="Devolver sin recibir" OnClick="@(() => _devolver = true)" Disabled="@_guardado.Activa" />
         }
