@@ -25,6 +25,7 @@ public static class TextosDeInformesDeCartera
         LoanOperationKind.CreditBalanceResolution => "Resolución de saldo a favor",
         LoanOperationKind.ProvisionalCollection => "Cobro provisional",
         LoanOperationKind.PrepaidCyclesAtCutoff => "Ciclos pagados al corte",
+        LoanOperationKind.MigratedLoadCorrection => "Corrección de la carga",
         _ => clase.ToString(),
     };
 

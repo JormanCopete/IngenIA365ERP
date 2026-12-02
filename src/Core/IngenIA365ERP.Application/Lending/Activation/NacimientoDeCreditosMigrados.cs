@@ -204,7 +204,9 @@ public sealed class NacimientoDeCreditosMigrados(
                 Origin = LoanOrigin.Migration,
                 Status = LoanStatus.Active,
                 ApprovedAmount = fila.OriginalAmount,
-                OpenedOn = corte,
+                // 2026-12-02 (pedido del dueño, COOFLOPAL): la fecha del crédito es la de su desembolso en el plano (la de la obligación en el sistema
+                // anterior), no el corte: la muestran el estado de cuenta y los informes, y la reportan las centrales y el SICSES. Nunca posterior al corte.
+                OpenedOn = fila.DisbursementDate < corte ? fila.DisbursementDate : corte,
                 SourceInvoiceNumber = fila.InvoiceNumber is { } f ? Recortar(f, 30) : null,
                 SourceSalesDocumentPublicId = venta?.SaleDocumentPublicId,
                 SourcePaymentPublicId = venta?.CreditPaymentPublicId,

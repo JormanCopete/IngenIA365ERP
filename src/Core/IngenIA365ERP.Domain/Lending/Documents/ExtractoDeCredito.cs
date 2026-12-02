@@ -244,6 +244,7 @@ public static class ExtractoDeCredito
         LoanOperationKind.Payment => "Pago",
         LoanOperationKind.ProvisionalCollection => "Recaudo provisional",
         LoanOperationKind.PrepaidCyclesAtCutoff => "Ciclos pagados al corte",
+        LoanOperationKind.MigratedLoadCorrection => "Corrección de la carga",
         _ => "Operación",
     };
 }

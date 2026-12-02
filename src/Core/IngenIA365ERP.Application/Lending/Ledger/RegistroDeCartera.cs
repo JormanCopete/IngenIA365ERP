@@ -472,6 +472,32 @@ public sealed class RegistroDeCartera(IApplicationDbContext db)
     }
 
     /// <summary>
+    /// 2026-12-02 (pedido del dueño): una fila de la corrección de un crédito de la carga (<c>MigratedLoadCorrection</c>): el interés corriente cargado que
+    /// sale, como <c>OpeningBalance</c> negativo de la operación, sin mensaje (el saldo inicial no tuvo hecho contable; lo ajusta la contadora). (nuevo)
+    /// </summary>
+    public static LoanTransaction FilaDeCorreccionDeLaCarga(int loanId, MovimientoDeLibro fila, LoanOperation operacion, DateOnly fechaContable,
+        DateTime registradoEn)
+    {
+        ArgumentNullException.ThrowIfNull(fila);
+        ArgumentNullException.ThrowIfNull(operacion);
+        if (fila.Clase != LoanTransactionKind.OpeningBalance || fila.Monto >= 0m || operacion.Kind != LoanOperationKind.MigratedLoadCorrection)
+            throw new InvalidOperationException("La corrección de la carga sólo quita saldo inicial (OpeningBalance negativo) de su operación.");
+        return new LoanTransaction
+        {
+            LoanId = loanId,
+            Operation = operacion,
+            OperationId = operacion is { Id: not 0 } op ? op.Id : null,
+            Kind = fila.Clase,
+            Concept = fila.Concepto,
+            InstallmentNumber = fila.Cuota,
+            Amount = fila.Monto,
+            ValueDate = fila.Dia,
+            AccountingDate = fechaContable,
+            RegisteredAt = Utc(registradoEn),
+        };
+    }
+
+    /// <summary>
     /// Las filas de las diferencias de una conciliación <b>por familia</b> (US5, T33; <see cref="LibroTeorico.DiferenciasPorFamilia"/>): cada
     /// diferencia por (día valor, concepto, cuota) es una fila nueva enlazada a <paramref name="operacion"/>, con la clase de
     /// <see cref="Domain.Lending.Reversos.EspejosDelReverso.ClaseDeLaDiferencia"/> —<c>PaymentReallocation</c> la de los hechos (un pago posterior
