@@ -235,7 +235,11 @@ public sealed class ImportPrepaidCyclesCommandHandler(
         {
             const string Credito = PlantillaDeCiclosPagadosAlCorte.Columnas.NumeroDeCredito;
             const string Ciclo = PlantillaDeCiclosPagadosAlCorte.Columnas.Ciclo;
-            var operaciones = await db.LoanOperations.AsNoTracking().Where(o => o.LoanId == loanId).Select(o => new { o.Kind, o.ValueDate }).ToListAsync(token);
+            // Un pago anulado y su reverso no cuentan: la reconstrucción los descarta en pareja (2026-12-02, un pago cobrado antes de correr el plan y
+            // anulado en la caja). Cualquier otra operación viva sí bloquea.
+            var operaciones = await db.LoanOperations.AsNoTracking()
+                .Where(o => o.LoanId == loanId && o.ReversedByOperationId == null && o.ReversesOperationId == null)
+                .Select(o => new { o.Kind, o.ValueDate }).ToListAsync(token);
             if (operaciones.Count != 1 || operaciones[0].Kind != LoanOperationKind.OpeningBalance)
                 return (Credito, ErroresDeCiclosPagados.CodigoCredito,
                     $"El crédito {numero} ya tiene operaciones después de la carga (pagos, novedades o una corrección anterior): sus ciclos se corrigen por novedad.");
