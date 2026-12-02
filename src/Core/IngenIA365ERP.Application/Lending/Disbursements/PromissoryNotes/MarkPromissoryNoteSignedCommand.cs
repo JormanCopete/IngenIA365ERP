@@ -10,10 +10,10 @@ using MediatR;
 namespace IngenIA365ERP.Application.Lending.Disbursements.PromissoryNotes;
 
 /// <summary>
-/// Marca firmado el pagaré físico (2026-12-02, pedido del dueño: generar el pagaré en la solicitud, hacerlo firmar y desembolsar sin escanearlo;
-/// <c>POST /api/lending/promissory-notes/{id}/signed</c>, <c>Lending.PromissoryNotes.Manage</c>, con clave). Sólo un físico creado o pendiente de
-/// firma (<c>Lending.PromissoryNote.InvalidState</c>), con la fecha de firma, que no puede ser futura ni anterior a la emisión. Queda
-/// <c>Signed</c>, que ya perfecciona el físico para desembolsar (FR-044); la custodia con el escaneo se puede registrar después. (nuevo)
+/// Marca firmado el pagaré que se firma en papel —el generado por el sistema o el físico— (2026-12-02, pedido del dueño: generar el pagaré en la
+/// solicitud, hacerlo firmar y desembolsar sin escanearlo; <c>POST /api/lending/promissory-notes/{id}/signed</c>, <c>Lending.PromissoryNotes.Manage</c>,
+/// con clave). Sólo uno creado o pendiente de firma (<c>Lending.PromissoryNote.InvalidState</c>), con la fecha de firma, que no puede ser futura ni
+/// anterior a la emisión. Queda <c>Signed</c>, que ya lo perfecciona para desembolsar (FR-044); la custodia con el escaneo se puede registrar después. (nuevo)
 /// </summary>
 public sealed record MarkPromissoryNoteSignedCommand(Guid PromissoryNotePublicId, DateOnly SignedOn) : IRequest<Result<PromissoryNoteDto>>, IOperacionIdempotente
 {
@@ -40,9 +40,9 @@ public sealed class MarkPromissoryNoteSignedCommandHandler(
         var leido = await DepositoDelPagare.LeerAsync(db, alcance, auditoria, request.PromissoryNotePublicId, seguir: true, ct);
         if (leido.IsFailure) return Falla(leido.Error);
         var p = leido.Value.Pagare;
-        if (p.Kind != PromissoryNoteKind.Physical || p.Status is not (PromissoryNoteStatus.Created or PromissoryNoteStatus.PendingSignature))
-            return Falla(ErroresDePagare.EstadoInvalido(p.Status.ToString(), p.Kind == PromissoryNoteKind.Physical
-                ? "sólo se marca firmado un pagaré físico creado o pendiente de firma."
+        if (!p.SeFirmaEnPapel || p.Status is not (PromissoryNoteStatus.Created or PromissoryNoteStatus.PendingSignature))
+            return Falla(ErroresDePagare.EstadoInvalido(p.Status.ToString(), p.SeFirmaEnPapel
+                ? "sólo se marca firmado un pagaré creado o pendiente de firma."
                 : "la firma del desmaterializado la informa el depósito: actualice el estado del pagaré."));
 
         var hoy = reloj.HoyLocal;

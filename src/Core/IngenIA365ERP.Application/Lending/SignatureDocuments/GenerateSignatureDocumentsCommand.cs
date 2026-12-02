@@ -119,7 +119,7 @@ public sealed class GetApplicationSignatureDocumentsQueryHandler(IApplicationDbC
 /// genera en un PDF los documentos para firma de una solicitud <b>aprobada y vigente</b> con las plantillas activas que le aplican (por canal de pago
 /// y línea): el pagaré, la carta de instrucciones, la libranza cuando el crédito se paga por nómina y los demás de la cooperativa.
 /// <list type="bullet">
-/// <item>Si la solicitud no tiene pagaré vivo y hay plantilla de pagaré, crea el pagaré <b>físico</b> con el número de la solicitud; si ya lo tiene,
+/// <item>Si la solicitud no tiene pagaré vivo y hay plantilla de pagaré, crea el pagaré <b>generado por el sistema</b> con el número de la solicitud; si ya lo tiene,
 /// usa su número (un físico creado sin número se imprime con el de la solicitud). Con pagaré desmaterializado no imprime el pagaré ni la carta (se firman en el depósito).</item>
 /// <item>Los campos propios que se digitan y son obligatorios deben llegar (<c>Lending.SignatureDocuments.FieldsMissing</c>); lo que el sistema no
 /// pudo llenar sale con raya para llenar a mano y se informa.</item>
@@ -180,7 +180,8 @@ public sealed class GenerateSignatureDocumentsCommandHandler(
         var valores = propios.Valores(request.Values);
         if (valores.IsFailure) return Falla(valores.Error);
 
-        // El pagaré: el vivo, o uno físico nuevo con el número de la solicitud si hay plantilla de pagaré.
+        // El pagaré: el vivo, o uno nuevo generado por el sistema con el número de la solicitud si hay plantilla de pagaré (2026-12-02: antes nacía
+        // «físico»; el dueño pidió que el generado sea su propia forma y la de por defecto).
         if (pagare is null && plantillas.Any(t => t.Kind == SignatureDocumentKind.PromissoryNote))
         {
             // Desembolsada sin pagaré: el nuevo respalda al crédito que nació de la solicitud.
@@ -189,7 +190,7 @@ public sealed class GenerateSignatureDocumentsCommandHandler(
                 : null;
             pagare = new PromissoryNote
             {
-                Kind = PromissoryNoteKind.Physical,
+                Kind = PromissoryNoteKind.SystemGenerated,
                 ApplicationId = s.Id,
                 LoanId = credito,
                 IssuedOn = hoy,

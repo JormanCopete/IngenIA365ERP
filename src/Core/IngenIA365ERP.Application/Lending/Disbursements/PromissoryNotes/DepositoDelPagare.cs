@@ -150,6 +150,12 @@ public sealed class DepositoDelPagare(
                 .Where(a => a.OwnerEntityType == AdjuntosDeModulo.DocumentoDeGarantia && ids.Contains(a.OwnerEntityPublicId))
                 .Select(a => new { a.OwnerEntityPublicId, a.PublicId }).ToListAsync(ct))
             .ToLookup(a => a.OwnerEntityPublicId, a => a.PublicId);
+        // 2026-12-02: el PDF vigente de los documentos para firma en que salió cada pagaré, para verlo desde la solicitud.
+        var generados = (await db.SignatureDocumentSets.AsNoTracking()
+                .Where(j => !j.IsDeleted && j.Status == SignatureDocumentSetStatus.Active && j.PromissoryNotePublicId != null
+                    && ids.Contains(j.PromissoryNotePublicId.Value))
+                .Select(j => new { Pagare = j.PromissoryNotePublicId!.Value, j.AttachmentPublicId, j.Id }).ToListAsync(ct))
+            .GroupBy(j => j.Pagare).ToDictionary(g => g.Key, g => g.OrderByDescending(j => j.Id).First().AttachmentPublicId);
 
         return filas.Select(f =>
         {
@@ -172,6 +178,7 @@ public sealed class DepositoDelPagare(
                 LastSyncedAt = f.LastSyncedAt,
                 SignatureRejected = firmaRechazada,
                 Documents = documentos[f.PublicId].ToList(),
+                GeneratedDocument = generados.TryGetValue(f.PublicId, out var pdf) ? pdf : null,
                 ReleaseNotice = f.Status != PromissoryNoteStatus.Voided && f.LoanId is { } recogido && porGirar.TryGetValue(recogido, out var nuevo)
                     ? ErroresDeGarantias.TextoPorLiberarAlGirar(nuevo.Numero)
                     : null,

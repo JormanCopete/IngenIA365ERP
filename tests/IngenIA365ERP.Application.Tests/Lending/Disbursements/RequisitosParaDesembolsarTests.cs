@@ -11,8 +11,8 @@ namespace IngenIA365ERP.Application.Tests.Lending.Disbursements;
 
 /// <summary>
 /// 2026-12-02 (pedido del dueño tras el primer desembolso de COOFLOPAL): la solicitud dice desde el borrador qué exige la línea para desembolsar y,
-/// aprobada, qué falta, con las mismas reglas que el desembolso (<see cref="GarantiasExigidas"/>); el pagaré físico se marca firmado sin escanearlo y
-/// eso basta para desembolsar.
+/// aprobada, qué falta, con las mismas reglas que el desembolso (<see cref="GarantiasExigidas"/>); el pagaré que se firma en papel (generado por el
+/// sistema o físico) se marca firmado sin escanearlo y eso basta para desembolsar.
 /// </summary>
 public sealed class RequisitosParaDesembolsarTests : IAsyncLifetime
 {
@@ -102,6 +102,32 @@ public sealed class RequisitosParaDesembolsarTests : IAsyncLifetime
 
         r.Required.Should().Equal("pagaré físico firmado o en custodia", "1 codeudor");
         r.Shortfalls.Should().ContainSingle().Which.Should().Contain("1 codeudores");
+    }
+
+    [Fact]
+    public async Task Con_la_linea_que_exige_el_generado_por_el_sistema_el_fisico_no_sirve_y_marcar_firmado_el_generado_basta()
+    {
+        var s = await _d.AprobadaAsync();
+        await _d.VersionDesdeMananaAsync(new CollateralRuleInput(AmountFrom: 1m, PromissoryNoteKind: PromissoryNoteKind.SystemGenerated));
+        var fisico = await PagareAsync(s.PublicId);
+        (await MarcarFirmadoAsync(fisico.PublicId, _d.G.HoyLocal)).IsSuccess.Should().BeTrue();
+        _d.Db.ChangeTracker.Clear();
+
+        var conElFisico = await RequisitosAsync(s.PublicId);
+        conElFisico.Required.Should().Equal("pagaré generado por el sistema y marcado firmado");
+        conElFisico.Pending.Should().ContainSingle().Which.Reason.Should()
+            .Be("falta el pagaré generado por el sistema: el que tiene la solicitud es físico; anúlelo y genere el pagaré con los documentos para firma de la solicitud");
+
+        var generado = await PagareAsync(s.PublicId, PromissoryNoteKind.SystemGenerated);
+        (await RequisitosAsync(s.PublicId)).Pending.Should().ContainSingle().Which.Reason.Should().Contain("generado y sin firmar");
+
+        var firmado = await MarcarFirmadoAsync(generado.PublicId, _d.G.HoyLocal);
+        firmado.IsSuccess.Should().BeTrue(firmado.IsFailure ? $"{firmado.Error.Code}: {firmado.Error.Message}" : string.Empty);
+        (firmado.Value.Form, firmado.Value.Status, firmado.Value.Perfected).Should().Be(("SystemGenerated", "Signed", true));
+        _d.Db.ChangeTracker.Clear();
+
+        (await RequisitosAsync(s.PublicId)).Ready.Should().BeTrue();
+        await _d.DesembolsadoAsync(_d.Entrada(s));
     }
 
     [Fact]
