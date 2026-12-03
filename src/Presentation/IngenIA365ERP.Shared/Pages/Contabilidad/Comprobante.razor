@@ -33,7 +33,9 @@
    2026-12-02 (pedido del dueño): la descripción es obligatoria; la fecha se avisa antes de guardar si es futura o cae fuera de un período
    abierto, y así F10 no contabiliza; el panel «Saldos» muestra el saldo de la cuenta, el tercero, el documento cruce y el centro de la línea
    activa a la fecha, con lo que quedaría y el aviso de sobregiro (informativo); F7 abre los terceros con saldo y F8 los documentos cruce del
-   tercero; F9 y F10 siguen como teclas pero salen de la barra de atajos porque ya son los botones principales. *@
+   tercero; F9 y F10 siguen como teclas pero salen de la barra de atajos porque ya son los botones principales.
+   2026-12-03 (pedido del dueño): el panel «Saldos» es opcional y arranca oculto (ocupa espacio); el botón «Panel de saldos» lo muestra y el
+   equipo lo recuerda. Los saldos de la línea que se digita salen siempre en una segunda línea bajo ella (FilaDeSaldosDeLinea). *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
 <div class="ventana-transaccional ventana-comprobante" data-zona-teclado>
     <div class="page-header">
@@ -51,7 +53,7 @@
             }
             @if (!_soloLectura)
             {
-                <SfButton CssClass="@(_mostrarSaldos ? "e-outline e-active" : "e-outline")" IconCss="e-icons e-chart" OnClick="@AlternarSaldosAsync" title="Saldo de la cuenta, el tercero y el documento cruce de la línea activa">Saldos</SfButton>
+                <SfButton CssClass="@(_mostrarSaldos ? "e-outline e-active" : "e-outline")" IconCss="e-icons e-chart" OnClick="@AlternarSaldosAsync" title="Mostrar u ocultar el panel con el saldo de la cuenta, el tercero, el documento cruce y el centro de la línea activa">Panel de saldos</SfButton>
                 <SfButton CssClass="@(_mostrarGuia ? "e-outline e-active" : "e-outline")" IconCss="e-icons e-help" OnClick="@AlternarGuiaAsync">Pasos y ayuda</SfButton>
             }
         </div>
@@ -286,7 +288,7 @@
     private LineasDeComprobante? _lineas;
     private bool _saving, _confirmarDescarte, _confirmarDescarteConSoportes, _mostrarReversion, _mostrarGuia, _mostrarErrores, _mostrarSoportes, _ventanaDeTipos;
     private bool _puedeCrear, _puedeContabilizar, _enfocarDescripcion, _tipoRecordado;
-    private bool _mostrarSaldos = true;
+    private bool _mostrarSaldos;
     private AttachmentList? _soportes;
     private int _soportesPorBorrar;
     private string _motivo = "", _campo = "VoucherType";
@@ -456,7 +458,7 @@
                 _referencia = DotNetObjectReference.Create(this);
                 _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referencia, TeclasRegistradas);
                 _mostrarGuia = await JS.InvokeAsync<string?>("ingeniaTeclado.recordado", ClaveGuia) == "1";
-                _mostrarSaldos = await JS.InvokeAsync<string?>("ingeniaTeclado.recordado", ClaveSaldos) != "0";
+                _mostrarSaldos = await JS.InvokeAsync<string?>("ingeniaTeclado.recordado", ClaveSaldos) == "1";
                 StateHasChanged();
             }
             // El último tipo digitado en este equipo, si sigue siendo manual: cuando ya llegaron los tipos y sólo en uno nuevo sin digitar.
@@ -729,7 +731,7 @@
     private async Task AlternarSaldosAsync()
     {
         _mostrarSaldos = !_mostrarSaldos;
-        await RecordarAsync(ClaveSaldos, _mostrarSaldos ? null : "0");
+        await RecordarAsync(ClaveSaldos, _mostrarSaldos ? "1" : null);
     }
 
     private async Task RecordarAsync(string clave, string? valor)
