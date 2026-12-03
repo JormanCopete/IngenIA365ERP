@@ -22,7 +22,9 @@
     @if (Expanded)
     {
         <div class="nav-group-items">
-            @ChildContent
+            <CascadingValue Name="ModuloDelMenu" Value="Title" IsFixed="true">
+                @ChildContent
+            </CascadingValue>
         </div>
     }
 </div>
@@ -58,7 +60,30 @@
         StateHasChanged();
     });
 
-    public void Dispose() => Permisos.Cambiaron -= OnCambiaron;
+    /// <summary>2026-12-02: «Expandir todo» / «Colapsar todo» del clic derecho sobre el menú (<see cref="EstadoDelMenu"/>).</summary>
+    [CascadingParameter] public EstadoDelMenu? Menu { get; set; }
+
+    private EstadoDelMenu? _suscrito;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_suscrito, Menu)) return;
+        if (_suscrito is not null) _suscrito.TodoCambio -= OnTodoCambio;
+        _suscrito = Menu;
+        if (_suscrito is not null) _suscrito.TodoCambio += OnTodoCambio;
+    }
+
+    private void OnTodoCambio(bool abrir) => _ = InvokeAsync(() =>
+    {
+        _abierto = abrir;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        Permisos.Cambiaron -= OnCambiaron;
+        if (_suscrito is not null) _suscrito.TodoCambio -= OnTodoCambio;
+    }
 
     /// <summary>null = sin tocar: lo decide el CSS según contenga la pantalla actual.</summary>
     private bool? _abierto;

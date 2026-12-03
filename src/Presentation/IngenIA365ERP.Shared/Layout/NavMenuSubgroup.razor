@@ -1,0 +1,63 @@
+@* Submenú plegable dentro de un módulo del menú lateral.
+   2026-12-02 (pedido del dueño): los subtítulos de cada módulo (Caja, Créditos, Configuración…) se abren y se cierran como los
+   módulos. Antes eran un título fijo con sus opciones siempre a la vista. Mismos tres estados que NavMenuGroup: sin tocar (abierto
+   sólo si contiene la pantalla actual, lo decide el CSS con :has), abierto o cerrado a mano; así al entrar todo está cerrado salvo
+   el camino a la pantalla abierta. Un submenú sin ninguna opción visible para el usuario no se muestra (CSS). *@
+@implements IDisposable
+@inject NavigationManager Nav
+<div class="nav-subgroup @Estado">
+    <button type="button" class="nav-subgroup-title" @onclick="Toggle" title="@Title" aria-expanded="@(Abierto ? "true" : "false")">
+        <span class="nav-subgroup-text">@Title</span>
+        <span class="e-icons e-chevron-down nav-chevron"></span>
+    </button>
+    <div class="nav-subgroup-items">
+        @ChildContent
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>El título del módulo que contiene este submenú (lo pasa <see cref="NavMenuGroup"/>).</summary>
+    [CascadingParameter(Name = "ModuloDelMenu")] public string? Modulo { get; set; }
+
+    [CascadingParameter] public EstadoDelMenu? Menu { get; set; }
+
+    /// <summary>null = sin tocar: lo decide el CSS según contenga la pantalla actual.</summary>
+    private bool? _abierto;
+
+    private EstadoDelMenu? _suscrito;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_suscrito, Menu)) return;
+        if (_suscrito is not null) _suscrito.TodoCambio -= OnTodoCambio;
+        _suscrito = Menu;
+        if (_suscrito is not null) _suscrito.TodoCambio += OnTodoCambio;
+    }
+
+    private void OnTodoCambio(bool abrir) => _ = InvokeAsync(() =>
+    {
+        _abierto = abrir;
+        StateHasChanged();
+    });
+
+    public void Dispose()
+    {
+        if (_suscrito is not null) _suscrito.TodoCambio -= OnTodoCambio;
+    }
+
+    private bool ContieneLaPantalla =>
+        Modulo is not null && MapaDelMenu.ElSubgrupoContiene(Modulo, Title, "/" + Nav.ToBaseRelativePath(Nav.Uri));
+
+    private bool Abierto => _abierto ?? ContieneLaPantalla;
+
+    private string Estado => _abierto switch { true => "abierto", false => "cerrado", _ => "auto" };
+
+    private void Toggle() => _abierto = _abierto switch
+    {
+        null => !ContieneLaPantalla,
+        var abierto => !abierto,
+    };
+}

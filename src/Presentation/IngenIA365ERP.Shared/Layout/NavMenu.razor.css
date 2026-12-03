@@ -228,8 +228,32 @@
     color: var(--lateral-texto);
     letter-spacing: 1px;
     text-transform: uppercase;
-    cursor: default;
+    /* 2026-12-02: el subtítulo es un botón que pliega su submenú (NavMenuSubgroup). */
+    width: 100%;
+    background: none;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
 }
+
+::deep .nav-subgroup-title:hover { color: var(--lateral-texto-activo); background: var(--lateral-hover); }
+
+::deep .nav-subgroup-text { flex: 1; }
+
+/* Mismos tres estados que el módulo: «auto» se abre sólo si contiene la opción activa. */
+::deep .nav-subgroup.auto > .nav-subgroup-items,
+::deep .nav-subgroup.cerrado > .nav-subgroup-items { display: none; }
+::deep .nav-subgroup.auto:has(.nav-subitem.active) > .nav-subgroup-items,
+::deep .nav-subgroup.abierto > .nav-subgroup-items { display: block; }
+
+::deep .nav-subgroup.abierto > .nav-subgroup-title .nav-chevron,
+::deep .nav-subgroup.auto:has(.nav-subitem.active) > .nav-subgroup-title .nav-chevron { transform: rotate(180deg); }
+
+/* Un submenú sin ninguna opción que el usuario pueda ver no se muestra (antes quedaba el subtítulo solo). */
+::deep .nav-subgroup:not(:has(.nav-subitem)) { display: none; }
 
 ::deep .nav-subgroup-title::before {
     content: "";
@@ -242,7 +266,42 @@
             mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.5 4a1.5 1.5 0 0 1 1.5-1.5h3.2l1.6 1.6H13A1.5 1.5 0 0 1 14.5 5.6V12A1.5 1.5 0 0 1 13 13.5H3A1.5 1.5 0 0 1 1.5 12z' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-::deep .nav-subgroup-title:first-child { border-top: none; margin-top: 0; }
+::deep .nav-group-items > .nav-subgroup:first-child > .nav-subgroup-title { border-top: none; margin-top: 0; }
 
-/* Las opciones que siguen a un subtítulo, un nivel más adentro. */
-::deep .nav-subgroup-title ~ .nav-subitem { padding-left: 46px; }
+/* Las opciones de un submenú, un nivel más adentro. */
+::deep .nav-subgroup-items .nav-subitem { padding-left: 46px; }
+
+/* Menú contextual del clic derecho (Expandir todo / Colapsar todo). El velo transparente cierra al hacer clic afuera. */
+.nav-contexto-velo {
+    position: fixed;
+    inset: 0;
+    z-index: 1100;
+}
+
+.nav-contexto {
+    position: fixed;
+    z-index: 1101;
+    min-width: 180px;
+    padding: var(--pad-xs) 0;
+    background: var(--lateral-fondo);
+    border: 1px solid rgba(255, 255, 255, .16);
+    border-radius: 6px;
+    box-shadow: var(--sombra-3);
+}
+
+.nav-contexto-opcion {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-sm);
+    width: 100%;
+    padding: var(--pad-sm) var(--pad-lg);
+    background: none;
+    border: none;
+    color: var(--lateral-texto);
+    font-family: inherit;
+    font-size: var(--texto-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.nav-contexto-opcion:hover { color: var(--lateral-texto-activo); background: var(--lateral-hover); }
