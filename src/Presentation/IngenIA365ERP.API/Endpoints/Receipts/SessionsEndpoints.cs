@@ -83,6 +83,9 @@ public class SessionsEndpoints : ICarterModule
             .WithName("Receipts_Sessions_CashDestinations").RequirePermission(Mover);
         g.MapGet("/{id:guid}/cash-moves", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListSessionCashMovesQuery(id), ct))
             .WithName("Receipts_Sessions_CashMoves").RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver));
+        // 2026-12-03: los puntos de venta abiertos de la oficina, para el panel de la caja principal (informativo).
+        g.MapGet("/{id:guid}/points-of-sale", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListOpenPointsOfSaleQuery(id), ct))
+            .WithName("Receipts_Sessions_OpenPointsOfSale").RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver));
         // 2026-12-01, Caja.EntregaConConfirmacion: las entregas entre cajas que espera recibir o que entregó, y su recepción o devolución.
         g.MapGet("/{id:guid}/pending-deliveries", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListPendingDeliveriesQuery(id), ct))
             .WithName("Receipts_Sessions_PendingDeliveries").RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver));
@@ -107,10 +110,16 @@ public class SessionsEndpoints : ICarterModule
             {
                 var clave = http.ClaveDeOperacion();
                 var contado = body.Means ?? [];
-                var preparada = await cajaUnica.PrepararCierreAsync(id, clave,
-                    pendiente => s.Send(new CheckClosingCountQuery(id, contado, false, null, pendiente), ct), ct);
+                // 2026-12-03: y si el efectivo sale al cerrar (a la caja principal o a la caja fuerte), que la salida pase.
+                var preparada = await cajaUnica.PrepararCierreAsync(id, clave, async pendiente =>
+                {
+                    var comprobado = await s.Send(new CheckClosingCountQuery(id, contado, false, null, pendiente), ct);
+                    return comprobado.IsFailure || body.CashOut is null
+                        ? comprobado
+                        : await s.Send(new CheckClosingCashOutQuery(id, contado, body.CashOut), ct);
+                }, ct);
                 if (preparada.IsFailure) return Result.Failure<CashCountDto>(preparada.Error);
-                return await s.Send(new RegisterClosingCountCommand(id, contado) { OperationKey = clave }, ct);
+                return await s.Send(new RegisterClosingCountCommand(id, contado, body.CashOut) { OperationKey = clave }, ct);
             })
             .WithName("Receipts_Sessions_Count").ConClaveDeOperacion().RequirePermission(Cerrar);
         g.MapPost("/{id:guid}/differences/{lineId:guid}/approve", async (Guid id, Guid lineId, AprobacionRequest body, HttpContext http, ISender s, CancellationToken ct) =>
@@ -200,7 +209,7 @@ public class SessionsEndpoints : ICarterModule
 
     public sealed record ReclasificacionRequest(Guid FromMeansPublicId, Guid ToMeansPublicId, decimal Amount, string? Reason, Guid? SupportAttachmentPublicId);
 
-    public sealed record ConteoRequest(IReadOnlyList<ConteoDeMedioDto>? Means);
+    public sealed record ConteoRequest(IReadOnlyList<ConteoDeMedioDto>? Means, SalidaDelEfectivoDto? CashOut = null);
 
     public sealed record AprobacionRequest(string? Reason, CountTreatment? Treatment);
 

@@ -109,8 +109,11 @@ public sealed record ConteoPorMedioRequest(
     IReadOnlyList<CotejoDeReferenciaRequest>? ReferenceChecks = null,
     string? Reason = null);
 
-/// <summary>El retiro de cierre y su destino por nombre (<c>Safe</c>, <c>Register</c>, <c>Deposit</c>).</summary>
-public sealed record RetiroDeCierreRequest(string Destination);
+/// <summary>
+/// El retiro de cierre y su destino por nombre (<c>Safe</c>, <c>Register</c>, <c>Deposit</c>). <see cref="ToVault"/> (2026-12-03): con <c>Safe</c>, la
+/// caja principal lo recibe y lo pasa a la caja fuerte.
+/// </summary>
+public sealed record RetiroDeCierreRequest(string Destination, bool ToVault = false);
 
 public sealed record AbrirSesionRequest(Guid CashRegisterPublicId, decimal? OpeningBase, IReadOnlyList<ConteoDeDenominacionRequest>? Denominations);
 

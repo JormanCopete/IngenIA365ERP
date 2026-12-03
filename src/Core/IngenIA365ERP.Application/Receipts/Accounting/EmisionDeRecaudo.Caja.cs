@@ -117,6 +117,44 @@ public sealed partial class EmisionDeRecaudo
     }
 
     /// <summary>
+    /// 2026-12-03: <c>MovimientoDeCajaRegistrado</c> de la recepción de la entrega con que una caja cerró (<see cref="Sessions.SalidaDelEfectivoAlCerrar"/>):
+    /// la caja que recibe (<paramref name="sesion"/>) por lo que contó contra la caja que cerró (<paramref name="origen"/>) por lo que entregó, porque ésta ya
+    /// cerró con su arqueo y la diferencia no vuelve a ella. Si se contó menos, la diferencia va a <c>CuentaPorCobrarCajero</c> (tercero el cajero que
+    /// entregó) o a <c>GastoFaltante</c>; si se contó más, a <c>SobrantesDeCaja</c>. Sin guardar. (nuevo)
+    /// </summary>
+    public async Task<IntegrationMessage> RecepcionDeEntregaDeCierreAsync(CashMovement movimiento, CashSession sesion, CashSession origen, decimal entregado,
+        bool faltanteAlCajero, DateOnly fecha, string codigoDelTipo, CancellationToken ct)
+    {
+        var caja = await DimensionesDeCajaAsync(sesion.CashBoxId, movimiento.FromMeansId, ct);
+        var oficinaId = await OficinaDeLaCajaAsync(sesion.CashBoxId, ct);
+        var oficina = await DimensionesDeOficinaAsync(oficinaId, ct);
+        var cajero = await PersonaDelCajeroAsync(origen.CashierUserId, ct);
+        var lineas = new List<FactLineV1>();
+        if (movimiento.Amount > 0m) lineas.Add(Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, caja));
+        var diferencia = entregado - movimiento.Amount;
+        if (diferencia > 0m)
+            lineas.Add(faltanteAlCajero
+                ? Linea(RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.Debito, diferencia, oficina, cajero)
+                : Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, diferencia, oficina));
+        lineas.Add(Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, entregado, await DimensionesDeCajaAsync(origen.CashBoxId, movimiento.FromMeansId, ct)));
+        if (diferencia < 0m) lineas.Add(Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, -diferencia, oficina, cajero));
+        var contenido = new MovimientoDeCajaDeRecaudoRegistradoV1
+        {
+            MovementPublicId = movimiento.PublicId,
+            Number = movimiento.Number,
+            Kind = movimiento.Kind.ToString(),
+            SessionPublicId = sesion.PublicId,
+            CounterpartSessionPublicId = origen.PublicId,
+            Amount = movimiento.Amount,
+            OperationDate = fecha,
+            Reason = movimiento.Reason,
+            RegisteredBy = await UsuarioAsync(ct),
+            Lines = lineas,
+        };
+        return await EmitirAsync(contenido, movimiento.PublicId, ClaseMovimientoDeCaja, codigoDelTipo, movimiento.Number, fecha, oficinaId, cajero, ct);
+    }
+
+    /// <summary>
     /// <c>MovimientoDeCajaRegistrado</c> de un movimiento de bóveda sin caja par: la remesa que sale (<c>EfectivoEnTransito</c> ← <c>Boveda</c>, que en
     /// contabilidad.md §3 es <c>RemesaDespachada</c> y llega con la remesa) no emite aquí; sí lo hace la entrada de una remesa devuelta. El conteo y el
     /// billete retenido no mueven dinero entre cuentas y no emiten. Sin guardar.
