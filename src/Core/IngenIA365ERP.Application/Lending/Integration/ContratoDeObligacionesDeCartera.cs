@@ -156,7 +156,7 @@ public sealed class ContratoDeObligacionesDeCartera(
             var regla = salvo is null ? null : await aplicacion.CuotaDejadaAsync(credito, estado, ct);
             obligaciones.Add(new ObligacionListadaDto(credito.PublicId, credito.Number, linea.Code ?? string.Empty, linea.Name ?? string.Empty, rol,
                 ComprobantesDePago.Estado(credito.Status), estado.AlturaDeMora.Dias, ComprobantesDePago.Exigible(estado, periodoCalendario: calendario),
-                ComprobantesDePago.CuotaDelCiclo(estado, calendario),
+                await CuotaDelCicloAsync(credito, estado, calendario, paraCancelar, fecha, ct),
                 ComprobantesDePago.Exigible(estado, incluyeElDia: false), paraCancelar, estado.Anticipo, estado.SaldoAFavor,
                 admitidas, bloqueos, HasPaymentAgreement: false, credito.SaleObligationStatus == SaleObligationStatus.ValidationFailed)
             {
@@ -178,6 +178,20 @@ public sealed class ContratoDeObligacionesDeCartera(
         await auditoria.LecturaAsync(AuditEventTypes.LendingObligationContractListed, "Person", solicitud.PersonPublicId, solicitud.Collector,
             new { date = fecha, recordedAsOf = reloj.UtcNow, count = obligaciones.Count, sha256 = HuellaDeOperacion.Calcular("Listed", listado) }, ct);
         return new(ResultadoDelContrato.Answered, AuditEventTypes.LendingObligationContractListed, "Obligaciones listadas.", listado);
+    }
+
+    /// <summary>
+    /// La cuota del ciclo del listado. 2026-12-03 (COOFLOPAL, 65-10859): con el abono inmediato, nunca más de lo que vale cancelar —en la última cuota el
+    /// interés del plan hasta el vencimiento ya no corre, y la diferencia quedaba a favor del deudor—.
+    /// </summary>
+    private async Task<decimal> CuotaDelCicloAsync(Loan credito, EstadoDelCredito estado, bool calendario, decimal paraCancelar, DateOnly fecha,
+        CancellationToken ct)
+    {
+        var cuota = ComprobantesDePago.CuotaDelCiclo(estado, calendario);
+        return cuota > paraCancelar && paraCancelar > 0m
+               && await aplicacion.AbonoInmediatoAsync(credito, estado, Domain.Enums.Lending.PaymentModality.CycleInstallment, fecha, ct)
+            ? paraCancelar
+            : cuota;
     }
 
     /// <summary>
@@ -283,7 +297,9 @@ public sealed class ContratoDeObligacionesDeCartera(
             ComprobantesDePago.Exigible(estado, periodoCalendario: calendario), ComprobantesDePago.Exigible(estado, incluyeElDia: false), paraCancelar, estado.Anticipo,
             estado.SaldoAFavor, estado.Plan.CuotaNivelada ?? (proxima is null ? null : Domain.Lending.Payments.AplicadorDePagos.ValorDeCuota(estado, proxima)),
             proxima?.Vencimiento,
-            ComprobantesDePago.SaldosPorConcepto(estado), ComprobantesDePago.Cuotas(estado, calendario),
+            ComprobantesDePago.SaldosPorConcepto(estado),
+            ComprobantesDePago.Cuotas(estado, calendario,
+                await aplicacion.AbonoInmediatoAsync(credito, estado, Domain.Enums.Lending.PaymentModality.SpecificInstallment, fecha, ct)),
             Admitidas(credito, cargado, estado, solicitud.Collector, calendario),
             cargado.Entrada!.Condiciones.Prelacion.CuotaEspecificaFueraDeOrden, avisos)
         {
