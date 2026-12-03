@@ -24,7 +24,8 @@ SALIDA = os.path.join(SHARED, "Services", "Security", "MapaDelMenu.g.cs")
 TOKEN = re.compile(
     r'<NavMenuGroup\b[^>]*\bTitle="(?P<grupo>[^"]+)"'
     r'|(?P<fingrupo></NavMenuGroup>)'
-    r'|<span class="nav-subgroup-title">(?P<subgrupo>[^<]+)</span>'
+    r'|<NavMenuSubgroup\b[^>]*\bTitle="(?P<subgrupo>[^"]+)"'
+    r'|(?P<finsubgrupo></NavMenuSubgroup>)'
     r'|<PermissionGate\b(?P<gate>[^>]*)>'
     r'|(?P<fingate></PermissionGate>)'
     r'|<NavLink\s+href="(?P<href>[^"]+)"[^>]*\bclass="(?P<clase>nav-subitem|nav-item)"[^>]*>(?P<cuerpo>.*?)</NavLink>',
@@ -61,6 +62,8 @@ def leer_menu():
             grupo, subgrupo = None, None
         elif m.group("subgrupo"):
             subgrupo = m.group("subgrupo").strip()
+        elif m.group("finsubgrupo"):
+            subgrupo = None
         elif m.group("gate") is not None:
             pila.append(permisos_de(m.group("gate")))
         elif m.group("fingate"):

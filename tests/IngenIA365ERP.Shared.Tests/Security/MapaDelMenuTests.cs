@@ -41,6 +41,16 @@ public class MapaDelMenuTests
     public void Sabe_si_el_modulo_contiene_la_pantalla(string modulo, string ruta, bool esperado) =>
         MapaDelMenu.ElModuloContiene(modulo, ruta).Should().Be(esperado);
 
+    /// <summary>2026-12-02: el submenú plegable sabe si contiene la pantalla actual, para abrirse solo y cerrarse con un clic.</summary>
+    [Theory]
+    [InlineData("Contabilidad", "Consultas e informes", "/contabilidad/libro-auxiliar", true)]
+    [InlineData("Contabilidad", "Consultas e informes", "/contabilidad/libro-auxiliar?cuenta=1105", true)]
+    [InlineData("Contabilidad", "Inventario", "/contabilidad/libro-auxiliar", false)]
+    [InlineData("Contabilidad", "Consultas e informes", "/contabilidad/comprobantes", false)]
+    [InlineData("Ventas", "Consultas e informes", "/contabilidad/libro-auxiliar", false)]
+    public void Sabe_si_el_submenu_contiene_la_pantalla(string modulo, string subgrupo, string ruta, bool esperado) =>
+        MapaDelMenu.ElSubgrupoContiene(modulo, subgrupo, ruta).Should().Be(esperado);
+
     [Fact]
     public void Sin_el_permiso_de_entrada_la_opcion_no_se_ve()
     {
