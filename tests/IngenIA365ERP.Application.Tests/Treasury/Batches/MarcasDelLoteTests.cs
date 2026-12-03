@@ -37,7 +37,7 @@ public class MarcasDelLoteTests
 
     private GuardasDeAprobacionDelLote Guardas => new(_t.E.Db, _t.Listas, _t.E.Alertas);
 
-    private ReviewPaymentBatchItemCommandHandler Revisar() => new(_t.E.Db, _t.Alcance, _t.E.Actor, _t.Cerrojo, _t.E.Personas,
+    private ReviewPaymentBatchItemCommandHandler Revisar() => new(_t.E.Db, _t.Alcance, _t.E.Actor, _t.Cerrojo, new SegregacionDeTesoreria(_t.E.Personas),
         new AuditoriaDeTesoreria(_t.E.Servicios, NullLogger<AuditoriaDeTesoreria>.Instance), _t.E.Reloj);
 
     private async Task<PaymentBatch> LoteAsync(PaymentOrder orden)

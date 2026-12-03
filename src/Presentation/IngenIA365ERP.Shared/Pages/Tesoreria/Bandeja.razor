@@ -1,0 +1,135 @@
+@page "/tesoreria/bandeja"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@using IngenIA365ERP.Shared.Components.Tesoreria
+@inject OrdenesClient OrdenesApi
+@inject LotesClient LotesApi
+@inject CuentasPorPagarClient CuentasPorPagarApi
+@inject INotificationService Notification
+
+<PageTitle>Bandeja de pagos - IngenIA365ERP</PageTitle>
+
+@* Feature 030, fase 3: una sola vista de en qué va cada pago, en cuatro pestañas —por pagar, en aprobación, enviado, pagado—, con el enlace a la pantalla
+   donde sigue. No escribe nada: cada acción se hace en su pantalla, con su permiso. *@
+<PermissionGate Required="Treasury.Orders.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Bandeja de pagos</h3>
+        <div class="toolbar">
+            <PermissionGate Required="Treasury.Payables.Pay">
+                <a class="e-btn e-primary" href="/tesoreria/egresos">Egreso directo</a>
+            </PermissionGate>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
+        </div>
+    </div>
+
+    <div class="pestanas" role="tablist" aria-label="Estado de los pagos">
+        @foreach (var (pestana, rotulo) in Pestanas)
+        {
+            <button type="button" role="tab" class="e-btn @(_pestana == pestana ? "e-primary" : "e-outline")" aria-selected="@(_pestana == pestana ? "true" : "false")"
+                    @onclick="@(() => _pestana = pestana)">@rotulo (@Cuantos(pestana))</button>
+        }
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando la bandeja…">
+        @switch (_pestana)
+        {
+            case Pestana.PorPagar:
+                <p class="aviso aviso-info">Lo que se debe y todavía no salió: cuentas por pagar sin orden y órdenes recibidas, pendientes o listas. Las listas van a un lote.</p>
+                <table class="data-grid">
+                    <thead><tr><th>Documento</th><th>Beneficiario</th><th>Valor</th><th>Fecha</th><th>Estado</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _sinOrden)
+                        {
+                            <tr>
+                                <td>@c.Document</td><td>@c.PersonName</td><td>@c.Pending.ToString("N2", Co)</td><td>@c.DueDate.ToString("dd/MM/yyyy")</td><td>Sin orden</td>
+                                <td><a href="/tesoreria/cuentas-por-pagar">Convertir en orden</a></td>
+                            </tr>
+                        }
+                        @foreach (var o in _porPagar)
+                        {
+                            <tr>
+                                <td>@o.Number<br /><small>@Ordenes.Origen(o.Origin) @o.OriginOrderNumber</small></td><td>@o.BeneficiaryName</td><td>@o.NetAmount.ToString("N2", Co)</td>
+                                <td>@o.PayDate.ToString("dd/MM/yyyy")</td>
+                                <td>@Ordenes.Estado(o.Status)@if (o.PendingReasons.Count > 0) { <br /><small>@string.Join("; ", o.PendingReasons.Select(Ordenes.Motivo))</small> }</td>
+                                <td><a href="@(o.Status == 3 ? "/tesoreria/lotes" : "/tesoreria/ordenes")">@(o.Status == 3 ? "Armar el lote" : "Ver la orden")</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                break;
+            case Pestana.EnAprobacion:
+                <p class="aviso aviso-info">Lotes en borrador o por aprobar.</p>
+                <TablaDeLotes Lotes="@_enAprobacion" />
+                break;
+            case Pestana.Enviado:
+                <p class="aviso aviso-info">Lotes aprobados, con archivo o enviados al banco que esperan el resultado de alguna orden.</p>
+                <TablaDeLotes Lotes="@_enviados" />
+                break;
+            default:
+                <p class="aviso aviso-info">Órdenes pagadas (las últimas @MaximoPagadas).</p>
+                <table class="data-grid">
+                    <thead><tr><th>Orden</th><th>Beneficiario</th><th>Valor</th><th>Lote</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var o in _pagadas)
+                        {
+                            <tr>
+                                <td>@o.Number<br /><small>@Ordenes.Origen(o.Origin) @o.OriginOrderNumber</small></td><td>@o.BeneficiaryName</td><td>@o.NetAmount.ToString("N2", Co)</td>
+                                <td>@o.BatchNumber</td><td><a href="/tesoreria/comprobantes-de-pago">Comprobante</a></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                break;
+        }
+    </IndicadorDeCarga>
+</div>
+</PermissionGate>
+
+@code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private const int MaximoPagadas = 100;
+
+    public enum Pestana { PorPagar, EnAprobacion, Enviado, Pagado }
+
+    private static readonly (Pestana, string)[] Pestanas =
+        [(Pestana.PorPagar, "Por pagar"), (Pestana.EnAprobacion, "En aprobación"), (Pestana.Enviado, "Enviado"), (Pestana.Pagado, "Pagado")];
+
+    private readonly EstadoDeCarga _carga = new();
+    private Pestana _pestana;
+    private IReadOnlyList<CuentaPorPagarDto> _sinOrden = [];
+    private IReadOnlyList<OrdenDePagoDto> _porPagar = [], _pagadas = [];
+    private IReadOnlyList<LoteDePagoDto> _enAprobacion = [], _enviados = [];
+
+    protected override async Task OnInitializedAsync() => await CargarAsync();
+
+    private int Cuantos(Pestana p) => p switch
+    {
+        Pestana.PorPagar => _sinOrden.Count + _porPagar.Count,
+        Pestana.EnAprobacion => _enAprobacion.Count,
+        Pestana.Enviado => _enviados.Count,
+        _ => _pagadas.Count,
+    };
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var recibidas = OrdenesApi.OrdenesAsync(1);
+        var pendientes = OrdenesApi.OrdenesAsync(2);
+        var listas = OrdenesApi.OrdenesAsync(3);
+        var pagadas = OrdenesApi.OrdenesAsync(7);
+        var lotes = LotesApi.LotesAsync();
+        var cuentas = CuentasPorPagarApi.CuentasAsync(null, null);
+        await Task.WhenAll(recibidas, pendientes, listas, pagadas, lotes, cuentas);
+        if (!lotes.Result.IsSuccess) await Notification.ErrorAsync(lotes.Result.ErrorMessage ?? "No se pudieron consultar los lotes.");
+        _porPagar = new[] { recibidas.Result, pendientes.Result, listas.Result }.Where(r => r.IsSuccess).SelectMany(r => r.Value ?? []).OrderBy(o => o.PayDate).ToList();
+        _pagadas = pagadas.Result.IsSuccess ? (pagadas.Result.Value ?? []).OrderByDescending(o => o.ReceivedAt).Take(MaximoPagadas).ToList() : [];
+        // La consulta de cuentas por pagar trae también las que ya tienen orden: aquí sólo las que todavía no.
+        _sinOrden = cuentas.Result.IsSuccess ? (cuentas.Result.Value ?? []).Where(c => c.PaymentOrderPublicId is null && c.Pending > c.InOrders).ToList() : [];
+        var todos = lotes.Result.IsSuccess ? lotes.Result.Value ?? [] : [];
+        _enAprobacion = todos.Where(l => l.Status is 1 or 2).ToList();
+        _enviados = todos.Where(l => l.Status is 3 or 4 or 5 or 6).ToList();
+    }
+}

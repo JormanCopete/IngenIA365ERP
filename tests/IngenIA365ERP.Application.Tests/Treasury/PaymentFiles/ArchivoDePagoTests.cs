@@ -115,4 +115,15 @@ public class ArchivoDePagoTests
         r.Error.Code.Should().Be("Treasury.File.SameUserDownload");
         (await segregacion.DescargarArchivoAsync(_t.E.Cajera.Id, [_t.E.Supervisor.Id], _t.E.OtroCajero.Id, default)).IsSuccess.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Con_una_persona_quien_preparo_y_aprobo_descarga_el_archivo()
+    {
+        _t.E.Parametro(Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.TesoreriaUnaPersonaHaceTodo, "true",
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloTesoreria);
+        var segregacion = new SegregacionDeTesoreria(new PersonasDeLosUsuarios(_t.E.Db), _t.Parametros, _t.E.Reloj);
+
+        (await segregacion.DescargarArchivoAsync(_t.E.Cajera.Id, [_t.E.Cajera.Id], _t.E.Cajera.Id, default)).IsSuccess.Should().BeTrue();
+        (await segregacion.RevisaQuienPreparoAsync(_t.E.Cajera.Id, _t.E.Cajera.Id, default)).Should().BeFalse();
+    }
 }

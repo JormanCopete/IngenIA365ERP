@@ -19,6 +19,12 @@
 5. **Lo enviado no se edita**: un archivo enviado no se anula, una conciliación cerrada se reabre en una versión nueva y la Tesorería
    anterior se retira con una migración destructiva con guarda, irreversible.
 
+## 030 — egreso directo, una persona y bandeja de pagos (2026-12-02)
+
+[tesoreria-egreso-directo.md](tesoreria-egreso-directo.md): el egreso en una pantalla (causación → orden → lote → aprobación → envío → pago), el parámetro
+`UnaPersonaHaceTodo`, las cuentas por pagar causadas sin documento cruce y la bandeja de pagos con el siguiente paso de cada lote. Especificación en
+[specs/030-tesoreria-egreso-directo/](../../specs/030-tesoreria-egreso-directo/spec.md).
+
 ## T0 — giros, cheques, remesas y conciliación mínima (salida en vivo)
 
 | Tema | Manual | Operación |

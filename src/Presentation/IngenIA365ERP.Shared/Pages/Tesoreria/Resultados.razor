@@ -82,6 +82,11 @@
 
     <section class="info-card">
         <h4>Registro manual (con soporte)</h4>
+        @if (!string.IsNullOrWhiteSpace(Lote))
+        {
+            @* Feature 030: desde el lote enviado se llega aquí con sus órdenes ya marcadas para registrarlas en bloque. *@
+            <p class="aviso aviso-info">Sólo las órdenes enviadas del lote @Lote. <a href="/tesoreria/resultados">Ver todas</a></p>
+        }
         <IndicadorDeCarga Cargando="@_ordenesCarga.Activa" Texto="Cargando órdenes enviadas…">
             <table class="data-grid">
                 <thead><tr><th></th><th>Orden</th><th>Origen</th><th>Beneficiario</th><th>Forma</th><th>Neto</th><th>Lote</th><th></th></tr></thead>
@@ -192,6 +197,9 @@
 
 @code {
     private const int EstadoEnviada = 6;
+
+    /// <summary>Feature 030: el número del lote cuyas órdenes enviadas se muestran (y quedan marcadas); vacío, todas.</summary>
+    [SupplyParameterFromQuery(Name = "lote")] public string? Lote { get; set; }
     private readonly EstadoDeCarga _archivosCarga = new(), _respuestaCarga = new(), _ordenesCarga = new(), _guardado = new();
     private IReadOnlyList<ArchivoDePagoDto> _enviados = [];
     private IReadOnlyList<RespuestaDelBancoDto> _respuestas = [];
@@ -230,8 +238,9 @@
         using var carga = _ordenesCarga.Iniciar();
         var r = await OrdenesApi.OrdenesAsync(estado: EstadoEnviada);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las órdenes enviadas."); return; }
-        _ordenes = r.Value ?? [];
+        _ordenes = string.IsNullOrWhiteSpace(Lote) ? r.Value ?? [] : (r.Value ?? []).Where(o => o.BatchNumber == Lote).ToList();
         _marcadas.IntersectWith(_ordenes.Select(o => o.PublicId));
+        if (!string.IsNullOrWhiteSpace(Lote) && _marcadas.Count == 0) _marcadas.UnionWith(_ordenes.Select(o => o.PublicId));
     }
 
     private async Task ElegirArchivoAsync(ArchivoDePagoDto a)

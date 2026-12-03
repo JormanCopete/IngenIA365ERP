@@ -1,4 +1,5 @@
 ﻿using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Domain.Approvals;
 using IngenIA365ERP.Domain.Entities.Approvals;
@@ -12,7 +13,8 @@ namespace IngenIA365ERP.Application.Common.Approvals;
 /// una solicitud y por qué no, si está al alcance, qué fuente la atiende y cómo se muestra en la bandeja. La
 /// segregación compara <c>SEC_Users.Id</c> de <c>IActorActual</c>, nunca el entero del token ni el correo.
 /// </summary>
-public sealed class VistaDeSolicitudes(IApplicationDbContext db, IEnumerable<IFuenteDeAprobacion> fuentes)
+public sealed class VistaDeSolicitudes(IApplicationDbContext db, IEnumerable<IFuenteDeAprobacion> fuentes, ILectorDeParametros? lector = null,
+    IDateTimeService? reloj = null)
 {
     private readonly IReadOnlyDictionary<string, IFuenteDeAprobacion> _fuentes =
         fuentes.GroupBy(f => f.SourceType, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal);
@@ -79,7 +81,7 @@ public sealed class VistaDeSolicitudes(IApplicationDbContext db, IEnumerable<IFu
             .ToDictionaryAsync(u => u.Id, u => u.Nombre, ct);
 
         var dtos = new List<ApprovalRequestDto>(solicitudes.Count);
-        bool? autoaprobacion = null;
+        ExcepcionesDeAutoaprobacion? excepciones = null;
         foreach (var s in solicitudes)
         {
             var decisiones = s.Decisions.Where(d => !d.IsDeleted).OrderBy(d => d.DecidedAt).ToList();
@@ -97,8 +99,8 @@ public sealed class VistaDeSolicitudes(IApplicationDbContext db, IEnumerable<IFu
             var puede = false;
             if (s.Status == ApprovalRequestStatus.Pending && userId is { } yo)
             {
-                autoaprobacion ??= await AutoaprobacionDelSaldoInicial.PermitidaAsync(db, ct);
-                excluido = EvaluadorDePolitica.ValidarDecision(yo, ParticipantesDe(s), AutoaprobacionDelSaldoInicial.Aplica(autoaprobacion.Value, s));
+                excepciones ??= await ExcepcionesDeAutoaprobacion.CargarAsync(db, lector, reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5)), ct);
+                excluido = excepciones.Validar(yo, s);
                 puede = excluido is null && await tienePermisoYAlcance(s);
             }
 
