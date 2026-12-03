@@ -173,6 +173,12 @@ public sealed record TotalesDelEstadoDeCuentaDto(decimal SaldoDeCreditos, decima
     /// <summary>2026-11-16 (pedido del dueño; feature 024, fase 2): la administración del resumen, aparte del seguro y de los otros.</summary>
     public decimal? ConceptoAdministracion { get; init; }
 
+    /// <summary>2026-12-03 (pedido del dueño): los dos sumandos de <see cref="ValorVencido"/>: lo vencido de los créditos como deudor y el de los aportes.</summary>
+    public decimal VencidoEnCreditos { get; init; }
+
+    /// <inheritdoc cref="VencidoEnCreditos"/>
+    public decimal VencidoEnAportes { get; init; }
+
     public decimal TotalDeConceptos => (ConceptoCapital ?? 0m) + (ConceptoInteresCorriente ?? 0m) + (ConceptoInteresDeMora ?? 0m)
         + (ConceptoSeguro ?? 0m) + (ConceptoAdministracion ?? 0m) + (ConceptoOtros ?? 0m);
 }

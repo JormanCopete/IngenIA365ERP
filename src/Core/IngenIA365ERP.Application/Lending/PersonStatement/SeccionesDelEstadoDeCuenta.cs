@@ -7,6 +7,8 @@ using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Lending.Collections;
 using IngenIA365ERP.Application.Lending.Collections.Actions;
 using IngenIA365ERP.Application.Lending.Collections.PriorNotices;
+using IngenIA365ERP.Application.Lending.Deposits.Accounts;
+using IngenIA365ERP.Application.Lending.Deposits.Contributions;
 using IngenIA365ERP.Application.Lending.Deposits.Reports;
 using IngenIA365ERP.Application.Lending.Loans;
 using IngenIA365ERP.Application.Lending.Novelties;
@@ -16,6 +18,7 @@ using IngenIA365ERP.Application.Lending.Reports;
 using IngenIA365ERP.Application.Lending.Settlement;
 using IngenIA365ERP.Domain.Enums.Lending;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 
 namespace IngenIA365ERP.Application.Lending.PersonStatement;
 
@@ -148,7 +151,7 @@ public sealed class GetPersonStatementSectionQueryHandler(IApplicationDbContext 
 
         var columnas = new List<ColumnaExportable>
         {
-            new("Crédito"), new("Línea"), new("Cuota", TipoDeColumna.Entero), new("Vence", TipoDeColumna.Fecha), new("Estado"),
+            new("Obligación"), new("Línea"), new("Cuota", TipoDeColumna.Entero), new("Vence", TipoDeColumna.Fecha), new("Estado"),
             // 2026-11-17 (pedido del dueño): el interés corriente y el de mora en columnas aparte, como en el detalle de la caja.
             new("Capital", TipoDeColumna.Moneda), new("Interés corriente", TipoDeColumna.Moneda), new("Interés de mora", TipoDeColumna.Moneda),
             new("Seguro", TipoDeColumna.Moneda),
@@ -174,15 +177,53 @@ public sealed class GetPersonStatementSectionQueryHandler(IApplicationDbContext 
                 Resaltada: q.Status == EstadosDeCuota.Vencida));
         }
 
+        // 2026-12-03 (pedido del dueño): también las cuotas pendientes de sus cuentas con cuota (aportes, ahorro permanente y contractual), vencidas y por
+        // vencer, como las de los créditos: lo que debe de cada una va en «Debe» (no tienen conceptos de crédito).
+        var deCuentas = await CuotasDeCuentasAsync(persona, fecha, avisos, ct);
+        foreach (var (cuenta, q) in deCuentas)
+        {
+            var vencida = q.EnMoraEl(fecha);
+            valor += q.Cuota.Amount; debe += q.Pendiente;
+            filas.Add(new FilaExportable([cuenta.Number, $"{cuenta.Line.Code} · {cuenta.Line.Name}", null, q.Cuota.DueDate,
+                vencida ? "Vencida" : "Por vencer", null, null, null, null, null, null, q.Cuota.Amount, q.Pendiente, null], Resaltada: vencida));
+        }
+        filas = [.. filas.OrderBy(f => f.Valores[3] is DateOnly vence ? vence : DateOnly.MaxValue)];
+
         var vencidas = cuotas.Count(x => x.Cuota.Status == EstadosDeCuota.Vencida);
-        var totales = new FilaExportable(["Total", null, null, null, $"{cuotas.Count} cuotas", capital, interes, mora, seguro, administracion, otros, valor, debe, null]);
+        var vencidasDeCuentas = deCuentas.Count(x => x.Cuota.EnMoraEl(fecha));
+        var total = cuotas.Count + deCuentas.Count;
+        var totales = new FilaExportable(["Total", null, null, null, $"{total} cuotas", capital, interes, mora, seguro, administracion, otros, valor, debe, null]);
         var notas = new List<string>
         {
             $"{vencidas} cuotas vencidas y {cuotas.Count - vencidas} por vencer de sus créditos como deudora. «Debe» es lo que debe hoy de cada cuota "
             + "(en las por vencer, el interés causado hasta la fecha); «Valor cuota» es la del plan.",
         };
+        if (deCuentas.Count > 0)
+            notas.Add($"{vencidasDeCuentas} cuotas vencidas y {deCuentas.Count - vencidasDeCuentas} por vencer de sus aportes y ahorros con cuota.");
         notas.AddRange(avisos);
         return Result.Success(new TablaExportable(titulo, subtitulo, columnas, filas, filas.Count == 0 ? null : totales, notas));
+    }
+
+    /// <summary>2026-12-03: las cuotas con algo pendiente de las cuentas vivas de la persona (en su alcance), en orden de vencimiento.</summary>
+    private async Task<List<(MemberAccountListItemDto Cuenta, CuotaLeida Cuota)>> CuotasDeCuentasAsync(Guid persona, DateOnly fecha, List<string> avisos,
+        CancellationToken ct)
+    {
+        var cuentas = await sender.Send(new ListMemberAccountsQuery(PersonPublicId: persona, PageSize: 200), ct);
+        if (cuentas.IsFailure)
+        {
+            avisos.Add($"Las cuotas de aportes y ahorros no se pudieron leer: {cuentas.Error.Message}");
+            return [];
+        }
+        var vivas = cuentas.Value.Items.Where(c => c.Status is not MemberAccountStatus.Closed).ToList();
+        var publicos = vivas.Select(c => c.PublicId).ToList();
+        var ids = await db.MemberAccounts.AsNoTracking().Where(a => publicos.Contains(a.PublicId))
+            .ToDictionaryAsync(a => a.Id, a => a.PublicId, ct);
+        var porPublico = vivas.ToDictionary(c => c.PublicId);
+        return (await LectorDeCuotas.DeCuentasAsync(db, ids.Keys, ct))
+            .Where(q => q.Pendiente > 0m)
+            .Select(q => (porPublico[ids[q.Cuota.MemberAccountId]], q))
+            .OrderBy(x => x.q.Cuota.DueDate).ThenBy(x => x.Item1.Number, StringComparer.Ordinal)
+            .ToList();
     }
 
     // ---------------------------------------------------------------------------------------------------- mensajes --
