@@ -22,7 +22,10 @@ public sealed record CondicionesDeCuota(
     DateOnly? PrimerPago,
     RepaymentChannel? Canal);
 
-/// <summary>Lo que el estado de cuenta muestra de la cuota de una cuenta de aportes (los aportes no causan mora: sólo se cuenta lo vencido). (nuevo)</summary>
+/// <summary>
+/// Lo que el estado de cuenta muestra de la cuota de una cuenta de aportes (los aportes no causan mora: sólo se cuenta lo vencido). 2026-12-03 (pedido del
+/// dueño): <see cref="DiasVencido"/> son los días desde el vencimiento de la cuota más antigua sin pagar; entran a la mora máxima del estado de cuenta. (nuevo)
+/// </summary>
 public sealed record ResumenDeCuotasDeAportes(
     decimal? Cuota,
     RepaymentPeriodicity Periodicidad,
@@ -32,7 +35,8 @@ public sealed record ResumenDeCuotasDeAportes(
     int CuotasPagadas,
     int CuotasPendientes,
     int CuotasVencidas,
-    decimal ValorVencido);
+    decimal ValorVencido,
+    int DiasVencido = 0);
 
 /// <summary>
 /// 2026-12-01 (pedido del dueño): el único sitio que dice qué cuota, periodicidad y día de vencimiento rigen una cuenta de aportes —los propios de la
@@ -144,7 +148,8 @@ public static class CondicionesDeCuotaDeAportes
             vivas.Count(q => q.Pendiente == 0m),
             vivas.Count(q => q.Pendiente > 0m),
             vencidas.Count,
-            vencidas.Sum(q => q.Pendiente));
+            vencidas.Sum(q => q.Pendiente),
+            vencidas.Count == 0 ? 0 : fecha.DayNumber - vencidas.Min(q => q.Cuota.DueDate).DayNumber);
     }
 
     /// <summary>

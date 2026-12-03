@@ -813,6 +813,13 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     - la devolución por orden lleva forma y cuenta.
   - Migración aditiva `ConceptosVariosConCuentaYTerceros`. Receta: `docs/manual/recaudo-manual-del-supervisor.md`.
 
+- **Descuentos por opción en los conceptos varios (feature 032, rama `feat/032-descuento-concepto-vario`, 2026-12-03, pedido del dueño: las tarifas del SOAT
+  en la caja; sin merge)**: cada concepto de ingreso tiene su tabla de opciones (`RCD_MiscConceptDiscountOptions`: porcentaje **o** valor fijo, sólo asociados,
+  vigencia; una tarifa nueva cierra la anterior la víspera). El cajero elige una o ninguna; la persona paga valor − descuento y el concepto recibe el valor completo.
+  El cálculo vive en **un solo sitio**, `DescuentosDeConceptos.CalcularAsync`, que usan la caja y la confirmación (`DiscountChanged` si cambió). Asiento: débito
+  al rol nuevo `DescuentoDeConceptoVario` y crédito al `ConceptoVario` por el descuento; la cuenta se fija desde el concepto como regla propia
+  (`FijarCuentaDelDescuentoDeConceptoAsync`, permiso de la matriz). Migración aditiva `DescuentoDeConceptoVario`. Receta: `docs/manual/descuento-de-conceptos-varios.md`.
+
 - **Lo vencido y el anticipo en el mismo recibo (2026-11-26, pedido del dueño)**:
   - **Qué es mora en la caja.** La caja mira lo **vencido**: lo exigible sin el interés ya causado del período calendario en curso. Cartera lo publica
     como `DueWithoutPeriodInProgress` en el listado y el detalle; `ReglasDeLaCaja.Vencido` lo lee. Así, por período calendario, el asociado al día ya

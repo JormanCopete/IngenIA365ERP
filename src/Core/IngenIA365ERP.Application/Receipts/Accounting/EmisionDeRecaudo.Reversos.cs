@@ -71,6 +71,10 @@ public sealed partial class EmisionDeRecaudo
             if (await DescuentoDeLaPorcionAsync(a, p.Id, ct) is > 0m and var descuento)
                 lineas.AddRange(ReversoDelDescuento(a, descuento, recibo.CashBoxId is { } c ? await DimensionesDeCajaAsync(c, null, ct) : dim, anulacion.Number));
         }
+        // Feature 032 (2026-12-03): anular el recibo devuelve también el descuento de la opción del concepto vario (una vez por aplicación).
+        foreach (var a in porciones.Select(x => x.Aplicacion).Where(a => a.Target == ApplicationTarget.MiscConcept && a.ConceptDiscount is > 0m).DistinctBy(a => a.Id))
+            lineas.AddRange(await LineasDelDescuentoDeConceptoAsync(recibo, a, codigos.GetValueOrDefault(a.MiscConceptId!.Value), pagador,
+                await PersonaPublicaAsync(a.BeneficiaryPersonId, ct), anulacion.Number, reversa: true, ct));
         var contenido = new ReciboAnuladoV1
         {
             VoidingPublicId = anulacion.PublicId, Number = anulacion.Number, ReceiptPublicId = recibo.PublicId, ReceiptNumber = recibo.Number,

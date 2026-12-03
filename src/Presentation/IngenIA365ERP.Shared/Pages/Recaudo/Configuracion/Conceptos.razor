@@ -17,7 +17,9 @@
    - la cuenta se elige aquí y queda como la regla propia del concepto en la matriz de Recaudo (hace falta el permiso de la matriz); lo que la cuenta exige
      (tercero, documento cruce, centro de costo) se respeta al guardar y en la caja;
    - el documento cruce es opcional, obligatorio o por período ({código}-{aaaamm} de la fecha valor);
-   - «el que elija el cajero» puede limitarse a una lista de terceros permitidos, con uno propuesto; así también va el recaudo para terceros. *@
+   - «el que elija el cajero» puede limitarse a una lista de terceros permitidos, con uno propuesto; así también va el recaudo para terceros.
+   Feature 032 (2026-12-03, pedido del dueño: las tarifas de descuento del SOAT en la caja): «Descuentos» abre las opciones del concepto (porcentaje o valor
+   fijo, sólo asociados, vigencia) y la cuenta del fondo que asume el descuento. *@
 <PermissionGate Required="Receipts.Setup.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -56,6 +58,10 @@
                                 <td>
                                     <PermissionGate Required="Receipts.Setup.Manage">
                                         <SfButton CssClass="e-flat" OnClick="@(() => Abrir(c))">Editar</SfButton>
+                                        @if (c.Direction == 1 && !c.IsAdvance && !c.IsSystem)
+                                        {
+                                            <SfButton CssClass="e-flat" OnClick="@(() => AbrirDescuentosAsync(c))">Descuentos</SfButton>
+                                        }
                                         @if (c.Status == 1 && !c.IsSystem)
                                         {
                                             <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => InactivarAsync(c))">Inactivar</SfButton>
@@ -205,6 +211,117 @@
         <DialogButton Content="Guardar" IsPrimary="true" OnClick="@GuardarAsync" Disabled="@(_guardado.Activa || _duplicado)" />
     </DialogButtons>
 </SfDialog>
+
+<SfDialog @bind-Visible="_descuentosVisible" Header="@($"Descuentos de {_conceptoDescuentos?.Code} · {_conceptoDescuentos?.Name}")" Width="860px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_cargaDescuentos.Activa" Texto="Cargando…">
+                <p class="hint">En la caja, al cobrar este concepto, el cajero elige «Sin descuento» o una de estas opciones vigentes. La persona paga el valor menos el
+                    descuento; el concepto (la cuenta por pagar al tercero) recibe el valor completo y el descuento va a la cuenta del fondo que lo asume.</p>
+                @if (_descuentos is { } d)
+                {
+                    <div class="rejilla-campos">
+                        <div class="campo-ancho">
+                            <label>Cuenta del fondo que asume el descuento</label>
+                            <BuscadorDeCuenta Modulo="CNT" Cuenta="@_cuentaDescuento" CuentaChanged="@(c => _cuentaDescuento = c)" CodigoInicial="@(d.Account is { Specific: true } a ? a.AccountCode : null)"
+                                              Ayuda="Queda como la regla propia del concepto en el rol «Descuento de concepto vario» de la matriz de Recaudo (pide el permiso de la matriz)." />
+                            @if (d.Account is null)
+                            {
+                                <small class="texto-alerta">Sin cuenta: la caja no confirma un recibo con descuento hasta elegirla.</small>
+                            }
+                            else if (!d.Account.Specific)
+                            {
+                                <small class="texto-alerta">Hoy va a @d.Account.AccountCode por una regla general de la matriz.</small>
+                            }
+                            <div><SfButton CssClass="e-outline" Disabled="@(_cuentaDescuento is null || _guardado.Activa)" OnClick="@FijarCuentaDelDescuentoAsync">Guardar la cuenta</SfButton></div>
+                        </div>
+                    </div>
+
+                    @if (d.Options.Count == 0)
+                    {
+                        <p class="texto-tenue">El concepto no tiene opciones de descuento.</p>
+                    }
+                    else
+                    {
+                        <div class="tabla-desplazable">
+                            <table class="data-grid">
+                                <thead><tr><th>Código</th><th>Nombre</th><th class="numero">Descuenta</th><th>Sólo asociados</th><th>Desde</th><th>Hasta</th><th>Estado</th><th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var o in d.Options)
+                                    {
+                                        var opcion = o;
+                                        <tr>
+                                            <td>@o.Code</td><td>@o.Name</td><td class="numero">@o.Descuenta</td><td>@SiNo(o.OnlyAssociates)</td>
+                                            <td>@o.ValidFrom.ToString("dd/MM/yyyy")</td><td>@(o.ValidTo?.ToString("dd/MM/yyyy") ?? "—")</td><td>@ConfiguracionDeRecaudoClient.Estado(o.Status)</td>
+                                            <td>
+                                                <PermissionGate Required="Receipts.Setup.Manage">
+                                                    <SfButton CssClass="e-flat" OnClick="@(() => EditarOpcion(opcion))">Editar</SfButton>
+                                                    <SfButton CssClass="e-flat" OnClick="@(() => NuevaTarifa(opcion))">Nueva tarifa</SfButton>
+                                                </PermissionGate>
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+
+                    <PermissionGate Required="Receipts.Setup.Manage">
+                        <h4>@(_opcionEditada is null ? "Nueva opción o nueva tarifa" : $"Editar la opción {_opcionEditada.Code}")</h4>
+                        <div class="rejilla-campos">
+                            <div><label>Código</label><input class="form-control" maxlength="10" value="@_opCodigo" readonly="@(_opcionEditada is not null)"
+                                                             @onchange="@(e => _opCodigo = e.Value?.ToString()?.Trim().ToUpperInvariant() ?? "")" /></div>
+                            <div><label>Nombre</label><input class="form-control" maxlength="80" @bind="_opNombre" /></div>
+                            @if (_opcionEditada is null)
+                            {
+                                <div>
+                                    <label>Descuenta</label>
+                                    <select class="form-control" value="@(_opFijo ? "1" : "0")" @onchange="@(e => _opFijo = e.Value?.ToString() == "1")">
+                                        <option value="0">Un porcentaje del valor</option>
+                                        <option value="1">Un valor fijo</option>
+                                    </select>
+                                </div>
+                                @if (_opFijo)
+                                {
+                                    <div><label>Valor fijo</label><SfNumericTextBox TValue="decimal?" @bind-Value="_opValor" Format="N0" Min="0" /></div>
+                                }
+                                else
+                                {
+                                    <div><label>Porcentaje (%)</label><SfNumericTextBox TValue="decimal?" @bind-Value="_opPorcentaje" Format="N2" Min="0m" Max="99.99m" /></div>
+                                }
+                                <div><label>Desde</label><SfDatePicker TValue="DateOnly?" @bind-Value="_opDesde" Format="dd/MM/yyyy" /></div>
+                            }
+                            else
+                            {
+                                <div><label>Descuenta</label><input class="form-control" value="@_opcionEditada.Descuenta" readonly /></div>
+                                <div>
+                                    <label>Estado</label>
+                                    <select class="form-control" value="@_opEstado" @onchange="@(e => _opEstado = int.TryParse(e.Value?.ToString(), out var v) ? v : 1)">
+                                        <option value="1">Activa</option>
+                                        <option value="2">Inactiva</option>
+                                    </select>
+                                </div>
+                            }
+                            <div><label>Hasta (opcional)</label><SfDatePicker TValue="DateOnly?" @bind-Value="_opHasta" Format="dd/MM/yyyy" /></div>
+                            <div><label><input type="checkbox" @bind="_opSoloAsociados" /> Sólo asociados</label></div>
+                        </div>
+                        <p class="hint">La tarifa no se cambia: una tarifa nueva del mismo código desde una fecha cierra la anterior la víspera, y lo ya cobrado conserva la suya.</p>
+                        <div class="toolbar">
+                            @if (_opcionEditada is not null)
+                            {
+                                <SfButton CssClass="e-flat" OnClick="@LimpiarOpcion">Cancelar la edición</SfButton>
+                            }
+                            <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@GuardarOpcionAsync">@(_opcionEditada is null ? "Agregar" : "Guardar")</SfButton>
+                        </div>
+                    </PermissionGate>
+                }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        <DialogButton Content="Cerrar" CssClass="e-flat" OnClick="@(() => _descuentosVisible = false)" />
+    </DialogButtons>
+</SfDialog>
 </PermissionGate>
 
 @code {
@@ -231,6 +348,104 @@
     private Guid? _medioDelAnticipo;
     private string? _lineaQueCubre;
     private IReadOnlyList<IngenIA365ERP.Shared.Services.Core.MedioDePagoDto> _mediosOtro = [];
+
+    // Feature 032: las opciones de descuento del concepto.
+    private readonly EstadoDeCarga _cargaDescuentos = new();
+    private bool _descuentosVisible;
+    private ConceptoVarioDto? _conceptoDescuentos;
+    private DescuentosDelConceptoDto? _descuentos;
+    private CuentaBuscadaDto? _cuentaDescuento;
+    private OpcionDeDescuentoDeConceptoDto? _opcionEditada;
+    private string _opCodigo = "", _opNombre = "";
+    private bool _opFijo, _opSoloAsociados = true;
+    private decimal? _opValor, _opPorcentaje;
+    private DateOnly? _opDesde, _opHasta;
+    private int _opEstado = 1;
+
+    private async Task AbrirDescuentosAsync(ConceptoVarioDto c)
+    {
+        _conceptoDescuentos = c;
+        _descuentos = null;
+        _cuentaDescuento = null;
+        LimpiarOpcion();
+        _descuentosVisible = true;
+        using var carga = _cargaDescuentos.Iniciar();
+        var r = await Configuracion.DescuentosDelConceptoAsync(c.PublicId);
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los descuentos."); return; }
+        _descuentos = r.Value;
+    }
+
+    private void LimpiarOpcion()
+    {
+        _opcionEditada = null;
+        _opCodigo = "";
+        _opNombre = "";
+        _opFijo = false;
+        _opValor = null;
+        _opPorcentaje = null;
+        _opDesde = DateOnly.FromDateTime(DateTime.Today);
+        _opHasta = null;
+        _opSoloAsociados = true;
+        _opEstado = 1;
+    }
+
+    private void EditarOpcion(OpcionDeDescuentoDeConceptoDto o)
+    {
+        _opcionEditada = o;
+        _opCodigo = o.Code;
+        _opNombre = o.Name;
+        _opHasta = o.ValidTo;
+        _opSoloAsociados = o.OnlyAssociates;
+        _opEstado = o.Status;
+    }
+
+    private void NuevaTarifa(OpcionDeDescuentoDeConceptoDto o)
+    {
+        LimpiarOpcion();
+        _opCodigo = o.Code;
+        _opNombre = o.Name;
+        _opSoloAsociados = o.OnlyAssociates;
+        _opFijo = o.Amount is > 0m;
+        _opDesde = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+    }
+
+    private async Task GuardarOpcionAsync()
+    {
+        if (_conceptoDescuentos is null) return;
+        if (string.IsNullOrWhiteSpace(_opNombre)) { await Notification.WarningAsync("Escriba el nombre de la opción."); return; }
+        Services.Inventario.ResultadoDeInventario<DescuentosDelConceptoDto> r;
+        using (var guardado = _guardado.Iniciar())
+        {
+            if (_opcionEditada is null)
+            {
+                if (string.IsNullOrWhiteSpace(_opCodigo)) { await Notification.WarningAsync("Escriba el código de la opción."); return; }
+                if (_opDesde is null) { await Notification.WarningAsync("Elija desde cuándo rige."); return; }
+                var fraccion = _opFijo ? 0m : Math.Round((_opPorcentaje ?? 0m) / 100m, 6);
+                var valor = _opFijo ? _opValor : null;
+                r = await Configuracion.CrearOpcionDeDescuentoAsync(_conceptoDescuentos.PublicId,
+                    new CrearOpcionDeDescuentoRequest(_opCodigo, _opNombre.Trim(), fraccion, valor, _opSoloAsociados, _opDesde.Value, _opHasta), new ClaveDeOperacion());
+            }
+            else
+            {
+                r = await Configuracion.EditarOpcionDeDescuentoAsync(_opcionEditada.PublicId,
+                    new EditarOpcionDeDescuentoRequest(_opNombre.Trim(), _opSoloAsociados, _opHasta, _opEstado), new ClaveDeOperacion());
+            }
+        }
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar la opción."); return; }
+        _descuentos = r.Value;
+        LimpiarOpcion();
+        await Notification.SuccessAsync("Opción de descuento guardada.");
+    }
+
+    private async Task FijarCuentaDelDescuentoAsync()
+    {
+        if (_conceptoDescuentos is null || _cuentaDescuento is null) return;
+        using var guardado = _guardado.Iniciar();
+        var r = await Configuracion.FijarCuentaDelDescuentoAsync(_conceptoDescuentos.PublicId, _cuentaDescuento.PublicId, new ClaveDeOperacion());
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar la cuenta del descuento."); return; }
+        _descuentos = r.Value;
+        await Notification.SuccessAsync("Cuenta del descuento guardada.");
+    }
 
     private static string ModoDeTercero(ConceptoVarioDto c) => c.ThirdPartyMode switch
     {
