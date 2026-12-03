@@ -69,7 +69,8 @@ public sealed record EntregaPorRecibirDto(Guid PublicId, string Number, bool Inc
 
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
 
-public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaRequest> Denominations, string? Reason);
+/// <summary>2026-12-03: <paramref name="Total"/> = lo contado con un solo valor (sin billetes), según Caja.FormaDeConteoDelEfectivo.</summary>
+public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaRequest> Denominations, string? Reason, decimal? Total = null);
 
 public sealed record DevolucionDeEntregaRequest(string Reason);
 
@@ -110,8 +111,9 @@ public static class FormasDeConteo
     public static bool PorBilletes(string forma, bool elegido) => forma == Denominaciones || (forma == AElegir && elegido);
 }
 
+/// <summary>2026-12-03: <paramref name="Total"/> = la entrega a otra caja con un solo valor (sin billetes); la caja fuerte se cuenta por billetes.</summary>
 public sealed record MovimientoRequest(int Kind, IReadOnlyList<DenominacionContadaRequest> Denominations, string Reason, Guid? CounterpartSessionPublicId,
-    Guid? SecondCustodianUserPublicId, string? BagSeal);
+    Guid? SecondCustodianUserPublicId, string? BagSeal, decimal? Total = null);
 
 public sealed record ReclasificacionRequest(Guid FromMeansPublicId, Guid ToMeansPublicId, decimal Amount, string Reason, Guid? SupportAttachmentPublicId);
 
@@ -315,6 +317,10 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<InvitationApiResult<ArchivoDescargado>> DocumentoDeEgresoAsync(Guid egreso, CancellationToken ct = default) =>
         EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/cash-disbursements/{egreso}/document", "egreso.pdf", ct);
+
+    /// <summary>2026-12-03: el comprobante de un movimiento de efectivo de la sesión (entrega, recepción, caja fuerte).</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> DocumentoDeMovimientoAsync(Guid sesion, Guid movimiento, CancellationToken ct = default) =>
+        EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/sessions/{sesion}/cash-moves/{movimiento}/document", "movimiento-de-efectivo.pdf", ct);
 
     public Task<InvitationApiResult<ArchivoDescargado>> InformeDeCierreAsync(Guid sesion, CancellationToken ct = default) =>
         EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/sessions/{sesion}/close-report", "cierre-de-sesion.pdf", ct);

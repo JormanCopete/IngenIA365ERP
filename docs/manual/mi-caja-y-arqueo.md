@@ -205,3 +205,19 @@ Pedido del dueño: «en Mi caja no me cuenta las ventas que hice por factura de 
   por defecto y, con el arqueo sencillo, según `Caja.FaltanteDelArqueoSencillo` (desde el 2026-11-28).
 - **El cierre del día del punto de venta** no se hace con diferencias de arqueo esperando aprobación (`Inventory.DayClose.DifferencesPending`).
 - **El cierre del día de Recaudo** cuenta los recibos vigentes y, aparte, los anulados (antes las anulaciones salían siempre en cero).
+
+## Movimientos de efectivo impresos y en los cierres (2026-12-03)
+
+Pedido del dueño al probar la entrega de una caja auxiliar a la caja principal en Recaudo.
+
+- **Cada movimiento se imprime.** Al registrar un «Movimiento de efectivo» (entregar a la caja principal o a otra caja, llevar a la caja fuerte o
+  sacar de ella) y al recibir o devolver una entrega, sale el comprobante: de qué caja salió y a dónde fue, el valor, el motivo, el estado de la
+  entrega, los billetes si se contaron y las firmas de quien entrega y quien recibe. En Mi caja, «Movimientos de efectivo de esta caja» lista
+  los del día con «Imprimir» para reimprimirlos (`GET /api/receipts/sessions/{id}/cash-moves/{moveId}/document`).
+- **La entrega a otra caja admite un solo valor.** La entrega y su recepción se cuentan como diga `Caja.FormaDeConteoDelEfectivo`, igual que la
+  apertura y el arqueo. Con «a elegir», el cajero escoge entre un solo valor y billete por billete, y con «denominaciones» sólo por billetes. La
+  recepción viene llena con lo entregado. Lo que entra o sale de la caja fuerte se sigue contando por billetes, porque la caja fuerte lleva su
+  saldo por denominación.
+- **Los cierres los muestran, informativos.** El cierre de la sesión lleva debajo del arqueo los movimientos de efectivo de la caja, con la otra
+  caja y el neto. El cierre del día del punto los lleva como anexo, caja por caja. Lo esperado ya los cuenta: la tabla sólo explica de dónde
+  salió y a dónde fue el efectivo.

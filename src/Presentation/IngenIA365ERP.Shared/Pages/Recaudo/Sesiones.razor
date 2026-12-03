@@ -2,10 +2,13 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Recaudo
 @using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Recaudo
 @inject SesionesClient Cliente
 @inject ConfiguracionDeRecaudoClient Configuracion
 @inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@inject IJSRuntime JS
 @implements IDisposable
 
 <PageTitle>Mi caja - IngenIA365ERP</PageTitle>
@@ -113,6 +116,32 @@
                     }
                 </Acciones>
             </MiCajaAbierta>
+
+            @* 2026-12-03 (pedido del dueño): los movimientos de efectivo de hoy —entregas, recepciones, caja fuerte— con su comprobante para imprimir. *@
+            @if (_movimientosDeEfectivo.Count > 0)
+            {
+                <div class="info-card">
+                    <h4>Movimientos de efectivo de esta caja</h4>
+                    <table class="data-grid">
+                        <thead><tr><th>Número</th><th>Hora</th><th>Movimiento</th><th>Con la caja</th><th class="num">Valor</th><th>Motivo</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var mv in _movimientosDeEfectivo)
+                            {
+                                <tr>
+                                    <td>@mv.Number</td>
+                                    <td>@mv.MovedAt.ToLocalTime().ToString("HH:mm")</td>
+                                    <td>@mv.Description</td>
+                                    <td>@(mv.Counterpart ?? (mv.Kind is 2 or 3 ? "Caja fuerte" : ""))</td>
+                                    <td class="num">@mv.Amount.ToString("N0")</td>
+                                    <td>@mv.Reason</td>
+                                    <td><SfButton CssClass="e-flat" IconCss="e-icons e-print" Disabled="@_guardado.Activa"
+                                                  OnClick="@(() => ImprimirMovimientoAsync(mv.PublicId, mv.Number))">Imprimir</SfButton></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         }
     </IndicadorDeCarga>
 
@@ -180,8 +209,22 @@
                     }
                     <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
                 </div>
-                <p class="hint">Cuente los billetes y monedas que se mueven.</p>
-                <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_movimiento" />
+                @* 2026-12-03 (pedido del dueño): la entrega a otra caja se cuenta como diga Caja.FormaDeConteoDelEfectivo (un solo valor o billete por
+                   billete); lo que toca la caja fuerte, por billetes, porque la caja fuerte lleva su saldo por denominación. *@
+                @if (EsEntregaACaja)
+                {
+                    <ConteoDelEfectivo Forma="@_politica.FormaDelEfectivo" @bind-PorBilletes="_movimientoPorBilletes" @bind-ValorGlobal="_movimientoValor"
+                                       Etiqueta="Valor que entrega">
+                        <Billetes>
+                            <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_movimiento" />
+                        </Billetes>
+                    </ConteoDelEfectivo>
+                }
+                else
+                {
+                    <p class="hint">Cuente los billetes y monedas que se mueven: la caja fuerte lleva su saldo por billete.</p>
+                    <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_movimiento" />
+                }
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -207,14 +250,19 @@
                         <p class="ayuda">@(en.FromPointOfSale
                             ? "Cuente lo que recibe del punto de venta. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la política de la cooperativa."
                             : "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de quien entregó.")</p>
-                        <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
-                        @if (TotalRecibido != en.Amount)
+                        <ConteoDelEfectivo Forma="@_politica.FormaDelEfectivo" @bind-PorBilletes="_recibidoPorBilletes" @bind-ValorGlobal="_recibidoValor"
+                                           Etiqueta="Valor que recibe">
+                            <Billetes>
+                                <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
+                            </Billetes>
+                        </ConteoDelEfectivo>
+                        @if (Recibido != en.Amount)
                         {
-                            <p class="aviso aviso-alerta">Contó @TotalRecibido.ToString("N0") y le entregaron @en.Amount.ToString("N0"): diferencia de
-                                @((en.Amount - TotalRecibido).ToString("N0")).</p>
+                            <p class="aviso aviso-alerta">Contó @Recibido.ToString("N0") y le entregaron @en.Amount.ToString("N0"): diferencia de
+                                @((en.Amount - Recibido).ToString("N0")).</p>
                         }
                     }
-                    <label class="campo">Motivo @(_devolver || TotalRecibido != en.Amount ? "" : "(opcional)")
+                    <label class="campo">Motivo @(_devolver || Recibido != en.Amount ? "" : "(opcional)")
                         <input class="e-input" @bind="_motivoDeEntrega" maxlength="400" />
                     </label>
                 }
@@ -287,6 +335,15 @@
     private System.Threading.Timer? _vigia;
     private decimal TotalRecibido => _denominaciones.Sum(d => _recibido.GetValueOrDefault(d.Id) * d.Valor);
 
+    // 2026-12-03 (pedido del dueño): la entrega y su recepción también con un solo valor (Caja.FormaDeConteoDelEfectivo), y los movimientos de hoy.
+    private bool _movimientoPorBilletes, _recibidoPorBilletes;
+    private decimal? _movimientoValor, _recibidoValor;
+    private IReadOnlyList<MovimientoDeEfectivoDto> _movimientosDeEfectivo = [];
+    private bool EsEntregaACaja => _opcion is OpcionPrincipal or OpcionOtraCaja;
+    private bool MovimientoPorBilletes => !EsEntregaACaja || FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _movimientoPorBilletes);
+    private bool RecibidoPorBilletes => FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _recibidoPorBilletes);
+    private decimal Recibido => RecibidoPorBilletes ? TotalRecibido : _recibidoValor ?? 0m;
+
     private string NombreDeLaBoveda => _destinos?.Mode == 1 ? "bóveda" : "caja fuerte";
 
     /// <summary>2026-12-01: sólo lo que la oficina de la caja tiene configurado, en el orden en que se usa.</summary>
@@ -345,6 +402,9 @@
         _motivoDeEntrega = null;
         _recibido.Clear();
         foreach (var d in e.Denominations) _recibido[d.DenominationPublicId] = d.Quantity;
+        // Viene con lo entregado: por billetes si la entrega trae billetes; si no, con su valor.
+        _recibidoPorBilletes = e.Denominations.Count > 0;
+        _recibidoValor = e.Amount;
         _recepcionVisible = true;
     }
 
@@ -357,7 +417,8 @@
     private async Task ConfirmarEntregaAsync()
     {
         if (_actual is null || _entrega is not { } e) return;
-        if ((_devolver || TotalRecibido != e.Amount) && string.IsNullOrWhiteSpace(_motivoDeEntrega))
+        if (!_devolver && Recibido <= 0m) { await Notification.WarningAsync("Cuente lo que recibe. Si no la recibe, devuélvala."); return; }
+        if ((_devolver || Recibido != e.Amount) && string.IsNullOrWhiteSpace(_motivoDeEntrega))
         {
             await Notification.WarningAsync(_devolver ? "Escriba por qué se devuelve." : "Escriba el motivo de la diferencia.");
             return;
@@ -365,11 +426,15 @@
         using var g = _guardado.Iniciar();
         var r = _devolver
             ? await Cliente.DevolverEntregaAsync(e.PublicId, new DevolucionDeEntregaRequest(_motivoDeEntrega!.Trim()), _clave)
-            : await Cliente.RecibirEntregaAsync(_actual.PublicId, e.PublicId, new RecepcionDeEntregaRequest(Billetes(_recibido), _motivoDeEntrega?.Trim()), _clave);
+            : await Cliente.RecibirEntregaAsync(_actual.PublicId, e.PublicId, RecibidoPorBilletes
+                ? new RecepcionDeEntregaRequest(Billetes(_recibido), _motivoDeEntrega?.Trim())
+                : new RecepcionDeEntregaRequest([], _motivoDeEntrega?.Trim(), _recibidoValor), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar."); return; }
         _clave = new ClaveDeOperacion();
         _recepcionVisible = false;
         await Notification.SuccessAsync(_devolver ? "Entrega devuelta." : $"Entrega recibida ({r.Value!.Number}).");
+        // 2026-12-03: el comprobante de lo recibido (o devuelto), firmado por las dos cajas.
+        await ImprimirMovimientoAsync(r.Value!.PublicId, r.Value.Number);
         await CargarAsync();
     }
 
@@ -382,9 +447,12 @@
         _esperados = null;
         _cajaUnica = null;
         _entregas = [];
+        _movimientosDeEfectivo = [];
         if (_actual is { } s)
         {
             await CargarEntregasAsync(s.PublicId);
+            var movimientos = await Cliente.MovimientosDeEfectivoAsync(s.PublicId);
+            _movimientosDeEfectivo = movimientos.IsSuccess && movimientos.Value is not null ? movimientos.Value : [];
             var cu = await Cliente.CajaUnicaAsync(s.PublicId);
             _cajaUnica = cu.IsSuccess ? cu.Value : null;
             // Lo esperado se ve con Receipts.Session.ViewExpected; sin el permiso, la consulta falla y no se muestra.
@@ -433,6 +501,7 @@
     private async Task AbrirMovimientoAsync()
     {
         _movimiento.Clear();
+        _movimientoValor = null;
         _motivo = null;
         _contraparte = "";
         _segundoCustodio = "";
@@ -468,15 +537,45 @@
             _ => (4, Guid.TryParse(_contraparte, out var c) ? c : (Guid?)null),
         };
         if (clase == 4 && contraparte is null) { await Notification.WarningAsync("Elija la caja que recibe."); return; }
-        var r = await Cliente.MoverAsync(_actual.PublicId, new MovimientoRequest(clase, Billetes(_movimiento), _motivo.Trim(),
-            contraparte, clase != 4 && Guid.TryParse(_segundoCustodio, out var s) ? s : null, clase != 4 ? _sello : null), _clave);
+        var porBilletes = MovimientoPorBilletes;
+        if (!porBilletes && _movimientoValor is not > 0m) { await Notification.WarningAsync("Escriba el valor que entrega."); return; }
+        var r = await Cliente.MoverAsync(_actual.PublicId, new MovimientoRequest(clase, porBilletes ? Billetes(_movimiento) : [], _motivo.Trim(),
+            contraparte, clase != 4 && Guid.TryParse(_segundoCustodio, out var s) ? s : null, clase != 4 ? _sello : null,
+            porBilletes ? null : _movimientoValor), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el movimiento."); return; }
         _clave = new ClaveDeOperacion();
         _movimientoVisible = false;
         await Notification.SuccessAsync(r.Value!.Kind == 11
             ? $"Entrega {r.Value.Number} registrada: queda por recibir hasta que la otra caja la cuente y la confirme."
             : $"Movimiento {r.Value.Number} registrado.");
+        // 2026-12-03 (pedido del dueño): el comprobante del movimiento, para firmar quien entrega y quien recibe.
+        await ImprimirMovimientoAsync(r.Value.PublicId, r.Value.Number);
         await CargarAsync();
+    }
+
+    /// <summary>
+    /// 2026-12-03: imprime el comprobante del movimiento en el acto (descargas.imprimirPdf); si el navegador no deja, lo entrega como archivo. Un fallo al
+    /// imprimir no deshace el movimiento: se avisa y se puede reimprimir desde la lista de movimientos de la caja.
+    /// </summary>
+    private async Task ImprimirMovimientoAsync(Guid movimiento, string numero)
+    {
+        if (_actual is null) return;
+        var r = await Cliente.DocumentoDeMovimientoAsync(_actual.PublicId, movimiento);
+        if (!r.IsSuccess || r.Value is null)
+        {
+            await Notification.WarningAsync(r.ErrorMessage ?? $"El movimiento {numero} quedó registrado, pero no se pudo traer su comprobante. Reimprímalo desde la lista.");
+            return;
+        }
+        try
+        {
+            using var flujo = new MemoryStream(r.Value.Contenido);
+            using var referencia = new DotNetStreamReference(flujo);
+            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
+        }
+        catch (JSException)
+        {
+            await Descargas.GuardarAsync($"movimiento-de-efectivo-{numero}.pdf", r.Value.TipoContenido, r.Value.Contenido);
+        }
     }
 
     private async Task ReclasificarAsync(Guid? aprobacion)
