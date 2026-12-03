@@ -148,6 +148,21 @@ public class SetupEndpoints : ICarterModule
                 await s.Send(new InactivateMiscConceptCommand(id) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_MiscConcepts_Inactivate").ConClaveDeOperacion().RequirePermission(PermisoDeConfiguracion);
 
+        // Feature 032: las opciones de descuento del concepto y la cuenta del fondo que lo asume.
+        g.MapGet("/misc-concepts/{id:guid}/discount-options", async (Guid id, ISender s, CancellationToken ct) =>
+                await s.Send(new GetMiscConceptDiscountsQuery(id), ct))
+            .WithName("Receipts_MiscConcepts_DiscountOptions").RequirePermission(PermisoDeConsulta);
+        g.MapPost("/misc-concepts/{id:guid}/discount-options", async (Guid id, OpcionDeDescuentoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new CreateMiscConceptDiscountOptionCommand(id, body.Code ?? string.Empty, body.Name ?? string.Empty, body.Fraction, body.Amount,
+                    body.OnlyAssociates, body.ValidFrom, body.ValidTo) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_MiscConcepts_DiscountOptions_Create").ConClaveDeOperacion().RequirePermission(PermisoDeConfiguracion);
+        g.MapPut("/misc-concepts/discount-options/{optionId:guid}", async (Guid optionId, CambioDeOpcionDeDescuentoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new UpdateMiscConceptDiscountOptionCommand(optionId, body.Name ?? string.Empty, body.OnlyAssociates, body.ValidTo, body.Status) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_MiscConcepts_DiscountOptions_Update").ConClaveDeOperacion().RequirePermission(PermisoDeConfiguracion);
+        g.MapPut("/misc-concepts/{id:guid}/discount-account", async (Guid id, CuentaDelDescuentoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new SetMiscConceptDiscountAccountCommand(id, body.AccountPublicId) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_MiscConcepts_DiscountAccount").ConClaveDeOperacion().RequirePermission(PermisoDeConfiguracion);
+
         g.MapGet("/contingency-books", async (Guid? point, ISender s, CancellationToken ct) => await s.Send(new ListContingencyBooksQuery(point), ct))
             .WithName("Receipts_ContingencyBooks_List").RequirePermission(PermisoDeConsulta);
         g.MapPost("/contingency-books", async (RegisterContingencyBookCommand body, HttpContext http, ISender s, CancellationToken ct) =>
@@ -211,6 +226,13 @@ public class SetupEndpoints : ICarterModule
         MiscConceptCrossDocumentMode? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null);
 
     public sealed record MotivoRequest(string? Reason);
+
+    public sealed record OpcionDeDescuentoRequest(string? Code, string? Name, decimal Fraction, decimal? Amount, bool OnlyAssociates, DateOnly ValidFrom,
+        DateOnly? ValidTo = null);
+
+    public sealed record CambioDeOpcionDeDescuentoRequest(string? Name, bool OnlyAssociates, DateOnly? ValidTo, ReceiptsCatalogStatus Status);
+
+    public sealed record CuentaDelDescuentoRequest(Guid AccountPublicId);
 
     public sealed record BovedaRequest(VaultMode Mode, Guid? MainCashBoxPublicId, ReceiptsCatalogStatus Status);
 

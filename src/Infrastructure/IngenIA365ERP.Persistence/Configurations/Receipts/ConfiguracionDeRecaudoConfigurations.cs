@@ -144,6 +144,26 @@ public class MiscConceptThirdPartyConfiguration : IEntityTypeConfiguration<MiscC
     }
 }
 
+/// <summary><c>RCD_MiscConceptDiscountOptions</c> (feature 032): las opciones de descuento de un concepto vario, con vigencia. (nuevo)</summary>
+public class MiscConceptDiscountOptionConfiguration : IEntityTypeConfiguration<MiscConceptDiscountOption>
+{
+    public const string Tabla = "RCD_MiscConceptDiscountOptions";
+
+    public void Configure(EntityTypeBuilder<MiscConceptDiscountOption> builder)
+    {
+        builder.ComoEntidadDeRecaudo(Tabla);
+        builder.HasOne<MiscConcept>().WithMany().HasForeignKey(e => e.MiscConceptId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(e => e.Code).HasMaxLength(10).IsRequired();
+        builder.Property(e => e.Name).HasMaxLength(80).IsRequired();
+        builder.Property(e => e.Fraction).Tarifa();
+        builder.Property(e => e.Amount).Monto();
+        builder.Property(e => e.OnlyAssociates).HasDefaultValue(true);
+        builder.Property(e => e.Status).HasConversion<int>();
+        builder.HasIndex(e => new { e.MiscConceptId, e.Code, e.ValidFrom }).IsUnique().HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName($"UK_{Tabla}_Concept_Code_ValidFrom");
+    }
+}
+
 /// <summary><c>RCD_ContingencyBooks</c>. (nuevo)</summary>
 public class ContingencyBookConfiguration : IEntityTypeConfiguration<ContingencyBook>
 {
