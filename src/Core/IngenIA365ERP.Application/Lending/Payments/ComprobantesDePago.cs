@@ -107,7 +107,11 @@ public static class ComprobantesDePago
     /// 2026-11-26 (pedido del dueño): con <paramref name="periodoCalendario"/>, cada cuota del tramo en curso dice cuánto de ella ya es exigible
     /// (<see cref="CuotaDeObligacionDto.DueInPeriod"/>: lo causado que no es capital, lo mismo que <see cref="Exigible"/> suma de ella).
     /// </remarks>
-    public static IReadOnlyList<CuotaDeObligacionDto> Cuotas(EstadoDelCredito e, bool periodoCalendario = false)
+    /// <remarks>
+    /// 2026-12-03 (COOFLOPAL, 65-10859): con <paramref name="abonoInmediato"/>, la cuota que lleva el último capital vale lo que el libro trae de ella
+    /// (<see cref="AplicadorDePagos.ValorParaAnticipar(EstadoDelCredito, int, bool)"/>), lo mismo que cobra la cuota específica.
+    /// </remarks>
+    public static IReadOnlyList<CuotaDeObligacionDto> Cuotas(EstadoDelCredito e, bool periodoCalendario = false, bool abonoInmediato = false)
     {
         ArgumentNullException.ThrowIfNull(e);
         var delTramo = periodoCalendario && e.Plan is not null ? AplicadorDePagos.CuotasDelTramoEnCurso(e.Plan, e.Fecha) : new HashSet<int>();
@@ -128,7 +132,7 @@ public static class ComprobantesDePago
             else
             {
                 var valor = AplicadorDePagos.ValorDeCuota(e, c);
-                paraAnticipar = AplicadorDePagos.ValorParaAnticipar(e, c.Numero);
+                paraAnticipar = AplicadorDePagos.ValorParaAnticipar(e, c.Numero, abonoInmediato);
                 debe = paraAnticipar;
                 estado = valor <= 0m ? "Paid" : paraAnticipar <= 0m ? "Covered" : "Upcoming";
                 if (estado != "Upcoming") paraAnticipar = 0m;

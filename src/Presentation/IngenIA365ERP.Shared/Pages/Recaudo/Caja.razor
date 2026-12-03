@@ -1152,6 +1152,16 @@
         if (_detalleDe is not { } obligacion) return;
         var cuotas = elegido.Cuotas;
         var numero = _numeroDelDetalle ?? "";
+        // 2026-12-03 (pedido del dueño): sólo algunas cuotas vencidas, sin anticipar: «Lo exigible» por lo que deben esas cuotas.
+        if (elegido.Cuotas.Count == 0 && elegido.Vencido is { } parcial && parcial > 0m)
+        {
+            var actual = _items.FirstOrDefault(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality == 2);
+            if (actual is null) Agregar(new ItemPedidoRequest(1, parcial, obligacion, LoanModality: 2), $"Crédito {numero} · lo exigible");
+            else Reemplazar(actual, actual with { Amount = parcial });
+            _detalleDe = null;
+            ProgramarSimulacion();
+            return;
+        }
         var conVencido = _pagables?.Obligations?.Obligations.FirstOrDefault(o => o.ObligationPublicId == obligacion) is { ConVencido: true } ob ? ob : null;
         // Lo que ya está en «Qué paga» de este crédito y cubre primero lo exigible (todo menos la cuota específica): si alcanza para lo vencido, no se agrega nada.
         var yaCubre = _items.Where(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality is not (null or 6)).Sum(x => x.Amount);
