@@ -73,6 +73,8 @@ public sealed class InformesDeRecaudoR1Tests
         r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
         r.Value.Figures.Should().Contain(f => f.Key == "payroll" && f.Amount == 350_000m);
         typeof(CifraDelTableroDto).GetProperties().Select(p => p.PropertyType).Should().NotContain([typeof(Guid), typeof(Guid?)], "sin personas ni documentos");
-        typeof(CifraDelTableroDto).GetProperties().Select(p => p.Name).Should().Equal("Key", "Label", "Amount", "Count");
+        typeof(CifraDelTableroDto).GetProperties().Select(p => p.Name).Should().Equal("Key", "Label", "Amount", "Count", "Link");
+        // Feature 031 (FR-004): el enlace es la ruta de la pantalla que atiende la cifra, nunca un documento ni una persona.
+        r.Value.Figures.Where(f => f.Link is not null).Should().OnlyContain(f => f.Link!.StartsWith('/') && !f.Link.Contains('?'));
     }
 }
