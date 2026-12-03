@@ -72,7 +72,7 @@
                     <div class="kpi-grid kpi-compacto">
                         <div class="kpi-card"><span class="kpi-label">Saldo de créditos</span><span class="kpi-value">@V(e.Totales.SaldoDeCreditos)</span></div>
                         <div class="kpi-card"><span class="kpi-label">Total para cancelar</span><span class="kpi-value">@V(e.Totales.ParaCancelar)</span></div>
-                        <div class="kpi-card"><span class="kpi-label">Vencido</span><span class="kpi-value @(e.Totales.ValorVencido > 0 ? "texto-alerta" : "")">@V(e.Totales.ValorVencido)</span></div>
+                        <div class="kpi-card" title="@(e.Totales.VencidoEnAportes > 0m ? $"Créditos {V(e.Totales.VencidoEnCreditos)} · aportes {V(e.Totales.VencidoEnAportes)}" : null)"><span class="kpi-label">Vencido</span><span class="kpi-value @(e.Totales.ValorVencido > 0 ? "texto-alerta" : "")">@V(e.Totales.ValorVencido)</span></div>
                         <div class="kpi-card"><span class="kpi-label">Mora máxima (días)</span><span class="kpi-value @(e.Totales.DiasDeMoraMaximos > 0 ? "texto-alerta" : "")">@e.Totales.DiasDeMoraMaximos</span></div>
                         <div class="kpi-card"><span class="kpi-label">Aportes</span><span class="kpi-value">@V(e.Totales.SaldoEnAportes)</span></div>
                         <div class="kpi-card"><span class="kpi-label">Ahorros</span><span class="kpi-value">@V(e.Totales.SaldoEnAhorros)</span></div>
@@ -91,7 +91,13 @@
                             @if (e.Totales.ConceptoAdministracion is > 0m or < 0m) { <text>· administración @V(e.Totales.ConceptoAdministracion)</text> }
                             · otros @V(e.Totales.ConceptoOtros)
                             · <strong>total @V(e.Totales.TotalDeConceptos)</strong>
+                            @if (e.Totales.VencidoEnAportes > 0m) { <text>· aportes vencidos @V(e.Totales.VencidoEnAportes)</text> }
                         </p>
+                    }
+                    else if (e.Totales.VencidoEnAportes > 0m)
+                    {
+                        @* 2026-12-03 (pedido del dueño): sin créditos, lo vencido de los aportes también se dice. *@
+                        <p class="texto-apoyo">Lo que debe: aportes vencidos @V(e.Totales.VencidoEnAportes)</p>
                     }
                 </div>
                 @foreach (var aviso in e.Avisos) { <p class="aviso aviso-alerta">@aviso</p> }
@@ -235,6 +241,10 @@
                                     <table class="data-grid tabla-compacta">
                                         <thead><tr><th>Fecha valor</th><th>Operación</th><th>Movimiento</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Retención</th><th class="numero">GMF</th><th class="numero">Saldo</th></tr></thead>
                                         <tbody>
+                                            @if (_saldoInicialDeCuenta is { } inicial)
+                                            {
+                                                <tr><td>@TextosDeCreditos.Fecha(inicial.Desde)</td><td>—</td><td><strong>Saldo inicial</strong></td><td></td><td></td><td></td><td></td><td class="numero"><strong>@V(inicial.Saldo)</strong></td></tr>
+                                            }
                                             @foreach (var l in MovimientosDeCuenta)
                                             {
                                                 <tr><td>@TextosDeCreditos.Fecha(l.ValueDate)</td><td>@(l.OperationNumber ?? "—")</td><td>@ClaseDeMovimientoDeCuenta(l.Kind)</td>
@@ -245,7 +255,7 @@
                                     </table>
                                 </div>
                                 @if (MovimientosDeCuenta.Count == 0) { <p class="texto-tenue">Sin movimientos con esos filtros.</p> }
-                                <p class="texto-apoyo">En una cuenta, crédito es lo que entra (consignaciones, intereses) y débito lo que sale (retiros, cargos).</p>
+                                <p class="texto-apoyo">Aportes, ahorros y CDAT son de naturaleza crédito: lo que entra (pagos, consignaciones, intereses) es crédito y aumenta el saldo; lo que sale (retiros, cargos) es débito y lo disminuye.@(_desde is null && _saldoInicialDeCuenta is { } d ? $" Sin fechas se ven los últimos 12 meses, desde el {TextosDeCreditos.Fecha(d.Desde)}." : "")</p>
                             }
                         }
                         else if (!elegido.EsCredito && _detalle is Detalle.Pendientes or Detalle.Anticipadas && TieneCuotas(elegido))
@@ -480,6 +490,9 @@
     private PlanDelCreditoDto? _plan;
     private List<FilaDelLibroDto> _movimientosDeCredito = [];
     private List<LineaDeExtractoEnPantallaDto> _movimientosDeCuenta = [];
+
+    /// <summary>2026-12-03: el día en que empieza lo que se ve de la cuenta y su saldo a ese día (lo de antes).</summary>
+    private (DateOnly Desde, decimal Saldo)? _saldoInicialDeCuenta;
     private DateOnly? _desde, _hasta;
     private string? _rubro, _sentido, _seccion;
     private TablaReporteDto? _tablaDeSeccion;
@@ -707,6 +720,7 @@
         _plan = null;
         _movimientosDeCredito = [];
         _movimientosDeCuenta = [];
+        _saldoInicialDeCuenta = null;
         _anticiposDelCredito = [];
     }
 
@@ -833,10 +847,20 @@
         }
         else
         {
-            var desde = _desde ?? p.Fecha ?? new DateOnly(DateTime.Today.Year, 1, 1);
-            var r = await Captaciones.ExtractoEnPantallaAsync(p.PublicId, desde, _hasta ?? _estado?.Fecha);
+            // 2026-12-03 (pedido del dueño): sin fechas, los últimos 12 meses hasta el corte (antes, desde la apertura: una cuenta de más de un año
+            // superaba los 366 días del extracto en pantalla y el servidor lo rechazaba). El saldo inicial trae lo anterior.
+            var hasta = _hasta ?? _estado?.Fecha ?? DateOnly.FromDateTime(DateTime.Today);
+            var desde = _desde ?? MovimientosDeCuentaPorOmision.Desde(p.Fecha, hasta);
+            if (hasta.DayNumber - desde.DayNumber > MovimientosDeCuentaPorOmision.DiasMaximos)
+            {
+                await Notification.WarningAsync($"En pantalla se ven a lo sumo {MovimientosDeCuentaPorOmision.DiasMaximos} días de movimientos de una cuenta. Acorte las fechas o, para un período más largo, abra el producto (F9) y emita el extracto en «Documentos».");
+                return;
+            }
+            _saldoInicialDeCuenta = null;
+            var r = await Captaciones.ExtractoEnPantallaAsync(p.PublicId, desde, hasta);
             if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer los movimientos de la cuenta."); _movimientosDeCuenta = []; return; }
             _movimientosDeCuenta = [.. r.Value.Lines];
+            _saldoInicialDeCuenta = (r.Value.From, r.Value.OpeningBalance);
         }
     }
 
@@ -1020,7 +1044,7 @@
         html.Append("<div class=\"kpis\">");
         AgregarKpi(html, "Saldo de créditos", V(t.SaldoDeCreditos));
         AgregarKpi(html, "Total para cancelar", V(t.ParaCancelar));
-        AgregarKpi(html, "Vencido", V(t.ValorVencido));
+        AgregarKpi(html, "Vencido", V(t.ValorVencido) + (t.VencidoEnAportes > 0m ? $" (aportes {V(t.VencidoEnAportes)})" : ""));
         AgregarKpi(html, "Mora máxima", $"{t.DiasDeMoraMaximos} días");
         AgregarKpi(html, "Aportes", V(t.SaldoEnAportes));
         AgregarKpi(html, "Ahorros", V(t.SaldoEnAhorros));
@@ -1069,6 +1093,8 @@
                 break;
             case Detalle.Movimientos:
                 html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th></tr></thead><tbody>");
+                if (_saldoInicialDeCuenta is { } inicial)
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(inicial.Desde)}</td><td><b>Saldo inicial</b></td><td></td><td></td><td class=\"n\">{V(inicial.Saldo)}</td></tr>");
                 foreach (var l in MovimientosDeCuenta)
                     html.Append($"<tr><td>{TextosDeCreditos.Fecha(l.ValueDate)}</td><td>{H(ClaseDeMovimientoDeCuenta(l.Kind))}</td><td class=\"n\">{(l.Amount < 0 ? V(-l.Amount) : "")}</td><td class=\"n\">{(l.Amount > 0 ? V(l.Amount) : "")}</td><td class=\"n\">{V(l.Balance)}</td></tr>");
                 break;
