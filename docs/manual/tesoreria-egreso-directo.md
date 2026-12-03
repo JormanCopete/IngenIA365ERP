@@ -17,6 +17,10 @@ Si un paso no se puede hacer (falta la cuenta bancaria aprobada del beneficiario
 la pantalla dice por qué y a dónde ir, y **Continuar** sigue desde ahí. Con archivo, el egreso llega hasta el lote aprobado y sigue en Lotes de pago; con cheque,
 en Cheques girados.
 
+**Con una orden ya creada** (feature 031, «Pagar ahora»): Recaudo para terceros, al liquidar, y Saldos a favor, al devolver por orden de pago, enlazan a
+`/tesoreria/egresos?orden={id}`. La pantalla carga esa orden y arranca en «Orden de pago lista»: no causa ni imputa de nuevo, y sigue con lote, aprobación,
+envío y pago como siempre. El enlace sólo aparece con `Treasury.Payables.Pay`.
+
 Permisos: digitar y contabilizar comprobantes (`Accounting.Vouchers.Create`, `Accounting.Vouchers.Post`), pagar cuentas por pagar (`Treasury.Payables.Pay`),
 preparar y aprobar lotes, marcar enviado y registrar resultados.
 

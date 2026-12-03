@@ -1,6 +1,6 @@
 # 031 — Recaudo: una persona, pendientes a la vista y saldos a favor en la caja
 
-**Rama**: `feat/031-recaudo-simple` · **Creada**: 2026-12-02 · **Revisada**: 2026-12-03 (la 030 ya está en develop, PR #365) · **Estado**: especificada, lista para construir
+**Rama**: `feat/031-recaudo-simple` · **Creada**: 2026-12-02 · **Revisada**: 2026-12-03 (la 030 ya está en develop, PR #365) · **Estado**: construida (fases A y B, 2026-12-03), sin merge ni despliegue
 **Base**: la 015 (Recaudo y Tesorería), los conceptos varios del 2026-12-01 (#337), la 030 (Tesorería: una persona, egreso directo y bandeja, PR #365) y el
 cierre ciego con la anulación del recibo en un solo `AR` (PR #369).
 
@@ -81,9 +81,21 @@ más fáciles». Tras el análisis: «sí» (especificar ahora y construir cuand
 - **SC-003** Un saldo a favor genérico y uno de un crédito se aplican a una cuota en un solo recibo, sin egreso, y el arqueo no cambia.
 - **SC-004** Al desembolsar un crédito de una línea cubierta por un anticipo, el anticipo del deudor se cruza solo con la primera cuota.
 
-## Preguntas abiertas (para el dueño)
+## Decisiones (dueño, 2026-12-03: «realiza todas las fases»; Q1 y Q2 con la propuesta)
 
-- **Q1** ¿El saldo a favor de un crédito se puede usar para pagar productos de **otra** persona (p. ej. el codeudor) o sólo los del mismo titular? Propuesta:
-  sólo los del mismo titular.
-- **Q2** En el cargo masivo, ¿el anticipo cruza la cuota del primer período aunque la corrida sea de un mes ya transcurrido? Propuesta: sí, la del período de
-  la corrida.
+- **Q1** El saldo a favor de un crédito sólo pasa a saldo a favor de **su deudor** (no del codeudor ni de otra persona): `Receipts.LendingCreditBalance.NotDebtor`.
+- **Q2** En el cargo masivo de un mes ya transcurrido, el anticipo cruza la cuota de ese mes (la simulación de la cuota del ciclo la toma como exigible).
+
+## Cómo quedó (diferencias con el plan)
+
+- **FR-006 sin clase de medio nueva ni semilla**: el medio «Saldo a favor» lo crea cada cooperativa (sin arqueo) y lo nombra el parámetro
+  `RCD/Caja.MedioDeSaldoAFavor` (vacío = apagado). La contadora lleva su rol «Medio por cobrar» a la cuenta del «Puente de devolución». Sin migración: el uso
+  queda en los movimientos `AppliedByReceipt` con la nota `SaldoAFavorEnLaCaja.Nota`, y la anulación y el reverso del módulo los devuelven.
+- **FR-007 en dos pasos**: «Pasar a saldo a favor (usar en la caja)» en Saldos a favor (`POST /api/receipts/lending-credit-balances/to-payer-balance`) resuelve
+  el saldo del crédito por el recaudador y lo deja como saldo genérico del deudor; después se usa en la caja con el medio. Se descartó resolverlo dentro de la
+  transacción del recibo: duplicaba el flujo de devolución sin ganar nada para el cajero.
+- **FR-008 sin mensaje nuevo**: `CreditoDesembolsado` (primer tramo, no un reverso) y `CargoMasivoRegistrado` tienen a Recaudo como destino opcional y los
+  consume el mismo `CruceAutomaticoDeAnticipos` (`ConsumeObligationCreatedCommandHandler.Obligacion`). El cargo masivo cruza por cada obligación, como la
+  venta (un recibo de cruce por crédito, no uno por corrida).
+- **Fuera de la excepción**: la caja única (`CajaUnica`) y la bóveda no tenían comparaciones sueltas de personas fuera de las que ya pasan por la puerta; la
+  doble custodia sigue con su propio parámetro (`Caja.DobleCustodia`).
