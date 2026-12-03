@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Treasury;
 using IngenIA365ERP.Application.Tests.Receipts;
 using IngenIA365ERP.Application.Treasury.Accounting;

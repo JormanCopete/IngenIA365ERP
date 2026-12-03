@@ -1,4 +1,4 @@
-﻿using FluentAssertions;
+using FluentAssertions;
 using IngenIA365ERP.Application.Attachments.UploadAttachment;
 using IngenIA365ERP.Application.Common.BankFiles;
 using IngenIA365ERP.Application.Common.Models;
