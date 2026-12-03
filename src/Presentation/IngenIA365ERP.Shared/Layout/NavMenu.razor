@@ -1152,6 +1152,13 @@
             <PermissionGate Required="Core.Connectors.View">
                 <NavLink href="/admin/conectores" class="nav-subitem">Conectores externos</NavLink>
             </PermissionGate>
+            @* Feature 033 (I3): los sistemas que avisan pagos de servicios y lo que avisaron; sólo con el módulo INT encendido. *@
+            <ModuloHabilitado Codigo="INT">
+                <PermissionGate Required="Integration.Inbound.View">
+                    <NavLink href="/admin/integraciones-entrada" class="nav-subitem">Integraciones de entrada</NavLink>
+                    <NavLink href="/admin/integraciones-entrada/transacciones" class="nav-subitem">Transacciones recibidas</NavLink>
+                </PermissionGate>
+            </ModuloHabilitado>
             @* Feature 015, US24 (T0322): la lista de go/no-go de la salida en vivo. *@
             <PermissionGate Required="Platform.GoLive.View">
                 <NavLink href="/admin/go-no-go" class="nav-subitem">Lista de go/no-go</NavLink>

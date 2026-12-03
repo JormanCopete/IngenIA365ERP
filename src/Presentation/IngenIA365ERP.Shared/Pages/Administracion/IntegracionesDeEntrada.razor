@@ -1,0 +1,465 @@
+@page "/admin/integraciones-entrada"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Integraciones
+@using IngenIA365ERP.Shared.Services.Core
+@using IngenIA365ERP.Shared.Services.Transporte
+@inject IntegracionesDeEntradaClient Api
+@inject MediosDePagoClient Medios
+@inject ServiciosDeTransporteClient Servicios
+@inject PermisosDelUsuario Permisos
+@inject INotificationService Notification
+
+<PageTitle>Integraciones de entrada - IngenIA365ERP</PageTitle>
+
+@* Feature 033 (I3, T030; FR-002, FR-004, FR-060): los sistemas que avisan pagos de servicios al ERP. Cada cliente entra con su client_id y un
+   secreto que se muestra una sola vez (puede tener dos vigentes para rotar sin cortar); aquí se elige su medio de pago, si se avisa al sistema
+   externo (el parámetro Transporte.AvisoAlSistemaExterno de la cooperativa manda sobre esto), las equivalencias de sus códigos con los
+   servicios de Transporte, las IP permitidas, el límite por minuto y el webhook. Lo recibido se ve en Transacciones recibidas. *@
+<PermissionGate Required="Integration.Inbound.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Integraciones de entrada</h3>
+        <div class="toolbar">
+            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
+            <NavLink href="/admin/integraciones-entrada/transacciones" class="e-btn e-outline">Transacciones recibidas</NavLink>
+            <PermissionGate Required="Integration.Inbound.ManageClients">
+                <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@Nuevo">Nuevo cliente</SfButton>
+            </PermissionGate>
+        </div>
+    </div>
+
+    @if (_secretoNuevo is not null)
+    {
+        <div class="info-card">
+            <p><strong>Copie el secreto ahora: no se vuelve a mostrar.</strong> Si se pierde, genere otro y retire éste.</p>
+            <p>client_id: <code>@_secretoNuevo.ClientId</code></p>
+            <p>Secreto: <code>@_secretoNuevo.Secret</code></p>
+            <SfButton CssClass="e-outline" OnClick="@(() => _secretoNuevo = null)">Ya lo copié</SfButton>
+        </div>
+    }
+    @if (_secretoWebhook is not null)
+    {
+        <div class="info-card">
+            <p><strong>Secreto de firma del webhook: cópielo ahora, no se vuelve a mostrar.</strong> El integrador lo usa para verificar la firma.</p>
+            <p><code>@_secretoWebhook</code></p>
+            <SfButton CssClass="e-outline" OnClick="@(() => _secretoWebhook = null)">Ya lo copié</SfButton>
+        </div>
+    }
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        @if (_clientes.Count == 0 && !_carga.Activa)
+        {
+            <p class="texto-tenue">No hay clientes de integración. Cree uno para que un sistema externo pueda avisar pagos.</p>
+        }
+        else
+        {
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Cliente</th><th>client_id</th><th>Estado</th><th>Medio de pago</th><th>Aviso al externo</th><th>Servicios</th><th>Secretos</th><th>Webhook</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _clientes)
+                        {
+                            <tr>
+                                <td>@c.Name @(c.Kind == 2 ? "(canal digital)" : "")</td>
+                                <td><code>@c.ClientId</code></td>
+                                <td class="@(c.Status == 2 ? "texto-alerta" : "")">@(c.Status == 2 ? "Pausado" : "Activo")</td>
+                                <td>@(c.PaymentMeansName ?? "—")</td>
+                                <td>@MascarasDeIntegracion.Politica(c.NoticePolicy)</td>
+                                <td>@string.Join(", ", c.ServiceMappings.Select(m => $"{m.ExternalCode} → {m.ServiceName}"))</td>
+                                <td>@(c.Kind == 2 ? "No usa" : $"{c.Secrets.Count} vigente(s)")</td>
+                                <td>@(string.IsNullOrEmpty(c.WebhookUrl) ? "—" : c.WebhookUrl)</td>
+                                <td>
+                                    <PermissionGate Required="Integration.Inbound.ManageClients">
+                                        <SfButton CssClass="e-flat" OnClick="@(() => Editar(c))">Configurar</SfButton>
+                                        <SfButton CssClass="e-flat" OnClick="@(() => AbrirEquivalencias(c))">Servicios</SfButton>
+                                        @if (c.Kind != 2)
+                                        {
+                                            <SfButton CssClass="e-flat" OnClick="@(() => AbrirSecretos(c))">Secretos</SfButton>
+                                        }
+                                        <SfButton CssClass="e-flat" OnClick="@(() => AbrirEstado(c))">@(c.Status == 2 ? "Reactivar" : "Pausar")</SfButton>
+                                    </PermissionGate>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@* ---------------------------------------------------------------- crear / configurar *@
+<SfDialog @bind-Visible="_mostrarFicha" Header="@(_editando is null ? "Nuevo cliente de integración" : $"Configurar {_editando.Name}")" Width="640px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+                <div class="form-grid">
+                    <label class="campo campo-ancho">Nombre
+                        <input class="e-input" maxlength="120" @bind="_ficha.Nombre" />
+                    </label>
+                    <label class="campo">Medio de pago
+                        <select class="e-input" value="@(_ficha.MedioDePago?.ToString() ?? "")" @onchange="@(e => _ficha.MedioDePago = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                            <option value="">— Sin elegir —</option>
+                            @foreach (var m in _medios)
+                            {
+                                <option value="@m.PaymentMeansPublicId">@m.Name (@m.Code)</option>
+                            }
+                        </select>
+                    </label>
+                    <label class="campo">Aviso al sistema externo
+                        <select class="e-input" value="@_ficha.PoliticaDeAviso" @onchange="@(e => _ficha.PoliticaDeAviso = int.TryParse(e.Value?.ToString(), out var p) ? p : 0)">
+                            <option value="0">Nunca</option>
+                            <option value="1">Siempre</option>
+                            <option value="2">Según la petición</option>
+                        </select>
+                    </label>
+                    <label class="campo">
+                        <input type="checkbox" checked="@((_ficha.Permisos & MascarasDeIntegracion.RegistrarPagos) != 0)"
+                               @onchange="@(e => _ficha.Permisos = Poner(_ficha.Permisos, MascarasDeIntegracion.RegistrarPagos, e.Value is true))" />
+                        Puede registrar pagos
+                    </label>
+                    <label class="campo">
+                        <input type="checkbox" checked="@((_ficha.Permisos & MascarasDeIntegracion.ConsultarTransacciones) != 0)"
+                               @onchange="@(e => _ficha.Permisos = Poner(_ficha.Permisos, MascarasDeIntegracion.ConsultarTransacciones, e.Value is true))" />
+                        Puede consultar transacciones
+                    </label>
+                    <label class="campo campo-ancho">IP o redes permitidas (separadas por coma; vacío = cualquiera)
+                        <input class="e-input" maxlength="500" placeholder="203.0.113.10, 198.51.100.0/24" @bind="_ficha.IpsPermitidas" />
+                    </label>
+                    <label class="campo">Peticiones por minuto
+                        <input class="e-input" type="number" min="1" max="6000" @bind="_ficha.LimitePorMinuto" />
+                    </label>
+                    @if (_editando is not null)
+                    {
+                        <label class="campo campo-ancho">URL del webhook (https; vacío = sin webhook)
+                            <input class="e-input" maxlength="500" placeholder="https://integrador.example/webhooks/erp" @bind="_ficha.UrlDelWebhook" />
+                        </label>
+                        <div class="campo campo-ancho">
+                            <span>Eventos que se mandan</span>
+                            @foreach (var (valor, texto) in Eventos)
+                            {
+                                <label>
+                                    <input type="checkbox" checked="@((_ficha.EventosDelWebhook & valor) != 0)"
+                                           @onchange="@(e => _ficha.EventosDelWebhook = Poner(_ficha.EventosDelWebhook, valor, e.Value is true))" /> @texto
+                                </label>
+                            }
+                        </div>
+                        <div class="campo campo-ancho">
+                            <span>Secreto de firma: @(_editando.HasWebhookSecret ? "generado" : "sin generar")</span>
+                            <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@GenerarSecretoDelWebhookAsync">
+                                @(_editando.HasWebhookSecret ? "Generar otro" : "Generar")
+                            </SfButton>
+                        </div>
+                    }
+                </div>
+                <p class="texto-apoyo">El aviso al sistema externo también depende del parámetro de la cooperativa: si está apagado, no se avisa aunque aquí diga «Siempre».</p>
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@GuardarFichaAsync">Guardar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarFicha = false)">Cancelar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@* ---------------------------------------------------------------- equivalencias de servicio *@
+<SfDialog @bind-Visible="_mostrarEquivalencias" Header="@($"Servicios de {_editando?.Name}")" Width="640px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@(_guardado.Activa || _cargaServicios.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
+                <p class="texto-apoyo">El código que manda el integrador en <code>servicio</code> y el servicio de Transporte que se factura.</p>
+                <table class="data-grid">
+                    <thead><tr><th>Código del integrador</th><th>Servicio</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var fila in _equivalencias)
+                        {
+                            <tr>
+                                <td><input class="e-input" maxlength="40" @bind="fila.Codigo" /></td>
+                                <td>
+                                    <select class="e-input" value="@(fila.Servicio?.ToString() ?? "")" @onchange="@(e => fila.Servicio = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                                        <option value="">— Elija —</option>
+                                        @foreach (var s in _servicios)
+                                        {
+                                            <option value="@s.PublicId">@s.Name (@s.ProductCode)</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" OnClick="@(() => _equivalencias.Remove(fila))"></SfButton></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="toolbar">
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-plus" OnClick="@(() => _equivalencias.Add(new FilaDeEquivalencia()))">Agregar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@GuardarEquivalenciasAsync">Guardar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarEquivalencias = false)">Cancelar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@* ---------------------------------------------------------------- secretos *@
+<SfDialog @bind-Visible="_mostrarSecretos" Header="@($"Secretos de {_editando?.Name}")" Width="640px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+                <p class="texto-apoyo">Puede haber dos vigentes para rotar sin cortar el servicio: genere el nuevo, cámbielo en el integrador y retire el anterior.</p>
+                <table class="data-grid">
+                    <thead><tr><th>Empieza por</th><th>Creado</th><th>Último uso</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in _editando?.Secrets ?? [])
+                        {
+                            <tr>
+                                <td><code>@s.Prefix…</code></td>
+                                <td>@s.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@(s.LastUsedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm") ?? "Nunca")</td>
+                                <td><SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => RetirarSecretoAsync(s))">Retirar</SfButton></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || (_editando?.Secrets.Count ?? 0) >= 2)" OnClick="@GenerarSecretoAsync">Generar secreto</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarSecretos = false)">Cerrar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@* ---------------------------------------------------------------- pausar / reactivar *@
+<SfDialog @bind-Visible="_mostrarEstado" Header="@($"{(_editando?.Status == 2 ? "Reactivar" : "Pausar")} {_editando?.Name}")" Width="520px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+                @if (_editando?.Status != 2)
+                {
+                    <p class="texto-apoyo">Pausado, su token deja de servir en la siguiente petición. Lo ya recibido se sigue procesando.</p>
+                }
+                <label class="campo campo-ancho">Motivo
+                    <textarea class="e-input" rows="3" maxlength="500" @bind="_motivo"></textarea>
+                </label>
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@CambiarEstadoAsync">Confirmar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarEstado = false)">Cancelar</SfButton>
+                </div>
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+</PermissionGate>
+
+@code {
+    private static readonly (int Valor, string Texto)[] Eventos =
+    [
+        (MascarasDeIntegracion.EventoFacturado, "Facturado"),
+        (MascarasDeIntegracion.EventoEnRevision, "En revisión"),
+        (MascarasDeIntegracion.EventoDetenido, "Detenido"),
+        (MascarasDeIntegracion.EventoAvisado, "Aviso al sistema externo"),
+    ];
+
+    private readonly EstadoDeCarga _carga = new(), _guardado = new(), _cargaServicios = new();
+    private List<ClienteDeIntegracionDto> _clientes = [];
+    private List<MedioDePagoDto> _medios = [];
+    private List<ServicioDeTransporteDto> _servicios = [];
+    private ClienteDeIntegracionDto? _editando;
+    private ClienteDeIntegracionEntrada _ficha = new();
+    private List<FilaDeEquivalencia> _equivalencias = [];
+    private SecretoNuevoDto? _secretoNuevo;
+    private string? _secretoWebhook;
+    private string _motivo = string.Empty;
+    private bool _mostrarFicha, _mostrarEquivalencias, _mostrarSecretos, _mostrarEstado;
+
+    private sealed class FilaDeEquivalencia
+    {
+        public string Codigo { get; set; } = string.Empty;
+        public Guid? Servicio { get; set; }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Permisos.TieneAsync("Integration.Inbound.View")) return;
+        await CargarAsync();
+        if (await Permisos.TieneAsync("Integration.Inbound.ManageClients"))
+        {
+            var m = await Medios.ListarAsync(activos: true);
+            if (m.IsSuccess && m.Value is not null) _medios = [.. m.Value];
+        }
+    }
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Api.ClientesAsync();
+        if (!r.IsSuccess || r.Value is null)
+        {
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los clientes de integración.");
+            return;
+        }
+        _clientes = [.. r.Value];
+        if (_editando is not null) _editando = _clientes.FirstOrDefault(c => c.PublicId == _editando.PublicId);
+    }
+
+    private static int Poner(int mascara, int bit, bool encendido) => encendido ? mascara | bit : mascara & ~bit;
+
+    private void Nuevo()
+    {
+        _editando = null;
+        _ficha = new ClienteDeIntegracionEntrada();
+        _mostrarFicha = true;
+    }
+
+    private void Editar(ClienteDeIntegracionDto c)
+    {
+        _editando = c;
+        _ficha = ClienteDeIntegracionEntrada.Desde(c);
+        _mostrarFicha = true;
+    }
+
+    private async Task GuardarFichaAsync()
+    {
+        using (_guardado.Iniciar())
+        {
+            if (_editando is null)
+            {
+                var r = await Api.CrearAsync(_ficha);
+                if (!r.IsSuccess || r.Value is null)
+                {
+                    await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo crear el cliente.");
+                    return;
+                }
+                _secretoNuevo = r.Value;
+                await Notification.SuccessAsync("Cliente creado. Copie el secreto: no se vuelve a mostrar.");
+            }
+            else
+            {
+                var r = await Api.CambiarAsync(_editando.PublicId, _ficha);
+                if (!r.IsSuccess)
+                {
+                    await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el cliente.");
+                    return;
+                }
+                await Notification.SuccessAsync("Cliente guardado.");
+            }
+            _mostrarFicha = false;
+        }
+        await CargarAsync();
+    }
+
+    private async Task GenerarSecretoDelWebhookAsync()
+    {
+        if (_editando is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.GenerarSecretoDelWebhookAsync(_editando.PublicId);
+            if (!r.IsSuccess || r.Value is null)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el secreto del webhook.");
+                return;
+            }
+            _secretoWebhook = r.Value.Secret;
+            _mostrarFicha = false;
+        }
+        await CargarAsync();
+    }
+
+    private async Task AbrirEquivalencias(ClienteDeIntegracionDto c)
+    {
+        _editando = c;
+        _equivalencias = c.ServiceMappings.Select(m => new FilaDeEquivalencia { Codigo = m.ExternalCode, Servicio = m.ServicePublicId }).ToList();
+        _mostrarEquivalencias = true;
+        if (_servicios.Count > 0) return;
+        using var carga = _cargaServicios.Iniciar();
+        var r = await Servicios.ServiciosAsync();
+        if (r.IsSuccess && r.Value is not null) _servicios = [.. r.Value];
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los servicios de Transporte.");
+    }
+
+    private async Task GuardarEquivalenciasAsync()
+    {
+        if (_editando is null) return;
+        if (_equivalencias.Any(e => string.IsNullOrWhiteSpace(e.Codigo) || e.Servicio is null))
+        {
+            await Notification.ErrorAsync("Cada fila necesita el código del integrador y el servicio.");
+            return;
+        }
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.PonerEquivalenciasAsync(_editando.PublicId,
+                _equivalencias.Select(e => new EquivalenciaEntrada(e.Codigo.Trim(), e.Servicio!.Value)).ToList());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar los servicios.");
+                return;
+            }
+            await Notification.SuccessAsync("Servicios guardados.");
+            _mostrarEquivalencias = false;
+        }
+        await CargarAsync();
+    }
+
+    private void AbrirSecretos(ClienteDeIntegracionDto c)
+    {
+        _editando = c;
+        _mostrarSecretos = true;
+    }
+
+    private async Task GenerarSecretoAsync()
+    {
+        if (_editando is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.GenerarSecretoAsync(_editando.PublicId);
+            if (!r.IsSuccess || r.Value is null)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el secreto.");
+                return;
+            }
+            _secretoNuevo = r.Value;
+            _mostrarSecretos = false;
+        }
+        await CargarAsync();
+    }
+
+    private async Task RetirarSecretoAsync(SecretoDeClienteDto s)
+    {
+        if (_editando is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.RetirarSecretoAsync(_editando.PublicId, s.PublicId);
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo retirar el secreto.");
+                return;
+            }
+            await Notification.SuccessAsync("Secreto retirado: ya no sirve para entrar.");
+        }
+        await CargarAsync();
+    }
+
+    private void AbrirEstado(ClienteDeIntegracionDto c)
+    {
+        _editando = c;
+        _motivo = string.Empty;
+        _mostrarEstado = true;
+    }
+
+    private async Task CambiarEstadoAsync()
+    {
+        if (_editando is null) return;
+        using (_guardado.Iniciar())
+        {
+            var nuevo = _editando.Status == 2 ? 1 : 2;
+            var r = await Api.CambiarEstadoAsync(_editando.PublicId, nuevo, _motivo.Trim());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo cambiar el estado.");
+                return;
+            }
+            await Notification.SuccessAsync(nuevo == 2 ? "Cliente pausado." : "Cliente reactivado.");
+            _mostrarEstado = false;
+        }
+        await CargarAsync();
+    }
+}

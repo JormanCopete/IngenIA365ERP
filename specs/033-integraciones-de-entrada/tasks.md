@@ -33,9 +33,9 @@ final** (I6). Un commit por entrega.
 
 ## I3 — Pantallas
 
-- [ ] T030 `/admin/integraciones-entrada` (clientes, secreto una vez, servicios, pago, aviso, webhook, IP, límite)
-- [ ] T031 `/admin/integraciones-entrada/transacciones` (tablero, línea de tiempo, corregir, reprocesar)
-- [ ] T032 Menú y `TodoEnlaceDelMenuTieneSuPagina`; `IndicadorDeCarga` en todas
+- [x] T030 `/admin/integraciones-entrada` (clientes, secreto una vez, servicios, pago, aviso, webhook, IP, límite) — `IntegracionesDeEntrada.razor` sobre `IntegracionesDeEntradaClient`; el secreto (del cliente y de la firma del webhook) se muestra en una tarjeta hasta «Ya lo copié»
+- [x] T031 `/admin/integraciones-entrada/transacciones` (tablero, línea de tiempo, corregir, reprocesar) — `TransaccionesDeEntrada.razor`; corregir y reprocesar sólo en `EnRevision`/`Detenido` y bajo `Integration.Inbound.Reprocess`
+- [x] T032 Menú y `TodoEnlaceDelMenuTieneSuPagina`; `IndicadorDeCarga` en todas — en Administración dentro de `<ModuloHabilitado Codigo="INT">`; `MapaDelMenu.g.cs` regenerado
 
 ## I4 — Webhooks
 
