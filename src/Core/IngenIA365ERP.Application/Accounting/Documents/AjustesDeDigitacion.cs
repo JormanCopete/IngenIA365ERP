@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -33,13 +33,18 @@ public sealed record AjustesDeDigitacionDto(
     string SearchMode,
     Guid? ProposedBranchPublicId,
     string? ProposedBranchName,
-    IReadOnlyList<Guid>? AllowedBranchPublicIds);
+    IReadOnlyList<Guid>? AllowedBranchPublicIds,
+    IReadOnlyList<PeriodoAbiertoDto>? OpenPeriods = null,
+    DateOnly? Today = null);
+
+/// <summary>2026-12-02 (pedido del dueño): un período contable abierto, para que la ventana diga antes de digitar si la fecha cabe.</summary>
+public sealed record PeriodoAbiertoDto(DateOnly From, DateOnly To);
 
 public sealed record GetVoucherEntrySettingsQuery : IRequest<Result<AjustesDeDigitacionDto>>;
 
 public sealed class GetVoucherEntrySettingsQueryValidator : AbstractValidator<GetVoucherEntrySettingsQuery>;
 
-public sealed class GetVoucherEntrySettingsQueryHandler(IApplicationDbContext db, IUserBranchScope scope)
+public sealed class GetVoucherEntrySettingsQueryHandler(IApplicationDbContext db, IUserBranchScope scope, IDateTimeService clock)
     : IRequestHandler<GetVoucherEntrySettingsQuery, Result<AjustesDeDigitacionDto>>
 {
     public async Task<Result<AjustesDeDigitacionDto>> Handle(GetVoucherEntrySettingsQuery request, CancellationToken ct)
@@ -63,6 +68,10 @@ public sealed class GetVoucherEntrySettingsQueryHandler(IApplicationDbContext db
             permitidas = await db.Branches.AsNoTracking().Where(b => ids.Contains(b.Id) && !b.IsDeleted).Select(b => b.PublicId).ToListAsync(ct);
         }
 
-        return Result.Success(new AjustesDeDigitacionDto(modo, sucursal?.PublicId, sucursal?.Name, permitidas));
+        // 2026-12-02: los períodos abiertos (la fecha de un comprobante digitado debe caer en uno y no pasar de hoy).
+        var abiertos = await db.AccountingPeriods.AsNoTracking().Where(x => !x.IsDeleted && x.Status == Domain.Enums.Accounting.PeriodStatus.Open)
+            .OrderBy(x => x.StartDate).Select(x => new PeriodoAbiertoDto(x.StartDate, x.EndDate)).ToListAsync(ct);
+
+        return Result.Success(new AjustesDeDigitacionDto(modo, sucursal?.PublicId, sucursal?.Name, permitidas, abiertos, clock.HoyLocal));
     }
 }

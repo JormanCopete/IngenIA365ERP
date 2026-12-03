@@ -1,0 +1,145 @@
+@using IngenIA365ERP.Shared.Models.Contabilidad
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@inject ContabilidadClient Contabilidad
+@implements IDisposable
+
+@* 2026-12-02 (pedido del dueño): al digitar, el saldo contabilizado de la cuenta de la línea activa a la fecha del comprobante y, según lo
+   que lleve la línea, el del tercero, el del documento cruce y el del centro de costo; al lado, cómo quedaría con lo que suma este
+   comprobante en esa misma cuenta, tercero, cruce o centro. Si el resultado queda contra la naturaleza de la cuenta (sobregiro) lo dice,
+   pero es sólo informativo: no bloquea nada. Los saldos salen del libro por el punto único de lectura (sin borradores). *@
+<div class="info-card panel-saldos">
+    <span class="label">Saldos a la fecha · @(NumeroDeLinea > 0 ? $"línea {NumeroDeLinea}" : "línea activa")</span>
+    @if (Linea?.Cuenta is not { } cuenta)
+    {
+        <p class="texto-tenue">Elija una cuenta en la línea para ver su saldo, el del tercero y el del documento cruce.</p>
+    }
+    else
+    {
+        <p class="panel-saldos-cuenta"><strong>@cuenta.Code</strong> @cuenta.Name</p>
+        <p class="texto-apoyo">
+            Naturaleza @(cuenta.Nature == "Credit" ? "crédito" : "débito")
+            @foreach (var exige in Exige(cuenta)) { <span class="marca-exige">@exige</span> }
+        </p>
+        <IndicadorDeCarga Cargando="@_carga.Activa">
+            @if (_error is not null)
+            {
+                <p class="aviso aviso-alerta">@_error</p>
+            }
+            else if (_saldos is { } s)
+            {
+                <table class="tabla-saldos">
+                    <thead><tr><th></th><th class="numero">Saldo</th><th class="numero">Este comprobante</th><th class="numero">Quedaría</th></tr></thead>
+                    <tbody>
+                        @Fila("Cuenta", s.Account, Efecto(l => l.Cuenta?.Code == cuenta.Code))
+                        @if (s.ThirdParty is { } t)
+                        {
+                            @Fila(Linea.Tercero?.FullName is { Length: > 0 } nombre ? $"Tercero · {Corto(nombre)}" : "Tercero", t,
+                                Efecto(l => l.Cuenta?.Code == cuenta.Code && l.Tercero?.PublicId == Linea.Tercero?.PublicId))
+                        }
+                        @if (s.CrossDocument is { } d)
+                        {
+                            @Fila($"Doc. cruce · {Linea.TipoCruce} {Linea.NumeroCruce}", d,
+                                Efecto(l => l.Cuenta?.Code == cuenta.Code && l.Tercero?.PublicId == Linea.Tercero?.PublicId && l.TipoCruce == Linea.TipoCruce && l.NumeroCruce == Linea.NumeroCruce))
+                        }
+                        @if (s.CostCenter is { } cc)
+                        {
+                            @Fila("Centro de costo", cc, Efecto(l => l.Cuenta?.Code == cuenta.Code && l.CentroPublicId == Linea.CentroPublicId))
+                        }
+                    </tbody>
+                </table>
+                @if (_sobregiros.Count > 0)
+                {
+                    <p class="aviso aviso-alerta">Quedaría sobregirado contra la naturaleza @s.NaturalezaTexto: @string.Join(", ", _sobregiros). Es sólo un aviso: puede seguir.</p>
+                }
+                <p class="texto-tenue">Saldos contabilizados al @s.Date.ToString("yyyy-MM-dd") por naturaleza de la cuenta (negativo = contra su naturaleza). No cuentan otros borradores.</p>
+            }
+        </IndicadorDeCarga>
+    }
+</div>
+
+@code {
+    /// <summary>La línea activa de la grilla (nula si no hay).</summary>
+    [Parameter] public LineaDeComprobanteModelo? Linea { get; set; }
+    [Parameter] public int NumeroDeLinea { get; set; }
+    /// <summary>Todas las líneas del comprobante: lo que suma este comprobante en la misma cuenta, tercero, cruce o centro.</summary>
+    [Parameter] public IReadOnlyList<LineaDeComprobanteModelo> Lineas { get; set; } = [];
+    [Parameter] public DateTime Fecha { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private SaldosDeLaLineaDto? _saldos;
+    private string? _error, _clave;
+    private CancellationTokenSource? _espera;
+    private readonly List<string> _sobregiros = [];
+
+    protected override void OnParametersSet()
+    {
+        var l = Linea;
+        var clave = l?.Cuenta is { } c
+            ? $"{c.PublicId}|{DateOnly.FromDateTime(Fecha):yyyyMMdd}|{l.Tercero?.PublicId}|{l.TipoCruce}|{l.NumeroCruce}|{l.CentroPublicId}"
+            : null;
+        if (clave == _clave) return;
+        _clave = clave;
+        _saldos = null;
+        _error = null;
+        if (clave is null) return;
+        _ = ConsultarAsync(l!, clave);
+    }
+
+    /// <summary>Espera un momento de silencio (se está digitando) y consulta; si la línea cambió entretanto, descarta la respuesta.</summary>
+    private async Task ConsultarAsync(LineaDeComprobanteModelo l, string clave)
+    {
+        _espera?.Cancel();
+        _espera = new CancellationTokenSource();
+        var token = _espera.Token;
+        try
+        {
+            await Task.Delay(350, token);
+            using var carga = _carga.Iniciar();
+            await InvokeAsync(StateHasChanged);
+            var cruce = !string.IsNullOrWhiteSpace(l.TipoCruce) && !string.IsNullOrWhiteSpace(l.NumeroCruce);
+            var r = await Contabilidad.SaldosDeLaLineaAsync(l.Cuenta!.PublicId, DateOnly.FromDateTime(Fecha), l.Tercero?.PublicId,
+                cruce ? l.TipoCruce : null, cruce ? l.NumeroCruce : null, l.CentroPublicId, token);
+            if (token.IsCancellationRequested || clave != _clave) return;
+            if (r.IsSuccess) _saldos = r.Value;
+            else _error = r.ErrorMessage ?? "No se pudo consultar el saldo.";
+        }
+        catch (OperationCanceledException) { /* cambió la línea: esta consulta ya no sirve */ }
+        finally { await InvokeAsync(StateHasChanged); }
+    }
+
+    /// <summary>Lo que suman las líneas de este comprobante que coinciden, en el sentido de la naturaleza de la cuenta.</summary>
+    private decimal Efecto(Func<LineaDeComprobanteModelo, bool> coincide) =>
+        _saldos is { } s ? Lineas.Where(coincide).Sum(l => s.Efecto(l.Debito, l.Credito)) : 0m;
+
+    private RenderFragment Fila(string nombre, decimal saldo, decimal efecto) => __builder =>
+    {
+        var quedaria = saldo + efecto;
+        var sobregira = quedaria < 0 && efecto < 0;
+        if (sobregira && !_sobregiros.Contains(nombre.Split(" · ")[0].ToLowerInvariant())) _sobregiros.Add(nombre.Split(" · ")[0].ToLowerInvariant());
+        <tr class="@(sobregira ? "fila-alerta" : null)">
+            <th scope="row" title="@nombre">@nombre</th>
+            <td class="numero @(saldo < 0 ? "texto-peligro" : null)">@saldo.ToString("N2")</td>
+            <td class="numero">@(efecto == 0 ? "—" : efecto.ToString("+#,##0.00;-#,##0.00"))</td>
+            <td class="numero @(quedaria < 0 ? "texto-peligro" : null)"><strong>@quedaria.ToString("N2")</strong></td>
+        </tr>
+    };
+
+    protected override bool ShouldRender()
+    {
+        _sobregiros.Clear();
+        return true;
+    }
+
+    private static IEnumerable<string> Exige(CuentaBuscadaDto c)
+    {
+        if (c.RequiresThirdParty) yield return "tercero";
+        if (c.RequiresCrossDocument) yield return "doc. cruce";
+        if (c.RequiresCostCenter) yield return "centro";
+        if (c.RequiresBranch) yield return "sucursal";
+        if (c.RequiresTaxBase) yield return "base";
+    }
+
+    private static string Corto(string s) => s.Length <= 28 ? s : s[..27] + "…";
+
+    public void Dispose() => _espera?.Cancel();
+}

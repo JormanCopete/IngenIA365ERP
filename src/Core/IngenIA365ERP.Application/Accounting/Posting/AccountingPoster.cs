@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Accounting.Rules;
+﻿using IngenIA365ERP.Application.Accounting.Rules;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -523,6 +523,11 @@ public sealed class AccountingPoster(IApplicationDbContext db, IDateTimeService 
         var totalCredito = request.Lines.Sum(l => l.Credit);
         if (totalDebito != totalCredito)
             errores.Add(ErrorDeLinea.DeEncabezado(AccountingErrors.DocumentUnbalanced(totalDebito - totalCredito), "Total"));
+
+        // 2026-12-02 (pedido del dueño): lo que se digita en Contabilidad lleva descripción. Los módulos la ponen siempre; la apertura y el
+        // cierre traen la suya.
+        if (request.Origin.EsContabilidad && request.Kind == DocumentKind.Regular && string.IsNullOrWhiteSpace(request.Description))
+            errores.Add(ErrorDeLinea.DeEncabezado(AccountingErrors.DescriptionRequired, "Description"));
 
         return Result.Success(new Analisis(voucher, periodo, resueltas, errores, avisos, totalDebito, totalCredito));
     }

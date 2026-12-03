@@ -29,7 +29,11 @@
      contabiliza y deja listo uno nuevo con el mismo tipo y fecha), Ctrl+P imprimir (el abierto o el último contabilizado).
    - Desde el primer F9 cada cambio se guarda solo en el borrador.
    - Los pasos y la ayuda van ocultos y se muestran con el botón «Pasos y ayuda» (el equipo lo recuerda).
-   - Los soportes, en una ventana. *@
+   - Los soportes, en una ventana.
+   2026-12-02 (pedido del dueño): la descripción es obligatoria; la fecha se avisa antes de guardar si es futura o cae fuera de un período
+   abierto, y así F10 no contabiliza; el panel «Saldos» muestra el saldo de la cuenta, el tercero, el documento cruce y el centro de la línea
+   activa a la fecha, con lo que quedaría y el aviso de sobregiro (informativo); F7 abre los terceros con saldo y F8 los documentos cruce del
+   tercero; F9 y F10 siguen como teclas pero salen de la barra de atajos porque ya son los botones principales. *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
 <div class="ventana-transaccional ventana-comprobante" data-zona-teclado>
     <div class="page-header">
@@ -47,6 +51,7 @@
             }
             @if (!_soloLectura)
             {
+                <SfButton CssClass="@(_mostrarSaldos ? "e-outline e-active" : "e-outline")" IconCss="e-icons e-chart" OnClick="@AlternarSaldosAsync" title="Saldo de la cuenta, el tercero y el documento cruce de la línea activa">Saldos</SfButton>
                 <SfButton CssClass="@(_mostrarGuia ? "e-outline e-active" : "e-outline")" IconCss="e-icons e-help" OnClick="@AlternarGuiaAsync">Pasos y ayuda</SfButton>
             }
         </div>
@@ -79,7 +84,7 @@
     }
 
     <IndicadorDeCarga Cargando="@_carga.Activa">
-    <div class="ventana-cuerpo @(_mostrarGuia && !_soloLectura ? "con-guia" : "")">
+    <div class="ventana-cuerpo @((_mostrarGuia || _mostrarSaldos) && !_soloLectura ? "con-guia" : "")">
         <div class="ventana-principal">
             <div class="form-grid encabezado-comprobante">
                 <label class="campo" data-ayuda="@AyudaDelComprobante.Texto("VoucherType")">Tipo de comprobante
@@ -90,15 +95,20 @@
                         else { @foreach (var t in _tipos) { <option value="@t.Code">@t.Code · @t.Name</option> } }
                     </select>
                 </label>
-                <label class="campo" data-ayuda="@AyudaDelComprobante.Texto("Date")">Fecha
+                <label class="campo @(AvisoDeFecha is null ? "" : "campo-con-aviso")" data-ayuda="@AyudaDelComprobante.Texto("Date")">Fecha
                     @* La apertura puede quedar fechada en el futuro del reloj (el fin del primer ejercicio), así que su tope es otro. *@
                     <SfDatePicker TValue="DateTime" @bind-Value="_m.Fecha" Enabled="@(!_soloLectura)" Format="yyyy-MM-dd" Max="@(_esApertura ? _topeDeApertura : DateTime.Today)" ValueChange="@((Syncfusion.Blazor.Calendars.ChangedEventArgs<DateTime> _) => Cambio())" OnFocus="@(() => _campo = "Date")" />
                 </label>
-                <label class="campo campo-ancho" data-ayuda="@AyudaDelComprobante.Texto("Description")">Descripción
-                    <input id="comprobante-descripcion" class="e-input" value="@_m.Descripcion" maxlength="200" disabled="@_soloLectura" placeholder="Qué registra este comprobante" @onchange="@(e => { _m.Descripcion = e.Value?.ToString() ?? ""; Cambio(); })" @onfocus="@(() => _campo = "Description")" />
+                <label class="campo campo-ancho @(FaltaDescripcion ? "campo-con-error" : "")" data-ayuda="@AyudaDelComprobante.Texto("Description")">
+                    <span>Descripción <span class="requerido" title="Obligatoria">*</span></span>
+                    <input id="comprobante-descripcion" class="e-input" aria-required="true" value="@_m.Descripcion" maxlength="200" disabled="@_soloLectura" placeholder="Qué registra este comprobante" @onchange="@(e => { _m.Descripcion = e.Value?.ToString() ?? ""; Cambio(); })" @onfocus="@(() => _campo = "Description")" />
                 </label>
             </div>
 
+            @if (AvisoDeFecha is { } avisoDeFecha)
+            {
+                <p class="aviso aviso-alerta">@avisoDeFecha</p>
+            }
             @foreach (var e in _errores.Where(x => x.LineNumber == 0))
             {
                 <p class="aviso @(e.Bloquea ? "aviso-error" : "aviso-alerta")">@e.Message</p>
@@ -113,15 +123,22 @@
             {
             <LineasDeComprobante @ref="_lineas" Lineas="@_m.Lineas" Errores="@_errores" Sucursales="@_sucursales" Centros="@_centros" TiposDeCruce="@_tiposDeCruce"
                                  SoloLectura="@_soloLectura" BuscaEnVentana="@_ajustes.BuscaEnVentana" SucursalPropuesta="@_ajustes.ProposedBranchPublicId"
+                                 Fecha="@_m.Fecha" OnLineaActiva="@(() => { })"
                                  OnCambio="@Cambio" OnCampo="@(c => _campo = c)" />
             }
         </div>
 
         @* 2026-11-10: los pasos y la ayuda sirven para digitar; en un comprobante contabilizado no hay nada que digitar. 2026-11-16: ocultos por
            defecto (pedido del dueño); el botón «Pasos y ayuda» los muestra y el equipo lo recuerda. *@
-        @if (_mostrarGuia && !_soloLectura)
+        @if ((_mostrarGuia || _mostrarSaldos) && !_soloLectura)
         {
             <aside class="guia-del-comprobante">
+                @if (_mostrarSaldos)
+                {
+                    <PanelDeSaldosDeLinea Linea="@_lineas?.Activa" NumeroDeLinea="@(_lineas?.NumeroActivo ?? 0)" Lineas="@_m.Lineas" Fecha="@_m.Fecha" />
+                }
+                @if (_mostrarGuia)
+                {
                 <div class="info-card">
                     <span class="label">Pasos</span>
                     <div class="guia-de-pasos">
@@ -135,6 +152,7 @@
                     <span class="label">Ayuda · @AyudaDelComprobante.Nombre(_campo)</span>
                     <p>@AyudaDelComprobante.Texto(_campo)</p>
                 </div>
+                }
             </aside>
         }
     </div>
@@ -180,20 +198,21 @@
                     @if (Id is not null)
                     {
                         <PermissionGate Required="Accounting.Vouchers.Create">
-                            <SfButton CssClass="e-outline e-danger" IconCss="e-icons e-trash" Disabled="@_saving" OnClick="@(() => _confirmarDescarte = true)">Descartar borrador</SfButton>
+                            <SfButton CssClass="e-outline e-danger" IconCss="e-icons e-trash" Disabled="@Ocupado" OnClick="@(() => _confirmarDescarte = true)">Descartar borrador</SfButton>
                         </PermissionGate>
                     }
                     <PermissionGate Required="Accounting.Vouchers.Create">
-                        <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_saving" OnClick="@GuardarAsync">Guardar borrador (F9)</SfButton>
+                        <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@Ocupado" OnClick="@GuardarAsync">Guardar borrador (F9)</SfButton>
                     </PermissionGate>
                     <PermissionGate Required="Accounting.Vouchers.Post">
-                        <SfButton CssClass="e-success" IconCss="e-icons e-check" Disabled="@_saving" OnClick="@ContabilizarAsync" title="Guarda, toma el consecutivo, pasa al libro y deja listo uno nuevo">Contabilizar (F10)</SfButton>
+                        <SfButton CssClass="e-success" IconCss="e-icons e-check" Disabled="@(Ocupado || AvisoDeFecha is not null)" OnClick="@ContabilizarAsync"
+                                  title="@(AvisoDeFecha ?? "Guarda, toma el consecutivo, pasa al libro y deja listo uno nuevo")">Contabilizar (F10)</SfButton>
                     </PermissionGate>
                 }
                 else if (_documento is { Status: "Posted", Origin.Module: "CNT" })
                 {
                     <PermissionGate Required="Accounting.Vouchers.Void">
-                        <SfButton CssClass="e-outline e-danger" IconCss="e-icons e-undo" Disabled="@_saving" OnClick="@(() => { _motivo = ""; _mostrarReversion = true; })">Anular (reversar)</SfButton>
+                        <SfButton CssClass="e-outline e-danger" IconCss="e-icons e-undo" Disabled="@Ocupado" OnClick="@(() => { _motivo = ""; _mostrarReversion = true; })">Anular (reversar)</SfButton>
                     </PermissionGate>
                 }
             </div>
@@ -247,10 +266,11 @@
     [Parameter] public Guid? Id { get; set; }
 
     private static readonly string[] TeclasRegistradas =
-        ["F2", "F3", "F4", "Ctrl+D", "F6", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
+        ["F2", "F3", "F4", "Ctrl+D", "F6", "F7", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
 
     private const string ClaveGuia = "ingenia.comprobante.guia";
     private const string ClaveTipo = "ingenia.comprobante.tipo";
+    private const string ClaveSaldos = "ingenia.comprobante.saldos";
 
     private enum Guardado { Nada, Pendiente, Guardando, Guardado, Error }
 
@@ -266,6 +286,7 @@
     private LineasDeComprobante? _lineas;
     private bool _saving, _confirmarDescarte, _confirmarDescarteConSoportes, _mostrarReversion, _mostrarGuia, _mostrarErrores, _mostrarSoportes, _ventanaDeTipos;
     private bool _puedeCrear, _puedeContabilizar, _enfocarDescripcion, _tipoRecordado;
+    private bool _mostrarSaldos = true;
     private AttachmentList? _soportes;
     private int _soportesPorBorrar;
     private string _motivo = "", _campo = "VoucherType";
@@ -289,6 +310,34 @@
     private string _titulo => _documento is not null && !_esBorrador ? $"Comprobante {_documento.Referencia}" : Id is not null ? "Borrador de comprobante" : "Nuevo comprobante";
     private int Paso => string.IsNullOrEmpty(_m.TipoCode) || string.IsNullOrWhiteSpace(_m.Descripcion) ? 1 : _m.LineasAGuardar.Count < 2 ? 2 : _errores.Any(x => x.Bloquea) || Id is null ? 3 : 4;
     private TablaDeComandos? Comandos => _soloLectura ? _comandosDeLectura : _comandosDeEdicion;
+
+    /// <summary>Mientras se carga o se guarda no se pulsa nada que escriba (dos contabilizaciones, guardar a medio cargar).</summary>
+    private bool Ocupado => _saving || _carga.Activa;
+
+    private bool FaltaDescripcion => !_soloLectura && !_esApertura && string.IsNullOrWhiteSpace(_m.Descripcion)
+        && (Id is not null || _m.LineasAGuardar.Count > 0 || _errores.Any(e => e.LineNumber == 0 && e.Field == "Description"));
+
+    /// <summary>
+    /// 2026-12-02 (pedido del dueño): la fecha se dice antes de guardar. Futura, o fuera de los períodos contables abiertos que mandó el servidor,
+    /// no se contabiliza (el servidor lo rechaza igual: aquí sólo se adelanta). La apertura tiene su propio rango y no pasa por aquí.
+    /// </summary>
+    private string? AvisoDeFecha
+    {
+        get
+        {
+            if (_soloLectura || _esApertura) return null;
+            var fecha = DateOnly.FromDateTime(_m.Fecha);
+            var hoy = _ajustes.Today ?? DateOnly.FromDateTime(DateTime.Today);
+            if (fecha > hoy) return $"La fecha {fecha:yyyy-MM-dd} es futura: un comprobante se fecha hasta hoy ({hoy:yyyy-MM-dd}).";
+            if (_ajustes.EnPeriodoAbierto(fecha) != false) return null;
+            var abiertos = _ajustes.OpenPeriods!;
+            if (abiertos.Count == 0) return "No hay ningún período contable abierto: ábralo en Contabilidad › Períodos para poder contabilizar.";
+            var lista = string.Join(", ", abiertos.TakeLast(6).Select(p => p.From.Day == 1 && p.To == p.From.AddMonths(1).AddDays(-1)
+                ? p.From.ToString("MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))
+                : $"{p.From:yyyy-MM-dd} a {p.To:yyyy-MM-dd}"));
+            return $"La fecha {fecha:yyyy-MM-dd} no cae en un período contable abierto, así que no se puede contabilizar. Abiertos: {lista}{(abiertos.Count > 6 ? " y otros" : "")}.";
+        }
+    }
 
     private string TextoDeGuardado => _guardado switch
     {
@@ -314,8 +363,18 @@
             new("F6", "balancear", () => _lineas?.BalancearAsync() ?? Task.CompletedTask, () => _lineas?.HayActiva == true, PorQueNo: () => "Elija primero la línea que cuadra."),
             new("Ctrl+Delete", "quitar líneas", () => _lineas?.QuitarSeleccionAsync() ?? Task.CompletedTask, () => _lineas?.HayActiva == true || _lineas?.Seleccionadas > 0,
                 TeclaVisible: "Ctrl+Supr", PorQueNo: () => "Elija primero las líneas: clic, Shift+clic o Ctrl+clic en el número."),
-            new("F9", "guardar borrador", GuardarAsync, () => _puedeCrear && !_saving, PorQueNo: () => _puedeCrear ? null : "No tiene el permiso de digitar comprobantes."),
-            new("F10", "contabilizar", ContabilizarAsync, () => _puedeContabilizar && !_saving, PorQueNo: () => _puedeContabilizar ? null : "No tiene el permiso de contabilizar: guarde el borrador (F9) y otra persona lo contabiliza."),
+            // 2026-12-02: F7 y F8 abren las ventanas con saldo de la línea activa.
+            new("F7", "terceros con saldo", () => _lineas?.TercerosConSaldoAsync() ?? Task.CompletedTask,
+                () => _lineas?.Activa?.Cuenta is { RequiresThirdParty: true }, PorQueNo: () => "Elija una línea cuya cuenta exija tercero."),
+            new("F8", "documentos cruce", () => _lineas?.DocumentosCruceAsync() ?? Task.CompletedTask,
+                () => _lineas?.Activa is { Cuenta.RequiresCrossDocument: true, Tercero: not null },
+                PorQueNo: () => "Elija una línea cuya cuenta exija documento cruce y ya tenga tercero."),
+            // F9 y F10 son los botones principales del pie: siguen como teclas pero no se repiten en la barra (2026-12-02, pedido del dueño).
+            new("F9", "guardar borrador", GuardarAsync, () => _puedeCrear && !Ocupado, PorQueNo: () => _puedeCrear ? null : "No tiene el permiso de digitar comprobantes.",
+                EnBarra: false),
+            new("F10", "contabilizar", ContabilizarAsync, () => _puedeContabilizar && !Ocupado && AvisoDeFecha is null,
+                PorQueNo: () => !_puedeContabilizar ? "No tiene el permiso de contabilizar: guarde el borrador (F9) y otra persona lo contabiliza." : AvisoDeFecha,
+                EnBarra: false),
             new("Ctrl+P", "imprimir", ImprimirAsync, () => Id is not null || _ultimo is not null, PorQueNo: () => "Guarde primero el borrador (F9)."),
         ]);
         _comandosDeLectura = new TablaDeComandos([new("Ctrl+P", "imprimir", ImprimirAsync, () => Id is not null)]);
@@ -397,6 +456,7 @@
                 _referencia = DotNetObjectReference.Create(this);
                 _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referencia, TeclasRegistradas);
                 _mostrarGuia = await JS.InvokeAsync<string?>("ingeniaTeclado.recordado", ClaveGuia) == "1";
+                _mostrarSaldos = await JS.InvokeAsync<string?>("ingeniaTeclado.recordado", ClaveSaldos) != "0";
                 StateHasChanged();
             }
             // El último tipo digitado en este equipo, si sigue siendo manual: cuando ya llegaron los tipos y sólo en uno nuevo sin digitar.
@@ -537,7 +597,7 @@
     /// <summary>F9.</summary>
     private async Task GuardarAsync()
     {
-        if (_saving || _soloLectura) return;
+        if (Ocupado || _soloLectura) return;
         _saving = true;
         try
         {
@@ -552,7 +612,8 @@
     /// <summary>F10: guarda, contabiliza y deja listo un comprobante nuevo con el mismo tipo y fecha.</summary>
     private async Task ContabilizarAsync()
     {
-        if (_saving || _soloLectura) return;
+        if (Ocupado || _soloLectura) return;
+        if (AvisoDeFecha is { } fecha) { await Notification.WarningAsync(fecha); return; }
         _saving = true;
         try
         {
@@ -663,6 +724,12 @@
     {
         _mostrarGuia = !_mostrarGuia;
         await RecordarAsync(ClaveGuia, _mostrarGuia ? "1" : null);
+    }
+
+    private async Task AlternarSaldosAsync()
+    {
+        _mostrarSaldos = !_mostrarSaldos;
+        await RecordarAsync(ClaveSaldos, _mostrarSaldos ? null : "0");
     }
 
     private async Task RecordarAsync(string clave, string? valor)

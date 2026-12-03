@@ -54,6 +54,7 @@ public sealed class SaveMyPreferencesCommandValidator : AbstractValidator<SaveMy
             UserSettingKeys.Tablero => Tablero.TarjetasDelTablero.EsJsonValido(par.Value),
             UserSettingKeys.ColumnasEstadoDeCuenta => EsListaDeColumnas(par.Value),
             UserSettingKeys.ColumnasLibroAuxiliar => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDelLibroAuxiliar.Codigos),
+            UserSettingKeys.ColumnasComprobantes => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDeComprobantes.Codigos),
             _ => false,
         };
     }

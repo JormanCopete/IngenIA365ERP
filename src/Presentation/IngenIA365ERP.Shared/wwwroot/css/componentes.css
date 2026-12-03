@@ -1950,3 +1950,68 @@ input[type="checkbox"], input[type="radio"] {
    ámbar; cuesta menos (recibe más) en verde. La fila del producto omitido o bloqueado se marca con fila-alerta. */
 .diferencia-en-contra { color: var(--alerta-texto); font-weight: var(--peso-fuerte); }
 .diferencia-a-favor { color: var(--exito-texto); font-weight: var(--peso-fuerte); }
+
+/* 2026-12-02 (pedido del dueño): lista de comprobantes. Los encabezados ordenan en el servidor (clic: ascendente, otra vez: descendente, otra
+   vez: el orden de siempre); «Más filtros» se abre en una rejilla que se reacomoda sola. */
+.encabezado-ordenable { display: inline-flex; align-items: center; gap: var(--gap-xs); padding: 0; border: 0; background: none; color: inherit;
+    font: inherit; font-weight: var(--peso-medio); cursor: pointer; white-space: nowrap; }
+.encabezado-ordenable .e-icons { font-size: var(--texto-xs); opacity: .45; }
+.encabezado-ordenable.activo { color: var(--acento-texto); }
+.encabezado-ordenable.activo .e-icons { opacity: 1; }
+.encabezado-ordenable:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.rejilla-filtros { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--gap-sm) var(--gap-md); align-items: end; }
+.rejilla-filtros > .campo-largo { grid-column: span 2; }
+@media (max-width: 600px) { .rejilla-filtros > .campo-largo { grid-column: 1 / -1; } }
+.campo-en-linea { flex-direction: row; align-items: center; gap: var(--gap-xs); }
+.campo-en-linea select { width: auto; }
+
+/* 2026-12-02: el comprobante. Lo obligatorio se marca; la fecha fuera de período avisa; el panel lateral muestra los saldos de la línea activa. */
+.requerido { color: var(--peligro-texto); font-weight: var(--peso-fuerte); }
+.campo-con-error .e-input, .campo-con-error input { border-color: var(--peligro); }
+.campo-con-aviso .e-input, .campo-con-aviso .e-input-group { border-color: var(--alerta); }
+.ventana-comprobante .ventana-cuerpo.con-guia { grid-template-columns: minmax(0, 1fr) 320px; }
+@media (max-width: 1100px) { .ventana-comprobante .ventana-cuerpo.con-guia { grid-template-columns: minmax(0, 1fr); } }
+.panel-saldos .panel-saldos-cuenta { margin: var(--gap-xs) 0 0; }
+.marca-exige { display: inline-block; margin-left: var(--gap-xs); padding: 0 var(--pad-xs); border-radius: var(--radio-pill); background: var(--superficie-2);
+    color: var(--texto-secundario); font-size: var(--texto-xs); }
+.tabla-saldos { width: 100%; border-collapse: collapse; font-size: var(--texto-sm); font-variant-numeric: tabular-nums; }
+.tabla-saldos th, .tabla-saldos td { padding: 2px var(--pad-xs); border-bottom: 1px solid var(--borde); }
+.tabla-saldos thead th { font-size: var(--texto-xs); color: var(--texto-secundario); font-weight: var(--peso-medio); }
+.tabla-saldos tbody th { text-align: left; font-weight: var(--peso-medio); max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabla-saldos td.numero, .tabla-saldos th.numero { text-align: right; white-space: nowrap; }
+.tabla-saldos tr.fila-alerta > * { background: var(--alerta-fondo); }
+.grilla-lineas .celda-con-boton { display: flex; gap: var(--gap-xs); align-items: flex-start; }
+.grilla-lineas .celda-con-boton > :first-child { flex: 1 1 auto; min-width: 0; }
+.boton-celda { flex: 0 0 auto; min-width: 1.9rem; height: 1.9rem; border: 1px solid var(--borde); border-radius: var(--radio-sm); background: var(--superficie-1);
+    color: var(--acento-texto); cursor: pointer; }
+.boton-celda:hover:not(:disabled) { background: var(--acento-suave); }
+.boton-celda:disabled { color: var(--texto-secundario); cursor: not-allowed; opacity: .6; }
+.tabla-de-eleccion .fila-elegible { cursor: pointer; }
+.tabla-de-eleccion .fila-elegible:hover > td, .tabla-de-eleccion .fila-elegible:focus > td { background: var(--acento-suave); }
+.tabla-de-eleccion .fila-elegible:focus { outline: 2px solid var(--acento); outline-offset: -2px; }
+
+/* Las líneas se reacomodan según el ancho que les queda (no el de la pantalla: el panel lateral también lo ocupa). Por debajo de ~1050 px cada
+   línea pasa a ser una tarjeta con sus campos en rejilla y el rótulo encima de cada uno; por debajo de ~640 px, de dos en dos. */
+.lineas-del-comprobante { container-type: inline-size; }
+@container (max-width: 1050px) {
+    .grilla-lineas thead { display: none; }
+    .grilla-lineas, .grilla-lineas tbody { display: block; }
+    .grilla-lineas tr { display: grid; grid-template-columns: 2.5rem repeat(4, minmax(0, 1fr)); gap: var(--gap-xs) var(--gap-sm);
+        padding: var(--pad-sm) var(--pad-xs); border-bottom: 1px solid var(--borde); }
+    .grilla-lineas td { display: block; padding: 0; border-bottom: 0; }
+    .grilla-lineas td[data-etiqueta]::before { content: attr(data-etiqueta); display: block; margin-bottom: 2px; font-size: var(--texto-xs);
+        color: var(--texto-secundario); text-align: left; }
+    .grilla-lineas td.numero-de-linea::before { content: none; }
+    .grilla-lineas td.numero-de-linea { grid-row: span 3; }
+    .grilla-lineas td[data-etiqueta="Cuenta"], .grilla-lineas td[data-etiqueta="Tercero"] { grid-column: span 2; }
+    .grilla-lineas td[data-etiqueta="Detalle"] { grid-column: span 3; }
+    .grilla-lineas td.linea-acciones { align-self: end; text-align: right; }
+    .grilla-lineas .campo-valor, .grilla-lineas input.importe { width: 100%; }
+    .grilla-lineas .buscador-compacto .cuenta-elegida { max-width: none; }
+}
+@container (max-width: 640px) {
+    .grilla-lineas tr { grid-template-columns: 2rem repeat(2, minmax(0, 1fr)); }
+    .grilla-lineas td.numero-de-linea { grid-row: span 6; }
+    .grilla-lineas td[data-etiqueta="Cuenta"], .grilla-lineas td[data-etiqueta="Tercero"], .grilla-lineas td[data-etiqueta="Doc. cruce"],
+    .grilla-lineas td[data-etiqueta="Detalle"] { grid-column: span 2; }
+}

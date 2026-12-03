@@ -125,6 +125,12 @@ public static class UserSettingKeys
     /// </summary>
     public const string BalanceDePruebaPresentacion = "contabilidad.balance-de-prueba.presentacion";
 
+    /// <summary>
+    /// 2026-12-02 (pedido del dueño): las columnas opcionales de la lista de comprobantes, JSON con los códigos de
+    /// <see cref="Accounting.ColumnasDeComprobantes"/>; sin fila = las de por defecto.
+    /// </summary>
+    public const string ColumnasComprobantes = "contabilidad.comprobantes.columnas";
+
     /// <summary>Claves cuyo valor NO depende de la cooperativa.</summary>
     public static readonly IReadOnlySet<string> Globales =
         new HashSet<string>(StringComparer.Ordinal) { Tema, Densidad, Escala, Contraste, EnterAvanza };
@@ -134,7 +140,7 @@ public static class UserSettingKeys
         new HashSet<string>(StringComparer.Ordinal)
         {
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento,
-            TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion,
+            TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
         };
 
     public static bool EsValida(string clave) =>
