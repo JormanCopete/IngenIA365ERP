@@ -1,29 +1,32 @@
 # Tareas — 031
 
-## Fase A — una persona y pendientes a la vista (tras la 030 en develop)
+Revisadas el 2026-12-03, con la 030 en develop (PR #365).
 
-- [ ] T001 Parámetro `RCD/Caja.UnaPersonaHaceTodo` (No por defecto) en Parámetros de Recaudo.
-- [ ] T002 `ExcepcionesDeAutoaprobacion`: conjunto de permisos de Recaudo; `FuenteDeAprobacionDeRecaudo` cede la comparación de personas cuando aplica.
-- [ ] T003 Arqueo (`Receipts.Count.SelfApproval`) y conciliación de convenios con el mismo parámetro; SARLAFT sin cambios.
-- [ ] T004 `withoutSecondPerson` en la auditoría de las aprobaciones de Recaudo hechas por la misma persona.
-- [ ] T005 `PendientesDeRecaudoQuery` y avisos en el tablero de caja y en «Mi caja», con enlaces.
-- [ ] T006 Recaudo para terceros: aviso de cuenta destino antes de liquidar y enlace a la Bandeja de pagos.
-- [ ] T007 Pruebas: aplicación (excepción encendida y apagada por sujeto, SARLAFT intacto, atribución intacta), arquitectura y Shared verdes.
-- [ ] T008 Manual: `recaudo-manual-del-supervisor.md` y `parametros-de-recaudo-y-tesoreria.md`.
+## Fase A — una persona, pendientes a la vista y pagar en el acto (lista para construir)
 
-## Fase B — saldos a favor y anticipos
+- [ ] T001 Parámetro `RCD/Caja.UnaPersonaHaceTodo` (No por defecto) en `ParametrosDeRecaudoYTesoreria` y en la pantalla de Parámetros de Recaudo.
+- [ ] T002 `ExcepcionesDeAutoaprobacion` gana `Recaudo` (`RecaudoAplica` por la fuente `ReceiptsOperation`); `FuenteDeAprobacionDeRecaudo` cede la
+      comparación de personas cuando aplica y conserva la atribución por monto.
+- [ ] T003 `SegregacionDeRecaudo.UnaPersonaHaceTodoAsync` y `OtraPersonaAsync(…, admiteUnaPersona)`; pasar por ahí arqueo, faltantes y sobrantes, anulación,
+      entregas entre cajas y del punto de venta, destinos del efectivo, bóveda, caja única y convenios. SARLAFT y suplencias sin excepción.
+- [ ] T004 Guarda `LaSegregacionDeRecaudoPasaPorSuPuerta`.
+- [ ] T005 `withoutSecondPerson` en la auditoría de lo hecho por la misma persona.
+- [ ] T006 `PendientesDeRecaudoQuery` y avisos en el tablero de caja y en «Mi caja», con enlaces e `IndicadorDeCarga`.
+- [ ] T007 Recaudo para terceros: aviso de cuenta destino antes de liquidar y enlace a la Bandeja de pagos.
+- [ ] T008 Pagar ahora: `/tesoreria/egresos?orden={id}` arranca en «Orden de pago lista»; enlaces desde Recaudo para terceros y Saldos a favor.
+- [ ] T009 Pruebas: aplicación (excepción encendida y apagada por cada sujeto y cada comprobación suelta, SARLAFT y suplencia intactos, atribución intacta),
+      arquitectura y Shared verdes; las de segregación de la 015 sin cambios.
+- [ ] T010 Manual: `recaudo-manual-del-supervisor.md`, `parametros-de-recaudo-y-tesoreria.md` y `tesoreria-egreso-directo.md` (entrada con orden).
 
-- [ ] T009 Clase de medio `CreditBalance`, semilla del medio «Saldo a favor» y su rol en la matriz.
-- [ ] T010 La caja ofrece los saldos de la persona; `ConfirmacionDeRecibo` los baja; la anulación los devuelve.
-- [ ] T011 Saldo a favor de un crédito por el contrato de obligaciones.
-- [ ] T012 `ObligacionCreada` desde el desembolso y el cargo masivo; cruce del anticipo.
-- [ ] T013 Pruebas de aplicación y e2e del recibo con saldo a favor y del cruce al desembolsar.
+## Fase B — saldos a favor y anticipos (tras Q1 y Q2)
 
-## Fase C — pagar en el acto (tras la 030 en producción)
-
-- [ ] T014 «Pagar ahora» desde Recaudo para terceros y Saldos a favor con el egreso directo.
+- [ ] T011 Clase de medio `CreditBalance`, semilla del medio «Saldo a favor» y su rol en la matriz.
+- [ ] T012 La caja ofrece los saldos de la persona; `ConfirmacionDeRecibo` los baja; la anulación (también en un solo `AR`) los devuelve.
+- [ ] T013 Saldo a favor de un crédito por el contrato de obligaciones.
+- [ ] T014 `ObligacionCreada` desde el desembolso y el cargo masivo; cruce del anticipo.
+- [ ] T015 Pruebas de aplicación y e2e del recibo con saldo a favor y del cruce al desembolsar.
 
 ## Del dueño
 
-- [ ] T015 Responder Q1 y Q2 de la especificación.
-- [ ] T016 Prueba a mano en DEV/QA y encender `Caja.UnaPersonaHaceTodo` en la cooperativa que lo pida, tras desplegar.
+- [ ] T016 Responder Q1 y Q2 de la especificación.
+- [ ] T017 Prueba a mano en DEV/QA y encender `Caja.UnaPersonaHaceTodo` en la cooperativa que lo pida, tras desplegar (con la 030).
