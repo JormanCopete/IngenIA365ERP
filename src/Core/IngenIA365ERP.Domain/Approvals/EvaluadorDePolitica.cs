@@ -185,13 +185,15 @@ public static class EvaluadorDePolitica
     /// ya aprobó otro nivel no deciden. Devuelve el primer motivo que aplica, en ese orden, o nulo si puede decidir.
     /// <paramref name="admiteAlCreador"/> es la única excepción: el saldo inicial de inventario cuando la cooperativa la
     /// enciende (<c>Inventory.OpeningBalance.CreatorMayApprove</c>, decisión del dueño del 2026-11-08 en la puesta en marcha
-    /// de COOFLOPAL); quita sólo las exclusiones del creador y de quien pidió.
+    /// de una cooperativa); quita sólo las exclusiones del creador y de quien pidió. <paramref name="admiteParticipantes"/> quita además la de
+    /// los participantes declarados: Tesorería con <c>TES/UnaPersonaHaceTodo</c> (feature 030), donde quien preparó el lote es participante.
     /// </summary>
-    public static MotivoDeExclusion? ValidarDecision(int decisor, ParticipantesDeAprobacion participantes, bool admiteAlCreador = false)
+    public static MotivoDeExclusion? ValidarDecision(int decisor, ParticipantesDeAprobacion participantes, bool admiteAlCreador = false,
+        bool admiteParticipantes = false)
     {
         if (!admiteAlCreador && decisor == participantes.Creador) return MotivoDeExclusion.Creator;
         if (!admiteAlCreador && decisor == participantes.Solicitante) return MotivoDeExclusion.Requester;
-        if (participantes.Participantes.Contains(decisor)) return MotivoDeExclusion.Participant;
+        if (!admiteParticipantes && participantes.Participantes.Contains(decisor)) return MotivoDeExclusion.Participant;
         if (participantes.AprobadoresPrevios.Contains(decisor)) return MotivoDeExclusion.PreviousLevel;
         return null;
     }

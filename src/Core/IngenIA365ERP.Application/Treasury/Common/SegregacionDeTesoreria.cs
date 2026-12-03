@@ -1,3 +1,4 @@
+﻿using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Security;
 
@@ -9,23 +10,38 @@ namespace IngenIA365ERP.Application.Treasury.Common;
 /// es configurable (<c>Lotes.TerceraPersonaParaResultado</c>, sellado en <c>TES_Setup.ResultWithThirdPerson</c> al activar). La comparación de personas es
 /// la de <see cref="PersonasDeLosUsuarios"/> (<c>SEC_Users.PersonId</c>), con el usuario de <c>IActorActual</c>, nunca el del token. Los lotes, archivos,
 /// resultados y conciliaciones que la llaman nacen en sus fases (7, 8, 17). (nuevo)
+/// <para>
+/// Con <c>TES/UnaPersonaHaceTodo</c> encendido (feature 030) se levantan las reglas de lote: aprobar (lo decide el motor), descargar el archivo y revisar las
+/// órdenes marcadas. La conciliación no cambia.
+/// </para>
 /// </summary>
-public sealed class SegregacionDeTesoreria(PersonasDeLosUsuarios personas)
+public sealed class SegregacionDeTesoreria(PersonasDeLosUsuarios personas, ParametrosDeTesoreria? parametros = null, IDateTimeService? reloj = null)
 {
+    /// <summary>¿Una sola persona hace todo en Tesorería, a hoy? Sin parámetros (pruebas viejas), no.</summary>
+    public async Task<bool> UnaPersonaHaceTodoAsync(CancellationToken ct = default) =>
+        parametros is not null && reloj is not null
+        && await parametros.SiNoAsync(Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.TesoreriaUnaPersonaHaceTodo, reloj.HoyLocal, ct);
+
+    /// <summary>Quien revisa una orden marcada de un lote no es quien lo preparó: <c>RevisionPorQuienPreparo</c>, salvo una sola persona.</summary>
+    public async Task<bool> RevisaQuienPreparoAsync(int preparo, int revisa, CancellationToken ct = default) =>
+        await personas.MismaPersonaAsync(preparo, revisa, ct) && !await UnaPersonaHaceTodoAsync(ct);
+
     /// <summary>Quien aprueba un lote (en cualquier nivel) no es quien lo preparó: <c>Treasury.Batch.SelfApproval</c>.</summary>
     public async Task<Result> AprobarLoteAsync(int preparo, int aprueba, CancellationToken ct = default) =>
         await personas.MismaPersonaAsync(preparo, aprueba, ct) ? Result.Failure(ErroresDeTesoreria.LoteAutoaprobado()) : Result.Success();
 
     /// <summary>Quien descarga el archivo de un lote no es quien lo preparó ni quien lo aprobó: <c>Treasury.File.SameUserDownload</c>.</summary>
     public async Task<Result> DescargarArchivoAsync(int preparo, IEnumerable<int> aprobaron, int descarga, CancellationToken ct = default) =>
-        await personas.AlgunaEsLaMismaAsync(descarga, [preparo, .. aprobaron], ct) ? Result.Failure(ErroresDeTesoreria.DescargaPorQuienPreparo()) : Result.Success();
+        await personas.AlgunaEsLaMismaAsync(descarga, [preparo, .. aprobaron], ct) && !await UnaPersonaHaceTodoAsync(ct)
+            ? Result.Failure(ErroresDeTesoreria.DescargaPorQuienPreparo())
+            : Result.Success();
 
     /// <summary>
     /// Con <paramref name="terceraPersona"/> (lo sellado en <c>TES_Setup</c>), quien registra el resultado de un lote no es quien lo preparó ni quien lo
     /// aprobó: <c>Treasury.Result.ThirdPersonRequired</c> (nuevo, DT §2.7). Sin la bandera, cualquiera con el permiso.
     /// </summary>
     public async Task<Result> RegistrarResultadoAsync(bool terceraPersona, int preparo, IEnumerable<int> aprobaron, int registra, CancellationToken ct = default) =>
-        terceraPersona && await personas.AlgunaEsLaMismaAsync(registra, [preparo, .. aprobaron], ct)
+        terceraPersona && await personas.AlgunaEsLaMismaAsync(registra, [preparo, .. aprobaron], ct) && !await UnaPersonaHaceTodoAsync(ct)
             ? Result.Failure(ErroresDeTesoreria.ResultadoPorTerceraPersona())
             : Result.Success();
 

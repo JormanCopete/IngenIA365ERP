@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Treasury;
 using IngenIA365ERP.Application.Tests.Receipts;
 using IngenIA365ERP.Application.Treasury.Accounting;
@@ -34,7 +34,8 @@ public class OrdenesManualesTests
 
     private CreateManualPaymentOrderCommandHandler Preparar() => new(_t.E.Db, _t.E.Actor, _t.E.Personas, _t.Cerrojo, _t.Numerador, _t.Parametros, Auditoria, _t.E.Reloj);
 
-    private ApproveManualPaymentOrderCommandHandler Aprobar() => new(_t.E.Db, _t.E.Actor, _t.E.Personas, _t.Cerrojo, _t.Validador, Auditoria, _t.E.Reloj);
+    private ApproveManualPaymentOrderCommandHandler Aprobar() => new(_t.E.Db, _t.E.Actor, _t.E.Personas, _t.Cerrojo, _t.Validador, Auditoria, _t.E.Reloj,
+        new SegregacionDeTesoreria(_t.E.Personas, _t.Parametros, _t.E.Reloj));
 
     private CreateManualPaymentOrderCommand Orden(ManualOrderConcept c, decimal bruto, decimal retencion = 0m, Guid? soporte = null) =>
         new(c.PublicId, _t.Beneficiaria.PublicId, PaymentForm.Transfer, bruto, retencion, "Pago manual", soporte ?? Guid.NewGuid(), _t.CuentaDeLaBeneficiaria.PublicId)
@@ -78,6 +79,20 @@ public class OrdenesManualesTests
         var mismo = await Aprobar().Handle(new ApproveManualPaymentOrderCommand(r.Value.PublicId) { OperationKey = Guid.NewGuid() }, default);
 
         mismo.Error.Code.Should().Be(ErroresDeTesoreria.CodigoOrdenManualAutoaprobada);
+    }
+
+    [Fact]
+    public async Task Con_una_persona_quien_prepara_aprueba_una_vez_y_la_orden_queda_lista()
+    {
+        _t.E.Parametro(Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.TesoreriaUnaPersonaHaceTodo, "true",
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloTesoreria);
+        var r = await Preparar().Handle(Orden(_reintegro, 500_000m), default);
+
+        var unica = await Aprobar().Handle(new ApproveManualPaymentOrderCommand(r.Value.PublicId) { OperationKey = Guid.NewGuid() }, default);
+
+        unica.IsSuccess.Should().BeTrue(unica.IsFailure ? unica.Error.Code : null);
+        unica.Value.ApprovalState.Should().Be(ManualOrderApprovalState.Approved);
+        unica.Value.Status.Should().Be(PaymentOrderState.Ready);
     }
 
     [Fact]

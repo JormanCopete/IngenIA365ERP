@@ -1,6 +1,7 @@
 ﻿using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Payroll.Services;
 using IngenIA365ERP.Domain.Approvals;
 using IngenIA365ERP.Domain.Entities.Approvals;
@@ -25,7 +26,8 @@ public sealed class MotorDeAprobaciones(
     IAutoridadDeOtroAprobador otroAprobador,
     IAvisosDeAprobacion avisos,
     VistaDeSolicitudes vista,
-    IDateTimeService reloj) : IMotorDeAprobaciones
+    IDateTimeService reloj,
+    ILectorDeParametros? lector = null) : IMotorDeAprobaciones
 {
     public async Task<Result<EvaluacionConPolitica>> EvaluarAsync(
         string subject,
@@ -130,8 +132,8 @@ public sealed class MotorDeAprobaciones(
         if (solicitud.Status != ApprovalRequestStatus.Pending)
             return Result.Failure<DecisionResultDto>(ErroresDeAprobaciones.SolicitudNoPendiente(solicitud.Status));
 
-        var admiteAlCreador = AutoaprobacionDelSaldoInicial.Aplica(await AutoaprobacionDelSaldoInicial.PermitidaAsync(db, ct), solicitud);
-        if (EvaluadorDePolitica.ValidarDecision(decisor, VistaDeSolicitudes.ParticipantesDe(solicitud), admiteAlCreador) is { } motivo)
+        var excepciones = await ExcepcionesDeAutoaprobacion.CargarAsync(db, lector, reloj.HoyLocal, ct);
+        if (excepciones.Validar(decisor, solicitud) is { } motivo)
             return Result.Failure<DecisionResultDto>(ErroresDeAprobaciones.Autoaprobacion(motivo));
 
         if (!string.Equals(decision.ExpectedContentSha256, solicitud.ContentSha256, StringComparison.OrdinalIgnoreCase))
@@ -210,10 +212,10 @@ public sealed class MotorDeAprobaciones(
         var alcance = await alcanceDeLaPeticion.ObtenerAsync(ct);
         var permisosVistos = new Dictionary<string, bool>(StringComparer.Ordinal);
         var mias = new List<ApprovalRequest>();
-        var autoaprobacion = await AutoaprobacionDelSaldoInicial.PermitidaAsync(db, ct);
+        var excepciones = await ExcepcionesDeAutoaprobacion.CargarAsync(db, lector, reloj.HoyLocal, ct);
         foreach (var s in pendientes)
         {
-            if (EvaluadorDePolitica.ValidarDecision(yo, VistaDeSolicitudes.ParticipantesDe(s), AutoaprobacionDelSaldoInicial.Aplica(autoaprobacion, s)) is not null)
+            if (excepciones.Validar(yo, s) is not null)
                 continue;
             if (VistaDeSolicitudes.NivelActual(s) is not { } nivel) continue;
 

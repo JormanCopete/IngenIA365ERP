@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Catalogos;
 using IngenIA365ERP.Application.Common.Interfaces;
@@ -268,7 +268,8 @@ public sealed class ApproveManualPaymentOrderCommandHandler(
     ICerrojoDeTesoreria cerrojo,
     ValidadorDeOrdenes validador,
     AuditoriaDeTesoreria auditoria,
-    IDateTimeService reloj) : IRequestHandler<ApproveManualPaymentOrderCommand, Result<ManualPaymentOrderDto>>
+    IDateTimeService reloj,
+    SegregacionDeTesoreria? segregacion = null) : IRequestHandler<ApproveManualPaymentOrderCommand, Result<ManualPaymentOrderDto>>
 {
     public async Task<Result<ManualPaymentOrderDto>> Handle(ApproveManualPaymentOrderCommand request, CancellationToken ct)
     {
@@ -281,12 +282,14 @@ public sealed class ApproveManualPaymentOrderCommandHandler(
         var orden = await db.PaymentOrders.FirstAsync(o => o.Id == leida.Id, ct);
         if (orden.ManualApprovalState is not (ManualOrderApprovalState.PendingFirstApproval or ManualOrderApprovalState.PendingSecondApproval))
             return Result.Failure<ManualPaymentOrderDto>(ErroresDeTesoreria.OrdenManualNoPendiente(orden.Number));
-        if (orden.PreparedByUserId is { } preparo && await personas.MismaPersonaAsync(preparo, usuario, ct))
+        // Con TES/UnaPersonaHaceTodo (feature 030) quien preparó la aprueba y basta una aprobación; el beneficiario nunca aprueba lo suyo.
+        var unaPersona = segregacion is not null && await segregacion.UnaPersonaHaceTodoAsync(ct);
+        if (!unaPersona && orden.PreparedByUserId is { } preparo && await personas.MismaPersonaAsync(preparo, usuario, ct))
             return Result.Failure<ManualPaymentOrderDto>(ErroresDeTesoreria.OrdenManualAutoaprobada());
         if (await personas.PersonaDeAsync(usuario, ct) == orden.BeneficiaryPersonId)
             return Result.Failure<ManualPaymentOrderDto>(ErroresDeTesoreria.OrdenManualBeneficiarioAprueba());
 
-        if (orden.ManualApprovalState == ManualOrderApprovalState.PendingFirstApproval)
+        if (orden.ManualApprovalState == ManualOrderApprovalState.PendingFirstApproval && !unaPersona)
         {
             orden.FirstApprovedByUserId = usuario;
             orden.FirstApprovedAt = reloj.UtcNow;
@@ -294,8 +297,13 @@ public sealed class ApproveManualPaymentOrderCommandHandler(
         }
         else
         {
-            if (orden.FirstApprovedByUserId is { } primero && await personas.MismaPersonaAsync(primero, usuario, ct))
+            if (!unaPersona && orden.FirstApprovedByUserId is { } primero && await personas.MismaPersonaAsync(primero, usuario, ct))
                 return Result.Failure<ManualPaymentOrderDto>(ErroresDeTesoreria.OrdenManualMismoAprobador());
+            if (orden.FirstApprovedByUserId is null)
+            {
+                orden.FirstApprovedByUserId = usuario;
+                orden.FirstApprovedAt = reloj.UtcNow;
+            }
             orden.SecondApprovedByUserId = usuario;
             orden.SecondApprovedAt = reloj.UtcNow;
             orden.ManualApprovalState = ManualOrderApprovalState.Approved;
