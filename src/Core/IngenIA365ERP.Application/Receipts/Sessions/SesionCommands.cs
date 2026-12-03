@@ -246,8 +246,9 @@ public sealed class GetSessionExpectedQueryHandler(IApplicationDbContext db, IAl
         if (sesion is null) return Result.Failure<SessionExpectedDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var sellados = ValoresSelladosDeLaSesion.De(sesion);
         var contado = await db.ReceiptsCashCounts.AsNoTracking().AnyAsync(c => c.CashSessionId == sesion.Id && c.Kind != CashCountKind.Surprise, ct);
-        // 2026-11-24: el arqueo ciego rige sólo con el arqueo estricto (Caja.ArqueoEstricto).
-        if (sellados.BlindCount && !contado && await ArqueoEstricto.EsAsync(parametros, reloj.HoyLocal, ct))
+        // 2026-11-24: el arqueo ciego sellado rige con el arqueo estricto (Caja.ArqueoEstricto); 2026-12-02: con el sencillo, el cierre ciego
+        // (Caja.CierreCiego).
+        if (!contado && await CierreCiego.RigeAsync(parametros, sellados.BlindCount, reloj.HoyLocal, ct))
             return Result.Success(new SessionExpectedDto(sesion.PublicId, true, [], null, false));
         var esperado = await SesionesDeCaja.EsperadoAsync(db, sesion, ct);
         var efectivo = esperado.Where(e => e.Medio.PaymentMeansId == sellados.CashMeansId).Sum(e => e.Expected);

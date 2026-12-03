@@ -243,6 +243,15 @@ public sealed class PlaneadorEnLineaDeCartera(IApplicationDbContext db, IMensaje
             foreach (var t in ReciboConSuCaja.Planear(deRecaudo.Select(u => (u, conMensajes[u])).ToList(), deCartera.Select(u => (u, conMensajes[u])).ToList()))
                 Agregar(t);
             libresDeCartera = deCartera.Where(u => !trabajoDe.ContainsKey(u) && !enGrupo.Contains(u)).ToList();
+            // 2026-12-02 (pedido del dueño): la anulación de un recibo con los reversos de lo que abonó, en un solo comprobante, como el recibo.
+            var libresDeRecaudo = deRecaudo.Where(u => !trabajoDe.ContainsKey(u)).ToList();
+            if (libresDeRecaudo.Count > 0 && libresDeCartera.Count > 0)
+            {
+                foreach (var t in await AnulacionConSuCaja.PlanearAsync(db, libresDeRecaudo.Select(u => (u, conMensajes[u])).ToList(),
+                             libresDeCartera.Select(u => (u, conMensajes[u])).ToList(), ct))
+                    Agregar(t);
+                libresDeCartera = libresDeCartera.Where(u => !trabajoDe.ContainsKey(u) && !enGrupo.Contains(u)).ToList();
+            }
         }
         // Antes que el recibo de Cartera: los recibos de las recogidas comparten el número del desembolso y, sin esto, se juntarían sólo entre ellos.
         if (conRecogidas && libresDeCartera.Count > 1)
@@ -318,5 +327,118 @@ public static class ReciboConSuCaja
         }
         return deRecaudo.Select(x => ClaveDeRecaudo(x.Mensajes)).Where(c => c is not null && abonos.ContainsKey(c)).Distinct()
             .Select(c => new TrabajoDeConsumo(c!, [cajas[c!], .. abonos[c!]])).ToList();
+    }
+}
+
+/// <summary>
+/// 2026-12-02 (pedido del dueño; <see cref="ReciboEnUnSoloComprobante"/>): <b>la anulación de un recibo de caja, en un solo comprobante</b>, como el recibo.
+/// Anular un recibo deja en la bandeja la unidad de Recaudo con el <c>ReciboAnulado</c> (el espejo de la caja) y una unidad de Cartera por cada obligación
+/// que el recibo abonó (un <c>PagoReversado</c> por crédito, una <c>OperacionDeCuentaReversada</c> por cuenta); cada una daba su comprobante (un AR, un RC
+/// por crédito, un AO). Con el parámetro encendido se juntan en el comprobante de la anulación, con el puente a la vista.
+///
+/// <para>
+/// <b>Casan por el comprobante del recibo</b>: la anulación nombra el recibo; cada reverso, en su sobre, la operación que reversa
+/// (<c>Related</c>). Se juntan los reversos cuyo original quedó contabilizado en el <b>mismo comprobante</b> que el recibo anulado, en línea y con el
+/// recibo como origen (<c>ACC_ReceiptsPostings</c> y <c>ACC_LendingPostings</c>), y con la misma fecha contable que la anulación. Así la anulación espeja
+/// al recibo: si el recibo salió partido (RR y RC), su anulación también; y un reverso de Cartera que no viene de anular el recibo no casa. Lo arma el
+/// mismo handler del recibo (<c>PostCashReceiptVoucherCommand</c>), con el mismo todo o nada. Ni Recaudo ni Cartera cambian lo que emiten. Sólo lee.
+/// </para>
+/// </summary>
+public static class AnulacionConSuCaja
+{
+    /// <summary>El prefijo de la clave de grupo: un recibo de caja (lo consume el mismo handler).</summary>
+    public const string PrefijoDeGrupo = ReciboEnUnSoloComprobante.PrefijoDeGrupo + "Anulacion|";
+
+    /// <summary>El recibo que anula una unidad de Recaudo y su fecha contable, o nulo si no es una anulación de recibo.</summary>
+    public static (Guid Recibo, DateOnly Fecha)? Anulacion(IReadOnlyList<MensajeEntrante> unidad)
+    {
+        if (unidad.Count == 0 || unidad.Any(m => m.Envelope.Kind == IntegrationMessageKind.Informational)) return null;
+        var anulacion = unidad.FirstOrDefault(m => m.Payload is Common.Integration.Contracts.Receipts.ReciboAnuladoV1);
+        return anulacion?.Payload is Common.Integration.Contracts.Receipts.ReciboAnuladoV1 { ReceiptPublicId: var recibo } && recibo != Guid.Empty
+            ? (recibo, anulacion.Envelope.Origin.OperationDate)
+            : null;
+    }
+
+    /// <summary>Las operaciones que reversa una unidad de Cartera (el <c>Related</c> de su sobre) y su fecha contable, o nulo si no reversa nada.</summary>
+    public static (IReadOnlyList<Guid> Originales, DateOnly Fecha)? Reverso(IReadOnlyList<MensajeEntrante> unidad)
+    {
+        if (unidad.Count == 0 || unidad.Any(m => m.Envelope.Kind == IntegrationMessageKind.Informational)) return null;
+        var originales = ConsumoDeCartera.Originales(unidad).Distinct().ToList();
+        return originales.Count == 0 ? null : (originales, unidad[0].Envelope.Origin.OperationDate);
+    }
+
+    /// <summary>
+    /// Los grupos: cada anulación con los reversos cuyo original está en el comprobante de su recibo (<paramref name="comprobanteDelRecibo"/>: recibo →
+    /// comprobante; <paramref name="comprobanteDelOriginal"/>: operación → comprobante) y con su misma fecha. La anulación primero; sólo las que juntan
+    /// algún reverso. Puro.
+    /// </summary>
+    public static IReadOnlyList<TrabajoDeConsumo> Planear(
+        IReadOnlyList<(UnidadDeConsumo Unidad, IReadOnlyList<MensajeEntrante> Mensajes)> deRecaudo,
+        IReadOnlyList<(UnidadDeConsumo Unidad, IReadOnlyList<MensajeEntrante> Mensajes)> deCartera,
+        IReadOnlyDictionary<Guid, long> comprobanteDelRecibo,
+        IReadOnlyDictionary<Guid, long> comprobanteDelOriginal)
+    {
+        ArgumentNullException.ThrowIfNull(deRecaudo);
+        ArgumentNullException.ThrowIfNull(deCartera);
+        ArgumentNullException.ThrowIfNull(comprobanteDelRecibo);
+        ArgumentNullException.ThrowIfNull(comprobanteDelOriginal);
+        var anulaciones = deRecaudo
+            .Select(x => (x.Unidad, Anulacion: Anulacion(x.Mensajes)))
+            .Where(x => x.Anulacion is { } a && comprobanteDelRecibo.ContainsKey(a.Recibo))
+            .Select(x => (x.Unidad, Comprobante: comprobanteDelRecibo[x.Anulacion!.Value.Recibo], x.Anulacion!.Value.Fecha))
+            .GroupBy(x => x.Comprobante)
+            .Where(g => g.Count() == 1) // dos anulaciones del mismo comprobante: no se adivina; van como siempre
+            .ToDictionary(g => g.Key, g => g.Single());
+        if (anulaciones.Count == 0) return [];
+
+        var reversos = new Dictionary<long, List<UnidadDeConsumo>>();
+        foreach (var (unidad, mensajes) in deCartera)
+        {
+            if (Reverso(mensajes) is not { } r) continue;
+            var comprobantes = r.Originales.Select(o => comprobanteDelOriginal.TryGetValue(o, out var c) ? c : (long?)null).Distinct().ToList();
+            if (comprobantes is not [{ } comprobante] || !anulaciones.TryGetValue(comprobante, out var anulacion) || anulacion.Fecha != r.Fecha) continue;
+            if (!reversos.TryGetValue(comprobante, out var lista)) reversos[comprobante] = lista = [];
+            lista.Add(unidad);
+        }
+        return anulaciones.Values.Where(a => reversos.ContainsKey(a.Comprobante))
+            .Select(a => new TrabajoDeConsumo(
+                string.Create(CultureInfo.InvariantCulture, $"{PrefijoDeGrupo}{a.Comprobante}|{a.Fecha:yyyy-MM-dd}"),
+                [a.Unidad, .. reversos[a.Comprobante]]))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Los grupos de una tanda en línea: lee en qué comprobante quedaron los recibos anulados (en línea, con el recibo como origen) y los originales de los
+    /// reversos, y arma los grupos con <see cref="Planear"/>. Sólo lee.
+    /// </summary>
+    public static async Task<IReadOnlyList<TrabajoDeConsumo>> PlanearAsync(IApplicationDbContext db,
+        IReadOnlyList<(UnidadDeConsumo Unidad, IReadOnlyList<MensajeEntrante> Mensajes)> deRecaudo,
+        IReadOnlyList<(UnidadDeConsumo Unidad, IReadOnlyList<MensajeEntrante> Mensajes)> deCartera, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(deRecaudo);
+        ArgumentNullException.ThrowIfNull(deCartera);
+        var recibos = deRecaudo.Select(x => Anulacion(x.Mensajes)?.Recibo).Where(r => r is not null).Select(r => r!.Value).Distinct().ToList();
+        if (recibos.Count == 0) return [];
+        var originales = deCartera.SelectMany(x => Reverso(x.Mensajes)?.Originales ?? []).Distinct().ToList();
+        if (originales.Count == 0) return [];
+
+        var tipoDelRecibo = Common.Integration.Contracts.Receipts.ReciboEmitidoV1.Type;
+        var delRecibo = (await db.ReceiptsPostings.AsNoTracking()
+                .Where(p => recibos.Contains(p.SourcePublicId) && p.MessageType == tipoDelRecibo && p.AccountingDocumentId != null && p.BatchPublicId == null)
+                .Select(p => new { p.SourcePublicId, Comprobante = p.AccountingDocumentId!.Value })
+                .ToListAsync(ct))
+            .GroupBy(p => p.SourcePublicId)
+            .Where(g => g.Select(p => p.Comprobante).Distinct().Count() == 1)
+            .ToDictionary(g => g.Key, g => g.First().Comprobante);
+        if (delRecibo.Count == 0) return [];
+        var delOriginal = (await db.LendingPostings.AsNoTracking()
+                .Where(p => originales.Contains(p.SourcePublicId) && p.AccountingDocumentId != null)
+                .Select(p => new { p.SourcePublicId, Comprobante = p.AccountingDocumentId!.Value })
+                .ToListAsync(ct))
+            .GroupBy(p => p.SourcePublicId)
+            .Where(g => g.Select(p => p.Comprobante).Distinct().Count() == 1)
+            .ToDictionary(g => g.Key, g => g.First().Comprobante);
+        return Planear(deRecaudo, deCartera, delRecibo, delOriginal);
     }
 }

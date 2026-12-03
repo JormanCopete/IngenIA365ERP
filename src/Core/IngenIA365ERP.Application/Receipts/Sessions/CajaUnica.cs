@@ -253,7 +253,7 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
         var (rige, caja, sesion) = await LeerAsync(sesionDeRecaudo, ct);
         if (sesion is null) return Result.Failure<CajaUnicaDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var (vinculada, _, pendiente) = await PendienteAsync(sesionDeRecaudo, ct);
-        var ciego = ValoresSelladosDeLaSesion.De(sesion).BlindCount && await ArqueoEstricto.EsAsync(parametros, reloj.HoyLocal, ct);
+        var ciego = await CierreCiego.RigeAsync(parametros, ValoresSelladosDeLaSesion.De(sesion).BlindCount, reloj.HoyLocal, ct);
         var medios = vinculada is null
             ? []
             : vinculada.Means.Where(m => pendiente.ContainsKey(m.PaymentMeansId)).GroupBy(m => m.PaymentMeansId)

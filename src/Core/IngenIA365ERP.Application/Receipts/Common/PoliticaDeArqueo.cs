@@ -18,6 +18,19 @@ public static class ArqueoEstricto
 }
 
 /// <summary>
+/// 2026-12-02 (pedido del dueño): si el cajero cuenta sin ver lo esperado. Con el arqueo estricto, lo sellado en la sesión al abrir (<c>Caja.ArqueoCiego</c>
+/// en Recaudo, el del punto de venta en su caja); con el sencillo, <c>Caja.CierreCiego</c> (apagado por defecto), que se lee al momento de cada operación.
+/// Lo leen la caja de Recaudo, la del punto de venta y la caja única. (nuevo)
+/// </summary>
+public static class CierreCiego
+{
+    public static async Task<bool> RigeAsync(ParametrosDeCaja parametros, bool selladoEnLaSesion, DateOnly fecha, CancellationToken ct) =>
+        await ArqueoEstricto.EsAsync(parametros, fecha, ct)
+            ? selladoEnLaSesion
+            : await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, fecha, ct);
+}
+
+/// <summary>
 /// 2026-11-28 (pedido del dueño): si con el arqueo sencillo el faltante va a la cuenta por cobrar al cajero (<c>Caja.FaltanteDelArqueoSencillo</c> =
 /// «Cajero») en vez del gasto. Lo leen la caja de Recaudo y la del punto de venta. (nuevo)
 /// </summary>

@@ -192,8 +192,15 @@ con el módulo que la manda: la caja tiene que estar habilitada para Recaudo y l
 contable, o el contrato rechaza el comprobante), no se guarda nada junto y el recibo sigue el camino de siempre: el `RR` de Recaudo por
 un lado y Cartera por el otro (en un comprobante por recibo si `Accounting.LendingVoucherPerReceipt` está encendido), y lo que falle
 se rechaza con su motivo. Nunca queda medio recibo en un comprobante. Se juntan sólo los recibos de caja de Recaudo: los recibos de
-banco y pagaduría (`RB`), los reversos y anulaciones, Nómina y lo que no trae número de recibo siguen igual. Lo ya contabilizado no
-cambia al encender o apagar el parámetro.
+banco y pagaduría (`RB`), Nómina y lo que no trae número de recibo siguen igual. Lo ya contabilizado no cambia al encender o apagar el
+parámetro.
+
+**La anulación del recibo, también en uno (2026-12-02).** Con el mismo parámetro, la anulación de un recibo que salió en un solo `RR` sale
+en **un solo comprobante** de anulación (`AR`): primero las líneas de Recaudo (el puente contra la caja), después los reversos de Cartera de
+cada obligación que el recibo abonó (los conceptos contra el puente), cada uno con su módulo. La descripción dice «Anulación N del recibo M ·
+fecha · k créditos · m cuentas». Antes salían un `AR`, un `RC` por crédito y un `AO` por cuenta. Se juntan sólo si todo lo de la anulación
+pasa a la vez, con la misma fecha, y todos los reversos son de pagos que quedaron en el `RR` de ese recibo; si no, o si algo falla al
+juntarlo, cada parte va como siempre (todo o nada, como el recibo). Lo planea `AnulacionConSuCaja` (`ComprobantePorRecibo.cs`).
 
 El cruce sólo aparece en las líneas cuya cuenta lo exige. Los puentes de recaudo y de desembolso conviene que **no**
 lo exijan: el otro lado contabiliza con su propio documento y no saldarían. La excepción, desde la feature 028, es el puente de la recogida

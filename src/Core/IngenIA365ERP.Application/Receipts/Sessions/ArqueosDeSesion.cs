@@ -52,7 +52,8 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
             CountedAt = ahora,
             CountedByUserId = contadoPor,
             WitnessUserId = testigo,
-            IsBlind = sellados.BlindCount && estricto,
+            // 2026-12-02: con el arqueo sencillo, el cierre ciego (Caja.CierreCiego).
+            IsBlind = await CierreCiego.RigeAsync(parametros, sellados.BlindCount, reloj.HoyLocal, ct),
             MinutesAttachmentPublicId = acta,
             VerificationCode = CloseCollectionPointDayCommandHandler.CodigoDeVerificacion(),
         };

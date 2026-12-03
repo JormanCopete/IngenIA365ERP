@@ -104,7 +104,9 @@ public sealed class PostCashReceiptVoucherCommandHandler(
         if (abonos.Any(a => !a.EsValida || a.SinLineas)) return NoSeJunta("una parte de Cartera no se arma.");
         if (abonos.Any(a => a.Fecha != caja.Fecha)) return NoSeJunta("las partes tienen fechas contables distintas.");
 
-        var comprobante = await poster.PrepareAsync(Unido(caja, abonos), ct);
+        // 2026-12-02: la anulación del recibo con los reversos de lo que abonó (AnulacionConSuCaja).
+        var anulacion = mensajesDeCaja.Select(m => m.Payload).OfType<Common.Integration.Contracts.Receipts.ReciboAnuladoV1>().FirstOrDefault();
+        var comprobante = await poster.PrepareAsync(Unido(caja, abonos, anulacion), ct);
         if (comprobante.IsFailure)
         {
             db.DescartarCambios();
@@ -134,9 +136,11 @@ public sealed class PostCashReceiptVoucherCommandHandler(
 
     /// <summary>
     /// El comprobante del recibo: el tipo, la fecha, el origen y quien lo registró, los del recibo de caja; las líneas de Recaudo y después las de cada
-    /// obligación, tal cual y cada una con su módulo; la descripción dice el recibo y cuántos créditos y cuentas abona.
+    /// obligación, tal cual y cada una con su módulo; la descripción dice el recibo y cuántos créditos y cuentas abona. 2026-12-02: con
+    /// <paramref name="anulacion"/>, el de la anulación del recibo con los reversos de lo que abonó (el tipo, la fecha y el origen, los de la anulación).
     /// </summary>
-    public static PostingRequest Unido(ConstruccionDeModulo caja, IReadOnlyList<ConstruccionDeCartera> abonos)
+    public static PostingRequest Unido(ConstruccionDeModulo caja, IReadOnlyList<ConstruccionDeCartera> abonos,
+        Common.Integration.Contracts.Receipts.ReciboAnuladoV1? anulacion = null)
     {
         ArgumentNullException.ThrowIfNull(caja);
         ArgumentNullException.ThrowIfNull(abonos);
@@ -144,7 +148,11 @@ public sealed class PostCashReceiptVoucherCommandHandler(
         var numero = abonos.Select(a => ComprobantePorRecibo.Recaudo(a.Principal.Contenido)?.Receipt.Number).FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
         var creditos = abonos.SelectMany(a => a.Mapa).SelectMany(m => m.Creditos).Distinct(StringComparer.Ordinal).Count();
         var cuentas = abonos.SelectMany(a => a.Mapa).SelectMany(m => m.CuentasDeCaptacion).Distinct(StringComparer.Ordinal).Count();
-        var partes = new List<string> { $"Recibo {numero}".TrimEnd(), caja.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) };
+        var partes = new List<string>
+        {
+            anulacion is null ? $"Recibo {numero}".TrimEnd() : $"Anulación {anulacion.Number} del recibo {anulacion.ReceiptNumber}",
+            caja.Fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        };
         if (creditos > 0) partes.Add($"{creditos} {(creditos == 1 ? "crédito" : "créditos")}");
         if (cuentas > 0) partes.Add($"{cuentas} {(cuentas == 1 ? "cuenta" : "cuentas")}");
         var lineas = recibo.Lines.Select(l => l with { Module = ModuloContable.Recaudo })
