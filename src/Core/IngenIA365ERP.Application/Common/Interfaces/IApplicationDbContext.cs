@@ -1,4 +1,4 @@
-﻿using IngenIA365ERP.Domain.Entities.Accounting;
+using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Accounting.Transactions;
 using IngenIA365ERP.Domain.Entities.Accounting.Inventory;
 using IngenIA365ERP.Domain.Entities.Admin;
@@ -823,6 +823,11 @@ public interface IApplicationDbContext
     DbSet<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorCredential> ConnectorCredentials { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorRequest> ConnectorRequests { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorCall> ConnectorCalls { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundClient> InboundClients { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping> InboundServiceMappings { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransaction> InboundTransactions { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent> InboundTransactionEvents { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery> InboundWebhookDeliverys { get; }
 
     /// <summary>
     /// Descarta todo lo que el contexto tenga sin guardar (feature 009, R3): lo usa el reintento

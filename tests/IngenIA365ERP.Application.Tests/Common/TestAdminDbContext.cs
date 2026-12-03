@@ -37,6 +37,8 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
     public DbSet<PlatformConnector> PlatformConnectors => Set<PlatformConnector>();
     public DbSet<PlatformConnectorVersion> PlatformConnectorVersions => Set<PlatformConnectorVersion>();
     public DbSet<TenantConnector> TenantConnectors => Set<TenantConnector>();
+    public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
+    public DbSet<IntegrationClientSecret> IntegrationClientSecrets => Set<IntegrationClientSecret>();
 
     public void DescartarCambios() => ChangeTracker.Clear();
 
@@ -80,6 +82,8 @@ public sealed class TestAdminDbContext : Microsoft.EntityFrameworkCore.DbContext
         modelBuilder.Entity<PlatformConnector>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<PlatformConnectorVersion>(b => b.Ignore("RowVersion"));
         modelBuilder.Entity<TenantConnector>(b => b.Ignore("RowVersion"));
+        modelBuilder.Entity<IntegrationClient>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IntegrationClientSecret>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
     }
 
     public static TestAdminDbContext Create(string? dbName = null)

@@ -47,7 +47,12 @@ Content-Type: application/json
 { "transactionId": "APP-2026-000123", "estado": "Recibido", "consulta": "/api/integraciones/v1/transacciones/APP-2026-000123" }
 ```
 
-`409 Integracion.TransaccionConOtroContenido` · `422` campos · `400 Request.BodyInvalid` · `413` > 64 KB.
+`409 Integracion.Transaccion.Conflict` · `400 Validation.Invalid` (campos, con el detalle) · `400 Request.BodyInvalid` (JSON ilegible) ·
+`413 Request.BodyTooLarge` (> 64 KB) · `403 Integracion.Alcance.Forbidden` (el token no trae el permiso) · `403 Module.NotEnabled` ·
+`429 Integracion.Limite` (peticiones por minuto del cliente).
+
+La idempotencia compara la **forma canónica** del pago (los mismos campos con los mismos valores), no los bytes: un reintento con otros
+espacios u otro orden de propiedades es el mismo pago.
 
 ## 3. Consultar
 

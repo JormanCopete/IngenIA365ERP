@@ -96,6 +96,10 @@ public class TenantResolutionMiddleware
         // cooperativa sale de la ruta /api/canal/v1/tenants/{guid}/… validada contra el sub del token (abajo). Las rutas de
         // plataforma (/api/canal/v1/tenants a secas) no tienen cooperativa.
         "/api/canal/v1/",
+        // Feature 033: el token de las integraciones de entrada. Es anónimo (lo autentica el client_id y el secreto contra la base
+        // administrativa) y no toca datos de una cooperativa; el token que emite lleva active_tenant_id, así que las demás rutas
+        // de /api/integraciones/v1 se resuelven por el claim como cualquier otra.
+        "/api/integraciones/v1/token",
     ];
 
     private readonly RequestDelegate _next;

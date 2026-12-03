@@ -22,6 +22,14 @@ public class LosModulosHabilitablesTienenSuFiltro
                 yield return Path.GetRelativePath(Api, f);
         }
 
+        // Feature 033: las integraciones de entrada (módulo INT), las del integrador y las de administración.
+        var integraciones = Path.Combine(Api, "Endpoints", "Integraciones");
+        if (Directory.Exists(integraciones))
+        {
+            foreach (var f in Directory.EnumerateFiles(integraciones, "*.cs").OrderBy(f => f, StringComparer.Ordinal))
+                yield return Path.GetRelativePath(Api, f);
+        }
+
         var informes = Path.Combine(Api, "Endpoints", "Reports");
         if (Directory.Exists(informes))
         {

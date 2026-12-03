@@ -41,19 +41,17 @@ Lo que **no cambia de forma**: Comercial factura como siempre (`SaveInventoryDra
 
 ### 3.1 Modelo de datos (migración par aditiva, PostgreSQL y SQL Server)
 
-Base administrativa:
+Base administrativa (ajuste al construir I1: la identidad entera vive aquí, como la de las personas, y `/token` no abre la base de
+ninguna cooperativa):
 
-- **`ADM_InboundClientIndex`** (`ClientId` varchar(40) único, `TenantPublicId`, `IsActive`): para validar el token
-  **antes** de saber la cooperativa. Sin secretos.
+- **`ADM_IntegrationClients`** (`ClientId` único, `TenantId`, nombre, tipo, estado, permisos, IP, límite por minuto,
+  `SecurityVersion`) y **`ADM_IntegrationClientSecrets`** (huella, sal, prefijo, vencimiento, retiro, último uso).
 
 Base de la cooperativa:
 
-- **`COR_InboundClients`**: `PublicId`, `ClientId`, `Name`, `Kind` (`Externo`|`Canal`), `Status`
-  (`Activo`|`Pausado`), `Scopes` (máscara), `AllowedIps` (texto, CIDR separados), `RateLimitPerMinute`,
+- **`COR_InboundClients`** (mismo `PublicId` que la identidad): `ClientId`, `Name`, `Kind` (`Externo`|`Canal`),
   `NoticePolicy` (`Nunca`|`Siempre`|`SegunLaPeticion`), `PaymentMeansId` (medio sin arqueo; su cuenta es la puente, research R2),
   `WebhookUrl`, `WebhookSecretProtected` (DataProtection), `WebhookEvents` (máscara), auditoría y baja lógica.
-- **`COR_InboundClientSecrets`**: `ClientId` FK, `Hash`, `Salt`, `Prefix` (6 primeros, para reconocerlo), `CreatedAt`,
-  `ExpiresAt` (nulo = vigente), `RevokedAt`. Máximo dos vivos.
 - **`COR_InboundServiceMappings`**: `ClientId` FK, `ExternalCode` (varchar 40), `TransportServiceId`; único
   (cliente, código) entre vivos.
 - **`COR_InboundTransactions`**: `PublicId`, `ClientId` FK, `ExternalTransactionId` (64), `Kind` (`PagoDeServicio`),
@@ -76,7 +74,7 @@ Base de la cooperativa:
 - El selector de esquemas por ruta («ErpOCanal») suma la tercera rama: `/api/integraciones/v1` sólo acepta este
   esquema. `OnTokenValidated` comprueba cliente activo, módulo habilitado, `sv` vigente (pausar o rotar sube `sv`) e IP
   permitida. Prueba de arquitectura: ningún endpoint fuera del grupo acepta el esquema, y el grupo no acepta otro.
-- `/token`: busca `ADM_InboundClientIndex`, resuelve la cooperativa con `IEjecutorEnCooperativa`, verifica la huella
+- `/token`: busca `ADM_IntegrationClients` (sin abrir la base de la cooperativa), verifica la huella
   en tiempo constante contra los secretos vivos. Limitador por cliente e IP (10 fallos/5 min → 429).
 - Límite de peticiones por cliente (`RateLimiter` particionado por `sub`).
 

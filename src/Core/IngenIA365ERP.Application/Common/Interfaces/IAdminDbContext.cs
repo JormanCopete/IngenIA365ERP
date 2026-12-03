@@ -69,6 +69,10 @@ public interface IAdminDbContext
     DbSet<PlatformConnectorVersion> PlatformConnectorVersions { get; }
     DbSet<TenantConnector> TenantConnectors { get; }
 
+    // --- Clientes de integración de entrada (feature 033) ---
+    DbSet<IntegrationClient> IntegrationClients { get; }
+    DbSet<IntegrationClientSecret> IntegrationClientSecrets { get; }
+
     /// <summary>Suelta lo seguido (feature 013): el registro que pierde la carrera por el contador lo reintenta desde cero.</summary>
     void DescartarCambios();
 

@@ -50,8 +50,8 @@ registro de lo recibido, ni manera de que el integrador sepa si su pago ya se fa
 
 ### Puerta y autenticación
 
-- **FR-001** Módulo `IntegracionesEntrada` habilitable por el maestro por cooperativa (`ADM_TenantModules`); apagado,
-  la API de integraciones responde 404 y no se ve el menú.
+- **FR-001** Módulo `INT` («Integraciones de entrada») habilitable por el maestro por cooperativa (`ADM_TenantModules`);
+  apagado, `/token` no emite (`invalid_client`), las demás rutas responden 403 `Module.NotEnabled` y no se ve el menú.
 - **FR-002** Cliente de integración por cooperativa: nombre, estado (activo/pausado), permisos (`pagos:registrar`,
   `transacciones:consultar`), IP permitidas (opcional), límite de peticiones por minuto, política de aviso, webhook.
   El `client_id` es público y único en la plataforma (índice en la base administrativa).
@@ -59,7 +59,7 @@ registro de lo recibido, ni manera de que el integrador sepa si su pago ya se fa
   token de 15 minutos firmado por el ERP, con la cooperativa, el cliente y los permisos. Credenciales inválidas: 401
   con `invalid_client` sin decir cuál falló. Intentos fallidos limitados por cliente e IP.
 - **FR-004** El secreto se genera en el ERP (32 bytes aleatorios), se muestra **una vez**, se guarda sólo su huella
-  (PBKDF2/SHA-256 con sal) y admite **dos vigentes** para rotar; el viejo se retira a mano o vence a los 30 días.
+  (SHA-256 con sal: con 256 bits de azar un hash lento no agrega) y admite **dos vigentes** para rotar; el viejo se retira a mano o vence a los 30 días.
 - **FR-005** Un token de integración sólo sirve en `/api/integraciones/v1`; el JWT de una persona y el del canal no
   sirven ahí. Cliente pausado o módulo apagado invalidan tokens ya emitidos en la siguiente petición.
 - **FR-006** La app de la 021 entra por su API de servicio (`/api/canal/v1`, ES256 ya existente) con el **mismo
@@ -74,7 +74,7 @@ registro de lo recibido, ni manera de que el integrador sepa si su pago ya se fa
   `notificarSistemaExterno` opcional y observación.
 - **FR-011** Se guarda **antes de responder**: transacción, cuerpo exacto con su SHA-256 y evento `Recibido`. Responde
   **202** con `transactionId`, estado y enlace de consulta. Cuerpo mayor a 64 KB: 413; JSON ilegible: 400 con el sobre
-  `Request.BodyInvalid`; campo obligatorio faltante: 422.
+  `Request.BodyInvalid`; campo obligatorio faltante: 400 `Validation.Invalid`.
 - **FR-012** Idempotencia por (cliente, `transactionId`): misma huella devuelve 200 con el estado actual; huella
   distinta, 409 `Integracion.TransaccionConOtroContenido`.
 - **FR-013** Lo recibido se procesa en segundo plano: una señal por la cola `erp.integracion.entrada` y un barrido que

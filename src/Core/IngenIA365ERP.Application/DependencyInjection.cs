@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -1166,6 +1166,9 @@ public static class DependencyInjection
         services.AddScoped<Inventory.Sales.FacturasDeServicios>();
         services.AddScoped<Transport.Billing.CalculoDeCargosDelPeriodo>();
         services.AddScoped<Transport.Billing.FacturadorDeVehiculo>();
+        // Feature 033: integraciones de entrada.
+        services.AddScoped<Integration.Inbound.AutenticacionDeClientes>();
+        services.AddScoped<Integration.Inbound.ProtectorDeSecretosDeWebhook>();
 
         // US7 (R15): la copia de los conectores habilitados en la base de cada cooperativa.
         services.AddScoped<Platform.Connectors.ReplicaDeConectores>();

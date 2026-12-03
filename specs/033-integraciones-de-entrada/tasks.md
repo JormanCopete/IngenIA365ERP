@@ -13,13 +13,13 @@ final** (I6). Un commit por entrega.
 
 ## I1 — Plataforma
 
-- [ ] T010 Entidades y configuraciones EF (§3.1), migraciones par aditivas `IntegracionesDeEntrada` (admin y cooperativa)
-- [ ] T011 Módulo `IntegracionesEntrada` en el catálogo de módulos; permisos `Integration.Inbound.*` sembrados por la API
-- [ ] T012 Secretos: generación, huella, verificación en tiempo constante, rotación (dos vivos), `sv`
-- [ ] T013 `/token`, esquema `IntegracionesBearer`, tercera rama del selector por ruta, IP, limitadores
-- [ ] T014 `RegisterInboundServicePaymentCommand` (forma, huella, idempotencia 200/409, evento `Recibido`, señal)
-- [ ] T015 Consultas `GET /transacciones/{id}` y lista
-- [ ] T016 Pruebas: secretos, token, idempotencia, separación de esquemas (arquitectura), registro sin secretos
+- [x] T010 Entidades y configuraciones EF (§3.1), migraciones par aditivas `IntegracionesDeEntrada` (admin y cooperativa)
+- [x] T011 Módulo `IntegracionesEntrada` en el catálogo de módulos; permisos `Integration.Inbound.*` sembrados por la API
+- [x] T012 Secretos: generación, huella, verificación en tiempo constante, rotación (dos vivos), `sv`
+- [x] T013 `/token`, esquema `IntegracionesBearer`, tercera rama del selector por ruta, IP, limitadores (JWT ES256 propio de 15 min; identidad del cliente en la base administrativa, `/token` no abre la cooperativa)
+- [x] T014 `RegisterInboundServicePaymentCommand` (forma, huella, idempotencia 200/409, evento `Recibido`, señal) — la señal a la cola queda para I2: la transacción nace `Recibido` con `NextAttemptAt` y el barrido de I2 la toma
+- [x] T015 Consultas `GET /transacciones/{id}` y lista
+- [x] T016 Pruebas: secretos, token, idempotencia, separación de esquemas (arquitectura), registro sin secretos
 
 ## I2 — Procesador
 
