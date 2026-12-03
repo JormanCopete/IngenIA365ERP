@@ -1,0 +1,55 @@
+# Tareas — 033 Integraciones de entrada
+
+Nada se empieza hasta el OK del dueño. Compilar con `-m:1`; unitarias en cada entrega; integración **una vez al
+final** (I6). Un commit por entrega.
+
+## I0 — Investigación
+
+- [ ] T001 R1 precio con impuestos incluidos en la venta por proceso (`PrecioDigitadoEnLaVenta`)
+- [ ] T002 R2 confirmar venta de contado con medio no efectivo y sin sesión de caja
+- [ ] T003 R3 actor «Proceso de integración» en venta, auditoría y cargo
+- [ ] T004 R4 emisión 023 a consumidor final y tope en UVT
+- [ ] T005 R5 corrida mensual no recobra un servicio ya vendido por integración en el período
+
+## I1 — Plataforma
+
+- [ ] T010 Entidades y configuraciones EF (§3.1), migraciones par aditivas `IntegracionesDeEntrada` (admin y cooperativa)
+- [ ] T011 Módulo `IntegracionesEntrada` en el catálogo de módulos; permisos `Integration.Inbound.*` sembrados por la API
+- [ ] T012 Secretos: generación, huella, verificación en tiempo constante, rotación (dos vivos), `sv`
+- [ ] T013 `/token`, esquema `IntegracionesBearer`, tercera rama del selector por ruta, IP, limitadores
+- [ ] T014 `RegisterInboundServicePaymentCommand` (forma, huella, idempotencia 200/409, evento `Recibido`, señal)
+- [ ] T015 Consultas `GET /transacciones/{id}` y lista
+- [ ] T016 Pruebas: secretos, token, idempotencia, separación de esquemas (arquitectura), registro sin secretos
+
+## I2 — Procesador
+
+- [ ] T020 Cola `erp.integracion.entrada` (quorum) + barrido + arrendamiento
+- [ ] T021 `ResolucionDeVehiculo` extraída del POS y usada por los dos
+- [ ] T022 Venta por Comercial con `ExternalReference INT:…`, cliente D-01, medio D-02
+- [ ] T023 `DecisionDeAvisoEntrante` (pura, tabla de verdad completa) y motivo `IntegracionSinAviso`
+- [ ] T024 Reintentos, tope por parámetro, `Detenido` → mensajes muertos, métricas
+- [ ] T025 Corregir y reprocesar (`EnRevision`, `Detenido`)
+- [ ] T026 Pruebas unitarias del procesador y de la decisión
+
+## I3 — Pantallas
+
+- [ ] T030 `/admin/integraciones-entrada` (clientes, secreto una vez, servicios, pago, aviso, webhook, IP, límite)
+- [ ] T031 `/admin/integraciones-entrada/transacciones` (tablero, línea de tiempo, corregir, reprocesar)
+- [ ] T032 Menú y `TodoEnlaceDelMenuTieneSuPagina`; `IndicadorDeCarga` en todas
+
+## I4 — Webhooks
+
+- [ ] T040 `DespachadorDeWebhooks` por `EjecutorHttpDeConector`, firma, reintentos, «Enviar prueba», reenvío
+- [ ] T041 Pruebas de firma (vector fijo) y de reintento
+
+## I5 — Canal 021
+
+- [ ] T050 `POST /api/canal/v1/service-payments` sobre el mismo comando; cliente `Canal` por cooperativa
+- [ ] T051 Satélite y PWA: pagar radio/app del vehículo propio con la pasarela; consulta de estado
+
+## I6 — Cierre
+
+- [ ] T060 Manual del integrador `docs/manual/integraciones-de-entrada.md` (token, pago, consulta, verificación de firma)
+- [ ] T061 `CLAUDE.md` (párrafo de la 033) y totales
+- [ ] T062 E2e: pago → factura → cargo → aviso según política; reenvío; revisión y reproceso; webhook firmado
+- [ ] T063 PR a develop
