@@ -75,7 +75,13 @@ public sealed record DevolucionDeEntregaRequest(string Reason);
 
 public sealed record CajaUnicaMedioDto(Guid PaymentMeansPublicId, string Code, decimal? Expected);
 
-public sealed record EsperadoDeSesionDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached);
+/// <summary>Lo esperado de la sesión. 2026-12-03: <see cref="CashHidden"/>, cierre ciego sólo del efectivo (van los demás medios, sin el efectivo ni el total).</summary>
+public sealed record EsperadoDeSesionDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached,
+    bool CashHidden = false)
+{
+    /// <summary>Si algún medio se cuenta sin ver lo esperado.</summary>
+    public bool AlgunoCiego => Hidden || CashHidden;
+}
 
 public sealed record MovimientoDeCajaDto(Guid PublicId, string Number, int Kind, decimal Amount, Guid? FromMeansPublicId, Guid? ToMeansPublicId,
     Guid? CounterpartSessionPublicId, Guid? VaultPublicId, string Reason, DateTime MovedAt);
