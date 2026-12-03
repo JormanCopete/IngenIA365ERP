@@ -3,13 +3,13 @@
 Nada se empieza hasta el OK del dueño. Compilar con `-m:1`; unitarias en cada entrega; integración **una vez al
 final** (I6). Un commit por entrega.
 
-## I0 — Investigación
+## I0 — Investigación (cerrada: `research.md`)
 
-- [ ] T001 R1 precio con impuestos incluidos en la venta por proceso (`PrecioDigitadoEnLaVenta`)
-- [ ] T002 R2 confirmar venta de contado con medio no efectivo y sin sesión de caja
-- [ ] T003 R3 actor «Proceso de integración» en venta, auditoría y cargo
-- [ ] T004 R4 emisión 023 a consumidor final y tope en UVT
-- [ ] T005 R5 corrida mensual no recobra un servicio ya vendido por integración en el período
+- [x] T001 R1 precio con impuestos incluidos en la venta por proceso (`PrecioDigitadoEnLaVenta`)
+- [x] T002 R2 confirmar venta de contado con medio no efectivo y sin sesión de caja
+- [x] T003 R3 actor «Proceso de integración» en venta, auditoría y cargo
+- [x] T004 R4 emisión 023 a consumidor final y tope en UVT
+- [x] T005 R5 corrida mensual no recobra un servicio ya vendido por integración en el período
 
 ## I1 — Plataforma
 

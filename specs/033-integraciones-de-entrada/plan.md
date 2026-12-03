@@ -50,7 +50,7 @@ Base de la cooperativa:
 
 - **`COR_InboundClients`**: `PublicId`, `ClientId`, `Name`, `Kind` (`Externo`|`Canal`), `Status`
   (`Activo`|`Pausado`), `Scopes` (máscara), `AllowedIps` (texto, CIDR separados), `RateLimitPerMinute`,
-  `NoticePolicy` (`Nunca`|`Siempre`|`SegunLaPeticion`), `PaymentMeansId`, `BridgeAccountId` (cuenta puente),
+  `NoticePolicy` (`Nunca`|`Siempre`|`SegunLaPeticion`), `PaymentMeansId` (medio sin arqueo; su cuenta es la puente, research R2),
   `WebhookUrl`, `WebhookSecretProtected` (DataProtection), `WebhookEvents` (máscara), auditoría y baja lógica.
 - **`COR_InboundClientSecrets`**: `ClientId` FK, `Hash`, `Salt`, `Prefix` (6 primeros, para reconocerlo), `CreatedAt`,
   `ExpiresAt` (nulo = vigente), `RevokedAt`. Máximo dos vivos.
