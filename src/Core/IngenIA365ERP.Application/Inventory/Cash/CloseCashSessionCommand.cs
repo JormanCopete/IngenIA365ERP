@@ -183,7 +183,7 @@ public sealed class CloseCashSessionCommandHandler(
         CashDocumentRefDto? retiro = null;
         if (request.ClosingWithdrawal is { } pedido)
         {
-            var hecho = await RetiroDeCierreAsync(sesion, resultado, pedido.Destination, punto.BranchId, usuario, ct);
+            var hecho = await RetiroDeCierreAsync(sesion, resultado, pedido.Destination, pedido.ToVault, punto.BranchId, usuario, ct);
             if (hecho.IsFailure) return Falla(hecho.Error);
             retiro = hecho.Value;
         }
@@ -206,7 +206,7 @@ public sealed class CloseCashSessionCommandHandler(
     }
 
     private async Task<Result<CashDocumentRefDto?>> RetiroDeCierreAsync(CashSession sesion, ResultadoDeArqueo resultado, CashMovementDestination destino,
-        int sucursal, int usuario, CancellationToken ct)
+        bool aLaBoveda, int sucursal, int usuario, CancellationToken ct)
     {
         var efectivo = await sesiones.EfectivoAsync(ct);
         if (efectivo is null) return Result.Failure<CashDocumentRefDto?>(ErroresDeCaja.CashMeansMissing());
@@ -219,7 +219,9 @@ public sealed class CloseCashSessionCommandHandler(
         if (tipo is null) return Result.Failure<CashDocumentRefDto?>(InventoryErrors.DocumentClassNotAvailable(DocumentClass.CashMovement));
         var clase = destino == CashMovementDestination.Deposit ? CashMovementKind.WithdrawalForDeposit : CashMovementKind.WithdrawalToSafe;
         var documento = await MovimientosDelSistema.CrearAsync(db, tipo, sesion, sucursal, usuario, reloj.HoyLocal, clase, efectivo.Id, destino, valor,
-            null, "Retiro de cierre de la sesión", ct);
+            null, aLaBoveda && destino == CashMovementDestination.Safe
+                ? ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda
+                : ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre, ct);
         var confirmada = await confirmacion.ConfirmarAsync(new PedidoDeConfirmacion(documento.PublicId, DocumentClassGroup.Cash), ct);
         return confirmada.IsFailure
             ? Result.Failure<CashDocumentRefDto?>(confirmada.Error)

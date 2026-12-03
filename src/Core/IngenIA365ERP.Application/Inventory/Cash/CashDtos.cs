@@ -26,7 +26,9 @@ public sealed record CashCountInput(
     string? Reason = null);
 
 /// <summary>El retiro de cierre (<c>closingWithdrawal: { destination: Safe | Deposit }</c>, §21.2). (nuevo)</summary>
-public sealed record ClosingWithdrawalInput(CashMovementDestination Destination);
+/// <remarks>2026-12-03: con <see cref="ToVault"/> (sólo a la caja fuerte), la caja principal de Recaudo que lo recibe lo lleva a la caja fuerte de la oficina
+/// (Caja.PuntoDeVentaEntregaALaCajaPrincipal).</remarks>
+public sealed record ClosingWithdrawalInput(CashMovementDestination Destination, bool ToVault = false);
 
 // ------------------------------------------------------------------------------------------------ sesiones --
 

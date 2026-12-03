@@ -112,14 +112,48 @@ entregado a la caja principal o a otra caja, lo recibido, lo llevado a la caja f
 **Ventas a crédito (no se cuentan)**, por medio: lo vendido a crédito no entra a la caja, queda por cobrar en Cartera.
 
 **Las cajas del punto de venta que no están en la caja única** entregan a la caja principal con `Caja.PuntoDeVentaEntregaALaCajaPrincipal`
-(`No` de fábrica; rige desde el día en que su vigencia queda en `Sí`). El cajero del punto de venta cierra como siempre, con «Va a la caja
-fuerte o a la caja principal», y el retiro le aparece a la caja principal en Mi caja como «La caja del punto de venta … retiró X: Recibir».
+(`No` de fábrica; rige desde el día en que su vigencia queda en `Sí`). El cajero del punto de venta cierra como siempre, con «Entregar a la
+caja principal» (o «Llevar a la caja fuerte»), y el retiro le aparece a la caja principal en Mi caja como «La caja del punto de venta … retiró X:
+Recibir».
 
 - La cajera principal lo cuenta y lo confirma, y entra a su caja por lo contado. Lo que no reciba un día le sigue apareciendo al siguiente.
 - La contabilidad lleva lo retirado del puente del punto de venta a la caja.
 - Si cuenta menos, la diferencia va a la cuenta por cobrar del cajero del punto de venta (con `Caja.FaltanteDelArqueoSencillo = Cajero`) o
   al gasto. Si cuenta más, va a sobrantes.
 - No se devuelve, porque la sesión del punto de venta ya cerró. Quien retiró no lo confirma.
+- **Desde el 2026-12-03**, la caja principal **no cierra** mientras tenga retiros del punto de venta por recibir (el mensaje dice cuántos y por
+  cuánto). Si el cajero eligió «Llevar a la caja fuerte», la cajera principal lo recibe contándolo y en el mismo paso pasa a la caja fuerte, con
+  las reglas de siempre de la caja fuerte (quién la usa, el custodio).
+
+## Al cerrar, a dónde va el efectivo (2026-12-03)
+
+Pedido del dueño: el cajero de Recaudo y el del punto de venta eligen, en el arqueo de cierre, a dónde va el efectivo que contaron. Su caja
+**cierra de una vez**; no espera a nadie.
+
+| En el arqueo de… | «Al cerrar, el efectivo» |
+|---|---|
+| Recaudo (Mi caja → Arquear y cerrar) | Queda en la caja · Entregar a la caja principal (sólo si la oficina trabaja con caja principal, está abierta hoy y la atiende otra persona) · Llevar a la caja fuerte o bóveda (si esta caja puede usarla). |
+| Punto de venta (Cerrar sesión) | Queda en la caja · Entregar a la caja principal · Llevar a la caja fuerte · Va a consignar. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte, como antes. |
+
+- **Sale todo el efectivo contado** (en el punto de venta, con fondo fijo, lo contado menos el fondo).
+- **Llevar a la caja fuerte** exige contar el efectivo por billetes y monedas (la caja fuerte lleva su saldo por denominación) y sigue
+  `Caja.QuienUsaLaBoveda` y `Caja.BovedaConCustodio`: quien no es custodio elige el custodio que lo recibe.
+- **La entrega a la caja principal** queda por recibir en su Mi caja («… cerró su caja y le entregó X: Recibir»). La cajera principal la
+  cuenta. Si cuenta distinto escribe el motivo, y como la caja que entregó ya cerró, la diferencia **no vuelve a su arqueo**: va a la cuenta por
+  cobrar de quien entregó (`Caja.FaltanteDelArqueoSencillo = Cajero`) o al gasto si contó menos, o a sobrantes si contó más.
+- **No se devuelve** la entrega del cierre, y la caja principal **no cierra** mientras la tenga por recibir. Si la caja principal quedó
+  olvidada, todavía puede recibirla.
+- **El cierre del día** no la cuenta dos veces: lo entregado al cerrar se descuenta de lo esperado y lo contado de la caja que lo entregó y
+  queda en la caja principal, que lo contó.
+- En los movimientos de efectivo de la caja se ve como «Entregado al cerrar a …» o «Llevado a la caja fuerte al cerrar».
+
+### Panel «Puntos de venta abiertos»
+
+En **Mi caja de la caja principal** (sólo ella) aparece, debajo de la caja, cada caja del punto de venta abierta en la oficina: quién la
+atiende, desde qué hora, cuántas ventas y por cuánto, lo vendido por medio (también tarjetas y transferencias, que **sólo se ven**: no se
+reciben), el efectivo que debería haber en esa caja, lo que ya retiró y lo que falta por recibir en la principal. Se actualiza solo cada
+minuto (sin mantener viva la sesión) y con «Actualizar». Es informativo: el efectivo llega a la principal sólo cuando el punto de venta lo
+retira o cierra, y se recibe contándolo. Ruta: `GET /api/receipts/sessions/{id}/points-of-sale`.
 
 ## El parámetro `Caja.ArqueoEstricto`
 
