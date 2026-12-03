@@ -63,7 +63,8 @@ public sealed record AnulacionDelReciboDto(string? Number, int Status, string Re
 public sealed record ProductoDelReciboDto(int Ordinal, int Target, Guid? ProductPublicId, int Status);
 
 public sealed record LineaDelDocumentoDeReciboDto(int Ordinal, string Description, string? Product, decimal Amount, string? ModuleVoucher, string? Choice,
-    bool NoticeAccepted, DateOnly? FinalityUntil, DesgloseDelPagoDto? Breakdown, decimal? AdvanceDiscount, string? Modality);
+    bool NoticeAccepted, DateOnly? FinalityUntil, DesgloseDelPagoDto? Breakdown, decimal? AdvanceDiscount, string? Modality,
+    decimal? ConceptDiscount = null, string? ConceptDiscountOption = null);
 
 public sealed record MedioDelDocumentoDeReciboDto(string Code, decimal Amount, string? Reference, string? Name, string? Last4);
 

@@ -41,6 +41,24 @@ public sealed partial class EmisionDeRecaudo
     }
 
     /// <summary>
+    /// Feature 032 (2026-12-03): las dos líneas del descuento de la opción de un concepto vario —débito al rol del descuento y crédito al concepto— o, con
+    /// <paramref name="reversa"/>, su espejo (la anulación del recibo).
+    /// </summary>
+    private async Task<IEnumerable<FactLineV1>> LineasDelDescuentoDeConceptoAsync(Receipt recibo, ReceiptApplication aplicacion, string? codigoDelConcepto,
+        Guid? pagador, Guid? beneficiario, string cruceDelDescuento, bool reversa, CancellationToken ct)
+    {
+        var dim = (recibo.CashBoxId is { } caja ? await DimensionesDeCajaAsync(caja, null, ct) : await DimensionesDeOficinaAsync(recibo.BranchId, ct))
+            with { MiscConceptCode = codigoDelConcepto };
+        var valor = aplicacion.ConceptDiscount!.Value;
+        return
+        [
+            Linea(RolesDeRecaudo.DescuentoDeConceptoVario, reversa ? RolesDeRecaudo.Credito : RolesDeRecaudo.Debito, valor, dim, pagador, cruceDelDescuento),
+            Linea(RolesDeRecaudo.ConceptoVario, reversa ? RolesDeRecaudo.Debito : RolesDeRecaudo.Credito, valor, dim, beneficiario,
+                aplicacion.CrossDocumentReference ?? recibo.Number),
+        ];
+    }
+
+    /// <summary>
     /// <c>ReciboEmitido</c>: por cada porción, débito al rol del medio y crédito al puente del módulo o al concepto vario. Modo por defecto <c>PorLotes</c>
     /// (lotes resumidos por día, punto y medio, D25) con alcance la sesión; sin contabilidad iniciada, <c>NotPosted</c>. Sin guardar.
     /// </summary>
@@ -103,6 +121,11 @@ public sealed partial class EmisionDeRecaudo
                 TargetNature = Naturaleza(aplicacion.Target, aplicacion.ProductPublicId is { } prod ? naturalezas.GetValueOrDefault(prod) : null),
             }));
         }
+        // Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción de un concepto vario (el SOAT) que asume el fondo: débito a su rol (con quien paga de
+        // tercero) y crédito al concepto (su tercero y su documento cruce), así el concepto recibe el valor completo.
+        foreach (var aplicacion in aplicaciones.Where(a => a.Target == ApplicationTarget.MiscConcept && a.ConceptDiscount is > 0m))
+            lineas.AddRange(await LineasDelDescuentoDeConceptoAsync(recibo, aplicacion, codigos.GetValueOrDefault(aplicacion.MiscConceptId!.Value),
+                publicos.GetValueOrDefault(recibo.PayerPersonId), publicos.GetValueOrDefault(aplicacion.BeneficiaryPersonId), recibo.Number, reversa: false, ct));
         var contenido = new ReciboEmitidoV1
         {
             ReceiptPublicId = recibo.PublicId,

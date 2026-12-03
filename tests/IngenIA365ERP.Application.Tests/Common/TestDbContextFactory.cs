@@ -615,6 +615,7 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.ReceiptDocumentType> ReceiptDocumentTypes => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.ReceiptDocumentType>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConcept> MiscConcepts => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConcept>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConceptThirdParty> MiscConceptThirdParties => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConceptThirdParty>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConceptDiscountOption> MiscConceptDiscountOptions => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConceptDiscountOption>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.ContingencyBook> ContingencyBooks => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.ContingencyBook>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.SupervisorDelegation> SupervisorDelegations => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.SupervisorDelegation>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Configuration.ChannelModalityRule> ChannelModalityRules => Set<IngenIA365ERP.Domain.Entities.Receipts.Configuration.ChannelModalityRule>();
