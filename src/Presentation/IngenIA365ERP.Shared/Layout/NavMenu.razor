@@ -11,7 +11,10 @@
         }
     </div>
 
-    <nav class="nav-items">
+    @* 2026-12-02 (pedido del dueño): clic derecho sobre el menú → «Expandir todo» / «Colapsar todo» (módulos y submenús). Sólo
+       con el menú abierto: plegado no muestra opciones y el navegador conserva su menú contextual. *@
+    <CascadingValue Value="_estadoDelMenu" IsFixed="true">
+    <nav class="nav-items" @oncontextmenu="AbrirMenuContextual" @oncontextmenu:preventDefault="SidebarOpen">
         <NavLink href="/" class="nav-item" Match="NavLinkMatch.All">
             <span class="e-icons e-home"></span>
             @if (SidebarOpen) { <span>Dashboard</span> }
@@ -85,58 +88,63 @@
                aparte); el Centro de Reportes solo enlaza aqui. Son de la entrega E2 (US5):
                hasta el 2026-09-19 el enlace apuntaba a una ruta sin pagina y mostraba
                "Pagina no encontrada", por eso se quito hasta tener las pantallas. *@
-            <span class="nav-subgroup-title">Consultas e informes</span>
-            <OpcionPermitida Ruta="/contabilidad/libro-auxiliar">
-                <NavLink href="/contabilidad/libro-auxiliar" class="nav-subitem">Libro auxiliar</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/contabilidad/informes">
-                <NavLink href="/contabilidad/informes" class="nav-subitem">Informes</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/contabilidad/estados-financieros">
-                <NavLink href="/contabilidad/estados-financieros" class="nav-subitem">Estados financieros</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/contabilidad/terceros">
-                <NavLink href="/contabilidad/terceros" class="nav-subitem">Estado de cuenta del tercero</NavLink>
-            </OpcionPermitida>
+            <NavMenuSubgroup Title="Consultas e informes">
+                <OpcionPermitida Ruta="/contabilidad/libro-auxiliar">
+                    <NavLink href="/contabilidad/libro-auxiliar" class="nav-subitem">Libro auxiliar</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/contabilidad/informes">
+                    <NavLink href="/contabilidad/informes" class="nav-subitem">Informes</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/contabilidad/estados-financieros">
+                    <NavLink href="/contabilidad/estados-financieros" class="nav-subitem">Estados financieros</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/contabilidad/terceros">
+                    <NavLink href="/contabilidad/terceros" class="nav-subitem">Estado de cuenta del tercero</NavLink>
+                </OpcionPermitida>
+            </NavMenuSubgroup>
             @* Feature 012, US7 (T540): el lado contable de la integración con Inventario (enmienda de la 009). El detalle de un
                lote (/contabilidad/inventario/lotes/{id}) se abre desde la lista, sin enlace propio. *@
-            <span class="nav-subgroup-title">Inventario</span>
-            <PermissionGate Required="Accounting.InventoryRules.View">
-                <NavLink href="/contabilidad/inventario/matriz" class="nav-subitem">Matriz contable</NavLink>
-                <NavLink href="/contabilidad/inventario/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
-                <NavLink href="/contabilidad/inventario/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Accounting.InventoryBatches.View">
-                <NavLink href="/contabilidad/inventario/lotes" class="nav-subitem">Lotes de contabilización</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Inventario">
+                <PermissionGate Required="Accounting.InventoryRules.View">
+                    <NavLink href="/contabilidad/inventario/matriz" class="nav-subitem">Matriz contable</NavLink>
+                    <NavLink href="/contabilidad/inventario/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
+                    <NavLink href="/contabilidad/inventario/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Accounting.InventoryBatches.View">
+                    <NavLink href="/contabilidad/inventario/lotes" class="nav-subitem">Lotes de contabilización</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* Feature 013, US7 (T0669): el lado contable de la integración con Cartera (enmienda E-01 de la 009) y los indicadores
                regulatorios que Cartera lee. El detalle de un lote (/contabilidad/cartera/lotes/{id}) se abre desde la lista. *@
-            <span class="nav-subgroup-title">Cartera</span>
-            <PermissionGate Required="Accounting.LendingRules.View">
-                <NavLink href="/contabilidad/cartera/matriz" class="nav-subitem">Matriz contable</NavLink>
-                <NavLink href="/contabilidad/cartera/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
-                <NavLink href="/contabilidad/cartera/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Accounting.LendingBatches.View">
-                <NavLink href="/contabilidad/cartera/lotes" class="nav-subitem">Lotes de contabilización</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Accounting.RegulatoryIndicators.View">
-                <NavLink href="/contabilidad/indicadores-regulatorios" class="nav-subitem">Indicadores regulatorios</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Cartera">
+                <PermissionGate Required="Accounting.LendingRules.View">
+                    <NavLink href="/contabilidad/cartera/matriz" class="nav-subitem">Matriz contable</NavLink>
+                    <NavLink href="/contabilidad/cartera/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
+                    <NavLink href="/contabilidad/cartera/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Accounting.LendingBatches.View">
+                    <NavLink href="/contabilidad/cartera/lotes" class="nav-subitem">Lotes de contabilización</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Accounting.RegulatoryIndicators.View">
+                    <NavLink href="/contabilidad/indicadores-regulatorios" class="nav-subitem">Indicadores regulatorios</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* Feature 015, US8 (T0266): las matrices contables de Recaudo y de Tesorería (enmienda E-04 de la 009). *@
-            <span class="nav-subgroup-title">Recaudo</span>
-            <PermissionGate Required="Accounting.ReceiptsMatrix.View">
-                <NavLink href="/contabilidad/recaudo/matriz" class="nav-subitem">Matriz contable</NavLink>
-                <NavLink href="/contabilidad/recaudo/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
-                <NavLink href="/contabilidad/recaudo/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
-                <NavLink href="/contabilidad/recaudo/lotes" class="nav-subitem">Lotes de contabilización</NavLink>
-            </PermissionGate>
-            <span class="nav-subgroup-title">Tesorería</span>
-            <PermissionGate Required="Accounting.TreasuryMatrix.View">
-                <NavLink href="/contabilidad/tesoreria/matriz" class="nav-subitem">Matriz contable</NavLink>
-                <NavLink href="/contabilidad/tesoreria/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
-                <NavLink href="/contabilidad/tesoreria/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Recaudo">
+                <PermissionGate Required="Accounting.ReceiptsMatrix.View">
+                    <NavLink href="/contabilidad/recaudo/matriz" class="nav-subitem">Matriz contable</NavLink>
+                    <NavLink href="/contabilidad/recaudo/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
+                    <NavLink href="/contabilidad/recaudo/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
+                    <NavLink href="/contabilidad/recaudo/lotes" class="nav-subitem">Lotes de contabilización</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Tesorería">
+                <PermissionGate Required="Accounting.TreasuryMatrix.View">
+                    <NavLink href="/contabilidad/tesoreria/matriz" class="nav-subitem">Matriz contable</NavLink>
+                    <NavLink href="/contabilidad/tesoreria/tipos-de-comprobante" class="nav-subitem">Tipos de comprobante</NavLink>
+                    <NavLink href="/contabilidad/tesoreria/completitud" class="nav-subitem">Completitud de la matriz</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
         </NavMenuGroup>
 
         @* Feature 014 (T008, R28): el grupo «Ahorros y aportes» de lo conservado de la cartera heredada se retiró con sus 16
@@ -146,75 +154,78 @@
         {
             <NavMenuGroup Icon="e-import" Title="Captaciones y aportes" Expanded="SidebarOpen">
                 @* US1 (T070): las líneas de captación y de aportes viven en el catálogo común de líneas, filtrado por su naturaleza. *@
-                <span class="nav-subgroup-title">Configuración</span>
-                <PermissionGate Required="Lending.DepositLines.View">
-                    <NavLink href="/cartera/lineas?naturaleza=captacion" class="nav-subitem" Match="NavLinkMatch.All">Líneas de captación</NavLink>
-                </PermissionGate>
-                <PermissionGate Required="Lending.ContributionLines.View">
-                    <NavLink href="/cartera/lineas?naturaleza=aportes" class="nav-subitem" Match="NavLinkMatch.All">Líneas de aportes</NavLink>
-                </PermissionGate>
+                <NavMenuSubgroup Title="Configuración">
+                    <PermissionGate Required="Lending.DepositLines.View">
+                        <NavLink href="/cartera/lineas?naturaleza=captacion" class="nav-subitem" Match="NavLinkMatch.All">Líneas de captación</NavLink>
+                    </PermissionGate>
+                    <PermissionGate Required="Lending.ContributionLines.View">
+                        <NavLink href="/cartera/lineas?naturaleza=aportes" class="nav-subitem" Match="NavLinkMatch.All">Líneas de aportes</NavLink>
+                    </PermissionGate>
+                </NavMenuSubgroup>
                 @* US2 (T079): las cuentas de ahorro y de aportes, su apertura y su ficha (/cartera/ahorros/{id}, que se abre desde la lista). *@
-                <span class="nav-subgroup-title">Cuentas</span>
-                <PermissionGate Required="Lending.Accounts.Read">
-                    <NavLink href="/cartera/ahorros" class="nav-subitem">Cuentas de ahorro y aportes</NavLink>
-                </PermissionGate>
-                @* US3 (T094): el resumen de aportes de un asociado, las devoluciones y las cesiones por aprobar; la ficha (/cartera/aportes/{persona})
-                   se abre desde allí. *@
-                <PermissionGate Required="Lending.Accounts.Read">
-                    <NavLink href="/cartera/aportes" class="nav-subitem">Aportes sociales</NavLink>
-                </PermissionGate>
-                @* 2026-12-01 (pedido del dueño): las corridas masivas de aportes —cambiar la cuota de muchas cuentas desde un mes y abrir cuentas en masa—. *@
-                <PermissionGate Required="Lending.Accounts.BulkInstallments">
-                    <NavLink href="/cartera/cuotas-de-aportes" class="nav-subitem">Cuotas masivas de aportes</NavLink>
-                </PermissionGate>
-                <PermissionGate Required="Lending.Accounts.BulkOpen">
-                    <NavLink href="/cartera/apertura-de-aportes" class="nav-subitem">Apertura masiva de aportes</NavLink>
-                </PermissionGate>
-                @* US6 (T179): los CDAT —lista, calendario de vencimientos y tasas negociadas por decidir—; la constitución (/cartera/cdat/nuevo) y la ficha
-                   (/cartera/cdat/{id}) se abren desde allí. *@
-                <PermissionGate Required="Lending.Accounts.Read">
-                    <NavLink href="/cartera/cdat" class="nav-subitem">CDAT</NavLink>
-                </PermissionGate>
-                @* US11 (T192): los embargos —registrar el oficio, lo retenido con el límite inembargable, responder al juzgado, consignar y levantar—. *@
-                <PermissionGate Required="Lending.Accounts.Read">
-                    <NavLink href="/cartera/embargos" class="nav-subitem">Embargos</NavLink>
-                </PermissionGate>
-                @* US10 (T106): el retiro del asociado —radicar, decidir con acta, liquidar con el cruce y devolver—; la ficha
-                   (/cartera/retiros-asociado/{id}) se abre desde la lista. *@
-                <PermissionGate Required="Lending.MembershipWithdrawals.File" AnyOf="@(new[] { "Lending.MembershipWithdrawals.Approve", "Lending.MembershipWithdrawals.Settle" })">
-                    <NavLink href="/cartera/retiros-asociado" class="nav-subitem">Retiros de asociado</NavLink>
-                </PermissionGate>
-                @* US12 (T205): la asamblea —revalorización de aportes, distribución de excedentes y amortización—, simulada y aplicada con el acta. *@
-                <PermissionGate Required="Lending.Assembly.Register" AnyOf="@(new[] { "Lending.Assembly.Approve" })">
-                    <NavLink href="/cartera/asamblea" class="nav-subitem">Asamblea</NavLink>
-                </PermissionGate>
-                @* US14 (T212): el fallecimiento del titular con la entrega a sus beneficiarios, y los saldos no reclamados. *@
-                <PermissionGate Required="Lending.DeceasedCases.Register" AnyOf="@(new[] { "Lending.DeceasedCases.Approve" })">
-                    <NavLink href="/cartera/fallecimientos" class="nav-subitem">Fallecimientos</NavLink>
-                </PermissionGate>
-                <PermissionGate Required="Lending.Accounts.Read">
-                    <NavLink href="/cartera/no-reclamados" class="nav-subitem">No reclamados</NavLink>
-                </PermissionGate>
-                @* US15 (T217): el fondo de liquidez, el riesgo de liquidez y lo constituido. *@
-                <PermissionGate Required="Lending.LiquidityFund.View">
-                    <NavLink href="/cartera/fondo-de-liquidez" class="nav-subitem">Fondo de liquidez</NavLink>
-                </PermissionGate>
-                @* US17 (T222): los formatos del SICSES de captaciones y de la exógena —validar, generar, descargar y marcar cargado—. *@
-                <PermissionGate Required="Lending.RegulatoryFiles.Read">
-                    <NavLink href="/cartera/captaciones/reportes-regulatorios" class="nav-subitem">Reportes regulatorios</NavLink>
-                </PermissionGate>
-                @* Decisión del dueño del 2026-10-18 (D53): los niveles de aprobación de los movimientos que superan la atribución, por cooperativa. *@
-                <PermissionGate Required="Lending.Attributions.View">
-                    <NavLink href="/cartera/captaciones/aprobaciones" class="nav-subitem">Aprobación de movimientos</NavLink>
-                </PermissionGate>
+                <NavMenuSubgroup Title="Cuentas">
+                    <PermissionGate Required="Lending.Accounts.Read">
+                        <NavLink href="/cartera/ahorros" class="nav-subitem">Cuentas de ahorro y aportes</NavLink>
+                    </PermissionGate>
+                    @* US3 (T094): el resumen de aportes de un asociado, las devoluciones y las cesiones por aprobar; la ficha (/cartera/aportes/{persona})
+                       se abre desde allí. *@
+                    <PermissionGate Required="Lending.Accounts.Read">
+                        <NavLink href="/cartera/aportes" class="nav-subitem">Aportes sociales</NavLink>
+                    </PermissionGate>
+                    @* 2026-12-01 (pedido del dueño): las corridas masivas de aportes —cambiar la cuota de muchas cuentas desde un mes y abrir cuentas en masa—. *@
+                    <PermissionGate Required="Lending.Accounts.BulkInstallments">
+                        <NavLink href="/cartera/cuotas-de-aportes" class="nav-subitem">Cuotas masivas de aportes</NavLink>
+                    </PermissionGate>
+                    <PermissionGate Required="Lending.Accounts.BulkOpen">
+                        <NavLink href="/cartera/apertura-de-aportes" class="nav-subitem">Apertura masiva de aportes</NavLink>
+                    </PermissionGate>
+                    @* US6 (T179): los CDAT —lista, calendario de vencimientos y tasas negociadas por decidir—; la constitución (/cartera/cdat/nuevo) y la ficha
+                       (/cartera/cdat/{id}) se abren desde allí. *@
+                    <PermissionGate Required="Lending.Accounts.Read">
+                        <NavLink href="/cartera/cdat" class="nav-subitem">CDAT</NavLink>
+                    </PermissionGate>
+                    @* US11 (T192): los embargos —registrar el oficio, lo retenido con el límite inembargable, responder al juzgado, consignar y levantar—. *@
+                    <PermissionGate Required="Lending.Accounts.Read">
+                        <NavLink href="/cartera/embargos" class="nav-subitem">Embargos</NavLink>
+                    </PermissionGate>
+                    @* US10 (T106): el retiro del asociado —radicar, decidir con acta, liquidar con el cruce y devolver—; la ficha
+                       (/cartera/retiros-asociado/{id}) se abre desde la lista. *@
+                    <PermissionGate Required="Lending.MembershipWithdrawals.File" AnyOf="@(new[] { "Lending.MembershipWithdrawals.Approve", "Lending.MembershipWithdrawals.Settle" })">
+                        <NavLink href="/cartera/retiros-asociado" class="nav-subitem">Retiros de asociado</NavLink>
+                    </PermissionGate>
+                    @* US12 (T205): la asamblea —revalorización de aportes, distribución de excedentes y amortización—, simulada y aplicada con el acta. *@
+                    <PermissionGate Required="Lending.Assembly.Register" AnyOf="@(new[] { "Lending.Assembly.Approve" })">
+                        <NavLink href="/cartera/asamblea" class="nav-subitem">Asamblea</NavLink>
+                    </PermissionGate>
+                    @* US14 (T212): el fallecimiento del titular con la entrega a sus beneficiarios, y los saldos no reclamados. *@
+                    <PermissionGate Required="Lending.DeceasedCases.Register" AnyOf="@(new[] { "Lending.DeceasedCases.Approve" })">
+                        <NavLink href="/cartera/fallecimientos" class="nav-subitem">Fallecimientos</NavLink>
+                    </PermissionGate>
+                    <PermissionGate Required="Lending.Accounts.Read">
+                        <NavLink href="/cartera/no-reclamados" class="nav-subitem">No reclamados</NavLink>
+                    </PermissionGate>
+                    @* US15 (T217): el fondo de liquidez, el riesgo de liquidez y lo constituido. *@
+                    <PermissionGate Required="Lending.LiquidityFund.View">
+                        <NavLink href="/cartera/fondo-de-liquidez" class="nav-subitem">Fondo de liquidez</NavLink>
+                    </PermissionGate>
+                    @* US17 (T222): los formatos del SICSES de captaciones y de la exógena —validar, generar, descargar y marcar cargado—. *@
+                    <PermissionGate Required="Lending.RegulatoryFiles.Read">
+                        <NavLink href="/cartera/captaciones/reportes-regulatorios" class="nav-subitem">Reportes regulatorios</NavLink>
+                    </PermissionGate>
+                    @* Decisión del dueño del 2026-10-18 (D53): los niveles de aprobación de los movimientos que superan la atribución, por cooperativa. *@
+                    <PermissionGate Required="Lending.Attributions.View">
+                        <NavLink href="/cartera/captaciones/aprobaciones" class="nav-subitem">Aprobación de movimientos</NavLink>
+                    </PermissionGate>
+                </NavMenuSubgroup>
                 @* US9 (T159): los saldos iniciales al corte y la activación de aportes y de captaciones, cada una aparte. *@
-                <span class="nav-subgroup-title">Puesta en marcha</span>
-                <PermissionGate Required="Lending.Deposits.Migration">
-                    <NavLink href="/cartera/captaciones/migracion" class="nav-subitem">Saldos iniciales</NavLink>
-                </PermissionGate>
-                <PermissionGate Required="Lending.Deposits.Activate">
-                    <NavLink href="/cartera/captaciones/activacion" class="nav-subitem">Activación</NavLink>
-                </PermissionGate>
+                <NavMenuSubgroup Title="Puesta en marcha">
+                    <PermissionGate Required="Lending.Deposits.Migration">
+                        <NavLink href="/cartera/captaciones/migracion" class="nav-subitem">Saldos iniciales</NavLink>
+                    </PermissionGate>
+                    <PermissionGate Required="Lending.Deposits.Activate">
+                        <NavLink href="/cartera/captaciones/activacion" class="nav-subitem">Activación</NavLink>
+                    </PermissionGate>
+                </NavMenuSubgroup>
             </NavMenuGroup>
         }
 
@@ -233,173 +244,182 @@
             </PermissionGate>
             @* US2 (T0414): la originación —simular, solicitudes, «Mis pendientes» y cupos—. La solicitud nueva y el detalle se abren desde
                Solicitudes, sin enlace propio. *@
-            <span class="nav-subgroup-title">Originación</span>
-            <PermissionGate Required="Lending.Simulations.Run">
-                <NavLink href="/cartera/simulador" class="nav-subitem">Simulador</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Applications.Read">
-                <NavLink href="/cartera/solicitudes" class="nav-subitem">Solicitudes</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Applications.Read">
-                <NavLink href="/cartera/aprobaciones" class="nav-subitem">Mis pendientes</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.CreditLimits.Read">
-                <NavLink href="/cartera/cupos" class="nav-subitem">Cupos</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Originación">
+                <PermissionGate Required="Lending.Simulations.Run">
+                    <NavLink href="/cartera/simulador" class="nav-subitem">Simulador</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Applications.Read">
+                    <NavLink href="/cartera/solicitudes" class="nav-subitem">Solicitudes</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Applications.Read">
+                    <NavLink href="/cartera/aprobaciones" class="nav-subitem">Mis pendientes</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.CreditLimits.Read">
+                    <NavLink href="/cartera/cupos" class="nav-subitem">Cupos</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* US3 (T0462): el desembolso con sus órdenes de giro y archivos; las garantías y el pagaré viven en el expediente de la solicitud.
                Los dobles de prueba sólo se dibujan si el servidor los publica (fuera de producción). *@
-            <span class="nav-subgroup-title">Desembolso</span>
-            <PermissionGate Required="Lending.Disbursements.Execute">
-                <NavLink href="/cartera/desembolsos" class="nav-subitem">Desembolsos</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Desembolso">
+                <PermissionGate Required="Lending.Disbursements.Execute">
+                    <NavLink href="/cartera/desembolsos" class="nav-subitem">Desembolsos</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* US4 (T0510): los créditos con su liquidación a cualquier fecha, estado de cuenta, plan, operaciones y libro. Las corridas del
                proceso diario se ven en el detalle de la bandeja de mensajes (DT §2.16 no fija pantalla de corridas). *@
-            <span class="nav-subgroup-title">Créditos</span>
-            <PermissionGate Required="Lending.Loans.Read">
-                <NavLink href="/cartera/creditos" class="nav-subitem">Créditos</NavLink>
-            </PermissionGate>
-            @* 2026-11-13 (pedido del dueño): el estado de cuenta de una persona: créditos, aportes y ahorros en resumen, con su detalle. *@
-            <PermissionGate Required="Lending.Loans.Read">
-                <NavLink href="/cartera/estado-de-cuenta" class="nav-subitem">Estado de cuenta</NavLink>
-            </PermissionGate>
-            @* US13 (T0793; en Créditos desde el 2026-11-24, pedido del dueño): los documentos al deudor (plan de pagos, paz y salvo, certificado de saldo) y la verificación de su código. *@
-            <PermissionGate Required="Lending.Documents.Read">
-                <NavLink href="/cartera/documentos" class="nav-subitem">Documentos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Documents.Verify">
-                <NavLink href="/cartera/verificar" class="nav-subitem">Verificar documento</NavLink>
-            </PermissionGate>
-            @* K3, US11 (T0893): las novedades (prórroga, fecha, tasa, novación, refinanciación) y las condonaciones. Los eventos del deudor, la
-               insolvencia y las reclamaciones al seguro viven en el detalle del crédito. *@
-            <PermissionGate Required="Lending.Novelties.Read">
-                <NavLink href="/cartera/novedades" class="nav-subitem">Novedades</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Loans.Read">
-                <NavLink href="/cartera/condonaciones" class="nav-subitem">Condonaciones</NavLink>
-            </PermissionGate>
-            @* K3, US14 (T0918): los lotes de castigo y la evaluación de cartera; los decide el consejo (y el comité de riesgos) en Actas. *@
-            <PermissionGate Required="Lending.Loans.Read">
-                <NavLink href="/cartera/castigos" class="nav-subitem">Castigos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Ratings.Read">
-                <NavLink href="/cartera/evaluaciones" class="nav-subitem">Evaluación de cartera</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Créditos">
+                <PermissionGate Required="Lending.Loans.Read">
+                    <NavLink href="/cartera/creditos" class="nav-subitem">Créditos</NavLink>
+                </PermissionGate>
+                @* 2026-11-13 (pedido del dueño): el estado de cuenta de una persona: créditos, aportes y ahorros en resumen, con su detalle. *@
+                <PermissionGate Required="Lending.Loans.Read">
+                    <NavLink href="/cartera/estado-de-cuenta" class="nav-subitem">Estado de cuenta</NavLink>
+                </PermissionGate>
+                @* US13 (T0793; en Créditos desde el 2026-11-24, pedido del dueño): los documentos al deudor (plan de pagos, paz y salvo, certificado de saldo) y la verificación de su código. *@
+                <PermissionGate Required="Lending.Documents.Read">
+                    <NavLink href="/cartera/documentos" class="nav-subitem">Documentos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Documents.Verify">
+                    <NavLink href="/cartera/verificar" class="nav-subitem">Verificar documento</NavLink>
+                </PermissionGate>
+                @* K3, US11 (T0893): las novedades (prórroga, fecha, tasa, novación, refinanciación) y las condonaciones. Los eventos del deudor, la
+                   insolvencia y las reclamaciones al seguro viven en el detalle del crédito. *@
+                <PermissionGate Required="Lending.Novelties.Read">
+                    <NavLink href="/cartera/novedades" class="nav-subitem">Novedades</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Loans.Read">
+                    <NavLink href="/cartera/condonaciones" class="nav-subitem">Condonaciones</NavLink>
+                </PermissionGate>
+                @* K3, US14 (T0918): los lotes de castigo y la evaluación de cartera; los decide el consejo (y el comité de riesgos) en Actas. *@
+                <PermissionGate Required="Lending.Loans.Read">
+                    <NavLink href="/cartera/castigos" class="nav-subitem">Castigos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Ratings.Read">
+                    <NavLink href="/cartera/evaluaciones" class="nav-subitem">Evaluación de cartera</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* K4, US12 (T0959): la cobranza —etapas y reparto, cartera por gestor, agenda del día, acuerdos de pago, campañas, avisos previos y
                reclamos sobre el reporte, y el cobro jurídico—. *@
-            <span class="nav-subgroup-title">Cobranza</span>
-            <PermissionGate Required="Lending.Collections.Read">
-                <NavLink href="/cartera/etapas-de-cobranza" class="nav-subitem">Etapas de cobranza</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Collections.Read">
-                <NavLink href="/cartera/cobranza" class="nav-subitem">Cobranza</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Collections.Read">
-                <NavLink href="/cartera/agenda" class="nav-subitem">Agenda</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Collections.Read">
-                <NavLink href="/cartera/acuerdos-de-pago" class="nav-subitem">Acuerdos de pago</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Campaigns.Manage">
-                <NavLink href="/cartera/campanas" class="nav-subitem">Campañas</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.PriorNotices.Read">
-                <NavLink href="/cartera/avisos-previos" class="nav-subitem">Avisos previos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Collections.Read">
-                <NavLink href="/cartera/juridico" class="nav-subitem">Cobro jurídico</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Cobranza">
+                <PermissionGate Required="Lending.Collections.Read">
+                    <NavLink href="/cartera/etapas-de-cobranza" class="nav-subitem">Etapas de cobranza</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Collections.Read">
+                    <NavLink href="/cartera/cobranza" class="nav-subitem">Cobranza</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Collections.Read">
+                    <NavLink href="/cartera/agenda" class="nav-subitem">Agenda</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Collections.Read">
+                    <NavLink href="/cartera/acuerdos-de-pago" class="nav-subitem">Acuerdos de pago</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Campaigns.Manage">
+                    <NavLink href="/cartera/campanas" class="nav-subitem">Campañas</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.PriorNotices.Read">
+                    <NavLink href="/cartera/avisos-previos" class="nav-subitem">Avisos previos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Collections.Read">
+                    <NavLink href="/cartera/juridico" class="nav-subitem">Cobro jurídico</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* 2026-11-24 (pedido del dueño): lo que no es cobranza —mensajes, contabilidad, cierres, informes y reportes regulatorios— va aparte. *@
-            <span class="nav-subgroup-title">Procesos e informes</span>
-            @* US6 (T0602): lo que llega a Cartera (ventas a crédito, ajustes, resultados del giro) y las corridas del proceso. *@
-            <PermissionGate Required="Lending.Messages.Read">
-                <NavLink href="/cartera/bandeja-de-mensajes" class="nav-subitem">Bandeja de mensajes</NavLink>
-            </PermissionGate>
-            @* US7 (T0669): Cartera frente a Contabilidad —la conciliación y los hechos contables con sus partes—. *@
-            <PermissionGate Required="Lending.Reconciliation.View" AnyOf="@(new[] { "Lending.Messages.Read" })">
-                <NavLink href="/cartera/conciliacion-contable" class="nav-subitem">Conciliación contable</NavLink>
-            </PermissionGate>
-            @* Feature 024, fase 3 (2026-11-16): el proceso de causación —contabilizar a mano lo causado de los conceptos en modo manual, con borrador y
-               puesta en firme de cuatro ojos—. *@
-            <PermissionGate Required="Lending.AccrualProcesses.Read">
-                <NavLink href="/cartera/causacion" class="nav-subitem">Proceso de causación</NavLink>
-            </PermissionGate>
-            @* Feature 026 (2026-11-25): los cargos masivos —una obligación de una línea marcada por cada asociado activo, sin solicitud ni giro, en un
-               solo comprobante CO—. *@
-            <PermissionGate Required="Lending.BulkCharges.Read">
-                <NavLink href="/cartera/cargos-masivos" class="nav-subitem">Cargos masivos</NavLink>
-            </PermissionGate>
-            @* 2026-12-01 (pedido del dueño): anular créditos de la carga inicial sin movimientos (un saldo inicial cargado por error). *@
-            <PermissionGate Required="Lending.Loans.VoidMigrated">
-                <NavLink href="/cartera/anular-carga" class="nav-subitem">Anular créditos de la carga</NavLink>
-            </PermissionGate>
-            @* US9 (T0715): los cierres del mes —calificación, deterioro, reapertura— y la calificación informativa. *@
-            <PermissionGate Required="Lending.Ratings.Read">
-                <NavLink href="/cartera/cierres" class="nav-subitem">Cierres del mes</NavLink>
-            </PermissionGate>
-            @* US15 (T0800): el centro de informes de Cartera (edades, colocación, recaudo, movimientos, usura, mensajes y migración en K1). *@
-            <PermissionGate Required="Lending.Reports.View">
-                <NavLink href="/cartera/informes" class="nav-subitem">Informes de cartera</NavLink>
-            </PermissionGate>
-            @* K5, US15 (T0985): el tablero de Cartera —saldo, colocación, calidad, deterioro, recaudo, cosechas, promesas, mensajes y alertas—
-               del alcance de quien lo abre. *@
-            <PermissionGate Required="Lending.Dashboard.View">
-                <NavLink href="/cartera/tablero" class="nav-subitem">Tablero de cartera</NavLink>
-            </PermissionGate>
-            @* K5, US16 (T1009): el formato de cartera del SICSES y los archivos para las centrales de riesgo —validar, generar, descargar y marcar
-               cargado—; traen deudores, así que se abren con RegulatoryFiles.Read, nunca con un View. *@
-            <PermissionGate Required="Lending.RegulatoryFiles.Read">
-                <NavLink href="/cartera/sicses" class="nav-subitem">Formato SICSES</NavLink>
-                <NavLink href="/cartera/centrales" class="nav-subitem">Centrales de riesgo</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Procesos e informes">
+                @* US6 (T0602): lo que llega a Cartera (ventas a crédito, ajustes, resultados del giro) y las corridas del proceso. *@
+                <PermissionGate Required="Lending.Messages.Read">
+                    <NavLink href="/cartera/bandeja-de-mensajes" class="nav-subitem">Bandeja de mensajes</NavLink>
+                </PermissionGate>
+                @* US7 (T0669): Cartera frente a Contabilidad —la conciliación y los hechos contables con sus partes—. *@
+                <PermissionGate Required="Lending.Reconciliation.View" AnyOf="@(new[] { "Lending.Messages.Read" })">
+                    <NavLink href="/cartera/conciliacion-contable" class="nav-subitem">Conciliación contable</NavLink>
+                </PermissionGate>
+                @* Feature 024, fase 3 (2026-11-16): el proceso de causación —contabilizar a mano lo causado de los conceptos en modo manual, con borrador y
+                   puesta en firme de cuatro ojos—. *@
+                <PermissionGate Required="Lending.AccrualProcesses.Read">
+                    <NavLink href="/cartera/causacion" class="nav-subitem">Proceso de causación</NavLink>
+                </PermissionGate>
+                @* Feature 026 (2026-11-25): los cargos masivos —una obligación de una línea marcada por cada asociado activo, sin solicitud ni giro, en un
+                   solo comprobante CO—. *@
+                <PermissionGate Required="Lending.BulkCharges.Read">
+                    <NavLink href="/cartera/cargos-masivos" class="nav-subitem">Cargos masivos</NavLink>
+                </PermissionGate>
+                @* 2026-12-01 (pedido del dueño): anular créditos de la carga inicial sin movimientos (un saldo inicial cargado por error). *@
+                <PermissionGate Required="Lending.Loans.VoidMigrated">
+                    <NavLink href="/cartera/anular-carga" class="nav-subitem">Anular créditos de la carga</NavLink>
+                </PermissionGate>
+                @* US9 (T0715): los cierres del mes —calificación, deterioro, reapertura— y la calificación informativa. *@
+                <PermissionGate Required="Lending.Ratings.Read">
+                    <NavLink href="/cartera/cierres" class="nav-subitem">Cierres del mes</NavLink>
+                </PermissionGate>
+                @* US15 (T0800): el centro de informes de Cartera (edades, colocación, recaudo, movimientos, usura, mensajes y migración en K1). *@
+                <PermissionGate Required="Lending.Reports.View">
+                    <NavLink href="/cartera/informes" class="nav-subitem">Informes de cartera</NavLink>
+                </PermissionGate>
+                @* K5, US15 (T0985): el tablero de Cartera —saldo, colocación, calidad, deterioro, recaudo, cosechas, promesas, mensajes y alertas—
+                   del alcance de quien lo abre. *@
+                <PermissionGate Required="Lending.Dashboard.View">
+                    <NavLink href="/cartera/tablero" class="nav-subitem">Tablero de cartera</NavLink>
+                </PermissionGate>
+                @* K5, US16 (T1009): el formato de cartera del SICSES y los archivos para las centrales de riesgo —validar, generar, descargar y marcar
+                   cargado—; traen deudores, así que se abren con RegulatoryFiles.Read, nunca con un View. *@
+                <PermissionGate Required="Lending.RegulatoryFiles.Read">
+                    <NavLink href="/cartera/sicses" class="nav-subitem">Formato SICSES</NavLink>
+                    <NavLink href="/cartera/centrales" class="nav-subitem">Centrales de riesgo</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* K2, US10 (T0853): la libranza —pagadurías con su convenio, archivos de descuento por período y las cuotas no aplicadas—. El detalle de
                una pagaduría y el de un archivo se abren desde sus listas. *@
-            <span class="nav-subgroup-title">Libranza</span>
-            <PermissionGate Required="Lending.PayrollAgreements.View">
-                <NavLink href="/cartera/pagadurias" class="nav-subitem">Pagadurías</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.PayrollDeductionFiles.Read">
-                <NavLink href="/cartera/archivos-de-descuento" class="nav-subitem">Archivos de descuento</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.PayrollDeductionFiles.Read">
-                <NavLink href="/cartera/no-aplicados" class="nav-subitem">No aplicados</NavLink>
-            </PermissionGate>
-            <span class="nav-subgroup-title">Gobierno</span>
-            <PermissionGate Required="Lending.Sessions.Read">
-                <NavLink href="/cartera/actas" class="nav-subitem">Actas y órganos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Attributions.View">
-                <NavLink href="/cartera/atribuciones" class="nav-subitem">Atribuciones</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.RelatedParties.Read">
-                <NavLink href="/cartera/vinculados" class="nav-subitem">Personas vinculadas</NavLink>
-            </PermissionGate>
-            <span class="nav-subgroup-title">Configuración</span>
-            <PermissionGate Required="Lending.CreditLines.View">
-                <NavLink href="/cartera/lineas" class="nav-subitem">Líneas de crédito</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Parameters.View">
-                <NavLink href="/cartera/parametros" class="nav-subitem">Parámetros</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.MessageTemplates.View">
-                <NavLink href="/cartera/plantillas-de-mensaje" class="nav-subitem">Plantillas de mensaje</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Templates.View">
-                <NavLink href="/cartera/plantillas" class="nav-subitem">Plantillas de carga</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.SignatureTemplates.Manage">
-                <NavLink href="/cartera/documentos-para-firma" class="nav-subitem">Documentos para firma</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Scopes.Manage">
-                <NavLink href="/cartera/alcances" class="nav-subitem">Alcance de usuarios</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Libranza">
+                <PermissionGate Required="Lending.PayrollAgreements.View">
+                    <NavLink href="/cartera/pagadurias" class="nav-subitem">Pagadurías</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.PayrollDeductionFiles.Read">
+                    <NavLink href="/cartera/archivos-de-descuento" class="nav-subitem">Archivos de descuento</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.PayrollDeductionFiles.Read">
+                    <NavLink href="/cartera/no-aplicados" class="nav-subitem">No aplicados</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Gobierno">
+                <PermissionGate Required="Lending.Sessions.Read">
+                    <NavLink href="/cartera/actas" class="nav-subitem">Actas y órganos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Attributions.View">
+                    <NavLink href="/cartera/atribuciones" class="nav-subitem">Atribuciones</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.RelatedParties.Read">
+                    <NavLink href="/cartera/vinculados" class="nav-subitem">Personas vinculadas</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Configuración">
+                <PermissionGate Required="Lending.CreditLines.View">
+                    <NavLink href="/cartera/lineas" class="nav-subitem">Líneas de crédito</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Parameters.View">
+                    <NavLink href="/cartera/parametros" class="nav-subitem">Parámetros</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.MessageTemplates.View">
+                    <NavLink href="/cartera/plantillas-de-mensaje" class="nav-subitem">Plantillas de mensaje</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Templates.View">
+                    <NavLink href="/cartera/plantillas" class="nav-subitem">Plantillas de carga</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.SignatureTemplates.Manage">
+                    <NavLink href="/cartera/documentos-para-firma" class="nav-subitem">Documentos para firma</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Scopes.Manage">
+                    <NavLink href="/cartera/alcances" class="nav-subitem">Alcance de usuarios</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* US8 (T0761): la puesta en marcha —la carga por partes con su cuadre y la activación con el acta—. *@
-            <span class="nav-subgroup-title">Puesta en marcha</span>
-            <PermissionGate Required="Lending.Migration.Load">
-                <NavLink href="/cartera/migracion" class="nav-subitem">Migración</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Lending.Activation.Execute">
-                <NavLink href="/cartera/activacion" class="nav-subitem">Activación</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Puesta en marcha">
+                <PermissionGate Required="Lending.Migration.Load">
+                    <NavLink href="/cartera/migracion" class="nav-subitem">Migración</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Lending.Activation.Execute">
+                    <NavLink href="/cartera/activacion" class="nav-subitem">Activación</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
         </NavMenuGroup>
 
         @* Feature 012 (T239, decisiones-transversales §2.11): cada enlace del comercio con el permiso de consulta de su página. *@
@@ -619,42 +639,45 @@
             <PermissionGate Required="Payroll.Entities.View">
                 <NavLink href="/nomina/parametros-retencion" class="nav-subitem">Retencion Fuente</NavLink>
             </PermissionGate>
-            <span class="nav-subgroup-title">Liquidaciones</span>
-            <OpcionPermitida Ruta="/nomina/prima">
-                <NavLink href="/nomina/prima" class="nav-subitem">Prima de servicios</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/cesantias-anuales">
-                <NavLink href="/nomina/cesantias-anuales" class="nav-subitem">Cesantias e intereses</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/vacaciones">
-                <NavLink href="/nomina/vacaciones" class="nav-subitem">Vacaciones</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/liquidacion-definitiva">
-                <NavLink href="/nomina/liquidacion-definitiva" class="nav-subitem">Liquidacion definitiva</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/dispersion">
-                <NavLink href="/nomina/dispersion" class="nav-subitem">Dispersion bancaria</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/pila">
-                <NavLink href="/nomina/pila" class="nav-subitem">Planilla PILA</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/retencion-procedimiento-2">
-                <NavLink href="/nomina/retencion-procedimiento-2" class="nav-subitem">Retencion procedimiento 2</NavLink>
-            </OpcionPermitida>
-            <span class="nav-subgroup-title">Parametrizacion</span>
-            <OpcionPermitida Ruta="/nomina/politicas">
-                <NavLink href="/nomina/politicas" class="nav-subitem">Politicas de la empresa</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/festivos">
-                <NavLink href="/nomina/festivos" class="nav-subitem">Festivos</NavLink>
-            </OpcionPermitida>
-            <OpcionPermitida Ruta="/nomina/saldos-iniciales">
-                <NavLink href="/nomina/saldos-iniciales" class="nav-subitem">Saldos iniciales</NavLink>
-            </OpcionPermitida>
-            <span class="nav-subgroup-title">Reportes</span>
-            <PermissionGate Required="Payroll.Runs.View">
-                <NavLink href="/reportes/nomina" class="nav-subitem">Reportes de nomina</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Liquidaciones">
+                <OpcionPermitida Ruta="/nomina/prima">
+                    <NavLink href="/nomina/prima" class="nav-subitem">Prima de servicios</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/cesantias-anuales">
+                    <NavLink href="/nomina/cesantias-anuales" class="nav-subitem">Cesantias e intereses</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/vacaciones">
+                    <NavLink href="/nomina/vacaciones" class="nav-subitem">Vacaciones</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/liquidacion-definitiva">
+                    <NavLink href="/nomina/liquidacion-definitiva" class="nav-subitem">Liquidacion definitiva</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/dispersion">
+                    <NavLink href="/nomina/dispersion" class="nav-subitem">Dispersion bancaria</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/pila">
+                    <NavLink href="/nomina/pila" class="nav-subitem">Planilla PILA</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/retencion-procedimiento-2">
+                    <NavLink href="/nomina/retencion-procedimiento-2" class="nav-subitem">Retencion procedimiento 2</NavLink>
+                </OpcionPermitida>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Parametrizacion">
+                <OpcionPermitida Ruta="/nomina/politicas">
+                    <NavLink href="/nomina/politicas" class="nav-subitem">Politicas de la empresa</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/festivos">
+                    <NavLink href="/nomina/festivos" class="nav-subitem">Festivos</NavLink>
+                </OpcionPermitida>
+                <OpcionPermitida Ruta="/nomina/saldos-iniciales">
+                    <NavLink href="/nomina/saldos-iniciales" class="nav-subitem">Saldos iniciales</NavLink>
+                </OpcionPermitida>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Reportes">
+                <PermissionGate Required="Payroll.Runs.View">
+                    <NavLink href="/reportes/nomina" class="nav-subitem">Reportes de nomina</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
         </NavMenuGroup>
 
         <NavMenuGroup Icon="e-stamp" Title="Tarjeta Debito" Expanded="SidebarOpen">
@@ -675,234 +698,239 @@
         @* Feature 015 (T0063, T0077; FR-162): el grupo «Recaudo» nace con su configuración. *@
         <NavMenuGroup Icon="e-circle-check" Title="Recaudo" Expanded="SidebarOpen">
             @* Feature 015, US2 (T0098): la operación de la caja. *@
-            <span class="nav-subgroup-title">Caja</span>
-            @* US3 (T0120, T0121): la caja y los recibos. *@
-            <PermissionGate Required="Receipts.Receipt.Register">
-                <NavLink href="/recaudo/caja" class="nav-subitem">Caja</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Receipt.View">
-                <NavLink href="/recaudo/recibos" class="nav-subitem">Recibos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Session.Open">
-                <NavLink href="/recaudo/sesiones" class="nav-subitem">Mi caja</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Session.View">
-                <NavLink href="/recaudo/cajas" class="nav-subitem">Cajas del día</NavLink>
-                <NavLink href="/recaudo/cierre-del-dia" class="nav-subitem">Cierre del día</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Vault.View">
-                <NavLink href="/recaudo/boveda" class="nav-subitem">Bóveda</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Voiding.Request" AnyOf="@(new[] { "Receipts.Voiding.Approve" })">
-                <NavLink href="/recaudo/anulaciones" class="nav-subitem">Anulaciones de recibos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Reversals.View">
-                <NavLink href="/recaudo/reversos-de-modulos" class="nav-subitem">Reversos de los módulos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.CreditBalances.View">
-                <NavLink href="/recaudo/saldos-a-favor" class="nav-subitem">Saldos a favor</NavLink>
-            </PermissionGate>
-            @* 2026-11-23 (pedido del dueño): lo recaudado para terceros (el «solidario») y su liquidación con una orden de Tesorería. *@
-            <PermissionGate Required="Receipts.Reports.View">
-                <NavLink href="/recaudo/recaudo-para-terceros" class="nav-subitem">Recaudo para terceros</NavLink>
-            </PermissionGate>
-            @* R1, US3 (T0365): el recaudo pendiente de aplicar de las personas de una carga sin activar. *@
-            <PermissionGate Required="Receipts.PendingApplications.View">
-                <NavLink href="/recaudo/pendiente-de-aplicar" class="nav-subitem">Recaudo pendiente de aplicar</NavLink>
-            </PermissionGate>
-            @* R1, US4 (T0374): los egresos de caja (retiros, saldos a favor, egresos varios). *@
-            <PermissionGate Required="Receipts.Disbursements.View" AnyOf="@(new[] { "Receipts.Disbursements.Register" })">
-                <NavLink href="/recaudo/egresos" class="nav-subitem">Egresos de caja</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Caja">
+                @* US3 (T0120, T0121): la caja y los recibos. *@
+                <PermissionGate Required="Receipts.Receipt.Register">
+                    <NavLink href="/recaudo/caja" class="nav-subitem">Caja</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Receipt.View">
+                    <NavLink href="/recaudo/recibos" class="nav-subitem">Recibos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Session.Open">
+                    <NavLink href="/recaudo/sesiones" class="nav-subitem">Mi caja</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Session.View">
+                    <NavLink href="/recaudo/cajas" class="nav-subitem">Cajas del día</NavLink>
+                    <NavLink href="/recaudo/cierre-del-dia" class="nav-subitem">Cierre del día</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Vault.View">
+                    <NavLink href="/recaudo/boveda" class="nav-subitem">Bóveda</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Voiding.Request" AnyOf="@(new[] { "Receipts.Voiding.Approve" })">
+                    <NavLink href="/recaudo/anulaciones" class="nav-subitem">Anulaciones de recibos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Reversals.View">
+                    <NavLink href="/recaudo/reversos-de-modulos" class="nav-subitem">Reversos de los módulos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.CreditBalances.View">
+                    <NavLink href="/recaudo/saldos-a-favor" class="nav-subitem">Saldos a favor</NavLink>
+                </PermissionGate>
+                @* 2026-11-23 (pedido del dueño): lo recaudado para terceros (el «solidario») y su liquidación con una orden de Tesorería. *@
+                <PermissionGate Required="Receipts.Reports.View">
+                    <NavLink href="/recaudo/recaudo-para-terceros" class="nav-subitem">Recaudo para terceros</NavLink>
+                </PermissionGate>
+                @* R1, US3 (T0365): el recaudo pendiente de aplicar de las personas de una carga sin activar. *@
+                <PermissionGate Required="Receipts.PendingApplications.View">
+                    <NavLink href="/recaudo/pendiente-de-aplicar" class="nav-subitem">Recaudo pendiente de aplicar</NavLink>
+                </PermissionGate>
+                @* R1, US4 (T0374): los egresos de caja (retiros, saldos a favor, egresos varios). *@
+                <PermissionGate Required="Receipts.Disbursements.View" AnyOf="@(new[] { "Receipts.Disbursements.Register" })">
+                    <NavLink href="/recaudo/egresos" class="nav-subitem">Egresos de caja</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
             @* US6 (T0199): los bancos —extractos, abonos por identificar y partidas—. *@
-            <span class="nav-subgroup-title">Bancos y pagadurías</span>
-            <PermissionGate Required="Receipts.BankItems.View">
-                <NavLink href="/recaudo/extractos" class="nav-subitem">Extractos y abonos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.UnidentifiedItems.View">
-                <NavLink href="/recaudo/partidas" class="nav-subitem">Partidas por identificar</NavLink>
-            </PermissionGate>
-            @* R1, US6 (T0380): las reglas de identificación y la consignación reportada en ventanilla. *@
-            <PermissionGate Required="Receipts.Setup.View" AnyOf="@(new[] { "Receipts.Setup.Manage", "Receipts.BankItems.Identify" })">
-                <NavLink href="/recaudo/reglas-de-identificacion" class="nav-subitem">Reglas de identificación</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Receipt.Register" AnyOf="@(new[] { "Receipts.BankItems.View", "Receipts.BankItems.Identify" })">
-                <NavLink href="/recaudo/consignaciones-reportadas" class="nav-subitem">Consignaciones reportadas</NavLink>
-            </PermissionGate>
-            @* R2 (fase 38, T0435): los convenios de recaudo y sus archivos, por archivo (C2 = A). *@
-            <PermissionGate Required="Receipts.Agreements.View">
-                <NavLink href="/recaudo/convenios" class="nav-subitem">Convenios de recaudo</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Agreements.View">
-                <NavLink href="/recaudo/archivos-de-convenio" class="nav-subitem">Archivos de convenio</NavLink>
-            </PermissionGate>
-            @* US7 (T0210): los archivos de descuentos, sus respuestas y los giros de las pagadurías. *@
-            <PermissionGate Required="Receipts.Paymasters.View">
-                <NavLink href="/recaudo/pagadurias" class="nav-subitem">Pagadurías</NavLink>
-            </PermissionGate>
-            @* US15 (T0219): los cheques recibidos, su canje y su devolución. *@
-            <PermissionGate Required="Receipts.Checks.View">
-                <NavLink href="/recaudo/cheques-recibidos" class="nav-subitem">Cheques recibidos</NavLink>
-            </PermissionGate>
-            @* US14 y US2 (T0245): el cumplimiento de la caja y los recibos de contingencia. *@
-            <PermissionGate Required="Receipts.Compliance.View">
-                <NavLink href="/recaudo/cumplimiento" class="nav-subitem">Cumplimiento</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Receipt.RegisterContingency">
-                <NavLink href="/recaudo/contingencia" class="nav-subitem">Recibos de contingencia</NavLink>
-            </PermissionGate>
-            <span class="nav-subgroup-title">Configuración</span>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/puntos" class="nav-subitem">Puntos de recaudo</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/cajas" class="nav-subitem">Cajas y cajeros</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/medios" class="nav-subitem">Medios por punto</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/cuentas-de-transferencia" class="nav-subitem">Cuentas de transferencia</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/bovedas" class="nav-subitem">Bóvedas</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/tipos-de-documento" class="nav-subitem">Tipos de documento</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/conceptos" class="nav-subitem">Conceptos varios</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/talonarios" class="nav-subitem">Talonarios de contingencia</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/suplencias" class="nav-subitem">Suplencias</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Receipts.Scope.Manage">
-                <NavLink href="/recaudo/configuracion/alcance" class="nav-subitem">Alcance de los usuarios</NavLink>
-            </PermissionGate>
-            @* 2026-11-25: los parámetros de Recaudo (la caja, el arqueo, la caja única), que no tenían pantalla. *@
-            <PermissionGate Required="Receipts.Setup.View">
-                <NavLink href="/recaudo/configuracion/parametros" class="nav-subitem">Parámetros</NavLink>
-            </PermissionGate>
-            @* US13 (T0290): las plantillas, las cifras de referencia y el cuadre de apertura. *@
-            <PermissionGate Required="Receipts.Imports.Run" AnyOf="@(new[] { "Receipts.Activation.View", "Receipts.Activation.Square", "Receipts.Activation.ProvisionalSquare" })">
-                <NavLink href="/recaudo/puesta-en-marcha" class="nav-subitem">Puesta en marcha</NavLink>
-            </PermissionGate>
-            @* US9 (T0304): la activación completa, que registra a Recaudo como recaudador de Cartera y Captaciones. *@
-            <PermissionGate Required="Receipts.Activation.View" AnyOf="@(new[] { "Receipts.Activation.Activate" })">
-                <NavLink href="/recaudo/activacion" class="nav-subitem">Activación</NavLink>
-            </PermissionGate>
-            @* US21 (T0316): los informes de R0 del centro de informes de Recaudo. *@
-            <PermissionGate Required="Receipts.Reports.View">
-                <NavLink href="/recaudo/informes" class="nav-subitem">Informes</NavLink>
-            </PermissionGate>
-            @* R1, US21 (T0401): el tablero de caja sin datos personales. *@
-            <PermissionGate Required="Receipts.Reports.View">
-                <NavLink href="/recaudo/tablero" class="nav-subitem">Tablero de caja</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Bancos y pagadurías">
+                <PermissionGate Required="Receipts.BankItems.View">
+                    <NavLink href="/recaudo/extractos" class="nav-subitem">Extractos y abonos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.UnidentifiedItems.View">
+                    <NavLink href="/recaudo/partidas" class="nav-subitem">Partidas por identificar</NavLink>
+                </PermissionGate>
+                @* R1, US6 (T0380): las reglas de identificación y la consignación reportada en ventanilla. *@
+                <PermissionGate Required="Receipts.Setup.View" AnyOf="@(new[] { "Receipts.Setup.Manage", "Receipts.BankItems.Identify" })">
+                    <NavLink href="/recaudo/reglas-de-identificacion" class="nav-subitem">Reglas de identificación</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Receipt.Register" AnyOf="@(new[] { "Receipts.BankItems.View", "Receipts.BankItems.Identify" })">
+                    <NavLink href="/recaudo/consignaciones-reportadas" class="nav-subitem">Consignaciones reportadas</NavLink>
+                </PermissionGate>
+                @* R2 (fase 38, T0435): los convenios de recaudo y sus archivos, por archivo (C2 = A). *@
+                <PermissionGate Required="Receipts.Agreements.View">
+                    <NavLink href="/recaudo/convenios" class="nav-subitem">Convenios de recaudo</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Agreements.View">
+                    <NavLink href="/recaudo/archivos-de-convenio" class="nav-subitem">Archivos de convenio</NavLink>
+                </PermissionGate>
+                @* US7 (T0210): los archivos de descuentos, sus respuestas y los giros de las pagadurías. *@
+                <PermissionGate Required="Receipts.Paymasters.View">
+                    <NavLink href="/recaudo/pagadurias" class="nav-subitem">Pagadurías</NavLink>
+                </PermissionGate>
+                @* US15 (T0219): los cheques recibidos, su canje y su devolución. *@
+                <PermissionGate Required="Receipts.Checks.View">
+                    <NavLink href="/recaudo/cheques-recibidos" class="nav-subitem">Cheques recibidos</NavLink>
+                </PermissionGate>
+                @* US14 y US2 (T0245): el cumplimiento de la caja y los recibos de contingencia. *@
+                <PermissionGate Required="Receipts.Compliance.View">
+                    <NavLink href="/recaudo/cumplimiento" class="nav-subitem">Cumplimiento</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Receipt.RegisterContingency">
+                    <NavLink href="/recaudo/contingencia" class="nav-subitem">Recibos de contingencia</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Configuración">
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/puntos" class="nav-subitem">Puntos de recaudo</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/cajas" class="nav-subitem">Cajas y cajeros</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/medios" class="nav-subitem">Medios por punto</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/cuentas-de-transferencia" class="nav-subitem">Cuentas de transferencia</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/bovedas" class="nav-subitem">Bóvedas</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/tipos-de-documento" class="nav-subitem">Tipos de documento</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/conceptos" class="nav-subitem">Conceptos varios</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/talonarios" class="nav-subitem">Talonarios de contingencia</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/suplencias" class="nav-subitem">Suplencias</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Receipts.Scope.Manage">
+                    <NavLink href="/recaudo/configuracion/alcance" class="nav-subitem">Alcance de los usuarios</NavLink>
+                </PermissionGate>
+                @* 2026-11-25: los parámetros de Recaudo (la caja, el arqueo, la caja única), que no tenían pantalla. *@
+                <PermissionGate Required="Receipts.Setup.View">
+                    <NavLink href="/recaudo/configuracion/parametros" class="nav-subitem">Parámetros</NavLink>
+                </PermissionGate>
+                @* US13 (T0290): las plantillas, las cifras de referencia y el cuadre de apertura. *@
+                <PermissionGate Required="Receipts.Imports.Run" AnyOf="@(new[] { "Receipts.Activation.View", "Receipts.Activation.Square", "Receipts.Activation.ProvisionalSquare" })">
+                    <NavLink href="/recaudo/puesta-en-marcha" class="nav-subitem">Puesta en marcha</NavLink>
+                </PermissionGate>
+                @* US9 (T0304): la activación completa, que registra a Recaudo como recaudador de Cartera y Captaciones. *@
+                <PermissionGate Required="Receipts.Activation.View" AnyOf="@(new[] { "Receipts.Activation.Activate" })">
+                    <NavLink href="/recaudo/activacion" class="nav-subitem">Activación</NavLink>
+                </PermissionGate>
+                @* US21 (T0316): los informes de R0 del centro de informes de Recaudo. *@
+                <PermissionGate Required="Receipts.Reports.View">
+                    <NavLink href="/recaudo/informes" class="nav-subitem">Informes</NavLink>
+                </PermissionGate>
+                @* R1, US21 (T0401): el tablero de caja sin datos personales. *@
+                <PermissionGate Required="Receipts.Reports.View">
+                    <NavLink href="/recaudo/tablero" class="nav-subitem">Tablero de caja</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
         </NavMenuGroup>
 
         @* Feature 015, US10 (T0147; FR-162): el grupo «Tesorería» nace con las cuentas bancarias propias y la ejecución de órdenes de giro. *@
         <NavMenuGroup Icon="e-repeat" Title="Tesorería" Expanded="SidebarOpen">
-            <span class="nav-subgroup-title">Giros</span>
-            @* Feature 030: el egreso en una pantalla y la bandeja que dice en qué va cada pago. *@
-            <PermissionGate Required="Treasury.Payables.Pay">
-                <NavLink href="/tesoreria/egresos" class="nav-subitem">Egreso directo</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Orders.View">
-                <NavLink href="/tesoreria/bandeja" class="nav-subitem">Bandeja de pagos</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Orders.View">
-                <NavLink href="/tesoreria/ordenes" class="nav-subitem">Órdenes de pago</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.ManualOrders.Create">
-                <NavLink href="/tesoreria/ordenes-manuales" class="nav-subitem">Órdenes manuales</NavLink>
-            </PermissionGate>
-            @* T2 (fase 42, T0456): desde T2 los pagos a proveedores y de cuentas por pagar van por Tesorería. *@
-            <PermissionGate Required="Treasury.Payables.View">
-                <NavLink href="/tesoreria/cuentas-por-pagar" class="nav-subitem">Cuentas por pagar</NavLink>
-            </PermissionGate>
-            @* T2 (fase 43, T0461): la posición de liquidez, el flujo de caja proyectado (reemplaza a /tesoreria/flujo-caja) y el tablero. *@
-            <PermissionGate Required="Treasury.Liquidity.View">
-                <NavLink href="/tesoreria/tablero" class="nav-subitem">Tablero de Tesorería</NavLink>
-                <NavLink href="/tesoreria/liquidez" class="nav-subitem">Posición de liquidez</NavLink>
-                <NavLink href="/tesoreria/flujo-de-caja" class="nav-subitem">Flujo de caja proyectado</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Batches.Prepare">
-                <NavLink href="/tesoreria/lotes" class="nav-subitem">Lotes de pago</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.PaymentFiles.Download">
-                <NavLink href="/tesoreria/archivos-de-pago" class="nav-subitem">Archivos de pago</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Results.Register">
-                <NavLink href="/tesoreria/resultados" class="nav-subitem">Resultados del giro</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Orders.View">
-                <NavLink href="/tesoreria/comprobantes-de-pago" class="nav-subitem">Comprobantes de pago</NavLink>
-            </PermissionGate>
-            <span class="nav-subgroup-title">Cuentas</span>
-            <PermissionGate Required="Treasury.BankAccounts.View">
-                <NavLink href="/tesoreria/cuentas-bancarias" class="nav-subitem">Cuentas bancarias propias</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.LiquidityFund.Request">
-                <NavLink href="/tesoreria/fondo-de-liquidez" class="nav-subitem">Fondo de liquidez</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Signers.Manage">
-                <NavLink href="/tesoreria/firmantes" class="nav-subitem">Firmantes y tokens</NavLink>
-            </PermissionGate>
-            @* US6 (T0199): el extracto, que se carga una sola vez. *@
-            <PermissionGate Required="Treasury.Statements.View">
-                <NavLink href="/tesoreria/extractos" class="nav-subitem">Extractos bancarios</NavLink>
-            </PermissionGate>
-            @* US19 (T0230): chequeras, cheques girados y remesas de efectivo. *@
-            <PermissionGate Required="Treasury.Checkbooks.View">
-                <NavLink href="/tesoreria/chequeras" class="nav-subitem">Chequeras</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Checks.View">
-                <NavLink href="/tesoreria/cheques-girados" class="nav-subitem">Cheques girados</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Checkbooks.View">
-                <NavLink href="/tesoreria/cierre-de-cheques" class="nav-subitem">Cierre del mes de cheques</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Remittances.View">
-                <NavLink href="/tesoreria/remesas" class="nav-subitem">Remesas de efectivo</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Transfers.Request">
-                <NavLink href="/tesoreria/traslados" class="nav-subitem">Traslados entre cuentas</NavLink>
-            </PermissionGate>
-            @* US25 (T0280): la conciliación bancaria mínima, la única de la cooperativa (E-04). *@
-            <PermissionGate Required="Treasury.Reconciliation.View">
-                <NavLink href="/tesoreria/conciliacion" class="nav-subitem">Conciliación bancaria</NavLink>
-            </PermissionGate>
-            @* T2 (fase 41, T0449): la conciliación completa —notas bancarias y reglas de emparejamiento—. *@
-            <PermissionGate Required="Treasury.Reconciliation.View">
-                <NavLink href="/tesoreria/notas-bancarias" class="nav-subitem">Notas bancarias</NavLink>
-            </PermissionGate>
-            <PermissionGate Required="Treasury.Reconciliation.View">
-                <NavLink href="/tesoreria/reglas-de-conciliacion" class="nav-subitem">Reglas de conciliación</NavLink>
-            </PermissionGate>
-            @* T2 (fase 44, T0464): la conciliación de las redes de tarjetas. *@
-            <PermissionGate Required="Treasury.Reconciliation.View">
-                <NavLink href="/tesoreria/adquirentes" class="nav-subitem">Conciliación de adquirentes</NavLink>
-            </PermissionGate>
-            @* US13 (T0290): las plantillas, las cifras de referencia y el cuadre de apertura. *@
-            <PermissionGate Required="Treasury.Imports.Run" AnyOf="@(new[] { "Treasury.Activation.View", "Treasury.Activation.Square", "Treasury.Activation.ProvisionalSquare" })">
-                <NavLink href="/tesoreria/puesta-en-marcha" class="nav-subitem">Puesta en marcha</NavLink>
-            </PermissionGate>
-            @* US9 (T0304): la activación completa, que registra a Tesorería como destino de los giros. *@
-            <PermissionGate Required="Treasury.Activation.View" AnyOf="@(new[] { "Treasury.Activation.Activate" })">
-                <NavLink href="/tesoreria/activacion" class="nav-subitem">Activación</NavLink>
-            </PermissionGate>
-            @* US21 (T0316): los informes de T0 del centro de informes de Tesorería. *@
-            <PermissionGate Required="Treasury.Reports.View">
-                <NavLink href="/tesoreria/informes" class="nav-subitem">Informes</NavLink>
-            </PermissionGate>
-            @* 2026-11-25: los parámetros de Tesorería (TES), que no tenían pantalla. *@
-            <PermissionGate Required="Treasury.Parameters.View">
-                <NavLink href="/tesoreria/parametros" class="nav-subitem">Parámetros</NavLink>
-            </PermissionGate>
+            <NavMenuSubgroup Title="Giros">
+                @* Feature 030: el egreso en una pantalla y la bandeja que dice en qué va cada pago. *@
+                <PermissionGate Required="Treasury.Payables.Pay">
+                    <NavLink href="/tesoreria/egresos" class="nav-subitem">Egreso directo</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Orders.View">
+                    <NavLink href="/tesoreria/bandeja" class="nav-subitem">Bandeja de pagos</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Orders.View">
+                    <NavLink href="/tesoreria/ordenes" class="nav-subitem">Órdenes de pago</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.ManualOrders.Create">
+                    <NavLink href="/tesoreria/ordenes-manuales" class="nav-subitem">Órdenes manuales</NavLink>
+                </PermissionGate>
+                @* T2 (fase 42, T0456): desde T2 los pagos a proveedores y de cuentas por pagar van por Tesorería. *@
+                <PermissionGate Required="Treasury.Payables.View">
+                    <NavLink href="/tesoreria/cuentas-por-pagar" class="nav-subitem">Cuentas por pagar</NavLink>
+                </PermissionGate>
+                @* T2 (fase 43, T0461): la posición de liquidez, el flujo de caja proyectado (reemplaza a /tesoreria/flujo-caja) y el tablero. *@
+                <PermissionGate Required="Treasury.Liquidity.View">
+                    <NavLink href="/tesoreria/tablero" class="nav-subitem">Tablero de Tesorería</NavLink>
+                    <NavLink href="/tesoreria/liquidez" class="nav-subitem">Posición de liquidez</NavLink>
+                    <NavLink href="/tesoreria/flujo-de-caja" class="nav-subitem">Flujo de caja proyectado</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Batches.Prepare">
+                    <NavLink href="/tesoreria/lotes" class="nav-subitem">Lotes de pago</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.PaymentFiles.Download">
+                    <NavLink href="/tesoreria/archivos-de-pago" class="nav-subitem">Archivos de pago</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Results.Register">
+                    <NavLink href="/tesoreria/resultados" class="nav-subitem">Resultados del giro</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Orders.View">
+                    <NavLink href="/tesoreria/comprobantes-de-pago" class="nav-subitem">Comprobantes de pago</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
+            <NavMenuSubgroup Title="Cuentas">
+                <PermissionGate Required="Treasury.BankAccounts.View">
+                    <NavLink href="/tesoreria/cuentas-bancarias" class="nav-subitem">Cuentas bancarias propias</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.LiquidityFund.Request">
+                    <NavLink href="/tesoreria/fondo-de-liquidez" class="nav-subitem">Fondo de liquidez</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Signers.Manage">
+                    <NavLink href="/tesoreria/firmantes" class="nav-subitem">Firmantes y tokens</NavLink>
+                </PermissionGate>
+                @* US6 (T0199): el extracto, que se carga una sola vez. *@
+                <PermissionGate Required="Treasury.Statements.View">
+                    <NavLink href="/tesoreria/extractos" class="nav-subitem">Extractos bancarios</NavLink>
+                </PermissionGate>
+                @* US19 (T0230): chequeras, cheques girados y remesas de efectivo. *@
+                <PermissionGate Required="Treasury.Checkbooks.View">
+                    <NavLink href="/tesoreria/chequeras" class="nav-subitem">Chequeras</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Checks.View">
+                    <NavLink href="/tesoreria/cheques-girados" class="nav-subitem">Cheques girados</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Checkbooks.View">
+                    <NavLink href="/tesoreria/cierre-de-cheques" class="nav-subitem">Cierre del mes de cheques</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Remittances.View">
+                    <NavLink href="/tesoreria/remesas" class="nav-subitem">Remesas de efectivo</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Transfers.Request">
+                    <NavLink href="/tesoreria/traslados" class="nav-subitem">Traslados entre cuentas</NavLink>
+                </PermissionGate>
+                @* US25 (T0280): la conciliación bancaria mínima, la única de la cooperativa (E-04). *@
+                <PermissionGate Required="Treasury.Reconciliation.View">
+                    <NavLink href="/tesoreria/conciliacion" class="nav-subitem">Conciliación bancaria</NavLink>
+                </PermissionGate>
+                @* T2 (fase 41, T0449): la conciliación completa —notas bancarias y reglas de emparejamiento—. *@
+                <PermissionGate Required="Treasury.Reconciliation.View">
+                    <NavLink href="/tesoreria/notas-bancarias" class="nav-subitem">Notas bancarias</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Reconciliation.View">
+                    <NavLink href="/tesoreria/reglas-de-conciliacion" class="nav-subitem">Reglas de conciliación</NavLink>
+                </PermissionGate>
+                @* T2 (fase 44, T0464): la conciliación de las redes de tarjetas. *@
+                <PermissionGate Required="Treasury.Reconciliation.View">
+                    <NavLink href="/tesoreria/adquirentes" class="nav-subitem">Conciliación de adquirentes</NavLink>
+                </PermissionGate>
+                @* US13 (T0290): las plantillas, las cifras de referencia y el cuadre de apertura. *@
+                <PermissionGate Required="Treasury.Imports.Run" AnyOf="@(new[] { "Treasury.Activation.View", "Treasury.Activation.Square", "Treasury.Activation.ProvisionalSquare" })">
+                    <NavLink href="/tesoreria/puesta-en-marcha" class="nav-subitem">Puesta en marcha</NavLink>
+                </PermissionGate>
+                @* US9 (T0304): la activación completa, que registra a Tesorería como destino de los giros. *@
+                <PermissionGate Required="Treasury.Activation.View" AnyOf="@(new[] { "Treasury.Activation.Activate" })">
+                    <NavLink href="/tesoreria/activacion" class="nav-subitem">Activación</NavLink>
+                </PermissionGate>
+                @* US21 (T0316): los informes de T0 del centro de informes de Tesorería. *@
+                <PermissionGate Required="Treasury.Reports.View">
+                    <NavLink href="/tesoreria/informes" class="nav-subitem">Informes</NavLink>
+                </PermissionGate>
+                @* 2026-11-25: los parámetros de Tesorería (TES), que no tenían pantalla. *@
+                <PermissionGate Required="Treasury.Parameters.View">
+                    <NavLink href="/tesoreria/parametros" class="nav-subitem">Parámetros</NavLink>
+                </PermissionGate>
+            </NavMenuSubgroup>
         </NavMenuGroup>
 
         @* Feature 021, US1 (T054): el canal digital de los asociados. El grupo sólo aparece a quien tiene algún permiso del canal. *@
@@ -1193,9 +1221,48 @@
         }
 
     </nav>
+    </CascadingValue>
 </div>
 
+@if (_menuContextual is { } punto)
+{
+    <div class="nav-contexto-velo" @onclick="CerrarMenuContextual" @oncontextmenu="CerrarMenuContextual" @oncontextmenu:preventDefault></div>
+    <div class="nav-contexto" role="menu" style="left: @(punto.X)px; top: @(punto.Y)px;">
+        <button type="button" role="menuitem" class="nav-contexto-opcion" @onclick="ExpandirTodo">
+            <span class="e-icons e-chevron-down"></span> Expandir todo
+        </button>
+        <button type="button" role="menuitem" class="nav-contexto-opcion" @onclick="ColapsarTodo">
+            <span class="e-icons e-chevron-up"></span> Colapsar todo
+        </button>
+    </div>
+}
+
 @code {
+    private readonly EstadoDelMenu _estadoDelMenu = new();
+
+    /// <summary>Dónde se abrió el menú contextual (coordenadas de la ventana); null = cerrado.</summary>
+    private (double X, double Y)? _menuContextual;
+
+    private void AbrirMenuContextual(MouseEventArgs e)
+    {
+        if (!SidebarOpen) return;
+        _menuContextual = (e.ClientX, e.ClientY);
+    }
+
+    private void CerrarMenuContextual() => _menuContextual = null;
+
+    private void ExpandirTodo()
+    {
+        _menuContextual = null;
+        _estadoDelMenu.ExpandirTodo();
+    }
+
+    private void ColapsarTodo()
+    {
+        _menuContextual = null;
+        _estadoDelMenu.ColapsarTodo();
+    }
+
     /// <summary>Feature 014 (T057): el grupo de captaciones se muestra cuando tenga su primer enlace; US1 (T070) le puso las líneas.</summary>
     private static readonly bool HayEnlacesDeCaptaciones = true;
 
