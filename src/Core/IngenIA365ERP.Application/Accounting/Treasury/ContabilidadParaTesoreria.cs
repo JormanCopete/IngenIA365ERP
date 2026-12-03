@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Domain.Entities.Accounting.Integration;
+using IngenIA365ERP.Domain.Entities.Accounting.Transactions;
 using Microsoft.EntityFrameworkCore;
 
 namespace IngenIA365ERP.Application.Accounting.Treasury;
@@ -140,14 +141,20 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
             ? await db.People.AsNoTracking().Where(p => p.PublicId == pp).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct)
             : null;
         if (filtro.PersonPublicId is not null && persona is null) return [];
+        // Feature 030: también lo causado a mano en Contabilidad (comprobante del módulo contable, vivo) sin documento cruce: su clave es el comprobante
+        // (ClaveDeCuentaPorPagar), y el pago de Tesorería lleva esa clave como cruce, así que se restan igual que con un cruce digitado.
+        const string contable = AccountingDocument.ModuloContabilidad;
         var filas = await (from l in db.JournalEntries.AsNoTracking()
                            join d in db.AccountingDocuments.AsNoTracking() on l.DocumentId equals d.Id
+                           join v in db.VoucherTypes.AsNoTracking().IgnoreQueryFilters() on d.VoucherTypeId equals v.Id
                            join p in db.People.AsNoTracking().IgnoreQueryFilters() on l.PersonId equals p.Id
-                           where l.IsPosted && cuentas.Contains(l.AccountId) && l.CrossDocumentNumber != null && l.PersonId != null
+                           where l.IsPosted && cuentas.Contains(l.AccountId) && l.PersonId != null
+                                 && (l.CrossDocumentNumber != null
+                                     || (d.OriginModule == contable && d.Number != null && d.ReversedByDocumentId == null && d.ReversesDocumentId == null))
                                  && (persona == null || l.PersonId == persona)
-                           select new { l.CrossDocumentNumber, PersonaPublica = p.PublicId, l.Date, l.Debit, l.Credit, l.Id, d.PublicId }).ToListAsync(ct);
-        return filas.GroupBy(f => (f.CrossDocumentNumber!, f.PersonaPublica))
-            .Select(g => new CuentaPorPagarDto(g.OrderBy(x => x.Id).First().PublicId, g.Key.PersonaPublica, g.Key.Item1, g.Min(x => x.Date), g.Sum(x => x.Credit - x.Debit)))
+                           select new { l.CrossDocumentNumber, Tipo = v.Code, d.Number, PersonaPublica = p.PublicId, l.Date, l.Debit, l.Credit, l.Id, d.PublicId }).ToListAsync(ct);
+        return filas.GroupBy(f => (Clave: f.CrossDocumentNumber ?? ClaveDeCuentaPorPagar.DelComprobante(f.Tipo, f.Number!.Value), f.PersonaPublica))
+            .Select(g => new CuentaPorPagarDto(g.OrderBy(x => x.Id).First().PublicId, g.Key.PersonaPublica, g.Key.Clave, g.Min(x => x.Date), g.Sum(x => x.Credit - x.Debit)))
             .Where(c => c.Pending > 0m && (filtro.DueUntil == null || c.DueDate <= filtro.DueUntil)).OrderBy(c => c.DueDate).ToList();
     }
 
@@ -166,6 +173,25 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
     /// <summary>La completitud de la matriz de Tesorería (fase 19, T0303).</summary>
     public async Task<CompletitudContableDeModuloDto> CompletitudDeLaMatrizAsync(DateOnly fecha, CancellationToken ct) =>
         await Receipts.CompletitudDeModulo.LeerAsync(sender, Posting.ModuloContable.Tesoreria, await EstadoDelPeriodoAsync(fecha, ct), fecha, ct);
+}
+
+/// <summary>
+/// La clave de una cuenta por pagar causada en Contabilidad sin documento cruce (feature 030): el comprobante, «tipo#número» (CG#12). Es el cruce que lleva su orden
+/// y su pago; el «#» la separa de un cruce digitado. (nuevo)
+/// </summary>
+public static class ClaveDeCuentaPorPagar
+{
+    public static string DelComprobante(string tipo, long numero) => string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{tipo}#{numero}");
+
+    public static bool TryLeer(string? clave, out string tipo, out long numero)
+    {
+        tipo = string.Empty;
+        numero = 0;
+        var i = clave?.LastIndexOf('#') ?? -1;
+        if (i <= 0 || clave is null) return false;
+        tipo = clave[..i];
+        return long.TryParse(clave.AsSpan(i + 1), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out numero);
+    }
 }
 
 /// <summary>

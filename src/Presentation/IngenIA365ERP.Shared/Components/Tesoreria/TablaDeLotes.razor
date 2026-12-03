@@ -1,0 +1,29 @@
+@using System.Globalization
+@using IngenIA365ERP.Shared.Pages.Tesoreria
+@using IngenIA365ERP.Shared.Services.Tesoreria
+
+@* Feature 030: los lotes de una pestaña de la bandeja con el paso que sigue y la pantalla donde se hace (Lotes.SiguientePaso). *@
+<table class="data-grid">
+    <thead><tr><th>Lote</th><th>Cuenta</th><th>Forma</th><th>Órdenes</th><th>Total</th><th>Estado</th><th>Siguiente paso</th></tr></thead>
+    <tbody>
+        @foreach (var l in Lotes)
+        {
+            var paso = IngenIA365ERP.Shared.Pages.Tesoreria.Lotes.SiguientePaso(l);
+            <tr>
+                <td>@l.Number</td><td>@l.BankAccountCode</td><td>@IngenIA365ERP.Shared.Pages.Tesoreria.Lotes.Forma(l.Form)</td><td>@l.OrderCount</td>
+                <td>@l.Total.ToString("N2", CultureInfo.GetCultureInfo("es-CO"))</td><td>@IngenIA365ERP.Shared.Pages.Tesoreria.Lotes.Estado(l.Status)</td>
+                <td>
+                    @if (paso is { } p)
+                    {
+                        <span>@p.Texto</span>
+                        <a href="@(p.Enlace ?? "/tesoreria/lotes")">@(p.Rotulo ?? "Ir a Lotes de pago")</a>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LoteDePagoDto> Lotes { get; set; } = [];
+}

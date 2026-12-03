@@ -833,6 +833,13 @@
         @* Feature 015, US10 (T0147; FR-162): el grupo «Tesorería» nace con las cuentas bancarias propias y la ejecución de órdenes de giro. *@
         <NavMenuGroup Icon="e-repeat" Title="Tesorería" Expanded="SidebarOpen">
             <NavMenuSubgroup Title="Giros">
+                @* Feature 030: el egreso en una pantalla y la bandeja que dice en qué va cada pago. *@
+                <PermissionGate Required="Treasury.Payables.Pay">
+                    <NavLink href="/tesoreria/egresos" class="nav-subitem">Egreso directo</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Orders.View">
+                    <NavLink href="/tesoreria/bandeja" class="nav-subitem">Bandeja de pagos</NavLink>
+                </PermissionGate>
                 <PermissionGate Required="Treasury.Orders.View">
                     <NavLink href="/tesoreria/ordenes" class="nav-subitem">Órdenes de pago</NavLink>
                 </PermissionGate>

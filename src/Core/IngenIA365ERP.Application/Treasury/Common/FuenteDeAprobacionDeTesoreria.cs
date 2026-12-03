@@ -28,7 +28,8 @@ public interface IAprobableDeTesoreria
 /// regla fija (sin política) su atribución del permiso con monto tiene que alcanzar el monto. La última aprobación la confirma el
 /// <see cref="IAprobableDeTesoreria"/> del sujeto; sin uno registrado (antes de su fase) queda aprobada sin más. Aprobar no mueve dinero. (nuevo)
 /// </summary>
-public sealed class FuenteDeAprobacionDeTesoreria(IApplicationDbContext db, PersonasDeLosUsuarios personas, IEnumerable<IAprobableDeTesoreria> aprobables)
+public sealed class FuenteDeAprobacionDeTesoreria(IApplicationDbContext db, PersonasDeLosUsuarios personas, IEnumerable<IAprobableDeTesoreria> aprobables,
+    SegregacionDeTesoreria? segregacion = null)
     : IFuenteDeAprobacion, IFuenteConAprobador
 {
     public const string CodigoAtribucionInsuficiente = "Treasury.Approval.ApproverLimitTooLow";
@@ -37,7 +38,10 @@ public sealed class FuenteDeAprobacionDeTesoreria(IApplicationDbContext db, Pers
 
     public async Task<Result> AlAprobarElNivelAsync(ApprovalRequest solicitud, int aprobadorUserId, ApprovalMethod metodo, bool esElUltimo, CancellationToken ct)
     {
-        if (await personas.AlgunaEsLaMismaAsync(aprobadorUserId, [solicitud.RequestedByUserId, solicitud.CreatedByUserId, .. solicitud.Excluidos()], ct))
+        // Feature 030: con TES/UnaPersonaHaceTodo, quien preparó el lote o pidió el traslado lo aprueba (el fondo de liquidez y los firmantes no cambian).
+        var unaPersona = solicitud.Subject is ApprovalSubjects.PaymentBatchApproval or ApprovalSubjects.TreasuryTransfer
+            && segregacion is not null && await segregacion.UnaPersonaHaceTodoAsync(ct);
+        if (!unaPersona && await personas.AlgunaEsLaMismaAsync(aprobadorUserId, [solicitud.RequestedByUserId, solicitud.CreatedByUserId, .. solicitud.Excluidos()], ct))
             return Result.Failure(solicitud.Subject switch
             {
                 ApprovalSubjects.LiquidityFundUse => ErroresDeTesoreria.UsoDelFondoAutoaprobado(),

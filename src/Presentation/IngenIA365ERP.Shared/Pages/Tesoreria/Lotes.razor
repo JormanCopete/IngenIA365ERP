@@ -47,6 +47,13 @@
                 @if (!string.IsNullOrEmpty(_lote.Note)) { <p>Nota: @_lote.Note</p> }
                 @* Segunda ronda del 2026-10-27 (D-l): sin firmantes registrados en la cuenta, se informa (no bloquea). *@
                 @if (_lote.SignaturesNotice is { } aviso) { <p class="aviso aviso-info">@aviso</p> }
+                @* Feature 030: qué sigue con el lote, para no tener que saber en qué pantalla continúa. *@
+                @if (SiguientePaso(_lote) is { } paso)
+                {
+                    <p class="aviso aviso-info"><strong>Siguiente paso:</strong> @paso.Texto
+                        @if (paso.Enlace is not null) { <a href="@paso.Enlace">@paso.Rotulo</a> }
+                    </p>
+                }
                 <div class="toolbar">
                     @if (_lote.Status == 1) { <SfButton CssClass="e-primary" OnClick="@EnviarAsync">Enviar a aprobación</SfButton> }
                     @if (_lote.Status == 2)
@@ -159,7 +166,8 @@
     </DialogTemplates>
     <DialogButtons>
         <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _visible = false)" />
-        <DialogButton Content="Armar el lote" IsPrimary="true" OnClick="@CrearAsync" Disabled="@_guardado.Activa" />
+        <DialogButton Content="Armar el lote" OnClick="@(() => CrearAsync(false))" Disabled="@_guardado.Activa" />
+        <DialogButton Content="Armar y enviar a aprobación" IsPrimary="true" OnClick="@(() => CrearAsync(true))" Disabled="@_guardado.Activa" />
     </DialogButtons>
 </SfDialog>
 </PermissionGate>
@@ -218,7 +226,21 @@
         _visible = true;
     }
 
-    private async Task CrearAsync()
+    /// <summary>Feature 030: el paso que sigue según el estado y la forma del lote, con la pantalla donde se hace.</summary>
+    public static (string Texto, string? Enlace, string? Rotulo)? SiguientePaso(LoteDePagoDto l) => (l.Status, l.Form) switch
+    {
+        (1, _) => ("enviarlo a aprobación con el botón de arriba.", null, null),
+        (2, _) => ("lo aprueba quien tenga el permiso de aprobar lotes (con «una persona hace todo», también quien lo preparó).", null, null),
+        (3, 1) => ("generar el archivo del banco con el botón de arriba.", null, null),
+        (3, 2) => ("digitar el pago en el portal del banco y marcarlo enviado aquí, con quién lo digitó y quién lo autorizó.", null, null),
+        (3 or 5 or 6, 3) => ("emitir los cheques del lote.", "/tesoreria/cheques-girados", "Ir a Cheques girados"),
+        (4, _) => ("descargar el archivo, cargarlo en el banco y marcarlo enviado.", "/tesoreria/archivos-de-pago", "Ir a Archivos de pago"),
+        (5 or 6, _) => ("registrar el resultado de cada orden (pagada o rechazada) con su soporte.", $"/tesoreria/resultados?lote={Uri.EscapeDataString(l.Number)}",
+            "Registrar los resultados del lote"),
+        _ => null,
+    };
+
+    private async Task CrearAsync(bool enviar)
     {
         if (!Guid.TryParse(_cuenta, out var cuenta) || _elegidas.Count == 0) { await Notification.WarningAsync("Elija la cuenta de origen y al menos una orden."); return; }
         using var g = _guardado.Iniciar();
@@ -227,6 +249,12 @@
         _visible = false;
         _lote = r.Value;
         await Notification.SuccessAsync($"Lote {r.Value!.Number} armado con {r.Value.OrderCount} órdenes.");
+        if (enviar && _lote!.Status == 1)
+        {
+            var e = await LotesApi.EnviarAAprobacionAsync(_lote.PublicId, new ClaveDeOperacion());
+            if (e.IsSuccess) { _lote = e.Value; await Notification.SuccessAsync("Lote enviado a aprobación."); }
+            else await Notification.ErrorAsync(e.ErrorMessage ?? "El lote quedó en borrador: no se pudo enviar a aprobación.");
+        }
         await CargarAsync();
         await VistaPreviaAsync();
     }
