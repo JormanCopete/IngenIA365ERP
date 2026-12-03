@@ -1,6 +1,7 @@
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Domain.Entities.Integration.Inbound;
+using IngenIA365ERP.Domain.Enums.Connectors;
 using IngenIA365ERP.Domain.Enums.Integration;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -74,14 +75,16 @@ public sealed class GetInboundTransactionQueryHandler(IApplicationDbContext db) 
 
         var eventos = await db.InboundTransactionEvents.AsNoTracking().Where(e => e.TransactionId == t.Id && (!integrador || e.IsPublic))
             .OrderBy(e => e.Id).ToListAsync(ct);
-        return Result.Success(Mapa(t, eventos, integrador));
+        var vivos = await AvisoVivo.ResolverAsync(db, [t], ct);
+        return Result.Success(Mapa(t, eventos, integrador, vivos.GetValueOrDefault(t.Id, t.NoticeStatus)));
     }
 
-    internal static TransaccionEntranteDto Mapa(InboundTransaction t, IReadOnlyList<InboundTransactionEvent> eventos, bool integrador) =>
+    internal static TransaccionEntranteDto Mapa(InboundTransaction t, IReadOnlyList<InboundTransactionEvent> eventos, bool integrador,
+        InboundNoticeStatus? aviso = null) =>
         new(t.PublicId, t.ExternalTransactionId, t.InboundClient?.ClientId ?? "", t.InboundClient?.Name ?? "", EstadosDeEntrada.Nombre(t.Status),
             t.StatusReasonCode, t.StatusReason, t.ReceivedAt, t.Attempts, t.NextAttemptAt,
             t.SalesDocumentPublicId is Guid f ? new FacturaDeTransaccionDto(f, t.SalesDocumentNumber) : null,
-            new AvisoDeTransaccionDto(EstadosDeEntrada.Aviso(t.NoticeStatus), t.NoticeReason),
+            new AvisoDeTransaccionDto(EstadosDeEntrada.Aviso(aviso ?? t.NoticeStatus), t.NoticeReason),
             eventos.Select(e => new EventoDeTransaccionDto(e.At, EstadosDeEntrada.Evento(e.Type),
                 e.FromStatus is { } de ? EstadosDeEntrada.Nombre(de) : null, e.ToStatus is { } a ? EstadosDeEntrada.Nombre(a) : null,
                 e.Outcome, integrador ? null : e.DurationMs, e.ErrorCode, integrador ? null : e.DetailJson, integrador ? null : e.Actor)).ToList(),
@@ -126,11 +129,49 @@ public sealed class ListInboundTransactionsQueryHandler(IApplicationDbContext db
 
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(t => t.ReceivedAt).ThenByDescending(t => t.Id).Skip((pagina - 1) * tamano).Take(tamano)
-            .Select(t => new { t.PublicId, t.ExternalTransactionId, ClientName = t.InboundClient!.Name, t.Status, t.StatusReason, t.ReceivedAt, t.Attempts,
+            .Select(t => new { t.Id, t.ServiceChargePublicId, t.PublicId, t.ExternalTransactionId, ClientName = t.InboundClient!.Name, t.Status, t.StatusReason, t.ReceivedAt, t.Attempts,
                 t.SalesDocumentNumber, t.NoticeStatus })
             .ToListAsync(ct);
+        var vivos = await AvisoVivo.ResolverAsync(db, items.Select(t => (t.Id, t.ServiceChargePublicId, t.NoticeStatus)), ct);
         return Result.Success(new PaginaDeTransaccionesDto(items.Select(t => new TransaccionEntranteResumenDto(t.PublicId, t.ExternalTransactionId,
             t.ClientName, EstadosDeEntrada.Nombre(t.Status), t.StatusReason, t.ReceivedAt, t.Attempts, t.SalesDocumentNumber,
-            EstadosDeEntrada.Aviso(t.NoticeStatus))).ToList(), total, pagina, tamano));
+            EstadosDeEntrada.Aviso(vivos.GetValueOrDefault(t.Id, t.NoticeStatus)))).ToList(), total, pagina, tamano));
+    }
+}
+
+/// <summary>
+/// El estado vivo del aviso (feature 033, I2; FR-033): la transacción guarda «Pendiente» cuando nació el envío al sistema externo, y el
+/// envío sigue su vida en el tablero de Transporte. Al consultar se lee ese envío: salió (o se resolvió a mano) es «Avisado»; en revisión o
+/// con el pago anulado, «Rechazado»; lo demás sigue «Pendiente». No se escribe nada.
+/// </summary>
+public static class AvisoVivo
+{
+    public static InboundNoticeStatus DesdeEnvio(ConnectorRequestStatus? envio) => envio switch
+    {
+        ConnectorRequestStatus.Sent or ConnectorRequestStatus.SentWithWarning or ConnectorRequestStatus.ResolvedManually => InboundNoticeStatus.Notified,
+        ConnectorRequestStatus.Review or ConnectorRequestStatus.PaymentVoided => InboundNoticeStatus.Rejected,
+        _ => InboundNoticeStatus.Pending,
+    };
+
+    internal static Task<Dictionary<int, InboundNoticeStatus>> ResolverAsync(IApplicationDbContext db, IEnumerable<InboundTransaction> ts,
+        CancellationToken ct) => ResolverAsync(db, ts.Select(t => (t.Id, t.ServiceChargePublicId, t.NoticeStatus)), ct);
+
+    /// <summary>Por transacción (su Id) el estado vivo de las que están «Pendiente» con cargo; las demás no aparecen.</summary>
+    internal static async Task<Dictionary<int, InboundNoticeStatus>> ResolverAsync(IApplicationDbContext db,
+        IEnumerable<(int Id, Guid? Cargo, InboundNoticeStatus Aviso)> ts, CancellationToken ct)
+    {
+        var pendientes = ts.Where(t => t.Aviso == InboundNoticeStatus.Pending && t.Cargo is not null).ToList();
+        var resultado = new Dictionary<int, InboundNoticeStatus>();
+        if (pendientes.Count == 0) return resultado;
+        var cargos = pendientes.Select(t => t.Cargo!.Value).Distinct().ToList();
+        var envios = await db.ServiceCharges.AsNoTracking().Where(c => cargos.Contains(c.PublicId) && c.NotifiedRequestPublicId != null)
+            .Select(c => new { c.PublicId, Envio = c.NotifiedRequestPublicId!.Value }).ToListAsync(ct);
+        var idsDeEnvio = envios.Select(e => e.Envio).Distinct().ToList();
+        var estados = await db.ConnectorRequests.AsNoTracking().Where(r => idsDeEnvio.Contains(r.PublicId))
+            .Select(r => new { r.PublicId, r.Status }).ToDictionaryAsync(r => r.PublicId, r => r.Status, ct);
+        var porCargo = envios.ToDictionary(e => e.PublicId, e => estados.TryGetValue(e.Envio, out var s) ? s : (ConnectorRequestStatus?)null);
+        foreach (var t in pendientes)
+            resultado[t.Id] = DesdeEnvio(porCargo.GetValueOrDefault(t.Cargo!.Value));
+        return resultado;
     }
 }

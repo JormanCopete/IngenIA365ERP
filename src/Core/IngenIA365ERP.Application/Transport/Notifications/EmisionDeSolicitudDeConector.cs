@@ -46,7 +46,8 @@ public sealed class EmisionDeSolicitudDeConector(
     FacturasDeServicios facturas,
     IDateTimeService reloj,
     ILogger<EmisionDeSolicitudDeConector> logger,
-    ILectorDeParametros? parametros = null) : INotificadorDeCargos
+    ILectorDeParametros? parametros = null,
+    IngenIA365ERP.Application.Integration.Inbound.ContextoDeAvisoEntrante? contextoDeEntrada = null) : INotificadorDeCargos
 {
     public const string ClaseDeOrigen = "ServiceCharge";
 
@@ -65,6 +66,14 @@ public sealed class EmisionDeSolicitudDeConector(
         {
             cargo.ReviewFlag = ChargeReviewFlag.NoticeOff;
             logger.LogInformation("[Transporte.AvisoApagado] El cargo {Cargo} quedó pagado con el aviso al sistema externo apagado: no se avisa.", cargo.PublicId);
+            return null;
+        }
+
+        // Feature 033: una transacción entrante decidió no avisar (política del cliente o la petición no lo pidió).
+        if (contextoDeEntrada?.NoAvisarPor is { } motivo)
+        {
+            cargo.ReviewFlag = ChargeReviewFlag.NoticeByIntegration;
+            logger.LogInformation("[Transporte.AvisoPorIntegracion] El cargo {Cargo} quedó pagado por una integración que no avisa: {Motivo}.", cargo.PublicId, motivo);
             return null;
         }
 

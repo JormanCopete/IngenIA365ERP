@@ -53,7 +53,8 @@ public sealed class ReprocessDeadLettersCommandHandler(
     IApplicationDbContext db,
     IAlertas alertas,
     IDateTimeService reloj,
-    PublicacionDeAvisos publicacion) : IRequestHandler<ReprocessDeadLettersCommand, Result<ReprocessDeadLettersResultDto>>
+    PublicacionDeAvisos publicacion,
+    ICurrentUserService? usuario = null) : IRequestHandler<ReprocessDeadLettersCommand, Result<ReprocessDeadLettersResultDto>>
 {
     public async Task<Result<ReprocessDeadLettersResultDto>> Handle(ReprocessDeadLettersCommand request, CancellationToken ct)
     {
@@ -63,10 +64,12 @@ public sealed class ReprocessDeadLettersCommandHandler(
         var claves = new List<string>();
         var encontrados = 0;
 
-        var ids = request.Items.Where(i => i.Kind != DeadLetterKind.IntegrationDelivery).Select(i => i.PublicId).Distinct().ToList();
+        var ids = request.Items.Where(i => i.Kind is DeadLetterKind.ElectronicDocument or DeadLetterKind.ElectronicFollowUp).Select(i => i.PublicId).Distinct().ToList();
         var documentos = ids.Count == 0 ? [] : await db.ElectronicDocuments.Where(d => ids.Contains(d.PublicId)).ToListAsync(ct);
         var idsEntregas = request.Items.Where(i => i.Kind == DeadLetterKind.IntegrationDelivery).Select(i => i.PublicId).Distinct().ToList();
         var entregas = idsEntregas.Count == 0 ? [] : await db.IntegrationMessageDeliveries.Where(d => idsEntregas.Contains(d.PublicId)).ToListAsync(ct);
+        var idsEntradas = request.Items.Where(i => i.Kind == DeadLetterKind.InboundTransaction).Select(i => i.PublicId).Distinct().ToList();
+        var entradas = idsEntradas.Count == 0 ? [] : await db.InboundTransactions.Where(t => idsEntradas.Contains(t.PublicId)).ToListAsync(ct);
 
         foreach (var item in request.Items.DistinctBy(i => (i.Kind, i.PublicId)))
         {
@@ -99,6 +102,19 @@ public sealed class ReprocessDeadLettersCommandHandler(
                     d.FollowUpDueAt = ahora;
                     claves.Add(SeguimientoDelDocumento.ClaveDeAlerta(d));
                     publicacion.AvisarTrasElCommit(TiposDeAviso.FeSeguimiento, d.PublicId, "reproceso");
+                    hechos++;
+                    break;
+                }
+                case DeadLetterKind.InboundTransaction:
+                {
+                    // Feature 033: la transacción detenida vuelve a «Recibido» con su cuenta en cero (lo mismo que su propio reproceso).
+                    var t = entradas.FirstOrDefault(x => x.PublicId == item.PublicId);
+                    if (t is null) { omitidos.Add(new(item.PublicId, ErroresDeMensajesMuertos.NotFoundCode)); continue; }
+                    encontrados++;
+                    if (t.Status != InboundTransactionStatus.Stopped) { omitidos.Add(new(item.PublicId, ErroresDeMensajesMuertos.NotDeadCode)); continue; }
+                    IngenIA365ERP.Application.Integration.Inbound.ReanudacionDeEntrada.Reanudar(db, t, ahora, usuario?.UserName ?? "sistema", request.Reason);
+                    claves.Add(IngenIA365ERP.Application.Integration.Inbound.ProcessInboundTransactionCommandHandler.ClaveDeAlerta(TiposDeAlerta.IntegracionEntradaDetenida, t));
+                    publicacion.AvisarTrasElCommit(TiposDeAviso.EntradaProcesar, t.PublicId, "reproceso");
                     hechos++;
                     break;
                 }

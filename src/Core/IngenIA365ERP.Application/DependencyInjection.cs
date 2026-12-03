@@ -1169,6 +1169,9 @@ public static class DependencyInjection
         // Feature 033: integraciones de entrada.
         services.AddScoped<Integration.Inbound.AutenticacionDeClientes>();
         services.AddScoped<Integration.Inbound.ProtectorDeSecretosDeWebhook>();
+        // Feature 033, I2: la decisión del aviso de la transacción en curso (la lee EmisionDeSolicitudDeConector) y el manejador de su cola.
+        services.AddScoped<Integration.Inbound.ContextoDeAvisoEntrante>();
+        services.AddSingleton<Common.Mensajeria.IManejadorDeAviso, Integration.Inbound.ManejadorDeAvisoDeEntrada>();
 
         // US7 (R15): la copia de los conectores habilitados en la base de cada cooperativa.
         services.AddScoped<Platform.Connectors.ReplicaDeConectores>();

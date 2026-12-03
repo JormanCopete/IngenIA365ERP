@@ -358,6 +358,11 @@ try
     IngenIA365ERP.API.Integration.ConsumidoresDeRecaudoYTesoreria.Registrar(builder.Services);
     if (integracion.Dispatcher.Enabled)
         builder.Services.AddHostedService(sp => sp.GetRequiredService<IngenIA365ERP.API.Integration.DespachadorDeMensajes>());
+    // Feature 033 (I2): el barrido de las transacciones entrantes. Integraciones:Procesador:Habilitado = false lo deja registrado sin
+    // arrancar (las e2e conducen las pasadas a mano).
+    builder.Services.AddSingleton<IngenIA365ERP.API.Integration.BarridoDeEntradas>();
+    if (builder.Configuration.GetValue($"{IngenIA365ERP.API.Integration.BarridoDeEntradas.Seccion}:Habilitado", true))
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<IngenIA365ERP.API.Integration.BarridoDeEntradas>());
 
     builder.Services.AddSingleton(sp => new IngenIA365ERP.Storage.Services.NotificationEmailDispatcher(
         sp.GetRequiredService<IServiceScopeFactory>(),

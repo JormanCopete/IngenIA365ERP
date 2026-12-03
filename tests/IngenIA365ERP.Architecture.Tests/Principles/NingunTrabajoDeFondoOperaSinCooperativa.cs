@@ -35,6 +35,9 @@ public class NingunTrabajoDeFondoOperaSinCooperativa
         Path.Combine("src", "Infrastructure", "IngenIA365ERP.ElectronicInvoicing", "Processor", "ProcesadorDeDocumentosElectronicos.cs"),
         // Feature 013 (T0226, T0144): el procesador de Cartera; su pasada (PasadaDeCartera) corre todo por IEjecutorEnCooperativa.
         Path.Combine("src", "Presentation", "IngenIA365ERP.API", "Integration", "ProcesadorDeCartera.cs"),
+        // Feature 033, I2 (T020): el barrido de las transacciones entrantes; lee y procesa cada una por IEjecutorEnCooperativa con
+        // ProcessInboundTransactionCommand.
+        Path.Combine("src", "Presentation", "IngenIA365ERP.API", "Integration", "BarridoDeEntradas.cs"),
     ];
 
     [Fact]

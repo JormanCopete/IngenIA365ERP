@@ -69,7 +69,8 @@ public sealed class RegisterInboundServicePaymentCommandValidator : AbstractVali
     }
 }
 
-public sealed class RegisterInboundServicePaymentCommandHandler(IApplicationDbContext db, IDateTimeService reloj)
+public sealed class RegisterInboundServicePaymentCommandHandler(IApplicationDbContext db, IDateTimeService reloj,
+    Common.Mensajeria.PublicacionDeAvisos? publicacion = null)
     : IRequestHandler<RegisterInboundServicePaymentCommand, Result<AcuseDeTransaccionDto>>
 {
     public async Task<Result<AcuseDeTransaccionDto>> Handle(RegisterInboundServicePaymentCommand request, CancellationToken ct)
@@ -105,6 +106,8 @@ public sealed class RegisterInboundServicePaymentCommandHandler(IApplicationDbCo
             if (ganadora is null) throw;
             return await RepetidaAsync(ganadora, huella, request.Origen, ct);
         }
+        // Se avisa a la cola después del commit; si el aviso se pierde, el barrido la encuentra por NextAttemptAt.
+        publicacion?.AvisarTrasElCommit(Common.Mensajeria.TiposDeAviso.EntradaProcesar, transaccion.PublicId, "recepcion");
         return Result.Success(new AcuseDeTransaccionDto(externo, EstadosDeEntrada.Nombre(transaccion.Status), RutasDeEntrada.Consulta(externo), true));
     }
 

@@ -37,14 +37,18 @@ public static class TiposDeAviso
     public const string FeSeguimiento = "fe.seguimiento";
     public const string IntegracionEntregar = "integracion.entregar";
 
+    /// <summary>Feature 033: procesar una transacción entrante (la entidad es su <c>PublicId</c>).</summary>
+    public const string EntradaProcesar = "entrada.procesar";
+
     public const string ColaEmision = "erp.fe.emision";
     public const string ColaSeguimiento = "erp.fe.seguimiento";
     public const string ColaIntegracion = "erp.integracion";
+    public const string ColaEntrada = "erp.integracion.entrada";
     public const string ColaMuertos = "erp.muertos";
 
-    public static IReadOnlyList<string> Todos { get; } = [FeEmitir, FeSeguimiento, IntegracionEntregar];
+    public static IReadOnlyList<string> Todos { get; } = [FeEmitir, FeSeguimiento, IntegracionEntregar, EntradaProcesar];
 
-    public static IReadOnlyList<string> Colas { get; } = [ColaEmision, ColaSeguimiento, ColaIntegracion];
+    public static IReadOnlyList<string> Colas { get; } = [ColaEmision, ColaSeguimiento, ColaIntegracion, ColaEntrada];
 
     /// <summary>La cola de un tipo; lanza ante uno desconocido (es un defecto de quien publica).</summary>
     public static string ColaDe(string tipo) => tipo switch
@@ -52,6 +56,7 @@ public static class TiposDeAviso
         FeEmitir => ColaEmision,
         FeSeguimiento => ColaSeguimiento,
         IntegracionEntregar => ColaIntegracion,
+        EntradaProcesar => ColaEntrada,
         _ => throw new ArgumentOutOfRangeException(nameof(tipo), tipo, "Tipo de aviso desconocido."),
     };
 }

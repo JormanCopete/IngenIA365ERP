@@ -74,7 +74,19 @@ public sealed class IntegracionesAdminModule : ICarterModule
         g.MapGet("/transactions/{id:guid}", async (Guid id, ISender s, CancellationToken ct) =>
                 await s.Send(new GetInboundTransactionQuery(null, null, id), ct))
             .WithName("IntegracionesAdmin_Transactions_Get").RequirePermission(PermisosDeIntegracionEntrada.View);
+
+        // I2 (FR-041, FR-042): corregir y reprocesar lo que está en revisión o detenido, con motivo.
+        g.MapPost("/transactions/{id:guid}/correction", async (Guid id, CorreccionRequest b, ISender s, CancellationToken ct) =>
+                await s.Send(new CorrectInboundTransactionCommand(id, b.VehiculoReferencia, b.PlacaExterno, b.Servicio, b.Reason ?? string.Empty), ct))
+            .WithName("IntegracionesAdmin_Transactions_Correct").RequirePermission(PermisosDeIntegracionEntrada.Reprocess);
+        g.MapPost("/transactions/{id:guid}/reprocess", async (Guid id, MotivoRequest b, ISender s, CancellationToken ct) =>
+                await s.Send(new ReprocessInboundTransactionCommand(id, b.Reason ?? string.Empty), ct))
+            .WithName("IntegracionesAdmin_Transactions_Reprocess").RequirePermission(PermisosDeIntegracionEntrada.Reprocess);
     }
+
+    public sealed record CorreccionRequest(string? VehiculoReferencia, string? PlacaExterno, string? Servicio, string? Reason);
+
+    public sealed record MotivoRequest(string? Reason);
 
     public sealed record CrearClienteRequest(string? Name, InboundNoticePolicy NoticePolicy, Guid? PaymentMeansPublicId, InboundScopes? Scopes,
         string? AllowedIps, int? RateLimitPerMinute);

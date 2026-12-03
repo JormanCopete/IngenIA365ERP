@@ -23,13 +23,13 @@ final** (I6). Un commit por entrega.
 
 ## I2 — Procesador
 
-- [ ] T020 Cola `erp.integracion.entrada` (quorum) + barrido + arrendamiento
-- [ ] T021 `ResolucionDeVehiculo` extraída del POS y usada por los dos
-- [ ] T022 Venta por Comercial con `ExternalReference INT:…`, cliente D-01, medio D-02
-- [ ] T023 `DecisionDeAvisoEntrante` (pura, tabla de verdad completa) y motivo `IntegracionSinAviso`
-- [ ] T024 Reintentos, tope por parámetro, `Detenido` → mensajes muertos, métricas
-- [ ] T025 Corregir y reprocesar (`EnRevision`, `Detenido`)
-- [ ] T026 Pruebas unitarias del procesador y de la decisión
+- [x] T020 Cola `erp.integracion.entrada` (quorum) + barrido + arrendamiento — `BarridoDeEntradas` (`Integraciones:Procesador`), arrendamiento **por fila** (`ArrendamientoDeEntradas`, `ExecuteUpdateAsync`); sin arrendamiento por cooperativa para no sembrar `NombresDeArrendamiento`
+- [x] T021 `ResolucionDeVehiculo` extraída del POS y usada por los dos — **por reutilización**: el procesador llama a `IReferenciaDeLineaDeVenta.ResolverAsync`, la misma puerta de la caja; no hizo falta extraer nada
+- [x] T022 Venta por Comercial con `ExternalReference INT:…`, cliente D-01, medio D-02 — `INT:{transacción:N}` (cabe en los 60), borrador → precio → pago → confirmar; fecha del pago o hoy si el mes está cerrado
+- [x] T023 `DecisionDeAvisoEntrante` (pura, tabla de verdad completa) y motivo `IntegracionSinAviso` — el motivo es `ChargeReviewFlag.NoticeByIntegration` vía `ContextoDeAvisoEntrante`; el aviso vivo se lee del envío (`AvisoVivo`)
+- [x] T024 Reintentos, tope por parámetro, `Detenido` → mensajes muertos, métricas — tope `Integracion.TopeDeIntentos`; `DeadLetterKind.InboundTransaction`; alertas `Integracion.EntradaEnRevision`/`EntradaDetenida`
+- [x] T025 Corregir y reprocesar (`EnRevision`, `Detenido`) — `POST /api/integraciones/admin/transactions/{id}/correction|reprocess`
+- [x] T026 Pruebas unitarias del procesador y de la decisión — `IntegracionesDeEntradaI2Tests`; la venta completa queda para las e2e de I6
 
 ## I3 — Pantallas
 
