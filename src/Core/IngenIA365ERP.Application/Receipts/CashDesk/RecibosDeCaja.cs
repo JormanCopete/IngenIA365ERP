@@ -31,7 +31,9 @@ public static class RecibosDeCaja
         var aplicaciones = (await db.ReceiptApplications.AsNoTracking().Where(a => a.ReceiptId == r.Id).OrderBy(a => a.Ordinal).ToListAsync(ct))
             .Select(a => new AplicacionDelReciboDto(a.PublicId, a.Ordinal, a.Target, masked ? Enmascarar(a.ProductNumber) : a.ProductNumber, a.Amount, a.LoanModality,
                 a.AccountModality, a.PrepaymentChoice, a.AdvanceNoticeAccepted, a.MiscConceptId is { } c ? conceptos.GetValueOrDefault(c) : null,
-                a.ModuleVoucherNumber, a.FinalityUntil, a.Status, masked ? null : a.ModuleVoucherPublicId) { AdvanceDiscount = a.AdvanceDiscount }).ToList();
+                a.ModuleVoucherNumber, a.FinalityUntil, a.Status, masked ? null : a.ModuleVoucherPublicId) {
+                    AdvanceDiscount = a.AdvanceDiscount, ConceptDiscount = a.ConceptDiscount, ConceptDiscountOptionCode = a.ConceptDiscountOptionCode,
+                }).ToList();
         var medios = await (from m in db.ReceiptMeans.AsNoTracking()
                             join p in db.PaymentMeans.AsNoTracking().IgnoreQueryFilters() on m.PaymentMeansId equals p.Id
                             where m.ReceiptId == r.Id
@@ -110,6 +112,12 @@ public sealed record LineaDelReciboModel(int Ordinal, string Description, string
 
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado que asumió la cooperativa en esta línea; nulo sin descuento. (nuevo)</summary>
     public decimal? AdvanceDiscount { get; init; }
+
+    /// <summary>Feature 032 (2026-12-03): el descuento de la opción del concepto vario que asumió el fondo; nulo sin descuento. (nuevo)</summary>
+    public decimal? ConceptDiscount { get; init; }
+
+    /// <summary>Feature 032: el código de la opción de descuento del concepto. (nuevo)</summary>
+    public string? ConceptDiscountOption { get; init; }
 
     /// <summary>La modalidad del pago a un crédito, en palabras (la cuota, lo vencido, la cancelación…).</summary>
     public string? Modality { get; init; }
@@ -201,6 +209,7 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
                 : a.Ordinal >= 1 && a.Ordinal <= itemsDeLaOperacion.Count && itemsDeLaOperacion[a.Ordinal - 1].IsRounding ? "Redondeo al peso"
                 : Modalidad(a.LoanModality),
             AdvanceDiscount = a.AdvanceDiscount,
+            ConceptDiscount = a.ConceptDiscount, ConceptDiscountOption = a.ConceptDiscountOptionCode,
         }).ToList();
         var nombresDeMedios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(p => medios.Select(m => m.PaymentMeansId).Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => p.Name, ct);
@@ -217,7 +226,7 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
             oficina, punto, caja, cajero, r.ValueDate, r.RegisteredAt, dto.PayerName, efectua, r.PayerIsThirdParty, r.Status == ReceiptState.Voided, r.TotalApplied,
             r.TotalMeans, r.ChangeGiven, origen, lineas, mediosDelDocumento)
         {
-            PayerTaxId = documento, TotalDiscount = dto.Applications.Sum(a => a.AdvanceDiscount ?? 0m),
+            PayerTaxId = documento, TotalDiscount = dto.Applications.Sum(a => (a.AdvanceDiscount ?? 0m) + (a.ConceptDiscount ?? 0m)),
         };
     }
 

@@ -23,7 +23,7 @@
                         <div class="kpi-card"><span class="label">Aplicado</span><span class="kpi-value">@LecturaDeValor.MostrarMonto(doc.TotalApplied)</span></div>
                         @if (doc.TotalDiscount != 0m)
                         {
-                            <div class="kpi-card"><span class="label">Descuento por anticipo</span><span>@LecturaDeValor.MostrarMonto(doc.TotalDiscount)</span></div>
+                            <div class="kpi-card"><span class="label">Descuentos</span><span>@LecturaDeValor.MostrarMonto(doc.TotalDiscount)</span></div>
                         }
                         <div class="kpi-card"><span class="label">Recibido</span><span>@LecturaDeValor.MostrarMonto(doc.TotalMeans)</span></div>
                         <div class="kpi-card"><span class="label">Vueltas</span><span>@LecturaDeValor.MostrarMonto(doc.ChangeGiven)</span></div>
@@ -73,7 +73,7 @@
                                         <td>@l.Product</td>
                                         <td>@(l.Modality ?? l.Choice ?? "")</td>
                                         <td class="numero">@LecturaDeValor.MostrarMonto(l.Amount)</td>
-                                        <td class="numero">@(l.AdvanceDiscount is { } ad && ad != 0m ? LecturaDeValor.MostrarMonto(ad) : "")</td>
+                                        <td class="numero">@((l.AdvanceDiscount ?? l.ConceptDiscount) is { } ad && ad != 0m ? LecturaDeValor.MostrarMonto(ad) : "")@(l.ConceptDiscountOption is { } op ? $" ({op})" : "")</td>
                                         <td>@l.ModuleVoucher @(l.FinalityUntil is { } f ? $"· en firme desde {f:yyyy-MM-dd}" : "")</td>
                                         <td>
                                             @if (producto is { Target: 1, ProductPublicId: { } credito })

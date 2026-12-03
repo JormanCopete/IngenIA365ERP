@@ -35,6 +35,20 @@ public sealed record TerceroPermitidoDto(Guid PersonPublicId, string Name, strin
 /// <summary>2026-12-01: un tercero permitido al crear o editar un concepto. (nuevo)</summary>
 public sealed record TerceroPermitidoRequest(Guid PersonPublicId, bool IsDefault = false);
 
+/// <summary>Feature 032: las opciones de descuento de un concepto vario y la cuenta del fondo que lo asume (nula = sin regla). (nuevo)</summary>
+public sealed record DescuentosDelConceptoDto(Guid MiscConceptPublicId, string Code, string Name, IReadOnlyList<OpcionDeDescuentoDeConceptoDto> Options,
+    CuentaDelDescuentoDto? Account);
+
+/// <summary>Feature 032: la cuenta del descuento de un concepto en la matriz de Recaudo. (nuevo)</summary>
+public sealed record CuentaDelDescuentoDto(string ConceptCode, string AccountCode, string AccountName, Guid AccountPublicId = default, bool Specific = true);
+
+public sealed record CrearOpcionDeDescuentoRequest(string Code, string Name, decimal Fraction, decimal? Amount, bool OnlyAssociates, DateOnly ValidFrom,
+    DateOnly? ValidTo = null);
+
+public sealed record EditarOpcionDeDescuentoRequest(string Name, bool OnlyAssociates, DateOnly? ValidTo, int Status);
+
+public sealed record CuentaDelDescuentoRequest(Guid AccountPublicId);
+
 public sealed record TalonarioDto(Guid PublicId, Guid CollectionPointPublicId, string CollectionPointCode, int FromNumber, int ToNumber,
     string RegisteredBy, int Status, DateTime CreatedAt);
 
