@@ -168,14 +168,19 @@ F9 y F10 no se repiten en la barra de atajos (desde el 2026-12-02): ya son los d
 - La **fecha** no puede ser futura y tiene que caer en un período contable abierto. Si no, la ventana lo avisa debajo del encabezado y «Contabilizar» queda deshabilitado. El aviso dice qué meses están abiertos. La apertura tiene su propio rango y no pasa por esta regla.
 - Mientras la ventana carga o guarda, los botones que escriben quedan deshabilitados. Un comprobante contabilizado se abre de sólo lectura: sólo se imprime, se baja a Excel, se le agregan soportes o se anula (reversa).
 
-**Saldos de la línea activa (desde el 2026-12-02).** El panel **Saldos** de la derecha está abierto por defecto, y el botón **Saldos** lo oculta o lo muestra (el equipo lo recuerda). Muestra, a la fecha del comprobante:
+**Saldos bajo la línea que se digita (desde el 2026-12-03).** Debajo de la línea en la que está el cursor sale una segunda línea, de sólo lectura, con el saldo de cada campo debajo de él. Los saldos son a la fecha del comprobante:
 
-- el saldo de la cuenta;
-- el del tercero, si la línea lo tiene;
-- el del documento cruce, si la línea tiene tercero y documento;
-- el del centro de costo, si la línea lo tiene.
+- bajo **Cuenta**, el saldo de la cuenta;
+- bajo **Tercero**, el del tercero en esa cuenta, si la línea lo tiene;
+- bajo **Doc. cruce**, el del documento, si la línea tiene tercero y documento;
+- bajo **Centro**, el del centro de costo, si la línea lo tiene;
+- bajo **Débito** y **Crédito**, cómo quedaría la cuenta con lo que suma este comprobante.
 
-Al lado de cada saldo va lo que suma este comprobante y cómo quedaría. Los saldos van por la naturaleza de la cuenta: un número negativo está contra su naturaleza. Si un valor deja la cuenta, el tercero o el documento sobregirados, el panel lo avisa. **Es sólo informativo: no impide guardar ni contabilizar.** Sólo cuenta lo contabilizado: los borradores no suman.
+Al pasar a otra línea, la segunda línea se va con el cursor: cada línea ya digitada queda en un solo renglón. Los saldos van por la naturaleza de la cuenta, así que un número negativo está contra su naturaleza. Si el valor deja la cuenta sobregirada, la línea lo avisa. **Es sólo informativo: no impide guardar ni contabilizar.** Sólo cuenta lo contabilizado: los borradores no suman.
+
+**Panel de saldos (opcional).** El botón **Panel de saldos** abre a la derecha un panel con los mismos saldos de la línea activa, en tabla: lo que suma este comprobante y cómo quedaría cada uno. Arranca oculto porque ocupa espacio. El mismo botón lo oculta, y el equipo recuerda lo elegido.
+
+**Buscar la cuenta (desde el 2026-12-03).** Desde el cuarto carácter, el campo de la cuenta trae la lista de cuentas que coinciden por código o por nombre, como el buscador de personas del estado de cuenta. Las flechas se mueven por la lista y Enter elige. Si lo escrito es un código exacto, Enter toma esa cuenta. En el modo «ventana», si no hay ninguna marcada, abre la ventana de búsqueda (F2).
 
 **Terceros con saldo (F7).** En una cuenta que exige tercero, el botón ≡ del tercero o F7 abre una ventana con los terceros que tienen saldo en esa cuenta a la fecha. Van de diez en diez, del mayor saldo al menor, y se buscan por documento o nombre. **Otro tercero** busca entre todas las personas, aunque no tengan saldo, y permite crear una nueva.
 
@@ -186,7 +191,7 @@ Al lado de cada saldo va lo que suma este comprobante y cómo quedaría. Los sal
 
 **Documento cruce nuevo** pone en la línea un tipo, un número, un valor y si va al débito o al crédito.
 
-**Las líneas se reacomodan.** Cuando el espacio de las líneas se angosta, por la pantalla o por el panel lateral, cada línea pasa a ser una tarjeta con sus campos en rejilla y el rótulo encima. En pantallas muy angostas los campos van de dos en dos.
+**Una fila por línea.** Desde el 2026-12-03 las líneas ya no se convierten en tarjetas cuando el espacio se angosta: cada línea ocupa un renglón y, si no cabe, la grilla se desplaza a lo ancho.
 
 Los pasos y la ayuda de la derecha van ocultos. **Pasos y ayuda** los muestra, y el equipo lo recuerda. Los soportes se adjuntan desde el botón **Soportes** del pie.
 
