@@ -770,6 +770,13 @@ public static class ParametrosDeCartera
     public const string CaptacionesDestinatariosReversoTardio = "Captaciones.DestinatariosReversoTardio";
 
     /// <summary>
+    /// 2026-12-03 (pedido del dueño): aprobar o negar el retiro del asociado exige el punto del acta cerrada del órgano (consejo o junta). Con
+    /// «No», quien tenga el permiso <c>Lending.MembershipWithdrawals.Approve</c> lo decide sin acta (el acta, si se indica, se sigue validando). De fábrica
+    /// «Sí»: lo de siempre. (nuevo)
+    /// </summary>
+    public const string CaptacionesRetiroExigeActa = "Captaciones.RetiroExigeActa";
+
+    /// <summary>
     /// Decisión del dueño del 2026-10-18: la periodicidad del formato de cartera del SICSES es <b>informativa</b> y la decide la entidad según su
     /// calendario. Los meses de corte en que la cooperativa reporta, separados por coma (<c>3,6,9,12</c> si reporta trimestral); vacío, los del
     /// documento <c>TiposDeOrganizacion</c> para su tipo y nivel. Sólo alimenta el aviso del plazo y la advertencia de mes fuera de la periodicidad:
@@ -1628,6 +1635,12 @@ public static class ParametrosDeCartera
         {
             PendienteDeValidar = "Sin mapeo: cada cooperativa lo arma con su catálogo de motivos de retiro (D46, 2026-10-18).",
         },
+        // 2026-12-03 (pedido del dueño): el retiro del asociado se decide sin acta donde una sola persona atiende todo.
+        SiNo(Modulo, CaptacionesRetiroExigeActa,
+            "Aprobar o negar el retiro de un asociado exige el punto del acta cerrada del consejo o la junta que lo decidió. Con «No», quien tenga el "
+            + "permiso de aprobar retiros lo decide sin acta (para cooperativas donde una sola persona atiende todo; junto con "
+            + "Segregacion.UnaPersonaHaceTodo, la misma persona radica, aprueba, liquida y aprueba la devolución).",
+            true, K7, General),
         Texto(CaptacionesDestinatariosReversoTardio,
             "Correos adicionales, separados por coma o punto y coma, que reciben el aviso del reverso tardío de un pago del cruce al retiro (además de "
             + "la gerencia y la revisoría fiscal).",

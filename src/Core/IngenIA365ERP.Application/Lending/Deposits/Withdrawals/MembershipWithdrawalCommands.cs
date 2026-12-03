@@ -62,10 +62,11 @@ public enum DecisionSobreRetiro
 /// <summary>
 /// <c>POST …/{id}/approve</c> y <c>…/reject</c> (<c>DecideMembershipWithdrawalCommand</c>, <c>Lending.MembershipWithdrawals.Approve</c>): registra lo que
 /// decidió el órgano con el punto del acta cerrada (sujeto <c>MembershipWithdrawal</c> y este trámite; si no, <c>Lending.Session.ItemMismatch</c>); quien
-/// lo radicó no lo decide (<c>Lending.Segregation.Conflict</c>). Aprobar fija la fecha efectiva y emite <c>RetiroDeAsociadoAprobado</c> en el mismo
-/// guardado. (nuevo)
+/// lo radicó no lo decide (<c>Lending.Segregation.Conflict</c>, salvo <c>Segregacion.UnaPersonaHaceTodo</c>). Aprobar fija la fecha efectiva y emite
+/// <c>RetiroDeAsociadoAprobado</c> en el mismo guardado. Con <c>Captaciones.RetiroExigeActa</c> en «No» (2026-12-03) el punto es opcional; si se indica,
+/// se valida igual. (nuevo)
 /// </summary>
-public sealed record DecideMembershipWithdrawalCommand(Guid WithdrawalPublicId, DecisionSobreRetiro Decision, Guid SessionItemPublicId,
+public sealed record DecideMembershipWithdrawalCommand(Guid WithdrawalPublicId, DecisionSobreRetiro Decision, Guid? SessionItemPublicId,
     DateOnly? EffectiveDate, string Reason) : IRequest<Result<MembershipWithdrawalDto>>, IOperacionIdempotente, IConMotivo
 {
     public Guid OperationKey { get; init; }
@@ -94,7 +95,7 @@ public sealed class DecideMembershipWithdrawalCommandValidator : ValidadorConMot
     public DecideMembershipWithdrawalCommandValidator()
     {
         RuleFor(x => x.WithdrawalPublicId).NotEmpty();
-        RuleFor(x => x.SessionItemPublicId).NotEmpty();
+        RuleFor(x => x.SessionItemPublicId).NotEqual(Guid.Empty).When(x => x.SessionItemPublicId is not null);
         RuleFor(x => x.Decision).IsInEnum();
         RuleFor(x => x.EffectiveDate).NotNull().WithMessage("Indique la fecha del retiro.").When(x => x.Decision == DecisionSobreRetiro.Approve);
     }
@@ -211,10 +212,20 @@ public sealed class DecideMembershipWithdrawalCommandHandler(
         if (leido.IsFailure) return Falla(leido.Error);
         if (leido.Value.Status != MembershipWithdrawalStatus.Filed) return Falla(ErroresDeRetiro.NoRadicado(leido.Value.Status));
 
-        var punto = request.Decision == DecisionSobreRetiro.Approve
-            ? await puntos.ValidarAsync(request.SessionItemPublicId, LendingDecisionSubjects.MembershipWithdrawal, request.WithdrawalPublicId, ct)
-            : await RechazoAsync(request.SessionItemPublicId, request.WithdrawalPublicId, ct);
-        if (punto.IsFailure) return Falla(punto.Error);
+        // El punto del acta: obligatorio salvo Captaciones.RetiroExigeActa en «No»; si se indica, se valida igual.
+        int? puntoId = null;
+        if (request.SessionItemPublicId is { } item)
+        {
+            var punto = request.Decision == DecisionSobreRetiro.Approve
+                ? await puntos.ValidarAsync(item, LendingDecisionSubjects.MembershipWithdrawal, request.WithdrawalPublicId, ct)
+                : await RechazoAsync(item, request.WithdrawalPublicId, ct);
+            if (punto.IsFailure) return Falla(punto.Error);
+            puntoId = punto.Value.ItemId;
+        }
+        else if (await retiros.ExigeActaAsync(hoy, ct))
+        {
+            return Falla(ErroresDeRetiro.SinActa());
+        }
         if (request.Decision == DecisionSobreRetiro.Approve && request.EffectiveDate is { } efectiva && efectiva < leido.Value.FiledOn)
             return Falla(ErroresDeRetiro.FechaEfectiva(efectiva, leido.Value.FiledOn));
 
@@ -233,7 +244,7 @@ public sealed class DecideMembershipWithdrawalCommandHandler(
             var ahora = reloj.UtcNow;
             if (request.Decision == DecisionSobreRetiro.Reject)
             {
-                retiro.Rechazar(punto.Value.ItemId, usuario, request.Reason, ahora);
+                retiro.Rechazar(puntoId, usuario, request.Reason, ahora);
             }
             else
             {
@@ -241,11 +252,13 @@ public sealed class DecideMembershipWithdrawalCommandHandler(
                 var sucursal = await emision.SucursalContableAsync(cuenta.BranchId, ct);
                 if (sucursal.IsFailure) return Falla(sucursal.Error);
                 var persona = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == retiro.PersonId).Select(p => p.PublicId).FirstAsync(ct);
-                var sesion = await (from i in db.SessionItems.AsNoTracking()
-                                    join s in db.LendingSessions.AsNoTracking() on i.SessionId equals s.Id
-                                    join b in db.GoverningBodies.AsNoTracking() on s.GoverningBodyId equals b.Id
-                                    where i.Id == punto.Value.ItemId
-                                    select new { s.Number, s.HeldOn, Organo = b.Name }).FirstAsync(ct);
+                var sesion = puntoId is { } idDelPunto
+                    ? await (from i in db.SessionItems.AsNoTracking()
+                             join s in db.LendingSessions.AsNoTracking() on i.SessionId equals s.Id
+                             join b in db.GoverningBodies.AsNoTracking() on s.GoverningBodyId equals b.Id
+                             where i.Id == idDelPunto
+                             select new { Number = (string?)s.Number, s.HeldOn, Organo = b.Name }).FirstAsync(ct)
+                    : new { Number = (string?)null, HeldOn = hoy, Organo = string.Empty };
                 var efectiva = request.EffectiveDate ?? hoy;
                 retiro.EffectiveDate = efectiva;
                 var mapeo = parametros is null ? null : await parametros.LeerAsync(ParametrosDeCartera.CaptacionesMotivosDeRetiroDeAsociados, hoy, ct: ct);
@@ -256,7 +269,7 @@ public sealed class DecideMembershipWithdrawalCommandHandler(
                     },
                     new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name }, hoy,
                     mapeo is { IsSuccess: true } ? CodigoDeMotivo(mapeo.Value.Texto, retiro.Cause) : null), ct);
-                retiro.Aprobar(punto.Value.ItemId, efectiva, usuario, request.Reason, ahora, mensaje);
+                retiro.Aprobar(puntoId, efectiva, usuario, request.Reason, ahora, mensaje);
             }
             intervenciones.Registrar(verificada.Value, RetirosDeAsociado.Expediente, retiro.PublicId);
             await db.SaveChangesAsync(ct);
