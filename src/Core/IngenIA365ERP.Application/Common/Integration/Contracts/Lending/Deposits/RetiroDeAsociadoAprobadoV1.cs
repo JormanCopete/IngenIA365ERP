@@ -38,10 +38,13 @@ public sealed record RetiroDeAsociadoAprobadoV1
     public UserRefV1 ApprovedBy { get; init; } = new();
 }
 
-/// <summary>El punto de acta que aprobó el retiro (mensajes.md §5.1, <c>approval</c>).</summary>
+/// <summary>
+/// El punto de acta que aprobó el retiro (mensajes.md §5.1, <c>approval</c>). Sin acta (<c>Captaciones.RetiroExigeActa</c> en «No»), el punto y el número
+/// van nulos, el órgano vacío y la fecha es la del registro de la decisión.
+/// </summary>
 public sealed record MembershipWithdrawalApprovalV1
 {
-    public Guid SessionItemPublicId { get; init; }
+    public Guid? SessionItemPublicId { get; init; }
 
     public string? SessionNumber { get; init; }
 

@@ -63,7 +63,7 @@
                 @if (r.Approval is { } a)
                 {
                     <p>
-                        Decisión del órgano @(a.SessionNumber is { } n ? $"(acta {n})" : "") el @a.On.ToLocalTime().ToString("dd/MM/yyyy")
+                        @(a.SessionItemPublicId is null ? "Decisión sin acta" : "Decisión del órgano") @(a.SessionNumber is { } n ? $"(acta {n})" : "") el @a.On.ToLocalTime().ToString("dd/MM/yyyy")
                         @(a.EffectiveDate is { } f ? $"· fecha del retiro {f:dd/MM/yyyy}" : "") @(string.IsNullOrWhiteSpace(a.Reason) ? "" : $"· {a.Reason}")
                     </p>
                 }
@@ -191,7 +191,14 @@
             <IndicadorDeCarga Cargando="@_accion.Activa" Texto="Registrando…">
                 @if (_dialogo is Dialogo.Aprobar or Dialogo.Negar)
                 {
-                    <label class="campo campo-ancho">Punto del acta cerrada (PublicId) * <input class="e-input" @bind="_punto" /></label>
+                    @if (ExigeActa)
+                    {
+                        <label class="campo campo-ancho">Punto del acta cerrada (PublicId) * <input class="e-input" @bind="_punto" /></label>
+                    }
+                    else
+                    {
+                        <p class="texto-apoyo">La cooperativa decide los retiros sin acta (parámetro Captaciones.RetiroExigeActa): basta con la fecha y el motivo.</p>
+                    }
                     @if (_dialogo == Dialogo.Aprobar)
                     {
                         <label class="campo">Fecha del retiro * <input class="e-input" type="date" @bind="_fechaEfectiva" /></label>
@@ -258,14 +265,20 @@
     private string Titulo() => _dialogo switch
     {
         Dialogo.Desistir => "Desistir del retiro",
-        Dialogo.Aprobar => "Registrar la aprobación del órgano",
-        Dialogo.Negar => "Registrar la negación del órgano",
+        Dialogo.Aprobar => ExigeActa ? "Registrar la aprobación del órgano" : "Aprobar el retiro",
+        Dialogo.Negar => ExigeActa ? "Registrar la negación del órgano" : "Negar el retiro",
         _ => "Aprobar la devolución pendiente",
     };
 
+    /// <summary>Si decidir el retiro exige el punto del acta (Captaciones.RetiroExigeActa; sin dato, sí).</summary>
+    private bool ExigeActa => _retiro?.DecisionRequiresSessionItem ?? true;
+
+    /// <summary>El punto del acta escrito (nulo si no se exige y quedó vacío).</summary>
+    private Guid? Punto() => Guid.TryParse(_punto, out var punto) ? punto : null;
+
     private bool Completo() =>
         !string.IsNullOrWhiteSpace(_motivo)
-        && (_dialogo is not (Dialogo.Aprobar or Dialogo.Negar) || Guid.TryParse(_punto, out _))
+        && (_dialogo is not (Dialogo.Aprobar or Dialogo.Negar) || !ExigeActa || Punto() is not null)
         && (_dialogo != Dialogo.Aprobar || _fechaEfectiva is not null);
 
     private async Task ConfirmarAsync()
@@ -277,8 +290,8 @@
         var r = _dialogo switch
         {
             Dialogo.Desistir => await Cliente.DesistirRetiroAsync(Id, motivo, _clave),
-            Dialogo.Aprobar => await Cliente.AprobarRetiroAsync(Id, new DecisionDeRetiroRequest(Guid.Parse(_punto!), DateOnly.FromDateTime(_fechaEfectiva!.Value), motivo), _clave),
-            Dialogo.Negar => await Cliente.NegarRetiroAsync(Id, new DecisionDeRetiroRequest(Guid.Parse(_punto!), null, motivo), _clave),
+            Dialogo.Aprobar => await Cliente.AprobarRetiroAsync(Id, new DecisionDeRetiroRequest(Punto(), DateOnly.FromDateTime(_fechaEfectiva!.Value), motivo), _clave),
+            Dialogo.Negar => await Cliente.NegarRetiroAsync(Id, new DecisionDeRetiroRequest(Punto(), null, motivo), _clave),
             _ => await Cliente.AprobarDevolucionDeRetiroAsync(Id, new AprobarDevolucionDeRetiroRequest(null, null, motivo), _clave),
         };
         if (!r.IsSuccess || r.Value is null) { _error = string.Join(" ", LineasDeCreditoClient.Explicar(r)); return; }
