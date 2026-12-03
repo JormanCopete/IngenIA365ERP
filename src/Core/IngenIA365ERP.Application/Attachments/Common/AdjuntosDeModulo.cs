@@ -233,6 +233,17 @@ public static class AdjuntosDeModulo
     /// </summary>
     public const string LogotipoDeCartera = "LendingLogo";
 
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): el logotipo de la cooperativa en el encabezado de la factura en carta y de las tirillas (venta, documento
+    /// equivalente, notas). Es opcional: sin él, el encabezado lleva sólo los datos de la empresa. El dueño es la empresa (<c>COR_Companies</c>, la
+    /// primera viva). Se sube, se reemplaza y se borra con <c>ElectronicInvoicing.Settings.Manage</c>, sólo JPEG o PNG; la impresión toma el último
+    /// disponible. Borrarlo todo quita el logotipo de lo que se imprima en adelante.
+    /// </summary>
+    public const string LogotipoDeImpresos = "PrintLogo";
+
+    /// <summary>Quien administra la configuración de la facturación sube, ve y borra el logotipo de los impresos.</summary>
+    private const string AdministrarFacturacionElectronica = "ElectronicInvoicing.Settings.Manage";
+
     /// <summary>Feature 013, US13 (T0781, I6): la imagen de la firma de los documentos de Cartera; las mismas reglas que <see cref="LogotipoDeCartera"/>.</summary>
     public const string ImagenDeFirmaDeCartera = "LendingSignatureImage";
 
@@ -657,6 +668,7 @@ public static class AdjuntosDeModulo
             CorreccionDeDocumento => CorregirDocumentos,
             SoporteDelFondoDeLiquidez => VerFondoDeLiquidez,
             LogotipoDeCartera or ImagenDeFirmaDeCartera => LeerDocumentosDeCartera,
+            LogotipoDeImpresos => AdministrarFacturacionElectronica,
             DocumentoDeProcesoJuridico => LeerCobranza,
             ConstanciaDeAvisoPrevio => LeerAvisosPrevios,
             SoporteDeReclamoSobreElReporte => LeerReclamos,
@@ -1041,6 +1053,15 @@ public static class AdjuntosDeModulo
             if (!await permisos.HasPermissionAsync(ElegirModeloDeDeterioro, ct)) return new Error("Generic.NotFound", "Propuesta no encontrada.");
             return await EleccionRegistradaAsync(db, ownerEntityPublicId, ct) ? CambioDelModeloBloqueado() : null;
         }
+        if (ownerEntityType == LogotipoDeImpresos)
+        {
+            if (contentType is not null && !TiposDeImagenDeCartera.Contains(contentType))
+                return new Error(AttachmentErrorCodes.Validation_MimeTypeNotAllowed, "El logotipo va en JPEG o PNG.");
+            if (!await permisos.HasPermissionAsync(AdministrarFacturacionElectronica, ct)
+                || !await db.Companies.AnyAsync(c => c.PublicId == ownerEntityPublicId && !c.IsDeleted, ct))
+                return new Error("Generic.NotFound", "Empresa no encontrada.");
+            return null;
+        }
         if (ownerEntityType != Comprobante)
             return new Error(AttachmentErrorCodes.OwnerNotAllowed,
                 "Este tipo de documento todavía no admite soportes.");
@@ -1225,6 +1246,12 @@ public static class AdjuntosDeModulo
                 return new Error("Generic.NotFound", "Adjunto no encontrado.");
             return attachmentPublicId is { } adjunto && await ImagenReemplazadaAsync(db, ownerEntityType, adjunto, ct) ? null : ImagenVigente(ownerEntityType);
         }
+        // 2026-12-03: el logotipo de los impresos se borra cuando se quiera (también el vigente: así se deja de imprimir), con el permiso de la
+        // configuración de la facturación. Lo ya impreso no cambia.
+        if (ownerEntityType == LogotipoDeImpresos)
+            return permisos is not null && await permisos.HasPermissionAsync(AdministrarFacturacionElectronica, ct)
+                ? null
+                : new Error("Generic.NotFound", "Adjunto no encontrado.");
         // La imagen de un producto la borra quien administra el catálogo (T221); el borrado queda auditado por el comando.
         if (ownerEntityType == ProductoDeInventario)
             return permisos is not null && await permisos.HasPermissionAsync(AdministrarCatalogo, ct)
