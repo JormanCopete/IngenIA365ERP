@@ -100,6 +100,18 @@ public static partial class MapaDelMenu
         return delModulo.Count == 0 || delModulo.Any(o => PuedeVer(o, codigos));
     }
 
+    /// <summary>
+    /// 2026-12-02: si la dirección actual es una opción de ese submenú del módulo. La usa el submenú plegable
+    /// (<c>NavMenuSubgroup</c>) igual que el módulo usa <see cref="ElModuloContiene"/>.
+    /// </summary>
+    public static bool ElSubgrupoContiene(string modulo, string subgrupo, string rutaActual)
+    {
+        var ruta = rutaActual.Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
+        if (ruta.Length == 0) ruta = "/";
+        return Opciones.Any(o => string.Equals(o.Modulo, modulo, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(o.Subgrupo, subgrupo, StringComparison.OrdinalIgnoreCase) && Coincide(o.RutaSinConsulta, ruta));
+    }
+
     private static bool Coincide(string opcion, string ruta)
     {
         if (opcion == "/") return ruta == "/";
