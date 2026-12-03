@@ -28,23 +28,37 @@ public sealed record TicketDto(
     IReadOnlyList<string> Footer,
     IReadOnlyList<string>? Notes = null);
 
-public sealed record TicketHeaderDto(string CompanyName, string Nit, string BranchName, string? Address, string? ResolutionText, string RegimeText);
+/// <summary>
+/// El encabezado. 2026-12-03 (pedido del dueño): además teléfono, correo, municipio, logotipo opcional (data URI), la condición tributaria en
+/// palabras y el pie del software, como las facturas en tirilla que reciben los clientes.
+/// </summary>
+public sealed record TicketHeaderDto(string CompanyName, string Nit, string BranchName, string? Address, string? ResolutionText, string RegimeText,
+    string? Phone = null, string? Email = null, string? City = null, string? LogoDataUri = null, IReadOnlyList<string>? TaxConditions = null,
+    string? SoftwareFooter = null);
 
-public sealed record TicketDocumentDto(string ClassLabel, string Prefix, long? Number, DateTime? IssuedAt, string? CashRegisterCode, string? CashierName, string? SalespersonName);
+/// <summary>El documento. 2026-12-03: la forma de pago («Contado»/«Crédito») y el vencimiento si es a crédito.</summary>
+public sealed record TicketDocumentDto(string ClassLabel, string Prefix, long? Number, DateTime? IssuedAt, string? CashRegisterCode, string? CashierName,
+    string? SalespersonName, string? PaymentForm = null, DateOnly? DueDate = null);
 
-public sealed record TicketPartyDto(string Name, string IdType, string IdNumber);
+/// <summary>El comprador. 2026-12-03: también su teléfono, dirección y correo (de la copia fiscal).</summary>
+public sealed record TicketPartyDto(string Name, string IdType, string IdNumber, string? Phone = null, string? Address = null, string? Email = null);
 
 public sealed record TicketLineDto(string Code, string Description, decimal Quantity, string UnitCode, decimal UnitPrice, decimal Discount, decimal Total, string TaxMark);
 
-public sealed record TicketTaxDto(string Label, decimal Base, decimal Amount);
+/// <summary>Un impuesto: rótulo («IVA19»), base y valor. 2026-12-03: la tarifa en porcentaje (19), si la hay.</summary>
+public sealed record TicketTaxDto(string Label, decimal Base, decimal Amount, decimal? RatePercent = null);
 
 public sealed record TicketWithholdingDto(string Label, decimal Amount);
 
-public sealed record TicketTotalsDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal Total, decimal AmountDue);
+/// <summary>Los totales. 2026-12-03: venta gravada y excluida (sin impuesto), como el «detalle de valores» de las tirillas que conocen los clientes.</summary>
+public sealed record TicketTotalsDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal Total, decimal AmountDue,
+    decimal? Taxable = null, decimal? NonTaxable = null);
 
 public sealed record TicketPaymentDto(string MeansName, decimal Amount, string? Reference, string? Last4);
 
-public sealed record TicketElectronicDto(string UniqueCodeKind, string UniqueCode, string QrContent, string? Legend);
+/// <summary>El bloque electrónico. 2026-12-03: el QR como imagen (data URI) y la fecha de validación.</summary>
+public sealed record TicketElectronicDto(string UniqueCodeKind, string UniqueCode, string QrContent, string? Legend, string? QrImage = null,
+    DateTime? ValidatedAt = null);
 
 /// <summary>
 /// La opción de la tirilla <b>(nuevo)</b>. La fija la API por ambiente, como <c>PuestaEnMarchaOptions</c>:
@@ -62,7 +76,8 @@ public sealed class TirillaOptions
 /// <c>INV_DocumentPayments</c> (nunca el número de la tarjeta: sólo <c>last4</c>). Con <c>copy</c> lleva la marca «COPIA»; en el ambiente
 /// de pruebas, «SIN VALIDEZ FISCAL». El bloque electrónico lo agrega I4. (nuevo)
 /// </summary>
-public sealed class ConstructorDeTirilla(IApplicationDbContext db, IOptions<TirillaOptions>? opciones = null, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
+public sealed class ConstructorDeTirilla(IApplicationDbContext db, IOptions<TirillaOptions>? opciones = null, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null,
+    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null, IngenIA365ERP.Application.Common.Impresos.IGeneradorDeQr? qr = null)
 {
     public const string LeyendaDePruebas = "SIN VALIDEZ FISCAL";
     public const string MarcaDeCopia = "COPIA";
@@ -89,7 +104,10 @@ public sealed class ConstructorDeTirilla(IApplicationDbContext db, IOptions<Tiri
         // El comprador: la copia fiscal vigente (T52).
         var foto = await db.DocumentPartySnapshots.AsNoTracking().Where(s => s.DocumentId == documento.Id).OrderByDescending(s => s.Version).FirstOrDefaultAsync(ct);
         TicketPartyDto comprador;
-        if (foto is not null) comprador = new TicketPartyDto(foto.LegalName, foto.DianIdTypeCode, foto.CheckDigit is { Length: > 0 } dv ? $"{foto.TaxId}-{dv}" : foto.TaxId);
+        if (foto is not null)
+            comprador = new TicketPartyDto(foto.LegalName, foto.DianIdTypeCode, foto.CheckDigit is { Length: > 0 } dv ? $"{foto.TaxId}-{dv}" : foto.TaxId,
+                foto.Phone, string.Join(" · ", new[] { foto.Address, foto.CityName }.Where(x => !string.IsNullOrWhiteSpace(x))) is { Length: > 0 } dir ? dir : null,
+                foto.Email);
         else
         {
             var final = CatalogoDian.Embebido.ConsumidorFinal(documento.OperationDate);
@@ -122,24 +140,40 @@ public sealed class ConstructorDeTirilla(IApplicationDbContext db, IOptions<Tiri
         if (copia) pie.Add(MarcaDeCopia);
         if (opciones?.Value.AmbienteDePruebas == true) pie.Add(LeyendaDePruebas);
 
+        // 2026-12-03 (pedido del dueño): lo que las tirillas de los clientes llevan además: membrete completo, forma de pago, gravado y excluido.
+        var datos = membrete is null
+            ? IngenIA365ERP.Application.Common.Impresos.DatosDelMembrete.Vacio
+            : await membrete.LeerAsync(documento.OperationDate, ct);
+        var credito = pagos.Any(p => p.MeansClass is PaymentMeansClass.AssociateCredit or PaymentMeansClass.CustomerCredit);
+        var gravado = generados.Where(t => t.Amount != 0m).Sum(t => t.Base);
+        var netoDeLineas = lineas.Sum(l => l.NetAmount);
+
         var nit = empresa is null ? string.Empty : empresa.TaxIdCheckDigit is { Length: > 0 } dvEmpresa ? $"{empresa.TaxId}-{dvEmpresa}" : empresa.TaxId;
         return new TicketDto(
             formato == CashRegisterPrintFormat.Ticket58 ? CashRegisterPrintFormat.Ticket58 : formato == CashRegisterPrintFormat.Letter ? CashRegisterPrintFormat.Letter : CashRegisterPrintFormat.Ticket80,
             copia,
-            new TicketHeaderDto(empresa?.Name ?? string.Empty, nit, sucursal, punto?.Address ?? empresa?.Address, null, string.Empty),
-            new TicketDocumentDto(Etiqueta(documento.Class), documento.Prefix, documento.Number, documento.ConfirmedAt, caja, cajero, vendedor),
+            new TicketHeaderDto(empresa?.Name ?? string.Empty, nit, sucursal, punto?.Address ?? empresa?.Address, null,
+                datos.CondicionTributaria.FirstOrDefault() ?? string.Empty, datos.Telefono, datos.Correo, datos.Municipio, datos.LogotipoDataUri,
+                datos.CondicionTributaria.Skip(1).ToList(), datos.PieDelSoftware),
+            new TicketDocumentDto(Etiqueta(documento.Class), documento.Prefix, documento.Number, documento.ConfirmedAt, caja, cajero, vendedor,
+                pagos.Count == 0 ? null : credito ? "Crédito" : "Contado", credito ? documento.DueDate : null),
             comprador,
             renglones,
-            generados.GroupBy(t => t.TaxRateCode).Select(g => new TicketTaxDto(g.Key, g.Sum(t => t.Base), g.Sum(t => t.Amount))).ToList(),
+            generados.GroupBy(t => t.TaxRateCode).Select(g => new TicketTaxDto(g.Key, g.Sum(t => t.Base), g.Sum(t => t.Amount),
+                g.Select(t => t.Rate).FirstOrDefault() is { } tarifa ? decimal.Round(tarifa * 100m, 2) : null)).ToList(),
             tributos.Where(t => t.Treatment == TaxTreatment.WithholdingSuffered).GroupBy(t => t.TaxRateCode)
                 .Select(g => new TicketWithholdingDto(g.Key, g.Sum(t => t.Amount))).ToList(),
-            new TicketTotalsDto(documento.Subtotal, documento.DiscountTotal, documento.TaxTotal, documento.Total, documento.AmountDue),
+            new TicketTotalsDto(documento.Subtotal, documento.DiscountTotal, documento.TaxTotal, documento.Total, documento.AmountDue,
+                gravado, Math.Max(0m, netoDeLineas - gravado)),
             pagos.Select(p => new TicketPaymentDto(p.MeansName, p.Amount, p.Reference, p.Last4)).ToList(),
             pagos.Sum(p => p.ChangeGiven ?? 0m),
             null,
             pie,
             notas);
     }
+
+    /// <summary>El QR como imagen (data URI) para la tirilla HTML; nulo sin generador o sin contenido.</summary>
+    public string? QrComoImagen(string? contenido) => IngenIA365ERP.Application.Common.Impresos.GeneradorDeQrExtensions.DataUri(qr, contenido);
 
     /// <summary>El nombre que la tirilla da a la clase del documento.</summary>
     public static string Etiqueta(DocumentClass clase) => clase switch

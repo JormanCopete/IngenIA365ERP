@@ -19,7 +19,8 @@ namespace IngenIA365ERP.Application.ElectronicInvoicing.Documents;
 /// </para>
 /// </summary>
 public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, GuardadoDeArtefactos artefactos, ILogger<GeneracionDeRepresentacion> logger,
-    IRepresentacionGraficaRenderer? renderer = null, RepresentacionDelProveedor? proveedor = null)
+    IRepresentacionGraficaRenderer? renderer = null, RepresentacionDelProveedor? proveedor = null,
+    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null)
 {
     /// <summary>Cuántos seguimientos fallidos se espera el PDF del proveedor antes de usar el del ERP.</summary>
     public const int IntentosAntesDeLaPropia = 3;
@@ -93,6 +94,12 @@ public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, Guardad
         if (renderer is null) return null;
         var construido = await artefactos.ConstruidoVerificadoAsync(documento, version, ct);
         if (construido.IsFailure) return null;
+        // 2026-12-03: el membrete de hoy (logotipo, teléfono, software) con la condición tributaria sellada en el emisor del documento.
+        var canonico = construido.Value.Documento;
+        var fecha = DateOnly.FromDateTime(canonico.IssuedAt.Date);
+        var datos = membrete is null
+            ? null
+            : await membrete.LeerAsync(fecha, ct, IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos.CondicionTributaria(canonico.Issuer, fecha));
         return renderer.Renderizar(new SolicitudDeRepresentacion(
             construido.Value.Documento,
             documento.Status,
@@ -103,6 +110,8 @@ public sealed class GeneracionDeRepresentacion(IApplicationDbContext db, Guardad
                 !string.IsNullOrWhiteSpace(documento.UniqueCode)),
             LeyendasDeRepresentacion.FormatoDe(documento.Kind),
             construido.Value.NombresDeMedios,
-            atencion));
+            atencion,
+            datos,
+            documento.ValidatedAt));
     }
 }
