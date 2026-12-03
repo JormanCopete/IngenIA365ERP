@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -40,7 +40,7 @@ public sealed class ReviewPaymentBatchItemCommandHandler(
     IAlcanceDeTesoreria alcance,
     IActorActual actorActual,
     ICerrojoDeTesoreria cerrojo,
-    PersonasDeLosUsuarios personas,
+    SegregacionDeTesoreria segregacion,
     AuditoriaDeTesoreria auditoria,
     IDateTimeService reloj) : IRequestHandler<ReviewPaymentBatchItemCommand, Result<PaymentBatchDto>>
 {
@@ -62,7 +62,7 @@ public sealed class ReviewPaymentBatchItemCommandHandler(
         if (item is null) return Result.Failure<PaymentBatchDto>(ErroresDeTesoreria.NoEncontrado("La orden del lote"));
         if (item.Flags == PaymentBatchItemFlags.None)
             return Result.Failure<PaymentBatchDto>(new Error(CodigoSinMarca, "La orden no tiene marcas: no necesita revisión expresa."));
-        if (await personas.MismaPersonaAsync(lote.PreparedByUserId, usuario, ct)) return Result.Failure<PaymentBatchDto>(ErroresDeTesoreria.RevisionPorQuienPreparo());
+        if (await segregacion.RevisaQuienPreparoAsync(lote.PreparedByUserId, usuario, ct)) return Result.Failure<PaymentBatchDto>(ErroresDeTesoreria.RevisionPorQuienPreparo());
 
         item.ExplicitlyReviewedByUserId = usuario;
         item.ReviewedAt = reloj.UtcNow;

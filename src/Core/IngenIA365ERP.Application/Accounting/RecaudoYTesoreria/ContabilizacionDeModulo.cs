@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Integration;
@@ -232,8 +232,18 @@ public sealed class ConsumoDeModulo(IApplicationDbContext db, IActorActual actor
         foreach (var (tercero, cruce) in pedidas)
         {
             if (!personas.TryGetValue(tercero, out var persona)) continue;
-            var saldos = await db.JournalEntries.AsNoTracking()
-                .Where(e => e.IsPosted && e.PersonId == persona && e.CrossDocumentNumber == cruce && cuentasDelRol.Contains(e.AccountId))
+            var conCruce = db.JournalEntries.AsNoTracking()
+                .Where(e => e.IsPosted && e.PersonId == persona && e.CrossDocumentNumber == cruce && cuentasDelRol.Contains(e.AccountId));
+            // Feature 030: la causada en Contabilidad sin cruce tiene por clave su comprobante (Treasury.ClaveDeCuentaPorPagar).
+            if (Treasury.ClaveDeCuentaPorPagar.TryLeer(cruce, out var tipo, out var numero))
+                conCruce = conCruce.Concat(
+                    from e in db.JournalEntries.AsNoTracking()
+                    join d in db.AccountingDocuments.AsNoTracking() on e.DocumentId equals d.Id
+                    join v in db.VoucherTypes.AsNoTracking().IgnoreQueryFilters() on d.VoucherTypeId equals v.Id
+                    where e.IsPosted && e.PersonId == persona && e.CrossDocumentNumber == null && cuentasDelRol.Contains(e.AccountId)
+                          && v.Code == tipo && d.Number == numero && d.OriginModule == AccountingDocument.ModuloContabilidad
+                    select e);
+            var saldos = await conCruce
                 .GroupBy(e => e.AccountId).Select(g => new { g.Key, Pendiente = g.Sum(e => e.Credit - e.Debit) }).ToListAsync(ct);
             var conSaldo = saldos.Where(x => x.Pendiente > 0m).ToList();
             if (conSaldo.Count != 1) continue;

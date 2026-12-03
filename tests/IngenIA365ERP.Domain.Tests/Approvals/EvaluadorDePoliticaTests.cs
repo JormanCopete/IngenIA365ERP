@@ -80,6 +80,16 @@ public class EvaluadorDePoliticaTests
         EvaluadorDePolitica.ValidarDecision(10, p).Should().Be(MotivoDeExclusion.Creator);
     }
 
+    [Fact]
+    public void Con_una_persona_en_Tesoreria_quien_preparo_y_es_participante_decide_pero_no_quien_ya_aprobo_otro_nivel()
+    {
+        var p = new ParticipantesDeAprobacion(10, 10, [10], [20]);
+
+        EvaluadorDePolitica.ValidarDecision(10, p, admiteAlCreador: true).Should().Be(MotivoDeExclusion.Participant);
+        EvaluadorDePolitica.ValidarDecision(10, p, admiteAlCreador: true, admiteParticipantes: true).Should().BeNull();
+        EvaluadorDePolitica.ValidarDecision(20, p, admiteAlCreador: true, admiteParticipantes: true).Should().Be(MotivoDeExclusion.PreviousLevel);
+    }
+
     [Theory]
     [InlineData("1:0,2:100", null)]
     [InlineData("1:100,2:100", null)]
