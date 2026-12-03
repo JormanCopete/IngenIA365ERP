@@ -42,7 +42,7 @@
         else
         {
             <MiCajaAbierta Caja="@($"{s.CollectionPointCode} · caja {s.CashBoxCode}")" Dia="@s.BusinessDate" AbiertaEl="@s.OpenedAt" Base="@s.OpeningBase"
-                           Esperados="@_esperados" Ciego="@(_esperado?.Hidden == true)" UrlParaCerrar="@UrlDelCierre(s)">
+                           Esperados="@_esperados" Ciego="@(_esperado?.AlgunoCiego == true)" UrlParaCerrar="@UrlDelCierre(s)">
                 <Avisos>
                     @if (s.Status == SesionesClient.EstadoOlvidada)
                     {

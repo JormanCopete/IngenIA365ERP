@@ -162,7 +162,9 @@
 
         // Lo esperado (sin arqueo ciego y con Receipts.Session.ViewExpected) y, con caja única, lo de la caja del punto de venta.
         var e = await Cliente.EsperadoAsync(s.PublicId);
-        _ciego = !e.IsSuccess || e.Value is null || e.Value.Hidden;
+        // 2026-12-03: con el cierre ciego sólo del efectivo, el servidor manda los demás medios y no el efectivo (CashHidden).
+        _ciego = !e.IsSuccess || e.Value is null || e.Value.AlgunoCiego;
+        var visibles = e is { IsSuccess: true, Value: { Hidden: false } v } ? v.Means : [];
         var cu = await Cliente.CajaUnicaAsync(s.PublicId);
         IReadOnlyList<CajaUnicaMedioDto> delPunto = cu is { IsSuccess: true, Value: { PosSessionOpen: true } caja } ? caja.Means : [];
         // 2026-12-01 (pedido del dueño): informativo, lo que la caja entregó, recibió o llevó a la caja fuerte y lo vendido a crédito en el punto de venta.
@@ -175,15 +177,19 @@
             : [];
         _medios = s.Means.Where(m => m.CountMethod != SinArqueo).OrderBy(m => m.DisplayOrder).Select(m =>
         {
-            var esperado = _ciego ? null : e.Value!.Means.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId);
+            var esperado = visibles.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId);
             var extra = delPunto.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId)?.Expected ?? 0m;
+            var forma = m.Class == Efectivo ? FormaDeContar.Efectivo : m.CountMethod == PorLote && _politica.Estricto ? FormaDeContar.Lotes : FormaDeContar.Total;
+            decimal? total = esperado is null ? null : esperado.Expected + extra;
             return new MedioAContar
             {
                 Id = m.PaymentMeansPublicId,
                 Codigo = m.Code,
                 Nombre = m.Name,
-                Forma = m.Class == Efectivo ? FormaDeContar.Efectivo : m.CountMethod == PorLote && _politica.Estricto ? FormaDeContar.Lotes : FormaDeContar.Total,
-                Esperado = esperado is null ? null : esperado.Expected + extra,
+                Forma = forma,
+                Esperado = total,
+                // 2026-12-03 (pedido del dueño): tarjetas, transferencias y cheques vienen llenos con lo esperado.
+                Contado = MedioAContar.ContadoInicial(forma, total),
                 Tolerancia = m.Tolerance,
                 DetalleDelEsperado = esperado is null ? null
                     : $"base {LecturaDeValor.MostrarMonto(esperado.Base)} · recibos {LecturaDeValor.MostrarMonto(esperado.Receipts)} · entradas {LecturaDeValor.MostrarMonto(esperado.In)} · salidas {LecturaDeValor.MostrarMonto(esperado.Out)}{(extra != 0m ? $" · punto de venta {LecturaDeValor.MostrarMonto(extra)}" : "")}",

@@ -13,7 +13,9 @@
     {
         @if (Ciego)
         {
-            <p class="aviso aviso-info">Arqueo ciego: cuente sin ver lo esperado; la diferencia se ve al cerrar.</p>
+            <p class="aviso aviso-info">@(TodoCiego
+                ? "Arqueo ciego: cuente sin ver lo esperado; la diferencia se ve al cerrar."
+                : "Cierre ciego del efectivo: cuente el efectivo sin ver lo esperado; la diferencia se ve al cerrar. Los demás medios vienen con lo esperado: corrija sólo lo que no cuadre.")</p>
         }
         @foreach (var medio in Medios)
         {
@@ -82,7 +84,7 @@
                     default:
                         <label class="campo">Total contado
                             <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" Valor="@m.Contado" ValorChanged="@(v => m.Contado = v ?? 0m)" Placeholder="0" />
-                            <span class="hint">La suma de los comprobantes de este medio.</span>
+                            <span class="hint">@(m.Esperado is null ? "La suma de los comprobantes de este medio." : "Viene con lo esperado: cámbielo sólo si los comprobantes suman otra cosa.")</span>
                         </label>
                         break;
                 }
@@ -110,26 +112,27 @@
             <h4>Revise lo contado</h4>
             <div class="tabla-desplazable">
                 <table class="data-grid">
-                    <thead><tr><th>Medio</th>@if (!Ciego) { <th class="numero">Esperado</th> }<th class="numero">Contado</th>@if (!Ciego) { <th class="numero">Diferencia</th> }</tr></thead>
+                    <thead><tr><th>Medio</th>@if (!TodoCiego) { <th class="numero">Esperado</th> }<th class="numero">Contado</th>@if (!TodoCiego) { <th class="numero">Diferencia</th> }</tr></thead>
                     <tbody>
                         @foreach (var m in Medios)
                         {
                             <tr class="@(m.FueraDeTolerancia ? "fila-alerta" : null)">
                                 <td>@m.Nombre</td>
-                                @if (!Ciego) { <td class="numero">@(m.Esperado is { } esp ? LecturaDeValor.MostrarMonto(esp) : "—")</td> }
+                                @if (!TodoCiego) { <td class="numero">@(m.Esperado is { } esp ? LecturaDeValor.MostrarMonto(esp) : Ciego ? "se ve al cerrar" : "—")</td> }
                                 <td class="numero">@LecturaDeValor.MostrarMonto(m.Contado)</td>
-                                @if (!Ciego) { <td class="numero">@(m.Diferencia is { } dif ? LecturaDeValor.MostrarMonto(dif) : "—")</td> }
+                                @if (!TodoCiego) { <td class="numero">@(m.Diferencia is { } dif ? LecturaDeValor.MostrarMonto(dif) : "—")</td> }
                             </tr>
                         }
                     </tbody>
                     <tfoot>
-                        <tr><th>Total</th>@if (!Ciego) { <th class="numero">@LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Esperado ?? 0m))</th> }
+                        @* 2026-12-03: con el cierre ciego sólo del efectivo, el total esperado dejaría deducir el efectivo: va vacío. *@
+                        <tr><th>Total</th>@if (!TodoCiego) { <th class="numero">@(Ciego ? "" : LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Esperado ?? 0m)))</th> }
                             <th class="numero">@LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Contado))</th>
-                            @if (!Ciego) { <th class="numero">@LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Diferencia ?? 0m))</th> }</tr>
+                            @if (!TodoCiego) { <th class="numero">@(Ciego ? "" : LecturaDeValor.MostrarMonto(Medios.Sum(m => m.Diferencia ?? 0m)))</th> }</tr>
                     </tfoot>
                 </table>
             </div>
-            @foreach (var medio in Medios.Where(x => Ciego || x.PideMotivo(Estricto) || !string.IsNullOrEmpty(x.Motivo)))
+            @foreach (var medio in Medios.Where(x => (Ciego && x.Esperado is null) || x.PideMotivo(Estricto) || !string.IsNullOrEmpty(x.Motivo)))
             {
                 var m = medio;
                 var obligatorio = m.PideMotivo(Estricto);
@@ -171,8 +174,14 @@
     /// <summary>Si rige el arqueo estricto (<c>Caja.ArqueoEstricto</c>): el motivo en toda diferencia.</summary>
     [Parameter] public bool Estricto { get; set; }
 
-    /// <summary>Arqueo ciego: no se ve lo esperado.</summary>
+    /// <summary>
+    /// Arqueo ciego: algún medio se cuenta sin ver lo esperado. 2026-12-03: cuáles, lo dice cada medio (<see cref="MedioAContar.Esperado"/> nulo); con el
+    /// cierre ciego sólo del efectivo, los demás muestran lo esperado.
+    /// </summary>
     [Parameter] public bool Ciego { get; set; }
+
+    /// <summary>Si ningún medio muestra lo esperado (el arqueo ciego de siempre).</summary>
+    private bool TodoCiego => Ciego && Medios.All(m => m.Esperado is null);
 
     /// <summary>Lo que la pantalla agrega al paso 2 (testigo, acta, retiro de cierre).</summary>
     [Parameter] public RenderFragment? Extra { get; set; }
