@@ -160,7 +160,7 @@ public sealed class CloseCashSessionCommandHandler(
         var (resultado, preparados) = evaluado.Value;
         var arqueo = new CashCount
         {
-            CashSessionId = sesion.Id, CountedAt = reloj.UtcNow, CountedByUserId = usuario, IsBlind = sesion.IsBlindCount && await sesiones.ArqueoEstrictoAsync(ct),
+            CashSessionId = sesion.Id, CountedAt = reloj.UtcNow, CountedByUserId = usuario, IsBlind = await sesiones.CierreCiegoAsync(sesion.IsBlindCount, ct),
         };
         db.CashCounts.Add(arqueo);
         await arqueos.EscribirAsync(arqueo, resultado, preparados, ct);
