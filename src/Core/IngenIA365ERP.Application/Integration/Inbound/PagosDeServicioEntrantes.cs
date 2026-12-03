@@ -20,7 +20,10 @@ public sealed record MedioDelPagoDto(string? Codigo, string? Referencia);
 
 public sealed record PagadorDelPagoDto(string? TipoDocumento, string? Numero, string? Nombre);
 
-/// <summary>El cuerpo de <c>POST /pagos-de-servicio</c> (y de la puerta del canal digital, FR-006).</summary>
+/// <summary>
+/// El cuerpo de <c>POST /pagos-de-servicio</c> (y de la puerta del canal digital, FR-006). <see cref="Tipo"/> (I5): <c>Facturacion</c> (el
+/// defecto: se factura por Comercial) o <c>Recaudo</c> (entra por Recaudo a un concepto vario, sin factura).
+/// </summary>
 public sealed record PagoDeServicioDto(
     string? TransactionId,
     VehiculoDelPagoDto? Vehiculo,
@@ -30,7 +33,28 @@ public sealed record PagoDeServicioDto(
     MedioDelPagoDto? Medio,
     PagadorDelPagoDto? Pagador,
     bool? NotificarSistemaExterno,
-    string? Observacion);
+    string? Observacion,
+    string? Tipo = null);
+
+/// <summary>Los tipos de registro como los escribe el integrador (I5).</summary>
+public static class TiposDeRegistro
+{
+    public const string Facturacion = "Facturacion";
+    public const string Recaudo = "Recaudo";
+
+    /// <summary>El tipo del texto; nulo o vacío es facturación; uno desconocido, nulo.</summary>
+    public static InboundTransactionKind? Leer(string? tipo) => tipo?.Trim() switch
+    {
+        null or "" => InboundTransactionKind.ServicePayment,
+        var t when string.Equals(t, Facturacion, StringComparison.OrdinalIgnoreCase) => InboundTransactionKind.ServicePayment,
+        var t when string.Equals(t, Recaudo, StringComparison.OrdinalIgnoreCase) => InboundTransactionKind.Collection,
+        _ => null,
+    };
+
+    public static string Nombre(InboundTransactionKind k) => k == InboundTransactionKind.Collection ? Recaudo : Facturacion;
+
+    public static InboundKinds Mascara(InboundTransactionKind k) => k == InboundTransactionKind.Collection ? InboundKinds.Collection : InboundKinds.Invoicing;
+}
 
 /// <summary>El acuse: <see cref="Nueva"/> dice si se creó (202) o ya existía con el mismo contenido (200).</summary>
 public sealed record AcuseDeTransaccionDto(string TransactionId, string Estado, string Consulta, bool Nueva);
@@ -52,7 +76,12 @@ public sealed class RegisterInboundServicePaymentCommandValidator : AbstractVali
         RuleFor(x => x.CuerpoCrudo).MaximumLength(CuerpoMaximo);
         RuleFor(x => x.Pago.TransactionId).NotEmpty().WithName("transactionId").MaximumLength(64).Matches("^[A-Za-z0-9._:-]+$")
             .WithMessage("transactionId va sin espacios: letras, números y . _ : - (hasta 64).");
-        RuleFor(x => x.Pago.Vehiculo).NotNull().WithName("vehiculo");
+        RuleFor(x => x.Pago.Tipo).Must(t => TiposDeRegistro.Leer(t) is not null).WithName("tipo")
+            .WithMessage("tipo es Facturacion o Recaudo.");
+        // El vehículo es obligatorio en facturación; en recaudo basta el vehículo o el pagador (de ahí sale la persona del recibo).
+        RuleFor(x => x.Pago.Vehiculo).NotNull().WithName("vehiculo").When(x => TiposDeRegistro.Leer(x.Pago.Tipo) != InboundTransactionKind.Collection);
+        RuleFor(x => x.Pago.Vehiculo).NotNull().WithName("vehiculo").WithMessage("Un registro de recaudo lleva el vehículo o el pagador.")
+            .When(x => TiposDeRegistro.Leer(x.Pago.Tipo) == InboundTransactionKind.Collection && string.IsNullOrWhiteSpace(x.Pago.Pagador?.Numero));
         RuleFor(x => x.Pago.Vehiculo!.Referencia).NotEmpty().MaximumLength(20).WithName("vehiculo.referencia").When(x => x.Pago.Vehiculo is not null);
         RuleFor(x => x.Pago.Vehiculo!.PlacaExterno).MaximumLength(10).WithName("vehiculo.placaExterno").When(x => x.Pago.Vehiculo is not null);
         RuleFor(x => x.Pago.Servicio).NotEmpty().MaximumLength(40).WithName("servicio");
@@ -75,9 +104,12 @@ public sealed class RegisterInboundServicePaymentCommandHandler(IApplicationDbCo
 {
     public async Task<Result<AcuseDeTransaccionDto>> Handle(RegisterInboundServicePaymentCommand request, CancellationToken ct)
     {
-        var cliente = await db.InboundClients.AsNoTracking().Where(c => c.PublicId == request.ClientPublicId).Select(c => new { c.Id })
+        var cliente = await db.InboundClients.AsNoTracking().Where(c => c.PublicId == request.ClientPublicId).Select(c => new { c.Id, c.AllowedKinds })
             .FirstOrDefaultAsync(ct);
         if (cliente is null) return Result.Failure<AcuseDeTransaccionDto>(ErroresDeIntegracionEntrada.ClienteNoExiste());
+        var tipo = TiposDeRegistro.Leer(request.Pago.Tipo) ?? InboundTransactionKind.ServicePayment;
+        if ((cliente.AllowedKinds & TiposDeRegistro.Mascara(tipo)) == 0)
+            return Result.Failure<AcuseDeTransaccionDto>(ErroresDeIntegracionEntrada.TipoNoAdmitido(TiposDeRegistro.Nombre(tipo)));
 
         var externo = request.Pago.TransactionId!.Trim();
         var huella = HuellaDelPago.De(request.Pago);
@@ -87,7 +119,7 @@ public sealed class RegisterInboundServicePaymentCommandHandler(IApplicationDbCo
         var ahora = reloj.UtcNow;
         var transaccion = new InboundTransaction
         {
-            InboundClientId = cliente.Id, ExternalTransactionId = externo, Kind = InboundTransactionKind.ServicePayment,
+            InboundClientId = cliente.Id, ExternalTransactionId = externo, Kind = tipo,
             Status = InboundTransactionStatus.Received, PayloadJson = request.CuerpoCrudo, PayloadSha256 = huella, ReceivedAt = ahora,
             NextAttemptAt = ahora, CreatedAt = ahora, CreatedBy = "integracion",
         };
@@ -142,6 +174,8 @@ public static class HuellaDelPago
         {
             TransactionId = pago.TransactionId?.Trim(),
             Servicio = pago.Servicio?.Trim().ToUpperInvariant(),
+            // Facturación es el defecto: decirlo o no decirlo es el mismo pago.
+            Tipo = TiposDeRegistro.Leer(pago.Tipo) == InboundTransactionKind.Collection ? TiposDeRegistro.Recaudo : null,
             PagadoEn = pago.PagadoEn?.ToUniversalTime(),
         };
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(canonico, Opciones)))).ToLowerInvariant();
@@ -167,6 +201,7 @@ public static class EstadosDeEntrada
         InboundTransactionStatus.InReview => "EnRevision",
         InboundTransactionStatus.Invoiced => "Facturado",
         InboundTransactionStatus.Stopped => "Detenido",
+        InboundTransactionStatus.Applied => "Aplicado",
         _ => s.ToString(),
     };
 
@@ -242,6 +277,7 @@ public static class RegistroDeEntrada
         Anotar(db, transaccion, cuando, InboundEventType.StatusChanged, publico: true, de: anterior, a: nuevo, codigo: codigo,
             detalle: motivo is null ? null : new { motivo }, actor: actor);
         // I4: facturada, en revisión y detenida avisan al webhook del cliente (si está cargado, tiene webhook y está suscrito).
-        if (anterior != nuevo && EventosDeWebhook.DelEstado(nuevo) is { } evento) ColaDeWebhooks.Encolar(db, transaccion, evento, cuando);
+        if (anterior != nuevo && EventosDeWebhook.DelEstado(nuevo) is { } evento)
+            ColaDeWebhooks.Encolar(db, transaccion, evento, cuando, nuevo == InboundTransactionStatus.Applied ? EventosDeWebhook.Aplicada : null);
     }
 }

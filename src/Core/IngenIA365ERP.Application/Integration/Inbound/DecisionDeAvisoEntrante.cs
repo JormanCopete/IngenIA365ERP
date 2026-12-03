@@ -25,6 +25,9 @@ public static class MotivosDeSinAviso
     /// <summary>El servicio no tiene un conector ligado: no hay a quién avisar.</summary>
     public const string ServicioSinConector = "ServicioSinConector";
 
+    /// <summary>I5: un registro de recaudo no crea cargo de servicio, así que no hay aviso.</summary>
+    public const string PorRecaudo = "PorRecaudo";
+
     /// <summary>El conector del servicio no tiene versión vigente o la venta no tiene oficina.</summary>
     public const string SinConector = "SinConector";
 

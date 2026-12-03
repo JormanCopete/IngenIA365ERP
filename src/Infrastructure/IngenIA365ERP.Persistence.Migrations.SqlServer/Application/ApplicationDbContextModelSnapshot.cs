@@ -18236,10 +18236,18 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AllowedKinds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("ClientId")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("nvarchar(40)");
+
+                    b.Property<int?>("CollectionPaymentMeansId")
+                        .HasColumnType("int");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
@@ -18350,6 +18358,14 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
+                    b.Property<short>("Kind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1);
+
+                    b.Property<int?>("MiscConceptId")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uniqueidentifier");
 
@@ -18359,7 +18375,7 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<int>("TransportServiceId")
+                    b.Property<int?>("TransportServiceId")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -18371,15 +18387,17 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MiscConceptId");
+
                     b.HasIndex("PublicId")
                         .IsUnique()
                         .HasDatabaseName("UK_COR_InboundServiceMappings_PublicId");
 
                     b.HasIndex("TransportServiceId");
 
-                    b.HasIndex("InboundClientId", "ExternalCode")
+                    b.HasIndex("InboundClientId", "Kind", "ExternalCode")
                         .IsUnique()
-                        .HasDatabaseName("UK_COR_InboundServiceMappings_Client_Code")
+                        .HasDatabaseName("UK_COR_InboundServiceMappings_Client_Kind_Code")
                         .HasFilter("[IsDeleted] = 0");
 
                     b.ToTable("COR_InboundServiceMappings", "dbo");
@@ -18457,6 +18475,13 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .IsFixedLength();
 
                     b.Property<Guid>("PublicId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ReceiptNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<Guid?>("ReceiptPublicId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<DateTime>("ReceivedAt")
@@ -78677,11 +78702,15 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConcept", null)
+                        .WithMany()
+                        .HasForeignKey("MiscConceptId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("IngenIA365ERP.Domain.Entities.Transport.TransportService", null)
                         .WithMany()
                         .HasForeignKey("TransportServiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("InboundClient");
                 });

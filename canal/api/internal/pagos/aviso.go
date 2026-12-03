@@ -110,10 +110,6 @@ func (s *Servicio) Avisar(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return fmt.Errorf("pagos: leer la cooperativa del intento: %w", err)
 	}
-	aviso, err := AvisoDelIntento(a)
-	if err != nil {
-		return river.JobCancel(err)
-	}
 	ctx = contexto.ConCooperativa(contexto.ConIntento(contexto.ConCuenta(ctx, a.AccountID), a.ID),
 		contexto.Cooperativa{ID: a.TenantID, PublicID: tenant.TenantPublicID})
 	if a.BuyerIp != nil {
@@ -121,6 +117,13 @@ func (s *Servicio) Avisar(ctx context.Context, id uuid.UUID) error {
 	}
 	if a.BuyerUserAgent != nil {
 		ctx = contexto.ConAgente(ctx, *a.BuyerUserAgent)
+	}
+	if items, err := itemsDelIntento(a); err == nil && esPagoDeServicios(items) {
+		return s.avisarServicios(ctx, a, tenant.TenantPublicID)
+	}
+	aviso, err := AvisoDelIntento(a)
+	if err != nil {
+		return river.JobCancel(err)
 	}
 	r, err := s.o.Avisador.AvisarPago(ctx, tenant.TenantPublicID, a.PersonPublicID, aviso)
 	if err != nil {

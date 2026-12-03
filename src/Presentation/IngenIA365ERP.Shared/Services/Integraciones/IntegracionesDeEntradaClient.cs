@@ -33,6 +33,7 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
         {
             name = c.Nombre, noticePolicy = c.PoliticaDeAviso, paymentMeansPublicId = c.MedioDePago, scopes = c.Permisos,
             allowedIps = c.IpsPermitidas, rateLimitPerMinute = c.LimitePorMinuto, webhookUrl = c.UrlDelWebhook, webhookEvents = c.EventosDelWebhook,
+            allowedKinds = c.TiposAdmitidos, collectionPaymentMeansPublicId = c.MedioDeRecaudo,
         }, null, ct);
 
     /// <param name="estado">1 activo, 2 pausado (<c>InboundClientStatus</c>).</param>
@@ -50,7 +51,13 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
 
     public Task<ResultadoDeInventario<object>> PonerEquivalenciasAsync(Guid id, IReadOnlyList<EquivalenciaEntrada> equivalencias, CancellationToken ct = default) =>
         EnviarAsync<object>(http, auth, HttpMethod.Put, $"{Base}/clients/{id}/service-mappings",
-            new { mappings = equivalencias.Select(e => new { externalCode = e.CodigoExterno, servicePublicId = e.Servicio }) }, null, ct);
+            new
+            {
+                mappings = equivalencias.Select(e => new
+                {
+                    externalCode = e.CodigoExterno, servicePublicId = e.Servicio, kind = e.Tipo, miscConceptPublicId = e.Concepto,
+                }),
+            }, null, ct);
 
     public Task<ResultadoDeInventario<PaginaDeTransaccionesDto>> TransaccionesAsync(Guid? cliente, DateOnly? desde, DateOnly? hasta, string? estado,
         string? buscar, int pagina, int tamano, CancellationToken ct = default) =>
@@ -79,7 +86,8 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
 
 public sealed record SecretoDeClienteDto(Guid PublicId, string Prefix, DateTime CreatedAt, DateTime? ExpiresAt, DateTime? LastUsedAt);
 
-public sealed record EquivalenciaDeServicioDto(string ExternalCode, Guid ServicePublicId, string ServiceName);
+/// <param name="Kind">1 facturación, 2 recaudo (<c>InboundTransactionKind</c>).</param>
+public sealed record EquivalenciaDeServicioDto(string ExternalCode, Guid ServicePublicId, string ServiceName, int Kind = 1, Guid? MiscConceptPublicId = null);
 
 /// <summary>Los enums llegan como número: <c>Kind</c> 1 externo, 2 canal; <c>Status</c> 1 activo, 2 pausado; <c>NoticePolicy</c> 0 nunca,
 /// 1 siempre, 2 según la petición; <c>Scopes</c> y <c>WebhookEvents</c> son máscaras.</summary>
@@ -95,6 +103,9 @@ public sealed record ClienteDeIntegracionDto(
     int NoticePolicy,
     Guid? PaymentMeansPublicId,
     string? PaymentMeansName,
+    int AllowedKinds,
+    Guid? CollectionPaymentMeansPublicId,
+    string? CollectionPaymentMeansName,
     string? WebhookUrl,
     bool HasWebhookSecret,
     int WebhookEvents,
@@ -115,15 +126,19 @@ public sealed class ClienteDeIntegracionEntrada
     public int LimitePorMinuto { get; set; } = 120;
     public string? UrlDelWebhook { get; set; }
     public int EventosDelWebhook { get; set; }
+    public int TiposAdmitidos { get; set; } = MascarasDeIntegracion.TipoFacturacion;
+    public Guid? MedioDeRecaudo { get; set; }
 
     public static ClienteDeIntegracionEntrada Desde(ClienteDeIntegracionDto c) => new()
     {
         Nombre = c.Name, PoliticaDeAviso = c.NoticePolicy, MedioDePago = c.PaymentMeansPublicId, Permisos = c.Scopes, IpsPermitidas = c.AllowedIps,
         LimitePorMinuto = c.RateLimitPerMinute, UrlDelWebhook = c.WebhookUrl, EventosDelWebhook = c.WebhookEvents,
+        TiposAdmitidos = c.AllowedKinds, MedioDeRecaudo = c.CollectionPaymentMeansPublicId,
     };
 }
 
-public sealed record EquivalenciaEntrada(string CodigoExterno, Guid Servicio);
+/// <summary>Facturación con <see cref="Servicio"/>; recaudo (<see cref="Tipo"/> 2) con <see cref="Concepto"/>.</summary>
+public sealed record EquivalenciaEntrada(string CodigoExterno, Guid Servicio, int Tipo = 1, Guid? Concepto = null);
 
 public sealed record FacturaDeTransaccionDto(Guid PublicId, string? Numero);
 
@@ -148,7 +163,9 @@ public sealed record TransaccionEntranteDto(
     IReadOnlyList<EventoDeTransaccionDto> Eventos,
     string? Cuerpo,
     string? Correccion,
-    IReadOnlyList<EntregaDeWebhookDto>? Webhooks = null);
+    IReadOnlyList<EntregaDeWebhookDto>? Webhooks = null,
+    string Tipo = "Facturacion",
+    FacturaDeTransaccionDto? Recibo = null);
 
 public sealed record EntregaDeWebhookDto(Guid PublicId, string Evento, string Estado, int Intentos, DateTime? ProximoIntento, int? UltimoCodigo,
     DateTime? EntregadoEn, DateTime CreadoEn);
@@ -156,7 +173,7 @@ public sealed record EntregaDeWebhookDto(Guid PublicId, string Evento, string Es
 public sealed record PruebaDeWebhookDto(bool Aceptado, int Codigo, int DuracionMs, string? Error);
 
 public sealed record TransaccionEntranteResumenDto(Guid PublicId, string TransactionId, string ClientName, string Estado, string? Motivo,
-    DateTime RecibidoEn, int Intentos, string? FacturaNumero, string Aviso);
+    DateTime RecibidoEn, int Intentos, string? FacturaNumero, string Aviso, string Tipo = "Facturacion");
 
 public sealed record PaginaDeTransaccionesDto(IReadOnlyList<TransaccionEntranteResumenDto> Items, int Total, int Pagina, int Tamano);
 
@@ -167,6 +184,16 @@ public static class MascarasDeIntegracion
 {
     public const int RegistrarPagos = 1, ConsultarTransacciones = 2, TodosLosPermisos = 3;
     public const int EventoFacturado = 1, EventoEnRevision = 2, EventoDetenido = 4, EventoAvisado = 8;
+    public const int TipoFacturacion = 1, TipoRecaudo = 2, TodosLosTipos = 3;
+
+    public static string Tipo(string t) => t == "Recaudo" ? "Recaudo" : "Facturación";
+
+    public static string Tipos(int mascara) => mascara switch
+    {
+        TipoRecaudo => "Recaudo",
+        TodosLosTipos => "Facturación y recaudo",
+        _ => "Facturación",
+    };
 
     public static string Politica(int p) => p switch { 1 => "Siempre", 2 => "Según la petición", _ => "Nunca" };
 
@@ -177,6 +204,7 @@ public static class MascarasDeIntegracion
         "Reintentando" => "Reintentando",
         "EnRevision" => "En revisión",
         "Facturado" => "Facturado",
+        "Aplicado" => "Aplicado",
         "Detenido" => "Detenido",
         _ => e,
     };
@@ -191,7 +219,7 @@ public static class MascarasDeIntegracion
     };
 
     /// <summary>Clase CSS del estado: lo que espera a una persona se resalta.</summary>
-    public static string ClaseDeEstado(string e) => e is "EnRevision" or "Detenido" ? "texto-alerta" : e == "Facturado" ? "texto-apoyo" : "";
+    public static string ClaseDeEstado(string e) => e is "EnRevision" or "Detenido" ? "texto-alerta" : e is "Facturado" or "Aplicado" ? "texto-apoyo" : "";
 
     public static bool Reanudable(string e) => e is "EnRevision" or "Detenido";
 }

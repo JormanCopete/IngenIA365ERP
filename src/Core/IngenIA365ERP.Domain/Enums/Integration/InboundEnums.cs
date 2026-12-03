@@ -48,8 +48,21 @@ public enum InboundNoticePolicy : short
 
 public enum InboundTransactionKind : short
 {
-    /// <summary>Un pago de un servicio de vehículo (Transporte).</summary>
+    /// <summary>«Facturación»: un pago de un servicio de vehículo que se factura por Comercial (Transporte).</summary>
     ServicePayment = 1,
+
+    /// <summary>«Recaudo» (I5, decisión del dueño del 2026-12-03): un pago que entra por Recaudo a un concepto vario, sin factura.</summary>
+    Collection = 2,
+}
+
+/// <summary>Los tipos de registro que un cliente puede mandar (máscara). El externo, de fábrica, sólo facturación; el canal, los dos.</summary>
+[Flags]
+public enum InboundKinds
+{
+    None = 0,
+    Invoicing = 1,
+    Collection = 2,
+    All = Invoicing | Collection,
 }
 
 /// <summary>El estado de una transacción recibida (FR-020). Ningún estado se borra; cada cambio es un evento.</summary>
@@ -69,6 +82,9 @@ public enum InboundTransactionStatus : short
 
     /// <summary>Se agotaron los intentos: espera un reintento manual.</summary>
     Stopped = 6,
+
+    /// <summary>Un registro de recaudo con su recibo emitido.</summary>
+    Applied = 7,
 }
 
 /// <summary>El aviso al sistema externo del cargo que nació de la transacción.</summary>

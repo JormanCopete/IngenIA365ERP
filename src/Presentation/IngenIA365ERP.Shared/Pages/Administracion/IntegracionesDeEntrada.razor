@@ -3,9 +3,11 @@
 @using IngenIA365ERP.Shared.Services.Integraciones
 @using IngenIA365ERP.Shared.Services.Core
 @using IngenIA365ERP.Shared.Services.Transporte
+@using IngenIA365ERP.Shared.Services.Recaudo
 @inject IntegracionesDeEntradaClient Api
 @inject MediosDePagoClient Medios
 @inject ServiciosDeTransporteClient Servicios
+@inject ConfiguracionDeRecaudoClient Recaudo
 @inject PermisosDelUsuario Permisos
 @inject INotificationService Notification
 
@@ -55,7 +57,7 @@
         {
             <div class="tabla-desplazable">
                 <table class="data-grid">
-                    <thead><tr><th>Cliente</th><th>client_id</th><th>Estado</th><th>Medio de pago</th><th>Aviso al externo</th><th>Servicios</th><th>Secretos</th><th>Webhook</th><th></th></tr></thead>
+                    <thead><tr><th>Cliente</th><th>client_id</th><th>Estado</th><th>Tipos</th><th>Medio de pago</th><th>Aviso al externo</th><th>Servicios</th><th>Secretos</th><th>Webhook</th><th></th></tr></thead>
                     <tbody>
                         @foreach (var c in _clientes)
                         {
@@ -63,9 +65,16 @@
                                 <td>@c.Name @(c.Kind == 2 ? "(canal digital)" : "")</td>
                                 <td><code>@c.ClientId</code></td>
                                 <td class="@(c.Status == 2 ? "texto-alerta" : "")">@(c.Status == 2 ? "Pausado" : "Activo")</td>
-                                <td>@(c.PaymentMeansName ?? "—")</td>
+                                <td>@MascarasDeIntegracion.Tipos(c.AllowedKinds)</td>
+                                <td>
+                                    @(c.PaymentMeansName ?? "—")
+                                    @if ((c.AllowedKinds & MascarasDeIntegracion.TipoRecaudo) != 0)
+                                    {
+                                        <div class="texto-apoyo">Recaudo: @(c.CollectionPaymentMeansName ?? c.PaymentMeansName ?? "—")</div>
+                                    }
+                                </td>
                                 <td>@MascarasDeIntegracion.Politica(c.NoticePolicy)</td>
-                                <td>@string.Join(", ", c.ServiceMappings.Select(m => $"{m.ExternalCode} → {m.ServiceName}"))</td>
+                                <td>@string.Join(", ", c.ServiceMappings.Select(m => $"{m.ExternalCode} → {m.ServiceName}{(m.Kind == MascarasDeIntegracion.TipoRecaudo ? " (recaudo)" : "")}"))</td>
                                 <td>@(c.Kind == 2 ? "No usa" : $"{c.Secrets.Count} vigente(s)")</td>
                                 <td>@(string.IsNullOrEmpty(c.WebhookUrl) ? "—" : c.WebhookUrl)</td>
                                 <td>
@@ -106,6 +115,31 @@
                             }
                         </select>
                     </label>
+                    @if (_editando is not null)
+                    {
+                        <label class="campo">
+                            <input type="checkbox" checked="@((_ficha.TiposAdmitidos & MascarasDeIntegracion.TipoFacturacion) != 0)"
+                                   @onchange="@(e => _ficha.TiposAdmitidos = Poner(_ficha.TiposAdmitidos, MascarasDeIntegracion.TipoFacturacion, e.Value is true))" />
+                            Registros de facturación (se factura por Comercial)
+                        </label>
+                        <label class="campo">
+                            <input type="checkbox" checked="@((_ficha.TiposAdmitidos & MascarasDeIntegracion.TipoRecaudo) != 0)"
+                                   @onchange="@(e => _ficha.TiposAdmitidos = Poner(_ficha.TiposAdmitidos, MascarasDeIntegracion.TipoRecaudo, e.Value is true))" />
+                            Registros de recaudo (concepto de Recaudo, sin factura)
+                        </label>
+                        @if ((_ficha.TiposAdmitidos & MascarasDeIntegracion.TipoRecaudo) != 0)
+                        {
+                            <label class="campo">Medio de pago del recaudo
+                                <select class="e-input" value="@(_ficha.MedioDeRecaudo?.ToString() ?? "")" @onchange="@(e => _ficha.MedioDeRecaudo = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                                    <option value="">— El mismo de la facturación —</option>
+                                    @foreach (var m in _medios)
+                                    {
+                                        <option value="@m.PaymentMeansPublicId">@m.Name (@m.Code)</option>
+                                    }
+                                </select>
+                            </label>
+                        }
+                    }
                     <label class="campo">Aviso al sistema externo
                         <select class="e-input" value="@_ficha.PoliticaDeAviso" @onchange="@(e => _ficha.PoliticaDeAviso = int.TryParse(e.Value?.ToString(), out var p) ? p : 0)">
                             <option value="0">Nunca</option>
@@ -176,26 +210,48 @@
 </SfDialog>
 
 @* ---------------------------------------------------------------- equivalencias de servicio *@
-<SfDialog @bind-Visible="_mostrarEquivalencias" Header="@($"Servicios de {_editando?.Name}")" Width="640px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_mostrarEquivalencias" Header="@($"Servicios de {_editando?.Name}")" Width="760px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@(_guardado.Activa || _cargaServicios.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
-                <p class="texto-apoyo">El código que manda el integrador en <code>servicio</code> y el servicio de Transporte que se factura.</p>
+                <p class="texto-apoyo">
+                    El código que manda el integrador en <code>servicio</code>: en facturación, el servicio de Transporte que se factura; en recaudo, el
+                    concepto de Recaudo que recibe el pago (sin equivalencia, se busca el concepto con ese mismo código).
+                </p>
                 <table class="data-grid">
-                    <thead><tr><th>Código del integrador</th><th>Servicio</th><th></th></tr></thead>
+                    <thead><tr><th>Tipo</th><th>Código del integrador</th><th>Servicio o concepto</th><th></th></tr></thead>
                     <tbody>
                         @foreach (var fila in _equivalencias)
                         {
                             <tr>
+                                <td>
+                                    <select class="e-input" value="@fila.Tipo" @onchange="@(e => CambiarTipoAsync(fila, e.Value?.ToString()))">
+                                        <option value="@MascarasDeIntegracion.TipoFacturacion">Facturación</option>
+                                        <option value="@MascarasDeIntegracion.TipoRecaudo">Recaudo</option>
+                                    </select>
+                                </td>
                                 <td><input class="e-input" maxlength="40" @bind="fila.Codigo" /></td>
                                 <td>
-                                    <select class="e-input" value="@(fila.Servicio?.ToString() ?? "")" @onchange="@(e => fila.Servicio = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
-                                        <option value="">— Elija —</option>
-                                        @foreach (var s in _servicios)
-                                        {
-                                            <option value="@s.PublicId">@s.Name (@s.ProductCode)</option>
-                                        }
-                                    </select>
+                                    @if (fila.Tipo == MascarasDeIntegracion.TipoRecaudo)
+                                    {
+                                        <select class="e-input" value="@(fila.Concepto?.ToString() ?? "")" @onchange="@(e => fila.Concepto = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                                            <option value="">— Elija —</option>
+                                            @foreach (var k in _conceptos)
+                                            {
+                                                <option value="@k.PublicId">@k.Code · @k.Name</option>
+                                            }
+                                        </select>
+                                    }
+                                    else
+                                    {
+                                        <select class="e-input" value="@(fila.Servicio?.ToString() ?? "")" @onchange="@(e => fila.Servicio = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                                            <option value="">— Elija —</option>
+                                            @foreach (var s in _servicios)
+                                            {
+                                                <option value="@s.PublicId">@s.Name (@s.ProductCode)</option>
+                                            }
+                                        </select>
+                                    }
                                 </td>
                                 <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" OnClick="@(() => _equivalencias.Remove(fila))"></SfButton></td>
                             </tr>
@@ -276,6 +332,8 @@
     private List<ClienteDeIntegracionDto> _clientes = [];
     private List<MedioDePagoDto> _medios = [];
     private List<ServicioDeTransporteDto> _servicios = [];
+    private List<ConceptoVarioDto> _conceptos = [];
+    private bool _conceptosCargados;
     private ClienteDeIntegracionDto? _editando;
     private ClienteDeIntegracionEntrada _ficha = new();
     private List<FilaDeEquivalencia> _equivalencias = [];
@@ -287,8 +345,10 @@
 
     private sealed class FilaDeEquivalencia
     {
+        public int Tipo { get; set; } = MascarasDeIntegracion.TipoFacturacion;
         public string Codigo { get; set; } = string.Empty;
         public Guid? Servicio { get; set; }
+        public Guid? Concepto { get; set; }
     }
 
     protected override async Task OnInitializedAsync()
@@ -392,8 +452,13 @@
     private async Task AbrirEquivalencias(ClienteDeIntegracionDto c)
     {
         _editando = c;
-        _equivalencias = c.ServiceMappings.Select(m => new FilaDeEquivalencia { Codigo = m.ExternalCode, Servicio = m.ServicePublicId }).ToList();
+        _equivalencias = c.ServiceMappings.Select(m => new FilaDeEquivalencia
+        {
+            Tipo = m.Kind, Codigo = m.ExternalCode, Servicio = m.Kind == MascarasDeIntegracion.TipoRecaudo ? null : m.ServicePublicId,
+            Concepto = m.MiscConceptPublicId,
+        }).ToList();
         _mostrarEquivalencias = true;
+        if (_equivalencias.Any(e => e.Tipo == MascarasDeIntegracion.TipoRecaudo)) await CargarConceptosAsync();
         if (_servicios.Count > 0) return;
         using var carga = _cargaServicios.Iniciar();
         var r = await Servicios.ServiciosAsync();
@@ -401,18 +466,41 @@
         else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los servicios de Transporte.");
     }
 
+    private async Task CambiarTipoAsync(FilaDeEquivalencia fila, string? valor)
+    {
+        fila.Tipo = int.TryParse(valor, out var t) ? t : MascarasDeIntegracion.TipoFacturacion;
+        if (fila.Tipo == MascarasDeIntegracion.TipoRecaudo) await CargarConceptosAsync();
+    }
+
+    /// <summary>Los conceptos de ingreso activos de Recaudo, una vez.</summary>
+    private async Task CargarConceptosAsync()
+    {
+        if (_conceptosCargados) return;
+        using var carga = _cargaServicios.Iniciar();
+        var r = await Recaudo.ConceptosAsync(incluirInactivos: false);
+        if (r.IsSuccess && r.Value is not null)
+        {
+            _conceptos = r.Value.Where(k => k.Direction == 1).OrderBy(k => k.Code).ToList();
+            _conceptosCargados = true;
+        }
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los conceptos de Recaudo.");
+    }
+
     private async Task GuardarEquivalenciasAsync()
     {
         if (_editando is null) return;
-        if (_equivalencias.Any(e => string.IsNullOrWhiteSpace(e.Codigo) || e.Servicio is null))
+        if (_equivalencias.Any(e => string.IsNullOrWhiteSpace(e.Codigo)
+                                    || (e.Tipo == MascarasDeIntegracion.TipoRecaudo ? e.Concepto is null : e.Servicio is null)))
         {
-            await Notification.ErrorAsync("Cada fila necesita el código del integrador y el servicio.");
+            await Notification.ErrorAsync("Cada fila necesita el código del integrador y el servicio o el concepto.");
             return;
         }
         using (_guardado.Iniciar())
         {
             var r = await Api.PonerEquivalenciasAsync(_editando.PublicId,
-                _equivalencias.Select(e => new EquivalenciaEntrada(e.Codigo.Trim(), e.Servicio!.Value)).ToList());
+                _equivalencias.Select(e => e.Tipo == MascarasDeIntegracion.TipoRecaudo
+                    ? new EquivalenciaEntrada(e.Codigo.Trim(), Guid.Empty, MascarasDeIntegracion.TipoRecaudo, e.Concepto)
+                    : new EquivalenciaEntrada(e.Codigo.Trim(), e.Servicio!.Value)).ToList());
             if (!r.IsSuccess)
             {
                 await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar los servicios.");

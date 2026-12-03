@@ -25,6 +25,9 @@ namespace IngenIA365ERP.Application.Integration.Inbound;
 public static class EventosDeWebhook
 {
     public const string Facturada = "transaccion.facturada";
+
+    /// <summary>I5: un registro de recaudo con su recibo. Va con la suscripción de «facturada».</summary>
+    public const string Aplicada = "transaccion.aplicada";
     public const string EnRevision = "transaccion.en_revision";
     public const string Detenida = "transaccion.detenida";
     public const string Avisada = "transaccion.avisada";
@@ -42,7 +45,7 @@ public static class EventosDeWebhook
     /// <summary>El evento que dispara llegar a un estado; los demás estados no avisan.</summary>
     public static InboundWebhookEvents? DelEstado(InboundTransactionStatus s) => s switch
     {
-        InboundTransactionStatus.Invoiced => InboundWebhookEvents.Invoiced,
+        InboundTransactionStatus.Invoiced or InboundTransactionStatus.Applied => InboundWebhookEvents.Invoiced,
         InboundTransactionStatus.InReview => InboundWebhookEvents.InReview,
         InboundTransactionStatus.Stopped => InboundWebhookEvents.Stopped,
         _ => null,
@@ -102,14 +105,15 @@ public static class EsperasDeWebhook
 /// </summary>
 public static class ColaDeWebhooks
 {
-    public static InboundWebhookDelivery? Encolar(IApplicationDbContext db, InboundTransaction transaccion, InboundWebhookEvents evento, DateTime ahora)
+    public static InboundWebhookDelivery? Encolar(IApplicationDbContext db, InboundTransaction transaccion, InboundWebhookEvents evento, DateTime ahora,
+        string? nombre = null)
     {
         var cliente = transaccion.InboundClient;
         if (cliente is null || string.IsNullOrWhiteSpace(cliente.WebhookUrl) || cliente.WebhookSecretProtected is null
             || (cliente.WebhookEvents & evento) == 0) return null;
         var entrega = new InboundWebhookDelivery
         {
-            Transaction = transaccion, EventType = EventosDeWebhook.Nombre(evento), Status = InboundWebhookStatus.Pending, NextAttemptAt = ahora,
+            Transaction = transaccion, EventType = nombre ?? EventosDeWebhook.Nombre(evento), Status = InboundWebhookStatus.Pending, NextAttemptAt = ahora,
             CreatedAt = ahora, CreatedBy = "integracion",
         };
         db.InboundWebhookDeliveries.Add(entrega);
@@ -153,6 +157,7 @@ public static class CuerpoDeWebhook
         estado = EstadosDeEntrada.Nombre(t.Status),
         motivo = t.StatusReasonCode,
         factura = t.SalesDocumentNumber,
+        recibo = t.ReceiptNumber,
         aviso = EstadosDeEntrada.Aviso(t.NoticeStatus),
         en = DateTime.SpecifyKind(en, DateTimeKind.Utc),
         consulta = RutasDeEntrada.Consulta(t.ExternalTransactionId),

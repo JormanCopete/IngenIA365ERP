@@ -5,6 +5,7 @@ using IngenIA365ERP.Domain.Entities.Admin;
 using IngenIA365ERP.Domain.Entities.Integration.Inbound;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Integration;
+using IngenIA365ERP.Domain.Enums.Receipts;
 using MediatR;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -17,7 +18,9 @@ namespace IngenIA365ERP.Application.Integration.Inbound;
 
 public sealed record SecretoDeClienteDto(Guid PublicId, string Prefix, DateTime CreatedAt, DateTime? ExpiresAt, DateTime? LastUsedAt);
 
-public sealed record EquivalenciaDeServicioDto(string ExternalCode, Guid ServicePublicId, string ServiceName);
+/// <summary>Una equivalencia: en facturación lleva el servicio de Transporte; en recaudo, el concepto vario (I5).</summary>
+public sealed record EquivalenciaDeServicioDto(string ExternalCode, Guid ServicePublicId, string ServiceName,
+    InboundTransactionKind Kind = InboundTransactionKind.ServicePayment, Guid? MiscConceptPublicId = null);
 
 public sealed record ClienteDeIntegracionDto(
     Guid PublicId,
@@ -31,6 +34,9 @@ public sealed record ClienteDeIntegracionDto(
     InboundNoticePolicy NoticePolicy,
     Guid? PaymentMeansPublicId,
     string? PaymentMeansName,
+    InboundKinds AllowedKinds,
+    Guid? CollectionPaymentMeansPublicId,
+    string? CollectionPaymentMeansName,
     string? WebhookUrl,
     bool HasWebhookSecret,
     InboundWebhookEvents WebhookEvents,
@@ -56,6 +62,12 @@ public static class ErroresDeIntegracionEntrada
     public static Error CanalSinSecreto() => new("Integracion.Canal.SinSecreto", "El cliente del canal digital entra por su propia puerta: no usa secretos.");
     public static Error IpsInvalidas(IEnumerable<string> malas) => new("Validation.Integracion.Ips",
         $"No son direcciones ni redes válidas: {string.Join(", ", malas)}.");
+    public static Error TipoNoAdmitido(string tipo) => new("Integracion.TipoNoAdmitido",
+        $"Este cliente no está habilitado para registros de {tipo}. La cooperativa lo habilita en la configuración del cliente.");
+    public static Error ConceptoNoExiste(string codigo) => new("Integracion.ConceptoNoExiste",
+        $"El concepto de «{codigo}» no existe, no está activo o no es de ingreso.");
+    public static Error EquivalenciaSinDestino(string codigo) => new("Validation.Integracion.Equivalencia",
+        $"La equivalencia de «{codigo}» lleva un servicio de Transporte (facturación) o un concepto de Recaudo (recaudo), según su tipo.");
     public static Error ServicioNoExiste(string codigo) => new("Integracion.ServicioNoExiste", $"El servicio de «{codigo}» no existe o no está activo.");
 }
 
@@ -89,23 +101,32 @@ public sealed class ConsultasDeClientesHandler(IApplicationDbContext db, IAdminD
         var identidades = await admin.IntegrationClients.AsNoTracking().Include(c => c.Secrets)
             .Where(c => ids.Contains(c.PublicId)).ToDictionaryAsync(c => c.PublicId, ct);
         var medios = await db.PaymentMeans.AsNoTracking().Select(m => new { m.Id, m.PublicId, m.Name }).ToDictionaryAsync(m => m.Id, ct);
-        var servicioIds = clientes.SelectMany(c => c.ServiceMappings).Where(m => !m.IsDeleted).Select(m => m.TransportServiceId).Distinct().ToList();
+        var vivas = clientes.SelectMany(c => c.ServiceMappings).Where(m => !m.IsDeleted).ToList();
+        var servicioIds = vivas.Where(m => m.TransportServiceId is not null).Select(m => m.TransportServiceId!.Value).Distinct().ToList();
         var servicios = await db.TransportServices.AsNoTracking().Where(s => servicioIds.Contains(s.Id))
             .Select(s => new { s.Id, s.PublicId, s.Name }).ToDictionaryAsync(s => s.Id, ct);
+        var conceptoIds = vivas.Where(m => m.MiscConceptId is not null).Select(m => m.MiscConceptId!.Value).Distinct().ToList();
+        var conceptos = await db.MiscConcepts.AsNoTracking().Where(c => conceptoIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.PublicId, c.Code, c.Name }).ToDictionaryAsync(c => c.Id, ct);
 
         return clientes.Select(c =>
         {
             var id = identidades.GetValueOrDefault(c.PublicId);
             var medio = c.PaymentMeansId is int m ? medios.GetValueOrDefault(m) : null;
+            var medioDeRecaudo = c.CollectionPaymentMeansId is int mr ? medios.GetValueOrDefault(mr) : null;
             return new ClienteDeIntegracionDto(c.PublicId, c.ClientId, c.Name, c.Kind,
                 id?.Status ?? InboundClientStatus.Paused, id?.Scopes ?? InboundScopes.None, id?.AllowedIps, id?.RateLimitPerMinute ?? 0,
-                c.NoticePolicy, medio?.PublicId, medio?.Name, c.WebhookUrl, c.WebhookSecretProtected is not null, c.WebhookEvents,
+                c.NoticePolicy, medio?.PublicId, medio?.Name, c.AllowedKinds, medioDeRecaudo?.PublicId, medioDeRecaudo?.Name, c.WebhookUrl, c.WebhookSecretProtected is not null, c.WebhookEvents,
                 (id?.Secrets ?? []).Where(s => s.RevokedAt is null && !s.IsDeleted).OrderBy(s => s.CreatedAt)
                     .Select(s => new SecretoDeClienteDto(s.PublicId, s.Prefix, s.CreatedAt, s.ExpiresAt, s.LastUsedAt)).ToList(),
-                c.ServiceMappings.Where(x => !x.IsDeleted).OrderBy(x => x.ExternalCode)
-                    .Select(x => servicios.GetValueOrDefault(x.TransportServiceId) is { } s
-                        ? new EquivalenciaDeServicioDto(x.ExternalCode, s.PublicId, s.Name)
-                        : new EquivalenciaDeServicioDto(x.ExternalCode, Guid.Empty, "(servicio retirado)"))
+                c.ServiceMappings.Where(x => !x.IsDeleted).OrderBy(x => x.Kind).ThenBy(x => x.ExternalCode)
+                    .Select(x => x.Kind == InboundTransactionKind.Collection
+                        ? conceptos.GetValueOrDefault(x.MiscConceptId ?? 0) is { } k
+                            ? new EquivalenciaDeServicioDto(x.ExternalCode, Guid.Empty, $"{k.Code} · {k.Name}", x.Kind, k.PublicId)
+                            : new EquivalenciaDeServicioDto(x.ExternalCode, Guid.Empty, "(concepto retirado)", x.Kind)
+                        : servicios.GetValueOrDefault(x.TransportServiceId ?? 0) is { } s
+                            ? new EquivalenciaDeServicioDto(x.ExternalCode, s.PublicId, s.Name)
+                            : new EquivalenciaDeServicioDto(x.ExternalCode, Guid.Empty, "(servicio retirado)"))
                     .ToList());
         }).ToList();
     }
@@ -190,7 +211,9 @@ public sealed record UpdateInboundClientCommand(
     string? AllowedIps,
     int RateLimitPerMinute,
     string? WebhookUrl,
-    InboundWebhookEvents WebhookEvents) : IRequest<Result>;
+    InboundWebhookEvents WebhookEvents,
+    InboundKinds? AllowedKinds = null,
+    Guid? CollectionPaymentMeansPublicId = null) : IRequest<Result>;
 
 public sealed class UpdateInboundClientCommandValidator : AbstractValidator<UpdateInboundClientCommand>
 {
@@ -201,6 +224,8 @@ public sealed class UpdateInboundClientCommandValidator : AbstractValidator<Upda
         RuleFor(x => x.RateLimitPerMinute).InclusiveBetween(1, 6000);
         RuleFor(x => x.AllowedIps).MaximumLength(500);
         RuleFor(x => x.NoticePolicy).IsInEnum();
+        RuleFor(x => x.AllowedKinds).Must(k => k is null || (k != InboundKinds.None && (k & ~InboundKinds.All) == 0))
+            .WithMessage("Elija al menos un tipo de registro.");
         RuleFor(x => x.WebhookUrl).MaximumLength(400)
             .Must(u => string.IsNullOrWhiteSpace(u) || (Uri.TryCreate(u.Trim(), UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps))
             .WithMessage("El webhook va a una URL https completa.");
@@ -219,12 +244,16 @@ public sealed class UpdateInboundClientCommandHandler(IApplicationDbContext db, 
         if (malas.Count > 0) return Result.Failure(ErroresDeIntegracionEntrada.IpsInvalidas(malas));
         var medio = await ReglasDeClientes.MedioAsync(db, request.PaymentMeansPublicId, ct);
         if (medio.IsFailure) return Result.Failure(medio.Error);
+        var medioDeRecaudo = await ReglasDeClientes.MedioAsync(db, request.CollectionPaymentMeansPublicId, ct);
+        if (medioDeRecaudo.IsFailure) return Result.Failure(medioDeRecaudo.Error);
 
         var ahora = reloj.UtcNow;
         var quien = usuario.UserName ?? "sistema";
         cliente.Name = request.Name.Trim();
         cliente.NoticePolicy = request.NoticePolicy;
         cliente.PaymentMeansId = medio.Value;
+        cliente.CollectionPaymentMeansId = medioDeRecaudo.Value;
+        if (request.AllowedKinds is { } tipos) cliente.AllowedKinds = tipos & InboundKinds.All;
         cliente.WebhookUrl = string.IsNullOrWhiteSpace(request.WebhookUrl) ? null : request.WebhookUrl.Trim();
         cliente.WebhookEvents = request.WebhookEvents & InboundWebhookEvents.All;
         cliente.UpdatedAt = ahora;
@@ -369,7 +398,9 @@ public sealed class ProtectorDeSecretosDeWebhook(IDataProtectionProvider proveed
 
 // ---------------------------------------------------------------- equivalencias
 
-public sealed record EquivalenciaInput(string ExternalCode, Guid ServicePublicId);
+/// <summary>Una equivalencia: facturación con <see cref="ServicePublicId"/>; recaudo con <see cref="MiscConceptPublicId"/> (I5).</summary>
+public sealed record EquivalenciaInput(string ExternalCode, Guid ServicePublicId,
+    InboundTransactionKind Kind = InboundTransactionKind.ServicePayment, Guid? MiscConceptPublicId = null);
 
 /// <summary>Reemplaza las equivalencias de servicio del cliente (código del integrador → servicio de Transporte).</summary>
 public sealed record SetInboundServiceMappingsCommand(Guid ClientPublicId, IReadOnlyList<EquivalenciaInput> Mappings) : IRequest<Result>;
@@ -384,8 +415,8 @@ public sealed class SetInboundServiceMappingsCommandValidator : AbstractValidato
             m.RuleFor(e => e.ExternalCode).NotEmpty().MaximumLength(40).Matches("^[A-Za-z0-9._:-]+$")
                 .WithMessage("El código del integrador va sin espacios: letras, números y . _ : -");
         });
-        RuleFor(x => x.Mappings).Must(l => l is null || l.Select(m => m.ExternalCode.Trim().ToUpperInvariant()).Distinct().Count() == l.Count)
-            .WithMessage("Un código del integrador aparece dos veces.");
+        RuleFor(x => x.Mappings).Must(l => l is null || l.Select(m => (m.Kind, m.ExternalCode.Trim().ToUpperInvariant())).Distinct().Count() == l.Count)
+            .WithMessage("Un código del integrador aparece dos veces en el mismo tipo.");
     }
 }
 
@@ -397,20 +428,37 @@ public sealed class SetInboundServiceMappingsCommandHandler(IApplicationDbContex
         var cliente = await db.InboundClients.Include(c => c.ServiceMappings).FirstOrDefaultAsync(c => c.PublicId == request.ClientPublicId, ct);
         if (cliente is null) return Result.Failure(ErroresDeIntegracionEntrada.ClienteNoExiste());
 
-        var pedidos = request.Mappings.Select(m => m.ServicePublicId).Distinct().ToList();
+        var deFacturacion = request.Mappings.Where(m => m.Kind != InboundTransactionKind.Collection).ToList();
+        var deRecaudo = request.Mappings.Where(m => m.Kind == InboundTransactionKind.Collection).ToList();
+        foreach (var m in deRecaudo.Where(m => m.MiscConceptPublicId is null))
+            return Result.Failure(ErroresDeIntegracionEntrada.EquivalenciaSinDestino(m.ExternalCode));
+
+        var pedidos = deFacturacion.Select(m => m.ServicePublicId).Distinct().ToList();
         var servicios = await db.TransportServices.AsNoTracking().Where(s => pedidos.Contains(s.PublicId) && s.IsActive)
             .ToDictionaryAsync(s => s.PublicId, s => s.Id, ct);
-        foreach (var m in request.Mappings.Where(m => !servicios.ContainsKey(m.ServicePublicId)))
+        foreach (var m in deFacturacion.Where(m => !servicios.ContainsKey(m.ServicePublicId)))
             return Result.Failure(ErroresDeIntegracionEntrada.ServicioNoExiste(m.ExternalCode));
+        var pedidosDeRecaudo = deRecaudo.Select(m => m.MiscConceptPublicId!.Value).Distinct().ToList();
+        var conceptos = await db.MiscConcepts.AsNoTracking()
+            .Where(c => pedidosDeRecaudo.Contains(c.PublicId) && c.Status == ReceiptsCatalogStatus.Active && c.Direction == MiscConceptDirection.Income)
+            .ToDictionaryAsync(c => c.PublicId, c => c.Id, ct);
+        foreach (var m in deRecaudo.Where(m => !conceptos.ContainsKey(m.MiscConceptPublicId!.Value)))
+            return Result.Failure(ErroresDeIntegracionEntrada.ConceptoNoExiste(m.ExternalCode));
 
         var ahora = reloj.UtcNow;
         var quien = usuario.UserName ?? "sistema";
-        var nuevos = request.Mappings.ToDictionary(m => m.ExternalCode.Trim().ToUpperInvariant(), m => servicios[m.ServicePublicId]);
+        var nuevos = request.Mappings.ToDictionary(
+            m => (Tipo: m.Kind == InboundTransactionKind.Collection ? InboundTransactionKind.Collection : InboundTransactionKind.ServicePayment,
+                Codigo: m.ExternalCode.Trim().ToUpperInvariant()),
+            m => m.Kind == InboundTransactionKind.Collection
+                ? (Servicio: (int?)null, Concepto: (int?)conceptos[m.MiscConceptPublicId!.Value])
+                : (Servicio: (int?)servicios[m.ServicePublicId], Concepto: (int?)null));
         foreach (var viejo in cliente.ServiceMappings.Where(x => !x.IsDeleted))
         {
-            if (nuevos.TryGetValue(viejo.ExternalCode, out var servicio) && servicio == viejo.TransportServiceId)
+            if (nuevos.TryGetValue((viejo.Kind, viejo.ExternalCode), out var destino)
+                && destino.Servicio == viejo.TransportServiceId && destino.Concepto == viejo.MiscConceptId)
             {
-                nuevos.Remove(viejo.ExternalCode);
+                nuevos.Remove((viejo.Kind, viejo.ExternalCode));
                 continue;
             }
             viejo.IsDeleted = true;
@@ -419,10 +467,11 @@ public sealed class SetInboundServiceMappingsCommandHandler(IApplicationDbContex
         }
         // Las bajas primero: el índice único (cliente, código) sólo mira las vivas, y un código que cambia de servicio es baja y alta.
         await db.SaveChangesAsync(ct);
-        foreach (var (codigo, servicio) in nuevos)
+        foreach (var ((tipo, codigo), destino) in nuevos)
             db.InboundServiceMappings.Add(new InboundServiceMapping
             {
-                InboundClientId = cliente.Id, ExternalCode = codigo, TransportServiceId = servicio, CreatedAt = ahora, CreatedBy = quien,
+                InboundClientId = cliente.Id, Kind = tipo, ExternalCode = codigo, TransportServiceId = destino.Servicio, MiscConceptId = destino.Concepto,
+                CreatedAt = ahora, CreatedBy = quien,
             });
         await db.SaveChangesAsync(ct);
         return Result.Success();

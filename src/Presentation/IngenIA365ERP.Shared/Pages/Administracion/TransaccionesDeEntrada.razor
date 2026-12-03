@@ -46,7 +46,7 @@
         {
             <div class="tabla-desplazable">
                 <table class="data-grid">
-                    <thead><tr><th>Recibida</th><th>Cliente</th><th>Transacción</th><th>Estado</th><th>Motivo</th><th>Intentos</th><th>Factura</th><th>Aviso</th><th></th></tr></thead>
+                    <thead><tr><th>Recibida</th><th>Cliente</th><th>Transacción</th><th>Tipo</th><th>Estado</th><th>Motivo</th><th>Intentos</th><th>Factura o recibo</th><th>Aviso</th><th></th></tr></thead>
                     <tbody>
                         @foreach (var t in _pagina.Items)
                         {
@@ -54,6 +54,7 @@
                                 <td>@t.RecibidoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
                                 <td>@t.ClientName</td>
                                 <td><code>@t.TransactionId</code></td>
+                                <td>@MascarasDeIntegracion.Tipo(t.Tipo)</td>
                                 <td class="@MascarasDeIntegracion.ClaseDeEstado(t.Estado)">@MascarasDeIntegracion.Estado(t.Estado)</td>
                                 <td class="texto-tenue">@t.Motivo</td>
                                 <td>@t.Intentos</td>
@@ -90,7 +91,15 @@
                         <div class="campo"><span class="texto-tenue">Intentos</span> @_detalle.Intentos
                             @if (_detalle.ProximoIntento is { } p && _detalle.Estado is "Recibido" or "Reintentando") { <span> · próximo @p.ToLocalTime().ToString("dd/MM HH:mm")</span> }
                         </div>
-                        <div class="campo"><span class="texto-tenue">Factura</span> @(_detalle.Factura?.Numero ?? "—")</div>
+                        <div class="campo"><span class="texto-tenue">Tipo</span> @MascarasDeIntegracion.Tipo(_detalle.Tipo)</div>
+                        @if (_detalle.Tipo == "Recaudo")
+                        {
+                            <div class="campo"><span class="texto-tenue">Recibo</span> @(_detalle.Recibo?.Numero ?? "—")</div>
+                        }
+                        else
+                        {
+                            <div class="campo"><span class="texto-tenue">Factura</span> @(_detalle.Factura?.Numero ?? "—")</div>
+                        }
                         <div class="campo"><span class="texto-tenue">Aviso al externo</span> @MascarasDeIntegracion.Aviso(_detalle.Aviso.Estado)
                             @if (_detalle.Aviso.Motivo is not null) { <span> · @_detalle.Aviso.Motivo</span> }
                         </div>
@@ -200,7 +209,7 @@
 
 @code {
     private const int Tamano = 50;
-    private static readonly string[] Estados = ["Recibido", "Procesando", "Reintentando", "EnRevision", "Facturado", "Detenido"];
+    private static readonly string[] Estados = ["Recibido", "Procesando", "Reintentando", "EnRevision", "Facturado", "Aplicado", "Detenido"];
 
     private readonly EstadoDeCarga _carga = new(), _detalleCarga = new(), _guardado = new();
     private List<ClienteDeIntegracionDto> _clientes = [];

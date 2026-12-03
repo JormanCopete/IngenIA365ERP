@@ -22,6 +22,12 @@ public class InboundClient : AuditableEntity
     /// <summary>El medio de pago sin arqueo con que se registra lo recibido; su cuenta es la puente del cliente (D-02, research R2).</summary>
     public int? PaymentMeansId { get; set; }
 
+    /// <summary>Qué tipos de registro admite (I5). El externo, de fábrica, sólo facturación.</summary>
+    public InboundKinds AllowedKinds { get; set; } = InboundKinds.Invoicing;
+
+    /// <summary>El medio de pago de los registros de recaudo (I5); nulo, el mismo de la facturación.</summary>
+    public int? CollectionPaymentMeansId { get; set; }
+
     /// <summary>La URL https donde el integrador recibe los eventos. Nula: sin webhook.</summary>
     public string? WebhookUrl { get; set; }
 
@@ -34,16 +40,25 @@ public class InboundClient : AuditableEntity
     public ICollection<InboundServiceMapping> ServiceMappings { get; init; } = [];
 }
 
-/// <summary>Cómo llama el integrador a un servicio de Transporte (<c>COR_InboundServiceMappings</c>).</summary>
+/// <summary>
+/// Cómo llama el integrador a un servicio (<c>COR_InboundServiceMappings</c>): en facturación, a un servicio de Transporte; en recaudo (I5), a un
+/// concepto vario de Recaudo. Única por cliente, tipo y código.
+/// </summary>
 public class InboundServiceMapping : AuditableEntity
 {
     public int InboundClientId { get; set; }
     public InboundClient? InboundClient { get; set; }
 
+    public InboundTransactionKind Kind { get; set; } = InboundTransactionKind.ServicePayment;
+
     /// <summary>El código del integrador, en mayúsculas.</summary>
     public string ExternalCode { get; set; } = string.Empty;
 
-    public int TransportServiceId { get; set; }
+    /// <summary>El servicio de Transporte (facturación).</summary>
+    public int? TransportServiceId { get; set; }
+
+    /// <summary>El concepto vario de Recaudo (recaudo).</summary>
+    public int? MiscConceptId { get; set; }
 }
 
 /// <summary>
@@ -85,6 +100,11 @@ public class InboundTransaction : AuditableEntity
     public Guid? SalesDocumentPublicId { get; set; }
     public string? SalesDocumentNumber { get; set; }
     public Guid? ServiceChargePublicId { get; set; }
+
+    /// <summary>El recibo de Recaudo de un registro de recaudo (I5).</summary>
+    public Guid? ReceiptPublicId { get; set; }
+
+    public string? ReceiptNumber { get; set; }
 
     public InboundNoticeStatus NoticeStatus { get; set; } = InboundNoticeStatus.Pending;
     public string? NoticeReason { get; set; }

@@ -44,8 +44,15 @@ final** (I6). Un commit por entrega.
 
 ## I5 — Canal 021
 
-- [ ] T050 `POST /api/canal/v1/service-payments` sobre el mismo comando; cliente `Canal` por cooperativa
-- [ ] T051 Satélite y PWA: pagar radio/app del vehículo propio con la pasarela; consulta de estado
+- [x] T050 Dos tipos de registro (decisión del dueño del 2026-12-03): `tipo` = `Facturacion` (factura por Comercial) o `Recaudo` (recibo de
+  Recaudo al concepto vario, sin factura), cada uno con el medio de pago del cliente para conciliar; `TiposAdmitidos` y medio de recaudo por
+  cliente, equivalencias por tipo (servicio o concepto), estado `Aplicado` y webhook `transaccion.aplicada`; migración aditiva
+  `IntegracionesDeEntradaRecaudo`. API de servicio `service-payments`, `service-payment-notices` (un registro por renglón, `{referencia}-{n}`),
+  `service-payments/{id}` y `service-catalog`; cliente `Canal` creado solo; concepto publicado `VehicleService` para el destino. La conciliación
+  de la pasarela arma los mismos registros (`RegistrosDelPagoDelCanal`) y no hace recibo. `IntegracionesDeEntradaI5Tests` (20)
+- [x] T051 Satélite (`erp/servicios.go`, `pagos/servicios.go`: catálogo `GET /api/v1/vehicle-services`, intento sólo de servicios validado contra
+  el catálogo, aviso por `service-payment-notices`) y PWA (`/cooperativa/servicios`, `PagarServicios`, el mismo resumen y la misma pasarela;
+  el estado es el del intento en «Mis pagos»). Pruebas Go y Vitest. La app externa sólo manda facturación (su cliente admite sólo ese tipo)
 
 ## I6 — Cierre
 

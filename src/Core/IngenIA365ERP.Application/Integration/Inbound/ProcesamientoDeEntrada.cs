@@ -11,6 +11,7 @@ using IngenIA365ERP.Application.Platform.Modules;
 using IngenIA365ERP.Application.Transport.Notifications;
 using IngenIA365ERP.Domain.Entities.Integration.Inbound;
 using IngenIA365ERP.Domain.Enums.Integration;
+using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Enums.Transport;
 using IngenIA365ERP.Domain.Platform;
@@ -64,6 +65,9 @@ public static class MotivosDeRevision
     public const string VentaPendienteDeAprobacion = "Integracion.VentaPendienteDeAprobacion";
     public const string CuerpoIlegible = "Integracion.CuerpoIlegible";
     public const string VentaRechazada = "Integracion.VentaRechazada";
+    public const string ConceptoSinEquivalencia = "Integracion.ConceptoSinEquivalencia";
+    public const string PagadorNoResuelto = "Integracion.PagadorNoResuelto";
+    public const string SinSucursal = "Integracion.SinSucursal";
 }
 
 /// <summary>Lo que pasó con un intento.</summary>
@@ -115,7 +119,7 @@ public sealed class ProcessInboundTransactionCommandHandler(
         Desenlace desenlace;
         try
         {
-            desenlace = await FacturarAsync(t, ct);
+            desenlace = t.Kind == InboundTransactionKind.Collection ? await RecaudarAsync(t, ct) : await FacturarAsync(t, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -246,6 +250,86 @@ public sealed class ProcessInboundTransactionCommandHandler(
         return await FacturadoAsync(guardado.Value.PublicId, decision, ct);
     }
 
+    /// <summary>
+    /// I5 (decisión del dueño del 2026-12-03): un registro de recaudo entra por Recaudo, sin factura, a un concepto vario —el de su equivalencia o
+    /// el del mismo código—, con el medio de recaudo del cliente (para conciliarlo después). La persona del recibo es el propietario del vehículo
+    /// del parque o, si no, el pagador por su documento. La llave del recibo es la de la transacción: reintentar no emite otro.
+    /// </summary>
+    private async Task<Desenlace> RecaudarAsync(InboundTransaction t, CancellationToken ct)
+    {
+        PagoDeServicioDto? pago;
+        try
+        {
+            pago = JsonSerializer.Deserialize<PagoDeServicioDto>(t.PayloadJson, Json);
+        }
+        catch (JsonException)
+        {
+            pago = null;
+        }
+        if (pago is null) return Desenlace.Revision(MotivosDeRevision.CuerpoIlegible, "El cuerpo guardado no se puede leer.");
+        var correccion = t.CorrectionJson is null ? null : JsonSerializer.Deserialize<CorreccionDeEntradaDto>(t.CorrectionJson, Json);
+
+        var cliente = t.InboundClient!;
+        var medioId = cliente.CollectionPaymentMeansId ?? cliente.PaymentMeansId;
+        var medio = medioId is int mid
+            ? await db.PaymentMeans.AsNoTracking().Where(m => m.Id == mid && m.IsActive).Select(m => new { m.Id, m.Class }).FirstOrDefaultAsync(ct)
+            : null;
+        if (medio is null) return Desenlace.Revision(MotivosDeRevision.ClienteSinMedio, "El cliente no tiene un medio de pago activo para recaudo.");
+
+        var codigo = (correccion?.Servicio ?? pago.Servicio ?? string.Empty).Trim().ToUpperInvariant();
+        var conceptoId = await db.InboundServiceMappings.AsNoTracking()
+            .Where(m => m.InboundClientId == cliente.Id && m.Kind == InboundTransactionKind.Collection && m.ExternalCode == codigo)
+            .Select(m => m.MiscConceptId).FirstOrDefaultAsync(ct);
+        var conceptos = db.MiscConcepts.AsNoTracking()
+            .Where(c => c.Status == Domain.Enums.Receipts.ReceiptsCatalogStatus.Active && c.Direction == Domain.Enums.Receipts.MiscConceptDirection.Income);
+        var concepto = conceptoId is int cid
+            ? await conceptos.Where(c => c.Id == cid).Select(c => new { c.PublicId, c.Code }).FirstOrDefaultAsync(ct)
+            : await conceptos.Where(c => c.Code == codigo).Select(c => new { c.PublicId, c.Code }).FirstOrDefaultAsync(ct);
+        if (concepto is null)
+            return Desenlace.Revision(MotivosDeRevision.ConceptoSinEquivalencia,
+                $"«{codigo}» no tiene un concepto de Recaudo activo y de ingreso (ni por equivalencia ni por su código).");
+
+        var referenciaDigitada = (correccion?.VehiculoReferencia ?? pago.Vehiculo?.Referencia ?? string.Empty).Trim();
+        var persona = await PersonaDelRecaudoAsync(referenciaDigitada, pago.Pagador, ct);
+        if (persona is null)
+            return Desenlace.Revision(MotivosDeRevision.PagadorNoResuelto,
+                "El recibo necesita una persona: ni el vehículo es del parque ni el documento del pagador es de una persona de la cooperativa.");
+
+        var sucursal = await db.AccountingSetups.AsNoTracking().Where(x => !x.IsDeleted).Select(x => (int?)x.MainBranchId).FirstOrDefaultAsync(ct)
+                       ?? await db.Branches.AsNoTracking().Where(b => !b.IsDeleted).OrderBy(b => b.Id).Select(b => (int?)b.Id).FirstOrDefaultAsync(ct);
+        if (sucursal is null) return Desenlace.Revision(MotivosDeRevision.SinSucursal, "La cooperativa no tiene una sucursal para el recibo.");
+
+        var hoy = reloj.HoyLocal;
+        var pagadoEl = pago.PagadoEn is { } p ? DateOnly.FromDateTime(p.ToOffset(reloj.AhoraLocal.Offset).DateTime) : hoy;
+        var fecha = pagadoEl > hoy ? hoy : pagadoEl;
+        var valor = pago.Valor ?? 0m;
+        var claseDelMedio = (PaymentMeansClass)medio.Class;
+        var linea = new Receipts.BankItems.LineaNoInteractiva(Referencia(t.PublicId), Domain.Enums.Receipts.ReceiptChannel.Online, persona.Value, fecha, valor,
+            sucursal.Value, [new Receipts.BankItems.ParteNoInteractiva(Domain.Enums.Receipts.ApplicationTarget.MiscConcept, null, persona.Value, valor, concepto.PublicId)],
+            Receipts.Common.ClavesDeRecaudo.ClaseDelContrato(claseDelMedio), claseDelMedio,
+            MeansReference: Recortar(pago.Medio?.Referencia ?? t.ExternalTransactionId, 60), PaymentMeansId: medio.Id);
+        var r = await sender.Send(new ApplyInboundCollectionCommand(linea) { OperationKey = Guid.NewGuid() }, ct);
+        if (r.IsFailure) return Desenlace.Revision(r.Error.Code, $"Recaudo: {r.Error.Message}");
+        return Desenlace.Aplicado(r.Value.ReceiptPublicId, r.Value.ReceiptNumber);
+    }
+
+    /// <summary>La persona de un recibo de recaudo: el propietario del vehículo del parque (placa, lateral o número interno) o el pagador.</summary>
+    private async Task<Guid?> PersonaDelRecaudoAsync(string referencia, PagadorDelPagoDto? pagador, CancellationToken ct)
+    {
+        if (referencia.Length > 0)
+        {
+            var dueño = await db.Vehicles.AsNoTracking()
+                .Where(v => v.Status != VehicleStatus.Retired && (v.Plate == referencia || v.RadioCode == referencia || v.InternalNumber == referencia))
+                .OrderBy(v => v.Plate == referencia ? 0 : v.RadioCode == referencia ? 1 : 2).Select(v => (int?)v.OwnerPersonId).FirstOrDefaultAsync(ct);
+            if (dueño is int d) return await db.People.AsNoTracking().Where(x => x.Id == d).Select(x => (Guid?)x.PublicId).FirstOrDefaultAsync(ct);
+        }
+        if (string.IsNullOrWhiteSpace(pagador?.Numero)) return null;
+        var encontradas = await ResolutorDePersonaPorDocumento.Filtrar(db.People.AsNoTracking(), pagador.TipoDocumento, pagador.Numero)
+            .Select(x => new { x.PublicId, x.IdType }).Take(5).ToListAsync(ct);
+        var elegida = ResolutorDePersonaPorDocumento.Elegir(encontradas, x => x.IdType);
+        return elegida.IsSuccess && elegida.Value is { } persona ? persona.PublicId : null;
+    }
+
     /// <summary>La decisión del aviso: el interruptor de la cooperativa, la política del cliente y la petición.</summary>
     private async Task<DecisionDeAviso> DecidirAsync(InboundClient cliente, PagoDeServicioDto pago, CancellationToken ct) =>
         DecisionDeAvisoEntrante.Decidir(await emision.AvisoEncendidoAsync(ct), cliente.NoticePolicy, pago.NotificarSistemaExterno);
@@ -299,6 +383,20 @@ public sealed class ProcessInboundTransactionCommandHandler(
         t.LockedUntil = null;
         switch (d.Clase)
         {
+            case ClaseDeDesenlace.Aplicado:
+                t.ReceiptPublicId = d.Documento;
+                t.ReceiptNumber = d.Numero;
+                // Un recibo de recaudo no crea cargo de servicio: no hay a quién avisar.
+                t.NoticeStatus = InboundNoticeStatus.NotNotified;
+                t.NoticeReason = MotivosDeSinAviso.PorRecaudo;
+                t.NextAttemptAt = null;
+                t.FinishedAt = ahora;
+                RegistroDeEntrada.Anotar(db, t, ahora, InboundEventType.AttemptFinished, publico: false, resultado: "Aplicado", duracionMs: duracion,
+                    detalle: new { recibo = d.Numero });
+                RegistroDeEntrada.CambiarEstado(db, t, InboundTransactionStatus.Applied, ahora);
+                await alertas.AtenderPorProcesoAsync(ClaveDeAlerta(TiposDeAlerta.IntegracionEntradaEnRevision, t), "Aplicada.", ct);
+                break;
+
             case ClaseDeDesenlace.Facturado:
                 t.SalesDocumentPublicId = d.Documento;
                 t.SalesDocumentNumber = d.Numero;
@@ -366,6 +464,7 @@ public sealed class ProcessInboundTransactionCommandHandler(
     private enum ClaseDeDesenlace
     {
         Facturado,
+        Aplicado,
         Revision,
         Transitoria,
     }
@@ -375,6 +474,8 @@ public sealed class ProcessInboundTransactionCommandHandler(
     {
         public static Desenlace Facturado(Guid documento, string? numero, Guid? cargo, InboundNoticeStatus aviso, string? motivo) =>
             new(ClaseDeDesenlace.Facturado, null, null, documento, numero, cargo, aviso, motivo);
+
+        public static Desenlace Aplicado(Guid recibo, string numero) => new(ClaseDeDesenlace.Aplicado, null, null, recibo, numero);
 
         public static Desenlace Revision(string codigo, string mensaje) => new(ClaseDeDesenlace.Revision, codigo, mensaje);
 
@@ -418,5 +519,30 @@ public sealed class ManejadorDeAvisoDeEntrada(ILogger<ManejadorDeAvisoDeEntrada>
         var r = await servicios.GetRequiredService<ISender>().Send(new ProcessInboundTransactionCommand(transaccion), ct);
         if (r.IsFailure)
             logger.LogInformation("[Integracion.Entrada.Cola.SinIntento] {TenantPublicId} {Transaccion}: {Codigo}", aviso.Cooperativa, transaccion, r.Error.Code);
+    }
+}
+
+/// <summary>Lo que dejó un registro de recaudo: su recibo.</summary>
+public sealed record ReciboDeEntradaDto(Guid ReceiptPublicId, string ReceiptNumber);
+
+/// <summary>
+/// I5: aplica la línea de un registro de recaudo por la aplicación no interactiva de Recaudo, en la transacción del pipeline (idempotencia) y con la
+/// regla de Recaudo activo. La llave de la línea hace que repetirla devuelva el mismo recibo.
+/// </summary>
+public sealed record ApplyInboundCollectionCommand(Receipts.BankItems.LineaNoInteractiva Linea)
+    : IRequest<Result<ReciboDeEntradaDto>>, Common.Behaviors.IOperacionIdempotente, Common.Behaviors.IEscrituraDeRecaudo
+{
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class ApplyInboundCollectionCommandHandler(Receipts.BankItems.AplicacionNoInteractiva aplicacion)
+    : IRequestHandler<ApplyInboundCollectionCommand, Result<ReciboDeEntradaDto>>
+{
+    public async Task<Result<ReciboDeEntradaDto>> Handle(ApplyInboundCollectionCommand request, CancellationToken ct)
+    {
+        var r = await aplicacion.AplicarAsync(request.Linea, ct);
+        if (r.Outcome is Domain.Enums.Receipts.ProcessingLineOutcome.Applied or Domain.Enums.Receipts.ProcessingLineOutcome.AlreadyApplied && r.Receipt is { } recibo)
+            return Result.Success(new ReciboDeEntradaDto(recibo.PublicId, recibo.Number));
+        return Result.Failure<ReciboDeEntradaDto>(new Error(r.Code ?? "Integracion.RecaudoRechazado", r.Message ?? "Recaudo no aplicó el pago."));
     }
 }

@@ -41,7 +41,7 @@ public sealed class IntegracionesAdminModule : ICarterModule
 
         g.MapPut("/clients/{id:guid}", async (Guid id, ActualizarClienteRequest b, ISender s, CancellationToken ct) =>
                 await s.Send(new UpdateInboundClientCommand(id, b.Name ?? "", b.NoticePolicy, b.PaymentMeansPublicId, b.Scopes, b.AllowedIps,
-                    b.RateLimitPerMinute, b.WebhookUrl, b.WebhookEvents), ct))
+                    b.RateLimitPerMinute, b.WebhookUrl, b.WebhookEvents, b.AllowedKinds, b.CollectionPaymentMeansPublicId), ct))
             .WithName("IntegracionesAdmin_Clients_Update").RequirePermission(PermisosDeIntegracionEntrada.ManageClients);
 
         g.MapPost("/clients/{id:guid}/status", async (Guid id, EstadoRequest b, ISender s, CancellationToken ct) =>
@@ -100,7 +100,8 @@ public sealed class IntegracionesAdminModule : ICarterModule
         string? AllowedIps, int? RateLimitPerMinute);
 
     public sealed record ActualizarClienteRequest(string? Name, InboundNoticePolicy NoticePolicy, Guid? PaymentMeansPublicId, InboundScopes Scopes,
-        string? AllowedIps, int RateLimitPerMinute, string? WebhookUrl, InboundWebhookEvents WebhookEvents);
+        string? AllowedIps, int RateLimitPerMinute, string? WebhookUrl, InboundWebhookEvents WebhookEvents, InboundKinds? AllowedKinds = null,
+        Guid? CollectionPaymentMeansPublicId = null);
 
     public sealed record EstadoRequest(InboundClientStatus Status, string? Reason);
 

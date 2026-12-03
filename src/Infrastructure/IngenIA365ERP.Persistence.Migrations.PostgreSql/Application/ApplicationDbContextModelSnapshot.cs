@@ -18107,10 +18107,18 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int>("AllowedKinds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("ClientId")
                         .IsRequired()
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<int?>("CollectionPaymentMeansId")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -18220,10 +18228,18 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<short>("Kind")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)1);
+
+                    b.Property<int?>("MiscConceptId")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
 
-                    b.Property<int>("TransportServiceId")
+                    b.Property<int?>("TransportServiceId")
                         .HasColumnType("integer");
 
                     b.Property<DateTime?>("UpdatedAt")
@@ -18241,15 +18257,17 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     b.HasKey("Id");
 
+                    b.HasIndex("MiscConceptId");
+
                     b.HasIndex("PublicId")
                         .IsUnique()
                         .HasDatabaseName("UK_COR_InboundServiceMappings_PublicId");
 
                     b.HasIndex("TransportServiceId");
 
-                    b.HasIndex("InboundClientId", "ExternalCode")
+                    b.HasIndex("InboundClientId", "Kind", "ExternalCode")
                         .IsUnique()
-                        .HasDatabaseName("UK_COR_InboundServiceMappings_Client_Code")
+                        .HasDatabaseName("UK_COR_InboundServiceMappings_Client_Kind_Code")
                         .HasFilter("\"IsDeleted\" = FALSE");
 
                     b.ToTable("COR_InboundServiceMappings", "dbo");
@@ -18326,6 +18344,13 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .IsFixedLength();
 
                     b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReceiptNumber")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid?>("ReceiptPublicId")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("ReceivedAt")
@@ -78017,11 +78042,15 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConcept", null)
+                        .WithMany()
+                        .HasForeignKey("MiscConceptId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("IngenIA365ERP.Domain.Entities.Transport.TransportService", null)
                         .WithMany()
                         .HasForeignKey("TransportServiceId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("InboundClient");
                 });

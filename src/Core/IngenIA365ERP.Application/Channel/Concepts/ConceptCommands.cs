@@ -112,6 +112,12 @@ public sealed class SaveChannelConceptCommandValidator : AbstractValidator<SaveC
         // Feature 021, C2b (T130): las facturas de cuentas por cobrar comerciales se publican como un solo concepto, sin línea, y se pagan por su saldo o en parte.
         RuleFor(x => x.LineCode).Empty().When(x => x.Kind == ConceptKind.CommercialReceivable)
             .WithMessage("Las facturas se publican todas juntas, sin línea.");
+        // Feature 033, I5: los servicios del vehículo son un solo concepto, sin línea, que se paga por su valor; sólo elige el destino.
+        RuleFor(x => x.LineCode).Empty().When(x => x.Kind == ConceptKind.VehicleService)
+            .WithMessage("Los servicios del vehículo se publican todos juntos, sin línea.");
+        RuleFor(x => x).Must(x => x.AllowDue && !x.AllowPartial && !x.AllowPayoff && !x.PublishStatement && !x.PublishCertificate && !x.PublishTaxCertificate)
+            .When(x => x.Kind == ConceptKind.VehicleService)
+            .WithMessage("Los servicios del vehículo se pagan por su valor (exigible), sin pago parcial, pago total, extractos ni certificados.");
         RuleFor(x => x.AllowPayoff).Equal(false).When(x => x.Kind == ConceptKind.CommercialReceivable)
             .WithMessage("Una factura se paga por su saldo (exigible) o en parte; no tiene cancelación total aparte.");
         RuleFor(x => x).Must(x => !x.PublishStatement && !x.PublishCertificate && !x.PublishTaxCertificate).When(x => x.Kind == ConceptKind.CommercialReceivable)

@@ -1,4 +1,5 @@
 using IngenIA365ERP.Domain.Entities.Integration.Inbound;
+using IngenIA365ERP.Domain.Enums.Integration;
 using IngenIA365ERP.Persistence.Configurations.Transport;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -18,6 +19,7 @@ public class InboundClientConfiguration : IEntityTypeConfiguration<InboundClient
         builder.Property(e => e.NoticePolicy).HasConversion<short>();
         builder.Property(e => e.WebhookUrl).HasMaxLength(400);
         builder.Property(e => e.WebhookEvents).HasConversion<int>();
+        builder.Property(e => e.AllowedKinds).HasConversion<int>().HasDefaultValue(InboundKinds.Invoicing);
         builder.HasIndex(e => e.ClientId).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName("UK_COR_InboundClients_ClientId");
     }
 }
@@ -28,11 +30,14 @@ public class InboundServiceMappingConfiguration : IEntityTypeConfiguration<Inbou
     {
         builder.ComoEntidadDeTransporte("COR_InboundServiceMappings");
         builder.Property(e => e.ExternalCode).HasMaxLength(40).IsRequired();
+        builder.Property(e => e.Kind).HasConversion<short>().HasDefaultValue(InboundTransactionKind.ServicePayment);
         builder.HasOne(e => e.InboundClient).WithMany(c => c.ServiceMappings).HasForeignKey(e => e.InboundClientId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<IngenIA365ERP.Domain.Entities.Transport.TransportService>().WithMany().HasForeignKey(e => e.TransportServiceId)
             .OnDelete(DeleteBehavior.Restrict);
-        builder.HasIndex(e => new { e.InboundClientId, e.ExternalCode }).IsUnique().HasFilter("[IsDeleted] = 0")
-            .HasDatabaseName("UK_COR_InboundServiceMappings_Client_Code");
+        builder.HasOne<IngenIA365ERP.Domain.Entities.Receipts.Configuration.MiscConcept>().WithMany().HasForeignKey(e => e.MiscConceptId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.InboundClientId, e.Kind, e.ExternalCode }).IsUnique().HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName("UK_COR_InboundServiceMappings_Client_Kind_Code");
     }
 }
 
@@ -49,6 +54,7 @@ public class InboundTransactionConfiguration : IEntityTypeConfiguration<InboundT
         builder.Property(e => e.PayloadJson).IsRequired();
         builder.Property(e => e.PayloadSha256).HasMaxLength(64).IsFixedLength().IsRequired();
         builder.Property(e => e.SalesDocumentNumber).HasMaxLength(40);
+        builder.Property(e => e.ReceiptNumber).HasMaxLength(40);
         builder.Property(e => e.NoticeStatus).HasConversion<short>();
         builder.Property(e => e.NoticeReason).HasMaxLength(300);
         builder.HasOne(e => e.InboundClient).WithMany().HasForeignKey(e => e.InboundClientId).OnDelete(DeleteBehavior.Restrict);

@@ -315,6 +315,7 @@ public static class ClaveDeConcepto
         ConceptKind.ContractualSaving => "Ahorro contractual",
         ConceptKind.ProgrammedSaving => "Ahorro programado",
         ConceptKind.CommercialReceivable => "Factura",
+        ConceptKind.VehicleService => "Servicios del vehículo",
         _ => "Otro cobro",
     };
 }

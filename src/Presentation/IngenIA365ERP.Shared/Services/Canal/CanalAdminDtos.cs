@@ -177,6 +177,7 @@ public static class EnumsDelCanal
         new(3, "ContractualSaving", "Ahorro contractual"),
         new(4, "ProgrammedSaving", "Ahorro permanente o programado"),
         new(5, "CommercialReceivable", "Facturas pendientes (cuentas por cobrar)"),
+        new(6, "VehicleService", "Servicios del vehículo (integraciones de entrada)"),
     ];
 
     public static readonly IReadOnlyList<ValorDelCanal> OpcionesDePrepago =
@@ -209,6 +210,7 @@ public static class EnumsDelCanal
     public const int EstadoHabilitada = 1;
     public const int ConceptoCredito = 1;
     public const int ConceptoFactura = 5;
+    public const int ConceptoServicios = 6;
     public const int CredencialesActivas = 1;
     public const int CredencialesFallidas = 2;
 

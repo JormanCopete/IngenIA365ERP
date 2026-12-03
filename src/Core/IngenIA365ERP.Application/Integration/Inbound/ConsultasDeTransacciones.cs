@@ -42,7 +42,9 @@ public sealed record TransaccionEntranteDto(
     IReadOnlyList<EventoDeTransaccionDto> Eventos,
     string? Cuerpo,
     string? Correccion,
-    IReadOnlyList<EntregaDeWebhookDto>? Webhooks = null);
+    IReadOnlyList<EntregaDeWebhookDto>? Webhooks = null,
+    string Tipo = TiposDeRegistro.Facturacion,
+    FacturaDeTransaccionDto? Recibo = null);
 
 /// <summary>Una entrega del webhook (sólo la ve el administrador).</summary>
 public sealed record EntregaDeWebhookDto(Guid PublicId, string Evento, string Estado, int Intentos, DateTime? ProximoIntento, int? UltimoCodigo,
@@ -57,7 +59,8 @@ public sealed record TransaccionEntranteResumenDto(
     DateTime RecibidoEn,
     int Intentos,
     string? FacturaNumero,
-    string Aviso);
+    string Aviso,
+    string Tipo = TiposDeRegistro.Facturacion);
 
 /// <summary>
 /// Una transacción. Con <see cref="ClientPublicId"/> (la puerta del integrador) se busca por su <c>transactionId</c> entre las de ese
@@ -103,7 +106,10 @@ public sealed class GetInboundTransactionQueryHandler(IApplicationDbContext db) 
                 e.FromStatus is { } de ? EstadosDeEntrada.Nombre(de) : null, e.ToStatus is { } a ? EstadosDeEntrada.Nombre(a) : null,
                 e.Outcome, integrador ? null : e.DurationMs, e.ErrorCode, integrador ? null : e.DetailJson, integrador ? null : e.Actor)).ToList(),
             integrador ? null : t.PayloadJson,
-            integrador ? null : t.CorrectionJson);
+            integrador ? null : t.CorrectionJson,
+            null,
+            TiposDeRegistro.Nombre(t.Kind),
+            t.ReceiptPublicId is Guid r ? new FacturaDeTransaccionDto(r, t.ReceiptNumber) : null);
 }
 
 /// <summary>La lista paginada (máx. 200 por página). Con <see cref="ClientPublicId"/> sólo las de ese cliente.</summary>
@@ -132,24 +138,25 @@ public sealed class ListInboundTransactionsQueryHandler(IApplicationDbContext db
         {
             if (EstadosDeEntrada.Leer(request.Estado) is not InboundTransactionStatus s)
                 return Result.Failure<PaginaDeTransaccionesDto>("Validation.Integracion.Estado",
-                    $"«{request.Estado}» no es un estado. Son: Recibido, Procesando, Reintentando, EnRevision, Facturado, Detenido.");
+                    $"«{request.Estado}» no es un estado. Son: Recibido, Procesando, Reintentando, EnRevision, Facturado, Aplicado, Detenido.");
             q = q.Where(t => t.Status == s);
         }
         if (!string.IsNullOrWhiteSpace(request.Buscar))
         {
             var b = request.Buscar.Trim();
-            q = q.Where(t => t.ExternalTransactionId.Contains(b) || (t.SalesDocumentNumber != null && t.SalesDocumentNumber.Contains(b)));
+            q = q.Where(t => t.ExternalTransactionId.Contains(b) || (t.SalesDocumentNumber != null && t.SalesDocumentNumber.Contains(b))
+                             || (t.ReceiptNumber != null && t.ReceiptNumber.Contains(b)));
         }
 
         var total = await q.CountAsync(ct);
         var items = await q.OrderByDescending(t => t.ReceivedAt).ThenByDescending(t => t.Id).Skip((pagina - 1) * tamano).Take(tamano)
             .Select(t => new { t.Id, t.ServiceChargePublicId, t.PublicId, t.ExternalTransactionId, ClientName = t.InboundClient!.Name, t.Status, t.StatusReason, t.ReceivedAt, t.Attempts,
-                t.SalesDocumentNumber, t.NoticeStatus })
+                t.SalesDocumentNumber, t.ReceiptNumber, t.NoticeStatus, t.Kind })
             .ToListAsync(ct);
         var vivos = await AvisoVivo.ResolverAsync(db, items.Select(t => (t.Id, t.ServiceChargePublicId, t.NoticeStatus)), ct);
         return Result.Success(new PaginaDeTransaccionesDto(items.Select(t => new TransaccionEntranteResumenDto(t.PublicId, t.ExternalTransactionId,
-            t.ClientName, EstadosDeEntrada.Nombre(t.Status), t.StatusReason, t.ReceivedAt, t.Attempts, t.SalesDocumentNumber,
-            EstadosDeEntrada.Aviso(vivos.GetValueOrDefault(t.Id, t.NoticeStatus)))).ToList(), total, pagina, tamano));
+            t.ClientName, EstadosDeEntrada.Nombre(t.Status), t.StatusReason, t.ReceivedAt, t.Attempts, t.SalesDocumentNumber ?? t.ReceiptNumber,
+            EstadosDeEntrada.Aviso(vivos.GetValueOrDefault(t.Id, t.NoticeStatus)), TiposDeRegistro.Nombre(t.Kind))).ToList(), total, pagina, tamano));
     }
 }
 
