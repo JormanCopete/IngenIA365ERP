@@ -97,7 +97,7 @@ public sealed class ReceiveCashDeliveryCommandHandler(
                 request.DeliveryPublicId, request.Denominations, request.Reason, usuario, ct);
         var origen = await db.ReceiptsCashSessions.FirstAsync(s => s.Id == entrega.CashSessionId, ct);
         // Quien entregó no confirma su propia entrega.
-        if (await segregacion.MismaPersonaAsync(usuario, origen.CashierUserId, ct))
+        if (await segregacion.ImpideAsync(usuario, origen.CashierUserId, ct))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La entrega la confirma quien la recibe, no quien la entregó."));
 
         var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, request.Denominations, ct);

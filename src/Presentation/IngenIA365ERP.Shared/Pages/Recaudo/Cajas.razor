@@ -25,6 +25,8 @@
         </div>
     </div>
 
+    <PendientesDeRecaudo />
+
     <TablaDeCajas Filas="@_filas" Cargando="@_carga.Activa" Dia="@_dia" DiaChanged="@CambiarDiaAsync" EtiquetaDelPunto="Punto de recaudo">
         <Acciones Context="f">
             @{ var s = _sesiones.First(x => x.PublicId == f.Id); }

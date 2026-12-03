@@ -13,7 +13,7 @@ namespace IngenIA365ERP.Shared.Services.Recaudo;
 /// clave; la cabecera la pone el handler. Molde: <c>InformesDeCarteraClient</c>. (nuevo)
 /// </summary>
 /// <summary>Feature 015, R1 (T0401): una cifra del tablero de caja. (nuevo)</summary>
-public sealed record CifraDelTableroDto(string Key, string Label, decimal Amount, int Count);
+public sealed record CifraDelTableroDto(string Key, string Label, decimal Amount, int Count, string? Link = null);
 
 public sealed record TableroDeCajaDto(DateOnly Date, IReadOnlyList<CifraDelTableroDto> Figures, IReadOnlyList<string> Notes);
 

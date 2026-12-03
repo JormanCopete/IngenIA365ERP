@@ -197,7 +197,8 @@ public sealed class ApproveReceiptVoidingCommandHandler(
     EmisionDeRecaudo emision,
     AuditoriaDeRecaudo auditoria,
     IDateTimeService reloj,
-    Compliance.RegistroDeEfectivo? registroDeEfectivo = null) : IRequestHandler<ApproveReceiptVoidingCommand, Result<ReceiptVoidingDto>>
+    Compliance.RegistroDeEfectivo? registroDeEfectivo = null,
+    SegregacionDeRecaudo? segregacion = null) : IRequestHandler<ApproveReceiptVoidingCommand, Result<ReceiptVoidingDto>>
 {
     private readonly AplicacionDeAnulacion _aplicacion = new(db, numerador, obligaciones, cuentas, emision, reloj, registroDeEfectivo);
 
@@ -211,7 +212,9 @@ public sealed class ApproveReceiptVoidingCommandHandler(
         if (await RecibosDeCaja.VisibleAsync(db, alcance, reciboLeido.PublicId, ct) is null) return Result.Failure<ReceiptVoidingDto>(ErroresDeRecaudo.NoEncontrado("La anulación"));
         if (leida.Status != ReceiptVoidingState.PendingApproval) return Result.Failure<ReceiptVoidingDto>(ErroresDeRecaudo.AnulacionNoPendiente(leida.Status.ToString()));
         var sinSegunda = await permisos.TienePermisoAsync(usuario, AprobarAnulacion.PermisoSinSegundaPersona, ct);
-        if (!sinSegunda && await personas.MismaPersonaAsync(leida.RequestedByUserId, usuario, ct)) return Result.Failure<ReceiptVoidingDto>(ErroresDeRecaudo.AnulacionAutoaprobada());
+        // Feature 031: con Caja.UnaPersonaHaceTodo quien pidió la anulación la aprueba él mismo (con el permiso de aprobar y su atribución).
+        var (impide, mismaPersona) = await (segregacion ?? new SegregacionDeRecaudo(personas)).EvaluarAsync(usuario, [leida.RequestedByUserId], ct);
+        if (!sinSegunda && impide) return Result.Failure<ReceiptVoidingDto>(ErroresDeRecaudo.AnulacionAutoaprobada());
 
         // Cerrojos en su orden: configuración, día del punto y sesión del recibo, pagador.
         var sesion = reciboLeido.CashSessionId is { } sid ? await db.ReceiptsCashSessions.FirstOrDefaultAsync(x => x.Id == sid, ct) : null;
@@ -246,7 +249,7 @@ public sealed class ApproveReceiptVoidingCommandHandler(
         var r = await _aplicacion.AplicarAsync(anulacion, recibo, sesion, usuario, request.Reason, DineroDeLaAnulacion.SigueLaSesion, ct);
         if (r.IsFailure) return Result.Failure<ReceiptVoidingDto>(r.Error);
         await auditoria.AgregarAsync("Receipts.Voiding.Applied", "ReceiptVoiding", anulacion.PublicId, null,
-            new { receipt = recibo.Number, number = anulacion.Number, omitted = anulacion.OmittedApplicationsJson, withoutSecondPerson = sinSegunda, by = actor.Name }, ct);
+            new { receipt = recibo.Number, number = anulacion.Number, omitted = anulacion.OmittedApplicationsJson, withoutSecondPerson = sinSegunda || mismaPersona, by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await AnulacionesDeRecibos.DtoAsync(db, anulacion, ct));
     }

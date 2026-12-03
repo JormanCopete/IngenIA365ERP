@@ -36,6 +36,17 @@
         <PersonSearchPicker Selected="_persona" SelectedChanged="@(async p => { _persona = p; await CargarAsync(); })" Compacto="true" ShowHelpText="false" />
     </div>
 
+    @if (_ordenEnviada is { } o)
+    {
+        @* Feature 031 (FR-009): la orden que acaba de salir, a la Bandeja de pagos o, con permiso de pagar, al egreso directo con la orden. *@
+        <div class="aviso aviso-ok">
+            Orden de pago @o.Numero enviada a Tesorería. <a href="/tesoreria/bandeja">Ver en la Bandeja de pagos</a>
+            @if (o.Id is { } id)
+            {
+                <PermissionGate Required="Treasury.Payables.Pay">· <a href="@($"/tesoreria/egresos?orden={id}")">Pagar ahora</a></PermissionGate>
+            }
+        </div>
+    }
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando saldos…">
         @if (_saldos.Count == 0)
         {
@@ -198,6 +209,9 @@
         _cuentaDestino = _cuentasDestino.FirstOrDefault()?.PublicId;
     }
 
+    private sealed record OrdenEnviada(string Numero, Guid? Id);
+    private OrdenEnviada? _ordenEnviada;
+
     private async Task DevolverAsync()
     {
         if (_devolver is not { } s) return;
@@ -205,6 +219,8 @@
         var r = await AnulacionesApi.DevolverPorOrdenAsync(s.PublicId, new DevolucionPorOrdenRequest(_valor, _forma == "Transfer" ? _cuentaDestino : null, _forma), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo pedir la devolución."); return; }
         _devolver = null;
+        var orden = r.Value?.Movements.Where(m => m.Kind == 2).OrderByDescending(m => m.RecordedAt).FirstOrDefault();
+        _ordenEnviada = new OrdenEnviada(orden?.DocumentNumber ?? string.Empty, orden?.DocumentPublicId);
         await Notification.SuccessAsync(_forma == "Transfer" && _cuentaDestino is null
             ? "Orden enviada a Tesorería sin cuenta destino: Tesorería la completa antes de girarla."
             : "Orden de pago enviada a Tesorería: el saldo se cierra cuando la gire.");
@@ -242,6 +258,7 @@
             _formaCartera == "Transfer" ? _cuentaCartera : null, _formaCartera), _claveCartera);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo devolver el saldo de Cartera."); return; }
         _claveCartera = new();
+        _ordenEnviada = new OrdenEnviada(r.Value!.PaymentOrderNumber, r.Value.PaymentOrderPublicId);
         await Notification.SuccessAsync($"Orden {r.Value!.PaymentOrderNumber} enviada a Tesorería.");
         await DeudorElegidoAsync(_deudor);
         await CargarAsync();

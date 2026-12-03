@@ -20,7 +20,9 @@
 
 @* Feature 030, fase 2: un egreso en una sola pantalla. Por debajo corre el camino de siempre —causación en Contabilidad, cuenta por pagar, orden, lote,
    aprobación, envío y resultado—, cada paso por su propia API con sus permisos, su segregación y su auditoría; la pantalla sólo los encadena y dice en cuál
-   quedó. Si uno falla, lo hecho queda hecho y «Continuar» sigue desde ahí. Con «una persona hace todo» (TES/UnaPersonaHaceTodo) llega hasta el pago. *@
+   quedó. Si uno falla, lo hecho queda hecho y «Continuar» sigue desde ahí. Con «una persona hace todo» (TES/UnaPersonaHaceTodo) llega hasta el pago.
+   Feature 031 (FR-009): con ?orden={id} paga una orden que ya existe (la de Recaudo para terceros o la devolución de un saldo a favor): arranca en «Orden de
+   pago lista», sin causar de nuevo. *@
 <PermissionGate Required="Treasury.Payables.Pay" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -36,22 +38,30 @@
     </p>
 
     <IndicadorDeCarga Cargando="@_catalogos.Activa" Texto="Cargando cuentas…">
+        @if (_desdeOrden)
+        {
+            <p class="aviso aviso-info">Paga la orden <strong>@_ordenNumero</strong> a @_beneficiarioNombre por <strong>@_valorDeLaOrden.ToString("N2", Co)</strong>
+                (@_concepto). Ya está causada: elija la cuenta de origen y la forma de pago y pulse «Continuar».</p>
+        }
         <section class="info-card">
             <h4>1. A quién y desde dónde</h4>
             <div class="form-grid">
-                <label class="campo campo-largo">Beneficiario *
-                    <PersonSearchPicker Selected="_beneficiario" SelectedChanged="@BeneficiarioElegido" ShowHelpText="false" Compacto="true" />
-                </label>
+                @if (!_desdeOrden)
+                {
+                    <label class="campo campo-largo">Beneficiario *
+                        <PersonSearchPicker Selected="_beneficiario" SelectedChanged="@BeneficiarioElegido" ShowHelpText="false" Compacto="true" />
+                    </label>
+                }
                 <label class="campo">Fecha * <input class="e-input" type="date" @bind="_fecha" disabled="@Bloqueado" /></label>
                 <label class="campo campo-largo">Concepto * <input class="e-input" maxlength="120" @bind="_concepto" disabled="@Bloqueado" placeholder="Honorarios de noviembre" /></label>
                 <label class="campo">Cuenta del banco de origen *
-                    <select class="e-input" @bind="_cuenta" disabled="@Bloqueado">
+                    <select class="e-input" @bind="_cuenta" disabled="@(_hecho >= Paso.Orden)">
                         <option value="">Elija la cuenta…</option>
                         @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName @c.AccountNumber</option> }
                     </select>
                 </label>
                 <label class="campo">Forma de pago
-                    <select class="e-input" @bind="_forma" disabled="@Bloqueado">
+                    <select class="e-input" @bind="_forma" disabled="@(_hecho >= Paso.Orden)">
                         <option value="2">Portal del banco</option><option value="1">Archivo del banco</option><option value="3">Cheque</option>
                     </select>
                 </label>
@@ -63,6 +73,8 @@
             </div>
         </section>
 
+        @if (!_desdeOrden)
+        {
         <section class="info-card">
             <h4>2. Qué se paga (imputación contable)</h4>
             <table class="data-grid">
@@ -120,6 +132,7 @@
             </div>
             <p><strong>Bruto @Bruto.ToString("N2", Co)</strong> · retenciones @Retenido.ToString("N2", Co) · <strong>a pagar @Neto.ToString("N2", Co)</strong></p>
         </section>
+        }
 
         @if (_forma == 2)
         {
@@ -191,6 +204,13 @@
 @code {
     private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
 
+    /// <summary>Feature 031: la orden que ya existe y se paga aquí (sin causar de nuevo).</summary>
+    [SupplyParameterFromQuery(Name = "orden")] public Guid? OrdenQueSePaga { get; set; }
+
+    private bool _desdeOrden;
+    private string _beneficiarioNombre = "";
+    private decimal _valorDeLaOrden;
+
     /// <summary>Hasta dónde llegó el egreso; cada paso es una llamada a la API de siempre.</summary>
     public enum Paso { Ninguno, Borrador, Causado, Orden, Lote, Aprobado, Enviado, Pagado }
 
@@ -250,6 +270,32 @@
             : [];
         if (_cuentasPorPagar.Count > 0) _cuentaPorPagar = _cuentasPorPagar[0].Code;
         if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
+        if (OrdenQueSePaga is { } orden) await DesdeOrdenAsync(orden);
+    }
+
+    /// <summary>
+    /// Feature 031 (FR-009): arranca con una orden que ya existe. Su causación la hizo el módulo que la creó (Recaudo para terceros, la devolución de un saldo a
+    /// favor), así que el egreso queda en «Causado» y «Continuar» la revalida, arma el lote, lo aprueba y lo envía.
+    /// </summary>
+    private async Task DesdeOrdenAsync(Guid orden)
+    {
+        var o = await OrdenesApi.OrdenAsync(orden);
+        if (!o.IsSuccess || o.Value is null) { await Notification.ErrorAsync(o.ErrorMessage ?? "No se encontró la orden de pago."); return; }
+        if (!string.IsNullOrEmpty(o.Value.BatchNumber))
+        {
+            await Notification.WarningAsync($"La orden {o.Value.Number} ya está en el lote {o.Value.BatchNumber}: siga en Lotes de pago.");
+            return;
+        }
+        _desdeOrden = true;
+        _ordenId = o.Value.PublicId;
+        _ordenNumero = o.Value.Number;
+        _beneficiarioNombre = o.Value.BeneficiaryName;
+        _valorDeLaOrden = o.Value.NetAmount;
+        _concepto = o.Value.Concept;
+        // La forma de la orden (1 transferencia, 2 cheque) no es la de esta pantalla (2 portal, 1 archivo, 3 cheque).
+        _forma = o.Value.Form == 2 ? 3 : 2;
+        if (o.Value.ScheduledBankAccountPublicId is { } programada) _cuenta = programada.ToString();
+        _hecho = Paso.Causado;
     }
 
     private void BeneficiarioElegido(PersonSearchPicker.PersonSearchItem? persona)
@@ -259,6 +305,7 @@
 
     private Task NuevoAsync()
     {
+        _desdeOrden = false;
         _hecho = Paso.Ninguno;
         _borrador = _ordenId = _soporte = null;
         _numero = null;
@@ -307,6 +354,12 @@
         _errores = [];
         _siguiente = null;
         if (_hecho == Paso.Ninguno && Falta() is { } falta) { await Notification.WarningAsync(falta); return; }
+        if (_desdeOrden && !Guid.TryParse(_cuenta, out _)) { await Notification.WarningAsync("Elija la cuenta del banco de origen."); return; }
+        if (_desdeOrden && _forma == 2 && (string.IsNullOrWhiteSpace(_cargo) || string.IsNullOrWhiteSpace(_autorizo)))
+        {
+            await Notification.WarningAsync("Indique quién digita y quién autoriza el pago en el portal.");
+            return;
+        }
         using var carga = _corriendo.Iniciar();
         try
         {

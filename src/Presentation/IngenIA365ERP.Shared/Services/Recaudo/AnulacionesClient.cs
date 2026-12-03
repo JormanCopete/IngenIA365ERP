@@ -16,7 +16,7 @@ public sealed record ReversoDeModuloDto(Guid PublicId, Guid ReceiptPublicId, str
     string ModuleReversalNumber, decimal Amount, string Reason, int Cause, string? ConfirmedByName, DateTime? ConfirmedAt, string? ConfirmationNote,
     Guid? PayerCreditBalancePublicId, DateTime CreatedAt, int? MeansClass = null);
 
-public sealed record MovimientoDeSaldoDto(Guid PublicId, int Kind, decimal Amount, string? DocumentNumber, DateTime RecordedAt, string? Note);
+public sealed record MovimientoDeSaldoDto(Guid PublicId, int Kind, decimal Amount, string? DocumentNumber, DateTime RecordedAt, string? Note, Guid? DocumentPublicId = null);
 
 /// <summary>Un saldo a favor de pagador. (nuevo)</summary>
 public sealed record SaldoAFavorDto(Guid PublicId, Guid PersonPublicId, string PersonName, string PersonTaxId, int Kind, int Origin, string OriginDocumentNumber,

@@ -88,6 +88,14 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string CajaCierreCiego = "Caja.CierreCiego";
 
     /// <summary>
+    /// 2026-12-03 (feature 031, pedido del dueño): una sola persona hace todo en la caja de Recaudo. Quien registró una operación (o el cajero de la sesión) la
+    /// aprueba o la confirma con su segundo factor: las aprobaciones del motor de Recaudo, la anulación, la diferencia del arqueo y el sobrante, la entrega
+    /// entre cajas y desde el punto de venta, el custodio que recibe el efectivo y la conciliación de convenios. No cambian la atribución por monto, el
+    /// segundo factor, la liberación de alertas de cumplimiento ni la suplencia. Apagado (el defecto), como en la 015.
+    /// </summary>
+    public const string CajaUnaPersonaHaceTodo = "Caja.UnaPersonaHaceTodo";
+
+    /// <summary>
     /// 2026-11-28 (pedido del dueño): a dónde va el faltante del arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la
     /// del punto de venta: «Gasto» (el defecto, como hasta ese día) o «Cajero», a la cuenta por cobrar al cajero con él como tercero. El sobrante va siempre
     /// a su rol de sobrantes con el cajero como tercero; la cuenta (por pagar al cajero o ingreso) la decide la matriz.
@@ -299,6 +307,9 @@ public static class ParametrosDeRecaudoYTesoreria
                 [FaltanteAlGasto, FaltanteAlCajero], FaltanteAlGasto, R1),
             SiNo(ModuloRecaudo, CajaCierreCiego,
                 "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta: el cajero cuenta sin ver lo esperado ni la diferencia y la ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
+                false, R1),
+            SiNo(ModuloRecaudo, CajaUnaPersonaHaceTodo,
+                "Una sola persona hace todo en la caja (feature 031): quien registra una operación también la aprueba o la confirma con su segundo factor —fecha valor anterior, anulación, egreso vario, ajuste y reclasificación de la sesión, diferencia del arqueo, sobrante a ingreso, clasificación de partidas, entrega entre cajas y desde el punto de venta, custodio que recibe el efectivo y conciliación de convenios—. Siguen rigiendo el monto máximo de cada aprobador y el segundo factor; las alertas de cumplimiento (SARLAFT) las sigue liberando otra persona. Queda en la auditoría que se hizo sin segunda persona.",
                 false, R1),
             SiNo(ModuloRecaudo, CajaCajeroApruebaSuDiferencia,
                 "Quien contó o cerró la sesión aprueba con motivo su propia diferencia de arqueo sobre la tolerancia (sin otra persona): para cooperativas donde una sola persona atiende la caja. El tope del permiso Receipts.Count.ApproveDifference sigue rigiendo.",
