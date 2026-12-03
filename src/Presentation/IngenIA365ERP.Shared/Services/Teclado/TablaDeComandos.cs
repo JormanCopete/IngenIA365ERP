@@ -11,6 +11,10 @@ namespace IngenIA365ERP.Shared.Services.Teclado;
 /// no aplica, el botón queda deshabilitado y la tecla no hace nada, salvo que <paramref name="PorQueNo"/> diga por qué: entonces la
 /// pantalla lo avisa en vez de quedarse callada.
 /// </para>
+/// <para>
+/// 2026-12-02 (pedido del dueño): <paramref name="EnBarra"/> en <c>false</c> deja la tecla viva pero fuera de la barra de atajos, para
+/// lo que ya tiene su botón principal en la pantalla (en el comprobante, F9 guardar y F10 contabilizar): la barra no lo repite.
+/// </para>
 /// </summary>
 public sealed record ComandoDeTeclado(
     string Tecla,
@@ -18,7 +22,8 @@ public sealed record ComandoDeTeclado(
     Func<Task>? Accion = null,
     Func<bool>? Aplica = null,
     string? TeclaVisible = null,
-    Func<string?>? PorQueNo = null)
+    Func<string?>? PorQueNo = null,
+    bool EnBarra = true)
 {
     /// <summary>Una pista de la barra: se ve, no se pulsa.</summary>
     public static ComandoDeTeclado Pista(string tecla, string etiqueta) => new(tecla, etiqueta);

@@ -231,7 +231,8 @@ public sealed record PreferenciasUsuarioRespuesta(
     string TamanoTextoEstadoDeCuenta = "normal",
     bool DecimalesEstadoDeCuenta = false,
     string ImpresionReciboCaja = "preguntar",
-    string BalanceDePruebaPresentacion = "debito-credito");
+    string BalanceDePruebaPresentacion = "debito-credito",
+    IReadOnlyList<string>? ColumnasComprobantes = null);
 
 /// <summary>2026-11-10: un acceso directo del tablero (la clave <c>ui.accesos</c>): la ruta y, si el usuario los eligió, nombre, ícono y color.</summary>
 public sealed record AccesoDirecto(string Ruta, string? Nombre = null, string? Icono = null, string? Color = null);

@@ -2,25 +2,35 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Contabilidad
 @using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Security
+@using IngenIA365ERP.Shared.Components.Shared
+@using System.Text.Json
 @inject ContabilidadClient Contabilidad
+@inject PreferenciasClient Preferencias
 @inject INotificationService Notification
 @inject NavigationManager Navigation
+@inject DescargaDeArchivos Descargas
+@inject HttpClient Http
 
 <PageTitle>Comprobantes - IngenIA365ERP</PageTitle>
 
-@* Feature 009, US3 (FR-030, FR-035): todos los comprobantes —manuales y de módulo— con filtros de
-   fecha, tipo, estado, origen y número; respeta el alcance de sucursal de quien consulta. *@
+@* Feature 009, US3 (FR-030, FR-035): todos los comprobantes —manuales y de módulo—; respeta el alcance de sucursal de quien consulta.
+   2026-12-02 (pedido del dueño): orden por cualquier encabezado (en el servidor, sobre todas las páginas), columnas que elige cada usuario
+   (guardadas en su preferencia `contabilidad.comprobantes.columnas`) con ancho ajustado al contenido, «Más filtros» y Excel con los
+   mismos filtros y el mismo orden. *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
 <div class="page-header">
     <h3>Comprobantes</h3>
     <div class="toolbar">
+        <SfButton CssClass="e-outline" IconCss="e-icons e-column-chooser" OnClick="@(() => _mostrarColumnas = !_mostrarColumnas)">Columnas</SfButton>
+        <SfButton CssClass="e-outline" IconCss="e-icons e-export-excel" Disabled="@(_pagina is null || _pagina.TotalCount == 0 || _exportando.Activa)" OnClick="@ExportarAsync">Excel</SfButton>
         <PermissionGate Required="Accounting.Vouchers.Create">
             <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Navigation.NavigateTo("/contabilidad/comprobantes/nuevo"))">Nuevo comprobante</SfButton>
         </PermissionGate>
     </div>
 </div>
 
-<div class="toolbar">
+<div class="toolbar filtros-comprobantes" data-enter="propio" @onkeydown="@TeclaEnFiltros">
     <label class="campo">Desde <input class="e-input" type="date" value="@(_desde?.ToString("yyyy-MM-dd"))" @onchange="@(e => _desde = Fecha(e))" /></label>
     <label class="campo">Hasta <input class="e-input" type="date" value="@(_hasta?.ToString("yyyy-MM-dd"))" @onchange="@(e => _hasta = Fecha(e))" /></label>
     <label class="campo">Tipo
@@ -43,9 +53,67 @@
             @foreach (var (codigo, nombre) in Modulos) { <option value="@codigo">@nombre</option> }
         </select>
     </label>
-    <label class="campo">Número <input class="e-input" type="number" min="1" style="width:7rem" value="@_numero" @onchange="@(e => _numero = long.TryParse(e.Value?.ToString(), out var n) ? n : null)" /></label>
-    <SfButton CssClass="e-outline" IconCss="e-icons e-search" OnClick="@(() => CargarAsync(1))">Buscar</SfButton>
+    <label class="campo">Descripción contiene <input class="e-input" type="text" maxlength="200" @bind="_texto" placeholder="Texto del comprobante o de sus líneas" /></label>
+    <SfButton CssClass="e-flat" IconCss="@(_masFiltros ? "e-icons e-chevron-up" : "e-icons e-chevron-down")" OnClick="@(() => _masFiltros = !_masFiltros)">
+        Más filtros@(FiltrosAdicionales > 0 ? $" ({FiltrosAdicionales})" : "")
+    </SfButton>
+    <SfButton CssClass="e-primary" IconCss="e-icons e-search" OnClick="@(() => CargarAsync(1))">Buscar</SfButton>
+    <SfButton CssClass="e-flat" OnClick="@LimpiarAsync">Limpiar</SfButton>
 </div>
+
+@if (_masFiltros)
+{
+    <div class="info-card panel-mas-filtros" data-enter="propio" @onkeydown="@TeclaEnFiltros">
+        <div class="rejilla-filtros">
+            <label class="campo campo-largo">Tercero
+                <PersonSearchPicker @bind-Selected="_tercero" ShowHelpText="false" Compacto="true" Placeholder="Documento o nombre del tercero" />
+            </label>
+            <label class="campo">Cuenta (código o prefijo) <input class="e-input" type="text" maxlength="20" inputmode="numeric" @bind="_cuenta" placeholder="Ej.: 1105 o 13050501" /></label>
+            <label class="campo">Sucursal
+                <select class="e-input" value="@(_sucursal?.ToString() ?? "")" @onchange="@(e => _sucursal = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                    <option value="">Todas</option>
+                    @foreach (var s in _sucursales) { <option value="@s.PublicId">@s.Name</option> }
+                </select>
+            </label>
+            <label class="campo">Documento cruce (número) <input class="e-input" type="text" maxlength="30" @bind="_cruce" /></label>
+            <label class="campo">Número desde <input class="e-input" type="number" min="1" value="@_numero" @onchange="@(e => _numero = Entero(e))" /></label>
+            <label class="campo">Número hasta <input class="e-input" type="number" min="1" value="@_numeroHasta" @onchange="@(e => _numeroHasta = Entero(e))" /></label>
+            <label class="campo">Valor desde <input class="e-input" type="number" min="0" step="0.01" value="@_valorDesde" @onchange="@(e => _valorDesde = Valor(e))" /></label>
+            <label class="campo">Valor hasta <input class="e-input" type="number" min="0" step="0.01" value="@_valorHasta" @onchange="@(e => _valorHasta = Valor(e))" /></label>
+            <label class="campo">Usuario (registró o contabilizó) <input class="e-input" type="text" maxlength="100" @bind="_usuario" /></label>
+            <label class="campo">Clase
+                <select class="e-input" @bind="_clase">
+                    <option value="">Todas</option>
+                    <option value="Regular">Normal</option>
+                    <option value="Opening">Apertura</option>
+                    <option value="Closing">Cierre</option>
+                    <option value="Reversal">Reversión</option>
+                </select>
+            </label>
+        </div>
+        <p class="texto-apoyo">El valor se compara con el total débito del comprobante. Con sólo «Número desde» se busca ese número exacto.</p>
+    </div>
+}
+
+@if (_mostrarColumnas)
+{
+    <div class="info-card">
+        <h4>Columnas de la lista</h4>
+        <p class="texto-apoyo">Comprobante, fecha, descripción y débitos van siempre. Lo que elija queda guardado para su usuario en cualquier equipo.</p>
+        <div class="rejilla-checks">
+            @foreach (var c in ColumnasDeComprobantes.Todas)
+            {
+                var columna = c;
+                <label class="campo-check"><input type="checkbox" checked="@_columnas.Contains(columna.Codigo)" @onchange="@(e => MarcarColumna(columna.Codigo, e.Value is true))" /> @columna.Nombre</label>
+            }
+        </div>
+        <div class="toolbar">
+            <SfButton CssClass="e-primary" Disabled="@_guardando.Activa" OnClick="@GuardarColumnasAsync">Guardar</SfButton>
+            <SfButton CssClass="e-flat" OnClick="@(() => _columnas = [.. ColumnasDeComprobantes.PorDefecto])">Las de por defecto</SfButton>
+            <SfButton CssClass="e-flat" OnClick="@(() => _mostrarColumnas = false)">Cerrar</SfButton>
+        </div>
+    </div>
+}
 
 <IndicadorDeCarga Cargando="@_carga.Activa">
     @if (_pagina is null)
@@ -58,28 +126,68 @@
     }
     else
     {
-        <SfGrid TValue="ComprobanteResumenDto" DataSource="@_pagina.Items" AllowSorting="true" RowHeight="34">
-            <GridEvents TValue="ComprobanteResumenDto" RowSelected="@(async (RowSelectEventArgs<ComprobanteResumenDto> e) => await Task.Run(() => Navigation.NavigateTo($"/contabilidad/comprobantes/{e.Data.PublicId}")))" />
+        <SfGrid @ref="_grid" TValue="ComprobanteResumenDto" DataSource="@_pagina.Items" AllowSorting="false" AllowResizing="true" RowHeight="34" Width="100%">
+            <GridEvents TValue="ComprobanteResumenDto" DataBound="@AjustarColumnasAsync"
+                        RowSelected="@(async (RowSelectEventArgs<ComprobanteResumenDto> e) => await Task.Run(() => Navigation.NavigateTo($"/contabilidad/comprobantes/{e.Data.PublicId}")))" />
             <GridColumns>
-                <GridColumn HeaderText="Comprobante" Width="120">
+                <GridColumn Field="@nameof(ComprobanteResumenDto.Number)" HeaderText="Comprobante" MinWidth="110" Width="120">
+                    <HeaderTemplate>@Encabezado("Comprobante", "voucher")</HeaderTemplate>
                     <Template>@{ var d = (ComprobanteResumenDto)context; }<span>@d.VoucherTypeCode@(d.Number is { } n ? $"-{n}" : " (borrador)")</span></Template>
                 </GridColumn>
-                <GridColumn Field="Date" HeaderText="Fecha" Width="100" Format="yyyy-MM-dd" Type="ColumnType.Date" />
-                <GridColumn Field="Description" HeaderText="Descripción" Width="300" />
-                <GridColumn HeaderText="Origen" Width="110">
+                <GridColumn Field="@nameof(ComprobanteResumenDto.VoucherTypeName)" HeaderText="Tipo" Visible="@Ve("tipo")" Width="150">
+                    <HeaderTemplate>@Encabezado("Tipo", "type")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.Date)" HeaderText="Fecha" Width="100" Format="yyyy-MM-dd" Type="ColumnType.Date">
+                    <HeaderTemplate>@Encabezado("Fecha", "date")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.Description)" HeaderText="Descripción" MinWidth="200" Width="320" ClipMode="ClipMode.EllipsisWithTooltip">
+                    <HeaderTemplate>@Encabezado("Descripción", "description")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.ThirdParty)" HeaderText="Tercero" Visible="@Ve("tercero")" Width="220" ClipMode="ClipMode.EllipsisWithTooltip" />
+                <GridColumn Field="@nameof(ComprobanteResumenDto.OriginModule)" HeaderText="Origen" Visible="@Ve("origen")" Width="110">
+                    <HeaderTemplate>@Encabezado("Origen", "origin")</HeaderTemplate>
                     <Template>@{ var d = (ComprobanteResumenDto)context; }<span class="marca-origen @(d.OriginModule == "CNT" ? "marca-origen-manual" : "")">@Nombre(d.OriginModule)</span></Template>
                 </GridColumn>
-                <GridColumn HeaderText="Estado" Width="110">
-                    <Template>@{ var d = (ComprobanteResumenDto)context; }<span>@Estado(d.Status)@(d.Kind == "Reversal" ? " · reversión" : "")</span></Template>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.Status)" HeaderText="Estado" Visible="@Ve("estado")" Width="120">
+                    <HeaderTemplate>@Encabezado("Estado", "status")</HeaderTemplate>
+                    <Template>@{ var d = (ComprobanteResumenDto)context; }<span>@Estado(d.Status)@(d.Kind == "Reversal" && !Ve("clase") ? " · reversión" : "")</span></Template>
                 </GridColumn>
-                <GridColumn Field="TotalDebit" HeaderText="Débitos" Width="120" Format="N2" TextAlign="TextAlign.Right" />
-                <GridColumn Field="TotalCredit" HeaderText="Créditos" Width="120" Format="N2" TextAlign="TextAlign.Right" />
-                <GridColumn Field="RegisteredBy" HeaderText="Registró" Width="140" />
-                <GridColumn Field="PostedBy" HeaderText="Contabilizó" Width="140" />
+                <GridColumn Field="@nameof(ComprobanteResumenDto.Kind)" HeaderText="Clase" Visible="@Ve("clase")" Width="100">
+                    <Template>@{ var d = (ComprobanteResumenDto)context; }<span>@Clase(d.Kind)</span></Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.TotalDebit)" HeaderText="Débitos" Width="130" Format="N2" TextAlign="TextAlign.Right">
+                    <HeaderTemplate>@Encabezado("Débitos", "debit")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.TotalCredit)" HeaderText="Créditos" Visible="@Ve("creditos")" Width="130" Format="N2" TextAlign="TextAlign.Right">
+                    <HeaderTemplate>@Encabezado("Créditos", "credit")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.Lines)" HeaderText="Líneas" Visible="@Ve("lineas")" Width="80" TextAlign="TextAlign.Right">
+                    <HeaderTemplate>@Encabezado("Líneas", "lines")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.RegisteredBy)" HeaderText="Registró" Visible="@Ve("registro")" Width="140">
+                    <HeaderTemplate>@Encabezado("Registró", "registeredBy")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.RegisteredAt)" HeaderText="Registrado el" Visible="@Ve("registradoEl")" Width="140">
+                    <HeaderTemplate>@Encabezado("Registrado el", "registeredAt")</HeaderTemplate>
+                    <Template>@{ var d = (ComprobanteResumenDto)context; }<span>@(d.RegisteredAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</span></Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.PostedBy)" HeaderText="Contabilizó" Visible="@Ve("contabilizo")" Width="140">
+                    <HeaderTemplate>@Encabezado("Contabilizó", "postedBy")</HeaderTemplate>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.PostedAt)" HeaderText="Contabilizado el" Visible="@Ve("contabilizadoEl")" Width="140">
+                    <HeaderTemplate>@Encabezado("Contabilizado el", "postedAt")</HeaderTemplate>
+                    <Template>@{ var d = (ComprobanteResumenDto)context; }<span>@(d.PostedAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))</span></Template>
+                </GridColumn>
+                <GridColumn Field="@nameof(ComprobanteResumenDto.ReversalReference)" HeaderText="Reversión" Visible="@Ve("reversion")" Width="160" />
             </GridColumns>
         </SfGrid>
         <div class="toolbar">
-            <span class="texto-tenue">@_pagina.TotalCount comprobantes · página @_pagina.PageNumber de @Math.Max(1, _pagina.TotalPages)</span>
+            <span class="texto-tenue">@_pagina.TotalCount comprobantes · página @_pagina.PageNumber de @Math.Max(1, _pagina.TotalPages)@(_orden is null ? "" : $" · ordenado por {NombreDelOrden} {(_descendente ? "↓" : "↑")}")</span>
+            <label class="campo campo-en-linea">Por página
+                <select class="e-input" value="@_tamano" @onchange="@CambiarTamanoAsync">
+                    @foreach (var n in new[] { 25, 50, 100, 200 }) { <option value="@n">@n</option> }
+                </select>
+            </label>
             <SfButton CssClass="e-outline e-small" Disabled="@(_pagina.PageNumber <= 1)" OnClick="@(() => CargarAsync(_pagina.PageNumber - 1))">Anterior</SfButton>
             <SfButton CssClass="e-outline e-small" Disabled="@(_pagina.PageNumber >= _pagina.TotalPages)" OnClick="@(() => CargarAsync(_pagina.PageNumber + 1))">Siguiente</SfButton>
         </div>
@@ -88,32 +196,172 @@
 </PermissionGate>
 
 @code {
-    private static readonly (string, string)[] Modulos = [("CNT", "Contabilidad"), ("NOM", "Nómina"), ("CAR", "Cartera"), ("INV", "Inventario"), ("TES", "Tesorería"), ("CDT", "CDT"), ("ACT", "Activos fijos")];
+    private static readonly (string, string)[] Modulos = [("CNT", "Contabilidad"), ("NOM", "Nómina"), ("CAR", "Cartera"), ("INV", "Inventario"), ("TES", "Tesorería"), ("REC", "Recaudo"), ("CDT", "CDT"), ("ACT", "Activos fijos")];
+
+    private static readonly Dictionary<string, string> NombresDeOrden = new(StringComparer.Ordinal)
+    {
+        ["voucher"] = "comprobante", ["type"] = "tipo", ["date"] = "fecha", ["description"] = "descripción", ["origin"] = "origen", ["status"] = "estado",
+        ["debit"] = "débitos", ["credit"] = "créditos", ["lines"] = "líneas", ["registeredBy"] = "quién registró", ["registeredAt"] = "fecha de registro",
+        ["postedBy"] = "quién contabilizó", ["postedAt"] = "fecha de contabilización",
+    };
 
     private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _guardando = new();
+    private readonly EstadoDeCarga _exportando = new();
+    private SfGrid<ComprobanteResumenDto>? _grid;
     private List<TipoComprobanteDto> _tipos = [];
+    private List<ItemCrudo> _sucursales = [];
     private PaginaDto<ComprobanteResumenDto>? _pagina;
+    private List<string> _columnas = [.. ColumnasDeComprobantes.PorDefecto];
+    private bool _mostrarColumnas, _masFiltros;
+
     private DateOnly? _desde = new(DateTime.Today.Year, DateTime.Today.Month, 1), _hasta = DateOnly.FromDateTime(DateTime.Today);
-    private string _tipo = "", _estado = "", _origen = "";
-    private long? _numero;
+    private string _tipo = "", _estado = "", _origen = "", _clase = "";
+    private string? _texto, _cuenta, _usuario, _cruce;
+    private long? _numero, _numeroHasta;
+    private decimal? _valorDesde, _valorHasta;
+    private Guid? _sucursal;
+    private PersonSearchPicker.PersonSearchItem? _tercero;
+    private int _tamano = 50;
+    private string? _orden;
+    private bool _descendente;
+    private bool _ajustar;
+
+    private int FiltrosAdicionales =>
+        new object?[] { _tercero, Vacio(_cuenta), _sucursal, Vacio(_cruce), _numero, _numeroHasta, _valorDesde, _valorHasta, Vacio(_usuario), Vacio(_clase) }.Count(x => x is not null);
+
+    private string NombreDelOrden => _orden is { } o ? NombresDeOrden.GetValueOrDefault(o, o) : "";
 
     protected override async Task OnInitializedAsync()
     {
-        var t = await Contabilidad.ListarTiposDeComprobanteAsync(incluirInactivos: true);
-        _tipos = t.IsSuccess ? [.. t.Value!] : [];
+        var tipos = Contabilidad.ListarTiposDeComprobanteAsync(incluirInactivos: true);
+        var sucursales = Http.TryGetListAsync<ItemCrudo>("/api/core/branches?PageNumber=1&PageSize=500&SortBy=name");
+        var preferencias = Preferencias.LeerDelServidorAsync();
+        await Task.WhenAll(tipos, sucursales, preferencias);
+        _tipos = tipos.Result.IsSuccess ? [.. tipos.Result.Value!] : [];
+        _sucursales = sucursales.Result;
+        if (preferencias.Result.IsSuccess && preferencias.Result.Value?.ColumnasComprobantes is { Count: > 0 } guardadas)
+            _columnas = [.. ColumnasDeComprobantes.Normalizar(guardadas)];
         await CargarAsync(1);
     }
+
+    private FiltroDeComprobantes Filtro(int pagina) => new(_desde, _hasta, Vacio(_tipo), Vacio(_estado), Vacio(_origen), _numero, pagina, _tamano,
+        _tercero?.PublicId, Vacio(_cuenta), Vacio(_texto), Vacio(_usuario), _valorDesde, _valorHasta, _sucursal, Vacio(_cruce), _numeroHasta, Vacio(_clase),
+        _orden, _descendente);
 
     private async Task CargarAsync(int pagina)
     {
         using var carga = _carga.Iniciar();
-        var r = await Contabilidad.ListarComprobantesAsync(new FiltroDeComprobantes(_desde, _hasta, Vacio(_tipo), Vacio(_estado), Vacio(_origen), _numero, pagina, 50));
+        var r = await Contabilidad.ListarComprobantesAsync(Filtro(pagina));
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar."); return; }
         _pagina = r.Value;
+        _ajustar = true;
     }
 
-    private static string? Vacio(string s) => string.IsNullOrWhiteSpace(s) ? null : s;
+    private async Task LimpiarAsync()
+    {
+        _desde = new(DateTime.Today.Year, DateTime.Today.Month, 1);
+        _hasta = DateOnly.FromDateTime(DateTime.Today);
+        _tipo = _estado = _origen = _clase = "";
+        _texto = _cuenta = _usuario = _cruce = null;
+        _numero = _numeroHasta = null;
+        _valorDesde = _valorHasta = null;
+        _sucursal = null;
+        _tercero = null;
+        _orden = null;
+        _descendente = false;
+        await CargarAsync(1);
+    }
+
+    private async Task TeclaEnFiltros(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await CargarAsync(1);
+    }
+
+    /// <summary>Clic en un encabezado: ordena por esa columna en el servidor; el segundo clic invierte y el tercero vuelve al orden de siempre.</summary>
+    private async Task OrdenarAsync(string clave)
+    {
+        if (_orden != clave) { _orden = clave; _descendente = false; }
+        else if (!_descendente) _descendente = true;
+        else { _orden = null; _descendente = false; }
+        await CargarAsync(1);
+    }
+
+    private RenderFragment Encabezado(string texto, string clave) => __builder =>
+    {
+        var activa = _orden == clave;
+        <button type="button" class="encabezado-ordenable @(activa ? "activo" : "")" title="Ordenar por @texto.ToLowerInvariant()" @onclick="@(() => OrdenarAsync(clave))">
+            @texto
+            <span class="e-icons @(activa ? (_descendente ? "e-sort-descending" : "e-sort-ascending") : "e-sorting-1")" aria-hidden="true"></span>
+        </button>
+    };
+
+    private async Task CambiarTamanoAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var n)) { _tamano = n; await CargarAsync(1); }
+    }
+
+    /// <summary>Al pintar datos nuevos, el ancho de cada columna visible se ajusta a su contenido (la descripción conserva el suyo y recorta).</summary>
+    private async Task AjustarColumnasAsync(object _)
+    {
+        if (!_ajustar || _grid is null) return;
+        _ajustar = false;
+        var campos = new List<string> { nameof(ComprobanteResumenDto.Number), nameof(ComprobanteResumenDto.Date), nameof(ComprobanteResumenDto.TotalDebit) };
+        void Si(string codigo, string campo) { if (Ve(codigo)) campos.Add(campo); }
+        Si("tipo", nameof(ComprobanteResumenDto.VoucherTypeName));
+        Si("origen", nameof(ComprobanteResumenDto.OriginModule));
+        Si("estado", nameof(ComprobanteResumenDto.Status));
+        Si("clase", nameof(ComprobanteResumenDto.Kind));
+        Si("creditos", nameof(ComprobanteResumenDto.TotalCredit));
+        Si("lineas", nameof(ComprobanteResumenDto.Lines));
+        Si("registro", nameof(ComprobanteResumenDto.RegisteredBy));
+        Si("registradoEl", nameof(ComprobanteResumenDto.RegisteredAt));
+        Si("contabilizo", nameof(ComprobanteResumenDto.PostedBy));
+        Si("contabilizadoEl", nameof(ComprobanteResumenDto.PostedAt));
+        Si("reversion", nameof(ComprobanteResumenDto.ReversalReference));
+        try { await _grid.AutoFitColumnsAsync([.. campos]); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException) { /* el ajuste es cosmético: quedan los anchos de siempre */ }
+    }
+
+    private bool Ve(string codigo) => _columnas.Contains(codigo);
+
+    private void MarcarColumna(string codigo, bool marcada)
+    {
+        if (marcada && !_columnas.Contains(codigo)) _columnas.Add(codigo);
+        if (!marcada) _columnas.Remove(codigo);
+        _ajustar = true;
+    }
+
+    private async Task GuardarColumnasAsync()
+    {
+        using (_guardando.Iniciar())
+        {
+            var codigos = ColumnasDeComprobantes.Normalizar(_columnas).ToList();
+            var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?> { ["contabilidad.comprobantes.columnas"] = JsonSerializer.Serialize(codigos) });
+            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar las columnas."); return; }
+            _columnas = codigos;
+            _mostrarColumnas = false;
+            _ajustar = true;
+            await Notification.SuccessAsync("Columnas guardadas.");
+        }
+    }
+
+    private async Task ExportarAsync()
+    {
+        using var carga = _exportando.Iniciar();
+        var r = await Contabilidad.ExportarListaDeComprobantesAsync(Filtro(1));
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar."); return; }
+        await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+    }
+
+    private static string? Vacio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
     private static DateOnly? Fecha(Microsoft.AspNetCore.Components.ChangeEventArgs e) => DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null;
+    private static long? Entero(Microsoft.AspNetCore.Components.ChangeEventArgs e) => long.TryParse(e.Value?.ToString(), out var n) && n > 0 ? n : null;
+    private static decimal? Valor(Microsoft.AspNetCore.Components.ChangeEventArgs e) =>
+        decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v) && v >= 0 ? v : null;
     private static string Estado(string s) => s switch { "Draft" => "Borrador", "Posted" => "Contabilizado", "Reversed" => "Reversado", _ => s };
+    private static string Clase(string s) => s switch { "Regular" => "Normal", "Opening" => "Apertura", "Closing" => "Cierre", "Reversal" => "Reversión", _ => s };
     private static string Nombre(string modulo) => Modulos.FirstOrDefault(m => m.Item1 == modulo).Item2 ?? modulo;
+
+    private sealed class ItemCrudo { public Guid PublicId { get; set; } public string Name { get; set; } = ""; }
 }

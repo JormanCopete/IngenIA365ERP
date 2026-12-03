@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Common.Models;
+﻿using IngenIA365ERP.Application.Common.Models;
 
 namespace IngenIA365ERP.Application.Accounting.Posting;
 
@@ -52,6 +52,8 @@ public static class AccountingErrors
         new("Accounting.Period.NotFound", $"No existe un período contable para {date:yyyy-MM}. Abra el ejercicio en Contabilidad › Períodos.");
     public static Error PeriodClosed(DateOnly date) =>
         new("Accounting.Period.Closed", $"El período contable {date:yyyy-MM} está cerrado: no se puede contabilizar con esa fecha.");
+    /// <summary>2026-12-02 (pedido del dueño): un comprobante digitado lleva siempre descripción.</summary>
+    public static readonly Error DescriptionRequired = new("Accounting.Document.DescriptionRequired", "Escriba la descripción del comprobante: qué registra.");
     public static Error DateInFuture(DateOnly date) =>
         new("Accounting.Date.InFuture", $"La fecha {date:yyyy-MM-dd} es posterior a hoy.");
     public static readonly Error PeriodHasDrafts = new("Accounting.Period.HasDrafts",

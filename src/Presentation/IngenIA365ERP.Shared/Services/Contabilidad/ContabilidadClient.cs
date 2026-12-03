@@ -173,17 +173,60 @@ public sealed partial class ContabilidadClient(HttpClient http, CentralAuthClien
 
     // -------------------------------------------------------------------------- comprobantes --
 
-    public Task<InvitationApiResult<PaginaDto<ComprobanteResumenDto>>> ListarComprobantesAsync(FiltroDeComprobantes filtro, CancellationToken ct = default)
+    public Task<InvitationApiResult<PaginaDto<ComprobanteResumenDto>>> ListarComprobantesAsync(FiltroDeComprobantes filtro, CancellationToken ct = default) =>
+        EnviarAsync<PaginaDto<ComprobanteResumenDto>>(HttpMethod.Get, $"{Base}/documents?{ConsultaDeLaLista(filtro)}", null, ct);
+
+    /// <summary>2026-12-02: la lista filtrada, en el orden de la pantalla, a Excel.</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> ExportarListaDeComprobantesAsync(FiltroDeComprobantes filtro, CancellationToken ct = default) =>
+        DescargarAsync($"{Base}/documents/list-export?{ConsultaDeLaLista(filtro)}", ct);
+
+    private static string ConsultaDeLaLista(FiltroDeComprobantes f)
     {
-        var url = $"{Base}/documents?page={filtro.Page}&pageSize={filtro.PageSize}";
-        if (filtro.From is { } desde) url += $"&from={desde:yyyy-MM-dd}";
-        if (filtro.To is { } hasta) url += $"&to={hasta:yyyy-MM-dd}";
-        if (!string.IsNullOrWhiteSpace(filtro.VoucherType)) url += $"&voucherType={Uri.EscapeDataString(filtro.VoucherType)}";
-        if (!string.IsNullOrWhiteSpace(filtro.Status)) url += $"&status={Uri.EscapeDataString(filtro.Status)}";
-        if (!string.IsNullOrWhiteSpace(filtro.Origin)) url += $"&origin={Uri.EscapeDataString(filtro.Origin)}";
-        if (filtro.Number is { } numero) url += $"&number={numero}";
-        return EnviarAsync<PaginaDto<ComprobanteResumenDto>>(HttpMethod.Get, url, null, ct);
+        var q = new List<string> { $"page={f.Page}", $"pageSize={f.PageSize}" };
+        void Texto(string clave, string? valor) { if (!string.IsNullOrWhiteSpace(valor)) q.Add($"{clave}={Uri.EscapeDataString(valor.Trim())}"); }
+        if (f.From is { } desde) q.Add($"from={desde:yyyy-MM-dd}");
+        if (f.To is { } hasta) q.Add($"to={hasta:yyyy-MM-dd}");
+        Texto("voucherType", f.VoucherType);
+        Texto("status", f.Status);
+        Texto("origin", f.Origin);
+        Texto("kind", f.Kind);
+        if (f.Number is { } numero) q.Add($"number={numero}");
+        if (f.NumberTo is { } numeroHasta) q.Add($"numberTo={numeroHasta}");
+        if (f.Person is { } persona) q.Add($"person={persona}");
+        if (f.Branch is { } sucursal) q.Add($"branch={sucursal}");
+        Texto("account", f.Account);
+        Texto("text", f.Text);
+        Texto("user", f.User);
+        Texto("crossDocument", f.CrossDocument);
+        if (f.AmountFrom is { } minimo) q.Add($"amountFrom={minimo.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        if (f.AmountTo is { } maximo) q.Add($"amountTo={maximo.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
+        if (!string.IsNullOrWhiteSpace(f.SortBy)) { q.Add($"sortBy={Uri.EscapeDataString(f.SortBy)}"); q.Add($"sortDesc={(f.SortDescending ? "true" : "false")}"); }
+        return string.Join('&', q);
     }
+
+    /// <summary>2026-12-02: los saldos de la línea que se digita, a la fecha del comprobante (informativos).</summary>
+    public Task<InvitationApiResult<SaldosDeLaLineaDto>> SaldosDeLaLineaAsync(Guid cuenta, DateOnly fecha, Guid? persona, string? tipoCruce, string? numeroCruce,
+        Guid? centro, CancellationToken ct = default)
+    {
+        var url = $"{Base}/documents/entry-balances?account={cuenta}&date={fecha:yyyy-MM-dd}";
+        if (persona is { } p) url += $"&person={p}";
+        if (!string.IsNullOrWhiteSpace(tipoCruce) && !string.IsNullOrWhiteSpace(numeroCruce))
+            url += $"&crossType={Uri.EscapeDataString(tipoCruce)}&crossNumber={Uri.EscapeDataString(numeroCruce)}";
+        if (centro is { } c) url += $"&costCenter={c}";
+        return EnviarAsync<SaldosDeLaLineaDto>(HttpMethod.Get, url, null, ct);
+    }
+
+    public Task<InvitationApiResult<PaginaDto<TerceroConSaldoDto>>> TercerosConSaldoAsync(Guid cuenta, DateOnly fecha, string? buscar, int pagina, int tamano = 10,
+        CancellationToken ct = default) =>
+        EnviarAsync<PaginaDto<TerceroConSaldoDto>>(HttpMethod.Get,
+            $"{Base}/documents/entry-balances/third-parties?account={cuenta}&date={fecha:yyyy-MM-dd}&page={pagina}&pageSize={tamano}"
+            + (string.IsNullOrWhiteSpace(buscar) ? "" : $"&search={Uri.EscapeDataString(buscar.Trim())}"), null, ct);
+
+    public Task<InvitationApiResult<IReadOnlyList<DocumentoCruceConSaldoDto>>> DocumentosCruceConSaldoAsync(Guid cuenta, Guid persona, DateOnly fecha, bool soloAbiertos,
+        int cuantos = 10, CancellationToken ct = default) =>
+        EnviarAsync<IReadOnlyList<DocumentoCruceConSaldoDto>>(HttpMethod.Get,
+            $"{Base}/documents/entry-balances/cross-documents?account={cuenta}&person={persona}&date={fecha:yyyy-MM-dd}&onlyOpen={(soloAbiertos ? "true" : "false")}&take={cuantos}",
+            null, ct);
 
     public Task<InvitationApiResult<ComprobanteDto>> ObtenerComprobanteAsync(Guid id, CancellationToken ct = default) =>
         EnviarAsync<ComprobanteDto>(HttpMethod.Get, $"{Base}/documents/{id}", null, ct);

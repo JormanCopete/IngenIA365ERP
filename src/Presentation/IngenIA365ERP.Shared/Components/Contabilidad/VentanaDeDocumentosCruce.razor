@@ -1,0 +1,145 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@inject ContabilidadClient Contabilidad
+
+@* 2026-12-02 (pedido del dueño, F8 en el comprobante): los últimos documentos cruce del tercero de la línea en su cuenta, con el saldo de cada
+   uno a la fecha del comprobante (por naturaleza de la cuenta). Elegir uno lo pone en la línea; «Elegir y cancelar el saldo» además lleva a la
+   línea el valor que lo deja en cero. Si el documento no existe todavía, «Documento cruce nuevo» lo pone con su tipo, número y valor. *@
+<SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="@Titulo" Width="780px" IsModal="true" ShowCloseIcon="true" CloseOnEscape="true">
+    <DialogTemplates>
+        <Content>
+            @if (Visible)
+            {
+                <div data-zona-teclado>
+                    <div class="toolbar">
+                        <label class="campo-check"><input type="checkbox" checked="@_soloAbiertos" @onchange="@(async e => { _soloAbiertos = e.Value is true; _cuantos = 10; await CargarAsync(); })" /> Sólo con saldo</label>
+                    </div>
+                    <IndicadorDeCarga Cargando="@_carga.Activa">
+                        @if (_documentos.Count == 0)
+                        {
+                            <p class="texto-tenue">El tercero no tiene documentos cruce @(_soloAbiertos ? "con saldo " : "")en esta cuenta a la fecha.</p>
+                        }
+                        else
+                        {
+                            <table class="data-grid tabla-de-eleccion">
+                                <thead><tr><th>Tipo</th><th>Número</th><th class="numero">Saldo</th><th>Primer mov.</th><th>Último mov.</th><th></th></tr></thead>
+                                <tbody>
+                                    @foreach (var d in _documentos)
+                                    {
+                                        var doc = d;
+                                        <tr class="fila-elegible" tabindex="0" data-enter="propio" @onclick="@(() => ElegirAsync(doc, false))" @onkeydown="@(e => e.Key == "Enter" ? ElegirAsync(doc, false) : Task.CompletedTask)">
+                                            <td title="@d.TypeName">@d.Type</td>
+                                            <td>@d.Number</td>
+                                            <td class="numero @(d.Balance < 0 ? "texto-peligro" : null)">@d.Balance.ToString("N2")</td>
+                                            <td>@d.FirstMovement.ToString("yyyy-MM-dd")</td>
+                                            <td>@d.LastMovement.ToString("yyyy-MM-dd")</td>
+                                            <td>
+                                                @if (d.Balance != 0)
+                                                {
+                                                    <button type="button" class="enlace" title="Pone en la línea el valor que deja el documento en cero" @onclick:stopPropagation="true" @onclick="@(() => ElegirAsync(doc, true))">Elegir y cancelar el saldo</button>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            @if (_documentos.Count >= _cuantos)
+                            {
+                                <SfButton CssClass="e-outline e-small" OnClick="@(async () => { _cuantos += 10; await CargarAsync(); })">Más</SfButton>
+                            }
+                        }
+                    </IndicadorDeCarga>
+
+                    <h5>Documento cruce nuevo</h5>
+                    <div class="form-grid">
+                        <label class="campo">Tipo
+                            <select class="e-input" value="@_nuevoTipo" @onchange="@(e => _nuevoTipo = e.Value?.ToString() ?? "")">
+                                <option value="">Elija…</option>
+                                @foreach (var t in TiposDeCruce) { <option value="@t.Code">@t.Code · @t.Name</option> }
+                            </select>
+                        </label>
+                        <label class="campo">Número <input class="e-input" maxlength="30" value="@_nuevoNumero" @oninput="@(e => _nuevoNumero = e.Value?.ToString())" /></label>
+                        <label class="campo">Valor <CampoDeValor Valor="@_nuevoValor" Decimales="2" DecimalesSoloSiHay="true" ValorChanged="@(v => _nuevoValor = v)" /></label>
+                        <label class="campo">Va al
+                            <select class="e-input" value="@(_nuevoDebito ? "D" : "C")" @onchange="@(e => _nuevoDebito = e.Value?.ToString() == "D")">
+                                <option value="D">Débito</option>
+                                <option value="C">Crédito</option>
+                            </select>
+                        </label>
+                    </div>
+                    @if (_documentos.Any(d => d.Type == _nuevoTipo && d.Number == _nuevoNumero?.Trim()))
+                    {
+                        <p class="aviso aviso-alerta">Ese documento ya existe para el tercero: al usarlo, el valor se suma a su saldo.</p>
+                    }
+                    <div class="toolbar">
+                        <SfButton CssClass="e-primary" Disabled="@(string.IsNullOrEmpty(_nuevoTipo) || string.IsNullOrWhiteSpace(_nuevoNumero))" OnClick="@NuevoAsync">Usar en la línea</SfButton>
+                        <SfButton CssClass="e-flat" OnClick="@(() => VisibleChanged.InvokeAsync(false))">Cerrar</SfButton>
+                    </div>
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    /// <summary>Lo que se pone en la línea: tipo y número del cruce y, si viene, el valor y su lado.</summary>
+    public sealed record Eleccion(string Tipo, string Numero, decimal? Valor, bool AlDebito);
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public CuentaBuscadaDto? Cuenta { get; set; }
+    [Parameter] public PersonSearchPicker.PersonSearchItem? Tercero { get; set; }
+    [Parameter] public DateTime Fecha { get; set; }
+    [Parameter] public IReadOnlyList<TipoCruceDto> TiposDeCruce { get; set; } = [];
+    /// <summary>El tipo de cruce que ya trae la línea, para proponerlo en el documento nuevo.</summary>
+    [Parameter] public string? TipoPropuesto { get; set; }
+    [Parameter] public EventCallback<Eleccion> OnElegido { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private List<DocumentoCruceConSaldoDto> _documentos = [];
+    private bool _soloAbiertos, _abierta, _nuevoDebito = true;
+    private int _cuantos = 10;
+    private string _nuevoTipo = "";
+    private string? _nuevoNumero;
+    private decimal? _nuevoValor;
+
+    private string Titulo => $"Documentos cruce · {Tercero?.FullName ?? "tercero"} · {Cuenta?.Code}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && !_abierta)
+        {
+            _abierta = true;
+            _cuantos = 10;
+            _nuevoTipo = TipoPropuesto ?? (TiposDeCruce.Count == 1 ? TiposDeCruce[0].Code : "");
+            _nuevoNumero = null;
+            _nuevoValor = null;
+            _nuevoDebito = Cuenta?.Nature != "Credit";
+            await CargarAsync();
+        }
+        else if (!Visible) _abierta = false;
+    }
+
+    private async Task CargarAsync()
+    {
+        if (Cuenta is null || Tercero is null) { _documentos = []; return; }
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.DocumentosCruceConSaldoAsync(Cuenta.PublicId, Tercero.PublicId, DateOnly.FromDateTime(Fecha), _soloAbiertos, _cuantos);
+        _documentos = r.IsSuccess ? [.. r.Value!] : [];
+    }
+
+    private async Task ElegirAsync(DocumentoCruceConSaldoDto d, bool cancelar)
+    {
+        // El saldo va por naturaleza: un saldo positivo de una cuenta débito se cancela con un crédito, y al revés.
+        var debito = Cuenta?.Nature == "Credit";
+        var valor = cancelar ? Math.Abs(d.Balance) : (decimal?)null;
+        if (cancelar && d.Balance < 0) debito = !debito;
+        await VisibleChanged.InvokeAsync(false);
+        await OnElegido.InvokeAsync(new Eleccion(d.Type, d.Number, valor, debito));
+    }
+
+    private async Task NuevoAsync()
+    {
+        await VisibleChanged.InvokeAsync(false);
+        await OnElegido.InvokeAsync(new Eleccion(_nuevoTipo, _nuevoNumero!.Trim(), _nuevoValor is > 0 ? _nuevoValor : null, _nuevoDebito));
+    }
+}
