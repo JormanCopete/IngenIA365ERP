@@ -37,6 +37,38 @@ public class ArqueoSencilloTests
     }
 
     [Fact]
+    public async Task Con_el_cierre_ciego_el_cajero_cuenta_sin_ver_lo_esperado_y_lo_ve_al_registrar_el_conteo()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, "true");
+        var sesion = await _c.AbrirAsync();
+
+        var antes = await _c.Esperado().Handle(new GetSessionExpectedQuery(sesion.PublicId), default);
+        (antes.Value.Hidden, antes.Value.Means.Count, antes.Value.Total).Should().Be((true, 0, (decimal?)null));
+
+        var r = await _c.Contar().Handle(new RegisterClosingCountCommand(sesion.PublicId,
+            [_c.EnBilletes(null, (_c.B50, 9), (_c.B20, 2), (_c.B1, 9))]), default);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        r.Value.SessionStatus.Should().Be(CashSessionState.Closed, "lo demás del arqueo sencillo sigue igual");
+        r.Value.Lines.Should().Contain(l => l.Expected == 500_000, "el resultado del conteo trae lo esperado");
+        (await _c.E.Db.ReceiptsCashCounts.SingleAsync()).IsBlind.Should().BeTrue();
+
+        var despues = await _c.Esperado().Handle(new GetSessionExpectedQuery(sesion.PublicId), default);
+        despues.Value.Hidden.Should().BeFalse("ya contó");
+    }
+
+    [Fact]
+    public async Task Con_el_cierre_ciego_fuera_de_la_tolerancia_igual_pide_el_motivo()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, "true");
+        var sesion = await _c.AbrirAsync();
+
+        var r = await _c.Contar().Handle(new RegisterClosingCountCommand(sesion.PublicId, [_c.EnBilletes(null, (_c.B50, 9))]), default);
+
+        r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoSinMotivo);
+        (await _c.E.Db.ReceiptsCashCounts.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
     public async Task Dentro_de_la_tolerancia_no_pide_motivo()
     {
         var sesion = await _c.AbrirAsync();

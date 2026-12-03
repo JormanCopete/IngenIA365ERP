@@ -181,6 +181,31 @@ public class CashCommandsTests
     }
 
     [Fact]
+    public async Task Con_el_cierre_ciego_el_cajero_no_ve_lo_esperado_y_quien_ve_todas_las_sesiones_si_en_las_ajenas()
+    {
+        // 2026-12-02 (pedido del dueño): el cierre ciego con el arqueo sencillo, en el punto de venta como en Recaudo. La caja propia es ciega aunque se
+        // tenga ViewAll (los cajeros de COOFLOPAL son administradores); la ajena, no.
+        var t = await CrearAsync();
+        t.V.Compras.Parametro(Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo,
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreCiego, "true");
+        SesionesDeCaja Sencillas() => new(t.Db, t.K.Actor, t.K.Alcance, t.K.Permisos,
+            new IngenIA365ERP.Application.Receipts.Common.ParametrosDeCaja(t.K.Lector()), t.V.Compras.C.Reloj);
+
+        t.K.Permisos.HasPermissionAsync(SesionesDeCaja.PermisoVerTodas, Arg.Any<CancellationToken>()).Returns(false);
+        var cajero = await Sencillas().EsperadoDtoAsync(t.V.Sesion, default);
+        t.K.Permisos.HasPermissionAsync(SesionesDeCaja.PermisoVerTodas, Arg.Any<CancellationToken>()).Returns(true);
+        var propiaConViewAll = await Sencillas().EsperadoDtoAsync(t.V.Sesion, default);
+        var ajena = t.SesionEn(t._caja2, 100_000m, OtraCajera);
+        var supervisor = await Sencillas().EsperadoDtoAsync(ajena, default);
+
+        (cajero.Blind, cajero.Total).Should().Be((true, (decimal?)null));
+        cajero.Lines.Should().OnlyContain(l => l.Expected == null);
+        propiaConViewAll.Blind.Should().BeTrue("la caja propia es ciega aunque se vean todas las sesiones");
+        (supervisor.Blind, supervisor.Total).Should().Be((false, (await t.Sesiones().EsperadoAsync(ajena, null, default)).Total));
+        (await Sencillas().CierreCiegoAsync(false, default)).Should().BeTrue("con el arqueo sencillo no manda lo sellado en la sesión");
+    }
+
+    [Fact]
     public async Task La_base_contada_billete_por_billete_es_la_suma_de_los_billetes()
     {
         var t = await CrearAsync();

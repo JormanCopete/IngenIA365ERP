@@ -45,6 +45,15 @@ public sealed class SesionesDeCaja(
         parametros is null || reloj is null || await IngenIA365ERP.Application.Receipts.Common.ArqueoEstricto.EsAsync(parametros, reloj.HoyLocal, ct);
 
     /// <summary>
+    /// 2026-12-02: si el cajero cuenta sin ver lo esperado: con el arqueo estricto, lo sellado en la sesión (<paramref name="selladoEnLaSesion"/>); con el
+    /// sencillo, <c>Caja.CierreCiego</c> (el de Recaudo, común a las dos cajas). Sin lector de parámetros, lo sellado, como con el estricto.
+    /// </summary>
+    public async Task<bool> CierreCiegoAsync(bool selladoEnLaSesion, CancellationToken ct) =>
+        parametros is null || reloj is null
+            ? selladoEnLaSesion
+            : await IngenIA365ERP.Application.Receipts.Common.CierreCiego.RigeAsync(parametros, selladoEnLaSesion, reloj.HoyLocal, ct);
+
+    /// <summary>
     /// 2026-11-25: si sólo los cajeros asignados abren la caja (<c>Caja.SoloCajerosAsignados</c>, parámetro de la caja que comparten Recaudo y el punto de
     /// venta). Sin lector de parámetros rige encendido, su defecto.
     /// </summary>
@@ -170,12 +179,15 @@ public sealed class SesionesDeCaja(
             .ToListAsync(ct);
 
     /// <summary>
-    /// El <see cref="CashSessionExpectedDto"/> (§21.2). Con arqueo ciego y sin <c>ViewAll</c>, <c>blind</c> y las cifras nulas.
+    /// El <see cref="CashSessionExpectedDto"/> (§21.2). Con arqueo ciego, <c>blind</c> y las cifras nulas para el cajero de la sesión y para quien no
+    /// tiene <c>ViewAll</c>; quien lo tiene ve lo esperado de las sesiones ajenas. 2026-12-02: la propia también es ciega con <c>ViewAll</c> (en COOFLOPAL
+    /// los cajeros son administradores y, si no, el cierre ciego no les regía).
     /// </summary>
     public async Task<CashSessionExpectedDto> EsperadoDtoAsync(CashSession sesion, CancellationToken ct)
     {
         var esperado = await EsperadoAsync(sesion, null, ct);
-        var ciego = sesion.IsBlindCount && !await VeTodasAsync(ct) && await ArqueoEstrictoAsync(ct);
+        // 2026-12-02: con el arqueo sencillo, el cierre ciego (Caja.CierreCiego).
+        var ciego = await CierreCiegoAsync(sesion.IsBlindCount, ct) && (sesion.CashierUserId == await UsuarioAsync(ct) || !await VeTodasAsync(ct));
         var ids = esperado.Lines.Select(l => l.Medio.PaymentMeansId).ToList();
         var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => ids.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => new { m.PublicId, m.Name }, ct);
