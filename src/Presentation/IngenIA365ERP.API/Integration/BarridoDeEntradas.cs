@@ -14,7 +14,8 @@ namespace IngenIA365ERP.API.Integration;
 /// recibirlo, pero <b>la verdad es la base</b>: cada <c>Integraciones:Procesador:IntervaloSegundos</c> (15) recorre las cooperativas con el módulo
 /// <c>INT</c> encendido y procesa lo recibido o por reintentar con su espera cumplida, por <see cref="ProcessInboundTransactionCommand"/>, cada
 /// una en su ámbito y con el actor «Proceso de integración». Sin broker, o con un aviso perdido, nada se queda: lo toma aquí. Dos réplicas no
-/// procesan la misma: el arrendamiento es por fila. Mide pendientes, edad y detenidas por cooperativa. (nuevo)
+/// procesan la misma: el arrendamiento es por fila. Mide pendientes, edad y detenidas por cooperativa. Desde I4 también confirma el aviso de
+/// las facturadas y entrega los webhooks pendientes (<see cref="DeliverInboundWebhookCommand"/>). (nuevo)
 /// </summary>
 public sealed class BarridoDeEntradas(
     IServiceScopeFactory ambitos,
@@ -94,6 +95,26 @@ public sealed class BarridoDeEntradas(
                     catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
                     {
                         logger.LogError(ex, "[Integracion.Entrada.TransaccionFallida] {Cooperativa} {Transaccion}; siguen las demás.", cooperativa.Name, transaccion);
+                    }
+                }
+
+                // I4: el aviso que ya se resolvió (avisado o rechazado) y los webhooks pendientes con la espera cumplida.
+                IReadOnlyList<Guid> entregas = [];
+                await ejecutor.EjecutarAsync(cooperativa, Actor.ProcesoDeIntegracion(Origen), Origen, async (s, c) =>
+                {
+                    await s.GetRequiredService<ISender>().Send(new ConfirmInboundNoticesCommand(tanda), c);
+                    entregas = await ColaDeWebhooks.ElegiblesAsync(s.GetRequiredService<IApplicationDbContext>(), reloj.UtcNow, tanda, c);
+                }, ct);
+                foreach (var entrega in entregas)
+                {
+                    try
+                    {
+                        await ejecutor.EjecutarAsync(cooperativa, Actor.ProcesoDeIntegracion(Origen), Origen,
+                            (s, c) => s.GetRequiredService<ISender>().Send(new DeliverInboundWebhookCommand(entrega), c), ct);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+                    {
+                        logger.LogError(ex, "[Integracion.Webhook.EntregaFallida] {Cooperativa} {Entrega}; siguen las demás.", cooperativa.Name, entrega);
                     }
                 }
             }

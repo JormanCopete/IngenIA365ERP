@@ -228,7 +228,8 @@ public static class RegistroDeEntrada
         return evento;
     }
 
-    /// <summary>Cambia el estado y deja el evento <c>CambioDeEstado</c> (público: el integrador ve su transacción avanzar).</summary>
+    /// <summary>Cambia el estado y deja el evento <c>CambioDeEstado</c> (público: el integrador ve su transacción avanzar). Encola el webhook del
+    /// estado nuevo si lo hay; para eso el cliente tiene que estar cargado (<c>Include(InboundClient)</c>).</summary>
     public static void CambiarEstado(IApplicationDbContext db, InboundTransaction transaccion, InboundTransactionStatus nuevo, DateTime cuando,
         string? codigo = null, string? motivo = null, string? actor = null)
     {
@@ -240,5 +241,7 @@ public static class RegistroDeEntrada
         transaccion.UpdatedBy = actor ?? "integracion";
         Anotar(db, transaccion, cuando, InboundEventType.StatusChanged, publico: true, de: anterior, a: nuevo, codigo: codigo,
             detalle: motivo is null ? null : new { motivo }, actor: actor);
+        // I4: facturada, en revisión y detenida avisan al webhook del cliente (si está cargado, tiene webhook y está suscrito).
+        if (anterior != nuevo && EventosDeWebhook.DelEstado(nuevo) is { } evento) ColaDeWebhooks.Encolar(db, transaccion, evento, cuando);
     }
 }

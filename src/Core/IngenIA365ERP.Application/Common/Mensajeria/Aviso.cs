@@ -40,13 +40,17 @@ public static class TiposDeAviso
     /// <summary>Feature 033: procesar una transacción entrante (la entidad es su <c>PublicId</c>).</summary>
     public const string EntradaProcesar = "entrada.procesar";
 
+    /// <summary>Feature 033, I4: entregar un evento al webhook del integrador (la entidad es el <c>PublicId</c> de la entrega). Comparte la cola de
+    /// las entradas: es poco y del mismo dueño.</summary>
+    public const string EntradaWebhook = "entrada.webhook";
+
     public const string ColaEmision = "erp.fe.emision";
     public const string ColaSeguimiento = "erp.fe.seguimiento";
     public const string ColaIntegracion = "erp.integracion";
     public const string ColaEntrada = "erp.integracion.entrada";
     public const string ColaMuertos = "erp.muertos";
 
-    public static IReadOnlyList<string> Todos { get; } = [FeEmitir, FeSeguimiento, IntegracionEntregar, EntradaProcesar];
+    public static IReadOnlyList<string> Todos { get; } = [FeEmitir, FeSeguimiento, IntegracionEntregar, EntradaProcesar, EntradaWebhook];
 
     public static IReadOnlyList<string> Colas { get; } = [ColaEmision, ColaSeguimiento, ColaIntegracion, ColaEntrada];
 
@@ -57,6 +61,7 @@ public static class TiposDeAviso
         FeSeguimiento => ColaSeguimiento,
         IntegracionEntregar => ColaIntegracion,
         EntradaProcesar => ColaEntrada,
+        EntradaWebhook => ColaEntrada,
         _ => throw new ArgumentOutOfRangeException(nameof(tipo), tipo, "Tipo de aviso desconocido."),
     };
 }

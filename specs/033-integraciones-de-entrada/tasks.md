@@ -39,8 +39,8 @@ final** (I6). Un commit por entrega.
 
 ## I4 — Webhooks
 
-- [ ] T040 `DespachadorDeWebhooks` por `EjecutorHttpDeConector`, firma, reintentos, «Enviar prueba», reenvío
-- [ ] T041 Pruebas de firma (vector fijo) y de reintento
+- [x] T040 `DespachadorDeWebhooks` por `EjecutorHttpDeConector`, firma, reintentos, «Enviar prueba», reenvío — `WebhooksDeEntrada.cs`: la entrega nace en `RegistroDeEntrada.CambiarEstado` (facturada, en revisión, detenida) y en `ConfirmInboundNoticesCommand` (avisada, cuando el envío del conector se resuelve); aviso `entrada.webhook` en la cola de entradas + el mismo `BarridoDeEntradas`; arrendamiento por fila (`ArrendamientoDeWebhooks`); 8 intentos (esperas 1, 5, 30 min, 2, 6, 12, 24 h) y `Fallido`; dirección bloqueada no reintenta; `POST …/clients/{id}/webhook-test` y `…/webhooks/{id}/resend`; entregas en el detalle de la transacción
+- [x] T041 Pruebas de firma (vector fijo) y de reintento — `IntegracionesDeEntradaI4Tests` (13); vector `whsec_prueba`, t=1764774904, `{"evento":"prueba"}`
 
 ## I5 — Canal 021
 

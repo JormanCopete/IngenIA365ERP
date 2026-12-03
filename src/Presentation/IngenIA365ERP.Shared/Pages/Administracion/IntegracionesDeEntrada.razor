@@ -149,9 +149,22 @@
                             <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@GenerarSecretoDelWebhookAsync">
                                 @(_editando.HasWebhookSecret ? "Generar otro" : "Generar")
                             </SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || !_editando.HasWebhookSecret || string.IsNullOrEmpty(_editando.WebhookUrl))"
+                                      OnClick="@ProbarWebhookAsync">Enviar prueba</SfButton>
                         </div>
+                        @if (_pruebaWebhook is not null)
+                        {
+                            <p class="@(_pruebaWebhook.Aceptado ? "texto-apoyo" : "texto-alerta") campo-ancho">
+                                @(_pruebaWebhook.Aceptado ? "El integrador aceptó la prueba" : "El integrador no aceptó la prueba")
+                                @(_pruebaWebhook.Codigo > 0 ? $"(código {_pruebaWebhook.Codigo}, {_pruebaWebhook.DuracionMs} ms)" : "") @_pruebaWebhook.Error
+                            </p>
+                        }
                     }
                 </div>
+                @if (_editando is not null)
+                {
+                    <p class="texto-apoyo">La prueba usa la URL y el secreto ya guardados: guarde antes de probar una URL nueva.</p>
+                }
                 <p class="texto-apoyo">El aviso al sistema externo también depende del parámetro de la cooperativa: si está apagado, no se avisa aunque aquí diga «Siempre».</p>
                 <div class="toolbar">
                     <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@GuardarFichaAsync">Guardar</SfButton>
@@ -267,6 +280,7 @@
     private ClienteDeIntegracionEntrada _ficha = new();
     private List<FilaDeEquivalencia> _equivalencias = [];
     private SecretoNuevoDto? _secretoNuevo;
+    private PruebaDeWebhookDto? _pruebaWebhook;
     private string? _secretoWebhook;
     private string _motivo = string.Empty;
     private bool _mostrarFicha, _mostrarEquivalencias, _mostrarSecretos, _mostrarEstado;
@@ -313,6 +327,7 @@
     private void Editar(ClienteDeIntegracionDto c)
     {
         _editando = c;
+        _pruebaWebhook = null;
         _ficha = ClienteDeIntegracionEntrada.Desde(c);
         _mostrarFicha = true;
     }
@@ -362,6 +377,16 @@
             _mostrarFicha = false;
         }
         await CargarAsync();
+    }
+
+    private async Task ProbarWebhookAsync()
+    {
+        if (_editando is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.ProbarWebhookAsync(_editando.PublicId);
+            _pruebaWebhook = r.IsSuccess && r.Value is not null ? r.Value : new PruebaDeWebhookDto(false, 0, 0, r.ErrorMessage ?? "No se pudo enviar la prueba.");
+        }
     }
 
     private async Task AbrirEquivalencias(ClienteDeIntegracionDto c)

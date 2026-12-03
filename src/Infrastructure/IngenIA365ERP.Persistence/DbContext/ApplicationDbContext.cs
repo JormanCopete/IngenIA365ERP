@@ -870,7 +870,7 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping> InboundServiceMappings => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping>();
     public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransaction> InboundTransactions => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransaction>();
     public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent> InboundTransactionEvents => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent>();
-    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery> InboundWebhookDeliverys => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery> InboundWebhookDeliveries => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

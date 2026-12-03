@@ -68,6 +68,13 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
 
     public Task<ResultadoDeInventario<ResultadoDeEntradaDto>> ReprocesarAsync(Guid id, string motivo, CancellationToken ct = default) =>
         EnviarAsync<ResultadoDeEntradaDto>(http, auth, HttpMethod.Post, $"{Base}/transactions/{id}/reprocess", new { reason = motivo }, null, ct);
+
+    /// <summary>«Enviar prueba»: un evento <c>prueba</c> firmado al webhook del cliente, en el momento.</summary>
+    public Task<ResultadoDeInventario<PruebaDeWebhookDto>> ProbarWebhookAsync(Guid cliente, CancellationToken ct = default) =>
+        EnviarAsync<PruebaDeWebhookDto>(http, auth, HttpMethod.Post, $"{Base}/clients/{cliente}/webhook-test", null, null, ct);
+
+    public Task<ResultadoDeInventario<object>> ReenviarWebhookAsync(Guid entrega, string motivo, CancellationToken ct = default) =>
+        EnviarAsync<object>(http, auth, HttpMethod.Post, $"{Base}/webhooks/{entrega}/resend", new { reason = motivo }, null, ct);
 }
 
 public sealed record SecretoDeClienteDto(Guid PublicId, string Prefix, DateTime CreatedAt, DateTime? ExpiresAt, DateTime? LastUsedAt);
@@ -140,7 +147,13 @@ public sealed record TransaccionEntranteDto(
     AvisoDeTransaccionDto Aviso,
     IReadOnlyList<EventoDeTransaccionDto> Eventos,
     string? Cuerpo,
-    string? Correccion);
+    string? Correccion,
+    IReadOnlyList<EntregaDeWebhookDto>? Webhooks = null);
+
+public sealed record EntregaDeWebhookDto(Guid PublicId, string Evento, string Estado, int Intentos, DateTime? ProximoIntento, int? UltimoCodigo,
+    DateTime? EntregadoEn, DateTime CreadoEn);
+
+public sealed record PruebaDeWebhookDto(bool Aceptado, int Codigo, int DuracionMs, string? Error);
 
 public sealed record TransaccionEntranteResumenDto(Guid PublicId, string TransactionId, string ClientName, string Estado, string? Motivo,
     DateTime RecibidoEn, int Intentos, string? FacturaNumero, string Aviso);

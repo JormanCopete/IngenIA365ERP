@@ -41,7 +41,12 @@ public sealed record TransaccionEntranteDto(
     AvisoDeTransaccionDto Aviso,
     IReadOnlyList<EventoDeTransaccionDto> Eventos,
     string? Cuerpo,
-    string? Correccion);
+    string? Correccion,
+    IReadOnlyList<EntregaDeWebhookDto>? Webhooks = null);
+
+/// <summary>Una entrega del webhook (sólo la ve el administrador).</summary>
+public sealed record EntregaDeWebhookDto(Guid PublicId, string Evento, string Estado, int Intentos, DateTime? ProximoIntento, int? UltimoCodigo,
+    DateTime? EntregadoEn, DateTime CreadoEn);
 
 public sealed record TransaccionEntranteResumenDto(
     Guid PublicId,
@@ -76,7 +81,16 @@ public sealed class GetInboundTransactionQueryHandler(IApplicationDbContext db) 
         var eventos = await db.InboundTransactionEvents.AsNoTracking().Where(e => e.TransactionId == t.Id && (!integrador || e.IsPublic))
             .OrderBy(e => e.Id).ToListAsync(ct);
         var vivos = await AvisoVivo.ResolverAsync(db, [t], ct);
-        return Result.Success(Mapa(t, eventos, integrador, vivos.GetValueOrDefault(t.Id, t.NoticeStatus)));
+        var dto = Mapa(t, eventos, integrador, vivos.GetValueOrDefault(t.Id, t.NoticeStatus));
+        if (integrador) return Result.Success(dto);
+        var webhooks = await db.InboundWebhookDeliveries.AsNoTracking().Where(d => d.TransactionId == t.Id).OrderBy(d => d.Id)
+            .Select(d => new { d.PublicId, d.EventType, d.Status, d.Attempts, d.NextAttemptAt, d.LastHttpStatus, d.DeliveredAt, d.CreatedAt })
+            .ToListAsync(ct);
+        return Result.Success(dto with
+        {
+            Webhooks = webhooks.Select(d => new EntregaDeWebhookDto(d.PublicId, d.EventType, EstadosDeWebhook.Nombre(d.Status), d.Attempts,
+                d.NextAttemptAt, d.LastHttpStatus, d.DeliveredAt, d.CreatedAt)).ToList(),
+        });
     }
 
     internal static TransaccionEntranteDto Mapa(InboundTransaction t, IReadOnlyList<InboundTransactionEvent> eventos, bool integrador,

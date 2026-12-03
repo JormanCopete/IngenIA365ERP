@@ -118,6 +118,39 @@
                         </table>
                     </div>
 
+                    @if (_detalle.Webhooks is { Count: > 0 } webhooks)
+                    {
+                        <h4>Webhook</h4>
+                        <table class="data-grid">
+                            <thead><tr><th>Evento</th><th>Estado</th><th>Intentos</th><th>Último código</th><th>Próximo / entregado</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var w in webhooks)
+                                {
+                                    <tr>
+                                        <td>@w.Evento</td>
+                                        <td class="@(w.Estado == "Fallido" ? "texto-alerta" : "")">@w.Estado</td>
+                                        <td>@w.Intentos</td>
+                                        <td>@w.UltimoCodigo</td>
+                                        <td>@((w.EntregadoEn ?? w.ProximoIntento)?.ToLocalTime().ToString("dd/MM HH:mm"))</td>
+                                        <td>
+                                            @if (w.Estado != "Pendiente")
+                                            {
+                                                <PermissionGate Required="Integration.Inbound.Reprocess">
+                                                    <SfButton CssClass="e-flat" Disabled="@(_guardado.Activa || _motivo.Trim().Length < 10)" OnClick="@(() => ReenviarAsync(w))">Reenviar</SfButton>
+                                                </PermissionGate>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <PermissionGate Required="Integration.Inbound.Reprocess">
+                            <label class="campo campo-ancho">Motivo (para reenviar, corregir o reprocesar)
+                                <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                            </label>
+                        </PermissionGate>
+                    }
+
                     <details>
                         <summary>Lo recibido</summary>
                         <pre>@_detalle.Cuerpo</pre>
@@ -145,9 +178,12 @@
                             <label class="campo">Código de servicio
                                 <input class="e-input" maxlength="40" @bind="_servicio" />
                             </label>
-                            <label class="campo campo-ancho">Motivo
-                                <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo"></textarea>
-                            </label>
+                            @if (_detalle.Webhooks is not { Count: > 0 })
+                            {
+                                <label class="campo campo-ancho">Motivo
+                                    <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                                </label>
+                            }
                         </div>
                         <div class="toolbar">
                             <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || !HayCorreccion || _motivo.Trim().Length < 10)" OnClick="@CorregirAsync">Corregir y reprocesar</SfButton>
@@ -260,6 +296,22 @@
                 return;
             }
             await Notification.SuccessAsync("En fila: se procesa de nuevo en unos segundos.");
+        }
+        await DespuesDeReanudarAsync();
+    }
+
+    private async Task ReenviarAsync(EntregaDeWebhookDto w)
+    {
+        if (_detalle is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.ReenviarWebhookAsync(w.PublicId, _motivo.Trim());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reenviar el webhook.");
+                return;
+            }
+            await Notification.SuccessAsync("En fila: el webhook se envía de nuevo en unos segundos.");
         }
         await DespuesDeReanudarAsync();
     }

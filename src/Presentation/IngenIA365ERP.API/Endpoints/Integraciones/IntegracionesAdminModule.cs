@@ -82,6 +82,14 @@ public sealed class IntegracionesAdminModule : ICarterModule
         g.MapPost("/transactions/{id:guid}/reprocess", async (Guid id, MotivoRequest b, ISender s, CancellationToken ct) =>
                 await s.Send(new ReprocessInboundTransactionCommand(id, b.Reason ?? string.Empty), ct))
             .WithName("IntegracionesAdmin_Transactions_Reprocess").RequirePermission(PermisosDeIntegracionEntrada.Reprocess);
+
+        // I4 (FR-042, FR-043): «Enviar prueba» del webhook (firmado, en el momento, sin guardar) y reenvío de una entrega, con motivo.
+        g.MapPost("/clients/{id:guid}/webhook-test", async (Guid id, ISender s, CancellationToken ct) =>
+                await s.Send(new SendInboundWebhookTestCommand(id), ct))
+            .WithName("IntegracionesAdmin_Clients_WebhookTest").RequirePermission(PermisosDeIntegracionEntrada.ManageClients);
+        g.MapPost("/webhooks/{id:guid}/resend", async (Guid id, MotivoRequest b, ISender s, CancellationToken ct) =>
+                await s.Send(new ResendInboundWebhookCommand(id, b.Reason ?? string.Empty), ct))
+            .WithName("IntegracionesAdmin_Webhooks_Resend").RequirePermission(PermisosDeIntegracionEntrada.Reprocess);
     }
 
     public sealed record CorreccionRequest(string? VehiculoReferencia, string? PlacaExterno, string? Servicio, string? Reason);

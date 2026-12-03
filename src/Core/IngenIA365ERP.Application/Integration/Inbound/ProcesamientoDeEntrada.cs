@@ -132,6 +132,7 @@ public sealed class ProcessInboundTransactionCommandHandler(
         t = await db.InboundTransactions.Include(x => x.InboundClient).FirstAsync(x => x.Id == fila.Id, ct);
         await RegistrarAsync(t, desenlace, (int)cronometro.ElapsedMilliseconds, ct);
         await db.SaveChangesAsync(ct);
+        await ColaDeWebhooks.AvisarPendientesAsync(db, publicacion, t.Id, "entrada", ct);
         if (t.Status == InboundTransactionStatus.Retrying)
             logger.LogInformation("[Integracion.Entrada.Reintento] {Transaccion} intento {Intento}: {Codigo}; sigue {Siguiente:o}.",
                 t.PublicId, t.Attempts, desenlace.Codigo, t.NextAttemptAt);
