@@ -157,6 +157,8 @@ public class ParametrosDeCarteraTests
         { "Captaciones.OrdenDeFondosAlRetiro", "AportesPrimero", [N], EntregaDeCartera.K7 },
         { "Captaciones.MotivosDeRetiroDeAsociados", "{}", [N], EntregaDeCartera.K7 },
         { "Captaciones.DestinatariosReversoTardio", "", [N], EntregaDeCartera.K7 },
+        // 2026-12-03 (pedido del dueño): el retiro del asociado se decide sin acta si la cooperativa lo dice.
+        { "Captaciones.RetiroExigeActa", "true", [N], EntregaDeCartera.K7 },
         // Fase 13 de la 014 (US7, T182): la gracia de una cuota del contractual, por cooperativa o por línea.
         { "Captaciones.DiasDeGraciaDeCuotaContractual", "5", [N, L], EntregaDeCartera.K9 },
         // US15 (T216; research §24, E206): la tabla del fondo nace con los defectos del Decreto 976 de 2026, y el margen, la periodicidad y el riesgo de
@@ -262,8 +264,8 @@ public class ParametrosDeCarteraTests
         // fase 17 (US14, T208, T209): 52 con el aviso previo de la inactividad y el plazo de las cuentas abandonadas; fase 18 (US15, T216): 62 con el
         // margen y la periodicidad del fondo de liquidez y las ocho del riesgo de liquidez.
         // Respuesta 89 B (E260): 72 con las cuatro de la retención de la asamblea; 2026-11-24: 73 con Aportes.VariasCuentasPorAsociado y 74 con
-        // Aportes.OrigenDeLaCuota.
-        posteriores.Should().HaveCount(74).And.OnlyContain(d => d.DisponibleDesde >= (EntregaDeModulo)EntregaDeCartera.K7
+        // Aportes.OrigenDeLaCuota; 2026-12-03: 75 con Captaciones.RetiroExigeActa.
+        posteriores.Should().HaveCount(75).And.OnlyContain(d => d.DisponibleDesde >= (EntregaDeModulo)EntregaDeCartera.K7
             && d.DisponibleDesde <= (EntregaDeModulo)EntregaDeCartera.K11).And.OnlyContain(d => d.DisponibleEnLaEntrega());
         ParametrosDeCartera.Definiciones.Where(d => d.DisponibleDesde == (EntregaDeModulo)EntregaDeCartera.K6b).Should().BeEmpty("la vivienda no trae claves");
         ParametrosDeCartera.Definiciones.Where(d => d.DisponibleDesde == (EntregaDeModulo)EntregaDeCartera.K6a).Select(d => d.Clave).Should()

@@ -83,7 +83,7 @@ El trámite **nace en Cartera** (D16) y Asociados sólo cambia el estado cuando 
 | Paso | Quién | Qué pasa |
 |---|---|---|
 | Radicar | `.File` | causa (voluntario, exclusión, fallecimiento, otra), fecha efectiva no anterior a la radicación; se puede desistir |
-| Aprobar o negar | `.Approve`, otra persona | con el **punto de un acta cerrada** cuyo asunto es este trámite (el asunto `AsuntoDeRetiroDeAsociado`: quien radicó no vota). Al aprobar sale `RetiroDeAsociadoAprobado` a Asociados, que deja el estado «R», la fecha y el motivo traducido por `Captaciones.MotivosDeRetiroDeAsociados` |
+| Aprobar o negar | `.Approve`, otra persona (la misma con `Segregacion.UnaPersonaHaceTodo`) | con el **punto de un acta cerrada** cuyo asunto es este trámite (el asunto `AsuntoDeRetiroDeAsociado`: quien radicó no vota). Con `Captaciones.RetiroExigeActa` en «No» (2026-12-03) se decide sin acta: la pantalla pide sólo la fecha y el motivo. Al aprobar sale `RetiroDeAsociadoAprobado` a Asociados, que deja el estado «R», la fecha y el motivo traducido por `Captaciones.MotivosDeRetiroDeAsociados` |
 | Vista previa y liquidar | `.Settle` (atribución con monto) | ver §6; la liquidación queda emitida como documento |
 | Aprobar la devolución | `.Approve`, otra persona que quien liquidó | ordena el giro de lo que quedó por devolver |
 | Pagado | Tesorería | cuando todas las órdenes están giradas y no queda saldo, las cuentas se cancelan |
