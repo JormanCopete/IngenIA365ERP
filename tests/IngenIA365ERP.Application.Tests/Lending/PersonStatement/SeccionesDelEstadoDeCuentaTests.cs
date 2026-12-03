@@ -3,11 +3,15 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Paging;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Application.Lending.Deposits.Accounts;
+using IngenIA365ERP.Application.Lending.Deposits.Lines;
 using IngenIA365ERP.Application.Lending.Loans;
 using IngenIA365ERP.Application.Lending.PersonStatement;
 using IngenIA365ERP.Application.Lending.Settlement;
 using IngenIA365ERP.Application.Tests.Common;
 using IngenIA365ERP.Domain.Entities.Core;
+using IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts;
+using IngenIA365ERP.Domain.Enums.Lending;
 using MediatR;
 using NSubstitute;
 
@@ -32,7 +36,15 @@ public sealed class SeccionesDelEstadoDeCuentaTests : IDisposable
         _ana = new Person { FirstName = "ANA", LastName = "PÉREZ", TaxId = "52123456", IdType = "C", CreatedBy = "test" };
         _db.People.Add(_ana);
         _db.SaveChanges();
+        Cuentas();
     }
+
+    /// <summary>2026-12-03: las cuentas de la persona que devuelve el listado (por omisión, ninguna).</summary>
+    private void Cuentas(params MemberAccount[] cuentas) =>
+        _sender.Send(Arg.Any<ListMemberAccountsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success(new PagedResult<MemberAccountListItemDto>(cuentas.Select(c => new MemberAccountListItemDto(c.PublicId, c.Number, c.Nature,
+                c.DepositClass, new LendingLineRefDto(Guid.NewGuid(), "APORTES", "Aportes sociales"), null,
+                new MemberAccountPersonDto(_ana.PublicId, "ANA PÉREZ", "52123456"), c.Status, 0m, 0m, [])).ToList(), 1, 200, cuentas.Length)));
 
     public void Dispose() => _db.Dispose();
 
@@ -75,7 +87,7 @@ public sealed class SeccionesDelEstadoDeCuentaTests : IDisposable
         t.Titulo.Should().Be("Cuotas pendientes de todas las obligaciones");
         t.Subtitulo.Should().Contain("ANA PÉREZ").And.Contain("52123456").And.Contain("16/11/2026");
         t.SinOcultas().Columnas.Select(c => c.Nombre).Should()
-            .Equal("Crédito", "Línea", "Cuota", "Vence", "Estado", "Capital", "Interés corriente", "Interés de mora", "Seguro", "Administración", "Otros",
+            .Equal("Obligación", "Línea", "Cuota", "Vence", "Estado", "Capital", "Interés corriente", "Interés de mora", "Seguro", "Administración", "Otros",
                 "Valor cuota", "Debe");
         t.Columnas.Single(c => c.Nombre == "Debe").Tipo.Should().Be(TipoDeColumna.Moneda);
 
@@ -93,6 +105,33 @@ public sealed class SeccionesDelEstadoDeCuentaTests : IDisposable
         t.Totales!.Valores.Skip(5).Take(8).Should().Equal([150m, 14m, 2m, 3m, 4m, 5m, 286m, 178m]);
         await _sender.DidNotReceive().Send(Arg.Is<GetLoanStatementQuery>(q => q.LoanPublicId == cancelado.PublicId), Arg.Any<CancellationToken>());
         await _sender.Received().Send(Arg.Is<GetLoanStatementQuery>(q => q.LoanPublicId == viejo.PublicId && q.Date == Hoy), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>2026-12-03 (pedido del dueño): las cuotas pendientes de los aportes entran con las de los créditos, en orden de vencimiento.</summary>
+    [Fact]
+    public async Task Las_cuotas_pendientes_de_aportes_entran_con_las_de_los_creditos()
+    {
+        var credito = Credito("CR-000002");
+        Creditos(credito);
+        EstadoDe(credito, Cuota(1, Hoy.AddDays(5), EstadosDeCuota.PorVencer, 60m, new() { ["Principal"] = 50m }));
+        var aportes = new MemberAccount { Number = "AP-1", Nature = LineNature.Contribution, Status = MemberAccountStatus.Active, HolderPersonId = _ana.Id };
+        _db.MemberAccounts.Add(aportes);
+        _db.SaveChanges();
+        _db.AccountInstallments.AddRange(
+            new AccountInstallment { MemberAccountId = aportes.Id, PeriodYear = 2026, PeriodMonth = 10, SubPeriodNumber = 1, DueDate = Hoy.AddDays(-36), Amount = 35_018m },
+            new AccountInstallment { MemberAccountId = aportes.Id, PeriodYear = 2026, PeriodMonth = 12, SubPeriodNumber = 1, DueDate = Hoy.AddDays(24), Amount = 35_018m });
+        _db.SaveChanges();
+        Cuentas(aportes);
+
+        var r = await Handler().Handle(new GetPersonStatementSectionQuery(_ana.PublicId, SeccionesDelEstadoDeCuenta.Cuotas), default);
+
+        r.IsSuccess.Should().BeTrue();
+        r.Value.Filas.Select(f => ((string?)f.Valores[0], (string?)f.Valores[4])).Should()
+            .Equal(("AP-1", "Vencida"), ("CR-000002", "Por vencer"), ("AP-1", "Por vencer"));
+        r.Value.Filas[0].Resaltada.Should().BeTrue();
+        r.Value.Filas[0].Valores[12].Should().Be(35_018m);
+        r.Value.Totales!.Valores[12].Should().Be(50m + 2 * 35_018m);
+        r.Value.Notas.Should().Contain(n => n.Contains("1 cuotas vencidas y 1 por vencer de sus aportes"));
     }
 
     [Fact]

@@ -835,7 +835,7 @@
                 var cuenta = c;
                 var cuotas = (p.DueInstallments?.Installments ?? []).Where(x => x.AccountPublicId == c.AccountPublicId).ToList();
                 lista.Add(new Pagable(GrupoCuentas, $"{c.Number} · {c.LineName}",
-                    cuotas.Count == 0 ? "sin cuotas pendientes · consignación libre" : $"{cuotas.Count} cuota(s) pendiente(s): " + string.Join(" · ", cuotas.Select(x => $"{x.Period} {V(x.Pending)}")),
+                    CuotasDeCuentaEnCaja.Detalle(cuotas, Hoy, V),
                     cuotas.Sum(x => x.Pending), c.AcceptsDeposits ? null : "no recibe consignaciones", () => AgregarCuenta(cuenta), Cuenta: cuenta));
             }
             if (PuedeDejarPendiente(1)) lista.Add(new Pagable(GrupoCartera, "Crédito de la carga (Cartera sin activar)", "Queda pendiente de aplicar el día de la activación.", null, null, () => AgregarPendiente(1)));

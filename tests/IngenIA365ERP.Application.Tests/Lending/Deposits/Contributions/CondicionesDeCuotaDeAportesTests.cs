@@ -32,8 +32,29 @@ public sealed class CondicionesDeCuotaDeAportesTests
         var r = CondicionesDeCuotaDeAportes.Resumir(Mensual10, cuotas, "2026-12-1", new DateOnly(2026, 12, 15));
 
         r.Should().Be(new ResumenDeCuotasDeAportes(35_018m, RepaymentPeriodicity.Monthly, new DateOnly(2018, 1, 10), new DateOnly(2027, 1, 10), 35_018m,
-            CuotasPagadas: 1, CuotasPendientes: 1, CuotasVencidas: 1, ValorVencido: 35_018m));
+            CuotasPagadas: 1, CuotasPendientes: 1, CuotasVencidas: 1, ValorVencido: 35_018m, DiasVencido: 35));
     }
+
+    /// <summary>2026-12-03 (pedido del dueño): los días de lo vencido se cuentan desde la cuota más antigua sin pagar, como la mora de un crédito.</summary>
+    [Fact]
+    public void Los_dias_vencidos_se_cuentan_desde_la_cuota_mas_antigua_sin_pagar()
+    {
+        var cuotas = new[]
+        {
+            Cuota(2026, 9, new DateOnly(2026, 9, 10), 35_018m, 35_018m),
+            Cuota(2026, 10, new DateOnly(2026, 10, 10), 35_018m, 5_000m),
+            Cuota(2026, 11, new DateOnly(2026, 11, 10), 35_018m, 0m),
+        };
+
+        var r = CondicionesDeCuotaDeAportes.Resumir(Mensual10, cuotas, "2026-11-1", new DateOnly(2026, 11, 20));
+
+        (r.CuotasVencidas, r.ValorVencido, r.DiasVencido).Should().Be((2, 65_036m, 41));
+    }
+
+    [Fact]
+    public void Sin_vencidas_no_hay_dias_vencidos() =>
+        CondicionesDeCuotaDeAportes.Resumir(Mensual10, [Cuota(2026, 12, new DateOnly(2026, 12, 10), 35_018m, 0m)], "2026-12-1", new DateOnly(2026, 12, 10))
+            .DiasVencido.Should().Be(0);
 
     [Fact]
     public void La_proxima_es_la_primera_pendiente_que_no_ha_vencido_con_lo_que_falta()
