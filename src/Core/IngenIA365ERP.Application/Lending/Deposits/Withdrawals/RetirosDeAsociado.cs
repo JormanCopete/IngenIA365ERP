@@ -3,11 +3,13 @@ using System.Text.Json;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Deposits.Accounts;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Processes;
 using IngenIA365ERP.Domain.Enums.Lending;
+using IngenIA365ERP.Domain.Lending.Parameters;
 using IngenIA365ERP.Domain.Lending.Segregation;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,8 +36,14 @@ public static class ErroresDeRetiro
     public const string CodigoReaperturaConCuentaViva = "Lending.MembershipWithdrawal.ReopenConflict";
     public const string CodigoVistaPreviaCambio = "Lending.Savings.PreviewChanged";
     public const string CodigoPuntoNoCorresponde = ErroresDeGobierno.CodigoPuntoNoCorresponde;
+    public const string CodigoSinActa = "Lending.MembershipWithdrawal.SessionItemRequired";
 
     public static Error Inexistente() => new(CodigoInexistente, "El retiro de asociado no existe.");
+
+    /// <summary>2026-12-03: la cooperativa exige el acta (<c>Captaciones.RetiroExigeActa</c> en «Sí») y no se indicó el punto. (nuevo)</summary>
+    public static Error SinActa() => new ErrorConDatos(CodigoSinActa,
+        "Indique el punto del acta cerrada del consejo o la junta que decidió el retiro. Si la cooperativa decide los retiros sin acta, ponga el "
+        + "parámetro de Cartera Captaciones.RetiroExigeActa en «No».", new { parameter = ParametrosDeCartera.CaptacionesRetiroExigeActa });
 
     public static Error EnCurso(string numero, MembershipWithdrawalStatus estado) => new ErrorConDatos(CodigoEnCurso,
         $"La persona ya tiene el retiro {numero} en trámite («{estado}»): desista de ése o termínelo antes de radicar otro.",
@@ -89,7 +97,7 @@ public static class ErroresDeRetiro
 // ------------------------------------------------------------------------------------------------------------- DTO --
 
 /// <summary>La aprobación (o el rechazo) del retiro con su punto de acta. (nuevo)</summary>
-public sealed record MembershipWithdrawalApprovalDto(Guid SessionItemPublicId, string? SessionNumber, DateTime On, DateOnly? EffectiveDate, string? Reason);
+public sealed record MembershipWithdrawalApprovalDto(Guid? SessionItemPublicId, string? SessionNumber, DateTime On, DateOnly? EffectiveDate, string? Reason);
 
 /// <summary>Los totales de la liquidación vigente. (nuevo)</summary>
 public sealed record MembershipWithdrawalSettlementDto(
@@ -143,7 +151,11 @@ public sealed record MembershipWithdrawalDto(
     string? ToRedoReason,
     DateTime? PaidAt,
     IReadOnlyList<MembershipWithdrawalRefundOrderDto> RefundOrders,
-    IReadOnlyList<MembershipWithdrawalLineDto> Lines);
+    IReadOnlyList<MembershipWithdrawalLineDto> Lines)
+{
+    /// <summary>2026-12-03: si decidirlo exige el punto del acta (<c>Captaciones.RetiroExigeActa</c>); la pantalla pide el acta sólo entonces. (nuevo)</summary>
+    public bool DecisionRequiresSessionItem { get; init; } = true;
+}
 
 // --------------------------------------------------------------------------------------------------------- comunes --
 
@@ -151,7 +163,8 @@ public sealed record MembershipWithdrawalDto(
 /// Lo común del trámite del retiro (feature 014, US10, T097): el expediente de la segregación, el de la devolución, el trámite en alcance (por la oficina y
 /// la línea de la cuenta de aportes; fuera, el 404 genérico) y el DTO. (nuevo)
 /// </summary>
-public sealed class RetirosDeAsociado(IApplicationDbContext db, LendingAuditEmitter auditoria)
+public sealed class RetirosDeAsociado(IApplicationDbContext db, LendingAuditEmitter auditoria, ILectorDeParametros? parametros = null,
+    IDateTimeService? reloj = null)
 {
     /// <summary>El tipo de expediente de la segregación del trámite (radicar × decidir).</summary>
     public const string Expediente = SegregacionDeCaptaciones.RetiroDeAsociado;
@@ -185,6 +198,17 @@ public sealed class RetirosDeAsociado(IApplicationDbContext db, LendingAuditEmit
         return dentro.IsFailure ? Result.Failure<MembershipWithdrawal>(dentro.Error) : Result.Success(retiro);
     }
 
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): si aprobar o negar el retiro exige el punto del acta (<c>Captaciones.RetiroExigeActa</c>, de fábrica «Sí»; sin
+    /// lector o sin valor legible, se exige).
+    /// </summary>
+    public async Task<bool> ExigeActaAsync(DateOnly fecha, CancellationToken ct)
+    {
+        if (parametros is null) return true;
+        var leido = await parametros.LeerAsync(ParametrosDeCartera.Modulo, ParametrosDeCartera.CaptacionesRetiroExigeActa, fecha, ct: ct);
+        return !leido.IsSuccess || leido.Value.Valor is not false;
+    }
+
     public async Task<MembershipWithdrawalDto> DtoAsync(MembershipWithdrawal r, bool conLineas, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(r);
@@ -200,6 +224,11 @@ public sealed class RetirosDeAsociado(IApplicationDbContext db, LendingAuditEmit
                            where i.Id == punto
                            select new { i.PublicId, s.Number }).FirstOrDefaultAsync(ct);
             if (p is not null) aprobacion = new MembershipWithdrawalApprovalDto(p.PublicId, p.Number, r.DecidedAt ?? r.CreatedAt, r.EffectiveDate, r.DecisionReason);
+        }
+        else if (r.DecidedAt is { } decidido)
+        {
+            // Decidido sin acta (Captaciones.RetiroExigeActa en «No»).
+            aprobacion = new MembershipWithdrawalApprovalDto(null, null, decidido, r.EffectiveDate, r.DecisionReason);
         }
 
         MembershipWithdrawalSettlementDto? liquidacion = null;
@@ -222,7 +251,10 @@ public sealed class RetirosDeAsociado(IApplicationDbContext db, LendingAuditEmit
         var lineas = conLineas ? await LineasAsync(r, ct) : [];
         var soportes = JsonSerializer.Deserialize<List<Guid>>(r.SupportAttachmentPublicIdsJson, Json) ?? [];
         return new MembershipWithdrawalDto(r.PublicId, r.Number, personas[r.PersonId], cuenta.PublicId, cuenta.Number, r.Cause, r.CauseDetail, r.FiledOn,
-            r.Status, soportes, aprobacion, r.DesistedAt, r.DesistReason, liquidacion, r.ToRedoReason, r.PaidAt, ordenes, lineas);
+            r.Status, soportes, aprobacion, r.DesistedAt, r.DesistReason, liquidacion, r.ToRedoReason, r.PaidAt, ordenes, lineas)
+        {
+            DecisionRequiresSessionItem = r.Status != MembershipWithdrawalStatus.Filed || await ExigeActaAsync(reloj?.HoyLocal ?? r.FiledOn, ct),
+        };
     }
 
     /// <summary>Las líneas de la versión vigente de la liquidación, con sus cuentas, créditos y operaciones.</summary>

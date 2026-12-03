@@ -60,7 +60,7 @@ public sealed class RetiroDeAsociadoTests : IDisposable
 
     // ---------------------------------------------------------------------------------------------------------- piezas --
 
-    private RetirosDeAsociado Retiros() => new(_a.Db, _a.G.Auditoria);
+    private RetirosDeAsociado Retiros() => new(_a.Db, _a.G.Auditoria, new LectorDeParametros(_a.Db, _a.C.EntregaDeParametros), _a.G.Reloj);
 
     private OrdenesDeGiroDeCuentas Ordenes() => new(_a.Db, _a.RegistroDeCuentas(), _a.Numerador(), _a.Emision(), _a.Reversion(), _a.C.Parametros(), _a.G.Actor,
         _a.G.Reloj);
@@ -255,6 +255,36 @@ public sealed class RetiroDeAsociadoTests : IDisposable
             Acta(otro.PublicId, CreditDecisionOutcome.Deny), null, "El consejo lo negó") { OperationKey = Guid.NewGuid() }, default));
         negado.Status.Should().Be(MembershipWithdrawalStatus.Rejected);
         (await _a.Db.IntegrationMessages.AsNoTracking().AnyAsync(m => m.Type == RetiroDeAsociadoAprobadoV1.Type)).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): con <c>Captaciones.RetiroExigeActa</c> en «No» y <c>Segregacion.UnaPersonaHaceTodo</c> en «Sí», quien radicó el
+    /// retiro lo aprueba sin acta; el aviso a Asociados va sin punto ni órgano. De fábrica el acta se sigue exigiendo.
+    /// </summary>
+    [Fact]
+    public async Task Sin_acta_exigida_quien_radico_aprueba_el_retiro_sin_punto_de_acta()
+    {
+        await AnaConAportesAsync();
+        var radicado = await RadicadoAsync();
+        radicado.DecisionRequiresSessionItem.Should().BeTrue("de fábrica se exige el acta");
+        var sinActa = await Decidir().Handle(new DecideMembershipWithdrawalCommand(radicado.PublicId, DecisionSobreRetiro.Approve, null, _a.G.HoyLocal,
+            "Aprobado") { OperationKey = Guid.NewGuid() }, default);
+        sinActa.Error.Code.Should().Be(ErroresDeRetiro.CodigoSinActa);
+        _a.Db.ChangeTracker.Clear();
+
+        Parametro(ParametrosDeCartera.CaptacionesRetiroExigeActa, "false");
+        Parametro(ParametrosDeCartera.SegregacionUnaPersonaHaceTodo, "true");
+        _a.Db.ChangeTracker.Clear();
+        var detalle = await Retiros().DtoAsync(await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync(), conLineas: false, default);
+        detalle.DecisionRequiresSessionItem.Should().BeFalse();
+
+        var aprobado = Ok(await Decidir().Handle(new DecideMembershipWithdrawalCommand(radicado.PublicId, DecisionSobreRetiro.Approve, null, _a.G.HoyLocal,
+            "Aprobado por la gerencia") { OperationKey = Guid.NewGuid() }, default));
+        aprobado.Status.Should().Be(MembershipWithdrawalStatus.Approved);
+        aprobado.Approval!.SessionItemPublicId.Should().BeNull();
+        aprobado.Approval.EffectiveDate.Should().Be(_a.G.HoyLocal);
+        (await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync()).ApprovalSessionItemId.Should().BeNull();
+        (await _a.Db.IntegrationMessages.AsNoTracking().CountAsync(m => m.Type == RetiroDeAsociadoAprobadoV1.Type)).Should().Be(1);
     }
 
     // ------------------------------------------------------------------------------------------------------ liquidación --

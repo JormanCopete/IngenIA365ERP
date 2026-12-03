@@ -94,7 +94,7 @@ public class MembershipWithdrawalsEndpoints : ICarterModule
         IReadOnlyList<Guid>? SupportAttachmentPublicIds, string? Note);
 
     /// <summary>El cuerpo de <c>/approve</c> y <c>/reject</c>: el punto del acta cerrada, la fecha del retiro (al aprobar) y el motivo.</summary>
-    public sealed record DecisionRequest(Guid SessionItemPublicId, DateOnly? EffectiveDate, string? Reason);
+    public sealed record DecisionRequest(Guid? SessionItemPublicId, DateOnly? EffectiveDate, string? Reason);
 
     /// <summary>El cuerpo de la vista previa: la fecha y, si el acta lo dispuso, el descuento por pérdidas.</summary>
     public sealed record VistaPreviaRequest(DateOnly? Date, LossDeductionInput? LossDeduction);
