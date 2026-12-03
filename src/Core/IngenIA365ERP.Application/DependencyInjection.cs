@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantUserProvisioner, TenantUserProvisioner>();
         // 2026-11-15: cómo sale un usuario en los documentos impresos (Core.PrintedUserDisplay).
         services.AddScoped<IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos>();
+        services.AddScoped<IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos>();
         services.AddScoped<Admin.Tenants.SedePrincipal.ISedePrincipalDeCooperativa, Admin.Tenants.SedePrincipal.SedePrincipalDeCooperativa>();
         services.AddScoped<IInvitationEmailDispatcher, InvitationEmailDispatcher>();
 
