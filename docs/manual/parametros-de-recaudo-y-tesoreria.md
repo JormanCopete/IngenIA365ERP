@@ -23,8 +23,9 @@ el de ver, y el administrador trae los dos.
   - `Caja.SesionUnica` no se enciende sin una caja unida y sin la cuenta puente (ver [caja-unica.md](caja-unica.md)).
   - `Caja.SoloCajerosAsignados` (encendido de fábrica, 2026-11-25) hace que cada caja de Recaudo, del punto de venta y de la caja única la abran sólo
     sus cajeros (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#quién-abre-cada-caja)).
-  - `Caja.CierreCiego` (apagado de fábrica, 2026-12-02): con el arqueo sencillo, el cajero cuenta sin ver lo esperado y lo ve al registrar el
-    conteo (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#cierre-ciego-con-el-arqueo-sencillo-2026-12-02)).
+  - `Caja.CierreCiego` (`No` de fábrica, 2026-12-02; tres valores desde el 2026-12-03): con el arqueo sencillo, el cajero cuenta sin ver lo
+    esperado y lo ve al registrar el conteo. Con `SoloEfectivo` sólo el efectivo se cuenta a ciegas y los demás medios vienen llenos con lo esperado;
+    con `TodosLosMedios`, ninguno lo muestra (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#cierre-ciego-con-el-arqueo-sencillo-2026-12-02)).
   - `Recaudo.HoraDeCorte` tiene que caer antes del ciclo diario de Cartera.
   - `Caja.ConMoraPermiteAnticipar` (apagado de fábrica, 2026-11-26) sólo cuenta con `Caja.ConMoraSoloExigible` encendido. Deja que un mismo recibo
     pague lo vencido y además anticipe o abone, siempre que lo vencido vaya primero (ver

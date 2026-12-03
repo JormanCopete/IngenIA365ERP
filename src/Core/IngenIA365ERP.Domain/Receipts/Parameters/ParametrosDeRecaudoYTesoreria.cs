@@ -81,11 +81,16 @@ public static class ParametrosDeRecaudoYTesoreria
 
     /// <summary>
     /// 2026-12-02 (pedido del dueño): el cierre ciego con el arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la del
-    /// punto de venta: el cajero cuenta sin ver lo esperado y ve la diferencia al registrar el conteo; lo demás del arqueo sencillo sigue igual. Apagado (el
-    /// defecto) se ve lo esperado, como hasta ese día. Con el arqueo estricto manda lo sellado en la sesión (<see cref="CajaArqueoCiego"/>). Se lee al momento
-    /// de cada operación, así rige también en las sesiones ya abiertas.
+    /// punto de venta: el cajero cuenta sin ver lo esperado y ve la diferencia al registrar el conteo; lo demás del arqueo sencillo sigue igual. Con el arqueo
+    /// estricto manda lo sellado en la sesión (<see cref="CajaArqueoCiego"/>). Se lee al momento de cada operación, así rige también en las sesiones ya
+    /// abiertas. 2026-12-03 (pedido del dueño: contar a ciegas tarjetas y transferencias es demorado): pasó de sí/no a tres valores,
+    /// <see cref="CierreCiegoNo"/> (el defecto), <see cref="CierreCiegoSoloEfectivo"/> (los demás medios se ven y vienen llenos con lo esperado) y
+    /// <see cref="CierreCiegoTodosLosMedios"/> (como el 2026-12-02).
     /// </summary>
     public const string CajaCierreCiego = "Caja.CierreCiego";
+
+    /// <summary>Valores de <see cref="CajaCierreCiego"/>.</summary>
+    public const string CierreCiegoNo = "No", CierreCiegoSoloEfectivo = "SoloEfectivo", CierreCiegoTodosLosMedios = "TodosLosMedios";
 
     /// <summary>
     /// 2026-11-28 (pedido del dueño): a dónde va el faltante del arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la
@@ -297,9 +302,9 @@ public static class ParametrosDeRecaudoYTesoreria
             Eleccion(ModuloRecaudo, CajaFaltanteDelArqueoSencillo,
                 "A dónde va el faltante con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta: «Gasto» (el defecto) o «Cajero», a la cuenta por cobrar al cajero (rol «Cuenta por cobrar al cajero» en Recaudo, «Faltante» en el punto de venta) con él como tercero. El sobrante lleva siempre al cajero como tercero; si va a una cuenta por pagar al cajero o al ingreso lo decide la cuenta del rol «Sobrantes de caja» (Recaudo) y «Sobrante» (punto de venta).",
                 [FaltanteAlGasto, FaltanteAlCajero], FaltanteAlGasto, R1),
-            SiNo(ModuloRecaudo, CajaCierreCiego,
-                "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta: el cajero cuenta sin ver lo esperado ni la diferencia y la ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
-                false, R1),
+            Eleccion(ModuloRecaudo, CajaCierreCiego,
+                "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta. «No» (el defecto): se ve lo esperado. «SoloEfectivo»: el efectivo se cuenta sin ver lo esperado; tarjetas, transferencias y demás medios muestran lo esperado y vienen llenos con él. «TodosLosMedios»: ningún medio muestra lo esperado. Lo oculto se ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
+                [CierreCiegoNo, CierreCiegoSoloEfectivo, CierreCiegoTodosLosMedios], CierreCiegoNo, R1),
             SiNo(ModuloRecaudo, CajaCajeroApruebaSuDiferencia,
                 "Quien contó o cerró la sesión aprueba con motivo su propia diferencia de arqueo sobre la tolerancia (sin otra persona): para cooperativas donde una sola persona atiende la caja. El tope del permiso Receipts.Count.ApproveDifference sigue rigiendo.",
                 false, R1),

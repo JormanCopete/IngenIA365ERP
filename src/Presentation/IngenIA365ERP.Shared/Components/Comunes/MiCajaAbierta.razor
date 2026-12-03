@@ -26,9 +26,10 @@
             </tbody>
         </table>
     }
-    else if (Ciego)
+    @* 2026-12-03: con el cierre ciego sólo del efectivo se ven los demás medios, sin el efectivo ni el total. *@
+    @if (Ciego)
     {
-        <p class="texto-tenue">Arqueo ciego: lo esperado se ve después de contar.</p>
+        <p class="texto-tenue">@(Esperados is { Count: > 0 } ? "Cierre ciego: lo esperado en efectivo se ve después de contar." : "Arqueo ciego: lo esperado se ve después de contar.")</p>
     }
     <div class="toolbar caja-acciones">
         @Acciones

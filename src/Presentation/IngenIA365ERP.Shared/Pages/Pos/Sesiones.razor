@@ -43,7 +43,7 @@
         else
         {
             <MiCajaAbierta Caja="@($"{m.PointOfSale.Name} · caja {m.CashRegister.Code}")" Dia="@m.OperatingDate" AbiertaEl="@m.OpenedAt" Base="@m.OpeningBase"
-                           Movido="@m.Vendido" EtiquetaDeLoMovido="Vendido" Esperados="@_esperados" Ciego="@_ciego"
+                           Movido="@(_ciego ? m.VendidoSinValor : m.Vendido)" EtiquetaDeLoMovido="Vendido" Esperados="@_esperados" Ciego="@_ciego"
                            UrlParaCerrar="@UrlDelCierre(m)">
                 <Avisos>
                     @if (m.LinkedSessionPublicId is not null)
@@ -115,7 +115,8 @@
         {
             var e = await Ventas.EsperadoAsync(m.CashSessionPublicId);
             _ciego = e is { IsSuccess: true, Value.Blind: true };
-            if (e is { IsSuccess: true, Value: { Blind: false } esperado })
+            // 2026-12-03: con el cierre ciego sólo del efectivo, las demás líneas traen su cifra y la del efectivo viene nula.
+            if (e is { IsSuccess: true, Value: { } esperado })
                 _esperados = esperado.Lines.Where(l => l.Expected is not null && l.PaymentMeans.CountMethod != 4)
                     .Select(l => (l.PaymentMeans.Name, l.Expected!.Value)).ToList();
             return;
