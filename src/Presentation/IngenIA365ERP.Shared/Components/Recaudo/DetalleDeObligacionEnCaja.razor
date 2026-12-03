@@ -35,6 +35,10 @@
                         </table>
 
                         <h4>Cuotas</h4>
+                        @if (Vencidas.Count > 0)
+                        {
+                            <p class="texto-apoyo">Para abonar a lo vencido, marque hasta qué cuota vencida paga: se marcan en orden desde la más antigua y entran a «Lo exigible» por lo que deben. Las vencidas no llevan descuento.</p>
+                        }
                         @if (PuedeAnticipar && Anticipables.Count > 0)
                         {
                             <p class="texto-apoyo">Marque hasta qué cuota quiere anticipar: se marcan en orden desde la próxima. Cada una entra a «Qué paga» con su valor.</p>
@@ -55,9 +59,11 @@
                                     {
                                         var cuota = q;
                                         var anticipable = PuedeAnticipar && Anticipables.Any(a => a.Number == cuota.Number);
-                                        var marcada = _hasta is { } h && anticipable && cuota.Number <= h;
+                                        var vencida = Vencidas.Any(a => a.Number == cuota.Number);
+                                        var marcada = (_hasta is { } h && anticipable && cuota.Number <= h) || (vencida && _hastaVencida is { } hv && cuota.Number <= hv);
                                         <tr class="@(marcada ? "fila-seleccionada" : null)">
-                                            <td>@if (anticipable) { <input type="checkbox" checked="@marcada" @onchange="@(e => MarcarHasta(cuota.Number, e.Value is true))" aria-label="@($"Anticipar hasta la cuota {cuota.Number}")" /> }</td>
+                                            <td>@if (anticipable) { <input type="checkbox" checked="@marcada" @onchange="@(e => MarcarHasta(cuota.Number, e.Value is true))" aria-label="@($"Anticipar hasta la cuota {cuota.Number}")" /> }
+                                                else if (vencida) { <input type="checkbox" checked="@marcada" @onchange="@(e => MarcarVencidaHasta(cuota.Number, e.Value is true))" aria-label="@($"Abonar lo vencido hasta la cuota {cuota.Number}")" /> }</td>
                                             <td class="numero">@q.Number</td><td>@TextosDeCreditos.Fecha(q.DueDate)</td>
                                             <td class="@(q.Status == "PastDue" ? "texto-alerta" : null)">@EstadoDeCuota(q.Status)@(q.Recognized > 0m ? " · reconocida" : "")</td>
                                             <td class="numero">@V(q.Principal)</td><td class="numero">@V(q.Interest)</td><td class="numero">@V(q.Insurance)</td>@if (ConAdministracion) { <td class="numero">@V(q.Administration)</td> }<td class="numero">@V(q.Other)</td>
@@ -85,6 +91,11 @@
                             <p class="texto-tenue">Sólo las cuotas completas de períodos que no han empezado. El crédito recibe la cuota completa; la diferencia la asume la cooperativa.</p>
                         }
                         <div class="popup-acciones">
+                            @if (_hasta is null && _hastaVencida is not null)
+                            {
+                                <span class="texto-apoyo">@VencidasElegidas.Count cuota(s) vencida(s) por @V(ValorDeLasVencidas), a «Lo exigible»</span>
+                                <SfButton CssClass="e-primary" OnClick="@AgregarAnticipoAsync">Agregar a «Qué paga»</SfButton>
+                            }
                             @if (PuedeAnticipar && _hasta is not null)
                             {
                                 <span class="texto-apoyo">@ElegidasParaAnticipar.Count cuota(s) por @V(ValorDeLasElegidas)@(d.Vencido > 0m ? $" más lo exigible ({V(d.DueToday)})" : "")@(_conDescuento && DescuentoDeLasElegidas > 0m ? $" · descuento {V(DescuentoDeLasElegidas)} · paga {V(ValorDeLasElegidas - DescuentoDeLasElegidas)}" : "")</span>
@@ -174,6 +185,30 @@
     /// <summary>2026-11-16 (feature 024, fase 4): alguna cuota está reconocida al inicio de su ciclo (la columna sólo cuando la hay).</summary>
     private bool ConReconocido => _detalle?.Installments.Any(q => q.Recognized > 0m) ?? false;
 
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): las cuotas vencidas (o que vencen hoy) que todavía deben, en orden: el cajero marca hasta cuál abona a lo vencido. Sólo si el
+    /// crédito admite «Lo exigible».
+    /// </summary>
+    private IReadOnlyList<CuotaDeObligacionDto> Vencidas => _detalle is { } d && d.AdmittedModalities.Contains(2)
+        ? d.Installments.Where(q => q.Status is "PastDue" or "DueToday" && q.Owed > 0m).OrderBy(q => q.Number).ToList()
+        : [];
+
+    private int? _hastaVencida;
+
+    private IReadOnlyList<CuotaDeObligacionDto> VencidasElegidas => _hastaVencida is { } h ? Vencidas.Where(q => q.Number <= h).ToList() : [];
+
+    private decimal ValorDeLasVencidas => VencidasElegidas.Sum(q => q.Owed);
+
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): marca las vencidas hasta <paramref name="numero"/>. Desmarcar una vencida desmarca también las por vencer: para anticipar,
+    /// primero va todo lo vencido.
+    /// </summary>
+    private void MarcarVencidaHasta(int numero, bool marcada)
+    {
+        _hastaVencida = marcada ? numero : Vencidas.Where(q => q.Number < numero).Select(q => (int?)q.Number).LastOrDefault();
+        if (!marcada) _hasta = null;
+    }
+
     private IReadOnlyList<CuotaDeObligacionDto> ElegidasParaAnticipar => _hasta is { } h ? Anticipables.Where(q => q.Number <= h).ToList() : [];
 
     protected override async Task OnParametersSetAsync()
@@ -181,20 +216,26 @@
         if (!Visible || Obligacion == _leida) return;
         _leida = Obligacion;
         _hasta = null;
+        _hastaVencida = null;
         using var carga = _carga.Iniciar();
         var r = await Cliente.DetalleDeObligacionAsync(Obligacion, Fecha);
         if (!r.IsSuccess) { _detalle = null; await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer la obligación."); return; }
         _detalle = r.Value;
     }
 
-    private void MarcarHasta(int numero, bool marcada) =>
+    private void MarcarHasta(int numero, bool marcada)
+    {
         _hasta = marcada ? numero : Anticipables.Where(q => q.Number < numero).Select(q => (int?)q.Number).LastOrDefault();
+        // 2026-12-03: anticipar exige todo lo vencido antes (la caja pone «Lo exigible» completo): se marcan todas las vencidas.
+        if (_hasta is not null && Vencidas.Count > 0) _hastaVencida = Vencidas[^1].Number;
+    }
 
     private async Task AgregarAnticipoAsync()
     {
         var cuotas = ElegidasParaAnticipar;
-        if (cuotas.Count == 0) return;
-        await Anticipar.InvokeAsync(new AnticipoElegido(cuotas, _conDescuento && ConDescuentoDisponible));
+        if (cuotas.Count == 0 && VencidasElegidas.Count == 0) return;
+        await Anticipar.InvokeAsync(new AnticipoElegido(cuotas, _conDescuento && ConDescuentoDisponible,
+            cuotas.Count == 0 ? ValorDeLasVencidas : null));
         await CambioDeVisible(false);
     }
 

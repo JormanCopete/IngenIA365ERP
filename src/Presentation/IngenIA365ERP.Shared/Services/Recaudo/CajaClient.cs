@@ -188,7 +188,11 @@ public sealed record ItemPedidoRequest(int Target, decimal Amount, Guid? Product
 /// 2026-11-26 (pedido del dueño): las cuotas que el asociado quiere anticipar, elegidas en el detalle de la obligación, y si el cajero aplica el descuento por
 /// pago anticipado a las que lo admiten.
 /// </summary>
-public sealed record AnticipoElegido(IReadOnlyList<CuotaDeObligacionDto> Cuotas, bool ConDescuento);
+/// <remarks>
+/// 2026-12-03 (pedido del dueño): <paramref name="Vencido"/> es lo que se abona a lo vencido cuando el cajero marcó sólo algunas cuotas vencidas (la suma de lo que
+/// deben, desde la más antigua) y ninguna por vencer: la caja lo pone en «Lo exigible» por ese valor. Nulo si no marcó vencidas o marcó cuotas por vencer.
+/// </remarks>
+public sealed record AnticipoElegido(IReadOnlyList<CuotaDeObligacionDto> Cuotas, bool ConDescuento, decimal? Vencido = null);
 
 public sealed record AlternativaDeAbonoDto(int? Choice, decimal AppliedAmount, JsonElement? NewPlan);
 
