@@ -65,7 +65,23 @@ public sealed record MovimientoDeEfectivoDto(Guid PublicId, string Number, int K
 /// 2026-12-01, Caja.EntregaConConfirmacion: una entrega entre cajas por recibir, vista desde una de las dos. <see cref="Incoming"/>: esta caja la recibe.
 /// </summary>
 public sealed record EntregaPorRecibirDto(Guid PublicId, string Number, bool Incoming, string? Counterpart, decimal Amount,
-    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt, bool FromPointOfSale = false);
+    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt, bool FromPointOfSale = false, bool FromClosing = false,
+    bool ToVault = false);
+
+/// <summary>2026-12-03: a dónde va el efectivo contado al cerrar: 1 a la caja principal, 2 a la caja fuerte; nulo, queda en la caja.</summary>
+public sealed record SalidaDelEfectivoRequest(int Destination, Guid? CustodianUserPublicId = null);
+
+/// <summary>2026-12-03: lo vendido con un medio en un punto de venta abierto.</summary>
+public sealed record VentaDelPuntoPorMedioDto(string Code, string Name, int Class, decimal Sold, int PaymentsCount);
+
+/// <summary>2026-12-03: una sesión abierta de una caja del punto de venta de la oficina.</summary>
+public sealed record PuntoDeVentaAbiertoDto(Guid SessionPublicId, string CashRegisterCode, string PointOfSaleName, string CashierName, DateTime OpenedAt,
+    int SalesCount, decimal SalesTotal, decimal CreditSalesTotal, decimal CashInRegister, decimal CashWithdrawn, IReadOnlyList<VentaDelPuntoPorMedioDto> ByMeans);
+
+public sealed record PuntoDeVentaEnLaPrincipalDto(PuntoDeVentaAbiertoDto Point, decimal PendingToReceive);
+
+/// <summary>2026-12-03: los puntos de venta abiertos de la oficina, para la caja principal. <see cref="Applies"/> falso: no es la caja principal.</summary>
+public sealed record PuntosDeVentaAbiertosDto(bool Applies, IReadOnlyList<PuntoDeVentaEnLaPrincipalDto> Points, DateTime AsOf);
 
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
 
@@ -115,7 +131,7 @@ public sealed record MovimientoRequest(int Kind, IReadOnlyList<DenominacionConta
 
 public sealed record ReclasificacionRequest(Guid FromMeansPublicId, Guid ToMeansPublicId, decimal Amount, string Reason, Guid? SupportAttachmentPublicId);
 
-public sealed record ConteoRequest(IReadOnlyList<ConteoDeMedioRequest> Means);
+public sealed record ConteoRequest(IReadOnlyList<ConteoDeMedioRequest> Means, SalidaDelEfectivoRequest? CashOut = null);
 
 public sealed record AprobarDiferenciaRequest(string Reason, int? Treatment);
 
@@ -221,6 +237,32 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
     /// <summary>2026-12-01: los movimientos de efectivo de la sesión, para el arqueo.</summary>
     public Task<ResultadoDeInventario<IReadOnlyList<MovimientoDeEfectivoDto>>> MovimientosDeEfectivoAsync(Guid sesion, CancellationToken ct = default) =>
         Get<IReadOnlyList<MovimientoDeEfectivoDto>>($"{Base}/sessions/{sesion}/cash-moves", ct);
+
+    /// <summary>
+    /// 2026-12-03: los puntos de venta abiertos de la oficina, para el panel de la caja principal. Con <paramref name="deFondo"/> (la pantalla lo refresca
+    /// sola) va marcada <see cref="RenovadorDeSesion.DeFondo"/>: no cuenta como actividad de la persona.
+    /// </summary>
+    public async Task<ResultadoDeInventario<PuntosDeVentaAbiertosDto>> PuntosDeVentaAbiertosAsync(Guid sesion, bool deFondo, CancellationToken ct = default)
+    {
+        var url = $"{Base}/sessions/{sesion}/points-of-sale";
+        if (!deFondo) return await Get<PuntosDeVentaAbiertosDto>(url, ct);
+        if (auth.CurrentAccessToken is null) return ResultadoDeInventario<PuntosDeVentaAbiertosDto>.SinToken();
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Options.Set(RenovadorDeSesion.DeFondo, true);
+            using var resp = await http.SendAsync(req, ct);
+            return await ResultadoDeInventario<PuntosDeVentaAbiertosDto>.DesdeAsync(resp, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            return ResultadoDeInventario<PuntosDeVentaAbiertosDto>.ErrorDeRed(ex.Message);
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            return ResultadoDeInventario<PuntosDeVentaAbiertosDto>.FormatoInesperado(ex.Message);
+        }
+    }
 
     /// <summary>2026-12-01: las entregas entre cajas que esta caja tiene por recibir o que entregó y nadie ha recibido.</summary>
     public Task<ResultadoDeInventario<IReadOnlyList<EntregaPorRecibirDto>>> EntregasPorRecibirAsync(Guid sesion, CancellationToken ct = default) =>

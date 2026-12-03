@@ -34,7 +34,9 @@ internal static class PermisosDeCaja
 /// esperado) y cierra: sin diferencias sobre la tolerancia, <c>Closed</c>; con ellas, <c>ClosedWithDifferencePending</c> hasta que otra persona las apruebe.
 /// (nuevo)
 /// </summary>
-public sealed record RegisterClosingCountCommand(Guid SessionPublicId, IReadOnlyList<ConteoDeMedioDto> Means)
+/// <remarks>2026-12-03: con <see cref="CashOut"/>, el efectivo contado sale al cerrar a la caja principal (queda por recibir) o a la caja fuerte
+/// (<see cref="SalidaDelEfectivoAlCerrar"/>). Sin él, queda en la caja.</remarks>
+public sealed record RegisterClosingCountCommand(Guid SessionPublicId, IReadOnlyList<ConteoDeMedioDto> Means, SalidaDelEfectivoDto? CashOut = null)
     : IRequest<Result<CashCountDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
 {
     public Guid OperationKey { get; init; }
@@ -47,6 +49,7 @@ public sealed class RegisterClosingCountCommandValidator : AbstractValidator<Reg
         RuleFor(x => x.SessionPublicId).NotEmpty();
         RuleFor(x => x.Means).NotNull();
         RuleForEach(x => x.Means).ChildRules(m => m.RuleFor(c => c.Reason).MaximumLength(500));
+        RuleFor(x => x.CashOut!.Destination).IsInEnum().When(x => x.CashOut is not null).WithMessage("Elija a dónde va el efectivo al cerrar.");
     }
 }
 
@@ -59,23 +62,45 @@ public sealed class RegisterClosingCountCommandHandler(
     ArqueosDeSesion arqueos,
     IAlertas alertas,
     ParametrosDeCaja parametros,
-    SegregacionDeRecaudo segregacion) : IRequestHandler<RegisterClosingCountCommand, Result<CashCountDto>>
+    SegregacionDeRecaudo segregacion,
+    NumeradorDeRecaudo numerador,
+    EmisionDeRecaudo emision,
+    ISender sender) : IRequestHandler<RegisterClosingCountCommand, Result<CashCountDto>>
 {
     public async Task<Result<CashCountDto>> Handle(RegisterClosingCountCommand request, CancellationToken ct)
     {
         var actor = await actorActual.ObtenerAsync(ct);
         if (actor.UserId is not { } usuario) return Result.Failure<CashCountDto>(ErroresDeRecaudo.NoEncontrado("El usuario"));
-        var previa = await PrecondicionesDelCierre.DelArqueoAsync(db, alcance, parametros, segregacion, reloj, request.SessionPublicId, usuario, seguir: true, ct);
+        var previa = await PrecondicionesDelCierre.DelArqueoAsync(db, alcance, parametros, segregacion, reloj, request.SessionPublicId, usuario, seguir: true, ct,
+            sender);
         if (previa.IsFailure) return Result.Failure<CashCountDto>(previa.Error);
         var (sesion, olvidada) = (previa.Value.Sesion, previa.Value.Olvidada);
+        // 2026-12-03: a dónde va el efectivo al cerrar, validado antes de escribir.
+        var salida = await SalidaDelEfectivoAlCerrar.PrepararAsync(db, parametros, segregacion, sesion, request.CashOut, request.Means, usuario, reloj.HoyLocal, ct);
+        if (salida.IsFailure) return Result.Failure<CashCountDto>(salida.Error);
+        var principal = salida.Value?.Principal;
 
+        // Cerrojos: setup → día (compartido) → sesiones por Id → bóveda.
         await cerrojo.TomarSetupAsync(ct: ct);
-        await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
-        await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
+        await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto,
+            new[] { sesion.CollectionPointDayId, principal?.CollectionPointDayId ?? sesion.CollectionPointDayId }.Distinct().Select(i => (long)i).ToList(),
+            exclusivo: false, ct);
+        await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones,
+            new[] { sesion.Id, principal?.Id ?? sesion.Id }.Distinct().OrderBy(i => i).Select(i => (long)i).ToList(), ct: ct);
+        if (salida.Value?.Boveda is { } boveda) await cerrojo.BloquearAsync(NivelDeRecaudo.Boveda, TablasDeRecaudo.Bovedas, [boveda.Id], ct: ct);
+        if (principal is not null
+            && await db.ReceiptsCashSessions.AsNoTracking().Where(s => s.Id == principal.Id).Select(s => s.Status).FirstAsync(ct) != CashSessionState.Open)
+            return Result.Failure<CashCountDto>(ErroresDeRecaudo.MovimientoInvalido(
+                "La caja principal acaba de cerrar: deje el efectivo en la caja o llévelo a la caja fuerte."));
 
         var registrado = await arqueos.RegistrarAsync(sesion, olvidada ? CashCountKind.Deferred : CashCountKind.Closing, request.Means, usuario, null, null, reloj.UtcNow, ct);
         if (registrado.IsFailure) return Result.Failure<CashCountDto>(registrado.Error);
         var dto = await CierreDeSesion.CerrarAsync(db, arqueos, alertas, sesion, registrado.Value, usuario, reloj, ct);
+        if (salida.Value is { } plan)
+        {
+            var salio = await SalidaDelEfectivoAlCerrar.RegistrarAsync(db, numerador, emision, reloj, sesion, plan, usuario, ct);
+            if (salio.IsFailure) return Result.Failure<CashCountDto>(salio.Error);
+        }
         if (olvidada)
             await alertas.AtenderPorProcesoAsync($"Recaudo.SesionOlvidada:{sesion.PublicId:N}", "Sesión olvidada cerrada por su cajero con arqueo diferido.", ct);
         return Result.Success(dto);
@@ -305,7 +330,8 @@ internal static class PrecondicionesDelCierre
 {
     /// <summary>El arqueo de cierre de <c>POST …/count</c>: la sesión abierta y operable, o la olvidada que su cajero puede cerrar.</summary>
     public static async Task<Result<(CashSession Sesion, bool Olvidada)>> DelArqueoAsync(IApplicationDbContext db, IAlcanceDeRecaudo alcance,
-        ParametrosDeCaja parametros, SegregacionDeRecaudo segregacion, IDateTimeService reloj, Guid sesionPublicId, int usuario, bool seguir, CancellationToken ct)
+        ParametrosDeCaja parametros, SegregacionDeRecaudo segregacion, IDateTimeService reloj, Guid sesionPublicId, int usuario, bool seguir, CancellationToken ct,
+        ISender? sender = null)
     {
         var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, sesionPublicId, seguir, ct);
         if (sesion is null) return Falla(ErroresDeRecaudo.NoEncontrado("La sesión"));
@@ -328,6 +354,9 @@ internal static class PrecondicionesDelCierre
         }
         // 2026-12-01, Caja.EntregaConConfirmacion: ninguna de las dos cajas cierra con entregas por recibir.
         if (await EntregasEntreCajas.BloqueoDelCierreAsync(db, sesion.Id, ct) is { } bloqueo) return Falla(ErroresDeRecaudo.MovimientoInvalido(bloqueo));
+        // 2026-12-03 (pedido del dueño): la caja principal tampoco cierra con retiros del punto de venta por recibir (Caja.PuntoDeVentaEntregaALaCajaPrincipal).
+        if (sender is not null && !olvidada && await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(db, sender, parametros, sesion, ct) is { } delPunto)
+            return Falla(ErroresDeRecaudo.MovimientoInvalido(delPunto));
         return Result.Success((sesion, olvidada));
 
         static Result<(CashSession, bool)> Falla(Error e) => Result.Failure<(CashSession, bool)>(e);
@@ -384,7 +413,8 @@ public sealed class CheckClosingCountQueryHandler(
     IDateTimeService reloj,
     ArqueosDeSesion arqueos,
     ParametrosDeCaja parametros,
-    SegregacionDeRecaudo segregacion) : IRequestHandler<CheckClosingCountQuery, Result>
+    SegregacionDeRecaudo segregacion,
+    ISender sender) : IRequestHandler<CheckClosingCountQuery, Result>
 {
     public async Task<Result> Handle(CheckClosingCountQuery request, CancellationToken ct)
     {
@@ -401,7 +431,7 @@ public sealed class CheckClosingCountQueryHandler(
         else
         {
             var previa = await PrecondicionesDelCierre.DelArqueoAsync(db, alcance, parametros, segregacion, reloj, request.SessionPublicId, usuario,
-                seguir: false, ct);
+                seguir: false, ct, sender);
             if (previa.IsFailure) return Result.Failure(previa.Error);
             sesion = previa.Value.Sesion;
         }
@@ -624,8 +654,22 @@ public sealed class CloseCollectionPointDayCommandHandler(
                             join c in db.ReceiptsCashCounts.AsNoTracking() on l.CashCountId equals c.Id
                             where c.CashSessionId != null && ids.Contains(c.CashSessionId.Value) && c.Kind != CashCountKind.Surprise
                             select new { l.PaymentMeansId, l.Expected, l.Counted, l.Difference }).ToListAsync(ct);
+        // 2026-12-03: el efectivo que cada caja entregó a la caja principal o llevó a la caja fuerte al cerrar ya no está en ella: lo cuenta la principal o lo
+        // guarda la caja fuerte. Se descuenta de lo esperado y de lo contado (la diferencia no cambia), como si hubiera salido antes del arqueo.
+        var cerradas = sesiones.Where(s => s.ClosedAt != null).ToDictionary(s => s.Id);
+        var salidas = (await db.CashMovements.AsNoTracking()
+                .Where(m => ids.Contains(m.CashSessionId) && (m.Kind == CashMovementKindR.DeliveryToBox || m.Kind == CashMovementKindR.WithdrawToVault))
+                .ToListAsync(ct))
+            .Where(m => m.FromMeansId != null && cerradas.TryGetValue(m.CashSessionId, out var s) && SesionesDeCaja.EsSalidaDelCierre(m, s))
+            .GroupBy(m => m.FromMeansId!.Value).ToDictionary(g => g.Key, g => g.Sum(m => m.Amount));
         var porMedio = lineas.GroupBy(l => l.PaymentMeansId)
-            .Select(g => new DayCloseLine { PaymentMeansId = g.Key, Expected = g.Sum(x => x.Expected), Counted = g.Sum(x => x.Counted), Difference = g.Sum(x => x.Difference) })
+            .Select(g => new DayCloseLine
+            {
+                PaymentMeansId = g.Key,
+                Expected = g.Sum(x => x.Expected) - salidas.GetValueOrDefault(g.Key),
+                Counted = g.Sum(x => x.Counted) - salidas.GetValueOrDefault(g.Key),
+                Difference = g.Sum(x => x.Difference),
+            })
             .ToList();
         // 2026-11-26: un día reabierto se vuelve a cerrar con la versión siguiente.
         var version = await db.ReceiptsDayCloses.AsNoTracking().Where(c => c.CollectionPointDayId == dia.Id).Select(c => (int?)c.Version).MaxAsync(ct);
