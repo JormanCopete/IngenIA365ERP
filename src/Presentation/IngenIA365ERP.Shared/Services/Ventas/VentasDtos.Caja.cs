@@ -35,6 +35,9 @@ public sealed record SesionDeCajaDto(
     public string Vendido => CreditSalesTotal != 0m
         ? $"{SalesCount} venta(s) por {SalesTotal:N0} (a crédito {CreditSalesTotal:N0})"
         : $"{SalesCount} venta(s) por {SalesTotal:N0}";
+
+    /// <summary>2026-12-03: con el cierre ciego, sólo cuántas ventas: el valor dejaría deducir el efectivo esperado.</summary>
+    public string VendidoSinValor => $"{SalesCount} venta(s)";
 }
 
 public sealed record SesionAbiertaDto(SesionDeCajaDto Session, DocumentoDeCajaDto? BaseIncomeDocument, IReadOnlyList<AvisoDeInventarioDto> Warnings);
@@ -73,7 +76,10 @@ public sealed record LineaEsperadaDto(
     IReadOnlyList<DatafonoEsperadoDto>? Terminals,
     IReadOnlyList<ReferenciaEsperadaDto>? References);
 
-/// <summary>Con <see cref="Blind"/> (arqueo ciego) los esperados vienen nulos: la persona cuenta sin ver lo que debería haber.</summary>
+/// <summary>
+/// Con <see cref="Blind"/> (arqueo ciego) los esperados vienen nulos: la persona cuenta sin ver lo que debería haber. 2026-12-03: con el cierre ciego sólo
+/// del efectivo, sólo las líneas de efectivo vienen nulas; <see cref="Blind"/> dice que algún medio se oculta y el total no viene.
+/// </summary>
 public sealed record EsperadoDeSesionDto(bool Blind, IReadOnlyList<LineaEsperadaDto> Lines, decimal? Total);
 
 // ------------------------------------------------------------------------------------------------ cierre --

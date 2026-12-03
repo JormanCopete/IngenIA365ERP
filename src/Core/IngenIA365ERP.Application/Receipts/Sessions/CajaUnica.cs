@@ -253,11 +253,13 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
         var (rige, caja, sesion) = await LeerAsync(sesionDeRecaudo, ct);
         if (sesion is null) return Result.Failure<CajaUnicaDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var (vinculada, _, pendiente) = await PendienteAsync(sesionDeRecaudo, ct);
-        var ciego = await CierreCiego.RigeAsync(parametros, ValoresSelladosDeLaSesion.De(sesion).BlindCount, reloj.HoyLocal, ct);
+        // 2026-12-03: el cierre ciego puede ocultar sólo el efectivo; los demás medios llevan su cifra.
+        var ciego = await CierreCiego.AlcanceAsync(parametros, ValoresSelladosDeLaSesion.De(sesion).BlindCount, reloj.HoyLocal, ct);
         var medios = vinculada is null
             ? []
             : vinculada.Means.Where(m => pendiente.ContainsKey(m.PaymentMeansId)).GroupBy(m => m.PaymentMeansId)
-                .Select(g => new CajaUnicaMedioDto(g.First().PaymentMeansPublicId, g.First().Code, ciego ? null : pendiente[g.Key])).ToList();
+                .Select(g => new CajaUnicaMedioDto(g.First().PaymentMeansPublicId, g.First().Code,
+                    CierreCiego.Oculta(ciego, g.First().Class == PaymentMeansClass.Cash) ? null : pendiente[g.Key])).ToList();
         // 2026-12-01 (pedido del dueño): lo vendido a crédito en el punto de venta, informativo en el arqueo (no entra a la caja ni se cuenta).
         var creditos = vinculada is null
             ? []

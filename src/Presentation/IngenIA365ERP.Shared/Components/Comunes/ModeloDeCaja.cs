@@ -50,7 +50,10 @@ public sealed class LoteDigitado
     public int Cantidad { get; set; }
 }
 
-/// <summary>Un medio a contar, con lo esperado (nulo en el arqueo ciego) y lo que digita quien cuenta.</summary>
+/// <summary>
+/// Un medio a contar, con lo esperado (nulo si ese medio se cuenta a ciegas) y lo que digita quien cuenta. 2026-12-03 (pedido del dueño): un medio que se
+/// cuenta con un total y muestra lo esperado viene lleno con él (<see cref="ContadoInicial"/>); quien cuenta corrige sólo lo que no cuadra.
+/// </summary>
 public sealed class MedioAContar
 {
     public required Guid Id { get; init; }
@@ -58,8 +61,14 @@ public sealed class MedioAContar
     public required string Nombre { get; init; }
     public required FormaDeContar Forma { get; init; }
 
-    /// <summary>Lo que debería haber; nulo con arqueo ciego.</summary>
+    /// <summary>Lo que debería haber; nulo si este medio se cuenta a ciegas (todos con el arqueo ciego, sólo el efectivo con «SoloEfectivo»).</summary>
     public decimal? Esperado { get; init; }
+
+    /// <summary>
+    /// 2026-12-03: con qué viene el conteo: lo esperado en un medio que se cuenta con un total (tarjetas, transferencias, cheques) y lo muestra; cero en el
+    /// efectivo, en lo que se cuenta por lote o pago a pago y en lo que se cuenta a ciegas.
+    /// </summary>
+    public static decimal ContadoInicial(FormaDeContar forma, decimal? esperado) => forma == FormaDeContar.Total && esperado is { } e ? e : 0m;
 
     public decimal Tolerancia { get; init; }
 
