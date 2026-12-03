@@ -3,6 +3,8 @@ using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Common.Models;
 using ListPosWithdrawalsToSafeQuery = IngenIA365ERP.Application.Inventory.Cash.ListPosWithdrawalsToSafeQuery;
 using RetiroDelPuntoDeVentaDto = IngenIA365ERP.Application.Inventory.Cash.RetiroDelPuntoDeVentaDto;
+using ListOpenPosSessionsOfBranchQuery = IngenIA365ERP.Application.Inventory.Cash.ListOpenPosSessionsOfBranchQuery;
+using PuntoDeVentaAbiertoDto = IngenIA365ERP.Application.Inventory.Cash.PuntoDeVentaAbiertoDto;
 using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Application.Receipts.Sessions;
 using IngenIA365ERP.Domain.Enums.Receipts;
@@ -33,10 +35,10 @@ public class EntregasDelPuntoDeVentaTests
         });
     }
 
-    private RetiroDelPuntoDeVentaDto Retiro(decimal valor)
+    private RetiroDelPuntoDeVentaDto Retiro(decimal valor, bool aLaBoveda = false)
     {
         var r = new RetiroDelPuntoDeVentaDto(Guid.NewGuid(), "MC-7", EscenarioDeRecaudo.Hoy, valor, _c.Efectivo.Id, "CAJA1", "ALMACEN", _c.E.CajeraBis.Id, "Cajera del almacén",
-            true, DateTime.UtcNow);
+            true, DateTime.UtcNow, aLaBoveda);
         _retiros.Add(r);
         return r;
     }
@@ -109,6 +111,57 @@ public class EntregasDelPuntoDeVentaTests
         var otra = await _c.AbrirAsync();
         _c.E.Como(_c.E.Cajera);
         (await PendientesAsync(otra)).Should().BeEmpty("sólo la caja principal recibe");
+    }
+
+    [Fact]
+    public async Task Lo_que_el_punto_de_venta_manda_a_la_caja_fuerte_lo_recibe_la_principal_y_pasa_a_la_caja_fuerte()
+    {
+        // 2026-12-03 (pedido del dueño): al cerrar, el cajero del punto de venta elige «Llevar a la caja fuerte»; la principal lo cuenta y pasa a la caja fuerte.
+        var principal = await PrincipalAsync();
+        var retiro = Retiro(100_000, aLaBoveda: true);
+
+        (await PendientesAsync(principal)).Should().ContainSingle().Which.Should().Match<EntregaPorRecibirDto>(p => p.ToVault && p.FromClosing);
+        var r = await RecibirAsync(principal, retiro, 2);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        (await EfectivoAsync(principal)).Should().Be(500_000, "entra y sale a la caja fuerte en el mismo paso");
+        (await _c.E.Db.VaultMovements.SingleAsync(v => v.VaultId == _c.Boveda.Id)).Amount.Should().Be(100_000);
+    }
+
+    [Fact]
+    public async Task La_principal_no_cierra_con_retiros_del_punto_de_venta_por_recibir()
+    {
+        var principal = await PrincipalAsync();
+        var retiro = Retiro(100_000);
+
+        var cerrar = await _c.Contar().Handle(new RegisterClosingCountCommand(principal.PublicId, [_c.EnBilletes(null, (_c.B50, 10))]), default);
+        cerrar.Error.Code.Should().Be(ErroresDeRecaudo.CodigoMovimientoInvalido);
+        cerrar.Error.Message.Should().Contain("punto de venta");
+
+        (await RecibirAsync(principal, retiro, 2)).IsSuccess.Should().BeTrue();
+        (await _c.Contar().Handle(new RegisterClosingCountCommand(principal.PublicId, [_c.EnBilletes(null, (_c.B50, 12))]), default))
+            .IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task La_caja_principal_ve_los_puntos_de_venta_abiertos_con_lo_que_falta_por_recibir()
+    {
+        // 2026-12-03 (pedido del dueño): el panel «Puntos de venta abiertos» de Mi caja, sólo en la caja principal.
+        var principal = await PrincipalAsync();
+        Retiro(100_000);
+        IReadOnlyList<PuntoDeVentaAbiertoDto> abiertos =
+            [new PuntoDeVentaAbiertoDto(Guid.NewGuid(), "CAJA1", "ALMACEN", "Cajera del almacén", DateTime.UtcNow, 3, 250_000, 0, 180_000, 100_000, [])];
+        _c.Sender.Send(Arg.Any<ListOpenPosSessionsOfBranchQuery>(), Arg.Any<CancellationToken>()).Returns(Task.FromResult(Result.Success(abiertos)));
+        var consulta = new ListOpenPointsOfSaleQueryHandler(_c.E.Db, _c.E.Alcance, _c.Sender, _c.E.Parametros, _c.E.Reloj);
+
+        var r = await consulta.Handle(new ListOpenPointsOfSaleQuery(principal.PublicId), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        r.Value.Applies.Should().BeTrue();
+        r.Value.Points.Should().ContainSingle().Which.PendingToReceive.Should().Be(100_000);
+        var otra = await _c.AbrirAsync();
+        _c.E.Como(_c.E.Cajera);
+        (await consulta.Handle(new ListOpenPointsOfSaleQuery(otra.PublicId), default)).Value.Applies.Should().BeFalse("sólo la caja principal lo ve");
     }
 
     [Fact]

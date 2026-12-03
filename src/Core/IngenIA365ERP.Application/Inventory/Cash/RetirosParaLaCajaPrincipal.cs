@@ -10,9 +10,12 @@ namespace IngenIA365ERP.Application.Inventory.Cash;
 // retira a la caja fuerte (al cerrar o a mano) lo recibe y lo cuenta la caja principal de Recaudo. Esta consulta le dice a Recaudo qué retiros hay; no
 // tiene ruta y sólo la usa Recaudo del lado del servidor. Las cajas de la caja única no cuentan: lo suyo entra a Recaudo con su arqueo. (nuevo)
 
-/// <summary>Un retiro de efectivo a la caja fuerte de una caja del punto de venta. (nuevo)</summary>
+/// <summary>
+/// Un retiro de efectivo a la caja fuerte de una caja del punto de venta. <see cref="ToVault"/> (2026-12-03): el cajero lo mandó a la caja fuerte de la
+/// oficina; si no, a la caja principal. (nuevo)
+/// </summary>
 public sealed record RetiroDelPuntoDeVentaDto(Guid DocumentPublicId, string Number, DateOnly OperationDate, decimal Amount, int PaymentMeansId,
-    string CashRegisterCode, string PointOfSaleName, int CashierUserId, string CashierName, bool ClosingWithdrawal, DateTime ConfirmedAt);
+    string CashRegisterCode, string PointOfSaleName, int CashierUserId, string CashierName, bool ClosingWithdrawal, DateTime ConfirmedAt, bool ToVault = false);
 
 /// <summary>
 /// Los retiros confirmados a la caja fuerte de las cajas del punto de venta de una oficina entre dos fechas de operación, sin los de la caja única. Con
@@ -39,9 +42,13 @@ public sealed class ListPosWithdrawalsToSafeQueryHandler(IApplicationDbContext d
         var filas = await consulta.OrderBy(x => x.d.ConfirmedAt).ToListAsync(ct);
         return Result.Success<IReadOnlyList<RetiroDelPuntoDeVentaDto>>(filas.Select(x => new RetiroDelPuntoDeVentaDto(
             x.d.PublicId, $"{x.d.Prefix}{x.d.Number}", x.d.OperationDate, x.m.Amount, x.m.SourcePaymentMeansId, x.c.Code, x.p.Name, x.s.CashierUserId,
-            x.s.CashierName, x.d.Reason == RetiroDeCierre, x.d.ConfirmedAt ?? DateTime.MinValue)).ToList());
+            x.s.CashierName, x.d.Reason is RetiroDeCierre or RetiroDeCierreALaBoveda, x.d.ConfirmedAt ?? DateTime.MinValue,
+            x.d.Reason == RetiroDeCierreALaBoveda)).ToList());
     }
 
     /// <summary>El motivo con que el cierre de la sesión registra su retiro (<c>CloseCashSessionCommand</c>).</summary>
     public const string RetiroDeCierre = "Retiro de cierre de la sesión";
+
+    /// <summary>2026-12-03: el motivo del retiro de cierre que el cajero mandó a la caja fuerte de la oficina (la caja principal lo recibe y lo lleva allá).</summary>
+    public const string RetiroDeCierreALaBoveda = "Retiro de cierre de la sesión, para la caja fuerte";
 }

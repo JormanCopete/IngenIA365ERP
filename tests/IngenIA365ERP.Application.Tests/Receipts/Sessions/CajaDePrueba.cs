@@ -116,7 +116,8 @@ internal sealed class CajaDePrueba
     public ListPendingDeliveriesQueryHandler Pendientes() => new(E.Db, E.Alcance, Sender, E.Parametros);
     public ReturnCashDeliveryCommandHandler Devolver() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, Emision);
     public ReclassifyMeansCommandHandler Reclasificar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, Presente, Emision, E.Parametros);
-    public RegisterClosingCountCommandHandler Contar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Arqueos, E.Alertas, E.Parametros, E.Segregacion);
+    public RegisterClosingCountCommandHandler Contar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Arqueos, E.Alertas, E.Parametros, E.Segregacion,
+        Numerador, Emision, Sender);
     public ApproveCountDifferenceCommandHandler Aprobar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, E.Segregacion, Arqueos, E.Alertas, E.Parametros);
     public CloseForgottenSessionCommandHandler CerrarOlvidada() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, E.Segregacion, Arqueos, E.Alertas, E.Parametros);
     public RegisterSessionAdjustmentCommandHandler Ajustar() => new(E.Db, E.Alcance, E.Actor, E.Reloj, Cerrojo, Numerador, Presente, Emision, E.Parametros);

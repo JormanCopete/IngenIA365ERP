@@ -795,6 +795,11 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     venta sus cajeros (`INV_CashRegisterCashiers`, migración aditiva `CajerosDeLaCajaDelPuntoDeVenta`, «Cajeros» en Puntos de venta) más los de la caja
     de Recaudo unida; una caja del punto de venta sin cajeros la abre cualquiera del punto. Lo decide sólo `CajerosDeLaCaja`
     (`Inventory.CashSession.CashierNotAssigned`); «Mi caja» muestra las ajenas sin dejarlas elegir.
+  - **Al cerrar, a dónde va el efectivo (2026-12-03)**: el arqueo de cierre de Recaudo (`RegisterClosingCountCommand.CashOut`, `SalidaDelEfectivoAlCerrar`)
+    y el del punto de venta (`ClosingWithdrawalInput.ToVault`) eligen quedarse, entregar a la caja principal o llevar a la caja fuerte. La caja cierra de una
+    vez; la entrega del cierre queda por recibir en la principal, que la cuenta y la diferencia va a quien entregó (`RecepcionDeEntregaDeCierreAsync`), no se
+    devuelve, bloquea el cierre de la principal (también los retiros del punto de venta, `EntregasDelPuntoDeVenta.BloqueoDelCierreAsync`) y el cierre del
+    día la descuenta de la caja que entregó. Panel «Puntos de venta abiertos» en Mi caja de la principal (`ListOpenPointsOfSaleQuery`). Sin migración.
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:
