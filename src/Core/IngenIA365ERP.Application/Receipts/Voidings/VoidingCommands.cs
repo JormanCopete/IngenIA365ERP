@@ -198,9 +198,10 @@ public sealed class ApproveReceiptVoidingCommandHandler(
     AuditoriaDeRecaudo auditoria,
     IDateTimeService reloj,
     Compliance.RegistroDeEfectivo? registroDeEfectivo = null,
-    SegregacionDeRecaudo? segregacion = null) : IRequestHandler<ApproveReceiptVoidingCommand, Result<ReceiptVoidingDto>>
+    SegregacionDeRecaudo? segregacion = null,
+    ParametrosDeCaja? parametros = null) : IRequestHandler<ApproveReceiptVoidingCommand, Result<ReceiptVoidingDto>>
 {
-    private readonly AplicacionDeAnulacion _aplicacion = new(db, numerador, obligaciones, cuentas, emision, reloj, registroDeEfectivo);
+    private readonly AplicacionDeAnulacion _aplicacion = new(db, numerador, obligaciones, cuentas, emision, reloj, registroDeEfectivo, parametros);
 
     public async Task<Result<ReceiptVoidingDto>> Handle(ApproveReceiptVoidingCommand request, CancellationToken ct)
     {

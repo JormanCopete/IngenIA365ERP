@@ -117,6 +117,13 @@
                                     @string.Join(" · ", anticipos.Select(a => $"{a.ConceptName} {V(a.Balance)}{(a.MeansCode is { } m ? $" (se cruza con el medio {a.MeansName ?? m})" : "")}"))
                                 </p>
                             }
+                            @* Feature 031 (FR-006): los saldos a favor de la persona se usan con el medio «Saldo a favor» en los medios de pago (sin dinero, no van al arqueo). *@
+                            @if (_pagables.CreditBalance is { Balance: > 0m } saldo)
+                            {
+                                <p class="aviso aviso-info caja-anticipos">
+                                    <b>Saldo a favor:</b> @V(saldo.Balance) disponibles; se usan con el medio @saldo.MeansName en los medios de pago.
+                                </p>
+                            }
                             @if (_pagable.Count == 0)
                             {
                                 <p class="texto-tenue">No tiene nada para pagar en caja.</p>

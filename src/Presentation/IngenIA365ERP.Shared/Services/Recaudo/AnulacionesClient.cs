@@ -42,6 +42,9 @@ public sealed record DevolucionPorOrdenRequest(decimal Amount, Guid? PersonBankA
 
 public sealed record AplicarSaldoRequest(decimal Amount, Guid ReceiptPublicId);
 
+/// <summary>Feature 031 (FR-007): el saldo a favor del crédito que pasa a saldo a favor de su deudor.</summary>
+public sealed record PasarSaldoDeCarteraRequest(Guid ObligationPublicId, decimal Amount, Guid PersonPublicId, Guid BranchPublicId);
+
 public sealed record DevolverSaldoDeCarteraRequest(Guid ObligationPublicId, decimal Amount, Guid BeneficiaryPersonPublicId, Guid BranchPublicId,
     Guid? PersonBankAccountPublicId, string Form);
 
@@ -93,6 +96,10 @@ public sealed class AnulacionesClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<DevolucionDeCarteraDto>> DevolverSaldoDeCarteraAsync(DevolverSaldoDeCarteraRequest r, ClaveDeOperacion clave,
         CancellationToken ct = default) =>
         Enviar<DevolucionDeCarteraDto>(HttpMethod.Post, $"{Base}/lending-credit-balances/refund-by-order", r, clave, ct);
+
+    /// <summary>Feature 031 (FR-007): pasa el saldo a favor de un crédito a saldo a favor de su deudor en Recaudo.</summary>
+    public Task<ResultadoDeInventario<SaldoAFavorDto>> PasarSaldoDeCarteraAsync(PasarSaldoDeCarteraRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<SaldoAFavorDto>(HttpMethod.Post, $"{Base}/lending-credit-balances/to-payer-balance", r, clave, ct);
 
     private Task<ResultadoDeInventario<T>> Enviar<T>(HttpMethod metodo, string url, object? cuerpo, ClaveDeOperacion? clave, CancellationToken ct) =>
         EnvioDeVentas.EnviarAsync<T>(http, auth, metodo, url, cuerpo, clave, ct);

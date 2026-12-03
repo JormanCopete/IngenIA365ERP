@@ -163,7 +163,10 @@ public sealed record ExigiblesPagablesDto(IReadOnlyList<ExigiblePagableDto> Inst
 public sealed record LoQuePuedePagarDto(Guid PersonPublicId, string PersonName, string? TaxId, bool IsAssociate, ListadoPagableDto? Obligations,
     CuentasPagablesDto? Accounts, ExigiblesPagablesDto? DueInstallments, IReadOnlyList<ConceptoVarioPagableDto> MiscConcepts, IReadOnlyList<string> Notices,
     IReadOnlyList<string>? PriorityClasses = null, bool OverdueOnlyDue = true, bool MinimumOneInstallment = true, bool PreselectDueOnSelect = false,
-    IReadOnlyList<AnticipoDisponibleDto>? Advances = null, bool OverdueAllowsAdvance = false);
+    IReadOnlyList<AnticipoDisponibleDto>? Advances = null, bool OverdueAllowsAdvance = false, SaldoAFavorDisponibleDto? CreditBalance = null);
+
+/// <summary>Feature 031 (FR-006): los saldos a favor de la persona que la caja ofrece con el medio «Saldo a favor».</summary>
+public sealed record SaldoAFavorDisponibleDto(decimal Balance, Guid MeansPublicId, string MeansCode, string MeansName);
 
 public sealed record ItemPedidoRequest(int Target, decimal Amount, Guid? ProductPublicId = null, Guid? BeneficiaryPersonPublicId = null, int? LoanModality = null,
     int? AccountModality = null, int? Choice = null, int? InstallmentNumber = null, IReadOnlyList<Guid>? InstallmentPublicIds = null,

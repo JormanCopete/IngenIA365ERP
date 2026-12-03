@@ -133,7 +133,9 @@
                     </label>
                     <FormaYCuentaDeDevolucion Forma="@_formaCartera" FormaChanged="@(f => _formaCartera = f)" Cuenta="@_cuentaCartera" CuentaChanged="@(c => _cuentaCartera = c)" Cuentas="@_cuentasDelDeudor" />
                 </div>
-                <div class="toolbar"><SfButton CssClass="e-primary" Disabled="@(_cartera.Activa || !ListoCartera)" OnClick="@DevolverDeCarteraAsync">Devolver por orden de pago</SfButton></div>
+                <div class="toolbar"><SfButton CssClass="e-primary" Disabled="@(_cartera.Activa || !ListoCartera)" OnClick="@DevolverDeCarteraAsync">Devolver por orden de pago</SfButton>
+                    <SfButton Disabled="@(_cartera.Activa || !ListoCartera)" OnClick="@PasarASaldoAFavorAsync"
+                              title="El saldo del crédito queda como saldo a favor del deudor en Recaudo y se usa en la caja con el medio «Saldo a favor»">Pasar a saldo a favor (usar en la caja)</SfButton></div>
             </IndicadorDeCarga>
         </section>
     </PermissionGate>
@@ -260,6 +262,23 @@
         _claveCartera = new();
         _ordenEnviada = new OrdenEnviada(r.Value!.PaymentOrderNumber, r.Value.PaymentOrderPublicId);
         await Notification.SuccessAsync($"Orden {r.Value!.PaymentOrderNumber} enviada a Tesorería.");
+        await DeudorElegidoAsync(_deudor);
+        await CargarAsync();
+    }
+
+    /// <summary>Feature 031 (FR-007): el saldo del crédito pasa a saldo a favor del deudor en Recaudo, para usarlo en la caja.</summary>
+    private async Task PasarASaldoAFavorAsync()
+    {
+        if (_deudor is null || !Guid.TryParse(_obligacion, out var obligacion) || !Guid.TryParse(_oficina, out var oficina) || _valorCartera <= 0)
+        {
+            await Notification.WarningAsync("Indique el deudor, el crédito, la oficina y el valor.");
+            return;
+        }
+        using var g = _cartera.Iniciar();
+        var r = await AnulacionesApi.PasarSaldoDeCarteraAsync(new PasarSaldoDeCarteraRequest(obligacion, _valorCartera, _deudor.PublicId, oficina), _claveCartera);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo pasar el saldo del crédito."); return; }
+        _claveCartera = new();
+        await Notification.SuccessAsync($"{_valorCartera:N0} quedaron como saldo a favor de {_deudor.FullName}: se usan en la caja con el medio «Saldo a favor».");
         await DeudorElegidoAsync(_deudor);
         await CargarAsync();
     }

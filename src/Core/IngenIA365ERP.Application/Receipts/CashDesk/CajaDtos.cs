@@ -37,7 +37,8 @@ public sealed record LoQuePuedePagarDto(
     bool MinimumOneInstallment = true,
     bool PreselectDueOnSelect = false,
     IReadOnlyList<CreditBalances.AnticipoDisponibleDto>? Advances = null,
-    bool OverdueAllowsAdvance = false);
+    bool OverdueAllowsAdvance = false,
+    CreditBalances.SaldoAFavorDisponibleDto? CreditBalance = null);
 
 /// <summary>
 /// Lo que el cajero elige pagar. Feature 015, R1 (T0363; FR-046): con <c>Target = PendingApplication</c>, <see cref="PendingTarget"/> dice a qué módulo irá (<c>Loan</c>
