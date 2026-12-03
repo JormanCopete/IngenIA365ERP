@@ -9,7 +9,10 @@
    Teclado: flechas para moverse, Enter elige, Esc limpia. En modo Compacto cabe en una celda.
    2026-11-16 (pedido del dueño): con SoloCodigo (modo «ventana F2» de Accounting.VoucherSearchMode) el campo no despliega lista: Enter
    toma la cuenta de ese código exacto y, si no existe, pide la ventana de búsqueda por nombre (OnBuscarEnVentana) con lo escrito. La
-   opción marcada se lleva a la vista: dentro de una grilla con desplazamiento la lista podía quedar tapada. *@
+   opción marcada se lleva a la vista: dentro de una grilla con desplazamiento la lista podía quedar tapada.
+   2026-12-03 (pedido del dueño): con MinimoParaListar, desde ese número de caracteres la lista sale también en modo «ventana F2», por código
+   o por nombre, como el buscador de personas. Enter toma el código exacto si lo hay; si no, la cuenta marcada; si no hay ninguna, la
+   ventana. *@
 <div class="buscador-de-cuenta @(Compacto ? "buscador-compacto" : "")" data-enter="propio" @onkeydown="TeclaAsync" @onfocusout="Cerrar">
     @if (Cuenta is not null)
     {
@@ -24,13 +27,13 @@
     }
     else
     {
-        <input id="@_idCampo" class="e-input" type="text" value="@_termino" placeholder="@(SoloCodigo ? "Código (F2 busca por nombre)" : Placeholder)" disabled="@Deshabilitado" autocomplete="off"
+        <input id="@_idCampo" class="e-input" type="text" value="@_termino" placeholder="@(SoloCodigo ? (ListaEnModoCodigo ? "Código o nombre (F2 ventana)" : "Código (F2 busca por nombre)") : Placeholder)" disabled="@Deshabilitado" autocomplete="off"
                data-prevenir="ArrowUp ArrowDown Enter" data-ayuda="@Ayuda" @oninput="EscribirAsync" @ref="_entrada" />
         @if (_abierto)
         {
             <ul id="@_idLista" class="lista-de-cuentas" role="listbox">
                 @if (_buscando) { <li class="texto-tenue">Buscando…</li> }
-                else if (_resultados.Count == 0) { <li class="texto-tenue">@(_termino.Trim().Length < 2 ? "Escriba al menos dos caracteres." : "Ninguna cuenta de movimiento coincide.")</li> }
+                else if (_resultados.Count == 0) { <li class="texto-tenue">@(_termino.Trim().Length < Minimo ? $"Escriba al menos {Minimo} caracteres." : "Ninguna cuenta de movimiento coincide.")</li> }
                 @for (var i = 0; i < _resultados.Count; i++)
                 {
                     var c = _resultados[i];
@@ -70,6 +73,16 @@
     /// <summary>2026-11-16: el texto con que arranca (la ventana de búsqueda lo recibe del campo) y si toma el foco al pintarse.</summary>
     [Parameter] public string? TerminoInicial { get; set; }
     [Parameter] public bool AutoEnfocar { get; set; }
+
+    /// <summary>
+    /// 2026-12-03: desde cuántos caracteres se buscan cuentas mientras se escribe. Si se da, la lista sale también con <see cref="SoloCodigo"/>.
+    /// </summary>
+    [Parameter] public int? MinimoParaListar { get; set; }
+
+    private int Minimo => Math.Max(MinimoParaListar ?? 2, 1);
+    private bool ListaEnModoCodigo => SoloCodigo && MinimoParaListar is not null;
+    private bool Lista => !SoloCodigo || ListaEnModoCodigo;
+    private string? _terminoBuscado;
 
     /// <summary>La explicación de F1.</summary>
     [Parameter] public string? Ayuda { get; set; }
@@ -133,7 +146,8 @@
     private async Task EscribirAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
         _termino = e.Value?.ToString() ?? "";
-        if (SoloCodigo) return;
+        if (!Lista) return;
+        if (_termino.Trim().Length < Minimo) { _debounce?.Cancel(); _resultados = []; _terminoBuscado = null; _buscando = false; _abierto = !SoloCodigo; return; }
         _abierto = true;
         _activo = -1;
         _debounce?.Cancel();
@@ -149,23 +163,34 @@
 
     private async Task BuscarAsync(CancellationToken ct)
     {
-        if (_termino.Trim().Length < 2) { _resultados = []; return; }
+        var termino = _termino.Trim();
+        if (termino.Length < Minimo) { _resultados = []; _terminoBuscado = null; return; }
         _buscando = true;
         StateHasChanged();
-        var r = await Contabilidad.BuscarCuentasAsync(_termino.Trim(), Modulo, ct: ct);
+        var r = await Contabilidad.BuscarCuentasAsync(termino, Modulo, ct: ct);
+        if (ct.IsCancellationRequested) return;
         _resultados = r.IsSuccess ? [.. r.Value!] : [];
+        _terminoBuscado = termino;
         _buscando = false;
-        _activo = _resultados.Count > 0 ? 0 : -1;
+        // El código exacto queda marcado si está en la lista; si no, la primera.
+        var exacta = _resultados.FindIndex(c => string.Equals(c.Code, termino, StringComparison.OrdinalIgnoreCase));
+        _activo = exacta >= 0 ? exacta : _resultados.Count > 0 ? 0 : -1;
         _verMarcado = _activo >= 0;
     }
 
     private async Task TeclaAsync(KeyboardEventArgs e)
     {
         if (Cuenta is not null) return;
-        if (SoloCodigo)
+        if (SoloCodigo && !(ListaEnModoCodigo && _abierto && e.Key is "ArrowDown" or "ArrowUp"))
         {
-            if (e.Key == "Enter") await TomarCodigoAsync();
-            else if (e.Key == "Escape") _termino = "";
+            if (e.Key == "Enter")
+            {
+                // La lista vale sólo si es la del texto de ahora (con una tecla en camino, la del texto anterior ya no sirve).
+                var vigente = _abierto && _terminoBuscado == _termino.Trim() && _activo >= 0 && _activo < _resultados.Count;
+                if (vigente) await ElegirAsync(_resultados[_activo]);
+                else await TomarCodigoAsync();
+            }
+            else if (e.Key == "Escape") { _termino = ""; _resultados = []; _abierto = false; }
             return;
         }
         switch (e.Key)
