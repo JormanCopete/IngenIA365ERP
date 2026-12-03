@@ -49,28 +49,19 @@ public sealed class ListDocumentsQueryValidator : AbstractValidator<ListDocument
     {
         RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
         RuleFor(x => x.PageSize).InclusiveBetween(1, 500);
-        Include(new FiltrosDeComprobantesValidator<ListDocumentsQuery>(x => x));
-    }
-}
-
-/// <summary>Las reglas de los filtros, las mismas para la lista y el Excel.</summary>
-public sealed class FiltrosDeComprobantesValidator<T> : AbstractValidator<T>
-{
-    public FiltrosDeComprobantesValidator(Func<T, ListDocumentsQuery> filtro)
-    {
-        RuleFor(x => filtro(x).Status).Must(s => s is null || Enum.TryParse<DocumentStatus>(s, true, out _)).WithMessage("Estado desconocido (Draft, Posted, Reversed).");
-        RuleFor(x => filtro(x).Origin).Must(o => string.IsNullOrWhiteSpace(o) || ModuloContable.EsValido(o.ToUpperInvariant())).WithMessage("Módulo desconocido.");
-        RuleFor(x => filtro(x).Kind).Must(k => string.IsNullOrWhiteSpace(k) || Enum.TryParse<DocumentKind>(k, true, out _))
+        RuleFor(x => x.Status).Must(s => s is null || Enum.TryParse<DocumentStatus>(s, true, out _)).WithMessage("Estado desconocido (Draft, Posted, Reversed).");
+        RuleFor(x => x.Origin).Must(o => string.IsNullOrWhiteSpace(o) || ModuloContable.EsValido(o.ToUpperInvariant())).WithMessage("Módulo desconocido.");
+        RuleFor(x => x.Kind).Must(k => string.IsNullOrWhiteSpace(k) || Enum.TryParse<DocumentKind>(k, true, out _))
             .WithMessage("Clase desconocida (Regular, Opening, Closing, Reversal).");
-        RuleFor(x => filtro(x)).Must(x => x.From is null || x.To is null || x.From <= x.To).WithMessage("«Desde» no puede ser posterior a «hasta».");
-        RuleFor(x => filtro(x)).Must(x => x.AmountFrom is null || x.AmountTo is null || x.AmountFrom <= x.AmountTo).WithMessage("El valor «desde» no puede ser mayor que «hasta».");
-        RuleFor(x => filtro(x)).Must(x => x.Number is null || x.NumberTo is null || x.Number <= x.NumberTo).WithMessage("El número «desde» no puede ser mayor que «hasta».");
-        RuleFor(x => filtro(x).SortBy).Must(o => string.IsNullOrWhiteSpace(o) || ListaDeComprobantes.Ordenes.Contains(o.Trim()))
+        RuleFor(x => x).Must(x => x.From is null || x.To is null || x.From <= x.To).WithMessage("«Desde» no puede ser posterior a «hasta».");
+        RuleFor(x => x).Must(x => x.AmountFrom is null || x.AmountTo is null || x.AmountFrom <= x.AmountTo).WithMessage("El valor «desde» no puede ser mayor que «hasta».");
+        RuleFor(x => x).Must(x => x.Number is null || x.NumberTo is null || x.Number <= x.NumberTo).WithMessage("El número «desde» no puede ser mayor que «hasta».");
+        RuleFor(x => x.SortBy).Must(o => string.IsNullOrWhiteSpace(o) || ListaDeComprobantes.Ordenes.Contains(o.Trim()))
             .WithMessage($"Orden desconocido. Admite: {string.Join(", ", ListaDeComprobantes.Ordenes)}.");
-        RuleFor(x => filtro(x).Text).MaximumLength(200);
-        RuleFor(x => filtro(x).User).MaximumLength(100);
-        RuleFor(x => filtro(x).Account).MaximumLength(20);
-        RuleFor(x => filtro(x).CrossDocument).MaximumLength(30);
+        RuleFor(x => x.Text).MaximumLength(200);
+        RuleFor(x => x.User).MaximumLength(100);
+        RuleFor(x => x.Account).MaximumLength(20);
+        RuleFor(x => x.CrossDocument).MaximumLength(30);
     }
 }
 
@@ -94,7 +85,9 @@ public sealed record ExportDocumentListQuery(ListDocumentsQuery Filtros) : IRequ
 
 public sealed class ExportDocumentListQueryValidator : AbstractValidator<ExportDocumentListQuery>
 {
-    public ExportDocumentListQueryValidator() => Include(new FiltrosDeComprobantesValidator<ExportDocumentListQuery>(x => x.Filtros));
+    // Los mismos filtros que la lista. No hay un validador genérico compartido: AddValidatorsFromAssembly registra una definición genérica
+    // abierta como IValidator y la API no arranca (PDN, 2026-12-03).
+    public ExportDocumentListQueryValidator() => RuleFor(x => x.Filtros).NotNull().SetValidator(new ListDocumentsQueryValidator());
 }
 
 public sealed class ExportDocumentListQueryHandler(IApplicationDbContext db, IUserBranchScope scope) : IRequestHandler<ExportDocumentListQuery, Result<TablaExportable>>
