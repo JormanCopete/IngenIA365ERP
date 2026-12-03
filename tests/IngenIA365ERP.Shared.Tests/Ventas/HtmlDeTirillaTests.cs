@@ -60,4 +60,28 @@ public class HtmlDeTirillaTests
         html.Should().Contain("Placa: ABC123");
         HtmlDeTirilla.Cuerpo(Tirilla()).Should().NotContain("Placa");
     }
+    /// <summary>2026-12-03 (pedido del dueño): la tirilla trae lo que lee el cliente —logotipo, teléfono, forma de pago, detalle de valores,
+    /// información tributaria, total de ítems y quién fabricó el software— y un logotipo que no es imagen no sale.</summary>
+    [Fact]
+    public void La_tirilla_completa_trae_el_membrete_y_el_detalle_de_valores()
+    {
+        var t = Tirilla() with
+        {
+            Header = Tirilla().Header with
+            {
+                Phone = "2855504", City = "Palmira - Valle del Cauca", LogoDataUri = "data:image/png;base64,AAAA",
+                TaxConditions = ["No somos grandes contribuyentes - No somos autorretenedores"], SoftwareFooter = "Software X · Fabricante Y NIT 1",
+            },
+            Document = Tirilla().Document with { PaymentForm = "Contado" },
+            Taxes = [new ImpuestoDeTirillaDto("IVA 19 %", 11345m, 2155m, 19m)],
+            Totals = Tirilla().Totals with { Taxable = 11345m, NonTaxable = 0m },
+        };
+
+        var html = HtmlDeTirilla.Cuerpo(t);
+
+        html.Should().Contain("data:image/png;base64,AAAA").And.Contain("Tel. 2855504").And.Contain("Palmira - Valle del Cauca")
+            .And.Contain("No somos autorretenedores").And.Contain("Forma de pago: Contado").And.Contain("Detalle de valores")
+            .And.Contain("Información tributaria").And.Contain("Total ítems: 1").And.Contain("Fabricante Y NIT 1");
+        HtmlDeTirilla.Cuerpo(t with { Header = t.Header with { LogoDataUri = "javascript:alert(1)" } }).Should().NotContain("javascript:");
+    }
 }

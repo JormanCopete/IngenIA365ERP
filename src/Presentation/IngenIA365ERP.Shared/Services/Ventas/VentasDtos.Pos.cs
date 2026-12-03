@@ -275,24 +275,28 @@ public sealed record CobroRequest(IReadOnlyList<PagoRequest> Payments, decimal E
 
 // ----------------------------------------------------------------------------------------- tirilla --
 
-public sealed record EncabezadoDeTirillaDto(string CompanyName, string Nit, string BranchName, string? Address, string? ResolutionText, string RegimeText);
+public sealed record EncabezadoDeTirillaDto(string CompanyName, string Nit, string BranchName, string? Address, string? ResolutionText, string RegimeText,
+    string? Phone = null, string? Email = null, string? City = null, string? LogoDataUri = null, IReadOnlyList<string>? TaxConditions = null,
+    string? SoftwareFooter = null);
 
 public sealed record DocumentoDeTirillaDto(string ClassLabel, string Prefix, long? Number, DateTime? IssuedAt, string? CashRegisterCode, string? CashierName,
-    string? SalespersonName);
+    string? SalespersonName, string? PaymentForm = null, DateOnly? DueDate = null);
 
-public sealed record TerceroDeTirillaDto(string Name, string IdType, string IdNumber);
+public sealed record TerceroDeTirillaDto(string Name, string IdType, string IdNumber, string? Phone = null, string? Address = null, string? Email = null);
 
 public sealed record LineaDeTirillaDto(string Code, string Description, decimal Quantity, string UnitCode, decimal UnitPrice, decimal Discount, decimal Total, string TaxMark);
 
-public sealed record ImpuestoDeTirillaDto(string Label, decimal Base, decimal Amount);
+public sealed record ImpuestoDeTirillaDto(string Label, decimal Base, decimal Amount, decimal? RatePercent = null);
 
 public sealed record RetencionDeTirillaDto(string Label, decimal Amount);
 
-public sealed record TotalesDeTirillaDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal Total, decimal AmountDue);
+public sealed record TotalesDeTirillaDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal Total, decimal AmountDue,
+    decimal? Taxable = null, decimal? NonTaxable = null);
 
 public sealed record PagoDeTirillaDto(string MeansName, decimal Amount, string? Reference, string? Last4);
 
-public sealed record ElectronicoDeTirillaDto(string UniqueCodeKind, string UniqueCode, string QrContent, string? Legend);
+public sealed record ElectronicoDeTirillaDto(string UniqueCodeKind, string UniqueCode, string QrContent, string? Legend, string? QrImage = null,
+    DateTime? ValidatedAt = null);
 
 /// <summary>El modelo de la tirilla (§20.2) que pinta <c>TirillaDeVenta</c> y se imprime por <c>IImpresionDeDocumentos</c>.</summary>
 public sealed record TirillaDto(
