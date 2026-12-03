@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -102,59 +102,7 @@ public sealed class GetDocumentQueryHandler(IApplicationDbContext db, Accounting
     }
 }
 
-// --------------------------------------------------------------------------------------- lista --
-
-/// <summary>Lista paginada con filtros; con alcance de sucursal sólo se ven comprobantes con alguna línea en las sucursales permitidas (FR-035).</summary>
-public sealed record ListDocumentsQuery(
-    DateOnly? From = null,
-    DateOnly? To = null,
-    string? VoucherType = null,
-    string? Status = null,
-    string? Origin = null,
-    long? Number = null,
-    int Page = 1,
-    int PageSize = 50) : IRequest<Result<PagedList<ComprobanteResumenDto>>>;
-
-public sealed class ListDocumentsQueryValidator : AbstractValidator<ListDocumentsQuery>
-{
-    public ListDocumentsQueryValidator()
-    {
-        RuleFor(x => x.Page).GreaterThanOrEqualTo(1);
-        RuleFor(x => x.PageSize).InclusiveBetween(1, 500);
-        RuleFor(x => x.Status).Must(s => s is null || Enum.TryParse<DocumentStatus>(s, true, out _)).WithMessage("Estado desconocido (Draft, Posted, Reversed).");
-        RuleFor(x => x.Origin).Must(o => string.IsNullOrWhiteSpace(o) || ModuloContable.EsValido(o.ToUpperInvariant())).WithMessage("Módulo desconocido.");
-        RuleFor(x => x).Must(x => x.From is null || x.To is null || x.From <= x.To).WithMessage("«Desde» no puede ser posterior a «hasta».");
-    }
-}
-
-public sealed class ListDocumentsQueryHandler(IApplicationDbContext db, IUserBranchScope scope) : IRequestHandler<ListDocumentsQuery, Result<PagedList<ComprobanteResumenDto>>>
-{
-    public async Task<Result<PagedList<ComprobanteResumenDto>>> Handle(ListDocumentsQuery request, CancellationToken ct)
-    {
-        var q = db.AccountingDocuments.AsNoTracking().Where(d => !d.IsDeleted);
-        if (request.From is { } desde) q = q.Where(d => d.Date >= desde);
-        if (request.To is { } hasta) q = q.Where(d => d.Date <= hasta);
-        if (!string.IsNullOrWhiteSpace(request.VoucherType)) { var tipo = request.VoucherType.Trim().ToUpperInvariant(); q = q.Where(d => d.VoucherType!.Code == tipo); }
-        if (!string.IsNullOrWhiteSpace(request.Status)) { var estado = Enum.Parse<DocumentStatus>(request.Status, true); q = q.Where(d => d.Status == estado); }
-        if (!string.IsNullOrWhiteSpace(request.Origin)) { var origen = request.Origin.Trim().ToUpperInvariant(); q = q.Where(d => d.OriginModule == origen); }
-        if (request.Number is { } numero) q = q.Where(d => d.Number == numero);
-
-        var alcance = await scope.ObtenerAsync(ct);
-        if (alcance.Restringido)
-        {
-            var sucursales = alcance.Sucursales.ToList();
-            q = q.Where(d => d.Lines.Any(l => !l.IsDeleted && sucursales.Contains(l.BranchId)));
-        }
-
-        var total = await q.CountAsync(ct);
-        var items = await q.OrderByDescending(d => d.Date).ThenByDescending(d => d.Number).ThenByDescending(d => d.Id)
-            .Skip((request.Page - 1) * request.PageSize).Take(request.PageSize)
-            .Select(d => new ComprobanteResumenDto(d.PublicId, d.VoucherType!.Code, d.Number, d.Date, d.Description, d.Status.ToString(), d.Kind.ToString(),
-                d.OriginModule, d.TotalDebit, d.TotalCredit, d.RegisteredBy, d.PostedBy, d.PostedAt, d.Lines.Count(l => !l.IsDeleted)))
-            .ToListAsync(ct);
-        return Result.Success(new PagedList<ComprobanteResumenDto>(items, total, request.Page, request.PageSize));
-    }
-}
+// La lista y su exportación viven en ListaDeComprobantes.cs (2026-12-02).
 
 // ------------------------------------------------------------------------------- por origen --
 

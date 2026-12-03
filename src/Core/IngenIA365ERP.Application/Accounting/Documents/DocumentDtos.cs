@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Accounting.Posting;
+﻿using IngenIA365ERP.Application.Accounting.Posting;
 
 namespace IngenIA365ERP.Application.Accounting.Documents;
 
@@ -19,7 +19,11 @@ public sealed record ComprobanteResumenDto(
     string RegisteredBy,
     string? PostedBy,
     DateTime? PostedAt,
-    int Lines);
+    int Lines,
+    string? VoucherTypeName = null,
+    DateTime? RegisteredAt = null,
+    string? ThirdParty = null,
+    string? ReversalReference = null);
 
 public sealed record LineaDeComprobanteDto(
     int LineNumber,

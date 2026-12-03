@@ -32,7 +32,8 @@ public sealed record PreferenciasUsuarioDto(
     string TamanoTextoEstadoDeCuenta = "normal",
     bool DecimalesEstadoDeCuenta = false,
     string ImpresionReciboCaja = "preguntar",
-    string BalanceDePruebaPresentacion = "debito-credito");
+    string BalanceDePruebaPresentacion = "debito-credito",
+    IReadOnlyList<string>? ColumnasComprobantes = null);
 
 /// <summary>Un acceso directo del tablero: la ruta de la opción y, si el usuario los eligió, su nombre, ícono y color.</summary>
 public sealed record AccesoDirectoDto(string Ruta, string? Nombre = null, string? Icono = null, string? Color = null);

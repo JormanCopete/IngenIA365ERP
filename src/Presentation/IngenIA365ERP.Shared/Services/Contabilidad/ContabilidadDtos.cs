@@ -198,7 +198,19 @@ public sealed record FiltroDeComprobantes(
     string? Origin = null,
     long? Number = null,
     int Page = 1,
-    int PageSize = 50);
+    int PageSize = 50,
+    Guid? Person = null,
+    string? Account = null,
+    string? Text = null,
+    string? User = null,
+    decimal? AmountFrom = null,
+    decimal? AmountTo = null,
+    Guid? Branch = null,
+    string? CrossDocument = null,
+    long? NumberTo = null,
+    string? Kind = null,
+    string? SortBy = null,
+    bool SortDescending = false);
 
 public sealed record ComprobanteResumenDto(
     Guid PublicId,
@@ -214,7 +226,11 @@ public sealed record ComprobanteResumenDto(
     string RegisteredBy,
     string? PostedBy,
     DateTime? PostedAt,
-    int Lines);
+    int Lines,
+    string? VoucherTypeName = null,
+    DateTime? RegisteredAt = null,
+    string? ThirdParty = null,
+    string? ReversalReference = null);
 
 public sealed record LineaDeComprobanteDto(
     int LineNumber,
@@ -296,12 +312,33 @@ public sealed record ContabilizadoDto(long Number);
 
 /// <summary>2026-11-16: el modo de F2 («EnElCampo» o «VentanaF2») y la sucursal que la ventana de comprobantes deja puesta; con
 /// <see cref="AllowedBranchPublicIds"/> sólo se ofrecen esas (alcance restringido).</summary>
-public sealed record AjustesDeDigitacionDto(string SearchMode, Guid? ProposedBranchPublicId, string? ProposedBranchName, IReadOnlyList<Guid>? AllowedBranchPublicIds)
+public sealed record AjustesDeDigitacionDto(string SearchMode, Guid? ProposedBranchPublicId, string? ProposedBranchName, IReadOnlyList<Guid>? AllowedBranchPublicIds,
+    IReadOnlyList<PeriodoAbiertoDto>? OpenPeriods = null, DateOnly? Today = null)
 {
+    /// <summary>2026-12-02: si la fecha cae en un período contable abierto (sin la lista, no se sabe: se deja al servidor).</summary>
+    public bool? EnPeriodoAbierto(DateOnly fecha) => OpenPeriods is null ? null : OpenPeriods.Any(p => p.From <= fecha && fecha <= p.To);
+
     public bool BuscaEnVentana => string.Equals(SearchMode, "VentanaF2", StringComparison.OrdinalIgnoreCase);
 
     public static readonly AjustesDeDigitacionDto PorDefecto = new("EnElCampo", null, null, null);
 }
+
+/// <summary>2026-12-02: un período contable abierto, para avisar la fecha antes de guardar.</summary>
+public sealed record PeriodoAbiertoDto(DateOnly From, DateOnly To);
+
+/// <summary>2026-12-02: los saldos contabilizados de la línea a la fecha del comprobante, por naturaleza de la cuenta (negativo = sobregirado).</summary>
+public sealed record SaldosDeLaLineaDto(string AccountCode, string AccountName, string Nature, DateOnly Date, decimal Account,
+    decimal? ThirdParty, decimal? CrossDocument, decimal? CostCenter)
+{
+    public bool EsDebito => Nature == "Debit";
+    public string NaturalezaTexto => EsDebito ? "débito" : "crédito";
+    /// <summary>Lo que mueve un débito y un crédito en el saldo por naturaleza.</summary>
+    public decimal Efecto(decimal debito, decimal credito) => EsDebito ? debito - credito : credito - debito;
+}
+
+public sealed record TerceroConSaldoDto(Guid PersonPublicId, string TaxId, string Name, decimal Balance, DateOnly LastMovement);
+
+public sealed record DocumentoCruceConSaldoDto(string Type, string TypeName, string Number, decimal Balance, DateOnly FirstMovement, DateOnly LastMovement);
 
 public sealed record ReversionRequest(string Reason, DateOnly? Date);
 

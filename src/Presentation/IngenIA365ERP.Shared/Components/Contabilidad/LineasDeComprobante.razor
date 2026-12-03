@@ -14,7 +14,7 @@
    diálogo compartido de personas con la marca «Tercero» premarcada; al guardar queda elegido en la línea.
    2026-11-16 (pedido del dueño, ventana transaccional como Comercial y Recaudo): las teclas las registra la página en teclado.js y
    llama a los métodos públicos de aquí (F2 buscar en el campo, F3 línea nueva, F4 tercero, Ctrl+D duplicar, F6 balancear, Ctrl+Supr quitar la
-   selección). Enter avanza de campo en campo (la grilla ya no apaga el Enter de teclado.js) y, al elegir una cuenta o un tercero, el
+   selección; 2026-12-02: F7 terceros con saldo en la cuenta y F8 documentos cruce del tercero, en ventanas). Enter avanza de campo en campo (la grilla ya no apaga el Enter de teclado.js) y, al elegir una cuenta o un tercero, el
    foco sigue al campo siguiente. La línea activa se marca con una barra y se seleccionan varias como en Excel: clic, Shift+clic (rango),
    Ctrl+clic (suelta), Shift+↑/↓ (extiende). La sucursal arranca con la propuesta; centro y tipo de cruce se ponen solos si hay uno. *@
 <div class="lineas-del-comprobante">
@@ -43,22 +43,28 @@
                 var l = Lineas[i];
                 var c = l.Cuenta;
                 <tr @key="l.Clave" id="@Fila(indice)" class="@ClaseDeFila(indice, l)" @onmousedown="@(e => AlPresionar(e, indice))" @onfocusin="() => AlEnfocar(indice)">
-                    <td class="numero numero-de-linea" title="Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita">@n</td>
-                    <td id="@Celda(indice, "Account")" class="@Clase(n, "Account")" data-ayuda="@AyudaDelComprobante.Texto("Account")" @onfocusin='() => Campo(indice, "Account")'>
+                    <td class="numero numero-de-linea" data-etiqueta="Línea" title="Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita">@n</td>
+                    <td id="@Celda(indice, "Account")" data-etiqueta="Cuenta" class="@Clase(n, "Account")" data-ayuda="@AyudaDelComprobante.Texto("Account")" @onfocusin='() => Campo(indice, "Account")'>
                         <BuscadorDeCuenta @ref="_buscadores[l.Clave]" Modulo="CNT" Compacto="true" Deshabilitado="@SoloLectura" Cuenta="@c" SoloCodigo="@BuscaEnVentana"
                                           Ayuda="@AyudaDelComprobante.Texto("Account")" CuentaChanged="@(v => CuentaElegidaAsync(indice, v))"
                                           OnBuscarEnVentana="@(t => AbrirVentanaAsync(indice, "Account", t))" />
                         @Hint(n, "Account")
                     </td>
-                    <td id="@Celda(indice, "Person")" class="@Clase(n, "Person")" data-ayuda="@AyudaDelComprobante.Texto("Person")" @onfocusin='() => Campo(indice, "Person")'>
+                    <td id="@Celda(indice, "Person")" data-etiqueta="Tercero" class="@Clase(n, "Person")" data-ayuda="@AyudaDelComprobante.Texto("Person")" @onfocusin='() => Campo(indice, "Person")'>
                         @if (SoloLectura)
                         {
                             <span>@(l.Tercero is null ? "" : $"{l.Tercero.IdentificationNumber} {l.Tercero.FullName}")</span>
                         }
                         else if (c is { RequiresThirdParty: true } || l.Tercero is not null)
                         {
-                            <PersonSearchPicker @ref="_terceros[l.Clave]" Compacto="true" Selected="@l.Tercero" SelectedChanged="@(v => TerceroElegidoAsync(indice, v))"
-                                                Ayuda="@AyudaDelComprobante.Texto("Person")" PermitirCrear="@_puedeCrearPersona" OnCrearPersona="@(t => AbrirAltaDeTercero(indice, t))" />
+                            <div class="celda-con-boton">
+                                <PersonSearchPicker @ref="_terceros[l.Clave]" Compacto="true" Selected="@l.Tercero" SelectedChanged="@(v => TerceroElegidoAsync(indice, v))"
+                                                    Ayuda="@AyudaDelComprobante.Texto("Person")" PermitirCrear="@_puedeCrearPersona" OnCrearPersona="@(t => AbrirAltaDeTercero(indice, t))" />
+                                @if (c is { RequiresThirdParty: true })
+                                {
+                                    <button type="button" class="boton-celda" title="Terceros con saldo en la cuenta (F7)" tabindex="-1" @onclick="@(() => AbrirTercerosAsync(indice))">≡</button>
+                                }
+                            </div>
                         }
                         else
                         {
@@ -66,7 +72,7 @@
                         }
                         @Hint(n, "Person")
                     </td>
-                    <td id="@Celda(indice, "CrossDocument")" class="@Clase(n, "CrossDocument")" data-ayuda="@AyudaDelComprobante.Texto("CrossDocument")" @onfocusin='() => Campo(indice, "CrossDocument")'>
+                    <td id="@Celda(indice, "CrossDocument")" data-etiqueta="Doc. cruce" class="@Clase(n, "CrossDocument")" data-ayuda="@AyudaDelComprobante.Texto("CrossDocument")" @onfocusin='() => Campo(indice, "CrossDocument")'>
                         @if (SoloLectura)
                         {
                             <span>@l.TipoCruce @l.NumeroCruce</span>
@@ -79,11 +85,16 @@
                                     @foreach (var t in TiposDeCruce) { <option value="@t.Code">@t.Code · @t.Name</option> }
                                 </select>
                                 <input class="e-input" value="@l.NumeroCruce" placeholder="Número" maxlength="30" disabled="@(c is not { RequiresCrossDocument: true })" @onchange="@(e => CambioAsync(() => l.NumeroCruce = Texto(e)))" />
+                                @if (c is { RequiresCrossDocument: true })
+                                {
+                                    <button type="button" class="boton-celda" title="@(l.Tercero is null ? "Elija primero el tercero" : "Documentos cruce del tercero (F8)")" tabindex="-1"
+                                            disabled="@(l.Tercero is null)" @onclick="@(() => AbrirCrucesAsync(indice))">≡</button>
+                                }
                             </div>
                         }
                         @Hint(n, "CrossDocument")
                     </td>
-                    <td id="@Celda(indice, "CostCenter")" class="@Clase(n, "CostCenter")" data-ayuda="@AyudaDelComprobante.Texto("CostCenter")" @onfocusin='() => Campo(indice, "CostCenter")'>
+                    <td id="@Celda(indice, "CostCenter")" data-etiqueta="Centro" class="@Clase(n, "CostCenter")" data-ayuda="@AyudaDelComprobante.Texto("CostCenter")" @onfocusin='() => Campo(indice, "CostCenter")'>
                         @if (SoloLectura)
                         {
                             <span>@Nombre(Centros, l.CentroPublicId)</span>
@@ -97,7 +108,7 @@
                         }
                         @Hint(n, "CostCenter")
                     </td>
-                    <td id="@Celda(indice, "Branch")" class="@Clase(n, "Branch")" data-ayuda="@AyudaDelComprobante.Texto("Branch")" @onfocusin='() => Campo(indice, "Branch")'>
+                    <td id="@Celda(indice, "Branch")" data-etiqueta="Sucursal" class="@Clase(n, "Branch")" data-ayuda="@AyudaDelComprobante.Texto("Branch")" @onfocusin='() => Campo(indice, "Branch")'>
                         @if (SoloLectura)
                         {
                             <span>@Nombre(Sucursales, l.SucursalPublicId)</span>
@@ -114,22 +125,22 @@
                         }
                         @Hint(n, "Branch")
                     </td>
-                    <td id="@Celda(indice, "Debit")" class="numero @Clase(n, "Debit")" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo(indice, "Amount")'>
+                    <td id="@Celda(indice, "Debit")" data-etiqueta="Débito" class="numero @Clase(n, "Debit")" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo(indice, "Amount")'>
                         @if (SoloLectura) { <span>@(l.Debito > 0 ? l.Debito.ToString("N2") : "")</span> }
                         else { <CampoDeValor Valor="@(l.Debito == 0 ? null : l.Debito)" Decimales="2" DecimalesSoloSiHay="true" Ayuda="@AyudaDelComprobante.Texto("Amount")" ValorChanged="@(v => CambioAsync(() => { l.Debito = v ?? 0m; if (l.Debito > 0) l.Credito = 0; }))" /> }
                         @Hint(n, "Debit")@Hint(n, "Amount")
                     </td>
-                    <td id="@Celda(indice, "Credit")" class="numero @Clase(n, "Credit")" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo(indice, "Amount")'>
+                    <td id="@Celda(indice, "Credit")" data-etiqueta="Crédito" class="numero @Clase(n, "Credit")" data-ayuda="@AyudaDelComprobante.Texto("Amount")" @onfocusin='() => Campo(indice, "Amount")'>
                         @if (SoloLectura) { <span>@(l.Credito > 0 ? l.Credito.ToString("N2") : "")</span> }
                         else { <CampoDeValor Valor="@(l.Credito == 0 ? null : l.Credito)" Decimales="2" DecimalesSoloSiHay="true" Ayuda="@AyudaDelComprobante.Texto("Amount")" ValorChanged="@(v => CambioAsync(() => { l.Credito = v ?? 0m; if (l.Credito > 0) l.Debito = 0; }))" /> }
                         @Hint(n, "Credit")
                     </td>
-                    <td id="@Celda(indice, "TaxBase")" class="numero @Clase(n, "TaxBase")" data-ayuda="@AyudaDelComprobante.Texto("TaxBase")" @onfocusin='() => Campo(indice, "TaxBase")'>
+                    <td id="@Celda(indice, "TaxBase")" data-etiqueta="Base" class="numero @Clase(n, "TaxBase")" data-ayuda="@AyudaDelComprobante.Texto("TaxBase")" @onfocusin='() => Campo(indice, "TaxBase")'>
                         @if (SoloLectura) { <span>@(l.Base is { } b ? b.ToString("N2") : "")</span> }
                         else { <CampoDeValor Valor="@l.Base" Decimales="2" DecimalesSoloSiHay="true" Deshabilitado="@(c is not { RequiresTaxBase: true })" Ayuda="@AyudaDelComprobante.Texto("TaxBase")" ValorChanged="@(v => CambioAsync(() => l.Base = v))" /> }
                         @Hint(n, "TaxBase")
                     </td>
-                    <td id="@Celda(indice, "Detail")" class="@Clase(n, "Detail")" data-ayuda="@AyudaDelComprobante.Texto("Detail")" @onfocusin='() => Campo(indice, "Detail")'>
+                    <td id="@Celda(indice, "Detail")" data-etiqueta="Detalle" class="@Clase(n, "Detail")" data-ayuda="@AyudaDelComprobante.Texto("Detail")" @onfocusin='() => Campo(indice, "Detail")'>
                         @if (SoloLectura) { <span>@l.Detalle</span> }
                         else { <input class="e-input" value="@l.Detalle" maxlength="200" placeholder="Detalle de la línea" @onchange="@(e => CambioAsync(() => l.Detalle = Texto(e)))" data-enter="propio" @onkeydown="@(e => UltimaCeldaAsync(e, indice))" /> }
                         @Hint(n, "Detail")
@@ -138,7 +149,7 @@
                     @if (!SoloLectura)
                     {
                         <td class="linea-acciones">
-                            <button type="button" class="enlace" title="Duplicar (F4)" @onclick="() => DuplicarEnAsync(indice)" tabindex="-1">⧉</button>
+                            <button type="button" class="enlace" title="Duplicar (Ctrl+D)" @onclick="() => DuplicarEnAsync(indice)" tabindex="-1">⧉</button>
                             <button type="button" class="enlace" title="Balancear con esta línea (F6)" @onclick="() => BalancearEnAsync(indice)" tabindex="-1">⚖</button>
                             <button type="button" class="enlace" title="Quitar (Ctrl+Supr)" @onclick="() => QuitarAsync([l.Clave])" tabindex="-1">×</button>
                         </td>
@@ -159,6 +170,10 @@
     <VentanaDeBusquedaContable @bind-Visible="_ventanaVisible" Tipo="@_tipoDeVentana" Titulo="@_tituloDeVentana" TerminoInicial="@_terminoDeVentana" Opciones="@_opcionesDeVentana"
                                PermitirCrear="@_puedeCrearPersona" OnCuenta="@CuentaDeVentanaAsync" OnTercero="@TerceroDeVentanaAsync" OnCrearTercero="@(t => AbrirAltaDeTercero(_lineaDeVentana, t))"
                                OnOpcion="@OpcionDeVentanaAsync" />
+    <VentanaDeTercerosConSaldo @bind-Visible="_ventanaTerceros" Cuenta="@LineaDeVentanaDeSaldos?.Cuenta" Fecha="@Fecha" PermitirCrear="@_puedeCrearPersona"
+                               OnTercero="@(p => TerceroElegidoAsync(_lineaDeSaldos, p))" OnCrearTercero="@(t => AbrirAltaDeTercero(_lineaDeSaldos, t))" />
+    <VentanaDeDocumentosCruce @bind-Visible="_ventanaCruces" Cuenta="@LineaDeVentanaDeSaldos?.Cuenta" Tercero="@LineaDeVentanaDeSaldos?.Tercero" Fecha="@Fecha"
+                              TiposDeCruce="@TiposDeCruce" TipoPropuesto="@LineaDeVentanaDeSaldos?.TipoCruce" OnElegido="@CruceElegidoAsync" />
     <ConfirmDialog @bind-Visible="_confirmarQuitar" Title="Quitar líneas" ConfirmText="Quitar" OnConfirm="@QuitarConfirmadasAsync"
                    Message="@($"Se quitan las {_porQuitar.Count} líneas seleccionadas. ¿Continuar?")" />
 }
@@ -178,6 +193,10 @@
     [Parameter] public bool BuscaEnVentana { get; set; }
     /// <summary>2026-11-16: la sucursal que lleva la primera línea (la de la oficina de quien digita o la principal).</summary>
     [Parameter] public Guid? SucursalPropuesta { get; set; }
+    /// <summary>2026-12-02: la fecha del comprobante, para los saldos de las ventanas F7 y F8.</summary>
+    [Parameter] public DateTime Fecha { get; set; } = DateTime.Today;
+    /// <summary>2026-12-02: la línea activa cambió (para el panel de saldos). Se avisa después de pintar.</summary>
+    [Parameter] public EventCallback OnLineaActiva { get; set; }
 
     public sealed record ItemDeCatalogo(Guid PublicId, string Name);
 
@@ -197,6 +216,12 @@
 
     /// <summary>Hay una línea activa sobre la que actúan F4 y F6.</summary>
     public bool HayActiva => _activa >= 0 && _activa < Lineas.Count;
+
+    /// <summary>2026-12-02: la línea activa y su número (1..n), para el panel de saldos.</summary>
+    public LineaDeComprobanteModelo? Activa => HayActiva ? Lineas[_activa] : null;
+    public int NumeroActivo => HayActiva ? _activa + 1 : 0;
+
+    private Guid? _activaAvisada;
 
     private string Fila(int i) => $"{_prefijo}-fila-{i}";
     private string Celda(int i, string campo) => $"{_prefijo}-{i}-{campo}";
@@ -224,6 +249,11 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (Activa?.Clave != _activaAvisada)
+        {
+            _activaAvisada = Activa?.Clave;
+            await OnLineaActiva.InvokeAsync();
+        }
         try
         {
             if (_enfocar is { } i && i < Lineas.Count && _buscadores.TryGetValue(Lineas[i].Clave, out var b))
@@ -554,6 +584,70 @@
             case "Branch": l.SucursalPublicId = System.Guid.TryParse(valor, out var s) ? s : null; break;
         }
         _avanzarDesde = $"#{Celda(_lineaDeVentana, _campoDeVentana)} select";
+        await OnCambio.InvokeAsync();
+    }
+
+    // ------------------------------------------------------------------------ F7 y F8: ventanas con saldo --
+
+    private bool _ventanaTerceros, _ventanaCruces;
+    private int _lineaDeSaldos;
+    private LineaDeComprobanteModelo? LineaDeVentanaDeSaldos => _lineaDeSaldos < Lineas.Count ? Lineas[_lineaDeSaldos] : null;
+
+    /// <summary>F7: los terceros con saldo en la cuenta de la línea activa.</summary>
+    public async Task TercerosConSaldoAsync()
+    {
+        if (SoloLectura) return;
+        if (!HayActiva) { await EnfocarPrimeraAsync(); return; }
+        await AbrirTercerosAsync(_activa);
+    }
+
+    /// <summary>F8: los documentos cruce del tercero de la línea activa en su cuenta.</summary>
+    public async Task DocumentosCruceAsync()
+    {
+        if (SoloLectura) return;
+        if (!HayActiva) { await EnfocarPrimeraAsync(); return; }
+        await AbrirCrucesAsync(_activa);
+    }
+
+    private async Task AbrirTercerosAsync(int i)
+    {
+        var l = Lineas[i];
+        if (l.Cuenta is null) { await Notification.WarningAsync("Elija primero la cuenta de la línea."); return; }
+        if (!l.Cuenta.RequiresThirdParty) { await Notification.WarningAsync("La cuenta de esta línea no exige tercero."); return; }
+        Marcar(i);
+        _lineaDeSaldos = i;
+        _ventanaTerceros = true;
+        StateHasChanged();
+    }
+
+    private async Task AbrirCrucesAsync(int i)
+    {
+        var l = Lineas[i];
+        if (l.Cuenta is not { RequiresCrossDocument: true }) { await Notification.WarningAsync("La cuenta de esta línea no exige documento cruce."); return; }
+        if (l.Tercero is null)
+        {
+            await Notification.WarningAsync("Elija primero el tercero: los documentos cruce son suyos.");
+            if (l.Cuenta.RequiresThirdParty) await AbrirTercerosAsync(i);
+            return;
+        }
+        Marcar(i);
+        _lineaDeSaldos = i;
+        _ventanaCruces = true;
+        StateHasChanged();
+    }
+
+    private async Task CruceElegidoAsync(VentanaDeDocumentosCruce.Eleccion e)
+    {
+        if (_lineaDeSaldos >= Lineas.Count) return;
+        var l = Lineas[_lineaDeSaldos];
+        l.TipoCruce = e.Tipo;
+        l.NumeroCruce = e.Numero;
+        if (e.Valor is { } valor)
+        {
+            if (e.AlDebito) { l.Debito = valor; l.Credito = 0; }
+            else { l.Credito = valor; l.Debito = 0; }
+        }
+        _enfocarCelda = Celda(_lineaDeSaldos, e.Valor is null ? "Debit" : "Detail");
         await OnCambio.InvokeAsync();
     }
 

@@ -93,4 +93,19 @@ public class TablaDeComandosTests
 
         tabla.Comandos.Select(c => c.Rotulo).Should().Equal("F2", "3*", "Esc");
     }
+
+    [Fact]
+    public async Task Un_comando_fuera_de_la_barra_sigue_respondiendo_a_su_tecla()
+    {
+        var veces = 0;
+        var tabla = new TablaDeComandos(
+        [
+            new ComandoDeTeclado("F7", "terceros", () => Task.CompletedTask),
+            new ComandoDeTeclado("F9", "guardar", () => { veces++; return Task.CompletedTask; }, EnBarra: false),
+        ]);
+
+        tabla.Comandos.Where(c => c.EnBarra).Select(c => c.Tecla).Should().Equal("F7");
+        (await tabla.EjecutarAsync("F9")).Estado.Should().Be(EstadoDeComando.Ejecutado);
+        veces.Should().Be(1);
+    }
 }
