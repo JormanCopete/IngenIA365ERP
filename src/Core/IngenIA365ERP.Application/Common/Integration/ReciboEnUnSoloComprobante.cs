@@ -7,7 +7,8 @@ namespace IngenIA365ERP.Application.Common.Integration;
 /// 2026-11-26 (pedido del dueño): <b>un recibo de caja, un comprobante</b>. Con <see cref="Clave"/> encendido (parámetro del sistema, de fábrica
 /// «false»), lo que Recaudo contabiliza del recibo de caja (el RR: caja contra el puente) y lo que Cartera contabiliza de cada obligación que el recibo
 /// abona (créditos, aportes, ahorro: puente contra la obligación) salen en <b>un solo comprobante</b>, al instante, para que la contadora revise un
-/// recibo en un solo lugar. El puente queda a la vista: entra y sale en el mismo comprobante.
+/// recibo en un solo lugar. El puente queda a la vista: entra y sale en el mismo comprobante. 2026-12-02 (pedido del dueño): también su anulación, con los
+/// reversos de lo que el recibo abonó, en el comprobante de la anulación (<c>AnulacionConSuCaja</c>).
 ///
 /// <para>
 /// Vive en <c>Common</c> porque lo leen dos módulos que no se conocen: Recaudo, que con él encendido pasa el recibo de caja en línea aunque su

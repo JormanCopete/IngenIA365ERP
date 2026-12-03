@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Accounting.Receipts.Contabilizacion;
 using IngenIA365ERP.Application.Common.Integration;
+using IngenIA365ERP.Application.Common.Integration.Contracts.Inventory;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Tests.Accounting.Common;
@@ -189,6 +190,87 @@ public class ReciboEnUnSoloComprobanteTests
         (await e.D.Db.AccountingDocuments.CountAsync()).Should().Be(0);
         (await e.D.Db.ReceiptsPostings.CountAsync()).Should().Be(0);
         (await e.D.Db.LendingPostings.CountAsync()).Should().Be(0);
+    }
+
+    // ---------------------------------------------------------------------------- 2026-12-02: la anulación del recibo en un solo comprobante --
+
+    /// <summary>Un reverso de pago (el caso 07) que reversa <paramref name="pago"/>, con su fecha.</summary>
+    private static IReadOnlyList<MensajeEntrante> Reverso(Guid pago, DateOnly fecha) =>
+        EscenarioContableDeCartera.Copia(EscenarioContableDeCartera.UnidadDe("07-reverso-de-pago-que-restituye-en-C"), fecha: fecha)
+            .Select(m => m with { Envelope = m.Envelope with { Related = (m.Envelope.Related ?? new DocumentRefV1()) with { PublicId = pago } } }).ToList();
+
+    /// <summary>El <c>ReciboAnulado</c> de la caja: el espejo de la caja contra el puente.</summary>
+    private static IReadOnlyList<MensajeEntrante> Anulacion(Guid recibo, DateOnly fecha)
+    {
+        var contenido = new ReciboAnuladoV1
+        {
+            VoidingPublicId = Guid.NewGuid(), Number = "000003", ReceiptPublicId = recibo, ReceiptNumber = "000038", VoidedOn = fecha, Reason = "Error en conceptos",
+            Lines =
+            [
+                new FactLineV1 { Role = RolesDeRecaudo.PuenteDelModulo, Side = RolesDeRecaudo.Debito, Amount = 100m,
+                    Dimensions = new ReceiptsFactDimensionsV1 { BranchCode = "01", TargetModule = "CAR", TargetNature = "Loan" } },
+                new FactLineV1 { Role = RolesDeRecaudo.Caja, Side = RolesDeRecaudo.Credito, Amount = 100m, Dimensions = new ReceiptsFactDimensionsV1 { BranchCode = "01" } },
+            ],
+        };
+        return [MatricesDePrueba.Mensaje(ModulosDeOrigen.Recaudo, contenido, ReciboAnuladoV1.Type, fecha: fecha, numero: "000003")];
+    }
+
+    [Fact]
+    public void La_anulacion_se_junta_con_los_reversos_de_lo_que_abono_el_recibo_y_lo_demas_va_como_siempre()
+    {
+        var hoy = new DateOnly(2026, 12, 2);
+        var (recibo, otroRecibo, pagoA, pagoB, pagoDeOtro, pagoSuelto) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        var anulacion = Anulacion(recibo, hoy);
+        var anulacionSinComprobante = Anulacion(otroRecibo, hoy);
+        var deRecaudo = new[] { anulacionSinComprobante, anulacion }.Select(u => (Unidad(u), u)).ToList();
+        var a = Reverso(pagoA, hoy);
+        var deOtroComprobante = Reverso(pagoDeOtro, hoy);
+        var b = Reverso(pagoB, hoy);
+        var deOtraFecha = Reverso(pagoSuelto, hoy.AddDays(1));
+        var causacion = EscenarioContableDeCartera.UnidadDe("03-causacion-del-dia");
+        var deCartera = new[] { a, deOtroComprobante, causacion, b, deOtraFecha }.Select(u => (Unidad(u), u)).ToList();
+        var delRecibo = new Dictionary<Guid, long> { [recibo] = 38 };
+        var delOriginal = new Dictionary<Guid, long> { [pagoA] = 38, [pagoB] = 38, [pagoDeOtro] = 40, [pagoSuelto] = 38 };
+
+        var trabajos = AnulacionConSuCaja.Planear(deRecaudo, deCartera, delRecibo, delOriginal);
+
+        var t = trabajos.Should().ContainSingle().Subject;
+        t.ClaveDeGrupo.Should().StartWith(AnulacionConSuCaja.PrefijoDeGrupo).And.Be($"{AnulacionConSuCaja.PrefijoDeGrupo}38|2026-12-02");
+        ReciboEnUnSoloComprobante.EsClaveDeGrupo(t.ClaveDeGrupo).Should().BeTrue("la consume el handler del recibo de caja");
+        t.Unidades.Should().Equal(deRecaudo[1].Item1, deCartera[0].Item1, deCartera[3].Item1);
+        AnulacionConSuCaja.Anulacion(a).Should().BeNull("un reverso de Cartera no es la anulación del recibo");
+        AnulacionConSuCaja.Reverso(causacion).Should().BeNull("la causación no reversa nada");
+    }
+
+    [Fact]
+    public async Task El_comprobante_de_la_anulacion_lleva_su_tipo_y_su_origen_y_los_reversos_detras()
+    {
+        var e = new EscenarioContableDeCartera();
+        var reverso = EscenarioContableDeCartera.UnidadDe("07-reverso-de-pago-que-restituye-en-C");
+        var fecha = reverso[0].Envelope.Origin.OperationDate;
+        var deCartera = ConstructorDeLineasDeCartera.Construir(reverso.Select(HechoDeCartera.De).ToList(), await e.CatalogosAsync(reverso));
+        deCartera.EsValida.Should().BeTrue(string.Join(" ", deCartera.Fallos.Select(f => f.Error.Message)));
+
+        var cuentaCaja = MatricesDePrueba.Cuenta("11050501");
+        var puente = MatricesDePrueba.Cuenta("16603505");
+        var matriz = MatricesDePrueba.Matriz(MatricesDeRecaudoYTesoreria.Recaudo,
+            [MatricesDePrueba.Regla<ReceiptsPostingRule>(RolesDeRecaudo.Caja, cuentaCaja, desde: fecha.AddMonths(-1)),
+             MatricesDePrueba.Regla<ReceiptsPostingRule>(RolesDeRecaudo.PuenteDelModulo, puente, desde: fecha.AddMonths(-1), dimensiones: r => r.TargetModule = "CAR")],
+            [cuentaCaja, puente]);
+        var mensaje = Anulacion(Guid.NewGuid(), fecha)[0];
+        var catalogos = new CatalogosDeModulo(matriz, new Dictionary<string, (string, string?)> { [ReciboAnuladoV1.Type] = ("AR", null) }, new Dictionary<Guid, int>(),
+            new Dictionary<Guid, int> { [mensaje.Envelope.BranchPublicId] = 1 });
+        var caja = ConstructorDeComprobanteDeModulo.Construir(MatricesDeRecaudoYTesoreria.Recaudo, [HechoContableDeModulo.De(mensaje)], catalogos);
+        caja.EsValida.Should().BeTrue(string.Join(" ", caja.Fallos.Select(f => f.Error.Message)));
+
+        var unido = PostCashReceiptVoucherCommandHandler.Unido(caja, [deCartera], (ReciboAnuladoV1)mensaje.Payload);
+
+        unido.VoucherTypeCode.Should().Be("AR");
+        unido.Origin.Should().Be(caja.Request!.Origin);
+        unido.Description.Should().StartWith("Anulación 000003 del recibo 000038 · ").And.Contain("1 crédito");
+        unido.Lines.Should().HaveCount(caja.Request.Lines.Count + deCartera.Request!.Lines.Count);
+        unido.Lines.Take(caja.Request.Lines.Count).Should().OnlyContain(l => l.Module == ModuloContable.Recaudo);
+        unido.Lines.Skip(caja.Request.Lines.Count).Should().OnlyContain(l => l.Module == ModuloContable.Cartera);
     }
 
     [Fact]

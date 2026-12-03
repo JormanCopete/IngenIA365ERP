@@ -127,7 +127,7 @@ viene apagado**, y entonces el arqueo es sencillo:
   `Caja.BaseModo = FondoFijo`, hasta el 2026-11-25 la sesión heredaba en silencio la base de la sesión anterior de la caja: se abría con 30.000
   y el arqueo esperaba 100.000. Con el estricto encendido se sigue heredando el fondo de la caja (sin contar las sesiones de la caja única, que
   abren en cero) y lo digitado distinto sólo se avisa.
-- No hay arqueo ciego, aunque `Caja.ArqueoCiego` esté encendido.
+- No hay arqueo ciego, aunque `Caja.ArqueoCiego` esté encendido, salvo que se encienda `Caja.CierreCiego` (ver abajo).
 - El motivo se pide sólo si la diferencia pasa la tolerancia del medio.
 - La diferencia queda resuelta al cerrar, sin que otra persona la apruebe. El faltante va **al gasto**, salvo que `Caja.FaltanteDelArqueoSencillo`
   diga «Cajero» (ver abajo). En Recaudo, la línea queda aprobada por quien cerró con el motivo «arqueo sencillo».
@@ -140,6 +140,22 @@ viene apagado**, y entonces el arqueo es sencillo:
 `Caja.CajeroCierraSuSesionOlvidada` y `Caja.CajeroApruebaSuDiferencia`.
 
 El parámetro **no se sella al abrir**: se lee al momento de cada operación, así que cambiarlo rige también para las cajas que ya están abiertas.
+
+### Cierre ciego con el arqueo sencillo (2026-12-02)
+
+Pedido del dueño para COOFLOPAL: que el cajero cuente sin ver lo que el sistema espera, sin traer los demás controles del arqueo estricto (testigo,
+segundo custodio, fondo fijo, aprobación de la diferencia).
+
+- **`Caja.CierreCiego`** (`RCD`, apagado de fábrica, lo leen las dos cajas al operar): con el arqueo sencillo, «Mi caja» y el arqueo no muestran lo
+  esperado por medio ni el total hasta que el cajero registra el conteo. Al registrarlo ve lo esperado y la diferencia, y el conteo queda marcado
+  como ciego.
+- Lo demás del arqueo sencillo sigue igual: si la diferencia pasa la tolerancia del medio y no escribió el motivo, el sistema lo pide antes de cerrar;
+  el faltante va según `Caja.FaltanteDelArqueoSencillo` y nadie más aprueba.
+- En el punto de venta, quien tiene `Inventory.CashSessions.ViewAll` (el supervisor) sigue viendo lo esperado de las cajas ajenas; la suya es ciega
+  aunque tenga ese permiso (también con el arqueo ciego del estricto), porque en COOFLOPAL los cajeros son administradores.
+- Con `Caja.ArqueoEstricto` encendido no cuenta: manda `Caja.ArqueoCiego`, sellado en la sesión al abrir.
+- Se lee al momento de cada operación, como `Caja.ArqueoEstricto`: encenderlo rige también para las cajas que ya están abiertas.
+- Lo decide un solo sitio, `CierreCiego.RigeAsync` (`Receipts/Common/PoliticaDeArqueo.cs`), que usan Recaudo, la caja única y el punto de venta.
 
 ### Faltante y sobrante a cargo del cajero (2026-11-28)
 
