@@ -94,6 +94,13 @@ public sealed record TotalesDelEstadoDeCuentaDto(decimal SaldoDeCreditos, decima
     /// <summary>2026-11-16 (pedido del dueño; feature 024, fase 2): la administración del resumen, aparte del seguro y de los otros. (nuevo)</summary>
     public decimal? ConceptoAdministracion { get; init; }
 
+    /// <summary>2026-12-03 (pedido del dueño): <see cref="ValorVencido"/> es lo vencido de los créditos como deudor más lo vencido de las cuentas de
+    /// aportes; éstos son los dos sumandos. (nuevo)</summary>
+    public decimal VencidoEnCreditos { get; init; }
+
+    /// <inheritdoc cref="VencidoEnCreditos"/>
+    public decimal VencidoEnAportes { get; init; }
+
     /// <summary>La suma de los seis conceptos (antes de descontar el anticipo: eso es <see cref="ParaCancelar"/>).</summary>
     public decimal TotalDeConceptos => (ConceptoCapital ?? 0m) + (ConceptoInteresCorriente ?? 0m) + (ConceptoInteresDeMora ?? 0m) + (ConceptoSeguro ?? 0m)
         + (ConceptoAdministracion ?? 0m) + (ConceptoOtros ?? 0m);
@@ -216,7 +223,7 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
                     TipoDeCuota: null, PrimerVencimiento: q?.PrimerVencimiento, ProximoVencimiento: q?.ProximoVencimiento,
                     ValorProximaCuota: q?.ValorProximaCuota, UltimoVencimiento: null, CuotasPagadas: q?.CuotasPagadas,
                     CuotasPendientes: q?.CuotasPendientes, CuotasVencidas: q?.CuotasVencidas, CuotasAnticipadas: null, CuotasExtras: null,
-                    DiasDeMora: null, ValorVencido: q?.ValorVencido, InteresCorriente: null, InteresDeMora: null, Seguro: null, Anticipo: null,
+                    DiasDeMora: q is null ? null : q.DiasVencido, ValorVencido: q?.ValorVencido, InteresCorriente: null, InteresDeMora: null, Seguro: null, Anticipo: null,
                     Disponible: c.Available, Calificacion: null));
             }
         }
@@ -227,11 +234,15 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
         }
 
         var deudor = productos.Where(p => p.Clase == "Credito" && p.Rol == "Deudor").ToList();
+        // 2026-12-03 (pedido del dueño): lo vencido de las cuentas de aportes entra al vencido y a la mora máxima del estado de cuenta, como un crédito.
+        var aportes = productos.Where(p => p.Clase == "Cuenta" && p.Naturaleza == NaturalezaAportes).ToList();
+        var vencidoEnCreditos = deudor.Sum(p => p.ValorVencido ?? 0m);
+        var vencidoEnAportes = aportes.Sum(p => p.ValorVencido ?? 0m);
         var (cupoAsignado, cupoDisponible) = await CupoAsync(request.PersonPublicId, fecha, avisos, ct);
         var conConceptos = deudor.Count > 0;
         var totales = new TotalesDelEstadoDeCuentaDto(
-            deudor.Sum(p => p.Saldo), deudor.Sum(p => p.ParaCancelar ?? 0m), deudor.Sum(p => p.ValorVencido ?? 0m),
-            deudor.Select(p => p.DiasDeMora ?? 0).DefaultIfEmpty(0).Max(),
+            deudor.Sum(p => p.Saldo), deudor.Sum(p => p.ParaCancelar ?? 0m), vencidoEnCreditos + vencidoEnAportes,
+            deudor.Concat(aportes).Select(p => p.DiasDeMora ?? 0).DefaultIfEmpty(0).Max(),
             productos.Where(p => p.Clase == "Cuenta" && p.Naturaleza == NaturalezaAportes).Sum(p => p.Saldo),
             productos.Where(p => p.Clase == "Cuenta" && p.Naturaleza != NaturalezaAportes).Sum(p => p.Saldo),
             cupoAsignado, cupoDisponible,
@@ -243,6 +254,8 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
         {
             // 2026-11-16 (feature 024, fase 2): la administración, aparte del seguro y de los otros.
             ConceptoAdministracion = conConceptos ? deudor.Sum(p => p.Administracion ?? 0m) : null,
+            VencidoEnCreditos = vencidoEnCreditos,
+            VencidoEnAportes = vencidoEnAportes,
         };
 
         var membrete = await LecturasDelEstadoDeCuenta.MembreteAsync(db, store, cifrado, ct);
@@ -330,7 +343,7 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
     /// <summary>
     /// 2026-12-01 (pedido del dueño): la cuota de cada cuenta de aportes que rige a <paramref name="fecha"/> (<see cref="CondicionesDeCuotaDeAportes"/>,
     /// el mismo sitio que lee el generador) con sus cuotas generadas y lo pagado de cada una. Las cuentas de captación no aparecen. Los aportes no causan
-    /// mora: los días de mora quedan vacíos y sólo se cuenta lo vencido.
+    /// interés de mora; 2026-12-03 (pedido del dueño): sus «días de mora» son los días desde la cuota más antigua sin pagar.
     /// </summary>
     private async Task<IReadOnlyDictionary<int, ResumenDeCuotasDeAportes>> CuotasDeAportesAsync(IEnumerable<Domain.Entities.Lending.Deposits.Accounts.MemberAccount> cuentas,
         DateOnly fecha, CancellationToken ct)
@@ -491,7 +504,7 @@ public static class TablaDelEstadoDeCuenta
         var t = e.Totales;
         var notas = new List<string>
         {
-            string.Create(Cultura, $"Créditos como deudor: saldo de capital {t.SaldoDeCreditos:N0}; total para cancelar {t.ParaCancelar:N0}; vencido {t.ValorVencido:N0}; mora máxima {t.DiasDeMoraMaximos} días."),
+            string.Create(Cultura, $"Créditos como deudor: saldo de capital {t.SaldoDeCreditos:N0}; total para cancelar {t.ParaCancelar:N0}; vencido {t.ValorVencido:N0}{(t.VencidoEnAportes > 0m ? $" (créditos {t.VencidoEnCreditos:N0} y aportes {t.VencidoEnAportes:N0})" : "")}; mora máxima {t.DiasDeMoraMaximos} días."),
             string.Create(Cultura, $"Aportes: {t.SaldoEnAportes:N0}. Ahorros: {t.SaldoEnAhorros:N0}."),
         };
         notas.AddRange(NotasDelResumen(t));
@@ -516,6 +529,9 @@ public static class TablaDelEstadoDeCuenta
             notas.Add(string.Create(Cultura,
                 $"Resumen de conceptos como deudor: capital {t.ConceptoCapital:N0}; interés corriente {t.ConceptoInteresCorriente:N0}; interés de mora {t.ConceptoInteresDeMora:N0}; seguro {t.ConceptoSeguro:N0}; {administracion}otros {t.ConceptoOtros:N0}; total {t.TotalDeConceptos:N0}."));
         }
+        // 2026-12-03 (pedido del dueño): lo vencido de los aportes, aparte de los conceptos de los créditos (va también en el vencido total).
+        if (t.VencidoEnAportes > 0m)
+            notas.Add(string.Create(Cultura, $"Aportes vencidos: {t.VencidoEnAportes:N0}."));
         if (t.CupoAsignado is { } asignado)
             notas.Add(string.Create(Cultura, $"Cupo de crédito: asignado {asignado:N0}; disponible {(t.CupoDisponible ?? 0m):N0}."));
         return notas;

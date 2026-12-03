@@ -80,8 +80,16 @@ public sealed class ContabilidadParaRecaudo(
     /// dimensiones que la regla no fije cuentan: una regla de una sola oficina no casa sin la oficina, así que la que se informa es la general del concepto. Un empate o
     /// la falta de regla dejan el concepto fuera. Informativa: no se guarda en Recaudo. (nuevo)
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, CuentaDeConceptoVarioDto>> CuentasDeConceptosVariosAsync(IReadOnlyCollection<string> codigos, DateOnly fecha,
-        CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, CuentaDeConceptoVarioDto>> CuentasDeConceptosVariosAsync(IReadOnlyCollection<string> codigos, DateOnly fecha,
+        CancellationToken ct) => CuentasPorRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario, codigos, fecha, ct);
+
+    /// <summary>Feature 032 (2026-12-03): la cuenta del descuento de las opciones del concepto vario a la fecha; nula sin regla. (nuevo)</summary>
+    public async Task<CuentaDeConceptoVarioDto?> CuentaDelDescuentoDeConceptoAsync(string codigoDelConcepto, DateOnly fecha, CancellationToken ct) =>
+        (await CuentasPorRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.DescuentoDeConceptoVario, [codigoDelConcepto], fecha, ct))
+            .GetValueOrDefault(codigoDelConcepto);
+
+    private async Task<IReadOnlyDictionary<string, CuentaDeConceptoVarioDto>> CuentasPorRolAsync(string rolDelConcepto, IReadOnlyCollection<string> codigos,
+        DateOnly fecha, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(codigos);
         var salida = new Dictionary<string, CuentaDeConceptoVarioDto>(StringComparer.OrdinalIgnoreCase);
@@ -90,7 +98,7 @@ public sealed class ContabilidadParaRecaudo(
         const string recibo = Common.Integration.Contracts.Receipts.ReciboEmitidoV1.Type;
         foreach (var codigo in codigos.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            var linea = new LineaDeHecho(Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario, false, 0m, null, null,
+            var linea = new LineaDeHecho(rolDelConcepto, false, 0m, null, null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { [MatricesDeRecaudoYTesoreria.Concepto] = codigo }, null);
             var resuelta = matriz.Resolver(recibo, linea, fecha);
             if (resuelta.IsFailure) continue;
@@ -128,13 +136,21 @@ public sealed class ContabilidadParaRecaudo(
     /// propia empezó ese mismo día o después y nada se contabilizó con ella, se corrige en su sitio (un error del mismo día no deja una versión de un día); si no,
     /// versión nueva por <see cref="CreateModulePostingRuleCommand"/>, que cierra la anterior la víspera y rechaza lo retroactivo. (nuevo)
     /// </summary>
-    public async Task<Result> FijarCuentaDeConceptoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct)
+    public Task<Result> FijarCuentaDeConceptoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
+        FijarCuentaDeRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario, "Cuenta del concepto vario", codigoDelConcepto, cuentaPublicId,
+            desde, ct);
+
+    /// <summary>Feature 032 (2026-12-03): la regla propia del descuento de las opciones del concepto, como la cuenta del concepto. (nuevo)</summary>
+    public Task<Result> FijarCuentaDelDescuentoDeConceptoAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
+        FijarCuentaDeRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.DescuentoDeConceptoVario, "Cuenta del descuento del concepto vario",
+            codigoDelConcepto, cuentaPublicId, desde, ct);
+
+    private async Task<Result> FijarCuentaDeRolAsync(string rol, string rotulo, string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct)
     {
         if (db is null) return Result.Failure(SinContabilidadParaConceptos.Error);
         var elegible = await CuentaParaConceptoAsync(codigoDelConcepto, cuentaPublicId, ct);
         if (elegible.IsFailure) return Result.Failure(elegible.Error);
         var codigo = codigoDelConcepto.Trim();
-        const string rol = Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario;
         const string cualquiera = Domain.Entities.Accounting.Integration.ReglaContableDeModulo.Cualquiera;
         var propias = await db.ReceiptsPostingRules
             .Where(r => r.Role == rol && r.FactType == cualquiera && r.MiscConceptCode == codigo
@@ -157,8 +173,8 @@ public sealed class ContabilidadParaRecaudo(
             }
         }
         var creada = await sender.Send(new CreateModulePostingRuleCommand(Posting.ModuloContable.Recaudo, null, rol,
-            new DimensionesDeReglaDeModuloDto(MiscConceptCode: codigo), cuentaPublicId, null, desde, $"Cuenta del concepto vario {codigo}",
-            $"Cuenta del concepto vario {codigo}, desde su configuración en Recaudo."), ct);
+            new DimensionesDeReglaDeModuloDto(MiscConceptCode: codigo), cuentaPublicId, null, desde, $"{rotulo} {codigo}",
+            $"{rotulo} {codigo}, desde su configuración en Recaudo."), ct);
         return creada.IsSuccess ? Result.Success() : Result.Failure(creada.Error);
     }
 }

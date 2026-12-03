@@ -97,6 +97,22 @@ public sealed class ConfiguracionDeRecaudoClient(HttpClient http, CentralAuthCli
     public Task<ResultadoDeInventario<ConceptoVarioDto>> InactivarConceptoAsync(Guid id, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<ConceptoVarioDto>(HttpMethod.Post, $"{Base}/misc-concepts/{id}/inactivate", null, clave, ct);
 
+    // Feature 032: opciones de descuento del concepto y la cuenta del fondo.
+    public Task<ResultadoDeInventario<DescuentosDelConceptoDto>> DescuentosDelConceptoAsync(Guid id, CancellationToken ct = default) =>
+        Get<DescuentosDelConceptoDto>($"{Base}/misc-concepts/{id}/discount-options", ct);
+
+    public Task<ResultadoDeInventario<DescuentosDelConceptoDto>> CrearOpcionDeDescuentoAsync(Guid id, CrearOpcionDeDescuentoRequest r, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<DescuentosDelConceptoDto>(HttpMethod.Post, $"{Base}/misc-concepts/{id}/discount-options", r, clave, ct);
+
+    public Task<ResultadoDeInventario<DescuentosDelConceptoDto>> EditarOpcionDeDescuentoAsync(Guid opcion, EditarOpcionDeDescuentoRequest r, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<DescuentosDelConceptoDto>(HttpMethod.Put, $"{Base}/misc-concepts/discount-options/{opcion}", r, clave, ct);
+
+    public Task<ResultadoDeInventario<DescuentosDelConceptoDto>> FijarCuentaDelDescuentoAsync(Guid id, Guid cuenta, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<DescuentosDelConceptoDto>(HttpMethod.Put, $"{Base}/misc-concepts/{id}/discount-account", new CuentaDelDescuentoRequest(cuenta), clave, ct);
+
     // ------------------------------------------------------------------------------------------- talonarios y suplencias --
 
     public Task<ResultadoDeInventario<IReadOnlyList<TalonarioDto>>> TalonariosAsync(Guid? punto = null, CancellationToken ct = default) =>
