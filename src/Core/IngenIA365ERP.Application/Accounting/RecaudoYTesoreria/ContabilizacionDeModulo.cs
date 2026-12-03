@@ -1,4 +1,4 @@
-﻿using System.Globalization;
+using System.Globalization;
 using System.Text.Json;
 using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Integration;
