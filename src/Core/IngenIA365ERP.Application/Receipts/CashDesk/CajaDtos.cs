@@ -13,7 +13,8 @@ public sealed record ConceptoVarioPagableDto(Guid MiscConceptPublicId, string Co
     bool RequiresInvoice, decimal? MaxAmount, MiscConceptThirdPartyMode ThirdPartyMode = MiscConceptThirdPartyMode.Payer, Guid? DefaultThirdPartyPublicId = null,
     string? DefaultThirdPartyName = null, decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false,
     MiscConceptCrossDocumentMode CrossDocumentMode = MiscConceptCrossDocumentMode.None,
-    IReadOnlyList<Setup.TerceroPermitidoDto>? AllowedThirdParties = null);
+    IReadOnlyList<Setup.TerceroPermitidoDto>? AllowedThirdParties = null,
+    IReadOnlyList<Receipts.Common.OpcionDeDescuentoDeConceptoDto>? DiscountOptions = null);
 
 /// <summary>
 /// Lo que una persona puede pagar: sus obligaciones, sus cuentas, lo exigible de aportes y ahorros, y los conceptos varios (FR-037). 2026-11-16 (pedido del dueño):
@@ -62,7 +63,8 @@ public sealed record ItemPedidoDto(
     ApplicationTarget? PendingTarget = null,
     Guid? LoadObligationPublicId = null,
     string? ProductReference = null,
-    bool ApplyAdvanceDiscount = false);
+    bool ApplyAdvanceDiscount = false,
+    string? DiscountOptionCode = null);
 
 /// <summary>Una alternativa del abono extraordinario (reducir plazo o cuota) con su nuevo plan.</summary>
 public sealed record AlternativaDeAbonoDto(EleccionDeAbono? Choice, decimal AppliedAmount, PlanResumidoDto? NewPlan);
@@ -114,8 +116,20 @@ public sealed record ItemDeCajaDto(
     /// </summary>
     public bool IsRounding { get; init; }
 
-    /// <summary>2026-11-26: lo que el asociado paga por el ítem en medios: el valor menos el descuento. (nuevo)</summary>
-    public decimal AmountToPay => Amount - AdvanceDiscount;
+    /// <summary>
+    /// Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción del concepto vario (<see cref="ConceptDiscountOptionCode"/>) que asume el fondo: la
+    /// persona paga <see cref="Amount"/> menos esto y el concepto recibe <see cref="Amount"/> completo. Cero sin descuento. (nuevo)
+    /// </summary>
+    public decimal ConceptDiscount { get; init; }
+
+    /// <summary>Feature 032: el código de la opción de descuento del concepto; nulo sin descuento. (nuevo)</summary>
+    public string? ConceptDiscountOptionCode { get; init; }
+
+    /// <summary>Feature 032: el porcentaje de la opción (fracción), nulo si es un valor fijo. (nuevo)</summary>
+    public decimal? ConceptDiscountFraction { get; init; }
+
+    /// <summary>2026-11-26: lo que el asociado paga por el ítem en medios: el valor menos los descuentos (feature 032: también el del concepto). (nuevo)</summary>
+    public decimal AmountToPay => Amount - AdvanceDiscount - ConceptDiscount;
 }
 
 /// <summary>Un medio de la operación. Feature 022 (T033): <see cref="Last4"/>, los cuatro últimos dígitos de una tarjeta (opcional).</summary>
@@ -172,6 +186,12 @@ public sealed record AplicacionDelReciboDto(Guid PublicId, int Ordinal, Applicat
 {
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado que asumió la cooperativa; nulo sin descuento. (nuevo)</summary>
     public decimal? AdvanceDiscount { get; init; }
+
+    /// <summary>Feature 032 (2026-12-03): el descuento de la opción del concepto vario que asumió el fondo; nulo sin descuento. (nuevo)</summary>
+    public decimal? ConceptDiscount { get; init; }
+
+    /// <summary>Feature 032: el código de la opción de descuento del concepto. (nuevo)</summary>
+    public string? ConceptDiscountOptionCode { get; init; }
 }
 
 /// <summary>Un medio del recibo.</summary>

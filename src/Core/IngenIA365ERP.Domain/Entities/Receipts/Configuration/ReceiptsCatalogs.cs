@@ -130,6 +130,44 @@ public class MiscConceptThirdParty : AuditableEntity
 }
 
 /// <summary>
+/// <c>RCD_MiscConceptDiscountOptions</c> (feature 032, 2026-12-03, pedido del dueño: las tarifas de descuento del SOAT también en la caja): una opción de
+/// descuento de un concepto vario de ingreso —porcentaje (<see cref="Fraction"/>) o valor fijo (<see cref="Amount"/>), no los dos— con vigencia. La persona paga el
+/// valor menos el descuento; el concepto recibe el valor completo y el descuento lo asume el fondo cuya cuenta lleva el rol «Descuento de concepto vario» de la
+/// matriz de Recaudo. Una tarifa nueva del mismo código desde una fecha cierra la anterior la víspera. (nuevo)
+/// </summary>
+public class MiscConceptDiscountOption : AuditableEntity
+{
+    public int MiscConceptId { get; set; }
+
+    /// <summary>El código de la opción (hasta 10, en mayúsculas); se repite sólo en vigencias que no se cruzan.</summary>
+    public string Code { get; set; } = string.Empty;
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>La parte del valor que se descuenta (el 50 % es 0,5); cero si la opción usa <see cref="Amount"/>.</summary>
+    public decimal Fraction { get; set; }
+
+    /// <summary>El descuento en pesos, fijo (a lo sumo el valor); nulo si es un porcentaje.</summary>
+    public decimal? Amount { get; set; }
+
+    /// <summary>Sólo si el titular del recibo es asociado.</summary>
+    public bool OnlyAssociates { get; set; } = true;
+
+    public DateOnly ValidFrom { get; set; }
+
+    public DateOnly? ValidTo { get; set; }
+
+    public ReceiptsCatalogStatus Status { get; set; } = ReceiptsCatalogStatus.Active;
+
+    public bool VigenteEn(DateOnly fecha) => Status == ReceiptsCatalogStatus.Active && VigenciaDeRecaudo.Incluye(ValidFrom, ValidTo, fecha);
+
+    /// <summary>El descuento sobre <paramref name="valor"/>: el fijo (a lo sumo el valor) o el valor por el porcentaje, al peso.</summary>
+    public decimal Descuento(decimal valor) => Amount is > 0m and var fijo
+        ? Math.Min(Math.Round(fijo, 0, MidpointRounding.AwayFromZero), Math.Max(valor, 0m))
+        : Math.Round(Math.Max(valor, 0m) * Fraction, 0, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>
 /// <c>RCD_ContingencyBooks</c> (data-model §1.8; FR-186): un talonario prenumerado de un punto para cuando la caja no puede operar. Los rangos de un punto no
 /// se cruzan; los números usados se ven por <c>RCD_Receipts.ContingencyNumber</c>. (nuevo)
 /// </summary>

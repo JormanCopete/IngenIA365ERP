@@ -154,6 +154,8 @@ public static class DocumentosDeRecaudoReport
                     }
                     // 2026-11-26 (pedido del dueño): el descuento por pago anticipado lo asume la cooperativa; el producto recibió la línea completa.
                     if (l.AdvanceDiscount is > 0m and var descuento) Renglon(col, "Descuento por pago anticipado (lo asume la cooperativa)", -descuento, ancho, chica);
+                    // Feature 032 (2026-12-03): el descuento de la opción del concepto vario (el SOAT) lo asume el fondo; el concepto recibió la línea completa.
+                    if (l.ConceptDiscount is > 0m and var delConcepto) Renglon(col, $"Descuento {l.ConceptDiscountOption} (lo asume el fondo)", -delConcepto, ancho, chica);
                     if (l.ModuleVoucher is not null) col.Item().PaddingLeft(8).Text($"Comprobante {l.ModuleVoucher}").FontSize(chica);
                     if (l.NoticeAccepted) col.Item().PaddingLeft(8).Text("Aceptó el aviso del pago anticipado").FontSize(chica);
                     if (l.FinalityUntil is { } f) col.Item().PaddingLeft(8).Text($"En firme desde {f:dd/MM/yyyy}").FontSize(chica);
@@ -162,7 +164,7 @@ public static class DocumentosDeRecaudoReport
                 if (m.TotalDiscount > 0m)
                 {
                     col.Item().Row(r => { r.RelativeItem().Text("Total aplicado"); r.ConstantItem(ancho).AlignRight().Text(Pesos(m.TotalApplied)); });
-                    col.Item().Row(r => { r.RelativeItem().Text("Descuento por pago anticipado"); r.ConstantItem(ancho).AlignRight().Text(Pesos(-m.TotalDiscount)); });
+                    col.Item().Row(r => { r.RelativeItem().Text("Descuentos"); r.ConstantItem(ancho).AlignRight().Text(Pesos(-m.TotalDiscount)); });
                 }
                 col.Item().Row(r => { r.RelativeItem().Text("TOTAL PAGADO").Bold(); r.ConstantItem(ancho).AlignRight().Text(Pesos(m.TotalApplied - m.TotalDiscount)).Bold(); });
 

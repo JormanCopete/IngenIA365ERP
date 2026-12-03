@@ -94,6 +94,8 @@ public static class MatricesDeRecaudoYTesoreria
             // 2026-11-26 (pedido del dueño): el descuento de intereses por pago anticipado que asume la cooperativa; la cuenta puede ser un fondo, un gasto o el
             // ingreso por intereses al débito, así que no es un rol de resultado.
             R(RolesDeRecaudo.DescuentoPorPagoAnticipado, "Descuento por pago anticipado", Oficina),
+            // Feature 032 (2026-12-03, pedido del dueño): el descuento de una opción de un concepto vario (el SOAT), que asume un fondo; por concepto.
+            R(RolesDeRecaudo.DescuentoDeConceptoVario, "Descuento de concepto vario", Concepto, Oficina),
             // R1 (fase 30): las cuentas por cobrar comerciales que se cobran en el recibo, con tercero y factura.
             R(RolesDeRecaudo.CuentasPorCobrarComerciales, "Cuentas por cobrar comerciales"),
             // 2026-11-27 (feature 028, E4, T086): el débito del recibo sin caja con que el desembolso de un crédito nuevo recoge facturas; la cuenta es la del puente
@@ -107,7 +109,8 @@ public static class MatricesDeRecaudoYTesoreria
         [
             H(ReciboEmitidoV1.Type, "Recibo de caja", "RR", [RolesDeRecaudo.Caja, RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar, RolesDeRecaudo.ConceptoVario,
-                RolesDeRecaudo.CuentasPorCobrarComerciales, RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso),
+                RolesDeRecaudo.CuentasPorCobrarComerciales, RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso,
+                RolesDeRecaudo.DescuentoDeConceptoVario),
             H(ReciboDeBancoEmitidoV1.Type, "Recibo de banco", "RB", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.ConceptoVario),
             H(ReciboDePagaduriaEmitidoV1.Type, "Recibo de pagaduría", "RB", [RolesDeRecaudo.SaldoDePagadurias, RolesDeRecaudo.PuenteDelModulo]),
@@ -131,7 +134,7 @@ public static class MatricesDeRecaudoYTesoreria
             H(ReciboAnuladoV1.Type, "Recibo anulado", "AR", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar, RolesDeRecaudo.ConceptoVario,
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.RecaudoPendienteDeAplicar, RolesDeRecaudo.CuentasPorCobrarComerciales,
-                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso),
+                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso, RolesDeRecaudo.DescuentoDeConceptoVario),
             H(AplicacionReversadaPorModuloV1.Type, "Aplicación reversada por el módulo", "AR", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar,
                 RolesDeRecaudo.DescuentoPorPagoAnticipado),

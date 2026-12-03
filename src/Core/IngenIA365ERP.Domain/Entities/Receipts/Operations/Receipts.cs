@@ -239,6 +239,18 @@ public class ReceiptApplication : AuditableEntityLong, IHechoInmutable
     /// <summary>2026-11-26: la fracción del interés de la cuota con que se calculó (<c>Pagos.DescuentoPorPagoAnticipado</c> a la fecha valor). (nuevo)</summary>
     public decimal? AdvanceDiscountFraction { get; set; }
 
+    /// <summary>
+    /// Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción del concepto vario (<see cref="ConceptDiscountOptionCode"/>) que asumió el fondo —la
+    /// persona pagó <see cref="Amount"/> menos esto y el concepto recibió <see cref="Amount"/> completo—; nulo sin descuento. (nuevo)
+    /// </summary>
+    public decimal? ConceptDiscount { get; set; }
+
+    /// <summary>Feature 032: el código de la opción de descuento del concepto con que se calculó. (nuevo)</summary>
+    public string? ConceptDiscountOptionCode { get; set; }
+
+    /// <summary>Feature 032: el porcentaje de la opción (fracción), o nulo si fue un valor fijo. (nuevo)</summary>
+    public decimal? ConceptDiscountFraction { get; set; }
+
     [EscrituraUnica] public Guid? ModuleVoucherPublicId { get; set; }
 
     [EscrituraUnica] public string? ModuleVoucherNumber { get; set; }
