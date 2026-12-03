@@ -131,9 +131,11 @@ proponen como en la última factura del equipo. Al confirmar, Enter abre una nue
 | F4 | Buscar el tercero de la línea activa (en el campo o en la ventana, según el parámetro) |
 | Ctrl+D | Duplicar la línea activa, sin los importes (hasta el 2026-11-23 era F4) |
 | F6 | Balancear: poner en la línea activa lo que falta para cuadrar |
+| F7 | Terceros con saldo en la cuenta de la línea activa (desde el 2026-12-02) |
+| F8 | Documentos cruce del tercero de la línea activa, con su saldo (desde el 2026-12-02) |
 | Ctrl+Supr | Quitar las líneas seleccionadas o, si no hay selección, la activa. Si son varias, pide confirmación |
-| F9 | Guardar el borrador. Desde ese momento cada cambio se guarda solo |
-| F10 | Contabilizar: guarda, toma el número y deja listo un comprobante nuevo con el mismo tipo y fecha |
+| F9 | Guardar el borrador. Desde ese momento cada cambio se guarda solo. Es el botón «Guardar borrador» del pie |
+| F10 | Contabilizar: guarda, toma el número y deja listo un comprobante nuevo con el mismo tipo y fecha. Es el botón «Contabilizar» del pie |
 | Ctrl+P | Imprimir el comprobante abierto o, en uno nuevo, el último contabilizado |
 
 **Enter.** Pasa de campo en campo: tipo, fecha, descripción y después cada campo de la línea. Al elegir una cuenta o un tercero, el cursor sigue al campo siguiente. En «Detalle», Enter pasa a la línea siguiente; en la última línea abre una nueva.
@@ -158,6 +160,53 @@ proponen como en la última factura del equipo. Al confirmar, Enter abre una nue
 - El centro de costo y el tipo de documento cruce se ponen solos cuando hay uno solo.
 - El tipo de comprobante es el último usado en el equipo.
 
+F9 y F10 no se repiten en la barra de atajos (desde el 2026-12-02): ya son los dos botones principales del pie. Las teclas siguen funcionando.
+
+**Lo que se revisa antes de contabilizar (desde el 2026-12-02).**
+
+- La **descripción** es obligatoria. El borrador se guarda sin ella, pero no se contabiliza.
+- La **fecha** no puede ser futura y tiene que caer en un período contable abierto. Si no, la ventana lo avisa debajo del encabezado y «Contabilizar» queda deshabilitado. El aviso dice qué meses están abiertos. La apertura tiene su propio rango y no pasa por esta regla.
+- Mientras la ventana carga o guarda, los botones que escriben quedan deshabilitados. Un comprobante contabilizado se abre de sólo lectura: sólo se imprime, se baja a Excel, se le agregan soportes o se anula (reversa).
+
+**Saldos de la línea activa (desde el 2026-12-02).** El panel **Saldos** de la derecha está abierto por defecto, y el botón **Saldos** lo oculta o lo muestra (el equipo lo recuerda). Muestra, a la fecha del comprobante:
+
+- el saldo de la cuenta;
+- el del tercero, si la línea lo tiene;
+- el del documento cruce, si la línea tiene tercero y documento;
+- el del centro de costo, si la línea lo tiene.
+
+Al lado de cada saldo va lo que suma este comprobante y cómo quedaría. Los saldos van por la naturaleza de la cuenta: un número negativo está contra su naturaleza. Si un valor deja la cuenta, el tercero o el documento sobregirados, el panel lo avisa. **Es sólo informativo: no impide guardar ni contabilizar.** Sólo cuenta lo contabilizado: los borradores no suman.
+
+**Terceros con saldo (F7).** En una cuenta que exige tercero, el botón ≡ del tercero o F7 abre una ventana con los terceros que tienen saldo en esa cuenta a la fecha. Van de diez en diez, del mayor saldo al menor, y se buscan por documento o nombre. **Otro tercero** busca entre todas las personas, aunque no tengan saldo, y permite crear una nueva.
+
+**Documentos cruce (F8).** En una cuenta que exige documento cruce, con el tercero ya elegido, el botón ≡ del documento o F8 abre los últimos diez documentos del tercero en esa cuenta, con su saldo. **Más** trae diez más, y **Sólo con saldo** oculta los que están en cero. Al elegir uno:
+
+- con un clic, quedan en la línea su tipo y su número;
+- con **Elegir y cancelar el saldo**, además queda en la línea el valor que lo deja en cero.
+
+**Documento cruce nuevo** pone en la línea un tipo, un número, un valor y si va al débito o al crédito.
+
+**Las líneas se reacomodan.** Cuando el espacio de las líneas se angosta, por la pantalla o por el panel lateral, cada línea pasa a ser una tarjeta con sus campos en rejilla y el rótulo encima. En pantallas muy angostas los campos van de dos en dos.
+
 Los pasos y la ayuda de la derecha van ocultos. **Pasos y ayuda** los muestra, y el equipo lo recuerda. Los soportes se adjuntan desde el botón **Soportes** del pie.
 
 La impresión sale en carta vertical, con el mismo número, fecha y estado del comprobante y las firmas de quien elaboró, contabilizó y revisó. Un borrador lleva la marca de agua «BORRADOR».
+
+## Lista de comprobantes
+
+**Contabilidad › Comprobantes** (desde el 2026-12-02).
+
+- **Ordenar.** Un clic en un encabezado ordena por esa columna, de menor a mayor, sobre todas las páginas. El segundo clic invierte el orden y el tercero vuelve al de siempre, el más reciente primero.
+- **Columnas.** El botón **Columnas** elige las que se ven. Comprobante, fecha, descripción y débitos van siempre. Lo elegido queda guardado para el usuario en cualquier equipo. El ancho de cada columna se ajusta a su contenido.
+- **Más filtros.** Además de fecha, tipo, estado, origen y descripción:
+  - tercero;
+  - cuenta, por código o prefijo;
+  - sucursal;
+  - número de documento cruce;
+  - rango de números;
+  - rango de valor, sobre el total débito;
+  - usuario que registró o contabilizó;
+  - clase: normal, apertura, cierre o reversión.
+
+  Enter en cualquier filtro busca.
+- **Excel.** Baja la lista con los mismos filtros, el mismo orden y todas las columnas, hasta 20.000 comprobantes. Si hay más, el archivo lo dice.

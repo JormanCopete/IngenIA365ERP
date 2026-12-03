@@ -1,0 +1,106 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject ContabilidadClient Contabilidad
+
+@* 2026-12-02 (pedido del dueño, F7 en el comprobante): los terceros con saldo en la cuenta de la línea a la fecha del comprobante, de diez en
+   diez y del mayor saldo al menor, con búsqueda por documento o nombre. Si el tercero no tiene saldo en la cuenta, «Otro tercero» lo busca entre
+   todas las personas (y lo crea si hace falta). Elegir uno lo pone en la línea. *@
+<SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="@Titulo" Width="760px" IsModal="true" ShowCloseIcon="true" CloseOnEscape="true">
+    <DialogTemplates>
+        <Content>
+            @if (Visible)
+            {
+                <div data-zona-teclado>
+                    <div class="toolbar">
+                        <input class="e-input" type="search" placeholder="Documento o nombre" value="@_buscar" maxlength="100"
+                               @oninput="@(e => _buscar = e.Value?.ToString())" @onkeydown="@(e => e.Key == "Enter" ? CargarAsync(1) : Task.CompletedTask)" data-enter="propio" />
+                        <SfButton CssClass="e-outline" IconCss="e-icons e-search" OnClick="@(() => CargarAsync(1))">Buscar</SfButton>
+                    </div>
+                    <IndicadorDeCarga Cargando="@_carga.Activa">
+                        @if (_pagina is { Items.Count: 0 })
+                        {
+                            <p class="texto-tenue">@(string.IsNullOrWhiteSpace(_buscar) ? "Ningún tercero tiene saldo en esta cuenta a la fecha." : "Ningún tercero con saldo coincide.")</p>
+                        }
+                        else if (_pagina is { } p)
+                        {
+                            <table class="data-grid tabla-de-eleccion">
+                                <thead><tr><th>Documento</th><th>Nombre</th><th class="numero">Saldo</th><th>Último mov.</th></tr></thead>
+                                <tbody>
+                                    @foreach (var t in p.Items)
+                                    {
+                                        var tercero = t;
+                                        <tr class="fila-elegible" tabindex="0" data-enter="propio" @onclick="@(() => ElegirAsync(tercero))" @onkeydown="@(e => e.Key == "Enter" ? ElegirAsync(tercero) : Task.CompletedTask)">
+                                            <td>@t.TaxId</td>
+                                            <td>@t.Name</td>
+                                            <td class="numero @(t.Balance < 0 ? "texto-peligro" : null)">@t.Balance.ToString("N2")</td>
+                                            <td>@t.LastMovement.ToString("yyyy-MM-dd")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="toolbar">
+                                <span class="texto-tenue">@p.TotalCount con saldo · página @p.PageNumber de @Math.Max(1, p.TotalPages)</span>
+                                <SfButton CssClass="e-outline e-small" Disabled="@(p.PageNumber <= 1)" OnClick="@(() => CargarAsync(p.PageNumber - 1))">Anteriores</SfButton>
+                                <SfButton CssClass="e-outline e-small" Disabled="@(p.PageNumber >= p.TotalPages)" OnClick="@(() => CargarAsync(p.PageNumber + 1))">Más</SfButton>
+                            </div>
+                        }
+                    </IndicadorDeCarga>
+                    <h5>Otro tercero</h5>
+                    <p class="texto-apoyo">Cualquier persona, aunque no tenga saldo en la cuenta.</p>
+                    <PersonSearchPicker Compacto="true" ShowHelpText="false" PermitirCrear="@PermitirCrear" OnCrearPersona="@CrearAsync" SelectedChanged="@OtroAsync" />
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public CuentaBuscadaDto? Cuenta { get; set; }
+    [Parameter] public DateTime Fecha { get; set; }
+    [Parameter] public bool PermitirCrear { get; set; }
+    [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem> OnTercero { get; set; }
+    [Parameter] public EventCallback<string> OnCrearTercero { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private PaginaDto<TerceroConSaldoDto>? _pagina;
+    private string? _buscar;
+    private bool _abierta;
+
+    private string Titulo => Cuenta is { } c ? $"Terceros con saldo en {c.Code} {c.Name}" : "Terceros con saldo";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && !_abierta) { _abierta = true; _buscar = null; _pagina = null; await CargarAsync(1); }
+        else if (!Visible) _abierta = false;
+    }
+
+    private async Task CargarAsync(int pagina)
+    {
+        if (Cuenta is null) return;
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.TercerosConSaldoAsync(Cuenta.PublicId, DateOnly.FromDateTime(Fecha), _buscar, pagina);
+        _pagina = r.IsSuccess ? r.Value : new PaginaDto<TerceroConSaldoDto>(1, 10, 0, 0, []);
+    }
+
+    private async Task ElegirAsync(TerceroConSaldoDto t) =>
+        await TerminarAsync(new PersonSearchPicker.PersonSearchItem { PublicId = t.PersonPublicId, IdentificationNumber = t.TaxId, FullName = t.Name });
+
+    private async Task OtroAsync(PersonSearchPicker.PersonSearchItem? persona)
+    {
+        if (persona is not null) await TerminarAsync(persona);
+    }
+
+    private async Task CrearAsync(string termino)
+    {
+        await VisibleChanged.InvokeAsync(false);
+        await OnCrearTercero.InvokeAsync(termino);
+    }
+
+    private async Task TerminarAsync(PersonSearchPicker.PersonSearchItem persona)
+    {
+        await VisibleChanged.InvokeAsync(false);
+        await OnTercero.InvokeAsync(persona);
+    }
+}

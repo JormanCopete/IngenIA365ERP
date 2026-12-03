@@ -13,7 +13,7 @@ public class AjustesDeDigitacionTests
 {
     private static async Task<AjustesDeDigitacionDto> LeerAsync(ContabilidadTestData d)
     {
-        var r = await new GetVoucherEntrySettingsQueryHandler(d.Db, d.Alcance).Handle(new GetVoucherEntrySettingsQuery(), CancellationToken.None);
+        var r = await new GetVoucherEntrySettingsQueryHandler(d.Db, d.Alcance, d.Clock).Handle(new GetVoucherEntrySettingsQuery(), CancellationToken.None);
         r.IsSuccess.Should().BeTrue();
         return r.Value;
     }

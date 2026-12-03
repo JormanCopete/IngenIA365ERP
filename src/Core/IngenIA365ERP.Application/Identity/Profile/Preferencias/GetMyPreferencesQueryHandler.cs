@@ -64,7 +64,9 @@ public sealed class GetMyPreferencesQueryHandler(
             // 2026-11-23: cómo imprime la caja el recibo (sin fila = preguntar).
             ImpresionReciboCaja: Valor(UserSettingKeys.ImpresionReciboCaja) ?? "preguntar",
             // 2026-11-29: el balance de prueba con débito y crédito separados, salvo que el usuario elija por naturaleza.
-            BalanceDePruebaPresentacion: Valor(UserSettingKeys.BalanceDePruebaPresentacion) ?? "debito-credito"));
+            BalanceDePruebaPresentacion: Valor(UserSettingKeys.BalanceDePruebaPresentacion) ?? "debito-credito",
+            // 2026-12-02: las columnas de la lista de comprobantes (vacía = las de por defecto).
+            ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId)));
     }
 
     private IReadOnlyList<AccesoDirectoDto> LeerAccesos(string? json, Guid centralUserId)

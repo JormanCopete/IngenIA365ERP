@@ -15,18 +15,61 @@ public class DocumentsEndpoints : ICarterModule
 
     public sealed record ReversionRequest(string Reason, DateOnly? Date);
 
+    /// <summary>Los filtros y el orden de la lista de comprobantes (2026-12-02), los mismos para la pantalla y el Excel.</summary>
+    public sealed record FiltrosDeLaLista(
+        [FromQuery] DateOnly? From, [FromQuery] DateOnly? To, [FromQuery] string? VoucherType, [FromQuery] string? Status, [FromQuery] string? Origin,
+        [FromQuery] long? Number, [FromQuery] long? NumberTo, [FromQuery] int? Page, [FromQuery] int? PageSize, [FromQuery] Guid? Person,
+        [FromQuery] string? Account, [FromQuery] string? Text, [FromQuery] string? User, [FromQuery] decimal? AmountFrom, [FromQuery] decimal? AmountTo,
+        [FromQuery] Guid? Branch, [FromQuery] string? CrossDocument, [FromQuery] string? Kind, [FromQuery] string? SortBy, [FromQuery] bool? SortDesc)
+    {
+        public ListDocumentsQuery Consulta() => new(From, To, VoucherType, Status, Origin, Number, Page ?? 1, PageSize ?? 50, Person, Account, Text, User,
+            AmountFrom, AmountTo, Branch, CrossDocument, NumberTo, Kind, SortBy, SortDesc ?? false);
+    }
+
     public void AddRoutes(IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/accounting/documents")
             .WithTags("AccountingDocuments")
             .RequireAuthorization();
 
-        group.MapGet("/", async ([FromQuery] DateOnly? from, [FromQuery] DateOnly? to, [FromQuery] string? voucherType, [FromQuery] string? status,
-                [FromQuery] string? origin, [FromQuery] long? number, [FromQuery] int? page, [FromQuery] int? pageSize, ISender sender, CancellationToken ct) =>
-                await sender.Send(new ListDocumentsQuery(from, to, voucherType, status, origin, number, page ?? 1, pageSize ?? 50), ct))
+        group.MapGet("/", async ([AsParameters] FiltrosDeLaLista f, ISender sender, CancellationToken ct) => await sender.Send(f.Consulta(), ct))
             .WithName("Accounting_Documents_List")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission("Accounting.Vouchers.View");
+
+        // 2026-12-02 (pedido del dueño): la lista filtrada y en el orden de la pantalla, a Excel.
+        group.MapGet("/list-export", async ([AsParameters] FiltrosDeLaLista f, ISender sender, CancellationToken ct) =>
+            {
+                var result = await sender.Send(new ExportDocumentListQuery(f.Consulta()), ct);
+                if (!result.IsSuccess) return (object)result;
+                var archivo = ExportadorDeTablas.Exportar(result.Value, "xlsx", $"comprobantes-{DateTime.Now:yyyyMMdd-HHmm}");
+                return Results.File(archivo.Contenido, archivo.TipoContenido, archivo.NombreArchivo);
+            })
+            .WithName("Accounting_Documents_ListExport")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission("Accounting.Vouchers.View");
+
+        // 2026-12-02 (pedido del dueño): saldos informativos al digitar, por el punto único de lectura del libro.
+        group.MapGet("/entry-balances", async ([FromQuery] Guid account, [FromQuery] DateOnly date, [FromQuery] Guid? person, [FromQuery] string? crossType,
+                [FromQuery] string? crossNumber, [FromQuery] Guid? costCenter, ISender sender, CancellationToken ct) =>
+                await sender.Send(new EntryBalancesQuery(account, date, person, crossType, crossNumber, costCenter), ct))
+            .WithName("Accounting_Documents_EntryBalances")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission("Accounting.Vouchers.Create");
+
+        group.MapGet("/entry-balances/third-parties", async ([FromQuery] Guid account, [FromQuery] DateOnly date, [FromQuery] string? search,
+                [FromQuery] int? page, [FromQuery] int? pageSize, ISender sender, CancellationToken ct) =>
+                await sender.Send(new EntryThirdPartiesQuery(account, date, search, page ?? 1, pageSize ?? 10), ct))
+            .WithName("Accounting_Documents_EntryThirdParties")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission("Accounting.Vouchers.Create");
+
+        group.MapGet("/entry-balances/cross-documents", async ([FromQuery] Guid account, [FromQuery] Guid person, [FromQuery] DateOnly date,
+                [FromQuery] bool? onlyOpen, [FromQuery] int? take, ISender sender, CancellationToken ct) =>
+                await sender.Send(new EntryCrossDocumentsQuery(account, person, date, onlyOpen ?? false, take ?? 10), ct))
+            .WithName("Accounting_Documents_EntryCrossDocuments")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission("Accounting.Vouchers.Create");
 
         group.MapGet("/by-source", async ([FromQuery] string module, [FromQuery] Guid sourcePublicId, ISender sender, CancellationToken ct) =>
                 await sender.Send(new GetDocumentBySourceQuery(module ?? string.Empty, sourcePublicId), ct))

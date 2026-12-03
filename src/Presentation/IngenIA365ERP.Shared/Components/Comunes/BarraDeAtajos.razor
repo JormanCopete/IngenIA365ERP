@@ -8,7 +8,7 @@
 <div class="barra-atajos @(Comandos is null ? null : "barra-atajos-botones")" role="@(Comandos is null ? null : "toolbar")" aria-label="Atajos de teclado">
     @if (Comandos is { } tabla)
     {
-        foreach (var comando in tabla.Comandos)
+        foreach (var comando in tabla.Comandos.Where(c => c.EnBarra))
         {
             if (comando.EsPista)
             {
