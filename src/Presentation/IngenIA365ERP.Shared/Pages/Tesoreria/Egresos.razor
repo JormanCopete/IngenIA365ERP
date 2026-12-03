@@ -414,6 +414,9 @@
     private async Task<bool> AprobarAsync()
     {
         _textoDeCarga = "Aprobando el lote…";
+        // Otra persona pudo aprobarlo en Lotes de pago mientras tanto: se relee antes de decidir.
+        var actual = await LotesApi.LoteAsync(_lote!.PublicId);
+        if (actual.IsSuccess && actual.Value is not null) _lote = actual.Value;
         if (_lote!.Status == 2)
         {
             var a = await LotesApi.AprobarAsync(_lote.PublicId, null, new ClaveDeOperacion());
