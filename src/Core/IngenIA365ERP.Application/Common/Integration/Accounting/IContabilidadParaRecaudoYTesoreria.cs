@@ -94,6 +94,20 @@ public interface IContabilidadParaRecaudo
     /// </summary>
     Task<Result> FijarCuentaDeConceptoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
         Task.FromResult(Result.Failure(SinContabilidadParaConceptos.Error));
+
+    /// <summary>
+    /// Feature 032 (2026-12-03, pedido del dueño): la cuenta a la que va el descuento de las opciones del concepto vario (rol <c>DescuentoDeConceptoVario</c> del
+    /// recibo con el código del concepto) a la fecha; nula sin regla. Sólo para mostrarla. (nuevo)
+    /// </summary>
+    Task<CuentaDeConceptoVarioDto?> CuentaDelDescuentoDeConceptoAsync(string codigoDelConcepto, DateOnly fecha, CancellationToken ct) =>
+        Task.FromResult<CuentaDeConceptoVarioDto?>(null);
+
+    /// <summary>
+    /// Feature 032: que el descuento del concepto vario vaya a <paramref name="cuentaPublicId"/> desde <paramref name="desde"/> (la regla propia del rol
+    /// <c>DescuentoDeConceptoVario</c> con el código del concepto), con las mismas reglas que la cuenta del concepto. Guarda por su cuenta. (nuevo)
+    /// </summary>
+    Task<Result> FijarCuentaDelDescuentoDeConceptoAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
+        Task.FromResult(Result.Failure(SinContabilidadParaConceptos.Error));
 }
 
 /// <summary>2026-12-01: el rechazo cuando Contabilidad no responde a la cuenta de un concepto. (nuevo)</summary>

@@ -1,0 +1,126 @@
+@using IngenIA365ERP.Shared.Models.Contabilidad
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@inject ContabilidadClient Contabilidad
+@implements IDisposable
+
+@* 2026-12-03 (pedido del dueño): una segunda línea, de sólo lectura, bajo la línea que se está digitando. Cada saldo sale debajo de su campo:
+   el de la cuenta bajo «Cuenta», el del tercero bajo «Tercero», el del documento cruce bajo «Doc. cruce» y el del centro bajo «Centro».
+   Bajo «Débito» y «Crédito», cómo quedaría la cuenta con lo que suma este comprobante. Sale sólo en la línea activa: al pasar a otra, se
+   va con ella. Los saldos son los contabilizados a la fecha del comprobante, por naturaleza de la cuenta (sin borradores); el sobregiro es
+   sólo un aviso. *@
+<tr class="fila-de-saldos" aria-live="polite">
+    <td></td>
+    @if (Linea?.Cuenta is not { } cuenta)
+    {
+        <td colspan="@(Columnas - 1)"><span class="texto-tenue">Elija la cuenta para ver su saldo.</span></td>
+    }
+    else if (_error is not null)
+    {
+        <td colspan="@(Columnas - 1)"><span class="texto-alerta">@_error</span></td>
+    }
+    else if (_saldos is not { } s)
+    {
+        <td colspan="@(Columnas - 1)"><span class="texto-tenue">Consultando saldos…</span></td>
+    }
+    else
+    {
+        var efectoCuenta = Efecto(s, l => l.Cuenta?.Code == cuenta.Code);
+        var quedaria = s.Account + efectoCuenta;
+        <td title="Saldo de la cuenta @cuenta.Code al @s.Date.ToString("yyyy-MM-dd"), naturaleza @s.NaturalezaTexto">@Saldo("Saldo", s.Account)</td>
+        <td>
+            @if (s.ThirdParty is { } t)
+            {
+                @Saldo("Saldo tercero", t)
+            }
+        </td>
+        <td>
+            @if (s.CrossDocument is { } d)
+            {
+                @Saldo("Saldo doc.", d)
+            }
+        </td>
+        <td>
+            @if (s.CostCenter is { } cc)
+            {
+                @Saldo("Saldo centro", cc)
+            }
+        </td>
+        <td></td>
+        <td colspan="2" class="numero" title="El saldo de la cuenta con lo que suma este comprobante">
+            @if (efectoCuenta != 0)
+            {
+                <span class="@(quedaria < 0 ? "texto-peligro" : null)">Quedaría <strong>@quedaria.ToString("N2")</strong></span>
+            }
+        </td>
+        <td></td>
+        <td>
+            @if (quedaria < 0 && efectoCuenta < 0)
+            {
+                <span class="texto-alerta">Sobregira la naturaleza @s.NaturalezaTexto (sólo aviso)</span>
+            }
+        </td>
+        @if (Columnas > 10)
+        {
+            <td></td>
+        }
+    }
+</tr>
+
+@code {
+    /// <summary>La línea que se está digitando.</summary>
+    [Parameter, EditorRequired] public LineaDeComprobanteModelo? Linea { get; set; }
+    /// <summary>Todas las líneas: lo que suma este comprobante en la misma cuenta.</summary>
+    [Parameter] public IReadOnlyList<LineaDeComprobanteModelo> Lineas { get; set; } = [];
+    [Parameter] public DateTime Fecha { get; set; }
+    /// <summary>Cuántas columnas tiene la grilla (11 con la de acciones).</summary>
+    [Parameter] public int Columnas { get; set; } = 11;
+
+    private SaldosDeLaLineaDto? _saldos;
+    private string? _error, _clave;
+    private CancellationTokenSource? _espera;
+
+    protected override void OnParametersSet()
+    {
+        var l = Linea;
+        var clave = l?.Cuenta is { } c
+            ? $"{c.PublicId}|{DateOnly.FromDateTime(Fecha):yyyyMMdd}|{l.Tercero?.PublicId}|{l.TipoCruce}|{l.NumeroCruce}|{l.CentroPublicId}"
+            : null;
+        if (clave == _clave) return;
+        _clave = clave;
+        _error = null;
+        // Mientras se consulta se deja el saldo anterior de la misma cuenta: así la línea no parpadea con cada tecla.
+        if (clave is null || _saldos?.AccountCode != l?.Cuenta?.Code) _saldos = null;
+        if (clave is null) return;
+        _ = ConsultarAsync(l!, clave);
+    }
+
+    /// <summary>Espera un momento de silencio y consulta; si la línea cambió entretanto, descarta la respuesta.</summary>
+    private async Task ConsultarAsync(LineaDeComprobanteModelo l, string clave)
+    {
+        _espera?.Cancel();
+        _espera = new CancellationTokenSource();
+        var token = _espera.Token;
+        try
+        {
+            await Task.Delay(300, token);
+            var cruce = !string.IsNullOrWhiteSpace(l.TipoCruce) && !string.IsNullOrWhiteSpace(l.NumeroCruce);
+            var r = await Contabilidad.SaldosDeLaLineaAsync(l.Cuenta!.PublicId, DateOnly.FromDateTime(Fecha), l.Tercero?.PublicId,
+                cruce ? l.TipoCruce : null, cruce ? l.NumeroCruce : null, l.CentroPublicId, token);
+            if (token.IsCancellationRequested || clave != _clave) return;
+            if (r.IsSuccess) _saldos = r.Value;
+            else _error = r.ErrorMessage ?? "No se pudo consultar el saldo.";
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (OperationCanceledException) { /* cambió la línea: esta consulta ya no sirve */ }
+    }
+
+    private decimal Efecto(SaldosDeLaLineaDto s, Func<LineaDeComprobanteModelo, bool> coincide) =>
+        Lineas.Where(coincide).Sum(l => s.Efecto(l.Debito, l.Credito));
+
+    private static RenderFragment Saldo(string rotulo, decimal valor) => __builder =>
+    {
+        <span class="saldo-en-linea">@rotulo <strong class="@(valor < 0 ? "texto-peligro" : null)">@valor.ToString("N2")</strong></span>
+    };
+
+    public void Dispose() => _espera?.Cancel();
+}

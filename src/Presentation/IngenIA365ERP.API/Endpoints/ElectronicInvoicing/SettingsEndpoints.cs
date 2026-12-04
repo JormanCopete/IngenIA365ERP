@@ -40,6 +40,13 @@ public class SettingsEndpoints : ICarterModule
             .ConClaveDeOperacion()
             .RequirePermission(Administrar);
 
+        // 2026-12-03 (pedido del dueño): el logotipo opcional de la factura y de las tirillas; se sube por la ruta de adjuntos.
+        group.MapGet("/print-logo", async (ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetPrintLogoQuery(), ct))
+            .WithName("ElectronicInvoicing_Settings_PrintLogo")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(Ver);
+
         group.MapPost("/verify-credential", async (VerificarCredencialRequest? body, HttpContext http, ISender sender, CancellationToken ct) =>
                 await sender.Send(new VerifyChannelCredentialCommand(body?.ChannelCode) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("ElectronicInvoicing_Settings_VerifyCredential")

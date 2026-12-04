@@ -1,0 +1,57 @@
+@* Feature 034 (2026-12-03, pedido del dueño): la confirmación de una acción que no se deshace —rechazar un lote, anular un archivo, registrar un pago— y, cuando la
+   acción lo exige, su motivo. Se abre con PedirAsync y devuelve el motivo (o «» si no se pide), o null si la persona cancela. Hasta la 034 rechazar un lote
+   mandaba «Devuelto desde la pantalla de lotes» y anular un archivo «Anulado antes de enviarlo», sin preguntar. *@
+<SfDialog @bind-Visible="_visible" Header="@_titulo" Width="560px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
+    <DialogEvents Closed="@Cerrado" />
+    <DialogTemplates>
+        <Content>
+            @if (!string.IsNullOrEmpty(_explicacion)) { <p>@_explicacion</p> }
+            @if (_conMotivo)
+            {
+                <label class="campo campo-ancho">Motivo <span class="obligatorio">*</span>
+                    <textarea class="e-input" rows="3" maxlength="500" @bind="_motivo" @bind:event="oninput" placeholder="@_ayuda"></textarea>
+                </label>
+                @if (_intento && string.IsNullOrWhiteSpace(_motivo)) { <p class="texto-alerta">Escriba el motivo: queda en la auditoría.</p> }
+            }
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@Cancelar" />
+        <DialogButton Content="@_boton" IsPrimary="true" CssClass="@(_peligro ? "e-danger" : "")" OnClick="@Confirmar" />
+    </DialogButtons>
+</SfDialog>
+
+@code {
+    private TaskCompletionSource<string?>? _espera;
+    private bool _visible, _conMotivo, _peligro, _intento;
+    private string _titulo = "", _explicacion = "", _boton = "Confirmar", _ayuda = "", _motivo = "";
+
+    /// <summary>Pide confirmar (y el motivo si <paramref name="conMotivo"/>). Devuelve el motivo recortado, «» sin motivo, o null si se cancela.</summary>
+    public Task<string?> PedirAsync(string titulo, string explicacion, string boton, bool conMotivo = true, bool peligro = true, string? ayuda = null)
+    {
+        _espera?.TrySetResult(null);
+        _espera = new TaskCompletionSource<string?>();
+        (_titulo, _explicacion, _boton, _conMotivo, _peligro, _ayuda) = (titulo, explicacion, boton, conMotivo, peligro, ayuda ?? "");
+        _motivo = "";
+        _intento = false;
+        _visible = true;
+        StateHasChanged();
+        return _espera.Task;
+    }
+
+    private void Confirmar()
+    {
+        _intento = true;
+        if (_conMotivo && string.IsNullOrWhiteSpace(_motivo)) return;
+        _visible = false;
+        _espera?.TrySetResult(_conMotivo ? _motivo.Trim() : "");
+    }
+
+    private void Cancelar()
+    {
+        _visible = false;
+        _espera?.TrySetResult(null);
+    }
+
+    private void Cerrado(Syncfusion.Blazor.Popups.CloseEventArgs _) => _espera?.TrySetResult(null);
+}

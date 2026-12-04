@@ -32,6 +32,10 @@ public static class VistasDeTesoreria
     public const string Conciliaciones = "reconciliations";
     public const string Liquidez = "liquidity";
     public const string FlujoDeCaja = "cash-flow";
+    // Feature 034 (FR-04): lo que muestran la bandeja, los archivos de pago y los resultados.
+    public const string CuentasPorPagar = "payables";
+    public const string ArchivosDePago = "payment-files";
+    public const string ResultadosDelGiro = "disbursement-results";
 
     public static IReadOnlyList<VistaDeInformeDeRecaudoYTesoreria> Vistas { get; } =
     [
@@ -59,6 +63,12 @@ public static class VistasDeTesoreria
             "posicion-de-liquidez", ["from", "to"]),
         new(FlujoDeCaja, "Flujo de caja", "Por mes del rango, lo proyectado por categoría y el neto proyectado contra lo real de los libros de las cuentas bancarias.",
             "flujo-de-caja", ["from", "to"]),
+        new(CuentasPorPagar, "Cuentas por pagar", "Lo causado pendiente de pago: documento, tercero, fecha de causación, pendiente, lo que ya está en órdenes y lo que falta programar.",
+            "cuentas-por-pagar", []),
+        new(ArchivosDePago, "Archivos de pago", "Los archivos generados en el rango: lote, cuenta, líneas, total, estado y quién lo generó, descargó, envió, cargó y autorizó en el banco.",
+            "archivos-de-pago", ["from", "to", "account"]),
+        new(ResultadosDelGiro, "Resultados del giro", "Los resultados registrados en el rango (girada, rechazada, cheque no cobrado, anulada) con su referencia, quién los registró y cómo.",
+            "resultados-del-giro", ["from", "to", "account"]),
     ];
 
     /// <summary>Las claves (compatibilidad con la fase 9, que sólo tenía <c>recent-account-changes</c>).</summary>

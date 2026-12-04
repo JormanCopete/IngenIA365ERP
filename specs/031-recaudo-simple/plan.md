@@ -33,7 +33,7 @@ Y el PR #369 (cierre ciego con el arqueo sencillo; la anulación del recibo en u
 | Auditoría | `withoutSecondPerson` en los eventos de las operaciones aprobadas o confirmadas por la misma persona | A |
 | Pendientes | `PendientesDeRecaudoQuery` (conteos por bandeja, con permiso y alcance) en el tablero de caja y en «Mi caja» (`Sesiones.razor`) | A |
 | Recaudo para terceros | aviso de cuenta destino (puerto de Tesorería o de Core) antes de liquidar y enlace a `/tesoreria/bandeja` | A |
-| Pagar ahora | `Egresos.razor` acepta `?orden={id}`: carga la orden, pone `_hecho = Paso.Orden` y bloquea la imputación; `RecaudoParaTerceros.razor` y `SaldosAFavor.razor` enlazan con la orden creada si hay `Treasury.Payables.Pay` | A |
+| Pagar ahora | `Egresos.razor` acepta `?orden={id}`: carga la orden, la revalida si no está lista y arma su lote con «Pagar seleccionadas» de la 034 (sin causar de nuevo; desde la unión con develop del 2026-12-04); `RecaudoParaTerceros.razor` y `SaldosAFavor.razor` enlazan con la orden creada si hay `Treasury.Payables.Pay` | A |
 | Medio «Saldo a favor» | clase nueva `PaymentMeansClass.CreditBalance` (sin arqueo), semilla del medio, `ConfirmacionDeRecibo` baja el saldo, la anulación (también la de un solo `AR`) lo devuelve; matriz: rol del medio al pasivo del saldo | B |
 | Saldo de un crédito | contrato de obligaciones: devolución interna del saldo a favor dentro de la transacción del recibo | B |
 | Cruce automático | `ObligacionCreada` v1 también desde el desembolso y el cargo masivo; `CruceAutomaticoDeAnticipos` sin cambios de regla | B |

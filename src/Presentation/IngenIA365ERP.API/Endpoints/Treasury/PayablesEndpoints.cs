@@ -26,7 +26,13 @@ public class PayablesEndpoints : ICarterModule
                 await s.Send(new ConvertAccountingPayableCommand(b.PersonPublicId ?? Guid.Empty, b.CrossDocument ?? string.Empty, b.Amount ?? 0m, b.PayDate, b.Concept)
                     { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Treasury_Payables_Convert").ConClaveDeOperacion().RequirePermission(new AlgunPermiso(Administrar, Pagar));
+        // Feature 034 (FR-02): «Programar pago» de varias cuentas a la vez, todo o nada.
+        g.MapPost("/orders/bulk", async (ConversionesRequest b, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new ConvertAccountingPayablesCommand(b.Items ?? []) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Treasury_Payables_ConvertBulk").ConClaveDeOperacion().RequirePermission(new AlgunPermiso(Administrar, Pagar));
     }
+
+    public sealed record ConversionesRequest(IReadOnlyList<ConversionDeCuentaPorPagar>? Items);
 
     public sealed record ConversionRequest(Guid? PersonPublicId, string? CrossDocument, decimal? Amount, DateOnly? PayDate, string? Concept);
 }

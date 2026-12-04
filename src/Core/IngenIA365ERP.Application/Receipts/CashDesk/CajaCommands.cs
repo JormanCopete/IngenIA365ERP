@@ -82,9 +82,12 @@ public sealed class GetPayablesQueryHandler(
         var fijos = await TercerosDeConceptos.FijosAsync(db, activos, ct);
         // 2026-12-01 (pedido del dueño): el modo del documento cruce y los terceros entre los que elige el cajero.
         var permitidos = await TercerosDeConceptos.PermitidosAsync(db, activos.Select(c => c.Id).ToList(), ct);
+        // Feature 032 (2026-12-03, pedido del dueño): las opciones de descuento vigentes de cada concepto (el SOAT).
+        var descuentos = await DescuentosDeConceptos.VigentesAsync(db, activos.Where(c => !c.IsAdvance).Select(c => c.Id).ToList(), hoy, ct);
         var conceptos = activos.Select(c => new ConceptoVarioPagableDto(c.PublicId, c.Code, c.Name, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresInvoice,
                 c.MaxAmount, c.ThirdPartyMode, fijos.GetValueOrDefault(c.Id)?.PublicId, fijos.GetValueOrDefault(c.Id)?.Nombre, c.SuggestedAmount,
-                c.CollectedForThirdParty, c.IsAdvance, c.CrossDocumentMode, permitidos.GetValueOrDefault(c.Id) ?? []))
+                c.CollectedForThirdParty, c.IsAdvance, c.CrossDocumentMode, permitidos.GetValueOrDefault(c.Id) ?? [],
+                descuentos.TryGetValue(c.Id, out var opciones) ? opciones : []))
             .ToList();
         var politica = await PoliticaDeCaja.LeerAsync(parametros, hoy, ct);
 
@@ -378,8 +381,22 @@ public sealed class UpdateCashOperationItemsCommandHandler(
                     // 2026-11-16 (pedido del dueño): el tercero según cómo funciona el concepto —quien paga, el tercero fijo (se fuerza) o el que elige el cajero—.
                     var tercero = await TercerosDeConceptos.BeneficiarioAsync(db, concepto!, pedido.BeneficiaryPersonPublicId, titular, ct);
                     if (tercero.IsFailure) { rechazos.Add(new { itemId = id, code = tercero.Error.Code, message = tercero.Error.Message }); continue; }
+                    // Feature 032 (2026-12-03, pedido del dueño): la opción de descuento que eligió el cajero; la persona paga el valor menos el descuento.
+                    var (descuentoDelConcepto, opcionDelConcepto) = (0m, (Domain.Entities.Receipts.Configuration.MiscConceptDiscountOption?)null);
+                    if (!string.IsNullOrWhiteSpace(pedido.DiscountOptionCode))
+                    {
+                        var calculado = await DescuentosDeConceptos.CalcularAsync(db, concepto!, pedido.DiscountOptionCode, pedido.Amount, operacion.ValueDate,
+                            operacion.BeneficiaryPersonId ?? operacion.PayerPersonId, ct);
+                        if (calculado.IsFailure) { rechazos.Add(new { itemId = id, code = calculado.Error.Code, message = calculado.Error.Message }); continue; }
+                        (descuentoDelConcepto, opcionDelConcepto) = calculado.Value;
+                    }
                     items.Add(new ItemDeCajaDto(id, pedido.Target, pedido.Amount, null, concepto!.Code, tercero.Value, null, null, null, null, null, false,
-                        pedido.MiscConceptPublicId, cruce?.Trim(), pedido.InvoicePublicId, null, pedido.Amount, 0m, false, false, [], []));
+                        pedido.MiscConceptPublicId, cruce?.Trim(), pedido.InvoicePublicId, null, pedido.Amount, 0m, false, false, [],
+                        opcionDelConcepto is null ? [] : [$"Descuento {opcionDelConcepto.Code} · {opcionDelConcepto.Name}: {descuentoDelConcepto:N0}; paga {pedido.Amount - descuentoDelConcepto:N0}."])
+                    {
+                        ConceptDiscount = descuentoDelConcepto, ConceptDiscountOptionCode = opcionDelConcepto?.Code,
+                        ConceptDiscountFraction = opcionDelConcepto is { Amount: not > 0m } o ? o.Fraction : null,
+                    });
                     break;
                 }
             }

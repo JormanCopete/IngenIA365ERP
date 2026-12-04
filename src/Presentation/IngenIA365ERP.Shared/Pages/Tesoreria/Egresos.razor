@@ -1,301 +1,483 @@
 @page "/tesoreria/egresos"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using System.Globalization
+@using System.Text.Json
 @using IngenIA365ERP.Shared.Services.Contabilidad
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
-@using LineaDeBorradorRequest = IngenIA365ERP.Shared.Services.Contabilidad.LineaDeBorradorRequest
 @using IngenIA365ERP.Shared.Services.Tesoreria
-@inject ContabilidadClient Contabilidad
-@inject MatricesDeRecaudoYTesoreriaClient Matrices
-@inject CuentasPorPagarClient CuentasPorPagarApi
-@inject OrdenesClient OrdenesApi
-@inject LotesClient LotesApi
+@using IngenIA365ERP.Shared.Components.Tesoreria
+@inject EgresoDirectoClient EgresoApi
 @inject ResultadosClient ResultadosApi
+@inject OrdenesClient OrdenesApi
 @inject CuentasBancariasClient Cuentas
 @inject HttpClient Http
 @inject INotificationService Notification
 
 <PageTitle>Egreso directo - IngenIA365ERP</PageTitle>
 
-@* Feature 030, fase 2: un egreso en una sola pantalla. Por debajo corre el camino de siempre —causación en Contabilidad, cuenta por pagar, orden, lote,
-   aprobación, envío y resultado—, cada paso por su propia API con sus permisos, su segregación y su auditoría; la pantalla sólo los encadena y dice en cuál
-   quedó. Si uno falla, lo hecho queda hecho y «Continuar» sigue desde ahí. Con «una persona hace todo» (TES/UnaPersonaHaceTodo) llega hasta el pago.
-   Feature 031 (FR-009): con ?orden={id} paga una orden que ya existe (la de Recaudo para terceros o la devolución de un saldo a favor): arranca en «Orden de
-   pago lista», sin causar de nuevo. *@
+@* Feature 030, fase 2, y 034 (D-01, D-03; pedido del dueño del 2026-12-03): un egreso en una sola pantalla. «Revisar» pregunta al servidor —sin grabar nada— qué
+   falta, campo por campo y línea por línea (permisos, tipo de comprobante permitido por TES/Egreso.TiposDeComprobante, cuenta destino del beneficiario, reglas
+   de cada cuenta contable); «Registrar» hace en el servidor, en una sola operación de todo o nada, la causación, la orden y el lote (y, con «una persona hace
+   todo», lo aprueba y por el portal lo deja enviado). Ya no quedan egresos a medias: o se registró todo o no se registró nada.
+   Feature 031 (FR-009): con ?orden={id} paga una orden que ya existe (la de Recaudo para terceros o la devolución de un saldo a favor): no causa de nuevo; la
+   revalida y arma su lote con «Pagar seleccionadas», como la bandeja. *@
 <PermissionGate Required="Treasury.Payables.Pay" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Egreso directo</h3>
         <div class="toolbar">
-            <SfButton CssClass="e-outline" Disabled="@_corriendo.Activa" OnClick="@NuevoAsync">Nuevo egreso</SfButton>
+            <SfButton CssClass="e-outline" Disabled="@(_registrando.Activa || _revisando.Activa)" OnClick="@Nuevo">Nuevo egreso</SfButton>
         </div>
     </div>
 
     <p class="aviso aviso-info">
-        Registra un pago que no viene de otro módulo (honorarios, servicios, gastos): causa el gasto en Contabilidad y lo paga desde una cuenta del banco.
-        Necesita los permisos de digitar y contabilizar comprobantes, pagar cuentas por pagar, preparar y aprobar lotes y registrar resultados.
+        Registra un pago que no viene de otro módulo (honorarios, servicios, gastos): causa el gasto en Contabilidad y lo programa para pagarlo desde una cuenta del
+        banco. Llene los datos, pulse «Revisar» y, si no hay nada por corregir, «Registrar egreso».
     </p>
 
-    <IndicadorDeCarga Cargando="@_catalogos.Activa" Texto="Cargando cuentas…">
-        @if (_desdeOrden)
+    @if (OrdenQueSePaga is not null)
+    {
+        <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando la orden…">
+            <section class="info-card">
+                <h4>Pagar una orden que ya existe</h4>
+                @if (_ordenExistente is { } o)
+                {
+                    <p>
+                        Orden <strong>@o.Number</strong> a @o.BeneficiaryName por <strong>@o.NetAmount.ToString("N2", Co)</strong> (@o.Concept). Ya está causada por el
+                        módulo que la creó: aquí sólo se arma su lote de pago.
+                    </p>
+                }
+                @if (_avisoDeOrden is not null) { <p class="aviso aviso-alerta">@_avisoDeOrden</p> }
+                <div class="toolbar">
+                    @if (_ordenExistente is { Status: 3 } lista && string.IsNullOrEmpty(lista.BatchNumber))
+                    {
+                        <SfButton CssClass="e-primary" OnClick="@(() => _pagar!.AbrirAsync([lista]))">Armar el lote de pago</SfButton>
+                    }
+                    <a class="e-btn e-outline" href="/tesoreria/bandeja">Ir a la bandeja</a>
+                </div>
+            </section>
+        </IndicadorDeCarga>
+    }
+    else
+    {
+    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando la configuración…">
+        @if (_config is { } cfg)
         {
-            <p class="aviso aviso-info">Paga la orden <strong>@_ordenNumero</strong> a @_beneficiarioNombre por <strong>@_valorDeLaOrden.ToString("N2", Co)</strong>
-                (@_concepto). Ya está causada: elija la cuenta de origen y la forma de pago y pulse «Continuar».</p>
+            @if (cfg.MissingPermissions.Count > 0)
+            {
+                <p class="aviso aviso-error">
+                    No puede registrar egresos: le falta el permiso de @string.Join("; ", cfg.MissingPermissions). Pídalo al administrador.
+                </p>
+            }
+            @if (cfg.OnePersonDoesAll)
+            {
+                <p class="aviso aviso-info">Esta empresa tiene «una persona hace todo»: si usted puede aprobar lotes, el lote queda aprobado y, por el portal, enviado.</p>
+            }
         }
+
         <section class="info-card">
             <h4>1. A quién y desde dónde</h4>
             <div class="form-grid">
-                @if (!_desdeOrden)
-                {
-                    <label class="campo campo-largo">Beneficiario *
-                        <PersonSearchPicker Selected="_beneficiario" SelectedChanged="@BeneficiarioElegido" ShowHelpText="false" Compacto="true" />
-                    </label>
-                }
-                <label class="campo">Fecha * <input class="e-input" type="date" @bind="_fecha" disabled="@Bloqueado" /></label>
-                <label class="campo campo-largo">Concepto * <input class="e-input" maxlength="120" @bind="_concepto" disabled="@Bloqueado" placeholder="Honorarios de noviembre" /></label>
-                <label class="campo">Cuenta del banco de origen *
-                    <select class="e-input" @bind="_cuenta" disabled="@(_hecho >= Paso.Orden)">
+                <label class="campo campo-largo">Beneficiario <span class="obligatorio">*</span>
+                    <PersonSearchPicker Selected="_beneficiario" SelectedChanged="@BeneficiarioElegido" ShowHelpText="false" Compacto="true" />
+                    @foreach (var p in De("beneficiary")) { <small class="problema-de-linea">@p.Message</small> }
+                    @if (_beneficiario is not null && De("beneficiary").Any(p => SeResuelveEnCuentasDestino(p.Code)))
+                    {
+                        <small><a href="@($"/maestros/personas/{_beneficiario.PublicId}/cuentas-bancarias")" target="_blank">Cuentas del beneficiario</a></small>
+                    }
+                    @if (_revision?.Destination is { } destino && Vigente) { <small>Se paga a: @destino</small> }
+                </label>
+                <label class="campo">Fecha <span class="obligatorio">*</span>
+                    <input class="e-input" type="date" max="@Hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @bind="_fecha" disabled="@Bloqueado" />
+                    @foreach (var p in De("date")) { <small class="problema-de-linea">@p.Message</small> }
+                </label>
+                <label class="campo campo-largo">Concepto <span class="obligatorio">*</span>
+                    <input class="e-input" maxlength="120" @bind="_concepto" disabled="@Bloqueado" placeholder="Honorarios de noviembre" />
+                    @foreach (var p in De("concept")) { <small class="problema-de-linea">@p.Message</small> }
+                </label>
+                <label class="campo">Cuenta del banco de origen <span class="obligatorio">*</span>
+                    <select class="e-input" @bind="_cuenta" disabled="@Bloqueado">
                         <option value="">Elija la cuenta…</option>
                         @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName @c.AccountNumber</option> }
                     </select>
+                    @foreach (var p in De("bankAccount")) { <small class="problema-de-linea">@p.Message</small> }
                 </label>
                 <label class="campo">Forma de pago
-                    <select class="e-input" @bind="_forma" disabled="@(_hecho >= Paso.Orden)">
+                    <select class="e-input" @bind="_forma" disabled="@Bloqueado">
                         <option value="2">Portal del banco</option><option value="1">Archivo del banco</option><option value="3">Cheque</option>
                     </select>
+                    <small>@AyudaDeForma(_forma)</small>
                 </label>
                 <label class="campo">Tipo de comprobante de la causación
-                    <select class="e-input" @bind="_tipo" disabled="@Bloqueado">
-                        @foreach (var t in _tipos) { <option value="@t.Code">@t.Code · @t.Name</option> }
-                    </select>
+                    @if (_config is null || _config.VoucherTypes.Count == 0)
+                    {
+                        <span class="texto-alerta">No hay tipos de comprobante permitidos para egresos: revise el parámetro de Tesorería «Egreso.TiposDeComprobante».</span>
+                    }
+                    else if (_config.VoucherTypes.Count == 1)
+                    {
+                        <input class="e-input" readonly value="@($"{_config.VoucherTypes[0].Code} · {_config.VoucherTypes[0].Name}")" />
+                    }
+                    else
+                    {
+                        <select class="e-input" @bind="_tipo" disabled="@Bloqueado">
+                            @foreach (var t in _config.VoucherTypes) { <option value="@t.Code">@t.Code · @t.Name</option> }
+                        </select>
+                    }
+                    @foreach (var p in De("voucherType")) { <small class="problema-de-linea">@p.Message</small> }
                 </label>
             </div>
         </section>
 
-        @if (!_desdeOrden)
-        {
         <section class="info-card">
-            <h4>2. Qué se paga (imputación contable)</h4>
-            <table class="data-grid">
-                <thead><tr><th>Cuenta de gasto o costo *</th><th>Centro de costo</th><th>Valor *</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var l in _gastos)
-                    {
+            <h4>2. Qué se paga</h4>
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead>
                         <tr>
-                            <td><BuscadorDeCuenta @bind-Cuenta="l.Cuenta" Compacto="true" Deshabilitado="@Bloqueado" /></td>
-                            <td>
-                                <select class="e-input" @bind="l.Centro" disabled="@Bloqueado">
-                                    <option value="">(sin centro)</option>
-                                    @foreach (var c in _centros) { <option value="@c.PublicId">@c.Name</option> }
-                                </select>
-                            </td>
-                            <td><input class="e-input" type="number" min="0" step="0.01" @bind="l.Valor" disabled="@Bloqueado" /></td>
-                            <td>@if (!Bloqueado && _gastos.Count > 1) { <SfButton CssClass="e-flat" OnClick="@(() => _gastos.Remove(l))">Quitar</SfButton> }</td>
+                            <th>Cuenta de gasto o costo <span class="obligatorio">*</span></th>
+                            @if (AlgunaPideCentro) { <th>Centro de costo</th> }
+                            <th class="columna-monto">Valor <span class="obligatorio">*</span></th><th></th>
                         </tr>
-                    }
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < _gastos.Count; i++)
+                        {
+                            var l = _gastos[i];
+                            var linea = i + 1;
+                            <tr>
+                                <td><BuscadorDeCuenta @bind-Cuenta="l.Cuenta" Compacto="true" Deshabilitado="@Bloqueado" /></td>
+                                @if (AlgunaPideCentro)
+                                {
+                                    <td>
+                                        @if (l.Cuenta?.RequiresCostCenter == true)
+                                        {
+                                            <select class="e-input" @bind="l.Centro" disabled="@Bloqueado">
+                                                <option value="">Elija el centro…</option>
+                                                @foreach (var c in _centros) { <option value="@c.PublicId">@c.Name</option> }
+                                            </select>
+                                        }
+                                        else { <span class="texto-tenue">No lo pide</span> }
+                                    </td>
+                                }
+                                <td class="columna-monto"><input class="e-input" type="number" min="0" step="0.01" @bind="l.Valor" disabled="@Bloqueado" /></td>
+                                <td>@if (!Bloqueado && _gastos.Count > 1) { <SfButton CssClass="e-flat" OnClick="@(() => _gastos.Remove(l))">Quitar</SfButton> }</td>
+                            </tr>
+                            @foreach (var p in De("expenses", linea))
+                            {
+                                <tr><td colspan="4" class="problema-de-linea">Línea @linea: @p.Message</td></tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @foreach (var p in De("expenses")) { <p class="problema-de-linea">@p.Message</p> }
             @if (!Bloqueado) { <SfButton CssClass="e-flat" OnClick="@(() => _gastos.Add(new()))">Agregar otra cuenta</SfButton> }
 
             <h5>Retenciones (si aplican)</h5>
-            <table class="data-grid">
-                <thead><tr><th>Cuenta de retención</th><th>Base</th><th>Valor retenido</th><th></th></tr></thead>
-                <tbody>
-                    @foreach (var r in _retenciones)
-                    {
-                        <tr>
-                            <td><BuscadorDeCuenta @bind-Cuenta="r.Cuenta" Compacto="true" Deshabilitado="@Bloqueado" /></td>
-                            <td><input class="e-input" type="number" min="0" step="0.01" @bind="r.Base" disabled="@Bloqueado" /></td>
-                            <td><input class="e-input" type="number" min="0" step="0.01" @bind="r.Valor" disabled="@Bloqueado" /></td>
-                            <td>@if (!Bloqueado) { <SfButton CssClass="e-flat" OnClick="@(() => _retenciones.Remove(r))">Quitar</SfButton> }</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-            @if (!Bloqueado) { <SfButton CssClass="e-flat" OnClick="@(() => _retenciones.Add(new() { Base = Bruto }))">Agregar retención</SfButton> }
+            @if (_retenciones.Count > 0)
+            {
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead><tr><th>Cuenta de retención</th><th class="columna-monto">Base</th><th>Tarifa</th><th class="columna-monto">Valor retenido</th><th></th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < _retenciones.Count; i++)
+                            {
+                                var r = _retenciones[i];
+                                var linea = i + 1;
+                                <tr>
+                                    <td>
+                                        @if (r.Libre || Sugeridas.Count == 0)
+                                        {
+                                            <BuscadorDeCuenta @bind-Cuenta="r.Cuenta" Compacto="true" Deshabilitado="@Bloqueado" />
+                                        }
+                                        else
+                                        {
+                                            <select class="e-input" value="@r.Codigo" disabled="@Bloqueado" @onchange="@(e => RetencionElegida(r, e.Value?.ToString()))">
+                                                <option value="">Elija la retención…</option>
+                                                @foreach (var s in Sugeridas)
+                                                {
+                                                    <option value="@s.Code">@s.Code · @s.Name@(s.Rate is { } t ? $" ({s.Kind} {Porcentaje(t)})" : "")</option>
+                                                }
+                                                <option value="@OtraCuenta">Otra cuenta…</option>
+                                            </select>
+                                        }
+                                    </td>
+                                    <td class="columna-monto">
+                                        <input class="e-input" type="number" min="0" step="0.01" value="@r.Base" disabled="@Bloqueado"
+                                               @onchange="@(e => BaseCambiada(r, e.Value?.ToString()))" />
+                                    </td>
+                                    <td>@(r.Tarifa is { } tarifa ? Porcentaje(tarifa) : "—")</td>
+                                    <td class="columna-monto">
+                                        <input class="e-input" type="number" min="0" step="0.01" value="@r.Valor" disabled="@Bloqueado"
+                                               @onchange="@(e => ValorCambiado(r, e.Value?.ToString()))" />
+                                    </td>
+                                    <td>@if (!Bloqueado) { <SfButton CssClass="e-flat" OnClick="@(() => _retenciones.Remove(r))">Quitar</SfButton> }</td>
+                                </tr>
+                                @foreach (var p in De("withholdings", linea))
+                                {
+                                    <tr><td colspan="5" class="problema-de-linea">Retención @linea: @p.Message</td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <small>El valor retenido se calcula con la tarifa vigente de la cuenta (base × tarifa) y se puede corregir.</small>
+            }
+            @if (!Bloqueado) { <SfButton CssClass="e-flat" OnClick="@AgregarRetencion">Agregar retención</SfButton> }
 
             <div class="form-grid">
-                <label class="campo">Cuenta por pagar (contrapartida) *
-                    @if (_cuentasPorPagar.Count > 0)
+                <label class="campo campo-largo">Cuenta por pagar (contrapartida) <span class="obligatorio">*</span>
+                    @if (_config is null || _config.PayableAccounts.Count == 0)
                     {
-                        <select class="e-input" @bind="_cuentaPorPagar" disabled="@Bloqueado">
-                            @foreach (var c in _cuentasPorPagar) { <option value="@c.Code">@c.Code · @c.Name</option> }
-                        </select>
+                        <span class="texto-alerta">
+                            No hay cuentas por pagar para Tesorería: en la matriz contable de Tesorería asigne una cuenta al rol «Cuentas por pagar contables».
+                        </span>
+                    }
+                    else if (_config.PayableAccounts.Count == 1)
+                    {
+                        <input class="e-input" readonly value="@($"{_config.PayableAccounts[0].Code} · {_config.PayableAccounts[0].Name}")" />
                     }
                     else
                     {
-                        <BuscadorDeCuenta @bind-Cuenta="_cuentaPorPagarLibre" Compacto="true" Deshabilitado="@Bloqueado" />
-                        <small>Debe ser una cuenta del rol «Cuentas por pagar contables» de la matriz de Tesorería.</small>
+                        <select class="e-input" @bind="_cuentaPorPagar" disabled="@Bloqueado">
+                            @foreach (var c in _config.PayableAccounts) { <option value="@c.Code">@c.Code · @c.Name</option> }
+                        </select>
                     }
+                    @foreach (var p in De("payableAccount")) { <small class="problema-de-linea">@p.Message</small> }
                 </label>
             </div>
             <p><strong>Bruto @Bruto.ToString("N2", Co)</strong> · retenciones @Retenido.ToString("N2", Co) · <strong>a pagar @Neto.ToString("N2", Co)</strong></p>
         </section>
-        }
 
         @if (_forma == 2)
         {
             <section class="info-card">
                 <h4>3. Envío por el portal</h4>
+                <p>Quién digita y quién autoriza el pago en el portal del banco; se sugieren los firmantes de la cuenta de origen.</p>
                 <div class="form-grid">
-                    <label class="campo">Quién lo digita en el portal * <input class="e-input" maxlength="120" @bind="_cargo" disabled="@(_hecho >= Paso.Enviado)" /></label>
-                    <label class="campo">Quién lo autoriza en el portal * <input class="e-input" maxlength="120" @bind="_autorizo" disabled="@(_hecho >= Paso.Enviado)" /></label>
+                    <NombresDelPortal Cuenta="@CuentaElegida" @bind-Digito="_cargo" @bind-Autorizo="_autorizo" Disabled="@Bloqueado" />
                 </div>
+                @foreach (var p in De("portal")) { <p class="problema-de-linea">@p.Message</p> }
             </section>
         }
     </IndicadorDeCarga>
 
-    <IndicadorDeCarga Cargando="@_corriendo.Activa" Texto="@_textoDeCarga">
-        <section class="info-card">
-            <h4>Avance</h4>
-            <div class="guia-de-pasos">
-                @{ var numero = 0; }
-                @foreach (var (paso, rotulo) in Pasos)
-                {
-                    numero++;
-                    <div class="paso @(_hecho >= paso ? "paso-hecho" : _hecho + 1 == paso ? "paso-activo" : null)">
-                        <span class="paso-numero">@(_hecho >= paso ? "✔" : numero.ToString(CultureInfo.InvariantCulture))</span>
-                        <span>
-                            @rotulo
-                            @if (paso == Paso.Causado && _numero is { } n) { <span> — @_tipo @n</span> }
-                            @if (paso == Paso.Orden && _ordenNumero is not null) { <span> — orden @_ordenNumero</span> }
-                            @if (paso == Paso.Lote && _lote is not null) { <span> — lote @_lote.Number</span> }
-                        </span>
-                    </div>
-                }
-            </div>
-            @foreach (var e in _errores) { <p class="aviso aviso-error">@e</p> }
-            @if (_siguiente is { } s)
-            {
-                <p class="aviso aviso-info"><strong>Siguiente paso:</strong> @s.Texto @if (s.Enlace is not null) { <a href="@s.Enlace">@s.Rotulo</a> }</p>
-            }
-            <div class="toolbar">
-                @if (_hecho < Paso.Enviado)
-                {
-                    <SfButton CssClass="e-primary" Disabled="@_corriendo.Activa" OnClick="@CorrerAsync">@(_hecho == Paso.Ninguno ? "Registrar egreso" : "Continuar")</SfButton>
-                }
-            </div>
-        </section>
-
-        @if (_forma == 2 && _hecho == Paso.Enviado && _ordenId is { } orden)
+    <IndicadorDeCarga Cargando="@(_revisando.Activa || _registrando.Activa)" Texto="@(_registrando.Activa ? "Registrando…" : "Revisando…")">
+        @if (_resultado is null)
         {
             <section class="info-card">
-                <h4>4. Confirmar el pago</h4>
-                <p>Cuando el banco haya pagado, adjunte la constancia (opcional) y confírmelo: se contabiliza la salida del banco y queda el comprobante de pago.</p>
-                <div class="form-grid">
-                    <label class="campo">Fecha del pago <input class="e-input" type="date" @bind="_fechaPago" /></label>
-                    <label class="campo">Referencia del banco <input class="e-input" maxlength="60" @bind="_referencia" /></label>
-                </div>
-                <SubirSoporte OwnerEntityType="@ResultadosClient.DuenoDeSoportes" OwnerEntityPublicId="@orden" OnDisponible="@(id => _soporte = id)" Rotulo="Adjuntar la constancia" />
+                <h4>@(_forma == 2 ? "4" : "3"). Revisar y registrar</h4>
+                @if (_revision is { } rev && Vigente)
+                {
+                    @foreach (var p in De("permissions").Concat(De("voucher")))
+                    {
+                        <p class="aviso @(p.Blocking ? "aviso-error" : "aviso-alerta")">@p.Message</p>
+                    }
+                    @if (rev.CanRegister)
+                    {
+                        <p class="aviso aviso-ok">
+                            Todo en orden. Se pagarán <strong>@rev.Net.ToString("C0", Co)</strong>@(rev.Destination is { } d ? $" a {d}" : "")
+                            (bruto @rev.Gross.ToString("N2", Co), retenido @rev.Withheld.ToString("N2", Co)).
+                        </p>
+                        @if (rev.Problems.Count > 0) { <p class="aviso aviso-alerta">Hay @rev.Problems.Count aviso(s) que no impiden registrar; están junto a cada campo.</p> }
+                    }
+                    else
+                    {
+                        <p class="aviso aviso-error">Hay @rev.Problems.Count(p => p.Blocking) cosa(s) por corregir; están junto a cada campo. No se ha grabado nada.</p>
+                    }
+                    <p>Al registrar se hará, todo junto o nada:</p>
+                    <ol>
+                        @foreach (var paso in rev.Steps) { <li>@paso</li> }
+                    </ol>
+                }
+                else if (_revision is not null)
+                {
+                    <p class="aviso aviso-info">Cambió algo desde la última revisión: vuelva a revisar.</p>
+                }
+                @if (_error is not null) { <p class="aviso aviso-error">@_error</p> }
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@_corriendo.Activa" OnClick="@ConfirmarPagoAsync">Confirmar pagado</SfButton>
+                    <SfButton CssClass="@(PuedeRegistrar ? "e-outline" : "e-primary")" Disabled="@(_revisando.Activa || _registrando.Activa || _config is null)"
+                              OnClick="@RevisarAsync">Revisar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(!PuedeRegistrar || _registrando.Activa)" OnClick="@RegistrarAsync">Registrar egreso</SfButton>
                 </div>
             </section>
         }
-        @if (_hecho == Paso.Pagado)
+        else
         {
-            <p class="aviso aviso-ok">Egreso pagado. El comprobante de pago está en <a href="/tesoreria/comprobantes-de-pago">Comprobantes de pago</a>.</p>
+            var res = _resultado;
+            <section class="info-card">
+                <h4>Egreso registrado</h4>
+                <p class="aviso aviso-ok">
+                    Causación <strong>@res.Voucher</strong> · orden <strong>@res.OrderNumber</strong> · lote <strong>@res.BatchNumber</strong>
+                    — @EtapasDeTesoreria.EstadoDeLote(res.BatchStatus) (etapa «@res.Stage»).
+                </p>
+                @if (res.Pending is { } pendiente) { <p class="aviso aviso-alerta">@pendiente</p> }
+                <p><strong>Qué sigue:</strong> @res.NextStep</p>
+                <div class="toolbar">
+                    <a class="e-btn e-outline" href="@($"/tesoreria/bandeja?etapa={SlugDeEtapa(res.BatchStatus)}")">Ver en la bandeja</a>
+                    <a class="e-btn e-outline" href="@($"/tesoreria/lotes?lote={Uri.EscapeDataString(res.BatchNumber)}")">Abrir el lote</a>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _recorrido!.AbrirAsync(res.OrderPublicId))">Recorrido del pago</SfButton>
+                </div>
+            </section>
+
+            @if (res.BatchStatus == 5 && !_pagado)
+            {
+                <section class="info-card">
+                    <h4>Confirmar el pago</h4>
+                    <p>
+                        Cuando el banco haya hecho el pago, adjunte la constancia y confírmelo: se contabiliza la salida del banco y queda el comprobante de pago.
+                        Si todavía no, puede hacerlo después en <a href="/tesoreria/resultados">Resultados del giro</a>.
+                    </p>
+                    <div class="form-grid">
+                        <label class="campo">Fecha del pago <span class="obligatorio">*</span>
+                            <input class="e-input" type="date" max="@Hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @bind="_fechaPago" />
+                        </label>
+                        <label class="campo">Referencia del banco <input class="e-input" maxlength="60" @bind="_referencia" /></label>
+                    </div>
+                    <SubirSoporte OwnerEntityType="@ResultadosClient.DuenoDeSoportes" OwnerEntityPublicId="@res.OrderPublicId" OnDisponible="@(id => _soporte = id)"
+                                  Rotulo="Adjuntar la constancia (obligatoria)" />
+                    @if (_soporte is null) { <small>Adjunte la constancia del banco para poder confirmar.</small> }
+                    <div class="toolbar">
+                        <SfButton CssClass="e-primary" Disabled="@(_soporte is null || _registrando.Activa)" OnClick="@ConfirmarPagoAsync">Confirmar pagado</SfButton>
+                    </div>
+                </section>
+            }
+            @if (_pagado)
+            {
+                <p class="aviso aviso-ok">Egreso pagado. El comprobante de pago está en <a href="/tesoreria/comprobantes-de-pago">Comprobantes de pago</a>.</p>
+            }
         }
     </IndicadorDeCarga>
+    }
 </div>
+<DialogoDeMotivo @ref="_dialogo" />
+<PagarSeleccionadas @ref="_pagar" Armados="@OrdenArmadaAsync" />
+<RecorridoDelPago @ref="_recorrido" />
 </PermissionGate>
 
 @code {
     private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private const string OtraCuenta = "__otra";
 
     /// <summary>Feature 031: la orden que ya existe y se paga aquí (sin causar de nuevo).</summary>
     [SupplyParameterFromQuery(Name = "orden")] public Guid? OrdenQueSePaga { get; set; }
 
-    private bool _desdeOrden;
-    private string _beneficiarioNombre = "";
-    private decimal _valorDeLaOrden;
-
-    /// <summary>Hasta dónde llegó el egreso; cada paso es una llamada a la API de siempre.</summary>
-    public enum Paso { Ninguno, Borrador, Causado, Orden, Lote, Aprobado, Enviado, Pagado }
-
-    private static readonly (Paso, string)[] Pasos =
-    [
-        (Paso.Borrador, "Comprobante de causación guardado"), (Paso.Causado, "Causación contabilizada"), (Paso.Orden, "Orden de pago lista"),
-        (Paso.Lote, "Lote armado y enviado a aprobación"), (Paso.Aprobado, "Lote aprobado"), (Paso.Enviado, "Enviado al banco"), (Paso.Pagado, "Pagado"),
-    ];
+    private OrdenDePagoDto? _ordenExistente;
+    private string? _avisoDeOrden;
+    private PagarSeleccionadas? _pagar;
 
     private sealed class LineaDeGasto { public CuentaBuscadaDto? Cuenta { get; set; } public string Centro { get; set; } = ""; public decimal Valor { get; set; } }
-    private sealed class LineaDeRetencion { public CuentaBuscadaDto? Cuenta { get; set; } public decimal Base { get; set; } public decimal Valor { get; set; } }
-    private sealed class ItemCrudo { public Guid PublicId { get; set; } public string Name { get; set; } = ""; }
-    private sealed record CuentaPorPagarItem(string Code, string Name);
 
-    private readonly EstadoDeCarga _catalogos = new(), _corriendo = new();
+    /// <summary>Una retención: elegida de las sugeridas (con su tarifa) o, con «Otra cuenta…», buscada en el plan.</summary>
+    private sealed class LineaDeRetencion
+    {
+        public string Codigo { get; set; } = "";
+        public bool Libre { get; set; }
+        public CuentaBuscadaDto? Cuenta { get; set; }
+        public decimal? Tarifa { get; set; }
+        public decimal Base { get; set; }
+        public decimal Valor { get; set; }
+        public bool ValorEditado { get; set; }
+        public string CodigoFinal => Libre ? Cuenta?.Code ?? "" : Codigo;
+    }
+
+    private sealed class ItemCrudo { public Guid PublicId { get; set; } public string Name { get; set; } = ""; }
+
+    private readonly EstadoDeCarga _carga = new(), _revisando = new(), _registrando = new();
+    private ConfiguracionDelEgresoDto? _config;
     private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
-    private IReadOnlyList<TipoComprobanteDto> _tipos = [];
     private List<ItemCrudo> _centros = [];
-    private List<CuentaPorPagarItem> _cuentasPorPagar = [];
     private List<LineaDeGasto> _gastos = [new()];
     private List<LineaDeRetencion> _retenciones = [];
     private PersonSearchPicker.PersonSearchItem? _beneficiario;
-    private CuentaBuscadaDto? _cuentaPorPagarLibre;
-    private string _cuenta = "", _tipo = "CG", _cuentaPorPagar = "", _concepto = "", _textoDeCarga = "Registrando…";
-    private string? _cargo, _autorizo, _referencia, _ordenNumero;
+    private string _cuenta = "", _tipo = "", _cuentaPorPagar = "", _concepto = "";
+    private string? _cargo, _autorizo, _referencia, _error, _firmaRevisada;
     private int _forma = 2;
     private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today), _fechaPago = DateOnly.FromDateTime(DateTime.Today);
-    private Paso _hecho;
-    private Guid? _borrador, _ordenId, _soporte;
-    private long? _numero;
-    private LoteDePagoDto? _lote;
-    private List<string> _errores = [];
-    private (string Texto, string? Enlace, string? Rotulo)? _siguiente;
-    private ClaveDeOperacion _claveOrden = new(), _claveLote = new(), _claveResultado = new();
+    private RevisionDelEgresoDto? _revision;
+    private EgresoDirectoDto? _resultado;
+    private Guid? _soporte;
+    private bool _pagado;
+    private ClaveDeOperacion _clave = new(), _claveResultado = new();
+    private DialogoDeMotivo? _dialogo;
+    private RecorridoDelPago? _recorrido;
 
-    private bool Bloqueado => _hecho >= Paso.Borrador;
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    private bool Bloqueado => _resultado is not null;
     private decimal Bruto => _gastos.Sum(g => g.Valor);
     private decimal Retenido => _retenciones.Sum(r => r.Valor);
     private decimal Neto => Bruto - Retenido;
-    private string? CodigoCuentaPorPagar => _cuentasPorPagar.Count > 0 ? _cuentaPorPagar : _cuentaPorPagarLibre?.Code;
+    private bool AlgunaPideCentro => _gastos.Any(g => g.Cuenta?.RequiresCostCenter == true);
+    private IReadOnlyList<CuentaSugeridaDelEgresoDto> Sugeridas => _config?.WithholdingAccounts ?? [];
+    private Guid? CuentaElegida => Guid.TryParse(_cuenta, out var c) ? c : null;
+
+    /// <summary>La revisión vale mientras no cambie nada de lo que se registraría.</summary>
+    private bool Vigente => _firmaRevisada is not null && _firmaRevisada == Firma();
+    private bool PuedeRegistrar => _revision is { CanRegister: true } && Vigente && _resultado is null && _config is { MissingPermissions.Count: 0 };
 
     protected override async Task OnInitializedAsync()
     {
-        using var carga = _catalogos.Iniciar();
+        using var carga = _carga.Iniciar();
+        var config = EgresoApi.ConfiguracionAsync();
         var cuentas = Cuentas.CuentasAsync();
-        var tipos = Contabilidad.ListarTiposDeComprobanteAsync();
         var centros = Http.TryGetListAsync<ItemCrudo>("/api/core/cost-centers?PageNumber=1&PageSize=500");
-        var reglas = Matrices.ReglasAsync(MatricesDeRecaudoYTesoreriaClient.Tesoreria);
-        await Task.WhenAll(cuentas, tipos, centros, reglas);
+        await Task.WhenAll(config, cuentas, centros);
+        if (config.Result.IsSuccess) _config = config.Result.Value;
+        else _error = config.Result.ErrorMessage ?? "No se pudo cargar la configuración del egreso.";
+        // Las cuentas propias de pagos (bit 2) y del fondo de liquidez (bit 16), las mismas que admite un lote.
         _cuentas = cuentas.Result.IsSuccess ? cuentas.Result.Value?.Where(x => (x.Purposes & (2 | 16)) != 0).ToList() ?? [] : [];
-        _tipos = tipos.Result.IsSuccess ? tipos.Result.Value?.Where(t => t.IsActive && t.Usage == "Manual").ToList() ?? [] : [];
-        if (_tipos.Count > 0 && _tipos.All(t => t.Code != _tipo)) _tipo = _tipos[0].Code;
         _centros = centros.Result;
-        _cuentasPorPagar = reglas.Result.IsSuccess
-            ? (reglas.Result.Value ?? []).Where(r => r.Role == "CuentaPorPagarContable").GroupBy(r => r.AccountCode).Select(g => new CuentaPorPagarItem(g.Key, g.First().AccountName))
-                .OrderBy(c => c.Code).ToList()
-            : [];
-        if (_cuentasPorPagar.Count > 0) _cuentaPorPagar = _cuentasPorPagar[0].Code;
-        if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
+        ValoresIniciales();
         if (OrdenQueSePaga is { } orden) await DesdeOrdenAsync(orden);
     }
 
     /// <summary>
-    /// Feature 031 (FR-009): arranca con una orden que ya existe. Su causación la hizo el módulo que la creó (Recaudo para terceros, la devolución de un saldo a
-    /// favor), así que el egreso queda en «Causado» y «Continuar» la revalida, arma el lote, lo aprueba y lo envía.
+    /// Feature 031 (FR-009): la orden la causó el módulo que la creó (Recaudo para terceros, la devolución de un saldo a favor). Si no está lista se revalida;
+    /// lista y sin lote, «Armar el lote de pago» abre «Pagar seleccionadas» con ella.
     /// </summary>
     private async Task DesdeOrdenAsync(Guid orden)
     {
         var o = await OrdenesApi.OrdenAsync(orden);
-        if (!o.IsSuccess || o.Value is null) { await Notification.ErrorAsync(o.ErrorMessage ?? "No se encontró la orden de pago."); return; }
+        if (!o.IsSuccess || o.Value is null) { _avisoDeOrden = o.ErrorMessage ?? "No se encontró la orden de pago."; return; }
         if (!string.IsNullOrEmpty(o.Value.BatchNumber))
         {
-            await Notification.WarningAsync($"La orden {o.Value.Number} ya está en el lote {o.Value.BatchNumber}: siga en Lotes de pago.");
+            _ordenExistente = o.Value;
+            _avisoDeOrden = $"La orden {o.Value.Number} ya está en el lote {o.Value.BatchNumber}: siga en la bandeja o en Lotes de pago.";
             return;
         }
-        _desdeOrden = true;
-        _ordenId = o.Value.PublicId;
-        _ordenNumero = o.Value.Number;
-        _beneficiarioNombre = o.Value.BeneficiaryName;
-        _valorDeLaOrden = o.Value.NetAmount;
-        _concepto = o.Value.Concept;
-        // La forma de la orden (1 transferencia, 2 cheque) no es la de esta pantalla (2 portal, 1 archivo, 3 cheque).
-        _forma = o.Value.Form == 2 ? 3 : 2;
-        if (o.Value.ScheduledBankAccountPublicId is { } programada) _cuenta = programada.ToString();
-        _hecho = Paso.Causado;
+        if (o.Value.Status != 3)
+        {
+            var revalidada = await OrdenesApi.RevalidarAsync(orden, new ClaveDeOperacion());
+            if (revalidada.IsSuccess && revalidada.Value is not null) o = revalidada;
+        }
+        _ordenExistente = o.Value;
+        if (o.Value!.Status != 3)
+        {
+            var motivos = o.Value.PendingReasons;
+            _avisoDeOrden = $"La orden {o.Value.Number} todavía no está lista para pagar." +
+                (motivos.Count > 0 ? " Motivo: " + string.Join("; ", motivos.Select(EtapasDeTesoreria.Motivo)) : "") +
+                " Complete lo que falta (por ejemplo, la cuenta bancaria del beneficiario) y vuelva a abrir esta pantalla.";
+        }
+    }
+
+    private async Task OrdenArmadaAsync()
+    {
+        if (OrdenQueSePaga is { } orden && await OrdenesApi.OrdenAsync(orden) is { IsSuccess: true, Value: { } o })
+        {
+            _ordenExistente = o;
+            _avisoDeOrden = string.IsNullOrEmpty(o.BatchNumber) ? null : $"La orden {o.Number} quedó en el lote {o.BatchNumber}: siga en la bandeja o en Lotes de pago.";
+        }
+    }
+
+    private void ValoresIniciales()
+    {
+        if (_config is { } cfg)
+        {
+            if (cfg.VoucherTypes.Count > 0) _tipo = cfg.VoucherTypes[0].Code;
+            if (cfg.PayableAccounts.Count > 0) _cuentaPorPagar = cfg.PayableAccounts[0].Code;
+        }
+        if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
     }
 
     private void BeneficiarioElegido(PersonSearchPicker.PersonSearchItem? persona)
@@ -303,218 +485,146 @@
         if (!Bloqueado) _beneficiario = persona;
     }
 
-    private Task NuevoAsync()
+    private void Nuevo()
     {
-        _desdeOrden = false;
-        _hecho = Paso.Ninguno;
-        _borrador = _ordenId = _soporte = null;
-        _numero = null;
-        _ordenNumero = null;
-        _lote = null;
-        _siguiente = null;
-        _errores = [];
+        _resultado = null;
+        _revision = null;
+        _firmaRevisada = null;
+        _error = null;
+        _beneficiario = null;
         _gastos = [new()];
         _retenciones = [];
         _concepto = "";
         _referencia = null;
-        _claveOrden = new();
-        _claveLote = new();
+        _soporte = null;
+        _pagado = false;
+        _fecha = _fechaPago = Hoy;
+        _clave = new();
         _claveResultado = new();
-        return Task.CompletedTask;
+        ValoresIniciales();
     }
 
-    private string? Falta()
+    private void AgregarRetencion() => _retenciones.Add(new() { Base = Bruto });
+
+    private void RetencionElegida(LineaDeRetencion r, string? codigo)
     {
-        if (_beneficiario is null) return "Elija el beneficiario.";
-        if (string.IsNullOrWhiteSpace(_concepto)) return "Escriba el concepto del egreso.";
-        if (!Guid.TryParse(_cuenta, out _)) return "Elija la cuenta del banco de origen.";
-        if (_gastos.Any(g => g.Cuenta is null || g.Valor <= 0)) return "Cada línea de gasto lleva su cuenta y un valor mayor que cero.";
-        if (_retenciones.Any(r => r.Cuenta is null || r.Valor <= 0)) return "Cada retención lleva su cuenta y su valor (o quítela).";
-        if (string.IsNullOrWhiteSpace(CodigoCuentaPorPagar)) return "Elija la cuenta por pagar de la contrapartida.";
-        if (Neto <= 0) return "Lo que se paga debe ser mayor que cero.";
-        if (_forma == 2 && (string.IsNullOrWhiteSpace(_cargo) || string.IsNullOrWhiteSpace(_autorizo))) return "Indique quién digita y quién autoriza el pago en el portal.";
-        return null;
+        if (codigo == OtraCuenta) { r.Libre = true; r.Codigo = ""; r.Tarifa = null; return; }
+        r.Codigo = codigo ?? "";
+        r.Tarifa = Sugeridas.FirstOrDefault(s => s.Code == r.Codigo)?.Rate;
+        if (r.Base <= 0m) r.Base = Bruto;
+        r.ValorEditado = false;
+        Recalcular(r);
     }
 
-    private BorradorRequest Comprobante()
+    private void BaseCambiada(LineaDeRetencion r, string? texto)
     {
-        var persona = _beneficiario!.PublicId;
-        var detalle = _concepto.Trim();
-        var lineas = new List<LineaDeBorradorRequest>();
-        lineas.AddRange(_gastos.Select(g => new LineaDeBorradorRequest(g.Cuenta!.Code, null, Guid.TryParse(g.Centro, out var c) ? c : null, persona, null, null,
-            g.Valor, 0m, detalle, null)));
-        lineas.AddRange(_retenciones.Select(r => new LineaDeBorradorRequest(r.Cuenta!.Code, null, null, persona, null, null, 0m, r.Valor, detalle, r.Base)));
-        lineas.Add(new LineaDeBorradorRequest(CodigoCuentaPorPagar!, null, null, persona, null, null, 0m, Neto, detalle, null));
-        return new BorradorRequest(_tipo, _fecha, $"Egreso: {detalle}", lineas);
+        r.Base = Decimal(texto);
+        Recalcular(r);
     }
 
-    /// <summary>Corre los pasos que faltan, en orden; se detiene en el primero que no se puede hacer y dice por qué.</summary>
-    private async Task CorrerAsync()
+    private void ValorCambiado(LineaDeRetencion r, string? texto)
     {
-        _errores = [];
-        _siguiente = null;
-        if (_hecho == Paso.Ninguno && Falta() is { } falta) { await Notification.WarningAsync(falta); return; }
-        if (_desdeOrden && !Guid.TryParse(_cuenta, out _)) { await Notification.WarningAsync("Elija la cuenta del banco de origen."); return; }
-        if (_desdeOrden && _forma == 2 && (string.IsNullOrWhiteSpace(_cargo) || string.IsNullOrWhiteSpace(_autorizo)))
-        {
-            await Notification.WarningAsync("Indique quién digita y quién autoriza el pago en el portal.");
-            return;
-        }
-        using var carga = _corriendo.Iniciar();
-        try
-        {
-            if (_hecho < Paso.Borrador && !await GuardarBorradorAsync()) return;
-            if (_hecho < Paso.Causado && !await ContabilizarAsync()) return;
-            if (_hecho < Paso.Orden && !await OrdenAsync()) return;
-            if (_hecho < Paso.Lote && !await LoteAsync()) return;
-            if (_hecho < Paso.Aprobado && !await AprobarAsync()) return;
-            if (_hecho < Paso.Enviado) await EnviarAsync();
-        }
-        finally { _textoDeCarga = "Registrando…"; }
+        r.Valor = Decimal(texto);
+        r.ValorEditado = true;
     }
 
-    private async Task<bool> GuardarBorradorAsync()
+    /// <summary>Base × tarifa al peso, mientras la persona no haya escrito el valor a mano.</summary>
+    private static void Recalcular(LineaDeRetencion r)
     {
-        _textoDeCarga = "Guardando la causación…";
-        var r = _borrador is { } id ? await Contabilidad.ActualizarBorradorAsync(id, Comprobante()) : await Contabilidad.GuardarBorradorAsync(Comprobante());
-        if (!r.IsSuccess) { _errores.Add(r.ErrorMessage ?? "No se pudo guardar el comprobante de causación."); return false; }
-        _borrador = r.Value!.PublicId;
-        var bloqueantes = r.Value.Errors.Where(e => e.Severity != "Aviso").ToList();
-        if (bloqueantes.Count > 0)
-        {
-            _errores.AddRange(bloqueantes.Select(e => $"Línea {e.LineNumber}: {e.Message}"));
-            _errores.Add("Corrija la imputación: el comprobante quedó como borrador y se actualiza al continuar.");
-            return false;
-        }
-        _hecho = Paso.Borrador;
-        return true;
+        if (r.ValorEditado || r.Tarifa is not { } tarifa) return;
+        r.Valor = Math.Round(r.Base * tarifa, 0, MidpointRounding.AwayFromZero);
     }
 
-    private async Task<bool> ContabilizarAsync()
+    private static decimal Decimal(string? texto) =>
+        decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) ? v : 0m;
+
+    private static string Porcentaje(decimal tarifa) => (tarifa * 100m).ToString("0.###", Co) + " %";
+
+    private EgresoDirectoRequest Solicitud() => new(
+        _beneficiario?.PublicId ?? Guid.Empty,
+        _fecha,
+        _concepto.Trim(),
+        CuentaElegida ?? Guid.Empty,
+        _forma,
+        _tipo,
+        _cuentaPorPagar,
+        _gastos.Select(g => new LineaDeGastoDelEgresoRequest(g.Cuenta?.Code ?? "",
+            g.Cuenta?.RequiresCostCenter == true && Guid.TryParse(g.Centro, out var c) ? c : null, g.Valor, null)).ToList(),
+        _retenciones.Select(r => new LineaDeRetencionDelEgresoRequest(r.CodigoFinal, r.Base, r.Valor)).ToList(),
+        _forma == 2 ? _cargo?.Trim() : null,
+        _forma == 2 ? _autorizo?.Trim() : null);
+
+    private string Firma() => JsonSerializer.Serialize(Solicitud());
+
+    /// <summary>Los problemas de la última revisión vigente para un campo (y una línea, si se da).</summary>
+    private IEnumerable<ProblemaDelEgresoDto> De(string campo, int? linea = null) =>
+        _revision is { } r && Vigente ? r.Problems.Where(p => p.Field == campo && p.Line == linea) : [];
+
+    private static bool SeResuelveEnCuentasDestino(string codigo) => EtapasDeTesoreria.SeResuelveEnCuentasDestino(codigo);
+
+    private static string AyudaDeForma(int forma) => forma switch
     {
-        _textoDeCarga = "Contabilizando la causación…";
-        var r = await Contabilidad.ContabilizarAsync(_borrador!.Value);
+        1 => "Se genera un archivo para cargar en el banco.",
+        3 => "Se gira un cheque; no necesita cuenta destino.",
+        _ => "Se paga digitándolo en el portal del banco.",
+    };
+
+    private static string SlugDeEtapa(int estadoDelLote) => EtapasDeTesoreria.EtapaDeLote(estadoDelLote) switch
+    {
+        EtapasDeTesoreria.Programado => "programado",
+        EtapasDeTesoreria.Pagado => "pagado",
+        EtapasDeTesoreria.Devuelto => "devuelto",
+        _ => "en-proceso",
+    };
+
+    private async Task RevisarAsync()
+    {
+        _error = null;
+        using var carga = _revisando.Iniciar();
+        var firma = Firma();
+        var r = await EgresoApi.RevisarAsync(Solicitud());
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo revisar el egreso."; return; }
+        _revision = r.Value;
+        _firmaRevisada = firma;
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (!PuedeRegistrar || _revision is not { } rev) return;
+        var ok = await _dialogo!.PedirAsync("Registrar el egreso",
+            $"Se causará el gasto con un comprobante {_tipo}, se creará la orden por {rev.Net.ToString("C0", Co)}" +
+            (rev.Destination is { } d ? $" a {d}" : "") + " y se armará el lote. Lo contabilizado no se edita: si hay un error, se corrige con una reversión.",
+            "Registrar egreso", conMotivo: false, peligro: false);
+        if (ok is null) return;
+        _error = null;
+        using var carga = _registrando.Iniciar();
+        var r = await EgresoApi.RegistrarAsync(Solicitud(), _clave);
         if (!r.IsSuccess)
         {
-            _errores.AddRange(r.ErroresDeLinea().Select(e => $"Línea {e.LineNumber}: {e.Message}"));
-            _errores.Add(r.ErrorMessage ?? "No se pudo contabilizar la causación.");
-            _hecho = Paso.Ninguno;
-            return false;
+            _error = r.ErrorMessage ?? "No se registró el egreso.";
+            // La revisión se rehace para ubicar lo que falló junto a cada campo; no se grabó nada.
+            var revision = await EgresoApi.RevisarAsync(Solicitud());
+            if (revision.IsSuccess) { _revision = revision.Value; _firmaRevisada = Firma(); }
+            _clave = new();
+            return;
         }
-        _numero = r.Value!.Number;
-        _hecho = Paso.Causado;
-        return true;
-    }
-
-    private async Task<bool> OrdenAsync()
-    {
-        _textoDeCarga = "Creando la orden de pago…";
-        if (_ordenId is null)
-        {
-            var clave = string.Create(CultureInfo.InvariantCulture, $"{_tipo}#{_numero}");
-            var r = await CuentasPorPagarApi.ConvertirAsync(new ConversionDeCuentaPorPagarRequest(_beneficiario!.PublicId, clave, Neto, _fecha, _concepto.Trim()), _claveOrden);
-            if (!r.IsSuccess || r.Value?.PaymentOrderPublicId is not { } orden) { _errores.Add(r.ErrorMessage ?? "No se pudo crear la orden de pago."); return false; }
-            _ordenId = orden;
-            _ordenNumero = r.Value.OrderNumber;
-        }
-        if (_forma == 3)
-        {
-            var actual = await OrdenesApi.OrdenAsync(_ordenId.Value);
-            if (actual.IsSuccess && actual.Value!.Form != 2)
-            {
-                var cheque = await OrdenesApi.PagarConChequeAsync(_ordenId.Value, new MotivoDeOrdenRequest("Egreso directo pagado con cheque"), new ClaveDeOperacion());
-                if (!cheque.IsSuccess) { _errores.Add(cheque.ErrorMessage ?? "No se pudo pasar la orden a cheque."); return false; }
-            }
-        }
-        var o = await OrdenesApi.OrdenAsync(_ordenId.Value);
-        if (o.IsSuccess && o.Value!.Status != 3)
-        {
-            var revalidada = await OrdenesApi.RevalidarAsync(_ordenId.Value, new ClaveDeOperacion());
-            o = revalidada.IsSuccess ? revalidada : o;
-        }
-        if (!o.IsSuccess || o.Value!.Status != 3)
-        {
-            var motivos = o.Value?.PendingReasons ?? [];
-            _errores.Add($"La orden {_ordenNumero} no quedó lista para pagar." + (motivos.Count > 0 ? " Motivo: " + string.Join("; ", motivos.Select(Ordenes.Motivo)) : ""));
-            _siguiente = ("complete lo que falta (por ejemplo, la cuenta bancaria registrada y aprobada del beneficiario) y pulse «Continuar».", "/tesoreria/ordenes",
-                "Ir a Órdenes de pago");
-            return false;
-        }
-        _hecho = Paso.Orden;
-        return true;
-    }
-
-    private async Task<bool> LoteAsync()
-    {
-        _textoDeCarga = "Armando el lote…";
-        if (_lote is null)
-        {
-            var formaDelLote = _forma;
-            var r = await LotesApi.CrearAsync(new CrearLoteRequest(Guid.Parse(_cuenta), formaDelLote, _fecha, [_ordenId!.Value], null, null, $"Egreso directo: {_concepto.Trim()}"), _claveLote);
-            if (!r.IsSuccess) { _errores.Add(r.ErrorMessage ?? "No se pudo armar el lote."); return false; }
-            _lote = r.Value;
-        }
-        if (_lote!.Status == 1)
-        {
-            var e = await LotesApi.EnviarAAprobacionAsync(_lote.PublicId, new ClaveDeOperacion());
-            if (!e.IsSuccess) { _errores.Add(e.ErrorMessage ?? "No se pudo enviar el lote a aprobación."); return false; }
-            _lote = e.Value;
-        }
-        _hecho = Paso.Lote;
-        return true;
-    }
-
-    private async Task<bool> AprobarAsync()
-    {
-        _textoDeCarga = "Aprobando el lote…";
-        // Otra persona pudo aprobarlo en Lotes de pago mientras tanto: se relee antes de decidir.
-        var actual = await LotesApi.LoteAsync(_lote!.PublicId);
-        if (actual.IsSuccess && actual.Value is not null) _lote = actual.Value;
-        if (_lote!.Status == 2)
-        {
-            var a = await LotesApi.AprobarAsync(_lote.PublicId, null, new ClaveDeOperacion());
-            if (!a.IsSuccess)
-            {
-                _errores.Add(a.ErrorMessage ?? "No se pudo aprobar el lote.");
-                _siguiente = ("lo aprueba otra persona con el permiso de aprobar lotes; después vuelva aquí y pulse «Continuar» (o siga en Lotes de pago).", "/tesoreria/lotes",
-                    "Ir a Lotes de pago");
-                return false;
-            }
-            _lote = a.Value;
-        }
-        if (_lote!.Status == 2) { _siguiente = ("faltan aprobaciones de otro nivel; cuando estén, pulse «Continuar».", "/tesoreria/lotes", "Ir a Lotes de pago"); return false; }
-        _hecho = Paso.Aprobado;
-        return true;
-    }
-
-    private async Task EnviarAsync()
-    {
-        switch (_forma)
-        {
-            case 2:
-                _textoDeCarga = "Marcando enviado por el portal…";
-                var r = await LotesApi.EnviadoPorPortalAsync(_lote!.PublicId, new EnvioAlBancoRequest(_cargo!.Trim(), _autorizo!.Trim()), new ClaveDeOperacion());
-                if (!r.IsSuccess) { _errores.Add(r.ErrorMessage ?? "No se pudo marcar el lote enviado."); return; }
-                _lote = r.Value;
-                _hecho = Paso.Enviado;
-                break;
-            case 1:
-                _siguiente = ("generar el archivo del lote, cargarlo en el banco y marcarlo enviado; después registrar el resultado.", "/tesoreria/lotes", "Ir a Lotes de pago");
-                break;
-            default:
-                _siguiente = ("emitir el cheque del lote y entregarlo; el pago se registra al cobrarse.", "/tesoreria/cheques-girados", "Ir a Cheques girados");
-                break;
-        }
+        _resultado = r.Value;
+        await Notification.SuccessAsync($"Egreso registrado: {_resultado!.Voucher}, orden {_resultado.OrderNumber}.");
     }
 
     private async Task ConfirmarPagoAsync()
     {
-        _errores = [];
-        using var carga = _corriendo.Iniciar();
-        _textoDeCarga = "Registrando el pago…";
-        var r = await ResultadosApi.RegistrarAsync(_ordenId!.Value, new RegistrarResultadoRequest("Disbursed", _fechaPago, _referencia?.Trim(), null, null, _soporte), _claveResultado);
-        if (!r.IsSuccess) { _errores.Add(r.ErrorMessage ?? "No se pudo registrar el pago."); return; }
-        _hecho = Paso.Pagado;
-        await Notification.SuccessAsync($"Egreso pagado: orden {_ordenNumero}.");
+        if (_resultado is not { } res || _soporte is null) return;
+        if (_fechaPago > Hoy) { await Notification.WarningAsync("La fecha del pago no puede ser posterior a hoy."); return; }
+        var ok = await _dialogo!.PedirAsync($"Confirmar el pago de la orden {res.OrderNumber}",
+            "Confirma que el banco hizo el pago. Se contabiliza la salida del banco y queda el comprobante de pago; un pago confirmado no se puede devolver desde aquí.",
+            "Confirmar pagado", conMotivo: false, peligro: false);
+        if (ok is null) return;
+        using var carga = _registrando.Iniciar();
+        var r = await ResultadosApi.RegistrarAsync(res.OrderPublicId, new RegistrarResultadoRequest("Disbursed", _fechaPago, _referencia?.Trim(), null, null, _soporte),
+            _claveResultado);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el pago."); return; }
+        _pagado = true;
+        await Notification.SuccessAsync($"Egreso pagado: orden {res.OrderNumber}.");
     }
 }

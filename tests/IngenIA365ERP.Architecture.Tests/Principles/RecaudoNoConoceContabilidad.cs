@@ -36,8 +36,8 @@ public class RecaudoNoConoceContabilidad
         ("IngenIA365ERP.Application.Common.Integration.Accounting.IContabilidadParaRecaudo",
             // 2026-11-16 (pedido del dueño): la cuenta de cada concepto vario según la matriz, informativa para la configuración.
             // 2026-12-01 (pedido del dueño): la cuenta del concepto se elige en su configuración y queda como su regla en la matriz.
-            ["CompletitudDeLaMatrizAsync", "CuentaParaConceptoAsync", "CuentasDeConceptosVariosAsync", "CuentasPorCobrarComercialesAsync", "EstadoDelPeriodoAsync",
-                "EvaluarAsync", "FijarCuentaDeConceptoVarioAsync", "SaldoContableAsync"]),
+            ["CompletitudDeLaMatrizAsync", "CuentaDelDescuentoDeConceptoAsync", "CuentaParaConceptoAsync", "CuentasDeConceptosVariosAsync", "CuentasPorCobrarComercialesAsync", "EstadoDelPeriodoAsync",
+                "EvaluarAsync", "FijarCuentaDeConceptoVarioAsync", "FijarCuentaDelDescuentoDeConceptoAsync", "SaldoContableAsync"]),
     ];
 
     /// <summary>Los espacios del consumidor contable de Recaudo, que no dependen de Recaudo (la inversa).</summary>

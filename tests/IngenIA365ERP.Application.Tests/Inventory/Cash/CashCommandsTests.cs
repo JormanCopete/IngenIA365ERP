@@ -187,7 +187,8 @@ public class CashCommandsTests
         // tenga ViewAll (los cajeros de COOFLOPAL son administradores); la ajena, no.
         var t = await CrearAsync();
         t.V.Compras.Parametro(Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo,
-            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreCiego, "true");
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreCiego,
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CierreCiegoTodosLosMedios);
         SesionesDeCaja Sencillas() => new(t.Db, t.K.Actor, t.K.Alcance, t.K.Permisos,
             new IngenIA365ERP.Application.Receipts.Common.ParametrosDeCaja(t.K.Lector()), t.V.Compras.C.Reloj);
 
@@ -203,6 +204,32 @@ public class CashCommandsTests
         propiaConViewAll.Blind.Should().BeTrue("la caja propia es ciega aunque se vean todas las sesiones");
         (supervisor.Blind, supervisor.Total).Should().Be((false, (await t.Sesiones().EsperadoAsync(ajena, null, default)).Total));
         (await Sencillas().CierreCiegoAsync(false, default)).Should().BeTrue("con el arqueo sencillo no manda lo sellado en la sesión");
+    }
+
+    [Fact]
+    public async Task Con_el_cierre_ciego_solo_del_efectivo_el_cajero_ve_los_demas_medios_y_no_el_efectivo_ni_el_total()
+    {
+        // 2026-12-03 (pedido del dueño): contar a ciegas tarjetas y transferencias era demorado; sólo el efectivo se cuenta sin ver lo esperado.
+        var t = await CrearAsync();
+        t.V.Compras.Parametro(Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo,
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreCiego,
+            Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        var datafono = new IngenIA365ERP.Domain.Entities.Core.Payments.CardTerminal { CardAcquirerId = t.V.Tarjeta.CardAcquirerId!.Value, Code = "TER01" };
+        t.Db.CardTerminals.Add(datafono);
+        await t.Db.SaveChangesAsync();
+        await t.V.VentaConfirmadaAsync(lineas: t.V.Linea(t.V.P1, 1m));
+        await t.V.VentaConfirmadaAsync(total => [new DocumentPaymentInput(t.V.Tarjeta.PublicId, total, AuthorizationCode: "123456", Last4: "4242",
+            CardTerminalPublicId: datafono.PublicId, CashSessionPublicId: t.V.Sesion.PublicId)], lineas: t.V.Linea(t.V.P1, 1m));
+        t.K.Permisos.HasPermissionAsync(SesionesDeCaja.PermisoVerTodas, Arg.Any<CancellationToken>()).Returns(false);
+        var sesiones = new SesionesDeCaja(t.Db, t.K.Actor, t.K.Alcance, t.K.Permisos,
+            new IngenIA365ERP.Application.Receipts.Common.ParametrosDeCaja(t.K.Lector()), t.V.Compras.C.Reloj);
+
+        var cajero = await sesiones.EsperadoDtoAsync(t.V.Sesion, default);
+
+        (cajero.Blind, cajero.Total).Should().Be((true, (decimal?)null), "algún medio se oculta y el total dejaría deducir el efectivo");
+        cajero.Lines.Where(l => l.PaymentMeans.Class == Domain.Enums.Core.PaymentMeansClass.Cash).Should().NotBeEmpty().And.OnlyContain(l => l.Expected == null);
+        cajero.Lines.Where(l => l.PaymentMeans.Class != Domain.Enums.Core.PaymentMeansClass.Cash).Should().NotBeEmpty().And.OnlyContain(l => l.Expected != null);
+        (await sesiones.CierreCiegoAsync(false, default)).Should().BeTrue("el arqueo queda marcado como ciego");
     }
 
     [Fact]
@@ -455,6 +482,21 @@ public class CashCommandsTests
         var retiro = t.Db.CashMovementDetails.Single();
         (retiro.Kind, retiro.Amount, retiro.Destination).Should().Be((CashMovementKind.WithdrawalToSafe, total, CashMovementDestination.Safe));
         t.Db.CashCounts.Single().Status.Should().Be(DocumentStatus.Confirmed);
+    }
+
+    [Fact]
+    public async Task El_retiro_de_cierre_a_la_caja_fuerte_queda_marcado_para_que_la_caja_principal_lo_pase_alli()
+    {
+        // 2026-12-03 (pedido del dueño): «Llevar a la caja fuerte» al cerrar el punto de venta; la caja principal lo recibe y lo pasa a la caja fuerte.
+        var t = await CrearAsync();
+        var sesion = t.SesionEn(t._caja2, 50_000m);
+        var total = await t.VentaEnEfectivoAsync(sesion);
+
+        var r = await t.Cerrar().Handle(new CloseCashSessionCommand(sesion.PublicId, [Efectivo(t.V, 50_000m + total)],
+            new ClosingWithdrawalInput(CashMovementDestination.Safe, ToVault: true)), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        t.V.Documento(r.Value.ClosingWithdrawalDocument!.DocumentPublicId).Reason.Should().Be(ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda);
     }
 
     // ------------------------------------------------------------------------------------------------ movimientos --

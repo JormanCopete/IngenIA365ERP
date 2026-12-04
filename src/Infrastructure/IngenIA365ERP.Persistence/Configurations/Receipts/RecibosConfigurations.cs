@@ -121,6 +121,10 @@ public class ReceiptApplicationConfiguration : IEntityTypeConfiguration<ReceiptA
         // calcula con el parámetro entero y queda en AdvanceDiscount).
         builder.Property(e => e.AdvanceDiscount).Monto();
         builder.Property(e => e.AdvanceDiscountFraction).Tarifa();
+        // Feature 032 (migración DescuentoDeConceptoVario): la opción de descuento del concepto vario.
+        builder.Property(e => e.ConceptDiscount).Monto();
+        builder.Property(e => e.ConceptDiscountOptionCode).HasMaxLength(10);
+        builder.Property(e => e.ConceptDiscountFraction).Tarifa();
         builder.Property(e => e.ProductNumber).HasMaxLength(40);
         builder.Property(e => e.CrossDocumentReference).HasMaxLength(60);
         builder.Property(e => e.ModuleVoucherNumber).HasMaxLength(40);

@@ -45,8 +45,12 @@ public sealed record CashSessionDto(
 /// <summary>Lo esperado de un medio: base, recibos, anulaciones, entradas y salidas.</summary>
 public sealed record EsperadoDeMedioDto(Guid PaymentMeansPublicId, string Code, decimal Base, decimal Receipts, decimal Voided, decimal In, decimal Out, decimal Expected);
 
-/// <summary>Lo esperado de la sesión; con arqueo ciego y sin lo contado registrado, <see cref="Hidden"/> y sin valores.</summary>
-public sealed record SessionExpectedDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached);
+/// <summary>
+/// Lo esperado de la sesión; con arqueo ciego y sin lo contado registrado, <see cref="Hidden"/> y sin valores. 2026-12-03: con el cierre ciego sólo del
+/// efectivo (<c>Caja.CierreCiego</c> = «SoloEfectivo»), <see cref="CashHidden"/>: van los demás medios, sin el efectivo y sin el total.
+/// </summary>
+public sealed record SessionExpectedDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached,
+    bool CashHidden = false);
 
 /// <summary>Un movimiento de caja.</summary>
 public sealed record CashMovementDto(

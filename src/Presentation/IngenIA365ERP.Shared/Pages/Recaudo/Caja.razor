@@ -296,6 +296,21 @@
                                                            @onchange="@(e => CambiarCruce(item, e.Value?.ToString()))" />
                                                 </label>
                                             }
+                                            @if (concepto.DiscountOptions is { Count: > 0 } opciones)
+                                            {
+                                                @* Feature 032 (2026-12-03, pedido del dueño): las tarifas de descuento del concepto (el SOAT); la persona paga el valor menos el descuento. *@
+                                                <label class="campo campo-ancho">Descuento
+                                                    <select class="e-input" value="@(item.DiscountOptionCode ?? "")" data-ayuda="Elija la tarifa de descuento que asume el fondo, o «Sin descuento». La persona paga el valor menos el descuento."
+                                                            @onchange="@(e => CambiarOpcionDeDescuento(item, e.Value?.ToString()))">
+                                                        <option value="">Sin descuento</option>
+                                                        @foreach (var o in opciones) { <option value="@o.Code">@o.Name · @o.Descuenta@(o.OnlyAssociates ? " · sólo asociados" : "")</option> }
+                                                    </select>
+                                                </label>
+                                                @if (_operacion?.Items.FirstOrDefault(x => x.ItemId == item.ItemId) is { ConceptDiscount: > 0m } conDescuentoDeConcepto && item.DiscountOptionCode is not null)
+                                                {
+                                                    <span class="texto-apoyo">−@V(conDescuentoDeConcepto.ConceptDiscount) · paga @V(item.Amount - conDescuentoDeConcepto.ConceptDiscount)</span>
+                                                }
+                                            }
                                         }
                                         <label class="campo">Valor
                                             <CampoDeValor Valor="@item.Amount" ValorChanged="@(v => CambiarValor(item, v))" Ayuda="Lo que paga en este producto. Se propone lo exigible; puede escribir otro valor." />
@@ -348,7 +363,7 @@
                     </IndicadorDeCarga>
                     @if (TotalDescuentos > 0m)
                     {
-                        <div class="caja-pie pos-renglon texto-tenue"><span>Descuento por pago anticipado</span><span>−@V(TotalDescuentos)</span></div>
+                        <div class="caja-pie pos-renglon texto-tenue"><span>Descuentos</span><span>−@V(TotalDescuentos)</span></div>
                     }
                     <div class="caja-pie pos-renglon"><span>Total a pagar · @_items.Count ítem(s)</span><strong>@V(TotalItems)</strong></div>
                 </section>
@@ -434,7 +449,7 @@
                         <div class="caja-desplazable">
                             <div class="aviso aviso-ok caja-recibo-confirmado" role="status">Pago registrado · recibo <b>@_recibo.Number</b></div>
                             <div class="pos-total">
-                                @if (_recibo.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuento por pago anticipado</span><span>−@V(_recibo.TotalDiscount)</span></div> }
+                                @if (_recibo.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuentos</span><span>−@V(_recibo.TotalDiscount)</span></div> }
                                 <div class="pos-renglon"><span>Total pagado</span><span class="pos-a-pagar">@V(_recibo.TotalApplied - _recibo.TotalDiscount)</span></div>
                                 <div class="pos-renglon"><span>Recibido</span><span>@V(_recibo.TotalMeans)</span></div>
                                 @if (_recibo.ChangeGiven > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@V(_recibo.ChangeGiven)</span></div> }
@@ -484,7 +499,7 @@
                     <p class="pago-registrado-titulo">El pago quedó registrado</p>
                     <p class="pago-registrado-recibo">Recibo <strong>@recibo.Number</strong></p>
                     <div class="pos-total">
-                        @if (recibo.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuento por pago anticipado</span><span>−@V(recibo.TotalDiscount)</span></div> }
+                        @if (recibo.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuentos</span><span>−@V(recibo.TotalDiscount)</span></div> }
                         <div class="pos-renglon"><span>Total pagado</span><span class="pos-a-pagar">@V(recibo.TotalApplied - recibo.TotalDiscount)</span></div>
                         <div class="pos-renglon"><span>Recibido</span><span>@V(recibo.TotalMeans)</span></div>
                         @if (recibo.ChangeGiven > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@V(recibo.ChangeGiven)</span></div> }
@@ -653,10 +668,17 @@
             : null;
 
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado de los ítems que lo llevan, según la última simulación.</summary>
-    private decimal TotalDescuentos => _items.Where(i => i.ApplyAdvanceDiscount).Sum(DescuentoDe);
+    private decimal TotalDescuentos => _items.Where(i => i.ApplyAdvanceDiscount || i.DiscountOptionCode is not null).Sum(DescuentoDe);
 
+    /// <summary>El descuento por pago anticipado o, feature 032, el de la opción del concepto vario, según la última simulación.</summary>
     private decimal DescuentoDe(ItemPedidoRequest i) =>
-        i.ApplyAdvanceDiscount ? _operacion?.Items.FirstOrDefault(x => x.ItemId == i.ItemId)?.AdvanceDiscount ?? 0m : 0m;
+        i.ApplyAdvanceDiscount ? _operacion?.Items.FirstOrDefault(x => x.ItemId == i.ItemId)?.AdvanceDiscount ?? 0m
+        : i.DiscountOptionCode is not null ? _operacion?.Items.FirstOrDefault(x => x.ItemId == i.ItemId)?.ConceptDiscount ?? 0m
+        : 0m;
+
+    /// <summary>Feature 032 (2026-12-03): elige o quita la opción de descuento del concepto vario.</summary>
+    private void CambiarOpcionDeDescuento(ItemPedidoRequest i, string? codigo) =>
+        Reemplazar(i, Vigente(i) with { DiscountOptionCode = string.IsNullOrWhiteSpace(codigo) ? null : codigo });
 
     /// <summary>2026-11-26: quita o vuelve a pedir el descuento por pago anticipado de una cuota anticipada.</summary>
     private void CambiarDescuento(ItemPedidoRequest i, bool aplica) => Reemplazar(i, Vigente(i) with { ApplyAdvanceDiscount = aplica });
@@ -842,7 +864,7 @@
                 var cuenta = c;
                 var cuotas = (p.DueInstallments?.Installments ?? []).Where(x => x.AccountPublicId == c.AccountPublicId).ToList();
                 lista.Add(new Pagable(GrupoCuentas, $"{c.Number} · {c.LineName}",
-                    cuotas.Count == 0 ? "sin cuotas pendientes · consignación libre" : $"{cuotas.Count} cuota(s) pendiente(s): " + string.Join(" · ", cuotas.Select(x => $"{x.Period} {V(x.Pending)}")),
+                    CuotasDeCuentaEnCaja.Detalle(cuotas, Hoy, V),
                     cuotas.Sum(x => x.Pending), c.AcceptsDeposits ? null : "no recibe consignaciones", () => AgregarCuenta(cuenta), Cuenta: cuenta));
             }
             if (PuedeDejarPendiente(1)) lista.Add(new Pagable(GrupoCartera, "Crédito de la carga (Cartera sin activar)", "Queda pendiente de aplicar el día de la activación.", null, null, () => AgregarPendiente(1)));
@@ -1137,6 +1159,16 @@
         if (_detalleDe is not { } obligacion) return;
         var cuotas = elegido.Cuotas;
         var numero = _numeroDelDetalle ?? "";
+        // 2026-12-03 (pedido del dueño): sólo algunas cuotas vencidas, sin anticipar: «Lo exigible» por lo que deben esas cuotas.
+        if (elegido.Cuotas.Count == 0 && elegido.Vencido is { } parcial && parcial > 0m)
+        {
+            var actual = _items.FirstOrDefault(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality == 2);
+            if (actual is null) Agregar(new ItemPedidoRequest(1, parcial, obligacion, LoanModality: 2), $"Crédito {numero} · lo exigible");
+            else Reemplazar(actual, actual with { Amount = parcial });
+            _detalleDe = null;
+            ProgramarSimulacion();
+            return;
+        }
         var conVencido = _pagables?.Obligations?.Obligations.FirstOrDefault(o => o.ObligationPublicId == obligacion) is { ConVencido: true } ob ? ob : null;
         // Lo que ya está en «Qué paga» de este crédito y cubre primero lo exigible (todo menos la cuota específica): si alcanza para lo vencido, no se agrega nada.
         var yaCubre = _items.Where(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality is not (null or 6)).Sum(x => x.Amount);
@@ -1248,7 +1280,8 @@
         {
             _items.Add(new ItemPedidoRequest(i.Target, i.Amount, i.ProductPublicId, i.BeneficiaryPersonPublicId, i.LoanModality, i.AccountModality, i.Choice,
                 i.InstallmentNumber, i.InstallmentPublicIds, i.AdvanceNoticeAccepted, i.MiscConceptPublicId, i.CrossDocument, i.InvoicePublicId, i.ItemId,
-                i.PendingTarget, i.LoadObligationPublicId, i.ProductReference, ApplyAdvanceDiscount: i.AdvanceDiscount > 0m));
+                i.PendingTarget, i.LoadObligationPublicId, i.ProductReference, ApplyAdvanceDiscount: i.AdvanceDiscount > 0m,
+                DiscountOptionCode: i.ConceptDiscount > 0m ? i.ConceptDiscountOptionCode : null));
             if (!_rotulos.ContainsKey(i.ItemId)) _rotulos[i.ItemId] = $"{CajaClient.Destino(i.Target)} {i.ProductNumber}";
         }
         _cobro.CambiarAPagar(TotalItems);

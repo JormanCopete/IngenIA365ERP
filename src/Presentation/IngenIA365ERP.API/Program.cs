@@ -564,6 +564,7 @@ try
     builder.Services.AddSingleton<IngenIA365ERP.Application.Inventory.Sales.Quotes.ICotizacionEnPdf, IngenIA365ERP.API.Reports.SalesQuotePdfRenderer>();
     // Feature 012 (I4, T750): la representacion grafica de los documentos electronicos, una sola plantilla para todos los canales.
     builder.Services.AddSingleton<IngenIA365ERP.Application.ElectronicInvoicing.IRepresentacionGraficaRenderer, IngenIA365ERP.API.Reports.RepresentacionGraficaRenderer>();
+    builder.Services.AddSingleton<IngenIA365ERP.Application.Common.Impresos.IGeneradorDeQr, IngenIA365ERP.API.Reports.GeneradorDeQr>();
     // Feature 013 (T0297): el acta de una sesión de Cartera en PDF. Al cerrar la sesión queda como adjunto de módulo no borrable;
     // reemplaza el SinActaEnPdf que deja Application (por TryAdd) para los anfitriones sin QuestPDF.
     builder.Services.AddSingleton<IngenIA365ERP.Application.Lending.Sessions.IRenderizadorDeActaDeSesion, IngenIA365ERP.API.Reports.ActaDeSesionPdfRenderer>();

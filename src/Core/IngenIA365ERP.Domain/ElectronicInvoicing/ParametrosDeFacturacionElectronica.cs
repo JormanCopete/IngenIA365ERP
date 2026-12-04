@@ -39,6 +39,12 @@ public static class ParametrosDeFacturacionElectronica
     public const string EntregaCorreo = "Dian.EntregaCorreo";
     public const string DocumentoSoporteGeneracion = "DocumentoSoporte.Generacion";
 
+    // 2026-12-03 (pedido del dueño): quién fabricó el software o es el proveedor tecnológico, para el pie de la factura y de la tirilla.
+    // Vacíos de fábrica: sin nombre, el pie no lo dice.
+    public const string NombreDelSoftware = "Impresos.NombreDelSoftware";
+    public const string FabricanteDelSoftware = "Impresos.FabricanteDelSoftware";
+    public const string NitDelFabricante = "Impresos.NitDelFabricante";
+
     public static IReadOnlyList<DefinicionDeParametro> Definiciones { get; } =
     [
         SiNo(Modulo, ObligadaAFacturar, "La cooperativa está obligada a facturar electrónicamente.", true, I3) with { PermisoAdicional = Permiso },
@@ -69,5 +75,15 @@ public static class ParametrosDeFacturacionElectronica
         Eleccion(Modulo, EntregaCorreo, "Quién entrega el documento electrónico al adquirente.", ["Erp", "Canal"], "Erp", I4) with { PermisoAdicional = Permiso },
         Eleccion(Modulo, DocumentoSoporteGeneracion, "Cuándo se genera el documento soporte.",
             ["PorOperacion", "Semanal"], "PorOperacion", I4) with { PermisoAdicional = Permiso },
+        Texto(NombreDelSoftware, "Nombre del software de facturación que se imprime al pie de la factura y de la tirilla (vacío: no se imprime)."),
+        Texto(FabricanteDelSoftware,
+            "Fabricante del software o proveedor tecnológico que se imprime al pie de la factura y de la tirilla (vacío: no se imprime)."),
+        Texto(NitDelFabricante, "NIT del fabricante del software o del proveedor tecnológico, con su dígito (vacío: no se imprime)."),
     ];
+
+    private static DefinicionDeParametro Texto(string clave, string descripcion) => new()
+    {
+        Modulo = Modulo, Clave = clave, Descripcion = descripcion, Tipo = TipoDeParametro.Text, DefectoSeguro = string.Empty,
+        AdmiteVacio = true, DisponibleDesde = I4, AmbitosAdmitidos = [ParameterScopeKind.None], PermisoAdicional = Permiso,
+    };
 }

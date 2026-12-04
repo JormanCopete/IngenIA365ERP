@@ -157,16 +157,40 @@ public class AbonoInmediatoTests
         d.Excedente.Should().Be(0m);
     }
 
+    /// <summary>
+    /// 2026-12-03 (COOFLOPAL, 65-10859): la cuota que lleva el último capital del crédito. Pagado ese capital no corre más interés: el interés del plan que la
+    /// causación todavía no reconoció no se cobra, el crédito queda cancelado y lo que pase vuelve al recaudador (antes quedaba como anticipo de una cuota ya
+    /// pagada y terminaba a favor del deudor). La caja la ofrece por lo que trae el libro.
+    /// </summary>
     [Fact]
-    public void La_cuota_especifica_que_cubre_lo_ultimo_del_libro_no_cancela_si_falta_su_interes()
+    public void La_cuota_especifica_con_el_ultimo_capital_cancela_sin_cobrar_el_interes_que_ya_no_corre()
     {
         var ultima = Plan.Cuotas[^1];
-        var soloLaUltima = EstadoDelCredito.Armado(AntesDelPrimerVencimiento, Plan, [new SaldoDeCuota(ultima.Numero, LoanConcept.Principal, ultima.Capital)]);
+        var soloLaUltima = EstadoDelCredito.Armado(AntesDelPrimerVencimiento, Plan,
+            [new SaldoDeCuota(ultima.Numero, LoanConcept.Principal, ultima.Capital), new SaldoDeCuota(ultima.Numero, LoanConcept.CurrentInterest, 1_000m)]);
 
-        var d = Distribuir(soloLaUltima, PaymentModality.SpecificInstallment, ultima.Capital + ultima.Interes, cuota: ultima.Numero);
+        AplicadorDePagos.ValorParaAnticipar(soloLaUltima, ultima.Numero, abonoInmediato: true).Should().Be(ultima.Capital + 1_000m, "lo que trae el libro");
+        AplicadorDePagos.ValorParaAnticipar(soloLaUltima, ultima.Numero, abonoInmediato: false)
+            .Should().Be(AplicadorDePagos.ValorDeCuota(soloLaUltima, ultima), "dejando anticipo, el interés corre hasta el vencimiento");
 
-        d.Anticipo.Should().Be(ultima.Interes);
-        d.Cancela.Should().BeFalse("el interés de la última cuota todavía se debe");
+        var d = Distribuir(soloLaUltima, PaymentModality.SpecificInstallment, ultima.Capital + ultima.Interes + 1_000m, cuota: ultima.Numero);
+
+        d.Lineas.Sum(l => l.Monto).Should().Be(ultima.Capital + 1_000m);
+        d.Anticipo.Should().Be(0m, "no queda nada por reconocer");
+        d.Excedente.Should().Be(ultima.Interes, "vuelve al recaudador; no queda a favor del deudor");
+        d.Cancela.Should().BeTrue();
+        CuadraElValor(d);
+    }
+
+    [Fact]
+    public void Una_cuota_que_no_lleva_el_ultimo_capital_vale_como_siempre()
+    {
+        var estado = AlDia();
+        var c5 = Plan.Cuotas[4];
+
+        AplicadorDePagos.LlevaElUltimoCapital(estado, 5).Should().BeFalse();
+        AplicadorDePagos.ValorParaAnticipar(estado, 5, abonoInmediato: true).Should().Be(AplicadorDePagos.ValorParaAnticipar(estado, 5));
+        AplicadorDePagos.ValorParaAnticipar(estado, c5.Numero).Should().Be(AplicadorDePagos.ValorDeCuota(estado, c5));
     }
 
     [Fact]

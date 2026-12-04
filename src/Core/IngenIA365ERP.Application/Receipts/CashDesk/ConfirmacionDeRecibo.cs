@@ -127,6 +127,14 @@ public sealed class ConfirmacionDeRecibo(
             };
             if (combinacion is not null && !combinaciones.Any(x => Iguales(x.Dimensions, combinacion)))
                 combinaciones.Add(new CombinacionDeHecho(ClavesDeRecaudo.Codigo, tipo, combinacion, fecha));
+            // Feature 032 (2026-12-03): el descuento de la opción del concepto vario va a su propio rol; también se pregunta.
+            if (i.ConceptDiscount > 0m && i.MiscConceptPublicId is { } conDescuento)
+            {
+                var delDescuento = Dimensiones(deLaCaja with { MiscConceptCode = codigos.GetValueOrDefault(conDescuento) },
+                    IngenIA365ERP.Application.Common.Integration.Contracts.Receipts.RolesDeRecaudo.DescuentoDeConceptoVario);
+                if (!combinaciones.Any(x => Iguales(x.Dimensions, delDescuento)))
+                    combinaciones.Add(new CombinacionDeHecho(ClavesDeRecaudo.Codigo, tipo, delDescuento, fecha));
+            }
         }
         return combinaciones.Count > 0 ? combinaciones : [new CombinacionDeHecho(ClavesDeRecaudo.Codigo, tipo, new Dictionary<string, string>(), fecha)];
 
@@ -220,6 +228,21 @@ public sealed class ConfirmacionDeRecibo(
                     message = $"El descuento por pago anticipado de la cuota {i.InstallmentNumber} cambió de {i.AdvanceDiscount:N2} a {descuento:N2}: vuelva a simular.",
                 }]));
         }
+        // Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción del concepto vario se vuelve a calcular; si cambió o la opción venció, se repite.
+        foreach (var i in items.Where(i => i.ConceptDiscount > 0m))
+        {
+            var concepto = await db.MiscConcepts.AsNoTracking().FirstAsync(c => c.PublicId == i.MiscConceptPublicId, ct);
+            var calculado = await DescuentosDeConceptos.CalcularAsync(db, concepto, i.ConceptDiscountOptionCode ?? string.Empty, i.Amount, operacion.ValueDate,
+                operacion.BeneficiaryPersonId ?? operacion.PayerPersonId, ct);
+            if (calculado.IsFailure || calculado.Value.Descuento != i.ConceptDiscount)
+                return Result.Failure<ReceiptDto>(ErroresDeRecaudo.ItemRechazado([new
+                {
+                    itemId = i.ItemId, code = DescuentosDeConceptos.CodigoCambiado,
+                    message = calculado.IsFailure
+                        ? $"{calculado.Error.Message} Vuelva a agregar el concepto {concepto.Code}."
+                        : $"El descuento de {concepto.Code} cambió de {i.ConceptDiscount:N0} a {calculado.Value.Descuento:N0}: vuelva a agregar el concepto.",
+                }]));
+        }
         var imputacion = OperacionesDeCaja.Imputar(items, medios, sellados, OrdenDeImputacion.InmediatosPrimeroChequeAlFinal, OperacionesDeCaja.Imputacion(operacion));
         if (imputacion.IsFailure) return Result.Failure<ReceiptDto>(imputacion.Error);
         var porcionesPedidas = OperacionesDeCaja.Porciones(imputacion.Value);
@@ -232,7 +255,7 @@ public sealed class ConfirmacionDeRecibo(
         {
             operacion.PayerPersonId, operacion.BeneficiaryPersonId, operacion.DeliveredByPersonId, operacion.ValueDate,
             Items = items.Select(i => new { i.ItemId, i.Target, i.ProductPublicId, i.LoanModality, i.AccountModality, i.Choice, i.InstallmentNumber, i.Amount,
-                i.MiscConceptPublicId, i.CrossDocument, i.AdvanceNoticeAccepted }),
+                i.MiscConceptPublicId, i.CrossDocument, i.AdvanceNoticeAccepted, i.ConceptDiscountOptionCode }),
             Means = medios.Select(m => new { m.MeansId, m.PaymentMeansPublicId, m.Amount, m.Reference, m.VoucherNumber }),
             Portions = porcionesPedidas,
         };
@@ -408,6 +431,9 @@ public sealed class ConfirmacionDeRecibo(
                 CrossDocumentReference = i.CrossDocument, InvoicePublicId = i.InvoicePublicId, Amount = i.Amount,
                 // 2026-11-26 (pedido del dueño): el descuento por pago anticipado que asume la cooperativa (el asociado pagó Amount menos esto).
                 AdvanceDiscount = i.AdvanceDiscount > 0m ? i.AdvanceDiscount : null, AdvanceDiscountFraction = i.AdvanceDiscount > 0m ? i.AdvanceDiscountFraction : null,
+                // Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción del concepto vario que asume el fondo.
+                ConceptDiscount = i.ConceptDiscount > 0m ? i.ConceptDiscount : null, ConceptDiscountOptionCode = i.ConceptDiscount > 0m ? i.ConceptDiscountOptionCode : null,
+                ConceptDiscountFraction = i.ConceptDiscount > 0m ? i.ConceptDiscountFraction : null,
             };
             db.ReceiptApplications.Add(fila);
             filasDeItems[i.ItemId] = fila;

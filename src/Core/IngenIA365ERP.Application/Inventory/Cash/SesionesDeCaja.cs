@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Inventory.Documents;
 using IngenIA365ERP.Application.Inventory.Pos;
 using IngenIA365ERP.Application.Inventory.Reports;
 using IngenIA365ERP.Application.Payroll.Services;
+using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Domain.Entities.Core.Payments;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
 using IngenIA365ERP.Domain.Entities.Inventory.Pos;
@@ -49,9 +50,13 @@ public sealed class SesionesDeCaja(
     /// sencillo, <c>Caja.CierreCiego</c> (el de Recaudo, común a las dos cajas). Sin lector de parámetros, lo sellado, como con el estricto.
     /// </summary>
     public async Task<bool> CierreCiegoAsync(bool selladoEnLaSesion, CancellationToken ct) =>
+        await AlcanceDelCierreCiegoAsync(selladoEnLaSesion, ct) != AlcanceDelCierreCiego.Ninguno;
+
+    /// <summary>2026-12-03: qué medios se cuentan sin ver lo esperado (todos, sólo el efectivo o ninguno). Sin lector de parámetros, lo sellado.</summary>
+    public async Task<AlcanceDelCierreCiego> AlcanceDelCierreCiegoAsync(bool selladoEnLaSesion, CancellationToken ct) =>
         parametros is null || reloj is null
-            ? selladoEnLaSesion
-            : await IngenIA365ERP.Application.Receipts.Common.CierreCiego.RigeAsync(parametros, selladoEnLaSesion, reloj.HoyLocal, ct);
+            ? selladoEnLaSesion ? AlcanceDelCierreCiego.TodosLosMedios : AlcanceDelCierreCiego.Ninguno
+            : await CierreCiego.AlcanceAsync(parametros, selladoEnLaSesion, reloj.HoyLocal, ct);
 
     /// <summary>
     /// 2026-11-25: si sólo los cajeros asignados abren la caja (<c>Caja.SoloCajerosAsignados</c>, parámetro de la caja que comparten Recaudo y el punto de
@@ -181,13 +186,17 @@ public sealed class SesionesDeCaja(
     /// <summary>
     /// El <see cref="CashSessionExpectedDto"/> (§21.2). Con arqueo ciego, <c>blind</c> y las cifras nulas para el cajero de la sesión y para quien no
     /// tiene <c>ViewAll</c>; quien lo tiene ve lo esperado de las sesiones ajenas. 2026-12-02: la propia también es ciega con <c>ViewAll</c> (en COOFLOPAL
-    /// los cajeros son administradores y, si no, el cierre ciego no les regía).
+    /// los cajeros son administradores y, si no, el cierre ciego no les regía). 2026-12-03: con el cierre ciego sólo del efectivo, sólo las líneas de
+    /// efectivo van sin cifras; <c>blind</c> dice que algún medio se oculta y el total no va.
     /// </summary>
     public async Task<CashSessionExpectedDto> EsperadoDtoAsync(CashSession sesion, CancellationToken ct)
     {
         var esperado = await EsperadoAsync(sesion, null, ct);
         // 2026-12-02: con el arqueo sencillo, el cierre ciego (Caja.CierreCiego).
-        var ciego = await CierreCiegoAsync(sesion.IsBlindCount, ct) && (sesion.CashierUserId == await UsuarioAsync(ct) || !await VeTodasAsync(ct));
+        var alcance = await AlcanceDelCierreCiegoAsync(sesion.IsBlindCount, ct);
+        if (alcance != AlcanceDelCierreCiego.Ninguno && sesion.CashierUserId != await UsuarioAsync(ct) && await VeTodasAsync(ct))
+            alcance = AlcanceDelCierreCiego.Ninguno;
+        var ciego = alcance != AlcanceDelCierreCiego.Ninguno;
         var ids = esperado.Lines.Select(l => l.Medio.PaymentMeansId).ToList();
         var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => ids.Contains(m.Id))
             .ToDictionaryAsync(m => m.Id, m => new { m.PublicId, m.Name }, ct);
@@ -203,7 +212,8 @@ public sealed class SesionesDeCaja(
 
         var lineas = esperado.Lines.Select(l =>
         {
-            decimal? Cifra(decimal v) => ciego ? null : v;
+            var oculta = CierreCiego.Oculta(alcance, l.Medio.Class == PaymentMeansClass.Cash);
+            decimal? Cifra(decimal v) => oculta ? null : v;
             var medio = medios.GetValueOrDefault(l.Medio.PaymentMeansId);
             return new CashExpectedLineDto(
                 new CashExpectedMeansDto(medio?.PublicId ?? Guid.Empty, l.Medio.Code, medio?.Name ?? l.Medio.Code, l.Medio.Class, l.Medio.CountMethod),

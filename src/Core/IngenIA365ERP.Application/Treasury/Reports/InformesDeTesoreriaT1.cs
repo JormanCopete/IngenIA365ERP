@@ -30,7 +30,7 @@ public sealed partial class TreasuryReportQueryHandler
         };
         var tabla = visibles.Select(f => new FilaExportable(
         [
-            f.Number, f.PaidOn, f.BankAccountId is int c ? Cuenta(cuentas, c) : string.Empty, f.Orden, f.Origin.ToString(), f.BeneficiaryName, f.Form.ToString(), f.GrossAmount,
+            f.Number, f.PaidOn, f.BankAccountId is int c ? Cuenta(cuentas, c) : string.Empty, f.Orden, Common.NombresDeTesoreria.Origen(f.Origin), f.BeneficiaryName, Common.NombresDeTesoreria.Forma(f.Form), f.GrossAmount,
             f.WithholdingAmount, f.NetAmount, f.CheckNumber ?? f.TreasuryReference, f.SentAt is null ? "No" : "Sí", f.PublicId,
         ])).ToList();
         return new TablaExportable("Comprobantes de pago", Periodo(desde, hasta), columnas, tabla,
