@@ -30,7 +30,7 @@
 <div class="ventana-transaccional ventana-comercial">
     <div class="page-header">
         <h3>@(_doc is null ? $"{(Masculino ? "Nuevo" : "Nueva")} {Nombre}" : $"{Titulo(_doc)} {_doc.Numero} · {Estado(_doc)}")
-            @if (Borrador && (_doc is not null || _lineas.Count > 0)) { <span class="estado-guardado @(_cambiosLocales != _cambiosGuardados ? "texto-tenue" : "texto-exito")">@(_guardado.Activa ? "Guardando…" : _cambiosLocales != _cambiosGuardados ? "Sin guardar: F9 guarda" : "Guardado")</span> }
+            @if (Borrador && (_doc is not null || _lineas.Count > 0)) { <span class="estado-guardado @(_cambiosLocales != _cambiosGuardados ? "texto-tenue" : "texto-exito")">@(_guardado.Activa ? "Guardando…" : _cambiosLocales != _cambiosGuardados ? (TotalesEnVivo ? "Borrador sin guardar: F9 lo guarda si quiere" : "Sin guardar: F9 guarda") : "Guardado")</span> }
         </h3>
         <div class="toolbar">
             @if (Volver.HasDelegate)
@@ -185,6 +185,7 @@
                                     var indice = i;
                                     var l = _lineas[i];
                                     var guardada = _doc?.Lines.FirstOrDefault(x => x.LinePublicId == l.LinePublicId);
+                                    var calculada = UsaCalculo ? _calculo!.Lines.FirstOrDefault(x => x.LineNumber == indice + 1) : null;
                                     var existencia = _existencias.GetValueOrDefault(l.ProductPublicId);
                                     <tr class="@(indice == _lineaActiva ? "fila-activa" : null)" data-zona-teclado data-linea data-siguiente="@SiguienteDe(indice)" data-enter="avanza"
                                         @onfocusin="@(() => _lineaActiva = indice)">
@@ -192,16 +193,16 @@
                                         <td class="numero"><input id="@($"{IdProducto}-linea-{indice}-cantidad")" class="e-input numero" type="number" min="0" step="any" disabled="@(!Borrador)"
                                                                   data-lector="@($"#{IdProducto}")" data-ayuda="La cantidad. Enter pasa al precio." @bind="l.Cantidad" @bind:after="MarcarCambio" /></td>
                                         <td class="numero"><input id="@($"{IdProducto}-linea-{indice}-precio")" class="e-input numero" type="number" min="0" step="any" disabled="@(!Borrador || SoloLineasDelOrigen || LineasDelOrigen)" @bind="l.Precio" @bind:after="MarcarCambio"
-                                                                  data-ayuda="Vacío usa el precio de la lista que aplica. Enter pasa al descuento." placeholder="@LecturaDeValor.MostrarMonto(guardada?.ListPrice ?? l.PrecioDeLista)" /></td>
+                                                                  data-ayuda="Vacío usa el precio de la lista que aplica. Enter pasa al descuento." placeholder="@LecturaDeValor.MostrarMonto(calculada?.ListPrice ?? guardada?.ListPrice ?? l.PrecioDeLista)" /></td>
                                         <td class="numero"><input id="@($"{IdProducto}-linea-{indice}-descuento")" class="e-input numero" type="number" min="0" max="100" step="any" disabled="@(!Borrador || l.ConPromocion)" @bind="l.Descuento" @bind:after="MarcarCambio"
                                                                   data-ayuda="El descuento de la línea en porcentaje. Enter o Tab vuelven al campo de producto." title="@(l.ConPromocion ? "La línea tiene una promoción: no admite descuento manual." : "")" /></td>
-                                        <td>@FormularioDelCiclo.Promociones(guardada)</td>
+                                        <td>@(calculada is not null ? PromocionesCalculadas(calculada) : FormularioDelCiclo.Promociones(guardada))</td>
                                         @if (ConExistencias)
                                         {
                                             <td class="numero">@existencia?.Physical.ToString("0.####")</td><td class="numero">@existencia?.Reserved.ToString("0.####")</td><td class="numero">@existencia?.Available.ToString("0.####")</td>
                                         }
                                         @if (_doc is { Status: 2 } && _doc.Lines.Any(x => x.Pending is not null)) { <td class="numero">@guardada?.Pending?.ToString("0.####")</td> }
-                                        <td class="numero">@guardada?.Total.ToString("N0")</td>
+                                        <td class="numero">@((calculada?.Total ?? guardada?.Total)?.ToString("N0"))</td>
                                         <td>@if (Borrador && !SoloLineasDelOrigen) { <SfButton CssClass="e-flat" IconCss="e-icons e-trash" title="Quitar la línea (Ctrl+Supr)" tabindex="-1" OnClick="@(() => QuitarLinea(indice))" /> }</td>
                                     </tr>
                                 }
@@ -220,7 +221,14 @@
     <div class="ventana-pie">
         <div class="ventana-pie-fila">
             <div class="pie-de-totales">
-                @if (_doc is { } d)
+                @if (UsaCalculo && _calculo!.Totals is { } t)
+                {
+                    @* 2026-12-04 (pedido del dueño): con TotalesEnVivo, los totales de lo que hay en pantalla sin guardar, como en la factura. *@
+                    <span>Subtotal @LecturaDeValor.MostrarMonto(t.Subtotal) · descuentos @LecturaDeValor.MostrarMonto(t.DiscountTotal) · impuestos @LecturaDeValor.MostrarMonto(t.TaxTotal) · retenciones @LecturaDeValor.MostrarMonto(t.WithholdingTotal)</span>
+                    <strong class="pos-a-pagar">Total @LecturaDeValor.MostrarMonto(t.Total)@(t.WithholdingTotal != 0m ? $" · a pagar {LecturaDeValor.MostrarMonto(t.AmountDue)}" : "")</strong>
+                    @if (_calculando) { <span class="texto-tenue">Calculando…</span> }
+                }
+                else if (_doc is { } d)
                 {
                     @* 2026-11-12: el mismo desglose de la factura: la cotización simula la venta con sus cálculos (también las retenciones). *@
                     <span>Subtotal @LecturaDeValor.MostrarMonto(d.Totals.Subtotal) · descuentos @LecturaDeValor.MostrarMonto(d.Totals.DiscountTotal) · impuestos @LecturaDeValor.MostrarMonto(d.Totals.TaxTotal) · retenciones @LecturaDeValor.MostrarMonto(d.Totals.WithholdingTotal)</span>
@@ -230,9 +238,17 @@
                         <span><b>Pagos</b>@(_cobro.Pagos.Count == 0 ? " · sin registrar" : " · " + string.Join(", ", _cobro.Pagos.Select(p => $"{p.Medio.Nombre} {LecturaDeValor.MostrarMonto(p.Monto)}")))</span>
                     }
                 }
+                else if (TotalesEnVivo)
+                {
+                    <span class="texto-tenue">@(_calculando ? "Calculando…" : "Agregue un producto para ver el total.")</span>
+                }
                 else
                 {
                     <span class="texto-tenue">El total aparece al guardar (F9).</span>
+                }
+                @if (TotalesEnVivo && Borrador && _errorDeCalculo is { } errorDeCalculo)
+                {
+                    <span class="texto-peligro" role="alert">No se pudo calcular el total: @errorDeCalculo</span>
                 }
             </div>
             @if (Borrador)
@@ -241,7 +257,7 @@
                     <PermissionGate Required="Inventory.Sales.Create">
                         <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_guardado.Activa" OnClick="@(() => GuardarAsync(false))">Guardar (F9)</SfButton>
                     </PermissionGate>
-                    @if (_doc is { Status: 0 })
+                    @if (_doc is { Status: 0 } || ConfirmaSinGuardar)
                     {
                         @if (ConPagos)
                         {
@@ -251,9 +267,12 @@
                             <SfButton id="@($"{IdProducto}-confirmar")" CssClass="e-primary" IconCss="e-icons e-check" data-principal title="@(FaltaCliente ? "Elija el cliente antes de confirmar." : "")"
                                       Disabled="@(_guardado.Activa || FaltaCliente || (ConPagos && _cobro.Problema(_cliente is not null) is not null))" OnClick="@ConfirmarAsync">Confirmar@(ConPagos ? "" : " (F10)")</SfButton>
                         </PermissionGate>
-                        <PermissionGate Required="Inventory.Sales.Create">
-                            <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => PedirMotivo(Accion.Descartar))">Descartar</SfButton>
-                        </PermissionGate>
+                        @if (_doc is not null)
+                        {
+                            <PermissionGate Required="Inventory.Sales.Create">
+                                <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => PedirMotivo(Accion.Descartar))">Descartar</SfButton>
+                            </PermissionGate>
+                        }
                     }
                 </div>
             }
@@ -308,6 +327,12 @@
     [Parameter] public bool ConConcepto { get; set; }
     [Parameter] public bool ConPagos { get; set; }
     [Parameter] public bool ConExistencias { get; set; }
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño, la cotización): los totales se calculan con cada cambio sin guardar (<c>…/calculate</c>), como la
+    /// factura los ve al guardarse sola; F9 queda sólo para guardar el borrador si se quiere y F10 confirma sin guardarlo antes a mano.
+    /// </summary>
+    [Parameter] public bool TotalesEnVivo { get; set; }
 
     /// <summary>2026-11-23: el documento se imprime en PDF (cotización, pedido, remisión) con Ctrl+P o el botón «Imprimir».</summary>
     [Parameter] public bool ConPdf { get; set; }
@@ -432,7 +457,79 @@
     /// </summary>
     private int _cambiosLocales, _cambiosGuardados;
 
-    private void MarcarCambio() => _cambiosLocales++;
+    private void MarcarCambio()
+    {
+        _cambiosLocales++;
+        if (TotalesEnVivo && Borrador) ProgramarCalculo();
+    }
+
+    /// <summary>
+    /// 2026-12-04: el último cálculo sin guardar, de qué cambio es y si hay uno en curso. Se muestra mientras sea más nuevo que lo guardado;
+    /// guardado el documento, sus totales son los mismos y manda el documento.
+    /// </summary>
+    private CalculoDeVentaDto? _calculo;
+    private int _versionCalculada = -1;
+    private bool _calculando;
+    private string? _errorDeCalculo;
+    private CancellationTokenSource? _esperaCalculo;
+
+    private bool UsaCalculo => TotalesEnVivo && Borrador && _calculo is not null && _versionCalculada > _cambiosGuardados;
+
+    /// <summary>Con totales en vivo, el documento nuevo con líneas se confirma sin guardarlo antes a mano (Confirmar lo guarda).</summary>
+    private bool ConfirmaSinGuardar => TotalesEnVivo && _doc is null && _lineas.Count > 0;
+
+    private static string PromocionesCalculadas(CalculoDeLineaDeVentaDto linea) =>
+        string.Join("; ", linea.Promotions.Select(p => $"{p.Name ?? "Promoción"} · {p.Amount:N0}"));
+
+    /// <summary>Calcula 400 ms después del último cambio; una respuesta de un cambio ya superado se descarta.</summary>
+    private void ProgramarCalculo()
+    {
+        _esperaCalculo?.Cancel();
+        _esperaCalculo = new CancellationTokenSource();
+        var token = _esperaCalculo.Token;
+        _ = InvokeAsync(async () =>
+        {
+            try { await Task.Delay(400, token); }
+            catch (TaskCanceledException) { return; }
+            await CalcularAsync(token);
+        });
+    }
+
+    private async Task CalcularAsync(CancellationToken token)
+    {
+        var version = _cambiosLocales;
+        if (_tipo is null || (_bodega is null && _origenes.Count == 0) || _lineas.Count == 0)
+        {
+            _calculo = null;
+            _errorDeCalculo = null;
+            _versionCalculada = version;
+            StateHasChanged();
+            return;
+        }
+        _calculando = true;
+        StateHasChanged();
+        try
+        {
+            var r = await Ventas.CalcularCotizacionAsync(_doc?.DocumentPublicId, Pedido(), token);
+            if (token.IsCancellationRequested || version != _cambiosLocales) return;
+            if (r.IsSuccess && r.Value is not null)
+            {
+                _calculo = r.Value;
+                _versionCalculada = version;
+                _errorDeCalculo = null;
+            }
+            else
+            {
+                _errorDeCalculo = r.ErrorMessage ?? "intente de nuevo o guarde con F9.";
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _calculando = false;
+            StateHasChanged();
+        }
+    }
 
     /// <summary>A dónde lleva Enter (o Tab) desde el último campo de la línea: al producto; si no se agregan productos, a la línea siguiente.</summary>
     private string SiguienteDe(int indice) => AgregaProductos ? $"#{IdProducto}"
@@ -482,7 +579,7 @@
         new("F3", "línea nueva", () => { _enfocar = $"#{IdProducto}"; return Task.CompletedTask; }, () => AgregaProductos && !HayVentanaAbierta),
         new("F4", "cliente", () => { _buscarCliente = true; return Task.CompletedTask; }, () => Borrador && !HayVentanaAbierta),
         new("F9", "guardar", () => GuardarAsync(false), () => Borrador && !_guardado.Activa && !HayVentanaAbierta),
-        new("F10", ConPagos ? "pagos / confirmar" : "confirmar", F10Async, () => _doc is { Status: 0 } && !_guardado.Activa && _selector?.VentanaAbierta != true && !_buscarCliente,
+        new("F10", ConPagos ? "pagos / confirmar" : "confirmar", F10Async, () => (_doc is { Status: 0 } || ConfirmaSinGuardar) && !_guardado.Activa && _selector?.VentanaAbierta != true && !_buscarCliente,
             PorQueNo: () => _doc is null ? "Guarde primero el documento (F9)." : null),
         new("Ctrl+Delete", "quitar línea", QuitarLineaActivaAsync, () => Borrador && !SoloLineasDelOrigen && _lineaActiva >= 0 && _lineaActiva < _lineas.Count,
             TeclaVisible: "Ctrl+Supr", PorQueNo: () => Borrador ? "Elija primero una línea." : null),
@@ -703,8 +800,8 @@
 
     private async Task ConfirmarAsync()
     {
-        if (_doc is null) return;
-        if (!await GuardarAsync(true)) return;
+        if (_doc is null && !ConfirmaSinGuardar) return;
+        if (!await GuardarAsync(true) || _doc is null) return;
         if (ConPagos && _cobro.Problema(_cliente is not null) is { } problema) { await Notification.WarningAsync(problema); return; }
         using var guardado = _guardado.Iniciar();
         var r = await Ventas.ConfirmarAsync(Ruta, _doc.DocumentPublicId, _doc.Totals.AmountDue, _doc.RowVersion, _claveConfirmar);
@@ -767,5 +864,7 @@
             catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
         }
         _referenciaNet?.Dispose();
+        _esperaCalculo?.Cancel();
+        _esperaCalculo?.Dispose();
     }
 }

@@ -122,6 +122,14 @@ public sealed partial class VentasClient
             ? Enviar<DocumentoDeVentaDto>(HttpMethod.Put, $"{ruta}/{existente}", request, clave, ct)
             : Enviar<DocumentoDeVentaDto>(HttpMethod.Post, ruta, request, clave, ct);
 
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño): los totales de la cotización con lo que hay en pantalla, sin guardarla —el mismo cálculo que daría
+    /// guardar—. Con <paramref name="id"/> parte del borrador guardado sin tocarlo. Es una consulta: no lleva <c>Idempotency-Key</c>.
+    /// </summary>
+    public Task<ResultadoDeInventario<CalculoDeVentaDto>> CalcularCotizacionAsync(Guid? id, BorradorDeVentaRequest request, CancellationToken ct = default) =>
+        Enviar<CalculoDeVentaDto>(HttpMethod.Post, id is { } existente ? $"{Rutas.Cotizaciones}/{existente}/calculate" : $"{Rutas.Cotizaciones}/calculate",
+            request, null, ct);
+
     /// <summary>I6 (§18.4): «Convertir en pedido» crea el borrador del pedido de una cotización confirmada y vigente.</summary>
     public Task<ResultadoDeInventario<DocumentoDeVentaDto>> ConvertirEnPedidoAsync(Guid cotizacion, Guid? tipoDelPedido, ClaveDeOperacion clave,
         CancellationToken ct = default) =>

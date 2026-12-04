@@ -91,7 +91,7 @@ atajo es también un botón de la barra; si no aplica en ese momento sale gris, 
 | F3 | Ir al campo de producto para una línea nueva |
 | F4 | Buscar el cliente en una ventana: se escribe el documento o el nombre, ↑ ↓ recorren y Enter elige |
 | F8 | Traer documento (factura): remisiones por facturar del cliente o una cotización |
-| F9 | Guardar el borrador (la factura además se guarda sola) |
+| F9 | Guardar el borrador (la factura además se guarda sola; la cotización calcula su total sin guardar y F9 sólo la deja como borrador) |
 | F10 | Medios de pago y, con los pagos completos, confirmar. Sin pagos (cotización, pedido, remisión), confirmar |
 | Ctrl+Supr | Quitar la línea donde está el cursor |
 | Ctrl+P | Imprimir: la factura confirmada; la cotización, el pedido y la remisión, en cualquier momento |

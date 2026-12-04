@@ -107,6 +107,14 @@ public sealed record LineaDeVentaDto(
 
 public sealed record TotalesDeVentaDto(decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal WithholdingTotal, decimal Total, decimal AmountDue);
 
+/// <summary>2026-12-04: los totales de un borrador sin guardarlo (<c>POST …/quotes/calculate</c>) y lo de cada línea, por su posición (1, 2, …).</summary>
+public sealed record CalculoDeVentaDto(TotalesDeVentaDto Totals, IReadOnlyList<CalculoDeLineaDeVentaDto> Lines);
+
+public sealed record CalculoDeLineaDeVentaDto(int LineNumber, decimal ListPrice, decimal UnitPrice, decimal Subtotal, decimal Total,
+    IReadOnlyList<CalculoDePromocionDto> Promotions);
+
+public sealed record CalculoDePromocionDto(string? Name, decimal Amount);
+
 public sealed record PagoDelDocumentoDto(
     Guid DocumentPaymentPublicId,
     int LineNumber,
