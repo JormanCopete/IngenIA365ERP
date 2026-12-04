@@ -41,7 +41,7 @@ public class AjustesArqueosSorpresivosYBovedaTests
         enAbierta.Error.Code.Should().Be(ErroresDeRecaudo.CodigoSesionNoCerrada);
 
         var sesion = await CerradaConFaltanteAsync();
-        var huella = $"{SessionAdjustmentKind.CountCorrection}:{_c.Efectivo.PublicId:N}:1000.00";
+        var huella = HuellaDeRecibo.Calcular(new { Kind = SessionAdjustmentKind.CountCorrection, _c.Efectivo.PublicId, Amount = 1_000m });
         var aprobada = new ApprovalRequest
         {
             Subject = ApprovalSubjects.CashSessionAdjustment, SourceType = ApprovalSourceTypes.ReceiptsOperation, SourcePublicId = sesion.PublicId,

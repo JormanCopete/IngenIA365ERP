@@ -112,7 +112,7 @@
                             <SfButton CssClass="e-outline" OnClick="@AbrirMovimientoAsync">Movimiento de efectivo</SfButton>
                         </PermissionGate>
                         <PermissionGate Required="Receipts.Session.Reclassify">
-                            <SfButton CssClass="e-flat" OnClick="@(() => _reclasificacionVisible = true)">Reclasificar un medio</SfButton>
+                            <SfButton CssClass="e-flat" OnClick="@(() => CambiarReclasificacionVisible(true))">Reclasificar un medio</SfButton>
                         </PermissionGate>
                     }
                 </Acciones>
@@ -124,12 +124,6 @@
             }
         }
     </IndicadorDeCarga>
-
-    @if (_aprobacion is not null)
-    {
-        <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
-                                     Cancelada="@(() => _aprobacion = null)" />
-    }
 </div>
 
 <SfDialog @bind-Visible="_movimientoVisible" Header="Movimiento de efectivo" Width="560px" IsModal="true" ShowCloseIcon="true">
@@ -242,7 +236,8 @@
     </DialogButtons>
 </SfDialog>
 
-<SfDialog @bind-Visible="_reclasificacionVisible" Header="Reclasificar un medio" Width="520px" IsModal="true" ShowCloseIcon="true">
+@* 2026-12-04: la aprobación de otra persona va dentro de la ventana; antes salía en la página, detrás de la ventana, y no se veía. *@
+<SfDialog Visible="@_reclasificacionVisible" VisibleChanged="@CambiarReclasificacionVisible" Header="Reclasificar un medio" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
@@ -263,11 +258,16 @@
                                   Rotulo="@(_politica.Estricto ? "Subir el soporte *" : "Subir el soporte (opcional)")" OnDisponible="@(id => _soporte = id)" />
                 }
             </IndicadorDeCarga>
+            @if (_aprobacion is not null)
+            {
+                <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
+                                             Cancelada="@(() => _aprobacion = null)" />
+            }
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _reclasificacionVisible = false)" />
-        <DialogButton Content="Reclasificar" IsPrimary="true" OnClick="@(() => ReclasificarAsync(null))" Disabled="@_guardado.Activa" />
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => CambiarReclasificacionVisible(false))" />
+        <DialogButton Content="Reclasificar" IsPrimary="true" OnClick="@(() => ReclasificarAsync(null))" Disabled="@(_guardado.Activa || _aprobacion is not null)" />
     </DialogButtons>
 </SfDialog>
 </PermissionGate>
@@ -505,6 +505,13 @@
         _soporte = null;
         await Notification.SuccessAsync("Medio reclasificado.");
         await CargarAsync();
+    }
+
+    /// <summary>Abrir o cerrar la ventana de reclasificar deja la aprobación que estaba pidiendo: cada vez empieza de cero.</summary>
+    private void CambiarReclasificacionVisible(bool visible)
+    {
+        _reclasificacionVisible = visible;
+        _aprobacion = null;
     }
 
     /// <summary>Un 428: muestra la aprobación presente y deja lista la repetición con la misma clave.</summary>
