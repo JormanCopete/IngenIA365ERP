@@ -3,6 +3,7 @@ using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.API.Reports.Exportadores;
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Common.Integration;
+using IngenIA365ERP.Domain.Enums.Integration;
 using MediatR;
 
 namespace IngenIA365ERP.API.Endpoints.Accounting;
@@ -17,8 +18,59 @@ public class ReceiptsIntegrationEndpoints : ICarterModule
     public const string Ver = "Accounting.ReceiptsMatrix.View";
     public const string Administrar = "Accounting.ReceiptsMatrix.Manage";
 
-    public void AddRoutes(IEndpointRouteBuilder app) =>
+    public sealed record ReprocesoRequest(IReadOnlyList<Guid>? MessagePublicIds, string? Reason, string? Destination);
+
+    public void AddRoutes(IEndpointRouteBuilder app)
+    {
         RutasDeLaMatriz.Publicar(app, "/api/accounting/receipts", "Accounting Receipts Integration", ModulosDeOrigen.Recaudo, Ver, Administrar, "Receipts");
+        PublicarBandeja(app);
+    }
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño): la bandeja de los mensajes de Recaudo (<c>REC</c>) vista desde Contabilidad —la misma de la plataforma, con
+    /// <c>VistaDeBandejaDeRecaudo</c>—, para ver los hechos rechazados con su error y reprocesarlos desde «Lotes de Recaudo». <c>?failed=true</c> deja sólo los
+    /// rechazados y los de validación fallida. Leer con <c>.View</c>; reprocesar, con motivo e <c>Idempotency-Key</c>, con <c>.Manage</c> (202).
+    /// </summary>
+    private static void PublicarBandeja(IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/accounting/receipts/messages").WithTags("Accounting Receipts Messages").RequireAuthorization()
+            .AddEndpointFilter<ErrorEnvelopeFilter>();
+
+        g.MapGet("/", async (DeliveryStatus? status, string? destination, string? type, Guid? origin, string? originNumber, Guid? batch, DateOnly? from,
+                DateOnly? to, bool? failed, int? page, int? pageSize, ISender sender, CancellationToken ct) =>
+                await sender.Send(new ListIntegrationMessagesQuery(status, destination, type, origin, originNumber, null, batch, from, to, false, null,
+                    page ?? 1, pageSize ?? 50, ModulosDeOrigen.Recaudo, failed ?? false), ct))
+            .WithName("Accounting_Receipts_Messages_List")
+            .RequirePermission(Ver);
+
+        g.MapGet("/{id:guid}", async (Guid id, string? destination, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetIntegrationMessageQuery(id, destination, ModulosDeOrigen.Recaudo), ct))
+            .WithName("Accounting_Receipts_Messages_Get")
+            .RequirePermission(Ver);
+
+        g.MapPost("/reprocess", async (ReprocesoRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+            {
+                var destino = string.IsNullOrWhiteSpace(body.Destination) ? IntegrationDestinations.Accounting : body.Destination;
+                // Fuera de la vista de Recaudo, lo mismo que inexistente: el reproceso de la plataforma no conoce módulos.
+                foreach (var id in (body.MessagePublicIds ?? []).Distinct())
+                {
+                    var visible = await sender.Send(new GetIntegrationMessageQuery(id, destino, ModulosDeOrigen.Recaudo), ct);
+                    if (visible.IsFailure) return (object)visible;
+                }
+                var r = await sender.Send(new ReprocessMessagesCommand(body.MessagePublicIds ?? [], body.Reason ?? string.Empty, destino)
+                    { OperationKey = http.ClaveDeOperacion() }, ct);
+                return r.IsSuccess
+                    ? Results.Accepted("/contabilidad/recaudo/lotes", new
+                    {
+                        batchPublicId = r.Value.BatchPublicId, number = r.Value.Number, trigger = r.Value.Trigger,
+                        messages = r.Value.Messages, dragged = r.Value.Dragged,
+                    })
+                    : r;
+            })
+            .WithName("Accounting_Receipts_Messages_Reprocess")
+            .ConClaveDeOperacion()
+            .RequirePermission(Administrar);
+    }
 }
 
 /// <summary>La matriz contable de Tesorería, con <c>Accounting.TreasuryMatrix.View</c> y <c>.Manage</c> (T0265). (nuevo)</summary>

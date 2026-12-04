@@ -108,7 +108,10 @@ public sealed record ConciliacionContableDto(
 
 // ------------------------------------------------------------------------------------------------- emitidos --
 
-/// <summary>Los filtros de la bandeja de emitidos (§16.1); <c>Estado</c> y <c>ValidacionPrevia</c> son los números de sus enums.</summary>
+/// <summary>
+/// Los filtros de la bandeja de emitidos (§16.1); <c>Estado</c> y <c>ValidacionPrevia</c> son los números de sus enums. 2026-12-04: <c>SoloConFalla</c>, sin
+/// <c>Estado</c>, deja sólo las rechazadas y las de validación fallida.
+/// </summary>
 public sealed record FiltroDeMensajesEmitidos(
     int? Estado = null,
     string? Destino = null,
@@ -121,7 +124,8 @@ public sealed record FiltroDeMensajesEmitidos(
     bool Clausura = false,
     int? ValidacionPrevia = null,
     int Pagina = 1,
-    int TamanoDePagina = 50);
+    int TamanoDePagina = 50,
+    bool SoloConFalla = false);
 
 /// <summary>Un tipo de hecho del catálogo (<c>LendingFactTypeDto</c>): su código es el tipo del mensaje.</summary>
 public sealed record TipoDeHechoDto(Guid PublicId, string Code, string ShortCode, string Name, bool IsInformational, string? VoucherTypeCode,

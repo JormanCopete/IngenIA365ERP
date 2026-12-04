@@ -44,23 +44,30 @@ public sealed class ConciliacionContableClient(HttpClient http, CentralAuthClien
 
     // ----------------------------------------------------------------------------------------- emitidos --
 
-    /// <summary>La bandeja de emitidos con sus contadores por estado; con <c>Clausura</c>, la vista previa del envío posterior y su corte.</summary>
-    public Task<ResultadoDeInventario<BandejaDeMensajesDto>> EmitidosAsync(FiltroDeMensajesEmitidos f, CancellationToken ct = default) =>
-        Enviar<BandejaDeMensajesDto>(HttpMethod.Get, ConQuery(RutaDeMensajes, Query(
+    /// <summary>2026-12-04: la bandeja de los hechos de Recaudo vista desde Contabilidad (la misma bandeja, otra ruta y otros permisos).</summary>
+    public const string RutaDeMensajesDeRecaudo = "/api/accounting/receipts/messages";
+
+    /// <summary>
+    /// La bandeja de emitidos con sus contadores por estado; con <c>Clausura</c>, la vista previa del envío posterior y su corte. <paramref name="ruta"/>: la
+    /// bandeja de otro módulo (<see cref="RutaDeMensajesDeRecaudo"/>); por defecto, la de Cartera.
+    /// </summary>
+    public Task<ResultadoDeInventario<BandejaDeMensajesDto>> EmitidosAsync(FiltroDeMensajesEmitidos f, CancellationToken ct = default, string? ruta = null) =>
+        Enviar<BandejaDeMensajesDto>(HttpMethod.Get, ConQuery(ruta ?? RutaDeMensajes, Query(
             ("status", TextosDeInventario.Nombre(TextosDeInventario.NombresDeEstadoDeEntrega, f.Estado)),
             ("destination", f.Destino), ("type", f.Tipo), ("origin", Texto(f.Origen)), ("originNumber", f.NumeroDeOrigen), ("batch", Texto(f.Lote)),
             ("from", Texto(f.Desde)), ("to", Texto(f.Hasta)), ("closure", f.Clausura ? "true" : null),
             ("prevalidationOutcome", TextosDeInventario.Nombre(TextosDeInventario.NombresDeValidacionPrevia, f.ValidacionPrevia)),
+            ("failed", f.SoloConFalla && f.Estado is null ? "true" : null),
             ("page", Texto(f.Pagina)), ("pageSize", Texto(f.TamanoDePagina)))), null, null, ct);
 
     /// <summary>El mensaje con su contenido inmutable, sus intentos y sus dependencias.</summary>
-    public Task<ResultadoDeInventario<DetalleDeMensajeDto>> EmitidoAsync(Guid mensaje, string? destino = null, CancellationToken ct = default) =>
-        Enviar<DetalleDeMensajeDto>(HttpMethod.Get, ConQuery($"{RutaDeMensajes}/{mensaje}", Query(("destination", destino))), null, null, ct);
+    public Task<ResultadoDeInventario<DetalleDeMensajeDto>> EmitidoAsync(Guid mensaje, string? destino = null, CancellationToken ct = default, string? ruta = null) =>
+        Enviar<DetalleDeMensajeDto>(HttpMethod.Get, ConQuery($"{ruta ?? RutaDeMensajes}/{mensaje}", Query(("destination", destino))), null, null, ct);
 
     /// <summary>Reprocesa rechazados (202): un lote <c>Reprocess</c> que arrastra a los dependientes que esperaban.</summary>
     public Task<ResultadoDeInventario<LoteDeMensajesDto>> ReprocesarAsync(IReadOnlyList<Guid> mensajes, string motivo, ClaveDeOperacion clave,
-        string? destino = null, CancellationToken ct = default) =>
-        Enviar<LoteDeMensajesDto>(HttpMethod.Post, $"{RutaDeMensajes}/reprocess", new ReprocesoDeMensajesRequest(mensajes, motivo, destino), clave, ct);
+        string? destino = null, CancellationToken ct = default, string? ruta = null) =>
+        Enviar<LoteDeMensajesDto>(HttpMethod.Post, $"{ruta ?? RutaDeMensajes}/reprocess", new ReprocesoDeMensajesRequest(mensajes, motivo, destino), clave, ct);
 
     /// <summary>Envía después lo que no aplicaba (202), exactamente hasta el corte de la vista previa.</summary>
     public Task<ResultadoDeInventario<LoteDeMensajesDto>> EnviarNoAplicaAsync(EnvioPosteriorDeCarteraRequest request, ClaveDeOperacion clave,

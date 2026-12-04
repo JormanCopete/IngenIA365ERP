@@ -227,6 +227,9 @@ public sealed class ApproveCountDifferenceCommandHandler(
                 : tratamiento is CountTreatment.CashierReceivable or CountTreatment.Expense;
             if (!valido) return Result.Failure<CashCountDto>(ErroresDeRecaudo.TratamientoInvalido());
         }
+        // 2026-12-04: la diferencia de un medio bancario sin cuenta propia se rechaza aquí, antes de emitir, no después en Contabilidad.
+        var cuenta = await arqueos.ComprobarCuentaDelMedioAsync(sesion, linea.PaymentMeansId, ct);
+        if (cuenta.IsFailure) return Result.Failure<CashCountDto>(cuenta.Error);
 
         await cerrojo.TomarSetupAsync(ct: ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);

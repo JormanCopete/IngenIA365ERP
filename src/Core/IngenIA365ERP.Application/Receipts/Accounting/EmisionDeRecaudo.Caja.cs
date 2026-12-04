@@ -269,7 +269,11 @@ public sealed partial class EmisionDeRecaudo
     /// </summary>
     public async Task<IReadOnlyList<FactLineV1>> LineasDeDiferenciaAsync(CashCountLine linea, CashSession sesion, Guid? cajeroPersonaPublicId, CancellationToken ct)
     {
-        var medio = await DimensionesDeCajaAsync(sesion.CashBoxId, linea.PaymentMeansId, ct);
+        // 2026-12-04: la línea BancoRecaudo de un medio bancario lleva la cuenta propia del medio en la sesión. Quien aprueba la diferencia ya lo comprobó
+        // (ArqueosDeSesion.ComprobarCuentaDelMedioAsync); si aquí falta, no se emite un hecho que Contabilidad rechazaría.
+        var conCuenta = await DimensionesDelMedioEnLaSesionAsync(sesion, linea.PaymentMeansId, ct);
+        if (conCuenta.IsFailure) throw new InvalidOperationException(conCuenta.Error.Message);
+        var medio = conCuenta.Value;
         var oficina = await DimensionesDeOficinaAsync(await OficinaDeLaCajaAsync(sesion.CashBoxId, ct), ct);
         var rolDelMedio = RolDelMedio((PaymentMeansClass)(medio.MeansClass ?? 99));
         var valor = Math.Abs(linea.Difference);
@@ -367,7 +371,9 @@ public sealed partial class EmisionDeRecaudo
     public async Task<IntegrationMessage> AjusteDeSesionAsync(CashSessionAdjustment ajuste, CashSession sesion, IntegrationMessage? original, DateOnly fecha,
         string codigoDelTipo, CancellationToken ct)
     {
-        var medio = await DimensionesDeCajaAsync(sesion.CashBoxId, ajuste.PaymentMeansId, ct);
+        // 2026-12-04: con la cuenta propia del medio bancario, como la diferencia de arqueo (sin ella, igual que antes).
+        var conCuenta = await DimensionesDelMedioEnLaSesionAsync(sesion, ajuste.PaymentMeansId, ct);
+        var medio = conCuenta.IsSuccess ? conCuenta.Value : await DimensionesDeCajaAsync(sesion.CashBoxId, ajuste.PaymentMeansId, ct);
         var oficinaId = await OficinaDeLaCajaAsync(sesion.CashBoxId, ct);
         var oficina = await DimensionesDeOficinaAsync(oficinaId, ct);
         var rolDelMedio = RolDelMedio((PaymentMeansClass)(medio.MeansClass ?? 99));
