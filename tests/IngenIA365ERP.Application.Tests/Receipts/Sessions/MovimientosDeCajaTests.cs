@@ -83,6 +83,28 @@ public class MovimientosDeCajaTests
     }
 
     [Fact]
+    public async Task Sin_tope_de_efectivo_se_entrega_y_se_lleva_a_la_boveda_lo_que_se_digita()
+    {
+        // 2026-12-04, Caja.MovimientoSinTopeDeEfectivo: con la caja única el cajón tiene también lo del punto de venta, que entra a Recaudo al arquear.
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaMovimientoSinTopeDeEfectivo, "true");
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaEntregaConConfirmacion, "false");
+        var origen = await _c.AbrirAsync();
+        var destino = await _c.AbrirAsync(_c.C2, _c.E.OtroCajero);
+        _c.E.Como(_c.E.Cajera);
+
+        var entrega = await _c.Mover().Handle(new RegisterCashMovementCommand(origen.PublicId, CashMovementKindR.TransferBetweenBoxes,
+            CajaDePrueba.Billetes((_c.B50, 14)), "Lo del punto de venta", destino.PublicId), default);
+        var aLaBoveda = await MoverAsync(origen, CashMovementKindR.WithdrawToVault, _c.E.Supervisor.PublicId, (_c.B50, 2));
+
+        entrega.IsSuccess.Should().BeTrue(entrega.IsFailure ? entrega.Error.Message : string.Empty);
+        aLaBoveda.IsSuccess.Should().BeTrue(aLaBoveda.IsFailure ? aLaBoveda.Error.Message : string.Empty);
+        var sesiones = await _c.E.Db.ReceiptsCashSessions.ToListAsync();
+        (await SesionesDeCaja.EfectivoAsync(_c.E.Db, sesiones.Single(s => s.PublicId == origen.PublicId), default)).Should().Be(-300_000,
+            "la base era 500.000 y salieron 800.000: la caja queda en negativo hasta que el arqueo del cierre cuente lo que hay");
+        (await SesionesDeCaja.EfectivoAsync(_c.E.Db, sesiones.Single(s => s.PublicId == destino.PublicId), default)).Should().Be(1_200_000);
+    }
+
+    [Fact]
     public async Task El_traslado_entre_cajas_mueve_lo_esperado_de_una_a_otra()
     {
         // Sin confirmación (Caja.EntregaConConfirmacion = No) el traslado es de un solo paso.
