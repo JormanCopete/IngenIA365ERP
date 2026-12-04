@@ -496,7 +496,7 @@ public sealed class RegisterSessionAdjustmentCommandHandler(
 
         var obtenida = await aprobacion.ExigirAsync(new PedidoDeAprobacionPresente(
             ApprovalSubjects.CashSessionAdjustment, sesion.PublicId, $"Ajuste de {request.Amount:N0} en {medio.Code}", Math.Abs(request.Amount), hoy,
-            string.Create(CultureInfo.InvariantCulture, $"{request.Kind}:{medio.PublicId:N}:{request.Amount:0.00}"), null, [sesion.CashierUserId],
+            HuellaDeRecibo.Calcular(new { request.Kind, medio.PublicId, request.Amount }), null, [sesion.CashierUserId],
             request.ApprovalRequestPublicId), ct);
         if (obtenida.IsFailure) return Result.Failure<CashSessionAdjustmentDto>(obtenida.Error);
 

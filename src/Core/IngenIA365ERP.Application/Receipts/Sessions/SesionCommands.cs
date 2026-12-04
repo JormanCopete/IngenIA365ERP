@@ -539,7 +539,7 @@ public sealed class ReclassifyMeansCommandHandler(
             var obtenida = await aprobacion.ExigirAsync(new PedidoDeAprobacionPresente(
                 ApprovalSubjects.CashMeansReclassification, sesion.PublicId,
                 $"Reclasificar {request.Amount:N0} de {desde.Code} a {hacia.Code}", request.Amount, hoy,
-                string.Create(CultureInfo.InvariantCulture, $"{desde.PublicId:N}:{hacia.PublicId:N}:{request.Amount:0.00}"),
+                HuellaDeRecibo.Calcular(new { Desde = desde.PublicId, Hacia = hacia.PublicId, request.Amount }),
                 null, [sesion.CashierUserId], request.ApprovalRequestPublicId), ct);
             if (obtenida.IsFailure) return Result.Failure<CashMovementDto>(obtenida.Error);
             solicitud = obtenida.Value.ApprovalRequestPublicId;
