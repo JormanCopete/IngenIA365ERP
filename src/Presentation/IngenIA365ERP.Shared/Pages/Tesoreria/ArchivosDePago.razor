@@ -1,7 +1,9 @@
 @page "/tesoreria/archivos-de-pago"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Tesoreria
+@using IngenIA365ERP.Shared.Components.Tesoreria
 @inject LotesClient LotesApi
 @inject NavigationManager Navegacion
 @inject INotificationService Notification
@@ -10,85 +12,170 @@
 
 @* Feature 015, US10 (T0147; FR-112): los archivos de pago generados, inmutables y con su huella. Los descarga una persona distinta de quien preparó o aprobó el lote
    (cada descarga queda en la auditoría); se marcan enviados con quién los cargó y quién los autorizó en el banco, o se anulan si no se enviaron y sus órdenes vuelven
-   a la bandeja. Marcar enviado no deja nada «girado»: eso lo dice la respuesta del banco. *@
+   a la bandeja. Marcar enviado no deja nada «girado»: eso lo dice la respuesta del banco.
+   Feature 034 (2026-12-03, pedido del dueño): por defecto sólo los que esperan algo (generados o descargados sin enviar); filtros, totales, quién generó, cuándo
+   se descargó y se envió, la cuenta de salida y Excel. Anular pide el motivo (antes mandaba «Anulado antes de enviarlo» sin preguntar) y marcar enviado se
+   confirma con los firmantes de la cuenta sugeridos. *@
 <PermissionGate Required="Treasury.PaymentFiles.Download" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Archivos de pago</h3>
         <div class="toolbar">
+            <ExcelDeTesoreria Vista="payment-files" Query="@ExcelDeTesoreria.Filtros(_desde ?? Hoy.AddMonths(-3), _hasta ?? Hoy, CuentaFiltro)" />
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
         </div>
     </div>
 
+    <p class="texto-apoyo">Cada archivo sale de un lote aprobado. El orden es: <strong>descargarlo</strong> (otra persona que quien preparó o aprobó el lote) →
+        <strong>cargarlo en el banco</strong> → <strong>marcarlo enviado</strong> aquí → registrar la respuesta del banco en
+        <a href="/tesoreria/resultados">Resultados del giro</a>. Si no se va a enviar, se anula y sus órdenes vuelven a la bandeja.</p>
+
+    <PanelDeFiltros HayFiltros="@HayFiltros" Limpiar="@Limpiar">
+        <Principales>
+            <label class="campo">Buscar <input class="e-input" placeholder="Lote o nombre del archivo" @bind="_buscar" @bind:event="oninput" /></label>
+            <label class="campo">Estado
+                <select class="e-input" @bind="_estado">
+                    <option value="pendientes">Por enviar (generados o descargados)</option>
+                    <option value="todos">Todos</option>
+                    <option value="Generado">Generado</option><option value="Descargado">Descargado</option><option value="Enviado al banco">Enviado al banco</option>
+                    <option value="Anulado">Anulado</option><option value="Rechazado por el banco">Rechazado por el banco</option>
+                </select>
+            </label>
+            <label class="campo">Cuenta
+                <select class="e-input" @bind="_cuentaFiltro">
+                    <option value="">Todas</option>
+                    @foreach (var (id, codigo) in _cuentasDeLotes.Values.Distinct().OrderBy(c => c.Codigo)) { <option value="@id">@codigo</option> }
+                </select>
+            </label>
+        </Principales>
+        <MasFiltros>
+            <label class="campo">Generado desde <input class="e-input" type="date" @bind="_desde" /></label>
+            <label class="campo">Generado hasta <input class="e-input" type="date" @bind="_hasta" /></label>
+        </MasFiltros>
+    </PanelDeFiltros>
+
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando archivos…">
-        <table class="data-grid">
-            <thead><tr><th>Lote</th><th>Versión</th><th>Archivo</th><th>Formato</th><th>Líneas</th><th>Total</th><th>Huella</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var a in _archivos)
-                {
-                    <tr>
-                        <td>@a.BatchNumber</td><td>@a.Version</td><td>@a.FileName</td><td>@a.FormatCode</td><td>@a.LineCount</td><td>@a.Total.ToString("N2")</td>
-                        <td><small>@a.Sha256[..12]…</small></td><td>@Estado(a)</td>
-                        <td>
-                            @if (a.VoidedAt is null && a.RejectedByBankAt is null)
-                            {
-                                <SfButton CssClass="e-flat" OnClick="@(() => DescargarAsync(a))">Descargar</SfButton>
-                                @if (a.SentAt is null)
-                                {
-                                    <PermissionGate Required="Treasury.PaymentFiles.MarkSent">
-                                        <SfButton CssClass="e-flat" OnClick="@(() => { _archivo = a; _clave = new(); _visible = true; })">Marcar enviado</SfButton>
-                                    </PermissionGate>
-                                    <PermissionGate Required="Treasury.PaymentFiles.Void">
-                                        <SfButton CssClass="e-flat" OnClick="@(() => AnularAsync(a))">Anular</SfButton>
-                                    </PermissionGate>
-                                }
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        @if (Visibles.Count == 0) { <p class="texto-tenue">No hay archivos con estos filtros.</p> }
+        else
+        {
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Lote</th><th>Sale de</th><th>Archivo</th><th>Líneas</th><th class="columna-monto">Total</th><th>Estado</th><th>Generó</th>
+                        <th>Descargado</th><th>Enviado</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var a in Visibles)
+                        {
+                            <tr class="@(Pendiente(a) ? "fila-alerta" : "")">
+                                <td><a href="@($"/tesoreria/lotes?lote={Uri.EscapeDataString(a.BatchNumber)}")">@a.BatchNumber</a></td>
+                                <td>@(_cuentasDeLotes.TryGetValue(a.BatchPublicId, out var c) ? c.Codigo : "")</td>
+                                <td>v@a.Version · @a.FileName<br /><small class="texto-tenue" title="@a.Sha256">@a.FormatCode · huella @a.Sha256[..12]…</small></td>
+                                <td>@a.LineCount</td><td class="columna-monto">@a.Total.ToString("N2", Co)</td>
+                                <td><strong>@Estado(a)</strong>@if (a.VoidReason is { } m) { <br /><small>@m</small> }</td>
+                                <td>@a.GeneratedByName<br /><small class="texto-tenue">@Cuando(a.GeneratedAt)</small></td>
+                                <td>@Cuando(a.DownloadedAt)</td>
+                                <td>@Cuando(a.SentAt)@if (a.UploadedAtBankBy is not null) { <br /><small class="texto-tenue">cargó @a.UploadedAtBankBy, autorizó @a.AuthorizedAtBankBy</small> }</td>
+                                <td class="acciones-fila">
+                                    @if (a.VoidedAt is null && a.RejectedByBankAt is null)
+                                    {
+                                        <SfButton CssClass="e-flat" OnClick="@(() => DescargarAsync(a))">Descargar</SfButton>
+                                        @if (a.SentAt is null)
+                                        {
+                                            <PermissionGate Required="Treasury.PaymentFiles.MarkSent">
+                                                <SfButton CssClass="e-flat" OnClick="@(() => AbrirEnvio(a))">Marcar enviado</SfButton>
+                                            </PermissionGate>
+                                            <PermissionGate Required="Treasury.PaymentFiles.Void">
+                                                <SfButton CssClass="e-flat" OnClick="@(() => AnularAsync(a))">Anular</SfButton>
+                                            </PermissionGate>
+                                        }
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pie-de-totales"><span>@Visibles.Count archivo(s)</span><span>@Visibles.Sum(a => a.LineCount) línea(s)</span><span>Total: @Visibles.Sum(a => a.Total).ToString("N2", Co)</span></div>
+        }
     </IndicadorDeCarga>
 </div>
 
-<SfDialog @bind-Visible="_visible" Header="Marcar enviado al banco" Width="520px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_visible" Header="@($"Marcar enviado el archivo {_archivo?.FileName}")" Width="620px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
-                <div class="form-grid">
-                    <label class="campo">Quién lo cargó en el banco * <input class="e-input" @bind="_cargo" maxlength="150" /></label>
-                    <label class="campo">Quién lo autorizó en el banco * <input class="e-input" @bind="_autorizo" maxlength="150" /></label>
-                </div>
+                @if (_archivo is { } a)
+                {
+                    <p>Lote <strong>@a.BatchNumber</strong> · @a.LineCount línea(s) · @a.Total.ToString("C0", Co).
+                        @if (a.DownloadedAt is null) { <span class="texto-alerta">Este archivo no se ha descargado: ¿seguro que ya está en el banco?</span> }</p>
+                    <div class="form-grid">
+                        <NombresDelPortal Cuenta="@(_cuentasDeLotes.TryGetValue(a.BatchPublicId, out var c) ? c.Id : null)" @bind-Digito="_cargo" @bind-Autorizo="_autorizo" />
+                    </div>
+                    <p class="texto-tenue">Marcarlo enviado no deja nada pagado: el pago queda «En proceso» hasta que se registre la respuesta del banco.</p>
+                }
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
     <DialogButtons>
         <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _visible = false)" />
-        <DialogButton Content="Marcar enviado" IsPrimary="true" OnClick="@MarcarAsync" Disabled="@_guardado.Activa" />
+        <DialogButton Content="Marcar enviado" IsPrimary="true" OnClick="@MarcarAsync" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_cargo) || string.IsNullOrWhiteSpace(_autorizo))" />
     </DialogButtons>
 </SfDialog>
+
+<DialogoDeMotivo @ref="_motivo" />
 </PermissionGate>
 
 @code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private ClaveDeOperacion _clave = new();
+    private DialogoDeMotivo? _motivo;
     private IReadOnlyList<ArchivoDePagoDto> _archivos = [];
+    private Dictionary<Guid, (Guid? Id, string Codigo)> _cuentasDeLotes = [];
     private ArchivoDePagoDto? _archivo;
     private string? _cargo, _autorizo;
+    private string _buscar = "", _estado = "pendientes", _cuentaFiltro = "";
+    private DateOnly? _desde, _hasta;
     private bool _visible;
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
 
+    private Guid? CuentaFiltro => Guid.TryParse(_cuentaFiltro, out var c) ? c : null;
+
+    private bool HayFiltros => !string.IsNullOrWhiteSpace(_buscar) || _estado != "pendientes" || CuentaFiltro is not null || _desde is not null || _hasta is not null;
+
+    private void Limpiar()
+    {
+        _buscar = _cuentaFiltro = "";
+        _estado = "pendientes";
+        _desde = _hasta = null;
+    }
+
+    private static bool Pendiente(ArchivoDePagoDto a) => a.SentAt is null && a.VoidedAt is null && a.RejectedByBankAt is null;
+
+    private IReadOnlyList<ArchivoDePagoDto> Visibles => _archivos
+        .Where(a => _estado switch { "pendientes" => Pendiente(a), "todos" => true, var e => Estado(a) == e })
+        .Where(a => CuentaFiltro is null || (_cuentasDeLotes.TryGetValue(a.BatchPublicId, out var c) && c.Id == CuentaFiltro))
+        .Where(a => (_desde is null || DateOnly.FromDateTime(a.GeneratedAt.ToLocalTime()) >= _desde) && (_hasta is null || DateOnly.FromDateTime(a.GeneratedAt.ToLocalTime()) <= _hasta))
+        .Where(a => string.IsNullOrWhiteSpace(_buscar) || a.BatchNumber.Contains(_buscar.Trim(), StringComparison.OrdinalIgnoreCase)
+                    || a.FileName.Contains(_buscar.Trim(), StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(a => a.GeneratedAt).ToList();
+
+    private static string Estado(ArchivoDePagoDto a) => EtapasDeTesoreria.EstadoDeArchivo(a.SentAt, a.DownloadedAt, a.VoidedAt, a.RejectedByBankAt);
+
+    private static string Cuando(DateTime? f) => f?.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Co) ?? "";
+
     private async Task CargarAsync()
     {
         using var carga = _carga.Iniciar();
-        var r = await LotesApi.ArchivosAsync();
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los archivos."); return; }
-        _archivos = r.Value ?? [];
+        var archivos = LotesApi.ArchivosAsync();
+        var lotes = LotesApi.LotesAsync();
+        await Task.WhenAll(archivos, lotes);
+        if (!archivos.Result.IsSuccess) { await Notification.ErrorAsync(archivos.Result.ErrorMessage ?? "No se pudieron consultar los archivos."); return; }
+        _archivos = archivos.Result.Value ?? [];
+        _cuentasDeLotes = (lotes.Result.IsSuccess ? lotes.Result.Value ?? [] : [])
+            .ToDictionary(l => l.PublicId, l => ((Guid?)l.BankAccountPublicId, l.BankAccountCode));
     }
-
-    private static string Estado(ArchivoDePagoDto a) =>
-        a.RejectedByBankAt is not null ? "Rechazado por el banco" : a.VoidedAt is not null ? "Anulado" : a.SentAt is not null ? "Enviado" : a.DownloadedAt is not null ? "Descargado" : "Generado";
 
     private async Task DescargarAsync(ArchivoDePagoDto a)
     {
@@ -97,6 +184,14 @@
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descargar el archivo."); return; }
         if (r.Value is { Direct: true, Url: { } url }) Navegacion.NavigateTo(url, forceLoad: true);
         else await Notification.WarningAsync("Este archivo se guardó con el formato anterior: pídalo a soporte.");
+    }
+
+    private void AbrirEnvio(ArchivoDePagoDto a)
+    {
+        _archivo = a;
+        _clave = new();
+        _cargo = _autorizo = null;
+        _visible = true;
     }
 
     private async Task MarcarAsync()
@@ -116,8 +211,13 @@
 
     private async Task AnularAsync(ArchivoDePagoDto a)
     {
+        var motivo = await _motivo!.PedirAsync($"Anular el archivo {a.FileName}",
+            $"El archivo del lote {a.BatchNumber} ({a.LineCount} línea(s), {a.Total.ToString("C0", Co)}) queda anulado y no se puede volver a usar. " +
+            "Sus órdenes vuelven a la bandeja para pagarlas en otro lote. Anúlelo sólo si NO se cargó en el banco.", "Anular el archivo",
+            ayuda: "Por qué se anula (formato errado, cuenta equivocada…)");
+        if (motivo is null) return;
         using var g = _carga.Iniciar();
-        var r = await LotesApi.AnularArchivoAsync(a.PublicId, "Anulado antes de enviarlo", new ClaveDeOperacion());
+        var r = await LotesApi.AnularArchivoAsync(a.PublicId, motivo, new ClaveDeOperacion());
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo anular el archivo."); return; }
         await Notification.SuccessAsync("Archivo anulado: sus órdenes volvieron a la bandeja.");
         await CargarAsync();

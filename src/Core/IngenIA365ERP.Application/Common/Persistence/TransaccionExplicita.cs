@@ -48,6 +48,26 @@ public static class TransaccionExplicita
         db is DbContext ctx && ctx.Database.CurrentTransaction is not null;
 
     /// <summary>
+    /// Feature 034: un punto de guardado en la transacción en curso, para un paso <b>opcional</b> de una operación compuesta (aprobar el lote del egreso
+    /// directo): si el paso lo rechaza, <see cref="VolverAAsync"/> deshace sólo lo que ese paso alcanzó a escribir y la operación sigue. Sin transacción en
+    /// curso (un doble de prueba, InMemory) devuelve nulo y volver no hace nada.
+    /// </summary>
+    public static async Task<string?> PuntoDeGuardadoAsync(IApplicationDbContext db, CancellationToken ct)
+    {
+        if (db is not DbContext ctx || ctx.Database.CurrentTransaction is not { } tx) return null;
+        var nombre = "p" + Guid.NewGuid().ToString("N")[..12];
+        await tx.CreateSavepointAsync(nombre, ct);
+        return nombre;
+    }
+
+    /// <summary>Vuelve al punto de guardado <paramref name="punto"/> (de <see cref="PuntoDeGuardadoAsync"/>); con nulo no hace nada.</summary>
+    public static async Task VolverAAsync(IApplicationDbContext db, string? punto, CancellationToken ct)
+    {
+        if (punto is null || db is not DbContext ctx || ctx.Database.CurrentTransaction is not { } tx) return;
+        await tx.RollbackToSavepointAsync(punto, ct);
+    }
+
+    /// <summary>
     /// Corre <paramref name="trabajo"/> en una transacción (o en la que ya está en curso). Cada repetición de
     /// la estrategia descarta los cambios pendientes antes de volver a llamar al trabajo.
     /// </summary>
