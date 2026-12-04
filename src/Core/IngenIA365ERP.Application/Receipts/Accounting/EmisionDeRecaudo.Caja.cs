@@ -242,19 +242,7 @@ public sealed partial class EmisionDeRecaudo
     {
         var medio = await DimensionesDeCajaAsync(sesion.CashBoxId, linea.PaymentMeansId, ct);
         var oficinaId = await OficinaDeLaCajaAsync(sesion.CashBoxId, ct);
-        var oficina = await DimensionesDeOficinaAsync(oficinaId, ct);
-        var rolDelMedio = RolDelMedio((PaymentMeansClass)(medio.MeansClass ?? 99));
-        var valor = Math.Abs(linea.Difference);
-        IReadOnlyList<FactLineV1> lineas = linea.Treatment switch
-        {
-            CountTreatment.CashierReceivable =>
-                [Linea(RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.Debito, valor, oficina, cajeroPersonaPublicId), Linea(rolDelMedio, RolesDeRecaudo.Credito, valor, medio)],
-            CountTreatment.Expense =>
-                [Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, valor, oficina), Linea(rolDelMedio, RolesDeRecaudo.Credito, valor, medio)],
-            CountTreatment.Surplus =>
-                [Linea(rolDelMedio, RolesDeRecaudo.Debito, valor, medio), Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, valor, oficina, cajeroPersonaPublicId)],
-            _ => throw new ArgumentOutOfRangeException(nameof(linea), linea.Treatment, "Una línea sin diferencia no emite."),
-        };
+        var lineas = await LineasDeDiferenciaAsync(linea, sesion, cajeroPersonaPublicId, ct);
         var contenido = new DiferenciaDeArqueoDeRecaudoAprobadaV1
         {
             CountLinePublicId = linea.PublicId,
@@ -272,6 +260,104 @@ public sealed partial class EmisionDeRecaudo
             Lines = lineas,
         };
         return await EmitirAsync(contenido, linea.PublicId, ClaseArqueo, TipoArqueo, sesion.PublicId.ToString("N")[..12], fecha, oficinaId, cajeroPersonaPublicId, ct);
+    }
+
+    /// <summary>
+    /// Las líneas contables del efecto de una diferencia de arqueo según su tratamiento: el faltante a <c>CuentaPorCobrarCajero</c> (tercero el cajero) o a
+    /// <c>GastoFaltante</c> contra el rol del medio; el sobrante del rol del medio a <c>SobrantesDeCaja</c> con el cajero como tercero. 2026-12-04: aparte,
+    /// para que la corrección del arqueo por el cajero las netee con el espejo del efecto anterior en un solo hecho.
+    /// </summary>
+    public async Task<IReadOnlyList<FactLineV1>> LineasDeDiferenciaAsync(CashCountLine linea, CashSession sesion, Guid? cajeroPersonaPublicId, CancellationToken ct)
+    {
+        var medio = await DimensionesDeCajaAsync(sesion.CashBoxId, linea.PaymentMeansId, ct);
+        var oficina = await DimensionesDeOficinaAsync(await OficinaDeLaCajaAsync(sesion.CashBoxId, ct), ct);
+        var rolDelMedio = RolDelMedio((PaymentMeansClass)(medio.MeansClass ?? 99));
+        var valor = Math.Abs(linea.Difference);
+        return linea.Treatment switch
+        {
+            CountTreatment.CashierReceivable =>
+                [Linea(RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.Debito, valor, oficina, cajeroPersonaPublicId), Linea(rolDelMedio, RolesDeRecaudo.Credito, valor, medio)],
+            CountTreatment.Expense =>
+                [Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, valor, oficina), Linea(rolDelMedio, RolesDeRecaudo.Credito, valor, medio)],
+            CountTreatment.Surplus =>
+                [Linea(rolDelMedio, RolesDeRecaudo.Debito, valor, medio), Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, valor, oficina, cajeroPersonaPublicId)],
+            _ => throw new ArgumentOutOfRangeException(nameof(linea), linea.Treatment, "Una línea sin diferencia no emite."),
+        };
+    }
+
+    /// <summary>
+    /// 2026-12-04, <c>Caja.CorreccionDelCuadre</c>: las líneas contables que hoy rigen por las diferencias de arqueo de un medio de la sesión, sumadas: las
+    /// <c>DiferenciaDeArqueoAprobada</c> de las líneas de sus arqueos de cierre (también los reemplazados) y los <c>AjusteDeSesionRegistrado</c> de las
+    /// correcciones del cajero y los reversos de reapertura. Leídas de los hechos emitidos, así respetan el tratamiento que se eligió al aprobar. Netas.
+    /// </summary>
+    public async Task<IReadOnlyList<FactLineV1>> EfectoDeLasDiferenciasAsync(CashSession sesion, int medioId, CancellationToken ct)
+    {
+        var lineasDeArqueo = await (from l in db.ReceiptsCashCountLines.AsNoTracking()
+                                    join c in db.ReceiptsCashCounts.AsNoTracking() on l.CashCountId equals c.Id
+                                    where c.CashSessionId == sesion.Id && c.Kind != CashCountKind.Surprise && l.PaymentMeansId == medioId
+                                    select l.PublicId).ToListAsync(ct);
+        var ajustes = await db.CashSessionAdjustments.AsNoTracking()
+            .Where(a => a.CashSessionId == sesion.Id && a.PaymentMeansId == medioId
+                        && (a.Kind == SessionAdjustmentKind.CashierCountCorrection || a.Kind == SessionAdjustmentKind.ReopeningReversal))
+            .Select(a => a.PublicId).ToListAsync(ct);
+        var cargas = await db.IntegrationMessages.AsNoTracking()
+            .Where(m => (m.Type == DiferenciaDeArqueoDeRecaudoAprobadaV1.Type && lineasDeArqueo.Contains(m.OriginPublicId))
+                        || (m.Type == AjusteDeSesionRegistradoV1.Type && ajustes.Contains(m.OriginPublicId)))
+            .Select(m => m.PayloadJson).ToListAsync(ct);
+        return Netear(cargas.SelectMany(LineasDelHecho));
+    }
+
+    private static readonly System.Text.Json.JsonSerializerOptions LecturaDeHechos = new(System.Text.Json.JsonSerializerDefaults.Web);
+
+    private sealed record ConLineas(List<FactLineV1>? Lines);
+
+    /// <summary>Las líneas del contenido de un hecho de Recaudo.</summary>
+    internal static IReadOnlyList<FactLineV1> LineasDelHecho(string payloadJson) =>
+        System.Text.Json.JsonSerializer.Deserialize<ConLineas>(payloadJson, LecturaDeHechos)?.Lines ?? [];
+
+    /// <summary>Las mismas líneas con el lado contrario (el reverso exacto).</summary>
+    public static IReadOnlyList<FactLineV1> Espejo(IEnumerable<FactLineV1> lineas) =>
+        lineas.Select(l => l with { Side = l.Side == RolesDeRecaudo.Debito ? RolesDeRecaudo.Credito : RolesDeRecaudo.Debito }).ToList();
+
+    /// <summary>
+    /// Suma las líneas del mismo rol, tercero, cruce y dimensiones (débito positivo, crédito negativo) y deja una por grupo con su saldo, sin las que dan cero:
+    /// el espejo del efecto anterior y el efecto nuevo quedan en sólo la diferencia.
+    /// </summary>
+    public static IReadOnlyList<FactLineV1> Netear(IEnumerable<FactLineV1> lineas) =>
+        lineas.GroupBy(l => (l.Role, l.ThirdPartyPersonPublicId, l.CrossDocument, l.Dimensions))
+            .Select(g => (Linea: g.First(), Saldo: g.Sum(l => l.Side == RolesDeRecaudo.Debito ? l.Amount : -l.Amount)))
+            .Where(x => x.Saldo != 0m)
+            .Select(x => x.Linea with
+            {
+                Side = x.Saldo > 0m ? RolesDeRecaudo.Debito : RolesDeRecaudo.Credito,
+                Amount = Math.Abs(x.Saldo),
+            })
+            .ToList();
+
+    /// <summary>
+    /// 2026-12-04, <c>Caja.CorreccionDelCuadre</c>: <c>AjusteDeSesionRegistrado</c> con las líneas ya armadas (netas) de la corrección del cajero o del
+    /// reverso de la reapertura. Sin guardar.
+    /// </summary>
+    public async Task<IntegrationMessage> AjusteDeSesionConLineasAsync(CashSessionAdjustment ajuste, CashSession sesion, IReadOnlyList<FactLineV1> lineas,
+        DateOnly fecha, string codigoDelTipo, CancellationToken ct)
+    {
+        var medio = await DimensionesDeCajaAsync(sesion.CashBoxId, ajuste.PaymentMeansId, ct);
+        var oficinaId = await OficinaDeLaCajaAsync(sesion.CashBoxId, ct);
+        var contenido = new AjusteDeSesionRegistradoV1
+        {
+            AdjustmentPublicId = ajuste.PublicId,
+            Number = ajuste.Number,
+            SessionPublicId = sesion.PublicId,
+            Kind = ajuste.Kind.ToString(),
+            MeansCode = medio.MeansCode ?? string.Empty,
+            Amount = ajuste.Amount,
+            OperationDate = fecha,
+            Reason = ajuste.Reason,
+            ApprovalRequestPublicId = ajuste.ApprovalRequestPublicId,
+            RegisteredBy = await UsuarioAsync(ct),
+            Lines = lineas,
+        };
+        return await EmitirAsync(contenido, ajuste.PublicId, ClaseAjuste, codigoDelTipo, ajuste.Number, fecha, oficinaId, null, ct);
     }
 
     /// <summary>

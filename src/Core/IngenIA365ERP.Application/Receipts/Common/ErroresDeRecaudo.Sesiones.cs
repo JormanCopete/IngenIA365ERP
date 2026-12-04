@@ -167,4 +167,34 @@ public static partial class ErroresDeRecaudo
         + "agregue el medio al punto de Recaudo (Recaudo → Configuración) y abra una sesión nueva, o páselo a la caja fuerte desde el punto de venta "
         + "(Movimiento de caja) antes de arquear.",
         new { paymentMeans = medio, amount = valor });
+
+    // 2026-12-04, Caja.CorreccionDelCuadre (nuevo): el cajero corrige su arqueo o pide reabrir su caja.
+    public const string CodigoCorreccionNoPermitida = "Receipts.Session.CorrectionNotAllowed";
+    public const string CodigoReaperturaNoPermitida = "Receipts.Session.ReopeningNotAllowed";
+    public const string CodigoReaperturaYaPedida = "Receipts.Session.ReopeningAlreadyRequested";
+    public const string CodigoReaperturaNoPendiente = "Receipts.Session.ReopeningNotPending";
+    public const string CodigoNoDecideLaReapertura = "Receipts.Session.ReopeningNotYours";
+    public const string CodigoArqueoSinCambios = "Receipts.Count.NoChanges";
+    public const string CodigoDiaConReaperturasPendientes = "Receipts.Day.ReopeningsPending";
+
+    public static Error DiaConReaperturasPendientes(int cuantas) => new ErrorConDatos(CodigoDiaConReaperturasPendientes,
+        $"El día del punto tiene {cuantas} solicitud(es) para reabrir una caja sin decidir: apruébelas o recházelas antes de cerrar el día.",
+        new { reopenRequests = cuantas });
+
+    /// <summary>La caja no admite que su cajero corrija el arqueo; el motivo dice por qué y qué queda.</summary>
+    public static Error CorreccionNoPermitida(string motivo) => new(CodigoCorreccionNoPermitida, motivo);
+
+    /// <summary>La caja no se puede reabrir; el motivo dice por qué y qué queda.</summary>
+    public static Error ReaperturaNoPermitida(string motivo) => new(CodigoReaperturaNoPermitida, motivo);
+
+    public static Error ReaperturaYaPedida() =>
+        new(CodigoReaperturaYaPedida, "Ya pidió reabrir esta caja: espere a que la caja principal o el supervisor la apruebe o la rechace.");
+
+    public static Error ReaperturaNoPendiente() => new(CodigoReaperturaNoPendiente, "Esa solicitud ya se aprobó, se rechazó o se retiró.");
+
+    /// <summary>Quien intenta decidir no es el cajero de la caja principal abierta ni un supervisor, o es quien la pidió.</summary>
+    public static Error NoDecideLaReapertura(string motivo) => new(CodigoNoDecideLaReapertura, motivo);
+
+    public static Error ArqueoSinCambios() =>
+        new(CodigoArqueoSinCambios, "Lo contado es igual al arqueo anterior: no hay nada que corregir.");
 }

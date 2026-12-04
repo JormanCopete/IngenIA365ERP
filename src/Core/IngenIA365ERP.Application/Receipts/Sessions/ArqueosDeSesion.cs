@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Receipts.Accounting;
@@ -171,6 +172,25 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
     public async Task AplicarDiferenciaAsync(CashCountLine linea, CashSession sesion, int aprobador, DateOnly hoy, CancellationToken ct)
     {
         if (linea.Difference == 0m) return;
+        var personaPublicId = await RegistrarEfectoAsync(linea, sesion, hoy, ct);
+        await emision.DiferenciaDeArqueoAsync(linea, sesion, personaPublicId, aprobador, hoy, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-04, <c>Caja.CorreccionDelCuadre</c>: el efecto de una diferencia ya resuelta —la cuenta por cobrar al cajero o el sobrante— sin emitir su
+    /// hecho; devuelve sus líneas contables para que la corrección del arqueo las netee con el espejo del efecto anterior. Sin guardar.
+    /// </summary>
+    public async Task<IReadOnlyList<FactLineV1>> EfectoSinEmitirAsync(CashCountLine linea, CashSession sesion,
+        DateOnly hoy, CancellationToken ct)
+    {
+        if (linea.Difference == 0m) return [];
+        var personaPublicId = await RegistrarEfectoAsync(linea, sesion, hoy, ct);
+        return await emision.LineasDeDiferenciaAsync(linea, sesion, personaPublicId, ct);
+    }
+
+    /// <summary>La cuenta por cobrar al cajero o el sobrante de una diferencia; devuelve la persona del cajero (el tercero del hecho). Sin guardar.</summary>
+    private async Task<Guid?> RegistrarEfectoAsync(CashCountLine linea, CashSession sesion, DateOnly hoy, CancellationToken ct)
+    {
         var sellados = ValoresSelladosDeLaSesion.De(sesion);
         var personaDelCajero = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == sesion.CashierUserId).Select(u => u.PersonId).FirstOrDefaultAsync(ct);
         Guid? personaPublicId = personaDelCajero is { } p
@@ -191,6 +211,6 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
                 });
                 break;
         }
-        await emision.DiferenciaDeArqueoAsync(linea, sesion, personaPublicId, aprobador, hoy, ct);
+        return personaPublicId;
     }
 }

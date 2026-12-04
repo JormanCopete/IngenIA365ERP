@@ -97,7 +97,7 @@ public sealed class GetSessionCloseReportQueryHandler(IApplicationDbContext db, 
     {
         var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: false, ct);
         if (sesion is null) return Result.Failure<CierreDeSesionModel>(ErroresDeRecaudo.NoEncontrado("La sesión"));
-        var arqueo = await db.ReceiptsCashCounts.AsNoTracking().Where(c => c.CashSessionId == sesion.Id && c.Kind != CashCountKind.Surprise)
+        var arqueo = await db.ReceiptsCashCounts.AsNoTracking().Where(c => c.CashSessionId == sesion.Id && c.Kind != CashCountKind.Surprise && c.ReplacedAt == null)
             .OrderByDescending(c => c.Id).FirstOrDefaultAsync(ct);
         if (arqueo is null) return Result.Failure<CierreDeSesionModel>(ErroresDeRecaudo.SesionNoCerrada());
         var (punto, caja) = await DocumentosDeCajaDeRecaudo.PuntoYCajaAsync(db, sesion.CashBoxId, ct);

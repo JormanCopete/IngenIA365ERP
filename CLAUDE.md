@@ -818,6 +818,13 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     vez; la entrega del cierre queda por recibir en la principal, que la cuenta y la diferencia va a quien entregó (`RecepcionDeEntregaDeCierreAsync`), no se
     devuelve, bloquea el cierre de la principal (también los retiros del punto de venta, `EntregasDelPuntoDeVenta.BloqueoDelCierreAsync`) y el cierre del
     día la descuenta de la caja que entregó. Panel «Puntos de venta abiertos» en Mi caja de la principal (`ListOpenPointsOfSaleQuery`). Sin migración.
+  - **Corregir el cuadre de una caja cerrada (2026-12-04)**: `Caja.CorreccionDelCuadre` (RCD; `SoloSupervisor` de fábrica, `ElCajeroCorrige`,
+    `ReaperturaConAprobacion`, `Ambas`), sólo con el día abierto y sólo en Recaudo. El cajero corrige su arqueo (`POST …/sessions/{id}/count-correction`,
+    arqueo `Correction`, el anterior con `RCD_CashCounts.ReplacedAt`; en la contabilidad sólo la diferencia, ajuste `CashierCountCorrection` con
+    `EmisionDeRecaudo.Netear(Espejo(antes) + ahora)`) o pide reabrirla (`RCD_CashSessionReopenRequests`): decide el cajero de la caja principal abierta o,
+    sin ella, un supervisor; aprobada, el arqueo se anula con su reverso (`ReopeningReversal`) y la caja queda `Open`. La entrega del cierre sin recibir
+    vuelve (recepción en 0); recibida o en la caja fuerte, no hay corrección. Toda lectura del arqueo vigente filtra `ReplacedAt == null`; una solicitud
+    pendiente bloquea el cierre del día. Las reglas, en `CuadreDeLaSesion`. Migración aditiva `CorreccionDelCuadreDeCaja`.
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:

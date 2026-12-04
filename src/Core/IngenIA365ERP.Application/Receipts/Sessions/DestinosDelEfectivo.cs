@@ -192,7 +192,8 @@ public static class DestinosDelEfectivo
                 var dado = original?.Amount ?? 0m;
                 if (m.Amount == dado) return (MovimientoDeEfectivoDto?)null;
                 // 2026-12-03: la de la entrega con que la caja cerró no vuelve a la caja: queda a cargo del cajero (se ve, pero no entra a lo esperado).
-                if (original is not null && SalidaDelEfectivoAlCerrar.EsEntregaDeCierre(original, sesion))
+                // 2026-12-04: la devuelta al corregir el arqueo (Caja.CorreccionDelCuadre) vuelve a la caja como cualquier entrega devuelta.
+                if (original is not null && m.Amount != 0m && SalidaDelEfectivoAlCerrar.EsEntregaDeCierre(original, sesion))
                     return new MovimientoDeEfectivoDto(m.PublicId, m.Number, m.Kind,
                         $"Diferencia en la entrega del cierre ({Hacia(otra)} contó {m.Amount:N0}): a cargo de quien entregó", 0m,
                         otra is { } o0 ? rotulos.GetValueOrDefault(o0) : null, m.Reason, m.MovedAt);

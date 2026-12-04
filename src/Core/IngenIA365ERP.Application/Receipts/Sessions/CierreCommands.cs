@@ -136,20 +136,26 @@ internal static class CierreDeSesion
         await db.SaveChangesAsync(ct);
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         await db.SaveChangesAsync(ct);
-        if (pendiente)
-        {
-            var oficina = await (from c in db.CashBoxes.AsNoTracking()
-                                 join p in db.CollectionPoints.AsNoTracking() on c.CollectionPointId equals p.Id
-                                 join b in db.Branches.AsNoTracking() on p.BranchId equals b.Id
-                                 where c.Id == sesion.CashBoxId
-                                 select b.PublicId).FirstOrDefaultAsync(ct);
-            await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.RecaudoDiferenciaPorAprobar, "Diferencia de arqueo por aprobar",
-                string.Create(CultureInfo.InvariantCulture, $"La sesión cerró con diferencias sobre la tolerancia por {registrado.Resultado.MontoAAprobar:N0}."),
-                "CashSession", sesion.PublicId, DedupKey: $"Recaudo.DiferenciaPorAprobar:{sesion.PublicId:N}", ModuloDeOrigen: "Receipts",
-                ScopeBranchPublicId: oficina), ct);
-        }
+        if (pendiente) await AlertarDiferenciaPorAprobarAsync(db, alertas, sesion, registrado.Resultado.MontoAAprobar, ct);
         return await SesionesDeCaja.ArqueoDtoAsync(db, registrado.Arqueo, sesion.Status, ct);
     }
+
+    /// <summary>La alerta de la diferencia sobre la tolerancia que tiene que aprobar otra persona (arqueo estricto).</summary>
+    public static async Task AlertarDiferenciaPorAprobarAsync(IApplicationDbContext db, IAlertas alertas, CashSession sesion, decimal monto, CancellationToken ct)
+    {
+        var oficina = await (from c in db.CashBoxes.AsNoTracking()
+                             join p in db.CollectionPoints.AsNoTracking() on c.CollectionPointId equals p.Id
+                             join b in db.Branches.AsNoTracking() on p.BranchId equals b.Id
+                             where c.Id == sesion.CashBoxId
+                             select b.PublicId).FirstOrDefaultAsync(ct);
+        await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.RecaudoDiferenciaPorAprobar, "Diferencia de arqueo por aprobar",
+            string.Create(CultureInfo.InvariantCulture, $"La sesión cerró con diferencias sobre la tolerancia por {monto:N0}."),
+            "CashSession", sesion.PublicId, DedupKey: ClaveDeLaAlerta(sesion), ModuloDeOrigen: "Receipts",
+            ScopeBranchPublicId: oficina), ct);
+    }
+
+    /// <summary>La clave de la alerta de la diferencia por aprobar de una sesión.</summary>
+    public static string ClaveDeLaAlerta(CashSession sesion) => $"Recaudo.DiferenciaPorAprobar:{sesion.PublicId:N}";
 }
 
 /// <summary>
@@ -194,7 +200,7 @@ public sealed class ApproveCountDifferenceCommandHandler(
         if (sesion is null) return Result.Failure<CashCountDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var linea = await (from l in db.ReceiptsCashCountLines
                            join c in db.ReceiptsCashCounts on l.CashCountId equals c.Id
-                           where l.PublicId == request.LinePublicId && c.CashSessionId == sesion.Id
+                           where l.PublicId == request.LinePublicId && c.CashSessionId == sesion.Id && c.ReplacedAt == null
                            select l).FirstOrDefaultAsync(ct);
         if (linea is null) return Result.Failure<CashCountDto>(ErroresDeRecaudo.NoEncontrado("La línea del arqueo"));
         if (!linea.PorAprobar || sesion.Status != CashSessionState.ClosedWithDifferencePending)
@@ -235,12 +241,13 @@ public sealed class ApproveCountDifferenceCommandHandler(
 
         var quedan = await (from l in db.ReceiptsCashCountLines
                             join c in db.ReceiptsCashCounts on l.CashCountId equals c.Id
-                            where c.CashSessionId == sesion.Id && l.Id != linea.Id && l.Difference != 0m && !l.WithinTolerance && l.ApprovedAt == null
+                            where c.CashSessionId == sesion.Id && c.ReplacedAt == null && l.Id != linea.Id && l.Difference != 0m && !l.WithinTolerance
+                                  && l.ApprovedAt == null
                             select l.Id).AnyAsync(ct);
         if (!quedan)
         {
             sesion.Status = CashSessionState.Closed;
-            await alertas.AtenderPorProcesoAsync($"Recaudo.DiferenciaPorAprobar:{sesion.PublicId:N}", "Diferencias aprobadas.", ct);
+            await alertas.AtenderPorProcesoAsync(CierreDeSesion.ClaveDeLaAlerta(sesion), "Diferencias aprobadas.", ct);
         }
         await db.SaveChangesAsync(ct);
         return Result.Success(await SesionesDeCaja.ArqueoDtoAsync(db, arqueo, sesion.Status, ct));
@@ -510,6 +517,7 @@ public sealed class RegisterSessionAdjustmentCommandHandler(
         var lineaPublicId = await (from l in db.ReceiptsCashCountLines.AsNoTracking()
                                    join c in db.ReceiptsCashCounts.AsNoTracking() on l.CashCountId equals c.Id
                                    where c.CashSessionId == sesion.Id && l.PaymentMeansId == medio.PaymentMeansId && l.Difference != 0m
+                                         && c.Kind != CashCountKind.Surprise && c.ReplacedAt == null
                                    orderby c.Id descending
                                    select (Guid?)l.PublicId).FirstOrDefaultAsync(ct);
         var original = lineaPublicId is { } p
@@ -645,6 +653,11 @@ public sealed class CloseCollectionPointDayCommandHandler(
         if (abiertas > 0) return Result.Failure<DayCloseDto>(ErroresDeRecaudo.DiaConSesionesAbiertas(abiertas));
         var pendientes = sesiones.Count(s => s.Status == CashSessionState.ClosedWithDifferencePending);
         if (pendientes > 0) return Result.Failure<DayCloseDto>(ErroresDeRecaudo.DiaConDiferencias(pendientes));
+        // 2026-12-04, Caja.CorreccionDelCuadre: una solicitud para reabrir una caja del día se decide antes de cerrarlo.
+        var idsDelDia = sesiones.Select(s => s.Id).ToList();
+        var reaperturas = await db.CashSessionReopenRequests.AsNoTracking()
+            .CountAsync(r => idsDelDia.Contains(r.CashSessionId) && r.Status == CashSessionReopenRequestState.Pending, ct);
+        if (reaperturas > 0) return Result.Failure<DayCloseDto>(ErroresDeRecaudo.DiaConReaperturasPendientes(reaperturas));
 
         var suplencias = await db.SupervisorDelegations.AsNoTracking().Where(s => s.CollectionPointId == punto.Id && s.DelegateUserId == usuario).ToListAsync(ct);
         var suplencia = suplencias.FirstOrDefault(s => s.VigenteEn(request.BusinessDate) || s.VigenteEn(reloj.HoyLocal));
@@ -653,13 +666,15 @@ public sealed class CloseCollectionPointDayCommandHandler(
         var ids = sesiones.Select(s => s.Id).ToList();
         var lineas = await (from l in db.ReceiptsCashCountLines.AsNoTracking()
                             join c in db.ReceiptsCashCounts.AsNoTracking() on l.CashCountId equals c.Id
-                            where c.CashSessionId != null && ids.Contains(c.CashSessionId.Value) && c.Kind != CashCountKind.Surprise
+                            where c.CashSessionId != null && ids.Contains(c.CashSessionId.Value) && c.Kind != CashCountKind.Surprise && c.ReplacedAt == null
                             select new { l.PaymentMeansId, l.Expected, l.Counted, l.Difference }).ToListAsync(ct);
         // 2026-12-03: el efectivo que cada caja entregó a la caja principal o llevó a la caja fuerte al cerrar ya no está en ella: lo cuenta la principal o lo
         // guarda la caja fuerte. Se descuenta de lo esperado y de lo contado (la diferencia no cambia), como si hubiera salido antes del arqueo.
         var cerradas = sesiones.Where(s => s.ClosedAt != null).ToDictionary(s => s.Id);
         var salidas = (await db.CashMovements.AsNoTracking()
-                .Where(m => ids.Contains(m.CashSessionId) && (m.Kind == CashMovementKindR.DeliveryToBox || m.Kind == CashMovementKindR.WithdrawToVault))
+                .Where(m => ids.Contains(m.CashSessionId) && (m.Kind == CashMovementKindR.DeliveryToBox || m.Kind == CashMovementKindR.WithdrawToVault)
+                            // 2026-12-04: la entrega del cierre devuelta al corregir el arqueo (recepción en cero) volvió a la caja.
+                            && !db.CashMovements.Any(r => r.DeliveryMovementId == m.Id && r.Amount == 0m))
                 .ToListAsync(ct))
             .Where(m => m.FromMeansId != null && cerradas.TryGetValue(m.CashSessionId, out var s) && SesionesDeCaja.EsSalidaDelCierre(m, s))
             .GroupBy(m => m.FromMeansId!.Value).ToDictionary(g => g.Key, g => g.Sum(m => m.Amount));

@@ -117,6 +117,19 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string FaltanteAlGasto = "Gasto", FaltanteAlCajero = "Cajero";
 
     /// <summary>
+    /// 2026-12-04 (pedido del dueño): cómo se corrige el cuadre de una caja de Recaudo cerrada mientras el día sigue abierto.
+    /// <see cref="CorreccionSoloSupervisor"/> (el defecto, como hasta ese día): el ajuste del supervisor con aprobación presente.
+    /// <see cref="CorreccionElCajeroCorrige"/>: el cajero corrige su arqueo con motivo y sin aprobación; el anterior queda reemplazado y en la contabilidad sólo
+    /// entra la diferencia. <see cref="CorreccionReaperturaConAprobacion"/>: el cajero pide reabrir su caja; la aprueba el cajero de la caja principal o, si
+    /// ésta no está abierta, un supervisor. <see cref="CorreccionAmbas"/>: las dos. El ajuste del supervisor sigue en todos los casos.
+    /// </summary>
+    public const string CajaCorreccionDelCuadre = "Caja.CorreccionDelCuadre";
+
+    /// <summary>Valores de <see cref="CajaCorreccionDelCuadre"/>.</summary>
+    public const string CorreccionSoloSupervisor = "SoloSupervisor", CorreccionElCajeroCorrige = "ElCajeroCorrige",
+        CorreccionReaperturaConAprobacion = "ReaperturaConAprobacion", CorreccionAmbas = "Ambas";
+
+    /// <summary>
     /// 2026-11-23 (pedido del dueño): cómo se cuenta el efectivo al abrir y al arquear, en la caja de Recaudo y en la del punto de venta:
     /// por billetes y monedas, con un solo valor, o lo elige quien cuenta (el defecto). Los movimientos con la bóveda siguen por denominaciones.
     /// </summary>
@@ -321,6 +334,9 @@ public static class ParametrosDeRecaudoYTesoreria
             Eleccion(ModuloRecaudo, CajaCierreCiego,
                 "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta. «No» (el defecto): se ve lo esperado. «SoloEfectivo»: el efectivo se cuenta sin ver lo esperado; tarjetas, transferencias y demás medios muestran lo esperado y vienen llenos con él. «TodosLosMedios»: ningún medio muestra lo esperado. Lo oculto se ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
                 [CierreCiegoNo, CierreCiegoSoloEfectivo, CierreCiegoTodosLosMedios], CierreCiegoNo, R1),
+            Eleccion(ModuloRecaudo, CajaCorreccionDelCuadre,
+                "Cómo se corrige el cuadre de una caja de Recaudo ya cerrada mientras el día no se ha cerrado. «SoloSupervisor» (el defecto): sólo el ajuste del supervisor, con aprobación presente. «ElCajeroCorrige»: en Mi caja, «Corregir mi arqueo» abre el mismo arqueo con lo que contó; pide motivo y no aprobación, el arqueo anterior queda reemplazado y en la contabilidad sólo entra la diferencia. «ReaperturaConAprobacion»: el cajero pide reabrir su caja con un motivo; la aprueba o la rechaza el cajero de la caja principal o, si ésta no está abierta, un supervisor; aprobada, la caja vuelve a abrir, el arqueo de cierre se anula con su reverso contable y el cajero registra lo que faltó y vuelve a cerrar. «Ambas»: las dos. No se corrige ni se reabre si la caja principal ya recibió el efectivo del cierre, si se llevó a la caja fuerte, si la diferencia ya se cobró o pasó a ingreso o si el supervisor ya ajustó la caja: queda el ajuste del supervisor.",
+                [CorreccionSoloSupervisor, CorreccionElCajeroCorrige, CorreccionReaperturaConAprobacion, CorreccionAmbas], CorreccionSoloSupervisor, R1),
             SiNo(ModuloRecaudo, CajaUnaPersonaHaceTodo,
                 "Una sola persona hace todo en la caja (feature 031): quien registra una operación también la aprueba o la confirma con su segundo factor —fecha valor anterior, anulación, egreso vario, ajuste y reclasificación de la sesión, diferencia del arqueo, sobrante a ingreso, clasificación de partidas, entrega entre cajas y desde el punto de venta, custodio que recibe el efectivo y conciliación de convenios—. Siguen rigiendo el monto máximo de cada aprobador y el segundo factor; las alertas de cumplimiento (SARLAFT) las sigue liberando otra persona. Queda en la auditoría que se hizo sin segunda persona.",
                 false, R1),
