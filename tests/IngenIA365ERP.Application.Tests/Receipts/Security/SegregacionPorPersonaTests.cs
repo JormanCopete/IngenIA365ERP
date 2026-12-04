@@ -26,17 +26,20 @@ public class SegregacionPorPersonaTests
     private readonly IMotorDeAprobaciones _motor = Substitute.For<IMotorDeAprobaciones>();
     private static readonly Guid Operacion = Guid.NewGuid();
 
-    private PedidoDeAprobacionPresente Pedido(Guid? aprobacion = null, string huella = "h1") =>
-        new(ApprovalSubjects.CashCountDifference, Operacion, "Diferencia de arqueo", 50_000, EscenarioDeRecaudo.Hoy, huella,
+    /// <summary>Huellas de 64 caracteres, como un SHA-256 en hexadecimal (<c>ContentSha256</c> es char(64)).</summary>
+    private static readonly string H1 = new('1', 64), H2 = new('2', 64), Otra = new('9', 64);
+
+    private PedidoDeAprobacionPresente Pedido(Guid? aprobacion = null, string? huella = null) =>
+        new(ApprovalSubjects.CashCountDifference, Operacion, "Diferencia de arqueo", 50_000, EscenarioDeRecaudo.Hoy, huella ?? H1,
             "Receipts.Count.ApproveDifference", [], aprobacion);
 
-    private ApprovalRequest Solicitud(ApprovalRequestStatus estado, string huella = "h1", int? aprobador = null)
+    private ApprovalRequest Solicitud(ApprovalRequestStatus estado, string? huella = null, int? aprobador = null)
     {
         var s = new ApprovalRequest
         {
             Subject = ApprovalSubjects.CashCountDifference, SourceType = ApprovalSourceTypes.ReceiptsOperation, SourcePublicId = Operacion,
             SourceLabel = "x", Amount = 50_000, OperationDate = EscenarioDeRecaudo.Hoy, CreatedByUserId = _e.Cajera.Id, RequestedByUserId = _e.Cajera.Id,
-            Status = estado, CurrentLevel = 1, ContentSha256 = huella, RequestedAt = DateTime.UtcNow,
+            Status = estado, CurrentLevel = 1, ContentSha256 = huella ?? H1, RequestedAt = DateTime.UtcNow,
         };
         s.SellarNiveles([new NivelDeAprobacion(1, 0m, "Receipts.Count.ApproveDifference")]);
         if (aprobador is { } a)
@@ -91,7 +94,7 @@ public class SegregacionPorPersonaTests
         r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoPresenciaRequerida);
         ((ErrorConDatos)r.Error).Data.Should().BeEquivalentTo(new { approvalRequestPublicId = nueva.PublicId }, o => o.ExcludingMissingMembers());
         _e.Db.ApprovalRequests.Should().ContainSingle(a => a.PublicId == nueva.PublicId, "la solicitud sobrevive al 428");
-        await _motor.Received(1).SolicitarAsync(Arg.Is<SolicitudDeAprobacion>(s => s.CreatedByUserId == _e.Cajera.Id && s.ContentSha256 == "h1"),
+        await _motor.Received(1).SolicitarAsync(Arg.Is<SolicitudDeAprobacion>(s => s.CreatedByUserId == _e.Cajera.Id && s.ContentSha256 == H1),
             Arg.Any<CancellationToken>());
     }
 
@@ -112,11 +115,11 @@ public class SegregacionPorPersonaTests
     {
         var pendiente = Solicitud(ApprovalRequestStatus.Pending);
         (await Presente().ExigirAsync(Pedido(pendiente.PublicId), CancellationToken.None)).Error.Code.Should().Be(ErroresDeRecaudo.CodigoPresenciaRequerida);
-        (await Presente().ExigirAsync(Pedido(pendiente.PublicId, huella: "otra"), CancellationToken.None)).Error.Code
+        (await Presente().ExigirAsync(Pedido(pendiente.PublicId, huella: Otra), CancellationToken.None)).Error.Code
             .Should().Be(ErroresDeRecaudo.CodigoAprobacionNoCorresponde, "si cambió lo que se aprueba, la aprobación ya no vale");
 
-        var rechazada = Solicitud(ApprovalRequestStatus.Rejected, huella: "h2");
-        (await Presente().ExigirAsync(Pedido(rechazada.PublicId, huella: "h2"), CancellationToken.None)).Error.Code
+        var rechazada = Solicitud(ApprovalRequestStatus.Rejected, huella: H2);
+        (await Presente().ExigirAsync(Pedido(rechazada.PublicId, huella: H2), CancellationToken.None)).Error.Code
             .Should().Be(ErroresDeRecaudo.CodigoAprobacionRechazada);
     }
 
