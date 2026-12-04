@@ -388,7 +388,9 @@ public sealed class RegisterCashMovementCommandHandler(
             new[] { sesion.Id, contraparte?.Id ?? sesion.Id }.Distinct().OrderBy(i => i).Select(i => (long)i).ToList(), ct: ct);
         if (boveda is not null) await cerrojo.BloquearAsync(NivelDeRecaudo.Boveda, TablasDeRecaudo.Bovedas, [boveda.Id], ct: ct);
 
-        if (request.Kind is CashMovementKindR.WithdrawToVault or CashMovementKindR.TransferBetweenBoxes)
+        // 2026-12-04, Caja.MovimientoSinTopeDeEfectivo: con «Sí» se entrega lo que el cajero digita (la caja única tiene en el cajón lo del punto de venta).
+        if (request.Kind is CashMovementKindR.WithdrawToVault or CashMovementKindR.TransferBetweenBoxes
+            && !await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaMovimientoSinTopeDeEfectivo, hoy, ct))
         {
             var disponible = await SesionesDeCaja.EfectivoAsync(db, sesion, ct);
             if (valor > disponible) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.EfectivoInsuficiente(disponible));
