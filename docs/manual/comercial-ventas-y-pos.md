@@ -171,6 +171,11 @@ DIAN como la factura. Validada, no se anula: se corrige con otra nota.
 - **Ventas → Cotizaciones**, «Nueva cotización»: tipo, bodega, cliente, vendedor, **vigencia** y productos. Confirmarla
   no reserva ni emite nada. Confirmada y vigente, «Convertir en pedido» crea el borrador del pedido con las líneas y
   precios cotizados; se puede convertir más de una vez (pedidos parciales). Vencida, ya no se convierte.
+  Desde el 2026-12-04 la cotización muestra el **total mientras se digita**: cada cambio (producto, cantidad, precio,
+  descuento, cliente, fecha) recalcula el subtotal, los descuentos, los impuestos, las retenciones, el total de cada línea y
+  las promociones, con las mismas reglas de la venta y **sin guardar nada**. **F9** sólo guarda el borrador, si se quiere
+  dejar para después; **F10** (Confirmar) la guarda y la confirma de una vez. Si el cálculo no se puede hacer (falta el tipo o
+  la bodega, o un dato no es válido), el pie lo dice y la cotización se puede guardar igual con F9.
 - **Ventas → Pedidos**, «Nuevo pedido»: cada línea muestra físico, reservado y disponible en la bodega. Confirmado,
   **reserva** lo pedido hasta la fecha de vencimiento de la reserva (que se libera sola). Si no alcanza el disponible, no
   se confirma. Desde el pedido: «Remisionar» despacha sin facturar y «Facturar» factura lo pendiente. Anular libera lo
