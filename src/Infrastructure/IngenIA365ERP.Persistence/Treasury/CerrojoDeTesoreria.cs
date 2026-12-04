@@ -31,9 +31,19 @@ public sealed class CerrojoDeTesoreria(ApplicationDbContext db, IActorActual act
     public async Task BloquearAsync(NivelDeTesoreria nivel, IReadOnlyCollection<long> ids, bool exclusivo = true, CancellationToken ct = default)
     {
         ExigirTransaccion();
+        var tabla = SqlDelCerrojoDeTesoreria.TablaDelNivel[nivel];
+        // Filas que la transacción ya tiene (las bloqueó o las creó): re-entrante, también tras la numeración (operaciones compuestas, feature 034).
+        if (orden.YaTieneLasFilas(tabla, ids, exclusivo)) return;
         var sentencia = SqlDelCerrojoDeTesoreria.Filas(Motor(), nivel, ids, exclusivo);
-        orden.Tomar(OrdenDeCerrojos.DeTesoreria(nivel), SqlDelCerrojoDeTesoreria.TablaDelNivel[nivel]);
+        orden.Tomar(OrdenDeCerrojos.DeTesoreria(nivel), tabla);
         if (sentencia is not null) await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
+        orden.AnotarFilas(tabla, ids, exclusivo);
+    }
+
+    public void AnotarFilasPropias(NivelDeTesoreria nivel, IReadOnlyCollection<long> ids)
+    {
+        ExigirTransaccion();
+        orden.AnotarFilas(SqlDelCerrojoDeTesoreria.TablaDelNivel[nivel], ids, exclusivo: true);
     }
 
     public async Task AsegurarNumeracionAsync(string clave, string prefijo, CancellationToken ct = default)

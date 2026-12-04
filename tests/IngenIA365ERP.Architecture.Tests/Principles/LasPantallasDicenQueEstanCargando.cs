@@ -170,6 +170,52 @@ public class LasPantallasDicenQueEstanCargando
     }
 
     [Fact]
+    public void Las_ventanas_que_cargan_al_abrir_se_redibujan_al_terminar()
+    {
+        // Feature 034 (2026-12-04, producción): una ventana que la página abre por @ref (`_programar!.AbrirAsync(...)`) y que carga datos al abrir
+        // tiene que llamar a StateHasChanged después de la carga. La página no la vuelve a dibujar —sus parámetros no cambian: un EventCallback al mismo
+        // método es «igual» para Blazor—, así que «Programar pago», «Pagar seleccionadas», el Recorrido y el Reverso se quedaban con el indicador
+        // encendido y el botón deshabilitado, sin enviar nada. Cuenta la última espera que no sea un aviso (Notification).
+        var raiz = Path.Combine(RepoPath.FindRepoRoot(), "src", "Presentation", "IngenIA365ERP.Shared");
+        var apertura = new System.Text.RegularExpressions.Regex(@"public async Task (Abrir\w*Async)\([^)]*\)\s*\{");
+        var espera = new System.Text.RegularExpressions.Regex(@"await (?!Notification\.)");
+        var sinRedibujar = new List<string>();
+        var revisadas = 0;
+        foreach (var archivo in Directory.EnumerateFiles(raiz, "*.razor", SearchOption.AllDirectories))
+        {
+            var texto = File.ReadAllText(archivo);
+            foreach (System.Text.RegularExpressions.Match m in apertura.Matches(texto))
+            {
+                var cuerpo = Cuerpo(texto, m.Index + m.Length);
+                var esperas = espera.Matches(cuerpo);
+                if (esperas.Count == 0) continue;
+                revisadas++;
+                if (!cuerpo[esperas[^1].Index..].Contains("StateHasChanged()", StringComparison.Ordinal))
+                    sinRedibujar.Add($"{Path.GetRelativePath(RepoPath.FindRepoRoot(), archivo)} · {m.Groups[1].Value}");
+            }
+        }
+
+        Assert.True(revisadas > 0, "No se encontró ninguna ventana con AbrirAsync que cargue: revisar la expresión.");
+        Assert.True(sinRedibujar.Count == 0,
+            "Ventanas que cargan al abrir y no se redibujan al terminar (llamar a StateHasChanged después de la carga):\n  " +
+            string.Join("\n  ", sinRedibujar));
+    }
+
+    /// <summary>El cuerpo de un método desde su llave de apertura, contando llaves.</summary>
+    private static string Cuerpo(string texto, int inicio)
+    {
+        var nivel = 1;
+        var i = inicio;
+        while (nivel > 0 && i < texto.Length)
+        {
+            if (texto[i] == '{') nivel++;
+            else if (texto[i] == '}') nivel--;
+            i++;
+        }
+        return texto[inicio..i];
+    }
+
+    [Fact]
     public void Ninguna_pantalla_migrada_deja_la_lista_vacia_en_silencio()
     {
         // El compañero del indicador: cuando la carga falla, la zona se destapa Y aparece el

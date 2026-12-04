@@ -37,6 +37,13 @@ public interface ICerrojoDeTesoreria
     /// <summary>Niveles 2 a 6: las filas por <c>Id</c> de la tabla del nivel; <paramref name="exclusivo"/> falso toma compartido.</summary>
     Task BloquearAsync(NivelDeTesoreria nivel, IReadOnlyCollection<long> ids, bool exclusivo = true, CancellationToken ct = default);
 
+    /// <summary>
+    /// Feature 034 (2026-12-04): anota filas que esta transacción acaba de crear —son suyas en exclusivo hasta confirmar y nadie más las ve—, para que una
+    /// operación compuesta pueda volver a pedirlas en el comando siguiente aunque ya haya numerado (re-entrante, no espera a nadie). Sólo para filas
+    /// creadas en la misma transacción: una fila que ya existía se bloquea con <see cref="BloquearAsync"/> en su orden. (nuevo)
+    /// </summary>
+    void AnotarFilasPropias(NivelDeTesoreria nivel, IReadOnlyCollection<long> ids);
+
     /// <summary>Antes de numerar por primera vez una clave: inserta su fila de <c>COR_Sequences</c> si falta.</summary>
     Task AsegurarNumeracionAsync(string clave, string prefijo, CancellationToken ct = default);
 
