@@ -101,6 +101,8 @@ public static class MatricesDeRecaudoYTesoreria
             // 2026-11-27 (feature 028, E4, T086): el débito del recibo sin caja con que el desembolso de un crédito nuevo recoge facturas; la cuenta es la del puente
             // de la recogida propia de Cartera (RecaudoPorAplicar con OwnLoanPayoff): la completitud de Cartera avisa si no coinciden.
             R(RolesDeRecaudo.RecogidaEnElDesembolso, "Recogida en el desembolso (el puente de la recogida propia de Cartera)"),
+            // 2026-12-04 (feature 035): el puente de las notas de ajuste de cartera; su comprobante (módulo AJU) lo salda con la misma cuenta.
+            R(RolesDeRecaudo.PuenteDeAjustes, "Ajustes de cartera por aplicar (el puente de las notas de ajuste)"),
             // R2 (fase 38): la comisión de los convenios (de resultado), su IVA descontable y las retenciones a favor, por cuenta propia y con el aliado como tercero.
             Resultado(RolesDeRecaudoR2.ComisionesDeConvenio, "Comisiones de convenios de recaudo", CuentaPropia),
             R(RolesDeRecaudoR2.IvaDescontable, "IVA descontable de comisiones de convenios", CuentaPropia),
@@ -110,7 +112,7 @@ public static class MatricesDeRecaudoYTesoreria
             H(ReciboEmitidoV1.Type, "Recibo de caja", "RR", [RolesDeRecaudo.Caja, RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar, RolesDeRecaudo.ConceptoVario,
                 RolesDeRecaudo.CuentasPorCobrarComerciales, RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso,
-                RolesDeRecaudo.DescuentoDeConceptoVario),
+                RolesDeRecaudo.DescuentoDeConceptoVario, RolesDeRecaudo.PuenteDeAjustes),
             H(ReciboDeBancoEmitidoV1.Type, "Recibo de banco", "RB", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.ConceptoVario),
             H(ReciboDePagaduriaEmitidoV1.Type, "Recibo de pagaduría", "RB", [RolesDeRecaudo.SaldoDePagadurias, RolesDeRecaudo.PuenteDelModulo]),
@@ -137,10 +139,11 @@ public static class MatricesDeRecaudoYTesoreria
             H(ReciboAnuladoV1.Type, "Recibo anulado", "AR", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar, RolesDeRecaudo.ConceptoVario,
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.RecaudoPendienteDeAplicar, RolesDeRecaudo.CuentasPorCobrarComerciales,
-                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso, RolesDeRecaudo.DescuentoDeConceptoVario),
+                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso, RolesDeRecaudo.DescuentoDeConceptoVario,
+                RolesDeRecaudo.PuenteDeAjustes),
             H(AplicacionReversadaPorModuloV1.Type, "Aplicación reversada por el módulo", "AR", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar,
-                RolesDeRecaudo.DescuentoPorPagoAnticipado),
+                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.PuenteDeAjustes),
             H(ChequeRecibidoDevueltoV1.Type, "Cheque recibido devuelto", "AR", [RolesDeRecaudo.ChequesEnCanje],
                 RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.CuentaPorCobrarPagador),
             // Segunda ronda del 2026-10-27 (D-l; FR-235): el cheque recibido pagado pasa del canje al banco de la cuenta que recibió el abono.
@@ -148,6 +151,9 @@ public static class MatricesDeRecaudoYTesoreria
             H(SaldoAFavorDePagadorResueltoV1.Type, "Saldo a favor de pagador resuelto", "AR", [RolesDeRecaudo.PuenteDeDevolucion],
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.SaldoDePagadurias, RolesDeRecaudo.PuenteDelModulo),
             H(SaldoAFavorDeCarteraDevueltoV1.Type, "Saldo a favor de Cartera devuelto", "AR", [RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.PuenteDeDevolucion]),
+            // 2026-12-04 (feature 035): el saldo a favor o anticipo que una nota de ajuste crea o usa sin dinero, contra su puente.
+            H(SaldoAFavorAjustadoV1.Type, "Saldo a favor ajustado por nota de ajuste", "AR", [RolesDeRecaudo.PuenteDeAjustes],
+                RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario),
             H(DevolucionNoGiradaV1.Type, "Devolución no girada", "AR", [RolesDeRecaudo.PuenteDeDevolucion],
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.SaldoDePagadurias, RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.CustodiaPorLista,
                 RolesDeRecaudo.PuenteDelModulo),

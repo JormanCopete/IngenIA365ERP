@@ -127,7 +127,8 @@ public class ElCatalogoDeMensajesEsUnico
         // CustodiaLiberada (CLB); US8 (fase 16): + DevolucionNoGirada (DNG).
         // R1 (fases 25 y 26): + RecaudoPendienteReconocido (RPR), RecaudoPendienteAplicado (RPA), EgresoDeCajaEntregado (EGE), GmfDeEgresoCausado (GEC) y
         // EgresoDeCajaAnulado (EGA); R2 (fase 38): + ComisionDeConvenioRegistrada (CCR). Segunda ronda del 2026-10-27 (D-l, FR-235): + ChequeRecibidoPagado (CRP).
-        Assert.Equal(31, todos.Count(t => t.OriginModule == ModulosDeOrigen.Recaudo));
+        // Feature 035 (2026-12-04): + SaldoAFavorAjustado (SFJ), el saldo a favor o anticipo que crea o usa una nota de ajuste de cartera.
+        Assert.Equal(32, todos.Count(t => t.OriginModule == ModulosDeOrigen.Recaudo));
 
         var hechos = todos.Where(t => t.OriginModule == ModulosDeOrigen.Cartera && t.AdmiteDestino(IntegrationDestinations.Accounting)).ToList();
         // Feature 024: + AdministracionCausada (ACA, fase 2) y CuotaReconocida (CUR, fase 4). Feature 025, fase 3: + InteresDelCorte (IDC).
@@ -135,8 +136,8 @@ public class ElCatalogoDeMensajesEsUnico
         Assert.All(hechos, t => Assert.Matches("^[A-Z]{3,4}$", t.CodigoCorto ?? string.Empty));
         Assert.Equal(hechos.Count, hechos.Select(t => t.CodigoCorto).Distinct().Count());
         var hechosDeRecaudo = todos.Where(t => t.OriginModule == ModulosDeOrigen.Recaudo && t.AdmiteDestino(IntegrationDestinations.Accounting)).ToList();
-        // Segunda ronda del 2026-10-27: + ChequeRecibidoPagado (CRP), que va a Contabilidad.
-        Assert.Equal(28, hechosDeRecaudo.Count);
+        // Segunda ronda del 2026-10-27: + ChequeRecibidoPagado (CRP), que va a Contabilidad. Feature 035: + SaldoAFavorAjustado (SFJ).
+        Assert.Equal(29, hechosDeRecaudo.Count);
         Assert.All(hechosDeRecaudo, t => Assert.Matches("^[A-Z]{3,4}$", t.CodigoCorto ?? string.Empty));
         var hechosDeTesoreria = todos.Where(t => t.OriginModule == ModulosDeOrigen.Tesoreria && t.AdmiteDestino(IntegrationDestinations.Accounting)).ToList();
         Assert.Equal(15, hechosDeTesoreria.Count); // Feature 034, D-04: + PagoGiradoReversado (PGR).

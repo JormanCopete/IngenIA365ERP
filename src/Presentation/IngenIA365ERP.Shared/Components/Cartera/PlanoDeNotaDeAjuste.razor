@@ -1,0 +1,104 @@
+@using IngenIA365ERP.Shared.Components.Inventario
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject NotasDeAjusteClient Notas
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+
+@* 2026-12-04 (feature 035, T021; pedido del dueño: «una pantalla popup para subir los planos, que explique los pasos con un archivo que se pueda visualizar o
+   descargar»). La ventana «Cargar desde plano» de una nota en borrador: los pasos y las columnas de la plantilla (la misma definición que arma el Excel y
+   revisa el archivo), la guía en PDF para descargar, y el componente único de importación: plantilla vacía, revisar sin guardar y cargar. Lo cargado
+   reemplaza las líneas de la nota y llena su grilla; la revisión de la nota valida después todas las reglas. *@
+<SfDialog Visible="@Visible" VisibleChanged="@CambiarVisibilidad" Header="@($"Cargar desde plano · {Numero}")" Width="960px" IsModal="true"
+          ShowCloseIcon="true" CssClass="popup-de-consulta">
+    <DialogTemplates>
+        <Content>
+            @if (Visible)
+            {
+                <IndicadorDeCarga Cargando="@_guia.Activa" Texto="Leyendo la guía…">
+                    @if (_contenido is { } g)
+                    {
+                        <div class="info-card">
+                            <div class="page-header">
+                                <h4>Pasos</h4>
+                                <IndicadorDeCarga Cargando="@_pdf.Activa" Compacto="true" Texto="Preparando la guía…">
+                                    <SfButton CssClass="e-outline e-small" IconCss="e-icons e-download" Disabled="@_pdf.Activa" OnClick="@DescargarGuiaAsync">Descargar la guía (PDF)</SfButton>
+                                </IndicadorDeCarga>
+                            </div>
+                            <ol>
+                                @foreach (var paso in g.Steps) { <li>@paso</li> }
+                            </ol>
+                            <p class="texto-apoyo">En la columna «nota» escriba <b>@Numero</b> en todas las filas.</p>
+                            <details>
+                                <summary>Las columnas de la plantilla</summary>
+                                <div class="tabla-desplazable">
+                                    <table class="data-grid">
+                                        <thead><tr><th>Columna</th><th>¿Obligatoria?</th><th>Tipo</th><th>Qué admite</th><th>Ejemplo</th></tr></thead>
+                                        <tbody>
+                                            @foreach (var c in g.Columns)
+                                            {
+                                                <tr>
+                                                    <td><b>@c.Name</b></td>
+                                                    <td>@(c.Required ? "Sí" : "No")</td>
+                                                    <td>@c.Type</td>
+                                                    <td>@(string.IsNullOrEmpty(c.Rules) ? "—" : c.Rules)</td>
+                                                    <td>@(string.IsNullOrEmpty(c.Example) ? "—" : c.Example)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </details>
+                        </div>
+                    }
+                </IndicadorDeCarga>
+                <div class="info-card">
+                    <h4>El archivo</h4>
+                    <ImportarPlantilla RutaBase="@NotasDeAjusteClient.RutaDelPlano" ConDatos="false"
+                                       PermisoDeDescarga="Lending.Adjustments.Read" PermisoDeImportacion="Lending.Adjustments.Import"
+                                       Aplicado="@AplicadoAsync" />
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>El número de la nota (AJ-…) que el archivo debe citar.</summary>
+    [Parameter, EditorRequired] public string Numero { get; set; } = "";
+
+    /// <summary>Se cargó el archivo en la nota: la ventana se cerró y la pantalla vuelve a leer la nota.</summary>
+    [Parameter] public EventCallback Cargado { get; set; }
+
+    private readonly EstadoDeCarga _guia = new(), _pdf = new();
+    private GuiaDePlantillaDto? _contenido;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!Visible || _contenido is not null || _guia.Activa) return;
+        using var carga = _guia.Iniciar();
+        var r = await Notas.GuiaDelPlanoAsync();
+        if (r.IsSuccess) _contenido = r.Value;
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer la guía de la plantilla.");
+    }
+
+    private Task CambiarVisibilidad(bool visible) => VisibleChanged.InvokeAsync(visible);
+
+    private async Task DescargarGuiaAsync()
+    {
+        using var carga = _pdf.Iniciar();
+        var r = await Notas.GuiaDelPlanoEnPdfAsync();
+        if (r.IsSuccess && r.Value is { } archivo) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descargar la guía.");
+    }
+
+    private async Task AplicadoAsync(ResultadoDeImportacionDto _)
+    {
+        await VisibleChanged.InvokeAsync(false);
+        await Cargado.InvokeAsync();
+    }
+}

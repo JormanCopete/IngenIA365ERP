@@ -91,6 +91,7 @@ public static partial class MapaDelMenu
         new("Cartera", "Procesos e informes", "Conciliación contable", "/cartera/conciliacion-contable", ["Lending.Reconciliation.View", "Lending.Messages.Read"], ["Lending.Reconciliation.View", "Lending.Messages.Read"], []),
         new("Cartera", "Procesos e informes", "Proceso de causación", "/cartera/causacion", ["Lending.AccrualProcesses.Read"], ["Lending.AccrualProcesses.Read"], ["Lending.AccrualProcesses.Calculate", "Lending.AccrualProcesses.Confirm", "Lending.AccrualProcesses.Reprocess"]),
         new("Cartera", "Procesos e informes", "Cargos masivos", "/cartera/cargos-masivos", ["Lending.BulkCharges.Read"], ["Lending.BulkCharges.Read"], ["Lending.BulkCharges.Run"]),
+        new("Cartera", "Procesos e informes", "Notas de ajuste", "/cartera/ajustes", ["Lending.Adjustments.Read"], ["Lending.Adjustments.Read"], ["Lending.Adjustments.Register"]),
         new("Cartera", "Procesos e informes", "Anular créditos de la carga", "/cartera/anular-carga", ["Lending.Loans.VoidMigrated"], ["Lending.Loans.VoidMigrated"], []),
         new("Cartera", "Procesos e informes", "Cierres del mes", "/cartera/cierres", ["Lending.Ratings.Read"], ["Lending.Ratings.Read"], ["Lending.MonthlyClose.Execute", "Lending.MonthlyClose.Reopen", "Lending.ImpairmentModel.Manage", "Lending.ArrearsHistory.Import"]),
         new("Cartera", "Procesos e informes", "Informes de cartera", "/cartera/informes", ["Lending.Reports.View"], ["Lending.Reports.View"], ["Lending.Reports.Export"]),

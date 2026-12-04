@@ -106,6 +106,12 @@ public static class ApprovalSubjects
     public const string LendingAccrualProcess = "LendingAccrualProcess";
 
     /// <summary>
+    /// 2026-12-04 (pedido del dueño; feature 035): aplicar una nota de ajuste de cartera. Regla fija de un nivel con <c>Lending.Adjustments.Approve</c> y el
+    /// monto máximo del permiso (<c>SEC_PermissionAmountLimits</c>); la aprueba otra persona salvo <c>Ajustes.UnaPersonaHaceTodo</c>. (nuevo)
+    /// </summary>
+    public const string AdjustmentNote = "AdjustmentNote";
+
+    /// <summary>
     /// Los cinco de data-model §21, en su orden, los dos de captaciones de la feature 014, los de Recaudo y Tesorería de la 015 (doce, con los dos de T1),
     /// la venta a crédito con mora y el proceso de causación de Cartera (feature 024).
     /// </summary>
@@ -113,7 +119,7 @@ public static class ApprovalSubjects
         [DocumentConfirmation, DiscountOverCap, ProvisionalCredit, TransferDiscrepancy, PurchaseMatchException, AccountWithdrawal, AccountCashDeposit,
             CashCountDifference, CashMeansReclassification, ReceiptBackdate, CashSessionAdjustment, ReceiptVoiding, PaymentBatchApproval, LiquidityFundUse,
             BankItemClassification, UnidentifiedItemToIncome, CashDisbursementApproval, TreasuryTransfer, BankAccountAuthorityChange, CreditInArrears,
-            LendingAccrualProcess];
+            LendingAccrualProcess, AdjustmentNote];
 
     /// <summary>Si el texto es uno de los sujetos, escrito exacto (distingue mayúsculas).</summary>
     public static bool EsValido(string? sujeto) => sujeto is not null && Todos.Contains(sujeto, StringComparer.Ordinal);
@@ -152,4 +158,7 @@ public static class ApprovalSourceTypes
     /// reprocesa; su huella es la del borrador calculado. (nuevo)
     /// </summary>
     public const string LendingAccrualProcess = "LendingAccrualProcess";
+
+    /// <summary>2026-12-04 (feature 035): una nota de ajuste de cartera (<c>AJU_AdjustmentNotes</c>); su huella es la de la revisión. (nuevo)</summary>
+    public const string AdjustmentNote = "AdjustmentNote";
 }

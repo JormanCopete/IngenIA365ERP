@@ -51,6 +51,8 @@ public sealed partial class EmisionDeRecaudo(
         PaymentMeansClass.Check => RolesDeRecaudo.ChequesEnCanje,
         // 2026-11-27 (feature 028, E4, T086): el cruce interno del desembolso que recoge facturas no mueve dinero: debita el puente de la recogida.
         PaymentMeansClass.InternalOffset => RolesDeRecaudo.RecogidaEnElDesembolso,
+        // 2026-12-04 (feature 035): la nota de ajuste de cartera no mueve dinero: debita el puente «ajustes de cartera por aplicar», que salda su comprobante.
+        PaymentMeansClass.Adjustment => RolesDeRecaudo.PuenteDeAjustes,
         _ => RolesDeRecaudo.MedioPorCobrar,
     };
 

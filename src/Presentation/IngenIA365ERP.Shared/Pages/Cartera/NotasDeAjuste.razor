@@ -1,0 +1,95 @@
+@page "/cartera/ajustes"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Cartera
+@inject NotasDeAjusteClient Notas
+@inject INotificationService Notification
+@inject NavigationManager Navegacion
+
+<PageTitle>Notas de ajuste de cartera - IngenIA365ERP</PageTitle>
+
+@* 2026-12-04 (feature 035, pedido del dueño): las notas de ajuste de cartera —abonos a créditos, cuentas y facturas, saldos a favor y anticipos que se crean o
+   se usan, y cuentas contables de contrapartida, en una sola nota que cuadra por persona, se revisa con todas las reglas, la aprueba otra persona y se aplica
+   entera o nada—. «Nueva nota» abre el detalle en blanco. Receta: docs/manual/cartera-notas-de-ajuste.md. *@
+<PermissionGate Required="Lending.Adjustments.Read" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Notas de ajuste</h3>
+        <div class="toolbar">
+            <PermissionGate Required="Lending.Adjustments.Register">
+                <SfButton CssClass="e-outline" IconCss="e-icons e-settings" OnClick="@(() => Navegacion.NavigateTo("/cartera/ajustes/motivos"))">Motivos</SfButton>
+                <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Navegacion.NavigateTo("/cartera/ajustes/nueva"))">Nueva nota</SfButton>
+            </PermissionGate>
+        </div>
+    </div>
+    <p class="texto-tenue">
+        Ajustes de cartera que no pasan por la caja: abonar créditos, cuentas o facturas, crear o usar saldos a favor y anticipos, y llevar la contrapartida a
+        cuentas contables. Cada nota cuadra por persona, se revisa con todas las reglas antes de enviarla y, al aprobarla, se aplica entera o no se aplica nada.
+    </p>
+
+    <div class="toolbar">
+        <label class="campo">Estado
+            <select class="e-input" @bind="_estado">
+                <option value="">Todos</option>
+                @foreach (var e in new[] { TextosDeNotasDeAjuste.Borrador, TextosDeNotasDeAjuste.PorAprobar, TextosDeNotasDeAjuste.Aplicada, TextosDeNotasDeAjuste.Anulada, TextosDeNotasDeAjuste.Descartada })
+                {
+                    <option value="@e">@TextosDeNotasDeAjuste.Estado(e)</option>
+                }
+            </select>
+        </label>
+        <label class="campo">Desde <input type="date" class="e-input" @bind="_desde" /></label>
+        <label class="campo">Hasta <input type="date" class="e-input" @bind="_hasta" /></label>
+        <label class="campo">Buscar <input class="e-input" placeholder="Número o descripción" @bind="_buscar" @bind:event="oninput" data-enter="propio" @onkeydown="@TeclaAsync" /></label>
+        <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Consultar</SfButton>
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        <div class="tabla-desplazable">
+            <table class="data-grid">
+                <thead><tr><th>Número</th><th>Estado</th><th>Fecha valor</th><th>Oficina</th><th>Motivo</th><th>Descripción</th><th class="numero">Líneas</th><th class="numero">Valor</th><th>Preparó</th><th>Comprobante</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var f in _filas)
+                    {
+                        var fila = f;
+                        <tr>
+                            <td>@fila.Number</td>
+                            <td><span class="badge">@TextosDeNotasDeAjuste.Estado(fila.Status)</span></td>
+                            <td>@TextosDeCreditos.Fecha(fila.ValueDate)</td>
+                            <td>@fila.BranchName</td>
+                            <td>@(fila.ReasonName ?? "—")</td>
+                            <td>@fila.Description</td>
+                            <td class="numero">@fila.LineCount</td>
+                            <td class="numero">@TextosDeCreditos.Pesos(fila.TotalAmount)</td>
+                            <td>@fila.PreparedBy</td>
+                            <td>@(fila.VoucherNumber ?? "—")</td>
+                            <td><a href="/cartera/ajustes/@fila.PublicId">Ver</a></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_filas.Count == 0) { <p class="texto-tenue">No hay notas con ese filtro.</p> }
+    </IndicadorDeCarga>
+</div>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private List<NotaDeAjusteEnListaDto> _filas = [];
+    private string? _estado, _buscar;
+    private DateOnly? _desde, _hasta;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Notas.ListarAsync(string.IsNullOrEmpty(_estado) ? null : _estado, _desde, _hasta, string.IsNullOrWhiteSpace(_buscar) ? null : _buscar.Trim());
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer las notas."); return; }
+        _filas = r.Value ?? [];
+    }
+}

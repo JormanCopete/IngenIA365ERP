@@ -18,6 +18,12 @@ public enum AccountingModules
 
     /// <summary>Feature 015 (T0035; R-02; CH11): Recaudo, que emite sus hechos con el código de módulo <c>REC</c>.</summary>
     Receipts = 128,
+
+    /// <summary>
+    /// 2026-12-04 (feature 035): las notas de ajuste de cartera (código de módulo <c>AJU</c>): las cuentas que la persona puede elegir como contrapartida de una
+    /// nota y el puente «ajustes de cartera por aplicar». (nuevo)
+    /// </summary>
+    Adjustments = 256,
 }
 
 /// <summary>Naturaleza de la cuenta: la trae el catálogo y la heredan las auxiliares (FR-011).</summary>

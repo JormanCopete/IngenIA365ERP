@@ -340,6 +340,10 @@ public sealed class NumeradorDeCartera(IApplicationDbContext db, ICerrojoDeCarte
     public async Task SerializarCorridasDeCargosAsync(CancellationToken ct = default) =>
         _ = await SecuenciaAsync(LendingNumberKind.BulkChargeRun, string.Empty, "CGM-", ct);
 
+    /// <summary>2026-12-04 (feature 035): el número de una nota de ajuste de cartera (<c>AJ-000001</c>), ámbito único.</summary>
+    public Task<string> NumeroDeNotaDeAjusteAsync(CancellationToken ct = default) =>
+        AsignarAsync(LendingNumberKind.AdjustmentNote, string.Empty, "AJ-", ct);
+
     /// <summary>2026-12-01 (pedido del dueño): el número de una corrida masiva de aportes (<c>APM-000001</c>).</summary>
     public Task<string> NumeroDeCorridaDeAportesAsync(CancellationToken ct = default) =>
         AsignarAsync(LendingNumberKind.ContributionBulkRun, string.Empty, "APM-", ct);

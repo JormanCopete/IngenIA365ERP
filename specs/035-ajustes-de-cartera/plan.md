@@ -38,25 +38,25 @@ Comprobante de la nota (tipo de Ajustes.TipoDeComprobante)   Recibo sin caja (ca
 ```
 
 El rol del medio `AJUSTE` y el puente de la nota van a la **misma cuenta** («Ajustes de cartera por aplicar»): queda en cero por nota. La completitud de la
-matriz y la revisión (FR-006) avisan si falta una regla. Las operaciones nuevas de Cartera y Captaciones (entrega B) usan el rol `PuenteDeAjuste` en su
+matriz y la revisión (FR-006) avisan si falta una regla. Las operaciones nuevas de Cartera y Captaciones (entrega B) usan el rol `PuenteDeAjustes` en su
 matriz, llevado a la misma cuenta.
 
 ### Piezas
 
 | Pieza | Dónde | Entrega |
 |---|---|---|
-| Tablas `LND_AdjustmentNotes` (encabezado, estado, huella, referencias al comprobante y a los recibos), `LND_AdjustmentNoteLines` (persona, clase, producto, operación, concepto, modalidad, valor, cuenta, tercero, centro, sucursal, cruce, detalle, resultado), `LND_AdjustmentReasons` | migración aditiva `NotasDeAjusteDeCartera`, fechada después de `EsquemaBase` | A |
+| Tablas `AJU_AdjustmentNotes` (encabezado, estado, huella, referencias al comprobante y a los recibos), `AJU_AdjustmentNoteLines` (persona, clase, producto, operación, concepto, modalidad, valor, cuenta, tercero, centro, sucursal, cruce, detalle, resultado), `AJU_AdjustmentReasons` | migración aditiva `NotasDeAjusteDeCartera`, fechada después de `EsquemaBase` | A |
 | Parámetros `Ajustes.UnaPersonaHaceTodo`, `.AumentarSaldos`, `.CrucesEntrePersonas`, `.SoporteDesdeMonto`, `.MaximoDeLineas`, `.TipoDeComprobante` | `ParametrosDeCartera` (LND), en la pantalla de parámetros de Cartera | A |
 | `AccountingModules.Adjustments` (bandera nueva de la cuenta) y el filtro de cuentas | Contabilidad, plan de cuentas | A |
-| Canal `ReceiptChannel.Adjustment`, clase de documento `AdjustmentReceipt`, medio `AJUSTE` de clase `InternalOffset` sembrado | Recaudo; un comando `ApplyAdjustmentReceiptCommand` / `VoidAdjustmentReceiptCommand` que envuelve `AplicacionNoInteractiva` y la anulación | A |
+| Canal `ReceiptChannel.Adjustment`, clase de documento `AdjustmentReceipt`, medio `AJUSTE` sembrado, de la clase nueva `PaymentMeansClass.Adjustment = 23` (también en `ClaseDeMedioDeRecaudo`, firmeza inmediata) | Recaudo; el puerto `IAjustesEnRecaudo` (`AjustesEnRecaudo`) envuelve `AplicacionNoInteractiva`, la anulación y los saldos (`SaldoAFavorAjustado`) | A |
 | Crear y usar saldo a favor sin caja | Recaudo: `PayerCreditBalance` con origen `Adjustment` (crear: débito al puente, crédito a `SaldoAFavorDePagadores`); usar = medio «Saldo a favor» en el recibo sin caja | A |
 | Orquestador `Application/AjustesDeCartera`: `ReglasDeLaNotaDeAjuste` (revisión FR-006, huella), comandos `Save/Review/Submit/Apply/Void`, consultas, informe | fuera de los módulos, como `Application/Egresos` | A |
 | Aprobación | fuente nueva `AdjustmentNote` en el motor; `ExcepcionesDeAutoaprobacion` gana `AjustesDeCartera` (parámetro) | A |
 | Plano `lending.adjustments` | `DefinicionDePlantilla` con hoja de movimientos, instrucciones y listas; columna «nota» = número del borrador (como el cargo masivo); llena las líneas, no aplica | A |
-| Guía del plano | `GuiaDePlantillaReport` (QuestPDF) generada desde la definición; `GET /api/lending/adjustments/plano/guia.pdf` | A |
-| Pantallas | `/cartera/ajustes` (lista), `/cartera/ajustes/{id}` (encabezado → grilla → revisión → aprobación), `/cartera/ajustes/motivos`; ventana `CargarPlanoDeAjuste.razor` (SfDialog con el visor de la guía, la descarga y `ImportarPlantilla`) | A |
+| Guía del plano | `GuiaDePlantillaReport` (QuestPDF) generada desde la definición; `GET /api/lending/adjustments/plano/guide.pdf` (y `/plano/guide` en JSON para la ventana) | A |
+| Pantallas | `/cartera/ajustes` (lista), `/cartera/ajustes/{id}` (encabezado → grilla → revisión → aprobación), `/cartera/ajustes/motivos`; ventana `Components/Cartera/PlanoDeNotaDeAjuste.razor` (SfDialog con el visor de la guía, la descarga y `ImportarPlantilla`) | A |
 | Estado de cuenta e informe `adjustments` | Cartera (número y motivo en el movimiento); `/cartera/informes?vista=adjustments` | A |
-| Bajar un concepto con contrapartida | Cartera: variante de `Waiver` con destino `PuenteDeAjuste` (no deterioro ni gasto) y su reverso | B |
+| Bajar un concepto con contrapartida | Cartera: variante de `Waiver` con destino `PuenteDeAjustes` (no deterioro ni gasto) y su reverso | B |
 | Subir un concepto | Cartera: `Charge` generalizado por concepto (`ChargeKind = Adjustment`), con `Ajustes.AumentarSaldos` | B |
 | Bajar o trasladar aportes y ahorros | Captaciones: retiro sin efectivo por el contrato con recaudador `Ajuste` y su puente; traslado existente | B |
 | Un solo comprobante | opción `Accounting.AdjustmentNoteSingleVoucher`, como `CashReceiptSingleVoucher` | C |
