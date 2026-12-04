@@ -3,7 +3,10 @@
 // Feature 015, US2 (T0089; data-model §2, §4.4, §19.2, §20): las enumeraciones de la sesión de caja, el arqueo y la bóveda. Se guardan como int y un valor
 // nunca se renumera. Las que data-model §20 no numera son (nuevo) y quedan en DT §2.7.
 
-/// <summary>El estado de una sesión de caja (data-model §19.2). Un <see cref="Closed"/> no se reabre: se corrige con un ajuste.</summary>
+/// <summary>
+/// El estado de una sesión de caja (data-model §19.2). Un <see cref="Closed"/> se corrige con un ajuste; desde el 2026-12-04, con
+/// <c>Caja.CorreccionDelCuadre</c>, su cajero corrige su arqueo o pide reabrirla y, aprobada la solicitud, vuelve a <see cref="Open"/>.
+/// </summary>
 public enum CashSessionState
 {
     Open = 1,
@@ -72,6 +75,12 @@ public enum CashCountKind
     Closing = 1,
     Surprise = 2,
     Deferred = 3,
+
+    /// <summary>
+    /// 2026-12-04, <c>Caja.CorreccionDelCuadre</c> (nuevo): el arqueo con que el cajero corrige su arqueo de cierre mientras el día sigue abierto. Reemplaza
+    /// al anterior (que queda con <c>ReplacedAt</c>) y en la contabilidad sólo entra la diferencia.
+    /// </summary>
+    Correction = 4,
 }
 
 /// <summary>El estado del día de un punto (data-model §2.1). (nuevo)</summary>
@@ -86,6 +95,12 @@ public enum SessionAdjustmentKind
 {
     CountCorrection = 1,
     MeansCorrection = 2,
+
+    /// <summary>2026-12-04 (nuevo): lo que cambia en la contabilidad cuando el cajero corrige su arqueo (sólo la diferencia con el anterior).</summary>
+    CashierCountCorrection = 3,
+
+    /// <summary>2026-12-04 (nuevo): el reverso del efecto del arqueo de cierre al reabrir la caja con una solicitud aprobada.</summary>
+    ReopeningReversal = 4,
 }
 
 /// <summary>El estado del cuadre diario de una oficina (data-model §2.8). (nuevo)</summary>
@@ -102,6 +117,9 @@ public enum CashierReceivableState
     Open = 1,
     Collected = 2,
     WrittenOff = 3,
+
+    /// <summary>2026-12-04 (nuevo): anulada porque el cajero corrigió su arqueo o la caja se reabrió; no se cobra.</summary>
+    Cancelled = 4,
 }
 
 /// <summary>El estado de un sobrante de caja (data-model §4.4). (nuevo)</summary>
@@ -110,6 +128,18 @@ public enum CashSurplusState
     Liability = 1,
     MovedToIncome = 2,
     Returned = 3,
+
+    /// <summary>2026-12-04 (nuevo): anulado porque el cajero corrigió su arqueo o la caja se reabrió.</summary>
+    Cancelled = 4,
+}
+
+/// <summary>2026-12-04, <c>Caja.CorreccionDelCuadre</c>: el estado de una solicitud para reabrir una caja cerrada. (nuevo)</summary>
+public enum CashSessionReopenRequestState
+{
+    Pending = 1,
+    Approved = 2,
+    Rejected = 3,
+    Withdrawn = 4,
 }
 
 /// <summary>La clase de un movimiento de bóveda (data-model §2.6); <see cref="RetainedCounterfeit"/> es el billete falso retenido con acta. (nuevo)</summary>

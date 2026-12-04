@@ -15,7 +15,8 @@
    casos: el cajero cierra su caja (también la olvidada, con el arqueo sencillo o Caja.CajeroCierraSuSesionOlvidada), un supervisor cierra la caja
    olvidada de otro (?modo=olvidada; el testigo sólo con el arqueo estricto) y el arqueo sorpresivo (?modo=sorpresivo; el acta sólo con el arqueo
    estricto, y se sube como archivo). Con caja única, lo esperado suma lo de la caja del punto de venta. Reemplaza la ventana «Arquear y cerrar» de
-   Sesiones de caja. *@
+   Sesiones de caja. 2026-12-04 (Caja.CorreccionDelCuadre): ?modo=correccion, el cajero corrige el arqueo de su caja ya cerrada mientras el día siga
+   abierto; abre con lo que contó y pide el motivo. *@
 <PermissionGate Required="@PermisoDelModo" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -31,7 +32,7 @@
             <p class="texto-apoyo">Caja @s.CollectionPointCode · @s.CashBoxCode de @s.CashierName · día @s.BusinessDate.ToString("dd/MM/yyyy") · @SesionesClient.Estado(s.Status)</p>
             @if (_resultado is { } res)
             {
-                <ResultadoDelArqueo Titulo="@(EsSorpresivo ? "Arqueo sorpresivo registrado" : res.AmountToApprove > 0 ? "La caja quedó cerrada con diferencia por aprobar" : "La caja quedó cerrada")"
+                <ResultadoDelArqueo Titulo="@(EsSorpresivo ? "Arqueo sorpresivo registrado" : EsCorreccion ? (res.AmountToApprove > 0 ? "Arqueo corregido, con diferencia por aprobar" : "Arqueo corregido") : res.AmountToApprove > 0 ? "La caja quedó cerrada con diferencia por aprobar" : "La caja quedó cerrada")"
                                     Lineas="@Lineas(res)">
                     <ChildContent>
                         @if (res.AmountToApprove > 0)
@@ -61,7 +62,7 @@
                 <MovimientosDeLaCaja Movimientos="@_movimientosDeEfectivo" Creditos="@_creditos" />
                 <ArqueoDeCaja @ref="_arqueo" Medios="@_medios" Denominaciones="@_denominaciones" FormaDelEfectivo="@_politica.FormaDelEfectivo"
                               Estricto="@_politica.Estricto" Ciego="@_ciego" Ocupado="@_guardado.Activa" PuedeConfirmar="@PuedeConfirmar"
-                              TextoConfirmar="@(EsSorpresivo ? "Registrar el arqueo" : "Cerrar la caja")" Confirmar="@ConfirmarAsync">
+                              TextoConfirmar="@(EsSorpresivo ? "Registrar el arqueo" : EsCorreccion ? "Guardar la corrección" : "Cerrar la caja")" Confirmar="@ConfirmarAsync">
                     <Extra>
                         @* 2026-12-03 (pedido del dueño): a dónde va el efectivo contado al cerrar. La caja cierra de una vez; la entrega queda por recibir en la
                            caja principal, que la cuenta. *@
@@ -82,6 +83,19 @@
                                         @foreach (var c in fuerte.Custodians) { <option value="@c.UserPublicId">@c.UserName</option> }
                                     </select>
                                 </label>
+                            }
+                        }
+                        @if (EsCorreccion)
+                        {
+                            <label class="campo">Motivo de la corrección *
+                                <textarea class="e-input" rows="2" maxlength="500" @bind="_motivoDeCorreccion" @bind:event="oninput"
+                                          placeholder="Por ejemplo: conté mal los billetes de 50.000"></textarea>
+                                <span class="hint">Lo contado antes queda guardado como reemplazado; en la contabilidad entra sólo la diferencia.</span>
+                            </label>
+                            @if (_correccion?.PendingDeliveryToMainBox is { } entregado)
+                            {
+                                <p class="aviso aviso-info">El efectivo que entregó al cerrar (@LecturaDeValor.MostrarMonto(entregado)) todavía no lo recibe la caja principal:
+                                    esa entrega se devuelve y sale otra con lo que cuente ahora.</p>
                             }
                         }
                         @if (EsSorpresivo || EsOlvidadaDeOtro)
@@ -143,8 +157,12 @@
     private IReadOnlyList<VentaACreditoDeCaja> _creditos = [];
 
     private bool EsSorpresivo => string.Equals(Modo, "sorpresivo", StringComparison.OrdinalIgnoreCase);
+    private bool EsCorreccion => string.Equals(Modo, "correccion", StringComparison.OrdinalIgnoreCase);
+    private CajaCerradaDto? _correccion;
+    private string _motivoDeCorreccion = "";
     private bool EsOlvidadaDeOtro => !EsSorpresivo && !_propia && _sesion?.Status == SesionesClient.EstadoOlvidada;
-    private string Titulo => EsSorpresivo ? "Arqueo sorpresivo" : _propia ? "Arquear y cerrar mi caja" : "Cerrar la caja de otra persona";
+    private string Titulo => EsSorpresivo ? "Arqueo sorpresivo" : EsCorreccion ? "Corregir el arqueo de mi caja" : _propia ? "Arquear y cerrar mi caja"
+        : "Cerrar la caja de otra persona";
     private string Volver => EsSorpresivo || !_propia ? "/recaudo/cajas" : "/recaudo/sesiones";
     private const string PermisoSorpresivo="Receipts.Session.SurpriseCount";
     private const string PermisoOlvidada="Receipts.Session.CloseForgotten";
@@ -152,7 +170,8 @@
     private string PermisoDelModo => EsSorpresivo ? PermisoSorpresivo
         : string.Equals(Modo, "olvidada", StringComparison.OrdinalIgnoreCase) ? PermisoOlvidada : PermisoCerrar;
 
-    private bool PuedeConfirmar => (!EsOlvidadaDeOtro || !_politica.Estricto || Guid.TryParse(_testigo, out _))
+    private bool PuedeConfirmar => (!EsCorreccion || !string.IsNullOrWhiteSpace(_motivoDeCorreccion))
+                                   && (!EsOlvidadaDeOtro || !_politica.Estricto || Guid.TryParse(_testigo, out _))
                                    && (!EsSorpresivo || !_politica.Estricto || _acta is not null)
                                    && (_salida != SalidaALaBoveda || _destinos?.Vault is not { RequiresCustodian: true, IsCustodian: false }
                                        || Guid.TryParse(_custodio, out _));
@@ -162,7 +181,7 @@
     /// <summary>2026-12-03: a dónde puede ir el efectivo al cerrar, según la oficina; sólo al cerrar la propia caja.</summary>
     private IEnumerable<(string Valor, string Texto)> OpcionesDeSalida()
     {
-        if (EsSorpresivo || !_propia) yield break;
+        if (EsSorpresivo || EsCorreccion || !_propia) yield break;
         if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: not null } principal)
             yield return (SalidaALaPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.CashierName})");
         if (_destinos?.Vault is { Usable: true })
@@ -183,9 +202,13 @@
         _ => null,
     };
 
-    private bool Cerrable(SesionDeCajaDto s) => EsSorpresivo ? s.Status is 1 or 5 : _propia ? s.Status is 1 or 5 : s.Status == SesionesClient.EstadoOlvidada;
+    private bool Cerrable(SesionDeCajaDto s) => EsCorreccion ? _correccion?.CanCorrect == true : EsSorpresivo ? s.Status is 1 or 5 : _propia ? s.Status is 1 or 5 : s.Status == SesionesClient.EstadoOlvidada;
 
-    private string MotivoNoCerrable(SesionDeCajaDto s) => s.Status is 3 or 4
+    private string MotivoNoCerrable(SesionDeCajaDto s) => EsCorreccion
+        ? _correccion?.Blocker ?? (_correccion?.LastRequest?.Status == SolicitudDeReaperturaDto.Pendiente
+            ? "Pidió reabrir esta caja: retire la solicitud en «Mi caja» antes de corregir el arqueo."
+            : "La cooperativa no permite que el cajero corrija su arqueo: pídale el ajuste al supervisor.")
+        : s.Status is 3 or 4
         ? "Esta caja ya está cerrada."
         : "Sólo su cajero la cierra. Si quedó abierta después de la hora de corte, aquí se puede cerrar en cuanto el sistema la marque como olvidada.";
 
@@ -198,6 +221,12 @@
         _denominaciones = d.IsSuccess && d.Value is not null
             ? d.Value.Where(x => x.IsActive).Select(x => new DenominacionDeConteo(x.CashDenominationPublicId, x.Value, x.Kind != 1)).ToList()
             : [];
+
+        if (EsCorreccion)
+        {
+            await CargarCorreccionAsync();
+            return;
+        }
 
         // La propia sale de «mi sesión»; la de otra persona, por su id (Receipts.Session.View).
         var actual = await Cliente.ActualAsync();
@@ -267,6 +296,59 @@
         }).ToList();
     }
 
+    /// <summary>2026-12-04: la corrección abre con lo que el cajero contó en el arqueo que rige; lo esperado es el mismo con que cerró.</summary>
+    private async Task CargarCorreccionAsync()
+    {
+        _destinos = null;
+        _salida = _custodio = "";
+        _salidaHecha = null;
+        _motivoDeCorreccion = "";
+        _ciego = false;
+        _creditos = [];
+        var r = await Cliente.ArqueoACorregirAsync(Id);
+        if (!r.IsSuccess || r.Value is not { } dato)
+        {
+            _sesion = null;
+            _correccion = null;
+            _error = r.ErrorMessage;
+            return;
+        }
+        _propia = true;
+        _sesion = dato.Session;
+        _correccion = dato.Correction;
+        var mov = await Cliente.MovimientosDeEfectivoAsync(Id);
+        _movimientosDeEfectivo = mov.IsSuccess && mov.Value is not null
+            ? mov.Value.Select(x => new FilaDeMovimientoDeCaja(x.Number, x.Description, x.Counterpart, x.Amount, x.Reason)).ToList()
+            : [];
+        _medios = dato.Session.Means.Where(m => m.CountMethod != SinArqueo).OrderBy(m => m.DisplayOrder).Select(m =>
+        {
+            var previo = dato.Means.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId);
+            var forma = m.Class == Efectivo ? FormaDeContar.Efectivo
+                : previo is { TerminalBatches.Count: > 0 } || (m.CountMethod == PorLote && _politica.Estricto) ? FormaDeContar.Lotes : FormaDeContar.Total;
+            var medio = new MedioAContar
+            {
+                Id = m.PaymentMeansPublicId,
+                Codigo = m.Code,
+                Nombre = m.Name,
+                Forma = forma,
+                Esperado = previo?.Expected,
+                Contado = previo?.Counted ?? 0m,
+                Tolerancia = m.Tolerance,
+                DetalleDelEsperado = previo is null ? null
+                    : $"antes contó {LecturaDeValor.MostrarMonto(previo.Counted)} · diferencia {LecturaDeValor.MostrarMonto(previo.Difference)}",
+                Datafonos = (m.CardTerminals ?? []).Select(t => new DatafonoDeConteo(t.CardTerminalPublicId, $"{t.Code} · {t.CardAcquirerCode}")).ToList(),
+                Motivo = previo?.Reason,
+            };
+            if (previo is not null)
+            {
+                foreach (var b in previo.Denominations) medio.Billetes[b.DenominationPublicId] = b.Quantity;
+                medio.PorBilletes = previo.Denominations.Count > 0;
+                foreach (var l in previo.TerminalBatches) medio.Lotes.Add(new LoteDigitado { Datafono = l.CardTerminalPublicId, Numero = l.BatchNumber, Valor = l.Amount });
+            }
+            return medio;
+        }).ToList();
+    }
+
     private IReadOnlyList<ConteoDeMedioRequest> Conteos() => _medios.Select(m =>
     {
         var motivo = string.IsNullOrWhiteSpace(m.Motivo) ? null : m.Motivo.Trim();
@@ -286,6 +368,8 @@
         Guid? testigo = Guid.TryParse(_testigo, out var t) ? t : null;
         var r = EsSorpresivo
             ? await Cliente.ArqueoSorpresivoAsync(new SorpresivoRequest(s.PublicId, _acta, Conteos(), testigo), _clave)
+            : EsCorreccion
+                ? await Cliente.CorregirArqueoAsync(s.PublicId, new CorregirArqueoRequest(Conteos(), _motivoDeCorreccion.Trim()), _clave)
             : EsOlvidadaDeOtro
                 ? await Cliente.CerrarOlvidadaAsync(s.PublicId, new CerrarOlvidadaRequest(testigo, Conteos()), _clave)
                 : await Cliente.ContarAsync(s.PublicId, new ConteoRequest(Conteos(), Salida()), _clave);
@@ -297,13 +381,17 @@
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar lo contado."); return; }
         _clave = new ClaveDeOperacion();
         _resultado = r.Value;
-        _salidaHecha = EsSorpresivo ? null : _salida switch
+        _salidaHecha = EsSorpresivo ? null : EsCorreccion
+            ? _correccion?.PendingDeliveryToMainBox is not null
+                ? "La entrega anterior a la caja principal se devolvió y quedó por recibir otra con lo contado ahora."
+                : null
+            : _salida switch
         {
             SalidaALaPrincipal => $"El efectivo quedó por recibir en la caja principal ({_destinos?.MainCashBox?.CashBoxCode}): la cajera principal lo cuenta al recibirlo.",
             SalidaALaBoveda => $"El efectivo quedó en la {NombreDeLaBoveda}.",
             _ => null,
         };
-        await Notification.SuccessAsync(EsSorpresivo ? "Arqueo sorpresivo registrado." : "Caja cerrada.");
+        await Notification.SuccessAsync(EsSorpresivo ? "Arqueo sorpresivo registrado." : EsCorreccion ? "Arqueo corregido." : "Caja cerrada.");
     }
 
     private IReadOnlyList<LineaDelResultado> Lineas(ArqueoDto a) => a.Lines.Select(l => new LineaDelResultado(

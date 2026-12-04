@@ -1,0 +1,113 @@
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject SesionesClient Cliente
+@inject INotificationService Notification
+
+@* 2026-12-04 (pedido del dueño, Caja.CorreccionDelCuadre): las solicitudes de cajeros que piden reabrir su caja cerrada. Las ve y las decide el cajero de
+   la caja principal abierta de la oficina (en «Mi caja») o un supervisor (en «Cajas del día»), con un motivo. Aprobada, la caja vuelve a quedar abierta,
+   su arqueo de cierre se anula con su reverso contable y la entrega del cierre que no se había recibido vuelve a esa caja. Sin solicitudes no se muestra.
+   (nuevo) *@
+@if (_solicitudes.Count > 0)
+{
+    <section class="info-card" aria-label="Solicitudes para reabrir una caja">
+        <div class="page-header">
+            <h5>Solicitudes para reabrir una caja</h5>
+            <div class="toolbar">
+                <SfButton CssClass="e-flat" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
+            </div>
+        </div>
+        <IndicadorDeCarga Cargando="@(_carga.Activa || _guardado.Activa)" Texto="Consultando las solicitudes…">
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Caja</th><th>Cajero</th><th>Día</th><th>Pidió</th><th>Motivo</th><th class="numero">Entrega por devolver</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var s in _solicitudes)
+                        {
+                            <tr>
+                                <td>@s.CollectionPointCode · @s.CashBoxCode</td>
+                                <td>@s.CashierName</td>
+                                <td>@s.BusinessDate.ToString("dd/MM/yyyy")</td>
+                                <td>@s.RequestedAt.ToLocalTime().ToString("HH:mm")</td>
+                                <td>@s.Reason</td>
+                                <td class="numero">@(s.PendingDeliveryToMainBox is { } e ? LecturaDeValor.MostrarMonto(e) : "")</td>
+                                <td>
+                                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@(() => Abrir(s, true))">Aprobar</SfButton>
+                                    <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => Abrir(s, false))">Rechazar</SfButton>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_decidiendo is { } d)
+            {
+                <div class="form-grid">
+                    <label class="campo">@(_aprobar ? "Motivo para aprobar" : "Motivo para rechazar") la reapertura de la caja @d.CashBoxCode de @d.CashierName *
+                        <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                        @if (_aprobar)
+                        {
+                            <span class="hint">La caja vuelve a quedar abierta y su arqueo de cierre se anula, con su reverso en la contabilidad.@(d.PendingDeliveryToMainBox is { } e ? $" La entrega de {LecturaDeValor.MostrarMonto(e)} que esperaba recibir aquí vuelve a esa caja." : "")</span>
+                        }
+                    </label>
+                </div>
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@DecidirAsync">@(_aprobar ? "Aprobar y reabrir" : "Rechazar")</SfButton>
+                    <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => _decidiendo = null)">Cancelar</SfButton>
+                </div>
+            }
+        </IndicadorDeCarga>
+    </section>
+}
+
+@code {
+    /// <summary>Se llama después de decidir, para que la página se actualice (la entrega devuelta deja de estar por recibir).</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private List<SolicitudDeReaperturaDto> _solicitudes = [];
+    private SolicitudDeReaperturaDto? _decidiendo;
+    private bool _aprobar;
+    private string _motivo = "";
+    private ClaveDeOperacion _clave = new();
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    /// <summary>Vuelve a consultar las solicitudes (la página lo llama al actualizar).</summary>
+    public async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.SolicitudesDeReaperturaAsync();
+        // Sin permiso o sin respuesta no se muestra nada: sólo las ve quien las puede decidir.
+        _solicitudes = r.IsSuccess && r.Value is not null ? r.Value.Where(s => s.CanDecide).ToList() : [];
+        if (_decidiendo is { } d && _solicitudes.All(s => s.PublicId != d.PublicId)) _decidiendo = null;
+        StateHasChanged();
+    }
+
+    private void Abrir(SolicitudDeReaperturaDto solicitud, bool aprobar)
+    {
+        _decidiendo = solicitud;
+        _aprobar = aprobar;
+        _motivo = "";
+        _clave = new ClaveDeOperacion();
+    }
+
+    private async Task DecidirAsync()
+    {
+        if (_decidiendo is not { } d) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Cliente.DecidirReaperturaAsync(d.PublicId, new DecidirReaperturaRequest(_aprobar, _motivo.Trim()), _clave);
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la decisión.");
+                return;
+            }
+            _decidiendo = null;
+            _clave = new ClaveDeOperacion();
+            await Notification.SuccessAsync(_aprobar ? $"La caja {d.CashBoxCode} quedó abierta otra vez." : "Solicitud rechazada.");
+        }
+        await CargarAsync();
+        await Cambio.InvokeAsync();
+    }
+}

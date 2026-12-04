@@ -223,6 +223,27 @@ public class CashSessionAdjustmentConfiguration : IEntityTypeConfiguration<CashS
     }
 }
 
+/// <summary>
+/// <c>RCD_CashSessionReopenRequests</c> (2026-12-04): una solicitud pendiente por sesión (único filtrado <c>(CashSessionId)</c> en <c>Pending</c>). (nuevo)
+/// </summary>
+public class CashSessionReopenRequestConfiguration : IEntityTypeConfiguration<CashSessionReopenRequest>
+{
+    public const string Tabla = "RCD_CashSessionReopenRequests";
+
+    public void Configure(EntityTypeBuilder<CashSessionReopenRequest> builder)
+    {
+        builder.ComoEntidadDeRecaudo(Tabla);
+        builder.HasOne<CashSession>().WithMany().HasForeignKey(e => e.CashSessionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(e => e.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(e => e.DecidedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(e => e.Status).HasConversion<int>();
+        builder.Property(e => e.Reason).HasMaxLength(500).IsRequired();
+        builder.Property(e => e.DecisionReason).HasMaxLength(500);
+        builder.HasIndex(e => e.CashSessionId).IsUnique().HasFilter("[Status] = 1 AND [IsDeleted] = 0")
+            .HasDatabaseName($"UK_{Tabla}_CashSessionId_Pending");
+    }
+}
+
 /// <summary><c>RCD_DayCloses</c>: un cierre por día del punto. (nuevo)</summary>
 public class DayCloseConfiguration : IEntityTypeConfiguration<DayClose>
 {

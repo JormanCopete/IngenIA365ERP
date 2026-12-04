@@ -92,7 +92,8 @@ public sealed record CashCountDto(
     decimal TotalDifference,
     decimal AmountToApprove,
     CashSessionState? SessionStatus,
-    IReadOnlyList<CashCountLineDto> Lines);
+    IReadOnlyList<CashCountLineDto> Lines,
+    DateTime? ReplacedAt = null);
 
 /// <summary>Lo contado de un medio: total, denominaciones, lotes de datáfono o referencias, y el motivo de la diferencia.</summary>
 public sealed record ConteoDeMedioDto(

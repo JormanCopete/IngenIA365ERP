@@ -23,7 +23,7 @@
     <div class="page-header">
         <h3>Mi caja</h3>
         <div class="toolbar">
-            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@ActualizarAsync">Actualizar</SfButton>
             <PermissionGate Required="Receipts.Session.View">
                 <a class="e-btn e-flat" href="/recaudo/cajas">Cajas del día</a>
                 <a class="e-btn e-flat" href="/recaudo/cierre-del-dia">Cierre del día</a>
@@ -153,9 +153,16 @@
             @if (s.Status == 1)
             {
                 <PuntosDeVentaAbiertos Sesion="@s.PublicId" />
+                @* 2026-12-04, Caja.CorreccionDelCuadre: en la caja principal, las solicitudes de los cajeros para reabrir su caja. *@
+                <SolicitudesDeReapertura @ref="_solicitudesDeReapertura" Cambio="@CargarAsync" />
             }
         }
     </IndicadorDeCarga>
+
+    @* 2026-12-04, Caja.CorreccionDelCuadre: las cajas que cerró hoy, para corregir su arqueo o pedir reabrirlas. *@
+    <PermissionGate Required="Receipts.Session.Close">
+        <MisCajasCerradas @ref="_misCajasCerradas" />
+    </PermissionGate>
 </div>
 
 <SfDialog @bind-Visible="_movimientoVisible" Header="Movimiento de efectivo" Width="560px" IsModal="true" ShowCloseIcon="true">
@@ -459,6 +466,17 @@
         // 2026-12-03: el comprobante de lo recibido (o devuelto), firmado por las dos cajas.
         await ImprimirMovimientoAsync(r.Value!.PublicId, r.Value.Number);
         await CargarAsync();
+    }
+
+    private MisCajasCerradas? _misCajasCerradas;
+    private SolicitudesDeReapertura? _solicitudesDeReapertura;
+
+    /// <summary>2026-12-04: «Actualizar» trae también las cajas cerradas y las solicitudes de reapertura.</summary>
+    private async Task ActualizarAsync()
+    {
+        await CargarAsync();
+        if (_misCajasCerradas is not null) await _misCajasCerradas.CargarAsync();
+        if (_solicitudesDeReapertura is not null) await _solicitudesDeReapertura.CargarAsync();
     }
 
     private async Task CargarAsync()

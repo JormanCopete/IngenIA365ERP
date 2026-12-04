@@ -158,12 +158,12 @@
                 @foreach (var f in _faltantes)
                 {
                     <tr><td>Faltante a cargo del cajero</td><td>@f.Amount.ToString("N0")</td><td>@f.Balance.ToString("N0")</td>
-                        <td>@(f.HasPayrollAuthorization ? "Con autorización de descuento" : "Sin autorización de descuento")</td><td></td></tr>
+                        <td>@(f.Status == 4 ? "Anulado: se corrigió el arqueo o se reabrió la caja" : f.HasPayrollAuthorization ? "Con autorización de descuento" : "Sin autorización de descuento")</td><td></td></tr>
                 }
                 @foreach (var s in _sobrantes)
                 {
                     <tr><td>Sobrante</td><td>@s.Amount.ToString("N0")</td><td>@(s.ToIncomeFrom?.ToString("yyyy-MM-dd") ?? "sin plazo fijado")</td>
-                        <td>@(s.Status switch { 1 => "Pasivo", 2 => "Llevado a ingreso", 3 => "Devuelto", _ => "—" })</td>
+                        <td>@(s.Status switch { 1 => "Pasivo", 2 => "Llevado a ingreso", 3 => "Devuelto", 4 => "Anulado: se corrigió el arqueo o se reabrió la caja", _ => "—" })</td>
                         <td>
                             @if (s.Status == 1)
                             {
