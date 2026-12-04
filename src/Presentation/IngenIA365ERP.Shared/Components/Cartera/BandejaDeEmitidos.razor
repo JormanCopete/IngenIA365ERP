@@ -14,23 +14,29 @@
    motivo; filtrada por un tipo de hecho, envía sólo ese tipo —su PublicId del catálogo /api/lending/fact-types—, y sin el filtro, sin
    Lending.Parameters.View o si el catálogo falla, todos) crean un lote en segundo plano con la persona como actor; las dos órdenes llevan su Idempotency-Key. Origen filtra por la
    operación, la parte o el cierre que emitió (a donde lleva «Ver en Cartera» de un comprobante); Mensaje abre uno; Lote filtra por un
-   lote de Contabilidad. Molde: la bandeja de Inventario. (nuevo) *@
+   lote de Contabilidad. Molde: la bandeja de Inventario. (nuevo)
+   2026-12-04: la usa también «Lotes de Recaudo» con la bandeja de Recaudo (Ruta, PermisoDeReproceso, sin envío posterior ni enlace al lote) y abre en
+   los que fallaron (estado «Con falla»: rechazados y de validación fallida). *@
 <div class="page-header">
-    <h4>Mensajes emitidos</h4>
+    <h4>@Titulo</h4>
     <div class="toolbar">
-        <PermissionGate Required="Lending.Messages.Reprocess">
+        <PermissionGate Required="@PermisoDeReproceso">
             <SfButton CssClass="e-outline" Disabled="@(_elegidos.Count == 0)" OnClick="@AbrirReproceso">Reprocesar (@_elegidos.Count)</SfButton>
         </PermissionGate>
-        <PermissionGate Required="Lending.Messages.SendNotApplicable">
-            <SfButton CssClass="e-outline" OnClick="@AbrirEnvioPosterior">Enviar lo que no aplicaba…</SfButton>
-        </PermissionGate>
+        @if (ConEnvioPosterior)
+        {
+            <PermissionGate Required="Lending.Messages.SendNotApplicable">
+                <SfButton CssClass="e-outline" OnClick="@AbrirEnvioPosterior">Enviar lo que no aplicaba…</SfButton>
+            </PermissionGate>
+        }
     </div>
 </div>
 
 <div class="toolbar">
     <label class="campo">Estado
-        <select class="e-input" value="@(_f.Estado?.ToString() ?? "")" @onchange="@(e => _f.Estado = int.TryParse(e.Value?.ToString(), out var n) ? n : null)">
+        <select class="e-input" value="@(_f.Estado?.ToString() ?? (_f.SoloConFalla ? ConFalla : ""))" @onchange="@(e => ElegirEstado(e.Value?.ToString()))">
             <option value="">Todos</option>
+            <option value="@ConFalla">Con falla (rechazados o validación fallida)</option>
             @foreach (var (k, v) in TextosDeInventario.EstadosDeEntrega) { <option value="@k">@v</option> }
         </select>
     </label>
@@ -58,7 +64,7 @@
 }
 @if (_lote is { } lote)
 {
-    <p class="texto-tenue">Sólo los mensajes de un lote. <a href="@($"/contabilidad/cartera/lotes/{lote}")">Ver el lote</a> · <a href="" @onclick="@QuitarLoteAsync" @onclick:preventDefault="true">Ver todos</a></p>
+    <p class="texto-tenue">Sólo los mensajes de un lote. @if (RutaDelLote(lote) is { } rutaDelLote) { <a href="@rutaDelLote">Ver el lote</a><text> · </text> }<a href="" @onclick="@QuitarLoteAsync" @onclick:preventDefault="true">Ver todos</a></p>
 }
 
 <IndicadorDeCarga Cargando="@_carga.Activa">
@@ -106,7 +112,12 @@
                                 else
                                 {
                                     @TextosDeInventario.EstadoDeEntrega(mensaje.DeliveryStatus)
-                                    @if (mensaje.Batch is { } lote) { <br /><a class="texto-tenue" href="@($"/contabilidad/cartera/lotes/{lote.BatchPublicId}")">lote @lote.Number</a> }
+                                    @if (mensaje.Batch is { } lote)
+                                    {
+                                        <br />
+                                        @if (RutaDelLote(lote.BatchPublicId) is { } rutaDelLote) { <a class="texto-tenue" href="@rutaDelLote">lote @lote.Number</a> }
+                                        else { <span class="texto-tenue">lote @lote.Number</span> }
+                                    }
                                     @foreach (var bloqueo in mensaje.BlockedBy)
                                     {
                                         <br /><span class="texto-tenue">espera al mensaje <a href="" @onclick="@(() => VerAsync(bloqueo.MessagePublicId))" @onclick:preventDefault="true">@TextosDeContabilidadDeCartera.TipoDeHecho(bloqueo.Type)</a> (@TextosDeInventario.EstadoDeEntrega(bloqueo.DeliveryStatus).ToLowerInvariant())</span>
@@ -288,6 +299,7 @@
         public DateOnly? Desde { get; set; }
         public DateOnly? Hasta { get; set; }
         public int? ValidacionPrevia { get; set; }
+        public bool SoloConFalla { get; set; }
     }
 
     /// <summary>La operación, la parte o el cierre que emitió (el <c>origin.publicId</c>).</summary>
@@ -298,6 +310,29 @@
 
     /// <summary>Un lote de Contabilidad cuyos mensajes se listan.</summary>
     [Parameter] public Guid? Lote { get; set; }
+
+    /// <summary>2026-12-04: el título de la sección.</summary>
+    [Parameter] public string Titulo { get; set; } = "Mensajes emitidos";
+
+    /// <summary>2026-12-04: la ruta de la bandeja del módulo (<see cref="ConciliacionContableClient.RutaDeMensajesDeRecaudo"/>); nula, la de Cartera.</summary>
+    [Parameter] public string? Ruta { get; set; }
+
+    /// <summary>2026-12-04: el permiso que deja reprocesar en esa bandeja.</summary>
+    [Parameter] public string PermisoDeReproceso { get; set; } = "Lending.Messages.Reprocess";
+
+    /// <summary>2026-12-04: si se ofrece el envío posterior de «no aplica» (sólo Cartera tiene modo de paso por tipo de hecho).</summary>
+    [Parameter] public bool ConEnvioPosterior { get; set; } = true;
+
+    /// <summary>2026-12-04: la pantalla de un lote del módulo; sin ella, el lote se nombra sin enlace.</summary>
+    [Parameter] public Func<Guid, string?> RutaDelLote { get; set; } = lote => $"/contabilidad/cartera/lotes/{lote}";
+
+    /// <summary>2026-12-04: abrir con el destino y sólo los que fallaron (rechazados o de validación fallida).</summary>
+    [Parameter] public string? DestinoInicial { get; set; }
+
+    [Parameter] public bool SoloConFallaAlInicio { get; set; }
+
+    private const string ConFalla = "falla";
+    private bool _filtrosIniciales;
 
     private readonly EstadoDeCarga _carga = new(), _cargaDetalle = new(), _orden = new(), _previa = new();
     private readonly Filtros _f = new();
@@ -321,6 +356,12 @@
     protected override async Task OnParametersSetAsync()
     {
         // Sólo cuando cambian los filtros que llegan por la dirección: el padre se vuelve a pintar por otras razones.
+        if (!_filtrosIniciales)
+        {
+            _filtrosIniciales = true;
+            _f.Destino ??= DestinoInicial;
+            _f.SoloConFalla = SoloConFallaAlInicio;
+        }
         if (_cargada is null || _cargada != (Origen, Lote))
         {
             _cargada = (Origen, Lote);
@@ -339,7 +380,7 @@
     {
         using var carga = _carga.Iniciar();
         var r = await Conciliacion.EmitidosAsync(new FiltroDeMensajesEmitidos(_f.Estado, Vacio(_f.Destino), Vacio(_f.Tipo), _origen, Vacio(_f.Numero),
-            _lote, _f.Desde, _f.Hasta, false, _f.ValidacionPrevia, pagina, TamanoDePagina));
+            _lote, _f.Desde, _f.Hasta, false, _f.ValidacionPrevia, pagina, TamanoDePagina, _f.SoloConFalla), ruta: Ruta);
         if (!r.IsSuccess || r.Value is null)
         {
             _bandeja = null;
@@ -356,7 +397,14 @@
     private Task FiltrarPorEstadoAsync(int estado)
     {
         _f.Estado = estado;
+        _f.SoloConFalla = false;
         return CargarAsync(1);
+    }
+
+    private void ElegirEstado(string? valor)
+    {
+        _f.SoloConFalla = valor == ConFalla;
+        _f.Estado = int.TryParse(valor, out var n) ? n : null;
     }
 
     private Task FiltrarPorOrigenAsync(Guid origen)
@@ -387,7 +435,7 @@
     {
         _mostrarDetalle = true;
         using var carga = _cargaDetalle.Iniciar();
-        var r = await Conciliacion.EmitidoAsync(mensaje);
+        var r = await Conciliacion.EmitidoAsync(mensaje, ruta: Ruta);
         _detalle = r.IsSuccess ? r.Value : null;
         if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer el mensaje.");
     }
@@ -403,7 +451,7 @@
     {
         if (_elegidos.Count == 0 || string.IsNullOrWhiteSpace(_motivo)) return;
         using var orden = _orden.Iniciar();
-        var r = await Conciliacion.ReprocesarAsync([.. _elegidos], _motivo.Trim(), _clave);
+        var r = await Conciliacion.ReprocesarAsync([.. _elegidos], _motivo.Trim(), _clave, ruta: Ruta);
         if (!r.IsSuccess || r.Value is null)
         {
             await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reprocesar.");

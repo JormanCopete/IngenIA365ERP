@@ -121,6 +121,13 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
         var resultado = ArqueoDeCaja.Arquear(esperado, conteos, estricto ? sellados.ShortageTreatment : faltanteSencillo,
             motivoSoloFueraDeTolerancia: !estricto);
         if (resultado.SinMotivo.Count > 0) return Falla(ErroresDeRecaudo.SinMotivo(resultado.SinMotivo));
+        // 2026-12-04: la diferencia que queda resuelta al registrar (dentro de la tolerancia, o con el arqueo sencillo) se contabiliza ya; la de un medio
+        // bancario necesita su cuenta propia, y sin ella se rechaza antes de escribir, no después en Contabilidad.
+        foreach (var l in resultado.Lineas.Where(l => l.Difference != 0m && (l.WithinTolerance || !estricto)))
+        {
+            var cuenta = await ComprobarCuentaDelMedioAsync(sesion, l.PaymentMeansId, ct);
+            if (cuenta.IsFailure) return Falla(cuenta.Error);
+        }
         return Result.Success(new Evaluado(resultado, detalle, estricto));
 
         static Result<Evaluado> Falla(Error e) => Result.Failure<Evaluado>(e);
@@ -163,6 +170,16 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
                 db.CashCountReferences.Add(new CashCountReference { CashCountLineId = linea.Id, Reference = r.Reference.Trim(), Amount = r.Amount, Confirmed = r.Confirmed });
         }
         return Result.Success(new ArqueoRegistrado(arqueo, lineas, resultado, estricto));
+    }
+
+    /// <summary>
+    /// 2026-12-04: que la diferencia de un medio bancario (transferencia o consignación) tenga a qué cuenta bancaria propia ir antes de aprobarla; sin ella
+    /// Contabilidad rechazaría el hecho (<c>Accounting.OwnBankAccount.NotLinked</c>). Los demás medios pasan.
+    /// </summary>
+    public async Task<Result> ComprobarCuentaDelMedioAsync(CashSession sesion, int paymentMeansId, CancellationToken ct)
+    {
+        var cuenta = await emision.CuentaPropiaDelMedioEnLaSesionAsync(sesion, paymentMeansId, ct);
+        return cuenta.IsFailure ? Result.Failure(cuenta.Error) : Result.Success();
     }
 
     /// <summary>
