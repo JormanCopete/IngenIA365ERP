@@ -149,7 +149,7 @@ public sealed class MoveSurplusToIncomeCommandHandler(
         var (linea, sesion, oficina) = v;
         if (sobrante.Status != CashSurplusState.Liability) return Result.Failure<CashSurplusDto>(ErroresDeRecaudo.SobranteNoEsPasivo());
         if (sobrante.ToIncomeFrom is not { } desde || desde > hoy) return Result.Failure<CashSurplusDto>(ErroresDeRecaudo.SobranteNoVencido(sobrante.ToIncomeFrom));
-        if (await segregacion.MismaPersonaAsync(aprobador, sesion.CashierUserId, ct)) return Result.Failure<CashSurplusDto>(ErroresDeRecaudo.AutoaprobacionDeArqueo());
+        if (await segregacion.ImpideAsync(aprobador, sesion.CashierUserId, ct)) return Result.Failure<CashSurplusDto>(ErroresDeRecaudo.AutoaprobacionDeArqueo());
 
         await cerrojo.TomarSetupAsync(ct: ct);
         sobrante.Status = CashSurplusState.MovedToIncome;

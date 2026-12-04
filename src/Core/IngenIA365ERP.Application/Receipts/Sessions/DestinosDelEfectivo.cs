@@ -148,7 +148,7 @@ public static class DestinosDelEfectivo
         if (id is not { } custodio || vigentes.All(c => c.UserId != custodio))
             return Result.Failure<int?>(ErroresDeRecaudo.MovimientoInvalido("La persona indicada no es custodio vigente de la caja fuerte."));
         if (custodio == registra) return Result.Success<int?>(null);
-        if (await segregacion.MismaPersonaAsync(registra, custodio, ct))
+        if (await segregacion.ImpideAsync(registra, custodio, ct))
             return Result.Failure<int?>(ErroresDeRecaudo.MovimientoInvalido("El custodio que recibe tiene que ser otra persona."));
         return Result.Success<int?>(custodio);
     }

@@ -73,7 +73,7 @@ public static class EntregasDelPuntoDeVenta
     {
         var retiro = (await PendientesAsync(db, sender, parametros, sesion, retiroPublicId, ct)).FirstOrDefault();
         if (retiro is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La entrega a esta caja"));
-        if (await segregacion.MismaPersonaAsync(usuario, retiro.CashierUserId, ct))
+        if (await segregacion.ImpideAsync(usuario, retiro.CashierUserId, ct))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La entrega la confirma quien la recibe, no quien la entregó."));
         if (ValoresSelladosDeLaSesion.De(sesion).CashMeansId is not { } efectivo)
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe no tiene efectivo sellado."));

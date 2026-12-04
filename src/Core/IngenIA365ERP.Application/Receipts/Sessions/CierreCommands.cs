@@ -206,7 +206,8 @@ public sealed class ApproveCountDifferenceCommandHandler(
         if (sesion.ClosedByUserId is { } cerro) participantes.Add(cerro);
         // 2026-11-16 (pedido del dueño): con Caja.CajeroApruebaSuDiferencia, en la cooperativa donde una sola persona atiende la caja, quien contó o cerró
         // aprueba su propia diferencia con motivo; el tope del permiso sigue rigiendo y la aprobación queda con su nombre en la línea y en el hecho.
-        if (await segregacion.AlgunaEsLaMismaAsync(aprobador, participantes, ct)
+        // 2026-12-03 (feature 031): con Caja.UnaPersonaHaceTodo también (EvaluarAsync ya no lo impide).
+        if ((await segregacion.EvaluarAsync(aprobador, participantes, ct)).Impide
             && !await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaCajeroApruebaSuDiferencia, hoy, ct))
             return Result.Failure<CashCountDto>(ErroresDeRecaudo.AutoaprobacionDeArqueo());
         var monto = Math.Abs(linea.Difference);

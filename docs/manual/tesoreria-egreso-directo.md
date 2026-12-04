@@ -66,6 +66,11 @@ Para pagar algo que no llega de otro módulo (honorarios, servicios, gastos):
 
 Con archivo, el egreso sigue en Lotes de pago (generar, cargar en el banco, marcar enviado); con cheque, en Cheques girados.
 
+**Con una orden ya creada** (feature 031, «Pagar ahora»): Recaudo para terceros, al liquidar, y Saldos a favor, al devolver por orden de pago, enlazan a
+`/tesoreria/egresos?orden={id}`. La pantalla muestra esa orden, no la causa de nuevo (ya la causó el módulo que la creó), la revalida si no está lista y
+«Armar el lote de pago» abre «Pagar seleccionadas», como en la bandeja; de ahí sigue con aprobación, envío y pago como siempre. El enlace sólo aparece con
+`Treasury.Payables.Pay`.
+
 Permisos para registrar: digitar y contabilizar comprobantes (`Accounting.Vouchers.Create`, `Accounting.Vouchers.Post`), pagar cuentas
 por pagar (`Treasury.Payables.Pay`) y preparar lotes (`Treasury.Batches.Prepare`); con cheque, además, resolver el destino de las
 órdenes. Aprobar lotes y marcar enviado son opcionales: sin ellos el lote queda por aprobar. La pantalla dice al abrir qué permiso
