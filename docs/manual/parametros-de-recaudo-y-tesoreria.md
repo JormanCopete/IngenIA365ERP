@@ -26,6 +26,9 @@ el de ver, y el administrador trae los dos.
   - `Caja.CierreCiego` (`No` de fábrica, 2026-12-02; tres valores desde el 2026-12-03): con el arqueo sencillo, el cajero cuenta sin ver lo
     esperado y lo ve al registrar el conteo. Con `SoloEfectivo` sólo el efectivo se cuenta a ciegas y los demás medios vienen llenos con lo esperado;
     con `TodosLosMedios`, ninguno lo muestra (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#cierre-ciego-con-el-arqueo-sencillo-2026-12-02)).
+  - `Caja.UnaPersonaHaceTodo` (apagado de fábrica, feature 031): quien registra una operación de la caja también la aprueba o la confirma (ver
+    [recaudo-una-persona-y-saldos-a-favor.md](recaudo-una-persona-y-saldos-a-favor.md)).
+  - `Caja.MedioDeSaldoAFavor` (vacío de fábrica, feature 031): el código del medio con que la caja usa los saldos a favor de la persona (misma receta).
   - `Recaudo.HoraDeCorte` tiene que caer antes del ciclo diario de Cartera.
   - `Caja.ConMoraPermiteAnticipar` (apagado de fábrica, 2026-11-26) sólo cuenta con `Caja.ConMoraSoloExigible` encendido. Deja que un mismo recibo
     pague lo vencido y además anticipe o abone, siempre que lo vencido vaya primero (ver

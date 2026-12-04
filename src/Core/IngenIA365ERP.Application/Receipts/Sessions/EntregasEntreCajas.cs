@@ -58,7 +58,8 @@ public sealed record ReceiveCashDeliveryCommand(
     Guid SessionPublicId,
     Guid DeliveryPublicId,
     IReadOnlyList<DenominacionContadaDto> Denominations,
-    string? Reason = null) : IRequest<Result<CashMovementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
+    string? Reason = null,
+    decimal? Total = null) : IRequest<Result<CashMovementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
 {
     public Guid OperationKey { get; init; }
 }
@@ -69,7 +70,9 @@ public sealed class ReceiveCashDeliveryCommandValidator : AbstractValidator<Rece
     {
         RuleFor(x => x.SessionPublicId).NotEmpty();
         RuleFor(x => x.DeliveryPublicId).NotEmpty();
-        RuleFor(x => x.Denominations).NotEmpty().WithMessage("Cuente lo que recibe por denominaciones.");
+        // 2026-12-03 (pedido del dueño): o billete por billete o un solo valor (Total), según Caja.FormaDeConteoDelEfectivo.
+        RuleFor(x => x.Denominations).Must((x, d) => d.Count > 0 || x.Total is > 0m).WithMessage("Cuente lo que recibe.");
+        RuleFor(x => x.Total).GreaterThan(0m).When(x => x.Total is not null).WithMessage("El valor tiene que ser mayor que cero.");
         RuleFor(x => x.Reason).MaximumLength(500);
     }
 }
@@ -100,7 +103,7 @@ public sealed class ReceiveCashDeliveryCommandHandler(
         {
             if (operable.IsFailure) return Result.Failure<CashMovementDto>(operable.Error);
             return await EntregasDelPuntoDeVenta.RecibirAsync(db, sender, parametros, cerrojo, numerador, segregacion, emision, reloj, sesion,
-                request.DeliveryPublicId, request.Denominations, request.Reason, usuario, ct);
+                request.DeliveryPublicId, request.Denominations, request.Reason, usuario, ct, request.Total);
         }
         var origen = await db.ReceiptsCashSessions.FirstAsync(s => s.Id == entrega.CashSessionId, ct);
         // 2026-12-03: la entrega con que otra caja cerró no se devuelve, así que también la recibe la caja principal que quedó olvidada (si no, no cerraría).
@@ -108,12 +111,18 @@ public sealed class ReceiveCashDeliveryCommandHandler(
         if (operable.IsFailure && !(deCierre && sesion.Status == CashSessionState.ForgottenOpen))
             return Result.Failure<CashMovementDto>(operable.Error);
         // Quien entregó no confirma su propia entrega.
-        if (await segregacion.MismaPersonaAsync(usuario, origen.CashierUserId, ct))
+        if (await segregacion.ImpideAsync(usuario, origen.CashierUserId, ct))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La entrega la confirma quien la recibe, no quien la entregó."));
 
         var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, request.Denominations, ct);
         if (denominaciones.IsFailure) return Result.Failure<CashMovementDto>(denominaciones.Error);
         var valor = denominaciones.Value.Sum(d => d.Valor);
+        if (denominaciones.Value.Count == 0 && request.Total is > 0m)
+        {
+            if (await FormaDeConteoDelEfectivo.ExigeDenominacionesAsync(parametros, reloj.HoyLocal, ct))
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.ConteoPorDenominaciones());
+            valor = request.Total.Value;
+        }
         if (valor <= 0m)
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Cuente lo que recibe. Si no la recibe, devuélvala."));
         if (valor != entrega.Amount && string.IsNullOrWhiteSpace(request.Reason))

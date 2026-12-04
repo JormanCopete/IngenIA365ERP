@@ -1,0 +1,40 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@using IngenIA365ERP.Shared.Services.Security
+@inject InformesDeRecaudoYTesoreriaClient Informes
+@inject PermisosDelUsuario Permisos
+
+@* Feature 031 (FR-004): lo pendiente de Recaudo a la vista en «Mi caja» y «Cajas del día» —saldos a favor antiguos, recaudo pendiente de aplicar,
+   reversos de los módulos, recaudo para terceros, anulaciones por aprobar…— con el enlace a la pantalla donde se atiende. Sale de las cifras del tablero
+   (sin datos personales) y sólo para quien puede verlo (Receipts.Reports.View); sin pendientes no muestra nada. *@
+@if (_pendientes.Count > 0 || _carga.Activa)
+{
+    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Buscando pendientes…">
+        <div class="aviso aviso-info">
+            <strong>Pendientes:</strong>
+            @foreach (var p in _pendientes)
+            {
+                <span> · <a href="@p.Link">@p.Label (@p.Count.ToString("N0"))</a></span>
+            }
+        </div>
+    </IndicadorDeCarga>
+}
+
+@code {
+    /// <summary>Las cifras que se muestran (las demás del tablero sólo informan o no son de la caja).</summary>
+    private static readonly HashSet<string> Claves =
+    [
+        "oldPayerCreditBalances", "pendingApplications", "moduleReversals", "thirdPartyCollections", "voidingsToApprove", "unidentifiedItems", "reportedDeposits",
+    ];
+
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlyList<CifraDelTableroDto> _pendientes = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Permisos.TieneAsync("Receipts.Reports.View")) return;
+        using var carga = _carga.Iniciar();
+        var r = await Informes.TableroDeCajaAsync(DateOnly.FromDateTime(DateTime.Today));
+        if (!r.IsSuccess || r.Value is null) return;
+        _pendientes = r.Value.Figures.Where(f => f.Link is not null && f.Count > 0 && Claves.Contains(f.Key)).ToList();
+    }
+}

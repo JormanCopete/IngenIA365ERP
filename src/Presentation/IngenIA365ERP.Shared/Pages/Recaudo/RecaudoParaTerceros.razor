@@ -3,7 +3,9 @@
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Recaudo
 @using IngenIA365ERP.Shared.Services.Tesoreria
+@using IngenIA365ERP.Shared.Services.Core
 @inject AnulacionesClient Recaudo
+@inject CuentasBancariasDePersonaClient CuentasBancarias
 @inject CuentasPorPagarClient CuentasPorPagar
 @inject INotificationService Notification
 
@@ -26,6 +28,21 @@
     <p class="texto-apoyo">Lo recibido en recibos vigentes con los conceptos de recaudo para terceros. «Por liquidar» es lo pendiente de la cuenta por pagar al tercero en
         Contabilidad menos lo que ya está en órdenes de Tesorería.</p>
 
+    @if (_liquidada is { } o)
+    {
+        @* Feature 031 (FR-005, FR-009): tras liquidar, a dónde sigue la orden: la Bandeja de pagos o, con permiso de pagar, el egreso directo con la orden. *@
+        <div class="aviso aviso-ok">
+            Orden de pago <strong>@o.Numero</strong> creada en Tesorería por @o.Valor.ToString("N0") para @o.Tercero.
+            @if (o.SinCuenta) { <span> Quedará pendiente hasta que el tercero tenga una cuenta destino aprobada.</span> }
+            <a href="/tesoreria/bandeja">Ver en la Bandeja de pagos</a>
+            @if (o.OrdenId is { } id)
+            {
+                <PermissionGate Required="Treasury.Payables.Pay">
+                    · <a href="@($"/tesoreria/egresos?orden={id}")">Pagar ahora</a>
+                </PermissionGate>
+            }
+        </div>
+    }
     @if (_sinTesoreria)
     {
         <p class="aviso aviso-alerta">No se pudo consultar Tesorería (hace falta el permiso de cuentas por pagar): se ve lo recaudado, sin lo pendiente ni lo liquidado.</p>
@@ -43,7 +60,13 @@
                             var cuenta = Cuenta(x);
                             var porLiquidar = cuenta is null ? 0m : Math.Max(0m, cuenta.Pending - cuenta.InOrders);
                             <tr>
-                                <td>@x.ThirdPartyName<br /><small>@x.ThirdPartyTaxId</small></td><td>@x.ConceptCode · @x.ConceptName</td><td>@x.CrossDocument</td>
+                                <td>@x.ThirdPartyName<br /><small>@x.ThirdPartyTaxId</small>
+                                    @if (_sinCuentaDestino.Contains(x.ThirdPartyPublicId))
+                                    {
+                                        <br /><a class="texto-alerta" href="@($"/maestros/personas/{x.ThirdPartyPublicId}/cuentas-bancarias")"
+                                                 title="Sin una cuenta destino activa, la orden queda pendiente en Tesorería.">Sin cuenta destino aprobada: registrarla</a>
+                                    }
+                                </td><td>@x.ConceptCode · @x.ConceptName</td><td>@x.CrossDocument</td>
                                 <td class="numero">@x.Receipts</td><td class="numero">@x.Collected.ToString("N0")</td>
                                 <td class="numero">@(cuenta?.Pending.ToString("N0") ?? "—")</td><td class="numero">@(cuenta?.InOrders.ToString("N0") ?? "—")</td>
                                 <td class="numero"><strong>@porLiquidar.ToString("N0")</strong></td>
@@ -88,6 +111,12 @@
     private readonly Dictionary<(Guid, string), CuentaPorPagarDto> _cuentas = [];
     private bool _sinTesoreria;
 
+    /// <summary>Feature 031 (FR-005): los terceros sin una cuenta destino activa (la orden quedaría pendiente). Vacío si no se pudo consultar.</summary>
+    private readonly HashSet<Guid> _sinCuentaDestino = [];
+
+    private sealed record OrdenLiquidada(string Numero, Guid? OrdenId, decimal Valor, string Tercero, bool SinCuenta);
+    private OrdenLiquidada? _liquidada;
+
     protected override Task OnInitializedAsync() => CargarAsync();
 
     private async Task CargarAsync()
@@ -99,10 +128,24 @@
         _resultado = r.Value;
         _sinTesoreria = false;
         if (r.Value.Summary.Count == 0) return;
+        await CuentasDestinoAsync(r.Value.Summary.Select(s => s.ThirdPartyPublicId).Distinct().ToList());
         var cuentas = await CuentasPorPagar.CuentasAsync(null, null);
         if (!cuentas.IsSuccess || cuentas.Value is null) { _sinTesoreria = true; return; }
         foreach (var c in cuentas.Value.Where(c => c.Source == "AccountingPayable"))
             _cuentas[(c.PersonPublicId, c.Document.Trim().ToUpperInvariant())] = c;
+    }
+
+    /// <summary>Qué terceros no tienen una cuenta destino activa. Sin permiso para consultarlas no avisa (no se puede saber).</summary>
+    private async Task CuentasDestinoAsync(IReadOnlyList<Guid> terceros)
+    {
+        _sinCuentaDestino.Clear();
+        var hoy = DateOnly.FromDateTime(DateTime.Today);
+        foreach (var t in terceros)
+        {
+            var r = await CuentasBancarias.ListarAsync(t);
+            if (!r.IsSuccess || r.Value is null) return;
+            if (!r.Value.Any(c => c.Status == 2 && (c.PayableFrom is null || c.PayableFrom <= hoy))) _sinCuentaDestino.Add(t);
+        }
     }
 
     private CuentaPorPagarDto? Cuenta(RecaudoParaTercerosDto x) =>
@@ -116,6 +159,8 @@
             $"Recaudo para terceros {x.ConceptCode} {x.CrossDocument}"), new ClaveDeOperacion());
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo crear la orden de pago."); return; }
         await Notification.SuccessAsync($"Orden de pago {r.Value.OrderNumber} creada en Tesorería por {valor:N0} para {x.ThirdPartyName}.");
+        _liquidada = new OrdenLiquidada(r.Value.OrderNumber ?? string.Empty, r.Value.PaymentOrderPublicId, valor, x.ThirdPartyName,
+            _sinCuentaDestino.Contains(x.ThirdPartyPublicId));
         await CargarAsync();
     }
 

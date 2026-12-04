@@ -83,6 +83,12 @@ public enum PaymentOrderState
 
     /// <summary>2026-11-15: la paga una orden agrupadora (<c>ConsolidatedIntoOrderId</c>) junto con otras del mismo beneficiario.</summary>
     Grouped = 12,
+
+    /// <summary>
+    /// Feature 034, D-04 (2026-12-04): su pago confirmado se reversó por error (resultado <see cref="DisbursementOutcome.Reversed"/>). Es final: lo que se
+    /// debía vuelve a «Por pagar» (la cuenta por pagar contable) o se registra en una orden nueva (la orden manual).
+    /// </summary>
+    Reversed = 13,
 }
 
 /// <summary>Cómo sale un lote: archivo al banco, digitado en el portal del banco o cheques (data-model §10.3, §20).</summary>
@@ -149,6 +155,12 @@ public enum DisbursementOutcome
     Rejected = 2,
     CheckNotCashed = 3,
     Voided = 4,
+
+    /// <summary>
+    /// Feature 034, D-04 (2026-12-04): una persona con <c>Treasury.Payments.Reverse</c> reversó, con motivo, un pago confirmado por error. No es una
+    /// respuesta del banco ni viaja a ningún origen: sólo lo admiten las órdenes propias de Tesorería (cuenta por pagar contable y orden manual). (nuevo)
+    /// </summary>
+    Reversed = 5,
 }
 
 /// <summary>El estado del archivo de desembolsos que Cartera informó a Tesorería (feature 015, T0267; data-model §10.8). (nuevo)</summary>

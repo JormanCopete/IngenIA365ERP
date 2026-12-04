@@ -69,17 +69,29 @@ public static class EntregasDelPuntoDeVenta
     /// <summary>La recepción, contada, de un retiro del punto de venta en la sesión de la caja principal.</summary>
     internal static async Task<Result<CashMovementDto>> RecibirAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros,
         ICerrojoDeRecaudo cerrojo, NumeradorDeRecaudo numerador, SegregacionDeRecaudo segregacion, EmisionDeRecaudo emision, IDateTimeService reloj,
-        CashSession sesion, Guid retiroPublicId, IReadOnlyList<DenominacionContadaDto> contadas, string? motivo, int usuario, CancellationToken ct)
+        CashSession sesion, Guid retiroPublicId, IReadOnlyList<DenominacionContadaDto> contadas, string? motivo, int usuario, CancellationToken ct,
+        decimal? total = null)
     {
         var retiro = (await PendientesAsync(db, sender, parametros, sesion, retiroPublicId, ct)).FirstOrDefault();
         if (retiro is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La entrega a esta caja"));
-        if (await segregacion.MismaPersonaAsync(usuario, retiro.CashierUserId, ct))
+        if (await segregacion.ImpideAsync(usuario, retiro.CashierUserId, ct))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La entrega la confirma quien la recibe, no quien la entregó."));
         if (ValoresSelladosDeLaSesion.De(sesion).CashMeansId is not { } efectivo)
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe no tiene efectivo sellado."));
         var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, contadas, ct);
         if (denominaciones.IsFailure) return Result.Failure<CashMovementDto>(denominaciones.Error);
         var valor = denominaciones.Value.Sum(d => d.Valor);
+        // 2026-12-03: también con un solo valor, salvo que la cooperativa exija contar por denominaciones.
+        if (denominaciones.Value.Count == 0 && total is > 0m)
+        {
+            // Lo que va para la caja fuerte pasa a ella con los mismos billetes: la caja fuerte lleva su saldo por denominación.
+            if (retiro.ToVault)
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
+                    "Esta entrega va para la caja fuerte, que lleva su saldo por billetes: cuéntela billete por billete."));
+            if (await FormaDeConteoDelEfectivo.ExigeDenominacionesAsync(parametros, reloj.HoyLocal, ct))
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.ConteoPorDenominaciones());
+            valor = total.Value;
+        }
         if (valor <= 0m) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Cuente lo que recibe."));
         if (valor != retiro.Amount && string.IsNullOrWhiteSpace(motivo))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(

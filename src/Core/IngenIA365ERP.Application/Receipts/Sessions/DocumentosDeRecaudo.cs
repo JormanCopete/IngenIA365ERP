@@ -33,6 +33,9 @@ public interface IDocumentosDeRecaudoEnPdf
 
     /// <summary>Feature 015, R1 (T0374): el egreso de caja firmado. (nuevo)</summary>
     byte[] Egreso(Disbursements.EgresoModel modelo);
+
+    /// <summary>2026-12-03: el comprobante de un movimiento de efectivo (entrega, recepción, caja fuerte). (nuevo)</summary>
+    byte[] Movimiento(MovimientoDeEfectivoModel modelo);
 }
 
 /// <summary>La empresa del encabezado. (nuevo)</summary>
@@ -45,11 +48,12 @@ public sealed record LineaDelDocumentoDto(string MeansCode, string MeansName, de
 /// <summary>El cierre de una sesión. (nuevo)</summary>
 public sealed record CierreDeSesionModel(EmpresaDelDocumentoDto Company, string Number, string VerificationCode, string CollectionPoint, string CashBox,
     string Cashier, DateOnly BusinessDate, DateTime OpenedAt, DateTime? ClosedAt, decimal OpeningBase, bool Blind, bool Deferred, string? Witness,
-    string State, IReadOnlyList<LineaDelDocumentoDto> Lines);
+    string State, IReadOnlyList<LineaDelDocumentoDto> Lines, IReadOnlyList<MovimientoDeEfectivoDto>? Movements = null);
 
 /// <summary>El cierre del día del punto. (nuevo)</summary>
 public sealed record CierreDelDiaModel(EmpresaDelDocumentoDto Company, string Number, string VerificationCode, string CollectionPoint, DateOnly BusinessDate,
-    int Sessions, int Receipts, int Voidings, string ClosedBy, bool ByDelegate, DateTime ClosedAt, IReadOnlyList<DayCloseLineDto> Lines);
+    int Sessions, int Receipts, int Voidings, string ClosedBy, bool ByDelegate, DateTime ClosedAt, IReadOnlyList<DayCloseLineDto> Lines,
+    IReadOnlyList<MovimientosDeLaCajaDto>? Movements = null);
 
 /// <summary>El acta de un arqueo sorpresivo. (nuevo)</summary>
 public sealed record ActaDeArqueoModel(EmpresaDelDocumentoDto Company, string Number, string VerificationCode, string Title, string CollectionPoint,
@@ -102,7 +106,9 @@ public sealed class GetSessionCloseReportQueryHandler(IApplicationDbContext db, 
         return Result.Success(new CierreDeSesionModel(await DocumentosDeCajaDeRecaudo.EmpresaAsync(db, ct), sesion.PublicId.ToString("N")[..12].ToUpperInvariant(),
             arqueo.VerificationCode, punto, caja, await SesionesDeCaja.NombreImpresoAsync(db, usuarios, sesion.CashierUserId, ct), dia, sesion.OpenedAt, sesion.ClosedAt,
             sesion.OpeningBase, arqueo.IsBlind, arqueo.Kind == CashCountKind.Deferred, testigo, sesion.Status.ToString(),
-            await DocumentosDeCajaDeRecaudo.LineasAsync(db, arqueo.Id, ct)));
+            await DocumentosDeCajaDeRecaudo.LineasAsync(db, arqueo.Id, ct),
+            // 2026-12-03 (pedido del dueño): informativos, los movimientos de efectivo de la sesión —entregas, recepciones, caja fuerte— con la otra caja.
+            await DestinosDelEfectivo.MovimientosAsync(db, sesion, ct)));
     }
 }
 
@@ -123,7 +129,9 @@ public sealed class GetDayCloseReportQueryHandler(IApplicationDbContext db, IAlc
         var dto = await CierresDelDia.DtoAsync(db, cierre, ct);
         return Result.Success(new CierreDelDiaModel(await DocumentosDeCajaDeRecaudo.EmpresaAsync(db, ct),
             $"{punto.Code}-{request.BusinessDate:yyyyMMdd}", cierre.VerificationCode, $"{punto.Code} · {punto.Name}", request.BusinessDate, cierre.SessionCount,
-            cierre.ReceiptCount, cierre.VoidingCount, await SesionesDeCaja.NombreImpresoAsync(db, usuarios, cierre.ClosedByUserId, ct), dto.ByDelegate, cierre.ClosedAt, dto.Lines));
+            cierre.ReceiptCount, cierre.VoidingCount, await SesionesDeCaja.NombreImpresoAsync(db, usuarios, cierre.ClosedByUserId, ct), dto.ByDelegate, cierre.ClosedAt, dto.Lines,
+            // 2026-12-03 (pedido del dueño): anexo informativo con los movimientos de efectivo de cada caja del día.
+            await DocumentoDeMovimientoDeEfectivo.DelDiaAsync(db, cierre.CollectionPointDayId, ct)));
     }
 }
 

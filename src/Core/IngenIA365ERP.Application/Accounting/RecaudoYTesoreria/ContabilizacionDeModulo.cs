@@ -77,7 +77,8 @@ public static class ConstructorDeComprobanteDeModulo
             foreach (var l in hecho.Lineas)
             {
                 if (l.Valor == 0m) continue;
-                var resuelta = CuentaDeLaDeuda(c, l, hecho.Fecha) ?? c.Matriz.Resolver(hecho.Tipo, l, hecho.Fecha);
+                // Feature 034, D-04: la línea del espejo de un pago se resuelve con las reglas del hecho que deshace.
+                var resuelta = CuentaDeLaDeuda(c, l, hecho.Fecha) ?? c.Matriz.Resolver(l.TipoDelOriginal ?? hecho.Tipo, l, hecho.Fecha);
                 if (resuelta.IsFailure)
                 {
                     fallos.Add(new FalloDeModulo(resuelta.Error, hecho.Tipo, l.Rol, l.Combinacion));
@@ -246,6 +247,8 @@ public sealed class ConsumoDeModulo(IApplicationDbContext db, IActorActual actor
             var saldos = await conCruce
                 .GroupBy(e => e.AccountId).Select(g => new { g.Key, Pendiente = g.Sum(e => e.Credit - e.Debit) }).ToListAsync(ct);
             var conSaldo = saldos.Where(x => x.Pendiente > 0m).ToList();
+            // Feature 034, D-04: el espejo de un pago devuelve la deuda que el pago canceló; ya no tiene saldo pendiente, pero vive en una sola cuenta.
+            if (conSaldo.Count == 0 && saldos.Count == 1) conSaldo = saldos;
             if (conSaldo.Count != 1) continue;
             var cuenta = await db.ChartOfAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.Id == conSaldo[0].Key, ct);
             if (cuenta is not null) resultado[(tercero, cruce)] = cuenta;

@@ -238,7 +238,7 @@
 
 <ProgramarPago @ref="_programar" Programadas="@AlProgramarAsync" />
 <PagarSeleccionadas @ref="_pagar" Armados="@AlArmarAsync" />
-<RecorridoDelPago @ref="_recorrido" />
+<RecorridoDelPago @ref="_recorrido" Cambio="@(_ => CargarAsync())" />
 </PermissionGate>
 
 @code {

@@ -21,6 +21,14 @@
                     </div>
                     <p><strong>@r.Beneficiary</strong> · @r.NetAmount.ToString("C0", Co) · estado: <strong>@r.Status</strong></p>
                     @if (r.NextStep is { } sigue) { <p class="aviso aviso-info que-sigue"><strong>Qué sigue:</strong> @sigue</p> }
+                    @if (r.Reversible)
+                    {
+                        @* D-04: sólo con el permiso; la vista previa del servidor dice si algo más lo impide (conciliado, misma persona…). *@
+                        <PermissionGate Required="Treasury.Payments.Reverse">
+                            <p class="texto-tenue">¿Se confirmó por error y el dinero no salió?
+                                <button type="button" class="e-btn e-small e-flat e-danger" @onclick="ReversarAsync">Reversar el pago…</button></p>
+                        </PermissionGate>
+                    }
                     <ol class="recorrido-del-pago">
                         @foreach (var h in r.Milestones)
                         {
@@ -41,11 +49,18 @@
     </DialogButtons>
 </SfDialog>
 
+<ReversoDelPago @ref="_reverso" Reversado="@AlReversarAsync" />
+
 @code {
     private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
     private readonly EstadoDeCarga _carga = new();
     private RecorridoDelPagoDto? _recorrido;
     private bool _visible;
+    private ReversoDelPago? _reverso;
+
+    /// <summary>D-04: avisa que una orden cambió (se reversó su pago), para que la pantalla que abrió el recorrido recargue.</summary>
+    [Parameter] public EventCallback<Guid> Cambio { get; set; }
+
     private string Titulo => _recorrido is null ? "Recorrido del pago" : $"Recorrido de la orden {_recorrido.OrderNumber}";
 
     public async Task AbrirAsync(Guid orden)
@@ -62,6 +77,19 @@
             return;
         }
         _recorrido = r.Value;
+    }
+
+    private async Task ReversarAsync()
+    {
+        if (_recorrido is not { } r) return;
+        _visible = false;
+        await _reverso!.AbrirAsync(r.OrderPublicId);
+    }
+
+    private async Task AlReversarAsync(Guid orden)
+    {
+        await Cambio.InvokeAsync(orden);
+        await AbrirAsync(orden);
     }
 
     private static string ClaseDeEtapa(string etapa, string actual)

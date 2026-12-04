@@ -9,6 +9,7 @@
 @using IngenIA365ERP.Shared.Components.Tesoreria
 @inject EgresoDirectoClient EgresoApi
 @inject ResultadosClient ResultadosApi
+@inject OrdenesClient OrdenesApi
 @inject CuentasBancariasClient Cuentas
 @inject HttpClient Http
 @inject INotificationService Notification
@@ -18,7 +19,9 @@
 @* Feature 030, fase 2, y 034 (D-01, D-03; pedido del dueño del 2026-12-03): un egreso en una sola pantalla. «Revisar» pregunta al servidor —sin grabar nada— qué
    falta, campo por campo y línea por línea (permisos, tipo de comprobante permitido por TES/Egreso.TiposDeComprobante, cuenta destino del beneficiario, reglas
    de cada cuenta contable); «Registrar» hace en el servidor, en una sola operación de todo o nada, la causación, la orden y el lote (y, con «una persona hace
-   todo», lo aprueba y por el portal lo deja enviado). Ya no quedan egresos a medias: o se registró todo o no se registró nada. *@
+   todo», lo aprueba y por el portal lo deja enviado). Ya no quedan egresos a medias: o se registró todo o no se registró nada.
+   Feature 031 (FR-009): con ?orden={id} paga una orden que ya existe (la de Recaudo para terceros o la devolución de un saldo a favor): no causa de nuevo; la
+   revalida y arma su lote con «Pagar seleccionadas», como la bandeja. *@
 <PermissionGate Required="Treasury.Payables.Pay" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -33,6 +36,31 @@
         banco. Llene los datos, pulse «Revisar» y, si no hay nada por corregir, «Registrar egreso».
     </p>
 
+    @if (OrdenQueSePaga is not null)
+    {
+        <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando la orden…">
+            <section class="info-card">
+                <h4>Pagar una orden que ya existe</h4>
+                @if (_ordenExistente is { } o)
+                {
+                    <p>
+                        Orden <strong>@o.Number</strong> a @o.BeneficiaryName por <strong>@o.NetAmount.ToString("N2", Co)</strong> (@o.Concept). Ya está causada por el
+                        módulo que la creó: aquí sólo se arma su lote de pago.
+                    </p>
+                }
+                @if (_avisoDeOrden is not null) { <p class="aviso aviso-alerta">@_avisoDeOrden</p> }
+                <div class="toolbar">
+                    @if (_ordenExistente is { Status: 3 } lista && string.IsNullOrEmpty(lista.BatchNumber))
+                    {
+                        <SfButton CssClass="e-primary" OnClick="@(() => _pagar!.AbrirAsync([lista]))">Armar el lote de pago</SfButton>
+                    }
+                    <a class="e-btn e-outline" href="/tesoreria/bandeja">Ir a la bandeja</a>
+                </div>
+            </section>
+        </IndicadorDeCarga>
+    }
+    else
+    {
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando la configuración…">
         @if (_config is { } cfg)
         {
@@ -321,14 +349,23 @@
             }
         }
     </IndicadorDeCarga>
+    }
 </div>
 <DialogoDeMotivo @ref="_dialogo" />
+<PagarSeleccionadas @ref="_pagar" Armados="@OrdenArmadaAsync" />
 <RecorridoDelPago @ref="_recorrido" />
 </PermissionGate>
 
 @code {
     private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
     private const string OtraCuenta = "__otra";
+
+    /// <summary>Feature 031: la orden que ya existe y se paga aquí (sin causar de nuevo).</summary>
+    [SupplyParameterFromQuery(Name = "orden")] public Guid? OrdenQueSePaga { get; set; }
+
+    private OrdenDePagoDto? _ordenExistente;
+    private string? _avisoDeOrden;
+    private PagarSeleccionadas? _pagar;
 
     private sealed class LineaDeGasto { public CuentaBuscadaDto? Cuenta { get; set; } public string Centro { get; set; } = ""; public decimal Valor { get; set; } }
 
@@ -392,6 +429,45 @@
         _cuentas = cuentas.Result.IsSuccess ? cuentas.Result.Value?.Where(x => (x.Purposes & (2 | 16)) != 0).ToList() ?? [] : [];
         _centros = centros.Result;
         ValoresIniciales();
+        if (OrdenQueSePaga is { } orden) await DesdeOrdenAsync(orden);
+    }
+
+    /// <summary>
+    /// Feature 031 (FR-009): la orden la causó el módulo que la creó (Recaudo para terceros, la devolución de un saldo a favor). Si no está lista se revalida;
+    /// lista y sin lote, «Armar el lote de pago» abre «Pagar seleccionadas» con ella.
+    /// </summary>
+    private async Task DesdeOrdenAsync(Guid orden)
+    {
+        var o = await OrdenesApi.OrdenAsync(orden);
+        if (!o.IsSuccess || o.Value is null) { _avisoDeOrden = o.ErrorMessage ?? "No se encontró la orden de pago."; return; }
+        if (!string.IsNullOrEmpty(o.Value.BatchNumber))
+        {
+            _ordenExistente = o.Value;
+            _avisoDeOrden = $"La orden {o.Value.Number} ya está en el lote {o.Value.BatchNumber}: siga en la bandeja o en Lotes de pago.";
+            return;
+        }
+        if (o.Value.Status != 3)
+        {
+            var revalidada = await OrdenesApi.RevalidarAsync(orden, new ClaveDeOperacion());
+            if (revalidada.IsSuccess && revalidada.Value is not null) o = revalidada;
+        }
+        _ordenExistente = o.Value;
+        if (o.Value!.Status != 3)
+        {
+            var motivos = o.Value.PendingReasons;
+            _avisoDeOrden = $"La orden {o.Value.Number} todavía no está lista para pagar." +
+                (motivos.Count > 0 ? " Motivo: " + string.Join("; ", motivos.Select(EtapasDeTesoreria.Motivo)) : "") +
+                " Complete lo que falta (por ejemplo, la cuenta bancaria del beneficiario) y vuelva a abrir esta pantalla.";
+        }
+    }
+
+    private async Task OrdenArmadaAsync()
+    {
+        if (OrdenQueSePaga is { } orden && await OrdenesApi.OrdenAsync(orden) is { IsSuccess: true, Value: { } o })
+        {
+            _ordenExistente = o;
+            _avisoDeOrden = string.IsNullOrEmpty(o.BatchNumber) ? null : $"La orden {o.Number} quedó en el lote {o.BatchNumber}: siga en la bandeja o en Lotes de pago.";
+        }
     }
 
     private void ValoresIniciales()

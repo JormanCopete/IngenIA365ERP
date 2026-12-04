@@ -102,7 +102,9 @@ public sealed partial class TreasuryReportQueryHandler
             r.TreasuryReference, r.CheckNumber, NombresDeTesoreria.FuenteDelResultado(r.Source), r.RecordedByName, r.RecordedAt.ToString("yyyy-MM-dd HH:mm"), r.Reason, r.Lote,
             r.Cuenta is int c ? Cuenta(cuentas, c) : null, r.PublicId,
         ], Seccion: NombresDeTesoreria.Resultado(r.Outcome), Resaltada: r.Outcome != DisbursementOutcome.Disbursed)).ToList();
-        var girado = resultados.Where(r => r.Outcome == DisbursementOutcome.Disbursed).Sum(r => r.Amount);
+        // Feature 034, D-04: lo reversado resta del total girado (su «girada» sigue en la lista, con el reverso al lado).
+        var girado = resultados.Where(r => r.Outcome == DisbursementOutcome.Disbursed).Sum(r => r.Amount)
+                     - resultados.Where(r => r.Outcome == DisbursementOutcome.Reversed).Sum(r => r.Amount);
         return new TablaExportable("Resultados del giro", Periodo(desde, hasta), columnas, filas,
             new FilaExportable(["Total girado", null, null, null, null, null, girado, null, null, null, null, null, null, null, null, null]), []);
     }

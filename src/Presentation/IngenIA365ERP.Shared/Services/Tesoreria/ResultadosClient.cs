@@ -24,6 +24,16 @@ public sealed record ResultadoDelGiroDto(Guid PublicId, Guid OrderPublicId, stri
 
 public sealed record RevisionDeLineaRequest(bool Accept, string Note);
 
+/// <summary>Feature 034, D-04: una línea del espejo contable del reverso (el rol en palabras, el lado y el valor). (nuevo)</summary>
+public sealed record LineaDelReversoDto(string Role, string RoleName, string Side, decimal Amount, string? CrossDocument, string OriginalFact);
+
+/// <summary>Feature 034, D-04: la vista previa del reverso de un pago confirmado: si se puede (y si no, por qué), sus efectos y el espejo contable. (nuevo)</summary>
+public sealed record ReversoDelPagoDto(Guid OrderPublicId, string OrderNumber, string Beneficiary, string Origin, string Form, decimal Amount, DateOnly? PaidOn,
+    string? TreasuryReference, string? VoucherNumber, bool CanReverse, string? ProblemCode, string? Problem, IReadOnlyList<string> GroupedOrders,
+    IReadOnlyList<string> Effects, IReadOnlyList<LineaDelReversoDto> Lines, bool PostsToAccounting, DateOnly Today);
+
+public sealed record ReversarPagoRequest(string Reason, DateOnly? ReversedOn);
+
 public sealed record RegistrarResultadoRequest(string Outcome, DateOnly OccurredOn, string? TreasuryReference, string? Reason, string? CheckNumber,
     Guid? SupportAttachmentPublicId);
 
@@ -91,6 +101,14 @@ public sealed class ResultadosClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<IReadOnlyList<ResultadoDelGiroDto>>> RegistrarEnBloqueAsync(RegistrarResultadosEnBloqueRequest r, ClaveDeOperacion clave,
         CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<IReadOnlyList<ResultadoDelGiroDto>>(http, auth, HttpMethod.Post, $"{Ordenes}/results/bulk", r, clave, ct);
+
+    /// <summary>Feature 034, D-04: la vista previa del reverso de un pago confirmado (<c>Treasury.Payments.Reverse</c>).</summary>
+    public Task<ResultadoDeInventario<ReversoDelPagoDto>> VistaDelReversoAsync(Guid orden, CancellationToken ct = default) =>
+        Get<ReversoDelPagoDto>($"{Ordenes}/{orden}/reversal", ct);
+
+    /// <summary>Feature 034, D-04: reversa un pago confirmado por error, con motivo y fecha.</summary>
+    public Task<ResultadoDeInventario<ResultadoDelGiroDto>> ReversarAsync(Guid orden, ReversarPagoRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<ResultadoDelGiroDto>(http, auth, HttpMethod.Post, $"{Ordenes}/{orden}/reversal", r, clave, ct);
 
     private Task<ResultadoDeInventario<T>> Get<T>(string url, CancellationToken ct) => EnvioDeVentas.EnviarAsync<T>(http, auth, HttpMethod.Get, url, null, null, ct);
 }

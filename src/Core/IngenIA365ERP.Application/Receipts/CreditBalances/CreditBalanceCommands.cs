@@ -282,6 +282,89 @@ public sealed class RefundLendingCreditBalanceByOrderCommandHandler(
 }
 
 /// <summary>
+/// <c>POST /api/receipts/lending-credit-balances/to-payer-balance</c> (<c>Receipts.CreditBalances.Resolve</c>; feature 031, FR-007): pasa el saldo a favor de un
+/// crédito (o parte) a un saldo a favor genérico de Recaudo del mismo titular, para usarlo en la caja con el medio «Saldo a favor». Cartera lo resuelve por el
+/// recaudador (<c>RefundThroughCollector</c>, como la devolución por orden) y Recaudo reconoce el saldo abierto en la misma transacción, con el hecho
+/// <c>SaldoAFavorDeCarteraDevuelto</c> (debita el puente de Cartera y acredita el «Puente de devolución», donde viven los saldos a favor) cuyo documento es el
+/// saldo. Sólo el deudor del crédito (Q1, decisión del dueño del 2026-12-03): el saldo de un crédito no paga productos de otra persona. (nuevo)
+/// </summary>
+public sealed record MoveLendingCreditBalanceToPayerCommand(Guid ObligationPublicId, decimal Amount, Guid PersonPublicId, Guid BranchPublicId)
+    : IRequest<Result<PayerCreditBalanceDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
+{
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class MoveLendingCreditBalanceToPayerCommandValidator : AbstractValidator<MoveLendingCreditBalanceToPayerCommand>
+{
+    public MoveLendingCreditBalanceToPayerCommandValidator()
+    {
+        RuleFor(x => x.ObligationPublicId).NotEmpty();
+        RuleFor(x => x.PersonPublicId).NotEmpty();
+        RuleFor(x => x.BranchPublicId).NotEmpty();
+        RuleFor(x => x.Amount).GreaterThan(0m);
+    }
+}
+
+public sealed class MoveLendingCreditBalanceToPayerCommandHandler(
+    IApplicationDbContext db,
+    IAlcanceDeRecaudo alcance,
+    IActorActual actorActual,
+    ICerrojoDeRecaudo cerrojo,
+    IContratoDeObligaciones obligaciones,
+    EmisionDeRecaudo emision,
+    AuditoriaDeRecaudo auditoria,
+    IDateTimeService reloj) : IRequestHandler<MoveLendingCreditBalanceToPayerCommand, Result<PayerCreditBalanceDto>>
+{
+    public const string CodigoNoEsDelTitular = "Receipts.LendingCreditBalance.NotDebtor";
+    public const string ClaseDelPase = "LendingCreditBalanceToPayer";
+
+    public async Task<Result<PayerCreditBalanceDto>> Handle(MoveLendingCreditBalanceToPayerCommand request, CancellationToken ct)
+    {
+        var actor = await actorActual.ObtenerAsync(ct);
+        if (actor.UserId is null) return Result.Failure<PayerCreditBalanceDto>(ErroresDeRecaudo.NoEncontrado("El usuario"));
+        var oficina = await db.Branches.AsNoTracking().Where(b => b.PublicId == request.BranchPublicId).Select(b => (int?)b.Id).FirstOrDefaultAsync(ct);
+        if (oficina is null || !(await alcance.ObtenerAsync(ct)).IncluyeOficina(oficina.Value))
+            return Result.Failure<PayerCreditBalanceDto>(ErroresDeRecaudo.NoEncontrado("La oficina"));
+        var persona = await db.People.AsNoTracking().Where(p => p.PublicId == request.PersonPublicId).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+        if (persona is null) return Result.Failure<PayerCreditBalanceDto>(ErroresDeRecaudo.NoEncontrado("La persona"));
+        var hoy = reloj.HoyLocal;
+        // Q1: sólo el deudor del crédito.
+        var listado = await obligaciones.ListarAsync(new SolicitudDeListado(ClavesDeRecaudo.Recaudador, request.PersonPublicId, hoy), ct);
+        var obligacion = listado.Value?.Obligations.FirstOrDefault(o => o.ObligationPublicId == request.ObligationPublicId);
+        if (obligacion is null || obligacion.Role != RolEnLaObligacion.Debtor)
+            return Result.Failure<PayerCreditBalanceDto>(new Error(CodigoNoEsDelTitular,
+                "El saldo a favor de un crédito sólo pasa a saldo a favor de su deudor (no del codeudor ni de otra persona)."));
+        if (request.Amount > obligacion.CreditBalance) return Result.Failure<PayerCreditBalanceDto>(ErroresDeRecaudo.SaldoInsuficiente(obligacion.CreditBalance));
+
+        await cerrojo.TomarSetupAsync(ct: ct);
+        await cerrojo.BloquearPagadoresAsync([persona.Value], ct);
+        var clave = request.OperationKey == Guid.Empty ? Guid.NewGuid() : request.OperationKey;
+        var codigo = RefundLendingCreditBalanceByOrderCommandHandler.ClavesDeOrden(clave);
+        var referencia = new ReferenciaDeRecibo(codigo, hoy, request.BranchPublicId, null, ClaseDelPase);
+        var r = await obligaciones.ResolverSaldoAFavorAsync(new SolicitudDeResolucion(ClavesDeRecaudo.Recaudador, ClavesDeRecaudo.Destino(codigo),
+            request.ObligationPublicId, ConceptoDeObligacion.CreditBalance, request.Amount, FormaDeResolucion.RefundThroughCollector, referencia), ct);
+        if (r.Result == ResultadoDelContrato.Rejected || r.Value is null)
+            return Result.Failure<PayerCreditBalanceDto>(ErroresDeRecaudo.DevolucionDeCarteraRechazada(r.Code, r.Message));
+
+        var ahora = reloj.UtcNow;
+        var saldo = SaldosAFavor.Reconocer(db, persona.Value, PayerCreditBalanceOrigin.LendingRefund, r.Value.OperationPublicId, r.Value.Number, oficina.Value,
+            request.Amount, hoy, actor.UserId, ahora);
+        await db.SaveChangesAsync(ct);
+        SaldosAFavor.Reconocido(db, saldo, actor.UserId, ahora);
+        await emision.SaldoAFavorDeCarteraDevueltoAsync(new SaldoAFavorDeCarteraDevueltoV1
+        {
+            ObligationPublicId = request.ObligationPublicId, ObligationNumber = obligacion.Number, LendingResolutionPublicId = r.Value.OperationPublicId,
+            LendingResolutionNumber = r.Value.Number, PaymentOrderPublicId = saldo.PublicId, PaymentOrderNumber = r.Value.Number,
+            BeneficiaryPersonPublicId = request.PersonPublicId, Amount = request.Amount, RefundedOn = hoy,
+        }, oficina.Value, ct);
+        await auditoria.AgregarAsync("Receipts.LendingCreditBalance.MovedToPayerBalance", "PayerCreditBalance", saldo.PublicId, null,
+            new { obligation = obligacion.Number, amount = request.Amount, lending = r.Value.Number, by = actor.Name }, ct);
+        await db.SaveChangesAsync(ct);
+        return Result.Success(await SaldosAFavor.DtoAsync(db, saldo, hoy, ct));
+    }
+}
+
+/// <summary>
 /// Lo que Recaudo hace con el resultado de una orden de pago que pidió (feature 015, US5, T0177; R-05; interfaces.md §2; implementa
 /// <see cref="IResultadoDeOrdenesDeRecaudo"/>, que Tesorería llama desde <c>RegistroDeResultadosDelGiro</c>): «girada» cierra el saldo a favor cuya devolución fue esa
 /// orden; «rechazada», «cheque no cobrado» o «anulada» lo reabre (movimiento <c>RefundRejected</c>); la devolución del saldo de Cartera rechazada deja un saldo a favor

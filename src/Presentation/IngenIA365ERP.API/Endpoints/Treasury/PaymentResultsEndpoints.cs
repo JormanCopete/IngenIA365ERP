@@ -14,6 +14,9 @@ namespace IngenIA365ERP.API.Endpoints.Treasury;
 public class PaymentResultsEndpoints : ICarterModule
 {
     public const string RegistrarResultados = "Treasury.Results.Register";
+
+    /// <summary>Feature 034, D-04: reversar un pago confirmado por error.</summary>
+    public const string ReversarPagos = "Treasury.Payments.Reverse";
     public const string VerOrdenes = PaymentsEndpoints.VerOrdenes;
     public const string AnularArchivo = PaymentsEndpoints.AnularArchivo;
     public const long MaxBytes = 10 * 1024 * 1024;
@@ -46,6 +49,13 @@ public class PaymentResultsEndpoints : ICarterModule
         ordenes.MapPost("/results/bulk", async (RegisterDisbursementResultsBulkCommand body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(body with { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Treasury_PaymentOrders_RegisterResultsBulk").RequireRateLimiting(LimiteDeCargas.Politica).ConClaveDeOperacion().RequirePermission(RegistrarResultados);
+
+        // Feature 034, D-04 (2026-12-04): la vista previa y el reverso controlado de un pago confirmado por error.
+        ordenes.MapGet("/{id:guid}/reversal", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetPaymentReversalQuery(id), ct))
+            .WithName("Treasury_PaymentOrders_ReversalPreview").RequirePermission(ReversarPagos);
+        ordenes.MapPost("/{id:guid}/reversal", async (Guid id, ReversoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new ReversePaymentCommand(id, body.Reason ?? string.Empty, body.ReversedOn) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Treasury_PaymentOrders_Reverse").ConClaveDeOperacion().RequirePermission(ReversarPagos);
     }
 
     private static async Task<object?> CargarAsync(Guid id, [FromForm] IFormFile archivo, [FromForm] Guid? format, ISender sender, HttpContext http, CancellationToken ct)
@@ -61,6 +71,8 @@ public class PaymentResultsEndpoints : ICarterModule
     }
 
     public sealed record RevisionRequest(bool Accept, string? Note);
+
+    public sealed record ReversoRequest(string? Reason, DateOnly? ReversedOn);
 
     public sealed record ResultadoRequest(string? Outcome, DateOnly OccurredOn, string? TreasuryReference, string? Reason, string? CheckNumber, Guid? SupportAttachmentPublicId);
 }

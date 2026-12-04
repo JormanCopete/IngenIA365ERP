@@ -2456,8 +2456,10 @@ public static class ManualCatalogo
                 P("Programado", "Las órdenes con fecha de pago. Las listas se eligen y «Pagar seleccionadas» arma un lote por cuenta y forma y lo envía a aprobación; las pendientes dicen qué les falta (por ejemplo, la cuenta destino del beneficiario) y se vuelven a validar. Abajo, el calendario: cuánto sale cada día."),
                 P("En proceso y pagado", "Los lotes por aprobar, con archivo o enviados, con el paso que sigue y la pantalla donde se hace; lo girado queda en «Pagado» y lo rechazado o anulado en «Devuelto o anulado»."),
                 P("Recorrido", "Cada pago muestra de dónde salió, quién hizo cada paso y qué sigue."),
+                P("Reversar un pago confirmado por error", "Si se confirmó como pagada una cuenta por pagar u orden manual que el banco no pagó, desde su recorrido «Reversar el pago» (permiso «Reversar un pago confirmado por error»; otra persona que la que confirmó): con motivo y fecha, deja la orden reversada, el comprobante anulado y en Contabilidad el espejo del pago. La cuenta por pagar vuelve a «Por pagar». Si el banco pagó y devolvió el dinero, es una nota bancaria."),
             ],
-            ["facturas", "proveedores", "cuentas por pagar", "cxp", "vencimiento", "orden de pago", "bandeja", "programar pago", "calendario de pagos", "recorrido"],
+            ["facturas", "proveedores", "cuentas por pagar", "cxp", "vencimiento", "orden de pago", "bandeja", "programar pago", "calendario de pagos", "recorrido",
+                "reversar pago", "reverso", "pago confirmado por error"],
             ["Tesorería activada."],
             ["egreso-directo", "cheques", "tesoreria-flujo-de-caja"], ["/tesoreria/cuentas-por-pagar"], TipoDeTema.Proceso));
 

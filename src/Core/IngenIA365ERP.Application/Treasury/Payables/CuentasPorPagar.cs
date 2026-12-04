@@ -70,7 +70,9 @@ public static class CuentasPorPagarDeTesoreria
         var (banco, numero, tipo, cuentaId) = await CuentaDestinoAsync(db, persona, ct);
         var orden = new PaymentOrder
         {
-            Origin = origen, OriginOrderPublicId = origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40), OriginMessagePublicId = mensaje,
+            // Feature 034, D-04: una cuenta por pagar contable admite varias órdenes (pagos parciales, o pagarla otra vez tras reversar su pago) y la UK
+            // (Origin, OriginOrderPublicId) no las dejaba convivir: cada orden lleva su propia identidad y el documento queda en SourceDocumentPublicId.
+            Origin = origen, OriginOrderPublicId = origen == PaymentOrderOrigin.AccountingPayable ? Guid.NewGuid() : origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40), OriginMessagePublicId = mensaje,
             OriginMessageVersion = mensaje is null ? null : (short)1, OrderKind = clase, Form = PaymentForm.Transfer, BeneficiaryPersonId = persona,
             BeneficiaryName = Recortar(Receipts.CashDesk.OperacionesDeCaja.Nombre(p), 200), BeneficiaryTaxIdType = p.IdType, BeneficiaryTaxId = Recortar(p.TaxId ?? string.Empty, 20),
             DestinationBankCode = banco, DestinationAccountNumber = numero, DestinationAccountType = tipo, PersonBankAccountId = cuentaId, GrossAmount = bruto, NetAmount = neto,

@@ -188,7 +188,8 @@ public sealed class ApproveAgreementReconciliationCommandHandler(
     IAlcanceDeRecaudo alcance,
     EmisionDeRecaudo emision,
     AuditoriaDeRecaudo auditoria,
-    IDateTimeService reloj) : IRequestHandler<ApproveAgreementReconciliationCommand, Result<AgreementReconciliationDto>>
+    IDateTimeService reloj,
+    SegregacionDeRecaudo? segregacion = null) : IRequestHandler<ApproveAgreementReconciliationCommand, Result<AgreementReconciliationDto>>
 {
     public async Task<Result<AgreementReconciliationDto>> Handle(ApproveAgreementReconciliationCommand request, CancellationToken ct)
     {
@@ -201,7 +202,11 @@ public sealed class ApproveAgreementReconciliationCommandHandler(
         if (conciliacion.Status == AgreementReconciliationState.Approved && conciliacion.ApprovedByUserId == usuario)
             return Result.Success(await ConciliacionesDeConvenio.DtoAsync(db, conciliacion, ct));
         if (conciliacion.Status != AgreementReconciliationState.PendingApproval) return Result.Failure<AgreementReconciliationDto>(ErroresDeConvenios.NoPorAprobar());
-        if (conciliacion.RegisteredByUserId == usuario) return Result.Failure<AgreementReconciliationDto>(ErroresDeConvenios.AutoAprobacion());
+        // Feature 031: la compara por persona (antes por usuario) y con Caja.UnaPersonaHaceTodo la aprueba quien la registró.
+        var (impide, mismaPersona) = segregacion is null
+            ? (conciliacion.RegisteredByUserId == usuario, conciliacion.RegisteredByUserId == usuario)
+            : await segregacion.EvaluarAsync(usuario, [conciliacion.RegisteredByUserId], ct);
+        if (impide) return Result.Failure<AgreementReconciliationDto>(ErroresDeConvenios.AutoAprobacion());
         (conciliacion.Status, conciliacion.ApprovedByUserId, conciliacion.ApprovedAt) = (AgreementReconciliationState.Approved, usuario, reloj.UtcNow);
         if (!string.IsNullOrWhiteSpace(request.Note)) conciliacion.Note = string.Join(" · ", new[] { conciliacion.Note, request.Note.Trim() }.Where(s => !string.IsNullOrEmpty(s)));
         var (numero, archivo) = conciliacion.AgreementFileId is { } a
@@ -210,7 +215,7 @@ public sealed class ApproveAgreementReconciliationCommandHandler(
                 .FirstOrDefaultAsync(ct);
         await emision.ComisionDeConvenioAsync(conciliacion, convenio, numero, archivo, EmisionDeRecaudo.Retenciones(conciliacion), usuario, ct);
         await auditoria.AgregarAsync("Receipts.AgreementReconciliation.Approved", "AgreementReconciliation", conciliacion.PublicId, null,
-            new { number = conciliacion.Number, unexplained = conciliacion.UnexplainedAmount, tolerance = conciliacion.Tolerance, by = actor.Name }, ct);
+            new { number = conciliacion.Number, unexplained = conciliacion.UnexplainedAmount, tolerance = conciliacion.Tolerance, withoutSecondPerson = mismaPersona, by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionesDeConvenio.DtoAsync(db, conciliacion, ct));
     }

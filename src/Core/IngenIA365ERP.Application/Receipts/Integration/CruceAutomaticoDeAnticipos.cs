@@ -71,11 +71,32 @@ public sealed class ConsumeObligationCreatedCommandHandler(
             return Result.Success<ResultadoDeConsumo>(previo.Outcome == InboundMessageOutcome.Processed
                 ? new ResultadoDeConsumo.AlreadyProcessed(previo.PublicId, SinComprobante: MotivoSinComprobante.Informational)
                 : new ResultadoDeConsumo.Rejected(previo.Code ?? "Integration.VersionNotAccepted", previo.Detail ?? "El aviso fue rechazado al recibirlo."));
-        if (mensaje.Payload is not ObligacionCreadaV1 obligacion || mensaje.Version != 1)
+        var obligacion = mensaje.Version != 1 ? null : Obligacion(mensaje.Payload);
+        if (obligacion is null)
             return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Rejected("Integration.VersionNotAccepted", $"Recaudo no acepta {mensaje.Type} v{mensaje.Version}."));
 
         return await TransaccionExplicita.EjecutarAsync(db, () => CruzarAsync(mensaje, obligacion, ct), ct);
     }
+
+    /// <summary>
+    /// Feature 031 (FR-008): el aviso como una obligación nacida. La venta a crédito llega como <c>ObligacionCreada</c>; el desembolso (sólo el primer tramo, no
+    /// un reverso) y el cargo masivo, como su hecho, que Cartera manda también a Recaudo. El cargo masivo de un mes ya transcurrido cruza la cuota de ese mes
+    /// (Q2, decisión del dueño del 2026-12-03): la simulación de la cuota del ciclo la toma como exigible.
+    /// </summary>
+    public static ObligacionCreadaV1? Obligacion(object? payload) => payload switch
+    {
+        ObligacionCreadaV1 o => o,
+        CreditoDesembolsadoV1 d => new ObligacionCreadaV1
+        {
+            Loan = d.Loan, CreditLineCode = d.Dimensions.CreditLineCode, Amount = d.Original is null && d.Tranche.Number <= 1 ? d.GrossAmount : 0m,
+            OriginDate = d.ValueDate, Status = EstadoValidada,
+        },
+        CargoMasivoRegistradoV1 c => new ObligacionCreadaV1
+        {
+            Loan = c.Loan, CreditLineCode = c.Dimensions.CreditLineCode, Amount = c.Amounts.Sum(a => a.Amount), OriginDate = c.ValueDate, Status = EstadoValidada,
+        },
+        _ => null,
+    };
 
     private async Task<Result<ResultadoDeConsumo>> CruzarAsync(MensajeEntrante mensaje, ObligacionCreadaV1 o, CancellationToken ct)
     {

@@ -38,6 +38,8 @@ public static class CatalogoDeMensajesDeTesoreriaV1
         Hecho(typeof(ChequeNoCobradoPagadoV1), ChequeNoCobradoPagadoV1.Type, "CTP"),
         // T2 (fase 44; FR-133): la conciliación de una red de tarjetas.
         Hecho(typeof(ConciliacionDeAdquirenteRegistradaV1), ConciliacionDeAdquirenteRegistradaV1.Type, "CAQ"),
+        // Feature 034, D-04 (2026-12-04): el espejo de un pago confirmado por error.
+        Hecho(typeof(PagoGiradoReversadoV1), PagoGiradoReversadoV1.Type, "PGR"),
         // T2 (fase 42; E-03): el aviso del pago de una factura de proveedor a Comercial.
         new(typeof(PagoDeFacturaDeProveedorV1), PagoDeFacturaDeProveedorV1.Type, 1, ModulosDeOrigen.Tesoreria, TipoDeMensaje.Un(IntegrationDestinations.Inventory),
             IntegrationMessageKind.Business, FormaDeClaveDeEvento.ConfirmacionPorPublicId, AdmiteProceso: false),
