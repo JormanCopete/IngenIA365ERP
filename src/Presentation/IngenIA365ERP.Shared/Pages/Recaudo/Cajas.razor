@@ -55,12 +55,6 @@
             }
         </Acciones>
     </TablaDeCajas>
-
-    @if (_aprobacion is not null)
-    {
-        <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
-                                     Cancelada="@(() => _aprobacion = null)" />
-    }
 </div>
 
 @* 2026-11-25 (pedido del dueño, igual que «Ver» en el cierre del día del punto de venta): el detalle de una caja en una ventana —quién, cuándo, la
@@ -190,7 +184,8 @@
     </DialogTemplates>
 </SfDialog>
 
-<SfDialog @bind-Visible="_ajusteVisible" Header="Ajuste de una caja cerrada" Width="520px" IsModal="true" ShowCloseIcon="true">
+@* 2026-12-04: la aprobación de otra persona va dentro de la ventana del ajuste; antes salía en la página, detrás de la ventana, y no se veía. *@
+<SfDialog Visible="@_ajusteVisible" VisibleChanged="@CambiarAjusteVisible" Header="Ajuste de una caja cerrada" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
@@ -210,11 +205,16 @@
                                   Rotulo="@(_politica.Estricto ? "Subir el soporte *" : "Subir el soporte (opcional)")" OnDisponible="@(id => _soporte = id)" />
                 }
             </IndicadorDeCarga>
+            @if (_aprobacion is not null)
+            {
+                <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
+                                             Cancelada="@(() => _aprobacion = null)" />
+            }
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _ajusteVisible = false)" />
-        <DialogButton Content="Registrar el ajuste" IsPrimary="true" OnClick="@(() => AjustarAsync(null))" Disabled="@_guardado.Activa" />
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => CambiarAjusteVisible(false))" />
+        <DialogButton Content="Registrar el ajuste" IsPrimary="true" OnClick="@(() => AjustarAsync(null))" Disabled="@(_guardado.Activa || _aprobacion is not null)" />
     </DialogButtons>
 </SfDialog>
 </PermissionGate>
@@ -326,7 +326,15 @@
         _soporte = null;
         _motivo = null;
         _clave = new ClaveDeOperacion();
+        _aprobacion = null;
         _ajusteVisible = true;
+    }
+
+    /// <summary>Cerrar la ventana del ajuste deja la aprobación que estaba pidiendo: la próxima vez empieza de cero.</summary>
+    private void CambiarAjusteVisible(bool visible)
+    {
+        _ajusteVisible = visible;
+        if (!visible) _aprobacion = null;
     }
 
     private async Task AjustarAsync(Guid? aprobacion)
