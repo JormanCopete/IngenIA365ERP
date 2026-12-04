@@ -270,3 +270,47 @@ Hasta el 2026-12-04 esto no funcionaba en ninguna de las operaciones de caja que
 - **el síntoma**: la ventana se quedaba pensando y a los 30 s respondía un error sin guardar nada;
 - **la causa**: la solicitud de aprobación se bloqueaba contra la misma operación que la pedía;
 - **además**, en el ajuste y la reclasificación el recuadro quedaba detrás de la ventana.
+
+## Corregir el cuadre de una caja cerrada (2026-12-04)
+
+Mientras el día del punto sigue abierto, el cuadre de una caja de Recaudo cerrada se corrige de una de tres formas. El parámetro
+`Caja.CorreccionDelCuadre` (Recaudo → Configuración → Parámetros) dice cuáles se usan:
+
+| Valor | Qué permite |
+|---|---|
+| `SoloSupervisor` (de fábrica) | Sólo el ajuste del supervisor en «Cajas del día», con la aprobación de otra persona presente. Como hasta ese día. |
+| `ElCajeroCorrige` | Además, el cajero corrige su propio arqueo. |
+| `ReaperturaConAprobacion` | Además, el cajero pide reabrir su caja y otra persona lo aprueba. |
+| `Ambas` | Las dos. |
+
+El ajuste del supervisor sigue disponible con cualquier valor.
+
+**El cajero corrige su arqueo.** En «Mi caja», el panel «Mis cajas cerradas de hoy» muestra «Corregir mi arqueo». Abre el mismo arqueo de
+cierre lleno con lo que contó. El cajero vuelve a contar, escribe por qué corrige y confirma; nadie más aprueba.
+- El arqueo anterior queda **reemplazado**: se sigue viendo en «Cajas del día», marcado «ya no rige».
+- Al faltante o sobrante del arqueo anterior lo reemplaza el que resulte ahora.
+- En la contabilidad entra **sólo la diferencia** entre los dos arqueos, en un ajuste de la sesión.
+- Si el efectivo del cierre estaba por recibir en la caja principal, esa entrega vuelve a la caja y sale otra con lo que contó ahora.
+- Corregir con lo mismo que ya contó no procede.
+
+**El cajero pide reabrir su caja.** Sirve cuando falta registrar algo, por ejemplo un recibo cobrado en efectivo. En el mismo panel, «Pedir
+reabrir» con un motivo.
+- **Quién decide.** La solicitud le llega al cajero de la caja principal abierta de la oficina, en su «Mi caja». Si la caja principal no está
+  abierta, la decide un supervisor en «Cajas del día». Quien pidió no la decide.
+- **Si se aprueba**, la caja vuelve a quedar abierta:
+  - su arqueo de cierre se anula, con su reverso en la contabilidad;
+  - la entrega del cierre que no se había recibido vuelve a la caja;
+  - el cajero registra lo que faltó y la cierra otra vez.
+- **Si se rechaza**, la caja sigue cerrada y el cajero ve el motivo.
+- Mientras la solicitud está pendiente, el cajero puede retirarla y **el día del punto no cierra**.
+
+**Cuándo no se puede** (el panel dice por qué; queda el ajuste del supervisor):
+- el día del punto ya cerró;
+- la caja principal ya recibió el efectivo del cierre, o el efectivo se llevó a la caja fuerte;
+- un supervisor ya ajustó la caja, o el faltante o el sobrante ya se movió (abono, cobro, ingreso);
+- quien contó no es el cajero de la caja;
+- para reabrir: la caja o el cajero tienen otra sesión abierta.
+
+**Alcance.** Esto es para las cajas de Recaudo. Las cajas del punto de venta que no están unidas a una de Recaudo se corrigen como siempre. Con
+la caja única, reabrir la caja de Recaudo no reabre la del punto de venta: lo que entró del punto de venta se conserva y lo que faltó se
+registra en Recaudo.

@@ -59,7 +59,8 @@ public sealed partial class ReceiptsReportQueryHandler
             .ToListAsync(ct);
         var arqueos = await (from c in db.ReceiptsCashCounts.AsNoTracking()
                              join l in db.ReceiptsCashCountLines.AsNoTracking() on c.Id equals l.CashCountId
-                             where c.CashSessionId != null && ids.Contains(c.CashSessionId.Value) && c.Kind == CashCountKind.Closing
+                             where c.CashSessionId != null && ids.Contains(c.CashSessionId.Value)
+                                   && (c.Kind == CashCountKind.Closing || c.Kind == CashCountKind.Correction) && c.ReplacedAt == null
                              select new { Sesion = c.CashSessionId!.Value, Arqueo = c.Id, c.CountedAt, l.PaymentMeansId, l.Expected, l.Counted, l.Difference })
             .ToListAsync(ct);
 

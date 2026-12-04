@@ -295,7 +295,8 @@ public class LosHechosInmutablesNoSeModifican
     {
         // Fase 5, US2 (T0089; data-model §2): el arqueo se inserta completo al registrar lo contado; sólo la aprobación de la diferencia de una línea se
         // escribe después, una vez. Movimientos de caja y de bóveda, ajustes y cierres del día no cambian: una corrección es otro documento.
-        ["CashCount"] = [], ["CashCountDenomination"] = [], ["CashCountTerminalBatch"] = [], ["CashCountReference"] = [],
+        // 2026-12-04 (Caja.CorreccionDelCuadre): el arqueo de cierre que su cajero corrigió o que se anuló al reabrir la caja anota una vez cuándo dejó de regir.
+        ["CashCount"] = ["ReplacedAt"], ["CashCountDenomination"] = [], ["CashCountTerminalBatch"] = [], ["CashCountReference"] = [],
         ["CashCountLine"] = ["ApprovalRequestPublicId", "ApprovedByUserId", "ApprovedAt", "ApprovalReason"],
         ["CashMovement"] = [], ["CashMovementDenomination"] = [], ["CashSessionAdjustment"] = [],
         ["DayClose"] = [], ["DayCloseLine"] = [], ["DayCloseReopening"] = [], ["VaultMovement"] = [], ["VaultMovementDenomination"] = [],

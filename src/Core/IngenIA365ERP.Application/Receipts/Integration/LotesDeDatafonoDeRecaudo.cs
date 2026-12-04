@@ -20,7 +20,7 @@ public sealed class LotesDeDatafonoDeRecaudo(IApplicationDbContext db) : ILotesD
                            join c in db.ReceiptsCashCounts.AsNoTracking() on l.CashCountId equals c.Id
                            join t in db.CardTerminals.AsNoTracking().IgnoreQueryFilters() on b.CardTerminalId equals t.Id
                            join a in db.CardAcquirers.AsNoTracking().IgnoreQueryFilters() on t.CardAcquirerId equals a.Id
-                           where c.CountedAt >= inicio && c.CountedAt <= fin
+                           where c.CountedAt >= inicio && c.CountedAt <= fin && c.ReplacedAt == null
                            select new { t.PublicId, t.Code, Red = a.PublicId, RedCodigo = a.Code, b.BatchNumber, c.CountedAt, b.Amount, b.Id })
             .ToListAsync(ct);
         return filas.Select(f => (f, Dia: DateOnly.FromDateTime(f.CountedAt.ToLocalTime())))

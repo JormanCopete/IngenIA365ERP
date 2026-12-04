@@ -320,8 +320,9 @@ public static class SesionesDeCaja
                             orderby l.Id
                             select new { l, m.PublicId, m.Code, m.Name }).ToListAsync(ct);
         var dtos = lineas.Select(x => new CashCountLineDto(x.l.PublicId, x.PublicId, x.Code, x.l.Method, x.l.Expected, x.l.Counted, x.l.Difference,
-            x.l.Tolerance, x.l.WithinTolerance, x.l.Treatment, x.l.Reason, x.l.PorAprobar, x.l.ApprovedAt, x.Name)).ToList();
+            x.l.Tolerance, x.l.WithinTolerance, x.l.Treatment, x.l.Reason, x.l.PorAprobar && arqueo.ReplacedAt is null, x.l.ApprovedAt, x.Name)).ToList();
+        // 2026-12-04: un arqueo reemplazado (Caja.CorreccionDelCuadre) ya no rige: sus diferencias no quedan por aprobar.
         return new CashCountDto(arqueo.PublicId, arqueo.Kind, arqueo.CountedAt, dtos.Sum(d => d.Expected), dtos.Sum(d => d.Counted), dtos.Sum(d => d.Difference),
-            dtos.Where(d => d.PendingApproval).Sum(d => Math.Abs(d.Difference)), estado, dtos);
+            dtos.Where(d => d.PendingApproval).Sum(d => Math.Abs(d.Difference)), estado, dtos, arqueo.ReplacedAt);
     }
 }
