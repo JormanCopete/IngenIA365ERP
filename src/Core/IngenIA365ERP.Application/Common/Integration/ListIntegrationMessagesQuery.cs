@@ -37,7 +37,9 @@ public sealed record ListIntegrationMessagesQuery(
     PrevalidationOutcome? PrevalidationOutcome = null,
     int Page = 1,
     int PageSize = 50,
-    string Modulo = ModulosDeOrigen.Inventario) : IRequest<Result<BandejaDeMensajesDto>>;
+    string Modulo = ModulosDeOrigen.Inventario,
+    // 2026-12-04: sin Status, sólo las entregas que fallaron (Rejected o ValidationFailed): lo que alguien tiene que corregir.
+    bool OnlyFailed = false) : IRequest<Result<BandejaDeMensajesDto>>;
 
 public sealed class ListIntegrationMessagesQueryValidator : AbstractValidator<ListIntegrationMessagesQuery>
 {
@@ -131,7 +133,9 @@ public sealed class ListIntegrationMessagesQueryHandler(
         var conteos = await sinEstado.GroupBy(d => d.Status).Select(g => new { g.Key, Cantidad = g.Count() }).ToListAsync(ct);
         int Conteo(DeliveryStatus s) => conteos.FirstOrDefault(c => c.Key == s)?.Cantidad ?? 0;
 
-        var filtradas = request.Status is DeliveryStatus estado ? sinEstado.Where(d => d.Status == estado) : sinEstado;
+        var filtradas = request.Status is DeliveryStatus estado ? sinEstado.Where(d => d.Status == estado)
+            : request.OnlyFailed ? sinEstado.Where(d => d.Status == DeliveryStatus.Rejected || d.Status == DeliveryStatus.ValidationFailed)
+            : sinEstado;
         Guid? corte = null;
         if (request.Closure)
         {
