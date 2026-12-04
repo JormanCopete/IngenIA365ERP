@@ -482,10 +482,11 @@ public sealed class ConvertAccountingPayablesCommandHandler(
         var hoy = reloj.HoyLocal;
         await cerrojo.TomarSetupAsync(ct: ct);
         var problemas = new List<ProblemaDeConversionDto>();
-        var personas = await db.People.AsNoTracking().Where(p => request.Items.Select(i => i.PersonPublicId).Contains(p.PublicId))
-            .ToDictionaryAsync(p => p.PublicId, p => p.Id, ct);
-        var cuentasPropias = await db.OwnBankAccounts.AsNoTracking()
-            .Where(c => request.Items.Where(i => i.BankAccountPublicId != null).Select(i => i.BankAccountPublicId!.Value).Contains(c.PublicId)).ToListAsync(ct);
+        // Las listas se arman antes: EF no traduce un lambda sobre la colección del comando dentro de la consulta.
+        var idsDePersonas = request.Items.Select(i => i.PersonPublicId).Distinct().ToList();
+        var idsDeCuentas = request.Items.Where(i => i.BankAccountPublicId != null).Select(i => i.BankAccountPublicId!.Value).Distinct().ToList();
+        var personas = await db.People.AsNoTracking().Where(p => idsDePersonas.Contains(p.PublicId)).ToDictionaryAsync(p => p.PublicId, p => p.Id, ct);
+        var cuentasPropias = await db.OwnBankAccounts.AsNoTracking().Where(c => idsDeCuentas.Contains(c.PublicId)).ToListAsync(ct);
         var abiertas = CuentasPorPagarDeTesoreria.Abiertas.ToList();
         var pendientesPorPersona = new Dictionary<Guid, IReadOnlyList<CuentaPorPagarDto>>();
         var usado = new Dictionary<(int, string), decimal>();

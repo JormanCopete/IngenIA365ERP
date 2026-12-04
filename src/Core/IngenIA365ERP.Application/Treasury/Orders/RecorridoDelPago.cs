@@ -49,7 +49,8 @@ public sealed class GetPaymentOrderTraceQueryHandler(IApplicationDbContext db) :
         var archivos = await db.PaymentFiles.AsNoTracking().Where(f => idsDeLotes.Contains(f.PaymentBatchId)).OrderBy(f => f.Id).ToListAsync(ct);
         var resultados = await db.DisbursementResults.AsNoTracking().Where(r => r.PaymentOrderId == orden.Id).OrderBy(r => r.RecordedAt).ToListAsync(ct);
         var comprobantes = await db.PaymentVouchers.AsNoTracking().Where(v => v.PaymentOrderId == orden.Id).ToListAsync(ct);
-        var cuentas = await db.OwnBankAccounts.AsNoTracking().Where(c => lotes.Values.Select(b => b.BankAccountId).Contains(c.Id))
+        var idsDeCuentas = lotes.Values.Select(b => b.BankAccountId).Distinct().ToList();
+        var cuentas = await db.OwnBankAccounts.AsNoTracking().Where(c => idsDeCuentas.Contains(c.Id))
             .ToDictionaryAsync(c => c.Id, c => $"{c.Code} · {c.Name}", ct);
 
         var idsDeUsuarios = new HashSet<int>();
