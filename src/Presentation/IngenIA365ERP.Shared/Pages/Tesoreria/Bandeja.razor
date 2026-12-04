@@ -70,7 +70,7 @@
                 <p class="aviso aviso-info">Lo que se debe y todavía no tiene orden de pago. Elija una o varias y pulse <strong>Programar pago</strong>: quedan como órdenes con
                     su fecha y pasan a «Programado». Aquí llegan las cuentas por pagar causadas en Contabilidad (las facturas de proveedor ya llegan programadas).</p>
                 <div class="toolbar">
-                    <PermissionGate Required="Treasury.Payables.Pay" AnyOf="@PermisosDeProgramar">
+                    <PermissionGate Required="Treasury.Payables.Pay" AnyOf="@(new[] { "Treasury.Payables.Manage" })">
                         <SfButton CssClass="e-primary" Disabled="@(_elegidasCxp.Count == 0)" OnClick="@ProgramarElegidasAsync">
                             Programar pago @(_elegidasCxp.Count > 0 ? $"({_elegidasCxp.Count})" : "")
                         </SfButton>
@@ -96,7 +96,7 @@
                                         <td class="columna-monto">@c.Pending.ToString("N2", Co)</td><td class="columna-monto">@c.InOrders.ToString("N2", Co)</td>
                                         <td class="columna-monto"><strong>@PorProgramar(c).ToString("N2", Co)</strong></td>
                                         <td>
-                                            <PermissionGate Required="Treasury.Payables.Pay" AnyOf="@PermisosDeProgramar">
+                                            <PermissionGate Required="Treasury.Payables.Pay" AnyOf="@(new[] { "Treasury.Payables.Manage" })">
                                                 <SfButton CssClass="e-flat" OnClick="@(() => _programar!.AbrirAsync([c]))">Programar pago</SfButton>
                                             </PermissionGate>
                                         </td>
@@ -172,6 +172,24 @@
                         <span>Pendientes: @Programadas.Where(o => o.Status != 3).Sum(o => o.NetAmount).ToString("N2", Co)</span>
                         @if (ElegidasListas.Count > 0) { <span>Elegidas: @ElegidasListas.Sum(o => o.NetAmount).ToString("N2", Co)</span> }</div>
                     <p class="texto-tenue">Cambiar la fecha o la cuenta de salida, agrupar órdenes de una misma persona o pagar con cheque se hace en <a href="/tesoreria/ordenes">Órdenes de pago</a>.</p>
+                    <details class="calendario-de-pagos">
+                        <summary>Calendario de pagos: cuánto sale cada día</summary>
+                        <table class="data-grid">
+                            <thead><tr><th>Fecha de pago</th><th>Órdenes</th><th class="columna-monto">Listas</th><th class="columna-monto">Pendientes</th><th class="columna-monto">Total</th></tr></thead>
+                            <tbody>
+                                @foreach (var dia in Programadas.GroupBy(o => o.PayDate).OrderBy(g => g.Key))
+                                {
+                                    <tr class="@(dia.Key < Hoy ? "fila-alerta" : "")">
+                                        <td>@dia.Key.ToString("dd/MM/yyyy")@if (dia.Key < Hoy) { <small class="texto-alerta"> vencida</small> }</td>
+                                        <td>@dia.Count()</td>
+                                        <td class="columna-monto">@dia.Where(o => o.Status == 3).Sum(o => o.NetAmount).ToString("N2", Co)</td>
+                                        <td class="columna-monto">@dia.Where(o => o.Status != 3).Sum(o => o.NetAmount).ToString("N2", Co)</td>
+                                        <td class="columna-monto"><strong>@dia.Sum(o => o.NetAmount).ToString("N2", Co)</strong></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </details>
                 }
                 break;
 
@@ -225,7 +243,6 @@
 
 @code {
     private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
-    private static readonly string[] PermisosDeProgramar = ["Treasury.Payables.Manage"];
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
 
     public enum Pestana { PorPagar, Programado, EnProceso, Pagado, Devuelto }

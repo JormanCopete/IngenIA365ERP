@@ -485,6 +485,16 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   `inventory.products-update` y el formulario (`/inventario/actualizacion-masiva`) terminan ahí; el formulario arma filas de la
   plantilla y corre por `EjecutorDeImportacion.EjecutarFilasAsync`, con la misma revisión, el mismo todo o nada y la misma auditoría.
   **Este repositorio es público**: `tools/implantacion/cooperativas/*/` lleva documentos y saldos y no se sube.
+- **Tesorería con flujo claro (feature 034, 2026-12-03)**: las pantallas hablan en **cuatro etapas** (por pagar, programado, en proceso,
+  pagado, más «devuelto o anulado»); los estados internos no cambian y los nombra **un solo sitio** por lado (`NombresDeTesoreria` en
+  Application, `EtapasDeTesoreria` en Shared). Cuentas por pagar se unió a la Bandeja (`/tesoreria/cuentas-por-pagar` redirige); programar
+  varias es `POST /api/treasury/payables/orders/bulk`, **todo o nada** con `data.lines`. Cada orden tiene su recorrido
+  (`GET /api/treasury/payment-orders/{id}/trace`), armado de sus tablas, sin leer la auditoría. El **egreso directo es una sola operación
+  del servidor** (`/api/treasury/direct-payments`: `setup`, `review` sin grabar, y el registro con `Idempotency-Key`) dentro de
+  `TransaccionExplicita`: aprobar y enviar son pasos opcionales con punto de guardado; si un paso obligatorio falla no queda nada. Su tipo de
+  comprobante lo fija `TES/Egreso.TiposDeComprobante` (defecto `CG`) y lo exige el servidor; vive en `Application/Egresos` porque Tesorería
+  no conoce Contabilidad. Pendiente: el reverso controlado de un pago confirmado (D-04) y la prueba a mano. Receta:
+  `docs/manual/tesoreria-egreso-directo.md`.
 - **Cotejo con cifras de referencia (2026-11-28, implantación)**: menú «Implantación», `/implantacion/cotejo/{cuentas|terceros|creditos|cuentas-de-asociados|asociados}`,
   un permiso por área (`Implantacion.Cotejo.Contabilidad/.Cartera/.Captaciones/.Asociados`, los siembra la API y los trae el rol integrado `Implantacion`, que sólo tiene esos cuatro). Se sube el archivo de la cooperativa,
   el ERP calcula al corte y dice partida por partida cuadra / diferencia / sólo en el ERP / sólo en la referencia; resumen por grupo, detalle y Excel.

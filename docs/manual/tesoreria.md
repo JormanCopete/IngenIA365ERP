@@ -19,6 +19,14 @@
 5. **Lo enviado no se edita**: un archivo enviado no se anula, una conciliación cerrada se reabre en una versión nueva y la Tesorería
    anterior se retira con una migración destructiva con guarda, irreversible.
 
+## 034 — flujo claro: cuatro etapas, recorrido del pago y egreso de todo o nada (2026-12-03)
+
+[tesoreria-egreso-directo.md](tesoreria-egreso-directo.md): las cuatro etapas (por pagar, programado, en proceso, pagado), la Bandeja que
+absorbe Cuentas por pagar con «Programar pago» y «Pagar seleccionadas», el Recorrido de cada pago, filtros, totales y Excel en lotes,
+archivos y resultados, motivo al devolver un lote o anular un archivo, y el egreso directo como una sola operación del servidor con
+revisión previa y tipos de comprobante del parámetro `Egreso.TiposDeComprobante`. Especificación en
+[specs/034-tesoreria-flujo-claro/](../../specs/034-tesoreria-flujo-claro/spec.md).
+
 ## 030 — egreso directo, una persona y bandeja de pagos (2026-12-02)
 
 [tesoreria-egreso-directo.md](tesoreria-egreso-directo.md): el egreso en una pantalla (causación → orden → lote → aprobación → envío → pago), el parámetro
