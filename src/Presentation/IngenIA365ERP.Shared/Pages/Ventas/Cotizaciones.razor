@@ -27,11 +27,13 @@
 @* 2026-11-18 (pedido del dueño): la pantalla abre en la lista de cotizaciones con sus filtros (número, cliente, usuario que la hizo,
    fechas y estado); clic o Enter en una fila abre su detalle, y «Nueva cotización» abre el editor solo, como la factura o la compra.
    Del detalle se vuelve a la lista con «Volver a las cotizaciones» (o Escape), como en la venta y la compra, sin perder los filtros.
-   2026-11-23: el detalle es la ventana transaccional común (EditorDelCiclo), a pantalla completa. *@
+   2026-11-23: el detalle es la ventana transaccional común (EditorDelCiclo), a pantalla completa.
+   2026-12-04 (pedido del dueño): los totales se ven mientras se digita, sin guardar (TotalesEnVivo, POST …/quotes/calculate); F9 sólo guarda
+   el borrador si se quiere y F10 confirma sin guardarlo antes a mano. *@
 @if (_editando)
 {
     <EditorDelCiclo @key="_clave" Ruta="@VentasClient.Rutas.Cotizaciones" Clases="@([TextosDeVentas.ClaseCotizacion])" Nombre="cotización" Documento="@Documento"
-                    ConVigencia="true" ConPdf="true" Volver="@VolverAsync" TextoVolver="Volver a las cotizaciones" Nuevo="@Nueva"
+                    ConVigencia="true" ConPdf="true" TotalesEnVivo="true" Volver="@VolverAsync" TextoVolver="Volver a las cotizaciones" Nuevo="@Nueva"
                     AvisoDeAnulacion="Anular una cotización no tiene efecto sobre la existencia ni emite mensajes." Cambio="@CambioAsync">
         <Acciones Context="doc">
             <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_pdf.Activa" OnClick="@(() => VerPdfAsync(doc))">Ver PDF</SfButton>

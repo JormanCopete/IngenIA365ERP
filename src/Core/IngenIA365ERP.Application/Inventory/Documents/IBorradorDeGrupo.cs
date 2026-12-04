@@ -6,13 +6,22 @@ using Microsoft.EntityFrameworkCore;
 namespace IngenIA365ERP.Application.Inventory.Documents;
 
 /// <summary>El borrador que se está guardando: la cabecera y las líneas ya armadas, su tipo, lo pedido y la bodega. (nuevo)</summary>
-public sealed record BorradorEnCurso(InventoryDocument Documento, InventoryDocumentType Tipo, SaveInventoryDraftRequest Pedido, BodegaDelDocumento? Bodega);
+public sealed record BorradorEnCurso(InventoryDocument Documento, InventoryDocumentType Tipo, SaveInventoryDraftRequest Pedido, BodegaDelDocumento? Bodega)
+{
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño, totales en vivo de la cotización): sólo se calcula; nada se guarda. El grupo no adelanta guardados (la
+    /// cabecera para los descuentos), no pide aprobaciones ni registra pagos, y devuelve los descuentos de cada línea en
+    /// <see cref="ResultadoDelBorrador.DescuentosPorLinea"/>. El ciclo común descarta todo al terminar.
+    /// </summary>
+    public bool SoloCalcular { get; init; }
+}
 
 /// <summary>
 /// Lo que agrega el grupo al guardar: avisos que sólo él conoce y la vista previa de los impuestos (compras: <c>taxLines</c>
 /// del borrador, que no se guardan hasta confirmar) y, en unos costos adicionales (I5, T799), la vista previa del reparto. (nuevo)
 /// </summary>
-public sealed record ResultadoDelBorrador(IReadOnlyList<Error> Avisos, IReadOnlyList<DocumentTaxLineDto> ImpuestosPrevistos, LandedCostDto? CostosAdicionales = null)
+public sealed record ResultadoDelBorrador(IReadOnlyList<Error> Avisos, IReadOnlyList<DocumentTaxLineDto> ImpuestosPrevistos, LandedCostDto? CostosAdicionales = null,
+    IReadOnlyDictionary<int, IReadOnlyList<DocumentLineDiscount>>? DescuentosPorLinea = null)
 {
     public static ResultadoDelBorrador Vacio { get; } = new([], []);
 }
