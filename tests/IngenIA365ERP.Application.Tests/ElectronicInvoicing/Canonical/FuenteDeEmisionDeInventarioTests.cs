@@ -98,6 +98,38 @@ public class FuenteDeEmisionDeInventarioTests
     }
 
     [Fact]
+    public async Task La_nota_que_reintegra_al_credito_lleva_el_vencimiento_de_la_factura_que_corrige()
+    {
+        // 2026-12-04 (COOFLOPAL): la nota no tiene vencimiento propio; sin el de la factura, el canónico la rechazaba por crédito sin vencimiento.
+        await using var e = await EscenarioAsync();
+        e.Factura.DueDate = Fecha.AddDays(30);
+        var nota = new InventoryDocument
+        {
+            Class = DocumentClass.CreditNote, DocumentTypeId = e.Tipo.Id, Prefix = "NC", Number = 8, OperationDate = Fecha.AddDays(1),
+            CorrectionConceptCode = "1", Currency = "COP",
+        };
+        nota.Confirmar(1, new DateTime(2026, 12, 6, 15, 0, 0, DateTimeKind.Utc));
+        e.Db.InventoryDocuments.Add(nota);
+        await e.Db.SaveChangesAsync();
+        e.Db.DocumentLinks.Add(new DocumentLink { SourceDocumentId = e.Factura.Id, TargetDocumentId = nota.Id, Kind = DocumentLinkKind.NoteOf });
+        e.Db.DocumentPayments.Add(new DocumentPayment
+        {
+            DocumentId = nota.Id, LineNumber = 1, Direction = PaymentDirection.Refunded, MeansCode = "CREDASO", MeansName = "Crédito asociados",
+            MeansClass = PaymentMeansClass.AssociateCredit, DianPaymentMeansCode = "1", Amount = 1000m,
+        });
+        await e.Db.SaveChangesAsync();
+
+        var entrada = (await e.Fuente.LeerAsync(nota.PublicId, default)).Value;
+
+        entrada.DueDate.Should().Be(Fecha.AddDays(30));
+        entrada.Pagos.Should().ContainSingle().Which.MeansClass.Should().Be(PaymentMeansClass.AssociateCredit);
+
+        nota.DueDate = Fecha.AddDays(10);
+        await e.Db.SaveChangesAsync();
+        (await e.Fuente.LeerAsync(nota.PublicId, default)).Value.DueDate.Should().Be(Fecha.AddDays(10), "un vencimiento propio manda");
+    }
+
+    [Fact]
     public async Task Un_borrador_o_una_clase_no_electronica_no_se_leen()
     {
         await using var e = await EscenarioAsync();
