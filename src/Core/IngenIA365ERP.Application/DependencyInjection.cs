@@ -201,6 +201,8 @@ public static class DependencyInjection
         services.AddScoped<Common.Integration.IVistaDeBandejaDelModulo, Inventory.Integration.VistaDeBandejaDeInventario>();
         // Feature 013 (US7, bloque B): la bandeja vista desde Cartera (alcance por oficina, modo de paso por tipo de hecho).
         services.AddScoped<Common.Integration.IVistaDeBandejaDelModulo, Lending.Integration.VistaDeBandejaDeCartera>();
+        // 2026-12-04: la bandeja vista desde Contabilidad para Recaudo (los hechos rechazados, en «Lotes de Recaudo»).
+        services.AddScoped<Common.Integration.IVistaDeBandejaDelModulo, Accounting.RecaudoYTesoreria.VistaDeBandejaDeRecaudo>();
         services.AddScoped<Common.Integration.IRegistroDeIntegracion, Common.Integration.RegistroDeIntegracion>();
         services.AddScoped<Common.Integration.EscritorDelRegistroDeIntegracion>();
         AddCanalesExternos(services);
