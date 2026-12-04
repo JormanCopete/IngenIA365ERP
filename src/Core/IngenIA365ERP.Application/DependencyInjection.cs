@@ -348,6 +348,8 @@ public static class DependencyInjection
         services.AddScoped<Treasury.BankAccounts.VigilanciaDeFirmantes>();
         services.TryAddScoped<Treasury.Orders.IListasDeTesoreria, Treasury.Orders.ListasDeTesoreria>();
         services.AddScoped<Treasury.Orders.ValidadorDeOrdenes>();
+        // Feature 034: el egreso directo como una sola operación del servidor.
+        services.AddScoped<Egresos.ReglasDelEgresoDirecto>();
         services.AddScoped<Treasury.Batches.GuardasDeAprobacionDelLote>();
         services.AddScoped<Treasury.Results.RegistroDeResultadosDelGiro>();
         services.AddScoped<Treasury.Accounting.EmisionDeTesoreria>();

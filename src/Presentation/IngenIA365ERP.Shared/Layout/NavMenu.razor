@@ -846,10 +846,7 @@
                 <PermissionGate Required="Treasury.ManualOrders.Create">
                     <NavLink href="/tesoreria/ordenes-manuales" class="nav-subitem">Órdenes manuales</NavLink>
                 </PermissionGate>
-                @* T2 (fase 42, T0456): desde T2 los pagos a proveedores y de cuentas por pagar van por Tesorería. *@
-                <PermissionGate Required="Treasury.Payables.View">
-                    <NavLink href="/tesoreria/cuentas-por-pagar" class="nav-subitem">Cuentas por pagar</NavLink>
-                </PermissionGate>
+                @* Feature 034 (D-02): Cuentas por pagar se unificó en la Bandeja de pagos (pestaña «Por pagar»); su ruta vieja redirige. *@
                 @* T2 (fase 43, T0461): la posición de liquidez, el flujo de caja proyectado (reemplaza a /tesoreria/flujo-caja) y el tablero. *@
                 <PermissionGate Required="Treasury.Liquidity.View">
                     <NavLink href="/tesoreria/tablero" class="nav-subitem">Tablero de Tesorería</NavLink>
