@@ -228,15 +228,39 @@
                     <label class="campo-check"><input type="checkbox" checked="@_elegidas.Contains(o.PublicId)" @onchange="@(e => Elegir(o.PublicId, (bool)e.Value!))" />
                         @o.Number · @o.BeneficiaryName · @o.NetAmount.ToString("N2", Co) · @EtapasDeTesoreria.FormaDeOrden(o.Form)</label>
                 }
-                @if (_elegidas.Count > 0) { <div class="pie-de-totales"><span>@_elegidas.Count elegida(s)</span><span>Total: @paraLaCuenta.Where(o => _elegidas.Contains(o.PublicId)).Sum(o => o.NetAmount).ToString("N2", Co)</span></div> }
+                @{ var marcadas = paraLaCuenta.Where(o => _elegidas.Contains(o.PublicId)).ToList(); }
+                @if (marcadas.Count > 0) { <div class="pie-de-totales"><span>@marcadas.Count elegida(s)</span><span>Total: @marcadas.Sum(o => o.NetAmount).ToString("N2", Co)</span></div> }
                 @* 2026-12-02: con la lista vacía la pantalla no decía nada y «Armar el lote» sólo respondía «Elija la cuenta de origen y al menos una orden». *@
                 @if (paraLaCuenta.Count == 0)
                 {
-                    <p class="aviso aviso-info">
-                        No hay órdenes en estado «Lista» para pagar desde esta cuenta con esta forma (los cheques van en un lote de cheques).
-                        @if (_listas.Count > 0) { <span>Hay @_listas.Count lista(s) en total: puede que estén programadas para otra cuenta o sean de otra forma. </span> }
-                        @if (_pendientes > 0) { <span>Hay @_pendientes orden(es) pendiente(s) o recibida(s): revise sus motivos en la <a href="/tesoreria/bandeja?etapa=programado">bandeja</a>. </span> }
-                    </p>
+                    <p class="aviso aviso-info">No hay órdenes en estado «Lista» para pagar desde esta cuenta con esta forma (los cheques van en un lote de cheques).</p>
+                }
+                @* 2026-12-04 (pedido del dueño): con una orden en la lista no se sabía que había otra lista programada para otra cuenta; la bandeja mostraba
+                   cuatro y el lote una. Ahora dice siempre cuáles listas no entran y por qué, y si salen de otra cuenta deja elegirla de una vez. *@
+                @{ var otras = _listas.Where(o => paraLaCuenta.All(p => p.PublicId != o.PublicId)).ToList(); }
+                @if (otras.Count > 0)
+                {
+                    <div class="aviso aviso-info">
+                        <strong>@(otras.Count == 1 ? "Otra orden lista no sale por aquí:" : $"Otras {otras.Count} órdenes listas no salen por aquí:")</strong>
+                        <ul>
+                            @foreach (var o in otras)
+                            {
+                                var (motivo, cuentaDeLaOrden) = PorQueNoEntra(o);
+                                <li>
+                                    @o.Number · @o.BeneficiaryName · @o.NetAmount.ToString("N2", Co): @motivo
+                                    @if (cuentaDeLaOrden is { } c && _cuentas.Any(x => x.PublicId == c))
+                                    {
+                                        <button type="button" class="e-btn e-small e-flat" @onclick="@(() => UsarCuentaAsync(c))">Usar @o.ScheduledBankAccountCode</button>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @if (_pendientes > 0)
+                {
+                    <p class="texto-tenue">Hay @_pendientes orden(es) pendiente(s) o recibida(s) que todavía no pueden pagarse: revise sus motivos en la
+                        <a href="/tesoreria/bandeja?etapa=programado">bandeja</a>.</p>
                 }
             </IndicadorDeCarga>
         </Content>
@@ -329,6 +353,23 @@
         .Where(o => o.ScheduledBankAccountPublicId is null || o.ScheduledBankAccountPublicId.ToString() == _cuenta)
         .Where(o => _forma == 3 ? o.Form == 2 : o.Form != 2).ToList();
 
+    /// <summary>Por qué una orden lista no entra al lote con la cuenta y la forma elegidas; si es por la cuenta, cuál le corresponde.</summary>
+    private (string Motivo, Guid? Cuenta) PorQueNoEntra(OrdenDePagoDto o)
+    {
+        if (o.ScheduledBankAccountPublicId is { } c && c.ToString() != _cuenta)
+            return ($"se programó para salir de {o.ScheduledBankAccountCode ?? "otra cuenta"}.", c);
+        if (_forma == 3 && o.Form != 2) return ("es por transferencia: elija la forma Archivo plano o Portal del banco.", null);
+        if (_forma != 3 && o.Form == 2) return ("es con cheque: elija la forma Cheques.", null);
+        return ("no sale por esta cuenta y forma.", null);
+    }
+
+    /// <summary>Cambia la cuenta de origen del lote a la que tiene programada una orden.</summary>
+    private async Task UsarCuentaAsync(Guid cuenta)
+    {
+        _cuenta = cuenta.ToString();
+        await CuentaDelLoteAsync();
+    }
+
     private void Elegir(Guid orden, bool marcada)
     {
         if (marcada) _elegidas.Add(orden);
@@ -370,7 +411,7 @@
     private async Task CrearAsync(bool enviar)
     {
         if (!Guid.TryParse(_cuenta, out var cuenta)) { await Notification.WarningAsync("Elija la cuenta de origen."); return; }
-        if (_elegidas.Count == 0) { await Notification.WarningAsync("Marque al menos una orden lista."); return; }
+        if (!ParaLaCuenta.Any(o => _elegidas.Contains(o.PublicId))) { await Notification.WarningAsync("Marque al menos una orden lista."); return; }
         if (_fecha < Hoy) { await Notification.WarningAsync("La fecha de pago no puede ser anterior a hoy."); return; }
         using var g = _guardado.Iniciar();
         var elegidas = ParaLaCuenta.Where(o => _elegidas.Contains(o.PublicId)).Select(o => o.PublicId).ToList();
