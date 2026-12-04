@@ -405,6 +405,8 @@ public static class PerfilesSugeridos
                 // Segunda ronda del 2026-10-27 (D-l; FR-233): aprueba la conciliación que cerró otra persona.
                 "Treasury.Reconciliation.View", "Treasury.Reconciliation.Approve",
                 "Attachments.Download",
+                // Feature 034, D-04 (2026-12-04): reversa el pago confirmado por error que registró otra persona.
+                "Treasury.Payments.Reverse",
             ],
             "Límite de monto en Treasury.Batches.Approve y LiquidityFund.Approve si la cooperativa lo fija. No aprueba lo que él armó."),
 

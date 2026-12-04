@@ -111,6 +111,10 @@ public class PagosAProveedoresTests
         var resto = await Convertir().Handle(new ConvertAccountingPayableCommand(_t.Beneficiaria.PublicId, "CXP-77", 200_000m) { OperationKey = Guid.NewGuid() }, default);
         resto.IsSuccess.Should().BeTrue();
         (await _t.E.Db.PaymentOrders.Where(o => o.Origin == PaymentOrderOrigin.AccountingPayable).SumAsync(o => o.NetAmount)).Should().Be(600_000m);
+        // Feature 034, D-04: las dos órdenes del mismo documento conviven en la UK (Origin, OriginOrderPublicId): cada una con su identidad, el documento aparte.
+        var ordenes = await _t.E.Db.PaymentOrders.AsNoTracking().Where(o => o.Origin == PaymentOrderOrigin.AccountingPayable).ToListAsync();
+        ordenes.Should().OnlyContain(o => o.SourceDocumentPublicId == documento);
+        ordenes.Select(o => o.OriginOrderPublicId).Should().OnlyHaveUniqueItems().And.NotContain(documento);
     }
 
     [Fact]

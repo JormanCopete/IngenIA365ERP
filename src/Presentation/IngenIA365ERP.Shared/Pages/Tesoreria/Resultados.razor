@@ -260,7 +260,7 @@
 </SfDialog>
 
 <DialogoDeMotivo @ref="_confirmar" />
-<RecorridoDelPago @ref="_recorrido" />
+<RecorridoDelPago @ref="_recorrido" Cambio="@(_ => CargarTodoAsync())" />
 </PermissionGate>
 
 @code {

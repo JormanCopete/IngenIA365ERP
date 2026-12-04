@@ -73,9 +73,12 @@ public sealed record EnlaceDeArchivoDto(bool Direct, string? Url, DateTimeOffset
 /// <summary>Feature 034: un hito del recorrido de un pago (cuándo, en qué etapa, qué pasó, quién y el detalle; <c>Problem</c> marca devoluciones y rechazos). (nuevo)</summary>
 public sealed record HitoDelPagoDto(DateTime At, string Stage, string Title, string? Who, string? Detail, bool Problem = false);
 
-/// <summary>Feature 034: el recorrido de una orden de pago de principio a fin, con su etapa, su estado y qué sigue. (nuevo)</summary>
+/// <summary>
+/// Feature 034: el recorrido de una orden de pago de principio a fin, con su etapa, su estado y qué sigue. <c>Reversible</c> (D-04): el pago confirmado es de los
+/// que Tesorería reversa. (nuevo)
+/// </summary>
 public sealed record RecorridoDelPagoDto(Guid OrderPublicId, string OrderNumber, string Beneficiary, decimal NetAmount, string Stage, string Status, string? NextStep,
-    IReadOnlyList<HitoDelPagoDto> Milestones);
+    IReadOnlyList<HitoDelPagoDto> Milestones, bool Reversible = false);
 
 // ------------------------------------------------------------------------------------------------------------- cuerpos --
 

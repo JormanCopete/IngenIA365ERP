@@ -217,6 +217,9 @@ public static class MatricesDeRecaudoYTesoreria
             // T2 (fase 44; contabilidad.md §4): la conciliación de una red de tarjetas (el medio por cobrar es el mismo rol de Recaudo, en la matriz de Tesorería).
             H(ConciliacionDeAdquirenteRegistradaV1.Type, "Conciliación de adquirente", "TB", [RolesDeTesoreria.Banco, RolesDeRecaudo.MedioPorCobrar],
                 RolesDeTesoreriaT2.ComisionesDeRed, RolesDeTesoreriaT2.IvaDescontable, RolesDeTesoreriaT2.RetencionesAFavor),
+            // Feature 034, D-04 (2026-12-04): el espejo de un pago confirmado por error. Sólo el banco es suyo: cada otra línea trae el hecho del pago que deshace y
+            // se resuelve con las reglas de ése (LineaDeHecho.TipoDelOriginal), así no pide reglas nuevas ni ensucia la completitud.
+            H(PagoGiradoReversadoV1.Type, "Pago girado reversado", "TP", [RolesDeTesoreria.Banco]),
         ]);
 
     public static IReadOnlyList<ModuloDeLaMatriz> Todas { get; } = [Recaudo, Tesoreria];

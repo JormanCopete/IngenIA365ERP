@@ -17,7 +17,10 @@ totales ni Excel; rechazar un lote y anular un archivo graban un motivo fijo.
 - D-02 Cuentas por pagar se une a la Bandeja: la ruta vieja lleva a la bandeja.
 - D-03 El egreso directo es **una sola operación del servidor**: o queda todo (causación, orden, lote y, si se puede, aprobación y
   envío por el portal) o no queda nada. Antes de grabar se revisa todo y se muestra lo que falta.
-- D-04 Reverso controlado del pago confirmado por error: con permiso, motivo y comprobante espejo (fase aparte, ver tasks).
+- D-04 Reverso controlado del pago confirmado por error: con permiso, motivo y comprobante espejo (hecho el 2026-12-04, T030). Enmienda
+  FR-199 de la 015 sólo para la cuenta por pagar contable y la orden manual (por transferencia o pago a tercero): la orden queda
+  «Reversada», su comprobante anulado y Contabilidad recibe el espejo `PagoGiradoReversado`. El giro de un origen, el cheque y la factura
+  de proveedor siguen como estaban.
 
 ## Modelo de cuatro etapas
 
