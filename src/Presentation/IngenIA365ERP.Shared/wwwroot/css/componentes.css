@@ -1990,28 +1990,33 @@ input[type="checkbox"], input[type="radio"] {
 .tabla-de-eleccion .fila-elegible:hover > td, .tabla-de-eleccion .fila-elegible:focus > td { background: var(--acento-suave); }
 .tabla-de-eleccion .fila-elegible:focus { outline: 2px solid var(--acento); outline-offset: -2px; }
 
-/* Las líneas se reacomodan según el ancho que les queda (no el de la pantalla: el panel lateral también lo ocupa). Por debajo de ~1050 px cada
-   línea pasa a ser una tarjeta con sus campos en rejilla y el rótulo encima de cada uno; por debajo de ~640 px, de dos en dos. */
-.lineas-del-comprobante { container-type: inline-size; }
-@container (max-width: 1050px) {
-    .grilla-lineas thead { display: none; }
-    .grilla-lineas, .grilla-lineas tbody { display: block; }
-    .grilla-lineas tr { display: grid; grid-template-columns: 2.5rem repeat(4, minmax(0, 1fr)); gap: var(--gap-xs) var(--gap-sm);
-        padding: var(--pad-sm) var(--pad-xs); border-bottom: 1px solid var(--borde); }
-    .grilla-lineas td { display: block; padding: 0; border-bottom: 0; }
-    .grilla-lineas td[data-etiqueta]::before { content: attr(data-etiqueta); display: block; margin-bottom: 2px; font-size: var(--texto-xs);
-        color: var(--texto-secundario); text-align: left; }
-    .grilla-lineas td.numero-de-linea::before { content: none; }
-    .grilla-lineas td.numero-de-linea { grid-row: span 3; }
-    .grilla-lineas td[data-etiqueta="Cuenta"], .grilla-lineas td[data-etiqueta="Tercero"] { grid-column: span 2; }
-    .grilla-lineas td[data-etiqueta="Detalle"] { grid-column: span 3; }
-    .grilla-lineas td.linea-acciones { align-self: end; text-align: right; }
-    .grilla-lineas .campo-valor, .grilla-lineas input.importe { width: 100%; }
-    .grilla-lineas .buscador-compacto .cuenta-elegida { max-width: none; }
-}
-@container (max-width: 640px) {
-    .grilla-lineas tr { grid-template-columns: 2rem repeat(2, minmax(0, 1fr)); }
-    .grilla-lineas td.numero-de-linea { grid-row: span 6; }
-    .grilla-lineas td[data-etiqueta="Cuenta"], .grilla-lineas td[data-etiqueta="Tercero"], .grilla-lineas td[data-etiqueta="Doc. cruce"],
-    .grilla-lineas td[data-etiqueta="Detalle"] { grid-column: span 2; }
-}
+/* 2026-12-03 (pedido del dueño): las líneas vuelven a ser una fila cada una (la versión de tarjetas que se reacomodaban ocupaba hasta tres
+   renglones). Bajo la línea que se digita, una segunda de sólo lectura con el saldo de cada campo debajo de él. */
+.grilla-lineas tr.fila-de-saldos td { padding-top: 0; padding-bottom: var(--pad-xs); background: var(--acento-suave); border-bottom: 1px solid var(--borde);
+    font-size: var(--texto-xs); color: var(--texto-secundario); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.grilla-lineas tr.fila-de-saldos td:first-child { box-shadow: inset 4px 0 0 var(--acento); }
+.grilla-lineas tr.linea-activa:has(+ tr.fila-de-saldos) td { border-bottom-color: transparent; }
+.grilla-lineas .saldo-en-linea strong { color: var(--texto-primario); font-weight: var(--peso-medio); }
+.grilla-lineas .texto-alerta { color: var(--alerta-texto); }
+
+/* Tesorería en cuatro etapas (feature 034, 2026-12-03, pedido del dueño): la barra de etapas del pago (Por pagar → Programado → En proceso → Pagado), el
+   recorrido de una orden como línea de tiempo y las pestañas con cifra de la bandeja. */
+.etapas-del-pago { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-bottom: var(--gap-sm); }
+.etapas-del-pago .etapa { padding: 2px var(--pad-sm); border-radius: var(--radio-pill); border: 1px solid var(--borde); background: var(--superficie-1);
+    color: var(--texto-tenue); font-size: var(--texto-sm); }
+.etapas-del-pago .etapa-hecha { background: var(--exito-fondo); color: var(--exito-texto); border-color: var(--exito); }
+.etapas-del-pago .etapa-actual { background: var(--acento); color: var(--texto-invertido); border-color: var(--acento); font-weight: var(--peso-fuerte); }
+.etapas-del-pago .etapa-devuelta { background: var(--peligro-fondo); color: var(--peligro-texto); border-color: var(--peligro); font-weight: var(--peso-fuerte); }
+.recorrido-del-pago { list-style: none; margin: 0; padding: 0 0 0 var(--pad-md); border-left: 2px solid var(--borde); }
+.recorrido-del-pago > li { position: relative; padding: var(--pad-xs) 0 var(--pad-sm) var(--pad-md); }
+.recorrido-del-pago > li::before { content: ""; position: absolute; left: calc(-1 * var(--pad-md) - 6px); top: 0.65em; width: 10px; height: 10px;
+    border-radius: var(--radio-pill); background: var(--acento); }
+.recorrido-del-pago > li.hito-problema::before { background: var(--peligro); }
+.recorrido-del-pago .hito-fecha { font-size: var(--texto-xs); color: var(--texto-tenue); font-variant-numeric: tabular-nums; margin-right: var(--gap-sm); }
+.recorrido-del-pago .hito-titulo { font-weight: var(--peso-medio); }
+.recorrido-del-pago .hito-problema .hito-titulo { color: var(--peligro-texto); }
+.pestanas-de-etapa { flex-wrap: wrap; }
+.pestanas-de-etapa .cifra { margin-left: var(--gap-xs); font-variant-numeric: tabular-nums; opacity: 0.85; }
+.tabla-de-eleccion td.columna-check, .tabla-de-eleccion th.columna-check { width: 2rem; text-align: center; }
+.problema-de-linea { color: var(--peligro-texto); font-size: var(--texto-sm); }
+.data-grid tr.fila-activa > td { background: var(--acento-suave); }

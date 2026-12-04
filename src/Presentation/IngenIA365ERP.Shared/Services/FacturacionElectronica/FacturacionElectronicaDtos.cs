@@ -362,3 +362,9 @@ public sealed record DetalleDeContingenciaDto(
 public sealed record DeclaracionDeContingenciaRequest(string Type, string Reason, DateTime? StartedAt, string? EvidenceNote);
 
 public sealed record CierreDeContingenciaRequest(string Reason, DateTime? EndedAt, string? EvidenceNote);
+
+/// <summary>2026-12-03: el logotipo vigente de los impresos (factura y tirillas). (nuevo)</summary>
+public sealed record LogotipoVigenteDto(Guid AttachmentPublicId, string FileName, string ContentType, DateTime UploadedAt);
+
+/// <summary>2026-12-03: el dueño del logotipo de los impresos (la empresa), el tipo de adjunto y el vigente. (nuevo)</summary>
+public sealed record LogotipoDeImpresosDto(Guid CompanyPublicId, string OwnerType, LogotipoVigenteDto? Logo);

@@ -1,0 +1,46 @@
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject OrdenesManualesClient FirmantesApi
+
+@* Feature 034 (pedido del dueño): quién digitó y quién autorizó un pago en el portal del banco. Sugiere los firmantes vigentes registrados en la cuenta de
+   salida (Tesorería → Firmantes) para no escribir el nombre a mano; si la persona no tiene el permiso de verlos o la cuenta no tiene firmantes, se escribe. *@
+<label class="campo">Quién lo digitó en el portal <span class="obligatorio">*</span>
+    <input class="e-input" maxlength="120" list="@_lista" value="@Digito" disabled="@Disabled" @onchange="@(e => DigitoChanged.InvokeAsync(e.Value?.ToString()))" />
+</label>
+<label class="campo">Quién lo autorizó en el portal <span class="obligatorio">*</span>
+    <input class="e-input" maxlength="120" list="@_lista" value="@Autorizo" disabled="@Disabled" @onchange="@(e => AutorizoChanged.InvokeAsync(e.Value?.ToString()))" />
+</label>
+<datalist id="@_lista">
+    @foreach (var n in _nombres) { <option value="@n"></option> }
+</datalist>
+@if (!string.IsNullOrWhiteSpace(Digito) && !string.IsNullOrWhiteSpace(Autorizo) && string.Equals(Digito.Trim(), Autorizo.Trim(), StringComparison.OrdinalIgnoreCase))
+{
+    <p class="texto-alerta">Quien digita y quien autoriza en el portal suelen ser personas distintas: confírmelo antes de seguir.</p>
+}
+
+@code {
+    private readonly string _lista = $"firmantes-{Guid.NewGuid():N}";
+    private IReadOnlyList<string> _nombres = [];
+    private Guid? _cargada;
+
+    /// <summary>La cuenta propia de salida: de ella salen los firmantes sugeridos.</summary>
+    [Parameter] public Guid? Cuenta { get; set; }
+
+    [Parameter] public string? Digito { get; set; }
+    [Parameter] public EventCallback<string?> DigitoChanged { get; set; }
+    [Parameter] public string? Autorizo { get; set; }
+    [Parameter] public EventCallback<string?> AutorizoChanged { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Cuenta == _cargada) return;
+        _cargada = Cuenta;
+        _nombres = [];
+        if (Cuenta is not { } cuenta) return;
+        var r = await FirmantesApi.FirmantesAsync(cuenta, tokens: false);
+        var hoy = DateOnly.FromDateTime(DateTime.Now);
+        _nombres = r.IsSuccess
+            ? (r.Value ?? []).Where(f => f.RetiredOn is null && f.ValidFrom <= hoy && (f.ValidTo is null || f.ValidTo >= hoy)).Select(f => f.PersonName).Distinct().OrderBy(n => n).ToList()
+            : [];
+    }
+}

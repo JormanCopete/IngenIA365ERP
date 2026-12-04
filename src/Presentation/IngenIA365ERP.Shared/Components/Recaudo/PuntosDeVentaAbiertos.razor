@@ -1,0 +1,119 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject SesionesClient Cliente
+@implements IDisposable
+
+@* 2026-12-03 (pedido del dueño): en «Mi caja» de la caja principal, los puntos de venta abiertos de la oficina en vivo: quién atiende, desde cuándo, lo
+   vendido por medio, el efectivo que hay en su caja, lo que ya retiró y lo que falta por recibir aquí. Se refresca solo cada minuto, como consulta de fondo
+   (no mantiene viva la sesión). Tarjetas y transferencias sólo se ven: no se reciben. Fuera de la caja principal no se muestra. (nuevo) *@
+@if (_datos is not { Applies: false })
+{
+    <section class="info-card" aria-label="Puntos de venta abiertos">
+        <div class="page-header">
+            <h5>Puntos de venta abiertos</h5>
+            <div class="toolbar">
+                @if (_datos is { } d)
+                {
+                    <span class="hint">Actualizado a las @d.AsOf.ToLocalTime().ToString("HH:mm")</span>
+                }
+                <SfButton CssClass="e-flat" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@(() => CargarAsync(deFondo: false))">Actualizar</SfButton>
+            </div>
+        </div>
+        <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Consultando los puntos de venta…">
+            @if (_error is not null)
+            {
+                <p class="aviso aviso-alerta">@_error</p>
+            }
+            else if (_datos is { Points.Count: 0 })
+            {
+                <p class="hint">No hay cajas del punto de venta abiertas en la oficina.</p>
+            }
+            else if (_datos is { } d)
+            {
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead>
+                            <tr>
+                                <th>Caja</th><th>Cajero</th><th>Abrió</th><th class="numero">Ventas</th><th>Vendido por medio</th>
+                                <th class="numero">Efectivo en la caja</th><th class="numero">Retirado</th><th class="numero">Por recibir aquí</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var x in d.Points)
+                            {
+                                var p = x.Point;
+                                <tr>
+                                    <td>@p.CashRegisterCode · @p.PointOfSaleName</td>
+                                    <td>@p.CashierName</td>
+                                    <td>@p.OpenedAt.ToLocalTime().ToString("HH:mm")</td>
+                                    <td class="numero">@p.SalesCount · @LecturaDeValor.MostrarMonto(p.SalesTotal)</td>
+                                    <td>
+                                        @foreach (var m in p.ByMeans)
+                                        {
+                                            <div>@m.Name: @LecturaDeValor.MostrarMonto(m.Sold)</div>
+                                        }
+                                        @if (p.CreditSalesTotal != 0m)
+                                        {
+                                            <div class="hint">A crédito: @LecturaDeValor.MostrarMonto(p.CreditSalesTotal)</div>
+                                        }
+                                    </td>
+                                    <td class="numero">@LecturaDeValor.MostrarMonto(p.CashInRegister)</td>
+                                    <td class="numero">@LecturaDeValor.MostrarMonto(p.CashWithdrawn)</td>
+                                    <td class="numero">@LecturaDeValor.MostrarMonto(x.PendingToReceive)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="hint">Sólo informativo. El efectivo llega a esta caja cuando el cajero del punto de venta lo retira o cierra: aparece arriba para recibirlo
+                    contándolo. Tarjetas y transferencias no se reciben aquí.</p>
+            }
+        </IndicadorDeCarga>
+    </section>
+}
+
+@code {
+    /// <summary>La sesión de Recaudo abierta (la de la caja principal, si lo es).</summary>
+    [Parameter, EditorRequired] public Guid Sesion { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private PuntosDeVentaAbiertosDto? _datos;
+    private string? _error;
+    private System.Threading.Timer? _vigia;
+    private Guid _cargada;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Sesion == _cargada) return;
+        _cargada = Sesion;
+        _datos = null;
+        await CargarAsync(deFondo: false);
+        _vigia ??= new System.Threading.Timer(_ => InvokeAsync(async () =>
+        {
+            if (_datos is not { Applies: true } || _carga.Activa) return;
+            await CargarAsync(deFondo: true);
+            StateHasChanged();
+        }), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
+    }
+
+    private async Task CargarAsync(bool deFondo)
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.PuntosDeVentaAbiertosAsync(Sesion, deFondo);
+        if (r.IsSuccess && r.Value is { } v)
+        {
+            _datos = v;
+            _error = null;
+        }
+        else if (_datos is null)
+        {
+            // Sin permiso o sin respuesta no se muestra nada (no es un panel obligatorio).
+            _datos = new PuntosDeVentaAbiertosDto(false, [], DateTime.UtcNow);
+        }
+        else
+        {
+            _error = r.ErrorMessage ?? "No se pudo actualizar.";
+        }
+    }
+
+    public void Dispose() => _vigia?.Dispose();
+}

@@ -1,0 +1,47 @@
+@using IngenIA365ERP.Shared.Services.FacturacionElectronica
+@using IngenIA365ERP.Shared.Components.Shared
+@inject FacturacionElectronicaClient Facturacion
+
+@* 2026-12-03 (pedido del dueño): el logotipo opcional del encabezado de la factura en carta y de las tirillas (venta, documento equivalente y
+   notas). Es un adjunto de la empresa: subir otro reemplaza el vigente (la impresión toma el último) y borrarlos todos quita el logotipo de lo
+   que se imprima en adelante. Sin logotipo, el encabezado lleva sólo los datos de la empresa. Ver exige ElectronicInvoicing.Settings.View;
+   subir y borrar, ElectronicInvoicing.Settings.Manage. *@
+<div class="info-card">
+    <h4>Logotipo de la factura y las tirillas</h4>
+    <p class="texto-apoyo">Opcional, en JPEG o PNG. Sale en el encabezado de la factura en carta y de las tirillas; en la impresora térmica se imprime en blanco y negro.</p>
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        @if (_error is not null) { <p class="aviso aviso-error">@_error</p> }
+        @if (_logo is { } l)
+        {
+            <p class="texto-tenue">@(l.Logo is { } vigente ? $"Vigente: {vigente.FileName}, subido el {vigente.UploadedAt.ToLocalTime():dd/MM/yyyy HH:mm}." : "Sin logotipo: el encabezado lleva sólo los datos de la empresa.")</p>
+            <PermissionGate Required="ElectronicInvoicing.Settings.Manage">
+                <SubirSoporte OwnerEntityType="@l.OwnerType" OwnerEntityPublicId="@l.CompanyPublicId" Admitidos="@TiposDeImagen" Accept=".png,.jpg,.jpeg"
+                              Rotulo="Subir logotipo" Ayuda="JPEG o PNG, máximo 1 MB" MaxBytes="@MaxBytes" OnSubido="@CargarAsync" />
+                <AttachmentList @key="@($"logo-{_version}")" OwnerEntityType="@l.OwnerType" OwnerEntityPublicId="@l.CompanyPublicId" />
+            </PermissionGate>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    /// <summary>Un logotipo no necesita más de 1 MB: viaja en cada tirilla.</summary>
+    private const long MaxBytes = 1L * 1024 * 1024;
+
+    private static readonly IReadOnlySet<string> TiposDeImagen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "image/jpeg", "image/png" };
+
+    private readonly EstadoDeCarga _carga = new();
+    private LogotipoDeImpresosDto? _logo;
+    private string? _error;
+    private int _version;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Facturacion.LogotipoDeImpresosAsync();
+        _error = r.IsSuccess ? null : r.ErrorMessage ?? "No se pudo leer el logotipo.";
+        _logo = r.IsSuccess ? r.Value : null;
+        _version++;
+    }
+}

@@ -158,11 +158,11 @@ public sealed class EsperaEnLineaDelPos(
         var leyendas = LeyendasDeRepresentacion.Para(e.Kind, e.Status, e.ContingencyType, e.Environment, !string.IsNullOrWhiteSpace(e.UniqueCode));
         var resolucion = e.ResolutionId is int r
             ? await db.DianNumberingResolutions.AsNoTracking().Where(x => x.Id == r)
-                .Select(x => new { x.ResolutionNumber, x.ResolutionDate, x.Prefix, x.RangeFrom, x.RangeTo, x.ValidTo }).FirstOrDefaultAsync(ct)
+                .Select(x => new { x.ResolutionNumber, x.ResolutionDate, x.Prefix, x.RangeFrom, x.RangeTo, x.ValidFrom, x.ValidTo }).FirstOrDefaultAsync(ct)
             : null;
         var textoDeResolucion = resolucion is null ? modelo.Header.ResolutionText
             : string.Create(CultureInfo.InvariantCulture,
-                $"Resolución DIAN {resolucion.ResolutionNumber} del {resolucion.ResolutionDate:yyyy-MM-dd}, prefijo {resolucion.Prefix} del {resolucion.RangeFrom} al {resolucion.RangeTo}, vigente hasta {resolucion.ValidTo:yyyy-MM-dd}");
+                $"Resolución DIAN {resolucion.ResolutionNumber} del {resolucion.ResolutionDate:yyyy-MM-dd}, prefijo {resolucion.Prefix} del {resolucion.RangeFrom} al {resolucion.RangeTo}, vigencia del {resolucion.ValidFrom:yyyy-MM-dd} al {resolucion.ValidTo:yyyy-MM-dd}");
         var tipoDeCodigo = e.UniqueCodeKind?.ToString().ToUpperInvariant() ?? (e.Kind switch
         {
             ElectronicDocumentKind.Invoice => "CUFE",
@@ -173,7 +173,7 @@ public sealed class EsperaEnLineaDelPos(
         {
             Header = modelo.Header with { ResolutionText = textoDeResolucion },
             Electronic = new TicketElectronicDto(tipoDeCodigo, e.UniqueCode ?? string.Empty, e.QrContent ?? string.Empty,
-                leyendas.Count == 0 ? null : string.Join(" ", leyendas)),
+                leyendas.Count == 0 ? null : string.Join(" ", leyendas), tirilla.QrComoImagen(e.QrContent), e.ValidatedAt),
             Footer = modelo.Footer.Where(f => f != ConstructorDeTirilla.LeyendaDePruebas || e.Environment == DianEnvironment.Production).ToList(),
         };
     }

@@ -17,6 +17,8 @@ public enum FormatoDeRepresentacion
 /// <summary>
 /// Lo que la plantilla de la representación gráfica necesita: el canónico (la contraparte es la de la copia fiscal, nunca el maestro de hoy),
 /// el estado, el código único, el QR <b>tal como lo devolvió el canal</b> y las leyendas por estado. (nuevo)
+/// <para>2026-12-03 (pedido del dueño): <see cref="Membrete"/> trae el logotipo opcional, el teléfono, el municipio, la condición tributaria y el
+/// fabricante del software; <see cref="ValidadoEn"/>, la fecha de validación de la DIAN. Los dos son opcionales: sin ellos sale como antes.</para>
 /// </summary>
 public sealed record SolicitudDeRepresentacion(
     DocumentoElectronicoCanonico Canonico,
@@ -27,7 +29,9 @@ public sealed record SolicitudDeRepresentacion(
     IReadOnlyList<string> Leyendas,
     FormatoDeRepresentacion Formato,
     IReadOnlyList<string>? NombresDeMedios = null,
-    IReadOnlyList<string>? Atencion = null);
+    IReadOnlyList<string>? Atencion = null,
+    IngenIA365ERP.Application.Common.Impresos.DatosDelMembrete? Membrete = null,
+    DateTime? ValidadoEn = null);
 
 /// <summary>
 /// La representación gráfica del ERP (feature 012, I4, T719; contracts/dian.md §13.1): <b>una sola plantilla</b> para todos los canales y para el

@@ -48,8 +48,23 @@ public static class EntregasDelPuntoDeVenta
     public static string Rotulo(RetiroDelPuntoDeVentaDto r) => $"{r.CashRegisterCode} · {r.PointOfSaleName} · {r.CashierName}";
 
     public static EntregaPorRecibirDto Dto(RetiroDelPuntoDeVentaDto r) =>
-        new(r.DocumentPublicId, r.Number, true, Rotulo(r), r.Amount, [], r.ClosingWithdrawal ? "Retiro de cierre del punto de venta" : "Retiro a la caja fuerte",
-            r.ConfirmedAt, FromPointOfSale: true);
+        new(r.DocumentPublicId, r.Number, true, Rotulo(r), r.Amount, [],
+            r.ToVault ? "Retiro de cierre del punto de venta, para la caja fuerte"
+                : r.ClosingWithdrawal ? "Retiro de cierre del punto de venta" : "Retiro a la caja fuerte",
+            r.ConfirmedAt, FromPointOfSale: true, FromClosing: r.ClosingWithdrawal, ToVault: r.ToVault);
+
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): el motivo que impide cerrar a la caja principal mientras tenga retiros del punto de venta por recibir, o nulo. Lo que el
+    /// punto de venta retire después de que la principal cerró lo recibe su sesión del día siguiente.
+    /// </summary>
+    public static async Task<string?> BloqueoDelCierreAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros, CashSession sesion,
+        CancellationToken ct)
+    {
+        var pendientes = await PendientesAsync(db, sender, parametros, sesion, null, ct);
+        if (pendientes.Count == 0) return null;
+        return $"La caja no cierra: tiene {pendientes.Count} entrega(s) del punto de venta por recibir por {pendientes.Sum(p => p.Amount):N0} "
+               + $"({string.Join(", ", pendientes.Select(Rotulo).Distinct())}): recíbalas contando el efectivo.";
+    }
 
     /// <summary>La recepción, contada, de un retiro del punto de venta en la sesión de la caja principal.</summary>
     internal static async Task<Result<CashMovementDto>> RecibirAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros,
@@ -69,6 +84,10 @@ public static class EntregasDelPuntoDeVenta
         // 2026-12-03: también con un solo valor, salvo que la cooperativa exija contar por denominaciones.
         if (denominaciones.Value.Count == 0 && total is > 0m)
         {
+            // Lo que va para la caja fuerte pasa a ella con los mismos billetes: la caja fuerte lleva su saldo por denominación.
+            if (retiro.ToVault)
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
+                    "Esta entrega va para la caja fuerte, que lleva su saldo por billetes: cuéntela billete por billete."));
             if (await FormaDeConteoDelEfectivo.ExigeDenominacionesAsync(parametros, reloj.HoyLocal, ct))
                 return Result.Failure<CashMovementDto>(ErroresDeRecaudo.ConteoPorDenominaciones());
             valor = total.Value;
@@ -77,14 +96,35 @@ public static class EntregasDelPuntoDeVenta
         if (valor != retiro.Amount && string.IsNullOrWhiteSpace(motivo))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
                 $"Contó {valor:N0} y el punto de venta retiró {retiro.Amount:N0}: escriba el motivo de la diferencia."));
+        var hoy = reloj.HoyLocal;
+
+        // 2026-12-03: lo que el cajero del punto de venta mandó a la caja fuerte entra a esta caja por lo contado y pasa a la caja fuerte con los mismos
+        // billetes, con las reglas del retiro a la caja fuerte de la pantalla (la principal siempre la usa; el custodio, si lo pide).
+        Domain.Entities.Receipts.Vaults.Vault? boveda = null;
+        int? segundo = null;
+        if (retiro.ToVault)
+        {
+            var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+            boveda = await db.Vaults.FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
+            if (boveda is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(DestinosDelEfectivo.SinBoveda));
+            if (boveda.Status != ReceiptsCatalogStatus.Active) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.BovedaInactiva());
+            var estricta = ValoresSelladosDeLaSesion.De(sesion).DoubleCustody && await ArqueoEstricto.EsAsync(parametros, hoy, ct);
+            var custodia = !estricta && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaBovedaConCustodio, hoy, ct)
+                ? await DestinosDelEfectivo.CustodioAsync(db, segregacion, boveda, usuario, null, hoy, ct)
+                : await Vaults.MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, null, estricta, hoy, ct);
+            if (custodia.IsFailure)
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
+                    "Esta entrega va para la caja fuerte y usted no es su custodio: la recibe un custodio de la caja fuerte. " + custodia.Error.Message));
+            segundo = custodia.Value;
+        }
 
         await cerrojo.TomarSetupAsync(ct: ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
+        if (boveda is not null) await cerrojo.BloquearAsync(NivelDeRecaudo.Boveda, TablasDeRecaudo.Bovedas, [boveda.Id], ct: ct);
         if (await db.CashMovements.AnyAsync(m => m.PosMovementDocumentPublicId == retiro.DocumentPublicId, ct))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Ese retiro del punto de venta ya se recibió."));
 
-        var hoy = reloj.HoyLocal;
         var (_, punto) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
         var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);
         var texto = $"Recibido de {Rotulo(retiro)} ({retiro.Number})" + (string.IsNullOrWhiteSpace(motivo) ? string.Empty : $": {motivo.Trim()}");
@@ -108,6 +148,12 @@ public static class EntregasDelPuntoDeVenta
         await emision.RecepcionDelPuntoDeVentaAsync(movimiento, sesion, retiro.Amount, retiro.CashierUserId,
             await FaltanteDelArqueoSencillo.AlCajeroAsync(parametros, hoy, ct), hoy, tipo.Code, ct);
         await db.SaveChangesAsync(ct);
+        if (boveda is not null)
+        {
+            var llevado = await RegistroDeMovimientoDeEfectivo.RegistrarAsync(db, numerador, emision, reloj, sesion, CashMovementKindR.WithdrawToVault, porRecibir: false,
+                null, boveda, segundo, efectivo, denominaciones.Value, valor, $"Entrega del punto de venta para la caja fuerte ({retiro.Number})", null, usuario, ct);
+            if (llevado.IsFailure) return Result.Failure<CashMovementDto>(llevado.Error);
+        }
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await MovimientosDeCaja.DtoAsync(db, movimiento, ct));

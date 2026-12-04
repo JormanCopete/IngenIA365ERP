@@ -484,6 +484,21 @@ public class CashCommandsTests
         t.Db.CashCounts.Single().Status.Should().Be(DocumentStatus.Confirmed);
     }
 
+    [Fact]
+    public async Task El_retiro_de_cierre_a_la_caja_fuerte_queda_marcado_para_que_la_caja_principal_lo_pase_alli()
+    {
+        // 2026-12-03 (pedido del dueño): «Llevar a la caja fuerte» al cerrar el punto de venta; la caja principal lo recibe y lo pasa a la caja fuerte.
+        var t = await CrearAsync();
+        var sesion = t.SesionEn(t._caja2, 50_000m);
+        var total = await t.VentaEnEfectivoAsync(sesion);
+
+        var r = await t.Cerrar().Handle(new CloseCashSessionCommand(sesion.PublicId, [Efectivo(t.V, 50_000m + total)],
+            new ClosingWithdrawalInput(CashMovementDestination.Safe, ToVault: true)), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        t.V.Documento(r.Value.ClosingWithdrawalDocument!.DocumentPublicId).Reason.Should().Be(ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda);
+    }
+
     // ------------------------------------------------------------------------------------------------ movimientos --
 
     [Fact]

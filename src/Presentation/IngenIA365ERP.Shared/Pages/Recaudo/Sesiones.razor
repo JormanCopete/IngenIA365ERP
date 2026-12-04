@@ -76,8 +76,12 @@
                     {
                         @if (e.Incoming)
                         {
-                            <p class="aviso aviso-alerta">@(e.FromPointOfSale ? $"La caja del punto de venta {e.Counterpart} retiró" : $"{e.Counterpart} le entregó")
-                                <strong>@e.Amount.ToString("N0")</strong> (@e.Number). Cuéntelo y confirme lo que recibe; no entra a su caja hasta que lo confirme.
+                            <p class="aviso aviso-alerta">@(e.FromPointOfSale ? $"La caja del punto de venta {e.Counterpart} retiró" : e.FromClosing ? $"{e.Counterpart} cerró su caja y le entregó" : $"{e.Counterpart} le entregó")
+                                <strong>@e.Amount.ToString("N0")</strong>@(e.ToVault ? " para la caja fuerte" : "") (@e.Number). Cuéntelo y confirme lo que recibe; no entra a su caja hasta que lo confirme.
+                                @if (e.ToVault)
+                                {
+                                    <span>Al confirmarlo pasa a la caja fuerte.</span>
+                                }
                                 <PermissionGate Required="Receipts.Session.Move">
                                     <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@(() => AbrirRecepcion(e))">Recibir</SfButton>
                                 </PermissionGate></p>
@@ -141,6 +145,12 @@
                         </tbody>
                     </table>
                 </div>
+            }
+
+            @* 2026-12-03: en la caja principal, los puntos de venta abiertos de la oficina en vivo. *@
+            @if (s.Status == 1)
+            {
+                <PuntosDeVentaAbiertos Sesion="@s.PublicId" />
             }
         }
     </IndicadorDeCarga>
@@ -249,13 +259,23 @@
                     {
                         <p class="ayuda">@(en.FromPointOfSale
                             ? "Cuente lo que recibe del punto de venta. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la política de la cooperativa."
-                            : "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de quien entregó.")</p>
+                            : en.FromClosing
+                                ? "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Su caja ya cerró: si no cuadra, la diferencia queda a cargo de quien entregó o al gasto, según la política de la cooperativa."
+                                : "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de quien entregó.")
+                            @(en.ToVault ? " Al confirmarlo, lo contado pasa a la caja fuerte, que se cuenta billete por billete." : "")</p>
+                        @if (en.ToVault)
+                        {
+                            <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
+                        }
+                        else
+                        {
                         <ConteoDelEfectivo Forma="@_politica.FormaDelEfectivo" @bind-PorBilletes="_recibidoPorBilletes" @bind-ValorGlobal="_recibidoValor"
                                            Etiqueta="Valor que recibe">
                             <Billetes>
                                 <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
                             </Billetes>
                         </ConteoDelEfectivo>
+                        }
                         @if (Recibido != en.Amount)
                         {
                             <p class="aviso aviso-alerta">Contó @Recibido.ToString("N0") y le entregaron @en.Amount.ToString("N0"): diferencia de
@@ -270,7 +290,7 @@
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        @if (!_devolver && _entrega is { Incoming: true, FromPointOfSale: false })
+        @if (!_devolver && _entrega is { Incoming: true, FromPointOfSale: false, FromClosing: false })
         {
             <DialogButton Content="Devolver sin recibir" OnClick="@(() => _devolver = true)" Disabled="@_guardado.Activa" />
         }
@@ -341,7 +361,8 @@
     private IReadOnlyList<MovimientoDeEfectivoDto> _movimientosDeEfectivo = [];
     private bool EsEntregaACaja => _opcion is OpcionPrincipal or OpcionOtraCaja;
     private bool MovimientoPorBilletes => !EsEntregaACaja || FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _movimientoPorBilletes);
-    private bool RecibidoPorBilletes => FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _recibidoPorBilletes);
+    // Lo que va para la caja fuerte se cuenta siempre por billetes: la caja fuerte lleva su saldo por denominación.
+    private bool RecibidoPorBilletes => _entrega is { ToVault: true } || FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _recibidoPorBilletes);
     private decimal Recibido => RecibidoPorBilletes ? TotalRecibido : _recibidoValor ?? 0m;
 
     private string NombreDeLaBoveda => _destinos?.Mode == 1 ? "bóveda" : "caja fuerte";

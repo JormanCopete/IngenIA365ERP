@@ -149,8 +149,11 @@ public class MembershipWithdrawal : AuditableEntity
         DesistReason = Recortar(motivo, LargoDelMotivoDeDesistimiento);
     }
 
-    /// <summary>Aprueba con el punto del acta y la fecha efectiva; el mensaje a Asociados nace en el mismo guardado.</summary>
-    public void Aprobar(int puntoDeActa, DateOnly fechaEfectiva, int usuario, string motivo, DateTime instante, Guid mensaje)
+    /// <summary>
+    /// Aprueba con el punto del acta (nulo si la cooperativa no lo exige, <c>Captaciones.RetiroExigeActa</c>) y la fecha efectiva; el mensaje a
+    /// Asociados nace en el mismo guardado.
+    /// </summary>
+    public void Aprobar(int? puntoDeActa, DateOnly fechaEfectiva, int usuario, string motivo, DateTime instante, Guid mensaje)
     {
         Exigir(MembershipWithdrawalStatus.Filed, MembershipWithdrawalStatus.Approved);
         Status = MembershipWithdrawalStatus.Approved;
@@ -162,8 +165,8 @@ public class MembershipWithdrawal : AuditableEntity
         ApprovedMessagePublicId = mensaje;
     }
 
-    /// <summary>Niega con el punto del acta.</summary>
-    public void Rechazar(int puntoDeActa, int usuario, string motivo, DateTime instante)
+    /// <summary>Niega con el punto del acta (nulo si no se exige).</summary>
+    public void Rechazar(int? puntoDeActa, int usuario, string motivo, DateTime instante)
     {
         Exigir(MembershipWithdrawalStatus.Filed, MembershipWithdrawalStatus.Rejected);
         Status = MembershipWithdrawalStatus.Rejected;

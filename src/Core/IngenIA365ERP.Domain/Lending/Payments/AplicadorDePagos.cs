@@ -214,7 +214,11 @@ public static class AplicadorDePagos
                 if (solicitud.AbonoInmediato)
                 {
                     var (lineas, resto) = Repartir(deLaCuota, solicitud.Valor);
-                    var porReconocer = Math.Max(0m, ValorDeCuota(estado, cuota) - deLaCuota.Sum(c => c.Monto) - Anticipo(estado, numero));
+                    // 2026-12-03 (COOFLOPAL, 65-10859): si la cuota lleva el último capital del crédito, pagado ese capital no corre más interés: no hay nada
+                    // por reconocer y lo que pase de lo que el libro trae vuelve al recaudador (antes quedaba como anticipo y terminaba a favor del deudor).
+                    var porReconocer = LlevaElUltimoCapital(estado, numero)
+                        ? 0m
+                        : Math.Max(0m, ValorDeCuota(estado, cuota) - deLaCuota.Sum(c => c.Monto) - Anticipo(estado, numero));
                     var alAnticipo = Math.Min(resto, porReconocer);
                     var abonada = Cerrar(estado, cubetas, salida with
                     {
@@ -725,6 +729,32 @@ public static class AplicadorDePagos
         var cuota = estado.Plan?.Cuotas.FirstOrDefault(c => c.Numero == numero);
         if (cuota is null || cuota.Vencimiento <= estado.Fecha) return 0m;
         return Math.Max(0m, ValorDeCuota(estado, cuota) - Anticipo(estado, numero));
+    }
+
+    /// <summary>
+    /// 2026-12-03 (COOFLOPAL, 65-10859): lo que cuesta hoy la cuota <paramref name="numero"/> por la cuota específica. Con el abono inmediato
+    /// (<c>Pagos.AnticipoSoloConModalidadAnticipo</c>) y la cuota que lleva el último capital del crédito, sólo lo que el libro trae de ella —su capital, el
+    /// interés ya causado y sus otros cargos—, porque pagado ese capital no corre más interés: cobrar el interés del plan hasta el vencimiento dejaba la
+    /// diferencia a favor del deudor. En los demás casos, <see cref="ValorParaAnticipar(EstadoDelCredito, int)"/>. (nuevo)
+    /// </summary>
+    public static decimal ValorParaAnticipar(EstadoDelCredito estado, int numero, bool abonoInmediato)
+    {
+        ArgumentNullException.ThrowIfNull(estado);
+        if (!abonoInmediato || !LlevaElUltimoCapital(estado, numero)) return ValorParaAnticipar(estado, numero);
+        var cuota = estado.Plan?.Cuotas.FirstOrDefault(c => c.Numero == numero);
+        if (cuota is null || cuota.Vencimiento <= estado.Fecha) return 0m;
+        var delLibro = estado.Saldos.Where(s => s.Cuota == numero && Prelacion.Cobrables.Contains(s.Concepto) && s.Valor > 0m).Sum(s => s.Valor);
+        return Math.Max(0m, Math.Min(ValorDeCuota(estado, cuota), delLibro) - Anticipo(estado, numero));
+    }
+
+    /// <summary>
+    /// 2026-12-03: ¿la cuota <paramref name="numero"/> lleva todo el capital que le queda al crédito? Pagada, el crédito ya no causa interés. (nuevo)
+    /// </summary>
+    public static bool LlevaElUltimoCapital(EstadoDelCredito estado, int numero)
+    {
+        ArgumentNullException.ThrowIfNull(estado);
+        var propio = estado.Saldo(LoanConcept.Principal, numero);
+        return propio > 0m && estado.Saldo(LoanConcept.Principal) <= propio;
     }
 
     /// <summary>El anticipo de una cuota (o el general, con <paramref name="cuota"/> nula).</summary>

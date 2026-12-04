@@ -292,3 +292,14 @@ Con `Pagos.AnticipoSoloConModalidadAnticipo` en «Sí» (Cartera → Parámetros
 - El interés que todavía no se ha causado no se cobra: sólo lo que el crédito ya trae. Con la causación al inicio del ciclo, el interés del período ya está.
 - Cada pago guarda la regla con que se aplicó: encender o apagar el parámetro no cambia los pagos anteriores. Los anticipos ya recibidos se aplican solos
   al vencimiento, como siempre.
+- **La última cuota** (desde el 2026-12-03): si la cuota elegida lleva el último capital del crédito, vale lo que el crédito trae de ella, que es lo mismo
+  que cuesta cancelarlo. Pagado ese capital ya no corre interés, así que el interés del plan hasta el vencimiento no se cobra. Hasta ese día la caja la
+  ofrecía por la cuota del plan y la diferencia quedaba a favor del asociado («paga más de lo que vale cancelar el crédito»). La «Cuota del período» del
+  listado tampoco pasa de lo que vale cancelar.
+
+## 16. Desde el 2026-12-03 (pedido del dueño): abonar a cuotas vencidas desde «Detalle»
+
+En «Detalle» las cuotas vencidas también se marcan, en orden desde la más antigua: marcar la segunda marca la primera. Lo marcado entra a «Qué paga» como
+«Lo exigible» por lo que deben esas cuotas (la columna «Debe»), sin descuento. El abono se reparte con la prelación de la línea, empezando por lo más
+antiguo. Para anticipar una cuota por vencer, primero van todas las vencidas: al marcar una por vencer, se marcan solas y la caja pone «Lo exigible»
+completo, como antes.
