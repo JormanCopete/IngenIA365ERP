@@ -91,7 +91,7 @@
                 </div>
                 <h4>Reintegros</h4>
                 <PanelDeMediosDePago Cobro="@_reintegros" Medios="@_medios" Cambio="@StateHasChanged" ConUltimos4="false" />
-                <p class="texto-tenue">Sin reintegros, la nota queda como saldo a favor del cliente.</p>
+                <p class="texto-tenue">Sin reintegros, la nota se devuelve por los medios de la venta, en proporción; si la venta fue a crédito, le baja el saldo a ese crédito.</p>
             }
         }
         else if (!_carga.Activa)

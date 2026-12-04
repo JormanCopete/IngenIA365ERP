@@ -384,6 +384,11 @@ public sealed class SaveCreditNoteDraftCommandHandler(
         foreach (var (e, reintegra) in entradas)
         {
             var m = todos[e.PaymentMeansPublicId];
+            // 2026-12-04: el cruce interno del desembolso («Recogida en el desembolso») no reintegra nada; no tiene cuenta para notas y
+            // no le baja el saldo al crédito de la venta. Igual que al cobrar (DisponibilidadDeMedio), nunca se acepta.
+            if (ClasesDeMedio.EsInterna(m.Class))
+                return Result.Failure<(IReadOnlyList<Error>, IReadOnlyList<string>)>(RegistroDePagos.ErrorDePago(new ErrorDePago(DisponibilidadDeMedio.MeansNotAvailable, numero,
+                    new Dictionary<string, object?> { ["paymentMeansCode"] = m.Code })));
             if (new[] { e.Reference, e.AuthorizationCode, e.BatchNumber, e.Last4 }.Any(ValidadorDePagos.PareceNumeroDeTarjeta))
                 return Result.Failure<(IReadOnlyList<Error>, IReadOnlyList<string>)>(RegistroDePagos.ErrorDePago(new ErrorDePago(ValidadorDePagos.CardNumberNotAllowed, numero,
                     new Dictionary<string, object?> { ["paymentMeansCode"] = m.Code })));

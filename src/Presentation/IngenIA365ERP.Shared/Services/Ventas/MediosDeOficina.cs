@@ -15,6 +15,8 @@ public static class MediosDeOficina
         var activos = datafonos.Where(d => d.IsActive).ToList();
         return medios
             .Where(m => m.IsActive && m.ValidFrom <= fecha && (m.ValidTo is null || m.ValidTo >= fecha))
+            // 2026-12-04: el cruce interno del desembolso es del sistema y el servidor nunca lo acepta al cobrar ni al reintegrar.
+            .Where(m => m.Class != TextosDeVentas.MedioCruceInterno)
             .OrderBy(m => m.DisplayOrder).ThenBy(m => m.Code, StringComparer.Ordinal)
             .Select(m => new MedioDelPosDto(
                 m.PaymentMeansPublicId, m.Code, m.Name, m.Class, m.QuickKey, m.RequiresReference, m.ReferenceKind, m.AllowsChange, m.AllowsPartial, m.CountMethod,
