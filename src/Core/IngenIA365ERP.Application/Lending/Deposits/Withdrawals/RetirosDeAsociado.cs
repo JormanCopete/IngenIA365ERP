@@ -37,6 +37,11 @@ public static class ErroresDeRetiro
     public const string CodigoVistaPreviaCambio = "Lending.Savings.PreviewChanged";
     public const string CodigoPuntoNoCorresponde = ErroresDeGobierno.CodigoPuntoNoCorresponde;
     public const string CodigoSinActa = "Lending.MembershipWithdrawal.SessionItemRequired";
+    public const string CodigoCuentaDeAportesAjena = "Lending.MembershipWithdrawal.ContributionAccountInvalid";
+
+    /// <summary>2026-12-04: una cuenta elegida para la liquidación no es una cuenta de aportes viva del asociado. (nuevo)</summary>
+    public static Error CuentaDeAportesAjena() => new(CodigoCuentaDeAportesAjena,
+        "Las cuentas de aportes que entran a la liquidación tienen que ser cuentas de aportes vivas del asociado: vuelva a ver la liquidación.");
 
     public static Error Inexistente() => new(CodigoInexistente, "El retiro de asociado no existe.");
 
