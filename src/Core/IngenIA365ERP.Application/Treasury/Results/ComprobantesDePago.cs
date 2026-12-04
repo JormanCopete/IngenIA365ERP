@@ -27,12 +27,13 @@ namespace IngenIA365ERP.Application.Treasury.Results;
 /// <summary>Un comprobante de pago, para la pantalla y el informe. (nuevo)</summary>
 public sealed record PaymentVoucherDto(Guid PublicId, string Number, Guid PaymentOrderPublicId, string OrderNumber, string OrderOrigin, Guid BeneficiaryPersonPublicId,
     string BeneficiaryName, PaymentForm Form, decimal GrossAmount, decimal WithholdingAmount, decimal NetAmount, DateOnly PaidOn, string TreasuryReference, string? CheckNumber,
-    string? BankAccountCode, string VerificationCode, DateTime? SentAt, string? SentTo, int SendCount);
+    string? BankAccountCode, string VerificationCode, DateTime? SentAt, string? SentTo, int SendCount, bool Voided = false, DateOnly? VoidedOn = null,
+    string? VoidReason = null);
 
 /// <summary>Lo que se imprime en el comprobante de pago (FR-117, FR-156). (nuevo)</summary>
 public sealed record ComprobanteDePagoModel(string Company, string Nit, string Number, string VerificationCode, DateOnly PaidOn, string Beneficiary, string BeneficiaryTaxId,
     string OrderNumber, string Concept, string Form, string? BankName, string? AccountNumberMasked, string? DestinationMasked, decimal GrossAmount, decimal WithholdingAmount,
-    decimal NetAmount, string AmountInWords, string TreasuryReference, string? CheckNumber);
+    decimal NetAmount, string AmountInWords, string TreasuryReference, string? CheckNumber, string? VoidNote = null);
 
 /// <summary>El resultado del envío de un comprobante: enviado, sin autorización, sin correo o simulado. (nuevo)</summary>
 public sealed record AvisoDeTesoreriaDto(string Outcome, string Channel, string? Destination, string Message);
@@ -81,9 +82,23 @@ public static class ComprobantesDePago
         var orden = await db.PaymentOrders.AsNoTracking().Where(o => o.Id == v.PaymentOrderId).Select(o => new { o.PublicId, o.Number, o.Origin, o.BeneficiaryName }).FirstAsync(ct);
         var persona = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == v.BeneficiaryPersonId).Select(p => p.PublicId).FirstAsync(ct);
         var cuenta = v.BankAccountId is { } c ? await db.OwnBankAccounts.AsNoTracking().Where(x => x.Id == c).Select(x => x.Code).FirstOrDefaultAsync(ct) : null;
+        var reverso = await ReversoAsync(db, v.PaymentOrderId, ct);
         return new PaymentVoucherDto(v.PublicId, v.Number, orden.PublicId, orden.Number, orden.Origin.ToString(), persona, orden.BeneficiaryName, v.Form, v.GrossAmount,
-            v.WithholdingAmount, v.NetAmount, v.PaidOn, v.TreasuryReference, v.CheckNumber, cuenta, v.VerificationCode, v.SentAt, v.SentTo, v.SendCount);
+            v.WithholdingAmount, v.NetAmount, v.PaidOn, v.TreasuryReference, v.CheckNumber, cuenta, v.VerificationCode, v.SentAt, v.SentTo, v.SendCount,
+            reverso is not null, reverso?.OccurredOn, reverso?.Reason);
     }
+
+    /// <summary>
+    /// Feature 034, D-04: el reverso del pago de la orden, si lo tiene. El comprobante no tiene columna de anulado: queda anulado porque su pago se reversó (el
+    /// resultado «reversado» es un hecho inmutable con fecha y motivo).
+    /// </summary>
+    public static Task<DisbursementResult?> ReversoAsync(IApplicationDbContext db, int orden, CancellationToken ct) =>
+        db.DisbursementResults.AsNoTracking().FirstOrDefaultAsync(r => r.PaymentOrderId == orden && r.Outcome == DisbursementOutcome.Reversed, ct);
+
+    /// <summary>El aviso de anulado que lleva el comprobante impreso de un pago reversado.</summary>
+    public static string? NotaDeAnulado(DisbursementResult? reverso) => reverso is null
+        ? null
+        : string.Create(CultureInfo.GetCultureInfo("es-CO"), $"ANULADO: el pago se reversó el {reverso.OccurredOn:dd/MM/yyyy}. Motivo: {reverso.Reason}");
 
     public static string Enmascarar(string? texto)
     {
@@ -146,7 +161,7 @@ public sealed class GetPaymentVoucherDocumentQueryHandler(IApplicationDbContext 
                 _ => "Transferencia",
             }, cuenta?.Name, cuenta is null ? null : ComprobantesDePago.Enmascarar(cuenta.AccountNumber),
             v.Form == PaymentForm.Check ? null : ComprobantesDePago.Enmascarar(orden.DestinationAccountNumber), v.GrossAmount, v.WithholdingAmount, v.NetAmount,
-            ValorEnLetras.Pesos(v.NetAmount), v.TreasuryReference, v.CheckNumber);
+            ValorEnLetras.Pesos(v.NetAmount), v.TreasuryReference, v.CheckNumber, ComprobantesDePago.NotaDeAnulado(await ComprobantesDePago.ReversoAsync(db, v.PaymentOrderId, ct)));
     }
 }
 
@@ -185,6 +200,10 @@ public sealed class SendPaymentVoucherCommandHandler(
         var v = await db.PaymentVouchers.FirstOrDefaultAsync(x => x.PublicId == request.PaymentVoucherPublicId, ct);
         if (v is null || (v.BankAccountId is { } c && !(await alcance.ObtenerAsync(ct)).IncluyeCuenta(c)))
             return Result.Failure<AvisoDeTesoreriaDto>(ErroresDeTesoreria.NoEncontrado("El comprobante de pago"));
+        // Feature 034, D-04: el comprobante de un pago reversado está anulado: no se envía.
+        if (await ComprobantesDePago.ReversoAsync(db, v.PaymentOrderId, ct) is not null)
+            return Result.Failure<AvisoDeTesoreriaDto>(new ErrorConDatos("Treasury.PaymentVoucher.Voided",
+                $"El comprobante {v.Number} está anulado porque su pago se reversó: no se envía.", new { voucher = v.Number }));
         var beneficiario = await db.People.AsNoTracking().IgnoreQueryFilters().FirstAsync(p => p.Id == v.BeneficiaryPersonId, ct);
         AvisoDeTesoreriaDto aviso;
         if (request.Channel is not MessageChannel.Email)

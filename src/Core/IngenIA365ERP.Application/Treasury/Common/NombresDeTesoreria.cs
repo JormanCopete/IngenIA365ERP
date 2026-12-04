@@ -30,6 +30,7 @@ public static class NombresDeTesoreria
         PaymentOrderState.Voided => "Anulada",
         PaymentOrderState.RejectedOnArrival => "Rechazada al llegar",
         PaymentOrderState.Grouped => "Agrupada",
+        PaymentOrderState.Reversed => "Reversada",
         _ => estado.ToString(),
     };
 
@@ -96,7 +97,21 @@ public static class NombresDeTesoreria
         DisbursementOutcome.Rejected => "Rechazada por el banco",
         DisbursementOutcome.CheckNotCashed => "Cheque no cobrado",
         DisbursementOutcome.Voided => "Anulada",
+        DisbursementOutcome.Reversed => "Pago reversado",
         _ => resultado.ToString(),
+    };
+
+    /// <summary>Feature 034, D-04: el nombre de un rol contable de los hechos del pago, para la vista previa del reverso (Tesorería nunca ve la cuenta).</summary>
+    public static string Rol(string rol) => rol switch
+    {
+        "Banco" => "Banco (la cuenta propia)",
+        "PuenteDeGiroDelOrigen" => "Puente de giro de la orden",
+        "CuentaPorPagarContable" => "Cuenta por pagar",
+        "CuentasPorPagarProveedores" => "Cuenta por pagar a proveedores",
+        "RetencionEnLaFuentePorPagar" => "Retención en la fuente por pagar",
+        "GmfGasto" => "GMF (gasto)",
+        "GmfPorPagar" => "GMF por pagar",
+        _ => rol,
     };
 
     public static string FuenteDelResultado(PaymentResponseSource fuente) => fuente switch

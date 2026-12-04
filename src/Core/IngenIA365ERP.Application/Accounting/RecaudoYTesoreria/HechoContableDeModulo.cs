@@ -6,7 +6,9 @@ namespace IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 
 /// <summary>
 /// Una línea de un hecho de Recaudo o de Tesorería tal como viene en su contenido (<c>FactLineV1</c> o <c>TreasuryFactLineV1</c>): rol, lado, valor, tercero y cruce,
-/// y sus dimensiones por código con el nombre de la regla (<c>BranchCode</c>, <c>MeansCode</c>…). La cuenta bancaria propia viaja por su <c>PublicId</c>. (nuevo)
+/// y sus dimensiones por código con el nombre de la regla (<c>BranchCode</c>, <c>MeansCode</c>…). La cuenta bancaria propia viaja por su <c>PublicId</c>.
+/// <paramref name="TipoDelOriginal"/> (feature 034, D-04): en el espejo de un pago (<c>PagoGiradoReversado</c>), el hecho del que sale la línea; su cuenta se resuelve
+/// con las reglas de ése. (nuevo)
 /// </summary>
 public sealed record LineaDeHecho(
     string Rol,
@@ -15,7 +17,8 @@ public sealed record LineaDeHecho(
     Guid? Tercero,
     string? Cruce,
     IReadOnlyDictionary<string, string> Dimensiones,
-    Guid? CuentaPropia)
+    Guid? CuentaPropia,
+    string? TipoDelOriginal = null)
 {
     /// <summary>La combinación por código, para los errores y la plantilla: <c>MeansCode=EF · CashBoxCode=C1</c>.</summary>
     public string Combinacion => string.Join(" · ", Dimensiones.OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => $"{d.Key}={d.Value}"));
@@ -67,8 +70,9 @@ public sealed record HechoContableDeModulo(MensajeEntrante Mensaje, IReadOnlyLis
                     if (!string.IsNullOrWhiteSpace(texto)) dimensiones[nombre] = texto.Trim();
                 }
             }
+            var original = Texto(l, "originalFactType");
             resultado.Add(new LineaDeHecho(rol, string.Equals(lado, "Debit", StringComparison.OrdinalIgnoreCase), valor, tercero, Texto(l, "crossDocument"), dimensiones,
-                propia));
+                propia, string.IsNullOrWhiteSpace(original) ? null : original.Trim()));
         }
         return resultado;
     }

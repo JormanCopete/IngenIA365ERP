@@ -124,6 +124,8 @@ public static class ReceiptsAndTreasuryPermissionCatalogSeeder
         ("Treasury.PaymentFiles",       "MarkSent",           "Marcar enviado el archivo de pago"),
         ("Treasury.PaymentFiles",       "Void",               "Anular un archivo de pago sin enviar"),
         ("Treasury.Results",            "Register",           "Registrar los resultados de los giros"),
+        // Feature 034, D-04 (2026-12-04): reversar un pago confirmado por error, con motivo; no lo tiene nadie hasta que el administrador lo asigne.
+        ("Treasury.Payments",           "Reverse",            "Reversar un pago confirmado por error (con motivo)"),
         // ---------------------------------------------------------------------------------------- Tesorería · chequeras, cheques --
         ("Treasury.Checkbooks",         "View",               "Ver chequeras"),
         ("Treasury.Checkbooks",         "Manage",             "Administrar chequeras"),

@@ -1,0 +1,128 @@
+@using System.Globalization
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject ResultadosClient ResultadosApi
+@inject INotificationService Notification
+
+@* Feature 034, D-04 (2026-12-04, pedido del dueño): el reverso controlado de un pago confirmado por error. Primero la vista previa del servidor
+   (GET /payment-orders/{id}/reversal): si se puede y, si no, por qué; los efectos y el espejo contable línea por línea. Después el motivo, la fecha (entre la del
+   pago y hoy) y una confirmación explícita, porque no se deshace. Se abre con AbrirAsync; al reversar avisa con Reversado para que quien lo abrió recargue. *@
+<SfDialog @bind-Visible="_visible" Header="@Titulo" Width="720px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta dialogo-de-detalle">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Revisando el pago…">
+                @if (_vista is { } v)
+                {
+                    <p><strong>@v.Beneficiary</strong> · @v.Amount.ToString("C0", Co) · @v.Origin · @v.Form</p>
+                    @if (v.PaidOn is { } pagado)
+                    {
+                        <p class="texto-tenue">Pagado el @pagado.ToString("dd/MM/yyyy", Co) · referencia @v.TreasuryReference@(v.VoucherNumber is null ? "" : $" · comprobante {v.VoucherNumber}")</p>
+                    }
+                    @if (!v.CanReverse)
+                    {
+                        <p class="aviso aviso-alerta"><strong>No se puede reversar.</strong> @v.Problem</p>
+                    }
+                    else
+                    {
+                        <p class="aviso aviso-info">Use el reverso sólo si el pago <strong>no salió</strong> del banco (se confirmó por error). Si el banco lo pagó y después lo
+                            devolvió, eso es una nota bancaria.</p>
+                        <h4>Qué pasa al reversar</h4>
+                        <ul>
+                            @foreach (var e in v.Effects) { <li>@e</li> }
+                        </ul>
+                        @if (v.Lines.Count > 0)
+                        {
+                            <h4>Espejo contable</h4>
+                            <table class="data-grid">
+                                <thead><tr><th>Cuenta (rol)</th><th>Documento</th><th class="numero">Débito</th><th class="numero">Crédito</th></tr></thead>
+                                <tbody>
+                                    @foreach (var l in v.Lines)
+                                    {
+                                        <tr>
+                                            <td>@l.RoleName</td>
+                                            <td>@l.CrossDocument</td>
+                                            <td class="numero">@(l.Side == "Debit" ? l.Amount.ToString("N2", Co) : "")</td>
+                                            <td class="numero">@(l.Side == "Credit" ? l.Amount.ToString("N2", Co) : "")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        }
+                        <label class="campo">Fecha del reverso <span class="obligatorio">*</span>
+                            <input type="date" class="e-input" min="@v.PaidOn?.ToString("yyyy-MM-dd")" max="@v.Today.ToString("yyyy-MM-dd")" @bind="_fecha" />
+                        </label>
+                        <label class="campo campo-ancho">Motivo <span class="obligatorio">*</span>
+                            <textarea class="e-input" rows="3" maxlength="500" @bind="_motivo" @bind:event="oninput"
+                                      placeholder="Qué pasó: por ejemplo, se confirmó la orden equivocada; el banco no debitó la cuenta."></textarea>
+                        </label>
+                        @if (_intento && MotivoCorto) { <p class="texto-alerta">Escriba qué pasó (al menos 10 caracteres): queda en el recorrido y en la auditoría.</p> }
+                        <label class="campo campo-ancho">
+                            <input type="checkbox" @bind="_entiendo" /> Entiendo que el reverso no se deshace: la orden queda reversada y su comprobante anulado.
+                        </label>
+                    }
+                }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _visible = false)" />
+        @if (_vista is { CanReverse: true })
+        {
+            <DialogButton Content="Reversar el pago" IsPrimary="true" CssClass="e-danger" Disabled="@(!_entiendo || _carga.Activa)" OnClick="@ReversarAsync" />
+        }
+    </DialogButtons>
+</SfDialog>
+
+@code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private readonly EstadoDeCarga _carga = new();
+    private ReversoDelPagoDto? _vista;
+    private ClaveDeOperacion _clave = new();
+    private bool _visible, _entiendo, _intento;
+    private string _motivo = "";
+    private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today);
+
+    /// <summary>Avisa la orden reversada, para que la pantalla que lo abrió recargue.</summary>
+    [Parameter] public EventCallback<Guid> Reversado { get; set; }
+
+    private string Titulo => _vista is null ? "Reversar el pago" : $"Reversar el pago de la orden {_vista.OrderNumber}";
+    private bool MotivoCorto => _motivo.Trim().Length < 10;
+
+    public async Task AbrirAsync(Guid orden)
+    {
+        (_vista, _motivo, _entiendo, _intento, _clave) = (null, "", false, false, new ClaveDeOperacion());
+        _visible = true;
+        StateHasChanged();
+        using var carga = _carga.Iniciar();
+        var r = await ResultadosApi.VistaDelReversoAsync(orden);
+        if (!r.IsSuccess)
+        {
+            _visible = false;
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo revisar el pago.");
+            return;
+        }
+        _vista = r.Value;
+        _fecha = r.Value!.Today;
+    }
+
+    private async Task ReversarAsync()
+    {
+        _intento = true;
+        if (_vista is null || MotivoCorto || !_entiendo) return;
+        if (_vista.PaidOn is { } pagado && (_fecha < pagado || _fecha > _vista.Today))
+        {
+            await Notification.WarningAsync($"La fecha del reverso va entre la del pago ({pagado:dd/MM/yyyy}) y hoy.");
+            return;
+        }
+        using var carga = _carga.Iniciar();
+        var r = await ResultadosApi.ReversarAsync(_vista.OrderPublicId, new ReversarPagoRequest(_motivo.Trim(), _fecha), _clave);
+        if (!r.IsSuccess)
+        {
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reversar el pago.");
+            return;
+        }
+        _visible = false;
+        await Notification.SuccessAsync($"Pago de la orden {_vista.OrderNumber} reversado.");
+        await Reversado.InvokeAsync(_vista.OrderPublicId);
+    }
+}

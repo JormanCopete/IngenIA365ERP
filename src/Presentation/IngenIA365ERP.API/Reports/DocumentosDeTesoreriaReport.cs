@@ -80,6 +80,9 @@ public static class DocumentosDeTesoreriaReport
             });
             page.Content().PaddingTop(10).Column(col =>
             {
+                // Feature 034, D-04: el comprobante de un pago reversado sale con su anulación arriba, en un recuadro, para que nadie lo tome por válido.
+                if (m.VoidNote is { Length: > 0 } anulado)
+                    col.Item().PaddingBottom(8).Border(1.5f).Padding(6).Text(anulado).Bold().FontSize(12);
                 void Fila(string rotulo, string? valor) => col.Item().Row(r =>
                 {
                     r.ConstantItem(150).Text(rotulo).Bold();

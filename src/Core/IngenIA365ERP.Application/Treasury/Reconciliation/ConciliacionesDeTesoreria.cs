@@ -84,7 +84,9 @@ public static class ConciliacionesDeTesoreria
                            join o in db.PaymentOrders.AsNoTracking() on res.PaymentOrderId equals o.Id
                            join i in db.PaymentBatchItems.AsNoTracking() on o.Id equals i.PaymentOrderId
                            join b in db.PaymentBatches.AsNoTracking() on i.PaymentBatchId equals b.Id
-                           where res.Outcome == DisbursementOutcome.Disbursed && o.Form != PaymentForm.Check && i.IsLive && b.BankAccountId == cuenta.Id
+                           // Feature 034, D-04: un pago reversado no salió de la cuenta: no se cruza con el extracto.
+                           where res.Outcome == DisbursementOutcome.Disbursed && o.Status != PaymentOrderState.Reversed && o.Form != PaymentForm.Check && i.IsLive
+                                 && b.BankAccountId == cuenta.Id
                                  && res.OccurredOn >= desde && res.OccurredOn <= hasta
                            select new { res.PublicId, o.Number, res.OccurredOn, res.Amount, res.TreasuryReference }).ToListAsync(ct);
         lista.AddRange(pagos.Select(p => new RegistroDisponible(ReconciliationRecordKind.TreasuryPayment, p.PublicId, p.Number, p.OccurredOn, StatementLineDirection.Debit,

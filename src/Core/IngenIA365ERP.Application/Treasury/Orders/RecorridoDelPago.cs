@@ -16,7 +16,7 @@ public sealed record HitoDelPagoDto(DateTime At, string Stage, string Title, str
 
 /// <summary>
 /// El recorrido de una orden: su etapa y estado en palabras, qué sigue y los hitos en orden. <c>NextStep</c> dice qué hace falta para avanzar (o nulo si
-/// terminó). (nuevo)
+/// terminó). <c>Reversible</c> (D-04): el pago confirmado es de los que Tesorería reversa; la vista previa dice si algo más lo impide. (nuevo)
 /// </summary>
 public sealed record RecorridoDelPagoDto(
     Guid OrderPublicId,
@@ -26,7 +26,8 @@ public sealed record RecorridoDelPagoDto(
     string Stage,
     string Status,
     string? NextStep,
-    IReadOnlyList<HitoDelPagoDto> Milestones);
+    IReadOnlyList<HitoDelPagoDto> Milestones,
+    bool Reversible = false);
 
 /// <summary>
 /// <c>GET /api/treasury/payment-orders/{id}/trace</c> (<c>Treasury.Orders.View</c>): el recorrido de la orden con lo que ya guardan sus tablas —la orden, los
@@ -136,12 +137,17 @@ public sealed class GetPaymentOrderTraceQueryHandler(IApplicationDbContext db) :
                 string.Create(Es, $"El {r.OccurredOn:dd/MM/yyyy} por {r.Amount:N2} · referencia {r.TreasuryReference}{(r.CheckNumber is null ? "" : $" · cheque {r.CheckNumber}")} · {NombresDeTesoreria.FuenteDelResultado(r.Source)}{(r.Reason is null ? "" : $" · {r.Reason}")}"),
                 Problem: !bueno));
         }
+        var reverso = resultados.FirstOrDefault(r => r.Outcome == DisbursementOutcome.Reversed);
         foreach (var c in comprobantes)
         {
             hitos.Add(new(c.IssuedAt, NombresDeTesoreria.Pagado, $"Comprobante de pago {c.Number}", null,
                 string.Create(Es, $"Bruto {c.GrossAmount:N2} · retención {c.WithholdingAmount:N2} · neto {c.NetAmount:N2}")));
             if (c.SentAt is { } enviado)
                 hitos.Add(new(enviado, NombresDeTesoreria.Pagado, "Comprobante enviado al beneficiario", null, c.SentTo));
+            // Feature 034, D-04: reversado el pago, su comprobante queda anulado.
+            if (reverso is not null)
+                hitos.Add(new(reverso.RecordedAt, NombresDeTesoreria.Devuelto, $"Comprobante de pago {c.Number} anulado", reverso.RecordedByName,
+                    "El pago se reversó: el comprobante ya no vale.", Problem: true));
         }
         if (orden.Status == PaymentOrderState.Voided && resultados.All(r => r.Outcome != DisbursementOutcome.Voided))
             hitos.Add(new(orden.UpdatedAt ?? orden.ReceivedAt, NombresDeTesoreria.Devuelto, "Orden anulada", orden.VoidedByName ?? orden.UpdatedBy, orden.VoidReason,
@@ -149,8 +155,13 @@ public sealed class GetPaymentOrderTraceQueryHandler(IApplicationDbContext db) :
 
         return Result.Success(new RecorridoDelPagoDto(orden.PublicId, orden.Number, orden.BeneficiaryName, orden.NetAmount, NombresDeTesoreria.EtapaDeOrden(orden.Status),
             NombresDeTesoreria.Orden(orden.Status), QueSigue(orden, items.Where(i => i.IsLive).Select(i => lotes.GetValueOrDefault(i.PaymentBatchId)).FirstOrDefault()),
-            hitos.OrderBy(h => h.At).ToList()));
+            hitos.OrderBy(h => h.At).ToList(), Reversible(orden)));
     }
+
+    /// <summary>Feature 034, D-04: el pago confirmado es de los que Tesorería reversa (sin mirar las agrupadas, la conciliación ni la persona: eso lo dice la vista previa).</summary>
+    public static bool Reversible(PaymentOrder orden) =>
+        Domain.Treasury.Resultados.ReversoDelPago.Evaluar(orden.Status, orden.Form, orden.Origin,
+            orden.ConsolidatedIntoOrderId is not null && !AgrupacionDeOrdenes.EsAgrupadora(orden), []) is null;
 
     /// <summary>Qué hace falta para que la orden avance, en palabras de la persona; nulo si terminó.</summary>
     public static string? QueSigue(PaymentOrder orden, PaymentBatch? lote) => orden.Status switch
@@ -169,6 +180,9 @@ public sealed class GetPaymentOrderTraceQueryHandler(IApplicationDbContext db) :
         PaymentOrderState.Sent => "Registrar el resultado: confirmar el pago con su constancia (Resultados) o cargar la respuesta del banco.",
         PaymentOrderState.Grouped => "Se paga con su orden agrupadora.",
         PaymentOrderState.Rejected or PaymentOrderState.RejectedOnArrival => "El origen decide si la vuelve a girar (regiro) con otra cuenta o forma.",
+        PaymentOrderState.Reversed when orden.Origin == PaymentOrderOrigin.AccountingPayable =>
+            "Nada en esta orden: el pago se reversó. La cuenta por pagar vuelve a «Por pagar» cuando Contabilidad registre el reverso; prográmela otra vez si hay que pagarla.",
+        PaymentOrderState.Reversed => "Nada en esta orden: el pago se reversó. Si hay que pagarla, registre una orden manual nueva.",
         _ => null,
     };
 }

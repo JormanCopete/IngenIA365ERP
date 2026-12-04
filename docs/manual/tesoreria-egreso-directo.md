@@ -94,9 +94,34 @@ Una cuenta por pagar digitada en un comprobante manual **sin documento cruce** a
 y su pago llevan esa clave y la restan; el pago debita la misma cuenta donde quedó la deuda. Un comprobante reversado no aparece. Lo que llega de otro módulo
 sin cruce tampoco (por ejemplo, lo recaudado para terceros: eso se paga con su cruce).
 
+## Reversar un pago confirmado por error (D-04) — Recorrido › «Reversar el pago»
+
+Cuando se confirmó como pagada una orden que **el banco no pagó** (se marcó la orden equivocada, se confirmó antes de tiempo), se
+reversa desde su **Recorrido**, con el permiso **«Reversar un pago confirmado por error»** (`Treasury.Payments.Reverse`; lo trae el
+perfil sugerido «Aprobador de Tesorería»). Si el banco sí pagó y después devolvió el dinero, eso no es un reverso: es una **nota
+bancaria**.
+
+- **Qué se reversa**: las cuentas por pagar contables (también las del egreso directo) y las órdenes manuales, pagadas por
+  transferencia o pago a tercero. Una orden pagada dentro de una agrupada se reversa con la agrupada, y se reversan todas juntas.
+- **Qué no**: el giro de otro módulo (Cartera, Captaciones, Recaudo) ya avisó «pagado» y el módulo actuó: el dinero devuelto entra
+  por Recaudo como giro devuelto y el módulo emite una orden nueva. El cheque va por **Cheques girados** (anular o no cobrado). La
+  factura de proveedor ya se informó a Comercial y todavía no se reversa desde Tesorería. Tampoco el pago confirmado con una línea
+  del extracto o ya conciliado (el dinero salió de la cuenta; si el cruce fue un error, se deshace primero en la conciliación), ni el
+  que Contabilidad rechazó (se resuelve primero en la bandeja de mensajes).
+- **Quién**: otra persona que la que confirmó el pago, salvo que la cooperativa tenga encendido `UnaPersonaHaceTodo`.
+- **Cómo**: la ventana muestra el pago, qué pasa al reversar y el **espejo contable línea por línea**. Se escribe el motivo (queda en
+  el recorrido y en la auditoría), la fecha —entre la del pago y hoy— y se confirma que no se deshace.
+- **Qué queda**: un resultado «Pago reversado» con fecha, motivo y quién; la orden en **Reversada** (etapa «Devuelto o anulado»);
+  el comprobante de pago **anulado** (la lista lo marca, no se envía y el PDF lleva «ANULADO» con la fecha y el motivo); y en
+  Contabilidad el hecho **«Pago girado reversado»** (PGR), el espejo exacto del pago: débito al banco, crédito a la cuenta por
+  pagar donde estaba la deuda. Cada línea se resuelve con las reglas del hecho que deshace, así que no pide reglas nuevas; sí pide
+  el tipo de comprobante del PGR (se siembra `TP` «pendiente de validar»). Si el pago no pasó a Contabilidad, el reverso tampoco.
+- **Y después**: la cuenta por pagar vuelve a «Por pagar» cuando Contabilidad registra el reverso y se programa otra vez; la orden
+  manual se registra de nuevo. Una cuenta por pagar admite varias órdenes (pagos parciales o volver a pagarla): cada orden tiene su
+  propia identidad y el documento va aparte.
+
 ## Lo que no cambió y lo que falta
 
-- Un pago confirmado como girado no se devuelve desde las pantallas: hoy se corrige con un comprobante manual en Contabilidad. El
-  **reverso controlado** (D-04: permiso, motivo y comprobante espejo) quedó para una fase aparte.
+- El reverso de la factura de proveedor (avisa a Comercial) y el del cheque siguen sus caminos de siempre; ver la sección anterior.
 - Especificación: [specs/034-tesoreria-flujo-claro/](../../specs/034-tesoreria-flujo-claro/spec.md); la de la 030 en
   [specs/030-tesoreria-egreso-directo/](../../specs/030-tesoreria-egreso-directo/spec.md).

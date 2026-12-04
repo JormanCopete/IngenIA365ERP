@@ -249,7 +249,7 @@
 </SfDialog>
 
 <DialogoDeMotivo @ref="_motivo" />
-<RecorridoDelPago @ref="_recorrido" />
+<RecorridoDelPago @ref="_recorrido" Cambio="@(_ => CargarAsync())" />
 </PermissionGate>
 
 @code {

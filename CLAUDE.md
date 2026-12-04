@@ -493,8 +493,16 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   del servidor** (`/api/treasury/direct-payments`: `setup`, `review` sin grabar, y el registro con `Idempotency-Key`) dentro de
   `TransaccionExplicita`: aprobar y enviar son pasos opcionales con punto de guardado; si un paso obligatorio falla no queda nada. Su tipo de
   comprobante lo fija `TES/Egreso.TiposDeComprobante` (defecto `CG`) y lo exige el servidor; vive en `Application/Egresos` porque Tesorería
-  no conoce Contabilidad. Pendiente: el reverso controlado de un pago confirmado (D-04) y la prueba a mano. Receta:
-  `docs/manual/tesoreria-egreso-directo.md`.
+  no conoce Contabilidad. **Reverso controlado (D-04, 2026-12-04)**: `GET/POST /api/treasury/payment-orders/{id}/reversal`
+  (`Treasury.Payments.Reverse`, motivo, fecha entre la del pago y hoy, otra persona que la que confirmó salvo `UnaPersonaHaceTodo`) sólo
+  para cuenta por pagar contable y orden manual por transferencia o pago a tercero (la agrupada con su agrupadora); **enmienda FR-199
+  sólo para ellas**: el giro de un origen, el cheque y la factura de proveedor no se reversan aquí, ni lo conciliado, lo confirmado por
+  extracto o lo que Contabilidad rechazó. Deja un resultado `Reversed` (la orden queda `Reversed`, final: la UK `(PaymentOrderId, Outcome)`
+  no admite otro «girada»), el comprobante de pago anulado (sin columna: lo dice el resultado) y el hecho `PagoGiradoReversado` (PGR, `TP`),
+  el espejo exacto de los hechos del pago con `originalFactType` por línea: Contabilidad la resuelve con las reglas del hecho original. Las
+  órdenes de una cuenta por pagar contable llevan su propio `OriginOrderPublicId` (con el del documento chocaban en la UK
+  `(Origin, OriginOrderPublicId)`, también en pagos parciales); el documento va en `SourceDocumentPublicId`. Pendiente: la prueba a mano.
+  Receta: `docs/manual/tesoreria-egreso-directo.md`.
 - **Cotejo con cifras de referencia (2026-11-28, implantación)**: menú «Implantación», `/implantacion/cotejo/{cuentas|terceros|creditos|cuentas-de-asociados|asociados}`,
   un permiso por área (`Implantacion.Cotejo.Contabilidad/.Cartera/.Captaciones/.Asociados`, los siembra la API y los trae el rol integrado `Implantacion`, que sólo tiene esos cuatro). Se sube el archivo de la cooperativa,
   el ERP calcula al corte y dice partida por partida cuadra / diferencia / sólo en el ERP / sólo en la referencia; resumen por grupo, detalle y Excel.
