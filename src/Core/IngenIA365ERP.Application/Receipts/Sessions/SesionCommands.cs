@@ -276,7 +276,8 @@ public sealed record RegisterCashMovementCommand(
     string Reason,
     Guid? CounterpartSessionPublicId = null,
     Guid? SecondCustodianUserPublicId = null,
-    string? BagSeal = null) : IRequest<Result<CashMovementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
+    string? BagSeal = null,
+    decimal? Total = null) : IRequest<Result<CashMovementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
 {
     public Guid OperationKey { get; init; }
 }
@@ -288,7 +289,11 @@ public sealed class RegisterCashMovementCommandValidator : AbstractValidator<Reg
         RuleFor(x => x.SessionPublicId).NotEmpty();
         RuleFor(x => x.Kind).Must(k => k is CashMovementKindR.SupplyFromVault or CashMovementKindR.WithdrawToVault or CashMovementKindR.TransferBetweenBoxes)
             .WithMessage("El movimiento es abastecer desde la bóveda, retirar a la bóveda o trasladar a otra caja.");
-        RuleFor(x => x.Denominations).NotEmpty().WithMessage("Cuente el efectivo por denominaciones.");
+        // 2026-12-03 (pedido del dueño): la entrega a otra caja también admite un solo valor (Total), como la apertura y el arqueo; lo que toca la caja
+        // fuerte se sigue contando por billetes, porque la caja fuerte lleva su saldo por denominación.
+        RuleFor(x => x.Denominations).Must((x, d) => d.Count > 0 || (x.Total is > 0m && x.Kind == CashMovementKindR.TransferBetweenBoxes))
+            .WithMessage(x => x.Kind == CashMovementKindR.TransferBetweenBoxes ? "Cuente el efectivo que entrega." : "Cuente el efectivo por denominaciones.");
+        RuleFor(x => x.Total).GreaterThan(0m).When(x => x.Total is not null).WithMessage("El valor tiene que ser mayor que cero.");
         RuleFor(x => x.Reason).NotEmpty().MaximumLength(500);
         RuleFor(x => x.CounterpartSessionPublicId).NotEmpty().When(x => x.Kind == CashMovementKindR.TransferBetweenBoxes)
             .WithMessage("Indique la sesión de la caja que recibe.");
@@ -360,6 +365,16 @@ public sealed class RegisterCashMovementCommandHandler(
         var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, request.Denominations, ct);
         if (denominaciones.IsFailure) return Result.Failure<CashMovementDto>(denominaciones.Error);
         var valor = denominaciones.Value.Sum(d => d.Valor);
+        // 2026-12-03: sin billetes, la entrega a otra caja puede venir con un solo valor, salvo que la cooperativa exija contar por denominaciones.
+        if (denominaciones.Value.Count == 0 && request.Total is > 0m)
+        {
+            if (request.Kind != CashMovementKindR.TransferBetweenBoxes)
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
+                    "La caja fuerte lleva su saldo por billetes: cuente billete por billete lo que lleva o saca."));
+            if (await FormaDeConteoDelEfectivo.ExigeDenominacionesAsync(parametros, hoy, ct))
+                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.ConteoPorDenominaciones());
+            valor = request.Total.Value;
+        }
         if (valor <= 0m) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("El movimiento tiene que llevar efectivo."));
 
         // Cerrojos: setup → día (compartido) → sesiones por Id → bóveda → numeración.
