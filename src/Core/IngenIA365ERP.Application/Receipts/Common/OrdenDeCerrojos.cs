@@ -24,6 +24,7 @@ public sealed class OrdenDeCerrojos
     private string _ultimoNombre = "ninguno";
     private Guid _transaccion;
     private readonly Dictionary<string, bool> _filasUnicas = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<long, bool>> _filas = new(StringComparer.Ordinal);
 
     /// <summary>
     /// Ata el orden a la transacción en curso: si es otra que la de los cerrojos anotados, empieza de cero. El orden rige dentro de una transacción;
@@ -38,6 +39,7 @@ public sealed class OrdenDeCerrojos
         _ultimo = 0;
         _ultimoNombre = "ninguno";
         _filasUnicas.Clear();
+        _filas.Clear();
     }
 
     /// <summary>La posición global de un nivel de Recaudo.</summary>
@@ -72,6 +74,26 @@ public sealed class OrdenDeCerrojos
     /// <summary>Anota la configuración tomada y su modo (ver <see cref="YaTieneLaFilaUnica"/>). (nuevo)</summary>
     public void AnotarFilaUnica(string nombre, bool exclusivo) =>
         _filasUnicas[nombre] = exclusivo || (_filasUnicas.TryGetValue(nombre, out var era) && era);
+
+    /// <summary>
+    /// Feature 034 (2026-12-04, error del egreso directo en producción): <c>true</c> si la transacción ya tiene todas esas filas de la tabla con al
+    /// menos ese modo —las bloqueó antes o las creó ella—. Volver a pedirlas es re-entrante, como la configuración: no espera a nadie, así que no puede
+    /// cruzarse con otra transacción y vale aun después de la numeración. Lo necesita una operación compuesta, que corre varios comandos enteros en una
+    /// sola transacción: el egreso directo numera la orden y después arma el lote, que vuelve a pedir la cuenta de origen y la orden. Pedir en
+    /// exclusivo una fila que se tomó compartida no es re-entrante. (nuevo)
+    /// </summary>
+    public bool YaTieneLasFilas(string tabla, IReadOnlyCollection<long> ids, bool exclusivo) =>
+        ids.Count > 0 && _filas.TryGetValue(tabla, out var tomadas) && ids.All(id => tomadas.TryGetValue(id, out var era) && (era || !exclusivo));
+
+    /// <summary>
+    /// Anota las filas que la transacción ya tiene (ver <see cref="YaTieneLasFilas"/>): las que bloqueó o las que acaba de crear, que son suyas en exclusivo
+    /// hasta confirmar. (nuevo)
+    /// </summary>
+    public void AnotarFilas(string tabla, IEnumerable<long> ids, bool exclusivo)
+    {
+        if (!_filas.TryGetValue(tabla, out var tomadas)) _filas[tabla] = tomadas = [];
+        foreach (var id in ids) tomadas[id] = exclusivo || (tomadas.TryGetValue(id, out var era) && era);
+    }
 
     /// <summary>La última posición tomada (cero si ninguna).</summary>
     public int Ultimo => _ultimo;

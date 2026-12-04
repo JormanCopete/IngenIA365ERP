@@ -105,11 +105,16 @@
         StateHasChanged();
         if (_cuentas.Count == 0)
         {
-            using var carga = _carga.Iniciar();
-            var c = await CuentasApi.CuentasAsync();
-            _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0 && x.Status == 1).ToList() ?? [] : [];
-            // Con una sola cuenta de pagos no hay nada que elegir.
-            if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
+            using (_carga.Iniciar())
+            {
+                var c = await CuentasApi.CuentasAsync();
+                _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0 && x.Status == 1).ToList() ?? [] : [];
+                // Con una sola cuenta de pagos no hay nada que elegir.
+                if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
+            }
+            // La ventana la abre la página por @ref y la página no la vuelve a dibujar (sus parámetros no cambian): sin esto el indicador y el botón
+            // deshabilitado quedaban para siempre (producción, 2026-12-04).
+            StateHasChanged();
         }
     }
 

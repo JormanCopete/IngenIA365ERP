@@ -366,7 +366,7 @@ public sealed class RegisterDirectPaymentCommandValidator : AbstractValidator<Re
     }
 }
 
-public sealed class RegisterDirectPaymentCommandHandler(IApplicationDbContext db, ReglasDelEgresoDirecto reglas, ISender sender)
+public sealed class RegisterDirectPaymentCommandHandler(IApplicationDbContext db, ReglasDelEgresoDirecto reglas, ISender sender, ICerrojoDeTesoreria cerrojo)
     : IRequestHandler<RegisterDirectPaymentCommand, Result<EgresoDirectoDto>>
 {
     public const string CodigoInvalido = "Treasury.DirectPayment.Invalid";
@@ -388,6 +388,14 @@ public sealed class RegisterDirectPaymentCommandHandler(IApplicationDbContext db
             var tipo = e.VoucherTypeCode.Trim().ToUpperInvariant();
             var concepto = e.Concept.Trim();
 
+            // 0. Los cerrojos de lo que ya existe, en su orden y antes de numerar nada (data-model §0.5). El egreso corre comandos enteros en una sola
+            //    transacción: la orden numera y después el lote vuelve a pedir la cuenta de origen, la orden y el lote. Sin esto el cerrojo lanzaba «pidió
+            //    TES_BankAccounts después de la numeración» y el egreso no se registraba (producción, 2026-12-04). La cuenta va en exclusivo porque marcar
+            //    enviado la pide así; la orden y el lote los crea esta transacción y se anotan como suyos al crearlos.
+            await cerrojo.TomarSetupAsync(ct: ct);
+            var cuentaId = await db.OwnBankAccounts.AsNoTracking().Where(c => c.PublicId == e.BankAccountPublicId).Select(c => c.Id).SingleAsync(ct);
+            await cerrojo.BloquearAsync(NivelDeTesoreria.CuentaDeOrigen, [cuentaId], exclusivo: true, ct);
+
             // 1. La causación en Contabilidad.
             var borrador = await sender.Send(new SaveDraftDocumentCommand(null, tipo, e.Date, $"Egreso: {concepto}", ReglasDelEgresoDirecto.Lineas(e)), ct);
             if (borrador.IsFailure) return Fallo(borrador.Error);
@@ -403,6 +411,8 @@ public sealed class RegisterDirectPaymentCommandHandler(IApplicationDbContext db
                 { OperationKey = Guid.NewGuid() }, ct);
             if (orden.IsFailure) return Fallo(orden.Error);
             var ordenId = orden.Value.PaymentOrderPublicId!.Value;
+            var ordenInterna = await db.PaymentOrders.AsNoTracking().Where(o => o.PublicId == ordenId).Select(o => o.Id).SingleAsync(ct);
+            cerrojo.AnotarFilasPropias(NivelDeTesoreria.Ordenes, [ordenInterna]);
             if (e.Form == PaymentBatchForm.Checks)
             {
                 var cheque = await sender.Send(new PayPaymentOrderByCheckCommand(ordenId, "Egreso directo pagado con cheque") { OperationKey = Guid.NewGuid() }, ct);
@@ -422,6 +432,8 @@ public sealed class RegisterDirectPaymentCommandHandler(IApplicationDbContext db
                 { OperationKey = Guid.NewGuid() }, ct);
             if (lote.IsFailure) return Fallo(lote.Error);
             var estado = lote.Value;
+            var loteInterno = await db.PaymentBatches.AsNoTracking().Where(b => b.PublicId == estado.PublicId).Select(b => b.Id).SingleAsync(ct);
+            cerrojo.AnotarFilasPropias(NivelDeTesoreria.Lote, [loteInterno]);
             if (estado.Status == PaymentBatchState.Draft)
             {
                 var enviado = await sender.Send(new SubmitPaymentBatchCommand(estado.PublicId) { OperationKey = Guid.NewGuid() }, ct);

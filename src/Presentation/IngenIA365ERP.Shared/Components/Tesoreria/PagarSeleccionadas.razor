@@ -140,16 +140,21 @@
         _usos = [];
         _visible = true;
         StateHasChanged();
-        using var carga = _carga.Iniciar();
-        if (_cuentas.Count == 0)
+        using (_carga.Iniciar())
         {
-            var c = await CuentasApi.CuentasAsync();
-            _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0 && x.Status == 1).ToList() ?? [] : [];
+            if (_cuentas.Count == 0)
+            {
+                var c = await CuentasApi.CuentasAsync();
+                _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0 && x.Status == 1).ToList() ?? [] : [];
+            }
+            // La cuenta programada de las órdenes (si todas dicen la misma) o la única de pagos.
+            var programadas = _ordenes.Select(o => o.ScheduledBankAccountPublicId).Where(c => c is not null).Distinct().ToList();
+            _cuenta = programadas.Count == 1 ? programadas[0]!.Value.ToString() : _cuentas.Count == 1 ? _cuentas[0].PublicId.ToString() : "";
+            await CuentaElegidaAsync();
         }
-        // La cuenta programada de las órdenes (si todas dicen la misma) o la única de pagos.
-        var programadas = _ordenes.Select(o => o.ScheduledBankAccountPublicId).Where(c => c is not null).Distinct().ToList();
-        _cuenta = programadas.Count == 1 ? programadas[0]!.Value.ToString() : _cuentas.Count == 1 ? _cuentas[0].PublicId.ToString() : "";
-        await CuentaElegidaAsync();
+        // La ventana la abre la página por @ref y la página no la vuelve a dibujar (sus parámetros no cambian): sin esto el indicador quedaba encendido
+        // (producción, 2026-12-04).
+        StateHasChanged();
     }
 
     private async Task CuentaElegidaAsync()
