@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Inventory.Common;
 using IngenIA365ERP.Application.Inventory.Documents.Efectos;
 using IngenIA365ERP.Application.Inventory.Pricing;
+using IngenIA365ERP.Application.Inventory.Sales;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Costing;
@@ -105,12 +106,43 @@ public sealed class SaveInventoryDraftCommandHandler(
     Counts.BloqueoPorConteo? bloqueoPorConteo = null,
     ReglasDeSeguimiento? seguimiento = null,
     ILectorDeParametros? parametros = null)
-    : IRequestHandler<SaveInventoryDraftCommand, Result<InventoryDocumentDto>>
+    : IRequestHandler<SaveInventoryDraftCommand, Result<InventoryDocumentDto>>,
+      IRequestHandler<CalcularBorradorDeVentaQuery, Result<CalculoDeVentaDto>>
 {
     private readonly IReadOnlyList<IBorradorDeGrupo> _deGrupo = borradoresDeGrupo?.ToList() ?? [];
 
     public async Task<Result<InventoryDocumentDto>> Handle(SaveInventoryDraftCommand request, CancellationToken ct)
     {
+        return await ProcesarAsync(request, null, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño): los totales de la venta sin guardar. Corre el mismo guardado —las mismas reglas, precios, promociones,
+    /// impuestos y totales— hasta el punto de escribir, arma el cálculo con el documento en memoria y descarta todo: ni el documento, ni sus
+    /// líneas, ni sus descuentos, ni las solicitudes de aprobación llegan a la base.
+    /// </summary>
+    public async Task<Result<CalculoDeVentaDto>> Handle(CalcularBorradorDeVentaQuery request, CancellationToken ct)
+    {
+        CalculoDeVentaDto? calculo = null;
+        try
+        {
+            var r = await ProcesarAsync(new SaveInventoryDraftCommand(request.DocumentPublicId, DocumentClassGroup.Sales, request.Draft),
+                async (documento, delGrupo) => calculo = await CalculoDeVenta.ArmarAsync(db, documento, delGrupo, ct), ct);
+            return r.IsFailure ? Result.Failure<CalculoDeVentaDto>(r.Error) : Result.Success(calculo!);
+        }
+        finally
+        {
+            db.DescartarCambios();
+        }
+    }
+
+    /// <summary>
+    /// El guardado del borrador. Con <paramref name="alCalcular"/> no escribe: lo llama con el documento armado en memoria y no devuelve detalle.
+    /// </summary>
+    private async Task<Result<InventoryDocumentDto>> ProcesarAsync(SaveInventoryDraftCommand request,
+        Func<InventoryDocument, ResultadoDelBorrador, Task>? alCalcular, CancellationToken ct)
+    {
+        var soloCalcular = alCalcular is not null;
         var borrador = request.Draft;
         var actor = await actorActual.ObtenerAsync(ct);
         if (actor.UserId is not { } usuario) return Falla(ErroresDelDocumento.SinUsuario());
@@ -371,7 +403,7 @@ public sealed class SaveInventoryDraftCommandHandler(
         documento.CostTotal = vivas.Sum(l => l.TotalCost ?? 0m);
 
         // (8b) Lo del grupo: satélites, vínculos, impuestos y totales (compras).
-        var enCurso = new BorradorEnCurso(documento, tipo, borrador, bodega);
+        var enCurso = new BorradorEnCurso(documento, tipo, borrador, bodega) { SoloCalcular = soloCalcular };
         var delGrupo = ResultadoDelBorrador.Vacio;
         if (deGrupo is not null)
         {
@@ -400,6 +432,12 @@ public sealed class SaveInventoryDraftCommandHandler(
             var veredicto = await seguimiento.EvaluarAsync(documento, ct);
             avisos.AddRange(veredicto.Errores);
             avisos.AddRange(veredicto.Avisos);
+        }
+
+        if (alCalcular is not null)
+        {
+            await alCalcular(documento, delGrupo);
+            return Result.Success<InventoryDocumentDto>(null!);
         }
 
         try

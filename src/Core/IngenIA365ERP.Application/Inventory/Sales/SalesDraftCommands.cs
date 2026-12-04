@@ -221,6 +221,8 @@ public sealed class BorradorDeVenta(
         var datos = pedido.Sales ?? DatosDeVentaDelBorrador.Vacio;
         var actor = await actorActual.ObtenerAsync(ct);
         var avisos = new List<Error>();
+        var soloCalcular = borrador.SoloCalcular;
+        var descuentosPorLinea = new Dictionary<int, IReadOnlyList<DocumentLineDiscount>>();
 
         // Vendedor (FR-057): se guarda aunque no esté vivo; la confirmación lo rechaza.
         documento.SalespersonId = null;
@@ -273,7 +275,8 @@ public sealed class BorradorDeVenta(
             if (precificada.IsFailure) return Result.Failure<ResultadoDelBorrador>(precificada.Error);
 
             // La fila del descuento no tiene navegación al documento: uno nuevo se guarda antes para tener su Id.
-            if (documento.Id == 0 && precificada.Value.Lineas.Any(l => l.Descuentos.Count > 0)) await db.SaveChangesAsync(ct);
+            // 2026-12-04: al sólo calcular no se guarda nada; las filas quedan en memoria con el documento sin Id y se descartan.
+            if (!soloCalcular && documento.Id == 0 && precificada.Value.Lineas.Any(l => l.Descuentos.Count > 0)) await db.SaveChangesAsync(ct);
 
             var ids = vivas.Where(l => l.Id != 0).Select(l => l.Id).Concat(documento.Lines.Where(l => l.IsDeleted && l.Id != 0).Select(l => l.Id)).ToList();
             var filas = ids.Count == 0 ? [] : await db.DocumentLineDiscounts.Where(d => ids.Contains(d.DocumentLineId) && !d.IsDeleted).ToListAsync(ct);
@@ -282,6 +285,7 @@ public sealed class BorradorDeVenta(
             {
                 var viejas = l.Id == 0 ? [] : filas.Where(f => f.DocumentLineId == l.Id).ToList();
                 var nuevas = PrecificacionDeVenta.AplicarALinea(documento, l, precificada.Value.Lineas.Single(x => x.LineNumber == l.LineNumber), viejas);
+                descuentosPorLinea[l.LineNumber] = nuevas.ToList();
                 foreach (var vieja in viejas)
                 {
                     vieja.DeletedAt = reloj.UtcNow;
@@ -304,7 +308,7 @@ public sealed class BorradorDeVenta(
             previstos = precificada.Value.Renglones.Select(r => new DocumentTaxLineDto(r.Linea, r.Kind, r.TaxRateCode, r.Rate, r.AmountPerUnit,
                 r.Base, r.Amount, r.Treatment, r.MunicipalityDaneCode, JsonSerializer.Serialize(r.Explicacion))).ToList();
 
-            if (pares.Any(p => p.Item2.RequiresApproval))
+            if (!soloCalcular && pares.Any(p => p.Item2.RequiresApproval))
             {
                 var pedidas = await aprobaciones.SolicitarAsync(documento, pares, null, ct);
                 if (pedidas.IsFailure) return Result.Failure<ResultadoDelBorrador>(pedidas.Error);
@@ -316,7 +320,8 @@ public sealed class BorradorDeVenta(
         if (vinculado.IsFailure) return Result.Failure<ResultadoDelBorrador>(vinculado.Error);
         avisos.AddRange(vinculado.Value);
 
-        // La cotización, el pedido y la remisión no cobran: sin pagos ni regla de persona inactiva de contado.
+        // La cotización, el pedido y la remisión no cobran: sin pagos ni regla de persona inactiva de contado. Al sólo calcular, tampoco.
+        if (soloCalcular) return Result.Success(new ResultadoDelBorrador(avisos, previstos, DescuentosPorLinea: descuentosPorLinea));
         if (!RutasDeVenta.Cobra(documento.Class)) return Result.Success(new ResultadoDelBorrador(avisos, previstos));
 
         // Pagos del borrador.

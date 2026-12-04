@@ -57,6 +57,18 @@ public class SalesEndpoints : ICarterModule
     private static void CicloComercial(IEndpointRouteBuilder app)
     {
         var cotizaciones = MapBorradoresDeVenta(app, "/api/inventory/sales/quotes", "Inventory Sales Quotes", "Inventory_Sales_Quotes", RutasDeVenta.Cotizaciones);
+        // 2026-12-04 (pedido del dueño): los totales de la cotización mientras se digita, sin guardarla (F9 guarda el borrador si se quiere).
+        // Corre el mismo guardado y lo descarta: 200 con los totales y lo de cada línea, o el error que daría guardar. Nuevo o sobre un borrador.
+        cotizaciones.MapPost("/calculate", async (SalesDraftInput body, ISender sender, CancellationToken ct) =>
+                await sender.Send(new CalcularBorradorDeVentaQuery(null, body.ComoBorrador(RutasDeVenta.Cotizaciones)), ct))
+            .WithName("Inventory_Sales_Quotes_Calculate")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(Ver);
+        cotizaciones.MapPost("/{id:guid}/calculate", async (Guid id, SalesDraftInput body, ISender sender, CancellationToken ct) =>
+                await sender.Send(new CalcularBorradorDeVentaQuery(id, body.ComoBorrador(RutasDeVenta.Cotizaciones)), ct))
+            .WithName("Inventory_Sales_Quotes_CalculateDraft")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(Ver);
         cotizaciones.MapPost("/{id:guid}/to-order", async (Guid id, ConvertirEnPedidoRequest? body, HttpContext http, ISender sender, CancellationToken ct) =>
             {
                 var result = await sender.Send(new ConvertQuoteToOrderCommand(id, body?.DocumentTypePublicId) { OperationKey = http.ClaveDeOperacion() }, ct);
