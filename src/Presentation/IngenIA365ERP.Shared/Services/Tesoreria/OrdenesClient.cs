@@ -17,6 +17,10 @@ public sealed class OrdenesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<OrdenDePagoDto>> OrdenAsync(Guid orden, CancellationToken ct = default) => Get<OrdenDePagoDto>($"{Base}/{orden}", ct);
 
+    /// <summary>Feature 034: el recorrido de la orden (lotes, archivos, resultados y comprobante) con quién hizo cada paso.</summary>
+    public Task<ResultadoDeInventario<RecorridoDelPagoDto>> RecorridoAsync(Guid orden, CancellationToken ct = default) =>
+        Get<RecorridoDelPagoDto>($"{Base}/{orden}/trace", ct);
+
     public Task<ResultadoDeInventario<IReadOnlyList<OrdenDePagoDto>>> CadenaAsync(Guid orden, CancellationToken ct = default) =>
         Get<IReadOnlyList<OrdenDePagoDto>>($"{Base}/{orden}/chain", ct);
 

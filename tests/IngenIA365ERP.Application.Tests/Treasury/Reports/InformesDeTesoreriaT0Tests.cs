@@ -29,6 +29,8 @@ public class InformesDeTesoreriaT0Tests
     {
         // La vista cash-flow (T2) pide el flujo por el mediador: aquí, un flujo vacío (corrida del 2026-10-26; InformesDeTesoreriaT2Tests prueba el lleno).
         _sender.Send(Arg.Any<GetCashFlowQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success(new CashFlowDto(CashFlowPeriodKind.Month, [], [])));
+        _sender.Send(Arg.Any<IngenIA365ERP.Application.Treasury.Payables.ListPayablesQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Result.Success<IReadOnlyList<IngenIA365ERP.Application.Treasury.Payables.PayableDto>>([]));
     }
 
     private TreasuryReportQueryHandler Handler() =>
@@ -128,6 +130,7 @@ public class InformesDeTesoreriaT0Tests
 
         var r = await Handler().Handle(new TreasuryReportQuery(VistasDeTesoreria.OrdenesPorEstado, Filtros()), default);
 
-        r.Value.Filas.Should().ContainSingle("la girada ya no está viva").Which.Valores[0].Should().Be("Pending");
+        // Feature 034: el estado sale en palabras de la persona (NombresDeTesoreria), no el nombre del enum.
+        r.Value.Filas.Should().ContainSingle("la girada ya no está viva").Which.Valores[0].Should().Be("Pendiente");
     }
 }

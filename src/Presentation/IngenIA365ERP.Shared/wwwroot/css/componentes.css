@@ -1998,3 +1998,25 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-lineas tr.linea-activa:has(+ tr.fila-de-saldos) td { border-bottom-color: transparent; }
 .grilla-lineas .saldo-en-linea strong { color: var(--texto-primario); font-weight: var(--peso-medio); }
 .grilla-lineas .texto-alerta { color: var(--alerta-texto); }
+
+/* Tesorería en cuatro etapas (feature 034, 2026-12-03, pedido del dueño): la barra de etapas del pago (Por pagar → Programado → En proceso → Pagado), el
+   recorrido de una orden como línea de tiempo y las pestañas con cifra de la bandeja. */
+.etapas-del-pago { display: flex; flex-wrap: wrap; gap: var(--gap-xs); margin-bottom: var(--gap-sm); }
+.etapas-del-pago .etapa { padding: 2px var(--pad-sm); border-radius: var(--radio-pill); border: 1px solid var(--borde); background: var(--superficie-1);
+    color: var(--texto-tenue); font-size: var(--texto-sm); }
+.etapas-del-pago .etapa-hecha { background: var(--exito-fondo); color: var(--exito-texto); border-color: var(--exito); }
+.etapas-del-pago .etapa-actual { background: var(--acento); color: var(--texto-invertido); border-color: var(--acento); font-weight: var(--peso-fuerte); }
+.etapas-del-pago .etapa-devuelta { background: var(--peligro-fondo); color: var(--peligro-texto); border-color: var(--peligro); font-weight: var(--peso-fuerte); }
+.recorrido-del-pago { list-style: none; margin: 0; padding: 0 0 0 var(--pad-md); border-left: 2px solid var(--borde); }
+.recorrido-del-pago > li { position: relative; padding: var(--pad-xs) 0 var(--pad-sm) var(--pad-md); }
+.recorrido-del-pago > li::before { content: ""; position: absolute; left: calc(-1 * var(--pad-md) - 6px); top: 0.65em; width: 10px; height: 10px;
+    border-radius: var(--radio-pill); background: var(--acento); }
+.recorrido-del-pago > li.hito-problema::before { background: var(--peligro); }
+.recorrido-del-pago .hito-fecha { font-size: var(--texto-xs); color: var(--texto-tenue); font-variant-numeric: tabular-nums; margin-right: var(--gap-sm); }
+.recorrido-del-pago .hito-titulo { font-weight: var(--peso-medio); }
+.recorrido-del-pago .hito-problema .hito-titulo { color: var(--peligro-texto); }
+.pestanas-de-etapa { flex-wrap: wrap; }
+.pestanas-de-etapa .cifra { margin-left: var(--gap-xs); font-variant-numeric: tabular-nums; opacity: 0.85; }
+.tabla-de-eleccion td.columna-check, .tabla-de-eleccion th.columna-check { width: 2rem; text-align: center; }
+.problema-de-linea { color: var(--peligro-texto); font-size: var(--texto-sm); }
+.data-grid tr.fila-activa > td { background: var(--acento-suave); }

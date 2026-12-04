@@ -2446,15 +2446,34 @@ public static class ManualCatalogo
             ["cheque", "girar", "anular", "chequera", "banco", "beneficiario"], ["Tesorería activada.", "Cuenta bancaria y chequera registradas."],
             ["facturas-de-tesoreria", "maestros-bancos"], [], TipoDeTema.Proceso));
 
-        t.Add(Proceso("facturas-de-tesoreria", "Cuentas por pagar", Modulos.Tesoreria, "/tesoreria/cuentas-por-pagar",
-            "Pagar lo causado: las facturas de proveedor a crédito que confirma Comercial y las cuentas por pagar contables por tercero y documento cruce.",
+        // Feature 034 (2026-12-03): Cuentas por pagar se unificó en la Bandeja de pagos; la ruta vieja redirige. El slug se conserva por los enlaces.
+        t.Add(Proceso("facturas-de-tesoreria", "Bandeja de pagos", Modulos.Tesoreria, "/tesoreria/bandeja",
+            "Todo lo que hay que pagar en cuatro etapas —por pagar, programado, en proceso y pagado— más lo devuelto o anulado, con el recorrido de cada pago.",
             [
-                P("Tesorería → Cuentas por pagar", null, "/tesoreria/cuentas-por-pagar", "Abrir Cuentas por pagar"),
-                P("Convertir en orden", "Una cuenta por pagar contable se convierte en orden de la bandeja por todo o por una parte de lo pendiente; Tesorería no registra facturas ni causa gastos."),
-                P("Calendario", "Las órdenes abiertas por su fecha de pago, para preparar los lotes."),
+                P("Tesorería → Bandeja de pagos", "Las pestañas son las etapas y cada una dice cuántos pagos tiene; filtros por texto y fechas, totales y Excel.",
+                    "/tesoreria/bandeja", "Abrir la Bandeja"),
+                P("Por pagar", "Las cuentas por pagar contables y las facturas de proveedor. Elija varias y «Programar pago»: en una ventana se ajusta el valor de cada una, la fecha y la cuenta de salida; si una no se puede, se dice cuál y por qué y no se programa ninguna."),
+                P("Programado", "Las órdenes con fecha de pago. Las listas se eligen y «Pagar seleccionadas» arma un lote por cuenta y forma y lo envía a aprobación; las pendientes dicen qué les falta (por ejemplo, la cuenta destino del beneficiario) y se vuelven a validar. Abajo, el calendario: cuánto sale cada día."),
+                P("En proceso y pagado", "Los lotes por aprobar, con archivo o enviados, con el paso que sigue y la pantalla donde se hace; lo girado queda en «Pagado» y lo rechazado o anulado en «Devuelto o anulado»."),
+                P("Recorrido", "Cada pago muestra de dónde salió, quién hizo cada paso y qué sigue."),
             ],
-            ["facturas", "proveedores", "cuentas por pagar", "cxp", "vencimiento", "orden de pago"], ["Tesorería activada."],
-            ["cheques", "tesoreria-flujo-de-caja"], [], TipoDeTema.Proceso));
+            ["facturas", "proveedores", "cuentas por pagar", "cxp", "vencimiento", "orden de pago", "bandeja", "programar pago", "calendario de pagos", "recorrido"],
+            ["Tesorería activada."],
+            ["egreso-directo", "cheques", "tesoreria-flujo-de-caja"], ["/tesoreria/cuentas-por-pagar"], TipoDeTema.Proceso));
+
+        t.Add(Proceso("egreso-directo", "Egreso directo", Modulos.Tesoreria, "/tesoreria/egresos",
+            "Pagar un gasto que no viene de otro módulo (honorarios, servicios): causa el gasto y lo programa para pago en una sola operación, todo o nada.",
+            [
+                P("Tesorería → Egreso directo", null, "/tesoreria/egresos", "Abrir Egreso directo"),
+                P("Datos", "Beneficiario, fecha, concepto, cuenta de origen y forma (portal, archivo o cheque). El tipo de comprobante sale del parámetro de Tesorería «Egreso.TiposDeComprobante» (por defecto CG); el centro de costo se pide sólo si la cuenta lo exige."),
+                P("Retenciones", "Se eligen de las cuentas de retención con su tarifa vigente: el valor es base × tarifa y se puede corregir."),
+                P("Revisar", "Dice, sin grabar nada, qué falta campo por campo y línea por línea, a quién se paga y qué se hará al registrar."),
+                P("Registrar", "Causa, contabiliza, crea la orden y arma el lote; con «una persona hace todo» también lo aprueba y, por el portal, lo deja enviado. Si algo falla, no queda nada a medias."),
+                P("Confirmar el pago", "Por el portal, cuando el banco pagó, se confirma con la constancia (obligatoria); también desde Resultados del giro.", "/tesoreria/resultados", "Abrir Resultados del giro"),
+            ],
+            ["egreso", "gasto", "honorarios", "pago directo", "causacion", "retencion", "comprobante de egreso"],
+            ["Tesorería activada.", "Cuentas por pagar contables en la matriz de Tesorería.", "Cuenta destino aprobada del beneficiario (salvo cheque)."],
+            ["facturas-de-tesoreria", "cheques"], [], TipoDeTema.Proceso));
 
         t.Add(Consulta("/tesoreria/flujo-de-caja", "Flujo de caja", Modulos.Tesoreria,
             "Lo proyectado por categoría para cada semana o mes, contra lo real de los movimientos contabilizados de las cuentas bancarias propias.",
