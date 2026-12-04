@@ -68,15 +68,15 @@
         _recorrido = null;
         _visible = true;
         StateHasChanged();
-        using var carga = _carga.Iniciar();
+        var carga = _carga.Iniciar();
         var r = await OrdenesApi.RecorridoAsync(orden);
-        if (!r.IsSuccess)
-        {
-            _visible = false;
-            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar el recorrido del pago.");
-            return;
-        }
-        _recorrido = r.Value;
+        carga.Dispose();
+        if (r.IsSuccess) _recorrido = r.Value;
+        else _visible = false;
+        // La ventana la abre la página por @ref y la página no la vuelve a dibujar (sus parámetros no cambian): sin esto quedaba el indicador encendido y
+        // el recorrido sin mostrar (producción, 2026-12-04).
+        StateHasChanged();
+        if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar el recorrido del pago.");
     }
 
     private async Task ReversarAsync()

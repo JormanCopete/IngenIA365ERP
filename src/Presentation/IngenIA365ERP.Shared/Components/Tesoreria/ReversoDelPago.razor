@@ -93,16 +93,14 @@
         (_vista, _motivo, _entiendo, _intento, _clave) = (null, "", false, false, new ClaveDeOperacion());
         _visible = true;
         StateHasChanged();
-        using var carga = _carga.Iniciar();
+        var carga = _carga.Iniciar();
         var r = await ResultadosApi.VistaDelReversoAsync(orden);
-        if (!r.IsSuccess)
-        {
-            _visible = false;
-            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo revisar el pago.");
-            return;
-        }
-        _vista = r.Value;
-        _fecha = r.Value!.Today;
+        carga.Dispose();
+        if (r.IsSuccess) (_vista, _fecha) = (r.Value, r.Value!.Today);
+        else _visible = false;
+        // La ventana la abre el recorrido por @ref y nadie más la vuelve a dibujar: sin esto quedaba el indicador encendido (producción, 2026-12-04).
+        StateHasChanged();
+        if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo revisar el pago.");
     }
 
     private async Task ReversarAsync()
