@@ -206,6 +206,8 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string ChequesDiasACuentaPorPagar = "Cheques.DiasACuentaPorPagar";
     public const string LotesTerceraPersonaParaResultado = "Lotes.TerceraPersonaParaResultado";
     public const string TesoreriaUnaPersonaHaceTodo = "UnaPersonaHaceTodo";
+    /// <summary>Feature 034 (D-01): los tipos de comprobante con que se causa un egreso directo, separados por comas.</summary>
+    public const string EgresoTiposDeComprobante = "Egreso.TiposDeComprobante";
     public const string CuentasDestinoDiasDeEspera = "CuentasDestino.DiasDeEspera";
     public const string CuentasDestinoExigeCertificacion = "CuentasDestino.ExigeCertificacion";
     public const string CuentasDestinoQuienPideAprueba = "CuentasDestino.QuienPideAprueba";
@@ -432,6 +434,11 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloTesoreria, TesoreriaUnaPersonaHaceTodo,
                 "Una sola persona hace todo en Tesorería (feature 030): quien prepara un lote o un traslado también lo aprueba, descarga el archivo del lote y revisa sus órdenes marcadas, y una orden manual queda aprobada con una sola aprobación, que puede dar quien la preparó (nunca el beneficiario). Queda el nombre de quien hizo cada paso en la auditoría.",
                 false, T0),
+            new()
+            {
+                Modulo = ModuloTesoreria, Clave = EgresoTiposDeComprobante, Tipo = TipoDeParametro.Text, DefectoSeguro = "CG", DisponibleDesde = T0,
+                Descripcion = "Tipos de comprobante con que se causa un egreso directo (feature 034), por código y separados por comas (por ejemplo «CG» o «CG,CEC»). Sólo sirven tipos de uso manual y activos; los demás no aparecen en el egreso.",
+            },
             SiNo(ModuloTesoreria, LotesTerceraPersonaParaResultado, "El resultado de un lote lo registra una tercera persona, distinta de quien lo preparó y quien lo aprobó (D18).", false, T0),
             SiNo(ModuloTesoreria, CuentasDestinoExigeCertificacion,
                 "La cuenta bancaria de una persona (cuenta destino de giros) exige la certificación bancaria adjunta (PDF) al pedirla. Con «No» se digitan banco y número sin certificación; adjuntarla sigue siendo posible.",

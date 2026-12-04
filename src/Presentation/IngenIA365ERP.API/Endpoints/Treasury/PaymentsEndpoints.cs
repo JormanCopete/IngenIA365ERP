@@ -35,6 +35,9 @@ public class PaymentsEndpoints : ICarterModule
             .WithName("Treasury_PaymentOrders_Get").RequirePermission(VerOrdenes);
         ordenes.MapGet("/{id:guid}/chain", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetPaymentOrderChainQuery(id), ct))
             .WithName("Treasury_PaymentOrders_Chain").RequirePermission(VerOrdenes);
+        // Feature 034 (FR-01): el recorrido del pago, de la causación al comprobante, con quién hizo cada paso.
+        ordenes.MapGet("/{id:guid}/trace", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetPaymentOrderTraceQuery(id), ct))
+            .WithName("Treasury_PaymentOrders_Trace").RequirePermission(VerOrdenes);
         ordenes.MapPost("/{id:guid}/revalidate", async (Guid id, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new RevalidatePaymentOrderCommand(id) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Treasury_PaymentOrders_Revalidate").ConClaveDeOperacion().RequirePermission(AdministrarOrdenes);

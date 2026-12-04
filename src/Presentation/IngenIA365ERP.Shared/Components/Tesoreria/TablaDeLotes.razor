@@ -1,29 +1,33 @@
 @using System.Globalization
-@using IngenIA365ERP.Shared.Pages.Tesoreria
 @using IngenIA365ERP.Shared.Services.Tesoreria
 
-@* Feature 030: los lotes de una pestaña de la bandeja con el paso que sigue y la pantalla donde se hace (Lotes.SiguientePaso). *@
-<table class="data-grid">
-    <thead><tr><th>Lote</th><th>Cuenta</th><th>Forma</th><th>Órdenes</th><th>Total</th><th>Estado</th><th>Siguiente paso</th></tr></thead>
-    <tbody>
-        @foreach (var l in Lotes)
-        {
-            var paso = IngenIA365ERP.Shared.Pages.Tesoreria.Lotes.SiguientePaso(l);
-            <tr>
-                <td>@l.Number</td><td>@l.BankAccountCode</td><td>@IngenIA365ERP.Shared.Pages.Tesoreria.Lotes.Forma(l.Form)</td><td>@l.OrderCount</td>
-                <td>@l.Total.ToString("N2", CultureInfo.GetCultureInfo("es-CO"))</td><td>@IngenIA365ERP.Shared.Pages.Tesoreria.Lotes.Estado(l.Status)</td>
-                <td>
-                    @if (paso is { } p)
-                    {
-                        <span>@p.Texto</span>
-                        <a href="@(p.Enlace ?? "/tesoreria/lotes")">@(p.Rotulo ?? "Ir a Lotes de pago")</a>
-                    }
-                </td>
-            </tr>
-        }
-    </tbody>
-</table>
+@* Feature 030 y 034: los lotes de una pestaña de la bandeja con su estado en palabras, el paso que sigue y la pantalla donde se hace; «Abrir» lleva al lote. *@
+<div class="tabla-desplazable">
+    <table class="data-grid">
+        <thead><tr><th>Lote</th><th>Sale de</th><th>Forma</th><th>Fecha de pago</th><th>Órdenes</th><th class="columna-monto">Total</th><th>Estado</th><th>Qué sigue</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var l in Lotes)
+            {
+                var paso = EtapasDeTesoreria.SiguientePasoDelLote(l.Status, l.Form, l.Number);
+                <tr>
+                    <td>@l.Number</td><td>@l.BankAccountCode</td><td>@EtapasDeTesoreria.FormaDeLote(l.Form)</td><td>@l.PayDate.ToString("dd/MM/yyyy")</td><td>@l.OrderCount</td>
+                    <td class="columna-monto">@l.Total.ToString("N2", Co)</td><td><strong>@EtapasDeTesoreria.EstadoDeLote(l.Status)</strong></td>
+                    <td>
+                        @if (paso is { } p)
+                        {
+                            <span>@p.Texto</span>
+                            @if (p.Enlace is not null) { <a href="@p.Enlace">@p.Rotulo</a> }
+                        }
+                    </td>
+                    <td><a href="@($"/tesoreria/lotes?lote={Uri.EscapeDataString(l.Number)}")">Abrir</a></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
 
 @code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+
     [Parameter, EditorRequired] public IReadOnlyList<LoteDePagoDto> Lotes { get; set; } = [];
 }

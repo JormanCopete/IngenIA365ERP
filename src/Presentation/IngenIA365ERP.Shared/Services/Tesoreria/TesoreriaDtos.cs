@@ -70,6 +70,13 @@ public sealed record ArchivoDePagoDto(Guid PublicId, Guid BatchPublicId, string 
 
 public sealed record EnlaceDeArchivoDto(bool Direct, string? Url, DateTimeOffset? ExpiresAt);
 
+/// <summary>Feature 034: un hito del recorrido de un pago (cuándo, en qué etapa, qué pasó, quién y el detalle; <c>Problem</c> marca devoluciones y rechazos). (nuevo)</summary>
+public sealed record HitoDelPagoDto(DateTime At, string Stage, string Title, string? Who, string? Detail, bool Problem = false);
+
+/// <summary>Feature 034: el recorrido de una orden de pago de principio a fin, con su etapa, su estado y qué sigue. (nuevo)</summary>
+public sealed record RecorridoDelPagoDto(Guid OrderPublicId, string OrderNumber, string Beneficiary, decimal NetAmount, string Stage, string Status, string? NextStep,
+    IReadOnlyList<HitoDelPagoDto> Milestones);
+
 // ------------------------------------------------------------------------------------------------------------- cuerpos --
 
 public sealed record CrearCuentaBancariaRequest(string Code, string Name, Guid BankPublicId, string AccountNumber, int AccountType, Guid BranchPublicId,

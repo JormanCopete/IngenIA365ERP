@@ -1,0 +1,40 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject InformesDeRecaudoYTesoreriaClient InformesApi
+@inject DescargaDeArchivos Descargas
+@inject INotificationService Notification
+
+@* Feature 034 (FR-04, pedido del dueño): exporta a Excel lo que muestra una pantalla de Tesorería con la vista exportable del servidor —la misma del Centro de
+   informes, con su alcance por cuenta propia y su permiso de exportar—. La pantalla pasa la vista y los filtros puestos. *@
+<PermissionGate Required="Treasury.Reports.Export">
+    <SfButton CssClass="e-outline" IconCss="e-icons e-export-excel" Disabled="@_carga.Activa" OnClick="@DescargarAsync" title="Descargar lo que se ve en Excel">
+        @(_carga.Activa ? "Exportando…" : "Excel")
+    </SfButton>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+
+    /// <summary>La vista de Tesorería (<c>payables</c>, <c>orders-by-state</c>, <c>batches</c>, <c>payment-files</c>, <c>disbursement-results</c>…).</summary>
+    [Parameter, EditorRequired] public string Vista { get; set; } = "";
+
+    /// <summary>Los filtros de la vista como query (<c>from=…&amp;to=…&amp;account=…</c>), sin el formato.</summary>
+    [Parameter] public string? Query { get; set; }
+
+    private async Task DescargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await InformesApi.DescargarAsync(InformesDeRecaudoYTesoreriaClient.Tesoreria, Vista, Query ?? "", "xlsx");
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar a Excel."); return; }
+        await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+    }
+
+    /// <summary>Arma la query de una vista con rango de fechas y cuenta propia.</summary>
+    public static string Filtros(DateOnly? desde, DateOnly? hasta, Guid? cuenta = null) =>
+        string.Join("&", new[]
+        {
+            desde is { } d ? $"from={d:yyyy-MM-dd}" : null,
+            hasta is { } h ? $"to={h:yyyy-MM-dd}" : null,
+            cuenta is { } c ? $"account={c}" : null,
+        }.Where(x => x is not null));
+}
