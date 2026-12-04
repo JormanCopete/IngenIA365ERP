@@ -94,7 +94,7 @@ public sealed class FuenteDeEmisionDeInventario(
         var origenes = await db.DocumentLinks.AsNoTracking()
             .Where(l => l.TargetDocumentId == d.Id && !l.IsDeleted && (l.Kind == DocumentLinkKind.NoteOf || l.Kind == DocumentLinkKind.FromShipment || l.Kind == DocumentLinkKind.FromOrder))
             .Join(db.InventoryDocuments.AsNoTracking(), l => l.SourceDocumentId, o => o.Id,
-                (l, o) => new { l.Kind, o.PublicId, o.Prefix, o.Number, o.OperationDate, o.Id, o.Class })
+                (l, o) => new { l.Kind, o.PublicId, o.Prefix, o.Number, o.OperationDate, o.Id, o.Class, o.DueDate })
             .OrderBy(x => x.Id)
             .ToListAsync(ct);
         var corregido = origenes.FirstOrDefault(o => o.Kind == DocumentLinkKind.NoteOf);
@@ -111,7 +111,10 @@ public sealed class FuenteDeEmisionDeInventario(
             Kind = tipo,
             OperationDate = d.OperationDate,
             ConfirmedAtUtc = d.ConfirmedAt ?? reloj.UtcNow,
-            DueDate = d.DueDate,
+            // 2026-12-04 (pedido del dueño): una nota que reintegra al crédito de la venta va a la DIAN con forma de pago crédito, que exige
+            // vencimiento; la nota no tiene uno propio y lleva el de la factura que corrige. Sin esto ninguna nota sobre una venta a crédito
+            // se podía confirmar («Una venta a crédito exige la fecha de vencimiento»).
+            DueDate = d.DueDate ?? corregido?.DueDate,
             Currency = d.Currency,
             ExchangeRate = d.ExchangeRate,
             Contrapartes = fotos.Select(f => ConMunicipio(Foto(f), municipios)).ToList(),
