@@ -174,6 +174,14 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string CajaEntregaConConfirmacion = "Caja.EntregaConConfirmacion";
 
     /// <summary>
+    /// 2026-12-04 (pedido del dueño): la entrega a otra caja o a la caja principal y lo que se lleva a la caja fuerte no se limitan al efectivo esperado de
+    /// la sesión de Recaudo. Con la caja única el efectivo de las ventas del punto de venta entra a Recaudo sólo al arquear, y hasta entonces el tope no
+    /// dejaba entregarlo. Con «Sí» la sesión puede quedar en negativo durante el día; el arqueo del cierre cuenta lo que haya. Con «No» (el defecto) rige el
+    /// tope.
+    /// </summary>
+    public const string CajaMovimientoSinTopeDeEfectivo = "Caja.MovimientoSinTopeDeEfectivo";
+
+    /// <summary>
     /// 2026-12-01 (pedido del dueño): en una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a
     /// la caja fuerte lo recibe y lo cuenta la caja principal de Recaudo. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.
     /// </summary>
@@ -325,6 +333,9 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
                 "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",
                 true, R1),
+            SiNo(ModuloRecaudo, CajaMovimientoSinTopeDeEfectivo,
+                "La entrega de efectivo a otra caja o a la caja principal y lo que se lleva a la caja fuerte se registran por el valor que digita el cajero, aunque pase del efectivo esperado de su caja de Recaudo. Sirve con la caja única: el efectivo de las ventas del punto de venta entra a Recaudo al arquear y, hasta entonces, no se podía entregar. La caja puede quedar en negativo durante el día y el arqueo del cierre muestra la diferencia si la hay. Con «No» no se entrega más de lo esperado.",
+                false, R1),
             SiNo(ModuloRecaudo, CajaArqueoEstricto,
                 "Arqueo estricto en la caja de Recaudo y en la del punto de venta. Con «No» (el defecto) el arqueo es sencillo: se ve lo esperado, el motivo se pide sólo si la diferencia pasa la tolerancia, la diferencia queda resuelta al cerrar con el faltante al gasto, la sesión olvidada la cierra su cajero o un supervisor sin testigo, el movimiento con la bóveda no pide segundo custodio y el acta y los soportes son opcionales. Con «Sí» rigen el arqueo ciego, la doble custodia, el tratamiento del faltante y la aprobación por otra persona.",
                 false, R1),

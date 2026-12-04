@@ -102,6 +102,12 @@ Recibir»; el conteo viene lleno con lo entregado y se corrige lo que se cuente 
   los dos casos vuelve entera a quien la entregó.
 - **El cierre.** Ninguna de las dos cajas cierra con entregas por recibir.
 - **Contabilidad.** Sólo la recepción contabiliza (Caja ← Caja, por lo recibido).
+
+**Entregar sin tope** (`Caja.MovimientoSinTopeDeEfectivo`, `No` por defecto; 2026-12-04). De fábrica, la entrega a otra caja y lo que se lleva
+a la caja fuerte no pasan del efectivo esperado de la caja de Recaudo («La caja sólo tiene X en efectivo esperado»). Con la caja única, el
+efectivo de las ventas del punto de venta está en el cajón pero entra a Recaudo sólo al arquear, así que no se podía entregar durante el día.
+Con `Sí` se registra el valor que digita el cajero: la caja puede quedar en negativo durante el día y el arqueo del cierre, que suma lo del
+punto de venta, muestra la diferencia si la hay. Los egresos siguen sin pasar del efectivo esperado.
 - **Con `No`**, el traslado entra de una vez a la otra caja, como antes.
 
 «Pasar a otra caja» sigue, sólo entre cajas de la **misma oficina y el mismo día**. Sin bóveda configurada, el diálogo dice qué falta y
