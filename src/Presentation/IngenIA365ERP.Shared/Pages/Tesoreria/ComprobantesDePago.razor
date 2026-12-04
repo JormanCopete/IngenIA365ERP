@@ -28,14 +28,18 @@
                 @foreach (var c in _comprobantes)
                 {
                     <tr>
-                        <td>@c.Number</td><td>@c.PaidOn.ToString("dd/MM/yyyy")</td><td>@c.OrderNumber</td><td>@c.BeneficiaryName</td><td>@c.BankAccountCode</td>
+                        @* D-04: el comprobante de un pago reversado queda anulado: se marca, se imprime con su anulación y no se envía. *@
+                        <td>@c.Number @if (c.Voided) { <span class="badge badge-alerta" title="@($"Pago reversado el {c.VoidedOn:dd/MM/yyyy}: {c.VoidReason}")">Anulado</span> }</td><td>@c.PaidOn.ToString("dd/MM/yyyy")</td><td>@c.OrderNumber</td><td>@c.BeneficiaryName</td><td>@c.BankAccountCode</td>
                         <td>@c.GrossAmount.ToString("N2")</td><td>@c.WithholdingAmount.ToString("N2")</td><td>@c.NetAmount.ToString("N2")</td>
                         <td>@(c.SentAt is null ? "No" : $"{c.SentTo} · {c.SentAt.Value.ToLocalTime():g}")</td>
                         <td>
                             <SfButton CssClass="e-flat" OnClick="@(() => ImprimirAsync(c))">PDF</SfButton>
-                            <PermissionGate Required="Treasury.Results.Register">
-                                <SfButton CssClass="e-flat" OnClick="@(() => EnviarAsync(c))">Enviar por correo</SfButton>
-                            </PermissionGate>
+                            @if (!c.Voided)
+                            {
+                                <PermissionGate Required="Treasury.Results.Register">
+                                    <SfButton CssClass="e-flat" OnClick="@(() => EnviarAsync(c))">Enviar por correo</SfButton>
+                                </PermissionGate>
+                            }
                         </td>
                     </tr>
                 }

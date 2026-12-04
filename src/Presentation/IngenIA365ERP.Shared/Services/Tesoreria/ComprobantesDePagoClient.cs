@@ -10,7 +10,8 @@ namespace IngenIA365ERP.Shared.Services.Tesoreria;
 /// <summary>Un comprobante de pago. Forma: 1 transferencia, 2 cheque, 3 pago a tercero. (nuevo)</summary>
 public sealed record ComprobanteDePagoDto(Guid PublicId, string Number, Guid PaymentOrderPublicId, string OrderNumber, string OrderOrigin, Guid BeneficiaryPersonPublicId,
     string BeneficiaryName, int Form, decimal GrossAmount, decimal WithholdingAmount, decimal NetAmount, DateOnly PaidOn, string TreasuryReference, string? CheckNumber,
-    string? BankAccountCode, string VerificationCode, DateTime? SentAt, string? SentTo, int SendCount);
+    string? BankAccountCode, string VerificationCode, DateTime? SentAt, string? SentTo, int SendCount, bool Voided = false, DateOnly? VoidedOn = null,
+    string? VoidReason = null);
 
 /// <summary>El resultado del envío: «Sent», «NotAuthorized», «NoDestination» o «Simulated». (nuevo)</summary>
 public sealed record EnvioDeComprobanteDto(string Outcome, string Channel, string? Destination, string Message);

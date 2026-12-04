@@ -98,7 +98,9 @@ public sealed class GetPayablesQueryHandler(
             // 2026-11-23 (pedido del dueño): los anticipos de concepto que la persona tiene para cruzar con su medio.
             await CreditBalances.AnticiposDeConcepto.DisponiblesAsync(db, persona.Id, ct),
             // 2026-11-26 (pedido del dueño): con mora, lo vencido y además anticipar o abonar en el mismo recibo.
-            OverdueAllowsAdvance: politica.ConMoraPermiteAnticipar));
+            OverdueAllowsAdvance: politica.ConMoraPermiteAnticipar,
+            // Feature 031 (FR-006): los saldos a favor genéricos que la caja ofrece como medio, si hay medio configurado.
+            CreditBalance: await CreditBalances.SaldoAFavorEnLaCaja.OfrecidoAsync(db, parametros, persona.Id, hoy, ct)));
     }
 
     /// <summary>

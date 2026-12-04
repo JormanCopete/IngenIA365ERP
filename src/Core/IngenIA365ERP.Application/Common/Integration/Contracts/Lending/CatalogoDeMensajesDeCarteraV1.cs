@@ -34,7 +34,9 @@ public static class CatalogoDeMensajesDeCarteraV1
     /// </summary>
     public static IReadOnlyList<TipoDeMensaje> HechosAContabilidad { get; } =
     [
-        Hecho(typeof(CreditoDesembolsadoV1), CreditoDesembolsadoV1.Type, "DES", N, C, proceso: false),
+        // Feature 031 (FR-008): también a Recaudo, para el cruce automático del anticipo que cubre la línea del crédito desembolsado.
+        Hecho(typeof(CreditoDesembolsadoV1), CreditoDesembolsadoV1.Type, "DES", N, C, proceso: false)
+            with { DestinosOpcionales = TipoDeMensaje.Un(IntegrationDestinations.Receipts) },
         Hecho(typeof(DesembolsoReversadoV1), DesembolsoReversadoV1.Type, "DRV", N, C, proceso: false),
         Hecho(typeof(CreditoAjustadoDesdeComercialV1), CreditoAjustadoDesdeComercialV1.Type, "ACO", N, C, proceso: false),
         Hecho(typeof(InteresCausadoV1), InteresCausadoV1.Type, "ICA", N, P, proceso: true),
@@ -90,7 +92,8 @@ public static class CatalogoDeMensajesDeCarteraV1
         // Feature 014 (T048; contracts/mensajes.md §1.1 de la 014, research C23): los 33 hechos de captaciones y aportes, declarados en la fase
         // fundacional; cada uno lo emite la historia de su entrega (K7 a K10). Viven en Contracts/Lending/Deposits.
         // 2026-11-25 (feature 026): el cargo masivo y su anulación; los emite la corrida de fondo (proceso) con la persona que confirmó en la operación.
-        Hecho(typeof(CargoMasivoRegistradoV1), CargoMasivoRegistradoV1.Type, "CMS", N, C, proceso: true),
+        Hecho(typeof(CargoMasivoRegistradoV1), CargoMasivoRegistradoV1.Type, "CMS", N, C, proceso: true)
+            with { DestinosOpcionales = TipoDeMensaje.Un(IntegrationDestinations.Receipts) },
         Hecho(typeof(CargoMasivoAnuladoV1), CargoMasivoAnuladoV1.Type, "CMA", N, C, proceso: true),
         Hecho(typeof(ConsignacionEnCuentaAplicadaV1), ConsignacionEnCuentaAplicadaV1.Type, "CCN", N, C, proceso: false),
         Hecho(typeof(AporteRecibidoV1), AporteRecibidoV1.Type, "APR", N, C, proceso: false),

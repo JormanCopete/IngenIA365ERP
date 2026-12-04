@@ -250,3 +250,8 @@ Para lo que se recibe de los asociados y después se le paga a un tercero:
   - Sólo ofrecen créditos con saldo a favor y cuentas de ahorro.
   - La aprobación de un retiro por encima del tope funciona.
   - Hay consulta de los egresos de un día de todas las cajas.
+
+### Una persona, pendientes y saldos a favor en la caja (feature 031)
+
+Ver [recaudo-una-persona-y-saldos-a-favor.md](recaudo-una-persona-y-saldos-a-favor.md): `Caja.UnaPersonaHaceTodo`, los pendientes en el tablero y en «Mi caja»,
+«Pagar ahora» desde Recaudo para terceros y Saldos a favor, el medio «Saldo a favor» (`Caja.MedioDeSaldoAFavor`) y el cruce del anticipo al desembolsar.

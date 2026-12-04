@@ -93,6 +93,20 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string CierreCiegoNo = "No", CierreCiegoSoloEfectivo = "SoloEfectivo", CierreCiegoTodosLosMedios = "TodosLosMedios";
 
     /// <summary>
+    /// 2026-12-03 (feature 031, pedido del dueño): una sola persona hace todo en la caja de Recaudo. Quien registró una operación (o el cajero de la sesión) la
+    /// aprueba o la confirma con su segundo factor: las aprobaciones del motor de Recaudo, la anulación, la diferencia del arqueo y el sobrante, la entrega
+    /// entre cajas y desde el punto de venta, el custodio que recibe el efectivo y la conciliación de convenios. No cambian la atribución por monto, el
+    /// segundo factor, la liberación de alertas de cumplimiento ni la suplencia. Apagado (el defecto), como en la 015.
+    /// </summary>
+    public const string CajaUnaPersonaHaceTodo = "Caja.UnaPersonaHaceTodo";
+
+    /// <summary>
+    /// Feature 031 (FR-006): el código del medio de pago con que la caja usa los saldos a favor genéricos de la persona (no entra dinero: el medio debita el
+    /// pasivo del saldo por la matriz). Vacío = la caja no los ofrece.
+    /// </summary>
+    public const string CajaMedioDeSaldoAFavor = "Caja.MedioDeSaldoAFavor";
+
+    /// <summary>
     /// 2026-11-28 (pedido del dueño): a dónde va el faltante del arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la
     /// del punto de venta: «Gasto» (el defecto, como hasta ese día) o «Cajero», a la cuenta por cobrar al cajero con él como tercero. El sobrante va siempre
     /// a su rol de sobrantes con el cajero como tercero; la cuenta (por pagar al cajero o ingreso) la decide la matriz.
@@ -307,6 +321,15 @@ public static class ParametrosDeRecaudoYTesoreria
             Eleccion(ModuloRecaudo, CajaCierreCiego,
                 "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta. «No» (el defecto): se ve lo esperado. «SoloEfectivo»: el efectivo se cuenta sin ver lo esperado; tarjetas, transferencias y demás medios muestran lo esperado y vienen llenos con él. «TodosLosMedios»: ningún medio muestra lo esperado. Lo oculto se ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
                 [CierreCiegoNo, CierreCiegoSoloEfectivo, CierreCiegoTodosLosMedios], CierreCiegoNo, R1),
+            SiNo(ModuloRecaudo, CajaUnaPersonaHaceTodo,
+                "Una sola persona hace todo en la caja (feature 031): quien registra una operación también la aprueba o la confirma con su segundo factor —fecha valor anterior, anulación, egreso vario, ajuste y reclasificación de la sesión, diferencia del arqueo, sobrante a ingreso, clasificación de partidas, entrega entre cajas y desde el punto de venta, custodio que recibe el efectivo y conciliación de convenios—. Siguen rigiendo el monto máximo de cada aprobador y el segundo factor; las alertas de cumplimiento (SARLAFT) las sigue liberando otra persona. Queda en la auditoría que se hizo sin segunda persona.",
+                false, R1),
+            new()
+            {
+                Modulo = ModuloRecaudo, Clave = CajaMedioDeSaldoAFavor, Tipo = TipoDeParametro.Text, DefectoSeguro = string.Empty, AdmiteVacio = true, DisponibleDesde = R1,
+                Patron = @"^[A-Za-z0-9_\-]{1,20}$",
+                Descripcion = "Código del medio de pago «Saldo a favor» (feature 031): con él la caja usa los saldos a favor de la persona para pagar cualquier ítem del recibo, de lo más antiguo a lo más nuevo, sin que entre dinero. El medio se crea sin arqueo y su rol «Medio por cobrar» va en la matriz de Recaudo a la cuenta donde viven los saldos a favor (la del rol «Puente de devolución»). Anular el recibo devuelve el saldo. Vacío = la caja no ofrece los saldos a favor.",
+            },
             SiNo(ModuloRecaudo, CajaCajeroApruebaSuDiferencia,
                 "Quien contó o cerró la sesión aprueba con motivo su propia diferencia de arqueo sobre la tolerancia (sin otra persona): para cooperativas donde una sola persona atiende la caja. El tope del permiso Receipts.Count.ApproveDifference sigue rigiendo.",
                 false, R1),

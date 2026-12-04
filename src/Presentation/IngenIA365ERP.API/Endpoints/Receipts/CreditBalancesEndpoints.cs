@@ -40,6 +40,10 @@ public class CreditBalancesEndpoints : ICarterModule
         cartera.MapPost("/refund-by-order", async (RefundLendingCreditBalanceByOrderCommand body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(body with { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_LendingCreditBalances_RefundByOrder").ConClaveDeOperacion().RequirePermission(Resolver);
+        // Feature 031 (FR-007): el saldo a favor de un crédito pasa a saldo a favor de su deudor en Recaudo, para usarlo en la caja.
+        cartera.MapPost("/to-payer-balance", async (MoveLendingCreditBalanceToPayerCommand body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(body with { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_LendingCreditBalances_ToPayerBalance").ConClaveDeOperacion().RequirePermission(Resolver);
     }
 
     public sealed record DevolucionRequest(decimal Amount, Guid? PersonBankAccountPublicId, string? Form);

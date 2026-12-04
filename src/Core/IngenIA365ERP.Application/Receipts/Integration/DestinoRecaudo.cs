@@ -23,6 +23,9 @@ public sealed class DestinoRecaudo(ISender sender, IMensajesEntrantes entrantes,
         (DescuentosPorPagaduriaV2.Type, 2),
         // 2026-11-23: la obligación nacida de una venta, para el cruce automático del anticipo (CruceAutomaticoDeAnticipos).
         (ObligacionCreadaV1.Type, 1),
+        // Feature 031 (FR-008): el crédito desembolsado y el cargo masivo, para el mismo cruce.
+        (CreditoDesembolsadoV1.Type, 1),
+        (CargoMasivoRegistradoV1.Type, 1),
     ];
 
     public string Destino => IntegrationDestinations.Receipts;
@@ -46,7 +49,7 @@ public sealed class DestinoRecaudo(ISender sender, IMensajesEntrantes entrantes,
                 var tipo = leidos.Value[0].Type;
                 var r = tipo == DescuentosPorPagaduriaV1.Type
                     ? await sender.Send(new IngenIA365ERP.Application.Receipts.Paymasters.ConsumePayrollDeductionFileCommand(unidad.MessagePublicIds), ct)
-                    : tipo == ObligacionCreadaV1.Type
+                    : tipo is ObligacionCreadaV1.Type or CreditoDesembolsadoV1.Type or CargoMasivoRegistradoV1.Type
                         ? await sender.Send(new ConsumeObligationCreatedCommand(unidad.MessagePublicIds), ct)
                         : await sender.Send(new ConsumeLendingPaymentReversalCommand(unidad.MessagePublicIds), ct);
                 resultados.Add(new ResultadoDeUnidad(unidad, r.IsSuccess ? r.Value : new ResultadoDeConsumo.Rejected(r.Error.Code, r.Error.Message)));

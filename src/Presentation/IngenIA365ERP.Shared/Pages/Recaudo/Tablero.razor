@@ -27,6 +27,8 @@
                         <span class="kpi-label">@c.Label</span>
                         <span class="kpi-value">@(c.Amount != 0m ? c.Amount.ToString("N0") : c.Count.ToString("N0"))</span>
                         @if (c.Amount != 0m) { <span class="texto-tenue">@c.Count.ToString("N0") documentos</span> }
+                        @* Feature 031 (FR-004): lo pendiente lleva a la pantalla donde se atiende. *@
+                        @if (c.Link is not null && c.Count > 0) { <a href="@c.Link">Atender</a> }
                     </div>
                 }
             </div>

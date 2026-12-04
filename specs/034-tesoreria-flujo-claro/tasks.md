@@ -37,7 +37,17 @@ Estado al 2026-12-03 (rama `feat/034-tesoreria-flujo-claro`).
 
 ## Fase aparte
 
-- [ ] T030 D-04 Reverso controlado de un pago confirmado por error: permiso nuevo, motivo, hecho contable espejo (débito al banco,
+- [x] T030 D-04 Reverso controlado de un pago confirmado por error: permiso nuevo, motivo, hecho contable espejo (débito al banco,
       crédito a la cuenta por pagar), la orden vuelve a «programado» o se anula, el comprobante de pago queda anulado y el recorrido lo
       muestra. Toca el contrato con Contabilidad (hecho y rol de la matriz) y la regla FR-199 de la 015 («un resultado girado no
       cambia»), por eso va en su propia rama.
+      **Hecho (2026-12-04, rama `feat/034-d04-reverso-de-giro`)** con estas decisiones: la orden **no vuelve a «programado»**: queda
+      `Reversed` (final), porque la UK `(PaymentOrderId, Outcome)` del resultado no admite un segundo «girada»; la cuenta por pagar vuelve
+      a «Por pagar» cuando Contabilidad registra el espejo y se programa en una orden nueva (por eso las órdenes de una cuenta por pagar
+      contable llevan su propio `OriginOrderPublicId`: con el del documento chocaban en la UK `(Origin, OriginOrderPublicId)`, también en
+      los pagos parciales). Alcance: cuenta por pagar contable y orden manual por transferencia o pago a tercero; la agrupada con su
+      agrupadora. **FR-199 se enmienda sólo para ellas**: el giro de un origen, el cheque y la factura de proveedor siguen como estaban.
+      El espejo es el hecho `PagoGiradoReversado` (PGR, `TP`), con cada línea del pago en el lado contrario y su `originalFactType`:
+      Contabilidad la resuelve con las reglas del hecho original. Bloqueos: misma persona que confirmó (salvo `UnaPersonaHaceTodo`),
+      confirmado por extracto, conciliado, original rechazado por Contabilidad. Pruebas: `ReversoDelPagoTests` (dominio),
+      `ReversoDelPagoConfirmadoTests` y `EspejoDelPagoReversadoTests` (aplicación). Receta: `docs/manual/tesoreria-egreso-directo.md`.

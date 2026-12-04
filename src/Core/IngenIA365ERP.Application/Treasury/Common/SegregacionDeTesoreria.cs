@@ -51,4 +51,11 @@ public sealed class SegregacionDeTesoreria(PersonasDeLosUsuarios personas, Param
     /// </summary>
     public async Task<Result> ConciliarAsync(int concilia, IEnumerable<int> participantes, CancellationToken ct = default) =>
         await personas.AlgunaEsLaMismaAsync(concilia, participantes, ct) ? Result.Failure(ErroresDeTesoreria.ConciliacionConflicto()) : Result.Success();
+
+    /// <summary>
+    /// Feature 034, D-04: quien reversa un pago confirmado no es quien lo confirmó (<c>Treasury.Reversal.SamePerson</c>), salvo con
+    /// <c>TES/UnaPersonaHaceTodo</c>. Un resultado sin usuario (lo registró el origen) no restringe.
+    /// </summary>
+    public async Task<bool> ReversaQuienConfirmoAsync(int? confirmo, int reversa, CancellationToken ct = default) =>
+        confirmo is { } c && await personas.MismaPersonaAsync(c, reversa, ct) && !await UnaPersonaHaceTodoAsync(ct);
 }

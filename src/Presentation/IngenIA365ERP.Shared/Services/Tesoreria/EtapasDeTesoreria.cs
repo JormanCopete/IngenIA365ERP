@@ -32,12 +32,13 @@ public static class EtapasDeTesoreria
         ("Archivo de pago", "El archivo plano que se carga en el banco. Marcarlo enviado no deja nada pagado: eso lo dice la respuesta del banco."),
         ("Resultado", "Lo que respondió el banco por cada orden: girada, rechazada o cheque no cobrado. Una girada genera el comprobante de pago."),
         ("Regiro", "Una orden nueva que reemplaza a una rechazada o anulada, con la misma deuda y la cuenta destino corregida."),
+        ("Reverso", "Deshace un pago confirmado por error (el dinero no salió): la orden queda reversada, su comprobante anulado y Contabilidad recibe el espejo. Sólo cuentas por pagar contables y órdenes manuales; lo hace otra persona, con motivo."),
     ];
 
     public static string EstadoDeOrden(int estado) => estado switch
     {
         1 => "Recibida", 2 => "Pendiente", 3 => "Lista", 4 => "En lote", 5 => "Aprobada", 6 => "Enviada al banco", 7 => "Girada", 8 => "Rechazada",
-        9 => "Cheque no cobrado", 10 => "Anulada", 11 => "Rechazada al llegar", 12 => "Agrupada", _ => "—",
+        9 => "Cheque no cobrado", 10 => "Anulada", 11 => "Rechazada al llegar", 12 => "Agrupada", 13 => "Reversada", _ => "—",
     };
 
     public static string EtapaDeOrden(int estado) => estado switch
@@ -74,7 +75,7 @@ public static class EtapasDeTesoreria
 
     public static string Resultado(int resultado) => resultado switch
     {
-        1 => "Girada", 2 => "Rechazada por el banco", 3 => "Cheque no cobrado", 4 => "Anulada", _ => "—",
+        1 => "Girada", 2 => "Rechazada por el banco", 3 => "Cheque no cobrado", 4 => "Anulada", 5 => "Pago reversado", _ => "—",
     };
 
     /// <summary>Las marcas antifraude de una orden, en palabras.</summary>
