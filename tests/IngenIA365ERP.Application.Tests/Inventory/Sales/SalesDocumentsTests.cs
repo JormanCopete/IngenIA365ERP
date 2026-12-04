@@ -203,6 +203,29 @@ public class SalesDocumentsTests
     }
 
     [Fact]
+    public async Task El_cruce_interno_del_desembolso_no_reintegra_aunque_se_pueda_usar_otro_medio()
+    {
+        // 2026-12-04 (COOFLOPAL): una nota sobre una venta a crédito se reintegró con «Recogida en el desembolso» y Contabilidad la rechazó.
+        var v = await VentasDePrueba.CrearAsync();
+        var recogida = new IngenIA365ERP.Domain.Entities.Core.Payments.PaymentMeans
+        {
+            Code = "RECOGIDA", Name = "Recogida en el desembolso", Class = PaymentMeansClass.InternalOffset, DianPaymentMeansCode = "ZZZ",
+            OfferedAtAllPointsOfSale = true, OfferedInAllChannels = true, OfferedForAllDocumentTypes = true, ValidFrom = new DateOnly(2026, 1, 1),
+            CountMethod = CashCountMethod.None,
+        };
+        v.Db.PaymentMeans.Add(recogida);
+        await v.Db.SaveChangesAsync();
+        var venta = await v.VentaConfirmadaAsync(lineas: [v.Linea(v.P1, 5m)]);
+        var linea = venta.Lines.Single(l => !l.IsDeleted);
+        v.K.Permisos.HasPermissionAsync(ReglasDeConfirmacionDeVenta.PermisoOtroMedio, Arg.Any<CancellationToken>()).Returns(true);
+
+        var nota = await v.NotaAsync(new CreditNoteDraftInput(venta.PublicId, "Devolución", false, false,
+            [new CreditNoteLineInput(linea.PublicId, Amount: 1000m)], [new DocumentPaymentInput(recogida.PublicId, 1000m)]));
+
+        Codigo(nota).Should().Be(IngenIA365ERP.Domain.Sales.Payments.DisponibilidadDeMedio.MeansNotAvailable);
+    }
+
+    [Fact]
     public async Task El_bono_reintegrado_pasa_a_Released_con_la_nota_que_lo_libero()
     {
         var v = await VentasDePrueba.CrearAsync();
