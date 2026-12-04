@@ -1,0 +1,143 @@
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject SesionesClient Cliente
+@inject INotificationService Notification
+
+@* 2026-12-04 (pedido del dueño, Caja.CorreccionDelCuadre): en «Mi caja», las cajas que el cajero cerró en un día que sigue abierto. Con «El cajero
+   corrige» abre el mismo arqueo con lo que contó («Corregir mi arqueo»); con «Reapertura con aprobación» pide reabrirla con un motivo y la caja
+   principal o un supervisor decide. Si no se puede, dice por qué. Con «Solo supervisor» no se muestra. (nuevo) *@
+@if (_cajas.Count > 0)
+{
+    <section class="info-card" aria-label="Mis cajas cerradas de hoy">
+        <div class="page-header">
+            <h5>Mis cajas cerradas de hoy</h5>
+        </div>
+        <IndicadorDeCarga Cargando="@(_carga.Activa || _guardado.Activa)" Texto="Consultando sus cajas cerradas…">
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Caja</th><th>Día</th><th>Cerró</th><th class="numero">Contado</th><th class="numero">Diferencia</th><th>Estado</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var c in _cajas)
+                        {
+                            <tr>
+                                <td>@c.CollectionPointCode · @c.CashBoxCode</td>
+                                <td>@c.BusinessDate.ToString("dd/MM/yyyy")</td>
+                                <td>@(c.ClosedAt?.ToLocalTime().ToString("HH:mm") ?? "")</td>
+                                <td class="numero">@LecturaDeValor.MostrarMonto(c.TotalCounted)</td>
+                                <td class="numero">@LecturaDeValor.MostrarMonto(c.TotalDifference)</td>
+                                <td>
+                                    @SesionesClient.Estado(c.Status)
+                                    @if (c.LastRequest is { } ultima)
+                                    {
+                                        <div class="hint">Solicitud de reapertura: @ultima.EstadoEnPalabras@(ultima.DecidedBy is { } quien && ultima.Status != SolicitudDeReaperturaDto.Retirada ? $" por {quien}" : "")@(string.IsNullOrWhiteSpace(ultima.DecisionReason) ? "" : $" · {ultima.DecisionReason}")</div>
+                                    }
+                                    @if (c.Blocker is { } motivo)
+                                    {
+                                        <div class="hint">@motivo</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (c.CanCorrect)
+                                    {
+                                        <a class="e-btn e-outline" href="@($"/recaudo/sesiones/{c.SessionPublicId}/cierre?modo=correccion")">Corregir mi arqueo</a>
+                                    }
+                                    @if (c.CanRequestReopening)
+                                    {
+                                        <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => AbrirPedido(c))">Pedir reabrir</SfButton>
+                                    }
+                                    @if (c.LastRequest is { Status: SolicitudDeReaperturaDto.Pendiente } pendiente)
+                                    {
+                                        <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => RetirarAsync(pendiente))">Retirar la solicitud</SfButton>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (_pidiendo is { } caja)
+            {
+                <div class="form-grid">
+                    <label class="campo">¿Por qué necesita reabrir la caja @caja.CashBoxCode? *
+                        <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"
+                                  placeholder="Por ejemplo: falta registrar el recibo del SOAT que cobré en efectivo"></textarea>
+                        <span class="hint">La solicitud le llega a la caja principal (o a un supervisor). Aprobada, la caja vuelve a quedar abierta: registre lo que
+                            faltó y ciérrela otra vez.@(caja.PendingDeliveryToMainBox is { } entregado ? $" La entrega de {LecturaDeValor.MostrarMonto(entregado)} a la caja principal se devuelve a su caja." : "")</span>
+                    </label>
+                </div>
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@PedirAsync">Enviar la solicitud</SfButton>
+                    <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => _pidiendo = null)">Cancelar</SfButton>
+                </div>
+            }
+        </IndicadorDeCarga>
+    </section>
+}
+
+@code {
+    /// <summary>Se llama después de pedir o retirar una solicitud, para que la página se actualice.</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private List<CajaCerradaDto> _cajas = [];
+    private CajaCerradaDto? _pidiendo;
+    private string _motivo = "";
+    private ClaveDeOperacion _clave = new();
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    /// <summary>Vuelve a consultar las cajas cerradas (la página lo llama al actualizar).</summary>
+    public async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.MisCajasCerradasAsync();
+        // Sin permiso o sin respuesta no se muestra nada: no es un panel obligatorio.
+        _cajas = r.IsSuccess && r.Value is not null
+            ? r.Value.Where(c => c.CanCorrect || c.CanRequestReopening || c.LastRequest is not null || c.Blocker is not null).ToList()
+            : [];
+        StateHasChanged();
+    }
+
+    private void AbrirPedido(CajaCerradaDto caja)
+    {
+        _pidiendo = caja;
+        _motivo = "";
+        _clave = new ClaveDeOperacion();
+    }
+
+    private async Task PedirAsync()
+    {
+        if (_pidiendo is not { } caja) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Cliente.PedirReaperturaAsync(caja.SessionPublicId, new PedirReaperturaRequest(_motivo.Trim()), _clave);
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar la solicitud.");
+                return;
+            }
+            _pidiendo = null;
+            _clave = new ClaveDeOperacion();
+            await Notification.SuccessAsync("Solicitud enviada: la caja principal o un supervisor la aprueba o la rechaza.");
+        }
+        await CargarAsync();
+        await Cambio.InvokeAsync();
+    }
+
+    private async Task RetirarAsync(SolicitudDeReaperturaDto solicitud)
+    {
+        using (_guardado.Iniciar())
+        {
+            var r = await Cliente.RetirarReaperturaAsync(solicitud.PublicId, new ClaveDeOperacion());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo retirar la solicitud.");
+                return;
+            }
+            await Notification.SuccessAsync("Solicitud retirada.");
+        }
+        await CargarAsync();
+        await Cambio.InvokeAsync();
+    }
+}

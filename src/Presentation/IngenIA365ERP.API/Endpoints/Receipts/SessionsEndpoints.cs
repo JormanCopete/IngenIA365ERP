@@ -146,6 +146,26 @@ public class SessionsEndpoints : ICarterModule
                 await s.Send(new RegisterSessionAdjustmentCommand(id, body.Kind, body.PaymentMeansPublicId, body.Amount, body.Reason ?? string.Empty,
                     body.SupportAttachmentPublicId) { OperationKey = http.ClaveDeOperacion(), ApprovalRequestPublicId = SolicitudDeAprobacion(http) }, ct))
             .WithName("Receipts_Sessions_Adjust").ConClaveDeOperacion().RequirePermission(Ajustar);
+        // 2026-12-04, Caja.CorreccionDelCuadre: el cajero corrige el arqueo de su caja cerrada o pide reabrirla; la caja principal o un supervisor decide.
+        g.MapGet("/mine/closed", async (ISender s, CancellationToken ct) => await s.Send(new ListMyClosedSessionsQuery(), ct))
+            .WithName("Receipts_Sessions_MineClosed").RequirePermission(Cerrar);
+        g.MapGet("/{id:guid}/count-correction", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetCountCorrectionQuery(id), ct))
+            .WithName("Receipts_Sessions_CountCorrection_Get").RequirePermission(Cerrar);
+        g.MapPost("/{id:guid}/count-correction", async (Guid id, CorreccionDeArqueoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new CorrectClosingCountCommand(id, body.Means ?? [], body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_CountCorrection").ConClaveDeOperacion().RequirePermission(Cerrar);
+        g.MapPost("/{id:guid}/reopen-requests", async (Guid id, PedidoDeReaperturaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new RequestSessionReopeningCommand(id, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_RequestReopening").ConClaveDeOperacion().RequirePermission(Cerrar);
+        g.MapPost("/reopen-requests/{requestId:guid}/withdraw", async (Guid requestId, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new WithdrawReopenRequestCommand(requestId) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_WithdrawReopening").ConClaveDeOperacion().RequirePermission(Cerrar);
+        g.MapGet("/reopen-requests", async (ISender s, CancellationToken ct) => await s.Send(new ListReopenRequestsQuery(), ct))
+            .WithName("Receipts_Sessions_ReopenRequests").RequirePermission(new AlgunPermiso(Mover, Ajustar));
+        g.MapPost("/reopen-requests/{requestId:guid}/decide", async (Guid requestId, DecisionDeReaperturaRequest body, HttpContext http, ISender s,
+                CancellationToken ct) =>
+                await s.Send(new DecideReopenRequestCommand(requestId, body.Approve, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_DecideReopening").ConClaveDeOperacion().RequirePermission(new AlgunPermiso(Mover, Ajustar));
         g.MapGet("/{id:guid}/counts", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new ListSessionCountsQuery(id), ct))
             .WithName("Receipts_Sessions_Counts").RequirePermission(Ver);
         g.MapGet("/{id:guid}/close-report", async (Guid id, ISender s, IDocumentosDeRecaudoEnPdf pdf, CancellationToken ct) =>
@@ -221,6 +241,12 @@ public class SessionsEndpoints : ICarterModule
     public sealed record AprobacionRequest(string? Reason, CountTreatment? Treatment);
 
     public sealed record ReaperturaRequest(string? Reason);
+
+    public sealed record CorreccionDeArqueoRequest(IReadOnlyList<ConteoDeMedioDto>? Means, string? Reason);
+
+    public sealed record PedidoDeReaperturaRequest(string? Reason);
+
+    public sealed record DecisionDeReaperturaRequest(bool Approve, string? Reason);
 
     public sealed record OlvidadaRequest(Guid? WitnessUserPublicId, IReadOnlyList<ConteoDeMedioDto>? Means);
 

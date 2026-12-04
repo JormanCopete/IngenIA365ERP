@@ -31,6 +31,13 @@ public class CashCount : AuditableEntity, IHechoInmutable
 
     /// <summary>El código de verificación del informe del cierre o del acta (FR-156).</summary>
     public string VerificationCode { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 2026-12-04, <c>Caja.CorreccionDelCuadre</c>: cuándo dejó de regir este arqueo de cierre, porque su cajero lo corrigió (otro arqueo
+    /// <see cref="CashCountKind.Correction"/>) o la caja se reabrió con una solicitud aprobada. Nulo = vigente. Se escribe una sola vez.
+    /// </summary>
+    [EscrituraUnica]
+    public DateTime? ReplacedAt { get; set; }
 }
 
 /// <summary>

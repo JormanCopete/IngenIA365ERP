@@ -166,7 +166,7 @@ public sealed class CuadreDiarioDeRecaudo(IApplicationDbContext db, IContabilida
             if (s.Status is CashSessionState.Closed or CashSessionState.ClosedWithDifferencePending)
                 total += await (from l in db.ReceiptsCashCountLines.AsNoTracking()
                                 join c in db.ReceiptsCashCounts.AsNoTracking() on l.CashCountId equals c.Id
-                                where c.CashSessionId == s.Id && c.Kind != CashCountKind.Surprise && l.PaymentMeansId == efectivo
+                                where c.CashSessionId == s.Id && c.Kind != CashCountKind.Surprise && c.ReplacedAt == null && l.PaymentMeansId == efectivo
                                 orderby c.Id descending
                                 select l.Counted).FirstOrDefaultAsync(ct);
             else

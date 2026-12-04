@@ -245,7 +245,9 @@ public sealed class GetSessionExpectedQueryHandler(IApplicationDbContext db, IAl
         var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: false, ct);
         if (sesion is null) return Result.Failure<SessionExpectedDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var sellados = ValoresSelladosDeLaSesion.De(sesion);
-        var contado = await db.ReceiptsCashCounts.AsNoTracking().AnyAsync(c => c.CashSessionId == sesion.Id && c.Kind != CashCountKind.Surprise, ct);
+        // 2026-12-04: un arqueo anulado al reabrir la caja (ReplacedAt) no cuenta: el segundo cierre vuelve a ser ciego.
+        var contado = await db.ReceiptsCashCounts.AsNoTracking()
+            .AnyAsync(c => c.CashSessionId == sesion.Id && c.Kind != CashCountKind.Surprise && c.ReplacedAt == null, ct);
         // 2026-11-24: el arqueo ciego sellado rige con el arqueo estricto (Caja.ArqueoEstricto); 2026-12-02: con el sencillo, el cierre ciego
         // (Caja.CierreCiego). 2026-12-03: puede ocultar sólo el efectivo; entonces van los demás medios, sin el efectivo ni el total.
         var oculto = contado ? AlcanceDelCierreCiego.Ninguno : await CierreCiego.AlcanceAsync(parametros, sellados.BlindCount, reloj.HoyLocal, ct);

@@ -91,3 +91,23 @@ public sealed class GetCashCountPolicyQueryHandler(ParametrosDeCaja parametros, 
         return Result.Success(new CashCountPolicyDto(await FormaDeConteoDelEfectivo.LeerAsync(parametros, hoy, ct), await ArqueoEstricto.EsAsync(parametros, hoy, ct)));
     }
 }
+
+/// <summary>
+/// 2026-12-04 (pedido del dueño): cómo se corrige el cuadre de una caja de Recaudo cerrada mientras el día sigue abierto (<c>Caja.CorreccionDelCuadre</c>,
+/// «SoloSupervisor» por defecto). Se lee al momento de cada operación. (nuevo)
+/// </summary>
+public static class CorreccionDelCuadre
+{
+    /// <summary>Qué permite el valor vigente: que el cajero corrija su arqueo y que pida reabrir su caja.</summary>
+    public static async Task<(bool Corregir, bool Reabrir)> PermiteAsync(ParametrosDeCaja parametros, DateOnly fecha, CancellationToken ct) =>
+        Interpretar(await parametros.TextoAsync(ParametrosDeRecaudoYTesoreria.CajaCorreccionDelCuadre, fecha, ct));
+
+    /// <summary>El valor guardado; cualquier otro, «SoloSupervisor».</summary>
+    public static (bool Corregir, bool Reabrir) Interpretar(string? valor) => valor?.Trim() switch
+    {
+        ParametrosDeRecaudoYTesoreria.CorreccionElCajeroCorrige => (true, false),
+        ParametrosDeRecaudoYTesoreria.CorreccionReaperturaConAprobacion => (false, true),
+        ParametrosDeRecaudoYTesoreria.CorreccionAmbas => (true, true),
+        _ => (false, false),
+    };
+}

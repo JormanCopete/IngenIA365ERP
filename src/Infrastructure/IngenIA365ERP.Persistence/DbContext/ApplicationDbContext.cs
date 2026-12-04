@@ -713,6 +713,7 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashMovement> CashMovements => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashMovement>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashMovementDenomination> CashMovementDenominations => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashMovementDenomination>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSessionAdjustment> CashSessionAdjustments => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSessionAdjustment>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSessionReopenRequest> CashSessionReopenRequests => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSessionReopenRequest>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayClose> ReceiptsDayCloses => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayClose>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayCloseLine> ReceiptsDayCloseLines => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayCloseLine>();
     public DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayCloseReopening> ReceiptsDayCloseReopenings => Set<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayCloseReopening>();
