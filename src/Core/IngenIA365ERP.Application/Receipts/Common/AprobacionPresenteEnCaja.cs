@@ -44,8 +44,8 @@ public sealed record AprobacionPresenteObtenida(Guid? ApprovalRequestPublicId, i
 /// <list type="number">
 /// <item>la primera vez, el motor evalúa el sujeto (la política de la cooperativa o la regla fija de un nivel) y, si hace falta, crea la solicitud
 /// sellada con quien pide y los <see cref="PedidoDeAprobacionPresente.Participantes"/> excluidos; la operación responde <c>428</c>
-/// <c>Approvals.PresenceRequired</c> con <c>approvalRequestPublicId</c> y el monto. La solicitud se guarda en un contexto aparte
-/// (<see cref="ITenantDbContextFactory.AbrirLaDelAmbito"/>), porque la transacción de la operación se revierte con el 428;</item>
+/// <c>Approvals.PresenceRequired</c> con <c>approvalRequestPublicId</c> y el monto. La solicitud y su aviso se piden y se guardan en un ámbito de
+/// servicios aparte (<see cref="SolicitarFueraDeLaTransaccionAsync"/>), porque la transacción de la operación se revierte con el 428;</item>
 /// <item>el aprobador se identifica en el equipo del cajero con su llave o su código (<c>…/approvals/{id}/presence-challenge</c> y <c>…/decide</c>; las
 /// fallas del desafío son <c>422</c> con los <c>Approvals.Presence.*</c> de la 012, nunca <c>401</c>);</item>
 /// <item>la operación se repite con la <b>misma</b> <c>Idempotency-Key</c> y el encabezado <c>X-Approval-Request</c>: si la solicitud es de esta fuente,
@@ -56,9 +56,17 @@ public sealed record AprobacionPresenteObtenida(Guid? ApprovalRequestPublicId, i
 /// </summary>
 public sealed class AprobacionPresenteEnCaja(IApplicationDbContext db, IMotorDeAprobaciones motor, IActorActual actorActual, IServiceProvider servicios)
 {
+    /// <summary>El largo de <c>COR_ApprovalRequests.ContentSha256</c>: un SHA-256 en hexadecimal.</summary>
+    public const int LargoDeLaHuella = 64;
+
     public async Task<Result<AprobacionPresenteObtenida>> ExigirAsync(PedidoDeAprobacionPresente pedido, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(pedido);
+        // La huella se guarda en COR_ApprovalRequests.ContentSha256, char(64): un texto de otro largo vuelve relleno de espacios y ya no coincide al repetir
+        // ni al decidir. Hasta el 2026-12-04 el ajuste de una caja cerrada y la reclasificación de un medio pasaban el texto suelto.
+        if (pedido.Huella.Length != LargoDeLaHuella)
+            throw new ArgumentException($"La huella de la aprobación presente es un SHA-256 en hexadecimal de {LargoDeLaHuella} caracteres (HuellaDeRecibo.Calcular).",
+                nameof(pedido));
         var actor = await actorActual.ObtenerAsync(ct);
         if (actor.UserId is not { } solicitante)
             throw new InvalidOperationException("La aprobación presente exige una persona resuelta en SEC_Users (IActorActual.UserId).");
@@ -83,12 +91,12 @@ public sealed class AprobacionPresenteEnCaja(IApplicationDbContext db, IMotorDeA
         if (previa is not null) return Desenlace(previa, pedido);
 
         var rotulo = pedido.Rotulo.Length <= 200 ? pedido.Rotulo : pedido.Rotulo[..200];
-        var solicitada = await motor.SolicitarAsync(new SolicitudDeAprobacion(pedido.Sujeto, ApprovalSourceTypes.ReceiptsOperation, pedido.FuentePublicId,
-            rotulo, null, null, null, pedido.Monto, pedido.Fecha, solicitante, pedido.Participantes, pedido.Huella, pedido.PermisoLimitado), ct);
+        var solicitada = await SolicitarFueraDeLaTransaccionAsync(new SolicitudDeAprobacion(pedido.Sujeto, ApprovalSourceTypes.ReceiptsOperation,
+            pedido.FuentePublicId, rotulo, null, null, null, pedido.Monto, pedido.Fecha, solicitante, pedido.Participantes, pedido.Huella,
+            pedido.PermisoLimitado), ct);
         if (solicitada.IsFailure) return Result.Failure<AprobacionPresenteObtenida>(solicitada.Error);
         if (solicitada.Value is not { } nueva) return Result.Success(AprobacionPresenteObtenida.NoHizoFalta);
 
-        await GuardarFueraDeLaTransaccionAsync(nueva, ct);
         return Result.Failure<AprobacionPresenteObtenida>(ErroresDeRecaudo.PresenciaRequerida(nueva.PublicId, pedido.Sujeto, pedido.Monto,
             VistaDeSolicitudes.NivelActual(nueva)?.PermissionCode ?? string.Empty, pedido.Huella));
     }
@@ -104,20 +112,32 @@ public sealed class AprobacionPresenteEnCaja(IApplicationDbContext db, IMotorDeA
     };
 
     /// <summary>
-    /// La solicitud tiene que sobrevivir al 428, que revierte la transacción de la operación: se saca del contexto de la operación y se guarda en uno propio
-    /// de la misma cooperativa. Sin transacción en curso (las pruebas, InMemory) se guarda en el mismo.
+    /// La solicitud y su aviso tienen que sobrevivir al 428, que revierte la transacción de la operación. Con una transacción en curso, el motor corre en un
+    /// ámbito de servicios propio de la misma petición —la misma cooperativa y la misma persona, otra conexión— y lo que escribe (la solicitud, la alerta a los
+    /// aprobadores y sus notificaciones) queda confirmado allí antes de responder; el contexto de la operación no lo ve ni lo toca. Sin transacción en curso
+    /// (las pruebas, InMemory) se guarda en el mismo.
+    /// <para>
+    /// Hasta el 2026-12-04 el motor corría en el contexto de la operación y después la solicitud se volvía a insertar en otro: el aviso a los aprobadores ya la
+    /// había guardado dentro de la transacción, así que la segunda conexión esperaba esa fila sin confirmar hasta el tiempo límite. La operación respondía 500
+    /// a los 30 s sin dejar nada (el ajuste de una caja cerrada en producción, el 3/12); le pasaba a toda operación de caja con aprobación presente.
+    /// </para>
     /// </summary>
-    private async Task GuardarFueraDeLaTransaccionAsync(ApprovalRequest solicitud, CancellationToken ct)
+    private async Task<Result<ApprovalRequest?>> SolicitarFueraDeLaTransaccionAsync(SolicitudDeAprobacion solicitud, CancellationToken ct)
     {
-        var fabrica = TransaccionExplicita.HayEnCurso(db) ? servicios.GetService<ITenantDbContextFactory>() : null;
-        if (fabrica is null || db is not DbContext propio)
+        var ambitos = TransaccionExplicita.HayEnCurso(db) ? servicios.GetService<IServiceScopeFactory>() : null;
+        if (ambitos is null)
         {
-            await db.SaveChangesAsync(ct);
-            return;
+            var aqui = await motor.SolicitarAsync(solicitud, ct);
+            if (aqui.IsSuccess && aqui.Value is not null) await db.SaveChangesAsync(ct);
+            return aqui;
         }
-        propio.Entry(solicitud).State = EntityState.Detached;
-        await using var aparte = fabrica.AbrirLaDelAmbito();
-        aparte.Db.ApprovalRequests.Add(solicitud);
-        await aparte.Db.SaveChangesAsync(CancellationToken.None);
+
+        await using var ambito = ambitos.CreateAsyncScope();
+        var aparte = ambito.ServiceProvider.GetRequiredService<IApplicationDbContext>();
+        if (TransaccionExplicita.HayEnCurso(aparte))
+            throw new InvalidOperationException("El ámbito aparte de la aprobación presente compartió la transacción de la operación.");
+        var solicitada = await ambito.ServiceProvider.GetRequiredService<IMotorDeAprobaciones>().SolicitarAsync(solicitud, ct);
+        if (solicitada.IsSuccess && solicitada.Value is not null) await aparte.SaveChangesAsync(CancellationToken.None);
+        return solicitada;
     }
 }

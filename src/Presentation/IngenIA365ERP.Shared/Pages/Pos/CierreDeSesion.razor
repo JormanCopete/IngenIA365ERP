@@ -120,6 +120,8 @@
         _sesion = detalle.IsSuccess ? detalle.Value?.Session : null;
         _error = detalle.IsSuccess ? null : detalle.ErrorMessage;
         if (_sesion is not { Status: TextosDeVentas.SesionAbierta }) return;
+        // 2026-12-04 (pedido del dueño): al cerrar, entregar el efectivo a la caja principal es lo que viene elegido.
+        _destino = "Safe";
 
         _politica = await SesionesDeRecaudo.PoliticaAsync();
         var denominaciones = await Medios.DenominacionesAsync(DiaDeCaja.Hoy());

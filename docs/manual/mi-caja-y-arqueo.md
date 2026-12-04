@@ -135,6 +135,8 @@ Pedido del dueño: el cajero de Recaudo y el del punto de venta eligen, en el ar
 | Recaudo (Mi caja → Arquear y cerrar) | Queda en la caja · Entregar a la caja principal (sólo si la oficina trabaja con caja principal, está abierta hoy y la atiende otra persona) · Llevar a la caja fuerte o bóveda (si esta caja puede usarla). |
 | Punto de venta (Cerrar sesión) | Queda en la caja · Entregar a la caja principal · Llevar a la caja fuerte · Va a consignar. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte, como antes. |
 
+- **Desde el 2026-12-04 viene elegido «Entregar a la caja principal»** (pedido del dueño): en Recaudo cuando esa opción aparece; en el punto de
+  venta, siempre. Quien quiera dejarlo en la caja o llevarlo a la caja fuerte lo cambia antes de cerrar.
 - **Sale todo el efectivo contado** (en el punto de venta, con fondo fijo, lo contado menos el fondo).
 - **Llevar a la caja fuerte** exige contar el efectivo por billetes y monedas (la caja fuerte lleva su saldo por denominación) y sigue
   `Caja.QuienUsaLaBoveda` y `Caja.BovedaConCustodio`: quien no es custodio elige el custodio que lo recibe.
@@ -255,3 +257,16 @@ Pedido del dueño al probar la entrega de una caja auxiliar a la caja principal 
 - **Los cierres los muestran, informativos.** El cierre de la sesión lleva debajo del arqueo los movimientos de efectivo de la caja, con la otra
   caja y el neto. El cierre del día del punto los lleva como anexo, caja por caja. Lo esperado ya los cuenta: la tabla sólo explica de dónde
   salió y a dónde fue el efectivo.
+
+## El ajuste y la reclasificación con aprobación de otra persona (2026-12-04)
+
+El ajuste de una caja cerrada («Cajas del día» → Ajuste) y la reclasificación de un medio («Mi caja») piden que otra persona apruebe en el
+mismo equipo, con su correo y su llave o su código. El recuadro de la aprobación sale **dentro de la ventana** del ajuste o de la
+reclasificación; aprobada, la operación se registra sola.
+
+Hasta el 2026-12-04 esto no funcionaba en ninguna de las operaciones de caja que piden aprobación presente:
+- **las afectadas**: ajuste, reclasificación, recibo con fecha valor anterior, egresos y su anulación, clasificar un abono del extracto y llevar
+  una partida a ingreso;
+- **el síntoma**: la ventana se quedaba pensando y a los 30 s respondía un error sin guardar nada;
+- **la causa**: la solicitud de aprobación se bloqueaba contra la misma operación que la pedía;
+- **además**, en el ajuste y la reclasificación el recuadro quedaba detrás de la ventana.

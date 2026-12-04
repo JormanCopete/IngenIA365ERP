@@ -219,6 +219,8 @@
         {
             var destinos = await Cliente.DestinosAsync(s.PublicId);
             _destinos = destinos.IsSuccess ? destinos.Value : null;
+            // 2026-12-04 (pedido del dueño): si la oficina tiene caja principal abierta, entregarle el efectivo es lo que viene elegido.
+            if (OpcionesDeSalida().Any(o => o.Valor == SalidaALaPrincipal)) _salida = SalidaALaPrincipal;
         }
 
         if (EsSorpresivo || EsOlvidadaDeOtro)
