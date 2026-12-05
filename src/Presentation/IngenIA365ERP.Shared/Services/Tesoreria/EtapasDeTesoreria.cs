@@ -149,11 +149,12 @@ public static class EtapasDeTesoreria
         (1, _) => ("enviarlo a aprobación.", null, null),
         (2, _) => ("lo aprueba quien tenga el permiso de aprobar lotes (con «una persona hace todo», también quien lo preparó).", null, null),
         (3, 1) => ("generar el archivo del banco.", null, null),
-        (3, 2) => ("digitar el pago en el portal del banco y marcarlo enviado, con quién lo digitó y quién lo autorizó.", null, null),
+        (3, 2) => ("hacer el pago en el portal del banco y, con la constancia, «Confirmar pagado» en el lote (lo deja enviado y pagado de una vez).",
+            $"/tesoreria/lotes?lote={Uri.EscapeDataString(numero)}", "Abrir el lote"),
         (3 or 5 or 6, 3) => ("emitir los cheques del lote.", "/tesoreria/cheques-girados", "Ir a Cheques girados"),
         (4, _) => ("descargar el archivo, cargarlo en el banco y marcarlo enviado.", "/tesoreria/archivos-de-pago", "Ir a Archivos de pago"),
-        (5 or 6, _) => ("registrar el resultado de cada orden (girada o rechazada) con su soporte.", $"/tesoreria/resultados?lote={Uri.EscapeDataString(numero)}",
-            "Registrar los resultados"),
+        (5 or 6, _) => ("cuando el banco confirme, «Confirmar pagado» en el lote con la constancia (todas sus órdenes de una vez); si alguna se rechazó, regístrela en Resultados del giro.",
+            $"/tesoreria/lotes?lote={Uri.EscapeDataString(numero)}", "Abrir el lote"),
         _ => null,
     };
 

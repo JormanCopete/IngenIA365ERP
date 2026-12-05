@@ -353,6 +353,7 @@ public static class DependencyInjection
         // Feature 034: el egreso directo como una sola operación del servidor.
         services.AddScoped<Egresos.ReglasDelEgresoDirecto>();
         services.AddScoped<Egresos.ReglasDelPagoDeLoCausado>();
+        services.AddScoped<Treasury.Batches.PermisosDelFlujoSimple>();
         services.AddScoped<Treasury.Batches.GuardasDeAprobacionDelLote>();
         services.AddScoped<Treasury.Results.RegistroDeResultadosDelGiro>();
         services.AddScoped<Treasury.Accounting.EmisionDeTesoreria>();

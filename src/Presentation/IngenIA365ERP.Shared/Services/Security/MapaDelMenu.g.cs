@@ -245,7 +245,7 @@ public static partial class MapaDelMenu
         new("Tesorería", "Giros", "Tablero de Tesorería", "/tesoreria/tablero", ["Treasury.Liquidity.View"], ["Treasury.Liquidity.View", "Treasury.Liquidity.Manage"], []),
         new("Tesorería", "Giros", "Posición de liquidez", "/tesoreria/liquidez", ["Treasury.Liquidity.View"], ["Treasury.Liquidity.View", "Treasury.Liquidity.Manage"], []),
         new("Tesorería", "Giros", "Flujo de caja proyectado", "/tesoreria/flujo-de-caja", ["Treasury.Liquidity.View"], ["Treasury.Liquidity.View", "Treasury.Liquidity.Manage"], []),
-        new("Tesorería", "Giros", "Lotes de pago", "/tesoreria/lotes", ["Treasury.Batches.Prepare"], ["Treasury.Batches.Prepare"], ["Treasury.Batches.Approve", "Treasury.PaymentFiles.Generate", "Treasury.PaymentFiles.MarkSent"]),
+        new("Tesorería", "Giros", "Lotes de pago", "/tesoreria/lotes", ["Treasury.Batches.Prepare"], ["Treasury.Batches.Prepare"], ["Treasury.Batches.Approve", "Treasury.PaymentFiles.Generate", "Treasury.Results.Register", "Treasury.PaymentFiles.MarkSent"]),
         new("Tesorería", "Giros", "Archivos de pago", "/tesoreria/archivos-de-pago", ["Treasury.PaymentFiles.Download"], ["Treasury.PaymentFiles.Download"], ["Treasury.PaymentFiles.MarkSent", "Treasury.PaymentFiles.Void"]),
         new("Tesorería", "Giros", "Resultados del giro", "/tesoreria/resultados", ["Treasury.Results.Register"], ["Treasury.Results.Register", "Treasury.Reports.View"], ["Treasury.PaymentFiles.Void"]),
         new("Tesorería", "Giros", "Comprobantes de pago", "/tesoreria/comprobantes-de-pago", ["Treasury.Orders.View"], ["Treasury.Orders.View", "Treasury.Results.Register"], []),
