@@ -45,7 +45,10 @@ public sealed record PaymentOrderDto(
     // 2026-11-15: la cuenta propia programada de salida y la orden agrupadora que la paga (si está agrupada).
     Guid? ScheduledBankAccountPublicId = null,
     string? ScheduledBankAccountCode = null,
-    string? ConsolidatedIntoNumber = null);
+    string? ConsolidatedIntoNumber = null,
+    // 2026-12-04: el banco y el tipo de la cuenta destino, para decir a qué cuenta paga la orden cuando no está registrada.
+    string? DestinationBankName = null,
+    string? DestinationAccountType = null);
 
 /// <summary>Lo común de las órdenes: el DTO (cuenta destino enmascarada) y la del <c>PublicId</c>. (nuevo)</summary>
 public static class OrdenesDePago
@@ -66,6 +69,8 @@ public static class OrdenesDePago
         var cuentasPropias = await db.OwnBankAccounts.AsNoTracking().Where(c => bancos.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => new { c.PublicId, c.Code }, ct);
         var agrupadoras = ordenes.Where(o => o.ConsolidatedIntoOrderId is not null).Select(o => o.ConsolidatedIntoOrderId!.Value).Distinct().ToList();
         var numerosAgrupadoras = await db.PaymentOrders.AsNoTracking().Where(o => agrupadoras.Contains(o.Id)).ToDictionaryAsync(o => o.Id, o => o.Number, ct);
+        var bancosDestino = ordenes.Where(o => o.DestinationBankId is not null).Select(o => o.DestinationBankId!.Value).Distinct().ToList();
+        var nombresDeBanco = await db.Banks.AsNoTracking().IgnoreQueryFilters().Where(b => bancosDestino.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.Name, ct);
         return ordenes.Select(o => new PaymentOrderDto(o.PublicId, o.Number, o.Origin, o.OriginOrderNumber, o.OrderKind, o.Form,
             publicos.GetValueOrDefault(o.BeneficiaryPersonId), o.BeneficiaryName, o.BeneficiaryTaxId, o.DestinationBankCode,
             o.DestinationAccountNumber is null ? null : CuentasBancariasPropias.Enmascarar(o.DestinationAccountNumber), o.GrossAmount, o.NetAmount, o.PayDate,
@@ -73,7 +78,8 @@ public static class OrdenesDePago
             o.ReplacesOrderId is { } r ? anteriores.GetValueOrDefault(r) : null, loteDe.GetValueOrDefault(o.Id), o.ReceivedAt,
             o.ScheduledBankAccountId is { } b && cuentasPropias.TryGetValue(b, out var cb) ? cb.PublicId : null,
             o.ScheduledBankAccountId is { } b2 && cuentasPropias.TryGetValue(b2, out var cb2) ? cb2.Code : null,
-            o.ConsolidatedIntoOrderId is { } g ? numerosAgrupadoras.GetValueOrDefault(g) : null)).ToList();
+            o.ConsolidatedIntoOrderId is { } g ? numerosAgrupadoras.GetValueOrDefault(g) : null,
+            o.DestinationBankId is { } db2 ? nombresDeBanco.GetValueOrDefault(db2) : null, o.DestinationAccountType)).ToList();
     }
 
     public static async Task<PaymentOrderDto> DtoAsync(IApplicationDbContext db, PaymentOrder orden, CancellationToken ct) => (await DtosAsync(db, [orden], ct))[0];

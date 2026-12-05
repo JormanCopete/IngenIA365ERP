@@ -108,7 +108,7 @@
                         <td>@o.BeneficiaryName<br /><small>@o.BeneficiaryTaxId @o.DestinationAccountNumberMasked</small></td><td>@Forma(o.Form)</td>
                         <td>@o.NetAmount.ToString("N2")</td><td>@o.PayDate.ToString("dd/MM/yyyy")</td>
                         <td>@Estado(o.Status)@(o.VoidRequested ? " · anulación pedida" : "")@(o.PaidByLendingFile ? " · archivo de Cartera" : "")@(o.ConsolidatedIntoNumber is { } ag ? $" · en {ag}" : "")@(o.ScheduledBankAccountCode is { } sb ? $" · sale de {sb}" : "")</td>
-                        <td>@string.Join(", ", o.PendingReasons.Select(Motivo))@(o.Flags != 0 ? " · " + Marcas(o.Flags) : "")</td><td>@o.BatchNumber</td>
+                        <td>@string.Join(", ", o.PendingReasons.Select(m => EtapasDeTesoreria.Motivo(m, o)))@(o.Flags != 0 ? " · " + Marcas(o.Flags) : "")</td><td>@o.BatchNumber</td>
                         <td>
                             <SfButton CssClass="e-flat" OnClick="@(() => CadenaAsync(o))">Cadena</SfButton>
                             @if (o.Status is 1 or 2 or 3 && !o.PaidByLendingFile)
@@ -144,7 +144,7 @@
             <IndicadorDeCarga Cargando="@_resolucionCarga.Activa" Texto="Cargando las cuentas del beneficiario…">
                 <div class="info-card">
                     <h4>Resolver el destino de la orden @r.Number</h4>
-                    <p>@r.BeneficiaryName llegó sin cuenta destino. Complétela con una cuenta registrada y activa del beneficiario, o gire la orden por cheque.</p>
+                    <p>@EtapasDeTesoreria.TextoDeResolucion(r)</p>
                     <label class="campo">Cuenta del beneficiario
                         <select class="e-input" @bind="_cuentaDestino">
                             <option value="">Elija la cuenta registrada…</option>
@@ -160,7 +160,7 @@
                     </label>
                     <div class="toolbar">
                         <SfButton CssClass="e-primary" Disabled="@(_resolucionCarga.Activa || string.IsNullOrWhiteSpace(_cuentaDestino) || string.IsNullOrWhiteSpace(_motivo))"
-                                  OnClick="@CompletarDestinoAsync">Completar la cuenta</SfButton>
+                                  OnClick="@CompletarDestinoAsync">Usar esta cuenta</SfButton>
                         <SfButton CssClass="e-outline" Disabled="@(_resolucionCarga.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@PagarConChequeAsync">Girar por cheque</SfButton>
                         <SfButton CssClass="e-flat" Disabled="@_resolucionCarga.Activa" OnClick="@(() => _resolviendo = null)">Cancelar</SfButton>
                     </div>
@@ -316,7 +316,7 @@
 
     /// <summary>D-a: una transferencia pendiente por falta de cuenta destino, que Tesorería puede resolver.</summary>
     private static bool SinCuentaDestino(OrdenDePagoDto o) =>
-        o.Status is 1 or 2 or 3 && o.Form != 2 && !o.PaidByLendingFile && !o.VoidRequested && o.PendingReasons.Any(m => m == "Treasury.Order.DestinationMissing");
+        o.Status is 1 or 2 or 3 && o.Form != 2 && !o.PaidByLendingFile && !o.VoidRequested && EtapasDeTesoreria.DestinoPorResolver(o);
 
     private async Task AbrirResolucionAsync(OrdenDePagoDto o)
     {

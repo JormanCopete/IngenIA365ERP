@@ -106,6 +106,39 @@ public static class EtapasDeTesoreria
         _ => codigo,
     };
 
+    /// <summary>
+    /// 2026-12-04: el motivo de una orden con su cuenta destino a la vista. «No está registrada» sin decir cuál confundía: se aprobaba otra cuenta del
+    /// beneficiario y la orden seguía pendiente, porque espera la que trajo el origen.
+    /// </summary>
+    public static string Motivo(string codigo, OrdenDePagoDto orden)
+    {
+        ArgumentNullException.ThrowIfNull(orden);
+        if (codigo != "Treasury.Order.DestinationNotRegistered") return Motivo(codigo);
+        var cuenta = string.Join(" ", new[] { orden.DestinationBankName ?? orden.DestinationBankCode, TipoDeCuenta(orden.DestinationAccountType),
+            orden.DestinationAccountNumberMasked }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        return $"La orden paga a la cuenta {cuenta}, que el beneficiario no tiene registrada y activa: regístrela y apruébela en Cuentas destino, " +
+            "o cámbiela por una cuenta ya registrada con «Resolver destino» en Órdenes de pago.";
+    }
+
+    /// <summary>Si la orden está pendiente porque su cuenta destino falta o no está registrada: Tesorería la resuelve con «Resolver destino».</summary>
+    public static bool DestinoPorResolver(OrdenDePagoDto orden) =>
+        orden.PendingReasons.Any(m => m is "Treasury.Order.DestinationMissing" or "Treasury.Order.DestinationNotRegistered");
+
+    /// <summary>El texto de «Resolver destino»: qué le pasa a la cuenta de la orden y qué se puede hacer.</summary>
+    public static string TextoDeResolucion(OrdenDePagoDto orden) =>
+        orden.PendingReasons.Contains("Treasury.Order.DestinationNotRegistered")
+            ? Motivo("Treasury.Order.DestinationNotRegistered", orden) + $" Elija una cuenta registrada y activa de {orden.BeneficiaryName}, o gire la orden por cheque. " +
+              "El módulo de origen conserva la cuenta con la que la pidió."
+            : $"{orden.BeneficiaryName} llegó sin cuenta destino. Complétela con una cuenta registrada y activa del beneficiario, o gire la orden por cheque.";
+
+    private static string? TipoDeCuenta(string? tipo) => tipo?.Trim().ToUpperInvariant() switch
+    {
+        "SAVINGS" or "AHORROS" or "1" => "ahorros",
+        "CHECKING" or "CORRIENTE" or "2" => "corriente",
+        null or "" => null,
+        _ => tipo,
+    };
+
     /// <summary>Si el motivo lo resuelve Tesorería en Cuentas destino (registrar o aprobar la cuenta del beneficiario).</summary>
     public static bool SeResuelveEnCuentasDestino(string codigo) =>
         codigo is "Treasury.Order.DestinationMissing" or "Treasury.Order.DestinationNotRegistered" or "Treasury.Order.DestinationWaiting";
