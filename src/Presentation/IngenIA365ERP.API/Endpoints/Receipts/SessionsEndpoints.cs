@@ -72,6 +72,10 @@ public class SessionsEndpoints : ICarterModule
         g.MapGet("/count-policy", async (ISender s, CancellationToken ct) => await s.Send(new GetCashCountPolicyQuery(), ct))
             .WithName("Receipts_Sessions_CountPolicy")
             .RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver, CerrarOlvidada, AbrirCajaDelPuntoDeVenta, CerrarCajaDelPuntoDeVenta, VerCajasDelPuntoDeVenta));
+        // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo): el efectivo de cada caja del día y las cajas sueltas del punto de venta.
+        g.MapGet("/overview", async (DateOnly? day, ISender s, IngenIA365ERP.Application.Common.Interfaces.IDateTimeService reloj, CancellationToken ct) =>
+                await s.Send(new GetCashBoxesOverviewQuery(day ?? reloj.HoyLocal), ct))
+            .WithName("Receipts_Sessions_Overview").RequirePermission(VerEsperado);
         g.MapGet("/current", async (ISender s, CancellationToken ct) => await s.Send(new GetCurrentSessionQuery(), ct))
             .WithName("Receipts_Sessions_Current").RequirePermission(Abrir);
         g.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetCashSessionQuery(id), ct))

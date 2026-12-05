@@ -83,6 +83,21 @@ public sealed record PuntoDeVentaEnLaPrincipalDto(PuntoDeVentaAbiertoDto Point, 
 /// <summary>2026-12-03: los puntos de venta abiertos de la oficina, para la caja principal. <see cref="Applies"/> falso: no es la caja principal.</summary>
 public sealed record PuntosDeVentaAbiertosDto(bool Applies, IReadOnlyList<PuntoDeVentaEnLaPrincipalDto> Points, DateTime AsOf);
 
+/// <summary>2026-12-04 (fase 2 de las cajas): el efectivo de una caja de Recaudo y, en la caja única, el de su caja del punto de venta. Nulo si es ciego.</summary>
+public sealed record EfectivoDeLaCajaDto(Guid SessionPublicId, decimal? CashInReceipts, Guid? PosSessionPublicId, string? PosCashRegisterCode,
+    string? PosPointOfSaleName, bool PosOpen, decimal? CashInPointOfSale, int PosSalesCount, decimal PosSalesTotal, decimal? Total);
+
+/// <summary>2026-12-04 (fase 2 de las cajas): una caja suelta del punto de venta vista desde Recaudo.</summary>
+public sealed record CajaSueltaDelPuntoDeVentaDto(Guid SessionPublicId, DateOnly OperatingDate, string PointOfSaleCode, string PointOfSaleName,
+    string CashRegisterCode, string CashierName, bool Open, DateTime OpenedAt, DateTime? ClosedAt, decimal OpeningBase, int SalesCount,
+    decimal SalesTotal, decimal? CashInRegister, decimal CashWithdrawn);
+
+/// <summary>2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo): «No», «Ver» o «Concentrar», y lo que se ve en las Cajas del día.</summary>
+public sealed record PanoramaDeCajasDto(string Mode, IReadOnlyList<EfectivoDeLaCajaDto> Boxes, IReadOnlyList<CajaSueltaDelPuntoDeVentaDto> PointOfSale)
+{
+    public bool SeVe => Mode is "Ver" or "Concentrar";
+}
+
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
 
 /// <summary>2026-12-03: <paramref name="Total"/> = lo contado con un solo valor (sin billetes), según Caja.FormaDeConteoDelEfectivo.</summary>
@@ -269,6 +284,10 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<EsperadoDeSesionDto>> EsperadoAsync(Guid sesion, CancellationToken ct = default) =>
         Get<EsperadoDeSesionDto>($"{Base}/sessions/{sesion}/expected", ct);
+
+    /// <summary>2026-12-04 (fase 2 de las cajas): el efectivo de las cajas del día y las cajas sueltas del punto de venta.</summary>
+    public Task<ResultadoDeInventario<PanoramaDeCajasDto>> PanoramaAsync(DateOnly dia, CancellationToken ct = default) =>
+        Get<PanoramaDeCajasDto>(EnvioDeVentas.ConQuery($"{Base}/sessions/overview", EnvioDeVentas.Query(("day", EnvioDeVentas.Texto(dia)))), ct);
 
     /// <summary>2026-12-01: a dónde puede llevar o de dónde traer efectivo la caja (caja principal, caja fuerte).</summary>
     public Task<ResultadoDeInventario<DestinosDelEfectivoDto>> DestinosAsync(Guid sesion, CancellationToken ct = default) =>
