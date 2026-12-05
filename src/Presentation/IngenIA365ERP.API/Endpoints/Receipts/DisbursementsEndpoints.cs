@@ -1,4 +1,4 @@
-using Carter;
+﻿using Carter;
 using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.Application.Receipts.Disbursements;
 using MediatR;
@@ -28,6 +28,13 @@ public class DisbursementsEndpoints : ICarterModule
                     ApprovalRequestPublicId = SessionsEndpoints.SolicitudDeAprobacion(http),
                 }, ct), v => $"/api/receipts/cash-disbursements/{v.PublicId}"))
             .WithName("Receipts_CashDisbursements_Register").ConClaveDeOperacion().RequirePermission(Registrar);
+        // 2026-12-04 (Caja.ConsignacionDesdeLaCaja): la caja consigna efectivo directo al banco; pide también el permiso de remesar de la bóveda.
+        g.MapGet("/bank-deposits/options", async (Guid session, ISender s, CancellationToken ct) => await s.Send(new GetBankDepositOptionsQuery(session), ct))
+            .WithName("Receipts_CashDisbursements_BankDepositOptions").RequirePermission(new AlgunPermiso(Ver, Registrar));
+        g.MapPost("/bank-deposits", async (RegisterCashBankDepositCommand body, HttpContext http, ISender s, CancellationToken ct) =>
+                ReceiptsGroup.Creado(await s.Send(body with { OperationKey = http.ClaveDeOperacion() }, ct), v => $"/api/receipts/cash-disbursements/{v.PublicId}"))
+            .WithName("Receipts_CashDisbursements_BankDeposit").ConClaveDeOperacion().RequirePermission(Registrar)
+            .RequirePermission(ConsignacionDesdeLaCaja.PermisoDeRemesar);
         g.MapPost("/{id:guid}/void", async (Guid id, AnularEgresoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new VoidCashDisbursementCommand(id, body.SessionPublicId, body.Reason ?? string.Empty)
                 {

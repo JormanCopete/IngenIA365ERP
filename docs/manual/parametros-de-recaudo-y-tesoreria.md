@@ -29,6 +29,8 @@ el de ver, y el administrador trae los dos.
   - `Caja.UnaPersonaHaceTodo` (apagado de fábrica, feature 031): quien registra una operación de la caja también la aprueba o la confirma (ver
     [recaudo-una-persona-y-saldos-a-favor.md](recaudo-una-persona-y-saldos-a-favor.md)).
   - `Caja.MedioDeSaldoAFavor` (vacío de fábrica, feature 031): el código del medio con que la caja usa los saldos a favor de la persona (misma receta).
+  - `Caja.ConsignacionDesdeLaCaja` (`No` de fábrica, 2026-12-04; `SoloCajaPrincipal` o `TodasLasCajas`): la caja consigna efectivo directo al
+    banco desde Egresos de caja (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#consignar-al-banco-desde-la-caja-2026-12-04)).
   - `Recaudo.HoraDeCorte` tiene que caer antes del ciclo diario de Cartera.
   - `Caja.ConMoraPermiteAnticipar` (apagado de fábrica, 2026-11-26) sólo cuenta con `Caja.ConMoraSoloExigible` encendido. Deja que un mismo recibo
     pague lo vencido y además anticipe o abone, siempre que lo vencido vaya primero (ver

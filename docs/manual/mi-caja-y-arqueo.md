@@ -163,6 +163,43 @@ reciben), el efectivo que debería haber en esa caja, lo que ya retiró y lo que
 minuto (sin mantener viva la sesión) y con «Actualizar». Es informativo: el efectivo llega a la principal sólo cuando el punto de venta lo
 retira o cierra, y se recibe contándolo. Ruta: `GET /api/receipts/sessions/{id}/points-of-sale`.
 
+## Consignar al banco desde la caja (2026-12-04)
+
+Pedido del dueño: la caja principal hace retiros parciales o totales de su efectivo para consignarlo en el banco, sin llevarlo antes a la caja
+fuerte, y lo consignado se ve en su cierre.
+
+- **Se enciende** con `Caja.ConsignacionDesdeLaCaja` (Recaudo → Configuración → Parámetros):
+  - `No` es el defecto;
+  - `SoloCajaPrincipal` deja consignar sólo a la caja principal de la oficina, la que hace de bóveda en Configuración → Bóvedas;
+  - `TodasLasCajas` deja consignar a cualquier caja.
+- **Quién.** El cajero de la sesión, con los permisos de registrar egresos (`Receipts.Disbursements.Register`) y de remesar
+  (`Receipts.Vault.Remit`).
+- **Dónde.** Recaudo → Egresos de caja → «Consignación al banco». Se registra así:
+  1. Elegir la cuenta propia de recaudo de la oficina.
+  2. Escribir el valor. «Todo el efectivo» propone lo que espera la caja.
+  3. Indicar quién lleva el dinero. Por defecto es la persona del cajero.
+  4. Opcionales: el sello de la bolsa, el soporte y una observación.
+  5. Pulsar «Consignar». Al terminar se descarga el documento del egreso.
+- **Qué hace**, todo en una transacción:
+  - Sale del efectivo esperado de la caja. No pasa de lo esperado salvo con `Caja.MovimientoSinTopeDeEfectivo`.
+  - Deja la **remesa en tránsito** en Tesorería, con el egreso como origen.
+  - Contabiliza el efectivo en tránsito de la oficina contra Caja. Es el comprobante del egreso (tipo `EG`), sin tercero y con la remesa de cruce.
+  - No causa GMF y no cuenta para el tope diario de egresos de la caja.
+- **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
+  «Consignación al banco».
+- **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.
+- **Anular.** Se hace desde Egresos de caja y sólo si se cumplen tres condiciones:
+  - la sesión que la registró sigue abierta;
+  - la remesa sigue en tránsito;
+  - lo aprueba otra persona, como cualquier egreso.
+
+  El efectivo vuelve a la caja y Tesorería anula la remesa. Ya confirmada, no se anula: el efectivo está en el banco.
+- **Matriz contable.** La regla del rol «Efectivo en tránsito» tiene que servir también para el hecho «Egreso de caja». Si falta, la validación
+  previa lo avisa antes de consignar.
+- **Rutas.**
+  - `GET /api/receipts/cash-disbursements/bank-deposits/options?session=` trae las cuentas, el efectivo y la persona del cajero.
+  - `POST /api/receipts/cash-disbursements/bank-deposits` registra la consignación y lleva `Idempotency-Key`.
+
 ## El parámetro `Caja.ArqueoEstricto`
 
 Es un parámetro de `RCD` que leen las dos cajas; se cambia en **Recaudo → Configuración → Parámetros** (desde el 2026-11-25). **De fábrica

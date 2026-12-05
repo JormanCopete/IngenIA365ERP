@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using IngenIA365ERP.Application.Common.Alerts;
 using IngenIA365ERP.Application.Common.Calendar;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
@@ -61,6 +61,30 @@ public class RemesasTests
         fila.Status.Should().Be(RemittanceState.InTransit);
         fila.Direction.Should().Be(RemittanceDirection.VaultToBank);
         fila.BagSeal.Should().Be("S-2");
+    }
+
+    [Fact]
+    public async Task La_consignacion_anulada_en_la_caja_anula_la_remesa_en_transito_y_no_la_confirmada()
+    {
+        var origen = Guid.NewGuid();
+        var r = await Puerto.RegistrarAsync(new SolicitudDeRemesa(Guid.NewGuid(), _t.Pagos.PublicId, _t.E.OficinaA.PublicId, 200_000m, EscenarioDeRecaudo.Hoy, "EG-1",
+            origen), default);
+        await _t.E.Db.SaveChangesAsync();
+
+        var otro = () => Puerto.AnularAsync(r.RemittancePublicId, Guid.NewGuid(), "No es suya", default);
+        await otro.Should().ThrowAsync<InvalidOperationException>();
+
+        var anulada = await Puerto.AnularAsync(r.RemittancePublicId, origen, "El efectivo volvió a la caja", default);
+        await _t.E.Db.SaveChangesAsync();
+        anulada.State.Should().Be(nameof(RemittanceState.Voided));
+        (await Puerto.AnularAsync(r.RemittancePublicId, origen, "Otra vez", default)).State.Should().Be(nameof(RemittanceState.Voided));
+
+        var confirmada = await EnTransitoAsync();
+        var fila = await _t.E.Db.CashRemittances.SingleAsync(x => x.PublicId == confirmada.PublicId);
+        fila.Status = RemittanceState.Confirmed;
+        await _t.E.Db.SaveChangesAsync();
+        var tarde = () => Puerto.AnularAsync(fila.PublicId, fila.SourceDocumentPublicId!.Value, "Tarde", default);
+        await tarde.Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]

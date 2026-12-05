@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Treasury;
 using IngenIA365ERP.Application.Common.Integration.Treasury;
@@ -83,6 +83,26 @@ public sealed class RemesasDeTesoreria(IApplicationDbContext db, NumeradorDeTeso
                 new { number = r.Number, vault = vaultPublicId, movement = vaultMovementPublicId, amount }, ct);
         }
         return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+    }
+
+    /// <summary>2026-12-04: la remesa en tránsito de una consignación desde la caja que se anula porque el efectivo volvió a la caja. Sin guardar.</summary>
+    public async Task<EstadoDeRemesaDto> AnularAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, string reason, CancellationToken ct)
+    {
+        var r = await db.CashRemittances.FirstOrDefaultAsync(x => x.PublicId == remittancePublicId, ct)
+                ?? throw new InvalidOperationException($"La remesa {remittancePublicId} no existe.");
+        if (r.Status == RemittanceState.Voided) return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+        ValidarAnulacion(r, sourceDocumentPublicId);
+        r.Status = RemittanceState.Voided;
+        await auditoria.AgregarAsync("Treasury.Remittance.Voided", "CashRemittance", r.PublicId, null,
+            new { number = r.Number, amount = r.Amount, source = r.SourceDocumentNumber, reason }, ct);
+        return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+    }
+
+    private static void ValidarAnulacion(CashRemittance r, Guid origen)
+    {
+        if (r.SourceDocumentPublicId != origen) throw new InvalidOperationException($"La remesa {r.Number} no es de ese documento.");
+        if (r.Direction != RemittanceDirection.VaultToBank || r.Status != RemittanceState.InTransit)
+            throw new InvalidOperationException($"La remesa {r.Number} ya no está en tránsito: Tesorería la confirmó o la dio por vencida, y el efectivo no vuelve a la caja.");
     }
 
     private static void ValidarRemesa(OwnBankAccount? cuenta, int? oficina, decimal valor, DateOnly fecha)
