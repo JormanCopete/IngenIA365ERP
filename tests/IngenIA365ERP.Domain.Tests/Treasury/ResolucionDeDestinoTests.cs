@@ -41,10 +41,21 @@ public class ResolucionDeDestinoTests
     }
 
     [Fact]
-    public void Si_no_le_falta_la_cuenta_o_ya_es_cheque_no_hay_nada_que_resolver()
+    public void Una_cuenta_que_el_beneficiario_no_tiene_registrada_tambien_la_resuelve_Tesoreria()
     {
+        // 2026-12-04 (decisión del dueño): la orden de un desembolso a tercero llegó con una cuenta que el tercero no tenía registrada.
+        ResolucionDeDestino.Evaluar(PaymentOrderState.Pending, PaymentForm.ThirdPartyPayment, false, false, ["Treasury.Order.DestinationNotRegistered"])
+            .Should().BeNull();
         ResolucionDeDestino.Evaluar(PaymentOrderState.Pending, PaymentForm.Transfer, false, false, ["Treasury.Order.DestinationNotRegistered"])
+            .Should().BeNull();
+    }
+
+    [Fact]
+    public void Si_la_cuenta_no_es_el_motivo_o_ya_es_cheque_no_hay_nada_que_resolver()
+    {
+        ResolucionDeDestino.Evaluar(PaymentOrderState.Pending, PaymentForm.Transfer, false, false, ["Treasury.Order.DestinationWaiting"])
             .Should().Be(ResolucionDeDestino.NoLeFaltaDestino);
+        ResolucionDeDestino.Evaluar(PaymentOrderState.Ready, PaymentForm.Transfer, false, false, []).Should().Be(ResolucionDeDestino.NoLeFaltaDestino);
         ResolucionDeDestino.Evaluar(PaymentOrderState.Pending, PaymentForm.Check, false, false, SinDestino).Should().Be(ResolucionDeDestino.NoLeFaltaDestino);
     }
 }

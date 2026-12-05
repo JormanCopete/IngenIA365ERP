@@ -151,7 +151,7 @@
                                             @if (o.PaidByLendingFile) { <br /><small>Se paga con el archivo de desembolsos de Cartera.</small> }
                                             @foreach (var m in o.PendingReasons)
                                             {
-                                                <br /><small>@EtapasDeTesoreria.Motivo(m)
+                                                <br /><small>@EtapasDeTesoreria.Motivo(m, o)
                                                     @if (EtapasDeTesoreria.SeResuelveEnCuentasDestino(m)) { <a href="@($"/maestros/personas/{o.BeneficiaryPersonPublicId}/cuentas-bancarias")">Cuentas del beneficiario</a> }
                                                 </small>
                                             }

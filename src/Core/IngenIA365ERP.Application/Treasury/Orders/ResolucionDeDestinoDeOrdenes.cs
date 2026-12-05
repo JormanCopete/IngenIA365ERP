@@ -34,7 +34,7 @@ public static class ResolucionDeDestinoDeOrdenes
         new { state = estado });
 
     public static Error NoLeFaltaDestino() => new(ResolucionDeDestino.NoLeFaltaDestino,
-        "La orden no está pendiente por falta de cuenta destino: si la cuenta no está registrada o está en espera, corríjala en las cuentas del beneficiario y vuelva a validarla.");
+        "La orden no está pendiente por la cuenta destino (le falta o no está registrada): si la cuenta está en sus días de espera, se paga desde la fecha que indica Cuentas destino.");
 
     public static Error CuentaNoValida() => new("Treasury.Order.DestinationAccountInvalid",
         "La cuenta elegida no es una cuenta registrada y activa del beneficiario de la orden: regístrela (con su doble control) y vuelva a intentarlo.");
