@@ -320,3 +320,75 @@ reabrir» con un motivo.
 **Alcance.** Esto es para las cajas de Recaudo. Las cajas del punto de venta que no están unidas a una de Recaudo se corrigen como siempre. Con
 la caja única, reabrir la caja de Recaudo no reabre la del punto de venta: lo que entró del punto de venta se conserva y lo que faltó se
 registra en Recaudo.
+
+## El punto de venta dentro de Recaudo (2026-12-04)
+
+Dos parámetros de Recaudo (Recaudo → Configuración → Parámetros) acercan las cajas del punto de venta a Recaudo. De fábrica los dos están
+apagados y todo sigue como antes.
+
+| Parámetro | Valores | Qué hace |
+|---|---|---|
+| `Caja.PuntoDeVentaEnRecaudo` | `No` (de fábrica), `Ver`, `Concentrar` | Si Recaudo ve las cajas del punto de venta y si recibe todo su efectivo. |
+| `Caja.CierreDelDiaUnico` | `No` (de fábrica), `Sí` | Un solo cierre del día por oficina, desde Recaudo. |
+
+**Requisitos.** `Concentrar` exige una oficina con caja principal: su bóveda en modo «Caja principal», activa y con la caja elegida (Recaudo →
+Configuración → Bóvedas). `Caja.CierreDelDiaUnico` en `Sí` exige el punto de venta en `Concentrar` desde la misma fecha. Si falta algo, la pantalla
+de parámetros dice qué. En una oficina sin caja principal, el punto de venta sigue como siempre aunque el parámetro diga `Concentrar`.
+
+### `Ver`: las cajas del punto de venta en «Cajas del día»
+
+«Cajas del día» de Recaudo muestra, sólo para consultar:
+- en cada caja de Recaudo, su efectivo; con la caja única, también el de la caja del punto de venta que va con ella, y el total de las dos;
+- las cajas sueltas del punto de venta (las que no van en la caja única) de las oficinas que la persona ve, con su estado, lo vendido y su efectivo.
+
+Con el cierre ciego, el cajero no ve la cifra de su propia caja abierta; las de los demás sí. Un cajero que sólo tiene su caja no ve las del
+punto de venta.
+
+### `Concentrar`: todo el efectivo del punto de venta llega a la caja principal
+
+Además de lo de `Ver`:
+- **La caja suelta del punto de venta** sólo cierra entregando el efectivo a la caja principal o llevándolo a la caja fuerte; quedarse con él
+  ya no se ofrece. El fondo fijo se queda en la caja. La caja principal lo recibe contándolo, como con `Caja.PuntoDeVentaEntregaALaCajaPrincipal`.
+- **La caja principal cierra de última**: no cierra mientras quede abierta una caja suelta del punto de venta de su oficina, y dice cuáles.
+- **En la caja única**, cuando el cajero entrega a la caja principal o lleva a la caja fuerte desde Recaudo, todo el efectivo de la caja del
+  punto de venta pasa antes a su sesión de Recaudo (el «traspaso»). Así lo que puede entregar ya cuenta lo vendido en el punto de venta. Ver
+  [caja-unica.md](caja-unica.md#desde-el-2026-12-04).
+- **La caja del punto de venta unida** ya no registra retiros ni ingresos de base por su cuenta: su efectivo se mueve desde Recaudo, y su
+  «Mi caja» lo dice.
+
+### `Caja.CierreDelDiaUnico`: un solo cierre del día por oficina
+
+En Recaudo → Cierre del día, al elegir el punto aparece la **lista de verificación de la oficina**: cada punto de recaudo con día y cada punto de
+venta con cajas, con lo que le falta. Lo que puede faltar:
+- una caja abierta (de Recaudo o del punto de venta);
+- una diferencia de arqueo por aprobar;
+- una solicitud para reabrir una caja sin decidir.
+
+Una entrega del punto de venta que la caja principal todavía no recibió es sólo un **aviso**: no impide cerrar, y la caja principal la recibe en
+su próxima sesión.
+
+Con todo listo, el botón «Cerrar el día de la oficina» cierra el día de todos los puntos de recaudo de la oficina y el de sus puntos de venta, sin
+remesa (el efectivo ya está en Recaudo). Si falta algo, no cierra nada y dice qué falta. Un punto de recaudo sin cajas ese día también queda
+cerrado.
+
+- **En el punto de venta**, «Cierre del día» dice «El día se cierra desde Recaudo» y no deja cerrarlo. Los cierres que hizo Recaudo se ven
+  marcados «desde Recaudo».
+- **Reabrir** desde Recaudo reabre todo junto: los puntos de recaudo y los puntos de venta. Un cierre que hizo Recaudo no se reabre desde el punto
+  de venta.
+- Sólo cierra el día de la oficina quien tiene la oficina en su alcance de Recaudo, y nunca un día que no ha llegado.
+
+**Antes de encenderlo en una cooperativa**: probarlo en la copia de pruebas, y apagar `Caja.MovimientoSinTopeDeEfectivo` si estaba encendido para
+la caja única (con el traspaso, la entrega ya cuenta lo del punto de venta).
+
+### Por dentro
+
+- Paso 1: `GetCashBoxesOverviewQuery` (`GET /api/receipts/sessions/overview?day=`), que pide al punto de venta `ListPosSessionsForReceiptsQuery`.
+- Paso 2: `EntregasDelPuntoDeVenta.SueltasAbiertasAsync` y el error `Inventory.CashSession.ClosingGoesToMainCashBox`.
+- Paso 3: `CajaUnica.TraspasarAsync` → `SweepLinkedCashSessionCommand` (un retiro del sistema en el punto de venta) y
+  `RegisterPointOfSaleSweepCommand` (la entrada `FromPointOfSale` enlazada por el documento, una sola vez). El error
+  `Inventory.CashMovement.LinkedSession` impide mover a mano el efectivo de la caja unida.
+- Paso 4: `CierreDelDiaDeLaOficina` (`Application/Receipts/Sessions`), coordinador sin transacción propia, con una clave derivada por cada cierre.
+  Lista: `GET /api/receipts/collection-points/{id}/days/{date}/office-close`. Del punto de venta: `ListPosDaysForReceiptsQuery` y
+  `ExecuteDayCloseCommand`/`ReopenDayCloseCommand` con `DesdeRecaudo`. El cierre del punto de venta guarda
+  `INV_DayCloses.ReceiptsDayClosePublicId` (migración aditiva `CierreDelDiaUnico`). Errores `Receipts.Day.OfficeNotReady`,
+  `.OfficeOutOfScope`, `.NotYet`, `Inventory.DayClose.ClosesWithReceipts` y `.ReopensWithReceipts`.
