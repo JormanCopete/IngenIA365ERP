@@ -47,6 +47,14 @@ public sealed class LotesClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<LoteDePagoDto>> EnviadoPorPortalAsync(Guid lote, EnvioAlBancoRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<LoteDePagoDto>(http, auth, HttpMethod.Post, $"{Lotes}/{lote}/sent", r, clave, ct);
 
+    /// <summary>Feature 034 (flujo simple): arma el lote, lo envía a aprobación y, si la persona puede, lo aprueba, en una operación.</summary>
+    public Task<ResultadoDeInventario<LoteAvanzadoDto>> PagarAhoraAsync(CrearLoteRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<LoteAvanzadoDto>(http, auth, HttpMethod.Post, $"{Lotes}/pay-now", r, clave, ct);
+
+    /// <summary>Feature 034 (flujo simple): marca enviado por el portal (si está aprobado) y registra pagadas sus órdenes con una constancia.</summary>
+    public Task<ResultadoDeInventario<LoteAvanzadoDto>> ConfirmarPagadoAsync(Guid lote, ConfirmarPagadoRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<LoteAvanzadoDto>(http, auth, HttpMethod.Post, $"{Lotes}/{lote}/confirm-paid", r, clave, ct);
+
     public Task<ResultadoDeInventario<IReadOnlyList<ArchivoDePagoDto>>> ArchivosAsync(Guid? lote = null, CancellationToken ct = default) =>
         Get<IReadOnlyList<ArchivoDePagoDto>>(EnvioDeVentas.ConQuery(Archivos, EnvioDeVentas.Query(("batch", EnvioDeVentas.Texto(lote)))), ct);
 
