@@ -952,4 +952,35 @@ public class CashCommandsTests
 
         r.Error.Code.Should().Be(ErroresDeCaja.HasOpenDraftsCode);
     }
+
+    // -------------------------------------------------------------------- 2026-12-05: el efectivo de la nota --
+
+    [Fact]
+    public async Task La_nota_que_devuelve_efectivo_en_una_caja_sin_efectivo_dice_cuanto_falta()
+    {
+        var t = await CrearAsync();
+        var vacia = t.SesionEn(t._caja2, 0m, OtraCajera);
+        var efectivo = new EfectivoParaReintegros(t.Db, t.Sesiones());
+
+        var falta = await efectivo.FaltanteAsync([new EfectivoParaReintegros.Reintegro(vacia.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, 14_000m)], default);
+
+        falta.Should().NotBeNull();
+        falta!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+        falta.Message.Should().Contain("CJ2").And.Contain("Traslado a otra caja").And.Contain("Ingreso de base");
+    }
+
+    [Fact]
+    public async Task La_nota_que_devuelve_lo_que_la_caja_tiene_pasa_y_un_peso_mas_no()
+    {
+        var t = await CrearAsync();
+        var sesion = t.V.Sesion;
+        var antes = (await t.Sesiones().EsperadoAsync(sesion, null, default)).Lines
+            .Where(l => l.Medio.PaymentMeansId == t.V.Efectivo.Id).Sum(l => l.Expected);
+        var vendido = antes + await t.VentaEnEfectivoAsync();
+        var efectivo = new EfectivoParaReintegros(t.Db, t.Sesiones());
+        EfectivoParaReintegros.Reintegro Por(decimal valor) => new(sesion.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, valor);
+
+        (await efectivo.FaltanteAsync([Por(vendido)], default)).Should().BeNull("devuelve lo que la caja recibió");
+        (await efectivo.FaltanteAsync([Por(vendido + 1m)], default))!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+    }
 }

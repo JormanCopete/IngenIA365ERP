@@ -180,7 +180,7 @@ public sealed class VentasDePrueba
     public AprobacionDeDescuentos Aprobaciones() => new(Db, K.Motor, K.Actor);
 
     public ReglasDeConfirmacionDeVenta Reglas() => new(Db, K.Actor, Compras.C.Reloj, K.Lector(), K.Permisos, new GuardiaDeEmisionFiscal(K.Lector(), Db),
-        Calculo(), Aprobaciones(), Toque);
+        Calculo(), Aprobaciones(), Toque, efectivo: new EfectivoParaReintegros(Db, new IngenIA365ERP.Application.Inventory.Cash.SesionesDeCaja(Db, K.Actor, K.Alcance, K.Permisos)));
 
     /// <summary>Las estrategias de ajustes y de ventas, con la entrega I3.</summary>
     public EfectosDeClase Efectos(ReglasDeConfirmacionDeVenta? reglas = null)

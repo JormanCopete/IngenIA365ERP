@@ -20,6 +20,7 @@ public static class ErroresDeVentas
     public const string CorrectionConceptRequiredCode = "Inventory.CreditNote.CorrectionConceptRequired";
     public const string RefundMeansNotAllowedCode = "Payments.RefundMeansNotAllowed";
     public const string FiscalUseCorrectionCode = "Inventory.Document.FiscalUseCorrection";
+    public const string RefundExceedsCashCode = "Inventory.CreditNote.RefundExceedsCash";
 
     /// <summary>La ruta de las notas de venta (§18.3): la corrección de un fiscal emitido.</summary>
     public const string RutaDeNotas = "/api/inventory/sales/credit-notes";
@@ -64,6 +65,16 @@ public static class ErroresDeVentas
     public static Error RefundMeansNotAllowed(string meansCode) => new ErrorConDatos(RefundMeansNotAllowedCode,
         $"El reintegro va por el mismo medio de la venta; {meansCode} no fue un medio de esa venta y reintegrar por otro medio exige permiso.",
         new { paymentMeansCode = meansCode });
+
+    /// <summary>
+    /// 2026-12-05: el reintegro en efectivo de la nota supera lo que tiene la caja de quien la hace (<see cref="EfectivoParaReintegros"/>). La caja
+    /// quedaría en negativo y no cerraría. (nuevo)
+    /// </summary>
+    public static Error RefundExceedsCash(string cashRegisterCode, string meansCode, decimal available, decimal refund) => new ErrorConDatos(RefundExceedsCashCode,
+        $"La caja {cashRegisterCode} tiene {available:N0} en {meansCode} y la nota devuelve {refund:N0}: faltan {refund - available:N0}. Antes de confirmar, "
+        + "pida al cajero que tiene el dinero un «Traslado a otra caja» hacia esta caja (Punto de venta → Movimientos de caja) o registre un "
+        + "«Ingreso de base» desde la caja fuerte; o devuelva por otro medio.",
+        new { cashRegisterCode, paymentMeansCode = meansCode, available, refund, missing = refund - available });
 
     /// <summary>Un fiscal emitido no se anula con documento contrario: se corrige con su nota (FR-066, §18.2).</summary>
     public static Error FiscalUseCorrection(DocumentClass originClass)

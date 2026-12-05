@@ -320,3 +320,17 @@ reabrir» con un motivo.
 **Alcance.** Esto es para las cajas de Recaudo. Las cajas del punto de venta que no están unidas a una de Recaudo se corrigen como siempre. Con
 la caja única, reabrir la caja de Recaudo no reabre la del punto de venta: lo que entró del punto de venta se conserva y lo que faltó se
 registra en Recaudo.
+
+## Nota crédito con devolución en efectivo (2026-12-05)
+
+El efectivo que devuelve una nota sale de la caja abierta de **quien hace la nota**, aunque la venta se haya cobrado en otra caja. Si esa caja no
+tiene el efectivo (lo esperado confirmado de la sesión), la nota avisa en el borrador y **no confirma** (`Inventory.CreditNote.RefundExceedsCash`,
+con lo que falta). Antes de confirmar:
+
+1. el cajero que tiene el dinero (por ejemplo, el que vendió) registra **«Traslado a otra caja»** hacia esta caja en Punto de venta → Movimientos
+   de caja, o
+2. se registra un **«Ingreso de base»** desde la caja fuerte, o
+3. se devuelve por otro medio (transferencia), con el permiso `Inventory.Sales.RefundOtherMeans`.
+
+Sólo aplica a los medios que se cuentan físicamente (el efectivo); la tarjeta se reintegra por el datáfono. La factura no cambia: la nota es
+otro documento, y su reintegro queda en negativo en la caja de quien la hizo.

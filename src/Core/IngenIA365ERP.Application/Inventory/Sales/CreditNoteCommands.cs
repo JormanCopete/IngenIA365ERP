@@ -105,7 +105,8 @@ public sealed class SaveCreditNoteDraftCommandHandler(
     IPermissionChecker permisos,
     CalculoTributarioDeVenta calculo,
     VistaDeDocumentos vista,
-    InventoryAuditEmitter? auditoria = null)
+    InventoryAuditEmitter? auditoria = null,
+    EfectivoParaReintegros? efectivo = null)
     : IRequestHandler<SaveCreditNoteDraftCommand, Result<InventoryDocumentDto>>
 {
     public async Task<Result<InventoryDocumentDto>> Handle(SaveCreditNoteDraftCommand request, CancellationToken ct)
@@ -381,6 +382,7 @@ public sealed class SaveCreditNoteDraftCommandHandler(
         var todos = await db.PaymentMeans.AsNoTracking().Include(m => m.CardNetwork).Include(m => m.CardAcquirer)
             .Where(m => publicos.Contains(m.PublicId)).ToDictionaryAsync(m => m.PublicId, ct);
         short numero = 0;
+        var desdeSesiones = new List<EfectivoParaReintegros.Reintegro>();
         foreach (var (e, reintegra) in entradas)
         {
             var m = todos[e.PaymentMeansPublicId];
@@ -422,7 +424,10 @@ public sealed class SaveCreditNoteDraftCommandHandler(
             pago.CopiarDelMedio(m);
             pago.ExpectedCommissionAmount = null;
             db.DocumentPayments.Add(pago);
+            if (sesion is int sid) desdeSesiones.Add(new EfectivoParaReintegros.Reintegro(sid, m.Id, m.Code, e.Amount));
         }
+        // 2026-12-05: si la caja no tiene el efectivo que se devuelve, se avisa ya en el borrador (la confirmación lo rechaza).
+        if (efectivo is not null && await efectivo.FaltanteAsync(desdeSesiones, ct) is { } falta) avisos.Add(falta);
         if (entradas.Sum(e => e.Entrada.Amount) != nota.AmountDue)
             avisos.Add(new ErrorConDatos(ValidadorDePagos.TotalMismatch, "Los reintegros no suman exactamente el valor de la nota.",
                 new { amountDue = nota.AmountDue, paid = entradas.Sum(e => e.Entrada.Amount) }));
