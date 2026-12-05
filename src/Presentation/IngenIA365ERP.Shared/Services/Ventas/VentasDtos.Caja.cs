@@ -81,7 +81,8 @@ public sealed record LineaEsperadaDto(
 /// del efectivo, sólo las líneas de efectivo vienen nulas; <see cref="Blind"/> dice que algún medio se oculta y el total no viene.
 /// </summary>
 /// <remarks>2026-12-04: <c>ToMainCashBox</c>, con Caja.PuntoDeVentaEnRecaudo en «Concentrar» el efectivo sólo va a la caja principal o a la caja fuerte al cerrar.</remarks>
-public sealed record EsperadoDeSesionDto(bool Blind, IReadOnlyList<LineaEsperadaDto> Lines, decimal? Total, bool ToMainCashBox = false);
+public sealed record EsperadoDeSesionDto(bool Blind, IReadOnlyList<LineaEsperadaDto> Lines, decimal? Total, bool ToMainCashBox = false,
+    bool MovesFromReceipts = false);
 
 // ------------------------------------------------------------------------------------------------ cierre --
 

@@ -46,6 +46,28 @@ public static class ErroresDeCaja
     public static Error SessionNotFound() => new(SessionNotFoundCode, "La sesión de caja no existe.");
 
     public const string ClosingGoesToMainCashBoxCode = "Inventory.CashSession.ClosingGoesToMainCashBox";
+    public const string LinkedSessionCode = "Inventory.CashMovement.LinkedSession";
+    public const string SweepNeedsApprovalCode = "Inventory.CashMovement.SweepNeedsApproval";
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): la caja del punto de venta unida a Recaudo (caja única) no
+    /// registra retiros ni ingresos de base: su efectivo pasa a Recaudo y se entrega desde allá (422). (nuevo)
+    /// </summary>
+    public static Error LinkedSessionMovesFromReceipts() => new(LinkedSessionCode,
+        "El efectivo de esta caja se mueve desde Recaudo: está unida a su caja de Recaudo (caja única). Entregue a la caja principal o lleve a la caja " +
+        "fuerte desde Recaudo → Mi caja; el sistema pasa primero lo del punto de venta.");
+
+    /// <summary>2026-12-04: el traspaso del efectivo a Recaudo lo hace el sistema y no se anula aquí (422). (nuevo)</summary>
+    public static Error SweepNotVoidable() => new(LinkedSessionCode,
+        "Este movimiento es el traspaso del efectivo a Recaudo (caja única) y ya entró a la caja de Recaudo: no se anula desde el punto de venta.");
+
+    /// <summary>
+    /// 2026-12-04: el traspaso del efectivo de la caja unida a Recaudo quedó esperando aprobación por la política de los movimientos de caja; no se hace
+    /// (422). (nuevo)
+    /// </summary>
+    public static Error SweepNeedsApproval() => new(SweepNeedsApprovalCode,
+        "El efectivo del punto de venta no pudo pasar a Recaudo: los movimientos de caja de ese tipo piden aprobación. Quite la aprobación para los " +
+        "movimientos del sistema o entregue sólo el efectivo de Recaudo.");
 
     /// <summary>
     /// 2026-12-04 (fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): en una oficina con caja principal, la caja suelta del punto de

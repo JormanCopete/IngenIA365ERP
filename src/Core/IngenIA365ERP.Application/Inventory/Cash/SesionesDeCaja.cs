@@ -95,6 +95,15 @@ public sealed class SesionesDeCaja(
         parametros is not null && reloj is not null
         && await IngenIA365ERP.Application.Receipts.Common.PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, sucursal, reloj.HoyLocal, ct);
 
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas): si la caja unida a Recaudo (caja única) de la sesión <paramref name="sesion"/> mueve su efectivo sólo desde Recaudo:
+    /// unida y su oficina concentra el efectivo del punto de venta en la caja principal. Sin lector de parámetros, no.
+    /// </summary>
+    public async Task<bool> MueveDesdeRecaudoAsync(CashSession sesion, CancellationToken ct) =>
+        sesion.LinkedSessionPublicId is not null
+        && await ConcentraEnLaCajaPrincipalAsync(await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters()
+            .Where(p => p.Id == sesion.PointOfSaleId).Select(p => p.BranchId).FirstAsync(ct), ct);
+
     public const string PermisoVerTodas = "Inventory.CashSessions.ViewAll";
 
     private bool? _veTodas;
@@ -240,7 +249,8 @@ public sealed class SesionesDeCaja(
         var concentra = sesion.LinkedSessionPublicId is null && sesion.EstaAbierta
                         && await ConcentraEnLaCajaPrincipalAsync(await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters()
                             .Where(p => p.Id == sesion.PointOfSaleId).Select(p => p.BranchId).FirstAsync(ct), ct);
-        return new CashSessionExpectedDto(ciego, lineas, ciego ? null : esperado.Total, concentra);
+        var desdeRecaudo = sesion.EstaAbierta && await MueveDesdeRecaudoAsync(sesion, ct);
+        return new CashSessionExpectedDto(ciego, lineas, ciego ? null : esperado.Total, concentra, desdeRecaudo);
     }
 
     // ------------------------------------------------------------------------------------------------ DTO --

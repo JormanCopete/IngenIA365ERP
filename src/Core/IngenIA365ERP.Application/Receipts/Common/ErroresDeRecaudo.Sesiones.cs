@@ -120,6 +120,10 @@ public static partial class ErroresDeRecaudo
     public static Error EfectivoInsuficiente(decimal disponible) => new ErrorConDatos(CodigoEfectivoInsuficiente,
         $"La caja sólo tiene {disponible:N0} en efectivo esperado.", new { available = disponible });
 
+    /// <summary>2026-12-04: el mismo rechazo para el cajero que cuenta a ciegas (Caja.CierreCiego): no dice cuánto hay. (nuevo)</summary>
+    public static Error EfectivoInsuficienteSinCifra() => new(CodigoEfectivoInsuficiente,
+        "La caja no tiene ese efectivo: revise lo que cuenta para entregar.");
+
     /// <summary>2026-11-23: con <c>Caja.FormaDeConteoDelEfectivo = Denominaciones</c> el efectivo no se registra con un solo valor.</summary>
     public static Error ConteoPorDenominaciones() => new(CodigoConteoPorDenominaciones,
         "La cooperativa pide contar el efectivo billete por billete (Caja.FormaDeConteoDelEfectivo): registre las cantidades de cada denominación.");

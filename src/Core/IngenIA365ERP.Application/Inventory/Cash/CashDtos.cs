@@ -113,9 +113,11 @@ public sealed record CashExpectedLineDto(
 /// <summary><c>CashSessionExpectedDto</c> (§21.2). (nuevo)</summary>
 /// <remarks>
 /// 2026-12-04 (fase 2 de las cajas): <c>toMainCashBox</c>, la caja suelta de una oficina que concentra el efectivo del punto de venta en la caja principal
-/// (<c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): al cerrar, el efectivo se entrega a la caja principal o va a la caja fuerte.
+/// (<c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): al cerrar, el efectivo se entrega a la caja principal o va a la caja fuerte. <c>movesFromReceipts</c>,
+/// la caja unida a Recaudo (caja única) en esa oficina: su efectivo se mueve desde Recaudo, sin «Movimiento de caja» aquí.
 /// </remarks>
-public sealed record CashSessionExpectedDto(bool Blind, IReadOnlyList<CashExpectedLineDto> Lines, decimal? Total, bool ToMainCashBox = false);
+public sealed record CashSessionExpectedDto(bool Blind, IReadOnlyList<CashExpectedLineDto> Lines, decimal? Total, bool ToMainCashBox = false,
+    bool MovesFromReceipts = false);
 
 // ------------------------------------------------------------------------------------------------ cierre --
 

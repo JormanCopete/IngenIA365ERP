@@ -107,9 +107,16 @@ public class SessionsEndpoints : ICarterModule
         g.MapPost("/deliveries/{deliveryId:guid}/return", async (Guid deliveryId, DevolucionDeEntregaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new ReturnCashDeliveryCommand(deliveryId, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_Sessions_ReturnDelivery").ConClaveDeOperacion().RequirePermission(Mover);
-        g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
-                await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty, body.CounterpartSessionPublicId,
-                    body.SecondCustodianUserPublicId, body.BagSeal, body.Total) { OperationKey = http.ClaveDeOperacion() }, ct))
+        // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): antes de entregar a la caja principal o llevar a la caja fuerte, el
+        // efectivo de la caja del punto de venta unida (caja única) pasa a la sesión; así el tope ya lo cuenta.
+        g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CajaUnica cajaUnica, CancellationToken ct) =>
+            {
+                var clave = http.ClaveDeOperacion();
+                var traspaso = await cajaUnica.TraspasarAsync(id, body.Kind, clave, ct);
+                if (traspaso.IsFailure) return Result.Failure<CashMovementDto>(traspaso.Error);
+                return await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty,
+                    body.CounterpartSessionPublicId, body.SecondCustodianUserPublicId, body.BagSeal, body.Total) { OperationKey = clave }, ct);
+            })
             .WithName("Receipts_Sessions_Movement").ConClaveDeOperacion().RequirePermission(Mover);
         g.MapPost("/{id:guid}/reclassifications", async (Guid id, ReclasificacionRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new ReclassifyMeansCommand(id, body.FromMeansPublicId, body.ToMeansPublicId, body.Amount, body.Reason ?? string.Empty,
