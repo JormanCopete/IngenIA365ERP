@@ -238,6 +238,7 @@ public static partial class MapaDelMenu
         new("Recaudo", "Configuración", "Informes", "/recaudo/informes", ["Receipts.Reports.View"], ["Receipts.Reports.View"], ["Receipts.Reports.Export"]),
         new("Recaudo", "Configuración", "Tablero de caja", "/recaudo/tablero", ["Receipts.Reports.View"], ["Receipts.Reports.View"], []),
         new("Tesorería", "Giros", "Egreso directo", "/tesoreria/egresos", ["Treasury.Payables.Pay"], ["Treasury.Payables.Pay"], []),
+        new("Tesorería", "Giros", "Pagar lo causado", "/tesoreria/pagar-lo-causado", ["Treasury.Payables.Pay"], ["Treasury.Payables.Pay"], []),
         new("Tesorería", "Giros", "Bandeja de pagos", "/tesoreria/bandeja", ["Treasury.Orders.View"], ["Treasury.Orders.View"], ["Treasury.Payables.Pay", "Treasury.Payables.Manage", "Treasury.Batches.Prepare", "Treasury.Orders.Manage"]),
         new("Tesorería", "Giros", "Órdenes de pago", "/tesoreria/ordenes", ["Treasury.Orders.View"], ["Treasury.Orders.View"], ["Treasury.Orders.Manage", "Treasury.Orders.ResolveDestination"]),
         new("Tesorería", "Giros", "Órdenes manuales", "/tesoreria/ordenes-manuales", ["Treasury.ManualOrders.Create"], ["Treasury.ManualOrders.Create", "Treasury.ManualOrders.Approve", "Treasury.ManualOrders.ManageConcepts"], []),
