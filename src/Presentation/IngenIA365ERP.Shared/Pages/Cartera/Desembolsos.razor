@@ -2,11 +2,13 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Adjuntos
 @using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Core
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Nomina
 @inject DesembolsosClient ClienteDeDesembolsos
 @inject ArchivosDeDesembolsoClient ClienteDeArchivos
 @inject OriginacionClient Originacion
+@inject CuentasBancariasDePersonaClient CuentasDePersona
 @inject AdjuntosClient Adjuntos
 @inject HttpClient Http
 @inject INotificationService Notification
@@ -304,7 +306,7 @@
                                     }
                                     @if (orden.Status is "Rejected" or "CheckNotCashed" or "Voided")
                                     {
-                                        <SfButton CssClass="e-flat e-small" OnClick="@(() => AbrirMotivo(orden, AccionDeOrden.GiroNuevo))">Giro nuevo…</SfButton>
+                                        <SfButton CssClass="e-flat e-small" OnClick="@(() => AbrirGiroNuevoAsync(orden))">Giro nuevo…</SfButton>
                                         <PermissionGate Required="Lending.Disbursements.Void">
                                             <SfButton CssClass="e-flat e-small" OnClick="@(() => AbrirMotivo(orden, AccionDeOrden.AnularCredito))">Anular el crédito…</SfButton>
                                         </PermissionGate>
@@ -388,11 +390,52 @@
             <IndicadorDeCarga Cargando="@_accion.Activa" Texto="Registrando…">
                 @if (_accionDeOrden == AccionDeOrden.GiroNuevo)
                 {
+                    @* 2026-12-04 (producción): el giro nuevo pide el beneficiario y su cuenta, como el desembolso. Antes sólo pedía la forma y el motivo, y una
+                       transferencia no podía girarse de nuevo («necesita el banco, el tipo y el número de cuenta»). *@
                     <label class="campo">Forma
                         <select class="e-input" @bind="_formaDelGiro">
                             @foreach (var f in TextosDeDesembolso.Formas) { <option value="@f.Valor">@f.Texto</option> }
                         </select>
                     </label>
+                    <div class="campo">Beneficiario (vacío = el deudor)
+                        <PersonSearchPicker Selected="_giroBeneficiario" SelectedChanged="BeneficiarioDelGiroAsync" ShowHelpText="false" Compacto="true" />
+                    </div>
+                    @if (_formaDelGiro != "Check")
+                    {
+                        <IndicadorDeCarga Cargando="@_cargaCuentasDelGiro.Activa" Texto="Cargando las cuentas del beneficiario…">
+                            @if (_giroCuentas.Count > 0)
+                            {
+                                <label class="campo">Cuenta registrada del beneficiario
+                                    <select class="e-input" value="@_giroCuentaRegistrada" @onchange="@(e => UsarCuentaRegistrada(e.Value?.ToString()))">
+                                        <option value="">Escribirla abajo…</option>
+                                        @foreach (var c in _giroCuentas) { <option value="@c.PublicId">@c.BankName · @c.AccountType · @c.AccountNumber</option> }
+                                    </select>
+                                </label>
+                            }
+                            else if (_giroBeneficiario is not null)
+                            {
+                                <p class="texto-tenue">@_giroBeneficiario.FullName no tiene cuentas bancarias aprobadas: Tesorería sólo paga a una cuenta registrada y activa del beneficiario.</p>
+                            }
+                        </IndicadorDeCarga>
+                        <label class="campo">Banco
+                            <select class="e-input" @bind="_giroBanco">
+                                <option value="">@(_formaDelGiro == "Transfer" ? "El registrado en la persona" : "—")</option>
+                                @foreach (var b in _bancos) { <option value="@b.PublicId">@b.Name</option> }
+                            </select>
+                        </label>
+                        <label class="campo">Tipo de cuenta
+                            <select class="e-input" @bind="_giroTipo">
+                                <option value="">—</option>
+                                <option value="Savings">Ahorros</option>
+                                <option value="Checking">Corriente</option>
+                            </select>
+                        </label>
+                        <label class="campo">Cuenta <input class="e-input" @bind="_giroCuenta" maxlength="34" /></label>
+                        @if (_orden?.Beneficiary.Account is { } anterior)
+                        {
+                            <p class="texto-tenue">El giro anterior iba a @_orden.Beneficiary.Name: @(_orden.Beneficiary.Bank) @TextosDeDesembolso.TipoDeCuenta(_orden.Beneficiary.AccountType) @anterior.</p>
+                        }
+                    }
                 }
                 <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
                 @if (_errorDialogo is not null) { <p class="aviso aviso-error" role="alert">@_errorDialogo</p> }
@@ -411,7 +454,10 @@
 
     private enum AccionDeOrden { AnularOrden, GiroNuevo, AnularCredito, AnularArchivo }
 
-    private readonly EstadoDeCarga _cargaSolicitud = new(), _vista = new(), _accion = new(), _cargaOrdenes = new(), _cargaArchivos = new();
+    private readonly EstadoDeCarga _cargaSolicitud = new(), _vista = new(), _accion = new(), _cargaOrdenes = new(), _cargaArchivos = new(), _cargaCuentasDelGiro = new();
+    private PersonSearchPicker.PersonSearchItem? _giroBeneficiario;
+    private string? _giroBanco, _giroTipo, _giroCuenta, _giroCuentaRegistrada;
+    private IReadOnlyList<CuentaBancariaDePersonaDto> _giroCuentas = [];
     private int _pestana;
     private SolicitudDto? _solicitud;
     private string _forma = "Transfer", _formaDelGiro = "Transfer";
@@ -542,6 +588,72 @@
         _mostrarMotivo = true;
     }
 
+    /// <summary>
+    /// 2026-12-04: el giro nuevo abre con la forma y el beneficiario del anterior (la cuenta no: en la lista viene enmascarada y, si se gira de nuevo, suele
+    /// ser porque cambió) y ofrece sus cuentas registradas y activas, que son las únicas a las que Tesorería paga.
+    /// </summary>
+    private async Task AbrirGiroNuevoAsync(OrdenDeGiroDto orden)
+    {
+        AbrirMotivo(orden, AccionDeOrden.GiroNuevo);
+        _formaDelGiro = TextosDeDesembolso.Formas.Any(f => f.Valor == orden.Form) ? orden.Form : "Transfer";
+        _giroBeneficiario = new PersonSearchPicker.PersonSearchItem
+        {
+            PublicId = orden.Beneficiary.PersonPublicId, FullName = orden.Beneficiary.Name, IdentificationNumber = orden.Beneficiary.TaxId,
+        };
+        _giroBanco = _bancos.FirstOrDefault(b => b.Name == orden.Beneficiary.Bank)?.PublicId.ToString();
+        _giroTipo = orden.Beneficiary.AccountType is "Savings" or "Checking" ? orden.Beneficiary.AccountType : null;
+        _giroCuenta = null;
+        await CargarCuentasDelGiroAsync();
+    }
+
+    private async Task BeneficiarioDelGiroAsync(PersonSearchPicker.PersonSearchItem? persona)
+    {
+        _giroBeneficiario = persona;
+        _giroBanco = null;
+        _giroTipo = null;
+        _giroCuenta = null;
+        await CargarCuentasDelGiroAsync();
+    }
+
+    private async Task CargarCuentasDelGiroAsync()
+    {
+        _giroCuentas = [];
+        _giroCuentaRegistrada = null;
+        if (_giroBeneficiario is null) return;
+        using var carga = _cargaCuentasDelGiro.Iniciar();
+        var r = await CuentasDePersona.ListarAsync(_giroBeneficiario.PublicId);
+        // Sin el permiso de consultar cuentas bancarias la lista no sale: se escribe la cuenta a mano.
+        if (r.IsSuccess && r.Value is not null) _giroCuentas = [.. r.Value.Where(c => c.Status == 2)];
+    }
+
+    private void UsarCuentaRegistrada(string? publicId)
+    {
+        _giroCuentaRegistrada = string.IsNullOrEmpty(publicId) ? null : publicId;
+        if (_giroCuentas.FirstOrDefault(c => c.PublicId.ToString() == publicId) is not { } c) return;
+        _giroBanco = c.BankPublicId.ToString();
+        _giroTipo = TipoDeCuentaDelGiro(c.AccountType);
+        _giroCuenta = c.AccountNumber;
+    }
+
+    /// <summary>El tipo como lo pide el giro: la cuenta registrada lo guarda en texto («Ahorros», «Corriente»).</summary>
+    private static string? TipoDeCuentaDelGiro(string? tipo) => tipo?.Trim().ToUpperInvariant() switch
+    {
+        "SAVINGS" or "AHORROS" or "AH" or "A" => "Savings",
+        "CHECKING" or "CORRIENTE" or "CC" or "C" => "Checking",
+        _ => null,
+    };
+
+    /// <summary>
+    /// El beneficiario y la cuenta del giro nuevo; nulo si no hay beneficiario ni cuenta (el deudor con la cuenta registrada en su persona). Sin beneficiario y
+    /// con cuenta, la persona va vacía y el servidor la entiende como el deudor.
+    /// </summary>
+    private BeneficiarioRequest? BeneficiarioDelGiro() =>
+        _giroBeneficiario is null && string.IsNullOrEmpty(_giroBanco) && string.IsNullOrWhiteSpace(_giroCuenta)
+            ? null
+            : new BeneficiarioRequest(_giroBeneficiario?.PublicId ?? Guid.Empty,
+                Guid.TryParse(_giroBanco, out var b) ? b : null, string.IsNullOrEmpty(_giroTipo) ? null : _giroTipo,
+                string.IsNullOrWhiteSpace(_giroCuenta) ? null : _giroCuenta.Trim());
+
     private void AbrirAnulacionDeArchivo(ArchivoDeDesembolsoDto archivo)
     {
         _archivo = archivo;
@@ -561,7 +673,7 @@
         string? error = _accionDeOrden switch
         {
             AccionDeOrden.AnularOrden => (await ClienteDeDesembolsos.AnularOrdenAsync(_orden!.PublicId, motivo, _clave)) is { IsSuccess: false } a ? a.ErrorMessage ?? "" : null,
-            AccionDeOrden.GiroNuevo => (await ClienteDeDesembolsos.GiroNuevoAsync(_orden!.PublicId, new GiroNuevoRequest(_formaDelGiro, null, motivo), _clave)) is { IsSuccess: false } g ? g.ErrorMessage ?? "" : null,
+            AccionDeOrden.GiroNuevo => (await ClienteDeDesembolsos.GiroNuevoAsync(_orden!.PublicId, new GiroNuevoRequest(_formaDelGiro, BeneficiarioDelGiro(), motivo), _clave)) is { IsSuccess: false } g ? g.ErrorMessage ?? "" : null,
             AccionDeOrden.AnularCredito => (await ClienteDeDesembolsos.AnularCreditoAsync(_orden!.LoanPublicId, motivo, _clave)) is { IsSuccess: false } c ? c.ErrorMessage ?? "" : null,
             _ => (await ClienteDeArchivos.AnularAsync(_archivo!.PublicId, motivo, _clave)) is { IsSuccess: false } f ? f.ErrorMessage ?? "" : null,
         };

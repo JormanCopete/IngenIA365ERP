@@ -28,13 +28,14 @@ public static class ResolucionDeDestinoDeOrdenes
 
     public const string EventoCuentaCompletada = "Treasury.PaymentOrder.DestinationCompleted";
     public const string EventoPasadaACheque = "Treasury.PaymentOrder.SwitchedToCheck";
+    public const string EventoPasadaAPagoHecho = "Treasury.PaymentOrder.SwitchedToAlreadyPaid";
 
     public static Error NoResoluble(string estado) => new ErrorConDatos(ResolucionDeDestino.NoResoluble,
         $"La orden está «{estado}» (o la paga un archivo de Cartera, o el origen pidió anularla): Tesorería sólo resuelve el destino de una orden recibida, pendiente o lista.",
         new { state = estado });
 
     public static Error NoLeFaltaDestino() => new(ResolucionDeDestino.NoLeFaltaDestino,
-        "La orden no está pendiente por falta de cuenta destino: si la cuenta no está registrada o está en espera, corríjala en las cuentas del beneficiario y vuelva a validarla.");
+        "La orden no está pendiente por la cuenta destino (le falta o no está registrada): si la cuenta está en sus días de espera, se paga desde la fecha que indica Cuentas destino.");
 
     public static Error CuentaNoValida() => new("Treasury.Order.DestinationAccountInvalid",
         "La cuenta elegida no es una cuenta registrada y activa del beneficiario de la orden: regístrela (con su doble control) y vuelva a intentarlo.");
@@ -120,8 +121,9 @@ public sealed class CompletePaymentOrderDestinationCommandHandler(
 /// <c>POST /api/treasury/payment-orders/{id}/pay-by-check</c> (<c>Treasury.Orders.ResolveDestination</c>, con clave; D-a, FR-229): pasa a cheque una orden de
 /// transferencia que llegó sin cuenta destino, con motivo y auditada; se vuelve a validar (un cheque no necesita cuenta destino), se recalcula su GMF estimado y queda
 /// lista para un lote de forma «cheques», donde sigue el flujo de cheques de siempre (emisión, entrega con constancia, resultado). (nuevo)
+/// <para>2026-12-04 (pagar lo causado): con <c>Form = AlreadyPaid</c> la deja como pago ya hecho por PSE o débito, que tampoco lleva cuenta destino.</para>
 /// </summary>
-public sealed record PayPaymentOrderByCheckCommand(Guid PublicId, string Reason) : IRequest<Result<PaymentOrderDto>>, IOperacionIdempotente, IEscrituraDeTesoreria
+public sealed record PayPaymentOrderByCheckCommand(Guid PublicId, string Reason, PaymentForm Form = PaymentForm.Check) : IRequest<Result<PaymentOrderDto>>, IOperacionIdempotente, IEscrituraDeTesoreria
 {
     public Guid OperationKey { get; init; }
 }
@@ -132,6 +134,7 @@ public sealed class PayPaymentOrderByCheckCommandValidator : AbstractValidator<P
     {
         RuleFor(x => x.PublicId).NotEmpty();
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Escriba el motivo por el que la orden se gira por cheque.").MaximumLength(500);
+        RuleFor(x => x.Form).Must(f => f is PaymentForm.Check or PaymentForm.AlreadyPaid).WithMessage("La orden sólo pasa a cheque o a pago ya hecho.");
     }
 }
 
@@ -151,7 +154,7 @@ public sealed class PayPaymentOrderByCheckCommandHandler(
         var orden = leida.Value;
 
         var antes = ResolucionDeDestinoDeOrdenes.Foto(orden);
-        orden.Form = PaymentForm.Check;
+        orden.Form = request.Form;
         orden.DestinationBankCode = null;
         orden.DestinationBankId = null;
         orden.DestinationAccountNumber = null;
@@ -164,7 +167,7 @@ public sealed class PayPaymentOrderByCheckCommandHandler(
         orden.GmfExempt = gmf.Exento;
         orden.GmfExemptionReason = gmf.Evaluado ? gmf.Motivo : null;
         orden.GmfEstimate = gmf.Gravado ? gmf.Gmf : 0m;
-        await auditoria.AgregarAsync(ResolucionDeDestinoDeOrdenes.EventoPasadaACheque, "PaymentOrder", orden.PublicId, antes,
+        await auditoria.AgregarAsync(request.Form == PaymentForm.AlreadyPaid ? ResolucionDeDestinoDeOrdenes.EventoPasadaAPagoHecho : ResolucionDeDestinoDeOrdenes.EventoPasadaACheque, "PaymentOrder", orden.PublicId, antes,
             new { after = ResolucionDeDestinoDeOrdenes.Foto(orden), reason = request.Reason.Trim(), number = orden.Number, by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesDePago.DtoAsync(db, orden, ct));

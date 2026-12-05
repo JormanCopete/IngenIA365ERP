@@ -1,0 +1,419 @@
+@page "/tesoreria/pagar-lo-causado"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
+@using System.Text.Json
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@using IngenIA365ERP.Shared.Components.Tesoreria
+@inject PagoDeLoCausadoClient PagoApi
+@inject CuentasPorPagarClient PorPagarApi
+@inject ResultadosClient ResultadosApi
+@inject CuentasBancariasClient Cuentas
+@inject INotificationService Notification
+
+<PageTitle>Pagar lo causado - IngenIA365ERP</PageTitle>
+
+@* Feature 034 (pedido del dueño del 2026-12-04): pagar en una ventana lo que ya está causado —una cuenta por pagar contable o la factura de un proveedor— sin
+   recorrer el flujo entero. «Ya pagado» es para lo que se pagó por PSE, débito o el portal: no pide la cuenta destino registrada y, al registrar, el lote queda
+   enviado; sólo falta adjuntar la constancia y confirmar, aquí mismo. Las demás formas dejan el pago programado como siempre. *@
+<PermissionGate Required="Treasury.Payables.Pay" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Pagar lo causado</h3>
+        <div class="toolbar">
+            <SfButton CssClass="e-outline" Disabled="@(_registrando.Activa || _revisando.Activa)" OnClick="@Nuevo">Nuevo pago</SfButton>
+            <a class="e-btn e-outline" href="/tesoreria/bandeja">Bandeja de pagos</a>
+        </div>
+    </div>
+
+    <p class="aviso aviso-info">
+        Para pagar algo que ya está causado en Contabilidad o que llegó de Compras. Elija el beneficiario, marque lo que se paga y pulse «Revisar». Si ya lo pagó por
+        PSE o débito, elija «Ya pagado»: al registrar sólo falta adjuntar la constancia y confirmar.
+    </p>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando…">
+        @if (_config is { } cfg)
+        {
+            @if (cfg.MissingPermissions.Count > 0)
+            {
+                <p class="aviso aviso-error">No puede pagar desde aquí: le falta el permiso de @string.Join("; ", cfg.MissingPermissions). Pídalo al administrador.</p>
+            }
+            else if (cfg.MissingToFinish.Count > 0 || !cfg.OnePersonDoesAll)
+            {
+                <p class="aviso aviso-alerta">
+                    El pago quedará a mitad y lo termina otra persona:
+                    @(cfg.OnePersonDoesAll ? $"le falta el permiso de {string.Join("; ", cfg.MissingToFinish)}." : "esta empresa no tiene «una persona hace todo», así que otra persona aprueba el lote.")
+                </p>
+            }
+        }
+
+        <section class="info-card">
+            <h4>1. A quién y cómo</h4>
+            <div class="form-grid">
+                <label class="campo campo-largo">Beneficiario <span class="obligatorio">*</span>
+                    <PersonSearchPicker Selected="_beneficiario" SelectedChanged="@BeneficiarioElegidoAsync" ShowHelpText="false" Compacto="true" />
+                    @foreach (var p in De("beneficiary")) { <small class="problema-de-linea">@p.Message</small> }
+                    @if (_beneficiario is not null && De("beneficiary").Any(p => EtapasDeTesoreria.SeResuelveEnCuentasDestino(p.Code)))
+                    {
+                        <small><a href="@($"/maestros/personas/{_beneficiario.PublicId}/cuentas-bancarias")" target="_blank">Cuentas del beneficiario</a></small>
+                    }
+                    @if (_revision?.Destination is { } destino && Vigente) { <small>Se paga a: @destino</small> }
+                </label>
+                <label class="campo">Forma de pago
+                    <select class="e-input" @bind="_modo" disabled="@Bloqueado">
+                        <option value="1">Ya pagado (PSE, débito o portal)</option>
+                        <option value="2">Pagar por el portal del banco</option>
+                        <option value="3">Archivo del banco</option>
+                        <option value="4">Cheque</option>
+                    </select>
+                    <small>@AyudaDeModo(_modo)</small>
+                </label>
+                <label class="campo">@(_modo == 1 ? "Fecha en que se pagó" : "Fecha de pago") <span class="obligatorio">*</span>
+                    <input class="e-input" type="date" max="@Hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @bind="_fecha" disabled="@Bloqueado" />
+                    @foreach (var p in De("date")) { <small class="problema-de-linea">@p.Message</small> }
+                </label>
+                <label class="campo">@(_modo == 1 ? "Cuenta de la que salió el pago" : "Cuenta del banco de origen") <span class="obligatorio">*</span>
+                    <select class="e-input" @bind="_cuenta" disabled="@Bloqueado">
+                        <option value="">Elija la cuenta…</option>
+                        @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName @c.AccountNumber</option> }
+                    </select>
+                    @foreach (var p in De("bankAccount")) { <small class="problema-de-linea">@p.Message</small> }
+                </label>
+                <label class="campo campo-largo">Concepto
+                    <input class="e-input" maxlength="120" @bind="_concepto" disabled="@Bloqueado" placeholder="Si lo deja vacío: «Pago de» y los documentos" />
+                    @foreach (var p in De("concept")) { <small class="problema-de-linea">@p.Message</small> }
+                </label>
+            </div>
+        </section>
+    </IndicadorDeCarga>
+
+    <IndicadorDeCarga Cargando="@_cargaDeCuentas.Activa" Texto="Buscando lo que se le debe…">
+        <section class="info-card">
+            <h4>2. Qué se paga</h4>
+            @if (_beneficiario is null)
+            {
+                <p class="texto-tenue">Elija el beneficiario para ver lo que se le debe.</p>
+            }
+            else if (_porPagar.Count == 0)
+            {
+                <p class="aviso aviso-info">
+                    @_beneficiario.FullName no tiene cuentas por pagar pendientes. Si el gasto no está causado, regístrelo con <a href="/tesoreria/egresos">Egreso directo</a>.
+                </p>
+            }
+            else
+            {
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead>
+                            <tr>
+                                <th></th><th>Documento</th><th>Origen</th><th>Vence</th><th class="columna-monto">Pendiente</th><th class="columna-monto">Ya en órdenes</th>
+                                <th class="columna-monto">A pagar</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < _porPagar.Count; i++)
+                            {
+                                var l = _porPagar[i];
+                                <tr>
+                                    <td><input type="checkbox" checked="@l.Marcada" disabled="@(Bloqueado || l.Disponible <= 0m)" @onchange="@(e => Marcar(l, e.Value is true))" /></td>
+                                    <td>@l.Cuenta.Document @if (l.Cuenta.OrderNumber is { } o) { <small class="texto-tenue">(orden @o)</small> }</td>
+                                    <td>@(l.EsProveedor ? "Factura de proveedor" : "Contabilidad")</td>
+                                    <td>@l.Cuenta.DueDate.ToString("dd/MM/yyyy", Co)</td>
+                                    <td class="columna-monto">@l.Cuenta.Pending.ToString("N2", Co)</td>
+                                    <td class="columna-monto">@(l.EsProveedor ? "—" : l.Cuenta.InOrders.ToString("N2", Co))</td>
+                                    <td class="columna-monto">
+                                        @if (l.EsProveedor)
+                                        {
+                                            @l.Valor.ToString("N2", Co)
+                                        }
+                                        else
+                                        {
+                                            <input class="e-input" type="number" min="0" step="0.01" max="@l.Disponible.ToString(CultureInfo.InvariantCulture)"
+                                                   @bind="l.Valor" disabled="@(Bloqueado || !l.Marcada)" />
+                                        }
+                                    </td>
+                                </tr>
+                                @foreach (var p in ProblemasDeLaCuenta(l))
+                                {
+                                    <tr><td colspan="7" class="problema-de-linea">@l.Cuenta.Document: @p.Message</td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <small>Una cuenta contable se puede pagar por una parte; la factura de un proveedor, entera.</small>
+            }
+            @foreach (var p in De("items")) { <p class="problema-de-linea">@p.Message</p> }
+            <p><strong>Total a pagar @Total.ToString("N2", Co)</strong> (@Marcadas.Count() cuenta(s))</p>
+        </section>
+    </IndicadorDeCarga>
+
+    @if (_modo == 2)
+    {
+        <section class="info-card">
+            <h4>3. Envío por el portal</h4>
+            <p>Quién digita y quién autoriza el pago en el portal del banco; se sugieren los firmantes de la cuenta de origen.</p>
+            <div class="form-grid">
+                <NombresDelPortal Cuenta="@CuentaElegida" @bind-Digito="_cargo" @bind-Autorizo="_autorizo" Disabled="@Bloqueado" />
+            </div>
+            @foreach (var p in De("portal")) { <p class="problema-de-linea">@p.Message</p> }
+        </section>
+    }
+
+    <IndicadorDeCarga Cargando="@(_revisando.Activa || _registrando.Activa)" Texto="@(_registrando.Activa ? "Registrando…" : "Revisando…")">
+        @if (_resultado is null)
+        {
+            <section class="info-card">
+                <h4>@(_modo == 2 ? "4" : "3"). Revisar y registrar</h4>
+                @if (_revision is { } rev && Vigente)
+                {
+                    @foreach (var p in De("permissions"))
+                    {
+                        <p class="aviso @(p.Blocking ? "aviso-error" : "aviso-alerta")">@p.Message</p>
+                    }
+                    @if (rev.CanRegister)
+                    {
+                        <p class="aviso aviso-ok">Todo en orden. Se pagarán <strong>@rev.Total.ToString("C0", Co)</strong>@(rev.Destination is { } d ? $" a {d}" : "").</p>
+                    }
+                    else
+                    {
+                        <p class="aviso aviso-error">Hay @rev.Problems.Count(p => p.Blocking) cosa(s) por corregir; están junto a cada campo. No se ha grabado nada.</p>
+                    }
+                    <p>Al registrar se hará, todo junto o nada:</p>
+                    <ol>
+                        @foreach (var paso in rev.Steps) { <li>@paso</li> }
+                    </ol>
+                }
+                else if (_revision is not null)
+                {
+                    <p class="aviso aviso-info">Cambió algo desde la última revisión: vuelva a revisar.</p>
+                }
+                @if (_error is not null) { <p class="aviso aviso-error">@_error</p> }
+                <div class="toolbar">
+                    <SfButton CssClass="@(PuedeRegistrar ? "e-outline" : "e-primary")" Disabled="@(_revisando.Activa || _registrando.Activa || _config is null)"
+                              OnClick="@RevisarAsync">Revisar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(!PuedeRegistrar || _registrando.Activa)" OnClick="@RegistrarAsync">Registrar pago</SfButton>
+                </div>
+            </section>
+        }
+        else
+        {
+            var res = _resultado;
+            <section class="info-card">
+                <h4>Pago registrado</h4>
+                <p class="aviso aviso-ok">
+                    @(res.Orders.Count == 1 ? "Orden" : "Órdenes") <strong>@string.Join(", ", res.Orders.Select(o => o.Number))</strong> · lote <strong>@res.BatchNumber</strong>
+                    — @EtapasDeTesoreria.EstadoDeLote(res.BatchStatus) (etapa «@res.Stage»).
+                </p>
+                @if (res.Pending is { } pendiente) { <p class="aviso aviso-alerta">@pendiente</p> }
+                @if (!_pagado) { <p><strong>Qué sigue:</strong> @res.NextStep</p> }
+                <div class="toolbar">
+                    <a class="e-btn e-outline" href="/tesoreria/bandeja">Ver en la bandeja</a>
+                    <a class="e-btn e-outline" href="@($"/tesoreria/lotes?lote={Uri.EscapeDataString(res.BatchNumber)}")">Abrir el lote</a>
+                </div>
+            </section>
+
+            @if (res.AwaitsProof && !_pagado)
+            {
+                <section class="info-card">
+                    <h4>Confirmar el pago</h4>
+                    <p>
+                        Adjunte la constancia (el comprobante del PSE o del banco) y confírmelo: se contabiliza la salida del banco y queda el comprobante de pago.
+                        Si todavía no la tiene, puede hacerlo después en <a href="/tesoreria/resultados">Resultados del giro</a>.
+                    </p>
+                    <div class="form-grid">
+                        <label class="campo">Fecha del pago <span class="obligatorio">*</span>
+                            <input class="e-input" type="date" max="@Hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @bind="_fechaPago" />
+                        </label>
+                        <label class="campo">Referencia (número del PSE o del banco) <input class="e-input" maxlength="60" @bind="_referencia" /></label>
+                    </div>
+                    <SubirSoporte OwnerEntityType="@ResultadosClient.DuenoDeSoportes" OwnerEntityPublicId="@res.BatchPublicId" OnDisponible="@(id => _soporte = id)"
+                                  Rotulo="Adjuntar la constancia (obligatoria)" />
+                    @if (_soporte is null) { <small>Adjunte la constancia para poder confirmar.</small> }
+                    <div class="toolbar">
+                        <SfButton CssClass="e-primary" Disabled="@(_soporte is null || _registrando.Activa)" OnClick="@ConfirmarPagoAsync">Confirmar pagado</SfButton>
+                    </div>
+                </section>
+            }
+            @if (_pagado)
+            {
+                <p class="aviso aviso-ok">Pago confirmado. El comprobante de pago está en <a href="/tesoreria/comprobantes-de-pago">Comprobantes de pago</a>.</p>
+            }
+        }
+    </IndicadorDeCarga>
+</div>
+<DialogoDeMotivo @ref="_dialogo" />
+</PermissionGate>
+
+@code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private const string Proveedor = "SupplierInvoice";
+
+    /// <summary>Una cuenta por pagar del beneficiario: marcada o no, y cuánto se paga (la de un proveedor, entera).</summary>
+    private sealed class LineaPorPagar
+    {
+        public required CuentaPorPagarDto Cuenta { get; init; }
+        public bool Marcada { get; set; }
+        public decimal Valor { get; set; }
+        public bool EsProveedor => Cuenta.Source == Proveedor;
+        public decimal Disponible => EsProveedor ? Cuenta.Pending : Math.Max(0m, Cuenta.Pending - Cuenta.InOrders);
+    }
+
+    private readonly EstadoDeCarga _carga = new(), _cargaDeCuentas = new(), _revisando = new(), _registrando = new();
+    private ConfiguracionDePagoDeLoCausadoDto? _config;
+    private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
+    private List<LineaPorPagar> _porPagar = [];
+    private PersonSearchPicker.PersonSearchItem? _beneficiario;
+    private string _cuenta = "", _concepto = "";
+    private string? _cargo, _autorizo, _referencia, _error, _firmaRevisada;
+    private int _modo = 1;
+    private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today), _fechaPago = DateOnly.FromDateTime(DateTime.Today);
+    private RevisionDePagoDeLoCausadoDto? _revision;
+    private PagoDeLoCausadoDto? _resultado;
+    private Guid? _soporte;
+    private bool _pagado;
+    private ClaveDeOperacion _clave = new(), _claveResultado = new();
+    private DialogoDeMotivo? _dialogo;
+
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
+    private bool Bloqueado => _resultado is not null;
+    private IEnumerable<LineaPorPagar> Marcadas => _porPagar.Where(l => l.Marcada);
+    private decimal Total => Marcadas.Sum(l => l.Valor);
+    private Guid? CuentaElegida => Guid.TryParse(_cuenta, out var c) ? c : null;
+    private bool Vigente => _firmaRevisada is not null && _firmaRevisada == Firma();
+    private bool PuedeRegistrar => _revision is { CanRegister: true } && Vigente && _resultado is null && _config is { MissingPermissions.Count: 0 };
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var config = PagoApi.ConfiguracionAsync();
+        var cuentas = Cuentas.CuentasAsync();
+        await Task.WhenAll(config, cuentas);
+        if (config.Result.IsSuccess) _config = config.Result.Value;
+        else _error = config.Result.ErrorMessage ?? "No se pudo cargar la configuración.";
+        // Las cuentas propias de pagos (bit 2) y del fondo de liquidez (bit 16), las mismas que admite un lote.
+        _cuentas = cuentas.Result.IsSuccess ? cuentas.Result.Value?.Where(x => (x.Purposes & (2 | 16)) != 0).ToList() ?? [] : [];
+        if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
+    }
+
+    private async Task BeneficiarioElegidoAsync(PersonSearchPicker.PersonSearchItem? persona)
+    {
+        if (Bloqueado) return;
+        _beneficiario = persona;
+        _porPagar = [];
+        if (persona is null) return;
+        using var carga = _cargaDeCuentas.Iniciar();
+        var r = await PorPagarApi.CuentasAsync(persona.PublicId, null);
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron consultar las cuentas por pagar."; return; }
+        // Las facturas de proveedor que ya están en un lote o pagadas no se ofrecen: se siguen en la bandeja.
+        _porPagar = (r.Value ?? []).Where(c => c.Source != Proveedor || c.OrderStatus is null or 1 or 2 or 3)
+            .Select(c => new LineaPorPagar { Cuenta = c }).ToList();
+        foreach (var l in _porPagar) l.Valor = l.Disponible;
+        if (_porPagar.Count(l => l.Disponible > 0m) == 1) _porPagar.First(l => l.Disponible > 0m).Marcada = true;
+    }
+
+    private static void Marcar(LineaPorPagar l, bool marcada)
+    {
+        l.Marcada = marcada;
+        if (marcada && l.Valor <= 0m) l.Valor = l.Disponible;
+    }
+
+    private void Nuevo()
+    {
+        _resultado = null;
+        _revision = null;
+        _firmaRevisada = null;
+        _error = null;
+        _beneficiario = null;
+        _porPagar = [];
+        _concepto = "";
+        _referencia = null;
+        _soporte = null;
+        _pagado = false;
+        _fecha = _fechaPago = Hoy;
+        _clave = new();
+        _claveResultado = new();
+    }
+
+    private PagoDeLoCausadoRequest Solicitud() => new(
+        _beneficiario?.PublicId ?? Guid.Empty,
+        _fecha,
+        string.IsNullOrWhiteSpace(_concepto) ? null : _concepto.Trim(),
+        CuentaElegida ?? Guid.Empty,
+        _modo,
+        Marcadas.Select(l => new LineaDeLoCausadoRequest(l.Cuenta.Source, l.Cuenta.Document, l.EsProveedor ? l.Cuenta.PaymentOrderPublicId : null, l.Valor)).ToList(),
+        _modo == 2 ? _cargo?.Trim() : null,
+        _modo == 2 ? _autorizo?.Trim() : null);
+
+    private string Firma() => JsonSerializer.Serialize(Solicitud());
+
+    private IEnumerable<ProblemaDelEgresoDto> De(string campo, int? linea = null) =>
+        _revision is { } r && Vigente ? r.Problems.Where(p => p.Field == campo && p.Line == linea) : [];
+
+    /// <summary>Los problemas de una cuenta marcada: la revisión numera las líneas (desde 1) en el orden de las marcadas.</summary>
+    private IEnumerable<ProblemaDelEgresoDto> ProblemasDeLaCuenta(LineaPorPagar l)
+    {
+        if (!l.Marcada) return [];
+        var linea = Marcadas.ToList().IndexOf(l) + 1;
+        return De("items", linea);
+    }
+
+    private static string AyudaDeModo(int modo) => modo switch
+    {
+        1 => "La plata ya salió (PSE, débito, portal): no pide la cuenta del beneficiario; sólo la constancia.",
+        2 => "Se paga digitándolo en el portal del banco, a la cuenta registrada del beneficiario.",
+        3 => "Se genera un archivo para cargar en el banco.",
+        _ => "Se gira un cheque; no necesita cuenta destino.",
+    };
+
+    private async Task RevisarAsync()
+    {
+        _error = null;
+        using var carga = _revisando.Iniciar();
+        var firma = Firma();
+        var r = await PagoApi.RevisarAsync(Solicitud());
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo revisar el pago."; return; }
+        _revision = r.Value;
+        _firmaRevisada = firma;
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (!PuedeRegistrar || _revision is not { } rev) return;
+        var ok = await _dialogo!.PedirAsync("Registrar el pago",
+            $"Se crearán las órdenes por {rev.Total.ToString("C0", Co)}" + (rev.Destination is { } d ? $" a {d}" : "") + " y se armará el lote." +
+            (_modo == 1 ? " Después adjunte la constancia y confirme el pago." : ""),
+            "Registrar pago", conMotivo: false, peligro: false);
+        if (ok is null) return;
+        _error = null;
+        using var carga = _registrando.Iniciar();
+        var r = await PagoApi.RegistrarAsync(Solicitud(), _clave);
+        if (!r.IsSuccess)
+        {
+            _error = r.ErrorMessage ?? "No se registró el pago.";
+            var revision = await PagoApi.RevisarAsync(Solicitud());
+            if (revision.IsSuccess) { _revision = revision.Value; _firmaRevisada = Firma(); }
+            _clave = new();
+            return;
+        }
+        _resultado = r.Value;
+        await Notification.SuccessAsync($"Pago registrado: lote {_resultado!.BatchNumber}.");
+    }
+
+    private async Task ConfirmarPagoAsync()
+    {
+        if (_resultado is not { } res || _soporte is null) return;
+        if (_fechaPago > Hoy) { await Notification.WarningAsync("La fecha del pago no puede ser posterior a hoy."); return; }
+        var ok = await _dialogo!.PedirAsync($"Confirmar el pago del lote {res.BatchNumber}",
+            "Confirma que el pago se hizo. Se contabiliza la salida del banco y queda el comprobante de pago; un pago confirmado no se puede devolver desde aquí.",
+            "Confirmar pagado", conMotivo: false, peligro: false);
+        if (ok is null) return;
+        using var carga = _registrando.Iniciar();
+        var items = res.Orders.Select(o => new ResultadoEnBloque(o.PublicId, "Disbursed", _fechaPago, _referencia?.Trim(), null, null)).ToList();
+        var r = await ResultadosApi.RegistrarEnBloqueAsync(new RegistrarResultadosEnBloqueRequest(items, _soporte), _claveResultado);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar el pago."); return; }
+        _pagado = true;
+        await Notification.SuccessAsync($"Pago confirmado: lote {res.BatchNumber}.");
+    }
+}

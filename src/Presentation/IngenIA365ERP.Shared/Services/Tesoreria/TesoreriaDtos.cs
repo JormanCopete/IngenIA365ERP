@@ -31,7 +31,8 @@ public sealed record OrdenDePagoDto(Guid PublicId, string Number, int Origin, st
     string BeneficiaryName, string BeneficiaryTaxId, string? DestinationBankCode, string? DestinationAccountNumberMasked, decimal GrossAmount, decimal NetAmount,
     DateOnly PayDate, string Concept, int Status, IReadOnlyList<string> PendingReasons, int Flags, bool PaidByLendingFile, bool VoidRequested, bool GmfExempt,
     string? GmfExemptionReason, decimal? GmfEstimate, Guid? ReplacesOrderPublicId, string? BatchNumber, DateTime ReceivedAt,
-    Guid? ScheduledBankAccountPublicId = null, string? ScheduledBankAccountCode = null, string? ConsolidatedIntoNumber = null);
+    Guid? ScheduledBankAccountPublicId = null, string? ScheduledBankAccountCode = null, string? ConsolidatedIntoNumber = null,
+    string? DestinationBankName = null, string? DestinationAccountType = null);
 
 /// <summary>D-a (FR-229): la cuenta registrada del beneficiario con la que Tesorería completa el destino, y el motivo. (nuevo)</summary>
 public sealed record CompletarDestinoRequest(Guid PersonBankAccountPublicId, string Reason);
