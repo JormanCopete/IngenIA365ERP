@@ -74,6 +74,8 @@ public static class ArmadoDeLote
     public static bool FormaCabe(PaymentForm orden, PaymentBatchForm lote) => lote switch
     {
         PaymentBatchForm.Checks => orden == PaymentForm.Check,
+        // 2026-12-04: lo ya pagado por PSE o débito no va en un archivo plano (no tiene cuenta destino que escribir), sólo en el portal.
+        PaymentBatchForm.BankPortal => orden is PaymentForm.Transfer or PaymentForm.ThirdPartyPayment or PaymentForm.AlreadyPaid,
         _ => orden is PaymentForm.Transfer or PaymentForm.ThirdPartyPayment,
     };
 
