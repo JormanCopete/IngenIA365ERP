@@ -27,9 +27,13 @@ public static class EntregasDelPuntoDeVenta
         var boveda = await db.Vaults.AsNoTracking().FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
         if (boveda is not { Mode: VaultMode.MainCashBox } || boveda.MainCashBoxId != sesion.CashBoxId) return null;
         var dia = await DestinosDelEfectivo.DiaAsync(db, sesion, ct);
-        return await parametros.EnSiDesdeAsync(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEntregaALaCajaPrincipal, dia, ct) is { } desde
-            ? (oficina, desde, dia)
-            : null;
+        // 2026-12-04 (fase 2 de las cajas): con Caja.PuntoDeVentaEnRecaudo en «Concentrar» rige como «Sí», desde la vigencia que empiece antes.
+        DateOnly?[] desdes =
+        [
+            await parametros.EnSiDesdeAsync(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEntregaALaCajaPrincipal, dia, ct),
+            await PuntoDeVentaEnRecaudo.ConcentraDesdeAsync(parametros, dia, ct),
+        ];
+        return desdes.Where(d => d is not null).Min() is { } desde ? (oficina, desde, dia) : null;
     }
 
     /// <summary>Los retiros del punto de venta que la caja principal todavía no recibió.</summary>
@@ -60,10 +64,32 @@ public static class EntregasDelPuntoDeVenta
     public static async Task<string?> BloqueoDelCierreAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros, CashSession sesion,
         CancellationToken ct)
     {
+        // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): la caja principal cierra de última, cuando ya no queda abierta
+        // ninguna caja suelta del punto de venta de su oficina (lo que esas cajas entregan al cerrar lo recibe ella).
+        if (await SueltasAbiertasAsync(db, sender, parametros, sesion, ct) is { Count: > 0 } abiertas)
+            return $"La caja principal cierra de última: siguen abiertas {abiertas.Count} caja(s) del punto de venta de la oficina "
+                   + $"({string.Join(", ", abiertas.Select(a => $"{a.CashRegisterCode} · {a.PointOfSaleName} · {a.CashierName}"))}). Ciérrelas primero "
+                   + "entregando el efectivo a la caja principal y recíbalo contándolo.";
         var pendientes = await PendientesAsync(db, sender, parametros, sesion, null, ct);
         if (pendientes.Count == 0) return null;
         return $"La caja no cierra: tiene {pendientes.Count} entrega(s) del punto de venta por recibir por {pendientes.Sum(p => p.Amount):N0} "
                + $"({string.Join(", ", pendientes.Select(Rotulo).Distinct())}): recíbalas contando el efectivo.";
+    }
+
+    /// <summary>
+    /// 2026-12-04: las cajas sueltas (fuera de la caja única) del punto de venta de la oficina que siguen abiertas, si <paramref name="sesion"/> es la de la
+    /// caja principal y la oficina concentra el efectivo del punto de venta («Concentrar»). Vacío en cualquier otro caso. (nuevo)
+    /// </summary>
+    public static async Task<IReadOnlyList<CajaDelPuntoDeVentaParaRecaudoDto>> SueltasAbiertasAsync(IApplicationDbContext db, ISender sender,
+        ParametrosDeCaja parametros, CashSession sesion, CancellationToken ct)
+    {
+        var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+        var dia = await DestinosDelEfectivo.DiaAsync(db, sesion, ct);
+        if (!await PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, oficina, dia, ct)) return [];
+        var principal = await db.Vaults.AsNoTracking().Where(v => v.BranchId == oficina).Select(v => v.MainCashBoxId).FirstOrDefaultAsync(ct);
+        if (principal != sesion.CashBoxId) return [];
+        var delPunto = await sender.Send(new ListPosSessionsForReceiptsQuery([oficina], dia), ct);
+        return delPunto.IsFailure ? [] : delPunto.Value.Where(c => c.Open && c.LinkedSessionPublicId is null && c.BranchId == oficina).ToList();
     }
 
     /// <summary>La recepción, contada, de un retiro del punto de venta en la sesión de la caja principal.</summary>

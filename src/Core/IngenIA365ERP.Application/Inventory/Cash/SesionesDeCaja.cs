@@ -87,6 +87,14 @@ public sealed class SesionesDeCaja(
         return valor == "CashierReceivable" ? EvaluadorDeArqueo.FaltanteACargoDelCajero : EvaluadorDeArqueo.FaltanteAlGasto;
     }
 
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): si una caja suelta del punto de venta de la oficina
+    /// <paramref name="sucursal"/> entrega todo su efectivo a la caja principal al cerrar (o lo lleva a la caja fuerte). Sin lector de parámetros, no.
+    /// </summary>
+    public async Task<bool> ConcentraEnLaCajaPrincipalAsync(int sucursal, CancellationToken ct) =>
+        parametros is not null && reloj is not null
+        && await IngenIA365ERP.Application.Receipts.Common.PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, sucursal, reloj.HoyLocal, ct);
+
     public const string PermisoVerTodas = "Inventory.CashSessions.ViewAll";
 
     private bool? _veTodas;
@@ -227,7 +235,12 @@ public sealed class SesionesDeCaja(
                 l.References.Count == 0 ? null : l.References
                     .Select(r => new CashExpectedReferenceDto(pagos.GetValueOrDefault(r.DocumentPaymentId), r.DocumentNumber, r.Reference, r.Amount)).ToList());
         }).ToList();
-        return new CashSessionExpectedDto(ciego, lineas, ciego ? null : esperado.Total);
+        // 2026-12-04 (fase 2 de las cajas): la caja suelta de una oficina que concentra el efectivo en la caja principal sólo lo entrega a ella o a la caja
+        // fuerte al cerrar; la pantalla del cierre ofrece sólo esas dos.
+        var concentra = sesion.LinkedSessionPublicId is null && sesion.EstaAbierta
+                        && await ConcentraEnLaCajaPrincipalAsync(await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters()
+                            .Where(p => p.Id == sesion.PointOfSaleId).Select(p => p.BranchId).FirstAsync(ct), ct);
+        return new CashSessionExpectedDto(ciego, lineas, ciego ? null : esperado.Total, concentra);
     }
 
     // ------------------------------------------------------------------------------------------------ DTO --

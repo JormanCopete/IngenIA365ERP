@@ -45,6 +45,16 @@ public static class ErroresDeCaja
 
     public static Error SessionNotFound() => new(SessionNotFoundCode, "La sesión de caja no existe.");
 
+    public const string ClosingGoesToMainCashBoxCode = "Inventory.CashSession.ClosingGoesToMainCashBox";
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): en una oficina con caja principal, la caja suelta del punto de
+    /// venta entrega su efectivo a la caja principal o lo lleva a la caja fuerte al cerrar; no queda en la caja ni va a consignar (422). (nuevo)
+    /// </summary>
+    public static Error ClosingGoesToMainCashBox() => new(ClosingGoesToMainCashBoxCode,
+        "En esta oficina todo el efectivo del punto de venta llega a la caja principal: al cerrar, elija «Entregar a la caja principal» o «Llevar a la caja " +
+        "fuerte». Con fondo fijo, el fondo se queda en la caja.");
+
     public const string CashierNotAssignedCode = "Inventory.CashSession.CashierNotAssigned";
 
     /// <summary>

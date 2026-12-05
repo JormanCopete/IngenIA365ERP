@@ -39,6 +39,22 @@ public static class PuntoDeVentaEnRecaudo
     public static async Task<bool> ConcentraAsync(ParametrosDeCaja parametros, DateOnly fecha, CancellationToken ct) =>
         await ModoAsync(parametros, fecha, ct) == ModoDelPuntoDeVentaEnRecaudo.Concentrar;
 
+    /// <summary>Desde cuándo rige «Concentrar» a la fecha (el inicio de su vigencia guardada), o nulo si no rige.</summary>
+    public static Task<DateOnly?> ConcentraDesdeAsync(ParametrosDeCaja parametros, DateOnly fecha, CancellationToken ct) =>
+        parametros.ConValorDesdeAsync(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo, ParametrosDeRecaudoYTesoreria.PuntoDeVentaEnRecaudoConcentrar,
+            fecha, ct);
+
+    /// <summary>
+    /// Si la oficina <paramref name="oficina"/> concentra el efectivo de su punto de venta en la caja principal: «Concentrar» vigente y la oficina trabaja
+    /// con caja principal (su bóveda en modo caja principal, activa y con la caja elegida). Sin caja principal, el punto de venta de esa oficina sigue como
+    /// siempre: el efectivo no tendría a quién llegar.
+    /// </summary>
+    public static async Task<bool> OficinaConcentraAsync(IApplicationDbContext db, ParametrosDeCaja parametros, int oficina, DateOnly fecha,
+        CancellationToken ct) =>
+        await ConcentraAsync(parametros, fecha, ct)
+        && await db.Vaults.AsNoTracking().AnyAsync(v => v.BranchId == oficina && v.Mode == VaultMode.MainCashBox && v.MainCashBoxId != null
+                                                        && v.Status == ReceiptsCatalogStatus.Active, ct);
+
     /// <summary>El valor guardado; cualquier otro, «No».</summary>
     public static ModoDelPuntoDeVentaEnRecaudo Interpretar(string? valor) => valor?.Trim() switch
     {
