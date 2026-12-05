@@ -829,7 +829,9 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     la caja consigna efectivo desde Egresos (`POST /api/receipts/cash-disbursements/bank-deposits`, `Receipts.Disbursements.Register` más
     `Receipts.Vault.Remit`). Es un egreso `BankDeposit` que sale del efectivo de la sesión y deja la remesa en tránsito
     (`IRemesasDeTesoreria.RegistrarAsync`, el egreso como origen). Asiento `EfectivoEnTransito` ← `Caja` sin tercero; Tesorería confirma la remesa como la
-    de la bóveda. Se anula sólo en su sesión y con la remesa en tránsito (`IRemesasDeTesoreria.AnularAsync`). Sin migración.
+    de la bóveda. Se anula sólo en su sesión y con la remesa en tránsito (`IRemesasDeTesoreria.AnularAsync`). Con
+    `Caja.ConsignacionConfirmaConConstancia` (No de fábrica) y la constancia del banco, la remesa se confirma en la misma operación
+    (`IRemesasDeTesoreria.ConfirmarConConstanciaAsync`, `RemesaConfirmada`). Sin migración.
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:

@@ -88,6 +88,31 @@ public class RemesasTests
     }
 
     [Fact]
+    public async Task La_consignacion_con_constancia_confirma_la_remesa_sin_guardar_y_emite_la_remesa_confirmada()
+    {
+        var puerto = new RemesasDeTesoreria(_t.E.Db, _t.Numerador, Auditoria, _t.E.Reloj, _t.Emision);
+        var origen = Guid.NewGuid();
+        var r = await puerto.RegistrarAsync(new SolicitudDeRemesa(Guid.NewGuid(), _t.Pagos.PublicId, _t.E.OficinaA.PublicId, 200_000m, EscenarioDeRecaudo.Hoy, "EG-2",
+            origen), default);
+
+        var sinArchivo = () => puerto.ConfirmarConConstanciaAsync(r.RemittancePublicId, origen, Guid.NewGuid(), 1, EscenarioDeRecaudo.Hoy, default);
+        await sinArchivo.Should().ThrowAsync<InvalidOperationException>("la constancia tiene que ser un adjunto disponible");
+        var otro = () => puerto.ConfirmarConConstanciaAsync(r.RemittancePublicId, Guid.NewGuid(), Adjunto(_t.E.Db, origen), 1, EscenarioDeRecaudo.Hoy, default);
+        await otro.Should().ThrowAsync<InvalidOperationException>("la remesa es de otro documento");
+
+        var estado = await puerto.ConfirmarConConstanciaAsync(r.RemittancePublicId, origen, Adjunto(_t.E.Db, origen), 1, EscenarioDeRecaudo.Hoy, default);
+        await _t.E.Db.SaveChangesAsync();
+
+        estado.State.Should().Be(nameof(RemittanceState.Confirmed));
+        var fila = await _t.E.Db.CashRemittances.SingleAsync(x => x.PublicId == r.RemittancePublicId);
+        fila.ConfirmedOn.Should().Be(EscenarioDeRecaudo.Hoy);
+        fila.ConfirmationSupportAttachmentPublicId.Should().NotBeNull();
+        (await _t.E.Db.IntegrationMessages.SingleAsync(m => m.Type == RemesaConfirmadaV1.Type)).PayloadJson.Should().Contain("\"Banco\"");
+        var anular = () => puerto.AnularAsync(r.RemittancePublicId, origen, "Tarde", default);
+        await anular.Should().ThrowAsync<InvalidOperationException>("confirmada, el efectivo ya está en el banco");
+    }
+
+    [Fact]
     public async Task Se_confirma_con_soporte_y_emite_la_remesa_confirmada()
     {
         var remesa = await EnTransitoAsync();

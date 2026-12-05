@@ -33,7 +33,8 @@ public sealed record OpcionesDeConsignacionDto(
     decimal ExpectedCash,
     IReadOnlyList<CuentaBancariaPropiaDto> Accounts,
     Guid? CashierPersonPublicId,
-    string? CashierPersonName);
+    string? CashierPersonName,
+    bool ConfirmWithBankSlipAllowed = false);
 
 /// <summary>Los errores de la consignación desde la caja. (nuevo)</summary>
 public static class ErroresDeConsignacion
@@ -52,6 +53,14 @@ public static class ErroresDeConsignacion
         "Indique quién lleva el dinero al banco: su usuario no está vinculado a una persona.");
 
     public static Error RemesaRechazada(string mensaje) => new(CodigoRemesaRechazada, $"Tesorería no registró la remesa: {mensaje}");
+
+    public const string CodigoConstanciaNoPermitida = "Receipts.BankDeposit.BankSlipConfirmationNotAllowed";
+    public const string CodigoSinConstancia = "Receipts.BankDeposit.BankSlipRequired";
+
+    public static Error ConstanciaNoPermitida() => new(CodigoConstanciaNoPermitida,
+        "La cooperativa no deja confirmar la consignación desde la caja: queda en tránsito y la confirma Tesorería (Caja.ConsignacionConfirmaConConstancia).");
+
+    public static Error SinConstancia() => new(CodigoSinConstancia, "Para dejarla confirmada adjunte la constancia del banco.");
 
     public static Error SoloEnSuSesion() => new(CodigoSoloEnSuSesion,
         "La consignación se anula en la misma sesión que la registró, mientras siga abierta: el efectivo vuelve a esa caja.");
@@ -110,8 +119,10 @@ public sealed class GetBankDepositOptionsQueryHandler(
                      where us.Id == u
                      select p).FirstOrDefaultAsync(ct)
             : null;
+        var conConstancia = motivo is null
+                            && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaConsignacionConfirmaConConstancia, reloj.HoyLocal, ct);
         return Result.Success(new OpcionesDeConsignacionDto(motivo is null, motivo, efectivo, lista, persona?.PublicId,
-            persona is null ? null : OperacionesDeCaja.Nombre(persona)));
+            persona is null ? null : OperacionesDeCaja.Nombre(persona), conConstancia));
     }
 }
 
@@ -119,7 +130,8 @@ public sealed class GetBankDepositOptionsQueryHandler(
 /// <c>POST /api/receipts/cash-disbursements/bank-deposits</c> (<c>Receipts.Disbursements.Register</c> y <c>Receipts.Vault.Remit</c>, con clave) (nuevo): la caja
 /// consigna efectivo al banco. En una transacción: el egreso <c>BankDeposit</c> numerado, la remesa en tránsito de Tesorería y el hecho
 /// <c>EgresoDeCajaEntregado</c> (<c>EfectivoEnTransito</c> ← <c>Caja</c>). No causa GMF ni cuenta para el tope diario de egresos; no deja la caja en negativo salvo
-/// <c>Caja.MovimientoSinTopeDeEfectivo</c>.
+/// <c>Caja.MovimientoSinTopeDeEfectivo</c>. Con <c>ConfirmWithBankSlip</c> (sólo si <c>Caja.ConsignacionConfirmaConConstancia</c>) el soporte es la constancia del
+/// banco y la remesa queda confirmada en la misma transacción (<c>RemesaConfirmada</c>, 2026-12-05).
 /// </summary>
 public sealed record RegisterCashBankDepositCommand(
     Guid SessionPublicId,
@@ -128,7 +140,8 @@ public sealed record RegisterCashBankDepositCommand(
     Guid? CarriedByPersonPublicId = null,
     string? BagSeal = null,
     Guid? SupportAttachmentPublicId = null,
-    string? Reason = null) : IRequest<Result<CashDisbursementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
+    string? Reason = null,
+    bool ConfirmWithBankSlip = false) : IRequest<Result<CashDisbursementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
 {
     public Guid OperationKey { get; init; }
 }
@@ -187,6 +200,13 @@ public sealed class RegisterCashBankDepositCommandHandler(
         if (portador is null)
             return Result.Failure<CashDisbursementDto>(request.CarriedByPersonPublicId is null ? ErroresDeConsignacion.SinPortador() : ErroresDeRecaudo.NoEncontrado("Quien lleva el dinero"));
 
+        if (request.ConfirmWithBankSlip)
+        {
+            if (!await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaConsignacionConfirmaConConstancia, hoy, ct))
+                return Result.Failure<CashDisbursementDto>(ErroresDeConsignacion.ConstanciaNoPermitida());
+            if (request.SupportAttachmentPublicId is null) return Result.Failure<CashDisbursementDto>(ErroresDeConsignacion.SinConstancia());
+        }
+
         var valor = request.Amount;
         var sinTope = await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaMovimientoSinTopeDeEfectivo, hoy, ct);
         if (!sinTope)
@@ -222,6 +242,8 @@ public sealed class RegisterCashBankDepositCommandHandler(
         {
             remesa = await remesas.RegistrarAsync(new SolicitudDeRemesa(clave, cuenta.PublicId, oficinaPublica, valor, hoy, egreso.Number, egreso.PublicId,
                 boveda, string.IsNullOrWhiteSpace(request.BagSeal) ? null : request.BagSeal.Trim(), request.SupportAttachmentPublicId), ct);
+            if (request.ConfirmWithBankSlip)
+                await remesas.ConfirmarConConstanciaAsync(remesa.RemittancePublicId, egreso.PublicId, request.SupportAttachmentPublicId!.Value, cajero, hoy, ct);
         }
         catch (InvalidOperationException ex)
         {
@@ -234,7 +256,8 @@ public sealed class RegisterCashBankDepositCommandHandler(
         await SesionesDeCaja.ProyectarAsync(db, await db.ReceiptsCashSessions.FirstAsync(s => s.Id == sesion.Id, ct), ct);
         await emision.EgresoDeCajaEntregadoAsync(egreso, tipo.Code, ct);
         await auditoria.AgregarAsync("Receipts.Disbursement.BankDeposit", "CashDisbursement", egreso.PublicId, null,
-            new { number = egreso.Number, remittance = remesa.Number, account = cuenta.Code, amount = valor, seal = request.BagSeal, by = actor.Name }, ct);
+            new { number = egreso.Number, remittance = remesa.Number, account = cuenta.Code, amount = valor, seal = request.BagSeal, confirmed = request.ConfirmWithBankSlip,
+                by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await EgresosDeCaja.DtoAsync(db, egreso, ct));
     }

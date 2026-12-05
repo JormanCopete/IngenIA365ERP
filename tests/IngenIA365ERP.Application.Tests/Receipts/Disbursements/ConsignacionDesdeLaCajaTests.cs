@@ -65,6 +65,10 @@ public sealed class ConsignacionDesdeLaCajaTests
         return await _c.AbrirAsync(_c.C2, _c.E.OtroCajero);
     }
 
+    private async Task<OpcionesDeConsignacionDto> ConsultaDeOpcionesAsync(CashSessionDto sesion) =>
+        (await new GetBankDepositOptionsQueryHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.E.Parametros, _cuentas)
+            .Handle(new GetBankDepositOptionsQuery(sesion.PublicId), default)).Value;
+
     private async Task<decimal> EfectivoAsync(CashSessionDto sesion) =>
         await SesionesDeCaja.EfectivoAsync(_c.E.Db, await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == sesion.PublicId), default);
 
@@ -111,6 +115,54 @@ public sealed class ConsignacionDesdeLaCajaTests
 
         var movimientos = (await new ListSessionCashMovesQueryHandler(_c.E.Db, _c.E.Alcance).Handle(new ListSessionCashMovesQuery(principal.PublicId), default)).Value;
         movimientos.Should().ContainSingle(m => m.Amount == -300_000m && m.Description.StartsWith("Consignado al banco"));
+    }
+
+    [Fact]
+    public async Task Confirmar_con_constancia_exige_el_parametro_y_la_constancia()
+    {
+        var principal = await PrincipalAsync();
+        var sinParametro = await Consignar().Handle(new RegisterCashBankDepositCommand(principal.PublicId, _cuenta, 100_000m, SupportAttachmentPublicId: Guid.NewGuid(),
+            ConfirmWithBankSlip: true) { OperationKey = Guid.NewGuid() }, default);
+        sinParametro.Error.Code.Should().Be(ErroresDeConsignacion.CodigoConstanciaNoPermitida);
+
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaConsignacionConfirmaConConstancia, "true");
+        var sinConstancia = await Consignar().Handle(new RegisterCashBankDepositCommand(principal.PublicId, _cuenta, 100_000m, ConfirmWithBankSlip: true)
+        {
+            OperationKey = Guid.NewGuid(),
+        }, default);
+        sinConstancia.Error.Code.Should().Be(ErroresDeConsignacion.CodigoSinConstancia);
+        await _remesas.DidNotReceive().RegistrarAsync(Arg.Any<SolicitudDeRemesa>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Con_la_constancia_la_remesa_queda_confirmada_en_la_misma_operacion()
+    {
+        var principal = await PrincipalAsync();
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaConsignacionConfirmaConConstancia, "true");
+        var constancia = Guid.NewGuid();
+
+        var r = await Consignar().Handle(new RegisterCashBankDepositCommand(principal.PublicId, _cuenta, 300_000m, SupportAttachmentPublicId: constancia,
+            ConfirmWithBankSlip: true) { OperationKey = Guid.NewGuid() }, default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        await _remesas.Received(1).ConfirmarConConstanciaAsync(_remesa, r.Value.PublicId, constancia, Arg.Any<int>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>());
+        (await EfectivoAsync(principal)).Should().Be(200_000m);
+        (await ConsultaDeOpcionesAsync(principal)).ConfirmWithBankSlipAllowed.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Si_Tesoreria_no_confirma_con_la_constancia_no_queda_nada()
+    {
+        var principal = await PrincipalAsync();
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaConsignacionConfirmaConConstancia, "true");
+        _remesas.ConfirmarConConstanciaAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Throws(new InvalidOperationException("Falta la regla contable."));
+
+        var r = await Consignar().Handle(new RegisterCashBankDepositCommand(principal.PublicId, _cuenta, 100_000m, SupportAttachmentPublicId: Guid.NewGuid(),
+            ConfirmWithBankSlip: true) { OperationKey = Guid.NewGuid() }, default);
+
+        r.Error.Code.Should().Be(ErroresDeConsignacion.CodigoRemesaRechazada);
+        (await _c.E.Db.CashDisbursements.CountAsync()).Should().Be(0);
     }
 
     [Fact]

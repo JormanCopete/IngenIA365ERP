@@ -39,11 +39,11 @@ public sealed record CuentaParaConsignarDto(Guid PublicId, string Code, string B
 
 /// <summary>2026-12-04: si la caja de la sesión consigna al banco, sus cuentas, su efectivo y la persona del cajero. (nuevo)</summary>
 public sealed record OpcionesDeConsignacionDto(bool Allowed, string? NotAllowedReason, decimal ExpectedCash, IReadOnlyList<CuentaParaConsignarDto> Accounts,
-    Guid? CashierPersonPublicId, string? CashierPersonName);
+    Guid? CashierPersonPublicId, string? CashierPersonName, bool ConfirmWithBankSlipAllowed = false);
 
 /// <summary>2026-12-04: la consignación de la caja al banco. (nuevo)</summary>
 public sealed record ConsignacionRequest(Guid SessionPublicId, Guid OwnBankAccountPublicId, decimal Amount, Guid? CarriedByPersonPublicId, string? BagSeal,
-    Guid? SupportAttachmentPublicId, string? Reason);
+    Guid? SupportAttachmentPublicId, string? Reason, bool ConfirmWithBankSlip = false);
 
 public sealed record EgresoRequest(Guid SessionPublicId, int Kind, Guid BeneficiaryPersonPublicId, decimal Amount, Guid? ProductPublicId, Guid? PayerCreditBalancePublicId,
     Guid? MiscConceptPublicId, Guid? ReceivedByPersonPublicId, IReadOnlyList<Guid>? SignerPersonPublicIds, Guid? SignatureAttachmentPublicId, string? Reason,

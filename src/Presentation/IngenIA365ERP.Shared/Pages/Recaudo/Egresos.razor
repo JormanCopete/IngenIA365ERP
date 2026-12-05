@@ -85,6 +85,12 @@
                                             </select>
                                         </label>
                                     </div>
+                                    @if (opciones.ConfirmWithBankSlipAllowed)
+                                    {
+                                        @* 2026-12-05 (Caja.ConsignacionConfirmaConConstancia): con la constancia del banco la remesa queda confirmada en el acto. *@
+                                        <label class="campo-check campo-ancho"><input type="checkbox" @bind="_confirmarConConstancia" />
+                                            Ya está consignado: el soporte es la constancia del banco y el dinero queda en el banco de una vez</label>
+                                    }
                                     <label class="campo campo-ancho">Observación
                                         <SfTextBox @bind-Value="_motivoDeConsignacion" Multiline="true" />
                                     </label>
@@ -380,8 +386,11 @@
     private PersonSearchPicker.PersonSearchItem? _lleva;
     private ClaveDeOperacion _claveDeConsignacion = new();
 
+    private bool _confirmarConConstancia;
+
     private bool ConsignacionLista => Guid.TryParse(_cuentaDeConsignacion, out _) && _valorDeConsignacion > 0m
-                                      && (_lleva is not null || _consignacion?.CashierPersonPublicId is not null);
+                                      && (_lleva is not null || _consignacion?.CashierPersonPublicId is not null)
+                                      && (!_confirmarConConstancia || Guid.TryParse(_soporteDeConsignacion, out _));
 
     private async Task ConsignarAsync()
     {
@@ -391,11 +400,15 @@
             var r = await Cliente.ConsignarAsync(new ConsignacionRequest(_sesion.PublicId, cuenta, _valorDeConsignacion, _lleva?.PublicId,
                 string.IsNullOrWhiteSpace(_selloDeConsignacion) ? null : _selloDeConsignacion.Trim(),
                 Guid.TryParse(_soporteDeConsignacion, out var soporte) ? soporte : null,
-                string.IsNullOrWhiteSpace(_motivoDeConsignacion) ? null : _motivoDeConsignacion.Trim()), _claveDeConsignacion);
+                string.IsNullOrWhiteSpace(_motivoDeConsignacion) ? null : _motivoDeConsignacion.Trim(),
+                _confirmarConConstancia && _consignacion?.ConfirmWithBankSlipAllowed == true), _claveDeConsignacion);
             if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la consignación."); return; }
             _claveDeConsignacion = new ClaveDeOperacion();
-            (_valorDeConsignacion, _selloDeConsignacion, _motivoDeConsignacion, _soporteDeConsignacion, _lleva) = (0m, null, null, "", null);
-            await Notification.SuccessAsync($"Consignación {r.Value?.Number} registrada: remesa {r.Value?.ModuleVoucherNumber} en tránsito.");
+            var confirmada = _confirmarConConstancia;
+            (_valorDeConsignacion, _selloDeConsignacion, _motivoDeConsignacion, _soporteDeConsignacion, _lleva, _confirmarConConstancia) = (0m, null, null, "", null, false);
+            await Notification.SuccessAsync(confirmada
+                ? $"Consignación {r.Value?.Number} registrada: remesa {r.Value?.ModuleVoucherNumber} confirmada en el banco."
+                : $"Consignación {r.Value?.Number} registrada: remesa {r.Value?.ModuleVoucherNumber} en tránsito.");
             if (r.Value is { } hecho) await DocumentoAsync(hecho);
         }
         await CargarAsync();

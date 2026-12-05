@@ -149,6 +149,15 @@ public interface IRemesasDeTesoreria
     /// </summary>
     Task<EstadoDeRemesaDto> AnularAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, string reason, CancellationToken ct) =>
         throw new InvalidOperationException("Tesorería no anula remesas en este ambiente.");
+
+    /// <summary>
+    /// 2026-12-05 (consignación desde la caja con constancia): confirma, en la transacción de quien llama y sin guardar, la remesa de la caja al banco recién registrada
+    /// con la constancia del banco, y emite <c>RemesaConfirmada</c>. Lanza si la constancia no es un adjunto disponible, la remesa no está en tránsito o no es de ese
+    /// documento, o la validación previa contable bloquea. (nuevo)
+    /// </summary>
+    Task<EstadoDeRemesaDto> ConfirmarConConstanciaAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, Guid bankSlipAttachmentPublicId, int confirmedByUserId,
+        DateOnly confirmedOn, CancellationToken ct) =>
+        throw new InvalidOperationException("Tesorería no confirma remesas desde la caja en este ambiente.");
 }
 
 /// <summary>2026-12-01: una remesa del banco en camino a la bóveda. (nuevo)</summary>

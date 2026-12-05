@@ -188,12 +188,23 @@ fuerte, y lo consignado se ve en su cierre.
 - **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
   «Consignación al banco».
 - **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.
+  Mientras no se confirme, el dinero queda en la cuenta de efectivo en tránsito con el número de la remesa. A los `Remesas.DiasParaConfirmar` días
+  sin confirmar, el sistema avisa.
+- **Confirmar en el acto con la constancia** (`Caja.ConsignacionConfirmaConConstancia`, apagado de fábrica, 2026-12-05). Sirve cuando el cajero ya
+  trae el comprobante del banco:
+  - adjunta la constancia como soporte y marca «Ya está consignado»;
+  - la remesa queda confirmada en la misma operación, y los dos asientos (`EfectivoEnTransito` ← `Caja` y `Banco` ← `EfectivoEnTransito`) salen
+    juntos, así que el neto queda en el banco;
+  - la remesa guarda la constancia y queda a nombre del cajero que la confirmó.
+
+  Sin la casilla, o sin constancia, sigue en tránsito como siempre. Si falta la regla contable de la remesa confirmada, no se graba nada.
 - **Anular.** Se hace desde Egresos de caja y sólo si se cumplen tres condiciones:
   - la sesión que la registró sigue abierta;
   - la remesa sigue en tránsito;
   - lo aprueba otra persona, como cualquier egreso.
 
-  El efectivo vuelve a la caja y Tesorería anula la remesa. Ya confirmada, no se anula: el efectivo está en el banco.
+  El efectivo vuelve a la caja y Tesorería anula la remesa. Ya confirmada (por Tesorería o con la constancia), no se anula: el efectivo está en el
+  banco.
 - **Matriz contable.** La regla del rol «Efectivo en tránsito» tiene que servir también para el hecho «Egreso de caja». Si falta, la validación
   previa lo avisa antes de consignar.
 - **Rutas.**
