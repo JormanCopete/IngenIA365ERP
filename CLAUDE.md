@@ -1124,8 +1124,10 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
   - **Plano** `lending.adjustments` con ventana de pasos y guía en PDF (`GuiaDePlantilla`/`GuiaDePlantillaReport`, de la misma definición).
   - Siete permisos `Lending.Adjustments.*`, ningún rol los trae.
   - Migración aditiva `NotasDeAjusteDeCartera` (`AJU_AdjustmentNotes`, `…NoteLines`, `…Reasons`).
-  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: el número de la nota en el estado de cuenta, el informe `adjustments`, las e2e y las
-    entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
+  - **El movimiento dice la nota** (T033): el libro del crédito y el de la cuenta reconocen la nota por la clase del medio `Adjustment` y su referencia
+    (`MovimientosDeNotasDeAjuste`) y piden el motivo al puerto `INotasDeAjusteEnLosMovimientos`, que implementan las notas: los contratos no cambian y
+    Cartera no lee `AJU_`. Informe `adjustments` («Ajustes de cartera», `AdjustmentsReportQuery`, con `Lending.Adjustments.Read`).
+  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las e2e y las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor

@@ -36,8 +36,11 @@ Decisiones confirmadas por el dueño el 2026-12-04 («inicia»): D1–D5 del pla
 - [x] T031 Cliente y DTOs en Shared.
 - [x] T032 `/cartera/ajustes` (lista), `/cartera/ajustes/{id}` (encabezado → grilla → revisión → aprobación/aplicación/anulación), `/cartera/ajustes/motivos`,
       ventana «Cargar desde plano» con la guía; menú.
-- [ ] T033 Número de nota y motivo en el estado de cuenta; informe `adjustments`. **Pendiente** (2026-12-04): hoy el recibo de la nota lleva su número en la
-  referencia del medio y el estado de cuenta muestra el recibo; falta el movimiento con número y motivo y la vista `adjustments`.
+- [x] T033 Número de nota y motivo en el estado de cuenta; informe `adjustments`. Hecho (2026-12-04): el movimiento del crédito y el de la cuenta dicen
+  «Nota de ajuste AJ-… · motivo» (o «Anulación de la nota…») por `MovimientosDeNotasDeAjuste` (la clase del medio `Adjustment` y su referencia) y el
+  puerto `INotasDeAjusteEnLosMovimientos`, sin cambiar los contratos ni leer `AJU_` desde Cartera; la vista `adjustments` («Ajustes de cartera»,
+  `AdjustmentsReportQuery`, con `Lending.Adjustments.Read`) va en `/cartera/informes`, con los filtros de período, oficina, estado, motivo, usuario,
+  documento, clase de línea y cuenta, y abre la nota.
 
 ## Fase 5 — Cierre
 

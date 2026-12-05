@@ -422,6 +422,8 @@ public static class DependencyInjection
         services.AddScoped<AjustesDeCartera.ReglasDeLaNotaDeAjuste>();
         services.AddScoped<AjustesDeCartera.NotasDeAjuste>();
         services.AddScoped<Common.Approvals.IFuenteDeAprobacion, AjustesDeCartera.FuenteDeAprobacionDeAjustes>();
+        // T033 (FR-018): el motivo de la nota en los movimientos de los créditos y las cuentas.
+        services.AddScoped<Common.Integration.Adjustments.INotasDeAjusteEnLosMovimientos, AjustesDeCartera.NotasDeAjusteEnLosMovimientos>();
         // Feature 015, T0183b: los requisitos de la activación mínima de los dos módulos.
         services.AddScoped<Receipts.Activation.RequisitosDeActivacionDeRecaudo>();
         services.AddScoped<Treasury.Activation.RequisitosDeActivacionDeTesoreria>();

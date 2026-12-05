@@ -15,6 +15,10 @@
     <div class="page-header">
         <h3>Notas de ajuste</h3>
         <div class="toolbar">
+            @* T033 (FR-018): el informe «Ajustes de cartera» vive en el centro de informes de Cartera. *@
+            <PermissionGate Required="Lending.Reports.View">
+                <SfButton CssClass="e-outline" IconCss="e-icons e-table" OnClick="@(() => Navegacion.NavigateTo("/cartera/informes?vista=adjustments"))">Informe</SfButton>
+            </PermissionGate>
             <PermissionGate Required="Lending.Adjustments.Register">
                 <SfButton CssClass="e-outline" IconCss="e-icons e-settings" OnClick="@(() => Navegacion.NavigateTo("/cartera/ajustes/motivos"))">Motivos</SfButton>
                 <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Navegacion.NavigateTo("/cartera/ajustes/nueva"))">Nueva nota</SfButton>

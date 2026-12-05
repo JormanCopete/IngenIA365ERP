@@ -45,7 +45,8 @@ es lo que paga.
 - número de la nota en la referencia;
 - clave `AJU:{nota}:{persona}`.
 
-En el estado de cuenta, el pago sale con ese recibo.
+En el estado de cuenta, el pago sale con ese recibo, y el movimiento dice «Nota de ajuste AJ-… · motivo» (sin motivo, la justificación). Al anular la
+nota, su reverso dice «Anulación de la nota de ajuste AJ-…». Lo mismo en el detalle del crédito y en los movimientos de la cuenta.
 
 **Los saldos a favor y los anticipos** se mueven en Recaudo con el hecho `SaldoAFavorAjustado`.
 
@@ -196,7 +197,33 @@ Crear un saldo a favor debita el puente y acredita «Saldos a favor de pagadores
 
 El puente queda en cero por nota y por persona, porque cada persona cuadra: la revisión no deja enviar una nota descuadrada.
 
-## 6. Lo que no hace todavía
+## 6. El informe «Ajustes de cartera»
+
+Está en **Cartera → Informes**, vista «Ajustes de cartera» (`/cartera/informes?vista=adjustments`), y la lista de notas lo abre con «Informe».
+
+**Qué trae.** Una fila por línea de las notas **aplicadas o anuladas** con fecha valor en el rango:
+
+- la nota, su estado, su motivo y su justificación;
+- la oficina y la persona;
+- la clase y la operación de la línea, el producto o la cuenta contable y el tercero;
+- el débito o el crédito;
+- el recibo sin caja, el comprobante, quién la elaboró y quién la aprobó.
+
+Los borradores, las pendientes y las descartadas no movieron nada y no salen. Las anuladas salen resaltadas y no suman en los totales. Una fila abre su nota.
+
+**Filtros.** Además del período y la oficina:
+
+- estado (aplicadas o anuladas);
+- motivo (su código);
+- usuario (quien la elaboró o la aprobó);
+- documento de la persona;
+- clase de línea;
+- cuenta contable (el código o su comienzo: `2450` trae sus auxiliares).
+
+**Permisos.** Ver el informe pide `Lending.Reports.View` y `Lending.Adjustments.Read`. Trae datos de las personas: exportarlo pide además
+`Lending.Reports.Export` y `Lending.Reports.ExportPersonalData`.
+
+## 7. Lo que no hace todavía
 
 Lo hacen las entregas siguientes:
 
@@ -204,9 +231,6 @@ Lo hacen las entregas siguientes:
   - bajar o subir un concepto de un crédito (interés, mora, seguro, otros) con contrapartida;
   - bajar o trasladar aportes y ahorros.
 - **Entrega C**: un solo comprobante para toda la nota.
-- **Pendiente de la A**:
-  - el número y el motivo de la nota en el movimiento del estado de cuenta (hoy sale el recibo, con la nota en su referencia);
-  - el informe `adjustments`;
-  - las pruebas e2e.
+- **Pendiente de la A**: las pruebas e2e.
 
 **Pasar valor entre asociados** (D4) no está previsto.
