@@ -74,7 +74,7 @@ public sealed class SweepLinkedCashSessionCommandHandler(
         if (confirmada.Value.Approval is not null || documento.Status != DocumentStatus.Confirmed)
             return Result.Failure<TraspasoDelPuntoDeVentaDto?>(ErroresDeCaja.SweepNeedsApproval());
         return Result.Success<TraspasoDelPuntoDeVentaDto?>(new TraspasoDelPuntoDeVentaDto(documento.PublicId,
-            VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number), efectivo.Id, valor, caja, punto.Name));
+            VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number) ?? string.Empty, efectivo.Id, valor, caja, punto.Name));
     }
 }
 
@@ -98,7 +98,7 @@ public sealed class ListLinkedSweepsQueryHandler(IApplicationDbContext db)
                            select new { d.PublicId, d.Prefix, d.Number, m.SourcePaymentMeansId, m.Amount, Caja = c.Code, Punto = p.Name })
             .ToListAsync(ct);
         return Result.Success<IReadOnlyList<TraspasoDelPuntoDeVentaDto>>(filas
-            .Select(f => new TraspasoDelPuntoDeVentaDto(f.PublicId, VistaDeDocumentos.NumeroVisible(f.Prefix, f.Number), f.SourcePaymentMeansId, f.Amount,
+            .Select(f => new TraspasoDelPuntoDeVentaDto(f.PublicId, VistaDeDocumentos.NumeroVisible(f.Prefix, f.Number) ?? string.Empty, f.SourcePaymentMeansId, f.Amount,
                 f.Caja, f.Punto)).ToList());
     }
 }

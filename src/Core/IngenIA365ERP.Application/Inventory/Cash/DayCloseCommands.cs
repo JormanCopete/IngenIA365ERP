@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FluentValidation;
 using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Behaviors;
@@ -31,6 +32,18 @@ public sealed record ExecuteDayCloseCommand(Guid PointOfSalePublicId, DateOnly O
     /// <c>IRemesasDeTesoreria</c> en su misma transacción, con la clave de la operación. (nuevo)
     /// </summary>
     public RemesaDelCierreDelDia? Remittance { get; init; }
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño, fase 2 de las cajas, <c>Caja.CierreDelDiaUnico</c>): lo cierra Recaudo con el cierre del día de la oficina. Sin el
+    /// alcance de inventario de quien pide (es de Recaudo), sin remesa (el efectivo ya está en Recaudo) y con el cierre de Recaudo anotado. No viaja en
+    /// el cuerpo. (nuevo)
+    /// </summary>
+    [JsonIgnore]
+    public bool DesdeRecaudo { get; init; }
+
+    /// <summary>El cierre del día de Recaudo que cerró éste (con <see cref="DesdeRecaudo"/>). (nuevo)</summary>
+    [JsonIgnore]
+    public Guid? ReceiptsDayClosePublicId { get; init; }
 }
 
 /// <summary>La remesa del efectivo del punto de venta que se pide al cerrar el día (E-03): la cuenta propia de destino, el valor, el sello y el acta. (nuevo)</summary>
@@ -69,7 +82,8 @@ public sealed class ExecuteDayCloseCommandHandler(
     IRemesasDeTesoreria? remesas = null,
     IngenIA365ERP.Application.Common.Integration.EmisorDeMensajes? emisor = null,
     IngenIA365ERP.Application.Common.Parameters.ILectorDeParametros? parametros = null,
-    IngenIA365ERP.Application.Common.Integration.Accounting.IContabilidadParaInventario? contabilidad = null)
+    IngenIA365ERP.Application.Common.Integration.Accounting.IContabilidadParaInventario? contabilidad = null,
+    IngenIA365ERP.Application.Receipts.Common.ParametrosDeCaja? parametrosDeCaja = null)
     : IRequestHandler<ExecuteDayCloseCommand, Result<DayCloseDto>>
 {
     public Task<Result<DayCloseDto>> Handle(ExecuteDayCloseCommand request, CancellationToken ct) =>
@@ -84,11 +98,17 @@ public sealed class ExecuteDayCloseCommandHandler(
     {
         var actor = await actorActual.ObtenerAsync(ct);
         if (actor.UserId is not { } usuario) return Falla(ErroresDelDocumento.SinUsuario());
-        var punto = await PuntosDelAlcance.BuscarAsync(db, alcanceDeLaPeticion, request.PointOfSalePublicId, ct);
+        // 2026-12-04 (fase 2 de las cajas): desde Recaudo el punto se busca sin el alcance de inventario; lo que vale allá es la oficina.
+        var punto = request.DesdeRecaudo
+            ? await db.PointsOfSale.FirstOrDefaultAsync(p => p.PublicId == request.PointOfSalePublicId && !p.IsDeleted, ct)
+            : await PuntosDelAlcance.BuscarAsync(db, alcanceDeLaPeticion, request.PointOfSalePublicId, ct);
         if (punto is null) return Falla(ErroresDePuntoDeVenta.PointOfSaleNotFound());
         await cerrojo.BloquearAsync(ClavesDeCerrojo.PuntoDeVenta(punto.Id), ct);
 
         var fecha = request.OperatingDate;
+        // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): con el cierre único, el día de los puntos de la oficina lo cierra Recaudo.
+        if (!request.DesdeRecaudo && await IngenIA365ERP.Application.Receipts.Common.CierreDelDiaUnico.LoCierraRecaudoAsync(db, parametrosDeCaja, punto.BranchId, fecha, ct))
+            return Falla(ErroresDeCaja.DayCloseClosesWithReceipts());
         if (await ColisionesDeVenta.DiaCerradoAsync(db, punto.Id, fecha, ct) is { } cerrado) return Falla(cerrado);
         var sesiones = await db.CashSessions.AsNoTracking().Where(s => s.PointOfSaleId == punto.Id && s.OperatingDate == fecha).OrderBy(s => s.Id).ToListAsync(ct);
         var abiertas = sesiones.Where(s => s.EstaAbierta).ToList();
@@ -119,6 +139,7 @@ public sealed class ExecuteDayCloseCommandHandler(
             ClosedAt = reloj.UtcNow,
             ClosedByUserId = usuario,
             SessionCount = (short)sesiones.Count,
+            ReceiptsDayClosePublicId = request.DesdeRecaudo ? request.ReceiptsDayClosePublicId : null,
         };
         // 2026-11-26: las sesiones de la caja única pasaron a Recaudo por el puente y se cuentan en su cierre del día; aquí sólo se listan (con
         // «LinkedToCollection»). Antes sumaban en los dos cierres y el total del día salía doble.
@@ -131,7 +152,7 @@ public sealed class ExecuteDayCloseCommandHandler(
         db.DayCloses.Add(cierre);
 
         // T1 (T0412; E-03): la remesa del efectivo del día por Tesorería, en esta misma transacción. No pasa de lo contado en efectivo.
-        if (request.Remittance is { } remesa)
+        if (request.Remittance is { } remesa && !request.DesdeRecaudo)
         {
             if (remesas is null) return Falla(ErroresDeCaja.DayCloseRemittanceUnavailable());
             // 2026-11-25: el efectivo de las sesiones de la caja única ya pasó a Recaudo por el puente: no se remesa desde aquí (las líneas ya son sólo
@@ -167,7 +188,11 @@ public sealed class ExecuteDayCloseCommandHandler(
         }
 
         await auditoria.AnotarAsync(AuditEventTypes.InventoryDayCloseExecuted, request, cierre.PublicId,
-            new { pointOfSale = punto.Code, cierre.OperatingDate, cierre.Version, cierre.SessionCount, cierre.TotalExpected, cierre.TotalCounted, cierre.TotalDifference },
+            new
+            {
+                pointOfSale = punto.Code, cierre.OperatingDate, cierre.Version, cierre.SessionCount, cierre.TotalExpected, cierre.TotalCounted, cierre.TotalDifference,
+                fromReceipts = request.DesdeRecaudo, cierre.ReceiptsDayClosePublicId,
+            },
             ct, entidad: AuditoriaDelPuntoDeVenta.EntidadCierreDelDia);
         await db.SaveChangesAsync(ct);
         return Result.Success((await VistaDeCierresDelDia.DtosAsync(db, [cierre], ct))[0]);
@@ -272,6 +297,13 @@ public sealed class ExecuteDayCloseCommandHandler(
 public sealed record ReopenDayCloseCommand(Guid DayClosePublicId, string Reason) : IRequest<Result<DayCloseDto>>, IConMotivo, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas): lo reabre Recaudo al reabrir el día de la oficina. Un cierre que hizo Recaudo sólo se reabre así; sin el alcance
+    /// de inventario de quien pide. No viaja en el cuerpo. (nuevo)
+    /// </summary>
+    [JsonIgnore]
+    public bool DesdeRecaudo { get; init; }
 }
 
 public sealed class ReopenDayCloseCommandValidator : ValidadorConMotivo<ReopenDayCloseCommand>
@@ -295,13 +327,19 @@ public sealed class ReopenDayCloseCommandHandler(
     {
         var actor = await actorActual.ObtenerAsync(ct);
         if (actor.UserId is not { } usuario) return Result.Failure<DayCloseDto>(ErroresDelDocumento.SinUsuario());
-        var cierre = await VistaDeCierresDelDia.VisibleAsync(db, alcanceDeLaPeticion, request.DayClosePublicId, seguir: true, ct);
+        var cierre = request.DesdeRecaudo
+            ? await db.DayCloses.FirstOrDefaultAsync(d => d.PublicId == request.DayClosePublicId, ct)
+            : await VistaDeCierresDelDia.VisibleAsync(db, alcanceDeLaPeticion, request.DayClosePublicId, seguir: true, ct);
         if (cierre is null) return Result.Failure<DayCloseDto>(ErroresDeCaja.DayCloseNotFound());
         if (cierre.Status != DayCloseStatus.Closed) return Result.Failure<DayCloseDto>(ErroresDeCaja.DayCloseNotClosed());
+        // 2026-12-04 (fase 2 de las cajas): lo que cerró Recaudo con el día de la oficina se reabre desde Recaudo, todo junto.
+        if (cierre.ReceiptsDayClosePublicId is not null && !request.DesdeRecaudo)
+            return Result.Failure<DayCloseDto>(ErroresDeCaja.DayCloseReopensWithReceipts());
 
         cierre.Reabrir(usuario, reloj.UtcNow, request.Reason);
         await auditoria.AnotarAsync(AuditEventTypes.InventoryDayCloseReopened, request, cierre.PublicId,
-            new { cierre.OperatingDate, cierre.Version, reason = cierre.ReopenReason }, ct, entidad: AuditoriaDelPuntoDeVenta.EntidadCierreDelDia);
+            new { cierre.OperatingDate, cierre.Version, reason = cierre.ReopenReason, fromReceipts = request.DesdeRecaudo }, ct,
+            entidad: AuditoriaDelPuntoDeVenta.EntidadCierreDelDia);
         await db.SaveChangesAsync(ct);
         return Result.Success((await VistaDeCierresDelDia.DtosAsync(db, [cierre], ct))[0]);
     }
@@ -431,6 +469,7 @@ public static class VistaDeCierresDelDia
         var usuarioIds = cierres.Select(c => c.ClosedByUserId).Distinct().ToList();
         var usuarios = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => usuarioIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Username, ct);
         return cierres.Select(c => new DayCloseDto(c.PublicId, puntos[c.PointOfSaleId], c.OperatingDate, c.Version, c.Status, c.ClosedAt,
-            usuarios.GetValueOrDefault(c.ClosedByUserId) ?? c.CreatedBy, c.ReopenedAt, c.ReopenReason, c.TotalCounted)).ToList();
+            usuarios.GetValueOrDefault(c.ClosedByUserId) ?? c.CreatedBy, c.ReopenedAt, c.ReopenReason, c.TotalCounted, c.ReceiptsDayClosePublicId is not null))
+            .ToList();
     }
 }

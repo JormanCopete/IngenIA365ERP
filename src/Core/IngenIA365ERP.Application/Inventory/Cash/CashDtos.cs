@@ -155,7 +155,10 @@ public sealed record CashMovementDto(
 
 // ------------------------------------------------------------------------------------------------ cierre del día --
 
-/// <summary><c>DayCloseDto</c> (§21.4). (nuevo)</summary>
+/// <summary>
+/// <c>DayCloseDto</c> (§21.4). 2026-12-04 (fase 2 de las cajas): <see cref="ClosedFromReceipts"/> dice que lo cerró Recaudo con el cierre del día de la
+/// oficina (<c>Caja.CierreDelDiaUnico</c>): se reabre desde Recaudo. (nuevo)
+/// </summary>
 public sealed record DayCloseDto(
     Guid DayClosePublicId,
     ReferenciaDto PointOfSale,
@@ -166,7 +169,8 @@ public sealed record DayCloseDto(
     string? ClosedByName,
     DateTime? ReopenedAt,
     string? ReopenReason,
-    decimal Total);
+    decimal Total,
+    bool ClosedFromReceipts = false);
 
 /// <summary>Una línea por medio del cierre del día (§21.4 <c>lines</c>). (nuevo)</summary>
 /// <remarks>2026-11-30 (pedido del dueño): lleva también el nombre del medio, que es lo que se muestra; el código queda para cruzar.</remarks>

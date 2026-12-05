@@ -172,7 +172,8 @@ public sealed record CierreDelDiaDto(
     string? ClosedByName,
     DateTime? ReopenedAt,
     string? ReopenReason,
-    decimal Total);
+    decimal Total,
+    bool ClosedFromReceipts = false);
 
 public sealed record LineaDelCierreDelDiaDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, int PaymentsCount,
     string? PaymentMeansName = null);

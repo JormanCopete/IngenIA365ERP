@@ -96,4 +96,8 @@ public sealed partial class VentasClient
 
     public Task<ResultadoDeInventario<CierreDelDiaDto>> ReabrirElDiaAsync(Guid id, string motivo, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<CierreDelDiaDto>(HttpMethod.Post, $"{Rutas.CierresDelDia}/{id}/reopen", new MotivoRequest(motivo), clave, ct);
+
+    /// <summary>2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): los puntos del alcance cuyo día se cierra desde Recaudo.</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<Guid>>> PuntosQueCierraRecaudoAsync(DateOnly dia, CancellationToken ct = default) =>
+        Enviar<IReadOnlyList<Guid>>(HttpMethod.Get, Q($"{Rutas.CierresDelDia}/closed-by-receipts", ("date", Texto(dia))), null, null, ct);
 }

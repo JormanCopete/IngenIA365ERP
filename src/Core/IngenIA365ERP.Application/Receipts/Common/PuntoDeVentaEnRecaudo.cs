@@ -83,4 +83,15 @@ public static class CierreDelDiaUnico
     public static async Task<bool> RigeAsync(ParametrosDeCaja parametros, DateOnly fecha, CancellationToken ct) =>
         await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaCierreDelDiaUnico, fecha, ct)
         && await PuntoDeVentaEnRecaudo.ConcentraAsync(parametros, fecha, ct);
+
+    /// <summary>
+    /// Si el día <paramref name="fecha"/> de la oficina <paramref name="oficina"/> lo cierra Recaudo, también el de sus puntos de venta: rige el cierre único
+    /// ese día y la oficina concentra en su caja principal. Lo leen el cierre del día de Recaudo y el del punto de venta, con la misma fecha (la del día que
+    /// se cierra).
+    /// </summary>
+    public static async Task<bool> LoCierraRecaudoAsync(IApplicationDbContext db, ParametrosDeCaja? parametros, int oficina, DateOnly fecha,
+        CancellationToken ct) =>
+        parametros is not null
+        && await RigeAsync(parametros, fecha, ct)
+        && await PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, oficina, fecha, ct);
 }

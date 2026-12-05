@@ -204,6 +204,12 @@ public sealed record AjusteDeSesionDto(Guid PublicId, string Number, int Kind, G
 public sealed record LineaDelCierreDelDiaDto(Guid PaymentMeansPublicId, string MeansCode, decimal Expected, decimal Counted, decimal Difference,
     string? MeansName = null);
 
+/// <summary>2026-12-04: un paso de la lista de verificación del cierre del día de la oficina. <c>State</c>: 0 listo, 1 falta, 2 aviso. (nuevo)</summary>
+public sealed record PasoDelCierreDeLaOficinaDto(string Area, string Name, int State, string Detail);
+
+/// <summary>2026-12-04 (Caja.CierreDelDiaUnico): la lista de verificación del cierre del día de la oficina. (nuevo)</summary>
+public sealed record CierreDeLaOficinaDto(bool Applies, string? BranchName, DateOnly BusinessDate, bool Ready, IReadOnlyList<PasoDelCierreDeLaOficinaDto> Steps);
+
 public sealed record CierreDelDiaDto(Guid PublicId, Guid CollectionPointPublicId, DateOnly BusinessDate, int SessionCount, int ReceiptCount, int VoidingCount,
     decimal Expected, decimal Counted, decimal Difference, DateTime ClosedAt, string VerificationCode, bool ByDelegate, IReadOnlyList<LineaDelCierreDelDiaDto> Lines,
     decimal FromPointOfSale = 0m, int Version = 1, DateTime? ReopenedAt = null, string? ReopenReason = null, string? ReopenedByName = null);
@@ -390,6 +396,13 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<CierreDelDiaDto>> CerrarDiaAsync(Guid punto, DateOnly dia, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<CierreDelDiaDto>(HttpMethod.Post, $"{Base}/collection-points/{punto}/days/{dia:yyyy-MM-dd}/close", null, clave, null, ct);
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): la lista de verificación del día de la oficina del punto. Sin el cierre único viene con
+    /// <c>Applies</c> en falso y el día se cierra punto por punto.
+    /// </summary>
+    public Task<ResultadoDeInventario<CierreDeLaOficinaDto>> CierreDeLaOficinaAsync(Guid punto, DateOnly dia, CancellationToken ct = default) =>
+        Get<CierreDeLaOficinaDto>($"{Base}/collection-points/{punto}/days/{dia:yyyy-MM-dd}/office-close", ct);
 
     /// <summary>2026-11-26: reabre el día cerrado con su motivo (el supervisor, <c>Receipts.Day.Close</c>).</summary>
     public Task<ResultadoDeInventario<CierreDelDiaDto>> ReabrirDiaAsync(Guid punto, DateOnly dia, string motivo, ClaveDeOperacion clave,

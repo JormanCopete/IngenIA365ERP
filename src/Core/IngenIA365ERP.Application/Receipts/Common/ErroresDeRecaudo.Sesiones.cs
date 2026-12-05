@@ -201,4 +201,18 @@ public static partial class ErroresDeRecaudo
 
     public static Error ArqueoSinCambios() =>
         new(CodigoArqueoSinCambios, "Lo contado es igual al arqueo anterior: no hay nada que corregir.");
+
+    // 2026-12-04 (pedido del dueño, fase 2 de las cajas, Caja.CierreDelDiaUnico): el cierre del día de toda la oficina desde Recaudo. (nuevos)
+    public const string CodigoDiaDeLaOficinaPendiente = "Receipts.Day.OfficeNotReady";
+    public const string CodigoDiaDeLaOficinaFueraDeAlcance = "Receipts.Day.OfficeOutOfScope";
+    public const string CodigoDiaQueNoHaLlegado = "Receipts.Day.NotYet";
+
+    /// <summary>Lo que falta para cerrar el día de la oficina (la lista de verificación). (nuevo)</summary>
+    public static Error DiaDeLaOficinaPendiente(IReadOnlyList<string> faltantes) => new ErrorConDatos(CodigoDiaDeLaOficinaPendiente,
+        $"El día de la oficina no se puede cerrar todavía: {string.Join("; ", faltantes)}.", new { missing = faltantes });
+
+    public static Error DiaDeLaOficinaFueraDeAlcance() => new(CodigoDiaDeLaOficinaFueraDeAlcance,
+        "Con el cierre del día único se cierra el día de toda la oficina: lo hace quien tiene la oficina en su alcance de Recaudo.");
+
+    public static Error DiaQueNoHaLlegado() => new(CodigoDiaQueNoHaLlegado, "No se cierra un día que no ha llegado.");
 }

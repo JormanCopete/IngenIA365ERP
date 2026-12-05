@@ -206,14 +206,21 @@ public class SessionsEndpoints : ICarterModule
                 return r.IsSuccess ? Results.File(pdf.Acta(r.Value), "application/pdf", $"acta-de-arqueo-{r.Value.Number}.pdf") : (object)r;
             })
             .WithName("Receipts_SurpriseCounts_Minutes").RequirePermission(Ver);
-        g.MapPost("/collection-points/{id:guid}/days/{date}/close", async (Guid id, DateOnly date, HttpContext http, ISender s, CancellationToken ct) =>
-                await s.Send(new CloseCollectionPointDayCommand(id, date) { OperationKey = http.ClaveDeOperacion() }, ct))
+        // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): cerrar y reabrir pasan por el cierre del día de la oficina, que sin el cierre único
+        // manda los mismos comandos de siempre; con él cierra y reabre todo junto, también el día del punto de venta.
+        g.MapPost("/collection-points/{id:guid}/days/{date}/close", async (Guid id, DateOnly date, HttpContext http, CierreDelDiaDeLaOficina oficina,
+                CancellationToken ct) =>
+                await oficina.CerrarAsync(id, date, http.ClaveDeOperacion(), ct))
             .WithName("Receipts_Days_Close").ConClaveDeOperacion().RequirePermission(CerrarDia);
         // 2026-11-26 (pedido del dueño, como el punto de venta): el supervisor reabre el día con su motivo.
-        g.MapPost("/collection-points/{id:guid}/days/{date}/reopen", async (Guid id, DateOnly date, ReaperturaRequest body, HttpContext http, ISender s,
-                CancellationToken ct) =>
-                await s.Send(new ReopenCollectionPointDayCommand(id, date, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
+        g.MapPost("/collection-points/{id:guid}/days/{date}/reopen", async (Guid id, DateOnly date, ReaperturaRequest body, HttpContext http,
+                CierreDelDiaDeLaOficina oficina, CancellationToken ct) =>
+                await oficina.ReabrirAsync(id, date, body.Reason ?? string.Empty, http.ClaveDeOperacion(), ct))
             .WithName("Receipts_Days_Reopen").ConClaveDeOperacion().RequirePermission(CerrarDia);
+        // 2026-12-04: la lista de verificación del día de la oficina (vacía y con «applies» en falso sin el cierre único).
+        g.MapGet("/collection-points/{id:guid}/days/{date}/office-close", async (Guid id, DateOnly date, CierreDelDiaDeLaOficina oficina, CancellationToken ct) =>
+                await oficina.ListaAsync(id, date, ct))
+            .WithName("Receipts_Days_OfficeChecklist").RequirePermission(Ver);
         g.MapGet("/collection-points/{id:guid}/days/{date}/report", async (Guid id, DateOnly date, ISender s, IDocumentosDeRecaudoEnPdf pdf, CancellationToken ct) =>
             {
                 var r = await s.Send(new GetDayCloseReportQuery(id, date), ct);

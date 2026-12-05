@@ -182,6 +182,17 @@ public static class ErroresDeCaja
 
     public static Error DayCloseRemittanceRejected(string motivo) => new(DayCloseRemittanceRejectedCode,
         $"Tesorería no recibió la remesa: {motivo}");
+
+    // 2026-12-04 (pedido del dueño, fase 2 de las cajas, Caja.CierreDelDiaUnico): el día de los puntos de una oficina que concentra en la caja principal lo
+    // cierra y lo reabre Recaudo, todo junto. (nuevos)
+    public const string DayCloseClosesWithReceiptsCode = "Inventory.DayClose.ClosesWithReceipts";
+    public const string DayCloseReopensWithReceiptsCode = "Inventory.DayClose.ReopensWithReceipts";
+
+    public static Error DayCloseClosesWithReceipts() => new(DayCloseClosesWithReceiptsCode,
+        "El día se cierra desde Recaudo: en Recaudo → Cierre del día se cierra el día de toda la oficina, con el punto de venta.");
+
+    public static Error DayCloseReopensWithReceipts() => new(DayCloseReopensWithReceiptsCode,
+        "Este día lo cerró Recaudo con el día de la oficina: se reabre desde Recaudo → Cierre del día, todo junto.");
 }
 
 /// <summary>Una venta sin terminar en <c>Inventory.CashSession.HasOpenDrafts</c>. (nuevo)</summary>

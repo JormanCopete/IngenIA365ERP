@@ -331,6 +331,8 @@ public static class DependencyInjection
         services.AddScoped<Receipts.Accounting.EmisionDeRecaudo>();
         services.AddScoped<Receipts.Sessions.ArqueosDeSesion>();
         services.AddScoped<Receipts.Sessions.CajaUnica>();
+        // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): el cierre del día de la oficina desde Recaudo.
+        services.AddScoped<Receipts.Sessions.CierreDelDiaDeLaOficina>();
         services.AddScoped<Receipts.Sessions.Tareas.MarcaDeSesionesOlvidadas>();
         services.AddScoped<Receipts.Sessions.Tareas.CuadreDiarioDeRecaudo>();
         // US3 (T0115): la confirmación única del recibo y el gancho de listas (lo completa la fase 15).
