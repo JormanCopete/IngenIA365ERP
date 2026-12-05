@@ -23,7 +23,8 @@
         <h3>Bandeja de pagos</h3>
         <div class="toolbar">
             <PermissionGate Required="Treasury.Payables.Pay">
-                <a class="e-btn e-primary" href="/tesoreria/egresos">Egreso directo</a>
+                <a class="e-btn e-primary" href="/tesoreria/pagar-lo-causado">Pagar lo causado</a>
+                <a class="e-btn e-outline" href="/tesoreria/egresos">Egreso directo</a>
             </PermissionGate>
             <ExcelDeTesoreria Vista="@VistaDeExcel" Query="@QueryDeExcel" />
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>

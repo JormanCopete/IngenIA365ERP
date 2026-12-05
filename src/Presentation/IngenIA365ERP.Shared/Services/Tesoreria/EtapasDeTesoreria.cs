@@ -63,7 +63,7 @@ public static class EtapasDeTesoreria
         _ => EnProceso,
     };
 
-    public static string FormaDeOrden(int forma) => forma switch { 1 => "Transferencia", 2 => "Cheque", 3 => "Pago a tercero", _ => "—" };
+    public static string FormaDeOrden(int forma) => forma switch { 1 => "Transferencia", 2 => "Cheque", 3 => "Pago a tercero", 4 => "Pago ya hecho (PSE o débito)", _ => "—" };
 
     public static string FormaDeLote(int forma) => forma switch { 1 => "Archivo plano", 2 => "Portal del banco", 3 => "Cheques", _ => "—" };
 

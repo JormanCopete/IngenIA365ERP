@@ -837,6 +837,10 @@
                 <PermissionGate Required="Treasury.Payables.Pay">
                     <NavLink href="/tesoreria/egresos" class="nav-subitem">Egreso directo</NavLink>
                 </PermissionGate>
+                @* Feature 034 (2026-12-04): pagar lo ya causado en una ventana (también lo ya pagado por PSE o débito). *@
+                <PermissionGate Required="Treasury.Payables.Pay">
+                    <NavLink href="/tesoreria/pagar-lo-causado" class="nav-subitem">Pagar lo causado</NavLink>
+                </PermissionGate>
                 <PermissionGate Required="Treasury.Orders.View">
                     <NavLink href="/tesoreria/bandeja" class="nav-subitem">Bandeja de pagos</NavLink>
                 </PermissionGate>

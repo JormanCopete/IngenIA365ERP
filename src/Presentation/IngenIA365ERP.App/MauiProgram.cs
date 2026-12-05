@@ -119,6 +119,7 @@ namespace IngenIA365ERP.App
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.ConciliacionCompletaClient>();
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.CuentasPorPagarClient>();
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.EgresoDirectoClient>();
+            builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.PagoDeLoCausadoClient>();
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.LiquidezClient>();
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Tesoreria.AdquirentesClient>();
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Recaudo.PagaduriasClient>();

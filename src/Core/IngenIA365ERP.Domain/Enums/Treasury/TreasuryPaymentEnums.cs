@@ -64,6 +64,12 @@ public enum PaymentForm
     Transfer = 1,
     Check = 2,
     ThirdPartyPayment = 3,
+
+    /// <summary>
+    /// 2026-12-04 (feature 034, decisión del dueño): el pago ya se hizo fuera del archivo o el cheque —por PSE, débito o el portal del banco— y Tesorería sólo
+    /// lo registra. No pide cuenta destino registrada (la plata ya salió) y sólo cabe en un lote del portal.
+    /// </summary>
+    AlreadyPaid = 4,
 }
 
 /// <summary>El estado de una orden de pago en la bandeja (data-model §19.8, §20).</summary>

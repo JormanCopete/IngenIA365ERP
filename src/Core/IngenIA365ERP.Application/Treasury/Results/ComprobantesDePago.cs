@@ -158,9 +158,10 @@ public sealed class GetPaymentVoucherDocumentQueryHandler(IApplicationDbContext 
             {
                 PaymentForm.Check => "Cheque",
                 PaymentForm.ThirdPartyPayment => "Pago a tercero",
+                PaymentForm.AlreadyPaid => "PSE o débito",
                 _ => "Transferencia",
             }, cuenta?.Name, cuenta is null ? null : ComprobantesDePago.Enmascarar(cuenta.AccountNumber),
-            v.Form == PaymentForm.Check ? null : ComprobantesDePago.Enmascarar(orden.DestinationAccountNumber), v.GrossAmount, v.WithholdingAmount, v.NetAmount,
+            v.Form is PaymentForm.Check or PaymentForm.AlreadyPaid || orden.DestinationAccountNumber is null ? null : ComprobantesDePago.Enmascarar(orden.DestinationAccountNumber), v.GrossAmount, v.WithholdingAmount, v.NetAmount,
             ValorEnLetras.Pesos(v.NetAmount), v.TreasuryReference, v.CheckNumber, ComprobantesDePago.NotaDeAnulado(await ComprobantesDePago.ReversoAsync(db, v.PaymentOrderId, ct)));
     }
 }
