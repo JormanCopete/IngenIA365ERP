@@ -16,9 +16,11 @@ namespace IngenIA365ERP.Application.Receipts.Setup;
 /// comprobada, no una dependencia entre tareas. El piso de <c>Conservacion.Anios</c> lo aplica la definición (su mínimo). (nuevo)
 /// 2026-11-25: encender la caja única (<c>Caja.SesionUnica</c>) exige sus requisitos (<see cref="RequisitosDeLaCajaUnica"/>): una caja unida al punto de
 /// venta y la cuenta puente en la matriz contable. Apagarla no exige nada. Sin base de datos (las pruebas que construyen la regla a mano) no se comprueba.
+/// 2026-12-04 (fase 2 de las cajas): <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar» exige una oficina con caja principal, y <c>Caja.CierreDelDiaUnico</c>
+/// en «Sí» exige el punto de venta en «Concentrar» desde la misma fecha (sin lector de parámetros no se comprueba).
 /// </summary>
 public sealed class ReglasDeParametrosDeRecaudo(TimeOnly inicioDelCicloDeCartera, IApplicationDbContext? db = null,
-    IContabilidadParaRecaudo? contabilidad = null) : IReglasDeParametrosDeModulo
+    IContabilidadParaRecaudo? contabilidad = null, ParametrosDeCaja? parametros = null) : IReglasDeParametrosDeModulo
 {
     /// <summary>Hasta esta hora, el inicio del ciclo de Cartera es de madrugada y se cuenta en el día siguiente.</summary>
     public static readonly TimeOnly LimiteDeLaMadrugada = new(12, 0);
@@ -41,6 +43,14 @@ public sealed class ReglasDeParametrosDeRecaudo(TimeOnly inicioDelCicloDeCartera
             && string.Equals(alta.Valor, "true", StringComparison.OrdinalIgnoreCase)
             && await RequisitosDeLaCajaUnica.FaltantesAsync(db, contabilidad, alta.ValidFrom, ct) is { Count: > 0 } faltan)
             return Result.Failure<DecisionDeReglasDeParametro>(ErroresDeRecaudo.CajaUnicaSinRequisitos(faltan));
+        if (alta.Definicion.Clave == ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo && db is not null
+            && PuntoDeVentaEnRecaudo.Interpretar(alta.Valor) == ModoDelPuntoDeVentaEnRecaudo.Concentrar
+            && await PuntoDeVentaEnRecaudo.FaltantesParaConcentrarAsync(db, ct) is { Count: > 0 } sinPrincipal)
+            return Result.Failure<DecisionDeReglasDeParametro>(ErroresDeRecaudo.PuntoDeVentaEnRecaudoSinRequisitos(sinPrincipal));
+        if (alta.Definicion.Clave == ParametrosDeRecaudoYTesoreria.CajaCierreDelDiaUnico && parametros is not null
+            && string.Equals(alta.Valor, "true", StringComparison.OrdinalIgnoreCase)
+            && !await PuntoDeVentaEnRecaudo.ConcentraAsync(parametros, alta.ValidFrom, ct))
+            return Result.Failure<DecisionDeReglasDeParametro>(ErroresDeRecaudo.PuntoDeVentaEnRecaudoSinRequisitos([CierreDelDiaUnico.SinConcentrar]));
         return Result.Success(DecisionDeReglasDeParametro.Adelante);
     }
 

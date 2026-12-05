@@ -42,9 +42,34 @@
                 }
             </tbody>
         </table>
+        @* 2026-12-04 (pedido del dueño, fase 2 de las cajas, Caja.CierreDelDiaUnico): con el cierre único se cierra el día de toda la oficina —sus puntos de
+           recaudo y sus puntos de venta— y antes se revisa esta lista; con algo pendiente no se cierra nada. *@
+        @if (_oficina is { Applies: true } oficina)
+        {
+            <h4>Cierre del día de la oficina@(oficina.BranchName is { } nombre ? $" · {nombre}" : "")</h4>
+            <p class="texto-tenue">Al cerrar se cierra el día de todos los puntos de recaudo y de todos los puntos de venta de la oficina; al reabrir se reabre todo junto.</p>
+            <table class="data-grid">
+                <thead><tr><th>Dónde</th><th>Punto</th><th>Estado</th><th>Detalle</th></tr></thead>
+                <tbody>
+                    @foreach (var paso in oficina.Steps)
+                    {
+                        <tr>
+                            <td>@paso.Area</td><td>@paso.Name</td>
+                            <td><span class="@(paso.State switch { 0 => "badge badge-ok", 1 => "badge badge-alerta", _ => "badge" })">@(paso.State switch { 0 => "Listo", 1 => "Falta", _ => "Aviso" })</span></td>
+                            <td>@paso.Detail</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (!oficina.Ready)
+            {
+                <p class="aviso aviso-alerta">Falta lo marcado en la lista: el día de la oficina se cierra cuando todo esté listo.</p>
+            }
+        }
         <div class="toolbar">
             <PermissionGate Required="Receipts.Day.Close">
-                <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrEmpty(_punto))" OnClick="@CerrarAsync">Cerrar el día</SfButton>
+                <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrEmpty(_punto) || _oficina is { Applies: true, Ready: false })"
+                          OnClick="@CerrarAsync">@(_oficina is { Applies: true } ? "Cerrar el día de la oficina" : "Cerrar el día")</SfButton>
                 @* 2026-11-26 (pedido del dueño): el supervisor reabre el día con su motivo y luego lo vuelve a cerrar (versión siguiente). *@
                 <SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || string.IsNullOrEmpty(_punto))" OnClick="@(() => _reabriendo = !_reabriendo)">
                     Reabrir el día</SfButton>
@@ -54,6 +79,10 @@
         @if (_reabriendo)
         {
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Reabriendo…">
+                @if (_oficina is { Applies: true })
+                {
+                    <p class="texto-tenue">Se reabre el día de toda la oficina, también el de sus puntos de venta.</p>
+                }
                 <div class="form-grid">
                     <label class="campo">Motivo de la reapertura
                         <input class="e-input" maxlength="500" @bind="_motivoReapertura" placeholder="Por qué se reabre el día" />
@@ -188,6 +217,7 @@
     private IReadOnlyList<FaltanteDeCajeroDto> _faltantes = [];
     private IReadOnlyList<SobranteDto> _sobrantes = [];
     private CierreDelDiaDto? _cierre;
+    private CierreDeLaOficinaDto? _oficina;
     private string _punto = "";
     private string? _explicacion;
     private bool _verCierre;
@@ -214,6 +244,13 @@
         {
             var s = await Sesiones.SesionesAsync(punto: Guid.TryParse(_punto, out var p) ? p : null, dia: _dia);
             _sesiones = s.IsSuccess && s.Value is not null ? s.Value : [];
+            // 2026-12-04: la lista de verificación del día de la oficina (sin el cierre único viene vacía).
+            _oficina = null;
+            if (Guid.TryParse(_punto, out var elegido))
+            {
+                var o = await Sesiones.CierreDeLaOficinaAsync(elegido, _dia);
+                _oficina = o.IsSuccess ? o.Value : null;
+            }
         }
         using (var cuadre = _cargaDelCuadre.Iniciar())
         {
@@ -236,7 +273,7 @@
         _clave = new ClaveDeOperacion();
         _cierre = r.Value;
         _verCierre = _cierre is not null;
-        await Notification.SuccessAsync("Día cerrado.");
+        await Notification.SuccessAsync(_oficina is { Applies: true } ? "Día de la oficina cerrado, también el del punto de venta." : "Día cerrado.");
         await CargarAsync();
     }
 

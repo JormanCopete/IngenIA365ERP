@@ -208,6 +208,13 @@ public class CashEndpoints : ICarterModule
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission(VerSesiones);
 
+        // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): los puntos del alcance cuyo día se cierra desde Recaudo.
+        group.MapGet("/closed-by-receipts", async (DateOnly? date, ISender sender, IngenIA365ERP.Application.Common.Interfaces.IDateTimeService reloj, CancellationToken ct) =>
+                await sender.Send(new ListPointsClosedByReceiptsQuery(date ?? reloj.HoyLocal), ct))
+            .WithName("Inventory_DayCloses_ClosedByReceipts")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(VerSesiones);
+
         group.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) =>
                 await sender.Send(new GetDayCloseQuery(id), ct))
             .WithName("Inventory_DayCloses_Get")

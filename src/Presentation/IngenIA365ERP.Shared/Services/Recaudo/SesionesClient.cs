@@ -83,6 +83,21 @@ public sealed record PuntoDeVentaEnLaPrincipalDto(PuntoDeVentaAbiertoDto Point, 
 /// <summary>2026-12-03: los puntos de venta abiertos de la oficina, para la caja principal. <see cref="Applies"/> falso: no es la caja principal.</summary>
 public sealed record PuntosDeVentaAbiertosDto(bool Applies, IReadOnlyList<PuntoDeVentaEnLaPrincipalDto> Points, DateTime AsOf);
 
+/// <summary>2026-12-04 (fase 2 de las cajas): el efectivo de una caja de Recaudo y, en la caja única, el de su caja del punto de venta. Nulo si es ciego.</summary>
+public sealed record EfectivoDeLaCajaDto(Guid SessionPublicId, decimal? CashInReceipts, Guid? PosSessionPublicId, string? PosCashRegisterCode,
+    string? PosPointOfSaleName, bool PosOpen, decimal? CashInPointOfSale, int PosSalesCount, decimal PosSalesTotal, decimal? Total);
+
+/// <summary>2026-12-04 (fase 2 de las cajas): una caja suelta del punto de venta vista desde Recaudo.</summary>
+public sealed record CajaSueltaDelPuntoDeVentaDto(Guid SessionPublicId, DateOnly OperatingDate, string PointOfSaleCode, string PointOfSaleName,
+    string CashRegisterCode, string CashierName, bool Open, DateTime OpenedAt, DateTime? ClosedAt, decimal OpeningBase, int SalesCount,
+    decimal SalesTotal, decimal? CashInRegister, decimal CashWithdrawn);
+
+/// <summary>2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo): «No», «Ver» o «Concentrar», y lo que se ve en las Cajas del día.</summary>
+public sealed record PanoramaDeCajasDto(string Mode, IReadOnlyList<EfectivoDeLaCajaDto> Boxes, IReadOnlyList<CajaSueltaDelPuntoDeVentaDto> PointOfSale)
+{
+    public bool SeVe => Mode is "Ver" or "Concentrar";
+}
+
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
 
 /// <summary>2026-12-03: <paramref name="Total"/> = lo contado con un solo valor (sin billetes), según Caja.FormaDeConteoDelEfectivo.</summary>
@@ -189,6 +204,12 @@ public sealed record AjusteDeSesionDto(Guid PublicId, string Number, int Kind, G
 public sealed record LineaDelCierreDelDiaDto(Guid PaymentMeansPublicId, string MeansCode, decimal Expected, decimal Counted, decimal Difference,
     string? MeansName = null);
 
+/// <summary>2026-12-04: un paso de la lista de verificación del cierre del día de la oficina. <c>State</c>: 0 listo, 1 falta, 2 aviso. (nuevo)</summary>
+public sealed record PasoDelCierreDeLaOficinaDto(string Area, string Name, int State, string Detail);
+
+/// <summary>2026-12-04 (Caja.CierreDelDiaUnico): la lista de verificación del cierre del día de la oficina. (nuevo)</summary>
+public sealed record CierreDeLaOficinaDto(bool Applies, string? BranchName, DateOnly BusinessDate, bool Ready, IReadOnlyList<PasoDelCierreDeLaOficinaDto> Steps);
+
 public sealed record CierreDelDiaDto(Guid PublicId, Guid CollectionPointPublicId, DateOnly BusinessDate, int SessionCount, int ReceiptCount, int VoidingCount,
     decimal Expected, decimal Counted, decimal Difference, DateTime ClosedAt, string VerificationCode, bool ByDelegate, IReadOnlyList<LineaDelCierreDelDiaDto> Lines,
     decimal FromPointOfSale = 0m, int Version = 1, DateTime? ReopenedAt = null, string? ReopenReason = null, string? ReopenedByName = null);
@@ -269,6 +290,10 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<EsperadoDeSesionDto>> EsperadoAsync(Guid sesion, CancellationToken ct = default) =>
         Get<EsperadoDeSesionDto>($"{Base}/sessions/{sesion}/expected", ct);
+
+    /// <summary>2026-12-04 (fase 2 de las cajas): el efectivo de las cajas del día y las cajas sueltas del punto de venta.</summary>
+    public Task<ResultadoDeInventario<PanoramaDeCajasDto>> PanoramaAsync(DateOnly dia, CancellationToken ct = default) =>
+        Get<PanoramaDeCajasDto>(EnvioDeVentas.ConQuery($"{Base}/sessions/overview", EnvioDeVentas.Query(("day", EnvioDeVentas.Texto(dia)))), ct);
 
     /// <summary>2026-12-01: a dónde puede llevar o de dónde traer efectivo la caja (caja principal, caja fuerte).</summary>
     public Task<ResultadoDeInventario<DestinosDelEfectivoDto>> DestinosAsync(Guid sesion, CancellationToken ct = default) =>
@@ -371,6 +396,13 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<CierreDelDiaDto>> CerrarDiaAsync(Guid punto, DateOnly dia, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<CierreDelDiaDto>(HttpMethod.Post, $"{Base}/collection-points/{punto}/days/{dia:yyyy-MM-dd}/close", null, clave, null, ct);
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): la lista de verificación del día de la oficina del punto. Sin el cierre único viene con
+    /// <c>Applies</c> en falso y el día se cierra punto por punto.
+    /// </summary>
+    public Task<ResultadoDeInventario<CierreDeLaOficinaDto>> CierreDeLaOficinaAsync(Guid punto, DateOnly dia, CancellationToken ct = default) =>
+        Get<CierreDeLaOficinaDto>($"{Base}/collection-points/{punto}/days/{dia:yyyy-MM-dd}/office-close", ct);
 
     /// <summary>2026-11-26: reabre el día cerrado con su motivo (el supervisor, <c>Receipts.Day.Close</c>).</summary>
     public Task<ResultadoDeInventario<CierreDelDiaDto>> ReabrirDiaAsync(Guid punto, DateOnly dia, string motivo, ClaveDeOperacion clave,
