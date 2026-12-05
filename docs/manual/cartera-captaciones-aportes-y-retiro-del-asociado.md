@@ -105,6 +105,12 @@ En una sola transacción, bajo el cerrojo de la persona, sus créditos y sus cue
 5. **Mínimo irreducible**: si el capital social después de todo quedaría bajo `Aportes.MinimoIrreducibleEntidad`, se **retiene la parte de
    aportes** de la devolución (los ahorros sí se devuelven, D43) y sale la alerta `Cartera.DevolucionRetenidaPorMinimo`.
 
+**Varias cuentas de aportes** (2026-12-04): si el asociado tiene más de una cuenta de aportes viva, entran **todas** a la liquidación: suman al
+cruce, a las pérdidas y a la devolución. La pantalla muestra cada cuenta con su saldo y una casilla. Al desmarcar una, la vista previa se recalcula
+sin ella, y esa cuenta queda abierta después del retiro. Siempre debe quedar al menos una marcada. «Ver la liquidación» vuelve a marcarlas todas.
+Una cuenta elegida que está en cero sale como línea de saldo en cero, para que se cancele con el retiro. Hasta ese día sólo entraba la cuenta del
+trámite (la más nueva al radicar): si estaba en cero, la liquidación salía vacía aunque las otras tuvieran saldo.
+
 Los CDAT y los contractuales vivos van como líneas **informativas**: siguen hasta su vencimiento y no impiden el pago.
 
 **Si se reversa un pago del cruce**: se reversan las operaciones de cuenta que lo pagaron y el retiro queda **por rehacer** (se vuelve a liquidar, en
