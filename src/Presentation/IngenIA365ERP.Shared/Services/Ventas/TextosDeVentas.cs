@@ -58,6 +58,8 @@ public static class TextosDeVentas
         [9] = "Cheque",
         // 2026-11-27 (feature 028, E4, T086): el cruce interno de la recogida en el desembolso (del sistema: la pantalla no lo ofrece para crear).
         [22] = "Recogida en el desembolso",
+        // 2026-12-04 (feature 035): el medio de las notas de ajuste de cartera (del sistema).
+        [23] = "Ajuste de cartera",
         [99] = "Otro",
     };
 
@@ -74,6 +76,8 @@ public static class TextosDeVentas
         [9] = "Check",
         // 2026-11-27 (feature 028, E4, T086): el cruce interno de la recogida en el desembolso (no se ofrece para crear: sólo lo deja la semilla).
         [22] = "InternalOffset",
+        // 2026-12-04 (feature 035): el medio de las notas de ajuste de cartera (sólo lo deja la semilla).
+        [23] = "Adjustment",
         [99] = "Other",
     };
 

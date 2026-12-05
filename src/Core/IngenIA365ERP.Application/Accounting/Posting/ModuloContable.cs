@@ -20,7 +20,13 @@ public static class ModuloContable
     /// <summary>Feature 015 (T0035; R-02; CH11): Recaudo. Tesorería ya tenía <c>TES</c>, que ahora usa la Tesorería nueva.</summary>
     public const string Recaudo = "REC";
 
-    public static readonly IReadOnlyList<string> Codigos = [Contabilidad, Nomina, Cartera, Inventario, Tesoreria, Cdt, Activos, Recaudo];
+    /// <summary>
+    /// 2026-12-04 (feature 035): las notas de ajuste de cartera. Su comprobante (cuentas elegidas y el puente) es del módulo: no se reversa desde Comprobantes, se
+    /// anula la nota.
+    /// </summary>
+    public const string Ajustes = "AJU";
+
+    public static readonly IReadOnlyList<string> Codigos = [Contabilidad, Nomina, Cartera, Inventario, Tesoreria, Cdt, Activos, Recaudo, Ajustes];
 
     public static AccountingModules? Bandera(string module) => module switch
     {
@@ -32,6 +38,7 @@ public static class ModuloContable
         Cdt => AccountingModules.Savings,
         Activos => AccountingModules.Assets,
         Recaudo => AccountingModules.Receipts,
+        Ajustes => AccountingModules.Adjustments,
         _ => null,
     };
 
@@ -63,6 +70,7 @@ public static class ModuloContable
         Cdt => "CDT y ahorros",
         Activos => "Activos",
         Recaudo => "Recaudo",
+        Ajustes => "Ajustes de cartera",
         _ => module,
     };
 }

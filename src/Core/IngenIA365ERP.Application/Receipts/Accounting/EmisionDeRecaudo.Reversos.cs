@@ -66,6 +66,10 @@ public sealed partial class EmisionDeRecaudo
                 : medio.MeansClass == PaymentMeansClass.InternalOffset
                     ? Linea(RolDelMedio(medio.MeansClass), RolesDeRecaudo.Credito, p.Amount, dim, await PersonaPublicaAsync(a.BeneficiaryPersonId, ct),
                         a.CrossDocumentReference ?? a.ProductNumber ?? anulacion.Number)
+                    // 2026-12-04 (feature 035): la anulación del recibo de una nota de ajuste devuelve el puente con el asociado y el número de la nota.
+                    : medio.MeansClass == PaymentMeansClass.Adjustment
+                    ? Linea(RolDelMedio(medio.MeansClass), RolesDeRecaudo.Credito, p.Amount, dim, await PersonaPublicaAsync(a.BeneficiaryPersonId, ct),
+                        medio.Reference ?? recibo.Number)
                     : Linea(RolDelMedio(medio.MeansClass), RolesDeRecaudo.Credito, p.Amount, ConCuentaDelMedio(dim, medio), cruce: anulacion.Number));
             // 2026-11-26 (pedido del dueño): con la porción que llevó el descuento por pago anticipado se reversa también el descuento.
             if (await DescuentoDeLaPorcionAsync(a, p.Id, ct) is > 0m and var descuento)

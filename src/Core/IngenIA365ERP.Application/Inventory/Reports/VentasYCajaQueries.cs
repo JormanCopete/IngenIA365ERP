@@ -482,6 +482,7 @@ public sealed class SalesPaymentsDetailReportQueryHandler(IApplicationDbContext 
         PaymentMeansClass.Transfer => "Transferencia",
         PaymentMeansClass.Voucher => "Bono",
         PaymentMeansClass.InternalOffset => "Recogida en el desembolso",
+        PaymentMeansClass.Adjustment => "Ajuste de cartera",
         PaymentMeansClass.Check => "Cheque",
         _ => "Otro",
     };

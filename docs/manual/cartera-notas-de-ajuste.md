@@ -1,0 +1,236 @@
+# Cartera: notas de ajuste
+
+> Feature 035 (pedido del dueño del 2026-12-04), entrega A. Especificación: `specs/035-ajustes-de-cartera/`.
+
+Una **nota de ajuste de cartera** hace en un solo documento lo que antes pedía pasar por la caja o digitar un comprobante a mano:
+
+- abonar créditos, consignar en cuentas de aportes o ahorro, abonar facturas a crédito y conceptos varios, **sin dinero**;
+- crear o usar saldos a favor y anticipos de concepto;
+- llevar la contrapartida a una o varias **cuentas contables**, con su tercero, centro de costo, agencia y documento cruce.
+
+Es como un recibo de caja, pero más flexible: el medio es la nota misma y la contrapartida la elige quien la prepara.
+
+**La nota cuadra por persona**: lo que entra a los productos de cada asociado sale de sus cuentas contables o de sus saldos, y no se pasa valor de
+un asociado a otro.
+
+**Se revisa antes de enviarla**: la revisión mira todas las reglas de Cartera, Recaudo y Contabilidad sin grabar nada.
+
+**La aprueba otra persona**, y al aprobarla **se aplica entera o no se aplica nada**.
+
+Pantallas:
+
+- **Cartera → Notas de ajuste** (`/cartera/ajustes`): la lista.
+- `/cartera/ajustes/{id}`: el detalle.
+- `/cartera/ajustes/motivos`: los motivos.
+
+## 1. Qué hace cada línea
+
+Cada línea es de una persona y va de un lado, como en un comprobante: crédito si baja lo que la persona debe o sube lo que se le debe, débito si
+es lo que paga.
+
+| Clase | Operación | Lado | Qué pasa al aplicar |
+|---|---|---|---|
+| Crédito | Abonar (modalidad: valor libre, vencido, cuota del ciclo, anticipo, abono a capital o cancelación) | Crédito | Pago por el contrato de obligaciones |
+| Cuenta de aportes o ahorro | Consignar (libre o por cuotas) | Crédito | Consignación por el contrato de cuentas |
+| Factura a crédito | Abonar | Crédito | Abono a la cuenta por cobrar comercial |
+| Concepto vario (de ingreso) | Abonar | Crédito | Como en la caja |
+| Saldo a favor | Crear / Usar | Crédito / Débito | Crea un saldo a favor de la persona o usa uno disponible |
+| Anticipo de concepto | Crear / Usar | Crédito / Débito | Igual, sobre el anticipo del concepto |
+| Cuenta contable | Débito / Crédito | El que diga | Una línea del comprobante de la nota |
+
+**Los abonos y consignaciones** de cada persona van en **un recibo sin caja** de Recaudo:
+
+- clase de documento «Nota de ajuste de cartera»;
+- medio del sistema «Ajuste de cartera» (`AJUSTE`);
+- número de la nota en la referencia;
+- clave `AJU:{nota}:{persona}`.
+
+En el estado de cuenta, el pago sale con ese recibo, y el movimiento dice «Nota de ajuste AJ-… · motivo» (sin motivo, la justificación). Al anular la
+nota, su reverso dice «Anulación de la nota de ajuste AJ-…». Lo mismo en el detalle del crédito y en los movimientos de la cuenta.
+
+**Los saldos a favor y los anticipos** se mueven en Recaudo con el hecho `SaldoAFavorAjustado`.
+
+**Las cuentas contables** van en **un comprobante** del tipo que diga `Ajustes.TipoDeComprobante`. Ese comprobante salda el puente.
+
+## 2. Preparar (una sola vez)
+
+### Contabilidad (la contadora)
+
+1. **Plan de cuentas.** En cada cuenta que se vaya a usar como contrapartida, marque el módulo **«Ajustes de cartera»**. Una nota sólo admite cuentas
+   que cumplan tres condiciones:
+   - de movimiento;
+   - activas;
+   - habilitadas para ese módulo.
+2. **Tipo de comprobante.** En **Contabilidad → Tipos de comprobante**, cree uno de uso **«Módulo»** y módulo **«Ajustes de cartera»** (por ejemplo `AJ`).
+   **Póngalo en el parámetro** `Ajustes.TipoDeComprobante` (Cartera → Parámetros). Sin él, una nota con líneas contables no se aplica y la revisión lo
+   dice. Lo contabilizado con ese tipo **no se reversa desde Comprobantes**: se anula la nota.
+3. **El puente.** En **Recaudo → Matriz contable**, ponga la cuenta del rol **«Ajustes de cartera por aplicar»** (`PuenteDeAjustes`). La usan el medio
+   `AJUSTE` de los recibos, los saldos ajustados y la línea de puente del comprobante, con las mismas dimensiones. Por eso queda **en cero por
+   nota y por persona**. Si falta, la revisión lo dice.
+
+### Recaudo
+
+- En **Recaudo → Configuración → Tipos de documento**, cree un tipo de la clase **«Nota de ajuste de cartera»**.
+- El medio **«Ajuste de cartera»** (`AJUSTE`) lo deja la semilla. Debe estar activo. No se ofrece en la caja ni en el punto de venta.
+- Sin el tipo o sin el medio, la revisión dice qué falta.
+
+### Motivos
+
+En **Notas de ajuste → Motivos** se definen las causas de las notas: cruce de aportes, corrección de una aplicación, saldo inicial, etc. Cada motivo
+tiene:
+
+- código y nombre;
+- **la cuenta contable que propone**: al elegir el motivo, la línea contable la trae. Usar otra cuenta exige el permiso «cuenta libre»;
+- si **exige soporte**.
+
+### Permisos
+
+**Ningún rol integrado los trae.** El administrador los asigna en Seguridad → Roles:
+
+| Permiso | Para |
+|---|---|
+| `Lending.Adjustments.Read` | Ver las notas, sus líneas y su comprobante (con datos personales) |
+| `Lending.Adjustments.Register` | Preparar, revisar, enviar, retirar y descartar notas; administrar los motivos |
+| `Lending.Adjustments.Approve` | Aprobar (y aplicar) o devolver. Se puede poner un monto máximo por atribución |
+| `Lending.Adjustments.FreeAccount` | Usar una cuenta contable distinta de la que propone el motivo |
+| `Lending.Adjustments.Backdate` | Fecha valor anterior a hoy |
+| `Lending.Adjustments.Import` | Cargar las líneas desde el plano |
+| `Lending.Adjustments.Void` | Anular una nota aplicada |
+
+### Parámetros (Cartera → Parámetros, grupo «Ajustes»)
+
+| Parámetro | De fábrica | Qué decide |
+|---|---|---|
+| `Ajustes.UnaPersonaHaceTodo` | No | Con «Sí», quien preparó la nota puede aprobarla. Con «No», la aprueba otra persona |
+| `Ajustes.AumentarSaldos` | (vacío) | Qué puede **subir** una nota: `Aportes`, `Ahorros` (consignar sin dinero), `SaldoAFavor`, `Anticipos` (crearlos). También `Capital`, `Interes`, `Mora`, `Seguro` y `Otros`, reservados para la entrega B. Vacío: ninguno. Se separan con coma; puede ir por línea de crédito |
+| `Ajustes.CrucesEntrePersonas` | No | Reservado. Esta versión **no** pasa valor entre asociados aunque diga «Sí» |
+| `Ajustes.SoporteDesdeMonto` | 0 | Total de la nota desde el cual se exige soporte. 0: siempre |
+| `Ajustes.MaximoDeLineas` | 1.000 | Líneas por nota (1 a 5.000). Un archivo más grande se parte en varias notas |
+| `Ajustes.TipoDeComprobante` | (vacío) | El tipo de comprobante de las líneas contables (ver arriba) |
+
+## 3. El recorrido
+
+1. **Encabezado.** En «Nueva nota», diga:
+   - la fecha valor (anterior a hoy, sólo con `Backdate`);
+   - la oficina;
+   - el motivo y la descripción;
+   - y oprima «Crear la nota». Queda en **borrador** con su número `AJ-…`.
+
+   Después se sube el **soporte**: queda colgado de la nota, se puede subir sólo mientras es borrador y no se borra nunca.
+2. **Líneas.** Debajo del encabezado está la grilla. En cada fila:
+   - la persona (buscador de terceros);
+   - la clase y la operación;
+   - el producto, el concepto o la cuenta contable;
+   - la modalidad;
+   - el valor en la columna débito o crédito;
+   - el detalle y, si la cuenta lo exige, el documento cruce.
+
+   Los totales se ven al pie. «Guardar las líneas» reemplaza todas las del borrador.
+3. **Revisar.** La revisión no graba nada. Dice:
+   - **los problemas**: los que bloquean y los avisos, con fila y campo;
+   - **el cuadre de cada persona**;
+   - **los recibos que saldrán**;
+   - **el comprobante previsto**, validado por el contrato contable.
+
+   Además **ensaya** los recibos y saldos contra Cartera y Recaudo en una transacción aparte que siempre se revierte. Lo que esos contratos
+   rechazarían lo dice aquí: un crédito sin saldo, una cuenta cerrada, una factura ya pagada. La revisión sella una **huella** del contenido.
+4. **Enviar a aprobar.** Exige la huella de la última revisión. Si algo cambió después, hay que revisar otra vez. La nota queda **por aprobar** y
+   aparece en la bandeja de aprobaciones (fuente «Nota de ajuste de cartera»).
+5. **Aprobar.** Lo decide quien tiene `Approve`, con un monto máximo suficiente, desde la nota o desde la bandeja. Quien preparó no aprueba, salvo
+   `Ajustes.UnaPersonaHaceTodo`. **Aprobar aplica**, en la misma transacción:
+   - vuelve a revisar todo y exige la misma huella;
+   - emite los recibos, mueve los saldos y contabiliza el comprobante.
+
+   Si algo cambió o un contrato la rechaza, la aprobación no queda: quien aprueba ve el error y la nota sigue por aprobar.
+6. **Devolver o retirar.** Quien aprueba puede devolverla con motivo. Quien la envió puede retirarla. En los dos casos vuelve a **borrador**.
+7. **Anular** (con `Void` y motivo). Anula, con fecha de hoy y todo o nada:
+   - sus recibos, con el espejo de su asiento;
+   - lo que hizo con saldos a favor y anticipos;
+   - su comprobante, que se reversa.
+
+   No se anula si un saldo que creó ya se usó, o si un contrato ya no admite deshacer lo suyo (por ejemplo, un crédito con pagos posteriores). La
+   nota lo dice y no anula nada.
+8. Un borrador que no sirve se **descarta** (queda de baja).
+
+## 4. El plano
+
+Para muchas líneas, el botón **«Cargar desde plano»** del borrador abre una ventana con:
+
+- **los pasos** y la tabla de **columnas** de la plantilla: obligatoria, tipo, qué admite y ejemplo;
+- **«Descargar la guía (PDF)»**: los mismos pasos y columnas en un documento para imprimir o compartir. Sale de la misma definición que arma el
+  Excel y revisa el archivo, así que no se desactualiza;
+- la plantilla vacía, **«Revisar»** (no graba: dice fila por fila qué está mal) y **«Cargar»**.
+
+El archivo (`lending.adjustments`, una hoja «Datos») es **de una sola nota**: la columna `nota` lleva el número del borrador en todas las filas.
+Las columnas son:
+
+| Columna | Qué lleva |
+|---|---|
+| `persona` | Documento; la persona tiene que existir |
+| `clase` | `Credito`, `Cuenta`, `SaldoAFavor`, `Anticipo`, `Factura`, `ConceptoVario` o `CuentaContable` |
+| `operacion` | `Abonar`, `Consignar` o `Pagar` (los tres son lo mismo), `Crear`, `Usar`, `Debito` o `Credito` |
+| `valor` | Hasta 2 decimales |
+| `producto` | Número del crédito, de la cuenta o de la factura |
+| `concepto` | Código del concepto vario |
+| `modalidad` | Del crédito o de la cuenta |
+| `cuentaContable` | Código de la cuenta |
+| `tercero` | Documento, si no es la persona |
+| `centroDeCosto` y `sucursal` | Código o nombre |
+| `documentoCruce` | Si la cuenta lo exige |
+| `detalle` | Texto libre |
+
+Cargar **reemplaza las líneas** de la nota y llena su grilla. Las líneas se resuelven igual que en la pantalla: persona, producto, concepto y
+cuenta, con un error por fila y columna. Las reglas completas (cuadre, saldos, contratos) las dice después **la revisión de la nota**, como si se
+hubieran digitado.
+
+## 5. Contabilidad de una nota
+
+Ejemplo: una cuenta contable (`F`, un fondo) paga 100 de capital de un crédito.
+
+| Comprobante | Débito | Crédito |
+|---|---|---|
+| Comprobante de la nota (tipo de `Ajustes.TipoDeComprobante`) | F 100 (tercero el asociado) | Ajustes de cartera por aplicar 100 |
+| Recibo sin caja (Recaudo, `ReciboEmitido`) | Ajustes de cartera por aplicar 100 (medio `AJUSTE`) | Puente del módulo (Cartera) 100 |
+| Pago (Cartera, `PagoAplicado`) | Recaudo por aplicar 100 | Capital del crédito 100 |
+
+Crear un saldo a favor debita el puente y acredita «Saldos a favor de pagadores» (o el concepto del anticipo). Usarlo hace lo contrario.
+
+El puente queda en cero por nota y por persona, porque cada persona cuadra: la revisión no deja enviar una nota descuadrada.
+
+## 6. El informe «Ajustes de cartera»
+
+Está en **Cartera → Informes**, vista «Ajustes de cartera» (`/cartera/informes?vista=adjustments`), y la lista de notas lo abre con «Informe».
+
+**Qué trae.** Una fila por línea de las notas **aplicadas o anuladas** con fecha valor en el rango:
+
+- la nota, su estado, su motivo y su justificación;
+- la oficina y la persona;
+- la clase y la operación de la línea, el producto o la cuenta contable y el tercero;
+- el débito o el crédito;
+- el recibo sin caja, el comprobante, quién la elaboró y quién la aprobó.
+
+Los borradores, las pendientes y las descartadas no movieron nada y no salen. Las anuladas salen resaltadas y no suman en los totales. Una fila abre su nota.
+
+**Filtros.** Además del período y la oficina:
+
+- estado (aplicadas o anuladas);
+- motivo (su código);
+- usuario (quien la elaboró o la aprobó);
+- documento de la persona;
+- clase de línea;
+- cuenta contable (el código o su comienzo: `2450` trae sus auxiliares).
+
+**Permisos.** Ver el informe pide `Lending.Reports.View` y `Lending.Adjustments.Read`. Trae datos de las personas: exportarlo pide además
+`Lending.Reports.Export` y `Lending.Reports.ExportPersonalData`.
+
+## 7. Lo que no hace todavía
+
+Lo hacen las entregas siguientes:
+
+- **Entrega B**:
+  - bajar o subir un concepto de un crédito (interés, mora, seguro, otros) con contrapartida;
+  - bajar o trasladar aportes y ahorros.
+- **Entrega C**: un solo comprobante para toda la nota.
+- **Pendiente de la A**: las pruebas e2e.
+
+**Pasar valor entre asociados** (D4) no está previsto.
