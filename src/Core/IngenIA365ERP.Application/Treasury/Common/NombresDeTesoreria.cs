@@ -69,6 +69,7 @@ public static class NombresDeTesoreria
         PaymentForm.Transfer => "Transferencia",
         PaymentForm.Check => "Cheque",
         PaymentForm.ThirdPartyPayment => "Pago a tercero",
+        PaymentForm.AlreadyPaid => "Pago ya hecho (PSE o débito)",
         _ => forma.ToString(),
     };
 

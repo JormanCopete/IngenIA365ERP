@@ -64,16 +64,19 @@ public static class CuentasPorPagarDeTesoreria
     /// <summary>Una orden nueva de la bandeja para pagar a una persona; el validador la deja lista o pendiente con sus motivos. Sin guardar.</summary>
     public static async Task<PaymentOrder> NuevaOrdenAsync(IApplicationDbContext db, NumeradorDeTesoreria numerador, ValidadorDeOrdenes validador, ParametrosDeTesoreria parametros,
         PaymentOrderOrigin origen, string clase, Guid origenPublicId, string numeroDelOrigen, int persona, decimal neto, decimal bruto, DateOnly fechaDePago, string concepto,
-        Guid? documento, Guid? mensaje, DateTime ahora, CancellationToken ct)
+        Guid? documento, Guid? mensaje, DateTime ahora, CancellationToken ct, PaymentForm forma = PaymentForm.Transfer)
     {
         var p = await db.People.AsNoTracking().FirstAsync(x => x.Id == persona, ct);
-        var (banco, numero, tipo, cuentaId) = await CuentaDestinoAsync(db, persona, ct);
+        // 2026-12-04: un cheque o un pago ya hecho por PSE no lleva cuenta destino.
+        var (banco, numero, tipo, cuentaId) = forma is PaymentForm.Check or PaymentForm.AlreadyPaid
+            ? ((string?)null, (string?)null, (string?)null, (int?)null)
+            : await CuentaDestinoAsync(db, persona, ct);
         var orden = new PaymentOrder
         {
             // Feature 034, D-04: una cuenta por pagar contable admite varias órdenes (pagos parciales, o pagarla otra vez tras reversar su pago) y la UK
             // (Origin, OriginOrderPublicId) no las dejaba convivir: cada orden lleva su propia identidad y el documento queda en SourceDocumentPublicId.
             Origin = origen, OriginOrderPublicId = origen == PaymentOrderOrigin.AccountingPayable ? Guid.NewGuid() : origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40), OriginMessagePublicId = mensaje,
-            OriginMessageVersion = mensaje is null ? null : (short)1, OrderKind = clase, Form = PaymentForm.Transfer, BeneficiaryPersonId = persona,
+            OriginMessageVersion = mensaje is null ? null : (short)1, OrderKind = clase, Form = forma, BeneficiaryPersonId = persona,
             BeneficiaryName = Recortar(Receipts.CashDesk.OperacionesDeCaja.Nombre(p), 200), BeneficiaryTaxIdType = p.IdType, BeneficiaryTaxId = Recortar(p.TaxId ?? string.Empty, 20),
             DestinationBankCode = banco, DestinationAccountNumber = numero, DestinationAccountType = tipo, PersonBankAccountId = cuentaId, GrossAmount = bruto, NetAmount = neto,
             PayDate = fechaDePago, Concept = Recortar(concepto, 120), SourceDocumentPublicId = documento, ReceivedAt = ahora, Status = PaymentOrderState.Received,
@@ -374,7 +377,8 @@ public sealed class ListPayablesQueryHandler(IApplicationDbContext db, IContabil
 /// <c>POST /api/treasury/payables/orders</c> (<c>Treasury.Payables.Manage</c>, con clave; FR-125, FR-127): convierte una cuenta por pagar contable —por su tercero y su
 /// documento cruce— en una orden de la bandeja por todo o por una parte de lo pendiente (sin pasar de lo pendiente menos lo que ya está en órdenes). (nuevo)
 /// </summary>
-public sealed record ConvertAccountingPayableCommand(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate = null, string? Concept = null)
+public sealed record ConvertAccountingPayableCommand(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate = null, string? Concept = null,
+    PaymentForm Form = PaymentForm.Transfer)
     : IRequest<Result<PayableDto>>, IOperacionIdempotente, IEscrituraDeTesoreria
 {
     public Guid OperationKey { get; init; }
@@ -419,7 +423,7 @@ public sealed class ConvertAccountingPayableCommandHandler(
         var hoy = reloj.HoyLocal;
         var orden = await CuentasPorPagarDeTesoreria.NuevaOrdenAsync(db, numerador, validador, parametros, PaymentOrderOrigin.AccountingPayable,
             CuentasPorPagarDeTesoreria.ClaseContable, cuenta.DocumentPublicId, cruce, persona.Value, request.Amount, request.Amount, request.PayDate ?? hoy,
-            request.Concept ?? $"Cuenta por pagar {cruce}", cuenta.DocumentPublicId, null, reloj.UtcNow, ct);
+            request.Concept ?? $"Cuenta por pagar {cruce}", cuenta.DocumentPublicId, null, reloj.UtcNow, ct, request.Form);
         await auditoria.AgregarAsync("Treasury.Payable.OrderCreated", "PaymentOrder", orden.PublicId, null,
             new { number = orden.Number, cross = cruce, amount = request.Amount, pending = cuenta.Pending, partial = request.Amount < disponible, by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);

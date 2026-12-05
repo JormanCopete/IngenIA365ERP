@@ -53,7 +53,8 @@ public sealed class ValidadorDeOrdenes(
         if (beneficiario is null || beneficiario.IsDeleted) motivos.Add(ErroresDeTesoreria.CodigoBeneficiarioInexistente);
 
         var destino = VerificacionDeDestino.Limpia;
-        if (orden.Form != PaymentForm.Check && beneficiario is not null)
+        // 2026-12-04: lo ya pagado por PSE o débito tampoco pide cuenta destino (la plata ya salió; decisión del dueño).
+        if (orden.Form is PaymentForm.Transfer or PaymentForm.ThirdPartyPayment && beneficiario is not null)
         {
             if (string.IsNullOrWhiteSpace(orden.DestinationBankCode) || string.IsNullOrWhiteSpace(orden.DestinationAccountNumber))
                 motivos.Add(ErroresDeTesoreria.CodigoSinCuentaDestino);
