@@ -34,6 +34,17 @@ public sealed record EgresoDeCajaDto(Guid PublicId, string Number, int Kind, Gui
     Guid? ReceivedByPersonPublicId, string? ReceivedByName, Guid? ProductPublicId, string? ProductNumber, string? ModuleVoucherNumber, decimal Amount, decimal? GmfAmount,
     bool GmfByOrigin, DateOnly OperationDate, DateTime RegisteredAt, int Status, string VerificationCode, string? Reason, string? VoidingNumber);
 
+/// <summary>2026-12-04 (Caja.ConsignacionDesdeLaCaja): una cuenta propia de recaudo de la oficina donde la caja consigna. (nuevo)</summary>
+public sealed record CuentaParaConsignarDto(Guid PublicId, string Code, string BankName, string? BankTransferCode, string AccountType, string AccountNumberMasked);
+
+/// <summary>2026-12-04: si la caja de la sesión consigna al banco, sus cuentas, su efectivo y la persona del cajero. (nuevo)</summary>
+public sealed record OpcionesDeConsignacionDto(bool Allowed, string? NotAllowedReason, decimal ExpectedCash, IReadOnlyList<CuentaParaConsignarDto> Accounts,
+    Guid? CashierPersonPublicId, string? CashierPersonName, bool ConfirmWithBankSlipAllowed = false);
+
+/// <summary>2026-12-04: la consignación de la caja al banco. (nuevo)</summary>
+public sealed record ConsignacionRequest(Guid SessionPublicId, Guid OwnBankAccountPublicId, decimal Amount, Guid? CarriedByPersonPublicId, string? BagSeal,
+    Guid? SupportAttachmentPublicId, string? Reason, bool ConfirmWithBankSlip = false);
+
 public sealed record EgresoRequest(Guid SessionPublicId, int Kind, Guid BeneficiaryPersonPublicId, decimal Amount, Guid? ProductPublicId, Guid? PayerCreditBalancePublicId,
     Guid? MiscConceptPublicId, Guid? ReceivedByPersonPublicId, IReadOnlyList<Guid>? SignerPersonPublicIds, Guid? SignatureAttachmentPublicId, string? Reason,
     string? CrossDocument = null);
@@ -414,6 +425,14 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<EgresoDeCajaDto>> EgresarAsync(EgresoRequest r, ClaveDeOperacion clave, Guid? aprobacion, CancellationToken ct = default) =>
         Enviar<EgresoDeCajaDto>(HttpMethod.Post, $"{Base}/cash-disbursements", r, clave, aprobacion, ct);
+
+    /// <summary>2026-12-04: lo que necesita la consignación de la caja al banco.</summary>
+    public Task<ResultadoDeInventario<OpcionesDeConsignacionDto>> OpcionesDeConsignacionAsync(Guid sesion, CancellationToken ct = default) =>
+        Get<OpcionesDeConsignacionDto>($"{Base}/cash-disbursements/bank-deposits/options?session={sesion}", ct);
+
+    /// <summary>2026-12-04: la caja consigna efectivo al banco (deja la remesa en tránsito en Tesorería).</summary>
+    public Task<ResultadoDeInventario<EgresoDeCajaDto>> ConsignarAsync(ConsignacionRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<EgresoDeCajaDto>(HttpMethod.Post, $"{Base}/cash-disbursements/bank-deposits", r, clave, null, ct);
 
     public Task<ResultadoDeInventario<EgresoDeCajaDto>> AnularEgresoAsync(Guid egreso, AnularEgresoRequest r, ClaveDeOperacion clave, Guid? aprobacion,
         CancellationToken ct = default) =>

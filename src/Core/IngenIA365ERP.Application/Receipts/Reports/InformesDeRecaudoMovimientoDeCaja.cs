@@ -51,7 +51,8 @@ public sealed partial class ReceiptsReportQueryHandler
             .Select(m => new { m.Kind, m.Number, m.CashSessionId, m.CounterpartSessionId, m.FromMeansId, m.ToMeansId, m.Amount, m.MovedAt, m.Reason })
             .ToListAsync(ct);
         var egresos = await db.CashDisbursements.AsNoTracking().Where(e => ids.Contains(e.CashSessionId))
-            .Select(e => new { e.CashSessionId, e.Number, e.RegisteredAt, e.BeneficiaryPersonId, e.Amount }).ToListAsync(ct);
+            .Select(e => new { e.CashSessionId, e.Number, e.RegisteredAt, e.BeneficiaryPersonId, e.Amount, e.Kind, Remesa = e.ModuleAuthorizationNumber, Cuenta = e.ProductNumber })
+            .ToListAsync(ct);
         var egresosAnulados = await (from v in db.CashDisbursementVoidings.AsNoTracking()
                                      join e in db.CashDisbursements.AsNoTracking() on v.CashDisbursementId equals e.Id
                                      where ids.Contains(v.CashSessionId)
@@ -112,7 +113,11 @@ public sealed partial class ReceiptsReportQueryHandler
                         medio, null, 0m, valor));
             }
             foreach (var e in egresos.Where(e => e.CashSessionId == s.Id))
-                lista.Add(new(e.RegisteredAt, 1, "Egreso de caja", e.Number, Persona(e.BeneficiaryPersonId), efectivo, null, 0m, e.Amount));
+                // 2026-12-04: la consignación desde la caja dice a qué cuenta fue y con qué remesa.
+                lista.Add(e.Kind == CashDisbursementKind.BankDeposit
+                    ? new(e.RegisteredAt, 1, "Consignación al banco", e.Number, $"Cuenta {e.Cuenta} · remesa {e.Remesa} · lleva {Persona(e.BeneficiaryPersonId)}", efectivo, null, 0m,
+                        e.Amount)
+                    : new(e.RegisteredAt, 1, "Egreso de caja", e.Number, Persona(e.BeneficiaryPersonId), efectivo, null, 0m, e.Amount));
             foreach (var e in egresosAnulados.Where(e => e.CashSessionId == s.Id))
                 lista.Add(new(e.VoidedAt, 2, $"Anulación del egreso {e.Egreso}", e.Number, Persona(e.BeneficiaryPersonId), efectivo, null, e.Amount, 0m));
             foreach (var m in movimientos.Where(m => m.CashSessionId == s.Id))
