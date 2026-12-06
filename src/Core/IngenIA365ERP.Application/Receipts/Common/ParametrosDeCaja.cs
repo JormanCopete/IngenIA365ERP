@@ -30,6 +30,17 @@ public sealed class ParametrosDeCaja(ILectorDeParametros lector)
         return vigente is not null && bool.TryParse(vigente.Value, out var si) && si ? vigente.ValidFrom : null;
     }
 
+    /// <summary>
+    /// 2026-12-04: desde cuándo rige una clave de texto con el valor <paramref name="valor"/> a la fecha —el inicio de su vigencia general vigente— o nulo si
+    /// no lo tiene por una vigencia guardada (el defecto no cuenta). (nuevo)
+    /// </summary>
+    public async Task<DateOnly?> ConValorDesdeAsync(string clave, string valor, DateOnly fecha, CancellationToken ct)
+    {
+        var vigente = (await lector.VigenciasAsync(Modulo, clave, ct))
+            .Where(v => v.ScopeKind == ParameterScopeKind.None && v.VigenteEn(fecha)).OrderByDescending(v => v.ValidFrom).FirstOrDefault();
+        return vigente is not null && string.Equals(vigente.Value?.Trim(), valor, StringComparison.Ordinal) ? vigente.ValidFrom : null;
+    }
+
     public async Task<int?> EnteroAsync(string clave, DateOnly fecha, CancellationToken ct) =>
         (await ValorAsync(clave, fecha, ct)) switch
         {

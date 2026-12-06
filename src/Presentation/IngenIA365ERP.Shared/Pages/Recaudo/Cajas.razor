@@ -31,33 +31,49 @@
        cerró). *@
     <SolicitudesDeReapertura @ref="_solicitudesDeReapertura" Cambio="@CargarAsync" />
 
-    <TablaDeCajas Filas="@_filas" Cargando="@_carga.Activa" Dia="@_dia" DiaChanged="@CambiarDiaAsync" EtiquetaDelPunto="Punto de recaudo">
+    @* 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo): con «Ver» o «Concentrar», la columna del efectivo en la caja (con la caja única, el de
+       Recaudo más el del punto de venta) y las cajas sueltas del punto de venta de la oficina como filas propias. *@
+    <TablaDeCajas Filas="@_filas" Cargando="@_carga.Activa" Dia="@_dia" DiaChanged="@CambiarDiaAsync" EtiquetaDelPunto="Punto de recaudo"
+                  MostrarEfectivo="@(_panorama?.SeVe == true)">
         <Acciones Context="f">
-            @{ var s = _sesiones.First(x => x.PublicId == f.Id); }
+            @if (f.DelPuntoDeVenta)
+            {
+                <a class="e-btn e-flat" href="@($"/pos/sesiones/{f.Id}")">Ver</a>
+                @if (f.Abierta)
+                {
+                    <PermissionGate Required="Inventory.CashSessions.Close">
+                        <a class="e-btn e-flat" href="@($"/pos/sesiones/{f.Id}/cierre")">Arquear y cerrar</a>
+                    </PermissionGate>
+                }
+            }
+            else
+            {
+            var s = _sesiones.First(x => x.PublicId == f.Id);
             <SfButton CssClass="e-flat" OnClick="@(() => VerAsync(s))">Ver</SfButton>
-            @if (s.Status == SesionesClient.EstadoOlvidada)
+            if (s.Status == SesionesClient.EstadoOlvidada)
             {
                 <PermissionGate Required="Receipts.Session.CloseForgotten">
                     <a class="e-btn e-flat" href="@($"/recaudo/sesiones/{s.PublicId}/cierre?modo=olvidada")">Cerrar</a>
                 </PermissionGate>
             }
-            @if (s.Status == SesionesClient.EstadoConDiferenciaPorAprobar)
+            if (s.Status == SesionesClient.EstadoConDiferenciaPorAprobar)
             {
                 <PermissionGate Required="Receipts.Count.ApproveDifference">
                     <SfButton CssClass="e-flat" OnClick="@(() => VerDiferenciasAsync(s))">Diferencias</SfButton>
                 </PermissionGate>
             }
-            @if (s.Status is 1 or 5)
+            if (s.Status is 1 or 5)
             {
                 <PermissionGate Required="Receipts.Session.SurpriseCount">
                     <a class="e-btn e-flat" href="@($"/recaudo/sesiones/{s.PublicId}/cierre?modo=sorpresivo")">Arqueo sorpresivo</a>
                 </PermissionGate>
             }
-            @if (s.Status == 4)
+            if (s.Status == 4)
             {
                 <PermissionGate Required="Receipts.Session.Adjust">
                     <SfButton CssClass="e-flat" OnClick="@(() => AbrirAjuste(s))">Ajuste</SfButton>
                 </PermissionGate>
+            }
             }
         </Acciones>
     </TablaDeCajas>
@@ -82,6 +98,13 @@
                         <div><dt>Estado</dt><dd>@SesionesClient.Estado(v.Status)</dd></div>
                         <div><dt>Horario</dt><dd>@v.OpenedAt.ToLocalTime().ToString("dd/MM HH:mm") – @(v.ClosedAt?.ToLocalTime().ToString("dd/MM HH:mm") ?? "abierta")</dd></div>
                         <div><dt>Base</dt><dd>@v.OpeningBase.ToString("N0")</dd></div>
+                        @if (EfectivoDe(v.PublicId) is { PosSessionPublicId: not null } conPunto)
+                        {
+                            <div><dt>Punto de venta (caja única)</dt><dd>@conPunto.PosPointOfSaleName · caja @conPunto.PosCashRegisterCode · @(conPunto.PosOpen ? "abierta" : "cerrada")</dd></div>
+                            <div><dt>Vendido en el punto</dt><dd>@conPunto.PosSalesCount · @conPunto.PosSalesTotal.ToString("N0")</dd></div>
+                            <div><dt>Efectivo en Recaudo</dt><dd>@Cifra(conPunto.CashInReceipts)</dd></div>
+                            <div><dt>Efectivo en el punto de venta</dt><dd>@Cifra(conPunto.CashInPointOfSale)</dd></div>
+                        }
                     </dl>
                     @if (ultimo is not null)
                     {
@@ -236,6 +259,7 @@
     private DateOnly _dia = DiaDeCaja.Hoy();
     private IReadOnlyList<SesionDeCajaDto> _sesiones = [];
     private IReadOnlyList<FilaDeCaja> _filas = [];
+    private PanoramaDeCajasDto? _panorama;
     private IReadOnlyList<LineaDeArqueoDto> _pendientes = [];
     private SesionDeCajaDto? _sesionElegida;
     private string _medioDeAjuste = "";
@@ -277,11 +301,35 @@
         var porAprobar = await Cliente.SesionesAsync(estado: SesionesClient.EstadoConDiferenciaPorAprobar);
         if (!delDia.IsSuccess) await Notification.ErrorAsync(delDia.ErrorMessage ?? "No se pudieron consultar las cajas.");
         _sesiones = SesionesClient.DelDiaYPendientes([.. delDia.Value ?? [], .. abiertas.Value ?? [], .. olvidadas.Value ?? [], .. porAprobar.Value ?? []]);
+        // 2026-12-04 (fase 2 de las cajas): el efectivo de cada caja y las cajas sueltas del punto de venta. Sin el permiso de ver lo esperado, o con
+        // Caja.PuntoDeVentaEnRecaudo en «No», la tabla queda como antes.
+        var panorama = await Cliente.PanoramaAsync(_dia);
+        _panorama = panorama.IsSuccess ? panorama.Value : null;
         var hoy = DiaDeCaja.Hoy();
-        _filas = _sesiones.Select(s => new FilaDeCaja(s.PublicId, s.BusinessDate, s.CollectionPointCode, s.CashBoxCode, s.CashierName, SesionesClient.Estado(s.Status),
+        var deRecaudo = _sesiones.Select(s => new FilaDeCaja(s.PublicId, s.BusinessDate, s.CollectionPointCode, s.CashBoxCode, s.CashierName, SesionesClient.Estado(s.Status),
             s.Status is 1 or 5, s.OpenedAt, s.ClosedAt, s.OpeningBase,
-            Pendiente: s.Status is 3 or 5 || (s.Status == 1 && s.BusinessDate < hoy))).ToList();
+            Pendiente: s.Status is 3 or 5 || (s.Status == 1 && s.BusinessDate < hoy), Efectivo: TextoDelEfectivo(EfectivoDe(s.PublicId))));
+        var delPunto = _panorama?.SeVe == true
+            ? _panorama.PointOfSale.Select(c => new FilaDeCaja(c.SessionPublicId, c.OperatingDate, c.PointOfSaleName, c.CashRegisterCode, c.CashierName,
+                c.Open ? "Abierta" : "Cerrada", c.Open, c.OpenedAt, c.ClosedAt, c.OpeningBase, $"{c.SalesCount} · {c.SalesTotal:N0}",
+                Pendiente: c.Open && c.OperatingDate < hoy, Efectivo: Cifra(c.CashInRegister), DelPuntoDeVenta: true))
+            : [];
+        _filas = [.. deRecaudo, .. delPunto];
     }
+
+    private EfectivoDeLaCajaDto? EfectivoDe(Guid sesion) =>
+        _panorama?.SeVe == true ? _panorama.Boxes.FirstOrDefault(b => b.SessionPublicId == sesion) : null;
+
+    /// <summary>El efectivo de una caja de Recaudo; con la caja única, el desglose «Recaudo · punto de venta · total».</summary>
+    private static string? TextoDelEfectivo(EfectivoDeLaCajaDto? e) => e switch
+    {
+        null => null,
+        { PosSessionPublicId: null } => Cifra(e.CashInReceipts),
+        _ => $"Recaudo {Cifra(e.CashInReceipts)} · punto {Cifra(e.CashInPointOfSale)} · total {Cifra(e.Total)}",
+    };
+
+    /// <summary>Una cifra de efectivo; oculta por el cierre ciego, «oculto».</summary>
+    private static string Cifra(decimal? valor) => valor is { } v ? v.ToString("N0") : "oculto";
 
     /// <summary>
     /// 2026-11-25: abre la ventana del detalle de la caja y carga dentro de ella lo esperado por medio y sus arqueos. Si lo esperado no se puede consultar

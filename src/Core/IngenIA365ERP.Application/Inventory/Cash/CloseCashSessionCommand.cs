@@ -136,6 +136,12 @@ public sealed class CloseCashSessionCommandHandler(
         if (sesion is null) return Falla(ErroresDeCaja.SessionNotFound());
         if (!sesion.EstaAbierta || !await toque.TocarAsync(sesion.Id, reloj.UtcNow, ct)) return Falla(ErroresDelPos.CashSessionNotOpen());
         if (sesion.LinkedSessionPublicId is not null && !request.DesdeLaCajaUnica) return Falla(ErroresDeCaja.ClosesWithReceipts());
+        // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): la caja suelta de una oficina con caja principal entrega su
+        // efectivo a la caja principal o lo lleva a la caja fuerte; el retiro de cierre ya deja el fondo fijo en la caja.
+        if (sesion.LinkedSessionPublicId is null && request.ClosingWithdrawal is not { Destination: CashMovementDestination.Safe }
+            && await sesiones.ConcentraEnLaCajaPrincipalAsync(await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters()
+                .Where(p => p.Id == sesion.PointOfSaleId).Select(p => p.BranchId).FirstAsync(ct), ct))
+            return Falla(ErroresDeCaja.ClosingGoesToMainCashBox());
 
         // (2) Ventas y movimientos en curso. 2026-11-26: también la factura de oficina, que lleva la sesión sólo en sus pagos, y lo que
         // espera aprobación: si no, la caja cerraba con ese dinero como sobrante y confirmar la factura después fallaba.

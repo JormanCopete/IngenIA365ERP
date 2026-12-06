@@ -180,7 +180,8 @@ public static class DependencyInjection
         // Feature 015 (T0042, TR43): las reglas de RCD (la hora de corte contra el inicio del ciclo de Cartera, el de la API o 00:30) y de TES.
         services.AddScoped<Common.Parameters.IReglasDeParametrosDeModulo>(sp => new Receipts.Setup.ReglasDeParametrosDeRecaudo(
             sp.GetService<Lending.Processes.ParametrosDeLaPasada>()?.HoraDeInicio ?? Receipts.Setup.ReglasDeParametrosDeRecaudo.InicioPorDefecto,
-            sp.GetRequiredService<Common.Interfaces.IApplicationDbContext>(), sp.GetService<Common.Integration.Accounting.IContabilidadParaRecaudo>()));
+            sp.GetRequiredService<Common.Interfaces.IApplicationDbContext>(), sp.GetService<Common.Integration.Accounting.IContabilidadParaRecaudo>(),
+            sp.GetService<Receipts.Common.ParametrosDeCaja>()));
         services.AddScoped<Common.Parameters.IReglasDeParametrosDeModulo, Treasury.Common.ReglasDeParametrosDeTesoreria>();
         services.AddScoped<Common.Parameters.IReglasDeParametros>(sp => new Common.Parameters.ReglasDeParametrosPorModulo(
             sp.GetRequiredService<Inventory.Common.ReglasDePlataformaDeInventario>(),
@@ -330,6 +331,8 @@ public static class DependencyInjection
         services.AddScoped<Receipts.Accounting.EmisionDeRecaudo>();
         services.AddScoped<Receipts.Sessions.ArqueosDeSesion>();
         services.AddScoped<Receipts.Sessions.CajaUnica>();
+        // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): el cierre del día de la oficina desde Recaudo.
+        services.AddScoped<Receipts.Sessions.CierreDelDiaDeLaOficina>();
         services.AddScoped<Receipts.Sessions.Tareas.MarcaDeSesionesOlvidadas>();
         services.AddScoped<Receipts.Sessions.Tareas.CuadreDiarioDeRecaudo>();
         // US3 (T0115): la confirmación única del recibo y el gancho de listas (lo completa la fase 15).

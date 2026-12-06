@@ -70,14 +70,30 @@
                     <Extra>
                         <label class="campo">Al cerrar, el efectivo
                             <select class="e-input" value="@(_destino ?? "")" @onchange="@(e => _destino = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString())">
-                                <option value="">Queda en la caja</option>
+                                @* 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): sólo a la caja principal o a la caja fuerte. *@
+                                @if (!_aLaPrincipal)
+                                {
+                                    <option value="">Queda en la caja</option>
+                                }
                                 <option value="Safe">Entregar a la caja principal</option>
                                 <option value="Vault">Llevar a la caja fuerte</option>
-                                <option value="Deposit">Va a consignar</option>
+                                @if (!_aLaPrincipal)
+                                {
+                                    <option value="Deposit">Va a consignar</option>
+                                }
                             </select>
-                            <span class="hint">Con fondo fijo, sale lo contado menos el fondo. Si la oficina trabaja con caja principal, la cajera principal lo
-                                recibe y lo cuenta en Recaudo (si lo lleva a la caja fuerte, al recibirlo pasa a la caja fuerte); si cuenta distinto, la diferencia
-                                queda como faltante o sobrante de esta caja. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte.</span>
+                            @if (_aLaPrincipal)
+                            {
+                                <span class="hint">En esta oficina todo el efectivo del punto de venta llega a la caja principal: la cajera principal lo recibe y lo
+                                    cuenta en Recaudo (si lo lleva a la caja fuerte, al recibirlo pasa a la caja fuerte); si cuenta distinto, la diferencia queda como
+                                    faltante o sobrante de esta caja. Con fondo fijo, el fondo se queda en la caja.</span>
+                            }
+                            else
+                            {
+                                <span class="hint">Con fondo fijo, sale lo contado menos el fondo. Si la oficina trabaja con caja principal, la cajera principal lo
+                                    recibe y lo cuenta en Recaudo (si lo lleva a la caja fuerte, al recibirlo pasa a la caja fuerte); si cuenta distinto, la diferencia
+                                    queda como faltante o sobrante de esta caja. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte.</span>
+                            }
                         </label>
                     </Extra>
                     <Cancelar>
@@ -109,6 +125,7 @@
     private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
     private ResultadoDeCierreDto? _resultado;
     private string? _destino;
+    private bool _aLaPrincipal;
     private IReadOnlyList<FilaDeMovimientoDeCaja> _movimientosDeCaja = [];
     private IReadOnlyList<VentaACreditoDeCaja> _creditos = [];
 
@@ -131,6 +148,8 @@
         var r = await Ventas.EsperadoAsync(Id);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo calcular lo esperado."); return; }
         _ciego = r.Value.Blind;
+        _aLaPrincipal = r.Value.ToMainCashBox;
+        if (_aLaPrincipal && _destino is not ("Safe" or "Vault")) _destino = "Safe";
         // 2026-12-01 (pedido del dueño): informativo en el arqueo, lo vendido a crédito (no entra a la caja ni se cuenta) y los movimientos de la caja.
         _creditos = r.Value.Lines.Where(l => l.PaymentMeans.Class is ClaseCreditoAsociado or ClaseCreditoCliente)
             .Select(l => new VentaACreditoDeCaja(TextosDeVentas.NombreDeMedio(l.PaymentMeans.Name, l.PaymentMeans.Code),

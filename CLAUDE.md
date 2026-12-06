@@ -825,6 +825,12 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     sin ella, un supervisor; aprobada, el arqueo se anula con su reverso (`ReopeningReversal`) y la caja queda `Open`. La entrega del cierre sin recibir
     vuelve (recepción en 0); recibida o en la caja fuerte, no hay corrección. Toda lectura del arqueo vigente filtra `ReplacedAt == null`; una solicitud
     pendiente bloquea el cierre del día. Las reglas, en `CuadreDeLaSesion`. Migración aditiva `CorreccionDelCuadreDeCaja`.
+  - **El punto de venta dentro de Recaudo (2026-12-04, fase 2 de las cajas)**: `Caja.PuntoDeVentaEnRecaudo` (RCD; `No` de fábrica, `Ver`, `Concentrar`)
+    y `Caja.CierreDelDiaUnico` (`No` de fábrica; exige `Concentrar`). `Ver`: «Cajas del día» muestra el efectivo con la caja unida y las cajas sueltas del
+    punto de venta (`GetCashBoxesOverviewQuery`). `Concentrar` (exige una oficina con caja principal; sin ella el punto de venta sigue como siempre): la caja
+    suelta cierra sólo a la principal o a la caja fuerte, la principal cierra de última y, en la caja única, el efectivo del punto de venta pasa a Recaudo antes
+    de entregar (`CajaUnica.TraspasarAsync`). El cierre único: `CierreDelDiaDeLaOficina` cierra con lista de verificación los puntos de recaudo y de venta de
+    la oficina y reabre todo junto (`INV_DayCloses.ReceiptsDayClosePublicId`, migración aditiva `CierreDelDiaUnico`).
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:

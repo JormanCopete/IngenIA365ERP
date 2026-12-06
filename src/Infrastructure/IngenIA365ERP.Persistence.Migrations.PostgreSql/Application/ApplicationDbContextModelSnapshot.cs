@@ -25195,6 +25195,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ReceiptsDayClosePublicId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("RemittancePublicId")
                         .HasColumnType("uuid");
 
