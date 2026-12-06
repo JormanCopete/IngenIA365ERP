@@ -46,5 +46,7 @@ Decisiones confirmadas por el dueño el 2026-12-04 («inicia»): D1–D5 del pla
 
 - [x] T040 Pruebas unitarias de la revisión (cuadre, parámetros, huella) y guardas de arquitectura. Hechas: `ContenidoDeLaNotaTests` (Application),
   `AumentosDeSaldoTests` (Domain) y `LasNotasDeAjusteNoEscribenTablasDeLosModulos`; la reversa desde Comprobantes la cierra `EsDeModulo` (módulo `AJU`).
-- [ ] T041 e2e del ciclo completo en PostgreSQL y SQL Server (al final).
+- [x] T041 e2e del ciclo completo en PostgreSQL y SQL Server (al final). Hecha el 2026-12-05: `NotasDeAjusteDeCarteraTests` (colección «Recaudo y
+  Tesorería e2e»). Destapó dos defectos de la A: el ciclo del contenedor (#428) y la clave de las porciones del recibo, que iba sin `REC:`
+  (`AjustesEnRecaudo.ClaveDeLaParte`).
 - [x] T042 Receta `docs/manual/cartera-notas-de-ajuste.md` y CLAUDE.md.

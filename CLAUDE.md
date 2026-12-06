@@ -1131,7 +1131,8 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
       aprobar;
     - `AplicacionDeNotaDeAjuste` toma primero los cerrojos de Recaudo de todos y emite, por persona, un recibo sin caja (canal `Adjustment`, clase de documento
       `AdjustmentReceipt`, medio sembrado `AJUSTE` de la clase nueva `PaymentMeansClass.Adjustment = 23`, también en `ClaseDeMedioDeRecaudo`, firmeza
-      inmediata; clave `AJU:{nota}:{persona}`) por el puerto `IAjustesEnRecaudo`;
+      inmediata; clave `AJU:{nota}:{persona}`, y sus porciones con `REC:` delante por `AjustesEnRecaudo.ClaveDeLaParte`: sin el prefijo los contratos
+      rechazaban los abonos a créditos y cuentas, hasta el 2026-12-05) por el puerto `IAjustesEnRecaudo`;
     - los saldos los mueve el hecho nuevo `SaldoAFavorAjustado` (SFJ);
     - las cuentas van en un comprobante del módulo contable nuevo `AJU`, que no se reversa desde Comprobantes. Su tipo lo fija
       `Ajustes.TipoDeComprobante` (uso «Módulo», módulo «Ajustes de cartera») y su puente es el rol de Recaudo `PuenteDeAjustes`, en cero por persona.
@@ -1147,7 +1148,8 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
   - **El movimiento dice la nota** (T033): el libro del crédito y el de la cuenta reconocen la nota por la clase del medio `Adjustment` y su referencia
     (`MovimientosDeNotasDeAjuste`) y piden el motivo al puerto `INotasDeAjusteEnLosMovimientos`, que implementan las notas: los contratos no cambian y
     Cartera no lee `AJU_`. Informe `adjustments` («Ajustes de cartera», `AdjustmentsReportQuery`, con `Lending.Adjustments.Read`).
-  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las e2e y las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
+  - **e2e** `NotasDeAjusteDeCarteraTests` (T041, 2026-12-05): revisar, aprobar otra persona, aplicar entera y anular entera, verde en PostgreSQL y SQL Server.
+  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor
