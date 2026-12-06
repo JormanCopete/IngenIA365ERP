@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Persistence;
 using IngenIA365ERP.Application.Inventory.Common;
 using IngenIA365ERP.Application.Inventory.Documents;
+using IngenIA365ERP.Application.Inventory.Pos;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Documents;
 using MediatR;
@@ -19,8 +20,9 @@ namespace IngenIA365ERP.Application.Inventory.Cash;
 // queda donde dicen los libros. Sin ruta: lo usa el coordinador de la caja única. (nuevo)
 
 /// <summary>Un traspaso del efectivo de la caja del punto de venta unida a Recaudo. (nuevo)</summary>
+/// <remarks>2026-12-05: <see cref="ToPointOfSale"/>, el traspaso inverso (de Recaudo a la caja unida, para una devolución en efectivo).</remarks>
 public sealed record TraspasoDelPuntoDeVentaDto(Guid DocumentPublicId, string Number, int PaymentMeansId, decimal Amount, string CashRegisterCode,
-    string PointOfSaleName);
+    string PointOfSaleName, bool ToPointOfSale = false);
 
 /// <summary>
 /// Retira, con un movimiento del sistema confirmado, todo el efectivo esperado de la caja del punto de venta abierta y unida a la sesión de Recaudo
@@ -93,13 +95,13 @@ public sealed class ListLinkedSweepsQueryHandler(IApplicationDbContext db)
                            join p in db.PointsOfSale.AsNoTracking().IgnoreQueryFilters() on s.PointOfSaleId equals p.Id
                            where s.LinkedSessionPublicId == request.ReceiptsSessionPublicId && !m.IsDeleted
                                  && d.Class == DocumentClass.CashMovement && d.Status == DocumentStatus.Confirmed
-                                 && d.Reason == TraspasosDeLaCajaUnida.Motivo
+                                 && (d.Reason == TraspasosDeLaCajaUnida.Motivo || d.Reason == TraspasosDeLaCajaUnida.MotivoInverso)
                            orderby d.Id
-                           select new { d.PublicId, d.Prefix, d.Number, m.SourcePaymentMeansId, m.Amount, Caja = c.Code, Punto = p.Name })
+                           select new { d.PublicId, d.Prefix, d.Number, m.SourcePaymentMeansId, m.Amount, Caja = c.Code, Punto = p.Name, d.Reason })
             .ToListAsync(ct);
         return Result.Success<IReadOnlyList<TraspasoDelPuntoDeVentaDto>>(filas
             .Select(f => new TraspasoDelPuntoDeVentaDto(f.PublicId, VistaDeDocumentos.NumeroVisible(f.Prefix, f.Number) ?? string.Empty, f.SourcePaymentMeansId, f.Amount,
-                f.Caja, f.Punto)).ToList());
+                f.Caja, f.Punto, f.Reason == TraspasosDeLaCajaUnida.MotivoInverso)).ToList());
     }
 }
 
@@ -109,7 +111,64 @@ public static class TraspasosDeLaCajaUnida
     /// <summary>El motivo del retiro del sistema que hace el traspaso; lo distingue de los demás movimientos de la sesión.</summary>
     public const string Motivo = "Traspaso del efectivo a Recaudo (caja única)";
 
+    /// <summary>2026-12-05: el motivo del ingreso del sistema que trae efectivo de Recaudo para una devolución (el traspaso inverso).</summary>
+    public const string MotivoInverso = "Efectivo de Recaudo para una devolución (caja única)";
+
     /// <summary>Los motivos de los movimientos que el sistema hace en una caja unida: el traspaso y el retiro de cierre de la caja única.</summary>
     public static bool EsDelSistema(string? motivo) =>
-        motivo is Motivo or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda;
+        motivo is Motivo or MotivoInverso or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda;
+}
+
+/// <summary>
+/// 2026-12-05 (pedido del dueño, opción B): el traspaso inverso. Trae a la caja del punto de venta <see cref="PosSessionPublicId"/> —abierta y unida a
+/// Recaudo— <see cref="Amount"/> de efectivo con un ingreso del sistema confirmado (de la caja fuerte, el puente: el espejo del traspaso), para que una nota
+/// crédito devuelva efectivo que ya había pasado a Recaudo. La salida de Recaudo la registra después el coordinador
+/// (<c>RegisterPointOfSaleSweepCommand</c> con <see cref="TraspasoDelPuntoDeVentaDto.ToPointOfSale"/>). Sin ruta. (nuevo)
+/// </summary>
+public sealed record CoverLinkedCashSessionCommand(Guid PosSessionPublicId, decimal Amount) : IRequest<Result<TraspasoDelPuntoDeVentaDto>>, IOperacionIdempotente
+{
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class CoverLinkedCashSessionCommandHandler(
+    IApplicationDbContext db,
+    IActorActual actorActual,
+    IDateTimeService reloj,
+    SesionesDeCaja sesiones,
+    ConfirmacionDeDocumento confirmacion)
+    : IRequestHandler<CoverLinkedCashSessionCommand, Result<TraspasoDelPuntoDeVentaDto>>
+{
+    public Task<Result<TraspasoDelPuntoDeVentaDto>> Handle(CoverLinkedCashSessionCommand request, CancellationToken ct) =>
+        TransaccionExplicita.EjecutarAsync(db, async () =>
+        {
+            var r = await TraerAsync(request, ct);
+            if (r.IsFailure) db.DescartarCambios();
+            return r;
+        }, ct);
+
+    private async Task<Result<TraspasoDelPuntoDeVentaDto>> TraerAsync(CoverLinkedCashSessionCommand request, CancellationToken ct)
+    {
+        var actor = await actorActual.ObtenerAsync(ct);
+        if (actor.UserId is not { } usuario) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDelDocumento.SinUsuario());
+        if (request.Amount <= 0m) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDeCaja.MovementInvalid("amount", "El valor tiene que ser mayor que cero."));
+        var sesion = await db.CashSessions.FirstOrDefaultAsync(s => s.PublicId == request.PosSessionPublicId, ct);
+        if (sesion is null || !sesion.EstaAbierta || sesion.LinkedSessionPublicId is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDelPos.CashSessionNotOpen());
+        var efectivo = await sesiones.EfectivoAsync(ct);
+        if (efectivo is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDeCaja.MovementInvalid("paymentMeans", "No hay un medio de efectivo activo."));
+
+        var tipo = await TiposDeCaja.PorDefectoAsync(db, DocumentClass.CashMovement, ct);
+        if (tipo is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(InventoryErrors.DocumentClassNotAvailable(DocumentClass.CashMovement));
+        var punto = await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == sesion.PointOfSaleId)
+            .Select(p => new { p.BranchId, p.Name }).FirstAsync(ct);
+        var caja = await db.CashRegisters.AsNoTracking().IgnoreQueryFilters().Where(c => c.Id == sesion.CashRegisterId).Select(c => c.Code)
+            .FirstOrDefaultAsync(ct) ?? string.Empty;
+        var documento = await MovimientosDelSistema.CrearAsync(db, tipo, sesion, punto.BranchId, usuario, reloj.HoyLocal, CashMovementKind.BaseIncome,
+            efectivo.Id, CashMovementDestination.Safe, request.Amount, null, TraspasosDeLaCajaUnida.MotivoInverso, ct);
+        var confirmada = await confirmacion.ConfirmarAsync(new PedidoDeConfirmacion(documento.PublicId, DocumentClassGroup.Cash), ct);
+        if (confirmada.IsFailure) return Result.Failure<TraspasoDelPuntoDeVentaDto>(confirmada.Error);
+        if (confirmada.Value.Approval is not null || documento.Status != DocumentStatus.Confirmed)
+            return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDeCaja.SweepNeedsApproval());
+        return Result.Success(new TraspasoDelPuntoDeVentaDto(documento.PublicId, VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number) ?? string.Empty,
+            efectivo.Id, request.Amount, caja, punto.Name, ToPointOfSale: true));
+    }
 }

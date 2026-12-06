@@ -1029,6 +1029,7 @@ public static class DependencyInjection
         // I3 (T617-T620): la caja. El grupo Cash por el ciclo común (borrador del movimiento, sus dos estrategias) y los servicios que
         // comparten las sesiones, el arqueo y los movimientos.
         services.AddScoped<Inventory.Cash.SesionesDeCaja>();
+        services.AddScoped<Inventory.Sales.EfectivoParaReintegros>();
         services.AddScoped<Inventory.Cash.ReglasDeMovimientoDeCaja>();
         services.AddScoped<Inventory.Cash.ArqueoDeLaSesion>();
         services.AddScoped<Inventory.Documents.IBorradorDeGrupo, Inventory.Cash.BorradorDeMovimientoDeCaja>();

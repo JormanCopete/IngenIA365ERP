@@ -130,6 +130,7 @@ public sealed partial class ReceiptsReportQueryHandler
                     CashMovementKindR.Custody => new(m.MovedAt, 1, "Recibido en custodia", m.Number, m.Reason, medio, null, m.Amount, 0m),
                     CashMovementKindR.CustodyRelease => new(m.MovedAt, 1, "Entrega de custodia", m.Number, m.Reason, medio, null, 0m, m.Amount),
                     CashMovementKindR.FromPointOfSale => new(m.MovedAt, 1, RecibidoDelPuntoDeVenta, m.Number, m.Reason, medio, null, m.Amount, 0m),
+                    CashMovementKindR.ToPointOfSale => new(m.MovedAt, 1, "Pasado al punto de venta (devolución)", m.Number, m.Reason, medio, null, 0m, m.Amount),
                     CashMovementKindR.TransferBetweenBoxes => new(m.MovedAt, 1, "Traslado a otra caja",
                         m.Number, m.CounterpartSessionId is { } otra ? $"A la caja {CajaDe(otra)}" : m.Reason, medio, null, 0m, m.Amount),
                     CashMovementKindR.MeansReclassification => new(m.MovedAt, 1, "Reclasificación de medio", m.Number, m.Reason, null,

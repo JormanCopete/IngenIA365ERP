@@ -121,6 +121,8 @@ public static class ArqueoDeCaja
                 case CashMovementKindR.CustodyRelease:
                 // Feature 015, R1 (T0369): el egreso de caja baja lo esperado (esperado − egresos).
                 case CashMovementKindR.CashDisbursement:
+                // 2026-12-05: el traspaso inverso a la caja unida del punto de venta sale de lo esperado.
+                case CashMovementKindR.ToPointOfSale:
                     De(m.PaymentMeansId)[4] += m.Amount;
                     break;
                 case CashMovementKindR.TransferBetweenBoxes:
