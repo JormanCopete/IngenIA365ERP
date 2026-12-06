@@ -58,7 +58,8 @@ public sealed class ReglasDeConfirmacionDeVenta(
     IToqueDeSesionDeCaja toque,
     CreditoEnLaVenta? credito = null,
     AprobacionDeCredito? aprobacionDeCredito = null,
-    TrasladoDeVentaEnCurso? traslado = null)
+    TrasladoDeVentaEnCurso? traslado = null,
+    EfectivoParaReintegros? efectivo = null)
 {
     /// <summary>¿Es la factura de <c>invoice-instead</c> (T739), que no cobra, no saca mercancía y copia impuestos y totales?</summary>
     public bool EsFacturaEnLugarDelDocumentoEquivalente(InventoryDocument documento) => traslado?.DeLaFactura(documento.PublicId) is not null;
@@ -239,6 +240,11 @@ public sealed class ReglasDeConfirmacionDeVenta(
             foreach (var bono in await db.VoucherRedemptions.Where(v => reintegrados.Contains(v.DocumentPaymentId) && v.Status == VoucherRedemptionStatus.Active).ToListAsync(ct))
                 bono.Liberar(nota.Id, reloj.UtcNow, "Reintegrado por la nota.");
         }
+        // 2026-12-05: el efectivo que se devuelve, otra vez con el cerrojo de la sesión tomado (dos notas a la vez sobre la misma caja no se pasan).
+        if (efectivo is not null && !EsNotaSinReintegro(nota)
+            && await efectivo.BloquearYRevisarAsync(reintegros.Where(r => r.CashSessionId is int)
+                .Select(r => new EfectivoParaReintegros.Reintegro(r.CashSessionId!.Value, r.PaymentMeansId, r.MeansCode, r.Amount)).ToList(), ct) is { } sinEfectivo)
+            return Result.Failure(sinEfectivo);
         return await TocarSesionesAsync(reintegros, ct);
     }
 
@@ -361,7 +367,8 @@ public sealed class ReglasDeConfirmacionDeVenta(
     /// <summary>
     /// Los reintegros de una nota (§18.3): suman el <c>AmountDue</c> de la nota (<c>Payments.TotalMismatch</c>); cada uno va por un medio de
     /// la venta, salvo con <c>Inventory.Sales.RefundOtherMeans</c> (<c>Payments.RefundMeansNotAllowed</c>); todo medio que se arquea sale de
-    /// una sesión abierta del usuario (<c>Payments.CashSessionRequired</c>), aunque la venta haya sido en otra caja (T50).
+    /// una sesión abierta del usuario (<c>Payments.CashSessionRequired</c>), aunque la venta haya sido en otra caja (T50), y el efectivo que se
+    /// devuelve tiene que estar en esa sesión (<c>Inventory.CreditNote.RefundExceedsCash</c>, 2026-12-05).
     /// </summary>
     private async Task<Result> ValidarReintegrosAsync(InventoryDocument nota, InventoryDocument original, IReadOnlyList<DocumentPayment> reintegros, CancellationToken ct)
     {
@@ -389,6 +396,10 @@ public sealed class ReglasDeConfirmacionDeVenta(
                 return Result.Failure(RegistroDePagos.ErrorDePago(new ErrorDePago(ValidadorDePagos.CashSessionRequired, i,
                     new Dictionary<string, object?> { ["paymentMeansCode"] = r.MeansCode })));
         }
+        // 2026-12-05 (pedido del dueño): el efectivo que se devuelve tiene que estar en la caja de quien hace la nota.
+        if (efectivo is not null && await efectivo.FaltanteAsync(reintegros.Where(r => r.CashSessionId is int)
+                .Select(r => new EfectivoParaReintegros.Reintegro(r.CashSessionId!.Value, r.PaymentMeansId, r.MeansCode, r.Amount)).ToList(), ct) is { } sinEfectivo)
+            return Result.Failure(sinEfectivo);
         return Result.Success();
     }
 

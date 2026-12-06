@@ -1116,12 +1116,13 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     anterior); la vista previa lo guarda en `LND_BulkChargeLines.LoanNumber` y un número que ya existe en Cartera queda omitido como ya cargado (así no
     se cobra otra vez el mes migrado). Migración aditiva `NumeroDelCargoPorUnidad`.
 
-- **Notas de ajuste de cartera (feature 035, rama `035-ajustes-de-cartera`, entrega A, 2026-12-04; sin merge ni despliegue)**: una nota
+- **Notas de ajuste de cartera (feature 035, entrega A, 2026-12-04; en develop por el PR #412, sin despliegue)**: una nota
   (`/cartera/ajustes`) abona créditos, cuentas, facturas y conceptos **sin dinero**, crea o usa saldos a favor y anticipos y lleva la contrapartida a
   cuentas contables, con D1–D5 del dueño.
   - **Cuadra por persona**: no se pasa valor entre asociados (D4). El lado lo fija `ContenidoDeLaNota.Lado`.
   - **Se aplica entera o nada al aprobar.** Aprobar exige otra persona salvo `Ajustes.UnaPersonaHaceTodo` (D1) y es la fuente `AdjustmentNote` del
-    motor de aprobaciones, con monto por atribución.
+    motor de aprobaciones, con monto por atribución. «Otra persona» que **quien la armó, cambió, revisó o envió** (2026-12-05): la nota los anota en
+    `ParticipantUserIdsJson` (migración aditiva `ParticipantesDeLaNotaDeAjuste`) y enviar los pasa al motor como participantes.
   - **El orquestador vive fuera de los módulos**, en `Application/AjustesDeCartera`:
     - `ReglasDeLaNotaDeAjuste` revisa sin grabar, ensaya los recibos en un ámbito aparte que se revierte y sella la huella que exigen enviar y
       aprobar;
@@ -1131,6 +1132,8 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     - los saldos los mueve el hecho nuevo `SaldoAFavorAjustado` (SFJ);
     - las cuentas van en un comprobante del módulo contable nuevo `AJU`, que no se reversa desde Comprobantes. Su tipo lo fija
       `Ajustes.TipoDeComprobante` (uso «Módulo», módulo «Ajustes de cartera») y su puente es el rol de Recaudo `PuenteDeAjustes`, en cero por persona.
+      Ese rol es **opcional** en la completitud de la matriz (`MatricesDeRecaudoYTesoreria.RolesOpcionales`: se muestra y no cuenta), así que activar
+      Recaudo no lo exige; lo exige la revisión de la nota.
   - **El motivo propone la cuenta** (D3); otra cuenta pide `Lending.Adjustments.FreeAccount`. Las cuentas deben estar habilitadas para
     `AccountingModules.Adjustments`.
   - **Subir saldos** sólo con `Ajustes.AumentarSaldos` (D2, vacío de fábrica).
