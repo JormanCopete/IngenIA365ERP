@@ -163,6 +163,56 @@ reciben), el efectivo que debería haber en esa caja, lo que ya retiró y lo que
 minuto (sin mantener viva la sesión) y con «Actualizar». Es informativo: el efectivo llega a la principal sólo cuando el punto de venta lo
 retira o cierra, y se recibe contándolo. Ruta: `GET /api/receipts/sessions/{id}/points-of-sale`.
 
+## Consignar al banco desde la caja (2026-12-04)
+
+Pedido del dueño: la caja principal hace retiros parciales o totales de su efectivo para consignarlo en el banco, sin llevarlo antes a la caja
+fuerte, y lo consignado se ve en su cierre.
+
+- **Se enciende** con `Caja.ConsignacionDesdeLaCaja` (Recaudo → Configuración → Parámetros):
+  - `No` es el defecto;
+  - `SoloCajaPrincipal` deja consignar sólo a la caja principal de la oficina, la que hace de bóveda en Configuración → Bóvedas;
+  - `TodasLasCajas` deja consignar a cualquier caja.
+- **Quién.** El cajero de la sesión, con los permisos de registrar egresos (`Receipts.Disbursements.Register`) y de remesar
+  (`Receipts.Vault.Remit`).
+- **Dónde.** Recaudo → Egresos de caja → «Consignación al banco». Se registra así:
+  1. Elegir la cuenta propia de recaudo de la oficina.
+  2. Escribir el valor. «Todo el efectivo» propone lo que espera la caja.
+  3. Indicar quién lleva el dinero. Por defecto es la persona del cajero.
+  4. Opcionales: el sello de la bolsa, el soporte y una observación.
+  5. Pulsar «Consignar». Al terminar se descarga el documento del egreso.
+- **Qué hace**, todo en una transacción:
+  - Sale del efectivo esperado de la caja. No pasa de lo esperado salvo con `Caja.MovimientoSinTopeDeEfectivo`.
+  - Con `Caja.PuntoDeVentaEnRecaudo` en «Concentrar», antes pasa a la sesión el efectivo de la caja del punto de venta unida, igual que al entregar
+    a la caja principal o llevar a la caja fuerte. Por eso «Todo el efectivo» y el tope ya lo cuentan.
+  - Deja la **remesa en tránsito** en Tesorería, con el egreso como origen.
+  - Contabiliza el efectivo en tránsito de la oficina contra Caja. Es el comprobante del egreso (tipo `EG`), sin tercero y con la remesa de cruce.
+  - No causa GMF y no cuenta para el tope diario de egresos de la caja.
+- **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
+  «Consignación al banco».
+- **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.
+  Mientras no se confirme, el dinero queda en la cuenta de efectivo en tránsito con el número de la remesa. A los `Remesas.DiasParaConfirmar` días
+  sin confirmar, el sistema avisa.
+- **Confirmar en el acto con la constancia** (`Caja.ConsignacionConfirmaConConstancia`, apagado de fábrica, 2026-12-05). Sirve cuando el cajero ya
+  trae el comprobante del banco:
+  - adjunta la constancia como soporte y marca «Ya está consignado»;
+  - la remesa queda confirmada en la misma operación, y los dos asientos (`EfectivoEnTransito` ← `Caja` y `Banco` ← `EfectivoEnTransito`) salen
+    juntos, así que el neto queda en el banco;
+  - la remesa guarda la constancia y queda a nombre del cajero que la confirmó.
+
+  Sin la casilla, o sin constancia, sigue en tránsito como siempre. Si falta la regla contable de la remesa confirmada, no se graba nada.
+- **Anular.** Se hace desde Egresos de caja y sólo si se cumplen tres condiciones:
+  - la sesión que la registró sigue abierta;
+  - la remesa sigue en tránsito;
+  - lo aprueba otra persona, como cualquier egreso.
+
+  El efectivo vuelve a la caja y Tesorería anula la remesa. Ya confirmada (por Tesorería o con la constancia), no se anula: el efectivo está en el
+  banco.
+- **Matriz contable.** La regla del rol «Efectivo en tránsito» tiene que servir también para el hecho «Egreso de caja». Si falta, la validación
+  previa lo avisa antes de consignar.
+- **Rutas.**
+  - `GET /api/receipts/cash-disbursements/bank-deposits/options?session=` trae las cuentas, el efectivo y la persona del cajero.
+  - `POST /api/receipts/cash-disbursements/bank-deposits` registra la consignación y lleva `Idempotency-Key`.
+
 ## El parámetro `Caja.ArqueoEstricto`
 
 Es un parámetro de `RCD` que leen las dos cajas; se cambia en **Recaudo → Configuración → Parámetros** (desde el 2026-11-25). **De fábrica
@@ -320,3 +370,75 @@ reabrir» con un motivo.
 **Alcance.** Esto es para las cajas de Recaudo. Las cajas del punto de venta que no están unidas a una de Recaudo se corrigen como siempre. Con
 la caja única, reabrir la caja de Recaudo no reabre la del punto de venta: lo que entró del punto de venta se conserva y lo que faltó se
 registra en Recaudo.
+
+## El punto de venta dentro de Recaudo (2026-12-04)
+
+Dos parámetros de Recaudo (Recaudo → Configuración → Parámetros) acercan las cajas del punto de venta a Recaudo. De fábrica los dos están
+apagados y todo sigue como antes.
+
+| Parámetro | Valores | Qué hace |
+|---|---|---|
+| `Caja.PuntoDeVentaEnRecaudo` | `No` (de fábrica), `Ver`, `Concentrar` | Si Recaudo ve las cajas del punto de venta y si recibe todo su efectivo. |
+| `Caja.CierreDelDiaUnico` | `No` (de fábrica), `Sí` | Un solo cierre del día por oficina, desde Recaudo. |
+
+**Requisitos.** `Concentrar` exige una oficina con caja principal: su bóveda en modo «Caja principal», activa y con la caja elegida (Recaudo →
+Configuración → Bóvedas). `Caja.CierreDelDiaUnico` en `Sí` exige el punto de venta en `Concentrar` desde la misma fecha. Si falta algo, la pantalla
+de parámetros dice qué. En una oficina sin caja principal, el punto de venta sigue como siempre aunque el parámetro diga `Concentrar`.
+
+### `Ver`: las cajas del punto de venta en «Cajas del día»
+
+«Cajas del día» de Recaudo muestra, sólo para consultar:
+- en cada caja de Recaudo, su efectivo; con la caja única, también el de la caja del punto de venta que va con ella, y el total de las dos;
+- las cajas sueltas del punto de venta (las que no van en la caja única) de las oficinas que la persona ve, con su estado, lo vendido y su efectivo.
+
+Con el cierre ciego, el cajero no ve la cifra de su propia caja abierta; las de los demás sí. Un cajero que sólo tiene su caja no ve las del
+punto de venta.
+
+### `Concentrar`: todo el efectivo del punto de venta llega a la caja principal
+
+Además de lo de `Ver`:
+- **La caja suelta del punto de venta** sólo cierra entregando el efectivo a la caja principal o llevándolo a la caja fuerte; quedarse con él
+  ya no se ofrece. El fondo fijo se queda en la caja. La caja principal lo recibe contándolo, como con `Caja.PuntoDeVentaEntregaALaCajaPrincipal`.
+- **La caja principal cierra de última**: no cierra mientras quede abierta una caja suelta del punto de venta de su oficina, y dice cuáles.
+- **En la caja única**, cuando el cajero entrega a la caja principal o lleva a la caja fuerte desde Recaudo, todo el efectivo de la caja del
+  punto de venta pasa antes a su sesión de Recaudo (el «traspaso»). Así lo que puede entregar ya cuenta lo vendido en el punto de venta. Ver
+  [caja-unica.md](caja-unica.md#desde-el-2026-12-04).
+- **La caja del punto de venta unida** ya no registra retiros ni ingresos de base por su cuenta: su efectivo se mueve desde Recaudo, y su
+  «Mi caja» lo dice.
+
+### `Caja.CierreDelDiaUnico`: un solo cierre del día por oficina
+
+En Recaudo → Cierre del día, al elegir el punto aparece la **lista de verificación de la oficina**: cada punto de recaudo con día y cada punto de
+venta con cajas, con lo que le falta. Lo que puede faltar:
+- una caja abierta (de Recaudo o del punto de venta);
+- una diferencia de arqueo por aprobar;
+- una solicitud para reabrir una caja sin decidir.
+
+Una entrega del punto de venta que la caja principal todavía no recibió es sólo un **aviso**: no impide cerrar, y la caja principal la recibe en
+su próxima sesión.
+
+Con todo listo, el botón «Cerrar el día de la oficina» cierra el día de todos los puntos de recaudo de la oficina y el de sus puntos de venta, sin
+remesa (el efectivo ya está en Recaudo). Si falta algo, no cierra nada y dice qué falta. Un punto de recaudo sin cajas ese día también queda
+cerrado.
+
+- **En el punto de venta**, «Cierre del día» dice «El día se cierra desde Recaudo» y no deja cerrarlo. Los cierres que hizo Recaudo se ven
+  marcados «desde Recaudo».
+- **Reabrir** desde Recaudo reabre todo junto: los puntos de recaudo y los puntos de venta. Un cierre que hizo Recaudo no se reabre desde el punto
+  de venta.
+- Sólo cierra el día de la oficina quien tiene la oficina en su alcance de Recaudo, y nunca un día que no ha llegado.
+
+**Antes de encenderlo en una cooperativa**: probarlo en la copia de pruebas, y apagar `Caja.MovimientoSinTopeDeEfectivo` si estaba encendido para
+la caja única (con el traspaso, la entrega ya cuenta lo del punto de venta).
+
+### Por dentro
+
+- Paso 1: `GetCashBoxesOverviewQuery` (`GET /api/receipts/sessions/overview?day=`), que pide al punto de venta `ListPosSessionsForReceiptsQuery`.
+- Paso 2: `EntregasDelPuntoDeVenta.SueltasAbiertasAsync` y el error `Inventory.CashSession.ClosingGoesToMainCashBox`.
+- Paso 3: `CajaUnica.TraspasarAsync` → `SweepLinkedCashSessionCommand` (un retiro del sistema en el punto de venta) y
+  `RegisterPointOfSaleSweepCommand` (la entrada `FromPointOfSale` enlazada por el documento, una sola vez). El error
+  `Inventory.CashMovement.LinkedSession` impide mover a mano el efectivo de la caja unida.
+- Paso 4: `CierreDelDiaDeLaOficina` (`Application/Receipts/Sessions`), coordinador sin transacción propia, con una clave derivada por cada cierre.
+  Lista: `GET /api/receipts/collection-points/{id}/days/{date}/office-close`. Del punto de venta: `ListPosDaysForReceiptsQuery` y
+  `ExecuteDayCloseCommand`/`ReopenDayCloseCommand` con `DesdeRecaudo`. El cierre del punto de venta guarda
+  `INV_DayCloses.ReceiptsDayClosePublicId` (migración aditiva `CierreDelDiaUnico`). Errores `Receipts.Day.OfficeNotReady`,
+  `.OfficeOutOfScope`, `.NotYet`, `Inventory.DayClose.ClosesWithReceipts` y `.ReopensWithReceipts`.

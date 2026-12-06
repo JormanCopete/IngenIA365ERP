@@ -72,6 +72,10 @@ public class SessionsEndpoints : ICarterModule
         g.MapGet("/count-policy", async (ISender s, CancellationToken ct) => await s.Send(new GetCashCountPolicyQuery(), ct))
             .WithName("Receipts_Sessions_CountPolicy")
             .RequirePermission(new AlgunPermiso(Abrir, Cerrar, Ver, CerrarOlvidada, AbrirCajaDelPuntoDeVenta, CerrarCajaDelPuntoDeVenta, VerCajasDelPuntoDeVenta));
+        // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo): el efectivo de cada caja del día y las cajas sueltas del punto de venta.
+        g.MapGet("/overview", async (DateOnly? day, ISender s, IngenIA365ERP.Application.Common.Interfaces.IDateTimeService reloj, CancellationToken ct) =>
+                await s.Send(new GetCashBoxesOverviewQuery(day ?? reloj.HoyLocal), ct))
+            .WithName("Receipts_Sessions_Overview").RequirePermission(VerEsperado);
         g.MapGet("/current", async (ISender s, CancellationToken ct) => await s.Send(new GetCurrentSessionQuery(), ct))
             .WithName("Receipts_Sessions_Current").RequirePermission(Abrir);
         g.MapGet("/{id:guid}", async (Guid id, ISender s, CancellationToken ct) => await s.Send(new GetCashSessionQuery(id), ct))
@@ -103,9 +107,16 @@ public class SessionsEndpoints : ICarterModule
         g.MapPost("/deliveries/{deliveryId:guid}/return", async (Guid deliveryId, DevolucionDeEntregaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new ReturnCashDeliveryCommand(deliveryId, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_Sessions_ReturnDelivery").ConClaveDeOperacion().RequirePermission(Mover);
-        g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
-                await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty, body.CounterpartSessionPublicId,
-                    body.SecondCustodianUserPublicId, body.BagSeal, body.Total) { OperationKey = http.ClaveDeOperacion() }, ct))
+        // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): antes de entregar a la caja principal o llevar a la caja fuerte, el
+        // efectivo de la caja del punto de venta unida (caja única) pasa a la sesión; así el tope ya lo cuenta.
+        g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CajaUnica cajaUnica, CancellationToken ct) =>
+            {
+                var clave = http.ClaveDeOperacion();
+                var traspaso = await cajaUnica.TraspasarAsync(id, body.Kind, clave, ct);
+                if (traspaso.IsFailure) return Result.Failure<CashMovementDto>(traspaso.Error);
+                return await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty,
+                    body.CounterpartSessionPublicId, body.SecondCustodianUserPublicId, body.BagSeal, body.Total) { OperationKey = clave }, ct);
+            })
             .WithName("Receipts_Sessions_Movement").ConClaveDeOperacion().RequirePermission(Mover);
         g.MapPost("/{id:guid}/reclassifications", async (Guid id, ReclasificacionRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new ReclassifyMeansCommand(id, body.FromMeansPublicId, body.ToMeansPublicId, body.Amount, body.Reason ?? string.Empty,
@@ -195,14 +206,21 @@ public class SessionsEndpoints : ICarterModule
                 return r.IsSuccess ? Results.File(pdf.Acta(r.Value), "application/pdf", $"acta-de-arqueo-{r.Value.Number}.pdf") : (object)r;
             })
             .WithName("Receipts_SurpriseCounts_Minutes").RequirePermission(Ver);
-        g.MapPost("/collection-points/{id:guid}/days/{date}/close", async (Guid id, DateOnly date, HttpContext http, ISender s, CancellationToken ct) =>
-                await s.Send(new CloseCollectionPointDayCommand(id, date) { OperationKey = http.ClaveDeOperacion() }, ct))
+        // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): cerrar y reabrir pasan por el cierre del día de la oficina, que sin el cierre único
+        // manda los mismos comandos de siempre; con él cierra y reabre todo junto, también el día del punto de venta.
+        g.MapPost("/collection-points/{id:guid}/days/{date}/close", async (Guid id, DateOnly date, HttpContext http, CierreDelDiaDeLaOficina oficina,
+                CancellationToken ct) =>
+                await oficina.CerrarAsync(id, date, http.ClaveDeOperacion(), ct))
             .WithName("Receipts_Days_Close").ConClaveDeOperacion().RequirePermission(CerrarDia);
         // 2026-11-26 (pedido del dueño, como el punto de venta): el supervisor reabre el día con su motivo.
-        g.MapPost("/collection-points/{id:guid}/days/{date}/reopen", async (Guid id, DateOnly date, ReaperturaRequest body, HttpContext http, ISender s,
-                CancellationToken ct) =>
-                await s.Send(new ReopenCollectionPointDayCommand(id, date, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
+        g.MapPost("/collection-points/{id:guid}/days/{date}/reopen", async (Guid id, DateOnly date, ReaperturaRequest body, HttpContext http,
+                CierreDelDiaDeLaOficina oficina, CancellationToken ct) =>
+                await oficina.ReabrirAsync(id, date, body.Reason ?? string.Empty, http.ClaveDeOperacion(), ct))
             .WithName("Receipts_Days_Reopen").ConClaveDeOperacion().RequirePermission(CerrarDia);
+        // 2026-12-04: la lista de verificación del día de la oficina (vacía y con «applies» en falso sin el cierre único).
+        g.MapGet("/collection-points/{id:guid}/days/{date}/office-close", async (Guid id, DateOnly date, CierreDelDiaDeLaOficina oficina, CancellationToken ct) =>
+                await oficina.ListaAsync(id, date, ct))
+            .WithName("Receipts_Days_OfficeChecklist").RequirePermission(Ver);
         g.MapGet("/collection-points/{id:guid}/days/{date}/report", async (Guid id, DateOnly date, ISender s, IDocumentosDeRecaudoEnPdf pdf, CancellationToken ct) =>
             {
                 var r = await s.Send(new GetDayCloseReportQuery(id, date), ct);

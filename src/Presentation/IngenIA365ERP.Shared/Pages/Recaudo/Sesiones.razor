@@ -140,8 +140,14 @@
                                     <td>@(mv.Counterpart ?? (mv.Kind is 2 or 3 ? "Caja fuerte" : ""))</td>
                                     <td class="num">@mv.Amount.ToString("N0")</td>
                                     <td>@mv.Reason</td>
-                                    <td><SfButton CssClass="e-flat" IconCss="e-icons e-print" Disabled="@_guardado.Activa"
-                                                  OnClick="@(() => ImprimirMovimientoAsync(mv.PublicId, mv.Number))">Imprimir</SfButton></td>
+                                    <td>
+                                        @* 2026-12-04: la consignación al banco (Kind 8) se imprime con su documento de egreso; su anulación (9), desde Egresos. *@
+                                        @if (mv.Kind != 9)
+                                        {
+                                            <SfButton CssClass="e-flat" IconCss="e-icons e-print" Disabled="@_guardado.Activa"
+                                                      OnClick="@(() => mv.Kind == 8 ? ImprimirEgresoAsync(mv.PublicId, mv.Number) : ImprimirMovimientoAsync(mv.PublicId, mv.Number))">Imprimir</SfButton>
+                                        }
+                                    </td>
                                 </tr>
                             }
                         </tbody>
@@ -616,6 +622,23 @@
         catch (JSException)
         {
             await Descargas.GuardarAsync($"movimiento-de-efectivo-{numero}.pdf", r.Value.TipoContenido, r.Value.Contenido);
+        }
+    }
+
+    /// <summary>2026-12-04: el documento de la consignación al banco (un egreso de caja).</summary>
+    private async Task ImprimirEgresoAsync(Guid egreso, string numero)
+    {
+        var r = await Cliente.DocumentoDeEgresoAsync(egreso);
+        if (!r.IsSuccess || r.Value is null) { await Notification.WarningAsync(r.ErrorMessage ?? $"No se pudo traer el documento de {numero}."); return; }
+        try
+        {
+            using var flujo = new MemoryStream(r.Value.Contenido);
+            using var referencia = new DotNetStreamReference(flujo);
+            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
+        }
+        catch (JSException)
+        {
+            await Descargas.GuardarAsync($"egreso-{numero}.pdf", r.Value.TipoContenido, r.Value.Contenido);
         }
     }
 

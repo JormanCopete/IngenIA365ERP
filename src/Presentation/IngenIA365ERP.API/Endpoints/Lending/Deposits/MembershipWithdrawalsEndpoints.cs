@@ -64,14 +64,14 @@ public class MembershipWithdrawalsEndpoints : ICarterModule
             .RequirePermission(Aprobar);
 
         retiros.MapPost("/{id:guid}/settlement/preview", async (Guid id, VistaPreviaRequest body, ISender sender, CancellationToken ct) =>
-                await sender.Send(new PreviewMembershipWithdrawalSettlementQuery(id, body.Date, body.LossDeduction), ct))
+                await sender.Send(new PreviewMembershipWithdrawalSettlementQuery(id, body.Date, body.LossDeduction, body.ContributionAccountPublicIds), ct))
             .WithName("Lending_MembershipWithdrawals_PreviewSettlement")
             .RequirePermission(Liquidar);
 
         retiros.MapPost("/{id:guid}/settle", async (Guid id, LiquidacionRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
                 await sender.Send(new SettleMembershipWithdrawalCommand(id, body.Date, body.ExpectedPreviewSha256 ?? string.Empty, body.LossDeduction,
                     body.Refund ?? new MembershipRefundInput(FormaDeDevolucionDeAportes.DisbursementOrder), body.Reason ?? string.Empty,
-                    body.PendingLoanBalance)
+                    body.PendingLoanBalance, body.ContributionAccountPublicIds)
                 {
                     OperationKey = http.ClaveDeOperacion(),
                 }, ct))
@@ -97,11 +97,11 @@ public class MembershipWithdrawalsEndpoints : ICarterModule
     public sealed record DecisionRequest(Guid? SessionItemPublicId, DateOnly? EffectiveDate, string? Reason);
 
     /// <summary>El cuerpo de la vista previa: la fecha y, si el acta lo dispuso, el descuento por pérdidas.</summary>
-    public sealed record VistaPreviaRequest(DateOnly? Date, LossDeductionInput? LossDeduction);
+    public sealed record VistaPreviaRequest(DateOnly? Date, LossDeductionInput? LossDeduction, IReadOnlyList<Guid>? ContributionAccountPublicIds = null);
 
     /// <summary>El cuerpo de <c>/settle</c>: la fecha, la huella de la vista previa, el descuento por pérdidas, la forma de la devolución y el motivo.</summary>
     public sealed record LiquidacionRequest(DateOnly? Date, string? ExpectedPreviewSha256, LossDeductionInput? LossDeduction, MembershipRefundInput? Refund,
-        string? Reason, PendingLoanBalanceHandling? PendingLoanBalance = null);
+        string? Reason, PendingLoanBalanceHandling? PendingLoanBalance = null, IReadOnlyList<Guid>? ContributionAccountPublicIds = null);
 
     /// <summary>El cuerpo de <c>/refund/approve</c>: la aprobación con monto (US4), el beneficiario bancario y el motivo.</summary>
     public sealed record AprobarDevolucionRequest(Guid? ApprovalPublicId, PayeeBankInput? Payee, string? Reason);

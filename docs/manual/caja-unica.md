@@ -102,6 +102,18 @@ El testigo y el acta aparecen solo cuando se exigen: sesión olvidada y arqueo s
   dinero entra a Recaudo; el de Recaudo lo incluye y lo dice aparte («Del punto de venta»).
 - **El tablero** («Cajas abiertas») dice también lo vendido en la caja del punto de venta unida.
 
+### Desde el 2026-12-04
+
+Con `Caja.PuntoDeVentaEnRecaudo` en `Concentrar` (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#el-punto-de-venta-dentro-de-recaudo-2026-12-04)):
+- **El traspaso.** Antes de entregar a la caja principal o de llevar a la caja fuerte desde Recaudo, todo el efectivo de la caja del punto de
+  venta unida pasa a la sesión de Recaudo. En el punto de venta queda un retiro del sistema; en Recaudo, una entrada «Traspaso del punto de
+  venta» con el número de ese retiro. Los asientos son los mismos que los del cierre de la caja única (el puente del punto de venta). El mismo
+  traspaso no entra dos veces, y si uno salió del punto de venta y no alcanzó a entrar a Recaudo, entra antes del arqueo.
+- **La caja unida no mueve su efectivo a mano.** El retiro y el ingreso de base desde el punto de venta se rechazan
+  (`Inventory.CashMovement.LinkedSession`): se hace desde Recaudo.
+- **Sin cifra para el que cuenta a ciegas.** Si la caja no tiene el efectivo que se quiere entregar, al cajero que cuenta a ciegas el rechazo no
+  le dice cuánto hay.
+
 ## Por dentro
 
 - Migración aditiva `CajaUnica`: `RCD_CashBoxes.PosCashRegisterPublicId` e `INV_CashSessions.LinkedSessionPublicId`.
@@ -110,6 +122,8 @@ El testigo y el acta aparecen solo cuando se exigen: sesión olvidada y arqueo s
   - abrir la del punto de venta (`OpenCashSessionCommand` con `LinkedSessionPublicId`);
   - cerrarla cuadrada (`CloseCashSessionCommand` con `DesdeLaCajaUnica`);
   - entrar lo recibido (`RegisterPointOfSaleIntakeCommand`, `CashMovementKindR.FromPointOfSale`).
+  - desde el 2026-12-04, con `Concentrar`, traspasar antes de entregar (`TraspasarAsync`: `SweepLinkedCashSessionCommand` y
+    `RegisterPointOfSaleSweepCommand`).
 - **Rutas.**
   - `GET /api/receipts/sessions/cash-count-mode`
   - `GET /api/receipts/sessions/{id}/point-of-sale`

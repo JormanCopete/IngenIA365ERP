@@ -333,9 +333,11 @@ public sealed class EscenarioDeVentas
 
     /// <summary>
     /// Cierra una sesión contando exactamente lo esperado por medio (efectivo por total, tarjetas por su lote, referencias
-    /// marcadas); <paramref name="ajuste"/> cambia lo contado de un medio (con motivo). Devuelve la respuesta sin juzgarla.
+    /// marcadas); <paramref name="ajuste"/> cambia lo contado de un medio (con motivo). <paramref name="retiroDeCierre"/> es el retiro de cierre
+    /// (<c>closingWithdrawal</c>), si lo hay. Devuelve la respuesta sin juzgarla.
     /// </summary>
-    public async Task<HttpResponseMessage> CerrarAsync(HttpClient http, string token, Guid sesion, IReadOnlyDictionary<string, decimal>? ajuste = null)
+    public async Task<HttpResponseMessage> CerrarAsync(HttpClient http, string token, Guid sesion, IReadOnlyDictionary<string, decimal>? ajuste = null,
+        object? retiroDeCierre = null)
     {
         var esperado = await InventarioE2E.GetAsync(http, token, $"{Sesiones}/{sesion}/expected");
         var conteos = new List<object>();
@@ -373,6 +375,6 @@ public sealed class EscenarioDeVentas
                     break;
             }
         }
-        return await InventarioE2E.MandarAsync(http, token, HttpMethod.Post, $"{Sesiones}/{sesion}/close", new { counts = conteos });
+        return await InventarioE2E.MandarAsync(http, token, HttpMethod.Post, $"{Sesiones}/{sesion}/close", new { counts = conteos, closingWithdrawal = retiroDeCierre });
     }
 }

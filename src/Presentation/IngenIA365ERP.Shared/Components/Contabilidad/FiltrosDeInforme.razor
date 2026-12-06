@@ -144,7 +144,7 @@
 
 @code {
     /// <summary>Módulos que originan comprobantes (<c>AccountingDocument.OriginModule</c>).</summary>
-    public static readonly (string, string)[] Modulos = [("CNT", "Contabilidad"), ("NOM", "Nómina"), ("CAR", "Cartera"), ("INV", "Inventario"), ("TES", "Tesorería"), ("AHO", "Ahorros"), ("CDT", "CDT"), ("ACT", "Activos fijos")];
+    public static readonly (string, string)[] Modulos = [("CNT", "Contabilidad"), ("NOM", "Nómina"), ("CAR", "Cartera"), ("INV", "Inventario"), ("TES", "Tesorería"), ("AHO", "Ahorros"), ("CDT", "CDT"), ("ACT", "Activos fijos"), ("AJU", "Ajustes de cartera")];
 
     [Parameter, EditorRequired] public FiltrosDeInformeModelo Modelo { get; set; } = new();
     /// <summary>Recibe una copia del modelo al pulsar «Aplicar».</summary>

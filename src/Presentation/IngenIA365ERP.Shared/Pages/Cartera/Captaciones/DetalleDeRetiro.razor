@@ -130,6 +130,22 @@
             <IndicadorDeCarga Cargando="@_cargaVista.Activa">
                 @if (_vista is { } v)
                 {
+                    @if (v.ContributionAccounts.Count > 1)
+                    {
+                        @* 2026-12-04 (pedido del dueño): con varias cuentas de aportes, quien liquida elige cuáles entran; por defecto, todas. *@
+                        <p class="texto-apoyo">El asociado tiene @v.ContributionAccounts.Count cuentas de aportes. Marque las que entran a la liquidación:</p>
+                        <div class="toolbar">
+                            @foreach (var cuenta in v.ContributionAccounts)
+                            {
+                                <label class="campo">
+                                    <input type="checkbox" checked="@cuenta.Included"
+                                           disabled="@(_cargaVista.Activa || (cuenta.Included && v.ContributionAccounts.Count(c => c.Included) == 1))"
+                                           @onchange="@(e => ElegirCuentaAsync(cuenta.PublicId, e.Value is true))" />
+                                    @cuenta.Number · @Pesos(cuenta.Balance)
+                                </label>
+                            }
+                        </div>
+                    }
                     @foreach (var aviso in v.Warnings) { <p class="aviso aviso-alerta">@aviso</p> }
                     <div class="kpi-grid">
                         <div class="kpi-card"><span class="kpi-value">@Pesos(v.Contributions)</span><span class="kpi-label">Aportes</span></div>
@@ -231,6 +247,7 @@
     private readonly EstadoDeCarga _carga = new(), _cargaVista = new(), _accion = new();
     private RetiroDeAsociadoDto? _retiro;
     private VistaPreviaDeRetiroDto? _vista;
+    private List<Guid>? _cuentasDeAportes;
     private DateTime? _fechaLiquidacion = DateTime.Today, _fechaEfectiva = DateTime.Today;
     private bool _conPerdidas, _mostrarDialogo;
     private string? _puntoPerdidas, _punto, _motivo, _motivoLiquidacion, _error, _errorLiquidacion;
@@ -303,12 +320,31 @@
     private DescuentoPorPerdidasRequest? Perdidas() =>
         _conPerdidas && Guid.TryParse(_puntoPerdidas, out var punto) ? new DescuentoPorPerdidasRequest(punto, _anioPerdidas, _proporcionPerdidas / 100m) : null;
 
-    private async Task VistaPreviaAsync()
+    /// <summary>«Ver la liquidación» vuelve a tomar todas las cuentas de aportes.</summary>
+    private Task VistaPreviaAsync()
+    {
+        _cuentasDeAportes = null;
+        return VerAsync();
+    }
+
+    /// <summary>Marca o desmarca una cuenta de aportes y vuelve a ver la liquidación con las elegidas.</summary>
+    private Task ElegirCuentaAsync(Guid cuenta, bool entra)
+    {
+        if (_vista is null) return Task.CompletedTask;
+        var elegidas = _vista.ContributionAccounts.Where(c => c.Included).Select(c => c.PublicId).ToList();
+        if (entra && !elegidas.Contains(cuenta)) elegidas.Add(cuenta);
+        if (!entra) elegidas.Remove(cuenta);
+        if (elegidas.Count == 0) return Task.CompletedTask;
+        _cuentasDeAportes = elegidas;
+        return VerAsync();
+    }
+
+    private async Task VerAsync()
     {
         using var carga = _cargaVista.Iniciar();
         _errorLiquidacion = null;
         _vista = null;
-        var r = await Cliente.VistaPreviaDeRetiroAsync(Id, new VistaPreviaDeRetiroRequest(Fecha(_fechaLiquidacion), Perdidas()));
+        var r = await Cliente.VistaPreviaDeRetiroAsync(Id, new VistaPreviaDeRetiroRequest(Fecha(_fechaLiquidacion), Perdidas(), _cuentasDeAportes));
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(string.Join(" ", LineasDeCreditoClient.Explicar(r))); return; }
         _vista = r.Value;
         _claveLiquidacion = new ClaveDeOperacion();
@@ -320,7 +356,8 @@
         using var carga = _accion.Iniciar();
         _errorLiquidacion = null;
         var r = await Cliente.LiquidarRetiroAsync(Id, new LiquidarRetiroRequest(Fecha(_fechaLiquidacion), _vista.Sha256, Perdidas(),
-            new FormaDeDevolucionRequest("DisbursementOrder"), _motivoLiquidacion.Trim(), _vista.PendingLoanBalance > 0 ? _saldoPendiente : null), _claveLiquidacion);
+            new FormaDeDevolucionRequest("DisbursementOrder"), _motivoLiquidacion.Trim(), _vista.PendingLoanBalance > 0 ? _saldoPendiente : null,
+            _cuentasDeAportes), _claveLiquidacion);
         if (!r.IsSuccess || r.Value is null) { _errorLiquidacion = string.Join(" ", LineasDeCreditoClient.Explicar(r)); return; }
         _retiro = r.Value;
         _vista = null;

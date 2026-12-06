@@ -89,6 +89,8 @@ public class LosComandosDeCarteraLlevanClave
         "Presentation/IngenIA365ERP.API/Endpoints/Lending/AccrualProcessesEndpoints.cs",
         // 2026-11-25 (feature 026): los cargos masivos.
         "Presentation/IngenIA365ERP.API/Endpoints/Lending/BulkChargesEndpoints.cs",
+        // 2026-12-04 (feature 035): las notas de ajuste de cartera, sus motivos y su plano.
+        "Presentation/IngenIA365ERP.API/Endpoints/Lending/AdjustmentNotesEndpoints.cs",
     ];
 
     /// <summary>
@@ -301,6 +303,19 @@ public class LosComandosDeCarteraLlevanClave
         // rutas viven en RiskEndpoints.cs, que ya está en Archivos).
         typeof(IngenIA365ERP.Application.Lending.Risk.RegisterImpairmentModelElectionCommand),
         typeof(IngenIA365ERP.Application.Lending.Risk.ImportArrearsHistoryCommand),
+        // 2026-12-04 (feature 035): las notas de ajuste de cartera (el orquestador vive fuera de Lending, pero sus rutas son de Cartera).
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.CreateAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.UpdateAdjustmentNoteHeaderCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.SaveAdjustmentNoteLinesCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.ReviewAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.SubmitAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.ApproveAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.RejectAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.WithdrawAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.VoidAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.DiscardAdjustmentNoteCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.SaveAdjustmentReasonCommand),
+        typeof(IngenIA365ERP.Application.AjustesDeCartera.ImportAdjustmentNoteLinesCommand),
     ];
 
     /// <summary>

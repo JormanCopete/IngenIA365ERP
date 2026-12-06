@@ -40,7 +40,8 @@ public static class ClasesDeMedioDeRecaudo
         {
             ClaseDeRecaudador.Payroll => medio == ClaseDeMedioDeRecaudo.OwnPayrollDeduction,
             ClaseDeRecaudador.Contributions or ClaseDeRecaudador.OwnLoanPayoff => medio == ClaseDeMedioDeRecaudo.InternalOffset,
-            ClaseDeRecaudador.Receipts => DeCaja.Contains(medio) || medio == ClaseDeMedioDeRecaudo.ExternalPaymasterDeduction,
+            // 2026-12-04 (feature 035): Recaudo trae también el medio de las notas de ajuste.
+            ClaseDeRecaudador.Receipts => DeCaja.Contains(medio) || medio is ClaseDeMedioDeRecaudo.ExternalPaymasterDeduction or ClaseDeMedioDeRecaudo.Adjustment,
             ClaseDeRecaudador.Test => true,
             // Feature 014 (T042; contrato-de-cuentas §3.3): Tesorería consigna las transferencias que recibe.
             ClaseDeRecaudador.Treasury => medio is ClaseDeMedioDeRecaudo.Transfer or ClaseDeMedioDeRecaudo.BankDeposit,

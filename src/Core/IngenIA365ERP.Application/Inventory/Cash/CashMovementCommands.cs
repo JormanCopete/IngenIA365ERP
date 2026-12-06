@@ -138,6 +138,16 @@ public sealed class ReglasDeMovimientoDeCaja(IApplicationDbContext db, SesionesD
         static Result<CashMovementDestination?> Falla(Error e) => Result.Failure<CashMovementDestination?>(e);
     }
 
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): en la caja unida a Recaudo (caja única) no se registran retiros ni
+    /// ingresos de base: su efectivo pasa a Recaudo y se entrega desde allá. Los movimientos del sistema (el traspaso y el retiro de cierre de la caja
+    /// única) sí pasan cuando <paramref name="delSistema"/>. La reclasificación entre medios no mueve efectivo y sigue. (nuevo)
+    /// </summary>
+    public async Task<Error?> CajaUnidaAsync(CashSession origen, CashMovementKind kind, bool delSistema, CancellationToken ct) =>
+        !delSistema && (EsRetiro(kind) || kind == CashMovementKind.BaseIncome) && await sesiones.MueveDesdeRecaudoAsync(origen, ct)
+            ? ErroresDeCaja.LinkedSessionMovesFromReceipts()
+            : null;
+
     /// <summary>La sesión abierta de la caja destino de un retiro a otra caja, o <c>Inventory.CashMovement.DestinationRegisterClosed</c>.</summary>
     public async Task<Result<CashSession>> DestinoAsync(CashMovementDetail detalle, bool seguir, CancellationToken ct)
     {
@@ -204,6 +214,8 @@ public sealed class BorradorDeMovimientoDeCaja(IApplicationDbContext db, Sesione
         var sesion = await sesiones.VisibleAsync(m.CashSessionPublicId, seguir: false, ct);
         if (sesion is null) return Falla(ErroresDeCaja.SessionNotFound());
         if (!sesion.EstaAbierta) return Falla(ErroresDelPos.CashSessionNotOpen());
+        // 2026-12-04 (fase 2 de las cajas): la caja unida a Recaudo mueve su efectivo desde Recaudo; ningún borrador de la pantalla es del sistema.
+        if (await reglas.CajaUnidaAsync(sesion, m.Kind, delSistema: false, ct) is { } unida) return Falla(unida);
         var punto = await db.PointsOfSale.AsNoTracking().FirstAsync(p => p.Id == sesion.PointOfSaleId, ct);
 
         // Los medios, la caja destino, el datáfono, el banco y el pago que se corrige.
@@ -345,6 +357,8 @@ public sealed class EfectoMovimientoDeCaja(
     {
         if (contexto.EsAnulacion)
         {
+            // 2026-12-04: el traspaso a Recaudo de la caja única ya entró a Recaudo; no se anula aquí.
+            if (contexto.Original!.Reason == TraspasosDeLaCajaUnida.Motivo) return Result.Failure(ErroresDeCaja.SweepNotVoidable());
             var delOriginal = await DetalleAsync(contexto.Original!, ct);
             var abierta = delOriginal is not null
                 && await db.CashSessions.AsNoTracking().AnyAsync(s => s.Id == delOriginal.CashSessionId && s.Status == CashSessionStatus.Open, ct);
@@ -358,6 +372,10 @@ public sealed class EfectoMovimientoDeCaja(
 
         var origen = await db.CashSessions.FirstOrDefaultAsync(s => s.Id == detalle.CashSessionId, ct);
         if (origen is null || !origen.EstaAbierta) return Result.Failure(ErroresDelPos.CashSessionNotOpen());
+        // 2026-12-04 (fase 2 de las cajas): también al confirmar, salvo los movimientos del sistema (sin usuario que los digite: el traspaso y el retiro de
+        // cierre de la caja única, que nacen confirmándose).
+        if (await reglas.CajaUnidaAsync(origen, detalle.Kind, TraspasosDeLaCajaUnida.EsDelSistema(documento.Reason), ct) is { } unida)
+            return Result.Failure(unida);
 
         CashSession? destino = null;
         if (detalle.Kind == CashMovementKind.WithdrawalToRegister)

@@ -110,6 +110,13 @@ public static class RolesDeRecaudo
     /// Cartera lo avisa (la única excepción al «cuadra solo» de FR-027). Con el deudor de tercero y la factura de cruce. (nuevo)
     /// </summary>
     public const string RecogidaEnElDesembolso = "RecogidaEnElDesembolso";
+
+    /// <summary>
+    /// 2026-12-04 (feature 035): el puente «ajustes de cartera por aplicar» de las notas de ajuste. Lo debitan el recibo sin caja de la nota (medio
+    /// <c>Adjustment</c>) y la creación de un saldo a favor o anticipo sin dinero, y lo acreditan su uso; el comprobante de la nota (módulo <c>AJU</c>) lo salda con
+    /// las cuentas que eligió la persona. Con el asociado de tercero y el número de la nota de cruce: queda en cero por nota y persona. (nuevo)
+    /// </summary>
+    public const string PuenteDeAjustes = "PuenteDeAjustes";
 }
 
 /// <summary>

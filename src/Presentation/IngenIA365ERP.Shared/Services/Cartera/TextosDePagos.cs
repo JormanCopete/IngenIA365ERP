@@ -53,7 +53,7 @@ public static class TextosDePagos
     [
         ("Cash", "Efectivo"), ("CreditCard", "Tarjeta de crédito"), ("DebitCard", "Tarjeta débito"), ("BankDeposit", "Consignación"),
         ("Transfer", "Transferencia"), ("Voucher", "Bono"), ("Check", "Cheque"), ("ExternalPaymasterDeduction", "Descuento de pagaduría externa"),
-        ("OwnPayrollDeduction", "Descuento de nómina propia"), ("InternalOffset", "Compensación interna"), ("Other", "Otro"),
+        ("OwnPayrollDeduction", "Descuento de nómina propia"), ("InternalOffset", "Compensación interna"), ("Adjustment", "Nota de ajuste"), ("Other", "Otro"),
         ("AssociateCredit", "Crédito de asociado (el contrato lo rechaza)"),
     ];
 

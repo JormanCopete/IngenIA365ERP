@@ -75,4 +75,10 @@ public static partial class ErroresDeRecaudo
 
     public static Error CajaUnicaSinRequisitos(IReadOnlyList<string> faltan) => new ErrorConDatos(CodigoCajaUnicaSinRequisitos,
         "La caja única todavía no se puede encender. " + string.Join(" ", faltan), new { missing = faltan });
+
+    /// <summary>2026-12-04 (fase 2 de las cajas): el punto de venta en Recaudo o el cierre del día único no se encienden sin sus requisitos. (nuevo)</summary>
+    public const string CodigoPuntoDeVentaEnRecaudoSinRequisitos = "Receipts.Setup.PointOfSaleInReceiptsNotReady";
+
+    public static Error PuntoDeVentaEnRecaudoSinRequisitos(IReadOnlyList<string> faltan) => new ErrorConDatos(CodigoPuntoDeVentaEnRecaudoSinRequisitos,
+        "Todavía no se puede encender. " + string.Join(" ", faltan), new { missing = faltan });
 }

@@ -310,6 +310,17 @@ public static class AuditEventTypes
     public const string LendingContributionBulkDiscarded = "Lending.ContributionBulk.Discarded";
     public const string LendingContributionBulkUndone = "Lending.ContributionBulk.Undone";
 
+    // 2026-12-04 (pedido del dueño; feature 035): las notas de ajuste de cartera y sus motivos.
+    public const string LendingAdjustmentCreated = "Lending.Adjustment.Created";
+    public const string LendingAdjustmentLinesSaved = "Lending.Adjustment.LinesSaved";
+    public const string LendingAdjustmentReviewed = "Lending.Adjustment.Reviewed";
+    public const string LendingAdjustmentSubmitted = "Lending.Adjustment.Submitted";
+    public const string LendingAdjustmentReturned = "Lending.Adjustment.Returned";
+    public const string LendingAdjustmentApplied = "Lending.Adjustment.Applied";
+    public const string LendingAdjustmentVoided = "Lending.Adjustment.Voided";
+    public const string LendingAdjustmentDiscarded = "Lending.Adjustment.Discarded";
+    public const string LendingAdjustmentReasonSaved = "Lending.AdjustmentReason.Saved";
+
     // US13 (T0784, T0785): la emisión de un documento al deudor (también lectura de sus datos: cuenta como lectura sensible, nota 10 de PG) y su
     // anulación manual. La reimpresión y la verificación son Lending.Document.Reprinted y .Verified, de la lista cerrada.
     public const string LendingDocumentIssued = "Lending.Document.Issued";

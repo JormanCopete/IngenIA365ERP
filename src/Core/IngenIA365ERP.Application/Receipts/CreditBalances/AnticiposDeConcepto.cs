@@ -45,7 +45,8 @@ public static class AnticiposDeConcepto
     {
         var saldos = await db.PayerCreditBalances.AsNoTracking()
             .Where(s => s.PersonId == persona && s.Status == PayerCreditBalanceState.Open && s.MiscConceptId != null && s.Balance > 0m
-                        && (s.Origin == PayerCreditBalanceOrigin.ConceptAdvance || s.Origin == PayerCreditBalanceOrigin.MigratedAdvance))
+                        && (s.Origin == PayerCreditBalanceOrigin.ConceptAdvance || s.Origin == PayerCreditBalanceOrigin.MigratedAdvance
+                            || s.Origin == PayerCreditBalanceOrigin.AdjustmentAdvance))
             .GroupBy(s => s.MiscConceptId!.Value).Select(g => new { Concepto = g.Key, Saldo = g.Sum(s => s.Balance) }).ToListAsync(ct);
         if (saldos.Count == 0) return [];
         var ids = saldos.Select(s => s.Concepto).ToList();
