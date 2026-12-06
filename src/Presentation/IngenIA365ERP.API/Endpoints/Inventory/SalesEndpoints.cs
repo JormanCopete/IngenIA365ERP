@@ -401,13 +401,20 @@ public class SalesEndpoints : ICarterModule
     /// </summary>
     private static void MapConfirmarAnularDescartar(RouteGroupBuilder group, string nombre)
     {
-        group.MapPost("/{id:guid}/confirm", async (Guid id, ConfirmarVentaRequest? body, HttpContext http, ISender sender, CancellationToken ct) =>
-                await sender.Send(new ConfirmInventoryDocumentCommand(id, DocumentClassGroup.Sales)
+        group.MapPost("/{id:guid}/confirm", async (Guid id, ConfirmarVentaRequest? body, HttpContext http, ISender sender,
+                IngenIA365ERP.Application.Receipts.Sessions.CajaUnica cajaUnica, CancellationToken ct) =>
+            {
+                var clave = http.ClaveDeOperacion();
+                // 2026-12-05 (opción B): la nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte.
+                var cubierta = await cajaUnica.CubrirReintegrosAsync(id, clave, ct);
+                if (cubierta.IsFailure) return Result.Failure<ConfirmationResultDto>(cubierta.Error);
+                return await sender.Send(new ConfirmInventoryDocumentCommand(id, DocumentClassGroup.Sales)
                 {
                     RowVersion = body?.RowVersion,
                     ExpectedAmountDue = body?.ExpectedAmountDue,
-                    OperationKey = http.ClaveDeOperacion(),
-                }, ct))
+                    OperationKey = clave,
+                }, ct);
+            })
             .WithName($"{nombre}_Confirm")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()

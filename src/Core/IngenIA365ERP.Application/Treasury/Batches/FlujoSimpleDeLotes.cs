@@ -44,7 +44,8 @@ public sealed class PermisosDelFlujoSimple(ICurrentUserPermissions permisos, Par
         (PaymentBatchState.Approved, PaymentBatchForm.File) => $"Generar el archivo del lote {lote.Number}, cargarlo en el banco y marcarlo enviado.",
         (PaymentBatchState.Approved, PaymentBatchForm.BankPortal) => "Hacer el pago en el portal del banco y, con la constancia, «Confirmar pagado».",
         (PaymentBatchState.Approved, _) => "Emitir los cheques y entregarlos.",
-        (PaymentBatchState.Sent, _) => "Cuando el banco confirme, «Confirmar pagado» con la constancia.",
+        (PaymentBatchState.Sent or PaymentBatchState.PartiallyConfirmed, PaymentBatchForm.Checks) => "Entregar cada cheque y registrar su constancia en Cheques girados.",
+        (PaymentBatchState.Sent or PaymentBatchState.PartiallyConfirmed, _) => "Cuando el banco confirme, «Confirmar pagado» con la constancia.",
         _ => "Siga el pago en la bandeja.",
     };
 }
@@ -180,14 +181,17 @@ public sealed class ConfirmBatchPaidCommandHandler(IApplicationDbContext db, ISe
         var conRecaudo = ordenes.Any(o => o.Origin == PaymentOrderOrigin.Receipts);
         var marcadoAhora = false;
 
+        // Un lote de cheques no se confirma aquí, en ningún estado: cada cheque se confirma al entregarlo, con su constancia de entrega (FR-113).
+        if (lote.Form == PaymentBatchForm.Checks)
+            return Result.Failure<LoteAvanzadoDto>(new Error("Treasury.ConfirmPaid.Checks",
+                $"El lote {lote.Number} es de cheques: cada cheque se confirma al entregarlo, en Cheques girados."));
+
         // 1. Por el portal y aprobado: marcarlo enviado (los nombres, si no vienen, son de quien confirma).
         if (lote.Status == PaymentBatchState.Approved)
         {
             if (lote.Form != PaymentBatchForm.BankPortal)
                 return Result.Failure<LoteAvanzadoDto>(new Error("Treasury.ConfirmPaid.NotSent",
-                    lote.Form == PaymentBatchForm.File
-                        ? $"El lote {lote.Number} todavía no se ha enviado: genere el archivo, cárguelo en el banco y márquelo enviado."
-                        : $"El lote {lote.Number} es de cheques: se confirma al entregar cada cheque."));
+                    $"El lote {lote.Number} todavía no se ha enviado: genere el archivo, cárguelo en el banco y márquelo enviado."));
             if (!await permisos.TieneAsync(PermisosDelFlujoSimple.MarcarEnviado, ct))
                 return Result.Failure<LoteAvanzadoDto>(new Error("Treasury.ConfirmPaid.PermissionMissing",
                     $"Le falta el permiso de marcar lotes enviados ({PermisosDelFlujoSimple.MarcarEnviado})."));
@@ -208,7 +212,8 @@ public sealed class ConfirmBatchPaidCommandHandler(IApplicationDbContext db, ISe
             lote = enviado.Value;
             marcadoAhora = true;
         }
-        if (lote.Status != PaymentBatchState.Sent)
+        // Enviado, o confirmado en parte (unas órdenes ya tienen resultado): se confirman las que siguen enviadas.
+        if (lote.Status is not (PaymentBatchState.Sent or PaymentBatchState.PartiallyConfirmed))
             return Result.Failure<LoteAvanzadoDto>(new Error("Treasury.ConfirmPaid.NotSent",
                 $"El lote {lote.Number} está {NombresDeTesoreria.EtapaDeLote(lote.Status).ToLowerInvariant()}: sólo se confirma un lote aprobado por el portal o enviado."));
 

@@ -68,6 +68,7 @@ public static class DocumentoDeMovimientoDeEfectivo
             CashMovementKindR.SupplyFromVault => ("Efectivo sacado de la caja fuerte", CajaFuerte, propia.Rotulo, custodio ?? propia.Cajero, propia.Cajero),
             CashMovementKindR.FromPointOfSaleDelivery => ("Recepción de efectivo del punto de venta", "Punto de venta", propia.Rotulo, string.Empty, propia.Cajero),
             CashMovementKindR.FromPointOfSale => ("Efectivo del punto de venta", "Punto de venta", propia.Rotulo, string.Empty, propia.Cajero),
+            CashMovementKindR.ToPointOfSale => ("Efectivo pasado al punto de venta", propia.Rotulo, "Punto de venta", propia.Cajero, string.Empty),
             CashMovementKindR.Opening => ("Base de apertura", "Base", propia.Rotulo, propia.Cajero, propia.Cajero),
             CashMovementKindR.Custody => ("Efectivo recibido en custodia", "Custodia", propia.Rotulo, string.Empty, propia.Cajero),
             CashMovementKindR.CustodyRelease => ("Efectivo entregado de custodia", propia.Rotulo, "Custodia", propia.Cajero, string.Empty),

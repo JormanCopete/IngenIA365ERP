@@ -44,7 +44,8 @@
                     <section class="info-card">
                         <h4>Consignación al banco</h4>
                         <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Registrando la consignación…">
-                            <p class="texto-apoyo">Efectivo esperado en la caja: <b>@opciones.ExpectedCash.ToString("N0")</b>. Lo consignado sale del arqueo de esta caja y
+                            <p class="texto-apoyo">@if (opciones.ExpectedCash is { } esperado)
+                                { <text>Efectivo esperado en la caja: <b>@esperado.ToString("N0")</b>. </text> }Lo consignado sale del arqueo de esta caja y
                                 Tesorería lo confirma contra el extracto o con la constancia del banco.</p>
                             @if (opciones.Accounts.Count == 0)
                             {
@@ -65,10 +66,13 @@
                                     <label class="campo">Valor a consignar *
                                         <SfNumericTextBox TValue="decimal" @bind-Value="_valorDeConsignacion" Format="N0" Min="0" />
                                     </label>
-                                    <div class="campo">
-                                        <SfButton CssClass="e-outline" Disabled="@(opciones.ExpectedCash <= 0m)"
-                                                  OnClick="@(() => _valorDeConsignacion = Math.Max(0m, opciones.ExpectedCash))">Todo el efectivo</SfButton>
-                                    </div>
+                                    @if (opciones.ExpectedCash is { } todo)
+                                    {
+                                        <div class="campo">
+                                            <SfButton CssClass="e-outline" Disabled="@(todo <= 0m)"
+                                                      OnClick="@(() => _valorDeConsignacion = Math.Max(0m, todo))">Todo el efectivo</SfButton>
+                                        </div>
+                                    }
                                     <div class="campo">Quién lleva el dinero @(opciones.CashierPersonPublicId is null ? "*" : $"(si no es {opciones.CashierPersonName})")
                                         <PersonSearchPicker Selected="_lleva" SelectedChanged="@(p => _lleva = p)" Compacto="true" />
                                     </div>

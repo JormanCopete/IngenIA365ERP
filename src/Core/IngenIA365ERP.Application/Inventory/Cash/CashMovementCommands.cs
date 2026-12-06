@@ -358,7 +358,8 @@ public sealed class EfectoMovimientoDeCaja(
         if (contexto.EsAnulacion)
         {
             // 2026-12-04: el traspaso a Recaudo de la caja única ya entró a Recaudo; no se anula aquí.
-            if (contexto.Original!.Reason == TraspasosDeLaCajaUnida.Motivo) return Result.Failure(ErroresDeCaja.SweepNotVoidable());
+            if (contexto.Original!.Reason is TraspasosDeLaCajaUnida.Motivo or TraspasosDeLaCajaUnida.MotivoInverso)
+                return Result.Failure(ErroresDeCaja.SweepNotVoidable());
             var delOriginal = await DetalleAsync(contexto.Original!, ct);
             var abierta = delOriginal is not null
                 && await db.CashSessions.AsNoTracking().AnyAsync(s => s.Id == delOriginal.CashSessionId && s.Status == CashSessionStatus.Open, ct);

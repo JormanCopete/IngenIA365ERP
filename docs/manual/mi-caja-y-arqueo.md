@@ -186,7 +186,9 @@ fuerte, y lo consignado se ve en su cierre.
     a la caja principal o llevar a la caja fuerte. Por eso «Todo el efectivo» y el tope ya lo cuentan.
   - Deja la **remesa en tránsito** en Tesorería, con el egreso como origen.
   - Contabiliza el efectivo en tránsito de la oficina contra Caja. Es el comprobante del egreso (tipo `EG`), sin tercero y con la remesa de cruce.
-  - No causa GMF y no cuenta para el tope diario de egresos de la caja.
+  - No causa GMF y no cuenta para el tope diario de egresos de la caja: lo consignado no agota lo que la caja puede entregar en egresos ese día.
+  - Con cierre ciego para el efectivo (`Caja.CierreCiego`), el cajero no ve el efectivo esperado ni el botón «Todo el efectivo», y si pide más de lo
+    que hay el rechazo no dice cuánto queda.
 - **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
   «Consignación al banco».
 - **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.
@@ -442,3 +444,33 @@ la caja única (con el traspaso, la entrega ya cuenta lo del punto de venta).
   `ExecuteDayCloseCommand`/`ReopenDayCloseCommand` con `DesdeRecaudo`. El cierre del punto de venta guarda
   `INV_DayCloses.ReceiptsDayClosePublicId` (migración aditiva `CierreDelDiaUnico`). Errores `Receipts.Day.OfficeNotReady`,
   `.OfficeOutOfScope`, `.NotYet`, `Inventory.DayClose.ClosesWithReceipts` y `.ReopensWithReceipts`.
+
+## Nota crédito con devolución en efectivo (2026-12-05)
+
+El efectivo que devuelve una nota sale de la caja abierta de **quien hace la nota**, aunque la venta se haya cobrado en otra caja. Si esa caja no
+tiene el efectivo (lo esperado confirmado de la sesión), la nota avisa en el borrador y **no confirma** (`Inventory.CreditNote.RefundExceedsCash`,
+con lo que falta). Antes de confirmar:
+
+1. el cajero que tiene el dinero (por ejemplo, el que vendió) registra **«Traslado a otra caja»** hacia esta caja en Punto de venta → Movimientos
+   de caja, o
+2. se registra un **«Ingreso de base»** desde la caja fuerte, o
+3. se devuelve por otro medio (transferencia), con el permiso `Inventory.Sales.RefundOtherMeans`.
+
+Sólo aplica al efectivo: la tarjeta se reintegra por el datáfono y el cheque se gira, no sale del cajón. Con el cierre ciego (`Caja.CierreCiego` que oculta el efectivo), el aviso y el rechazo no dicen cuánto tiene la caja ni cuánto falta: así no le revelan al cajero lo que debería contar. La factura no cambia: la nota es
+otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
+
+**Caja unida que concentra en Recaudo.** Si la caja del punto de venta está unida a una de Recaudo y la oficina concentra el efectivo
+(`Caja.PuntoDeVentaEnRecaudo` = `Concentrar`), su efectivo ya pasó a Recaudo y el borrador cuenta también el de la sesión de Recaudo abierta.
+Al confirmar, antes de la nota, el sistema trae de Recaudo lo que falta (**traspaso inverso**): un movimiento de Recaudo «Pasado al punto de
+venta (devolución)» —débito a la cuenta puente del punto de venta, crédito a la caja— y un ingreso de base del sistema en la caja del punto de
+venta («Efectivo de Recaudo para una devolución (caja única)»), que no se anula a mano. Así la caja del punto de venta nunca queda en negativo, ni
+al confirmar ni al cerrar. Si Recaudo tampoco tiene el efectivo, o su sesión no está abierta, la nota no confirma y lo dice: se ingresa efectivo a
+la caja de Recaudo o se devuelve por otro medio.
+
+- **Dos a la vez.** El control se repite al confirmar con la caja bloqueada, así dos notas simultáneas sobre la misma caja no pasan las dos. El
+  traspaso inverso revisa Recaudo con su sesión bloqueada y descuenta lo ya traído que todavía no salió de ella: no trae dos veces el mismo
+  dinero ni deja Recaudo en negativo.
+- **Nota que espera aprobación.** Al aprobarla, el sistema trae antes lo que falte, igual que al confirmar. Mientras espera, el traspaso a Recaudo
+  deja en la caja del punto de venta el efectivo que esa nota va a devolver.
+- **Sin acceso a la caja de Recaudo.** Si quien confirma no tiene acceso a la caja de Recaudo de esa oficina, el sistema no puede traer el
+  efectivo y la nota lo dice: que la confirme alguien con acceso, o que se devuelva por otro medio.

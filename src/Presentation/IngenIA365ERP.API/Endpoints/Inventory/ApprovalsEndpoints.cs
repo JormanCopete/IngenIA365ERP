@@ -70,12 +70,22 @@ public class ApprovalsEndpoints : ICarterModule
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission("Inventory.Approvals.View");
 
-        group.MapPost("/approvals/{id:guid}/decide", async (Guid id, DecidirRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
-                await sender.Send(new DecideApprovalCommand(id, body.Decision, body.Reason, body.Method ?? ApprovalMethod.OwnSession,
+        group.MapPost("/approvals/{id:guid}/decide", async (Guid id, DecidirRequest body, HttpContext http, ISender sender,
+                IngenIA365ERP.Application.Receipts.Sessions.CajaUnica cajaUnica, CancellationToken ct) =>
+            {
+                var clave = http.ClaveDeOperacion();
+                // 2026-12-05: aprobar una nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte (como al confirmarla).
+                if (body.Decision == ApprovalDecisionKind.Approve)
+                {
+                    var cubierta = await cajaUnica.CubrirReintegrosDeLaAprobacionAsync(id, clave, ct);
+                    if (cubierta.IsFailure) return IngenIA365ERP.Application.Common.Models.Result.Failure<DecisionResultDto>(cubierta.Error);
+                }
+                return await sender.Send(new DecideApprovalCommand(id, body.Decision, body.Reason, body.Method ?? ApprovalMethod.OwnSession,
                     body.Presence, body.ExpectedContentSha256 ?? string.Empty)
                 {
-                    OperationKey = http.ClaveDeOperacion(),
-                }, ct))
+                    OperationKey = clave,
+                }, ct);
+            })
             .WithName("Inventory_Approvals_Decide")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()
