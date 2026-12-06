@@ -47,7 +47,7 @@ final** (I6). Un commit por entrega.
 - [x] T050 Dos tipos de registro (decisión del dueño del 2026-12-03): `tipo` = `Facturacion` (factura por Comercial) o `Recaudo` (recibo de
   Recaudo al concepto vario, sin factura), cada uno con el medio de pago del cliente para conciliar; `TiposAdmitidos` y medio de recaudo por
   cliente, equivalencias por tipo (servicio o concepto), estado `Aplicado` y webhook `transaccion.aplicada`; migración aditiva
-  `IntegracionesDeEntradaRecaudo`. API de servicio `service-payments`, `service-payment-notices` (un registro por renglón, `{referencia}-{n}`),
+  `IntegracionesDeEntradaRecaudo` (en I6 se fundió con `IntegracionesDeEntrada` al regenerar sobre develop). API de servicio `service-payments`, `service-payment-notices` (un registro por renglón, `{referencia}-{n}`),
   `service-payments/{id}` y `service-catalog`; cliente `Canal` creado solo; concepto publicado `VehicleService` para el destino. La conciliación
   de la pasarela arma los mismos registros (`RegistrosDelPagoDelCanal`) y no hace recibo. `IntegracionesDeEntradaI5Tests` (20)
 - [x] T051 Satélite (`erp/servicios.go`, `pagos/servicios.go`: catálogo `GET /api/v1/vehicle-services`, intento sólo de servicios validado contra
@@ -56,7 +56,7 @@ final** (I6). Un commit por entrega.
 
 ## I6 — Cierre
 
-- [ ] T060 Manual del integrador `docs/manual/integraciones-de-entrada.md` (token, pago, consulta, verificación de firma)
-- [ ] T061 `CLAUDE.md` (párrafo de la 033) y totales
+- [x] T060 Manual del integrador `docs/manual/integraciones-de-entrada.md` (token, pago, consulta, verificación de firma) — con la puesta en marcha de la cooperativa
+- [x] T061 `CLAUDE.md` (párrafo de la 033) y totales — migraciones regeneradas sobre develop `b29c88d0` como `IntegracionesDeEntradaAdmin` e `IntegracionesDeEntrada` (una por base)
 - [ ] T062 E2e: pago → factura → cargo → aviso según política; reenvío; revisión y reproceso; webhook firmado
 - [ ] T063 PR a develop
