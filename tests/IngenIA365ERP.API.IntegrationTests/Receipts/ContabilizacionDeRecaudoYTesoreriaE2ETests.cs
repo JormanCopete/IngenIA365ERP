@@ -34,6 +34,8 @@ public sealed class ContabilizacionDeRecaudoYTesoreriaE2ETests(CentralIdentityAp
         using var http = fx.CreateClient();
         // La cooperativa del escenario de la caja (CajaE2E usa «recaudo_{nombre}»), con las matrices antes de activar Cartera, Recaudo y Tesorería.
         var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "recaudo_contab", hoy.Year);
+        // Este escenario prueba la diferencia aprobada por otra persona: eso es el arqueo estricto (de fábrica, apagado desde el 2026-11-24).
+        await RecaudoYTesoreriaE2E.ArqueoEstrictoAsync(fx, coop.TenantPublicId);
         await MatricesDeRecaudoYTesoreriaE2E.CargarAsync(http, coop.TokenAdmin, hoy.AddDays(-10));
         var b5 = await CajaE2E.BilleteAsync(http, coop.TokenAdmin, 5_000m);
         var c = await CajaE2E.PreparadaAsync(fx, http, "contab");

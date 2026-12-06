@@ -112,6 +112,10 @@ public static class CarteraE2E
                 catalogCode = "PUC-SOLIDARIO", movementLevel = 5, niifGroup = 2, firstFiscalYear = ejercicio, mainBranchPublicId = principal, fourEyes = false,
             });
             inicio.IsSuccessStatusCode.Should().BeTrue($"iniciar la contabilidad: «{await inicio.Content.ReadAsStringAsync()}»");
+            // Las pruebas de Cartera adelantan el reloj uno o dos meses; en noviembre y diciembre eso cruza de año, y sin el
+            // ejercicio siguiente abierto Contabilidad responde Accounting.Period.NotFound. Se abre de una vez.
+            var siguiente = await EnviarAsync(http, admin, HttpMethod.Post, "/api/accounting/periods/years", new { year = ejercicio + 1 });
+            siguiente.IsSuccessStatusCode.Should().BeTrue($"abrir el ejercicio {ejercicio + 1}: «{await siguiente.Content.ReadAsStringAsync()}»");
         }
 
         return new CooperativaAislada

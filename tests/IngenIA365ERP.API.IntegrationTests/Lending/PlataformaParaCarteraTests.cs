@@ -126,6 +126,13 @@ public sealed class PlataformaParaCarteraTests(CentralIdentityApiFixture fx)
         using var http = fx.CreateClient();
         var admin = coop.TokenAdmin;
         var hoy = InventarioE2E.HoyEnColombia;
+        // Desde el 2026-11-24 la evidencia de la autorización general depende del parámetro (de fábrica, no se exige); este escenario prueba que se exija.
+        var exige = await fx.Despachador.EnviarComoProcesoAsync(coop.TenantPublicId, IngenIA365ERP.Application.Common.Execution.Actor.OrigenDeTarea("e2e.cartera"),
+            new IngenIA365ERP.Application.Common.Parameters.AddParameterVersion.AddParameterVersionCommand(
+                IngenIA365ERP.Domain.Lending.Parameters.ParametrosDeCartera.Modulo, IngenIA365ERP.Domain.Lending.Parameters.ParametrosDeCartera.AutorizacionesExigenEvidencia,
+                IngenIA365ERP.Domain.Enums.Parameters.ParameterScopeKind.None, null, null, "true", CarteraE2E.Hoy(fx).AddDays(-30),
+                "Las e2e prueban la autorización con evidencia exigida", null) { OperationKey = Guid.NewGuid() });
+        exige.IsSuccess.Should().BeTrue($"Autorizaciones.ExigenEvidencia: {(exige.IsFailure ? exige.Error.Message : "")}");
 
         // (1) Canal SIMULADO de listas, sin credencial; verificar responde Ok (1). La misma clave repetida no crea otra vigencia.
         var claveCanal = Guid.NewGuid();
