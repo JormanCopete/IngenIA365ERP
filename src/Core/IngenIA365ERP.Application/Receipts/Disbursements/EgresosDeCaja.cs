@@ -70,6 +70,10 @@ public static class ErroresDeEgreso
         string.Create(CultureInfo.InvariantCulture, $"La caja tiene {disponible:N0} en efectivo esperado y el egreso es de {valor:N0}: abastézcala desde la bóveda antes de entregar."),
         new { available = disponible, amount = valor });
 
+    /// <summary>2026-12-05: el mismo rechazo para el cajero que cuenta a ciegas (Caja.CierreCiego): no dice cuánto hay.</summary>
+    public static Error EfectivoInsuficienteSinCifra() => new(CodigoEfectivoInsuficiente,
+        "La caja no tiene ese efectivo: revise lo que cuenta antes de entregar.");
+
     public static Error TopeDiario(decimal tope, decimal entregado) => new ErrorConDatos(CodigoTopeDiario,
         string.Create(CultureInfo.InvariantCulture, $"La caja ya entregó {entregado:N0} hoy y su tope diario de egresos es {tope:N0}."),
         new { cap = tope, deliveredToday = entregado });
@@ -119,9 +123,13 @@ public static class EgresosDeCaja
 
     public static string Firmantes(IReadOnlyList<Guid> firmantes) => JsonSerializer.Serialize(firmantes, Json);
 
-    /// <summary>El efectivo que la caja ya entregó hoy (egresos vivos de cualquier sesión de la caja).</summary>
+    /// <summary>
+    /// El efectivo que la caja ya entregó hoy (egresos vivos de cualquier sesión de la caja). 2026-12-05: sin las consignaciones al banco
+    /// (<see cref="CashDisbursementKind.BankDeposit"/>), que no cuentan para el tope diario.
+    /// </summary>
     public static async Task<decimal> EntregadoHoyAsync(IApplicationDbContext db, int caja, DateOnly hoy, CancellationToken ct) =>
-        await db.CashDisbursements.AsNoTracking().Where(e => e.CashBoxId == caja && e.OperationDate == hoy && e.Status == CashDisbursementStatus.Delivered)
+        await db.CashDisbursements.AsNoTracking().Where(e => e.CashBoxId == caja && e.OperationDate == hoy && e.Status == CashDisbursementStatus.Delivered
+                                                             && e.Kind != CashDisbursementKind.BankDeposit)
             .SumAsync(e => (decimal?)e.Amount, ct) ?? 0m;
 
     public static async Task<CashDisbursementDto> DtoAsync(IApplicationDbContext db, CashDisbursement e, CancellationToken ct)

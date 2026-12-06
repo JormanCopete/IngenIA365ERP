@@ -108,14 +108,15 @@ public class SessionsEndpoints : ICarterModule
                 await s.Send(new ReturnCashDeliveryCommand(deliveryId, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_Sessions_ReturnDelivery").ConClaveDeOperacion().RequirePermission(Mover);
         // 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): antes de entregar a la caja principal o llevar a la caja fuerte, el
-        // efectivo de la caja del punto de venta unida (caja única) pasa a la sesión; así el tope ya lo cuenta.
+        // efectivo de la caja del punto de venta unida (caja única) pasa a la sesión; así el tope ya lo cuenta. 2026-12-05: primero se comprueba el
+        // movimiento sin escribir; si se va a rechazar, el efectivo no se mueve, y si falla después del traspaso, vuelve al punto de venta.
         g.MapPost("/{id:guid}/movements", async (Guid id, MovimientoRequest body, HttpContext http, ISender s, CajaUnica cajaUnica, CancellationToken ct) =>
             {
-                var clave = http.ClaveDeOperacion();
-                var traspaso = await cajaUnica.TraspasarAsync(id, body.Kind, clave, ct);
-                if (traspaso.IsFailure) return Result.Failure<CashMovementDto>(traspaso.Error);
-                return await s.Send(new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty,
-                    body.CounterpartSessionPublicId, body.SecondCustodianUserPublicId, body.BagSeal, body.Total) { OperationKey = clave }, ct);
+                var movimiento = new RegisterCashMovementCommand(id, body.Kind, body.Denominations ?? [], body.Reason ?? string.Empty,
+                    body.CounterpartSessionPublicId, body.SecondCustodianUserPublicId, body.BagSeal, body.Total) { OperationKey = http.ClaveDeOperacion() };
+                if (!CajaUnica.SaleConTraspaso(body.Kind)) return await s.Send(movimiento, ct);
+                return await cajaUnica.ConTraspasoAsync(id, movimiento.OperationKey,
+                    porEntrar => s.Send(new CheckCashMovementQuery(movimiento, porEntrar), ct), () => s.Send(movimiento, ct), ct);
             })
             .WithName("Receipts_Sessions_Movement").ConClaveDeOperacion().RequirePermission(Mover);
         g.MapPost("/{id:guid}/reclassifications", async (Guid id, ReclasificacionRequest body, HttpContext http, ISender s, CancellationToken ct) =>

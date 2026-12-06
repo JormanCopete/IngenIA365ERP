@@ -186,7 +186,9 @@ fuerte, y lo consignado se ve en su cierre.
     a la caja principal o llevar a la caja fuerte. Por eso «Todo el efectivo» y el tope ya lo cuentan.
   - Deja la **remesa en tránsito** en Tesorería, con el egreso como origen.
   - Contabiliza el efectivo en tránsito de la oficina contra Caja. Es el comprobante del egreso (tipo `EG`), sin tercero y con la remesa de cruce.
-  - No causa GMF y no cuenta para el tope diario de egresos de la caja.
+  - No causa GMF y no cuenta para el tope diario de egresos de la caja: lo consignado no agota lo que la caja puede entregar en egresos ese día.
+  - Con cierre ciego para el efectivo (`Caja.CierreCiego`), el cajero no ve el efectivo esperado ni el botón «Todo el efectivo», y si pide más de lo
+    que hay el rechazo no dice cuánto queda.
 - **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
   «Consignación al banco».
 - **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.
@@ -402,7 +404,11 @@ Además de lo de `Ver`:
 - **La caja principal cierra de última**: no cierra mientras quede abierta una caja suelta del punto de venta de su oficina, y dice cuáles.
 - **En la caja única**, cuando el cajero entrega a la caja principal o lleva a la caja fuerte desde Recaudo, todo el efectivo de la caja del
   punto de venta pasa antes a su sesión de Recaudo (el «traspaso»). Así lo que puede entregar ya cuenta lo vendido en el punto de venta. Ver
-  [caja-unica.md](caja-unica.md#desde-el-2026-12-04).
+  [caja-unica.md](caja-unica.md#desde-el-2026-12-04). Lo mismo al consignar al banco desde la caja.
+  - Antes de traspasar, el sistema comprueba la entrega (o la consignación) con ese efectivo, sin mover nada: si se va a rechazar —no alcanza, falta
+    el custodio, la cuenta no sirve—, el efectivo se queda en el punto de venta.
+  - Si la entrega falla después del traspaso, el efectivo vuelve a la caja del punto de venta (un ingreso del sistema allá y una salida en Recaudo).
+  - La cifra que se muestra antes de consignar es la que se traspasa: lo esperado del medio efectivo principal de la caja del punto de venta.
 - **La caja del punto de venta unida** ya no registra retiros ni ingresos de base por su cuenta: su efectivo se mueve desde Recaudo, y su
   «Mi caja» lo dice.
 
@@ -434,8 +440,11 @@ la caja única (con el traspaso, la entrega ya cuenta lo del punto de venta).
 
 - Paso 1: `GetCashBoxesOverviewQuery` (`GET /api/receipts/sessions/overview?day=`), que pide al punto de venta `ListPosSessionsForReceiptsQuery`.
 - Paso 2: `EntregasDelPuntoDeVenta.SueltasAbiertasAsync` y el error `Inventory.CashSession.ClosingGoesToMainCashBox`.
-- Paso 3: `CajaUnica.TraspasarAsync` → `SweepLinkedCashSessionCommand` (un retiro del sistema en el punto de venta) y
-  `RegisterPointOfSaleSweepCommand` (la entrada `FromPointOfSale` enlazada por el documento, una sola vez). El error
+- Paso 3: `CajaUnica.ConTraspasoAsync` → la comprobación sin escribir (`CheckCashMovementQuery` o `CheckCashBankDepositQuery`, con lo que
+  entraría), `SweepLinkedCashSessionCommand` (un retiro del sistema en el punto de venta) y `RegisterPointOfSaleSweepCommand` (la entrada
+  `FromPointOfSale` enlazada por el documento, una sola vez), y la salida. Si la salida falla después del traspaso, `CoverLinkedCashSessionCommand`
+  devuelve el efectivo. La cifra: `GetLinkedCashToSweepQuery`, con el criterio del traspaso. Las claves de cada paso salen de la de la petición y de
+  cuántos traspasos tiene la sesión: repetir tras un fallo vuelve a mover; una petición ya hecha no traspasa. El error
   `Inventory.CashMovement.LinkedSession` impide mover a mano el efectivo de la caja unida.
 - Paso 4: `CierreDelDiaDeLaOficina` (`Application/Receipts/Sessions`), coordinador sin transacción propia, con una clave derivada por cada cierre.
   Lista: `GET /api/receipts/collection-points/{id}/days/{date}/office-close`. Del punto de venta: `ListPosDaysForReceiptsQuery` y
@@ -454,7 +463,7 @@ con lo que falta). Antes de confirmar:
 2. se registra un **«Ingreso de base»** desde la caja fuerte, o
 3. se devuelve por otro medio (transferencia), con el permiso `Inventory.Sales.RefundOtherMeans`.
 
-Sólo aplica a los medios que se cuentan físicamente (el efectivo); la tarjeta se reintegra por el datáfono. La factura no cambia: la nota es
+Sólo aplica al efectivo: la tarjeta se reintegra por el datáfono y el cheque se gira, no sale del cajón. Con el cierre ciego (`Caja.CierreCiego` que oculta el efectivo), el aviso y el rechazo no dicen cuánto tiene la caja ni cuánto falta: así no le revelan al cajero lo que debería contar. La factura no cambia: la nota es
 otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
 
 **Caja unida que concentra en Recaudo.** Si la caja del punto de venta está unida a una de Recaudo y la oficina concentra el efectivo
@@ -462,5 +471,15 @@ otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
 Al confirmar, antes de la nota, el sistema trae de Recaudo lo que falta (**traspaso inverso**): un movimiento de Recaudo «Pasado al punto de
 venta (devolución)» —débito a la cuenta puente del punto de venta, crédito a la caja— y un ingreso de base del sistema en la caja del punto de
 venta («Efectivo de Recaudo para una devolución (caja única)»), que no se anula a mano. Así la caja del punto de venta nunca queda en negativo, ni
-al confirmar ni al cerrar. Si Recaudo tampoco tiene el efectivo, o su sesión no está abierta, la nota no confirma y lo dice: se ingresa efectivo a
-la caja de Recaudo o se devuelve por otro medio.
+al confirmar ni al cerrar. Si Recaudo tampoco tiene el efectivo, o su sesión no está abierta, no se trae nada y la nota no confirma y lo dice: se
+ingresa efectivo a la caja de Recaudo o se devuelve por otro medio. Si la nota no se confirma después de traer el efectivo (por ejemplo, cambió el
+total), lo traído vuelve a Recaudo con un traspaso por ese valor (`CajaUnica.ConReintegrosCubiertosAsync`, desde el 2026-12-05).
+
+- **Dos a la vez.** El control se repite al confirmar con la caja bloqueada, así dos notas simultáneas sobre la misma caja no pasan las dos. El
+  traspaso inverso revisa Recaudo con su sesión bloqueada y descuenta lo ya traído que todavía no salió de ella: no trae dos veces el mismo
+  dinero ni deja Recaudo en negativo.
+- **Nota que espera aprobación.** Al aprobarla, el sistema trae antes lo que falte, igual que al confirmar, y si la aprobación no pasa lo traído
+  vuelve a Recaudo. Mientras espera, el traspaso a Recaudo deja en la caja del punto de venta el efectivo que esa nota va a devolver, y la cifra
+  por traspasar tampoco lo cuenta.
+- **Sin acceso a la caja de Recaudo.** Si quien confirma no tiene acceso a la caja de Recaudo de esa oficina, el sistema no puede traer el
+  efectivo y la nota lo dice: que la confirme alguien con acceso, o que se devuelva por otro medio.

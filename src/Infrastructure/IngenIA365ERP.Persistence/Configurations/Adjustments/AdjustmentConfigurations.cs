@@ -26,6 +26,8 @@ public class AdjustmentNoteConfiguration : IEntityTypeConfiguration<AdjustmentNo
         builder.Property(e => e.ValueDate).IsRequired();
         builder.Property(e => e.Description).HasMaxLength(500).IsRequired();
         builder.Property(e => e.ContentSha256).HasMaxLength(EntidadDeCartera.Huella);
+        // 2026-12-05 (revisión de la 035): quienes armaron, cambiaron o revisaron el borrador; las notas anteriores quedan con la lista vacía.
+        builder.Property(e => e.ParticipantUserIdsJson).HasMaxLength(1000).IsRequired().HasDefaultValue("[]");
         builder.Property(e => e.TotalAmount).Monto().IsRequired();
         builder.Property(e => e.RejectionReason).HasMaxLength(500);
         builder.Property(e => e.ApprovedByName).HasMaxLength(200);

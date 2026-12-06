@@ -70,12 +70,19 @@ public class ApprovalsEndpoints : ICarterModule
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission("Inventory.Approvals.View");
 
-        group.MapPost("/approvals/{id:guid}/decide", async (Guid id, DecidirRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
-                await sender.Send(new DecideApprovalCommand(id, body.Decision, body.Reason, body.Method ?? ApprovalMethod.OwnSession,
-                    body.Presence, body.ExpectedContentSha256 ?? string.Empty)
-                {
-                    OperationKey = http.ClaveDeOperacion(),
-                }, ct))
+        group.MapPost("/approvals/{id:guid}/decide", async (Guid id, DecidirRequest body, HttpContext http, ISender sender,
+                IngenIA365ERP.Application.Receipts.Sessions.CajaUnica cajaUnica, CancellationToken ct) =>
+            {
+                var clave = http.ClaveDeOperacion();
+                // 2026-12-05: aprobar una nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte (como al confirmarla);
+                // si la decisión no pasa, lo traído vuelve a Recaudo.
+                return await cajaUnica.ConReintegrosDeLaAprobacionAsync(id, body.Decision == ApprovalDecisionKind.Approve, clave,
+                    () => sender.Send(new DecideApprovalCommand(id, body.Decision, body.Reason, body.Method ?? ApprovalMethod.OwnSession,
+                        body.Presence, body.ExpectedContentSha256 ?? string.Empty)
+                    {
+                        OperationKey = clave,
+                    }, ct), ct);
+            })
             .WithName("Inventory_Approvals_Decide")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()
