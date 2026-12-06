@@ -23,6 +23,8 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     Kind = table.Column<short>(type: "smallint", nullable: false),
                     NoticePolicy = table.Column<short>(type: "smallint", nullable: false),
                     PaymentMeansId = table.Column<int>(type: "int", nullable: true),
+                    AllowedKinds = table.Column<int>(type: "int", nullable: false, defaultValue: 1),
+                    CollectionPaymentMeansId = table.Column<int>(type: "int", nullable: true),
                     WebhookUrl = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
                     WebhookSecretProtected = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     WebhookEvents = table.Column<int>(type: "int", nullable: false),
@@ -49,8 +51,10 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     Id = table.Column<int>(type: "int", nullable: false)
                         .Annotation("SqlServer:Identity", "1, 1"),
                     InboundClientId = table.Column<int>(type: "int", nullable: false),
+                    Kind = table.Column<short>(type: "smallint", nullable: false, defaultValue: (short)1),
                     ExternalCode = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: false),
-                    TransportServiceId = table.Column<int>(type: "int", nullable: false),
+                    TransportServiceId = table.Column<int>(type: "int", nullable: true),
+                    MiscConceptId = table.Column<int>(type: "int", nullable: true),
                     PublicId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     IsDeleted = table.Column<bool>(type: "bit", nullable: false, defaultValue: false),
                     DeletedAt = table.Column<DateTime>(type: "datetime2", nullable: true),
@@ -69,6 +73,13 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         column: x => x.InboundClientId,
                         principalSchema: "dbo",
                         principalTable: "COR_InboundClients",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_COR_InboundServiceMappings_RCD_MiscConcepts_MiscConceptId",
+                        column: x => x.MiscConceptId,
+                        principalSchema: "dbo",
+                        principalTable: "RCD_MiscConcepts",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
@@ -104,6 +115,8 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     SalesDocumentPublicId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     SalesDocumentNumber = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
                     ServiceChargePublicId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ReceiptPublicId = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    ReceiptNumber = table.Column<string>(type: "nvarchar(40)", maxLength: 40, nullable: true),
                     NoticeStatus = table.Column<short>(type: "smallint", nullable: false),
                     NoticeReason = table.Column<string>(type: "nvarchar(300)", maxLength: 300, nullable: true),
                     PublicId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
@@ -221,16 +234,22 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "IX_COR_InboundServiceMappings_MiscConceptId",
+                schema: "dbo",
+                table: "COR_InboundServiceMappings",
+                column: "MiscConceptId");
+
+            migrationBuilder.CreateIndex(
                 name: "IX_COR_InboundServiceMappings_TransportServiceId",
                 schema: "dbo",
                 table: "COR_InboundServiceMappings",
                 column: "TransportServiceId");
 
             migrationBuilder.CreateIndex(
-                name: "UK_COR_InboundServiceMappings_Client_Code",
+                name: "UK_COR_InboundServiceMappings_Client_Kind_Code",
                 schema: "dbo",
                 table: "COR_InboundServiceMappings",
-                columns: new[] { "InboundClientId", "ExternalCode" },
+                columns: new[] { "InboundClientId", "Kind", "ExternalCode" },
                 unique: true,
                 filter: "[IsDeleted] = 0");
 
