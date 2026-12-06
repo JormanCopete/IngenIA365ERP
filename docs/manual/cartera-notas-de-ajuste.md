@@ -68,6 +68,9 @@ nota, su reverso dice «Anulación de la nota de ajuste AJ-…». Lo mismo en el
    `AJUSTE` de los recibos, los saldos ajustados y la línea de puente del comprobante, con las mismas dimensiones. Por eso queda **en cero por
    nota y por persona**. Si falta, la revisión lo dice.
 
+   La completitud de la matriz lo muestra como **«Opcional: se exige al usarlo»** y **no lo cuenta**. Así una cooperativa que no usa notas activa
+   Recaudo al 100 % sin esa cuenta. Quien sí las usa la necesita antes de aplicar la primera.
+
 ### Recaudo
 
 - En **Recaudo → Configuración → Tipos de documento**, cree un tipo de la clase **«Nota de ajuste de cartera»**.
@@ -101,7 +104,7 @@ tiene:
 
 | Parámetro | De fábrica | Qué decide |
 |---|---|---|
-| `Ajustes.UnaPersonaHaceTodo` | No | Con «Sí», quien preparó la nota puede aprobarla. Con «No», la aprueba otra persona |
+| `Ajustes.UnaPersonaHaceTodo` | No | Con «Sí», quien preparó, cambió, revisó o envió la nota puede aprobarla. Con «No», la aprueba otra persona |
 | `Ajustes.AumentarSaldos` | (vacío) | Qué puede **subir** una nota: `Aportes`, `Ahorros` (consignar sin dinero), `SaldoAFavor`, `Anticipos` (crearlos). También `Capital`, `Interes`, `Mora`, `Seguro` y `Otros`, reservados para la entrega B. Vacío: ninguno. Se separan con coma; puede ir por línea de crédito |
 | `Ajustes.CrucesEntrePersonas` | No | Reservado. Esta versión **no** pasa valor entre asociados aunque diga «Sí» |
 | `Ajustes.SoporteDesdeMonto` | 0 | Total de la nota desde el cual se exige soporte. 0: siempre |
@@ -136,8 +139,9 @@ tiene:
    rechazarían lo dice aquí: un crédito sin saldo, una cuenta cerrada, una factura ya pagada. La revisión sella una **huella** del contenido.
 4. **Enviar a aprobar.** Exige la huella de la última revisión. Si algo cambió después, hay que revisar otra vez. La nota queda **por aprobar** y
    aparece en la bandeja de aprobaciones (fuente «Nota de ajuste de cartera»).
-5. **Aprobar.** Lo decide quien tiene `Approve`, con un monto máximo suficiente, desde la nota o desde la bandeja. Quien preparó no aprueba, salvo
-   `Ajustes.UnaPersonaHaceTodo`. **Aprobar aplica**, en la misma transacción:
+5. **Aprobar.** Lo decide quien tiene `Approve`, con un monto máximo suficiente, desde la nota o desde la bandeja. No la aprueba nadie que la
+   haya **preparado, cambiado (encabezado o líneas, por la grilla o el plano), revisado o enviado**, salvo `Ajustes.UnaPersonaHaceTodo`. La nota
+   anota a cada uno y los conserva aunque la devuelvan a borrador. **Aprobar aplica**, en la misma transacción:
    - vuelve a revisar todo y exige la misma huella;
    - emite los recibos, mueve los saldos y contabiliza el comprobante.
 
