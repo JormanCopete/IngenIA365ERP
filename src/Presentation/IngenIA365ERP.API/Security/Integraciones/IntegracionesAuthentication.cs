@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Threading.RateLimiting;
 using IngenIA365ERP.Application.Integration.Inbound;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
@@ -130,12 +129,11 @@ public sealed class LlavesDeIntegracion
 /// <summary>
 /// Registra el esquema <see cref="PeticionDeIntegracion.Esquema"/>: JwtBearer ES256 con la llave del ERP. Lo elige el selector por ruta del
 /// canal (<c>CanalServicioAuthentication</c>): sólo <c>/api/integraciones/v1</c> lo acepta. Cada petición confirma que el cliente siga
-/// activo, con la misma versión de seguridad, desde una dirección permitida y con el módulo encendido (FR-005), con 30 s de caché.
+/// activo, con la misma versión de seguridad, desde una dirección permitida y con el módulo encendido (FR-005), sin caché: pausar el cliente o apagar el módulo corta en la siguiente petición en
+/// cualquier réplica (una caché por réplica lo retrasaba; lo destapó la e2e de la 033).
 /// </summary>
 public static class IntegracionesAuthentication
 {
-    private static readonly TimeSpan CacheDeVigencia = TimeSpan.FromSeconds(30);
-
     public static IServiceCollection AddIntegraciones(this IServiceCollection services, IConfiguration configuration)
     {
         services.Configure<IntegracionesOpciones>(configuration.GetSection(IntegracionesOpciones.Seccion));
@@ -195,14 +193,8 @@ public static class IntegracionesAuthentication
         }
 
         var ip = PeticionDeIntegracion.Ip(ctx.HttpContext);
-        var cache = ctx.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
-        var clave = $"integracion:vigente:{cliente:N}:{version}:{ip}";
-        if (!cache.TryGetValue(clave, out bool vigente))
-        {
-            var auth = ctx.HttpContext.RequestServices.GetRequiredService<AutenticacionDeClientes>();
-            vigente = await auth.SigueVigenteAsync(cliente, version, ip, ctx.HttpContext.RequestAborted);
-            cache.Set(clave, vigente, CacheDeVigencia);
-        }
+        var auth = ctx.HttpContext.RequestServices.GetRequiredService<AutenticacionDeClientes>();
+        var vigente = await auth.SigueVigenteAsync(cliente, version, ip, ctx.HttpContext.RequestAborted);
         if (!vigente) ctx.Fail("Integracion.Token.Revocado: el cliente fue pausado, cambió su seguridad o la dirección no está permitida.");
     }
 }

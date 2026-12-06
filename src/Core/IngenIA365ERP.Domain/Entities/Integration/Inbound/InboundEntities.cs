@@ -28,6 +28,12 @@ public class InboundClient : AuditableEntity
     /// <summary>El medio de pago de los registros de recaudo (I5); nulo, el mismo de la facturación.</summary>
     public int? CollectionPaymentMeansId { get; set; }
 
+    /// <summary>
+    /// La persona (<c>SEC_Users.Id</c>) a cuyo nombre se crean y confirman las facturas que llegan por este cliente: Comercial exige quién
+    /// registra y el proceso no tiene usuario (no se crean usuarios técnicos). Sin ella, lo de facturación queda en revisión. (decisión del dueño, I6)
+    /// </summary>
+    public int? ResponsibleUserId { get; set; }
+
     /// <summary>La URL https donde el integrador recibe los eventos. Nula: sin webhook.</summary>
     public string? WebhookUrl { get; set; }
 

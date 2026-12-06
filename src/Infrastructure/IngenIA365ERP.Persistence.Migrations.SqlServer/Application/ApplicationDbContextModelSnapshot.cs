@@ -18684,6 +18684,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<int?>("ResponsibleUserId")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -18717,6 +18720,8 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.HasIndex("PublicId")
                         .IsUnique()
                         .HasDatabaseName("UK_COR_InboundClients_PublicId");
+
+                    b.HasIndex("ResponsibleUserId");
 
                     b.ToTable("COR_InboundClients", "dbo");
                 });
@@ -79374,6 +79379,14 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         .IsRequired();
 
                     b.Navigation("ElectronicDocument");
+                });
+
+            modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundClient", b =>
+                {
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Security.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping", b =>

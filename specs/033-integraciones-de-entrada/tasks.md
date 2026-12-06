@@ -58,5 +58,8 @@ final** (I6). Un commit por entrega.
 
 - [x] T060 Manual del integrador `docs/manual/integraciones-de-entrada.md` (token, pago, consulta, verificación de firma) — con la puesta en marcha de la cooperativa
 - [x] T061 `CLAUDE.md` (párrafo de la 033) y totales — migraciones regeneradas sobre develop `b29c88d0` como `IntegracionesDeEntradaAdmin` e `IntegracionesDeEntrada` (una por base)
-- [ ] T062 E2e: pago → factura → cargo → aviso según política; reenvío; revisión y reproceso; webhook firmado
-- [ ] T063 PR a develop
+- [x] T062 E2e: pago → factura → cargo → aviso según política; reenvío; revisión y reproceso; webhook firmado
+  (`Transport/IntegracionesDeEntradaTests`, verde en PostgreSQL y SQL Server el 2026-12-05). Destapó tres defectos, ya corregidos: Comercial
+  exige una persona y el proceso no la tiene (→ responsable del cliente, decisión del dueño; columna `ResponsibleUserId` en la migración de la
+  cooperativa), el token pausado seguía 30 s por la caché de vigencia (→ sin caché) y la prueba usaba un medio con arqueo.
+- [x] T063 PR a develop

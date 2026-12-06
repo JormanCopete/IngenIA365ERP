@@ -25,7 +25,7 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
         EnviarAsync<SecretoNuevoDto>(http, auth, HttpMethod.Post, $"{Base}/clients", new
         {
             name = c.Nombre, noticePolicy = c.PoliticaDeAviso, paymentMeansPublicId = c.MedioDePago, scopes = c.Permisos,
-            allowedIps = c.IpsPermitidas, rateLimitPerMinute = c.LimitePorMinuto,
+            allowedIps = c.IpsPermitidas, rateLimitPerMinute = c.LimitePorMinuto, responsibleUserPublicId = c.Responsable,
         }, null, ct);
 
     public Task<ResultadoDeInventario<object>> CambiarAsync(Guid id, ClienteDeIntegracionEntrada c, CancellationToken ct = default) =>
@@ -33,8 +33,15 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
         {
             name = c.Nombre, noticePolicy = c.PoliticaDeAviso, paymentMeansPublicId = c.MedioDePago, scopes = c.Permisos,
             allowedIps = c.IpsPermitidas, rateLimitPerMinute = c.LimitePorMinuto, webhookUrl = c.UrlDelWebhook, webhookEvents = c.EventosDelWebhook,
-            allowedKinds = c.TiposAdmitidos, collectionPaymentMeansPublicId = c.MedioDeRecaudo,
+            allowedKinds = c.TiposAdmitidos, collectionPaymentMeansPublicId = c.MedioDeRecaudo, responsibleUserPublicId = c.Responsable,
         }, null, ct);
+
+    /// <summary>
+    /// Las personas de la cooperativa, para elegir la responsable del cliente (<c>GET /api/admin/users</c>, con <c>Security.Users.View</c>; sin
+    /// él la lista llega vacía y la pantalla lo dice).
+    /// </summary>
+    public Task<ResultadoDeInventario<PaginaDeInventarioDto<PersonaDeLaCooperativaDto>>> UsuariosAsync(CancellationToken ct = default) =>
+        EnviarAsync<PaginaDeInventarioDto<PersonaDeLaCooperativaDto>>(http, auth, HttpMethod.Get, "/api/admin/users?page=1&pageSize=200", null, null, ct);
 
     /// <param name="estado">1 activo, 2 pausado (<c>InboundClientStatus</c>).</param>
     public Task<ResultadoDeInventario<object>> CambiarEstadoAsync(Guid id, int estado, string motivo, CancellationToken ct = default) =>
@@ -110,7 +117,9 @@ public sealed record ClienteDeIntegracionDto(
     bool HasWebhookSecret,
     int WebhookEvents,
     IReadOnlyList<SecretoDeClienteDto> Secrets,
-    IReadOnlyList<EquivalenciaDeServicioDto> ServiceMappings);
+    IReadOnlyList<EquivalenciaDeServicioDto> ServiceMappings,
+    Guid? ResponsibleUserPublicId = null,
+    string? ResponsibleUserName = null);
 
 public sealed record SecretoNuevoDto(Guid ClientPublicId, string ClientId, Guid SecretPublicId, string Secret);
 
@@ -129,11 +138,14 @@ public sealed class ClienteDeIntegracionEntrada
     public int TiposAdmitidos { get; set; } = MascarasDeIntegracion.TipoFacturacion;
     public Guid? MedioDeRecaudo { get; set; }
 
+    /// <summary>La persona a cuyo nombre se crean y confirman las facturas; sin ella lo de facturación queda en revisión.</summary>
+    public Guid? Responsable { get; set; }
+
     public static ClienteDeIntegracionEntrada Desde(ClienteDeIntegracionDto c) => new()
     {
         Nombre = c.Name, PoliticaDeAviso = c.NoticePolicy, MedioDePago = c.PaymentMeansPublicId, Permisos = c.Scopes, IpsPermitidas = c.AllowedIps,
         LimitePorMinuto = c.RateLimitPerMinute, UrlDelWebhook = c.WebhookUrl, EventosDelWebhook = c.WebhookEvents,
-        TiposAdmitidos = c.AllowedKinds, MedioDeRecaudo = c.CollectionPaymentMeansPublicId,
+        TiposAdmitidos = c.AllowedKinds, MedioDeRecaudo = c.CollectionPaymentMeansPublicId, Responsable = c.ResponsibleUserPublicId,
     };
 }
 

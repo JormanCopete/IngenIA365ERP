@@ -20,6 +20,7 @@ public class InboundClientConfiguration : IEntityTypeConfiguration<InboundClient
         builder.Property(e => e.WebhookUrl).HasMaxLength(400);
         builder.Property(e => e.WebhookEvents).HasConversion<int>();
         builder.Property(e => e.AllowedKinds).HasConversion<int>().HasDefaultValue(InboundKinds.Invoicing);
+        builder.HasOne<IngenIA365ERP.Domain.Entities.Security.User>().WithMany().HasForeignKey(e => e.ResponsibleUserId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(e => e.ClientId).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName("UK_COR_InboundClients_ClientId");
     }
 }

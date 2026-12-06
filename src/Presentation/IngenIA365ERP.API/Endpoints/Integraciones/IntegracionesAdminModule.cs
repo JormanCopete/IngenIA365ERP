@@ -34,14 +34,15 @@ public sealed class IntegracionesAdminModule : ICarterModule
         g.MapPost("/clients", async (CrearClienteRequest b, ISender s, CancellationToken ct) =>
             {
                 var r = await s.Send(new CreateInboundClientCommand(b.Name ?? "", b.NoticePolicy, b.PaymentMeansPublicId, b.Scopes ?? InboundScopes.All,
-                    b.AllowedIps, b.RateLimitPerMinute ?? 120), ct);
+                    b.AllowedIps, b.RateLimitPerMinute ?? 120, b.ResponsibleUserPublicId), ct);
                 return r.IsSuccess ? Results.Created($"{Prefijo}/clients/{r.Value.ClientPublicId}", r.Value) : (object)r;
             })
             .WithName("IntegracionesAdmin_Clients_Create").RequirePermission(PermisosDeIntegracionEntrada.ManageClients);
 
         g.MapPut("/clients/{id:guid}", async (Guid id, ActualizarClienteRequest b, ISender s, CancellationToken ct) =>
                 await s.Send(new UpdateInboundClientCommand(id, b.Name ?? "", b.NoticePolicy, b.PaymentMeansPublicId, b.Scopes, b.AllowedIps,
-                    b.RateLimitPerMinute, b.WebhookUrl, b.WebhookEvents, b.AllowedKinds, b.CollectionPaymentMeansPublicId), ct))
+                    b.RateLimitPerMinute, b.WebhookUrl, b.WebhookEvents, b.AllowedKinds, b.CollectionPaymentMeansPublicId,
+                    b.ResponsibleUserPublicId), ct))
             .WithName("IntegracionesAdmin_Clients_Update").RequirePermission(PermisosDeIntegracionEntrada.ManageClients);
 
         g.MapPost("/clients/{id:guid}/status", async (Guid id, EstadoRequest b, ISender s, CancellationToken ct) =>
@@ -97,11 +98,11 @@ public sealed class IntegracionesAdminModule : ICarterModule
     public sealed record MotivoRequest(string? Reason);
 
     public sealed record CrearClienteRequest(string? Name, InboundNoticePolicy NoticePolicy, Guid? PaymentMeansPublicId, InboundScopes? Scopes,
-        string? AllowedIps, int? RateLimitPerMinute);
+        string? AllowedIps, int? RateLimitPerMinute, Guid? ResponsibleUserPublicId = null);
 
     public sealed record ActualizarClienteRequest(string? Name, InboundNoticePolicy NoticePolicy, Guid? PaymentMeansPublicId, InboundScopes Scopes,
         string? AllowedIps, int RateLimitPerMinute, string? WebhookUrl, InboundWebhookEvents WebhookEvents, InboundKinds? AllowedKinds = null,
-        Guid? CollectionPaymentMeansPublicId = null);
+        Guid? CollectionPaymentMeansPublicId = null, Guid? ResponsibleUserPublicId = null);
 
     public sealed record EstadoRequest(InboundClientStatus Status, string? Reason);
 

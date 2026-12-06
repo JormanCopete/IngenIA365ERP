@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using IngenIA365ERP.Application.Common.Alerts;
+using IngenIA365ERP.Application.Common.Execution;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Mensajeria;
 using IngenIA365ERP.Application.Common.Models;
@@ -57,6 +58,7 @@ public static class MotivosDeRevision
 {
     public const string TransporteApagado = "Integracion.TransporteApagado";
     public const string ClienteSinMedio = "Integracion.ClienteSinMedio";
+    public const string ClienteSinResponsable = "Integracion.ClienteSinResponsable";
     public const string ServicioSinEquivalencia = "Integracion.ServicioSinEquivalencia";
     public const string VehiculoNoResuelto = "Integracion.VehiculoNoResuelto";
     public const string FaltaPlacaDelExterno = "Integracion.FaltaPlacaDelExterno";
@@ -145,6 +147,26 @@ public sealed class ProcessInboundTransactionCommandHandler(
 
     // ------------------------------------------------------------------------------------------------ el intento --
 
+    private sealed record Responsable(int Id, Guid PublicId, Guid? CentralUserId, string Nombre, string? Email);
+
+    private async Task<Responsable?> ResponsableAsync(InboundClient cliente, CancellationToken ct) =>
+        cliente.ResponsibleUserId is not int id ? null
+            : await db.Users.AsNoTracking().Where(u => u.Id == id && u.IsActive)
+                .Select(u => new Responsable(u.Id, u.PublicId, u.CentralUserId, u.Email ?? u.Username, u.Email)).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Mientras se factura, el actor es la persona responsable del cliente (en segundo plano, por <see cref="ContextoAmbiental"/>): Comercial
+    /// registra y confirma a su nombre, y la auditoría dice «Proceso de integración en nombre de …». Sin contexto ambiental, nada cambia.
+    /// </summary>
+    private static IDisposable? EnNombreDe(Responsable r)
+    {
+        if (ContextoAmbiental.Cooperativa is not { } cooperativa || ContextoAmbiental.Origen is not { } origen) return null;
+        var nombre = $"{Actor.NombreDelProceso} en nombre de {r.Nombre}";
+        var actor = new Actor(ActorKind.Person, r.Id, r.PublicId, r.CentralUserId, nombre.Length > 150 ? nombre[..150] : nombre, r.Email,
+            ExecutionChannel.Process, origen, null, "Pago recibido por integración");
+        return ContextoAmbiental.Fijar(cooperativa, actor, origen);
+    }
+
     private async Task<Desenlace> FacturarAsync(InboundTransaction t, CancellationToken ct)
     {
         PagoDeServicioDto? pago;
@@ -166,6 +188,13 @@ public sealed class ProcessInboundTransactionCommandHandler(
             ? await db.PaymentMeans.AsNoTracking().Where(m => m.Id == medioId && m.IsActive).Select(m => (Guid?)m.PublicId).FirstOrDefaultAsync(ct)
             : null;
         if (medio is null) return Desenlace.Revision(MotivosDeRevision.ClienteSinMedio, "El cliente no tiene un medio de pago activo configurado.");
+
+        // Comercial factura a nombre de una persona: la responsable del cliente. El proceso no tiene usuario y no se le crea uno.
+        var responsable = await ResponsableAsync(cliente, ct);
+        if (responsable is null)
+            return Desenlace.Revision(MotivosDeRevision.ClienteSinResponsable,
+                "El cliente no tiene una persona responsable activa: las facturas se crean y confirman a su nombre.");
+        using var enSuNombre = EnNombreDe(responsable);
 
         // El servicio: el código del integrador por su equivalencia en la cooperativa.
         var codigo = (correccion?.Servicio ?? pago.Servicio ?? string.Empty).Trim().ToUpperInvariant();

@@ -23,7 +23,7 @@ namespace IngenIA365ERP.API.IntegrationTests.Transport;
 public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
 {
     private const decimal PrecioRadio = 50_000m;
-    private const string Origen = "tarea:integraciones.entrada";
+    private static readonly string Origen = IngenIA365ERP.Application.Common.Execution.Actor.OrigenDeTarea("integraciones.entrada");
     private const string UrlDelWebhook = "https://integrador.example.com/avisos";
 
     [Fact]
@@ -52,10 +52,14 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         await VehiculoSuscritoAsync(http, t, dueno, servicio, "INT201", "0201", "201", mes);
         await VehiculoSuscritoAsync(http, t, dueno, servicio, "INT202", "0202", "202", mes);
 
-        // 3. El cliente de integración: la política «según la petición», el medio de pago para conciliar, la equivalencia y el webhook.
+        // 3. El cliente de integración: la política «según la petición», el medio de pago para conciliar (sin arqueo: D-02), la equivalencia y el webhook.
+        var medio = await MedioDeIntegracionAsync(http, t, mes);
+        // La persona a cuyo nombre se crean y confirman las facturas: el proceso no tiene usuario.
+        var responsable = (await InventarioE2E.GetAsync(http, t, "/api/admin/users?page=1&pageSize=200")).GetProperty("items").EnumerateArray()
+            .First(u => u.GetProperty("isActive").GetBoolean()).GetProperty("publicId").GetGuid();
         var alta = await InventarioE2E.ExitoAsync(http, t, HttpMethod.Post, "/api/integraciones/admin/clients", new
         {
-            name = "Sistema externo e2e", noticePolicy = "PerRequest", paymentMeansPublicId = v.Medio("TRANSFBCO"),
+            name = "Sistema externo e2e", noticePolicy = "PerRequest", paymentMeansPublicId = medio, responsibleUserPublicId = responsable,
         });
         var cliente = alta.GetProperty("clientPublicId").GetGuid();
         var clientId = alta.GetProperty("clientId").GetString()!;
@@ -64,8 +68,8 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
             new { mappings = new[] { new { externalCode = "RADIO", servicePublicId = servicio } } });
         await InventarioE2E.ExitoAsync(http, t, HttpMethod.Put, $"/api/integraciones/admin/clients/{cliente}", new
         {
-            name = "Sistema externo e2e", noticePolicy = "PerRequest", paymentMeansPublicId = v.Medio("TRANSFBCO"), scopes = 3,
-            allowedIps = (string?)null, rateLimitPerMinute = 120, webhookUrl = UrlDelWebhook, webhookEvents = 15,
+            name = "Sistema externo e2e", noticePolicy = "PerRequest", paymentMeansPublicId = medio, scopes = 3,
+            allowedIps = (string?)null, rateLimitPerMinute = 120, webhookUrl = UrlDelWebhook, webhookEvents = 15, responsibleUserPublicId = responsable,
         });
         var secretoDelWebhook = (await InventarioE2E.ExitoAsync(http, t, HttpMethod.Post, $"/api/integraciones/admin/clients/{cliente}/webhook-secret"))
             .GetProperty("secret").GetString()!;
@@ -108,7 +112,7 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         (await ConsultarAsync(http, token, "E2E-INT-0002")).GetProperty("aviso").GetProperty("estado").GetString().Should().Be("SinAviso");
 
         // 8. Un vehículo que no existe: en revisión con el motivo, sin factura; se corrige el vehículo y se reprocesa.
-        (await PagarAsync(http, token, Pago("E2E-INT-0003", "NOEXISTE", notificar: false))).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await PagarAsync(http, token, Pago("E2E-INT-0003", "NOEXISTE-12345", notificar: false))).StatusCode.Should().Be(HttpStatusCode.Accepted);
         var idC = await PublicIdAsync(http, t, "E2E-INT-0003");
         await ProcesarAsync(conductor, coop.TenantPublicId, idC, "EnRevision");
         var enRevision = await ConsultarAsync(http, token, "E2E-INT-0003");
@@ -122,7 +126,7 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         var detalleC = await InventarioE2E.GetAsync(http, t, $"/api/integraciones/admin/transactions/{idC}");
         detalleC.GetProperty("eventos").EnumerateArray().Select(e => e.GetProperty("tipo").GetString())
             .Should().Contain(["Correccion", "Reproceso"]);
-        detalleC.GetProperty("cuerpo").GetString().Should().Contain("NOEXISTE", "el cuerpo recibido no cambia con la corrección");
+        detalleC.GetProperty("cuerpo").GetString().Should().Contain("NOEXISTE-12345", "el cuerpo recibido no cambia con la corrección");
 
         // 9. Los webhooks: facturada y avisada de la primera, firmados con el secreto del webhook; el integrador los verifica.
         var detalleA = await InventarioE2E.GetAsync(http, t, $"/api/integraciones/admin/transactions/{idA}");
@@ -211,6 +215,20 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
 
         return (await InventarioE2E.ExitoAsync(http, t, HttpMethod.Post, "/api/transport/services",
             new { productPublicId = radio, priority = 1, connectorPublicId = conector, isActive = true })).GetProperty("publicId").GetGuid();
+    }
+
+    /// <summary>El medio «Recaudo por integración» (D-02): transferencia sin arqueo, que es lo que admite un cliente de integración.</summary>
+    private static async Task<Guid> MedioDeIntegracionAsync(HttpClient http, string t, DateOnly desde)
+    {
+        var banco = (await InventarioE2E.GetAsync(http, t, "/api/core/banks?PageSize=500")).GetProperty("items").EnumerateArray()
+            .First(b => b.GetProperty("code").GetString() == "BCOENS").GetProperty("publicId").GetGuid();
+        var creado = await InventarioE2E.ExitoAsync(http, t, HttpMethod.Post, "/api/core/payment-means", new
+        {
+            code = "RECINTEG", name = "Recaudo por integración", displayOrder = 8, @class = "Transfer", countMethod = "None",
+            bankPublicId = banco, destinationAccountNumber = "001122334466", destinationAccountType = 1,
+            dianPaymentMeansCode = "47", validFrom = desde.ToString("yyyy-MM-dd"),
+        });
+        return creado.GetProperty("paymentMeansPublicId").GetGuid();
     }
 
     private static async Task VehiculoSuscritoAsync(HttpClient http, string t, Guid dueno, Guid servicio, string placa, string interno, string radio,

@@ -1327,6 +1327,10 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     el vehículo por la misma puerta del POS (`IReferenciaDeLineaDeVenta`), el servicio por la equivalencia del cliente, pagada con su medio y sin
     caja— y **Recaudo** —un recibo de Recaudo a un concepto vario por `AplicacionNoInteractiva`, con el medio de recaudo del cliente, sin factura ni
     aviso—. Cada cliente admite uno o los dos (`TiposAdmitidos`; el externo, de fábrica, sólo facturación).
+  - **La factura la firma una persona** (decisión del dueño del 2026-12-05): Comercial exige `SEC_Users.Id` y el proceso no tiene usuario, así que
+    cada cliente tiene su **responsable** (`COR_InboundClients.ResponsibleUserId`) y el intento de facturación corre con su actor
+    («Proceso de integración en nombre de …», por `ContextoAmbiental`); sin responsable, `EnRevision` con `Integracion.ClienteSinResponsable`. El
+    medio del cliente debe ser **sin arqueo** (`Integracion.MedioNoAdmitido`). El token se revalida en **cada** petición, sin caché: pausar corta ya.
   - **Nada se rechaza**: lo que no cuadra queda `EnRevision` con su motivo y una persona lo corrige (el cuerpo no cambia; la corrección es un evento) y
     lo reprocesa; las fallas transitorias reintentan hasta `Integracion.TopeDeIntentos` y luego `Detenido`, en Mensajes muertos con alerta.
   - **Lo interno manda en el aviso**: `Transporte.AvisoAlSistemaExterno` apagado, no se avisa; encendido, la política del cliente (`Nunca` de fábrica,

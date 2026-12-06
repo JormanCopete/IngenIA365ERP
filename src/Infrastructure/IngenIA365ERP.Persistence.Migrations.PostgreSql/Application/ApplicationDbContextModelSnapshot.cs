@@ -18552,6 +18552,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("ResponsibleUserId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -18585,6 +18588,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.HasIndex("PublicId")
                         .IsUnique()
                         .HasDatabaseName("UK_COR_InboundClients_PublicId");
+
+                    b.HasIndex("ResponsibleUserId");
 
                     b.ToTable("COR_InboundClients", "dbo");
                 });
@@ -78709,6 +78714,14 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .IsRequired();
 
                     b.Navigation("ElectronicDocument");
+                });
+
+            modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundClient", b =>
+                {
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Security.User", null)
+                        .WithMany()
+                        .HasForeignKey("ResponsibleUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping", b =>

@@ -19,7 +19,12 @@ Los ejemplos son genéricos.
    - **Equivalencias**: cada código del integrador (`RADIO`, `APP`…) se liga a un servicio de Transporte (facturación) o a
      un concepto vario de Recaudo (recaudo).
    - **Medio de pago** (facturación) y **medio de recaudo** (recaudo; si falta, el de facturación). Es el que se concilia
-     luego contra lo que el integrador deposita. Sin medio, lo que llega queda **en revisión**.
+     luego contra lo que el integrador deposita. Debe ser un medio **sin arqueo** (transferencia o recaudo, con su banco de
+     destino): uno que se cuenta en caja no se admite. Sin medio, lo que llega queda **en revisión**.
+   - **Persona responsable** (facturación): un usuario activo de la cooperativa. Las facturas se crean y confirman **a su
+     nombre** —Comercial siempre registra quién factura y el proceso no tiene usuario propio— y la auditoría dice «Proceso de
+     integración en nombre de …». Conviene que tenga permiso de ventas en la bodega de la política de facturación. Sin
+     responsable, lo de facturación queda **en revisión** (`Integracion.ClienteSinResponsable`).
    - **Política de aviso** al sistema externo: `Nunca` (de fábrica), `Siempre` o `Según la petición`. **Manda primero el
      parámetro de la cooperativa** `Transporte.AvisoAlSistemaExterno`: apagado, no se avisa nunca. Con `Según la petición`
      cuenta `notificarSistemaExterno` del pago (ausente = no). El recaudo nunca avisa.
@@ -59,7 +64,8 @@ grant_type=client_credentials&client_id=cli_ab12cd34&client_secret=…&scope=pag
 Responde `{ access_token, token_type: "Bearer", expires_in: 900, scope }`. El token dura **15 minutos**: pida uno nuevo
 cuando venza (o al recibir 401), no uno por petición. También se admite el secreto por `Authorization: Basic`.
 Credenciales malas: `401 invalid_client`, sin decir cuál falló; muchos fallos seguidos: `429`. El token sólo sirve en
-`/api/integraciones/v1`, y deja de servir en la siguiente petición si la cooperativa pausa el cliente o apaga el módulo.
+`/api/integraciones/v1`, y deja de servir en la siguiente petición (en cualquier servidor) si la cooperativa pausa el cliente o
+apaga el módulo.
 
 ### 2.2 Registrar un pago
 

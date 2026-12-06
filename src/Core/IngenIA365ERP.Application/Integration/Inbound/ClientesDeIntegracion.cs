@@ -41,7 +41,9 @@ public sealed record ClienteDeIntegracionDto(
     bool HasWebhookSecret,
     InboundWebhookEvents WebhookEvents,
     IReadOnlyList<SecretoDeClienteDto> Secrets,
-    IReadOnlyList<EquivalenciaDeServicioDto> ServiceMappings);
+    IReadOnlyList<EquivalenciaDeServicioDto> ServiceMappings,
+    Guid? ResponsibleUserPublicId = null,
+    string? ResponsibleUserName = null);
 
 /// <summary>Lo que se muestra una sola vez: el secreto en claro. No se guarda ni se audita.</summary>
 public sealed record SecretoNuevoDto(Guid ClientPublicId, string ClientId, Guid SecretPublicId, string Secret);
@@ -68,6 +70,8 @@ public static class ErroresDeIntegracionEntrada
         $"El concepto de «{codigo}» no existe, no está activo o no es de ingreso.");
     public static Error EquivalenciaSinDestino(string codigo) => new("Validation.Integracion.Equivalencia",
         $"La equivalencia de «{codigo}» lleva un servicio de Transporte (facturación) o un concepto de Recaudo (recaudo), según su tipo.");
+    public static Error ResponsableNoExiste() => new("Integracion.ResponsableNoExiste",
+        "La persona responsable no es un usuario activo de la cooperativa.");
     public static Error ServicioNoExiste(string codigo) => new("Integracion.ServicioNoExiste", $"El servicio de «{codigo}» no existe o no está activo.");
 }
 
@@ -108,12 +112,16 @@ public sealed class ConsultasDeClientesHandler(IApplicationDbContext db, IAdminD
         var conceptoIds = vivas.Where(m => m.MiscConceptId is not null).Select(m => m.MiscConceptId!.Value).Distinct().ToList();
         var conceptos = await db.MiscConcepts.AsNoTracking().Where(c => conceptoIds.Contains(c.Id))
             .Select(c => new { c.Id, c.PublicId, c.Code, c.Name }).ToDictionaryAsync(c => c.Id, ct);
+        var responsableIds = clientes.Where(c => c.ResponsibleUserId is not null).Select(c => c.ResponsibleUserId!.Value).Distinct().ToList();
+        var responsables = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => responsableIds.Contains(u.Id))
+            .Select(u => new { u.Id, u.PublicId, Nombre = u.Email ?? u.Username }).ToDictionaryAsync(u => u.Id, ct);
 
         return clientes.Select(c =>
         {
             var id = identidades.GetValueOrDefault(c.PublicId);
             var medio = c.PaymentMeansId is int m ? medios.GetValueOrDefault(m) : null;
             var medioDeRecaudo = c.CollectionPaymentMeansId is int mr ? medios.GetValueOrDefault(mr) : null;
+            var responsable = c.ResponsibleUserId is int ru ? responsables.GetValueOrDefault(ru) : null;
             return new ClienteDeIntegracionDto(c.PublicId, c.ClientId, c.Name, c.Kind,
                 id?.Status ?? InboundClientStatus.Paused, id?.Scopes ?? InboundScopes.None, id?.AllowedIps, id?.RateLimitPerMinute ?? 0,
                 c.NoticePolicy, medio?.PublicId, medio?.Name, c.AllowedKinds, medioDeRecaudo?.PublicId, medioDeRecaudo?.Name, c.WebhookUrl, c.WebhookSecretProtected is not null, c.WebhookEvents,
@@ -127,7 +135,8 @@ public sealed class ConsultasDeClientesHandler(IApplicationDbContext db, IAdminD
                         : servicios.GetValueOrDefault(x.TransportServiceId ?? 0) is { } s
                             ? new EquivalenciaDeServicioDto(x.ExternalCode, s.PublicId, s.Name)
                             : new EquivalenciaDeServicioDto(x.ExternalCode, Guid.Empty, "(servicio retirado)"))
-                    .ToList());
+                    .ToList(),
+                responsable?.PublicId, responsable?.Nombre);
         }).ToList();
     }
 }
@@ -141,7 +150,8 @@ public sealed record CreateInboundClientCommand(
     Guid? PaymentMeansPublicId,
     InboundScopes Scopes = InboundScopes.All,
     string? AllowedIps = null,
-    int RateLimitPerMinute = 120) : IRequest<Result<SecretoNuevoDto>>;
+    int RateLimitPerMinute = 120,
+    Guid? ResponsibleUserPublicId = null) : IRequest<Result<SecretoNuevoDto>>;
 
 public sealed class CreateInboundClientCommandValidator : AbstractValidator<CreateInboundClientCommand>
 {
@@ -165,6 +175,8 @@ public sealed class CreateInboundClientCommandHandler(IApplicationDbContext db, 
         if (malas.Count > 0) return Result.Failure<SecretoNuevoDto>(ErroresDeIntegracionEntrada.IpsInvalidas(malas));
         var medio = await ReglasDeClientes.MedioAsync(db, request.PaymentMeansPublicId, ct);
         if (medio.IsFailure) return Result.Failure<SecretoNuevoDto>(medio.Error);
+        var responsable = await ReglasDeClientes.ResponsableAsync(db, request.ResponsibleUserPublicId, ct);
+        if (responsable.IsFailure) return Result.Failure<SecretoNuevoDto>(responsable.Error);
 
         var ahora = reloj.UtcNow;
         var quien = usuario.UserName ?? "sistema";
@@ -175,7 +187,7 @@ public sealed class CreateInboundClientCommandHandler(IApplicationDbContext db, 
         db.InboundClients.Add(new InboundClient
         {
             PublicId = publicId, ClientId = clientId, Name = request.Name.Trim(), Kind = InboundClientKind.External,
-            NoticePolicy = request.NoticePolicy, PaymentMeansId = medio.Value, CreatedAt = ahora, CreatedBy = quien,
+            NoticePolicy = request.NoticePolicy, PaymentMeansId = medio.Value, ResponsibleUserId = responsable.Value, CreatedAt = ahora, CreatedBy = quien,
         });
         await db.SaveChangesAsync(ct);
 
@@ -213,7 +225,8 @@ public sealed record UpdateInboundClientCommand(
     string? WebhookUrl,
     InboundWebhookEvents WebhookEvents,
     InboundKinds? AllowedKinds = null,
-    Guid? CollectionPaymentMeansPublicId = null) : IRequest<Result>;
+    Guid? CollectionPaymentMeansPublicId = null,
+    Guid? ResponsibleUserPublicId = null) : IRequest<Result>;
 
 public sealed class UpdateInboundClientCommandValidator : AbstractValidator<UpdateInboundClientCommand>
 {
@@ -246,6 +259,8 @@ public sealed class UpdateInboundClientCommandHandler(IApplicationDbContext db, 
         if (medio.IsFailure) return Result.Failure(medio.Error);
         var medioDeRecaudo = await ReglasDeClientes.MedioAsync(db, request.CollectionPaymentMeansPublicId, ct);
         if (medioDeRecaudo.IsFailure) return Result.Failure(medioDeRecaudo.Error);
+        var responsable = await ReglasDeClientes.ResponsableAsync(db, request.ResponsibleUserPublicId, ct);
+        if (responsable.IsFailure) return Result.Failure(responsable.Error);
 
         var ahora = reloj.UtcNow;
         var quien = usuario.UserName ?? "sistema";
@@ -253,6 +268,7 @@ public sealed class UpdateInboundClientCommandHandler(IApplicationDbContext db, 
         cliente.NoticePolicy = request.NoticePolicy;
         cliente.PaymentMeansId = medio.Value;
         cliente.CollectionPaymentMeansId = medioDeRecaudo.Value;
+        cliente.ResponsibleUserId = responsable.Value;
         if (request.AllowedKinds is { } tipos) cliente.AllowedKinds = tipos & InboundKinds.All;
         cliente.WebhookUrl = string.IsNullOrWhiteSpace(request.WebhookUrl) ? null : request.WebhookUrl.Trim();
         cliente.WebhookEvents = request.WebhookEvents & InboundWebhookEvents.All;
@@ -489,5 +505,13 @@ internal static class ReglasDeClientes
         if (medio is null) return Result.Failure<int?>(ErroresDeIntegracionEntrada.MedioNoExiste());
         if (medio.CountMethod != CashCountMethod.None) return Result.Failure<int?>(ErroresDeIntegracionEntrada.MedioNoAdmitido(medio.Name));
         return Result.Success<int?>(medio.Id);
+    }
+
+    /// <summary>La persona responsable: un usuario activo de la cooperativa. Nula se admite: lo de facturación queda en revisión hasta tenerla.</summary>
+    public static async Task<Result<int?>> ResponsableAsync(IApplicationDbContext db, Guid? publicId, CancellationToken ct)
+    {
+        if (publicId is not Guid p) return Result.Success<int?>(null);
+        var id = await db.Users.AsNoTracking().Where(u => u.PublicId == p && u.IsActive).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        return id is null ? Result.Failure<int?>(ErroresDeIntegracionEntrada.ResponsableNoExiste()) : Result.Success(id);
     }
 }

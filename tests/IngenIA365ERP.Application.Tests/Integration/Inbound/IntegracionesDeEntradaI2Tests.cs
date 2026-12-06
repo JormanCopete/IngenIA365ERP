@@ -104,6 +104,17 @@ public class IntegracionesDeEntradaI2Tests
     // ------------------------------------------------------------ procesador
 
     [Fact]
+    public async Task Sin_persona_responsable_queda_en_revision_sin_tocar_Comercial()
+    {
+        var t = await TransaccionAsync(conResponsable: false);
+
+        var r = await Procesador().Handle(new ProcessInboundTransactionCommand(t.PublicId), default);
+
+        r.Value.Should().Be(new ResultadoDeEntradaDto(true, "EnRevision", MotivosDeRevision.ClienteSinResponsable));
+        (await Leer(t)).StatusReasonCode.Should().Be(MotivosDeRevision.ClienteSinResponsable);
+    }
+
+    [Fact]
     public async Task Sin_medio_de_pago_queda_en_revision_con_su_motivo_y_alerta()
     {
         var t = await TransaccionAsync(conMedio: false);
@@ -299,7 +310,7 @@ public class IntegracionesDeEntradaI2Tests
 
     private InboundClient? _cliente;
 
-    private async Task<InboundTransaction> TransaccionAsync(bool conMedio = true, string servicio = "RADIO", string id = "APP-0001")
+    private async Task<InboundTransaction> TransaccionAsync(bool conMedio = true, string servicio = "RADIO", string id = "APP-0001", bool conResponsable = true)
     {
         if (_cliente is null)
         {
@@ -312,7 +323,17 @@ public class IntegracionesDeEntradaI2Tests
             }
             var radio = new TransportService { ProductPublicId = Guid.NewGuid(), ProductCode = "RADIO", Name = "Radio", IsActive = true };
             _db.TransportServices.Add(radio);
-            _cliente = new InboundClient { ClientId = "int_prueba", Name = "Proveedor de prueba", PaymentMeansId = medio?.Id };
+            IngenIA365ERP.Domain.Entities.Security.User? responsable = null;
+            if (conResponsable)
+            {
+                responsable = new IngenIA365ERP.Domain.Entities.Security.User { Username = "responsable", Email = "responsable@example.com", IsActive = true };
+                _db.Users.Add(responsable);
+                await _db.SaveChangesAsync();
+            }
+            _cliente = new InboundClient
+            {
+                ClientId = "int_prueba", Name = "Proveedor de prueba", PaymentMeansId = medio?.Id, ResponsibleUserId = responsable?.Id,
+            };
             _db.InboundClients.Add(_cliente);
             await _db.SaveChangesAsync();
             _db.InboundServiceMappings.Add(new InboundServiceMapping { InboundClientId = _cliente.Id, ExternalCode = "RADIO", TransportServiceId = radio.Id });

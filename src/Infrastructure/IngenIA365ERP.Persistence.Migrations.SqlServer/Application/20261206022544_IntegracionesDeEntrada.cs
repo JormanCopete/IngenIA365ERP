@@ -25,6 +25,7 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     PaymentMeansId = table.Column<int>(type: "int", nullable: true),
                     AllowedKinds = table.Column<int>(type: "int", nullable: false, defaultValue: 1),
                     CollectionPaymentMeansId = table.Column<int>(type: "int", nullable: true),
+                    ResponsibleUserId = table.Column<int>(type: "int", nullable: true),
                     WebhookUrl = table.Column<string>(type: "nvarchar(400)", maxLength: 400, nullable: true),
                     WebhookSecretProtected = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     WebhookEvents = table.Column<int>(type: "int", nullable: false),
@@ -41,6 +42,13 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_COR_InboundClients", x => x.Id);
+                    table.ForeignKey(
+                        name: "FK_COR_InboundClients_SEC_Users_ResponsibleUserId",
+                        column: x => x.ResponsibleUserId,
+                        principalSchema: "dbo",
+                        principalTable: "SEC_Users",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -217,6 +225,12 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_COR_InboundClients_ResponsibleUserId",
+                schema: "dbo",
+                table: "COR_InboundClients",
+                column: "ResponsibleUserId");
 
             migrationBuilder.CreateIndex(
                 name: "UK_COR_InboundClients_ClientId",
