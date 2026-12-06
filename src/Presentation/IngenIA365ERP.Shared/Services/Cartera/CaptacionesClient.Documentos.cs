@@ -16,9 +16,12 @@ public sealed record SaldoDeCuentaALaFechaDto(
     DisponibleDeCuentaDto Available,
     decimal? AccruedNotSettled);
 
-/// <summary>Una línea del extracto en pantalla (api.md §4, <c>GET /accounts/{id}/statement</c>). (nuevo)</summary>
+/// <summary>
+/// Una línea del extracto en pantalla (api.md §4, <c>GET /accounts/{id}/statement</c>). <see cref="Description"/> (feature 035, T033): el número y el motivo
+/// de la nota de ajuste que hizo o anuló la operación. (nuevo)
+/// </summary>
 public sealed record LineaDeExtractoEnPantallaDto(DateOnly ValueDate, Guid? OperationPublicId, string? OperationNumber, string Kind, decimal Amount,
-    decimal Withholding, decimal Gmf, decimal Balance);
+    decimal Withholding, decimal Gmf, decimal Balance, string? Description = null);
 
 /// <summary>El extracto en pantalla (no es un documento emitido). (nuevo)</summary>
 public sealed record ExtractoEnPantallaDto(Guid AccountPublicId, string Number, int Nature, DateOnly From, DateOnly To, decimal OpeningBalance,

@@ -55,7 +55,8 @@ public sealed class ListPayerCreditBalancesQueryHandler(IApplicationDbContext db
             consulta = consulta.Where(s => s.PersonId == persona);
         }
         if (!request.IncludeAdvances)
-            consulta = consulta.Where(s => s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance);
+            consulta = consulta.Where(s => s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance
+                        && s.Origin != PayerCreditBalanceOrigin.AdjustmentAdvance);
         var filas = (await consulta.OrderByDescending(s => s.OpenedOn).ThenByDescending(s => s.Id).ToListAsync(ct))
             .Where(s => mio.IncluyeOficina(s.BranchId)).Take(MaximoDeFilas).OrderBy(s => s.OpenedOn).ToList();
         var lista = new List<PayerCreditBalanceDto>(filas.Count);

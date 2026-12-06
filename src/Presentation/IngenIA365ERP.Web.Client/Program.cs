@@ -197,6 +197,7 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.CastigosClient>
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.ProcesosDeCausacionClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.CargosMasivosClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.CorridasDeAportesClient>();
+builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.NotasDeAjusteClient>();
 // Feature 014 (T057): captaciones y aportes.
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Cartera.CaptacionesClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.IImpresionDeDocumentos, IngenIA365ERP.Shared.Services.ImpresionEnElNavegador>();

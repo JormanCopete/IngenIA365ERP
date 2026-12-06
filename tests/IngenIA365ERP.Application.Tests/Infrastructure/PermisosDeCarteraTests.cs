@@ -72,6 +72,9 @@ public class PermisosDeCarteraTests
         "BulkCharges.Read", "BulkCharges.Run", "BulkCharges.Void",
         // 2026-12-01: las corridas masivas de aportes.
         "Accounts.BulkInstallments", "Accounts.BulkOpen",
+        // 2026-12-04 (feature 035): las notas de ajuste de cartera.
+        "Adjustments.Read", "Adjustments.Register", "Adjustments.Approve", "Adjustments.FreeAccount", "Adjustments.Backdate", "Adjustments.Import",
+        "Adjustments.Void",
     ];
 
     private static bool DeCartera(string c) => c.StartsWith("Lending.", StringComparison.Ordinal);
@@ -82,8 +85,8 @@ public class PermisosDeCarteraTests
         // Feature 015, T0307: Lending.TestDoubles.Operate se dio de baja con los dobles (164 → 163).
         // Feature 024, fase 3: los cuatro del proceso de causación (163 → 167). 2026-11-18: las plantillas para firma (168). 2026-11-24: el cambio
         // de plazo (169). 2026-11-25: editar la solicitud radicada sin devolverla (170) y los cargos masivos (173). 2026-12-01: anular créditos de la carga (174)
-        // y las corridas masivas de aportes (176).
-        Cartera.Should().HaveCount(176).And.OnlyHaveUniqueItems();
+        // y las corridas masivas de aportes (176). 2026-12-04 (feature 035): las notas de ajuste de cartera (183).
+        Cartera.Should().HaveCount(183).And.OnlyHaveUniqueItems();
         LendingPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}")
             .Should().BeEquivalentTo(Cartera.Select(c => "Lending." + c));
         LendingPermissionCatalogSeeder.Catalog.Should().OnlyContain(p => !string.IsNullOrWhiteSpace(p.Description));
@@ -102,6 +105,8 @@ public class PermisosDeCarteraTests
             "Lending.Accounts.Parties", "Lending.TermDeposits", "Lending.Garnishments", "Lending.MembershipWithdrawals", "Lending.DeceasedCases",
             // Feature 024, fase 3: el borrador del proceso de causación lista créditos con su número.
             "Lending.AccrualProcesses",
+            // Feature 035: la nota de ajuste lista personas y sus productos.
+            "Lending.Adjustments",
         ];
 
         LendingPermissionCatalogSeeder.Catalog.Where(p => conDatosDelDeudor.Contains(p.Resource))
@@ -122,7 +127,8 @@ public class PermisosDeCarteraTests
         concedidos.Should().NotContain(c => c.StartsWith("Lending.Decisions.", StringComparison.Ordinal), "administrar no es aprobar crédito (T61)");
         concedidos.Should().NotContain("Lending.Sessions.Vote");
         concedidos.Should().NotContain("Lending.NegotiatedRates.Approve", "administrar no es aprobar tasa (decisión del dueño del 2026-10-18, feature 014 D17)");
-        concedidos.Should().HaveCount(176 - 4 - 1 - 1);
+        concedidos.Should().NotContain(c => c.StartsWith("Lending.Adjustments.", StringComparison.Ordinal), "las notas de ajuste las asigna el administrador (feature 035, FR-010)");
+        concedidos.Should().HaveCount(183 - 4 - 1 - 1 - 7);
         concedidos.Should().Contain(["Lending.Sessions.Close", "Lending.Disbursements.Execute", "Lending.Activation.Execute"]);
     }
 
@@ -151,7 +157,9 @@ public class PermisosDeCarteraTests
         PermisosLimitables.Admite("Lending.Accounts.Deposit").Should().BeTrue();
         // Feature 014, US6 (T173): y la redención anticipada del CDAT.
         PermisosLimitables.Admite("Lending.TermDeposits.Redeem").Should().BeTrue();
-        PermisosLimitables.Todos.Where(DeCartera).Should().HaveCount(7, "los cuatro de la 013 (api.md §2.4) y los tres de captaciones");
+        // Feature 035: y el total de una nota de ajuste de cartera.
+        PermisosLimitables.Admite("Lending.Adjustments.Approve").Should().BeTrue();
+        PermisosLimitables.Todos.Where(DeCartera).Should().HaveCount(8, "los cuatro de la 013 (api.md §2.4), los tres de captaciones y el de las notas de ajuste");
     }
 
     /// <summary>

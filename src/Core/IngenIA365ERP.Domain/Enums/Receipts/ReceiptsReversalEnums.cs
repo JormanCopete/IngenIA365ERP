@@ -49,6 +49,12 @@ public enum PayerCreditBalanceOrigin
 
     /// <summary>2026-11-23: un anticipo de concepto que venía del sistema anterior, cargado con su plantilla (sin hecho contable: ya está en la apertura).</summary>
     MigratedAdvance = 9,
+
+    /// <summary>2026-12-04 (feature 035): un saldo a favor que creó una nota de ajuste de cartera sin dinero (sin concepto).</summary>
+    Adjustment = 10,
+
+    /// <summary>2026-12-04 (feature 035): un anticipo de concepto que creó una nota de ajuste de cartera sin dinero; se cruza como cualquier anticipo.</summary>
+    AdjustmentAdvance = 11,
 }
 
 /// <summary>El estado del saldo a favor (nuevo).</summary>
@@ -84,6 +90,15 @@ public enum PayerCreditBalanceMovementKind
     /// (<c>Recogida.GiroPosteriorDeCreditoRecogido = AFavorDelAsociado</c>): sale del saldo de la pagaduría y nace el de la persona.
     /// </summary>
     TransferredToAssociate = 10,
+
+    /// <summary>2026-12-04 (feature 035): una nota de ajuste de cartera usó el saldo a favor o el anticipo sin dinero.</summary>
+    AppliedByAdjustment = 11,
+
+    /// <summary>2026-12-04 (feature 035): se anuló la nota de ajuste que lo había usado; lo usado vuelve.</summary>
+    ReopenedByAdjustmentVoid = 12,
+
+    /// <summary>2026-12-04 (feature 035): se anuló la nota de ajuste que lo había creado; el saldo se cierra.</summary>
+    VoidedWithAdjustment = 13,
 }
 
 /// <summary>El estado de la cuenta por cobrar al pagador (nuevo).</summary>

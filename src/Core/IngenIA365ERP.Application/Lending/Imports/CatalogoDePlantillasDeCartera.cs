@@ -411,6 +411,11 @@ public static class CatalogoDePlantillasDeCartera
             "Los asociados de una apertura masiva de cuentas de aportes en borrador (origen «plano»): uno por fila, con el número elegido de la cuenta, la cuota, la fecha del primer descuento y el canal propios si se quiere.",
             ["Datos"], "/api/lending/contribution-opening-runs/plano", "Lending.Accounts.BulkOpen", "Lending.Accounts.BulkOpen", EntregaDeCartera.K7,
             PersonalData: true, Deposits.BulkAccounts.PlantillasDeCorridasDeAportes.Aperturas),
+        // 2026-12-04 (feature 035, T020): las líneas de una nota de ajuste de cartera en borrador; un archivo por nota y reemplaza sus líneas.
+        new(AjustesDeCartera.PlantillaDeNotasDeAjuste.Clave, AjustesDeCartera.PlantillaDeNotasDeAjuste.Nombre,
+            "Las líneas de una nota de ajuste en borrador: una por fila, con la persona, la clase de producto, la operación, el valor y la cuenta contable de la contrapartida.",
+            ["Datos"], "/api/lending/adjustments/plano", "Lending.Adjustments.Read", "Lending.Adjustments.Import", EntregaDeCartera.K1,
+            PersonalData: true, AjustesDeCartera.PlantillaDeNotasDeAjuste.Definicion),
     ];
 
     /// <summary>La fila del registro de las 17 partes de la migración: cada parte es <c>lending.migration.{parte}</c> (US8, T0737).</summary>
