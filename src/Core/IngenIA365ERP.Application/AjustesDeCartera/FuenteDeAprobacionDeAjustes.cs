@@ -13,6 +13,7 @@ using IngenIA365ERP.Domain.Entities.Approvals;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using IngenIA365ERP.Domain.Enums.Approvals;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace IngenIA365ERP.Application.AjustesDeCartera;
 
@@ -22,12 +23,16 @@ namespace IngenIA365ERP.Application.AjustesDeCartera;
 /// (<c>SEC_PermissionAmountLimits</c>; sin valor, sin límite), desde la pantalla de la nota o desde la bandeja. <b>Otra persona</b>: el motor compara usuarios y
 /// aquí se comparan personas, salvo <c>Ajustes.UnaPersonaHaceTodo</c> (D1). La aprobación <b>aplica la nota en la misma transacción</b>: vuelve a revisar todas
 /// las reglas, exige la misma huella y, si algo cambió o un contrato la rechaza, la decisión no queda. Rechazar o retirar la devuelve a borrador. (nuevo)
+/// <para>
+/// 2026-12-05: Recaudo (<see cref="IAjustesEnRecaudo"/>), las reglas y la aplicación de la nota se resuelven al aprobar, no en el constructor. El motor
+/// recibe <b>todas</b> las fuentes (<see cref="VistaDeSolicitudes"/>) y el grafo de esos servicios vuelve a él (por <c>IContratoDeCuentas</c>): pedirlos aquí
+/// cerraba un ciclo que el contenedor no detecta, porque pasa por fábricas, y la primera petición que construía el motor (una solicitud de crédito, un
+/// borrador de venta) se quedaba colgada para siempre. Lo vigila <c>ElContenedorNoTieneCiclos</c>.
+/// </para>
 /// </summary>
 public sealed class FuenteDeAprobacionDeAjustes(
     IApplicationDbContext db,
-    IAjustesEnRecaudo recaudo,
-    ReglasDeLaNotaDeAjuste reglas,
-    AplicacionDeNotaDeAjuste aplicacion,
+    IServiceProvider servicios,
     PersonasDeLosUsuarios personas,
     ILectorDeParametros lector,
     LendingAuditEmitter auditoria,
@@ -61,6 +66,9 @@ public sealed class FuenteDeAprobacionDeAjustes(
         var nombre = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == aprobador)
             .Select(u => u.Email ?? u.Username).FirstOrDefaultAsync(ct) ?? string.Empty;
 
+        var recaudo = servicios.GetRequiredService<IAjustesEnRecaudo>();
+        var reglas = servicios.GetRequiredService<ReglasDeLaNotaDeAjuste>();
+        var aplicacion = servicios.GetRequiredService<AplicacionDeNotaDeAjuste>();
         return await TransaccionExplicita.EjecutarAsync(db, async () =>
         {
             var carga = await CargaDeLaNota.LeerAsync(db, recaudo, solicitud.SourcePublicId, seguimiento: true, ct);
