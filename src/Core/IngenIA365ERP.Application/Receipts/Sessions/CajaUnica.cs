@@ -61,7 +61,9 @@ public sealed class RegisterPointOfSaleIntakeCommandHandler(
         await cerrojo.TomarSetupAsync(ct: ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
-        if (await db.CashMovements.AsNoTracking().AnyAsync(m => m.CashSessionId == sesion.Id && m.Kind == CashMovementKindR.FromPointOfSale, ct))
+        // 2026-12-04: la entrada del cierre no tiene documento del punto de venta; los traspasos (fase 2 de las cajas) sí, y no cuentan aquí.
+        if (await db.CashMovements.AsNoTracking().AnyAsync(m => m.CashSessionId == sesion.Id && m.Kind == CashMovementKindR.FromPointOfSale
+                                                                 && m.PosMovementDocumentPublicId == null, ct))
             return Result.Success();
 
         var sellados = ValoresSelladosDeLaSesion.De(sesion);
@@ -88,6 +90,70 @@ public sealed class RegisterPointOfSaleIntakeCommandHandler(
             await db.SaveChangesAsync(ct);
             if (medio.Class == PaymentMeansClass.Cash) await emision.MovimientoDeCajaAsync(movimiento, sesion, null, null, hoy, tipo.Code, ct);
         }
+        await db.SaveChangesAsync(ct);
+        await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+}
+
+/// <summary>
+/// 2026-12-04 (pedido del dueño, fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): el traspaso del efectivo de la caja del punto de
+/// venta unida entra a la sesión de Recaudo (sin ruta; lo pide el coordinador). Un movimiento <see cref="CashMovementKindR.FromPointOfSale"/> enlazado al
+/// retiro del punto de venta (<c>PosMovementDocumentPublicId</c>, único): el mismo traspaso no entra dos veces. Emite <c>Caja</c> ←
+/// <c>PuenteDelPuntoDeVenta</c>, como la entrada del cierre. (nuevo)
+/// </summary>
+public sealed record RegisterPointOfSaleSweepCommand(Guid SessionPublicId, TraspasoDelPuntoDeVentaDto Sweep)
+    : IRequest<Result>, IOperacionIdempotente, IEscrituraDeRecaudo
+{
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class RegisterPointOfSaleSweepCommandHandler(
+    IApplicationDbContext db,
+    IAlcanceDeRecaudo alcance,
+    IActorActual actorActual,
+    IDateTimeService reloj,
+    ICerrojoDeRecaudo cerrojo,
+    NumeradorDeRecaudo numerador,
+    EmisionDeRecaudo emision) : IRequestHandler<RegisterPointOfSaleSweepCommand, Result>
+{
+    public async Task<Result> Handle(RegisterPointOfSaleSweepCommand request, CancellationToken ct)
+    {
+        var actor = await actorActual.ObtenerAsync(ct);
+        if (actor.UserId is not { } usuario) return Result.Failure(ErroresDeRecaudo.NoEncontrado("El usuario"));
+        var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: true, ct);
+        if (sesion is null) return Result.Failure(ErroresDeRecaudo.NoEncontrado("La sesión"));
+        if (sesion.Status is not (CashSessionState.Open or CashSessionState.ForgottenOpen)) return Result.Failure(ErroresDeRecaudo.SesionNoAbierta());
+        var traspaso = request.Sweep;
+        if (traspaso.Amount <= 0m) return Result.Success();
+        if (ValoresSelladosDeLaSesion.De(sesion).Medio(traspaso.PaymentMeansId) is null)
+            return Result.Failure(ErroresDeRecaudo.MovimientoInvalido("La caja de Recaudo no recibe el efectivo del punto de venta: no tiene ese medio sellado."));
+
+        await cerrojo.TomarSetupAsync(ct: ct);
+        await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
+        await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
+        if (await db.CashMovements.AsNoTracking().AnyAsync(m => m.PosMovementDocumentPublicId == traspaso.DocumentPublicId, ct)) return Result.Success();
+
+        var (_, punto) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+        var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);
+        var texto = $"Traspaso del punto de venta {traspaso.CashRegisterCode} · {traspaso.PointOfSaleName} ({traspaso.Number})";
+        var movimiento = new CashMovement
+        {
+            DocumentTypeId = tipo.Id,
+            Kind = CashMovementKindR.FromPointOfSale,
+            CashSessionId = sesion.Id,
+            PosMovementDocumentPublicId = traspaso.DocumentPublicId,
+            FromMeansId = traspaso.PaymentMeansId,
+            Amount = traspaso.Amount,
+            Reason = texto.Length > 500 ? texto[..500] : texto,
+            MovedAt = reloj.UtcNow,
+            RegisteredByUserId = usuario,
+        };
+        await numerador.NumerarAsync(movimiento, tipo.Code, prefijo, ct);
+        db.CashMovements.Add(movimiento);
+        await db.SaveChangesAsync(ct);
+        await emision.MovimientoDeCajaAsync(movimiento, sesion, null, null, reloj.HoyLocal, tipo.Code, ct);
         await db.SaveChangesAsync(ct);
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         await db.SaveChangesAsync(ct);
@@ -164,7 +230,7 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
     private Task<bool> YaEntroAsync(Guid sesionDeRecaudo, CancellationToken ct) =>
         (from m in db.CashMovements.AsNoTracking()
          join s in db.ReceiptsCashSessions.AsNoTracking() on m.CashSessionId equals s.Id
-         where s.PublicId == sesionDeRecaudo && m.Kind == CashMovementKindR.FromPointOfSale
+         where s.PublicId == sesionDeRecaudo && m.Kind == CashMovementKindR.FromPointOfSale && m.PosMovementDocumentPublicId == null
          select m.Id).AnyAsync(ct);
 
     /// <summary>
@@ -216,6 +282,9 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
     public async Task<Result> PrepararCierreAsync(Guid sesionDeRecaudo, Guid clave, Func<IReadOnlyDictionary<int, decimal>, Task<Result>> comprobar,
         CancellationToken ct)
     {
+        // 2026-12-04: un traspaso que salió del punto de venta y no alcanzó a entrar a Recaudo entra antes de medir el arqueo.
+        var entrados = await EntrarTraspasosAsync(sesionDeRecaudo, ct);
+        if (entrados.IsFailure) return entrados;
         var (vinculada, yaEntro, pendiente) = await PendienteAsync(sesionDeRecaudo, ct);
         if (vinculada is null || yaEntro) return Result.Success();
         if (vinculada.Open && vinculada.Means.FirstOrDefault(m => m.CountMethod != CashCountMethod.None && m.Expected < 0m) is { } negativo)
@@ -242,6 +311,67 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
         {
             OperationKey = Derivada(clave, "entrar-punto-de-venta"),
         }, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño, fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): antes de entregar a la caja principal o de
+    /// llevar a la caja fuerte desde la sesión de Recaudo, todo el efectivo de la caja del punto de venta unida pasa a ella (el traspaso) y entra a la sesión.
+    /// Sin caja unida abierta, sin efectivo en ella o sin «Concentrar» en la oficina, no hace nada. Cada paso con su clave: repetir es inocuo. (nuevo)
+    /// </summary>
+    public async Task<Result> TraspasarAsync(Guid sesionDeRecaudo, CashMovementKindR clase, Guid clave, CancellationToken ct)
+    {
+        if (clase is not (CashMovementKindR.WithdrawToVault or CashMovementKindR.TransferBetweenBoxes)) return Result.Success();
+        return await TraspasarAsync(sesionDeRecaudo, clave, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-05: el mismo traspaso para cualquier salida del efectivo de la sesión que no es un movimiento de caja (la consignación al banco desde Egresos,
+    /// <c>Caja.ConsignacionDesdeLaCaja</c>): con «Concentrar», el efectivo de la caja del punto de venta unida entra a la sesión antes de salir. (nuevo)
+    /// </summary>
+    public async Task<Result> TraspasarAsync(Guid sesionDeRecaudo, Guid clave, CancellationToken ct)
+    {
+        var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, sesionDeRecaudo, seguir: false, ct);
+        if (sesion is null || sesion.Status != CashSessionState.Open) return Result.Success(); // el movimiento responde por la sesión
+        var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+        if (!await PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, oficina, reloj.HoyLocal, ct)) return Result.Success();
+        var retirado = await sender.Send(new SweepLinkedCashSessionCommand(sesionDeRecaudo) { OperationKey = Derivada(clave, "traspasar-punto-de-venta") }, ct);
+        if (retirado.IsFailure) return Result.Failure(retirado.Error);
+        return await EntrarTraspasosAsync(sesionDeRecaudo, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-05: el efectivo de la caja del punto de venta unida que <see cref="TraspasarAsync(Guid, Guid, CancellationToken)"/> traería a la sesión
+    /// (cero sin «Concentrar», sin caja unida abierta o con la sesión cerrada). Para mostrar el tope antes de la salida; la salida lo vuelve a contar. (nuevo)
+    /// </summary>
+    public async Task<decimal> EfectivoPorTraspasarAsync(Guid sesionDeRecaudo, CancellationToken ct)
+    {
+        var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, sesionDeRecaudo, seguir: false, ct);
+        if (sesion is null || sesion.Status != CashSessionState.Open) return 0m;
+        var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+        if (!await PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, oficina, reloj.HoyLocal, ct)) return 0m;
+        var delPunto = await sender.Send(new ListPosSessionsForReceiptsQuery([], reloj.HoyLocal, [sesionDeRecaudo]), ct);
+        if (delPunto.IsFailure) return 0m;
+        return delPunto.Value.Where(c => c.LinkedSessionPublicId == sesionDeRecaudo && c.Open).Sum(c => Math.Max(0m, c.CashInRegister));
+    }
+
+    /// <summary>Los traspasos de la caja unida que todavía no entraron a la sesión de Recaudo, cada uno con su clave (la del documento).</summary>
+    private async Task<Result> EntrarTraspasosAsync(Guid sesionDeRecaudo, CancellationToken ct)
+    {
+        var traspasos = await sender.Send(new ListLinkedSweepsQuery(sesionDeRecaudo), ct);
+        if (traspasos.IsFailure) return Result.Failure(traspasos.Error);
+        if (traspasos.Value.Count == 0) return Result.Success();
+        var ids = traspasos.Value.Select(t => (Guid?)t.DocumentPublicId).ToList();
+        var entrados = await db.CashMovements.AsNoTracking().Where(m => ids.Contains(m.PosMovementDocumentPublicId))
+            .Select(m => m.PosMovementDocumentPublicId).ToListAsync(ct);
+        foreach (var t in traspasos.Value.Where(t => !entrados.Contains(t.DocumentPublicId)))
+        {
+            var entrado = await sender.Send(new RegisterPointOfSaleSweepCommand(sesionDeRecaudo, t)
+            {
+                OperationKey = Derivada(t.DocumentPublicId, "entrar-traspaso"),
+            }, ct);
+            if (entrado.IsFailure) return entrado;
+        }
+        return Result.Success();
     }
 
     /// <summary>

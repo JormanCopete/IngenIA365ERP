@@ -97,7 +97,8 @@ public sealed class GetBankDepositOptionsQueryHandler(
     IActorActual actorActual,
     IDateTimeService reloj,
     ParametrosDeCaja parametros,
-    ICuentasBancariasPropias cuentas) : IRequestHandler<GetBankDepositOptionsQuery, Result<OpcionesDeConsignacionDto>>
+    ICuentasBancariasPropias cuentas,
+    CajaUnica? cajaUnica = null) : IRequestHandler<GetBankDepositOptionsQuery, Result<OpcionesDeConsignacionDto>>
 {
     public async Task<Result<OpcionesDeConsignacionDto>> Handle(GetBankDepositOptionsQuery request, CancellationToken ct)
     {
@@ -105,6 +106,8 @@ public sealed class GetBankDepositOptionsQueryHandler(
         if (sesion is null) return Result.Failure<OpcionesDeConsignacionDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var motivo = await ConsignacionDesdeLaCaja.MotivoParaNoAsync(db, parametros, sesion, reloj.HoyLocal, ct);
         var efectivo = await ConsignacionDesdeLaCaja.EfectivoAsync(db, sesion, ct);
+        // 2026-12-05 (Caja.PuntoDeVentaEnRecaudo en «Concentrar»): el efectivo de la caja del punto de venta unida entra a la sesión al consignar.
+        if (cajaUnica is not null) efectivo += await cajaUnica.EfectivoPorTraspasarAsync(sesion.PublicId, ct);
         IReadOnlyList<CuentaBancariaPropiaDto> lista = [];
         if (motivo is null)
         {

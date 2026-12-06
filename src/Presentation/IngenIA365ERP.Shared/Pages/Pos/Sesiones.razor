@@ -76,9 +76,17 @@
                             <a class="e-btn e-outline" href="/recaudo/sesiones">Cerrar en Recaudo (caja única)</a>
                         }
                     </PermissionGate>
-                    <PermissionGate Required="Inventory.CashMovements.Create">
-                        <a class="e-btn e-outline" href="@($"/pos/movimientos-de-caja?sesion={m.CashSessionPublicId}")">Movimiento de caja</a>
-                    </PermissionGate>
+                    @* 2026-12-04 (fase 2 de las cajas, Caja.PuntoDeVentaEnRecaudo en «Concentrar»): la caja unida a Recaudo mueve su efectivo desde Recaudo. *@
+                    @if (_desdeRecaudo)
+                    {
+                        <span class="hint">El efectivo de esta caja se mueve desde Recaudo.</span>
+                    }
+                    else
+                    {
+                        <PermissionGate Required="Inventory.CashMovements.Create">
+                            <a class="e-btn e-outline" href="@($"/pos/movimientos-de-caja?sesion={m.CashSessionPublicId}")">Movimiento de caja</a>
+                        </PermissionGate>
+                    }
                     <a class="e-btn e-flat" href="@($"/pos/sesiones/{m.CashSessionPublicId}")">Ver el detalle</a>
                 </Acciones>
             </MiCajaAbierta>
@@ -93,6 +101,7 @@
     private SesionDeCajaDto? _mia;
     private IReadOnlyList<(string Medio, decimal Esperado)>? _esperados;
     private bool _ciego;
+    private bool _desdeRecaudo;
     private PoliticaDeCaja _politica = PoliticaDeCaja.PorDefecto;
     private IReadOnlyList<OpcionDeCaja> _puntos = [], _cajas = [];
     private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
@@ -111,10 +120,12 @@
         if (!mia.IsSuccess) await Notification.ErrorAsync(mia.ErrorMessage ?? "No se pudo consultar su caja.");
         _esperados = null;
         _ciego = false;
+        _desdeRecaudo = false;
         if (_mia is { } m)
         {
             var e = await Ventas.EsperadoAsync(m.CashSessionPublicId);
             _ciego = e is { IsSuccess: true, Value.Blind: true };
+            _desdeRecaudo = e is { IsSuccess: true, Value.MovesFromReceipts: true };
             // 2026-12-03: con el cierre ciego sólo del efectivo, las demás líneas traen su cifra y la del efectivo viene nula.
             if (e is { IsSuccess: true, Value: { } esperado })
                 _esperados = esperado.Lines.Where(l => l.Expected is not null && l.PaymentMeans.CountMethod != 4)

@@ -210,6 +210,38 @@
                         </select>
                     </label>
                 }
+                @* 2026-12-04 (feature 035, T033): los ajustes de cartera por motivo, usuario, persona, clase de línea y cuenta contable. *@
+                @if (UsaPropio("reason"))
+                {
+                    <label class="campo">Motivo <input class="e-input" value="@Otro("reason")" placeholder="código del motivo" @onchange="@(e => PonerOtro("reason", e.Value?.ToString()))" /></label>
+                }
+                @if (UsaPropio("user"))
+                {
+                    <label class="campo">Usuario <input class="e-input" value="@Otro("user")" placeholder="elaboró o aprobó" @onchange="@(e => PonerOtro("user", e.Value?.ToString()))" /></label>
+                }
+                @if (UsaPropio("document"))
+                {
+                    <label class="campo">Documento de la persona <input class="e-input" value="@Otro("document")" @onchange="@(e => PonerOtro("document", e.Value?.ToString()))" /></label>
+                }
+                @if (UsaPropio("lineKind"))
+                {
+                    <label class="campo">Clase de línea
+                        <select class="e-input" value="@Otro("lineKind")" @onchange="@(e => PonerOtro("lineKind", e.Value?.ToString()))">
+                            <option value="">Todas</option>
+                            <option value="Loan">Créditos</option>
+                            <option value="Account">Cuentas de aportes o ahorro</option>
+                            <option value="CreditBalance">Saldos a favor</option>
+                            <option value="Advance">Anticipos de concepto</option>
+                            <option value="Invoice">Facturas a crédito</option>
+                            <option value="MiscConcept">Conceptos varios</option>
+                            <option value="LedgerAccount">Cuentas contables</option>
+                        </select>
+                    </label>
+                }
+                @if (UsaPropio("account"))
+                {
+                    <label class="campo">Cuenta contable <input class="e-input" value="@Otro("account")" placeholder="código o comienzo" @onchange="@(e => PonerOtro("account", e.Value?.ToString()))" /></label>
+                }
                 @if (UsaPropio("load"))
                 {
                     <label class="campo">Carga de migración <input class="e-input" value="@Otro("load")" placeholder="identificador de la carga" @onchange="@(e => PonerOtro("load", e.Value?.ToString()))" /></label>
@@ -242,7 +274,7 @@
     private static readonly HashSet<string> ConControl = new(StringComparer.Ordinal)
     {
         "branch", "line", "modality", "collector", "groupBy", "dateKind", "ranges", "points", "purpose", "channel", "status", "load",
-        "by", "top", "warnAt", "year", "month", "productKind",
+        "by", "top", "warnAt", "year", "month", "productKind", "reason", "user", "document", "lineKind", "account",
     };
 
     private readonly EstadoDeCarga _cargaVistas = new(), _carga = new();
@@ -302,7 +334,8 @@
         _vista = _vistas.FirstOrDefault(v => v.Key == clave);
         _tabla = null;
         // Los filtros propios de una vista no significan lo mismo en otra (groupBy de colocación no es el de recaudo).
-        foreach (var propio in new[] { "groupBy", "dateKind", "ranges", "points", "purpose", "channel", "status", "load", "kind", "loan", "by", "top", "warnAt", "year", "month", "productKind" })
+        foreach (var propio in new[] { "groupBy", "dateKind", "ranges", "points", "purpose", "channel", "status", "load", "kind", "loan", "by", "top", "warnAt", "year", "month", "productKind",
+                     "reason", "user", "document", "lineKind", "account" })
             _filtros.Otros.Remove(propio);
         await EvaluarExportacionAsync();
     }
@@ -352,6 +385,8 @@
         "pending-installments" => [("PastDue", "Vencidas"), ("Upcoming", "Por vencer")],
         "advance-installments" => [("Pending", "Por aplicar"), ("Applied", "Aplicadas en el rango")],
         "associates" => [("Active", "Activos"), ("Withdrawn", "Retirados")],
+        // 2026-12-04 (feature 035, T033): las notas de ajuste que movieron algo.
+        "adjustments" => [("Applied", "Aplicadas"), ("Voided", "Anuladas")],
         "deposit-accounts-by-status" => [("Active", "Activa"), ("Inactive", "Inactiva"), ("Matured", "Vencida"), ("Closing", "En cancelación"),
             ("Closed", "Cancelada")],
         _ => [("Queued", "En cola"), ("Deferred", "Diferido"), ("Excluded", "Excluido"), ("Sent", "Enviado"), ("Delivered", "Entregado"),
@@ -359,7 +394,7 @@
     };
 
     /// <summary>La tabla trae con qué profundizar: el crédito, la operación o el mensaje.</summary>
-    private bool Profundiza => _tabla is not null && _tabla.Columnas.Any(c => c.Clave is "_credito" or "_mensaje" or "_documento" or "_cuenta" or "_linea");
+    private bool Profundiza => _tabla is not null && _tabla.Columnas.Any(c => c.Clave is "_credito" or "_mensaje" or "_documento" or "_cuenta" or "_linea" or "_nota");
 
     /// <summary>2026-11-27: el resumen de saldos por línea y su detalle por crédito (una fila del resumen abre el detalle de su línea).</summary>
     private const string VistaResumen = "portfolio-summary";
@@ -391,6 +426,8 @@
             return $"/cartera/bandeja-de-mensajes?mensaje={mensaje}";
         if (_vista?.Key == "debtor-messages" && TablaDeReporte.Oculto(_tabla, fila, "_mensaje") is not null) return "/cartera/mensajes";
         if (_vista?.Key == "issued-documents" && TablaDeReporte.Oculto(_tabla, fila, "_documento") is not null) return "/cartera/documentos";
+        // 2026-12-04 (feature 035, T033): una línea de un ajuste abre su nota.
+        if (TablaDeReporte.Oculto(_tabla, fila, "_nota") is { } nota && Guid.TryParse(nota, out var n)) return $"/cartera/ajustes/{n}";
         return null;
     }
 

@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Common.Integration.Adjustments;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -32,7 +33,10 @@ public sealed record MemberAccountBalanceDto(
     decimal? AccruedNotSettled,
     IReadOnlyList<InterestExplanationDayDto> Explanation);
 
-/// <summary>Una línea del extracto en pantalla: una operación (o lo causado de un mes sin operación) por su fecha valor. (nuevo)</summary>
+/// <summary>
+/// Una línea del extracto en pantalla: una operación (o lo causado de un mes sin operación) por su fecha valor. <see cref="Description"/> (feature 035, T033):
+/// el número y el motivo de la nota de ajuste que hizo o anuló la operación. (nuevo)
+/// </summary>
 public sealed record MemberAccountStatementLineDto(
     DateOnly ValueDate,
     Guid? OperationPublicId,
@@ -41,7 +45,8 @@ public sealed record MemberAccountStatementLineDto(
     decimal Amount,
     decimal Withholding,
     decimal Gmf,
-    decimal Balance);
+    decimal Balance,
+    string? Description = null);
 
 /// <summary>El extracto en pantalla (api.md §4, <c>GET /{id}/statement</c>; no es un documento emitido, §17). (nuevo)</summary>
 public sealed record MemberAccountStatementDto(
@@ -156,7 +161,8 @@ public sealed class GetMemberAccountStatementQueryHandler(
     IAlcanceDeCartera alcance,
     LendingAuditEmitter auditoria,
     ReglasDeMovimientos movimientos,
-    IDateTimeService reloj) : IRequestHandler<GetMemberAccountStatementQuery, Result<MemberAccountStatementDto>>
+    IDateTimeService reloj,
+    INotasDeAjusteEnLosMovimientos notasDeAjuste) : IRequestHandler<GetMemberAccountStatementQuery, Result<MemberAccountStatementDto>>
 {
     public async Task<Result<MemberAccountStatementDto>> Handle(GetMemberAccountStatementQuery request, CancellationToken ct)
     {
@@ -175,8 +181,21 @@ public sealed class GetMemberAccountStatementQueryHandler(
             .Select(t => new FilaDeExtracto(t.Id, t.Kind, t.Concept, t.Amount, t.ValueDate, t.OperationId))
             .ToListAsync(ct);
         var idsDeOperacion = filas.Where(f => f.OperacionId is not null && f.FechaValor >= desde).Select(f => f.OperacionId!.Value).Distinct().ToList();
-        var operaciones = await db.MemberAccountOperations.AsNoTracking().Where(o => idsDeOperacion.Contains(o.Id))
-            .ToDictionaryAsync(o => o.Id, o => new OperacionDeExtracto(o.PublicId, o.Number, o.Kind.ToString()), ct);
+        var leidas = await db.MemberAccountOperations.AsNoTracking().Where(o => idsDeOperacion.Contains(o.Id))
+            .Select(o => new { o.Id, o.PublicId, o.Number, o.Kind, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId })
+            .ToListAsync(ct);
+        // 2026-12-04 (feature 035, T033; FR-018): el número y el motivo de la nota de ajuste que hizo la operación (o que la anuló).
+        var reversadas = leidas.Where(o => o.ReversesOperationId is not null).Select(o => o.ReversesOperationId!.Value).Distinct().ToList();
+        var originalesDeNota = reversadas.Count == 0
+            ? new Dictionary<long, MovimientosDeNotasDeAjuste.OperacionConMedio>()
+            : await db.MemberAccountOperations.AsNoTracking().Where(o => reversadas.Contains(o.Id))
+                .Select(o => new MovimientosDeNotasDeAjuste.OperacionConMedio(o.Id, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId))
+                .ToDictionaryAsync(o => o.Id, ct);
+        var deNotas = await MovimientosDeNotasDeAjuste.TextosAsync(
+            leidas.Select(o => new MovimientosDeNotasDeAjuste.OperacionConMedio(o.Id, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId)),
+            originalesDeNota, notasDeAjuste, ct);
+        var operaciones = leidas.ToDictionary(o => o.Id,
+            o => new OperacionDeExtracto(o.PublicId, o.Number, o.Kind.ToString(), deNotas.GetValueOrDefault(o.Id)));
 
         var extracto = ExtractosDeCuenta.Armar(cuenta.Nature, desde, hasta, filas, operaciones);
         var disponible = (await movimientos.LeerAsync(cuenta, hoy, ct)).Disponible;
@@ -190,8 +209,8 @@ public sealed class GetMemberAccountStatementQueryHandler(
 /// <summary>Una fila del libro tal como la lee el extracto. (nuevo)</summary>
 public sealed record FilaDeExtracto(long Id, MemberAccountTransactionKind Clase, MemberAccountConcept Concepto, decimal Monto, DateOnly FechaValor, long? OperacionId);
 
-/// <summary>La operación de una línea del extracto. (nuevo)</summary>
-public sealed record OperacionDeExtracto(Guid PublicId, string Numero, string Clase);
+/// <summary>La operación de una línea del extracto; <see cref="Detalle"/>, el texto de la nota de ajuste que la hizo o la anuló (feature 035, T033). (nuevo)</summary>
+public sealed record OperacionDeExtracto(Guid PublicId, string Numero, string Clase, string? Detalle = null);
 
 /// <summary>El extracto armado (sin IO). (nuevo)</summary>
 public sealed record ExtractoArmado(decimal SaldoInicial, IReadOnlyList<MemberAccountStatementLineDto> Lineas, decimal InteresesAbonados, decimal Retencion,
@@ -251,7 +270,7 @@ public static class ExtractosDeCuenta
             var op = g.Key.Operacion is { } id ? operaciones.GetValueOrDefault(id) : null;
             lineas.Add(new MemberAccountStatementLineDto(g.Key.Fecha, op?.PublicId, op?.Numero, op?.Clase ?? g.Key.Clase ?? string.Empty, efecto,
                 g.Where(f => f.Concepto == MemberAccountConcept.Withholding).Sum(f => f.Monto),
-                g.Where(f => f.Concepto == MemberAccountConcept.Gmf).Sum(f => f.Monto), saldo));
+                g.Where(f => f.Concepto == MemberAccountConcept.Gmf).Sum(f => f.Monto), saldo, op?.Detalle));
         }
 
         return new ExtractoArmado(inicial, lineas,

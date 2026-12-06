@@ -45,6 +45,38 @@ public static class ErroresDeCaja
 
     public static Error SessionNotFound() => new(SessionNotFoundCode, "La sesión de caja no existe.");
 
+    public const string ClosingGoesToMainCashBoxCode = "Inventory.CashSession.ClosingGoesToMainCashBox";
+    public const string LinkedSessionCode = "Inventory.CashMovement.LinkedSession";
+    public const string SweepNeedsApprovalCode = "Inventory.CashMovement.SweepNeedsApproval";
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): la caja del punto de venta unida a Recaudo (caja única) no
+    /// registra retiros ni ingresos de base: su efectivo pasa a Recaudo y se entrega desde allá (422). (nuevo)
+    /// </summary>
+    public static Error LinkedSessionMovesFromReceipts() => new(LinkedSessionCode,
+        "El efectivo de esta caja se mueve desde Recaudo: está unida a su caja de Recaudo (caja única). Entregue a la caja principal o lleve a la caja " +
+        "fuerte desde Recaudo → Mi caja; el sistema pasa primero lo del punto de venta.");
+
+    /// <summary>2026-12-04: el traspaso del efectivo a Recaudo lo hace el sistema y no se anula aquí (422). (nuevo)</summary>
+    public static Error SweepNotVoidable() => new(LinkedSessionCode,
+        "Este movimiento es el traspaso del efectivo a Recaudo (caja única) y ya entró a la caja de Recaudo: no se anula desde el punto de venta.");
+
+    /// <summary>
+    /// 2026-12-04: el traspaso del efectivo de la caja unida a Recaudo quedó esperando aprobación por la política de los movimientos de caja; no se hace
+    /// (422). (nuevo)
+    /// </summary>
+    public static Error SweepNeedsApproval() => new(SweepNeedsApprovalCode,
+        "El efectivo del punto de venta no pudo pasar a Recaudo: los movimientos de caja de ese tipo piden aprobación. Quite la aprobación para los " +
+        "movimientos del sistema o entregue sólo el efectivo de Recaudo.");
+
+    /// <summary>
+    /// 2026-12-04 (fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): en una oficina con caja principal, la caja suelta del punto de
+    /// venta entrega su efectivo a la caja principal o lo lleva a la caja fuerte al cerrar; no queda en la caja ni va a consignar (422). (nuevo)
+    /// </summary>
+    public static Error ClosingGoesToMainCashBox() => new(ClosingGoesToMainCashBoxCode,
+        "En esta oficina todo el efectivo del punto de venta llega a la caja principal: al cerrar, elija «Entregar a la caja principal» o «Llevar a la caja " +
+        "fuerte». Con fondo fijo, el fondo se queda en la caja.");
+
     public const string CashierNotAssignedCode = "Inventory.CashSession.CashierNotAssigned";
 
     /// <summary>
@@ -150,6 +182,17 @@ public static class ErroresDeCaja
 
     public static Error DayCloseRemittanceRejected(string motivo) => new(DayCloseRemittanceRejectedCode,
         $"Tesorería no recibió la remesa: {motivo}");
+
+    // 2026-12-04 (pedido del dueño, fase 2 de las cajas, Caja.CierreDelDiaUnico): el día de los puntos de una oficina que concentra en la caja principal lo
+    // cierra y lo reabre Recaudo, todo junto. (nuevos)
+    public const string DayCloseClosesWithReceiptsCode = "Inventory.DayClose.ClosesWithReceipts";
+    public const string DayCloseReopensWithReceiptsCode = "Inventory.DayClose.ReopensWithReceipts";
+
+    public static Error DayCloseClosesWithReceipts() => new(DayCloseClosesWithReceiptsCode,
+        "El día se cierra desde Recaudo: en Recaudo → Cierre del día se cierra el día de toda la oficina, con el punto de venta.");
+
+    public static Error DayCloseReopensWithReceipts() => new(DayCloseReopensWithReceiptsCode,
+        "Este día lo cerró Recaudo con el día de la oficina: se reabre desde Recaudo → Cierre del día, todo junto.");
 }
 
 /// <summary>Una venta sin terminar en <c>Inventory.CashSession.HasOpenDrafts</c>. (nuevo)</summary>

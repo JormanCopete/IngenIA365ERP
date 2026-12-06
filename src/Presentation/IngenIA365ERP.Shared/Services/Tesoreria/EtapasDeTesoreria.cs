@@ -63,7 +63,7 @@ public static class EtapasDeTesoreria
         _ => EnProceso,
     };
 
-    public static string FormaDeOrden(int forma) => forma switch { 1 => "Transferencia", 2 => "Cheque", 3 => "Pago a tercero", _ => "—" };
+    public static string FormaDeOrden(int forma) => forma switch { 1 => "Transferencia", 2 => "Cheque", 3 => "Pago a tercero", 4 => "Pago ya hecho (PSE o débito)", _ => "—" };
 
     public static string FormaDeLote(int forma) => forma switch { 1 => "Archivo plano", 2 => "Portal del banco", 3 => "Cheques", _ => "—" };
 
@@ -106,6 +106,39 @@ public static class EtapasDeTesoreria
         _ => codigo,
     };
 
+    /// <summary>
+    /// 2026-12-04: el motivo de una orden con su cuenta destino a la vista. «No está registrada» sin decir cuál confundía: se aprobaba otra cuenta del
+    /// beneficiario y la orden seguía pendiente, porque espera la que trajo el origen.
+    /// </summary>
+    public static string Motivo(string codigo, OrdenDePagoDto orden)
+    {
+        ArgumentNullException.ThrowIfNull(orden);
+        if (codigo != "Treasury.Order.DestinationNotRegistered") return Motivo(codigo);
+        var cuenta = string.Join(" ", new[] { orden.DestinationBankName ?? orden.DestinationBankCode, TipoDeCuenta(orden.DestinationAccountType),
+            orden.DestinationAccountNumberMasked }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        return $"La orden paga a la cuenta {cuenta}, que el beneficiario no tiene registrada y activa: regístrela y apruébela en Cuentas destino, " +
+            "o cámbiela por una cuenta ya registrada con «Resolver destino» en Órdenes de pago.";
+    }
+
+    /// <summary>Si la orden está pendiente porque su cuenta destino falta o no está registrada: Tesorería la resuelve con «Resolver destino».</summary>
+    public static bool DestinoPorResolver(OrdenDePagoDto orden) =>
+        orden.PendingReasons.Any(m => m is "Treasury.Order.DestinationMissing" or "Treasury.Order.DestinationNotRegistered");
+
+    /// <summary>El texto de «Resolver destino»: qué le pasa a la cuenta de la orden y qué se puede hacer.</summary>
+    public static string TextoDeResolucion(OrdenDePagoDto orden) =>
+        orden.PendingReasons.Contains("Treasury.Order.DestinationNotRegistered")
+            ? Motivo("Treasury.Order.DestinationNotRegistered", orden) + $" Elija una cuenta registrada y activa de {orden.BeneficiaryName}, o gire la orden por cheque. " +
+              "El módulo de origen conserva la cuenta con la que la pidió."
+            : $"{orden.BeneficiaryName} llegó sin cuenta destino. Complétela con una cuenta registrada y activa del beneficiario, o gire la orden por cheque.";
+
+    private static string? TipoDeCuenta(string? tipo) => tipo?.Trim().ToUpperInvariant() switch
+    {
+        "SAVINGS" or "AHORROS" or "1" => "ahorros",
+        "CHECKING" or "CORRIENTE" or "2" => "corriente",
+        null or "" => null,
+        _ => tipo,
+    };
+
     /// <summary>Si el motivo lo resuelve Tesorería en Cuentas destino (registrar o aprobar la cuenta del beneficiario).</summary>
     public static bool SeResuelveEnCuentasDestino(string codigo) =>
         codigo is "Treasury.Order.DestinationMissing" or "Treasury.Order.DestinationNotRegistered" or "Treasury.Order.DestinationWaiting";
@@ -116,11 +149,12 @@ public static class EtapasDeTesoreria
         (1, _) => ("enviarlo a aprobación.", null, null),
         (2, _) => ("lo aprueba quien tenga el permiso de aprobar lotes (con «una persona hace todo», también quien lo preparó).", null, null),
         (3, 1) => ("generar el archivo del banco.", null, null),
-        (3, 2) => ("digitar el pago en el portal del banco y marcarlo enviado, con quién lo digitó y quién lo autorizó.", null, null),
+        (3, 2) => ("hacer el pago en el portal del banco y, con la constancia, «Confirmar pagado» en el lote (lo deja enviado y pagado de una vez).",
+            $"/tesoreria/lotes?lote={Uri.EscapeDataString(numero)}", "Abrir el lote"),
         (3 or 5 or 6, 3) => ("emitir los cheques del lote.", "/tesoreria/cheques-girados", "Ir a Cheques girados"),
         (4, _) => ("descargar el archivo, cargarlo en el banco y marcarlo enviado.", "/tesoreria/archivos-de-pago", "Ir a Archivos de pago"),
-        (5 or 6, _) => ("registrar el resultado de cada orden (girada o rechazada) con su soporte.", $"/tesoreria/resultados?lote={Uri.EscapeDataString(numero)}",
-            "Registrar los resultados"),
+        (5 or 6, _) => ("cuando el banco confirme, «Confirmar pagado» en el lote con la constancia (todas sus órdenes de una vez); si alguna se rechazó, regístrela en Resultados del giro.",
+            $"/tesoreria/lotes?lote={Uri.EscapeDataString(numero)}", "Abrir el lote"),
         _ => null,
     };
 

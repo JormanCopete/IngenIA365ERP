@@ -26,6 +26,10 @@ el de ver, y el administrador trae los dos.
   - `Caja.CierreCiego` (`No` de fábrica, 2026-12-02; tres valores desde el 2026-12-03): con el arqueo sencillo, el cajero cuenta sin ver lo
     esperado y lo ve al registrar el conteo. Con `SoloEfectivo` sólo el efectivo se cuenta a ciegas y los demás medios vienen llenos con lo esperado;
     con `TodosLosMedios`, ninguno lo muestra (ver [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#cierre-ciego-con-el-arqueo-sencillo-2026-12-02)).
+  - `Caja.PuntoDeVentaEnRecaudo` (`No` de fábrica, 2026-12-04; `Ver` o `Concentrar`): Recaudo ve las cajas del punto de venta y, con `Concentrar`,
+    recibe todo su efectivo en la caja principal. `Concentrar` no se pone sin una oficina con caja principal. `Caja.CierreDelDiaUnico` (`No` de
+    fábrica) cierra el día de toda la oficina desde Recaudo, y no se pone sin `Concentrar` (ver
+    [mi-caja-y-arqueo.md](mi-caja-y-arqueo.md#el-punto-de-venta-dentro-de-recaudo-2026-12-04)).
   - `Caja.UnaPersonaHaceTodo` (apagado de fábrica, feature 031): quien registra una operación de la caja también la aprueba o la confirma (ver
     [recaudo-una-persona-y-saldos-a-favor.md](recaudo-una-persona-y-saldos-a-favor.md)).
   - `Caja.MedioDeSaldoAFavor` (vacío de fábrica, feature 031): el código del medio con que la caja usa los saldos a favor de la persona (misma receta).

@@ -142,27 +142,12 @@ public sealed class ReissueDisbursementOrderCommandHandler(
         }, ct);
     }
 
-    /// <summary>El beneficiario del giro nuevo: el pedido (o el deudor) con la cuenta de la entrada; en transferencia la cuenta es obligatoria.</summary>
-    private async Task<Result<BeneficiarioResuelto>> BeneficiarioAsync(ReissueDisbursementOrderCommand request, Domain.Entities.Core.Person deudor, CancellationToken ct)
-    {
-        var persona = deudor;
-        if (request.Beneficiary is { } b && b.PersonPublicId != deudor.PublicId)
-        {
-            var otra = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.PublicId == b.PersonPublicId && !p.IsDeleted, ct);
-            if (otra is null) return Result.Failure<BeneficiarioResuelto>(new Error(ErroresDeGobierno.CodigoPersonaInexistente, "El beneficiario no existe en el maestro de personas."));
-            persona = otra;
-        }
-        var banco = request.Beneficiary?.BankPublicId is { } id
-            ? await db.Banks.AsNoTracking().Where(x => x.PublicId == id && !x.IsDeleted).Select(x => new { x.Id, x.TransferCode }).FirstOrDefaultAsync(ct)
-            : null;
-        var tipo = BeneficiaryInput.Tipo(request.Beneficiary?.AccountType);
-        var cuenta = request.Beneficiary?.AccountNumber?.Trim();
-        if (request.Form == DisbursementForm.Transfer && (banco is null || tipo is null || string.IsNullOrWhiteSpace(cuenta)))
-            return Result.Failure<BeneficiarioResuelto>(ErroresDeDesembolso.SinCuentaDelBeneficiario());
-        var transferencia = request.Form == DisbursementForm.Transfer;
-        return Result.Success(new BeneficiarioResuelto(persona.Id, persona.PublicId, persona.IdType, persona.TaxId, ReferenciasDeGobierno.Nombre(persona),
-            transferencia ? banco?.Id : null, transferencia ? banco?.TransferCode : null, transferencia ? tipo : null, transferencia ? cuenta : null));
-    }
+    /// <summary>
+    /// El beneficiario del giro nuevo, con la misma regla del desembolso (<see cref="BeneficiarioDelGiro"/>): el pedido (o el deudor) con la cuenta de la entrada;
+    /// en transferencia la cuenta es obligatoria y un pago a tercero la conserva.
+    /// </summary>
+    private Task<Result<BeneficiarioResuelto>> BeneficiarioAsync(ReissueDisbursementOrderCommand request, Domain.Entities.Core.Person deudor, CancellationToken ct) =>
+        BeneficiarioDelGiro.ResolverAsync(db, request.Form, request.Beneficiary, deudor, ct);
 
     private static Result<DisbursementOrderDto> Falla(Error e) => Result.Failure<DisbursementOrderDto>(e);
 }

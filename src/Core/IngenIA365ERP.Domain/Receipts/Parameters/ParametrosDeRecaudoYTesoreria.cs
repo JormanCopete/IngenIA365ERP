@@ -202,6 +202,25 @@ public static class ParametrosDeRecaudoYTesoreria
     /// </summary>
     public const string CajaPuntoDeVentaEntregaALaCajaPrincipal = "Caja.PuntoDeVentaEntregaALaCajaPrincipal";
 
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño, fase 2 de las cajas): el punto de venta dentro de Recaudo. <see cref="PuntoDeVentaEnRecaudoNo"/> (el defecto, como hasta
+    /// ese día): cada uno con lo suyo. <see cref="PuntoDeVentaEnRecaudoVer"/>: las cajas del punto de venta (unidas en la caja única y sueltas) se ven en las
+    /// Cajas del día de Recaudo con su estado y su efectivo. <see cref="PuntoDeVentaEnRecaudoConcentrar"/>: además todo el efectivo del punto de venta llega a
+    /// la caja principal —la caja única lo pasa a Recaudo al entregar o llevar a la caja fuerte, la caja suelta sólo lo entrega a la principal o lo lleva a la
+    /// caja fuerte al cerrar— y la caja principal cierra de última. Se lee al momento de cada operación.
+    /// </summary>
+    public const string CajaPuntoDeVentaEnRecaudo = "Caja.PuntoDeVentaEnRecaudo";
+
+    /// <summary>Valores de <see cref="CajaPuntoDeVentaEnRecaudo"/>.</summary>
+    public const string PuntoDeVentaEnRecaudoNo = "No", PuntoDeVentaEnRecaudoVer = "Ver", PuntoDeVentaEnRecaudoConcentrar = "Concentrar";
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño, fase 2 de las cajas): un solo cierre del día por oficina, desde Recaudo, que exige todas las cajas de Recaudo y del punto
+    /// de venta cerradas y entregadas y cierra con él los días del punto de venta de la oficina. Apagado por defecto (cada uno cierra su día). Sólo se
+    /// enciende con <see cref="CajaPuntoDeVentaEnRecaudo"/> en <see cref="PuntoDeVentaEnRecaudoConcentrar"/>.
+    /// </summary>
+    public const string CajaCierreDelDiaUnico = "Caja.CierreDelDiaUnico";
+
     /// <summary>Valores de <see cref="CajaFormaDeConteoDelEfectivo"/>.</summary>
     public const string ConteoAElegir = "AElegir", ConteoPorDenominaciones = "Denominaciones", ConteoPorValorGlobal = "ValorGlobal";
     public const string CajaAnticipoMinimoUnaCuota = "Caja.AnticipoMinimoUnaCuota";
@@ -347,6 +366,12 @@ public static class ParametrosDeRecaudoYTesoreria
                 [ConsignacionNo, ConsignacionSoloCajaPrincipal, ConsignacionTodasLasCajas], ConsignacionNo, R1),
             SiNo(ModuloRecaudo, CajaPuntoDeVentaEntregaALaCajaPrincipal,
                 "En una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a la caja fuerte —al cerrar o a mano— lo recibe y lo cuenta la caja principal de Recaudo, en «Entregas por recibir» de Mi caja. Si cuenta distinto, la diferencia va al cajero del punto de venta o al gasto según Caja.FaltanteDelArqueoSencillo, y el sobrante a sobrantes de caja. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.",
+                false, R1),
+            Eleccion(ModuloRecaudo, CajaPuntoDeVentaEnRecaudo,
+                "El punto de venta dentro de Recaudo. «No» (el defecto): cada uno con lo suyo. «Ver»: las cajas del punto de venta —las unidas a una caja de Recaudo y las sueltas— salen en Cajas del día de Recaudo con su estado y su efectivo. «Concentrar»: además todo el efectivo del punto de venta llega a la caja principal: con la caja única, al entregar o llevar a la caja fuerte desde Recaudo el sistema pasa primero a Recaudo el efectivo del punto de venta, y la caja del punto de venta unida ya no registra movimientos de caja por su lado; la caja suelta, al cerrar, sólo entrega a la caja principal o lleva a la caja fuerte (el fondo fijo se queda), y la caja principal no cierra mientras una caja suelta de la oficina siga abierta. «Concentrar» exige una caja principal en la oficina (Configuración de Recaudo → Bóvedas, modo caja principal).",
+                [PuntoDeVentaEnRecaudoNo, PuntoDeVentaEnRecaudoVer, PuntoDeVentaEnRecaudoConcentrar], PuntoDeVentaEnRecaudoNo, R1),
+            SiNo(ModuloRecaudo, CajaCierreDelDiaUnico,
+                "Un solo cierre del día por oficina, desde Recaudo → Cierre del día: muestra cada caja de Recaudo y del punto de venta de la oficina y sólo cierra cuando todas están cerradas, sin entregas por recibir, sin diferencias por resolver y sin solicitudes de reapertura; al cerrar quedan cerrados también los días del punto de venta de la oficina (sin remesa: el efectivo ya está en la caja principal o en la caja fuerte) y reabrir el día de Recaudo los reabre. El cierre del día del punto de venta ya no se hace por su lado. Sólo se enciende con Caja.PuntoDeVentaEnRecaudo en «Concentrar».",
                 false, R1),
             SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
                 "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",

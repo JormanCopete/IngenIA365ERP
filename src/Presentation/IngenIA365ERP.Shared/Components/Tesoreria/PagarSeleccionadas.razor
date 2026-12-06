@@ -7,7 +7,9 @@
 
 @* Feature 034 (pedido del dueño): «Pagar seleccionadas» desde la bandeja. Arma los lotes de las órdenes listas elegidas sin ir a otra pantalla: un lote por
    cuenta de salida y forma (las que ya tienen cuenta programada salen de ella; los cheques van aparte), y los envía a aprobación si se pide. Al terminar
-   dice qué lotes quedaron, qué sigue con cada uno y qué órdenes no entraron y por qué. *@
+   dice qué lotes quedaron, qué sigue con cada uno y qué órdenes no entraron y por qué.
+   Flujo simple (2026-12-04): con «enviar a aprobación» marcado, cada lote se arma, se envía y —si la empresa tiene «una persona hace todo» y usted puede
+   aprobar— se aprueba en una sola operación del servidor (pay-now). Lo ya pagado por PSE o débito va siempre por el portal. *@
 <SfDialog @bind-Visible="_visible" Header="@Titulo" Width="820px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
         <Content>
@@ -23,6 +25,7 @@
                             @if (paso is { } p) { <div>Qué sigue: @p.Texto @if (p.Enlace is not null) { <a href="@p.Enlace">@p.Rotulo</a> }</div> }
                         </div>
                     }
+                    @foreach (var aviso in _avisos) { <p class="aviso aviso-alerta">@aviso</p> }
                     @if (_noEntraron.Count > 0)
                     {
                         <h5>Órdenes que no entraron</h5>
@@ -59,7 +62,7 @@
                                 </select>
                             </label>
                         }
-                        <label class="campo-check"><input type="checkbox" @bind="_enviar" /> Enviarlos a aprobación al armarlos</label>
+                        <label class="campo-check"><input type="checkbox" @bind="_enviar" /> Enviarlos a aprobación (y aprobarlos, si usted puede)</label>
                     </div>
                     <h5>Se armarán @Grupos.Count lote(s)</h5>
                     <table class="data-grid">
@@ -101,6 +104,7 @@
     private IReadOnlyList<UsoDelFondoDto> _usos = [];
     private readonly List<LoteDePagoDto> _hechos = [];
     private readonly List<(string Numero, string Motivo)> _noEntraron = [];
+    private readonly List<string> _avisos = [];
     private string _cuenta = "", _uso = "";
     private int _forma = 1, _sinCuenta, _transferencias, _ignoradas;
     private DateOnly _fecha = Hoy;
@@ -112,13 +116,13 @@
     private sealed record Grupo(Guid? Cuenta, int Forma, IReadOnlyList<OrdenDePagoDto> Ordenes);
 
     private string Titulo => _ordenes.Count == 1 ? $"Pagar la orden {_ordenes[0].Number}" : $"Pagar {_ordenes.Count} órdenes";
-    private string Boton => Grupos.Count == 1 ? (_enviar ? "Armar el lote y enviarlo a aprobación" : "Armar el lote") : $"Armar {Grupos.Count} lotes";
+    private string Boton => Grupos.Count == 1 ? (_enviar ? "Pagar" : "Armar el lote") : _enviar ? $"Pagar ({Grupos.Count} lotes)" : $"Armar {Grupos.Count} lotes";
     private Guid? CuentaElegida => Guid.TryParse(_cuenta, out var c) ? c : null;
     private bool EsDelFondo => CuentaElegida is { } c && _cuentas.Any(x => x.PublicId == c && (x.Purposes & 16) != 0);
     private bool Valido => _ordenes.Count > 0 && _fecha >= Hoy && Grupos.All(g => g.Cuenta is not null);
 
     private IReadOnlyList<Grupo> Grupos => _ordenes
-        .GroupBy(o => (Cuenta: o.ScheduledBankAccountPublicId ?? CuentaElegida, Forma: o.Form == 2 ? 3 : _forma))
+        .GroupBy(o => (Cuenta: o.ScheduledBankAccountPublicId ?? CuentaElegida, Forma: o.Form switch { 2 => 3, 4 => 2, _ => _forma }))
         .Select(g => new Grupo(g.Key.Cuenta, g.Key.Forma, g.ToList())).ToList();
 
     private string? NombreDeCuenta(Guid? cuenta) =>
@@ -133,8 +137,9 @@
         if (_ordenes.Count == 0) { await Notification.WarningAsync("Elija al menos una orden lista para pagar (etapa «Programado», estado «Lista»)."); return; }
         _hechos.Clear();
         _noEntraron.Clear();
+        _avisos.Clear();
         _sinCuenta = _ordenes.Count(o => o.ScheduledBankAccountPublicId is null);
-        _transferencias = _ordenes.Count(o => o.Form != 2);
+        _transferencias = _ordenes.Count(o => o.Form is 1 or 3);
         _fecha = Hoy;
         _uso = "";
         _usos = [];
@@ -176,14 +181,30 @@
         foreach (var g in Grupos)
         {
             var esDelFondo = _cuentas.Any(x => x.PublicId == g.Cuenta && (x.Purposes & 16) != 0);
-            var r = await LotesApi.CrearAsync(new CrearLoteRequest(g.Cuenta!.Value, g.Forma, _fecha, g.Ordenes.Select(o => o.PublicId).ToList(), null,
-                esDelFondo ? uso : null, null), new ClaveDeOperacion());
+            var pedido = new CrearLoteRequest(g.Cuenta!.Value, g.Forma, _fecha, g.Ordenes.Select(o => o.PublicId).ToList(), null, esDelFondo ? uso : null, null);
+            LoteDePagoDto lote;
+            if (_enviar)
+            {
+                // Flujo simple: armar, enviar y —si se puede— aprobar, en una operación.
+                var a = await LotesApi.PagarAhoraAsync(pedido, new ClaveDeOperacion());
+                if (!a.IsSuccess)
+                {
+                    foreach (var o in g.Ordenes) _noEntraron.Add((o.Number, a.ErrorMessage ?? "No se pudo armar el lote."));
+                    continue;
+                }
+                lote = a.Value!.Batch;
+                if (a.Value.Pending is { } pendiente) _avisos.Add($"Lote {lote.Number}: {pendiente}");
+                foreach (var p in lote.Pending) _noEntraron.Add((p.OrderNumber, EtapasDeTesoreria.Motivo(p.Reason)));
+                if (lote.OrderCount > 0) _hechos.Add(lote);
+                continue;
+            }
+            var r = await LotesApi.CrearAsync(pedido, new ClaveDeOperacion());
             if (!r.IsSuccess)
             {
                 foreach (var o in g.Ordenes) _noEntraron.Add((o.Number, r.ErrorMessage ?? "No se pudo armar el lote."));
                 continue;
             }
-            var lote = r.Value!;
+            lote = r.Value!;
             foreach (var p in lote.Pending) _noEntraron.Add((p.OrderNumber, EtapasDeTesoreria.Motivo(p.Reason)));
             if (_enviar && lote.Status == 1 && lote.OrderCount > 0)
             {

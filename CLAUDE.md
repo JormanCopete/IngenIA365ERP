@@ -831,7 +831,14 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     (`IRemesasDeTesoreria.RegistrarAsync`, el egreso como origen). Asiento `EfectivoEnTransito` ← `Caja` sin tercero; Tesorería confirma la remesa como la
     de la bóveda. Se anula sólo en su sesión y con la remesa en tránsito (`IRemesasDeTesoreria.AnularAsync`). Con
     `Caja.ConsignacionConfirmaConConstancia` (No de fábrica) y la constancia del banco, la remesa se confirma en la misma operación
-    (`IRemesasDeTesoreria.ConfirmarConConstanciaAsync`, `RemesaConfirmada`). Sin migración.
+    (`IRemesasDeTesoreria.ConfirmarConConstanciaAsync`, `RemesaConfirmada`). Con `Caja.PuntoDeVentaEnRecaudo` en «Concentrar», el efectivo de
+    la caja del punto de venta unida pasa antes a la sesión (`CajaUnica.TraspasarAsync`) y el tope ya lo cuenta (`EfectivoPorTraspasarAsync`). Sin migración.
+  - **El punto de venta dentro de Recaudo (2026-12-04, fase 2 de las cajas)**: `Caja.PuntoDeVentaEnRecaudo` (RCD; `No` de fábrica, `Ver`, `Concentrar`)
+    y `Caja.CierreDelDiaUnico` (`No` de fábrica; exige `Concentrar`). `Ver`: «Cajas del día» muestra el efectivo con la caja unida y las cajas sueltas del
+    punto de venta (`GetCashBoxesOverviewQuery`). `Concentrar` (exige una oficina con caja principal; sin ella el punto de venta sigue como siempre): la caja
+    suelta cierra sólo a la principal o a la caja fuerte, la principal cierra de última y, en la caja única, el efectivo del punto de venta pasa a Recaudo antes
+    de entregar (`CajaUnica.TraspasarAsync`). El cierre único: `CierreDelDiaDeLaOficina` cierra con lista de verificación los puntos de recaudo y de venta de
+    la oficina y reabre todo junto (`INV_DayCloses.ReceiptsDayClosePublicId`, migración aditiva `CierreDelDiaUnico`).
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:
@@ -1108,6 +1115,33 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     obligación nace con prefijo + aaaamm + lateral en seis dígitos (`ReglasDeCargoMasivo.NumeroPorUnidad`, `43-202612000246`, como el sistema
     anterior); la vista previa lo guarda en `LND_BulkChargeLines.LoanNumber` y un número que ya existe en Cartera queda omitido como ya cargado (así no
     se cobra otra vez el mes migrado). Migración aditiva `NumeroDelCargoPorUnidad`.
+
+- **Notas de ajuste de cartera (feature 035, rama `035-ajustes-de-cartera`, entrega A, 2026-12-04; sin merge ni despliegue)**: una nota
+  (`/cartera/ajustes`) abona créditos, cuentas, facturas y conceptos **sin dinero**, crea o usa saldos a favor y anticipos y lleva la contrapartida a
+  cuentas contables, con D1–D5 del dueño.
+  - **Cuadra por persona**: no se pasa valor entre asociados (D4). El lado lo fija `ContenidoDeLaNota.Lado`.
+  - **Se aplica entera o nada al aprobar.** Aprobar exige otra persona salvo `Ajustes.UnaPersonaHaceTodo` (D1) y es la fuente `AdjustmentNote` del
+    motor de aprobaciones, con monto por atribución.
+  - **El orquestador vive fuera de los módulos**, en `Application/AjustesDeCartera`:
+    - `ReglasDeLaNotaDeAjuste` revisa sin grabar, ensaya los recibos en un ámbito aparte que se revierte y sella la huella que exigen enviar y
+      aprobar;
+    - `AplicacionDeNotaDeAjuste` toma primero los cerrojos de Recaudo de todos y emite, por persona, un recibo sin caja (canal `Adjustment`, clase de documento
+      `AdjustmentReceipt`, medio sembrado `AJUSTE` de la clase nueva `PaymentMeansClass.Adjustment = 23`, también en `ClaseDeMedioDeRecaudo`, firmeza
+      inmediata; clave `AJU:{nota}:{persona}`) por el puerto `IAjustesEnRecaudo`;
+    - los saldos los mueve el hecho nuevo `SaldoAFavorAjustado` (SFJ);
+    - las cuentas van en un comprobante del módulo contable nuevo `AJU`, que no se reversa desde Comprobantes. Su tipo lo fija
+      `Ajustes.TipoDeComprobante` (uso «Módulo», módulo «Ajustes de cartera») y su puente es el rol de Recaudo `PuenteDeAjustes`, en cero por persona.
+  - **El motivo propone la cuenta** (D3); otra cuenta pide `Lending.Adjustments.FreeAccount`. Las cuentas deben estar habilitadas para
+    `AccountingModules.Adjustments`.
+  - **Subir saldos** sólo con `Ajustes.AumentarSaldos` (D2, vacío de fábrica).
+  - **Soporte** adjunto a la nota (`LendingAdjustmentNoteSupport`, no borrable).
+  - **Plano** `lending.adjustments` con ventana de pasos y guía en PDF (`GuiaDePlantilla`/`GuiaDePlantillaReport`, de la misma definición).
+  - Siete permisos `Lending.Adjustments.*`, ningún rol los trae.
+  - Migración aditiva `NotasDeAjusteDeCartera` (`AJU_AdjustmentNotes`, `…NoteLines`, `…Reasons`).
+  - **El movimiento dice la nota** (T033): el libro del crédito y el de la cuenta reconocen la nota por la clase del medio `Adjustment` y su referencia
+    (`MovimientosDeNotasDeAjuste`) y piden el motivo al puerto `INotasDeAjusteEnLosMovimientos`, que implementan las notas: los contratos no cambian y
+    Cartera no lee `AJU_`. Informe `adjustments` («Ajustes de cartera», `AdjustmentsReportQuery`, con `Lending.Adjustments.Read`).
+  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las e2e y las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor

@@ -31,7 +31,8 @@ public sealed record OrdenDePagoDto(Guid PublicId, string Number, int Origin, st
     string BeneficiaryName, string BeneficiaryTaxId, string? DestinationBankCode, string? DestinationAccountNumberMasked, decimal GrossAmount, decimal NetAmount,
     DateOnly PayDate, string Concept, int Status, IReadOnlyList<string> PendingReasons, int Flags, bool PaidByLendingFile, bool VoidRequested, bool GmfExempt,
     string? GmfExemptionReason, decimal? GmfEstimate, Guid? ReplacesOrderPublicId, string? BatchNumber, DateTime ReceivedAt,
-    Guid? ScheduledBankAccountPublicId = null, string? ScheduledBankAccountCode = null, string? ConsolidatedIntoNumber = null);
+    Guid? ScheduledBankAccountPublicId = null, string? ScheduledBankAccountCode = null, string? ConsolidatedIntoNumber = null,
+    string? DestinationBankName = null, string? DestinationAccountType = null);
 
 /// <summary>D-a (FR-229): la cuenta registrada del beneficiario con la que Tesorería completa el destino, y el motivo. (nuevo)</summary>
 public sealed record CompletarDestinoRequest(Guid PersonBankAccountPublicId, string Reason);
@@ -101,3 +102,10 @@ public sealed record CrearLoteRequest(Guid BankAccountPublicId, int Form, DateOn
 public sealed record ItemsDeLoteRequest(IReadOnlyList<Guid> Add, IReadOnlyList<Guid> Remove);
 
 public sealed record EnvioAlBancoRequest(string UploadedAtBankBy, string AuthorizedAtBankBy);
+
+/// <summary>Feature 034 (flujo simple): el lote tras «Pagar ahora» o «Confirmar pagado», su etapa, qué sigue y, si no llegó tan lejos, por qué.</summary>
+public sealed record LoteAvanzadoDto(LoteDePagoDto Batch, string Stage, string NextStep, string? Pending);
+
+/// <summary>Feature 034 (flujo simple): la fecha y la referencia del pago, la constancia (adjunta al lote) y, por el portal, quién digitó y quién autorizó.</summary>
+public sealed record ConfirmarPagadoRequest(DateOnly OccurredOn, string? TreasuryReference, Guid? SupportAttachmentPublicId, string? UploadedAtBankBy,
+    string? AuthorizedAtBankBy);

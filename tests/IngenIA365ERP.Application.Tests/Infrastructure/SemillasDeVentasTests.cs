@@ -62,8 +62,9 @@ public class SemillasDeVentasTests
     {
         using var db = TestDbContextFactory.Create();
 
-        // 2026-11-27 (feature 028, E4, T086): con él, el del cruce interno de la recogida de facturas en el desembolso, que no se ofrece al cobrar.
-        (await DefaultPaymentMeansSeeder.AplicarAsync(db, default)).Should().Be(2);
+        // 2026-11-27 (feature 028, E4, T086): con él, el del cruce interno de la recogida de facturas en el desembolso, que no se ofrece al cobrar;
+        // 2026-12-04 (feature 035): y el de las notas de ajuste de cartera.
+        (await DefaultPaymentMeansSeeder.AplicarAsync(db, default)).Should().Be(3);
 
         var medio = await db.PaymentMeans.SingleAsync(m => m.Code == DefaultPaymentMeansSeeder.CodigoEfectivo);
         medio.Should().BeEquivalentTo(new
@@ -117,7 +118,26 @@ public class SemillasDeVentasTests
         }, o => o.ExcludingMissingMembers());
         CatalogoDian.Embebido.MedioDePago(recogida.DianPaymentMeansCode, Hoy).Should().NotBeNull();
         (await DefaultPaymentMeansSeeder.AplicarAsync(db, default)).Should().Be(0);
-        (await db.PaymentMeans.CountAsync()).Should().Be(2);
+        (await db.PaymentMeans.CountAsync()).Should().Be(3);
+    }
+
+    /// <summary>2026-12-04 (feature 035): el medio sin dinero de las notas de ajuste de cartera, que tampoco se ofrece en la caja ni en el punto de venta.</summary>
+    [Fact]
+    public async Task El_medio_de_las_notas_de_ajuste_no_se_ofrece_en_ningun_lado_y_no_se_siembra_dos_veces()
+    {
+        using var db = TestDbContextFactory.Create();
+        await DefaultPaymentMeansSeeder.AplicarAsync(db, default);
+
+        var ajuste = await db.PaymentMeans.SingleAsync(m => m.Code == DefaultPaymentMeansSeeder.CodigoAjuste);
+        ajuste.Should().BeEquivalentTo(new
+        {
+            Class = PaymentMeansClass.Adjustment, CountMethod = CashCountMethod.None, AllowsChange = false, IsActive = true,
+            OfferedAtAllPointsOfSale = false, OfferedInAllChannels = false, OfferedForAllDocumentTypes = false,
+        }, o => o.ExcludingMissingMembers());
+        ajuste.Notes.Should().Be(DefaultPaymentMeansSeeder.NotaAjuste);
+        CatalogoDian.Embebido.MedioDePago(ajuste.DianPaymentMeansCode, Hoy).Should().NotBeNull();
+        (await DefaultPaymentMeansSeeder.AjusteAsync(db, default)).Should().Be(0);
+        (await db.PaymentMeans.CountAsync(m => m.Class == PaymentMeansClass.Adjustment)).Should().Be(1);
     }
 
     // ------------------------------------------------------------------------------------------ consumidor final --
