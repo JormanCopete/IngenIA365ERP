@@ -55,6 +55,13 @@ public static class MatricesDeRecaudoYTesoreria
     public static IReadOnlyList<string> Dimensiones { get; } =
         [Oficina, Punto, Caja, Medio, ClaseDeMedio, Concepto, Modulo, Naturaleza, ClaseDeRecaudador, CuentaPropia, OrigenDeLaOrden, ClaseDeOrden, Causa];
 
+    /// <summary>
+    /// Los roles que la completitud informa sin contarlos (2026-12-05, revisión de la feature 035): una cooperativa los necesita sólo si usa la función que los
+    /// mueve, y esa función revisa su cuenta antes de operar. El puente de las notas de ajuste: la revisión de la nota no la deja aplicar sin él
+    /// (<c>ReglasDeLaNotaDeAjuste</c>, campo «bridge»), así que una cooperativa que no usa notas activa Recaudo y llega al 100 % sin esa cuenta.
+    /// </summary>
+    public static IReadOnlySet<string> RolesOpcionales { get; } = new HashSet<string>(StringComparer.Ordinal) { RolesDeRecaudo.PuenteDeAjustes };
+
     private static RolDeLaMatriz R(string codigo, string nombre, params string[] dimensiones) => new(codigo, nombre, false, false, dimensiones);
 
     private static RolDeLaMatriz Resultado(string codigo, string nombre, params string[] dimensiones) => new(codigo, nombre, false, true, dimensiones);

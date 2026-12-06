@@ -3,6 +3,14 @@ using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Treasury;
+using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
+using IngenIA365ERP.Application.Tests.Common;
+using IngenIA365ERP.Domain.Entities.Accounting.Integration;
+using MediatR;
+using NSubstitute;
+using static IngenIA365ERP.Application.Tests.Accounting.Receipts.MatricesDePrueba;
 
 namespace IngenIA365ERP.Application.Tests.Accounting.Receipts;
 
@@ -67,5 +75,69 @@ public class PlantillaYCompletitudTests
                 hecho.ComprobanteSugerido.Should().BeOneOf("RR", "RB", "MC", "AR", "EG", "TP", "TB");
                 hecho.RolesPosibles.Should().OnlyContain(r => modulo.Rol(r) != null, $"{hecho.Tipo} sólo mueve roles de {modulo.Nombre}");
             }
+    }
+
+    // ----------------------------------------- 2026-12-05 (revisión de la 035): el puente de las notas no exige su cuenta para activar Recaudo --
+
+    [Fact]
+    public async Task El_puente_de_las_notas_de_ajuste_se_informa_como_opcional_y_no_cuenta_en_la_completitud()
+    {
+        var db = TestDbContextFactory.Create();
+        var reglas = new List<ReceiptsPostingRule>();
+        // Cada fila de la plantilla (sin configuración, una por rol) con su regla, menos el puente de las notas.
+        var plantilla = PlantillaDeLaMatriz.Filas(MatricesDeRecaudoYTesoreria.Recaudo, []);
+        foreach (var fila in plantilla.Where(f => f.Role != RolesDeRecaudo.PuenteDeAjustes))
+        {
+            var cuenta = Cuenta($"2{reglas.Count:0000000}");
+            db.ChartOfAccounts.Add(cuenta);
+            var deResultado = MatricesDeRecaudoYTesoreria.Recaudo.Rol(fila.Role)!.DeResultado;
+            reglas.Add(Regla<ReceiptsPostingRule>(fila.Role, cuenta, fila.FactType, deResultado: deResultado, dimensiones: r =>
+            {
+                r.TargetModule = fila.Dimensions.TargetModule;
+                r.TargetNature = fila.Dimensions.TargetNature;
+            }));
+        }
+        db.ReceiptsPostingRules.AddRange(reglas);
+        await db.SaveChangesAsync();
+
+        var sin = await Completitud(db);
+
+        sin.Percent.Should().Be(100m, "el puente de las notas no cuenta: una cooperativa que no usa notas activa Recaudo sin esa cuenta");
+        sin.Complete.Should().Be(sin.Total);
+        var opcionales = sin.Rows.Where(r => r.Role == RolesDeRecaudo.PuenteDeAjustes).ToList();
+        opcionales.Should().NotBeEmpty().And.OnlyContain(r => r.Status == "Optional" && r.Detail!.Contains("nota de ajuste"));
+        sin.Rows.Should().NotContain(r => r.Status == "Missing");
+
+        var puente = Cuenta("28959501");
+        db.ChartOfAccounts.Add(puente);
+        db.ReceiptsPostingRules.Add(Regla<ReceiptsPostingRule>(RolesDeRecaudo.PuenteDeAjustes, puente));
+        await db.SaveChangesAsync();
+
+        var con = await Completitud(db);
+
+        con.Total.Should().Be(sin.Total, "con o sin regla, el rol opcional no cuenta: el total no cambia al ponerle cuenta");
+        con.Rows.Where(r => r.Role == RolesDeRecaudo.PuenteDeAjustes).Should().OnlyContain(r => r.Status == "Complete" && r.AccountCode == "28959501");
+    }
+
+    [Fact]
+    public void Solo_el_puente_de_las_notas_de_ajuste_es_opcional()
+    {
+        MatricesDeRecaudoYTesoreria.RolesOpcionales.Should().BeEquivalentTo([RolesDeRecaudo.PuenteDeAjustes]);
+        MatricesDeRecaudoYTesoreria.Recaudo.Rol(RolesDeRecaudo.PuenteDeAjustes).Should().NotBeNull();
+    }
+
+    private static async Task<CompletitudDeModuloDto> Completitud(TestApplicationDbContext db)
+    {
+        var sender = Substitute.For<ISender>();
+        sender.Send(Arg.Any<GetModulePostingTemplateQuery>(), Arg.Any<CancellationToken>())
+            .Returns(ci => new GetModulePostingTemplateQueryHandler().Handle(ci.Arg<GetModulePostingTemplateQuery>(), default));
+        var lector = Substitute.For<ILectorDeParametros>();
+        lector.LeerAsync(default!, default!, default).ReturnsForAnyArgs(Task.FromResult(Result.Failure<ValorDeParametro>(new Error("Parameters.KeyNotFound", "x"))));
+        var reloj = Substitute.For<IDateTimeService>();
+        reloj.HoyLocal.Returns(Hoy);
+        var r = await new GetModuleCompletenessQueryHandler(sender, new ResolutorDeLaMatriz(db), lector, reloj)
+            .Handle(new GetModuleCompletenessQuery(MatricesDeRecaudoYTesoreria.Recaudo.Codigo), default);
+        r.IsSuccess.Should().BeTrue();
+        return r.Value;
     }
 }

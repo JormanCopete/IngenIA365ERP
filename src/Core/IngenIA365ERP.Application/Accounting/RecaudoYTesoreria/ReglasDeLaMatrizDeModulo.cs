@@ -79,7 +79,8 @@ public sealed record ReglaDeModuloDto(
 public sealed record FilaDePlantillaDeModuloDto(string FactType, string Role, string RoleName, DimensionesDeReglaDeModuloDto Dimensions, string Description,
     IReadOnlyList<string> Facts);
 
-/// <summary>Una fila de la completitud: <c>Complete</c>, <c>Missing</c>, <c>Ambiguous</c> o <c>ByLink</c> (lo resuelve el vínculo). (nuevo)</summary>
+/// <summary>Una fila de la completitud: <c>Complete</c>, <c>Missing</c>, <c>Ambiguous</c>, <c>ByLink</c> (lo resuelve el vínculo) u <c>Optional</c> (un rol
+/// opcional sin regla, que no cuenta: <see cref="MatricesDeRecaudoYTesoreria.RolesOpcionales"/>). (nuevo)</summary>
 public sealed record FilaDeCompletitudDeModuloDto(string FactType, string FactName, string Role, string RoleName, DimensionesDeReglaDeModuloDto Dimensions,
     string Status, string? AccountCode, string? Detail);
 
@@ -450,15 +451,20 @@ public sealed class GetModuleCompletenessQueryHandler(ISender sender, ResolutorD
                 var linea = new LineaDeHecho(f.Role, true, 1m, null, null, f.Dimensions.ComoDiccionario(), null);
                 var r = matriz.Resolver(tipo, linea, fecha);
                 var estado = r.IsSuccess ? "Complete" : r.Error.Code.EndsWith(".Ambiguous", StringComparison.Ordinal) ? "Ambiguous" : "Missing";
+                var detalle = r.IsSuccess ? null : r.Error.Message;
+                // Un rol opcional sin regla no es una falta: lo exige sólo la función que lo usa, al operar (MatricesDeRecaudoYTesoreria.RolesOpcionales).
+                if (estado == "Missing" && MatricesDeRecaudoYTesoreria.RolesOpcionales.Contains(f.Role))
+                    (estado, detalle) = ("Optional", "Sólo se exige al usarlo: la revisión de una nota de ajuste no la deja aplicar sin esta cuenta.");
                 filas.Add(new FilaDeCompletitudDeModuloDto(tipo, hecho.Nombre, f.Role, f.RoleName, f.Dimensions, estado, r.IsSuccess ? r.Value!.Cuenta.Code : null,
-                    r.IsSuccess ? null : r.Error.Message));
+                    detalle));
             }
         }
         foreach (var rol in modulo.Roles.Where(r => r.PorVinculo))
             foreach (var h in modulo.Hechos.Where(h => h.RolesPosibles.Contains(rol.Codigo)))
                 filas.Add(new FilaDeCompletitudDeModuloDto(h.Tipo, h.Nombre, rol.Codigo, rol.Nombre, new DimensionesDeReglaDeModuloDto(), "ByLink", null,
                     "Lo resuelve el vínculo de cada cuenta bancaria propia con su cuenta contable (Tesorería, cuentas propias)."));
-        var contables = filas.Where(x => x.Status != "ByLink").ToList();
+        // Los roles opcionales se informan y no cuentan, tengan o no regla: así el total no cambia al ponerles cuenta.
+        var contables = filas.Where(x => x.Status != "ByLink" && !MatricesDeRecaudoYTesoreria.RolesOpcionales.Contains(x.Role)).ToList();
         var completas = contables.Count(x => x.Status == "Complete");
         var porcentaje = contables.Count == 0 ? 100m : Math.Round(100m * completas / contables.Count, 2);
         return Result.Success(new CompletitudDeModuloDto(modulo.Codigo, fecha, noPasa, porcentaje, completas, contables.Count, filas));
