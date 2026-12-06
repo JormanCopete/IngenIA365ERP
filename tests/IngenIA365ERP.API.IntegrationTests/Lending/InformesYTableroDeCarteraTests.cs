@@ -45,6 +45,12 @@ public sealed class InformesYTableroDeCarteraTests(CentralIdentityApiFixture fx)
         "pending-installments", "associates", "advance-installments",
     ];
 
+    /// <summary>
+    /// Feature 035 (T033): los ajustes de cartera, de K1 y con datos de las personas. Además de <c>Lending.Reports.View</c> piden <c>Lending.Adjustments.Read</c>,
+    /// que la contadora trae por el <c>Lending.*.Read</c> de su perfil sugerido y el oficial no; sin él la vista no se ofrece y responde 404.
+    /// </summary>
+    private static readonly string[] VistasDeAjustes = ["adjustments"];
+
     /// <summary>K2 (fase 15, T0850): las dos vistas de la libranza, publicadas desde que la entrega vigente es K2; la del cuadre trae datos del deudor.</summary>
     private static readonly string[] VistasDeK2 = ["payroll-agreements", "payroll-deduction-reconciliation"];
 
@@ -103,11 +109,12 @@ public sealed class InformesYTableroDeCarteraTests(CentralIdentityApiFixture fx)
         todas.Where(v => v.GetProperty("availableFrom").GetInt32() >= 8).Select(v => v.GetProperty("key").GetString()).Should().BeEquivalentTo(VistasDeCaptaciones);
         var registro = todas.Where(v => v.GetProperty("availableFrom").GetInt32() <= 5).ToList();
         registro.Select(v => v.GetProperty("key").GetString()).Should()
-            .BeEquivalentTo(VistasDeK1.Concat(VistasDeK2).Concat(VistasDeK3).Concat(VistasDeK4).Concat(VistasDeK5));
+            .BeEquivalentTo(VistasDeK1.Concat(VistasDeAjustes).Concat(VistasDeK2).Concat(VistasDeK3).Concat(VistasDeK4).Concat(VistasDeK5));
         registro.Where(v => v.GetProperty("personalData").GetBoolean()).Select(v => v.GetProperty("key").GetString())
-            .Should().BeEquivalentTo(ConDatosDelDeudor.Append("payroll-deduction-reconciliation").Concat(VistasDeK3).Concat(VistasDeK4)
+            .Should().BeEquivalentTo(ConDatosDelDeudor.Concat(VistasDeAjustes).Append("payroll-deduction-reconciliation").Concat(VistasDeK3).Concat(VistasDeK4)
                 .Concat(["concentration", "issued-documents", "bureau-exclusions"]));
-        registro.Where(v => VistasDeK1.Contains(v.GetProperty("key").GetString())).Should().OnlyContain(v => v.GetProperty("availableFrom").GetInt32() == 1);
+        registro.Where(v => VistasDeK1.Concat(VistasDeAjustes).Contains(v.GetProperty("key").GetString()))
+            .Should().OnlyContain(v => v.GetProperty("availableFrom").GetInt32() == 1);
         registro.Where(v => VistasDeK2.Contains(v.GetProperty("key").GetString())).Should().OnlyContain(v => v.GetProperty("availableFrom").GetInt32() == 2);
         registro.Where(v => VistasDeK3.Contains(v.GetProperty("key").GetString())).Should().OnlyContain(v => v.GetProperty("availableFrom").GetInt32() == 3);
         registro.Where(v => VistasDeK4.Contains(v.GetProperty("key").GetString())).Should().OnlyContain(v => v.GetProperty("availableFrom").GetInt32() == 4);
@@ -120,6 +127,8 @@ public sealed class InformesYTableroDeCarteraTests(CentralIdentityApiFixture fx)
             "sin Lending.Loans.Read no se ofrecen las vistas con datos del deudor; la concentración sí, porque por línea, sector y pagaduría es agregada");
         foreach (var vista in ConDatosDelDeudor)
             (await CarteraE2E.MandarGetAsync(http, oficial, $"{Informes}/{vista}")).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{vista} sin Loans.Read");
+        foreach (var vista in VistasDeAjustes)
+            (await CarteraE2E.MandarGetAsync(http, oficial, $"{Informes}/{vista}")).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{vista} sin Lending.Adjustments.Read");
         (await CarteraE2E.MandarGetAsync(http, oficial, $"{Informes}/placement")).StatusCode.Should().Be(HttpStatusCode.OK);
 
         // (2) aging en json, y en xlsx sin y con ExportPersonalData.

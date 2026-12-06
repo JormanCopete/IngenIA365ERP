@@ -43,7 +43,8 @@ es lo que paga.
 - clase de documento «Nota de ajuste de cartera»;
 - medio del sistema «Ajuste de cartera» (`AJUSTE`);
 - número de la nota en la referencia;
-- clave `AJU:{nota}:{persona}`.
+- clave del recibo `AJU:{nota}:{persona}`; cada abono o consignación, `REC:AJU:{nota}:{persona}:{n}`, porque los contratos de Cartera y Captaciones
+  sólo admiten de Recaudo claves que empiezan con `REC:`.
 
 En el estado de cuenta, el pago sale con ese recibo, y el movimiento dice «Nota de ajuste AJ-… · motivo» (sin motivo, la justificación). Al anular la
 nota, su reverso dice «Anulación de la nota de ajuste AJ-…». Lo mismo en el detalle del crédito y en los movimientos de la cuenta.
@@ -88,7 +89,9 @@ tiene:
 
 ### Permisos
 
-**Ningún rol integrado los trae.** El administrador los asigna en Seguridad → Roles:
+**Ningún rol integrado los trae.** El administrador los asigna en Seguridad → Roles. Sólo la lectura llega sola: los perfiles sugeridos de sólo
+consulta de Cartera (contador, auditor y revisor fiscal) traen `Lending.*.Read`, que incluye `Lending.Adjustments.Read`. Quien se asigna un rol con
+permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las notas se lo asigna otro administrador.
 
 | Permiso | Para |
 |---|---|
@@ -235,6 +238,5 @@ Lo hacen las entregas siguientes:
   - bajar o subir un concepto de un crédito (interés, mora, seguro, otros) con contrapartida;
   - bajar o trasladar aportes y ahorros.
 - **Entrega C**: un solo comprobante para toda la nota.
-- **Pendiente de la A**: las pruebas e2e.
 
 **Pasar valor entre asociados** (D4) no está previsto.
