@@ -437,6 +437,13 @@ public static class AdjuntosDeModulo
     public const string SoporteDeRemesa = "TreasuryRemittanceSupport";
 
     /// <summary>
+    /// 2026-12-04 (feature 035): el soporte de una nota de ajuste de cartera (el acta, la carta o la orden que la respalda), que el motivo o el monto pueden
+    /// exigir. El dueño es la <b>nota</b> (su <c>PublicId</c>); se sube con <c>Lending.Adjustments.Register</c> mientras la nota está en borrador, se lee con
+    /// <c>Lending.Adjustments.Read</c> y no se borra. (nuevo)
+    /// </summary>
+    public const string SoporteDeNotaDeAjuste = "LendingAdjustmentNoteSupport";
+
+    /// <summary>
     /// 2026-12-02: el soporte de una orden de pago manual (factura, cuenta de cobro o acta). La orden todavía no existe cuando se sube, así que el dueño es el
     /// <b>beneficiario</b> (su <c>PublicId</c> de persona); se sube con <c>Treasury.ManualOrders.Create</c>, se lee con el mismo permiso y no se borra. Antes la
     /// pantalla pedía el identificador del adjunto en un cuadro de texto y no había cómo subirlo. (nuevo)
@@ -664,6 +671,7 @@ public static class AdjuntosDeModulo
             DocumentoDeGarantia => LeerGarantias,
             ConsentimientoDeNovedad => LeerNovedades,
             SoporteDeEventoDelDeudor or SoporteDeCastigo or ReporteDeCastigos => LeerCreditos,
+            SoporteDeNotaDeAjuste => "Lending.Adjustments.Read",
             SoporteDeIndicadorRegulatorio => VerIndicadores,
             CorreccionDeDocumento => CorregirDocumentos,
             SoporteDelFondoDeLiquidez => VerFondoDeLiquidez,
@@ -930,6 +938,17 @@ public static class AdjuntosDeModulo
                 return new Error("Generic.NotFound", "Persona no encontrada.");
             return null;
         }
+        if (ownerEntityType == SoporteDeNotaDeAjuste)
+        {
+            // 2026-12-04 (feature 035): el soporte de una nota de ajuste en borrador, de quien registra notas; en otro estado la nota ya no cambia.
+            var estado = await db.AdjustmentNotes.AsNoTracking().Where(n => n.PublicId == ownerEntityPublicId && !n.IsDeleted)
+                .Select(n => (Domain.Enums.Adjustments.AdjustmentNoteStatus?)n.Status).FirstOrDefaultAsync(ct);
+            if (estado is null || !await permisos.HasPermissionAsync("Lending.Adjustments.Register", ct))
+                return new Error("Generic.NotFound", "Nota de ajuste no encontrada.");
+            return estado == Domain.Enums.Adjustments.AdjustmentNoteStatus.Draft
+                ? null
+                : new ErrorConDatos(AttachmentErrorCodes.OwnerLocked, "La nota de ajuste ya no está en borrador: su soporte no cambia.", new { ownerEntityType });
+        }
         if (ownerEntityType == SoporteDeRemesa)
         {
             // 2026-12-01: la constancia de una remesa que exista, de quien confirma remesas.
@@ -1150,6 +1169,10 @@ public static class AdjuntosDeModulo
         if (ownerEntityType == SoporteDeTitularidad)
             return new ErrorConDatos(AttachmentErrorCodes.OwnerLocked,
                 "Es un soporte de la titularidad de una cuenta (representación, beneficiarios, firma u origen de fondos): se conserva y no se puede borrar.",
+                new { ownerEntityType });
+        // 2026-12-04 (feature 035): el soporte de una nota de ajuste respalda lo que la nota movió.
+        if (ownerEntityType == SoporteDeNotaDeAjuste)
+            return new ErrorConDatos(AttachmentErrorCodes.OwnerLocked, "Es el soporte de una nota de ajuste de cartera: se conserva y no se puede borrar.",
                 new { ownerEntityType });
         // Feature 013, K3 (US14): los soportes del castigo y del reporte al supervisor respaldan lo que se castigó.
         if (ownerEntityType is SoporteDeCastigo or ReporteDeCastigos)

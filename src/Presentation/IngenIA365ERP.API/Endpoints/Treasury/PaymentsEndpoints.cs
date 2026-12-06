@@ -102,6 +102,15 @@ public class PaymentsEndpoints : ICarterModule
                     OperationKey = http.ClaveDeOperacion(),
                 }, ct))
             .WithName("Treasury_PaymentBatches_SentByPortal").ConClaveDeOperacion().RequirePermission(MarcarEnviado);
+        // Feature 034 (2026-12-04, flujo simple): «Pagar ahora» arma, envía y —si la persona puede— aprueba el lote; «Confirmar pagado» lo marca enviado por el
+        // portal y registra pagadas sus órdenes con una constancia.
+        lotes.MapPost("/pay-now", async (PayOrdersNowCommand body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(body with { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Treasury_PaymentBatches_PayNow").ConClaveDeOperacion().RequirePermission(PrepararLotes);
+        lotes.MapPost("/{id:guid}/confirm-paid", async (Guid id, ConfirmarPagadoRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new ConfirmBatchPaidCommand(id, body.OccurredOn, body.TreasuryReference, body.SupportAttachmentPublicId, body.UploadedAtBankBy,
+                    body.AuthorizedAtBankBy) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Treasury_PaymentBatches_ConfirmPaid").ConClaveDeOperacion().RequirePermission("Treasury.Results.Register");
 
         // US26 (T0169; FR-153): la vista de las órdenes a cuentas cambiadas; la fase 20 la lleva al centro de reportes con su exportación.
         var vistas = TreasuryGroup.Grupo(app, "/reports", "Tesorería Informes");
@@ -136,4 +145,7 @@ public class PaymentsEndpoints : ICarterModule
     public sealed record AgruparRequest(IReadOnlyList<Guid>? OrderPublicIds, string? Reason);
 
     public sealed record EnvioRequest(string? UploadedAtBankBy, string? AuthorizedAtBankBy);
+
+    public sealed record ConfirmarPagadoRequest(DateOnly OccurredOn, string? TreasuryReference, Guid? SupportAttachmentPublicId, string? UploadedAtBankBy,
+        string? AuthorizedAtBankBy);
 }

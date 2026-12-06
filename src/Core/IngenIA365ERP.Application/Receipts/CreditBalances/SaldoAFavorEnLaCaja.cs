@@ -48,7 +48,8 @@ public static class SaldoAFavorEnLaCaja
     /// <summary>Los saldos genéricos abiertos de la persona con algo disponible (sin los anticipos de concepto).</summary>
     private static IQueryable<PayerCreditBalance> Abiertos(IApplicationDbContext db, int persona) =>
         db.PayerCreditBalances.Where(s => s.PersonId == persona && s.Status == PayerCreditBalanceState.Open && s.Balance > 0m && s.MiscConceptId == null
-                                          && s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance);
+                                          && s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance
+                        && s.Origin != PayerCreditBalanceOrigin.AdjustmentAdvance);
 
     /// <summary>Lo disponible de la persona.</summary>
     public static async Task<decimal> DisponibleAsync(IApplicationDbContext db, int persona, CancellationToken ct) =>

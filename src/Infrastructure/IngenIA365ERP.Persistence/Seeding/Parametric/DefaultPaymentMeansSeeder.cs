@@ -42,6 +42,12 @@ public sealed class DefaultPaymentMeansSeeder : IDataSeeder
     public const string NotaRecogida = "Sembrado por el sistema. Lo usa el recibo sin caja con que el desembolso de un crédito recoge facturas a crédito de "
         + "Comercial: no entra dinero y no se ofrece en la caja ni en el punto de venta.";
 
+    /// <summary>2026-12-04 (feature 035): el medio sin dinero de las notas de ajuste de cartera.</summary>
+    public const string CodigoAjuste = "AJUSTE";
+
+    public const string NotaAjuste = "Sembrado por el sistema. Lo usa el recibo sin caja de una nota de ajuste de cartera: no entra dinero, su contrapartida es "
+        + "el puente «ajustes de cartera por aplicar» y no se ofrece en la caja ni en el punto de venta.";
+
     public int Order => 86;
     public SeedCategory Category => SeedCategory.Parametric;
     public SeedScope Scope => SeedScope.Tenant;
@@ -56,7 +62,7 @@ public sealed class DefaultPaymentMeansSeeder : IDataSeeder
     /// <summary>La semilla sobre cualquier contexto de la cooperativa (probable con InMemory).</summary>
     public static async Task<int> AplicarAsync(IApplicationDbContext db, CancellationToken ct)
     {
-        var sembrados = await RecogidaAsync(db, ct);
+        var sembrados = await RecogidaAsync(db, ct) + await AjusteAsync(db, ct);
         if (await db.PaymentMeans.IgnoreQueryFilters().AnyAsync(m => m.Code == CodigoEfectivo, ct)) return sembrados;
 
         db.PaymentMeans.Add(new PaymentMeans
@@ -112,6 +118,39 @@ public sealed class DefaultPaymentMeansSeeder : IDataSeeder
             IsActive = true,
             ValidFrom = CashDenominationsSeeder.VigenciaDeLaSemilla,
             Notes = NotaRecogida,
+            CreatedBy = SeedContext.ParametricCreatedBy,
+        });
+        await db.SaveChangesAsync(ct);
+        return 1;
+    }
+
+    /// <summary>
+    /// 2026-12-04 (feature 035): el medio <see cref="CodigoAjuste"/> de la clase <c>Adjustment</c>, si no hay ninguno de esa clase ni otro medio con ese código
+    /// (también de baja): como el de la recogida, no se ofrece en ningún lado, sin arqueo ni vueltas. Devuelve cuántos sembró.
+    /// </summary>
+    public static async Task<int> AjusteAsync(IApplicationDbContext db, CancellationToken ct)
+    {
+        if (await db.PaymentMeans.IgnoreQueryFilters().AnyAsync(m => m.Code == CodigoAjuste || m.Class == PaymentMeansClass.Adjustment, ct)) return 0;
+        db.PaymentMeans.Add(new PaymentMeans
+        {
+            Code = CodigoAjuste,
+            Name = "Ajuste de cartera",
+            DisplayOrder = 999,
+            Class = PaymentMeansClass.Adjustment,
+            RequiresReference = false,
+            AllowsChange = false,
+            AllowsPartial = true,
+            UniqueReference = false,
+            CountMethod = CashCountMethod.None,
+            RequiresTerminalBatchAtClose = false,
+            ToleranceAmount = 0m,
+            DianPaymentMeansCode = CodigoDianRecogida,
+            OfferedAtAllPointsOfSale = false,
+            OfferedInAllChannels = false,
+            OfferedForAllDocumentTypes = false,
+            IsActive = true,
+            ValidFrom = CashDenominationsSeeder.VigenciaDeLaSemilla,
+            Notes = NotaAjuste,
             CreatedBy = SeedContext.ParametricCreatedBy,
         });
         await db.SaveChangesAsync(ct);

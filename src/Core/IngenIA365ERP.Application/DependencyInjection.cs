@@ -356,6 +356,7 @@ public static class DependencyInjection
         // Feature 034: el egreso directo como una sola operación del servidor.
         services.AddScoped<Egresos.ReglasDelEgresoDirecto>();
         services.AddScoped<Egresos.ReglasDelPagoDeLoCausado>();
+        services.AddScoped<Treasury.Batches.PermisosDelFlujoSimple>();
         services.AddScoped<Treasury.Batches.GuardasDeAprobacionDelLote>();
         services.AddScoped<Treasury.Results.RegistroDeResultadosDelGiro>();
         services.AddScoped<Treasury.Accounting.EmisionDeTesoreria>();
@@ -418,6 +419,16 @@ public static class DependencyInjection
         // 2026-11-27 (feature 028, E4, T085): la recogida de facturas a crédito de Comercial en el desembolso (Recaudo ofrece, Cartera usa).
         services.AddScoped<Receipts.Integration.RecogidaEnRecaudo>();
         services.AddScoped<Common.Integration.Receipts.IRecogidaEnRecaudo>(sp => sp.GetRequiredService<Receipts.Integration.RecogidaEnRecaudo>());
+        // 2026-12-04 (feature 035): las notas de ajuste de cartera (Recaudo ofrece recibos sin caja y saldos a favor; la nota usa).
+        services.AddScoped<Receipts.Integration.AjustesEnRecaudo>();
+        services.AddScoped<Common.Integration.Receipts.IAjustesEnRecaudo>(sp => sp.GetRequiredService<Receipts.Integration.AjustesEnRecaudo>());
+        services.AddScoped<AjustesDeCartera.ComprobanteDeLaNota>();
+        services.AddScoped<AjustesDeCartera.AplicacionDeNotaDeAjuste>();
+        services.AddScoped<AjustesDeCartera.ReglasDeLaNotaDeAjuste>();
+        services.AddScoped<AjustesDeCartera.NotasDeAjuste>();
+        services.AddScoped<Common.Approvals.IFuenteDeAprobacion, AjustesDeCartera.FuenteDeAprobacionDeAjustes>();
+        // T033 (FR-018): el motivo de la nota en los movimientos de los créditos y las cuentas.
+        services.AddScoped<Common.Integration.Adjustments.INotasDeAjusteEnLosMovimientos, AjustesDeCartera.NotasDeAjusteEnLosMovimientos>();
         // Feature 015, T0183b: los requisitos de la activación mínima de los dos módulos.
         services.AddScoped<Receipts.Activation.RequisitosDeActivacionDeRecaudo>();
         services.AddScoped<Treasury.Activation.RequisitosDeActivacionDeTesoreria>();

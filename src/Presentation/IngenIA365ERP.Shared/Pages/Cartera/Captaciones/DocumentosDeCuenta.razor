@@ -55,7 +55,7 @@
                                 <tr>
                                     <td>@l.ValueDate.ToString("dd/MM/yyyy")</td>
                                     <td>@l.OperationNumber</td>
-                                    <td>@TipoDeLinea(l.Kind)</td>
+                                    <td>@TipoDeLinea(l.Kind)@(l.Description is { } d ? $" · {d}" : "")</td>
                                     <td class="numero">@Pesos(l.Amount)</td>
                                     <td class="numero">@Pesos(l.Withholding)</td>
                                     <td class="numero">@Pesos(l.Gmf)</td>

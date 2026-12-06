@@ -169,6 +169,16 @@ public class LendingReportsEndpoints : ICarterModule
         // 2026-11-27 (feature 028, HU8, T053; api.md §5): las recogidas de los desembolsos del rango (branch, line, advisor y productKind), con datos del
         // deudor.
         group.MapVistaDeCartera(PayoffsReportQueryHandler.Vista, (f, q) => new PayoffsReportQuery(f, Texto(q, PayoffsReportQueryHandler.FiltroDeClase)));
+        // 2026-12-04 (feature 035, T033; FR-018): las líneas de las notas de ajuste aplicadas o anuladas (branch, status, reason, user, document, lineKind,
+        // account), con datos de las personas y con Lending.Adjustments.Read.
+        group.MapVistaDeCartera(Application.AjustesDeCartera.AdjustmentsReportQueryHandler.Vista,
+            (f, q) => new Application.AjustesDeCartera.AdjustmentsReportQuery(f,
+                Texto(q, Application.AjustesDeCartera.AdjustmentsReportQueryHandler.FiltroDeEstado),
+                Texto(q, Application.AjustesDeCartera.AdjustmentsReportQueryHandler.FiltroDeMotivo),
+                Texto(q, Application.AjustesDeCartera.AdjustmentsReportQueryHandler.FiltroDeUsuario),
+                Texto(q, Application.AjustesDeCartera.AdjustmentsReportQueryHandler.FiltroDeDocumento),
+                Texto(q, Application.AjustesDeCartera.AdjustmentsReportQueryHandler.FiltroDeClase),
+                Texto(q, Application.AjustesDeCartera.AdjustmentsReportQueryHandler.FiltroDeCuenta)));
         foreach (var vista in Application.Lending.Deposits.Reports.DepositRegulatoryPreviewReportQueryHandler.Todas)
             group.MapVistaDeCartera(vista,
                 (f, q) => new Application.Lending.Deposits.Reports.DepositRegulatoryPreviewReportQuery(f, vista.Key, Entero(q, "year"), Entero(q, "month")));

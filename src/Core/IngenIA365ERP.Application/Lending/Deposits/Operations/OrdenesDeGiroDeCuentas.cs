@@ -335,12 +335,15 @@ public sealed class OrdenesDeGiroDeCuentas(
     public async Task<IReadOnlyList<MemberAccount>> CuentasDelRetiroAsync(MembershipWithdrawal retiro, CancellationToken ct)
     {
         // Los Id primero: un AsNoTracking en una subconsulta vuelve sin seguimiento la consulta entera y el cierre no se guardaría.
-        var nombradas = await db.MembershipWithdrawalLines.AsNoTracking()
+        var lineas = await db.MembershipWithdrawalLines.AsNoTracking()
             .Where(l => l.MembershipWithdrawalId == retiro.Id && l.SettlementVersion == retiro.SettlementVersion && l.MemberAccountId != null
                         // US6 (T175): los CDAT vigentes van informativos y siguen hasta su vencimiento: no son cuentas del retiro.
                         && l.Kind != MembershipWithdrawalLineKind.TermDepositBalance)
-            .Select(l => l.MemberAccountId!.Value).Distinct().ToListAsync(ct);
-        nombradas.Add(retiro.ContributionAccountId);
+            .Select(l => new { Cuenta = l.MemberAccountId!.Value, l.Kind }).ToListAsync(ct);
+        var nombradas = lineas.Select(l => l.Cuenta).Distinct().ToList();
+        // 2026-12-04: con varias cuentas de aportes, la liquidación nombra cada cuenta de aportes que entró (también en cero); la del trámite se agrega
+        // sólo si ninguna línea nombra aportes (una sola cuenta en cero, o la liquidación de antes de ese día).
+        if (!lineas.Any(l => l.Kind == MembershipWithdrawalLineKind.ContributionBalance)) nombradas.Add(retiro.ContributionAccountId);
         return await db.MemberAccounts.Where(a => nombradas.Contains(a.Id)).OrderBy(a => a.Id).ToListAsync(ct);
     }
 

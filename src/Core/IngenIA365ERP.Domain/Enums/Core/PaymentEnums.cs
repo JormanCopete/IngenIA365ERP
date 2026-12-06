@@ -16,6 +16,13 @@ public enum PaymentMeansClass
     /// </summary>
     InternalOffset = 22,
 
+    /// <summary>
+    /// 2026-12-04 (feature 035): el medio sin dinero de una nota de ajuste de cartera (canal <c>Adjustment</c>). Su contrapartida es el puente «ajustes de cartera
+    /// por aplicar» (rol <c>PuenteDeAjustes</c>), que el comprobante de la nota salda. Lo deja la semilla y nunca se ofrece en la caja ni en el punto de venta.
+    /// (nuevo)
+    /// </summary>
+    Adjustment = 23,
+
     Other = 99,
 }
 
