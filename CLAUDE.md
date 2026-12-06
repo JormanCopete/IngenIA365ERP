@@ -1123,6 +1123,9 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
   - **Se aplica entera o nada al aprobar.** Aprobar exige otra persona salvo `Ajustes.UnaPersonaHaceTodo` (D1) y es la fuente `AdjustmentNote` del
     motor de aprobaciones, con monto por atribución. «Otra persona» que **quien la armó, cambió, revisó o envió** (2026-12-05): la nota los anota en
     `ParticipantUserIdsJson` (migración aditiva `ParticipantesDeLaNotaDeAjuste`) y enviar los pasa al motor como participantes.
+  - **La fuente pide Recaudo, las reglas y la aplicación al aprobar** (`IServiceProvider`), nunca en su constructor (2026-12-05): el motor recibe todas
+    las fuentes y ese grafo vuelve a él por `IContratoDeCuentas`. El ciclo pasaba por fábricas, el contenedor no lo detectaba y la primera solicitud de
+    crédito o borrador de venta se colgaba para siempre. Lo vigila `ElContenedorNoTieneCiclos`, que arma el grafo de Application con las fábricas.
   - **El orquestador vive fuera de los módulos**, en `Application/AjustesDeCartera`:
     - `ReglasDeLaNotaDeAjuste` revisa sin grabar, ensaya los recibos en un ámbito aparte que se revierte y sella la huella que exigen enviar y
       aprobar;
