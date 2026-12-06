@@ -166,6 +166,21 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string BovedaTodasLasCajas = "TodasLasCajas", BovedaSoloCajaPrincipal = "SoloCajaPrincipal";
 
     /// <summary>
+    /// 2026-12-04 (pedido del dueño): qué cajas consignan efectivo directo al banco desde Egresos de caja («Consignación al banco»), sin pasar por la caja
+    /// fuerte: «No» (el defecto), «SoloCajaPrincipal» o «TodasLasCajas». La consignación deja la remesa en tránsito en Tesorería y sale del efectivo del arqueo.
+    /// </summary>
+    public const string CajaConsignacionDesdeLaCaja = "Caja.ConsignacionDesdeLaCaja";
+
+    /// <summary>Valores de <see cref="CajaConsignacionDesdeLaCaja"/>.</summary>
+    public const string ConsignacionNo = "No", ConsignacionSoloCajaPrincipal = "SoloCajaPrincipal", ConsignacionTodasLasCajas = "TodasLasCajas";
+
+    /// <summary>
+    /// 2026-12-05 (pedido del dueño): con «Sí», la consignación desde la caja que trae la constancia del banco confirma la remesa en el mismo momento
+    /// (<c>Banco</c> ← <c>EfectivoEnTransito</c> junto con <c>EfectivoEnTransito</c> ← <c>Caja</c>). Sin constancia sigue en tránsito. Apagado de fábrica. (nuevo)
+    /// </summary>
+    public const string CajaConsignacionConfirmaConConstancia = "Caja.ConsignacionConfirmaConConstancia";
+
+    /// <summary>
     /// 2026-12-01 (pedido del dueño): la entrega de efectivo de una caja a otra (a la caja principal o a otra caja de la oficina) la confirma quien recibe.
     /// Con «Sí» (el defecto) la entrega sale de inmediato de la caja que entrega pero entra a la que recibe sólo cuando su cajero la cuenta y la confirma; si
     /// cuenta distinto, la diferencia vuelve al arqueo de quien entregó, y ninguna de las dos cierra con entregas por recibir. Con «No» el traslado es de un
@@ -346,6 +361,9 @@ public static class ParametrosDeRecaudoYTesoreria
             Eleccion(ModuloRecaudo, CajaQuienUsaLaBoveda,
                 "Cuando la oficina trabaja con caja principal (los cajeros le entregan el efectivo a la caja principal), qué cajas llevan y sacan efectivo de la caja fuerte: «TodasLasCajas» (el defecto) o «SoloCajaPrincipal». Con bóveda propia la usan todas.",
                 [BovedaTodasLasCajas, BovedaSoloCajaPrincipal], BovedaTodasLasCajas, R1),
+            Eleccion(ModuloRecaudo, CajaConsignacionDesdeLaCaja,
+                "Qué cajas consignan efectivo directo al banco desde Egresos de caja («Consignación al banco»), sin llevarlo antes a la caja fuerte: «No» (el defecto), «SoloCajaPrincipal» (la caja principal de la oficina) o «TodasLasCajas». La consignación sale del efectivo del arqueo, deja la remesa en tránsito en Tesorería (que la confirma contra el extracto o con la constancia) y se anula mientras siga en tránsito y la sesión esté abierta. Pide el permiso «Remesar» de la bóveda.",
+                [ConsignacionNo, ConsignacionSoloCajaPrincipal, ConsignacionTodasLasCajas], ConsignacionNo, R1),
             SiNo(ModuloRecaudo, CajaPuntoDeVentaEntregaALaCajaPrincipal,
                 "En una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a la caja fuerte —al cerrar o a mano— lo recibe y lo cuenta la caja principal de Recaudo, en «Entregas por recibir» de Mi caja. Si cuenta distinto, la diferencia va al cajero del punto de venta o al gasto según Caja.FaltanteDelArqueoSencillo, y el sobrante a sobrantes de caja. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.",
                 false, R1),
@@ -358,6 +376,9 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
                 "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",
                 true, R1),
+            SiNo(ModuloRecaudo, CajaConsignacionConfirmaConConstancia,
+                "Cuando el cajero consigna desde la caja y adjunta la constancia del banco, la remesa queda confirmada en el mismo momento y el dinero queda en el banco, sin pasar por la confirmación de Tesorería. Sin constancia la remesa queda en tránsito como siempre. Con «No» toda consignación queda en tránsito hasta que Tesorería la confirme.",
+                false, R1),
             SiNo(ModuloRecaudo, CajaMovimientoSinTopeDeEfectivo,
                 "La entrega de efectivo a otra caja o a la caja principal y lo que se lleva a la caja fuerte se registran por el valor que digita el cajero, aunque pase del efectivo esperado de su caja de Recaudo. Sirve con la caja única: el efectivo de las ventas del punto de venta entra a Recaudo al arquear y, hasta entonces, no se podía entregar. La caja puede quedar en negativo durante el día y el arqueo del cierre muestra la diferencia si la hay. Con «No» no se entrega más de lo esperado.",
                 false, R1),

@@ -167,6 +167,31 @@ public class PuntoDeVentaEnRecaudoTests
     }
 
     [Fact]
+    public async Task Para_consignar_al_banco_el_efectivo_del_punto_de_venta_pasa_a_Recaudo_y_se_cuenta_antes_en_el_tope()
+    {
+        await ConCajaPrincipalAsync();
+        var sesion = await _c.AbrirAsync();
+        CajaDelPunto(unidaA: sesion.PublicId, efectivo: 30_000);
+        CajaDelPunto(unidaA: null, efectivo: 40_000);
+        var sinConcentrar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        Concentrar();
+        var porTraspasar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-9", _c.Efectivo.Id, 30_000, "CAJA1", "Almacén");
+        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            _traspasos.Add(traspaso);
+            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
+        });
+
+        var r = await Coordinador().TraspasarAsync(sesion.PublicId, Guid.NewGuid(), default);
+
+        sinConcentrar.Should().Be(0m);
+        porTraspasar.Should().Be(30_000, "sólo la caja unida a la sesión, no la suelta");
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        (await EfectivoAsync(sesion)).Should().Be(530_000, "lo del punto de venta ya cuenta en lo que la caja puede consignar");
+    }
+
+    [Fact]
     public async Task Sin_concentrar_la_caja_unica_no_traspasa_nada_al_entregar()
     {
         await ConCajaPrincipalAsync();

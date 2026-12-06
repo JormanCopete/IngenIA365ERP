@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Common.Interfaces;
+﻿using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Scope;
@@ -221,6 +221,28 @@ public static class DestinosDelEfectivo
             };
             return new MovimientoDeEfectivoDto(m.PublicId, m.Number, m.Kind, texto, signo * m.Amount,
                 otra is { } o ? rotulos.GetValueOrDefault(o) : null, m.Reason, m.MovedAt);
-        }).OfType<MovimientoDeEfectivoDto>().ToList();
+        }).OfType<MovimientoDeEfectivoDto>().Concat(await ConsignacionesAsync(db, sesion, ct)).OrderBy(m => m.MovedAt).ToList();
+    }
+
+    /// <summary>
+    /// 2026-12-04 (Caja.ConsignacionDesdeLaCaja): las consignaciones al banco de la sesión —también la anulada, que sale y vuelve— para el cuadro del arqueo. (nuevo)
+    /// </summary>
+    private static async Task<IReadOnlyList<MovimientoDeEfectivoDto>> ConsignacionesAsync(IApplicationDbContext db, CashSession sesion, CancellationToken ct)
+    {
+        var consignaciones = await db.CashDisbursements.AsNoTracking()
+            .Where(e => e.CashSessionId == sesion.Id && e.Kind == CashDisbursementKind.BankDeposit).ToListAsync(ct);
+        if (consignaciones.Count == 0) return [];
+        var ids = consignaciones.Select(e => e.Id).ToList();
+        var anulaciones = await db.CashDisbursementVoidings.AsNoTracking().Where(v => ids.Contains(v.CashDisbursementId)).ToListAsync(ct);
+        var lista = new List<MovimientoDeEfectivoDto>();
+        foreach (var e in consignaciones)
+        {
+            lista.Add(new MovimientoDeEfectivoDto(e.PublicId, e.Number, CashMovementKindR.CashDisbursement,
+                $"Consignado al banco (cuenta {e.ProductNumber}, remesa {e.ModuleAuthorizationNumber})", -e.Amount, null, e.Reason ?? string.Empty, e.RegisteredAt));
+            foreach (var v in anulaciones.Where(v => v.CashDisbursementId == e.Id && v.CashSessionId == sesion.Id))
+                lista.Add(new MovimientoDeEfectivoDto(v.PublicId, v.Number, CashMovementKindR.CashDisbursementReturn,
+                    $"Consignación {e.Number} anulada: el efectivo volvió", e.Amount, null, v.Reason, v.VoidedAt));
+        }
+        return lista;
     }
 }
