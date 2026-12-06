@@ -70,11 +70,19 @@ public static class ErroresDeVentas
     /// 2026-12-05: el reintegro en efectivo de la nota supera lo que tiene la caja de quien la hace (<see cref="EfectivoParaReintegros"/>). La caja
     /// quedaría en negativo y no cerraría. (nuevo)
     /// </summary>
-    public static Error RefundExceedsCash(string cashRegisterCode, string meansCode, decimal available, decimal refund) => new ErrorConDatos(RefundExceedsCashCode,
-        $"La caja {cashRegisterCode} tiene {available:N0} en {meansCode} y la nota devuelve {refund:N0}: faltan {refund - available:N0}. Antes de confirmar, "
-        + "pida al cajero que tiene el dinero un «Traslado a otra caja» hacia esta caja (Punto de venta → Movimientos de caja) o registre un "
-        + "«Ingreso de base» desde la caja fuerte; o devuelva por otro medio.",
-        new { cashRegisterCode, paymentMeansCode = meansCode, available, refund, missing = refund - available });
+    /// <remarks>
+    /// Con <paramref name="includesReceipts"/> (la caja unida a Recaudo que concentra el efectivo, 2026-12-05) lo disponible ya suma lo de la sesión de
+    /// Recaudo, que el sistema trae solo: lo que falta tiene que entrar a Recaudo o devolverse por otro medio.
+    /// </remarks>
+    public static Error RefundExceedsCash(string cashRegisterCode, string meansCode, decimal available, decimal refund, bool includesReceipts = false) =>
+        new ErrorConDatos(RefundExceedsCashCode, includesReceipts
+            ? $"La caja {cashRegisterCode} y su caja de Recaudo tienen {available:N0} en {meansCode} y la nota devuelve {refund:N0}: faltan {refund - available:N0}. "
+              + "Antes de confirmar, entre el efectivo a la caja de Recaudo (sacado de la caja fuerte o recibido de otra caja en Recaudo → Mi caja); o devuelva "
+              + "por otro medio."
+            : $"La caja {cashRegisterCode} tiene {available:N0} en {meansCode} y la nota devuelve {refund:N0}: faltan {refund - available:N0}. Antes de confirmar, "
+              + "pida al cajero que tiene el dinero un «Traslado a otra caja» hacia esta caja (Punto de venta → Movimientos de caja) o registre un "
+              + "«Ingreso de base» desde la caja fuerte; o devuelva por otro medio.",
+            new { cashRegisterCode, paymentMeansCode = meansCode, available, refund, missing = refund - available, includesReceipts });
 
     /// <summary>Un fiscal emitido no se anula con documento contrario: se corrige con su nota (FR-066, §18.2).</summary>
     public static Error FiscalUseCorrection(DocumentClass originClass)

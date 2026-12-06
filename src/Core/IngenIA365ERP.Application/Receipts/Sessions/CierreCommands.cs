@@ -746,8 +746,10 @@ public static class CierresDelDia
         // 2026-11-26, caja única: lo que entró del punto de venta va incluido en lo esperado y se dice aparte (el cierre del día del punto de venta ya no lo suma).
         var delPunto = await (from m in db.CashMovements.AsNoTracking()
                               join s in db.ReceiptsCashSessions.AsNoTracking() on m.CashSessionId equals s.Id
-                              where s.CollectionPointDayId == c.CollectionPointDayId && m.Kind == CashMovementKindR.FromPointOfSale
-                              select (decimal?)m.Amount).SumAsync(ct) ?? 0m;
+                              where s.CollectionPointDayId == c.CollectionPointDayId
+                                    && (m.Kind == CashMovementKindR.FromPointOfSale || m.Kind == CashMovementKindR.ToPointOfSale)
+                              // 2026-12-05: lo que volvió al punto de venta para una devolución resta.
+                              select (decimal?)(m.Kind == CashMovementKindR.ToPointOfSale ? -m.Amount : m.Amount)).SumAsync(ct) ?? 0m;
         var reapertura = await (from r in db.ReceiptsDayCloseReopenings.AsNoTracking()
                                 join u in db.Users.AsNoTracking().IgnoreQueryFilters() on r.ReopenedByUserId equals u.Id
                                 where r.DayCloseId == c.Id

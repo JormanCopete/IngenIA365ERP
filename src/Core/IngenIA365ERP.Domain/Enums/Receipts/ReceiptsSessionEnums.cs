@@ -58,6 +58,14 @@ public enum CashMovementKindR
     /// <c>PuenteDelPuntoDeVenta</c> por lo retirado, y la diferencia al cajero del punto de venta, al gasto o a sobrantes.
     /// </summary>
     FromPointOfSaleDelivery = 13,
+
+    /// <summary>
+    /// 2026-12-05 (pedido del dueño, opción B): el traspaso inverso de la caja única. Una nota crédito del punto de venta devuelve efectivo que ya pasó a
+    /// Recaudo (<c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): sale de la sesión de Recaudo lo que le falta a la caja unida del punto de venta, que lo
+    /// recibe como un ingreso del sistema. En el arqueo es una salida del efectivo; emite <c>PuenteDelPuntoDeVenta</c> ← <c>Caja</c>, el espejo de
+    /// <see cref="FromPointOfSale"/>. Enlazado al documento del punto de venta (<c>PosMovementDocumentPublicId</c>, único). (nuevo)
+    /// </summary>
+    ToPointOfSale = 14,
 }
 
 /// <summary>Qué se hace con una diferencia de arqueo (data-model §2.3): nada, cuenta por cobrar al cajero, gasto o sobrante.</summary>

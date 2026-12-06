@@ -215,6 +215,7 @@ public static class DestinosDelEfectivo
                 CashMovementKindR.SupplyFromVault => ("Sacado de la caja fuerte", 1m),
                 CashMovementKindR.FromPointOfSaleDelivery => ("Recibido del punto de venta", 1m),
                 CashMovementKindR.FromPointOfSale => ($"Del punto de venta ({(m.FromMeansId is { } f ? medios.GetValueOrDefault(f) : null) ?? "efectivo"})", 1m),
+                CashMovementKindR.ToPointOfSale => ("Pasado al punto de venta para una devolución", -1m),
                 CashMovementKindR.Custody => ("Recibido en custodia", 1m),
                 CashMovementKindR.CustodyRelease => ("Entregado de custodia", -1m),
                 _ => (m.Kind.ToString(), 1m),

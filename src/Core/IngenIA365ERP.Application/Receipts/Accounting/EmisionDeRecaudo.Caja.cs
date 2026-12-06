@@ -61,6 +61,12 @@ public sealed partial class EmisionDeRecaudo
                 Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Debito, movimiento.Amount, caja),
                 Linea(RolesDeRecaudo.PuenteDelPuntoDeVenta, RolesDeRecaudo.Credito, movimiento.Amount, await DimensionesDeOficinaAsync(oficinaId, ct)),
             ],
+            // 2026-12-05: el traspaso inverso a la caja unida del punto de venta, el espejo del anterior (el punto de venta lo recibe de la caja fuerte).
+            CashMovementKindR.ToPointOfSale =>
+            [
+                Linea(RolesDeRecaudo.PuenteDelPuntoDeVenta, RolesDeRecaudo.Debito, movimiento.Amount, await DimensionesDeOficinaAsync(oficinaId, ct)),
+                Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, movimiento.Amount, caja),
+            ],
             _ => throw new ArgumentOutOfRangeException(nameof(movimiento), movimiento.Kind, "Ese movimiento no emite MovimientoDeCajaRegistrado."),
         };
         var contenido = new MovimientoDeCajaDeRecaudoRegistradoV1

@@ -406,3 +406,11 @@ con lo que falta). Antes de confirmar:
 
 Sólo aplica a los medios que se cuentan físicamente (el efectivo); la tarjeta se reintegra por el datáfono. La factura no cambia: la nota es
 otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
+
+**Caja unida que concentra en Recaudo.** Si la caja del punto de venta está unida a una de Recaudo y la oficina concentra el efectivo
+(`Caja.PuntoDeVentaEnRecaudo` = `Concentrar`), su efectivo ya pasó a Recaudo y el borrador cuenta también el de la sesión de Recaudo abierta.
+Al confirmar, antes de la nota, el sistema trae de Recaudo lo que falta (**traspaso inverso**): un movimiento de Recaudo «Pasado al punto de
+venta (devolución)» —débito a la cuenta puente del punto de venta, crédito a la caja— y un ingreso de base del sistema en la caja del punto de
+venta («Efectivo de Recaudo para una devolución (caja única)»), que no se anula a mano. Así la caja del punto de venta nunca queda en negativo, ni
+al confirmar ni al cerrar. Si Recaudo tampoco tiene el efectivo, o su sesión no está abierta, la nota no confirma y lo dice: se ingresa efectivo a
+la caja de Recaudo o se devuelve por otro medio.

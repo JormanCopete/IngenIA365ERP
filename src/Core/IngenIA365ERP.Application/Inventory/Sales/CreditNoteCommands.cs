@@ -427,7 +427,8 @@ public sealed class SaveCreditNoteDraftCommandHandler(
             if (sesion is int sid) desdeSesiones.Add(new EfectivoParaReintegros.Reintegro(sid, m.Id, m.Code, e.Amount));
         }
         // 2026-12-05: si la caja no tiene el efectivo que se devuelve, se avisa ya en el borrador (la confirmación lo rechaza).
-        if (efectivo is not null && await efectivo.FaltanteAsync(desdeSesiones, ct) is { } falta) avisos.Add(falta);
+        // Con la caja unida a Recaudo que concentra, cuenta también lo de Recaudo: el sistema lo trae al confirmar.
+        if (efectivo is not null && await efectivo.FaltanteAsync(desdeSesiones, ct, contarRecaudo: true) is { } falta) avisos.Add(falta);
         if (entradas.Sum(e => e.Entrada.Amount) != nota.AmountDue)
             avisos.Add(new ErrorConDatos(ValidadorDePagos.TotalMismatch, "Los reintegros no suman exactamente el valor de la nota.",
                 new { amountDue = nota.AmountDue, paid = entradas.Sum(e => e.Entrada.Amount) }));
