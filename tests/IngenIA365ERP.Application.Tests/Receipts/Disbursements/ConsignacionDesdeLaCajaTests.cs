@@ -166,6 +166,47 @@ public sealed class ConsignacionDesdeLaCajaTests
     }
 
     [Fact]
+    public async Task La_consignacion_no_cuenta_para_el_tope_diario_de_egresos_de_la_caja()
+    {
+        var principal = await PrincipalAsync();
+
+        var r = await ConsignarAsync(principal, 300_000m);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        (await EgresosDeCaja.EntregadoHoyAsync(_c.E.Db, _c.C2.Id, _c.E.Reloj.HoyLocal, default)).Should().Be(0m,
+            "lo consignado al banco no agota el tope diario de egresos de la caja");
+    }
+
+    [Fact]
+    public async Task Al_cajero_que_cuenta_a_ciegas_la_consignacion_no_le_dice_cuanto_efectivo_hay()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        var principal = await PrincipalAsync();
+
+        var opciones = await ConsultaDeOpcionesAsync(principal);
+        var r = await ConsignarAsync(principal, 600_000m);
+
+        opciones.Allowed.Should().BeTrue();
+        opciones.ExpectedCash.Should().BeNull("con el cierre ciego el cajero no ve el efectivo esperado ni «Todo el efectivo»");
+        r.Error.Code.Should().Be(ErroresDeEgreso.CodigoEfectivoInsuficiente);
+        r.Error.Message.Should().NotContain("500").And.NotContain("600");
+    }
+
+    [Fact]
+    public async Task La_comprobacion_previa_tampoco_le_dice_la_cifra_al_cajero_que_cuenta_a_ciegas()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        var principal = await PrincipalAsync();
+        var consignacion = new RegisterCashBankDepositCommand(principal.PublicId, _cuenta, 900_000m) { OperationKey = Guid.NewGuid() };
+        var comprobar = new CheckCashBankDepositQueryHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.E.Parametros, _cuentas);
+
+        var r = await comprobar.Handle(new CheckCashBankDepositQuery(consignacion, 100_000m), default);
+
+        r.Error.Code.Should().Be(ErroresDeEgreso.CodigoEfectivoInsuficiente);
+        r.Error.Message.Should().NotContain("600").And.NotContain("900", "lo que entraría del punto de venta tampoco se revela");
+    }
+
+    [Fact]
     public async Task No_consigna_mas_del_efectivo_de_la_caja()
     {
         var principal = await PrincipalAsync();

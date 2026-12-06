@@ -186,7 +186,9 @@ fuerte, y lo consignado se ve en su cierre.
     a la caja principal o llevar a la caja fuerte. Por eso «Todo el efectivo» y el tope ya lo cuentan.
   - Deja la **remesa en tránsito** en Tesorería, con el egreso como origen.
   - Contabiliza el efectivo en tránsito de la oficina contra Caja. Es el comprobante del egreso (tipo `EG`), sin tercero y con la remesa de cruce.
-  - No causa GMF y no cuenta para el tope diario de egresos de la caja.
+  - No causa GMF y no cuenta para el tope diario de egresos de la caja: lo consignado no agota lo que la caja puede entregar en egresos ese día.
+  - Con cierre ciego para el efectivo (`Caja.CierreCiego`), el cajero no ve el efectivo esperado ni el botón «Todo el efectivo», y si pide más de lo
+    que hay el rechazo no dice cuánto queda.
 - **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
   «Consignación al banco».
 - **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.

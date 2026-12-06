@@ -30,7 +30,7 @@ namespace IngenIA365ERP.Application.Receipts.Disbursements;
 public sealed record OpcionesDeConsignacionDto(
     bool Allowed,
     string? NotAllowedReason,
-    decimal ExpectedCash,
+    decimal? ExpectedCash,
     IReadOnlyList<CuentaBancariaPropiaDto> Accounts,
     Guid? CashierPersonPublicId,
     string? CashierPersonName,
@@ -86,6 +86,14 @@ public static class ConsignacionDesdeLaCaja
 
     /// <summary>El efectivo que la sesión puede consignar (lo esperado del medio efectivo).</summary>
     public static Task<decimal> EfectivoAsync(IApplicationDbContext db, CashSession sesion, CancellationToken ct) => SesionesDeCaja.EfectivoAsync(db, sesion, ct);
+
+    /// <summary>
+    /// 2026-12-05: si el usuario es el cajero de la sesión y su cierre es ciego para el efectivo (<c>Caja.CierreCiego</c>, sellado en la sesión), no ve la
+    /// cifra del efectivo esperado: ni en las opciones ni en el rechazo por falta de efectivo. (nuevo)
+    /// </summary>
+    public static async Task<bool> CiegoParaAsync(ParametrosDeCaja parametros, CashSession sesion, int? usuario, DateOnly hoy, CancellationToken ct) =>
+        usuario is { } u && sesion.CashierUserId == u
+        && CierreCiego.Oculta(await CierreCiego.AlcanceAsync(parametros, ValoresSelladosDeLaSesion.De(sesion).BlindCount, hoy, ct), true);
 }
 
 /// <summary><c>GET /api/receipts/sessions/{id}/bank-deposit-options</c> (<c>Receipts.Disbursements.View</c> o <c>.Register</c>). (nuevo)</summary>
@@ -105,7 +113,7 @@ public sealed class GetBankDepositOptionsQueryHandler(
         var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: false, ct);
         if (sesion is null) return Result.Failure<OpcionesDeConsignacionDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var motivo = await ConsignacionDesdeLaCaja.MotivoParaNoAsync(db, parametros, sesion, reloj.HoyLocal, ct);
-        var efectivo = await ConsignacionDesdeLaCaja.EfectivoAsync(db, sesion, ct);
+        decimal? efectivo = await ConsignacionDesdeLaCaja.EfectivoAsync(db, sesion, ct);
         // 2026-12-05 (Caja.PuntoDeVentaEnRecaudo en «Concentrar»): el efectivo de la caja del punto de venta unida entra a la sesión al consignar.
         if (cajaUnica is not null) efectivo += await cajaUnica.EfectivoPorTraspasarAsync(sesion.PublicId, ct);
         IReadOnlyList<CuentaBancariaPropiaDto> lista = [];
@@ -122,6 +130,8 @@ public sealed class GetBankDepositOptionsQueryHandler(
                      where us.Id == u
                      select p).FirstOrDefaultAsync(ct)
             : null;
+        // 2026-12-05: al cajero que cuenta a ciegas (Caja.CierreCiego) la consignación no le dice cuánto efectivo espera la caja.
+        if (await ConsignacionDesdeLaCaja.CiegoParaAsync(parametros, sesion, actor.UserId, reloj.HoyLocal, ct)) efectivo = null;
         var conConstancia = motivo is null
                             && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaConsignacionConfirmaConConstancia, reloj.HoyLocal, ct);
         return Result.Success(new OpcionesDeConsignacionDto(motivo is null, motivo, efectivo, lista, persona?.PublicId,
@@ -184,20 +194,17 @@ public sealed class RegisterCashBankDepositCommandHandler(
 
         var comprobada = await PrecondicionesDeLaConsignacion.ValidarAsync(db, alcance, reloj, parametros, cuentas, request, cajero, ct);
         if (comprobada.IsFailure) return Result.Failure<CashDisbursementDto>(comprobada.Error);
-        var (sesion, hoy, oficina, punto, oficinaPublica, cuenta, portador, sinTope) = comprobada.Value;
+        var (sesion, hoy, oficina, punto, oficinaPublica, cuenta, portador, _) = comprobada.Value;
         var valor = request.Amount;
-        if (await PrecondicionesDeLaConsignacion.TopeAsync(db, comprobada.Value, valor, porEntrar: 0m, ct) is { } sinEfectivo)
+        if (await PrecondicionesDeLaConsignacion.TopeAsync(db, parametros, comprobada.Value, cajero, valor, porEntrar: 0m, ct) is { } sinEfectivo)
             return Result.Failure<CashDisbursementDto>(sinEfectivo);
 
         // Cerrojos de Recaudo en su orden y, después, Tesorería (orden global Recaudo → Tesorería).
         await cerrojo.TomarSetupAsync(ct: ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
-        if (!sinTope)
-        {
-            var efectivo = await SesionesDeCaja.EfectivoAsync(db, sesion, ct);
-            if (!ReglasDeEgresoDeCaja.AlcanzaElEfectivo(efectivo, valor)) return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.EfectivoInsuficiente(efectivo, valor));
-        }
+        if (await PrecondicionesDeLaConsignacion.TopeAsync(db, parametros, comprobada.Value, cajero, valor, porEntrar: 0m, ct) is { } sinEfectivoTrasElCerrojo)
+            return Result.Failure<CashDisbursementDto>(sinEfectivoTrasElCerrojo);
 
         var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashDisbursement, punto, ct);
         var egreso = new CashDisbursement
@@ -271,7 +278,7 @@ public sealed class CheckCashBankDepositQueryHandler(
         if (clave != Guid.Empty && await db.CashDisbursements.AsNoTracking().AnyAsync(e => e.OperationKey == clave, ct)) return Result.Success();
         var comprobada = await PrecondicionesDeLaConsignacion.ValidarAsync(db, alcance, reloj, parametros, cuentas, request.Deposit, cajero, ct);
         if (comprobada.IsFailure) return Result.Failure(comprobada.Error);
-        return await PrecondicionesDeLaConsignacion.TopeAsync(db, comprobada.Value, request.Deposit.Amount, request.CashToEnter, ct) is { } error
+        return await PrecondicionesDeLaConsignacion.TopeAsync(db, parametros, comprobada.Value, cajero, request.Deposit.Amount, request.CashToEnter, ct) is { } error
             ? Result.Failure(error)
             : Result.Success();
     }
@@ -333,12 +340,17 @@ internal static class PrecondicionesDeLaConsignacion
 
     /// <summary>
     /// Si <paramref name="valor"/> cabe en el efectivo de la sesión más <paramref name="porEntrar"/> (lo que el traspaso del punto de venta traería): nulo si
-    /// cabe o si <c>Caja.MovimientoSinTopeDeEfectivo</c> está en «Sí», o el rechazo.
+    /// cabe o si <c>Caja.MovimientoSinTopeDeEfectivo</c> está en «Sí», o el rechazo. Al cajero que cuenta a ciegas (<c>Caja.CierreCiego</c>) el rechazo no
+    /// le dice cuánto hay.
     /// </summary>
-    public static async Task<Error?> TopeAsync(IApplicationDbContext db, ConsignacionComprobada consignacion, decimal valor, decimal porEntrar, CancellationToken ct)
+    public static async Task<Error?> TopeAsync(IApplicationDbContext db, ParametrosDeCaja parametros, ConsignacionComprobada consignacion, int cajero,
+        decimal valor, decimal porEntrar, CancellationToken ct)
     {
         if (consignacion.SinTope) return null;
         var efectivo = await SesionesDeCaja.EfectivoAsync(db, consignacion.Sesion, ct) + porEntrar;
-        return ReglasDeEgresoDeCaja.AlcanzaElEfectivo(efectivo, valor) ? null : ErroresDeEgreso.EfectivoInsuficiente(efectivo, valor);
+        if (ReglasDeEgresoDeCaja.AlcanzaElEfectivo(efectivo, valor)) return null;
+        return await ConsignacionDesdeLaCaja.CiegoParaAsync(parametros, consignacion.Sesion, cajero, consignacion.Hoy, ct)
+            ? ErroresDeEgreso.EfectivoInsuficienteSinCifra()
+            : ErroresDeEgreso.EfectivoInsuficiente(efectivo, valor);
     }
 }

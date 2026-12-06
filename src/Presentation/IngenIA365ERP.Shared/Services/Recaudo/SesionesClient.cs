@@ -38,7 +38,7 @@ public sealed record EgresoDeCajaDto(Guid PublicId, string Number, int Kind, Gui
 public sealed record CuentaParaConsignarDto(Guid PublicId, string Code, string BankName, string? BankTransferCode, string AccountType, string AccountNumberMasked);
 
 /// <summary>2026-12-04: si la caja de la sesión consigna al banco, sus cuentas, su efectivo y la persona del cajero. (nuevo)</summary>
-public sealed record OpcionesDeConsignacionDto(bool Allowed, string? NotAllowedReason, decimal ExpectedCash, IReadOnlyList<CuentaParaConsignarDto> Accounts,
+public sealed record OpcionesDeConsignacionDto(bool Allowed, string? NotAllowedReason, decimal? ExpectedCash, IReadOnlyList<CuentaParaConsignarDto> Accounts,
     Guid? CashierPersonPublicId, string? CashierPersonName, bool ConfirmWithBankSlipAllowed = false);
 
 /// <summary>2026-12-04: la consignación de la caja al banco. (nuevo)</summary>
