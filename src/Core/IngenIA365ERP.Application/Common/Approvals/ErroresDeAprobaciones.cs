@@ -145,6 +145,8 @@ public static class PermisosLimitables
             "Lending.Accounts.Deposit",
             // Feature 014, US6 (T173; api.md §1.6): el capital redimido antes del vencimiento de un CDAT.
             "Lending.TermDeposits.Redeem",
+            // 2026-12-04 (feature 035, FR-010): el total de una nota de ajuste de cartera que aprueba cada quien. Sin valor sembrado: sin límite.
+            "Lending.Adjustments.Approve",
         ],
         // Feature 015 (T0044; DT §2.6; P4): los permisos de Recaudo y Tesorería que llevan monto (sin valor sembrado: sin límite = sin atribución).
         [ModuloRecaudo] = ["Receipts.Voiding.Approve", "Receipts.Count.ApproveDifference", "Receipts.Receipt.Backdate", "Receipts.Disbursements.Approve"],

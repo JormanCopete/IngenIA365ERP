@@ -1,0 +1,750 @@
+@page "/cartera/ajustes/nueva"
+@page "/cartera/ajustes/{Id:guid}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
+@using IngenIA365ERP.Shared.Components.Cartera
+@using IngenIA365ERP.Shared.Components.Comunes
+@using IngenIA365ERP.Shared.Components.Tesoreria
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@inject NotasDeAjusteClient Notas
+@inject InventarioClient Inventario
+@inject INotificationService Notification
+@inject NavigationManager Navegacion
+
+<PageTitle>@(_nota?.Number ?? "Nueva nota de ajuste") - IngenIA365ERP</PageTitle>
+
+@* 2026-12-04 (feature 035, pedido del dueño: «como los recaudos pero más flexible, con contrapartidas contables, seguro y con permisos especiales»). La nota
+   de ajuste en una sola pantalla, de arriba abajo: (1) el encabezado —fecha valor, oficina, motivo, descripción y soporte—; (2) la grilla de líneas, que se
+   digita o se llena desde un plano («Cargar desde plano» abre la ventana con la guía); (3) «Revisar», que aplica todas las reglas sin guardar nada —saldos,
+   cuadre por persona, parámetros, matriz contable y una simulación de los recibos— y muestra el comprobante que saldría; (4) enviar a aprobar, y quien
+   aprueba la ve tal como se revisó; al aprobarla se aplica entera o nada. Aplicada, sólo se anula (con su reverso). Receta:
+   docs/manual/cartera-notas-de-ajuste.md. *@
+<PermissionGate Required="Lending.Adjustments.Read" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>@(_nota is { } n ? $"Nota de ajuste {n.Number}" : "Nueva nota de ajuste")</h3>
+        <div class="toolbar">
+            @if (_nota is { } est) { <span class="badge">@TextosDeNotasDeAjuste.Estado(est.Status)</span> }
+            <a href="/cartera/ajustes">Volver a las notas</a>
+        </div>
+    </div>
+
+    @* ------------------------------------------------------------------------------------------------ encabezado -- *@
+    <div class="info-card">
+        <h4>Encabezado</h4>
+        <IndicadorDeCarga Cargando="@(_carga.Activa || _encabezado.Activa)" Texto="@(_encabezado.Activa ? "Guardando el encabezado…" : "Leyendo la nota…")">
+            @if (PuedeEditar)
+            {
+                <div class="form-grid">
+                    <label class="campo">Fecha valor <span class="obligatorio">*</span>
+                        <input type="date" class="e-input" @bind="_fecha" />
+                    </label>
+                    <label class="campo">Oficina <span class="obligatorio">*</span>
+                        <select class="e-input" @bind="_oficina">
+                            <option value="">Elija…</option>
+                            @foreach (var o in _oficinas) { <option value="@o.PublicId">@(o.Code is { Length: > 0 } c ? $"{c} · " : "")@o.Name</option> }
+                        </select>
+                    </label>
+                    <label class="campo">Motivo
+                        <select class="e-input" @bind="_motivo">
+                            <option value="">Sin motivo</option>
+                            @foreach (var m in _motivos) { <option value="@m.PublicId">@m.Code · @m.Name</option> }
+                        </select>
+                    </label>
+                    <label class="campo campo-ancho">Descripción <span class="obligatorio">*</span>
+                        <textarea class="e-input" rows="2" maxlength="500" @bind="_descripcion"></textarea>
+                    </label>
+                </div>
+                @if (MotivoElegido is { } me)
+                {
+                    <p class="texto-apoyo">
+                        @(me.ProposedAccountCode is { } cp ? $"El motivo propone la cuenta {cp} · {me.ProposedAccountName} para las líneas contables sin cuenta." : "El motivo no propone cuenta: cada línea contable lleva la suya.")
+                        @(me.RequiresSupport ? " Exige soporte." : "")
+                    </p>
+                }
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@_encabezado.Activa" OnClick="@GuardarEncabezadoAsync">@(_nota is null ? "Crear la nota" : "Guardar el encabezado")</SfButton>
+                </div>
+                @if (_nota is { } conSoporte)
+                {
+                    <div class="campo campo-ancho">
+                        <span>Soporte</span>
+                        @if (_soporte is not null) { <p>Hay un soporte adjunto. Si sube otro, reemplaza al anterior en la nota.</p> }
+                        <SubirSoporte OwnerEntityType="LendingAdjustmentNoteSupport" OwnerEntityPublicId="@conSoporte.PublicId" Rotulo="Adjuntar el soporte"
+                                      Ayuda="El acta, la carta o la orden que respalda la nota." OnDisponible="@SoporteDisponibleAsync" />
+                    </div>
+                }
+            }
+            else if (_nota is { } n)
+            {
+                <div class="form-grid">
+                    <div class="campo"><span class="texto-tenue">Fecha valor</span> @TextosDeCreditos.Fecha(n.ValueDate)</div>
+                    <div class="campo"><span class="texto-tenue">Oficina</span> @n.BranchName</div>
+                    <div class="campo"><span class="texto-tenue">Motivo</span> @(n.ReasonName is null ? "—" : $"{n.ReasonCode} · {n.ReasonName}")</div>
+                    <div class="campo"><span class="texto-tenue">Valor</span> @TextosDeCreditos.Pesos(n.TotalAmount)</div>
+                    <div class="campo campo-ancho"><span class="texto-tenue">Descripción</span> @n.Description</div>
+                    <div class="campo"><span class="texto-tenue">Preparó</span> @n.PreparedBy</div>
+                    <div class="campo"><span class="texto-tenue">Soporte</span> @(n.SupportAttachmentPublicId is null ? "No" : "Sí")</div>
+                    @if (n.ApprovedByName is { } aprobo) { <div class="campo"><span class="texto-tenue">Aprobó</span> @aprobo @(n.ApprovalMethod is { } mt ? $"({mt})" : "")</div> }
+                    @if (n.VoucherNumber is { } comprobante) { <div class="campo"><span class="texto-tenue">Comprobante</span> @comprobante</div> }
+                    @if (n.RejectionReason is { } rechazo) { <div class="campo campo-ancho"><span class="texto-tenue">Devuelta</span> @rechazo</div> }
+                    @if (n.VoidReason is { } anulada) { <div class="campo campo-ancho"><span class="texto-tenue">Anulada el @TextosDeCreditos.Fecha(n.VoidDate)</span> @anulada</div> }
+                </div>
+            }
+        </IndicadorDeCarga>
+    </div>
+
+    @* ------------------------------------------------------------------------------------------------- las líneas -- *@
+    @if (_nota is { } nota)
+    {
+        <div class="info-card">
+            <div class="page-header">
+                <h4>Líneas</h4>
+                @if (PuedeEditar)
+                {
+                    <div class="toolbar">
+                        <SfButton CssClass="e-outline e-small" IconCss="e-icons e-plus" OnClick="@AgregarFila">Agregar línea</SfButton>
+                        <PermissionGate Required="Lending.Adjustments.Import">
+                            <SfButton CssClass="e-outline e-small" IconCss="e-icons e-upload-1" OnClick="@AbrirPlanoAsync">Cargar desde plano</SfButton>
+                        </PermissionGate>
+                        <SfButton CssClass="e-primary e-small" Disabled="@(_lineas.Activa || !_sucia)" OnClick="@GuardarLineasAsync">Guardar las líneas</SfButton>
+                    </div>
+                }
+            </div>
+            <IndicadorDeCarga Cargando="@_lineas.Activa" Texto="Guardando las líneas…">
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead>
+                            <tr>
+                                <th>#</th><th>Persona</th><th>Clase</th><th>Operación</th><th>Producto, concepto o cuenta</th><th>Modalidad</th>
+                                <th class="numero">Débito</th><th class="numero">Crédito</th><th>Detalle</th>@if (!PuedeEditar) { <th>Recibo</th> }<th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < _filas.Count; i++)
+                            {
+                                var indice = i;
+                                var f = _filas[i];
+                                <tr>
+                                    <td>@(indice + 1)</td>
+                                    <td>
+                                        @if (f.PersonPublicId is not null) { <span>@f.PersonDocument · @f.PersonName</span> }
+                                        @if (PuedeEditar)
+                                        {
+                                            <SfButton CssClass="e-flat e-small" OnClick="@(() => BuscarPersona(indice))">@(f.PersonPublicId is null ? "Elegir persona" : "Cambiar")</SfButton>
+                                        }
+                                    </td>
+                                    @if (PuedeEditar)
+                                    {
+                                        <td>
+                                            <select class="e-input" value="@f.Kind" @onchange="@(e => CambiarClase(f, e.Value?.ToString()))">
+                                                <option value="">Elija…</option>
+                                                @foreach (var c in TextosDeNotasDeAjuste.Clases) { <option value="@c.Valor">@c.Texto</option> }
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <select class="e-input" value="@f.Operation" @onchange="@(e => { f.Operation = e.Value?.ToString() ?? ""; Marcar(); })">
+                                                @foreach (var o in TextosDeNotasDeAjuste.Operaciones(f.Kind)) { <option value="@o.Valor">@o.Texto</option> }
+                                            </select>
+                                        </td>
+                                        <td>@CeldaDeProducto(f)</td>
+                                        <td>
+                                            @if (f.Kind == "Loan")
+                                            {
+                                                <select class="e-input" value="@(f.LoanModality?.ToString() ?? "")" @onchange="@(e => { f.LoanModality = int.TryParse(e.Value?.ToString(), out var m) ? m : null; Marcar(); })">
+                                                    <option value="">Valor libre</option>
+                                                    @foreach (var m in TextosDeNotasDeAjuste.ModalidadesDeCredito.Skip(1)) { <option value="@m.Valor">@m.Texto</option> }
+                                                </select>
+                                            }
+                                            else if (f.Kind == "Account")
+                                            {
+                                                <select class="e-input" value="@(f.AccountModality?.ToString() ?? "")" @onchange="@(e => { f.AccountModality = int.TryParse(e.Value?.ToString(), out var m) ? m : null; Marcar(); })">
+                                                    <option value="">Libre</option>
+                                                    <option value="2">Cuotas</option>
+                                                </select>
+                                            }
+                                        </td>
+                                        <td class="numero">
+                                            @if (TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation)) { <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" @bind-Valor="f.Amount" @bind-Valor:after="Marcar" /> }
+                                        </td>
+                                        <td class="numero">
+                                            @if (!TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation)) { <CampoDeValor Decimales="2" DecimalesSoloSiHay="true" @bind-Valor="f.Amount" @bind-Valor:after="Marcar" /> }
+                                        </td>
+                                        <td>
+                                            <input class="e-input" maxlength="200" value="@f.Detail" @onchange="@(e => { f.Detail = e.Value?.ToString(); Marcar(); })" />
+                                            @if (TextosDeNotasDeAjuste.EsContable(f.Kind))
+                                            {
+                                                <input class="e-input" maxlength="40" placeholder="Documento cruce" value="@f.CrossDocument" @onchange="@(e => { f.CrossDocument = e.Value?.ToString(); Marcar(); })" />
+                                            }
+                                        </td>
+                                        <td><SfButton CssClass="e-flat e-small" IconCss="e-icons e-trash" OnClick="@(() => QuitarFila(indice))" title="Quitar la línea"></SfButton></td>
+                                    }
+                                    else
+                                    {
+                                        <td>@TextosDeNotasDeAjuste.Clase(f.Kind)</td>
+                                        <td>@TextosDeNotasDeAjuste.Operacion(f.Kind, f.Operation)</td>
+                                        <td>@f.Descripcion</td>
+                                        <td>@Modalidad(f)</td>
+                                        <td class="numero">@(TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? TextosDeCreditos.Pesos(f.Amount ?? 0m) : "")</td>
+                                        <td class="numero">@(TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? "" : TextosDeCreditos.Pesos(f.Amount ?? 0m))</td>
+                                        <td>@f.Detail @(f.CrossDocument is { Length: > 0 } cr ? $"· cruce {cr}" : "")</td>
+                                        <td>@(f.ReceiptNumber ?? "—")</td>
+                                        <td></td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                        @if (_filas.Count > 0)
+                        {
+                            <tfoot>
+                                <tr>
+                                    <td colspan="6"><b>Totales</b> @(TotalDebitos == TotalCreditos ? "" : $"· diferencia {TextosDeCreditos.Pesos(TotalCreditos - TotalDebitos)}")</td>
+                                    <td class="numero"><b>@TextosDeCreditos.Pesos(TotalDebitos)</b></td>
+                                    <td class="numero"><b>@TextosDeCreditos.Pesos(TotalCreditos)</b></td>
+                                    <td colspan="@(PuedeEditar ? 2 : 3)"></td>
+                                </tr>
+                            </tfoot>
+                        }
+                    </table>
+                </div>
+                @if (_filas.Count == 0) { <p class="texto-tenue">La nota no tiene líneas. Agréguelas una a una o cárguelas desde un plano.</p> }
+                @if (PuedeEditar)
+                {
+                    <p class="texto-apoyo">
+                        Cada persona cuadra: lo que abona a sus créditos, cuentas, facturas y conceptos, más los saldos a favor y anticipos que crea, va al crédito; lo
+                        que usa de saldos a favor y anticipos y las cuentas contables al débito van al débito. La contrapartida contable lleva como tercero a la persona
+                        de la línea.
+                    </p>
+                    @if (_sucia) { <p class="texto-alerta">Hay cambios sin guardar en las líneas.</p> }
+                }
+            </IndicadorDeCarga>
+        </div>
+
+        @* --------------------------------------------------------------------------------------------- la revisión -- *@
+        @if (nota.Actions.CanReview || _revision is not null)
+        {
+            <div class="info-card">
+                <div class="page-header">
+                    <h4>Revisión</h4>
+                    @if (nota.Actions.CanReview)
+                    {
+                        <SfButton CssClass="e-outline" IconCss="e-icons e-check" Disabled="@(_revisando.Activa || _sucia || _filas.Count == 0)" OnClick="@RevisarAsync">Revisar</SfButton>
+                    }
+                </div>
+                @if (_sucia) { <p class="texto-tenue">Guarde las líneas antes de revisar.</p> }
+                <IndicadorDeCarga Cargando="@_revisando.Activa" Texto="Revisando con todas las reglas…">
+                    @if (_revision is { } r)
+                    {
+                        <p class="@(r.CanSubmit ? "aviso aviso-ok" : "aviso aviso-error")">
+                            @(r.CanSubmit ? "La nota cumple todas las reglas: puede enviarla a aprobar." : "La nota tiene problemas que bloquean: corríjalos y vuelva a revisar.")
+                            @(r.Simulated ? " Los recibos y saldos se ensayaron sin guardar nada." : "")
+                        </p>
+                        @if (r.Problems.Count > 0)
+                        {
+                            <h5>Problemas</h5>
+                            <ul>
+                                @foreach (var p in r.Problems)
+                                {
+                                    <li class="@(p.Blocking ? "texto-error" : "texto-alerta")">@(p.Line is { } l ? $"Línea {l}: " : "")@p.Message</li>
+                                }
+                            </ul>
+                        }
+                        <h5>Cuadre por persona</h5>
+                        <div class="tabla-desplazable">
+                            <table class="data-grid">
+                                <thead><tr><th>Persona</th><th class="numero">Débitos</th><th class="numero">Créditos</th><th class="numero">Diferencia</th></tr></thead>
+                                <tbody>
+                                    @foreach (var p in r.Persons)
+                                    {
+                                        <tr>
+                                            <td>@p.Document · @p.Name</td>
+                                            <td class="numero">@TextosDeCreditos.Pesos(p.Debits)</td>
+                                            <td class="numero">@TextosDeCreditos.Pesos(p.Credits)</td>
+                                            <td class="numero">@(p.Difference == 0m ? "—" : TextosDeCreditos.Pesos(p.Difference))</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (r.Receipts.Count > 0)
+                        {
+                            <h5>Recibos sin caja que se emitirán</h5>
+                            <ul>
+                                @foreach (var rc in r.Receipts) { <li>@rc.PersonName: @TextosDeCreditos.Pesos(rc.Amount) en @rc.Parts parte(s)</li> }
+                            </ul>
+                        }
+                        @if (r.Voucher.Count > 0)
+                        {
+                            <h5>Comprobante @(r.VoucherTypeCode ?? "") que saldría</h5>
+                            <div class="tabla-desplazable">
+                                <table class="data-grid">
+                                    <thead><tr><th>Cuenta</th><th>Tercero</th><th>Cruce</th><th>Detalle</th><th class="numero">Débito</th><th class="numero">Crédito</th></tr></thead>
+                                    <tbody>
+                                        @foreach (var v in r.Voucher)
+                                        {
+                                            <tr>
+                                                <td>@v.AccountCode · @v.AccountName @(v.IsBridge ? "(puente)" : "")</td>
+                                                <td>@(v.ThirdParty ?? "—")</td>
+                                                <td>@(v.CrossDocument ?? "—")</td>
+                                                <td>@v.Detail</td>
+                                                <td class="numero">@(v.Debit == 0m ? "" : TextosDeCreditos.Pesos(v.Debit))</td>
+                                                <td class="numero">@(v.Credit == 0m ? "" : TextosDeCreditos.Pesos(v.Credit))</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+                </IndicadorDeCarga>
+            </div>
+        }
+
+        @* ----------------------------------------------------------------------------------------------- acciones -- *@
+        <IndicadorDeCarga Cargando="@_accion.Activa" Texto="Registrando…">
+            <div class="toolbar">
+                @if (nota.Actions.CanSubmit && _revision is { CanSubmit: true, ContentSha256: { } huella } && !_sucia)
+                {
+                    <SfButton CssClass="e-primary" Disabled="@_accion.Activa" OnClick="@(() => EnviarAsync(huella))">Enviar a aprobar</SfButton>
+                }
+                @if (nota.Actions.CanApprove && nota.ContentSha256 is { } aprobable)
+                {
+                    <SfButton CssClass="e-primary" Disabled="@_accion.Activa" OnClick="@(() => AprobarAsync(aprobable))">Aprobar y aplicar</SfButton>
+                    <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@(() => RechazarAsync(aprobable))">Devolver</SfButton>
+                }
+                @if (nota.Actions.CanWithdraw) { <SfButton CssClass="e-outline" Disabled="@_accion.Activa" OnClick="@RetirarAsync">Retirar de la aprobación</SfButton> }
+                @if (nota.Actions.CanVoid) { <SfButton CssClass="e-danger" Disabled="@_accion.Activa" OnClick="@AnularAsync">Anular</SfButton> }
+                @if (nota.Actions.CanDiscard) { <SfButton CssClass="e-flat" Disabled="@_accion.Activa" OnClick="@DescartarAsync">Descartar el borrador</SfButton> }
+            </div>
+        </IndicadorDeCarga>
+
+        <PlanoDeNotaDeAjuste @bind-Visible="_plano" Numero="@nota.Number" Cargado="@RecargarAsync" />
+    }
+</div>
+</PermissionGate>
+
+<VentanaDeTercero @bind-Visible="_buscandoPersona" Titulo="Buscar la persona de la línea" Elegido="@PersonaElegidaAsync" />
+<DialogoDeMotivo @ref="_dialogo" />
+
+@code {
+    [Parameter] public Guid? Id { get; set; }
+
+    /// <summary>Una fila de la grilla, editable; nace de una línea guardada o en blanco.</summary>
+    private sealed class Fila
+    {
+        public Guid? PersonPublicId { get; set; }
+        public string PersonDocument { get; set; } = "";
+        public string PersonName { get; set; } = "";
+        public string Kind { get; set; } = "";
+        public string Operation { get; set; } = "";
+        public decimal? Amount { get; set; }
+        public Guid? ProductPublicId { get; set; }
+        public string? ProductNumber { get; set; }
+        public Guid? MiscConceptPublicId { get; set; }
+        public string? MiscConceptCode { get; set; }
+        public int? LoanModality { get; set; }
+        public int? AccountModality { get; set; }
+        public Guid? AccountPublicId { get; set; }
+        public string? AccountCode { get; set; }
+        public Guid? ThirdPartyPersonPublicId { get; set; }
+        public Guid? CostCenterPublicId { get; set; }
+        public Guid? AccountBranchPublicId { get; set; }
+        public string? CrossDocument { get; set; }
+        public string? Detail { get; set; }
+        public string? ReceiptNumber { get; set; }
+        public string Descripcion { get; set; } = "";
+    }
+
+    private readonly EstadoDeCarga _carga = new(), _encabezado = new(), _lineas = new(), _revisando = new(), _accion = new();
+    private NotaDeAjusteDto? _nota;
+    private RevisionDeNotaDeAjusteDto? _revision;
+    private List<SucursalContableDto> _oficinas = [];
+    private List<MotivoDeAjusteDto> _motivos = [];
+    private List<CuentaDeAjusteDto> _cuentas = [];
+    private readonly Dictionary<Guid, OpcionesDePersonaEnAjusteDto> _opciones = [];
+    private List<Fila> _filas = [];
+    private DateOnly? _fecha;
+    private string? _oficina, _motivo, _descripcion;
+    private Guid? _soporte;
+    private bool _sucia, _plano, _buscandoPersona;
+    private int _filaDePersona = -1;
+    private DialogoDeMotivo? _dialogo;
+    private ClaveDeOperacion _claveDeEncabezado = new(), _claveDeLineas = new(), _claveDeRevision = new(), _claveDeAccion = new();
+
+    private bool PuedeEditar => _nota is null ? true : _nota.Actions.CanEdit;
+
+    private MotivoDeAjusteDto? MotivoElegido => Guid.TryParse(_motivo, out var m) ? _motivos.FirstOrDefault(x => x.PublicId == m) : null;
+
+    private decimal TotalDebitos => _filas.Where(f => TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation)).Sum(f => f.Amount ?? 0m);
+
+    private decimal TotalCreditos => _filas.Where(f => !TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation)).Sum(f => f.Amount ?? 0m);
+
+    protected override async Task OnInitializedAsync()
+    {
+        using (_carga.Iniciar())
+        {
+            var oficinas = await Inventario.ListarSucursalesAsync();
+            if (oficinas.IsSuccess) _oficinas = [.. oficinas.Value ?? []];
+            var motivos = await Notas.MotivosAsync();
+            if (motivos.IsSuccess) _motivos = motivos.Value ?? [];
+            var cuentas = await Notas.CuentasAsync(null, 200);
+            if (cuentas.IsSuccess) _cuentas = cuentas.Value ?? [];
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Id is { } id) await LeerAsync(id);
+        else
+        {
+            _nota = null;
+            _fecha ??= DateOnly.FromDateTime(DateTime.Today);
+            _filas = [];
+        }
+    }
+
+    private async Task LeerAsync(Guid id)
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Notas.NotaAsync(id);
+        if (!r.IsSuccess || r.Value is not { } nota) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer la nota."); return; }
+        Poner(nota);
+    }
+
+    private void Poner(NotaDeAjusteDto nota)
+    {
+        _nota = nota;
+        _fecha = nota.ValueDate;
+        _oficina = nota.BranchPublicId.ToString();
+        _motivo = nota.ReasonPublicId?.ToString();
+        _descripcion = nota.Description;
+        _soporte = nota.SupportAttachmentPublicId;
+        _filas = nota.Lines.OrderBy(l => l.Ordinal).Select(l => new Fila
+        {
+            PersonPublicId = l.PersonPublicId, PersonDocument = l.PersonDocument, PersonName = l.PersonName, Kind = l.Kind, Operation = l.Operation,
+            Amount = l.Amount, ProductPublicId = l.ProductPublicId, ProductNumber = l.ProductNumber, MiscConceptPublicId = l.MiscConceptPublicId,
+            MiscConceptCode = l.MiscConceptCode, LoanModality = l.LoanModality, AccountModality = l.AccountModality, AccountPublicId = l.AccountPublicId,
+            AccountCode = l.AccountCode, ThirdPartyPersonPublicId = l.ThirdPartyPersonPublicId, CostCenterPublicId = l.CostCenterPublicId,
+            AccountBranchPublicId = l.AccountBranchPublicId, CrossDocument = l.CrossDocument, Detail = l.Detail, ReceiptNumber = l.ReceiptNumber,
+            Descripcion = DescripcionDeLinea(l),
+        }).ToList();
+        _sucia = false;
+        if (!nota.Actions.CanReview) _revision = null;
+    }
+
+    private static string DescripcionDeLinea(LineaDeNotaDeAjusteDto l) => l.Kind switch
+    {
+        "LedgerAccount" => $"{l.AccountCode} · {l.AccountName}" + (l.ThirdPartyName is { } t ? $" · tercero {t}" : "") + (l.CostCenterName is { } cc ? $" · {cc}" : ""),
+        "MiscConcept" or "Advance" => $"{l.MiscConceptCode} · {l.MiscConceptName}",
+        "CreditBalance" => "Saldo a favor",
+        _ => l.ProductNumber ?? "—",
+    };
+
+    private string Modalidad(Fila f) => f.Kind switch
+    {
+        "Loan" => TextosDeNotasDeAjuste.ModalidadesDeCredito.FirstOrDefault(m => m.Valor == (f.LoanModality ?? 7)).Texto ?? "",
+        "Account" => f.AccountModality == 2 ? "Cuotas" : "Libre",
+        _ => "",
+    };
+
+    private void Marcar()
+    {
+        _sucia = true;
+        _revision = null;
+    }
+
+    // --------------------------------------------------------------------------------------------------- encabezado --
+
+    private async Task GuardarEncabezadoAsync()
+    {
+        if (_fecha is not { } fecha || !Guid.TryParse(_oficina, out var oficina) || string.IsNullOrWhiteSpace(_descripcion))
+        {
+            await Notification.WarningAsync("Diga la fecha valor, la oficina y la descripción.");
+            return;
+        }
+        using var carga = _encabezado.Iniciar();
+        var pedido = new EncabezadoDeNotaDeAjusteRequest(fecha, oficina, Guid.TryParse(_motivo, out var m) ? m : null, _descripcion.Trim(), _soporte);
+        var r = _nota is null
+            ? await Notas.CrearAsync(pedido, _claveDeEncabezado)
+            : await Notas.CambiarEncabezadoAsync(_nota.PublicId, pedido, _claveDeEncabezado);
+        if (!r.IsSuccess || r.Value is not { } nota) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el encabezado."); return; }
+        _claveDeEncabezado = new();
+        await Notification.SuccessAsync(_nota is null ? $"Nota {nota.Number} creada: agregue sus líneas." : "Encabezado guardado.");
+        if (_nota is null)
+        {
+            Navegacion.NavigateTo($"/cartera/ajustes/{nota.PublicId}");
+            return;
+        }
+        var lineas = _filas;
+        var sucia = _sucia;
+        Poner(nota);
+        if (sucia) { _filas = lineas; _sucia = true; }
+    }
+
+    private async Task SoporteDisponibleAsync(Guid adjunto)
+    {
+        _soporte = adjunto;
+        await GuardarEncabezadoAsync();
+    }
+
+    // ------------------------------------------------------------------------------------------------------ líneas --
+
+    private void AgregarFila()
+    {
+        var anterior = _filas.LastOrDefault();
+        _filas.Add(new Fila
+        {
+            // La persona de la fila anterior: lo usual es que una persona cuadre con dos o más líneas seguidas.
+            PersonPublicId = anterior?.PersonPublicId, PersonDocument = anterior?.PersonDocument ?? "", PersonName = anterior?.PersonName ?? "",
+        });
+        Marcar();
+    }
+
+    private void QuitarFila(int indice)
+    {
+        if (indice < 0 || indice >= _filas.Count) return;
+        _filas.RemoveAt(indice);
+        Marcar();
+    }
+
+    private void BuscarPersona(int indice)
+    {
+        _filaDePersona = indice;
+        _buscandoPersona = true;
+    }
+
+    private async Task PersonaElegidaAsync(PersonSearchPicker.PersonSearchItem persona)
+    {
+        if (_filaDePersona < 0 || _filaDePersona >= _filas.Count) return;
+        var f = _filas[_filaDePersona];
+        if (f.PersonPublicId != persona.PublicId)
+        {
+            f.ProductPublicId = null;
+            f.ProductNumber = null;
+            f.MiscConceptPublicId = null;
+        }
+        f.PersonPublicId = persona.PublicId;
+        f.PersonDocument = persona.IdentificationNumber;
+        f.PersonName = persona.FullName;
+        Marcar();
+        await OpcionesAsync(persona.PublicId);
+    }
+
+    private async Task OpcionesAsync(Guid persona)
+    {
+        if (_opciones.ContainsKey(persona)) return;
+        var r = await Notas.OpcionesDePersonaAsync(persona);
+        if (r.IsSuccess && r.Value is { } o) _opciones[persona] = o;
+        else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer los productos de la persona.");
+        StateHasChanged();
+    }
+
+    private async Task CambiarClase(Fila f, string? clase)
+    {
+        f.Kind = clase ?? "";
+        f.Operation = TextosDeNotasDeAjuste.Operaciones(f.Kind).FirstOrDefault().Valor ?? "";
+        f.ProductPublicId = null;
+        f.ProductNumber = null;
+        f.MiscConceptPublicId = null;
+        f.MiscConceptCode = null;
+        f.LoanModality = null;
+        f.AccountModality = null;
+        f.AccountPublicId = null;
+        f.AccountCode = TextosDeNotasDeAjuste.EsContable(f.Kind) ? MotivoElegido?.ProposedAccountCode : null;
+        Marcar();
+        if (f.PersonPublicId is { } p && (TextosDeNotasDeAjuste.LlevaProducto(f.Kind) || f.Kind == "Advance")) await OpcionesAsync(p);
+    }
+
+    private IReadOnlyList<ProductoDePersonaEnAjusteDto> ProductosDe(Fila f) =>
+        f.PersonPublicId is { } p && _opciones.TryGetValue(p, out var o) ? o.Products.Where(x => x.Kind == f.Kind).ToList() : [];
+
+    private RenderFragment CeldaDeProducto(Fila f) => __builder =>
+    {
+        if (TextosDeNotasDeAjuste.LlevaProducto(f.Kind) || f.Kind == "Advance")
+        {
+            var productos = ProductosDe(f);
+            var actual = f.Kind == "Advance" ? f.MiscConceptCode : f.ProductNumber;
+            <select class="e-input" value="@(actual ?? "")" @onchange="@(e => ElegirProducto(f, e.Value?.ToString()))">
+                <option value="">@(f.PersonPublicId is null ? "Elija primero la persona" : productos.Count == 0 ? "Sin productos de esta clase" : "Elija…")</option>
+                @if (actual is { Length: > 0 } && productos.All(x => x.Number != actual)) { <option value="@actual">@actual</option> }
+                @foreach (var x in productos) { <option value="@x.Number">@x.Number · @x.Description · saldo @TextosDeCreditos.Pesos(x.Balance)</option> }
+            </select>
+        }
+        else if (f.Kind == "MiscConcept")
+        {
+            <input class="e-input" maxlength="20" placeholder="Código del concepto" value="@f.MiscConceptCode"
+                   @onchange="@(e => { f.MiscConceptCode = e.Value?.ToString()?.Trim().ToUpperInvariant(); f.MiscConceptPublicId = null; Marcar(); })" />
+        }
+        else if (f.Kind == "LedgerAccount")
+        {
+            <input class="e-input" maxlength="20" list="cuentas-de-ajuste" placeholder="@(MotivoElegido?.ProposedAccountCode is { } cp ? $"Vacío = {cp}" : "Código de la cuenta")"
+                   value="@f.AccountCode" @onchange="@(e => { f.AccountCode = e.Value?.ToString()?.Trim(); f.AccountPublicId = null; Marcar(); })" />
+            <datalist id="cuentas-de-ajuste">
+                @foreach (var c in _cuentas) { <option value="@c.Code">@c.Name</option> }
+            </datalist>
+        }
+        else if (f.Kind == "CreditBalance" && f.PersonPublicId is { } p && _opciones.TryGetValue(p, out var o)
+                 && o.Products.FirstOrDefault(x => x.Kind == "CreditBalance") is { } saldo)
+        {
+            <span class="texto-tenue">Saldo a favor: @TextosDeCreditos.Pesos(saldo.Balance)</span>
+        }
+    };
+
+    private void ElegirProducto(Fila f, string? numero)
+    {
+        var producto = ProductosDe(f).FirstOrDefault(x => x.Number == numero);
+        if (f.Kind == "Advance")
+        {
+            f.MiscConceptCode = string.IsNullOrEmpty(numero) ? null : numero;
+            f.MiscConceptPublicId = producto?.MiscConceptPublicId;
+        }
+        else
+        {
+            f.ProductNumber = string.IsNullOrEmpty(numero) ? null : numero;
+            f.ProductPublicId = producto?.PublicId;
+        }
+        Marcar();
+    }
+
+    private async Task GuardarLineasAsync()
+    {
+        if (_nota is not { } nota) return;
+        var incompletas = _filas.Select((f, i) => (f, i)).Where(x => x.f.PersonPublicId is null || string.IsNullOrEmpty(x.f.Kind) || string.IsNullOrEmpty(x.f.Operation)
+                                                                     || x.f.Amount is not > 0m).Select(x => x.i + 1).ToList();
+        if (incompletas.Count > 0)
+        {
+            await Notification.WarningAsync($"Complete la persona, la clase, la operación y el valor de las líneas {string.Join(", ", incompletas)}.");
+            return;
+        }
+        using var carga = _lineas.Iniciar();
+        var pedido = _filas.Select(f => new LineaDeNotaDeAjusteRequest(f.PersonPublicId!.Value, f.Kind, f.Operation, f.Amount!.Value, f.ProductPublicId,
+            f.ProductNumber, f.MiscConceptPublicId, f.MiscConceptCode, f.LoanModality, f.AccountModality, f.AccountPublicId,
+            string.IsNullOrWhiteSpace(f.AccountCode) ? null : f.AccountCode, f.ThirdPartyPersonPublicId, f.CostCenterPublicId, f.AccountBranchPublicId,
+            string.IsNullOrWhiteSpace(f.CrossDocument) ? null : f.CrossDocument, string.IsNullOrWhiteSpace(f.Detail) ? null : f.Detail)).ToList();
+        var r = await Notas.GuardarLineasAsync(nota.PublicId, pedido, _claveDeLineas);
+        if (!r.IsSuccess || r.Value is not { } guardada)
+        {
+            var errores = r.Dato<List<ErrorDeLineaDeAjuste>>("errors");
+            if (errores is { Count: > 0 })
+                await Notification.ErrorAsync(string.Join(" ", errores.Take(5).Select(e => $"Línea {e.Row}: {e.Message}"))
+                                              + (errores.Count > 5 ? $" … y {errores.Count - 5} más." : ""));
+            else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar las líneas.");
+            return;
+        }
+        _claveDeLineas = new();
+        Poner(guardada);
+        await Notification.SuccessAsync($"{guardada.LineCount} línea(s) guardadas. Revise la nota antes de enviarla.");
+    }
+
+    private sealed record ErrorDeLineaDeAjuste(int Row, string Column, string Message);
+
+    private async Task AbrirPlanoAsync()
+    {
+        if (_sucia && _dialogo is not null
+            && await _dialogo.PedirAsync("Cargar desde plano", "Hay cambios sin guardar en las líneas. El plano reemplaza todas las líneas de la nota y esos cambios se pierden.",
+                "Seguir", conMotivo: false, peligro: false) is null)
+            return;
+        _plano = true;
+    }
+
+    private async Task RecargarAsync()
+    {
+        if (_nota is { } n) await LeerAsync(n.PublicId);
+        await Notification.SuccessAsync("El plano se cargó en la nota. Revísela antes de enviarla.");
+    }
+
+    // ---------------------------------------------------------------------------------------------------- revisión --
+
+    private async Task RevisarAsync()
+    {
+        if (_nota is not { } nota) return;
+        using var carga = _revisando.Iniciar();
+        var r = await Notas.RevisarAsync(nota.PublicId, _claveDeRevision);
+        if (!r.IsSuccess || r.Value is not { } revision) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo revisar la nota."); return; }
+        _claveDeRevision = new();
+        _revision = revision;
+        var leida = await Notas.NotaAsync(nota.PublicId);
+        if (leida.IsSuccess && leida.Value is { } n) { var rev = _revision; Poner(n); _revision = rev; }
+    }
+
+    // ---------------------------------------------------------------------------------------------------- acciones --
+
+    private async Task EnviarAsync(string huella)
+    {
+        if (_nota is not { } nota) return;
+        using var carga = _accion.Iniciar();
+        var r = await Notas.EnviarAAprobarAsync(nota.PublicId, huella, _claveDeAccion);
+        await DespuesAsync(r, "Nota enviada a aprobar.");
+    }
+
+    private async Task AprobarAsync(string huella)
+    {
+        if (_nota is not { } nota || _dialogo is null) return;
+        var motivo = await _dialogo.PedirAsync($"Aprobar la nota {nota.Number}",
+            $"Se aplica entera: recibos, saldos y el comprobante contable por {TextosDeCreditos.Pesos(nota.TotalAmount)}. Si algo cambió desde la revisión, no se aplica nada.",
+            "Aprobar y aplicar", conMotivo: false, peligro: false);
+        if (motivo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Notas.AprobarAsync(nota.PublicId, huella, null, _claveDeAccion);
+        await DespuesAsync(r, "Nota aprobada y aplicada.");
+    }
+
+    private async Task RechazarAsync(string huella)
+    {
+        if (_nota is not { } nota || _dialogo is null) return;
+        var motivo = await _dialogo.PedirAsync($"Devolver la nota {nota.Number}", "La nota vuelve a borrador para que quien la preparó la corrija.", "Devolver");
+        if (motivo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Notas.RechazarAsync(nota.PublicId, huella, motivo, _claveDeAccion);
+        await DespuesAsync(r, "Nota devuelta a borrador.");
+    }
+
+    private async Task RetirarAsync()
+    {
+        if (_nota is not { } nota || _dialogo is null) return;
+        var motivo = await _dialogo.PedirAsync($"Retirar la nota {nota.Number}", "Sale de la aprobación y vuelve a borrador.", "Retirar", peligro: false);
+        if (motivo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Notas.RetirarAsync(nota.PublicId, motivo, _claveDeAccion);
+        await DespuesAsync(r, "Nota retirada de la aprobación.");
+    }
+
+    private async Task AnularAsync()
+    {
+        if (_nota is not { } nota || _dialogo is null) return;
+        var motivo = await _dialogo.PedirAsync($"Anular la nota {nota.Number}",
+            "Se anulan sus recibos, se devuelven los saldos a favor y anticipos que movió y se reversa su comprobante con fecha de hoy. No se deshace.", "Anular");
+        if (motivo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Notas.AnularAsync(nota.PublicId, motivo, _claveDeAccion);
+        await DespuesAsync(r, "Nota anulada.");
+    }
+
+    private async Task DescartarAsync()
+    {
+        if (_nota is not { } nota || _dialogo is null) return;
+        var motivo = await _dialogo.PedirAsync($"Descartar la nota {nota.Number}", "El borrador queda descartado y no se aplica.", "Descartar");
+        if (motivo is null) return;
+        using var carga = _accion.Iniciar();
+        var r = await Notas.DescartarAsync(nota.PublicId, motivo, _claveDeAccion);
+        await DespuesAsync(r, "Borrador descartado.");
+    }
+
+    private async Task DespuesAsync(ResultadoDeInventario<NotaDeAjusteDto> r, string exito)
+    {
+        if (!r.IsSuccess || r.Value is not { } nota)
+        {
+            await Notification.ErrorAsync(r.ErrorCode == NotasDeAjusteClient.VistaCambiada
+                ? "La nota cambió desde que se revisó: vuelva a leerla y revisarla."
+                : r.ErrorMessage ?? "No se pudo registrar.");
+            if (_nota is { } n) await LeerAsync(n.PublicId);
+            return;
+        }
+        _claveDeAccion = new();
+        _revision = null;
+        Poner(nota);
+        await Notification.SuccessAsync(exito);
+    }
+}

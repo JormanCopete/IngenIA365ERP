@@ -983,4 +983,123 @@ public class CashCommandsTests
         (await efectivo.FaltanteAsync([Por(vendido)], default)).Should().BeNull("devuelve lo que la caja recibió");
         (await efectivo.FaltanteAsync([Por(vendido + 1m)], default))!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
     }
+
+    // ------------------------------------------------------------------- 2026-12-04, fase 2 de las cajas: el punto de venta en Recaudo --
+
+    /// <summary>
+    /// La oficina del punto concentra el efectivo del punto de venta en su caja principal (Caja.PuntoDeVentaEnRecaudo en «Concentrar» y la bóveda en modo
+    /// caja principal); con <paramref name="cierreDelDia"/>, además el cierre del día único.
+    /// </summary>
+    private void Concentrar(bool cierreDelDia)
+    {
+        var desde = Catalog.CatalogoDePrueba.Hoy.AddYears(-1);
+        void Parametro(string clave, string valor) => Db.ParameterVersions.Add(new IngenIA365ERP.Domain.Entities.Parameters.ParameterVersion
+        {
+            Module = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo, Key = clave, ScopeKind = ParameterScopeKind.None,
+            Value = valor, ValidFrom = desde, Reason = "prueba",
+        });
+        Parametro(IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo,
+            IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.PuntoDeVentaEnRecaudoConcentrar);
+        if (cierreDelDia) Parametro(IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreDelDiaUnico, "true");
+        Db.Vaults.Add(new IngenIA365ERP.Domain.Entities.Receipts.Vaults.Vault
+        {
+            BranchId = V.Punto.BranchId, Mode = IngenIA365ERP.Domain.Enums.Receipts.VaultMode.MainCashBox, MainCashBoxId = 999,
+        });
+        Db.SaveChanges();
+    }
+
+    private IngenIA365ERP.Application.Receipts.Common.ParametrosDeCaja ParametrosDeCaja() => new(K.Lector());
+
+    private SesionesDeCaja SesionesConParametros() => new(Db, K.Actor, K.Alcance, K.Permisos, ParametrosDeCaja(), V.Compras.C.Reloj);
+
+    [Fact]
+    public async Task Con_el_cierre_del_dia_unico_el_punto_de_venta_no_cierra_su_dia_y_lo_cierra_y_lo_reabre_Recaudo()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        var hoy = Catalog.CatalogoDePrueba.Hoy;
+        (await t.Cerrar().Handle(new CloseCashSessionCommand(t.V.Sesion.PublicId, [Efectivo(t.V, total)]), default)).IsSuccess.Should().BeTrue();
+        t.Concentrar(cierreDelDia: true);
+        var cerrarDia = new ExecuteDayCloseCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, t.K.Alcance, t._cerrojo, t._auditoria,
+            parametrosDeCaja: t.ParametrosDeCaja());
+        var reabrir = new ReopenDayCloseCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, t.K.Alcance, t._auditoria);
+        var deRecaudo = Guid.NewGuid();
+
+        var desdeElPunto = await cerrarDia.Handle(new ExecuteDayCloseCommand(t.V.Punto.PublicId, hoy), default);
+        var puntosDeRecaudo = await new ListPointsClosedByReceiptsQueryHandler(t.Db, t.K.Alcance, t.ParametrosDeCaja())
+            .Handle(new ListPointsClosedByReceiptsQuery(hoy), default);
+        var desdeRecaudo = await cerrarDia.Handle(new ExecuteDayCloseCommand(t.V.Punto.PublicId, hoy) { DesdeRecaudo = true, ReceiptsDayClosePublicId = deRecaudo },
+            default);
+        var dias = await new ListPosDaysForReceiptsQueryHandler(t.Db).Handle(new ListPosDaysForReceiptsQuery(t.V.Punto.BranchId, hoy), default);
+        var reabiertoDesdeElPunto = await reabrir.Handle(new ReopenDayCloseCommand(desdeRecaudo.Value.DayClosePublicId, "Faltó una venta"), default);
+        var reabiertoDesdeRecaudo = await reabrir.Handle(new ReopenDayCloseCommand(desdeRecaudo.Value.DayClosePublicId, "Faltó una venta") { DesdeRecaudo = true },
+            default);
+
+        desdeElPunto.Error.Code.Should().Be(ErroresDeCaja.DayCloseClosesWithReceiptsCode);
+        puntosDeRecaudo.Value.Should().Equal(t.V.Punto.PublicId);
+        desdeRecaudo.IsSuccess.Should().BeTrue(desdeRecaudo.IsFailure ? $"{desdeRecaudo.Error.Code}: {desdeRecaudo.Error.Message}" : null);
+        desdeRecaudo.Value.ClosedFromReceipts.Should().BeTrue();
+        desdeRecaudo.Value.Total.Should().Be(total);
+        dias.Value.Should().ContainSingle().Which.ReceiptsDayClosePublicId.Should().Be(deRecaudo);
+        reabiertoDesdeElPunto.Error.Code.Should().Be(ErroresDeCaja.DayCloseReopensWithReceiptsCode);
+        reabiertoDesdeRecaudo.Value.Status.Should().Be(DayCloseStatus.Reopened);
+    }
+
+    [Fact]
+    public async Task Sin_el_cierre_del_dia_unico_el_punto_de_venta_cierra_su_dia_como_siempre()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        var hoy = Catalog.CatalogoDePrueba.Hoy;
+        (await t.Cerrar().Handle(new CloseCashSessionCommand(t.V.Sesion.PublicId, [Efectivo(t.V, total)]), default)).IsSuccess.Should().BeTrue();
+        t.Concentrar(cierreDelDia: false);
+
+        var r = await new ExecuteDayCloseCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, t.K.Alcance, t._cerrojo, t._auditoria,
+            parametrosDeCaja: t.ParametrosDeCaja()).Handle(new ExecuteDayCloseCommand(t.V.Punto.PublicId, hoy), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        r.Value.ClosedFromReceipts.Should().BeFalse();
+        (await new ListPointsClosedByReceiptsQueryHandler(t.Db, t.K.Alcance, t.ParametrosDeCaja()).Handle(new ListPointsClosedByReceiptsQuery(hoy), default))
+            .Value.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Concentrando_una_caja_suelta_cierra_entregando_a_la_caja_principal_o_a_la_caja_fuerte()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        t.Concentrar(cierreDelDia: false);
+
+        var r = await t.CerrarSencillo().Handle(new CloseCashSessionCommand(t.V.Sesion.PublicId, [Efectivo(t.V, total)]), default);
+
+        r.Error.Code.Should().Be(ErroresDeCaja.ClosingGoesToMainCashBoxCode, "con «Concentrar» el efectivo no se queda en la caja suelta");
+        var esperado = await t.SesionesConParametros().EsperadoDtoAsync(t.V.Sesion, default);
+        esperado.ToMainCashBox.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task El_traspaso_de_la_caja_unida_saca_todo_su_efectivo_una_vez_y_el_cajero_no_lo_retira_a_mano()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        t.Concentrar(cierreDelDia: false);
+        var deRecaudo = Guid.NewGuid();
+        t.Db.Entry(t.V.Sesion).Property(s => s.LinkedSessionPublicId).CurrentValue = deRecaudo;
+        await t.Db.SaveChangesAsync();
+        var sesiones = t.SesionesConParametros();
+        var traspasar = new SweepLinkedCashSessionCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion());
+
+        var reglas = new ReglasDeMovimientoDeCaja(t.Db, sesiones);
+        (await reglas.CajaUnidaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, delSistema: false, default))?.Code
+            .Should().Be(ErroresDeCaja.LinkedSessionCode, "el efectivo de la caja unida se mueve desde Recaudo");
+        (await reglas.CajaUnidaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, delSistema: true, default)).Should().BeNull();
+        var primero = await traspasar.Handle(new SweepLinkedCashSessionCommand(deRecaudo) { OperationKey = Guid.NewGuid() }, default);
+        var segundo = await traspasar.Handle(new SweepLinkedCashSessionCommand(deRecaudo) { OperationKey = Guid.NewGuid() }, default);
+        var traspasos = await new ListLinkedSweepsQueryHandler(t.Db).Handle(new ListLinkedSweepsQuery(deRecaudo), default);
+
+        primero.IsSuccess.Should().BeTrue(primero.IsFailure ? $"{primero.Error.Code}: {primero.Error.Message}" : null);
+        primero.Value!.Amount.Should().Be(total);
+        segundo.Value.Should().BeNull("ya no queda efectivo en la caja unida");
+        traspasos.Value.Should().ContainSingle().Which.DocumentPublicId.Should().Be(primero.Value.DocumentPublicId);
+    }
 }

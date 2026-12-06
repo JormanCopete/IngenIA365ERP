@@ -36,6 +36,7 @@ public static class TextosDeIntegracion
         "INV" => "Comercial",
         "TES" => "Tesorería",
         "REC" => "Recaudo",
+        "AJU" => "Ajustes de cartera",
         "CAR" => "Cartera",
         _ => v ?? "—",
     };

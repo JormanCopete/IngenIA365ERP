@@ -65,8 +65,9 @@ public sealed class SeguridadYHabeasDataDeCarteraTests(CentralIdentityApiFixture
         var deCartera = mios.GetProperty("permissions").EnumerateArray().Select(p => p.GetString()!)
             .Where(c => c.StartsWith("Lending.", StringComparison.Ordinal)).ToList();
         var excluidos = catalogo.Where(c => c.StartsWith("Lending.Decisions.", StringComparison.Ordinal) || c == "Lending.Sessions.Vote"
-                                            || c == "Lending.NegotiatedRates.Approve").ToList();
-        excluidos.Should().HaveCount(6, "cuatro niveles de Lending.Decisions.*, el voto propio y aprobar tasas negociadas (decisión del dueño del 2026-10-18)");
+                                            || c == "Lending.NegotiatedRates.Approve" || c.StartsWith("Lending.Adjustments.", StringComparison.Ordinal)).ToList();
+        excluidos.Should().HaveCount(13, "cuatro niveles de Lending.Decisions.*, el voto propio, aprobar tasas negociadas (decisión del dueño del 2026-10-18) "
+            + "y los siete de las notas de ajuste (feature 035, FR-010)");
         deCartera.Should().BeEquivalentTo(catalogo.Except(excluidos),
             "CompanyAdmin recibe todo Lending.* menos lo que administrar no incluye: decidir crédito, votar y aprobar tasa (C86)");
         deCartera.Should().Contain(["Lending.Sessions.RecordVotes", "Lending.Sessions.Close", "Lending.Scope.AllOffices"]);
@@ -82,7 +83,7 @@ public sealed class SeguridadYHabeasDataDeCarteraTests(CentralIdentityApiFixture
     }
 
     /// <summary>El tamaño del catálogo <c>Lending.*</c> de <c>LendingPermissionCatalogSeeder</c> (contracts/api.md §2.1; feature 014 T018: +39).</summary>
-    private const int CatalogoDeCartera = 173; // 2026-11-25: + editar la solicitud radicada (170) y los tres de cargos masivos (173). Feature 015, T0307: Lending.TestDoubles.Operate se dio de baja con los dobles (164 → 163); feature 024, fase 3: + los cuatro del proceso de causación (167); 2026-11-18: + las plantillas para firma (168); 2026-11-24: + el cambio de plazo (169).
+    private const int CatalogoDeCartera = 183; // 2026-12-04: + anular créditos de la carga (174), las corridas masivas de aportes (176) y los siete de las notas de ajuste (183). 2026-11-25: + editar la solicitud radicada (170) y los tres de cargos masivos (173). Feature 015, T0307: Lending.TestDoubles.Operate se dio de baja con los dobles (164 → 163); feature 024, fase 3: + los cuatro del proceso de causación (167); 2026-11-18: + las plantillas para firma (168); 2026-11-24: + el cambio de plazo (169).
 
     /// <summary>
     /// US17-1 por desembolso (US3, bloque 7C): <c>lectura</c> no desembolsa, no anula órdenes ni créditos, no genera archivos de desembolsos ni

@@ -31,6 +31,8 @@ public static class CatalogoDeMensajesDeRecaudoV1
         Hecho(typeof(AplicacionReversadaPorModuloV1), AplicacionReversadaPorModuloV1.Type, "ARM"),
         Hecho(typeof(SaldoAFavorDePagadorResueltoV1), SaldoAFavorDePagadorResueltoV1.Type, "SFP"),
         Hecho(typeof(SaldoAFavorDeCarteraDevueltoV1), SaldoAFavorDeCarteraDevueltoV1.Type, "SFC"),
+        // 2026-12-04 (feature 035): el saldo a favor o anticipo que crea o usa una nota de ajuste de cartera.
+        Hecho(typeof(SaldoAFavorAjustadoV1), SaldoAFavorAjustadoV1.Type, "SFJ"),
         // US6 (fase 11): los abonos del extracto, en línea.
         Hecho(typeof(ReciboDeBancoEmitidoV1), ReciboDeBancoEmitidoV1.Type, "RBE"),
         Hecho(typeof(PartidaPorIdentificarReconocidaV1), PartidaPorIdentificarReconocidaV1.Type, "PIR"),

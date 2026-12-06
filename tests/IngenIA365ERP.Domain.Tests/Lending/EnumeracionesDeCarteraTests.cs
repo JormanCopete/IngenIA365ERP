@@ -64,7 +64,9 @@ public class EnumeracionesDeCarteraTests
             // Feature 024, fase 3 (2026-11-16): el proceso de causación.
             ("AccrualProcess", 21),
             // Feature 026 (2026-11-25): la corrida de cargos masivos.
-            ("BulkChargeRun", 22), ("ContributionBulkRun", 23)],
+            ("BulkChargeRun", 22), ("ContributionBulkRun", 23),
+            // Feature 035 (2026-12-04): la nota de ajuste de cartera.
+            ("AdjustmentNote", 24)],
 
         // ---------------------------------------------------------------------------------------- condiciones financieras --
         [typeof(DayCountConvention)] = [("Thirty360", 1), ("Actual365", 2), ("Actual360", 3)],

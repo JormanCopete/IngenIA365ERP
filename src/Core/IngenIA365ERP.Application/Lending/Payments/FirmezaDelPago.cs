@@ -31,14 +31,16 @@ public sealed class FirmezaDelPago(ReglasDeParametrosDeCartera parametros, ICale
     /// <summary>Los días hábiles de la clase en el JSON del parámetro (la clase por su nombre; si no, <c>*</c>; si no, el defecto).</summary>
     public static int Dias(string? json, ClaseDeMedioDeRecaudo clase)
     {
-        var defecto = clase == ClaseDeMedioDeRecaudo.InternalOffset ? 0 : DiasPorDefecto;
+        // 2026-12-04 (feature 035): la nota de ajuste tampoco mueve dinero que pueda devolverse.
+        var sinDinero = clase is ClaseDeMedioDeRecaudo.InternalOffset or ClaseDeMedioDeRecaudo.Adjustment;
+        var defecto = sinDinero ? 0 : DiasPorDefecto;
         if (string.IsNullOrWhiteSpace(json)) return defecto;
         try
         {
             var mapa = JsonSerializer.Deserialize<Dictionary<string, int>>(json);
             if (mapa is null) return defecto;
             if (mapa.TryGetValue(clase.ToString(), out var propia)) return Math.Max(0, propia);
-            if (clase == ClaseDeMedioDeRecaudo.InternalOffset) return 0;
+            if (sinDinero) return 0;
             return mapa.TryGetValue("*", out var todas) ? Math.Max(0, todas) : defecto;
         }
         catch (JsonException)

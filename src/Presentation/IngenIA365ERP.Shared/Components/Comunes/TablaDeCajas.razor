@@ -25,14 +25,28 @@
         <div class="tabla-desplazable">
             <table class="data-grid">
                 <thead><tr><th>Día</th><th>@EtiquetaDelPunto</th><th>Caja</th><th>Cajero</th><th>Estado</th><th>Abierta</th><th>Cerrada</th><th class="numero">Base</th>
-                    <th class="numero">@EtiquetaDeLoMovido</th><th></th></tr></thead>
+                    <th class="numero">@EtiquetaDeLoMovido</th>
+                    @if (MostrarEfectivo)
+                    {
+                        <th class="numero">Efectivo en la caja</th>
+                    }
+                    <th></th></tr></thead>
                 <tbody>
                     @foreach (var f in Filtradas)
                     {
                         <tr class="@(f.Pendiente ? "fila-alerta" : null)">
-                            <td>@f.Dia.ToString("dd/MM/yyyy")</td><td>@f.Punto</td><td>@f.Caja</td><td>@f.Cajero</td><td>@f.Estado</td>
+                            <td>@f.Dia.ToString("dd/MM/yyyy")</td><td>@f.Punto</td>
+                            <td>@f.Caja@if (f.DelPuntoDeVenta)
+                                {
+                                    <span class="texto-tenue"> (punto de venta)</span>
+                                }</td>
+                            <td>@f.Cajero</td><td>@f.Estado</td>
                             <td>@f.AbiertaEl.ToLocalTime().ToString("dd/MM HH:mm")</td><td>@f.CerradaEl?.ToLocalTime().ToString("dd/MM HH:mm")</td>
                             <td class="numero">@f.Base.ToString("N0")</td><td class="numero">@f.Movido</td>
+                            @if (MostrarEfectivo)
+                            {
+                                <td class="numero">@f.Efectivo</td>
+                            }
                             <td class="acciones-fila">@Acciones?.Invoke(f)</td>
                         </tr>
                     }
@@ -58,6 +72,9 @@
     [Parameter] public string EtiquetaDeLoMovido { get; set; } = "Movido";
 
     [Parameter] public RenderFragment<FilaDeCaja>? Acciones { get; set; }
+
+    /// <summary>2026-12-04 (fase 2 de las cajas): muestra la columna «Efectivo en la caja».</summary>
+    [Parameter] public bool MostrarEfectivo { get; set; }
 
     private string _filtro = Todas;
 

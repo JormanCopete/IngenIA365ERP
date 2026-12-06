@@ -319,4 +319,7 @@ public enum LendingNumberKind
 
     /// <summary>2026-12-01 (pedido del dueño): la corrida masiva de aportes (<c>APM-</c>; columna entera: sin migración).</summary>
     ContributionBulkRun = 23,
+
+    /// <summary>2026-12-04 (feature 035): la nota de ajuste de cartera (<c>AJ-</c>; columna entera: sin migración).</summary>
+    AdjustmentNote = 24,
 }

@@ -111,9 +111,12 @@ public sealed record FilaDeMovimientoDeCaja(string Numero, string Descripcion, s
 /// <summary>2026-12-01 (pedido del dueño): lo vendido a crédito por un medio, informativo en el arqueo (no entra a la caja ni se cuenta).</summary>
 public sealed record VentaACreditoDeCaja(string Medio, decimal Valor);
 
-/// <summary>Una caja de la consulta «Cajas del día».</summary>
+/// <summary>
+/// Una caja de la consulta «Cajas del día». 2026-12-04 (fase 2 de las cajas): <see cref="Efectivo"/>, el efectivo que debería haber en la caja (con la caja
+/// única, el de Recaudo más el del punto de venta), y <see cref="DelPuntoDeVenta"/>, una caja suelta del punto de venta en las Cajas del día de Recaudo.
+/// </summary>
 public sealed record FilaDeCaja(Guid Id, DateOnly Dia, string Punto, string Caja, string Cajero, string Estado, bool Abierta, DateTime AbiertaEl,
-    DateTime? CerradaEl, decimal Base, string? Movido = null, bool Pendiente = false);
+    DateTime? CerradaEl, decimal Base, string? Movido = null, bool Pendiente = false, string? Efectivo = null, bool DelPuntoDeVenta = false);
 
 /// <summary>Las formas de contar el efectivo de <c>Caja.FormaDeConteoDelEfectivo</c> y si el arqueo es estricto.</summary>
 public sealed record PoliticaDeCaja(string FormaDelEfectivo, bool Estricto)

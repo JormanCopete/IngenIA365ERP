@@ -23,6 +23,11 @@ public class CajaUnicaTests
     private readonly ISender _sender = Substitute.For<ISender>();
     private readonly Guid _pos = Guid.NewGuid();
 
+    // 2026-12-04 (fase 2 de las cajas): antes del arqueo el coordinador entra los traspasos del punto de venta que falten; aquí no hay ninguno.
+    public CajaUnicaTests() =>
+        _sender.Send(Arg.Any<ListLinkedSweepsQuery>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success<IReadOnlyList<TraspasoDelPuntoDeVentaDto>>([])));
+
     private CajaUnica Coordinador() => new(_c.E.Db, _sender, _c.E.Parametros, _c.E.Reloj, _c.E.Alcance, _c.E.Actor, _c.E.Segregacion);
 
     private SesionVinculadaDto Vinculada(bool abierta, decimal efectivo) =>

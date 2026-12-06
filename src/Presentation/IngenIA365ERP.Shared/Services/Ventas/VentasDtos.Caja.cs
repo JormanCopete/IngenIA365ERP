@@ -80,7 +80,9 @@ public sealed record LineaEsperadaDto(
 /// Con <see cref="Blind"/> (arqueo ciego) los esperados vienen nulos: la persona cuenta sin ver lo que debería haber. 2026-12-03: con el cierre ciego sólo
 /// del efectivo, sólo las líneas de efectivo vienen nulas; <see cref="Blind"/> dice que algún medio se oculta y el total no viene.
 /// </summary>
-public sealed record EsperadoDeSesionDto(bool Blind, IReadOnlyList<LineaEsperadaDto> Lines, decimal? Total);
+/// <remarks>2026-12-04: <c>ToMainCashBox</c>, con Caja.PuntoDeVentaEnRecaudo en «Concentrar» el efectivo sólo va a la caja principal o a la caja fuerte al cerrar.</remarks>
+public sealed record EsperadoDeSesionDto(bool Blind, IReadOnlyList<LineaEsperadaDto> Lines, decimal? Total, bool ToMainCashBox = false,
+    bool MovesFromReceipts = false);
 
 // ------------------------------------------------------------------------------------------------ cierre --
 
@@ -170,7 +172,8 @@ public sealed record CierreDelDiaDto(
     string? ClosedByName,
     DateTime? ReopenedAt,
     string? ReopenReason,
-    decimal Total);
+    decimal Total,
+    bool ClosedFromReceipts = false);
 
 public sealed record LineaDelCierreDelDiaDto(string PaymentMeansCode, decimal Expected, decimal Counted, decimal Difference, int PaymentsCount,
     string? PaymentMeansName = null);

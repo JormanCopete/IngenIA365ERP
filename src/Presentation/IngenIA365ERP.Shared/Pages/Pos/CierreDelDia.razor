@@ -73,9 +73,16 @@
                                     }
                                 </td>
                                 <td>
-                                    <PermissionGate Required="Inventory.DayClose.Execute">
-                                        <SfButton CssClass="e-flat" Disabled="@(!dia.SePuedeCerrar || _guardado.Activa)" OnClick="@(() => CerrarAsync(dia.PointOfSalePublicId, dia.OperatingDate))">Cerrar este día</SfButton>
-                                    </PermissionGate>
+                                    @if (_deRecaudo.Contains(dia.PointOfSalePublicId))
+                                    {
+                                        <span class="texto-tenue">Se cierra desde Recaudo</span>
+                                    }
+                                    else
+                                    {
+                                        <PermissionGate Required="Inventory.DayClose.Execute">
+                                            <SfButton CssClass="e-flat" Disabled="@(!dia.SePuedeCerrar || _guardado.Activa)" OnClick="@(() => CerrarAsync(dia.PointOfSalePublicId, dia.OperatingDate))">Cerrar este día</SfButton>
+                                        </PermissionGate>
+                                    }
                                 </td>
                             </tr>
                         }
@@ -98,11 +105,11 @@
                         var cierre = c;
                         <tr>
                             <td>@c.PointOfSale.Code</td><td>@c.OperatingDate.ToString("dd/MM/yyyy")</td><td class="numero">@c.Version</td>
-                            <td>@TextosDeVentas.EstadoDeCierreDelDia(c.Status)@(c.ReopenReason is { } m ? $" — {m}" : "")</td>
+                            <td>@TextosDeVentas.EstadoDeCierreDelDia(c.Status)@(c.ClosedFromReceipts ? " · desde Recaudo" : "")@(c.ReopenReason is { } m ? $" — {m}" : "")</td>
                             <td>@c.ClosedByName · @c.ClosedAt.ToLocalTime().ToString("dd/MM HH:mm")</td><td class="numero">@c.Total.ToString("N0")</td>
                             <td>
                                 <SfButton CssClass="e-flat" OnClick="@(() => VerAsync(cierre.DayClosePublicId))">Ver</SfButton>
-                                @if (c.Status == 1)
+                                @if (c.Status == 1 && !c.ClosedFromReceipts)
                                 {
                                     <PermissionGate Required="Inventory.DayClose.Reopen">
                                         <SfButton CssClass="e-flat" OnClick="@(() => AbrirReapertura(cierre.DayClosePublicId))">Reabrir</SfButton>
@@ -267,6 +274,8 @@
     private DateOnly? _fecha = DateOnly.FromDateTime(DateTime.Today);
     private bool _mostrarReapertura, _verDetalle;
     private string? _motivo;
+    // 2026-12-04 (fase 2 de las cajas, Caja.CierreDelDiaUnico): los puntos cuyo día se cierra y se reabre desde Recaudo, con el de la oficina.
+    private IReadOnlySet<Guid> _deRecaudo = new HashSet<Guid>();
 
     protected override async Task OnInitializedAsync()
     {
@@ -289,6 +298,8 @@
         _cierres = [.. (r.Value ?? []).OrderByDescending(c => c.OperatingDate).ThenByDescending(c => c.Version)];
         var sesiones = await Ventas.ListarSesionesAsync(punto: _punto, desde: hasta.AddDays(-31), hasta: hasta, pagina: 1, tamano: 200);
         _pendientes = sesiones.IsSuccess ? DiasPorCerrar.Calcular(sesiones.Value?.Items ?? [], _cierres) : [];
+        var deRecaudo = await Ventas.PuntosQueCierraRecaudoAsync(hasta);
+        _deRecaudo = deRecaudo.IsSuccess ? (deRecaudo.Value ?? []).ToHashSet() : new HashSet<Guid>();
     }
 
     /// <summary>Abre la ventana del detalle y lo carga dentro de ella (2026-11-25: antes se pintaba al final de la página).</summary>
@@ -312,7 +323,9 @@
     private static string ClaseDeDiferencia(decimal diferencia) => diferencia < 0 ? "diferencia-faltante" : diferencia > 0 ? "diferencia-sobrante" : "";
 
     /// <summary>Por qué no se puede cerrar el punto y la fecha elegidos, o nulo si se puede.</summary>
-    private string? Motivo => DiasPorCerrar.MotivoParaNoCerrar(_punto, _fecha, _pendientes, _cierres);
+    private string? Motivo => _punto is { } p && _deRecaudo.Contains(p)
+        ? "El día se cierra desde Recaudo: en Recaudo → Cierre del día se cierra el día de toda la oficina, con el punto de venta."
+        : DiasPorCerrar.MotivoParaNoCerrar(_punto, _fecha, _pendientes, _cierres);
 
     private async Task CerrarAsync(Guid? puntoElegido, DateOnly? fechaElegida)
     {

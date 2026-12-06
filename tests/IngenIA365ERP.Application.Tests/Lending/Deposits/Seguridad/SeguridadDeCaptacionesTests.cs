@@ -80,7 +80,8 @@ public sealed class SeguridadDeCaptacionesTests : IDisposable
     private GetMemberAccountBalanceQueryHandler Saldo() =>
         new(_a.Db, _a.G.Alcance, _a.G.Auditoria, _a.Movimientos(), _a.Liquidacion(), _a.G.Reloj);
 
-    private GetMemberAccountStatementQueryHandler Extracto() => new(_a.Db, _a.G.Alcance, _a.G.Auditoria, _a.Movimientos(), _a.G.Reloj);
+    private GetMemberAccountStatementQueryHandler Extracto() =>
+        new(_a.Db, _a.G.Alcance, _a.G.Auditoria, _a.Movimientos(), _a.G.Reloj, new IngenIA365ERP.Application.AjustesDeCartera.NotasDeAjusteEnLosMovimientos(_a.Db));
 
     private static T Ok<T>(Result<T> r)
     {

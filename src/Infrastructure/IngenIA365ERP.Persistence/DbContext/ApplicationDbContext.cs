@@ -607,6 +607,11 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.BulkCharges.BulkChargeLine> BulkChargeLines => Set<IngenIA365ERP.Domain.Entities.Lending.BulkCharges.BulkChargeLine>();
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRun> ContributionBulkRuns => Set<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRun>();
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRunLine> ContributionBulkRunLines => Set<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRunLine>();
+
+    // 2026-12-04 (feature 035): las notas de ajuste de cartera (AJU_).
+    public DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote> AdjustmentNotes => Set<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine> AdjustmentNoteLines => Set<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason> AdjustmentReasons => Set<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason>();
     // 2026-11-27 (feature 028): la recogida proyectada en la solicitud y la aplicada en el desembolso.
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Payoffs.CreditApplicationPayoff> CreditApplicationPayoffs => Set<IngenIA365ERP.Domain.Entities.Lending.Payoffs.CreditApplicationPayoff>();
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Payoffs.DisbursementPayoff> DisbursementPayoffs => Set<IngenIA365ERP.Domain.Entities.Lending.Payoffs.DisbursementPayoff>();

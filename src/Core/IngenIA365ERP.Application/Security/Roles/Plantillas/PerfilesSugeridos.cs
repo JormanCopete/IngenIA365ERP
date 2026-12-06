@@ -146,8 +146,8 @@ public static class PerfilesSugeridos
             ["Lending.*", "Attachments.Upload", "Attachments.Download"],
             "Todas las oficinas y líneas (trae Lending.Scope.AllOffices y AllLines); sin límite de monto.",
             // Feature 014 (T018; api.md §2): administrar no es aprobar una tasa negociada. Feature 015 (T0307): Lending.TestDoubles.Operate se dio de baja
-            // con los dobles de prueba y ya no hace falta excluirlo.
-            ["Lending.Decisions.*", "Lending.Sessions.Vote", "Lending.NegotiatedRates.Approve"]),
+            // con los dobles de prueba y ya no hace falta excluirlo. Feature 035 (FR-010): las notas de ajuste las asigna el administrador a quien corresponda.
+            ["Lending.Decisions.*", "Lending.Sessions.Vote", "Lending.NegotiatedRates.Approve", "Lending.Adjustments.*"]),
 
         new("cartera.asesor", ModuloCartera, "Asesor de crédito",
             "Consulta las líneas, simula, radica y envía solicitudes, consulta centrales, registra garantías y pagarés, emite documentos y escribe al deudor.",

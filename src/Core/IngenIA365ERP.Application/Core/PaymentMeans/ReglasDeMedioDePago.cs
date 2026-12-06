@@ -75,7 +75,7 @@ public static class ReglasDeMedioDePago
         // existente a esa clase o desde ella.
         if (ClasesDeMedio.EsInterna(input.Class) != (existente is not null && ClasesDeMedio.EsInterna(existente.Class)))
             return Result.Failure<MedioDePago>(PaymentMeansErrors.Invalid("class", ClaseDelSistema,
-                "La clase «Recogida en el desembolso» es del sistema: su medio lo deja la semilla y no se crea ni se cambia a mano."));
+                "Las clases «Recogida en el desembolso» y «Ajuste de cartera» son del sistema: su medio lo deja la semilla y no se crea ni se cambia a mano."));
 
         if (existente is null)
         {
