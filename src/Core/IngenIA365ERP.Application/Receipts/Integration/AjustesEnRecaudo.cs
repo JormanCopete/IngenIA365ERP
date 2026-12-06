@@ -57,6 +57,14 @@ public sealed class AjustesEnRecaudo(
     public const string CodigoSaldoYaUsado = "Receipts.Adjustment.CreditBalanceAlreadyUsed";
     public const string CodigoSeAnulaConLaNota = "Receipts.Adjustment.VoidWithTheNote";
 
+    /// <summary>
+    /// La clave de cada porción del recibo de la nota: <c>REC:{clave del recibo}:{orden}</c>. Los contratos de Cartera y Captaciones reconocen a Recaudo por esa
+    /// gramática (<c>GramaticaDeClaves</c>, clase <c>Receipts</c>): hasta el 2026-12-05 la porción iba sin el prefijo y los contratos rechazaban todo abono de
+    /// una nota a un crédito o a una cuenta, en la revisión y al aprobar (lo destapó la e2e T041).
+    /// </summary>
+    public static string ClaveDeLaParte(string claveDelRecibo, int orden) =>
+        string.Create(CultureInfo.InvariantCulture, $"{ClavesDeRecaudo.Codigo}:{claveDelRecibo}:{orden}");
+
     /// <summary>La clase de la entidad en la auditoría.</summary>
     public const string ClaseDelRecibo = "Receipt";
 
@@ -163,7 +171,7 @@ public sealed class AjustesEnRecaudo(
             // La nota dice la modalidad siempre: sin ella, la del canal (que no existe para Adjustment) no aplica.
             LoanModality: p.Target == ApplicationTarget.Loan ? p.LoanModality ?? ModalidadDePago.FreeAmount : null,
             AccountModality: p.Target == ApplicationTarget.Account ? p.AccountModality ?? ModalidadDeConsignacion.Free : null,
-            Key: $"{solicitud.Key}:{i + 1}")).ToList();
+            Key: ClaveDeLaParte(solicitud.Key, i + 1))).ToList();
         var linea = new LineaNoInteractiva(solicitud.Key, ReceiptChannel.Adjustment, solicitud.PersonPublicId, solicitud.ValueDate, solicitud.Parts.Sum(p => p.Amount),
             oficina.Value, partes, ClaseDeMedioDeRecaudo.Adjustment, PaymentMeansClass.Adjustment, MeansReference: Recortar(solicitud.NoteNumber, 80),
             AllowLateValueDate: false, CerrojosTomados: true, PaymentMeansId: medio);

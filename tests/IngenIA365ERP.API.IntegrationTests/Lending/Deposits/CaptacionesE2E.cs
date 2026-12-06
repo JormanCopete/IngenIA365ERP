@@ -269,6 +269,8 @@ public static class CaptacionesE2E
             validFrom = desde, notes = "Requisito de la activación de captaciones (e2e)",
             reason = "La activación exige la matriz del hecho principal en todos los ambientes",
         });
+        // Otra preparación (la matriz de Cartera por plantilla) ya puso la regla de esas dimensiones con otra cuenta: el requisito está cumplido.
+        if (regla.StatusCode == HttpStatusCode.UnprocessableEntity && await CarteraE2E.CodigoDeErrorAsync(regla) == "Accounting.LendingRule.Overlaps") return;
         regla.StatusCode.Should().Be(HttpStatusCode.Created, $"la regla mínima {rol}: «{await regla.Content.ReadAsStringAsync()}»");
     }
 
