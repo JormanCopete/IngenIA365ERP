@@ -376,7 +376,7 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
             // Sin acceso a la sesión de Recaudo el sistema no puede traer el efectivo: se dice así, no «su caja de Recaudo no alcanza».
             if (sesion is null)
                 return Result.Failure(IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundNeedsReceiptsScope(f.CashRegisterCode, f.PaymentMeansCode,
-                    f.Available, f.Refund));
+                    f.Available, f.Refund, f.BlindCount));
             if (sesion.Status != CashSessionState.Open) continue; // la confirmación responde por la caja
             // Aviso sin cerrojo; el traspaso inverso lo vuelve a mirar con la sesión de Recaudo bloqueada y lo ya traído descontado.
             if (await IngenIA365ERP.Application.Inventory.Sales.EfectivoParaReintegros.DisponibleEnRecaudoAsync(db, f.ReceiptsSessionPublicId, ct) < f.Shortfall)

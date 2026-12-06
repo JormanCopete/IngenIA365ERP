@@ -35,8 +35,11 @@ public sealed class EfectivoParaReintegros(IApplicationDbContext db, SesionesDeC
         public decimal Faltante => Valor - Disponible;
     }
 
-    /// <summary>Lo que hace falta saber de la sesión del punto de venta.</summary>
-    public sealed record CashSessionSnapshot(int Id, Guid PublicId, string Caja, Guid? Recaudo, bool MueveDesdeRecaudo);
+    /// <summary>
+    /// Lo que hace falta saber de la sesión del punto de venta. <see cref="Ciego"/>: el cajero cuenta el efectivo sin ver lo esperado (<c>Caja.CierreCiego</c>),
+    /// así que los mensajes no dicen cuánto hay (2026-12-05).
+    /// </summary>
+    public sealed record CashSessionSnapshot(int Id, Guid PublicId, string Caja, Guid? Recaudo, bool MueveDesdeRecaudo, bool Ciego = false);
 
     /// <summary>Todo lo que falta, por sesión y medio, contando sólo lo que tiene la caja del punto de venta.</summary>
     public async Task<IReadOnlyList<Falta>> FaltasAsync(IReadOnlyList<Reintegro> reintegros, CancellationToken ct)
@@ -61,7 +64,8 @@ public sealed class EfectivoParaReintegros(IApplicationDbContext db, SesionesDeC
                 foto ??= new CashSessionSnapshot(sesion.Id, sesion.PublicId,
                     await db.CashRegisters.AsNoTracking().IgnoreQueryFilters().Where(c => c.Id == sesion.CashRegisterId).Select(c => c.Code).FirstOrDefaultAsync(ct)
                         ?? string.Empty,
-                    sesion.LinkedSessionPublicId, await sesiones.MueveDesdeRecaudoAsync(sesion, ct));
+                    sesion.LinkedSessionPublicId, await sesiones.MueveDesdeRecaudoAsync(sesion, ct),
+                    IngenIA365ERP.Application.Receipts.Common.CierreCiego.Oculta(await sesiones.AlcanceDelCierreCiegoAsync(sesion.IsBlindCount, ct), esEfectivo: true));
                 faltas.Add(new Falta(foto, porMedio.Key, porMedio.First().CodigoDelMedio, disponible, valor));
             }
         }
@@ -80,7 +84,9 @@ public sealed class EfectivoParaReintegros(IApplicationDbContext db, SesionesDeC
                 ? await EfectivoDeRecaudoAsync(r, ct)
                 : (decimal?)null;
             if (deRecaudo is { } extra && f.Disponible + extra >= f.Valor) continue;
-            return ErroresDeVentas.RefundExceedsCash(f.Sesion.Caja, f.CodigoDelMedio, f.Disponible + (deRecaudo ?? 0m), f.Valor, deRecaudo is not null);
+            return f.Sesion.Ciego
+                ? ErroresDeVentas.RefundExceedsCashSinCifra(f.Sesion.Caja, f.CodigoDelMedio, deRecaudo is not null)
+                : ErroresDeVentas.RefundExceedsCash(f.Sesion.Caja, f.CodigoDelMedio, f.Disponible + (deRecaudo ?? 0m), f.Valor, deRecaudo is not null);
         }
         return null;
     }
@@ -127,7 +133,7 @@ public sealed class EfectivoParaReintegros(IApplicationDbContext db, SesionesDeC
 
 /// <summary>Lo que le falta a una caja unida a Recaudo para devolver el efectivo de una nota, y que puede traer de Recaudo. (nuevo)</summary>
 public sealed record FaltaDeEfectivoDto(Guid PosSessionPublicId, Guid ReceiptsSessionPublicId, string CashRegisterCode, string PaymentMeansCode,
-    decimal Available, decimal Refund, decimal Shortfall);
+    decimal Available, decimal Refund, decimal Shortfall, bool BlindCount = false);
 
 /// <summary>
 /// 2026-12-05: lo que le falta en efectivo a cada caja del punto de venta de los reintegros del borrador de la nota <see cref="DocumentPublicId"/>, sólo
@@ -150,7 +156,7 @@ public sealed class GetCashRefundShortfallsQueryHandler(IApplicationDbContext db
         var lista = new List<FaltaDeEfectivoDto>();
         foreach (var f in await efectivo.FaltasAsync(reintegros, ct))
             if (f.Sesion.MueveDesdeRecaudo && f.Sesion.Recaudo is { } recaudo && await efectivo.EsElEfectivoAsync(f.MedioId, ct))
-                lista.Add(new FaltaDeEfectivoDto(f.Sesion.PublicId, recaudo, f.Sesion.Caja, f.CodigoDelMedio, f.Disponible, f.Valor, f.Faltante));
+                lista.Add(new FaltaDeEfectivoDto(f.Sesion.PublicId, recaudo, f.Sesion.Caja, f.CodigoDelMedio, f.Disponible, f.Valor, f.Faltante, f.Sesion.Ciego));
         return Result.Success<IReadOnlyList<FaltaDeEfectivoDto>>(lista);
     }
 }

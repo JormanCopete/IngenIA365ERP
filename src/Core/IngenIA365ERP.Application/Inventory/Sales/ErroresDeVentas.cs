@@ -85,10 +85,31 @@ public static class ErroresDeVentas
             new { cashRegisterCode, paymentMeansCode = meansCode, available, refund, missing = refund - available, includesReceipts });
 
     /// <summary>
+    /// 2026-12-05: el mismo rechazo que <see cref="RefundExceedsCash"/> para la caja que cuenta el efectivo a ciegas (<c>Caja.CierreCiego</c>): no dice
+    /// cuánto hay ni cuánto falta, así el aviso del borrador no le revela al cajero lo esperado. (nuevo)
+    /// </summary>
+    public static Error RefundExceedsCashSinCifra(string cashRegisterCode, string meansCode, bool includesReceipts = false) =>
+        new ErrorConDatos(RefundExceedsCashCode, includesReceipts
+            ? $"La caja {cashRegisterCode} y su caja de Recaudo no tienen el {meansCode} que devuelve la nota. Antes de confirmar, entre el efectivo a la caja "
+              + "de Recaudo (sacado de la caja fuerte o recibido de otra caja en Recaudo → Mi caja); o devuelva por otro medio."
+            : $"La caja {cashRegisterCode} no tiene el {meansCode} que devuelve la nota. Antes de confirmar, pida al cajero que tiene el dinero un «Traslado a "
+              + "otra caja» hacia esta caja (Punto de venta → Movimientos de caja) o registre un «Ingreso de base» desde la caja fuerte; o devuelva por otro medio.",
+            new { cashRegisterCode, paymentMeansCode = meansCode, includesReceipts, blindCount = true });
+
+    /// <summary>
     /// 2026-12-05: a la caja unida le falta efectivo para la devolución y quien confirma no ve la sesión de Recaudo que lo tiene (otra oficina o sin
     /// alcance), así que el sistema no lo puede traer. (nuevo)
     /// </summary>
-    public static Error RefundNeedsReceiptsScope(string cashRegisterCode, string meansCode, decimal available, decimal refund) =>
+    public static Error RefundNeedsReceiptsScope(string cashRegisterCode, string meansCode, decimal available, decimal refund, bool blindCount = false) =>
+        blindCount
+            ? new ErrorConDatos(RefundExceedsCashCode,
+                $"La caja {cashRegisterCode} no tiene el {meansCode} que devuelve la nota. El efectivo de esta caja pasó a Recaudo y usted no tiene acceso a "
+                + "esa caja de Recaudo, así que el sistema no lo puede traer. Pida que confirme la nota alguien con acceso a la caja de Recaudo de esa "
+                + "oficina, o devuelva por otro medio.",
+                new { cashRegisterCode, paymentMeansCode = meansCode, includesReceipts = true, receiptsOutOfScope = true, blindCount = true })
+            : RefundNeedsReceiptsScopeConCifras(cashRegisterCode, meansCode, available, refund);
+
+    private static Error RefundNeedsReceiptsScopeConCifras(string cashRegisterCode, string meansCode, decimal available, decimal refund) =>
         new ErrorConDatos(RefundExceedsCashCode,
             $"La caja {cashRegisterCode} tiene {available:N0} en {meansCode} y la nota devuelve {refund:N0}: faltan {refund - available:N0}. El efectivo de "
             + "esta caja pasó a Recaudo y usted no tiene acceso a esa caja de Recaudo, así que el sistema no lo puede traer. Pida que confirme la nota "

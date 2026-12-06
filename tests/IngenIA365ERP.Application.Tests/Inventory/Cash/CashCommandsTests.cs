@@ -1217,4 +1217,26 @@ public class CashCommandsTests
 
         falta.Should().BeNull("el cheque se gira; no sale del cajón");
     }
+
+    [Fact]
+    public async Task Con_el_cierre_ciego_la_nota_no_dice_cuanto_efectivo_tiene_la_caja()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        t.Db.ParameterVersions.Add(new IngenIA365ERP.Domain.Entities.Parameters.ParameterVersion
+        {
+            Module = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo,
+            Key = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ScopeKind = ParameterScopeKind.None,
+            Value = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo,
+            ValidFrom = Catalog.CatalogoDePrueba.Hoy.AddYears(-1), Reason = "prueba",
+        });
+        await t.Db.SaveChangesAsync();
+        var efectivo = new EfectivoParaReintegros(t.Db, t.SesionesConParametros());
+
+        var falta = await efectivo.FaltanteAsync([new EfectivoParaReintegros.Reintegro(t.V.Sesion.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, total + 1_000_000m)], default);
+
+        falta!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+        falta.Message.Should().NotContain(total.ToString("N0")).And.NotContain("1.000.000").And.NotContain("faltan");
+        ((ErrorConDatos)falta).Data.ToString().Should().NotContain("available");
+    }
 }

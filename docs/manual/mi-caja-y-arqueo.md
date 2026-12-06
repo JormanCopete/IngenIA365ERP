@@ -454,7 +454,7 @@ con lo que falta). Antes de confirmar:
 2. se registra un **«Ingreso de base»** desde la caja fuerte, o
 3. se devuelve por otro medio (transferencia), con el permiso `Inventory.Sales.RefundOtherMeans`.
 
-Sólo aplica al efectivo: la tarjeta se reintegra por el datáfono y el cheque se gira, no sale del cajón. La factura no cambia: la nota es
+Sólo aplica al efectivo: la tarjeta se reintegra por el datáfono y el cheque se gira, no sale del cajón. Con el cierre ciego (`Caja.CierreCiego` que oculta el efectivo), el aviso y el rechazo no dicen cuánto tiene la caja ni cuánto falta: así no le revelan al cajero lo que debería contar. La factura no cambia: la nota es
 otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
 
 **Caja unida que concentra en Recaudo.** Si la caja del punto de venta está unida a una de Recaudo y la oficina concentra el efectivo
