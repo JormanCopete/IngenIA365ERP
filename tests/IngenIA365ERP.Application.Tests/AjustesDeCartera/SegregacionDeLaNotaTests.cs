@@ -1,7 +1,6 @@
 using FluentAssertions;
 using IngenIA365ERP.Application.AjustesDeCartera;
 using IngenIA365ERP.Application.Common.Approvals;
-using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Security;
@@ -115,8 +114,7 @@ public class SegregacionDeLaNotaTests
     {
         var reloj = Substitute.For<IDateTimeService>();
         reloj.HoyLocal.Returns(Hoy);
-        // Para decidir el nivel sólo cuentan la segregación y el monto: lo de aplicar la nota no se toca.
-        return new FuenteDeAprobacionDeAjustes(_db, Substitute.For<IAjustesEnRecaudo>(), null!, null!, new PersonasDeLosUsuarios(_db), new LectorDeParametros(_db),
-            null!, reloj);
+        // Para decidir el nivel sólo cuentan la segregación y el monto: lo de aplicar la nota (que se resuelve al aprobar) no se toca.
+        return new FuenteDeAprobacionDeAjustes(_db, Substitute.For<IServiceProvider>(), new PersonasDeLosUsuarios(_db), new LectorDeParametros(_db), null!, reloj);
     }
 }
