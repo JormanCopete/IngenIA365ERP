@@ -29,4 +29,10 @@ public static class ClavesDeCerrojo
     /// no toman el mismo número de marca ni el mismo consecutivo (el índice único del código queda como segunda defensa). (nuevo)
     /// </summary>
     public static string CodificacionDeProductos(int categoryId) => $"INV_ProductCodes:{categoryId}";
+
+    /// <summary>
+    /// 2026-12-05: el efectivo de una sesión de caja del punto de venta. Lo toman la nota que devuelve efectivo (para repetir dentro de la transacción
+    /// el control de lo que tiene la caja), el traspaso a Recaudo y el traspaso inverso: dos que sacan de la misma caja no se pasan. (nuevo)
+    /// </summary>
+    public static string SesionDeCaja(int cashSessionId) => $"INV_CashSessions:{cashSessionId}";
 }

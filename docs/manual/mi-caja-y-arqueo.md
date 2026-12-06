@@ -456,7 +456,7 @@ con lo que falta). Antes de confirmar:
 2. se registra un **«Ingreso de base»** desde la caja fuerte, o
 3. se devuelve por otro medio (transferencia), con el permiso `Inventory.Sales.RefundOtherMeans`.
 
-Sólo aplica a los medios que se cuentan físicamente (el efectivo); la tarjeta se reintegra por el datáfono. La factura no cambia: la nota es
+Sólo aplica al efectivo: la tarjeta se reintegra por el datáfono y el cheque se gira, no sale del cajón. Con el cierre ciego (`Caja.CierreCiego` que oculta el efectivo), el aviso y el rechazo no dicen cuánto tiene la caja ni cuánto falta: así no le revelan al cajero lo que debería contar. La factura no cambia: la nota es
 otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
 
 **Caja unida que concentra en Recaudo.** Si la caja del punto de venta está unida a una de Recaudo y la oficina concentra el efectivo
@@ -466,3 +466,11 @@ venta (devolución)» —débito a la cuenta puente del punto de venta, crédito
 venta («Efectivo de Recaudo para una devolución (caja única)»), que no se anula a mano. Así la caja del punto de venta nunca queda en negativo, ni
 al confirmar ni al cerrar. Si Recaudo tampoco tiene el efectivo, o su sesión no está abierta, la nota no confirma y lo dice: se ingresa efectivo a
 la caja de Recaudo o se devuelve por otro medio.
+
+- **Dos a la vez.** El control se repite al confirmar con la caja bloqueada, así dos notas simultáneas sobre la misma caja no pasan las dos. El
+  traspaso inverso revisa Recaudo con su sesión bloqueada y descuenta lo ya traído que todavía no salió de ella: no trae dos veces el mismo
+  dinero ni deja Recaudo en negativo.
+- **Nota que espera aprobación.** Al aprobarla, el sistema trae antes lo que falte, igual que al confirmar. Mientras espera, el traspaso a Recaudo
+  deja en la caja del punto de venta el efectivo que esa nota va a devolver.
+- **Sin acceso a la caja de Recaudo.** Si quien confirma no tiene acceso a la caja de Recaudo de esa oficina, el sistema no puede traer el
+  efectivo y la nota lo dice: que la confirme alguien con acceso, o que se devuelva por otro medio.
