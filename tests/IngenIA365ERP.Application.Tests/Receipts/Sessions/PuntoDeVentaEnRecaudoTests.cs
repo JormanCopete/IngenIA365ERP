@@ -167,6 +167,31 @@ public class PuntoDeVentaEnRecaudoTests
     }
 
     [Fact]
+    public async Task Para_consignar_al_banco_el_efectivo_del_punto_de_venta_pasa_a_Recaudo_y_se_cuenta_antes_en_el_tope()
+    {
+        await ConCajaPrincipalAsync();
+        var sesion = await _c.AbrirAsync();
+        CajaDelPunto(unidaA: sesion.PublicId, efectivo: 30_000);
+        CajaDelPunto(unidaA: null, efectivo: 40_000);
+        var sinConcentrar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        Concentrar();
+        var porTraspasar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-9", _c.Efectivo.Id, 30_000, "CAJA1", "Almacén");
+        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            _traspasos.Add(traspaso);
+            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
+        });
+
+        var r = await Coordinador().TraspasarAsync(sesion.PublicId, Guid.NewGuid(), default);
+
+        sinConcentrar.Should().Be(0m);
+        porTraspasar.Should().Be(30_000, "sólo la caja unida a la sesión, no la suelta");
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        (await EfectivoAsync(sesion)).Should().Be(530_000, "lo del punto de venta ya cuenta en lo que la caja puede consignar");
+    }
+
+    [Fact]
     public async Task Sin_concentrar_la_caja_unica_no_traspasa_nada_al_entregar()
     {
         await ConCajaPrincipalAsync();
@@ -190,5 +215,52 @@ public class PuntoDeVentaEnRecaudoTests
         r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoEfectivoInsuficiente);
         r.Error.Message.Should().NotContain("500");
         r.Error.Should().NotBeOfType<ErrorConDatos>("los datos dirían lo disponible");
+    }
+
+    // ------------------------------------------------------------ 2026-12-05 (opción B): el traspaso inverso para una devolución --
+
+    private void FaltaEnLaCajaUnida(Guid sesionDeRecaudo, decimal falta) =>
+        _c.Sender.Send(Arg.Any<IngenIA365ERP.Application.Inventory.Sales.GetCashRefundShortfallsQuery>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            Task.FromResult(Result.Success<IReadOnlyList<IngenIA365ERP.Application.Inventory.Sales.FaltaDeEfectivoDto>>(
+            [
+                new(Guid.NewGuid(), sesionDeRecaudo, "CAJA1", "EFECTIVO", 0m, falta, falta),
+            ])));
+
+    [Fact]
+    public async Task La_nota_que_devuelve_efectivo_ya_traspasado_lo_trae_de_Recaudo_una_sola_vez()
+    {
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        var antes = await EfectivoAsync(sesion);
+        FaltaEnLaCajaUnida(sesion.PublicId, 14_000m);
+        _c.Sender.Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
+        {
+            var pedido = ci.Arg<CoverLinkedCashSessionCommand>();
+            var traido = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-17", _c.Efectivo.Id, pedido.Amount, "CAJA1", "Almacén", ToPointOfSale: true);
+            _traspasos.Add(traido);
+            return Task.FromResult(Result.Success(traido));
+        });
+
+        var r = await Coordinador().CubrirReintegrosAsync(Guid.NewGuid(), Guid.NewGuid(), default);
+        var otra = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.SupplyFromVault, Guid.NewGuid(), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        otra.IsSuccess.Should().BeTrue();
+        var salidas = await _c.E.Db.CashMovements.Where(m => m.Kind == CashMovementKindR.ToPointOfSale).ToListAsync();
+        salidas.Should().ContainSingle("el mismo traspaso no sale dos veces").Which.Amount.Should().Be(14_000m);
+        (await EfectivoAsync(sesion)).Should().Be(antes - 14_000m, "lo que volvió al punto de venta sale de lo esperado de Recaudo");
+    }
+
+    [Fact]
+    public async Task Si_Recaudo_tampoco_alcanza_no_trae_nada_y_la_nota_responde_por_lo_que_falta()
+    {
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        FaltaEnLaCajaUnida(sesion.PublicId, await EfectivoAsync(sesion) + 1m);
+
+        var r = await Coordinador().CubrirReintegrosAsync(Guid.NewGuid(), Guid.NewGuid(), default);
+
+        r.IsSuccess.Should().BeTrue();
+        await _c.Sender.DidNotReceive().Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
     }
 }

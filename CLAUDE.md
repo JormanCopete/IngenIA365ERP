@@ -825,6 +825,14 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     sin ella, un supervisor; aprobada, el arqueo se anula con su reverso (`ReopeningReversal`) y la caja queda `Open`. La entrega del cierre sin recibir
     vuelve (recepción en 0); recibida o en la caja fuerte, no hay corrección. Toda lectura del arqueo vigente filtra `ReplacedAt == null`; una solicitud
     pendiente bloquea el cierre del día. Las reglas, en `CuadreDeLaSesion`. Migración aditiva `CorreccionDelCuadreDeCaja`.
+  - **Consignar al banco desde la caja (2026-12-04)**: con `Caja.ConsignacionDesdeLaCaja` (RCD; `No` de fábrica, `SoloCajaPrincipal`, `TodasLasCajas`)
+    la caja consigna efectivo desde Egresos (`POST /api/receipts/cash-disbursements/bank-deposits`, `Receipts.Disbursements.Register` más
+    `Receipts.Vault.Remit`). Es un egreso `BankDeposit` que sale del efectivo de la sesión y deja la remesa en tránsito
+    (`IRemesasDeTesoreria.RegistrarAsync`, el egreso como origen). Asiento `EfectivoEnTransito` ← `Caja` sin tercero; Tesorería confirma la remesa como la
+    de la bóveda. Se anula sólo en su sesión y con la remesa en tránsito (`IRemesasDeTesoreria.AnularAsync`). Con
+    `Caja.ConsignacionConfirmaConConstancia` (No de fábrica) y la constancia del banco, la remesa se confirma en la misma operación
+    (`IRemesasDeTesoreria.ConfirmarConConstanciaAsync`, `RemesaConfirmada`). Con `Caja.PuntoDeVentaEnRecaudo` en «Concentrar», el efectivo de
+    la caja del punto de venta unida pasa antes a la sesión (`CajaUnica.TraspasarAsync`) y el tope ya lo cuenta (`EfectivoPorTraspasarAsync`). Sin migración.
   - **El punto de venta dentro de Recaudo (2026-12-04, fase 2 de las cajas)**: `Caja.PuntoDeVentaEnRecaudo` (RCD; `No` de fábrica, `Ver`, `Concentrar`)
     y `Caja.CierreDelDiaUnico` (`No` de fábrica; exige `Concentrar`). `Ver`: «Cajas del día» muestra el efectivo con la caja unida y las cajas sueltas del
     punto de venta (`GetCashBoxesOverviewQuery`). `Concentrar` (exige una oficina con caja principal; sin ella el punto de venta sigue como siempre): la caja

@@ -83,9 +83,13 @@ public static class ErroresDeEgreso
         string.Create(CultureInfo.InvariantCulture, $"El egreso supera el tope del concepto ({tope:N0})."), new { maxAmount = tope });
 
     public static Error ClaseNoAdmitida(CashDisbursementKind clase) => new ErrorConDatos(CodigoClaseNoAdmitida,
-        clase == CashDisbursementKind.CustodyRelease
-            ? "El dinero retenido en custodia se devuelve desde la custodia (liberación por el oficial de cumplimiento), no como egreso de caja."
-            : $"La clase de egreso {clase} no existe.",
+        clase switch
+        {
+            CashDisbursementKind.CustodyRelease =>
+                "El dinero retenido en custodia se devuelve desde la custodia (liberación por el oficial de cumplimiento), no como egreso de caja.",
+            CashDisbursementKind.BankDeposit => "La consignación al banco se registra con su propia opción, «Consignación al banco».",
+            _ => $"La clase de egreso {clase} no existe.",
+        },
         new { kind = clase.ToString() });
 
     public static Error RechazadoPorElModulo(string codigo, string mensaje) => new ErrorConDatos(CodigoRechazadoPorElModulo,
@@ -243,7 +247,7 @@ public sealed class RegisterCashDisbursementCommandHandler(
         var clave = request.OperationKey == Guid.Empty ? Guid.NewGuid() : request.OperationKey;
         if (await db.CashDisbursements.AsNoTracking().FirstOrDefaultAsync(e => e.OperationKey == clave, ct) is { } ya)
             return Result.Success(await EgresosDeCaja.DtoAsync(db, ya, ct));
-        if (request.Kind == CashDisbursementKind.CustodyRelease) return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.ClaseNoAdmitida(request.Kind));
+        if (request.Kind is CashDisbursementKind.CustodyRelease or CashDisbursementKind.BankDeposit) return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.ClaseNoAdmitida(request.Kind));
 
         if (await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: false, ct) is not { } sesion)
             return Result.Failure<CashDisbursementDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
@@ -505,7 +509,8 @@ public sealed class VoidCashDisbursementCommandHandler(
     IContratoDeObligaciones obligaciones,
     EmisionDeRecaudo emision,
     AuditoriaDeRecaudo auditoria,
-    Compliance.RegistroDeEfectivo? registroDeEfectivo = null) : IRequestHandler<VoidCashDisbursementCommand, Result<CashDisbursementDto>>
+    Compliance.RegistroDeEfectivo? registroDeEfectivo = null,
+    IngenIA365ERP.Application.Common.Integration.Treasury.IRemesasDeTesoreria? remesas = null) : IRequestHandler<VoidCashDisbursementCommand, Result<CashDisbursementDto>>
 {
     public async Task<Result<CashDisbursementDto>> Handle(VoidCashDisbursementCommand request, CancellationToken ct)
     {
@@ -522,6 +527,9 @@ public sealed class VoidCashDisbursementCommandHandler(
         if (operable.IsFailure) return Result.Failure<CashDisbursementDto>(operable.Error);
         if (sesion.CashBoxId != leido.CashBoxId) return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.NoEsDeLaCaja());
         if (sesion.CashierUserId != usuario) return Result.Failure<CashDisbursementDto>(ErroresDeRecaudo.NoEsCajeroDeLaCaja());
+        // 2026-12-04: la consignación al banco vuelve sólo a la sesión que la registró (la remesa sigue en tránsito y esa caja la arquea).
+        if (leido.Kind == CashDisbursementKind.BankDeposit && sesion.Id != leido.CashSessionId)
+            return Result.Failure<CashDisbursementDto>(ErroresDeConsignacion.SoloEnSuSesion());
         var hoy = reloj.HoyLocal;
 
         var huella = HuellaDeRecibo.Calcular(new { leido.PublicId, leido.Amount, request.Reason });
@@ -571,6 +579,21 @@ public sealed class VoidCashDisbursementCommandHandler(
                     PayerCreditBalanceId = saldo.Id, Kind = PayerCreditBalanceMovementKind.CashRefundVoided, Amount = egreso.Amount, DocumentPublicId = egreso.PublicId,
                     DocumentNumber = egreso.Number, RecordedAt = reloj.UtcNow, Note = $"Egreso {egreso.Number} anulado: {request.Reason}",
                 });
+                break;
+            }
+            case CashDisbursementKind.BankDeposit when egreso.ModuleAuthorizationPublicId is { } remesa:
+            {
+                // Tesorería anula la remesa en tránsito en esta misma transacción; si ya la confirmó, el efectivo no vuelve.
+                if (remesas is null) return Result.Failure<CashDisbursementDto>(ErroresDeConsignacion.RemesaRechazada("Tesorería no está disponible."));
+                try
+                {
+                    var r = await remesas.AnularAsync(remesa, egreso.PublicId, request.Reason, ct);
+                    (reverso, numeroDelReverso) = (r.RemittancePublicId, r.Number);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return Result.Failure<CashDisbursementDto>(ErroresDeConsignacion.RemesaRechazada(ex.Message));
+                }
                 break;
             }
         }
@@ -628,6 +651,7 @@ public sealed class GetCashDisbursementDocumentQueryHandler(IApplicationDbContex
         CashDisbursementKind.LendingCreditBalanceRefund => "Devolución de saldo a favor de crédito",
         CashDisbursementKind.PayerCreditBalanceRefund => "Devolución de saldo a favor",
         CashDisbursementKind.MiscExpense => "Egreso vario",
+        CashDisbursementKind.BankDeposit => "Consignación al banco",
         _ => k.ToString(),
     };
 

@@ -953,6 +953,37 @@ public class CashCommandsTests
         r.Error.Code.Should().Be(ErroresDeCaja.HasOpenDraftsCode);
     }
 
+    // -------------------------------------------------------------------- 2026-12-05: el efectivo de la nota --
+
+    [Fact]
+    public async Task La_nota_que_devuelve_efectivo_en_una_caja_sin_efectivo_dice_cuanto_falta()
+    {
+        var t = await CrearAsync();
+        var vacia = t.SesionEn(t._caja2, 0m, OtraCajera);
+        var efectivo = new EfectivoParaReintegros(t.Db, t.Sesiones());
+
+        var falta = await efectivo.FaltanteAsync([new EfectivoParaReintegros.Reintegro(vacia.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, 14_000m)], default);
+
+        falta.Should().NotBeNull();
+        falta!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+        falta.Message.Should().Contain("CJ2").And.Contain("Traslado a otra caja").And.Contain("Ingreso de base");
+    }
+
+    [Fact]
+    public async Task La_nota_que_devuelve_lo_que_la_caja_tiene_pasa_y_un_peso_mas_no()
+    {
+        var t = await CrearAsync();
+        var sesion = t.V.Sesion;
+        var antes = (await t.Sesiones().EsperadoAsync(sesion, null, default)).Lines
+            .Where(l => l.Medio.PaymentMeansId == t.V.Efectivo.Id).Sum(l => l.Expected);
+        var vendido = antes + await t.VentaEnEfectivoAsync();
+        var efectivo = new EfectivoParaReintegros(t.Db, t.Sesiones());
+        EfectivoParaReintegros.Reintegro Por(decimal valor) => new(sesion.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, valor);
+
+        (await efectivo.FaltanteAsync([Por(vendido)], default)).Should().BeNull("devuelve lo que la caja recibió");
+        (await efectivo.FaltanteAsync([Por(vendido + 1m)], default))!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+    }
+
     // ------------------------------------------------------------------- 2026-12-04, fase 2 de las cajas: el punto de venta en Recaudo --
 
     /// <summary>
@@ -1070,5 +1101,33 @@ public class CashCommandsTests
         primero.Value!.Amount.Should().Be(total);
         segundo.Value.Should().BeNull("ya no queda efectivo en la caja unida");
         traspasos.Value.Should().ContainSingle().Which.DocumentPublicId.Should().Be(primero.Value.DocumentPublicId);
+    }
+
+    [Fact]
+    public async Task Tras_el_traspaso_la_nota_trae_de_Recaudo_lo_que_falta_y_la_caja_unida_nunca_queda_en_negativo()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        t.Concentrar(cierreDelDia: false);
+        var deRecaudo = Guid.NewGuid();
+        t.Db.Entry(t.V.Sesion).Property(s => s.LinkedSessionPublicId).CurrentValue = deRecaudo;
+        await t.Db.SaveChangesAsync();
+        var sesiones = t.SesionesConParametros();
+        await new SweepLinkedCashSessionCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion())
+            .Handle(new SweepLinkedCashSessionCommand(deRecaudo) { OperationKey = Guid.NewGuid() }, default);
+        var efectivo = new EfectivoParaReintegros(t.Db, sesiones);
+        var reintegro = new EfectivoParaReintegros.Reintegro(t.V.Sesion.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, total);
+
+        var faltas = await efectivo.FaltasAsync([reintegro], default);
+        var conRecaudo = await efectivo.FaltanteAsync([reintegro], default, contarRecaudo: true);
+        var traido = await new CoverLinkedCashSessionCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion())
+            .Handle(new CoverLinkedCashSessionCommand(t.V.Sesion.PublicId, total) { OperationKey = Guid.NewGuid() }, default);
+        var traspasos = await new ListLinkedSweepsQueryHandler(t.Db).Handle(new ListLinkedSweepsQuery(deRecaudo), default);
+
+        faltas.Should().ContainSingle().Which.Sesion.MueveDesdeRecaudo.Should().BeTrue("la caja unida concentra y ya pasó su efectivo a Recaudo");
+        conRecaudo!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode, "sin sesión de Recaudo abierta no hay de dónde traer");
+        traido.IsSuccess.Should().BeTrue(traido.IsFailure ? $"{traido.Error.Code}: {traido.Error.Message}" : null);
+        (await efectivo.FaltanteAsync([reintegro], default)).Should().BeNull("el efectivo traído respalda la devolución");
+        traspasos.Value.Should().HaveCount(2).And.ContainSingle(x => x.ToPointOfSale && x.Amount == total);
     }
 }

@@ -163,6 +163,56 @@ reciben), el efectivo que debería haber en esa caja, lo que ya retiró y lo que
 minuto (sin mantener viva la sesión) y con «Actualizar». Es informativo: el efectivo llega a la principal sólo cuando el punto de venta lo
 retira o cierra, y se recibe contándolo. Ruta: `GET /api/receipts/sessions/{id}/points-of-sale`.
 
+## Consignar al banco desde la caja (2026-12-04)
+
+Pedido del dueño: la caja principal hace retiros parciales o totales de su efectivo para consignarlo en el banco, sin llevarlo antes a la caja
+fuerte, y lo consignado se ve en su cierre.
+
+- **Se enciende** con `Caja.ConsignacionDesdeLaCaja` (Recaudo → Configuración → Parámetros):
+  - `No` es el defecto;
+  - `SoloCajaPrincipal` deja consignar sólo a la caja principal de la oficina, la que hace de bóveda en Configuración → Bóvedas;
+  - `TodasLasCajas` deja consignar a cualquier caja.
+- **Quién.** El cajero de la sesión, con los permisos de registrar egresos (`Receipts.Disbursements.Register`) y de remesar
+  (`Receipts.Vault.Remit`).
+- **Dónde.** Recaudo → Egresos de caja → «Consignación al banco». Se registra así:
+  1. Elegir la cuenta propia de recaudo de la oficina.
+  2. Escribir el valor. «Todo el efectivo» propone lo que espera la caja.
+  3. Indicar quién lleva el dinero. Por defecto es la persona del cajero.
+  4. Opcionales: el sello de la bolsa, el soporte y una observación.
+  5. Pulsar «Consignar». Al terminar se descarga el documento del egreso.
+- **Qué hace**, todo en una transacción:
+  - Sale del efectivo esperado de la caja. No pasa de lo esperado salvo con `Caja.MovimientoSinTopeDeEfectivo`.
+  - Con `Caja.PuntoDeVentaEnRecaudo` en «Concentrar», antes pasa a la sesión el efectivo de la caja del punto de venta unida, igual que al entregar
+    a la caja principal o llevar a la caja fuerte. Por eso «Todo el efectivo» y el tope ya lo cuentan.
+  - Deja la **remesa en tránsito** en Tesorería, con el egreso como origen.
+  - Contabiliza el efectivo en tránsito de la oficina contra Caja. Es el comprobante del egreso (tipo `EG`), sin tercero y con la remesa de cruce.
+  - No causa GMF y no cuenta para el tope diario de egresos de la caja.
+- **En el cierre.** En Mi caja y en el arqueo aparece como «Consignado al banco (cuenta …, remesa …)». En el informe «Movimiento de caja» va como
+  «Consignación al banco».
+- **En Tesorería.** La remesa se confirma igual que la de la bóveda, en Tesorería → Remesas, contra el extracto o con la constancia del banco.
+  Mientras no se confirme, el dinero queda en la cuenta de efectivo en tránsito con el número de la remesa. A los `Remesas.DiasParaConfirmar` días
+  sin confirmar, el sistema avisa.
+- **Confirmar en el acto con la constancia** (`Caja.ConsignacionConfirmaConConstancia`, apagado de fábrica, 2026-12-05). Sirve cuando el cajero ya
+  trae el comprobante del banco:
+  - adjunta la constancia como soporte y marca «Ya está consignado»;
+  - la remesa queda confirmada en la misma operación, y los dos asientos (`EfectivoEnTransito` ← `Caja` y `Banco` ← `EfectivoEnTransito`) salen
+    juntos, así que el neto queda en el banco;
+  - la remesa guarda la constancia y queda a nombre del cajero que la confirmó.
+
+  Sin la casilla, o sin constancia, sigue en tránsito como siempre. Si falta la regla contable de la remesa confirmada, no se graba nada.
+- **Anular.** Se hace desde Egresos de caja y sólo si se cumplen tres condiciones:
+  - la sesión que la registró sigue abierta;
+  - la remesa sigue en tránsito;
+  - lo aprueba otra persona, como cualquier egreso.
+
+  El efectivo vuelve a la caja y Tesorería anula la remesa. Ya confirmada (por Tesorería o con la constancia), no se anula: el efectivo está en el
+  banco.
+- **Matriz contable.** La regla del rol «Efectivo en tránsito» tiene que servir también para el hecho «Egreso de caja». Si falta, la validación
+  previa lo avisa antes de consignar.
+- **Rutas.**
+  - `GET /api/receipts/cash-disbursements/bank-deposits/options?session=` trae las cuentas, el efectivo y la persona del cajero.
+  - `POST /api/receipts/cash-disbursements/bank-deposits` registra la consignación y lleva `Idempotency-Key`.
+
 ## El parámetro `Caja.ArqueoEstricto`
 
 Es un parámetro de `RCD` que leen las dos cajas; se cambia en **Recaudo → Configuración → Parámetros** (desde el 2026-11-25). **De fábrica
@@ -392,3 +442,25 @@ la caja única (con el traspaso, la entrega ya cuenta lo del punto de venta).
   `ExecuteDayCloseCommand`/`ReopenDayCloseCommand` con `DesdeRecaudo`. El cierre del punto de venta guarda
   `INV_DayCloses.ReceiptsDayClosePublicId` (migración aditiva `CierreDelDiaUnico`). Errores `Receipts.Day.OfficeNotReady`,
   `.OfficeOutOfScope`, `.NotYet`, `Inventory.DayClose.ClosesWithReceipts` y `.ReopensWithReceipts`.
+
+## Nota crédito con devolución en efectivo (2026-12-05)
+
+El efectivo que devuelve una nota sale de la caja abierta de **quien hace la nota**, aunque la venta se haya cobrado en otra caja. Si esa caja no
+tiene el efectivo (lo esperado confirmado de la sesión), la nota avisa en el borrador y **no confirma** (`Inventory.CreditNote.RefundExceedsCash`,
+con lo que falta). Antes de confirmar:
+
+1. el cajero que tiene el dinero (por ejemplo, el que vendió) registra **«Traslado a otra caja»** hacia esta caja en Punto de venta → Movimientos
+   de caja, o
+2. se registra un **«Ingreso de base»** desde la caja fuerte, o
+3. se devuelve por otro medio (transferencia), con el permiso `Inventory.Sales.RefundOtherMeans`.
+
+Sólo aplica a los medios que se cuentan físicamente (el efectivo); la tarjeta se reintegra por el datáfono. La factura no cambia: la nota es
+otro documento, y su reintegro queda en negativo en la caja de quien la hizo.
+
+**Caja unida que concentra en Recaudo.** Si la caja del punto de venta está unida a una de Recaudo y la oficina concentra el efectivo
+(`Caja.PuntoDeVentaEnRecaudo` = `Concentrar`), su efectivo ya pasó a Recaudo y el borrador cuenta también el de la sesión de Recaudo abierta.
+Al confirmar, antes de la nota, el sistema trae de Recaudo lo que falta (**traspaso inverso**): un movimiento de Recaudo «Pasado al punto de
+venta (devolución)» —débito a la cuenta puente del punto de venta, crédito a la caja— y un ingreso de base del sistema en la caja del punto de
+venta («Efectivo de Recaudo para una devolución (caja única)»), que no se anula a mano. Así la caja del punto de venta nunca queda en negativo, ni
+al confirmar ni al cerrar. Si Recaudo tampoco tiene el efectivo, o su sesión no está abierta, la nota no confirma y lo dice: se ingresa efectivo a
+la caja de Recaudo o se devuelve por otro medio.

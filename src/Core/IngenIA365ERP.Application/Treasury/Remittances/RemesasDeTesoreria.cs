@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Treasury;
 using IngenIA365ERP.Application.Common.Integration.Treasury;
@@ -28,7 +28,8 @@ public sealed record CashRemittanceDto(Guid PublicId, string Number, RemittanceD
 /// bóveda al banco en tránsito en la transacción del despacho, sin guardar y repitiendo sin efecto la misma clave; <see cref="RecibidaEnBovedaAsync"/> confirma la que va del
 /// banco a la bóveda cuando ésta la recibe. Valida y audita sus escrituras (<c>LosPuertosDeRecaudoYTesoreriaValidanYAuditanSusEscrituras</c>). (nuevo)
 /// </summary>
-public sealed class RemesasDeTesoreria(IApplicationDbContext db, NumeradorDeTesoreria numerador, AuditoriaDeTesoreria auditoria, IDateTimeService reloj)
+public sealed class RemesasDeTesoreria(IApplicationDbContext db, NumeradorDeTesoreria numerador, AuditoriaDeTesoreria auditoria, IDateTimeService reloj,
+    EmisionDeTesoreria? emision = null)
     : IRemesasDeTesoreria
 {
     public const string ClaseDeRemesa = "RM";
@@ -83,6 +84,54 @@ public sealed class RemesasDeTesoreria(IApplicationDbContext db, NumeradorDeTeso
                 new { number = r.Number, vault = vaultPublicId, movement = vaultMovementPublicId, amount }, ct);
         }
         return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+    }
+
+    /// <summary>2026-12-04: la remesa en tránsito de una consignación desde la caja que se anula porque el efectivo volvió a la caja. Sin guardar.</summary>
+    public async Task<EstadoDeRemesaDto> AnularAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, string reason, CancellationToken ct)
+    {
+        var r = await db.CashRemittances.FirstOrDefaultAsync(x => x.PublicId == remittancePublicId, ct)
+                ?? throw new InvalidOperationException($"La remesa {remittancePublicId} no existe.");
+        if (r.Status == RemittanceState.Voided) return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+        ValidarAnulacion(r, sourceDocumentPublicId);
+        r.Status = RemittanceState.Voided;
+        await auditoria.AgregarAsync("Treasury.Remittance.Voided", "CashRemittance", r.PublicId, null,
+            new { number = r.Number, amount = r.Amount, source = r.SourceDocumentNumber, reason }, ct);
+        return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+    }
+
+    /// <summary>2026-12-05: la remesa de una consignación desde la caja que trae la constancia del banco queda confirmada en el acto. Sin guardar.</summary>
+    public async Task<EstadoDeRemesaDto> ConfirmarConConstanciaAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, Guid bankSlipAttachmentPublicId,
+        int confirmedByUserId, DateOnly confirmedOn, CancellationToken ct)
+    {
+        if (emision is null) throw new InvalidOperationException("Tesorería no confirma remesas en este ambiente.");
+        var r = db.CashRemittances.Local.FirstOrDefault(x => x.PublicId == remittancePublicId)
+                ?? await db.CashRemittances.FirstOrDefaultAsync(x => x.PublicId == remittancePublicId, ct)
+                ?? throw new InvalidOperationException($"La remesa {remittancePublicId} no existe.");
+        if (r.Status == RemittanceState.Confirmed) return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+        if (r.SourceDocumentPublicId != sourceDocumentPublicId) throw new InvalidOperationException($"La remesa {r.Number} no es de ese documento.");
+        if (r.Direction != RemittanceDirection.VaultToBank || r.Status != RemittanceState.InTransit)
+            throw new InvalidOperationException($"La remesa {r.Number} no está en tránsito: no se puede confirmar.");
+        if (!await db.Attachments.AsNoTracking().AnyAsync(a => a.PublicId == bankSlipAttachmentPublicId && a.Status == Domain.Enums.Core.EstadoDeAdjunto.Available, ct))
+            throw new InvalidOperationException("La constancia del banco no es un archivo disponible: súbala otra vez.");
+        var cuenta = await db.OwnBankAccounts.AsNoTracking().FirstAsync(c => c.Id == r.BankAccountId, ct);
+        var previa = await emision.ValidacionPreviaAsync([RemesaConfirmadaV1.Type], cuenta, confirmedOn, ct);
+        if (previa.IsFailure) throw new InvalidOperationException(previa.Error.Message);
+        r.Status = RemittanceState.Confirmed;
+        r.ConfirmedByUserId = confirmedByUserId;
+        r.ConfirmedAt = reloj.UtcNow;
+        r.ConfirmedOn = confirmedOn;
+        r.ConfirmationSupportAttachmentPublicId = bankSlipAttachmentPublicId;
+        await emision.RemesaConfirmadaAsync(cuenta, r, ct);
+        await auditoria.AgregarAsync("Treasury.Remittance.Confirmed", "CashRemittance", r.PublicId, null,
+            new { number = r.Number, on = r.ConfirmedOn, bankSlip = bankSlipAttachmentPublicId, from = "CashBox" }, ct);
+        return new EstadoDeRemesaDto(r.PublicId, r.Number, r.Status.ToString(), r.ConfirmedOn);
+    }
+
+    private static void ValidarAnulacion(CashRemittance r, Guid origen)
+    {
+        if (r.SourceDocumentPublicId != origen) throw new InvalidOperationException($"La remesa {r.Number} no es de ese documento.");
+        if (r.Direction != RemittanceDirection.VaultToBank || r.Status != RemittanceState.InTransit)
+            throw new InvalidOperationException($"La remesa {r.Number} ya no está en tránsito: Tesorería la confirmó o la dio por vencida, y el efectivo no vuelve a la caja.");
     }
 
     private static void ValidarRemesa(OwnBankAccount? cuenta, int? oficina, decimal valor, DateOnly fecha)
