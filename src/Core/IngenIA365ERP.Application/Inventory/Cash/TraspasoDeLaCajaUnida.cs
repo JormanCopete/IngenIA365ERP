@@ -38,7 +38,8 @@ public sealed class SweepLinkedCashSessionCommandHandler(
     IActorActual actorActual,
     IDateTimeService reloj,
     SesionesDeCaja sesiones,
-    ConfirmacionDeDocumento confirmacion)
+    ConfirmacionDeDocumento confirmacion,
+    ICerrojoPorClave? cerrojo = null)
     : IRequestHandler<SweepLinkedCashSessionCommand, Result<TraspasoDelPuntoDeVentaDto?>>
 {
     public Task<Result<TraspasoDelPuntoDeVentaDto?>> Handle(SweepLinkedCashSessionCommand request, CancellationToken ct) =>
@@ -58,8 +59,11 @@ public sealed class SweepLinkedCashSessionCommandHandler(
         if (sesion is null || !sesion.EstaAbierta) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
         var efectivo = await sesiones.EfectivoAsync(ct);
         if (efectivo is null) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
+        if (cerrojo is not null) await cerrojo.BloquearAsync(ClavesDeCerrojo.SesionDeCaja(sesion.Id), ct);
+        // 2026-12-05: lo que devuelven en efectivo las notas de esta caja que esperan aprobación se queda en la caja (ya se trajo para ellas).
         var valor = (await sesiones.EsperadoAsync(sesion, [efectivo.Id], ct)).Lines
-            .Where(l => l.Medio.PaymentMeansId == efectivo.Id).Sum(l => l.Expected);
+            .Where(l => l.Medio.PaymentMeansId == efectivo.Id).Sum(l => l.Expected)
+            - await TraspasosDeLaCajaUnida.ReservadoParaNotasAsync(db, sesion.Id, efectivo.Id, ct);
         if (valor <= 0m) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
 
         var tipo = await TiposDeCaja.PorDefectoAsync(db, DocumentClass.CashMovement, ct);
@@ -114,6 +118,17 @@ public static class TraspasosDeLaCajaUnida
     /// <summary>2026-12-05: el motivo del ingreso del sistema que trae efectivo de Recaudo para una devolución (el traspaso inverso).</summary>
     public const string MotivoInverso = "Efectivo de Recaudo para una devolución (caja única)";
 
+    /// <summary>
+    /// 2026-12-05: el efectivo que devuelven desde la sesión <paramref name="sesionId"/> las notas que esperan aprobación. El traspaso a Recaudo lo deja
+    /// en la caja: la nota lo trajo antes de pedir la aprobación y lo devolverá al confirmarse. (nuevo)
+    /// </summary>
+    public static async Task<decimal> ReservadoParaNotasAsync(IApplicationDbContext db, int sesionId, int medioDeEfectivo, CancellationToken ct) =>
+        await (from p in db.DocumentPayments.AsNoTracking()
+               join d in db.InventoryDocuments.AsNoTracking() on p.DocumentId equals d.Id
+               where p.CashSessionId == sesionId && !p.IsDeleted && p.Direction == PaymentDirection.Refunded && p.PaymentMeansId == medioDeEfectivo
+                     && d.Status == DocumentStatus.PendingApproval
+               select (decimal?)p.Amount).SumAsync(ct) ?? 0m;
+
     /// <summary>Los motivos de los movimientos que el sistema hace en una caja unida: el traspaso y el retiro de cierre de la caja única.</summary>
     public static bool EsDelSistema(string? motivo) =>
         motivo is Motivo or MotivoInverso or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda;
@@ -135,7 +150,9 @@ public sealed class CoverLinkedCashSessionCommandHandler(
     IActorActual actorActual,
     IDateTimeService reloj,
     SesionesDeCaja sesiones,
-    ConfirmacionDeDocumento confirmacion)
+    ConfirmacionDeDocumento confirmacion,
+    ICerrojoPorClave? cerrojo = null,
+    IngenIA365ERP.Application.Receipts.Common.ICerrojoDeRecaudo? cerrojoDeRecaudo = null)
     : IRequestHandler<CoverLinkedCashSessionCommand, Result<TraspasoDelPuntoDeVentaDto>>
 {
     public Task<Result<TraspasoDelPuntoDeVentaDto>> Handle(CoverLinkedCashSessionCommand request, CancellationToken ct) =>
@@ -155,6 +172,28 @@ public sealed class CoverLinkedCashSessionCommandHandler(
         if (sesion is null || !sesion.EstaAbierta || sesion.LinkedSessionPublicId is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDelPos.CashSessionNotOpen());
         var efectivo = await sesiones.EfectivoAsync(ct);
         if (efectivo is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDeCaja.MovementInvalid("paymentMeans", "No hay un medio de efectivo activo."));
+
+        // 2026-12-05: Recaudo se revisa con su sesión bloqueada, contando lo ya traído que todavía no salió de ella: dos devoluciones a la vez no traen
+        // dos veces el mismo dinero ni dejan Recaudo en negativo. El cerrojo de Recaudo va antes que los de inventario (los de la confirmación).
+        var recaudo = await db.ReceiptsCashSessions.AsNoTracking().Where(r => r.PublicId == sesion.LinkedSessionPublicId)
+            .Select(r => new { r.Id, r.CollectionPointDayId }).FirstOrDefaultAsync(ct);
+        if (recaudo is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDelPos.CashSessionNotOpen());
+        if (cerrojoDeRecaudo is not null)
+        {
+            await cerrojoDeRecaudo.TomarSetupAsync(ct: ct);
+            await cerrojoDeRecaudo.BloquearAsync(IngenIA365ERP.Application.Receipts.Common.NivelDeRecaudo.DiaDelPunto,
+                IngenIA365ERP.Application.Receipts.Common.TablasDeRecaudo.DiasDelPunto, [recaudo.CollectionPointDayId], exclusivo: false, ct);
+            await cerrojoDeRecaudo.BloquearAsync(IngenIA365ERP.Application.Receipts.Common.NivelDeRecaudo.Sesion,
+                IngenIA365ERP.Application.Receipts.Common.TablasDeRecaudo.Sesiones, [recaudo.Id], ct: ct);
+        }
+        if (cerrojo is not null) await cerrojo.BloquearAsync(ClavesDeCerrojo.SesionDeCaja(sesion.Id), ct);
+        var disponible = await Sales.EfectivoParaReintegros.DisponibleEnRecaudoAsync(db, sesion.LinkedSessionPublicId.Value, ct);
+        if (disponible < request.Amount)
+        {
+            var codigo = await db.CashRegisters.AsNoTracking().IgnoreQueryFilters().Where(c => c.Id == sesion.CashRegisterId).Select(c => c.Code)
+                .FirstOrDefaultAsync(ct) ?? string.Empty;
+            return Result.Failure<TraspasoDelPuntoDeVentaDto>(Sales.ErroresDeVentas.RefundExceedsCash(codigo, efectivo.Code, disponible, request.Amount, includesReceipts: true));
+        }
 
         var tipo = await TiposDeCaja.PorDefectoAsync(db, DocumentClass.CashMovement, ct);
         if (tipo is null) return Result.Failure<TraspasoDelPuntoDeVentaDto>(InventoryErrors.DocumentClassNotAvailable(DocumentClass.CashMovement));

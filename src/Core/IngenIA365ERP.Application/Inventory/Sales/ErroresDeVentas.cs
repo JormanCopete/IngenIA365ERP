@@ -84,6 +84,17 @@ public static class ErroresDeVentas
               + "«Ingreso de base» desde la caja fuerte; o devuelva por otro medio.",
             new { cashRegisterCode, paymentMeansCode = meansCode, available, refund, missing = refund - available, includesReceipts });
 
+    /// <summary>
+    /// 2026-12-05: a la caja unida le falta efectivo para la devolución y quien confirma no ve la sesión de Recaudo que lo tiene (otra oficina o sin
+    /// alcance), así que el sistema no lo puede traer. (nuevo)
+    /// </summary>
+    public static Error RefundNeedsReceiptsScope(string cashRegisterCode, string meansCode, decimal available, decimal refund) =>
+        new ErrorConDatos(RefundExceedsCashCode,
+            $"La caja {cashRegisterCode} tiene {available:N0} en {meansCode} y la nota devuelve {refund:N0}: faltan {refund - available:N0}. El efectivo de "
+            + "esta caja pasó a Recaudo y usted no tiene acceso a esa caja de Recaudo, así que el sistema no lo puede traer. Pida que confirme la nota "
+            + "alguien con acceso a la caja de Recaudo de esa oficina, o devuelva por otro medio.",
+            new { cashRegisterCode, paymentMeansCode = meansCode, available, refund, missing = refund - available, includesReceipts = true, receiptsOutOfScope = true });
+
     /// <summary>Un fiscal emitido no se anula con documento contrario: se corrige con su nota (FR-066, §18.2).</summary>
     public static Error FiscalUseCorrection(DocumentClass originClass)
     {
