@@ -71,11 +71,13 @@
                         <label class="campo">Al cerrar, el efectivo
                             <select class="e-input" value="@(_destino ?? "")" @onchange="@(e => _destino = string.IsNullOrEmpty(e.Value?.ToString()) ? null : e.Value!.ToString())">
                                 <option value="">Queda en la caja</option>
-                                <option value="Safe">Va a la caja fuerte o a la caja principal</option>
+                                <option value="Safe">Entregar a la caja principal</option>
+                                <option value="Vault">Llevar a la caja fuerte</option>
                                 <option value="Deposit">Va a consignar</option>
                             </select>
                             <span class="hint">Con fondo fijo, sale lo contado menos el fondo. Si la oficina trabaja con caja principal, la cajera principal lo
-                                recibe y lo cuenta en Recaudo; si cuenta distinto, la diferencia queda como faltante o sobrante de esta caja.</span>
+                                recibe y lo cuenta en Recaudo (si lo lleva a la caja fuerte, al recibirlo pasa a la caja fuerte); si cuenta distinto, la diferencia
+                                queda como faltante o sobrante de esta caja. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte.</span>
                         </label>
                     </Extra>
                     <Cancelar>
@@ -118,6 +120,8 @@
         _sesion = detalle.IsSuccess ? detalle.Value?.Session : null;
         _error = detalle.IsSuccess ? null : detalle.ErrorMessage;
         if (_sesion is not { Status: TextosDeVentas.SesionAbierta }) return;
+        // 2026-12-04 (pedido del dueño): al cerrar, entregar el efectivo a la caja principal es lo que viene elegido.
+        _destino = "Safe";
 
         _politica = await SesionesDeRecaudo.PoliticaAsync();
         var denominaciones = await Medios.DenominacionesAsync(DiaDeCaja.Hoy());
@@ -141,16 +145,20 @@
         _medios = r.Value.Lines.Where(l => l.PaymentMeans.CountMethod != 4).Select(l =>
         {
             var metodo = l.PaymentMeans.CountMethod;
+            var forma = metodo == TextosDeVentas.ArqueoPorDenominaciones ? FormaDeContar.Efectivo
+                : !_politica.Estricto ? FormaDeContar.Total
+                : metodo == TextosDeVentas.ArqueoPorLote ? FormaDeContar.Lotes
+                : metodo == TextosDeVentas.ArqueoPorReferencias ? FormaDeContar.Referencias : FormaDeContar.Total;
             var medio = new MedioAContar
             {
                 Id = l.PaymentMeans.PublicId,
                 Codigo = l.PaymentMeans.Code,
                 Nombre = l.PaymentMeans.Name,
-                Forma = metodo == TextosDeVentas.ArqueoPorDenominaciones ? FormaDeContar.Efectivo
-                    : !_politica.Estricto ? FormaDeContar.Total
-                    : metodo == TextosDeVentas.ArqueoPorLote ? FormaDeContar.Lotes
-                    : metodo == TextosDeVentas.ArqueoPorReferencias ? FormaDeContar.Referencias : FormaDeContar.Total,
-                Esperado = r.Value.Blind ? null : l.Expected,
+                Forma = forma,
+                // 2026-12-03: con el cierre ciego sólo del efectivo, el servidor manda nula sólo la línea del efectivo.
+                Esperado = l.Expected,
+                // 2026-12-03 (pedido del dueño): tarjetas, transferencias y cheques vienen llenos con lo esperado.
+                Contado = MedioAContar.ContadoInicial(forma, l.Expected),
                 Tolerancia = l.Tolerance,
                 DetalleDelEsperado = l.Expected is null ? null
                     : $"base {LecturaDeValor.MostrarMonto(l.OpeningBase)} · ventas {LecturaDeValor.MostrarMonto(l.Sales)} · reintegros {LecturaDeValor.MostrarMonto(l.Refunds)} · entradas {LecturaDeValor.MostrarMonto(l.MovementsIn)} · salidas {LecturaDeValor.MostrarMonto(l.MovementsOut)}",
@@ -187,7 +195,13 @@
     private async Task CerrarAsync()
     {
         using var guardado = _guardado.Iniciar();
-        var retiro = _destino is { } d ? new RetiroDeCierreRequest(d) : null;
+        // 2026-12-03: «Llevar a la caja fuerte» viaja como caja fuerte marcada para la bóveda: la caja principal la recibe y la pasa a la caja fuerte.
+        var retiro = _destino switch
+        {
+            null => null,
+            "Vault" => new RetiroDeCierreRequest("Safe", ToVault: true),
+            var d => new RetiroDeCierreRequest(d),
+        };
         var r = await Ventas.CerrarSesionAsync(Id, new CerrarSesionRequest(Conteos(), retiro), _claveCierre);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo cerrar la caja."); return; }
         _resultado = r.Value;

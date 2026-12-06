@@ -507,43 +507,8 @@ public sealed class RequisitosDelDesembolso(
     }
 
     /// <summary>El beneficiario: el deudor si no viene; su cuenta la de la entrada o, si no trae, la registrada en su persona (I10).</summary>
-    private async Task<Result<BeneficiarioResuelto>> BeneficiarioAsync(DisbursementInput e, Person deudor, CancellationToken ct)
-    {
-        var persona = deudor;
-        if (e.Beneficiary is { } b && b.PersonPublicId != deudor.PublicId)
-        {
-            var otra = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.PublicId == b.PersonPublicId && !p.IsDeleted, ct);
-            if (otra is null) return Result.Failure<BeneficiarioResuelto>(new Error(ErroresDeGobierno.CodigoPersonaInexistente, "El beneficiario no existe en el maestro de personas."));
-            persona = otra;
-        }
-
-        int? bancoId = null;
-        string? codigo = null;
-        var tipo = BeneficiaryInput.Tipo(e.Beneficiary?.AccountType);
-        var cuenta = string.IsNullOrWhiteSpace(e.Beneficiary?.AccountNumber) ? null : e.Beneficiary!.AccountNumber!.Trim();
-        if (e.Beneficiary?.BankPublicId is { } banco)
-        {
-            var b2 = await db.Banks.AsNoTracking().Where(x => x.PublicId == banco && !x.IsDeleted).Select(x => new { x.Id, x.TransferCode }).FirstOrDefaultAsync(ct);
-            bancoId = b2?.Id;
-            codigo = b2?.TransferCode;
-        }
-        else if (persona.SupplierBankCode is { Length: > 0 } propio && e.Form == DisbursementForm.Transfer)
-        {
-            var b2 = await db.Banks.AsNoTracking().Where(x => !x.IsDeleted && (x.TransferCode == propio || x.LegacyCode == propio))
-                .Select(x => new { x.Id, x.TransferCode }).FirstOrDefaultAsync(ct);
-            bancoId = b2?.Id;
-            codigo = b2?.TransferCode;
-            tipo ??= BeneficiaryInput.Tipo(persona.SupplierBankAccountType);
-            cuenta ??= persona.SupplierBankAccountNumber;
-        }
-
-        if (e.Form == DisbursementForm.Transfer && (bancoId is null || tipo is null || string.IsNullOrWhiteSpace(cuenta)))
-            return Result.Failure<BeneficiarioResuelto>(ErroresDeDesembolso.SinCuentaDelBeneficiario());
-        if (e.Form == DisbursementForm.Check) (bancoId, codigo, tipo, cuenta) = (null, null, null, null);
-
-        return Result.Success(new BeneficiarioResuelto(persona.Id, persona.PublicId, persona.IdType, persona.TaxId, ReferenciasDeGobierno.Nombre(persona),
-            bancoId, codigo, tipo, cuenta));
-    }
+    private Task<Result<BeneficiarioResuelto>> BeneficiarioAsync(DisbursementInput e, Person deudor, CancellationToken ct) =>
+        BeneficiarioDelGiro.ResolverAsync(db, e.Form, e.Beneficiary, deudor, ct);
 
     /// <summary>
     /// Las recogidas del desembolso (FR-046). 2026-11-27 (feature 028, T010): la liquidación sale de <see cref="LiquidacionDeRecogida"/> —el único sitio que

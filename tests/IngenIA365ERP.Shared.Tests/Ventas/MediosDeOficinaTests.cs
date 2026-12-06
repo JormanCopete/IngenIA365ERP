@@ -30,6 +30,14 @@ public class MediosDeOficinaTests
     }
 
     [Fact]
+    public void El_cruce_interno_del_desembolso_no_se_ofrece()
+    {
+        var medios = MediosDeOficina.Desde([Medio("EFE", 1), Medio("RECOGIDA", TextosDeVentas.MedioCruceInterno)], [], Hoy);
+
+        medios.Select(m => m.Code).Should().Equal("EFE");
+    }
+
+    [Fact]
     public void La_tarjeta_lleva_los_datafonos_activos_de_su_adquirente()
     {
         var credibanco = Guid.NewGuid();

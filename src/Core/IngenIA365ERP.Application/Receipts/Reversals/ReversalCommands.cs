@@ -97,7 +97,8 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
     ICerrojoDeRecaudo cerrojo,
     EmisionDeRecaudo emision,
     AuditoriaDeRecaudo auditoria,
-    IDateTimeService reloj) : IRequestHandler<ConfirmModuleReversalCauseCommand, Result<ModuleReversalDto>>
+    IDateTimeService reloj,
+    ParametrosDeCaja? parametros = null) : IRequestHandler<ConfirmModuleReversalCauseCommand, Result<ModuleReversalDto>>
 {
     public async Task<Result<ModuleReversalDto>> Handle(ConfirmModuleReversalCauseCommand request, CancellationToken ct)
     {
@@ -123,10 +124,17 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
                 "El recibo se pagó en efectivo y la caja lo contó: el dinero sí se recibió. Confirme «Dinero recibido» (nace un saldo a favor del pagador)."));
         // 2026-11-23: lo pagado con el medio de un anticipo de concepto no fue dinero; sea cual sea la causa elegida, el valor vuelve al anticipo.
         var deAnticipo = medio is not null && await CreditBalances.AnticiposDeConcepto.EsMedioDeAnticipoAsync(db, medio.PaymentMeansId, ct);
+        // Feature 031 (FR-006): igual con el medio «Saldo a favor»: vuelve a los saldos que el recibo usó.
+        var deSaldo = !deAnticipo && medio is not null
+            && await CreditBalances.SaldoAFavorEnLaCaja.EsElMedioDelReciboAsync(db, parametros, recibo, medio.PaymentMeansId, ct);
         if (deAnticipo)
         {
             // Vuelve al anticipo: ni saldo a favor ni baja del medio.
             await CreditBalances.AnticiposDeConcepto.ResolverReversoAsync(db, reverso, recibo, medio!, usuario, ahora, ct);
+        }
+        else if (deSaldo)
+        {
+            await CreditBalances.SaldoAFavorEnLaCaja.ResolverReversoAsync(db, reverso, recibo, usuario, ahora, ct);
         }
         else
         {
@@ -136,7 +144,7 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
             reverso.ConfirmationNote = request.Note.Trim();
         }
 
-        if (!deAnticipo && request.Cause == ModuleReversalCause.MoneyReceived)
+        if (!deAnticipo && !deSaldo && request.Cause == ModuleReversalCause.MoneyReceived)
         {
             var saldo = SaldosAFavor.Reconocer(db, recibo.PayerPersonId, PayerCreditBalanceOrigin.ModuleReversal, reverso.PublicId, reverso.ModuleReversalNumber,
                 recibo.BranchId, reverso.Amount, hoy, usuario, ahora, recibo.OwnBankAccountPublicId);
@@ -144,7 +152,7 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
             SaldosAFavor.Reconocido(db, saldo, usuario, ahora);
             reverso.PayerCreditBalanceId = saldo.Id;
         }
-        else if (!deAnticipo && medio is not null)
+        else if (!deAnticipo && !deSaldo && medio is not null)
             medio.Status = ReceiptMeansState.WrittenOff;
         await db.SaveChangesAsync(ct);
         await emision.AplicacionReversadaPorModuloAsync(reverso, recibo, aplicacion, medio, hoy, ct);

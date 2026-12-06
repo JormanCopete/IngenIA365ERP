@@ -33,12 +33,14 @@ public class InformesDeTesoreriaT2Tests
         new() { From = EscenarioDeRecaudo.Hoy.AddDays(-30), To = EscenarioDeRecaudo.Hoy, AsOf = EscenarioDeRecaudo.Hoy };
 
     [Fact]
-    public void Las_trece_vistas_de_T0_T1_y_T2_estan_registradas()
+    public void Las_vistas_de_T0_T1_T2_y_la_034_estan_registradas()
     {
         VistasDeTesoreria.Todas.Should().BeEquivalentTo(
         [
             "orders-by-state", "batches", "rejected-and-reissue", "recent-account-changes", "issued-checks", "bank-balances", "minimal-reconciliation",
             "payment-vouchers", "transfers", "month-end-checks", "reconciliations", "liquidity", "cash-flow",
+            // Feature 034: las de la bandeja, los archivos de pago y los resultados del giro.
+            "payables", "payment-files", "disbursement-results",
         ]);
     }
 

@@ -31,7 +31,8 @@ public sealed record OrdenDePagoDto(Guid PublicId, string Number, int Origin, st
     string BeneficiaryName, string BeneficiaryTaxId, string? DestinationBankCode, string? DestinationAccountNumberMasked, decimal GrossAmount, decimal NetAmount,
     DateOnly PayDate, string Concept, int Status, IReadOnlyList<string> PendingReasons, int Flags, bool PaidByLendingFile, bool VoidRequested, bool GmfExempt,
     string? GmfExemptionReason, decimal? GmfEstimate, Guid? ReplacesOrderPublicId, string? BatchNumber, DateTime ReceivedAt,
-    Guid? ScheduledBankAccountPublicId = null, string? ScheduledBankAccountCode = null, string? ConsolidatedIntoNumber = null);
+    Guid? ScheduledBankAccountPublicId = null, string? ScheduledBankAccountCode = null, string? ConsolidatedIntoNumber = null,
+    string? DestinationBankName = null, string? DestinationAccountType = null);
 
 /// <summary>D-a (FR-229): la cuenta registrada del beneficiario con la que Tesorería completa el destino, y el motivo. (nuevo)</summary>
 public sealed record CompletarDestinoRequest(Guid PersonBankAccountPublicId, string Reason);
@@ -69,6 +70,16 @@ public sealed record ArchivoDePagoDto(Guid PublicId, Guid BatchPublicId, string 
     string? AuthorizedAtBankBy, DateTime? VoidedAt, string? VoidReason, DateTime? RejectedByBankAt);
 
 public sealed record EnlaceDeArchivoDto(bool Direct, string? Url, DateTimeOffset? ExpiresAt);
+
+/// <summary>Feature 034: un hito del recorrido de un pago (cuándo, en qué etapa, qué pasó, quién y el detalle; <c>Problem</c> marca devoluciones y rechazos). (nuevo)</summary>
+public sealed record HitoDelPagoDto(DateTime At, string Stage, string Title, string? Who, string? Detail, bool Problem = false);
+
+/// <summary>
+/// Feature 034: el recorrido de una orden de pago de principio a fin, con su etapa, su estado y qué sigue. <c>Reversible</c> (D-04): el pago confirmado es de los
+/// que Tesorería reversa. (nuevo)
+/// </summary>
+public sealed record RecorridoDelPagoDto(Guid OrderPublicId, string OrderNumber, string Beneficiary, decimal NetAmount, string Stage, string Status, string? NextStep,
+    IReadOnlyList<HitoDelPagoDto> Milestones, bool Reversible = false);
 
 // ------------------------------------------------------------------------------------------------------------- cuerpos --
 

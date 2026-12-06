@@ -152,7 +152,7 @@ public class CajaUnicaTests
         var estricta = new CajaDePrueba(estricto: true);
         var sesion = await estricta.AbrirAsync();
         var comprobar = new CheckClosingCountQueryHandler(estricta.E.Db, estricta.E.Alcance, estricta.E.Actor, estricta.E.Reloj, estricta.Arqueos,
-            estricta.E.Parametros, estricta.E.Segregacion);
+            estricta.E.Parametros, estricta.E.Segregacion, estricta.Sender);
         var delPuntoDeVenta = new Dictionary<int, decimal> { [estricta.Efectivo.Id] = 50_000m };
 
         var cuadrado = await comprobar.Handle(new CheckClosingCountQuery(sesion.PublicId,

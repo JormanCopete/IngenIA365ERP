@@ -83,6 +83,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantUserProvisioner, TenantUserProvisioner>();
         // 2026-11-15: cómo sale un usuario en los documentos impresos (Core.PrintedUserDisplay).
         services.AddScoped<IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos>();
+        services.AddScoped<IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos>();
         services.AddScoped<Admin.Tenants.SedePrincipal.ISedePrincipalDeCooperativa, Admin.Tenants.SedePrincipal.SedePrincipalDeCooperativa>();
         services.AddScoped<IInvitationEmailDispatcher, InvitationEmailDispatcher>();
 
@@ -200,6 +201,8 @@ public static class DependencyInjection
         services.AddScoped<Common.Integration.IVistaDeBandejaDelModulo, Inventory.Integration.VistaDeBandejaDeInventario>();
         // Feature 013 (US7, bloque B): la bandeja vista desde Cartera (alcance por oficina, modo de paso por tipo de hecho).
         services.AddScoped<Common.Integration.IVistaDeBandejaDelModulo, Lending.Integration.VistaDeBandejaDeCartera>();
+        // 2026-12-04: la bandeja vista desde Contabilidad para Recaudo (los hechos rechazados, en «Lotes de Recaudo»).
+        services.AddScoped<Common.Integration.IVistaDeBandejaDelModulo, Accounting.RecaudoYTesoreria.VistaDeBandejaDeRecaudo>();
         services.AddScoped<Common.Integration.IRegistroDeIntegracion, Common.Integration.RegistroDeIntegracion>();
         services.AddScoped<Common.Integration.EscritorDelRegistroDeIntegracion>();
         AddCanalesExternos(services);
@@ -347,6 +350,9 @@ public static class DependencyInjection
         services.AddScoped<Treasury.BankAccounts.VigilanciaDeFirmantes>();
         services.TryAddScoped<Treasury.Orders.IListasDeTesoreria, Treasury.Orders.ListasDeTesoreria>();
         services.AddScoped<Treasury.Orders.ValidadorDeOrdenes>();
+        // Feature 034: el egreso directo como una sola operación del servidor.
+        services.AddScoped<Egresos.ReglasDelEgresoDirecto>();
+        services.AddScoped<Egresos.ReglasDelPagoDeLoCausado>();
         services.AddScoped<Treasury.Batches.GuardasDeAprobacionDelLote>();
         services.AddScoped<Treasury.Results.RegistroDeResultadosDelGiro>();
         services.AddScoped<Treasury.Accounting.EmisionDeTesoreria>();

@@ -108,7 +108,7 @@
                         <td>@o.BeneficiaryName<br /><small>@o.BeneficiaryTaxId @o.DestinationAccountNumberMasked</small></td><td>@Forma(o.Form)</td>
                         <td>@o.NetAmount.ToString("N2")</td><td>@o.PayDate.ToString("dd/MM/yyyy")</td>
                         <td>@Estado(o.Status)@(o.VoidRequested ? " · anulación pedida" : "")@(o.PaidByLendingFile ? " · archivo de Cartera" : "")@(o.ConsolidatedIntoNumber is { } ag ? $" · en {ag}" : "")@(o.ScheduledBankAccountCode is { } sb ? $" · sale de {sb}" : "")</td>
-                        <td>@string.Join(", ", o.PendingReasons.Select(Motivo))@(o.Flags != 0 ? " · " + Marcas(o.Flags) : "")</td><td>@o.BatchNumber</td>
+                        <td>@string.Join(", ", o.PendingReasons.Select(m => EtapasDeTesoreria.Motivo(m, o)))@(o.Flags != 0 ? " · " + Marcas(o.Flags) : "")</td><td>@o.BatchNumber</td>
                         <td>
                             <SfButton CssClass="e-flat" OnClick="@(() => CadenaAsync(o))">Cadena</SfButton>
                             @if (o.Status is 1 or 2 or 3 && !o.PaidByLendingFile)
@@ -144,7 +144,7 @@
             <IndicadorDeCarga Cargando="@_resolucionCarga.Activa" Texto="Cargando las cuentas del beneficiario…">
                 <div class="info-card">
                     <h4>Resolver el destino de la orden @r.Number</h4>
-                    <p>@r.BeneficiaryName llegó sin cuenta destino. Complétela con una cuenta registrada y activa del beneficiario, o gire la orden por cheque.</p>
+                    <p>@EtapasDeTesoreria.TextoDeResolucion(r)</p>
                     <label class="campo">Cuenta del beneficiario
                         <select class="e-input" @bind="_cuentaDestino">
                             <option value="">Elija la cuenta registrada…</option>
@@ -160,7 +160,7 @@
                     </label>
                     <div class="toolbar">
                         <SfButton CssClass="e-primary" Disabled="@(_resolucionCarga.Activa || string.IsNullOrWhiteSpace(_cuentaDestino) || string.IsNullOrWhiteSpace(_motivo))"
-                                  OnClick="@CompletarDestinoAsync">Completar la cuenta</SfButton>
+                                  OnClick="@CompletarDestinoAsync">Usar esta cuenta</SfButton>
                         <SfButton CssClass="e-outline" Disabled="@(_resolucionCarga.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@PagarConChequeAsync">Girar por cheque</SfButton>
                         <SfButton CssClass="e-flat" Disabled="@_resolucionCarga.Activa" OnClick="@(() => _resolviendo = null)">Cancelar</SfButton>
                     </div>
@@ -185,11 +185,7 @@
 </PermissionGate>
 
 @code {
-    public static readonly (int Valor, string Texto)[] Estados =
-    [
-        (1, "Recibida"), (2, "Pendiente"), (3, "Lista"), (4, "En lote"), (5, "Aprobada"), (6, "Enviada"), (7, "Girada"), (8, "Rechazada"),
-        (9, "Cheque no cobrado"), (10, "Anulada"), (11, "Rechazada al llegar"), (12, "Agrupada"),
-    ];
+    public static readonly (int Valor, string Texto)[] Estados = Enumerable.Range(1, 12).Select(e => (e, EtapasDeTesoreria.EstadoDeOrden(e))).ToArray();
 
     private readonly EstadoDeCarga _carga = new(), _cadenaCarga = new(), _resolucionCarga = new(), _reprogramacionCarga = new();
     private readonly HashSet<Guid> _marcadas = [];
@@ -290,27 +286,16 @@
         await CargarAsync();
     }
 
-    public static string Estado(int e) => Estados.FirstOrDefault(x => x.Valor == e).Texto ?? "—";
+    // Feature 034: los nombres viven en EtapasDeTesoreria (los mismos en la bandeja, los lotes, los archivos y los resultados).
+    public static string Estado(int e) => EtapasDeTesoreria.EstadoDeOrden(e);
 
-    public static string Origen(int o) => o switch { 1 => "Desembolso", 2 => "Captaciones", 3 => "Recaudo", 4 => "Manual", 5 => "Proveedor", 6 => "Cuenta por pagar", _ => "—" };
+    public static string Origen(int o) => EtapasDeTesoreria.Origen(o);
 
-    public static string Forma(int f) => f switch { 1 => "Transferencia", 2 => "Cheque", 3 => "Pago a tercero", _ => "—" };
+    public static string Forma(int f) => EtapasDeTesoreria.FormaDeOrden(f);
 
-    public static string Marcas(int m) => string.Join(", ", new[] { (1, "cuenta cambiada"), (2, "cuenta compartida"), (4, "cuenta de un usuario interno"),
-        (8, "importada sin certificación") }.Where(x => (m & x.Item1) != 0).Select(x => x.Item2));
+    public static string Marcas(int m) => EtapasDeTesoreria.Marcas(m);
 
-    public static string Motivo(string codigo) => codigo switch
-    {
-        "Treasury.Order.DestinationNotRegistered" => "cuenta destino no registrada",
-        "Treasury.Order.DestinationWaiting" => "cuenta destino en espera",
-        "Treasury.Order.DestinationMissing" => "sin cuenta destino",
-        "Treasury.BankAccount.BankWithoutTransferCode" => "banco sin código",
-        "Treasury.Order.BindingListMatch" => "lista vinculante",
-        "Treasury.Order.BeneficiaryNotFound" => "beneficiario inexistente",
-        "Treasury.Order.InvalidAmount" => "valor inválido",
-        "Treasury.Order.InvalidForm" => "forma inválida",
-        _ => codigo,
-    };
+    public static string Motivo(string codigo) => EtapasDeTesoreria.Motivo(codigo);
 
     private async Task CadenaAsync(OrdenDePagoDto o)
     {
@@ -331,7 +316,7 @@
 
     /// <summary>D-a: una transferencia pendiente por falta de cuenta destino, que Tesorería puede resolver.</summary>
     private static bool SinCuentaDestino(OrdenDePagoDto o) =>
-        o.Status is 1 or 2 or 3 && o.Form != 2 && !o.PaidByLendingFile && !o.VoidRequested && o.PendingReasons.Any(m => m == "Treasury.Order.DestinationMissing");
+        o.Status is 1 or 2 or 3 && o.Form != 2 && !o.PaidByLendingFile && !o.VoidRequested && EtapasDeTesoreria.DestinoPorResolver(o);
 
     private async Task AbrirResolucionAsync(OrdenDePagoDto o)
     {

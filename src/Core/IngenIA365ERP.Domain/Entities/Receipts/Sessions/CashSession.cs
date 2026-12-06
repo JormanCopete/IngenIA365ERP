@@ -68,3 +68,29 @@ public class CashSession : AuditableEntity
     /// <summary>Las que ocupan la caja (índice único filtrado de data-model §2.2).</summary>
     public static readonly CashSessionState[] Vivas = [CashSessionState.Open, CashSessionState.Closing, CashSessionState.ForgottenOpen];
 }
+
+/// <summary>
+/// <c>RCD_CashSessionReopenRequests</c> (2026-12-04, <c>Caja.CorreccionDelCuadre</c> = <c>ReaperturaConAprobacion</c> o <c>Ambas</c>): el cajero pide
+/// reabrir su caja cerrada con un motivo, mientras el día del punto siga abierto. La aprueba o la rechaza, con su motivo, el cajero de la caja principal de la
+/// oficina o, si ésta no está abierta, un supervisor. Aprobada, la caja vuelve a quedar abierta, su arqueo de cierre deja de regir con el reverso de su efecto
+/// contable y la entrega del cierre a la caja principal que no se había recibido vuelve a la caja. Una solicitud pendiente por sesión. (nuevo)
+/// </summary>
+public class CashSessionReopenRequest : AuditableEntity
+{
+    public int CashSessionId { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+
+    /// <summary><c>SEC_Users.Id</c> de quien pide (el cajero de la sesión).</summary>
+    public int RequestedByUserId { get; set; }
+
+    public DateTime RequestedAt { get; set; }
+
+    public CashSessionReopenRequestState Status { get; set; } = CashSessionReopenRequestState.Pending;
+
+    public int? DecidedByUserId { get; set; }
+
+    public DateTime? DecidedAt { get; set; }
+
+    public string? DecisionReason { get; set; }
+}

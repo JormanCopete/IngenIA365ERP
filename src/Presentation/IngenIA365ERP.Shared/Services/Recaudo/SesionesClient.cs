@@ -65,17 +65,40 @@ public sealed record MovimientoDeEfectivoDto(Guid PublicId, string Number, int K
 /// 2026-12-01, Caja.EntregaConConfirmacion: una entrega entre cajas por recibir, vista desde una de las dos. <see cref="Incoming"/>: esta caja la recibe.
 /// </summary>
 public sealed record EntregaPorRecibirDto(Guid PublicId, string Number, bool Incoming, string? Counterpart, decimal Amount,
-    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt, bool FromPointOfSale = false);
+    IReadOnlyList<DenominacionDeEntregaDto> Denominations, string Reason, DateTime MovedAt, bool FromPointOfSale = false, bool FromClosing = false,
+    bool ToVault = false);
+
+/// <summary>2026-12-03: a dónde va el efectivo contado al cerrar: 1 a la caja principal, 2 a la caja fuerte; nulo, queda en la caja.</summary>
+public sealed record SalidaDelEfectivoRequest(int Destination, Guid? CustodianUserPublicId = null);
+
+/// <summary>2026-12-03: lo vendido con un medio en un punto de venta abierto.</summary>
+public sealed record VentaDelPuntoPorMedioDto(string Code, string Name, int Class, decimal Sold, int PaymentsCount);
+
+/// <summary>2026-12-03: una sesión abierta de una caja del punto de venta de la oficina.</summary>
+public sealed record PuntoDeVentaAbiertoDto(Guid SessionPublicId, string CashRegisterCode, string PointOfSaleName, string CashierName, DateTime OpenedAt,
+    int SalesCount, decimal SalesTotal, decimal CreditSalesTotal, decimal CashInRegister, decimal CashWithdrawn, IReadOnlyList<VentaDelPuntoPorMedioDto> ByMeans);
+
+public sealed record PuntoDeVentaEnLaPrincipalDto(PuntoDeVentaAbiertoDto Point, decimal PendingToReceive);
+
+/// <summary>2026-12-03: los puntos de venta abiertos de la oficina, para la caja principal. <see cref="Applies"/> falso: no es la caja principal.</summary>
+public sealed record PuntosDeVentaAbiertosDto(bool Applies, IReadOnlyList<PuntoDeVentaEnLaPrincipalDto> Points, DateTime AsOf);
 
 public sealed record DenominacionDeEntregaDto(Guid DenominationPublicId, decimal Value, int Quantity, decimal Amount);
 
-public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaRequest> Denominations, string? Reason);
+/// <summary>2026-12-03: <paramref name="Total"/> = lo contado con un solo valor (sin billetes), según Caja.FormaDeConteoDelEfectivo.</summary>
+public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaRequest> Denominations, string? Reason, decimal? Total = null);
 
 public sealed record DevolucionDeEntregaRequest(string Reason);
 
 public sealed record CajaUnicaMedioDto(Guid PaymentMeansPublicId, string Code, decimal? Expected);
 
-public sealed record EsperadoDeSesionDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached);
+/// <summary>Lo esperado de la sesión. 2026-12-03: <see cref="CashHidden"/>, cierre ciego sólo del efectivo (van los demás medios, sin el efectivo ni el total).</summary>
+public sealed record EsperadoDeSesionDto(Guid SessionPublicId, bool Hidden, IReadOnlyList<EsperadoDeMedioDto> Means, decimal? Total, bool CashWarnCapReached,
+    bool CashHidden = false)
+{
+    /// <summary>Si algún medio se cuenta sin ver lo esperado.</summary>
+    public bool AlgunoCiego => Hidden || CashHidden;
+}
 
 public sealed record MovimientoDeCajaDto(Guid PublicId, string Number, int Kind, decimal Amount, Guid? FromMeansPublicId, Guid? ToMeansPublicId,
     Guid? CounterpartSessionPublicId, Guid? VaultPublicId, string Reason, DateTime MovedAt);
@@ -84,7 +107,45 @@ public sealed record LineaDeArqueoDto(Guid PublicId, Guid PaymentMeansPublicId, 
     decimal Tolerance, bool WithinTolerance, int Treatment, string? Reason, bool PendingApproval, DateTime? ApprovedAt, string? MeansName = null);
 
 public sealed record ArqueoDto(Guid PublicId, int Kind, DateTime CountedAt, decimal TotalExpected, decimal TotalCounted, decimal TotalDifference,
-    decimal AmountToApprove, int? SessionStatus, IReadOnlyList<LineaDeArqueoDto> Lines);
+    decimal AmountToApprove, int? SessionStatus, IReadOnlyList<LineaDeArqueoDto> Lines, DateTime? ReplacedAt = null);
+
+/// <summary>
+/// 2026-12-04, <c>Caja.CorreccionDelCuadre</c>: una solicitud para reabrir una caja cerrada (<c>Status</c>: 1 pendiente, 2 aprobada, 3 rechazada,
+/// 4 retirada). <c>CanDecide</c>: quien consulta la puede aprobar o rechazar. (nuevo)
+/// </summary>
+public sealed record SolicitudDeReaperturaDto(Guid PublicId, Guid SessionPublicId, string CollectionPointCode, string CashBoxCode, string CashierName,
+    DateOnly BusinessDate, string Reason, DateTime RequestedAt, int Status, DateTime? DecidedAt, string? DecidedBy, string? DecisionReason, bool CanDecide,
+    decimal? PendingDeliveryToMainBox)
+{
+    public const int Pendiente = 1, Aprobada = 2, Rechazada = 3, Retirada = 4;
+
+    public string EstadoEnPalabras => Status switch
+    {
+        Pendiente => "Pendiente",
+        Aprobada => "Aprobada",
+        Rechazada => "Rechazada",
+        Retirada => "Retirada",
+        _ => "—",
+    };
+}
+
+/// <summary>2026-12-04: una caja cerrada del cajero en un día abierto y lo que puede hacer con su cuadre (<c>Blocker</c>: por qué no). (nuevo)</summary>
+public sealed record CajaCerradaDto(Guid SessionPublicId, string CashBoxCode, string CollectionPointCode, DateOnly BusinessDate, int Status, DateTime? ClosedAt,
+    decimal TotalCounted, decimal TotalDifference, bool CanCorrect, bool CanRequestReopening, string? Blocker, decimal? PendingDeliveryToMainBox,
+    SolicitudDeReaperturaDto? LastRequest);
+
+/// <summary>2026-12-04: lo contado de un medio en el arqueo de cierre que rige, para abrir la corrección con lo que se contó. (nuevo)</summary>
+public sealed record MedioContadoDto(Guid PaymentMeansPublicId, decimal Expected, decimal Counted, decimal Difference, string? Reason,
+    IReadOnlyList<DenominacionContadaRequest> Denominations, IReadOnlyList<LoteContadoRequest> TerminalBatches, IReadOnlyList<ReferenciaContadaRequest> References);
+
+/// <summary>2026-12-04: la caja cerrada a corregir con su arqueo vigente. (nuevo)</summary>
+public sealed record ArqueoACorregirDto(SesionDeCajaDto Session, CajaCerradaDto Correction, IReadOnlyList<MedioContadoDto> Means);
+
+public sealed record CorregirArqueoRequest(IReadOnlyList<ConteoDeMedioRequest> Means, string Reason);
+
+public sealed record PedirReaperturaRequest(string Reason);
+
+public sealed record DecidirReaperturaRequest(bool Approve, string Reason);
 
 public sealed record LoteContadoRequest(Guid CardTerminalPublicId, string BatchNumber, decimal Amount);
 
@@ -104,12 +165,13 @@ public static class FormasDeConteo
     public static bool PorBilletes(string forma, bool elegido) => forma == Denominaciones || (forma == AElegir && elegido);
 }
 
+/// <summary>2026-12-03: <paramref name="Total"/> = la entrega a otra caja con un solo valor (sin billetes); la caja fuerte se cuenta por billetes.</summary>
 public sealed record MovimientoRequest(int Kind, IReadOnlyList<DenominacionContadaRequest> Denominations, string Reason, Guid? CounterpartSessionPublicId,
-    Guid? SecondCustodianUserPublicId, string? BagSeal);
+    Guid? SecondCustodianUserPublicId, string? BagSeal, decimal? Total = null);
 
 public sealed record ReclasificacionRequest(Guid FromMeansPublicId, Guid ToMeansPublicId, decimal Amount, string Reason, Guid? SupportAttachmentPublicId);
 
-public sealed record ConteoRequest(IReadOnlyList<ConteoDeMedioRequest> Means);
+public sealed record ConteoRequest(IReadOnlyList<ConteoDeMedioRequest> Means, SalidaDelEfectivoRequest? CashOut = null);
 
 public sealed record AprobarDiferenciaRequest(string Reason, int? Treatment);
 
@@ -216,6 +278,32 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<IReadOnlyList<MovimientoDeEfectivoDto>>> MovimientosDeEfectivoAsync(Guid sesion, CancellationToken ct = default) =>
         Get<IReadOnlyList<MovimientoDeEfectivoDto>>($"{Base}/sessions/{sesion}/cash-moves", ct);
 
+    /// <summary>
+    /// 2026-12-03: los puntos de venta abiertos de la oficina, para el panel de la caja principal. Con <paramref name="deFondo"/> (la pantalla lo refresca
+    /// sola) va marcada <see cref="RenovadorDeSesion.DeFondo"/>: no cuenta como actividad de la persona.
+    /// </summary>
+    public async Task<ResultadoDeInventario<PuntosDeVentaAbiertosDto>> PuntosDeVentaAbiertosAsync(Guid sesion, bool deFondo, CancellationToken ct = default)
+    {
+        var url = $"{Base}/sessions/{sesion}/points-of-sale";
+        if (!deFondo) return await Get<PuntosDeVentaAbiertosDto>(url, ct);
+        if (auth.CurrentAccessToken is null) return ResultadoDeInventario<PuntosDeVentaAbiertosDto>.SinToken();
+        try
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Options.Set(RenovadorDeSesion.DeFondo, true);
+            using var resp = await http.SendAsync(req, ct);
+            return await ResultadoDeInventario<PuntosDeVentaAbiertosDto>.DesdeAsync(resp, ct);
+        }
+        catch (HttpRequestException ex)
+        {
+            return ResultadoDeInventario<PuntosDeVentaAbiertosDto>.ErrorDeRed(ex.Message);
+        }
+        catch (System.Text.Json.JsonException ex)
+        {
+            return ResultadoDeInventario<PuntosDeVentaAbiertosDto>.FormatoInesperado(ex.Message);
+        }
+    }
+
     /// <summary>2026-12-01: las entregas entre cajas que esta caja tiene por recibir o que entregó y nadie ha recibido.</summary>
     public Task<ResultadoDeInventario<IReadOnlyList<EntregaPorRecibirDto>>> EntregasPorRecibirAsync(Guid sesion, CancellationToken ct = default) =>
         Get<IReadOnlyList<EntregaPorRecibirDto>>($"{Base}/sessions/{sesion}/pending-deliveries", ct);
@@ -246,6 +334,30 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<ArqueoDto>> AprobarDiferenciaAsync(Guid sesion, Guid linea, AprobarDiferenciaRequest r, ClaveDeOperacion clave,
         CancellationToken ct = default) =>
         Enviar<ArqueoDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/differences/{linea}/approve", r, clave, null, ct);
+
+    /// <summary>2026-12-04, <c>Caja.CorreccionDelCuadre</c>: las cajas del cajero cerradas en días abiertos y si puede corregirlas o pedir reabrirlas.</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<CajaCerradaDto>>> MisCajasCerradasAsync(CancellationToken ct = default) =>
+        Get<IReadOnlyList<CajaCerradaDto>>($"{Base}/sessions/mine/closed", ct);
+
+    public Task<ResultadoDeInventario<ArqueoACorregirDto>> ArqueoACorregirAsync(Guid sesion, CancellationToken ct = default) =>
+        Get<ArqueoACorregirDto>($"{Base}/sessions/{sesion}/count-correction", ct);
+
+    public Task<ResultadoDeInventario<ArqueoDto>> CorregirArqueoAsync(Guid sesion, CorregirArqueoRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<ArqueoDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/count-correction", r, clave, null, ct);
+
+    public Task<ResultadoDeInventario<SolicitudDeReaperturaDto>> PedirReaperturaAsync(Guid sesion, PedirReaperturaRequest r, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<SolicitudDeReaperturaDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/reopen-requests", r, clave, null, ct);
+
+    public Task<ResultadoDeInventario<object>> RetirarReaperturaAsync(Guid solicitud, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<object>(HttpMethod.Post, $"{Base}/sessions/reopen-requests/{solicitud}/withdraw", null, clave, null, ct);
+
+    public Task<ResultadoDeInventario<IReadOnlyList<SolicitudDeReaperturaDto>>> SolicitudesDeReaperturaAsync(CancellationToken ct = default) =>
+        Get<IReadOnlyList<SolicitudDeReaperturaDto>>($"{Base}/sessions/reopen-requests", ct);
+
+    public Task<ResultadoDeInventario<SolicitudDeReaperturaDto>> DecidirReaperturaAsync(Guid solicitud, DecidirReaperturaRequest r, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<SolicitudDeReaperturaDto>(HttpMethod.Post, $"{Base}/sessions/reopen-requests/{solicitud}/decide", r, clave, null, ct);
 
     public Task<ResultadoDeInventario<ArqueoDto>> CerrarOlvidadaAsync(Guid sesion, CerrarOlvidadaRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<ArqueoDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/close-forgotten", r, clave, null, ct);
@@ -310,6 +422,10 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
     public Task<InvitationApiResult<ArchivoDescargado>> DocumentoDeEgresoAsync(Guid egreso, CancellationToken ct = default) =>
         EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/cash-disbursements/{egreso}/document", "egreso.pdf", ct);
 
+    /// <summary>2026-12-03: el comprobante de un movimiento de efectivo de la sesión (entrega, recepción, caja fuerte).</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> DocumentoDeMovimientoAsync(Guid sesion, Guid movimiento, CancellationToken ct = default) =>
+        EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/sessions/{sesion}/cash-moves/{movimiento}/document", "movimiento-de-efectivo.pdf", ct);
+
     public Task<InvitationApiResult<ArchivoDescargado>> InformeDeCierreAsync(Guid sesion, CancellationToken ct = default) =>
         EnvioDeVentas.DescargarAsync(http, auth, $"{Base}/sessions/{sesion}/close-report", "cierre-de-sesion.pdf", ct);
 
@@ -355,6 +471,7 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
         1 => "Cierre",
         2 => "Sorpresivo",
         3 => "Cierre de la caja olvidada",
+        4 => "Corrección del cajero",
         _ => "Arqueo",
     };
 

@@ -1,8 +1,10 @@
 @page "/tesoreria/lotes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Globalization
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
 @using IngenIA365ERP.Shared.Services.Tesoreria
+@using IngenIA365ERP.Shared.Components.Tesoreria
 @inject LotesClient LotesApi
 @inject OrdenesClient OrdenesApi
 @inject CuentasBancariasClient Cuentas
@@ -11,46 +13,89 @@
 <PageTitle>Lotes de pago - IngenIA365ERP</PageTitle>
 
 @* Feature 015, US10 (T0147; FR-110, FR-111, FR-207, FR-213): el lote por cuenta de origen y forma (archivo, portal del banco o cheques) con su vista previa, el GMF
-   estimado y la aprobación por monto de otra persona; las marcas antifraude de cada orden y su revisión expresa (US26). *@
+   estimado y la aprobación por monto de otra persona; las marcas antifraude de cada orden y su revisión expresa (US26).
+   Feature 034 (2026-12-03, pedido del dueño): estados en palabras con su etapa, filtros, totales y Excel; rechazar pide el motivo y aprobar se confirma; los
+   nombres del portal se sugieren de los firmantes de la cuenta; el uso del fondo de liquidez se elige de una lista; «?lote=» abre un lote; cada orden tiene su
+   recorrido. *@
 <PermissionGate Required="Treasury.Batches.Prepare" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Lotes de pago</h3>
         <div class="toolbar">
+            <ExcelDeTesoreria Vista="batches" Query="@ExcelDeTesoreria.Filtros(_desde ?? Hoy.AddMonths(-3), _hasta ?? Hoy.AddMonths(1), CuentaFiltro)" />
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
             <SfButton CssClass="e-primary" OnClick="@NuevoAsync">Nuevo lote</SfButton>
         </div>
     </div>
 
+    <p class="texto-apoyo">Un lote agrupa órdenes listas que salen de una misma cuenta y de una misma forma. Lo aprueba quien tenga el permiso; después se genera el
+        archivo (o se digita en el portal, o se emiten los cheques) y, cuando el banco responde, se registra el resultado. Lo más ágil es pagar desde la
+        <a href="/tesoreria/bandeja?etapa=programado">Bandeja de pagos</a> con «Pagar seleccionadas».</p>
+
+    <PanelDeFiltros HayFiltros="@HayFiltros" Limpiar="@Limpiar">
+        <Principales>
+            <label class="campo">Buscar <input class="e-input" placeholder="Lote, orden o beneficiario" @bind="_buscar" @bind:event="oninput" /></label>
+            <label class="campo">Estado
+                <select class="e-input" @bind="_estado">
+                    <option value="0">En proceso (sin terminar)</option>
+                    <option value="-1">Todos</option>
+                    @for (var e = 1; e <= 9; e++) { <option value="@e">@EtapasDeTesoreria.EstadoDeLote(e)</option> }
+                </select>
+            </label>
+            <label class="campo">Cuenta
+                <select class="e-input" @bind="_cuentaFiltro">
+                    <option value="">Todas</option>
+                    @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName</option> }
+                </select>
+            </label>
+        </Principales>
+        <MasFiltros>
+            <label class="campo">Pago desde <input class="e-input" type="date" @bind="_desde" /></label>
+            <label class="campo">Pago hasta <input class="e-input" type="date" @bind="_hasta" /></label>
+        </MasFiltros>
+    </PanelDeFiltros>
+
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando lotes…">
-        <table class="data-grid">
-            <thead><tr><th>Número</th><th>Cuenta</th><th>Forma</th><th>Formato</th><th>Pago</th><th>Órdenes</th><th>Total</th><th>GMF estimado</th><th>Estado</th><th></th></tr></thead>
-            <tbody>
-                @foreach (var l in _lotes)
-                {
-                    <tr>
-                        <td>@l.Number</td><td>@l.BankAccountCode</td><td>@Forma(l.Form)</td><td>@l.FormatCode</td><td>@l.PayDate.ToString("dd/MM/yyyy")</td>
-                        <td>@l.OrderCount</td><td>@l.Total.ToString("N2")</td><td>@l.GmfEstimate.ToString("N2")</td><td>@Estado(l.Status)</td>
-                        <td><SfButton CssClass="e-flat" OnClick="@(() => AbrirAsync(l))">Abrir</SfButton></td>
-                    </tr>
-                }
-            </tbody>
-        </table>
+        @if (Visibles.Count == 0) { <p class="texto-tenue">No hay lotes con estos filtros.</p> }
+        else
+        {
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Número</th><th>Sale de</th><th>Forma</th><th>Formato</th><th>Pago</th><th>Órdenes</th><th class="columna-monto">Total</th>
+                        <th class="columna-monto">GMF estimado</th><th>Estado</th><th>Preparó</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var l in Visibles)
+                        {
+                            <tr class="@(_lote?.PublicId == l.PublicId ? "fila-activa" : "")">
+                                <td>@l.Number</td><td>@l.BankAccountCode</td><td>@EtapasDeTesoreria.FormaDeLote(l.Form)</td><td>@l.FormatCode</td><td>@l.PayDate.ToString("dd/MM/yyyy")</td>
+                                <td>@l.OrderCount</td><td class="columna-monto">@l.Total.ToString("N2", Co)</td><td class="columna-monto">@l.GmfEstimate.ToString("N2", Co)</td>
+                                <td><strong>@EtapasDeTesoreria.EstadoDeLote(l.Status)</strong><br /><small class="texto-tenue">@EtapasDeTesoreria.EtapaDeLote(l.Status)</small></td>
+                                <td>@l.PreparedByName<br /><small class="texto-tenue">@l.PreparedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Co)</small></td>
+                                <td><SfButton CssClass="e-flat" OnClick="@(() => AbrirAsync(l))">Abrir</SfButton></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pie-de-totales"><span>@Visibles.Count lote(s)</span><span>@Visibles.Sum(l => l.OrderCount) orden(es)</span>
+                <span>Total: @Visibles.Sum(l => l.Total).ToString("N2", Co)</span><span>GMF estimado: @Visibles.Sum(l => l.GmfEstimate).ToString("N2", Co)</span></div>
+        }
     </IndicadorDeCarga>
 
     <IndicadorDeCarga Cargando="@_detalleCarga.Activa" Texto="Cargando el lote…">
         @if (_lote is not null)
         {
             <div class="info-card">
-                <h4>Lote @_lote.Number · @Estado(_lote.Status)</h4>
-                <p>@_lote.OrderCount órdenes · total @_lote.Total.ToString("N2") · GMF estimado @_lote.GmfEstimate.ToString("N2") · preparó @_lote.PreparedByName</p>
+                <h4>Lote @_lote.Number · @EtapasDeTesoreria.EstadoDeLote(_lote.Status)</h4>
+                <p>@_lote.BankAccountCode · @EtapasDeTesoreria.FormaDeLote(_lote.Form) · pago el @_lote.PayDate.ToString("dd/MM/yyyy") · @_lote.OrderCount órdenes ·
+                    total @_lote.Total.ToString("N2", Co) · GMF estimado @_lote.GmfEstimate.ToString("N2", Co) · preparó @_lote.PreparedByName</p>
                 @if (!string.IsNullOrEmpty(_lote.Note)) { <p>Nota: @_lote.Note</p> }
+                @if (_lote.UploadedAtBankBy is not null) { <p>En el portal: digitó @_lote.UploadedAtBankBy, autorizó @_lote.AuthorizedAtBankBy.</p> }
                 @* Segunda ronda del 2026-10-27 (D-l): sin firmantes registrados en la cuenta, se informa (no bloquea). *@
                 @if (_lote.SignaturesNotice is { } aviso) { <p class="aviso aviso-info">@aviso</p> }
-                @* Feature 030: qué sigue con el lote, para no tener que saber en qué pantalla continúa. *@
                 @if (SiguientePaso(_lote) is { } paso)
                 {
-                    <p class="aviso aviso-info"><strong>Siguiente paso:</strong> @paso.Texto
+                    <p class="aviso aviso-info que-sigue"><strong>Qué sigue:</strong> @paso.Texto
                         @if (paso.Enlace is not null) { <a href="@paso.Enlace">@paso.Rotulo</a> }
                     </p>
                 }
@@ -60,7 +105,7 @@
                     {
                         <PermissionGate Required="Treasury.Batches.Approve">
                             <SfButton CssClass="e-primary" OnClick="@AprobarAsync">Aprobar</SfButton>
-                            <SfButton CssClass="e-flat" OnClick="@RechazarAsync">Rechazar</SfButton>
+                            <SfButton CssClass="e-flat" OnClick="@RechazarAsync">Devolver a borrador</SfButton>
                         </PermissionGate>
                     }
                     @if (_lote.Status == 3 && _lote.Form == 1)
@@ -69,97 +114,153 @@
                             <SfButton CssClass="e-primary" OnClick="@GenerarAsync">Generar archivo</SfButton>
                         </PermissionGate>
                     }
-                    @if (_lote.Status == 3 && _lote.Form == 2)
-                    {
-                        <PermissionGate Required="Treasury.PaymentFiles.MarkSent">
-                            <input class="e-input" placeholder="Quién lo digitó en el portal" @bind="_cargo" />
-                            <input class="e-input" placeholder="Quién lo autorizó en el portal" @bind="_autorizo" />
-                            <SfButton CssClass="e-primary" OnClick="@EnviadoPorPortalAsync">Marcar enviado por el portal</SfButton>
-                        </PermissionGate>
-                    }
                 </div>
+                @if (_lote.Status == 3 && _lote.Form == 2)
+                {
+                    <PermissionGate Required="Treasury.PaymentFiles.MarkSent">
+                        <div class="form-grid">
+                            <NombresDelPortal Cuenta="@_lote.BankAccountPublicId" @bind-Digito="_cargo" @bind-Autorizo="_autorizo" />
+                        </div>
+                        <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@EnviadoPorPortalAsync">Marcar enviado por el portal</SfButton></div>
+                    </PermissionGate>
+                }
                 @if (_lote.Items.Any(i => i.Flags != 0 && i.ReviewedByName is null) && _lote.Status is 1 or 2)
                 {
                     <PermissionGate Required="Treasury.Batches.Approve">
-                        <label class="campo">Qué revisó de las cuentas marcadas (certificación, llamada al beneficiario…) *
+                        <label class="campo campo-ancho">Qué revisó de las cuentas marcadas (certificación, llamada al beneficiario…) <span class="obligatorio">*</span>
                             <input class="e-input" @bind="_notaRevision" maxlength="500" />
                         </label>
                     </PermissionGate>
                 }
-                <table class="data-grid">
-                    <thead><tr><th>Orden</th><th>Beneficiario</th><th>Valor</th><th>GMF</th><th>Marcas</th><th>Revisión</th></tr></thead>
-                    <tbody>
-                        @foreach (var i in _lote.Items)
-                        {
-                            <tr class="@(i.RequiresReview ? "fila-alerta" : "")">
-                                <td>@i.OrderNumber</td><td>@i.BeneficiaryName<br /><small>@i.BeneficiaryTaxId</small></td><td>@i.Amount.ToString("N2")</td>
-                                <td>@i.GmfEstimate.ToString("N2")</td><td>@IngenIA365ERP.Shared.Pages.Tesoreria.Ordenes.Marcas(i.Flags)</td>
-                                <td>
-                                    @if (i.ReviewedByName is not null) { <span>Revisó @i.ReviewedByName</span> }
-                                    else if ((i.RequiresReview || i.Flags != 0) && _lote.Status is 1 or 2)
-                                    {
-                                        <PermissionGate Required="Treasury.Batches.Approve">
-                                            <SfButton CssClass="e-flat" OnClick="@(() => RevisarAsync(i))">@(i.RequiresReview ? "Revisar la cuenta cambiada" : "Revisar la marca")</SfButton>
-                                        </PermissionGate>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead><tr><th>Orden</th><th>Beneficiario</th><th>Forma</th><th class="columna-monto">Valor</th><th class="columna-monto">GMF</th><th>Marcas</th><th>Revisión</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach (var i in _lote.Items)
+                            {
+                                <tr class="@(i.RequiresReview ? "fila-alerta" : "")">
+                                    <td>@i.OrderNumber</td><td>@i.BeneficiaryName<br /><small class="texto-tenue">@i.BeneficiaryTaxId</small></td>
+                                    <td>@EtapasDeTesoreria.FormaDeOrden(i.Form)</td><td class="columna-monto">@i.Amount.ToString("N2", Co)</td>
+                                    <td class="columna-monto">@i.GmfEstimate.ToString("N2", Co)</td><td>@EtapasDeTesoreria.Marcas(i.Flags)</td>
+                                    <td>
+                                        @if (i.ReviewedByName is not null) { <span>Revisó @i.ReviewedByName</span> }
+                                        else if ((i.RequiresReview || i.Flags != 0) && _lote.Status is 1 or 2)
+                                        {
+                                            <PermissionGate Required="Treasury.Batches.Approve">
+                                                <SfButton CssClass="e-flat" OnClick="@(() => RevisarAsync(i))">@(i.RequiresReview ? "Revisar la cuenta cambiada" : "Revisar la marca")</SfButton>
+                                            </PermissionGate>
+                                        }
+                                    </td>
+                                    <td><SfButton CssClass="e-flat" OnClick="@(() => _recorrido!.AbrirAsync(i.OrderPublicId))">Recorrido</SfButton></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
                 @if (_lote.Pending.Count > 0)
                 {
                     <h5>Órdenes que no entraron</h5>
-                    <ul>@foreach (var p in _lote.Pending) { <li>@p.OrderNumber: @IngenIA365ERP.Shared.Pages.Tesoreria.Ordenes.Motivo(p.Reason)</li> }</ul>
+                    <ul class="lista-de-errores">@foreach (var p in _lote.Pending) { <li><strong>@p.OrderNumber</strong>: @EtapasDeTesoreria.Motivo(p.Reason)</li> }</ul>
+                }
+                @if (_lote.Files.Count > 0)
+                {
+                    <h5>Archivos del lote</h5>
+                    <ul>
+                        @foreach (var f in _lote.Files.OrderBy(f => f.Version))
+                        {
+                            <li>v@f.Version · @f.FileName · @f.LineCount líneas · @f.Total.ToString("N2", Co) ·
+                                <strong>@EtapasDeTesoreria.EstadoDeArchivo(f.SentAt, f.DownloadedAt, f.VoidedAt, f.RejectedByBankAt)</strong>
+                                · <a href="/tesoreria/archivos-de-pago">Archivos de pago</a></li>
+                        }
+                    </ul>
                 }
                 @if (_vista is not null)
                 {
-                    <h5>Vista previa @(_vista.FormatCode is null ? "" : $"({_vista.FormatCode}, {_vista.FileName})")</h5>
-                    @foreach (var a in _vista.Warnings) { <p class="aviso">@a</p> }
-                    <table class="data-grid">
-                        <thead><tr><th>#</th><th>Documento</th><th>Nombre</th><th>Banco</th><th>Cuenta</th><th>Valor</th></tr></thead>
-                        <tbody>@foreach (var v in _vista.Lines) { <tr><td>@v.LineNumber</td><td>@v.BeneficiaryTaxId</td><td>@v.BeneficiaryName</td><td>@v.BankCode</td><td>@v.AccountNumberMasked</td><td>@v.Amount.ToString("N2")</td></tr> }</tbody>
-                    </table>
+                    <details class="mas-datos">
+                        <summary>Vista previa @(_vista.FormatCode is null ? "" : $"({_vista.FormatCode}, {_vista.FileName})")</summary>
+                        @foreach (var a in _vista.Warnings) { <p class="aviso aviso-alerta">@a</p> }
+                        <table class="data-grid">
+                            <thead><tr><th>#</th><th>Documento</th><th>Nombre</th><th>Banco</th><th>Cuenta</th><th class="columna-monto">Valor</th></tr></thead>
+                            <tbody>@foreach (var v in _vista.Lines) { <tr><td>@v.LineNumber</td><td>@v.BeneficiaryTaxId</td><td>@v.BeneficiaryName</td><td>@v.BankCode</td><td>@v.AccountNumberMasked</td><td class="columna-monto">@v.Amount.ToString("N2", Co)</td></tr> }</tbody>
+                        </table>
+                    </details>
                 }
             </div>
         }
     </IndicadorDeCarga>
 </div>
 
-<SfDialog @bind-Visible="_visible" Header="Nuevo lote de pago" Width="760px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_visible" Header="Nuevo lote de pago" Width="820px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Armando el lote…">
                 <div class="form-grid">
-                    <label class="campo">Cuenta de origen *
-                        <select class="e-input" @bind="_cuenta">
+                    <label class="campo">Cuenta de origen <span class="obligatorio">*</span>
+                        <select class="e-input" @bind="_cuenta" @bind:after="CuentaDelLoteAsync">
                             <option value="">Elija la cuenta…</option>
                             @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName @c.AccountNumber</option> }
                         </select>
                     </label>
                     <label class="campo">Forma
-                        <select class="e-input" @bind="_forma"><option value="1">Archivo</option><option value="2">Portal del banco</option><option value="3">Cheques</option></select>
+                        <select class="e-input" @bind="_forma"><option value="1">Archivo plano</option><option value="2">Portal del banco</option><option value="3">Cheques</option></select>
                     </label>
-                    <label class="campo">Fecha de pago <input class="e-input" type="date" @bind="_fecha" /></label>
-                    <label class="campo">Uso del fondo (si la cuenta es del fondo) <input class="e-input" @bind="_uso" /></label>
+                    <label class="campo">Fecha de pago <input class="e-input" type="date" min="@Hoy.ToString("yyyy-MM-dd")" @bind="_fecha" /></label>
+                    @if (_usos.Count > 0)
+                    {
+                        <label class="campo">Uso aprobado del fondo de liquidez
+                            <select class="e-input" @bind="_uso">
+                                <option value="">Ninguno</option>
+                                @foreach (var u in _usos) { <option value="@u.PublicId">@u.Number · @u.Amount.ToString("C0", Co) · @u.Reason</option> }
+                            </select>
+                        </label>
+                    }
                 </div>
-                <h5>Órdenes listas</h5>
-                @{ var paraLaCuenta = _listas.Where(o => o.ScheduledBankAccountPublicId is null || o.ScheduledBankAccountPublicId.ToString() == _cuenta).ToList(); }
+                @{ var paraLaCuenta = ParaLaCuenta; }
+                <div class="toolbar">
+                    <h5>Órdenes listas para esta cuenta y forma (@paraLaCuenta.Count)</h5>
+                    @if (paraLaCuenta.Count > 0)
+                    {
+                        <label class="campo-check"><input type="checkbox" checked="@(paraLaCuenta.All(o => _elegidas.Contains(o.PublicId)))" @onchange="@(e => ElegirTodas(paraLaCuenta, (bool)e.Value!))" /> Marcar todas</label>
+                    }
+                </div>
                 @foreach (var o in paraLaCuenta)
                 {
                     <label class="campo-check"><input type="checkbox" checked="@_elegidas.Contains(o.PublicId)" @onchange="@(e => Elegir(o.PublicId, (bool)e.Value!))" />
-                        @o.Number · @o.BeneficiaryName · @o.NetAmount.ToString("N2") · @IngenIA365ERP.Shared.Pages.Tesoreria.Ordenes.Forma(o.Form)</label>
+                        @o.Number · @o.BeneficiaryName · @o.NetAmount.ToString("N2", Co) · @EtapasDeTesoreria.FormaDeOrden(o.Form)</label>
                 }
+                @{ var marcadas = paraLaCuenta.Where(o => _elegidas.Contains(o.PublicId)).ToList(); }
+                @if (marcadas.Count > 0) { <div class="pie-de-totales"><span>@marcadas.Count elegida(s)</span><span>Total: @marcadas.Sum(o => o.NetAmount).ToString("N2", Co)</span></div> }
                 @* 2026-12-02: con la lista vacía la pantalla no decía nada y «Armar el lote» sólo respondía «Elija la cuenta de origen y al menos una orden». *@
                 @if (paraLaCuenta.Count == 0)
                 {
-                    <p class="aviso aviso-info">
-                        No hay órdenes en estado «Lista» para pagar desde esta cuenta.
-                        @if (_listas.Count > 0) { <span>Hay @_listas.Count lista(s) programada(s) para salir de otra cuenta. </span> }
-                        @if (_pendientes > 0) { <span>Hay @_pendientes orden(es) pendiente(s) o recibida(s): revise sus motivos en Órdenes de pago y pulse «Volver a validar». </span> }
-                        Las órdenes nacen de Cuentas por pagar («Convertir en orden»), de Órdenes manuales (con sus dos aprobaciones) o llegan solas de Cartera, Captaciones,
-                        Recaudo y Compras.
-                    </p>
+                    <p class="aviso aviso-info">No hay órdenes en estado «Lista» para pagar desde esta cuenta con esta forma (los cheques van en un lote de cheques).</p>
+                }
+                @* 2026-12-04 (pedido del dueño): con una orden en la lista no se sabía que había otra lista programada para otra cuenta; la bandeja mostraba
+                   cuatro y el lote una. Ahora dice siempre cuáles listas no entran y por qué, y si salen de otra cuenta deja elegirla de una vez. *@
+                @{ var otras = _listas.Where(o => paraLaCuenta.All(p => p.PublicId != o.PublicId)).ToList(); }
+                @if (otras.Count > 0)
+                {
+                    <div class="aviso aviso-info">
+                        <strong>@(otras.Count == 1 ? "Otra orden lista no sale por aquí:" : $"Otras {otras.Count} órdenes listas no salen por aquí:")</strong>
+                        <ul>
+                            @foreach (var o in otras)
+                            {
+                                var (motivo, cuentaDeLaOrden) = PorQueNoEntra(o);
+                                <li>
+                                    @o.Number · @o.BeneficiaryName · @o.NetAmount.ToString("N2", Co): @motivo
+                                    @if (cuentaDeLaOrden is { } c && _cuentas.Any(x => x.PublicId == c))
+                                    {
+                                        <button type="button" class="e-btn e-small e-flat" @onclick="@(() => UsarCuentaAsync(c))">Usar @o.ScheduledBankAccountCode</button>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    </div>
+                }
+                @if (_pendientes > 0)
+                {
+                    <p class="texto-tenue">Hay @_pendientes orden(es) pendiente(s) o recibida(s) que todavía no pueden pagarse: revise sus motivos en la
+                        <a href="/tesoreria/bandeja?etapa=programado">bandeja</a>.</p>
                 }
             </IndicadorDeCarga>
         </Content>
@@ -170,24 +271,67 @@
         <DialogButton Content="Armar y enviar a aprobación" IsPrimary="true" OnClick="@(() => CrearAsync(true))" Disabled="@_guardado.Activa" />
     </DialogButtons>
 </SfDialog>
+
+<DialogoDeMotivo @ref="_motivo" />
+<RecorridoDelPago @ref="_recorrido" Cambio="@(_ => CargarAsync())" />
 </PermissionGate>
 
 @code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
     private readonly EstadoDeCarga _carga = new(), _guardado = new(), _detalleCarga = new();
     private ClaveDeOperacion _clave = new();
+    private DialogoDeMotivo? _motivo;
+    private RecorridoDelPago? _recorrido;
     private IReadOnlyList<LoteDePagoDto> _lotes = [];
     private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
     private IReadOnlyList<OrdenDePagoDto> _listas = [];
+    private IReadOnlyList<UsoDelFondoDto> _usos = [];
     private readonly HashSet<Guid> _elegidas = [];
     private LoteDePagoDto? _lote;
     private VistaPreviaDeLoteDto? _vista;
-    private string _cuenta = "", _uso = "";
+    private string _cuenta = "", _uso = "", _buscar = "", _cuentaFiltro = "";
     private string? _cargo, _autorizo, _notaRevision;
-    private int _forma = 1, _pendientes;
-    private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today);
+    private int _forma = 1, _pendientes, _estado;
+    private DateOnly _fecha = Hoy;
+    private DateOnly? _desde, _hasta;
     private bool _visible;
 
-    protected override async Task OnInitializedAsync() => await CargarAsync();
+    /// <summary>Abre un lote por su número: <c>?lote=LP000001</c> (desde la bandeja o el recorrido).</summary>
+    [SupplyParameterFromQuery(Name = "lote")] public string? LoteInicial { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var c = await Cuentas.CuentasAsync();
+        _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0).ToList() ?? [] : [];
+        await CargarAsync();
+        if (!string.IsNullOrWhiteSpace(LoteInicial) && _lotes.FirstOrDefault(l => l.Number == LoteInicial) is { } lote)
+        {
+            _estado = -1;
+            await AbrirAsync(lote);
+        }
+    }
+
+    private Guid? CuentaFiltro => Guid.TryParse(_cuentaFiltro, out var c) ? c : null;
+
+    private bool HayFiltros => !string.IsNullOrWhiteSpace(_buscar) || _estado != 0 || CuentaFiltro is not null || _desde is not null || _hasta is not null;
+
+    private void Limpiar()
+    {
+        _buscar = _cuentaFiltro = "";
+        _estado = 0;
+        _desde = _hasta = null;
+    }
+
+    private IReadOnlyList<LoteDePagoDto> Visibles => _lotes
+        .Where(l => _estado switch { 0 => l.Status is >= 1 and <= 6, -1 => true, var e => l.Status == e })
+        .Where(l => CuentaFiltro is null || l.BankAccountPublicId == CuentaFiltro)
+        .Where(l => (_desde is null || l.PayDate >= _desde) && (_hasta is null || l.PayDate <= _hasta))
+        .Where(l => string.IsNullOrWhiteSpace(_buscar) || Coincide(l.Number) || Coincide(l.BankAccountCode)
+                    || l.Items.Any(i => Coincide(i.OrderNumber) || Coincide(i.BeneficiaryName) || Coincide(i.BeneficiaryTaxId)))
+        .OrderByDescending(l => l.PreparedAt).ToList();
+
+    private bool Coincide(string? texto) => texto?.Contains(_buscar.Trim(), StringComparison.OrdinalIgnoreCase) == true;
 
     private async Task CargarAsync()
     {
@@ -197,13 +341,34 @@
         _lotes = r.Value ?? [];
     }
 
-    public static string Estado(int e) => e switch
-    {
-        1 => "Borrador", 2 => "Por aprobar", 3 => "Aprobado", 4 => "Archivo generado", 5 => "Enviado", 6 => "Confirmado en parte", 7 => "Confirmado",
-        8 => "Rechazado por el banco", 9 => "Anulado", _ => "—",
-    };
+    // Se conservan para las pantallas que ya los usan; los nombres viven en EtapasDeTesoreria.
+    public static string Estado(int e) => EtapasDeTesoreria.EstadoDeLote(e);
 
-    public static string Forma(int f) => f switch { 1 => "Archivo", 2 => "Portal del banco", 3 => "Cheques", _ => "—" };
+    public static string Forma(int f) => EtapasDeTesoreria.FormaDeLote(f);
+
+    /// <summary>Feature 030: el paso que sigue según el estado y la forma del lote, con la pantalla donde se hace.</summary>
+    public static (string Texto, string? Enlace, string? Rotulo)? SiguientePaso(LoteDePagoDto l) => EtapasDeTesoreria.SiguientePasoDelLote(l.Status, l.Form, l.Number);
+
+    private IReadOnlyList<OrdenDePagoDto> ParaLaCuenta => _listas
+        .Where(o => o.ScheduledBankAccountPublicId is null || o.ScheduledBankAccountPublicId.ToString() == _cuenta)
+        .Where(o => _forma == 3 ? o.Form == 2 : o.Form != 2).ToList();
+
+    /// <summary>Por qué una orden lista no entra al lote con la cuenta y la forma elegidas; si es por la cuenta, cuál le corresponde.</summary>
+    private (string Motivo, Guid? Cuenta) PorQueNoEntra(OrdenDePagoDto o)
+    {
+        if (o.ScheduledBankAccountPublicId is { } c && c.ToString() != _cuenta)
+            return ($"se programó para salir de {o.ScheduledBankAccountCode ?? "otra cuenta"}.", c);
+        if (_forma == 3 && o.Form != 2) return ("es por transferencia: elija la forma Archivo plano o Portal del banco.", null);
+        if (_forma != 3 && o.Form == 2) return ("es con cheque: elija la forma Cheques.", null);
+        return ("no sale por esta cuenta y forma.", null);
+    }
+
+    /// <summary>Cambia la cuenta de origen del lote a la que tiene programada una orden.</summary>
+    private async Task UsarCuentaAsync(Guid cuenta)
+    {
+        _cuenta = cuenta.ToString();
+        await CuentaDelLoteAsync();
+    }
 
     private void Elegir(Guid orden, bool marcada)
     {
@@ -211,40 +376,46 @@
         else _elegidas.Remove(orden);
     }
 
+    private void ElegirTodas(IEnumerable<OrdenDePagoDto> ordenes, bool marcar)
+    {
+        foreach (var o in ordenes) Elegir(o.PublicId, marcar);
+    }
+
     private async Task NuevoAsync()
     {
         using var g = _guardado.Iniciar();
         _elegidas.Clear();
         _clave = new();
-        var c = await Cuentas.CuentasAsync();
-        _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0).ToList() ?? [] : [];
+        _uso = "";
+        _usos = [];
+        _fecha = Hoy;
+        _visible = true;
         var o = await OrdenesApi.OrdenesAsync(3);
         _listas = o.IsSuccess ? o.Value?.Where(x => !x.PaidByLendingFile).ToList() ?? [] : [];
         var pendientes = await OrdenesApi.OrdenesAsync(2);
         var recibidas = await OrdenesApi.OrdenesAsync(1);
         _pendientes = (pendientes.IsSuccess ? pendientes.Value?.Count ?? 0 : 0) + (recibidas.IsSuccess ? recibidas.Value?.Count ?? 0 : 0);
-        _visible = true;
+        if (string.IsNullOrEmpty(_cuenta) && _cuentas.Count(c => c.Status == 1) == 1) _cuenta = _cuentas.First(c => c.Status == 1).PublicId.ToString();
+        await CuentaDelLoteAsync();
     }
 
-    /// <summary>Feature 030: el paso que sigue según el estado y la forma del lote, con la pantalla donde se hace.</summary>
-    public static (string Texto, string? Enlace, string? Rotulo)? SiguientePaso(LoteDePagoDto l) => (l.Status, l.Form) switch
+    private async Task CuentaDelLoteAsync()
     {
-        (1, _) => ("enviarlo a aprobación con el botón de arriba.", null, null),
-        (2, _) => ("lo aprueba quien tenga el permiso de aprobar lotes (con «una persona hace todo», también quien lo preparó).", null, null),
-        (3, 1) => ("generar el archivo del banco con el botón de arriba.", null, null),
-        (3, 2) => ("digitar el pago en el portal del banco y marcarlo enviado aquí, con quién lo digitó y quién lo autorizó.", null, null),
-        (3 or 5 or 6, 3) => ("emitir los cheques del lote.", "/tesoreria/cheques-girados", "Ir a Cheques girados"),
-        (4, _) => ("descargar el archivo, cargarlo en el banco y marcarlo enviado.", "/tesoreria/archivos-de-pago", "Ir a Archivos de pago"),
-        (5 or 6, _) => ("registrar el resultado de cada orden (pagada o rechazada) con su soporte.", $"/tesoreria/resultados?lote={Uri.EscapeDataString(l.Number)}",
-            "Registrar los resultados del lote"),
-        _ => null,
-    };
+        _uso = "";
+        _usos = [];
+        if (!Guid.TryParse(_cuenta, out var cuenta) || !_cuentas.Any(c => c.PublicId == cuenta && (c.Purposes & 16) != 0)) return;
+        var u = await Cuentas.UsosDelFondoAsync(cuenta, 2);
+        _usos = u.IsSuccess ? u.Value ?? [] : [];
+    }
 
     private async Task CrearAsync(bool enviar)
     {
-        if (!Guid.TryParse(_cuenta, out var cuenta) || _elegidas.Count == 0) { await Notification.WarningAsync("Elija la cuenta de origen y al menos una orden."); return; }
+        if (!Guid.TryParse(_cuenta, out var cuenta)) { await Notification.WarningAsync("Elija la cuenta de origen."); return; }
+        if (!ParaLaCuenta.Any(o => _elegidas.Contains(o.PublicId))) { await Notification.WarningAsync("Marque al menos una orden lista."); return; }
+        if (_fecha < Hoy) { await Notification.WarningAsync("La fecha de pago no puede ser anterior a hoy."); return; }
         using var g = _guardado.Iniciar();
-        var r = await LotesApi.CrearAsync(new CrearLoteRequest(cuenta, _forma, _fecha, _elegidas.ToList(), null, Guid.TryParse(_uso, out var u) ? u : null, null), _clave);
+        var elegidas = ParaLaCuenta.Where(o => _elegidas.Contains(o.PublicId)).Select(o => o.PublicId).ToList();
+        var r = await LotesApi.CrearAsync(new CrearLoteRequest(cuenta, _forma, _fecha, elegidas, null, Guid.TryParse(_uso, out var u) ? u : null, null), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo armar el lote."); return; }
         _visible = false;
         _lote = r.Value;
@@ -262,6 +433,7 @@
     private async Task AbrirAsync(LoteDePagoDto l)
     {
         using var g = _detalleCarga.Iniciar();
+        _cargo = _autorizo = null;
         var r = await LotesApi.LoteAsync(l.PublicId);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir el lote."); return; }
         _lote = r.Value;
@@ -291,14 +463,24 @@
 
     private async Task AprobarAsync()
     {
+        var lote = _lote!;
+        var nota = await _motivo!.PedirAsync($"Aprobar el lote {lote.Number}",
+            $"Aprueba pagar {lote.OrderCount} orden(es) por {lote.Total.ToString("C0", Co)} desde {lote.BankAccountCode} ({EtapasDeTesoreria.FormaDeLote(lote.Form)}). " +
+            "La aprobación queda a su nombre en la auditoría.", "Aprobar", conMotivo: false, peligro: false);
+        if (nota is null) return;
         using var g = _detalleCarga.Iniciar();
-        await Despues(await LotesApi.AprobarAsync(_lote!.PublicId, null, new ClaveDeOperacion()), "Aprobación registrada.");
+        await Despues(await LotesApi.AprobarAsync(lote.PublicId, null, new ClaveDeOperacion()), "Aprobación registrada.");
     }
 
     private async Task RechazarAsync()
     {
+        var lote = _lote!;
+        var motivo = await _motivo!.PedirAsync($"Devolver el lote {lote.Number} a borrador",
+            "El lote vuelve a borrador para corregirlo (quitar o agregar órdenes) y enviarlo de nuevo. Quien lo preparó verá el motivo.", "Devolver a borrador",
+            ayuda: "Qué hay que corregir");
+        if (motivo is null) return;
         using var g = _detalleCarga.Iniciar();
-        await Despues(await LotesApi.RechazarAsync(_lote!.PublicId, "Devuelto desde la pantalla de lotes", new ClaveDeOperacion()), "Lote devuelto a borrador.");
+        await Despues(await LotesApi.RechazarAsync(lote.PublicId, motivo, new ClaveDeOperacion()), "Lote devuelto a borrador.");
     }
 
     private async Task RevisarAsync(ItemDeLoteDto i)
@@ -313,7 +495,7 @@
         using var g = _detalleCarga.Iniciar();
         var r = await LotesApi.GenerarArchivoAsync(_lote!.PublicId, new ClaveDeOperacion());
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el archivo."); return; }
-        await Notification.SuccessAsync($"Archivo {r.Value!.FileName} generado: lo descarga otra persona en Archivos de pago.");
+        await Notification.SuccessAsync($"Archivo {r.Value!.FileName} generado: se descarga en Archivos de pago.");
         await AbrirAsync(_lote);
         await CargarAsync();
     }
@@ -321,8 +503,13 @@
     private async Task EnviadoPorPortalAsync()
     {
         if (string.IsNullOrWhiteSpace(_cargo) || string.IsNullOrWhiteSpace(_autorizo)) { await Notification.WarningAsync("Indique quién lo digitó y quién lo autorizó."); return; }
+        var lote = _lote!;
+        var ok = await _motivo!.PedirAsync($"Marcar enviado el lote {lote.Number}",
+            $"Confirma que el pago de {lote.Total.ToString("C0", Co)} quedó digitado y autorizado en el portal del banco (digitó {_cargo.Trim()}, autorizó {_autorizo.Trim()}). " +
+            "Marcarlo enviado no lo deja pagado: falta registrar la respuesta del banco.", "Marcar enviado", conMotivo: false);
+        if (ok is null) return;
         using var g = _detalleCarga.Iniciar();
-        await Despues(await LotesApi.EnviadoPorPortalAsync(_lote!.PublicId, new EnvioAlBancoRequest(_cargo.Trim(), _autorizo.Trim()), new ClaveDeOperacion()),
+        await Despues(await LotesApi.EnviadoPorPortalAsync(lote.PublicId, new EnvioAlBancoRequest(_cargo.Trim(), _autorizo.Trim()), new ClaveDeOperacion()),
             "Lote marcado enviado por el portal.");
     }
 }

@@ -1,0 +1,155 @@
+@using System.Globalization
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject CuentasPorPagarClient CuentasPorPagarApi
+@inject CuentasBancariasClient CuentasApi
+@inject INotificationService Notification
+
+@* Feature 034 (FR-02, pedido del dueño): «Programar pago» de una o varias cuentas por pagar contables en un popup, sin salir de la bandeja. Cada línea lleva su
+   valor (por defecto lo que falta por programar); la fecha, la cuenta de salida y el concepto son comunes. Es todo o nada: si una línea no cabe no se programa
+   ninguna, y el problema sale en su fila, en palabras. Hasta la 034 el botón llevaba a otra pantalla, se programaba una a la vez y el error no decía qué hacer. *@
+<SfDialog @bind-Visible="_visible" Header="@Titulo" Width="900px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Programando…">
+                <p class="texto-apoyo">Cada cuenta por pagar queda como una <strong>orden de pago</strong> (etapa «Programado») con su fecha. Cuando la orden esté lista,
+                    se paga desde la bandeja con «Pagar seleccionadas».</p>
+                <div class="form-grid">
+                    <label class="campo">Fecha de pago <span class="obligatorio">*</span>
+                        <input class="e-input" type="date" min="@Hoy.ToString("yyyy-MM-dd")" @bind="_fecha" />
+                    </label>
+                    <label class="campo">Cuenta de salida
+                        <select class="e-input" @bind="_cuenta">
+                            <option value="">La elijo al pagar</option>
+                            @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName @c.AccountNumber</option> }
+                        </select>
+                    </label>
+                    <label class="campo campo-ancho">Concepto (opcional; por defecto el documento)
+                        <input class="e-input" maxlength="120" @bind="_concepto" placeholder="Pago de honorarios de noviembre" />
+                    </label>
+                </div>
+                @if (_fecha < Hoy) { <p class="texto-alerta">La fecha de pago no puede ser anterior a hoy.</p> }
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead><tr><th>Documento</th><th>Tercero</th><th class="columna-monto">Pendiente</th><th class="columna-monto">Ya en órdenes</th><th class="columna-monto">A programar</th></tr></thead>
+                        <tbody>
+                            @for (var i = 0; i < _lineas.Count; i++)
+                            {
+                                var indice = i;
+                                var l = _lineas[i];
+                                <tr class="@(l.Problema is null ? "" : "fila-alerta")">
+                                    <td>@l.Cuenta.Document</td>
+                                    <td>@l.Cuenta.PersonName</td>
+                                    <td class="columna-monto">@l.Cuenta.Pending.ToString("N2", Co)</td>
+                                    <td class="columna-monto">@l.Cuenta.InOrders.ToString("N2", Co)</td>
+                                    <td class="columna-monto">
+                                        <input class="e-input campo-valor" type="number" step="0.01" min="0.01" max="@l.Disponible.ToString(CultureInfo.InvariantCulture)"
+                                               value="@l.Valor.ToString(CultureInfo.InvariantCulture)" @onchange="@(e => CambiarValor(indice, e.Value))"
+                                               aria-label="@($"Valor a programar de {l.Cuenta.Document}")" />
+                                        @if (l.Valor <= 0m || l.Valor > l.Disponible) { <div class="problema-de-linea">Entre 0,01 y @l.Disponible.ToString("N2", Co).</div> }
+                                        @if (l.Problema is { } p) { <div class="problema-de-linea">@p</div> }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pie-de-totales"><span>@_lineas.Count cuenta(s)</span><span>Total a programar: @_lineas.Sum(l => l.Valor).ToString("N2", Co)</span></div>
+                @if (_error is { } e) { <p class="aviso aviso-error">@e</p> }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _visible = false)" />
+        <DialogButton Content="@Boton" IsPrimary="true" Disabled="@(_carga.Activa || !Valido)" OnClick="@ProgramarAsync" />
+    </DialogButtons>
+</SfDialog>
+
+@code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
+    private readonly EstadoDeCarga _carga = new();
+    private ClaveDeOperacion _clave = new();
+    private List<Linea> _lineas = [];
+    private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
+    private DateOnly _fecha = Hoy;
+    private string _cuenta = "", _concepto = "";
+    private string? _error;
+    private bool _visible;
+
+    /// <summary>Se avisa a la bandeja con las cuentas ya programadas, para que recargue.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<CuentaPorPagarDto>> Programadas { get; set; }
+
+    private string Titulo => _lineas.Count == 1 ? $"Programar el pago de {_lineas[0].Cuenta.Document}" : $"Programar el pago de {_lineas.Count} cuentas por pagar";
+    private string Boton => _lineas.Count == 1 ? "Programar el pago" : $"Programar {_lineas.Count} pagos";
+    private bool Valido => _lineas.Count > 0 && _fecha >= Hoy && _lineas.All(l => l.Valor > 0m && l.Valor <= l.Disponible);
+
+    private sealed class Linea(CuentaPorPagarDto cuenta)
+    {
+        public CuentaPorPagarDto Cuenta { get; } = cuenta;
+        public decimal Disponible { get; } = Math.Max(0m, cuenta.Pending - cuenta.InOrders);
+        public decimal Valor { get; set; } = Math.Max(0m, cuenta.Pending - cuenta.InOrders);
+        public string? Problema { get; set; }
+    }
+
+    /// <summary>Abre el popup con las cuentas por pagar contables elegidas (las de proveedor ya tienen su orden y no se programan aquí).</summary>
+    public async Task AbrirAsync(IEnumerable<CuentaPorPagarDto> cuentas)
+    {
+        _lineas = cuentas.Where(c => c.Source == "AccountingPayable" && c.Pending > c.InOrders).Select(c => new Linea(c)).ToList();
+        if (_lineas.Count == 0) { await Notification.WarningAsync("Elija al menos una cuenta por pagar con saldo por programar."); return; }
+        _clave = new();
+        _error = null;
+        _fecha = Hoy;
+        _concepto = "";
+        _visible = true;
+        StateHasChanged();
+        if (_cuentas.Count == 0)
+        {
+            using (_carga.Iniciar())
+            {
+                var c = await CuentasApi.CuentasAsync();
+                _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0 && x.Status == 1).ToList() ?? [] : [];
+                // Con una sola cuenta de pagos no hay nada que elegir.
+                if (_cuentas.Count == 1) _cuenta = _cuentas[0].PublicId.ToString();
+            }
+            // La ventana la abre la página por @ref y la página no la vuelve a dibujar (sus parámetros no cambian): sin esto el indicador y el botón
+            // deshabilitado quedaban para siempre (producción, 2026-12-04).
+            StateHasChanged();
+        }
+    }
+
+    private void CambiarValor(int indice, object? valor)
+    {
+        if (decimal.TryParse(valor?.ToString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var v)) _lineas[indice].Valor = Math.Round(v, 2);
+        _lineas[indice].Problema = null;
+        _clave = new();
+    }
+
+    private async Task ProgramarAsync()
+    {
+        if (!Valido) return;
+        using var carga = _carga.Iniciar();
+        _error = null;
+        foreach (var l in _lineas) l.Problema = null;
+        Guid? cuenta = Guid.TryParse(_cuenta, out var c) ? c : null;
+        var concepto = string.IsNullOrWhiteSpace(_concepto) ? null : _concepto.Trim();
+        var pedido = _lineas.Select(l => new ProgramacionDeCuentaPorPagarRequest(l.Cuenta.PersonPublicId, l.Cuenta.Document, l.Valor, _fecha, concepto, cuenta)).ToList();
+        var r = await CuentasPorPagarApi.ProgramarAsync(pedido, _clave);
+        if (!r.IsSuccess)
+        {
+            var problemas = r.Dato<List<ProblemaDeProgramacionDto>>("lines") ?? [];
+            foreach (var p in problemas.Where(p => p.Index >= 0 && p.Index < _lineas.Count)) _lineas[p.Index].Problema = p.Message;
+            _error = problemas.Count > 0
+                ? $"No se programó ninguna: {problemas.Count} línea(s) tienen un problema (marcadas en rojo). Corríjalas o quítelas y vuelva a intentar."
+                : r.ErrorMessage ?? "No se pudo programar el pago.";
+            _clave = new();
+            return;
+        }
+        _visible = false;
+        var hechas = r.Value ?? [];
+        await Notification.SuccessAsync(hechas.Count == 1
+            ? $"Pago programado: orden {hechas[0].OrderNumber} para el {_fecha:dd/MM/yyyy}."
+            : $"{hechas.Count} pagos programados para el {_fecha:dd/MM/yyyy}.");
+        await Programadas.InvokeAsync(hechas);
+    }
+}

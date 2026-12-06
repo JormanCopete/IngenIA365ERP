@@ -19,11 +19,17 @@
     <div class="page-header">
         <h3>Cajas del día</h3>
         <div class="toolbar">
-            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@ActualizarAsync">Actualizar</SfButton>
             <a class="e-btn e-flat" href="/recaudo/sesiones">Mi caja</a>
             <a class="e-btn e-flat" href="/recaudo/cierre-del-dia">Cierre del día</a>
         </div>
     </div>
+
+    <PendientesDeRecaudo />
+
+    @* 2026-12-04, Caja.CorreccionDelCuadre: las solicitudes para reabrir una caja que este supervisor puede decidir (también cuando la caja principal ya
+       cerró). *@
+    <SolicitudesDeReapertura @ref="_solicitudesDeReapertura" Cambio="@CargarAsync" />
 
     <TablaDeCajas Filas="@_filas" Cargando="@_carga.Activa" Dia="@_dia" DiaChanged="@CambiarDiaAsync" EtiquetaDelPunto="Punto de recaudo">
         <Acciones Context="f">
@@ -55,12 +61,6 @@
             }
         </Acciones>
     </TablaDeCajas>
-
-    @if (_aprobacion is not null)
-    {
-        <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
-                                     Cancelada="@(() => _aprobacion = null)" />
-    }
 </div>
 
 @* 2026-11-25 (pedido del dueño, igual que «Ver» en el cierre del día del punto de venta): el detalle de una caja en una ventana —quién, cuándo, la
@@ -73,7 +73,7 @@
             <IndicadorDeCarga Cargando="@_cargaDelDetalle.Activa" Texto="Cargando la caja…">
                 @if (_sesionVista is { } v)
                 {
-                    var ultimo = _arqueosVistos.Where(a => a.Kind != 2).OrderByDescending(a => a.CountedAt).FirstOrDefault();
+                    var ultimo = _arqueosVistos.Where(a => a.Kind != 2 && a.ReplacedAt is null).OrderByDescending(a => a.CountedAt).FirstOrDefault();
                     <dl class="caja-resumen">
                         <div><dt>Punto</dt><dd>@v.CollectionPointCode</dd></div>
                         <div><dt>Caja</dt><dd>@v.CashBoxCode</dd></div>
@@ -132,7 +132,7 @@
                         <div class="tabla-desplazable">
                             <table class="data-grid">
                                 <caption>@SesionesClient.ClaseDeArqueo(a.Kind) · @a.CountedAt.ToLocalTime().ToString("dd/MM HH:mm") · esperado @a.TotalExpected.ToString("N0") ·
-                                    contado @a.TotalCounted.ToString("N0") · diferencia <span class="@ClaseDeDiferencia(a.TotalDifference)">@a.TotalDifference.ToString("N0")</span></caption>
+                                    contado @a.TotalCounted.ToString("N0") · diferencia <span class="@ClaseDeDiferencia(a.TotalDifference)">@a.TotalDifference.ToString("N0")</span>@(a.ReplacedAt is { } r ? $" · reemplazado el {r.ToLocalTime():dd/MM HH:mm}: ya no rige" : "")</caption>
                                 <thead><tr><th>Medio</th><th class="numero">Esperado</th><th class="numero">Contado</th><th class="numero">Diferencia</th><th>Tratamiento</th><th>Motivo</th><th>Aprobación</th></tr></thead>
                                 <tbody>
                                     @foreach (var l in a.Lines.Where(l => l.Expected != 0 || l.Counted != 0 || l.Difference != 0))
@@ -190,7 +190,8 @@
     </DialogTemplates>
 </SfDialog>
 
-<SfDialog @bind-Visible="_ajusteVisible" Header="Ajuste de una caja cerrada" Width="520px" IsModal="true" ShowCloseIcon="true">
+@* 2026-12-04: la aprobación de otra persona va dentro de la ventana del ajuste; antes salía en la página, detrás de la ventana, y no se veía. *@
+<SfDialog Visible="@_ajusteVisible" VisibleChanged="@CambiarAjusteVisible" Header="Ajuste de una caja cerrada" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
@@ -210,11 +211,16 @@
                                   Rotulo="@(_politica.Estricto ? "Subir el soporte *" : "Subir el soporte (opcional)")" OnDisponible="@(id => _soporte = id)" />
                 }
             </IndicadorDeCarga>
+            @if (_aprobacion is not null)
+            {
+                <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
+                                             Cancelada="@(() => _aprobacion = null)" />
+            }
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _ajusteVisible = false)" />
-        <DialogButton Content="Registrar el ajuste" IsPrimary="true" OnClick="@(() => AjustarAsync(null))" Disabled="@_guardado.Activa" />
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => CambiarAjusteVisible(false))" />
+        <DialogButton Content="Registrar el ajuste" IsPrimary="true" OnClick="@(() => AjustarAsync(null))" Disabled="@(_guardado.Activa || _aprobacion is not null)" />
     </DialogButtons>
 </SfDialog>
 </PermissionGate>
@@ -253,6 +259,15 @@
     }
 
     /// <summary>Las del día elegido más las pendientes de cualquier día: abiertas, olvidadas y con diferencia por aprobar.</summary>
+    private SolicitudesDeReapertura? _solicitudesDeReapertura;
+
+    /// <summary>2026-12-04: «Actualizar» trae también las solicitudes de reapertura.</summary>
+    private async Task ActualizarAsync()
+    {
+        await CargarAsync();
+        if (_solicitudesDeReapertura is not null) await _solicitudesDeReapertura.CargarAsync();
+    }
+
     private async Task CargarAsync()
     {
         using var carga = _carga.Iniciar();
@@ -326,7 +341,15 @@
         _soporte = null;
         _motivo = null;
         _clave = new ClaveDeOperacion();
+        _aprobacion = null;
         _ajusteVisible = true;
+    }
+
+    /// <summary>Cerrar la ventana del ajuste deja la aprobación que estaba pidiendo: la próxima vez empieza de cero.</summary>
+    private void CambiarAjusteVisible(bool visible)
+    {
+        _ajusteVisible = visible;
+        if (!visible) _aprobacion = null;
     }
 
     private async Task AjustarAsync(Guid? aprobacion)

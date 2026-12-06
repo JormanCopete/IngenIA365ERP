@@ -40,7 +40,8 @@ public sealed class ConsumeLendingPaymentReversalCommandHandler(
     ICerrojoDeRecaudo cerrojo,
     IAlertas alertas,
     IDateTimeService reloj,
-    EmisionDeRecaudo? emision = null) : IRequestHandler<ConsumeLendingPaymentReversalCommand, Result<ResultadoDeConsumo>>
+    EmisionDeRecaudo? emision = null,
+    ParametrosDeCaja? parametros = null) : IRequestHandler<ConsumeLendingPaymentReversalCommand, Result<ResultadoDeConsumo>>
 {
     /// <summary>Lo que el consumo necesita del aviso, de un pago o de una consignación.</summary>
     private sealed record Aviso(CollectorRefV1 Collector, Guid ReversalPublicId, string ReversalNumber, decimal Amount, string Reason);
@@ -106,6 +107,17 @@ public sealed class ConsumeLendingPaymentReversalCommandHandler(
                 && await AnticiposDeConcepto.EsMedioDeAnticipoAsync(db, medio.PaymentMeansId, ct))
             {
                 await AnticiposDeConcepto.ResolverReversoAsync(db, reverso, recibo, medio, null, ahora, ct);
+                await db.SaveChangesAsync(ct);
+                using (OrigenDelConsumo.Usar(mensaje.Envelope.OriginUser))
+                    await emision.AplicacionReversadaPorModuloAsync(reverso, recibo, aplicacion, medio, reloj.HoyLocal, ct);
+                await db.SaveChangesAsync(ct);
+                return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Processed(reverso.PublicId, null, null, MotivoSinComprobante.Informational));
+            }
+            // Feature 031 (FR-006): lo pagado con el medio «Saldo a favor» tampoco fue dinero; vuelve a los saldos que el recibo usó.
+            if (emision is not null && medio is not null && mensaje.Envelope.OriginUser?.CentralUserId is not null
+                && await SaldoAFavorEnLaCaja.EsElMedioDelReciboAsync(db, parametros, recibo, medio.PaymentMeansId, ct))
+            {
+                await SaldoAFavorEnLaCaja.ResolverReversoAsync(db, reverso, recibo, null, ahora, ct);
                 await db.SaveChangesAsync(ct);
                 using (OrigenDelConsumo.Usar(mensaje.Envelope.OriginUser))
                     await emision.AplicacionReversadaPorModuloAsync(reverso, recibo, aplicacion, medio, reloj.HoyLocal, ct);

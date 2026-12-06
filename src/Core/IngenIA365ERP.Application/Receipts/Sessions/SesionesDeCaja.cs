@@ -118,6 +118,8 @@ public static class SesionesDeCaja
         {
             var medio = m.FromMeansId ?? medioDelEfectivo;
             if (m.Kind == CashMovementKindR.Opening || medio is null) continue;
+            // 2026-12-03: el efectivo que sale al cerrar (a la caja principal o a la caja fuerte) no cambia lo esperado con que la caja cerró.
+            if (EsSalidaDelCierre(m, sesion)) continue;
             lista.Add(new MovimientoDeLaSesion(m.Kind, medio.Value, m.ToMeansId, m.Amount, EsOrigen: true));
         }
         foreach (var m in entrantes)
@@ -153,9 +155,16 @@ public static class SesionesDeCaja
         var filas = await (from r in db.CashMovements.AsNoTracking()
                            join e in db.CashMovements.AsNoTracking() on r.DeliveryMovementId equals e.Id
                            where r.Kind == CashMovementKindR.DeliveryReceived && e.CashSessionId == sesion.Id && r.Amount != e.Amount
+                                 // 2026-12-03: la diferencia de la entrega con que la caja cerró queda a cargo de su cajero, no vuelve a la caja.
+                                 && (sesion.ClosedAt == null || e.MovedAt < sesion.ClosedAt)
                            select new { Medio = e.FromMeansId, Diferencia = e.Amount - r.Amount }).ToListAsync(ct);
         return filas.Where(f => (f.Medio ?? medioDelEfectivo) is not null).Select(f => ((f.Medio ?? medioDelEfectivo)!.Value, f.Diferencia)).ToList();
     }
+
+    /// <summary>2026-12-03: si el movimiento es el efectivo que la caja entregó o llevó a la caja fuerte al cerrar (registrado con la caja ya cerrada). (nuevo)</summary>
+    public static bool EsSalidaDelCierre(CashMovement m, CashSession sesion) =>
+        m.CashSessionId == sesion.Id && sesion.ClosedAt is { } cerro && m.MovedAt >= cerro
+        && m.Kind is CashMovementKindR.DeliveryToBox or CashMovementKindR.WithdrawToVault;
 
     /// <summary>Lo esperado por medio a este momento.</summary>
     public static async Task<IReadOnlyList<EsperadoDeMedio>> EsperadoAsync(IApplicationDbContext db, CashSession sesion, CancellationToken ct)
@@ -311,8 +320,9 @@ public static class SesionesDeCaja
                             orderby l.Id
                             select new { l, m.PublicId, m.Code, m.Name }).ToListAsync(ct);
         var dtos = lineas.Select(x => new CashCountLineDto(x.l.PublicId, x.PublicId, x.Code, x.l.Method, x.l.Expected, x.l.Counted, x.l.Difference,
-            x.l.Tolerance, x.l.WithinTolerance, x.l.Treatment, x.l.Reason, x.l.PorAprobar, x.l.ApprovedAt, x.Name)).ToList();
+            x.l.Tolerance, x.l.WithinTolerance, x.l.Treatment, x.l.Reason, x.l.PorAprobar && arqueo.ReplacedAt is null, x.l.ApprovedAt, x.Name)).ToList();
+        // 2026-12-04: un arqueo reemplazado (Caja.CorreccionDelCuadre) ya no rige: sus diferencias no quedan por aprobar.
         return new CashCountDto(arqueo.PublicId, arqueo.Kind, arqueo.CountedAt, dtos.Sum(d => d.Expected), dtos.Sum(d => d.Counted), dtos.Sum(d => d.Difference),
-            dtos.Where(d => d.PendingApproval).Sum(d => Math.Abs(d.Difference)), estado, dtos);
+            dtos.Where(d => d.PendingApproval).Sum(d => Math.Abs(d.Difference)), estado, dtos, arqueo.ReplacedAt);
     }
 }

@@ -39,7 +39,7 @@ public class ArqueoSencilloTests
     [Fact]
     public async Task Con_el_cierre_ciego_el_cajero_cuenta_sin_ver_lo_esperado_y_lo_ve_al_registrar_el_conteo()
     {
-        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, "true");
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoTodosLosMedios);
         var sesion = await _c.AbrirAsync();
 
         var antes = await _c.Esperado().Handle(new GetSessionExpectedQuery(sesion.PublicId), default);
@@ -57,9 +57,59 @@ public class ArqueoSencilloTests
     }
 
     [Fact]
+    public async Task Con_el_cierre_ciego_solo_del_efectivo_se_ven_los_demas_medios_sin_el_efectivo_ni_el_total()
+    {
+        // 2026-12-03 (pedido del dueño): contar a ciegas tarjetas y transferencias era demorado; sólo el efectivo se cuenta sin ver lo esperado.
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        var sesion = await _c.AbrirAsync();
+
+        var antes = await _c.Esperado().Handle(new GetSessionExpectedQuery(sesion.PublicId), default);
+        (antes.Value.Hidden, antes.Value.CashHidden, antes.Value.Total).Should().Be((false, true, (decimal?)null));
+        antes.Value.Means.Should().NotContain(m => m.Code == "EF").And.Contain(m => m.Code == "TR");
+
+        var r = await _c.Contar().Handle(new RegisterClosingCountCommand(sesion.PublicId,
+            [_c.EnBilletes(null, (_c.B50, 9), (_c.B20, 2), (_c.B1, 9)), _c.Total(_c.Transferencia, 0m)]), default);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        (await _c.E.Db.ReceiptsCashCounts.SingleAsync()).IsBlind.Should().BeTrue("el efectivo se contó a ciegas");
+
+        var despues = await _c.Esperado().Handle(new GetSessionExpectedQuery(sesion.PublicId), default);
+        (despues.Value.Hidden, despues.Value.CashHidden).Should().Be((false, false), "ya contó");
+        despues.Value.Means.Should().Contain(m => m.Code == "EF" && m.Expected == 500_000);
+    }
+
+    [Theory]
+    [InlineData("No", AlcanceDelCierreCiego.Ninguno)]
+    [InlineData("SoloEfectivo", AlcanceDelCierreCiego.SoloEfectivo)]
+    [InlineData("TodosLosMedios", AlcanceDelCierreCiego.TodosLosMedios)]
+    [InlineData("true", AlcanceDelCierreCiego.Ninguno)]
+    [InlineData(null, AlcanceDelCierreCiego.Ninguno)]
+    public void El_valor_guardado_dice_que_medios_se_ocultan(string? valor, AlcanceDelCierreCiego alcance) =>
+        CierreCiego.Interpretar(valor).Should().Be(alcance);
+
+    [Theory]
+    [InlineData(AlcanceDelCierreCiego.Ninguno, true, false)]
+    [InlineData(AlcanceDelCierreCiego.Ninguno, false, false)]
+    [InlineData(AlcanceDelCierreCiego.SoloEfectivo, true, true)]
+    [InlineData(AlcanceDelCierreCiego.SoloEfectivo, false, false)]
+    [InlineData(AlcanceDelCierreCiego.TodosLosMedios, true, true)]
+    [InlineData(AlcanceDelCierreCiego.TodosLosMedios, false, true)]
+    public void Solo_el_efectivo_se_oculta_con_SoloEfectivo(AlcanceDelCierreCiego alcance, bool esEfectivo, bool oculta) =>
+        CierreCiego.Oculta(alcance, esEfectivo).Should().Be(oculta);
+
+    [Fact]
+    public async Task Con_el_arqueo_estricto_manda_lo_sellado_aunque_el_cierre_ciego_diga_solo_el_efectivo()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaArqueoEstricto, "true");
+
+        (await CierreCiego.AlcanceAsync(_c.E.Parametros, true, EscenarioDeRecaudo.Hoy, default)).Should().Be(AlcanceDelCierreCiego.TodosLosMedios);
+        (await CierreCiego.AlcanceAsync(_c.E.Parametros, false, EscenarioDeRecaudo.Hoy, default)).Should().Be(AlcanceDelCierreCiego.Ninguno);
+    }
+
+    [Fact]
     public async Task Con_el_cierre_ciego_fuera_de_la_tolerancia_igual_pide_el_motivo()
     {
-        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, "true");
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoTodosLosMedios);
         var sesion = await _c.AbrirAsync();
 
         var r = await _c.Contar().Handle(new RegisterClosingCountCommand(sesion.PublicId, [_c.EnBilletes(null, (_c.B50, 9))]), default);

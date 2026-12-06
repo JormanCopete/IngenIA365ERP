@@ -5,8 +5,8 @@ namespace IngenIA365ERP.Shared.Services.Cartera;
 // Feature 014, US10 (T106; contracts/api.md §11): los DTO de Shared del retiro del asociado. Espejo de los de Application; los enums llegan como número
 // (EnumPorNombreONumero) y TextosDeRetiros les da nombre en español. (nuevo)
 
-/// <summary>La aprobación (o el rechazo) del retiro con su punto de acta.</summary>
-public sealed record AprobacionDeRetiroDto(Guid SessionItemPublicId, string? SessionNumber, DateTime On, DateOnly? EffectiveDate, string? Reason);
+/// <summary>La aprobación (o el rechazo) del retiro con su punto de acta (nulo si se decidió sin acta).</summary>
+public sealed record AprobacionDeRetiroDto(Guid? SessionItemPublicId, string? SessionNumber, DateTime On, DateOnly? EffectiveDate, string? Reason);
 
 /// <summary>Los totales de la liquidación vigente.</summary>
 public sealed record LiquidacionDeRetiroDto(
@@ -59,7 +59,11 @@ public sealed record RetiroDeAsociadoDto(
     string? ToRedoReason,
     DateTime? PaidAt,
     IReadOnlyList<OrdenDeDevolucionDeRetiroDto> RefundOrders,
-    IReadOnlyList<LineaDeRetiroDto> Lines);
+    IReadOnlyList<LineaDeRetiroDto> Lines)
+{
+    /// <summary>Si decidirlo exige el punto del acta (<c>Captaciones.RetiroExigeActa</c>); sin el dato, se exige.</summary>
+    public bool DecisionRequiresSessionItem { get; init; } = true;
+}
 
 /// <summary>El cruce contra un crédito en la vista previa (prelación D14).</summary>
 public sealed record CruceDeRetiroDto(Guid LoanPublicId, string Number, int Priority, int DaysPastDue, decimal AnnualRate, decimal Payoff, decimal Amount,
@@ -91,20 +95,26 @@ public sealed record VistaPreviaDeRetiroDto(
 
     /// <summary>D41 (2026-10-18): de qué fondos salió primero el cruce (<c>AportesPrimero</c> o <c>AhorrosPrimero</c>).</summary>
     public string FundsOrder { get; init; } = "AportesPrimero";
+
+    /// <summary>2026-12-04: las cuentas de aportes vivas del asociado, con su saldo y si entran a la liquidación.</summary>
+    public IReadOnlyList<CuentaDeAportesDelRetiroDto> ContributionAccounts { get; init; } = [];
 }
+
+/// <summary>Una cuenta de aportes del asociado en la vista previa del retiro. (nuevo)</summary>
+public sealed record CuentaDeAportesDelRetiroDto(Guid PublicId, string Number, decimal Balance, bool Included);
 
 /// <summary>El cuerpo de radicar un retiro.</summary>
 public sealed record RadicarRetiroRequest(Guid PersonPublicId, int Cause, string? CauseDetail, DateOnly? RequestedOn, IReadOnlyList<Guid>? SupportAttachmentPublicIds,
     string? Note);
 
 /// <summary>El cuerpo de aprobar o negar con el punto del acta cerrada (y la fecha del retiro al aprobar).</summary>
-public sealed record DecisionDeRetiroRequest(Guid SessionItemPublicId, DateOnly? EffectiveDate, string Reason);
+public sealed record DecisionDeRetiroRequest(Guid? SessionItemPublicId, DateOnly? EffectiveDate, string Reason);
 
 /// <summary>El descuento por pérdidas que dispuso el acta: el punto, el año y la proporción (fracción) sobre los aportes.</summary>
 public sealed record DescuentoPorPerdidasRequest(Guid SessionItemPublicId, int Year, decimal Proportion);
 
 /// <summary>El cuerpo de la vista previa.</summary>
-public sealed record VistaPreviaDeRetiroRequest(DateOnly? Date, DescuentoPorPerdidasRequest? LossDeduction);
+public sealed record VistaPreviaDeRetiroRequest(DateOnly? Date, DescuentoPorPerdidasRequest? LossDeduction, IReadOnlyList<Guid>? ContributionAccountPublicIds = null);
 
 /// <summary>El beneficiario bancario de la orden de devolución (opcional: sin él, la cuenta de depósito del asociado o el medio de Tesorería).</summary>
 public sealed record BeneficiarioBancarioRequest(Guid BankPublicId, byte AccountType, string AccountNumber);
@@ -117,7 +127,7 @@ public sealed record FormaDeDevolucionRequest(string Form, Guid? TargetAccountPu
 /// créditos pasan a caja) o <c>KeepRepaymentChannel</c> (conservan su forma de pago).
 /// </summary>
 public sealed record LiquidarRetiroRequest(DateOnly? Date, string ExpectedPreviewSha256, DescuentoPorPerdidasRequest? LossDeduction, FormaDeDevolucionRequest Refund,
-    string Reason, string? PendingLoanBalance = null);
+    string Reason, string? PendingLoanBalance = null, IReadOnlyList<Guid>? ContributionAccountPublicIds = null);
 
 /// <summary>El cuerpo de aprobar la devolución pendiente.</summary>
 public sealed record AprobarDevolucionDeRetiroRequest(Guid? ApprovalPublicId, BeneficiarioBancarioRequest? Payee, string Reason);

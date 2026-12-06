@@ -5,7 +5,7 @@ Pedido del dueño del 2026-11-15. Este manual dice qué hace hoy Tesorería con 
 ## Cómo se paga lo causado
 
 1. **Lo causado llega a Tesorería como orden de pago** (`/tesoreria/ordenes`): facturas y notas de proveedor de Comercial, cuentas por
-   pagar contables convertidas en `/tesoreria/cuentas-por-pagar`, giros de Cartera y Captaciones, devoluciones de Recaudo y órdenes
+   pagar contables convertidas en la Bandeja de pagos (pestaña «Por pagar», desde la 034), giros de Cartera y Captaciones, devoluciones de Recaudo y órdenes
    manuales. **La nómina no se paga por aquí**: tiene su propia dispersión (`/nomina/dispersion`).
 2. **Se programa la fecha** (nuevo). Cada orden nace con la fecha de su origen: el vencimiento de la factura o la que se eligió al
    convertir la cuenta por pagar. En la bandeja, **Programar** cambia la fecha de una orden; también se pueden marcar varias y

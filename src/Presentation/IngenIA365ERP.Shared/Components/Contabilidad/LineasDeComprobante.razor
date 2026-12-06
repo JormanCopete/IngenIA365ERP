@@ -45,7 +45,7 @@
                 <tr @key="l.Clave" id="@Fila(indice)" class="@ClaseDeFila(indice, l)" @onmousedown="@(e => AlPresionar(e, indice))" @onfocusin="() => AlEnfocar(indice)">
                     <td class="numero numero-de-linea" data-etiqueta="Línea" title="Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita">@n</td>
                     <td id="@Celda(indice, "Account")" data-etiqueta="Cuenta" class="@Clase(n, "Account")" data-ayuda="@AyudaDelComprobante.Texto("Account")" @onfocusin='() => Campo(indice, "Account")'>
-                        <BuscadorDeCuenta @ref="_buscadores[l.Clave]" Modulo="CNT" Compacto="true" Deshabilitado="@SoloLectura" Cuenta="@c" SoloCodigo="@BuscaEnVentana"
+                        <BuscadorDeCuenta @ref="_buscadores[l.Clave]" Modulo="CNT" Compacto="true" MinimoParaListar="4" Deshabilitado="@SoloLectura" Cuenta="@c" SoloCodigo="@BuscaEnVentana"
                                           Ayuda="@AyudaDelComprobante.Texto("Account")" CuentaChanged="@(v => CuentaElegidaAsync(indice, v))"
                                           OnBuscarEnVentana="@(t => AbrirVentanaAsync(indice, "Account", t))" />
                         @Hint(n, "Account")
@@ -155,6 +155,11 @@
                         </td>
                     }
                 </tr>
+                @* 2026-12-03 (pedido del dueño): bajo la línea que se está digitando, una segunda de sólo lectura con el saldo de cada campo. *@
+                @if (!SoloLectura && indice == _activa)
+                {
+                    <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@l" Lineas="@Lineas" Fecha="@Fecha" Columnas="11" />
+                }
             }
         </tbody>
     </table>

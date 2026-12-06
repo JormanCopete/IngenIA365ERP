@@ -21,7 +21,8 @@ namespace IngenIA365ERP.Application.Receipts.Common;
 /// </list>
 /// El rechazo o el retiro no dejan nada que devolver: la operación nunca se escribió. (nuevo)
 /// </summary>
-public sealed class FuenteDeAprobacionDeRecaudo(IApplicationDbContext db, PersonasDeLosUsuarios personas) : IFuenteDeAprobacion, IFuenteConAprobador
+public sealed class FuenteDeAprobacionDeRecaudo(IApplicationDbContext db, PersonasDeLosUsuarios personas, SegregacionDeRecaudo? segregacion = null)
+    : IFuenteDeAprobacion, IFuenteConAprobador
 {
     public const string CodigoAutoaprobacion = "Receipts.Approval.SelfApproval";
     public const string CodigoAtribucionInsuficiente = "Receipts.Approval.ApproverLimitTooLow";
@@ -34,7 +35,9 @@ public sealed class FuenteDeAprobacionDeRecaudo(IApplicationDbContext db, Person
 
     public async Task<Result> AlAprobarElNivelAsync(ApprovalRequest solicitud, int aprobadorUserId, ApprovalMethod metodo, bool esElUltimo, CancellationToken ct)
     {
-        if (await personas.AlgunaEsLaMismaAsync(aprobadorUserId, [solicitud.RequestedByUserId, solicitud.CreatedByUserId, .. solicitud.Excluidos()], ct))
+        // Feature 031: con Caja.UnaPersonaHaceTodo la misma persona aprueba lo que registró (la atribución por monto sigue abajo).
+        if (await personas.AlgunaEsLaMismaAsync(aprobadorUserId, [solicitud.RequestedByUserId, solicitud.CreatedByUserId, .. solicitud.Excluidos()], ct)
+            && !(segregacion is not null && await segregacion.UnaPersonaHaceTodoAsync(ct)))
             return Result.Failure(new Error(CodigoAutoaprobacion,
                 "Quien aprueba es la misma persona que registró la operación: debe aprobarla otra persona con el permiso del nivel."));
 

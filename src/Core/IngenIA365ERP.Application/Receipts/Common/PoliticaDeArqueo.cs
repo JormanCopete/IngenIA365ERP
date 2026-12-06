@@ -17,17 +17,47 @@ public static class ArqueoEstricto
         parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaArqueoEstricto, fecha, ct);
 }
 
+/// <summary>Qué medios cuenta el cajero sin ver lo esperado (<see cref="CierreCiego"/>). (nuevo)</summary>
+public enum AlcanceDelCierreCiego
+{
+    /// <summary>Se ve lo esperado de todos los medios.</summary>
+    Ninguno,
+
+    /// <summary>Sólo el efectivo se cuenta sin ver lo esperado; los demás medios lo muestran.</summary>
+    SoloEfectivo,
+
+    /// <summary>Ningún medio muestra lo esperado.</summary>
+    TodosLosMedios,
+}
+
 /// <summary>
 /// 2026-12-02 (pedido del dueño): si el cajero cuenta sin ver lo esperado. Con el arqueo estricto, lo sellado en la sesión al abrir (<c>Caja.ArqueoCiego</c>
-/// en Recaudo, el del punto de venta en su caja); con el sencillo, <c>Caja.CierreCiego</c> (apagado por defecto), que se lee al momento de cada operación.
-/// Lo leen la caja de Recaudo, la del punto de venta y la caja única. (nuevo)
+/// en Recaudo, el del punto de venta en su caja), que oculta todos los medios; con el sencillo, <c>Caja.CierreCiego</c> («No» por defecto), que se lee al
+/// momento de cada operación. 2026-12-03 (pedido del dueño): con el sencillo puede ocultar sólo el efectivo (<see cref="AlcanceDelCierreCiego.SoloEfectivo"/>):
+/// contar a ciegas tarjetas y transferencias era demorado. Lo leen la caja de Recaudo, la del punto de venta y la caja única. (nuevo)
 /// </summary>
 public static class CierreCiego
 {
-    public static async Task<bool> RigeAsync(ParametrosDeCaja parametros, bool selladoEnLaSesion, DateOnly fecha, CancellationToken ct) =>
+    public static async Task<AlcanceDelCierreCiego> AlcanceAsync(ParametrosDeCaja parametros, bool selladoEnLaSesion, DateOnly fecha, CancellationToken ct) =>
         await ArqueoEstricto.EsAsync(parametros, fecha, ct)
-            ? selladoEnLaSesion
-            : await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, fecha, ct);
+            ? selladoEnLaSesion ? AlcanceDelCierreCiego.TodosLosMedios : AlcanceDelCierreCiego.Ninguno
+            : Interpretar(await parametros.TextoAsync(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, fecha, ct));
+
+    /// <summary>Si el conteo es ciego en algún medio (el arqueo queda marcado como ciego).</summary>
+    public static async Task<bool> RigeAsync(ParametrosDeCaja parametros, bool selladoEnLaSesion, DateOnly fecha, CancellationToken ct) =>
+        await AlcanceAsync(parametros, selladoEnLaSesion, fecha, ct) != AlcanceDelCierreCiego.Ninguno;
+
+    /// <summary>El valor guardado de <c>Caja.CierreCiego</c>; cualquier otro, «No».</summary>
+    public static AlcanceDelCierreCiego Interpretar(string? valor) => valor?.Trim() switch
+    {
+        ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo => AlcanceDelCierreCiego.SoloEfectivo,
+        ParametrosDeRecaudoYTesoreria.CierreCiegoTodosLosMedios => AlcanceDelCierreCiego.TodosLosMedios,
+        _ => AlcanceDelCierreCiego.Ninguno,
+    };
+
+    /// <summary>Si lo esperado de un medio se oculta: todos con <see cref="AlcanceDelCierreCiego.TodosLosMedios"/>, sólo el efectivo con <see cref="AlcanceDelCierreCiego.SoloEfectivo"/>.</summary>
+    public static bool Oculta(AlcanceDelCierreCiego alcance, bool esEfectivo) =>
+        alcance == AlcanceDelCierreCiego.TodosLosMedios || (alcance == AlcanceDelCierreCiego.SoloEfectivo && esEfectivo);
 }
 
 /// <summary>
@@ -60,4 +90,24 @@ public sealed class GetCashCountPolicyQueryHandler(ParametrosDeCaja parametros, 
         var hoy = reloj.HoyLocal;
         return Result.Success(new CashCountPolicyDto(await FormaDeConteoDelEfectivo.LeerAsync(parametros, hoy, ct), await ArqueoEstricto.EsAsync(parametros, hoy, ct)));
     }
+}
+
+/// <summary>
+/// 2026-12-04 (pedido del dueño): cómo se corrige el cuadre de una caja de Recaudo cerrada mientras el día sigue abierto (<c>Caja.CorreccionDelCuadre</c>,
+/// «SoloSupervisor» por defecto). Se lee al momento de cada operación. (nuevo)
+/// </summary>
+public static class CorreccionDelCuadre
+{
+    /// <summary>Qué permite el valor vigente: que el cajero corrija su arqueo y que pida reabrir su caja.</summary>
+    public static async Task<(bool Corregir, bool Reabrir)> PermiteAsync(ParametrosDeCaja parametros, DateOnly fecha, CancellationToken ct) =>
+        Interpretar(await parametros.TextoAsync(ParametrosDeRecaudoYTesoreria.CajaCorreccionDelCuadre, fecha, ct));
+
+    /// <summary>El valor guardado; cualquier otro, «SoloSupervisor».</summary>
+    public static (bool Corregir, bool Reabrir) Interpretar(string? valor) => valor?.Trim() switch
+    {
+        ParametrosDeRecaudoYTesoreria.CorreccionElCajeroCorrige => (true, false),
+        ParametrosDeRecaudoYTesoreria.CorreccionReaperturaConAprobacion => (false, true),
+        ParametrosDeRecaudoYTesoreria.CorreccionAmbas => (true, true),
+        _ => (false, false),
+    };
 }

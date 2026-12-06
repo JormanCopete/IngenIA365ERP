@@ -64,14 +64,19 @@ public static class CuentasPorPagarDeTesoreria
     /// <summary>Una orden nueva de la bandeja para pagar a una persona; el validador la deja lista o pendiente con sus motivos. Sin guardar.</summary>
     public static async Task<PaymentOrder> NuevaOrdenAsync(IApplicationDbContext db, NumeradorDeTesoreria numerador, ValidadorDeOrdenes validador, ParametrosDeTesoreria parametros,
         PaymentOrderOrigin origen, string clase, Guid origenPublicId, string numeroDelOrigen, int persona, decimal neto, decimal bruto, DateOnly fechaDePago, string concepto,
-        Guid? documento, Guid? mensaje, DateTime ahora, CancellationToken ct)
+        Guid? documento, Guid? mensaje, DateTime ahora, CancellationToken ct, PaymentForm forma = PaymentForm.Transfer)
     {
         var p = await db.People.AsNoTracking().FirstAsync(x => x.Id == persona, ct);
-        var (banco, numero, tipo, cuentaId) = await CuentaDestinoAsync(db, persona, ct);
+        // 2026-12-04: un cheque o un pago ya hecho por PSE no lleva cuenta destino.
+        var (banco, numero, tipo, cuentaId) = forma is PaymentForm.Check or PaymentForm.AlreadyPaid
+            ? ((string?)null, (string?)null, (string?)null, (int?)null)
+            : await CuentaDestinoAsync(db, persona, ct);
         var orden = new PaymentOrder
         {
-            Origin = origen, OriginOrderPublicId = origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40), OriginMessagePublicId = mensaje,
-            OriginMessageVersion = mensaje is null ? null : (short)1, OrderKind = clase, Form = PaymentForm.Transfer, BeneficiaryPersonId = persona,
+            // Feature 034, D-04: una cuenta por pagar contable admite varias órdenes (pagos parciales, o pagarla otra vez tras reversar su pago) y la UK
+            // (Origin, OriginOrderPublicId) no las dejaba convivir: cada orden lleva su propia identidad y el documento queda en SourceDocumentPublicId.
+            Origin = origen, OriginOrderPublicId = origen == PaymentOrderOrigin.AccountingPayable ? Guid.NewGuid() : origenPublicId, OriginOrderNumber = Recortar(numeroDelOrigen, 40), OriginMessagePublicId = mensaje,
+            OriginMessageVersion = mensaje is null ? null : (short)1, OrderKind = clase, Form = forma, BeneficiaryPersonId = persona,
             BeneficiaryName = Recortar(Receipts.CashDesk.OperacionesDeCaja.Nombre(p), 200), BeneficiaryTaxIdType = p.IdType, BeneficiaryTaxId = Recortar(p.TaxId ?? string.Empty, 20),
             DestinationBankCode = banco, DestinationAccountNumber = numero, DestinationAccountType = tipo, PersonBankAccountId = cuentaId, GrossAmount = bruto, NetAmount = neto,
             PayDate = fechaDePago, Concept = Recortar(concepto, 120), SourceDocumentPublicId = documento, ReceivedAt = ahora, Status = PaymentOrderState.Received,
@@ -372,7 +377,8 @@ public sealed class ListPayablesQueryHandler(IApplicationDbContext db, IContabil
 /// <c>POST /api/treasury/payables/orders</c> (<c>Treasury.Payables.Manage</c>, con clave; FR-125, FR-127): convierte una cuenta por pagar contable —por su tercero y su
 /// documento cruce— en una orden de la bandeja por todo o por una parte de lo pendiente (sin pasar de lo pendiente menos lo que ya está en órdenes). (nuevo)
 /// </summary>
-public sealed record ConvertAccountingPayableCommand(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate = null, string? Concept = null)
+public sealed record ConvertAccountingPayableCommand(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate = null, string? Concept = null,
+    PaymentForm Form = PaymentForm.Transfer)
     : IRequest<Result<PayableDto>>, IOperacionIdempotente, IEscrituraDeTesoreria
 {
     public Guid OperationKey { get; init; }
@@ -417,12 +423,154 @@ public sealed class ConvertAccountingPayableCommandHandler(
         var hoy = reloj.HoyLocal;
         var orden = await CuentasPorPagarDeTesoreria.NuevaOrdenAsync(db, numerador, validador, parametros, PaymentOrderOrigin.AccountingPayable,
             CuentasPorPagarDeTesoreria.ClaseContable, cuenta.DocumentPublicId, cruce, persona.Value, request.Amount, request.Amount, request.PayDate ?? hoy,
-            request.Concept ?? $"Cuenta por pagar {cruce}", cuenta.DocumentPublicId, null, reloj.UtcNow, ct);
+            request.Concept ?? $"Cuenta por pagar {cruce}", cuenta.DocumentPublicId, null, reloj.UtcNow, ct, request.Form);
         await auditoria.AgregarAsync("Treasury.Payable.OrderCreated", "PaymentOrder", orden.PublicId, null,
             new { number = orden.Number, cross = cruce, amount = request.Amount, pending = cuenta.Pending, partial = request.Amount < disponible, by = actor.Name }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new PayableDto(CuentasPorPagarDeTesoreria.ClaseContable, orden.PublicId, orden.Number, cuenta.DocumentPublicId, cruce, request.PersonPublicId,
             orden.BeneficiaryName, orden.PayDate, cuenta.Pending, enOrdenes + request.Amount, orden.Status));
+    }
+}
+
+/// <summary>Una línea de «Programar pago» de la bandeja (feature 034): qué cuenta por pagar, cuánto, cuándo, con qué concepto y desde qué cuenta propia. (nuevo)</summary>
+public sealed record ConversionDeCuentaPorPagar(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate = null, string? Concept = null,
+    Guid? BankAccountPublicId = null);
+
+/// <summary>El problema de una línea de «Programar pago»: su posición (desde 0), el documento, el código y el mensaje. (nuevo)</summary>
+public sealed record ProblemaDeConversionDto(int Index, string Document, string Code, string Message);
+
+/// <summary>
+/// <c>POST /api/treasury/payables/orders/bulk</c> (<c>Treasury.Payables.Manage</c>, con clave; feature 034, FR-02): convierte varias cuentas por pagar contables
+/// en órdenes de una vez, con las mismas reglas que una a una (<see cref="ConvertAccountingPayableCommand"/>). <b>Todo o nada</b>: si alguna línea no cabe, no
+/// se crea ninguna y el rechazo (<c>Treasury.Payable.BulkInvalid</c>) trae el problema de cada línea en <c>data.lines</c>. La cuenta de salida es opcional y
+/// queda programada en la orden (la misma regla que reprogramar). (nuevo)
+/// </summary>
+public sealed record ConvertAccountingPayablesCommand(IReadOnlyList<ConversionDeCuentaPorPagar> Items)
+    : IRequest<Result<IReadOnlyList<PayableDto>>>, IOperacionIdempotente, IEscrituraDeTesoreria
+{
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class ConvertAccountingPayablesCommandValidator : AbstractValidator<ConvertAccountingPayablesCommand>
+{
+    public const int Tope = 200;
+
+    public ConvertAccountingPayablesCommandValidator()
+    {
+        RuleFor(x => x.Items).NotEmpty().WithMessage("Elija al menos una cuenta por pagar.")
+            .Must(i => i.Count <= Tope).WithMessage($"Se programan hasta {Tope} cuentas a la vez.");
+        RuleForEach(x => x.Items).ChildRules(l =>
+        {
+            l.RuleFor(x => x.PersonPublicId).NotEmpty();
+            l.RuleFor(x => x.CrossDocument).NotEmpty().MaximumLength(40);
+            l.RuleFor(x => x.Amount).GreaterThan(0m).WithMessage("El valor a pagar debe ser mayor que cero.");
+            l.RuleFor(x => x.Concept).MaximumLength(120);
+        });
+    }
+}
+
+public sealed class ConvertAccountingPayablesCommandHandler(
+    IApplicationDbContext db,
+    IContabilidadParaTesoreria contabilidad,
+    IActorActual actorActual,
+    ICerrojoDeTesoreria cerrojo,
+    NumeradorDeTesoreria numerador,
+    ValidadorDeOrdenes validador,
+    ParametrosDeTesoreria parametros,
+    AuditoriaDeTesoreria auditoria,
+    IDateTimeService reloj) : IRequestHandler<ConvertAccountingPayablesCommand, Result<IReadOnlyList<PayableDto>>>
+{
+    public const string CodigoLineasInvalidas = "Treasury.Payable.BulkInvalid";
+
+    public async Task<Result<IReadOnlyList<PayableDto>>> Handle(ConvertAccountingPayablesCommand request, CancellationToken ct)
+    {
+        var actor = await actorActual.ObtenerAsync(ct);
+        var hoy = reloj.HoyLocal;
+        await cerrojo.TomarSetupAsync(ct: ct);
+        var problemas = new List<ProblemaDeConversionDto>();
+        // Las listas se arman antes: EF no traduce un lambda sobre la colección del comando dentro de la consulta.
+        var idsDePersonas = request.Items.Select(i => i.PersonPublicId).Distinct().ToList();
+        var idsDeCuentas = request.Items.Where(i => i.BankAccountPublicId != null).Select(i => i.BankAccountPublicId!.Value).Distinct().ToList();
+        var personas = await db.People.AsNoTracking().Where(p => idsDePersonas.Contains(p.PublicId)).ToDictionaryAsync(p => p.PublicId, p => p.Id, ct);
+        var cuentasPropias = await db.OwnBankAccounts.AsNoTracking().Where(c => idsDeCuentas.Contains(c.PublicId)).ToListAsync(ct);
+        var abiertas = CuentasPorPagarDeTesoreria.Abiertas.ToList();
+        var pendientesPorPersona = new Dictionary<Guid, IReadOnlyList<CuentaPorPagarDto>>();
+        var usado = new Dictionary<(int, string), decimal>();
+        var planeadas = new List<(int Index, ConversionDeCuentaPorPagar Item, int Persona, CuentaPorPagarDto Cuenta, decimal EnOrdenes, int? Banco)>();
+
+        for (var i = 0; i < request.Items.Count; i++)
+        {
+            var item = request.Items[i];
+            var cruce = item.CrossDocument.Trim();
+            if (!personas.TryGetValue(item.PersonPublicId, out var persona))
+            {
+                problemas.Add(new(i, cruce, "Treasury.NotFound", "El tercero no existe."));
+                continue;
+            }
+            if (!pendientesPorPersona.TryGetValue(item.PersonPublicId, out var pendientes))
+                pendientesPorPersona[item.PersonPublicId] = pendientes = await contabilidad.CuentasPorPagarAsync(new FiltroDeCuentasPorPagar(item.PersonPublicId, null), ct);
+            var cuenta = pendientes.FirstOrDefault(c => c.Number == cruce);
+            if (cuenta is null)
+            {
+                var e = ErroresDeTesoreriaT2Pagos.CuentaPorPagarInexistente(cruce);
+                problemas.Add(new(i, cruce, e.Code, e.Message));
+                continue;
+            }
+            var fecha = item.PayDate ?? hoy;
+            if (fecha < hoy)
+            {
+                problemas.Add(new(i, cruce, "Treasury.Order.PayDateInPast", $"La fecha de pago no puede ser anterior a hoy ({hoy:dd/MM/yyyy})."));
+                continue;
+            }
+            int? banco = null;
+            if (item.BankAccountPublicId is { } pedida)
+            {
+                var propia = cuentasPropias.FirstOrDefault(c => c.PublicId == pedida);
+                if (propia is null || !propia.Activa(fecha))
+                {
+                    var e = ReprogramacionDeOrdenes.CuentaNoValida();
+                    problemas.Add(new(i, cruce, e.Code, e.Message));
+                    continue;
+                }
+                banco = propia.Id;
+            }
+            var clave = (persona, cruce);
+            if (!usado.TryGetValue(clave, out var yaEnOrdenes))
+                yaEnOrdenes = await db.PaymentOrders.Where(o => o.Origin == PaymentOrderOrigin.AccountingPayable && o.BeneficiaryPersonId == persona && o.OriginOrderNumber == cruce
+                                                                && abiertas.Contains(o.Status)).SumAsync(o => o.NetAmount, ct);
+            var disponible = cuenta.Pending - yaEnOrdenes;
+            if (item.Amount > disponible)
+            {
+                var e = ErroresDeTesoreriaT2Pagos.SobreLoPendiente(disponible);
+                problemas.Add(new(i, cruce, e.Code, e.Message));
+                continue;
+            }
+            usado[clave] = yaEnOrdenes + item.Amount;
+            planeadas.Add((i, item, persona, cuenta, yaEnOrdenes, banco));
+        }
+
+        if (problemas.Count > 0)
+            return Result.Failure<IReadOnlyList<PayableDto>>(new ErrorConDatos(CodigoLineasInvalidas,
+                problemas.Count == 1
+                    ? $"No se programó nada: la línea {problemas[0].Index + 1} ({problemas[0].Document}) no cabe. {problemas[0].Message}"
+                    : $"No se programó nada: {problemas.Count} líneas no caben. Corríjalas o quítelas y vuelva a intentarlo.",
+                new { lines = problemas }));
+
+        var creadas = new List<PayableDto>();
+        foreach (var (_, item, persona, cuenta, enOrdenes, banco) in planeadas)
+        {
+            var cruce = item.CrossDocument.Trim();
+            var orden = await CuentasPorPagarDeTesoreria.NuevaOrdenAsync(db, numerador, validador, parametros, PaymentOrderOrigin.AccountingPayable,
+                CuentasPorPagarDeTesoreria.ClaseContable, cuenta.DocumentPublicId, cruce, persona, item.Amount, item.Amount, item.PayDate ?? hoy,
+                string.IsNullOrWhiteSpace(item.Concept) ? $"Cuenta por pagar {cruce}" : item.Concept.Trim(), cuenta.DocumentPublicId, null, reloj.UtcNow, ct);
+            orden.ScheduledBankAccountId = banco;
+            await auditoria.AgregarAsync("Treasury.Payable.OrderCreated", "PaymentOrder", orden.PublicId, null,
+                new { number = orden.Number, cross = cruce, amount = item.Amount, pending = cuenta.Pending, bulk = true, by = actor.Name }, ct);
+            creadas.Add(new PayableDto(CuentasPorPagarDeTesoreria.ClaseContable, orden.PublicId, orden.Number, cuenta.DocumentPublicId, cruce, item.PersonPublicId,
+                orden.BeneficiaryName, orden.PayDate, cuenta.Pending, enOrdenes + item.Amount, orden.Status));
+        }
+        await db.SaveChangesAsync(ct);
+        return Result.Success<IReadOnlyList<PayableDto>>(creadas);
     }
 }
 
@@ -451,8 +599,9 @@ public sealed class GetPaymentCalendarQueryHandler(IApplicationDbContext db, IDa
 /// <summary>Los errores de las cuentas por pagar (feature 015, T2, fase 42; nuevos, DT §2.7). (nuevo)</summary>
 public static class ErroresDeTesoreriaT2Pagos
 {
+    // Feature 034: el mensaje dice qué pudo pasar y qué hacer.
     public static Error CuentaPorPagarInexistente(string cruce) => new("Treasury.Payable.NotFound",
-        $"No hay una cuenta por pagar contable pendiente con el documento {cruce} para ese tercero.");
+        $"La cuenta por pagar {cruce} ya no está pendiente para ese tercero: se pagó, se reversó en Contabilidad o cambió su documento. Actualice la bandeja y vuelva a elegirla.");
 
     public static Error SobreLoPendiente(decimal disponible) => new ErrorConDatos("Treasury.Payable.OverPending",
         string.Create(CultureInfo.GetCultureInfo("es-CO"), $"Lo que se puede pagar de esa cuenta es {disponible:N2} (lo pendiente menos lo que ya está en órdenes)."),

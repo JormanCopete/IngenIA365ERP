@@ -97,4 +97,29 @@ public class RepresentacionGraficaReportTests
         carta.Should().Contain("612");
         tirilla.Should().MatchRegex(@"MediaBox\s*\[\s*0\s+0\s+226\.");
     }
+    /// <summary>Un PNG de 1×1 generado aquí: las pruebas no llevan el logotipo de ninguna cooperativa (el repositorio es público).</summary>
+    private static readonly byte[] PngMinimo = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==");
+
+    /// <summary>2026-12-03 (pedido del dueño): con el membrete completo —logotipo, teléfono, condición tributaria, software— la carta y la
+    /// tirilla se pintan, y el logotipo y la fecha de validación entran al PDF.</summary>
+    [Theory]
+    [InlineData(ElectronicDocumentKind.Invoice)]
+    [InlineData(ElectronicDocumentKind.PosEquivalent)]
+    public void Pinta_con_el_membrete_completo(ElectronicDocumentKind tipo)
+    {
+        var membrete = new IngenIA365ERP.Application.Common.Impresos.DatosDelMembrete(PngMinimo, "image/png", "2855504", "Palmira", "Valle del Cauca",
+            "coop@correo.co", ["Responsable de IVA", "No somos grandes contribuyentes - No somos autorretenedores"], "IngenIA 365 ERP", "Fabricante",
+            "900000000-1");
+        var solicitud = new SolicitudDeRepresentacion(Canonico(tipo), ElectronicDocumentStatus.Validated, null, "cufe-abc",
+            "https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=abc", [], LeyendasDeRepresentacion.FormatoDe(tipo),
+            Membrete: membrete, ValidadoEn: new DateTime(2026, 12, 5, 15, 14, 30, DateTimeKind.Utc));
+
+        var conMembrete = new RepresentacionGraficaRenderer().Renderizar(solicitud);
+        var sin = new RepresentacionGraficaRenderer().Renderizar(solicitud with { Membrete = null });
+
+        Encoding.ASCII.GetString(conMembrete, 0, 5).Should().Be("%PDF-");
+        Encoding.Latin1.GetString(conMembrete).Should().Contain("/Image");
+        conMembrete.Length.Should().BeGreaterThan(sin.Length);
+    }
 }

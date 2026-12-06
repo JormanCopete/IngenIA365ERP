@@ -60,7 +60,7 @@ public sealed class RetiroDeAsociadoTests : IDisposable
 
     // ---------------------------------------------------------------------------------------------------------- piezas --
 
-    private RetirosDeAsociado Retiros() => new(_a.Db, _a.G.Auditoria);
+    private RetirosDeAsociado Retiros() => new(_a.Db, _a.G.Auditoria, new LectorDeParametros(_a.Db, _a.C.EntregaDeParametros), _a.G.Reloj);
 
     private OrdenesDeGiroDeCuentas Ordenes() => new(_a.Db, _a.RegistroDeCuentas(), _a.Numerador(), _a.Emision(), _a.Reversion(), _a.C.Parametros(), _a.G.Actor,
         _a.G.Reloj);
@@ -255,6 +255,36 @@ public sealed class RetiroDeAsociadoTests : IDisposable
             Acta(otro.PublicId, CreditDecisionOutcome.Deny), null, "El consejo lo negó") { OperationKey = Guid.NewGuid() }, default));
         negado.Status.Should().Be(MembershipWithdrawalStatus.Rejected);
         (await _a.Db.IntegrationMessages.AsNoTracking().AnyAsync(m => m.Type == RetiroDeAsociadoAprobadoV1.Type)).Should().BeFalse();
+    }
+
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): con <c>Captaciones.RetiroExigeActa</c> en «No» y <c>Segregacion.UnaPersonaHaceTodo</c> en «Sí», quien radicó el
+    /// retiro lo aprueba sin acta; el aviso a Asociados va sin punto ni órgano. De fábrica el acta se sigue exigiendo.
+    /// </summary>
+    [Fact]
+    public async Task Sin_acta_exigida_quien_radico_aprueba_el_retiro_sin_punto_de_acta()
+    {
+        await AnaConAportesAsync();
+        var radicado = await RadicadoAsync();
+        radicado.DecisionRequiresSessionItem.Should().BeTrue("de fábrica se exige el acta");
+        var sinActa = await Decidir().Handle(new DecideMembershipWithdrawalCommand(radicado.PublicId, DecisionSobreRetiro.Approve, null, _a.G.HoyLocal,
+            "Aprobado") { OperationKey = Guid.NewGuid() }, default);
+        sinActa.Error.Code.Should().Be(ErroresDeRetiro.CodigoSinActa);
+        _a.Db.ChangeTracker.Clear();
+
+        Parametro(ParametrosDeCartera.CaptacionesRetiroExigeActa, "false");
+        Parametro(ParametrosDeCartera.SegregacionUnaPersonaHaceTodo, "true");
+        _a.Db.ChangeTracker.Clear();
+        var detalle = await Retiros().DtoAsync(await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync(), conLineas: false, default);
+        detalle.DecisionRequiresSessionItem.Should().BeFalse();
+
+        var aprobado = Ok(await Decidir().Handle(new DecideMembershipWithdrawalCommand(radicado.PublicId, DecisionSobreRetiro.Approve, null, _a.G.HoyLocal,
+            "Aprobado por la gerencia") { OperationKey = Guid.NewGuid() }, default));
+        aprobado.Status.Should().Be(MembershipWithdrawalStatus.Approved);
+        aprobado.Approval!.SessionItemPublicId.Should().BeNull();
+        aprobado.Approval.EffectiveDate.Should().Be(_a.G.HoyLocal);
+        (await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync()).ApprovalSessionItemId.Should().BeNull();
+        (await _a.Db.IntegrationMessages.AsNoTracking().CountAsync(m => m.Type == RetiroDeAsociadoAprobadoV1.Type)).Should().Be(1);
     }
 
     // ------------------------------------------------------------------------------------------------------ liquidación --
@@ -617,6 +647,89 @@ public sealed class RetiroDeAsociadoTests : IDisposable
         var borrar = await new DeletePersonCommandHandler(_a.Db, _a.G.Reloj, Substitute.For<ICurrentUserService>(), new ConsultaDeObligacionesDePrueba(),
             captaciones).Handle(new DeletePersonCommand(_a.C.Ana.PublicId), default);
         borrar.Error.Code.Should().Be(DeletePersonCommandHandler.HasLiveDepositProductsCode);
+    }
+
+    // ---------------------------------------------------------------------------------------- varias cuentas de aportes --
+    // 2026-12-04 (pedido del dueño): el asociado con varias cuentas de aportes liquida todas, o las que elija quien liquida. Hasta ese día entraba sólo la
+    // del trámite —la más nueva al radicar—, y si estaba en cero la liquidación salía vacía.
+
+    /// <summary>Ana con 1.000.000 en su primera cuenta de aportes y una segunda cuenta, más nueva, con <paramref name="segunda"/>.</summary>
+    private async Task<(MemberAccountDto Primera, MemberAccountDto Segunda)> AnaConDosCuentasAsync(decimal segunda)
+    {
+        var primera = await AnaConAportesAsync();
+        var otra = await _a.CuentaDeAportesAsync(_a.C.Ana, _linea);
+        if (segunda > 0m) await _a.ConsignadaAsync(_a.Consignacion(otra, segunda, ModalidadDeConsignacion.Free));
+        return (primera, otra);
+    }
+
+    private async Task<MembershipWithdrawalSettlementPreviewDto> PreviaConCuentasAsync(Guid retiro, IReadOnlyList<Guid> cuentas)
+    {
+        var r = Ok(await Previa().Handle(new PreviewMembershipWithdrawalSettlementQuery(retiro, null, null, cuentas), default));
+        _a.Db.ChangeTracker.Clear();
+        return r;
+    }
+
+    [Fact]
+    public async Task Con_la_cuenta_del_tramite_en_cero_entran_las_demas_cuentas_de_aportes()
+    {
+        var (primera, segunda) = await AnaConDosCuentasAsync(0m);
+        var retiro = await AprobadoAsync();
+        retiro.ContributionAccountNumber.Should().Be(segunda.Number, "el trámite toma la cuenta de aportes más nueva");
+
+        var previa = await PreviaAsync(retiro.PublicId);
+        previa.Contributions.Should().Be(1_000_000m);
+        previa.Refund.Should().Be(1_000_000m);
+        previa.ContributionAccounts.Should().HaveCount(2).And.OnlyContain(c => c.Included);
+        previa.ContributionAccounts.Single(c => c.PublicId == primera.PublicId).Balance.Should().Be(1_000_000m);
+        previa.Lines.Should().Contain(l => l.AccountPublicId == segunda.PublicId && l.Kind == MembershipWithdrawalLineKind.ContributionBalance && l.Amount == 0m,
+            "la cuenta en cero queda nombrada para cancelarse con el retiro");
+
+        var liquidado = Ok(await LiquidarAsync(retiro.PublicId, previa.Sha256));
+        liquidado.Settlement!.Refund.Should().Be(1_000_000m);
+        var entidad = await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync(w => w.PublicId == retiro.PublicId);
+        (await Ordenes().CuentasDelRetiroAsync(entidad, default)).Select(c => c.PublicId).Should().BeEquivalentTo([primera.PublicId, segunda.PublicId]);
+    }
+
+    [Fact]
+    public async Task Las_dos_cuentas_de_aportes_entran_y_se_devuelven_juntas()
+    {
+        await AnaConDosCuentasAsync(300_000m);
+        var retiro = await AprobadoAsync();
+
+        var previa = await PreviaAsync(retiro.PublicId);
+        previa.Contributions.Should().Be(1_300_000m);
+        var liquidado = Ok(await LiquidarAsync(retiro.PublicId, previa.Sha256));
+        liquidado.Settlement!.Refund.Should().Be(1_300_000m);
+        liquidado.RefundOrders.Sum(o => o.Amount).Should().Be(1_300_000m);
+        var cuentas = await _a.Db.MemberAccounts.AsNoTracking().Where(a => a.Nature == LineNature.Contribution).ToListAsync();
+        cuentas.Should().HaveCount(2).And.OnlyContain(a => a.Status == MemberAccountStatus.Closing);
+    }
+
+    [Fact]
+    public async Task Quien_liquida_elige_que_cuentas_de_aportes_entran()
+    {
+        var (primera, segunda) = await AnaConDosCuentasAsync(300_000m);
+        var retiro = await AprobadoAsync();
+
+        (await Previa().Handle(new PreviewMembershipWithdrawalSettlementQuery(retiro.PublicId, null, null, [Guid.NewGuid()]), default))
+            .Error.Code.Should().Be(ErroresDeRetiro.CodigoCuentaDeAportesAjena);
+        _a.Db.ChangeTracker.Clear();
+        var previa = await PreviaConCuentasAsync(retiro.PublicId, [primera.PublicId]);
+        previa.Contributions.Should().Be(1_000_000m);
+        previa.ContributionAccounts.Single(c => c.PublicId == segunda.PublicId).Included.Should().BeFalse();
+        previa.ContributionAccounts.Single(c => c.PublicId == segunda.PublicId).Balance.Should().Be(300_000m);
+
+        (await LiquidarAsync(retiro.PublicId, previa.Sha256)).Error.Code.Should().Be(ErroresDeRetiro.CodigoVistaPreviaCambio,
+            "liquidar con otras cuentas que las de la vista previa cambia la huella");
+        var liquidado = Ok(await Liquidar().Handle(new SettleMembershipWithdrawalCommand(retiro.PublicId, null, previa.Sha256, null,
+            new MembershipRefundInput(FormaDeDevolucionDeAportes.DisbursementOrder), "Liquidación del retiro", ContributionAccountPublicIds: [primera.PublicId])
+        {
+            OperationKey = Guid.NewGuid(),
+        }, default));
+        _a.Db.ChangeTracker.Clear();
+        liquidado.Settlement!.Refund.Should().Be(1_000_000m);
+        (await _a.Db.MemberAccounts.AsNoTracking().SingleAsync(a => a.PublicId == segunda.PublicId)).Status.Should().Be(MemberAccountStatus.Active);
+
     }
 
     // ------------------------------------------------------------------------------------------------------- utilidades --

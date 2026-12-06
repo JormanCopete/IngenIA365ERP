@@ -59,6 +59,9 @@ public sealed partial class TreasuryReportQueryHandler(
             VistasDeTesoreria.Conciliaciones => Result.Success(await ConciliacionesT2Async(Ve, cuentas, desde, hasta, ct)),
             VistasDeTesoreria.Liquidez => Result.Success(await LiquidezAsync(mio, desde, hasta, ct)),
             VistasDeTesoreria.FlujoDeCaja => Result.Success(await FlujoDeCajaAsync(mio, desde, hasta, ct)),
+            VistasDeTesoreria.CuentasPorPagar => await CuentasPorPagarAsync(ct),
+            VistasDeTesoreria.ArchivosDePago => Result.Success(await ArchivosDePagoAsync(Ve, cuentas, desde, hasta, ct)),
+            VistasDeTesoreria.ResultadosDelGiro => Result.Success(await ResultadosDelGiroAsync(Ve, filtro, cuentas, desde, hasta, ct)),
             _ => Result.Failure<TablaExportable>(new Error(CodigoVistaDesconocida, $"«{request.Vista}» no es una vista de Tesorería.")),
         };
     }
@@ -96,9 +99,9 @@ public sealed partial class TreasuryReportQueryHandler(
             var dias = corte.DayNumber - DateOnly.FromDateTime(o.ReceivedAt).DayNumber;
             return new FilaExportable(
             [
-                o.Status.ToString(), o.Number, o.Origin.ToString(), o.OrderKind, o.Form.ToString(), o.BeneficiaryName, o.BeneficiaryTaxId, o.NetAmount, o.PayDate,
+                Common.NombresDeTesoreria.Orden(o.Status), o.Number, Common.NombresDeTesoreria.Origen(o.Origin), o.OrderKind, Common.NombresDeTesoreria.Forma(o.Form), o.BeneficiaryName, o.BeneficiaryTaxId, o.NetAmount, o.PayDate,
                 o.ReceivedAt.ToString("yyyy-MM-dd"), dias, o.Lote, o.Cuenta is int c ? Cuenta(cuentas, c) : null, o.PublicId,
-            ], Seccion: o.Status.ToString(), Resaltada: o.Status is PaymentOrderState.Pending);
+            ], Seccion: Common.NombresDeTesoreria.Orden(o.Status), Resaltada: o.Status is PaymentOrderState.Pending);
         }).ToList();
         return new TablaExportable("Órdenes de pago por estado", $"Vivas al {corte:dd/MM/yyyy}", columnas, filas,
             new FilaExportable(["Total", null, null, null, null, null, null, ordenes.Sum(o => o.NetAmount), null, null, null, null, null, null]), []);
@@ -116,7 +119,7 @@ public sealed partial class TreasuryReportQueryHandler(
         };
         var filas = lotes.Select(b => new FilaExportable(
         [
-            b.Number, Cuenta(cuentas, b.BankAccountId), b.Form.ToString(), b.PayDate, b.OrderCount, b.Total, b.GmfEstimate, b.Status.ToString(),
+            b.Number, Cuenta(cuentas, b.BankAccountId), Common.NombresDeTesoreria.FormaDeLote(b.Form), b.PayDate, b.OrderCount, b.Total, b.GmfEstimate, Common.NombresDeTesoreria.Lote(b.Status),
             b.PreparedAt.ToString("yyyy-MM-dd HH:mm"), b.ApprovedAt?.ToString("yyyy-MM-dd HH:mm"), b.SentAt?.ToString("yyyy-MM-dd HH:mm"), b.PublicId,
         ], Resaltada: b.Status is PaymentBatchState.RejectedByBank or PaymentBatchState.PartiallyConfirmed)).ToList();
         return new TablaExportable("Lotes de pago", Periodo(desde, hasta), columnas, filas,

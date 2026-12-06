@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Receipts.Accounting;
@@ -120,6 +121,13 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
         var resultado = ArqueoDeCaja.Arquear(esperado, conteos, estricto ? sellados.ShortageTreatment : faltanteSencillo,
             motivoSoloFueraDeTolerancia: !estricto);
         if (resultado.SinMotivo.Count > 0) return Falla(ErroresDeRecaudo.SinMotivo(resultado.SinMotivo));
+        // 2026-12-04: la diferencia que queda resuelta al registrar (dentro de la tolerancia, o con el arqueo sencillo) se contabiliza ya; la de un medio
+        // bancario necesita su cuenta propia, y sin ella se rechaza antes de escribir, no después en Contabilidad.
+        foreach (var l in resultado.Lineas.Where(l => l.Difference != 0m && (l.WithinTolerance || !estricto)))
+        {
+            var cuenta = await ComprobarCuentaDelMedioAsync(sesion, l.PaymentMeansId, ct);
+            if (cuenta.IsFailure) return Falla(cuenta.Error);
+        }
         return Result.Success(new Evaluado(resultado, detalle, estricto));
 
         static Result<Evaluado> Falla(Error e) => Result.Failure<Evaluado>(e);
@@ -165,12 +173,41 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
     }
 
     /// <summary>
+    /// 2026-12-04: que la diferencia de un medio bancario (transferencia o consignación) tenga a qué cuenta bancaria propia ir antes de aprobarla; sin ella
+    /// Contabilidad rechazaría el hecho (<c>Accounting.OwnBankAccount.NotLinked</c>). Los demás medios pasan.
+    /// </summary>
+    public async Task<Result> ComprobarCuentaDelMedioAsync(CashSession sesion, int paymentMeansId, CancellationToken ct)
+    {
+        var cuenta = await emision.CuentaPropiaDelMedioEnLaSesionAsync(sesion, paymentMeansId, ct);
+        return cuenta.IsFailure ? Result.Failure(cuenta.Error) : Result.Success();
+    }
+
+    /// <summary>
     /// El efecto de una diferencia ya resuelta (dentro de la tolerancia, o aprobada): el faltante a cargo del cajero (<c>RCD_CashierReceivables</c>) o al
     /// gasto, el sobrante a <c>RCD_CashSurpluses</c> con su fecha de paso a ingreso, y el hecho <c>DiferenciaDeArqueoAprobada</c>. Sin guardar.
     /// </summary>
     public async Task AplicarDiferenciaAsync(CashCountLine linea, CashSession sesion, int aprobador, DateOnly hoy, CancellationToken ct)
     {
         if (linea.Difference == 0m) return;
+        var personaPublicId = await RegistrarEfectoAsync(linea, sesion, hoy, ct);
+        await emision.DiferenciaDeArqueoAsync(linea, sesion, personaPublicId, aprobador, hoy, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-04, <c>Caja.CorreccionDelCuadre</c>: el efecto de una diferencia ya resuelta —la cuenta por cobrar al cajero o el sobrante— sin emitir su
+    /// hecho; devuelve sus líneas contables para que la corrección del arqueo las netee con el espejo del efecto anterior. Sin guardar.
+    /// </summary>
+    public async Task<IReadOnlyList<FactLineV1>> EfectoSinEmitirAsync(CashCountLine linea, CashSession sesion,
+        DateOnly hoy, CancellationToken ct)
+    {
+        if (linea.Difference == 0m) return [];
+        var personaPublicId = await RegistrarEfectoAsync(linea, sesion, hoy, ct);
+        return await emision.LineasDeDiferenciaAsync(linea, sesion, personaPublicId, ct);
+    }
+
+    /// <summary>La cuenta por cobrar al cajero o el sobrante de una diferencia; devuelve la persona del cajero (el tercero del hecho). Sin guardar.</summary>
+    private async Task<Guid?> RegistrarEfectoAsync(CashCountLine linea, CashSession sesion, DateOnly hoy, CancellationToken ct)
+    {
         var sellados = ValoresSelladosDeLaSesion.De(sesion);
         var personaDelCajero = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == sesion.CashierUserId).Select(u => u.PersonId).FirstOrDefaultAsync(ct);
         Guid? personaPublicId = personaDelCajero is { } p
@@ -191,6 +228,6 @@ public sealed class ArqueosDeSesion(IApplicationDbContext db, EmisionDeRecaudo e
                 });
                 break;
         }
-        await emision.DiferenciaDeArqueoAsync(linea, sesion, personaPublicId, aprobador, hoy, ct);
+        return personaPublicId;
     }
 }

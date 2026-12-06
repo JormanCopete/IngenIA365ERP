@@ -81,11 +81,30 @@ public static class ParametrosDeRecaudoYTesoreria
 
     /// <summary>
     /// 2026-12-02 (pedido del dueño): el cierre ciego con el arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la del
-    /// punto de venta: el cajero cuenta sin ver lo esperado y ve la diferencia al registrar el conteo; lo demás del arqueo sencillo sigue igual. Apagado (el
-    /// defecto) se ve lo esperado, como hasta ese día. Con el arqueo estricto manda lo sellado en la sesión (<see cref="CajaArqueoCiego"/>). Se lee al momento
-    /// de cada operación, así rige también en las sesiones ya abiertas.
+    /// punto de venta: el cajero cuenta sin ver lo esperado y ve la diferencia al registrar el conteo; lo demás del arqueo sencillo sigue igual. Con el arqueo
+    /// estricto manda lo sellado en la sesión (<see cref="CajaArqueoCiego"/>). Se lee al momento de cada operación, así rige también en las sesiones ya
+    /// abiertas. 2026-12-03 (pedido del dueño: contar a ciegas tarjetas y transferencias es demorado): pasó de sí/no a tres valores,
+    /// <see cref="CierreCiegoNo"/> (el defecto), <see cref="CierreCiegoSoloEfectivo"/> (los demás medios se ven y vienen llenos con lo esperado) y
+    /// <see cref="CierreCiegoTodosLosMedios"/> (como el 2026-12-02).
     /// </summary>
     public const string CajaCierreCiego = "Caja.CierreCiego";
+
+    /// <summary>Valores de <see cref="CajaCierreCiego"/>.</summary>
+    public const string CierreCiegoNo = "No", CierreCiegoSoloEfectivo = "SoloEfectivo", CierreCiegoTodosLosMedios = "TodosLosMedios";
+
+    /// <summary>
+    /// 2026-12-03 (feature 031, pedido del dueño): una sola persona hace todo en la caja de Recaudo. Quien registró una operación (o el cajero de la sesión) la
+    /// aprueba o la confirma con su segundo factor: las aprobaciones del motor de Recaudo, la anulación, la diferencia del arqueo y el sobrante, la entrega
+    /// entre cajas y desde el punto de venta, el custodio que recibe el efectivo y la conciliación de convenios. No cambian la atribución por monto, el
+    /// segundo factor, la liberación de alertas de cumplimiento ni la suplencia. Apagado (el defecto), como en la 015.
+    /// </summary>
+    public const string CajaUnaPersonaHaceTodo = "Caja.UnaPersonaHaceTodo";
+
+    /// <summary>
+    /// Feature 031 (FR-006): el código del medio de pago con que la caja usa los saldos a favor genéricos de la persona (no entra dinero: el medio debita el
+    /// pasivo del saldo por la matriz). Vacío = la caja no los ofrece.
+    /// </summary>
+    public const string CajaMedioDeSaldoAFavor = "Caja.MedioDeSaldoAFavor";
 
     /// <summary>
     /// 2026-11-28 (pedido del dueño): a dónde va el faltante del arqueo sencillo (<see cref="CajaArqueoEstricto"/> apagado), en la caja de Recaudo y en la
@@ -96,6 +115,19 @@ public static class ParametrosDeRecaudoYTesoreria
 
     /// <summary>Valores de <see cref="CajaFaltanteDelArqueoSencillo"/>.</summary>
     public const string FaltanteAlGasto = "Gasto", FaltanteAlCajero = "Cajero";
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño): cómo se corrige el cuadre de una caja de Recaudo cerrada mientras el día sigue abierto.
+    /// <see cref="CorreccionSoloSupervisor"/> (el defecto, como hasta ese día): el ajuste del supervisor con aprobación presente.
+    /// <see cref="CorreccionElCajeroCorrige"/>: el cajero corrige su arqueo con motivo y sin aprobación; el anterior queda reemplazado y en la contabilidad sólo
+    /// entra la diferencia. <see cref="CorreccionReaperturaConAprobacion"/>: el cajero pide reabrir su caja; la aprueba el cajero de la caja principal o, si
+    /// ésta no está abierta, un supervisor. <see cref="CorreccionAmbas"/>: las dos. El ajuste del supervisor sigue en todos los casos.
+    /// </summary>
+    public const string CajaCorreccionDelCuadre = "Caja.CorreccionDelCuadre";
+
+    /// <summary>Valores de <see cref="CajaCorreccionDelCuadre"/>.</summary>
+    public const string CorreccionSoloSupervisor = "SoloSupervisor", CorreccionElCajeroCorrige = "ElCajeroCorrige",
+        CorreccionReaperturaConAprobacion = "ReaperturaConAprobacion", CorreccionAmbas = "Ambas";
 
     /// <summary>
     /// 2026-11-23 (pedido del dueño): cómo se cuenta el efectivo al abrir y al arquear, en la caja de Recaudo y en la del punto de venta:
@@ -140,6 +172,14 @@ public static class ParametrosDeRecaudoYTesoreria
     /// solo paso.
     /// </summary>
     public const string CajaEntregaConConfirmacion = "Caja.EntregaConConfirmacion";
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño): la entrega a otra caja o a la caja principal y lo que se lleva a la caja fuerte no se limitan al efectivo esperado de
+    /// la sesión de Recaudo. Con la caja única el efectivo de las ventas del punto de venta entra a Recaudo sólo al arquear, y hasta entonces el tope no
+    /// dejaba entregarlo. Con «Sí» la sesión puede quedar en negativo durante el día; el arqueo del cierre cuenta lo que haya. Con «No» (el defecto) rige el
+    /// tope.
+    /// </summary>
+    public const string CajaMovimientoSinTopeDeEfectivo = "Caja.MovimientoSinTopeDeEfectivo";
 
     /// <summary>
     /// 2026-12-01 (pedido del dueño): en una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a
@@ -201,6 +241,8 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string ChequesDiasACuentaPorPagar = "Cheques.DiasACuentaPorPagar";
     public const string LotesTerceraPersonaParaResultado = "Lotes.TerceraPersonaParaResultado";
     public const string TesoreriaUnaPersonaHaceTodo = "UnaPersonaHaceTodo";
+    /// <summary>Feature 034 (D-01): los tipos de comprobante con que se causa un egreso directo, separados por comas.</summary>
+    public const string EgresoTiposDeComprobante = "Egreso.TiposDeComprobante";
     public const string CuentasDestinoDiasDeEspera = "CuentasDestino.DiasDeEspera";
     public const string CuentasDestinoExigeCertificacion = "CuentasDestino.ExigeCertificacion";
     public const string CuentasDestinoQuienPideAprueba = "CuentasDestino.QuienPideAprueba";
@@ -291,15 +333,30 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
                 "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",
                 true, R1),
+            SiNo(ModuloRecaudo, CajaMovimientoSinTopeDeEfectivo,
+                "La entrega de efectivo a otra caja o a la caja principal y lo que se lleva a la caja fuerte se registran por el valor que digita el cajero, aunque pase del efectivo esperado de su caja de Recaudo. Sirve con la caja única: el efectivo de las ventas del punto de venta entra a Recaudo al arquear y, hasta entonces, no se podía entregar. La caja puede quedar en negativo durante el día y el arqueo del cierre muestra la diferencia si la hay. Con «No» no se entrega más de lo esperado.",
+                false, R1),
             SiNo(ModuloRecaudo, CajaArqueoEstricto,
                 "Arqueo estricto en la caja de Recaudo y en la del punto de venta. Con «No» (el defecto) el arqueo es sencillo: se ve lo esperado, el motivo se pide sólo si la diferencia pasa la tolerancia, la diferencia queda resuelta al cerrar con el faltante al gasto, la sesión olvidada la cierra su cajero o un supervisor sin testigo, el movimiento con la bóveda no pide segundo custodio y el acta y los soportes son opcionales. Con «Sí» rigen el arqueo ciego, la doble custodia, el tratamiento del faltante y la aprobación por otra persona.",
                 false, R1),
             Eleccion(ModuloRecaudo, CajaFaltanteDelArqueoSencillo,
                 "A dónde va el faltante con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta: «Gasto» (el defecto) o «Cajero», a la cuenta por cobrar al cajero (rol «Cuenta por cobrar al cajero» en Recaudo, «Faltante» en el punto de venta) con él como tercero. El sobrante lleva siempre al cajero como tercero; si va a una cuenta por pagar al cajero o al ingreso lo decide la cuenta del rol «Sobrantes de caja» (Recaudo) y «Sobrante» (punto de venta).",
                 [FaltanteAlGasto, FaltanteAlCajero], FaltanteAlGasto, R1),
-            SiNo(ModuloRecaudo, CajaCierreCiego,
-                "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta: el cajero cuenta sin ver lo esperado ni la diferencia y la ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
+            Eleccion(ModuloRecaudo, CajaCierreCiego,
+                "Cierre ciego con el arqueo sencillo (Caja.ArqueoEstricto en «No»), en Recaudo y en el punto de venta. «No» (el defecto): se ve lo esperado. «SoloEfectivo»: el efectivo se cuenta sin ver lo esperado; tarjetas, transferencias y demás medios muestran lo esperado y vienen llenos con él. «TodosLosMedios»: ningún medio muestra lo esperado. Lo oculto se ve al registrar el conteo. Si la diferencia pasa la tolerancia y no escribió el motivo, el sistema lo pide antes de cerrar. Lo demás del arqueo sencillo sigue igual. En el punto de venta, quien ve todas las sesiones sigue viendo lo esperado de las ajenas, no de la suya. Con el arqueo estricto manda «El cajero cuenta sin ver lo esperado» (Caja.ArqueoCiego).",
+                [CierreCiegoNo, CierreCiegoSoloEfectivo, CierreCiegoTodosLosMedios], CierreCiegoNo, R1),
+            Eleccion(ModuloRecaudo, CajaCorreccionDelCuadre,
+                "Cómo se corrige el cuadre de una caja de Recaudo ya cerrada mientras el día no se ha cerrado. «SoloSupervisor» (el defecto): sólo el ajuste del supervisor, con aprobación presente. «ElCajeroCorrige»: en Mi caja, «Corregir mi arqueo» abre el mismo arqueo con lo que contó; pide motivo y no aprobación, el arqueo anterior queda reemplazado y en la contabilidad sólo entra la diferencia. «ReaperturaConAprobacion»: el cajero pide reabrir su caja con un motivo; la aprueba o la rechaza el cajero de la caja principal o, si ésta no está abierta, un supervisor; aprobada, la caja vuelve a abrir, el arqueo de cierre se anula con su reverso contable y el cajero registra lo que faltó y vuelve a cerrar. «Ambas»: las dos. No se corrige ni se reabre si la caja principal ya recibió el efectivo del cierre, si se llevó a la caja fuerte, si la diferencia ya se cobró o pasó a ingreso o si el supervisor ya ajustó la caja: queda el ajuste del supervisor.",
+                [CorreccionSoloSupervisor, CorreccionElCajeroCorrige, CorreccionReaperturaConAprobacion, CorreccionAmbas], CorreccionSoloSupervisor, R1),
+            SiNo(ModuloRecaudo, CajaUnaPersonaHaceTodo,
+                "Una sola persona hace todo en la caja (feature 031): quien registra una operación también la aprueba o la confirma con su segundo factor —fecha valor anterior, anulación, egreso vario, ajuste y reclasificación de la sesión, diferencia del arqueo, sobrante a ingreso, clasificación de partidas, entrega entre cajas y desde el punto de venta, custodio que recibe el efectivo y conciliación de convenios—. Siguen rigiendo el monto máximo de cada aprobador y el segundo factor; las alertas de cumplimiento (SARLAFT) las sigue liberando otra persona. Queda en la auditoría que se hizo sin segunda persona.",
                 false, R1),
+            new()
+            {
+                Modulo = ModuloRecaudo, Clave = CajaMedioDeSaldoAFavor, Tipo = TipoDeParametro.Text, DefectoSeguro = string.Empty, AdmiteVacio = true, DisponibleDesde = R1,
+                Patron = @"^[A-Za-z0-9_\-]{1,20}$",
+                Descripcion = "Código del medio de pago «Saldo a favor» (feature 031): con él la caja usa los saldos a favor de la persona para pagar cualquier ítem del recibo, de lo más antiguo a lo más nuevo, sin que entre dinero. El medio se crea sin arqueo y su rol «Medio por cobrar» va en la matriz de Recaudo a la cuenta donde viven los saldos a favor (la del rol «Puente de devolución»). Anular el recibo devuelve el saldo. Vacío = la caja no ofrece los saldos a favor.",
+            },
             SiNo(ModuloRecaudo, CajaCajeroApruebaSuDiferencia,
                 "Quien contó o cerró la sesión aprueba con motivo su propia diferencia de arqueo sobre la tolerancia (sin otra persona): para cooperativas donde una sola persona atiende la caja. El tope del permiso Receipts.Count.ApproveDifference sigue rigiendo.",
                 false, R1),
@@ -427,6 +484,11 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloTesoreria, TesoreriaUnaPersonaHaceTodo,
                 "Una sola persona hace todo en Tesorería (feature 030): quien prepara un lote o un traslado también lo aprueba, descarga el archivo del lote y revisa sus órdenes marcadas, y una orden manual queda aprobada con una sola aprobación, que puede dar quien la preparó (nunca el beneficiario). Queda el nombre de quien hizo cada paso en la auditoría.",
                 false, T0),
+            new()
+            {
+                Modulo = ModuloTesoreria, Clave = EgresoTiposDeComprobante, Tipo = TipoDeParametro.Text, DefectoSeguro = "CG", DisponibleDesde = T0,
+                Descripcion = "Tipos de comprobante con que se causa un egreso directo (feature 034), por código y separados por comas (por ejemplo «CG» o «CG,CEC»). Sólo sirven tipos de uso manual y activos; los demás no aparecen en el egreso.",
+            },
             SiNo(ModuloTesoreria, LotesTerceraPersonaParaResultado, "El resultado de un lote lo registra una tercera persona, distinta de quien lo preparó y quien lo aprobó (D18).", false, T0),
             SiNo(ModuloTesoreria, CuentasDestinoExigeCertificacion,
                 "La cuenta bancaria de una persona (cuenta destino de giros) exige la certificación bancaria adjunta (PDF) al pedirla. Con «No» se digitan banco y número sin certificación; adjuntarla sigue siendo posible.",

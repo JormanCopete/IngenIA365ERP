@@ -14,6 +14,13 @@ public sealed record DiaDeCalendarioDto(DateOnly Date, int Orders, decimal Total
 
 public sealed record ConversionDeCuentaPorPagarRequest(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate, string? Concept);
 
+/// <summary>Feature 034: una línea de «Programar pago»: la cuenta por pagar, el valor, la fecha, el concepto y la cuenta propia de salida. (nuevo)</summary>
+public sealed record ProgramacionDeCuentaPorPagarRequest(Guid PersonPublicId, string CrossDocument, decimal Amount, DateOnly? PayDate, string? Concept,
+    Guid? BankAccountPublicId);
+
+/// <summary>Feature 034: el problema de una línea al programar (posición desde 0, documento, código y mensaje), en <c>data.lines</c> del rechazo. (nuevo)</summary>
+public sealed record ProblemaDeProgramacionDto(int Index, string Document, string Code, string Message);
+
 /// <summary>Cliente tipado de las cuentas por pagar de T2 (feature 015, fase 42; api.md §13). (nuevo)</summary>
 public sealed class CuentasPorPagarClient(HttpClient http, CentralAuthClient auth)
 {
@@ -26,6 +33,11 @@ public sealed class CuentasPorPagarClient(HttpClient http, CentralAuthClient aut
     public Task<ResultadoDeInventario<IReadOnlyList<DiaDeCalendarioDto>>> CalendarioAsync(DateOnly? desde, DateOnly? hasta, CancellationToken ct = default) =>
         EnvioDeRecaudo.EnviarAsync<IReadOnlyList<DiaDeCalendarioDto>>(http, auth, HttpMethod.Get, EnvioDeVentas.ConQuery($"{Base}/calendar",
             EnvioDeVentas.Query(("from", EnvioDeVentas.Texto(desde)), ("to", EnvioDeVentas.Texto(hasta)))), null, null, null, ct);
+
+    /// <summary>Feature 034: programa varias cuentas por pagar de una vez, todo o nada (<c>Treasury.Payable.BulkInvalid</c> trae los problemas por línea).</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<CuentaPorPagarDto>>> ProgramarAsync(IReadOnlyList<ProgramacionDeCuentaPorPagarRequest> lineas, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        EnvioDeRecaudo.EnviarAsync<IReadOnlyList<CuentaPorPagarDto>>(http, auth, HttpMethod.Post, $"{Base}/orders/bulk", new { items = lineas }, clave, null, ct);
 
     public Task<ResultadoDeInventario<CuentaPorPagarDto>> ConvertirAsync(ConversionDeCuentaPorPagarRequest r, ClaveDeOperacion clave, CancellationToken ct = default) =>
         EnvioDeRecaudo.EnviarAsync<CuentaPorPagarDto>(http, auth, HttpMethod.Post, $"{Base}/orders", r, clave, null, ct);

@@ -83,7 +83,7 @@ El trámite **nace en Cartera** (D16) y Asociados sólo cambia el estado cuando 
 | Paso | Quién | Qué pasa |
 |---|---|---|
 | Radicar | `.File` | causa (voluntario, exclusión, fallecimiento, otra), fecha efectiva no anterior a la radicación; se puede desistir |
-| Aprobar o negar | `.Approve`, otra persona | con el **punto de un acta cerrada** cuyo asunto es este trámite (el asunto `AsuntoDeRetiroDeAsociado`: quien radicó no vota). Al aprobar sale `RetiroDeAsociadoAprobado` a Asociados, que deja el estado «R», la fecha y el motivo traducido por `Captaciones.MotivosDeRetiroDeAsociados` |
+| Aprobar o negar | `.Approve`, otra persona (la misma con `Segregacion.UnaPersonaHaceTodo`) | con el **punto de un acta cerrada** cuyo asunto es este trámite (el asunto `AsuntoDeRetiroDeAsociado`: quien radicó no vota). Con `Captaciones.RetiroExigeActa` en «No» (2026-12-03) se decide sin acta: la pantalla pide sólo la fecha y el motivo. Al aprobar sale `RetiroDeAsociadoAprobado` a Asociados, que deja el estado «R», la fecha y el motivo traducido por `Captaciones.MotivosDeRetiroDeAsociados` |
 | Vista previa y liquidar | `.Settle` (atribución con monto) | ver §6; la liquidación queda emitida como documento |
 | Aprobar la devolución | `.Approve`, otra persona que quien liquidó | ordena el giro de lo que quedó por devolver |
 | Pagado | Tesorería | cuando todas las órdenes están giradas y no queda saldo, las cuentas se cancelan |
@@ -104,6 +104,12 @@ En una sola transacción, bajo el cerrojo de la persona, sus créditos y sus cue
 4. **Devolución**: lo que sobra, por orden de giro, con plazo = fecha efectiva + días de la línea (o `Captaciones.DiasPlazoDevolucionAportes`).
 5. **Mínimo irreducible**: si el capital social después de todo quedaría bajo `Aportes.MinimoIrreducibleEntidad`, se **retiene la parte de
    aportes** de la devolución (los ahorros sí se devuelven, D43) y sale la alerta `Cartera.DevolucionRetenidaPorMinimo`.
+
+**Varias cuentas de aportes** (2026-12-04): si el asociado tiene más de una cuenta de aportes viva, entran **todas** a la liquidación: suman al
+cruce, a las pérdidas y a la devolución. La pantalla muestra cada cuenta con su saldo y una casilla. Al desmarcar una, la vista previa se recalcula
+sin ella, y esa cuenta queda abierta después del retiro. Siempre debe quedar al menos una marcada. «Ver la liquidación» vuelve a marcarlas todas.
+Una cuenta elegida que está en cero sale como línea de saldo en cero, para que se cancele con el retiro. Hasta ese día sólo entraba la cuenta del
+trámite (la más nueva al radicar): si estaba en cero, la liquidación salía vacía aunque las otras tuvieran saldo.
 
 Los CDAT y los contractuales vivos van como líneas **informativas**: siguen hasta su vencimiento y no impiden el pago.
 

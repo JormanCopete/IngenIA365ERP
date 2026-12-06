@@ -1,5 +1,6 @@
-using System.Globalization;
+﻿using System.Globalization;
 using IngenIA365ERP.Application.Receipts.Sessions;
+using IngenIA365ERP.Domain.Enums.Receipts;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -21,7 +22,16 @@ public static class DocumentosDeRecaudoReport
                       + $" · base {Pesos(m.OpeningBase)}" + (m.Blind ? " · arqueo ciego" : string.Empty)
                       + (m.Deferred ? $" · arqueo diferido con testigo {m.Witness}" : string.Empty);
         return Documento(m.Company, "Cierre de sesión de caja", m.Number, m.VerificationCode, $"{m.CollectionPoint} · caja {m.CashBox}",
-            $"Día {m.BusinessDate:yyyy-MM-dd} · {m.State}", detalle, col => Lineas(col, m.Lines),
+            $"Día {m.BusinessDate:yyyy-MM-dd} · {m.State}", detalle, col =>
+            {
+                Lineas(col, m.Lines);
+                // 2026-12-03 (pedido del dueño): informativos, los movimientos de efectivo de la sesión y con qué caja.
+                if (m.Movements is { Count: > 0 } movimientos)
+                {
+                    col.Item().PaddingTop(10).Text("Movimientos de efectivo (informativo: lo esperado ya los cuenta)").SemiBold();
+                    Movimientos(col, movimientos);
+                }
+            },
             row => { Firma(row, "Cajero", m.Cashier); row.ConstantItem(40); Firma(row, m.Deferred ? "Testigo" : "Supervisor", m.Witness ?? string.Empty); });
     }
 
@@ -31,7 +41,9 @@ public static class DocumentosDeRecaudoReport
         var detalle = $"Sesiones {m.Sessions} · recibos {m.Receipts} · anulaciones {m.Voidings} · cerró {m.ClosedBy}"
                       + (m.ByDelegate ? " (suplente)" : string.Empty) + $" · {Hora(m.ClosedAt)}";
         return Documento(m.Company, "Cierre del día del punto", m.Number, m.VerificationCode, m.CollectionPoint, $"Día {m.BusinessDate:yyyy-MM-dd}", detalle,
-            col => col.Item().Table(t =>
+            col =>
+            {
+            col.Item().Table(t =>
             {
                 t.ColumnsDefinition(c => { c.RelativeColumn(2); c.ConstantColumn(90); c.ConstantColumn(90); c.ConstantColumn(90); });
                 t.Header(h =>
@@ -51,7 +63,18 @@ public static class DocumentosDeRecaudoReport
                 t.Cell().BorderTop(1).Padding(2).AlignRight().Text(Pesos(m.Lines.Sum(l => l.Expected))).Bold();
                 t.Cell().BorderTop(1).Padding(2).AlignRight().Text(Pesos(m.Lines.Sum(l => l.Counted))).Bold();
                 t.Cell().BorderTop(1).Padding(2).AlignRight().Text(Pesos(m.Lines.Sum(l => l.Difference))).Bold();
-            }),
+            });
+            // 2026-12-03 (pedido del dueño): anexo informativo con los movimientos de efectivo de cada caja —de dónde salió y a dónde fue—.
+            if (m.Movements is { Count: > 0 } cajas)
+            {
+                col.Item().PaddingTop(12).Text("Anexo: movimientos de efectivo entre cajas y con la caja fuerte (informativo)").SemiBold();
+                foreach (var caja in cajas)
+                {
+                    col.Item().PaddingTop(6).Text($"Caja {caja.CashBox}").Bold();
+                    Movimientos(col, caja.Movements);
+                }
+            }
+            },
             row => Firma(row, "Supervisor del punto", m.ClosedBy));
     }
 
@@ -154,6 +177,8 @@ public static class DocumentosDeRecaudoReport
                     }
                     // 2026-11-26 (pedido del dueño): el descuento por pago anticipado lo asume la cooperativa; el producto recibió la línea completa.
                     if (l.AdvanceDiscount is > 0m and var descuento) Renglon(col, "Descuento por pago anticipado (lo asume la cooperativa)", -descuento, ancho, chica);
+                    // Feature 032 (2026-12-03): el descuento de la opción del concepto vario (el SOAT) lo asume el fondo; el concepto recibió la línea completa.
+                    if (l.ConceptDiscount is > 0m and var delConcepto) Renglon(col, $"Descuento {l.ConceptDiscountOption} (lo asume el fondo)", -delConcepto, ancho, chica);
                     if (l.ModuleVoucher is not null) col.Item().PaddingLeft(8).Text($"Comprobante {l.ModuleVoucher}").FontSize(chica);
                     if (l.NoticeAccepted) col.Item().PaddingLeft(8).Text("Aceptó el aviso del pago anticipado").FontSize(chica);
                     if (l.FinalityUntil is { } f) col.Item().PaddingLeft(8).Text($"En firme desde {f:dd/MM/yyyy}").FontSize(chica);
@@ -162,7 +187,7 @@ public static class DocumentosDeRecaudoReport
                 if (m.TotalDiscount > 0m)
                 {
                     col.Item().Row(r => { r.RelativeItem().Text("Total aplicado"); r.ConstantItem(ancho).AlignRight().Text(Pesos(m.TotalApplied)); });
-                    col.Item().Row(r => { r.RelativeItem().Text("Descuento por pago anticipado"); r.ConstantItem(ancho).AlignRight().Text(Pesos(-m.TotalDiscount)); });
+                    col.Item().Row(r => { r.RelativeItem().Text("Descuentos"); r.ConstantItem(ancho).AlignRight().Text(Pesos(-m.TotalDiscount)); });
                 }
                 col.Item().Row(r => { r.RelativeItem().Text("TOTAL PAGADO").Bold(); r.ConstantItem(ancho).AlignRight().Text(Pesos(m.TotalApplied - m.TotalDiscount)).Bold(); });
 
@@ -332,6 +357,85 @@ public static class DocumentosDeRecaudoReport
             row => { Firma(row, "Entregó", m.Cashier); row.ConstantItem(40); Firma(row, "Recibí conforme", m.ReceivedBy ?? m.Beneficiary); });
     }
 
+    /// <summary>
+    /// 2026-12-03 (pedido del dueño): el comprobante de un movimiento de efectivo —de qué caja salió y a dónde fue, el valor, los billetes si se contaron y las
+    /// firmas de quien entrega y quien recibe—.
+    /// </summary>
+    public static byte[] Movimiento(MovimientoDeEfectivoModel m)
+    {
+        ArgumentNullException.ThrowIfNull(m);
+        return Documento(m.Company, m.Title, m.Number, m.VerificationCode, Hora(m.MovedAt), string.Empty, $"Registró {m.RegisteredBy}",
+            col =>
+            {
+                void Fila(string rotulo, string? valor)
+                {
+                    if (string.IsNullOrWhiteSpace(valor)) return;
+                    col.Item().Row(r =>
+                    {
+                        r.ConstantItem(140).Text(rotulo).SemiBold();
+                        r.RelativeItem().Text(valor);
+                    });
+                }
+                Fila("Sale de", m.From);
+                Fila("Va a", m.To);
+                Fila("Valor", Pesos(m.Amount));
+                Fila("Motivo", m.Reason);
+                Fila("Estado", m.State);
+                if (m.Denominations.Count > 0)
+                {
+                    col.Item().PaddingTop(8).Text("Billetes y monedas").SemiBold();
+                    col.Item().Table(t =>
+                    {
+                        t.ColumnsDefinition(c => { c.ConstantColumn(110); c.ConstantColumn(70); c.ConstantColumn(110); });
+                        t.Header(h =>
+                        {
+                            h.Cell().BorderBottom(1).Padding(2).AlignRight().Text("Denominación").Bold();
+                            h.Cell().BorderBottom(1).Padding(2).AlignRight().Text("Cantidad").Bold();
+                            h.Cell().BorderBottom(1).Padding(2).AlignRight().Text("Valor").Bold();
+                        });
+                        foreach (var d in m.Denominations)
+                        {
+                            t.Cell().Padding(2).AlignRight().Text(d.Value.ToString("N0", Co));
+                            t.Cell().Padding(2).AlignRight().Text(d.Quantity.ToString("N0", Co));
+                            t.Cell().Padding(2).AlignRight().Text(Pesos(d.Amount));
+                        }
+                    });
+                }
+                else
+                    col.Item().PaddingTop(4).Text("Contado con un solo valor (sin billete por billete).").Italic();
+            },
+            row => { Firma(row, "Entrega", m.DeliveredBy); row.ConstantItem(40); Firma(row, "Recibe", m.ReceivedBy); });
+    }
+
+    /// <summary>Los movimientos de efectivo de una caja: número, hora, qué fue, con qué caja, el valor con signo (positivo entró) y el motivo.</summary>
+    private static void Movimientos(ColumnDescriptor col, IReadOnlyList<MovimientoDeEfectivoDto> movimientos) =>
+        col.Item().Table(t =>
+        {
+            t.ColumnsDefinition(c =>
+            {
+                c.ConstantColumn(55); c.ConstantColumn(38); c.RelativeColumn(2.2f); c.RelativeColumn(2f); c.ConstantColumn(75); c.RelativeColumn(1.8f);
+            });
+            t.Header(h =>
+            {
+                foreach (var titulo in new[] { "Número", "Hora", "Movimiento", "Con la caja" }) h.Cell().BorderBottom(1).Padding(2).Text(titulo).Bold();
+                h.Cell().BorderBottom(1).Padding(2).AlignRight().Text("Valor").Bold();
+                h.Cell().BorderBottom(1).Padding(2).Text("Motivo").Bold();
+            });
+            foreach (var mv in movimientos)
+            {
+                t.Cell().Padding(2).Text(mv.Number);
+                t.Cell().Padding(2).Text(mv.MovedAt.ToLocalTime().ToString("HH:mm", Co));
+                t.Cell().Padding(2).Text(mv.Description);
+                t.Cell().Padding(2).Text(mv.Counterpart ?? (mv.Kind is CashMovementKindR.WithdrawToVault or CashMovementKindR.SupplyFromVault
+                    ? DocumentoDeMovimientoDeEfectivo.CajaFuerte : string.Empty));
+                t.Cell().Padding(2).AlignRight().Text(Pesos(mv.Amount));
+                t.Cell().Padding(2).Text(mv.Reason);
+            }
+            t.Cell().ColumnSpan(4).BorderTop(1).Padding(2).Text("Neto de los movimientos").Bold();
+            t.Cell().BorderTop(1).Padding(2).AlignRight().Text(Pesos(movimientos.Sum(x => x.Amount))).Bold();
+            t.Cell().BorderTop(1).Padding(2).Text(string.Empty);
+        });
+
     private static void Lineas(ColumnDescriptor col, IReadOnlyList<LineaDelDocumentoDto> lineas) =>
         col.Item().Table(t =>
         {
@@ -386,4 +490,6 @@ public sealed class DocumentosDeRecaudoPdfRenderer : IDocumentosDeRecaudoEnPdf
     public byte[] Anulacion(Application.Receipts.Voidings.AnulacionModel modelo) => DocumentosDeRecaudoReport.Anulacion(modelo);
 
     public byte[] Egreso(Application.Receipts.Disbursements.EgresoModel modelo) => DocumentosDeRecaudoReport.Egreso(modelo);
+
+    public byte[] Movimiento(MovimientoDeEfectivoModel modelo) => DocumentosDeRecaudoReport.Movimiento(modelo);
 }

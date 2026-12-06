@@ -101,10 +101,31 @@ public class ResolucionDeDestinoTests
     }
 
     [Fact]
-    public async Task Lo_que_no_le_falta_la_cuenta_o_ya_esta_en_un_lote_no_se_toca()
+    public async Task Cambia_la_cuenta_que_el_beneficiario_no_tiene_registrada_por_una_registrada()
+    {
+        // 2026-12-04 (decisión del dueño, producción): un desembolso a tercero llegó con una cuenta que el tercero no tenía registrada.
+        var orden = _t.Orden(estado: PaymentOrderState.Pending, forma: PaymentForm.ThirdPartyPayment);
+        orden.DestinationAccountNumber = "00099988877";
+        orden.PendingReasonsJson = $"[\"{ErroresDeTesoreria.CodigoDestinoNoRegistrado}\"]";
+        _t.E.Db.SaveChanges();
+
+        var r = await Completar().Handle(new CompletePaymentOrderDestinationCommand(orden.PublicId, _t.CuentaDeLaBeneficiaria.PublicId, "Cuenta registrada del tercero")
+        {
+            OperationKey = Guid.NewGuid(),
+        }, default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.Status.Should().Be(PaymentOrderState.Ready);
+        orden.DestinationAccountNumber.Should().Be("123456789");
+        orden.PersonBankAccountId.Should().Be(_t.CuentaDeLaBeneficiaria.Id);
+        Eventos().Should().Contain(ResolucionDeDestinoDeOrdenes.EventoCuentaCompletada);
+    }
+
+    [Fact]
+    public async Task Lo_que_no_esta_pendiente_por_la_cuenta_o_ya_esta_en_un_lote_no_se_toca()
     {
         var conCuenta = _t.Orden(estado: PaymentOrderState.Pending);
-        conCuenta.PendingReasonsJson = $"[\"{ErroresDeTesoreria.CodigoDestinoNoRegistrado}\"]";
+        conCuenta.PendingReasonsJson = $"[\"{ErroresDeTesoreria.CodigoDestinoEnEspera}\"]";
         _t.E.Db.SaveChanges();
         (await PorCheque().Handle(new PayPaymentOrderByCheckCommand(conCuenta.PublicId, "Motivo") { OperationKey = Guid.NewGuid() }, default))
             .Error.Code.Should().Be("Treasury.Order.DestinationNotMissing");

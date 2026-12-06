@@ -92,7 +92,7 @@ las conciliaciones cerradas del mes quedan desactualizadas y se vuelven a concil
 |---|---|---|
 | Notas bancarias (GMF, comisiones, intereses, impuestos) | `/tesoreria/notas-bancarias` | `Treasury.BankNotes.Register` · `.Approve` |
 | Reglas de emparejamiento de la conciliación | `/tesoreria/reglas-de-conciliacion` | `Treasury.Reconciliation.View` · `.Work` |
-| Cuentas por pagar y calendario de pagos | `/tesoreria/cuentas-por-pagar` | `Treasury.Payables.View` · `.Manage` · `.Pay` |
+| Cuentas por pagar y calendario de pagos (desde la 034, en la Bandeja de pagos) | `/tesoreria/bandeja` | `Treasury.Orders.View` · `Treasury.Payables.Pay` |
 | Posición de liquidez y sus fotos | `/tesoreria/liquidez` | `Treasury.Liquidity.View` · `.Manage` |
 | Flujo de caja proyectado | `/tesoreria/flujo-de-caja` | `Treasury.Liquidity.View` · `.Manage` |
 | Tablero de Tesorería | `/tesoreria/tablero` | `Treasury.Liquidity.View` |
@@ -106,8 +106,9 @@ las conciliaciones cerradas del mes quedan desactualizadas y se vuelven a concil
 - **Pagos a proveedores y cuentas por pagar**: desde T2 se pagan por Tesorería. Las facturas de proveedor **a crédito** que Comercial
   confirma llegan a la bandeja con su vencimiento como fecha de pago y su neto; si Comercial la anula antes de enviarla al banco, sale del
   lote. Las **cuentas por pagar contables** (las cuentas que la matriz de Tesorería asigna al rol de cuenta por pagar) se ven por tercero y
-  documento cruce y se convierten en orden por todo o por una parte. Tesorería no registra facturas ni causa gastos: paga lo causado. El
-  **calendario** agrupa lo abierto por fecha de pago.
+  documento cruce y se convierten en orden por todo o por una parte (desde la 034, varias a la vez con «Programar pago» en la Bandeja).
+  Tesorería no registra facturas ni causa gastos: paga lo causado. El **calendario** agrupa lo abierto por fecha de pago (Bandeja, pestaña
+  «Programado»). Ver [tesoreria-egreso-directo.md](tesoreria-egreso-directo.md).
 - **Firmas del lote**: al aprobar un lote, las aprobaciones tienen que venir de los firmantes vigentes de la cuenta en una combinación
   válida para el monto —uno que firme solo por ese valor o dos que firmen en conjunto—. Una cuenta sin firmantes registrados no exige nada.
 - **Cheque cobrado tarde**: si un cheque que ya había pasado a cuenta por pagar se cobra después, al marcarlo cobrado se contabiliza contra

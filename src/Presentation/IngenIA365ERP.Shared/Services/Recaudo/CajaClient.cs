@@ -18,7 +18,20 @@ namespace IngenIA365ERP.Shared.Services.Recaudo;
 public sealed record ConceptoVarioPagableDto(Guid MiscConceptPublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument,
     bool RequiresInvoice, decimal? MaxAmount, int ThirdPartyMode = 1, Guid? DefaultThirdPartyPublicId = null, string? DefaultThirdPartyName = null,
     decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false, int CrossDocumentMode = 0,
-    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null);
+    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null, IReadOnlyList<OpcionDeDescuentoDeConceptoDto>? DiscountOptions = null);
+
+/// <summary>
+/// Feature 032 (2026-12-03, pedido del dueño): una opción de descuento de un concepto vario (el SOAT): porcentaje (<see cref="Fraction"/>) o valor fijo
+/// (<see cref="Amount"/>), con vigencia; <see cref="Status"/> 1 activa, 2 inactiva.
+/// </summary>
+public sealed record OpcionDeDescuentoDeConceptoDto(Guid PublicId, string Code, string Name, decimal Fraction, decimal? Amount, bool OnlyAssociates,
+    DateOnly ValidFrom, DateOnly? ValidTo, int Status)
+{
+    /// <summary>Cómo se lee lo que descuenta: «50 %» o «$ 250.000».</summary>
+    public string Descuenta => Amount is > 0m and var fijo
+        ? fijo.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))
+        : (Fraction * 100m).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+}
 
 /// <summary>2026-11-23: un anticipo de concepto disponible de la persona, con el medio con que la caja lo cruza.</summary>
 public sealed record AnticipoDisponibleDto(Guid MiscConceptPublicId, string ConceptCode, string ConceptName, decimal Balance, Guid? MeansPublicId, string? MeansCode,
@@ -163,18 +176,26 @@ public sealed record ExigiblesPagablesDto(IReadOnlyList<ExigiblePagableDto> Inst
 public sealed record LoQuePuedePagarDto(Guid PersonPublicId, string PersonName, string? TaxId, bool IsAssociate, ListadoPagableDto? Obligations,
     CuentasPagablesDto? Accounts, ExigiblesPagablesDto? DueInstallments, IReadOnlyList<ConceptoVarioPagableDto> MiscConcepts, IReadOnlyList<string> Notices,
     IReadOnlyList<string>? PriorityClasses = null, bool OverdueOnlyDue = true, bool MinimumOneInstallment = true, bool PreselectDueOnSelect = false,
-    IReadOnlyList<AnticipoDisponibleDto>? Advances = null, bool OverdueAllowsAdvance = false);
+    IReadOnlyList<AnticipoDisponibleDto>? Advances = null, bool OverdueAllowsAdvance = false, SaldoAFavorDisponibleDto? CreditBalance = null);
+
+/// <summary>Feature 031 (FR-006): los saldos a favor de la persona que la caja ofrece con el medio «Saldo a favor».</summary>
+public sealed record SaldoAFavorDisponibleDto(decimal Balance, Guid MeansPublicId, string MeansCode, string MeansName);
 
 public sealed record ItemPedidoRequest(int Target, decimal Amount, Guid? ProductPublicId = null, Guid? BeneficiaryPersonPublicId = null, int? LoanModality = null,
     int? AccountModality = null, int? Choice = null, int? InstallmentNumber = null, IReadOnlyList<Guid>? InstallmentPublicIds = null,
     bool AdvanceNoticeAccepted = false, Guid? MiscConceptPublicId = null, string? CrossDocument = null, Guid? InvoicePublicId = null, Guid? ItemId = null,
-    int? PendingTarget = null, Guid? LoadObligationPublicId = null, string? ProductReference = null, bool ApplyAdvanceDiscount = false);
+    int? PendingTarget = null, Guid? LoadObligationPublicId = null, string? ProductReference = null, bool ApplyAdvanceDiscount = false,
+    string? DiscountOptionCode = null);
 
 /// <summary>
 /// 2026-11-26 (pedido del dueño): las cuotas que el asociado quiere anticipar, elegidas en el detalle de la obligación, y si el cajero aplica el descuento por
 /// pago anticipado a las que lo admiten.
 /// </summary>
-public sealed record AnticipoElegido(IReadOnlyList<CuotaDeObligacionDto> Cuotas, bool ConDescuento);
+/// <remarks>
+/// 2026-12-03 (pedido del dueño): <paramref name="Vencido"/> es lo que se abona a lo vencido cuando el cajero marcó sólo algunas cuotas vencidas (la suma de lo que
+/// deben, desde la más antigua) y ninguna por vencer: la caja lo pone en «Lo exigible» por ese valor. Nulo si no marcó vencidas o marcó cuotas por vencer.
+/// </remarks>
+public sealed record AnticipoElegido(IReadOnlyList<CuotaDeObligacionDto> Cuotas, bool ConDescuento, decimal? Vencido = null);
 
 public sealed record AlternativaDeAbonoDto(int? Choice, decimal AppliedAmount, JsonElement? NewPlan);
 
@@ -199,6 +220,12 @@ public sealed record ItemDeCajaDto(Guid ItemId, int Target, decimal Amount, Guid
 
     /// <summary>2026-12-01 (pedido del dueño, <c>Caja.RedondeoAlPeso</c>): el ítem que pone la caja con los centavos que le faltan a un crédito para el peso siguiente.</summary>
     public bool IsRounding { get; init; }
+
+    /// <summary>Feature 032 (2026-12-03): el descuento de la opción del concepto vario que asume el fondo; la persona paga el valor menos esto.</summary>
+    public decimal ConceptDiscount { get; init; }
+
+    /// <summary>Feature 032: el código de la opción de descuento del concepto.</summary>
+    public string? ConceptDiscountOptionCode { get; init; }
 }
 
 /// <summary>2026-11-17: lo que un pago abona a un rubro (capital, interés corriente, interés de mora, seguro…).</summary>
@@ -248,6 +275,11 @@ public sealed record AplicacionDelReciboDto(Guid PublicId, int Ordinal, int Targ
 {
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado que asumió la cooperativa; nulo sin descuento.</summary>
     public decimal? AdvanceDiscount { get; init; }
+
+    /// <summary>Feature 032 (2026-12-03): el descuento de la opción del concepto vario que asumió el fondo; nulo sin descuento.</summary>
+    public decimal? ConceptDiscount { get; init; }
+
+    public string? ConceptDiscountOptionCode { get; init; }
 }
 
 public sealed record MedioDelReciboDto(Guid PublicId, string MeansCode, decimal Amount, string? Reference, int Status, string? MeansName = null);
@@ -257,7 +289,7 @@ public sealed record ReciboDto(Guid PublicId, string Number, int Status, int Cha
     string VerificationCode, IReadOnlyList<AplicacionDelReciboDto> Applications, IReadOnlyList<MedioDelReciboDto> Means)
 {
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado del recibo; lo pagado es lo aplicado menos esto.</summary>
-    public decimal TotalDiscount => Applications.Sum(a => a.AdvanceDiscount ?? 0m);
+    public decimal TotalDiscount => Applications.Sum(a => (a.AdvanceDiscount ?? 0m) + (a.ConceptDiscount ?? 0m));
 }
 
 /// <summary>

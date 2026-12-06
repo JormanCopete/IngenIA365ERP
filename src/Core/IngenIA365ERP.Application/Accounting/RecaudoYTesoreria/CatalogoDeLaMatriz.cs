@@ -94,6 +94,8 @@ public static class MatricesDeRecaudoYTesoreria
             // 2026-11-26 (pedido del dueño): el descuento de intereses por pago anticipado que asume la cooperativa; la cuenta puede ser un fondo, un gasto o el
             // ingreso por intereses al débito, así que no es un rol de resultado.
             R(RolesDeRecaudo.DescuentoPorPagoAnticipado, "Descuento por pago anticipado", Oficina),
+            // Feature 032 (2026-12-03, pedido del dueño): el descuento de una opción de un concepto vario (el SOAT), que asume un fondo; por concepto.
+            R(RolesDeRecaudo.DescuentoDeConceptoVario, "Descuento de concepto vario", Concepto, Oficina),
             // R1 (fase 30): las cuentas por cobrar comerciales que se cobran en el recibo, con tercero y factura.
             R(RolesDeRecaudo.CuentasPorCobrarComerciales, "Cuentas por cobrar comerciales"),
             // 2026-11-27 (feature 028, E4, T086): el débito del recibo sin caja con que el desembolso de un crédito nuevo recoge facturas; la cuenta es la del puente
@@ -107,7 +109,8 @@ public static class MatricesDeRecaudoYTesoreria
         [
             H(ReciboEmitidoV1.Type, "Recibo de caja", "RR", [RolesDeRecaudo.Caja, RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar, RolesDeRecaudo.ConceptoVario,
-                RolesDeRecaudo.CuentasPorCobrarComerciales, RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso),
+                RolesDeRecaudo.CuentasPorCobrarComerciales, RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso,
+                RolesDeRecaudo.DescuentoDeConceptoVario),
             H(ReciboDeBancoEmitidoV1.Type, "Recibo de banco", "RB", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.ConceptoVario),
             H(ReciboDePagaduriaEmitidoV1.Type, "Recibo de pagaduría", "RB", [RolesDeRecaudo.SaldoDePagadurias, RolesDeRecaudo.PuenteDelModulo]),
@@ -120,10 +123,13 @@ public static class MatricesDeRecaudoYTesoreria
                 RolesDeRecaudo.EfectivoEnTransito),
             H(MedioReclasificadoV1.Type, "Medio reclasificado", "MC", [RolesDeRecaudo.Caja],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar),
+            // 2026-12-04: la diferencia y el ajuste de un medio que no es efectivo llevan el rol de ese medio (banco, cheques, medio por cobrar).
             H(DiferenciaDeArqueoDeRecaudoAprobadaV1.Type, "Diferencia de arqueo aprobada", "MC", [RolesDeRecaudo.Caja],
-                RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.SobrantesDeCaja),
+                RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.SobrantesDeCaja,
+                RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar),
             H(AjusteDeSesionRegistradoV1.Type, "Ajuste de sesión", "MC", [RolesDeRecaudo.Caja],
-                RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Boveda),
+                RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Boveda,
+                RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar),
             H(SobranteLlevadoAIngresoV1.Type, "Sobrante llevado a ingreso", "MC", [RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.IngresoSobrantes]),
             H(DineroRetenidoEnCustodiaV1.Type, "Dinero retenido en custodia", "MC", [RolesDeRecaudo.Caja, RolesDeRecaudo.CustodiaPorLista]),
             H(CustodiaLiberadaV1.Type, "Custodia liberada", "MC", [RolesDeRecaudo.CustodiaPorLista], RolesDeRecaudo.Caja, RolesDeRecaudo.PuenteDeDevolucion),
@@ -131,7 +137,7 @@ public static class MatricesDeRecaudoYTesoreria
             H(ReciboAnuladoV1.Type, "Recibo anulado", "AR", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar, RolesDeRecaudo.ConceptoVario,
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.RecaudoPendienteDeAplicar, RolesDeRecaudo.CuentasPorCobrarComerciales,
-                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso),
+                RolesDeRecaudo.DescuentoPorPagoAnticipado, RolesDeRecaudo.RecogidaEnElDesembolso, RolesDeRecaudo.DescuentoDeConceptoVario),
             H(AplicacionReversadaPorModuloV1.Type, "Aplicación reversada por el módulo", "AR", [RolesDeRecaudo.PuenteDelModulo],
                 RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar,
                 RolesDeRecaudo.DescuentoPorPagoAnticipado),
@@ -214,6 +220,9 @@ public static class MatricesDeRecaudoYTesoreria
             // T2 (fase 44; contabilidad.md §4): la conciliación de una red de tarjetas (el medio por cobrar es el mismo rol de Recaudo, en la matriz de Tesorería).
             H(ConciliacionDeAdquirenteRegistradaV1.Type, "Conciliación de adquirente", "TB", [RolesDeTesoreria.Banco, RolesDeRecaudo.MedioPorCobrar],
                 RolesDeTesoreriaT2.ComisionesDeRed, RolesDeTesoreriaT2.IvaDescontable, RolesDeTesoreriaT2.RetencionesAFavor),
+            // Feature 034, D-04 (2026-12-04): el espejo de un pago confirmado por error. Sólo el banco es suyo: cada otra línea trae el hecho del pago que deshace y
+            // se resuelve con las reglas de ése (LineaDeHecho.TipoDelOriginal), así no pide reglas nuevas ni ensucia la completitud.
+            H(PagoGiradoReversadoV1.Type, "Pago girado reversado", "TP", [RolesDeTesoreria.Banco]),
         ]);
 
     public static IReadOnlyList<ModuloDeLaMatriz> Todas { get; } = [Recaudo, Tesoreria];

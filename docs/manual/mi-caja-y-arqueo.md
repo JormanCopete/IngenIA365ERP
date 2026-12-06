@@ -66,7 +66,10 @@ descargar. Los faltantes salen en rojo, los sobrantes en ámbar, y cada medio qu
 `/recaudo/sesiones/{id}/cierre` y `/pos/sesiones/{id}/cierre`:
 
 1. **Cuente.** Un renglón por medio de pago con un solo valor. El efectivo se cuenta con un valor o billete por billete, según
-   `Caja.FormaDeConteoDelEfectivo`. Al lado de cada medio se ven lo esperado y la diferencia mientras se cuenta.
+   `Caja.FormaDeConteoDelEfectivo`. Al lado de cada medio se ven lo esperado y la diferencia mientras se cuenta. Desde el 2026-12-03 (pedido del
+   dueño), los medios que se cuentan con un total (tarjetas, transferencias, cheques) **vienen llenos con lo esperado**: el cajero cambia sólo lo
+   que no cuadre. El efectivo, lo que se cuenta por lote o pago a pago (arqueo estricto) y lo que se cuenta a ciegas empiezan en cero
+   (`MedioAContar.ContadoInicial`).
 2. **Revise y cierre.** Un resumen por medio. Se pide el motivo donde hace falta, y cada pantalla agrega lo suyo: en Comercial, el retiro de cierre;
    en Recaudo, el testigo y el acta.
 
@@ -99,6 +102,12 @@ Recibir»; el conteo viene lleno con lo entregado y se corrige lo que se cuente 
   los dos casos vuelve entera a quien la entregó.
 - **El cierre.** Ninguna de las dos cajas cierra con entregas por recibir.
 - **Contabilidad.** Sólo la recepción contabiliza (Caja ← Caja, por lo recibido).
+
+**Entregar sin tope** (`Caja.MovimientoSinTopeDeEfectivo`, `No` por defecto; 2026-12-04). De fábrica, la entrega a otra caja y lo que se lleva
+a la caja fuerte no pasan del efectivo esperado de la caja de Recaudo («La caja sólo tiene X en efectivo esperado»). Con la caja única, el
+efectivo de las ventas del punto de venta está en el cajón pero entra a Recaudo sólo al arquear, así que no se podía entregar durante el día.
+Con `Sí` se registra el valor que digita el cajero: la caja puede quedar en negativo durante el día y el arqueo del cierre, que suma lo del
+punto de venta, muestra la diferencia si la hay. Los egresos siguen sin pasar del efectivo esperado.
 - **Con `No`**, el traslado entra de una vez a la otra caja, como antes.
 
 «Pasar a otra caja» sigue, sólo entre cajas de la **misma oficina y el mismo día**. Sin bóveda configurada, el diálogo dice qué falta y
@@ -109,14 +118,50 @@ entregado a la caja principal o a otra caja, lo recibido, lo llevado a la caja f
 **Ventas a crédito (no se cuentan)**, por medio: lo vendido a crédito no entra a la caja, queda por cobrar en Cartera.
 
 **Las cajas del punto de venta que no están en la caja única** entregan a la caja principal con `Caja.PuntoDeVentaEntregaALaCajaPrincipal`
-(`No` de fábrica; rige desde el día en que su vigencia queda en `Sí`). El cajero del punto de venta cierra como siempre, con «Va a la caja
-fuerte o a la caja principal», y el retiro le aparece a la caja principal en Mi caja como «La caja del punto de venta … retiró X: Recibir».
+(`No` de fábrica; rige desde el día en que su vigencia queda en `Sí`). El cajero del punto de venta cierra como siempre, con «Entregar a la
+caja principal» (o «Llevar a la caja fuerte»), y el retiro le aparece a la caja principal en Mi caja como «La caja del punto de venta … retiró X:
+Recibir».
 
 - La cajera principal lo cuenta y lo confirma, y entra a su caja por lo contado. Lo que no reciba un día le sigue apareciendo al siguiente.
 - La contabilidad lleva lo retirado del puente del punto de venta a la caja.
 - Si cuenta menos, la diferencia va a la cuenta por cobrar del cajero del punto de venta (con `Caja.FaltanteDelArqueoSencillo = Cajero`) o
   al gasto. Si cuenta más, va a sobrantes.
 - No se devuelve, porque la sesión del punto de venta ya cerró. Quien retiró no lo confirma.
+- **Desde el 2026-12-03**, la caja principal **no cierra** mientras tenga retiros del punto de venta por recibir (el mensaje dice cuántos y por
+  cuánto). Si el cajero eligió «Llevar a la caja fuerte», la cajera principal lo recibe contándolo y en el mismo paso pasa a la caja fuerte, con
+  las reglas de siempre de la caja fuerte (quién la usa, el custodio).
+
+## Al cerrar, a dónde va el efectivo (2026-12-03)
+
+Pedido del dueño: el cajero de Recaudo y el del punto de venta eligen, en el arqueo de cierre, a dónde va el efectivo que contaron. Su caja
+**cierra de una vez**; no espera a nadie.
+
+| En el arqueo de… | «Al cerrar, el efectivo» |
+|---|---|
+| Recaudo (Mi caja → Arquear y cerrar) | Queda en la caja · Entregar a la caja principal (sólo si la oficina trabaja con caja principal, está abierta hoy y la atiende otra persona) · Llevar a la caja fuerte o bóveda (si esta caja puede usarla). |
+| Punto de venta (Cerrar sesión) | Queda en la caja · Entregar a la caja principal · Llevar a la caja fuerte · Va a consignar. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte, como antes. |
+
+- **Desde el 2026-12-04 viene elegido «Entregar a la caja principal»** (pedido del dueño): en Recaudo cuando esa opción aparece; en el punto de
+  venta, siempre. Quien quiera dejarlo en la caja o llevarlo a la caja fuerte lo cambia antes de cerrar.
+- **Sale todo el efectivo contado** (en el punto de venta, con fondo fijo, lo contado menos el fondo).
+- **Llevar a la caja fuerte** exige contar el efectivo por billetes y monedas (la caja fuerte lleva su saldo por denominación) y sigue
+  `Caja.QuienUsaLaBoveda` y `Caja.BovedaConCustodio`: quien no es custodio elige el custodio que lo recibe.
+- **La entrega a la caja principal** queda por recibir en su Mi caja («… cerró su caja y le entregó X: Recibir»). La cajera principal la
+  cuenta. Si cuenta distinto escribe el motivo, y como la caja que entregó ya cerró, la diferencia **no vuelve a su arqueo**: va a la cuenta por
+  cobrar de quien entregó (`Caja.FaltanteDelArqueoSencillo = Cajero`) o al gasto si contó menos, o a sobrantes si contó más.
+- **No se devuelve** la entrega del cierre, y la caja principal **no cierra** mientras la tenga por recibir. Si la caja principal quedó
+  olvidada, todavía puede recibirla.
+- **El cierre del día** no la cuenta dos veces: lo entregado al cerrar se descuenta de lo esperado y lo contado de la caja que lo entregó y
+  queda en la caja principal, que lo contó.
+- En los movimientos de efectivo de la caja se ve como «Entregado al cerrar a …» o «Llevado a la caja fuerte al cerrar».
+
+### Panel «Puntos de venta abiertos»
+
+En **Mi caja de la caja principal** (sólo ella) aparece, debajo de la caja, cada caja del punto de venta abierta en la oficina: quién la
+atiende, desde qué hora, cuántas ventas y por cuánto, lo vendido por medio (también tarjetas y transferencias, que **sólo se ven**: no se
+reciben), el efectivo que debería haber en esa caja, lo que ya retiró y lo que falta por recibir en la principal. Se actualiza solo cada
+minuto (sin mantener viva la sesión) y con «Actualizar». Es informativo: el efectivo llega a la principal sólo cuando el punto de venta lo
+retira o cierra, y se recibe contándolo. Ruta: `GET /api/receipts/sessions/{id}/points-of-sale`.
 
 ## El parámetro `Caja.ArqueoEstricto`
 
@@ -127,7 +172,7 @@ viene apagado**, y entonces el arqueo es sencillo:
   `Caja.BaseModo = FondoFijo`, hasta el 2026-11-25 la sesión heredaba en silencio la base de la sesión anterior de la caja: se abría con 30.000
   y el arqueo esperaba 100.000. Con el estricto encendido se sigue heredando el fondo de la caja (sin contar las sesiones de la caja única, que
   abren en cero) y lo digitado distinto sólo se avisa.
-- No hay arqueo ciego, aunque `Caja.ArqueoCiego` esté encendido, salvo que se encienda `Caja.CierreCiego` (ver abajo).
+- No hay arqueo ciego, aunque `Caja.ArqueoCiego` esté encendido, salvo lo que diga `Caja.CierreCiego` (ver abajo).
 - El motivo se pide sólo si la diferencia pasa la tolerancia del medio.
 - La diferencia queda resuelta al cerrar, sin que otra persona la apruebe. El faltante va **al gasto**, salvo que `Caja.FaltanteDelArqueoSencillo`
   diga «Cajero» (ver abajo). En Recaudo, la línea queda aprobada por quien cerró con el motivo «arqueo sencillo».
@@ -146,16 +191,27 @@ El parámetro **no se sella al abrir**: se lee al momento de cada operación, as
 Pedido del dueño para COOFLOPAL: que el cajero cuente sin ver lo que el sistema espera, sin traer los demás controles del arqueo estricto (testigo,
 segundo custodio, fondo fijo, aprobación de la diferencia).
 
-- **`Caja.CierreCiego`** (`RCD`, apagado de fábrica, lo leen las dos cajas al operar): con el arqueo sencillo, «Mi caja» y el arqueo no muestran lo
-  esperado por medio ni el total hasta que el cajero registra el conteo. Al registrarlo ve lo esperado y la diferencia, y el conteo queda marcado
-  como ciego.
+**`Caja.CierreCiego`** (`RCD`, lo leen las dos cajas al operar) tiene tres valores desde el 2026-12-03. Hasta ese día era sí/no y ocultaba todos los
+medios, pero el dueño lo hizo apagar el mismo día: contar a ciegas tarjetas y transferencias era demorado para los cajeros.
+
+| Valor | Qué ve el cajero antes de registrar el conteo |
+|---|---|
+| **`No`** (de fábrica) | Lo esperado de todos los medios. |
+| **`SoloEfectivo`** | Lo esperado de tarjetas, transferencias y demás medios, que además vienen llenos con él. El efectivo se cuenta sin verlo, y el total no se muestra, porque dejaría deducir el efectivo. |
+| **`TodosLosMedios`** | Nada: ni lo esperado por medio ni el total. |
+
+- Al registrar el conteo ve lo esperado y la diferencia de todos los medios, y el conteo queda marcado como ciego.
+- «Mi caja» muestra lo esperado de los medios que no se ocultan y dice que el efectivo se ve después de contar. En el punto de venta, «Vendido» muestra
+  sólo cuántas ventas hubo, sin el valor.
 - Lo demás del arqueo sencillo sigue igual: si la diferencia pasa la tolerancia del medio y no escribió el motivo, el sistema lo pide antes de cerrar;
   el faltante va según `Caja.FaltanteDelArqueoSencillo` y nadie más aprueba.
 - En el punto de venta, quien tiene `Inventory.CashSessions.ViewAll` (el supervisor) sigue viendo lo esperado de las cajas ajenas; la suya es ciega
   aunque tenga ese permiso (también con el arqueo ciego del estricto), porque en COOFLOPAL los cajeros son administradores.
-- Con `Caja.ArqueoEstricto` encendido no cuenta: manda `Caja.ArqueoCiego`, sellado en la sesión al abrir.
-- Se lee al momento de cada operación, como `Caja.ArqueoEstricto`: encenderlo rige también para las cajas que ya están abiertas.
-- Lo decide un solo sitio, `CierreCiego.RigeAsync` (`Receipts/Common/PoliticaDeArqueo.cs`), que usan Recaudo, la caja única y el punto de venta.
+- Con `Caja.ArqueoEstricto` encendido no cuenta: manda `Caja.ArqueoCiego`, sellado en la sesión al abrir, que oculta todos los medios.
+- Se lee al momento de cada operación, como `Caja.ArqueoEstricto`: cambiarlo rige también para las cajas que ya están abiertas.
+- Lo decide un solo sitio, `CierreCiego.AlcanceAsync` y `CierreCiego.Oculta` (`Receipts/Common/PoliticaDeArqueo.cs`), que usan Recaudo
+  (`SessionExpectedDto.CashHidden`), la caja única y el punto de venta (las líneas de efectivo sin cifras).
+- Un valor guardado que no es de los tres (el `true` del 2026-12-02) se lee como `No`.
 
 ### Faltante y sobrante a cargo del cajero (2026-11-28)
 
@@ -191,3 +247,76 @@ Pedido del dueño: «en Mi caja no me cuenta las ventas que hice por factura de 
   por defecto y, con el arqueo sencillo, según `Caja.FaltanteDelArqueoSencillo` (desde el 2026-11-28).
 - **El cierre del día del punto de venta** no se hace con diferencias de arqueo esperando aprobación (`Inventory.DayClose.DifferencesPending`).
 - **El cierre del día de Recaudo** cuenta los recibos vigentes y, aparte, los anulados (antes las anulaciones salían siempre en cero).
+
+## Movimientos de efectivo impresos y en los cierres (2026-12-03)
+
+Pedido del dueño al probar la entrega de una caja auxiliar a la caja principal en Recaudo.
+
+- **Cada movimiento se imprime.** Al registrar un «Movimiento de efectivo» (entregar a la caja principal o a otra caja, llevar a la caja fuerte o
+  sacar de ella) y al recibir o devolver una entrega, sale el comprobante: de qué caja salió y a dónde fue, el valor, el motivo, el estado de la
+  entrega, los billetes si se contaron y las firmas de quien entrega y quien recibe. En Mi caja, «Movimientos de efectivo de esta caja» lista
+  los del día con «Imprimir» para reimprimirlos (`GET /api/receipts/sessions/{id}/cash-moves/{moveId}/document`).
+- **La entrega a otra caja admite un solo valor.** La entrega y su recepción se cuentan como diga `Caja.FormaDeConteoDelEfectivo`, igual que la
+  apertura y el arqueo. Con «a elegir», el cajero escoge entre un solo valor y billete por billete, y con «denominaciones» sólo por billetes. La
+  recepción viene llena con lo entregado. Lo que entra o sale de la caja fuerte se sigue contando por billetes, porque la caja fuerte lleva su
+  saldo por denominación.
+- **Los cierres los muestran, informativos.** El cierre de la sesión lleva debajo del arqueo los movimientos de efectivo de la caja, con la otra
+  caja y el neto. El cierre del día del punto los lleva como anexo, caja por caja. Lo esperado ya los cuenta: la tabla sólo explica de dónde
+  salió y a dónde fue el efectivo.
+
+## El ajuste y la reclasificación con aprobación de otra persona (2026-12-04)
+
+El ajuste de una caja cerrada («Cajas del día» → Ajuste) y la reclasificación de un medio («Mi caja») piden que otra persona apruebe en el
+mismo equipo, con su correo y su llave o su código. El recuadro de la aprobación sale **dentro de la ventana** del ajuste o de la
+reclasificación; aprobada, la operación se registra sola.
+
+Hasta el 2026-12-04 esto no funcionaba en ninguna de las operaciones de caja que piden aprobación presente:
+- **las afectadas**: ajuste, reclasificación, recibo con fecha valor anterior, egresos y su anulación, clasificar un abono del extracto y llevar
+  una partida a ingreso;
+- **el síntoma**: la ventana se quedaba pensando y a los 30 s respondía un error sin guardar nada;
+- **la causa**: la solicitud de aprobación se bloqueaba contra la misma operación que la pedía;
+- **además**, en el ajuste y la reclasificación el recuadro quedaba detrás de la ventana.
+
+## Corregir el cuadre de una caja cerrada (2026-12-04)
+
+Mientras el día del punto sigue abierto, el cuadre de una caja de Recaudo cerrada se corrige de una de tres formas. El parámetro
+`Caja.CorreccionDelCuadre` (Recaudo → Configuración → Parámetros) dice cuáles se usan:
+
+| Valor | Qué permite |
+|---|---|
+| `SoloSupervisor` (de fábrica) | Sólo el ajuste del supervisor en «Cajas del día», con la aprobación de otra persona presente. Como hasta ese día. |
+| `ElCajeroCorrige` | Además, el cajero corrige su propio arqueo. |
+| `ReaperturaConAprobacion` | Además, el cajero pide reabrir su caja y otra persona lo aprueba. |
+| `Ambas` | Las dos. |
+
+El ajuste del supervisor sigue disponible con cualquier valor.
+
+**El cajero corrige su arqueo.** En «Mi caja», el panel «Mis cajas cerradas de hoy» muestra «Corregir mi arqueo». Abre el mismo arqueo de
+cierre lleno con lo que contó. El cajero vuelve a contar, escribe por qué corrige y confirma; nadie más aprueba.
+- El arqueo anterior queda **reemplazado**: se sigue viendo en «Cajas del día», marcado «ya no rige».
+- Al faltante o sobrante del arqueo anterior lo reemplaza el que resulte ahora.
+- En la contabilidad entra **sólo la diferencia** entre los dos arqueos, en un ajuste de la sesión.
+- Si el efectivo del cierre estaba por recibir en la caja principal, esa entrega vuelve a la caja y sale otra con lo que contó ahora.
+- Corregir con lo mismo que ya contó no procede.
+
+**El cajero pide reabrir su caja.** Sirve cuando falta registrar algo, por ejemplo un recibo cobrado en efectivo. En el mismo panel, «Pedir
+reabrir» con un motivo.
+- **Quién decide.** La solicitud le llega al cajero de la caja principal abierta de la oficina, en su «Mi caja». Si la caja principal no está
+  abierta, la decide un supervisor en «Cajas del día». Quien pidió no la decide.
+- **Si se aprueba**, la caja vuelve a quedar abierta:
+  - su arqueo de cierre se anula, con su reverso en la contabilidad;
+  - la entrega del cierre que no se había recibido vuelve a la caja;
+  - el cajero registra lo que faltó y la cierra otra vez.
+- **Si se rechaza**, la caja sigue cerrada y el cajero ve el motivo.
+- Mientras la solicitud está pendiente, el cajero puede retirarla y **el día del punto no cierra**.
+
+**Cuándo no se puede** (el panel dice por qué; queda el ajuste del supervisor):
+- el día del punto ya cerró;
+- la caja principal ya recibió el efectivo del cierre, o el efectivo se llevó a la caja fuerte;
+- un supervisor ya ajustó la caja, o el faltante o el sobrante ya se movió (abono, cobro, ingreso);
+- quien contó no es el cajero de la caja;
+- para reabrir: la caja o el cajero tienen otra sesión abierta.
+
+**Alcance.** Esto es para las cajas de Recaudo. Las cajas del punto de venta que no están unidas a una de Recaudo se corrigen como siempre. Con
+la caja única, reabrir la caja de Recaudo no reabre la del punto de venta: lo que entró del punto de venta se conserva y lo que faltó se
+registra en Recaudo.

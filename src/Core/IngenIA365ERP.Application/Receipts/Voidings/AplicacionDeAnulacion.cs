@@ -42,7 +42,8 @@ public sealed class AplicacionDeAnulacion(
     IContratoDeCuentas cuentas,
     EmisionDeRecaudo emision,
     IDateTimeService reloj,
-    Compliance.RegistroDeEfectivo? registroDeEfectivo = null)
+    Compliance.RegistroDeEfectivo? registroDeEfectivo = null,
+    ParametrosDeCaja? parametros = null)
 {
     /// <summary>
     /// Numera la anulación, reversa cada porción vigente por su contrato (obligaciones antes que cuentas, todo o nada), lleva el dinero según
@@ -76,6 +77,10 @@ public sealed class AplicacionDeAnulacion(
         var anticipoEntero = await CreditBalances.AnticiposDeConcepto.PuedeAnularAsync(db, recibo, ct);
         if (anticipoEntero.IsFailure) return anticipoEntero;
         var mediosDeAnticipo = (await CreditBalances.AnticiposDeConcepto.PorMedioAsync(db, ct)).Keys.ToHashSet();
+        // Feature 031 (FR-006): lo pagado con el medio «Saldo a favor» vuelve a los saldos que usó (SaldoAFavorEnLaCaja.AlAnularAsync), no a uno nuevo.
+        if (await CreditBalances.SaldoAFavorEnLaCaja.MedioIdAsync(db, parametros, recibo.ValueDate, ct) is { } medioDeSaldo
+            && await CreditBalances.SaldoAFavorEnLaCaja.UsoSaldosAsync(db, recibo, ct))
+            mediosDeAnticipo.Add(medioDeSaldo);
 
         // Obligaciones antes que cuentas (FR-170), una vez por porción.
         foreach (var p in vigentes.Where(p => Destino(aplicaciones, p) == ApplicationTarget.Loan))
@@ -118,6 +123,7 @@ public sealed class AplicacionDeAnulacion(
         anulacion.OmittedApplicationsJson = omitidas.Count == 0 ? null : AnulacionesDeRecibos.Omitidas(omitidas.Select(o => o.ProductNumber ?? o.Ordinal.ToString()));
         // 2026-11-23: el anticipo que recibió se cancela y lo que cruzó vuelve a su anticipo.
         await CreditBalances.AnticiposDeConcepto.AlAnularAsync(db, recibo, anulacion.PublicId, anulacion.Number, usuario, ahora, ct);
+        await CreditBalances.SaldoAFavorEnLaCaja.AlAnularAsync(db, recibo, anulacion.PublicId, anulacion.Number, usuario, ahora, ct);
 
         var aFavor = reversadas.Where(x => x.Item4).Sum(x => x.Item1.Amount);
         if (aFavor > 0m)

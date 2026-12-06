@@ -41,6 +41,10 @@ public sealed class FacturacionElectronicaClient(HttpClient http, CentralAuthCli
     public Task<ResultadoDeInventario<ConfiguracionDeEmisionDto>> ConfiguracionAsync(CancellationToken ct = default) =>
         Enviar<ConfiguracionDeEmisionDto>(HttpMethod.Get, Rutas.Configuracion, null, null, ct);
 
+    /// <summary>2026-12-03: el dueño del logotipo de los impresos (la empresa) y el vigente, si lo hay.</summary>
+    public Task<ResultadoDeInventario<LogotipoDeImpresosDto>> LogotipoDeImpresosAsync(CancellationToken ct = default) =>
+        Enviar<LogotipoDeImpresosDto>(HttpMethod.Get, $"{Rutas.Configuracion}/print-logo", null, null, ct);
+
     /// <summary>Una vigencia nueva de la configuración: cierra la anterior la víspera.</summary>
     public Task<ResultadoDeInventario<VigenciaDeEmisionDto>> ConfigurarAsync(ConfiguracionDeEmisionRequest request, ClaveDeOperacion clave,
         CancellationToken ct = default) =>

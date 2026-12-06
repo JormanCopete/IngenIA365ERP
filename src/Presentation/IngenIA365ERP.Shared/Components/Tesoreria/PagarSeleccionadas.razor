@@ -1,0 +1,202 @@
+@using System.Globalization
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject LotesClient LotesApi
+@inject CuentasBancariasClient CuentasApi
+@inject INotificationService Notification
+
+@* Feature 034 (pedido del dueño): «Pagar seleccionadas» desde la bandeja. Arma los lotes de las órdenes listas elegidas sin ir a otra pantalla: un lote por
+   cuenta de salida y forma (las que ya tienen cuenta programada salen de ella; los cheques van aparte), y los envía a aprobación si se pide. Al terminar
+   dice qué lotes quedaron, qué sigue con cada uno y qué órdenes no entraron y por qué. *@
+<SfDialog @bind-Visible="_visible" Header="@Titulo" Width="820px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Armando los lotes…">
+                @if (_hechos.Count > 0 || _noEntraron.Count > 0)
+                {
+                    @foreach (var l in _hechos)
+                    {
+                        var paso = EtapasDeTesoreria.SiguientePasoDelLote(l.Status, l.Form, l.Number);
+                        <div class="aviso aviso-ok">
+                            <strong>Lote @l.Number</strong> · @l.BankAccountCode · @EtapasDeTesoreria.FormaDeLote(l.Form) · @l.OrderCount orden(es) · @l.Total.ToString("C0", Co)
+                            · <strong>@EtapasDeTesoreria.EstadoDeLote(l.Status)</strong>
+                            @if (paso is { } p) { <div>Qué sigue: @p.Texto @if (p.Enlace is not null) { <a href="@p.Enlace">@p.Rotulo</a> }</div> }
+                        </div>
+                    }
+                    @if (_noEntraron.Count > 0)
+                    {
+                        <h5>Órdenes que no entraron</h5>
+                        <ul class="lista-de-errores">@foreach (var (numero, motivo) in _noEntraron) { <li><strong>@numero</strong>: @motivo</li> }</ul>
+                    }
+                }
+                else
+                {
+                    <p class="texto-apoyo">Las órdenes pasan a un <strong>lote de pago</strong> (etapa «En proceso»). El lote lo aprueba quien tenga el permiso; luego sale por
+                        archivo plano, portal del banco o cheque.</p>
+                    <div class="form-grid">
+                        @if (_sinCuenta > 0)
+                        {
+                            <label class="campo">Cuenta de salida <span class="obligatorio">*</span>
+                                <select class="e-input" @bind="_cuenta" @bind:after="CuentaElegidaAsync">
+                                    <option value="">Elija la cuenta…</option>
+                                    @foreach (var c in _cuentas) { <option value="@c.PublicId">@c.Code · @c.BankName @c.AccountNumber</option> }
+                                </select>
+                            </label>
+                        }
+                        @if (_transferencias > 0)
+                        {
+                            <label class="campo">Las transferencias salen por
+                                <select class="e-input" @bind="_forma"><option value="1">Archivo plano</option><option value="2">Portal del banco</option></select>
+                            </label>
+                        }
+                        <label class="campo">Fecha de pago <input class="e-input" type="date" min="@Hoy.ToString("yyyy-MM-dd")" @bind="_fecha" /></label>
+                        @if (_usos.Count > 0 || EsDelFondo)
+                        {
+                            <label class="campo">Uso aprobado del fondo de liquidez
+                                <select class="e-input" @bind="_uso">
+                                    <option value="">Ninguno</option>
+                                    @foreach (var u in _usos) { <option value="@u.PublicId">@u.Number · @u.Amount.ToString("C0", Co) · @u.Reason</option> }
+                                </select>
+                            </label>
+                        }
+                        <label class="campo-check"><input type="checkbox" @bind="_enviar" /> Enviarlos a aprobación al armarlos</label>
+                    </div>
+                    <h5>Se armarán @Grupos.Count lote(s)</h5>
+                    <table class="data-grid">
+                        <thead><tr><th>Cuenta de salida</th><th>Forma</th><th>Órdenes</th><th class="columna-monto">Total</th></tr></thead>
+                        <tbody>
+                            @foreach (var g in Grupos)
+                            {
+                                <tr>
+                                    <td>@(NombreDeCuenta(g.Cuenta) ?? "Falta elegir la cuenta")</td><td>@EtapasDeTesoreria.FormaDeLote(g.Forma)</td>
+                                    <td>@string.Join(", ", g.Ordenes.Select(o => o.Number))</td><td class="columna-monto">@g.Ordenes.Sum(o => o.NetAmount).ToString("N2", Co)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    @if (_ignoradas > 0) { <p class="aviso aviso-alerta">@_ignoradas de las elegidas no están listas para pagar y se dejaron por fuera: resuélvalas primero en la etapa «Programado».</p> }
+                }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        @if (_hechos.Count > 0 || _noEntraron.Count > 0)
+        {
+            <DialogButton Content="Cerrar" IsPrimary="true" OnClick="@(() => _visible = false)" />
+        }
+        else
+        {
+            <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _visible = false)" />
+            <DialogButton Content="@Boton" IsPrimary="true" Disabled="@(_carga.Activa || !Valido)" OnClick="@ArmarAsync" />
+        }
+    </DialogButtons>
+</SfDialog>
+
+@code {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
+    private readonly EstadoDeCarga _carga = new();
+    private List<OrdenDePagoDto> _ordenes = [];
+    private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
+    private IReadOnlyList<UsoDelFondoDto> _usos = [];
+    private readonly List<LoteDePagoDto> _hechos = [];
+    private readonly List<(string Numero, string Motivo)> _noEntraron = [];
+    private string _cuenta = "", _uso = "";
+    private int _forma = 1, _sinCuenta, _transferencias, _ignoradas;
+    private DateOnly _fecha = Hoy;
+    private bool _visible, _enviar = true;
+
+    /// <summary>Se avisa a la bandeja cuando se armó al menos un lote, para que recargue.</summary>
+    [Parameter] public EventCallback Armados { get; set; }
+
+    private sealed record Grupo(Guid? Cuenta, int Forma, IReadOnlyList<OrdenDePagoDto> Ordenes);
+
+    private string Titulo => _ordenes.Count == 1 ? $"Pagar la orden {_ordenes[0].Number}" : $"Pagar {_ordenes.Count} órdenes";
+    private string Boton => Grupos.Count == 1 ? (_enviar ? "Armar el lote y enviarlo a aprobación" : "Armar el lote") : $"Armar {Grupos.Count} lotes";
+    private Guid? CuentaElegida => Guid.TryParse(_cuenta, out var c) ? c : null;
+    private bool EsDelFondo => CuentaElegida is { } c && _cuentas.Any(x => x.PublicId == c && (x.Purposes & 16) != 0);
+    private bool Valido => _ordenes.Count > 0 && _fecha >= Hoy && Grupos.All(g => g.Cuenta is not null);
+
+    private IReadOnlyList<Grupo> Grupos => _ordenes
+        .GroupBy(o => (Cuenta: o.ScheduledBankAccountPublicId ?? CuentaElegida, Forma: o.Form == 2 ? 3 : _forma))
+        .Select(g => new Grupo(g.Key.Cuenta, g.Key.Forma, g.ToList())).ToList();
+
+    private string? NombreDeCuenta(Guid? cuenta) =>
+        cuenta is { } c ? _cuentas.FirstOrDefault(x => x.PublicId == c) is { } x ? $"{x.Code} · {x.BankName}" : _ordenes.FirstOrDefault(o => o.ScheduledBankAccountPublicId == c)?.ScheduledBankAccountCode : null;
+
+    /// <summary>Abre el popup con las órdenes elegidas; sólo entran las listas (estado 3) que no paga el archivo de Cartera.</summary>
+    public async Task AbrirAsync(IEnumerable<OrdenDePagoDto> ordenes)
+    {
+        var elegidas = ordenes.ToList();
+        _ordenes = elegidas.Where(o => o.Status == 3 && !o.PaidByLendingFile).ToList();
+        _ignoradas = elegidas.Count - _ordenes.Count;
+        if (_ordenes.Count == 0) { await Notification.WarningAsync("Elija al menos una orden lista para pagar (etapa «Programado», estado «Lista»)."); return; }
+        _hechos.Clear();
+        _noEntraron.Clear();
+        _sinCuenta = _ordenes.Count(o => o.ScheduledBankAccountPublicId is null);
+        _transferencias = _ordenes.Count(o => o.Form != 2);
+        _fecha = Hoy;
+        _uso = "";
+        _usos = [];
+        _visible = true;
+        StateHasChanged();
+        using (_carga.Iniciar())
+        {
+            if (_cuentas.Count == 0)
+            {
+                var c = await CuentasApi.CuentasAsync();
+                _cuentas = c.IsSuccess ? c.Value?.Where(x => (x.Purposes & (2 | 16)) != 0 && x.Status == 1).ToList() ?? [] : [];
+            }
+            // La cuenta programada de las órdenes (si todas dicen la misma) o la única de pagos.
+            var programadas = _ordenes.Select(o => o.ScheduledBankAccountPublicId).Where(c => c is not null).Distinct().ToList();
+            _cuenta = programadas.Count == 1 ? programadas[0]!.Value.ToString() : _cuentas.Count == 1 ? _cuentas[0].PublicId.ToString() : "";
+            await CuentaElegidaAsync();
+        }
+        // La ventana la abre la página por @ref y la página no la vuelve a dibujar (sus parámetros no cambian): sin esto el indicador quedaba encendido
+        // (producción, 2026-12-04).
+        StateHasChanged();
+    }
+
+    private async Task CuentaElegidaAsync()
+    {
+        _uso = "";
+        _usos = [];
+        var cuentas = Grupos.Select(g => g.Cuenta).Where(c => c is not null).Select(c => c!.Value).Distinct().ToList();
+        var delFondo = cuentas.Where(c => _cuentas.Any(x => x.PublicId == c && (x.Purposes & 16) != 0)).ToList();
+        if (delFondo.Count == 0) return;
+        var u = await CuentasApi.UsosDelFondoAsync(delFondo[0], 2);
+        _usos = u.IsSuccess ? u.Value ?? [] : [];
+    }
+
+    private async Task ArmarAsync()
+    {
+        if (!Valido) return;
+        using var carga = _carga.Iniciar();
+        Guid? uso = Guid.TryParse(_uso, out var u) ? u : null;
+        foreach (var g in Grupos)
+        {
+            var esDelFondo = _cuentas.Any(x => x.PublicId == g.Cuenta && (x.Purposes & 16) != 0);
+            var r = await LotesApi.CrearAsync(new CrearLoteRequest(g.Cuenta!.Value, g.Forma, _fecha, g.Ordenes.Select(o => o.PublicId).ToList(), null,
+                esDelFondo ? uso : null, null), new ClaveDeOperacion());
+            if (!r.IsSuccess)
+            {
+                foreach (var o in g.Ordenes) _noEntraron.Add((o.Number, r.ErrorMessage ?? "No se pudo armar el lote."));
+                continue;
+            }
+            var lote = r.Value!;
+            foreach (var p in lote.Pending) _noEntraron.Add((p.OrderNumber, EtapasDeTesoreria.Motivo(p.Reason)));
+            if (_enviar && lote.Status == 1 && lote.OrderCount > 0)
+            {
+                var e = await LotesApi.EnviarAAprobacionAsync(lote.PublicId, new ClaveDeOperacion());
+                if (e.IsSuccess) lote = e.Value!;
+                else _noEntraron.Add(($"Lote {lote.Number}", "quedó en borrador: " + (e.ErrorMessage ?? "no se pudo enviar a aprobación.")));
+            }
+            if (lote.OrderCount > 0) _hechos.Add(lote);
+        }
+        if (_hechos.Count > 0)
+        {
+            await Notification.SuccessAsync(_hechos.Count == 1 ? $"Lote {_hechos[0].Number} armado." : $"{_hechos.Count} lotes armados.");
+            await Armados.InvokeAsync();
+        }
+    }
+}

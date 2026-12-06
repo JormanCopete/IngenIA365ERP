@@ -21,7 +21,9 @@ public sealed record PayerCreditBalanceDto(
     int AgeDays,
     IReadOnlyList<PayerCreditBalanceMovementDto> Movements);
 
-public sealed record PayerCreditBalanceMovementDto(Guid PublicId, PayerCreditBalanceMovementKind Kind, decimal Amount, string? DocumentNumber, DateTime RecordedAt, string? Note);
+/// <remarks>2026-12-03 (feature 031): <c>DocumentPublicId</c> —la orden de pago de una devolución, el recibo que lo aplicó— para enlazar a donde sigue.</remarks>
+public sealed record PayerCreditBalanceMovementDto(Guid PublicId, PayerCreditBalanceMovementKind Kind, decimal Amount, string? DocumentNumber, DateTime RecordedAt, string? Note,
+    Guid? DocumentPublicId = null);
 
 /// <summary>
 /// Lo común de los saldos a favor de los pagadores (feature 015, US5, T0177; FR-054; data-model §4.3): nacer con su movimiento <c>Recognized</c>, bajar por una
@@ -74,7 +76,7 @@ public static class SaldosAFavor
         var p = await db.People.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == s.PersonId)
             .Select(x => new { x.PublicId, x.FirstName, x.LastName, x.TaxId }).FirstAsync(ct);
         var movimientos = await db.PayerCreditBalanceMovements.AsNoTracking().Where(m => m.PayerCreditBalanceId == s.Id).OrderBy(m => m.Id)
-            .Select(m => new PayerCreditBalanceMovementDto(m.PublicId, m.Kind, m.Amount, m.DocumentNumber, m.RecordedAt, m.Note)).ToListAsync(ct);
+            .Select(m => new PayerCreditBalanceMovementDto(m.PublicId, m.Kind, m.Amount, m.DocumentNumber, m.RecordedAt, m.Note, m.DocumentPublicId)).ToListAsync(ct);
         return new PayerCreditBalanceDto(s.PublicId, p.PublicId, $"{p.FirstName} {p.LastName}".Trim(), p.TaxId ?? string.Empty, s.Kind, s.Origin, s.OriginDocumentNumber,
             s.Amount, s.Balance, s.Status, s.OpenedOn, hoy.DayNumber - s.OpenedOn.DayNumber, movimientos);
     }

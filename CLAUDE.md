@@ -485,6 +485,24 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   `inventory.products-update` y el formulario (`/inventario/actualizacion-masiva`) terminan ahí; el formulario arma filas de la
   plantilla y corre por `EjecutorDeImportacion.EjecutarFilasAsync`, con la misma revisión, el mismo todo o nada y la misma auditoría.
   **Este repositorio es público**: `tools/implantacion/cooperativas/*/` lleva documentos y saldos y no se sube.
+- **Tesorería con flujo claro (feature 034, 2026-12-03)**: las pantallas hablan en **cuatro etapas** (por pagar, programado, en proceso,
+  pagado, más «devuelto o anulado»); los estados internos no cambian y los nombra **un solo sitio** por lado (`NombresDeTesoreria` en
+  Application, `EtapasDeTesoreria` en Shared). Cuentas por pagar se unió a la Bandeja (`/tesoreria/cuentas-por-pagar` redirige); programar
+  varias es `POST /api/treasury/payables/orders/bulk`, **todo o nada** con `data.lines`. Cada orden tiene su recorrido
+  (`GET /api/treasury/payment-orders/{id}/trace`), armado de sus tablas, sin leer la auditoría. El **egreso directo es una sola operación
+  del servidor** (`/api/treasury/direct-payments`: `setup`, `review` sin grabar, y el registro con `Idempotency-Key`) dentro de
+  `TransaccionExplicita`: aprobar y enviar son pasos opcionales con punto de guardado; si un paso obligatorio falla no queda nada. Su tipo de
+  comprobante lo fija `TES/Egreso.TiposDeComprobante` (defecto `CG`) y lo exige el servidor; vive en `Application/Egresos` porque Tesorería
+  no conoce Contabilidad. **Reverso controlado (D-04, 2026-12-04)**: `GET/POST /api/treasury/payment-orders/{id}/reversal`
+  (`Treasury.Payments.Reverse`, motivo, fecha entre la del pago y hoy, otra persona que la que confirmó salvo `UnaPersonaHaceTodo`) sólo
+  para cuenta por pagar contable y orden manual por transferencia o pago a tercero (la agrupada con su agrupadora); **enmienda FR-199
+  sólo para ellas**: el giro de un origen, el cheque y la factura de proveedor no se reversan aquí, ni lo conciliado, lo confirmado por
+  extracto o lo que Contabilidad rechazó. Deja un resultado `Reversed` (la orden queda `Reversed`, final: la UK `(PaymentOrderId, Outcome)`
+  no admite otro «girada»), el comprobante de pago anulado (sin columna: lo dice el resultado) y el hecho `PagoGiradoReversado` (PGR, `TP`),
+  el espejo exacto de los hechos del pago con `originalFactType` por línea: Contabilidad la resuelve con las reglas del hecho original. Las
+  órdenes de una cuenta por pagar contable llevan su propio `OriginOrderPublicId` (con el del documento chocaban en la UK
+  `(Origin, OriginOrderPublicId)`, también en pagos parciales); el documento va en `SourceDocumentPublicId`. Pendiente: la prueba a mano.
+  Receta: `docs/manual/tesoreria-egreso-directo.md`.
 - **Cotejo con cifras de referencia (2026-11-28, implantación)**: menú «Implantación», `/implantacion/cotejo/{cuentas|terceros|creditos|cuentas-de-asociados|asociados}`,
   un permiso por área (`Implantacion.Cotejo.Contabilidad/.Cartera/.Captaciones/.Asociados`, los siembra la API y los trae el rol integrado `Implantacion`, que sólo tiene esos cuatro). Se sube el archivo de la cooperativa,
   el ERP calcula al corte y dice partida por partida cuadra / diferencia / sólo en el ERP / sólo en la referencia; resumen por grupo, detalle y Excel.
@@ -795,6 +813,18 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     venta sus cajeros (`INV_CashRegisterCashiers`, migración aditiva `CajerosDeLaCajaDelPuntoDeVenta`, «Cajeros» en Puntos de venta) más los de la caja
     de Recaudo unida; una caja del punto de venta sin cajeros la abre cualquiera del punto. Lo decide sólo `CajerosDeLaCaja`
     (`Inventory.CashSession.CashierNotAssigned`); «Mi caja» muestra las ajenas sin dejarlas elegir.
+  - **Al cerrar, a dónde va el efectivo (2026-12-03)**: el arqueo de cierre de Recaudo (`RegisterClosingCountCommand.CashOut`, `SalidaDelEfectivoAlCerrar`)
+    y el del punto de venta (`ClosingWithdrawalInput.ToVault`) eligen quedarse, entregar a la caja principal o llevar a la caja fuerte. La caja cierra de una
+    vez; la entrega del cierre queda por recibir en la principal, que la cuenta y la diferencia va a quien entregó (`RecepcionDeEntregaDeCierreAsync`), no se
+    devuelve, bloquea el cierre de la principal (también los retiros del punto de venta, `EntregasDelPuntoDeVenta.BloqueoDelCierreAsync`) y el cierre del
+    día la descuenta de la caja que entregó. Panel «Puntos de venta abiertos» en Mi caja de la principal (`ListOpenPointsOfSaleQuery`). Sin migración.
+  - **Corregir el cuadre de una caja cerrada (2026-12-04)**: `Caja.CorreccionDelCuadre` (RCD; `SoloSupervisor` de fábrica, `ElCajeroCorrige`,
+    `ReaperturaConAprobacion`, `Ambas`), sólo con el día abierto y sólo en Recaudo. El cajero corrige su arqueo (`POST …/sessions/{id}/count-correction`,
+    arqueo `Correction`, el anterior con `RCD_CashCounts.ReplacedAt`; en la contabilidad sólo la diferencia, ajuste `CashierCountCorrection` con
+    `EmisionDeRecaudo.Netear(Espejo(antes) + ahora)`) o pide reabrirla (`RCD_CashSessionReopenRequests`): decide el cajero de la caja principal abierta o,
+    sin ella, un supervisor; aprobada, el arqueo se anula con su reverso (`ReopeningReversal`) y la caja queda `Open`. La entrega del cierre sin recibir
+    vuelve (recepción en 0); recibida o en la caja fuerte, no hay corrección. Toda lectura del arqueo vigente filtra `ReplacedAt == null`; una solicitud
+    pendiente bloquea el cierre del día. Las reglas, en `CuadreDeLaSesion`. Migración aditiva `CorreccionDelCuadreDeCaja`.
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:
@@ -812,6 +842,13 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     - la aprobación de un retiro sobre la atribución lleva su huella;
     - la devolución por orden lleva forma y cuenta.
   - Migración aditiva `ConceptosVariosConCuentaYTerceros`. Receta: `docs/manual/recaudo-manual-del-supervisor.md`.
+
+- **Descuentos por opción en los conceptos varios (feature 032, rama `feat/032-descuento-concepto-vario`, 2026-12-03, pedido del dueño: las tarifas del SOAT
+  en la caja; sin merge)**: cada concepto de ingreso tiene su tabla de opciones (`RCD_MiscConceptDiscountOptions`: porcentaje **o** valor fijo, sólo asociados,
+  vigencia; una tarifa nueva cierra la anterior la víspera). El cajero elige una o ninguna; la persona paga valor − descuento y el concepto recibe el valor completo.
+  El cálculo vive en **un solo sitio**, `DescuentosDeConceptos.CalcularAsync`, que usan la caja y la confirmación (`DiscountChanged` si cambió). Asiento: débito
+  al rol nuevo `DescuentoDeConceptoVario` y crédito al `ConceptoVario` por el descuento; la cuenta se fija desde el concepto como regla propia
+  (`FijarCuentaDelDescuentoDeConceptoAsync`, permiso de la matriz). Migración aditiva `DescuentoDeConceptoVario`. Receta: `docs/manual/descuento-de-conceptos-varios.md`.
 
 - **Lo vencido y el anticipo en el mismo recibo (2026-11-26, pedido del dueño)**:
   - **Qué es mora en la caja.** La caja mira lo **vencido**: lo exigible sin el interés ya causado del período calendario en curso. Cartera lo publica
