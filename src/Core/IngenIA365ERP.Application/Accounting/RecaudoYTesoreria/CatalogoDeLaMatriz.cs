@@ -162,11 +162,13 @@ public static class MatricesDeRecaudoYTesoreria
                 RolesDeRecaudo.Caja, RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar),
             H(RecaudoPendienteAplicadoV1.Type, "Recaudo pendiente aplicado", "RR", [RolesDeRecaudo.RecaudoPendienteDeAplicar, RolesDeRecaudo.PuenteDelModulo]),
             // R1 (fase 26): el egreso de caja, su GMF y su anulación (contabilidad.md §3, §8), con el tipo sugerido EG.
+            // 2026-12-04: la consignación desde la caja debita el efectivo en tránsito (Caja.ConsignacionDesdeLaCaja).
             H(EgresoDeCajaEntregadoV1.Type, "Egreso de caja", "EG", [RolesDeRecaudo.Caja],
-                RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario),
+                RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.EfectivoEnTransito),
             H(GmfDeEgresoCausadoV1.Type, "GMF de egreso de caja", "EG", [RolesDeRecaudo.GmfGasto, RolesDeRecaudo.GmfPorPagar]),
             H(EgresoDeCajaAnuladoV1.Type, "Egreso de caja anulado", "AR", [RolesDeRecaudo.Caja],
-                RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.GmfGasto, RolesDeRecaudo.GmfPorPagar),
+                RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.GmfGasto, RolesDeRecaudo.GmfPorPagar,
+                RolesDeRecaudo.EfectivoEnTransito),
             // R2 (fase 38): la conciliación neta de un convenio (contabilidad.md §3), con el tipo de comprobante del recibo de banco.
             H(ComisionDeConvenioRegistradaV1.Type, "Comisión de convenio registrada", "RB", [RolesDeRecaudo.BancoRecaudo],
                 RolesDeRecaudoR2.ComisionesDeConvenio, RolesDeRecaudoR2.IvaDescontable, RolesDeRecaudoR2.RetencionesAFavor),

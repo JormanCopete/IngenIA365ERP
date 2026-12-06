@@ -346,10 +346,12 @@ public static class DocumentosDeRecaudoReport
                         r.RelativeItem().Text(valor);
                     });
                 }
-                Fila("Beneficiario", m.Beneficiary);
+                // 2026-12-04: la consignación al banco dice quién lleva el dinero, a qué cuenta y con qué remesa.
+                var consignacion = m.Kind == "Consignación al banco";
+                Fila(consignacion ? "Lleva el dinero" : "Beneficiario", m.Beneficiary);
                 Fila("Recibe", m.ReceivedBy);
-                Fila("Producto", m.Product);
-                Fila("Autorización del módulo", m.ModuleVoucher);
+                Fila(consignacion ? "Cuenta del banco" : "Producto", m.Product);
+                Fila(consignacion ? "Remesa en Tesorería" : "Autorización del módulo", m.ModuleVoucher);
                 Fila("Valor entregado", Pesos(m.Amount));
                 if (m.Gmf is > 0m) Fila(m.GmfByOrigin ? "GMF (liquidado por el módulo)" : "GMF (asume la cooperativa)", Pesos(m.Gmf.Value));
                 Fila("Motivo", m.Reason);

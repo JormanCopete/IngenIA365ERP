@@ -1,4 +1,4 @@
-namespace IngenIA365ERP.Application.Common.Integration.Treasury;
+﻿namespace IngenIA365ERP.Application.Common.Integration.Treasury;
 
 // Feature 015, T0040 (R-05; FR-003; contracts/interfaces.md §2): los puertos que Tesorería ofrece y Recaudo usa. Síncronos: corren en la unidad
 // de trabajo de quien llama (misma base, misma transacción), validan y auditan sus escrituras (LosPuertosDeRecaudoYTesoreriaValidanYAuditanSusEscrituras)
@@ -142,6 +142,22 @@ public interface IRemesasDeTesoreria
     /// </summary>
     Task<IReadOnlyList<RemesaPorRecibirDto>> PorRecibirAsync(Guid vaultPublicId, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<RemesaPorRecibirDto>>([]);
+
+    /// <summary>
+    /// 2026-12-04 (consignación desde la caja): anula, en la transacción de quien llama y sin guardar, la remesa de la caja al banco que sigue en tránsito porque el
+    /// efectivo volvió a la caja. Lanza si ya se confirmó, no está en tránsito o no es de ese documento de origen. Repetir sobre una anulada no hace nada. (nuevo)
+    /// </summary>
+    Task<EstadoDeRemesaDto> AnularAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, string reason, CancellationToken ct) =>
+        throw new InvalidOperationException("Tesorería no anula remesas en este ambiente.");
+
+    /// <summary>
+    /// 2026-12-05 (consignación desde la caja con constancia): confirma, en la transacción de quien llama y sin guardar, la remesa de la caja al banco recién registrada
+    /// con la constancia del banco, y emite <c>RemesaConfirmada</c>. Lanza si la constancia no es un adjunto disponible, la remesa no está en tránsito o no es de ese
+    /// documento, o la validación previa contable bloquea. (nuevo)
+    /// </summary>
+    Task<EstadoDeRemesaDto> ConfirmarConConstanciaAsync(Guid remittancePublicId, Guid sourceDocumentPublicId, Guid bankSlipAttachmentPublicId, int confirmedByUserId,
+        DateOnly confirmedOn, CancellationToken ct) =>
+        throw new InvalidOperationException("Tesorería no confirma remesas desde la caja en este ambiente.");
 }
 
 /// <summary>2026-12-01: una remesa del banco en camino a la bóveda. (nuevo)</summary>

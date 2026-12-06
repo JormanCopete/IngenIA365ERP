@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Common.Integration;
+﻿using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Receipts.Sessions;
 using IngenIA365ERP.Domain.Entities.Integration.Transactions;
@@ -28,7 +28,9 @@ public sealed partial class EmisionDeRecaudo
             ModuleVoucherNumber = egreso.ModuleAuthorizationNumber, Amount = egreso.Amount, OperationDate = egreso.OperationDate,
             DeliveredBy = await UsuarioAsync(egreso.CashierUserId, ct), Lines = lineas,
         };
-        return await EmitirAsync(contenido, egreso.PublicId, ClaseEgresoDeCaja, codigoDelTipo, egreso.Number, egreso.OperationDate, egreso.BranchId, beneficiario, ct);
+        // La consignación al banco no tiene tercero: quien lleva el dinero no es acreedor ni deudor.
+        return await EmitirAsync(contenido, egreso.PublicId, ClaseEgresoDeCaja, codigoDelTipo, egreso.Number, egreso.OperationDate, egreso.BranchId,
+            egreso.Kind == CashDisbursementKind.BankDeposit ? null : beneficiario, ct);
     }
 
     /// <summary><c>GmfDeEgresoCausado</c>: <c>GmfGasto</c> → <c>GmfPorPagar</c>, por la oficina del egreso. Sin guardar.</summary>
@@ -56,7 +58,8 @@ public sealed partial class EmisionDeRecaudo
             CashDisbursementNumber = egreso.Number, ModuleReversalNumber = anulacion.ModuleReversalNumber, Amount = egreso.Amount, Reason = anulacion.Reason,
             VoidedOn = DateOnly.FromDateTime(anulacion.VoidedAt), VoidedBy = await UsuarioAsync(anulacion.RequestedByUserId, ct), Lines = espejo,
         };
-        return await EmitirAsync(contenido, anulacion.PublicId, ClaseAnulacionDeEgreso, codigoDelTipo, anulacion.Number, contenido.VoidedOn, egreso.BranchId, beneficiario, ct,
+        return await EmitirAsync(contenido, anulacion.PublicId, ClaseAnulacionDeEgreso, codigoDelTipo, anulacion.Number, contenido.VoidedOn, egreso.BranchId,
+            egreso.Kind == CashDisbursementKind.BankDeposit ? null : beneficiario, ct,
             new DocumentoRelacionado(egreso.PublicId, ClaseEgresoDeCaja, egreso.Number));
     }
 
@@ -71,6 +74,9 @@ public sealed partial class EmisionDeRecaudo
         {
             CashDisbursementKind.PayerCreditBalanceRefund => Linea(RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.Debito, egreso.Amount, dimCaja, beneficiario,
                 egreso.ProductNumber ?? egreso.Number),
+            // 2026-12-04: la consignación desde la caja va al efectivo en tránsito de la oficina, con la remesa de cruce, como la remesa de la bóveda.
+            CashDisbursementKind.BankDeposit => Linea(RolesDeRecaudo.EfectivoEnTransito, RolesDeRecaudo.Debito, egreso.Amount,
+                await DimensionesDeOficinaAsync(egreso.BranchId, ct), cruce: egreso.ModuleAuthorizationNumber ?? egreso.Number),
             CashDisbursementKind.MiscExpense => Linea(RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.Debito, egreso.Amount, dimCaja with
             {
                 MiscConceptCode = await db.MiscConcepts.AsNoTracking().Where(c => c.Id == egreso.MiscConceptId).Select(c => c.Code).FirstOrDefaultAsync(ct),
