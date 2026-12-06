@@ -187,7 +187,8 @@ public sealed class AntiguedadDeRecaudo(
         var viejos = await db.PayerCreditBalances.AsNoTracking()
             .Where(s => s.Status == PayerCreditBalanceState.Open && s.Balance > 0m && s.OpenedOn <= limite
                         // 2026-11-23: un anticipo de concepto espera a que se cause su cargo: no alerta por antigüedad.
-                        && s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance).ToListAsync(ct);
+                        && s.Origin != PayerCreditBalanceOrigin.ConceptAdvance && s.Origin != PayerCreditBalanceOrigin.MigratedAdvance
+                        && s.Origin != PayerCreditBalanceOrigin.AdjustmentAdvance).ToListAsync(ct);
         foreach (var s in viejos)
             await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.RecaudoSaldoAFavorAntiguo, "Saldo a favor sin resolver",
                 string.Create(CultureInfo.InvariantCulture,

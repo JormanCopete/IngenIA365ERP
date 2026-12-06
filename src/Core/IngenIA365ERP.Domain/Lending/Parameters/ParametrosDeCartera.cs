@@ -396,6 +396,42 @@ public static class ParametrosDeCartera
     /// <summary>El patrón del prefijo: letras, dígitos y guiones, hasta ocho, para que el número quepa en veinte.</summary>
     public const string PatronDelPrefijoDelNumero = "^[A-Za-z0-9-]{0,8}$";
 
+    // ------------------------------------------------------------------------------------ notas de ajuste (feature 035) --
+
+    /// <summary>
+    /// 2026-12-04 (feature 035, D1, pedido del dueño): quien registra una nota de ajuste de cartera también la aprueba y la aplica, si tiene la atribución
+    /// del monto. «No» de fábrica: la aprueba otra persona (<c>Lending.Segregation.Conflict</c>). (nuevo)
+    /// </summary>
+    public const string AjustesUnaPersonaHaceTodo = "Ajustes.UnaPersonaHaceTodo";
+
+    /// <summary>
+    /// 2026-12-04 (feature 035, D2, FR-009): lo que una nota puede subir, nombres de <see cref="Adjustments.AumentoDeSaldo"/> separados por coma. Vacío de
+    /// fábrica: sólo baja o abona. General o por línea. (nuevo)
+    /// </summary>
+    public const string AjustesAumentarSaldos = "Ajustes.AumentarSaldos";
+
+    /// <summary>
+    /// 2026-12-04 (feature 035, D4): lo de una persona cuadra con líneas de otra. «No» de fábrica y en esta entrega no se admite «Sí» en la revisión: su
+    /// uso se revisa aparte. (nuevo)
+    /// </summary>
+    public const string AjustesCrucesEntrePersonas = "Ajustes.CrucesEntrePersonas";
+
+    /// <summary>2026-12-04 (feature 035, FR-013): el total de la nota desde el cual se exige soporte. 0 de fábrica: siempre. (nuevo)</summary>
+    public const string AjustesSoporteDesdeMonto = "Ajustes.SoporteDesdeMonto";
+
+    /// <summary>2026-12-04 (feature 035, FR-022): las líneas que admite una nota. 1.000 de fábrica. (nuevo)</summary>
+    public const string AjustesMaximoDeLineas = "Ajustes.MaximoDeLineas";
+
+    /// <summary>2026-12-04 (feature 035, FR-022): el tope técnico de <see cref="AjustesMaximoDeLineas"/> (y de lo que admite el comando). (nuevo)</summary>
+    public const int AjustesTopeDeLineas = 5000;
+
+    /// <summary>
+    /// 2026-12-04 (feature 035, FR-016): el código del tipo de comprobante contable de las notas de ajuste: uno de uso «Módulo» y módulo «Ajustes de
+    /// cartera» (AJU), que crea la cooperativa en Contabilidad › Tipos de comprobante. Vacío de fábrica: sin él, la nota con líneas de cuenta no se aplica.
+    /// (nuevo)
+    /// </summary>
+    public const string AjustesTipoDeComprobante = "Ajustes.TipoDeComprobante";
+
     // ---------------------------------------------------------------------------------------------------- libranza (K2) --
     public const string LibranzaCapacidadDeDescuento = "Libranza.CapacidadDeDescuento";
     public const string LibranzaVentanaDeGiroDias = "Libranza.VentanaDeGiroDias";
@@ -1116,6 +1152,38 @@ public static class ParametrosDeCartera
             + "Rige la línea del cargo.",
             "", K1, patron: PatronDelPrefijoDelNumero, admiteVacio: true)
             with { AmbitosAdmitidos = [General, Linea] },
+
+        // 2026-12-04 (feature 035, pedido del dueño): las notas de ajuste de cartera.
+        SiNo(Modulo, AjustesUnaPersonaHaceTodo,
+            "Quien registra una nota de ajuste de cartera también la aprueba y la aplica, si tiene la atribución del monto (siguen rigiendo el monto "
+            + "máximo de su permiso y el segundo factor, y la auditoría lo marca). Con «No», la aprueba otra persona.",
+            false, K1, General)
+            with { PermisoAdicional = PermisoDeSegregacion },
+        Texto(AjustesAumentarSaldos,
+            "Qué puede subir una nota de ajuste de cartera, separado por coma: Capital, Interes, Mora, Seguro, Otros (de un crédito), Aportes y Ahorros "
+            + "(consignar sin dinero), SaldoAFavor y Anticipos (crearlos). Vacío: la nota sólo baja o abona. Rige la línea del producto.",
+            "", K1, patron: Adjustments.AumentosDeSaldo.Patron, admiteVacio: true)
+            with { AmbitosAdmitidos = [General, Linea], OpcionesMultiples = Adjustments.AumentosDeSaldo.Nombres, PermisoAdicional = PermisoDeSegregacion },
+        SiNo(Modulo, AjustesCrucesEntrePersonas,
+            "Lo de una persona en una nota de ajuste cuadra con líneas de otra persona (pasar valor de un asociado a otro). Con «No», cada persona cuadra "
+            + "sola. Todavía no se admite «Sí»: su uso se revisa aparte.",
+            false, K1, General)
+            with { PermisoAdicional = PermisoDeSegregacion },
+        NumeroDecimal(Modulo, AjustesSoporteDesdeMonto,
+            "Total de la nota de ajuste, en pesos, desde el cual se exige adjuntar el soporte. Cero: siempre. El motivo puede exigirlo aunque no alcance.",
+            "0", K1, General) with
+        {
+            Minimo = 0m,
+        },
+        Entero(Modulo, AjustesMaximoDeLineas,
+            "Líneas que admite una nota de ajuste de cartera. Un archivo más grande se parte en varias notas.", "1000", K1, General) with
+        {
+            Minimo = 1m, Maximo = AjustesTopeDeLineas,
+        },
+        Texto(AjustesTipoDeComprobante,
+            "Código del tipo de comprobante contable de las notas de ajuste de cartera: uno de uso «Módulo» y módulo «Ajustes de cartera», que crea la "
+            + "cooperativa en Contabilidad › Tipos de comprobante. Vacío: una nota con líneas de cuenta no se aplica.",
+            "", K1, patron: "^[A-Za-z0-9]{0,10}$", admiteVacio: true),
 
         // ------------------------------------------------------------------------------------------------ libranza (K2) --
         NumeroDecimal(Modulo, LibranzaCapacidadDeDescuento,

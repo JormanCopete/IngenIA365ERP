@@ -196,6 +196,14 @@ public sealed class LendingAuditEmitter(IServiceProvider servicios, ILogger<Lend
     public Task<Guid?> EmitirCorridaDeAportesAsync(string tipo, Guid runPublicId, object detalle, CancellationToken ct = default) =>
         EmitAsync(tipo, "ContributionBulkRun", runPublicId, detalle, ct);
 
+    /// <summary>2026-12-04 (pedido del dueño; feature 035): un evento de una nota de ajuste de cartera (creada, revisada, enviada, aplicada, anulada…).</summary>
+    public Task<Guid?> EmitirNotaDeAjusteAsync(string tipo, Guid notaPublicId, object detalle, CancellationToken ct = default) =>
+        EmitAsync(tipo, "AdjustmentNote", notaPublicId, detalle, ct);
+
+    /// <summary>2026-12-04 (feature 035): un motivo de ajuste creado o cambiado.</summary>
+    public Task<Guid?> EmitirMotivoDeAjusteAsync(Guid motivoPublicId, object detalle, CancellationToken ct = default) =>
+        EmitAsync(AuditEventTypes.LendingAdjustmentReasonSaved, "AdjustmentReason", motivoPublicId, detalle, ct);
+
     /// <summary>
     /// Feature 014, US4 (T123; api.md §4): las operaciones o el libro de una cuenta de un titular vistos en la pantalla (FR-003). Como los archivos de módulo,
     /// no va en <see cref="LecturasSensibles"/>, la lista cerrada de la 013.

@@ -1,0 +1,167 @@
+@page "/cartera/ajustes/motivos"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Http
+@inject NotasDeAjusteClient Notas
+@inject INotificationService Notification
+
+<PageTitle>Motivos de las notas de ajuste - IngenIA365ERP</PageTitle>
+
+@* 2026-12-04 (feature 035, D3): los motivos de las notas de ajuste. El motivo propone la cuenta contable de la contrapartida (usar otra pide el permiso
+   «cuenta libre») y puede exigir un soporte. La cuenta tiene que ser de movimiento, activa y habilitada para el módulo «Ajustes de cartera». *@
+<PermissionGate Required="Lending.Adjustments.Read" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Motivos de las notas de ajuste</h3>
+        <a href="/cartera/ajustes">Volver a las notas</a>
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        <label class="campo"><input type="checkbox" @bind="_inactivos" @bind:after="CargarAsync" /> Ver también los inactivos</label>
+        <div class="tabla-desplazable">
+            <table class="data-grid">
+                <thead><tr><th>Código</th><th>Nombre</th><th>Cuenta propuesta</th><th>Exige soporte</th><th>Activo</th><th></th></tr></thead>
+                <tbody>
+                    @foreach (var m in _motivos)
+                    {
+                        var motivo = m;
+                        <tr>
+                            <td>@motivo.Code</td>
+                            <td>@motivo.Name</td>
+                            <td>@(motivo.ProposedAccountCode is null ? "—" : $"{motivo.ProposedAccountCode} · {motivo.ProposedAccountName}")</td>
+                            <td>@(motivo.RequiresSupport ? "Sí" : "No")</td>
+                            <td>@(motivo.IsActive ? "Sí" : "No")</td>
+                            <td>
+                                <PermissionGate Required="Lending.Adjustments.Register">
+                                    <SfButton CssClass="e-flat e-small" OnClick="@(() => Editar(motivo))">Editar</SfButton>
+                                </PermissionGate>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (_motivos.Count == 0) { <p class="texto-tenue">No hay motivos. Cree el primero abajo.</p> }
+    </IndicadorDeCarga>
+
+    <PermissionGate Required="Lending.Adjustments.Register">
+        <div class="info-card">
+            <h4>@(_editando is null ? "Nuevo motivo" : $"Editar el motivo {_codigo}")</h4>
+            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+                <div class="form-grid">
+                    <label class="campo">Código <span class="obligatorio">*</span>
+                        <input class="e-input" maxlength="10" @bind="_codigo" placeholder="CRUCEAPO" />
+                    </label>
+                    <label class="campo">Nombre <span class="obligatorio">*</span>
+                        <input class="e-input" maxlength="120" @bind="_nombre" />
+                    </label>
+                    <label class="campo campo-ancho">Descripción
+                        <textarea class="e-input" rows="2" maxlength="500" @bind="_descripcion"></textarea>
+                    </label>
+                    <div class="campo campo-ancho">
+                        <span>Cuenta contable propuesta</span>
+                        <div class="toolbar">
+                            <input class="e-input" placeholder="Código o nombre de la cuenta" @bind="_buscarCuenta" @bind:event="oninput" data-enter="propio" @onkeydown="@TeclaDeCuentaAsync" />
+                            <SfButton CssClass="e-outline e-small" Disabled="@_cuentas.Activa" OnClick="@BuscarCuentasAsync">Buscar</SfButton>
+                            @if (_cuenta is not null) { <SfButton CssClass="e-flat e-small" OnClick="@(() => _cuenta = null)">Quitar</SfButton> }
+                        </div>
+                        @if (_cuenta is { } elegida) { <p>Elegida: <b>@elegida.Code</b> · @elegida.Name</p> }
+                        <IndicadorDeCarga Cargando="@_cuentas.Activa" Compacto="true">
+                            @if (_encontradas.Count > 0)
+                            {
+                                <select class="e-input" size="6" @onchange="@ElegirCuenta">
+                                    @foreach (var c in _encontradas) { <option value="@c.PublicId">@c.Code · @c.Name</option> }
+                                </select>
+                            }
+                        </IndicadorDeCarga>
+                        <p class="texto-apoyo">Sólo cuentas de movimiento, activas y habilitadas para el módulo «Ajustes de cartera» en el plan de cuentas.</p>
+                    </div>
+                    <label class="campo"><input type="checkbox" @bind="_exigeSoporte" /> Exige soporte</label>
+                    <label class="campo"><input type="checkbox" @bind="_activo" /> Activo</label>
+                </div>
+                <div class="toolbar">
+                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@GuardarAsync">Guardar</SfButton>
+                    @if (_editando is not null) { <SfButton CssClass="e-flat" OnClick="@Limpiar">Cancelar</SfButton> }
+                </div>
+            </IndicadorDeCarga>
+        </div>
+    </PermissionGate>
+</div>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new(), _guardado = new(), _cuentas = new();
+    private List<MotivoDeAjusteDto> _motivos = [];
+    private List<CuentaDeAjusteDto> _encontradas = [];
+    private bool _inactivos, _exigeSoporte, _activo = true;
+    private Guid? _editando;
+    private string? _codigo, _nombre, _descripcion, _buscarCuenta;
+    private (Guid PublicId, string Code, string Name)? _cuenta;
+    private ClaveDeOperacion _clave = new();
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Notas.MotivosAsync(_inactivos);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer los motivos."); return; }
+        _motivos = r.Value ?? [];
+    }
+
+    private void Editar(MotivoDeAjusteDto m)
+    {
+        _editando = m.PublicId;
+        (_codigo, _nombre, _descripcion, _exigeSoporte, _activo) = (m.Code, m.Name, m.Description, m.RequiresSupport, m.IsActive);
+        _cuenta = m.ProposedAccountPublicId is { } id ? (id, m.ProposedAccountCode ?? "", m.ProposedAccountName ?? "") : null;
+        _encontradas = [];
+        _clave = new();
+    }
+
+    private void Limpiar()
+    {
+        _editando = null;
+        (_codigo, _nombre, _descripcion, _exigeSoporte, _activo, _cuenta, _buscarCuenta) = (null, null, null, false, true, null, null);
+        _encontradas = [];
+        _clave = new();
+    }
+
+    private async Task TeclaDeCuentaAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await BuscarCuentasAsync();
+    }
+
+    private async Task BuscarCuentasAsync()
+    {
+        using var carga = _cuentas.Iniciar();
+        var r = await Notas.CuentasAsync(string.IsNullOrWhiteSpace(_buscarCuenta) ? null : _buscarCuenta.Trim());
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron buscar las cuentas."); return; }
+        _encontradas = r.Value ?? [];
+        if (_encontradas.Count == 0) await Notification.WarningAsync("Ninguna cuenta habilitada para «Ajustes de cartera» coincide con la búsqueda.");
+    }
+
+    private void ElegirCuenta(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        if (Guid.TryParse(e.Value?.ToString(), out var id) && _encontradas.FirstOrDefault(c => c.PublicId == id) is { } c)
+        {
+            _cuenta = (c.PublicId, c.Code, c.Name);
+            _encontradas = [];
+        }
+    }
+
+    private async Task GuardarAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_codigo) || string.IsNullOrWhiteSpace(_nombre))
+        {
+            await Notification.WarningAsync("Diga el código y el nombre del motivo.");
+            return;
+        }
+        using var carga = _guardado.Iniciar();
+        var r = await Notas.GuardarMotivoAsync(_editando, new MotivoDeAjusteRequest(_codigo.Trim().ToUpperInvariant(), _nombre.Trim(),
+            string.IsNullOrWhiteSpace(_descripcion) ? null : _descripcion.Trim(), _cuenta?.PublicId, _exigeSoporte, _activo), _clave);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el motivo."); return; }
+        await Notification.SuccessAsync($"Motivo {r.Value?.Code} guardado.");
+        Limpiar();
+        await CargarAsync();
+    }
+}

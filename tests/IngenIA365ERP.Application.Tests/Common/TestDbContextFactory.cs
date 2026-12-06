@@ -516,6 +516,10 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.BulkCharges.BulkChargeLine> BulkChargeLines => Set<IngenIA365ERP.Domain.Entities.Lending.BulkCharges.BulkChargeLine>();
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRun> ContributionBulkRuns => Set<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRun>();
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRunLine> ContributionBulkRunLines => Set<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRunLine>();
+    // Feature 035: las notas de ajuste de cartera.
+    public DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote> AdjustmentNotes => Set<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine> AdjustmentNoteLines => Set<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason> AdjustmentReasons => Set<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason>();
     // 2026-11-27 (feature 028): la recogida proyectada en la solicitud y la aplicada en el desembolso.
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Payoffs.CreditApplicationPayoff> CreditApplicationPayoffs => Set<IngenIA365ERP.Domain.Entities.Lending.Payoffs.CreditApplicationPayoff>();
     public DbSet<IngenIA365ERP.Domain.Entities.Lending.Payoffs.DisbursementPayoff> DisbursementPayoffs => Set<IngenIA365ERP.Domain.Entities.Lending.Payoffs.DisbursementPayoff>();
@@ -1001,6 +1005,9 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         // 2026-12-01: las corridas masivas de aportes, con su filtro de borrado lógico, sin RowVersion (InMemory).
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRun>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRunLine>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         // Feature 013 (T0236): Cartera nueva con su filtro de borrado lógico, sin RowVersion (InMemory).
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Lending.Collections.CreditReportClaim>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Lending.Collections.DebtorMessage>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });

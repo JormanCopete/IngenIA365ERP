@@ -1,4 +1,5 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Common.Integration.Adjustments;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -28,7 +29,8 @@ public sealed class ListLoanTransactionsQueryValidator : AbstractValidator<ListL
     }
 }
 
-public sealed class ListLoanTransactionsQueryHandler(IApplicationDbContext db, IAlcanceDeCartera alcance, LendingAuditEmitter auditoria)
+public sealed class ListLoanTransactionsQueryHandler(IApplicationDbContext db, IAlcanceDeCartera alcance, LendingAuditEmitter auditoria,
+    INotasDeAjusteEnLosMovimientos notasDeAjuste)
     : IRequestHandler<ListLoanTransactionsQuery, Result<PagedResult<LoanTransactionDto>>>
 {
     public async Task<Result<PagedResult<LoanTransactionDto>>> Handle(ListLoanTransactionsQuery request, CancellationToken ct)
@@ -49,13 +51,25 @@ public sealed class ListLoanTransactionsQueryHandler(IApplicationDbContext db, I
         var corridas = filas.Where(t => t.ProcessRunId is not null).Select(t => t.ProcessRunId!.Value).Distinct().ToList();
         var originales = filas.Where(t => t.ReversesTransactionId is not null).Select(t => t.ReversesTransactionId!.Value).Distinct().ToList();
         var deOperacion = await db.LoanOperations.AsNoTracking().Where(o => operaciones.Contains(o.Id))
-            .Select(o => new { o.Id, o.PublicId, o.ReceiptNumber }).ToDictionaryAsync(o => o.Id, ct);
+            .Select(o => new { o.Id, o.PublicId, o.ReceiptNumber, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId })
+            .ToDictionaryAsync(o => o.Id, ct);
         var deCorrida = await db.LendingProcessRuns.AsNoTracking().Where(r => corridas.Contains(r.Id)).ToDictionaryAsync(r => r.Id, r => r.PublicId, ct);
         var reversadas = await db.LoanTransactions.AsNoTracking().Where(t => originales.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.PublicId, ct);
         var espejos = await db.LoanTransactions.AsNoTracking().Where(t => t.ReversesTransactionId != null && ids.Contains(t.ReversesTransactionId.Value))
             .ToDictionaryAsync(t => t.ReversesTransactionId!.Value, t => t.PublicId, ct);
         // 2026-11-27 (feature 028, T054; FR-029): el pago con que el desembolso de otro crédito lo recogió.
         var recogidas = await Payoffs.VinculosDeRecogida.DeLosPagosAsync(db, operaciones, ct);
+        // 2026-12-04 (feature 035, T033; FR-018): el número y el motivo de la nota de ajuste que hizo el pago (o que lo anuló).
+        var reversados = deOperacion.Values.Where(o => o.ReversesOperationId is not null).Select(o => o.ReversesOperationId!.Value).Distinct().ToList();
+        var originalesDeNota = reversados.Count == 0
+            ? new Dictionary<long, MovimientosDeNotasDeAjuste.OperacionConMedio>()
+            : await db.LoanOperations.AsNoTracking().Where(o => reversados.Contains(o.Id))
+                .Select(o => new MovimientosDeNotasDeAjuste.OperacionConMedio(o.Id, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId))
+                .ToDictionaryAsync(o => o.Id, ct);
+        var deNotas = await MovimientosDeNotasDeAjuste.TextosAsync(
+            deOperacion.Values.Select(o => new MovimientosDeNotasDeAjuste.OperacionConMedio(o.Id, o.PaymentMeansClass, o.ReceiptMeansReference,
+                o.ReversesOperationId)),
+            originalesDeNota, notasDeAjuste, ct);
 
         var items = filas.Select(t => new LoanTransactionDto(t.PublicId, t.Kind.ToString(), t.Concept.ToString(), t.InstallmentNumber, t.Amount, t.ValueDate,
             t.AccountingDate, t.RegisteredAt,
@@ -71,7 +85,7 @@ public sealed class ListLoanTransactionsQueryHandler(IApplicationDbContext db, I
             ReceiptNumber = t.OperationId is { } conRecibo && deOperacion.TryGetValue(conRecibo, out var deRecibo) ? deRecibo.ReceiptNumber : null,
             Description = t.OperationId is { } pago && recogidas.TryGetValue(pago, out var recogida)
                 ? Payoffs.TextosDeVinculosDeRecogida.RecogidoCon(recogida)
-                : null,
+                : t.OperationId is { } deNota && deNotas.TryGetValue(deNota, out var nota) ? nota : null,
         }).ToList();
         return Result.Success(new PagedResult<LoanTransactionDto>(items, pagina.SafePage, pagina.SafePageSize, total));
     }

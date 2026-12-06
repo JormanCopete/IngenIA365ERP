@@ -343,6 +343,11 @@
                 <PermissionGate Required="Lending.BulkCharges.Read">
                     <NavLink href="/cartera/cargos-masivos" class="nav-subitem">Cargos masivos</NavLink>
                 </PermissionGate>
+                @* Feature 035 (2026-12-04): las notas de ajuste de cartera —abonos, saldos a favor, anticipos y contrapartidas contables en una nota que cuadra
+                   por persona, la aprueba otra persona y se aplica entera—. *@
+                <PermissionGate Required="Lending.Adjustments.Read">
+                    <NavLink href="/cartera/ajustes" class="nav-subitem">Notas de ajuste</NavLink>
+                </PermissionGate>
                 @* 2026-12-01 (pedido del dueño): anular créditos de la carga inicial sin movimientos (un saldo inicial cargado por error). *@
                 <PermissionGate Required="Lending.Loans.VoidMigrated">
                     <NavLink href="/cartera/anular-carga" class="nav-subitem">Anular créditos de la carga</NavLink>

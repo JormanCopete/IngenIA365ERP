@@ -67,8 +67,9 @@ public class PerfilesSugeridosDeCarteraTests
         codigos.Should().NotContain(c => c.StartsWith("Lending.Decisions.", StringComparison.Ordinal));
         codigos.Should().NotContain("Lending.Sessions.Vote");
         codigos.Where(c => c.StartsWith("Lending.", StringComparison.Ordinal)).Should()
-            .HaveCount(LendingPermissionCatalogSeeder.Catalog.Length - 6,
-                "todo Lending.* menos los cuatro Decisions, el voto y aprobar una tasa negociada (feature 014; los dobles de prueba se dieron de baja en la 015)");
+            .HaveCount(LendingPermissionCatalogSeeder.Catalog.Length - 6 - 7,
+                "todo Lending.* menos los cuatro Decisions, el voto, aprobar una tasa negociada (feature 014; los dobles de prueba se dieron de baja en la 015) "
+                + "y los siete de las notas de ajuste (feature 035, FR-010)");
         codigos.Should().NotContain("Lending.NegotiatedRates.Approve", "administrar no es aprobar una tasa negociada (api.md §2)");
         codigos.Where(c => !c.StartsWith("Lending.", StringComparison.Ordinal)).Should().BeEquivalentTo(["Attachments.Upload", "Attachments.Download"], "sube y elige soportes (bloque D)");
     }

@@ -38,6 +38,11 @@ namespace IngenIA365ERP.Identity.Seed;
 /// <para>
 /// 2026-12-01 (pedido del dueño): suma los dos de las corridas masivas de aportes (<c>Lending.Accounts.BulkInstallments</c> y <c>.BulkOpen</c>).
 /// </para>
+///
+/// <para>
+/// Feature 035 (2026-12-04, pedido del dueño): suma los siete de las notas de ajuste de cartera (<c>Lending.Adjustments.*</c>). Ningún rol integrado los
+/// recibe, ni el administrador (FR-010): los asigna él. La lectura es <c>Read</c>, no <c>View</c>: la nota lista personas y sus productos.
+/// </para>
 /// </summary>
 public static class LendingPermissionCatalogSeeder
 {
@@ -132,6 +137,14 @@ public static class LendingPermissionCatalogSeeder
         ("Lending.BulkCharges",         "Read",                "Ver las corridas de cargos masivos y sus asociados (con datos personales)"),
         ("Lending.BulkCharges",         "Run",                 "Preparar, revisar y confirmar una corrida de cargos masivos"),
         ("Lending.BulkCharges",         "Void",                "Anular una corrida de cargos masivos o el cargo de un asociado sin movimientos"),
+        // 2026-12-04 (pedido del dueño; feature 035): las notas de ajuste de cartera. Ningún rol integrado los recibe.
+        ("Lending.Adjustments",         "Read",                "Ver las notas de ajuste de cartera, sus líneas y su comprobante (con datos personales)"),
+        ("Lending.Adjustments",         "Register",            "Registrar, revisar y enviar a aprobación notas de ajuste de cartera, y administrar sus motivos"),
+        ("Lending.Adjustments",         "Approve",             "Aprobar y aplicar notas de ajuste de cartera (hasta el monto de la atribución)"),
+        ("Lending.Adjustments",         "FreeAccount",         "Usar en una nota de ajuste una cuenta contable distinta de la que propone el motivo"),
+        ("Lending.Adjustments",         "Backdate",            "Registrar una nota de ajuste con fecha valor anterior a hoy"),
+        ("Lending.Adjustments",         "Import",              "Cargar las líneas de una nota de ajuste desde el plano"),
+        ("Lending.Adjustments",         "Void",                "Anular una nota de ajuste de cartera aplicada"),
 
         // ---------------------------------------------------------------------------------------------------------- riesgo --
         ("Lending.Ratings",             "Read",                "Ver calificaciones, cierres, cambios y modelo por segmento"),
@@ -255,7 +268,9 @@ public static class LendingPermissionCatalogSeeder
     /// Los que se excluyen del glob <c>*</c> de <c>CompanyAdmin</c> y de la plantilla <c>cartera.administrador</c> (T61, C86). Feature 014 (decisión
     /// del dueño del 2026-10-18, research §13 D17): tampoco aprueba tasas negociadas —administrar no es aprobar tasa—.
     /// </summary>
-    public static readonly string[] ExcluidosDelAdministrador = ["Lending.Decisions.*", "Lending.Sessions.Vote", "Lending.NegotiatedRates.Approve"];
+    public static readonly string[] ExcluidosDelAdministrador = ["Lending.Decisions.*", "Lending.Sessions.Vote", "Lending.NegotiatedRates.Approve",
+        // Feature 035 (FR-010): las notas de ajuste las asigna el administrador; ningún rol integrado las recibe.
+        "Lending.Adjustments.*"];
 
     /// <summary>
     /// Los que se dieron de baja (feature 015, T0307, 2026-10-26: <c>Lending.TestDoubles.Operate</c>, con los dobles de prueba). No se siembran y, si ya

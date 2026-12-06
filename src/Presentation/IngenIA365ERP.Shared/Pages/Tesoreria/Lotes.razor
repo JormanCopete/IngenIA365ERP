@@ -115,13 +115,45 @@
                         </PermissionGate>
                     }
                 </div>
-                @if (_lote.Status == 3 && _lote.Form == 2)
+                @if ((_lote.Status == 3 && _lote.Form == 2) || _lote.Status is 5 or 6)
                 {
-                    <PermissionGate Required="Treasury.PaymentFiles.MarkSent">
-                        <div class="form-grid">
-                            <NombresDelPortal Cuenta="@_lote.BankAccountPublicId" @bind-Digito="_cargo" @bind-Autorizo="_autorizo" />
-                        </div>
-                        <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@EnviadoPorPortalAsync">Marcar enviado por el portal</SfButton></div>
+                    <PermissionGate Required="Treasury.Results.Register">
+                        <section class="info-card">
+                            <h3>Confirmar pagado</h3>
+                            <p class="aviso aviso-info">
+                                @if (_lote.Status == 3)
+                                {
+                                    <span>Cuando el pago quede hecho en el portal del banco, adjunte la constancia: el lote queda enviado y sus órdenes giradas de una vez.</span>
+                                }
+                                else
+                                {
+                                    <span>Cuando el banco confirme, adjunte la constancia: todas las órdenes enviadas del lote quedan giradas. Si alguna se rechazó, regístrela en
+                                        <a href="/tesoreria/resultados?lote=@Uri.EscapeDataString(_lote.Number)">Resultados del giro</a>.</span>
+                                }
+                            </p>
+                            <div class="form-grid">
+                                @if (_lote.Status == 3)
+                                {
+                                    <NombresDelPortal Cuenta="@_lote.BankAccountPublicId" @bind-Digito="_cargo" @bind-Autorizo="_autorizo" />
+                                }
+                                <label class="campo">Fecha del pago <span class="obligatorio">*</span>
+                                    <input class="e-input" type="date" max="@Hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" @bind="_fechaPago" />
+                                </label>
+                                <label class="campo">Referencia del banco <input class="e-input" maxlength="60" @bind="_referencia" /></label>
+                            </div>
+                            <SubirSoporte @key="_lote.PublicId" OwnerEntityType="@ResultadosClient.DuenoDeSoportes" OwnerEntityPublicId="@_lote.PublicId"
+                                          OnDisponible="@(id => _soporte = id)" Rotulo="Adjuntar la constancia (obligatoria)" />
+                            @if (_soporte is null) { <small>Adjunte la constancia del banco para poder confirmar.</small> }
+                            <div class="toolbar">
+                                <SfButton CssClass="e-primary" Disabled="@(_soporte is null || _detalleCarga.Activa)" OnClick="@ConfirmarPagadoAsync">Confirmar pagado</SfButton>
+                                @if (_lote.Status == 3)
+                                {
+                                    <PermissionGate Required="Treasury.PaymentFiles.MarkSent">
+                                        <SfButton CssClass="e-flat" OnClick="@EnviadoPorPortalAsync">Sólo marcar enviado (el banco aún no confirma)</SfButton>
+                                    </PermissionGate>
+                                }
+                            </div>
+                        </section>
                     </PermissionGate>
                 }
                 @if (_lote.Items.Any(i => i.Flags != 0 && i.ReviewedByName is null) && _lote.Status is 1 or 2)
@@ -291,7 +323,9 @@
     private LoteDePagoDto? _lote;
     private VistaPreviaDeLoteDto? _vista;
     private string _cuenta = "", _uso = "", _buscar = "", _cuentaFiltro = "";
-    private string? _cargo, _autorizo, _notaRevision;
+    private string? _cargo, _autorizo, _notaRevision, _referencia;
+    private Guid? _soporte;
+    private DateOnly _fechaPago = Hoy;
     private int _forma = 1, _pendientes, _estado;
     private DateOnly _fecha = Hoy;
     private DateOnly? _desde, _hasta;
@@ -433,7 +467,9 @@
     private async Task AbrirAsync(LoteDePagoDto l)
     {
         using var g = _detalleCarga.Iniciar();
-        _cargo = _autorizo = null;
+        _cargo = _autorizo = _referencia = null;
+        _soporte = null;
+        _fechaPago = Hoy;
         var r = await LotesApi.LoteAsync(l.PublicId);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir el lote."); return; }
         _lote = r.Value;
@@ -511,5 +547,34 @@
         using var g = _detalleCarga.Iniciar();
         await Despues(await LotesApi.EnviadoPorPortalAsync(lote.PublicId, new EnvioAlBancoRequest(_cargo.Trim(), _autorizo.Trim()), new ClaveDeOperacion()),
             "Lote marcado enviado por el portal.");
+    }
+
+    /// <summary>
+    /// Feature 034 (flujo simple, 2026-12-05): un paso en vez de dos. Si el lote del portal está aprobado lo marca enviado; luego registra giradas sus órdenes
+    /// enviadas con la constancia. Lo que no se pudo completar vuelve como aviso y el lote queda donde quedó.
+    /// </summary>
+    private async Task ConfirmarPagadoAsync()
+    {
+        var lote = _lote!;
+        if (_soporte is not { } soporte) { await Notification.WarningAsync("Adjunte la constancia del banco."); return; }
+        if (lote.Status == 3 && (string.IsNullOrWhiteSpace(_cargo) || string.IsNullOrWhiteSpace(_autorizo)))
+        {
+            await Notification.WarningAsync("Indique quién lo digitó y quién lo autorizó en el portal.");
+            return;
+        }
+        var ok = await _motivo!.PedirAsync($"Confirmar pagado el lote {lote.Number}",
+            $"Confirma que el banco pagó {lote.Total.ToString("C0", Co)} del lote {lote.Number} el {_fechaPago.ToString("dd/MM/yyyy", Co)}. " +
+            "Sus órdenes quedan giradas con la constancia adjunta y se contabiliza el egreso.", "Confirmar pagado", conMotivo: false, peligro: false);
+        if (ok is null) return;
+        using var g = _detalleCarga.Iniciar();
+        var r = await LotesApi.ConfirmarPagadoAsync(lote.PublicId, new ConfirmarPagadoRequest(_fechaPago, string.IsNullOrWhiteSpace(_referencia) ? null : _referencia.Trim(),
+            soporte, _cargo?.Trim(), _autorizo?.Trim()), new ClaveDeOperacion());
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar el pago."); return; }
+        _lote = r.Value!.Batch;
+        _soporte = null;
+        if (r.Value.Pending is { } falta) await Notification.WarningAsync(falta);
+        else await Notification.SuccessAsync($"Lote {lote.Number}: {r.Value.Stage}.");
+        await VistaPreviaAsync();
+        await CargarAsync();
     }
 }

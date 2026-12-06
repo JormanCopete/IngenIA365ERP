@@ -551,6 +551,11 @@ public interface IApplicationDbContext
     // 2026-12-01 (pedido del dueño): las corridas masivas de aportes (actualización de la cuota y apertura).
     DbSet<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRun> ContributionBulkRuns { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts.ContributionBulkRunLine> ContributionBulkRunLines { get; }
+
+    // 2026-12-04 (feature 035): las notas de ajuste de cartera (AJU_).
+    DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNote> AdjustmentNotes { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentNoteLine> AdjustmentNoteLines { get; }
+    DbSet<IngenIA365ERP.Domain.Entities.Adjustments.AdjustmentReason> AdjustmentReasons { get; }
     // 2026-11-27 (pedido del dueño; feature 028): la recogida proyectada en la solicitud y la aplicada en el desembolso.
     DbSet<IngenIA365ERP.Domain.Entities.Lending.Payoffs.CreditApplicationPayoff> CreditApplicationPayoffs { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Lending.Payoffs.DisbursementPayoff> DisbursementPayoffs { get; }

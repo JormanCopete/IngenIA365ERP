@@ -112,7 +112,7 @@ public sealed class VinculosDeRecogidaTests : IAsyncLifetime
         var fila = await _d.Db.DisbursementPayoffs.AsNoTracking().SingleAsync();
         var pago = PagoCar(_viejo, fila.IdempotencyKey, 1_000_000m, recibo: r.OperationNumber);
 
-        var libro = await new ListLoanTransactionsQueryHandler(_d.Db, _d.G.Alcance, _d.G.Auditoria)
+        var libro = await new ListLoanTransactionsQueryHandler(_d.Db, _d.G.Alcance, _d.G.Auditoria, new IngenIA365ERP.Application.AjustesDeCartera.NotasDeAjusteEnLosMovimientos(_d.Db))
             .Handle(new ListLoanTransactionsQuery(_viejo.PublicId), default);
 
         libro.Value.Items.Single(t => t.OperationPublicId == pago.PublicId).Description.Should().Be($"Recogido con el crédito {r.LoanNumber}");
@@ -173,7 +173,7 @@ public sealed class VinculosDeRecogidaConElContratoRealTests
         var r = await p.D.DesembolsadoAsync(p.D.Entrada(s), p.Contrato());
         var pago = r.Payoffs.Single().ReceiptOperationPublicId;
 
-        var libro = await new ListLoanTransactionsQueryHandler(p.Db, p.G.Alcance, p.G.Auditoria)
+        var libro = await new ListLoanTransactionsQueryHandler(p.Db, p.G.Alcance, p.G.Auditoria, new IngenIA365ERP.Application.AjustesDeCartera.NotasDeAjusteEnLosMovimientos(p.Db))
             .Handle(new ListLoanTransactionsQuery(p.Credito.PublicId, PageSize: 200), default);
         var filasDelPago = libro.Value.Items.Where(t => t.OperationPublicId == pago).ToList();
         filasDelPago.Should().NotBeEmpty().And.OnlyContain(t => t.Description == $"Recogido con el crédito {r.LoanNumber}");

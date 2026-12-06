@@ -42,6 +42,7 @@ public sealed partial class ReceiptsReportQueryHandler
         ReceiptChannel.Contingency => "Contingencia",
         ReceiptChannel.AdvanceCrossing => "Cruce de anticipo",
         ReceiptChannel.LoanDisbursement => "Recogida en el desembolso",
+        ReceiptChannel.Adjustment => "Nota de ajuste de cartera",
         _ => c.ToString(),
     };
 

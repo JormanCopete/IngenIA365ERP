@@ -118,6 +118,9 @@ public sealed class RequestReceiptVoidingCommandHandler(
         // aquí, la orden de giro saldría por un neto que ya no cuadra con lo recogido.
         if (recibo.Channel == ReceiptChannel.LoanDisbursement)
             return Result.Failure<ReceiptVoidingDto>(Integration.RecogidaEnRecaudo.SeAnulaConElCredito(recibo.Number));
+        // 2026-12-04 (feature 035): el recibo de una nota de ajuste de cartera se anula anulando la nota (su comprobante y sus saldos a favor van con él).
+        if (recibo.Channel == ReceiptChannel.Adjustment)
+            return Result.Failure<ReceiptVoidingDto>(Integration.AjustesEnRecaudo.SeAnulaConLaNota(recibo.Number));
         // 2026-11-23: el anticipo de concepto que recibió tiene que estar entero; si ya se cruzó, no se pide la anulación.
         var anticipoEntero = await CreditBalances.AnticiposDeConcepto.PuedeAnularAsync(db, recibo, ct);
         if (anticipoEntero.IsFailure) return Result.Failure<ReceiptVoidingDto>(anticipoEntero.Error);
