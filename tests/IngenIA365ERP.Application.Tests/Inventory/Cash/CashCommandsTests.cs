@@ -1131,31 +1131,140 @@ public class CashCommandsTests
         sinCaja.Value.Should().BeNull("sin caja unida no hay nada por traspasar");
     }
 
-    [Fact]
-    public async Task Tras_el_traspaso_la_nota_trae_de_Recaudo_lo_que_falta_y_la_caja_unida_nunca_queda_en_negativo()
+    /// <summary>Una sesión de Recaudo abierta con <paramref name="base"/> en efectivo (sólo la base: sin cobros ni movimientos).</summary>
+    private static async Task<Guid> RecaudoConAsync(CashCommandsTests t, decimal @base)
     {
-        var t = await CrearAsync();
-        var total = await t.VentaEnEfectivoAsync();
+        var sellados = new IngenIA365ERP.Application.Receipts.Sessions.ValoresSelladosDeLaSesion(
+            IngenIA365ERP.Domain.Enums.Receipts.CashBoxBaseMode.DailyBase, 0m, null, null, null, false, false, false,
+            IngenIA365ERP.Domain.Enums.Receipts.CountTreatment.None, null, t.V.Efectivo.Id,
+            [new(t.V.Efectivo.Id, t.V.Efectivo.PublicId, t.V.Efectivo.Code, t.V.Efectivo.Name, t.V.Efectivo.Class, t.V.Efectivo.CountMethod, 0m)]);
+        var sesion = new IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSession
+        {
+            CashBoxId = 1, CashierUserId = 1, CollectionPointDayId = 1, OpeningBase = @base, SealedSettingsJson = sellados.Json(),
+            Status = IngenIA365ERP.Domain.Enums.Receipts.CashSessionState.Open,
+        };
+        t.Db.ReceiptsCashSessions.Add(sesion);
+        await t.Db.SaveChangesAsync();
+        return sesion.PublicId;
+    }
+
+    /// <summary>La caja del punto de venta unida a <paramref name="deRecaudo"/>, con su efectivo ya traspasado a Recaudo.</summary>
+    private static async Task<SesionesDeCaja> UnidaYTraspasadaAsync(CashCommandsTests t, Guid deRecaudo)
+    {
         t.Concentrar(cierreDelDia: false);
-        var deRecaudo = Guid.NewGuid();
         t.Db.Entry(t.V.Sesion).Property(s => s.LinkedSessionPublicId).CurrentValue = deRecaudo;
         await t.Db.SaveChangesAsync();
         var sesiones = t.SesionesConParametros();
         await new SweepLinkedCashSessionCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion())
             .Handle(new SweepLinkedCashSessionCommand(deRecaudo) { OperationKey = Guid.NewGuid() }, default);
+        return sesiones;
+    }
+
+    private static CoverLinkedCashSessionCommandHandler Traer(CashCommandsTests t, SesionesDeCaja sesiones) =>
+        new(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion());
+
+    [Fact]
+    public async Task Tras_el_traspaso_la_nota_trae_de_Recaudo_lo_que_falta_y_la_caja_unida_nunca_queda_en_negativo()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        var deRecaudo = await RecaudoConAsync(t, 0m);
+        var sesiones = await UnidaYTraspasadaAsync(t, deRecaudo);
+        // Lo traspasado todavía no entró a Recaudo (lo entra el coordinador): se simula con la base de la sesión de Recaudo.
+        (await t.Db.ReceiptsCashSessions.FirstAsync(s => s.PublicId == deRecaudo)).OpeningBase = total;
+        await t.Db.SaveChangesAsync();
         var efectivo = new EfectivoParaReintegros(t.Db, sesiones);
         var reintegro = new EfectivoParaReintegros.Reintegro(t.V.Sesion.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, total);
 
         var faltas = await efectivo.FaltasAsync([reintegro], default);
         var conRecaudo = await efectivo.FaltanteAsync([reintegro], default, contarRecaudo: true);
-        var traido = await new CoverLinkedCashSessionCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion())
-            .Handle(new CoverLinkedCashSessionCommand(t.V.Sesion.PublicId, total) { OperationKey = Guid.NewGuid() }, default);
+        var traido = await Traer(t, sesiones).Handle(new CoverLinkedCashSessionCommand(t.V.Sesion.PublicId, total) { OperationKey = Guid.NewGuid() }, default);
+        var otraVez = await Traer(t, sesiones).Handle(new CoverLinkedCashSessionCommand(t.V.Sesion.PublicId, total) { OperationKey = Guid.NewGuid() }, default);
         var traspasos = await new ListLinkedSweepsQueryHandler(t.Db).Handle(new ListLinkedSweepsQuery(deRecaudo), default);
 
         faltas.Should().ContainSingle().Which.Sesion.MueveDesdeRecaudo.Should().BeTrue("la caja unida concentra y ya pasó su efectivo a Recaudo");
-        conRecaudo!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode, "sin sesión de Recaudo abierta no hay de dónde traer");
+        conRecaudo.Should().BeNull("Recaudo tiene el efectivo que falta");
         traido.IsSuccess.Should().BeTrue(traido.IsFailure ? $"{traido.Error.Code}: {traido.Error.Message}" : null);
         (await efectivo.FaltanteAsync([reintegro], default)).Should().BeNull("el efectivo traído respalda la devolución");
+        otraVez.IsFailure.Should().BeTrue("lo ya traído y todavía no salido de Recaudo se descuenta: no se trae dos veces el mismo dinero");
+        otraVez.Error.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
         traspasos.Value.Should().HaveCount(2).And.ContainSingle(x => x.ToPointOfSale && x.Amount == total);
+    }
+
+    [Fact]
+    public async Task Sin_efectivo_en_Recaudo_el_traspaso_inverso_no_trae_nada()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        var deRecaudo = await RecaudoConAsync(t, total - 1m);
+        var sesiones = await UnidaYTraspasadaAsync(t, deRecaudo);
+
+        var traido = await Traer(t, sesiones).Handle(new CoverLinkedCashSessionCommand(t.V.Sesion.PublicId, total) { OperationKey = Guid.NewGuid() }, default);
+        var traspasos = await new ListLinkedSweepsQueryHandler(t.Db).Handle(new ListLinkedSweepsQuery(deRecaudo), default);
+
+        traido.Error.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+        traspasos.Value.Should().NotContain(x => x.ToPointOfSale, "Recaudo no quedaría en negativo");
+    }
+
+    [Fact]
+    public async Task El_traspaso_a_Recaudo_deja_en_la_caja_lo_que_devuelven_las_notas_que_esperan_aprobacion()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        var nota = new InventoryDocument { Class = DocumentClass.CreditNote, DocumentTypeId = t.V.Sesion.Id, Prefix = "" };
+        nota.EnviarAAprobacion();
+        t.Db.InventoryDocuments.Add(nota);
+        await t.Db.SaveChangesAsync();
+        t.Db.DocumentPayments.Add(new DocumentPayment
+        {
+            DocumentId = nota.Id, PaymentMeansId = t.V.Efectivo.Id, MeansCode = t.V.Efectivo.Code, Amount = 500m,
+            Direction = PaymentDirection.Refunded, CashSessionId = t.V.Sesion.Id,
+        });
+        await t.Db.SaveChangesAsync();
+
+        await UnidaYTraspasadaAsync(t, Guid.NewGuid());
+        var traspasos = await t.Db.CashMovementDetails.Where(m => m.CashSessionId == t.V.Sesion.Id).ToListAsync();
+
+        traspasos.Should().ContainSingle().Which.Amount.Should().Be(total - 500m, "lo de la nota en aprobación se queda en la caja");
+    }
+
+    [Fact]
+    public async Task El_cheque_no_se_controla_como_efectivo()
+    {
+        var t = await CrearAsync();
+        var efectivo = new EfectivoParaReintegros(t.Db, t.SesionesConParametros());
+        var cheque = new PaymentMeans
+        {
+            Code = "CHEQUE", Name = "Cheque", Class = IngenIA365ERP.Domain.Enums.Core.PaymentMeansClass.Check,
+            CountMethod = IngenIA365ERP.Domain.Enums.Core.CashCountMethod.PhysicalCount,
+        };
+        t.Db.PaymentMeans.Add(cheque);
+        await t.Db.SaveChangesAsync();
+
+        var falta = await efectivo.FaltanteAsync([new EfectivoParaReintegros.Reintegro(t.V.Sesion.Id, cheque.Id, cheque.Code, 1_000_000m)], default);
+
+        falta.Should().BeNull("el cheque se gira; no sale del cajón");
+    }
+
+    [Fact]
+    public async Task Con_el_cierre_ciego_la_nota_no_dice_cuanto_efectivo_tiene_la_caja()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        t.Db.ParameterVersions.Add(new IngenIA365ERP.Domain.Entities.Parameters.ParameterVersion
+        {
+            Module = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.ModuloRecaudo,
+            Key = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ScopeKind = ParameterScopeKind.None,
+            Value = IngenIA365ERP.Domain.Receipts.Parameters.ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo,
+            ValidFrom = Catalog.CatalogoDePrueba.Hoy.AddYears(-1), Reason = "prueba",
+        });
+        await t.Db.SaveChangesAsync();
+        var efectivo = new EfectivoParaReintegros(t.Db, t.SesionesConParametros());
+
+        var falta = await efectivo.FaltanteAsync([new EfectivoParaReintegros.Reintegro(t.V.Sesion.Id, t.V.Efectivo.Id, t.V.Efectivo.Code, total + 1_000_000m)], default);
+
+        falta!.Code.Should().Be(ErroresDeVentas.RefundExceedsCashCode);
+        falta.Message.Should().NotContain(total.ToString("N0")).And.NotContain("1.000.000").And.NotContain("faltan");
+        ((ErrorConDatos)falta).Data.ToString().Should().NotContain("available");
     }
 }

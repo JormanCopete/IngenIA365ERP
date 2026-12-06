@@ -1120,21 +1120,28 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     anterior); la vista previa lo guarda en `LND_BulkChargeLines.LoanNumber` y un número que ya existe en Cartera queda omitido como ya cargado (así no
     se cobra otra vez el mes migrado). Migración aditiva `NumeroDelCargoPorUnidad`.
 
-- **Notas de ajuste de cartera (feature 035, rama `035-ajustes-de-cartera`, entrega A, 2026-12-04; sin merge ni despliegue)**: una nota
+- **Notas de ajuste de cartera (feature 035, entrega A, 2026-12-04; en develop por el PR #412, sin despliegue)**: una nota
   (`/cartera/ajustes`) abona créditos, cuentas, facturas y conceptos **sin dinero**, crea o usa saldos a favor y anticipos y lleva la contrapartida a
   cuentas contables, con D1–D5 del dueño.
   - **Cuadra por persona**: no se pasa valor entre asociados (D4). El lado lo fija `ContenidoDeLaNota.Lado`.
   - **Se aplica entera o nada al aprobar.** Aprobar exige otra persona salvo `Ajustes.UnaPersonaHaceTodo` (D1) y es la fuente `AdjustmentNote` del
-    motor de aprobaciones, con monto por atribución.
+    motor de aprobaciones, con monto por atribución. «Otra persona» que **quien la armó, cambió, revisó o envió** (2026-12-05): la nota los anota en
+    `ParticipantUserIdsJson` (migración aditiva `ParticipantesDeLaNotaDeAjuste`) y enviar los pasa al motor como participantes.
+  - **La fuente pide Recaudo, las reglas y la aplicación al aprobar** (`IServiceProvider`), nunca en su constructor (2026-12-05): el motor recibe todas
+    las fuentes y ese grafo vuelve a él por `IContratoDeCuentas`. El ciclo pasaba por fábricas, el contenedor no lo detectaba y la primera solicitud de
+    crédito o borrador de venta se colgaba para siempre. Lo vigila `ElContenedorNoTieneCiclos`, que arma el grafo de Application con las fábricas.
   - **El orquestador vive fuera de los módulos**, en `Application/AjustesDeCartera`:
     - `ReglasDeLaNotaDeAjuste` revisa sin grabar, ensaya los recibos en un ámbito aparte que se revierte y sella la huella que exigen enviar y
       aprobar;
     - `AplicacionDeNotaDeAjuste` toma primero los cerrojos de Recaudo de todos y emite, por persona, un recibo sin caja (canal `Adjustment`, clase de documento
       `AdjustmentReceipt`, medio sembrado `AJUSTE` de la clase nueva `PaymentMeansClass.Adjustment = 23`, también en `ClaseDeMedioDeRecaudo`, firmeza
-      inmediata; clave `AJU:{nota}:{persona}`) por el puerto `IAjustesEnRecaudo`;
+      inmediata; clave `AJU:{nota}:{persona}`, y sus porciones con `REC:` delante por `AjustesEnRecaudo.ClaveDeLaParte`: sin el prefijo los contratos
+      rechazaban los abonos a créditos y cuentas, hasta el 2026-12-05) por el puerto `IAjustesEnRecaudo`;
     - los saldos los mueve el hecho nuevo `SaldoAFavorAjustado` (SFJ);
     - las cuentas van en un comprobante del módulo contable nuevo `AJU`, que no se reversa desde Comprobantes. Su tipo lo fija
       `Ajustes.TipoDeComprobante` (uso «Módulo», módulo «Ajustes de cartera») y su puente es el rol de Recaudo `PuenteDeAjustes`, en cero por persona.
+      Ese rol es **opcional** en la completitud de la matriz (`MatricesDeRecaudoYTesoreria.RolesOpcionales`: se muestra y no cuenta), así que activar
+      Recaudo no lo exige; lo exige la revisión de la nota.
   - **El motivo propone la cuenta** (D3); otra cuenta pide `Lending.Adjustments.FreeAccount`. Las cuentas deben estar habilitadas para
     `AccountingModules.Adjustments`.
   - **Subir saldos** sólo con `Ajustes.AumentarSaldos` (D2, vacío de fábrica).
@@ -1145,7 +1152,8 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
   - **El movimiento dice la nota** (T033): el libro del crédito y el de la cuenta reconocen la nota por la clase del medio `Adjustment` y su referencia
     (`MovimientosDeNotasDeAjuste`) y piden el motivo al puerto `INotasDeAjusteEnLosMovimientos`, que implementan las notas: los contratos no cambian y
     Cartera no lee `AJU_`. Informe `adjustments` («Ajustes de cartera», `AdjustmentsReportQuery`, con `Lending.Adjustments.Read`).
-  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las e2e y las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
+  - **e2e** `NotasDeAjusteDeCarteraTests` (T041, 2026-12-05): revisar, aprobar otra persona, aplicar entera y anular entera, verde en PostgreSQL y SQL Server.
+  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor

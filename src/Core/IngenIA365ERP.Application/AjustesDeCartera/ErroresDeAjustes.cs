@@ -41,7 +41,7 @@ public static class ErroresDeAjustes
         errores.Count == 1 ? $"Fila {errores[0].Row}: {errores[0].Message}" : $"Hay {errores.Count} filas por corregir: no se guardó ninguna.", new { errors = errores });
 
     public static Error Autoaprobacion() => new(CodigoAutoaprobacion,
-        "La nota la aprueba otra persona: quien la preparó o la envió no la aprueba (salvo que la cooperativa encienda Ajustes.UnaPersonaHaceTodo).");
+        "La nota la aprueba otra persona: quien la preparó, la cambió, la revisó o la envió no la aprueba (salvo que la cooperativa encienda Ajustes.UnaPersonaHaceTodo).");
 
     public static Error SinPolitica() => new(CodigoSinPolitica, "La política de aprobación no pidió aprobación para la nota: revise la política del sujeto «Nota de ajuste de cartera».");
 

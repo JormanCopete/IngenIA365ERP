@@ -67,6 +67,7 @@ public sealed class CreateAdjustmentNoteCommandHandler(
         {
             // El soporte se sube con la nota como dueña, así que una nota nueva todavía no lo tiene.
             var nota = new AdjustmentNote { Number = await numerador.NumeroDeNotaDeAjusteAsync(ct), PreparedByUserId = usuario };
+            nota.Anotar(usuario);
             encabezado.Value.Poner(nota, request.Header with { SupportAttachmentPublicId = null });
             db.AdjustmentNotes.Add(nota);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentCreated, nota.PublicId,
@@ -92,11 +93,12 @@ public sealed class UpdateAdjustmentNoteHeaderCommandValidator : AbstractValidat
     }
 }
 
-public sealed class UpdateAdjustmentNoteHeaderCommandHandler(IApplicationDbContext db, NotasDeAjuste notas)
+public sealed class UpdateAdjustmentNoteHeaderCommandHandler(IApplicationDbContext db, NotasDeAjuste notas, IActorActual actorActual)
     : IRequestHandler<UpdateAdjustmentNoteHeaderCommand, Result<AdjustmentNoteDto>>
 {
     public async Task<Result<AdjustmentNoteDto>> Handle(UpdateAdjustmentNoteHeaderCommand request, CancellationToken ct)
     {
+        var actor = await actorActual.ObtenerAsync(ct);
         var nota = await notas.NotaAsync(request.NotePublicId, ct);
         if (nota is null) return Result.Failure<AdjustmentNoteDto>(ErroresDeAjustes.Inexistente());
         if (!nota.EsBorrador) return Result.Failure<AdjustmentNoteDto>(ErroresDeAjustes.NoBorrador(nota.Number));
@@ -104,6 +106,7 @@ public sealed class UpdateAdjustmentNoteHeaderCommandHandler(IApplicationDbConte
         if (encabezado.IsFailure) return Result.Failure<AdjustmentNoteDto>(encabezado.Error);
         encabezado.Value.Poner(nota, request.Header);
         nota.Cambiada();
+        nota.Anotar(actor.UserId);
         await db.SaveChangesAsync(ct);
         return await notas.DtoAsync(nota.PublicId, ct);
     }
@@ -181,7 +184,7 @@ public sealed class SaveAdjustmentNoteLinesCommandHandler(
 
         return await TransaccionExplicita.EjecutarAsync(db, async () =>
         {
-            await LineasDeLaNota.ReemplazarAsync(db, nota, resueltas.Value, actor.Name, reloj.UtcNow, ct);
+            await LineasDeLaNota.ReemplazarAsync(db, nota, resueltas.Value, actor.UserId, actor.Name, reloj.UtcNow, ct);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentLinesSaved, nota.PublicId,
                 new { number = nota.Number, lines = resueltas.Value.Count, total = nota.TotalAmount, source = "grid", by = actor.Name }, ct);
             await db.SaveChangesAsync(ct);
@@ -190,11 +193,14 @@ public sealed class SaveAdjustmentNoteLinesCommandHandler(
     }
 }
 
-/// <summary>Reemplazar las líneas vivas de un borrador (la grilla y el plano). No guarda: guarda quien llama (la revisión del plano descarta los cambios). (nuevo)</summary>
+/// <summary>
+/// Reemplazar las líneas vivas de un borrador (la grilla y el plano) y anotar a quien lo hizo entre los participantes. No guarda: guarda quien llama (la revisión del
+/// plano descarta los cambios). (nuevo)
+/// </summary>
 internal static class LineasDeLaNota
 {
-    public static async Task ReemplazarAsync(IApplicationDbContext db, AdjustmentNote nota, IReadOnlyList<AdjustmentNoteLine> nuevas, string quien, DateTime ahora,
-        CancellationToken ct)
+    public static async Task ReemplazarAsync(IApplicationDbContext db, AdjustmentNote nota, IReadOnlyList<AdjustmentNoteLine> nuevas, int? usuario, string quien,
+        DateTime ahora, CancellationToken ct)
     {
         var viejas = await db.AdjustmentNoteLines.Where(l => l.NoteId == nota.Id && !l.IsDeleted).ToListAsync(ct);
         foreach (var v in viejas)
@@ -205,6 +211,7 @@ internal static class LineasDeLaNota
         }
         foreach (var n in nuevas) db.AdjustmentNoteLines.Add(n);
         nota.Cambiada();
+        nota.Anotar(usuario);
         nota.Totalizar(nuevas.Where(ContenidoDeLaNota.EsDebito).Sum(l => l.Amount), nuevas.Count);
     }
 }
@@ -247,6 +254,8 @@ public sealed class ReviewAdjustmentNoteCommandHandler(
         if (nota is null) return Result.Failure<RevisionDeLaNotaDto>(ErroresDeAjustes.Inexistente());
         var revision = revisada.Revision;
         var total = Math.Max(revision.TotalDebits, revision.TotalCredits);
+        // Quien revisa también participa: no aprueba lo que revisó (salvo Ajustes.UnaPersonaHaceTodo).
+        nota.Anotar(actor.UserId);
         if (revisada.Bloquea)
         {
             nota.Cambiada();
@@ -338,11 +347,13 @@ public sealed class SubmitAdjustmentNoteCommandHandler(
                 nota.TotalAmount,
                 reloj.HoyLocal,
                 nota.PreparedByUserId,
-                [],
+                // Quienes armaron, cambiaron o revisaron el borrador: el motor y esta fuente no los dejan aprobar (salvo Ajustes.UnaPersonaHaceTodo).
+                [.. nota.Participantes(), usuario],
                 huella,
                 null), ct);
             if (solicitada.IsFailure) return Result.Failure<AdjustmentNoteDto>(solicitada.Error);
             if (solicitada.Value is not { } solicitud) return Result.Failure<AdjustmentNoteDto>(ErroresDeAjustes.SinPolitica());
+            nota.Anotar(usuario);
             nota.PedirAprobacion(solicitud.PublicId, usuario, reloj.UtcNow);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentSubmitted, nota.PublicId,
                 new { number = nota.Number, total = nota.TotalAmount, lines = nota.LineCount, contentSha256 = huella, by = actor.Name }, ct);

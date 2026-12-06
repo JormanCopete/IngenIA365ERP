@@ -4,7 +4,7 @@
 
 @* Feature 015, US8 (T0266; FR-227): cuánto de la matriz de Recaudo o de Tesorería está completo a una fecha. Cada fila sugerida se resuelve con la matriz vigente:
    completa, falta o empate (dos reglas igual de específicas, un error de configuración). Los roles de banco los resuelve el vínculo de la cuenta propia. Al 100 % es
-   condición del go/no-go. *@
+   condición del go/no-go. Un rol opcional (el puente de las notas de ajuste) se muestra y no cuenta: lo exige la función que lo usa al operar. *@
 <div class="pagina">
     <div class="page-header">
         <h3>Completitud de la matriz de @Nombre</h3>
@@ -75,6 +75,7 @@
         "Missing" => "Falta la regla",
         "Ambiguous" => "Empate de reglas",
         "ByLink" => "Por el vínculo de la cuenta propia",
+        "Optional" => "Opcional: se exige al usarlo",
         _ => estado,
     };
 }

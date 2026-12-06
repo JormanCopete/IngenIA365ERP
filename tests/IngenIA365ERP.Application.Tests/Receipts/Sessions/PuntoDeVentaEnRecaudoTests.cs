@@ -434,4 +434,97 @@ public class PuntoDeVentaEnRecaudoTests
             Arg.Any<CancellationToken>());
         (await EfectivoAsync(sesion)).Should().Be(antes, "lo traído para la nota volvió a Recaudo");
     }
+
+    [Fact]
+    public async Task Sin_acceso_a_la_sesion_de_Recaudo_la_nota_dice_que_no_puede_traer_el_efectivo()
+    {
+        Concentrar();
+        FaltaEnLaCajaUnida(Guid.NewGuid(), 14_000m);
+        var confirmo = false;
+
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), Guid.NewGuid(),
+            () => { confirmo = true; return Task.FromResult(Result.Success(1)); }, default);
+
+        r.IsFailure.Should().BeTrue();
+        r.Error.Code.Should().Be(IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundExceedsCashCode);
+        r.Error.Message.Should().Contain("no tiene acceso a esa caja de Recaudo");
+        confirmo.Should().BeFalse();
+        await _c.Sender.DidNotReceive().Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Si_otro_se_llevo_el_efectivo_de_Recaudo_entretanto_la_nota_responde_por_lo_que_falta()
+    {
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        FaltaEnLaCajaUnida(sesion.PublicId, 14_000m);
+        _c.Sender.Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            Task.FromResult(Result.Failure<TraspasoDelPuntoDeVentaDto>(
+                IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundExceedsCash("CAJA1", "EFECTIVO", 0m, 14_000m, includesReceipts: true))));
+        var confirmo = false;
+
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), Guid.NewGuid(),
+            () => { confirmo = true; return Task.FromResult(Result.Success(1)); }, default);
+
+        r.IsSuccess.Should().BeTrue("no trae nada y la confirmación de la nota responde con lo que falta");
+        confirmo.Should().BeTrue();
+        await _c.Sender.DidNotReceive().Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task El_traspaso_inverso_no_deja_Recaudo_en_negativo()
+    {
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        var enCaja = await EfectivoAsync(sesion);
+        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-18", _c.Efectivo.Id, enCaja + 1m, "CAJA1", "Almacén", ToPointOfSale: true);
+
+        var r = await new RegisterPointOfSaleSweepCommandHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.Cerrojo, _c.Numerador, _c.Emision)
+            .Handle(new RegisterPointOfSaleSweepCommand(sesion.PublicId, traspaso) { OperationKey = Guid.NewGuid() }, default);
+
+        r.IsFailure.Should().BeTrue();
+        (await _c.E.Db.CashMovements.AnyAsync(m => m.Kind == CashMovementKindR.ToPointOfSale)).Should().BeFalse();
+        (await EfectivoAsync(sesion)).Should().Be(enCaja);
+    }
+
+    [Fact]
+    public async Task Aprobar_una_nota_que_espera_aprobacion_trae_antes_el_efectivo_de_Recaudo()
+    {
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        var nota = Guid.NewGuid();
+        var solicitud = new IngenIA365ERP.Domain.Entities.Approvals.ApprovalRequest
+        {
+            SourceType = IngenIA365ERP.Domain.Approvals.ApprovalSourceTypes.InventoryDocument, SourcePublicId = nota,
+        };
+        var otra = new IngenIA365ERP.Domain.Entities.Approvals.ApprovalRequest
+        {
+            SourceType = IngenIA365ERP.Domain.Approvals.ApprovalSourceTypes.DocumentPayment, SourcePublicId = Guid.NewGuid(),
+        };
+        _c.E.Db.ApprovalRequests.AddRange(solicitud, otra);
+        await _c.E.Db.SaveChangesAsync();
+        FaltaEnLaCajaUnida(sesion.PublicId, 14_000m);
+        _c.Sender.Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
+        {
+            var traido = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-19", _c.Efectivo.Id, ci.Arg<CoverLinkedCashSessionCommand>().Amount, "CAJA1", "Almacén",
+                ToPointOfSale: true);
+            _traspasos.Add(traido);
+            return Task.FromResult(Result.Success(traido));
+        });
+
+        var decisiones = 0;
+        Task<Result<int>> Decidir() { decisiones++; return Task.FromResult(Result.Success(1)); }
+
+        var rechazo = await Coordinador().ConReintegrosDeLaAprobacionAsync(solicitud.PublicId, aprueba: false, Guid.NewGuid(), Decidir, default);
+        var deOtra = await Coordinador().ConReintegrosDeLaAprobacionAsync(otra.PublicId, aprueba: true, Guid.NewGuid(), Decidir, default);
+        var r = await Coordinador().ConReintegrosDeLaAprobacionAsync(solicitud.PublicId, aprueba: true, Guid.NewGuid(), Decidir, default);
+
+        rechazo.IsSuccess.Should().BeTrue();
+        deOtra.IsSuccess.Should().BeTrue();
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        decisiones.Should().Be(3, "la decisión se toma siempre");
+        await _c.Sender.Received(1).Send(Arg.Is<IngenIA365ERP.Application.Inventory.Sales.GetCashRefundShortfallsQuery>(q => q.DocumentPublicId == nota),
+            Arg.Any<CancellationToken>());
+        (await _c.E.Db.CashMovements.CountAsync(m => m.Kind == CashMovementKindR.ToPointOfSale)).Should().Be(1);
+    }
 }

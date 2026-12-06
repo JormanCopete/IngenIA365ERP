@@ -135,6 +135,11 @@ public sealed class RegisterPointOfSaleSweepCommandHandler(
         await cerrojo.BloquearAsync(NivelDeRecaudo.DiaDelPunto, TablasDeRecaudo.DiasDelPunto, [sesion.CollectionPointDayId], exclusivo: false, ct);
         await cerrojo.BloquearAsync(NivelDeRecaudo.Sesion, TablasDeRecaudo.Sesiones, [sesion.Id], ct: ct);
         if (await db.CashMovements.AsNoTracking().AnyAsync(m => m.PosMovementDocumentPublicId == traspaso.DocumentPublicId, ct)) return Result.Success();
+        // 2026-12-05: el traspaso inverso no deja Recaudo en negativo; se revisa con la sesión bloqueada.
+        if (traspaso.ToPointOfSale && await SesionesDeCaja.EfectivoAsync(db, sesion, ct) is var enCaja && enCaja < traspaso.Amount)
+            return Result.Failure(ErroresDeRecaudo.MovimientoInvalido(
+                $"La caja de Recaudo tiene {enCaja:N0} en efectivo y el punto de venta {traspaso.CashRegisterCode} recibió {traspaso.Amount:N0} para una "
+                + $"devolución ({traspaso.Number}): entre a esta caja el efectivo que falta para registrar su salida."));
 
         var (_, punto) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
         var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);
@@ -399,9 +404,28 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
     }
 
     /// <summary>
+    /// 2026-12-05: la nota que espera aprobación también trae de Recaudo lo que falte antes de que la aprobación la confirme (la confirmación por aprobación
+    /// corre dentro de la transacción de la decisión, donde el coordinador no puede enviar). Sólo si la solicitud es de un documento de inventario; para
+    /// cualquier otra, o si no es una aprobación, sólo decide. (nuevo)
+    /// </summary>
+    /// <remarks>
+    /// 2026-12-05 (revisión del #416): con la regla de <see cref="ConReintegrosCubiertosAsync{T}"/>: si la decisión no pasa, lo traído vuelve a Recaudo.
+    /// </remarks>
+    public async Task<Result<T>> ConReintegrosDeLaAprobacionAsync<T>(Guid solicitudPublicId, bool aprueba, Guid clave, Func<Task<Result<T>>> decidir,
+        CancellationToken ct)
+    {
+        if (!aprueba) return await decidir();
+        var documento = await db.ApprovalRequests.AsNoTracking()
+            .Where(a => a.PublicId == solicitudPublicId && a.SourceType == IngenIA365ERP.Domain.Approvals.ApprovalSourceTypes.InventoryDocument)
+            .Select(a => (Guid?)a.SourcePublicId).FirstOrDefaultAsync(ct);
+        return documento is { } nota ? await ConReintegrosCubiertosAsync(nota, clave, decidir, ct) : await decidir();
+    }
+
+    /// <summary>
     /// 2026-12-05 (pedido del dueño, opción B): confirma una nota de venta que devuelve efectivo desde una caja del punto de venta unida a Recaudo que concentra
     /// su efectivo, trayendo antes de la sesión de Recaudo lo que le falta a la caja (el traspaso inverso): un ingreso del sistema en el punto de venta y su
-    /// salida <see cref="CashMovementKindR.ToPointOfSale"/> en Recaudo. Así el punto de venta nunca queda en negativo. (nuevo)
+    /// salida <see cref="CashMovementKindR.ToPointOfSale"/> en Recaudo. Así el punto de venta nunca queda en negativo. Si quien confirma no ve la sesión de
+    /// Recaudo, responde eso (<c>Inventory.CreditNote.RefundNeedsReceiptsScope</c>). (nuevo)
     /// </summary>
     /// <remarks>
     /// 2026-12-05 (revisión del #416): si a alguna caja Recaudo tampoco le alcanza, no se trae nada y la confirmación responde con lo que falta
@@ -429,7 +453,10 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
         return confirmada;
     }
 
-    /// <summary>Lo que trae de Recaudo para la nota: nada si a alguna caja no le alcanza. Si un paso falla, devuelve lo ya traído y responde el error.</summary>
+    /// <summary>
+    /// Lo que trae de Recaudo para la nota: nada si a alguna caja no le alcanza (la confirmación responde con lo que falta). Si un paso falla, devuelve lo
+    /// ya traído y responde el error.
+    /// </summary>
     private async Task<Result<IReadOnlyList<(Guid Recaudo, TraspasoDelPuntoDeVentaDto Traido)>>> CubrirReintegrosAsync(Guid notaPublicId, Guid clave,
         CancellationToken ct)
     {
@@ -439,8 +466,19 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
         foreach (var porSesion in faltas.Value.GroupBy(f => f.ReceiptsSessionPublicId))
         {
             var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, porSesion.Key, seguir: false, ct);
-            if (sesion is null || sesion.Status != CashSessionState.Open) return Result.Success(nada); // la confirmación responde por la caja
-            if (await SesionesDeCaja.EfectivoAsync(db, sesion, ct) < porSesion.Sum(f => f.Shortfall)) return Result.Success(nada);
+            // Sin acceso a la sesión de Recaudo el sistema no puede traer el efectivo: se dice así, no «su caja de Recaudo no alcanza».
+            if (sesion is null)
+            {
+                var f = porSesion.First();
+                return Result.Failure<IReadOnlyList<(Guid, TraspasoDelPuntoDeVentaDto)>>(
+                    IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundNeedsReceiptsScope(f.CashRegisterCode, f.PaymentMeansCode, f.Available,
+                        f.Refund, f.BlindCount));
+            }
+            if (sesion.Status != CashSessionState.Open) return Result.Success(nada); // la confirmación responde por la caja
+            // Aviso sin cerrojo; el traspaso inverso lo vuelve a mirar con la sesión de Recaudo bloqueada y lo ya traído descontado.
+            if (await IngenIA365ERP.Application.Inventory.Sales.EfectivoParaReintegros.DisponibleEnRecaudoAsync(db, porSesion.Key, ct)
+                < porSesion.Sum(f => f.Shortfall))
+                return Result.Success(nada);
         }
 
         var traidos = new List<(Guid, TraspasoDelPuntoDeVentaDto)>();
@@ -450,6 +488,12 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
             {
                 OperationKey = await PasoAsync(f.ReceiptsSessionPublicId, clave, $"cubrir-reintegro:{f.PosSessionPublicId:N}", ct),
             }, ct);
+            // Si en el entretanto otro se llevó el efectivo de Recaudo, no se trae nada (vuelve lo ya traído) y la confirmación responde con lo que falta.
+            if (traido.IsFailure && traido.Error.Code == IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundExceedsCashCode)
+            {
+                await DevolverReintegrosAsync(traidos, clave, ct);
+                return Result.Success(nada);
+            }
             if (traido.IsSuccess) traidos.Add((f.ReceiptsSessionPublicId, traido.Value));
             var entrado = traido.IsSuccess ? await EntrarTraspasosAsync(f.ReceiptsSessionPublicId, ct) : Result.Failure(traido.Error);
             if (entrado.IsFailure)

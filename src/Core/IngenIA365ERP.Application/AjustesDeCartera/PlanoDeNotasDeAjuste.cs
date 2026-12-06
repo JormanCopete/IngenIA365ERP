@@ -284,7 +284,7 @@ public sealed class ImportAdjustmentNoteLinesCommandHandler(
             ctx.Registrar(filaDeEntrada[i], $"{numero}#{i + 1}", AccionDeImportacion.Create);
 
         var actor = await actorActual.ObtenerAsync(ct);
-        await LineasDeLaNota.ReemplazarAsync(db, nota, resueltas.Value, actor.Name, reloj.UtcNow, ct);
+        await LineasDeLaNota.ReemplazarAsync(db, nota, resueltas.Value, actor.UserId, actor.Name, reloj.UtcNow, ct);
         if (ctx.Modo == ModoDeImportacion.Apply)
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentLinesSaved, nota.PublicId,
                 new { number = nota.Number, lines = resueltas.Value.Count, total = nota.TotalAmount, source = "plano", by = actor.Name }, ct);

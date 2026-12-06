@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Tests.Receipts;
 using IngenIA365ERP.Application.Treasury.Batches;
 using IngenIA365ERP.Application.Treasury.PaymentFiles;
+using IngenIA365ERP.Application.Treasury.Results;
 using IngenIA365ERP.Domain.Enums.Treasury;
 using MediatR;
 using NSubstitute;
@@ -66,7 +67,6 @@ public class FlujoSimpleDeLotesTests
 
     [Theory]
     [InlineData(PaymentBatchState.Approved, PaymentBatchForm.File)]
-    [InlineData(PaymentBatchState.Approved, PaymentBatchForm.Checks)]
     [InlineData(PaymentBatchState.Draft, PaymentBatchForm.BankPortal)]
     [InlineData(PaymentBatchState.PendingApproval, PaymentBatchForm.BankPortal)]
     public async Task Un_lote_sin_enviar_que_no_es_del_portal_aprobado_no_se_confirma(PaymentBatchState estado, PaymentBatchForm forma)
@@ -76,6 +76,37 @@ public class FlujoSimpleDeLotesTests
         var r = await Confirmar(PermisosDelFlujoSimple.MarcarEnviado).Handle(Pedido(EscenarioDeRecaudo.Hoy), default);
 
         r.Error.Code.Should().Be("Treasury.ConfirmPaid.NotSent");
+    }
+
+    [Theory]
+    [InlineData(PaymentBatchState.Approved)]
+    [InlineData(PaymentBatchState.Sent)]
+    [InlineData(PaymentBatchState.PartiallyConfirmed)]
+    public async Task Un_lote_de_cheques_no_se_confirma_en_ningun_estado(PaymentBatchState estado)
+    {
+        Devuelve(Lote(estado, PaymentBatchForm.Checks));
+
+        var r = await Confirmar(PermisosDelFlujoSimple.MarcarEnviado, PermisosDelFlujoSimple.RegistrarResultados).Handle(Pedido(EscenarioDeRecaudo.Hoy), default);
+
+        r.Error.Code.Should().Be("Treasury.ConfirmPaid.Checks", "cada cheque se confirma al entregarlo, con su constancia de entrega");
+        await _sender.DidNotReceive().Send(Arg.Any<RegisterDisbursementResultsBulkCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Un_lote_confirmado_en_parte_se_puede_confirmar()
+    {
+        Devuelve(Lote(PaymentBatchState.PartiallyConfirmed, PaymentBatchForm.File));
+
+        var r = await Confirmar(PermisosDelFlujoSimple.RegistrarResultados).Handle(Pedido(EscenarioDeRecaudo.Hoy), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        r.Value.Pending.Should().Contain("Ninguna orden", "sin órdenes enviadas no hay nada que registrar");
+    }
+
+    [Fact]
+    public void Que_sigue_con_cheques_enviados_lleva_a_entregarlos()
+    {
+        PermisosDelFlujoSimple.QueSigue(Lote(PaymentBatchState.Sent, PaymentBatchForm.Checks)).Should().Contain("Cheques girados").And.NotContain("Confirmar pagado");
     }
 
     [Fact]

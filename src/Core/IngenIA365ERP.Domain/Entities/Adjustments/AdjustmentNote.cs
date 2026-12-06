@@ -1,3 +1,4 @@
+using System.Text.Json;
 using IngenIA365ERP.Domain.Common;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 
@@ -12,6 +13,8 @@ namespace IngenIA365ERP.Domain.Entities.Adjustments;
 /// </summary>
 public class AdjustmentNote : AuditableEntity
 {
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
     /// <summary>El número de la nota (<c>AJ-000001</c>), único; se asigna al crear el borrador: el plano lo cita en su columna «nota».</summary>
     public string Number { get; init; } = string.Empty;
 
@@ -34,6 +37,12 @@ public class AdjustmentNote : AuditableEntity
 
     /// <summary>Quien armó el borrador (<c>SEC_Users</c>).</summary>
     public int PreparedByUserId { get; init; }
+
+    /// <summary>
+    /// Quienes armaron, cambiaron o revisaron el borrador (<c>SEC_Users.Id</c>; JSON sin repetir y en orden; 2026-12-05, revisión de la 035). Enviar los pasa al
+    /// motor como participantes de la solicitud: ninguno la aprueba, salvo <c>Ajustes.UnaPersonaHaceTodo</c>. Se conserva entre envíos (un rechazo no la borra).
+    /// </summary>
+    public string ParticipantUserIdsJson { get; private set; } = "[]";
 
     /// <summary>La huella de la última revisión sin bloqueos: enviar, aprobar y aplicar exigen que no haya cambiado.</summary>
     public string? ContentSha256 { get; private set; }
@@ -84,6 +93,19 @@ public class AdjustmentNote : AuditableEntity
     // ------------------------------------------------------------------------------------------------ comportamiento --
 
     public bool EsBorrador => Status == AdjustmentNoteStatus.Draft;
+
+    /// <summary>Los participantes del borrador (<see cref="ParticipantUserIdsJson"/>).</summary>
+    public IReadOnlyList<int> Participantes() =>
+        string.IsNullOrWhiteSpace(ParticipantUserIdsJson) ? [] : JsonSerializer.Deserialize<List<int>>(ParticipantUserIdsJson, Json) ?? [];
+
+    /// <summary>Anota a quien armó, cambió o revisó el borrador (sin usuario, nada).</summary>
+    public void Anotar(int? usuario)
+    {
+        if (usuario is not { } u) return;
+        var actuales = Participantes();
+        if (actuales.Contains(u)) return;
+        ParticipantUserIdsJson = JsonSerializer.Serialize(actuales.Append(u).Distinct().OrderBy(x => x), Json);
+    }
 
     /// <summary>Un cambio en el borrador invalida la revisión: hay que revisar de nuevo.</summary>
     public void Cambiada()
