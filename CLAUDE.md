@@ -832,13 +832,17 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     de la bóveda. Se anula sólo en su sesión y con la remesa en tránsito (`IRemesasDeTesoreria.AnularAsync`). Con
     `Caja.ConsignacionConfirmaConConstancia` (No de fábrica) y la constancia del banco, la remesa se confirma en la misma operación
     (`IRemesasDeTesoreria.ConfirmarConConstanciaAsync`, `RemesaConfirmada`). Con `Caja.PuntoDeVentaEnRecaudo` en «Concentrar», el efectivo de
-    la caja del punto de venta unida pasa antes a la sesión (`CajaUnica.TraspasarAsync`) y el tope ya lo cuenta (`EfectivoPorTraspasarAsync`). Sin migración.
+    la caja del punto de venta unida pasa antes a la sesión (`CajaUnica.ConTraspasoAsync`) y el tope ya lo cuenta (`EfectivoPorTraspasarAsync`). Sin migración.
   - **El punto de venta dentro de Recaudo (2026-12-04, fase 2 de las cajas)**: `Caja.PuntoDeVentaEnRecaudo` (RCD; `No` de fábrica, `Ver`, `Concentrar`)
     y `Caja.CierreDelDiaUnico` (`No` de fábrica; exige `Concentrar`). `Ver`: «Cajas del día» muestra el efectivo con la caja unida y las cajas sueltas del
     punto de venta (`GetCashBoxesOverviewQuery`). `Concentrar` (exige una oficina con caja principal; sin ella el punto de venta sigue como siempre): la caja
     suelta cierra sólo a la principal o a la caja fuerte, la principal cierra de última y, en la caja única, el efectivo del punto de venta pasa a Recaudo antes
-    de entregar (`CajaUnica.TraspasarAsync`). El cierre único: `CierreDelDiaDeLaOficina` cierra con lista de verificación los puntos de recaudo y de venta de
+    de entregar (`CajaUnica.ConTraspasoAsync`). El cierre único: `CierreDelDiaDeLaOficina` cierra con lista de verificación los puntos de recaudo y de venta de
     la oficina y reabre todo junto (`INV_DayCloses.ReceiptsDayClosePublicId`, migración aditiva `CierreDelDiaUnico`).
+  - **El traspaso no se adelanta a la salida (2026-12-05, revisión del #416)**: `ConTraspasoAsync` comprueba antes la salida sin escribir
+    (`CheckCashMovementQuery`, `CheckCashBankDepositQuery`, con lo que entraría) y, si falla después del traspaso, devuelve el efectivo al punto de venta
+    (`CoverLinkedCashSessionCommand`); la nota crédito (`ConReintegrosCubiertosAsync`) devuelve a Recaudo lo traído si no se confirma. La cifra por
+    traspasar la da el punto de venta con el mismo criterio con que traspasa (`GetLinkedCashToSweepQuery`, el medio efectivo principal).
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:

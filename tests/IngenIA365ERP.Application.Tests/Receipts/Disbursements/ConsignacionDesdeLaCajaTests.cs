@@ -174,6 +174,24 @@ public sealed class ConsignacionDesdeLaCajaTests
     }
 
     [Fact]
+    public async Task La_comprobacion_de_la_consignacion_cuenta_lo_que_entraria_del_punto_de_venta_y_no_escribe()
+    {
+        var principal = await PrincipalAsync();
+        var consignacion = new RegisterCashBankDepositCommand(principal.PublicId, _cuenta, 600_000m) { OperationKey = Guid.NewGuid() };
+        var comprobar = new CheckCashBankDepositQueryHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.E.Parametros, _cuentas);
+
+        var sinTraspaso = await comprobar.Handle(new CheckCashBankDepositQuery(consignacion, 0m), default);
+        var conTraspaso = await comprobar.Handle(new CheckCashBankDepositQuery(consignacion, 100_000m), default);
+        var otraCuenta = await comprobar.Handle(new CheckCashBankDepositQuery(consignacion with { OwnBankAccountPublicId = Guid.NewGuid() }, 100_000m), default);
+
+        sinTraspaso.Error.Code.Should().Be(ErroresDeEgreso.CodigoEfectivoInsuficiente);
+        conTraspaso.IsSuccess.Should().BeTrue(conTraspaso.IsFailure ? $"{conTraspaso.Error.Code}: {conTraspaso.Error.Message}" : null);
+        otraCuenta.Error.Code.Should().Be(ErroresDeConsignacion.CodigoCuentaInvalida, "las mismas reglas que la consignación");
+        (await _c.E.Db.CashDisbursements.CountAsync()).Should().Be(0, "comprobar no escribe");
+        await _remesas.DidNotReceive().RegistrarAsync(Arg.Any<SolicitudDeRemesa>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Con_movimiento_sin_tope_consigna_aunque_pase_del_efectivo()
     {
         var principal = await PrincipalAsync();
