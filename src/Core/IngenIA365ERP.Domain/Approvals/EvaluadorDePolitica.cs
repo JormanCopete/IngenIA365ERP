@@ -130,6 +130,8 @@ public static class EvaluadorDePolitica
         ApprovalSubjects.CreditInArrears => new NivelDeAprobacion(1, 0m, "Inventory.Sales.AuthorizeCreditInArrears"),
         // 2026-11-16 (feature 024, fase 3): poner en firme o reprocesar un proceso de causación de Cartera, con otra persona presente.
         ApprovalSubjects.LendingAccrualProcess => new NivelDeAprobacion(1, 0m, "Lending.AccrualProcesses.Confirm"),
+        // 2026-12-04 (feature 035): aplicar una nota de ajuste de cartera, con el monto máximo del permiso.
+        ApprovalSubjects.AdjustmentNote => new NivelDeAprobacion(1, 0m, "Lending.Adjustments.Approve"),
         _ => null,
     };
 

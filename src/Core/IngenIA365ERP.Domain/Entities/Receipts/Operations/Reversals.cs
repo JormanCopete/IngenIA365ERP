@@ -118,7 +118,8 @@ public class PayerCreditBalance : AuditableEntity
     public int? MiscConceptId { get; set; }
 
     /// <summary>2026-11-23: el saldo es un anticipo de concepto: se cruza en la caja, no se devuelve ni alerta por antigüedad.</summary>
-    public bool EsAnticipo => Origin is PayerCreditBalanceOrigin.ConceptAdvance or PayerCreditBalanceOrigin.MigratedAdvance;
+    /// <remarks>2026-12-04 (feature 035): también el que creó una nota de ajuste de cartera (<see cref="PayerCreditBalanceOrigin.AdjustmentAdvance"/>).</remarks>
+    public bool EsAnticipo => Origin is PayerCreditBalanceOrigin.ConceptAdvance or PayerCreditBalanceOrigin.MigratedAdvance or PayerCreditBalanceOrigin.AdjustmentAdvance;
 }
 
 /// <summary><c>RCD_PayerCreditBalanceMovements</c> (H): reconocido, devuelto por orden, por caja, aplicado con recibo o reabierto por la orden rechazada. (nuevo)</summary>

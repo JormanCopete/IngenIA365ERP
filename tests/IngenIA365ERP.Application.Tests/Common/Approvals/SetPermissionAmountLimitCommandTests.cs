@@ -74,6 +74,8 @@ public class SetPermissionAmountLimitCommandTests
         "Lending.Accounts.Withdraw", "Lending.Accounts.Deposit",
         // Feature 014, US6 (T173): la redención anticipada del CDAT.
         "Lending.TermDeposits.Redeem",
+        // Feature 035: el total de una nota de ajuste de cartera.
+        "Lending.Adjustments.Approve",
     ];
 
     private static IEnumerable<string?> Limitables(Error error) =>

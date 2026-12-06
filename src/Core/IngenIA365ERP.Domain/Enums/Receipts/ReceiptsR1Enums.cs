@@ -1,4 +1,4 @@
-namespace IngenIA365ERP.Domain.Enums.Receipts;
+﻿namespace IngenIA365ERP.Domain.Enums.Receipts;
 
 // Feature 015, R1 (migración RecaudoCompleto; data-model §7.3, §8.1): las enumeraciones de lo que trae la entrega R1. Dominio en inglés y valores fijos (data-model
 // §20; LosEnumsDelContratoNumeranComoElDominio para los que viajan en mensajes). (nuevo)
@@ -20,6 +20,12 @@ public enum CashDisbursementKind
     MiscExpense = 4,
     AccountClosingDelivery = 5,
     CustodyRelease = 6,
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño; <c>Caja.ConsignacionDesdeLaCaja</c>): el efectivo que la caja lleva directo al banco. La remesa en tránsito de Tesorería
+    /// queda en <c>ModuleAuthorization*</c> y la cuenta propia de destino en <c>Product*</c>; quien la lleva es el beneficiario. (nuevo)
+    /// </summary>
+    BankDeposit = 7,
 }
 
 /// <summary>El estado de un egreso de caja: entregado o anulado (el dinero volvió). (nuevo)</summary>

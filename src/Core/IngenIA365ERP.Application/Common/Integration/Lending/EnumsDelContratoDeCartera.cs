@@ -37,6 +37,13 @@ public enum ClaseDeMedioDeRecaudo
     OwnPayrollDeduction = 20,
     ExternalPaymasterDeduction = 21,
     InternalOffset = 22,
+
+    /// <summary>
+    /// 2026-12-04 (feature 035): el medio sin dinero de una nota de ajuste de cartera, el mismo número que <c>PaymentMeansClass.Adjustment</c>. Sólo lo trae
+    /// Recaudo (el recibo de la nota) y su firmeza es inmediata, como el cruce interno. (nuevo)
+    /// </summary>
+    Adjustment = 23,
+
     Other = 99,
 }
 

@@ -64,7 +64,16 @@ public sealed record MembershipWithdrawalSettlementPreviewDto(
 
     /// <summary>D41 (2026-10-18): de qué fondos salió primero el cruce (<c>AportesPrimero</c> o <c>AhorrosPrimero</c>, según los estatutos).</summary>
     public string FundsOrder { get; init; } = nameof(OrdenDeFondosAlRetiro.AportesPrimero);
+
+    /// <summary>
+    /// 2026-12-04 (pedido del dueño): las cuentas de aportes vivas del asociado, con su saldo y si entran a esta liquidación. Con más de una, quien liquida
+    /// elige cuáles (por defecto, todas).
+    /// </summary>
+    public IReadOnlyList<MembershipWithdrawalContributionAccountDto> ContributionAccounts { get; init; } = [];
 }
+
+/// <summary>Una cuenta de aportes del asociado en la vista previa del retiro: su saldo y si entra a la liquidación. (nuevo)</summary>
+public sealed record MembershipWithdrawalContributionAccountDto(Guid PublicId, string Number, decimal Balance, bool Included);
 
 /// <summary>US6 (T175): un CDAT vivo del asociado en la liquidación de su retiro (línea informativa): su saldo, su vencimiento y la nota. (nuevo)</summary>
 public sealed record CdatEnElRetiro(int CuentaId, Guid PublicId, string Numero, decimal Saldo, DateOnly? Vencimiento, string Nota);
@@ -90,6 +99,12 @@ public sealed record PlanDeLiquidacionDeRetiro(
     /// </summary>
     public IReadOnlyList<CdatEnElRetiro> CdatVigentes { get; init; } = [];
 
+    /// <summary>2026-12-04: las cuentas de aportes vivas del asociado y si entran (las que entran son las de aportes de <see cref="Cuentas"/>).</summary>
+    public IReadOnlyList<MembershipWithdrawalContributionAccountDto> CuentasDeAportes { get; init; } = [];
+
+    /// <summary>Los Id de las cuentas de aportes que entran a la liquidación.</summary>
+    public IReadOnlyList<int> IdsDeAportes => Cuentas.Values.Where(c => c.Nature == LineNature.Contribution).Select(c => c.Id).Order().ToList();
+
     public MembershipWithdrawalSettlementPreviewDto Dto(DateOnly fecha)
     {
         var lineas = Calculo.Lineas.Select((l, i) => new MembershipWithdrawalLineDto(0, i + 1, l.Clase,
@@ -106,6 +121,7 @@ public sealed record PlanDeLiquidacionDeRetiro(
         {
             PendingLoanBalance = Calculo.SaldoPendienteDeCreditos,
             FundsOrder = OrdenDeFondos.ToString(),
+            ContributionAccounts = CuentasDeAportes,
         };
     }
 }
@@ -128,11 +144,26 @@ public sealed class PlanesDeLiquidacionDeRetiro(
     OrdenesDeGiroDeCuentas ordenes,
     Accrual.LiquidacionDeIntereses? intereses = null)
 {
-    public async Task<Result<PlanDeLiquidacionDeRetiro>> ArmarAsync(MembershipWithdrawal retiro, DateOnly fecha, LossDeductionInput? perdida, CancellationToken ct)
+    public async Task<Result<PlanDeLiquidacionDeRetiro>> ArmarAsync(MembershipWithdrawal retiro, DateOnly fecha, LossDeductionInput? perdida, CancellationToken ct,
+        IReadOnlyCollection<Guid>? cuentasDeAportes = null)
     {
         ArgumentNullException.ThrowIfNull(retiro);
         var avisos = new List<string>();
-        var aportes = await db.MemberAccounts.AsNoTracking().FirstAsync(a => a.Id == retiro.ContributionAccountId, ct);
+        // 2026-12-04 (pedido del dueño): el asociado puede tener varias cuentas de aportes (Aportes.CuentasPorAsociado); entran todas las vivas o las que
+        // elija quien liquida. Hasta ese día entraba sólo la del trámite —la más nueva al radicar—, que podía estar en cero, y la liquidación salía vacía.
+        var principal = await db.MemberAccounts.AsNoTracking().FirstAsync(a => a.Id == retiro.ContributionAccountId, ct);
+        var deAportesVivas = await db.MemberAccounts.AsNoTracking()
+            .Where(a => a.HolderPersonId == retiro.PersonId && a.Nature == LineNature.Contribution && !a.IsDeleted && a.Status != MemberAccountStatus.Closed)
+            .OrderBy(a => a.Id).ToListAsync(ct);
+        if (deAportesVivas.All(a => a.Id != principal.Id)) deAportesVivas.Insert(0, principal);
+        var elegidas = deAportesVivas;
+        if (cuentasDeAportes is { Count: > 0 })
+        {
+            if (cuentasDeAportes.Any(g => deAportesVivas.All(a => a.PublicId != g)))
+                return Result.Failure<PlanDeLiquidacionDeRetiro>(ErroresDeRetiro.CuentaDeAportesAjena());
+            elegidas = deAportesVivas.Where(a => cuentasDeAportes.Contains(a.PublicId)).ToList();
+        }
+        var aportes = elegidas.FirstOrDefault(a => a.Id == principal.Id) ?? elegidas[0];
         var ahorros = await db.MemberAccounts.AsNoTracking()
             .Where(a => a.HolderPersonId == retiro.PersonId && a.Nature == LineNature.Deposit && !a.IsDeleted && a.Status != MemberAccountStatus.Closed)
             .OrderBy(a => a.Id).ToListAsync(ct);
@@ -157,9 +188,13 @@ public sealed class PlanesDeLiquidacionDeRetiro(
             avisos.Add($"Los CDAT vigentes ({string.Join(", ", deCdat.Select(c => c.Number))}) siguen hasta su vencimiento: van como líneas informativas y no "
                        + "entran a esta liquidación (FR-076).");
         }
-        var cuentas = new List<MemberAccount> { aportes };
+        var cuentas = new List<MemberAccount>(elegidas);
         cuentas.AddRange(ahorros.Where(a => a.DepositClass != DepositClass.TermDeposit));
-        var saldos = await LectorDeCuentas.SaldosAsync(db, cuentas.Select(c => c.Id).ToList(), ct);
+        var saldos = await LectorDeCuentas.SaldosAsync(db, cuentas.Select(c => c.Id).Union(deAportesVivas.Select(a => a.Id)).ToList(), ct);
+        var cuentasDeAportesDto = deAportesVivas.Select(a => new MembershipWithdrawalContributionAccountDto(a.PublicId, a.Number,
+            LectorDeCuentas.SaldoDelTitular(a.Nature, (IReadOnlyDictionary<MemberAccountConcept, decimal>?)saldos.GetValueOrDefault(a.Id)
+                                                      ?? new Dictionary<MemberAccountConcept, decimal>()),
+            elegidas.Contains(a))).ToList();
         // US5 (T136; FR-076): los ahorros que ganan interés entran con sus intereses liquidados a la fecha —el bruto abonado al capital, menos la retención,
         // y el interés por pagar en cero—, que es lo que la liquidación del retiro deja en el libro antes de cruzar y devolver.
         if (intereses is not null)
@@ -208,11 +243,25 @@ public sealed class PlanesDeLiquidacionDeRetiro(
 
         var ordenDeFondos = await reglas.OrdenDeFondosAlRetiroAsync(fecha, ct);
         var calculo = LiquidacionDeRetiro.Calcular(enElRetiro, creditos, deLaPerdida, ordenDeFondos);
+        // 2026-12-04: con varias cuentas de aportes, cada elegida queda nombrada en la liquidación aunque esté en cero, para que se cancele con el retiro.
+        if (deAportesVivas.Count > 1)
+        {
+            var sinLinea = elegidas.Where(c => calculo.Lineas.All(l => l.CuentaId != c.Id))
+                .Select(c => new LineaDeLiquidacionDeRetiro(MembershipWithdrawalLineKind.ContributionBalance, c.Id, null, null, 0m,
+                    "Sin saldo: se cancela con el retiro.")).ToList();
+            if (sinLinea.Count > 0)
+            {
+                var hasta = calculo.Lineas.Count(l => l.Clase is MembershipWithdrawalLineKind.ContributionBalance or MembershipWithdrawalLineKind.SavingsBalance);
+                calculo = calculo with { Lineas = [.. calculo.Lineas.Take(hasta), .. sinLinea, .. calculo.Lineas.Skip(hasta)] };
+            }
+        }
+        var idsDeAportes = elegidas.Select(a => a.Id).ToList();
         var capital = await reglas.CapitalSocialAsync(ct);
         var minimo = await reglas.MinimoDeLaEntidadAsync(fecha, ct);
-        var devolucionDeAportes = calculo.DevolucionDeAportes([aportes.Id]);
+        var devolucionDeAportes = calculo.DevolucionDeAportes(idsDeAportes);
         var salenDeAportes = calculo.Lineas
-            .Where(l => l.Clase is MembershipWithdrawalLineKind.LossDeduction or MembershipWithdrawalLineKind.LoanOffset && l.CuentaId == aportes.Id)
+            .Where(l => l.Clase is MembershipWithdrawalLineKind.LossDeduction or MembershipWithdrawalLineKind.LoanOffset
+                        && l.CuentaId is { } c && idsDeAportes.Contains(c))
             .Sum(l => -l.Monto) + devolucionDeAportes;
         var despues = capital - salenDeAportes;
         // D43 (2026-10-18): el mínimo irreducible retiene sólo la parte de aportes de la devolución; los ahorros se devuelven.
@@ -242,7 +291,10 @@ public sealed class PlanesDeLiquidacionDeRetiro(
             .Calcular();
         return Result.Success(new PlanDeLiquidacionDeRetiro(calculo, cuentas.ToDictionary(c => c.Id),
             vivos.ToDictionary(l => l.Id, l => (l.PublicId, l.Number)), codeudores, new EntityMinimumDto(capital, minimo, despues, perfora), devolverHasta,
-            deLaPerdida is null ? null : perdida, huella, avisos) { OrdenDeFondos = ordenDeFondos, CdatVigentes = cdatVigentes });
+            deLaPerdida is null ? null : perdida, huella, avisos)
+        {
+            OrdenDeFondos = ordenDeFondos, CdatVigentes = cdatVigentes, CuentasDeAportes = cuentasDeAportesDto,
+        });
     }
 
     /// <summary>El punto de un acta cerrada que aprueba (cualquier asunto: el descuento por pérdidas lo dispone la asamblea o el consejo).</summary>
@@ -264,7 +316,9 @@ public sealed class PlanesDeLiquidacionDeRetiro(
 /// <c>POST /api/lending/membership-withdrawals/{id}/settlement/preview</c> (<c>PreviewMembershipWithdrawalSettlementQuery</c>,
 /// <c>Lending.MembershipWithdrawals.Settle</c>, sin clave): la liquidación sin escribir, con su huella. (nuevo)
 /// </summary>
-public sealed record PreviewMembershipWithdrawalSettlementQuery(Guid WithdrawalPublicId, DateOnly? Date, LossDeductionInput? LossDeduction)
+/// <remarks>2026-12-04: <paramref name="ContributionAccountPublicIds"/> son las cuentas de aportes que entran; vacío o nulo, todas las vivas.</remarks>
+public sealed record PreviewMembershipWithdrawalSettlementQuery(Guid WithdrawalPublicId, DateOnly? Date, LossDeductionInput? LossDeduction,
+    IReadOnlyList<Guid>? ContributionAccountPublicIds = null)
     : IRequest<Result<MembershipWithdrawalSettlementPreviewDto>>;
 
 /// <summary>
@@ -280,7 +334,8 @@ public sealed record PreviewMembershipWithdrawalSettlementQuery(Guid WithdrawalP
 /// guarda en el retiro. Sin deuda pendiente, no se usa.
 /// </remarks>
 public sealed record SettleMembershipWithdrawalCommand(Guid WithdrawalPublicId, DateOnly? Date, string ExpectedPreviewSha256,
-    LossDeductionInput? LossDeduction, MembershipRefundInput Refund, string Reason, PendingLoanBalanceHandling? PendingLoanBalance = null)
+    LossDeductionInput? LossDeduction, MembershipRefundInput Refund, string Reason, PendingLoanBalanceHandling? PendingLoanBalance = null,
+    IReadOnlyList<Guid>? ContributionAccountPublicIds = null)
     : IRequest<Result<MembershipWithdrawalDto>>, IOperacionIdempotente, IConMotivo
 {
     public Guid OperationKey { get; init; }
@@ -354,7 +409,7 @@ public sealed class PreviewMembershipWithdrawalSettlementQueryHandler(
         var hoy = reloj.HoyLocal;
         var fecha = request.Date ?? hoy;
         if (Fecha.Invalida(retiro, fecha, hoy) is { } mala) return Result.Failure<MembershipWithdrawalSettlementPreviewDto>(mala);
-        var plan = await planes.ArmarAsync(retiro, fecha, request.LossDeduction, ct);
+        var plan = await planes.ArmarAsync(retiro, fecha, request.LossDeduction, ct, request.ContributionAccountPublicIds);
         return plan.IsFailure ? Result.Failure<MembershipWithdrawalSettlementPreviewDto>(plan.Error) : Result.Success(plan.Value.Dto(fecha));
     }
 }
@@ -398,7 +453,7 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
         if (!leido.Value.AdmiteLiquidar) return Falla(ErroresDeRetiro.NoAprobado(leido.Value.Status));
         var fecha = request.Date ?? hoy;
         if (Fecha.Invalida(leido.Value, fecha, hoy) is { } mala) return Falla(mala);
-        var visto = await planes.ArmarAsync(leido.Value, fecha, request.LossDeduction, ct);
+        var visto = await planes.ArmarAsync(leido.Value, fecha, request.LossDeduction, ct, request.ContributionAccountPublicIds);
         if (visto.IsFailure) return Falla(visto.Error);
         if (!string.Equals(visto.Value.Huella, request.ExpectedPreviewSha256, StringComparison.OrdinalIgnoreCase))
             return Falla(ErroresDeRetiro.VistaPreviaCambio(request.ExpectedPreviewSha256, visto.Value.Huella));
@@ -421,10 +476,11 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
             foreach (var (id, d) in dimensiones)
             {
                 if (visto.Value.Creditos.Count > 0) hechos.AddRange(HechosRepresentativosDeCaptaciones.Unidad(fecha, d, HechosRepresentativosDeCaptaciones.Cruce(d)));
-                if (request.LossDeduction is not null && id == leido.Value.ContributionAccountId)
+                var esDeAportes = visto.Value.Cuentas[id].Nature == LineNature.Contribution;
+                if (request.LossDeduction is not null && esDeAportes)
                     hechos.AddRange(HechosRepresentativosDeCaptaciones.Unidad(fecha, d, HechosRepresentativosDeCaptaciones.Perdida(d)));
                 hechos.AddRange(HechosRepresentativosDeCaptaciones.Unidad(fecha, d, HechosRepresentativosDeCaptaciones.Devolucion(d, "MembershipRefund")));
-                if (id != leido.Value.ContributionAccountId && interesesALaFecha is not null)
+                if (!esDeAportes && interesesALaFecha is not null)
                     hechos.AddRange(HechosRepresentativosDeCaptaciones.Unidad(fecha, d, HechosRepresentativosDeCaptaciones.Liquidacion(d),
                         HechosRepresentativosDeCaptaciones.Retencion(d)));
             }
@@ -443,7 +499,7 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
             await cerrojo.BloquearCuentasAsync(previo.Cuentas.Keys.Order().ToList(), ModoDeEspera.Esperar, ct);
 
             // US5 (T136; FR-076): los ahorros que ganan interés se liquidan a la fecha antes de cruzar y devolver (la vista previa ya los sumó).
-            var idsDeAhorro = previo.Cuentas.Keys.Where(k => k != retiro.ContributionAccountId).ToList();
+            var idsDeAhorro = previo.Cuentas.Values.Where(c => c.Nature != LineNature.Contribution).Select(c => c.Id).ToList();
             if (interesesALaFecha is not null)
                 foreach (var ahorro in await db.MemberAccounts.Where(a => idsDeAhorro.Contains(a.Id)).OrderBy(a => a.Id).ToListAsync(ct))
                 {
@@ -452,7 +508,7 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
                 }
 
             // Bajo el cerrojo, lo mismo que se vio: si algo cambió entre la vista previa y el cerrojo, nada se aplica.
-            var armado = await planes.ArmarAsync(retiro, fecha, request.LossDeduction, ct);
+            var armado = await planes.ArmarAsync(retiro, fecha, request.LossDeduction, ct, request.ContributionAccountPublicIds);
             if (armado.IsFailure) return Result.Failure<MembershipWithdrawal>(armado.Error);
             var plan = armado.Value;
             if (!string.Equals(plan.Huella, request.ExpectedPreviewSha256, StringComparison.OrdinalIgnoreCase))
@@ -460,7 +516,7 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
             var calculo = plan.Calculo;
             var deudor = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == retiro.PersonId).Select(p => p.PublicId).FirstAsync(ct);
 
-            Domain.Entities.Lending.Deposits.Transactions.MemberAccountOperation? deLaPerdida = null;
+            IReadOnlyList<(int CuentaId, Domain.Entities.Lending.Deposits.Transactions.MemberAccountOperation Operacion)> deLaPerdida = [];
             if (plan.Perdida is { } p && calculo.Perdida.Count > 0)
             {
                 var perdida = await cruce.DescontarPerdidaAsync(retiro, calculo.Perdida,
@@ -473,7 +529,8 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
 
             // D43 (2026-10-18): si el mínimo irreducible se perforaría, se retiene sólo la devolución de los aportes; los ahorros se devuelven ya.
             var retenida = plan.MinimoDeLaEntidad.WouldBreach;
-            var aDevolverAhora = retenida ? calculo.Devolucion.Where(d => d.CuentaId != retiro.ContributionAccountId).ToList() : calculo.Devolucion;
+            var idsDeAportes = plan.IdsDeAportes;
+            var aDevolverAhora = retenida ? calculo.Devolucion.Where(d => !idsDeAportes.Contains(d.CuentaId)).ToList() : calculo.Devolucion;
             IReadOnlyList<DevolucionDeCuentaOrdenada> devoluciones = [];
             if (aDevolverAhora.Sum(d => d.Monto) > 0m)
             {
@@ -493,7 +550,7 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
             {
                 long? deCuenta = l.Clase switch
                 {
-                    MembershipWithdrawalLineKind.LossDeduction => deLaPerdida?.Id,
+                    MembershipWithdrawalLineKind.LossDeduction => deLaPerdida.Where(x => x.CuentaId == l.CuentaId).Select(x => (long?)x.Operacion.Id).FirstOrDefault(),
                     MembershipWithdrawalLineKind.LoanOffset => cruces.Value.FirstOrDefault(c => c.CuentaId == l.CuentaId && c.CreditoId == l.CreditoId)?.Operacion.Id,
                     MembershipWithdrawalLineKind.Refund => devoluciones.FirstOrDefault(d => d.CuentaId == l.CuentaId)?.Operacion.Id,
                     _ => null,
@@ -513,7 +570,8 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
                     Amount = l.Monto,
                     AccountOperationId = deCuenta,
                     LoanOperationId = deCredito,
-                    Notes = l.Clase == MembershipWithdrawalLineKind.Refund && retenida && l.CuentaId == retiro.ContributionAccountId
+                    Notes = l.Clase == MembershipWithdrawalLineKind.Refund && retenida && l.CuentaId is { } deCuentaDeAportes
+                            && idsDeAportes.Contains(deCuentaDeAportes)
                         ? "Pendiente: perforaría el mínimo irreducible de la entidad"
                         : l.Nota,
                 });
@@ -547,7 +605,7 @@ public sealed class SettleMembershipWithdrawalCommandHandler(
             if (retenida && alertas is not null)
                 await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.DevolucionRetenidaPorMinimo,
                     $"Devolución del retiro {retiro.Number} retenida",
-                    $"La devolución de los aportes del retiro {retiro.Number} ({calculo.DevolucionDeAportes([retiro.ContributionAccountId]):N2}) dejaría el capital "
+                    $"La devolución de los aportes del retiro {retiro.Number} ({calculo.DevolucionDeAportes(idsDeAportes):N2}) dejaría el capital "
                     + $"social en {plan.MinimoDeLaEntidad.CapitalAfter:N2}, por debajo del mínimo irreducible de la entidad ({plan.MinimoDeLaEntidad.Minimum:N2}). "
                     + "El retiro quedó liquidado y los ahorros se devolvieron; la devolución de los aportes se ordena con «Aprobar devolución» cuando el capital "
                     + "lo permita.",
@@ -674,7 +732,7 @@ public sealed class ApproveMembershipRefundCommandHandler(
             if (await reglas.MinimoDeLaEntidadAsync(hoy, ct) is { } minimo and > 0m)
             {
                 var capital = await reglas.CapitalSocialAsync(ct);
-                var deAportes = pendiente.Where(d => d.CuentaId == retiro.ContributionAccountId).Sum(d => d.Monto);
+                var deAportes = pendiente.Where(d => cuentas.Any(c => c.Id == d.CuentaId && c.Nature == LineNature.Contribution)).Sum(d => d.Monto);
                 if (capital - deAportes < minimo) return Result.Failure<MembershipWithdrawal>(ErroresDeAportes.MinimoDeLaEntidad(minimo, capital));
             }
             var devueltas = await ordenes.DevolverRetiroAsync(retiro, pendiente, beneficiario.Value, hoy, retiro.RefundDueOn ?? hoy, ct);

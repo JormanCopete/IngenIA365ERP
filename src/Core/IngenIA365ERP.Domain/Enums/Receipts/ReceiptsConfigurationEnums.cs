@@ -26,6 +26,12 @@ public enum ReceiptDocumentKind
     /// consecutivo: lo crea la cooperativa en Tipos de documento, como el del cruce de anticipos). (nuevo)
     /// </summary>
     LoanDisbursementReceipt = 12,
+
+    /// <summary>
+    /// 2026-12-04 (feature 035): el recibo sin caja de una nota de ajuste de cartera (canal <see cref="ReceiptChannel.Adjustment"/>). Su tipo lo crea cada
+    /// cooperativa en Tipos de documento; sin él, la nota no se aplica. (nuevo)
+    /// </summary>
+    AdjustmentReceipt = 13,
 }
 
 /// <summary>El canal por el que entra el dinero de un recibo (FR-198). (data-model §20)</summary>
@@ -50,6 +56,12 @@ public enum ReceiptChannel
     /// como con un pago en la caja. Nace en la transacción del desembolso y sólo se anula anulando el crédito nuevo. (nuevo)
     /// </summary>
     LoanDisbursement = 8,
+
+    /// <summary>
+    /// 2026-12-04 (feature 035): una nota de ajuste de cartera abona créditos, cuentas, facturas y conceptos sin dinero, con el medio de la clase
+    /// <see cref="IngenIA365ERP.Domain.Enums.Core.PaymentMeansClass.Adjustment"/>; no se anula desde la caja: se anula la nota. (nuevo)
+    /// </summary>
+    Adjustment = 9,
 }
 
 /// <summary>A qué se aplica una aplicación de un recibo (y una regla de modalidad por canal). (data-model §20)</summary>

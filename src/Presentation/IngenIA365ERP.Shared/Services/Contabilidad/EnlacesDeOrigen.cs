@@ -16,6 +16,8 @@ public static class EnlacesDeOrigen
         "SettlementRun" => $"/nomina/liquidacion-definitiva/{sourcePublicId}",
         // Feature 012 (T493): Inventario (los SourceType de OrigenesDeInventario en Application).
         "InventoryDocument" => $"/inventario/documentos/{sourcePublicId}",
+        // 2026-12-04 (feature 035): el comprobante de una nota de ajuste de cartera lleva a la nota.
+        "AdjustmentNote" => $"/cartera/ajustes/{sourcePublicId}",
         "InventoryPostingBatch" => $"/contabilidad/inventario/lotes/{sourcePublicId}",
         "InventoryProduct" => $"/inventario/productos/{sourcePublicId}",
         // Feature 013 (T0651): Cartera (los SourceType de OrigenesDeCartera en Application): el hecho en la bandeja; el resumido, su lote.

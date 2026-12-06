@@ -36,6 +36,74 @@
         {
             <AvisoSesionDeOtroDia Dia="@_sesion.BusinessDate" UrlParaCerrar="/recaudo/sesiones" />
             <p class="texto-apoyo">Sesión de la caja @_sesion.CashBoxCode (@_sesion.CollectionPointCode), día @_sesion.BusinessDate.ToString("dd/MM/yyyy").</p>
+            @* 2026-12-04 (pedido del dueño; Caja.ConsignacionDesdeLaCaja): la caja lleva efectivo directo al banco, parcial o total; sale del arqueo y queda en
+               tránsito en Tesorería hasta que la confirme. *@
+            @if (_consignacion is { Allowed: true } opciones)
+            {
+                <PermissionGate Required="Receipts.Vault.Remit">
+                    <section class="info-card">
+                        <h4>Consignación al banco</h4>
+                        <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Registrando la consignación…">
+                            <p class="texto-apoyo">Efectivo esperado en la caja: <b>@opciones.ExpectedCash.ToString("N0")</b>. Lo consignado sale del arqueo de esta caja y
+                                Tesorería lo confirma contra el extracto o con la constancia del banco.</p>
+                            @if (opciones.Accounts.Count == 0)
+                            {
+                                <p class="texto-tenue">La oficina no tiene cuentas propias de recaudo activas: créelas en Tesorería › Cuentas propias.</p>
+                            }
+                            else
+                            {
+                                <div class="form-grid">
+                                    <label class="campo">Cuenta del banco *
+                                        <select class="e-input" @bind="_cuentaDeConsignacion">
+                                            <option value="">— Elija —</option>
+                                            @foreach (var c in opciones.Accounts)
+                                            {
+                                                <option value="@c.PublicId">@c.BankName · @c.AccountNumberMasked (@c.Code)</option>
+                                            }
+                                        </select>
+                                    </label>
+                                    <label class="campo">Valor a consignar *
+                                        <SfNumericTextBox TValue="decimal" @bind-Value="_valorDeConsignacion" Format="N0" Min="0" />
+                                    </label>
+                                    <div class="campo">
+                                        <SfButton CssClass="e-outline" Disabled="@(opciones.ExpectedCash <= 0m)"
+                                                  OnClick="@(() => _valorDeConsignacion = Math.Max(0m, opciones.ExpectedCash))">Todo el efectivo</SfButton>
+                                    </div>
+                                    <div class="campo">Quién lleva el dinero @(opciones.CashierPersonPublicId is null ? "*" : $"(si no es {opciones.CashierPersonName})")
+                                        <PersonSearchPicker Selected="_lleva" SelectedChanged="@(p => _lleva = p)" Compacto="true" />
+                                    </div>
+                                    <label class="campo">Sello de la bolsa
+                                        <input class="e-input" maxlength="40" @bind="_selloDeConsignacion" />
+                                    </label>
+                                    <div class="campo campo-ancho">
+                                        <SubirSoporte OwnerEntityType="@AdjuntosDeRecaudo.FirmaDeEgreso" OwnerEntityPublicId="@_sesion.PublicId"
+                                                      Rotulo="Adjuntar el soporte (opcional)" OnSubido="@CargarFirmasAsync" />
+                                        <label class="campo">Soporte
+                                            <select class="e-input" @bind="_soporteDeConsignacion">
+                                                <option value="">Sin soporte</option>
+                                                @foreach (var f in _firmas) { <option value="@f.PublicId">@f.FileName</option> }
+                                            </select>
+                                        </label>
+                                    </div>
+                                    @if (opciones.ConfirmWithBankSlipAllowed)
+                                    {
+                                        @* 2026-12-05 (Caja.ConsignacionConfirmaConConstancia): con la constancia del banco la remesa queda confirmada en el acto. *@
+                                        <label class="campo-check campo-ancho"><input type="checkbox" @bind="_confirmarConConstancia" />
+                                            Ya está consignado: el soporte es la constancia del banco y el dinero queda en el banco de una vez</label>
+                                    }
+                                    <label class="campo campo-ancho">Observación
+                                        <SfTextBox @bind-Value="_motivoDeConsignacion" Multiline="true" />
+                                    </label>
+                                </div>
+                                <div class="toolbar">
+                                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || !ConsignacionLista)" OnClick="@ConsignarAsync">Consignar</SfButton>
+                                </div>
+                            }
+                        </IndicadorDeCarga>
+                    </section>
+                </PermissionGate>
+            }
+
             <PermissionGate Required="Receipts.Disbursements.Register">
                 <section class="info-card">
                     <h4>Nuevo egreso</h4>
@@ -154,7 +222,7 @@
                             @foreach (var e in _egresos)
                             {
                                 <tr>
-                                    <td>@e.Number</td><td>@Clase(e.Kind)</td><td>@e.BeneficiaryName</td><td>@e.ReceivedByName</td><td>@e.ProductNumber</td>
+                                    <td>@e.Number</td><td>@Clase(e.Kind)</td><td>@e.BeneficiaryName</td><td>@e.ReceivedByName</td><td>@Producto(e)</td>
                                     <td>@e.Amount.ToString("N0")</td>
                                     <td>@(e.GmfAmount is { } g ? $"{g:N0}{(e.GmfByOrigin ? " (módulo)" : "")}" : "")</td>
                                     <td>@(e.Status == 2 ? $"Anulado ({e.VoidingNumber})" : "Entregado")</td>
@@ -177,7 +245,7 @@
             @if (_anular is { } a)
             {
                 <section class="info-card">
-                    <h4>Anular el egreso @a.Number: el dinero vuelve a esta caja</h4>
+                    <h4>Anular el egreso @a.Number: el dinero vuelve a esta caja@(a.Kind == 7 ? " y Tesorería anula la remesa" : "")</h4>
                     <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Anulando…">
                         <label class="campo campo-ancho">Motivo *
                             <SfTextBox @bind-Value="_motivoDeAnulacion" Multiline="true" />
@@ -212,7 +280,7 @@
                             <tbody>
                                 @foreach (var e in delDia)
                                 {
-                                    <tr><td>@e.Number</td><td>@Clase(e.Kind)</td><td>@e.BeneficiaryName</td><td>@e.ProductNumber</td><td class="numero">@e.Amount.ToString("N0")</td>
+                                    <tr><td>@e.Number</td><td>@Clase(e.Kind)</td><td>@e.BeneficiaryName</td><td>@Producto(e)</td><td class="numero">@e.Amount.ToString("N0")</td>
                                         <td>@(e.Status == 2 ? $"Anulado ({e.VoidingNumber})" : "Entregado")</td>
                                         <td><SfButton CssClass="e-flat" OnClick="@(() => DocumentoAsync(e))">Documento</SfButton></td></tr>
                                 }
@@ -303,8 +371,48 @@
 
     private static string Clase(int k) => k switch
     {
-        1 => "Retiro", 2 => "Saldo a favor de crédito", 3 => "Saldo a favor de pagador", 4 => "Egreso vario", 5 => "Cancelación con entrega", _ => "",
+        1 => "Retiro", 2 => "Saldo a favor de crédito", 3 => "Saldo a favor de pagador", 4 => "Egreso vario", 5 => "Cancelación con entrega",
+        7 => "Consignación al banco", _ => "",
     };
+
+    /// <summary>De dónde sale o a dónde va: en la consignación, la cuenta y la remesa.</summary>
+    private static string? Producto(EgresoDeCajaDto e) => e.Kind == 7 ? $"Cuenta {e.ProductNumber} · remesa {e.ModuleVoucherNumber}" : e.ProductNumber;
+
+    // 2026-12-04 (Caja.ConsignacionDesdeLaCaja): la consignación de la caja al banco.
+    private OpcionesDeConsignacionDto? _consignacion;
+    private string _cuentaDeConsignacion = "", _soporteDeConsignacion = "";
+    private decimal _valorDeConsignacion;
+    private string? _selloDeConsignacion, _motivoDeConsignacion;
+    private PersonSearchPicker.PersonSearchItem? _lleva;
+    private ClaveDeOperacion _claveDeConsignacion = new();
+
+    private bool _confirmarConConstancia;
+
+    private bool ConsignacionLista => Guid.TryParse(_cuentaDeConsignacion, out _) && _valorDeConsignacion > 0m
+                                      && (_lleva is not null || _consignacion?.CashierPersonPublicId is not null)
+                                      && (!_confirmarConConstancia || Guid.TryParse(_soporteDeConsignacion, out _));
+
+    private async Task ConsignarAsync()
+    {
+        if (_sesion is null || !Guid.TryParse(_cuentaDeConsignacion, out var cuenta)) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Cliente.ConsignarAsync(new ConsignacionRequest(_sesion.PublicId, cuenta, _valorDeConsignacion, _lleva?.PublicId,
+                string.IsNullOrWhiteSpace(_selloDeConsignacion) ? null : _selloDeConsignacion.Trim(),
+                Guid.TryParse(_soporteDeConsignacion, out var soporte) ? soporte : null,
+                string.IsNullOrWhiteSpace(_motivoDeConsignacion) ? null : _motivoDeConsignacion.Trim(),
+                _confirmarConConstancia && _consignacion?.ConfirmWithBankSlipAllowed == true), _claveDeConsignacion);
+            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la consignación."); return; }
+            _claveDeConsignacion = new ClaveDeOperacion();
+            var confirmada = _confirmarConConstancia;
+            (_valorDeConsignacion, _selloDeConsignacion, _motivoDeConsignacion, _soporteDeConsignacion, _lleva, _confirmarConConstancia) = (0m, null, null, "", null, false);
+            await Notification.SuccessAsync(confirmada
+                ? $"Consignación {r.Value?.Number} registrada: remesa {r.Value?.ModuleVoucherNumber} confirmada en el banco."
+                : $"Consignación {r.Value?.Number} registrada: remesa {r.Value?.ModuleVoucherNumber} en tránsito.");
+            if (r.Value is { } hecho) await DocumentoAsync(hecho);
+        }
+        await CargarAsync();
+    }
 
     private async Task CargarAsync()
     {
@@ -312,7 +420,9 @@
         var s = await Cliente.ActualAsync();
         if (!s.IsSuccess) { await Notification.ErrorAsync(s.ErrorMessage ?? "No se pudo consultar la sesión."); return; }
         _sesion = s.Value is { Status: 1 } abierta ? abierta : null;
-        if (_sesion is null) { _egresos = []; return; }
+        if (_sesion is null) { _egresos = []; _consignacion = null; return; }
+        var o = await Cliente.OpcionesDeConsignacionAsync(_sesion.PublicId);
+        _consignacion = o.IsSuccess ? o.Value : null;
         var r = await Cliente.EgresosAsync(_sesion.PublicId);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los egresos."); return; }
         _egresos = r.Value;

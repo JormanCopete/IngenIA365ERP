@@ -102,3 +102,10 @@ public sealed record CrearLoteRequest(Guid BankAccountPublicId, int Form, DateOn
 public sealed record ItemsDeLoteRequest(IReadOnlyList<Guid> Add, IReadOnlyList<Guid> Remove);
 
 public sealed record EnvioAlBancoRequest(string UploadedAtBankBy, string AuthorizedAtBankBy);
+
+/// <summary>Feature 034 (flujo simple): el lote tras «Pagar ahora» o «Confirmar pagado», su etapa, qué sigue y, si no llegó tan lejos, por qué.</summary>
+public sealed record LoteAvanzadoDto(LoteDePagoDto Batch, string Stage, string NextStep, string? Pending);
+
+/// <summary>Feature 034 (flujo simple): la fecha y la referencia del pago, la constancia (adjunta al lote) y, por el portal, quién digitó y quién autorizó.</summary>
+public sealed record ConfirmarPagadoRequest(DateOnly OccurredOn, string? TreasuryReference, Guid? SupportAttachmentPublicId, string? UploadedAtBankBy,
+    string? AuthorizedAtBankBy);

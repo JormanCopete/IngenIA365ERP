@@ -22,7 +22,8 @@ public static class ClasesDeMedio
     /// 2026-11-27 (feature 028, E4, T086): el cruce interno sin dinero (<see cref="PaymentMeansClass.InternalOffset"/>) es del sistema: su medio lo deja la
     /// semilla, no se crea a mano y nunca se ofrece en la caja ni en el punto de venta. (nuevo)
     /// </summary>
-    public static bool EsInterna(PaymentMeansClass clase) => clase == PaymentMeansClass.InternalOffset;
+    /// <remarks>2026-12-04 (feature 035): también el medio de las notas de ajuste de cartera (<see cref="PaymentMeansClass.Adjustment"/>).</remarks>
+    public static bool EsInterna(PaymentMeansClass clase) => clase is PaymentMeansClass.InternalOffset or PaymentMeansClass.Adjustment;
 
     /// <summary>
     /// Cómo se arquea por defecto (FR-099): efectivo y cheques por conteo físico; tarjetas por total del lote; consignaciones,

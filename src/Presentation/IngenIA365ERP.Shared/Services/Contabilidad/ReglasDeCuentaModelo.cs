@@ -45,6 +45,8 @@ public sealed class ReglasDeCuentaModelo
     [
         ("CNT", "Contabilidad (digitación)"), ("NOM", "Nómina"), ("CAR", "Cartera"), ("INV", "Inventario"),
         ("TES", "Tesorería"), ("CDT", "CDT y ahorros"), ("ACT", "Activos"),
+        // 2026-12-04 (feature 035): las cuentas que una nota de ajuste de cartera puede usar como contrapartida.
+        ("AJU", "Ajustes de cartera"),
     ];
 
     public static readonly IReadOnlyList<(string Codigo, string Nombre)> ClasesDeImpuesto =

@@ -189,6 +189,8 @@ public sealed class ConfiguracionDeRecaudoClient(HttpClient http, CentralAuthCli
         11 => "Cruce de anticipo",
         // 2026-11-27 (feature 028, E4, T085): el recibo sin caja con que el desembolso de un crédito recoge facturas a crédito.
         12 => "Recogida en el desembolso",
+        // 2026-12-04 (feature 035): el recibo sin caja de una nota de ajuste de cartera.
+        13 => "Nota de ajuste de cartera",
         _ => "Otra",
     };
 
@@ -202,6 +204,7 @@ public sealed class ConfiguracionDeRecaudoClient(HttpClient http, CentralAuthCli
         8 => "Bono",
         9 => "Cheque",
         22 => "Recogida en el desembolso",
+        23 => "Ajuste de cartera",
         _ => "Otro",
     };
 

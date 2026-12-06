@@ -104,6 +104,13 @@ public class ParametrosDeCarteraTests
         { "Segregacion.CargoMasivoPorOtraPersona", "false", [N], EntregaDeCartera.K1 },
         // 2026-11-30 (pedido del dueño): el prefijo del número de las obligaciones por vehículo del parque; vacío, el consecutivo.
         { "CargoMasivo.PrefijoDelNumero", "", [N, L], EntregaDeCartera.K1 },
+        // 2026-12-04 (feature 035, pedido del dueño): las notas de ajuste de cartera.
+        { "Ajustes.UnaPersonaHaceTodo", "false", [N], EntregaDeCartera.K1 },
+        { "Ajustes.AumentarSaldos", "", [N, L], EntregaDeCartera.K1 },
+        { "Ajustes.CrucesEntrePersonas", "false", [N], EntregaDeCartera.K1 },
+        { "Ajustes.SoporteDesdeMonto", "0", [N], EntregaDeCartera.K1 },
+        { "Ajustes.MaximoDeLineas", "1000", [N], EntregaDeCartera.K1 },
+        { "Ajustes.TipoDeComprobante", "", [N], EntregaDeCartera.K1 },
         { "Libranza.CapacidadDeDescuento", "", [N], EntregaDeCartera.K2 },
         { "Libranza.VentanaDeGiroDias", "3", [N], EntregaDeCartera.K2 },
         { "Libranza.UmbralDeMoraDePagaduria", "", [N], EntregaDeCartera.K2 },

@@ -1,0 +1,93 @@
+using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
+using IngenIA365ERP.Domain.Entities.Adjustments;
+using IngenIA365ERP.Domain.Enums.Adjustments;
+
+namespace IngenIA365ERP.Application.AjustesDeCartera;
+
+/// <summary>
+/// Las reglas puras de la forma de una nota de ajuste (feature 035): qué operación admite cada clase de línea, de qué lado va cada línea y la huella del
+/// contenido. <b>El lado</b> es el contable desde la nota, como en un comprobante: abonar un crédito, una factura o un concepto, consignar en una cuenta o crear
+/// un saldo a favor o un anticipo es un <b>crédito</b> (baja lo que la persona debe o sube lo que se le debe); usar un saldo a favor o un anticipo es un
+/// <b>débito</b>; las cuentas contables van del lado que digan. Cada persona cuadra: sus débitos igualan sus créditos (D4: no se pasa valor entre asociados).
+/// (nuevo)
+/// </summary>
+public static class ContenidoDeLaNota
+{
+    public const string Debito = "Debit";
+    public const string Credito = "Credit";
+
+    /// <summary>Las operaciones que admite cada clase de línea.</summary>
+    public static IReadOnlyList<AdjustmentOperation> OperacionesDe(AdjustmentLineKind clase) => clase switch
+    {
+        AdjustmentLineKind.Loan or AdjustmentLineKind.Account or AdjustmentLineKind.Invoice or AdjustmentLineKind.MiscConcept => [AdjustmentOperation.Pay],
+        AdjustmentLineKind.CreditBalance or AdjustmentLineKind.Advance => [AdjustmentOperation.Create, AdjustmentOperation.Use],
+        AdjustmentLineKind.LedgerAccount => [AdjustmentOperation.Debit, AdjustmentOperation.Credit],
+        _ => [],
+    };
+
+    public static bool Admite(AdjustmentLineKind clase, AdjustmentOperation operacion) => OperacionesDe(clase).Contains(operacion);
+
+    /// <summary>El lado contable de la línea (<see cref="Debito"/> o <see cref="Credito"/>).</summary>
+    public static string Lado(AdjustmentLineKind clase, AdjustmentOperation operacion) => (clase, operacion) switch
+    {
+        (AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Debit) => Debito,
+        (AdjustmentLineKind.LedgerAccount, _) => Credito,
+        (_, AdjustmentOperation.Use) => Debito,
+        _ => Credito,
+    };
+
+    public static bool EsDebito(AdjustmentNoteLine l) => Lado(l.Kind, l.Operation) == Debito;
+
+    /// <summary>¿La línea va en el recibo sin caja de la persona? (crédito, cuenta, factura, concepto vario).</summary>
+    public static bool VaEnElRecibo(AdjustmentLineKind clase) =>
+        clase is AdjustmentLineKind.Loan or AdjustmentLineKind.Account or AdjustmentLineKind.Invoice or AdjustmentLineKind.MiscConcept;
+
+    /// <summary>¿La línea mueve un saldo a favor o un anticipo?</summary>
+    public static bool MueveSaldo(AdjustmentLineKind clase) => clase is AdjustmentLineKind.CreditBalance or AdjustmentLineKind.Advance;
+
+    /// <summary>El nombre de la clase para la persona.</summary>
+    public static string NombreDeClase(AdjustmentLineKind clase) => clase switch
+    {
+        AdjustmentLineKind.Loan => "Crédito",
+        AdjustmentLineKind.Account => "Cuenta de aportes o ahorro",
+        AdjustmentLineKind.CreditBalance => "Saldo a favor",
+        AdjustmentLineKind.Advance => "Anticipo de concepto",
+        AdjustmentLineKind.Invoice => "Factura a crédito",
+        AdjustmentLineKind.MiscConcept => "Concepto vario",
+        AdjustmentLineKind.LedgerAccount => "Cuenta contable",
+        _ => clase.ToString(),
+    };
+
+    /// <summary>El nombre de la operación para la persona.</summary>
+    public static string NombreDeOperacion(AdjustmentLineKind clase, AdjustmentOperation operacion) => (clase, operacion) switch
+    {
+        (AdjustmentLineKind.Account, AdjustmentOperation.Pay) => "Consignar",
+        (_, AdjustmentOperation.Pay) => "Abonar",
+        (_, AdjustmentOperation.Create) => "Crear",
+        (_, AdjustmentOperation.Use) => "Usar",
+        (_, AdjustmentOperation.Debit) => "Débito",
+        (_, AdjustmentOperation.Credit) => "Crédito",
+        _ => operacion.ToString(),
+    };
+
+    /// <summary>
+    /// La huella del contenido: el encabezado y las líneas vivas en su orden, con todo lo que cambia lo que la nota hace. Enviar, aprobar y aplicar exigen que no
+    /// haya cambiado desde la revisión que la selló.
+    /// </summary>
+    public static string Huella(AdjustmentNote nota, IEnumerable<AdjustmentNoteLine> lineas)
+    {
+        ArgumentNullException.ThrowIfNull(nota);
+        ArgumentNullException.ThrowIfNull(lineas);
+        var inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.Append(inv, $"{nota.Number}|{nota.ValueDate:yyyy-MM-dd}|{nota.BranchId}|{nota.ReasonId}|{nota.Description.Trim()}|{nota.SupportAttachmentPublicId}\n");
+        foreach (var l in lineas.Where(l => !l.IsDeleted).OrderBy(l => l.Ordinal))
+        {
+            sb.Append(inv, $"{l.Ordinal}|{l.PersonId}|{(int)l.Kind}|{(int)l.Operation}|{l.Amount:0.00}|{l.ProductPublicId}|{l.ProductNumber}|{l.MiscConceptId}|")
+                .Append(inv, $"{l.LoanModality}|{l.AccountModality}|{l.AccountId}|{l.ThirdPartyPersonId}|{l.CostCenterId}|{l.AccountBranchId}|{l.CrossDocument}|{l.Detail}\n");
+        }
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+}

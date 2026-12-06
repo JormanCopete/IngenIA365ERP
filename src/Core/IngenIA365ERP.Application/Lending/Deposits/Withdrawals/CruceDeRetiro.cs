@@ -155,17 +155,30 @@ public sealed class CruceDeRetiro(
     }
 
     /// <summary>
-    /// El descuento por pérdidas (FR-078) en la cuenta de aportes: una operación <c>InternalOffset</c> sin crédito con <c>PerdidaAplicadaAlRetiro</c>. La
-    /// cuenta ya está bloqueada.
+    /// El descuento por pérdidas (FR-078) en las cuentas de aportes: por cada cuenta, una operación <c>InternalOffset</c> sin crédito con
+    /// <c>PerdidaAplicadaAlRetiro</c> (2026-12-04: con varias cuentas de aportes, una por cuenta; antes todo iba a la primera). Las cuentas ya están
+    /// bloqueadas.
     /// </summary>
-    public async Task<Result<MemberAccountOperation?>> DescontarPerdidaAsync(MembershipWithdrawal retiro, IReadOnlyList<DebitoDeCuentaEnElRetiro> debitos,
-        WithdrawalLossV1 perdida, DateOnly fecha, CancellationToken ct)
+    public async Task<Result<IReadOnlyList<(int CuentaId, MemberAccountOperation Operacion)>>> DescontarPerdidaAsync(MembershipWithdrawal retiro,
+        IReadOnlyList<DebitoDeCuentaEnElRetiro> debitos, WithdrawalLossV1 perdida, DateOnly fecha, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(retiro);
-        if (debitos.Count == 0) return Result.Success<MemberAccountOperation?>(null);
+        var hechas = new List<(int CuentaId, MemberAccountOperation Operacion)>();
+        foreach (var deLaCuenta in debitos.GroupBy(d => d.CuentaId).OrderBy(g => g.Key))
+        {
+            var una = await DescontarPerdidaDeCuentaAsync(retiro, deLaCuenta.ToList(), perdida, fecha, ct);
+            if (una.IsFailure) return Result.Failure<IReadOnlyList<(int CuentaId, MemberAccountOperation Operacion)>>(una.Error);
+            hechas.Add((deLaCuenta.Key, una.Value));
+        }
+        return Result.Success<IReadOnlyList<(int CuentaId, MemberAccountOperation Operacion)>>(hechas);
+    }
+
+    private async Task<Result<MemberAccountOperation>> DescontarPerdidaDeCuentaAsync(MembershipWithdrawal retiro, IReadOnlyList<DebitoDeCuentaEnElRetiro> debitos,
+        WithdrawalLossV1 perdida, DateOnly fecha, CancellationToken ct)
+    {
         var cuenta = await db.MemberAccounts.FirstAsync(a => a.Id == debitos[0].CuentaId, ct);
         var hecho = await emision.HechoDeCuentaAsync(cuenta, fecha, ct);
-        if (hecho.IsFailure) return Result.Failure<MemberAccountOperation?>(hecho.Error);
+        if (hecho.IsFailure) return Result.Failure<MemberAccountOperation>(hecho.Error);
         var control = await db.MemberAccountControls.FirstAsync(c => c.MemberAccountId == cuenta.Id, ct);
         var actor = await actorActual.ObtenerAsync(ct);
         var monto = debitos.Sum(d => d.Monto);
@@ -188,17 +201,17 @@ public sealed class CruceDeRetiro(
             Reason = $"Pérdidas del ejercicio {perdida.Year.ToString(CultureInfo.InvariantCulture)} al retiro {retiro.Number}",
             Payload = string.Create(CultureInfo.InvariantCulture,
                 $"{{\"withdrawalPublicId\":\"{retiro.PublicId:N}\",\"loss\":{{\"year\":{perdida.Year},\"proportion\":{perdida.Proportion},\"sessionItemPublicId\":\"{perdida.SessionItemPublicId:N}\"}}}}"),
-            InputsSha256 = new HuellaDeCartera().Identificador("withdrawal", retiro.PublicId).Decimal("proportion", perdida.Proportion)
+            InputsSha256 = new HuellaDeCartera().Identificador("withdrawal", retiro.PublicId).Entero("account", cuenta.Id).Decimal("proportion", perdida.Proportion)
                 .Decimal("amount", monto, 2).Calcular(),
             RulesVersion = VersionesDeReglas.Vigente,
         });
         await db.SaveChangesAsync(ct);
         var unidad = await emision.PerdidaAlRetiroAsync(new PerdidaAlRetiroAEmitir(hecho.Value, operacion, Valores(debitos, "MembershipWithdrawalLoss"), perdida), ct);
-        if (unidad.IsFailure) return Result.Failure<MemberAccountOperation?>(unidad.Error);
+        if (unidad.IsFailure) return Result.Failure<MemberAccountOperation>(unidad.Error);
         registro.RegistrarTransacciones(Filas(cuenta.Id, operacion, debitos, MemberAccountTransactionKind.InternalOffset, fecha, hecho.Value.FechaContable,
             unidad.Value.De(PerdidaAplicadaAlRetiroV1.Type)));
         await db.SaveChangesAsync(ct);
-        return Result.Success<MemberAccountOperation?>(operacion);
+        return Result.Success(operacion);
     }
 
     private static List<DepositConceptAmountV1> Valores(IEnumerable<DebitoDeCuentaEnElRetiro> debitos, string motivo) =>

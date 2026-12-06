@@ -1,0 +1,219 @@
+using FluentAssertions;
+using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Inventory.Cash;
+using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Application.Receipts.Sessions;
+using IngenIA365ERP.Domain.Enums.Receipts;
+using IngenIA365ERP.Domain.Receipts.Parameters;
+using Microsoft.EntityFrameworkCore;
+using NSubstitute;
+using Xunit;
+using CashMovementDto = IngenIA365ERP.Application.Receipts.Sessions.CashMovementDto;
+using CashSessionDto = IngenIA365ERP.Application.Receipts.Sessions.CashSessionDto;
+using SesionesDeCaja = IngenIA365ERP.Application.Receipts.Sessions.SesionesDeCaja;
+
+namespace IngenIA365ERP.Application.Tests.Receipts.Sessions;
+
+/// <summary>
+/// 2026-12-04 (pedido del dueño, fase 2 de las cajas, pasos 1 a 3, <c>Caja.PuntoDeVentaEnRecaudo</c>): con «Ver» las Cajas del día de Recaudo muestran el
+/// efectivo de cada caja con el de la caja del punto de venta unida y las cajas sueltas del punto de venta, sin la cifra de la propia caja abierta al que
+/// cuenta a ciegas; con «Concentrar» la caja principal cierra de última, y en la caja única el efectivo del punto de venta pasa a Recaudo antes de entregar,
+/// una sola vez. Al cajero que cuenta a ciegas el rechazo por falta de efectivo no le dice la cifra. El punto de venta lo simula el <c>ISender</c>. (nuevo)
+/// </summary>
+public class PuntoDeVentaEnRecaudoTests
+{
+    private readonly CajaDePrueba _c = new(estricto: false);
+    private readonly List<CajaDelPuntoDeVentaParaRecaudoDto> _delPunto = [];
+    private readonly List<TraspasoDelPuntoDeVentaDto> _traspasos = [];
+
+    public PuntoDeVentaEnRecaudoTests()
+    {
+        _c.Sender.Send(Arg.Any<ListPosSessionsForReceiptsQuery>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            IReadOnlyList<CajaDelPuntoDeVentaParaRecaudoDto> lista = _delPunto.ToList();
+            return Task.FromResult(Result.Success(lista));
+        });
+        _c.Sender.Send(Arg.Any<ListPosWithdrawalsToSafeQuery>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            Task.FromResult(Result.Success<IReadOnlyList<RetiroDelPuntoDeVentaDto>>([])));
+        _c.Sender.Send(Arg.Any<ListLinkedSweepsQuery>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            IReadOnlyList<TraspasoDelPuntoDeVentaDto> lista = _traspasos.ToList();
+            return Task.FromResult(Result.Success(lista));
+        });
+        _c.Sender.Send(Arg.Any<RegisterPointOfSaleSweepCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
+            new RegisterPointOfSaleSweepCommandHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.Cerrojo, _c.Numerador, _c.Emision)
+                .Handle(ci.Arg<RegisterPointOfSaleSweepCommand>(), default));
+    }
+
+    private CajaDelPuntoDeVentaParaRecaudoDto CajaDelPunto(Guid? unidaA, decimal efectivo, bool abierta = true, int? cajero = null, int? oficina = null)
+    {
+        var caja = new CajaDelPuntoDeVentaParaRecaudoDto(Guid.NewGuid(), unidaA, oficina ?? _c.E.OficinaA.Id, cajero ?? _c.E.CajeraBis.Id,
+            EscenarioDeRecaudo.Hoy, "ALM", "Almacén", unidaA is null ? "CAJA2" : "CAJA1", "Cajera del almacén", abierta, DateTime.UtcNow,
+            abierta ? null : DateTime.UtcNow, 0m, "Fixed", false, 3, efectivo, efectivo, 0m);
+        _delPunto.Add(caja);
+        return caja;
+    }
+
+    private Task<Result<PanoramaDeCajasDto>> PanoramaAsync() =>
+        new GetCashBoxesOverviewQueryHandler(_c.E.Db, _c.E.Alcance, _c.Sender, _c.E.Parametros, _c.E.Actor, _c.E.Reloj)
+            .Handle(new GetCashBoxesOverviewQuery(EscenarioDeRecaudo.Hoy), default);
+
+    private async Task ConCajaPrincipalAsync()
+    {
+        _c.C2.IsMainCashBox = true;
+        _c.Boveda.Mode = VaultMode.MainCashBox;
+        _c.Boveda.MainCashBoxId = _c.C2.Id;
+        await _c.E.Db.SaveChangesAsync();
+    }
+
+    private void Concentrar() =>
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo, ParametrosDeRecaudoYTesoreria.PuntoDeVentaEnRecaudoConcentrar);
+
+    private CajaUnica Coordinador() => new(_c.E.Db, _c.Sender, _c.E.Parametros, _c.E.Reloj, _c.E.Alcance, _c.E.Actor, _c.E.Segregacion);
+
+    private async Task<decimal> EfectivoAsync(CashSessionDto sesion) =>
+        await SesionesDeCaja.EfectivoAsync(_c.E.Db, await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == sesion.PublicId), default);
+
+    [Fact]
+    public async Task Con_no_el_panorama_no_muestra_nada_y_con_ver_suma_la_caja_unida_y_lista_las_sueltas()
+    {
+        var sesion = await _c.AbrirAsync();
+        CajaDelPunto(unidaA: sesion.PublicId, efectivo: 30_000);
+        var suelta = CajaDelPunto(unidaA: null, efectivo: 40_000);
+        _c.E.Como(_c.E.Supervisor);
+
+        var sinVer = await PanoramaAsync();
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo, ParametrosDeRecaudoYTesoreria.PuntoDeVentaEnRecaudoVer);
+        var conVer = await PanoramaAsync();
+
+        sinVer.Value.Mode.Should().Be("No");
+        sinVer.Value.Boxes.Should().BeEmpty();
+        sinVer.Value.PointOfSale.Should().BeEmpty();
+        conVer.Value.Mode.Should().Be("Ver");
+        var caja = conVer.Value.Boxes.Should().ContainSingle(b => b.SessionPublicId == sesion.PublicId).Subject;
+        caja.CashInReceipts.Should().Be(500_000);
+        caja.CashInPointOfSale.Should().Be(30_000);
+        caja.Total.Should().Be(530_000, "en la caja única el efectivo es el de las dos cajas juntas");
+        conVer.Value.PointOfSale.Should().ContainSingle().Which.SessionPublicId.Should().Be(suelta.SessionPublicId);
+    }
+
+    [Fact]
+    public async Task Al_cajero_que_cuenta_a_ciegas_el_panorama_no_le_dice_la_cifra_de_su_caja_abierta()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo, ParametrosDeRecaudoYTesoreria.PuntoDeVentaEnRecaudoVer);
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        var sesion = await _c.AbrirAsync();
+        CajaDelPunto(unidaA: sesion.PublicId, efectivo: 30_000);
+        CajaDelPunto(unidaA: null, efectivo: 40_000);
+
+        var r = await PanoramaAsync();
+
+        var propia = r.Value.Boxes.Single(b => b.SessionPublicId == sesion.PublicId);
+        propia.CashInReceipts.Should().BeNull();
+        propia.CashInPointOfSale.Should().BeNull();
+        propia.Total.Should().BeNull();
+        r.Value.PointOfSale.Single().CashInRegister.Should().Be(40_000, "la caja suelta es de otra cajera");
+    }
+
+    [Fact]
+    public async Task Con_concentrar_la_caja_principal_no_cierra_mientras_quede_abierta_una_caja_suelta_del_punto_de_venta()
+    {
+        await ConCajaPrincipalAsync();
+        var principal = await _c.AbrirAsync(_c.C2, _c.E.OtroCajero);
+        CajaDelPunto(unidaA: null, efectivo: 40_000);
+        var sesion = await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == principal.PublicId);
+
+        var sinConcentrar = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros, sesion, default);
+        Concentrar();
+        var conConcentrar = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros, sesion, default);
+        var otraCaja = await _c.AbrirAsync();
+        var deOtraCaja = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros,
+            await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == otraCaja.PublicId), default);
+        _delPunto.Clear();
+        CajaDelPunto(unidaA: null, efectivo: 40_000, abierta: false);
+        var cerradas = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros, sesion, default);
+
+        sinConcentrar.Should().BeNull();
+        conConcentrar.Should().Contain("cierra de última").And.Contain("CAJA2");
+        deOtraCaja.Should().BeNull("sólo la caja principal espera a las cajas del punto de venta");
+        cerradas.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task En_la_caja_unica_el_efectivo_del_punto_de_venta_pasa_a_Recaudo_antes_de_entregar_una_sola_vez()
+    {
+        await ConCajaPrincipalAsync();
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-9", _c.Efectivo.Id, 30_000, "CAJA1", "Almacén");
+        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            if (_traspasos.Count > 0) return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(null));
+            _traspasos.Add(traspaso);
+            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
+        });
+
+        var deposito = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.SupplyFromVault, Guid.NewGuid(), default);
+        var primero = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.TransferBetweenBoxes, Guid.NewGuid(), default);
+        var segundo = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.WithdrawToVault, Guid.NewGuid(), default);
+
+        deposito.IsSuccess.Should().BeTrue();
+        primero.IsSuccess.Should().BeTrue(primero.IsFailure ? $"{primero.Error.Code}: {primero.Error.Message}" : null);
+        segundo.IsSuccess.Should().BeTrue();
+        await _c.Sender.Received(2).Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+        var entradas = await _c.E.Db.CashMovements.Where(m => m.Kind == CashMovementKindR.FromPointOfSale).ToListAsync();
+        entradas.Should().ContainSingle().Which.PosMovementDocumentPublicId.Should().Be(traspaso.DocumentPublicId);
+        (await EfectivoAsync(sesion)).Should().Be(530_000, "lo del punto de venta ya cuenta en lo que la caja puede entregar");
+    }
+
+    [Fact]
+    public async Task Para_consignar_al_banco_el_efectivo_del_punto_de_venta_pasa_a_Recaudo_y_se_cuenta_antes_en_el_tope()
+    {
+        await ConCajaPrincipalAsync();
+        var sesion = await _c.AbrirAsync();
+        CajaDelPunto(unidaA: sesion.PublicId, efectivo: 30_000);
+        CajaDelPunto(unidaA: null, efectivo: 40_000);
+        var sinConcentrar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        Concentrar();
+        var porTraspasar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-9", _c.Efectivo.Id, 30_000, "CAJA1", "Almacén");
+        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
+        {
+            _traspasos.Add(traspaso);
+            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
+        });
+
+        var r = await Coordinador().TraspasarAsync(sesion.PublicId, Guid.NewGuid(), default);
+
+        sinConcentrar.Should().Be(0m);
+        porTraspasar.Should().Be(30_000, "sólo la caja unida a la sesión, no la suelta");
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        (await EfectivoAsync(sesion)).Should().Be(530_000, "lo del punto de venta ya cuenta en lo que la caja puede consignar");
+    }
+
+    [Fact]
+    public async Task Sin_concentrar_la_caja_unica_no_traspasa_nada_al_entregar()
+    {
+        await ConCajaPrincipalAsync();
+        var sesion = await _c.AbrirAsync();
+
+        var r = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.TransferBetweenBoxes, Guid.NewGuid(), default);
+
+        r.IsSuccess.Should().BeTrue();
+        await _c.Sender.DidNotReceive().Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Al_cajero_que_cuenta_a_ciegas_el_rechazo_por_falta_de_efectivo_no_le_dice_cuanto_hay()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaCierreCiego, ParametrosDeRecaudoYTesoreria.CierreCiegoSoloEfectivo);
+        var sesion = await _c.AbrirAsync();
+
+        var r = await _c.Mover().Handle(new RegisterCashMovementCommand(sesion.PublicId, CashMovementKindR.WithdrawToVault,
+            CajaDePrueba.Billetes((_c.B50, 12)), "prueba", null, _c.E.Supervisor.PublicId), default);
+
+        r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoEfectivoInsuficiente);
+        r.Error.Message.Should().NotContain("500");
+        r.Error.Should().NotBeOfType<ErrorConDatos>("los datos dirían lo disponible");
+    }
+}
