@@ -135,7 +135,9 @@ public class EvaluadorDePoliticaTests
             // Decisión del dueño del 2026-11-12: la venta a crédito con mora, con un supervisor presente.
             "CreditInArrears",
             // Feature 024, fase 3 (2026-11-16): poner en firme o reprocesar un proceso de causación de Cartera.
-            "LendingAccrualProcess");
+            "LendingAccrualProcess",
+            // Feature 035 (2026-12-04): la nota de ajuste de cartera, que se aplica al aprobarla.
+            "AdjustmentNote");
         ApprovalSubjects.EsValido("DocumentConfirmation").Should().BeTrue();
         ApprovalSubjects.EsValido("documentconfirmation").Should().BeFalse("el sujeto se escribe exacto");
         ApprovalSubjects.EsValido("Otro").Should().BeFalse();
