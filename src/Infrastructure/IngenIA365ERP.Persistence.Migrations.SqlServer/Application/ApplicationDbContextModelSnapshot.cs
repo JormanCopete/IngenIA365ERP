@@ -24901,6 +24901,9 @@ namespace IngenIA365ERP.Persistence.Migrations.SqlServer.Application
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("ReceiptsDayClosePublicId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("RemittancePublicId")
                         .HasColumnType("uniqueidentifier");
 

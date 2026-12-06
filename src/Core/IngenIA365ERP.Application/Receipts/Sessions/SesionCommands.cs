@@ -393,7 +393,12 @@ public sealed class RegisterCashMovementCommandHandler(
             && !await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaMovimientoSinTopeDeEfectivo, hoy, ct))
         {
             var disponible = await SesionesDeCaja.EfectivoAsync(db, sesion, ct);
-            if (valor > disponible) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.EfectivoInsuficiente(disponible));
+            // 2026-12-04 (fase 2 de las cajas): al cajero que cuenta a ciegas el rechazo no le dice cuánto hay.
+            if (valor > disponible)
+                return Result.Failure<CashMovementDto>(sesion.CashierUserId == usuario
+                    && CierreCiego.Oculta(await CierreCiego.AlcanceAsync(parametros, sellados.BlindCount, hoy, ct), true)
+                        ? ErroresDeRecaudo.EfectivoInsuficienteSinCifra()
+                        : ErroresDeRecaudo.EfectivoInsuficiente(disponible));
         }
         // 2026-12-01, Caja.EntregaConConfirmacion: el traslado queda como entrega por recibir; entra a la otra caja cuando su cajero la cuenta.
         var porRecibir = request.Kind == CashMovementKindR.TransferBetweenBoxes
