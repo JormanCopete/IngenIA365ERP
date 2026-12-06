@@ -28,7 +28,8 @@ public class CajaUnicaTests
         _sender.Send(Arg.Any<ListLinkedSweepsQuery>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(Result.Success<IReadOnlyList<TraspasoDelPuntoDeVentaDto>>([])));
 
-    private CajaUnica Coordinador() => new(_c.E.Db, _sender, _c.E.Parametros, _c.E.Reloj, _c.E.Alcance, _c.E.Actor, _c.E.Segregacion);
+    private CajaUnica Coordinador() => new(_c.E.Db, _sender, _c.E.Parametros, _c.E.Reloj, _c.E.Alcance, _c.E.Actor, _c.E.Segregacion,
+        Microsoft.Extensions.Logging.Abstractions.NullLogger<CajaUnica>.Instance);
 
     private SesionVinculadaDto Vinculada(bool abierta, decimal efectivo) =>
         new(_pos, "CJ1", "ALMACEN", abierta, [new LoDelPuntoDeVentaDto(_c.Efectivo.Id, _c.Efectivo.PublicId, "EF", PaymentMeansClass.Cash,

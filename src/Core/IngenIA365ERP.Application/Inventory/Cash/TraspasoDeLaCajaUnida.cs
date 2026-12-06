@@ -6,6 +6,8 @@ using IngenIA365ERP.Application.Common.Persistence;
 using IngenIA365ERP.Application.Inventory.Common;
 using IngenIA365ERP.Application.Inventory.Documents;
 using IngenIA365ERP.Application.Inventory.Pos;
+using IngenIA365ERP.Domain.Entities.Core.Payments;
+using IngenIA365ERP.Domain.Entities.Inventory.Pos;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Inventory.Documents;
 using MediatR;
@@ -20,17 +22,26 @@ namespace IngenIA365ERP.Application.Inventory.Cash;
 // queda donde dicen los libros. Sin ruta: lo usa el coordinador de la caja única. (nuevo)
 
 /// <summary>Un traspaso del efectivo de la caja del punto de venta unida a Recaudo. (nuevo)</summary>
-/// <remarks>2026-12-05: <see cref="ToPointOfSale"/>, el traspaso inverso (de Recaudo a la caja unida, para una devolución en efectivo).</remarks>
+/// <remarks>
+/// 2026-12-05: <see cref="ToPointOfSale"/>, el traspaso inverso (de Recaudo a la caja unida, para una devolución en efectivo), y
+/// <see cref="PosSessionPublicId"/>, la sesión del punto de venta que lo hizo (para deshacerlo si la salida que lo pidió falla).
+/// </remarks>
 public sealed record TraspasoDelPuntoDeVentaDto(Guid DocumentPublicId, string Number, int PaymentMeansId, decimal Amount, string CashRegisterCode,
-    string PointOfSaleName, bool ToPointOfSale = false);
+    string PointOfSaleName, bool ToPointOfSale = false, Guid? PosSessionPublicId = null);
 
 /// <summary>
 /// Retira, con un movimiento del sistema confirmado, todo el efectivo esperado de la caja del punto de venta abierta y unida a la sesión de Recaudo
 /// <see cref="ReceiptsSessionPublicId"/>. Nulo si no hay caja unida abierta o no tiene efectivo. (nuevo)
 /// </summary>
+/// <remarks>
+/// 2026-12-05: con <see cref="Amount"/>, retira hasta ese valor (lo que el coordinador devuelve a Recaudo si la nota que lo trajo no se confirma). Lo que
+/// retira lo dice <see cref="TraspasosDeLaCajaUnida.PorTraspasarAsync"/>, la misma cifra que muestra <see cref="GetLinkedCashToSweepQuery"/>.
+/// </remarks>
 public sealed record SweepLinkedCashSessionCommand(Guid ReceiptsSessionPublicId) : IRequest<Result<TraspasoDelPuntoDeVentaDto?>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
+
+    public decimal? Amount { get; init; }
 }
 
 public sealed class SweepLinkedCashSessionCommandHandler(
@@ -54,16 +65,12 @@ public sealed class SweepLinkedCashSessionCommandHandler(
     {
         var actor = await actorActual.ObtenerAsync(ct);
         if (actor.UserId is not { } usuario) return Result.Failure<TraspasoDelPuntoDeVentaDto?>(ErroresDelDocumento.SinUsuario());
-        var sesion = await db.CashSessions.Where(s => s.LinkedSessionPublicId == request.ReceiptsSessionPublicId)
-            .OrderByDescending(s => s.Id).FirstOrDefaultAsync(ct);
+        var sesion = await TraspasosDeLaCajaUnida.SesionUnidaAsync(db, request.ReceiptsSessionPublicId, seguir: true, ct);
         if (sesion is null || !sesion.EstaAbierta) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
-        var efectivo = await sesiones.EfectivoAsync(ct);
-        if (efectivo is null) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
         if (cerrojo is not null) await cerrojo.BloquearAsync(ClavesDeCerrojo.SesionDeCaja(sesion.Id), ct);
-        // 2026-12-05: lo que devuelven en efectivo las notas de esta caja que esperan aprobación se queda en la caja (ya se trajo para ellas).
-        var valor = (await sesiones.EsperadoAsync(sesion, [efectivo.Id], ct)).Lines
-            .Where(l => l.Medio.PaymentMeansId == efectivo.Id).Sum(l => l.Expected)
-            - await TraspasosDeLaCajaUnida.ReservadoParaNotasAsync(db, sesion.Id, efectivo.Id, ct);
+        var (efectivo, valor) = await TraspasosDeLaCajaUnida.PorTraspasarAsync(db, sesiones, sesion, ct);
+        if (efectivo is null) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
+        if (request.Amount is { } tope) valor = Math.Min(valor, tope);
         if (valor <= 0m) return Result.Success<TraspasoDelPuntoDeVentaDto?>(null);
 
         var tipo = await TiposDeCaja.PorDefectoAsync(db, DocumentClass.CashMovement, ct);
@@ -80,7 +87,31 @@ public sealed class SweepLinkedCashSessionCommandHandler(
         if (confirmada.Value.Approval is not null || documento.Status != DocumentStatus.Confirmed)
             return Result.Failure<TraspasoDelPuntoDeVentaDto?>(ErroresDeCaja.SweepNeedsApproval());
         return Result.Success<TraspasoDelPuntoDeVentaDto?>(new TraspasoDelPuntoDeVentaDto(documento.PublicId,
-            VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number) ?? string.Empty, efectivo.Id, valor, caja, punto.Name));
+            VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number) ?? string.Empty, efectivo.Id, valor, caja, punto.Name,
+            PosSessionPublicId: sesion.PublicId));
+    }
+}
+
+/// <summary>Lo que el traspaso se llevaría de la caja del punto de venta unida: el medio y el valor. (nuevo)</summary>
+public sealed record EfectivoPorTraspasarDto(int PaymentMeansId, decimal Amount);
+
+/// <summary>
+/// 2026-12-05 (revisión de la fase 2 de las cajas): lo que <see cref="SweepLinkedCashSessionCommand"/> se llevaría ahora de la caja del punto de venta
+/// abierta y unida a la sesión de Recaudo <see cref="ReceiptsSessionPublicId"/>, con el mismo criterio (lo esperado del medio efectivo principal). Nulo si
+/// no hay caja unida abierta o no hay medio efectivo. Antes la cifra que se mostraba sumaba todos los medios de la clase efectivo y el traspaso movía sólo
+/// el principal: con dos medios de efectivo, se mostraba más de lo que pasaba. Sin ruta: lo pregunta el coordinador de la caja única. (nuevo)
+/// </summary>
+public sealed record GetLinkedCashToSweepQuery(Guid ReceiptsSessionPublicId) : IRequest<Result<EfectivoPorTraspasarDto?>>;
+
+public sealed class GetLinkedCashToSweepQueryHandler(IApplicationDbContext db, SesionesDeCaja sesiones)
+    : IRequestHandler<GetLinkedCashToSweepQuery, Result<EfectivoPorTraspasarDto?>>
+{
+    public async Task<Result<EfectivoPorTraspasarDto?>> Handle(GetLinkedCashToSweepQuery request, CancellationToken ct)
+    {
+        var sesion = await TraspasosDeLaCajaUnida.SesionUnidaAsync(db, request.ReceiptsSessionPublicId, seguir: false, ct);
+        if (sesion is null || !sesion.EstaAbierta) return Result.Success<EfectivoPorTraspasarDto?>(null);
+        var (efectivo, valor) = await TraspasosDeLaCajaUnida.PorTraspasarAsync(db, sesiones, sesion, ct);
+        return Result.Success(efectivo is null ? null : new EfectivoPorTraspasarDto(efectivo.Id, Math.Max(0m, valor)));
     }
 }
 
@@ -101,11 +132,11 @@ public sealed class ListLinkedSweepsQueryHandler(IApplicationDbContext db)
                                  && d.Class == DocumentClass.CashMovement && d.Status == DocumentStatus.Confirmed
                                  && (d.Reason == TraspasosDeLaCajaUnida.Motivo || d.Reason == TraspasosDeLaCajaUnida.MotivoInverso)
                            orderby d.Id
-                           select new { d.PublicId, d.Prefix, d.Number, m.SourcePaymentMeansId, m.Amount, Caja = c.Code, Punto = p.Name, d.Reason })
+                           select new { d.PublicId, d.Prefix, d.Number, m.SourcePaymentMeansId, m.Amount, Caja = c.Code, Punto = p.Name, d.Reason, Sesion = s.PublicId })
             .ToListAsync(ct);
         return Result.Success<IReadOnlyList<TraspasoDelPuntoDeVentaDto>>(filas
             .Select(f => new TraspasoDelPuntoDeVentaDto(f.PublicId, VistaDeDocumentos.NumeroVisible(f.Prefix, f.Number) ?? string.Empty, f.SourcePaymentMeansId, f.Amount,
-                f.Caja, f.Punto, f.Reason == TraspasosDeLaCajaUnida.MotivoInverso)).ToList());
+                f.Caja, f.Punto, f.Reason == TraspasosDeLaCajaUnida.MotivoInverso, f.Sesion)).ToList());
     }
 }
 
@@ -132,6 +163,27 @@ public static class TraspasosDeLaCajaUnida
     /// <summary>Los motivos de los movimientos que el sistema hace en una caja unida: el traspaso y el retiro de cierre de la caja única.</summary>
     public static bool EsDelSistema(string? motivo) =>
         motivo is Motivo or MotivoInverso or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre or ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda;
+
+    /// <summary>2026-12-05: la caja del punto de venta unida a la sesión de Recaudo (la última que abrió con ella), o nula.</summary>
+    public static Task<CashSession?> SesionUnidaAsync(IApplicationDbContext db, Guid sesionDeRecaudo, bool seguir, CancellationToken ct) =>
+        (seguir ? db.CashSessions : db.CashSessions.AsNoTracking()).Where(s => s.LinkedSessionPublicId == sesionDeRecaudo)
+            .OrderByDescending(s => s.Id).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// 2026-12-05: lo que el traspaso se lleva de la caja: lo esperado del medio efectivo principal. Un solo criterio para mostrar la cifra
+    /// (<see cref="GetLinkedCashToSweepQuery"/>) y para moverla (<see cref="SweepLinkedCashSessionCommand"/>). Sin medio efectivo, nada.
+    /// </summary>
+    public static async Task<(PaymentMeans? Efectivo, decimal Valor)> PorTraspasarAsync(IApplicationDbContext db, SesionesDeCaja sesiones, CashSession sesion,
+        CancellationToken ct)
+    {
+        var efectivo = await sesiones.EfectivoAsync(ct);
+        if (efectivo is null) return (null, 0m);
+        // Lo que devuelven en efectivo las notas de esta caja que esperan aprobación se queda en la caja (ya se trajo para ellas).
+        var valor = (await sesiones.EsperadoAsync(sesion, [efectivo.Id], ct)).Lines
+            .Where(l => l.Medio.PaymentMeansId == efectivo.Id).Sum(l => l.Expected)
+            - await ReservadoParaNotasAsync(db, sesion.Id, efectivo.Id, ct);
+        return (efectivo, valor);
+    }
 }
 
 /// <summary>
@@ -208,6 +260,6 @@ public sealed class CoverLinkedCashSessionCommandHandler(
         if (confirmada.Value.Approval is not null || documento.Status != DocumentStatus.Confirmed)
             return Result.Failure<TraspasoDelPuntoDeVentaDto>(ErroresDeCaja.SweepNeedsApproval());
         return Result.Success(new TraspasoDelPuntoDeVentaDto(documento.PublicId, VistaDeDocumentos.NumeroVisible(documento.Prefix, documento.Number) ?? string.Empty,
-            efectivo.Id, request.Amount, caja, punto.Name, ToPointOfSale: true));
+            efectivo.Id, request.Amount, caja, punto.Name, ToPointOfSale: true, PosSessionPublicId: sesion.PublicId));
     }
 }

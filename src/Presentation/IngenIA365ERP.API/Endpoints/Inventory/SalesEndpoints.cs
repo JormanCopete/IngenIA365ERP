@@ -405,15 +405,14 @@ public class SalesEndpoints : ICarterModule
                 IngenIA365ERP.Application.Receipts.Sessions.CajaUnica cajaUnica, CancellationToken ct) =>
             {
                 var clave = http.ClaveDeOperacion();
-                // 2026-12-05 (opción B): la nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte.
-                var cubierta = await cajaUnica.CubrirReintegrosAsync(id, clave, ct);
-                if (cubierta.IsFailure) return Result.Failure<ConfirmationResultDto>(cubierta.Error);
-                return await sender.Send(new ConfirmInventoryDocumentCommand(id, DocumentClassGroup.Sales)
+                // 2026-12-05 (opción B): la nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte; si la
+                // confirmación falla, lo traído vuelve a Recaudo.
+                return await cajaUnica.ConReintegrosCubiertosAsync(id, clave, () => sender.Send(new ConfirmInventoryDocumentCommand(id, DocumentClassGroup.Sales)
                 {
                     RowVersion = body?.RowVersion,
                     ExpectedAmountDue = body?.ExpectedAmountDue,
                     OperationKey = clave,
-                }, ct);
+                }, ct), ct);
             })
             .WithName($"{nombre}_Confirm")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
