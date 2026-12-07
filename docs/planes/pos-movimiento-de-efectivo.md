@@ -1,6 +1,6 @@
 # Plan: «Nuevo movimiento de caja» del punto de venta igual a «Movimiento de efectivo» de Recaudo
 
-Estado: **análisis y plan, sin implementar** (2026-12-07). Base revisada: `origin/develop` en `80bc7b190`.
+Estado: **plan aprobado en lo esencial («sencillo y seguro como en Recaudo»), sin implementar** (2026-12-07). Base revisada: `origin/develop` en `80bc7b190`.
 
 Pedido del dueño: la ventana «Nuevo movimiento de caja» del punto de venta (Punto de venta → Movimientos de caja → «Nuevo movimiento»,
 `/pos/movimientos-de-caja`) es muy distinta a «Movimiento de efectivo» de Recaudo (Recaudo → Mi caja) y, con tantas opciones, facilita
@@ -198,6 +198,27 @@ Objetivo: misma ventana, mismas palabras y mismas piezas que Recaudo.
   - En oficinas **sin** caja principal el traslado sigue como hoy, sólo entre sesiones abiertas y sólo en efectivo.
 - **D2. Columna `ForVault` (migración aditiva) o valor nuevo del destino.** Recomiendo la columna.
 - **D3. ¿Desaparece «Guardar borrador» de la pantalla?** Recomiendo que sí: en Recaudo no existe y el borrador traba el cierre.
+
+**Decisión del dueño (2026-12-07):** «que sea sencillo y seguro como se hace en Recaudo». Con eso se toman las tres recomendaciones:
+
+- **D1 = A.** Con caja principal en la oficina, el punto de venta no pasa efectivo a otra caja del punto: sólo entrega a la principal, que
+  lo recibe contando, o lo lleva a la caja fuerte por medio de la principal. El servidor rechaza el traslado
+  (`Inventory.CashMovement.GoesToMainCashBox`).
+- **D2 = columna `ForVault`**, con migración aditiva.
+- **D3 = sin borrador.** La pantalla tiene un solo botón, «Registrar», y si la confirmación falla no queda nada pendiente.
+
+La ventana del punto de venta queda así:
+
+- **Con caja principal:** como mucho dos opciones, «Entregar a la caja principal (CAJA1 · cajera)» y «Llevar a la caja fuerte».
+- **Siempre:** valor y motivo; el valor se cuenta según `Caja.FormaDeConteoDelEfectivo`, por billetes cuando va a la caja fuerte. No hay
+  campos de medio, destino ni caja destino: el medio es el efectivo de la sesión y lo exige el servidor.
+- **Sin caja principal** (otras oficinas): las mismas palabras de Recaudo («Llevar a la caja fuerte», «Sacar de la caja fuerte», «Pasar a
+  otra caja» sólo entre cajas abiertas), también sólo efectivo.
+- **Seguro:**
+  - quien recibe cuenta, y la diferencia va a quien entregó;
+  - nada que no sea efectivo llega a la principal;
+  - el comprobante se imprime en el acto;
+  - el punto de venta ve si su entrega quedó «por recibir» o «recibida, contó X».
 
 ### 3.5 Pruebas a tocar
 
