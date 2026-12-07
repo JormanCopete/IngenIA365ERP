@@ -8,6 +8,7 @@ import { Historial } from './pantallas/historial/Historial'
 import { Documentos } from './pantallas/documentos/Documentos'
 import { Credito } from './pantallas/credito/Credito'
 import { Pagar } from './pantallas/pago/Pagar'
+import { PagarServicios } from './pantallas/servicios/PagarServicios'
 import { Retorno } from './pantallas/pago/Retorno'
 import { Ingreso } from './pantallas/ingreso/Ingreso'
 import { Recuperar } from './pantallas/ingreso/Recuperar'
@@ -47,6 +48,7 @@ export const rutas: RouteObject[] = [
                   { path: 'cooperativa', element: <Conceptos /> },
                   { path: 'cooperativa/conceptos/:clave', element: <DetalleDeConcepto /> },
                   { path: 'cooperativa/pagar', element: <Pagar /> },
+                  { path: 'cooperativa/servicios', element: <PagarServicios /> },
                   { path: 'cooperativa/pagos', element: <Historial /> },
                   { path: 'cooperativa/documentos', element: <Documentos /> },
                   { path: 'cooperativa/credito', element: <Credito /> },

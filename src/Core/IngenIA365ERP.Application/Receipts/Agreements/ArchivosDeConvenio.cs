@@ -148,13 +148,19 @@ public sealed class LoadCollectionFileCommandHandler(
     IDateTimeService reloj,
     Channel.Service.AplicacionDelCanal aplicacionDelCanal,
     Channel.Common.ICanalSatelite canalSatelite,
-    ICurrentTenantService cooperativa) : IRequestHandler<LoadCollectionFileCommand, Result<CollectionFileLoadDto>>
+    ICurrentTenantService cooperativa,
+    IAdminDbContext? admin = null) : IRequestHandler<LoadCollectionFileCommand, Result<CollectionFileLoadDto>>
 {
     /// <summary>
     /// Feature 021 (T112; research R4): una línea de la pasarela con referencia del canal digital. Con aviso y recibo, ya está aplicada en línea; sin aviso, el
     /// pago aprobado que dice el canal, para aplicarlo aquí con la misma llave del recibo.
     /// </summary>
-    private sealed record LineaDelCanal(int PersonId, Domain.Entities.Channel.ChannelPaymentNotice? Aviso, Channel.Service.PagoDelCanal? Pago);
+    /// <remarks>
+    /// Feature 033, I5: <see cref="Servicios"/> no nulo es un pago de servicios de la app; no lleva recibo de esta línea: entra como registros de
+    /// integraciones de entrada (los que falten se agregan aquí) y su dinero queda en el medio del cliente «Canal».
+    /// </remarks>
+    private sealed record LineaDelCanal(int PersonId, Domain.Entities.Channel.ChannelPaymentNotice? Aviso, Channel.Service.PagoDelCanal? Pago,
+        IReadOnlyList<IngenIA365ERP.Application.Integration.Inbound.PagoDeServicioDto>? Servicios = null);
 
     private sealed record Leida(int Linea, DateOnly Fecha, decimal Valor, string? Referencia, string? Secuencia, string? Documento, string? Nombre, string? Resultado,
         string? ReferenciaDeLaPasarela, DateOnly? FechaDeLaPasarela);
@@ -323,7 +329,13 @@ public sealed class LoadCollectionFileCommandHandler(
             var resultado = d.Resultado;
             var motivo = d.Motivo;
             string? mensaje = motivo is null ? null : MotivosDeLineaDeConvenio.Mensaje(motivo);
-            if (resultado == CollectionFileLineOutcome.Applied && d.Canal is { } delCanal)
+            if (resultado == CollectionFileLineOutcome.Applied && d.Canal is { Servicios: { } servicios })
+            {
+                if (admin is not null && servicios.Count > 0)
+                    await IngenIA365ERP.Application.Integration.Inbound.RegistrosDelPagoDelCanal.AgregarFaltantesAsync(db, admin, cooperativa, reloj.UtcNow, servicios, ct);
+                mensaje = "Pago de servicios del canal digital: entró por Integraciones de entrada.";
+            }
+            else if (resultado == CollectionFileLineOutcome.Applied && d.Canal is { } delCanal)
             {
                 if (delCanal.Aviso is { ReceiptId: { } yaAplicado })
                 {
@@ -424,10 +436,28 @@ public sealed class LoadCollectionFileCommandHandler(
                 ? Partida(MotivosDeLineaDeConvenio.CanalEnRevision)
                 : new Destino(l, CollectionFileLineOutcome.Applied, null, null, null, null, new LineaDelCanal(aviso.PersonId, aviso, null));
         }
+        // Feature 033, I5: un pago de servicios de la app que ya entró por integraciones de entrada (el canal lo avisó) está aplicado allá.
+        if (await IngenIA365ERP.Application.Integration.Inbound.RegistrosDelPagoDelCanal.HayRegistrosAsync(db, referencia, ct)
+            && await PersonaDeLosServiciosAsync(referencia, ct) is int dueñoDelPago)
+            return new Destino(l, CollectionFileLineOutcome.Applied, null, null, null, null, new LineaDelCanal(dueñoDelPago, null, null, []));
         if (!canalSatelite.Configurado || !Guid.TryParse(cooperativa.TenantId, out var publica)) return Partida(MotivosDeLineaDeConvenio.CanalSinAviso);
         var r = await canalSatelite.BuscarIntentosAsync(publica, null, null, referencia, ct);
         var intento = r.IsSuccess ? r.Value.FirstOrDefault(i => i.Reference == referencia) : null;
         if (intento is { ReversedAt: not null }) return Partida(MotivosDeLineaDeConvenio.CanalReversado);
+        if (intento is { Status: "approved", Items.Count: > 0 } && intento.Items.Any(i => IngenIA365ERP.Application.Integration.Inbound.ClaveDeServicioDelCanal.Es(i.ConceptKey)))
+        {
+            // Un pago de servicios que el canal no avisó: se registran aquí los mismos registros que habría mandado el aviso. Un pago mezclado no
+            // lo produce la app; si llegara, queda como partida.
+            if (intento.Total != l.Valor || !intento.Items.All(i => IngenIA365ERP.Application.Integration.Inbound.ClaveDeServicioDelCanal.Leer(i.ConceptKey) is not null))
+                return Partida(MotivosDeLineaDeConvenio.CanalSinAviso);
+            var pagador = await IngenIA365ERP.Application.Integration.Inbound.RegistrosDelPagoDelCanal.PagadorAsync(db, intento.PersonPublicId, ct);
+            var dueño = await db.People.AsNoTracking().Where(p => p.PublicId == intento.PersonPublicId).Select(p => (int?)p.Id).FirstOrDefaultAsync(ct);
+            if (pagador is null || dueño is null) return Partida(MotivosDeLineaDeConvenio.CanalSinAviso);
+            var registros = IngenIA365ERP.Application.Integration.Inbound.RegistrosDelPagoDelCanal.Armar(referencia,
+                intento.ApprovedAt ?? new DateTimeOffset(l.Fecha.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(-5)), intento.Gateway?.Authorization, pagador,
+                intento.Items.Select(i => new IngenIA365ERP.Application.Integration.Inbound.RenglonDeServicioDelCanalDto(i.ConceptKey, i.Amount)).ToList());
+            return new Destino(l, CollectionFileLineOutcome.Applied, null, null, null, null, new LineaDelCanal(dueño.Value, null, null, registros));
+        }
         if (intento is not { Status: "approved", Items.Count: > 0, DestinationPublicId: { } destinoId, Gateway: { } aprobacion } || intento.Total != l.Valor)
             return Partida(MotivosDeLineaDeConvenio.CanalSinAviso);
         var persona = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.PublicId == intento.PersonPublicId, ct);
@@ -437,6 +467,23 @@ public sealed class LoadCollectionFileCommandHandler(
             intento.ApprovedAt ?? new DateTimeOffset(l.Fecha.ToDateTime(new TimeOnly(12, 0)), TimeSpan.FromHours(-5)), aprobacion, intento.Items!,
             new Channel.Service.PagadorDelAvisoDto(null, null, intento.AccountId));
         return new Destino(l, CollectionFileLineOutcome.Applied, null, null, null, null, new LineaDelCanal(persona.Id, null, pago));
+    }
+
+    /// <summary>La persona de un pago de servicios ya registrado: el pagador del primer registro, por su documento.</summary>
+    private async Task<int?> PersonaDeLosServiciosAsync(string referencia, CancellationToken ct)
+    {
+        var prefijo = referencia + "-";
+        var cuerpo = await db.InboundTransactions.AsNoTracking()
+            .Where(t => t.InboundClient!.Kind == Domain.Enums.Integration.InboundClientKind.Channel && t.ExternalTransactionId.StartsWith(prefijo))
+            .OrderBy(t => t.Id).Select(t => t.PayloadJson).FirstOrDefaultAsync(ct);
+        var pagador = cuerpo is null ? null
+            : System.Text.Json.JsonSerializer.Deserialize<IngenIA365ERP.Application.Integration.Inbound.PagoDeServicioDto>(cuerpo,
+                new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))?.Pagador;
+        if (string.IsNullOrWhiteSpace(pagador?.Numero)) return null;
+        var encontradas = await IngenIA365ERP.Application.Common.Personas.ResolutorDePersonaPorDocumento.Filtrar(db.People.AsNoTracking(), pagador.TipoDocumento, pagador.Numero)
+            .Select(x => new { x.Id, x.IdType }).Take(5).ToListAsync(ct);
+        var elegida = IngenIA365ERP.Application.Common.Personas.ResolutorDePersonaPorDocumento.Elegir(encontradas, x => x.IdType);
+        return elegida.IsSuccess && elegida.Value is { } p ? p.Id : null;
     }
 
     private static string? Texto(string? texto, int largo)

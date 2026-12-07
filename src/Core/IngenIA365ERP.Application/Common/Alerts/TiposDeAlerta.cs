@@ -225,6 +225,12 @@ public static class TiposDeAlerta
     /// <summary>Feature 020 (R18; FR-050): un envío a un sistema externo agotó sus intentos o pide revisión.</summary>
     public const string ConectorReintentosAgotados = "Conector.ReintentosAgotados";
 
+    /// <summary>Feature 033 (FR-040): una transacción entrante quedó en revisión (vehículo, servicio, valor, Comercial).</summary>
+    public const string IntegracionEntradaEnRevision = "Integracion.EntradaEnRevision";
+
+    /// <summary>Feature 033 (FR-043): una transacción entrante agotó sus intentos por fallas transitorias.</summary>
+    public const string IntegracionEntradaDetenida = "Integracion.EntradaDetenida";
+
     /// <summary>Los 37 tipos de la 015 (data-model §22), para las pruebas y la siembra.</summary>
     public static IReadOnlyList<string> DeRecaudoYTesoreria => Todos
         .Where(t => t.TypeCode.StartsWith("Recaudo.", StringComparison.Ordinal) || t.TypeCode.StartsWith("Tesoreria.", StringComparison.Ordinal)
@@ -502,6 +508,13 @@ public static class TiposDeAlerta
         new(ConectorReintentosAgotados, "Transport",
             "Un envío a un sistema externo agotó sus intentos o el sistema pidió revisión: reintente o ciérrelo a mano en Transporte › Envíos.",
             ["Transport.Notifications.Manage"], AppYCorreo, AlertSeverity.Warning, "020"),
+        // Feature 033 (I2): las transacciones que llegan de sistemas externos y de la app del asociado.
+        new(IntegracionEntradaEnRevision, "Integration",
+            "Un pago recibido por integración quedó en revisión: corríjalo o reprocéselo en Administración › Integraciones de entrada.",
+            ["Integration.Inbound.Reprocess"], SoloApp, AlertSeverity.Warning, "033"),
+        new(IntegracionEntradaDetenida, "Integration",
+            "Un pago recibido por integración agotó sus intentos por fallas transitorias y espera reproceso.",
+            ["Integration.Inbound.Reprocess", "Platform.DeadLetters.Reprocess"], AppYCorreo, AlertSeverity.Critical, "033"),
     ];
 
     private static readonly Dictionary<string, DefinicionDeTipoDeAlerta> PorCodigo = Todos.ToDictionary(t => t.TypeCode, StringComparer.Ordinal);

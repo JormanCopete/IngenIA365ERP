@@ -316,68 +316,11 @@ public sealed class RegisterCashMovementCommandHandler(
 {
     public async Task<Result<CashMovementDto>> Handle(RegisterCashMovementCommand request, CancellationToken ct)
     {
-        var actor = await actorActual.ObtenerAsync(ct);
-        if (actor.UserId is not { } usuario) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("El usuario"));
-        var hoy = reloj.HoyLocal;
-        var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir: true, ct);
-        if (sesion is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La sesión"));
-        var operable = SesionesDeCaja.Operable(sesion);
-        if (operable.IsFailure) return Result.Failure<CashMovementDto>(operable.Error);
-        var sellados = ValoresSelladosDeLaSesion.De(sesion);
-        if (sellados.CashMeansId is not { } efectivo)
-            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La sesión no tiene efectivo sellado."));
-        var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
-
-        CashSession? contraparte = null;
-        if (request.Kind == CashMovementKindR.TransferBetweenBoxes)
-        {
-            contraparte = await SesionesDeCaja.VisibleAsync(db, alcance, request.CounterpartSessionPublicId!.Value, seguir: true, ct);
-            if (contraparte is null || contraparte.Id == sesion.Id) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.NoEncontrado("La sesión que recibe"));
-            var operableContraparte = SesionesDeCaja.Operable(contraparte);
-            if (operableContraparte.IsFailure) return Result.Failure<CashMovementDto>(operableContraparte.Error);
-            if (ValoresSelladosDeLaSesion.De(contraparte).CashMeansId is null)
-                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe no tiene efectivo sellado."));
-            // 2026-12-01: el traslado es entre cajas de la misma oficina y del mismo día (antes admitía cualquier caja abierta al alcance).
-            var (oficinaQueRecibe, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, contraparte, ct);
-            if (oficinaQueRecibe != oficina)
-                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe es de otra oficina: el efectivo sólo pasa entre cajas de la misma oficina."));
-            if (await DestinosDelEfectivo.DiaAsync(db, contraparte, ct) != await DestinosDelEfectivo.DiaAsync(db, sesion, ct))
-                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe es de otro día: el efectivo sólo pasa entre cajas del mismo día."));
-        }
-
-        Vault? boveda = null;
-        int? segundo = null;
-        if (request.Kind is CashMovementKindR.SupplyFromVault or CashMovementKindR.WithdrawToVault)
-        {
-            boveda = await db.Vaults.FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
-            if (boveda is null) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(DestinosDelEfectivo.SinBoveda));
-            if (boveda.Status != ReceiptsCatalogStatus.Active) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.BovedaInactiva());
-            // 2026-12-01: con caja principal, Caja.QuienUsaLaBoveda dice si las demás cajas usan la caja fuerte.
-            var uso = await DestinosDelEfectivo.PuedeUsarLaBovedaAsync(parametros, boveda, sesion, hoy, ct);
-            if (uso.IsFailure) return Result.Failure<CashMovementDto>(uso.Error);
-            // 2026-11-24: la doble custodia de la sesión rige sólo con el arqueo estricto (Caja.ArqueoEstricto).
-            var estricta = sellados.DoubleCustody && await ArqueoEstricto.EsAsync(parametros, hoy, ct);
-            var custodia = !estricta && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaBovedaConCustodio, hoy, ct)
-                ? await DestinosDelEfectivo.CustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, hoy, ct)
-                : await MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, estricta, hoy, ct);
-            if (custodia.IsFailure) return Result.Failure<CashMovementDto>(custodia.Error);
-            segundo = custodia.Value;
-        }
-
-        var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, request.Denominations, ct);
-        if (denominaciones.IsFailure) return Result.Failure<CashMovementDto>(denominaciones.Error);
-        var valor = denominaciones.Value.Sum(d => d.Valor);
-        // 2026-12-03: sin billetes, la entrega a otra caja puede venir con un solo valor, salvo que la cooperativa exija contar por denominaciones.
-        if (denominaciones.Value.Count == 0 && request.Total is > 0m)
-        {
-            if (request.Kind != CashMovementKindR.TransferBetweenBoxes)
-                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido(
-                    "La caja fuerte lleva su saldo por billetes: cuente billete por billete lo que lleva o saca."));
-            if (await FormaDeConteoDelEfectivo.ExigeDenominacionesAsync(parametros, hoy, ct))
-                return Result.Failure<CashMovementDto>(ErroresDeRecaudo.ConteoPorDenominaciones());
-            valor = request.Total.Value;
-        }
-        if (valor <= 0m) return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("El movimiento tiene que llevar efectivo."));
+        var comprobado = await PrecondicionesDelMovimiento.ValidarAsync(db, alcance, actorActual, reloj, segregacion, parametros, request, seguir: true, ct);
+        if (comprobado.IsFailure) return Result.Failure<CashMovementDto>(comprobado.Error);
+        var movimientoValido = comprobado.Value;
+        var (usuario, hoy, sesion, contraparte, boveda) = (movimientoValido.Usuario, movimientoValido.Hoy, movimientoValido.Sesion,
+            movimientoValido.Contraparte, movimientoValido.Boveda);
 
         // Cerrojos: setup → día (compartido) → sesiones por Id → bóveda → numeración.
         await cerrojo.TomarSetupAsync(ct: ct);
@@ -388,25 +331,161 @@ public sealed class RegisterCashMovementCommandHandler(
             new[] { sesion.Id, contraparte?.Id ?? sesion.Id }.Distinct().OrderBy(i => i).Select(i => (long)i).ToList(), ct: ct);
         if (boveda is not null) await cerrojo.BloquearAsync(NivelDeRecaudo.Boveda, TablasDeRecaudo.Bovedas, [boveda.Id], ct: ct);
 
-        // 2026-12-04, Caja.MovimientoSinTopeDeEfectivo: con «Sí» se entrega lo que el cajero digita (la caja única tiene en el cajón lo del punto de venta).
-        if (request.Kind is CashMovementKindR.WithdrawToVault or CashMovementKindR.TransferBetweenBoxes
-            && !await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaMovimientoSinTopeDeEfectivo, hoy, ct))
-        {
-            var disponible = await SesionesDeCaja.EfectivoAsync(db, sesion, ct);
-            // 2026-12-04 (fase 2 de las cajas): al cajero que cuenta a ciegas el rechazo no le dice cuánto hay.
-            if (valor > disponible)
-                return Result.Failure<CashMovementDto>(sesion.CashierUserId == usuario
-                    && CierreCiego.Oculta(await CierreCiego.AlcanceAsync(parametros, sellados.BlindCount, hoy, ct), true)
-                        ? ErroresDeRecaudo.EfectivoInsuficienteSinCifra()
-                        : ErroresDeRecaudo.EfectivoInsuficiente(disponible));
-        }
+        if (await PrecondicionesDelMovimiento.TopeAsync(db, parametros, movimientoValido, request.Kind, porEntrar: 0m, ct) is { } sinEfectivo)
+            return Result.Failure<CashMovementDto>(sinEfectivo);
         // 2026-12-01, Caja.EntregaConConfirmacion: el traslado queda como entrega por recibir; entra a la otra caja cuando su cajero la cuenta.
         var porRecibir = request.Kind == CashMovementKindR.TransferBetweenBoxes
                          && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaEntregaConConfirmacion, hoy, ct);
         var registrado = await RegistroDeMovimientoDeEfectivo.RegistrarAsync(db, numerador, emision, reloj, sesion, request.Kind, porRecibir, contraparte,
-            boveda, segundo, efectivo, denominaciones.Value, valor, request.Reason.Trim(), request.BagSeal, usuario, ct);
+            boveda, movimientoValido.Segundo, movimientoValido.Efectivo, movimientoValido.Denominaciones, movimientoValido.Valor, request.Reason.Trim(),
+            request.BagSeal, usuario, ct);
         if (registrado.IsFailure) return Result.Failure<CashMovementDto>(registrado.Error);
         return Result.Success(await MovimientosDeCaja.DtoAsync(db, registrado.Value, ct));
+    }
+}
+
+/// <summary>
+/// 2026-12-05 (revisión de la fase 2 de las cajas, <c>Caja.PuntoDeVentaEnRecaudo</c> en «Concentrar»): ¿el movimiento pasaría si antes entrara a la sesión
+/// <see cref="CashToEnter"/> de efectivo de la caja del punto de venta unida? Las mismas reglas y el mismo tope de <see cref="RegisterCashMovementCommand"/>,
+/// sin cerrojos ni escrituras. Lo pregunta el coordinador de la caja única antes de traspasar: si el movimiento se va a rechazar, el efectivo del punto de
+/// venta no se mueve. Sin ruta. (nuevo)
+/// </summary>
+public sealed record CheckCashMovementQuery(RegisterCashMovementCommand Movement, decimal CashToEnter) : IRequest<Result>;
+
+public sealed class CheckCashMovementQueryValidator : AbstractValidator<CheckCashMovementQuery>
+{
+    public CheckCashMovementQueryValidator()
+    {
+        RuleFor(x => x.Movement).NotNull().SetValidator(new RegisterCashMovementCommandValidator());
+        RuleFor(x => x.CashToEnter).GreaterThanOrEqualTo(0m);
+    }
+}
+
+public sealed class CheckCashMovementQueryHandler(
+    IApplicationDbContext db,
+    IAlcanceDeRecaudo alcance,
+    IActorActual actorActual,
+    IDateTimeService reloj,
+    SegregacionDeRecaudo segregacion,
+    ParametrosDeCaja parametros) : IRequestHandler<CheckCashMovementQuery, Result>
+{
+    public async Task<Result> Handle(CheckCashMovementQuery request, CancellationToken ct)
+    {
+        var comprobado = await PrecondicionesDelMovimiento.ValidarAsync(db, alcance, actorActual, reloj, segregacion, parametros, request.Movement,
+            seguir: false, ct);
+        if (comprobado.IsFailure) return Result.Failure(comprobado.Error);
+        return await PrecondicionesDelMovimiento.TopeAsync(db, parametros, comprobado.Value, request.Movement.Kind, request.CashToEnter, ct) is { } error
+            ? Result.Failure(error)
+            : Result.Success();
+    }
+}
+
+/// <summary>Un movimiento de efectivo que pasó sus reglas: quién, cuándo, las sesiones, la bóveda, el custodio, el medio efectivo y lo que lleva.</summary>
+internal sealed record MovimientoComprobado(
+    int Usuario,
+    DateOnly Hoy,
+    CashSession Sesion,
+    ValoresSelladosDeLaSesion Sellados,
+    int Efectivo,
+    CashSession? Contraparte,
+    Vault? Boveda,
+    int? Segundo,
+    IReadOnlyList<(Domain.Entities.Core.Payments.CashDenomination Denominacion, int Cantidad, decimal Valor)> Denominaciones,
+    decimal Valor);
+
+/// <summary>
+/// 2026-12-05: las reglas de un movimiento de efectivo de la sesión (abastecer, llevar a la caja fuerte, trasladar a otra caja) en un solo sitio, para el
+/// movimiento y para su comprobación previa (<see cref="CheckCashMovementQuery"/>). Con <c>seguir: false</c> no deja nada seguido en el contexto. (nuevo)
+/// </summary>
+internal static class PrecondicionesDelMovimiento
+{
+    public static async Task<Result<MovimientoComprobado>> ValidarAsync(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IActorActual actorActual,
+        IDateTimeService reloj, SegregacionDeRecaudo segregacion, ParametrosDeCaja parametros, RegisterCashMovementCommand request, bool seguir,
+        CancellationToken ct)
+    {
+        var actor = await actorActual.ObtenerAsync(ct);
+        if (actor.UserId is not { } usuario) return Falla(ErroresDeRecaudo.NoEncontrado("El usuario"));
+        var hoy = reloj.HoyLocal;
+        var sesion = await SesionesDeCaja.VisibleAsync(db, alcance, request.SessionPublicId, seguir, ct);
+        if (sesion is null) return Falla(ErroresDeRecaudo.NoEncontrado("La sesión"));
+        var operable = SesionesDeCaja.Operable(sesion);
+        if (operable.IsFailure) return Falla(operable.Error);
+        var sellados = ValoresSelladosDeLaSesion.De(sesion);
+        if (sellados.CashMeansId is not { } efectivo) return Falla(ErroresDeRecaudo.MovimientoInvalido("La sesión no tiene efectivo sellado."));
+        var (oficina, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
+
+        CashSession? contraparte = null;
+        if (request.Kind == CashMovementKindR.TransferBetweenBoxes)
+        {
+            contraparte = await SesionesDeCaja.VisibleAsync(db, alcance, request.CounterpartSessionPublicId!.Value, seguir, ct);
+            if (contraparte is null || contraparte.Id == sesion.Id) return Falla(ErroresDeRecaudo.NoEncontrado("La sesión que recibe"));
+            var operableContraparte = SesionesDeCaja.Operable(contraparte);
+            if (operableContraparte.IsFailure) return Falla(operableContraparte.Error);
+            if (ValoresSelladosDeLaSesion.De(contraparte).CashMeansId is null)
+                return Falla(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe no tiene efectivo sellado."));
+            // 2026-12-01: el traslado es entre cajas de la misma oficina y del mismo día (antes admitía cualquier caja abierta al alcance).
+            var (oficinaQueRecibe, _) = await SesionesDeCaja.OficinaYPuntoAsync(db, contraparte, ct);
+            if (oficinaQueRecibe != oficina)
+                return Falla(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe es de otra oficina: el efectivo sólo pasa entre cajas de la misma oficina."));
+            if (await DestinosDelEfectivo.DiaAsync(db, contraparte, ct) != await DestinosDelEfectivo.DiaAsync(db, sesion, ct))
+                return Falla(ErroresDeRecaudo.MovimientoInvalido("La caja que recibe es de otro día: el efectivo sólo pasa entre cajas del mismo día."));
+        }
+
+        Vault? boveda = null;
+        int? segundo = null;
+        if (request.Kind is CashMovementKindR.SupplyFromVault or CashMovementKindR.WithdrawToVault)
+        {
+            boveda = await (seguir ? db.Vaults : db.Vaults.AsNoTracking()).FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
+            if (boveda is null) return Falla(ErroresDeRecaudo.MovimientoInvalido(DestinosDelEfectivo.SinBoveda));
+            if (boveda.Status != ReceiptsCatalogStatus.Active) return Falla(ErroresDeRecaudo.BovedaInactiva());
+            // 2026-12-01: con caja principal, Caja.QuienUsaLaBoveda dice si las demás cajas usan la caja fuerte.
+            var uso = await DestinosDelEfectivo.PuedeUsarLaBovedaAsync(parametros, boveda, sesion, hoy, ct);
+            if (uso.IsFailure) return Falla(uso.Error);
+            // 2026-11-24: la doble custodia de la sesión rige sólo con el arqueo estricto (Caja.ArqueoEstricto).
+            var estricta = sellados.DoubleCustody && await ArqueoEstricto.EsAsync(parametros, hoy, ct);
+            var custodia = !estricta && await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaBovedaConCustodio, hoy, ct)
+                ? await DestinosDelEfectivo.CustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, hoy, ct)
+                : await MovimientosDeBoveda.SegundoCustodioAsync(db, segregacion, boveda, usuario, request.SecondCustodianUserPublicId, estricta, hoy, ct);
+            if (custodia.IsFailure) return Falla(custodia.Error);
+            segundo = custodia.Value;
+        }
+
+        var denominaciones = await SesionesDeCaja.DenominacionesAsync(db, request.Denominations, ct);
+        if (denominaciones.IsFailure) return Falla(denominaciones.Error);
+        var valor = denominaciones.Value.Sum(d => d.Valor);
+        // 2026-12-03: sin billetes, la entrega a otra caja puede venir con un solo valor, salvo que la cooperativa exija contar por denominaciones.
+        if (denominaciones.Value.Count == 0 && request.Total is > 0m)
+        {
+            if (request.Kind != CashMovementKindR.TransferBetweenBoxes)
+                return Falla(ErroresDeRecaudo.MovimientoInvalido("La caja fuerte lleva su saldo por billetes: cuente billete por billete lo que lleva o saca."));
+            if (await FormaDeConteoDelEfectivo.ExigeDenominacionesAsync(parametros, hoy, ct)) return Falla(ErroresDeRecaudo.ConteoPorDenominaciones());
+            valor = request.Total.Value;
+        }
+        if (valor <= 0m) return Falla(ErroresDeRecaudo.MovimientoInvalido("El movimiento tiene que llevar efectivo."));
+        return Result.Success(new MovimientoComprobado(usuario, hoy, sesion, sellados, efectivo, contraparte, boveda, segundo, denominaciones.Value, valor));
+
+        static Result<MovimientoComprobado> Falla(Error e) => Result.Failure<MovimientoComprobado>(e);
+    }
+
+    /// <summary>
+    /// Si lo que sale de la sesión (llevar a la caja fuerte o trasladar) cabe en su efectivo más <paramref name="porEntrar"/> (lo que el traspaso del punto
+    /// de venta traería): nulo si cabe o si <c>Caja.MovimientoSinTopeDeEfectivo</c> está en «Sí», o el rechazo. Al cajero que cuenta a ciegas el rechazo no
+    /// le dice cuánto hay.
+    /// </summary>
+    public static async Task<Error?> TopeAsync(IApplicationDbContext db, ParametrosDeCaja parametros, MovimientoComprobado movimiento, CashMovementKindR clase,
+        decimal porEntrar, CancellationToken ct)
+    {
+        // 2026-12-04, Caja.MovimientoSinTopeDeEfectivo: con «Sí» se entrega lo que el cajero digita (la caja única tiene en el cajón lo del punto de venta).
+        if (clase is not (CashMovementKindR.WithdrawToVault or CashMovementKindR.TransferBetweenBoxes)
+            || await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaMovimientoSinTopeDeEfectivo, movimiento.Hoy, ct))
+            return null;
+        var disponible = await SesionesDeCaja.EfectivoAsync(db, movimiento.Sesion, ct) + porEntrar;
+        if (movimiento.Valor <= disponible) return null;
+        // 2026-12-04 (fase 2 de las cajas): al cajero que cuenta a ciegas el rechazo no le dice cuánto hay.
+        return movimiento.Sesion.CashierUserId == movimiento.Usuario
+               && CierreCiego.Oculta(await CierreCiego.AlcanceAsync(parametros, movimiento.Sellados.BlindCount, movimiento.Hoy, ct), true)
+            ? ErroresDeRecaudo.EfectivoInsuficienteSinCifra()
+            : ErroresDeRecaudo.EfectivoInsuficiente(disponible);
     }
 }
 

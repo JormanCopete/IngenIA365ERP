@@ -10,9 +10,13 @@ public static class ModulosHabilitables
     /// <summary>Transporte: vehículos, conductores, servicios por vehículo y su facturación.</summary>
     public const string Transporte = "TRN";
 
+    /// <summary>Integraciones de entrada (feature 033): sistemas externos y el canal digital que avisan pagos para facturar.</summary>
+    public const string IntegracionesEntrada = "INT";
+
     public static IReadOnlyList<ModuloHabilitable> Todos { get; } =
     [
         new(Transporte, "Transporte", "Transport.", "/api/transport"),
+        new(IntegracionesEntrada, "Integraciones de entrada", "Integration.Inbound.", "/api/integraciones"),
     ];
 
     private static readonly Dictionary<string, ModuloHabilitable> PorCodigo =

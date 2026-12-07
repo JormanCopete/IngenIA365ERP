@@ -5,7 +5,9 @@ using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Application.Receipts.Sessions;
 using IngenIA365ERP.Domain.Enums.Receipts;
 using IngenIA365ERP.Domain.Receipts.Parameters;
+using IngenIA365ERP.Domain.Entities.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 using CashMovementDto = IngenIA365ERP.Application.Receipts.Sessions.CashMovementDto;
@@ -25,6 +27,8 @@ public class PuntoDeVentaEnRecaudoTests
     private readonly CajaDePrueba _c = new(estricto: false);
     private readonly List<CajaDelPuntoDeVentaParaRecaudoDto> _delPunto = [];
     private readonly List<TraspasoDelPuntoDeVentaDto> _traspasos = [];
+    private readonly Guid _posSesion = Guid.NewGuid();
+    private EfectivoPorTraspasarDto? _porTraspasar;
 
     public PuntoDeVentaEnRecaudoTests()
     {
@@ -40,6 +44,8 @@ public class PuntoDeVentaEnRecaudoTests
             IReadOnlyList<TraspasoDelPuntoDeVentaDto> lista = _traspasos.ToList();
             return Task.FromResult(Result.Success(lista));
         });
+        _c.Sender.Send(Arg.Any<GetLinkedCashToSweepQuery>(), Arg.Any<CancellationToken>()).Returns(_ =>
+            Task.FromResult(Result.Success<EfectivoPorTraspasarDto?>(_porTraspasar)));
         _c.Sender.Send(Arg.Any<RegisterPointOfSaleSweepCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
             new RegisterPointOfSaleSweepCommandHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.Cerrojo, _c.Numerador, _c.Emision)
                 .Handle(ci.Arg<RegisterPointOfSaleSweepCommand>(), default));
@@ -69,7 +75,40 @@ public class PuntoDeVentaEnRecaudoTests
     private void Concentrar() =>
         _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEnRecaudo, ParametrosDeRecaudoYTesoreria.PuntoDeVentaEnRecaudoConcentrar);
 
-    private CajaUnica Coordinador() => new(_c.E.Db, _c.Sender, _c.E.Parametros, _c.E.Reloj, _c.E.Alcance, _c.E.Actor, _c.E.Segregacion);
+    private CajaUnica Coordinador() =>
+        new(_c.E.Db, _c.Sender, _c.E.Parametros, _c.E.Reloj, _c.E.Alcance, _c.E.Actor, _c.E.Segregacion, NullLogger<CajaUnica>.Instance);
+
+    private static Task<Result> Bien() => Task.FromResult(Result.Success());
+
+    /// <summary>Lo que el punto de venta dice que el traspaso se llevaría (el medio efectivo de la sesión).</summary>
+    private void HayEnElPuntoDeVenta(decimal valor) => _porTraspasar = new EfectivoPorTraspasarDto(_c.Efectivo.Id, valor);
+
+    /// <summary>El traspaso del punto de venta: se lleva lo que hay (o hasta el tope pedido) y lo deja listo para entrar a Recaudo.</summary>
+    private void TraspasosQueSalen() =>
+        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
+        {
+            var pedido = ci.Arg<SweepLinkedCashSessionCommand>();
+            var valor = Math.Min(_porTraspasar?.Amount ?? 0m, pedido.Amount ?? decimal.MaxValue);
+            if (valor <= 0m) return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(null));
+            var queda = _porTraspasar!.Amount - valor;
+            _porTraspasar = queda > 0m ? _porTraspasar with { Amount = queda } : null;
+            var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), $"MC-{_traspasos.Count + 1}", _c.Efectivo.Id, valor, "CAJA1", "Almacén",
+                PosSessionPublicId: _posSesion);
+            _traspasos.Add(traspaso);
+            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
+        });
+
+    /// <summary>El traspaso inverso: trae a la caja del punto de venta lo pedido y lo deja listo para salir de Recaudo.</summary>
+    private void CubiertasQueEntran() =>
+        _c.Sender.Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
+        {
+            var pedido = ci.Arg<CoverLinkedCashSessionCommand>();
+            var traido = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), $"MC-{_traspasos.Count + 1}", _c.Efectivo.Id, pedido.Amount, "CAJA1", "Almacén",
+                ToPointOfSale: true, PosSessionPublicId: pedido.PosSessionPublicId);
+            _traspasos.Add(traido);
+            _porTraspasar = new EfectivoPorTraspasarDto(_c.Efectivo.Id, (_porTraspasar?.Amount ?? 0m) + pedido.Amount);
+            return Task.FromResult(Result.Success(traido));
+        });
 
     private async Task<decimal> EfectivoAsync(CashSessionDto sesion) =>
         await SesionesDeCaja.EfectivoAsync(_c.E.Db, await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == sesion.PublicId), default);
@@ -145,24 +184,22 @@ public class PuntoDeVentaEnRecaudoTests
         await ConCajaPrincipalAsync();
         Concentrar();
         var sesion = await _c.AbrirAsync();
-        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-9", _c.Efectivo.Id, 30_000, "CAJA1", "Almacén");
-        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
-        {
-            if (_traspasos.Count > 0) return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(null));
-            _traspasos.Add(traspaso);
-            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
-        });
+        HayEnElPuntoDeVenta(30_000);
+        TraspasosQueSalen();
+        var salidas = 0;
 
-        var deposito = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.SupplyFromVault, Guid.NewGuid(), default);
-        var primero = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.TransferBetweenBoxes, Guid.NewGuid(), default);
-        var segundo = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.WithdrawToVault, Guid.NewGuid(), default);
+        var primero = await Coordinador().ConTraspasoAsync(sesion.PublicId, Guid.NewGuid(), _ => Bien(), () => Task.FromResult(Result.Success(++salidas)), default);
+        var segundo = await Coordinador().ConTraspasoAsync(sesion.PublicId, Guid.NewGuid(), _ => Bien(), () => Task.FromResult(Result.Success(++salidas)), default);
 
-        deposito.IsSuccess.Should().BeTrue();
+        CajaUnica.SaleConTraspaso(CashMovementKindR.SupplyFromVault).Should().BeFalse("abastecer no saca efectivo de la caja");
+        CajaUnica.SaleConTraspaso(CashMovementKindR.TransferBetweenBoxes).Should().BeTrue();
+        CajaUnica.SaleConTraspaso(CashMovementKindR.WithdrawToVault).Should().BeTrue();
         primero.IsSuccess.Should().BeTrue(primero.IsFailure ? $"{primero.Error.Code}: {primero.Error.Message}" : null);
         segundo.IsSuccess.Should().BeTrue();
-        await _c.Sender.Received(2).Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+        salidas.Should().Be(2);
+        await _c.Sender.Received(1).Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
         var entradas = await _c.E.Db.CashMovements.Where(m => m.Kind == CashMovementKindR.FromPointOfSale).ToListAsync();
-        entradas.Should().ContainSingle().Which.PosMovementDocumentPublicId.Should().Be(traspaso.DocumentPublicId);
+        entradas.Should().ContainSingle().Which.Amount.Should().Be(30_000);
         (await EfectivoAsync(sesion)).Should().Be(530_000, "lo del punto de venta ya cuenta en lo que la caja puede entregar");
     }
 
@@ -171,22 +208,26 @@ public class PuntoDeVentaEnRecaudoTests
     {
         await ConCajaPrincipalAsync();
         var sesion = await _c.AbrirAsync();
-        CajaDelPunto(unidaA: sesion.PublicId, efectivo: 30_000);
-        CajaDelPunto(unidaA: null, efectivo: 40_000);
+        HayEnElPuntoDeVenta(30_000);
         var sinConcentrar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
         Concentrar();
         var porTraspasar = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
-        var traspaso = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-9", _c.Efectivo.Id, 30_000, "CAJA1", "Almacén");
-        _c.Sender.Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
-        {
-            _traspasos.Add(traspaso);
-            return Task.FromResult(Result.Success<TraspasoDelPuntoDeVentaDto?>(traspaso));
-        });
+        _porTraspasar = new EfectivoPorTraspasarDto(999_999, 30_000);
+        var deOtroMedio = await Coordinador().EfectivoPorTraspasarAsync(sesion.PublicId, default);
+        HayEnElPuntoDeVenta(30_000);
+        TraspasosQueSalen();
+        decimal? comprobado = null;
 
-        var r = await Coordinador().TraspasarAsync(sesion.PublicId, Guid.NewGuid(), default);
+        var r = await Coordinador().ConTraspasoAsync(sesion.PublicId, Guid.NewGuid(), porEntrar =>
+        {
+            comprobado = porEntrar;
+            return Bien();
+        }, () => Task.FromResult(Result.Success(1)), default);
 
         sinConcentrar.Should().Be(0m);
-        porTraspasar.Should().Be(30_000, "sólo la caja unida a la sesión, no la suelta");
+        porTraspasar.Should().Be(30_000, "la misma cifra que da el punto de venta para el traspaso");
+        deOtroMedio.Should().Be(0m, "la sesión no recibe ese medio: no se cuenta ni se traspasa");
+        comprobado.Should().Be(30_000, "la salida se comprueba con lo que va a entrar");
         r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
         (await EfectivoAsync(sesion)).Should().Be(530_000, "lo del punto de venta ya cuenta en lo que la caja puede consignar");
     }
@@ -196,11 +237,114 @@ public class PuntoDeVentaEnRecaudoTests
     {
         await ConCajaPrincipalAsync();
         var sesion = await _c.AbrirAsync();
+        HayEnElPuntoDeVenta(30_000);
+        var comprobada = false;
 
-        var r = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.TransferBetweenBoxes, Guid.NewGuid(), default);
+        var r = await Coordinador().ConTraspasoAsync(sesion.PublicId, Guid.NewGuid(), _ =>
+        {
+            comprobada = true;
+            return Bien();
+        }, () => Task.FromResult(Result.Success(1)), default);
 
         r.IsSuccess.Should().BeTrue();
+        comprobada.Should().BeFalse("sin traspaso, la salida responde sola");
         await _c.Sender.DidNotReceive().Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    // ------------------------------------------------------------ 2026-12-05 (revisión del #416): comprobar antes y deshacer si la salida falla --
+
+    [Fact]
+    public async Task Si_la_salida_se_va_a_rechazar_el_efectivo_del_punto_de_venta_no_se_mueve()
+    {
+        await ConCajaPrincipalAsync();
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        HayEnElPuntoDeVenta(30_000);
+        TraspasosQueSalen();
+        var salio = false;
+
+        var r = await Coordinador().ConTraspasoAsync(sesion.PublicId, Guid.NewGuid(),
+            porEntrar => Task.FromResult(Result.Failure(ErroresDeRecaudo.EfectivoInsuficiente(500_000 + porEntrar))), () =>
+            {
+                salio = true;
+                return Task.FromResult(Result.Success(1));
+            }, default);
+
+        r.Error.Code.Should().Be(ErroresDeRecaudo.CodigoEfectivoInsuficiente);
+        salio.Should().BeFalse();
+        await _c.Sender.DidNotReceive().Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+        (await _c.E.Db.CashMovements.AnyAsync(m => m.Kind == CashMovementKindR.FromPointOfSale)).Should().BeFalse();
+        (await EfectivoAsync(sesion)).Should().Be(500_000);
+    }
+
+    [Fact]
+    public async Task Si_la_salida_falla_despues_del_traspaso_el_efectivo_vuelve_al_punto_de_venta()
+    {
+        await ConCajaPrincipalAsync();
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        HayEnElPuntoDeVenta(30_000);
+        TraspasosQueSalen();
+        CubiertasQueEntran();
+
+        var r = await Coordinador().ConTraspasoAsync(sesion.PublicId, Guid.NewGuid(), _ => Bien(),
+            () => Task.FromResult(Result.Failure<int>(ErroresDeRecaudo.SesionNoAbierta())), default);
+
+        r.Error.Code.Should().Be(ErroresDeRecaudo.SesionNoAbierta().Code, "la respuesta es la de la salida");
+        await _c.Sender.Received(1).Send(Arg.Is<CoverLinkedCashSessionCommand>(c => c.PosSessionPublicId == _posSesion && c.Amount == 30_000),
+            Arg.Any<CancellationToken>());
+        var movimientos = await _c.E.Db.CashMovements.Where(m => m.Kind == CashMovementKindR.FromPointOfSale || m.Kind == CashMovementKindR.ToPointOfSale)
+            .ToListAsync();
+        movimientos.Should().HaveCount(2).And.OnlyContain(m => m.Amount == 30_000);
+        (await EfectivoAsync(sesion)).Should().Be(500_000, "el efectivo volvió a la caja del punto de venta");
+        _porTraspasar!.Amount.Should().Be(30_000);
+    }
+
+    [Fact]
+    public async Task Repetir_la_peticion_despues_de_un_fallo_vuelve_a_traspasar_y_la_ya_hecha_no_traspasa()
+    {
+        await ConCajaPrincipalAsync();
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        HayEnElPuntoDeVenta(30_000);
+        TraspasosQueSalen();
+        CubiertasQueEntran();
+        var clave = Guid.NewGuid();
+
+        var falla = await Coordinador().ConTraspasoAsync(sesion.PublicId, clave, _ => Bien(),
+            () => Task.FromResult(Result.Failure<int>(ErroresDeRecaudo.SesionNoAbierta())), default);
+        var otraVez = await Coordinador().ConTraspasoAsync(sesion.PublicId, clave, _ => Bien(), () => Task.FromResult(Result.Success(1)), default);
+        _c.E.Db.OperationKeys.Add(new OperationKey
+        {
+            Key = clave, Operation = nameof(RegisterCashMovementCommand), RequestSha256 = "huella", ActorName = "Cajera", ResultJson = "{}",
+        });
+        await _c.E.Db.SaveChangesAsync();
+        HayEnElPuntoDeVenta(10_000);
+        var repetida = await Coordinador().ConTraspasoAsync(sesion.PublicId, clave, _ => Bien(), () => Task.FromResult(Result.Success(2)), default);
+
+        falla.IsFailure.Should().BeTrue();
+        otraVez.IsSuccess.Should().BeTrue(otraVez.IsFailure ? $"{otraVez.Error.Code}: {otraVez.Error.Message}" : null);
+        repetida.Value.Should().Be(2, "la petición ya hecha responde como la primera");
+        var claves = _c.Sender.ReceivedCalls().Select(c => c.GetArguments()[0]).OfType<SweepLinkedCashSessionCommand>().Select(c => c.OperationKey).ToList();
+        claves.Should().HaveCount(2, "la ya hecha no traspasa").And.OnlyHaveUniqueItems("tras deshacer, la misma petición vuelve a mover");
+        (await EfectivoAsync(sesion)).Should().Be(530_000);
+    }
+
+    [Fact]
+    public async Task La_comprobacion_del_movimiento_cuenta_lo_que_entraria_del_punto_de_venta_y_no_escribe()
+    {
+        var sesion = await _c.AbrirAsync();
+        var antes = await _c.E.Db.CashMovements.CountAsync();
+        var movimiento = new RegisterCashMovementCommand(sesion.PublicId, CashMovementKindR.WithdrawToVault, CajaDePrueba.Billetes((_c.B50, 12)), "prueba",
+            null, _c.E.Supervisor.PublicId);
+        var comprobar = new CheckCashMovementQueryHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Reloj, _c.E.Segregacion, _c.E.Parametros);
+
+        var sinTraspaso = await comprobar.Handle(new CheckCashMovementQuery(movimiento, 0m), default);
+        var conTraspaso = await comprobar.Handle(new CheckCashMovementQuery(movimiento, 100_000m), default);
+
+        sinTraspaso.Error.Code.Should().Be(ErroresDeRecaudo.CodigoEfectivoInsuficiente);
+        conTraspaso.IsSuccess.Should().BeTrue(conTraspaso.IsFailure ? $"{conTraspaso.Error.Code}: {conTraspaso.Error.Message}" : null);
+        (await _c.E.Db.CashMovements.CountAsync()).Should().Be(antes, "comprobar no escribe");
     }
 
     [Fact]
@@ -233,19 +377,20 @@ public class PuntoDeVentaEnRecaudoTests
         var sesion = await _c.AbrirAsync();
         var antes = await EfectivoAsync(sesion);
         FaltaEnLaCajaUnida(sesion.PublicId, 14_000m);
-        _c.Sender.Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(ci =>
-        {
-            var pedido = ci.Arg<CoverLinkedCashSessionCommand>();
-            var traido = new TraspasoDelPuntoDeVentaDto(Guid.NewGuid(), "MC-17", _c.Efectivo.Id, pedido.Amount, "CAJA1", "Almacén", ToPointOfSale: true);
-            _traspasos.Add(traido);
-            return Task.FromResult(Result.Success(traido));
-        });
+        CubiertasQueEntran();
+        var clave = Guid.NewGuid();
 
-        var r = await Coordinador().CubrirReintegrosAsync(Guid.NewGuid(), Guid.NewGuid(), default);
-        var otra = await Coordinador().TraspasarAsync(sesion.PublicId, CashMovementKindR.SupplyFromVault, Guid.NewGuid(), default);
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), clave, () => Task.FromResult(Result.Success(1)), default);
+        _c.E.Db.OperationKeys.Add(new OperationKey
+        {
+            Key = clave, Operation = "ConfirmInventoryDocumentCommand", RequestSha256 = "huella", ActorName = "Cajera", ResultJson = "{}",
+        });
+        await _c.E.Db.SaveChangesAsync();
+        var repetida = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), clave, () => Task.FromResult(Result.Success(2)), default);
 
         r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
-        otra.IsSuccess.Should().BeTrue();
+        repetida.Value.Should().Be(2);
+        await _c.Sender.Received(1).Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
         var salidas = await _c.E.Db.CashMovements.Where(m => m.Kind == CashMovementKindR.ToPointOfSale).ToListAsync();
         salidas.Should().ContainSingle("el mismo traspaso no sale dos veces").Which.Amount.Should().Be(14_000m);
         (await EfectivoAsync(sesion)).Should().Be(antes - 14_000m, "lo que volvió al punto de venta sale de lo esperado de Recaudo");
@@ -257,11 +402,37 @@ public class PuntoDeVentaEnRecaudoTests
         Concentrar();
         var sesion = await _c.AbrirAsync();
         FaltaEnLaCajaUnida(sesion.PublicId, await EfectivoAsync(sesion) + 1m);
+        var confirmada = false;
 
-        var r = await Coordinador().CubrirReintegrosAsync(Guid.NewGuid(), Guid.NewGuid(), default);
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), Guid.NewGuid(), () =>
+        {
+            confirmada = true;
+            return Task.FromResult(Result.Failure<int>(new Error("Inventory.CreditNote.RefundExceedsCash", "No alcanza.")));
+        }, default);
 
-        r.IsSuccess.Should().BeTrue();
+        r.Error.Code.Should().Be("Inventory.CreditNote.RefundExceedsCash");
+        confirmada.Should().BeTrue("la confirmación dice lo que falta");
         await _c.Sender.DidNotReceive().Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+        await _c.Sender.DidNotReceive().Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Si_la_nota_no_se_confirma_lo_traido_vuelve_a_Recaudo()
+    {
+        Concentrar();
+        var sesion = await _c.AbrirAsync();
+        var antes = await EfectivoAsync(sesion);
+        FaltaEnLaCajaUnida(sesion.PublicId, 14_000m);
+        CubiertasQueEntran();
+        TraspasosQueSalen();
+
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), Guid.NewGuid(),
+            () => Task.FromResult(Result.Failure<int>(new Error("Inventory.Document.TotalChanged", "Cambió el total."))), default);
+
+        r.Error.Code.Should().Be("Inventory.Document.TotalChanged", "la respuesta es la de la confirmación");
+        await _c.Sender.Received(1).Send(Arg.Is<SweepLinkedCashSessionCommand>(s => s.ReceiptsSessionPublicId == sesion.PublicId && s.Amount == 14_000m),
+            Arg.Any<CancellationToken>());
+        (await EfectivoAsync(sesion)).Should().Be(antes, "lo traído para la nota volvió a Recaudo");
     }
 
     [Fact]
@@ -269,12 +440,15 @@ public class PuntoDeVentaEnRecaudoTests
     {
         Concentrar();
         FaltaEnLaCajaUnida(Guid.NewGuid(), 14_000m);
+        var confirmo = false;
 
-        var r = await Coordinador().CubrirReintegrosAsync(Guid.NewGuid(), Guid.NewGuid(), default);
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), Guid.NewGuid(),
+            () => { confirmo = true; return Task.FromResult(Result.Success(1)); }, default);
 
         r.IsFailure.Should().BeTrue();
         r.Error.Code.Should().Be(IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundExceedsCashCode);
         r.Error.Message.Should().Contain("no tiene acceso a esa caja de Recaudo");
+        confirmo.Should().BeFalse();
         await _c.Sender.DidNotReceive().Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
     }
 
@@ -287,10 +461,14 @@ public class PuntoDeVentaEnRecaudoTests
         _c.Sender.Send(Arg.Any<CoverLinkedCashSessionCommand>(), Arg.Any<CancellationToken>()).Returns(_ =>
             Task.FromResult(Result.Failure<TraspasoDelPuntoDeVentaDto>(
                 IngenIA365ERP.Application.Inventory.Sales.ErroresDeVentas.RefundExceedsCash("CAJA1", "EFECTIVO", 0m, 14_000m, includesReceipts: true))));
+        var confirmo = false;
 
-        var r = await Coordinador().CubrirReintegrosAsync(Guid.NewGuid(), Guid.NewGuid(), default);
+        var r = await Coordinador().ConReintegrosCubiertosAsync(Guid.NewGuid(), Guid.NewGuid(),
+            () => { confirmo = true; return Task.FromResult(Result.Success(1)); }, default);
 
         r.IsSuccess.Should().BeTrue("no trae nada y la confirmación de la nota responde con lo que falta");
+        confirmo.Should().BeTrue();
+        await _c.Sender.DidNotReceive().Send(Arg.Any<SweepLinkedCashSessionCommand>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -334,11 +512,17 @@ public class PuntoDeVentaEnRecaudoTests
             return Task.FromResult(Result.Success(traido));
         });
 
-        var deOtra = await Coordinador().CubrirReintegrosDeLaAprobacionAsync(otra.PublicId, Guid.NewGuid(), default);
-        var r = await Coordinador().CubrirReintegrosDeLaAprobacionAsync(solicitud.PublicId, Guid.NewGuid(), default);
+        var decisiones = 0;
+        Task<Result<int>> Decidir() { decisiones++; return Task.FromResult(Result.Success(1)); }
 
+        var rechazo = await Coordinador().ConReintegrosDeLaAprobacionAsync(solicitud.PublicId, aprueba: false, Guid.NewGuid(), Decidir, default);
+        var deOtra = await Coordinador().ConReintegrosDeLaAprobacionAsync(otra.PublicId, aprueba: true, Guid.NewGuid(), Decidir, default);
+        var r = await Coordinador().ConReintegrosDeLaAprobacionAsync(solicitud.PublicId, aprueba: true, Guid.NewGuid(), Decidir, default);
+
+        rechazo.IsSuccess.Should().BeTrue();
         deOtra.IsSuccess.Should().BeTrue();
         r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        decisiones.Should().Be(3, "la decisión se toma siempre");
         await _c.Sender.Received(1).Send(Arg.Is<IngenIA365ERP.Application.Inventory.Sales.GetCashRefundShortfallsQuery>(q => q.DocumentPublicId == nota),
             Arg.Any<CancellationToken>());
         (await _c.E.Db.CashMovements.CountAsync(m => m.Kind == CashMovementKindR.ToPointOfSale)).Should().Be(1);

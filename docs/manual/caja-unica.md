@@ -122,8 +122,9 @@ Con `Caja.PuntoDeVentaEnRecaudo` en `Concentrar` (ver [mi-caja-y-arqueo.md](mi-c
   - abrir la del punto de venta (`OpenCashSessionCommand` con `LinkedSessionPublicId`);
   - cerrarla cuadrada (`CloseCashSessionCommand` con `DesdeLaCajaUnica`);
   - entrar lo recibido (`RegisterPointOfSaleIntakeCommand`, `CashMovementKindR.FromPointOfSale`).
-  - desde el 2026-12-04, con `Concentrar`, traspasar antes de entregar (`TraspasarAsync`: `SweepLinkedCashSessionCommand` y
-    `RegisterPointOfSaleSweepCommand`).
+  - desde el 2026-12-04, con `Concentrar`, traspasar antes de entregar (`ConTraspasoAsync`: `SweepLinkedCashSessionCommand` y
+    `RegisterPointOfSaleSweepCommand`). Desde el 2026-12-05 la entrega se comprueba antes sin escribir y, si falla después del traspaso, el
+    efectivo vuelve al punto de venta (`CoverLinkedCashSessionCommand`).
 - **Rutas.**
   - `GET /api/receipts/sessions/cash-count-mode`
   - `GET /api/receipts/sessions/{id}/point-of-sale`

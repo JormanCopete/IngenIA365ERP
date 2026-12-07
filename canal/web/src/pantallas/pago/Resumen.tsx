@@ -38,7 +38,8 @@ export function Resumen({
   alVolver,
 }: {
   items: ItemDelPago[]
-  conceptos: Concepto[]
+  /** Sólo se lee la descripción de cada clave: sirve también para los servicios del vehículo. */
+  conceptos: Pick<Concepto, 'conceptKey' | 'description'>[]
   destino: Destino | undefined
   soporte: Soporte | undefined
   alVolver: () => void

@@ -32,14 +32,15 @@ public class DisbursementsEndpoints : ICarterModule
         g.MapGet("/bank-deposits/options", async (Guid session, ISender s, CancellationToken ct) => await s.Send(new GetBankDepositOptionsQuery(session), ct))
             .WithName("Receipts_CashDisbursements_BankDepositOptions").RequirePermission(new AlgunPermiso(Ver, Registrar));
         // 2026-12-05 (Caja.PuntoDeVentaEnRecaudo en «Concentrar»): como al entregar o llevar a la caja fuerte, el efectivo de la caja del punto de venta unida
-        // pasa primero a la sesión; así el tope de la consignación ya lo cuenta.
+        // pasa primero a la sesión; así el tope de la consignación ya lo cuenta. Primero se comprueba la consignación sin escribir; si se va a rechazar, el
+        // efectivo no se mueve, y si falla después del traspaso, vuelve al punto de venta.
         g.MapPost("/bank-deposits", async (RegisterCashBankDepositCommand body, HttpContext http, ISender s, Application.Receipts.Sessions.CajaUnica cajaUnica,
                 CancellationToken ct) =>
             {
-                var clave = http.ClaveDeOperacion();
-                var traspaso = await cajaUnica.TraspasarAsync(body.SessionPublicId, clave, ct);
-                if (traspaso.IsFailure) return ReceiptsGroup.Creado(Application.Common.Models.Result.Failure<CashDisbursementDto>(traspaso.Error), v => $"/api/receipts/cash-disbursements/{v.PublicId}");
-                return ReceiptsGroup.Creado(await s.Send(body with { OperationKey = clave }, ct), v => $"/api/receipts/cash-disbursements/{v.PublicId}");
+                var consignacion = body with { OperationKey = http.ClaveDeOperacion() };
+                var registrada = await cajaUnica.ConTraspasoAsync(consignacion.SessionPublicId, consignacion.OperationKey,
+                    porEntrar => s.Send(new CheckCashBankDepositQuery(consignacion, porEntrar), ct), () => s.Send(consignacion, ct), ct);
+                return ReceiptsGroup.Creado(registrada, v => $"/api/receipts/cash-disbursements/{v.PublicId}");
             })
             .WithName("Receipts_CashDisbursements_BankDeposit").ConClaveDeOperacion().RequirePermission(Registrar)
             .RequirePermission(ConsignacionDesdeLaCaja.PermisoDeRemesar);

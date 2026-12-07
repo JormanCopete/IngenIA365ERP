@@ -119,6 +119,10 @@ public class AdminDbContext
     public DbSet<PlatformConnectorVersion> PlatformConnectorVersions => Set<PlatformConnectorVersion>();
     public DbSet<TenantConnector> TenantConnectors => Set<TenantConnector>();
 
+    // --- Clientes de integración de entrada (feature 033) ---
+    public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
+    public DbSet<IntegrationClientSecret> IntegrationClientSecrets => Set<IntegrationClientSecret>();
+
     /// <summary>Suelta todo lo seguido: el reintento de un registro que perdió la carrera por el contador relee desde cero.</summary>
     public void DescartarCambios() => ChangeTracker.Clear();
     // Nota: DbSet<CentralUserIdentity> Users es heredado de IdentityDbContext;
@@ -191,6 +195,8 @@ public class AdminDbContext
         modelBuilder.ApplyConfiguration(new PlatformConnectorConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformConnectorVersionConfiguration());
         modelBuilder.ApplyConfiguration(new TenantConnectorConfiguration());
+        modelBuilder.ApplyConfiguration(new IntegrationClientConfiguration());
+        modelBuilder.ApplyConfiguration(new IntegrationClientSecretConfiguration());
 
         // Feature 004: columnas de interoperabilidad con el store multitenant.
         // TenantDbContext (Finbuckle/ErpTenantInfo) mapea LA MISMA tabla

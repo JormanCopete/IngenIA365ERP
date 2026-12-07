@@ -18,6 +18,9 @@ public enum DeadLetterKind
 
     /// <summary>Una entrega de la bandeja de integración que agotó sus intentos.</summary>
     IntegrationDelivery = 3,
+
+    /// <summary>Feature 033: una transacción recibida por integración que agotó sus intentos (<c>Detenido</c>).</summary>
+    InboundTransaction = 4,
 }
 
 /// <summary>Una fila de la pantalla de mensajes muertos. (nuevo)</summary>
@@ -41,7 +44,8 @@ public sealed record DeadLetterAttemptDto(int Number, DateTime At, string Outcom
 public sealed record DeadLetterDetailDto(DeadLetterDto Item, IReadOnlyList<DeadLetterAttemptDto> Attempts);
 
 /// <summary>La tarjeta del tablero: cuántos hay de cada clase y el más viejo. (nuevo)</summary>
-public sealed record DeadLettersSummaryDto(int ElectronicDocuments, int ElectronicFollowUps, int IntegrationDeliveries, DateTime? Oldest);
+public sealed record DeadLettersSummaryDto(int ElectronicDocuments, int ElectronicFollowUps, int IntegrationDeliveries, DateTime? Oldest,
+    int InboundTransactions = 0);
 
 /// <summary>Los mensajes muertos de la cooperativa (<c>GET /api/platform/dead-letters</c>, <c>Platform.DeadLetters.View</c>). (nuevo)</summary>
 public sealed record ListDeadLettersQuery(DeadLetterKind? Kind, DateTime? From, DateTime? To, int Page = 1, int PageSize = 50)
@@ -67,6 +71,7 @@ public sealed class DeadLetterQueryHandlers(IApplicationDbContext db) :
         if (request.Kind is null or DeadLetterKind.ElectronicDocument) filas.AddRange(await DocumentosAsync(request.From, request.To, null, ct));
         if (request.Kind is null or DeadLetterKind.ElectronicFollowUp) filas.AddRange(await SeguimientosAsync(request.From, request.To, null, ct));
         if (request.Kind is null or DeadLetterKind.IntegrationDelivery) filas.AddRange(await EntregasAsync(request.From, request.To, null, ct));
+        if (request.Kind is null or DeadLetterKind.InboundTransaction) filas.AddRange(await EntradasAsync(request.From, request.To, null, ct));
         var ordenadas = filas.OrderBy(f => f.DeadAt).ToList();
         var items = ordenadas.Skip((pagina - 1) * tamano).Take(tamano).ToList();
         return Result.Success(new PagedResult<DeadLetterDto>(items, pagina, tamano, ordenadas.Count));
@@ -78,11 +83,18 @@ public sealed class DeadLetterQueryHandlers(IApplicationDbContext db) :
         {
             DeadLetterKind.ElectronicDocument => (await DocumentosAsync(null, null, request.PublicId, ct)).FirstOrDefault(),
             DeadLetterKind.ElectronicFollowUp => (await SeguimientosAsync(null, null, request.PublicId, ct)).FirstOrDefault(),
+            DeadLetterKind.InboundTransaction => (await EntradasAsync(null, null, request.PublicId, ct)).FirstOrDefault(),
             _ => (await EntregasAsync(null, null, request.PublicId, ct)).FirstOrDefault(),
         };
         if (fila is null) return Result.Failure<DeadLetterDetailDto>(ErroresDeMensajesMuertos.NotFound());
 
-        IReadOnlyList<DeadLetterAttemptDto> intentos = request.Kind == DeadLetterKind.IntegrationDelivery
+        IReadOnlyList<DeadLetterAttemptDto> intentos = request.Kind == DeadLetterKind.InboundTransaction
+            ? await db.InboundTransactionEvents.AsNoTracking()
+                .Where(e => e.Type == InboundEventType.AttemptFinished && db.InboundTransactions.Any(t => t.Id == e.TransactionId && t.PublicId == request.PublicId))
+                .OrderByDescending(e => e.At).Take(50)
+                .Select(e => new DeadLetterAttemptDto(0, e.At, e.Outcome ?? string.Empty, e.ErrorCode, e.DetailJson))
+                .ToListAsync(ct)
+            : request.Kind == DeadLetterKind.IntegrationDelivery
             ? await db.IntegrationDeliveryAttempts.AsNoTracking()
                 .Where(a => db.IntegrationMessageDeliveries.Any(d => d.Id == a.DeliveryId && d.PublicId == request.PublicId))
                 .OrderByDescending(a => a.AttemptNumber).Take(50)
@@ -102,8 +114,11 @@ public sealed class DeadLetterQueryHandlers(IApplicationDbContext db) :
         var seguimientos = await db.ElectronicDocuments.AsNoTracking().Where(d => d.FollowUpDeadAt != null).Select(d => d.FollowUpDeadAt).ToListAsync(ct);
         var entregas = await db.IntegrationMessageDeliveries.AsNoTracking()
             .Where(d => d.DeadAt != null && d.Status == DeliveryStatus.Pending).Select(d => d.DeadAt).ToListAsync(ct);
-        var todas = documentos.Concat(seguimientos).Concat(entregas).Where(x => x is not null).ToList();
-        return Result.Success(new DeadLettersSummaryDto(documentos.Count, seguimientos.Count, entregas.Count, todas.Count == 0 ? null : todas.Min()));
+        var entradas = await db.InboundTransactions.AsNoTracking().Where(t => t.Status == InboundTransactionStatus.Stopped)
+            .Select(t => t.UpdatedAt ?? t.ReceivedAt).ToListAsync(ct);
+        var todas = documentos.Concat(seguimientos).Concat(entregas).Concat(entradas.Select(x => (DateTime?)x)).Where(x => x is not null).ToList();
+        return Result.Success(new DeadLettersSummaryDto(documentos.Count, seguimientos.Count, entregas.Count, todas.Count == 0 ? null : todas.Min(),
+            entradas.Count));
     }
 
     private Task<List<DeadLetterDto>> DocumentosAsync(DateTime? desde, DateTime? hasta, Guid? uno, CancellationToken ct) =>
@@ -128,6 +143,14 @@ public sealed class DeadLetterQueryHandlers(IApplicationDbContext db) :
                         && (desde == null || d.DeadAt >= desde) && (hasta == null || d.DeadAt <= hasta))
             .Select(d => new DeadLetterDto(DeadLetterKind.IntegrationDelivery, d.PublicId, d.Message!.Type + " " + d.Message.OriginNumber, null, null,
                 d.DeadAt!.Value, d.DeadAttemptLimit, d.Attempts, d.LastErrorMessage, d.Message.OriginModule, d.Destination))
+            .ToListAsync(ct);
+
+    private Task<List<DeadLetterDto>> EntradasAsync(DateTime? desde, DateTime? hasta, Guid? uno, CancellationToken ct) =>
+        db.InboundTransactions.AsNoTracking()
+            .Where(t => t.Status == InboundTransactionStatus.Stopped && (uno == null || t.PublicId == uno)
+                        && (desde == null || (t.UpdatedAt ?? t.ReceivedAt) >= desde) && (hasta == null || (t.UpdatedAt ?? t.ReceivedAt) <= hasta))
+            .Select(t => new DeadLetterDto(DeadLetterKind.InboundTransaction, t.PublicId, t.ExternalTransactionId, t.InboundClient!.Name, null,
+                t.UpdatedAt ?? t.ReceivedAt, null, t.Attempts, t.StatusReason, "INT", null))
             .ToListAsync(ct);
 }
 

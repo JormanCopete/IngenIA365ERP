@@ -67,6 +67,38 @@ func (s *Servicio) Registrar(m Registrador, acotada func(http.Handler) http.Hand
 	m.Manejar("GET /api/v1/payables", acotada(http.HandlerFunc(s.listar)))
 	m.Manejar("POST /api/v1/payables/simulate", acotada(http.HandlerFunc(s.simular)))
 	m.Manejar("GET /api/v1/legal/{kind}", acotada(http.HandlerFunc(s.textosLegales)))
+	m.Manejar("GET /api/v1/vehicle-services", acotada(http.HandlerFunc(s.servicios)))
+}
+
+// LectorDeServicios da el catálogo de servicios del vehículo (feature 033; lo cumple *erp.Cliente).
+type LectorDeServicios interface {
+	CatalogoDeServicios(ctx context.Context, cooperativa, persona uuid.UUID) (erp.CatalogoDeServicios, error)
+}
+
+// servicios atiende GET /api/v1/vehicle-services: los vehículos de la persona y los servicios que puede pagar, a hoy y sin
+// guardar nada (como los conceptos). Sin destino publicado, la app los muestra pero no deja pagarlos.
+func (s *Servicio) servicios(w http.ResponseWriter, r *http.Request) {
+	cooperativa, persona, ok := s.alcance(w, r)
+	if !ok {
+		return
+	}
+	lector, ok := s.erp.(LectorDeServicios)
+	if !ok {
+		sobre.Escribir(w, ErrEntidadNoDisponible)
+		return
+	}
+	c, err := lector.CatalogoDeServicios(r.Context(), cooperativa, persona)
+	if err != nil {
+		s.fallaDelERP(w, r, "el ERP no dio el catálogo de servicios", err)
+		return
+	}
+	if c.Vehiculos == nil {
+		c.Vehiculos = []erp.VehiculoDelCatalogo{}
+	}
+	if c.Servicios == nil {
+		c.Servicios = []erp.ServicioDelCatalogo{}
+	}
+	sobre.JSON(w, http.StatusOK, c)
 }
 
 // Tipos de texto legal por ruta (FR-057): las preguntas frecuentes juntan las de la cooperativa y las de la pasarela.

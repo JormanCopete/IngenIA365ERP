@@ -203,6 +203,8 @@ public class CentralIdentityApiFixture : IAsyncLifetime
             // Recaudo y Tesorería reales los activa RecaudoYTesoreriaE2E.RegistrarYActivarAsync; los dobles de prueba y su bandera
             // Lending:TestDoubles:Enabled se retiraron (T0307).
             builder.UseSetting("Lending:Process:Enabled", "false");
+            // Feature 033: el barrido de las integraciones de entrada no corre; las e2e procesan y entregan cada transacción a mano.
+            builder.UseSetting("Integraciones:Procesador:Habilitado", "false");
             builder.UseSetting("ExternalChannels:CredentialsPath", DirectorioDeCredencialesDeCanales);
 
             builder.ConfigureTestServices(services =>

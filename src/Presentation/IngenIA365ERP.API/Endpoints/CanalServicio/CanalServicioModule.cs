@@ -64,6 +64,25 @@ public class CanalServicioModule : ICarterModule
                     OperationKey = RegisterChannelPaymentCommand.ClaveDeOperacion(body.Reference ?? string.Empty),
                 }, ct))
             .WithName("Canal_People_PaymentNotices_Register"));
+
+        // Feature 033, I5: la app paga servicios con el contrato de integraciones de entrada, como el cliente «Canal» de la cooperativa. Un
+        // registro por tipo (facturación y recaudo), cada uno con su identificador. Responde aunque el canal esté apagado: el pago ya se cobró.
+        AunApagado(cooperativa.MapPost("/people/{personPublicId:guid}/service-payments", async (Guid personPublicId,
+                Application.Integration.Inbound.PagoDeServicioDto body, ISender s, CancellationToken ct) =>
+                await s.Send(new Application.Integration.Inbound.RegisterChannelServicePaymentCommand(personPublicId, body), ct))
+            .WithName("Canal_People_ServicePayments_Register"));
+        AunApagado(cooperativa.MapPost("/people/{personPublicId:guid}/service-payment-notices", async (Guid personPublicId,
+                AvisoDePagoDeServiciosRequest body, ISender s, CancellationToken ct) =>
+                await s.Send(new Application.Integration.Inbound.RegisterChannelServicePaymentNoticeCommand(personPublicId, body.Reference ?? string.Empty,
+                    body.Total, body.ApprovedAt, body.Authorization, body.Items ?? []), ct))
+            .WithName("Canal_People_ServicePaymentNotices_Register"));
+        AunApagado(cooperativa.MapGet("/people/{personPublicId:guid}/service-payments/{transactionId}", async (Guid personPublicId, string transactionId,
+                ISender s, CancellationToken ct) =>
+                await s.Send(new Application.Integration.Inbound.GetChannelServicePaymentQuery(personPublicId, transactionId), ct))
+            .WithName("Canal_People_ServicePayments_Get"));
+        cooperativa.MapGet("/people/{personPublicId:guid}/service-catalog", async (Guid personPublicId, ISender s, CancellationToken ct) =>
+                await s.Send(new Application.Integration.Inbound.GetChannelServiceCatalogQuery(personPublicId), ct))
+            .WithName("Canal_People_ServiceCatalog");
         AunApagado(cooperativa.MapGet("/people/{personPublicId:guid}/receipts/{receiptPublicId:guid}/document", async (Guid personPublicId,
                 Guid receiptPublicId, ISender s, Application.Receipts.Sessions.IDocumentosDeRecaudoEnPdf pdf, CancellationToken ct) =>
             {
@@ -161,3 +180,7 @@ internal sealed class CanalEncendidoFilter(IApplicationDbContext db, IDateTimeSe
         return await next(context);
     }
 }
+
+/// <summary>Feature 033, I5: el aviso de un pago de servicios de la app (renglones <c>SERVICE:{F|R}:{código}:{vehículo}</c>).</summary>
+public sealed record AvisoDePagoDeServiciosRequest(string? Reference, decimal Total, DateTimeOffset ApprovedAt, string? Authorization,
+    IReadOnlyList<Application.Integration.Inbound.RenglonDeServicioDelCanalDto>? Items);
