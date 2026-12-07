@@ -34,6 +34,8 @@ public sealed record CodigoArmado(string Codigo, string Segmento, bool SegmentoN
 /// <item>el <b>consecutivo</b> es el siguiente al mayor usado del prefijo <c>grupo + subgrupo</c>, contando los productos dados de
 /// baja: un código no se reutiliza. No es «cantidad + 1»: con bajas, la cantidad se queda atrás del último número.</item>
 /// </list>
+/// En una <b>subcategoría</b> (2026-12-07) el código es el de la subcategoría + consecutivo: ella ya hace de grupo y subgrupo y la marca
+/// no entra al código.
 /// Los dígitos del subgrupo y del consecutivo son parámetros (2 y 3 por defecto: <c>01 01 013</c>). Proponer (la pantalla) no
 /// escribe ni bloquea; asignar (el alta) toma el candado de la categoría (<see cref="ClavesDeCerrojo.CodificacionDeProductos"/>)
 /// antes de leer, y deja la fila del subgrupo nuevo en el contexto para que la guarde el mismo <c>SaveChanges</c> del producto. (nuevo)
@@ -75,6 +77,11 @@ public sealed class CodificacionDeProductos(IApplicationDbContext db, ILectorDeP
     private async Task<Result<CodigoArmado>> ArmarAsync(ProductCategory categoria, Brand? marca, ReglasDeCodificacion reglas, bool asignar,
         CancellationToken ct)
     {
+        // 2026-12-07 (pedido del dueño): una subcategoría ya es grupo y subgrupo —«0201 FILTROS DE ACEITE»—, así que su código es el
+        // prefijo entero y sólo se le suma el consecutivo (0201 + 001), sin el número de la marca ni marca obligatoria. Antes se le
+        // pegaba además el número de la marca y salían códigos de nueve dígitos (0101 + 01 + 001) fuera del esquema de la cooperativa.
+        if (EsSubcategoria(categoria)) return await ArmarEnSubcategoriaAsync(categoria, reglas, ct);
+
         if (marca is null) return Result.Failure<CodigoArmado>(CatalogErrors.ProductCodeNeedsBrand());
 
         var grupo = categoria.Code;
@@ -96,6 +103,24 @@ public sealed class CodificacionDeProductos(IApplicationDbContext db, ILectorDeP
             db.ProductCodeSubgroups.Add(new ProductCodeSubgroup { CategoryId = categoria.Id, Category = categoria, BrandId = marca.Id, Brand = marca, Segment = numero });
 
         return Result.Success(new CodigoArmado(prefijo + Relleno(siguiente, reglas.DigitosDelConsecutivo), numero, nuevo));
+    }
+
+    /// <summary>Si la categoría cuelga de otra: su código ya trae el grupo y el subgrupo. (nuevo)</summary>
+    public static bool EsSubcategoria(ProductCategory categoria) => categoria.ParentId is not null || categoria.Parent is not null;
+
+    /// <summary>Código de subcategoría + consecutivo, sin número de marca ni fila de subgrupo. (nuevo)</summary>
+    private async Task<Result<CodigoArmado>> ArmarEnSubcategoriaAsync(ProductCategory categoria, ReglasDeCodificacion reglas, CancellationToken ct)
+    {
+        var prefijo = categoria.Code;
+        var largo = prefijo.Length + reglas.DigitosDelConsecutivo;
+        if (largo > CodigoDeCatalogo.LargoLargo)
+            return Result.Failure<CodigoArmado>(CatalogErrors.ProductCodeTooLong(prefijo, largo, CodigoDeCatalogo.LargoLargo));
+
+        var usados = await SufijosAsync(prefijo, reglas.DigitosDelConsecutivo, ct);
+        var tope = Tope(reglas.DigitosDelConsecutivo);
+        var siguiente = (usados.Count == 0 ? 0 : usados.Max()) + 1;
+        if (siguiente > tope) return Result.Failure<CodigoArmado>(CatalogErrors.ProductCodeSequenceFull(prefijo, tope));
+        return Result.Success(new CodigoArmado(prefijo + Relleno(siguiente, reglas.DigitosDelConsecutivo), string.Empty, false));
     }
 
     /// <summary>El número de la marca en la categoría: el registrado, el que ya usan sus productos o el siguiente libre.</summary>

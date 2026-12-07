@@ -18,9 +18,10 @@ public sealed record GetProductCodeProposalQuery(Guid? CategoryPublicId, Guid? B
 
 /// <summary>
 /// <c>mode</c> es <c>Manual</c> o <c>Automatica</c>; <c>code</c> el propuesto (nulo en manual o si no se puede armar); <c>segment</c> el
-/// número de la marca en la categoría y <c>segmentIsNew</c> si se asignará al guardar; <c>message</c>, lo que la pantalla avisa.
+/// número de la marca en la categoría y <c>segmentIsNew</c> si se asignará al guardar; <c>message</c>, lo que la pantalla avisa;
+/// <c>needsBrand</c> (2026-12-07) es falso en una subcategoría, cuyo código no lleva la marca.
 /// </summary>
-public sealed record ProductCodeProposalDto(string Mode, string? Code, string? Segment, bool SegmentIsNew, string? Message);
+public sealed record ProductCodeProposalDto(string Mode, string? Code, string? Segment, bool SegmentIsNew, string? Message, bool NeedsBrand = true);
 
 /// <summary>Los dos campos son opcionales: sin categoría la pantalla sólo pregunta el modo.</summary>
 public sealed class GetProductCodeProposalQueryValidator : AbstractValidator<GetProductCodeProposalQuery>
@@ -51,9 +52,12 @@ public sealed class GetProductCodeProposalQueryHandler(IApplicationDbContext db,
             if (marca is null) return Result.Failure<ProductCodeProposalDto>(CatalogErrors.BrandNotFound());
         }
 
+        var necesitaMarca = !CodificacionDeProductos.EsSubcategoria(categoria);
         var armado = await codificacion.ProponerAsync(categoria, marca, reglas, ct);
         if (armado.IsFailure)
-            return Result.Success(new ProductCodeProposalDto(automatica, null, null, false, armado.Error.Message));
+            return Result.Success(new ProductCodeProposalDto(automatica, null, null, false, armado.Error.Message, necesitaMarca));
+        if (!necesitaMarca)
+            return Result.Success(new ProductCodeProposalDto(automatica, armado.Value.Codigo, null, false, null, false));
 
         var aviso = armado.Value.SegmentoNuevo
             ? $"La marca {marca!.Name} todavía no tiene número en la categoría {categoria.Name}: al guardar se le asigna el {armado.Value.Segmento}."
