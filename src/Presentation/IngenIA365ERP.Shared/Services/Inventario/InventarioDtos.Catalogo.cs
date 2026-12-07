@@ -270,7 +270,7 @@ public sealed record ModoDeBusquedaDto(string Mode);
 /// <summary>2026-11-15: cómo trabaja la cooperativa las unidades (<c>unit-settings</c>): alternas permitidas y unidad base por defecto.</summary>
 public sealed record AjustesDeUnidadesDto(bool MultipleUnitsAllowed, Guid? DefaultBaseUnitPublicId, string? DefaultBaseUnitCode);
 
-public sealed record PropuestaDeCodigoDto(string Mode, string? Code, string? Segment, bool SegmentIsNew, string? Message)
+public sealed record PropuestaDeCodigoDto(string Mode, string? Code, string? Segment, bool SegmentIsNew, string? Message, bool NeedsBrand = true)
 {
     public bool EsAutomatica => string.Equals(Mode, "Automatica", StringComparison.Ordinal);
 }

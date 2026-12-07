@@ -226,4 +226,47 @@ public class CodificacionDeProductosTests
         (await CodigoAsync(_aceites, _castrol)).Should().Be("0101002");
         (await CodigoAsync(_aceites, _mobil)).Should().Be("0102001");
     }
+
+    private ProductCategory Subcategoria(ProductCategory padre, string codigo, string nombre)
+    {
+        var sub = new ProductCategory { Code = codigo, Name = nombre, Level = 2, IsActive = true, ParentId = padre.Id };
+        _c.Db.Add(sub);
+        _c.Db.SaveChanges();
+        return sub;
+    }
+
+    [Fact]
+    public async Task En_una_subcategoria_el_codigo_es_el_de_la_subcategoria_mas_consecutivo_sin_marca()
+    {
+        Automatica();
+        var filtros = Subcategoria(_aceites, "0201", "Filtros de aceite");
+
+        (await CodigoAsync(filtros, _castrol)).Should().Be("0201001");
+        (await CodigoAsync(filtros, null)).Should().Be("0201002", "la marca no entra al código de una subcategoría");
+        (await CodigoAsync(filtros, _mobil)).Should().Be("0201003");
+        (await _c.ContarAsync<ProductCodeSubgroup>()).Should().Be(0, "una subcategoría no numera marcas");
+    }
+
+    [Fact]
+    public async Task En_una_subcategoria_sigue_el_consecutivo_de_lo_ya_cargado_sin_contar_codigos_de_otro_largo()
+    {
+        Automatica();
+        var castrolSub = Subcategoria(_aceites, "0101", "Castrol");
+        Existente("0101013", castrolSub, _castrol);
+        Existente("010101004", castrolSub, _castrol);
+
+        (await CodigoAsync(castrolSub, _castrol)).Should().Be("0101014");
+    }
+
+    [Fact]
+    public async Task La_propuesta_en_una_subcategoria_no_pide_marca()
+    {
+        Automatica();
+        var filtros = Subcategoria(_aceites, "0201", "Filtros de aceite");
+
+        var r = await new GetProductCodeProposalQueryHandler(_c.Db, Codificacion(), _c.Reloj)
+            .Handle(new GetProductCodeProposalQuery(filtros.PublicId, null), default);
+
+        r.Value.Should().Be(new ProductCodeProposalDto(ParametrosDeInventario.CodificacionAutomatica, "0201001", null, false, null, NeedsBrand: false));
+    }
 }
