@@ -151,7 +151,14 @@ public sealed record CashMovementDto(
     string? CreatedByName,
     string? ApprovedByName,
     string? SourcePaymentMeansName = null,
-    string? TargetPaymentMeansName = null);
+    string? TargetPaymentMeansName = null,
+    CashDeliveryReceiptDto? Delivery = null);
+
+/// <summary>
+/// 2026-12-07 (pedido del dueño): lo que la caja principal de Recaudo recibió, contado, de un retiro del punto de venta (<c>FromPointOfSaleDelivery</c>):
+/// cuánto contó, quién y cuándo. Nulo si no lo ha recibido o el retiro no va a la caja principal. (nuevo)
+/// </summary>
+public sealed record CashDeliveryReceiptDto(decimal CountedAmount, string ReceivedBy, DateTime ReceivedAt);
 
 // ------------------------------------------------------------------------------------------------ cierre del día --
 

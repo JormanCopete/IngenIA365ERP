@@ -55,6 +55,18 @@ public static class PuntoDeVentaEnRecaudo
         && await db.Vaults.AsNoTracking().AnyAsync(v => v.BranchId == oficina && v.Mode == VaultMode.MainCashBox && v.MainCashBoxId != null
                                                         && v.Status == ReceiptsCatalogStatus.Active, ct);
 
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño: el movimiento de efectivo del punto de venta igual al de Recaudo): si las cajas sueltas del punto de venta de la
+    /// oficina <paramref name="oficina"/> entregan su efectivo a la caja principal —<c>Caja.PuntoDeVentaEntregaALaCajaPrincipal</c> en «Sí» o
+    /// «Concentrar»— y la oficina trabaja con caja principal. Es lo mismo que le da a la caja principal sus entregas por recibir
+    /// (<c>EntregasDelPuntoDeVenta.AlcanceAsync</c>), visto desde el punto de venta. (nuevo)
+    /// </summary>
+    public static async Task<bool> OficinaEntregaALaPrincipalAsync(IApplicationDbContext db, ParametrosDeCaja parametros, int oficina, DateOnly fecha,
+        CancellationToken ct) =>
+        (await parametros.SiNoAsync(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEntregaALaCajaPrincipal, fecha, ct) || await ConcentraAsync(parametros, fecha, ct))
+        && await db.Vaults.AsNoTracking().AnyAsync(v => v.BranchId == oficina && v.Mode == VaultMode.MainCashBox && v.MainCashBoxId != null
+                                                        && v.Status == ReceiptsCatalogStatus.Active, ct);
+
     /// <summary>El valor guardado; cualquier otro, «No».</summary>
     public static ModoDelPuntoDeVentaEnRecaudo Interpretar(string? valor) => valor?.Trim() switch
     {

@@ -96,6 +96,15 @@ public sealed class SesionesDeCaja(
         && await IngenIA365ERP.Application.Receipts.Common.PuntoDeVentaEnRecaudo.OficinaConcentraAsync(db, parametros, sucursal, reloj.HoyLocal, ct);
 
     /// <summary>
+    /// 2026-12-07 (pedido del dueño: el movimiento de efectivo del punto de venta igual al de Recaudo): si las cajas sueltas del punto de venta de la oficina
+    /// <paramref name="sucursal"/> le entregan el efectivo a la caja principal (<c>Caja.PuntoDeVentaEntregaALaCajaPrincipal</c> o «Concentrar», con caja
+    /// principal). Sin lector de parámetros, no. (nuevo)
+    /// </summary>
+    public async Task<bool> EntregaALaCajaPrincipalAsync(int sucursal, CancellationToken ct) =>
+        parametros is not null && reloj is not null
+        && await IngenIA365ERP.Application.Receipts.Common.PuntoDeVentaEnRecaudo.OficinaEntregaALaPrincipalAsync(db, parametros, sucursal, reloj.HoyLocal, ct);
+
+    /// <summary>
     /// 2026-12-04 (fase 2 de las cajas): si la caja unida a Recaudo (caja única) de la sesión <paramref name="sesion"/> mueve su efectivo sólo desde Recaudo:
     /// unida y su oficina concentra el efectivo del punto de venta en la caja principal. Sin lector de parámetros, no.
     /// </summary>

@@ -44,14 +44,15 @@ public sealed record CashMovementInput(
     Guid? TargetCardTerminalPublicId = null,
     Guid? DepositBankPublicId = null,
     DateOnly? OperationDate = null,
-    byte[]? RowVersion = null)
+    byte[]? RowVersion = null,
+    bool ToVault = false)
 {
     /// <summary>El borrador del ciclo común: sin líneas, con el motivo y los datos del movimiento (<see cref="DatosDeMovimientoDeCaja"/>).</summary>
     public SaveInventoryDraftRequest ComoBorrador(Guid tipoPorDefecto) => new(
         DocumentTypePublicId ?? tipoPorDefecto, OperationDate, null, null, null, null, null, Reason, null, null, null, null, RowVersion, [],
         CashMovement: new DatosDeMovimientoDeCaja(CashSessionPublicId, Kind, SourcePaymentMeansPublicId, TargetPaymentMeansPublicId, Destination,
             DestinationCashRegisterPublicId, Amount, Denominations, ReclassifiedPaymentPublicId, TargetReference, TargetAuthorizationCode,
-            TargetCardTerminalPublicId, DepositBankPublicId));
+            TargetCardTerminalPublicId, DepositBankPublicId, ToVault));
 }
 
 /// <summary>
@@ -71,7 +72,8 @@ public sealed record DatosDeMovimientoDeCaja(
     string? TargetReference,
     string? TargetAuthorizationCode,
     Guid? TargetCardTerminalPublicId,
-    Guid? DepositBankPublicId);
+    Guid? DepositBankPublicId,
+    bool ToVault = false);
 
 /// <summary>Los tipos de documento de la caja que usa el sistema cuando no se indica uno (nuevo).</summary>
 public static class TiposDeCaja
@@ -147,6 +149,34 @@ public sealed class ReglasDeMovimientoDeCaja(IApplicationDbContext db, SesionesD
         !delSistema && (EsRetiro(kind) || kind == CashMovementKind.BaseIncome) && await sesiones.MueveDesdeRecaudoAsync(origen, ct)
             ? ErroresDeCaja.LinkedSessionMovesFromReceipts()
             : null;
+
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño: el movimiento de efectivo del punto de venta «sencillo y seguro como en Recaudo»). Lo que la pantalla puede pedir, o nulo:
+    /// <list type="bullet">
+    /// <item>los retiros y la base mueven sólo efectivo (<paramref name="claseDelMedio"/>); la reclasificación es la que cambia un pago de medio;</item>
+    /// <item>«llevar a la caja fuerte» (<paramref name="aLaBoveda"/>) es un retiro a la caja fuerte contado por billetes: la caja principal lo pasa a la caja
+    /// fuerte con los mismos billetes;</item>
+    /// <item>en una oficina cuyo punto de venta le entrega el efectivo a la caja principal (<see cref="SesionesDeCaja.EntregaALaCajaPrincipalAsync"/>), la caja
+    /// suelta sólo entrega a la principal o lleva a la caja fuerte: no pasa a otra caja, ni retira para consignar, ni recibe base de la caja fuerte.</item>
+    /// </list>
+    /// Los movimientos del sistema (<paramref name="delSistema"/>: el retiro de cierre, el traspaso de la caja única) no pasan por aquí. (nuevo)
+    /// </summary>
+    public async Task<Error?> DeLaPantallaAsync(CashSession origen, CashMovementKind kind, PaymentMeansClass claseDelMedio, bool aLaBoveda,
+        bool conBilletes, bool delSistema, CancellationToken ct)
+    {
+        if (delSistema) return null;
+        if ((EsRetiro(kind) || kind == CashMovementKind.BaseIncome) && claseDelMedio != PaymentMeansClass.Cash) return ErroresDeCaja.MovementCashOnly();
+        if (aLaBoveda && kind != CashMovementKind.WithdrawalToSafe)
+            return ErroresDeCaja.MovementInvalid("toVault", "Sólo el retiro a la caja fuerte se lleva a la caja fuerte.");
+        if (aLaBoveda && !conBilletes)
+            return ErroresDeCaja.MovementInvalid("denominations", "Lo que va para la caja fuerte se cuenta billete por billete: la caja fuerte lleva su saldo por billetes.");
+        if (kind is CashMovementKind.WithdrawalToRegister or CashMovementKind.WithdrawalForDeposit or CashMovementKind.BaseIncome
+            && origen.LinkedSessionPublicId is null
+            && await sesiones.EntregaALaCajaPrincipalAsync(await db.PointsOfSale.AsNoTracking().IgnoreQueryFilters()
+                .Where(p => p.Id == origen.PointOfSaleId).Select(p => p.BranchId).FirstAsync(ct), ct))
+            return ErroresDeCaja.MovementGoesToMainCashBox();
+        return null;
+    }
 
     /// <summary>La sesión abierta de la caja destino de un retiro a otra caja, o <c>Inventory.CashMovement.DestinationRegisterClosed</c>.</summary>
     public async Task<Result<CashSession>> DestinoAsync(CashMovementDetail detalle, bool seguir, CancellationToken ct)
@@ -230,6 +260,10 @@ public sealed class BorradorDeMovimientoDeCaja(IApplicationDbContext db, Sesione
         var campos = ReglasDeMovimientoDeCaja.Campos(m.Kind, m.Destination, m.DestinationCashRegisterPublicId is not null, destinoMedio is not null,
             destinoMedio?.Id == origen.Id, m.Amount);
         if (campos.IsFailure) return Falla(campos.Error);
+        // 2026-12-07: sólo efectivo, «llevar a la caja fuerte» por billetes y, si la oficina entrega a la caja principal, sólo a ella o a la caja fuerte.
+        if (await reglas.DeLaPantallaAsync(sesion, m.Kind, origen.Class, m.ToVault, m.Denominations is { Count: > 0 } b && b.Any(d => d.Quantity > 0),
+                delSistema: false, ct) is { } dePantalla)
+            return Falla(dePantalla);
 
         int? cajaDestino = null;
         if (m.DestinationCashRegisterPublicId is { } cd)
@@ -320,6 +354,7 @@ public sealed class BorradorDeMovimientoDeCaja(IApplicationDbContext db, Sesione
         detalle.TargetReference = string.IsNullOrWhiteSpace(m.TargetReference) ? null : m.TargetReference.Trim();
         detalle.TargetAuthorizationCode = string.IsNullOrWhiteSpace(m.TargetAuthorizationCode) ? null : m.TargetAuthorizationCode.Trim();
         detalle.TargetCardTerminalId = datafono;
+        detalle.ToVault = m.ToVault;
 
         // Lo que hoy impediría confirmar.
         var avisos = new List<Error>();
@@ -377,6 +412,12 @@ public sealed class EfectoMovimientoDeCaja(
         // cierre de la caja única, que nacen confirmándose).
         if (await reglas.CajaUnidaAsync(origen, detalle.Kind, TraspasosDeLaCajaUnida.EsDelSistema(documento.Reason), ct) is { } unida)
             return Result.Failure(unida);
+        // 2026-12-07: lo mismo que se revisó al guardar el borrador, por si cambió el parámetro o el medio entre tanto.
+        var claseDelMedio = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => m.Id == detalle.SourcePaymentMeansId)
+            .Select(m => m.Class).FirstAsync(ct);
+        if (await reglas.DeLaPantallaAsync(origen, detalle.Kind, claseDelMedio, detalle.ToVault, !string.IsNullOrWhiteSpace(detalle.DenominationsJson),
+                MovimientosDelSistema.EsDelSistema(documento.Reason), ct) is { } dePantalla)
+            return Result.Failure(dePantalla);
 
         CashSession? destino = null;
         if (detalle.Kind == CashMovementKind.WithdrawalToRegister)
@@ -558,12 +599,24 @@ public static class VistaDeMovimientosDeCaja
         var sesiones = await db.CashSessions.AsNoTracking().Where(s => sesionIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, s => s.PublicId, ct);
         var cajaIds = filas.Select(f => f.Detalle.DestinationCashRegisterId).OfType<int>().Distinct().ToList();
         var cajas = await db.CashRegisters.AsNoTracking().IgnoreQueryFilters().Where(c => cajaIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.Code, ct);
+        // 2026-12-07 (pedido del dueño): lo que la caja principal de Recaudo recibió de cada retiro a la caja fuerte, para que el punto de venta lo vea.
+        var retiros = filas.Where(f => f.Detalle.Kind == CashMovementKind.WithdrawalToSafe).Select(f => (Guid?)f.Documento.PublicId).ToList();
+        var recibidos = new Dictionary<Guid, CashDeliveryReceiptDto>();
+        if (retiros.Count > 0)
+        {
+            var recepciones = await db.CashMovements.AsNoTracking()
+                .Where(m => retiros.Contains(m.PosMovementDocumentPublicId) && m.Kind == IngenIA365ERP.Domain.Enums.Receipts.CashMovementKindR.FromPointOfSaleDelivery)
+                .Select(m => new { m.PosMovementDocumentPublicId, m.Amount, m.RegisteredByUserId, m.MovedAt }).ToListAsync(ct);
+            foreach (var r in recepciones)
+                recibidos[r.PosMovementDocumentPublicId!.Value] = new CashDeliveryReceiptDto(r.Amount,
+                    await IngenIA365ERP.Application.Receipts.Sessions.SesionesDeCaja.NombreAsync(db, r.RegisteredByUserId, ct), r.MovedAt);
+        }
         return filas.Select(f => new CashMovementDto(
             f.Documento.PublicId, VistaDeDocumentos.NumeroVisible(f.Documento.Prefix, f.Documento.Number), f.Documento.Status,
             sesiones.GetValueOrDefault(f.Detalle.CashSessionId), f.Detalle.Kind, medios.GetValueOrDefault(f.Detalle.SourcePaymentMeansId) ?? string.Empty,
             f.Detalle.TargetPaymentMeansId is int t ? medios.GetValueOrDefault(t) : null, f.Detalle.Destination,
             f.Detalle.DestinationCashRegisterId is int c ? cajas.GetValueOrDefault(c) : null, f.Detalle.Amount, f.Documento.Reason ?? string.Empty,
             f.Documento.CreatedBy, null, nombres.GetValueOrDefault(f.Detalle.SourcePaymentMeansId),
-            f.Detalle.TargetPaymentMeansId is int tn ? nombres.GetValueOrDefault(tn) : null)).ToList();
+            f.Detalle.TargetPaymentMeansId is int tn ? nombres.GetValueOrDefault(tn) : null, recibidos.GetValueOrDefault(f.Documento.PublicId))).ToList();
     }
 }
