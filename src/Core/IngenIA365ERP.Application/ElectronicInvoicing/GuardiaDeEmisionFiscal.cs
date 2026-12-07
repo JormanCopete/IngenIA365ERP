@@ -69,7 +69,8 @@ public sealed record FotoDeEmision(
     bool CajaConsultada,
     string? PrefijoDeContingenciaDeLaCaja,
     IDeclaraParametrosDelCanal? Parametros = null,
-    bool ProcesoDePruebas = true);
+    bool ProcesoDePruebas = true,
+    IReadOnlyList<DianNumberingResolution>? ResolucionesDeOtroAmbiente = null);
 
 /// <summary>
 /// La decisión única de emitir (feature 012; I3, T609; I4, T706; contracts/dian.md §10.4; patrón de <c>GuardiaDeMetodos.Evaluar</c>): la
@@ -195,9 +196,12 @@ public sealed class GuardiaDeEmisionFiscal(
         var registrado = canales is not null && canales.Codigos.Contains(codigo, StringComparer.OrdinalIgnoreCase);
         var adaptador = registrado ? canales!.Resolver(codigo) : null;
         var capacidades = adaptador?.Capacidades;
-        var resoluciones = await db.DianNumberingResolutions.AsNoTracking().Include(r => r.Channels)
-            .Where(r => r.IsActive && r.Environment == configuracion.Environment)
+        // 2026-12-07: también las del otro ambiente, sólo para decir en el mensaje que la resolución existe pero en otro ambiente; no se emite con ellas.
+        var activas = await db.DianNumberingResolutions.AsNoTracking().Include(r => r.Channels)
+            .Where(r => r.IsActive)
             .ToListAsync(ct);
+        var resoluciones = activas.Where(r => r.Environment == configuracion.Environment).ToList();
+        var deOtroAmbiente = activas.Where(r => r.Environment != configuracion.Environment).ToList();
         var contingencia = await db.DianContingencyEvents.AsNoTracking()
             .Where(e => e.Type == ContingencyType.Issuer03 && e.Status == ContingencyEventStatus.Open && e.ChannelCode == codigo)
             .FirstOrDefaultAsync(ct);
@@ -225,7 +229,7 @@ public sealed class GuardiaDeEmisionFiscal(
         return new FotoDeEmision(fecha, tipo, electronico, configuracion, registrado, capacidades, resoluciones, contingencia,
             cajaConsultada, prefijoDeContingencia, adaptador as IDeclaraParametrosDelCanal,
             // Sin la opción del proceso se asume pruebas: el defecto seguro es no dar validez legal.
-            proceso?.Value.AmbienteDePruebas ?? true);
+            proceso?.Value.AmbienteDePruebas ?? true, deOtroAmbiente);
     }
 
     /// <summary>
@@ -390,9 +394,21 @@ public sealed class GuardiaDeEmisionFiscal(
         var vigentes = delTipo.Where(r => r.VigenteEn(foto.Fecha)).ToList();
         if (vigentes.Count == 0)
         {
+            // 2026-12-07 (pruebas de cajas): la resolución vigente existía, pero registrada en el otro ambiente (producción frente a pruebas); el mensaje
+            // decía «no hay» y no se entendía. Ahora dice los dos ambientes.
+            var enOtroAmbiente = foto.Configuracion is not null
+                ? (foto.ResolucionesDeOtroAmbiente ?? [])
+                    .FirstOrDefault(r => r.Kind == kind && r.Prefix == prefijo && (kind != ResolutionKind.Contingency || r.BacksUpKind == tipoBase)
+                        && r.VigenteEn(foto.Fecha))
+                : null;
             var mensaje = delTipo.Any(r => r.ValidTo < foto.Fecha)
                 ? $"La resolución de {nombre} con prefijo «{prefijo}» está vencida."
-                : $"No hay resolución de {nombre} con prefijo «{prefijo}» vigente el {foto.Fecha:dd/MM/yyyy}.";
+                : enOtroAmbiente is not null
+                    ? $"No hay resolución de {nombre} con prefijo «{prefijo}» vigente el {foto.Fecha:dd/MM/yyyy} en el ambiente " +
+                      $"{NombreDelAmbiente(foto.Configuracion!.Environment)}, que es el de la configuración de emisión de la cooperativa. La resolución " +
+                      $"{enOtroAmbiente.ResolutionNumber} sí está vigente, pero está registrada en el ambiente {NombreDelAmbiente(enOtroAmbiente.Environment)}: " +
+                      "regístrela en el ambiente de la cooperativa o cambie el ambiente de la configuración de emisión."
+                    : $"No hay resolución de {nombre} con prefijo «{prefijo}» vigente el {foto.Fecha:dd/MM/yyyy}.";
             return (Motivo(NoResolutionCode, mensaje, "Maestros › Resoluciones DIAN", PermisoDeResoluciones, PaginaDeResoluciones), null);
         }
 
@@ -407,6 +423,9 @@ public sealed class GuardiaDeEmisionFiscal(
                 "Maestros › Resoluciones DIAN", PermisoDeResoluciones, PaginaDeResoluciones), null);
         return (null, disponible);
     }
+
+    /// <summary>El ambiente de la DIAN como se dice en los mensajes. (nuevo, 2026-12-07)</summary>
+    public static string NombreDelAmbiente(DianEnvironment ambiente) => ambiente == DianEnvironment.Production ? "de producción" : "de pruebas";
 
     private static IEnumerable<MotivoDeBloqueoFiscal> ContingenciaDelTipo(FotoDeEmision foto, ResolutionKind tipoBase, string canal, string? softwareId)
     {

@@ -236,6 +236,32 @@ public class GuardiaDeEmisionFiscalTests
     }
 
     [Fact]
+    public async Task Si_la_resolucion_vigente_es_de_otro_ambiente_el_mensaje_dice_los_dos()
+    {
+        // 2026-12-07 (pruebas de cajas): la cooperativa emite en pruebas y la resolución «FFE» está registrada en producción; antes decía «no hay».
+        _e.Obligada(true);
+        _e.Configuracion();
+        _e.Resolucion(ResolutionKind.Invoice, "FFE", ambiente: DianEnvironment.Production);
+
+        var ev = await Evaluar(Tipo(DocumentClass.SalesInvoice, "FFE"));
+
+        Bloqueada(ev, GuardiaDeEmisionFiscal.NoResolutionCode);
+        ev.Motivos.Single().Message.Should().Contain("en el ambiente de pruebas, que es el de la configuración de emisión de la cooperativa")
+            .And.Contain("registrada en el ambiente de producción");
+    }
+
+    [Fact]
+    public async Task Sin_resolucion_en_ningun_ambiente_el_mensaje_no_habla_de_ambientes()
+    {
+        _e.Obligada(true);
+        _e.Configuracion();
+
+        var ev = await Evaluar(Tipo(DocumentClass.SalesInvoice, "FFE"));
+
+        ev.Motivos.Single(m => m.Code == GuardiaDeEmisionFiscal.NoResolutionCode).Message.Should().NotContain("ambiente");
+    }
+
+    [Fact]
     public async Task Resolucion_no_asociada_al_canal_ResolutionNotLinked()
     {
         _e.Obligada(true);

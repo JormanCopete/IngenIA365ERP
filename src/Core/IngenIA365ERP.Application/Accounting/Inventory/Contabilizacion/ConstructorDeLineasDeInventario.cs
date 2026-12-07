@@ -513,7 +513,8 @@ public static class ConstructorDeLineasDeInventario
             case CashMovementKind.WithdrawalToSafe:
             case CashMovementKind.WithdrawalForDeposit:
                 var destino = m.MovementKind == CashMovementKind.WithdrawalToSafe ? nameof(CashMovementDestination.Safe) : nameof(CashMovementDestination.Deposit);
-                d.Agregar(op, R.CajaDestino, true, m.Amount, origen with { PaymentMeansCode = null, ReasonCode = m.Destination?.ToString() ?? destino }, [], dim: destino);
+                var razon = m.Destination?.ToString() ?? destino;
+                d.Agregar(op, R.CajaDestino, true, m.Amount, origen with { PaymentMeansCode = null, ReasonCode = razon }, [], dim: DestinoEnTexto(razon));
                 d.Agregar(op, R.MedioDePago, false, m.Amount, origen, [], dim: m.PaymentMeansCode);
                 break;
             case CashMovementKind.WithdrawalToRegister:
@@ -522,7 +523,8 @@ public static class ConstructorDeLineasDeInventario
                 break;
             case CashMovementKind.BaseIncome:
                 d.Agregar(op, R.MedioDePago, true, m.Amount, origen, [], dim: m.PaymentMeansCode);
-                d.Agregar(op, R.CajaDestino, false, m.Amount, origen with { PaymentMeansCode = null, ReasonCode = nameof(CashMovementDestination.Safe) }, [], dim: nameof(CashMovementDestination.Safe));
+                d.Agregar(op, R.CajaDestino, false, m.Amount, origen with { PaymentMeansCode = null, ReasonCode = nameof(CashMovementDestination.Safe) }, [],
+                    dim: DestinoEnTexto(nameof(CashMovementDestination.Safe)));
                 break;
             case CashMovementKind.ReclassificationBetweenMeans:
                 d.Agregar(op, R.MedioDePago, true, m.Amount, origen with { PaymentMeansCode = m.DestinationPaymentMeansCode }, [], dim: m.DestinationPaymentMeansCode);
@@ -530,6 +532,18 @@ public static class ConstructorDeLineasDeInventario
                 break;
         }
     }
+
+    /// <summary>
+    /// 2026-12-07 (pruebas de cajas): el destino de un movimiento de caja como se lee en el detalle del comprobante. La regla de la matriz se sigue buscando
+    /// por el nombre del destino (<c>ReasonCode</c>); hasta ese día el detalle decía «Safe».
+    /// </summary>
+    public static string DestinoEnTexto(string destino) => destino switch
+    {
+        nameof(CashMovementDestination.Safe) => "Caja fuerte",
+        nameof(CashMovementDestination.Deposit) => "Consignación",
+        nameof(CashMovementDestination.Register) => "Otra caja",
+        _ => destino,
+    };
 
     private static void Invariantes(
         IReadOnlyList<SalesAmountLineV1> lineas, IReadOnlyList<TaxLineV1> impuestos, IReadOnlyList<PaymentLineV1> pagos, SalesTotalsV1 t,
@@ -676,6 +690,10 @@ public static class ConstructorDeLineasDeInventario
             return new ConstruccionDeUnidad(null, tipo, [], fallos, fecha, principal);
 
         var sumadas = SumarIguales(lineas);
+        // 2026-12-07 (pruebas de cajas): un movimiento de caja cuyo débito y crédito caen en la misma cuenta (con la misma sucursal, centro, tercero y cruce)
+        // no mueve nada: se netea y, si no queda nada, la unidad pasa sin comprobante (ValorCero). Pasaba con el retiro del punto de venta a la caja principal
+        // cuando la caja de destino de la matriz es la misma cuenta de la caja (11050501 contra 11050501).
+        if (principal.Contenido is MovimientoDeCajaRegistradoV1) sumadas = NetearMismaCuenta(sumadas);
         var sobre = principal.Sobre;
         var origenDelComprobante = origen ?? OrigenDe(principal);
         var descripcion = $"{NombreDe(sobre.Origin)} {sobre.Origin.Number}".Trim();
@@ -683,6 +701,26 @@ public static class ConstructorDeLineasDeInventario
             sumadas.Select(l => l.Linea).ToList(), Domain.Enums.Accounting.DocumentKind.Regular,
             new UsuarioDeOrigen(sobre.OriginUser.CentralUserId, sobre.OriginUser.Name));
         return new ConstruccionDeUnidad(request, tipo, sumadas.Select(l => l.Mapa).ToList(), [], fecha, principal);
+    }
+
+    /// <summary>
+    /// Netea débitos y créditos de la misma cuenta, sucursal, centro, tercero y cruce: queda una línea por el neto, en su lado, o ninguna si se cancelan.
+    /// Sólo para los movimientos de caja, donde el mismo dinero cambia de sitio. (nuevo, 2026-12-07)
+    /// </summary>
+    public static List<(PostingLine Linea, LineaDeLaUnidad Mapa)> NetearMismaCuenta(List<(PostingLine Linea, LineaDeLaUnidad Mapa)> lineas)
+    {
+        static string Clave(PostingLine l) =>
+            string.Join('|', l.AccountCode, l.BranchId, l.CostCenterId, l.PersonId, l.CrossDocumentType, l.CrossDocumentNumber, l.TaxBase);
+        var resultado = new List<(PostingLine Linea, LineaDeLaUnidad Mapa)>();
+        foreach (var grupo in lineas.GroupBy(l => Clave(l.Linea)))
+        {
+            var neto = grupo.Sum(l => l.Linea.Debit - l.Linea.Credit);
+            if (neto == 0m) continue;
+            var (primera, mapa) = grupo.First(l => neto > 0m ? l.Linea.Debit > 0m : l.Linea.Credit > 0m);
+            resultado.Add((primera with { Debit = neto > 0m ? neto : 0m, Credit = neto < 0m ? -neto : 0m },
+                mapa with { DocumentLines = grupo.SelectMany(l => l.Mapa.DocumentLines).Distinct().Order().ToList() }));
+        }
+        return resultado;
     }
 
     /// <summary>Suma las líneas con la misma cuenta, lado, sucursal, centro, tercero y cruce; las de impuesto (clave nula) no se suman.</summary>

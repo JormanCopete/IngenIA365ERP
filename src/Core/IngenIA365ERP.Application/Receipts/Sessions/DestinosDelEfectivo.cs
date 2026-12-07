@@ -198,7 +198,7 @@ public static class DestinosDelEfectivo
                         $"Diferencia en la entrega del cierre ({Hacia(otra)} contó {m.Amount:N0}): a cargo de quien entregó", 0m,
                         otra is { } o0 ? rotulos.GetValueOrDefault(o0) : null, m.Reason, m.MovedAt);
                 return new MovimientoDeEfectivoDto(m.PublicId, m.Number, m.Kind,
-                    m.Amount == 0m ? $"Entrega devuelta por {Hacia(otra)}" : $"Diferencia en la entrega ({Hacia(otra)} contó {m.Amount:N0})",
+                    m.Amount == 0m ? EntregasEntreCajas.RotuloDeLaDevolucion(m.Reason) : $"Diferencia en la entrega ({Hacia(otra)} contó {m.Amount:N0})",
                     dado - m.Amount, otra is { } o1 ? rotulos.GetValueOrDefault(o1) : null, m.Reason, m.MovedAt);
             }
             var (texto, signo) = m.Kind switch
@@ -207,7 +207,7 @@ public static class DestinosDelEfectivo
                     ($"Entregado al cerrar a {Hacia(otra)}{(recibidas.Contains(m.Id) ? string.Empty : " (por recibir)")}", -1m),
                 CashMovementKindR.DeliveryToBox => ($"Entregado a {Hacia(otra)}{(recibidas.Contains(m.Id) ? string.Empty : " (por recibir)")}", -1m),
                 CashMovementKindR.WithdrawToVault when SesionesDeCaja.EsSalidaDelCierre(m, sesion) => ("Llevado a la caja fuerte al cerrar", -1m),
-                CashMovementKindR.DeliveryReceived when m.Amount == 0m => ($"Entrega de {Hacia(otra)} devuelta", 1m),
+                CashMovementKindR.DeliveryReceived when m.Amount == 0m => ($"Entrega de {Hacia(otra)}: {EntregasEntreCajas.RotuloDeLaDevolucion(m.Reason)}", 1m),
                 CashMovementKindR.DeliveryReceived => ($"Recibido de {Hacia(otra)}", 1m),
                 CashMovementKindR.TransferBetweenBoxes when propio => (EsPrincipal(otra) ? "Entregado a la caja principal" : "Pasado a otra caja", -1m),
                 CashMovementKindR.TransferBetweenBoxes => (EsPrincipal(otra) ? "Recibido de la caja principal" : "Recibido de otra caja", 1m),

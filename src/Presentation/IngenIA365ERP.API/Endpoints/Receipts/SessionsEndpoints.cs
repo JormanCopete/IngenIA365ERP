@@ -48,12 +48,14 @@ public class SessionsEndpoints : ICarterModule
     private static void Sesiones(RouteGroupBuilder g)
     {
         // 2026-11-23, caja única: abierta la sesión, se abre la caja del punto de venta vinculada; si no se puede, la sesión queda abierta y la pantalla
-        // lo dice (GET /{id}/point-of-sale) y deja reintentar (POST /{id}/point-of-sale/open).
+        // lo dice (GET /{id}/point-of-sale) y deja reintentar (POST /{id}/point-of-sale/open). 2026-12-07: el motivo vuelve en la respuesta
+        // (PointOfSaleNotOpened); hasta ese día se descartaba y nadie se enteraba de por qué el punto de venta no abrió.
         g.MapPost("/", async (OpenCashSessionCommand body, HttpContext http, ISender s, CajaUnica cajaUnica, CancellationToken ct) =>
             {
                 var clave = http.ClaveDeOperacion();
                 var abierta = await s.Send(body with { OperationKey = clave }, ct);
-                if (abierta.IsSuccess) await cajaUnica.AbrirAsync(abierta.Value.PublicId, clave, ct);
+                if (abierta.IsSuccess && await cajaUnica.AbrirConLaSesionAsync(abierta.Value.PublicId, clave, ct) is { } motivo)
+                    abierta = Result.Success(abierta.Value with { PointOfSaleNotOpened = motivo });
                 return ReceiptsGroup.Creado(abierta, v => $"/api/receipts/sessions/{v.PublicId}");
             })
             .WithName("Receipts_Sessions_Open").ConClaveDeOperacion().RequirePermission(Abrir);
