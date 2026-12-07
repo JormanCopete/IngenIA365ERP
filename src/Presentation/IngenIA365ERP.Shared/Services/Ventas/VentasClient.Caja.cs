@@ -66,6 +66,18 @@ public sealed partial class VentasClient
             ? Enviar<MovimientoDeCajaDto>(HttpMethod.Put, $"{Rutas.Movimientos}/{existente}", request, clave, ct)
             : Enviar<MovimientoDeCajaDto>(HttpMethod.Post, Rutas.Movimientos, request, clave, ct);
 
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño: «sencillo y seguro como en Recaudo»): guarda y confirma en un paso. Si no se puede confirmar, el servidor descarta el
+    /// borrador y responde el error: no queda nada pendiente que trabe el cierre. Con la política del tipo queda en aprobación.
+    /// </summary>
+    public Task<ResultadoDeInventario<MovimientoDeCajaDto>> RegistrarMovimientoAsync(MovimientoDeCajaRequest request, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<MovimientoDeCajaDto>(HttpMethod.Post, $"{Rutas.Movimientos}/register", request, clave, ct);
+
+    /// <summary>2026-12-07: a dónde puede llevar su efectivo la caja (la caja principal, la caja fuerte u otra caja del punto), como en Recaudo.</summary>
+    public Task<ResultadoDeInventario<DestinosDelEfectivoPosDto>> DestinosDelEfectivoAsync(Guid sesion, CancellationToken ct = default) =>
+        Enviar<DestinosDelEfectivoPosDto>(HttpMethod.Get, $"{Rutas.Sesiones}/{sesion}/cash-destinations", null, null, ct);
+
     /// <summary>Confirmar: con la política del tipo queda en aprobación (sin número) hasta que decida quien la tenga.</summary>
     public Task<ResultadoDeInventario<ResultadoDeConfirmacionDto>> ConfirmarMovimientoAsync(Guid id, byte[]? rowVersion, ClaveDeOperacion clave,
         CancellationToken ct = default) =>

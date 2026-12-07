@@ -171,87 +171,59 @@
     </PermissionGate>
 </div>
 
-<SfDialog @bind-Visible="_movimientoVisible" Header="Movimiento de efectivo" Width="560px" IsModal="true" ShowCloseIcon="true">
-    <DialogTemplates>
-        <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
-                @* 2026-12-01 (pedido del dueño): las opciones salen de la configuración de la oficina (Recaudo → Configuración → Bóvedas): con «caja
-                   principal» se le entrega el efectivo a la caja principal; la caja fuerte o bóveda guarda el efectivo y su saldo se ve como referencia. *@
-                @if (_destinos?.Message is { } aviso)
-                {
-                    <p class="aviso aviso-alerta">@aviso</p>
-                }
-                @if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: null } sinAbrir)
-                {
-                    <p class="aviso aviso-info">La caja principal @sinAbrir.CashBoxCode no está abierta hoy: cuando abra, aquí podrá entregarle el efectivo.</p>
-                }
-                @if (_destinos?.Vault is { } fuerte)
-                {
-                    <p class="texto-apoyo">Saldo de la @NombreDeLaBoveda: <strong>@LecturaDeValor.MostrarMonto(fuerte.Balance)</strong>@(fuerte.Usable ? "" : $" · {fuerte.NotUsableReason}")</p>
-                }
-                <div class="form-grid">
-                    <label class="campo">Movimiento
-                        <select class="e-input" @bind="_opcion">
-                            @foreach (var (valor, texto) in OpcionesDeMovimiento())
-                            {
-                                <option value="@valor">@texto</option>
-                            }
-                        </select>
-                    </label>
-                    @if (_opcion == OpcionOtraCaja)
-                    {
-                        <label class="campo">Caja que recibe
-                            <select class="e-input" @bind="_contraparte">
-                                <option value="">Elija la caja…</option>
-                                @foreach (var o in _otrasAbiertas) { <option value="@o.PublicId">@o.CashBoxCode · @o.CashierName</option> }
-                            </select>
-                        </label>
-                    }
-                    else if (_opcion is OpcionLlevar or OpcionSacar && _politica.Estricto)
-                    {
-                        <label class="campo">Segundo custodio
-                            <select class="e-input" @bind="_segundoCustodio">
-                                <option value="">Elija el custodio…</option>
-                                @foreach (var u in _usuarios) { <option value="@u.PublicId">@u.Username</option> }
-                            </select>
-                        </label>
-                        <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
-                    }
-                    else if (_opcion is OpcionLlevar or OpcionSacar && _destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } conCustodio)
-                    {
-                        <label class="campo">Custodio que @(_opcion == OpcionLlevar ? "recibe" : "entrega") *
-                            <select class="e-input" @bind="_segundoCustodio">
-                                <option value="">Elija el custodio…</option>
-                                @foreach (var u in conCustodio.Custodians) { <option value="@u.UserPublicId">@u.UserName</option> }
-                            </select>
-                        </label>
-                    }
-                    <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
-                </div>
-                @* 2026-12-03 (pedido del dueño): la entrega a otra caja se cuenta como diga Caja.FormaDeConteoDelEfectivo (un solo valor o billete por
-                   billete); lo que toca la caja fuerte, por billetes, porque la caja fuerte lleva su saldo por denominación. *@
-                @if (EsEntregaACaja)
-                {
-                    <ConteoDelEfectivo Forma="@_politica.FormaDelEfectivo" @bind-PorBilletes="_movimientoPorBilletes" @bind-ValorGlobal="_movimientoValor"
-                                       Etiqueta="Valor que entrega">
-                        <Billetes>
-                            <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_movimiento" />
-                        </Billetes>
-                    </ConteoDelEfectivo>
-                }
-                else
-                {
-                    <p class="hint">Cuente los billetes y monedas que se mueven: la caja fuerte lleva su saldo por billete.</p>
-                    <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_movimiento" />
-                }
-            </IndicadorDeCarga>
-        </Content>
-    </DialogTemplates>
-    <DialogButtons>
-        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _movimientoVisible = false)" />
-        <DialogButton Content="Registrar" IsPrimary="true" OnClick="@MoverAsync" Disabled="@_guardado.Activa" />
-    </DialogButtons>
-</SfDialog>
+@* 2026-12-07 (pedido del dueño): la ventana es la común (VentanaDeMovimientoDeEfectivo), la misma del punto de venta. 2026-12-01: las opciones salen de
+   la configuración de la oficina (Recaudo → Configuración → Bóvedas): con «caja principal» se le entrega el efectivo a la caja principal; la caja fuerte o
+   bóveda guarda el efectivo y su saldo se ve como referencia. 2026-12-03: la entrega a otra caja se cuenta como diga Caja.FormaDeConteoDelEfectivo; lo que
+   toca la caja fuerte, por billetes. *@
+<VentanaDeMovimientoDeEfectivo @bind-Visible="_movimientoVisible" Ocupado="@_guardado.Activa" Opciones="@OpcionesDeMovimiento().ToList()"
+                               @bind-Opcion="_opcion" @bind-Motivo="_motivo" MotivoMaximo="500" FormaDelEfectivo="@_politica.FormaDelEfectivo"
+                               SoloBilletes="@(!EsEntregaACaja)" Denominaciones="@_denominaciones" Billetes="@_movimiento"
+                               @bind-PorBilletes="_movimientoPorBilletes" @bind-Valor="_movimientoValor" Registrar="@MoverAsync">
+    <Avisos>
+        @if (_destinos?.Message is { } aviso)
+        {
+            <p class="aviso aviso-alerta">@aviso</p>
+        }
+        @if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: null } sinAbrir)
+        {
+            <p class="aviso aviso-info">La caja principal @sinAbrir.CashBoxCode no está abierta hoy: cuando abra, aquí podrá entregarle el efectivo.</p>
+        }
+        @if (_destinos?.Vault is { } fuerte)
+        {
+            <p class="texto-apoyo">Saldo de la @NombreDeLaBoveda: <strong>@LecturaDeValor.MostrarMonto(fuerte.Balance)</strong>@(fuerte.Usable ? "" : $" · {fuerte.NotUsableReason}")</p>
+        }
+    </Avisos>
+    <Campos>
+        @if (_opcion == OpcionOtraCaja)
+        {
+            <label class="campo">Caja que recibe
+                <select class="e-input" @bind="_contraparte">
+                    <option value="">Elija la caja…</option>
+                    @foreach (var o in _otrasAbiertas) { <option value="@o.PublicId">@o.CashBoxCode · @o.CashierName</option> }
+                </select>
+            </label>
+        }
+        else if (_opcion is OpcionLlevar or OpcionSacar && _politica.Estricto)
+        {
+            <label class="campo">Segundo custodio
+                <select class="e-input" @bind="_segundoCustodio">
+                    <option value="">Elija el custodio…</option>
+                    @foreach (var u in _usuarios) { <option value="@u.PublicId">@u.Username</option> }
+                </select>
+            </label>
+            <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
+        }
+        else if (_opcion is OpcionLlevar or OpcionSacar && _destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } conCustodio)
+        {
+            <label class="campo">Custodio que @(_opcion == OpcionLlevar ? "recibe" : "entrega") *
+                <select class="e-input" @bind="_segundoCustodio">
+                    <option value="">Elija el custodio…</option>
+                    @foreach (var u in conCustodio.Custodians) { <option value="@u.UserPublicId">@u.UserName</option> }
+                </select>
+            </label>
+        }
+    </Campos>
+</VentanaDeMovimientoDeEfectivo>
 
 <SfDialog @bind-Visible="_recepcionVisible" Header="@(_devolver ? "Devolver la entrega" : "Recibir la entrega")" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>

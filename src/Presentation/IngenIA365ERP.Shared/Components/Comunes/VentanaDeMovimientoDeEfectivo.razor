@@ -1,0 +1,117 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* 2026-12-07 (pedido del dueño: «que sea sencillo y seguro como se hace en Recaudo»): la ventana «Movimiento de efectivo» de Recaudo → Mi caja y del
+   punto de venta → Mi caja es la misma. Las opciones las arma cada módulo con lo que la oficina tiene (la caja principal, la caja fuerte, otra caja);
+   aquí van el movimiento, lo que la opción pide (Campos), el motivo y el conteo como diga Caja.FormaDeConteoDelEfectivo. Lo que va para la caja fuerte se
+   cuenta siempre billete por billete (SoloBilletes), porque la caja fuerte lleva su saldo por denominación. Sólo se mueve efectivo. (nuevo) *@
+<SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="Movimiento de efectivo" Width="560px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@Ocupado" Texto="@TextoDeCarga">
+                @Avisos
+                @if (Opciones.Count == 0)
+                {
+                    <p class="aviso aviso-alerta">@(SinOpciones ?? "Esta caja no tiene a dónde mover efectivo.")</p>
+                }
+                else
+                {
+                    <div class="form-grid">
+                        <label class="campo">Movimiento
+                            <select class="e-input" value="@Opcion" @onchange="@(e => OpcionChanged.InvokeAsync(e.Value?.ToString() ?? string.Empty))">
+                                @foreach (var (valor, texto) in Opciones)
+                                {
+                                    <option value="@valor">@texto</option>
+                                }
+                            </select>
+                        </label>
+                        @Campos
+                        <label class="campo campo-ancho">Motivo * <input class="e-input" value="@Motivo" maxlength="@MotivoMaximo"
+                                                                       @onchange="@(e => MotivoChanged.InvokeAsync(e.Value?.ToString()))" /></label>
+                    </div>
+                    @if (SoloBilletes)
+                    {
+                        <p class="hint">Cuente los billetes y monedas que se mueven: la caja fuerte lleva su saldo por billete.</p>
+                        <BilletesYMonedas Denominaciones="@Denominaciones" Cantidades="@Billetes" />
+                    }
+                    else
+                    {
+                        <ConteoDelEfectivo Forma="@FormaDelEfectivo" PorBilletes="@PorBilletes" PorBilletesChanged="@PorBilletesChanged" ValorGlobal="@Valor"
+                                           ValorGlobalChanged="@ValorChanged" Etiqueta="@EtiquetaDelValor">
+                            <Billetes>
+                                <BilletesYMonedas Denominaciones="@Denominaciones" Cantidades="@Billetes" />
+                            </Billetes>
+                        </ConteoDelEfectivo>
+                    }
+                    @Pie
+                }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+    <DialogButtons>
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => VisibleChanged.InvokeAsync(false))" />
+        <DialogButton Content="Registrar" IsPrimary="true" OnClick="@Registrar" Disabled="@(Ocupado || Opciones.Count == 0)" />
+    </DialogButtons>
+</SfDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>Mientras carga los destinos o guarda.</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    [Parameter] public string TextoDeCarga { get; set; } = "Guardando…";
+
+    /// <summary>Los avisos de la oficina (la caja principal no ha abierto, el saldo de la caja fuerte…).</summary>
+    [Parameter] public RenderFragment? Avisos { get; set; }
+
+    /// <summary>Las opciones, en el orden en que se usan: (valor, texto).</summary>
+    [Parameter] public IReadOnlyList<(string Valor, string Texto)> Opciones { get; set; } = [];
+
+    /// <summary>Lo que se dice si no hay ninguna opción.</summary>
+    [Parameter] public string? SinOpciones { get; set; }
+
+    [Parameter] public string Opcion { get; set; } = string.Empty;
+
+    [Parameter] public EventCallback<string> OpcionChanged { get; set; }
+
+    /// <summary>Lo que pide la opción elegida: la caja que recibe, el custodio, el sello…</summary>
+    [Parameter] public RenderFragment? Campos { get; set; }
+
+    [Parameter] public string? Motivo { get; set; }
+
+    [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
+
+    [Parameter] public int MotivoMaximo { get; set; } = 300;
+
+    /// <summary><see cref="FormasDeConteo"/> (Caja.FormaDeConteoDelEfectivo).</summary>
+    [Parameter] public string FormaDelEfectivo { get; set; } = FormasDeConteo.AElegir;
+
+    /// <summary>Lo que va para la caja fuerte: siempre billete por billete.</summary>
+    [Parameter] public bool SoloBilletes { get; set; }
+
+    [Parameter] public IReadOnlyList<DenominacionDeConteo> Denominaciones { get; set; } = [];
+
+    /// <summary>Las cantidades por denominación (las llena <see cref="BilletesYMonedas"/>).</summary>
+    [Parameter] public Dictionary<Guid, int> Billetes { get; set; } = [];
+
+    [Parameter] public bool PorBilletes { get; set; }
+
+    [Parameter] public EventCallback<bool> PorBilletesChanged { get; set; }
+
+    [Parameter] public decimal? Valor { get; set; }
+
+    [Parameter] public EventCallback<decimal?> ValorChanged { get; set; }
+
+    [Parameter] public string EtiquetaDelValor { get; set; } = "Valor que entrega";
+
+    /// <summary>Lo que va debajo del conteo (la aprobación presente, por ejemplo).</summary>
+    [Parameter] public RenderFragment? Pie { get; set; }
+
+    [Parameter] public EventCallback Registrar { get; set; }
+
+    /// <summary>Si en definitiva se cuenta billete por billete: con <paramref name="soloBilletes"/> siempre; si no, según la forma y la elección.</summary>
+    public static bool CuentaPorBilletes(bool soloBilletes, string forma, bool porBilletes) =>
+        soloBilletes || FormasDeConteo.PorBilletes(forma, porBilletes);
+}

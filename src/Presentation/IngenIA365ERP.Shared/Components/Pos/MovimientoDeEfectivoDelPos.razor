@@ -1,0 +1,208 @@
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Ventas
+@inject VentasClient Ventas
+@inject MediosDePagoClient Medios
+@inject IngenIA365ERP.Shared.Services.Recaudo.SesionesClient SesionesDeRecaudo
+@inject HttpClient Http
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@inject IJSRuntime JS
+
+@* 2026-12-07 (pedido del dueño: «que sea sencillo y seguro como se hace en Recaudo»): el «Movimiento de efectivo» de la caja del punto de venta, con la
+   ventana común de Recaudo (VentanaDeMovimientoDeEfectivo). Las opciones salen de la oficina (GET /cash-sessions/{id}/cash-destinations):
+   - si el punto de venta le entrega el efectivo a la caja principal, sólo «Entregar a la caja principal» y «Llevar a la caja fuerte» (que la caja principal
+     recibe contando y pasa a la caja fuerte con los mismos billetes);
+   - si no, «Llevar a la caja fuerte», «Sacar de la caja fuerte (base)», «Pasar a otra caja» (sólo las abiertas del mismo punto) y «Retiro para consignar».
+   Sólo se mueve el efectivo, sin elegir medio ni destino. Se registra en un paso (POST /cash-movements/register): si no se puede, no queda borrador que
+   trabe el cierre. El comprobante se imprime en el acto. Hasta ese día la ventana mostraba cinco clases fijas, el medio y el destino, y guardaba borradores:
+   un cajero eligió «Traslado a otra caja» y el efectivo pasó a otra caja del punto de venta sin que nadie lo contara. *@
+<VentanaDeMovimientoDeEfectivo @bind-Visible="_visible" Ocupado="@_ocupado.Activa" TextoDeCarga="@(_cargando ? "Cargando…" : "Guardando…")"
+                               Opciones="@Opciones()" SinOpciones="@(_destinos?.Message ?? "Esta caja no tiene a dónde mover efectivo.")"
+                               @bind-Opcion="_opcion" @bind-Motivo="_motivo" FormaDelEfectivo="@_politica.FormaDelEfectivo" SoloBilletes="@(_opcion == OpcionCajaFuerteDeLaPrincipal)"
+                               Denominaciones="@_denominaciones" Billetes="@_billetes" @bind-PorBilletes="_porBilletes" @bind-Valor="_valor" Registrar="@RegistrarAsync">
+    <Avisos>
+        @if (_destinos is { ToMainCashBox: true, MainCashBox: { } principal })
+        {
+            <p class="texto-apoyo">La caja principal @principal.CashBoxCode@(principal.CashierName is { } c ? $" ({c})" : "") recibe el efectivo contándolo. Si cuenta
+                distinto, la diferencia queda a cargo de esta caja.</p>
+        }
+        @if (_destinos?.Message is { } aviso && Opciones().Count > 0)
+        {
+            <p class="aviso aviso-info">@aviso</p>
+        }
+    </Avisos>
+    <Campos>
+        @if (_opcion == OpcionOtraCaja)
+        {
+            <label class="campo">Caja que recibe *
+                <select class="e-input" @bind="_otraCaja">
+                    <option value="">Elija la caja…</option>
+                    @foreach (var o in _destinos?.OtherOpenRegisters ?? []) { <option value="@o.CashRegisterPublicId">@o.Code · @o.CashierName</option> }
+                </select>
+            </label>
+        }
+        else if (_opcion == OpcionConsignar)
+        {
+            <label class="campo">Banco de la consignación
+                <select class="e-input" @bind="_banco">
+                    <option value="">—</option>
+                    @foreach (var b in _bancos) { <option value="@b.PublicId">@b.Name</option> }
+                </select>
+            </label>
+        }
+    </Campos>
+</VentanaDeMovimientoDeEfectivo>
+
+@code {
+    private sealed class BancoItem
+    {
+        public Guid PublicId { get; set; }
+        public string Name { get; set; } = "";
+    }
+
+    private const string OpcionPrincipal = "principal", OpcionCajaFuerteDeLaPrincipal = "caja-fuerte-principal", OpcionCajaFuerte = "caja-fuerte",
+        OpcionBase = "base", OpcionOtraCaja = "otra", OpcionConsignar = "consignar";
+
+    /// <summary>La sesión de caja del punto de venta (abierta).</summary>
+    [Parameter, EditorRequired] public Guid Sesion { get; set; }
+
+    /// <summary>Después de registrar (para recargar la lista o la caja).</summary>
+    [Parameter] public EventCallback Registrado { get; set; }
+
+    private readonly EstadoDeCarga _ocupado = new();
+    private ClaveDeOperacion _clave = new();
+    private bool _visible, _cargando, _porBilletes;
+    private DestinosDelEfectivoPosDto? _destinos;
+    private PoliticaDeCaja _politica = PoliticaDeCaja.PorDefecto;
+    private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
+    private List<BancoItem> _bancos = [];
+    private readonly Dictionary<Guid, int> _billetes = [];
+    private string _opcion = string.Empty, _otraCaja = string.Empty, _banco = string.Empty;
+    private string? _motivo;
+    private decimal? _valor;
+
+    /// <summary>Sólo lo que la oficina tiene, en el orden en que se usa.</summary>
+    private IReadOnlyList<(string Valor, string Texto)> Opciones()
+    {
+        if (_destinos is null || _destinos.MovesFromReceipts) return [];
+        if (_destinos.ToMainCashBox)
+        {
+            var principal = _destinos.MainCashBox is { } p ? $" ({p.CashBoxCode}{(p.CashierName is { } c ? $" · {c}" : "")})" : "";
+            return [(OpcionPrincipal, $"Entregar a la caja principal{principal}"), (OpcionCajaFuerteDeLaPrincipal, "Llevar a la caja fuerte")];
+        }
+        var opciones = new List<(string, string)> { (OpcionCajaFuerte, "Llevar a la caja fuerte"), (OpcionBase, "Sacar de la caja fuerte (base)") };
+        if (_destinos.OtherOpenRegisters.Count > 0) opciones.Add((OpcionOtraCaja, "Pasar a otra caja"));
+        opciones.Add((OpcionConsignar, "Retiro para consignar"));
+        return opciones;
+    }
+
+    /// <summary>Abre la ventana con lo que la oficina tiene hoy.</summary>
+    public async Task AbrirAsync()
+    {
+        _billetes.Clear();
+        _valor = null;
+        _motivo = null;
+        _otraCaja = string.Empty;
+        _banco = string.Empty;
+        _destinos = null;
+        _clave = new ClaveDeOperacion();
+        _visible = true;
+        _cargando = true;
+        using (_ocupado.Iniciar())
+        {
+            _politica = await SesionesDeRecaudo.PoliticaAsync();
+            var destinos = await Ventas.DestinosDelEfectivoAsync(Sesion);
+            if (!destinos.IsSuccess) await Notification.ErrorAsync(destinos.ErrorMessage ?? "No se pudo consultar a dónde va el efectivo.");
+            _destinos = destinos.IsSuccess ? destinos.Value : null;
+            if (_denominaciones.Count == 0)
+            {
+                var d = await Medios.DenominacionesAsync(DiaDeCaja.Hoy());
+                _denominaciones = d.IsSuccess
+                    ? (d.Value ?? []).Where(x => x.IsActive).Select(x => new DenominacionDeConteo(x.CashDenominationPublicId, x.Value, x.Kind != 1)).ToList()
+                    : [];
+            }
+            if (_destinos is { ToMainCashBox: false } && _bancos.Count == 0)
+            {
+                try { _bancos = await Http.GetListAsync<BancoItem>("/api/core/banks?pageSize=500") ?? []; }
+                catch (HttpRequestException) { _bancos = []; }
+            }
+        }
+        _cargando = false;
+        _opcion = Opciones().FirstOrDefault().Valor ?? string.Empty;
+    }
+
+    private async Task RegistrarAsync()
+    {
+        if (_destinos?.CashMeansPublicId is not { } efectivo) { await Notification.WarningAsync("No hay un medio de pago de clase efectivo activo."); return; }
+        if (string.IsNullOrWhiteSpace(_motivo)) { await Notification.WarningAsync("Escriba el motivo."); return; }
+        var porBilletes = VentanaDeMovimientoDeEfectivo.CuentaPorBilletes(_opcion == OpcionCajaFuerteDeLaPrincipal, _politica.FormaDelEfectivo, _porBilletes);
+        var billetes = _billetes.Where(b => b.Value > 0).Select(b => new ConteoDeDenominacionRequest(b.Key, b.Value)).ToList();
+        var valor = porBilletes ? _denominaciones.Sum(d => _billetes.GetValueOrDefault(d.Id) * d.Valor) : _valor ?? 0m;
+        if (valor <= 0m) { await Notification.WarningAsync(porBilletes ? "Cuente los billetes y monedas que mueve." : "Escriba el valor que mueve."); return; }
+        Guid? otraCaja = Guid.TryParse(_otraCaja, out var oc) ? oc : null;
+        if (_opcion == OpcionOtraCaja && otraCaja is null) { await Notification.WarningAsync("Elija la caja que recibe."); return; }
+
+        var (clase, destino) = _opcion switch
+        {
+            OpcionPrincipal or OpcionCajaFuerteDeLaPrincipal or OpcionCajaFuerte => (1, "Safe"),
+            OpcionBase => (4, "Safe"),
+            OpcionOtraCaja => (2, "Register"),
+            _ => (3, "Deposit"),
+        };
+        var request = new MovimientoDeCajaRequest(Sesion, TextosDeVentas.NombreDeClaseDeMovimiento(clase), efectivo, valor, _motivo.Trim(),
+            Destination: destino,
+            DestinationCashRegisterPublicId: clase == 2 ? otraCaja : null,
+            Denominations: porBilletes && billetes.Count > 0 ? billetes : null,
+            DepositBankPublicId: clase == 3 && Guid.TryParse(_banco, out var b) ? b : null,
+            ToVault: _opcion == OpcionCajaFuerteDeLaPrincipal);
+
+        MovimientoDeCajaDto? hecho;
+        using (_ocupado.Iniciar())
+        {
+            var r = await Ventas.RegistrarMovimientoAsync(request, _clave);
+            if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el movimiento."); return; }
+            hecho = r.Value;
+        }
+        _clave = new ClaveDeOperacion();
+        _visible = false;
+        if (hecho.Status == 1)
+            await Notification.InfoAsync("Quedó en aprobación: lo confirma quien tenga el permiso de su política. Después se imprime desde Movimientos de caja.");
+        else
+        {
+            await Notification.SuccessAsync(_opcion switch
+            {
+                OpcionPrincipal => $"Entrega {hecho.Number} registrada: queda por recibir hasta que la caja principal la cuente y la confirme.",
+                OpcionCajaFuerteDeLaPrincipal => $"Entrega {hecho.Number} registrada: la caja principal la recibe contándola y la pasa a la caja fuerte.",
+                _ => $"Movimiento {hecho.Number} registrado.",
+            });
+            await ImprimirAsync(hecho);
+        }
+        await Registrado.InvokeAsync();
+    }
+
+    /// <summary>
+    /// El comprobante con las firmas, en el acto (descargas.imprimirPdf); si el navegador no deja, como archivo. Un fallo al imprimir no deshace el
+    /// movimiento: se reimprime desde Movimientos de caja.
+    /// </summary>
+    private async Task ImprimirAsync(MovimientoDeCajaDto movimiento)
+    {
+        var r = await Ventas.DescargarComprobanteDeMovimientoAsync(movimiento.DocumentPublicId);
+        if (!r.IsSuccess || r.Value is null)
+        {
+            await Notification.WarningAsync(r.ErrorMessage ?? $"El movimiento {movimiento.Number} quedó registrado, pero no se pudo traer su comprobante. Reimprímalo desde Movimientos de caja.");
+            return;
+        }
+        try
+        {
+            using var flujo = new MemoryStream(r.Value.Contenido);
+            using var referencia = new DotNetStreamReference(flujo);
+            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
+        }
+        catch (JSException)
+        {
+            await Descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+        }
+    }
+}
