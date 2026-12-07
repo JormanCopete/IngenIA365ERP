@@ -358,6 +358,11 @@ try
     IngenIA365ERP.API.Integration.ConsumidoresDeRecaudoYTesoreria.Registrar(builder.Services);
     if (integracion.Dispatcher.Enabled)
         builder.Services.AddHostedService(sp => sp.GetRequiredService<IngenIA365ERP.API.Integration.DespachadorDeMensajes>());
+    // Feature 033 (I2): el barrido de las transacciones entrantes. Integraciones:Procesador:Habilitado = false lo deja registrado sin
+    // arrancar (las e2e conducen las pasadas a mano).
+    builder.Services.AddSingleton<IngenIA365ERP.API.Integration.BarridoDeEntradas>();
+    if (builder.Configuration.GetValue($"{IngenIA365ERP.API.Integration.BarridoDeEntradas.Seccion}:Habilitado", true))
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<IngenIA365ERP.API.Integration.BarridoDeEntradas>());
 
     builder.Services.AddSingleton(sp => new IngenIA365ERP.Storage.Services.NotificationEmailDispatcher(
         sp.GetRequiredService<IServiceScopeFactory>(),
@@ -384,6 +389,8 @@ try
     builder.Services.AddIdentityServices(builder.Configuration);
     // Feature 021: el token de servicio del canal digital (ES256), sólo para /api/canal/v1.
     IngenIA365ERP.API.Security.CanalServicio.CanalServicioAuthentication.AddCanalServicio(builder.Services, builder.Configuration);
+    // Feature 033: el token de las integraciones de entrada (esquema propio; lo elige el selector por ruta del canal).
+    IngenIA365ERP.API.Security.Integraciones.IntegracionesAuthentication.AddIntegraciones(builder.Services, builder.Configuration);
     // Feature 005: los handlers preguntan por permisos por el mismo camino que la puerta del
     // endpoint (identidad central → SEC_Users → cooperativa). Va después de Identity para que
     // esta registración sea la que resuelva IPermissionChecker.

@@ -93,13 +93,35 @@ func (s *Servicio) crear(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Lo que se cobra lo deciden los valores del ERP a este momento, no los que trae el navegador.
-	conceptos, err := s.o.ERP.Conceptos(ctx, coop.PublicID, persona)
-	if err != nil {
-		s.fallaDelERP(w, r, "el ERP no dio los conceptos para el pago", err)
+	// Lo que se cobra lo deciden los valores del ERP a este momento, no los que trae el navegador. Los servicios del
+	// vehículo (feature 033) se validan contra su catálogo y van en un pago aparte.
+	servicios, e := sonServicios(p.Items)
+	if e != nil {
+		sobre.Escribir(w, e)
 		return
 	}
-	items, destino, e := armarItems(p.Items, conceptos)
+	var items []Item
+	var destino erp.Destino
+	if servicios {
+		lector, ok := s.o.ERP.(LectorDeServicios)
+		if !ok {
+			sobre.Escribir(w, ErrEntidadNoDisp)
+			return
+		}
+		catalogo, err := lector.CatalogoDeServicios(ctx, coop.PublicID, persona)
+		if err != nil {
+			s.fallaDelERP(w, r, "el ERP no dio el catálogo de servicios para el pago", err)
+			return
+		}
+		items, destino, e = armarItemsDeServicio(p.Items, catalogo)
+	} else {
+		conceptos, err := s.o.ERP.Conceptos(ctx, coop.PublicID, persona)
+		if err != nil {
+			s.fallaDelERP(w, r, "el ERP no dio los conceptos para el pago", err)
+			return
+		}
+		items, destino, e = armarItems(p.Items, conceptos)
+	}
 	if e != nil {
 		sobre.Escribir(w, e)
 		return

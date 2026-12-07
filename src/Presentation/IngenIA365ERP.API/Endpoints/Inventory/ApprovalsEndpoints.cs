@@ -74,17 +74,14 @@ public class ApprovalsEndpoints : ICarterModule
                 IngenIA365ERP.Application.Receipts.Sessions.CajaUnica cajaUnica, CancellationToken ct) =>
             {
                 var clave = http.ClaveDeOperacion();
-                // 2026-12-05: aprobar una nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte (como al confirmarla).
-                if (body.Decision == ApprovalDecisionKind.Approve)
-                {
-                    var cubierta = await cajaUnica.CubrirReintegrosDeLaAprobacionAsync(id, clave, ct);
-                    if (cubierta.IsFailure) return IngenIA365ERP.Application.Common.Models.Result.Failure<DecisionResultDto>(cubierta.Error);
-                }
-                return await sender.Send(new DecideApprovalCommand(id, body.Decision, body.Reason, body.Method ?? ApprovalMethod.OwnSession,
-                    body.Presence, body.ExpectedContentSha256 ?? string.Empty)
-                {
-                    OperationKey = clave,
-                }, ct);
+                // 2026-12-05: aprobar una nota que devuelve efectivo de una caja unida a Recaudo trae antes de Recaudo lo que le falte (como al confirmarla);
+                // si la decisión no pasa, lo traído vuelve a Recaudo.
+                return await cajaUnica.ConReintegrosDeLaAprobacionAsync(id, body.Decision == ApprovalDecisionKind.Approve, clave,
+                    () => sender.Send(new DecideApprovalCommand(id, body.Decision, body.Reason, body.Method ?? ApprovalMethod.OwnSession,
+                        body.Presence, body.ExpectedContentSha256 ?? string.Empty)
+                    {
+                        OperationKey = clave,
+                    }, ct), ct);
             })
             .WithName("Inventory_Approvals_Decide")
             .AddEndpointFilter<ErrorEnvelopeFilter>()

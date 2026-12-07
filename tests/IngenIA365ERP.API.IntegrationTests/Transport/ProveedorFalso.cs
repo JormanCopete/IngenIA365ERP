@@ -26,6 +26,9 @@ public sealed class ProveedorFalso : IEjecutorDeConector
 
     public int IniciosDeSesion;
 
+    /// <summary>Todas las solicitudes, con sus cabeceras (feature 033: la firma del webhook se verifica con ellas).</summary>
+    public ConcurrentQueue<SolicitudHttp> Solicitudes { get; } = new();
+
     /// <summary>Las respuestas de las siguientes operaciones, en orden; agotadas, 200.</summary>
     public void Responder(params int[] codigos)
     {
@@ -35,6 +38,7 @@ public sealed class ProveedorFalso : IEjecutorDeConector
 
     public Task<RespuestaHttp> EjecutarAsync(SolicitudHttp solicitud, CancellationToken ct)
     {
+        Solicitudes.Enqueue(solicitud);
         if (solicitud.Url.AbsolutePath.EndsWith("/login", StringComparison.Ordinal))
         {
             Interlocked.Increment(ref IniciosDeSesion);

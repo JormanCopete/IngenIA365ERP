@@ -1103,6 +1103,34 @@ public class CashCommandsTests
         traspasos.Value.Should().ContainSingle().Which.DocumentPublicId.Should().Be(primero.Value.DocumentPublicId);
     }
 
+    [Fact]
+    public async Task La_cifra_por_traspasar_es_la_que_el_traspaso_se_lleva_y_con_tope_se_lleva_hasta_el_tope()
+    {
+        var t = await CrearAsync();
+        var total = await t.VentaEnEfectivoAsync();
+        t.Concentrar(cierreDelDia: false);
+        var deRecaudo = Guid.NewGuid();
+        t.Db.Entry(t.V.Sesion).Property(s => s.LinkedSessionPublicId).CurrentValue = deRecaudo;
+        await t.Db.SaveChangesAsync();
+        var sesiones = t.SesionesConParametros();
+        var consultar = new GetLinkedCashToSweepQueryHandler(t.Db, sesiones);
+        var traspasar = new SweepLinkedCashSessionCommandHandler(t.Db, t.K.Actor, t.V.Compras.C.Reloj, sesiones, t.V.Confirmacion());
+        var mitad = Math.Round(total / 2m, 2);
+
+        var antes = await consultar.Handle(new GetLinkedCashToSweepQuery(deRecaudo), default);
+        var parcial = await traspasar.Handle(new SweepLinkedCashSessionCommand(deRecaudo) { Amount = mitad, OperationKey = Guid.NewGuid() }, default);
+        var resto = await traspasar.Handle(new SweepLinkedCashSessionCommand(deRecaudo) { OperationKey = Guid.NewGuid() }, default);
+        var despues = await consultar.Handle(new GetLinkedCashToSweepQuery(deRecaudo), default);
+        var sinCaja = await consultar.Handle(new GetLinkedCashToSweepQuery(Guid.NewGuid()), default);
+
+        antes.Value.Should().Be(new EfectivoPorTraspasarDto(t.V.Efectivo.Id, total), "la cifra que se muestra es la que se traspasa");
+        parcial.Value!.Amount.Should().Be(mitad);
+        parcial.Value.PosSessionPublicId.Should().Be(t.V.Sesion.PublicId);
+        resto.Value!.Amount.Should().Be(total - mitad);
+        despues.Value!.Amount.Should().Be(0m);
+        sinCaja.Value.Should().BeNull("sin caja unida no hay nada por traspasar");
+    }
+
     /// <summary>Una sesión de Recaudo abierta con <paramref name="base"/> en efectivo (sólo la base: sin cobros ni movimientos).</summary>
     private static async Task<Guid> RecaudoConAsync(CashCommandsTests t, decimal @base)
     {

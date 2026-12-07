@@ -89,3 +89,44 @@ public class TenantConnectorConfiguration : IEntityTypeConfiguration<TenantConne
         builder.HasQueryFilter(e => !e.IsDeleted);
     }
 }
+
+/// <summary><c>ADM_IntegrationClients</c>: la identidad de un cliente de integración de entrada (feature 033).</summary>
+public class IntegrationClientConfiguration : IEntityTypeConfiguration<IntegrationClient>
+{
+    public void Configure(EntityTypeBuilder<IntegrationClient> builder)
+    {
+        builder.ToTable("ADM_IntegrationClients");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).UseIdentityColumn();
+        builder.HasIndex(e => e.PublicId).IsUnique();
+        builder.Property(e => e.ClientId).HasMaxLength(40).IsRequired();
+        builder.Property(e => e.Name).HasMaxLength(120).IsRequired();
+        builder.Property(e => e.Kind).HasConversion<short>();
+        builder.Property(e => e.Status).HasConversion<short>();
+        builder.Property(e => e.Scopes).HasConversion<int>();
+        builder.Property(e => e.AllowedIps).HasMaxLength(500);
+        builder.HasIndex(e => e.ClientId).IsUnique().HasDatabaseName("UX_ADM_IntegrationClients_ClientId");
+        builder.HasIndex(e => e.TenantId).HasDatabaseName("IX_ADM_IntegrationClients_Tenant");
+        builder.Property(e => e.RowVersion).IsRowVersion();
+        builder.HasQueryFilter(e => !e.IsDeleted);
+    }
+}
+
+/// <summary><c>ADM_IntegrationClientSecrets</c>: la huella de un secreto de un cliente de integración (feature 033).</summary>
+public class IntegrationClientSecretConfiguration : IEntityTypeConfiguration<IntegrationClientSecret>
+{
+    public void Configure(EntityTypeBuilder<IntegrationClientSecret> builder)
+    {
+        builder.ToTable("ADM_IntegrationClientSecrets");
+        builder.HasKey(e => e.Id);
+        builder.Property(e => e.Id).UseIdentityColumn();
+        builder.HasIndex(e => e.PublicId).IsUnique();
+        builder.Property(e => e.Hash).HasMaxLength(64).IsFixedLength().IsRequired();
+        builder.Property(e => e.Salt).HasMaxLength(32).IsRequired();
+        builder.Property(e => e.Prefix).HasMaxLength(12).IsRequired();
+        builder.Property(e => e.RevokedBy).HasMaxLength(150);
+        builder.HasOne(e => e.Client).WithMany(c => c.Secrets).HasForeignKey(e => e.ClientId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(e => e.RowVersion).IsRowVersion();
+        builder.HasQueryFilter(e => !e.IsDeleted);
+    }
+}

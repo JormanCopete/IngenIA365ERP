@@ -17,6 +17,8 @@ public static class RegistroDeClientesDeTransporte
         services.AddScoped<ConductoresClient>();
         services.AddScoped<ServiciosDeTransporteClient>();
         services.AddScoped<EnviosClient>();
+        // Feature 033 (I3): la administración de las integraciones de entrada (pagos de servicios que avisan los integradores).
+        services.AddScoped<Integraciones.IntegracionesDeEntradaClient>();
         return services;
     }
 }

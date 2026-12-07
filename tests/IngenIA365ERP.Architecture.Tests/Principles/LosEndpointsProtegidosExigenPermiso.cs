@@ -68,6 +68,8 @@ public class LosEndpointsProtegidosExigenPermiso
         Path.Combine("Endpoints", "Reports", "Receipts*.cs"),
         Path.Combine("Endpoints", "Reports", "Treasury*.cs"),
         Path.Combine("Endpoints", "Core", "PersonBankAccountsEndpoints.cs"),
+        // Feature 033: la administración de las integraciones de entrada (las rutas del integrador usan su token, no permisos de persona).
+        Path.Combine("Endpoints", "Integraciones", "IntegracionesAdminModule.cs"),
         Path.Combine("Endpoints", "Core", "GoLiveEndpoints.cs"),
         // Feature 020 (T174; R19): todo Transporte, su centro de informes y los conectores de la cooperativa, por glob. Las rutas del
         // maestro (/api/saas/connectors, /api/saas/tenants/{id}/modules) van aparte (RequireMasterAdminAttribute).

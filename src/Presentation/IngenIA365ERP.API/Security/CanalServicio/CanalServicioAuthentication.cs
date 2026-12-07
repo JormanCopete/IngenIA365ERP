@@ -76,9 +76,12 @@ public static class CanalServicioAuthentication
             })
             .AddPolicyScheme(EsquemaSelector, "Usuarios del ERP o servicio del canal", o =>
             {
+                // Feature 033: la tercera puerta. /api/integraciones/v1 sólo acepta el token de integración, y ninguna otra ruta lo acepta.
                 o.ForwardDefaultSelector = http => PeticionDelCanal.EsRutaDelCanal(http.Request.Path.Value)
                     ? PeticionDelCanal.Esquema
-                    : JwtBearerDefaults.AuthenticationScheme;
+                    : Integraciones.PeticionDeIntegracion.EsRutaDeIntegracion(http.Request.Path.Value)
+                        ? Integraciones.PeticionDeIntegracion.Esquema
+                        : JwtBearerDefaults.AuthenticationScheme;
             });
 
         // Se aplica después de la configuración de AddIdentityServices: el selector pasa a ser el esquema por defecto.

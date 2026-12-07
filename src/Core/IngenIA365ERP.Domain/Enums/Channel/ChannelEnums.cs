@@ -31,6 +31,12 @@ public enum ConceptKind
 
     /// <summary>Facturas pendientes de cuentas por cobrar comerciales (entrega C2b).</summary>
     CommercialReceivable = 5,
+
+    /// <summary>
+    /// Servicios del vehículo que la app cobra por Integraciones de entrada (feature 033, I5): un solo concepto, sin línea; sólo dice por qué
+    /// destino de pasarela se pagan. Los servicios y sus precios salen del cliente «Canal» de Integraciones de entrada.
+    /// </summary>
+    VehicleService = 6,
 }
 
 /// <summary>Textos legales que la cooperativa publica (FR-007).</summary>

@@ -149,6 +149,9 @@ public static class DependencyInjection
         services.AddScoped<Application.Inventory.Common.IToqueDeSesionDeCaja, Inventory.ToqueDeSesionDeCaja>();
         // Feature 012 (I4, T712): el arrendamiento por fila de COR_ElectronicDocuments (UPDATE ... WHERE LeaseUntil < ahora AND NextAttemptAt <= ahora).
         services.AddScoped<Application.ElectronicInvoicing.Documents.IArrendamientoDeDocumentoElectronico, ElectronicInvoicing.ArrendamientoDeDocumentosElectronicos>();
+        // Feature 033 (I2): el arrendamiento por fila de COR_InboundTransactions.
+        services.AddScoped<Application.Integration.Inbound.IArrendamientoDeEntrada, Integration.ArrendamientoDeEntradas>();
+        services.AddScoped<Application.Integration.Inbound.IArrendamientoDeWebhook, Integration.ArrendamientoDeWebhooks>();
         // Feature 009 (FR-011): donde esta parametrizada una cuenta, recorriendo las tablas de siete modulos.
         services.AddScoped<Application.Accounting.Accounts.IAccountReferenceFinder, Services.AccountReferenceFinder>();
         services.AddScoped<TenantSchemaService>();

@@ -79,6 +79,10 @@
                     {
                         <p class="texto-tenue campo-ancho">Las facturas pendientes de cuentas por cobrar se publican todas juntas: el asociado ve las suyas y las paga por su saldo o en parte.</p>
                     }
+                    else if (EsServicios)
+                    {
+                        <p class="texto-tenue campo-ancho">Los servicios del vehículo (los de Administración › Integraciones de entrada, cliente «Canal») se pagan por su valor por el destino que elija aquí. Sólo admite «exigible».</p>
+                    }
                     else if (_lineasNoDisponibles)
                     {
                         <label class="campo">Código de la línea
@@ -178,6 +182,7 @@
 
     /// <summary>Feature 021, C2b: las facturas no tienen línea.</summary>
     private bool EsFactura => _tipo == EnumsDelCanal.ConceptoFactura;
+    private bool EsServicios => _tipo == EnumsDelCanal.ConceptoServicios;
 
     protected override async Task OnInitializedAsync() => await CargarAsync();
 
@@ -266,7 +271,7 @@
 
     private async Task CargarLineasAsync()
     {
-        if (EsFactura)
+        if (EsFactura || EsServicios)
         {
             _linea = "";
             _opcionesDeLinea = [];
@@ -298,6 +303,8 @@
             return "Habilite al menos una forma de pago: exigible, parcial, abono anticipado o pago total.";
         if (_parcial && (_minimo is null || _minimo <= 0)) return "Con pago parcial, escriba el valor mínimo (mayor que cero).";
         if (_anticipado && !EsCredito) return "El abono anticipado sólo aplica a créditos.";
+        if (EsServicios && (!_exigible || _parcial || _total))
+            return "Los servicios del vehículo se pagan por su valor: deje sólo «exigible».";
         if (EsCredito && _anticipado && _opcionDePrepago == 0)
             return "Con abono anticipado, elija la opción que el asociado verá marcada: reducir el plazo o reducir la cuota.";
         if (_linea.Trim().Length > 20) return "El código de la línea admite hasta 20 caracteres.";

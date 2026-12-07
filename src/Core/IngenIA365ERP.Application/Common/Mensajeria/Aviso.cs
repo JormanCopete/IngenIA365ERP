@@ -37,14 +37,22 @@ public static class TiposDeAviso
     public const string FeSeguimiento = "fe.seguimiento";
     public const string IntegracionEntregar = "integracion.entregar";
 
+    /// <summary>Feature 033: procesar una transacción entrante (la entidad es su <c>PublicId</c>).</summary>
+    public const string EntradaProcesar = "entrada.procesar";
+
+    /// <summary>Feature 033, I4: entregar un evento al webhook del integrador (la entidad es el <c>PublicId</c> de la entrega). Comparte la cola de
+    /// las entradas: es poco y del mismo dueño.</summary>
+    public const string EntradaWebhook = "entrada.webhook";
+
     public const string ColaEmision = "erp.fe.emision";
     public const string ColaSeguimiento = "erp.fe.seguimiento";
     public const string ColaIntegracion = "erp.integracion";
+    public const string ColaEntrada = "erp.integracion.entrada";
     public const string ColaMuertos = "erp.muertos";
 
-    public static IReadOnlyList<string> Todos { get; } = [FeEmitir, FeSeguimiento, IntegracionEntregar];
+    public static IReadOnlyList<string> Todos { get; } = [FeEmitir, FeSeguimiento, IntegracionEntregar, EntradaProcesar, EntradaWebhook];
 
-    public static IReadOnlyList<string> Colas { get; } = [ColaEmision, ColaSeguimiento, ColaIntegracion];
+    public static IReadOnlyList<string> Colas { get; } = [ColaEmision, ColaSeguimiento, ColaIntegracion, ColaEntrada];
 
     /// <summary>La cola de un tipo; lanza ante uno desconocido (es un defecto de quien publica).</summary>
     public static string ColaDe(string tipo) => tipo switch
@@ -52,6 +60,8 @@ public static class TiposDeAviso
         FeEmitir => ColaEmision,
         FeSeguimiento => ColaSeguimiento,
         IntegracionEntregar => ColaIntegracion,
+        EntradaProcesar => ColaEntrada,
+        EntradaWebhook => ColaEntrada,
         _ => throw new ArgumentOutOfRangeException(nameof(tipo), tipo, "Tipo de aviso desconocido."),
     };
 }
