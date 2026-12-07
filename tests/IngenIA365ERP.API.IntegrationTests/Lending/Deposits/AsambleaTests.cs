@@ -47,6 +47,9 @@ public class AsambleaTests(CentralIdentityApiFixture fx)
         await ConAportesAsync(http, admin, des, linea, await AsociadoAsync(http, admin, "Ana"), 1_000_000m);
         await ConAportesAsync(http, admin, des, linea, await AsociadoAsync(http, admin, "Beto"), 2_000_000m);
         var ejercicio = des.Hoy.Year;
+        // El fondo es pequeño a propósito: la base es el saldo promedio del ejercicio y, con los aportes consignados hoy, en diciembre
+        // ese promedio cubre pocos días. Con 9.000 la prueba dejaba de prorratear desde finales de noviembre.
+        const decimal fondo = 100m;
 
         // El IPC del ejercicio en la central, replicado a la cooperativa.
         var maestro = await CarteraE2E.TokenMaestroAsync(fx, http);
@@ -64,7 +67,7 @@ public class AsambleaTests(CentralIdentityApiFixture fx)
             reloj.Desfase += asamblea.ToDateTime(new TimeOnly(10, 0)) - reloj.AhoraLocal.DateTime;
 
             // Registra el administrador de la cooperativa.
-            var registrada = await RegistrarAsync(http, admin, ejercicio, 0.05m, 9_000m, null);
+            var registrada = await RegistrarAsync(http, admin, ejercicio, 0.05m, fondo, null);
             var decision = registrada.GetProperty("publicId").GetGuid();
             registrada.GetProperty("status").GetInt32().Should().Be((int)AssemblyDistributionStatus.Simulated);
 
@@ -72,9 +75,9 @@ public class AsambleaTests(CentralIdentityApiFixture fx)
             var simulacion = await CarteraE2E.ExitoAsync(http, admin, HttpMethod.Post, $"{Asamblea}/{decision}/simulate");
             var ipc = simulacion.GetProperty("limitedByIpc").GetProperty("ipc").GetDecimal();
             simulacion.GetProperty("appliedRate").GetDecimal().Should().Be(Math.Min(0.05m, ipc));
-            simulacion.GetProperty("proratedToFund").GetProperty("applied").GetBoolean().Should().BeTrue("lo calculado supera el fondo de 9.000");
-            simulacion.GetProperty("totals").GetProperty("applied").GetDecimal().Should().Be(9_000m, "la suma de los abonos es el fondo aprobado");
-            simulacion.GetProperty("lines").EnumerateArray().Sum(l => l.GetProperty("appliedAmount").GetDecimal()).Should().Be(9_000m);
+            simulacion.GetProperty("proratedToFund").GetProperty("applied").GetBoolean().Should().BeTrue("lo calculado supera el fondo");
+            simulacion.GetProperty("totals").GetProperty("applied").GetDecimal().Should().Be(fondo, "la suma de los abonos es el fondo aprobado");
+            simulacion.GetProperty("lines").EnumerateArray().Sum(l => l.GetProperty("appliedAmount").GetDecimal()).Should().Be(fondo);
             var huella = simulacion.GetProperty("sha256").GetString()!;
 
             var punto = await ActasE2E.DecididoAsync(http, des, des.Originacion.Consejo, LendingDecisionSubjects.AssemblyDistribution, decision, asamblea,
@@ -89,7 +92,7 @@ public class AsambleaTests(CentralIdentityApiFixture fx)
             aplicada.StatusCode.Should().Be(HttpStatusCode.OK, await aplicada.Content.ReadAsStringAsync());
             var dto = await CarteraE2E.LeerAsync(aplicada);
             dto.GetProperty("status").GetInt32().Should().Be((int)AssemblyDistributionStatus.Applied);
-            dto.GetProperty("appliedTotal").GetDecimal().Should().Be(9_000m);
+            dto.GetProperty("appliedTotal").GetDecimal().Should().Be(fondo);
             (await PagosE2E.MensajesAsync(fx, des, decision)).Should().Contain("RevalorizacionDeAportesAplicada");
 
             // US12-2: no se aplica dos veces; se reversa entera y se corrige con otra que hereda el acta.
