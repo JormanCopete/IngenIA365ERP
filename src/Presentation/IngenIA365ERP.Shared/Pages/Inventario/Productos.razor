@@ -171,9 +171,9 @@
                             @foreach (var c in _categorias.Where(c => c.IsActive)) { <option value="@c.PublicId">@c.Path</option> }
                         </select>
                     </label>
-                    <label class="campo">Marca@(Automatica ? " *" : "")
+                    <label class="campo">Marca@(MarcaObligatoria ? " *" : "")
                         <select class="e-input" @bind="_f.BrandPublicId" @bind:after="ProponerCodigoAsync">
-                            <option value="">@(Automatica ? "Elija…" : "Sin marca")</option>
+                            <option value="">@(MarcaObligatoria ? "Elija…" : "Sin marca")</option>
                             @foreach (var m in _marcas) { <option value="@m.PublicId">@m.Code · @m.Name</option> }
                         </select>
                     </label>
@@ -437,6 +437,9 @@
     /// 2026-11-12: el modo de codificación y, si es automática, el código que tendría el producto con la categoría y la marca elegidas.
     /// Si la consulta falla, el alta queda como la manual: el servidor decide al guardar.
     /// </summary>
+    /// <summary>2026-12-07: con la codificación automática la marca es obligatoria, salvo en una subcategoría (su código no la lleva).</summary>
+    private bool MarcaObligatoria => Automatica && _codificacion?.NeedsBrand != false;
+
     private async Task ProponerCodigoAsync()
     {
         using var carga = _propuesta.Iniciar();
@@ -454,7 +457,7 @@
                 : "Escriba código y nombre y elija la categoría y la unidad base.");
             return;
         }
-        if (Automatica && _f.BrandPublicId is null)
+        if (MarcaObligatoria && _f.BrandPublicId is null)
         {
             await Notification.WarningAsync("El código se arma con la categoría y la marca: elija la marca.");
             return;
