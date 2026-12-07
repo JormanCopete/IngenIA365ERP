@@ -1,0 +1,337 @@
+@page "/admin/integraciones-entrada/transacciones"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Integraciones
+@inject IntegracionesDeEntradaClient Api
+@inject PermisosDelUsuario Permisos
+@inject INotificationService Notification
+
+<PageTitle>Transacciones recibidas - IngenIA365ERP</PageTitle>
+
+@* Feature 033 (I3, T031; FR-040 a FR-042, FR-061): lo que los integradores avisaron, con su estado, la factura que produjo y el aviso al
+   sistema externo. La línea de tiempo muestra cada paso con quién y cuánto tardó. Lo que está En revisión (un dato no cuadra) o Detenido
+   (se agotaron los intentos) lo corrige o reprocesa una persona con Integration.Inbound.Reprocess, con motivo; lo recibido no se toca. *@
+<PermissionGate Required="Integration.Inbound.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Transacciones recibidas</h3>
+        <div class="toolbar">
+            <select class="e-input" value="@(_cliente?.ToString() ?? "")" @onchange="@(async e => { _cliente = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null; await BuscarAsync(); })">
+                <option value="">Todos los clientes</option>
+                @foreach (var c in _clientes)
+                {
+                    <option value="@c.PublicId">@c.Name</option>
+                }
+            </select>
+            <select class="e-input" value="@_estado" @onchange="@(async e => { _estado = e.Value?.ToString() ?? ""; await BuscarAsync(); })">
+                <option value="">Todos los estados</option>
+                @foreach (var e in Estados)
+                {
+                    <option value="@e">@MascarasDeIntegracion.Estado(e)</option>
+                }
+            </select>
+            <input class="e-input" type="date" title="Desde" @bind="_desde" />
+            <input class="e-input" type="date" title="Hasta" @bind="_hasta" />
+            <input class="e-input" placeholder="Transacción o factura" maxlength="64" @bind="_buscar" data-enter="propio" @onkeydown="@(async e => { if (e.Key == "Enter") await BuscarAsync(); })" />
+            <SfButton CssClass="e-outline" IconCss="e-icons e-search" Disabled="@_carga.Activa" OnClick="@BuscarAsync">Buscar</SfButton>
+            <NavLink href="/admin/integraciones-entrada" class="e-btn e-flat">Clientes</NavLink>
+        </div>
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        @if (_pagina is null || _pagina.Items.Count == 0)
+        {
+            <p class="texto-tenue">No hay transacciones con esos filtros.</p>
+        }
+        else
+        {
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Recibida</th><th>Cliente</th><th>Transacción</th><th>Tipo</th><th>Estado</th><th>Motivo</th><th>Intentos</th><th>Factura o recibo</th><th>Aviso</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach (var t in _pagina.Items)
+                        {
+                            <tr>
+                                <td>@t.RecibidoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>@t.ClientName</td>
+                                <td><code>@t.TransactionId</code></td>
+                                <td>@MascarasDeIntegracion.Tipo(t.Tipo)</td>
+                                <td class="@MascarasDeIntegracion.ClaseDeEstado(t.Estado)">@MascarasDeIntegracion.Estado(t.Estado)</td>
+                                <td class="texto-tenue">@t.Motivo</td>
+                                <td>@t.Intentos</td>
+                                <td>@t.FacturaNumero</td>
+                                <td>@MascarasDeIntegracion.Aviso(t.Aviso)</td>
+                                <td><SfButton CssClass="e-flat" OnClick="@(() => VerAsync(t.PublicId))">Detalle</SfButton></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="toolbar">
+                <SfButton CssClass="e-flat" Disabled="@(_numero <= 1)" OnClick="@(() => IrAsync(_numero - 1))">Anterior</SfButton>
+                <span>Página @_numero de @Math.Max(1, (int)Math.Ceiling(_pagina.Total / (double)Tamano)) · @_pagina.Total transacciones</span>
+                <SfButton CssClass="e-flat" Disabled="@(_numero * Tamano >= _pagina.Total)" OnClick="@(() => IrAsync(_numero + 1))">Siguiente</SfButton>
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+
+<SfDialog @bind-Visible="_mostrarDetalle" Header="@($"Transacción {_detalle?.TransactionId}")" Width="900px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@(_detalleCarga.Activa || _guardado.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
+                @if (_detalle is not null)
+                {
+                    <div class="form-grid">
+                        <div class="campo"><span class="texto-tenue">Cliente</span> @_detalle.ClientName (<code>@_detalle.ClientId</code>)</div>
+                        <div class="campo"><span class="texto-tenue">Estado</span>
+                            <span class="@MascarasDeIntegracion.ClaseDeEstado(_detalle.Estado)">@MascarasDeIntegracion.Estado(_detalle.Estado)</span>
+                            @if (_detalle.Motivo is not null) { <span> · @_detalle.Motivo</span> }
+                        </div>
+                        <div class="campo"><span class="texto-tenue">Recibida</span> @_detalle.RecibidoEn.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</div>
+                        <div class="campo"><span class="texto-tenue">Intentos</span> @_detalle.Intentos
+                            @if (_detalle.ProximoIntento is { } p && _detalle.Estado is "Recibido" or "Reintentando") { <span> · próximo @p.ToLocalTime().ToString("dd/MM HH:mm")</span> }
+                        </div>
+                        <div class="campo"><span class="texto-tenue">Tipo</span> @MascarasDeIntegracion.Tipo(_detalle.Tipo)</div>
+                        @if (_detalle.Tipo == "Recaudo")
+                        {
+                            <div class="campo"><span class="texto-tenue">Recibo</span> @(_detalle.Recibo?.Numero ?? "—")</div>
+                        }
+                        else
+                        {
+                            <div class="campo"><span class="texto-tenue">Factura</span> @(_detalle.Factura?.Numero ?? "—")</div>
+                        }
+                        <div class="campo"><span class="texto-tenue">Aviso al externo</span> @MascarasDeIntegracion.Aviso(_detalle.Aviso.Estado)
+                            @if (_detalle.Aviso.Motivo is not null) { <span> · @_detalle.Aviso.Motivo</span> }
+                        </div>
+                    </div>
+
+                    <h4>Línea de tiempo</h4>
+                    <div class="tabla-desplazable">
+                        <table class="data-grid">
+                            <thead><tr><th>Cuándo</th><th>Evento</th><th>Estado</th><th>Resultado</th><th class="numero">ms</th><th>Código</th><th>Quién</th><th>Detalle</th></tr></thead>
+                            <tbody>
+                                @foreach (var e in _detalle.Eventos)
+                                {
+                                    <tr>
+                                        <td>@e.En.ToLocalTime().ToString("dd/MM HH:mm:ss")</td>
+                                        <td>@e.Tipo</td>
+                                        <td>@(e.De is null && e.A is null ? "" : $"{(e.De is null ? "" : MascarasDeIntegracion.Estado(e.De))} → {(e.A is null ? "" : MascarasDeIntegracion.Estado(e.A))}")</td>
+                                        <td>@e.Resultado</td>
+                                        <td class="numero">@e.DuracionMs</td>
+                                        <td>@e.Codigo</td>
+                                        <td>@e.Actor</td>
+                                        <td class="texto-tenue"><small>@e.Detalle</small></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
+                    @if (_detalle.Webhooks is { Count: > 0 } webhooks)
+                    {
+                        <h4>Webhook</h4>
+                        <table class="data-grid">
+                            <thead><tr><th>Evento</th><th>Estado</th><th>Intentos</th><th>Último código</th><th>Próximo / entregado</th><th></th></tr></thead>
+                            <tbody>
+                                @foreach (var w in webhooks)
+                                {
+                                    <tr>
+                                        <td>@w.Evento</td>
+                                        <td class="@(w.Estado == "Fallido" ? "texto-alerta" : "")">@w.Estado</td>
+                                        <td>@w.Intentos</td>
+                                        <td>@w.UltimoCodigo</td>
+                                        <td>@((w.EntregadoEn ?? w.ProximoIntento)?.ToLocalTime().ToString("dd/MM HH:mm"))</td>
+                                        <td>
+                                            @if (w.Estado != "Pendiente")
+                                            {
+                                                <PermissionGate Required="Integration.Inbound.Reprocess">
+                                                    <SfButton CssClass="e-flat" Disabled="@(_guardado.Activa || _motivo.Trim().Length < 10)" OnClick="@(() => ReenviarAsync(w))">Reenviar</SfButton>
+                                                </PermissionGate>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                        <PermissionGate Required="Integration.Inbound.Reprocess">
+                            <label class="campo campo-ancho">Motivo (para reenviar, corregir o reprocesar)
+                                <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                            </label>
+                        </PermissionGate>
+                    }
+
+                    <details>
+                        <summary>Lo recibido</summary>
+                        <pre>@_detalle.Cuerpo</pre>
+                    </details>
+                    @if (_detalle.Correccion is not null)
+                    {
+                        <details open>
+                            <summary>Corrección vigente</summary>
+                            <pre>@_detalle.Correccion</pre>
+                        </details>
+                    }
+
+                    @if (MascarasDeIntegracion.Reanudable(_detalle.Estado))
+                    {
+                        <PermissionGate Required="Integration.Inbound.Reprocess">
+                        <h4>Corregir o reprocesar</h4>
+                        <p class="texto-apoyo">Deje vacío lo que no cambia. Reprocesar sin corregir vuelve a intentarlo con lo recibido (p. ej. cuando ya se creó el vehículo o la equivalencia).</p>
+                        <div class="form-grid">
+                            <label class="campo">Vehículo (placa, lateral o número interno)
+                                <input class="e-input" maxlength="20" @bind="_vehiculo" />
+                            </label>
+                            <label class="campo">Placa del vehículo externo
+                                <input class="e-input" maxlength="10" @bind="_placaExterno" />
+                            </label>
+                            <label class="campo">Código de servicio
+                                <input class="e-input" maxlength="40" @bind="_servicio" />
+                            </label>
+                            @if (_detalle.Webhooks is not { Count: > 0 })
+                            {
+                                <label class="campo campo-ancho">Motivo
+                                    <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                                </label>
+                            }
+                        </div>
+                        <div class="toolbar">
+                            <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || !HayCorreccion || _motivo.Trim().Length < 10)" OnClick="@CorregirAsync">Corregir y reprocesar</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || _motivo.Trim().Length < 10)" OnClick="@ReprocesarAsync">Reprocesar sin cambios</SfButton>
+                        </div>
+                        </PermissionGate>
+                    }
+                }
+            </IndicadorDeCarga>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+</PermissionGate>
+
+@code {
+    private const int Tamano = 50;
+    private static readonly string[] Estados = ["Recibido", "Procesando", "Reintentando", "EnRevision", "Facturado", "Aplicado", "Detenido"];
+
+    private readonly EstadoDeCarga _carga = new(), _detalleCarga = new(), _guardado = new();
+    private List<ClienteDeIntegracionDto> _clientes = [];
+    private PaginaDeTransaccionesDto? _pagina;
+    private TransaccionEntranteDto? _detalle;
+    private Guid? _cliente;
+    private string _estado = string.Empty, _buscar = string.Empty, _motivo = string.Empty;
+    private string _vehiculo = string.Empty, _placaExterno = string.Empty, _servicio = string.Empty;
+    private DateOnly? _desde, _hasta;
+    private int _numero = 1;
+    private bool _mostrarDetalle;
+
+    private bool HayCorreccion => !string.IsNullOrWhiteSpace(_vehiculo) || !string.IsNullOrWhiteSpace(_placaExterno) || !string.IsNullOrWhiteSpace(_servicio);
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Permisos.TieneAsync("Integration.Inbound.View")) return;
+        var c = await Api.ClientesAsync();
+        if (c.IsSuccess && c.Value is not null) _clientes = [.. c.Value];
+        await CargarAsync();
+    }
+
+    private async Task BuscarAsync()
+    {
+        _numero = 1;
+        await CargarAsync();
+    }
+
+    private async Task IrAsync(int numero)
+    {
+        _numero = numero;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Api.TransaccionesAsync(_cliente, _desde, _hasta, string.IsNullOrEmpty(_estado) ? null : _estado,
+            string.IsNullOrWhiteSpace(_buscar) ? null : _buscar.Trim(), _numero, Tamano);
+        if (!r.IsSuccess || r.Value is null)
+        {
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las transacciones.");
+            return;
+        }
+        _pagina = r.Value;
+    }
+
+    private async Task VerAsync(Guid id)
+    {
+        _detalle = null;
+        _vehiculo = _placaExterno = _servicio = _motivo = string.Empty;
+        _mostrarDetalle = true;
+        await RecargarDetalleAsync(id);
+    }
+
+    private async Task RecargarDetalleAsync(Guid id)
+    {
+        using var carga = _detalleCarga.Iniciar();
+        var r = await Api.TransaccionAsync(id);
+        if (!r.IsSuccess || r.Value is null)
+        {
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar la transacción.");
+            return;
+        }
+        _detalle = r.Value;
+    }
+
+    private async Task CorregirAsync()
+    {
+        if (_detalle is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.CorregirAsync(_detalle.PublicId, Limpio(_vehiculo), Limpio(_placaExterno), Limpio(_servicio), _motivo.Trim());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo corregir la transacción.");
+                return;
+            }
+            await Notification.SuccessAsync("Corregida: se procesa de nuevo en unos segundos.");
+        }
+        await DespuesDeReanudarAsync();
+    }
+
+    private async Task ReprocesarAsync()
+    {
+        if (_detalle is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.ReprocesarAsync(_detalle.PublicId, _motivo.Trim());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reprocesar la transacción.");
+                return;
+            }
+            await Notification.SuccessAsync("En fila: se procesa de nuevo en unos segundos.");
+        }
+        await DespuesDeReanudarAsync();
+    }
+
+    private async Task ReenviarAsync(EntregaDeWebhookDto w)
+    {
+        if (_detalle is null) return;
+        using (_guardado.Iniciar())
+        {
+            var r = await Api.ReenviarWebhookAsync(w.PublicId, _motivo.Trim());
+            if (!r.IsSuccess)
+            {
+                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reenviar el webhook.");
+                return;
+            }
+            await Notification.SuccessAsync("En fila: el webhook se envía de nuevo en unos segundos.");
+        }
+        await DespuesDeReanudarAsync();
+    }
+
+    private async Task DespuesDeReanudarAsync()
+    {
+        var id = _detalle!.PublicId;
+        _vehiculo = _placaExterno = _servicio = _motivo = string.Empty;
+        await RecargarDetalleAsync(id);
+        await CargarAsync();
+    }
+
+    private static string? Limpio(string texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+}

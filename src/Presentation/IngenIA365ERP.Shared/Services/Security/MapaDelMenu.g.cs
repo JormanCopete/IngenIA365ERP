@@ -333,6 +333,8 @@ public static partial class MapaDelMenu
         new("Administracion", null, "Mensajes muertos", "/admin/mensajes-muertos", ["Platform.DeadLetters.View"], ["Platform.DeadLetters.View"], ["Platform.DeadLetters.Reprocess"]),
         new("Administracion", null, "Correos retenidos", "/admin/correos-retenidos", ["Core.HeldEmails.View"], ["Core.HeldEmails.View"], ["Core.HeldEmails.Manage"]),
         new("Administracion", null, "Conectores externos", "/admin/conectores", ["Core.Connectors.View"], ["Core.Connectors.View"], ["Core.Connectors.Configure"]),
+        new("Administracion", null, "Integraciones de entrada", "/admin/integraciones-entrada", ["Integration.Inbound.View"], ["Integration.Inbound.View"], ["Integration.Inbound.ManageClients"]),
+        new("Administracion", null, "Transacciones recibidas", "/admin/integraciones-entrada/transacciones", ["Integration.Inbound.View"], ["Integration.Inbound.View"], ["Integration.Inbound.Reprocess"]),
         new("Administracion", null, "Lista de go/no-go", "/admin/go-no-go", ["Platform.GoLive.View"], ["Platform.GoLive.View"], ["Platform.GoLive.Manage", "Platform.GoLive.Override"]),
         new("Cumplimiento", null, "Listas restrictivas", "/compliance/listas-restrictivas", ["Compliance.RestrictiveLists.View", "Compliance.DataSubjectRequests.Read", "Compliance.HabeasData.ViewHistory"], ["Compliance.RestrictiveLists.View"], []),
         new("Cumplimiento", null, "Solicitudes del titular", "/compliance/solicitudes-del-titular", ["Compliance.RestrictiveLists.View", "Compliance.DataSubjectRequests.Read", "Compliance.HabeasData.ViewHistory"], ["Compliance.DataSubjectRequests.Read"], ["Compliance.DataSubjectRequests.Register", "Compliance.DataSubjectRequests.Respond"]),

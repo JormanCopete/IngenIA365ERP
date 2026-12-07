@@ -873,6 +873,11 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorCredential> ConnectorCredentials => Set<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorCredential>();
     public DbSet<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorRequest> ConnectorRequests => Set<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorRequest>();
     public DbSet<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorCall> ConnectorCalls => Set<IngenIA365ERP.Domain.Entities.Core.Connectors.ConnectorCall>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundClient> InboundClients => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundClient>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping> InboundServiceMappings => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundServiceMapping>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransaction> InboundTransactions => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransaction>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent> InboundTransactionEvents => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery> InboundWebhookDeliveries => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

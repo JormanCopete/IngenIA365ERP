@@ -133,6 +133,12 @@ public enum ChargeReviewFlag : short
 
     /// <summary>Quedó pagado con el aviso al sistema externo apagado (<c>Transporte.AvisoAlSistemaExterno</c>): no se avisa nunca.</summary>
     NoticeOff = 4,
+
+    /// <summary>
+    /// Pagado por una integración de entrada (feature 033) cuya decisión fue no avisar: la política del cliente o la petición no lo pidió. No
+    /// se avisa nunca por este pago.
+    /// </summary>
+    NoticeByIntegration = 5,
 }
 
 /// <summary>De dónde viene un importe asignado a un cargo (R13).</summary>
