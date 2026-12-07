@@ -1,6 +1,6 @@
 # Plan: «Nuevo movimiento de caja» del punto de venta igual a «Movimiento de efectivo» de Recaudo
 
-Estado: **plan aprobado en lo esencial («sencillo y seguro como en Recaudo»), sin implementar** (2026-12-07). Base revisada: `origin/develop` en `80bc7b190`.
+Estado: **implementado el 2026-12-07** en la rama `claude/pos-movimiento-de-efectivo` (servidor, ventana común, pruebas unitarias y manual: `docs/manual/mi-caja-y-arqueo.md`). Falta la prueba a mano. Base revisada: `origin/develop` en `80bc7b190`.
 
 Pedido del dueño: la ventana «Nuevo movimiento de caja» del punto de venta (Punto de venta → Movimientos de caja → «Nuevo movimiento»,
 `/pos/movimientos-de-caja`) es muy distinta a «Movimiento de efectivo» de Recaudo (Recaudo → Mi caja) y, con tantas opciones, facilita

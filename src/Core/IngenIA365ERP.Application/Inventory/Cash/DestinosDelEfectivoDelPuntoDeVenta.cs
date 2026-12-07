@@ -67,7 +67,8 @@ public sealed class GetPosCashDestinationsQueryHandler(IApplicationDbContext db,
         var cajaId = await db.Vaults.AsNoTracking().Where(v => v.BranchId == oficina && v.Mode == VaultMode.MainCashBox && v.MainCashBoxId != null)
             .Select(v => v.MainCashBoxId).FirstOrDefaultAsync(ct);
         if (cajaId is not { } id) return null;
-        var codigo = await db.CashBoxes.AsNoTracking().IgnoreQueryFilters().Where(c => c.Id == id).Select(c => c.Code).FirstAsync(ct);
+        var codigo = await db.CashBoxes.AsNoTracking().IgnoreQueryFilters().Where(c => c.Id == id).Select(c => c.Code).FirstOrDefaultAsync(ct);
+        if (codigo is null) return null;
         var hoy = reloj.HoyLocal;
         var abierta = await (from s in db.ReceiptsCashSessions.AsNoTracking()
                              join d in db.CollectionPointDays.AsNoTracking() on s.CollectionPointDayId equals d.Id
