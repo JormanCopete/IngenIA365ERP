@@ -110,6 +110,7 @@
         _clave = new ClaveDeOperacion();
         _visible = true;
         _cargando = true;
+        StateHasChanged();
         using (_ocupado.Iniciar())
         {
             _politica = await SesionesDeRecaudo.PoliticaAsync();
@@ -131,6 +132,8 @@
         }
         _cargando = false;
         _opcion = Opciones().FirstOrDefault().Valor ?? string.Empty;
+        // La página la abre por @ref y no la vuelve a dibujar: sin esto la ventana se queda en «Cargando…».
+        StateHasChanged();
     }
 
     private async Task RegistrarAsync()
