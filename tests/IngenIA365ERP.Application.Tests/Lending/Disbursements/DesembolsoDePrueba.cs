@@ -118,7 +118,8 @@ internal sealed class DesembolsoDePrueba : IDisposable
             FechaContable(), G.Intervenciones(), G.Auditoria, G.Actor, G.Reloj, recogidaDeFacturas: Facturas());
     public PreviewDisbursementQueryHandler VistaPrevia() => new(Requisitos(), G.Auditoria);
     public VoidDisbursementOrderCommandHandler AnularOrden() =>
-        new(Db, O.Cerrojo, Emision(), FechaContable(), G.Intervenciones(), G.Alcance, G.Auditoria, G.Actor, G.Reloj);
+        new(Db, O.Cerrojo, Emision(), FechaContable(), G.Intervenciones(), G.Alcance, G.Auditoria, G.Actor, G.Reloj, Reverso(),
+            new Application.Treasury.Payables.CuentasPorPagarEnTesoreria(Db));
     public ReissueDisbursementOrderCommandHandler GirarDeNuevo() =>
         new(Db, Tramos(), O.Cerrojo, Emision(), FechaContable(), G.Intervenciones(), G.Alcance, G.Auditoria, G.Reloj);
     public VoidPendingLoanCommandHandler AnularCredito() => new(Db, Contrato, O.Cerrojo, G.Alcance, G.Auditoria, G.Reloj, recogidaDeFacturas: Facturas());

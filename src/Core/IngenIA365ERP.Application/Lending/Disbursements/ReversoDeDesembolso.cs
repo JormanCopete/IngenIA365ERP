@@ -62,7 +62,8 @@ public sealed class ReversoDeDesembolso(
     {
         ArgumentNullException.ThrowIfNull(orden);
         ArgumentNullException.ThrowIfNull(actor);
-        if (orden.Status == DisbursementOrderStatus.Disbursed && causa != CausaChequeNoCobrado)
+        // 2026-12-07: la cuenta por pagar al tercero (AsPayable) nace girada pero el dinero no ha salido: se anula desde Cartera mientras Tesorería no la tome.
+        if (orden.Status == DisbursementOrderStatus.Disbursed && causa != CausaChequeNoCobrado && !(orden.AsPayable && causa == CausaAnulada))
             return Result.Failure<ReversoRegistrado>(ErroresDeDesembolso.DineroYaSalio(orden.Number));
 
         var desembolso = await db.LoanOperations.FirstAsync(o => o.Id == orden.DisbursementOperationId, ct);

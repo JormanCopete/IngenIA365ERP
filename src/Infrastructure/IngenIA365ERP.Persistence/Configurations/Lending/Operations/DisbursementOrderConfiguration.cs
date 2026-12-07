@@ -41,6 +41,8 @@ public class DisbursementOrderConfiguration : IEntityTypeConfiguration<Disbursem
         builder.Property(e => e.ResultDueOn).IsRequired();
         builder.Property(e => e.VoidReason).HasMaxLength(500);
         builder.Property(e => e.PaidByFile).IsRequired();
+        // 2026-12-07 (SOAT financiado): la orden que quedó como cuenta por pagar al tercero (nace girada y no va a Tesorería).
+        builder.Property(e => e.AsPayable).IsRequired().HasDefaultValue(false);
 
         builder.HasOne<Loan>().WithMany().HasForeignKey(e => e.LoanId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<LoanOperation>().WithMany().HasForeignKey(e => e.DisbursementOperationId).OnDelete(DeleteBehavior.Restrict);

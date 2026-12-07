@@ -101,6 +101,57 @@ public sealed class ConceptosVariosConCuentaYTercerosTests
     }
 
     [Fact]
+    public async Task Por_recibo_el_cruce_no_se_exige_al_registrar_aunque_la_cuenta_lo_pida_y_al_confirmar_lleva_el_numero_del_recibo()
+    {
+        _soat.CrossDocumentMode = MiscConceptCrossDocumentMode.ByReceipt;
+        await _k.C.E.Db.SaveChangesAsync();
+        _contabilidad.CuentasDeConceptosVariosAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())
+            .Returns(new Dictionary<string, CuentaDeConceptoVarioDto> { ["SOAT"] = new("SOAT", "24109503", "Seguro obligatorio", Guid.NewGuid(), true, true, true) });
+        var op = await OperacionAsync();
+
+        var r = await Items().Handle(new UpdateCashOperationItemsCommand(op, [Concepto(_soat, 450_000m, _andina.PublicId)]), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.Items.Single().CrossDocument.Should().BeNull("el número del recibo todavía no existe");
+        var preparada = await _k.PreparadaAsync([Concepto(_soat, 450_000m, _andina.PublicId)], [_k.Efectivo(450_000m)]);
+        var recibo = await _k.Confirmacion().ConfirmarAsync(preparada.PublicId, Guid.NewGuid(), null, default);
+        recibo.IsSuccess.Should().BeTrue(recibo.IsFailure ? recibo.Error.Code : null);
+        var aplicacion = await _k.C.E.Db.ReceiptApplications.AsNoTracking().SingleAsync(a => a.MiscConceptId == _soat.Id);
+        aplicacion.CrossDocumentReference.Should().Be(recibo.Value.Number, "cada pago queda como su propia cuenta por pagar");
+    }
+
+    [Fact]
+    public async Task Por_recibo_la_poliza_que_digita_el_cajero_se_conserva()
+    {
+        _soat.CrossDocumentMode = MiscConceptCrossDocumentMode.ByReceipt;
+        await _k.C.E.Db.SaveChangesAsync();
+        await _k.AbrirAsync();
+
+        var preparada = await _k.PreparadaAsync([Concepto(_soat, 450_000m, _andina.PublicId, " POL-778899 ")], [_k.Efectivo(450_000m)]);
+        var recibo = await _k.Confirmacion().ConfirmarAsync(preparada.PublicId, Guid.NewGuid(), null, default);
+
+        recibo.IsSuccess.Should().BeTrue(recibo.IsFailure ? recibo.Error.Code : null);
+        (await _k.C.E.Db.ReceiptApplications.AsNoTracking().SingleAsync(a => a.MiscConceptId == _soat.Id)).CrossDocumentReference.Should().Be("POL-778899");
+    }
+
+    [Theory]
+    [InlineData(MiscConceptCrossDocumentMode.ByReceipt, null, "RC-000123")]
+    [InlineData(MiscConceptCrossDocumentMode.ByReceipt, "  ", "RC-000123")]
+    [InlineData(MiscConceptCrossDocumentMode.ByReceipt, "POL-1", "POL-1")]
+    [InlineData(MiscConceptCrossDocumentMode.ByPeriod, null, null)]
+    [InlineData(MiscConceptCrossDocumentMode.Required, null, null)]
+    [InlineData(MiscConceptCrossDocumentMode.None, " F-9 ", "F-9")]
+    public void Al_confirmar_solo_por_recibo_completa_el_cruce_con_el_numero_del_documento(MiscConceptCrossDocumentMode modo, string? delItem, string? esperado)
+    {
+        var concepto = new MiscConcept { Code = "X", Name = "X", CrossDocumentMode = modo };
+
+        concepto.CruceAlConfirmar(delItem, "RC-000123").Should().Be(esperado);
+        concepto.CruceLoCompletaElDocumento.Should().Be(modo == MiscConceptCrossDocumentMode.ByReceipt);
+        concepto.CruceDelItem(null, new DateOnly(2026, 12, 7)).Should().Be(modo == MiscConceptCrossDocumentMode.ByPeriod ? "X-202612" : null,
+            "por recibo el servidor no inventa el cruce al registrar");
+    }
+
+    [Fact]
     public async Task Lo_que_exige_la_cuenta_se_pide_en_la_caja()
     {
         _contabilidad.CuentasDeConceptosVariosAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>())

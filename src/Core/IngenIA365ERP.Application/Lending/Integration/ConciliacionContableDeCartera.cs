@@ -231,8 +231,9 @@ public sealed class ConciliacionContableDeCartera(
             "RecaudoPorAplicar" when p.ClaseDeRecaudador is { } clase && combinaciones.Any(c => c.Clave.ClaseDeRecaudador == clase) => -total,
             // El desembolso abona el puente con Tesorería por lo girado (§2.1, CreditoDesembolsado): desde la 028, el neto que gira Tesorería (bruto menos lo
             // recogido más lo del fondo; nada en especie, que va contra Comercial). Su reverso se lo devuelve (antes no explicaba nada).
-            "DesembolsoPorGirar" when desembolso => p.Giro.EnEspecie ? 0m : p.Giro.NetoAGirar ?? total - p.Giro.Recogido,
-            "DesembolsoPorGirar" when reverso => p.Giro.EnEspecie ? 0m : total + p.Giro.Recogido - p.Giro.Subsidio,
+            // 2026-12-07 (SOAT financiado): el giro a un tercero que quedó como cuenta por pagar no pasa por el puente: va a la cuenta por pagar al tercero.
+            "DesembolsoPorGirar" when desembolso => p.Giro.EnEspecie || p.Giro.PorPagar ? 0m : p.Giro.NetoAGirar ?? total - p.Giro.Recogido,
+            "DesembolsoPorGirar" when reverso => p.Giro.EnEspecie || p.Giro.PorPagar ? 0m : total + p.Giro.Recogido - p.Giro.Subsidio,
             _ => 0m,
         };
     }
@@ -241,7 +242,7 @@ public sealed class ConciliacionContableDeCartera(
     /// 2026-11-27 (feature 028, T049): lo que un hecho de desembolso o su reverso lleva a los puentes del giro, leído de su contenido: lo recogido, el neto
     /// que gira Tesorería (sólo el desembolso lo trae), la parte del fondo y si es en especie. Vacío en los demás hechos.
     /// </summary>
-    private sealed record GiroDelHecho(decimal Recogido, decimal? NetoAGirar, decimal Subsidio, bool EnEspecie)
+    private sealed record GiroDelHecho(decimal Recogido, decimal? NetoAGirar, decimal Subsidio, bool EnEspecie, bool PorPagar = false)
     {
         public static GiroDelHecho Ninguno { get; } = new(0m, null, 0m, false);
 
@@ -263,7 +264,8 @@ public sealed class ConciliacionContableDeCartera(
                                 && raiz.TryGetProperty("netToDisburse", out var n) && n.ValueKind == JsonValueKind.Number ? n.GetDecimal() : null;
                 var subsidio = raiz.TryGetProperty("subsidy", out var s) ? Numero(s, "amount") : 0m;
                 var especie = raiz.TryGetProperty("inKind", out var k) && k.ValueKind == JsonValueKind.Object;
-                return new GiroDelHecho(recogido, neto, subsidio, especie);
+                var porPagar = raiz.TryGetProperty("asPayable", out var pp) && pp.ValueKind == JsonValueKind.True;
+                return new GiroDelHecho(recogido, neto, subsidio, especie, porPagar);
             }
             catch (JsonException)
             {

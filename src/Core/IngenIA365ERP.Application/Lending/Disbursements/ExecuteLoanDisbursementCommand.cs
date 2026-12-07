@@ -271,7 +271,9 @@ public sealed class ExecuteLoanDisbursementCommandHandler(
             // La orden por el neto (nunca en especie: el validador lo impide).
             // 2026-11-23 (descuento condicionado): al proveedor se le gira el valor del bien: el capital más lo que paga el fondo.
             // 2026-11-27 (feature 028, T035; H4): el neto es el bruto menos lo que el contrato aplicó de verdad, no lo evaluado antes del cerrojo.
-            var orden = await tramos.EmitirOrdenAsync(credito, operacion, r.Beneficiario!, r.Bruto + r.Subsidio, aplicado, e.PaidByFile, null, ct);
+            // 2026-12-07 (SOAT financiado): el giro a un tercero de una línea «por pagar» queda como cuenta por pagar contable, no como orden a Tesorería.
+            var orden = await tramos.EmitirOrdenAsync(credito, operacion, r.Beneficiario!, r.Bruto + r.Subsidio, aplicado, e.PaidByFile, null, ct,
+                comoCuentaPorPagar: r.Forma == DisbursementForm.ThirdPartyPayment && r.Linea.ThirdPartyPaymentAsPayable);
             orden.SubsidyAmount = r.Subsidio;
 
             if (r.EsElPrimero)

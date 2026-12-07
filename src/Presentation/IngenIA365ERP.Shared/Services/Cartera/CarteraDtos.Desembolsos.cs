@@ -247,7 +247,8 @@ public sealed record OrdenDeGiroDto(
     bool PaidByFile,
     string? FileReference,
     string? PreviousOrderNumber,
-    IReadOnlyList<ResultadoDeOrdenDto> Results);
+    IReadOnlyList<ResultadoDeOrdenDto> Results,
+    bool AsPayable = false);
 
 /// <summary>El giro nuevo de un crédito pendiente de giro.</summary>
 public sealed record GiroNuevoRequest(string Form, BeneficiarioRequest? Beneficiary, string Reason, bool PaidByFile = false);

@@ -82,6 +82,13 @@ public class DisbursementOrder : AuditableEntity
     /// <summary>Archivo no anulado que la lleva; la referencia vive sólo aquí (C10).</summary>
     public int? CurrentDisbursementFileId { get; set; }
 
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño, SOAT financiado): el giro a un tercero de una línea con <c>ThirdPartyPaymentAsPayable</c> no va a Tesorería como orden
+    /// de giro: nace <c>Disbursed</c> y queda como cuenta por pagar contable al tercero, con el crédito como documento cruce. Se decide al desembolsar y
+    /// no cambia. Anularla reversa el desembolso desde Cartera mientras Tesorería no la haya tomado para pagarla.
+    /// </summary>
+    public bool AsPayable { get; set; }
+
     // ------------------------------------------------------------------------------------------- comportamiento (T0433) --
 
     public const string CodigoNoAnulable = "Lending.DisbursementOrder.NotVoidable";
@@ -128,6 +135,41 @@ public class DisbursementOrder : AuditableEntity
             PaidByFile = pagadaPorArchivo && forma == DisbursementForm.Transfer,
             PreviousOrderId = ordenAnterior,
         };
+    }
+
+    /// <summary>
+    /// 2026-12-07: la orden queda como cuenta por pagar al tercero (<see cref="AsPayable"/>): no espera a Tesorería, nace girada y nunca va por archivo.
+    /// Sólo un giro a un tercero.
+    /// </summary>
+    public void QuedarComoCuentaPorPagar(DateTime instante)
+    {
+        if (Form != DisbursementForm.ThirdPartyPayment)
+            throw new ReglaDeCarteraException(ProblemaDeCartera.Con(CodigoResultadoInvalido,
+                "Sólo un giro a un tercero queda como cuenta por pagar.", "form", Form.ToString()));
+        AsPayable = true;
+        PaidByFile = false;
+        Status = DisbursementOrderStatus.Disbursed;
+        StatusChangedAt = instante;
+    }
+
+    /// <summary>
+    /// 2026-12-07: ¿se anula la cuenta por pagar? Sólo una <see cref="AsPayable"/> girada; si Tesorería ya la tomó para pagarla, lo dice quien llama.
+    /// </summary>
+    public ProblemaDeCartera? PuedeAnularCuentaPorPagar() =>
+        AsPayable && Status == DisbursementOrderStatus.Disbursed
+            ? null
+            : ProblemaDeCartera.Con(CodigoNoAnulable, "Sólo se anula así una cuenta por pagar al tercero que sigue vigente.", "status", Status.ToString());
+
+    /// <summary>2026-12-07: la cuenta por pagar anulada (el desembolso se reversó desde Cartera).</summary>
+    public void AnularCuentaPorPagar(int usuarioId, DateTime instante, string motivo)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(motivo);
+        ReglaDeCarteraException.SiHay(PuedeAnularCuentaPorPagar());
+        VoidRequestedAt = instante;
+        VoidRequestedByUserId = usuarioId;
+        VoidReason = motivo.Trim();
+        Status = DisbursementOrderStatus.Voided;
+        StatusChangedAt = instante;
     }
 
     /// <summary>Nulo si se puede pedir la anulación: <c>Issued</c>, sin anulación pedida y fuera de un archivo vivo (§7.4).</summary>

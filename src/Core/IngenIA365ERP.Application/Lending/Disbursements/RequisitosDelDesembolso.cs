@@ -902,6 +902,8 @@ public sealed class RequisitosDelDesembolso(
             GrossAmount = bruto,
             InKind = enEspecie,
             Subsidy = subsidio,
+            // 2026-12-07 (SOAT financiado): la validación previa pide la regla de la cuenta por pagar al tercero, no la de «desembolso por girar».
+            AsPayable = forma == DisbursementForm.ThirdPartyPayment && linea.ThirdPartyPaymentAsPayable,
         };
         return new MensajeContableDto(sobre, contenido);
     }

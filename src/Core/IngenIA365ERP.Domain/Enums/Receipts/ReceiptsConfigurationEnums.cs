@@ -120,13 +120,15 @@ public enum MiscConceptThirdPartyMode
 /// <summary>
 /// 2026-12-01 (pedido del dueño, SOAT y SOLIDARIA): cómo lleva el documento cruce un concepto vario. Ninguno: opcional (si se digita, viaja). Obligatorio: el cajero
 /// lo digita. Por período: <c>{código}-{aaaamm}</c> de la fecha valor del recibo, que el servidor pone si el ítem no trae otro (la cuenta por pagar al tercero se
-/// liquida por período). (nuevo)
+/// liquida por período). Por recibo (2026-12-07, pedido del dueño: cada SOAT identificado en Tesorería): el que digite el cajero (p. ej. la póliza) y, si lo deja
+/// vacío, el número del recibo, que se pone al confirmarlo; así nunca falta y cada pago queda como su propia cuenta por pagar. (nuevo)
 /// </summary>
 public enum MiscConceptCrossDocumentMode
 {
     None = 0,
     Required = 1,
     ByPeriod = 2,
+    ByReceipt = 3,
 }
 
 /// <summary>El estado de un talonario de contingencia (FR-186). (nuevo)</summary>

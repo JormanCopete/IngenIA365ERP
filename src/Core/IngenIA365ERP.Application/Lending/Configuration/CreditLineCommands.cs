@@ -110,6 +110,7 @@ public static class ConsultasDeLineas
             linea.CloseNotes, linea.UsuryBlockedSince, linea.UsuryBlockedByValuePublicId, linea.AdmiteCreditosNuevos, actual, historial)
         {
             IsService = linea.IsService,
+            ThirdPartyPaymentAsPayable = linea.ThirdPartyPaymentAsPayable,
         };
     }
 
@@ -413,6 +414,45 @@ public sealed class SetCreditLineServiceCommandHandler(
         {
             var linea = await db.CreditLines.FirstAsync(l => l.Id == encontrada.Value.Id, ct);
             linea.MarcarComoServicio(request.IsService);
+            await db.SaveChangesAsync(ct);
+            return Result.Success(await ConsultasDeLineas.DtoAsync(db, linea, reloj.HoyLocal, ct));
+        }, ct);
+    }
+}
+
+/// <summary>
+/// 2026-12-07 (pedido del dueño, SOAT financiado): marca o desmarca que el giro a un tercero de los créditos de esta línea quede como cuenta por pagar contable
+/// al tercero (rol <c>PagoATerceroPorPagar</c>, cruce el crédito), que Tesorería paga por «Pagar lo causado», en lugar de una orden de giro. En cualquier estado y
+/// sin versión nueva; rige para los desembolsos que vengan (lo ya girado sigue como se emitió). Auditado por el comando, con su motivo. (nuevo)
+/// </summary>
+public sealed record SetCreditLineThirdPartyPayableCommand(Guid CreditLinePublicId, bool AsPayable, string Reason)
+    : IRequest<Result<CreditLineDto>>, IOperacionIdempotente, IConMotivo
+{
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class SetCreditLineThirdPartyPayableCommandValidator : ValidadorConMotivo<SetCreditLineThirdPartyPayableCommand>
+{
+    public SetCreditLineThirdPartyPayableCommandValidator() => RuleFor(x => x.CreditLinePublicId).NotEmpty();
+}
+
+/// <summary>Una línea de captación o de aportes → <c>Lending.CreditLine.NatureMismatch</c>. (nuevo)</summary>
+public sealed class SetCreditLineThirdPartyPayableCommandHandler(
+    IApplicationDbContext db,
+    IAlcanceDeCartera alcance,
+    LendingAuditEmitter auditoria,
+    IDateTimeService reloj) : IRequestHandler<SetCreditLineThirdPartyPayableCommand, Result<CreditLineDto>>
+{
+    public async Task<Result<CreditLineDto>> Handle(SetCreditLineThirdPartyPayableCommand request, CancellationToken ct)
+    {
+        var encontrada = await ConsultasDeLineas.LineaEnAlcanceAsync(db, alcance, auditoria, request.CreditLinePublicId, seguir: false, ct);
+        if (encontrada.IsFailure) return Result.Failure<CreditLineDto>(encontrada.Error);
+        if (encontrada.Value.ValidarNaturaleza(LineNature.Placement) is { } problema) return Result.Failure<CreditLineDto>(ErroresDeLineasDeCredito.De(problema));
+
+        return await TransaccionExplicita.EjecutarAsync(db, async () =>
+        {
+            var linea = await db.CreditLines.FirstAsync(l => l.Id == encontrada.Value.Id, ct);
+            linea.MarcarGiroATerceroPorPagar(request.AsPayable);
             await db.SaveChangesAsync(ct);
             return Result.Success(await ConsultasDeLineas.DtoAsync(db, linea, reloj.HoyLocal, ct));
         }, ct);

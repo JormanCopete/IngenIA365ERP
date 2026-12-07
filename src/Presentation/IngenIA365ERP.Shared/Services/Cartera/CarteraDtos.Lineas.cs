@@ -513,6 +513,9 @@ public sealed record LineaDeCreditoDto(
 {
     public bool IsService { get; init; }
 
+    /// <summary>2026-12-07: el giro a un tercero queda como cuenta por pagar en Tesorería.</summary>
+    public bool ThirdPartyPaymentAsPayable { get; init; }
+
     /// <summary>K6b: en una línea de vivienda, el tope de tasa y los límites de la Ley 546 vigentes con su fuente; nulo en las demás.</summary>
     public ViviendaDeLineaDto? Housing { get; init; }
 }
