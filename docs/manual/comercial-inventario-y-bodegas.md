@@ -91,6 +91,10 @@ Ese código se recalcula al elegir la categoría y la marca, y se arma así:
 El ejemplo da el código `0101013`.
 
 - **La marca es obligatoria.** Si un producto no tiene marca propia, cree una marca como «Otras marcas».
+- **En una subcategoría** (una categoría que cuelga de otra, como `0201` FILTROS DE ACEITE) el código es **el de la
+  subcategoría más el consecutivo**: `0201` + `001` = `0201001`. La subcategoría ya hace de grupo y subgrupo, así que la
+  marca no entra al código ni es obligatoria. Use subcategorías para los tipos de producto y marcas para las marcas: una
+  subcategoría con nombre de marca dentro de una categoría que también numera marcas duplica la clasificación.
 - **El número de la marca lo pone el sistema**, la primera vez que se crea un producto de esa pareja categoría y marca. Si
   la pareja ya tiene productos con código de este esquema (por ejemplo, cargados con la plantilla al recodificar), toma el
   número que ellos usan. Si no, toma el siguiente al mayor usado en la categoría. Desde ahí no cambia. La numeración
