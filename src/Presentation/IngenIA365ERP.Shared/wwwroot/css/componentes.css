@@ -2047,3 +2047,12 @@ input[type="checkbox"], input[type="radio"] {
 .medio-renglon .medio-persona, .medio-renglon .medio-cuenta { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lineas-de-la-nota { max-height: 62vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 @media (max-width: 900px) { .grilla-nota-ajuste { table-layout: auto; } .lineas-de-la-nota { overflow-x: auto; } }
+
+/* 2026-12-09 (pedido del dueño): el informe diario de ventas. Un informe con encabezado de datos sueltos y bloques, cada bloque con su
+   título y sus columnas (TablaDeReporte con Encabezado y Bloques). */
+.informe-encabezado { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--gap-xs) var(--gap-lg); margin: 0 0 var(--gap-md); }
+.informe-encabezado > div { display: flex; justify-content: space-between; gap: var(--gap-sm); border-bottom: 1px solid var(--borde); padding-bottom: var(--pad-xs); }
+.informe-encabezado dt { font-size: var(--texto-sm); color: var(--texto-secundario); }
+.informe-encabezado dd { margin: 0; font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; }
+.informe-bloque { margin-top: var(--gap-md); }
+.informe-bloque > h5 { margin: 0 0 var(--gap-xs); }

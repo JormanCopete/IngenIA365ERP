@@ -8,8 +8,17 @@ namespace IngenIA365ERP.Shared.Services.Reportes;
 /// </summary>
 public sealed record ColumnaReporteDto(string Nombre, string Tipo, string? Clave)
 {
-    public bool EsNumerica => Tipo is "Entero" or "Moneda" or "Decimal" or "Porcentaje" or "Cantidad" or "Costo";
+    public bool EsNumerica => TablaReporteDto.EsTipoNumerico(Tipo);
     public bool EsOculta => Clave is not null && Clave.StartsWith('_');
+}
+
+/// <summary>Un dato del encabezado de un informe: etiqueta, valor crudo y su tipo (como el de una columna). (nuevo)</summary>
+public sealed record DatoDeEncabezadoDto(string Etiqueta, System.Text.Json.JsonElement Valor, string Tipo)
+{
+    public bool EsNumerico => TablaReporteDto.EsTipoNumerico(Tipo);
+
+    /// <summary>El valor como se pinta, con el mismo formato que las celdas.</summary>
+    public string Texto => TablaReporteDto.Texto(Valor, Tipo);
 }
 
 public sealed record FilaReporteDto(IReadOnlyList<System.Text.Json.JsonElement> Valores, string? Seccion, bool Resaltada);
@@ -22,6 +31,16 @@ public sealed record TablaReporteDto(
     FilaReporteDto? Totales,
     IReadOnlyList<string> Notas)
 {
+    /// <summary>Los datos sueltos de arriba (2026-12-09, informe diario de ventas); vacío en los demás informes.</summary>
+    public IReadOnlyList<DatoDeEncabezadoDto> Encabezado { get; init; } = [];
+
+    /// <summary>Las tablas que van una tras otra, cada una con su título y sus columnas (2026-12-09); vacío en los demás informes.</summary>
+    public IReadOnlyList<TablaReporteDto> Bloques { get; init; } = [];
+
+    /// <summary>Si un tipo de columna se alinea a la derecha como número.</summary>
+    public static bool EsTipoNumerico(string tipo) =>
+        tipo is "Entero" or "Moneda" or "MonedaConCentavos" or "Decimal" or "Porcentaje" or "Cantidad" or "Costo";
+
     /// <summary>Formatea un valor JSON según el tipo de su columna, igual que los exportadores.</summary>
     public static string Texto(System.Text.Json.JsonElement v, string tipo)
     {
@@ -34,6 +53,7 @@ public sealed record TablaReporteDto(
                 return tipo switch
                 {
                     "Moneda" => d.ToString("N0", cultura),
+                    "MonedaConCentavos" => d.ToString("N2", cultura),
                     "Entero" => d.ToString("N0", cultura),
                     "Decimal" => d.ToString("0.##", cultura),
                     "Porcentaje" => d.ToString("N2", cultura) + " %",
