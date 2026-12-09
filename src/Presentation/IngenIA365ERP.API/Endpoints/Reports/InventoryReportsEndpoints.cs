@@ -151,6 +151,8 @@ public class InventoryReportsEndpoints : ICarterModule
         // US5 (I3, T625): las diez vistas de ventas y caja (T623) y los indicios de deterioro (T624, que exige además
         // Inventory.Costs.Read). card-payments y voucher-redemptions traen datos de clientes siempre; las sales-by-* con groupBy=customer.
         // Los enums propios (class, kind, treatment, status) entran por nombre o por número.
+        // 2026-12-09 (pedido del dueño): el informe diario de ventas, en una hoja con encabezado y bloques.
+        group.MapVistaDeInventario(DailySalesReportQueryHandler.Vista, (f, q) => new DailySalesReportQuery(f, Texto(q, "categoryLevel")));
         group.MapVistaDeInventario(SalesBySessionReportQueryHandler.Vista,
             (f, q) => new SalesBySessionReportQuery(f, Id(q, "cashier"), Texto(q, "groupBy")));
         group.MapVistaDeInventario(SalesByRegisterReportQueryHandler.Vista, (f, q) => new SalesByRegisterReportQuery(f, Texto(q, "groupBy")));
@@ -292,7 +294,7 @@ public static class InventoryReportsRoutes
                     return PermissionAuthorizationFilter.NotFoundEnvelope(http);
                 if (exporta && resultado.IsSuccess)
                     await auditoria.EmitirExportacionAsync(vista.Key, filtros.ParaAuditoria(), EntregaDeInformes.Normalizar(filtros.Format),
-                        resultado.Value.Filas.Count, ct);
+                        resultado.Value.ContarFilas(), ct);
                 return await EntregaDeInformes.EntregarAsync(resultado, filtros.Format, vista.FileName, http);
             })
             .WithName($"Reportes_Inventario_{vista.Key}")

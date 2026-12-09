@@ -52,12 +52,16 @@ public static class ExportadorDeTablas
     };
 
     private static bool EsNumerica(TipoDeColumna t) => t is TipoDeColumna.Entero or TipoDeColumna.Moneda or TipoDeColumna.Decimal
-        or TipoDeColumna.Porcentaje or TipoDeColumna.Cantidad or TipoDeColumna.Costo;
+        or TipoDeColumna.Porcentaje or TipoDeColumna.Cantidad or TipoDeColumna.Costo or TipoDeColumna.MonedaConCentavos;
+
+    /// <summary>Una tabla con encabezado o bloques (2026-12-09, el informe diario de ventas) se pinta como un documento compuesto.</summary>
+    private static bool EsCompuesta(TablaExportable tabla) => tabla.Encabezado.Count > 0 || tabla.Bloques.Count > 0;
 
     // ------------------------------------------------------------------ Excel --
 
     private static byte[] Excel(TablaExportable tabla)
     {
+        if (EsCompuesta(tabla)) return ExcelCompuesto(tabla);
         using var libro = new XLWorkbook();
         var hoja = libro.AddWorksheet(Recortar(tabla.Titulo, 31));
         hoja.Cell(1, 1).Value = tabla.Titulo;
@@ -110,6 +114,79 @@ public static class ExportadorDeTablas
     }
 
     /// <summary>
+    /// Una tabla con encabezado o bloques en una sola hoja (2026-12-09): título, subtítulo, los datos del encabezado (etiqueta y valor),
+    /// la tabla principal si trae columnas, cada bloque con su título, sus columnas, sus filas, su total y sus notas, y al final las notas.
+    /// Los números van como números, con el formato de su columna.
+    /// </summary>
+    private static byte[] ExcelCompuesto(TablaExportable tabla)
+    {
+        using var libro = new XLWorkbook();
+        var hoja = libro.AddWorksheet(Recortar(tabla.Titulo, 31));
+        hoja.Cell(1, 1).Value = tabla.Titulo;
+        hoja.Cell(1, 1).Style.Font.Bold = true;
+        hoja.Cell(1, 1).Style.Font.FontSize = 14;
+        hoja.Cell(2, 1).Value = tabla.Subtitulo;
+        hoja.Cell(2, 1).Style.Font.Italic = true;
+
+        var fila = 4;
+        foreach (var dato in tabla.Encabezado)
+        {
+            hoja.Cell(fila, 1).Value = dato.Etiqueta;
+            hoja.Cell(fila, 1).Style.Font.Bold = true;
+            Celda(hoja.Cell(fila, 2), dato.Valor, dato.Tipo);
+            fila++;
+        }
+        if (tabla.Encabezado.Count > 0) fila++;
+        if (tabla.Columnas.Count > 0) fila = BloqueExcel(hoja, fila, tabla, conTitulo: false);
+        foreach (var bloque in tabla.Bloques) fila = BloqueExcel(hoja, fila, bloque, conTitulo: true);
+        foreach (var nota in tabla.Notas) { hoja.Cell(fila++, 1).Value = nota; }
+        hoja.Columns().AdjustToContents(4, Math.Max(5, fila));
+        using var ms = new MemoryStream();
+        libro.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    /// <summary>Escribe un bloque desde <paramref name="fila"/> y devuelve la fila siguiente, con una en blanco de separación.</summary>
+    private static int BloqueExcel(IXLWorksheet hoja, int fila, TablaExportable bloque, bool conTitulo)
+    {
+        if (conTitulo)
+        {
+            hoja.Cell(fila, 1).Value = bloque.Titulo;
+            hoja.Cell(fila, 1).Style.Font.Bold = true;
+            hoja.Cell(fila, 1).Style.Font.FontSize = 12;
+            fila++;
+        }
+        for (var i = 0; i < bloque.Columnas.Count; i++) hoja.Cell(fila, i + 1).Value = bloque.Columnas[i].Nombre;
+        if (bloque.Columnas.Count > 0)
+        {
+            var encabezado = hoja.Range(fila, 1, fila, bloque.Columnas.Count);
+            encabezado.Style.Font.Bold = true;
+            encabezado.Style.Fill.BackgroundColor = XLColor.FromHtml("#E2D8EA");
+        }
+        fila++;
+        foreach (var f in bloque.Filas)
+        {
+            for (var i = 0; i < bloque.Columnas.Count; i++) Celda(hoja.Cell(fila, i + 1), f.Valores.ElementAtOrDefault(i), bloque.Columnas[i].Tipo);
+            if (f.Resaltada && bloque.Columnas.Count > 0) hoja.Range(fila, 1, fila, bloque.Columnas.Count).Style.Font.Bold = true;
+            fila++;
+        }
+        if (bloque.Totales is { } t && bloque.Columnas.Count > 0)
+        {
+            for (var i = 0; i < bloque.Columnas.Count; i++) Celda(hoja.Cell(fila, i + 1), t.Valores.ElementAtOrDefault(i), bloque.Columnas[i].Tipo);
+            var rango = hoja.Range(fila, 1, fila, bloque.Columnas.Count);
+            rango.Style.Font.Bold = true;
+            rango.Style.Border.TopBorder = XLBorderStyleValues.Thin;
+            fila++;
+        }
+        foreach (var nota in bloque.Notas)
+        {
+            hoja.Cell(fila, 1).Value = nota;
+            hoja.Cell(fila++, 1).Style.Font.Italic = true;
+        }
+        return fila + 1;
+    }
+
+    /// <summary>
     /// Feature 010 (FR-012): una hoja más por sección —el fondo de cesantías— con el mismo
     /// encabezado, sólo sus filas y un subtotal de las columnas numéricas. El nombre de la hoja
     /// respeta el límite de 31 caracteres y los que Excel prohíbe; si dos secciones chocan, se numeran.
@@ -150,7 +227,7 @@ public static class ExportadorDeTablas
             for (var i = 1; i < tabla.Columnas.Count; i++)
             {
                 var tipo = tabla.Columnas[i].Tipo;
-                if (tipo is not (TipoDeColumna.Moneda or TipoDeColumna.Decimal or TipoDeColumna.Cantidad or TipoDeColumna.Costo)) continue;
+                if (tipo is not (TipoDeColumna.Moneda or TipoDeColumna.MonedaConCentavos or TipoDeColumna.Decimal or TipoDeColumna.Cantidad or TipoDeColumna.Costo)) continue;
                 var suma = detalle.Select(f => f.Valores.ElementAtOrDefault(i)).OfType<decimal>().Sum();
                 Celda(hoja.Cell(fila, i + 1), suma, tipo);
             }
@@ -203,6 +280,7 @@ public static class ExportadorDeTablas
     public static string FormatoNumerico(TipoDeColumna tipo) => tipo switch
     {
         TipoDeColumna.Moneda => "#,##0",
+        TipoDeColumna.MonedaConCentavos => "#,##0.00",
         TipoDeColumna.Porcentaje => @"#,##0.00 ""%""",
         TipoDeColumna.Cantidad => "#,##0.0000",
         TipoDeColumna.Costo => "#,##0.000000",
@@ -224,44 +302,69 @@ public static class ExportadorDeTablas
             body.Append(Parrafo(tabla.Titulo, negrita: true, tamano: 28));
             body.Append(Parrafo(tabla.Subtitulo, cursiva: true, tamano: 20));
 
-            var conSeccion = tabla.Filas.Any(f => f.Seccion is not null);
-            var t = new Table();
-            var props = new TableProperties(
-                new TableBorders(
-                    new TopBorder { Val = BorderValues.Single, Size = 4 }, new BottomBorder { Val = BorderValues.Single, Size = 4 },
-                    new LeftBorder { Val = BorderValues.Single, Size = 4 }, new RightBorder { Val = BorderValues.Single, Size = 4 },
-                    new InsideHorizontalBorder { Val = BorderValues.Single, Size = 2 }, new InsideVerticalBorder { Val = BorderValues.Single, Size = 2 }),
-                new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" });
-            t.AppendChild(props);
-
-            var encabezado = new TableRow();
-            if (conSeccion) encabezado.Append(CeldaWord("Sección", negrita: true, sombreado: true));
-            foreach (var c in tabla.Columnas) encabezado.Append(CeldaWord(c.Nombre, negrita: true, sombreado: true, derecha: EsNumerica(c.Tipo)));
-            t.Append(encabezado);
-
-            foreach (var f in tabla.Filas)
+            if (EsCompuesta(tabla))
             {
-                var tr = new TableRow();
-                if (conSeccion) tr.Append(CeldaWord(f.Seccion ?? string.Empty));
-                for (var i = 0; i < tabla.Columnas.Count; i++)
-                    tr.Append(CeldaWord(Texto(f.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo), negrita: f.Resaltada, derecha: EsNumerica(tabla.Columnas[i].Tipo)));
-                t.Append(tr);
+                if (tabla.Encabezado.Count > 0) body.Append(EncabezadoWord(tabla.Encabezado));
+                if (tabla.Columnas.Count > 0) body.Append(TablaWord(tabla));
+                foreach (var bloque in tabla.Bloques)
+                {
+                    body.Append(Parrafo(bloque.Titulo, negrita: true, tamano: 24));
+                    body.Append(TablaWord(bloque));
+                    foreach (var nota in bloque.Notas) body.Append(Parrafo(nota, cursiva: true, tamano: 16));
+                }
             }
-            if (tabla.Totales is { } tot)
-            {
-                var tr = new TableRow();
-                if (conSeccion) tr.Append(CeldaWord(string.Empty, negrita: true));
-                for (var i = 0; i < tabla.Columnas.Count; i++)
-                    tr.Append(CeldaWord(Texto(tot.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo), negrita: true, derecha: EsNumerica(tabla.Columnas[i].Tipo)));
-                t.Append(tr);
-            }
-            body.Append(t);
+            else body.Append(TablaWord(tabla));
             foreach (var nota in tabla.Notas) body.Append(Parrafo(nota, tamano: 18));
             body.Append(new SectionProperties(new W.PageSize { Width = 15840, Height = 12240, Orient = PageOrientationValues.Landscape },
                 new PageMargin { Top = 720, Bottom = 720, Left = 720, Right = 720 }));
             main.Document.Save();
         }
         return ms.ToArray();
+    }
+
+    /// <summary>Los datos del encabezado como una tabla de dos columnas, etiqueta y valor, sin bordes.</summary>
+    private static Table EncabezadoWord(IReadOnlyList<DatoDeEncabezado> datos)
+    {
+        var t = new Table(new TableProperties(new TableWidth { Type = TableWidthUnitValues.Pct, Width = "2500" }));
+        foreach (var dato in datos)
+            t.Append(new TableRow(CeldaWord(dato.Etiqueta, negrita: true), CeldaWord(Texto(dato.Valor, dato.Tipo), derecha: EsNumerica(dato.Tipo))));
+        return t;
+    }
+
+    private static Table TablaWord(TablaExportable tabla)
+    {
+        var conSeccion = tabla.Filas.Any(f => f.Seccion is not null);
+        var t = new Table();
+        var props = new TableProperties(
+            new TableBorders(
+                new TopBorder { Val = BorderValues.Single, Size = 4 }, new BottomBorder { Val = BorderValues.Single, Size = 4 },
+                new LeftBorder { Val = BorderValues.Single, Size = 4 }, new RightBorder { Val = BorderValues.Single, Size = 4 },
+                new InsideHorizontalBorder { Val = BorderValues.Single, Size = 2 }, new InsideVerticalBorder { Val = BorderValues.Single, Size = 2 }),
+            new TableWidth { Type = TableWidthUnitValues.Pct, Width = "5000" });
+        t.AppendChild(props);
+
+        var encabezado = new TableRow();
+        if (conSeccion) encabezado.Append(CeldaWord("Sección", negrita: true, sombreado: true));
+        foreach (var c in tabla.Columnas) encabezado.Append(CeldaWord(c.Nombre, negrita: true, sombreado: true, derecha: EsNumerica(c.Tipo)));
+        t.Append(encabezado);
+
+        foreach (var f in tabla.Filas)
+        {
+            var tr = new TableRow();
+            if (conSeccion) tr.Append(CeldaWord(f.Seccion ?? string.Empty));
+            for (var i = 0; i < tabla.Columnas.Count; i++)
+                tr.Append(CeldaWord(Texto(f.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo), negrita: f.Resaltada, derecha: EsNumerica(tabla.Columnas[i].Tipo)));
+            t.Append(tr);
+        }
+        if (tabla.Totales is { } tot)
+        {
+            var tr = new TableRow();
+            if (conSeccion) tr.Append(CeldaWord(string.Empty, negrita: true));
+            for (var i = 0; i < tabla.Columnas.Count; i++)
+                tr.Append(CeldaWord(Texto(tot.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo), negrita: true, derecha: EsNumerica(tabla.Columnas[i].Tipo)));
+            t.Append(tr);
+        }
+        return t;
     }
 
     private static Paragraph Parrafo(string texto, bool negrita = false, bool cursiva = false, int tamano = 22)
@@ -287,7 +390,7 @@ public static class ExportadorDeTablas
 
     private static byte[] Pdf(TablaExportable tabla)
     {
-        var conSeccion = tabla.Filas.Any(f => f.Seccion is not null);
+        if (EsCompuesta(tabla)) return PdfCompuesto(tabla);
         var documento = QuestPDF.Fluent.Document.Create(c => c.Page(page =>
         {
             page.Size(tabla.Columnas.Count > 7 ? PageSizes.Letter.Landscape() : PageSizes.Letter);
@@ -299,41 +402,7 @@ public static class ExportadorDeTablas
                 h.Item().Text(tabla.Subtitulo).FontSize(9).Italic();
                 h.Item().PaddingBottom(6);
             });
-            page.Content().Table(t =>
-            {
-                t.ColumnsDefinition(cols =>
-                {
-                    if (conSeccion) cols.ConstantColumn(70);
-                    foreach (var col in tabla.Columnas) cols.RelativeColumn(EsNumerica(col.Tipo) ? 2 : col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
-                });
-                t.Header(h =>
-                {
-                    if (conSeccion) h.Cell().Element(Encabezado).Text("Sección");
-                    foreach (var col in tabla.Columnas)
-                        h.Cell().Element(Encabezado).AlignRight(EsNumerica(col.Tipo)).Text(col.Nombre).Bold();
-                });
-                string? seccionAnterior = null;
-                foreach (var f in tabla.Filas)
-                {
-                    if (conSeccion)
-                    {
-                        t.Cell().Element(CeldaPdf).Text(f.Seccion == seccionAnterior ? string.Empty : f.Seccion ?? string.Empty).Bold();
-                        seccionAnterior = f.Seccion;
-                    }
-                    for (var i = 0; i < tabla.Columnas.Count; i++)
-                    {
-                        var texto = Texto(f.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo);
-                        var celda = t.Cell().Element(CeldaPdf).AlignRight(EsNumerica(tabla.Columnas[i].Tipo));
-                        if (f.Resaltada) celda.Text(texto).Bold(); else celda.Text(texto);
-                    }
-                }
-                if (tabla.Totales is { } tot)
-                {
-                    if (conSeccion) t.Cell().Element(CeldaTotal).Text(string.Empty);
-                    for (var i = 0; i < tabla.Columnas.Count; i++)
-                        t.Cell().Element(CeldaTotal).AlignRight(EsNumerica(tabla.Columnas[i].Tipo)).Text(Texto(tot.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo)).Bold();
-                }
-            });
+            page.Content().Table(t => TablaPdf(t, tabla));
             page.Footer().Column(f =>
             {
                 foreach (var nota in tabla.Notas) f.Item().Text(nota).FontSize(7);
@@ -341,6 +410,102 @@ public static class ExportadorDeTablas
             });
         }));
         return documento.GeneratePdf();
+    }
+
+    /// <summary>
+    /// Una tabla con encabezado o bloques (2026-12-09, el informe diario de ventas): el encabezado en dos pares de etiqueta y valor por
+    /// renglón, cada bloque con su título pegado a su tabla (<c>EnsureSpace</c>: un título no queda solo al pie de una página) y sus notas, y
+    /// las notas generales al final del contenido, no en el pie: en el pie se repetirían en cada página. Horizontal si algún bloque pasa de
+    /// ocho columnas.
+    /// </summary>
+    private static byte[] PdfCompuesto(TablaExportable tabla)
+    {
+        var horizontal = tabla.Bloques.Append(tabla).Any(b => b.Columnas.Count > 8);
+        var documento = QuestPDF.Fluent.Document.Create(c => c.Page(page =>
+        {
+            page.Size(horizontal ? PageSizes.Letter.Landscape() : PageSizes.Letter);
+            page.Margin(28);
+            page.DefaultTextStyle(x => x.FontSize(8));
+            page.Header().Column(h =>
+            {
+                h.Item().Text(tabla.Titulo).FontSize(14).Bold();
+                h.Item().Text(tabla.Subtitulo).FontSize(9).Italic();
+                h.Item().PaddingBottom(6);
+            });
+            page.Content().Column(col =>
+            {
+                if (tabla.Encabezado.Count > 0)
+                    col.Item().PaddingBottom(8).Table(t =>
+                    {
+                        t.ColumnsDefinition(cols => { cols.RelativeColumn(3); cols.RelativeColumn(3); cols.ConstantColumn(16); cols.RelativeColumn(3); cols.RelativeColumn(3); });
+                        for (var i = 0; i < tabla.Encabezado.Count; i += 2)
+                        {
+                            DatoPdf(t, tabla.Encabezado[i]);
+                            t.Cell();
+                            if (i + 1 < tabla.Encabezado.Count) DatoPdf(t, tabla.Encabezado[i + 1]);
+                            else { t.Cell(); t.Cell(); }
+                        }
+                    });
+                if (tabla.Columnas.Count > 0) col.Item().Table(t => TablaPdf(t, tabla));
+                foreach (var bloque in tabla.Bloques)
+                {
+                    col.Item().PaddingTop(10).EnsureSpace(70).Column(b =>
+                    {
+                        b.Item().PaddingBottom(3).Text(bloque.Titulo).FontSize(10).Bold();
+                        b.Item().Table(t => TablaPdf(t, bloque));
+                        foreach (var nota in bloque.Notas) b.Item().PaddingTop(2).Text(nota).FontSize(7).Italic();
+                    });
+                }
+                if (tabla.Notas.Count > 0)
+                    col.Item().PaddingTop(10).Column(n => { foreach (var nota in tabla.Notas) n.Item().Text(nota).FontSize(7); });
+            });
+            page.Footer().AlignRight().Text(x => { x.Span("Página "); x.CurrentPageNumber(); x.Span(" de "); x.TotalPages(); });
+        }));
+        return documento.GeneratePdf();
+    }
+
+    private static void DatoPdf(TableDescriptor t, DatoDeEncabezado dato)
+    {
+        t.Cell().PaddingVertical(1).Text(dato.Etiqueta).Bold();
+        t.Cell().PaddingVertical(1).AlignRight(EsNumerica(dato.Tipo)).Text(Texto(dato.Valor, dato.Tipo));
+    }
+
+    /// <summary>Las columnas, el encabezado, las filas (con su sección) y el total de una tabla, dentro de un <c>Table</c> de QuestPDF.</summary>
+    private static void TablaPdf(TableDescriptor t, TablaExportable tabla)
+    {
+        var conSeccion = tabla.Filas.Any(f => f.Seccion is not null);
+        t.ColumnsDefinition(cols =>
+        {
+            if (conSeccion) cols.ConstantColumn(70);
+            foreach (var col in tabla.Columnas) cols.RelativeColumn(EsNumerica(col.Tipo) ? 2 : col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
+        });
+        t.Header(h =>
+        {
+            if (conSeccion) h.Cell().Element(Encabezado).Text("Sección");
+            foreach (var col in tabla.Columnas)
+                h.Cell().Element(Encabezado).AlignRight(EsNumerica(col.Tipo)).Text(col.Nombre).Bold();
+        });
+        string? seccionAnterior = null;
+        foreach (var f in tabla.Filas)
+        {
+            if (conSeccion)
+            {
+                t.Cell().Element(CeldaPdf).Text(f.Seccion == seccionAnterior ? string.Empty : f.Seccion ?? string.Empty).Bold();
+                seccionAnterior = f.Seccion;
+            }
+            for (var i = 0; i < tabla.Columnas.Count; i++)
+            {
+                var texto = Texto(f.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo);
+                var celda = t.Cell().Element(CeldaPdf).AlignRight(EsNumerica(tabla.Columnas[i].Tipo));
+                if (f.Resaltada) celda.Text(texto).Bold(); else celda.Text(texto);
+            }
+        }
+        if (tabla.Totales is { } tot)
+        {
+            if (conSeccion) t.Cell().Element(CeldaTotal).Text(string.Empty);
+            for (var i = 0; i < tabla.Columnas.Count; i++)
+                t.Cell().Element(CeldaTotal).AlignRight(EsNumerica(tabla.Columnas[i].Tipo)).Text(Texto(tot.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo)).Bold();
+        }
     }
 
     private static IContainer Encabezado(IContainer c) => c.Background("#E2D8EA").Padding(3).BorderBottom(1).BorderColor(Colors.Grey.Medium);

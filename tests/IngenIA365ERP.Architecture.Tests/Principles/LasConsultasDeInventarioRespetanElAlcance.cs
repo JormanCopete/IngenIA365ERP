@@ -79,6 +79,8 @@ public class LasConsultasDeInventarioRespetanElAlcance
         "GetSalesDocumentCreditQueryHandler",
         // I3 (T623, T624): las vistas de ventas y caja y los indicios de deterioro.
         "SalesBySessionReportQueryHandler",
+        // 2026-12-09: el informe diario de ventas.
+        "DailySalesReportQueryHandler",
         "SalesByRegisterReportQueryHandler",
         "SalesByPaymentMeansReportQueryHandler",
         // 2026-11-23: el detalle por venta y medio, sobre los mismos documentos visibles.

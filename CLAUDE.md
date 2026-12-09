@@ -950,6 +950,15 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     mientras quede costo sin enviar (`CostoPendienteParaElCierre`, por `IEstadoOperativoParaElCierre`).
   - Migración aditiva `CostoDeVentaAlCierre`. Receta: `docs/manual/costo-de-venta-al-cierre.md`.
 
+- **Informe diario de ventas (2026-12-09, pedido del dueño)**: primera vista de `/ventas/informes` (`daily-sales`,
+  `DailySalesReportQuery`, con `Inventory.Reports.View/Export`, sin migración). Un día (o un rango consolidado con «Por día»), filtrable por punto,
+  caja y tipo, agrupado por categoría principal o subcategoría (`categoryLevel`); encabezado y bloques: numeración por serie con saltos, por
+  categoría y tarifa de IVA, por medio de pago, por punto y caja y notas crédito, que se restan en el neto. Usa las cifras selladas en cada documento
+  y cuadra al centavo; lo que no cuadra sale como renglón «Diferencia con…». Para eso `TablaExportable` ganó `Encabezado`, `Bloques`, `ContarFilas()` y
+  el tipo `MonedaConCentavos`. `TablaDeReporte` y los tres exportadores los pintan, y las tablas sin bloques no cambian. Es un informe de control, sin
+  consecutivo (el comprobante de informe diario dejó de ser obligatorio con el documento equivalente electrónico). Receta:
+  `docs/manual/comercial-ventas-y-pos.md` § Informes de ventas.
+
 - **Cartera financiera (feature 013, rama `013-cartera-financiera`, K1 a K6b construidas (fases 1–23) y Polish local (fase 24,
   2026-10-17); rama local, sin merge ni despliegue)**: Cartera desde cero (créditos del sector solidario) en reemplazo de la heredada, por entregas K1–K6b; K1
   es el mínimo para salir en vivo y **no sale sin Recaudo y Tesorería** (en prueba, un recaudador y una tesorería de
