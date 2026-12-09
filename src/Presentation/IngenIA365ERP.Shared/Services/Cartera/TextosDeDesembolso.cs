@@ -99,6 +99,26 @@ public static class TextosDeDesembolso
     public static string Pendiente(string motivo) =>
         string.IsNullOrWhiteSpace(motivo) ? "—" : char.ToUpperInvariant(motivo[0]) + motivo[1..] + (motivo.EndsWith('.') ? "" : ".");
 
+    /// <summary>2026-12-09: el código de la validación previa contable sin poder contabilizar; sus hallazgos van en <c>Prevalidation.Errors</c>.</summary>
+    public const string NoContabilizable = "Lending.Prevalidation.NotPostable";
+
+    /// <summary>
+    /// 2026-12-09: un hallazgo de la validación previa en una frase: el rol y la cuenta, el motivo que dio Contabilidad y quién lo corrige
+    /// («Giro a tercero por pagar (Tesorería) · cuenta 24109503: La cuenta 24109503 exige documento cruce (tipo y número). Lo corrige: Contabilidad.»).
+    /// </summary>
+    public static string Hallazgo(IngenIA365ERP.Shared.Services.Contabilidad.HallazgoDeCarteraDto h)
+    {
+        ArgumentNullException.ThrowIfNull(h);
+        var donde = string.Join(" · ", new[]
+        {
+            h.Role is null ? null : IngenIA365ERP.Shared.Services.Contabilidad.TextosDeContabilidadDeCartera.Rol(h.Role),
+            string.IsNullOrWhiteSpace(h.AccountCode) ? null : $"cuenta {h.AccountCode}",
+        }.OfType<string>());
+        var motivo = string.IsNullOrWhiteSpace(h.Message) ? "sin detalle" : h.Message.Trim();
+        var quien = h.WhoFixes is { } w ? $" Lo corrige: {IngenIA365ERP.Shared.Services.Contabilidad.TextosDeContabilidadDeCartera.ModuloQueCorrige(w.Module)}." : "";
+        return (donde.Length == 0 ? motivo : $"{donde}: {motivo}") + (motivo.EndsWith('.') ? "" : ".") + quien;
+    }
+
     /// <summary>Qué significa cada código que impide desembolsar, en palabras de quien opera.</summary>
     public static string Bloqueo(string codigo) => codigo switch
     {
@@ -122,7 +142,8 @@ public static class TextosDeDesembolso
         "Lending.Payoff.MustMatchApplication" => "Las recogidas pedidas no son las que autorizó la solicitud",
         "Lending.Payoff.NotPayable" => "Un producto a recoger no se puede pagar (castigado, en insolvencia o pendiente de giro)",
         "Lending.Disbursement.NetNotPositive" => "Lo recogido no deja neto por girar",
-        "Lending.Prevalidation.NotPostable" => "Contabilidad no tiene regla para contabilizar el desembolso",
+        // 2026-12-09: no siempre es la regla (puede ser la cuenta: inactiva, sin cruce…); el motivo de cada hallazgo va debajo (Hallazgo).
+        NoContabilizable => "Contabilidad no puede registrar el desembolso",
         "Lending.Security.UserWithoutPerson" => "Su usuario no está asociado a una persona del maestro",
         _ => "Hay un requisito sin cumplir: revise el detalle al confirmar",
     };

@@ -305,7 +305,11 @@ public sealed class CorridasDeCargoMasivo(
         return await simulador.SimularAsync(linea, pedido, new PerfilParaLaBanda(DebtorKind.Associate, false, null), run.ChargeDate, validarRangos: true, ct);
     }
 
-    /// <summary>El hecho como se emitiría, para la validación previa: capital contra la contrapartida del cargo de la línea, en la sucursal.</summary>
+    /// <summary>
+    /// El hecho como se emitiría, para la validación previa: capital contra la contrapartida del cargo de la línea, en la sucursal. 2026-12-09: con el
+    /// crédito provisional (<see cref="ValidacionPreviaContableDeCartera.CreditoProvisional"/>): la obligación todavía no existe y su número es el
+    /// documento cruce de las cuentas que lo exigen.
+    /// </summary>
     public static MensajeContableDto HechoParaValidar(CreditLine linea, SimulacionCalculada sim, Guid sucursal, DateOnly fecha, decimal monto,
         Guid deudor = default, Guid contraparte = default)
     {
@@ -320,6 +324,7 @@ public sealed class CorridasDeCargoMasivo(
         };
         var contenido = new CargoMasivoRegistradoV1
         {
+            Loan = ValidacionPreviaContableDeCartera.CreditoProvisional,
             DebtorPersonPublicId = deudor,
             CounterpartPersonPublicId = contraparte,
             ValueDate = fecha,
