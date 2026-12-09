@@ -20,6 +20,12 @@ public sealed class NotasDeAjusteClient(HttpClient http, CentralAuthClient auth)
     /// <summary>La ruta base del plano para <c>ImportarPlantilla</c>.</summary>
     public const string RutaDelPlano = Ruta + "/plano";
 
+    /// <summary>
+    /// 2026-12-09 (entrega E): los saldos para digitar las líneas contables, los mismos del comprobante con el permiso de las notas; las ventanas de
+    /// Contabilidad los leen con <c>ContabilidadClient.FuenteEn(RutaDeSaldos)</c>.
+    /// </summary>
+    public const string RutaDeSaldos = Ruta + "/accounting/entry-balances";
+
     /// <summary>El código del 409 cuando la nota cambió entre lo revisado y lo que se envía o aprueba.</summary>
     public const string VistaCambiada = "Lending.Adjustment.PreviewChanged";
 
@@ -33,6 +39,10 @@ public sealed class NotasDeAjusteClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<OpcionesDePersonaEnAjusteDto>> OpcionesDePersonaAsync(Guid persona, CancellationToken ct = default) =>
         Enviar<OpcionesDePersonaEnAjusteDto>(HttpMethod.Get, $"{Ruta}/persons/{persona}/options", null, null, ct);
+
+    /// <summary>2026-12-09 (entrega E): los tipos de documento cruce activos de Contabilidad, para el cruce de las líneas contables.</summary>
+    public Task<ResultadoDeInventario<List<Contabilidad.TipoCruceDto>>> TiposDeCruceAsync(CancellationToken ct = default) =>
+        Enviar<List<Contabilidad.TipoCruceDto>>(HttpMethod.Get, $"{Ruta}/accounting/cross-types", null, null, ct);
 
     public Task<ResultadoDeInventario<List<CuentaDeAjusteDto>>> CuentasAsync(string? buscar, int cuantas = 50, CancellationToken ct = default) =>
         Enviar<List<CuentaDeAjusteDto>>(HttpMethod.Get, ConQuery($"{Ruta}/accounts", Query(("search", buscar), ("take", Texto(cuantas)))), null, null, ct);

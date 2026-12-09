@@ -40,6 +40,8 @@ public static class PlantillaDeNotasDeAjuste
         public const string CentroDeCosto = "centroDeCosto";
         public const string Sucursal = "sucursal";
         public const string DocumentoCruce = "documentoCruce";
+        /// <summary>2026-12-09 (entrega E): el tipo del documento cruce; opcional, vacío = OT. (nuevo)</summary>
+        public const string TipoDeCruce = "tipoDeCruce";
         public const string Detalle = "detalle";
     }
 
@@ -117,6 +119,8 @@ public static class PlantillaDeNotasDeAjuste
             new(C.CentroDeCosto, TipoDeValor.CentroDeCosto, Largo: 120, Reglas: "CuentaContable: código o nombre del centro de costo si la cuenta lo exige", Ejemplo: ""),
             new(C.Sucursal, TipoDeValor.Sucursal, Largo: 120, Reglas: "CuentaContable: código o nombre de la agencia; vacío = la oficina de la nota", Ejemplo: ""),
             new(C.DocumentoCruce, TipoDeValor.Texto, Largo: 40, Reglas: "CuentaContable: documento cruce si la cuenta lo exige", Ejemplo: ""),
+            new(C.TipoDeCruce, TipoDeValor.Codigo, Largo: 10,
+                Reglas: "CuentaContable: código del tipo de documento cruce de Contabilidad (FV, CC…); vacío = OT", Ejemplo: ""),
             new(C.Detalle, TipoDeValor.Texto, Largo: 200, Reglas: "texto libre de la línea", Ejemplo: "Abono por cruce de aportes"),
         ]),
     ]);
@@ -168,6 +172,7 @@ public sealed class ImportAdjustmentNoteLinesCommandHandler(
         public const string CentroDeCosto = PlantillaDeNotasDeAjuste.C.CentroDeCosto;
         public const string Sucursal = PlantillaDeNotasDeAjuste.C.Sucursal;
         public const string DocumentoCruce = PlantillaDeNotasDeAjuste.C.DocumentoCruce;
+        public const string TipoDeCruce = PlantillaDeNotasDeAjuste.C.TipoDeCruce;
         public const string Detalle = PlantillaDeNotasDeAjuste.C.Detalle;
     }
 
@@ -176,6 +181,7 @@ public sealed class ImportAdjustmentNoteLinesCommandHandler(
     {
         ["person"] = C.Persona, ["kind"] = C.Clase, ["operation"] = C.Operacion, ["amount"] = C.Valor, ["product"] = C.Producto,
         ["concept"] = C.Concepto, ["account"] = C.CuentaContable, ["thirdParty"] = C.Tercero, ["costCenter"] = C.CentroDeCosto, ["branch"] = C.Sucursal,
+        ["crossDocumentType"] = C.TipoDeCruce,
     };
 
     public Task<Result<ImportResultDto>> Handle(ImportAdjustmentNoteLinesCommand request, CancellationToken ct) =>
@@ -230,6 +236,7 @@ public sealed class ImportAdjustmentNoteLinesCommandHandler(
             var concepto = fila.Codigo(C.Concepto, 20);
             var cuenta = fila.Texto(C.CuentaContable, 20);
             var cruce = fila.Texto(C.DocumentoCruce, 40);
+            var tipoDeCruce = fila.Codigo(C.TipoDeCruce, 10)?.ToUpperInvariant();
             var detalle = fila.Texto(C.Detalle, 200);
             int? modalidadDeCredito = null, modalidadDeCuenta = null;
             if (clase == AdjustmentLineKind.Loan) modalidadDeCredito = (int?)fila.Enumeracion(C.Modalidad, PlantillaDeNotasDeAjuste.ModalidadesDeCredito);
@@ -265,7 +272,8 @@ public sealed class ImportAdjustmentNoteLinesCommandHandler(
 
             entradas.Add(new AdjustmentLineInput(persona.Value, clase.Value, operacion.Value, valor.Value,
                 ProductNumber: producto, MiscConceptCode: concepto, LoanModality: modalidadDeCredito, AccountModality: modalidadDeCuenta, AccountCode: cuenta,
-                ThirdPartyPersonPublicId: tercero, CostCenterPublicId: centro, AccountBranchPublicId: sucursal, CrossDocument: cruce, Detail: detalle));
+                ThirdPartyPersonPublicId: tercero, CostCenterPublicId: centro, AccountBranchPublicId: sucursal, CrossDocument: cruce, Detail: detalle,
+                CrossDocumentType: tipoDeCruce));
             filaDeEntrada.Add(fila);
         }
         if (ctx.HayErrores || entradas.Count == 0) return;

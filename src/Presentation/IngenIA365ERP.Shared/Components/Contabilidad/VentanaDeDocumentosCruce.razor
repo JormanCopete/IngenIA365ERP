@@ -3,7 +3,8 @@
 
 @* 2026-12-02 (pedido del dueño, F8 en el comprobante): los últimos documentos cruce del tercero de la línea en su cuenta, con el saldo de cada
    uno a la fecha del comprobante (por naturaleza de la cuenta). Elegir uno lo pone en la línea; «Elegir y cancelar el saldo» además lleva a la
-   línea el valor que lo deja en cero. Si el documento no existe todavía, «Documento cruce nuevo» lo pone con su tipo, número y valor. *@
+   línea el valor que lo deja en cero. Si el documento no existe todavía, «Documento cruce nuevo» lo pone con su tipo, número y valor.
+   2026-12-09 (feature 035, entrega E): con Fuente, los documentos salen de quien la usa (las notas de ajuste de cartera, con su permiso). *@
 <SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="@Titulo" Width="780px" IsModal="true" ShowCloseIcon="true" CloseOnEscape="true">
     <DialogTemplates>
         <Content>
@@ -93,6 +94,8 @@
     /// <summary>El tipo de cruce que ya trae la línea, para proponerlo en el documento nuevo.</summary>
     [Parameter] public string? TipoPropuesto { get; set; }
     [Parameter] public EventCallback<Eleccion> OnElegido { get; set; }
+    /// <summary>De dónde salen los documentos cruce con saldo; nula = Contabilidad.</summary>
+    [Parameter] public IFuenteDeSaldosContables? Fuente { get; set; }
 
     private readonly EstadoDeCarga _carga = new();
     private List<DocumentoCruceConSaldoDto> _documentos = [];
@@ -123,7 +126,7 @@
     {
         if (Cuenta is null || Tercero is null) { _documentos = []; return; }
         using var carga = _carga.Iniciar();
-        var r = await Contabilidad.DocumentosCruceConSaldoAsync(Cuenta.PublicId, Tercero.PublicId, DateOnly.FromDateTime(Fecha), _soloAbiertos, _cuantos);
+        var r = await (Fuente ?? Contabilidad).DocumentosCruceConSaldoAsync(Cuenta.PublicId, Tercero.PublicId, DateOnly.FromDateTime(Fecha), _soloAbiertos, _cuantos);
         _documentos = r.IsSuccess ? [.. r.Value!] : [];
     }
 

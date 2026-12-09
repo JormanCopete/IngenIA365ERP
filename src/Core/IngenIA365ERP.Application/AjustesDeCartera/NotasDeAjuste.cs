@@ -72,7 +72,7 @@ public sealed class NotasDeAjuste(IApplicationDbContext db, IAjustesEnRecaudo re
         return new AdjustmentNoteLineDto(l.Ordinal, persona.PublicId, persona.Document, persona.Name, l.Kind.ToString(), l.Operation.ToString(),
             ContenidoDeLaNota.Lado(l.Kind, l.Operation), l.Amount, l.ProductPublicId, l.ProductNumber, concepto?.PublicId, concepto?.Code, concepto?.Name,
             l.LoanModality, l.AccountModality, cuenta?.PublicId, cuenta?.Code, cuenta?.Name, tercero?.PublicId, tercero?.Name, centro?.Item1, centro?.Item2,
-            sucursal?.Item1, sucursal?.Item2, l.CrossDocument, l.Detail, l.ReceiptPublicId, l.ReceiptNumber, l.CreditBalancePublicId);
+            sucursal?.Item1, sucursal?.Item2, l.CrossDocument, l.Detail, l.ReceiptPublicId, l.ReceiptNumber, l.CreditBalancePublicId, l.CrossDocumentType);
     }
 
     /// <summary>
@@ -112,6 +112,14 @@ public sealed class NotasDeAjuste(IApplicationDbContext db, IAjustesEnRecaudo re
         var propuesta = nota.ReasonId is { } motivo
             ? await db.AdjustmentReasons.AsNoTracking().Where(r => r.Id == motivo).Select(r => r.ProposedAccountId).FirstOrDefaultAsync(ct)
             : null;
+
+        // 2026-12-09 (entrega E): los tipos de documento cruce que nombran las líneas contables, para decir en la fila si alguno no existe.
+        var tiposPedidos = filas.Where(f => f.Kind == AdjustmentLineKind.LedgerAccount && !string.IsNullOrWhiteSpace(f.CrossDocumentType))
+            .Select(f => f.CrossDocumentType!.Trim().ToUpperInvariant()).Distinct().ToList();
+        var tiposDeCruce = tiposPedidos.Count == 0
+            ? new HashSet<string>(StringComparer.Ordinal)
+            : (await db.CrossDocumentTypes.AsNoTracking().Where(t => tiposPedidos.Contains(t.Code) && t.IsActive && !t.IsDeleted).Select(t => t.Code)
+                .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
         var centrosPedidos = filas.Where(f => f.CostCenterPublicId is not null).Select(f => f.CostCenterPublicId!.Value).Distinct().ToList();
         var centros = centrosPedidos.Count == 0
@@ -198,6 +206,12 @@ public sealed class NotasDeAjuste(IApplicationDbContext db, IAjustesEnRecaudo re
                     {
                         if (sucursales.TryGetValue(bs, out var sucursal)) linea.AccountBranchId = sucursal;
                         else Falla("branch", "La sucursal no existe.");
+                    }
+                    // El tipo del cruce sólo vale con su número; sin tipo el comprobante usa «OT», como antes de la entrega E.
+                    if (linea.CrossDocument is not null && Texto(f.CrossDocumentType, 10)?.ToUpperInvariant() is { } tipoDeCruce)
+                    {
+                        if (tiposDeCruce.Contains(tipoDeCruce)) linea.CrossDocumentType = tipoDeCruce;
+                        else Falla("crossDocumentType", $"El tipo de documento cruce «{tipoDeCruce}» no existe o está inactivo en Contabilidad.");
                     }
                     break;
             }
