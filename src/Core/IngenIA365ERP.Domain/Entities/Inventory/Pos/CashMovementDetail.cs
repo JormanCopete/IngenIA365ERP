@@ -53,4 +53,11 @@ public class CashMovementDetail : AuditableEntity
     public string? TargetAuthorizationCode { get; set; }
 
     public int? TargetCardTerminalId { get; set; }
+
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño: el movimiento de efectivo del punto de venta igual al de Recaudo): sólo en <c>WithdrawalToSafe</c>, el cajero lo
+    /// mandó a la caja fuerte de la oficina. La caja principal de Recaudo que lo recibe, contado billete por billete, lo pasa a la caja fuerte. Antes lo
+    /// marcaba el motivo del retiro de cierre y un movimiento hecho a mano no podía pedirlo; lo anterior se sigue leyendo por el motivo. (nuevo)
+    /// </summary>
+    public bool ToVault { get; set; }
 }

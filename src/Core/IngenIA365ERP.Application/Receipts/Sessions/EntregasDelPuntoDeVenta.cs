@@ -52,7 +52,10 @@ public static class EntregasDelPuntoDeVenta
     public static string Rotulo(RetiroDelPuntoDeVentaDto r) => $"{r.CashRegisterCode} · {r.PointOfSaleName} · {r.CashierName}";
 
     public static EntregaPorRecibirDto Dto(RetiroDelPuntoDeVentaDto r) =>
-        new(r.DocumentPublicId, r.Number, true, Rotulo(r), r.Amount, [],
+        new(r.DocumentPublicId, r.Number, true, Rotulo(r), r.Amount,
+            // 2026-12-07: con los billetes que contó el punto de venta, como la entrega entre cajas de Recaudo: la cajera principal corrige lo distinto.
+            (r.Denominations ?? []).Select(b => new DenominacionDeEntregaDto(b.DenominationPublicId, b.Quantity == 0 ? 0m : b.Amount / b.Quantity, b.Quantity, b.Amount))
+                .ToList(),
             r.ToVault ? "Retiro de cierre del punto de venta, para la caja fuerte"
                 : r.ClosingWithdrawal ? "Retiro de cierre del punto de venta" : "Retiro a la caja fuerte",
             r.ConfirmedAt, FromPointOfSale: true, FromClosing: r.ClosingWithdrawal, ToVault: r.ToVault);

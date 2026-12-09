@@ -83,13 +83,16 @@
                     }
                     else
                     {
+                        @* 2026-12-07 (pedido del dueño): el «Movimiento de efectivo» se abre aquí, con la misma ventana de Recaudo. *@
                         <PermissionGate Required="Inventory.CashMovements.Create">
-                            <a class="e-btn e-outline" href="@($"/pos/movimientos-de-caja?sesion={m.CashSessionPublicId}")">Movimiento de caja</a>
+                            <SfButton CssClass="e-outline" OnClick="@(() => _movimiento!.AbrirAsync())">Movimiento de efectivo</SfButton>
                         </PermissionGate>
+                        <a class="e-btn e-flat" href="@($"/pos/movimientos-de-caja?sesion={m.CashSessionPublicId}")">Movimientos de caja</a>
                     }
                     <a class="e-btn e-flat" href="@($"/pos/sesiones/{m.CashSessionPublicId}")">Ver el detalle</a>
                 </Acciones>
             </MiCajaAbierta>
+            <MovimientoDeEfectivoDelPos @ref="_movimiento" Sesion="@m.CashSessionPublicId" Registrado="@CargarAsync" />
         }
     </IndicadorDeCarga>
 </div>
@@ -99,6 +102,7 @@
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private readonly ClaveDeOperacion _claveAbrir = new();
     private SesionDeCajaDto? _mia;
+    private MovimientoDeEfectivoDelPos? _movimiento;
     private IReadOnlyList<(string Medio, decimal Esperado)>? _esperados;
     private bool _ciego;
     private bool _desdeRecaudo;

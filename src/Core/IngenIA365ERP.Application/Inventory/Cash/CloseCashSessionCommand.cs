@@ -227,7 +227,7 @@ public sealed class CloseCashSessionCommandHandler(
         var documento = await MovimientosDelSistema.CrearAsync(db, tipo, sesion, sucursal, usuario, reloj.HoyLocal, clase, efectivo.Id, destino, valor,
             null, aLaBoveda && destino == CashMovementDestination.Safe
                 ? ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda
-                : ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre, ct);
+                : ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierre, ct, aLaBoveda: aLaBoveda && destino == CashMovementDestination.Safe);
         var confirmada = await confirmacion.ConfirmarAsync(new PedidoDeConfirmacion(documento.PublicId, DocumentClassGroup.Cash), ct);
         return confirmada.IsFailure
             ? Result.Failure<CashDocumentRefDto?>(confirmada.Error)

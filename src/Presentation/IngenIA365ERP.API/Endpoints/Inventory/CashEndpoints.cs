@@ -85,6 +85,13 @@ public class CashEndpoints : ICarterModule
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission(VerSesiones);
 
+        // 2026-12-07 (pedido del dueño): a dónde puede llevar su efectivo esta caja, para la ventana «Movimiento de efectivo» (como la de Recaudo).
+        group.MapGet("/{id:guid}/cash-destinations", async (Guid id, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetPosCashDestinationsQuery(id), ct))
+            .WithName("Inventory_CashSessions_CashDestinations")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(VerSesiones);
+
         group.MapPost("/{id:guid}/close", async (Guid id, CerrarSesionRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
                 await sender.Send(new CloseCashSessionCommand(id, body.Counts ?? [], body.ClosingWithdrawal) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Inventory_CashSessions_Close")
@@ -151,6 +158,39 @@ public class CashEndpoints : ICarterModule
                 return movimiento.IsSuccess ? (object)movimiento.Value : result.Value;
             })
             .WithName("Inventory_CashMovements_Update")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .ConClaveDeOperacion()
+            .RequirePermission(CrearMovimiento);
+
+        // 2026-12-07 (pedido del dueño: «sencillo y seguro como en Recaudo»): registrar en un paso. Guarda y confirma con claves derivadas de la de la
+        // petición (repetirla da los mismos pasos); si la confirmación falla, descarta el borrador para que no quede nada pendiente que trabe el cierre de la
+        // caja. Con aprobación queda en aprobación, como siempre.
+        group.MapPost("/register", async (CashMovementInput body, HttpContext http, ISender sender, CancellationToken ct) =>
+            {
+                var clave = http.ClaveDeOperacion();
+                var borrador = await BorradorAsync(body, sender, ct);
+                var guardado = await sender.Send(new SaveInventoryDraftCommand(null, DocumentClassGroup.Cash, borrador)
+                {
+                    OperationKey = IngenIA365ERP.Application.Receipts.Sessions.CajaUnica.Derivada(clave, "guardar"),
+                }, ct);
+                if (guardado.IsFailure) return (object)guardado;
+                var confirmado = await sender.Send(new ConfirmInventoryDocumentCommand(guardado.Value.PublicId, DocumentClassGroup.Cash)
+                {
+                    OperationKey = IngenIA365ERP.Application.Receipts.Sessions.CajaUnica.Derivada(clave, "confirmar"),
+                }, ct);
+                if (confirmado.IsFailure)
+                {
+                    var motivo = $"No se pudo registrar: {confirmado.Error.Message}";
+                    await sender.Send(new DiscardInventoryDraftCommand(guardado.Value.PublicId, DocumentClassGroup.Cash, motivo.Length > 300 ? motivo[..300] : motivo)
+                    {
+                        OperationKey = IngenIA365ERP.Application.Receipts.Sessions.CajaUnica.Derivada(clave, "descartar"),
+                    }, ct);
+                    return confirmado;
+                }
+                var movimiento = await sender.Send(new GetCashMovementQuery(guardado.Value.PublicId), ct);
+                return Results.Created($"/api/inventory/cash-movements/{guardado.Value.PublicId}", movimiento.IsSuccess ? (object)movimiento.Value : confirmado.Value);
+            })
+            .WithName("Inventory_CashMovements_Register")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()
             .RequirePermission(CrearMovimiento);

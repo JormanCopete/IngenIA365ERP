@@ -316,6 +316,38 @@ Pedido del dueño al probar la entrega de una caja auxiliar a la caja principal 
   caja y el neto. El cierre del día del punto los lleva como anexo, caja por caja. Lo esperado ya los cuenta: la tabla sólo explica de dónde
   salió y a dónde fue el efectivo.
 
+## El movimiento de efectivo del punto de venta, igual al de Recaudo (2026-12-07)
+
+Pedido del dueño: «que sea sencillo y seguro como se hace en Recaudo». En una prueba, un cajero del punto de venta eligió «Traslado a otra
+caja», y el efectivo pasó a otra caja del punto sin que nadie lo contara.
+
+- **La misma ventana.** El punto de venta → Mi caja tiene el botón «Movimiento de efectivo», con la misma ventana que Recaudo → Mi caja
+  (`VentanaDeMovimientoDeEfectivo`). Pide el movimiento, el motivo y el conteo, y el conteo sigue a `Caja.FormaDeConteoDelEfectivo`.
+  - Sólo se mueve efectivo: la ventana no pide el medio ni el destino.
+  - Se registra en un solo paso (`POST /api/inventory/cash-movements/register`). Si no se puede registrar, no queda ningún borrador que
+    impida el cierre.
+  - El comprobante se imprime en el acto.
+- **Las opciones salen de la oficina** (`GET /api/inventory/cash-sessions/{id}/cash-destinations`):
+  - **Si el punto le entrega a la caja principal** (`Caja.PuntoDeVentaEntregaALaCajaPrincipal` o `Caja.PuntoDeVentaEnRecaudo` en
+    «Concentrar», con caja principal en la oficina), sólo hay dos opciones:
+    - «Entregar a la caja principal»;
+    - «Llevar a la caja fuerte», que se cuenta billete por billete. La caja principal lo recibe contándolo y lo pasa a la caja fuerte.
+
+    En los dos casos la caja principal recibe el efectivo con los billetes que contó el cajero. Si cuenta distinto, la diferencia es del
+    cajero que entregó.
+  - **Si no**, las opciones son «Llevar a la caja fuerte», «Sacar de la caja fuerte (base)», «Pasar a otra caja» y «Retiro para consignar».
+    «Pasar a otra caja» sólo aparece si hay otras cajas abiertas del mismo punto.
+  - **Si la caja está unida a Recaudo y concentra**, la ventana avisa que el efectivo se mueve desde Recaudo → Mi caja.
+- **El servidor lo exige**, también a quien llame la API directo (`ReglasDeMovimientoDeCaja.DeLaPantallaAsync`):
+  - los retiros y la base sólo con el medio efectivo;
+  - con entrega a la caja principal, ni otra caja, ni consignar, ni sacar base: responde `Inventory.CashMovement.GoesToMainCashBox`;
+  - la marca de caja fuerte (`INV_CashMovementDetails.ToVault`, migración aditiva `MovimientoDelPuntoDeVentaALaBoveda`) sólo en el retiro a
+    la caja fuerte y contado por billetes.
+
+  Lo que arma el sistema (la base del día al abrir, los traspasos de la caja única) no pasa por estas reglas.
+- **Movimientos de caja** (`/pos/movimientos-de-caja`) sigue para consultar, reimprimir y reclasificar un medio. La columna Destino dice si
+  la caja principal ya recibió la entrega (cuánto contó, quién y cuándo) o si sigue por recibir.
+
 ## El ajuste y la reclasificación con aprobación de otra persona (2026-12-04)
 
 El ajuste de una caja cerrada («Cajas del día» → Ajuste) y la reclasificación de un medio («Mi caja») piden que otra persona apruebe en el

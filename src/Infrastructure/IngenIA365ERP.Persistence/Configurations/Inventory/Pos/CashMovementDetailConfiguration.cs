@@ -22,6 +22,8 @@ public class CashMovementDetailConfiguration : IEntityTypeConfiguration<CashMove
         builder.Property(e => e.Amount).Monto().IsRequired();
         builder.Property(e => e.TargetReference).HasMaxLength(40);
         builder.Property(e => e.TargetAuthorizationCode).HasMaxLength(20);
+        // 2026-12-07: lo que el punto de venta manda a la caja fuerte por medio de la caja principal (migración aditiva MovimientoDelPuntoDeVentaALaBoveda).
+        builder.Property(e => e.ToVault).IsRequired().HasDefaultValue(false);
 
         builder.HasOne(e => e.Document).WithMany().HasForeignKey(e => e.DocumentId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<CashSession>().WithMany().HasForeignKey(e => e.CashSessionId).OnDelete(DeleteBehavior.Restrict);

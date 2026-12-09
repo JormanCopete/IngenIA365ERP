@@ -497,6 +497,103 @@ public class CashCommandsTests
 
         r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
         t.V.Documento(r.Value.ClosingWithdrawalDocument!.DocumentPublicId).Reason.Should().Be(ListPosWithdrawalsToSafeQueryHandler.RetiroDeCierreALaBoveda);
+        t.Db.CashMovementDetails.Single().ToVault.Should().BeTrue("2026-12-07: la marca va en su columna, no sólo en el motivo");
+    }
+
+    [Fact]
+    public async Task La_caja_principal_ve_los_retiros_en_efectivo_con_su_marca_de_caja_fuerte_y_no_los_de_otros_medios()
+    {
+        var t = await CrearAsync();
+        var sesion = t.SesionEn(t._caja2, 50_000m);
+        var total = await t.VentaEnEfectivoAsync(sesion);
+        (await t.Cerrar().Handle(new CloseCashSessionCommand(sesion.PublicId, [Efectivo(t.V, 50_000m + total)],
+            new ClosingWithdrawalInput(CashMovementDestination.Safe, ToVault: true)), default)).IsSuccess.Should().BeTrue();
+        // Un retiro de otro medio que hubiera quedado de antes (la ventana de hoy ya no lo deja): no es efectivo que la caja principal reciba.
+        var otro = t.Db.CashMovementDetails.Single();
+        t.Db.CashMovementDetails.Add(new CashMovementDetail
+        {
+            DocumentId = otro.DocumentId, CashSessionId = otro.CashSessionId, Kind = CashMovementKind.WithdrawalToSafe, SourcePaymentMeansId = t.V.Tarjeta.Id,
+            Amount = 1m, Destination = CashMovementDestination.Safe,
+        });
+        await t.Db.SaveChangesAsync();
+        var hoy = Catalog.CatalogoDePrueba.Hoy;
+
+        var r = await new ListPosWithdrawalsToSafeQueryHandler(t.Db).Handle(new ListPosWithdrawalsToSafeQuery(t.V.Punto.BranchId, hoy.AddDays(-1), hoy.AddDays(1)), default);
+
+        r.Value.Should().ContainSingle().Which.Should().Match<RetiroDelPuntoDeVentaDto>(x => x.ToVault && x.Amount == total && x.PaymentMeansId == t.V.Efectivo.Id);
+    }
+
+    // ------------------------------------------------- movimiento de efectivo desde la pantalla (2026-12-07) --
+
+    [Fact]
+    public async Task Desde_la_pantalla_los_retiros_y_la_base_solo_mueven_efectivo()
+    {
+        var t = await CrearAsync();
+        await t.VentaEnEfectivoAsync();
+
+        var r = await t.Guardar().Handle(new SaveInventoryDraftCommand(null, DocumentClassGroup.Cash,
+            new CashMovementInput(t.TipoMovimiento, t.V.Sesion.PublicId, CashMovementKind.WithdrawalToSafe, t.V.Tarjeta.PublicId, 1_000m, "Retiro")
+                .ComoBorrador(t.TipoMovimiento)), default);
+        var reglas = t.Reglas();
+
+        r.Error.Code.Should().Be(ErroresDeCaja.MovementInvalidCode, "una tarjeta no sale del cajón");
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.BaseIncome, t.V.Tarjeta.Class, false, false, false, default))!.Code
+            .Should().Be(ErroresDeCaja.MovementInvalidCode);
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, t.V.Efectivo.Class, false, false, false, default)).Should().BeNull();
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, t.V.Tarjeta.Class, false, false, delSistema: true, default))
+            .Should().BeNull("lo que arma el sistema (la base del día, el traspaso) no pasa por las reglas de la pantalla");
+    }
+
+    [Fact]
+    public async Task Lo_que_va_a_la_caja_fuerte_es_un_retiro_a_la_caja_fuerte_contado_por_billetes()
+    {
+        var t = await CrearAsync();
+        var reglas = t.Reglas();
+
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.WithdrawalToRegister, t.V.Efectivo.Class, true, true, false, default))!.Code
+            .Should().Be(ErroresDeCaja.MovementInvalidCode);
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, t.V.Efectivo.Class, true, false, false, default))!.Code
+            .Should().Be(ErroresDeCaja.MovementInvalidCode, "la caja fuerte lleva su saldo por billetes");
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, t.V.Efectivo.Class, true, true, false, default)).Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(CashMovementKind.WithdrawalToRegister)]
+    [InlineData(CashMovementKind.WithdrawalForDeposit)]
+    [InlineData(CashMovementKind.BaseIncome)]
+    public async Task Si_la_oficina_entrega_a_la_caja_principal_el_efectivo_no_va_a_otra_caja_ni_al_banco_ni_sale_de_la_caja_fuerte(CashMovementKind clase)
+    {
+        var t = await CrearAsync();
+        var sinParametro = await t.Reglas().DeLaPantallaAsync(t.V.Sesion, clase, t.V.Efectivo.Class, false, false, false, default);
+        t.Concentrar(cierreDelDia: false);
+        var reglas = new ReglasDeMovimientoDeCaja(t.Db, t.SesionesConParametros());
+
+        sinParametro.Should().BeNull();
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, clase, t.V.Efectivo.Class, false, false, false, default))!.Code
+            .Should().Be(ErroresDeCaja.MovementGoesToMainCashBoxCode);
+        (await reglas.DeLaPantallaAsync(t.V.Sesion, CashMovementKind.WithdrawalToSafe, t.V.Efectivo.Class, false, false, false, default))
+            .Should().BeNull("entregar a la caja principal sigue siendo el retiro a la caja fuerte");
+    }
+
+    [Fact]
+    public async Task Los_destinos_del_efectivo_dicen_la_caja_principal_o_las_otras_cajas_abiertas()
+    {
+        var t = await CrearAsync();
+        var otra = t.SesionEn(t._caja2, 0m, OtraCajera);
+        GetPosCashDestinationsQueryHandler Consulta() => new(t.Db, t.SesionesConParametros(), t.V.Compras.C.Reloj);
+
+        var sinPrincipal = await Consulta().Handle(new GetPosCashDestinationsQuery(t.V.Sesion.PublicId), default);
+        t.Concentrar(cierreDelDia: false);
+        var conPrincipal = await Consulta().Handle(new GetPosCashDestinationsQuery(t.V.Sesion.PublicId), default);
+        var inexistente = await Consulta().Handle(new GetPosCashDestinationsQuery(Guid.NewGuid()), default);
+
+        sinPrincipal.Value.ToMainCashBox.Should().BeFalse();
+        sinPrincipal.Value.OtherOpenRegisters.Should().ContainSingle().Which.CashRegisterPublicId.Should().Be(t._caja2.PublicId);
+        sinPrincipal.Value.CashMeansPublicId.Should().Be(t.V.Efectivo.PublicId);
+        conPrincipal.Value.ToMainCashBox.Should().BeTrue();
+        conPrincipal.Value.OtherOpenRegisters.Should().BeEmpty("el efectivo no pasa a otra caja: lo recibe la caja principal");
+        inexistente.Error.Code.Should().Be(ErroresDeCaja.SessionNotFound().Code);
+        otra.Should().NotBeNull();
     }
 
     // ------------------------------------------------------------------------------------------------ movimientos --

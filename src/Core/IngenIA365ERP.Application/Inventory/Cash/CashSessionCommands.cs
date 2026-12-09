@@ -207,7 +207,7 @@ public sealed class OpenCashSessionCommandHandler(
             if (tipo is null) return Falla(InventoryErrors.DocumentClassNotAvailable(DocumentClass.CashMovement));
             var documento = await MovimientosDelSistema.CrearAsync(db, tipo, sesion, punto.BranchId, usuario, fecha, CashMovementKind.BaseIncome,
                 efectivo!.Id, CashMovementDestination.Safe, indicada!.Value,
-                await MovimientosDelSistema.DenominacionesAsync(db, request.Denominations, ct), "Base del día de la sesión", ct);
+                await MovimientosDelSistema.DenominacionesAsync(db, request.Denominations, ct), MovimientosDelSistema.MotivoBaseDelDia, ct);
             sesion.BaseIncomeDocumentId = documento.Id;
             var confirmada = await confirmacion.ConfirmarAsync(new PedidoDeConfirmacion(documento.PublicId, DocumentClassGroup.Cash), ct);
             if (confirmada.IsFailure) return Falla(confirmada.Error);
@@ -271,10 +271,22 @@ public sealed class OpenCashSessionCommandHandler(
 /// </summary>
 public static class MovimientosDelSistema
 {
-    /// <summary>Crea y guarda el borrador del movimiento con su satélite; lo confirma quien llama.</summary>
+    /// <summary>El motivo del ingreso de la base del día que la apertura registra.</summary>
+    public const string MotivoBaseDelDia = "Base del día de la sesión";
+
+    /// <summary>
+    /// 2026-12-07: si el movimiento lo registró el sistema (la base del día de la apertura, el retiro de cierre, el traspaso de la caja única), por su
+    /// motivo. Las reglas de la pantalla (<see cref="ReglasDeMovimientoDeCaja.DeLaPantallaAsync"/>) no lo miran. (nuevo)
+    /// </summary>
+    public static bool EsDelSistema(string? motivo) => motivo == MotivoBaseDelDia || TraspasosDeLaCajaUnida.EsDelSistema(motivo);
+
+    /// <summary>
+    /// Crea y guarda el borrador del movimiento con su satélite; lo confirma quien llama. 2026-12-07: <paramref name="aLaBoveda"/>, el retiro de cierre que el
+    /// cajero mandó a la caja fuerte (<see cref="CashMovementDetail.ToVault"/>).
+    /// </summary>
     public static async Task<InventoryDocument> CrearAsync(IApplicationDbContext db, InventoryDocumentType tipo, CashSession sesion, int sucursal,
         int usuario, DateOnly fecha, CashMovementKind clase, int medio, CashMovementDestination? destino, decimal valor, string? denominaciones,
-        string motivo, CancellationToken ct)
+        string motivo, CancellationToken ct, bool aLaBoveda = false)
     {
         var documento = new InventoryDocument
         {
@@ -304,6 +316,7 @@ public static class MovimientosDelSistema
             Destination = destino,
             Amount = valor,
             DenominationsJson = denominaciones,
+            ToVault = aLaBoveda,
         });
         await db.SaveChangesAsync(ct);
         return documento;
