@@ -1,5 +1,6 @@
 using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
+using IngenIA365ERP.Application.Common.Integration.Treasury;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
@@ -10,6 +11,7 @@ using IngenIA365ERP.Application.Lending.Origination;
 using IngenIA365ERP.Application.Lending.Segregation;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Entities.Lending.Operations;
+using IngenIA365ERP.Domain.Enums.Integration;
 using IngenIA365ERP.Domain.Lending;
 using IngenIA365ERP.Domain.Lending.Segregation;
 using MediatR;
@@ -23,6 +25,11 @@ namespace IngenIA365ERP.Application.Lending.Disbursements;
 /// <c>data.status</c>) y fuera de un archivo vivo (<c>.InFile</c> con <c>data.filePublicId</c>: se anula primero el archivo). Emite
 /// <c>AnulacionDeOrdenDeGiro</c> (clave <c>Confirmation:{orden:N}</c>, <c>related</c> = la orden, C12) y registra la intervención
 /// <c>AnularOrdenDeGiro</c>; la orden sigue <c>Issued</c> hasta que Tesorería responda. (nuevo)
+/// <para>
+/// 2026-12-07 (SOAT financiado): una orden que quedó como cuenta por pagar al tercero (<see cref="DisbursementOrder.AsPayable"/>) no espera a Tesorería:
+/// si ninguna orden de pago la tomó (<see cref="ICuentasPorPagarEnTesoreria"/>; si no, <c>Lending.DisbursementOrder.PayableInTreasury</c> con su número), se
+/// anula aquí y reversa el desembolso en la misma transacción (el reverso cancela la cuenta por pagar).
+/// </para>
 /// </summary>
 public sealed record VoidDisbursementOrderCommand(Guid OrderPublicId, string Reason) : IRequest<Result<DisbursementOrderDto>>, IOperacionIdempotente
 {
@@ -47,13 +54,16 @@ public sealed class VoidDisbursementOrderCommandHandler(
     IAlcanceDeCartera alcance,
     LendingAuditEmitter auditoria,
     IActorActual actorActual,
-    IDateTimeService reloj) : IRequestHandler<VoidDisbursementOrderCommand, Result<DisbursementOrderDto>>
+    IDateTimeService reloj,
+    ReversoDeDesembolso reverso,
+    ICuentasPorPagarEnTesoreria tesoreria) : IRequestHandler<VoidDisbursementOrderCommand, Result<DisbursementOrderDto>>
 {
     public async Task<Result<DisbursementOrderDto>> Handle(VoidDisbursementOrderCommand request, CancellationToken ct)
     {
         var leida = await OrdenesEnAlcance.LeerAsync(db, alcance, auditoria, request.OrderPublicId, ct);
         if (leida.IsFailure) return Falla(leida.Error);
         var (orden, credito) = leida.Value;
+        if (orden.AsPayable) return await AnularCuentaPorPagarAsync(request, orden, credito, ct);
         var archivo = orden.CurrentDisbursementFileId is { } f
             ? await db.DisbursementFiles.AsNoTracking().Where(x => x.Id == f).Select(x => (Guid?)x.PublicId).FirstOrDefaultAsync(ct)
             : null;
@@ -79,6 +89,41 @@ public sealed class VoidDisbursementOrderCommandHandler(
             o.PedirAnulacion(actor.UserId ?? verificada.Value.UsuarioId, reloj.UtcNow, request.Reason);
             var beneficiario = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == o.BeneficiaryPersonId).Select(p => p.PublicId).FirstAsync(ct);
             await emision.AnulacionDeOrdenAsync(o, beneficiario, sucursal.Value, fecha.Value, request.Reason.Trim(), ct);
+            intervenciones.Registrar(verificada.Value, EmisionDeCartera.ClaseOrdenDeGiro, o.PublicId);
+            await db.SaveChangesAsync(ct);
+            return Result.Success((await ConsultasDeOrdenesDeGiro.DtosAsync(db, [o], cuentaCompleta: true, ct))[0]);
+        }, ct);
+    }
+
+    /// <summary>2026-12-07: la anulación de una cuenta por pagar al tercero: reversa el desembolso aquí, si Tesorería no la tomó para pagarla.</summary>
+    private async Task<Result<DisbursementOrderDto>> AnularCuentaPorPagarAsync(VoidDisbursementOrderCommand request, DisbursementOrder orden,
+        Domain.Entities.Lending.Loans.Loan credito, CancellationToken ct)
+    {
+        if (orden.PuedeAnularCuentaPorPagar() is { } problema) return Falla(ErroresDeGobierno.De(problema));
+        var beneficiario = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == orden.BeneficiaryPersonId).Select(p => p.PublicId).FirstAsync(ct);
+        if (await tesoreria.OrdenQueLaPagaAsync(beneficiario, credito.Number, ct) is { } tomada)
+            return Falla(ErroresDeDesembolso.CuentaPorPagarEnTesoreria(orden.Number, tomada));
+        var verificada = await intervenciones.VerificarAsync(await OrdenesEnAlcance.ExpedienteAsync(db, credito, ct), AccionesDeSegregacion.AnularOrdenDeGiro,
+            reloj.HoyLocal, ct);
+        if (verificada.IsFailure) return Falla(verificada.Error);
+
+        return await TransaccionExplicita.EjecutarAsync(db, async () =>
+        {
+            var o = await db.DisbursementOrders.FirstAsync(x => x.Id == orden.Id, ct);
+            await cerrojo.TomarSetupAsync(exclusivo: false, ct);
+            await cerrojo.BloquearDeudoresAsync([credito.DebtorPersonId], ModoDeEspera.Esperar, ct);
+            await cerrojo.BloquearCreditosAsync([credito.Id], ModoDeEspera.Esperar, ct);
+            if (o.PuedeAnularCuentaPorPagar() is { } tarde) return Falla(ErroresDeGobierno.De(tarde));
+            if (await tesoreria.OrdenQueLaPagaAsync(beneficiario, credito.Number, ct) is { } yaTomada)
+                return Falla(ErroresDeDesembolso.CuentaPorPagarEnTesoreria(o.Number, yaTomada));
+
+            var actor = await actorActual.ObtenerAsync(ct);
+            var usuario = actor.UserId ?? verificada.Value.UsuarioId;
+            var motivo = request.Reason.Trim();
+            var hecho = await reverso.ReversarAsync(o, ReversoDeDesembolso.CausaAnulada, null, null, motivo,
+                new ActorDelReverso(ActorKind.Person, usuario, null, null), ct);
+            if (hecho.IsFailure) return Falla(hecho.Error);
+            o.AnularCuentaPorPagar(usuario, reloj.UtcNow, motivo);
             intervenciones.Registrar(verificada.Value, EmisionDeCartera.ClaseOrdenDeGiro, o.PublicId);
             await db.SaveChangesAsync(ct);
             return Result.Success((await ConsultasDeOrdenesDeGiro.DtosAsync(db, [o], cuentaCompleta: true, ct))[0]);

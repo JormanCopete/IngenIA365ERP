@@ -368,13 +368,13 @@ public sealed class UpdateCashOperationItemsCommandHandler(
                 default:
                 {
                     var concepto = await db.MiscConcepts.AsNoTracking().FirstOrDefaultAsync(c => c.PublicId == pedido.MiscConceptPublicId, ct);
-                    // 2026-12-01 (pedido del dueño): el documento cruce del período lo pone el servidor con la fecha valor si el ítem no trae otro.
-                    var cruce = concepto is { CrossDocumentMode: MiscConceptCrossDocumentMode.ByPeriod } && string.IsNullOrWhiteSpace(pedido.CrossDocument)
-                        ? concepto.CruceDelPeriodo(operacion.ValueDate) : pedido.CrossDocument;
+                    // 2026-12-01 (pedido del dueño): el documento cruce del período lo pone el servidor con la fecha valor si el ítem no trae otro. 2026-12-07: «por
+                    // recibo» lo deja vacío y lo completa el número del recibo al confirmarlo, así que aquí no se exige.
+                    var cruce = concepto is null ? pedido.CrossDocument : concepto.CruceDelItem(pedido.CrossDocument, operacion.ValueDate);
                     var error = ReglasDeConcepto.Validar(concepto, pedido with { CrossDocument = cruce }, operacion.BeneficiaryPersonId is not null || pedido.BeneficiaryPersonPublicId is not null
                         || concepto?.ThirdPartyMode == MiscConceptThirdPartyMode.FixedThirdParty);
                     // 2026-12-01: y lo que exige la cuenta a la que va (el documento cruce que la cuenta pide y el concepto no) se pide aquí, no en la bandeja.
-                    if (error is null && contabilidad is not null && string.IsNullOrWhiteSpace(cruce)
+                    if (error is null && contabilidad is not null && string.IsNullOrWhiteSpace(cruce) && !concepto!.CruceLoCompletaElDocumento
                         && (await contabilidad.CuentasDeConceptosVariosAsync([concepto!.Code], operacion.ValueDate, ct)).GetValueOrDefault(concepto.Code) is { RequiresCrossDocument: true })
                         error = ErroresDeRecaudo.CruceRequerido(concepto.Code);
                     if (error is not null) { rechazos.Add(new { itemId = id, code = error.Code, message = error.Message }); continue; }
@@ -421,7 +421,8 @@ internal static class ReglasDeConcepto
         if (concepto is null || concepto.Status != ReceiptsCatalogStatus.Active || concepto.Direction != MiscConceptDirection.Income)
             return ErroresDeRecaudo.ConceptoInvalido();
         if (concepto.RequiresInvoice && pedido.InvoicePublicId is null) return ErroresDeRecaudo.FacturaRequerida(concepto.Code);
-        if (concepto.RequiresCrossDocument && string.IsNullOrWhiteSpace(pedido.CrossDocument)) return ErroresDeRecaudo.CruceRequerido(concepto.Code);
+        if (concepto.RequiresCrossDocument && !concepto.CruceLoCompletaElDocumento && string.IsNullOrWhiteSpace(pedido.CrossDocument))
+            return ErroresDeRecaudo.CruceRequerido(concepto.Code);
         if (concepto.RequiresThirdParty && !conTercero && pedido.BeneficiaryPersonPublicId is null) return ErroresDeRecaudo.TerceroRequerido(concepto.Code);
         if (concepto.MaxAmount is { } maximo && pedido.Amount > maximo)
             return new ErrorConDatos(ErroresDeRecaudo.CodigoConceptoInvalido, $"El concepto {concepto.Code} admite hasta {maximo:N0}.", new { max = maximo });

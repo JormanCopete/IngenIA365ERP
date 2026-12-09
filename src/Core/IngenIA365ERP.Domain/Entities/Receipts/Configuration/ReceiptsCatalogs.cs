@@ -112,6 +112,22 @@ public class MiscConcept : AuditableEntity
     /// <summary>El documento cruce del período para <paramref name="fechaValor"/>: <c>{código}-{aaaamm}</c>. (nuevo)</summary>
     public string CruceDelPeriodo(DateOnly fechaValor) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{Code}-{fechaValor:yyyyMM}");
+
+    /// <summary>
+    /// 2026-12-07: el documento cruce de un ítem al registrarlo: el digitado o, si queda vacío, el del período (<c>ByPeriod</c>). En <c>ByReceipt</c> queda nulo:
+    /// lo completa el número del recibo o del egreso al confirmarlo (<see cref="CruceAlConfirmar"/>). (nuevo)
+    /// </summary>
+    public string? CruceDelItem(string? digitado, DateOnly fechaValor) =>
+        !string.IsNullOrWhiteSpace(digitado) ? digitado.Trim()
+        : CrossDocumentMode == MiscConceptCrossDocumentMode.ByPeriod ? CruceDelPeriodo(fechaValor)
+        : null;
+
+    /// <summary>2026-12-07: el documento cruce lo completa el número del recibo o del egreso si queda vacío (<c>ByReceipt</c>): no se exige al registrar. (nuevo)</summary>
+    public bool CruceLoCompletaElDocumento => CrossDocumentMode == MiscConceptCrossDocumentMode.ByReceipt;
+
+    /// <summary>2026-12-07: el cruce de un ítem al confirmarlo: el que trae o, en <c>ByReceipt</c>, <paramref name="numeroDelDocumento"/>. (nuevo)</summary>
+    public string? CruceAlConfirmar(string? cruceDelItem, string numeroDelDocumento) =>
+        !string.IsNullOrWhiteSpace(cruceDelItem) ? cruceDelItem.Trim() : CruceLoCompletaElDocumento ? numeroDelDocumento : null;
 }
 
 /// <summary>

@@ -63,6 +63,12 @@ public sealed record CreditoDesembolsadoV1
     /// parte. Nulo si el crédito no financia un bien con descuento. El fondo va por código: la cuenta la pone Contabilidad.
     /// </summary>
     public SubsidyV1? Subsidy { get; init; }
+
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño, SOAT financiado): el giro a un tercero queda como cuenta por pagar contable al beneficiario (rol
+    /// <c>PagoATerceroPorPagar</c>, cruce el crédito) y no como orden de giro a Tesorería. Ausente o falso, lo de siempre (opcional, aditivo).
+    /// </summary>
+    public bool AsPayable { get; init; }
 }
 
 /// <summary>2026-11-23: lo que paga el fondo de un descuento condicionado (su código, la opción y el proveedor del bien).</summary>

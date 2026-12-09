@@ -64,4 +64,10 @@ public sealed record DesembolsoReversadoV1
     /// Opcional y aditivo en la v1: un reverso emitido antes lo trae vacío y se contabiliza como siempre (el bruto contra «desembolso por girar»).
     /// </summary>
     public IReadOnlyList<PayoffDeductionV1>? PayoffDeductions { get; init; }
+
+    /// <summary>
+    /// 2026-12-07: el del desembolso que se reversa (<see cref="CreditoDesembolsadoV1.AsPayable"/>): si quedó como cuenta por pagar al tercero, el
+    /// reverso la cancela en lugar de «desembolso por girar».
+    /// </summary>
+    public bool AsPayable { get; init; }
 }

@@ -124,7 +124,8 @@
                         <select class="form-control" value="@_modoDeCruce" @onchange="@(e => _modoDeCruce = int.TryParse(e.Value?.ToString(), out var m) ? m : 0)">
                             <option value="0">Opcional</option>
                             <option value="1">Obligatorio (lo digita el cajero)</option>
-                            <option value="2">Por período ({código}-{aaaamm})</option>
+                            <option value="2">Por período ({código}-{aaaamm}): se acumula por mes</option>
+                            <option value="3">Por recibo: el que digite el cajero (p. ej. la póliza) o, si queda vacío, el número del recibo</option>
                         </select>
                     </div>
                     @if (_modoDeTercero == 2)
@@ -454,7 +455,7 @@
         _ => c.RequiresThirdParty ? "Quien paga (exigido)" : "Quien paga",
     };
 
-    private static string ModoDeCruce(int modo) => modo switch { 1 => "Obligatorio", 2 => "Por período", _ => "Opcional" };
+    private static string ModoDeCruce(int modo) => modo switch { 1 => "Obligatorio", 2 => "Por período", 3 => "Por recibo", _ => "Opcional" };
 
     private static string Exige(bool tercero, bool cruce, bool centro)
     {

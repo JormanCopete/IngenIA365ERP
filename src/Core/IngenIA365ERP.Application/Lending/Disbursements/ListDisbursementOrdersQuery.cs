@@ -119,7 +119,9 @@ public static class ConsultasDeOrdenesDeGiro
             o.CurrentDisbursementFileId is { } f ? archivos.GetValueOrDefault(f) : null,
             o.PreviousOrderId is { } p ? anteriores.GetValueOrDefault(p) : null,
             resultados[o.Id].Select(r => new DisbursementOrderResultDto(r.Result.ToString(), r.TreasuryReference, r.ResultDate, r.RegisteredAt, r.Reason,
-                r.ReversalOperationId is not null)).ToList())).ToList();
+                r.ReversalOperationId is not null)).ToList(),
+            // 2026-12-07 (SOAT financiado): el giro a un tercero que quedó como cuenta por pagar en Tesorería.
+            o.AsPayable)).ToList();
     }
 
     /// <summary>La cuenta con sólo sus últimos cuatro dígitos a la vista.</summary>

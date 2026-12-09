@@ -52,6 +52,8 @@ public static class TextosDeContabilidadDeCartera
         "CuentaPorPagarATercero" => "Cuenta por pagar a tercero",
         "RecaudoPorAplicar" => "Recaudo por aplicar",
         "DesembolsoPorGirar" => "Desembolso por girar",
+        // 2026-12-07 (SOAT financiado).
+        "PagoATerceroPorPagar" => "Giro a tercero por pagar (Tesorería)",
         "PuenteComercial" => "Puente con Comercial",
         "CuentaPorCobrarComercial" => "Cuenta por cobrar de Comercial",
         "Ingreso" => "Ingreso",

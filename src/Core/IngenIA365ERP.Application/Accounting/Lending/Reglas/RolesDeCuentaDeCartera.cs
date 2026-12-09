@@ -180,6 +180,13 @@ public static class RolesDeCuentaDeCartera
     /// (nuevo)
     /// </summary>
     public const string ContrapartidaDelCargo = "ContrapartidaDelCargo";
+
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño, SOAT financiado): la cuenta por pagar al tercero de un giro que no va a Tesorería como orden (línea con
+    /// <c>ThirdPartyPaymentAsPayable</c>). El desembolso la acredita en lugar de «desembolso por girar», con el beneficiario de tercero y el crédito de
+    /// cruce, y Tesorería la paga por «Pagar lo causado»; el reverso la debita. Por línea (la del SOAT, a la cuenta por pagar del seguro). (nuevo)
+    /// </summary>
+    public const string PagoATerceroPorPagar = "PagoATerceroPorPagar";
     public const string Ingreso = "Ingreso";
     public const string GastoDeterioro = "GastoDeterioro";
     public const string RecuperacionDeterioro = "RecuperacionDeterioro";
@@ -377,6 +384,8 @@ public static class RolesDeCuentaDeCartera
         new(FondoQueSubsidia, C, FamiliaDeRol.Pasivo, [Mot], [Lin, Suc], null, null, TerceroNaturalDeCartera.Deudor, CruceDeRol.Credito),
         // 2026-11-25 (feature 026): la contrapartida del cargo masivo, por línea; su tercero es el beneficiario que eligió la corrida.
         new(ContrapartidaDelCargo, C, FamiliaDeRol.Pasivo, [], [Lin, Suc], null, null, TerceroNaturalDeCartera.Beneficiario, CruceDeRol.Credito),
+        // 2026-12-07 (SOAT financiado): la cuenta por pagar al tercero del giro que no va a Tesorería como orden; su tercero es el beneficiario.
+        new(PagoATerceroPorPagar, C, FamiliaDeRol.Pasivo, [], [Lin, Suc], null, null, TerceroNaturalDeCartera.Beneficiario, CruceDeRol.Credito),
         // K6b (T1056): el Ingreso admite también el capital, el anticipo y el saldo a favor, sólo para la corrección monetaria UVR (con su hecho
         // fijado en la regla, la contadora elige la cuenta de la corrección monetaria).
         new(Ingreso, C, FamiliaDeRol.Resultado, [Mod, Con], [Op, Lin, Emp, Gra, Sub, Ree, Pca, Suc],
@@ -421,7 +430,7 @@ public static class RolesDeCuentaDeCartera
     ];
 
     /// <summary>Cuántos roles de crédito hay antes de los de captaciones (la 013, con el diferido de la cuota reconocida de la feature 024).</summary>
-    public const int RolesDeCredito = 29;
+    public const int RolesDeCredito = 30;
 
     /// <summary>Los 17 roles de captaciones y aportes (feature 014): los que se agregaron al final de <see cref="Todos"/>.</summary>
     public static IReadOnlyList<RolDeCuentaDeCartera> DeCaptaciones { get; } = Todos.Skip(RolesDeCredito).ToList();

@@ -35,6 +35,7 @@ public static class ErroresDeDesembolso
     public const string CodigoCreditoNoPendiente = "Lending.Loan.NotPendingDisbursement";
     public const string CodigoCreditoInexistente = "Lending.Loan.NotFound";
     public const string CodigoDineroYaSalio = "Lending.Reversal.DisbursementPaidOut";
+    public const string CodigoCuentaPorPagarEnTesoreria = "Lending.DisbursementOrder.PayableInTreasury";
     public const string CodigoNoEncontrado = "Generic.NotFound";
 
     public static Error NoAprobada(string estado) => new ErrorConDatos(CodigoNoAprobada,
@@ -103,6 +104,11 @@ public static class ErroresDeDesembolso
         "Contabilidad no tiene regla para registrar este desembolso. Pida a la contadora completar la matriz.", new { findings = hallazgos });
 
     public static Error OrdenInexistente() => new(CodigoOrdenInexistente, "La orden de giro no existe.");
+
+    /// <summary>2026-12-07: la cuenta por pagar al tercero ya está en una orden de pago de Tesorería: se anula allá primero.</summary>
+    public static Error CuentaPorPagarEnTesoreria(string orden, string ordenDePago) => new ErrorConDatos(CodigoCuentaPorPagarEnTesoreria,
+        $"La cuenta por pagar de la orden {orden} ya está en la orden de pago {ordenDePago} de Tesorería: anúlela allá antes de anular el giro.",
+        new { paymentOrderNumber = ordenDePago });
 
     public static Error OrdenNoReemitible(string estado) => new ErrorConDatos(CodigoOrdenNoReemitible,
         "Sólo se gira de nuevo una orden fallida de un crédito pendiente de giro.", new { loanStatus = estado });

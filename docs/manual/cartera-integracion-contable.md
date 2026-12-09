@@ -39,7 +39,7 @@ vigente desde tal fecha. Los roles son fijos (27 de crédito desde la feature 02
 | Cartera e intereses | `Capital`, `InteresPorCobrar`, `PagoPorCuentaDelAsociado`, `CargoPorCobrar` | débito |
 | Deterioro | `DeterioroIndividual`, `DeterioroGeneral` | crédito |
 | Orden y castigada | `SuspensoEnOrden` (débito) con su contra `ContraOrdenContingente`; `CastigadaEnOrden` (débito) con su contra `ContraOrdenControl` | — |
-| Pasivos con el deudor y terceros | `Anticipo`, `SaldoAFavor`, `SeguroPorPagar`, `CuentaPorPagarATercero` | crédito |
+| Pasivos con el deudor y terceros | `Anticipo`, `SaldoAFavor`, `SeguroPorPagar`, `CuentaPorPagarATercero`, `PagoATerceroPorPagar` (2026-12-07: el giro a un tercero de una línea que lo deja como cuenta por pagar en Tesorería; tercero el beneficiario, cruce el crédito) | crédito |
 | Recaudo y puentes | `RecaudoPorAplicar` (uno por clase de recaudador), `DesembolsoPorGirar` | débito · crédito |
 | Desembolso y Comercial | `PuenteComercial`, `CuentaPorCobrarComercial` | crédito |
 | Resultados | `Ingreso`, `GastoDeterioro`, `RecuperacionDeterioro`, `GastoDeCastigoOCondonacion`, `IngresoPorRecuperacion` | según el rol |
@@ -112,7 +112,8 @@ Tres reglas que no se negocian:
    (`Receipts`, `Payroll`, `Contributions`) y siempre `OwnLoanPayoff` (la recogida de un crédito al desembolsar otro; desde la
    feature 028 el desembolso lo acredita y la recogida lo debita, así que **cuadra solo** en cualquier cuenta: puede ser la misma de
    `DesembolsoPorGirar` o una cuenta puente propia, con tercero y cruce si se quiere; ver §5a);
-   `DesembolsoPorGirar` por motivo (`Transfer`, `Check`, `ThirdPartyPayment`); los pasivos, los resultados y, si se
+   `DesembolsoPorGirar` por motivo (`Transfer`, `Check`, `ThirdPartyPayment`); `PagoATerceroPorPagar` si alguna línea deja el giro a
+   un tercero como cuenta por pagar (p. ej. el SOAT a la cuenta de la aseguradora; esa cuenta pasa sola a «Por pagar» de Tesorería); los pasivos, los resultados y, si se
    decide que pasen, los contingentes. De Captaciones, las que decide la contadora: `RecaudoPorAplicar` de la clase `Treasury`,
    `DevolucionPorPagar`, `EmbargosPorConsignar`, `IngresoPorCargos`, `CargoDeCuentaPorCobrar`, `IngresoPorPenalidad` y `PerdidaAbsorbida`.
 5. **Revisar** (`mode=review`): no guarda nada y devuelve cada error con fila y columna. **Aplicar**: todo o nada, con

@@ -69,6 +69,10 @@
                         <input type="checkbox" checked="@l.IsService" disabled="@_accion.Activa" @onclick:preventDefault="true" @onclick="@(() => AbrirMotivo(Accion.Servicio))" />
                         Línea de servicio (cuenta por cobrar, no crédito)
                     </label>
+                    <label class="campo-check">
+                        <input type="checkbox" checked="@l.ThirdPartyPaymentAsPayable" disabled="@_accion.Activa" @onclick:preventDefault="true" @onclick="@(() => AbrirMotivo(Accion.GiroPorPagar))" />
+                        Giro a un tercero como cuenta por pagar en Tesorería (p. ej. SOAT)
+                    </label>
                 </PermissionGate>
             </div>
 
@@ -280,7 +284,7 @@
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    private enum Accion { Cerrar, Reabrir, Borrar, Servicio }
+    private enum Accion { Cerrar, Reabrir, Borrar, Servicio, GiroPorPagar }
 
     private readonly EstadoDeCarga _carga = new(), _cargaVersion = new(), _cargaPuntaje = new(), _guardadoPuntaje = new(), _guardado = new(),
         _cargaModalidades = new(), _consultaUsura = new(), _accion = new();
@@ -377,6 +381,9 @@
         Accion.Cerrar => "Cerrar la línea",
         Accion.Reabrir => "Reabrir la línea",
         Accion.Servicio => _linea?.IsService == true ? "Quitar la marca de servicio" : "Marcar como línea de servicio",
+        Accion.GiroPorPagar => _linea?.ThirdPartyPaymentAsPayable == true
+            ? "El giro a un tercero vuelve a ser una orden de giro"
+            : "El giro a un tercero queda como cuenta por pagar en Tesorería",
         _ => "Borrar la línea",
     };
 
@@ -386,6 +393,9 @@
         Accion.Reabrir => "Vuelve a admitir créditos nuevos si su versión vigente pasa la usura de hoy.",
         Accion.Servicio => "Una línea de servicio queda fuera del SICSES, de las centrales de riesgo, del deterioro general y del arrastre de calificación. "
             + "Rige desde el próximo cierre o archivo; lo ya cerrado no cambia. Se puede cambiar con la línea activa, sin versión nueva.",
+        Accion.GiroPorPagar => "Cuando un crédito de esta línea se desembolsa como pago a un tercero, no sale una orden de giro: queda una cuenta por pagar "
+            + "al tercero, con el número del crédito como documento cruce, en la cuenta de la regla «Giro a tercero por pagar (Tesorería)» de la matriz de "
+            + "Cartera. Tesorería la paga por «Pagar lo causado» o con una orden de pago. Rige para los desembolsos que vengan; lo ya girado no cambia.",
         _ => "Sólo se borra una línea sin solicitudes, créditos, cupos ni mensajes; si los tiene, ciérrela.",
     };
 
@@ -417,6 +427,18 @@
                 if (!r.IsSuccess) { _errorAccion = r.ErrorMessage ?? "No se pudo cambiar la marca de servicio."; return; }
                 _mostrarMotivo = false;
                 await Notification.SuccessAsync(marcar ? "Línea marcada como de servicio." : "La línea dejó de ser de servicio.");
+                await CargarAsync();
+                return;
+            }
+            case Accion.GiroPorPagar:
+            {
+                var porPagar = _linea?.ThirdPartyPaymentAsPayable != true;
+                var r = await Lineas.MarcarGiroATerceroPorPagarAsync(Id, porPagar, motivo, _claveAccion);
+                if (!r.IsSuccess) { _errorAccion = r.ErrorMessage ?? "No se pudo cambiar el giro a un tercero."; return; }
+                _mostrarMotivo = false;
+                await Notification.SuccessAsync(porPagar
+                    ? "El giro a un tercero de esta línea quedará como cuenta por pagar en Tesorería."
+                    : "El giro a un tercero de esta línea vuelve a ser una orden de giro.");
                 await CargarAsync();
                 return;
             }
