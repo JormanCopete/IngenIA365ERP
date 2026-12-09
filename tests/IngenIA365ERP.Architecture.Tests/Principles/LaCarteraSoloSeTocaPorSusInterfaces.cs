@@ -53,6 +53,8 @@ public class LaCarteraSoloSeTocaPorSusInterfaces
         // Feature 015, US3 (T0107): Recaudo conoce a Cartera y Captaciones sólo por IContratoDeObligaciones e IContratoDeCuentas.
         "Core/IngenIA365ERP.Application/Receipts",
         "Core/IngenIA365ERP.Domain/Entities/Receipts",
+        // 2026-12-09 (reingreso del asociado): Asociados conoce a Cartera sólo por la bandeja (el retiro aprobado) y por IReingresoEnCartera.
+        "Core/IngenIA365ERP.Application/Core/Associates",
     ];
 
     /// <summary>Carpetas de Cartera (relativas a <c>src/</c>) que no pueden nombrar a otros módulos salvo por sus puertos.</summary>
@@ -86,6 +88,8 @@ public class LaCarteraSoloSeTocaPorSusInterfaces
         // Feature 015, US3 (T0107).
         "IngenIA365ERP.Application.Receipts",
         "IngenIA365ERP.Domain.Entities.Receipts",
+        // 2026-12-09 (reingreso del asociado).
+        "IngenIA365ERP.Application.Core.Associates",
     ];
 
     private static readonly (Regex Patron, string Que)[] HaciaCartera =
@@ -189,7 +193,9 @@ public class LaCarteraSoloSeTocaPorSusInterfaces
         Assert.Equal(["PorNumeroAsync"], MetodosDe(typeof(IBusquedaDeObligaciones)));
         // Feature 015, R1 (T0400): el débito automático del día, de sólo lectura.
         Assert.Equal(["PorDiaAsync"], MetodosDe(typeof(IDebitoAutomaticoParaConsolidado)));
-        Assert.Equal(10, PuertosOfrecidos.Length);
+        // 2026-12-09 (decisión del dueño): el reingreso del asociado desiste el retiro sin liquidar y levanta el bloqueo por retiro.
+        Assert.Equal(["ReingresarAsync"], MetodosDe(typeof(IReingresoEnCartera)));
+        Assert.Equal(11, PuertosOfrecidos.Length);
     }
 
     /// <summary>
@@ -282,6 +288,25 @@ public class LaCarteraSoloSeTocaPorSusInterfaces
         var di = FuenteSinComentarios.Leer(Path.Combine(RepoPath.FindRepoRoot(), "src", "Core", "IngenIA365ERP.Application", "DependencyInjection.cs"));
         Assert.Matches(@"IConsultasDeCartera,\s*[\w.]*ConsultasDeCartera>", di);
         Assert.Matches(@"IReservasDeCartera,\s*[\w.]*ReservasDeCartera>", di);
+    }
+
+    /// <summary>
+    /// 2026-12-09 (decisión del dueño): el reingreso del asociado le pide a Cartera, en su transacción, que desista el retiro sin liquidar y levante el
+    /// bloqueo por retiro. La implementación es de Cartera (<c>ReingresoDeCartera</c>), <c>DependencyInjection</c> la registra y el comando de Asociados la
+    /// llama: Asociados no escribe tablas <c>LND_</c>.
+    /// </summary>
+    [Fact]
+    public void El_reingreso_del_asociado_llega_a_Cartera_por_su_puerto()
+    {
+        var reingreso = typeof(IngenIA365ERP.Application.Lending.Integration.ReingresoDeCartera);
+        Assert.True(typeof(IReingresoEnCartera).IsAssignableFrom(reingreso));
+        var di = FuenteSinComentarios.Leer(Path.Combine(RepoPath.FindRepoRoot(), "src", "Core", "IngenIA365ERP.Application", "DependencyInjection.cs"));
+        Assert.Matches(@"IReingresoEnCartera,\s*[\w.]*ReingresoDeCartera>", di);
+        var comando = Path.Combine(RepoPath.FindRepoRoot(), "src", "Core", "IngenIA365ERP.Application", "Core", "Associates", "Commands", "RejoinAssociate",
+            "RejoinAssociateCommand.cs");
+        var texto = FuenteSinComentarios.Leer(comando);
+        Assert.Contains("IReingresoEnCartera", texto, StringComparison.Ordinal);
+        Assert.DoesNotMatch(@"db\.(DebtorBlocks|MembershipWithdrawals|MemberAccounts)", texto);
     }
 
     /// <summary>
@@ -387,6 +412,8 @@ public class LaCarteraSoloSeTocaPorSusInterfaces
         typeof(IConsultaDeCargaSinActivar),
         // Feature 015, R1 (T0400; D26): la lectura del débito automático para el consolidado de Recaudo.
         typeof(IDebitoAutomaticoParaConsolidado),
+        // 2026-12-09 (decisión del dueño): el reingreso del asociado, en la transacción de Asociados.
+        typeof(IReingresoEnCartera),
     ];
 
     /// <summary>

@@ -201,7 +201,7 @@ public class ImportarAsociadosTests : IDisposable
         a.WithdrawalDate.Should().Be(new DateOnly(2024, 6, 30));
         a.WithdrawalReasonId.Should().Be(2);
         (await _db.People.SingleAsync(p => p.Id == a.PersonId)).IsAssociate.Should().BeTrue();
-        PersonaDeOriginacion.Retirado(a.Status, a.WithdrawalDate, a.RejoinDate, Hoy).Should().BeTrue();
+        a.RetiradoEn(Hoy).Should().BeTrue();
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class ImportarAsociadosTests : IDisposable
         a.WithdrawalDate.Should().Be(new DateOnly(2020, 1, 31));
         a.WithdrawalReasonId.Should().Be(1);
         a.RejoinDate.Should().Be(new DateOnly(2022, 2, 1));
-        PersonaDeOriginacion.Retirado(a.Status, a.WithdrawalDate, a.RejoinDate, Hoy).Should().BeFalse();
+        a.RetiradoEn(Hoy).Should().BeFalse();
     }
 
     [Fact]
@@ -235,7 +235,7 @@ public class ImportarAsociadosTests : IDisposable
 
         Archivo(Fila("1010101010"));
         var reactivar = await Importar(ModoDeImportacion.Review);
-        reactivar.Value.Errors.Should().ContainSingle(e => e.Code == "Associate.WithdrawalOwnedByLending" && e.Column == P.Estado, Errores(reactivar.Value));
+        reactivar.Value.Errors.Should().ContainSingle(e => e.Code == "Associate.UseRejoin" && e.Column == P.Estado, Errores(reactivar.Value));
 
         Archivo(Fila("1010101010", estado: "RETIRADO", retiro: "2024-07-31", motivo: "OTRO"));
         var otraFecha = await Importar(ModoDeImportacion.Apply);

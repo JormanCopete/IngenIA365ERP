@@ -208,6 +208,7 @@ No se activa sin los valores nacionales, la matriz contable con la contadora y R
 | `docs/manual/cartera-captaciones-respuestas-del-dueno.md` | 014 | **Lo que cambió con las respuestas del dueño** del 2026-10-21 y del 2026-10-22 (avisos por correo, SMS y WhatsApp a la espera de proveedor, retención de la asamblea, instrucción del contractual) y lo que sigue pendiente. |
 | `docs/manual/cartera-captaciones-lineas-y-apertura.md` | K7 | **Líneas, apertura de cuentas, seguridad y puesta en marcha** (saldos iniciales y activación). |
 | `docs/manual/cartera-captaciones-aportes-y-retiro-del-asociado.md` | K7 | **Aportes sociales y retiro del asociado**. |
+| `docs/manual/reingreso-del-asociado.md` | 2026-12-09 | **Reingreso del asociado**: «Reingresar…» en la pestaña Afiliación (permiso `Core.Associates.Rejoin`), qué desiste y levanta en Cartera, la regla única de «retirado», el parámetro `Originacion.AntiguedadAlReingresar` y los mensajes. |
 | `docs/manual/cartera-captaciones-movimientos-intereses-retencion-y-gmf.md` | K8 | **Movimientos, cargos, intereses, retención en la fuente y GMF**. |
 | `docs/manual/cartera-captaciones-bloqueos-embargos-y-documentos.md` | K8 | **Bloqueos, embargos y documentos al titular**. |
 | `docs/manual/cartera-captaciones-cdat-y-contractual.md` | K9 | **CDAT, tasa negociada y ahorro contractual**. |

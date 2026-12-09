@@ -43,8 +43,8 @@ public sealed class ImportAssociatesCommandValidator : AbstractValidator<ImportA
 /// <item>con <see cref="SiYaExiste.Conservar"/> sólo agrega: la afiliación viva queda sin cambio, sin validar su fila y sin exigir
 /// <c>Core.Associates.Update</c>.</item>
 /// </list>
-/// El estado y las fechas tienen que decir lo mismo: «retirado» se decide por <c>PersonaDeOriginacion.Retirado</c>, que también mira las
-/// fechas, y un vigente con un retiro sin reingreso quedaría contado como retirado en silencio.
+/// El estado y las fechas tienen que decir lo mismo: «retirado» se decide por la regla de la ficha (<c>Associate.RetiradoEn</c>), que también mira
+/// las fechas, y un vigente con un retiro sin reingreso quedaría contado como retirado en silencio.
 /// </summary>
 public sealed class ImportAssociatesCommandHandler(IApplicationDbContext db, EjecutorDeImportacion ejecutor, AssociateRegistrar asociados,
     IDateTimeService reloj, ICurrentUserService usuario)
@@ -255,7 +255,8 @@ public sealed class ImportAssociatesCommandHandler(IApplicationDbContext db, Eje
         }
         if (AssociateRegistrar.EsRetirado(a.Status) && !AssociateRegistrar.EsRetirado(d.Estado))
         {
-            fila.Error(P.Estado, AssociateRegistrar.RetiroEsDeCarteraCode, "El asociado está retirado y esta plantilla no lo reactiva.");
+            fila.Error(P.Estado, AssociateRegistrar.UsarReingresoCode,
+                "El asociado está retirado y esta plantilla no lo reactiva: se reingresa con «Reingresar…» en Asociados › Registro, pestaña Afiliación.");
             return;
         }
         if (d.Grupo is { Activo: false } grupo && grupo.Id != a.AssociateGroupId)

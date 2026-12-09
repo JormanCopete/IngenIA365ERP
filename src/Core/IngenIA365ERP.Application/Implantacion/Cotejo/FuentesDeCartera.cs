@@ -2,7 +2,6 @@ using IngenIA365ERP.Application.Common.Imports;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
-using IngenIA365ERP.Application.Core.Associates.Services;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Engine;
 using IngenIA365ERP.Application.Lending.Reports;
@@ -290,7 +289,7 @@ public sealed class FuenteDeAsociados(IApplicationDbContext db, IAlcanceDeCarter
         var filas = await (from a in db.Associates.AsNoTracking()
                            join per in db.People.AsNoTracking().IgnoreQueryFilters() on a.PersonId equals per.Id
                            where !a.IsDeleted && (a.JoinDate == null || a.JoinDate <= corte)
-                           select new { a.PersonId, a.BranchId, a.Status, a.WithdrawalDate, per.TaxId })
+                           select new { a.PersonId, a.BranchId, a.Status, a.WithdrawalDate, a.RejoinDate, per.TaxId })
             .ToListAsync(ct);
         filas = filas.Where(x => alcanceDeCartera.TodasLasOficinas || (x.BranchId is { } o && alcanceDeCartera.IncluyeOficina(o))).ToList();
         var personas = await CarteraAlCorte.PersonasAsync(db, filas.Select(x => x.PersonId).Distinct().ToList(), ct);
@@ -301,7 +300,10 @@ public sealed class FuenteDeAsociados(IApplicationDbContext db, IAlcanceDeCarter
         {
             var doc = LecturaDeReferencia.Documento(x.TaxId);
             if (doc.Length == 0) continue;
-            var retirado = AssociateRegistrar.EsRetirado(x.Status) && (x.WithdrawalDate is null || x.WithdrawalDate <= corte);
+            // La regla de la ficha (2026-12-09): a un corte pasado cuentan las fechas y el reingreso; el estado sólo para el retirado sin fecha.
+            var retirado = x.WithdrawalDate is null
+                ? Domain.Entities.Core.Associate.RetiradoEn(x.Status, null, x.RejoinDate, corte)
+                : Domain.Entities.Core.Associate.RetiradoPorFechasEn(x.WithdrawalDate, x.RejoinDate, corte);
             var estado = retirado ? Retirado : Activo;
             if (retirado && !traeRetirados && !vistas.ContainsKey(doc)) { retiradosFuera++; continue; }
             var nombre = personas.GetValueOrDefault(x.PersonId)?.Nombre;

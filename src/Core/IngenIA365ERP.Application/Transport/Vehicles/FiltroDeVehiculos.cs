@@ -37,7 +37,7 @@ public sealed record FiltrosDeVehiculos(
 /// <summary>
 /// Un solo sitio para filtrar el parque (feature 020, FR-012; 2026-11-25): lo usan el listado paginado y el informe de vehículos que
 /// exporta lo filtrado, así lo que se ve y lo que se descarga es lo mismo. Todo se traduce a SQL —también la vinculación, que es deducida
-/// (<see cref="AfiliacionVigente.VigenteEn"/>), y el servicio— para que el listado pagine en el servidor.
+/// (<see cref="AfiliacionVigente.VigentesEn"/>), y el servicio— para que el listado pagine en el servidor.
 ///
 /// <para>
 /// <b>Búsqueda</b>: placa (contiene, sin guiones ni espacios), número interno o radio-móvil (exactos) y el propietario: con letras, todos los
@@ -63,7 +63,7 @@ public static class FiltroDeVehiculos
 
         if (f.Affiliation is { } clase)
         {
-            var asociados = db.Associates.AsNoTracking().Where(AfiliacionVigente.VigenteEn(hoy)).Select(a => a.PersonId);
+            var asociados = AfiliacionVigente.VigentesEn(db.Associates.AsNoTracking(), hoy).Select(a => a.PersonId);
             consulta = clase == AffiliationClass.Associate
                 ? consulta.Where(v => asociados.Contains(v.OwnerPersonId))
                 : consulta.Where(v => !asociados.Contains(v.OwnerPersonId));

@@ -3,6 +3,7 @@ using IngenIA365ERP.API.Endpoints.Common;
 using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.Application.Core.Associates.Commands.RegisterAssociate;
 using IngenIA365ERP.Application.Core.Associates.Commands.RegisterAssociateWithPerson;
+using IngenIA365ERP.Application.Core.Associates.Commands.RejoinAssociate;
 using IngenIA365ERP.Application.Core.Associates.Commands.SaveAssociateWithPerson;
 using IngenIA365ERP.Application.Core.Associates.Commands.UpdateAssociate;
 using IngenIA365ERP.Application.Core.Associates.Imports;
@@ -84,6 +85,19 @@ public class AssociatesEndpoints : ICarterModule
           .AddEndpointFilter<ErrorEnvelopeFilter>()
           .RequirePermission("Core.Associates.Update");
 
+        // 2026-12-09 (pedido del dueño): el reingreso de un retirado, con fecha y motivo. Deja la ficha vigente con su fecha de reingreso, conserva
+        // la de retiro y, en la misma transacción, la Cartera desiste el retiro sin liquidar y levanta el bloqueo por retiro. Sólo el administrador.
+        group.MapPost("/{id:guid}/rejoin", async (Guid id, RejoinAssociateRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+                await sender.Send(new RejoinAssociateCommand(id, body.RejoinDate, body.Reason ?? string.Empty)
+                {
+                    AssociateVersion = body.Version,
+                    OperationKey = http.ClaveDeOperacion(),
+                }, ct))
+            .WithName("RejoinAssociate")
+            .ConClaveDeOperacion()
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission("Core.Associates.Rejoin");
+
         group.MapPost("/for-person", async (RegisterAssociateForPersonCommand command, ISender sender) =>
         {
             var result = await sender.Send(command);
@@ -98,4 +112,7 @@ public class AssociatesEndpoints : ICarterModule
         group.MapPlantillaDePlataformaConExistentes(PlantillaDeAsociados.Clave, "Core_Associates",
             (modo, archivo, motivo, existentes, clave) => new ImportAssociatesCommand(modo, archivo, motivo, existentes) { OperationKey = clave });
     }
+
+    /// <summary>El cuerpo del reingreso: la fecha, el motivo y la versión de la ficha que se leyó (2026-12-09).</summary>
+    public sealed record RejoinAssociateRequest(DateOnly RejoinDate, string? Reason, string? Version);
 }

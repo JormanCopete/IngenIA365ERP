@@ -277,6 +277,16 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   no sella `UpdatedAt` si nada cambió. Las lecturas devuelven `version` (`VersionDeRegistro`) y una versión vieja responde 409
   `*.ChangedMeanwhile`. Las cuatro secciones de persona (con Datos tributarios) van primero en las tres fichas, que abren en la pestaña
   del rol al editar. Sin migración.
+- **Reingreso del asociado (2026-12-09, pedido del dueño)**: «Reingresar…» en la pestaña Afiliación de Asociados › Registro
+  (`POST /api/core/associates/{id}/rejoin`, `Core.Associates.Rejoin`, sólo el administrador, con motivo y `Idempotency-Key`). Deja `Status = "A"`
+  con `RejoinDate` y **conserva** `WithdrawalDate`; sacar de «Retirado» editando la ficha o por plantilla responde `Associate.UseRejoin`. En la
+  misma transacción Cartera, por el puerto `IReingresoEnCartera`, desiste el retiro radicado o aprobado sin liquidar, levanta el bloqueo
+  `AssociateWithdrawal` y avisa si no hay cuenta de aportes (no la abre); un retiro liquidado o por rehacer lo impide
+  (`Lending.MembershipWithdrawal.SettledBlocksRejoin`). **«Retirado» es una sola regla**, la de la ficha (`Associate.RetiradoEn`, y
+  `RetiradoPorFechasEn` para cortes pasados), que leen originación, ventas a crédito, cargos masivos, Transporte, el ciclo diario, la pérdida
+  esperada y la carga de captaciones. La antigüedad del reingresado la decide `Originacion.AntiguedadAlReingresar` (`Reinicia` de fábrica,
+  `SumaPeriodos`). Sin migración. Receta: `docs/manual/reingreso-del-asociado.md`.
+
 - **Contabilidad (feature 009, en la rama `009-contabilidad-niif`, entrega E1)**: contabilidad
   NIIF nueva sobre 29 tablas `ACC_*`; las 33 heredadas se retiran con la migración par
   `ContabilidadNiif`, que es **destructiva con guarda** (falla si `ACC_JournalEntries` o

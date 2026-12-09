@@ -189,12 +189,12 @@ public class FiltroDeVehiculosTests
         var f = DateOnly.Parse(fecha);
         var r = retiro is null ? (DateOnly?)null : DateOnly.Parse(retiro);
         var i = reingreso is null ? (DateOnly?)null : DateOnly.Parse(reingreso);
-        AfiliacionVigente.Retirado(estado, r, i, f).Should().Be(retirado);
+        Associate.RetiradoEn(estado, r, i, f).Should().Be(retirado);
 
         var asociado = new Associate
         {
             Status = estado, WithdrawalDate = r, RejoinDate = i, Person = new Person { IsAssociate = true },
         };
-        AfiliacionVigente.VigenteEn(f).Compile()(asociado).Should().Be(!retirado);
+        AfiliacionVigente.VigentesEn(new[] { asociado }.AsQueryable(), f).Any().Should().Be(!retirado);
     }
 }
