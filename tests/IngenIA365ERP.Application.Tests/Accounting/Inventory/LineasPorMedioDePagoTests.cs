@@ -185,6 +185,28 @@ public class LineasPorMedioDePagoTests
     }
 
     [Fact]
+    public async Task El_detalle_del_retiro_dice_el_destino_en_espanol()
+    {
+        // 2026-12-07 (pruebas de cajas): el detalle decía «Safe».
+        var r = await ConstruirAsync(Movimiento(CashMovementKind.WithdrawalToSafe, "EFECTIVO", 50000m, CashMovementDestination.Safe));
+
+        r.Lines.Single(l => l.Debit > 0).Detail.Should().EndWith("· Caja fuerte");
+    }
+
+    [Fact]
+    public async Task Si_la_caja_de_destino_es_la_misma_cuenta_del_medio_el_movimiento_no_lleva_comprobante()
+    {
+        // 2026-12-07 (pruebas de cajas): el retiro del punto de venta que recibe la caja principal salía 11050501 contra 11050501.
+        E.AgregarReglas(JsonNode.Parse("""[{ "op": "MovimientoDeCaja", "rol": "CajaDestino", "cuenta": "11050501", "motivo": "Safe", "punto": "PTO01" }]""")!.AsArray());
+        var unidad = Movimiento(CashMovementKind.WithdrawalToSafe, "EFECTIVO", 50000m, CashMovementDestination.Safe);
+
+        var c = ConstructorDeLineasDeInventario.Construir(unidad, await E.CatalogosAsync(unidad));
+
+        c.Fallos.Should().BeEmpty();
+        c.ValorCero.Should().BeTrue("débito y crédito en la misma cuenta se netean y la unidad pasa sin comprobante");
+    }
+
+    [Fact]
     public async Task El_retiro_a_otra_caja_va_entre_las_cajas_de_los_dos_puntos()
     {
         var r = await ConstruirAsync(Movimiento(CashMovementKind.WithdrawalToRegister, "EFECTIVO", 20000m, CashMovementDestination.Register, puntoDestino: "PTO02"));

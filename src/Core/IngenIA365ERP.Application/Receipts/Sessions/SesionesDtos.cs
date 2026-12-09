@@ -40,7 +40,14 @@ public sealed record CashSessionDto(
     bool DoubleCustody,
     decimal? CashWarnCap,
     decimal? CashBlockCap,
-    IReadOnlyList<MedioDeSesionDto> Means);
+    IReadOnlyList<MedioDeSesionDto> Means)
+{
+    /// <summary>
+    /// 2026-12-07: sólo en la respuesta de abrir. Con la caja única, por qué no se abrió la caja del punto de venta vinculada (la sesión de Recaudo sí
+    /// abrió); nulo si abrió o no había nada que abrir. (nuevo)
+    /// </summary>
+    public string? PointOfSaleNotOpened { get; init; }
+}
 
 /// <summary>Lo esperado de un medio: base, recibos, anulaciones, entradas y salidas.</summary>
 public sealed record EsperadoDeMedioDto(Guid PaymentMeansPublicId, string Code, decimal Base, decimal Receipts, decimal Voided, decimal In, decimal Out, decimal Expected);

@@ -65,6 +65,22 @@ public class EntregasDelPuntoDeVentaTests
         await SesionesDeCaja.EfectivoAsync(_c.E.Db, await _c.E.Db.ReceiptsCashSessions.SingleAsync(x => x.PublicId == s.PublicId), default);
 
     [Fact]
+    public async Task La_entrega_del_punto_de_venta_llega_con_los_billetes_que_conto_el_cajero()
+    {
+        // 2026-12-07: lo que va a la caja fuerte se cuenta billete por billete en el punto de venta; la caja principal lo ve para contrastarlo.
+        var principal = await PrincipalAsync();
+        var retiro = Retiro(100_000, aLaBoveda: true) with
+        {
+            Denominations = [new IngenIA365ERP.Application.Inventory.Cash.BilleteDelRetiroDto(_c.B50.PublicId, 2, 100_000m)],
+        };
+        _retiros[^1] = retiro;
+
+        var pendiente = (await PendientesAsync(principal)).Should().ContainSingle().Subject;
+
+        pendiente.Denominations.Should().ContainSingle().Which.Should().Be(new DenominacionDeEntregaDto(_c.B50.PublicId, 50_000m, 2, 100_000m));
+    }
+
+    [Fact]
     public async Task La_caja_principal_recibe_el_retiro_del_punto_de_venta_y_lo_contabiliza_contra_el_puente()
     {
         var principal = await PrincipalAsync();

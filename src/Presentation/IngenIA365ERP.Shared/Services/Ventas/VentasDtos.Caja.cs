@@ -138,7 +138,24 @@ public sealed record MovimientoDeCajaDto(
     string? CreatedByName,
     string? ApprovedByName,
     string? SourcePaymentMeansName = null,
-    string? TargetPaymentMeansName = null);
+    string? TargetPaymentMeansName = null,
+    RecepcionDeEntregaPosDto? Delivery = null);
+
+/// <summary>2026-12-07: lo que la caja principal de Recaudo recibió, contado, de un retiro del punto de venta.</summary>
+public sealed record RecepcionDeEntregaPosDto(decimal CountedAmount, string ReceivedBy, DateTime ReceivedAt);
+
+/// <summary>2026-12-07: la caja principal de la oficina vista desde el punto de venta.</summary>
+public sealed record CajaPrincipalPosDto(string CashBoxCode, string? CashierName, bool Open);
+
+/// <summary>2026-12-07: otra caja del mismo punto de venta con su sesión abierta.</summary>
+public sealed record OtraCajaAbiertaPosDto(Guid CashRegisterPublicId, string Code, string Name, string CashierName);
+
+/// <summary>
+/// 2026-12-07 (<c>GET /cash-sessions/{id}/cash-destinations</c>): con <see cref="ToMainCashBox"/> el efectivo sólo va a la caja principal o a la caja fuerte
+/// por medio de ella; <see cref="MovesFromReceipts"/>, la caja única lo mueve desde Recaudo.
+/// </summary>
+public sealed record DestinosDelEfectivoPosDto(bool ToMainCashBox, CajaPrincipalPosDto? MainCashBox, IReadOnlyList<OtraCajaAbiertaPosDto> OtherOpenRegisters,
+    bool MovesFromReceipts, Guid? CashMeansPublicId, string? Message);
 
 /// <summary>Un movimiento de caja (§21.3): clase y destino por nombre; la reclasificación dice el pago y el medio al que pasa.</summary>
 public sealed record MovimientoDeCajaRequest(
@@ -158,7 +175,8 @@ public sealed record MovimientoDeCajaRequest(
     Guid? DepositBankPublicId = null,
     Guid? DocumentTypePublicId = null,
     DateOnly? OperationDate = null,
-    byte[]? RowVersion = null);
+    byte[]? RowVersion = null,
+    bool ToVault = false);
 
 // ---------------------------------------------------------------------------------------- cierre del día --
 

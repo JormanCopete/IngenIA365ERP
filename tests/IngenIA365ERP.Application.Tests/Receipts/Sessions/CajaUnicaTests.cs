@@ -153,6 +153,41 @@ public class CajaUnicaTests
     }
 
     [Fact]
+    public async Task Si_la_caja_del_punto_de_venta_no_abre_con_la_sesion_dice_que_falta()
+    {
+        // 2026-12-07 (pruebas de cajas): el cajero sin persona y el faltante a su cargo; antes Recaudo abría y nadie decía por qué el punto de venta no.
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaSesionUnica, "true");
+        _c.C1.PosCashRegisterPublicId = Guid.NewGuid();
+        _c.E.Db.SaveChanges();
+        var sesion = await _c.AbrirAsync();
+        Leidas([null]);
+        _sender.Send(Arg.Any<IngenIA365ERP.Application.Inventory.Cash.OpenCashSessionCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Failure<OpenCashSessionResultDto>(ErroresDeCaja.CashierWithoutPerson())));
+
+        var motivo = await Coordinador().AbrirConLaSesionAsync(sesion.PublicId, Guid.NewGuid(), default);
+
+        motivo.Should().Contain("el cajero no tiene persona vinculada").And.Contain("Seguridad › Usuarios");
+    }
+
+    [Fact]
+    public async Task Si_la_caja_del_punto_de_venta_abre_con_la_sesion_no_hay_nada_que_decir()
+    {
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaSesionUnica, "true");
+        _c.C1.PosCashRegisterPublicId = Guid.NewGuid();
+        _c.E.Db.SaveChanges();
+        var sesion = await _c.AbrirAsync();
+        Leidas([null]);
+        _sender.Send(Arg.Any<IngenIA365ERP.Application.Inventory.Cash.OpenCashSessionCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromResult(Result.Success<OpenCashSessionResultDto>(null!)));
+
+        (await Coordinador().AbrirConLaSesionAsync(sesion.PublicId, Guid.NewGuid(), default)).Should().BeNull();
+    }
+
+    [Fact]
+    public void Otro_motivo_se_dice_con_el_mensaje_del_error() =>
+        CajaUnica.MotivoSinAbrir(new Error("X.Y", "La caja CJ1 está ocupada.")).Should().Be("La caja del punto de venta no se abrió: La caja CJ1 está ocupada.");
+
+    [Fact]
     public async Task La_comprobacion_suma_lo_del_punto_de_venta_y_no_escribe_nada()
     {
         var estricta = new CajaDePrueba(estricto: true);

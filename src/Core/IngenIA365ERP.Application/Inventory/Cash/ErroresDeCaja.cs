@@ -77,6 +77,21 @@ public static class ErroresDeCaja
         "En esta oficina todo el efectivo del punto de venta llega a la caja principal: al cerrar, elija «Entregar a la caja principal» o «Llevar a la caja " +
         "fuerte». Con fondo fijo, el fondo se queda en la caja.");
 
+    public const string MovementGoesToMainCashBoxCode = "Inventory.CashMovement.GoesToMainCashBox";
+
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño: «sencillo y seguro como en Recaudo»): en una oficina donde el punto de venta le entrega el efectivo a la caja principal
+    /// (<c>Caja.PuntoDeVentaEntregaALaCajaPrincipal</c> o «Concentrar»), la caja suelta del punto de venta no pasa efectivo a otra caja, ni retira para
+    /// consignar, ni recibe base de la caja fuerte: sólo entrega a la caja principal, que lo cuenta, o lo lleva a la caja fuerte por medio de ella (422). (nuevo)
+    /// </summary>
+    public static Error MovementGoesToMainCashBox() => new(MovementGoesToMainCashBoxCode,
+        "En esta oficina el efectivo del punto de venta va a la caja principal: elija «Entregar a la caja principal» o «Llevar a la caja fuerte». La " +
+        "cajera principal lo recibe contándolo.");
+
+    /// <summary>2026-12-07: los retiros y la base mueven sólo efectivo; la reclasificación es la que cambia un pago de medio (422). (nuevo)</summary>
+    public static Error MovementCashOnly() => MovementInvalid("sourcePaymentMeansPublicId",
+        "Los retiros, los traslados y la base mueven sólo efectivo. Para corregir el medio de un pago use «Reclasificar un medio».");
+
     public const string CashierNotAssignedCode = "Inventory.CashSession.CashierNotAssigned";
 
     /// <summary>

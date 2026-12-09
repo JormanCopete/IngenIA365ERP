@@ -185,14 +185,39 @@ public sealed class ReturnCashDeliveryCommandHandler(
         // Vuelve a lo esperado de quien entregó: su sesión tiene que seguir abierta.
         var operable = SesionesDeCaja.Operable(origen);
         if (operable.IsFailure) return Result.Failure<CashMovementDto>(operable.Error);
+        // 2026-12-07 (pruebas de cajas): la retira quien la entregó o la devuelve la caja que la recibía, y el movimiento lo dice; hasta ese día las dos
+        // quedaban como «Entrega devuelta».
+        var retirada = usuario == origen.CashierUserId && usuario != destino.CashierUserId;
+        var principal = await db.Vaults.AsNoTracking().AnyAsync(v => v.Mode == VaultMode.MainCashBox && v.MainCashBoxId == destino.CashBoxId, ct);
         return await EntregasEntreCajas.RecibirAsync(db, cerrojo, numerador, emision, reloj, entrega, origen, destino, [], 0m,
-            "Entrega devuelta: " + request.Reason.Trim(), usuario, ct);
+            EntregasEntreCajas.MotivoDeLaDevolucion(retirada, principal, request.Reason), usuario, ct);
     }
 }
 
 /// <summary>Lo común de las entregas entre cajas. (nuevo)</summary>
 public static class EntregasEntreCajas
 {
+    /// <summary>2026-12-07: la entrega por recibir la retiró la caja que la entregó.</summary>
+    public const string RetiradaPorQuienEntrego = "Entrega retirada por quien entregó";
+
+    /// <summary>2026-12-07: la caja principal no la recibió y la devolvió.</summary>
+    public const string DevueltaPorLaCajaPrincipal = "Entrega devuelta por la caja principal";
+
+    /// <summary>2026-12-07: otra caja (no la principal) no la recibió y la devolvió.</summary>
+    public const string DevueltaPorLaCajaQueLaRecibia = "Entrega devuelta por la caja que la recibía";
+
+    /// <summary>El motivo de la recepción en cero: quién la deshizo y por qué. El rótulo sale de ahí (<see cref="RotuloDeLaDevolucion"/>).</summary>
+    public static string MotivoDeLaDevolucion(bool retirada, bool porLaCajaPrincipal, string motivo) =>
+        (retirada ? RetiradaPorQuienEntrego : porLaCajaPrincipal ? DevueltaPorLaCajaPrincipal : DevueltaPorLaCajaQueLaRecibia) + ": " + motivo.Trim();
+
+    /// <summary>
+    /// Cómo se rotula una entrega que volvió entera (recepción en cero), por el motivo que guardó: retirada por quien entregó o devuelta por quien la recibía.
+    /// Las de antes del 2026-12-07 y las que devuelve el sistema (corrección del cuadre, reapertura) siguen como «Entrega devuelta».
+    /// </summary>
+    public static string RotuloDeLaDevolucion(string? motivo) =>
+        new[] { RetiradaPorQuienEntrego, DevueltaPorLaCajaPrincipal, DevueltaPorLaCajaQueLaRecibia }
+            .FirstOrDefault(p => motivo?.StartsWith(p, StringComparison.Ordinal) == true) ?? "Entrega devuelta";
+
     /// <summary>Las entregas por recibir de una sesión: las que recibe y las que entregó, sin recepción.</summary>
     public static async Task<IReadOnlyList<EntregaPorRecibirDto>> PendientesAsync(IApplicationDbContext db, int sesionId, CancellationToken ct)
     {

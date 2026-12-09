@@ -267,6 +267,29 @@ public sealed class CajaUnica(IApplicationDbContext db, ISender sender, Parametr
     }
 
     /// <summary>
+    /// 2026-12-07 (pruebas de cajas): al abrir la sesión de Recaudo, abre la caja del punto de venta vinculada y, si no puede, devuelve el motivo para la
+    /// pantalla en vez de callarlo. La sesión de Recaudo queda abierta igual (abrir es otro paso, con su propia transacción) y se reintenta con
+    /// <c>POST /{id}/point-of-sale/open</c>. Hasta ese día el resultado se descartaba: con un cajero sin persona y el faltante a su cargo, Recaudo abría y el
+    /// punto de venta no, sin aviso. Nulo si abrió o no había nada que abrir.
+    /// </summary>
+    public async Task<string?> AbrirConLaSesionAsync(Guid sesionDeRecaudo, Guid clave, CancellationToken ct)
+    {
+        var r = await AbrirAsync(sesionDeRecaudo, clave, ct);
+        if (r.IsSuccess) return null;
+        logger.LogWarning("Caja única: la caja del punto de venta de la sesión {Sesion} no abrió: {Codigo}", sesionDeRecaudo, r.Error.Code);
+        return MotivoSinAbrir(r.Error);
+    }
+
+    /// <summary>Qué decirle al cajero cuando la caja del punto de venta no abrió con su sesión: qué falta, con sus palabras.</summary>
+    public static string MotivoSinAbrir(Error error) => error.Code switch
+    {
+        ErroresDeCaja.CashierWithoutPersonCode =>
+            "La caja del punto de venta no se abrió: el cajero no tiene persona vinculada y el faltante del arqueo va a su cargo. Vincúlelo en " +
+            "Seguridad › Usuarios (campo «Persona») y ábrala con «Abrir la caja del punto de venta».",
+        _ => $"La caja del punto de venta no se abrió: {error.Message}",
+    };
+
+    /// <summary>
     /// Lo que la caja vinculada recibió y todavía no entró a la sesión, por <c>PaymentMeansId</c> (sólo los medios que se arquean y en positivo): abierta, su
     /// esperado en vivo; cerrada, lo que contó su cierre. Vacío si no hay caja vinculada o si ya entró.
     /// </summary>

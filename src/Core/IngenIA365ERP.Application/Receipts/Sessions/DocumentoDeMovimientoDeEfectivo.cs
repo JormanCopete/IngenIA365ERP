@@ -62,7 +62,7 @@ public static class DocumentoDeMovimientoDeEfectivo
         {
             CashMovementKindR.DeliveryToBox => ("Entrega de efectivo a otra caja", propia.Rotulo, otra?.Rotulo ?? "Otra caja", propia.Cajero, otra?.Cajero ?? string.Empty),
             CashMovementKindR.TransferBetweenBoxes => ("Traslado de efectivo entre cajas", propia.Rotulo, otra?.Rotulo ?? "Otra caja", propia.Cajero, otra?.Cajero ?? string.Empty),
-            CashMovementKindR.DeliveryReceived when m.Amount == 0m => ("Entrega devuelta", propia.Rotulo, otra?.Rotulo ?? "Otra caja", propia.Cajero, otra?.Cajero ?? string.Empty),
+            CashMovementKindR.DeliveryReceived when m.Amount == 0m => (EntregasEntreCajas.RotuloDeLaDevolucion(m.Reason), propia.Rotulo, otra?.Rotulo ?? "Otra caja", propia.Cajero, otra?.Cajero ?? string.Empty),
             CashMovementKindR.DeliveryReceived => ("Recepción de una entrega de efectivo", otra?.Rotulo ?? "Otra caja", propia.Rotulo, otra?.Cajero ?? string.Empty, propia.Cajero),
             CashMovementKindR.WithdrawToVault => ("Efectivo llevado a la caja fuerte", propia.Rotulo, CajaFuerte, propia.Cajero, custodio ?? propia.Cajero),
             CashMovementKindR.SupplyFromVault => ("Efectivo sacado de la caja fuerte", CajaFuerte, propia.Rotulo, custodio ?? propia.Cajero, propia.Cajero),

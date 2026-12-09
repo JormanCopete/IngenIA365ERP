@@ -825,6 +825,16 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     sin ella, un supervisor; aprobada, el arqueo se anula con su reverso (`ReopeningReversal`) y la caja queda `Open`. La entrega del cierre sin recibir
     vuelve (recepción en 0); recibida o en la caja fuerte, no hay corrección. Toda lectura del arqueo vigente filtra `ReplacedAt == null`; una solicitud
     pendiente bloquea el cierre del día. Las reglas, en `CuadreDeLaSesion`. Migración aditiva `CorreccionDelCuadreDeCaja`.
+  - **Movimiento de efectivo del punto de venta como el de Recaudo (2026-12-07)**: la caja del punto de venta usa la misma ventana que Recaudo
+    (`Components/Comunes/VentanaDeMovimientoDeEfectivo`), con las opciones que tiene su oficina (`GET /api/inventory/cash-sessions/{id}/cash-destinations`):
+    - **con entrega a la caja principal**, sólo «entregar a la caja principal» y «llevar a la caja fuerte» por medio de ella, contado por billetes;
+    - **sin ella**, caja fuerte, base, otra caja abierta del mismo punto y consignar.
+
+    Se registra en un paso (`POST /api/inventory/cash-movements/register`: guardar y confirmar, y si la confirmación falla descarta el borrador).
+    El servidor exige sólo efectivo y responde `Inventory.CashMovement.GoesToMainCashBox` si se intenta otra salida
+    (`ReglasDeMovimientoDeCaja.DeLaPantallaAsync`; lo del sistema, `MovimientosDelSistema.EsDelSistema`, no pasa por ahí). La marca va en
+    `INV_CashMovementDetails.ToVault` (migración aditiva `MovimientoDelPuntoDeVentaALaBoveda`) y la recepción de la caja principal viene llena
+    con los billetes del punto de venta. Plan: `docs/planes/pos-movimiento-de-efectivo.md`.
   - **Consignar al banco desde la caja (2026-12-04)**: con `Caja.ConsignacionDesdeLaCaja` (RCD; `No` de fábrica, `SoloCajaPrincipal`, `TodasLasCajas`)
     la caja consigna efectivo desde Egresos (`POST /api/receipts/cash-disbursements/bank-deposits`, `Receipts.Disbursements.Register` más
     `Receipts.Vault.Remit`). Es un egreso `BankDeposit` que sale del efectivo de la sesión y deja la remesa en tránsito
