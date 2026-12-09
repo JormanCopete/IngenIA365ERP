@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
@@ -71,6 +70,12 @@ public sealed class EsperaEnLineaDelPos(
     /// <summary>Cada cuánto se vuelve a leer el estado de la fila mientras se espera.</summary>
     public TimeSpan PausaEntreConsultas { get; init; } = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>
+    /// El reloj con que se mide y se espera; de fábrica, el del sistema. Las pruebas ponen uno que avanza justo lo que se espera: con el del
+    /// sistema la medición dependía de lo cargada que estuviera la máquina (2026-12-09: 3.047 ms para una espera de 1 s en el CI).
+    /// </summary>
+    public TimeProvider Tiempo { get; init; } = TimeProvider.System;
+
     /// <summary>Completa el resultado del cobro con la espera y la tirilla del documento electrónico.</summary>
     public async Task<CheckoutResultDto> CompletarAsync(CheckoutResultDto cobro, CashRegisterPrintFormat formato, CancellationToken ct)
     {
@@ -78,24 +83,25 @@ public sealed class EsperaEnLineaDelPos(
         var electronico = await EstadoElectronicoDeInventario.DeAsync(db, cobro.DocumentPublicId, ct);
         if (electronico is null) return cobro;
 
-        var cronometro = Stopwatch.StartNew();
+        var inicio = Tiempo.GetTimestamp();
         if (EnCurso(electronico.Status))
         {
             var espera = await EsperaAsync(electronico, cobro, ct);
-            while (cronometro.Elapsed < espera)
+            while (Tiempo.GetElapsedTime(inicio) < espera)
             {
-                var restante = espera - cronometro.Elapsed;
-                await Task.Delay(restante < PausaEntreConsultas ? restante : PausaEntreConsultas, ct);
+                var restante = espera - Tiempo.GetElapsedTime(inicio);
+                await Task.Delay(restante < PausaEntreConsultas ? restante : PausaEntreConsultas, Tiempo, ct);
                 var estado = await db.ElectronicDocuments.AsNoTracking().Where(d => d.Id == electronico.Id).Select(d => d.Status).FirstAsync(ct);
                 if (!EnCurso(estado)) break;
             }
         }
-        cronometro.Stop();
+        var esperado = Tiempo.GetElapsedTime(inicio);
+        var esperadoMs = (long)esperado.TotalMilliseconds;
 
         // El documento puede estar seguido en este contexto desde la confirmación: se relee para no devolver el estado de entonces.
         var final = await db.ElectronicDocuments.AsNoTracking().FirstAsync(e => e.Id == electronico.Id, ct);
         var entregable = EntregaAlComprador.Entregable(final.Status);
-        medidor?.EsperaDelCobro(cronometro.Elapsed, entregable);
+        medidor?.EsperaDelCobro(esperado, entregable);
 
         TicketDto? ticket = null;
         if (final.Status != ElectronicDocumentStatus.Rejected)
@@ -128,9 +134,9 @@ public sealed class EsperaEnLineaDelPos(
         }
         if (!entregable && EnCurso(final.Status))
             logger?.LogInformation("[FE.CobroSinValidar] {Numero} ({DocumentoPublicId}): tirilla sin código único tras {Ms} ms; sigue la cola.",
-                final.Number, final.PublicId, cronometro.ElapsedMilliseconds);
+                final.Number, final.PublicId, esperadoMs);
 
-        var bloque = Bloque(final, cronometro.ElapsedMilliseconds, MensajesGuardados(final));
+        var bloque = Bloque(final, esperadoMs, MensajesGuardados(final));
         return cobro with { Electronic = bloque, Ticket = ticket };
     }
 
