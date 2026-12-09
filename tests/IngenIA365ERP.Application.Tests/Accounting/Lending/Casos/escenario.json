@@ -341,6 +341,13 @@
       "cruce": true
     },
     {
+      "codigo": "24109503",
+      "nombre": "Valores recibidos seguro obligatorio (giro a tercero por pagar, 2026-12-07)",
+      "naturaleza": "Credit",
+      "tercero": true,
+      "cruce": true
+    },
+    {
       "codigo": "26480501",
       "nombre": "Fondo de bienestar social (descuento condicionado)",
       "naturaleza": "Credit",
@@ -787,6 +794,10 @@
       "rol": "FondoQueSubsidia",
       "cuenta": "26480501",
       "motivo": "FONDOSOAT"
+    },
+    {
+      "rol": "PagoATerceroPorPagar",
+      "cuenta": "24109503"
     },
     {
       "rol": "PuenteComercial",

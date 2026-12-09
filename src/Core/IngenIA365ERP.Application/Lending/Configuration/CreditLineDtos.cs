@@ -481,6 +481,9 @@ public sealed record CreditLineDto(
     /// <summary>La línea es de cuentas por cobrar de servicios, no de crédito.</summary>
     public bool IsService { get; init; }
 
+    /// <summary>2026-12-07: el giro a un tercero de sus créditos queda como cuenta por pagar en Tesorería, no como orden de giro.</summary>
+    public bool ThirdPartyPaymentAsPayable { get; init; }
+
     /// <summary>
     /// K6b (bloque 2; FR-024, D18): en una línea de vivienda, el tope de tasa y los cinco límites de la Ley 546 vigentes a la fecha consultada con su
     /// fuente (y lo que falte); nulo en las demás.

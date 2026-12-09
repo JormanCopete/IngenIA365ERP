@@ -170,3 +170,16 @@ public interface IOrdenesDePagoDeTesoreria
 
     Task<EstadoDeOrdenDto> EstadoAsync(Guid paymentOrderPublicId, CancellationToken ct);
 }
+
+/// <summary>
+/// Ofrece Tesorería → usa Cartera (2026-12-07, SOAT financiado): antes de anular un giro a un tercero que quedó como cuenta por pagar contable, Cartera
+/// pregunta si una orden de pago de la bandeja ya la tomó para pagarla. Sólo lee. (nuevo)
+/// </summary>
+public interface ICuentasPorPagarEnTesoreria
+{
+    /// <summary>
+    /// El número de la orden de pago de origen «cuenta por pagar contable» del beneficiario y el documento cruce que sigue viva o ya se giró, o nulo si
+    /// ninguna la tomó (las anuladas, rechazadas y reversadas no cuentan).
+    /// </summary>
+    Task<string?> OrdenQueLaPagaAsync(Guid beneficiarioPublicId, string documentoCruce, CancellationToken ct);
+}

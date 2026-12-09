@@ -64,6 +64,11 @@ public sealed class LineasDeCreditoClient(HttpClient http, CentralAuthClient aut
     public Task<ResultadoDeInventario<LineaDeCreditoDto>> MarcarServicioAsync(Guid linea, bool esServicio, string motivo, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<LineaDeCreditoDto>(HttpMethod.Put, $"{RutaDeLineas}/{linea}/service", new { isService = esServicio, reason = motivo }, clave, ct);
 
+    /// <summary>2026-12-07 (SOAT financiado): el giro a un tercero queda como cuenta por pagar en Tesorería, o deja de quedar.</summary>
+    public Task<ResultadoDeInventario<LineaDeCreditoDto>> MarcarGiroATerceroPorPagarAsync(Guid linea, bool porPagar, string motivo, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<LineaDeCreditoDto>(HttpMethod.Put, $"{RutaDeLineas}/{linea}/third-party-payable", new { asPayable = porPagar, reason = motivo }, clave, ct);
+
     /// <summary>Reabre una línea cerrada: revalida la usura del día.</summary>
     public Task<ResultadoDeInventario<LineaDeCreditoDto>> ReabrirAsync(Guid linea, string motivo, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<LineaDeCreditoDto>(HttpMethod.Post, $"{RutaDeLineas}/{linea}/reopen", new MotivoDeCarteraRequest(motivo), clave, ct);

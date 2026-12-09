@@ -137,6 +137,8 @@ public sealed partial class EmisionDeCartera
             DisbursementOrderPublicId = d.Orden?.PublicId,
             Plan = d.Plan,
             Subsidy = d.Subsidio,
+            // 2026-12-07: el giro a un tercero que quedó como cuenta por pagar (no va a Tesorería como orden).
+            AsPayable = d.Orden?.AsPayable == true,
         };
         var modo = await modoDePaso.ResolverAsync(CreditoDesembolsadoV1.Type, h.FechaContable, ct);
         if (modo.IsFailure) return Result.Failure<IReadOnlyList<IntegrationMessage>>(modo.Error);
@@ -147,7 +149,8 @@ public sealed partial class EmisionDeCartera
                 h.SucursalPublicId, PersonPublicId: h.DeudorPublicId),
             ClavesDeEvento.Confirmacion, [contenido], modo.Value, ValidacionPrevia: d.ValidacionPrevia), ct));
 
-        if (d.Orden is { } orden)
+        // 2026-12-07: la cuenta por pagar al tercero no es una orden de giro: Tesorería la conoce por su cuenta contable y la paga por «Pagar lo causado».
+        if (d.Orden is { AsPayable: false } orden)
         {
             var giro = new OrdenDeGiroEmitidaV1
             {
@@ -219,15 +222,19 @@ public sealed partial class EmisionDeCartera
     /// 2026-11-27 (feature 028, E-09): las recogidas que llevó el <c>CreditoDesembolsado</c> de la operación <paramref name="desembolso"/> —el último
     /// emitido de ese origen—, para que su reverso sea su espejo. Vacío si no se encuentra o no las llevó. Sólo lee.
     /// </summary>
-    public async Task<IReadOnlyList<PayoffDeductionV1>> RecogidasDelDesembolsoAsync(Guid desembolso, CancellationToken ct)
+    public async Task<IReadOnlyList<PayoffDeductionV1>> RecogidasDelDesembolsoAsync(Guid desembolso, CancellationToken ct) =>
+        (await HechoDelDesembolsoAsync(desembolso, ct))?.PayoffDeductions ?? [];
+
+    /// <summary>
+    /// El último <c>CreditoDesembolsado</c> emitido de la operación <paramref name="desembolso"/> (también el de esta unidad de trabajo), o nulo. Sólo lee.
+    /// </summary>
+    public async Task<CreditoDesembolsadoV1?> HechoDelDesembolsoAsync(Guid desembolso, CancellationToken ct)
     {
         var json = db.IntegrationMessages.Local.Where(m => m.OriginPublicId == desembolso && m.Type == CreditoDesembolsadoV1.Type)
                        .OrderByDescending(m => m.Id).Select(m => m.PayloadJson).FirstOrDefault()
                    ?? await db.IntegrationMessages.AsNoTracking().Where(m => m.OriginPublicId == desembolso && m.Type == CreditoDesembolsadoV1.Type)
                        .OrderByDescending(m => m.Id).Select(m => m.PayloadJson).FirstOrDefaultAsync(ct);
-        if (string.IsNullOrWhiteSpace(json)) return [];
-        var hecho = System.Text.Json.JsonSerializer.Deserialize<CreditoDesembolsadoV1>(json, OpcionesDeMensajes.Opciones);
-        return hecho?.PayoffDeductions ?? [];
+        return string.IsNullOrWhiteSpace(json) ? null : System.Text.Json.JsonSerializer.Deserialize<CreditoDesembolsadoV1>(json, OpcionesDeMensajes.Opciones);
     }
 
     /// <summary>
@@ -258,6 +265,7 @@ public sealed partial class EmisionDeCartera
         var h = r.Hecho;
         var categoria = await new CategoriaContableDeCartera(db).VigenteAsync(h.Credito.Id, h.FechaContable, ct);
         var original = await HechoOriginalAsync(r.Desembolso.PublicId, CreditoDesembolsadoV1.Type, r.Desembolso.Number, ct);
+        var desembolsado = await HechoDelDesembolsoAsync(r.Desembolso.PublicId, ct);
         var contenido = new DesembolsoReversadoV1
         {
             Loan = h.Referencia,
@@ -279,7 +287,9 @@ public sealed partial class EmisionDeCartera
             Subsidy = Disbursements.CompraSubsidiada.Leer(h.Condiciones.SubsidizedPurchase)?.ComoHecho(),
             // 2026-11-27 (feature 028, E-09): el espejo del desembolso también en sus recogidas: lo que su hecho acreditó al puente de la recogida propia
             // vuelve a él (las recogidas siguen aplicadas mientras el crédito espera el giro nuevo, C11; si se anula, sus PagoReversado lo cierran).
-            PayoffDeductions = await RecogidasDelDesembolsoAsync(r.Desembolso.PublicId, ct),
+            PayoffDeductions = desembolsado?.PayoffDeductions ?? [],
+            // 2026-12-07: el espejo de la cuenta por pagar al tercero.
+            AsPayable = desembolsado?.AsPayable == true,
         };
         List<object> contenidos = [contenido];
         if (r.AjusteDeCausacion.Count > 0)

@@ -192,10 +192,14 @@ Cada concepto vario se configura en un solo sitio, Recaudo › Configuración �
   - un tercero fijo, por ejemplo SOLIDARIA;
   - el que elija el cajero, con o sin una **lista de terceros permitidos** (las aseguradoras del SOAT) y uno propuesto. Con lista, la
     caja muestra sólo esos y el servidor rechaza otro (`Receipts.Receipt.ThirdPartyNotAllowed`).
-- **Documento cruce.** Hay tres modos:
+- **Documento cruce.** Hay cuatro modos:
   - opcional;
   - obligatorio: lo digita el cajero;
-  - por período: `{código}-{aaaamm}` de la fecha valor. Lo pone el servidor si el cajero no escribe otro.
+  - por período: `{código}-{aaaamm}` de la fecha valor. Lo pone el servidor si el cajero no escribe otro. Lo recaudado en el mes se
+    **acumula** en una sola cuenta por pagar al tercero;
+  - por recibo (2026-12-07): el cajero puede digitar el número de la póliza; si lo deja vacío, el servidor pone el **número del recibo**
+    (o del egreso) al confirmarlo. No se exige al registrar aunque la cuenta pida documento cruce, porque nunca queda vacío. Cada pago
+    queda como **su propia cuenta por pagar** en Tesorería.
 
   Si la cuenta exige documento cruce, el concepto no se guarda en «opcional», y la caja lo pide antes de cobrar.
 - **Por dónde entra.** El concepto se cobra en la caja con cualquier medio de pago. Lo que entra por banco (partidas identificadas y
@@ -206,7 +210,7 @@ Cada concepto vario se configura en un solo sitio, Recaudo › Configuración �
 
 | Concepto | Cuenta | Tercero | Documento cruce |
 |---|---|---|---|
-| SOAT | 24109503 | Lo elige el cajero, de la lista de aseguradoras | Por período |
+| SOAT | 24109503 | Lo elige el cajero, de la lista de aseguradoras | Por período, o por recibo si cada póliza se paga aparte |
 | SOLIDARIA | 24109504 | Fijo | Por período |
 | Varios de ingreso | La que defina la contadora | Quien paga | Opcional |
 
@@ -215,7 +219,8 @@ Cada concepto vario se configura en un solo sitio, Recaudo › Configuración �
 Para lo que se recibe de los asociados y después se le paga a un tercero:
 
 1. **Concepto vario.** De ingreso, marcado **«Recaudo para terceros»**. Va a nombre del tercero fijo o del que elija el cajero de la
-   lista de terceros permitidos. El documento cruce queda por período (`SOLID-202612`).
+   lista de terceros permitidos. El documento cruce queda por período (`SOLID-202612`) o, si cada pago se le gira aparte al tercero,
+   por recibo (la póliza o el número del recibo).
 2. **Cuenta.** La cuenta por pagar al tercero (p. ej. 24109503 o 24109504), elegida en el concepto, de pasivo y habilitada para Recaudo
    y Tesorería. Tesorería la reconoce como cuenta por pagar sin regla adicional en su matriz.
 3. **Recaudo › Recaudo para terceros.** Muestra, por tercero, concepto y documento cruce, lo recaudado y lo que dice Contabilidad

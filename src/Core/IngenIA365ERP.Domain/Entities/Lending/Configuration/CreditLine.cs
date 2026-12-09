@@ -52,6 +52,13 @@ public class CreditLine : AuditableEntity
     /// </summary>
     public bool IsService { get; private set; }
 
+    /// <summary>
+    /// 2026-12-07 (pedido del dueño, SOAT financiado): el giro a un tercero (<c>ThirdPartyPayment</c>) de un crédito de esta línea no va a Tesorería como
+    /// orden de giro: queda como una cuenta por pagar contable al tercero (rol <c>PagoATerceroPorPagar</c>), con el crédito como documento cruce, que
+    /// Tesorería paga por «Pagar lo causado» o con una orden de pago. Sólo en colocación; por defecto, apagada.
+    /// </summary>
+    public bool ThirdPartyPaymentAsPayable { get; private set; }
+
     /// <summary>Destino del crédito que la línea financia (FR-019).</summary>
     public string? Purpose { get; set; }
 
@@ -93,6 +100,9 @@ public class CreditLine : AuditableEntity
 
     /// <summary>Pone o quita la marca de servicio. Quien llama ya comprobó que la línea es de colocación.</summary>
     public void MarcarComoServicio(bool esServicio) => IsService = esServicio;
+
+    /// <summary>Pone o quita el giro a tercero como cuenta por pagar. Quien llama ya comprobó que la línea es de colocación.</summary>
+    public void MarcarGiroATerceroPorPagar(bool porPagar) => ThirdPartyPaymentAsPayable = porPagar;
 
     /// <summary>¿Es de colocación (crédito)? Sólo ésta tiene usura, modalidad y versión de crédito.</summary>
     public bool EsDeColocacion => Nature == LineNature.Placement;

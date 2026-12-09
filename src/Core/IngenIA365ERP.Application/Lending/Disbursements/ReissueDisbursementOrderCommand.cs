@@ -116,8 +116,11 @@ public sealed class ReissueDisbursementOrderCommandHandler(
             RegistroDeCartera.CambiarEstado(c, LoanStatus.Active, hoy);
             await db.SaveChangesAsync(ct);
 
+            // 2026-12-07 (SOAT financiado): el giro nuevo a un tercero de una línea «por pagar» también queda como cuenta por pagar.
+            var porPagar = request.Form == DisbursementForm.ThirdPartyPayment
+                && await db.CreditLines.AsNoTracking().Where(l => l.Id == c.CreditLineId).Select(l => l.ThirdPartyPaymentAsPayable).FirstAsync(ct);
             var orden = await tramos.EmitirOrdenAsync(c, operacion, beneficiario.Value, original.Amount, recogido,
-                request.PaidByFile && request.Form == DisbursementForm.Transfer, anterior.Id, ct);
+                request.PaidByFile && request.Form == DisbursementForm.Transfer, anterior.Id, ct, comoCuentaPorPagar: porPagar);
             intervenciones.Registrar(verificada.Value, EmisionDeCartera.ClaseDesembolso, operacion.PublicId);
 
             var linea = await db.CreditLines.AsNoTracking().Where(l => l.Id == c.CreditLineId).Select(l => l.Code).FirstAsync(ct);

@@ -197,7 +197,8 @@ public static class ClaveDeCuentaPorPagar
 /// <summary>
 /// Las cuentas que Tesorería paga como cuentas por pagar contables (por tercero y documento cruce): las del rol <c>CuentaPorPagarContable</c> de su matriz y, desde el
 /// 2026-12-01 (pedido del dueño: SOAT en 24109503 y SOLIDARIA en 24109504), las cuentas de pasivo (clase 2) a las que la matriz de Recaudo lleva un concepto vario —lo
-/// recaudado para un tercero—, sin repetirlas en la matriz de Tesorería. Lo leen la consulta de cuentas por pagar y el pago de una de ellas. (nuevo)
+/// recaudado para un tercero—, sin repetirlas en la matriz de Tesorería; y desde el 2026-12-07, las del rol <c>PagoATerceroPorPagar</c> de la matriz de Cartera (el
+/// giro a un tercero que queda por pagar, con el crédito de cruce). Lo leen la consulta de cuentas por pagar y el pago de una de ellas. (nuevo)
 /// </summary>
 public static class CuentasPorPagarContables
 {
@@ -210,6 +211,10 @@ public static class CuentasPorPagarContables
                                  join a in db.ChartOfAccounts.AsNoTracking() on r.AccountId equals a.Id
                                  where r.Role == concepto && a.Code.StartsWith("2")
                                  select r.AccountId).Distinct().ToListAsync(ct);
-        return deTesoreria.Union(deConceptos).ToList();
+        // 2026-12-07 (pedido del dueño, SOAT financiado): también las del giro a un tercero que Cartera deja como cuenta por pagar (rol PagoATerceroPorPagar
+        // de su matriz), con el beneficiario de tercero y el crédito de cruce.
+        const string giroPorPagar = Lending.Reglas.RolesDeCuentaDeCartera.PagoATerceroPorPagar;
+        var deCartera = await db.LendingPostingRules.AsNoTracking().Where(r => r.Role == giroPorPagar).Select(r => r.AccountId).Distinct().ToListAsync(ct);
+        return deTesoreria.Union(deConceptos).Union(deCartera).ToList();
     }
 }

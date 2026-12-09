@@ -99,6 +99,22 @@ La forma del giro es **transferencia** (a la cuenta del deudor o de un tercero),
 **copiada en la orden** y un cambio posterior en el maestro no la toca. El desembolso en especie sólo nace de una venta
 de Comercial (US6).
 
+**Giro a un tercero como cuenta por pagar (2026-12-07).** Una línea puede marcar, en su detalle (Cartera › Líneas de crédito,
+permiso `Lending.CreditLines.Manage`, con motivo), «Giro a un tercero como cuenta por pagar en Tesorería». Es lo que usa el SOAT:
+
+- el desembolso por **giro a un tercero** de esa línea no emite orden de giro hacia Tesorería. La orden nace **girada** («Por pagar en
+  Tesorería») y nunca va por archivo;
+- contablemente acredita el rol `PagoATerceroPorPagar` (la cuenta por pagar a la aseguradora), con el **tercero** de la orden y el
+  **número del crédito** como documento cruce. Cada crédito es una cuenta por pagar identificada;
+- Tesorería la ve en «Por pagar» y la paga con «Pagar lo causado» o la convierte en orden de pago, con todo su flujo (lote, aprobación,
+  archivo, conciliación);
+- la orden se **anula desde Cartera** (Desembolsos › «Anular…», con motivo) mientras Tesorería no la haya tomado. La anulación reversa el
+  desembolso con el comprobante espejo. Si ya hay una orden de pago viva o pagada por ese tercero y ese crédito, responde
+  `Lending.DisbursementOrder.PayableInTreasury`: primero se anula allá;
+- sin la regla `PagoATerceroPorPagar` en la matriz de Cartera, con `Contabilidad.FaltaDeRegla = Bloquear`, el desembolso no se confirma.
+
+Las demás formas (transferencia, cheque) y las líneas sin la marca siguen como antes: orden emitida que Tesorería gira.
+
 Si la línea admite **tramos**, el primer desembolso puede ser por menos de lo aprobado y los siguientes amplían el
 mismo crédito (`loanPublicId` + `trancheAmount`); cada tramo es una operación con su número (`DS-…`) y **regenera el
 plan** sobre lo desembolsado. Sin tramos en la línea, desembolsar menos de lo aprobado responde

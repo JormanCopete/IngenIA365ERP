@@ -291,8 +291,8 @@
                                             }
                                             @if (concepto.RequiresCrossDocument || concepto.RequiresInvoice)
                                             {
-                                                <label class="campo">Documento cruce *
-                                                    <input class="e-input" maxlength="60" value="@item.CrossDocument" data-ayuda="@(concepto.CrossDocumentMode == 2 ? "El período que se le liquida al tercero ({código}-{aaaamm}); cámbielo si paga otro período." : "El número del documento que este pago cancela (p. ej. la póliza).")"
+                                                <label class="campo">Documento cruce@(concepto.CrossDocumentMode == 3 && !concepto.RequiresInvoice ? "" : " *")
+                                                    <input class="e-input" maxlength="60" value="@item.CrossDocument" data-ayuda="@(concepto.CrossDocumentMode switch { 2 => "El período que se le liquida al tercero ({código}-{aaaamm}); cámbielo si paga otro período.", 3 => "Opcional: el número de la póliza o del documento que este pago cancela. Si lo deja vacío, se usa el número del recibo.", _ => "El número del documento que este pago cancela (p. ej. la póliza)." })"
                                                            @onchange="@(e => CambiarCruce(item, e.Value?.ToString()))" />
                                                 </label>
                                             }
@@ -968,7 +968,8 @@
             BeneficiaryPersonPublicId: k.ThirdPartyMode == 2 ? k.DefaultThirdPartyPublicId
                 : k.ThirdPartyMode == 3 ? k.AllowedThirdParties?.FirstOrDefault(t => t.IsDefault)?.PersonPublicId : null,
             // 2026-12-01: el documento cruce del período cuando el concepto lo lleva así.
-            CrossDocument: k.CrossDocumentMode == 2 || k.CollectedForThirdParty ? $"{k.Code}-{Hoy:yyyyMM}" : null), $"Concepto {k.Code}{(k.IsAdvance ? " (anticipo)" : "")}");
+            // 2026-12-07: «por recibo» empieza vacío (lo completa el número del recibo).
+            CrossDocument: k.CrossDocumentMode == 2 || k.CollectedForThirdParty && k.CrossDocumentMode == 0 ? $"{k.Code}-{Hoy:yyyyMM}" : null), $"Concepto {k.Code}{(k.IsAdvance ? " (anticipo)" : "")}");
 
     /// <summary>2026-12-01: el tercero elegido de la lista de terceros permitidos del concepto.</summary>
     private void CambiarTerceroPermitido(ItemPedidoRequest i, string? valor) =>
@@ -1702,7 +1703,8 @@
         if (i.Target == 3 && ConceptoDe(i) is { } k)
         {
             if (k.ThirdPartyMode == 3 && i.BeneficiaryPersonPublicId is null) yield return new("elija el tercero del concepto.", true);
-            if ((k.RequiresCrossDocument || k.RequiresInvoice) && string.IsNullOrWhiteSpace(i.CrossDocument)) yield return new("escriba el documento cruce.", true);
+            if ((k.RequiresCrossDocument && k.CrossDocumentMode != 3 || k.RequiresInvoice) && string.IsNullOrWhiteSpace(i.CrossDocument))
+                yield return new("escriba el documento cruce.", true);
             if (k.MaxAmount is { } tope && i.Amount > tope) yield return new($"el concepto admite hasta {V(tope)}.", true);
         }
         if (i.Target == 2 && i.InstallmentPublicIds is { Count: > 0 } marcadas)

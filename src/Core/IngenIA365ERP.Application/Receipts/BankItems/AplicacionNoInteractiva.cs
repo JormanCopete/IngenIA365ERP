@@ -543,9 +543,9 @@ public sealed class AplicacionNoInteractiva(
                 return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(ErroresDeRecaudo.ConceptoInvalido());
             if (concepto.MaxAmount is { } maximo && p.Amount > maximo)
                 return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(new Error(ErroresDeRecaudo.CodigoConceptoInvalido, $"El concepto {concepto.Code} admite hasta {maximo:N0}."));
-            var cruce = concepto.CrossDocumentMode == MiscConceptCrossDocumentMode.ByPeriod && string.IsNullOrWhiteSpace(p.CrossDocument)
-                ? concepto.CruceDelPeriodo(linea.ValueDate) : p.CrossDocument?.Trim();
-            if (concepto.RequiresCrossDocument && string.IsNullOrWhiteSpace(cruce))
+            // 2026-12-07: «por recibo» sin cruce lleva el número del recibo (lo pone la emisión), así que no se exige.
+            var cruce = concepto.CruceDelItem(p.CrossDocument, linea.ValueDate);
+            if (concepto.RequiresCrossDocument && !concepto.CruceLoCompletaElDocumento && string.IsNullOrWhiteSpace(cruce))
                 return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(ErroresDeRecaudo.CruceRequerido(concepto.Code));
             var tercero = await Common.TercerosDeConceptos.BeneficiarioAsync(db, concepto, p.BeneficiaryPersonPublicId, p.BeneficiaryPersonPublicId, ct);
             if (tercero.IsFailure) return Result.Failure<IReadOnlyList<ParteNoInteractiva>>(tercero.Error);
