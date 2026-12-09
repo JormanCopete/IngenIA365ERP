@@ -62,6 +62,7 @@ public static class PurchaseOrderReport
                             c.Item().Text($"Fecha {o.OperationDate.ToString("dd/MM/yyyy", Co)}");
                             if (esOrden && o.ExpectedDate is { } entrega) c.Item().Text($"Entrega esperada {entrega.ToString("dd/MM/yyyy", Co)}").SemiBold();
                             if (!string.IsNullOrWhiteSpace(o.SupplierDocument)) c.Item().Text($"Documento del proveedor {o.SupplierDocument}").SemiBold();
+                            if (!esOrden && !string.IsNullOrWhiteSpace(o.FormaDePago)) c.Item().Text($"Forma de pago {o.FormaDePago}");
                             if (!esOrden && o.DueDate is { } vence) c.Item().Text($"Vence {vence.ToString("dd/MM/yyyy", Co)}");
                         });
                     });
@@ -99,6 +100,13 @@ public static class PurchaseOrderReport
                         });
                     });
 
+                    if (o.Vinculados.Count > 0)
+                        col.Item().PaddingTop(4).Text(t =>
+                        {
+                            t.Span("Documentos relacionados: ").Bold();
+                            t.Span(string.Join(" · ", o.Vinculados));
+                        });
+
                     if (!conPrecios) col.Item().PaddingTop(8).Table(table =>
                     {
                         table.ColumnsDefinition(cols =>
@@ -127,23 +135,30 @@ public static class PurchaseOrderReport
                         }
                     });
 
-                    if (conPrecios) col.Item().PaddingTop(8).Table(table =>
+                    // 2026-12-09: el porcentaje de descuento y el IVA de cada línea (pedido del dueño), en letra 8 para que quepa el nombre.
+                    var conIva = o.Lineas.Any(l => l.Iva is not null);
+                    if (conPrecios) col.Item().PaddingTop(8).DefaultTextStyle(x => x.FontSize(8)).Table(table =>
                     {
                         table.ColumnsDefinition(cols =>
                         {
-                            cols.ConstantColumn(20);   // #
-                            cols.ConstantColumn(60);   // código
+                            cols.ConstantColumn(18);   // #
+                            cols.ConstantColumn(52);   // código
                             cols.RelativeColumn(3);    // producto
-                            cols.ConstantColumn(40);   // unidad
-                            cols.ConstantColumn(55);   // cantidad
-                            cols.ConstantColumn(70);   // precio
-                            cols.ConstantColumn(60);   // descuento
-                            cols.ConstantColumn(75);   // neto
+                            cols.ConstantColumn(34);   // unidad
+                            cols.ConstantColumn(44);   // cantidad
+                            cols.ConstantColumn(62);   // precio
+                            cols.ConstantColumn(56);   // descuento
+                            cols.ConstantColumn(34);   // % descuento
+                            if (conIva) cols.ConstantColumn(40);   // IVA
+                            cols.ConstantColumn(68);   // neto
                         });
                         table.Header(h =>
                         {
-                            foreach (var (titulo, derecha) in new[] { ("#", false), ("Código", false), ("Producto", false), ("Unidad", false),
-                                         ("Cantidad", true), ("Precio", true), ("Descuento", true), ("Valor", true) })
+                            var titulos = new List<(string, bool)> { ("#", false), ("Código", false), ("Producto", false), ("Unidad", false),
+                                ("Cantidad", true), ("Precio", true), ("Descuento", true), ("% Desc.", true) };
+                            if (conIva) titulos.Add(("IVA", true));
+                            titulos.Add(("Valor", true));
+                            foreach (var (titulo, derecha) in titulos)
                             {
                                 var celda = h.Cell().BorderBottom(1).Padding(2);
                                 if (derecha) celda.AlignRight().Text(titulo).Bold(); else celda.Text(titulo).Bold();
@@ -158,11 +173,16 @@ public static class PurchaseOrderReport
                             table.Cell().Padding(2).AlignRight().Text(l.Quantity.ToString("0.####", Co));
                             table.Cell().Padding(2).AlignRight().Text(Pesos(l.UnitPrice));
                             table.Cell().Padding(2).AlignRight().Text(l.DiscountAmount > 0m ? Pesos(l.DiscountAmount) : string.Empty);
+                            table.Cell().Padding(2).AlignRight().Text(l.DiscountRate is { } d ? $"{(d * 100m).ToString("0.##", Co)} %" : string.Empty);
+                            if (conIva) table.Cell().Padding(2).AlignRight().Text(l.Iva ?? string.Empty);
                             table.Cell().Padding(2).AlignRight().Text(Pesos(l.NetAmount));
                         }
                     });
 
-                    if (conPrecios) col.Item().PaddingTop(6).AlignRight().Width(260).Column(c =>
+                    if (o.Lineas.Count > 0)
+                        col.Item().PaddingTop(2).Text($"{o.Lineas.Count.ToString(Co)} líneas · cantidad total {o.Lineas.Sum(l => l.Quantity).ToString("0.####", Co)}").FontSize(8);
+
+                    if (conPrecios) col.Item().PaddingTop(6).AlignRight().Width(320).Column(c =>
                     {
                         Total(c, "Subtotal", o.Subtotal, false);
                         if (o.DiscountTotal > 0m) Total(c, "Descuentos", -o.DiscountTotal, false);
@@ -171,23 +191,28 @@ public static class PurchaseOrderReport
                             var tarifa = i.Rate is { } r ? $" {(r * 100m).ToString("0.##", Co)} %" : string.Empty;
                             Total(c, $"{i.Kind}{tarifa} sobre {Pesos(i.Base)}", i.Amount, false);
                         }
+                        if (o.Impuestos.Count == 0 && o.TaxTotal != 0m) Total(c, "Impuestos", o.TaxTotal, false);
                         Total(c, "Total", o.Total, true);
                         if (esOrden)
                         {
                             c.Item().PaddingTop(2).Text("Impuestos estimados a la fecha de la orden; las retenciones las liquida la factura.").FontSize(7).Italic();
                         }
-                        else if (o.Retenciones.Count > 0)
+                        else
                         {
                             foreach (var i in o.Retenciones)
                             {
                                 var tarifa = i.Rate is { } r ? $" {(r * 100m).ToString("0.###", Co)} %" : string.Empty;
                                 Total(c, $"{i.Kind}{tarifa} sobre {Pesos(i.Base)}", -i.Amount, false);
                             }
+                            if (o.Retenciones.Count == 0 && o.WithholdingTotal != 0m) Total(c, "Retenciones", -o.WithholdingTotal, false);
                             Total(c, "Neto a pagar", o.AmountDue, true);
                         }
+                        if (!string.IsNullOrWhiteSpace(o.NotaDeImpuestos)) c.Item().PaddingTop(2).Text(o.NotaDeImpuestos).FontSize(7).Italic();
                     });
 
                     if (!string.IsNullOrWhiteSpace(o.Cufe)) col.Item().PaddingTop(6).Text($"CUFE/CUDE {o.Cufe}").FontSize(7);
+
+                    if (!string.IsNullOrWhiteSpace(o.ConfirmadaPor)) col.Item().PaddingTop(6).Text($"Confirmó {o.ConfirmadaPor}").FontSize(8);
 
                     col.Item().PaddingTop(30).Row(row =>
                     {
