@@ -12,14 +12,20 @@ public sealed record ColumnaReporteDto(string Nombre, string Tipo, string? Clave
     public bool EsOculta => Clave is not null && Clave.StartsWith('_');
 }
 
-/// <summary>Un dato del encabezado de un informe: etiqueta, valor crudo y su tipo (como el de una columna). (nuevo)</summary>
-public sealed record DatoDeEncabezadoDto(string Etiqueta, System.Text.Json.JsonElement Valor, string Tipo)
+/// <summary>
+/// Un dato del encabezado de un informe: etiqueta, valor crudo y su tipo (como el de una columna). <see cref="Destacado"/>: la cifra que
+/// resume (el neto), en negrita y más grande. (nuevo)
+/// </summary>
+public sealed record DatoDeEncabezadoDto(string Etiqueta, System.Text.Json.JsonElement Valor, string Tipo, bool Destacado = false)
 {
     public bool EsNumerico => TablaReporteDto.EsTipoNumerico(Tipo);
 
     /// <summary>El valor como se pinta, con el mismo formato que las celdas.</summary>
     public string Texto => TablaReporteDto.Texto(Valor, Tipo);
 }
+
+/// <summary>La cooperativa que emite el informe: nombre y NIT con su dígito. (nuevo)</summary>
+public sealed record MembreteDeInformeDto(string Nombre, string? Nit);
 
 public sealed record FilaReporteDto(IReadOnlyList<System.Text.Json.JsonElement> Valores, string? Seccion, bool Resaltada);
 
@@ -37,6 +43,25 @@ public sealed record TablaReporteDto(
     /// <summary>Las tablas que van una tras otra, cada una con su título y sus columnas (2026-12-09); vacío en los demás informes.</summary>
     public IReadOnlyList<TablaReporteDto> Bloques { get; init; } = [];
 
+    /// <summary>Quién emite el informe (2026-12-09, diseño del informe diario de ventas); nulo en los demás informes.</summary>
+    public MembreteDeInformeDto? Membrete { get; init; }
+
+    /// <summary>Un informe con encabezado o bloques: se pinta con el diseño de documento (membrete, resumen enmarcado, bloques con título).</summary>
+    public bool EsCompuesta => Encabezado.Count > 0 || Bloques.Count > 0;
+
+    /// <summary>
+    /// El encabezado en dos columnas, como en el PDF: los textos (fecha, filtros) a la izquierda y las cifras a la derecha. Si todos son
+    /// de una sola clase, la mitad en cada una.
+    /// </summary>
+    public (IReadOnlyList<DatoDeEncabezadoDto> Izquierda, IReadOnlyList<DatoDeEncabezadoDto> Derecha) EncabezadoEnDosColumnas()
+    {
+        var textos = Encabezado.Where(d => !d.EsNumerico).ToList();
+        var cifras = Encabezado.Where(d => d.EsNumerico).ToList();
+        if (textos.Count > 0 && cifras.Count > 0) return (textos, cifras);
+        var mitad = (Encabezado.Count + 1) / 2;
+        return (Encabezado.Take(mitad).ToList(), Encabezado.Skip(mitad).ToList());
+    }
+
     /// <summary>Si un tipo de columna se alinea a la derecha como número.</summary>
     public static bool EsTipoNumerico(string tipo) =>
         tipo is "Entero" or "Moneda" or "MonedaConCentavos" or "Decimal" or "Porcentaje" or "Cantidad" or "Costo";
@@ -53,7 +78,8 @@ public sealed record TablaReporteDto(
                 return tipo switch
                 {
                     "Moneda" => d.ToString("N0", cultura),
-                    "MonedaConCentavos" => d.ToString("N2", cultura),
+                    // Los pesos con centavos llevan «$», como en el PDF y el Excel (2026-12-09).
+                    "MonedaConCentavos" => "$ " + d.ToString("N2", cultura),
                     "Entero" => d.ToString("N0", cultura),
                     "Decimal" => d.ToString("0.##", cultura),
                     "Porcentaje" => d.ToString("N2", cultura) + " %",

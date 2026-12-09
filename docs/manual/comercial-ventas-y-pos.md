@@ -339,6 +339,14 @@ numeración pero no suman, y las notas crédito no se descuentan de cada categor
 Es un informe de control. El comprobante de informe diario dejó de ser obligatorio con el documento equivalente
 electrónico (Resolución DIAN 165 de 2023; Oficio DIAN 6259 de 2024), así que no lleva consecutivo propio.
 
+**Cómo se ve.** La pantalla, el PDF y el Excel tienen el mismo diseño, en el morado de la marca: arriba, centrados, el
+nombre y el NIT de la cooperativa (los de Maestros › Empresas) y el título; debajo, el resumen entre dos líneas, con la
+fecha y los filtros a la izquierda, las cifras a la derecha y el **neto** en negrita. Cada sección lleva su título en
+mayúsculas y su tabla con el encabezado en una banda de color, cuadrícula y los totales sombreados; el renglón
+«Diferencia con…» sale en ámbar. Los pesos van con «$» y centavos, y las tablas de pocas columnas, más angostas y
+centradas. El PDF repite en las páginas siguientes una cabecera corta (cooperativa, informe y fecha) y en el pie dice
+dónde está el informe en el menú, la página y la hora en que se generó.
+
 ## Reglas importantes
 
 - **El precio no se digita libremente**: sale de la lista que gana. Cambiarlo o dar un descuento sobre el tope del rol
