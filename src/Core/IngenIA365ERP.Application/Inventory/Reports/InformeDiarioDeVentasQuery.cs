@@ -71,6 +71,7 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
 
         var documentos = await consulta
             .Select(d => new Documento(d.Id, d.DocumentTypeId, d.Class, d.Status, d.Prefix, d.Number, d.OperationDate, d.PointOfSaleId, d.CashRegisterId,
+                d.CashSessionId,
                 d.Subtotal, d.DiscountTotal, d.TaxTotal, d.WithholdingTotal, d.Total))
             .ToListAsync(ct);
         var encabezado = await EncabezadoBaseAsync(datos, filtros.Value, f, desde, hasta, porSubcategoria, ct);
@@ -104,11 +105,13 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
         var tipoIds = documentos.Select(d => d.DocumentTypeId).Distinct().ToList();
         var tipos = await db.InventoryDocumentTypes.AsNoTracking().IgnoreQueryFilters().Where(t => tipoIds.Contains(t.Id))
             .ToDictionaryAsync(t => t.Id, t => t.Code, ct);
-        var puntos = await datos.PuntosAsync(documentos.Where(d => d.PointOfSaleId != null).Select(d => d.PointOfSaleId!.Value), ct);
-        var cajas = await datos.CajasAsync(documentos.Where(d => d.CashRegisterId != null).Select(d => d.CashRegisterId!.Value), ct);
 
         var ventas = documentos.Where(d => d.Confirmado && !d.EsNota).ToList();
         var notas = documentos.Where(d => d.Confirmado && d.EsNota).ToList();
+        // La caja de cada documento es la de la venta: la del POS o, en oficina, la caja donde se cobró (pedido del dueño del 2026-12-09).
+        var lugares = await datos.LugaresAsync(ventas.Concat(notas).Select(d => (d.Id, d.PointOfSaleId, d.CashRegisterId, d.CashSessionId)), ct);
+        var puntos = await datos.PuntosAsync(lugares.Values.Select(l => l.PuntoId).OfType<int>(), ct);
+        var cajas = await datos.CajasAsync(lugares.Values.Select(l => l.CajaId).OfType<int>(), ct);
         var totalVentas = ventas.Sum(d => d.Total);
         var totalNotas = notas.Sum(d => d.Total);
         var retenciones = ventas.Sum(d => d.WithholdingTotal);
@@ -129,7 +132,7 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
             PorCategoria(movimientos, delDocumento, totalVentas, porSubcategoria),
             PorTarifa(movimientos, delDocumento, totalVentas),
             PorMedio(ventas, pagos, totalVentas, retenciones),
-            PorPunto(ventas, notas, puntos, cajas),
+            PorPunto(ventas, notas, lugares, puntos, cajas),
         };
         if (notas.Count > 0) bloques.Add(await NotasAsync(notas, pagos, ct));
         if (desde != hasta) bloques.Add(PorDia(ventas, notas));
@@ -139,6 +142,7 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
             "Las cifras son las que cada documento guardó al confirmarse: bruto, descuento e impuestos de cada línea, total, retenciones y pagos. No se recalculan.",
             "Suman sólo los documentos confirmados. Los anulados se cuentan en la numeración. Las notas crédito se muestran aparte y se restan en el neto.",
             "La tarifa de IVA es la de la factura; «Exento», «Excluido» o «Sin IVA» sale de cómo está marcado hoy el producto.",
+            "La factura de oficina cuenta en la caja donde se cobró; la que no pasó por ninguna caja (a crédito, facturación masiva) va como «" + SinCaja + "».",
         ])
         {
             Encabezado = encabezado,
@@ -371,13 +375,19 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
             ["Una venta pagada con varios medios cuenta en cada uno. Lo reintegrado en la misma venta se resta del medio."]);
     }
 
-    private static TablaExportable PorPunto(List<Documento> ventas, List<Documento> notas, Dictionary<int, string> puntos, Dictionary<int, string> cajas)
+    /// <summary>El punto y la caja del renglón de lo que no pasó por ninguna caja (la factura de oficina a crédito o de la facturación masiva).</summary>
+    public const string SinPunto = "Sin punto de venta";
+
+    public const string SinCaja = "Sin caja (oficina o crédito)";
+
+    private static TablaExportable PorPunto(List<Documento> ventas, List<Documento> notas, Dictionary<int, LugarDeLaVenta> lugares,
+        Dictionary<int, string> puntos, Dictionary<int, string> cajas)
     {
-        string Punto(Documento d) => d.PointOfSaleId is int p ? puntos.GetValueOrDefault(p) ?? string.Empty : "Sin punto de venta (oficina)";
-        string Caja(Documento d) => d.CashRegisterId is int c ? cajas.GetValueOrDefault(c) ?? string.Empty : string.Empty;
+        string Punto(Documento d) => lugares[d.Id].PuntoId is int p ? puntos.GetValueOrDefault(p) ?? string.Empty : SinPunto;
+        string Caja(Documento d) => lugares[d.Id].CajaId is int c ? cajas.GetValueOrDefault(c) ?? string.Empty : SinCaja;
         var filas = ventas.Concat(notas)
             .GroupBy(d => (Punto: Punto(d), Caja: Caja(d)))
-            .OrderBy(g => g.Key.Punto.StartsWith("Sin punto", StringComparison.Ordinal)).ThenBy(g => g.Key.Punto, StringComparer.Ordinal)
+            .OrderBy(g => g.Key.Caja == SinCaja).ThenBy(g => g.Key.Punto, StringComparer.Ordinal)
             .ThenBy(g => g.Key.Caja, StringComparer.Ordinal)
             .Select(g =>
             {
@@ -441,7 +451,8 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
     // ------------------------------------------------------------------------------------------------------ tipos --
 
     private sealed record Documento(int Id, int DocumentTypeId, DocumentClass Class, DocumentStatus Status, string Prefix, long? Number, DateOnly Fecha,
-        int? PointOfSaleId, int? CashRegisterId, decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal WithholdingTotal, decimal Total)
+        int? PointOfSaleId, int? CashRegisterId, int? CashSessionId, decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal WithholdingTotal,
+        decimal Total)
     {
         public bool EsNota => DatosDeVentasYCaja.ClasesDeDevolucion.Contains(Class);
         public bool Confirmado => Status == DocumentStatus.Confirmed;

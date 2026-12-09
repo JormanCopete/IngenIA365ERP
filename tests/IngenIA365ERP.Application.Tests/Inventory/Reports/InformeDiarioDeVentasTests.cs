@@ -84,7 +84,8 @@ public class InformeDiarioDeVentasTests
 
         var puntos = Bloque(t, "Por punto de venta y caja");
         var oficina = puntos.Filas.Should().ContainSingle().Which;
-        Celda(puntos, oficina, "Punto de venta").Should().Be("Sin punto de venta (oficina)");
+        Celda(puntos, oficina, "Punto de venta").Should().Be("PV1", "la factura de oficina va a la caja donde se cobró");
+        Celda(puntos, oficina, "Caja").Should().Be("CJ1");
         Celda(puntos, oficina, "Neto").Should().Be(15900m);
 
         var numeracion = Bloque(t, "Numeración");
@@ -145,6 +146,36 @@ public class InformeDiarioDeVentasTests
         var puntos = Bloque(t, "Por punto de venta y caja");
         Celda(puntos, puntos.Totales!, "Notas crédito").Should().Be(totalNota);
         Bloque(t, "Numeración").Filas.Should().HaveCount(2, "la serie de las ventas y la de las notas");
+    }
+
+    /// <summary>
+    /// Pedido del dueño del 2026-12-09: el informe sólo mostraba la caja del POS. La factura de oficina guarda la caja sólo en sus pagos, así
+    /// que cuenta en la caja donde se cobró (también para el filtro); la que no pasó por ninguna caja va en su propio renglón.
+    /// </summary>
+    [Fact]
+    public async Task La_factura_de_oficina_cuenta_en_la_caja_donde_se_cobro()
+    {
+        var v = await VentasDePrueba.CrearAsync();
+        var cobrada = await VentaAsync(v);
+        var sinCaja = await v.VentaConfirmadaAsync(total => [v.Pago(v.Transferencia, total)], lineas: [v.Linea(v.P1, 1m)]);
+        cobrada.CashRegisterId.Should().BeNull("la factura de oficina no lleva la caja en el encabezado");
+        v.Db.DocumentPayments.Where(p => p.DocumentId == sinCaja.Id).Should().OnlyContain(p => p.CashSessionId == null, "la transferencia no se arquea");
+
+        var t = await InformeAsync(v);
+
+        var puntos = Bloque(t, "Por punto de venta y caja");
+        puntos.Filas.Select(f => ((string)Celda(puntos, f, "Punto de venta")!, (string)Celda(puntos, f, "Caja")!, (int)Celda(puntos, f, "Documentos")!,
+                (decimal)Celda(puntos, f, "Neto")!))
+            .Should().Equal(("PV1", "CJ1", 1, 15900m),
+                (DailySalesReportQueryHandler.SinPunto, DailySalesReportQueryHandler.SinCaja, 1, 2000m));
+        Celda(puntos, puntos.Totales!, "Neto").Should().Be(Dato(t, "Neto"), "repartir por caja no cambia el total");
+        t.Notas.Should().Contain(n => n.Contains("caja donde se cobró"));
+
+        var deLaCaja = await InformeAsync(v, new FiltrosDeInformeDeInventario { CashRegister = v.Caja.PublicId });
+        Dato(deLaCaja, "Documentos de venta").Should().Be(1, "el filtro de caja trae la factura de oficina cobrada en ella");
+        Dato(deLaCaja, "Neto").Should().Be(15900m);
+        Dato(await InformeAsync(v, new FiltrosDeInformeDeInventario { Session = v.Sesion.PublicId }), "Neto").Should().Be(15900m);
+        Dato(await InformeAsync(v, new FiltrosDeInformeDeInventario { PointOfSale = v.Punto.PublicId }), "Neto").Should().Be(15900m);
     }
 
     [Fact]
