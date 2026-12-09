@@ -4,7 +4,8 @@
 
 @* 2026-12-02 (pedido del dueño, F7 en el comprobante): los terceros con saldo en la cuenta de la línea a la fecha del comprobante, de diez en
    diez y del mayor saldo al menor, con búsqueda por documento o nombre. Si el tercero no tiene saldo en la cuenta, «Otro tercero» lo busca entre
-   todas las personas (y lo crea si hace falta). Elegir uno lo pone en la línea. *@
+   todas las personas (y lo crea si hace falta). Elegir uno lo pone en la línea.
+   2026-12-09 (feature 035, entrega E): con Fuente, los saldos salen de quien la usa (las notas de ajuste de cartera, con su permiso). *@
 <SfDialog Visible="@Visible" VisibleChanged="@VisibleChanged" Header="@Titulo" Width="760px" IsModal="true" ShowCloseIcon="true" CloseOnEscape="true">
     <DialogTemplates>
         <Content>
@@ -62,6 +63,8 @@
     [Parameter] public bool PermitirCrear { get; set; }
     [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem> OnTercero { get; set; }
     [Parameter] public EventCallback<string> OnCrearTercero { get; set; }
+    /// <summary>De dónde salen los terceros con saldo; nula = Contabilidad.</summary>
+    [Parameter] public IFuenteDeSaldosContables? Fuente { get; set; }
 
     private readonly EstadoDeCarga _carga = new();
     private PaginaDto<TerceroConSaldoDto>? _pagina;
@@ -80,7 +83,7 @@
     {
         if (Cuenta is null) return;
         using var carga = _carga.Iniciar();
-        var r = await Contabilidad.TercerosConSaldoAsync(Cuenta.PublicId, DateOnly.FromDateTime(Fecha), _buscar, pagina);
+        var r = await (Fuente ?? Contabilidad).TercerosConSaldoAsync(Cuenta.PublicId, DateOnly.FromDateTime(Fecha), _buscar, pagina);
         _pagina = r.IsSuccess ? r.Value : new PaginaDto<TerceroConSaldoDto>(1, 10, 0, 0, []);
     }
 

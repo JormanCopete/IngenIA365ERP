@@ -18,6 +18,8 @@ namespace IngenIA365ERP.API.Endpoints.Lending;
 /// descartar;</item>
 /// <item>los motivos (<c>/reasons</c>), las cuentas contables que una nota puede usar (<c>/accounts</c>) y lo que la grilla ofrece de una persona
 /// (<c>/persons/{id}/options</c>);</item>
+/// <item>los saldos para digitar las líneas contables, como en el comprobante (<c>/accounting/entry-balances</c>, sus terceros y documentos cruce) y los tipos
+/// de documento cruce (<c>/accounting/cross-types</c>);</item>
 /// <item>el plano (<c>/plano/template.xlsx</c>, <c>/plano/import?mode=review|apply</c>) y su guía en pantalla (<c>/plano/guide</c>) o en PDF
 /// (<c>/plano/guide.pdf</c>).</item>
 /// </list>
@@ -75,6 +77,30 @@ public class AdjustmentNotesEndpoints : ICarterModule
                 await sender.Send(new ValidateAdjustmentLineQuery(id, body), ct))
             .WithName("Lending_Adjustments_ValidateLine")
             .RequirePermission(Registrar);
+
+        // 2026-12-09 (entrega E): los saldos para digitar de las líneas contables, los mismos del comprobante, con el permiso de registrar notas y sólo
+        // para cuentas habilitadas para «Ajustes de cartera»; y los tipos de documento cruce.
+        g.MapGet("/accounting/entry-balances", async (Guid account, DateOnly date, Guid? person, string? crossType, string? crossNumber, Guid? costCenter,
+                ISender sender, CancellationToken ct) =>
+                await sender.Send(new AdjustmentEntryBalancesQuery(account, date, person, crossType, crossNumber, costCenter), ct))
+            .WithName("Lending_Adjustments_EntryBalances")
+            .RequirePermission(Registrar);
+
+        g.MapGet("/accounting/entry-balances/third-parties", async (Guid account, DateOnly date, string? search, int? page, int? pageSize, ISender sender,
+                CancellationToken ct) =>
+                await sender.Send(new AdjustmentEntryThirdPartiesQuery(account, date, search, page ?? 1, pageSize ?? 10), ct))
+            .WithName("Lending_Adjustments_EntryThirdParties")
+            .RequirePermission(Registrar);
+
+        g.MapGet("/accounting/entry-balances/cross-documents", async (Guid account, Guid person, DateOnly date, bool? onlyOpen, int? take, ISender sender,
+                CancellationToken ct) =>
+                await sender.Send(new AdjustmentEntryCrossDocumentsQuery(account, person, date, onlyOpen ?? false, take ?? 10), ct))
+            .WithName("Lending_Adjustments_EntryCrossDocuments")
+            .RequirePermission(Registrar);
+
+        g.MapGet("/accounting/cross-types", async (ISender sender, CancellationToken ct) => await sender.Send(new ListAdjustmentCrossTypesQuery(), ct))
+            .WithName("Lending_Adjustments_CrossTypes")
+            .RequirePermission(Leer);
 
         // -------------------------------------------------------------------------------------------------------- la nota --
         g.MapPost("/", async (AdjustmentNoteHeaderInput body, HttpContext http, ISender sender, CancellationToken ct) =>

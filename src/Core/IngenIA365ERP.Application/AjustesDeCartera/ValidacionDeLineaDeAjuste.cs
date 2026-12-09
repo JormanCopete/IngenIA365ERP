@@ -81,7 +81,7 @@ public sealed class ValidateAdjustmentLineQueryHandler(
             PersonId = linea.ThirdPartyPersonId ?? linea.PersonId,
             BranchId = linea.AccountBranchId ?? nota.BranchId,
             CostCenterId = linea.CostCenterId,
-            CrossDocumentType = cruce is null ? null : ConstructorDeComprobanteDeModulo.CruceOtro,
+            CrossDocumentType = ContenidoDeLaNota.TipoDeCruce(linea, ConstructorDeComprobanteDeModulo.CruceOtro),
             CrossDocumentNumber = cruce,
         };
         var espejo = propia with { Debit = propia.Credit, Credit = propia.Debit };
