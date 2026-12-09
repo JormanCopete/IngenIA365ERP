@@ -26,7 +26,8 @@ public sealed record ResultadoDeRevision(RevisionDeLaNotaDto Revision, bool Bloq
 /// petición. El encabezado (fecha valor, motivo, descripción, soporte), la forma de cada línea, sus productos, las facturas pendientes, los saldos a favor y
 /// anticipos disponibles, lo que la nota sube (<c>Ajustes.AumentarSaldos</c>), las cuentas contables (habilitadas para Ajustes de cartera y, si no son la del
 /// motivo, con <c>Lending.Adjustments.FreeAccount</c>), el cuadre de cada asociado (D4: no se pasa valor entre asociados), el puente en la matriz de Recaudo, el
-/// comprobante (validado por el contrato contable) y, si nada de eso bloquea, el <b>ensayo</b> de los recibos y saldos en un ámbito aparte que se revierte. Lo usan la
+/// comprobante (validado por el contrato contable), los avisos de saldos volteados o sobregirados (<see cref="RevisionDeSaldosDeLaNota"/>, al revisar) y, si
+/// nada de eso bloquea, el <b>ensayo</b> de los recibos y saldos en un ámbito aparte que se revierte. Lo usan la
 /// revisión, el envío y la aplicación (ésta sin los permisos de quien aprueba: los de la cuenta libre y la fecha anterior los mira la revisión de quien preparó).
 /// (nuevo)
 /// </summary>
@@ -35,6 +36,7 @@ public sealed class ReglasDeLaNotaDeAjuste(
     ComprobanteDeLaNota comprobante,
     AccountingPoster poster,
     AplicacionDeNotaDeAjuste aplicacion,
+    RevisionDeSaldosDeLaNota saldosQueDeja,
     ILectorDeParametros lector,
     IPermissionChecker permisos,
     IDateTimeService reloj)
@@ -284,6 +286,10 @@ public sealed class ReglasDeLaNotaDeAjuste(
                 }
             }
         }
+
+        // ----------------------------------------------------------------------------------------- saldos que deja --
+        // 2026-12-09 (entrega E): avisos, nunca bloqueos, de saldos volteados o sobregirados; sólo al revisar (el envío y la aprobación sólo miran la huella).
+        if (ensayar && lineas.Count > 0) problemas.AddRange(await saldosQueDeja.AvisosAsync(carga, ct));
 
         // ------------------------------------------------------------------------------------------------------ ensayo --
         var simulada = false;

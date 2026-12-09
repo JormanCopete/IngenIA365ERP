@@ -427,6 +427,7 @@ public static class DependencyInjection
         services.AddScoped<Accounting.Ajustes.ComprobanteUnicoDeAjuste>();
         services.AddScoped<AjustesDeCartera.ComprobanteDeLaNota>();
         services.AddScoped<AjustesDeCartera.AplicacionDeNotaDeAjuste>();
+        services.AddScoped<AjustesDeCartera.RevisionDeSaldosDeLaNota>();
         services.AddScoped<AjustesDeCartera.ReglasDeLaNotaDeAjuste>();
         services.AddScoped<AjustesDeCartera.NotasDeAjuste>();
         services.AddScoped<Common.Approvals.IFuenteDeAprobacion, AjustesDeCartera.FuenteDeAprobacionDeAjustes>();

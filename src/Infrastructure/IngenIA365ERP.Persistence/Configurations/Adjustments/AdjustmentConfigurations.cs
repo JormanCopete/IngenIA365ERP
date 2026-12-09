@@ -68,6 +68,7 @@ public class AdjustmentNoteLineConfiguration : IEntityTypeConfiguration<Adjustme
         builder.Property(e => e.ProductNumber).HasMaxLength(40);
         builder.Property(e => e.Amount).Monto().IsRequired();
         builder.Property(e => e.CrossDocument).HasMaxLength(40);
+        builder.Property(e => e.CrossDocumentType).HasMaxLength(10);
         builder.Property(e => e.Detail).HasMaxLength(200);
         builder.Property(e => e.ReceiptNumber).HasMaxLength(40);
 

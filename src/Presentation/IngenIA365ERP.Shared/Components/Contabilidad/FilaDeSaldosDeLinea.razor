@@ -7,7 +7,8 @@
    el de la cuenta bajo «Cuenta», el del tercero bajo «Tercero», el del documento cruce bajo «Doc. cruce» y el del centro bajo «Centro».
    Bajo «Débito» y «Crédito», cómo quedaría la cuenta con lo que suma este comprobante. Sale sólo en la línea activa: al pasar a otra, se
    va con ella. Los saldos son los contabilizados a la fecha del comprobante, por naturaleza de la cuenta (sin borradores); el sobregiro es
-   sólo un aviso. *@
+   sólo un aviso.
+   2026-12-09 (feature 035, entrega E): la lectura con espera es LecturaDeSaldosDeLinea, la misma del medio renglón de la nota de ajuste. *@
 <tr class="fila-de-saldos" aria-live="polite">
     <td></td>
     @if (Linea?.Cuenta is not { } cuenta)
@@ -75,43 +76,18 @@
     /// <summary>Cuántas columnas tiene la grilla (11 con la de acciones).</summary>
     [Parameter] public int Columnas { get; set; } = 11;
 
-    private SaldosDeLaLineaDto? _saldos;
-    private string? _error, _clave;
-    private CancellationTokenSource? _espera;
+    /// <summary>De dónde salen los saldos; nula = Contabilidad.</summary>
+    [Parameter] public IFuenteDeSaldosContables? Fuente { get; set; }
+
+    private readonly LecturaDeSaldosDeLinea _lectura = new();
+    private SaldosDeLaLineaDto? _saldos => _lectura.Saldos;
+    private string? _error => _lectura.Error;
 
     protected override void OnParametersSet()
     {
         var l = Linea;
-        var clave = l?.Cuenta is { } c
-            ? $"{c.PublicId}|{DateOnly.FromDateTime(Fecha):yyyyMMdd}|{l.Tercero?.PublicId}|{l.TipoCruce}|{l.NumeroCruce}|{l.CentroPublicId}"
-            : null;
-        if (clave == _clave) return;
-        _clave = clave;
-        _error = null;
-        // Mientras se consulta se deja el saldo anterior de la misma cuenta: así la línea no parpadea con cada tecla.
-        if (clave is null || _saldos?.AccountCode != l?.Cuenta?.Code) _saldos = null;
-        if (clave is null) return;
-        _ = ConsultarAsync(l!, clave);
-    }
-
-    /// <summary>Espera un momento de silencio y consulta; si la línea cambió entretanto, descarta la respuesta.</summary>
-    private async Task ConsultarAsync(LineaDeComprobanteModelo l, string clave)
-    {
-        _espera?.Cancel();
-        _espera = new CancellationTokenSource();
-        var token = _espera.Token;
-        try
-        {
-            await Task.Delay(300, token);
-            var cruce = !string.IsNullOrWhiteSpace(l.TipoCruce) && !string.IsNullOrWhiteSpace(l.NumeroCruce);
-            var r = await Contabilidad.SaldosDeLaLineaAsync(l.Cuenta!.PublicId, DateOnly.FromDateTime(Fecha), l.Tercero?.PublicId,
-                cruce ? l.TipoCruce : null, cruce ? l.NumeroCruce : null, l.CentroPublicId, token);
-            if (token.IsCancellationRequested || clave != _clave) return;
-            if (r.IsSuccess) _saldos = r.Value;
-            else _error = r.ErrorMessage ?? "No se pudo consultar el saldo.";
-            await InvokeAsync(StateHasChanged);
-        }
-        catch (OperationCanceledException) { /* cambió la línea: esta consulta ya no sirve */ }
+        _lectura.Pedir(Fuente ?? Contabilidad, l?.Cuenta?.PublicId, l?.Cuenta?.Code, DateOnly.FromDateTime(Fecha), l?.Tercero?.PublicId, l?.TipoCruce,
+            l?.NumeroCruce, l?.CentroPublicId, () => InvokeAsync(StateHasChanged));
     }
 
     private decimal Efecto(SaldosDeLaLineaDto s, Func<LineaDeComprobanteModelo, bool> coincide) =>
@@ -122,5 +98,5 @@
         <span class="saldo-en-linea">@rotulo <strong class="@(valor < 0 ? "texto-peligro" : null)">@valor.ToString("N2")</strong></span>
     };
 
-    public void Dispose() => _espera?.Cancel();
+    public void Dispose() => _lectura.Dispose();
 }

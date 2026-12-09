@@ -23,7 +23,8 @@ public sealed record LineaDeNotaDeAjusteRequest(
     Guid? CostCenterPublicId = null,
     Guid? AccountBranchPublicId = null,
     string? CrossDocument = null,
-    string? Detail = null);
+    string? Detail = null,
+    string? CrossDocumentType = null);
 
 public sealed record LineasDeNotaDeAjusteRequest(IReadOnlyList<LineaDeNotaDeAjusteRequest> Lines);
 
@@ -60,7 +61,8 @@ public sealed record LineaDeNotaDeAjusteDto(
     string? Detail,
     Guid? ReceiptPublicId,
     string? ReceiptNumber,
-    Guid? CreditBalancePublicId);
+    Guid? CreditBalancePublicId,
+    string? CrossDocumentType = null);
 
 public sealed record AccionesDeNotaDeAjusteDto(bool CanEdit, bool CanReview, bool CanSubmit, bool CanApprove, bool CanWithdraw, bool CanVoid, bool CanDiscard);
 
@@ -155,6 +157,9 @@ public sealed record ProductoDePersonaEnAjusteDto(string Kind, Guid? PublicId, s
     public int? DaysPastDue { get; init; }
 
     public decimal? CycleInstallment { get; init; }
+
+    /// <summary>2026-12-09 (entrega E): de una cuenta, lo pendiente de sus cuotas exigibles; nulo sin cuotas.</summary>
+    public decimal? PendingInstallments { get; init; }
 }
 
 public sealed record OpcionesDePersonaEnAjusteDto(Guid PersonPublicId, string Document, string Name, IReadOnlyList<ProductoDePersonaEnAjusteDto> Products);
@@ -231,4 +236,59 @@ public static class TextosDeNotasDeAjuste
     /// <summary>¿La línea va al débito? La cuenta contable al débito y lo que se usa de un saldo a favor o un anticipo; lo demás va al crédito. Cada persona
     /// cuadra: sus débitos igualan sus créditos (la misma regla que el servidor, <c>ContenidoDeLaNota.Lado</c>).</summary>
     public static bool VaAlDebito(string? clase, string? operacion) => clase == "LedgerAccount" ? operacion == "Debit" : operacion == "Use";
+
+    /// <summary>
+    /// 2026-12-09 (entrega E): la operación que corresponde a la columna donde se digita el valor, como en el comprobante: al débito, la cuenta contable
+    /// «Débito» y el saldo a favor o el anticipo que se usa; al crédito, la cuenta contable «Crédito», lo que se abona o consigna y el saldo que se crea. Nulo
+    /// si la clase no admite ese lado (un crédito no va al débito).
+    /// </summary>
+    public static string? OperacionAlDebito(string? clase) => clase switch
+    {
+        "LedgerAccount" => "Debit",
+        "CreditBalance" or "Advance" => "Use",
+        _ => null,
+    };
+
+    /// <inheritdoc cref="OperacionAlDebito"/>
+    public static string? OperacionAlCredito(string? clase) => clase switch
+    {
+        "LedgerAccount" => "Credit",
+        "CreditBalance" or "Advance" => "Create",
+        "Loan" or "Account" or "Invoice" or "MiscConcept" => "Pay",
+        _ => null,
+    };
+
+    /// <summary>El tipo del documento cruce cuando la línea no dice otro (el mismo que pone el servidor al contabilizar).</summary>
+    public const string CruceSinTipo = "OT";
+
+    public const int CancelacionTotal = 1;
+    public const int LoVencido = 2;
+    public const int CuotaDelCiclo = 3;
+    public const int Cuotas = 2;
+
+    /// <summary>
+    /// 2026-12-09 (entrega E; pedido del dueño: «sugerir la modalidad más adecuada sin restringir lo que decida»): la modalidad que conviene al abonar
+    /// <paramref name="valor"/> al crédito: si alcanza la cancelación, «Cancelación total»; si cabe en lo vencido, «Lo vencido»; sin vencido y por la cuota del
+    /// ciclo, «La cuota del ciclo»; si no, nula = «Valor libre». La pantalla la pone mientras la persona no haya elegido otra.
+    /// </summary>
+    public static int? ModalidadDeCreditoSugerida(decimal? valor, ProductoDePersonaEnAjusteDto? credito)
+    {
+        if (valor is not > 0m || credito is null) return null;
+        if (credito.Balance > 0m && valor >= credito.Balance) return CancelacionTotal;
+        if (credito.PastDue is > 0m && valor <= credito.PastDue) return LoVencido;
+        if (credito.PastDue is not > 0m && credito.CycleInstallment is > 0m && valor == credito.CycleInstallment) return CuotaDelCiclo;
+        return null;
+    }
+
+    /// <summary>
+    /// 2026-12-09 (entrega E): la modalidad que conviene al consignar <paramref name="valor"/> a la cuenta: «Cuotas» si tiene cuotas exigibles y el valor cabe en
+    /// ellas; si no, nula = «Libre».
+    /// </summary>
+    public static int? ModalidadDeCuentaSugerida(decimal? valor, ProductoDePersonaEnAjusteDto? cuenta) =>
+        valor is > 0m && cuenta?.PendingInstallments is > 0m && valor <= cuenta.PendingInstallments ? Cuotas : null;
+
+    public static string ModalidadDeCredito(int? modalidad) =>
+        ModalidadesDeCredito.FirstOrDefault(m => m.Valor == (modalidad ?? 7)).Texto ?? "Valor libre";
+
+    public static string ModalidadDeCuenta(int? modalidad) => modalidad == Cuotas ? "Cuotas" : "Libre";
 }

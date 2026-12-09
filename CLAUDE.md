@@ -1179,6 +1179,17 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     (`ACC_ReceiptsPostings`/`ACC_LendingPostings`), así el despachador los ve ya procesados; anular reversa entero si los hechos espejan, o arma uno nuevo.
     `Ajustes.ExigeSoporte` (Sí) deja la nota sin soporte con aviso. La grilla: `BuscadorDeCuenta` con fuente propia (`Buscar`), validación de la línea al
     salir (`POST …/{id}/lines/validate`), ventana `EstadoDeCuentaEnAjuste` (`GET …/persons/{p}/loans/{l}`) y teclas F2–F9 con `BarraDeAtajos`. Sin migración.
+  - **Entrega E (2026-12-09, `specs/035-ajustes-de-cartera/entrega-e.md`)**: la grilla del comprobante (`grilla-lineas`, nueve columnas fijas, sin
+    desplazamiento horizontal; la columna del valor dice la operación, `TextosDeNotasDeAjuste.OperacionAlDebito/AlCredito`) con un medio renglón bajo la activa:
+    del producto, saldo y «quedaría»; de la cuenta contable, tercero (F7), cruce con tipo (F8), centro y sucursal con sus saldos. Los componentes del
+    comprobante (`VentanaDeTercerosConSaldo`, `VentanaDeDocumentosCruce`, `FilaDeSaldosDeLinea` por `LecturaDeSaldosDeLinea`) leen de una
+    `IFuenteDeSaldosContables`: de fábrica Contabilidad; la nota, `ContabilidadClient.FuenteEn(NotasDeAjusteClient.RutaDeSaldos)`, rutas
+    `/api/lending/adjustments/accounting/entry-balances[/third-parties|/cross-documents]` y `…/cross-types` que mandan las mismas consultas de Contabilidad
+    con `Lending.Adjustments.*` y sólo para cuentas habilitadas para Ajustes. El cruce lleva tipo (`AJU_AdjustmentNoteLines.CrossDocumentType`, migración
+    aditiva `TipoDeCruceEnNotaDeAjuste`, columna `tipoDeCruce` del plano; sin tipo, `OT` y la misma huella de antes). La modalidad se sugiere en el cliente
+    (`ModalidadDeCreditoSugerida`/`ModalidadDeCuentaSugerida`) mientras no se cambie a mano. «Revisar» avisa sin bloquear de lo volteado o sobregirado
+    (`SaldosQueDejaLaNota`, `RevisionDeSaldosDeLaNota`: créditos, cuentas por cuotas y cuentas contables por cruce, tercero o cuenta, a lo sumo 60
+    consultas). Teclas: F7 terceros, F8 cruces, F9 guardar, F10 revisar, Ctrl+Alt+P plano.
   - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: la entrega B (conceptos, aportes y ahorros).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni

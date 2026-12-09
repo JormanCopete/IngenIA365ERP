@@ -95,8 +95,17 @@ public sealed class GetAdjustmentPersonOptionsQueryHandler(
 
         var deCuentas = await cuentas.ConsultarAsync(new SolicitudDeConsultaDeCuentas(ClavesDeRecaudo.Recaudador, persona.PublicId, hoy), ct);
         if (deCuentas.Value is { } consultadas)
+        {
+            // 2026-12-09 (entrega E): lo pendiente de las cuotas exigibles de cada cuenta, para sugerir «Cuotas» cuando las hay.
+            var exigibles = await cuentas.ListarExigiblesAsync(new SolicitudDeExigibles(ClavesDeRecaudo.Recaudador, [persona.PublicId], hoy), ct);
+            var pendientes = (exigibles.Value?.Installments ?? []).Where(e => e.Pending > 0m).GroupBy(e => e.AccountPublicId)
+                .ToDictionary(g => g.Key, g => g.Sum(e => e.Pending));
             productos.AddRange(consultadas.Accounts.Where(a => a.Role == RolEnLaCuenta.Holder).Select(a => new ProductoDeLaPersonaDto(
-                nameof(AdjustmentLineKind.Account), a.AccountPublicId, a.Number, $"{a.LineName} · {a.Status}", a.Available.Balance)));
+                nameof(AdjustmentLineKind.Account), a.AccountPublicId, a.Number, $"{a.LineName} · {a.Status}", a.Available.Balance)
+            {
+                PendingInstallments = pendientes.TryGetValue(a.AccountPublicId, out var pendiente) ? pendiente : null,
+            }));
+        }
 
         var saldos = await recaudo.SaldosAsync(persona.PublicId, ct);
         productos.AddRange(saldos.Invoices.Select(f => new ProductoDeLaPersonaDto(nameof(AdjustmentLineKind.Invoice), null, f.InvoiceNumber,
