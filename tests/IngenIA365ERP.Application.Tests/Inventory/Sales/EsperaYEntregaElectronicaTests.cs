@@ -51,8 +51,38 @@ public class EsperaYEntregaElectronicaTests
     // ------------------------------------------------------------------------------------------------ T736 --
     // Feature 023 (D7; research R3): la espera ya no llama al canal —lo hace la cola— y siempre entrega la tirilla.
 
-    private static EsperaEnLineaDelPos Espera(VentaElectronicaDePrueba e) =>
-        new(e.Db, e.V.K.Lector(), e.V.Compras.C.Reloj, new ConstructorDeTirilla(e.Db)) { PausaEntreConsultas = TimeSpan.FromMilliseconds(20) };
+    // El reloj avanza justo lo que la espera pide: lo que se mide no depende de la carga de la máquina (2026-12-09: con el reloj del sistema
+    // una espera de 1 s midió 3.047 ms en el CI y la prueba falló).
+    private static EsperaEnLineaDelPos Espera(VentaElectronicaDePrueba e, int pausaMs = 20) =>
+        new(e.Db, e.V.K.Lector(), e.V.Compras.C.Reloj, new ConstructorDeTirilla(e.Db))
+        {
+            PausaEntreConsultas = TimeSpan.FromMilliseconds(pausaMs),
+            Tiempo = new RelojQueAvanzaAlEsperar(),
+        };
+
+    /// <summary>Un reloj que avanza lo que dura cada temporizador que se le pide y lo dispara en el acto.</summary>
+    private sealed class RelojQueAvanzaAlEsperar : TimeProvider
+    {
+        private long _ticks;
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override long GetTimestamp() => Interlocked.Read(ref _ticks);
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            Interlocked.Add(ref _ticks, dueTime.Ticks);
+            callback(state);
+            return new Disparado();
+        }
+
+        private sealed class Disparado : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => false;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
 
     private static async Task EsperaDeAsync(VentaElectronicaDePrueba e, string segundos)
     {
@@ -98,7 +128,7 @@ public class EsperaYEntregaElectronicaTests
         var bloque = (ElectronicoDeLaVentaDto)r.Electronic!;
         bloque.PendingDelivery.Should().BeTrue();
         bloque.Deliverable.Should().BeFalse();
-        bloque.WaitedMs.Should().BeGreaterThanOrEqualTo(900).And.BeLessThan(3000, "nunca espera más que el parámetro");
+        bloque.WaitedMs.Should().Be(1000, "espera el parámetro entero y nunca más");
         bloque.DisplayStatus.Should().Be(nameof(EstadoVisible.PendingSend));
         r.Ticket.Should().NotBeNull("D7: nunca hay cobro sin tirilla");
         r.Ticket!.Electronic!.UniqueCode.Should().BeEmpty();
@@ -109,6 +139,19 @@ public class EsperaYEntregaElectronicaTests
     }
 
     [Fact]
+    public async Task La_ultima_pausa_se_recorta_para_no_pasarse_del_parametro()
+    {
+        var (e, venta) = await FacturadaAsync();
+        await EsperaDeAsync(e, "1");
+
+        // 300 + 300 + 300 + 100: la cuarta consulta no espera los 300 enteros.
+        var r = await Espera(e, pausaMs: 300).CompletarAsync(Cobro(venta), CashRegisterPrintFormat.Ticket80, default);
+
+        ((ElectronicoDeLaVentaDto)r.Electronic!).WaitedMs.Should().Be(1000);
+        ((ElectronicoDeLaVentaDto)r.Electronic!).PendingDelivery.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Con_espera_cero_no_espera()
     {
         var (e, venta) = await FacturadaAsync();
@@ -116,7 +159,7 @@ public class EsperaYEntregaElectronicaTests
 
         var r = await Espera(e).CompletarAsync(Cobro(venta), CashRegisterPrintFormat.Ticket80, default);
 
-        ((ElectronicoDeLaVentaDto)r.Electronic!).WaitedMs.Should().BeLessThan(500);
+        ((ElectronicoDeLaVentaDto)r.Electronic!).WaitedMs.Should().Be(0);
         r.Ticket!.Electronic!.Legend.Should().Contain(LeyendasDeRepresentacion.PendienteDeValidacion);
     }
 
@@ -131,7 +174,7 @@ public class EsperaYEntregaElectronicaTests
         var papel = await Espera(e).CompletarAsync(Cobro(venta), CashRegisterPrintFormat.Ticket80, default);
 
         ((ElectronicoDeLaVentaDto)papel.Electronic!).Deliverable.Should().BeTrue();
-        ((ElectronicoDeLaVentaDto)papel.Electronic!).WaitedMs.Should().BeLessThan(500, "la 03 no espera: no hay a quién");
+        ((ElectronicoDeLaVentaDto)papel.Electronic!).WaitedMs.Should().Be(0, "la 03 no espera: no hay a quién");
         papel.Ticket!.Electronic!.Legend.Should().Contain("contingencia");
 
         var (e2, rechazada) = await FacturadaAsync();
