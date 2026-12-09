@@ -104,6 +104,45 @@ public class EntregasEntreCajasTests
     }
 
     [Fact]
+    public async Task Retirada_por_quien_entrego_no_se_rotula_como_devuelta_por_la_otra_caja()
+    {
+        // 2026-12-07 (pruebas de cajas): las dos quedaban como «Entrega devuelta».
+        var (origen, _, entrega) = await EntregarAsync();
+        _c.E.Como(_c.E.Cajera);
+
+        (await _c.Devolver().Handle(new ReturnCashDeliveryCommand(entrega.PublicId, "Me equivoqué de caja"), default)).IsSuccess.Should().BeTrue();
+
+        var recepcion = await _c.E.Db.CashMovements.SingleAsync(m => m.Kind == CashMovementKindR.DeliveryReceived);
+        recepcion.Reason.Should().Be("Entrega retirada por quien entregó: Me equivoqué de caja");
+        var sesion = await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == origen.PublicId);
+        (await DestinosDelEfectivo.MovimientosAsync(_c.E.Db, sesion, default)).Select(m => m.Description)
+            .Should().Contain(EntregasEntreCajas.RetiradaPorQuienEntrego);
+    }
+
+    [Fact]
+    public async Task Devuelta_por_la_caja_que_la_recibia_lo_dice()
+    {
+        var (_, _, entrega) = await EntregarAsync();
+        _c.E.Como(_c.E.OtroCajero);
+
+        (await _c.Devolver().Handle(new ReturnCashDeliveryCommand(entrega.PublicId, "No es para esta caja"), default)).IsSuccess.Should().BeTrue();
+
+        var recepcion = await _c.E.Db.CashMovements.SingleAsync(m => m.Kind == CashMovementKindR.DeliveryReceived);
+        EntregasEntreCajas.RotuloDeLaDevolucion(recepcion.Reason).Should().Be(EntregasEntreCajas.DevueltaPorLaCajaQueLaRecibia);
+    }
+
+    [Theory]
+    [InlineData(true, false, "Entrega retirada por quien entregó")]
+    [InlineData(false, true, "Entrega devuelta por la caja principal")]
+    [InlineData(false, false, "Entrega devuelta por la caja que la recibía")]
+    public void El_rotulo_sale_del_motivo_guardado(bool retirada, bool principal, string rotulo) =>
+        EntregasEntreCajas.RotuloDeLaDevolucion(EntregasEntreCajas.MotivoDeLaDevolucion(retirada, principal, " motivo ")).Should().Be(rotulo);
+
+    [Fact]
+    public void Las_de_antes_y_las_del_sistema_siguen_como_entrega_devuelta() =>
+        EntregasEntreCajas.RotuloDeLaDevolucion("Entrega devuelta: la caja se reabrió").Should().Be("Entrega devuelta");
+
+    [Fact]
     public async Task Ninguna_de_las_dos_cajas_cierra_con_entregas_por_recibir()
     {
         var (origen, destino, entrega) = await EntregarAsync();

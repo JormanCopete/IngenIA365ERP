@@ -25,7 +25,11 @@ public sealed record DatafonoDeSesionDto(Guid CardTerminalPublicId, string Code,
 
 public sealed record SesionDeCajaDto(Guid PublicId, Guid CashBoxPublicId, string CashBoxCode, Guid CollectionPointPublicId, string CollectionPointCode,
     Guid CashierUserPublicId, string CashierName, DateOnly BusinessDate, int Status, DateTime OpenedAt, DateTime? ClosedAt, decimal OpeningBase,
-    bool IsForgotten, bool BlindCount, bool DoubleCustody, decimal? CashWarnCap, decimal? CashBlockCap, IReadOnlyList<MedioDeSesionDto> Means);
+    bool IsForgotten, bool BlindCount, bool DoubleCustody, decimal? CashWarnCap, decimal? CashBlockCap, IReadOnlyList<MedioDeSesionDto> Means)
+{
+    /// <summary>2026-12-07: sólo al abrir, con la caja única: por qué no se abrió la caja del punto de venta (la de Recaudo sí abrió). (nuevo)</summary>
+    public string? PointOfSaleNotOpened { get; init; }
+}
 
 public sealed record EsperadoDeMedioDto(Guid PaymentMeansPublicId, string Code, decimal Base, decimal Receipts, decimal Voided, decimal In, decimal Out, decimal Expected);
 

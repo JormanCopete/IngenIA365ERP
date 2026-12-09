@@ -70,6 +70,11 @@
                         else if (s.Status == 1)
                         {
                             <p class="aviso aviso-alerta">Caja única: la caja del punto de venta de esta caja no está abierta.
+                                @* 2026-12-07: qué faltó al abrirla (la apertura de la sesión o el último intento con el botón). *@
+                                @if (_motivoDelPuntoDeVenta is { } motivo)
+                                {
+                                    <br /><span>@motivo</span>
+                                }
                                 <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@AbrirCajaDelPuntoDeVentaAsync">Abrir la caja del punto de venta</SfButton></p>
                         }
                     }
@@ -225,7 +230,7 @@
     </Campos>
 </VentanaDeMovimientoDeEfectivo>
 
-<SfDialog @bind-Visible="_recepcionVisible" Header="@(_devolver ? "Devolver la entrega" : "Recibir la entrega")" Width="560px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_recepcionVisible" Header="@(_devolver ? (_entrega is { Incoming: false } ? "Retirar la entrega" : "Devolver la entrega") : "Recibir la entrega")" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
@@ -322,6 +327,8 @@
     private EsperadoDeSesionDto? _esperado;
     private IReadOnlyList<(string Medio, decimal Esperado)>? _esperados;
     private CajaUnicaDto? _cajaUnica;
+    /// <summary>2026-12-07: por qué no abrió la caja del punto de venta de la caja única, para decirlo junto al botón.</summary>
+    private string? _motivoDelPuntoDeVenta;
     private PoliticaDeCaja _politica = PoliticaDeCaja.PorDefecto;
     private IReadOnlyList<OpcionDeCaja> _opcionesDeCaja = [];
     private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
@@ -440,7 +447,7 @@
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar."); return; }
         _clave = new ClaveDeOperacion();
         _recepcionVisible = false;
-        await Notification.SuccessAsync(_devolver ? "Entrega devuelta." : $"Entrega recibida ({r.Value!.Number}).");
+        await Notification.SuccessAsync(_devolver ? (e.Incoming ? "Entrega devuelta." : "Entrega retirada.") : $"Entrega recibida ({r.Value!.Number}).");
         // 2026-12-03: el comprobante de lo recibido (o devuelto), firmado por las dos cajas.
         await ImprimirMovimientoAsync(r.Value!.PublicId, r.Value.Number);
         await CargarAsync();
@@ -510,7 +517,9 @@
             : await Cliente.AbrirAsync(new AbrirSesionRequest(pedido.Caja, [], pedido.Valor ?? 0m), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir la caja."); return; }
         _clave = new ClaveDeOperacion();
-        await Notification.SuccessAsync("Caja abierta.");
+        _motivoDelPuntoDeVenta = r.Value?.PointOfSaleNotOpened;
+        if (_motivoDelPuntoDeVenta is { } motivo) await Notification.WarningAsync($"Caja abierta. {motivo}");
+        else await Notification.SuccessAsync("Caja abierta.");
         await CargarAsync();
     }
 
@@ -658,7 +667,13 @@
         if (_actual is null) return;
         using var g = _guardado.Iniciar();
         var r = await Cliente.AbrirCajaDelPuntoDeVentaAsync(_actual.PublicId, new ClaveDeOperacion());
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir la caja del punto de venta."); return; }
+        if (!r.IsSuccess)
+        {
+            _motivoDelPuntoDeVenta = r.ErrorMessage ?? "No se pudo abrir la caja del punto de venta.";
+            await Notification.ErrorAsync(_motivoDelPuntoDeVenta);
+            return;
+        }
+        _motivoDelPuntoDeVenta = null;
         await Notification.SuccessAsync("Caja del punto de venta abierta.");
         await CargarAsync();
     }
