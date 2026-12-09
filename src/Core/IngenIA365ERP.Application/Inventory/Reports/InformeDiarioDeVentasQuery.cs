@@ -75,10 +75,12 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
             .ToListAsync(ct);
         var encabezado = await EncabezadoBaseAsync(datos, filtros.Value, f, desde, hasta, porSubcategoria, ct);
         var subtitulo = TextoDeFechas(desde, hasta);
+        var membrete = await MembreteAsync(ct);
         if (documentos.Count == 0)
             return Result.Success(new TablaExportable(Titulo, subtitulo, [], [], null, ["No hay documentos de venta en el período elegido."])
             {
                 Encabezado = encabezado,
+                Membrete = membrete, Ubicacion = Ubicacion, GeneradoEl = reloj.AhoraLocal,
             });
 
         var lineas = await (from l in db.InventoryDocumentLines.AsNoTracking()
@@ -117,7 +119,7 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
         if (retenciones != 0m) encabezado.Add(new("Retenciones practicadas por clientes", retenciones, Pesos));
         encabezado.Add(new("Notas crédito", notas.Count, TipoDeColumna.Entero));
         encabezado.Add(new("Valor de las notas crédito", totalNotas, Pesos));
-        encabezado.Add(new("Neto", totalVentas - totalNotas, Pesos));
+        encabezado.Add(new("Neto", totalVentas - totalNotas, Pesos, Destacado: true));
 
         var movimientos = Movimientos(lineas, impuestos, productos, categorias);
         var delDocumento = ImpuestosDelDocumento(impuestos);
@@ -141,7 +143,31 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
         {
             Encabezado = encabezado,
             Bloques = bloques,
+            Membrete = membrete, Ubicacion = Ubicacion, GeneradoEl = reloj.AhoraLocal,
         });
+    }
+
+    /// <summary>Dónde está el informe en el menú, para el pie del PDF.</summary>
+    public const string Ubicacion = "Ventas › Informes de ventas";
+
+    /// <summary>La cooperativa que emite el informe (la empresa viva más antigua, como en los demás impresos), con el NIT en puntos y su dígito.</summary>
+    private async Task<MembreteDeInforme?> MembreteAsync(CancellationToken ct)
+    {
+        var empresa = await db.Companies.AsNoTracking().Where(c => !c.IsDeleted).OrderBy(c => c.Id)
+            .Select(c => new { c.Name, c.TaxId, c.TaxIdCheckDigit }).FirstOrDefaultAsync(ct);
+        if (empresa is null || string.IsNullOrWhiteSpace(empresa.Name)) return null;
+        return new MembreteDeInforme(empresa.Name.Trim(), NitConPuntos(empresa.TaxId, empresa.TaxIdCheckDigit));
+    }
+
+    /// <summary>«800.121.426-5»: el número en grupos de mil si es sólo dígitos, y el dígito de verificación si lo hay. Nulo sin número.</summary>
+    internal static string? NitConPuntos(string? numero, string? digito)
+    {
+        if (string.IsNullOrWhiteSpace(numero)) return null;
+        var limpio = numero.Trim();
+        var conPuntos = limpio.All(char.IsAsciiDigit) && long.TryParse(limpio, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
+            ? n.ToString("#,0", Cultura)
+            : limpio;
+        return string.IsNullOrWhiteSpace(digito) ? conPuntos : $"{conPuntos}-{digito.Trim()}";
     }
 
     // ------------------------------------------------------------------------------------------------- encabezado --

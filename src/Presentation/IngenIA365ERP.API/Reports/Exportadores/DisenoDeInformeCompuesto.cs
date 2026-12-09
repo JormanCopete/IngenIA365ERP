@@ -1,0 +1,374 @@
+using System.Globalization;
+using ClosedXML.Excel;
+using IngenIA365ERP.Application.Common.Reports;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace IngenIA365ERP.API.Reports.Exportadores;
+
+/// <summary>
+/// El PDF y el Excel de una tabla con encabezado o bloques (<see cref="TablaExportable.Encabezado"/>, <see cref="TablaExportable.Bloques"/>),
+/// con el diseño que pidió el dueño el 2026-12-09 para el informe diario de ventas, en el morado de la marca:
+/// <list type="bullet">
+/// <item>el membrete de la cooperativa (nombre y NIT) y el título, centrados;</item>
+/// <item>el resumen enmarcado entre dos líneas, los textos (fecha y filtros) a la izquierda y las cifras a la derecha, y el dato destacado (el
+/// neto) en negrita;</item>
+/// <item>cada bloque con su título en mayúsculas, el encabezado de la tabla en una banda de color con letra blanca, cuadrícula completa, los
+/// renglones resaltados («Diferencia con…») en ámbar y los totales sombreados;</item>
+/// <item>los pesos con «$», las tablas de pocas columnas más angostas y centradas, y en el pie la ubicación en el menú, la página y la hora
+/// en que se generó.</item>
+/// </list>
+/// Las tablas sin encabezado ni bloques no pasan por aquí: siguen con <see cref="ExportadorDeTablas"/> como siempre. (nuevo)
+/// </summary>
+internal static class DisenoDeInformeCompuesto
+{
+    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+
+    /// <summary>El color de marca (<c>--morado-700</c> en tokens.css).</summary>
+    internal const string Morado = "#4A1C63";
+    /// <summary>La fila de totales (<c>--morado-100</c>).</summary>
+    internal const string FondoTotal = "#E2D8EA";
+    /// <summary>Un renglón resaltado: algo que no cuadra y hay que revisar.</summary>
+    internal const string FondoResaltado = "#FFF1D6";
+    internal const string Linea = "#C9BFD3";
+    internal const string TextoTenue = "#5A5A5A";
+
+    /// <summary>Las tablas de hasta estas columnas van más angostas y centradas.</summary>
+    private const int ColumnasDeTablaAngosta = 4;
+    private const float Margen = 36;
+
+    /// <summary>
+    /// Reparte los datos del encabezado en dos columnas: los textos (fecha, filtros) a la izquierda y las cifras a la derecha. Si todos son de
+    /// una sola clase, la mitad en cada una.
+    /// </summary>
+    internal static (IReadOnlyList<DatoDeEncabezado> Izquierda, IReadOnlyList<DatoDeEncabezado> Derecha) DosColumnas(IReadOnlyList<DatoDeEncabezado> datos)
+    {
+        var textos = datos.Where(d => !ExportadorDeTablas.EsNumerica(d.Tipo)).ToList();
+        var cifras = datos.Where(d => ExportadorDeTablas.EsNumerica(d.Tipo)).ToList();
+        if (textos.Count > 0 && cifras.Count > 0) return (textos, cifras);
+        var mitad = (datos.Count + 1) / 2;
+        return (datos.Take(mitad).ToList(), datos.Skip(mitad).ToList());
+    }
+
+    /// <summary>El texto de un valor como va en el PDF: el de siempre, con «$» delante en los pesos con centavos.</summary>
+    internal static string Texto(object? valor, TipoDeColumna tipo) =>
+        tipo == TipoDeColumna.MonedaConCentavos && valor is decimal ? "$ " + ExportadorDeTablas.Texto(valor, tipo) : ExportadorDeTablas.Texto(valor, tipo);
+
+    /// <summary>«IngenIA365ERP · Ventas › Informes de ventas › Informe diario de ventas».</summary>
+    internal static string PieIzquierdo(TablaExportable tabla) =>
+        "IngenIA365ERP · " + (string.IsNullOrWhiteSpace(tabla.Ubicacion) ? tabla.Titulo : $"{tabla.Ubicacion} › {tabla.Titulo}");
+
+    // ------------------------------------------------------------------------------------------------------------- PDF --
+
+    public static byte[] Pdf(TablaExportable tabla)
+    {
+        var horizontal = tabla.Bloques.Append(tabla).Any(b => b.Columnas.Count > 8);
+        var tamano = horizontal ? PageSizes.Letter.Landscape() : PageSizes.Letter;
+        var ancho = tamano.Width - 2 * Margen;
+        var documento = Document.Create(c => c.Page(page =>
+        {
+            page.Size(tamano);
+            page.MarginHorizontal(Margen);
+            page.MarginVertical(28);
+            page.DefaultTextStyle(x => x.FontSize(8));
+
+            page.Header().Column(h =>
+            {
+                h.Item().ShowOnce().PaddingBottom(8).Column(primera => MembretePdf(primera, tabla));
+                h.Item().SkipOnce().PaddingBottom(8).BorderBottom(0.5f).BorderColor(Linea).PaddingBottom(3).Row(r =>
+                {
+                    r.RelativeItem().Text(x =>
+                    {
+                        if (tabla.Membrete is { } m) x.Span(m.Nombre + " · ").Bold().FontColor(Morado);
+                        x.Span(tabla.Titulo).Bold();
+                    });
+                    r.AutoItem().Text(tabla.Subtitulo).FontColor(TextoTenue);
+                });
+            });
+
+            page.Content().Column(col =>
+            {
+                if (tabla.Encabezado.Count > 0) col.Item().PaddingBottom(4).Element(e => ResumenPdf(e, tabla.Encabezado));
+                if (tabla.Columnas.Count > 0) col.Item().PaddingTop(8).Table(t => TablaPdf(t, tabla));
+                foreach (var bloque in tabla.Bloques)
+                {
+                    col.Item().PaddingTop(12).EnsureSpace(80).Column(b =>
+                    {
+                        b.Item().PaddingBottom(4).Text(bloque.Titulo.ToUpper(Cultura)).FontSize(10.5f).Bold().FontColor(Morado);
+                        var lugar = bloque.Columnas.Count <= ColumnasDeTablaAngosta ? b.Item().AlignCenter().MaxWidth(ancho * 0.72f) : b.Item();
+                        lugar.Table(t => TablaPdf(t, bloque));
+                        foreach (var nota in bloque.Notas) b.Item().PaddingTop(2).Text(nota).FontSize(7.5f).Italic().FontColor(TextoTenue);
+                    });
+                }
+                if (tabla.Notas.Count > 0)
+                    col.Item().PaddingTop(12).Column(n =>
+                    {
+                        foreach (var nota in tabla.Notas) n.Item().Text(nota).FontSize(7.5f).Italic().FontColor(TextoTenue);
+                    });
+            });
+
+            page.Footer().PaddingTop(4).BorderTop(0.5f).BorderColor(Linea).PaddingTop(3).Row(r =>
+            {
+                r.RelativeItem().Text(PieIzquierdo(tabla)).FontSize(7).FontColor(TextoTenue);
+                r.AutoItem().Text(x =>
+                {
+                    x.DefaultTextStyle(s => s.FontSize(7).FontColor(TextoTenue));
+                    x.Span("Página ");
+                    x.CurrentPageNumber();
+                    x.Span(" de ");
+                    x.TotalPages();
+                    if (tabla.GeneradoEl is { } generado) x.Span($" · Generado el {generado.ToString("dd/MM/yyyy HH:mm", Cultura)}");
+                });
+            });
+        }));
+        return documento.GeneratePdf();
+    }
+
+    /// <summary>El nombre y el NIT de la cooperativa, el título en mayúsculas y el subtítulo, centrados. Sin membrete, el título hace de cabeza.</summary>
+    private static void MembretePdf(ColumnDescriptor c, TablaExportable tabla)
+    {
+        if (tabla.Membrete is { } m)
+        {
+            c.Item().AlignCenter().Text(m.Nombre.ToUpper(Cultura)).FontSize(16).Bold().FontColor(Morado);
+            if (!string.IsNullOrWhiteSpace(m.Nit)) c.Item().AlignCenter().Text($"NIT {m.Nit}").FontSize(9);
+            c.Item().PaddingTop(2).AlignCenter().Text(tabla.Titulo.ToUpper(Cultura)).FontSize(10.5f).Bold();
+        }
+        else c.Item().AlignCenter().Text(tabla.Titulo.ToUpper(Cultura)).FontSize(15).Bold().FontColor(Morado);
+        if (!string.IsNullOrWhiteSpace(tabla.Subtitulo)) c.Item().AlignCenter().Text(tabla.Subtitulo).FontSize(8.5f).FontColor(TextoTenue);
+    }
+
+    /// <summary>El resumen entre dos líneas de color: textos a la izquierda, cifras a la derecha.</summary>
+    private static void ResumenPdf(IContainer contenedor, IReadOnlyList<DatoDeEncabezado> datos)
+    {
+        var (izquierda, derecha) = DosColumnas(datos);
+        contenedor.BorderTop(1).BorderBottom(1).BorderColor(Morado).PaddingVertical(4).Row(r =>
+        {
+            r.RelativeItem().Column(c => { foreach (var d in izquierda) DatoPdf(c.Item(), d); });
+            r.ConstantItem(28);
+            r.RelativeItem().Column(c => { foreach (var d in derecha) DatoPdf(c.Item(), d); });
+        });
+    }
+
+    private static void DatoPdf(IContainer item, DatoDeEncabezado dato)
+    {
+        var numerico = ExportadorDeTablas.EsNumerica(dato.Tipo);
+        var renglon = dato.Destacado ? item.PaddingTop(2).BorderTop(0.5f).BorderColor(Linea).PaddingTop(2) : item.PaddingVertical(1.2f);
+        renglon.Row(r =>
+        {
+            var etiqueta = r.RelativeItem(5).Text(dato.Etiqueta).Bold().FontColor(Morado);
+            var valor = (numerico ? r.RelativeItem(4).AlignRight() : r.RelativeItem(4)).Text(Texto(dato.Valor, dato.Tipo));
+            if (dato.Destacado)
+            {
+                etiqueta.FontSize(9.5f);
+                valor.FontSize(10).Bold();
+            }
+            else valor.FontSize(8.5f);
+        });
+    }
+
+    /// <summary>Una tabla: encabezado en banda de color, cuadrícula completa, renglones resaltados en ámbar y totales sombreados.</summary>
+    private static void TablaPdf(TableDescriptor t, TablaExportable tabla)
+    {
+        var conSeccion = tabla.Filas.Any(f => f.Seccion is not null);
+        t.ColumnsDefinition(cols =>
+        {
+            if (conSeccion) cols.RelativeColumn(2);
+            foreach (var col in tabla.Columnas) cols.RelativeColumn(ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
+        });
+        t.Header(h =>
+        {
+            if (conSeccion) h.Cell().Element(CeldaDeEncabezado).Text("Sección").Bold().FontColor(Colors.White);
+            foreach (var col in tabla.Columnas)
+            {
+                var celda = h.Cell().Element(CeldaDeEncabezado);
+                (ExportadorDeTablas.EsNumerica(col.Tipo) ? celda.AlignCenter() : celda).Text(col.Nombre).Bold().FontColor(Colors.White);
+            }
+        });
+        string? seccionAnterior = null;
+        foreach (var f in tabla.Filas)
+        {
+            if (conSeccion)
+            {
+                t.Cell().Element(f.Resaltada ? CeldaResaltada : Celda).Text(f.Seccion == seccionAnterior ? string.Empty : f.Seccion ?? string.Empty).Bold();
+                seccionAnterior = f.Seccion;
+            }
+            for (var i = 0; i < tabla.Columnas.Count; i++)
+            {
+                var tipo = tabla.Columnas[i].Tipo;
+                var celda = t.Cell().Element(f.Resaltada ? CeldaResaltada : Celda);
+                var texto = (ExportadorDeTablas.EsNumerica(tipo) ? celda.AlignRight() : celda).Text(Texto(f.Valores.ElementAtOrDefault(i), tipo));
+                if (f.Resaltada) texto.Bold();
+            }
+        }
+        if (tabla.Totales is { } tot)
+        {
+            if (conSeccion) t.Cell().Element(CeldaTotal).Text(string.Empty);
+            for (var i = 0; i < tabla.Columnas.Count; i++)
+            {
+                var tipo = tabla.Columnas[i].Tipo;
+                var celda = t.Cell().Element(CeldaTotal);
+                (ExportadorDeTablas.EsNumerica(tipo) ? celda.AlignRight() : celda).Text(Texto(tot.Valores.ElementAtOrDefault(i), tipo)).Bold();
+            }
+        }
+    }
+
+    private static IContainer CeldaDeEncabezado(IContainer c) =>
+        c.Background(Morado).Border(0.5f).BorderColor(Morado).PaddingVertical(3).PaddingHorizontal(4).AlignMiddle();
+
+    private static IContainer Celda(IContainer c) => c.Border(0.5f).BorderColor(Linea).PaddingVertical(2.5f).PaddingHorizontal(4).AlignMiddle();
+
+    private static IContainer CeldaResaltada(IContainer c) => Celda(c.Background(FondoResaltado));
+
+    private static IContainer CeldaTotal(IContainer c) => Celda(c.Background(FondoTotal));
+
+    // ----------------------------------------------------------------------------------------------------------- Excel --
+
+    /// <summary>
+    /// Una sola hoja con el mismo diseño: el membrete y el título centrados sobre el ancho de las tablas, el resumen (etiqueta en color y
+    /// valor), y cada bloque con su título, el encabezado en banda de color, la cuadrícula, los renglones resaltados y los totales sombreados.
+    /// Los números van como números, con el formato de su columna (los pesos con «$»).
+    /// </summary>
+    public static byte[] Excel(TablaExportable tabla)
+    {
+        using var libro = new XLWorkbook();
+        var hoja = libro.AddWorksheet(ExportadorDeTablas.Recortar(tabla.Titulo, 31));
+        hoja.ShowGridLines = false;
+        var columnas = Math.Max(2, tabla.Bloques.Append(tabla).Max(b => b.Columnas.Count));
+
+        var fila = 1;
+        if (tabla.Membrete is { } m)
+        {
+            Titular(hoja, fila++, columnas, m.Nombre.ToUpper(Cultura), 14, negrita: true, color: Morado);
+            if (!string.IsNullOrWhiteSpace(m.Nit)) Titular(hoja, fila++, columnas, $"NIT {m.Nit}", 10);
+        }
+        Titular(hoja, fila++, columnas, tabla.Titulo.ToUpper(Cultura), tabla.Membrete is null ? 14 : 12, negrita: true,
+            color: tabla.Membrete is null ? Morado : null);
+        if (!string.IsNullOrWhiteSpace(tabla.Subtitulo)) Titular(hoja, fila++, columnas, tabla.Subtitulo, 10, color: TextoTenue);
+        fila++;
+
+        if (tabla.Encabezado.Count > 0)
+        {
+            var primera = fila;
+            foreach (var dato in tabla.Encabezado)
+            {
+                var etiqueta = hoja.Cell(fila, 1);
+                etiqueta.Value = dato.Etiqueta;
+                etiqueta.Style.Font.Bold = true;
+                etiqueta.Style.Font.FontColor = XLColor.FromHtml(Morado);
+                var valor = hoja.Cell(fila, 2);
+                ExportadorDeTablas.Celda(valor, dato.Valor, dato.Tipo);
+                if (ExportadorDeTablas.EsNumerica(dato.Tipo)) valor.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                if (dato.Destacado)
+                {
+                    hoja.Range(fila, 1, fila, 2).Style.Font.Bold = true;
+                    hoja.Range(fila, 1, fila, 2).Style.Font.FontSize = 12;
+                }
+                fila++;
+            }
+            var resumen = hoja.Range(primera, 1, fila - 1, 2);
+            resumen.Style.Border.TopBorder = XLBorderStyleValues.Medium;
+            resumen.Style.Border.TopBorderColor = XLColor.FromHtml(Morado);
+            resumen.Style.Border.BottomBorder = XLBorderStyleValues.Medium;
+            resumen.Style.Border.BottomBorderColor = XLColor.FromHtml(Morado);
+            hoja.Range(primera + 1, 1, fila - 1, 2).Style.Border.TopBorder = XLBorderStyleValues.None;
+            hoja.Range(primera, 1, fila - 2, 2).Style.Border.BottomBorder = XLBorderStyleValues.None;
+            fila++;
+        }
+
+        if (tabla.Columnas.Count > 0) fila = BloqueExcel(hoja, fila, tabla, conTitulo: false);
+        foreach (var bloque in tabla.Bloques) fila = BloqueExcel(hoja, fila, bloque, conTitulo: true);
+        foreach (var nota in tabla.Notas) Nota(hoja, fila++, columnas, nota);
+
+        hoja.Columns(1, columnas).AdjustToContents();
+        foreach (var columna in hoja.Columns(1, columnas)) columna.Width = Math.Clamp(columna.Width, 12, 45);
+        using var ms = new MemoryStream();
+        libro.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    /// <summary>
+    /// Una nota en cursiva, combinada sobre el ancho de su tabla: ClosedXML no mide las celdas combinadas al ajustar el ancho, así una nota
+    /// larga no ensancha la primera columna.
+    /// </summary>
+    private static void Nota(IXLWorksheet hoja, int fila, int columnas, string texto)
+    {
+        hoja.Range(fila, 1, fila, Math.Max(2, columnas)).Merge();
+        var celda = hoja.Cell(fila, 1);
+        celda.Value = texto;
+        celda.Style.Font.Italic = true;
+        celda.Style.Font.FontColor = XLColor.FromHtml(TextoTenue);
+    }
+
+    /// <summary>Un renglón de título centrado sobre el ancho de las tablas.</summary>
+    private static void Titular(IXLWorksheet hoja, int fila, int columnas, string texto, double tamano, bool negrita = false, string? color = null)
+    {
+        var rango = hoja.Range(fila, 1, fila, columnas);
+        rango.Merge();
+        var celda = hoja.Cell(fila, 1);
+        celda.Value = texto;
+        celda.Style.Font.FontSize = tamano;
+        celda.Style.Font.Bold = negrita;
+        if (color is not null) celda.Style.Font.FontColor = XLColor.FromHtml(color);
+        rango.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+    }
+
+    /// <summary>Escribe un bloque desde <paramref name="fila"/> y devuelve la fila siguiente, con una en blanco de separación.</summary>
+    private static int BloqueExcel(IXLWorksheet hoja, int fila, TablaExportable bloque, bool conTitulo)
+    {
+        if (conTitulo)
+        {
+            hoja.Range(fila, 1, fila, Math.Max(2, bloque.Columnas.Count)).Merge();
+            var titulo = hoja.Cell(fila++, 1);
+            titulo.Value = bloque.Titulo.ToUpper(Cultura);
+            titulo.Style.Font.Bold = true;
+            titulo.Style.Font.FontSize = 12;
+            titulo.Style.Font.FontColor = XLColor.FromHtml(Morado);
+        }
+        var n = bloque.Columnas.Count;
+        if (n == 0) return fila + 1;
+
+        var primera = fila;
+        for (var i = 0; i < n; i++)
+        {
+            var celda = hoja.Cell(fila, i + 1);
+            celda.Value = bloque.Columnas[i].Nombre;
+            celda.Style.Alignment.Horizontal = ExportadorDeTablas.EsNumerica(bloque.Columnas[i].Tipo)
+                ? XLAlignmentHorizontalValues.Center : XLAlignmentHorizontalValues.Left;
+        }
+        var encabezado = hoja.Range(fila, 1, fila, n);
+        encabezado.Style.Font.Bold = true;
+        encabezado.Style.Font.FontColor = XLColor.White;
+        encabezado.Style.Fill.BackgroundColor = XLColor.FromHtml(Morado);
+        fila++;
+
+        foreach (var f in bloque.Filas)
+        {
+            for (var i = 0; i < n; i++) ExportadorDeTablas.Celda(hoja.Cell(fila, i + 1), f.Valores.ElementAtOrDefault(i), bloque.Columnas[i].Tipo);
+            if (f.Resaltada)
+            {
+                var resaltada = hoja.Range(fila, 1, fila, n);
+                resaltada.Style.Font.Bold = true;
+                resaltada.Style.Fill.BackgroundColor = XLColor.FromHtml(FondoResaltado);
+            }
+            fila++;
+        }
+        if (bloque.Totales is { } t)
+        {
+            for (var i = 0; i < n; i++) ExportadorDeTablas.Celda(hoja.Cell(fila, i + 1), t.Valores.ElementAtOrDefault(i), bloque.Columnas[i].Tipo);
+            var total = hoja.Range(fila, 1, fila, n);
+            total.Style.Font.Bold = true;
+            total.Style.Fill.BackgroundColor = XLColor.FromHtml(FondoTotal);
+            fila++;
+        }
+
+        var tablaEntera = hoja.Range(primera, 1, fila - 1, n);
+        tablaEntera.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        tablaEntera.Style.Border.OutsideBorderColor = XLColor.FromHtml(Linea);
+        tablaEntera.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        tablaEntera.Style.Border.InsideBorderColor = XLColor.FromHtml(Linea);
+
+        foreach (var nota in bloque.Notas) Nota(hoja, fila++, n, nota);
+        return fila + 1;
+    }
+}

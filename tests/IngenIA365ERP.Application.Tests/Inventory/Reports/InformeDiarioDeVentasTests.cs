@@ -6,9 +6,11 @@ using IngenIA365ERP.Application.Inventory.Reports;
 using IngenIA365ERP.Application.Inventory.Sales;
 using IngenIA365ERP.Application.Tests.Inventory.Catalog;
 using IngenIA365ERP.Application.Tests.Inventory.Sales;
+using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Inventory.Catalog;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
 using IngenIA365ERP.Domain.Enums.Inventory;
+using NSubstitute;
 
 namespace IngenIA365ERP.Application.Tests.Inventory.Reports;
 
@@ -205,6 +207,51 @@ public class InformeDiarioDeVentasTests
         soloUna.Notas.Should().ContainSingle().Which.Should().Contain("No hay documentos de venta");
         Dato(soloUna, "Fecha").Should().Be("24/09/2026");
     }
+
+    /// <summary>
+    /// 2026-12-09 (diseño como el PDF de muestra): el informe trae quién lo emite —la empresa viva más antigua, con el NIT en puntos y su
+    /// dígito—, dónde está en el menú y cuándo se generó, y el neto es el dato destacado. También sin ventas.
+    /// </summary>
+    [Fact]
+    public async Task Trae_el_membrete_de_la_cooperativa_y_el_neto_destacado()
+    {
+        var v = await VentasDePrueba.CrearAsync();
+        v.Db.Companies.Add(new Company { Name = "  Cooperativa de Prueba ", TaxId = "900123456", TaxIdCheckDigit = "7", CreatedBy = "test" });
+        v.Db.Companies.Add(new Company { Name = "Otra", TaxId = "800000001", CreatedBy = "test" });
+        await v.Db.SaveChangesAsync();
+        var generado = new DateTimeOffset(2026, 9, 25, 10, 30, 0, TimeSpan.FromHours(-5));
+        v.Compras.C.Reloj.AhoraLocal.Returns(generado);
+        await VentaAsync(v);
+
+        var t = await InformeAsync(v);
+
+        t.Membrete.Should().Be(new MembreteDeInforme("Cooperativa de Prueba", "900.123.456-7"));
+        t.Ubicacion.Should().Be("Ventas › Informes de ventas");
+        t.GeneradoEl.Should().Be(generado);
+        t.Encabezado.Where(d => d.Destacado).Select(d => d.Etiqueta).Should().Equal(["Neto"], "sólo el neto se destaca");
+
+        var vacio = await InformeAsync(v, new FiltrosDeInformeDeInventario { To = CatalogoDePrueba.Hoy.AddDays(-1) });
+        vacio.Membrete.Should().NotBeNull("el informe sin ventas también lleva el membrete");
+        vacio.GeneradoEl.Should().Be(generado);
+    }
+
+    [Fact]
+    public async Task Sin_empresa_no_hay_membrete()
+    {
+        var v = await VentasDePrueba.CrearAsync();
+        await VentaAsync(v);
+
+        (await InformeAsync(v)).Membrete.Should().BeNull("el PDF abre con el título");
+    }
+
+    [Theory]
+    [InlineData("800121426", "5", "800.121.426-5")]
+    [InlineData("800121426", null, "800.121.426")]
+    [InlineData(" 900123456 ", " 7 ", "900.123.456-7")]
+    [InlineData("AB-123", "1", "AB-123-1")]
+    [InlineData("", "5", null)]
+    public void El_nit_va_en_puntos_con_su_digito(string numero, string? digito, string? esperado) =>
+        DailySalesReportQueryHandler.NitConPuntos(numero, digito).Should().Be(esperado);
 
     [Fact]
     public async Task Un_rango_al_reves_se_rechaza()
