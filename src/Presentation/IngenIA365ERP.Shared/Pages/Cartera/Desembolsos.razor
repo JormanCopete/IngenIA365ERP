@@ -163,7 +163,18 @@
                     }
                     @foreach (var b in p.Blocking.Where(b => b != TextosDeDesembolso.GarantiasPendientes || p.Collaterals.Perfected))
                     {
-                        <p class="aviso aviso-error">@TextosDeDesembolso.Bloqueo(b)</p>
+                        @if (b == TextosDeDesembolso.NoContabilizable && p.Prevalidation.Errors.Count > 0)
+                        {
+                            @* 2026-12-09: el motivo real de cada hallazgo (rol, cuenta y mensaje), no sólo «no tiene regla». *@
+                            <div class="aviso aviso-error">
+                                <p><strong>@TextosDeDesembolso.Bloqueo(b):</strong></p>
+                                <ul>@foreach (var h in p.Prevalidation.Errors) { <li>@TextosDeDesembolso.Hallazgo(h)</li> }</ul>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="aviso aviso-error">@TextosDeDesembolso.Bloqueo(b)</p>
+                        }
                     }
                     @foreach (var w in p.Warnings) { <p class="aviso aviso-alerta">@w</p> }
                 </div>

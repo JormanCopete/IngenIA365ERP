@@ -63,17 +63,9 @@ public static class ReglasDeCargoMasivo
     {
         if (!a.EsAsociado) return MotivosDeCargoMasivo.NoAsociado;
         if (a.Fallecido || a.CasoDeFallecimientoVivo) return MotivosDeCargoMasivo.Fallecido;
-        if (Retirado(a.Estado, a.FechaDeRetiro, a.FechaDeReingreso, fecha)) return MotivosDeCargoMasivo.Retirado;
+        if (Entities.Core.Associate.RetiradoEn(a.Estado, a.FechaDeRetiro, a.FechaDeReingreso, fecha)) return MotivosDeCargoMasivo.Retirado;
         if (a.RetiroVivo) return MotivosDeCargoMasivo.RetiroEnTramite;
         return null;
-    }
-
-    /// <summary>Retirado a la fecha: estado <c>R</c> o fecha de retiro cumplida, salvo un reingreso posterior ya cumplido (la regla de originación).</summary>
-    public static bool Retirado(string? estado, DateOnly? retiro, DateOnly? reingreso, DateOnly fecha)
-    {
-        var reingresado = reingreso is { } r && r <= fecha && (retiro is null || r >= retiro);
-        if (reingresado) return false;
-        return string.Equals(estado?.Trim(), "R", StringComparison.OrdinalIgnoreCase) || retiro is { } w && w <= fecha;
     }
 
     /// <summary>La forma de pago resuelta de un asociado: la forma, el aviso (si se sustituyó) o el motivo de omisión (sin convenio).</summary>

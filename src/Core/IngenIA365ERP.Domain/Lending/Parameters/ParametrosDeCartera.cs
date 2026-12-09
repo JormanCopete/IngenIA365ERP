@@ -313,6 +313,20 @@ public static class ParametrosDeCartera
     /// el detalle. No toca la capacidad de descuento (libranza y nómina propia: límite legal) ni la cuota/ingreso de vivienda. (nuevo)
     /// </summary>
     public const string OriginacionValidarIngresosYGastos = "Originacion.ValidarIngresosYGastos";
+
+    /// <summary>
+    /// Decisión del dueño del 2026-12-09 (reingreso de asociados): desde cuándo se cuenta la antigüedad como asociado de quien se retiró y
+    /// reingresó (la banda de tasas, los requisitos de la línea): «Reinicia» (de fábrica, lo de siempre: desde la fecha de reingreso) o
+    /// «SumaPeriodos» (lo afiliado antes del retiro más lo afiliado desde el reingreso; de varios retiros sólo se conoce el último). Por empresa. (nuevo)
+    /// </summary>
+    public const string OriginacionAntiguedadAlReingresar = "Originacion.AntiguedadAlReingresar";
+
+    /// <summary>Los valores de <see cref="OriginacionAntiguedadAlReingresar"/>.</summary>
+    public const string AntiguedadReinicia = "Reinicia";
+
+    /// <inheritdoc cref="AntiguedadReinicia"/>
+    public const string AntiguedadSumaPeriodos = "SumaPeriodos";
+
     public const string ReservasDiasDeVigencia = "Reservas.DiasDeVigencia";
     public const string GirosDiasSinResultado = "Giros.DiasSinResultado";
     public const string CupoMoraMaximaParaVender = "Cupo.MoraMaximaParaVender";
@@ -1080,6 +1094,12 @@ public static class ParametrosDeCartera
             + "libranza y la nómina propia ni la relación cuota/ingreso de vivienda, que son límites legales: un crédito que se paga por nómina sigue "
             + "pidiendo el ingreso mensual neto del solicitante, y sin él la capacidad de descuento bloquea.",
             true, K1, General, Linea),
+        // 2026-12-09 (decisión del dueño, reingreso de asociados): la antigüedad de quien se retiró y reingresó, por empresa.
+        Eleccion(Modulo, OriginacionAntiguedadAlReingresar,
+            "Desde cuándo cuenta la antigüedad como asociado de quien se retiró y reingresó (banda de tasas y requisitos de las líneas). "
+            + "«Reinicia»: desde la fecha de reingreso. «SumaPeriodos»: lo afiliado hasta el retiro más lo afiliado desde el reingreso; si se retiró "
+            + "varias veces, sólo cuenta el último retiro.",
+            [AntiguedadReinicia, AntiguedadSumaPeriodos], AntiguedadReinicia, K1, General),
         Entero(Modulo, ReservasDiasDeVigencia, "Días que dura una reserva de cupo para una venta a crédito.", "5", K1, General)
             with { Minimo = 1m, PendienteDeValidar = PendienteContadora },
         Entero(Modulo, GirosDiasSinResultado, "Días sin resultado del giro antes de alertar.", "3", K1, General)

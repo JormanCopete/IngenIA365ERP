@@ -79,6 +79,8 @@ public class ParametrosDeCarteraTests
         { "Originacion.DiasVigenciaDeAprobacion", "30", [N, L], EntregaDeCartera.K1 },
         // 2026-11-23 (pedido del dueño): no validar ingresos y gastos en las solicitudes; de fábrica, se validan.
         { "Originacion.ValidarIngresosYGastos", "true", [N, L], EntregaDeCartera.K1 },
+        // 2026-12-09 (decisión del dueño, reingreso de asociados): la antigüedad del reingresado; de fábrica, reinicia.
+        { "Originacion.AntiguedadAlReingresar", "Reinicia", [N], EntregaDeCartera.K1 },
         { "Reservas.DiasDeVigencia", "5", [N], EntregaDeCartera.K1 },
         { "Giros.DiasSinResultado", "3", [N], EntregaDeCartera.K1 },
         { "Cupo.MoraMaximaParaVender", "0", [N, L], EntregaDeCartera.K1 },

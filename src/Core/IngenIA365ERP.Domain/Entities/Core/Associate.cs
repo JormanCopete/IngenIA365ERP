@@ -219,6 +219,62 @@ public class Associate : AuditableEntity
     [MaxLength(10)]
     public string? SpouseSectionCode { get; set; }
 
+    // === RETIRO Y REINGRESO: la regla, en un solo sitio (2026-12-09) ===
+    //
+    // Hasta esta fecha cada módulo copiaba la regla «retirado» (Originación, Transporte, venta a crédito, cargos masivos) y otras dos la
+    // decían distinto (el ciclo diario de Cartera y el consumo del retiro aprobado). La entidad es de Core, que todos los módulos ya conocen:
+    // aquí no hay dependencia entre módulos que evitar copiando.
+
+    /// <summary>El estado de un asociado vigente.</summary>
+    public const string EstadoVigente = "A";
+
+    /// <summary>El estado de un asociado retirado.</summary>
+    public const string EstadoRetirado = "R";
+
+    /// <summary>¿El estado es «retirado»? Sin distinguir mayúsculas ni espacios.</summary>
+    public static bool EsEstadoRetirado(string? estado) =>
+        string.Equals(estado?.Trim(), EstadoRetirado, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>¿Reingresado a la fecha? Un reingreso ya cumplido y no anterior al retiro: desde ese día cuenta como vigente.</summary>
+    public static bool ReingresadoEn(DateOnly? retiro, DateOnly? reingreso, DateOnly fecha) =>
+        reingreso is { } r && r <= fecha && (retiro is null || r >= retiro);
+
+    /// <summary>
+    /// Retirado a la fecha, para la operación del día (originar, vender a crédito, cargar, afiliar un vehículo): estado <c>R</c> o fecha de
+    /// retiro cumplida, salvo un reingreso posterior ya cumplido (<see cref="ReingresadoEn"/>). El estado manda aunque falte la fecha o
+    /// aunque el retiro aprobado sea de una fecha futura.
+    /// </summary>
+    public static bool RetiradoEn(string? estado, DateOnly? retiro, DateOnly? reingreso, DateOnly fecha) =>
+        !ReingresadoEn(retiro, reingreso, fecha) && (EsEstadoRetirado(estado) || retiro is { } w && w <= fecha);
+
+    /// <summary>
+    /// Retirado a una fecha <b>pasada</b>, sólo por las fechas (el ciclo diario que se pone al día, la pérdida esperada a un corte): el estado
+    /// es el de hoy y no dice nada de un día anterior. Un retiro sin fecha no cuenta.
+    /// </summary>
+    public static bool RetiradoPorFechasEn(DateOnly? retiro, DateOnly? reingreso, DateOnly fecha) =>
+        retiro is { } w && w <= fecha && !ReingresadoEn(retiro, reingreso, fecha);
+
+    /// <inheritdoc cref="RetiradoEn(string?, DateOnly?, DateOnly?, DateOnly)"/>
+    public bool RetiradoEn(DateOnly fecha) => RetiradoEn(Status, WithdrawalDate, RejoinDate, fecha);
+
+    /// <summary>
+    /// <see cref="RetiradoEn(string?, DateOnly?, DateOnly?, DateOnly)"/> negada, como expresión que el motor traduce (el filtro por vinculación
+    /// del listado de vehículos). <c>ReglaDeRetiroTests</c> fija que dice lo mismo.
+    /// </summary>
+    public static System.Linq.Expressions.Expression<Func<Associate, bool>> NoRetiradoEn(DateOnly fecha) =>
+        a => (a.RejoinDate != null && a.RejoinDate <= fecha && (a.WithdrawalDate == null || a.RejoinDate >= a.WithdrawalDate))
+             || !(a.Status == EstadoRetirado || a.Status == "r" || (a.WithdrawalDate != null && a.WithdrawalDate <= fecha));
+
+    /// <summary>
+    /// El reingreso (2026-12-09): vuelve a vigente desde <paramref name="fecha"/>. La fecha y el motivo del retiro se conservan como historia;
+    /// las validaciones (que esté retirado, que la fecha no sea futura ni anterior al retiro) son de quien llama.
+    /// </summary>
+    public void Reingresar(DateOnly fecha)
+    {
+        Status = EstadoVigente;
+        RejoinDate = fecha;
+    }
+
     // === Navigation properties ===
 
     public Person Person { get; set; } = null!;

@@ -212,7 +212,7 @@ internal sealed class LecturaDeParteDeCaptaciones(
             _personasLeidas = personas.Select(p =>
             {
                 var vigente = p.IsAssociate && afiliaciones.TryGetValue(p.Id, out var a) && (a.JoinDate is null || a.JoinDate <= Corte)
-                              && !PersonaDeOriginacion.Retirado(a.Status, a.WithdrawalDate, a.RejoinDate, Corte);
+                              && !Domain.Entities.Core.Associate.RetiradoEn(a.Status, a.WithdrawalDate, a.RejoinDate, Corte);
                 return new PersonaLeida(p.Id, vigente, p.IsDeceased, p.Username, p.TaxId);
             }).ToList();
             _personas = ResolutorDePersonaPorDocumento.Indexar(_personasLeidas, p => p.Usuario, p => p.Numero);
