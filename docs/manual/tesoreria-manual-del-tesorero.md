@@ -107,6 +107,8 @@ las conciliaciones cerradas del mes quedan desactualizadas y se vuelven a concil
   confirma llegan a la bandeja con su vencimiento como fecha de pago y su neto; si Comercial la anula antes de enviarla al banco, sale del
   lote. Las **cuentas por pagar contables** (las cuentas que la matriz de Tesorería asigna al rol de cuenta por pagar) se ven por tercero y
   documento cruce y se convierten en orden por todo o por una parte (desde la 034, varias a la vez con «Programar pago» en la Bandeja).
+  Desde el 2026-12-07 también son cuentas por pagar las de la regla `PagoATerceroPorPagar` de la matriz de Cartera: el giro a un tercero
+  de un crédito cuya línea lo deja por pagar (el SOAT), una por crédito, con el número del crédito como documento cruce.
   Tesorería no registra facturas ni causa gastos: paga lo causado. El **calendario** agrupa lo abierto por fecha de pago (Bandeja, pestaña
   «Programado»). Ver [tesoreria-egreso-directo.md](tesoreria-egreso-directo.md).
 - **Firmas del lote**: al aprobar un lote, las aprobaciones tienen que venir de los firmantes vigentes de la cuenta en una combinación

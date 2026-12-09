@@ -169,8 +169,8 @@
                                 </label>
                                 @if (ConceptoElegido is { CrossDocumentMode: > 0 })
                                 {
-                                    <label class="campo">Documento cruce *
-                                        <input class="e-input" maxlength="60" @bind="_cruce" data-ayuda="El documento que este egreso cancela; por período es {código}-{aaaamm}." />
+                                    <label class="campo">Documento cruce@(ConceptoElegido.CrossDocumentMode == 3 ? "" : " *")
+                                        <input class="e-input" maxlength="60" @bind="_cruce" data-ayuda="@(ConceptoElegido.CrossDocumentMode == 3 ? "Opcional: si lo deja vacío, se usa el número del egreso." : "El documento que este egreso cancela; por período es {código}-{aaaamm}.")" />
                                     </label>
                                 }
                                 @if (_conceptos.Count == 0)
@@ -340,7 +340,7 @@
         1 or 5 => Guid.TryParse(_producto, out _) && _firmasVerificadas,
         2 => Guid.TryParse(_producto, out _),
         3 => Guid.TryParse(_saldo, out _),
-        4 => Guid.TryParse(_concepto, out _) && !string.IsNullOrWhiteSpace(_motivo) && (ConceptoElegido is not { CrossDocumentMode: > 0 } || !string.IsNullOrWhiteSpace(_cruce)),
+        4 => Guid.TryParse(_concepto, out _) && !string.IsNullOrWhiteSpace(_motivo) && (ConceptoElegido is not { CrossDocumentMode: 1 or 2 } || !string.IsNullOrWhiteSpace(_cruce)),
         _ => false,
     };
 

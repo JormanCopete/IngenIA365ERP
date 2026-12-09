@@ -292,13 +292,13 @@
                                 <td>@orden.Number@(orden.PreviousOrderNumber is { } ant ? $" (reemplaza {ant})" : "")</td>
                                 <td>@orden.LoanNumber</td>
                                 <td>@orden.Tranche</td>
-                                <td>@TextosDeDesembolso.Forma(orden.Form)@(orden.PaidByFile ? " · por archivo" : "")</td>
+                                <td>@TextosDeDesembolso.Forma(orden.Form)@(orden.PaidByFile ? " · por archivo" : "")@(orden.AsPayable ? " · cuenta por pagar" : "")</td>
                                 <td>@orden.Beneficiary.Name</td>
                                 <td>@(orden.Beneficiary.Bank) @TextosDeDesembolso.TipoDeCuenta(orden.Beneficiary.AccountType) @orden.Beneficiary.Account</td>
                                 <td class="numero">@TextosDeOriginacion.Pesos(orden.NetAmount)</td>
-                                <td>@TextosDeDesembolso.EstadoDeOrden(orden.Status)@(orden.VoidRequested ? " · anulación pedida" : "")@(orden.FileReference is { } a ? $" · archivo {a}" : "")</td>
+                                <td>@(orden.AsPayable && orden.Status == "Disbursed" ? "Por pagar en Tesorería" : TextosDeDesembolso.EstadoDeOrden(orden.Status))@(orden.VoidRequested && !orden.AsPayable ? " · anulación pedida" : "")@(orden.FileReference is { } a ? $" · archivo {a}" : "")</td>
                                 <td>
-                                    @if (orden.Status == "Issued" && !orden.VoidRequested)
+                                    @if (orden.Status == "Issued" && !orden.VoidRequested || orden.AsPayable && orden.Status == "Disbursed")
                                     {
                                         <PermissionGate Required="Lending.DisbursementOrders.Void">
                                             <SfButton CssClass="e-flat e-small" OnClick="@(() => AbrirMotivo(orden, AccionDeOrden.AnularOrden))">Anular…</SfButton>
@@ -481,6 +481,8 @@
 
     private string TituloDelDialogo => _accionDeOrden switch
     {
+        // 2026-12-07 (SOAT financiado): la cuenta por pagar no espera a Tesorería: se anula aquí y reversa el desembolso.
+        AccionDeOrden.AnularOrden when _orden?.AsPayable == true => $"Anular la cuenta por pagar de la orden {_orden.Number} (reversa el desembolso)",
         AccionDeOrden.AnularOrden => $"Pedir la anulación de la orden {_orden?.Number}",
         AccionDeOrden.GiroNuevo => $"Giro nuevo del crédito {_orden?.LoanNumber}",
         AccionDeOrden.AnularCredito => $"Anular el crédito {_orden?.LoanNumber}",

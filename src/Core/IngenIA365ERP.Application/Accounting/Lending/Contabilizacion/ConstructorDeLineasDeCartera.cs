@@ -463,7 +463,7 @@ public static partial class ConstructorDeLineasDeCartera
             {
                 var saldo = Saldo(x.Dimensions, a, x.Loan, x.DebtorPersonPublicId);
                 if (saldo is null) continue;
-                var contra = ContraDelDesembolso(x.Dimensions, a, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId);
+                var contra = ContraDelDesembolso(x.Dimensions, a, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId, x.AsPayable);
                 if (a.Concept == R.Principal && recogidas.Count > 0)
                 {
                     Asentar(saldo, contra, a.Amount - recogidas.Sum(r => r.Amount));
@@ -477,7 +477,7 @@ public static partial class ConstructorDeLineasDeCartera
             {
                 var parte = ParteDelFondo(x.DisbursementForm, s);
                 Asentar(Fondo(x.Dimensions, parte, x.Loan, x.DebtorPersonPublicId, s),
-                    ContraDelDesembolso(x.Dimensions, parte, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId), s.Amount);
+                    ContraDelDesembolso(x.Dimensions, parte, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId, x.AsPayable), s.Amount);
             }
         }
 
@@ -567,7 +567,7 @@ public static partial class ConstructorDeLineasDeCartera
                 {
                     var saldo = Saldo(x.Dimensions, a, x.Loan, x.DebtorPersonPublicId);
                     if (saldo is null) continue;
-                    var contra = ContraDelDesembolso(x.Dimensions, a, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId);
+                    var contra = ContraDelDesembolso(x.Dimensions, a, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId, x.AsPayable);
                     if (recogidas.Count > 0)
                     {
                         Asentar(contra, saldo, a.Amount - recogidas.Sum(r => r.Amount));
@@ -579,7 +579,7 @@ public static partial class ConstructorDeLineasDeCartera
                     if (x.Subsidy is { Amount: > 0m } s)
                     {
                         var parte = ParteDelFondo(x.DisbursementForm, s);
-                        Asentar(ContraDelDesembolso(x.Dimensions, parte, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId),
+                        Asentar(ContraDelDesembolso(x.Dimensions, parte, x.Loan, x.DebtorPersonPublicId, x.InKind, x.DisbursementForm, x.PayeePersonPublicId, x.AsPayable),
                             Fondo(x.Dimensions, parte, x.Loan, x.DebtorPersonPublicId, s), s.Amount);
                     }
                 }
@@ -1026,11 +1026,18 @@ public static partial class ConstructorDeLineasDeCartera
             else Asentar(nueva, anterior, a.Amount, traslado: true);
         }
 
+        /// <summary>
+        /// La contrapartida del capital del desembolso (y de su reverso): en especie, Comercial; si no, «desembolso por girar» con la forma de motivo.
+        /// 2026-12-07 (SOAT financiado): el giro a un tercero que quedó como cuenta por pagar (<paramref name="porPagar"/>) va a
+        /// <see cref="R.PagoATerceroPorPagar"/> con el beneficiario de tercero y el crédito de cruce, que Tesorería paga por «Pagar lo causado».
+        /// </summary>
         private Lado ContraDelDesembolso(LoanFactDimensionsV1 d, ConceptAmountV1 a, LoanRefV1 credito, Guid deudor, InKindDisbursementV1? especie,
-            string forma, Guid? beneficiario) =>
+            string forma, Guid? beneficiario, bool porPagar = false) =>
             especie is { } k
                 ? Comercial(d, a, credito, deudor, k.AccountsReceivableRecordedBy, k.Invoice.Number)
-                : L(R.DesembolsoPorGirar, d, a, credito, beneficiario ?? deudor, motivo: Texto(a.ReasonCode) ?? Texto(forma));
+                : porPagar
+                    ? L(R.PagoATerceroPorPagar, d, a, credito, beneficiario ?? deudor)
+                    : L(R.DesembolsoPorGirar, d, a, credito, beneficiario ?? deudor, motivo: Texto(a.ReasonCode) ?? Texto(forma));
 
         /// <summary>El rol de Comercial (§2.1, FR-056): la venta sellada «Contabilidad» (crédito provisional) o «Cartera» (puente); cruza con la factura.</summary>
         private Lado Comercial(LoanFactDimensionsV1 d, ConceptAmountV1 a, LoanRefV1 credito, Guid deudor, string? registradaPor, string? factura) =>

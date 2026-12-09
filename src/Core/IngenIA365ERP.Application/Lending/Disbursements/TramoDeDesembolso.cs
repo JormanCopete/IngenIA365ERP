@@ -108,9 +108,12 @@ public sealed class TramoDeDesembolso(
         return habiles.SumarHabiles(hoy, dias);
     }
 
-    /// <summary>La orden de giro del tramo (data-model §7.4), numerada al final; exige la operación ya guardada (su Id).</summary>
+    /// <summary>
+    /// La orden de giro del tramo (data-model §7.4), numerada al final; exige la operación ya guardada (su Id). 2026-12-07: con
+    /// <paramref name="comoCuentaPorPagar"/> (giro a tercero de una línea con <c>ThirdPartyPaymentAsPayable</c>) nace girada como cuenta por pagar y no va a Tesorería.
+    /// </summary>
     public async Task<DisbursementOrder> EmitirOrdenAsync(Loan credito, LoanOperation operacion, BeneficiarioResuelto beneficiario, decimal bruto,
-        decimal recogido, bool pagadaPorArchivo, int? ordenAnterior, CancellationToken ct)
+        decimal recogido, bool pagadaPorArchivo, int? ordenAnterior, CancellationToken ct, bool comoCuentaPorPagar = false)
     {
         if (operacion.Id == 0) throw new InvalidOperationException("La orden de giro se emite con la operación del tramo ya guardada.");
         var actor = await actorActual.ObtenerAsync(ct);
@@ -118,6 +121,7 @@ public sealed class TramoDeDesembolso(
             beneficiario.TaxIdType, beneficiario.TaxId, beneficiario.Name, beneficiario.BankId, beneficiario.AccountType, beneficiario.AccountNumber,
             bruto, recogido, reloj.HoyLocal, await ResultadoHastaAsync(ct), pagadaPorArchivo, reloj.UtcNow,
             actor.UserId ?? throw new InvalidOperationException("La orden de giro la emite una persona con usuario."), ordenAnterior);
+        if (comoCuentaPorPagar) orden.QuedarComoCuentaPorPagar(reloj.UtcNow);
         await numerador.NumerarOrdenAsync(orden, PrefijoDeOrden, ct);
         db.DisbursementOrders.Add(orden);
         return orden;

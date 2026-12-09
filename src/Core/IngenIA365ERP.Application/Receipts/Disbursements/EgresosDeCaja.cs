@@ -276,9 +276,9 @@ public sealed class RegisterCashDisbursementCommandHandler(
             var tercero = await TercerosDeConceptos.BeneficiarioAsync(db, delEgreso, request.BeneficiaryPersonPublicId, request.BeneficiaryPersonPublicId, ct);
             if (tercero.IsFailure) return Result.Failure<CashDisbursementDto>(tercero.Error);
             beneficiarioPedido = tercero.Value;
-            cruceDelEgreso = delEgreso.CrossDocumentMode == MiscConceptCrossDocumentMode.ByPeriod && string.IsNullOrWhiteSpace(request.CrossDocument)
-                ? delEgreso.CruceDelPeriodo(hoy) : request.CrossDocument?.Trim();
-            if (delEgreso.RequiresCrossDocument && string.IsNullOrWhiteSpace(cruceDelEgreso))
+            // 2026-12-07: «por recibo» sin cruce lleva el número del egreso (la emisión lo pone), así que no se exige.
+            cruceDelEgreso = delEgreso.CruceDelItem(request.CrossDocument, hoy);
+            if (delEgreso.RequiresCrossDocument && !delEgreso.CruceLoCompletaElDocumento && string.IsNullOrWhiteSpace(cruceDelEgreso))
                 return Result.Failure<CashDisbursementDto>(ErroresDeRecaudo.CruceRequerido(delEgreso.Code));
         }
 

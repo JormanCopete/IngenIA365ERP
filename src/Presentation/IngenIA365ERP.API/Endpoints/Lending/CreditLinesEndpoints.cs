@@ -81,6 +81,14 @@ public class CreditLinesEndpoints : ICarterModule
             .ConClaveDeOperacion()
             .RequirePermission(Administrar);
 
+        // 2026-12-07 (pedido del dueño, SOAT financiado): el giro a un tercero queda como cuenta por pagar en Tesorería.
+        lineas.MapPut("/{id:guid}/third-party-payable", async (Guid id, GiroATerceroPorPagarRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+                await sender.Send(new SetCreditLineThirdPartyPayableCommand(id, body.AsPayable, body.Reason ?? string.Empty)
+                    { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Lending_CreditLines_SetThirdPartyPayable")
+            .ConClaveDeOperacion()
+            .RequirePermission(Administrar);
+
         lineas.MapDelete("/{id:guid}", async (Guid id, string? reason, HttpContext http, ISender sender, CancellationToken ct) =>
                 await sender.Send(new DeleteCreditLineCommand(id, reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Lending_CreditLines_Delete")
@@ -153,6 +161,8 @@ public class CreditLinesEndpoints : ICarterModule
     public sealed record MotivoRequest(string? Reason);
 
     public sealed record MarcaDeServicioRequest(bool IsService, string? Reason);
+
+    public sealed record GiroATerceroPorPagarRequest(bool AsPayable, string? Reason);
 
     /// <summary>La consulta de usura (§3.1): todo opcional; por defecto hoy, el monto y el plazo máximos y la periodicidad de defecto.</summary>
     public sealed record ConsultaDeUsuraRequest(DateOnly? Date, decimal? Amount, int? TermInstallments, RepaymentPeriodicity? Periodicity);

@@ -414,7 +414,8 @@ public sealed class ConfirmacionDeRecibo(
             filasDeMedios[m.MeansId!.Value] = fila;
         }
         var conceptos = items.Where(i => i.MiscConceptPublicId is not null).Select(i => i.MiscConceptPublicId!.Value).ToList();
-        var idsDeConceptos = await db.MiscConcepts.AsNoTracking().Where(c => conceptos.Contains(c.PublicId)).ToDictionaryAsync(c => c.PublicId, c => c.Id, ct);
+        var filasDeConceptos = await db.MiscConcepts.AsNoTracking().Where(c => conceptos.Contains(c.PublicId)).ToDictionaryAsync(c => c.PublicId, ct);
+        var idsDeConceptos = filasDeConceptos.ToDictionary(c => c.Key, c => c.Value.Id);
         var filasDeItems = new Dictionary<Guid, ReceiptApplication>();
         ordinal = 0;
         foreach (var i in items)
@@ -428,7 +429,10 @@ public sealed class ConfirmacionDeRecibo(
                 InstallmentPublicIdsJson = i.InstallmentPublicIds is { Count: > 0 } c ? OperacionesDeCaja.Json(c) : null,
                 AdvanceNoticeAccepted = i.AdvanceNoticeAccepted,
                 MiscConceptId = i.MiscConceptPublicId is { } mc ? idsDeConceptos.GetValueOrDefault(mc) : null,
-                CrossDocumentReference = i.CrossDocument, InvoicePublicId = i.InvoicePublicId, Amount = i.Amount,
+                // 2026-12-07 (pedido del dueño): un concepto «por recibo» sin cruce digitado lleva el número de este recibo: cada pago, su cuenta por pagar.
+                CrossDocumentReference = i.Target == ApplicationTarget.MiscConcept && i.MiscConceptPublicId is { } cc && filasDeConceptos.TryGetValue(cc, out var conceptoDelItem)
+                    ? conceptoDelItem.CruceAlConfirmar(i.CrossDocument, numero) : i.CrossDocument,
+                InvoicePublicId = i.InvoicePublicId, Amount = i.Amount,
                 // 2026-11-26 (pedido del dueño): el descuento por pago anticipado que asume la cooperativa (el asociado pagó Amount menos esto).
                 AdvanceDiscount = i.AdvanceDiscount > 0m ? i.AdvanceDiscount : null, AdvanceDiscountFraction = i.AdvanceDiscount > 0m ? i.AdvanceDiscountFraction : null,
                 // Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción del concepto vario que asume el fondo.

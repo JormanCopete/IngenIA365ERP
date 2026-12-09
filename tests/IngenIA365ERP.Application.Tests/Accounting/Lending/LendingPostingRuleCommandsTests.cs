@@ -329,7 +329,7 @@ public class LendingPostingRuleCommandsTests
 
         var catalogo = (await new GetLendingRulesCatalogQueryHandler(e.M.Dimensiones).Handle(new GetLendingRulesCatalogQuery(), default)).Value;
         catalogo.Operations.Should().HaveCount(75, "42 de crédito (con el cargo masivo y su anulación de la 026) (con la administración causada y la cuota reconocida de la feature 024 y el interés del corte de la 025) y 33 de captaciones y aportes (feature 014, T048)");
-        catalogo.Roles.Should().HaveCount(47, "con el fondo del descuento condicionado (2026-11-23) y la contrapartida del cargo masivo (2026-11-25)");
+        catalogo.Roles.Should().HaveCount(48, "con el fondo del descuento condicionado (2026-11-23), la contrapartida del cargo masivo (2026-11-25) y el giro a un tercero por pagar (2026-12-07)");
         catalogo.Dimensions.CreditLines.Select(l => l.Code).Should().Contain("VIE01");
     }
 }

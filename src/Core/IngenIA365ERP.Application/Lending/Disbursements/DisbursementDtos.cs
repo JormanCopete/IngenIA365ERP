@@ -283,7 +283,8 @@ public sealed record DisbursementOrderDto(
     bool PaidByFile,
     string? FileReference,
     string? PreviousOrderNumber,
-    IReadOnlyList<DisbursementOrderResultDto> Results);
+    IReadOnlyList<DisbursementOrderResultDto> Results,
+    bool AsPayable = false);
 
 /// <summary>El dueño de una garantía o de un pagaré: la solicitud o el crédito.</summary>
 public sealed record CollateralOwnerDto(string Kind, Guid PublicId, string? Number);
