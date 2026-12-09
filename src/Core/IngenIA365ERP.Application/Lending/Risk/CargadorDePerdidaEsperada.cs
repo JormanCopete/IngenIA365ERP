@@ -1,4 +1,5 @@
 using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.Risk;
@@ -69,7 +70,7 @@ public sealed class CargadorDePerdidaEsperada(IApplicationDbContext db)
         var asociados = (await db.Associates.AsNoTracking().Where(a => deudores.Contains(a.PersonId) && !a.IsDeleted).ToListAsync(ct))
             .GroupBy(a => a.PersonId)
             .ToDictionary(g => g.Key, g => g.Any(a => (a.JoinDate is not { } ingreso || ingreso <= fin)
-                && (a.WithdrawalDate is not { } retiro || retiro > fin || (a.RejoinDate is { } reingreso && reingreso >= retiro && reingreso <= fin))));
+                && !Associate.RetiradoPorFechasEn(a.WithdrawalDate, a.RejoinDate, fin)));
 
         var planes = (await db.RepaymentScheduleVersions.AsNoTracking()
                 .Where(v => ids.Contains(v.LoanId) && v.RegisteredAt <= r && v.EffectiveValueDate <= fin).ToListAsync(ct))

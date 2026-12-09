@@ -89,6 +89,8 @@ El trámite **nace en Cartera** (D16) y Asociados sólo cambia el estado cuando 
 | Pagado | Tesorería | cuando todas las órdenes están giradas y no queda saldo, las cuentas se cancelan |
 
 Con un retiro aprobado, liquidado o por rehacer la persona no abre cuentas y sus consignaciones se rechazan. El reingreso abre cuentas nuevas.
+Desde el 2026-12-09 el reingreso se hace en Asociados › Registro, pestaña Afiliación, «Reingresar…»: desiste el retiro radicado o aprobado sin
+liquidar, levanta el bloqueo por retiro y no se permite con un retiro liquidado o por rehacer. Ver [reingreso-del-asociado.md](reingreso-del-asociado.md).
 
 ## 6. La liquidación
 

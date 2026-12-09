@@ -6,6 +6,7 @@ using IngenIA365ERP.Application.Common.Alerts;
 using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Inventory;
+using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
@@ -82,6 +83,19 @@ public sealed class ValidacionPreviaContableDeCartera(
     /// <summary>Los permisos que reciben la alerta <c>Cartera.HechoNoContabilizable</c> (§13.2).</summary>
     public static IReadOnlyList<string> DestinatariosDeLaAlerta { get; } = ["Accounting.LendingRules.Manage", "Lending.Messages.Reprocess"];
 
+    /// <summary>
+    /// 2026-12-09: el número con que la validación previa presenta un crédito que todavía no existe (el desembolso de una solicitud, la venta a
+    /// crédito de Comercial, el cargo masivo). El hecho real lleva el número del crédito, que es su documento cruce (FR-126); sin él, toda línea
+    /// cuyo rol cruza con el crédito en una cuenta que exige documento cruce salía rechazada (<c>Accounting.Line.CrossDocumentRequired</c>) y la
+    /// operación quedaba «no contabilizable» aunque la regla existiera: así se bloqueó el desembolso con giro a tercero por pagar. Cabe en el
+    /// documento cruce (30) y no se guarda en nada: la huella de la vista previa no lo lee, la combinación lo excluye (<c>loan</c>) y
+    /// <see cref="EvaluarAsync"/> lo quita de los hallazgos antes de que lleguen a una alerta o a un error.
+    /// </summary>
+    public const string NumeroProvisionalDelCredito = "POR-NUMERAR";
+
+    /// <summary>El crédito del hecho de la validación previa cuando todavía no está numerado (<see cref="NumeroProvisionalDelCredito"/>).</summary>
+    public static LoanRefV1 CreditoProvisional { get; } = new() { LoanNumber = NumeroProvisionalDelCredito };
+
     private readonly ILogger _log = logger ?? NullLogger<ValidacionPreviaContableDeCartera>.Instance;
 
     /// <summary>
@@ -110,8 +124,9 @@ public sealed class ValidacionPreviaContableDeCartera(
 
             var resultado = r.Value;
             return resultado.IsPostable
-                ? new ResultadoDeValidacionPreviaDeCartera(PrevalidationOutcome.Postable, [], resultado.Warnings)
-                : new ResultadoDeValidacionPreviaDeCartera(PrevalidationOutcome.NotPostable, resultado.Errors, resultado.Warnings);
+                ? new ResultadoDeValidacionPreviaDeCartera(PrevalidationOutcome.Postable, [], SinCreditoProvisional(resultado.Warnings))
+                : new ResultadoDeValidacionPreviaDeCartera(PrevalidationOutcome.NotPostable, SinCreditoProvisional(resultado.Errors),
+                    SinCreditoProvisional(resultado.Warnings));
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
@@ -197,6 +212,22 @@ public sealed class ValidacionPreviaContableDeCartera(
             ? AlertarAsync(resultado.Errors, operacion, reloj.HoyLocal, bloqueada: true, ct)
             : Task.CompletedTask;
     }
+
+    /// <summary>
+    /// 2026-12-09: los hallazgos sin <see cref="NumeroProvisionalDelCredito"/> en <c>loans</c> (la clave que Contabilidad pone con los créditos de la
+    /// línea): como si el crédito no tuviera número, que es lo que es. Así no llega a la alerta, a su clave de deduplicación ni a <c>data.errors</c>.
+    /// </summary>
+    private static IReadOnlyList<HallazgoDeCarteraDto> SinCreditoProvisional(IReadOnlyList<HallazgoDeCarteraDto> hallazgos) =>
+        hallazgos.Select(h => h.Combination is { } c && c.TryGetValue("loans", out var creditos)
+                              && creditos.Split(',').Contains(NumeroProvisionalDelCredito, StringComparer.Ordinal)
+            ? h with
+            {
+                Combination = new Dictionary<string, string>(c, StringComparer.Ordinal)
+                {
+                    ["loans"] = string.Join(",", creditos.Split(',').Where(n => !string.Equals(n, NumeroProvisionalDelCredito, StringComparison.Ordinal))),
+                },
+            }
+            : h).ToList();
 
     // ------------------------------------------------------------------------------------------------------------ filtro --
 

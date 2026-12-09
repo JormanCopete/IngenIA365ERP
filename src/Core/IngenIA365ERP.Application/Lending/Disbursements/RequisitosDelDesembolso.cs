@@ -863,7 +863,9 @@ public sealed class RequisitosDelDesembolso(
     /// <summary>
     /// El hecho como se emitiría, para la validación previa (FR-127, T56). 2026-11-12: el desembolso en especie de una venta de Comercial lleva
     /// <paramref name="enEspecie"/>, como el hecho real: sin él, la contrapartida salía por «desembolso por girar» con el motivo InKind, que esa
-    /// regla no admite, y toda venta a crédito con Cartera quedaba rechazada con <c>Contabilidad.FaltaDeRegla = Bloquear</c>.
+    /// regla no admite, y toda venta a crédito con Cartera quedaba rechazada con <c>Contabilidad.FaltaDeRegla = Bloquear</c>. 2026-12-09: el crédito todavía
+    /// no está numerado y va con <see cref="ValidacionPreviaContableDeCartera.CreditoProvisional"/>, porque su número es el documento cruce: sin él, el giro a
+    /// tercero por pagar (cuenta con tercero y cruce) salía «no contabilizable» en la vista previa y al confirmar, con la regla bien configurada.
     /// </summary>
     public static MensajeContableDto HechoParaValidar(CreditLine linea, SimulacionCalculada sim, Person deudor, Guid sucursal,
         DateOnly fecha, decimal bruto, int tramo, DisbursementForm forma, InKindDisbursementV1? enEspecie = null, SubsidyV1? subsidio = null)
@@ -880,6 +882,7 @@ public sealed class RequisitosDelDesembolso(
         };
         var contenido = new CreditoDesembolsadoV1
         {
+            Loan = ValidacionPreviaContableDeCartera.CreditoProvisional,
             DebtorPersonPublicId = deudor.PublicId,
             ValueDate = fecha,
             Dimensions = new LoanFactDimensionsV1

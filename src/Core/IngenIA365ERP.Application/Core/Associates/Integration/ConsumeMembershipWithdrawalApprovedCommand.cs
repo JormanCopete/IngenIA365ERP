@@ -30,8 +30,9 @@ public sealed class ConsumeMembershipWithdrawalApprovedCommandValidator : Abstra
 /// <list type="bullet">
 /// <item>el asociado de la persona pasa a retirado (<c>Status = "R"</c>) con la fecha efectiva; repetir el mismo mensaje responde
 /// <c>AlreadyProcessed</c> sin un segundo efecto, también ante la colisión del índice por concurrencia;</item>
-/// <item>ya retirado con la misma fecha: deja el recibo sin cambiar nada; con otra fecha, <c>Rejected</c> con
-/// <c>Associate.WithdrawalDateMismatch</c> para revisión en la bandeja;</item>
+/// <item>ya retirado a la fecha efectiva (la regla de la ficha, <see cref="Associate.RetiradoEn(DateOnly)"/>) con la misma fecha: deja el recibo sin
+/// cambiar nada; con otra fecha, <c>Rejected</c> con <c>Associate.WithdrawalDateMismatch</c> para revisión en la bandeja; un reingresado antes de la
+/// fecha efectiva se vuelve a retirar (2026-12-09);</item>
 /// <item>sin asociado para la persona: <c>Rejected</c> con <c>Associate.NotFound</c>;</item>
 /// <item>decisión del dueño del 2026-10-18 (D46): con <c>WithdrawalReasonCode</c>, el motivo del catálogo de Asociados con ese código
 /// (<c>COR_WithdrawalReasons.LegacyCode</c>) llena <c>WithdrawalReasonId</c>; un código que el catálogo no tiene deja el motivo vacío y no impide el
@@ -48,7 +49,7 @@ public sealed class ConsumeMembershipWithdrawalApprovedCommandHandler(
     public const string CodigoFechaDistinta = "Associate.WithdrawalDateMismatch";
 
     /// <summary>El estado de un asociado retirado (<c>COR_Associates.Status</c>).</summary>
-    public const string EstadoRetirado = "R";
+    public const string EstadoRetirado = Associate.EstadoRetirado;
 
     /// <summary>El usuario que firma el cambio en el asociado.</summary>
     public const string Actor = "Proceso de integración";
@@ -80,12 +81,14 @@ public sealed class ConsumeMembershipWithdrawalApprovedCommandHandler(
                 return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Rejected(CodigoAsociadoInexistente,
                     $"La persona del retiro {retiro.WithdrawalNumber} no es asociado en Asociados: revisá el retiro en la bandeja de mensajes."));
 
-            var yaRetirado = Retirado(asociado);
-            if (yaRetirado && asociado.WithdrawalDate != retiro.EffectiveDate)
+            // Retirado a la fecha del retiro por la regla de la ficha (2026-12-09): un reingresado antes de esa fecha cuenta como vigente y se
+            // vuelve a retirar; uno retirado sin reingreso posterior, con otra fecha, queda para revisión.
+            var yaRetirado = asociado.RetiradoEn(retiro.EffectiveDate);
+            if (yaRetirado && asociado.WithdrawalDate is { } fechaAnterior && fechaAnterior != retiro.EffectiveDate)
                 return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Rejected(CodigoFechaDistinta,
                     $"El asociado ya está retirado desde el {asociado.WithdrawalDate:yyyy-MM-dd} y la Cartera aprobó el retiro {retiro.WithdrawalNumber} "
                     + $"con fecha {retiro.EffectiveDate:yyyy-MM-dd}: revisá cuál es la fecha correcta."));
-            if (!yaRetirado)
+            if (!yaRetirado || asociado.WithdrawalDate is null)
             {
                 asociado.Status = EstadoRetirado;
                 asociado.WithdrawalDate = retiro.EffectiveDate;
@@ -131,14 +134,6 @@ public sealed class ConsumeMembershipWithdrawalApprovedCommandHandler(
             throw;
         }
         return Result.Success<ResultadoDeConsumo>(new ResultadoDeConsumo.Processed(nuevos[0].PublicId, null, null, MotivoSinComprobante.Informational));
-    }
-
-    /// <summary>¿Está retirado? Estado <c>R</c> con fecha de retiro y sin un reingreso posterior.</summary>
-    public static bool Retirado(Associate a)
-    {
-        ArgumentNullException.ThrowIfNull(a);
-        return string.Equals(a.Status?.Trim(), EstadoRetirado, StringComparison.OrdinalIgnoreCase) && a.WithdrawalDate is { } w
-               && (a.RejoinDate is null || a.RejoinDate < w);
     }
 
     private async Task<Guid?> YaRecibidoAsync(Guid mensaje, CancellationToken ct) =>

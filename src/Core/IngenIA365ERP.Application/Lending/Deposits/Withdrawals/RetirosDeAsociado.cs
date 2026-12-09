@@ -38,6 +38,16 @@ public static class ErroresDeRetiro
     public const string CodigoPuntoNoCorresponde = ErroresDeGobierno.CodigoPuntoNoCorresponde;
     public const string CodigoSinActa = "Lending.MembershipWithdrawal.SessionItemRequired";
     public const string CodigoCuentaDeAportesAjena = "Lending.MembershipWithdrawal.ContributionAccountInvalid";
+    public const string CodigoLiquidadoImpideReingreso = "Lending.MembershipWithdrawal.SettledBlocksRejoin";
+
+    /// <summary>
+    /// Decisión del dueño del 2026-12-09: el reingreso del asociado desiste un retiro radicado o aprobado, pero no uno liquidado o por rehacer, cuyos
+    /// aportes ya se cruzaron: ése se termina de pagar antes de reingresar. (nuevo)
+    /// </summary>
+    public static Error LiquidadoImpideReingreso(string numero, MembershipWithdrawalStatus estado) => new ErrorConDatos(CodigoLiquidadoImpideReingreso,
+        $"El asociado tiene el retiro {numero} {(estado == MembershipWithdrawalStatus.ToRedo ? "por rehacer" : "liquidado")} en Cartera: sus aportes ya se "
+        + "cruzaron. No se reingresa hasta que ese retiro se pague (Cartera › Retiros de asociado); después se reingresa y se le abre una cuenta de "
+        + "aportes nueva.", new { number = numero, status = estado.ToString() });
 
     /// <summary>2026-12-04: una cuenta elegida para la liquidación no es una cuenta de aportes viva del asociado. (nuevo)</summary>
     public static Error CuentaDeAportesAjena() => new(CodigoCuentaDeAportesAjena,

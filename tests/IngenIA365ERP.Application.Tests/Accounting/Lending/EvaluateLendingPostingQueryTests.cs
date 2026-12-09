@@ -7,7 +7,16 @@ using IngenIA365ERP.Application.Accounting.Lending.Reglas;
 using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Inventory;
+using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
+using IngenIA365ERP.Application.Lending.Disbursements;
+using IngenIA365ERP.Application.Lending.Integration;
+using IngenIA365ERP.Application.Lending.Origination;
+using IngenIA365ERP.Domain.Common.NationalValues;
+using IngenIA365ERP.Domain.Entities.Lending.Configuration;
+using IngenIA365ERP.Domain.Enums.Lending;
+using IngenIA365ERP.Domain.Lending.Schedules;
 using Microsoft.EntityFrameworkCore;
+using NSubstitute;
 
 namespace IngenIA365ERP.Application.Tests.Accounting.Lending;
 
@@ -126,6 +135,54 @@ public class EvaluateLendingPostingQueryTests
 
         r.Value.Errors.Should().ContainSingle().Which.Rule.Should().Be("Accounting.LendingRule.Missing");
     }
+
+    /// <summary>
+    /// 2026-12-09: el desembolso de una línea con «giro a tercero por pagar» se valida antes de que el crédito tenga número. La cuenta del rol
+    /// <c>PagoATerceroPorPagar</c> (24109503) y la del capital (14410501) exigen tercero y documento cruce, y el cruce es el número del crédito: el
+    /// hecho de <see cref="RequisitosDelDesembolso.HechoParaValidar"/> lleva el número provisional y pasa. Sin él (como antes del arreglo) la regla
+    /// existía y aun así salía «no contabilizable», que bloqueaba la vista previa y la confirmación.
+    /// </summary>
+    [Fact]
+    public async Task El_giro_a_tercero_por_pagar_de_un_credito_sin_numerar_pasa_la_validacion_previa()
+    {
+        var porPagar = E.Cuenta("24109503");
+        porPagar.RequiresThirdParty.Should().BeTrue();
+        porPagar.RequiresCrossDocument.Should().BeTrue();
+        var linea = new CreditLine { Code = "LIB01", Name = "Seguro obligatorio financiado", CreatedBy = "test" };
+        linea.MarcarGiroATerceroPorPagar(true);
+        // El hecho de la validación previa no trae fecha contable: se evalúa con la de hoy, un día de un mes abierto del escenario.
+        var hoy = new DateOnly(2026, 11, 4);
+        E.D.Clock.HoyLocal.Returns(hoy);
+
+        var hecho = RequisitosDelDesembolso.HechoParaValidar(linea, SimulacionDeConsumoConLibranza(), E.Personas["luis"],
+            E.Sucursales["principal"].PublicId, hoy, 398_300m, 1, DisbursementForm.ThirdPartyPayment);
+
+        var contenido = hecho.Payload.Should().BeOfType<CreditoDesembolsadoV1>().Subject;
+        contenido.AsPayable.Should().BeTrue();
+        contenido.Loan.LoanNumber.Should().Be(ValidacionPreviaContableDeCartera.NumeroProvisionalDelCredito);
+        contenido.Loan.LoanNumber.Length.Should().BeLessThanOrEqualTo(30, "cabe en el documento cruce");
+        var r = await EvaluarHechosAsync(hecho);
+        r.IsPostable.Should().BeTrue(string.Join(" | ", r.Errors.Select(e => $"{e.Role} {e.AccountCode} {e.Rule}: {e.Message}")));
+        r.Errors.Should().BeEmpty();
+
+        var sinNumero = await EvaluarHechosAsync(hecho with { Payload = contenido with { Loan = new LoanRefV1() } });
+        sinNumero.IsPostable.Should().BeFalse("sin número no hay documento cruce: era el defecto");
+        sinNumero.Errors.Should().Contain(h => h.Role == RolesDeCuentaDeCartera.PagoATerceroPorPagar && h.AccountCode == "24109503"
+                                               && h.Rule == "Accounting.Line.CrossDocumentRequired");
+    }
+
+    private async Task<ResultadoDeEvaluacionContableDto> EvaluarHechosAsync(params MensajeContableDto[] hechos)
+    {
+        var handler = new EvaluateLendingPostingQueryHandler(E.D.Db, E.D.Poster, new ResolutorDeReglasDeCartera(E.D.Db), new TiposDeComprobanteDeCartera(E.D.Db), E.D.Clock);
+        var r = await handler.Handle(new EvaluateLendingPostingQuery(hechos), default);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        return r.Value;
+    }
+
+    /// <summary>Sólo lo que lee <see cref="RequisitosDelDesembolso.HechoParaValidar"/> de la simulación: la modalidad, el subsegmento y la versión de reglas.</summary>
+    private static SimulacionCalculada SimulacionDeConsumoConLibranza() => new(null!, null!,
+        new PlanDePagos("LND-2026.1", null!, 0m, 0m, null, 0m, 0m, [], null!), null!, 0.245m,
+        new CombinacionDeModalidad("CONSUMO", "ConLibranza", "CONSUMO", null, null, false, false), 6, default, string.Empty);
 
     [Fact]
     public async Task Sin_contabilidad_iniciada_no_hay_que_evaluar()

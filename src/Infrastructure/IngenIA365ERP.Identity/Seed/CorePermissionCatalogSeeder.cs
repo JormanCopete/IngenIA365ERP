@@ -36,6 +36,8 @@ public static class CorePermissionCatalogSeeder
         ("Core.Associates", "View",   "Ver asociados y su afiliación"),
         ("Core.Associates", "Create", "Registrar asociados (con persona existente o nueva)"),
         ("Core.Associates", "Update", "Editar la afiliación de un asociado"),
+        // 2026-12-09 (pedido del dueño): el reingreso de un retirado, sólo del administrador (el operador no lo trae).
+        ("Core.Associates", "Rejoin", "Reingresar un asociado retirado"),
 
         // Grupos del asociado: clasificación libre (zona, empresa, gremio, agencia…), sin efecto contable.
         ("Core.AssociateGroups", "View",   "Ver los grupos del asociado"),

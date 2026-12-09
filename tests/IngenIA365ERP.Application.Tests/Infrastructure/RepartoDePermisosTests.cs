@@ -103,6 +103,7 @@ public class RepartoDePermisosTests
                                      "Payroll.Employees.View", "Payroll.Employees.Create", "Payroll.Employees.Update"]);
         concedidos.Should().NotContain("Core.People.Delete", "eliminar y restaurar personas es del administrador");
         concedidos.Should().NotContain("Payroll.Employees.Terminate", "terminar contratos es del administrador");
+        concedidos.Should().NotContain("Core.Associates.Rejoin", "reingresar a un retirado es del administrador (2026-12-09)");
     }
 
     [Theory]
@@ -123,7 +124,7 @@ public class RepartoDePermisosTests
     {
         var concedidos = BuiltInRolesSeeder.CodigosParaRol("CompanyAdmin", Catalogo);
 
-        concedidos.Should().Contain(["Core.People.Delete", "Payroll.Employees.Terminate"]);
+        concedidos.Should().Contain(["Core.People.Delete", "Payroll.Employees.Terminate", "Core.Associates.Rejoin"]);
     }
 
     [Fact]
