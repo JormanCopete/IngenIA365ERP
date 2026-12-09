@@ -26,7 +26,9 @@
    Inventory.Reports.ExportPersonalData.
    2026-11-24 (pedido del dueño): la caja del punto elegido, el tipo de documento y, en el detalle de ventas por medio de pago, el cliente
    (documento o nombre), el vendedor, la clase de documento (varias) y el usuario que hizo la venta. «Consultar» deja los filtros en la
-   dirección: al abrir una venta desde el informe y volver, el informe sale como estaba. *@
+   dirección: al abrir una venta desde el informe y volver, el informe sale como estaba.
+   2026-12-09 (pedido del dueño): el informe diario de ventas va de primero, abre en un solo día (el de «Hasta») y agrupa por
+   categoría principal o por subcategoría. *@
 <PermissionGate Required="Inventory.Reports.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -132,6 +134,14 @@
                         </select>
                     </label>
                 }
+                @if (UsaPropio("categoryLevel"))
+                {
+                    <label class="campo">Agrupar por
+                        <select class="e-input" value="@NivelDeCategoria" @onchange="@(e => PonerOtro("categoryLevel", e.Value?.ToString()))">
+                            @foreach (var (valor, texto) in VistasDeVentas.NivelesDeCategoria) { <option value="@valor">@texto</option> }
+                        </select>
+                    </label>
+                }
                 @if (UsaPropio("paymentMeans") && _medios.Count > 0)
                 {
                     <div class="campo">Medios de pago
@@ -215,7 +225,7 @@
     private static readonly HashSet<string> Editables = new(StringComparer.Ordinal)
     {
         "pointOfSale", "groupBy", "class", "paymentMeans", "allMeans", "kind", "treatment", "status", "operatingDate",
-        "cashRegister", "documentType", "documentClass", "customer", "salesperson", "createdBy",
+        "cashRegister", "documentType", "documentClass", "customer", "salesperson", "createdBy", "categoryLevel",
     };
 
     /// <summary>Las clases de documento de venta (facturas, POS, comprobantes y notas); viajan por número.</summary>
@@ -247,6 +257,7 @@
         if (_iniciado) return;
         _iniciado = true;
         _filtros = FiltrosDeInformeDeInventarioModelo.DesdeQuery(new Uri(Navigation.Uri).Query);
+        var conFechaInicial = _filtros.From is not null;
         var hoy = DateOnly.FromDateTime(DateTime.Today);
         _filtros.To ??= hoy;
         _filtros.From ??= new DateOnly(hoy.Year, hoy.Month, 1);
@@ -283,6 +294,7 @@
         }
 
         _vista = _vistas.FirstOrDefault(v => v.Key == Vista) ?? _vistas.FirstOrDefault();
+        if (!conFechaInicial) UnSoloDiaSiEsElDiario();
         await EvaluarExportacionAsync();
         if (_vista is not null && !string.IsNullOrWhiteSpace(Vista) && _vista.Key == Vista) await AplicarAsync();
     }
@@ -306,9 +318,18 @@
     {
         if (string.IsNullOrWhiteSpace(clave) || clave == _vista?.Key) return;
         _vista = _vistas.FirstOrDefault(v => v.Key == clave);
+        UnSoloDiaSiEsElDiario();
         _tabla = null;
         await EvaluarExportacionAsync();
     }
+
+    /// <summary>El informe diario abre en un solo día: el de «Hasta».</summary>
+    private void UnSoloDiaSiEsElDiario()
+    {
+        if (_vista?.Key == VistasDeVentas.Diario) _filtros.From = _filtros.To;
+    }
+
+    private string NivelDeCategoria => string.IsNullOrEmpty(Otro("categoryLevel")) ? VistasDeVentas.NivelesDeCategoria[0].Valor : Otro("categoryLevel");
 
     private async Task EvaluarExportacionAsync()
     {

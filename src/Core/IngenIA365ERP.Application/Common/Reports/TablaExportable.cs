@@ -22,7 +22,18 @@ public enum TipoDeColumna
     Cantidad = 6,
     /// <summary>Un costo unitario o un factor con seis decimales (<c>0.000000</c>; feature 012, T49, T157, R17).</summary>
     Costo = 7,
+    /// <summary>
+    /// Pesos con centavos (<c>#,##0.00</c>): para los informes que deben cuadrar al centavo con lo facturado, como el informe diario
+    /// de ventas (2026-12-09). <see cref="Moneda"/> sigue sin decimales.
+    /// </summary>
+    MonedaConCentavos = 8,
 }
+
+/// <summary>
+/// Un dato suelto del encabezado de un informe (fecha, filtros, conteos y totales del día), con el tipo que decide cómo se pinta. Nació
+/// con el informe diario de ventas (2026-12-09). (nuevo)
+/// </summary>
+public sealed record DatoDeEncabezado(string Etiqueta, object? Valor, TipoDeColumna Tipo = TipoDeColumna.Texto);
 
 public sealed record ColumnaExportable(string Nombre, TipoDeColumna Tipo = TipoDeColumna.Texto, string? Clave = null)
 {
@@ -62,11 +73,33 @@ public sealed record TablaExportable(
     /// </summary>
     public bool HojaPorSeccion { get; init; }
 
+    /// <summary>
+    /// Datos sueltos que van arriba, antes de las filas (2026-12-09, informe diario de ventas). Vacío en los demás informes: nada
+    /// cambia para ellos.
+    /// </summary>
+    public IReadOnlyList<DatoDeEncabezado> Encabezado { get; init; } = [];
+
+    /// <summary>
+    /// Tablas que van una tras otra, cada una con su título y sus propias columnas (2026-12-09, informe diario de ventas: numeración,
+    /// por categoría, por tarifa, por medio de pago…). Las secciones de <see cref="FilaExportable.Seccion"/> comparten columnas; los
+    /// bloques, no. Con bloques, la tabla principal suele ir sin columnas ni filas. Vacío en los demás informes.
+    /// </summary>
+    public IReadOnlyList<TablaExportable> Bloques { get; init; } = [];
+
+    /// <summary>Las filas de la tabla y de sus bloques: lo que la auditoría de una exportación cuenta.</summary>
+    public int ContarFilas() => Filas.Count + Bloques.Sum(b => b.ContarFilas());
+
     public static TablaExportable Vacia(string titulo, string subtitulo, IReadOnlyList<ColumnaExportable> columnas) =>
         new(titulo, subtitulo, columnas, [], null, []);
 
     /// <summary>La misma tabla sin las columnas ocultas (ni sus valores): lo que se pinta y se exporta.</summary>
     public TablaExportable SinOcultas()
+    {
+        var tabla = Bloques.Count == 0 ? this : this with { Bloques = Bloques.Select(b => b.SinOcultas()).ToList() };
+        return tabla.SinOcultasPropias();
+    }
+
+    private TablaExportable SinOcultasPropias()
     {
         if (!Columnas.Any(c => c.EsOculta)) return this;
         var visibles = Columnas.Select((c, i) => (c, i)).Where(x => !x.c.EsOculta).Select(x => x.i).ToArray();

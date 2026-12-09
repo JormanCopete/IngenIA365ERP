@@ -311,6 +311,34 @@ dice el vendedor de cada venta. «Consultar» deja los filtros en la dirección:
 volver con «atrás», el informe sale como estaba.
 Las cifras de margen, rotación y ventas del día también están en el **tablero de inventario**.
 
+#### Informe diario de ventas
+
+Es el primero de la lista. Abre en un solo día (el de «Hasta»); con un rango, suma todo el rango y agrega una sección
+«Por día». Se filtra por punto de venta, caja y tipo de documento, y se agrupa por **categoría principal** o por
+**subcategoría** del producto (la categoría principal es lo que en otros sistemas se llama «departamento»). Sale en una
+sola hoja, con «PDF», «Excel» o «Word»:
+
+- **Encabezado**: fecha y filtros, documentos de venta, anulados, valor de las transacciones, retenciones que
+  practicaron los clientes (si hubo), notas crédito y neto (transacciones − notas).
+- **Numeración**: por serie (prefijo), el primero y el último número, confirmados y anulados. «En otros documentos» son
+  números del rango que usan documentos que no entran en el informe (otro punto, otra fecha u otro tipo); «Sin
+  documento», números que nadie usó. Sirve para ver saltos.
+- **Por categoría** (o subcategoría): por cada tarifa de IVA, bruto, descuento, base, IVA, otros impuestos (sólo si
+  hay) y total.
+- **Por tarifa de IVA**: excluido, exento, sin IVA y cada tarifa.
+- **Por medio de pago**: transacciones y valor por medio; una venta con dos medios cuenta en los dos.
+- **Por punto de venta y caja**: documentos, ventas, notas crédito y neto. La facturación de oficina sale como «Sin
+  punto de venta (oficina)».
+- **Notas crédito y devoluciones**: cada nota con la factura que afecta y el medio del reintegro.
+
+Las secciones cuadran entre sí al centavo. Si algo no cuadra, sale un renglón resaltado «Diferencia con…» para
+revisarlo. Las cifras son las que guardó cada documento al confirmarse: no se recalculan. Los anulados se cuentan en la
+numeración pero no suman, y las notas crédito no se descuentan de cada categoría: se restan en el neto. «Exento»,
+«Excluido» o «Sin IVA» sale de cómo está marcado hoy el producto.
+
+Es un informe de control. El comprobante de informe diario dejó de ser obligatorio con el documento equivalente
+electrónico (Resolución DIAN 165 de 2023; Oficio DIAN 6259 de 2024), así que no lleva consecutivo propio.
+
 ## Reglas importantes
 
 - **El precio no se digita libremente**: sale de la lista que gana. Cambiarlo o dar un descuento sobre el tope del rol

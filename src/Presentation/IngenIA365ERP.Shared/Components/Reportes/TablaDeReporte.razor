@@ -5,22 +5,36 @@
    cuya Clave empieza con «_» son ocultas: llevan las claves de profundización (_nodo,
    _comprobante, _tipo, _rubro, _cuenta) y no se muestran; se leen con Oculto(). Cuando
    FilasClicables está puesto, la fila entera es un botón y FilaElegida recibe la fila. Nómina
-   sigue con su tabla inline: no se toca. *@
+   sigue con su tabla inline: no se toca.
+   2026-12-09 (informe diario de ventas): una tabla puede traer un encabezado de datos sueltos y bloques, cada uno con su
+   título y sus columnas; los bloques se pintan con este mismo componente, incrustado (sin tarjeta propia). *@
 @if (Tabla is null)
 {
     <p class="texto-tenue">@TextoSinTabla</p>
 }
 else
 {
-    <div class="info-card">
+    <div class="@(Incrustada ? "informe-bloque-tabla" : "info-card")">
         @if (MostrarTitulo)
         {
             <h4>@Tabla.Titulo</h4>
             @if (!string.IsNullOrWhiteSpace(Tabla.Subtitulo)) { <p class="texto-tenue">@Tabla.Subtitulo</p> }
         }
+        @if (Tabla.Encabezado.Count > 0)
+        {
+            <dl class="informe-encabezado">
+                @foreach (var dato in Tabla.Encabezado)
+                {
+                    <div><dt>@dato.Etiqueta</dt><dd class="@(dato.EsNumerico ? "numero" : "")">@dato.Texto</dd></div>
+                }
+            </dl>
+        }
         @if (Tabla.Filas.Count == 0)
         {
-            <p class="texto-tenue">@TextoSinFilas</p>
+            @if (Tabla.Bloques.Count == 0)
+            {
+                <p class="texto-tenue">@TextoSinFilas</p>
+            }
         }
         else
         {
@@ -74,6 +88,13 @@ else
                 </table>
             </div>
         }
+        @foreach (var bloque in Tabla.Bloques)
+        {
+            <section class="informe-bloque">
+                <h5>@bloque.Titulo</h5>
+                <TablaDeReporte Tabla="@bloque" MostrarTitulo="false" Incrustada="true" TextoSinFilas="Sin movimientos." />
+            </section>
+        }
         @if (MostrarNotas)
         {
             @foreach (var nota in Tabla.Notas) { <p class="hint">@nota</p> }
@@ -90,6 +111,8 @@ else
     [Parameter] public EventCallback<FilaReporteDto> FilaElegida { get; set; }
     [Parameter] public bool MostrarTitulo { get; set; } = true;
     [Parameter] public bool MostrarNotas { get; set; } = true;
+    /// <summary>Dentro de otra tabla (un bloque): sin la tarjeta propia.</summary>
+    [Parameter] public bool Incrustada { get; set; }
     [Parameter] public string TextoSinTabla { get; set; } = "Elija los filtros y pulse «Consultar».";
     [Parameter] public string TextoSinFilas { get; set; } = "Sin filas para estos filtros.";
 
