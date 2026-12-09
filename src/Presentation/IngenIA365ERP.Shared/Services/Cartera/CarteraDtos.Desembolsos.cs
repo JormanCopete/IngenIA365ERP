@@ -126,7 +126,14 @@ public sealed record CuotaPropuestaDto(int Number, DateOnly DueDate, decimal Pri
 
 public sealed record PlanPropuestoDto(int InstallmentCount, decimal AnnualEffectiveRate, IReadOnlyList<CuotaPropuestaDto> Installments);
 
-public sealed record ValidacionPreviaDto(bool Applies, bool? Postable, bool Responded);
+public sealed record ValidacionPreviaDto(bool Applies, bool? Postable, bool Responded)
+{
+    /// <summary>
+    /// 2026-12-09: lo que Contabilidad encontró (el rol, la cuenta y el motivo: la regla que falta, la cuenta que exige cruce…). La API ya lo mandaba;
+    /// la pantalla sólo decía «no tiene regla» aunque la regla existiera. (nuevo)
+    /// </summary>
+    public IReadOnlyList<IngenIA365ERP.Shared.Services.Contabilidad.HallazgoDeCarteraDto> Errors { get; init; } = [];
+}
 
 public sealed record SegregacionDelDesembolsoDto(string? Conflict);
 
