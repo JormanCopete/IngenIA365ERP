@@ -31,9 +31,13 @@ public enum TipoDeColumna
 
 /// <summary>
 /// Un dato suelto del encabezado de un informe (fecha, filtros, conteos y totales del día), con el tipo que decide cómo se pinta. Nació
-/// con el informe diario de ventas (2026-12-09). (nuevo)
+/// con el informe diario de ventas (2026-12-09). <paramref name="Destacado"/>: la cifra que resume (el neto), en negrita y más grande.
+/// (nuevo)
 /// </summary>
-public sealed record DatoDeEncabezado(string Etiqueta, object? Valor, TipoDeColumna Tipo = TipoDeColumna.Texto);
+public sealed record DatoDeEncabezado(string Etiqueta, object? Valor, TipoDeColumna Tipo = TipoDeColumna.Texto, bool Destacado = false);
+
+/// <summary>La cooperativa que emite el informe, para el encabezado del PDF y del Excel: nombre y NIT con su dígito. (nuevo)</summary>
+public sealed record MembreteDeInforme(string Nombre, string? Nit);
 
 public sealed record ColumnaExportable(string Nombre, TipoDeColumna Tipo = TipoDeColumna.Texto, string? Clave = null)
 {
@@ -85,6 +89,18 @@ public sealed record TablaExportable(
     /// bloques, no. Con bloques, la tabla principal suele ir sin columnas ni filas. Vacío en los demás informes.
     /// </summary>
     public IReadOnlyList<TablaExportable> Bloques { get; init; } = [];
+
+    /// <summary>
+    /// Quién emite el informe (2026-12-09, diseño del informe diario de ventas). Con él, el PDF y el Excel de un informe con encabezado o
+    /// bloques abren con el nombre y el NIT de la cooperativa. Nulo en los demás informes.
+    /// </summary>
+    public MembreteDeInforme? Membrete { get; init; }
+
+    /// <summary>Dónde está el informe en el menú («Ventas › Informes de ventas»), para el pie del PDF. Nulo en los demás informes.</summary>
+    public string? Ubicacion { get; init; }
+
+    /// <summary>Cuándo se generó, en hora local, para el pie del PDF. Nulo en los demás informes.</summary>
+    public DateTimeOffset? GeneradoEl { get; init; }
 
     /// <summary>Las filas de la tabla y de sus bloques: lo que la auditoría de una exportación cuenta.</summary>
     public int ContarFilas() => Filas.Count + Bloques.Sum(b => b.ContarFilas());

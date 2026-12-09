@@ -2049,10 +2049,30 @@ input[type="checkbox"], input[type="radio"] {
 @media (max-width: 900px) { .grilla-nota-ajuste { table-layout: auto; } .lineas-de-la-nota { overflow-x: auto; } }
 
 /* 2026-12-09 (pedido del dueño): el informe diario de ventas. Un informe con encabezado de datos sueltos y bloques, cada bloque con su
-   título y sus columnas (TablaDeReporte con Encabezado y Bloques). */
-.informe-encabezado { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--gap-xs) var(--gap-lg); margin: 0 0 var(--gap-md); }
-.informe-encabezado > div { display: flex; justify-content: space-between; gap: var(--gap-sm); border-bottom: 1px solid var(--borde); padding-bottom: var(--pad-xs); }
-.informe-encabezado dt { font-size: var(--texto-sm); color: var(--texto-secundario); }
-.informe-encabezado dd { margin: 0; font-weight: var(--peso-fuerte); font-variant-numeric: tabular-nums; }
-.informe-bloque { margin-top: var(--gap-md); }
-.informe-bloque > h5 { margin: 0 0 var(--gap-xs); }
+   título y sus columnas (TablaDeReporte con Encabezado y Bloques).
+   Se pinta como su PDF (mismo día, también pedido del dueño): membrete centrado, el resumen enmarcado en dos columnas (textos a la
+   izquierda, cifras a la derecha), títulos de bloque en el color de la marca, el encabezado de cada tabla en banda de color, cuadrícula,
+   el renglón que no cuadra en el realce, los totales sombreados y las tablas de pocas columnas angostas y centradas. */
+.informe-membrete { text-align: center; margin: 0 0 var(--gap-md); }
+.informe-membrete p { margin: 0; }
+.informe-membrete .informe-membrete-nombre { font-size: var(--texto-xl); font-weight: var(--peso-fuerte); color: var(--texto-marca); text-transform: uppercase; }
+.informe-membrete h4 { margin: var(--gap-xs) 0 0; text-transform: uppercase; letter-spacing: .02em; }
+.informe-encabezado { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 var(--gap-xl); margin: 0 0 var(--gap-md);
+    padding: var(--pad-sm) var(--pad-xs); border-top: 2px solid var(--acento); border-bottom: 2px solid var(--acento); }
+.informe-encabezado dl { margin: 0; }
+.informe-encabezado dl > div { display: grid; grid-template-columns: minmax(10rem, 45%) 1fr; gap: var(--gap-md); padding: 2px 0; }
+.informe-encabezado dt { font-size: var(--texto-sm); font-weight: var(--peso-fuerte); color: var(--texto-marca); }
+.informe-encabezado dd { margin: 0; font-variant-numeric: tabular-nums; }
+.informe-encabezado dd.numero { text-align: right; }
+.informe-encabezado dl > div.destacado { margin-top: var(--gap-xs); padding-top: var(--pad-xs); border-top: 1px solid var(--borde-fuerte); }
+.informe-encabezado dl > div.destacado dt { font-size: var(--texto-md); }
+.informe-encabezado dl > div.destacado dd { font-size: var(--texto-lg); font-weight: var(--peso-fuerte); }
+.informe-bloque { margin-top: var(--gap-lg); }
+.informe-bloque > h5 { margin: 0 0 var(--gap-sm); font-size: var(--texto-lg); font-weight: var(--peso-fuerte); color: var(--texto-marca);
+    text-transform: uppercase; letter-spacing: .02em; }
+.informe-compuesto .tabla-desplazable.angosta { max-width: 760px; margin-inline: auto; }
+.informe-compuesto .data-grid th, .informe-compuesto .data-grid td { border: 1px solid var(--borde-fuerte); padding: var(--pad-xs) var(--pad-sm); }
+.informe-compuesto .data-grid th { background: var(--acento); color: var(--acento-texto); font-weight: var(--peso-fuerte); vertical-align: middle; }
+.informe-compuesto .data-grid th.numero { text-align: center; }
+.informe-compuesto .data-grid tbody tr.resaltada td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
+.informe-compuesto .data-grid tfoot td { background: var(--acento-suave); font-weight: var(--peso-fuerte); }

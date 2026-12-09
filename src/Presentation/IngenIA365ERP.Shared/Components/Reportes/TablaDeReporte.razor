@@ -7,27 +7,47 @@
    FilasClicables está puesto, la fila entera es un botón y FilaElegida recibe la fila. Nómina
    sigue con su tabla inline: no se toca.
    2026-12-09 (informe diario de ventas): una tabla puede traer un encabezado de datos sueltos y bloques, cada uno con su
-   título y sus columnas; los bloques se pintan con este mismo componente, incrustado (sin tarjeta propia). *@
+   título y sus columnas; los bloques se pintan con este mismo componente, incrustado (sin tarjeta propia). Una tabla así se pinta como el
+   PDF (pedido del dueño, mismo día): el membrete centrado, el resumen enmarcado en dos columnas (textos y cifras), los títulos de bloque
+   en el color de la marca, el encabezado de cada tabla en banda de color, cuadrícula, totales sombreados y las tablas angostas centradas. *@
 @if (Tabla is null)
 {
     <p class="texto-tenue">@TextoSinTabla</p>
 }
 else
 {
-    <div class="@(Incrustada ? "informe-bloque-tabla" : "info-card")">
-        @if (MostrarTitulo)
+    <div class="@(Incrustada ? "informe-bloque-tabla" : Tabla.EsCompuesta ? "info-card informe-compuesto" : "info-card")">
+        @if (MostrarTitulo && Tabla.EsCompuesta && !Incrustada)
+        {
+            <header class="informe-membrete">
+                @if (Tabla.Membrete is { } membrete)
+                {
+                    <p class="informe-membrete-nombre">@membrete.Nombre</p>
+                    @if (!string.IsNullOrWhiteSpace(membrete.Nit)) { <p>NIT @membrete.Nit</p> }
+                }
+                <h4>@Tabla.Titulo</h4>
+                @if (!string.IsNullOrWhiteSpace(Tabla.Subtitulo)) { <p class="texto-tenue">@Tabla.Subtitulo</p> }
+            </header>
+        }
+        else if (MostrarTitulo)
         {
             <h4>@Tabla.Titulo</h4>
             @if (!string.IsNullOrWhiteSpace(Tabla.Subtitulo)) { <p class="texto-tenue">@Tabla.Subtitulo</p> }
         }
         @if (Tabla.Encabezado.Count > 0)
         {
-            <dl class="informe-encabezado">
-                @foreach (var dato in Tabla.Encabezado)
+            var (izquierda, derecha) = Tabla.EncabezadoEnDosColumnas();
+            <div class="informe-encabezado">
+                @foreach (var columna in new[] { izquierda, derecha })
                 {
-                    <div><dt>@dato.Etiqueta</dt><dd class="@(dato.EsNumerico ? "numero" : "")">@dato.Texto</dd></div>
+                    <dl>
+                        @foreach (var dato in columna)
+                        {
+                            <div class="@(dato.Destacado ? "destacado" : "")"><dt>@dato.Etiqueta</dt><dd class="@(dato.EsNumerico ? "numero" : "")">@dato.Texto</dd></div>
+                        }
+                    </dl>
                 }
-            </dl>
+            </div>
         }
         @if (Tabla.Filas.Count == 0)
         {
@@ -40,7 +60,7 @@ else
         {
             var visibles = Visibles(Tabla);
             var conSeccion = Tabla.Filas.Any(f => f.Seccion is not null);
-            <div class="tabla-desplazable">
+            <div class="tabla-desplazable @(Incrustada && visibles.Count <= ColumnasDeTablaAngosta ? "angosta" : "")">
                 <table class="data-grid @(FilasClicables ? "filas-clicables" : "")">
                     <thead>
                         <tr>
@@ -115,6 +135,9 @@ else
     [Parameter] public bool Incrustada { get; set; }
     [Parameter] public string TextoSinTabla { get; set; } = "Elija los filtros y pulse «Consultar».";
     [Parameter] public string TextoSinFilas { get; set; } = "Sin filas para estos filtros.";
+
+    /// <summary>Los bloques de hasta estas columnas van más angostos y centrados, como en el PDF.</summary>
+    private const int ColumnasDeTablaAngosta = 4;
 
     /// <summary>Las columnas que se pintan, con su índice real en <c>Valores</c> (las ocultas corren los índices).</summary>
     private static List<(ColumnaReporteDto Col, int Indice)> Visibles(TablaReporteDto tabla)
