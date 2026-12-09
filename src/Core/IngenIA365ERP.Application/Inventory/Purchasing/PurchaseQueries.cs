@@ -211,7 +211,11 @@ public sealed class GetPurchaseDocumentQueryHandler(
             return Result.Failure<PurchaseDocumentDto>(InventoryErrors.DocumentNotFound());
 
         var detalle = await vista.DetalleAsync(documento, [], ct);
-        if (documento.Status == DocumentStatus.Draft && documento.Class is DocumentClass.PurchaseReceipt or DocumentClass.SupplierInvoice or DocumentClass.PurchaseOrder
+        // 2026-12-09: la recepción confirmada no guarda foto tributaria (la guarda su factura); sin ella la pantalla perdía el IVA y las
+        // retenciones al confirmar. Se muestran calculados a su fecha, como en el PDF; los totales siguen siendo los registrados.
+        var recepcionSinFoto = documento.Class == DocumentClass.PurchaseReceipt && documento.Status is DocumentStatus.Confirmed or DocumentStatus.Voided
+            && detalle.TaxLines.Count == 0;
+        if ((recepcionSinFoto || (documento.Status == DocumentStatus.Draft && documento.Class is DocumentClass.PurchaseReceipt or DocumentClass.SupplierInvoice or DocumentClass.PurchaseOrder))
             && documento.CounterpartyPersonId is not null && documento.DocumentType is { } tipo)
         {
             var previa = await calculo.CalcularAsync(documento, tipo, ct);

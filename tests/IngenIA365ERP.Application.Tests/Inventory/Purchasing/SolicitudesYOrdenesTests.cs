@@ -431,11 +431,42 @@ public class SolicitudesYOrdenesTests
         modelo.Titulo.Should().Be("RECEPCIÓN DE MERCANCÍA");
         modelo.Proveedor.Name.Should().Be("Distribuidora del Valle S.A.S.");
         modelo.Lineas.Should().ContainSingle().Which.Quantity.Should().Be(60m);
+        modelo.Vinculados.Should().ContainSingle().Which.Should().StartWith("Orden de compra ");
 
         // La orden también sale por la ruta común, con su título de siempre.
         (await new GetPurchaseDocumentPdfQueryHandler(c.K.Vista(), new ModeloDeOrdenDeCompra(c.C.Db, c.Calculo()), [pdf])
             .Handle(new GetPurchaseDocumentPdfQuery(orden.PublicId), default)).Value.FileName.Should().StartWith("orden-de-compra-");
         pdf.Ultima!.Titulo.Should().Be("ORDEN DE COMPRA");
+    }
+
+    [Fact]
+    public async Task La_recepcion_confirmada_se_imprime_con_el_IVA_de_cada_linea_las_lineas_sin_IVA_y_el_neto_a_pagar()
+    {
+        // 2026-12-09, pedido del dueño: la recepción no guarda foto tributaria y el PDF salía sin IVA, sin retenciones y sin neto.
+        var c = await CrearAsync();
+        var recibida = await c.ConfirmadoAsync(c.Recepcion(lineas: [c.Linea(c.P3, 100m, 20_000m, descuento: 100_000m), c.Linea(c.P1, 10m, 5_000m)]));
+        var pdf = new PdfDePrueba();
+
+        var r = await new GetPurchaseDocumentPdfQueryHandler(c.K.Vista(), new ModeloDeOrdenDeCompra(c.C.Db, c.Calculo()), [pdf])
+            .Handle(new GetPurchaseDocumentPdfQuery(recibida.PublicId), default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        var modelo = pdf.Ultima!;
+        var gravada = modelo.Lineas.Single(l => l.NetAmount == 1_900_000m);
+        gravada.Iva.Should().Be("19 %");
+        gravada.DiscountRate.Should().Be(0.05m);
+        modelo.Lineas.Single(l => l.NetAmount == 50_000m).Iva.Should().Be("Excluido");
+        modelo.Impuestos.Should().ContainSingle(i => i.Kind == "IVA" && i.Rate == 0.19m).Which.Amount.Should().Be(361_000m);
+        modelo.Impuestos.Should().ContainSingle(i => i.Kind == "IVA excluido").Which.Base.Should().Be(50_000m);
+        modelo.TaxTotal.Should().Be(361_000m);
+        modelo.AmountDue.Should().Be(modelo.Total - modelo.WithholdingTotal);
+        modelo.Retenciones.Sum(i => i.Amount).Should().Be(modelo.WithholdingTotal);
+        modelo.NotaDeImpuestos.Should().StartWith("Impuestos y retenciones calculados a la fecha de la recepción")
+            .And.NotContain("no coincide");
+
+        // La pantalla de la recepción confirmada también muestra los renglones.
+        var detalle = await Detalle(c).Handle(new GetPurchaseDocumentQuery(recibida.PublicId), default);
+        detalle.Value.Document.TaxLines.Should().Contain(t => t.Amount == 361_000m);
     }
 
     [Fact]
