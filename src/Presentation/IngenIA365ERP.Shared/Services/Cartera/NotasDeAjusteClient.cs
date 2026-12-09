@@ -1,6 +1,7 @@
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Nomina;
+using IngenIA365ERP.Shared.Services.Recaudo;
 using IngenIA365ERP.Shared.Services.Security;
 using IngenIA365ERP.Shared.Services.Ventas;
 using static IngenIA365ERP.Shared.Services.Ventas.EnvioDeVentas;
@@ -35,6 +36,14 @@ public sealed class NotasDeAjusteClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<List<CuentaDeAjusteDto>>> CuentasAsync(string? buscar, int cuantas = 50, CancellationToken ct = default) =>
         Enviar<List<CuentaDeAjusteDto>>(HttpMethod.Get, ConQuery($"{Ruta}/accounts", Query(("search", buscar), ("take", Texto(cuantas)))), null, null, ct);
+
+    /// <summary>2026-12-08 (entrega D): el detalle de un crédito de la persona (saldos por concepto y cuotas), para la ventana de estado de cuenta.</summary>
+    public Task<ResultadoDeInventario<DetalleDeObligacionDto>> DetalleDeCreditoAsync(Guid persona, Guid credito, CancellationToken ct = default) =>
+        Enviar<DetalleDeObligacionDto>(HttpMethod.Get, $"{Ruta}/persons/{persona}/loans/{credito}", null, null, ct);
+
+    /// <summary>2026-12-08 (entrega D): revisa una línea sin guardar (las reglas de la cuenta, como en Comprobantes); vacío = está bien.</summary>
+    public Task<ResultadoDeInventario<List<ProblemaDeNotaDeAjusteDto>>> ValidarLineaAsync(Guid nota, LineaDeNotaDeAjusteRequest linea, CancellationToken ct = default) =>
+        Enviar<List<ProblemaDeNotaDeAjusteDto>>(HttpMethod.Post, $"{Ruta}/{nota}/lines/validate", linea, null, ct);
 
     public Task<ResultadoDeInventario<NotaDeAjusteDto>> CrearAsync(EncabezadoDeNotaDeAjusteRequest pedido, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<NotaDeAjusteDto>(HttpMethod.Post, Ruta, pedido, clave, ct);

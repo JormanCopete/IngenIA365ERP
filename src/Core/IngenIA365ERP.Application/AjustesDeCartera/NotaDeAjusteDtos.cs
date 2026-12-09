@@ -179,10 +179,22 @@ public sealed record AdjustmentReasonInput(
     bool IsActive = true);
 
 /// <summary>Un producto de la persona para la grilla: crédito, cuenta, factura, saldo a favor o anticipo, con su saldo.</summary>
-public sealed record ProductoDeLaPersonaDto(string Kind, Guid? PublicId, string Number, string Description, decimal Balance, Guid? MiscConceptPublicId = null);
+public sealed record ProductoDeLaPersonaDto(string Kind, Guid? PublicId, string Number, string Description, decimal Balance, Guid? MiscConceptPublicId = null)
+{
+    /// <summary>2026-12-08 (entrega D): de un crédito, lo exigible hoy, lo vencido, los días de mora y la cuota del ciclo, para la ventana de estado de cuenta. (nuevo)</summary>
+    public decimal? DueToday { get; init; }
+
+    public decimal? PastDue { get; init; }
+
+    public int? DaysPastDue { get; init; }
+
+    public decimal? CycleInstallment { get; init; }
+}
 
 /// <summary>Lo que la grilla ofrece para una persona: sus productos y su saldo a favor.</summary>
 public sealed record OpcionesDeLaPersonaDto(Guid PersonPublicId, string Document, string Name, IReadOnlyList<ProductoDeLaPersonaDto> Products);
 
 /// <summary>Una cuenta contable que la nota puede usar (de movimiento, activa y habilitada para Ajustes).</summary>
-public sealed record CuentaDeAjusteDto(Guid PublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresCostCenter);
+/// <remarks>2026-12-08 (entrega D): también la naturaleza y si exige sucursal o base, para el buscador de cuentas de la grilla.</remarks>
+public sealed record CuentaDeAjusteDto(Guid PublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresCostCenter,
+    string Nature = "", bool RequiresBranch = false, bool RequiresTaxBase = false);

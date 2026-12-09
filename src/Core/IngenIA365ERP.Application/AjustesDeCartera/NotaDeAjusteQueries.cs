@@ -85,7 +85,13 @@ public sealed class GetAdjustmentPersonOptionsQueryHandler(
         var creditos = await obligaciones.ListarAsync(new SolicitudDeListado(ClavesDeRecaudo.Recaudador, persona.PublicId, hoy), ct);
         if (creditos.Value is { } listado)
             productos.AddRange(listado.Obligations.Where(o => o.Role == RolEnLaObligacion.Debtor).Select(o => new ProductoDeLaPersonaDto(
-                nameof(AdjustmentLineKind.Loan), o.ObligationPublicId, o.Number, $"{o.CreditLineName} · {o.Status}", o.PayoffAmount)));
+                nameof(AdjustmentLineKind.Loan), o.ObligationPublicId, o.Number, $"{o.CreditLineName} · {o.Status}", o.PayoffAmount)
+            {
+                DueToday = o.DueToday,
+                PastDue = o.PastDue,
+                DaysPastDue = o.DaysPastDue,
+                CycleInstallment = o.CycleInstallment,
+            }));
 
         var deCuentas = await cuentas.ConsultarAsync(new SolicitudDeConsultaDeCuentas(ClavesDeRecaudo.Recaudador, persona.PublicId, hoy), ct);
         if (deCuentas.Value is { } consultadas)
@@ -122,8 +128,9 @@ public sealed class ListAdjustmentAccountsQueryHandler(IApplicationDbContext db)
             consulta = consulta.Where(c => c.Code.StartsWith(texto) || c.Name.Contains(texto));
         }
         var filas = await consulta.OrderBy(c => c.Code).Take(Math.Clamp(request.Take, 1, 200))
-            .Select(c => new CuentaDeAjusteDto(c.PublicId, c.Code, c.Name, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresCostCenter))
+            .Select(c => new { c.PublicId, c.Code, c.Name, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresCostCenter, c.Nature, c.RequiresBranch, c.RequiresTaxBase })
             .ToListAsync(ct);
-        return Result.Success<IReadOnlyList<CuentaDeAjusteDto>>(filas);
+        return Result.Success<IReadOnlyList<CuentaDeAjusteDto>>(filas.Select(c => new CuentaDeAjusteDto(c.PublicId, c.Code, c.Name, c.RequiresThirdParty,
+            c.RequiresCrossDocument, c.RequiresCostCenter, c.Nature.ToString(), c.RequiresBranch, c.RequiresTaxBase)).ToList());
     }
 }

@@ -146,11 +146,21 @@ public sealed record MotivoDeAjusteDto(
 
 public sealed record MotivoDeAjusteRequest(string Code, string Name, string? Description, Guid? ProposedAccountPublicId, bool RequiresSupport, bool IsActive = true);
 
-public sealed record ProductoDePersonaEnAjusteDto(string Kind, Guid? PublicId, string Number, string Description, decimal Balance, Guid? MiscConceptPublicId = null);
+public sealed record ProductoDePersonaEnAjusteDto(string Kind, Guid? PublicId, string Number, string Description, decimal Balance, Guid? MiscConceptPublicId = null)
+{
+    public decimal? DueToday { get; init; }
+
+    public decimal? PastDue { get; init; }
+
+    public int? DaysPastDue { get; init; }
+
+    public decimal? CycleInstallment { get; init; }
+}
 
 public sealed record OpcionesDePersonaEnAjusteDto(Guid PersonPublicId, string Document, string Name, IReadOnlyList<ProductoDePersonaEnAjusteDto> Products);
 
-public sealed record CuentaDeAjusteDto(Guid PublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresCostCenter);
+public sealed record CuentaDeAjusteDto(Guid PublicId, string Code, string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresCostCenter,
+    string Nature = "", bool RequiresBranch = false, bool RequiresTaxBase = false);
 
 public sealed record ColumnaDeGuiaDto(string Sheet, string Name, bool Required, string Type, string Rules, string Example);
 

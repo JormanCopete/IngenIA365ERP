@@ -109,6 +109,8 @@ public class ParametrosDeCarteraTests
         { "Ajustes.AumentarSaldos", "", [N, L], EntregaDeCartera.K1 },
         { "Ajustes.CrucesEntrePersonas", "false", [N], EntregaDeCartera.K1 },
         { "Ajustes.SoporteDesdeMonto", "0", [N], EntregaDeCartera.K1 },
+        { "Ajustes.ExigeSoporte", "true", [N], EntregaDeCartera.K1 },
+        { "Ajustes.UnSoloComprobante", "false", [N], EntregaDeCartera.K1 },
         { "Ajustes.MaximoDeLineas", "1000", [N], EntregaDeCartera.K1 },
         { "Ajustes.TipoDeComprobante", "", [N], EntregaDeCartera.K1 },
         { "Libranza.CapacidadDeDescuento", "", [N], EntregaDeCartera.K2 },

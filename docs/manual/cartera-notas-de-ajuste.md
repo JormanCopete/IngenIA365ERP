@@ -111,6 +111,8 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
 | `Ajustes.AumentarSaldos` | (vacío) | Qué puede **subir** una nota: `Aportes`, `Ahorros` (consignar sin dinero), `SaldoAFavor`, `Anticipos` (crearlos). También `Capital`, `Interes`, `Mora`, `Seguro` y `Otros`, reservados para la entrega B. Vacío: ninguno. Se separan con coma; puede ir por línea de crédito |
 | `Ajustes.CrucesEntrePersonas` | No | Reservado. Esta versión **no** pasa valor entre asociados aunque diga «Sí» |
 | `Ajustes.SoporteDesdeMonto` | 0 | Total de la nota desde el cual se exige soporte. 0: siempre |
+| `Ajustes.ExigeSoporte` | Sí | Con «No», la nota avanza sin soporte y la revisión sólo avisa. El motivo marcado «exige soporte» lo sigue exigiendo |
+| `Ajustes.UnSoloComprobante` | No | Con «Sí», la nota entera va en **un solo comprobante** del tipo de `Ajustes.TipoDeComprobante` (ver §5) |
 | `Ajustes.MaximoDeLineas` | 1.000 | Líneas por nota (1 a 5.000). Un archivo más grande se parte en varias notas |
 | `Ajustes.TipoDeComprobante` | (vacío) | El tipo de comprobante de las líneas contables (ver arriba) |
 
@@ -122,7 +124,8 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    - el motivo y la descripción;
    - y oprima «Crear la nota». Queda en **borrador** con su número `AJ-…`.
 
-   Después se sube el **soporte**: queda colgado de la nota, se puede subir sólo mientras es borrador y no se borra nunca.
+   Después se sube el **soporte**: queda colgado de la nota, se puede subir sólo mientras es borrador y no se borra nunca. Es obligatorio desde
+   `Ajustes.SoporteDesdeMonto` mientras `Ajustes.ExigeSoporte` diga «Sí», y siempre si el motivo lo exige.
 2. **Líneas.** Debajo del encabezado está la grilla. En cada fila:
    - la persona (buscador de terceros);
    - la clase y la operación;
@@ -132,6 +135,30 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    - el detalle y, si la cuenta lo exige, el documento cruce.
 
    Los totales se ven al pie. «Guardar las líneas» reemplaza todas las del borrador.
+
+   **Al elegir la persona** sale su **estado de cuenta** en una ventana: sus créditos con la mora, lo vencido, lo exigible, la cuota del ciclo y lo que
+   vale cancelarlos; sus cuentas, sus facturas a crédito, su saldo a favor y sus anticipos. «Ver cuotas» muestra las cuotas pendientes del crédito (lo
+   mismo que la caja). Un clic en un valor, o en «Usar», llena la línea con la clase, el producto, la modalidad y el valor, y deja el cursor en el valor.
+
+   **Las líneas contables** buscan la cuenta por código o nombre, como Comprobantes, entre las habilitadas para «Ajustes de cartera». Según la cuenta
+   piden el tercero (de fábrica, la persona de la línea), el centro de costo, la sucursal y el documento cruce. **Al salir de cada campo** la línea se
+   valida con las reglas de la cuenta —las mismas con que se contabiliza— y el error se ve debajo de la línea.
+
+   **Con el teclado** (y con los botones de la barra de abajo):
+
+   | Tecla | Qué hace |
+   |---|---|
+   | Enter | Siguiente campo. En el último de una línea, va a la siguiente; en la última, abre una línea nueva |
+   | F2 | Buscar la cuenta de la línea contable |
+   | F3 | Línea nueva debajo de la activa, con la misma persona |
+   | F4 | Elegir la persona de la línea |
+   | F5 | El estado de cuenta de la persona de la línea |
+   | Ctrl+D | Duplicar la línea |
+   | F6 | Cuadrar la persona: una línea contable con la cuenta del motivo por lo que le falta |
+   | Ctrl+Supr | Quitar la línea |
+   | F7 | Cargar desde plano |
+   | F8 | Revisar |
+   | F9 | Guardar las líneas |
 3. **Revisar.** La revisión no graba nada. Dice:
    - **los problemas**: los que bloquean y los avisos, con fila y campo;
    - **el cuadre de cada persona**;
@@ -204,6 +231,23 @@ Crear un saldo a favor debita el puente y acredita «Saldos a favor de pagadores
 
 El puente queda en cero por nota y por persona, porque cada persona cuadra: la revisión no deja enviar una nota descuadrada.
 
+### Un solo comprobante
+
+Con `Ajustes.UnSoloComprobante` en «Sí», la nota se contabiliza en **un solo comprobante** del tipo de `Ajustes.TipoDeComprobante`, aunque no
+tenga líneas contables. Lleva las cuentas de la nota y, detrás, las líneas que habrían ido en el recibo (Recaudo) y en los pagos y movimientos
+(Cartera y Captaciones), resueltas con las mismas matrices. En el ejemplo:
+
+| Comprobante | Débito | Crédito |
+|---|---|---|
+| Comprobante de la nota | F 100 (tercero el asociado); Ajustes de cartera por aplicar 100 (medio `AJUSTE`); Recaudo por aplicar 100 | Ajustes de cartera por aplicar 100; Puente del módulo 100; Capital del crédito 100 |
+
+El puente sigue en cero. La revisión muestra el comprobante completo y lo valida entero: si una regla de una matriz falta, lo dice antes de enviar.
+
+**Anular** una nota de un solo comprobante deja también un solo comprobante: el reverso del original si lo de los módulos se anula a las mismas cuentas;
+si una regla cambió entre tanto, uno nuevo con el espejo de las cuentas de la nota y lo que dicen hoy los módulos.
+
+Las notas aplicadas antes de encender el parámetro se anulan como se aplicaron, en varios comprobantes.
+
 ## 6. El informe «Ajustes de cartera»
 
 Está en **Cartera → Informes**, vista «Ajustes de cartera» (`/cartera/informes?vista=adjustments`), y la lista de notas lo abre con «Informe».
@@ -237,6 +281,6 @@ Lo hacen las entregas siguientes:
 - **Entrega B**:
   - bajar o subir un concepto de un crédito (interés, mora, seguro, otros) con contrapartida;
   - bajar o trasladar aportes y ahorros.
-- **Entrega C**: un solo comprobante para toda la nota.
+- **Entrega C**: ya está, como la opción `Ajustes.UnSoloComprobante` (§5).
 
 **Pasar valor entre asociados** (D4) no está previsto.

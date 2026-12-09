@@ -419,6 +419,19 @@ public static class ParametrosDeCartera
     /// <summary>2026-12-04 (feature 035, FR-013): el total de la nota desde el cual se exige soporte. 0 de fábrica: siempre. (nuevo)</summary>
     public const string AjustesSoporteDesdeMonto = "Ajustes.SoporteDesdeMonto";
 
+    /// <summary>
+    /// 2026-12-08 (feature 035, entrega D, pedido del dueño): si la nota de ajuste exige el soporte adjunto por su monto (<see cref="AjustesSoporteDesdeMonto"/>).
+    /// «Sí» de fábrica (nada cambia); con «No» la nota avanza sin soporte y la revisión sólo lo avisa. El motivo que exige soporte lo sigue exigiendo. (nuevo)
+    /// </summary>
+    public const string AjustesExigeSoporte = "Ajustes.ExigeSoporte";
+
+    /// <summary>
+    /// 2026-12-08 (feature 035, entrega D, pedido del dueño): la nota entera —sus líneas contables, sus recibos sin caja, sus saldos y lo que Cartera contabiliza de
+    /// cada abono— en <b>un solo comprobante</b> del tipo <see cref="AjustesTipoDeComprobante"/>, y su anulación en un solo espejo. «No» de fábrica: el comprobante
+    /// de la nota y, aparte, el de cada recibo. (nuevo)
+    /// </summary>
+    public const string AjustesUnSoloComprobante = "Ajustes.UnSoloComprobante";
+
     /// <summary>2026-12-04 (feature 035, FR-022): las líneas que admite una nota. 1.000 de fábrica. (nuevo)</summary>
     public const string AjustesMaximoDeLineas = "Ajustes.MaximoDeLineas";
 
@@ -1175,6 +1188,15 @@ public static class ParametrosDeCartera
         {
             Minimo = 0m,
         },
+        SiNo(Modulo, AjustesExigeSoporte,
+            "La nota de ajuste exige adjuntar el soporte desde el monto de «Ajustes.SoporteDesdeMonto». Con «No» la nota avanza sin soporte y la revisión "
+            + "sólo lo avisa; un motivo que exige soporte lo sigue exigiendo.",
+            true, K1, General),
+        SiNo(Modulo, AjustesUnSoloComprobante,
+            "La nota de ajuste se contabiliza en un solo comprobante (el de «Ajustes.TipoDeComprobante»): sus cuentas contables, sus recibos sin caja, sus saldos "
+            + "a favor y lo que Cartera contabiliza de cada abono, con el puente a la vista y en cero. Su anulación, en un solo espejo. Con «No», el comprobante de "
+            + "la nota y, aparte, el de cada recibo.",
+            false, K1, General),
         Entero(Modulo, AjustesMaximoDeLineas,
             "Líneas que admite una nota de ajuste de cartera. Un archivo más grande se parte en varias notas.", "1000", K1, General) with
         {
