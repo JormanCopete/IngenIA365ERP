@@ -958,6 +958,10 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   el tipo `MonedaConCentavos`. `TablaDeReporte` y los tres exportadores los pintan, y las tablas sin bloques no cambian. Es un informe de control, sin
   consecutivo (el comprobante de informe diario dejó de ser obligatorio con el documento equivalente electrónico). Receta:
   `docs/manual/comercial-ventas-y-pos.md` § Informes de ventas.
+  **Diseño (mismo día, pedido del dueño)**: la tabla compuesta lleva `Membrete` (nombre y NIT de la empresa), `Ubicacion`, `GeneradoEl` y el dato
+  `Destacado` (el neto). Su PDF y su Excel los arma `DisenoDeInformeCompuesto` (API/Reports/Exportadores) en el morado de la marca: membrete centrado,
+  resumen enmarcado en dos columnas, bandas de color, cuadrícula, totales sombreados, «$» y pie con la ubicación; la pantalla hace lo mismo con
+  tokens (`.informe-compuesto`).
 
 - **Cartera financiera (feature 013, rama `013-cartera-financiera`, K1 a K6b construidas (fases 1–23) y Polish local (fase 24,
   2026-10-17); rama local, sin merge ni despliegue)**: Cartera desde cero (créditos del sector solidario) en reemplazo de la heredada, por entregas K1–K6b; K1
