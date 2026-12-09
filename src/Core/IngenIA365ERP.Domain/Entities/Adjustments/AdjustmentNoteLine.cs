@@ -54,6 +54,12 @@ public class AdjustmentNoteLine : AuditableEntity
     /// <summary>El documento cruce de la línea contable o del concepto vario.</summary>
     public string? CrossDocument { get; set; }
 
+    /// <summary>
+    /// 2026-12-09 (entrega E): el tipo del documento cruce de la línea contable (el código de <c>ACC_CrossDocumentTypes</c>, como en el comprobante); nulo =
+    /// <c>OT</c>, como antes de la entrega E. (nuevo)
+    /// </summary>
+    public string? CrossDocumentType { get; set; }
+
     public string? Detail { get; set; }
 
     // ------------------------------------------------------------------------------------------------ resultado --

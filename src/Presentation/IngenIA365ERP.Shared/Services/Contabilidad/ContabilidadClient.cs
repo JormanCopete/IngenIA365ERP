@@ -12,7 +12,7 @@ namespace IngenIA365ERP.Shared.Services.Contabilidad;
 /// autorización. Cada historia añade aquí sus métodos; los DTOs viven en
 /// <c>ContabilidadDtos.cs</c> y son el espejo de <c>contracts/api.md</c>.
 /// </summary>
-public sealed partial class ContabilidadClient(HttpClient http, CentralAuthClient auth)
+public sealed partial class ContabilidadClient(HttpClient http, CentralAuthClient auth) : IFuenteDeSaldosContables
 {
     private const string Base = "/api/accounting";
 
@@ -204,11 +204,33 @@ public sealed partial class ContabilidadClient(HttpClient http, CentralAuthClien
         return string.Join('&', q);
     }
 
+    /// <summary>2026-12-02: la ruta de los saldos para digitar del comprobante (<c>Accounting.Vouchers.Create</c>).</summary>
+    public const string RutaDeSaldos = Base + "/documents/entry-balances";
+
+    /// <summary>
+    /// 2026-12-09 (feature 035, entrega E): los mismos saldos, terceros y documentos cruce leídos de otra ruta que manda las mismas consultas —las notas de
+    /// ajuste de cartera los sirven con su permiso en <c>/api/lending/adjustments/accounting/entry-balances</c>—, para que las ventanas del comprobante sirvan
+    /// igual en otro módulo. (nuevo)
+    /// </summary>
+    public IFuenteDeSaldosContables FuenteEn(string rutaDeSaldos) => new FuenteEnRuta(this, rutaDeSaldos);
+
     /// <summary>2026-12-02: los saldos de la línea que se digita, a la fecha del comprobante (informativos).</summary>
     public Task<InvitationApiResult<SaldosDeLaLineaDto>> SaldosDeLaLineaAsync(Guid cuenta, DateOnly fecha, Guid? persona, string? tipoCruce, string? numeroCruce,
-        Guid? centro, CancellationToken ct = default)
+        Guid? centro, CancellationToken ct = default) =>
+        SaldosEnAsync(RutaDeSaldos, cuenta, fecha, persona, tipoCruce, numeroCruce, centro, ct);
+
+    public Task<InvitationApiResult<PaginaDto<TerceroConSaldoDto>>> TercerosConSaldoAsync(Guid cuenta, DateOnly fecha, string? buscar, int pagina, int tamano = 10,
+        CancellationToken ct = default) =>
+        TercerosEnAsync(RutaDeSaldos, cuenta, fecha, buscar, pagina, tamano, ct);
+
+    public Task<InvitationApiResult<IReadOnlyList<DocumentoCruceConSaldoDto>>> DocumentosCruceConSaldoAsync(Guid cuenta, Guid persona, DateOnly fecha, bool soloAbiertos,
+        int cuantos = 10, CancellationToken ct = default) =>
+        CrucesEnAsync(RutaDeSaldos, cuenta, persona, fecha, soloAbiertos, cuantos, ct);
+
+    private Task<InvitationApiResult<SaldosDeLaLineaDto>> SaldosEnAsync(string ruta, Guid cuenta, DateOnly fecha, Guid? persona, string? tipoCruce,
+        string? numeroCruce, Guid? centro, CancellationToken ct)
     {
-        var url = $"{Base}/documents/entry-balances?account={cuenta}&date={fecha:yyyy-MM-dd}";
+        var url = $"{ruta}?account={cuenta}&date={fecha:yyyy-MM-dd}";
         if (persona is { } p) url += $"&person={p}";
         if (!string.IsNullOrWhiteSpace(tipoCruce) && !string.IsNullOrWhiteSpace(numeroCruce))
             url += $"&crossType={Uri.EscapeDataString(tipoCruce)}&crossNumber={Uri.EscapeDataString(numeroCruce)}";
@@ -216,17 +238,33 @@ public sealed partial class ContabilidadClient(HttpClient http, CentralAuthClien
         return EnviarAsync<SaldosDeLaLineaDto>(HttpMethod.Get, url, null, ct);
     }
 
-    public Task<InvitationApiResult<PaginaDto<TerceroConSaldoDto>>> TercerosConSaldoAsync(Guid cuenta, DateOnly fecha, string? buscar, int pagina, int tamano = 10,
-        CancellationToken ct = default) =>
+    private Task<InvitationApiResult<PaginaDto<TerceroConSaldoDto>>> TercerosEnAsync(string ruta, Guid cuenta, DateOnly fecha, string? buscar, int pagina, int tamano,
+        CancellationToken ct) =>
         EnviarAsync<PaginaDto<TerceroConSaldoDto>>(HttpMethod.Get,
-            $"{Base}/documents/entry-balances/third-parties?account={cuenta}&date={fecha:yyyy-MM-dd}&page={pagina}&pageSize={tamano}"
+            $"{ruta}/third-parties?account={cuenta}&date={fecha:yyyy-MM-dd}&page={pagina}&pageSize={tamano}"
             + (string.IsNullOrWhiteSpace(buscar) ? "" : $"&search={Uri.EscapeDataString(buscar.Trim())}"), null, ct);
 
-    public Task<InvitationApiResult<IReadOnlyList<DocumentoCruceConSaldoDto>>> DocumentosCruceConSaldoAsync(Guid cuenta, Guid persona, DateOnly fecha, bool soloAbiertos,
-        int cuantos = 10, CancellationToken ct = default) =>
+    private Task<InvitationApiResult<IReadOnlyList<DocumentoCruceConSaldoDto>>> CrucesEnAsync(string ruta, Guid cuenta, Guid persona, DateOnly fecha, bool soloAbiertos,
+        int cuantos, CancellationToken ct) =>
         EnviarAsync<IReadOnlyList<DocumentoCruceConSaldoDto>>(HttpMethod.Get,
-            $"{Base}/documents/entry-balances/cross-documents?account={cuenta}&person={persona}&date={fecha:yyyy-MM-dd}&onlyOpen={(soloAbiertos ? "true" : "false")}&take={cuantos}",
+            $"{ruta}/cross-documents?account={cuenta}&person={persona}&date={fecha:yyyy-MM-dd}&onlyOpen={(soloAbiertos ? "true" : "false")}&take={cuantos}",
             null, ct);
+
+    /// <summary>Los saldos, terceros y cruces de otra ruta con el mismo contrato.</summary>
+    private sealed class FuenteEnRuta(ContabilidadClient cliente, string ruta) : IFuenteDeSaldosContables
+    {
+        public Task<InvitationApiResult<SaldosDeLaLineaDto>> SaldosDeLaLineaAsync(Guid cuenta, DateOnly fecha, Guid? persona, string? tipoCruce, string? numeroCruce,
+            Guid? centro, CancellationToken ct = default) =>
+            cliente.SaldosEnAsync(ruta, cuenta, fecha, persona, tipoCruce, numeroCruce, centro, ct);
+
+        public Task<InvitationApiResult<PaginaDto<TerceroConSaldoDto>>> TercerosConSaldoAsync(Guid cuenta, DateOnly fecha, string? buscar, int pagina, int tamano = 10,
+            CancellationToken ct = default) =>
+            cliente.TercerosEnAsync(ruta, cuenta, fecha, buscar, pagina, tamano, ct);
+
+        public Task<InvitationApiResult<IReadOnlyList<DocumentoCruceConSaldoDto>>> DocumentosCruceConSaldoAsync(Guid cuenta, Guid persona, DateOnly fecha,
+            bool soloAbiertos, int cuantos = 10, CancellationToken ct = default) =>
+            cliente.CrucesEnAsync(ruta, cuenta, persona, fecha, soloAbiertos, cuantos, ct);
+    }
 
     public Task<InvitationApiResult<ComprobanteDto>> ObtenerComprobanteAsync(Guid id, CancellationToken ct = default) =>
         EnviarAsync<ComprobanteDto>(HttpMethod.Get, $"{Base}/documents/{id}", null, ct);

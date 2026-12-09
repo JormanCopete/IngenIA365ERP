@@ -86,8 +86,21 @@ public static class ContenidoDeLaNota
         foreach (var l in lineas.Where(l => !l.IsDeleted).OrderBy(l => l.Ordinal))
         {
             sb.Append(inv, $"{l.Ordinal}|{l.PersonId}|{(int)l.Kind}|{(int)l.Operation}|{l.Amount:0.00}|{l.ProductPublicId}|{l.ProductNumber}|{l.MiscConceptId}|")
-                .Append(inv, $"{l.LoanModality}|{l.AccountModality}|{l.AccountId}|{l.ThirdPartyPersonId}|{l.CostCenterId}|{l.AccountBranchId}|{l.CrossDocument}|{l.Detail}\n");
+                .Append(inv, $"{l.LoanModality}|{l.AccountModality}|{l.AccountId}|{l.ThirdPartyPersonId}|{l.CostCenterId}|{l.AccountBranchId}|{Cruce(l)}|{l.Detail}\n");
         }
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+
+    /// <summary>
+    /// El documento cruce en la huella: sin tipo, el número solo, como antes de la entrega E (2026-12-09), así la huella de una nota que ya estaba por aprobar
+    /// al desplegar no cambia; con tipo, «tipo número».
+    /// </summary>
+    private static string? Cruce(AdjustmentNoteLine l) => l.CrossDocumentType is { } tipo ? $"{tipo} {l.CrossDocument}" : l.CrossDocument;
+
+    /// <summary>2026-12-09 (entrega E): el tipo de cruce con que la línea contable va al comprobante: el elegido o, sin él, <paramref name="otro"/>; nulo sin documento.</summary>
+    public static string? TipoDeCruce(AdjustmentNoteLine l, string otro)
+    {
+        ArgumentNullException.ThrowIfNull(l);
+        return string.IsNullOrWhiteSpace(l.CrossDocument) ? null : string.IsNullOrWhiteSpace(l.CrossDocumentType) ? otro : l.CrossDocumentType.Trim();
     }
 }

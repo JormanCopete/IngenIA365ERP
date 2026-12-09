@@ -69,12 +69,13 @@ public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnReca
                     PersonId = tercero,
                     BranchId = l.AccountBranchId ?? nota.BranchId,
                     CostCenterId = l.CostCenterId,
-                    CrossDocumentType = cruce is null ? null : ConstructorDeComprobanteDeModulo.CruceOtro,
+                    CrossDocumentType = ContenidoDeLaNota.TipoDeCruce(l, ConstructorDeComprobanteDeModulo.CruceOtro),
                     CrossDocumentNumber = cruce,
                 });
                 ordinales.Add(l.Ordinal);
                 vista.Add(new LineaDeComprobanteDto(cuenta?.Code ?? "?", cuenta?.Name ?? string.Empty, debito ? l.Amount : 0m, debito ? 0m : l.Amount,
-                    carga.Persona(tercero).Name, cruce, l.Detail, false));
+                    carga.Persona(tercero).Name, cruce is null ? null : $"{ContenidoDeLaNota.TipoDeCruce(l, ConstructorDeComprobanteDeModulo.CruceOtro)} {cruce}",
+                    l.Detail, false));
             }
 
             // El puente de la persona: lo que sus cuentas contables cargan menos lo que abonan. Con más débito contable que crédito, el puente va al crédito.

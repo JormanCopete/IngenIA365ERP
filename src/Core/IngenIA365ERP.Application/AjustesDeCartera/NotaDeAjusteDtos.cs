@@ -16,6 +16,7 @@ public sealed record AdjustmentNoteHeaderInput(
 /// <summary>
 /// Una fila de la grilla (o del plano, ya con la persona resuelta). El producto se dice por su <c>PublicId</c> o por su número; la cuenta contable por su
 /// <c>PublicId</c> o su código; el concepto por su <c>PublicId</c> o su código. Una factura va por su número en <see cref="ProductNumber"/>.
+/// 2026-12-09 (entrega E): <see cref="CrossDocumentType"/> es el tipo del documento cruce de una línea contable (el código de Contabilidad); vacío = <c>OT</c>.
 /// </summary>
 public sealed record AdjustmentLineInput(
     Guid PersonPublicId,
@@ -34,7 +35,8 @@ public sealed record AdjustmentLineInput(
     Guid? CostCenterPublicId = null,
     Guid? AccountBranchPublicId = null,
     string? CrossDocument = null,
-    string? Detail = null);
+    string? Detail = null,
+    string? CrossDocumentType = null);
 
 /// <summary>Una línea de la nota como la ve la pantalla, con lo que produjo si ya se aplicó.</summary>
 public sealed record AdjustmentNoteLineDto(
@@ -66,7 +68,8 @@ public sealed record AdjustmentNoteLineDto(
     string? Detail,
     Guid? ReceiptPublicId,
     string? ReceiptNumber,
-    Guid? CreditBalancePublicId);
+    Guid? CreditBalancePublicId,
+    string? CrossDocumentType = null);
 
 /// <summary>Lo que la persona puede hacer con la nota ahora (lo decide el servidor).</summary>
 public sealed record AccionesDeLaNotaDto(
@@ -189,6 +192,12 @@ public sealed record ProductoDeLaPersonaDto(string Kind, Guid? PublicId, string 
     public int? DaysPastDue { get; init; }
 
     public decimal? CycleInstallment { get; init; }
+
+    /// <summary>
+    /// 2026-12-09 (entrega E): de una cuenta de aportes o ahorro, lo pendiente de sus cuotas exigibles a hoy (el contrato de cuentas), para sugerir la
+    /// modalidad «Cuotas»; nulo si no tiene cuotas. (nuevo)
+    /// </summary>
+    public decimal? PendingInstallments { get; init; }
 }
 
 /// <summary>Lo que la grilla ofrece para una persona: sus productos y su saldo a favor.</summary>

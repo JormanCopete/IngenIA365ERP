@@ -126,23 +126,48 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
 
    Después se sube el **soporte**: queda colgado de la nota, se puede subir sólo mientras es borrador y no se borra nunca. Es obligatorio desde
    `Ajustes.SoporteDesdeMonto` mientras `Ajustes.ExigeSoporte` diga «Sí», y siempre si el motivo lo exige.
-2. **Líneas.** Debajo del encabezado está la grilla. En cada fila:
-   - la persona (buscador de terceros);
-   - la clase y la operación;
+2. **Líneas.** Debajo del encabezado está la grilla, como la de Comprobantes: **una línea por renglón**, columnas de ancho fijo y sin desplazamiento
+   horizontal (lo largo se corta con «…» y se lee completo al pasar el ratón). En cada fila:
+   - la persona: su documento; `≡` abre su estado de cuenta;
+   - la clase;
    - el producto, el concepto o la cuenta contable;
    - la modalidad;
-   - el valor en la columna débito o crédito;
-   - el detalle y, si la cuenta lo exige, el documento cruce.
+   - el valor, en la columna **Débito** o **Crédito**. **La columna dice la operación**, como en Comprobantes: al crédito se abona, se consigna o se
+     crea el saldo a favor o el anticipo; al débito se usa el saldo o el anticipo. En una cuenta contable, el lado;
+   - el detalle;
+   - `⧉` duplica, `⚖` cuadra la persona, `×` quita.
 
-   Los totales se ven al pie. «Guardar las líneas» reemplaza todas las del borrador.
+   **Bajo la línea activa sale un medio renglón** con lo que no cabe en ella:
+   - de un **producto**: el nombre de la persona, la operación, el saldo (lo que cancela el crédito, lo vencido con sus días, lo exigible y la cuota; lo
+     disponible y las cuotas pendientes de la cuenta) y **cómo quedaría** con todas las líneas de la nota sobre ese producto. En rojo, si se voltea:
+     un crédito al que le sobra el abono o un saldo a favor que no alcanza;
+   - de una **cuenta contable**: la cuenta con su saldo, el **tercero** (de fábrica, la persona de la línea; `≡` o **F7** lista los terceros con saldo
+     en la cuenta), el **documento cruce con su tipo** (`≡` o **F8** lista los documentos del tercero con saldo), el centro de costo y la sucursal,
+     según lo que exija la cuenta, **cada uno con su saldo**, y cómo quedaría. Si la nota deja la cuenta contra su naturaleza, lo dice (sólo aviso).
+     Son los mismos componentes y las mismas consultas del comprobante, por las rutas de la nota y con su permiso; los saldos son los contabilizados a
+     la fecha valor.
+
+   **La modalidad se sugiere** (en cursiva) cada vez que cambian el producto o el valor, mientras no la cambie a mano. No obliga a nada:
+
+   | Clase | Si | Sugiere |
+   |---|---|---|
+   | Crédito | El valor alcanza lo que lo cancela | Cancelación total |
+   | Crédito | Tiene vencido y el valor cabe en él | Lo vencido |
+   | Crédito | Sin vencido, el valor es la cuota del ciclo | La cuota del ciclo |
+   | Crédito | Otro caso | Valor libre |
+   | Aportes o ahorro | Tiene cuotas pendientes y el valor cabe en ellas | Cuotas |
+   | Aportes o ahorro | Otro caso | Libre |
+
+   Los totales se ven al pie. «Guardar las líneas» reemplaza todas las del borrador. Si hay muchas, las líneas se desplazan solas dentro de la grilla.
 
    **Al elegir la persona** sale su **estado de cuenta** en una ventana: sus créditos con la mora, lo vencido, lo exigible, la cuota del ciclo y lo que
    vale cancelarlos; sus cuentas, sus facturas a crédito, su saldo a favor y sus anticipos. «Ver cuotas» muestra las cuotas pendientes del crédito (lo
    mismo que la caja). Un clic en un valor, o en «Usar», llena la línea con la clase, el producto, la modalidad y el valor, y deja el cursor en el valor.
 
-   **Las líneas contables** buscan la cuenta por código o nombre, como Comprobantes, entre las habilitadas para «Ajustes de cartera». Según la cuenta
-   piden el tercero (de fábrica, la persona de la línea), el centro de costo, la sucursal y el documento cruce. **Al salir de cada campo** la línea se
-   valida con las reglas de la cuenta —las mismas con que se contabiliza— y el error se ve debajo de la línea.
+   **Las líneas contables** buscan la cuenta por código o nombre, como Comprobantes, entre las habilitadas para «Ajustes de cartera». Lo que la cuenta
+   pide va en el medio renglón. El documento cruce lleva **tipo** (los de Contabilidad: FV, CC…) y número; sin tipo se contabiliza como `OT`, como
+   antes. **Al salir de cada campo** la línea se valida con las reglas de la cuenta —las mismas con que se contabiliza— y el error se ve debajo de la
+   línea.
 
    **Con el teclado** (y con los botones de la barra de abajo):
 
@@ -156,14 +181,25 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    | Ctrl+D | Duplicar la línea |
    | F6 | Cuadrar la persona: una línea contable con la cuenta del motivo por lo que le falta |
    | Ctrl+Supr | Quitar la línea |
-   | F7 | Cargar desde plano |
-   | F8 | Revisar |
+   | F7 | Terceros con saldo en la cuenta de la línea contable |
+   | F8 | Documentos cruce con saldo del tercero |
    | F9 | Guardar las líneas |
+   | F10 | Revisar |
+   | Ctrl+Alt+P | Cargar desde plano |
+
+   F7 y F8 son las mismas del comprobante; hasta la entrega E eran el plano y «Revisar».
 3. **Revisar.** La revisión no graba nada. Dice:
    - **los problemas**: los que bloquean y los avisos, con fila y campo;
    - **el cuadre de cada persona**;
    - **los recibos que saldrán**;
    - **el comprobante previsto**, validado por el contrato contable.
+
+   **Avisa** (sin bloquear) de **lo que la nota deja volteado o sobregirado**, sumando todas sus líneas sobre el mismo producto:
+   - a un crédito le abona más de lo que lo cancela a la fecha valor (lo que sobra no lo recibe el crédito), o le abona justo la cancelación sin la
+     modalidad «Cancelación», o tiene «Cancelación» con otro valor;
+   - a una cuenta con «Cuotas» le consigna más de lo pendiente, o no tiene cuotas exigibles;
+   - una cuenta contable queda contra su naturaleza —por documento cruce si la cuenta lo exige, por tercero si lo exige, o la cuenta— y fue la nota la
+     que la empujó. Se consultan a lo sumo 60 saldos contables por revisión; si hay más, lo dice.
 
    Además **ensaya** los recibos y saldos contra Cartera y Recaudo en una transacción aparte que siempre se revierte. Lo que esos contratos
    rechazarían lo dice aquí: un crédito sin saldo, una cuenta cerrada, una factura ya pagada. La revisión sella una **huella** del contenido.
@@ -211,6 +247,7 @@ Las columnas son:
 | `tercero` | Documento, si no es la persona |
 | `centroDeCosto` y `sucursal` | Código o nombre |
 | `documentoCruce` | Si la cuenta lo exige |
+| `tipoDeCruce` | Código del tipo de documento cruce de Contabilidad (FV, CC…); vacío = `OT` |
 | `detalle` | Texto libre |
 
 Cargar **reemplaza las líneas** de la nota y llena su grilla. Las líneas se resuelven igual que en la pantalla: persona, producto, concepto y
