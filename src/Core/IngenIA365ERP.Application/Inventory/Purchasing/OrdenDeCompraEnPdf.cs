@@ -26,9 +26,17 @@ public sealed record ProveedorDeLaOrden(string Name, string TaxId, string? Check
 /// <summary>La bodega que recibe. (nuevo)</summary>
 public sealed record BodegaDeEntrega(string Code, string Name, string? Address);
 
-/// <summary>Una línea de la orden: producto, unidad, cantidad, precio pactado, descuento y neto. (nuevo)</summary>
+/// <summary>
+/// Una línea de la orden: producto, unidad, cantidad, precio pactado, descuento y neto. Desde el 2026-12-09 (pedido del dueño: la recepción
+/// impresa no decía qué IVA llevaba cada producto) también el bruto, para el porcentaje de descuento, y el IVA de la línea como se imprime
+/// («19 %», «Excluido»…; nulo si no hay cálculo). (nuevo)
+/// </summary>
 public sealed record LineaDeLaOrden(int LineNumber, string ProductCode, string ProductName, string UnitCode, decimal Quantity, decimal UnitPrice,
-    decimal DiscountAmount, decimal NetAmount);
+    decimal DiscountAmount, decimal NetAmount, decimal GrossAmount = 0m, string? Iva = null)
+{
+    /// <summary>El descuento como fracción del bruto; nulo sin descuento o sin bruto.</summary>
+    public decimal? DiscountRate => DiscountAmount > 0m && GrossAmount > 0m ? DiscountAmount / GrossAmount : null;
+}
 
 /// <summary>Un impuesto estimado de la orden, agrupado por tarifa (IVA, INC…; sin retenciones). (nuevo)</summary>
 public sealed record ImpuestoDeLaOrden(string TaxRateCode, string Kind, decimal? Rate, decimal Base, decimal Amount);
@@ -77,6 +85,23 @@ public sealed record OrdenDeCompraImprimible(
     /// <summary>Lo que se le debe al proveedor: el total menos las retenciones.</summary>
     public decimal AmountDue { get; init; }
 
+    /// <summary>
+    /// Los documentos relacionados («Orden de compra ORC-12», «Factura de proveedor 14 · FE102362»…), confirmados o anulados (2026-12-09).
+    /// </summary>
+    public IReadOnlyList<string> Vinculados { get; init; } = [];
+
+    /// <summary>«Contado» o «Crédito», del documento del proveedor propio o, en una recepción, del de su factura (2026-12-09).</summary>
+    public string? FormaDePago { get; init; }
+
+    /// <summary>Quién confirmó el documento (2026-12-09).</summary>
+    public string? ConfirmadaPor { get; init; }
+
+    /// <summary>
+    /// La advertencia sobre los impuestos impresos: en un documento confirmado sin foto tributaria (la recepción no la guarda) los impuestos
+    /// se calculan a su fecha, y si no cuadran con los totales registrados se dice (2026-12-09).
+    /// </summary>
+    public string? NotaDeImpuestos { get; init; }
+
     /// <summary>El título impreso según la clase.</summary>
     public string Titulo => DocumentosDeCompraEnPdf.Titulo(Class);
 
@@ -112,6 +137,8 @@ public sealed record OrdenDeCompraEnPdfDto(byte[] Pdf, string FileName, OrdenDeC
 /// </summary>
 public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTributarioDeCompra calculo, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
 {
+    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+
     public async Task<OrdenDeCompraImprimible> ArmarAsync(InventoryDocument orden, CancellationToken ct)
     {
         var tipo = orden.DocumentType ?? await db.InventoryDocumentTypes.AsNoTracking().FirstAsync(t => t.Id == orden.DocumentTypeId, ct);
@@ -142,13 +169,9 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
 
         var vivas = orden.Lines.Where(l => !l.IsDeleted).OrderBy(l => l.LineNumber).ToList();
         var productoIds = vivas.Select(l => l.ProductId).Distinct().ToList();
-        var productos = await db.Products.AsNoTracking().Where(p => productoIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => new { p.Code, p.Name }, ct);
+        var productos = await db.Products.AsNoTracking().Where(p => productoIds.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => new { p.Code, p.Name, p.VatSaleTreatment }, ct);
         var unidadIds = vivas.Select(l => l.UnitId).Distinct().ToList();
         var unidades = await db.UnitsOfMeasure.AsNoTracking().Where(u => unidadIds.Contains(u.Id)).ToDictionaryAsync(u => u.Id, u => u.Code, ct);
-        var lineas = vivas.Select(l => new LineaDeLaOrden(l.LineNumber, productos.GetValueOrDefault(l.ProductId)?.Code ?? string.Empty,
-            productos.GetValueOrDefault(l.ProductId)?.Name ?? string.Empty, unidades.GetValueOrDefault(l.UnitId) ?? string.Empty,
-            l.Quantity, l.UnitPrice, l.DiscountAmount, l.NetAmount)).ToList();
-
         IReadOnlyList<ImpuestoDeLaOrden> impuestos = [], retenciones = [];
         decimal subtotal = orden.Subtotal, descuentos = orden.DiscountTotal, impuestosTotal = orden.TaxTotal, total = orden.Total;
         decimal retenido = orden.WithholdingTotal, aPagar = orden.AmountDue;
@@ -156,11 +179,32 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
 
         // Lo confirmado (que no sea la orden) se imprime con la foto tributaria que guardó al confirmar y sus totales: lo que quedó
         // registrado, no un recálculo a hoy. La orden y los borradores siguen con el cálculo a la fecha del documento.
+        // 2026-12-09: la recepción confirmada no guarda foto tributaria (la guarda su factura) pero sí sus totales; sin foto, los renglones
+        // se calculan a la fecha del documento para mostrar el IVA y las retenciones, y se imprimen los totales registrados.
         IReadOnlyList<Domain.Taxes.RenglonTributario>? renglones = null;
+        string? notaDeImpuestos = null;
         if (!esOrden && orden.Status is DocumentStatus.Confirmed or DocumentStatus.Voided)
         {
             var tributaria = await db.DocumentTaxLines.AsNoTracking().Where(t => t.DocumentId == orden.Id).ToListAsync(ct);
-            if (tributaria.Count > 0) renglones = CalculoTributarioDeCompra.DesdeLaFoto(tributaria, new Dictionary<int, int>());
+            if (tributaria.Count > 0)
+            {
+                renglones = CalculoTributarioDeCompra.DesdeLaFoto(tributaria, vivas.ToDictionary(l => l.Id, l => l.LineNumber));
+            }
+            else if (orden.CounterpartyPersonId is not null && vivas.Count > 0)
+            {
+                var calculado = await calculo.CalcularAsync(orden, tipo, ct);
+                if (calculado.IsSuccess)
+                {
+                    renglones = calculado.Value.Renglones;
+                    var t = calculado.Value.Totales;
+                    notaDeImpuestos = orden.Class == DocumentClass.PurchaseReceipt
+                        ? "Impuestos y retenciones calculados a la fecha de la recepción; los definitivos los liquida la factura del proveedor."
+                        : "Impuestos y retenciones calculados a la fecha del documento.";
+                    if (t.TaxTotal != orden.TaxTotal || t.WithholdingTotal != orden.WithholdingTotal)
+                        notaDeImpuestos += $" El cálculo de hoy (impuestos {t.TaxTotal.ToString("N2", Co)}, retenciones {t.WithholdingTotal.ToString("N2", Co)}) "
+                            + "no coincide con lo registrado al confirmar: los totales impresos son los registrados.";
+                }
+            }
         }
         else if (orden.CounterpartyPersonId is not null && vivas.Count > 0)
         {
@@ -177,6 +221,36 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
         {
             impuestos = Agrupar(renglones.Where(r => !r.EsRetencion));
             if (!esOrden) retenciones = Agrupar(renglones.Where(r => r.EsRetencion));
+        }
+
+        // El IVA de cada línea (2026-12-09): la tarifa de su renglón o, si no lleva IVA, por qué (excluido, exento o sin IVA).
+        string? IvaDeLinea(InventoryDocumentLine l)
+        {
+            if (renglones is null) return null;
+            var iva = renglones.Where(r => r.Linea == l.LineNumber && r.Kind == Domain.Enums.Core.TaxKind.Iva && !r.EsRetencion).ToList();
+            if (iva.Count > 0)
+                return string.Join(" + ", iva.Select(r => r.Rate is { } tasa ? $"{(tasa * 100m).ToString("0.##", Co)} %" : r.TaxRateCode).Distinct());
+            return SinIva(productos.GetValueOrDefault(l.ProductId)?.VatSaleTreatment);
+        }
+        static string SinIva(Domain.Enums.Core.VatSaleTreatment? tratamiento) => tratamiento switch
+        {
+            Domain.Enums.Core.VatSaleTreatment.Excluded => "Excluido",
+            Domain.Enums.Core.VatSaleTreatment.Exempt => "Exento",
+            _ => "Sin IVA",
+        };
+
+        var lineas = vivas.Select(l => new LineaDeLaOrden(l.LineNumber, productos.GetValueOrDefault(l.ProductId)?.Code ?? string.Empty,
+            productos.GetValueOrDefault(l.ProductId)?.Name ?? string.Empty, unidades.GetValueOrDefault(l.UnitId) ?? string.Empty,
+            l.Quantity, l.UnitPrice, l.DiscountAmount, l.NetAmount, l.GrossAmount, IvaDeLinea(l))).ToList();
+
+        // Las líneas sin renglón de IVA también se ven en los totales, en cero y con su base (2026-12-09).
+        if (renglones is not null)
+        {
+            var sinIva = vivas.Where(l => l.NetAmount != 0m && !renglones.Any(r => r.Linea == l.LineNumber && r.Kind == Domain.Enums.Core.TaxKind.Iva))
+                .GroupBy(l => SinIva(productos.GetValueOrDefault(l.ProductId)?.VatSaleTreatment))
+                .Select(g => new ImpuestoDeLaOrden(string.Empty, $"IVA {g.Key.ToLower(Co)}", null, g.Sum(l => l.NetAmount), 0m))
+                .ToList();
+            if (sinIva.Count > 0) impuestos = [.. impuestos, .. sinIva];
         }
 
         static IReadOnlyList<ImpuestoDeLaOrden> Agrupar(IEnumerable<Domain.Taxes.RenglonTributario> renglones) => renglones
@@ -196,9 +270,45 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
         };
 
         var delProveedor = esOrden ? null : await db.SupplierInvoiceDetails.AsNoTracking().Where(d => d.DocumentId == orden.Id)
-            .Select(d => new { d.SupplierPrefix, d.SupplierNumber, d.Cufe, d.DueDate }).FirstOrDefaultAsync(ct);
+            .Select(d => new { d.SupplierPrefix, d.SupplierNumber, d.Cufe, d.DueDate, d.IsCredit }).FirstOrDefaultAsync(ct);
 
-        var elaboro = (usuarios is null ? null : await usuarios.DeUsuarioAsync(orden.CreatedByUserId, ct)) ?? await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == orden.CreatedByUserId).Select(u => u.Username).FirstOrDefaultAsync(ct);
+        // Los documentos relacionados (2026-12-09): la orden de la recepción, sus facturas, las notas, la anulación…
+        var vinculos = await db.DocumentLinks.AsNoTracking()
+            .Where(k => !k.IsDeleted && (k.SourceDocumentId == orden.Id || k.TargetDocumentId == orden.Id))
+            .Select(k => k.SourceDocumentId == orden.Id ? k.TargetDocumentId : k.SourceDocumentId)
+            .Distinct().ToListAsync(ct);
+        var relacionados = await db.InventoryDocuments.AsNoTracking()
+            .Where(d => vinculos.Contains(d.Id) && d.Id != orden.Id && (d.Status == DocumentStatus.Confirmed || d.Status == DocumentStatus.Voided))
+            .OrderBy(d => d.OperationDate).ThenBy(d => d.Id)
+            .Select(d => new { d.Id, d.Class, d.Prefix, d.Number, d.Status })
+            .ToListAsync(ct);
+        var relacionadosIds = relacionados.Select(d => d.Id).ToList();
+        var delProveedorRelacionado = await db.SupplierInvoiceDetails.AsNoTracking().Where(d => relacionadosIds.Contains(d.DocumentId))
+            .Select(d => new { d.DocumentId, d.SupplierPrefix, d.SupplierNumber, d.DueDate, d.IsCredit }).ToListAsync(ct);
+        var vinculados = relacionados.Select(d =>
+        {
+            var titulo = d.Class == DocumentClass.Voiding ? "Anulación" : Oracion(DocumentosDeCompraEnPdf.Titulo(d.Class));
+            var numero = VistaDeDocumentos.NumeroVisible(d.Prefix, d.Number);
+            var suyo = delProveedorRelacionado.FirstOrDefault(p => p.DocumentId == d.Id);
+            var texto = $"{titulo} {numero}";
+            if (suyo is not null && !string.IsNullOrWhiteSpace(suyo.SupplierNumber)) texto += $" · {suyo.SupplierPrefix}{suyo.SupplierNumber}";
+            if (d.Status == DocumentStatus.Voided) texto += " (anulada)";
+            return texto;
+        }).ToList();
+        static string Oracion(string titulo) => titulo.Length == 0 ? titulo : string.Concat(titulo[..1], titulo[1..].ToLower(Co));
+        var facturaRelacionada = delProveedorRelacionado.FirstOrDefault();
+        bool? credito = delProveedor?.IsCredit ?? facturaRelacionada?.IsCredit;
+
+        var elaboro = await NombreAsync(orden.CreatedByUserId);
+        var confirmo = orden.ConfirmedByUserId is int quien ? await NombreAsync(quien) : null;
+        if (confirmo is not null && orden.ConfirmedAt is { } el)
+        {
+            var local = new DateTimeOffset(DateTime.SpecifyKind(el, DateTimeKind.Utc)).ToOffset(IDateTimeService.DesfaseColombia);
+            confirmo += $" · {local.ToString("dd/MM/yyyy HH:mm", Co)}";
+        }
+
+        async Task<string?> NombreAsync(int usuario) => (usuarios is null ? null : await usuarios.DeUsuarioAsync(usuario, ct))
+            ?? await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == usuario).Select(u => u.Username).FirstOrDefaultAsync(ct);
         return new OrdenDeCompraImprimible(orden.PublicId, VistaDeDocumentos.NumeroVisible(orden.Prefix, orden.Number), tipo.Name, orden.Status,
             orden.OperationDate, orden.ExpectedDate, orden.Notes, cooperativa, proveedor, bodega, lineas, impuestos,
             subtotal, descuentos, impuestosTotal, total, elaboro, orden.ConfirmedAt)
@@ -208,8 +318,12 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
                 ? (esOrden ? null : orden.ExternalReference)
                 : $"{delProveedor.SupplierPrefix}{delProveedor.SupplierNumber}",
             Cufe = delProveedor?.Cufe,
-            DueDate = delProveedor?.DueDate ?? orden.DueDate,
+            DueDate = delProveedor?.DueDate ?? orden.DueDate ?? facturaRelacionada?.DueDate,
             Retenciones = retenciones,
+            Vinculados = vinculados,
+            FormaDePago = esOrden || credito is null ? null : credito.Value ? "Crédito" : "Contado",
+            ConfirmadaPor = confirmo,
+            NotaDeImpuestos = notaDeImpuestos,
             WithholdingTotal = esOrden ? 0m : retenido,
             AmountDue = esOrden ? total : aPagar,
         };
