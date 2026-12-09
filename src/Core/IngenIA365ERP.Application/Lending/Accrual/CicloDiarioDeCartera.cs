@@ -16,6 +16,7 @@ using IngenIA365ERP.Application.Lending.Integration;
 using IngenIA365ERP.Application.Lending.Ledger;
 using IngenIA365ERP.Application.Lending.Processes;
 using IngenIA365ERP.Application.Saas.NationalValues;
+using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Common.NationalValues;
 using IngenIA365ERP.Domain.Entities.Integration;
 using IngenIA365ERP.Domain.Entities.Lending.Integration;
@@ -517,7 +518,8 @@ public sealed class CicloDiarioDeCartera(
     /// <summary>
     /// Los bloqueos automáticos del paso (6): por mora (<c>Bloqueos.DiasDeMoraParaBloquear</c>, uno por crédito, que se levanta cuando el crédito
     /// se pone al día) y por retiro del asociado (FR-060: el maestro lo muestra retirado; se levanta cuando lo vuelve a mostrar activo). Nunca
-    /// duplica uno vigente.
+    /// duplica uno vigente. Desde el 2026-12-09 el reingreso en Asociados levanta el de retiro en el momento (<c>IReingresoEnCartera</c>); el
+    /// ciclo levanta los que queden, como antes.
     /// </summary>
     private async Task BloqueosAsync(IReadOnlyList<(CreditoCargado Cargado, Domain.Lending.Replay.EstadoDelCredito Estado)> creditos, DateOnly d, DateTime ahora,
         CancellationToken ct)
@@ -548,8 +550,8 @@ public sealed class CicloDiarioDeCartera(
         foreach (var p in maestro)
         {
             var afiliacion = afiliaciones.FirstOrDefault(a => a.PersonId == p.Id);
-            var retirado = !p.IsAssociate || (afiliacion?.WithdrawalDate is { } retiro && retiro <= d
-                                              && (afiliacion.RejoinDate is not { } reingreso || reingreso < retiro || reingreso > d));
+            // El día del ciclo puede ser pasado (se pone al día): cuentan las fechas, no el estado de hoy (la regla de la ficha, 2026-12-09).
+            var retirado = !p.IsAssociate || afiliacion is not null && Associate.RetiradoPorFechasEn(afiliacion.WithdrawalDate, afiliacion.RejoinDate, d);
             var clave = ClaveDeRetiro(p.PublicId);
             var vigente = vigentes.FirstOrDefault(b => b.Reason == DebtorBlockReason.AssociateWithdrawal && b.PersonId == p.Id);
             if (retirado && vigente is null)

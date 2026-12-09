@@ -7,9 +7,9 @@ namespace IngenIA365ERP.Application.Transport.Vehicles;
 
 /// <summary>
 /// La clase de vinculación del propietario, deducida y nunca guardada (feature 020, R4; FR-016): «asociado» si la persona es asociada
-/// vigente a la fecha, «externo» si no. Es la misma regla de afiliación vigente de Cartera y Comercial
-/// (<c>PersonaDeOriginacion.Retirado</c>), copiada a propósito: los módulos copian la regla en vez de referenciarse. El cambio de
-/// propietario sella la clase de cada lado en su evento.
+/// vigente a la fecha, «externo» si no. Es la regla de la ficha de asociado (<see cref="Associate.RetiradoEn(string?, DateOnly?, DateOnly?, DateOnly)"/>,
+/// desde el 2026-12-09; antes cada módulo la copiaba), la misma de Cartera y Comercial. El cambio de propietario sella la clase de cada lado en su
+/// evento.
 /// </summary>
 public static class AfiliacionVigente
 {
@@ -34,28 +34,18 @@ public static class AfiliacionVigente
             .ToListAsync(ct);
         foreach (var a in asociados)
         {
-            if (!Retirado(a.Status, a.WithdrawalDate, a.RejoinDate, fecha)) resultado[a.PersonId] = AffiliationClass.Associate;
+            if (!Associate.RetiradoEn(a.Status, a.WithdrawalDate, a.RejoinDate, fecha)) resultado[a.PersonId] = AffiliationClass.Associate;
         }
         return resultado;
     }
 
     /// <summary>
-    /// La misma regla que <see cref="DeVariasAsync"/>, como expresión que el motor traduce (2026-11-25, filtro por vinculación del listado de
-    /// vehículos): la ficha de asociado viva de una persona marcada asociada que no esté <see cref="Retirado"/> a la fecha. Una prueba fija que
-    /// dice lo mismo que <see cref="Retirado"/>.
+    /// La misma regla que <see cref="DeVariasAsync"/>, como consulta que el motor traduce (2026-11-25, filtro por vinculación del listado de
+    /// vehículos): las fichas de asociado vivas de personas marcadas asociadas que no estén retiradas a la fecha
+    /// (<see cref="Associate.NoRetiradoEn"/>, la expresión de la regla de la ficha).
     /// </summary>
-    public static System.Linq.Expressions.Expression<Func<Associate, bool>> VigenteEn(DateOnly fecha) =>
-        a => !a.IsDeleted && a.Person!.IsAssociate
-             && ((a.RejoinDate != null && a.RejoinDate <= fecha && (a.WithdrawalDate == null || a.RejoinDate >= a.WithdrawalDate))
-                 || !(a.Status == "R" || a.Status == "r" || (a.WithdrawalDate != null && a.WithdrawalDate <= fecha)));
-
-    /// <summary>Copia de la regla de Cartera: retirado si su estado es «R» o su retiro ya pasó, salvo un reingreso posterior.</summary>
-    public static bool Retirado(string? estado, DateOnly? retiro, DateOnly? reingreso, DateOnly fecha)
-    {
-        var reingresado = reingreso is { } r && r <= fecha && (retiro is null || r >= retiro);
-        if (reingresado) return false;
-        return string.Equals(estado, "R", StringComparison.OrdinalIgnoreCase) || retiro is { } w && w <= fecha;
-    }
+    public static IQueryable<Associate> VigentesEn(IQueryable<Associate> asociados, DateOnly fecha) =>
+        asociados.Where(a => !a.IsDeleted && a.Person!.IsAssociate).Where(Associate.NoRetiradoEn(fecha));
 
     public static string Texto(AffiliationClass clase) => clase == AffiliationClass.Associate ? "Asociado" : "Externo";
 }

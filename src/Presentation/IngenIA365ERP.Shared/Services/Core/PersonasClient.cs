@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Security;
 
 namespace IngenIA365ERP.Shared.Services.Core;
@@ -100,6 +101,14 @@ public sealed class PersonasClient(HttpClient http, CentralAuthClient auth)
     public Task<InvitationApiResult<EmptyResponse>> ActualizarAsociadoConPersonaAsync(Guid asociado, EdicionAsociadoConPersonaRequest request, CancellationToken ct = default) =>
         EnviarAsync<EmptyResponse>(HttpMethod.Put, $"/api/core/associates/{asociado}/with-person", request, ct);
 
+    /// <summary>
+    /// 2026-12-09: el reingreso de un asociado retirado (<c>POST /api/core/associates/{id}/rejoin</c>, <c>Core.Associates.Rejoin</c>), con la
+    /// <c>Idempotency-Key</c> de la operación que abrió el diálogo.
+    /// </summary>
+    public Task<InvitationApiResult<ReingresoDeAsociadoResultado>> ReingresarAsociadoAsync(Guid asociado, ReingresoDeAsociadoRequest request,
+        ClaveDeOperacion clave, CancellationToken ct = default) =>
+        EnviarAsync<ReingresoDeAsociadoResultado>(HttpMethod.Post, $"/api/core/associates/{asociado}/rejoin", request, ct, clave);
+
     /// <summary>Feature 029: afiliar a una persona existente corrigiendo sus datos en el mismo paso.</summary>
     public Task<InvitationApiResult<Guid>> AfiliarPersonaExistenteAsync(AfiliacionConCorreccionRequest request, CancellationToken ct = default) =>
         EnviarAsync<Guid>(HttpMethod.Post, "/api/core/associates/for-person", request, ct);
@@ -112,7 +121,8 @@ public sealed class PersonasClient(HttpClient http, CentralAuthClient auth)
     public Task<InvitationApiResult<Guid>> EmplearPersonaExistenteAsync(EmpleoConCorreccionRequest request, CancellationToken ct = default) =>
         EnviarAsync<Guid>(HttpMethod.Post, "/api/payroll/employees/for-person", request, ct);
 
-    private async Task<InvitationApiResult<T>> EnviarAsync<T>(HttpMethod metodo, string url, object? cuerpo, CancellationToken ct)
+    private async Task<InvitationApiResult<T>> EnviarAsync<T>(HttpMethod metodo, string url, object? cuerpo, CancellationToken ct,
+        ClaveDeOperacion? clave = null)
     {
         var token = auth.CurrentAccessToken;
         if (token is null)
@@ -122,6 +132,7 @@ public sealed class PersonasClient(HttpClient http, CentralAuthClient auth)
         {
             using var req = new HttpRequestMessage(metodo, url);
             if (cuerpo is not null) req.Content = JsonContent.Create(cuerpo);
+            clave?.Aplicar(req, cuerpo);
             var resp = await http.SendAsync(req, ct);
             return await CentralAuthApi.ParseAsync<T>(resp, ct);
         }
@@ -136,3 +147,18 @@ public sealed class PersonasClient(HttpClient http, CentralAuthClient auth)
         }
     }
 }
+
+/// <summary>El cuerpo del reingreso de un asociado: la fecha, el motivo y la versión de la ficha que se leyó (2026-12-09).</summary>
+public sealed record ReingresoDeAsociadoRequest(DateOnly RejoinDate, string Reason, string? Version);
+
+/// <summary>
+/// Lo que quedó del reingreso: la fecha, el retiro de Cartera desistido (si había), los bloqueos por retiro levantados y si el asociado tiene una
+/// cuenta de aportes viva (2026-12-09).
+/// </summary>
+public sealed record ReingresoDeAsociadoResultado(
+    DateOnly RejoinDate,
+    DateOnly? WithdrawalDate,
+    string? DesistedWithdrawalNumber,
+    int LiftedBlocks,
+    bool HasActiveContributionAccount,
+    string Version);

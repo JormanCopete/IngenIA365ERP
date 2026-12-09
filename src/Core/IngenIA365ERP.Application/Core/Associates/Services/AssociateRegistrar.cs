@@ -23,12 +23,15 @@ public sealed class AssociateRegistrar(
     ICurrentUserService currentUser)
 {
     /// <summary>El estado de un asociado vigente (<c>COR_Associates.Status</c>).</summary>
-    public const string EstadoVigente = "A";
+    public const string EstadoVigente = Associate.EstadoVigente;
 
     /// <summary>El estado de un asociado retirado.</summary>
-    public const string EstadoRetirado = "R";
+    public const string EstadoRetirado = Associate.EstadoRetirado;
 
     public const string RetiroEsDeCarteraCode = "Associate.WithdrawalOwnedByLending";
+
+    /// <summary>El código de sacar a un retirado de «retirado» a mano: eso es el reingreso (2026-12-09).</summary>
+    public const string UsarReingresoCode = "Associate.UseRejoin";
 
     /// <summary>
     /// Feature 014 (T102): el retiro lo tramita la Cartera; Asociados no retira por su cuenta. Es el error si el cambio de
@@ -40,8 +43,20 @@ public sealed class AssociateRegistrar(
                 "El retiro del asociado se radica y se aprueba en Cartera (Retiros de asociado): el estado cambia solo al aprobarse.")
             : null;
 
-    public static bool EsRetirado(string? estado) =>
-        string.Equals(estado?.Trim(), EstadoRetirado, StringComparison.OrdinalIgnoreCase);
+    public static bool EsRetirado(string? estado) => Associate.EsEstadoRetirado(estado);
+
+    /// <summary>
+    /// Decisión del dueño del 2026-12-09: un retirado no vuelve a vigente (ni a inactivo) cambiando el estado: se reingresa con «Reingresar…» en la
+    /// pestaña Afiliación, que pone la fecha de reingreso y levanta el bloqueo de Cartera. Cambiar sólo el estado lo dejaba «Activo» en la ficha y
+    /// retirado para todo lo demás, porque la fecha de retiro seguía puesta. Es el error si el cambio de <paramref name="estadoActual"/> a
+    /// <paramref name="estadoNuevo"/> saca a un retirado de «retirado»; nulo si no (un estado vacío no cambia nada).
+    /// </summary>
+    public static Error? ReactivacionQueEsDeReingreso(string? estadoActual, string? estadoNuevo) =>
+        EsRetirado(estadoActual) && !string.IsNullOrWhiteSpace(estadoNuevo) && !EsRetirado(estadoNuevo)
+            ? new Error(UsarReingresoCode,
+                "El asociado está retirado: para volver a activarlo use «Reingresar…» en la pestaña Afiliación, que registra la fecha de reingreso. "
+                + "El estado no se cambia a mano.")
+            : null;
 
     public async Task<Result<Associate>> PrepareAsync(Person person, AssociateInput input, CancellationToken ct)
     {

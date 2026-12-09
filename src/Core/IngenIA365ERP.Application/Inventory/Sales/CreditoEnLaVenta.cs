@@ -473,7 +473,7 @@ public sealed class CreditoEnLaVenta(
         {
             var asociado = await db.Associates.AsNoTracking().Where(a => a.PersonId == persona.Id && !a.IsDeleted)
                 .Select(a => new { a.Status, a.WithdrawalDate, a.RejoinDate }).FirstOrDefaultAsync(ct);
-            asociadoVigente = asociado is not null && !Retirado(asociado.Status, asociado.WithdrawalDate, asociado.RejoinDate, fecha);
+            asociadoVigente = asociado is not null && !Associate.RetiradoEn(asociado.Status, asociado.WithdrawalDate, asociado.RejoinDate, fecha);
         }
 
         var motivos = new List<Error>();
@@ -481,17 +481,6 @@ public sealed class CreditoEnLaVenta(
         if (clase == PaymentMeansClass.AssociateCredit && asociadoVigente != true) motivos.Add(ErroresDeCredito.NotAssociate(nombre));
         if (clase == PaymentMeansClass.CustomerCredit && !persona.IsCustomer) motivos.Add(ErroresDeCredito.NotCustomer(nombre));
         return new ElegibilidadDeCredito(persona, nombre, persona.IsAssociate, asociadoVigente, persona.IsCustomer, motivos);
-    }
-
-    /// <summary>
-    /// ¿El asociado tiene retiro a la fecha? Estado <c>R</c> o fecha de retiro cumplida, salvo un reingreso posterior al retiro que ya
-    /// rige.
-    /// </summary>
-    public static bool Retirado(string? estado, DateOnly? retiro, DateOnly? reingreso, DateOnly fecha)
-    {
-        var reingresado = reingreso is { } r && r <= fecha && (retiro is null || r >= retiro);
-        if (reingresado) return false;
-        return string.Equals(estado, "R", StringComparison.OrdinalIgnoreCase) || retiro is { } w && w <= fecha;
     }
 }
 

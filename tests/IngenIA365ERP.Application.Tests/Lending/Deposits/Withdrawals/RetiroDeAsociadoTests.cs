@@ -812,4 +812,112 @@ public sealed class RetiroDeAsociadoTests : IDisposable
         _a.Db.ChangeTracker.Clear();
         return cuenta;
     }
+
+    // ------------------------------------------------------------------------------------------------ reingreso (2026-12-09) --
+    // Pedido del dueño: el retirado vuelve con «Reingresar…» en la pestaña Afiliación, no cambiando el estado a mano. La Cartera desiste el retiro
+    // radicado o aprobado sin liquidar y levanta el bloqueo por retiro en la misma transacción; uno liquidado lo impide.
+
+    private Application.Lending.Integration.ReingresoDeCartera ReingresoEnCartera() => new(_a.Db, _a.Transaccion, _a.C.Cerrojo, _a.G.Actor, _a.G.Reloj);
+
+    private Application.Core.Associates.Commands.RejoinAssociate.RejoinAssociateCommandHandler Reingresar() =>
+        new(_a.Db, ReingresoEnCartera(), _a.G.Reloj, Substitute.For<ICurrentUserService>());
+
+    private static Application.Core.Associates.Commands.RejoinAssociate.RejoinAssociateCommand Reingreso(Guid asociado, DateOnly fecha) =>
+        new(asociado, fecha, "Volvió por solicitud aprobada en el acta 16") { OperationKey = Guid.NewGuid() };
+
+    /// <summary>Consume el aviso del retiro aprobado: Ana queda retirada en Asociados con la fecha efectiva.</summary>
+    private async Task<IngenIA365ERP.Domain.Entities.Core.Associate> AnaRetiradaEnAsociadosAsync()
+    {
+        var mensaje = await _a.Db.IntegrationMessages.AsNoTracking().SingleAsync(m => m.Type == RetiroDeAsociadoAprobadoV1.Type);
+        Ok(await new ConsumeMembershipWithdrawalApprovedCommandHandler(_a.Db, new MensajesEntrantes(_a.Db), _a.G.Reloj)
+            .Handle(new ConsumeMembershipWithdrawalApprovedCommand([mensaje.PublicId]), default));
+        _a.Db.ChangeTracker.Clear();
+        return await _a.Db.Associates.AsNoTracking().SingleAsync(a => a.PersonId == _a.C.Ana.Id);
+    }
+
+    /// <summary>El bloqueo por retiro que pone el ciclo diario.</summary>
+    private async Task BloqueoPorRetiroAsync()
+    {
+        _a.Db.DebtorBlocks.Add(IngenIA365ERP.Domain.Entities.Lending.Origination.DebtorBlock.Nuevo(_a.C.Ana.Id, DebtorBlockReason.AssociateWithdrawal,
+            Application.Lending.Accrual.CicloDiarioDeCartera.ClaveDeRetiro(_a.C.Ana.PublicId), _a.G.HoyLocal, null, null));
+        await _a.Db.SaveChangesAsync();
+        _a.Db.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task El_reingreso_desiste_el_retiro_aprobado_levanta_el_bloqueo_y_deja_al_asociado_vigente_una_sola_vez()
+    {
+        await AnaConAportesAsync();
+        var retiro = await AprobadoAsync();
+        var asociado = await AnaRetiradaEnAsociadosAsync();
+        await BloqueoPorRetiroAsync();
+        asociado.RetiradoEn(_a.G.HoyLocal).Should().BeTrue();
+
+        // A mano, el estado no vuelve de «retirado»: eso es el reingreso.
+        var aMano = await new UpdateAssociateCommandHandler(_a.Db, _a.G.Reloj, Substitute.For<ICurrentUserService>())
+            .Handle(new UpdateAssociateCommand { PublicId = asociado.PublicId, Status = "A" }, default);
+        aMano.Error.Code.Should().Be(UpdateAssociateCommandHandler.UseRejoinCode);
+
+        var r = Ok(await Reingresar().Handle(Reingreso(asociado.PublicId, _a.G.HoyLocal), default));
+        r.DesistedWithdrawalNumber.Should().Be(retiro.Number);
+        r.LiftedBlocks.Should().Be(1);
+        r.HasActiveContributionAccount.Should().BeTrue("la cuenta de aportes no se toca");
+        r.RejoinDate.Should().Be(_a.G.HoyLocal);
+        _a.Db.ChangeTracker.Clear();
+
+        var ficha = await _a.Db.Associates.AsNoTracking().SingleAsync(a => a.PersonId == _a.C.Ana.Id);
+        ficha.Status.Should().Be(IngenIA365ERP.Domain.Entities.Core.Associate.EstadoVigente);
+        ficha.RejoinDate.Should().Be(_a.G.HoyLocal);
+        ficha.WithdrawalDate.Should().Be(asociado.WithdrawalDate, "la historia del retiro se conserva");
+        ficha.RetiradoEn(_a.G.HoyLocal).Should().BeFalse();
+        r.Version.Should().Be(Application.Common.Concurrencia.VersionDeRegistro.De(ficha));
+
+        var desistido = await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync(w => w.PublicId == retiro.PublicId);
+        desistido.Status.Should().Be(MembershipWithdrawalStatus.Desisted);
+        desistido.DesistReason.Should().Contain("Reingreso del asociado").And.Contain("acta 16");
+        var bloqueo = await _a.Db.DebtorBlocks.AsNoTracking().SingleAsync(b => b.PersonId == _a.C.Ana.Id);
+        bloqueo.Vigente.Should().BeFalse();
+        bloqueo.LiftReason.Should().StartWith(Application.Lending.Integration.ReingresoDeCartera.MotivoDelLevantamiento);
+
+        // Nada de reingreso doble.
+        (await Reingresar().Handle(Reingreso(asociado.PublicId, _a.G.HoyLocal), default)).Error.Code
+            .Should().Be(Application.Core.Associates.Commands.RejoinAssociate.RejoinAssociateCommandHandler.CodigoNoRetirado);
+    }
+
+    [Fact]
+    public async Task Un_retiro_liquidado_impide_el_reingreso_hasta_pagarlo()
+    {
+        await AnaConAportesAsync();
+        var retiro = await AprobadoAsync();
+        var previa = await PreviaAsync(retiro.PublicId);
+        Ok(await LiquidarAsync(retiro.PublicId, previa.Sha256));
+        var asociado = await AnaRetiradaEnAsociadosAsync();
+
+        var r = await Reingresar().Handle(Reingreso(asociado.PublicId, _a.G.HoyLocal), default);
+        r.Error.Code.Should().Be(ErroresDeRetiro.CodigoLiquidadoImpideReingreso);
+        r.Error.Message.Should().Contain(retiro.Number);
+        _a.Db.ChangeTracker.Clear();
+        (await _a.Db.Associates.AsNoTracking().SingleAsync(a => a.PersonId == _a.C.Ana.Id)).Status
+            .Should().Be(IngenIA365ERP.Domain.Entities.Core.Associate.EstadoRetirado);
+        (await _a.Db.MembershipWithdrawals.AsNoTracking().SingleAsync(w => w.PublicId == retiro.PublicId)).Status
+            .Should().Be(MembershipWithdrawalStatus.Settled);
+    }
+
+    [Fact]
+    public async Task El_reingreso_sin_retiro_vivo_solo_levanta_el_bloqueo_y_la_Cartera_exige_transaccion()
+    {
+        await AnaConAportesAsync();
+        await BloqueoPorRetiroAsync();
+
+        var hecho = Ok(await ReingresoEnCartera().ReingresarAsync(new SolicitudDeReingresoEnCartera(_a.C.Ana.PublicId, _a.G.HoyLocal, "acta 16"), default));
+        hecho.DesistedWithdrawalNumber.Should().BeNull();
+        hecho.LiftedBlocks.Should().Be(1);
+        await _a.Db.SaveChangesAsync();
+        _a.Db.ChangeTracker.Clear();
+        (await _a.Db.DebtorBlocks.AsNoTracking().SingleAsync(b => b.PersonId == _a.C.Ana.Id)).Vigente.Should().BeFalse();
+
+        _a.EnTransaccion = false;
+        (await ReingresoEnCartera().ReingresarAsync(new SolicitudDeReingresoEnCartera(_a.C.Ana.PublicId, _a.G.HoyLocal, "acta 16"), default))
+            .Error.Code.Should().Be("Lending.Contract.TransactionRequired");
+    }
 }

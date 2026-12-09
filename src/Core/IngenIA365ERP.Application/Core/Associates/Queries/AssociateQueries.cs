@@ -174,7 +174,27 @@ public record AssociateEditDto(
     string? SpousePosition,
     string? SpouseProfession,
     // Feature 029 (FR-010): la versión que leyó la ficha.
-    string? Version = null);
+    string? Version = null)
+{
+    // 2026-12-09 (reingreso del asociado): la historia del retiro, de sólo lectura en la pestaña Afiliación, y si hoy está retirado por la regla de
+    // la ficha (Associate.RetiradoEn): de eso depende que la pantalla ofrezca «Reingresar…» y bloquee el estado.
+    public DateOnly? WithdrawalDate { get; init; }
+
+    public string? WithdrawalReasonName { get; init; }
+
+    public DateOnly? RejoinDate { get; init; }
+
+    public bool IsWithdrawn { get; init; }
+
+    /// <summary>Los cuatro datos del retiro y el reingreso, a la fecha <paramref name="hoy"/>.</summary>
+    public AssociateEditDto ConRetiro(IngenIA365ERP.Domain.Entities.Core.Associate a, DateOnly hoy) => this with
+    {
+        WithdrawalDate = a.WithdrawalDate,
+        WithdrawalReasonName = a.WithdrawalReason?.Name,
+        RejoinDate = a.RejoinDate,
+        IsWithdrawn = a.RetiradoEn(hoy),
+    };
+}
 
 /// <summary>
 /// Recupera el rol asociado para una persona dada (si existe).
@@ -182,7 +202,7 @@ public record AssociateEditDto(
 /// </summary>
 public record GetAssociateByPersonIdQuery(Guid PersonPublicId) : IRequest<Result<AssociateEditDto>>;
 
-public class GetAssociateByPersonIdQueryHandler(IApplicationDbContext context)
+public class GetAssociateByPersonIdQueryHandler(IApplicationDbContext context, IDateTimeService? reloj = null)
     : IRequestHandler<GetAssociateByPersonIdQuery, Result<AssociateEditDto>>
 {
     public async Task<Result<AssociateEditDto>> Handle(GetAssociateByPersonIdQuery request, CancellationToken ct)
@@ -196,6 +216,7 @@ public class GetAssociateByPersonIdQueryHandler(IApplicationDbContext context)
             .Include(a => a.Section)
             .Include(a => a.Advisor)
             .Include(a => a.Committee)
+            .Include(a => a.WithdrawalReason)
             .FirstOrDefaultAsync(a => a.Person.PublicId == request.PersonPublicId && !a.IsDeleted, ct);
 
         if (entity is null)
@@ -229,13 +250,19 @@ public class GetAssociateByPersonIdQueryHandler(IApplicationDbContext context)
             entity.IsFromGovernment, entity.IsPublicResourceAdmin, entity.IsPensioner, entity.IsInsubordinate,
             entity.IsOnVacation, entity.IsOnUnpaidLeave,
             entity.SpouseEmployer, entity.SpouseSalary, entity.SpousePosition, entity.SpouseProfession,
-            VersionDeRegistro.De(entity)));
+            VersionDeRegistro.De(entity)).ConRetiro(entity, HoyDeLaFicha.Hoy(reloj)));
     }
 }
 
 public record GetAssociateByIdQuery(Guid PublicId) : IRequest<Result<AssociateEditDto>>;
 
-public class GetAssociateByIdQueryHandler(IApplicationDbContext context)
+/// <summary>Hoy en Colombia para la regla del retiro; sin reloj (un doble de prueba), el reloj del sistema.</summary>
+internal static class HoyDeLaFicha
+{
+    public static DateOnly Hoy(IDateTimeService? reloj) => reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5));
+}
+
+public class GetAssociateByIdQueryHandler(IApplicationDbContext context, IDateTimeService? reloj = null)
     : IRequestHandler<GetAssociateByIdQuery, Result<AssociateEditDto>>
 {
     public async Task<Result<AssociateEditDto>> Handle(GetAssociateByIdQuery request, CancellationToken ct)
@@ -249,6 +276,7 @@ public class GetAssociateByIdQueryHandler(IApplicationDbContext context)
             .Include(a => a.Section)
             .Include(a => a.Advisor)
             .Include(a => a.Committee)
+            .Include(a => a.WithdrawalReason)
             .FirstOrDefaultAsync(a => a.PublicId == request.PublicId && !a.IsDeleted, ct);
 
         if (entity is null)
@@ -311,6 +339,6 @@ public class GetAssociateByIdQueryHandler(IApplicationDbContext context)
             entity.SpouseSalary,
             entity.SpousePosition,
             entity.SpouseProfession,
-            VersionDeRegistro.De(entity)));
+            VersionDeRegistro.De(entity)).ConRetiro(entity, HoyDeLaFicha.Hoy(reloj)));
     }
 }

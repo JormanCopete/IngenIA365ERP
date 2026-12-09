@@ -12,7 +12,8 @@ namespace IngenIA365ERP.Application.Core.Associates.Commands.UpdateAssociate;
 /// Actualiza datos del rol asociado. La fila debe existir previamente.
 /// Datos personales se editan via UpdatePersonCommand desde la misma UI.
 /// Feature 014 (T102, E-04, FR-124): el retiro del asociado nace en la Cartera; aquí ya no se cambia el estado a retirado
-/// (<c>Associate.WithdrawalOwnedByLending</c>): lo cambia el consumo de <c>RetiroDeAsociadoAprobado</c>.
+/// (<c>Associate.WithdrawalOwnedByLending</c>): lo cambia el consumo de <c>RetiroDeAsociadoAprobado</c>. Desde el 2026-12-09 tampoco se saca de
+/// «retirado» (<c>Associate.UseRejoin</c>): eso es el reingreso, <c>RejoinAssociateCommand</c>.
 /// </summary>
 public record UpdateAssociateCommand : IRequest<Result>
 {
@@ -63,6 +64,8 @@ public class UpdateAssociateCommandHandler(
     /// <summary>El estado de un asociado retirado.</summary>
     public const string EstadoRetirado = AssociateRegistrar.EstadoRetirado;
 
+    public const string UseRejoinCode = AssociateRegistrar.UsarReingresoCode;
+
     public async Task<Result> Handle(UpdateAssociateCommand request, CancellationToken ct)
     {
         var entity = await context.Associates
@@ -73,6 +76,10 @@ public class UpdateAssociateCommandHandler(
         // Feature 014 (T102): el retiro lo tramita la Cartera; Asociados no retira por su cuenta.
         if (AssociateRegistrar.RetiroQueEsDeCartera(entity.Status, request.Status) is { } retiroDeCartera)
             return Result.Failure(retiroDeCartera);
+
+        // 2026-12-09: y tampoco reactiva a mano a un retirado; eso es el reingreso (RejoinAssociateCommand).
+        if (AssociateRegistrar.ReactivacionQueEsDeReingreso(entity.Status, request.Status) is { } reingreso)
+            return Result.Failure(reingreso);
 
         // Lookups
         if (request.EmployerCompanyPublicId.HasValue)

@@ -149,6 +149,26 @@ public class MembershipWithdrawal : AuditableEntity
         DesistReason = Recortar(motivo, LargoDelMotivoDeDesistimiento);
     }
 
+    /// <summary>¿El reingreso del asociado lo desiste? Radicado o aprobado sin liquidar: los aportes no se han cruzado ni la cuenta cerrado.</summary>
+    public bool LoDesisteElReingreso => Status is MembershipWithdrawalStatus.Filed or MembershipWithdrawalStatus.Approved;
+
+    /// <summary>
+    /// Decisión del dueño del 2026-12-09: el reingreso del asociado (Asociados › Registro) desiste el retiro radicado o aprobado y sin liquidar,
+    /// en la misma operación y con su motivo. No hay nada que revertir: aprobar sólo avisó a Asociados; la cuenta de aportes sigue abierta. El
+    /// liquidado o por rehacer no se desiste: impide el reingreso hasta que se pague.
+    /// </summary>
+    public void DesistirPorReingreso(string motivo, DateTime instante)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(motivo);
+        if (!LoDesisteElReingreso)
+            throw new ReglaDeCarteraException(new ProblemaDeCartera(CodigoTransicionInvalida,
+                $"El retiro {Number} está en «{Status}» y el reingreso no lo desiste.",
+                new Dictionary<string, object?> { ["from"] = Status.ToString(), ["to"] = MembershipWithdrawalStatus.Desisted.ToString() }));
+        Status = MembershipWithdrawalStatus.Desisted;
+        DesistedAt = instante;
+        DesistReason = Recortar(motivo, LargoDelMotivoDeDesistimiento);
+    }
+
     /// <summary>
     /// Aprueba con el punto del acta (nulo si la cooperativa no lo exige, <c>Captaciones.RetiroExigeActa</c>) y la fecha efectiva; el mensaje a
     /// Asociados nace en el mismo guardado.
