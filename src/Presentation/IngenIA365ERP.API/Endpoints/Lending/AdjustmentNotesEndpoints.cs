@@ -65,6 +65,17 @@ public class AdjustmentNotesEndpoints : ICarterModule
             .WithName("Lending_Adjustments_Accounts")
             .RequirePermission(Leer);
 
+        // 2026-12-08 (entrega D): el detalle de un crédito de la persona para la ventana de estado de cuenta, y revisar una línea al salir del campo.
+        g.MapGet("/persons/{personId:guid}/loans/{loanId:guid}", async (Guid personId, Guid loanId, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetAdjustmentLoanDetailQuery(personId, loanId), ct))
+            .WithName("Lending_Adjustments_LoanDetail")
+            .RequirePermission(Leer);
+
+        g.MapPost("/{id:guid}/lines/validate", async (Guid id, AdjustmentLineInput body, ISender sender, CancellationToken ct) =>
+                await sender.Send(new ValidateAdjustmentLineQuery(id, body), ct))
+            .WithName("Lending_Adjustments_ValidateLine")
+            .RequirePermission(Registrar);
+
         // -------------------------------------------------------------------------------------------------------- la nota --
         g.MapPost("/", async (AdjustmentNoteHeaderInput body, HttpContext http, ISender sender, CancellationToken ct) =>
                 LendingGroup.Creado(await sender.Send(new CreateAdjustmentNoteCommand(body) { OperationKey = http.ClaveDeOperacion() }, ct),

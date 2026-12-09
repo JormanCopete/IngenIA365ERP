@@ -232,11 +232,16 @@ public sealed class ReglasDeLaNotaDeAjuste(
         // ------------------------------------------------------------------------------------------------------ soporte --
         var totalDebitos = lineas.Where(ContenidoDeLaNota.EsDebito).Sum(l => l.Amount);
         var totalCreditos = lineas.Where(l => !ContenidoDeLaNota.EsDebito(l)).Sum(l => l.Amount);
+        // 2026-12-08 (entrega D, D-D4): con «Ajustes.ExigeSoporte» en «No» el monto no lo exige y sólo se avisa; el motivo que lo exige, sí.
+        var exigePorMonto = await SiNoAsync(ParametrosDeCartera.AjustesExigeSoporte, nota.ValueDate, porDefecto: true, ct);
         var soporteDesde = await DecimalAsync(ParametrosDeCartera.AjustesSoporteDesdeMonto, nota.ValueDate, ct) ?? 0m;
-        if (nota.SupportAttachmentPublicId is null && (carga.Motivo?.RequiresSupport == true || totalCreditos >= soporteDesde))
-            Bloquea(null, "support", carga.Motivo?.RequiresSupport == true
-                ? $"El motivo {carga.Motivo.Code} exige soporte: adjúntelo a la nota."
-                : string.Create(Co, $"Las notas desde {soporteDesde:C0} («Ajustes.SoporteDesdeMonto») llevan soporte: adjúntelo a la nota."));
+        if (nota.SupportAttachmentPublicId is null)
+        {
+            if (carga.Motivo?.RequiresSupport == true) Bloquea(null, "support", $"El motivo {carga.Motivo.Code} exige soporte: adjúntelo a la nota.");
+            else if (exigePorMonto && totalCreditos >= soporteDesde)
+                Bloquea(null, "support", string.Create(Co, $"Las notas desde {soporteDesde:C0} («Ajustes.SoporteDesdeMonto») llevan soporte: adjúntelo a la nota."));
+            else if (lineas.Count > 0) Avisa(null, "support", "La nota va sin soporte adjunto.");
+        }
 
         // ------------------------------------------------------------------------------------------- puente y comprobante --
         var conRecibo = lineas.Any(l => ContenidoDeLaNota.VaEnElRecibo(l.Kind));
@@ -253,6 +258,13 @@ public sealed class ReglasDeLaNotaDeAjuste(
 
         IReadOnlyList<LineaDeComprobanteDto> vista = [];
         string? tipo = null;
+        // 2026-12-08 (entrega D): con un solo comprobante, también una nota sin líneas contables lo necesita (sus recibos y saldos van en él).
+        var unSolo = await UnSoloComprobanteAsync(lector, nota.ValueDate, ct);
+        if (unSolo && !conContables && AplicacionDeNotaDeAjuste.Toca(carga))
+        {
+            tipo = await TipoDeComprobanteAsync(lector, nota.ValueDate, ct);
+            if (tipo is null) Bloquea(null, "voucher", SinTipoDeComprobante().Message, CodigoSinTipoDeComprobante);
+        }
         if (conContables && carga.OficinaPublicId != Guid.Empty)
         {
             tipo = await TipoDeComprobanteAsync(lector, nota.ValueDate, ct);
@@ -277,11 +289,13 @@ public sealed class ReglasDeLaNotaDeAjuste(
         var simulada = false;
         if (ensayar && problemas.All(p => !p.Blocking) && AplicacionDeNotaDeAjuste.Toca(carga))
         {
-            var ensayo = await aplicacion.EnsayarAsync(nota.PublicId, ct);
+            var ensayo = await aplicacion.EnsayarAsync(nota.PublicId, tipo, unSolo, ct);
             if (ensayo is not null)
             {
                 simulada = true;
-                problemas.AddRange(ensayo);
+                problemas.AddRange(ensayo.Problemas);
+                // Con un solo comprobante, la vista es el comprobante entero que saldría (las líneas de la nota y las de sus recibos y saldos).
+                if (ensayo.Comprobante is { Count: > 0 } completo) vista = completo;
             }
         }
 
@@ -309,6 +323,20 @@ public sealed class ReglasDeLaNotaDeAjuste(
         numeroDeLinea >= 1 && numeroDeLinea <= previsto.Ordinales.Count ? previsto.Ordinales[numeroDeLinea - 1] : null;
 
     private static string Campo(string? campo) => string.IsNullOrWhiteSpace(campo) ? "voucher" : char.ToLowerInvariant(campo[0]) + campo[1..];
+
+    private async Task<bool> SiNoAsync(string clave, DateOnly fecha, bool porDefecto, CancellationToken ct)
+    {
+        var leido = await lector.LeerComoAsync<bool>(ParametrosDeCartera.Modulo, clave, fecha, ct: ct);
+        return leido.IsSuccess ? leido.Value : porDefecto;
+    }
+
+    /// <summary>¿La nota va en un solo comprobante a la fecha (<c>Ajustes.UnSoloComprobante</c>)? Sin el parámetro, no.</summary>
+    public static async Task<bool> UnSoloComprobanteAsync(ILectorDeParametros lector, DateOnly fecha, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(lector);
+        var leido = await lector.LeerComoAsync<bool>(ParametrosDeCartera.Modulo, ParametrosDeCartera.AjustesUnSoloComprobante, fecha, ct: ct);
+        return leido.IsSuccess && leido.Value;
+    }
 
     private async Task<int?> EnteroAsync(string clave, DateOnly fecha, CancellationToken ct) =>
         await DecimalAsync(clave, fecha, ct) is { } d ? (int)d : null;

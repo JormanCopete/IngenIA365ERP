@@ -88,7 +88,8 @@ public sealed class FuenteDeAprobacionDeAjustes(
             if (revision.Bloquea) return Result.Failure<EstadoDeFuenteDto>(ErroresDeAjustes.Invalida(revision.Bloqueantes));
 
             var tipo = await ReglasDeLaNotaDeAjuste.TipoDeComprobanteAsync(lector, nota.ValueDate, ct);
-            var aplicada = await aplicacion.AplicarAsync(carga, tipo, ct);
+            var unSolo = await ReglasDeLaNotaDeAjuste.UnSoloComprobanteAsync(lector, nota.ValueDate, ct);
+            var aplicada = await aplicacion.AplicarAsync(carga, tipo, unSolo, ct);
             if (aplicada.IsFailure) return Result.Failure<EstadoDeFuenteDto>(aplicada.Error);
 
             nota.Aplicar(aprobador, nombre, _metodo.ToString(), aplicada.Value.ComprobantePublicId, aplicada.Value.NumeroDeComprobante, reloj.UtcNow);

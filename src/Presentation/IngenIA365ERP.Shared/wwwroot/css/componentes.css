@@ -2020,3 +2020,7 @@ input[type="checkbox"], input[type="radio"] {
 .tabla-de-eleccion td.columna-check, .tabla-de-eleccion th.columna-check { width: 2rem; text-align: center; }
 .problema-de-linea { color: var(--peligro-texto); font-size: var(--texto-sm); }
 .data-grid tr.fila-activa > td { background: var(--acento-suave); }
+
+/* 2026-12-08 (feature 035, entrega D): lo que pide la cuenta en una línea contable de la nota de ajuste —tercero, centro, sucursal, cruce— debajo del detalle. */
+.campos-contables { display: flex; flex-wrap: wrap; gap: var(--gap-sm); align-items: center; margin-top: var(--gap-sm); }
+.campos-contables .e-input { min-width: 9rem; flex: 1 1 9rem; }

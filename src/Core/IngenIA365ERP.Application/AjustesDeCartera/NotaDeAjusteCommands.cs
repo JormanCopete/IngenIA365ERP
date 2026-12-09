@@ -1,5 +1,8 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Ajustes;
 using IngenIA365ERP.Application.Accounting.Posting;
+using IngenIA365ERP.Application.Common.Integration;
+using IngenIA365ERP.Domain.Entities.Accounting.Transactions;
 using IngenIA365ERP.Application.Attachments.Common;
 using IngenIA365ERP.Application.Common.Approvals;
 using IngenIA365ERP.Application.Common.Audit;
@@ -502,7 +505,10 @@ public sealed class VoidAdjustmentNoteCommandHandler(
     NotasDeAjuste notas,
     IActorActual actorActual,
     LendingAuditEmitter auditoria,
-    IDateTimeService reloj) : IRequestHandler<VoidAdjustmentNoteCommand, Result<AdjustmentNoteDto>>
+    IDateTimeService reloj,
+    EmisorDeMensajes emisor,
+    ComprobanteUnicoDeAjuste unico,
+    ComprobanteDeLaNota comprobanteDeLaNota) : IRequestHandler<VoidAdjustmentNoteCommand, Result<AdjustmentNoteDto>>
 {
     public async Task<Result<AdjustmentNoteDto>> Handle(VoidAdjustmentNoteCommand request, CancellationToken ct)
     {
@@ -521,6 +527,10 @@ public sealed class VoidAdjustmentNoteCommandHandler(
 
             // Cerrojos de Recaudo primero (pagadores y recibos), después Cartera y Contabilidad.
             var recibos = carga.Lineas.Where(l => l.ReceiptPublicId is not null).Select(l => l.ReceiptPublicId!.Value).Distinct().ToList();
+            // 2026-12-08 (entrega D, D-D3): si la nota salió en un solo comprobante, su anulación también: un solo espejo.
+            var unSolo = nota.AccountingDocumentPublicId is { } aplicado && AplicacionDeNotaDeAjuste.Toca(carga)
+                         && await unico.EnElMismoComprobanteAsync(aplicado, recibos, ct);
+            var marca = emisor.Marca;
             if (AplicacionDeNotaDeAjuste.Toca(carga))
                 await recaudo.TomarCerrojosAsync(AplicacionDeNotaDeAjuste.PersonasEnOrden(carga).Select(p => p.PublicId).ToList(), recibos, ct);
             foreach (var recibo in recibos)
@@ -541,8 +551,20 @@ public sealed class VoidAdjustmentNoteCommandHandler(
                     .FirstOrDefaultAsync(d => d.PublicId == comprobante, ct);
                 if (original is null) return Result.Failure<AdjustmentNoteDto>(new Error("Lending.Adjustment.VoucherNotFound",
                     $"No se encontró el comprobante {nota.VoucherNumber} de la nota."));
-                var reversado = await poster.PrepareReversalAsync(original, hoy, detalle,
-                    new AccountingOrigin(ModuloContable.Ajustes, ComprobanteDeLaNota.TipoDeOrigen, nota.PublicId), ct);
+                var origen = new AccountingOrigin(ModuloContable.Ajustes, ComprobanteDeLaNota.TipoDeOrigen, nota.PublicId);
+                Result<AccountingDocument> reversado;
+                if (unSolo)
+                {
+                    var tipo = original.VoucherType?.Code ?? string.Empty;
+                    var propias = await comprobanteDeLaNota.ArmarAsync(carga, tipo, ct);
+                    if (propias.IsFailure) return Result.Failure<AdjustmentNoteDto>(propias.Error);
+                    // Los hechos de la anulación tienen que estar en la base (de esta transacción) para leerlos como los lee Contabilidad.
+                    await db.SaveChangesAsync(ct);
+                    reversado = await unico.AnularAsync(original, propias.Value?.Solicitud.Lines ?? [],
+                        new PostingRequest(tipo, hoy, detalle.Length <= AccountingPoster.LargoDeDescripcion ? detalle : detalle[..AccountingPoster.LargoDeDescripcion],
+                            origen, []), emisor.AContabilidadDesde(marca), ct);
+                }
+                else reversado = await poster.PrepareReversalAsync(original, hoy, detalle, origen, ct);
                 if (reversado.IsFailure) return Result.Failure<AdjustmentNoteDto>(reversado.Error);
                 reverso = reversado.Value.PublicId;
             }

@@ -424,6 +424,7 @@ public static class DependencyInjection
         // 2026-12-04 (feature 035): las notas de ajuste de cartera (Recaudo ofrece recibos sin caja y saldos a favor; la nota usa).
         services.AddScoped<Receipts.Integration.AjustesEnRecaudo>();
         services.AddScoped<Common.Integration.Receipts.IAjustesEnRecaudo>(sp => sp.GetRequiredService<Receipts.Integration.AjustesEnRecaudo>());
+        services.AddScoped<Accounting.Ajustes.ComprobanteUnicoDeAjuste>();
         services.AddScoped<AjustesDeCartera.ComprobanteDeLaNota>();
         services.AddScoped<AjustesDeCartera.AplicacionDeNotaDeAjuste>();
         services.AddScoped<AjustesDeCartera.ReglasDeLaNotaDeAjuste>();

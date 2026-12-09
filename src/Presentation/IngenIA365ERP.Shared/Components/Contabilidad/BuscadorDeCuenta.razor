@@ -12,7 +12,8 @@
    opción marcada se lleva a la vista: dentro de una grilla con desplazamiento la lista podía quedar tapada.
    2026-12-03 (pedido del dueño): con MinimoParaListar, desde ese número de caracteres la lista sale también en modo «ventana F2», por código
    o por nombre, como el buscador de personas. Enter toma el código exacto si lo hay; si no, la cuenta marcada; si no hay ninguna, la
-   ventana. *@
+   ventana.
+   2026-12-08 (feature 035): con Buscar, las cuentas salen de quien lo usa (las notas de ajuste de cartera). *@
 <div class="buscador-de-cuenta @(Compacto ? "buscador-compacto" : "")" data-enter="propio" @onkeydown="TeclaAsync" @onfocusout="Cerrar">
     @if (Cuenta is not null)
     {
@@ -84,6 +85,19 @@
     private bool Lista => !SoloCodigo || ListaEnModoCodigo;
     private string? _terminoBuscado;
 
+    /// <summary>
+    /// 2026-12-08 (feature 035, entrega D): de dónde salen las cuentas, si no es el plan de Contabilidad. Las notas de ajuste de cartera lo usan para buscar
+    /// sólo entre las cuentas que una nota puede usar (con su permiso de Cartera, sin pedir el de ver el plan). Nulo = el buscador de Contabilidad.
+    /// </summary>
+    [Parameter] public Func<string, CancellationToken, Task<IReadOnlyList<CuentaBuscadaDto>>>? Buscar { get; set; }
+
+    private async Task<IReadOnlyList<CuentaBuscadaDto>> CuentasAsync(string termino, bool soloMovimiento, CancellationToken ct)
+    {
+        if (Buscar is { } buscar) return await buscar(termino, ct);
+        var r = await Contabilidad.BuscarCuentasAsync(termino, Modulo, onlyMovement: soloMovimiento, ct: ct);
+        return r.IsSuccess ? r.Value! : [];
+    }
+
     /// <summary>La explicación de F1.</summary>
     [Parameter] public string? Ayuda { get; set; }
 
@@ -111,8 +125,7 @@
     {
         if (Cuenta is null && !string.IsNullOrWhiteSpace(CodigoInicial))
         {
-            var r = await Contabilidad.BuscarCuentasAsync(CodigoInicial, Modulo, onlyMovement: false);
-            var exacta = r.IsSuccess ? r.Value!.FirstOrDefault(c => c.Code == CodigoInicial) : null;
+            var exacta = (await CuentasAsync(CodigoInicial, soloMovimiento: false, CancellationToken.None)).FirstOrDefault(c => c.Code == CodigoInicial);
             if (exacta is not null) await CuentaChanged.InvokeAsync(exacta);
             CodigoInicial = null;
         }
@@ -167,9 +180,9 @@
         if (termino.Length < Minimo) { _resultados = []; _terminoBuscado = null; return; }
         _buscando = true;
         StateHasChanged();
-        var r = await Contabilidad.BuscarCuentasAsync(termino, Modulo, ct: ct);
+        var encontradas = await CuentasAsync(termino, soloMovimiento: true, ct);
         if (ct.IsCancellationRequested) return;
-        _resultados = r.IsSuccess ? [.. r.Value!] : [];
+        _resultados = [.. encontradas];
         _terminoBuscado = termino;
         _buscando = false;
         // El código exacto queda marcado si está en la lista; si no, la primera.
@@ -207,8 +220,8 @@
     {
         var codigo = _termino.Trim();
         if (codigo.Length == 0) return;
-        var r = await Contabilidad.BuscarCuentasAsync(codigo, Modulo);
-        var exacta = r.IsSuccess ? r.Value!.FirstOrDefault(c => string.Equals(c.Code, codigo, StringComparison.OrdinalIgnoreCase)) : null;
+        var exacta = (await CuentasAsync(codigo, soloMovimiento: true, CancellationToken.None))
+            .FirstOrDefault(c => string.Equals(c.Code, codigo, StringComparison.OrdinalIgnoreCase));
         if (exacta is not null) { await ElegirAsync(exacta); return; }
         await OnBuscarEnVentana.InvokeAsync(codigo);
     }

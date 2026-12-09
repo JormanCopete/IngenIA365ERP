@@ -112,6 +112,18 @@ public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnReca
     }
 
     /// <summary>
+    /// 2026-12-08 (entrega D): la solicitud sin líneas (tipo, fecha, descripción y origen de la nota), para el comprobante único de una nota sin líneas
+    /// contables: lo que traen sus recibos y saldos va detrás.
+    /// </summary>
+    public static PostingRequest Vacio(CargaDeLaNota carga, string tipoDeComprobante)
+    {
+        ArgumentNullException.ThrowIfNull(carga);
+        var nota = carga.Nota;
+        return new PostingRequest(tipoDeComprobante, nota.ValueDate, Recortar($"Nota de ajuste {nota.Number}: {nota.Description.Trim()}", AccountingPoster.LargoDeDescripcion),
+            new AccountingOrigin(ModuloContable.Ajustes, TipoDeOrigen, nota.PublicId), []);
+    }
+
+    /// <summary>
     /// La cuenta del puente para los hechos de Recaudo de la nota: la del recibo sin caja (<c>ReciboEmitido</c>) y la del saldo a favor ajustado
     /// (<c>SaldoAFavorAjustado</c>), con las dimensiones de la oficina. La revisión exige que existan y que sean la misma: si no, el puente no quedaría en cero.
     /// </summary>
