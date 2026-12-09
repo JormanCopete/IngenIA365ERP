@@ -1,0 +1,171 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject NotasDeAjusteClient Notas
+@inject INotificationService Notification
+
+@* 2026-12-08 (feature 035, entrega D; pedido del dueño: «al elegir la persona, una ventana pequeña con su estado de cuenta, productos y cuotas pendientes, y
+   elegir de ahí para llenar la línea»). La ventana sale al elegir la persona de una línea (o con F5): sus créditos con lo exigible, lo vencido, la cuota del
+   ciclo y lo que vale cancelarlos; sus cuentas de aportes y ahorro; sus facturas a crédito; su saldo a favor y sus anticipos. «Ver cuotas» trae el detalle
+   del crédito —el mismo que mira la caja (F4)—. Cada botón «Usar» devuelve la clase, el producto, la modalidad y el valor para la línea; la pantalla los
+   pone y deja el cursor en el valor. Se cierra con Esc. *@
+<SfDialog Visible="@Visible" VisibleChanged="@CambiarVisibilidad" Header="@($"Estado de cuenta · {Opciones?.Document} · {Opciones?.Name}")" Width="860px"
+          IsModal="true" ShowCloseIcon="true" CloseOnEscape="true" CssClass="popup-de-consulta">
+    <DialogTemplates>
+        <Content>
+            @if (Visible && Opciones is { } o)
+            {
+                var creditos = o.Products.Where(p => p.Kind == "Loan").ToList();
+                var otros = o.Products.Where(p => p.Kind != "Loan" && (p.Kind != "CreditBalance" || p.Balance != 0m)).ToList();
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead>
+                            <tr><th>Crédito</th><th class="numero">Mora</th><th class="numero">Vencido</th><th class="numero">Exigible</th><th class="numero">Cuota</th><th class="numero">Cancela con</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @if (creditos.Count == 0) { <tr><td colspan="7" class="texto-tenue">Sin créditos como deudor.</td></tr> }
+                            @foreach (var c in creditos)
+                            {
+                                <tr>
+                                    <td>@c.Number · @c.Description</td>
+                                    <td class="numero">@(c.DaysPastDue is > 0 ? $"{c.DaysPastDue} d" : "—")</td>
+                                    <td class="numero">@Valor(c.PastDue, c, 2, "lo vencido")</td>
+                                    <td class="numero">@Valor(c.DueToday, c, 7, "lo exigible")</td>
+                                    <td class="numero">@Valor(c.CycleInstallment, c, 3, "la cuota del ciclo")</td>
+                                    <td class="numero">@Valor(c.Balance, c, 1, "la cancelación")</td>
+                                    <td>
+                                        <SfButton CssClass="e-flat e-small" OnClick="@(() => VerCuotasAsync(c))">@(_detalle?.ObligationPublicId == c.PublicId ? "Ocultar cuotas" : "Ver cuotas")</SfButton>
+                                    </td>
+                                </tr>
+                                @if (_detalle is { } d && d.ObligationPublicId == c.PublicId)
+                                {
+                                    <tr>
+                                        <td colspan="7">
+                                            <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Leyendo las cuotas…">
+                                                @if (d.Balances.Count > 0)
+                                                {
+                                                    <p class="texto-apoyo">@string.Join(" · ", d.Balances.Where(b => b.Amount != 0m).Select(b => $"{b.Name} {TextosDeCreditos.Pesos(b.Amount)}"))</p>
+                                                }
+                                                <table class="data-grid">
+                                                    <thead><tr><th>Cuota</th><th>Vence</th><th>Estado</th><th class="numero">Capital</th><th class="numero">Interés</th><th class="numero">Debe</th><th></th></tr></thead>
+                                                    <tbody>
+                                                        @foreach (var q in d.Installments.Where(q => q.Status != "Paid"))
+                                                        {
+                                                            <tr>
+                                                                <td>@q.Number</td>
+                                                                <td>@TextosDeCreditos.Fecha(q.DueDate)</td>
+                                                                <td>@EstadoDeCuota(q.Status)</td>
+                                                                <td class="numero">@TextosDeCreditos.Pesos(q.Principal)</td>
+                                                                <td class="numero">@TextosDeCreditos.Pesos(q.Interest)</td>
+                                                                <td class="numero">@TextosDeCreditos.Pesos(q.Owed)</td>
+                                                                <td>
+                                                                    @if (q.Owed > 0m)
+                                                                    {
+                                                                        <SfButton CssClass="e-flat e-small" OnClick="@(() => UsarAsync("Loan", c, 7, q.Owed))" title="Abona este valor como valor libre: se aplica en el orden del crédito.">Usar</SfButton>
+                                                                    }
+                                                                </td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                                @foreach (var aviso in d.Notices) { <p class="texto-alerta">@aviso</p> }
+                                            </IndicadorDeCarga>
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <h5>Cuentas, facturas, saldo a favor y anticipos</h5>
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead><tr><th>Clase</th><th>Producto</th><th>Descripción</th><th class="numero">Saldo</th><th></th></tr></thead>
+                        <tbody>
+                            @if (otros.Count == 0) { <tr><td colspan="5" class="texto-tenue">Nada más.</td></tr> }
+                            @foreach (var p in otros)
+                            {
+                                <tr>
+                                    <td>@TextosDeNotasDeAjuste.Clase(p.Kind)</td>
+                                    <td>@p.Number</td>
+                                    <td>@p.Description</td>
+                                    <td class="numero">@TextosDeCreditos.Pesos(p.Balance)</td>
+                                    <td>
+                                        @if (p.Balance > 0m)
+                                        {
+                                            <SfButton CssClass="e-flat e-small" OnClick="@(() => UsarAsync(p.Kind, p, null, p.Balance))">Usar</SfButton>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <p class="texto-apoyo">«Usar» llena la línea con la clase, el producto, la modalidad y el valor; el valor se puede cambiar después.</p>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    /// <summary>Lo que se usa de la ventana: la clase, el producto, la modalidad (de un crédito) y el valor.</summary>
+    public sealed record Eleccion(string Kind, ProductoDePersonaEnAjusteDto Producto, int? Modalidad, decimal Valor);
+
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>Los productos de la persona (los que la grilla ya leyó).</summary>
+    [Parameter] public OpcionesDePersonaEnAjusteDto? Opciones { get; set; }
+
+    [Parameter] public EventCallback<Eleccion> Elegido { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private DetalleDeObligacionDto? _detalle;
+    private Guid? _persona;
+
+    protected override void OnParametersSet()
+    {
+        if (Opciones?.PersonPublicId != _persona)
+        {
+            _persona = Opciones?.PersonPublicId;
+            _detalle = null;
+        }
+    }
+
+    private RenderFragment Valor(decimal? valor, ProductoDePersonaEnAjusteDto credito, int modalidad, string que) => __builder =>
+    {
+        if (valor is not > 0m) { <span class="texto-tenue">—</span> return; }
+        <button type="button" class="enlace" title="@($"Usar {que} en la línea")" @onclick="@(() => UsarAsync("Loan", credito, modalidad, valor.Value))">@TextosDeCreditos.Pesos(valor.Value)</button>
+    };
+
+    private static string EstadoDeCuota(string estado) => estado switch
+    {
+        "PastDue" => "Vencida",
+        "DueToday" => "Vence hoy",
+        "Upcoming" => "Por vencer",
+        "Covered" => "Cubierta por anticipo",
+        _ => estado,
+    };
+
+    private async Task VerCuotasAsync(ProductoDePersonaEnAjusteDto credito)
+    {
+        if (_detalle?.ObligationPublicId == credito.PublicId) { _detalle = null; return; }
+        if (Opciones is not { } o || credito.PublicId is not { } id) return;
+        using var carga = _carga.Iniciar();
+        _detalle = new DetalleDeObligacionDto(id, credito.Number, "", "", 0, 0m, 0m, 0m, 0m, 0m, null, null, [], [], [], false, []);
+        var r = await Notas.DetalleDeCreditoAsync(o.PersonPublicId, id);
+        if (r.IsSuccess && r.Value is { } detalle) _detalle = detalle;
+        else
+        {
+            _detalle = null;
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer el detalle del crédito.");
+        }
+    }
+
+    private async Task UsarAsync(string clase, ProductoDePersonaEnAjusteDto producto, int? modalidad, decimal valor)
+    {
+        await Elegido.InvokeAsync(new Eleccion(clase, producto, modalidad, valor));
+        await VisibleChanged.InvokeAsync(false);
+    }
+
+    private Task CambiarVisibilidad(bool visible) => VisibleChanged.InvokeAsync(visible);
+}

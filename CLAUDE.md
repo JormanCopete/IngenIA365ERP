@@ -1163,7 +1163,13 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     (`MovimientosDeNotasDeAjuste`) y piden el motivo al puerto `INotasDeAjusteEnLosMovimientos`, que implementan las notas: los contratos no cambian y
     Cartera no lee `AJU_`. Informe `adjustments` («Ajustes de cartera», `AdjustmentsReportQuery`, con `Lending.Adjustments.Read`).
   - **e2e** `NotasDeAjusteDeCarteraTests` (T041, 2026-12-05): revisar, aprobar otra persona, aplicar entera y anular entera, verde en PostgreSQL y SQL Server.
-  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: las entregas B (conceptos, aportes y ahorros) y C (un solo comprobante).
+  - **Entrega D (2026-12-08, `specs/035-ajustes-de-cartera/entrega-d.md`)**: con `Ajustes.UnSoloComprobante` (No de fábrica) la nota va en **un solo
+    comprobante** `AJU`: al aprobar, el orquestador guarda, toma los mensajes a Contabilidad emitidos en la unidad (`EmisorDeMensajes.Marca`/`AContabilidadDesde`)
+    y `Accounting/Ajustes/ComprobanteUnicoDeAjuste` los arma con los constructores de siempre, los suma a las líneas propias y registra sus recibos
+    (`ACC_ReceiptsPostings`/`ACC_LendingPostings`), así el despachador los ve ya procesados; anular reversa entero si los hechos espejan, o arma uno nuevo.
+    `Ajustes.ExigeSoporte` (Sí) deja la nota sin soporte con aviso. La grilla: `BuscadorDeCuenta` con fuente propia (`Buscar`), validación de la línea al
+    salir (`POST …/{id}/lines/validate`), ventana `EstadoDeCuentaEnAjuste` (`GET …/persons/{p}/loans/{l}`) y teclas F2–F9 con `BarraDeAtajos`. Sin migración.
+  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: la entrega B (conceptos, aportes y ahorros).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor

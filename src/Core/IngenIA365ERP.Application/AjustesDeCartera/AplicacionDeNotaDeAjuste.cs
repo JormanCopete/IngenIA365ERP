@@ -1,4 +1,6 @@
+using IngenIA365ERP.Application.Accounting.Ajustes;
 using IngenIA365ERP.Application.Accounting.Posting;
+using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
@@ -7,6 +9,7 @@ using IngenIA365ERP.Application.Common.Persistence;
 using IngenIA365ERP.Domain.Entities.Adjustments;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using IngenIA365ERP.Domain.Enums.Receipts;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace IngenIA365ERP.Application.AjustesDeCartera;
@@ -16,6 +19,9 @@ public sealed record AplicacionDeLaNota(Guid? ComprobantePublicId, string? Numer
 
 /// <summary>Lo que hizo una persona: su recibo sin caja (si tuvo partes) y el saldo de cada línea de saldo, por ordinal. (nuevo)</summary>
 public sealed record AplicacionDeLaPersona(ReciboDeAjuste? Recibo, IReadOnlyDictionary<int, SaldoDeAjuste> Saldos);
+
+/// <summary>Lo que dijo el ensayo: lo que rechazaron los contratos y, con un solo comprobante, el comprobante completo que saldría (nulo si no se armó). (nuevo)</summary>
+public sealed record EnsayoDeLaNota(IReadOnlyList<ProblemaDeLaNotaDto> Problemas, IReadOnlyList<LineaDeComprobanteDto>? Comprobante);
 
 /// <summary>
 /// <b>Aplicar una nota de ajuste de cartera</b> (feature 035, FR-014): todo o nada, en la transacción del que llama. Primero los cerrojos de Recaudo de todos los
@@ -34,7 +40,9 @@ public sealed class AplicacionDeNotaDeAjuste(
     IAjustesEnRecaudo recaudo,
     ComprobanteDeLaNota comprobante,
     AccountingPoster poster,
-    IServiceProvider servicios)
+    IServiceProvider servicios,
+    EmisorDeMensajes emisor,
+    ComprobanteUnicoDeAjuste unico)
 {
     private const string CodigoEnsayo = "Lending.Adjustment.Simulation";
 
@@ -43,11 +51,13 @@ public sealed class AplicacionDeNotaDeAjuste(
 
     /// <summary>
     /// Aplica la nota cargada <paramref name="carga"/> (líneas con seguimiento: anota en cada una su recibo y su saldo) con el tipo de comprobante
-    /// <paramref name="tipoDeComprobante"/>. Exige la transacción del que llama.
+    /// <paramref name="tipoDeComprobante"/>. Con <paramref name="unSoloComprobante"/> (entrega D, <c>Ajustes.UnSoloComprobante</c>) guarda lo hecho dentro de la
+    /// transacción y contabiliza la nota entera —sus líneas y los hechos que emitieron Recaudo y Cartera— en un comprobante. Exige la transacción del que llama.
     /// </summary>
-    public async Task<Result<AplicacionDeLaNota>> AplicarAsync(CargaDeLaNota carga, string? tipoDeComprobante, CancellationToken ct)
+    public async Task<Result<AplicacionDeLaNota>> AplicarAsync(CargaDeLaNota carga, string? tipoDeComprobante, bool unSoloComprobante, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(carga);
+        var marca = emisor.Marca;
         var personas = PersonasEnOrden(carga);
         if (Toca(carga)) await recaudo.TomarCerrojosAsync(personas.Select(p => p.PublicId).ToList(), [], ct);
 
@@ -70,21 +80,50 @@ public sealed class AplicacionDeNotaDeAjuste(
             }
         }
 
+        if (unSoloComprobante && (Toca(carga) || carga.Tiene(AdjustmentLineKind.LedgerAccount)))
+        {
+            if (string.IsNullOrWhiteSpace(tipoDeComprobante)) return Result.Failure<AplicacionDeLaNota>(ReglasDeLaNotaDeAjuste.SinTipoDeComprobante());
+            var tipo = tipoDeComprobante.Trim().ToUpperInvariant();
+            var propio = await PropioAsync(carga, tipo, ct);
+            if (propio.IsFailure) return Result.Failure<AplicacionDeLaNota>(propio.Error);
+            // Los hechos tienen que estar en la base (de esta transacción) para leerlos como los lee Contabilidad.
+            await db.SaveChangesAsync(ct);
+            var armado = await unico.ArmarAsync(propio.Value, emisor.AContabilidadDesde(marca), ct);
+            if (armado.IsFailure) return Result.Failure<AplicacionDeLaNota>(armado.Error);
+            if (armado.Value.Solicitud.Lines.Count == 0) return Result.Success(new AplicacionDeLaNota(null, null));
+            var unido = await unico.ContabilizarAsync(armado.Value, ct);
+            if (unido.IsFailure) return Result.Failure<AplicacionDeLaNota>(unido.Error);
+            return Result.Success(new AplicacionDeLaNota(unido.Value.PublicId, $"{tipo}-{unido.Value.Number}"));
+        }
+
         if (!carga.Tiene(AdjustmentLineKind.LedgerAccount)) return Result.Success(new AplicacionDeLaNota(null, null));
         if (string.IsNullOrWhiteSpace(tipoDeComprobante)) return Result.Failure<AplicacionDeLaNota>(ReglasDeLaNotaDeAjuste.SinTipoDeComprobante());
-        var armado = await comprobante.ArmarAsync(carga, tipoDeComprobante.Trim(), ct);
-        if (armado.IsFailure) return Result.Failure<AplicacionDeLaNota>(armado.Error);
-        if (armado.Value is not { } previsto) return Result.Success(new AplicacionDeLaNota(null, null));
+        var armadoPropio = await comprobante.ArmarAsync(carga, tipoDeComprobante.Trim(), ct);
+        if (armadoPropio.IsFailure) return Result.Failure<AplicacionDeLaNota>(armadoPropio.Error);
+        if (armadoPropio.Value is not { } previsto) return Result.Success(new AplicacionDeLaNota(null, null));
         var documento = await poster.PrepareAsync(previsto.Solicitud, ct);
         if (documento.IsFailure) return Result.Failure<AplicacionDeLaNota>(documento.Error);
         return Result.Success(new AplicacionDeLaNota(documento.Value.PublicId, $"{tipoDeComprobante.Trim().ToUpperInvariant()}-{documento.Value.Number}"));
     }
 
     /// <summary>
-    /// Ensaya la nota <paramref name="nota"/> (ya guardada) en un ámbito aparte cuya transacción se revierte siempre, y devuelve lo que rechazaron los contratos,
-    /// asociado por asociado; <c>null</c> si no se pudo ensayar (sin ámbitos ni transacciones: las pruebas en memoria).
+    /// Las líneas propias de la nota (sus cuentas contables y el puente de cada persona) como solicitud con el tipo <paramref name="tipo"/>; sin líneas contables,
+    /// la misma solicitud vacía (tipo, fecha, descripción y origen), para que los hechos de los módulos vayan detrás.
     /// </summary>
-    public async Task<IReadOnlyList<ProblemaDeLaNotaDto>?> EnsayarAsync(Guid nota, CancellationToken ct)
+    public async Task<Result<PostingRequest>> PropioAsync(CargaDeLaNota carga, string tipo, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(carga);
+        var armado = await comprobante.ArmarAsync(carga, tipo, ct);
+        if (armado.IsFailure) return Result.Failure<PostingRequest>(armado.Error);
+        return Result.Success(armado.Value?.Solicitud ?? ComprobanteDeLaNota.Vacio(carga, tipo));
+    }
+
+    /// <summary>
+    /// Ensaya la nota <paramref name="nota"/> (ya guardada) en un ámbito aparte cuya transacción se revierte siempre, y devuelve lo que rechazaron los contratos,
+    /// asociado por asociado; <c>null</c> si no se pudo ensayar (sin ámbitos ni transacciones: las pruebas en memoria). Con <paramref name="unSoloComprobante"/> y
+    /// sin rechazos, arma también el comprobante único con los hechos del ensayo y lo valida con el contrato contable (sin contabilizar).
+    /// </summary>
+    public async Task<EnsayoDeLaNota?> EnsayarAsync(Guid nota, string? tipoDeComprobante, bool unSoloComprobante, CancellationToken ct)
     {
         if (servicios.GetService<IServiceScopeFactory>() is not { } ambitos) return null;
         await using var ambito = ambitos.CreateAsyncScope();
@@ -92,8 +131,10 @@ public sealed class AplicacionDeNotaDeAjuste(
         if (ReferenceEquals(aparte, db) || TransaccionExplicita.HayEnCurso(aparte))
             throw new InvalidOperationException("El ensayo de la nota de ajuste compartió el contexto o la transacción de la petición.");
         var recaudoAparte = ambito.ServiceProvider.GetRequiredService<IAjustesEnRecaudo>();
+        var emisorAparte = ambito.ServiceProvider.GetRequiredService<EmisorDeMensajes>();
 
         var problemas = new List<ProblemaDeLaNotaDto>();
+        IReadOnlyList<LineaDeComprobanteDto>? vista = null;
         var ensayada = false;
         await TransaccionExplicita.EjecutarAsync(aparte, async () =>
         {
@@ -102,6 +143,7 @@ public sealed class AplicacionDeNotaDeAjuste(
             problemas.Clear();
             var carga = await CargaDeLaNota.LeerAsync(aparte, recaudoAparte, nota, seguimiento: false, ct);
             if (carga is null) return Result.Failure(new Error(CodigoEnsayo, "Sin nota."));
+            var marca = emisorAparte.Marca;
             var personas = PersonasEnOrden(carga);
             if (Toca(carga)) await recaudoAparte.TomarCerrojosAsync(personas.Select(p => p.PublicId).ToList(), [], ct);
             foreach (var persona in personas)
@@ -115,10 +157,55 @@ public sealed class AplicacionDeNotaDeAjuste(
                 aparte.DescartarCambios();
             }
             ensayada = true;
+
+            if (unSoloComprobante && problemas.Count == 0 && !string.IsNullOrWhiteSpace(tipoDeComprobante))
+            {
+                var deEsteAmbito = ambito.ServiceProvider.GetRequiredService<AplicacionDeNotaDeAjuste>();
+                var propio = await deEsteAmbito.PropioAsync(carga, tipoDeComprobante.Trim().ToUpperInvariant(), ct);
+                if (propio.IsSuccess)
+                {
+                    await aparte.SaveChangesAsync(ct);
+                    var unicoAparte = ambito.ServiceProvider.GetRequiredService<ComprobanteUnicoDeAjuste>();
+                    var armado = await unicoAparte.ArmarAsync(propio.Value, emisorAparte.AContabilidadDesde(marca), ct);
+                    if (armado.IsFailure) problemas.Add(new ProblemaDeLaNotaDto(null, "voucher", armado.Error.Code, armado.Error.Message));
+                    else
+                    {
+                        var validacion = await unicoAparte.ValidarAsync(armado.Value, ct);
+                        // Las líneas propias ya las validó la revisión (con su línea de la nota): aquí sólo lo que trajeron los módulos.
+                        foreach (var e in validacion.Errores.Where(e => e.LineNumber > armado.Value.LineasPropias))
+                            problemas.Add(new ProblemaDeLaNotaDto(null, "voucher", e.Code, $"Comprobante único, línea {e.LineNumber}: {e.Message}"));
+                        vista = await VistaAsync(aparte, armado.Value, ct);
+                    }
+                }
+            }
             // Siempre se revierte: es un ensayo.
             return Result.Failure(new Error(CodigoEnsayo, "Ensayo."));
         }, ct);
-        return ensayada ? problemas : null;
+        return ensayada ? new EnsayoDeLaNota(problemas, vista) : null;
+    }
+
+    /// <summary>La vista del comprobante único: cada línea con el código y el nombre de su cuenta y el nombre del tercero.</summary>
+    private static async Task<IReadOnlyList<LineaDeComprobanteDto>> VistaAsync(IApplicationDbContext contexto, ComprobanteUnicoArmado armado, CancellationToken ct)
+    {
+        var lineas = armado.Solicitud.Lines;
+        var ids = lineas.Where(l => l.AccountId is not null).Select(l => l.AccountId!.Value).Distinct().ToList();
+        var codigos = lineas.Where(l => l.AccountId is null && !string.IsNullOrWhiteSpace(l.AccountCode)).Select(l => l.AccountCode!.Trim()).Distinct().ToList();
+        var cuentas = await contexto.ChartOfAccounts.AsNoTracking().Where(c => ids.Contains(c.Id) || codigos.Contains(c.Code))
+            .Select(c => new { c.Id, c.Code, c.Name }).ToListAsync(ct);
+        var terceros = lineas.Where(l => l.PersonId is not null).Select(l => l.PersonId!.Value).Distinct().ToList();
+        var nombres = await contexto.People.AsNoTracking().IgnoreQueryFilters().Where(p => terceros.Contains(p.Id))
+            .Select(p => new { p.Id, p.BusinessName, p.FirstName, p.OtherNames, p.LastName, p.SecondLastName }).ToListAsync(ct);
+        var nombreDe = nombres.ToDictionary(p => p.Id, p => CargaDeLaNota.NombreDePersona(p.BusinessName, p.FirstName, p.OtherNames, p.LastName, p.SecondLastName));
+        return lineas.Select((l, i) =>
+        {
+            var cuenta = l.AccountId is { } id ? cuentas.FirstOrDefault(c => c.Id == id) : cuentas.FirstOrDefault(c => c.Code == l.AccountCode?.Trim());
+            // En las propias, el puente es la que va como de Recaudo (ComprobanteDeLaNota); lo de los módulos se rotula con su módulo.
+            var propia = i < armado.LineasPropias;
+            return new LineaDeComprobanteDto(cuenta?.Code ?? l.AccountRef, cuenta?.Name ?? string.Empty, l.Debit, l.Credit,
+                l.PersonId is { } p ? nombreDe.GetValueOrDefault(p) : null, l.CrossDocumentNumber,
+                propia ? l.Detail : $"{(l.Module == ModuloContable.Cartera ? "Cartera" : "Recaudo")} · {l.Detail}".TrimEnd(' ', '·'),
+                propia && l.Module == ModuloContable.Recaudo);
+        }).ToList();
     }
 
     /// <summary>¿La nota toca Recaudo (recibos o saldos)?</summary>

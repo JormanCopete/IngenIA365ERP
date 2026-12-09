@@ -159,6 +159,24 @@ public sealed class EmisorDeMensajes(
         return resultado;
     }
 
+    // ------------------------------------------------------------------------------ lo emitido en el ámbito --
+
+    /// <summary>
+    /// 2026-12-08 (feature 035, entrega D): cuántos mensajes lleva emitidos este ámbito. Quien junta en un solo comprobante lo que otros módulos emiten en su
+    /// misma unidad de trabajo (la nota de ajuste de cartera) toma la marca antes y pide después <see cref="AContabilidadDesde"/>. (nuevo)
+    /// </summary>
+    public int Marca => _emitidos.Count;
+
+    /// <summary>
+    /// Los mensajes emitidos en este ámbito desde <paramref name="marca"/> que tienen entrega a Contabilidad todavía por consumir (<see cref="EntregasElegibles.Bloqueantes"/>),
+    /// en el orden en que se emitieron: sus <c>PublicId</c>. (nuevo)
+    /// </summary>
+    public IReadOnlyList<Guid> AContabilidadDesde(int marca) =>
+        _emitidos.Skip(Math.Max(0, marca))
+            .Where(e => e.Entregas.Any(d => d.Destination == IntegrationDestinations.Accounting && EntregasElegibles.Bloqueantes.Contains(d.Status)))
+            .Select(e => e.Mensaje.PublicId)
+            .ToList();
+
     // ------------------------------------------------------------------------------ destinos opcionales --
 
     private readonly Dictionary<string, bool> _participantes = new(StringComparer.Ordinal);
