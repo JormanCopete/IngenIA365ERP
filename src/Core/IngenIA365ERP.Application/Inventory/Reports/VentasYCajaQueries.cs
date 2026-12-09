@@ -73,7 +73,10 @@ public sealed class DatosDeVentasYCaja(IApplicationDbContext db, IAlcanceDeInven
         return Result.Success(new FiltrosDeCaja(punto, caja, sesion));
     }
 
-    /// <summary>Los documentos que quien pregunta ve (por su punto o por su bodega), en el rango y con los filtros de caja.</summary>
+    /// <summary>
+    /// Los documentos que quien pregunta ve (por su punto o por su bodega), en el rango y con los filtros de caja. El punto, la caja y la sesión
+    /// son los de la venta (<see cref="LugaresAsync"/>): la factura de oficina cobrada en una caja entra en el filtro de esa caja. (2026-12-09)
+    /// </summary>
     public async Task<IQueryable<InventoryDocument>> DocumentosAsync(FiltrosDeInformeDeInventario f, FiltrosDeCaja c, DateOnly hoy, CancellationToken ct)
     {
         var alcance = await AlcanceAsync(ct);
@@ -81,10 +84,56 @@ public sealed class DatosDeVentasYCaja(IApplicationDbContext db, IAlcanceDeInven
         var hasta = f.Hasta(hoy);
         var q = db.InventoryDocuments.AsNoTracking().DocumentosVisibles(alcance, db.DocumentLinks, db.InventoryDocuments)
             .Where(d => d.OperationDate >= desde && d.OperationDate <= hasta);
-        if (c.PuntoId is int p) q = q.Where(d => d.PointOfSaleId == p);
-        if (c.CajaId is int k) q = q.Where(d => d.CashRegisterId == k);
-        if (c.SesionId is int s) q = q.Where(d => d.CashSessionId == s);
-        return q;
+        if (c.PuntoId is null && c.CajaId is null && c.SesionId is null) return q;
+
+        // La sesión de la venta: la del encabezado en el POS; en oficina (sin caja en el encabezado), la menor de las sesiones donde se
+        // arquean sus pagos. Es la regla de VentasDeLasSesiones escrita para la base.
+        var pagosEnCaja = db.DocumentPayments.Where(x => !x.IsDeleted && x.CashSessionId != null);
+        var conSesion = q.Select(d => new
+        {
+            Documento = d,
+            Sesion = d.CashRegisterId == null ? d.CashSessionId ?? pagosEnCaja.Where(x => x.DocumentId == d.Id).Min(x => x.CashSessionId) : d.CashSessionId,
+        });
+        if (c.PuntoId is int p)
+        {
+            var sesionesDelPunto = db.CashSessions.Where(s => s.PointOfSaleId == p).Select(s => (int?)s.Id);
+            conSesion = conSesion.Where(x => x.Documento.PointOfSaleId == p || (x.Documento.CashRegisterId == null && sesionesDelPunto.Contains(x.Sesion)));
+        }
+        if (c.CajaId is int k)
+        {
+            var sesionesDeLaCaja = db.CashSessions.Where(s => s.CashRegisterId == k).Select(s => (int?)s.Id);
+            conSesion = conSesion.Where(x => x.Documento.CashRegisterId == k || (x.Documento.CashRegisterId == null && sesionesDeLaCaja.Contains(x.Sesion)));
+        }
+        if (c.SesionId is int s) conSesion = conSesion.Where(x => x.Sesion == s);
+        return conSesion.Select(x => x.Documento);
+    }
+
+    /// <summary>
+    /// El punto, la caja y la sesión de cada venta: los del encabezado en el POS; en oficina, los de la sesión de caja donde se arquean sus pagos
+    /// (la menor si son varias, como <see cref="VentasDeLasSesiones"/>). La factura de oficina guarda la caja sólo en sus pagos; sin pago en una
+    /// caja (a crédito, facturación masiva) no tiene caja. Pedido del dueño del 2026-12-09: el informe diario mostraba sólo la caja del POS. (nuevo)
+    /// </summary>
+    public async Task<Dictionary<int, LugarDeLaVenta>> LugaresAsync(IEnumerable<(int Id, int? PuntoId, int? CajaId, int? SesionId)> documentos,
+        CancellationToken ct)
+    {
+        var lista = documentos.DistinctBy(d => d.Id).ToList();
+        var deOficina = lista.Where(d => d.CajaId is null && d.SesionId is null).Select(d => d.Id).ToList();
+        var porPago = deOficina.Count == 0
+            ? []
+            : (await db.DocumentPayments.AsNoTracking().Where(x => deOficina.Contains(x.DocumentId) && !x.IsDeleted && x.CashSessionId != null)
+                    .Select(x => new { x.DocumentId, Sesion = x.CashSessionId!.Value }).ToListAsync(ct))
+                .GroupBy(x => x.DocumentId).ToDictionary(g => g.Key, g => g.Min(x => x.Sesion));
+        int? SesionDe((int Id, int? PuntoId, int? CajaId, int? SesionId) d) =>
+            d.CajaId is not null ? d.SesionId : d.SesionId ?? (porPago.TryGetValue(d.Id, out var s) ? s : null);
+        var sesionIds = lista.Where(d => d.CajaId is null).Select(SesionDe).OfType<int>().Distinct().ToList();
+        var sesiones = sesionIds.Count == 0
+            ? []
+            : await db.CashSessions.AsNoTracking().IgnoreQueryFilters().Where(s => sesionIds.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, s => new LugarDeLaVenta(s.PointOfSaleId, s.CashRegisterId, s.Id), ct);
+        return lista.ToDictionary(d => d.Id, d =>
+            d.CajaId is not null ? new LugarDeLaVenta(d.PuntoId, d.CajaId, d.SesionId)
+            : SesionDe(d) is int s && sesiones.TryGetValue(s, out var lugar) ? lugar
+            : new LugarDeLaVenta(d.PuntoId, null, null));
     }
 
     /// <summary>Los códigos de puntos, cajas y medios, y los nombres de usuarios, de una vez.</summary>
@@ -183,6 +232,9 @@ public sealed class DatosDeVentasYCaja(IApplicationDbContext db, IAlcanceDeInven
 /// <summary>Los filtros de punto, caja y sesión ya resueltos (Ids internos). (nuevo)</summary>
 public sealed record FiltrosDeCaja(int? PuntoId, int? CajaId, int? SesionId);
 
+/// <summary>Dónde se hizo una venta: el punto, la caja y la sesión del POS o, en oficina, los de la caja donde se cobró (Ids internos). (nuevo)</summary>
+public sealed record LugarDeLaVenta(int? PuntoId, int? CajaId, int? SesionId);
+
 /// <summary>Las cifras de ventas de un grupo de documentos (bruto, descuentos, impuestos, devoluciones y neto). (nuevo)</summary>
 internal sealed record CifrasDeVenta(int Documentos, decimal Bruto, decimal Descuentos, decimal Impuestos, decimal Devoluciones)
 {
@@ -205,6 +257,9 @@ internal sealed record FilaDeVenta(
     DocumentClass Class, decimal Subtotal, decimal DiscountTotal, decimal TaxTotal, decimal Total)
 {
     public bool EsDevolucion => DatosDeVentasYCaja.ClasesDeDevolucion.Contains(Class);
+
+    /// <summary>La fila con el punto, la caja y la sesión de la venta (<see cref="DatosDeVentasYCaja.LugaresAsync"/>).</summary>
+    public FilaDeVenta EnSuLugar(LugarDeLaVenta lugar) => this with { PointOfSaleId = lugar.PuntoId, CashRegisterId = lugar.CajaId, CashSessionId = lugar.SesionId };
 
     public static async Task<List<FilaDeVenta>> LeerAsync(IQueryable<InventoryDocument> documentos, CancellationToken ct)
     {
@@ -345,8 +400,13 @@ public sealed class SalesByRegisterReportQueryHandler(IApplicationDbContext db, 
         var porCliente = string.Equals(request.GroupBy, DatosDeVentasYCaja.AgruparPorCliente, StringComparison.OrdinalIgnoreCase);
 
         var alcance = await datos.AlcanceAsync(ct);
-        var documentos = (await datos.DocumentosAsync(f, filtros.Value, hoy, ct)).Where(d => d.CashRegisterId != null && d.PointOfSaleId != null);
-        var ventas = (await FilaDeVenta.LeerAsync(documentos, ct)).Where(v => alcance.IncluyePunto(v.PointOfSaleId!.Value)).ToList();
+        var leidas = await FilaDeVenta.LeerAsync(await datos.DocumentosAsync(f, filtros.Value, hoy, ct), ct);
+        // La caja de la venta: la del POS o, en oficina, la caja donde se cobró; lo que no pasó por ninguna caja no es de esta vista.
+        var lugares = await datos.LugaresAsync(leidas.Select(v => (v.Id, v.PointOfSaleId, v.CashRegisterId, v.CashSessionId)), ct);
+        var ventas = leidas
+            .Select(v => v.EnSuLugar(lugares[v.Id]))
+            .Where(v => v.CashRegisterId != null && v.PointOfSaleId != null && alcance.IncluyePunto(v.PointOfSaleId.Value))
+            .ToList();
         var puntos = await datos.PuntosAsync(ventas.Select(v => v.PointOfSaleId!.Value), ct);
         var cajas = await datos.CajasAsync(ventas.Select(v => v.CashRegisterId!.Value), ct);
         var clientes = porCliente ? await datos.ClientesAsync(ventas.Select(v => (v.Id, v.PersonId)).ToList(), ct) : [];
@@ -361,7 +421,11 @@ public sealed class SalesByRegisterReportQueryHandler(IApplicationDbContext db, 
             .ToList();
         var totales = new FilaExportable(["Total", null, null, .. CifrasDeVenta.De(ventas).Valores()]);
         return Result.Success(new TablaExportable("Ventas por caja", DatosDeVentasYCaja.Rango(f, hoy) + (porCliente ? " · por cliente" : " · por día"),
-            columnas, filas, totales, ["Documentos confirmados de cada caja. Neto = ventas brutas − descuentos + impuestos − devoluciones."]));
+            columnas, filas, totales,
+            [
+                "Documentos confirmados de cada caja. Neto = ventas brutas − descuentos + impuestos − devoluciones.",
+                "La factura de oficina cuenta en la caja donde se cobró; la que no pasó por ninguna caja (a crédito) no sale aquí.",
+            ]));
     }
 }
 
@@ -397,7 +461,8 @@ public sealed class SalesByPaymentMeansReportQueryHandler(IApplicationDbContext 
         var pagos = from p in db.DocumentPayments.AsNoTracking()
                     join d in documentos on p.DocumentId equals d.Id
                     where !p.IsDeleted
-                    select new { p.PaymentMeansId, p.MeansCode, p.MeansName, p.MeansClass, p.Direction, p.Amount, d.Id, d.PointOfSaleId, d.CashRegisterId, d.CounterpartyPersonId };
+                    select new { p.PaymentMeansId, p.MeansCode, p.MeansName, p.MeansClass, p.Direction, p.Amount, d.Id, d.PointOfSaleId, d.CashRegisterId, d.CashSessionId,
+                        d.CounterpartyPersonId };
         if (request.PaymentMeans is { Count: > 0 } publicos)
         {
             var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => publicos.Contains(m.PublicId)).Select(m => m.Id).ToListAsync(ct);
@@ -406,8 +471,9 @@ public sealed class SalesByPaymentMeansReportQueryHandler(IApplicationDbContext 
         }
         if (request.Classes is { Count: > 0 } clases) pagos = pagos.Where(p => clases.Contains(p.MeansClass));
         var lista = await pagos.ToListAsync(ct);
-        var puntos = await datos.PuntosAsync(lista.Where(p => p.PointOfSaleId != null).Select(p => p.PointOfSaleId!.Value), ct);
-        var cajas = await datos.CajasAsync(lista.Where(p => p.CashRegisterId != null).Select(p => p.CashRegisterId!.Value), ct);
+        var lugares = await datos.LugaresAsync(lista.Select(p => (p.Id, p.PointOfSaleId, p.CashRegisterId, p.CashSessionId)), ct);
+        var puntos = await datos.PuntosAsync(lugares.Values.Select(l => l.PuntoId).OfType<int>(), ct);
+        var cajas = await datos.CajasAsync(lugares.Values.Select(l => l.CajaId).OfType<int>(), ct);
         var clientes = porCliente ? await datos.ClientesAsync(lista.Select(p => (p.Id, p.CounterpartyPersonId)).Distinct().ToList(), ct) : [];
 
         var columnas = new List<ColumnaExportable> { new("Medio"), new("Clase"), new("Punto"), new("Caja") };
@@ -416,8 +482,8 @@ public sealed class SalesByPaymentMeansReportQueryHandler(IApplicationDbContext 
 
         var filas = lista
             .GroupBy(p => (Medio: $"{p.MeansCode} · {p.MeansName}", p.MeansClass,
-                Punto: p.PointOfSaleId is int pp ? puntos.GetValueOrDefault(pp) ?? string.Empty : string.Empty,
-                Caja: p.CashRegisterId is int cc ? cajas.GetValueOrDefault(cc) ?? string.Empty : string.Empty,
+                Punto: lugares[p.Id].PuntoId is int pp ? puntos.GetValueOrDefault(pp) ?? string.Empty : string.Empty,
+                Caja: lugares[p.Id].CajaId is int cc ? cajas.GetValueOrDefault(cc) ?? string.Empty : string.Empty,
                 Cliente: porCliente ? clientes.GetValueOrDefault(p.Id) ?? "Sin cliente" : string.Empty))
             .OrderBy(g => g.Key.Medio, StringComparer.Ordinal).ThenBy(g => g.Key.Punto, StringComparer.Ordinal).ThenBy(g => g.Key.Caja, StringComparer.Ordinal)
             .ThenBy(g => g.Key.Cliente, StringComparer.CurrentCulture)
@@ -513,7 +579,7 @@ public sealed class SalesPaymentsDetailReportQueryHandler(IApplicationDbContext 
                     {
                         p.DocumentId, p.LineNumber, p.PaymentMeansId, p.MeansCode, p.MeansName, p.MeansClass, p.Direction, p.Amount, p.Reference,
                         d.PublicId, d.Prefix, d.Number, d.OperationDate, d.Class, d.DocumentTypeId, d.PointOfSaleId, d.CashRegisterId,
-                        d.CounterpartyPersonId, d.Total, d.SalespersonId,
+                        d.CashSessionId, d.CounterpartyPersonId, d.Total, d.SalespersonId,
                     };
 
         var publicos = request.PaymentMeans ?? [];
@@ -538,8 +604,9 @@ public sealed class SalesPaymentsDetailReportQueryHandler(IApplicationDbContext 
         }
 
         var lista = await pagos.OrderBy(p => p.OperationDate).ThenBy(p => p.DocumentId).ThenBy(p => p.LineNumber).ToListAsync(ct);
-        var puntos = await datos.PuntosAsync(lista.Where(p => p.PointOfSaleId != null).Select(p => p.PointOfSaleId!.Value), ct);
-        var cajas = await datos.CajasAsync(lista.Where(p => p.CashRegisterId != null).Select(p => p.CashRegisterId!.Value), ct);
+        var lugares = await datos.LugaresAsync(lista.Select(p => (p.DocumentId, p.PointOfSaleId, p.CashRegisterId, p.CashSessionId)), ct);
+        var puntos = await datos.PuntosAsync(lugares.Values.Select(l => l.PuntoId).OfType<int>(), ct);
+        var cajas = await datos.CajasAsync(lugares.Values.Select(l => l.CajaId).OfType<int>(), ct);
         var clientes = await datos.ClientesAsync(lista.Select(p => (p.DocumentId, p.CounterpartyPersonId)).Distinct().ToList(), ct);
         var vendedorIds = lista.Select(p => p.SalespersonId).OfType<int>().Distinct().ToList();
         var vendedores = await db.Salespeople.IgnoreQueryFilters().AsNoTracking().Where(s => vendedorIds.Contains(s.Id)).Include(s => s.Person)
@@ -553,8 +620,9 @@ public sealed class SalesPaymentsDetailReportQueryHandler(IApplicationDbContext 
         var filas = lista.Select(p => new FilaExportable(
         [
             p.OperationDate, VistaDeDocumentos.NumeroVisible(p.Prefix, p.Number), tipos.GetValueOrDefault(p.DocumentTypeId),
-            p.PointOfSaleId is int pp ? puntos.GetValueOrDefault(pp) : null, p.CashRegisterId is int cc ? cajas.GetValueOrDefault(cc) : null,
-            clientes.GetValueOrDefault(p.DocumentId), p.SalespersonId is int sv ? vendedores.GetValueOrDefault(sv) : null,
+            lugares[p.DocumentId].PuntoId is int pp ? puntos.GetValueOrDefault(pp) : null,
+            lugares[p.DocumentId].CajaId is int cc ? cajas.GetValueOrDefault(cc) : null, clientes.GetValueOrDefault(p.DocumentId),
+            p.SalespersonId is int sv ? vendedores.GetValueOrDefault(sv) : null,
             TotalConSigno(p.Class, p.Total), $"{p.MeansCode} · {p.MeansName}", TextoDeClase(p.MeansClass),
             p.Reference, p.Direction == PaymentDirection.Refunded ? -p.Amount : p.Amount, p.PublicId.ToString(),
         ])).ToList();
@@ -789,7 +857,7 @@ public sealed class CardPaymentsReportQueryHandler(IApplicationDbContext db, IAl
         var q = from p in db.DocumentPayments.AsNoTracking()
                 join d in documentos on p.DocumentId equals d.Id
                 where !p.IsDeleted && (p.MeansClass == PaymentMeansClass.CreditCard || p.MeansClass == PaymentMeansClass.DebitCard)
-                select new { Pago = p, d.Id, d.PublicId, d.Prefix, d.Number, d.OperationDate, d.PointOfSaleId, d.CashRegisterId, d.CounterpartyPersonId };
+                select new { Pago = p, d.Id, d.PublicId, d.Prefix, d.Number, d.OperationDate, d.PointOfSaleId, d.CashRegisterId, d.CashSessionId, d.CounterpartyPersonId };
         if (request.Terminal is { } tp)
         {
             var terminal = await db.CardTerminals.AsNoTracking().Where(t => t.PublicId == tp).Select(t => (int?)t.Id).FirstOrDefaultAsync(ct) ?? -1;
@@ -806,8 +874,9 @@ public sealed class CardPaymentsReportQueryHandler(IApplicationDbContext db, IAl
             q = q.Where(x => x.Pago.CardNetworkCode == codigo);
         }
         var lista = await q.OrderBy(x => x.OperationDate).ThenBy(x => x.Id).ThenBy(x => x.Pago.LineNumber).ToListAsync(ct);
-        var puntos = await datos.PuntosAsync(lista.Where(x => x.PointOfSaleId != null).Select(x => x.PointOfSaleId!.Value), ct);
-        var cajas = await datos.CajasAsync(lista.Where(x => x.CashRegisterId != null).Select(x => x.CashRegisterId!.Value), ct);
+        var lugares = await datos.LugaresAsync(lista.Select(x => (x.Id, x.PointOfSaleId, x.CashRegisterId, x.CashSessionId)), ct);
+        var puntos = await datos.PuntosAsync(lugares.Values.Select(l => l.PuntoId).OfType<int>(), ct);
+        var cajas = await datos.CajasAsync(lugares.Values.Select(l => l.CajaId).OfType<int>(), ct);
         var terminalIds = lista.Select(x => x.Pago.CardTerminalId).OfType<int>().Distinct().ToList();
         var terminales = await db.CardTerminals.AsNoTracking().IgnoreQueryFilters().Where(t => terminalIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, t => t.Code, ct);
         var clientes = await datos.ClientesAsync(lista.Select(x => (x.Id, x.CounterpartyPersonId)).Distinct().ToList(), ct);
@@ -818,8 +887,8 @@ public sealed class CardPaymentsReportQueryHandler(IApplicationDbContext db, IAl
             var signo = p.Direction == PaymentDirection.Refunded ? -1m : 1m;
             return new FilaExportable(
             [
-                x.OperationDate, VistaDeDocumentos.NumeroVisible(x.Prefix, x.Number), x.PointOfSaleId is int pp ? puntos.GetValueOrDefault(pp) : null,
-                x.CashRegisterId is int cc ? cajas.GetValueOrDefault(cc) : null, clientes.GetValueOrDefault(x.Id), $"{p.MeansCode} · {p.MeansName}",
+                x.OperationDate, VistaDeDocumentos.NumeroVisible(x.Prefix, x.Number), lugares[x.Id].PuntoId is int pp ? puntos.GetValueOrDefault(pp) : null,
+                lugares[x.Id].CajaId is int cc ? cajas.GetValueOrDefault(cc) : null, clientes.GetValueOrDefault(x.Id), $"{p.MeansCode} · {p.MeansName}",
                 p.CardNetworkCode, p.CardAcquirerCode, p.CardTerminalId is int t ? terminales.GetValueOrDefault(t) : null, p.TerminalBatchNumber,
                 p.AuthorizationCode, p.Last4, signo * p.Amount, p.ExpectedCommissionAmount is { } c ? signo * c : null, x.PublicId.ToString(),
             ]);

@@ -962,6 +962,9 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
   `Destacado` (el neto). Su PDF y su Excel los arma `DisenoDeInformeCompuesto` (API/Reports/Exportadores) en el morado de la marca: membrete centrado,
   resumen enmarcado en dos columnas, bandas de color, cuadrícula, totales sombreados, «$» y pie con la ubicación; la pantalla hace lo mismo con
   tokens (`.informe-compuesto`).
+  **La caja de la venta (mismo día, pedido del dueño)**: la factura de oficina guarda la caja sólo en sus pagos; todas las vistas de ventas y caja
+  la cuentan en la caja donde se cobró (`DatosDeVentasYCaja.LugaresAsync`, la menor sesión como `VentasDeLasSesiones`) y los filtros de punto, caja y
+  sesión la traen. Sin pago en una caja va «Sin caja (oficina o crédito)». No cambia el documento, la DIAN, la contabilidad ni el cierre.
 
 - **Cartera financiera (feature 013, rama `013-cartera-financiera`, K1 a K6b construidas (fases 1–23) y Polish local (fase 24,
   2026-10-17); rama local, sin merge ni despliegue)**: Cartera desde cero (créditos del sector solidario) en reemplazo de la heredada, por entregas K1–K6b; K1

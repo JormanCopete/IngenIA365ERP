@@ -309,6 +309,13 @@ Con un punto elegido se puede elegir también su caja. El **detalle de ventas po
 cliente (documento o nombre), vendedor, clase de documento (varias), tipo de documento y usuario que hizo la venta, y
 dice el vendedor de cada venta. «Consultar» deja los filtros en la dirección: al abrir una venta desde el informe y
 volver con «atrás», el informe sale como estaba.
+
+**La caja de una venta.** La venta del punto de venta lleva su caja. La factura de oficina (Ventas › Factura) no la
+lleva en el documento sino en sus pagos: el efectivo, la tarjeta o el bono se arquean en la caja abierta de quien
+cobra. Todos los informes de ventas la cuentan en **la caja donde se cobró**, y el filtro de punto, caja o sesión la
+trae (si se cobró en dos cajas, cuenta en la primera sesión, como en «Ventas por sesión»). La que no pasó por ninguna
+caja —a crédito o con medios que no se arquean— no tiene caja: «Ventas por caja» no la muestra y en los demás sale sin
+punto ni caja.
 Las cifras de margen, rotación y ventas del día también están en el **tablero de inventario**.
 
 #### Informe diario de ventas
@@ -327,8 +334,9 @@ sola hoja, con «PDF», «Excel» o «Word»:
   hay) y total.
 - **Por tarifa de IVA**: excluido, exento, sin IVA y cada tarifa.
 - **Por medio de pago**: transacciones y valor por medio; una venta con dos medios cuenta en los dos.
-- **Por punto de venta y caja**: documentos, ventas, notas crédito y neto. La facturación de oficina sale como «Sin
-  punto de venta (oficina)».
+- **Por punto de venta y caja**: documentos, ventas, notas crédito y neto. La factura de oficina cuenta en la caja
+  donde se cobró; la que no pasó por ninguna caja (a crédito, facturación masiva) sale como «Sin caja (oficina o
+  crédito)».
 - **Notas crédito y devoluciones**: cada nota con la factura que afecta y el medio del reintegro.
 
 Las secciones cuadran entre sí al centavo. Si algo no cuadra, sale un renglón resaltado «Diferencia con…» para

@@ -136,6 +136,42 @@ public class VentasYCajaQueriesTests
         SalesBySessionReportQueryHandler.Vista.PersonalDataWhen.Should().Be("groupBy=customer");
     }
 
+    /// <summary>
+    /// Pedido del dueño del 2026-12-09: la factura de oficina guarda la caja sólo en sus pagos. Las vistas de ventas la cuentan en la caja donde se
+    /// cobró —como ya lo hacía «Ventas por sesión»— y el filtro de caja la trae; la que no pasó por ninguna caja sigue sin caja.
+    /// </summary>
+    [Fact]
+    public async Task Las_vistas_de_ventas_cuentan_la_factura_de_oficina_en_la_caja_donde_se_cobro()
+    {
+        var (v, venta) = await VentaAsync();
+        var sinCaja = await v.VentaConfirmadaAsync(total => [v.Pago(v.Transferencia, total)], lineas: [v.Linea(v.P1, 1m)]);
+        venta.CashRegisterId.Should().BeNull("la factura de oficina no lleva la caja en el encabezado");
+
+        var porCaja = (await new SalesByRegisterReportQueryHandler(v.Db, v.K.Alcance, v.Compras.C.Reloj)
+            .Handle(new SalesByRegisterReportQuery(new FiltrosDeInformeDeInventario()), default)).Value;
+        var fila = porCaja.Filas.Should().ContainSingle("la venta sin caja no es de esta vista").Which;
+        Celda(porCaja, fila, "Punto").Should().Be("PV1");
+        Celda(porCaja, fila, "Caja").Should().Be("CJ1");
+        Celda(porCaja, fila, "Neto").Should().Be(15900m);
+
+        var porMedio = (await new SalesByPaymentMeansReportQueryHandler(v.Db, v.K.Alcance, v.Compras.C.Reloj)
+            .Handle(new SalesByPaymentMeansReportQuery(new FiltrosDeInformeDeInventario()), default)).Value;
+        porMedio.Filas.Select(f => ((string)Celda(porMedio, f, "Medio")!, (string)Celda(porMedio, f, "Caja")!)).Should().BeEquivalentTo(
+            [("BONO · BONO", "CJ1"), ("EFECTIVO · EFECTIVO", "CJ1"), ("VISA · VISA", "CJ1"), ("TRANSF · TRANSF", "")]);
+
+        var detalle = await DetalleAsync(v);
+        detalle.Filas.Where(f => (string?)f.Valores[^1] == venta.PublicId.ToString()).Should().OnlyContain(f => (string?)Celda(detalle, f, "Caja") == "CJ1");
+        detalle.Filas.Where(f => (string?)f.Valores[^1] == sinCaja.PublicId.ToString()).Should().OnlyContain(f => Celda(detalle, f, "Caja") == null);
+
+        var tarjeta = (await new CardPaymentsReportQueryHandler(v.Db, v.K.Alcance, v.Compras.C.Reloj)
+            .Handle(new CardPaymentsReportQuery(new FiltrosDeInformeDeInventario()), default)).Value;
+        Celda(tarjeta, tarjeta.Filas.Single(), "Caja").Should().Be("CJ1");
+
+        var filtrado = (await new SalesPaymentsDetailReportQueryHandler(v.Db, v.K.Alcance, v.Compras.C.Reloj)
+            .Handle(new SalesPaymentsDetailReportQuery(new FiltrosDeInformeDeInventario { CashRegister = v.Caja.PublicId }), default)).Value;
+        filtrado.Filas.Should().HaveCount(3, "el filtro de caja trae los tres pagos de la factura cobrada en ella y no la transferencia");
+    }
+
     [Fact]
     public async Task Bonos_redimidos_lista_el_numero_y_el_valor()
     {
