@@ -719,6 +719,8 @@ public static class DependencyInjection
         services.AddScoped<Common.Integration.Lending.IReservasDeCartera, Lending.Integration.ReservasDeCartera>();
         // El reingreso del asociado desiste el retiro sin liquidar y levanta el bloqueo por retiro, en la transacción de Asociados (2026-12-09).
         services.AddScoped<Common.Integration.Lending.IReingresoEnCartera, Lending.Integration.ReingresoDeCartera>();
+        // 2026-12-10 (035): la baja sin dinero de una cuenta de aportes o de ahorro que pide una nota de ajuste, en la transacción de la nota.
+        services.AddScoped<Common.Integration.Lending.IAjustesEnCuentas, Lending.Integration.AjustesEnCuentasDeCartera>();
         // Feature 014 (T040, T083; contrato-de-cuentas §3.13, research E33): el contrato de cuentas es ya el real; responde «no habilitado» sin efectos
         // por naturaleza mientras aportes o captaciones no tengan su fecha de activación (ContratoDeCuentasSinActivar queda para las pruebas). Sus
         // piezas: la consignación, el reverso y las reglas de aportes; los validadores (Contrato/ValidadoresDelContratoDeCuentas.cs) los registra

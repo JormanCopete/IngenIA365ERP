@@ -32,6 +32,7 @@ es lo que paga.
 |---|---|---|---|
 | Crédito | Abonar (modalidad: valor libre, vencido, cuota del ciclo, anticipo, abono a capital o cancelación) | Crédito | Pago por el contrato de obligaciones |
 | Cuenta de aportes o ahorro | Consignar (libre o por cuotas) | Crédito | Consignación por el contrato de cuentas |
+| Cuenta de aportes o ahorro | Bajar (si `Ajustes.BajarCuentas` lo deja) | Débito | Retiro de la cuenta sin dinero, por Captaciones (ver «Bajar una cuenta») |
 | Factura a crédito | Abonar | Crédito | Abono a la cuenta por cobrar comercial |
 | Concepto vario (de ingreso) | Abonar | Crédito | Como en la caja |
 | Saldo a favor | Crear / Usar | Crédito / Débito | Crea un saldo a favor de la persona o usa uno disponible |
@@ -50,6 +51,21 @@ En el estado de cuenta, el pago sale con ese recibo, y el movimiento dice «Nota
 nota, su reverso dice «Anulación de la nota de ajuste AJ-…». Lo mismo en el detalle del crédito y en los movimientos de la cuenta.
 
 **Los saldos a favor y los anticipos** se mueven en Recaudo con el hecho `SaldoAFavorAjustado`.
+
+**Bajar una cuenta** (desde el 2026-12-10) saca valor de una cuenta de aportes o de ahorro **sin dinero** para llevarlo, en la misma nota y a la
+misma persona, a otra línea: otra cuenta, un crédito, un concepto o una cuenta contable. Lo aplica Captaciones como un retiro del recaudador
+«Nota de ajuste» (`AJU`), con la clave `AJU:{nota}:L{línea}` y un número `AJC-…` que queda en la columna «Recibo» de la línea. No va en el recibo
+sin caja. Reglas:
+
+- sólo si `Ajustes.BajarCuentas` incluye la clase de la cuenta (`Aportes`, `Ahorros`); de fábrica no baja ninguna;
+- no cobra GMF ni cargos, no cuenta para los topes del día ni para los retiros gratuitos del titular, y no reactiva una cuenta inactiva;
+- toma del disponible de la cuenta (saldo menos lo retenido, embargado y en canje); si no alcanza, no se aplica nada;
+- **aportes**: no deja al asociado por debajo del aporte mínimo de su línea, contando sus otras cuentas de aportes y lo que la misma nota les
+  consigna antes; no deja **en cero** los aportes de quien tiene créditos vivos; y no deja el capital de la entidad por debajo de su mínimo. La
+  baja se reparte entre los conceptos de la cuenta como un débito de aportes;
+- el movimiento dice «Nota de ajuste AJ-… · motivo»; no se reversa desde la cuenta: se anula la nota, que lo reversa con todo lo demás.
+
+Dentro de cada persona, la nota aplica primero el recibo (lo que consigna), después las bajas y por último los saldos a favor.
 
 **Las cuentas contables** van en **un comprobante** del tipo que diga `Ajustes.TipoDeComprobante`. Ese comprobante salda el puente.
 
@@ -71,6 +87,10 @@ nota, su reverso dice «Anulación de la nota de ajuste AJ-…». Lo mismo en el
 
    La completitud de la matriz lo muestra como **«Opcional: se exige al usarlo»** y **no lo cuenta**. Así una cooperativa que no usa notas activa
    Recaudo al 100 % sin esa cuenta. Quien sí las usa la necesita antes de aplicar la primera.
+4. **Para bajar cuentas** (sólo si `Ajustes.BajarCuentas` tiene algo). En **Contabilidad → Cartera → Matriz**, cree la regla del rol **«Recaudo por
+   aplicar»** con el recaudador **«Nota de ajuste»** y la **misma cuenta del puente** del paso 3. La baja la contabiliza Cartera (retiro de la
+   cuenta: débito al capital de captación o a los aportes sociales, crédito a esa cuenta); como es la del puente, el puente queda en cero por persona.
+   Si falta o es otra cuenta, la revisión de la nota lo dice en la línea.
 
 ### Recaudo
 
@@ -108,6 +128,7 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
 | Parámetro | De fábrica | Qué decide |
 |---|---|---|
 | `Ajustes.UnaPersonaHaceTodo` | No | Con «Sí», quien preparó, cambió, revisó o envió la nota puede aprobarla. Con «No», la aprueba otra persona |
+| `Ajustes.BajarCuentas` | (vacío) | Qué cuentas puede **bajar** una nota: `Aportes`, `Ahorros`, o las dos separadas por coma. Vacío: ninguna. Puede ir por línea |
 | `Ajustes.AumentarSaldos` | (vacío) | Qué puede **subir** una nota: `Aportes`, `Ahorros` (consignar sin dinero), `SaldoAFavor`, `Anticipos` (crearlos). También `Capital`, `Interes`, `Mora`, `Seguro` y `Otros`, reservados para la entrega B. Vacío: ninguno. Se separan con coma; puede ir por línea de crédito |
 | `Ajustes.CrucesEntrePersonas` | No | Reservado. Esta versión **no** pasa valor entre asociados aunque diga «Sí» |
 | `Ajustes.SoporteDesdeMonto` | 0 | Total de la nota desde el cual se exige soporte. 0: siempre |
@@ -252,7 +273,7 @@ Las columnas son:
 |---|---|
 | `persona` | Documento; la persona tiene que existir |
 | `clase` | `Credito`, `Cuenta`, `SaldoAFavor`, `Anticipo`, `Factura`, `ConceptoVario` o `CuentaContable` |
-| `operacion` | `Abonar`, `Consignar` o `Pagar` (los tres son lo mismo), `Crear`, `Usar`, `Debito` o `Credito` |
+| `operacion` | `Abonar`, `Consignar` o `Pagar` (los tres son lo mismo), `Bajar` (cuentas), `Crear`, `Usar`, `Debito` o `Credito` |
 | `valor` | Hasta 2 decimales |
 | `producto` | Número del crédito, de la cuenta o de la factura |
 | `concepto` | Código del concepto vario |
@@ -279,6 +300,14 @@ Ejemplo: una cuenta contable (`F`, un fondo) paga 100 de capital de un crédito.
 | Pago (Cartera, `PagoAplicado`) | Recaudo por aplicar 100 | Capital del crédito 100 |
 
 Crear un saldo a favor debita el puente y acredita «Saldos a favor de pagadores» (o el concepto del anticipo). Usarlo hace lo contrario.
+
+Bajar 100 de aportes para abonar 100 a un crédito de la misma persona:
+
+| Comprobante | Débito | Crédito |
+|---|---|---|
+| Retiro de la cuenta (Cartera, `RetiroDeCuentaAplicado`) | Aportes sociales 100 | Recaudo por aplicar, recaudador «Nota de ajuste» (= el puente) 100 |
+| Recibo sin caja (Recaudo, `ReciboEmitido`) | Ajustes de cartera por aplicar 100 (medio `AJUSTE`) | Puente del módulo (Cartera) 100 |
+| Pago (Cartera, `PagoAplicado`) | Recaudo por aplicar 100 | Capital del crédito 100 |
 
 El puente queda en cero por nota y por persona, porque cada persona cuadra: la revisión no deja enviar una nota descuadrada.
 
@@ -329,9 +358,8 @@ Los borradores, las pendientes y las descartadas no movieron nada y no salen. La
 
 Lo hacen las entregas siguientes:
 
-- **Entrega B**:
-  - bajar o subir un concepto de un crédito (interés, mora, seguro, otros) con contrapartida;
-  - bajar o trasladar aportes y ahorros.
+- **Entrega B**: bajar o subir un concepto de un crédito (interés, mora, seguro, otros) con contrapartida. Bajar aportes y ahorros ya está
+  (`Ajustes.BajarCuentas`, §1).
 - **Entrega C**: ya está, como la opción `Ajustes.UnSoloComprobante` (§5).
 
 **Pasar valor entre asociados** (D4) no está previsto.

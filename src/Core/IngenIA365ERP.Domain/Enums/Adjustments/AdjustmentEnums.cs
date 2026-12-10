@@ -63,4 +63,10 @@ public enum AdjustmentOperation
 
     /// <summary>Crédito a la cuenta contable.</summary>
     Credit = 5,
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): bajar sin dinero una cuenta de aportes o de ahorro —el valor va a otra línea de la misma persona—. Lo admite sólo
+    /// lo que diga <c>Ajustes.BajarCuentas</c>; en aportes, sin dejar al asociado bajo el mínimo ni en cero si tiene créditos vivos.
+    /// </summary>
+    Withdraw = 6,
 }

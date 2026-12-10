@@ -28,6 +28,8 @@ public static class ErroresDeAportes
     public const string CodigoMinimo = "Lending.Contributions.MinimumBreached";
     public const string CodigoConCreditosVivos = "Lending.Contributions.HasLiveLoans";
     public const string CodigoMinimoDeLaEntidad = "Lending.Contributions.EntityMinimumBreached";
+    public const string CodigoACeroConCreditos = "Lending.Contributions.ZeroWithLiveLoans";
+    public const string CodigoInsuficientePorNota = "Lending.Contributions.InsufficientForAdjustment";
     public const string CodigoCesionNoAdmitida = "Lending.Contributions.AssignmentNotAllowed";
     public const string CodigoSolicitudInexistente = "Lending.Contributions.RequestNotFound";
     public const string CodigoSolicitudDecidida = "Lending.Contributions.RequestAlreadyDecided";
@@ -102,6 +104,29 @@ public static class ErroresDeAportes
         $"La devolución dejaría el capital social ({capital:N2}) por debajo del mínimo irreducible de la entidad ({minimo:N2}): queda pendiente.",
         new { entityMinimum = minimo, capital });
 
+    /// <summary>2026-12-10 (035): una nota de ajuste que dejaría los aportes del asociado bajo el mínimo no reducible (el mismo código que la devolución).</summary>
+    public static Error MinimoPorNota(string cuenta, decimal minimo, decimal aportes, decimal pedido) => new ErrorConDatos(CodigoMinimo,
+        $"La nota bajaría {pedido:N2} de la cuenta de aportes {cuenta} y dejaría los aportes del asociado ({aportes - pedido:N2}) por debajo del mínimo no "
+        + $"reducible ({minimo:N2}).",
+        new { minimum = minimo, balance = aportes, requested = pedido, account = cuenta });
+
+    /// <summary>2026-12-10 (035): la cuenta de aportes no tiene lo que la nota quiere bajar.</summary>
+    public static Error InsuficientePorNota(string cuenta, decimal saldo, decimal pedido) => new ErrorConDatos(CodigoInsuficientePorNota,
+        $"La cuenta de aportes {cuenta} tiene {saldo:N2} y la nota quiere bajar {pedido:N2}.",
+        new { balance = saldo, requested = pedido, account = cuenta });
+
+    /// <summary>
+    /// 2026-12-10 (035, pedido del dueño): con créditos vivos los aportes del asociado no quedan en cero por una nota de ajuste (los respaldan).
+    /// </summary>
+    public static Error ACeroConCreditos(IReadOnlyList<string> creditos) => new ErrorConDatos(CodigoACeroConCreditos,
+        $"El asociado tiene créditos vivos ({string.Join(", ", creditos)}): la nota no puede dejar sus aportes en cero.",
+        new { loans = creditos });
+
+    /// <summary>2026-12-10 (035): la nota dejaría el capital social por debajo del mínimo irreducible de la entidad.</summary>
+    public static Error MinimoDeLaEntidadPorNota(decimal minimo, decimal capital, decimal pedido) => new ErrorConDatos(CodigoMinimoDeLaEntidad,
+        $"La nota dejaría el capital social ({capital - pedido:N2}) por debajo del mínimo irreducible de la entidad ({minimo:N2}).",
+        new { entityMinimum = minimo, capital, requested = pedido });
+
     public static Error CesionNoAdmitida() => new(CodigoCesionNoAdmitida,
         "Los estatutos (la línea de aportes) no permiten ceder aportes entre asociados.");
 
@@ -123,6 +148,10 @@ public static class ErroresDeAportes
 
     public static Error ReversoDeOtro() => new(CodigoReversoDeOtro,
         "Esta operación la aplicó un recaudador (o Nómina): la reversa él con su clave, no la Cartera.");
+
+    /// <summary>2026-12-10 (035): la baja de una nota de ajuste se reversa anulando la nota (el mismo código que lo de otro recaudador).</summary>
+    public static Error ReversoDeUnaNota(string? nota) => new(CodigoReversoDeOtro,
+        $"Esta operación la hizo la nota de ajuste {nota}: se reversa anulando la nota, que deshace todas sus líneas juntas.");
 
     public static string Fecha(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }

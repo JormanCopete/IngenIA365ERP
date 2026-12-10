@@ -582,6 +582,7 @@ public sealed class ReverseMemberAccountOperationCommandHandler(
         if (vista is null) return Falla(ErroresDeAportes.OperacionInexistente());
         if (vista.Kind == MemberAccountOperationKind.Reversal || vista.ReversesOperationId is not null)
             return Falla(ErroresDelLibroDeCuentas.ReversoDeReverso(vista.Id));
+        if (vista.CollectorCode == IAjustesEnCuentas.Recaudador) return Falla(ErroresDeAportes.ReversoDeUnaNota(vista.ReceiptMeansReference));
         if (vista.CollectorClass == nameof(ClaseDeRecaudador.Payroll)
             || (vista.CollectorCode is not null && vista.Kind != MemberAccountOperationKind.Deposit && vista.CollectorCode != Disbursements.RecogidaEnElDesembolso.Recaudador.Code))
             return Falla(ErroresDeAportes.ReversoDeOtro());

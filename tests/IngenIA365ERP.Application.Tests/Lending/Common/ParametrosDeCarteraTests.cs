@@ -109,6 +109,7 @@ public class ParametrosDeCarteraTests
         // 2026-12-04 (feature 035, pedido del dueño): las notas de ajuste de cartera.
         { "Ajustes.UnaPersonaHaceTodo", "false", [N], EntregaDeCartera.K1 },
         { "Ajustes.AumentarSaldos", "", [N, L], EntregaDeCartera.K1 },
+        { "Ajustes.BajarCuentas", "", [N, L], EntregaDeCartera.K1 },
         { "Ajustes.CrucesEntrePersonas", "false", [N], EntregaDeCartera.K1 },
         { "Ajustes.SoporteDesdeMonto", "0", [N], EntregaDeCartera.K1 },
         { "Ajustes.ExigeSoporte", "true", [N], EntregaDeCartera.K1 },

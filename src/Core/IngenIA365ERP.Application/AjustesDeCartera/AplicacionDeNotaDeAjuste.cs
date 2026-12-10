@@ -17,8 +17,14 @@ namespace IngenIA365ERP.Application.AjustesDeCartera;
 /// <summary>Lo que dejó la aplicación: el comprobante de la nota (nulo sin líneas contables). (nuevo)</summary>
 public sealed record AplicacionDeLaNota(Guid? ComprobantePublicId, string? NumeroDeComprobante);
 
-/// <summary>Lo que hizo una persona: su recibo sin caja (si tuvo partes) y el saldo de cada línea de saldo, por ordinal. (nuevo)</summary>
-public sealed record AplicacionDeLaPersona(ReciboDeAjuste? Recibo, IReadOnlyDictionary<int, SaldoDeAjuste> Saldos);
+/// <summary>
+/// Lo que hizo una persona: su recibo sin caja (si tuvo partes), el saldo de cada línea de saldo y la operación de cada cuenta que bajó (2026-12-10), por ordinal.
+/// (nuevo)
+/// </summary>
+public sealed record AplicacionDeLaPersona(ReciboDeAjuste? Recibo, IReadOnlyDictionary<int, SaldoDeAjuste> Saldos)
+{
+    public IReadOnlyDictionary<int, BajaDeCuentaAplicada> Bajas { get; init; } = new Dictionary<int, BajaDeCuentaAplicada>();
+}
 
 /// <summary>Lo que dijo el ensayo: lo que rechazaron los contratos y, con un solo comprobante, el comprobante completo que saldría (nulo si no se armó). (nuevo)</summary>
 public sealed record EnsayoDeLaNota(IReadOnlyList<ProblemaDeLaNotaDto> Problemas, IReadOnlyList<LineaDeComprobanteDto>? Comprobante);
@@ -26,7 +32,8 @@ public sealed record EnsayoDeLaNota(IReadOnlyList<ProblemaDeLaNotaDto> Problemas
 /// <summary>
 /// <b>Aplicar una nota de ajuste de cartera</b> (feature 035, FR-014): todo o nada, en la transacción del que llama. Primero los cerrojos de Recaudo de todos los
 /// asociados (el orden global de la 015: Recaudo antes que Cartera y Contabilidad); después, asociado por asociado, su recibo sin caja con lo que abona a créditos,
-/// cuentas, facturas y conceptos (clave <c>AJU:{nota}:{persona}</c>), y lo que crea o usa de saldos a favor y anticipos; al final el comprobante de la nota (módulo
+/// cuentas, facturas y conceptos (clave <c>AJU:{nota}:{persona}</c>), las cuentas de aportes o ahorro que baja (por <see cref="IAjustesEnCuentas"/>, una operación
+/// por línea, 2026-12-10) y lo que crea o usa de saldos a favor y anticipos; al final el comprobante de la nota (módulo
 /// <c>AJU</c>) con las cuentas elegidas y el puente. Cualquier falla devuelve el error y la transacción lo deshace todo.
 /// <para>
 /// <see cref="EnsayarAsync"/> hace lo mismo, sin el comprobante, en un <b>ámbito de servicios aparte</b> de la misma petición —la misma cooperativa y la misma
@@ -38,6 +45,7 @@ public sealed record EnsayoDeLaNota(IReadOnlyList<ProblemaDeLaNotaDto> Problemas
 public sealed class AplicacionDeNotaDeAjuste(
     IApplicationDbContext db,
     IAjustesEnRecaudo recaudo,
+    IAjustesEnCuentas cuentas,
     ComprobanteDeLaNota comprobante,
     AccountingPoster poster,
     IServiceProvider servicios,
@@ -63,15 +71,17 @@ public sealed class AplicacionDeNotaDeAjuste(
 
         foreach (var persona in personas)
         {
-            var hecha = await PersonaAsync(recaudo, carga, persona, ct);
+            var (hecha, _) = await PersonaAsync(recaudo, cuentas, carga, persona, ct);
             if (hecha.IsFailure) return Result.Failure<AplicacionDeLaNota>(hecha.Error);
             foreach (var linea in carga.DeLaPersona(persona.Id))
             {
-                if (hecha.Value.Recibo is { } recibo && ContenidoDeLaNota.VaEnElRecibo(linea.Kind))
+                if (hecha.Value.Recibo is { } recibo && ContenidoDeLaNota.VaEnElRecibo(linea))
                 {
                     linea.ReceiptPublicId = recibo.ReceiptPublicId;
                     linea.ReceiptNumber = recibo.Number;
                 }
+                // La cuenta que bajó: el número de su operación (no es un recibo: la anulación la reversa por su clave, no por el recibo).
+                if (hecha.Value.Bajas.TryGetValue(linea.Ordinal, out var baja)) linea.ReceiptNumber = baja.OperationNumber;
                 if (hecha.Value.Saldos.TryGetValue(linea.Ordinal, out var saldo))
                 {
                     linea.CreditBalancePublicId = saldo.CreditBalancePublicId;
@@ -131,6 +141,7 @@ public sealed class AplicacionDeNotaDeAjuste(
         if (ReferenceEquals(aparte, db) || TransaccionExplicita.HayEnCurso(aparte))
             throw new InvalidOperationException("El ensayo de la nota de ajuste compartió el contexto o la transacción de la petición.");
         var recaudoAparte = ambito.ServiceProvider.GetRequiredService<IAjustesEnRecaudo>();
+        var cuentasAparte = ambito.ServiceProvider.GetRequiredService<IAjustesEnCuentas>();
         var emisorAparte = ambito.ServiceProvider.GetRequiredService<EmisorDeMensajes>();
 
         var problemas = new List<ProblemaDeLaNotaDto>();
@@ -149,9 +160,9 @@ public sealed class AplicacionDeNotaDeAjuste(
             foreach (var persona in personas)
             {
                 var punto = await TransaccionExplicita.PuntoDeGuardadoAsync(aparte, ct);
-                var hecha = await PersonaAsync(recaudoAparte, carga, persona, ct);
+                var (hecha, linea) = await PersonaAsync(recaudoAparte, cuentasAparte, carga, persona, ct);
                 if (hecha.IsSuccess) continue;
-                problemas.Add(new ProblemaDeLaNotaDto(PrimeraLinea(carga, persona.Id, hecha.Error), "simulation", hecha.Error.Code,
+                problemas.Add(new ProblemaDeLaNotaDto(linea ?? PrimeraLinea(carga, persona.Id, hecha.Error), "simulation", hecha.Error.Code,
                     $"{persona.Name}: {hecha.Error.Message}"));
                 await TransaccionExplicita.VolverAAsync(aparte, punto, ct);
                 aparte.DescartarCambios();
@@ -208,9 +219,15 @@ public sealed class AplicacionDeNotaDeAjuste(
         }).ToList();
     }
 
-    /// <summary>¿La nota toca Recaudo (recibos o saldos)?</summary>
+    /// <summary>
+    /// ¿La nota toca los módulos (recibos, saldos o cuentas que baja)? Entonces toma los cerrojos de Recaudo de sus personas, se ensaya y, con un solo
+    /// comprobante, lleva los hechos de los módulos. La baja de una cuenta cuenta aunque no sea de Recaudo: su contrapartida es el puente de ajustes.
+    /// </summary>
     public static bool Toca(CargaDeLaNota carga) =>
-        carga.Lineas.Any(l => ContenidoDeLaNota.VaEnElRecibo(l.Kind) || ContenidoDeLaNota.MueveSaldo(l.Kind));
+        carga.Lineas.Any(l => ContenidoDeLaNota.VaEnElRecibo(l) || ContenidoDeLaNota.MueveSaldo(l.Kind) || ContenidoDeLaNota.EsBaja(l));
+
+    /// <summary>La clave de la baja de una línea de cuenta (una por nota y línea).</summary>
+    public static string ClaveDeLaBaja(Guid nota, int ordinal) => IAjustesEnCuentas.Clave(nota, ordinal);
 
     /// <summary>Las personas de la nota en el orden en que aparecen.</summary>
     public static IReadOnlyList<PersonaDeLaNota> PersonasEnOrden(CargaDeLaNota carga) =>
@@ -218,7 +235,7 @@ public sealed class AplicacionDeNotaDeAjuste(
 
     /// <summary>Las partes del recibo sin caja de una persona: sus líneas de crédito, cuenta, factura y concepto, en orden.</summary>
     public static IReadOnlyList<ParteDeAjuste> PartesDelRecibo(CargaDeLaNota carga, int persona) =>
-        carga.DeLaPersona(persona).Where(l => ContenidoDeLaNota.VaEnElRecibo(l.Kind)).OrderBy(l => l.Ordinal).Select(l => Parte(carga, l)).ToList();
+        carga.DeLaPersona(persona).Where(ContenidoDeLaNota.VaEnElRecibo).OrderBy(l => l.Ordinal).Select(l => Parte(carga, l)).ToList();
 
     private static ParteDeAjuste Parte(CargaDeLaNota carga, AdjustmentNoteLine l) => l.Kind switch
     {
@@ -233,9 +250,12 @@ public sealed class AplicacionDeNotaDeAjuste(
         _ => throw new InvalidOperationException($"La línea {l.Ordinal} no va en el recibo."),
     };
 
-    /// <summary>El recibo y los saldos de una persona por el puerto <paramref name="puerto"/> (el de la petición o el del ensayo).</summary>
-    private static async Task<Result<AplicacionDeLaPersona>> PersonaAsync(IAjustesEnRecaudo puerto, CargaDeLaNota carga, PersonaDeLaNota persona,
-        CancellationToken ct)
+    /// <summary>
+    /// El recibo, las cuentas que baja y los saldos de una persona por los puertos <paramref name="puerto"/> y <paramref name="cuentasDeLaPersona"/> (los de la
+    /// petición o los del ensayo). Con una falla, la línea que la causó si se sabe (la de una baja).
+    /// </summary>
+    private static async Task<(Result<AplicacionDeLaPersona> Resultado, int? Linea)> PersonaAsync(IAjustesEnRecaudo puerto, IAjustesEnCuentas cuentasDeLaPersona,
+        CargaDeLaNota carga, PersonaDeLaNota persona, CancellationToken ct)
     {
         var nota = carga.Nota;
         ReciboDeAjuste? recibo = null;
@@ -244,8 +264,20 @@ public sealed class AplicacionDeNotaDeAjuste(
         {
             var emitido = await puerto.AplicarReciboAsync(new SolicitudDeReciboDeAjuste(ClaveDelRecibo(nota.PublicId, persona.PublicId), persona.PublicId,
                 carga.OficinaPublicId, nota.ValueDate, partes, nota.PublicId, nota.Number), ct);
-            if (emitido.IsFailure) return Result.Failure<AplicacionDeLaPersona>(emitido.Error);
+            if (emitido.IsFailure) return (Result.Failure<AplicacionDeLaPersona>(emitido.Error), null);
             recibo = emitido.Value;
+        }
+
+        // 2026-12-10: las cuentas que baja, después del recibo (lo que el recibo consigna en otra cuenta de aportes ya cuenta para el mínimo del asociado).
+        var bajas = new Dictionary<int, BajaDeCuentaAplicada>();
+        foreach (var l in carga.DeLaPersona(persona.Id).Where(ContenidoDeLaNota.EsBaja).OrderBy(l => l.Ordinal))
+        {
+            if (l.ProductPublicId is not { } cuenta)
+                return (Result.Failure<AplicacionDeLaPersona>(new Error(ReglasDeLaNotaDeAjuste.CodigoRegla, $"La línea {l.Ordinal} no dice la cuenta.")), l.Ordinal);
+            var bajada = await cuentasDeLaPersona.BajarAsync(new SolicitudDeBajaDeCuenta(ClaveDeLaBaja(nota.PublicId, l.Ordinal), cuenta, l.Amount, nota.ValueDate,
+                nota.Number, carga.OficinaPublicId, carga.Motivo?.Name ?? nota.Description), ct);
+            if (bajada.IsFailure) return (Result.Failure<AplicacionDeLaPersona>(bajada.Error), l.Ordinal);
+            bajas[l.Ordinal] = bajada.Value;
         }
 
         var saldos = new Dictionary<int, SaldoDeAjuste>();
@@ -258,10 +290,10 @@ public sealed class AplicacionDeNotaDeAjuste(
                 : null;
             var movido = await puerto.MoverSaldoAsync(new SolicitudDeSaldoDeAjuste(persona.PublicId, concepto, l.Operation == AdjustmentOperation.Create,
                 l.Amount, nota.ValueDate, carga.OficinaPublicId, nota.PublicId, nota.Number), ct);
-            if (movido.IsFailure) return Result.Failure<AplicacionDeLaPersona>(movido.Error);
+            if (movido.IsFailure) return (Result.Failure<AplicacionDeLaPersona>(movido.Error), l.Ordinal);
             saldos[l.Ordinal] = movido.Value;
         }
-        return Result.Success(new AplicacionDeLaPersona(recibo, saldos));
+        return (Result.Success(new AplicacionDeLaPersona(recibo, saldos) { Bajas = bajas }), null);
     }
 
     /// <summary>La línea a la que se pega el rechazo de una persona: la de saldo si fue un saldo, si no la primera del recibo.</summary>
@@ -272,6 +304,6 @@ public sealed class AplicacionDeNotaDeAjuste(
                         || error.Code.StartsWith("Receipts.Adjustment.ConceptNot", StringComparison.Ordinal);
         return (esDeSaldo
             ? lineas.FirstOrDefault(l => ContenidoDeLaNota.MueveSaldo(l.Kind))
-            : lineas.FirstOrDefault(l => ContenidoDeLaNota.VaEnElRecibo(l.Kind)) ?? lineas.FirstOrDefault())?.Ordinal;
+            : lineas.FirstOrDefault(ContenidoDeLaNota.VaEnElRecibo) ?? lineas.FirstOrDefault())?.Ordinal;
     }
 }

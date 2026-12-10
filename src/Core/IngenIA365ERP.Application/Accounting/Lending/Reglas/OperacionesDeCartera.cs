@@ -262,7 +262,9 @@ public static class OperacionesDeCartera
         new(ConsignacionEnCuentaAplicadaV1.Type, "CCN", false, [R.RecaudoPorAplicar], [R.CapitalDeCaptacion], EnLinea, null, "MA", EntregaDelHecho.K8,
             AcompananDeposito),
         new(AporteRecibidoV1.Type, "APR", false, [R.RecaudoPorAplicar], [R.AportesSociales], EnLinea, null, "AO", EntregaDelHecho.K7, AcompananDeposito),
-        new(RetiroDeCuentaAplicadoV1.Type, "RCT", false, [R.CapitalDeCaptacion, R.CapitalDeCaptacionInactiva], [R.RecaudoPorAplicar, R.DevolucionPorPagar],
+        // 2026-12-10 (035): una nota de ajuste baja también aportes por un retiro con el recaudador «Adjustment»: debita los aportes sociales.
+        new(RetiroDeCuentaAplicadoV1.Type, "RCT", false, [R.CapitalDeCaptacion, R.CapitalDeCaptacionInactiva, R.AportesSociales],
+            [R.RecaudoPorAplicar, R.DevolucionPorPagar],
             EnLinea, null, "MA", EntregaDelHecho.K8, AcompananDisposicion),
         new(TrasladoEntreCuentasAplicadoV1.Type, "TRC", false, SaldosDeCuenta, SaldosDeCuenta, EnLinea, null, "MA", EntregaDelHecho.K7, AcompananDisposicion),
         // US8 (T142): los hechos que debitan o abonan el capital admiten también el de la cuenta inactiva (la inactividad cambia el rol, C20): un cargo por

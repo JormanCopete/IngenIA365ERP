@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using IngenIA365ERP.Application.Common.Approvals;
 using IngenIA365ERP.Application.Common.Calendar;
+using IngenIA365ERP.Application.Common.Integration.Adjustments;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -175,7 +176,10 @@ public sealed class ReglasDeMovimientos(
             .Where(o => o.MemberAccountId == c.Cuenta.Id && o.ValueDate == fecha && o.ReversedByOperationId == null && !o.IsDeleted);
         if (esRetiro && (v.MaxWithdrawalPerOperation is not null || v.MaxWithdrawalPerDay is not null))
         {
-            var hoy = await delDia.Where(o => o.Kind == MemberAccountOperationKind.Withdrawal || o.Kind == MemberAccountOperationKind.Transfer)
+            // 2026-12-10 (035): la baja de una nota de ajuste no cuenta para el tope del titular.
+            var deNota = MovimientosDeNotasDeAjuste.ClaseDelMedio;
+            var hoy = await delDia.Where(o => (o.Kind == MemberAccountOperationKind.Withdrawal || o.Kind == MemberAccountOperationKind.Transfer)
+                                              && (o.PaymentMeansClass == null || o.PaymentMeansClass != deNota))
                 .SumAsync(o => (decimal?)o.Amount, ct) ?? 0m;
             if (monto > (v.MaxWithdrawalPerOperation ?? decimal.MaxValue) || hoy + monto > (v.MaxWithdrawalPerDay ?? decimal.MaxValue))
                 return ErroresDeMovimientos.TopeDeRetiro(v.MaxWithdrawalPerOperation, v.MaxWithdrawalPerDay, hoy, monto);

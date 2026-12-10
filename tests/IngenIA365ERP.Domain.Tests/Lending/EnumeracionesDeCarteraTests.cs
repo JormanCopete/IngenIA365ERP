@@ -447,6 +447,6 @@ public class EnumeracionesDeCarteraTests
         ((int)IngenIA365ERP.Domain.Enums.Core.BankFieldSource.PaymasterConceptCode).Should().Be(95);
 
         Enum.GetValues<IngenIA365ERP.Application.Common.Integration.Lending.ClaseDeRecaudador>().Select(e => (e.ToString(), (int)e)).Should().Equal(
-            ("Receipts", 1), ("Payroll", 2), ("Contributions", 3), ("OwnLoanPayoff", 4), ("Test", 5), ("Treasury", 6));
+            ("Receipts", 1), ("Payroll", 2), ("Contributions", 3), ("OwnLoanPayoff", 4), ("Test", 5), ("Treasury", 6), ("Adjustment", 7));
     }
 }

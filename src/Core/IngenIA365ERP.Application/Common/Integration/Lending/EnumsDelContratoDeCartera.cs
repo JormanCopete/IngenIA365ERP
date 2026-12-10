@@ -16,6 +16,12 @@ public enum ClaseDeRecaudador
 
     /// <summary>Feature 014 (T014; research C13, E04): Tesorería, para las transferencias que recibe a cuentas y créditos.</summary>
     Treasury = 6,
+
+    /// <summary>
+    /// 2026-12-10 (feature 035, pedido del dueño): la nota de ajuste de cartera que baja una cuenta de aportes o de ahorro sin dinero. No entra por el
+    /// contrato: la usa sólo el puerto <c>IAjustesEnCuentas</c>, y su contrapartida es el puente de ajustes (<c>RecaudoPorAplicar</c> con esta clase).
+    /// </summary>
+    Adjustment = 7,
 }
 
 /// <summary>

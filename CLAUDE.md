@@ -1216,7 +1216,14 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     consultas). Teclas: F7 terceros, F8 cruces, F9 guardar, F10 revisar, Ctrl+Alt+P plano.
   - **Imprimir (2026-12-10, pedido del dueño)**: `GET /api/lending/adjustments/{id}/print` (`Lending.Adjustments.Read`, auditada como exportación) baja la nota
     en PDF en cualquier estado (`PrintAdjustmentNoteQuery` → `NotaDeAjusteReport`): líneas por persona con subtotal, firmas y marca de agua si no está aplicada.
-  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: la entrega B (conceptos, aportes y ahorros).
+  - **Bajar aportes y ahorros (2026-12-10, pedido del dueño)**: operación `Withdraw` («Bajar», al débito) en las líneas de cuenta, sólo si
+    `Ajustes.BajarCuentas` (vacío de fábrica; `Aportes`, `Ahorros`, por línea) lo deja. No va en el recibo: la aplica Captaciones por el puerto
+    `IAjustesEnCuentas` (`AjustesEnCuentasDeCartera`, recaudador `AJU` de la clase nueva `ClaseDeRecaudador.Adjustment = 7`, clave
+    `AJU:{nota}:L{línea}`, número `AJC-…` en `ReceiptNumber`) con `RetiroDeCuenta` en modo `PorNota`: sin GMF, cargos, topes ni gratuitos; en aportes,
+    nunca bajo el mínimo del asociado ni el de la entidad, ni en cero con créditos vivos (`PorcionesDeAportes`). Se aplica después del recibo de la persona
+    y antes de sus saldos, y anular la nota la reversa por la clave. El hecho `RetiroDeCuentaAplicado` abona `RecaudoPorAplicar` del recaudador
+    «Adjustment», que la revisión exige igual a la cuenta del puente de ajustes (`ComprobanteDeLaNota.PuenteDeLasBajasAsync`). Sin migración.
+  - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: la entrega B (conceptos de un crédito).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
   despliegue)**: un crédito nuevo cancela o abona («recoge»), con su desembolso y **en la misma transacción**, créditos vivos del mismo deudor
