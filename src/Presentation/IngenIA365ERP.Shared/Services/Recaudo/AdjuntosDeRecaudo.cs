@@ -1,4 +1,4 @@
-namespace IngenIA365ERP.Shared.Services.Recaudo;
+﻿namespace IngenIA365ERP.Shared.Services.Recaudo;
 
 /// <summary>
 /// Feature 015, R2 (fase 38; pedido del dueño): los tipos de adjunto propios de Recaudo que suben las pantallas, con el mismo nombre que en el servidor
@@ -8,6 +8,9 @@ namespace IngenIA365ERP.Shared.Services.Recaudo;
 public static class AdjuntosDeRecaudo
 {
     public const string FirmaDeEgreso = "ReceiptsDisbursementSignature";
+
+    /// <summary>2026-12-10: la foto o el archivo de la factura de un egreso vario (su dueño es la sesión abierta).</summary>
+    public const string SoporteDeEgreso = "ReceiptsDisbursementSupport";
 
     /// <summary>2026-11-24: el soporte de una operación de la sesión de caja —el acta del arqueo sorpresivo, el soporte del ajuste o de la reclasificación— (dueño: la sesión).</summary>
     public const string SoporteDeCaja = "ReceiptsCashSupport";

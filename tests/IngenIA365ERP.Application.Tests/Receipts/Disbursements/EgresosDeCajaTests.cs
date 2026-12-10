@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Models;
@@ -258,5 +258,49 @@ public sealed class EgresosDeCajaTests
         (await consulta.Handle(new ListPayerCreditBalancesQuery(PayerCreditBalanceState.Open), default)).Value.Should().HaveCount(2);
         var sin = await consulta.Handle(new ListPayerCreditBalancesQuery(PayerCreditBalanceState.Open, _p.K.Asociado.PublicId, IncludeAdvances: false), default);
         sin.Value.Should().ContainSingle().Which.OriginDocumentNumber.Should().Be("AN-1");
+    }
+    // ------------------------------------------------------------------ 2026-12-10: egresos de caja simples --
+
+    [Fact]
+    public async Task El_egreso_vario_separa_el_iva_del_concepto_y_la_factura_es_opcional_de_fabrica()
+    {
+        await _p.K.AbrirAsync();
+        _p.K.C.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaEgresosVarios, "true");
+        var concepto = new MiscConcept { Code = "PAPEL", Name = "Papelería", Direction = MiscConceptDirection.Expense, VatRate = 0.19m };
+        _p.K.C.E.Db.MiscConcepts.Add(concepto);
+        await _p.K.C.E.Db.SaveChangesAsync();
+
+        var r = await RegistrarAsync(new RegisterCashDisbursementCommand(_p.K.Sesion.PublicId, CashDisbursementKind.MiscExpense, _p.K.Asociado.PublicId, 119_000m,
+            MiscConceptPublicId: concepto.PublicId, Reason: "Resmas") { OperationKey = Guid.NewGuid() });
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.VatAmount.Should().Be(19_000m);
+        r.Value.SupportAttachmentPublicId.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Con_la_factura_obligatoria_el_egreso_vario_no_sale_sin_ella_y_con_ella_la_guarda()
+    {
+        await _p.K.AbrirAsync();
+        _p.K.C.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaEgresosVarios, "true");
+        _p.K.C.E.Parametro(ParametrosDeRecaudoYTesoreria.CajaSoporteDelEgreso, ParametrosDeRecaudoYTesoreria.SoporteObligatorio);
+        var concepto = new MiscConcept { Code = "ASEO", Name = "Aseo", Direction = MiscConceptDirection.Expense };
+        _p.K.C.E.Db.MiscConcepts.Add(concepto);
+        var factura = new Domain.Entities.Core.Attachment
+        {
+            OwnerEntityType = Application.Attachments.Common.AdjuntosDeModulo.SoporteDeEgresoDeCaja, OwnerEntityPublicId = _p.K.Sesion.PublicId,
+            FileName = "factura.jpg", ContentType = "image/jpeg", Status = Domain.Enums.Core.EstadoDeAdjunto.Available,
+        };
+        _p.K.C.E.Db.Attachments.Add(factura);
+        await _p.K.C.E.Db.SaveChangesAsync();
+        RegisterCashDisbursementCommand Vario(Guid? soporte) => new(_p.K.Sesion.PublicId, CashDisbursementKind.MiscExpense, _p.K.Asociado.PublicId, 10_000m,
+            MiscConceptPublicId: concepto.PublicId, Reason: "Jabón", SupportAttachmentPublicId: soporte) { OperationKey = Guid.NewGuid() };
+
+        (await RegistrarAsync(Vario(null))).Error.Code.Should().Be(ErroresDeEgreso.CodigoSoporteRequerido);
+        (await RegistrarAsync(Vario(Guid.NewGuid()))).Error.Code.Should().Be(ErroresDeEgreso.CodigoSoporteInvalido);
+        var r = await RegistrarAsync(Vario(factura.PublicId));
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : null);
+        r.Value.SupportAttachmentPublicId.Should().Be(factura.PublicId);
+        r.Value.VatAmount.Should().BeNull();
     }
 }

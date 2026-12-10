@@ -36,7 +36,16 @@ public sealed record EsperadoDeMedioDto(Guid PaymentMeansPublicId, string Code, 
 /// <summary>Feature 015, R1 (T0374): un egreso de caja (clase 1 retiro, 2 saldo a favor de crédito, 3 saldo a favor de pagador, 4 vario, 5 cancelación). (nuevo)</summary>
 public sealed record EgresoDeCajaDto(Guid PublicId, string Number, int Kind, Guid SessionPublicId, Guid BeneficiaryPersonPublicId, string BeneficiaryName,
     Guid? ReceivedByPersonPublicId, string? ReceivedByName, Guid? ProductPublicId, string? ProductNumber, string? ModuleVoucherNumber, decimal Amount, decimal? GmfAmount,
-    bool GmfByOrigin, DateOnly OperationDate, DateTime RegisteredAt, int Status, string VerificationCode, string? Reason, string? VoidingNumber);
+    bool GmfByOrigin, DateOnly OperationDate, DateTime RegisteredAt, int Status, string VerificationCode, string? Reason, string? VoidingNumber,
+    decimal? VatAmount = null, Guid? SupportAttachmentPublicId = null);
+
+/// <summary>2026-12-10: si la foto de la factura del egreso vario es obligatoria (Caja.SoporteDelEgreso). (nuevo)</summary>
+public sealed record OpcionesDelEgresoVarioDto(bool SupportRequired);
+
+/// <summary>2026-12-10 (pedido del dueño): un egreso de caja por legalizar en Contabilidad, con lo legalizado y lo que falta. (nuevo)</summary>
+public sealed record EgresoPorLegalizarDto(Guid PublicId, string Number, DateOnly Date, string ConceptCode, string ConceptName, Guid BeneficiaryPersonPublicId,
+    string BeneficiaryName, string? BeneficiaryTaxId, string CrossDocument, decimal Amount, decimal Settled, decimal Pending, int DaysOpen, string? Reason,
+    Guid? SupportAttachmentPublicId, string? AccountCode, string? AccountName, Guid? AccountPublicId, string? CrossDocumentTypeCode, string CashBoxName);
 
 /// <summary>2026-12-04 (Caja.ConsignacionDesdeLaCaja): una cuenta propia de recaudo de la oficina donde la caja consigna. (nuevo)</summary>
 public sealed record CuentaParaConsignarDto(Guid PublicId, string Code, string BankName, string? BankTransferCode, string AccountType, string AccountNumberMasked);
@@ -51,7 +60,7 @@ public sealed record ConsignacionRequest(Guid SessionPublicId, Guid OwnBankAccou
 
 public sealed record EgresoRequest(Guid SessionPublicId, int Kind, Guid BeneficiaryPersonPublicId, decimal Amount, Guid? ProductPublicId, Guid? PayerCreditBalancePublicId,
     Guid? MiscConceptPublicId, Guid? ReceivedByPersonPublicId, IReadOnlyList<Guid>? SignerPersonPublicIds, Guid? SignatureAttachmentPublicId, string? Reason,
-    string? CrossDocument = null);
+    string? CrossDocument = null, Guid? SupportAttachmentPublicId = null);
 
 public sealed record AnularEgresoRequest(Guid SessionPublicId, string Reason);
 
@@ -461,6 +470,14 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
 
     public Task<ResultadoDeInventario<EgresoDeCajaDto>> EgresarAsync(EgresoRequest r, ClaveDeOperacion clave, Guid? aprobacion, CancellationToken ct = default) =>
         Enviar<EgresoDeCajaDto>(HttpMethod.Post, $"{Base}/cash-disbursements", r, clave, aprobacion, ct);
+
+    /// <summary>2026-12-10: si la foto de la factura del egreso vario es obligatoria.</summary>
+    public Task<ResultadoDeInventario<OpcionesDelEgresoVarioDto>> OpcionesDelEgresoVarioAsync(CancellationToken ct = default) =>
+        Get<OpcionesDelEgresoVarioDto>($"{Base}/cash-disbursements/misc-expense-options", ct);
+
+    /// <summary>2026-12-10: los egresos de caja por legalizar (con <paramref name="todos"/>, también los legalizados).</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<EgresoPorLegalizarDto>>> EgresosPorLegalizarAsync(bool todos, CancellationToken ct = default) =>
+        Get<IReadOnlyList<EgresoPorLegalizarDto>>($"{Base}/cash-disbursements/to-settle?all={(todos ? "true" : "false")}", ct);
 
     /// <summary>2026-12-04: lo que necesita la consignación de la caja al banco.</summary>
     public Task<ResultadoDeInventario<OpcionesDeConsignacionDto>> OpcionesDeConsignacionAsync(Guid sesion, CancellationToken ct = default) =>
