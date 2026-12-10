@@ -2,6 +2,7 @@ using IngenIA365ERP.Application.Common.Approvals;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Security;
 using IngenIA365ERP.Domain.Approvals;
 using IngenIA365ERP.Domain.Entities.Approvals;
@@ -17,9 +18,11 @@ namespace IngenIA365ERP.Application.Lending.AccrualProcesses;
 /// <b>otra persona</b> con <c>Lending.AccrualProcesses.Confirm</c>, <b>presente</b> en el equipo de quien pidió con su passkey o su TOTP
 /// (<c>/approvals/{id}/presence-challenge</c> y <c>/decide</c>), nunca desde la bandeja con su propia sesión. En cada nivel compara personas, no sólo
 /// usuarios. La última aprobación pone el proceso en firme <b>en la misma transacción</b> por <see cref="ProcesosDeCausacion.PonerEnFirmeAsync"/>: si lo
-/// calculado cambió, la decisión no queda. Rechazar o retirar devuelve el proceso a borrador. (nuevo)
+/// calculado cambió, la decisión no queda. Rechazar o retirar devuelve el proceso a borrador. Con <c>Segregacion.UnaPersonaHaceTodo</c> (2026-12-10,
+/// pedido del dueño) quien lo pidió también lo aprueba, igual presente con su llave o su código. (nuevo)
 /// </summary>
-public sealed class FuenteDeAprobacionDeCausacion(IApplicationDbContext db, PersonasDeLosUsuarios personas, ProcesosDeCausacion procesos)
+public sealed class FuenteDeAprobacionDeCausacion(
+    IApplicationDbContext db, PersonasDeLosUsuarios personas, ProcesosDeCausacion procesos, IDateTimeService reloj, ILectorDeParametros? lector = null)
     : IFuenteDeAprobacion, IFuenteConAprobador
 {
     private int? _aprobador;
@@ -32,7 +35,8 @@ public sealed class FuenteDeAprobacionDeCausacion(IApplicationDbContext db, Pers
         ArgumentNullException.ThrowIfNull(solicitud);
         if (metodo is not (ApprovalMethod.InPersonPasskey or ApprovalMethod.InPersonTotp))
             return Result.Failure(ErroresDeProcesosDeCausacion.PresenciaRequerida());
-        if (await personas.AlgunaEsLaMismaAsync(aprobadorUserId, [solicitud.RequestedByUserId, solicitud.CreatedByUserId, .. solicitud.Excluidos()], ct))
+        if (await personas.AlgunaEsLaMismaAsync(aprobadorUserId, [solicitud.RequestedByUserId, solicitud.CreatedByUserId, .. solicitud.Excluidos()], ct)
+            && !await ExcepcionesDeAutoaprobacion.CausacionPermitidaAsync(lector, reloj.HoyLocal, ct))
             return Result.Failure(ErroresDeProcesosDeCausacion.Autoaprobacion());
         _aprobador = aprobadorUserId;
         _metodo = metodo;
