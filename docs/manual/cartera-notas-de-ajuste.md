@@ -223,6 +223,18 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    No se anula si un saldo que creó ya se usó, o si un contrato ya no admite deshacer lo suyo (por ejemplo, un crédito con pagos posteriores). La
    nota lo dice y no anula nada.
 8. Un borrador que no sirve se **descarta** (queda de baja).
+9. **Imprimir** (botón arriba, junto al estado, o Ctrl+P; basta `Lending.Adjustments.Read`). Baja la nota en PDF, carta vertical, en cualquier
+   estado. Lleva:
+   - la empresa;
+   - el número, la fecha valor y el estado;
+   - la oficina, el motivo, la descripción, el comprobante contable que dejó y, si se anuló, cuándo y por qué;
+   - las líneas **por persona**, con el documento y el nombre, y en cada línea el producto, la operación, el detalle, el débito o crédito y el
+     recibo sin caja que produjo;
+   - el subtotal de cada persona, los totales y las firmas de quien elaboró, quien aprobó y quien revisó.
+
+   La nota que no está aplicada sale con una marca de agua: BORRADOR, POR APROBAR, ANULADA o DESCARTADA. Se imprime lo guardado: si hay cambios
+   sin guardar en la grilla, la pantalla avisa. Cada impresión queda en la auditoría de exportaciones de Cartera. El asiento contable completo es el
+   comprobante `AJ`, que se imprime aparte desde Contabilidad › Comprobantes.
 
 ## 4. El plano
 

@@ -5,6 +5,7 @@ using IngenIA365ERP.API.Reports;
 using IngenIA365ERP.Application.AjustesDeCartera;
 using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using MediatR;
 
@@ -14,8 +15,8 @@ namespace IngenIA365ERP.API.Endpoints.Lending;
 /// Las notas de ajuste de cartera (2026-12-04, feature 035; pedido del dueño: «una opción que permita hacer ajustes de todos los tipos en cartera, como los
 /// recaudos pero más flexible, con contrapartidas contables y permisos especiales»), en <c>/api/lending/adjustments</c>:
 /// <list type="bullet">
-/// <item>la nota: lista, detalle, crear, cambiar el encabezado, reemplazar las líneas de la grilla, revisar, enviar, aprobar o rechazar, retirar, anular y
-/// descartar;</item>
+/// <item>la nota: lista, detalle, impresión en PDF (<c>/{id}/print</c>), crear, cambiar el encabezado, reemplazar las líneas de la grilla, revisar,
+/// enviar, aprobar o rechazar, retirar, anular y descartar;</item>
 /// <item>los motivos (<c>/reasons</c>), las cuentas contables que una nota puede usar (<c>/accounts</c>) y lo que la grilla ofrece de una persona
 /// (<c>/persons/{id}/options</c>);</item>
 /// <item>los saldos para digitar las líneas contables, como en el comprobante (<c>/accounting/entry-balances</c>, sus terceros y documentos cruce) y los tipos
@@ -55,6 +56,21 @@ public class AdjustmentNotesEndpoints : ICarterModule
 
         g.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) => await sender.Send(new GetAdjustmentNoteQuery(id), ct))
             .WithName("Lending_Adjustments_Get")
+            .RequirePermission(Leer);
+
+        // 2026-12-10 (pedido del dueño: «no veo la opción para imprimir la nota de ajuste»): la nota en PDF, en cualquier estado; queda en la auditoría de
+        // exportaciones, como la simulación de recogida.
+        g.MapGet("/{id:guid}/print", async (Guid id, ISender sender, LendingAuditEmitter auditoria, IDateTimeService reloj, CancellationToken ct) =>
+            {
+                var leida = await sender.Send(new PrintAdjustmentNoteQuery(id), ct);
+                if (leida.IsFailure) return (object)leida;
+                var nota = leida.Value.Nota;
+                var pdf = NotaDeAjusteReport.Generate(leida.Value, reloj.AhoraLocal);
+                await auditoria.EmitirExportacionAsync("adjustment-note", new { note = nota.PublicId, number = nota.Number, status = nota.Status }, "pdf",
+                    nota.Lines.Count, ct);
+                return Results.File(pdf, "application/pdf", $"{NotaDeAjusteReport.NombreDelArchivo(nota)}.pdf");
+            })
+            .WithName("Lending_Adjustments_Print")
             .RequirePermission(Leer);
 
         g.MapGet("/persons/{personId:guid}/options", async (Guid personId, ISender sender, CancellationToken ct) =>
