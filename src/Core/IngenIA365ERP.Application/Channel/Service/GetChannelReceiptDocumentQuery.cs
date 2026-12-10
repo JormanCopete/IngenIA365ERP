@@ -14,7 +14,8 @@ namespace IngenIA365ERP.Application.Channel.Service;
 /// </summary>
 public sealed record GetChannelReceiptDocumentQuery(Guid PersonPublicId, Guid ReceiptPublicId) : IRequest<Result<ReciboModel>>;
 
-public sealed class GetChannelReceiptDocumentQueryHandler(IApplicationDbContext db, AuditoriaDelCanal auditoria)
+public sealed class GetChannelReceiptDocumentQueryHandler(IApplicationDbContext db, AuditoriaDelCanal auditoria,
+    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null)
     : IRequestHandler<GetChannelReceiptDocumentQuery, Result<ReciboModel>>
 {
     public const string NoEncontrado = "Channel.Receipt.NotFound";
@@ -27,7 +28,8 @@ public sealed class GetChannelReceiptDocumentQueryHandler(IApplicationDbContext 
                             where p.PublicId == request.PersonPublicId && r.PublicId == request.ReceiptPublicId
                             select r).FirstOrDefaultAsync(ct);
         if (recibo is null) return Result.Failure<ReciboModel>(new Error(NoEncontrado, "No encontramos ese comprobante."));
-        var modelo = await GetReceiptDocumentQueryHandler.ModeloAsync(db, recibo, FormatoDeRecibo.Letter, false, ct);
+        var modelo = await GetReceiptDocumentQueryHandler.ConLogotipoAsync(
+            await GetReceiptDocumentQueryHandler.ModeloAsync(db, recibo, FormatoDeRecibo.Letter, false, ct), membrete, ct);
         await auditoria.LecturaAsync(AuditoriaDelCanal.EventoReciboDescargado, "Receipt", recibo.PublicId,
             new { channel = "Digital", number = recibo.Number }, ct);
         return Result.Success(modelo);
