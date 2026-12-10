@@ -19,7 +19,8 @@ namespace IngenIA365ERP.Application.Payroll.Services;
 /// <item><c>SourceType</c> por tipo de corrida (<c>ServiceBonusRun</c>, <c>SeveranceRun</c>, <c>VacationRun</c>, <c>SettlementRun</c>).</item>
 /// <item>La fecha del comprobante es la que pide quien aprueba (<c>postingDate</c>); por defecto la
 /// fecha de corte (D-04: causar contra la provisión en el mes correcto), nunca anterior al corte ni
-/// posterior a hoy (<c>Payroll.Settlement.PostingDateInvalid</c>).</item>
+/// posterior a hoy; si se aprueba antes del corte, por defecto hoy y dentro del mes en curso
+/// (<c>Payroll.Settlement.PostingDateInvalid</c>).</item>
 /// <item>Los conceptos pares provisión/ajuste ya vienen del motor como líneas: el rubro (<c>PRIMA</c>)
 /// contra la provisión, el ajuste (<c>PRIMA_AJUSTE_PROV</c>) con signo; un ajuste negativo (liberación)
 /// invierte débito y crédito, cosa que el poster de nómina ya hace con cualquier valor negativo.</item>
@@ -35,16 +36,25 @@ namespace IngenIA365ERP.Application.Payroll.Services;
 /// </summary>
 public sealed class SettlementAccountingPoster(IApplicationDbContext db, PayrollAccountingPoster poster, IDateTimeService clock)
 {
-    /// <summary>La fecha del comprobante que rige: la pedida, o el corte (D-04). Falla si sale del rango [corte, hoy].</summary>
+    /// <summary>
+    /// La fecha del comprobante que rige. Con el corte ya cumplido: la pedida o el corte (D-04), entre el
+    /// corte y hoy. Antes del corte (la prima de diciembre se paga a más tardar el 20, con corte el 31; las
+    /// vacaciones se pagan antes de salir): la pedida o hoy, entre el primer día del mes y hoy. Nunca futura.
+    /// </summary>
     public Result<DateOnly> ResolverFecha(PayrollRun run, DateOnly? postingDate)
     {
         var corte = run.CutoffDate ?? throw new InvalidOperationException("Una liquidación especial siempre tiene fecha de corte.");
         var hoy = clock.HoyLocal;
-        var fecha = postingDate ?? corte;
-        if (fecha < corte || fecha > hoy)
-            return Result.Failure<DateOnly>(SettlementErrors.PostingDateInvalid(fecha, corte, hoy));
+        var (desde, hasta, defecto) = RangoDeFecha(corte, hoy);
+        var fecha = postingDate ?? defecto;
+        if (fecha < desde || fecha > hasta)
+            return Result.Failure<DateOnly>(SettlementErrors.PostingDateInvalid(fecha, corte, hoy, desde));
         return Result.Success(fecha);
     }
+
+    /// <summary>El rango admitido para la fecha del comprobante y la que se propone (ver <see cref="ResolverFecha"/>).</summary>
+    public static (DateOnly Desde, DateOnly Hasta, DateOnly Defecto) RangoDeFecha(DateOnly corte, DateOnly hoy) =>
+        corte <= hoy ? (corte, hoy, corte) : (new DateOnly(hoy.Year, hoy.Month, 1), hoy, hoy);
 
     /// <summary>Los conceptos con asiento de la liquidación que no tienen cuentas (ni por centro de costo ni por defecto).</summary>
     public async Task<IReadOnlyList<string>> ConceptosSinCuentasAsync(IEnumerable<PayrollRunLine> lines, CancellationToken ct)

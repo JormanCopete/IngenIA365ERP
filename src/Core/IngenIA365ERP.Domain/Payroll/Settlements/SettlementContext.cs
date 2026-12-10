@@ -219,6 +219,7 @@ public sealed class SettlementContext
         SettlementReasonCodes.YaPagadaEnDefinitiva => "La prima proporcional de este semestre ya se pagó en la liquidación definitiva aprobada del empleado (FR-009).",
         SettlementReasonCodes.YaPagadaEnCorridaSemestral => "La prima de este semestre ya se pagó en la corrida semestral aprobada antes de registrar el retiro: la definitiva no la liquida de nuevo (D-29).",
         SettlementReasonCodes.YaPagadaEnCorridaAnual => "Las cesantías y los intereses del año ya se pagaron en la corrida anual aprobada hasta su corte y el retiro no deja días posteriores: la definitiva no los liquida de nuevo (D-29).",
+        SettlementReasonCodes.RetiradoAntesDelArranque => "Se retiró antes del arranque de la nómina en el sistema: su retiro y sus prestaciones se liquidaron por fuera; queda fuera.",
         SettlementReasonCodes.SinDiasEnElSemestre => "El empleado no tiene días vinculados dentro del semestre.",
         SettlementReasonCodes.SinDiasEnElAnio => "El empleado no tiene días vinculados dentro del año.",
         _ => reasonCode,

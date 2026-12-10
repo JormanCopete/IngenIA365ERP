@@ -52,6 +52,9 @@ public static class SettlementReasonCodes
     /// <summary>D-29: las cesantías del año ya las pagó la corrida anual aprobada hasta su corte y no quedan días después de él.</summary>
     public const string YaPagadaEnCorridaAnual = "YaPagadaEnCorridaAnual";
 
+    /// <summary>El empleado se retiró antes del arranque de la nómina en el ERP (<c>ArranqueNominaFecha</c>): su retiro se liquidó por fuera.</summary>
+    public const string RetiradoAntesDelArranque = "RetiradoAntesDelArranque";
+
     /// <summary>D-29: una novedad del período pendiente cuya forma de cálculo necesita las bases de la nómina ordinaria (porcentaje sobre base, compuesto, tabla) y la definitiva no puede liquidar.</summary>
     public const string NovedadNoLiquidable = "NovedadNoLiquidable";
 

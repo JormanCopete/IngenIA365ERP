@@ -451,5 +451,5 @@ public sealed class NominaTestData
 
     public IngenIA365ERP.Application.Payroll.Settlements.Common.SettlementRunWorkflow Flujo(ICurrentUserService quien) =>
         new(Db, ContabilizadorDeLiquidaciones(quien), Policies, Clock, quien,
-            new PayrollAuditEmitter(Audit, quien, Clock, NullLogger<PayrollAuditEmitter>.Instance));
+            new PayrollAuditEmitter(Audit, quien, Clock, NullLogger<PayrollAuditEmitter>.Instance), StaleMarker);
 }

@@ -77,10 +77,12 @@ public static class SettlementErrors
     public static readonly Error EmptyRunRequiresConfirmation = new("Payroll.Settlement.ConfirmationRequired",
         "La liquidación no tiene empleados con derecho. Aprobarla vacía exige confirmEmpty = true.");
 
-    public static Error PostingDateInvalid(DateOnly postingDate, DateOnly cutoff, DateOnly today) =>
+    public static Error PostingDateInvalid(DateOnly postingDate, DateOnly cutoff, DateOnly today, DateOnly from) =>
         new ErrorConDatos("Payroll.Settlement.PostingDateInvalid",
-            $"La fecha del comprobante ({postingDate:dd/MM/yyyy}) debe estar entre la fecha de corte ({cutoff:dd/MM/yyyy}) y hoy ({today:dd/MM/yyyy}).",
-            new { postingDate, cutoffDate = cutoff, today });
+            cutoff <= today
+                ? $"La fecha del comprobante ({postingDate:dd/MM/yyyy}) debe estar entre la fecha de corte ({cutoff:dd/MM/yyyy}) y hoy ({today:dd/MM/yyyy})."
+                : $"La liquidación se aprueba antes de su corte ({cutoff:dd/MM/yyyy}): la fecha del comprobante ({postingDate:dd/MM/yyyy}) debe estar entre el {from:dd/MM/yyyy} y hoy ({today:dd/MM/yyyy}).",
+            new { postingDate, cutoffDate = cutoff, today, from });
 
     public static Error UseSettlementRoute(PayrollRunKind kind) =>
         new ErrorConDatos("Payroll.Settlement.UseSettlementRoute",
