@@ -485,6 +485,13 @@ public static class AdjuntosDeModulo
     public const string FirmaDeEgresoDeCaja = "ReceiptsDisbursementSignature";
 
     /// <summary>
+    /// 2026-12-10 (pedido del dueño, egresos de caja simples): la foto o el archivo de la factura de un egreso vario. Como la firma, su dueño es la <b>sesión</b>
+    /// abierta y el egreso lo cita en <c>SupportAttachmentPublicId</c>; se sube con <c>Receipts.Disbursements.Register</c>, lo leen la caja
+    /// (<c>Receipts.Session.View</c>) y Contabilidad al legalizar (<c>Accounting.Vouchers.View</c>), y no se borra. <c>Caja.SoporteDelEgreso</c> dice si es obligatorio. (nuevo)
+    /// </summary>
+    public const string SoporteDeEgresoDeCaja = "ReceiptsDisbursementSupport";
+
+    /// <summary>
     /// Feature 015, R2 (fase 38; pedido del dueño): el soporte de una consignación reportada en ventanilla (FR-069). El dueño es la <b>persona</b> que reporta (su
     /// <c>PublicId</c>), porque se sube antes de registrar la consignación, que lo cita en <c>SupportAttachmentPublicId</c>. Se sube con <c>Receipts.Receipt.Register</c>,
     /// se lee con <c>Receipts.BankItems.View</c> y no se borra. (nuevo)
@@ -536,6 +543,7 @@ public static class AdjuntosDeModulo
         [EvidenciaDeGoLive] = "Platform.GoLive.View",
         // R2 (fase 38): los tipos propios de Recaudo que pidió el dueño y el archivo del convenio.
         [FirmaDeEgresoDeCaja] = "Receipts.Session.View",
+        [SoporteDeEgresoDeCaja] = "Receipts.Session.View",
         [SoporteDeConsignacionReportada] = "Receipts.BankItems.View",
         [ComprobanteDeCargueUiaf] = "Receipts.Sarlaft.Report",
         [ArchivoDeConvenio] = "Receipts.Agreements.View",
@@ -655,6 +663,9 @@ public static class AdjuntosDeModulo
         // Feature 022 (T034): el soporte del origen de fondos lo leen cumplimiento y quien registra recibos.
         if (ownerEntityType == OrigenDeFondosDeRecaudo)
             return await permisos.HasPermissionAsync(RegistrarRecibos, ct) || await permisos.HasPermissionAsync("Receipts.Compliance.View", ct);
+        // 2026-12-10: la factura del egreso de caja la leen la caja y Contabilidad, que la mira al legalizar.
+        if (ownerEntityType == SoporteDeEgresoDeCaja)
+            return await permisos.HasPermissionAsync("Receipts.Session.View", ct) || await permisos.HasPermissionAsync(LeerComprobantes, ct);
         // Feature 015, segunda ronda (D-g): el acta del cuadre la leen quienes ven la activación de Recaudo o de Tesorería.
         if (ownerEntityType == ActaDelCuadreDeApertura)
             return await permisos.HasPermissionAsync("Receipts.Activation.View", ct) || await permisos.HasPermissionAsync("Treasury.Activation.View", ct);
@@ -862,7 +873,7 @@ public static class AdjuntosDeModulo
                 return new Error("Generic.NotFound", "Sesión o bóveda no encontrada.");
             return null;
         }
-        if (ownerEntityType == FirmaDeEgresoDeCaja)
+        if (ownerEntityType is FirmaDeEgresoDeCaja or SoporteDeEgresoDeCaja)
         {
             // Feature 015, R2 (fase 38): la firma de quien recibe un egreso, de una sesión abierta, de quien registra egresos.
             if (!await permisos.HasPermissionAsync("Receipts.Disbursements.Register", ct)

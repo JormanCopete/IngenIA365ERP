@@ -78,6 +78,8 @@ public class CashDisbursementConfiguration : IEntityTypeConfiguration<CashDisbur
         builder.Property(e => e.ModuleAuthorizationNumber).HasMaxLength(40);
         builder.Property(e => e.Amount).Monto();
         builder.Property(e => e.GmfAmount).Monto();
+        // 2026-12-10 (migración EgresosDeCajaSimples): el IVA separado del egreso vario.
+        builder.Property(e => e.VatAmount).Monto();
         builder.Property(e => e.SignersJson).HasMaxLength(4000);
         builder.Property(e => e.IdempotencyKey).HasMaxLength(150).IsRequired();
         builder.Property(e => e.Reason).HasMaxLength(500);

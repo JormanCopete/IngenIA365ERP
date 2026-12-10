@@ -1,0 +1,98 @@
+@page "/contabilidad/egresos-por-legalizar"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject SesionesClient Recaudo
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+@inject IngenIA365ERP.Shared.Services.Adjuntos.AdjuntosClient Adjuntos
+
+<PageTitle>Egresos por legalizar - IngenIA365ERP</PageTitle>
+
+@* 2026-12-10 (pedido del dueño, egresos de caja simples): los egresos que la caja entregó con un concepto «se legaliza en Contabilidad» —el dinero quedó en una
+   cuenta en tránsito a nombre del beneficiario— y lo que falta legalizar de cada uno. «Legalizar» abre un comprobante nuevo ya armado con el crédito a la cuenta en
+   tránsito (tercero, documento cruce y valor); el contador pone el gasto, el IVA y las retenciones y lo contabiliza. Lo legalizado se reconoce por la cuenta, el
+   tercero y el cruce. *@
+<PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header">
+        <h3>Egresos por legalizar</h3>
+        <div class="toolbar">
+            <label class="campo-check"><input type="checkbox" @bind="_todos" @bind:after="@CargarAsync" /> Ver también los legalizados</label>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" OnClick="@CargarAsync">Actualizar</SfButton>
+        </div>
+    </div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        @if (_cargado && _egresos.Count == 0)
+        {
+            <div class="info-card"><span class="label">Nada por legalizar</span>
+                <p>No hay egresos de caja por legalizar. Aparecen aquí los que la caja entrega con un concepto de egreso marcado «Se legaliza en Contabilidad»
+                    (Recaudo › Configuración › Conceptos varios).</p></div>
+        }
+        else if (_egresos.Count > 0)
+        {
+            <p class="texto-apoyo">Pendiente: <b>@_egresos.Sum(e => e.Pending).ToString("N0")</b> en @_egresos.Count(e => e.Pending > 0m) egreso(s).</p>
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead>
+                        <tr><th>Egreso</th><th>Fecha</th><th class="numero">Días</th><th>Caja</th><th>Concepto</th><th>Beneficiario</th><th>Cruce</th><th>Cuenta</th>
+                            <th class="numero">Valor</th><th class="numero">Legalizado</th><th class="numero">Pendiente</th><th>Motivo</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var e in _egresos)
+                        {
+                            <tr>
+                                <td>@e.Number</td><td>@e.Date.ToString("yyyy-MM-dd")</td>
+                                <td class="numero"><span class="@(e.Pending > 0m && e.DaysOpen > 5 ? "texto-peligro" : "")">@e.DaysOpen</span></td>
+                                <td>@e.CashBoxName</td><td>@e.ConceptCode · @e.ConceptName</td><td>@e.BeneficiaryName <small class="texto-tenue">@e.BeneficiaryTaxId</small></td>
+                                <td>@e.CrossDocument</td><td>@(e.AccountCode ?? "—")</td>
+                                <td class="numero">@e.Amount.ToString("N0")</td><td class="numero">@e.Settled.ToString("N0")</td>
+                                <td class="numero"><b>@e.Pending.ToString("N0")</b></td><td>@e.Reason</td>
+                                <td>
+                                    @if (e.SupportAttachmentPublicId is { } soporte)
+                                    {
+                                        <SfButton CssClass="e-flat" OnClick="@(() => VerFacturaAsync(soporte))">Factura</SfButton>
+                                    }
+                                    @if (e.Pending > 0m)
+                                    {
+                                        <PermissionGate Required="Accounting.Vouchers.Create">
+                                            <SfButton CssClass="e-flat e-primary" OnClick="@(() => Navigation.NavigateTo($"/contabilidad/comprobantes/nuevo?legalizar={e.PublicId}"))">Legalizar</SfButton>
+                                        </PermissionGate>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlyList<EgresoPorLegalizarDto> _egresos = [];
+    private bool _todos, _cargado;
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Recaudo.EgresosPorLegalizarAsync(_todos);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar los egresos por legalizar."); return; }
+        _egresos = r.Value ?? [];
+        _cargado = true;
+    }
+
+    private async Task VerFacturaAsync(Guid adjunto)
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Adjuntos.EnlaceDeDescargaAsync(adjunto);
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir la factura."); return; }
+        if (r.Value is not { Direct: true, Url: { } url }) { await Notification.WarningAsync("La factura no se puede abrir desde aquí: ábrala en Recaudo › Egresos."); return; }
+        try { await Adjuntos.DescargarAsync(url, $"factura-egreso-{adjunto:N}"); }
+        catch (Microsoft.JSInterop.JSException ex) { await Notification.ErrorAsync($"El navegador no pudo guardar el archivo: {ex.Message}"); }
+    }
+}

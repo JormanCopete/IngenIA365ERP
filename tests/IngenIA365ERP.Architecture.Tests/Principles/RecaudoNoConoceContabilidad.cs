@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.Text.RegularExpressions;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnit;
@@ -36,8 +36,10 @@ public class RecaudoNoConoceContabilidad
         ("IngenIA365ERP.Application.Common.Integration.Accounting.IContabilidadParaRecaudo",
             // 2026-11-16 (pedido del dueño): la cuenta de cada concepto vario según la matriz, informativa para la configuración.
             // 2026-12-01 (pedido del dueño): la cuenta del concepto se elige en su configuración y queda como su regla en la matriz.
-            ["CompletitudDeLaMatrizAsync", "CuentaDelDescuentoDeConceptoAsync", "CuentaParaConceptoAsync", "CuentasDeConceptosVariosAsync", "CuentasPorCobrarComercialesAsync", "EstadoDelPeriodoAsync",
-                "EvaluarAsync", "FijarCuentaDeConceptoVarioAsync", "FijarCuentaDelDescuentoDeConceptoAsync", "SaldoContableAsync"]),
+            // 2026-12-10 (pedido del dueño, egresos de caja simples): la cuenta del IVA del egreso vario y lo legalizado de cada egreso en Contabilidad.
+            ["CompletitudDeLaMatrizAsync", "CuentaDelDescuentoDeConceptoAsync", "CuentaDelIvaDeEgresoVarioAsync", "CuentaParaConceptoAsync", "CuentasDeConceptosVariosAsync",
+                "CuentasPorCobrarComercialesAsync", "EstadoDelPeriodoAsync", "EvaluarAsync", "FijarCuentaDeConceptoVarioAsync", "FijarCuentaDelDescuentoDeConceptoAsync",
+                "FijarCuentaDelIvaDeEgresoVarioAsync", "LegalizacionDeEgresosAsync", "SaldoContableAsync"]),
     ];
 
     /// <summary>Los espacios del consumidor contable de Recaudo, que no dependen de Recaudo (la inversa).</summary>

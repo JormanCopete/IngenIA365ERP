@@ -1,4 +1,4 @@
-using IngenIA365ERP.Domain.Common;
+﻿using IngenIA365ERP.Domain.Common;
 using IngenIA365ERP.Domain.Enums.Receipts;
 
 namespace IngenIA365ERP.Domain.Entities.Receipts.Configuration;
@@ -108,6 +108,18 @@ public class MiscConcept : AuditableEntity
     /// en línea con él (verdadero salvo «ninguno») para quien lo lee. Los existentes: «obligatorio» si lo exigían, «por período» si eran recaudo para terceros.
     /// </summary>
     public MiscConceptCrossDocumentMode CrossDocumentMode { get; set; } = MiscConceptCrossDocumentMode.None;
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño, egresos de caja simples): la tarifa de IVA que trae el valor de un egreso vario (0,19 es el 19 %). El cajero digita el total
+    /// y la caja separa la base, que va a la cuenta del concepto, y el IVA, que va a la regla <c>IvaDeEgresoVario</c> del concepto. Nula: todo va al concepto.
+    /// </summary>
+    public decimal? VatRate { get; set; }
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): el egreso de este concepto se legaliza después en Contabilidad. Su cuenta es una cuenta en tránsito (con tercero y documento
+    /// cruce) y el egreso aparece en «Egresos por legalizar» hasta que un comprobante lo salde con el mismo tercero y el mismo cruce.
+    /// </summary>
+    public bool SettledInAccounting { get; set; }
 
     /// <summary>El documento cruce del período para <paramref name="fechaValor"/>: <c>{código}-{aaaamm}</c>. (nuevo)</summary>
     public string CruceDelPeriodo(DateOnly fechaValor) =>

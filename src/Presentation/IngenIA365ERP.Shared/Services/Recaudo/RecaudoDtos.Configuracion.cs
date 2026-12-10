@@ -1,4 +1,4 @@
-namespace IngenIA365ERP.Shared.Services.Recaudo;
+﻿namespace IngenIA365ERP.Shared.Services.Recaudo;
 
 // Feature 015, US1 y US12 (T0063, T0077; contracts/api.md §2): lo que la configuración y el alcance de Recaudo devuelven y reciben. Espejo de los DTO de
 // Application/Receipts/Setup y Application/Receipts/Security; los enums viajan como número. (nuevo)
@@ -27,7 +27,8 @@ public sealed record ConceptoVarioDto(Guid PublicId, string Code, string Name, i
     bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null, string? AdvanceMeansCode = null,
     string? AdvanceCreditLineCode = null, int CrossDocumentMode = 0, Guid? AccountPublicId = null, bool AccountRuleSpecific = false,
     bool AccountRequiresThirdParty = false, bool AccountRequiresCrossDocument = false, bool AccountRequiresCostCenter = false,
-    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null);
+    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null, decimal? VatRate = null, bool SettledInAccounting = false, string? VatAccountCode = null,
+    string? VatAccountName = null, Guid? VatAccountPublicId = null);
 
 /// <summary>2026-12-01 (pedido del dueño): un tercero entre los que el cajero elige en un concepto vario (las aseguradoras del SOAT). (nuevo)</summary>
 public sealed record TerceroPermitidoDto(Guid PersonPublicId, string Name, string? TaxId, bool IsDefault);
@@ -88,12 +89,14 @@ public sealed record EditarTipoDeDocumentoRequest(string Name, bool UsesPointPre
 public sealed record CrearConceptoRequest(string Code, string Name, int Direction, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresInvoice,
     bool RequiresApproval, decimal? MaxAmount, int ThirdPartyMode = 1, Guid? DefaultThirdPartyPublicId = null, decimal? SuggestedAmount = null,
     bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null, string? AdvanceCreditLineCode = null,
-    int? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null);
+    int? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null,
+    decimal? VatRate = null, Guid? VatAccountPublicId = null, bool SettledInAccounting = false);
 
 public sealed record EditarConceptoRequest(string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresInvoice, bool RequiresApproval,
     decimal? MaxAmount, int ThirdPartyMode = 1, Guid? DefaultThirdPartyPublicId = null, decimal? SuggestedAmount = null,
     bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null, string? AdvanceCreditLineCode = null,
-    int? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null);
+    int? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null,
+    decimal? VatRate = null, Guid? VatAccountPublicId = null, bool SettledInAccounting = false);
 
 public sealed record RegistrarTalonarioRequest(Guid CollectionPointPublicId, int FromNumber, int ToNumber);
 

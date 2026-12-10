@@ -1,4 +1,4 @@
-using IngenIA365ERP.Domain.Common.Taxation;
+﻿using IngenIA365ERP.Domain.Common.Taxation;
 using IngenIA365ERP.Domain.Enums.Receipts;
 
 namespace IngenIA365ERP.Domain.Receipts.Egresos;
@@ -49,6 +49,13 @@ public static class ReglasDeEgresoDeCaja
 
     /// <summary>¿Lo entregado hoy por la caja más <paramref name="valor"/> supera el tope? Sin tope, nunca.</summary>
     public static bool SuperaElTopeDiario(decimal? tope, decimal entregadoHoy, decimal valor) => tope is { } t && entregadoHoy + valor > t;
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): el IVA que trae un egreso vario de <paramref name="total"/> con la tarifa de su concepto, al peso. La base es lo que queda.
+    /// Sin tarifa (o en cero), sin IVA.
+    /// </summary>
+    public static decimal IvaIncluido(decimal total, decimal? tarifa) =>
+        tarifa is { } t && t > 0m && total > 0m ? Math.Round(total - total / (1m + t), 0, MidpointRounding.AwayFromZero) : 0m;
 
     /// <summary>¿Alcanza el efectivo esperado de la sesión para entregar <paramref name="valor"/>?</summary>
     public static bool AlcanzaElEfectivo(decimal efectivoEsperado, decimal valor) => efectivoEsperado - valor >= 0m;

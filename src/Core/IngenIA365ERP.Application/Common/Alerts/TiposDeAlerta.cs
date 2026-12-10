@@ -184,6 +184,8 @@ public static class TiposDeAlerta
     public const string RecaudoGiroDePagaduriaTardio = "Recaudo.GiroDePagaduriaTardio";
     /// <summary>Feature 015, R1 (fase 27; FR-069) (nuevo): una consignación reportada en ventanilla sin encontrar en el extracto en los días configurados.</summary>
     public const string RecaudoConsignacionReportadaSinVerificar = "Recaudo.ConsignacionReportadaSinVerificar";
+    /// <summary>2026-12-10 (nuevo): un egreso de caja de un concepto que se legaliza en Contabilidad sigue sin legalizar pasados los días de Caja.DiasParaLegalizar.</summary>
+    public const string RecaudoEgresoPorLegalizar = "Recaudo.EgresoPorLegalizar";
     public const string RecaudoFechaValorTardia = "Recaudo.FechaValorTardia";
     /// <summary>2026-11-23 (nuevo): Cartera creó una obligación que un anticipo de concepto cubre y el cruce automático no se pudo hacer: se cruza en la caja.</summary>
     public const string RecaudoCruceDeAnticipoPendiente = "Recaudo.CruceDeAnticipoPendiente";
@@ -442,6 +444,8 @@ public static class TiposDeAlerta
             ["Receipts.Paymasters.RegisterRemittance"], SoloApp, AlertSeverity.Info, "R1"),
         new(RecaudoConsignacionReportadaSinVerificar, Recaudo, "Una consignación reportada en ventanilla no aparece en el extracto en los días configurados.",
             ["Receipts.BankItems.Identify"], SoloApp, AlertSeverity.Warning, "R1"),
+        new(RecaudoEgresoPorLegalizar, Recaudo, "Un egreso de caja por legalizar sigue sin su comprobante en Contabilidad pasados los días configurados.",
+            ["Accounting.Vouchers.Create"], SoloApp, AlertSeverity.Warning, "R1"),
         new(RecaudoFechaValorTardia, Recaudo, "Una partida se identificó con fecha valor anterior a la causación de la obligación.",
             ["Receipts.BankItems.Identify"], SoloApp, AlertSeverity.Warning, "R0"),
         new(RecaudoCruceDeAnticipoPendiente, Recaudo, "Una obligación nueva tiene un anticipo que la cubre y el cruce automático no se pudo hacer: crúcelo en la caja.",

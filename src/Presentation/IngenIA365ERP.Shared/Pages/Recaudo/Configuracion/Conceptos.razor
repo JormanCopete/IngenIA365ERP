@@ -1,4 +1,4 @@
-@page "/recaudo/configuracion/conceptos"
+﻿@page "/recaudo/configuracion/conceptos"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Contabilidad
 @using IngenIA365ERP.Shared.Services.Contabilidad
@@ -110,6 +110,32 @@
                             <small class="texto-alerta">Hoy va a @codigo por una regla general de la matriz (la de todos los conceptos sin regla propia). Elija la cuenta para que tenga la suya.</small>
                         }
                     </div>
+
+                    @if (_sentido == 2)
+                    {
+                        @* 2026-12-10 (pedido del dueño, egresos de caja simples): el IVA que trae el egreso y si se legaliza después en Contabilidad. *@
+                        <div class="campo-ancho">
+                            <label><input type="checkbox" @bind="_legaliza" /> Se legaliza en Contabilidad</label>
+                            <small class="texto-apoyo">Para pagos que se conocen después (anticipos, compras con factura por llegar): la cuenta es una cuenta en tránsito que exige
+                                tercero y documento cruce, y el egreso queda en Contabilidad › Egresos por legalizar hasta que un comprobante lo cruce.</small>
+                        </div>
+                        @if (!_legaliza)
+                        {
+                            <div>
+                                <label>IVA incluido en el valor (%)</label>
+                                <SfNumericTextBox TValue="decimal?" @bind-Value="_tarifaIva" Format="0.##" Min="0" Max="100" Placeholder="Sin IVA" />
+                            </div>
+                            @if (_tarifaIva is > 0m)
+                            {
+                                <div class="campo-ancho">
+                                    <label>Cuenta del IVA descontable</label>
+                                    <BuscadorDeCuenta Modulo="CNT" Cuenta="@_cuentaIva" CuentaChanged="@(c => { _cuentaIva = c; _cuentaIvaCambio = true; })"
+                                                      CodigoInicial="@_editando?.VatAccountCode"
+                                                      Ayuda="La caja separa del valor el IVA con esta tarifa y lo lleva a esta cuenta; la base va a la cuenta del concepto. Tiene que estar habilitada para Recaudo." />
+                                </div>
+                            }
+                        }
+                    }
 
                     <div>
                         <label>Tercero contable</label>
@@ -342,6 +368,10 @@
     private CuentaBuscadaDto? _cuenta;
     private string? _codigoDeCuentaInicial;
     private bool _cuentaCambio;
+    // 2026-12-10: el IVA del egreso (en %, se guarda como fracción) y si se legaliza en Contabilidad.
+    private decimal? _tarifaIva;
+    private CuentaBuscadaDto? _cuentaIva;
+    private bool _cuentaIvaCambio, _legaliza;
     private List<TerceroPermitidoDto> _permitidos = [];
 
     // 2026-11-23: recaudo para terceros y anticipo con su medio (los medios de la clase «otro», 99).
@@ -508,6 +538,10 @@
         _cuenta = null;
         _codigoDeCuentaInicial = c is { AccountRuleSpecific: true } ? c.AccountCode : null;
         _cuentaCambio = false;
+        _tarifaIva = c?.VatRate is { } t ? t * 100m : null;
+        _cuentaIva = null;
+        _cuentaIvaCambio = false;
+        _legaliza = c?.SettledInAccounting ?? false;
         _duplicado = false;
         _clave = new ClaveDeOperacion();
         _visible = true;
@@ -544,6 +578,14 @@
         var permitidos = _modoDeTercero == 3 ? _permitidos.Select(t => new TerceroPermitidoRequest(t.PersonPublicId, t.IsDefault)).ToList() : [];
         // La cuenta sólo viaja si se eligió una (así guardar sin tocarla no pide el permiso de la matriz).
         Guid? cuenta = _cuentaCambio ? _cuenta?.PublicId : null;
+        var tarifa = _sentido == 2 && !_legaliza && _tarifaIva is > 0m ? _tarifaIva / 100m : null;
+        Guid? cuentaIva = tarifa is not null && _cuentaIvaCambio ? _cuentaIva?.PublicId : null;
+        if (tarifa is not null && cuentaIva is null && _editando?.VatAccountCode is null)
+        {
+            await Notification.WarningAsync("Elija la cuenta del IVA descontable.");
+            return;
+        }
+        var legaliza = _sentido == 2 && _legaliza;
         using var guardado = _guardado.Iniciar();
         Services.Inventario.ResultadoDeInventario<ConceptoVarioDto> r;
         if (_editando is null)
@@ -551,13 +593,13 @@
             if (string.IsNullOrWhiteSpace(_codigo)) { await Notification.WarningAsync("Escriba el código."); return; }
             r = await Configuracion.CrearConceptoAsync(new CrearConceptoRequest(_codigo, _nombre.Trim(), _sentido, _tercero, _modoDeCruce != 0, _factura, _aprobacion, _maximo,
                 _modoDeTercero, fijo, _sugerido, _paraTerceros, _anticipo, _anticipo ? _medioDelAnticipo : null, _anticipo ? _lineaQueCubre : null,
-                _modoDeCruce, cuenta, permitidos), _clave);
+                _modoDeCruce, cuenta, permitidos, tarifa, cuentaIva, legaliza), _clave);
         }
         else
         {
             r = await Configuracion.EditarConceptoAsync(_editando.PublicId, new EditarConceptoRequest(_nombre.Trim(), _tercero, _modoDeCruce != 0, _factura, _aprobacion, _maximo,
                 _modoDeTercero, fijo, _sugerido, _paraTerceros, _anticipo, _anticipo ? _medioDelAnticipo : null, _anticipo ? _lineaQueCubre : null,
-                _modoDeCruce, cuenta, permitidos), _clave);
+                _modoDeCruce, cuenta, permitidos, tarifa, cuentaIva, legaliza), _clave);
         }
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el concepto."); return; }
         _visible = false;

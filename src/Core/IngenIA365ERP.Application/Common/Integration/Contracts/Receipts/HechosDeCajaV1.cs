@@ -103,6 +103,9 @@ public static class RolesDeRecaudo
     /// </summary>
     public const string DescuentoDeConceptoVario = "DescuentoDeConceptoVario";
 
+    /// <summary>2026-12-10 (pedido del dueño): el IVA descontable que la caja separa de un egreso vario con la tarifa de su concepto; por concepto.</summary>
+    public const string IvaDeEgresoVario = "IvaDeEgresoVario";
+
     /// <summary>
     /// 2026-11-27 (feature 028, E4, T086; R14): el débito del recibo sin caja con que el desembolso de un crédito nuevo recoge facturas a crédito de Comercial (el
     /// medio <c>InternalOffset</c>): no entra dinero, la contrapartida es el puente de la recogida propia de Cartera (<c>RecaudoPorAplicar</c> con la clase

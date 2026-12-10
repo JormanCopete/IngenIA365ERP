@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
@@ -120,9 +120,10 @@ public class PlantillaYCompletitudTests
     }
 
     [Fact]
-    public void Solo_el_puente_de_las_notas_de_ajuste_es_opcional()
+    public void Solo_el_puente_de_las_notas_de_ajuste_y_el_iva_de_egresos_varios_son_opcionales()
     {
-        MatricesDeRecaudoYTesoreria.RolesOpcionales.Should().BeEquivalentTo([RolesDeRecaudo.PuenteDeAjustes]);
+        // 2026-12-10: el IVA de los egresos varios sólo hace falta en los conceptos con tarifa; se fija desde el concepto.
+        MatricesDeRecaudoYTesoreria.RolesOpcionales.Should().BeEquivalentTo([RolesDeRecaudo.PuenteDeAjustes, RolesDeRecaudo.IvaDeEgresoVario]);
         MatricesDeRecaudoYTesoreria.Recaudo.Rol(RolesDeRecaudo.PuenteDeAjustes).Should().NotBeNull();
     }
 

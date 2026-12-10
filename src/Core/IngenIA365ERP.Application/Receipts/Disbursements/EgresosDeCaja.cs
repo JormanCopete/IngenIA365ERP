@@ -50,7 +50,9 @@ public sealed record CashDisbursementDto(
     CashDisbursementStatus Status,
     string VerificationCode,
     string? Reason,
-    string? VoidingNumber);
+    string? VoidingNumber,
+    decimal? VatAmount = null,
+    Guid? SupportAttachmentPublicId = null);
 
 /// <summary>Los errores del egreso de caja. (nuevo)</summary>
 public static class ErroresDeEgreso
@@ -65,6 +67,16 @@ public static class ErroresDeEgreso
     public const string CodigoValorDeCancelacion = "Receipts.Disbursement.CloseAmountMismatch";
     public const string CodigoYaAnulado = "Receipts.Disbursement.AlreadyVoided";
     public const string CodigoNoEsDeLaCaja = "Receipts.Disbursement.NotSameCashBox";
+    public const string CodigoSoporteRequerido = "Receipts.Disbursement.SupportRequired";
+    public const string CodigoSoporteInvalido = "Receipts.Disbursement.SupportInvalid";
+
+    /// <summary>2026-12-10 (Caja.SoporteDelEgreso en «Obligatorio»): el egreso vario sin la foto o el archivo de su factura.</summary>
+    public static Error SoporteRequerido() => new(CodigoSoporteRequerido,
+        "Adjunte la foto o el archivo de la factura del egreso: la cooperativa lo pide (parámetro Caja.SoporteDelEgreso).");
+
+    /// <summary>2026-12-10: el soporte no es un adjunto disponible de la sesión.</summary>
+    public static Error SoporteInvalido() => new(CodigoSoporteInvalido,
+        "El soporte del egreso no se encontró o no terminó de subir: vuelva a adjuntarlo.");
 
     public static Error EfectivoInsuficiente(decimal disponible, decimal valor) => new ErrorConDatos(CodigoEfectivoInsuficiente,
         string.Create(CultureInfo.InvariantCulture, $"La caja tiene {disponible:N0} en efectivo esperado y el egreso es de {valor:N0}: abastézcala desde la bóveda antes de entregar."),
@@ -141,7 +153,7 @@ public static class EgresosDeCaja
         var recibe = e.ReceivedByPersonId is { } r ? personas[r] : null;
         return new CashDisbursementDto(e.PublicId, e.Number, e.Kind, sesion, personas[e.BeneficiaryPersonId].PublicId, OperacionesDeCaja.Nombre(personas[e.BeneficiaryPersonId]),
             recibe?.PublicId, recibe is null ? null : OperacionesDeCaja.Nombre(recibe), e.ProductPublicId, e.ProductNumber, e.ModuleAuthorizationNumber, e.Amount, e.GmfAmount,
-            e.GmfByOrigin, e.OperationDate, e.RegisteredAt, e.Status, e.VerificationCode, e.Reason, anulacion);
+            e.GmfByOrigin, e.OperationDate, e.RegisteredAt, e.Status, e.VerificationCode, e.Reason, anulacion, e.VatAmount, e.SupportAttachmentPublicId);
     }
 
     /// <summary>Lee el <c>approvalPublicId</c> que Captaciones devuelve con <c>Lending.Savings.PendingApproval</c>.</summary>
@@ -205,7 +217,8 @@ public sealed record RegisterCashDisbursementCommand(
     IReadOnlyList<Guid>? SignerPersonPublicIds = null,
     Guid? SignatureAttachmentPublicId = null,
     string? Reason = null,
-    string? CrossDocument = null) : IRequest<Result<CashDisbursementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
+    string? CrossDocument = null,
+    Guid? SupportAttachmentPublicId = null) : IRequest<Result<CashDisbursementDto>>, IOperacionIdempotente, IEscrituraDeRecaudo
 {
     public Guid OperationKey { get; init; }
 
@@ -302,6 +315,7 @@ public sealed class RegisterCashDisbursementCommandHandler(
         int? concepto = null;
         Guid? aprobacionVaria = null;
         int? aprobadorVario = null;
+        decimal? ivaDelEgreso = null;
         var valor = request.Amount;
         SimulacionDeCuentaDto? simulacion = null;
         switch (request.Kind)
@@ -314,6 +328,19 @@ public sealed class RegisterCashDisbursementCommandHandler(
                 if (c is null || c.Direction != MiscConceptDirection.Expense || c.Status != ReceiptsCatalogStatus.Active)
                     return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.ConceptoNoEsEgreso());
                 if (c.MaxAmount is { } tope && valor > tope) return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.SobreElTopeDelConcepto(tope));
+                // 2026-12-10 (pedido del dueño): la foto de la factura, opcional u obligatoria según Caja.SoporteDelEgreso; si viene, es de esta sesión y está lista.
+                if (request.SupportAttachmentPublicId is { } soporte)
+                {
+                    if (!await db.Attachments.AsNoTracking().AnyAsync(a => a.PublicId == soporte
+                            && a.OwnerEntityType == Attachments.Common.AdjuntosDeModulo.SoporteDeEgresoDeCaja && a.OwnerEntityPublicId == sesion.PublicId
+                            && a.Status == Domain.Enums.Core.EstadoDeAdjunto.Available, ct))
+                        return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.SoporteInvalido());
+                }
+                else if (await parametros.TextoAsync(ParametrosDeRecaudoYTesoreria.CajaSoporteDelEgreso, hoy, ct) == ParametrosDeRecaudoYTesoreria.SoporteObligatorio)
+                    return Result.Failure<CashDisbursementDto>(ErroresDeEgreso.SoporteRequerido());
+                // 2026-12-10: el IVA que trae el valor, con la tarifa del concepto (se sella en el egreso).
+                var iva = ReglasDeEgresoDeCaja.IvaIncluido(valor, c.VatRate);
+                ivaDelEgreso = iva > 0m ? iva : null;
                 concepto = c.Id;
                 break;
             }
@@ -384,6 +411,8 @@ public sealed class RegisterCashDisbursementCommandHandler(
             IdempotencyKey = string.Empty, OperationKey = clave, OperationDate = hoy, RegisteredAt = reloj.UtcNow, Reason = request.Reason,
             VerificationCode = CloseCollectionPointDayCommandHandler.CodigoDeVerificacion(), MiscConceptId = concepto, PayerCreditBalanceId = saldoDePagador?.Id,
             ApprovalRequestPublicId = aprobacionVaria, ProductNumber = request.Kind == CashDisbursementKind.MiscExpense ? cruceDelEgreso : null,
+            VatAmount = ivaDelEgreso,
+            SupportAttachmentPublicId = request.Kind == CashDisbursementKind.MiscExpense ? request.SupportAttachmentPublicId : null,
         };
 
         // 7. La autorización del módulo.

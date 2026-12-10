@@ -1,4 +1,4 @@
-using IngenIA365ERP.Domain.Entities.Core;
+﻿using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Core.Payments;
 using IngenIA365ERP.Domain.Entities.Receipts.Configuration;
 using IngenIA365ERP.Domain.Entities.Receipts.Vaults;
@@ -126,6 +126,9 @@ public class MiscConceptConfiguration : IEntityTypeConfiguration<MiscConcept>
         builder.Property(e => e.AdvanceCreditLineCode).HasMaxLength(20);
         // 2026-12-01 (migración ConceptosVariosConCuentaYTerceros): cómo lleva el documento cruce.
         builder.Property(e => e.CrossDocumentMode).HasConversion<int>().HasDefaultValue(MiscConceptCrossDocumentMode.None);
+        // 2026-12-10 (migración EgresosDeCajaSimples): la tarifa de IVA del egreso vario y si se legaliza en Contabilidad.
+        builder.Property(e => e.VatRate).Tarifa();
+        builder.Property(e => e.SettledInAccounting).HasDefaultValue(false);
     }
 }
 
