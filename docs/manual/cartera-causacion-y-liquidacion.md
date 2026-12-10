@@ -427,7 +427,11 @@ cuatro ojos, numeración `PCA-`). Lo propio:
   día, causación atrasada, mes contable cerrado o del mes cerrado por Cartera.
 - Puesto en firme se vuelve a calcular (si un crédito cambió, `Stale`), se escribe el libro en una corrida de Cartera (`PeriodRecognition`)
   y se emiten los hechos `CuotaReconocida` por día y oficina, con la validación previa de la falta de regla (§9.5) y un lote manual con
-  esas entregas, todo en la misma transacción. Dos procesos de esta clase que se cruzan no se arman (`Overlaps`).
+  esas entregas, todo en la misma transacción. Desde el 2026-12-10 dos procesos de esta clase **sí** se arman sobre el mismo rango: cada
+  cuota se reconoce una vez (la ya reconocida en el libro, con cualquier fecha, queda fuera como «ya reconocida»), así que el segundo sólo toma
+  lo que el primero dejó con el ciclo sin empezar. Es como se hace la segunda quincena: el mensual del día 1 deja la cuota que vence a fin de
+  mes de un crédito quincenal con `PeriodNotStarted`, y el día 16 otro reconocimiento del mismo mes la toma. Reprocesar no sirve para eso: deja
+  intactos los créditos con abonos posteriores, y el quincenal ya pagó la primera.
 
 **La conciliación** (`/cartera/conciliacion-contable`) suma a cada cuenta por cobrar lo reconocido por causar de su rubro y compara el
 `IngresoDiferidoDeLaCuota` con lo reconocido por causar contra el diferido; de fábrica no hay nada que sumar.
