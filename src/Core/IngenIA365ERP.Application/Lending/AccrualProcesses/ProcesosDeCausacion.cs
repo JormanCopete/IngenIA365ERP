@@ -235,6 +235,10 @@ public sealed class ProcesosDeCausacion(
             .ToListAsync(ct);
         // 2026-11-24 (feature 025, fase 3): el recálculo de la carga desde el corte no se cruza: cada crédito se ajusta una vez (su marca).
         if (p.Clase == AccrualProcessKind.CutoverRecalculation) return null;
+        // 2026-12-10 (pedido del dueño): el reconocimiento tampoco. Cada cuota se reconoce una vez (la ya reconocida queda fuera con
+        // AlreadyRecognized), así que un segundo reconocimiento del mismo rango sólo toma lo que el primero dejó con el ciclo sin empezar: la segunda
+        // quincena el día 16, con el mensual ya en firme desde el día 1. Reprocesar no sirve para eso: deja intactos los créditos con abonos.
+        if (p.Clase == AccrualProcessKind.PeriodRecognition) return null;
         // 2026-11-16 (fase 4): sólo los de su misma clase.
         return enFirme.FirstOrDefault(x => x.Kind == p.Clase && x.CompartenConcepto(p.Conceptos)
             && (x.BranchId is null || p.OficinaId is null || x.BranchId == p.OficinaId)
