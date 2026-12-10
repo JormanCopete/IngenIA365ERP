@@ -41,6 +41,17 @@ public sealed class PayrollRunStaleMarker(IApplicationDbContext db, ILogger<Payr
         return Marcar(borradores, reason);
     }
 
+    public async Task<int> MarkOrdinaryDraftsStaleAsync(DateOnly from, DateOnly to, string reason, CancellationToken ct)
+    {
+        var desde = from.ToDateTime(TimeOnly.MinValue);
+        var hasta = to.ToDateTime(TimeOnly.MinValue);
+        var borradores = await db.PayrollRuns
+            .Where(r => r.Status == PayrollRunStatus.Draft && r.Kind == PayrollRunKind.Ordinary && r.PayPeriodId != null)
+            .Where(r => db.PayPeriods.Any(p => p.Id == r.PayPeriodId && p.StartDate <= hasta && p.EndDate >= desde))
+            .ToListAsync(ct);
+        return Marcar(borradores, reason);
+    }
+
     private int Marcar(List<Domain.Entities.Payroll.Transactions.PayrollRun> borradores, string reason)
     {
         foreach (var run in borradores)

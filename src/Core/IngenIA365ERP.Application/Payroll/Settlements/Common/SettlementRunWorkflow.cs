@@ -48,7 +48,8 @@ public sealed class SettlementRunWorkflow(
     PayrollPolicyReader policies,
     IDateTimeService clock,
     ICurrentUserService user,
-    PayrollAuditEmitter audit)
+    PayrollAuditEmitter audit,
+    IPayrollRunStaleMarker staleMarker)
 {
     /// <summary>Gancho para lo propio de cada tipo, dentro de la misma transacción. Devolver un fallo aborta sin guardar nada.</summary>
     public delegate Task<Result> Gancho(PayrollRun run, IReadOnlyList<PayrollRunEmployee> employees, CancellationToken ct);
@@ -141,6 +142,7 @@ public sealed class SettlementRunWorkflow(
             var propio = await antesDeGuardar(run, empleados, ct);
             if (propio.IsFailure) return Result.Failure<SettlementApprovedDto>(propio.Error);
         }
+        await DesactualizarOrdinariasDelSemestreAsync(run, "Se aprobó la prima del semestre: la nómina ya no provisiona prima por los días que pagó.", ct);
 
         await db.SaveChangesAsync(ct);
 
@@ -216,6 +218,7 @@ public sealed class SettlementRunWorkflow(
             var propio = await antesDeGuardar(run, empleados, ct);
             if (propio.IsFailure) return Result.Failure<SettlementReversedDto>(propio.Error);
         }
+        await DesactualizarOrdinariasDelSemestreAsync(run, "Se reversó la prima del semestre: la nómina vuelve a provisionar prima.", ct);
 
         await db.SaveChangesAsync(ct);
 
@@ -225,6 +228,18 @@ public sealed class SettlementRunWorkflow(
             new { status = "Reversed", kind = run.Kind.ToString(), reason = motivo, reversalDocument = numero, openingBalancesReleased = liberados }, ct);
 
         return Result.Success(new SettlementReversedDto(run.PublicId, espejo?.PublicId ?? Guid.Empty, numero));
+    }
+
+    /// <summary>
+    /// La prima aprobada apaga la provisión de prima de la nómina ordinaria por los días que pagó
+    /// (<c>EmployeeInput.ServiceBonusPaidThrough</c>); un borrador ordinario del semestre calculado antes
+    /// queda desactualizado, y lo mismo al reversarla.
+    /// </summary>
+    private async Task DesactualizarOrdinariasDelSemestreAsync(PayrollRun run, string motivo, CancellationToken ct)
+    {
+        if (run.Kind != PayrollRunKind.ServiceBonus || run.CutoffDate is not { } corte) return;
+        var inicio = new DateOnly(corte.Year, corte.Month <= 6 ? 1 : 7, 1);
+        await staleMarker.MarkOrdinaryDraftsStaleAsync(inicio, corte, motivo, ct);
     }
 
     // -------------------------------------------------------------------- descartar --

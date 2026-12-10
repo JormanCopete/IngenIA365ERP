@@ -294,6 +294,13 @@ public sealed class PayrollCalculationEngine
                 }
             }
 
+            if (def.Code.Equals(WellKnownConceptCodes.ServiceBonusProvision, StringComparison.OrdinalIgnoreCase)
+                && employee.ServiceBonusPaidThrough is { } primaHasta && primaHasta.Date >= period.EndDate.Date)
+            {
+                ctx.Skip($"{def.Code}: la prima del semestre ya se aprobó con corte al {Fmt.Date(primaHasta)}; no se provisiona de nuevo.");
+                continue;
+            }
+
             var line = def.Code.Equals(WellKnownConceptCodes.WorkRisk, StringComparison.OrdinalIgnoreCase)
                 ? WorkRiskLine(def, ctx, input.Policies.CotizaArlEnVacaciones)
                 : Evaluate(def, null, ctx);

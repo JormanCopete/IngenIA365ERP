@@ -420,7 +420,7 @@ else if (_lista.Count > 0)
                         <div><SfDatePicker TValue="DateTime" @bind-Value="_aprobacion.FechaComprobante" Format="dd/MM/yyyy" Placeholder="Fecha del comprobante (por defecto el corte)" FloatLabelType="FloatLabelType.Always" /></div>
                         <div><SfDatePicker TValue="DateTime" @bind-Value="_aprobacion.FechaPagoIntereses" Format="dd/MM/yyyy" Placeholder="Fecha de pago de los intereses" FloatLabelType="FloatLabelType.Always" /></div>
                     </div>
-                    <p class="hint">La fecha del comprobante va entre el corte y hoy (D-04: la provisión se cancela en el mes correcto). La de pago de los intereses es propia de esta liquidación@(_relacion?.InterestDueDate is { } li ? $"; la ley da hasta el {li:dd/MM/yyyy}" : "").</p>
+                    <p class="hint">La fecha del comprobante va entre el corte y hoy (D-04: la provisión se cancela en el mes correcto); si se aprueba antes del corte, entre el primer día del mes y hoy. La de pago de los intereses es propia de esta liquidación@(_relacion?.InterestDueDate is { } li ? $"; la ley da hasta el {li:dd/MM/yyyy}" : "").</p>
                     @if (_corrida.EmployeeCount == 0)
                     {
                         <label class="campo-check"><input type="checkbox" @bind="_aprobacion.ConfirmarVacia" /> Entiendo que la liquidación no tiene empleados y quiero aprobarla vacía.</label>
@@ -813,7 +813,9 @@ else if (_lista.Count > 0)
     private void AbrirAprobacion()
     {
         if (_seleccion is null) return;
-        _aprobacion.FechaComprobante = _seleccion.CutoffDate.ToDateTime(TimeOnly.MinValue);
+        // Antes del corte el comprobante va con fecha de hoy (dentro del mes en curso); después, al corte.
+        var corte = _seleccion.CutoffDate.ToDateTime(TimeOnly.MinValue);
+        _aprobacion.FechaComprobante = corte > DateTime.Today ? DateTime.Today : corte;
         _aprobacion.FechaPagoIntereses = (_relacion?.InterestDueDate ?? _seleccion.CutoffDate).ToDateTime(TimeOnly.MinValue);
         _aprobacion.Confirmar = _aprobacion.ConfirmarVacia = _aprobacion.ConfirmarSinSegregacion = _aprobacion.PideSegundaConfirmacion = false;
         _mostrarAprobacion = true;

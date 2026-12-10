@@ -165,6 +165,19 @@ public sealed class CalculationInputLoader(IApplicationDbContext db, PayrollPoli
             .ToListAsync(ct);
         var deduccionesPorEmpleado = deducciones.ToLookup(d => d.EmployeeId);
 
+        // --- la prima aprobada que ya pagó los días del período: su provisión no se repite ---
+        var inicioDelPeriodo = DateOnly.FromDateTime(start);
+        var primasPagadas = await (
+            from re in db.PayrollRunEmployees.AsNoTracking()
+            join r in db.PayrollRuns.AsNoTracking() on re.PayrollRunId equals r.Id
+            where ids.Contains(re.EmployeeId)
+                  && r.Kind == PayrollRunKind.ServiceBonus && r.Status == PayrollRunStatus.Approved
+                  && r.CutoffDate >= inicioDelPeriodo
+                  && db.PayrollRunLines.Any(l => l.PayrollRunEmployeeId == re.Id && l.ConceptCode == WellKnownConceptCodes.ServiceBonus && l.Amount != 0m)
+            group r.CutoffDate by re.EmployeeId into g
+            select new { EmployeeId = g.Key, Hasta = g.Max() })
+            .ToDictionaryAsync(x => x.EmployeeId, x => x.Hasta, ct);
+
         // Las políticas rigen por vigencia: las del fin del período, no las de hoy (R4).
         var politicas = (await policies.ReadAsync(DateOnly.FromDateTime(end), ct)).ForCalculation();
 
@@ -206,6 +219,7 @@ public sealed class CalculationInputLoader(IApplicationDbContext db, PayrollPoli
                 // entra al plan desde esa fecha, nunca se le liquidan días dos veces.
                 JoinDate = e.PayrollPlanEffectiveFrom is { } ef && ef > e.JoinDate ? ef.Date : e.JoinDate.Date,
                 TerminationDate = FechaDeRetiro(e, retiros.TryGetValue(e.Id, out var liquidado) ? liquidado : null, end),
+                ServiceBonusPaidThrough = primasPagadas.TryGetValue(e.Id, out var primaHasta) && primaHasta is { } ph ? ph.ToDateTime(TimeOnly.MinValue) : null,
                 SalaryHistory = historial,
                 Affiliations = new AffiliationsInput
                 {
