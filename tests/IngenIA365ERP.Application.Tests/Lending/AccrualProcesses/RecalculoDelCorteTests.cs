@@ -74,7 +74,7 @@ public sealed class RecalculoDelCorteTests : IAsyncLifetime
         limites.MontoMaximoAsync(Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns((decimal?)null);
         var alcance = Substitute.For<IAlcanceDeInventario>();
         alcance.ObtenerAsync(Arg.Any<CancellationToken>()).Returns(AlcanceDeInventario.Total);
-        var fuente = new FuenteDeAprobacionDeCausacion(Db, new PersonasDeLosUsuarios(Db), procesos);
+        var fuente = new FuenteDeAprobacionDeCausacion(Db, new PersonasDeLosUsuarios(Db), procesos, _c.D.G.Reloj);
         return new MotorDeAprobaciones(Db, _c.D.G.Actor, _permisos, alcance, limites, _otroAprobador, Substitute.For<IAvisosDeAprobacion>(),
             new VistaDeSolicitudes(Db, [fuente]), _c.D.G.Reloj);
     }
