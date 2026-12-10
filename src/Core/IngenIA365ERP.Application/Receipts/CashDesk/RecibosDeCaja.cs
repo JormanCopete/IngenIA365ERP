@@ -164,19 +164,35 @@ public sealed record ReciboModel(
     /// esto es lo que pagó la persona. Cero sin descuento. (nuevo)
     /// </summary>
     public decimal TotalDiscount { get; init; }
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): el logotipo de los impresos (<see cref="IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos"/>), arriba
+    /// del nombre de la empresa, como en la tirilla de la factura. Nulo sin logotipo o donde el modelo no se imprime (el detalle del recibo). (nuevo)
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[]? Logo { get; init; }
 }
 
 /// <summary><c>GET /api/receipts/receipts/{id}/document?format=thermal|letter&amp;copy=</c> (<c>Receipts.Receipt.View</c>): el modelo del documento. (nuevo)</summary>
 public sealed record GetReceiptDocumentQuery(Guid PublicId, FormatoDeRecibo Format, bool Copy) : IRequest<Result<ReciboModel>>;
 
-public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null) : IRequestHandler<GetReceiptDocumentQuery, Result<ReciboModel>>
+public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null,
+    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null) : IRequestHandler<GetReceiptDocumentQuery, Result<ReciboModel>>
 {
     public async Task<Result<ReciboModel>> Handle(GetReceiptDocumentQuery request, CancellationToken ct)
     {
         var r = await RecibosDeCaja.VisibleAsync(db, alcance, request.PublicId, ct);
         if (r is null) return Result.Failure<ReciboModel>(ErroresDeRecaudo.NoEncontrado("El recibo"));
-        return Result.Success(await ModeloAsync(db, r, request.Format, request.Copy, ct, usuarios));
+        return Result.Success(await ConLogotipoAsync(await ModeloAsync(db, r, request.Format, request.Copy, ct, usuarios), membrete, ct));
     }
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): el documento con el logotipo de los impresos, el mismo de la factura. Sin lector o sin logotipo, el documento sale como
+    /// siempre: un logotipo que no se lee no impide imprimir.
+    /// </summary>
+    public static async Task<ReciboModel> ConLogotipoAsync(ReciboModel modelo, IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete,
+        CancellationToken ct) =>
+        membrete is null ? modelo : modelo with { Logo = (await membrete.LogotipoAsync(ct))?.Bytes };
 
     /// <summary>El documento de un recibo ya autorizado por quien llama (la caja por su alcance; el canal digital por el aviso de la persona).</summary>
     public static async Task<ReciboModel> ModeloAsync(IApplicationDbContext db, Receipt r, FormatoDeRecibo formato, bool copia, CancellationToken ct, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
