@@ -1214,6 +1214,8 @@ Rutas `/api/accounting/lending/*`, `/api/accounting/regulatory-indicators`,
     (`ModalidadDeCreditoSugerida`/`ModalidadDeCuentaSugerida`) mientras no se cambie a mano. «Revisar» avisa sin bloquear de lo volteado o sobregirado
     (`SaldosQueDejaLaNota`, `RevisionDeSaldosDeLaNota`: créditos, cuentas por cuotas y cuentas contables por cruce, tercero o cuenta, a lo sumo 60
     consultas). Teclas: F7 terceros, F8 cruces, F9 guardar, F10 revisar, Ctrl+Alt+P plano.
+  - **Imprimir (2026-12-10, pedido del dueño)**: `GET /api/lending/adjustments/{id}/print` (`Lending.Adjustments.Read`, auditada como exportación) baja la nota
+    en PDF en cualquier estado (`PrintAdjustmentNoteQuery` → `NotaDeAjusteReport`): líneas por persona con subtotal, firmas y marca de agua si no está aplicada.
   - Receta: `docs/manual/cartera-notas-de-ajuste.md`. Pendiente: la entrega B (conceptos, aportes y ahorros).
 
 - **Recogida de créditos y productos en el desembolso (feature 028, rama `028-recogida-de-creditos`, E1–E4, 2026-11-27; sin merge ni
