@@ -34,7 +34,8 @@ public record UpdatePayPeriodCommand : IRequest<Result>
 public class UpdatePayPeriodCommandHandler(
     IApplicationDbContext context,
     IDateTimeService dateTime,
-    ICurrentUserService currentUser)
+    ICurrentUserService currentUser,
+    Services.PayrollPolicyReader policies)
     : IRequestHandler<UpdatePayPeriodCommand, Result>
 {
     public async Task<Result> Handle(
@@ -55,6 +56,9 @@ public class UpdatePayPeriodCommandHandler(
 
         var start = request.StartDate.Date;
         var end = request.EndDate.Date;
+
+        if (start != entity.StartDate.Date && await ArranqueDeLaNomina.ValidarAsync(policies, start, dateTime.HoyLocal, cancellationToken) is { } antesDelArranque)
+            return Result.Failure(antesDelArranque);
 
         var overlaps = await context.PayPeriods
             .AnyAsync(p => p.PayrollPlanId == entity.PayrollPlanId

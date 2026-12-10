@@ -47,7 +47,8 @@ public class CreatePayPeriodCommandHandler(
     IApplicationDbContext context,
     IDateTimeService dateTime,
     ICurrentUserService currentUser,
-    Novelties.CarryOverNoveltiesService carryOver)
+    Novelties.CarryOverNoveltiesService carryOver,
+    Services.PayrollPolicyReader policies)
     : IRequestHandler<CreatePayPeriodCommand, Result<Guid>>
 {
     public async Task<Result<Guid>> Handle(
@@ -70,6 +71,9 @@ public class CreatePayPeriodCommandHandler(
 
         var start = request.StartDate.Date;
         var end = request.EndDate.Date;
+
+        if (await ArranqueDeLaNomina.ValidarAsync(policies, start, dateTime.HoyLocal, cancellationToken) is { } antesDelArranque)
+            return Result.Failure<Guid>(antesDelArranque);
 
         var overlaps = await context.PayPeriods
             .AnyAsync(p => p.PayrollPlanId == plan.Id && p.StartDate <= end && p.EndDate >= start, cancellationToken);

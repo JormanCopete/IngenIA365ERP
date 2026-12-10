@@ -26,6 +26,12 @@ public interface IPayrollRunStaleMarker
     /// saldo de la provisión no volvería a cero.
     /// </summary>
     Task<int> MarkSettlementDraftsStaleAsync(IReadOnlyCollection<int> employeeIds, DateOnly affectsFrom, string reason, CancellationToken ct);
+
+    /// <summary>
+    /// Los borradores de la nómina ordinaria cuyo período cruza [<paramref name="from"/>, <paramref name="to"/>]
+    /// pasan a <c>Stale</c>: se aprobó o reversó la prima del semestre y su provisión de prima cambia.
+    /// </summary>
+    Task<int> MarkOrdinaryDraftsStaleAsync(DateOnly from, DateOnly to, string reason, CancellationToken ct);
 }
 
 /// <summary>

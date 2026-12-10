@@ -439,8 +439,15 @@
                     </div>
                     <div class="formulario">
                         <label>Fecha del comprobante
-                            <SfDatePicker TValue="DateTime?" @bind-Value="_aprobacion.FechaContable" Format="dd/MM/yyyy" Min="@(_corrida.CutoffDate?.ToDateTime(TimeOnly.MinValue) ?? DateTime.MinValue)" Max="DateTime.Today" />
-                            <span class="texto-tenue">Por defecto el corte del semestre (@_corrida.CutoffDate?.ToString("dd/MM/yyyy")), para causar contra la provisión en el mes correcto; sólo entre el corte y hoy. La fecha de pago es aparte, en la relación de pago.</span>
+                            <SfDatePicker TValue="DateTime?" @bind-Value="_aprobacion.FechaContable" Format="dd/MM/yyyy" Min="@MinimoDelComprobante" Max="DateTime.Today" />
+                            @if (AntesDelCorte)
+                            {
+                                <span class="texto-tenue">Se aprueba antes del corte del semestre (@_corrida.CutoffDate?.ToString("dd/MM/yyyy")) para pagar dentro del plazo legal: por defecto el comprobante va con la fecha de hoy, dentro del mes en curso. La fecha de pago es aparte, en la relación de pago.</span>
+                            }
+                            else
+                            {
+                                <span class="texto-tenue">Por defecto el corte del semestre (@_corrida.CutoffDate?.ToString("dd/MM/yyyy")), para causar contra la provisión en el mes correcto; sólo entre el corte y hoy. La fecha de pago es aparte, en la relación de pago.</span>
+                            }
                         </label>
                         @if (_corrida.EmployeeCount == 0)
                         {
@@ -541,6 +548,13 @@
 <GenerarDispersion @bind-Visible="_mostrarDispersion" RunPublicId="@(_corrida?.PublicId ?? Guid.Empty)" Etiqueta="Prima de servicios" FechaDePagoPropuesta="@(_corrida?.PayDate?.ToDateTime(TimeOnly.MinValue))" />
 
 @code {
+    /// <summary>La prima de diciembre se paga antes del corte (31/12): se aprueba antes y el comprobante va con fecha de hoy.</summary>
+    private bool AntesDelCorte => _corrida?.CutoffDate is { } c && c.ToDateTime(TimeOnly.MinValue) > DateTime.Today;
+
+    private DateTime MinimoDelComprobante => AntesDelCorte
+        ? new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1)
+        : _corrida?.CutoffDate?.ToDateTime(TimeOnly.MinValue) ?? DateTime.MinValue;
+
     // Feature 010 (US8): el archivo de dispersión se genera desde esta relación de pago.
     private bool _mostrarDispersion;
     /// <summary>Llegar con <c>?corrida=</c> (desde el comprobante contable, «Ver en Nómina») elige esa corrida al cargar y se para en su año.</summary>
