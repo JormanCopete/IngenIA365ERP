@@ -14,6 +14,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Persistence;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Domain.Approvals;
+using IngenIA365ERP.Domain.Entities.Approvals;
 using IngenIA365ERP.Domain.Entities.Adjustments;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using IngenIA365ERP.Domain.Enums.Approvals;
@@ -343,7 +344,7 @@ public sealed class SubmitAdjustmentNoteCommandHandler(
                 ApprovalSubjects.AdjustmentNote,
                 ApprovalSourceTypes.AdjustmentNote,
                 nota.PublicId,
-                rotulo.Length > 200 ? rotulo[..200] : rotulo,
+                ApprovalRequest.RotuloAcotado(rotulo),
                 null,
                 null,
                 null,
