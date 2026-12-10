@@ -1,4 +1,4 @@
-using IngenIA365ERP.Application.Common.Models;
+﻿using IngenIA365ERP.Application.Common.Models;
 
 namespace IngenIA365ERP.Application.Common.Integration.Accounting;
 
@@ -108,7 +108,33 @@ public interface IContabilidadParaRecaudo
     /// </summary>
     Task<Result> FijarCuentaDelDescuentoDeConceptoAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
         Task.FromResult(Result.Failure(SinContabilidadParaConceptos.Error));
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño, egresos de caja simples): la cuenta del IVA descontable del egreso vario (rol <c>IvaDeEgresoVario</c> con el código del
+    /// concepto) a la fecha; nula sin regla. Sólo para mostrarla. (nuevo)
+    /// </summary>
+    Task<CuentaDeConceptoVarioDto?> CuentaDelIvaDeEgresoVarioAsync(string codigoDelConcepto, DateOnly fecha, CancellationToken ct) =>
+        Task.FromResult<CuentaDeConceptoVarioDto?>(null);
+
+    /// <summary>2026-12-10: que el IVA del egreso vario vaya a <paramref name="cuentaPublicId"/> desde <paramref name="desde"/>, como la cuenta del concepto. (nuevo)</summary>
+    Task<Result> FijarCuentaDelIvaDeEgresoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
+        Task.FromResult(Result.Failure(SinContabilidadParaConceptos.Error));
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): cuánto se legalizó de cada egreso de caja: lo contabilizado por fuera de Recaudo (un comprobante) en la cuenta del concepto
+    /// (rol <c>ConceptoVario</c> del egreso) con el mismo tercero y el mismo documento cruce, crédito menos débito. Trae la cuenta y el tipo de cruce con que quedó el
+    /// egreso para proponer el comprobante. Sin Contabilidad, nada legalizado y sin cuenta. (nuevo)
+    /// </summary>
+    Task<IReadOnlyList<LegalizacionDeEgresoDto>> LegalizacionDeEgresosAsync(IReadOnlyList<EgresoPorLegalizarConsulta> egresos, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<LegalizacionDeEgresoDto>>(egresos.Select(e => new LegalizacionDeEgresoDto(e.Key, null, null, null, null, 0m)).ToList());
 }
+
+/// <summary>2026-12-10: un egreso de caja por legalizar: su clave (la de quien pregunta), el concepto, el beneficiario, el documento cruce y su fecha. (nuevo)</summary>
+public sealed record EgresoPorLegalizarConsulta(Guid Key, string ConceptCode, Guid PersonPublicId, string CrossDocument, DateOnly Date);
+
+/// <summary>2026-12-10: lo legalizado de un egreso de caja, con la cuenta en tránsito y el tipo de cruce con que quedó contabilizado. (nuevo)</summary>
+public sealed record LegalizacionDeEgresoDto(Guid Key, string? AccountCode, string? AccountName, Guid? AccountPublicId, string? CrossDocumentTypeCode,
+    decimal Settled);
 
 /// <summary>2026-12-01: el rechazo cuando Contabilidad no responde a la cuenta de un concepto. (nuevo)</summary>
 public static class SinContabilidadParaConceptos

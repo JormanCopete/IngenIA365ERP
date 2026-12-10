@@ -1,4 +1,4 @@
-using IngenIA365ERP.Domain.Enums.Core;
+﻿using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
 
 namespace IngenIA365ERP.Application.Receipts.Setup;
@@ -90,7 +90,12 @@ public sealed record MiscConceptDto(
     bool AccountRequiresThirdParty = false,
     bool AccountRequiresCrossDocument = false,
     bool AccountRequiresCostCenter = false,
-    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null);
+    IReadOnlyList<TerceroPermitidoDto>? AllowedThirdParties = null,
+    decimal? VatRate = null,
+    bool SettledInAccounting = false,
+    string? VatAccountCode = null,
+    string? VatAccountName = null,
+    Guid? VatAccountPublicId = null);
 
 /// <summary>2026-12-01 (pedido del dueño): un tercero entre los que el cajero elige en un concepto vario (las aseguradoras del SOAT). (nuevo)</summary>
 public sealed record TerceroPermitidoDto(Guid PersonPublicId, string Name, string? TaxId, bool IsDefault);

@@ -70,6 +70,11 @@ public sealed partial class EmisionDeRecaudo
         var beneficiario = publicos[egreso.BeneficiaryPersonId];
         var sesion = await db.ReceiptsCashSessions.AsNoTracking().FirstAsync(s => s.Id == egreso.CashSessionId, ct);
         var dimCaja = await DimensionesDeCajaAsync(egreso.CashBoxId, ValoresSelladosDeLaSesion.De(sesion).CashMeansId, ct);
+        // 2026-12-10 (pedido del dueño): el egreso vario con IVA separa la base (al concepto) del IVA (al rol IvaDeEgresoVario del concepto).
+        var iva = egreso.Kind == CashDisbursementKind.MiscExpense ? egreso.VatAmount ?? 0m : 0m;
+        var codigoDelConcepto = egreso.Kind == CashDisbursementKind.MiscExpense
+            ? await db.MiscConcepts.AsNoTracking().Where(c => c.Id == egreso.MiscConceptId).Select(c => c.Code).FirstOrDefaultAsync(ct)
+            : null;
         var debito = egreso.Kind switch
         {
             CashDisbursementKind.PayerCreditBalanceRefund => Linea(RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.Debito, egreso.Amount, dimCaja, beneficiario,
@@ -77,10 +82,8 @@ public sealed partial class EmisionDeRecaudo
             // 2026-12-04: la consignación desde la caja va al efectivo en tránsito de la oficina, con la remesa de cruce, como la remesa de la bóveda.
             CashDisbursementKind.BankDeposit => Linea(RolesDeRecaudo.EfectivoEnTransito, RolesDeRecaudo.Debito, egreso.Amount,
                 await DimensionesDeOficinaAsync(egreso.BranchId, ct), cruce: egreso.ModuleAuthorizationNumber ?? egreso.Number),
-            CashDisbursementKind.MiscExpense => Linea(RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.Debito, egreso.Amount, dimCaja with
-            {
-                MiscConceptCode = await db.MiscConcepts.AsNoTracking().Where(c => c.Id == egreso.MiscConceptId).Select(c => c.Code).FirstOrDefaultAsync(ct),
-            }, beneficiario, egreso.ProductNumber ?? egreso.Number),
+            CashDisbursementKind.MiscExpense => Linea(RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.Debito, egreso.Amount - iva,
+                dimCaja with { MiscConceptCode = codigoDelConcepto }, beneficiario, egreso.ProductNumber ?? egreso.Number),
             _ => Linea(RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.Debito, egreso.Amount, dimCaja with
             {
                 TargetModule = ModulosDeOrigen.Cartera,
@@ -88,6 +91,12 @@ public sealed partial class EmisionDeRecaudo
             }, cruce: egreso.Number),
         };
         var credito = Linea(RolesDeRecaudo.Caja, RolesDeRecaudo.Credito, egreso.Amount, dimCaja, cruce: egreso.Number);
+        if (iva > 0m)
+        {
+            var lineaDelIva = Linea(RolesDeRecaudo.IvaDeEgresoVario, RolesDeRecaudo.Debito, iva, dimCaja with { MiscConceptCode = codigoDelConcepto }, beneficiario,
+                egreso.ProductNumber ?? egreso.Number);
+            return ([debito, lineaDelIva, credito], beneficiario, egreso.ReceivedByPersonId is { } ri ? publicos[ri] : null);
+        }
         return ([debito, credito], beneficiario, egreso.ReceivedByPersonId is { } r ? publicos[r] : null);
     }
 

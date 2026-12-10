@@ -182,6 +182,31 @@
                             <label class="campo">Valor *
                                 <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N0" Min="0" />
                             </label>
+                            @if (_clase == 4 && ConceptoElegido is { VatRate: > 0m } conIva && _valor > 0m)
+                            {
+                                @* 2026-12-10 (pedido del dueño): el valor trae el IVA; la caja lo separa con la tarifa del concepto. *@
+                                <div class="campo">IVA incluido (@((conIva.VatRate!.Value * 100m).ToString("0.##")) %): <b>@IvaIncluido(_valor, conIva.VatRate).ToString("N0")</b>
+                                    · base <b>@((_valor - IvaIncluido(_valor, conIva.VatRate)).ToString("N0"))</b></div>
+                            }
+                            @if (_clase == 4 && ConceptoElegido is { SettledInAccounting: true })
+                            {
+                                <p class="texto-apoyo campo-ancho">Este egreso queda por legalizar: Contabilidad lo cruza después con la factura (Contabilidad › Egresos por legalizar).</p>
+                            }
+                            @if (_clase == 4)
+                            {
+                                @* 2026-12-10: la foto o el archivo de la factura; Caja.SoporteDelEgreso dice si es obligatoria. *@
+                                <div class="campo campo-ancho">
+                                    <SubirSoporte OwnerEntityType="@AdjuntosDeRecaudo.SoporteDeEgreso" OwnerEntityPublicId="@_sesion.PublicId"
+                                                  Rotulo="@(_soporteObligatorio ? "Adjuntar la foto de la factura *" : "Adjuntar la foto de la factura (opcional)")"
+                                                  OnSubido="@CargarSoportesAsync" />
+                                    <label class="campo">Factura@(_soporteObligatorio ? " *" : "")
+                                        <select class="e-input" @bind="_soporte">
+                                            <option value="">Sin factura adjunta</option>
+                                            @foreach (var f in _soportes) { <option value="@f.PublicId">@f.FileName</option> }
+                                        </select>
+                                    </label>
+                                </div>
+                            }
                             <div class="campo">Quien recibe (si no es el titular)
                                 <PersonSearchPicker Selected="_recibe" SelectedChanged="@(p => _recibe = p)" Compacto="true" />
                             </div>
@@ -340,9 +365,30 @@
         1 or 5 => Guid.TryParse(_producto, out _) && _firmasVerificadas,
         2 => Guid.TryParse(_producto, out _),
         3 => Guid.TryParse(_saldo, out _),
-        4 => Guid.TryParse(_concepto, out _) && !string.IsNullOrWhiteSpace(_motivo) && (ConceptoElegido is not { CrossDocumentMode: 1 or 2 } || !string.IsNullOrWhiteSpace(_cruce)),
+        4 => Guid.TryParse(_concepto, out _) && !string.IsNullOrWhiteSpace(_motivo) && (ConceptoElegido is not { CrossDocumentMode: 1 or 2 } || !string.IsNullOrWhiteSpace(_cruce))
+             && (!_soporteObligatorio || Guid.TryParse(_soporte, out _)),
         _ => false,
     };
+
+    // 2026-12-10 (pedido del dueño): la foto de la factura del egreso vario y el IVA que trae el valor.
+    private bool _soporteObligatorio;
+    private List<IngenIA365ERP.Shared.Services.Adjuntos.AdjuntoDto> _soportes = [];
+    private string _soporte = "";
+
+    /// <summary>El IVA que trae el valor con la tarifa del concepto, al peso (la misma regla del servidor).</summary>
+    private static decimal IvaIncluido(decimal total, decimal? tarifa) =>
+        tarifa is { } t && t > 0m && total > 0m ? Math.Round(total - total / (1m + t), 0, MidpointRounding.AwayFromZero) : 0m;
+
+    private async Task CargarSoportesAsync()
+    {
+        if (_sesion is null) return;
+        var r = await Adjuntos.ListarAsync(AdjuntosDeRecaudo.SoporteDeEgreso, _sesion.PublicId);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las facturas adjuntas."); return; }
+        // Las que ya cita un egreso de la sesión no se ofrecen otra vez.
+        var usadas = _egresos.Where(e => e.SupportAttachmentPublicId is not null).Select(e => e.SupportAttachmentPublicId!.Value).ToHashSet();
+        _soportes = (r.Value ?? []).Where(x => x.Disponible && !usadas.Contains(x.PublicId)).ToList();
+        if (_soportes.Count > 0) _soporte = _soportes[^1].PublicId.ToString();
+    }
 
     // 2026-12-01 (pedido del dueño): el egreso vario sigue las reglas de su concepto —a nombre del tercero fijo o de uno de la lista, con su documento cruce—.
     private string _terceroDelConcepto = "";
@@ -442,6 +488,12 @@
             var c = await Configuracion.ConceptosAsync(incluirInactivos: false);
             _conceptos = (c.Value ?? []).Where(x => x.Direction == 2).ToList();
         }
+        if (_clase == 4)
+        {
+            var o = await Cliente.OpcionesDelEgresoVarioAsync();
+            _soporteObligatorio = o.IsSuccess && o.Value is { SupportRequired: true };
+            await CargarSoportesAsync();
+        }
         if (_titular is not null) await TitularElegidoAsync(_titular);
     }
 
@@ -491,7 +543,8 @@
             var request = new EgresoRequest(_sesion.PublicId, _clase, titular, _valor, Guid.TryParse(_producto, out var p) ? p : null,
                 Guid.TryParse(_saldo, out var s) ? s : null, Guid.TryParse(_concepto, out var c) ? c : null, _recibe?.PublicId,
                 _clase is 1 or 5 && _firmasVerificadas ? [titular] : null, Guid.TryParse(_firma, out var firma) ? firma : null,
-                string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _clase == 4 && !string.IsNullOrWhiteSpace(_cruce) ? _cruce.Trim() : null);
+                string.IsNullOrWhiteSpace(_motivo) ? null : _motivo.Trim(), _clase == 4 && !string.IsNullOrWhiteSpace(_cruce) ? _cruce.Trim() : null,
+                _clase == 4 && Guid.TryParse(_soporte, out var soporte) ? soporte : null);
             var r = await Cliente.EgresarAsync(request, _clave, aprobacion);
             if (PideAprobacion(r, $"Egreso de {_valor:N0}", EgresarAsync)) return;
             if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo entregar el egreso."); return; }
@@ -501,9 +554,11 @@
             _motivo = null;
             _firmasVerificadas = false;
             _firma = "";
+            _soporte = "";
             await Notification.SuccessAsync($"Egreso {r.Value?.Number} entregado.");
         }
         await CargarAsync();
+        if (_clase == 4) await CargarSoportesAsync();
     }
 
     private async Task AnularAsync(Guid? aprobacion)

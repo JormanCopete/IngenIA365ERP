@@ -60,7 +60,7 @@ public static class MatricesDeRecaudoYTesoreria
     /// mueve, y esa función revisa su cuenta antes de operar. El puente de las notas de ajuste: la revisión de la nota no la deja aplicar sin él
     /// (<c>ReglasDeLaNotaDeAjuste</c>, campo «bridge»), así que una cooperativa que no usa notas activa Recaudo y llega al 100 % sin esa cuenta.
     /// </summary>
-    public static IReadOnlySet<string> RolesOpcionales { get; } = new HashSet<string>(StringComparer.Ordinal) { RolesDeRecaudo.PuenteDeAjustes };
+    public static IReadOnlySet<string> RolesOpcionales { get; } = new HashSet<string>(StringComparer.Ordinal) { RolesDeRecaudo.PuenteDeAjustes, RolesDeRecaudo.IvaDeEgresoVario };
 
     private static RolDeLaMatriz R(string codigo, string nombre, params string[] dimensiones) => new(codigo, nombre, false, false, dimensiones);
 
@@ -103,6 +103,8 @@ public static class MatricesDeRecaudoYTesoreria
             R(RolesDeRecaudo.DescuentoPorPagoAnticipado, "Descuento por pago anticipado", Oficina),
             // Feature 032 (2026-12-03, pedido del dueño): el descuento de una opción de un concepto vario (el SOAT), que asume un fondo; por concepto.
             R(RolesDeRecaudo.DescuentoDeConceptoVario, "Descuento de concepto vario", Concepto, Oficina),
+            // 2026-12-10 (pedido del dueño, egresos de caja simples): el IVA descontable del egreso vario con tarifa; por concepto.
+            R(RolesDeRecaudo.IvaDeEgresoVario, "IVA descontable de egresos varios de caja", Concepto, Oficina),
             // R1 (fase 30): las cuentas por cobrar comerciales que se cobran en el recibo, con tercero y factura.
             R(RolesDeRecaudo.CuentasPorCobrarComerciales, "Cuentas por cobrar comerciales"),
             // 2026-11-27 (feature 028, E4, T086): el débito del recibo sin caja con que el desembolso de un crédito nuevo recoge facturas; la cuenta es la del puente
@@ -171,11 +173,12 @@ public static class MatricesDeRecaudoYTesoreria
             // R1 (fase 26): el egreso de caja, su GMF y su anulación (contabilidad.md §3, §8), con el tipo sugerido EG.
             // 2026-12-04: la consignación desde la caja debita el efectivo en tránsito (Caja.ConsignacionDesdeLaCaja).
             H(EgresoDeCajaEntregadoV1.Type, "Egreso de caja", "EG", [RolesDeRecaudo.Caja],
-                RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.EfectivoEnTransito),
+                RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.EfectivoEnTransito,
+                RolesDeRecaudo.IvaDeEgresoVario),
             H(GmfDeEgresoCausadoV1.Type, "GMF de egreso de caja", "EG", [RolesDeRecaudo.GmfGasto, RolesDeRecaudo.GmfPorPagar]),
             H(EgresoDeCajaAnuladoV1.Type, "Egreso de caja anulado", "AR", [RolesDeRecaudo.Caja],
                 RolesDeRecaudo.PuenteDelModulo, RolesDeRecaudo.SaldoAFavorDePagadores, RolesDeRecaudo.ConceptoVario, RolesDeRecaudo.GmfGasto, RolesDeRecaudo.GmfPorPagar,
-                RolesDeRecaudo.EfectivoEnTransito),
+                RolesDeRecaudo.EfectivoEnTransito, RolesDeRecaudo.IvaDeEgresoVario),
             // R2 (fase 38): la conciliación neta de un convenio (contabilidad.md §3), con el tipo de comprobante del recibo de banco.
             H(ComisionDeConvenioRegistradaV1.Type, "Comisión de convenio registrada", "RB", [RolesDeRecaudo.BancoRecaudo],
                 RolesDeRecaudoR2.ComisionesDeConvenio, RolesDeRecaudoR2.IvaDescontable, RolesDeRecaudoR2.RetencionesAFavor),

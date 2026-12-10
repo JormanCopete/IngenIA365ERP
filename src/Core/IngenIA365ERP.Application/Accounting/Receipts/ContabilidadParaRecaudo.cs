@@ -88,19 +88,68 @@ public sealed class ContabilidadParaRecaudo(
         (await CuentasPorRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.DescuentoDeConceptoVario, [codigoDelConcepto], fecha, ct))
             .GetValueOrDefault(codigoDelConcepto);
 
+    /// <summary>2026-12-10: la cuenta del IVA descontable del egreso vario a la fecha; nula sin regla. (nuevo)</summary>
+    public async Task<CuentaDeConceptoVarioDto?> CuentaDelIvaDeEgresoVarioAsync(string codigoDelConcepto, DateOnly fecha, CancellationToken ct) =>
+        (await CuentasPorRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.IvaDeEgresoVario, [codigoDelConcepto], fecha, ct,
+            Common.Integration.Contracts.Receipts.EgresoDeCajaEntregadoV1.Type)).GetValueOrDefault(codigoDelConcepto);
+
+    /// <summary>2026-12-10: la regla propia del IVA del egreso vario, como la cuenta del concepto. (nuevo)</summary>
+    public Task<Result> FijarCuentaDelIvaDeEgresoVarioAsync(string codigoDelConcepto, Guid cuentaPublicId, DateOnly desde, CancellationToken ct) =>
+        FijarCuentaDeRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.IvaDeEgresoVario, "Cuenta del IVA del egreso vario", codigoDelConcepto,
+            cuentaPublicId, desde, ct);
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): lo legalizado de cada egreso: la cuenta del concepto en el egreso (la matriz a su fecha) y, en ella, lo contabilizado por
+    /// fuera de Recaudo con el mismo tercero y cruce (crédito − débito). El tipo de cruce sale de la línea con que Recaudo contabilizó el egreso. (nuevo)
+    /// </summary>
+    public async Task<IReadOnlyList<LegalizacionDeEgresoDto>> LegalizacionDeEgresosAsync(IReadOnlyList<EgresoPorLegalizarConsulta> egresos, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(egresos);
+        var salida = new List<LegalizacionDeEgresoDto>(egresos.Count);
+        if (db is null || resolutor is null || egresos.Count == 0)
+            return egresos.Select(e => new LegalizacionDeEgresoDto(e.Key, null, null, null, null, 0m)).ToList();
+        var personas = egresos.Select(e => e.PersonPublicId).Distinct().ToList();
+        var idsDePersona = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => personas.Contains(p.PublicId))
+            .ToDictionaryAsync(p => p.PublicId, p => p.Id, ct);
+        foreach (var porFecha in egresos.GroupBy(e => e.Date))
+        {
+            var cuentas = await CuentasPorRolAsync(Common.Integration.Contracts.Receipts.RolesDeRecaudo.ConceptoVario,
+                porFecha.Select(e => e.ConceptCode).ToList(), porFecha.Key, ct, Common.Integration.Contracts.Receipts.EgresoDeCajaEntregadoV1.Type);
+            foreach (var e in porFecha)
+            {
+                if (!cuentas.TryGetValue(e.ConceptCode, out var cuenta) || !idsDePersona.TryGetValue(e.PersonPublicId, out var persona))
+                {
+                    salida.Add(new LegalizacionDeEgresoDto(e.Key, null, null, null, null, 0m));
+                    continue;
+                }
+                var cuentaId = await db.ChartOfAccounts.AsNoTracking().Where(a => a.PublicId == cuenta.AccountPublicId).Select(a => a.Id).FirstAsync(ct);
+                var filas = await (from l in db.JournalEntries.AsNoTracking()
+                                   join d in db.AccountingDocuments.AsNoTracking() on l.DocumentId equals d.Id
+                                   where l.IsPosted && l.AccountId == cuentaId && l.PersonId == persona && l.CrossDocumentNumber == e.CrossDocument
+                                   select new { d.OriginModule, l.Debit, l.Credit, l.CrossDocumentTypeId }).ToListAsync(ct);
+                var legalizado = filas.Where(f => f.OriginModule != Posting.ModuloContable.Recaudo).Sum(f => f.Credit - f.Debit);
+                var tipoId = filas.Where(f => f.OriginModule == Posting.ModuloContable.Recaudo && f.Debit > 0m).Select(f => f.CrossDocumentTypeId).FirstOrDefault();
+                var tipo = tipoId is { } t
+                    ? await db.CrossDocumentTypes.AsNoTracking().Where(x => x.Id == t).Select(x => x.Code).FirstOrDefaultAsync(ct)
+                    : null;
+                salida.Add(new LegalizacionDeEgresoDto(e.Key, cuenta.AccountCode, cuenta.AccountName, cuenta.AccountPublicId, tipo, legalizado));
+            }
+        }
+        return salida;
+    }
+
     private async Task<IReadOnlyDictionary<string, CuentaDeConceptoVarioDto>> CuentasPorRolAsync(string rolDelConcepto, IReadOnlyCollection<string> codigos,
-        DateOnly fecha, CancellationToken ct)
+        DateOnly fecha, CancellationToken ct, string hecho = Common.Integration.Contracts.Receipts.ReciboEmitidoV1.Type)
     {
         ArgumentNullException.ThrowIfNull(codigos);
         var salida = new Dictionary<string, CuentaDeConceptoVarioDto>(StringComparer.OrdinalIgnoreCase);
         if (resolutor is null || codigos.Count == 0) return salida;
         var matriz = await resolutor.CargarAsync(MatricesDeRecaudoYTesoreria.Recaudo, fecha, fecha, ct);
-        const string recibo = Common.Integration.Contracts.Receipts.ReciboEmitidoV1.Type;
         foreach (var codigo in codigos.Where(c => !string.IsNullOrWhiteSpace(c)).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var linea = new LineaDeHecho(rolDelConcepto, false, 0m, null, null,
                 new Dictionary<string, string>(StringComparer.Ordinal) { [MatricesDeRecaudoYTesoreria.Concepto] = codigo }, null);
-            var resuelta = matriz.Resolver(recibo, linea, fecha);
+            var resuelta = matriz.Resolver(hecho, linea, fecha);
             if (resuelta.IsFailure) continue;
             // 2026-12-01: ¿la regla que gana es la propia del concepto o una general que lo captura?
             var regla = matriz.Reglas.FirstOrDefault(r => r.PublicId == resuelta.Value.ReglaPublicId);

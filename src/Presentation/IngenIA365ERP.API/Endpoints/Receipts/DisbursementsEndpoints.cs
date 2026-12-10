@@ -21,6 +21,11 @@ public class DisbursementsEndpoints : ICarterModule
         var g = ReceiptsGroup.Grupo(app, "/cash-disbursements", "Recaudo Egresos de caja");
         g.MapGet("/", async (Guid? session, DateOnly? date, ISender s, CancellationToken ct) => await s.Send(new ListCashDisbursementsQuery(session, date), ct))
             .WithName("Receipts_CashDisbursements_List").RequirePermission(new AlgunPermiso(Ver, Registrar));
+        g.MapGet("/misc-expense-options", async (ISender s, CancellationToken ct) => await s.Send(new GetMiscExpenseOptionsQuery(), ct))
+            .WithName("Receipts_CashDisbursements_MiscExpenseOptions").RequirePermission(new AlgunPermiso(Ver, Registrar));
+        // 2026-12-10 (pedido del dueño): los egresos por legalizar, para Contabilidad (y la caja, que los ve).
+        g.MapGet("/to-settle", async (bool? all, ISender s, CancellationToken ct) => await s.Send(new ListCashDisbursementsToSettleQuery(all ?? false), ct))
+            .WithName("Receipts_CashDisbursements_ToSettle").RequirePermission(new AlgunPermiso(Ver, "Accounting.Vouchers.View"));
         g.MapPost("/", async (RegisterCashDisbursementCommand body, HttpContext http, ISender s, CancellationToken ct) =>
                 ReceiptsGroup.Creado(await s.Send(body with
                 {

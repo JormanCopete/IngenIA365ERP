@@ -864,6 +864,14 @@ IngenIA365ERP es un ERP financiero SaaS multi-tenant para cooperativas colombian
     (`CoverLinkedCashSessionCommand`); la nota crédito (`ConReintegrosCubiertosAsync`) devuelve a Recaudo lo traído si no se confirma. La cifra por
     traspasar la da el punto de venta con el mismo criterio con que traspasa (`GetLinkedCashToSweepQuery`, el medio efectivo principal).
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
+  - **Egresos de caja simples (2026-12-10, pedido del dueño)**: el gasto en efectivo sale sólo por Recaudo (egreso vario). Camino 1, concepto de gasto
+    con tope y, opcional, **IVA incluido** (`RCD_MiscConcepts.VatRate`; la caja lo separa con `ReglasDeEgresoDeCaja.IvaIncluido` y lo lleva al rol opcional
+    `IvaDeEgresoVario`, cuenta fijada desde el concepto). Camino 2, concepto **«Se legaliza en Contabilidad»** (`SettledInAccounting`, cuenta en tránsito con
+    tercero y cruce, «Por recibo» si no trae modo): `/contabilidad/egresos-por-legalizar` lista lo pendiente (lo legalizado = cuenta + tercero + cruce fuera de
+    Recaudo, `IContabilidadParaRecaudo.LegalizacionDeEgresosAsync`) y «Legalizar» abre el comprobante prellenado (`?legalizar=`); alerta
+    `Recaudo.EgresoPorLegalizar` a los `Caja.DiasParaLegalizar` (5). La **foto de la factura** (adjunto `ReceiptsDisbursementSupport` de la sesión,
+    `RCD_CashDisbursements.SupportAttachmentPublicId`) la rige `Caja.SoporteDelEgreso` (`Opcional` de fábrica, `Obligatorio`). Migración aditiva
+    `EgresosDeCajaSimples`. Receta: `docs/manual/egresos-de-caja-simples.md`.
 
 - **Conceptos varios y revisión de Recaudo (2026-12-01, pedido del dueño: SOAT, SOLIDARIA y «varios» dinámicos)**:
   - **El concepto vario elige su cuenta** en su configuración y queda como su regla propia en la matriz de Recaudo, por el puerto de Contabilidad
