@@ -115,9 +115,10 @@ public class ProcesoDeCausacionTests : IAsyncLifetime
         limites.MontoMaximoAsync(Arg.Any<string>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns((decimal?)null);
         var alcance = Substitute.For<IAlcanceDeInventario>();
         alcance.ObtenerAsync(Arg.Any<CancellationToken>()).Returns(AlcanceDeInventario.Total);
-        var fuente = new FuenteDeAprobacionDeCausacion(_c.Db, new PersonasDeLosUsuarios(_c.Db), procesos);
+        var lector = new IngenIA365ERP.Application.Common.Parameters.LectorDeParametros(_c.Db);
+        var fuente = new FuenteDeAprobacionDeCausacion(_c.Db, new PersonasDeLosUsuarios(_c.Db), procesos, _c.D.G.Reloj, lector);
         return new MotorDeAprobaciones(_c.Db, _c.D.G.Actor, _permisos, alcance, limites, _otroAprobador, Substitute.For<IAvisosDeAprobacion>(),
-            new VistaDeSolicitudes(_c.Db, [fuente]), _c.D.G.Reloj);
+            new VistaDeSolicitudes(_c.Db, [fuente]), _c.D.G.Reloj, lector);
     }
 
     private async Task<Result<AccrualProcessDto>> ArmarAsync(DateOnly desde, DateOnly hasta, Guid? oficina = null, Guid? linea = null,
@@ -438,6 +439,36 @@ public class ProcesoDeCausacionTests : IAsyncLifetime
             .Should().OnlyContain(b => b == lote.Id);
         (await PendienteAsync(D1, D2)).Should().BeEmpty();
         (await _c.D.G.EventosAsync()).Should().Contain("Lending.AccrualProcess.Confirmed");
+    }
+
+    [Fact]
+    public async Task Con_UnaPersonaHaceTodo_quien_pidio_la_firma_la_aprueba_presente_con_su_codigo()
+    {
+        // 2026-12-10 (pedido del dueño, COOFLOPAL): una sola persona atiende Cartera; la presencia con llave o código se sigue exigiendo.
+        await _c.CausarHastaAsync(D1);
+        await _c.CausarHastaAsync(D2);
+        _c.Db.ParameterVersions.Add(new IngenIA365ERP.Domain.Entities.Parameters.ParameterVersion
+        {
+            Module = IngenIA365ERP.Domain.Lending.Parameters.ParametrosDeCartera.Modulo,
+            Key = IngenIA365ERP.Domain.Lending.Parameters.ParametrosDeCartera.SegregacionUnaPersonaHaceTodo,
+            ScopeKind = IngenIA365ERP.Domain.Enums.Parameters.ParameterScopeKind.None, Value = "true", ValidFrom = new DateOnly(2026, 1, 1),
+            Reason = "prueba", CreatedBy = "test",
+        });
+        await _c.Db.SaveChangesAsync();
+        _c.Db.ChangeTracker.Clear();
+        _c.D.G.ActuarComo(_c.D.O.Asesora);
+        var borrador = await ArmadoAsync(D1, D2);
+        var pedida = await PedirFirmaAsync(borrador);
+        pedida.IsSuccess.Should().BeTrue(pedida.IsFailure ? pedida.Error.Message : null);
+
+        // Desde su propia sesión, sin presencia: no.
+        (await DecidirAsync(pedida.Value, null)).Error.Code.Should().Be(ErroresDeProcesosDeCausacion.CodigoPresenciaRequerida);
+
+        var aprobada = await DecidirAsync(pedida.Value, _c.D.O.Asesora);
+        aprobada.IsSuccess.Should().BeTrue(aprobada.IsFailure ? $"{aprobada.Error.Code}: {aprobada.Error.Message}" : null);
+        var enFirme = await LeerAsync(borrador.PublicId);
+        enFirme.Status.Should().Be(AccrualProcessStatus.Confirmed);
+        enFirme.Approval!.ApprovedBy.Should().Be(_c.D.O.Asesora.Email);
     }
 
     [Fact]
