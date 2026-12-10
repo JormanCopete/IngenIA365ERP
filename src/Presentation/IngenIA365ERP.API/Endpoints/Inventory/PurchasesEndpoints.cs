@@ -248,6 +248,15 @@ public class PurchasesEndpoints : ICarterModule
             .RequirePermission(Ver);
         costos.MapCicloDeDocumento(DocumentClassGroup.Purchases, Prefijo, "Inventory_Purchases_LandedCosts", conConsultas: false);
 
+        // 2026-12-10 (pedido del dueño): los impuestos, las retenciones y los totales de una compra mientras se digita, sin guardarla (la
+        // recepción, la factura del proveedor y la compra directa). Corre el mismo guardado y lo descarta: 200 con lo calculado y los avisos, o
+        // el error que daría guardar. Con documentPublicId parte del borrador guardado sin tocarlo. Es una consulta: sin clave de operación.
+        compras.MapPost("/calculate", async (CalcularCompraRequest body, ISender sender, CancellationToken ct) =>
+                await sender.Send(new CalcularBorradorDeCompraQuery(body.DocumentPublicId, body.Draft), ct))
+            .WithName("Inventory_Purchases_Calculate")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .RequirePermission(Ver);
+
         // ------------------------------------------------------------------------------ compra directa (§14.3) --
         compras.MapPost("/direct", async (CompraDirectaRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
             {
@@ -284,6 +293,9 @@ public class PurchasesEndpoints : ICarterModule
     /// <summary>Los filtros de una lista de compras por clase (solicitudes, órdenes, costos adicionales, devoluciones).</summary>
     private static FiltrosDeDocumentos DeClase(FiltrosDeComprasRequest f, DocumentClass clase) =>
         new(DocumentClassGroup.Purchases, clase, null, f.Status, f.From, f.To, f.WarehousePublicId, f.SupplierPersonPublicId, f.Number, null);
+
+    /// <summary>El cuerpo de <c>POST /calculate</c> (2026-12-10): el borrador como se guardaría y, si ya existe, cuál. (nuevo)</summary>
+    public sealed record CalcularCompraRequest(Guid? DocumentPublicId, Application.Inventory.Documents.SaveInventoryDraftRequest Draft);
 
     /// <summary>El cuerpo de <c>POST /orders/{id}/send</c> (§14.9): a qué correo (nulo = el del proveedor en el maestro). (nuevo)</summary>
     public sealed record EnviarOrdenRequest(string? Email);

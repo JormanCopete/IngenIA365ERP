@@ -108,7 +108,7 @@ public sealed class ConfirmDirectPurchaseCommandHandler(
     : IRequestHandler<ConfirmDirectPurchaseCommand, Result<DirectPurchaseResultDto>>
 {
     /// <summary>La tolerancia frente al XML cuando el parámetro no se puede leer (su defecto).</summary>
-    public const decimal ToleranciaPorDefecto = 1m;
+    public const decimal ToleranciaPorDefecto = ControlDelXmlDeCompra.ToleranciaPorDefecto;
 
     public Task<Result<DirectPurchaseResultDto>> Handle(ConfirmDirectPurchaseCommand request, CancellationToken ct) =>
         TransaccionExplicita.EjecutarAsync(db, () => ComprarAsync(request, ct), ct);
@@ -228,77 +228,14 @@ public sealed class ConfirmDirectPurchaseCommandHandler(
             recepcion.Value.Warnings.Concat(factura.Value.Warnings).ToList()));
     }
 
-    /// <summary>
-    /// Lo que no cuadra con el XML (nulo si todo cuadra): un descuento o cargo de la cabecera, el IVA o el total antes de retenciones del ERP
-    /// a más de <c>Compras.ToleranciaFrenteAlXml</c> de los del XML, o productos que no tienen la unidad en que factura el proveedor.
-    /// </summary>
-    private async Task<Error?> RevisarContraElXmlAsync(DirectPurchaseXmlRequest xml, DocumentTotalsDto totales, DateOnly? fecha, CancellationToken ct)
-    {
-        var tolerancia = await ToleranciaAsync(fecha ?? DateOnly.FromDateTime(DateTime.Today), ct);
-        var motivos = new List<string>();
-        if (xml.HeaderDiscount > 0m || xml.HeaderCharges > 0m)
-            motivos.Add($"El XML trae {(xml.HeaderDiscount > 0m ? $"un descuento de {xml.HeaderDiscount:N2}" : $"cargos de {xml.HeaderCharges:N2}")} a nivel de la factura, que no se reparte a las líneas.");
-        if (Math.Abs(totales.TaxTotal - xml.TaxTotal) > tolerancia)
-            motivos.Add($"El IVA que calcula el ERP ({totales.TaxTotal:N2}) difiere del XML ({xml.TaxTotal:N2}).");
-        if (Math.Abs(totales.Total - xml.TaxInclusive) > tolerancia)
-            motivos.Add($"El total antes de retenciones que calcula el ERP ({totales.Total:N2}) difiere del XML ({xml.TaxInclusive:N2}).");
-        var sinUnidad = (xml.Lines ?? []).Count(l => l.UnitNotInProduct);
-        if (sinUnidad > 0)
-            motivos.Add(sinUnidad == 1 ? "Un producto no tiene la unidad en que factura el proveedor." : $"{sinUnidad} productos no tienen la unidad en que factura el proveedor.");
-        return motivos.Count == 0 ? null : ErroresDeCompras.XmlClarificationRequired(motivos, totales.TaxTotal, xml.TaxTotal, totales.Total, xml.TaxInclusive);
-    }
+    /// <summary>Lo que no cuadra con el XML (nulo si todo cuadra): <see cref="ControlDelXmlDeCompra.RevisarAsync"/>.</summary>
+    private Task<Error?> RevisarContraElXmlAsync(DirectPurchaseXmlRequest xml, DocumentTotalsDto totales, DateOnly? fecha, CancellationToken ct) =>
+        ControlDelXmlDeCompra.RevisarAsync(parametros, xml, totales.TaxTotal, totales.Total, fecha, ct);
 
-    private async Task<decimal> ToleranciaAsync(DateOnly fecha, CancellationToken ct)
-    {
-        if (parametros is null) return ToleranciaPorDefecto;
-        var leido = await parametros.LeerComoAsync<decimal>(ParametrosDeInventario.Modulo, ParametrosDeInventario.ComprasToleranciaFrenteAlXml, fecha, ct: ct);
-        return leido.IsSuccess && leido.Value >= 0m ? leido.Value : ToleranciaPorDefecto;
-    }
-
-    /// <summary>
-    /// Recuerda las equivalencias marcadas (código del proveedor → producto y empaque) y levanta <c>Compras.ProductoPorRevisar</c> por cada
-    /// producto que no tiene la unidad del proveedor. En la transacción de la compra.
-    /// </summary>
-    private async Task DespuesDelXmlAsync(int proveedorId, IReadOnlyList<DirectPurchaseXmlLineRequest> lineas, string? nota, SupplierDocumentRequest? documento,
-        CancellationToken ct)
-    {
-        var publicos = lineas.Select(l => l.ProductPublicId).Distinct().ToList();
-        var productos = await db.Products.AsNoTracking().Where(p => publicos.Contains(p.PublicId))
-            .Select(p => new { p.Id, p.PublicId, p.Code, p.Name }).ToDictionaryAsync(p => p.PublicId, ct);
-        var ids = productos.Values.Select(p => p.Id).ToList();
-        var empaques = await db.ProductUnits.AsNoTracking().Where(u => ids.Contains(u.ProductId))
-            .Select(u => new { u.Id, u.ProductId, UnitPublicId = u.Unit!.PublicId, UnitCode = u.Unit.Code }).ToListAsync(ct);
-
-        var recordar = lineas.Where(l => l.Remember && !string.IsNullOrWhiteSpace(l.SupplierItemCode) && productos.ContainsKey(l.ProductPublicId))
-            .Select(l =>
-            {
-                var p = productos[l.ProductPublicId];
-                var empaque = empaques.FirstOrDefault(u => u.ProductId == p.Id && u.UnitPublicId == l.UnitPublicId);
-                return new EquivalenciaARecordar(l.SupplierItemCode!, p.Id, empaque?.Id);
-            }).ToList();
-        if (recordar.Count > 0)
-        {
-            await EquivalenciasDelProveedor.RecordarAsync(db, proveedorId, recordar, ct);
-            await db.SaveChangesAsync(ct);
-        }
-
-        if (alertas is null) return;
-        var proveedor = await db.People.AsNoTracking().IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == proveedorId, ct);
-        var nombre = proveedor is null ? "El proveedor" : Pos.BorradorDelPos.Nombre(proveedor);
-        var factura = documento is null ? string.Empty : $" en la factura {documento.Prefix}{documento.Number}";
-        foreach (var l in lineas.Where(l => l.UnitNotInProduct && productos.ContainsKey(l.ProductPublicId))
-                     .GroupBy(l => (l.ProductPublicId, l.XmlUnitCode)).Select(g => g.First()))
-        {
-            var p = productos[l.ProductPublicId];
-            var unidadDelXml = string.IsNullOrWhiteSpace(l.XmlUnitCode) ? "(sin unidad)" : l.XmlUnitCode.Trim();
-            var elegida = empaques.FirstOrDefault(u => u.ProductId == p.Id && u.UnitPublicId == l.UnitPublicId)?.UnitCode ?? "su unidad base";
-            await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.ProductoPorRevisar,
-                $"Revisar el producto {p.Code}: el proveedor lo factura en «{unidadDelXml}»",
-                $"{nombre} facturó {p.Code} · {p.Name}{factura} en la unidad «{unidadDelXml}», que el producto no tiene. Quien compró la registró en "
-                + $"{elegida} y dejó esta nota: «{nota}». Revise el producto y agregue la unidad con su factor si corresponde.",
-                "InventoryProduct", p.PublicId, DedupKey: $"{TiposDeAlerta.ProductoPorRevisar}:{p.PublicId:N}:{unidadDelXml}", ModuloDeOrigen: "Inventory"), ct);
-        }
-    }
+    /// <summary>Las equivalencias a recordar y el aviso por la unidad: <see cref="ControlDelXmlDeCompra.DespuesAsync"/>.</summary>
+    private Task DespuesDelXmlAsync(int proveedorId, IReadOnlyList<DirectPurchaseXmlLineRequest> lineas, string? nota, SupplierDocumentRequest? documento,
+        CancellationToken ct) =>
+        ControlDelXmlDeCompra.DespuesAsync(db, alertas, proveedorId, lineas, nota, documento, ct);
 
     private static Result<DirectPurchaseResultDto> Falla(Error error) => Result.Failure<DirectPurchaseResultDto>(error);
 }

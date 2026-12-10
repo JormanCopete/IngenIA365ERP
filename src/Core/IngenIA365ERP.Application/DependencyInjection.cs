@@ -572,6 +572,7 @@ public static class DependencyInjection
         // Feature 012 (US9, T338-T349): compras. El borrador del grupo Purchases (documento del proveedor, vinculos, impuestos
         // y totales en cada guardado), el calculo tributario de compra y las cuatro estrategias de I1.
         services.AddScoped<Inventory.Purchasing.Common.CalculoTributarioDeCompra>();
+        services.AddScoped<Inventory.Purchasing.Common.ReglasDeConfirmacionDeCompra>();
         services.AddScoped<Inventory.Purchasing.Common.VinculosDeCompra>();
         services.AddScoped<Inventory.Purchasing.Common.DiferenciasDePrecioDeCompra>();
         // I5 (T799, T800): los costos adicionales (flete, seguro) y su estrategia.

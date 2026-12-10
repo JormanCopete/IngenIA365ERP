@@ -68,6 +68,8 @@ public static class CicloDeDocumentoRutas
                 await sender.Send(new ConfirmInventoryDocumentCommand(id, grupoDeDocumentos)
                 {
                     RowVersion = body?.RowVersion,
+                    AcknowledgeWithoutVat = body?.AcknowledgeWithoutVat,
+                    PurchaseXml = body?.Xml,
                     OperationKey = http.ClaveDeOperacion(),
                 }, ct))
             .WithName($"{nombre}_Confirm")
@@ -115,8 +117,13 @@ public static class CicloDeDocumentoRutas
     /// <summary>El cuerpo de descartar (§9.3).</summary>
     public sealed record MotivoRequest(string? Reason);
 
-    /// <summary>El cuerpo de confirmar (§9.3): la versión leída del borrador.</summary>
-    public sealed record ConfirmarRequest(byte[]? RowVersion);
+    /// <summary>
+    /// El cuerpo de confirmar (§9.3): la versión leída del borrador. 2026-12-10, sólo compras (la recepción y la factura del proveedor, como
+    /// la compra directa): <paramref name="AcknowledgeWithoutVat"/> (<c>false</c> = mirar si el proveedor no responsable de IVA deja el IVA
+    /// por fuera; nulo = no mirar) y <paramref name="Xml"/>, lo leído del XML del proveedor para controlar la factura.
+    /// </summary>
+    public sealed record ConfirmarRequest(byte[]? RowVersion, bool? AcknowledgeWithoutVat = null,
+        Application.Inventory.Purchasing.DirectPurchaseXmlRequest? Xml = null);
 
     /// <summary>El cuerpo de anular (§9.5): motivo y, si el tipo lo admite, otra fecha que hoy.</summary>
     public sealed record AnularRequest(string? Reason, DateOnly? OperationDate);

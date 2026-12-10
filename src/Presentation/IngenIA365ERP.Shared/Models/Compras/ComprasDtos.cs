@@ -249,3 +249,12 @@ public sealed record NotaPorFacturaDto(Guid InvoicePublicId, int Class, string? 
 /// </summary>
 public sealed record NotaPorDevolucionDto(Guid ReturnPublicId, string? ReturnNumber, string Reference, bool SupplierCreditNoteRequired,
     bool SupportDocumentAdjustmentNoteRequired, IReadOnlyList<NotaPorFacturaDto> Invoices);
+
+/// <summary>2026-12-10: el cuerpo de <c>POST /purchases/calculate</c>: el borrador como se guardaría y, si ya existe, cuál.</summary>
+public sealed record CalculoDeCompraRequest(Guid? DocumentPublicId, BorradorDeCompraRequest Draft);
+
+/// <summary>2026-12-10: lo que daría guardar la compra: los totales, los impuestos y retenciones y lo que hoy impediría confirmarla.</summary>
+public sealed record CalculoDeCompraDto(TotalesDeDocumentoDto Totals, IReadOnlyList<RenglonDeImpuestoDto> TaxLines, IReadOnlyList<AvisoDeInventarioDto> Warnings);
+
+/// <summary>2026-12-10: confirmar una recepción o una factura del proveedor, con lo mismo que pide la compra directa.</summary>
+public sealed record ConfirmacionDeCompraRequest(byte[]? RowVersion, bool? AcknowledgeWithoutVat, XmlDeCompraRequest? Xml);

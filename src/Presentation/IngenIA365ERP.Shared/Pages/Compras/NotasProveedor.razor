@@ -65,7 +65,7 @@
                                     <tr>
                                         <td>@l.Producto</td>
                                         <td class="numero">@l.Cantidad.ToString("N4")</td>
-                                        <td class="numero"><input class="e-input numero" type="number" min="0" step="any" @bind="l.Valor" /></td>
+                                        <td class="numero"><CampoDeValor Decimales="2" Valor="@l.Valor" ValorChanged="@(v => l.Valor = v ?? 0m)" /></td>
                                         <td><input type="checkbox" @bind="l.AfectaCosto" /></td>
                                     </tr>
                                 }

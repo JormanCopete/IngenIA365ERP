@@ -162,6 +162,9 @@ public sealed record ResumenDeDocumentoDto
     public ReferenciaDeInventarioDto? DestinationWarehouse { get; init; }
     public ContraparteDeInventarioDto? Counterparty { get; init; }
     public decimal? Total { get; init; }
+
+    /// <summary>2026-12-10: lo que queda por pagar (el total menos las retenciones).</summary>
+    public decimal? AmountDue { get; init; }
     public decimal? CostValue { get; init; }
     public UsuarioDeInventarioDto CreatedBy { get; init; } = new(null, "");
     public DateTime CreatedAt { get; init; }

@@ -1,0 +1,75 @@
+@inject NavigationManager Nav
+
+@* 2026-12-10 (pedido del dueño): salir de una pantalla con cambios sin guardar pregunta antes. Dentro de la aplicación con un diálogo propio
+   (window.confirm no existe en MAUI); cerrar la pestaña o recargar, con el aviso del navegador. Con «Guardar y salir» la pantalla guarda y, si
+   pudo, sale; con «Salir sin guardar» lo escrito se pierde. *@
+<NavigationLock OnBeforeInternalNavigation="@AntesDeSalirAsync" ConfirmExternalNavigation="@HayCambios" />
+
+<SfDialog @bind-Visible="_preguntar" Header="Hay cambios sin guardar" Width="460px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <p>@Mensaje</p>
+            <div class="toolbar">
+                @if (GuardarAsync is not null)
+                {
+                    <SfButton CssClass="e-primary" Disabled="@_guardando" OnClick="@GuardarYSalirAsync">Guardar y salir</SfButton>
+                }
+                <SfButton CssClass="e-outline" Disabled="@_guardando" OnClick="@SalirSinGuardar">Salir sin guardar</SfButton>
+                <SfButton CssClass="e-flat" Disabled="@_guardando" OnClick="@(() => _preguntar = false)">Seguir aquí</SfButton>
+            </div>
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    /// <summary>Hay algo escrito que no se ha guardado.</summary>
+    [Parameter] public bool HayCambios { get; set; }
+
+    [Parameter] public string Mensaje { get; set; } = "Lo que escribió no se ha guardado. Si sale ahora, se pierde.";
+
+    /// <summary>Guarda lo escrito; verdadero si pudo. Sin él no se ofrece «Guardar y salir».</summary>
+    [Parameter] public Func<Task<bool>>? GuardarAsync { get; set; }
+
+    private bool _preguntar, _guardando, _dejarSalir;
+    private string? _destino;
+
+    /// <summary>La pantalla sale a propósito (lo lleva a otra parte): la próxima navegación no pregunta.</summary>
+    public void PermitirSalida() => _dejarSalir = true;
+
+    private Task AntesDeSalirAsync(LocationChangingContext contexto)
+    {
+        if (_dejarSalir)
+        {
+            _dejarSalir = false; // se deja salir una vez: la pantalla puede seguir viva si el destino es ella misma con otro documento
+            return Task.CompletedTask;
+        }
+        if (!HayCambios) return Task.CompletedTask;
+        contexto.PreventNavigation();
+        _destino = contexto.TargetLocation;
+        _preguntar = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    private async Task GuardarYSalirAsync()
+    {
+        if (GuardarAsync is null) return;
+        _guardando = true;
+        try
+        {
+            if (!await GuardarAsync()) return;
+        }
+        finally { _guardando = false; }
+        Salir();
+    }
+
+    private void SalirSinGuardar() => Salir();
+
+    private void Salir()
+    {
+        _preguntar = false;
+        if (_destino is not { } destino) return;
+        _dejarSalir = true;
+        Nav.NavigateTo(destino);
+    }
+}
