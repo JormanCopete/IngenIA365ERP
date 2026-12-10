@@ -123,6 +123,13 @@ public sealed record EmployeeInput
     public decimal? WithholdingRatePercent { get; init; }
 
     public IReadOnlyList<TaxDeductionInput> TaxDeductions { get; init; } = [];
+
+    /// <summary>
+    /// Corte de la última prima de servicios aprobada del empleado; nulo = ninguna que alcance el período.
+    /// Si cubre el fin del período, la nómina no provisiona prima: esos días ya se pagaron (la prima de
+    /// diciembre se paga antes del 20 con corte al 31).
+    /// </summary>
+    public DateTime? ServiceBonusPaidThrough { get; init; }
 }
 
 public sealed record SalaryChangeInput(DateTime EffectiveDate, decimal MonthlySalary);

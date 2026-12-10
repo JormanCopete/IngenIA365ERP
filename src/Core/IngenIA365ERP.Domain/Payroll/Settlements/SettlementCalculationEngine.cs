@@ -50,6 +50,18 @@ public sealed class SettlementCalculationEngine
         if (input.Employee.Class == EmployeeClass.Apprentice && input.Employee.ApprenticeStage is null)
             ctx.Refuse("El aprendiz no tiene etapa registrada en la ficha (lectiva o práctica, Ley 2466/2025): sin ella no se sabe si tiene derecho a prestaciones.");
 
+        // Quien se retiró antes del arranque de la nómina en el ERP no entra a la prima ni a las cesantías
+        // del período: su retiro se liquidó por fuera, antes de que la nómina corriera aquí.
+        if (input.Kind is SettlementKind.ServiceBonus or SettlementKind.Severance
+            && input.Employee.TerminationDate is { } retiro
+            && ctx.Policies.PayrollStartDate is { } arranque
+            && retiro.Date < arranque.Date)
+        {
+            var concepto = input.Kind == SettlementKind.ServiceBonus ? WellKnownConceptCodes.ServiceBonus : WellKnownConceptCodes.Severance;
+            ctx.Skip(concepto, SettlementReasonCodes.RetiradoAntesDelArranque, SettlementContext.ExclusionText(SettlementReasonCodes.RetiradoAntesDelArranque));
+            return Excluded(ctx, SettlementReasonCodes.RetiradoAntesDelArranque, hash);
+        }
+
         OpeningBalanceStep.WarnIfMissing(ctx);
 
         switch (input.Kind)

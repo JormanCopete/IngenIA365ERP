@@ -27,6 +27,7 @@ public static class InputsHasher
         var e = input.Employee;
         Add(sb, "emp", e.PublicId, (int)e.Class, e.JoinDate, e.TerminationDate, e.WithholdingProcedure, e.WithholdingRatePercent,
             e.Affiliations.Health, e.Affiliations.Pension, e.Affiliations.WorkRiskClass, e.Affiliations.FamilyCompensation);
+        if (e.ServiceBonusPaidThrough is { } primaHasta) Add(sb, "primaPagada", primaHasta);
         foreach (var s in e.SalaryHistory.OrderBy(s => s.EffectiveDate).ThenBy(s => s.MonthlySalary))
             Add(sb, "sal", s.EffectiveDate, s.MonthlySalary);
         foreach (var d in e.TaxDeductions.OrderBy(d => (int)d.Kind).ThenBy(d => d.MonthlyAmount).ThenBy(d => d.Percent))

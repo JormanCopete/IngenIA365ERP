@@ -23,7 +23,7 @@ la anterior `Superseded`; nada se edita.
 |---|---|---|
 | Calcular | El cargador arma las entradas desde corridas ordinarias **aprobadas** (bases por mes de imputación, provisiones acumuladas, ausencias), saldos iniciales, movimientos y deudas; el motor puro (`Domain/Payroll/Settlements/SettlementCalculationEngine`) devuelve líneas con **explicación paso a paso** y la corrida nace `Draft`. Quien no tiene derecho queda en `excluded` **con razón** (`SalarioIntegral`, `AprendizLectiva`, `Pasante`, `YaPagadaEnDefinitiva`, `SinDiasEnElSemestre`…). | `*.Calculate` (`Vacations.Register` para registrar el movimiento) |
 | Revisar | Pestañas Resumen / Empleados (cada valor con `ExplicacionDeLinea`) / Excluidos / Relación de pago / Historial. Los avisos (`warnings`) no bloquean; los `blockers` sí. | `*.View` |
-| Aprobar | Segregación como la ordinaria: quien calculó no aprueba salvo que la política `AllowSameUserApproval` lo permita y se confirme dos veces. Genera el comprobante `NM` **en la misma transacción**, con `SourceType` por tipo (`ServiceBonusRun`, `SeveranceRun`, `VacationRun`, `SettlementRun`), fechado por defecto al **corte** (D-04/D-21; se puede elegir otra fecha entre el corte y hoy) y consume el saldo inicial que usó (`ConsumedByRunId`). | `*.Approve` (sólo `CompanyAdmin` por defecto) |
+| Aprobar | Segregación como la ordinaria: quien calculó no aprueba salvo que la política `AllowSameUserApproval` lo permita y se confirme dos veces. Genera el comprobante `NM` **en la misma transacción**, con `SourceType` por tipo (`ServiceBonusRun`, `SeveranceRun`, `VacationRun`, `SettlementRun`), fechado por defecto al **corte** (D-04/D-21; se puede elegir otra fecha entre el corte y hoy). **Antes del corte también se aprueba** (2026-12-10: la prima de diciembre se paga a más tardar el 20 con corte el 31; las vacaciones se pagan antes de salir): el comprobante va por defecto con fecha de **hoy**, entre el primer día del mes en curso y hoy, nunca futura (`SettlementAccountingPoster.RangoDeFecha`) y consume el saldo inicial que usó (`ConsumedByRunId`). | `*.Approve` (sólo `CompanyAdmin` por defecto) |
 | Pagar | Relación de pago propia por `runId` y comprobantes del empleado (`/api/payroll/runs/{runId}/payments`, `/payslips`), como la ordinaria. | `Payroll.Payments.Mark` |
 | Reversar | Asiento espejo por el contrato contable, la corrida queda `Reversed`, el saldo inicial vuelve a estar disponible y lo propio de cada tipo se deshace (ficha reabierta, movimiento a `Registered`). Con pagos marcados no se puede (`Payroll.PaymentBlocksReversal`). | `*.Reverse` |
 | Descartar | Un borrador se descarta con motivo (`Superseded` con `DiscardedAt/By/Reason`). | `*.Calculate` |
@@ -76,6 +76,17 @@ al pasante (FR-009) y a quien ya cobró la prima del semestre en una **definitiv
 (aprobada **o en borrador**, D-29); una segunda del mismo semestre responde `Duplicate`
 mientras la anterior siga viva (FR-005). Retención propia (`RETEFTE_PRIMA`, procedimiento 1:
 se depura aparte con su 25 % exento). Fecha límite legal en pantalla (`PRIMA_FECHA_LIMITE_S1/S2`).
+
+**Aprobada antes del corte** (lo normal en diciembre): la nómina ordinaria **deja de provisionar prima**
+en los períodos que terminan en o antes del corte de la prima aprobada del empleado
+(`EmployeeInput.ServiceBonusPaidThrough`, lo carga `CalculationInputLoader`); aprobar o reversar la
+prima deja `Stale` los borradores ordinarios del semestre (`MarkOrdinaryDraftsStaleAsync`). Sin esto la
+quincena del 16 al 31 de diciembre provisionaba días ya pagados.
+
+**Arranque a mitad de semestre** (`ArranqueNominaFecha`, la vigente hoy): no se crean ni se mueven
+períodos que empiecen antes (`Payroll.PeriodBeforePayrollStart`), y quien **se retiró antes del
+arranque** queda fuera de la prima y de las cesantías anuales con `RetiradoAntesDelArranque` (su
+retiro se liquidó por fuera). Lo acumulado antes del arranque entra por **Saldos iniciales**.
 
 ## 3. Cesantías e intereses del año — `/nomina/cesantias-anuales`
 

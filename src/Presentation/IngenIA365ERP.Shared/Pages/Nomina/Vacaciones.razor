@@ -420,7 +420,7 @@
                         <p><strong>@_aprobando.EmployeeName</strong> · @_aprobando.TipoTexto @_aprobando.FechasTexto: @_aprobando.WorkingDays.ToString("0.##") hábiles, neto <strong>@_aprobando.Amount.ToString("N0")</strong>, borrador v@_aprobando.Version.</p>
                         <p class="texto-tenue">Al aprobar se genera el comprobante VacationRun contra la provisión de vacaciones en la misma operación, el movimiento queda liquidado y la ausencia entra a la nómina de cada período que cubre el disfrute.</p>
                     </div>
-                    <SfDatePicker TValue="DateTime?" @bind-Value="_fechaComprobante" Placeholder="Fecha del comprobante (por defecto el corte)" FloatLabelType="FloatLabelType.Always" />
+                    <SfDatePicker TValue="DateTime?" @bind-Value="_fechaComprobante" Placeholder="Fecha del comprobante (por defecto el corte, u hoy si el corte no ha llegado)" FloatLabelType="FloatLabelType.Always" />
                     <label class="campo-check"><input type="checkbox" @bind="_confirmar" /> Confirmo aprobar esta liquidación.</label>
                     @if (_pideSegundaConfirmacion)
                     {
