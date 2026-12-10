@@ -1143,7 +1143,8 @@ public static class ParametrosDeCartera
         // 2026-11-26 (pedido del dueño): una sola persona hace todo el proceso de cada expediente de Cartera.
         SiNo(Modulo, SegregacionUnaPersonaHaceTodo,
             "Una misma persona puede hacer todo el proceso de un expediente de Cartera: radicar, decidir, votar en el comité o el consejo y aplicar "
-            + "(solicitudes, cupos, novedades, condonaciones, captaciones). Para cooperativas donde una sola persona atiende todo. Con «No», quien "
+            + "(solicitudes, cupos, novedades, condonaciones, captaciones), y aprobar el proceso de causación que pidió poner en firme (presente con su "
+            + "llave o su código). Para cooperativas donde una sola persona atiende todo. Con «No», quien "
             + "radica no decide, no vota ni aplica lo suyo. No cambia los pares de Segregacion.Incompatibilidades.",
             false, K1, General)
             with { PermisoAdicional = PermisoDeSegregacion },
