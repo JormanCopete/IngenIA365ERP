@@ -65,6 +65,7 @@ public static class PlantillaDeNotasDeAjuste
         ["Pagar"] = AdjustmentOperation.Pay,
         ["Crear"] = AdjustmentOperation.Create,
         ["Usar"] = AdjustmentOperation.Use,
+        ["Bajar"] = AdjustmentOperation.Withdraw,
         ["Debito"] = AdjustmentOperation.Debit,
         ["Credito"] = AdjustmentOperation.Credit,
     };

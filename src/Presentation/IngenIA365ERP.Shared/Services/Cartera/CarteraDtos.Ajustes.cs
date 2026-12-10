@@ -208,7 +208,8 @@ public static class TextosDeNotasDeAjuste
     public static IReadOnlyList<(string Valor, string Texto)> Operaciones(string? clase) => clase switch
     {
         "Loan" or "Invoice" or "MiscConcept" => [("Pay", "Abonar")],
-        "Account" => [("Pay", "Consignar")],
+        // 2026-12-10: la cuenta también se baja (si «Ajustes.BajarCuentas» lo deja; lo dice el servidor al revisar).
+        "Account" => [("Pay", "Consignar"), ("Withdraw", "Bajar")],
         "CreditBalance" or "Advance" => [("Create", "Crear"), ("Use", "Usar")],
         "LedgerAccount" => [("Debit", "Débito"), ("Credit", "Crédito")],
         _ => [],
@@ -233,19 +234,23 @@ public static class TextosDeNotasDeAjuste
 
     public static bool EsContable(string? clase) => clase == "LedgerAccount";
 
-    /// <summary>¿La línea va al débito? La cuenta contable al débito y lo que se usa de un saldo a favor o un anticipo; lo demás va al crédito. Cada persona
-    /// cuadra: sus débitos igualan sus créditos (la misma regla que el servidor, <c>ContenidoDeLaNota.Lado</c>).</summary>
-    public static bool VaAlDebito(string? clase, string? operacion) => clase == "LedgerAccount" ? operacion == "Debit" : operacion == "Use";
+    /// <summary>¿La línea va al débito? La cuenta contable al débito, lo que se usa de un saldo a favor o un anticipo y la cuenta que se baja; lo demás va al
+    /// crédito. Cada persona cuadra: sus débitos igualan sus créditos (la misma regla que el servidor, <c>ContenidoDeLaNota.Lado</c>).</summary>
+    public static bool VaAlDebito(string? clase, string? operacion) => clase == "LedgerAccount" ? operacion == "Debit" : operacion is "Use" or "Withdraw";
+
+    /// <summary>2026-12-10: ¿la línea baja una cuenta de aportes o de ahorro?</summary>
+    public static bool EsBaja(string? clase, string? operacion) => clase == "Account" && operacion == "Withdraw";
 
     /// <summary>
     /// 2026-12-09 (entrega E): la operación que corresponde a la columna donde se digita el valor, como en el comprobante: al débito, la cuenta contable
-    /// «Débito» y el saldo a favor o el anticipo que se usa; al crédito, la cuenta contable «Crédito», lo que se abona o consigna y el saldo que se crea. Nulo
+    /// «Débito», el saldo a favor o el anticipo que se usa y la cuenta que se baja (2026-12-10); al crédito, la cuenta contable «Crédito», lo que se abona o consigna y el saldo que se crea. Nulo
     /// si la clase no admite ese lado (un crédito no va al débito).
     /// </summary>
     public static string? OperacionAlDebito(string? clase) => clase switch
     {
         "LedgerAccount" => "Debit",
         "CreditBalance" or "Advance" => "Use",
+        "Account" => "Withdraw",
         _ => null,
     };
 

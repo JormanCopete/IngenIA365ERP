@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Accounting.Posting;
+using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
@@ -106,6 +107,18 @@ public sealed class ReglasDeLaNotaDeAjuste(
             }
             return permitidos.HasFlag(que);
         }
+        var bajas = new Dictionary<int, BajaDeCuenta>();
+        async Task<bool> PuedeBajar(BajaDeCuenta que, int lineaDeCredito)
+        {
+            if (!bajas.TryGetValue(lineaDeCredito, out var permitidas))
+            {
+                var leido = await lector.LeerAsync(ParametrosDeCartera.Modulo, ParametrosDeCartera.AjustesBajarCuentas, nota.ValueDate,
+                    ParameterScopeKind.CreditLine, lineaDeCredito, ct);
+                permitidas = leido.IsSuccess ? BajasDeCuenta.Leer(leido.Value.Texto) : BajaDeCuenta.Ninguna;
+                bajas[lineaDeCredito] = permitidas;
+            }
+            return permitidas.HasFlag(que);
+        }
         void NoSube(AdjustmentNoteLine l, AumentoDeSaldo que) => Bloquea(l.Ordinal, "operation",
             $"La nota no puede subir «{AumentosDeSaldo.Texto(que)}»: el parámetro «Ajustes.AumentarSaldos» no lo incluye.",
             ErroresDeAjustes.CodigoAumentoNoPermitido);
@@ -133,6 +146,15 @@ public sealed class ReglasDeLaNotaDeAjuste(
                     if (l.ProductPublicId is not { } cuenta || !carga.Cuentas.TryGetValue(cuenta, out var a))
                         Bloquea(l.Ordinal, "product", "La cuenta no existe.");
                     else if (a.HolderPersonId != l.PersonId) Bloquea(l.Ordinal, "product", $"La cuenta {a.Number} no es de {persona.Name}.");
+                    else if (l.Operation == AdjustmentOperation.Withdraw)
+                    {
+                        // 2026-12-10: bajar una cuenta, sólo si «Ajustes.BajarCuentas» lo deja para su línea; las reglas de aportes las aplica Captaciones.
+                        var que = a.Nature == LineNature.Contribution ? BajaDeCuenta.Aportes : BajaDeCuenta.Ahorros;
+                        if (!await PuedeBajar(que, a.CreditLineId))
+                            Bloquea(l.Ordinal, "operation",
+                                $"La nota no puede bajar la cuenta {a.Number}: el parámetro «Ajustes.BajarCuentas» no incluye «{BajasDeCuenta.Texto(que)}».",
+                                IAjustesEnCuentas.CodigoNoPermitida);
+                    }
                     else
                     {
                         var que = a.Nature == LineNature.Contribution ? AumentoDeSaldo.Aportes : AumentoDeSaldo.Ahorros;
@@ -246,16 +268,33 @@ public sealed class ReglasDeLaNotaDeAjuste(
         }
 
         // ------------------------------------------------------------------------------------------- puente y comprobante --
-        var conRecibo = lineas.Any(l => ContenidoDeLaNota.VaEnElRecibo(l.Kind));
+        var conRecibo = lineas.Any(ContenidoDeLaNota.VaEnElRecibo);
         var conSaldo = lineas.Any(l => ContenidoDeLaNota.MueveSaldo(l.Kind));
+        var conBajas = lineas.Any(ContenidoDeLaNota.EsBaja);
         var conContables = lineas.Any(l => l.Kind == AdjustmentLineKind.LedgerAccount);
-        if (carga.OficinaPublicId != Guid.Empty && (conRecibo || conSaldo))
+        if (carga.OficinaPublicId != Guid.Empty && (conRecibo || conSaldo || conBajas))
         {
             var puente = await comprobante.PuenteAsync(carga, ct);
-            if ((conRecibo || conContables) && puente.FalloDelRecibo is { } r) Bloquea(null, "bridge", r.Message, r.Code);
+            if ((conRecibo || conContables || conBajas && !conSaldo) && puente.FalloDelRecibo is { } r) Bloquea(null, "bridge", r.Message, r.Code);
             if (conSaldo && puente.FalloDelSaldo is { } s) Bloquea(null, "bridge", s.Message, s.Code);
             if (conSaldo && (conRecibo || conContables) && puente is { CuentaDelRecibo: { } a, CuentaDelSaldo: { } b } && a != b)
                 Bloquea(null, "bridge", $"El puente de ajustes resuelve a {a} en el recibo y a {b} en el saldo a favor: en la matriz de Recaudo deben ser la misma cuenta.");
+            // 2026-12-10: la baja de una cuenta la contabiliza Cartera contra «recaudo por aplicar» del recaudador «Adjustment»: tiene que ser la cuenta del
+            // puente de ajustes, o el puente no queda en cero.
+            if (conBajas)
+            {
+                var delPuente = puente.CuentaDelRecibo ?? puente.CuentaDelSaldo;
+                foreach (var baja in await comprobante.PuenteDeLasBajasAsync(carga, ct))
+                {
+                    if (baja.Fallo is { } f) Bloquea(baja.Ordinal, "bridge", f.Message, f.Code);
+                    else if (baja.Cuenta is null)
+                        Bloquea(baja.Ordinal, "bridge", "La matriz de Cartera no dice la cuenta de «Recaudo por aplicar» del recaudador «Nota de ajuste»: créela con la "
+                            + "cuenta del puente de ajustes.");
+                    else if (delPuente is not null && baja.Cuenta != delPuente)
+                        Bloquea(baja.Ordinal, "bridge", $"La baja de la cuenta va en Cartera contra {baja.Cuenta} («Recaudo por aplicar», recaudador «Nota de ajuste») y el "
+                            + $"puente de ajustes es {delPuente}: en la matriz de Cartera deben ser la misma cuenta.");
+                }
+            }
         }
 
         IReadOnlyList<LineaDeComprobanteDto> vista = [];

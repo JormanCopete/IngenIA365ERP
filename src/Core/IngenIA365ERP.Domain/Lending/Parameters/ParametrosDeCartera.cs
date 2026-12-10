@@ -459,6 +459,13 @@ public static class ParametrosDeCartera
     /// </summary>
     public const string AjustesTipoDeComprobante = "Ajustes.TipoDeComprobante";
 
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): las cuentas que una nota de ajuste puede <b>bajar</b> sin dinero, nombres de <see cref="Adjustments.BajaDeCuenta"/>
+    /// separados por coma (<c>Aportes</c>, <c>Ahorros</c>). Vacío de fábrica: la nota no baja ninguna cuenta. General o por línea. En aportes rigen además el
+    /// mínimo no reducible del asociado y, con créditos vivos, no dejarlo en cero. (nuevo)
+    /// </summary>
+    public const string AjustesBajarCuentas = "Ajustes.BajarCuentas";
+
     // ---------------------------------------------------------------------------------------------------- libranza (K2) --
     public const string LibranzaCapacidadDeDescuento = "Libranza.CapacidadDeDescuento";
     public const string LibranzaVentanaDeGiroDias = "Libranza.VentanaDeGiroDias";
@@ -1223,6 +1230,12 @@ public static class ParametrosDeCartera
         {
             Minimo = 1m, Maximo = AjustesTopeDeLineas,
         },
+        Texto(AjustesBajarCuentas,
+            "Qué cuentas puede bajar una nota de ajuste de cartera sin dinero, separado por coma: Aportes y Ahorros. El valor que se baja va a otra línea de la "
+            + "misma persona (un crédito, otra cuenta, un concepto o una cuenta contable). En aportes, nunca deja al asociado bajo el mínimo no reducible ni, si tiene "
+            + "créditos vivos, en cero. Vacío: la nota no baja ninguna cuenta. Rige la línea de la cuenta.",
+            "", K1, patron: Adjustments.BajasDeCuenta.Patron, admiteVacio: true)
+            with { AmbitosAdmitidos = [General, Linea], OpcionesMultiples = Adjustments.BajasDeCuenta.Nombres, PermisoAdicional = PermisoDeSegregacion },
         Texto(AjustesTipoDeComprobante,
             "Código del tipo de comprobante contable de las notas de ajuste de cartera: uno de uso «Módulo» y módulo «Ajustes de cartera», que crea la "
             + "cooperativa en Contabilidad › Tipos de comprobante. Vacío: una nota con líneas de cuenta no se aplica.",

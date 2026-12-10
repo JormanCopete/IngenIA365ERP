@@ -72,6 +72,22 @@ public sealed record RetiroPedido(
     /// parciales— y no aplican los topes por operación y por día ni el cargo por retiro sobre los gratuitos.
     /// </summary>
     public bool EsCancelacion { get; init; }
+
+    /// <summary>
+    /// 2026-12-10 (feature 035, pedido del dueño): la baja sin dinero de una nota de ajuste de cartera (<c>IAjustesEnCuentas</c>). No cobra GMF ni cargos, no
+    /// mira topes, firmas ni atribución (la nota tiene su propia aprobación), no cuenta como movimiento del titular y admite la línea sin retiros parciales
+    /// (el parámetro <c>Ajustes.BajarCuentas</c> decide por línea). En aportes trae <see cref="PorcionesDeAportes"/>.
+    /// </summary>
+    public bool PorNota { get; init; }
+
+    /// <summary>
+    /// En la baja de aportes por nota: lo que sale de cada clase de aporte (en positivo), ya revisado por quien llama contra el mínimo no reducible y los
+    /// créditos vivos. Sin esto los aportes no se retiran (<c>Lending.Contributions.NotWithdrawable</c>).
+    /// </summary>
+    public IReadOnlyList<(MemberAccountConcept Concepto, decimal Monto)>? PorcionesDeAportes { get; init; }
+
+    /// <summary>¿Es la baja de aportes de una nota de ajuste?</summary>
+    public bool EsBajaDeAportes => PorNota && PorcionesDeAportes is { Count: > 0 };
 }
 
 /// <summary>Lo que revisó un retiro antes de escribir: la cuenta, su GMF, sus cargos, las firmas, la atribución y el disponible que deja. (nuevo)</summary>
@@ -120,6 +136,9 @@ public sealed class RetiroDeCuenta(
     /// <summary>El prefijo del comprobante de un retiro de cuenta.</summary>
     public const string PrefijoRetiro = "RTC-";
 
+    /// <summary>2026-12-10 (035): el motivo de los valores de la baja de una nota de ajuste.</summary>
+    public const string MotivoDeLaBajaPorNota = "Adjustment";
+
     /// <summary>El nombre de la huella de un retiro del contrato (contrato-de-cuentas §3.4 paso 8).</summary>
     public const string Metodo = "Lending.AccountContract.Withdraw";
 
@@ -133,7 +152,8 @@ public sealed class RetiroDeCuenta(
     {
         ArgumentNullException.ThrowIfNull(cuenta);
         ArgumentNullException.ThrowIfNull(p);
-        if (cuenta.Nature == LineNature.Contribution) return Falla(ErroresDeAportes.NoRetirable());
+        // 2026-12-10 (035): los aportes sólo se bajan por una nota de ajuste, con sus porciones ya revisadas.
+        if (cuenta.Nature == LineNature.Contribution && !p.EsBajaDeAportes) return Falla(ErroresDeAportes.NoRetirable());
         var c = await movimientos.LeerAsync(cuenta, p.FechaValor, ct);
         if (Operable(c, p) is { } noOperable) return Falla(noOperable);
 
@@ -145,14 +165,16 @@ public sealed class RetiroDeCuenta(
             if (!firmas.Completas) return Falla(ErroresDeMovimientos.FaltanFirmas(firmas, personas));
         }
 
-        var gmf = await movimientos.GmfAsync(c, p.HechoGenerador, p.Monto, p.FechaValor, ct);
+        // 2026-12-10 (035): la baja por nota no es una disposición del titular: no causa GMF.
+        var gmf = p.PorNota ? Result.Success<GmfCalculado?>(null) : await movimientos.GmfAsync(c, p.HechoGenerador, p.Monto, p.FechaValor, ct);
         if (gmf.IsFailure) return Falla(gmf.Error);
         var total = p.Monto + (gmf.Value?.Valor ?? 0m);
-        var alcanza = p.EsCancelacion
+        // En aportes no hay disponible (el mínimo lo revisó quien llama): no se toca lo pignorado ni lo embargado.
+        var alcanza = p.EsCancelacion || p.EsBajaDeAportes
             ? c.Disponible.Saldo - c.Disponible.Retenido - c.Disponible.Embargado - c.Disponible.EnCanje >= total
             : DisponibleDeCuenta.Alcanza(c.Disponible, total);
         if (!alcanza) return Falla(ErroresDeMovimientos.DisponibleInsuficiente(c.Disponible, total));
-        if (!p.EsCancelacion && await movimientos.TopesAsync(c, p.Monto, p.Medio, esRetiro: true, p.FechaValor, ct) is { } tope) return Falla(tope);
+        if (!p.EsCancelacion && !p.PorNota && await movimientos.TopesAsync(c, p.Monto, p.Medio, esRetiro: true, p.FechaValor, ct) is { } tope) return Falla(tope);
 
         var atribucion = AtribucionEvaluada.SinAprobacion;
         if (p.ExigeAtribucion && pedirAprobacion)
@@ -166,7 +188,7 @@ public sealed class RetiroDeCuenta(
 
         var despues = DisponibleDeCuenta.Calcular(cuenta.Nature, c.Disponible.Saldo - total, c.Disponible.Retenido, c.Disponible.Embargado,
             c.Disponible.EnCanje, c.Disponible.Minimo);
-        IReadOnlyList<CargoPropuesto> propuestos = p.Clase == MemberAccountOperationKind.Withdrawal && !p.EsCancelacion
+        IReadOnlyList<CargoPropuesto> propuestos = p.Clase == MemberAccountOperationKind.Withdrawal && !p.EsCancelacion && !p.PorNota
             ? await cargos.PorEventoAsync(c, ChargeTrigger.WithdrawalOverFree, p.Monto, p.FechaValor, despues.Disponible, ct)
             : [];
         return Result.Success(new RetiroRevisado(c, gmf.Value, propuestos, firmas, personas, atribucion, despues));
@@ -190,7 +212,7 @@ public sealed class RetiroDeCuenta(
                 $"La cuenta {cuenta.Number} tiene un sobregiro técnico desde el {ErroresDeCuentas.Fecha(cuenta.TechnicalNegativeSince.Value)}: no admite retiros hasta cubrirlo.",
                 new { status = cuenta.Status.ToString(), holds = new[] { "TechnicalOverdraft" } });
         if (p.Clase is MemberAccountOperationKind.Withdrawal or MemberAccountOperationKind.Transfer && c.Version is { AllowsPartialWithdrawals: false }
-            && !p.EsCancelacion)
+            && !p.EsCancelacion && !p.PorNota)
             return ErroresDeMovimientos.RetiroNoAdmitido(cuenta.Number);
         return null;
     }
@@ -287,10 +309,13 @@ public sealed class RetiroDeCuenta(
         }
 
         var exenta = rv.Cuenta.ExentaDeGmf ? cuenta.PublicId : (Guid?)null;
-        var valores = new List<DepositConceptAmountV1>
+        // 2026-12-10 (035): la baja de aportes por nota sale por clase de aporte; la de ahorros, del capital.
+        var porciones = p.EsBajaDeAportes ? p.PorcionesDeAportes! : [(MemberAccountConcept.Principal, p.Monto)];
+        var motivoDelValor = p.PorNota ? MotivoDeLaBajaPorNota : p.Clase == MemberAccountOperationKind.DirectDebit ? "DirectDebit" : "DepositWithdrawal";
+        var valores = porciones.Select(x => new DepositConceptAmountV1
         {
-            new() { Concept = nameof(MemberAccountConcept.Principal), Amount = -p.Monto, ReasonCode = p.Clase == MemberAccountOperationKind.DirectDebit ? "DirectDebit" : "DepositWithdrawal" },
-        };
+            Concept = x.Concepto.ToString(), ContributionClass = EmisionDeCartera.ClaseDeAporte(x.Concepto)?.ToString(), Amount = -x.Monto, ReasonCode = motivoDelValor,
+        }).ToList();
         var unidad = await emision.RetiroDeCuentaAsync(new RetiroAEmitir(hecho.Value, operacion, valores, p.Medio.ToString(),
             p.Receptor ?? rv.Cuenta.Titular.PublicId, gmf is null ? null : new GmfAEmitir(gmf, exenta, cuenta.DepositClass?.ToString()), p.Validacion)
         {
@@ -304,10 +329,8 @@ public sealed class RetiroDeCuenta(
         if (unidad.IsFailure) return Result.Failure<RetiroAplicado>(unidad.Error);
 
         var kind = p.Clase == MemberAccountOperationKind.DirectDebit ? MemberAccountTransactionKind.InternalOffset : MemberAccountTransactionKind.Withdrawal;
-        var filas = new List<MemberAccountTransaction>
-        {
-            Fila(cuenta, operacion, kind, MemberAccountConcept.Principal, -p.Monto, p.FechaValor, hecho.Value.FechaContable, unidad.Value.De(RetiroDeCuentaAplicadoV1.Type)),
-        };
+        var delRetiro = unidad.Value.De(RetiroDeCuentaAplicadoV1.Type);
+        var filas = porciones.Select(x => Fila(cuenta, operacion, kind, x.Concepto, -x.Monto, p.FechaValor, hecho.Value.FechaContable, delRetiro)).ToList();
         if (GravamenMovimientosFinancieros.SeCobra(gmf))
         {
             var mensaje = unidad.Value.De(GmfRetenidoV1.Type);
@@ -321,7 +344,7 @@ public sealed class RetiroDeCuenta(
             registro.RegistrarUsoDeGmf(cuenta.HolderPersonId, operacion, cuenta.Id, p.FechaValor, gmf.HechoGenerador, gmf.Base, gmf.ExentoAplicado, gmf.BaseGravada,
                 gmf.Valor, gmf.Politica, gmf.Tarifa);
         var reactivada = false;
-        if (p.Clase == MemberAccountOperationKind.Withdrawal)
+        if (p.Clase == MemberAccountOperationKind.Withdrawal && !p.PorNota)
         {
             // FR-058: un retiro del titular es movimiento del titular (reactiva una inactiva); el débito automático lo hace el proceso.
             RegistroDeCuentas.MarcarActividadDelTitular(control, p.FechaValor);

@@ -67,6 +67,8 @@ public static class TextosDePagos
         "Contributions" => "Aportes",
         "OwnLoanPayoff" => "Recogida de un desembolso",
         "Test" => "Recaudador de prueba",
+        "Treasury" => "Tesorería",
+        "Adjustment" => "Nota de ajuste",
         _ => v ?? "—",
     };
 

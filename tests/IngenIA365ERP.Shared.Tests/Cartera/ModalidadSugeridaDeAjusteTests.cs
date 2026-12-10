@@ -60,7 +60,7 @@ public class ModalidadSugeridaDeAjusteTests
     [InlineData("CreditBalance", "Use", "Create")]
     [InlineData("Advance", "Use", "Create")]
     [InlineData("Loan", null, "Pay")]
-    [InlineData("Account", null, "Pay")]
+    [InlineData("Account", "Withdraw", "Pay")]
     [InlineData("Invoice", null, "Pay")]
     [InlineData("MiscConcept", null, "Pay")]
     [InlineData("", null, null)]

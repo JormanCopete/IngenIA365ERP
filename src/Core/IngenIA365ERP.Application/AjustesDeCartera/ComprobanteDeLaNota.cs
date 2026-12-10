@@ -1,6 +1,9 @@
+using IngenIA365ERP.Application.Accounting.Lending.Reglas;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Accounting.RecaudoYTesoreria;
+using IngenIA365ERP.Application.Common.Integration.Contracts.Lending.Deposits;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Receipts;
+using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
@@ -19,13 +22,19 @@ public sealed record ComprobantePrevisto(PostingRequest Solicitud, IReadOnlyList
 public sealed record PuenteDeLaNota(string? CuentaDelRecibo, Error? FalloDelRecibo, string? CuentaDelSaldo, Error? FalloDelSaldo);
 
 /// <summary>
+/// 2026-12-10: la contrapartida de las cuentas que baja la nota en la matriz de Cartera (<c>RecaudoPorAplicar</c> con el recaudador «Adjustment») por la sucursal
+/// de cada cuenta: la primera línea de esa sucursal, la cuenta o por qué no se resolvió. (nuevo)
+/// </summary>
+public sealed record PuenteDeLasBajas(int Ordinal, string? Cuenta, Error? Fallo);
+
+/// <summary>
 /// <b>El comprobante de la nota de ajuste</b> (feature 035, módulo contable <c>AJU</c>): las líneas contables que eligió la persona y, por cada asociado, una
 /// línea al puente «ajustes de cartera por aplicar» que salda lo que sus recibos sin caja y sus saldos a favor cargaron o abonaron al puente. La cuenta del
 /// puente sale de la matriz de Recaudo (rol <c>PuenteDeAjustes</c>) con las mismas dimensiones que esos hechos, así queda en cero por persona y por nota; su línea
 /// va como de Recaudo (<see cref="PostingLine.Module"/>): basta que la cuenta esté habilitada para Recaudo. Sin líneas contables no hay comprobante: los recibos y
 /// los saldos se saldan entre sí. No guarda. (nuevo)
 /// </summary>
-public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnRecaudo recaudo, ResolutorDeLaMatriz resolutor)
+public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnRecaudo recaudo, ResolutorDeLaMatriz resolutor, ResolutorDeReglasDeCartera cartera)
 {
     public const string TipoDeOrigen = "AdjustmentNote";
     private const int LargoDeDetalle = 200;
@@ -139,6 +148,33 @@ public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnReca
         var delSaldo = matriz.Resolver(SaldoAFavorAjustadoV1.Type, linea, fecha);
         return new PuenteDeLaNota(delRecibo.IsSuccess ? delRecibo.Value.Cuenta.Code : null, delRecibo.IsFailure ? delRecibo.Error : null,
             delSaldo.IsSuccess ? delSaldo.Value.Cuenta.Code : null, delSaldo.IsFailure ? delSaldo.Error : null);
+    }
+
+    /// <summary>
+    /// 2026-12-10: cómo lleva Cartera la contrapartida de las cuentas que baja la nota (el retiro con el recaudador «Adjustment» abona <c>RecaudoPorAplicar</c>),
+    /// por la sucursal de cada cuenta. La revisión exige que sea la misma cuenta del puente de ajustes: así el puente también queda en cero por persona.
+    /// </summary>
+    public async Task<IReadOnlyList<PuenteDeLasBajas>> PuenteDeLasBajasAsync(CargaDeLaNota carga, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(carga);
+        var bajas = carga.Lineas.Where(ContenidoDeLaNota.EsBaja).OrderBy(l => l.Ordinal)
+            .Select(l => (l.Ordinal, Oficina: l.ProductPublicId is { } c && carga.Cuentas.TryGetValue(c, out var a) ? a.BranchId : (int?)null))
+            .Where(b => b.Oficina is not null).ToList();
+        if (bajas.Count == 0) return [];
+        var fecha = carga.Nota.ValueDate;
+        var matriz = await cartera.CargarAsync(fecha, fecha, ct);
+        var oficinas = bajas.Select(b => b.Oficina!.Value).Distinct().ToList();
+        var sucursales = await db.Branches.AsNoTracking().Where(b => oficinas.Contains(b.Id)).ToDictionaryAsync(b => b.Id, b => b.PublicId, ct);
+        var puentes = new List<PuenteDeLasBajas>();
+        foreach (var g in bajas.GroupBy(b => b.Oficina!.Value))
+        {
+            var resuelta = matriz.Resolver(new PeticionDeReglaDeCartera(RetiroDeCuentaAplicadoV1.Type, RolesDeCuentaDeCartera.RecaudoPorAplicar,
+                new ValoresDeCartera(CollectorClass: nameof(ClaseDeRecaudador.Adjustment), BranchPublicId: sucursales.TryGetValue(g.Key, out var s) ? s : null),
+                fecha, 1m, []));
+            puentes.Add(new PuenteDeLasBajas(g.Min(b => b.Ordinal), resuelta.IsSuccess ? resuelta.Value?.Cuenta.Code : null,
+                resuelta.IsFailure ? resuelta.Error : null));
+        }
+        return puentes;
     }
 
     /// <summary>¿La contabilidad está iniciada?</summary>
