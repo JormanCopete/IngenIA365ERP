@@ -127,6 +127,8 @@ public static class DocumentosDeRecaudoReport
             page.Content().Column(col =>
             {
                 col.Spacing(termica ? 1 : 2);
+                // 2026-12-10 (pedido del dueño): el logotipo de los impresos arriba del nombre, del mismo alto que en la tirilla de la factura.
+                if (m.Logo is { Length: > 0 } logo) col.Item().PaddingBottom(2).AlignCenter().Height(termica ? 48 : 60).Image(logo).FitArea();
                 col.Item().AlignCenter().Text(m.Company.Name).Bold().FontSize(termica ? 9 : 13);
                 if (!string.IsNullOrWhiteSpace(m.Company.Nit)) col.Item().AlignCenter().Text($"NIT {m.Company.Nit}");
                 col.Item().PaddingTop(3).AlignCenter().Text($"RECIBO DE CAJA N.º {m.Number}").Bold().FontSize(termica ? 8.5f : 12);

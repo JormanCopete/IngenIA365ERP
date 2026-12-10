@@ -37,6 +37,9 @@ comprador espera leer en una factura. Las reimpresiones salen con el formato nue
 ## El logotipo
 
 - **Cuál se usa.** Sale el último que se subió. Para cambiarlo se sube otro; para quitarlo se borra.
+- **Dónde sale.** En la factura (carta y tirilla), en la tirilla HTML del POS y, desde el 2026-12-10, en el recibo de caja de Recaudo: en la
+  tirilla de 80 mm de la caja, en el recibo en carta, en el PDF que se envía por correo al pagador y en el que baja el asociado por el canal.
+  Va arriba del nombre de la empresa.
 - **Si falla.** Un logotipo que no se puede leer no impide imprimir: el documento sale sin él.
 - **Cuándo se nota.** El cambio sale en la siguiente impresión. Cada réplica guarda en memoria los bytes de cada logotipo por su
   identificador, pero en cada impresión vuelve a preguntar cuál es el vigente.
