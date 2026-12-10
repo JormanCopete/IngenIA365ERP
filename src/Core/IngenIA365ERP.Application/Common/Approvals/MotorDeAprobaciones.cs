@@ -77,7 +77,7 @@ public sealed class MotorDeAprobaciones(
             Subject = solicitud.Subject,
             SourceType = solicitud.SourceType,
             SourcePublicId = solicitud.SourcePublicId,
-            SourceLabel = solicitud.SourceLabel,
+            SourceLabel = ApprovalRequest.RotuloAcotado(solicitud.SourceLabel),
             ScopeWarehousePublicId = solicitud.ScopeWarehousePublicId,
             ScopePointOfSalePublicId = solicitud.ScopePointOfSalePublicId,
             Amount = solicitud.Amount,

@@ -204,7 +204,9 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    Además **ensaya** los recibos y saldos contra Cartera y Recaudo en una transacción aparte que siempre se revierte. Lo que esos contratos
    rechazarían lo dice aquí: un crédito sin saldo, una cuenta cerrada, una factura ya pagada. La revisión sella una **huella** del contenido.
 4. **Enviar a aprobar.** Exige la huella de la última revisión. Si algo cambió después, hay que revisar otra vez. La nota queda **por aprobar** y
-   aparece en la bandeja de aprobaciones (fuente «Nota de ajuste de cartera»).
+   aparece en la bandeja de aprobaciones (fuente «Nota de ajuste de cartera»). La bandeja la muestra como «Nota de ajuste AJ-… · descripción»,
+   cortada a 80 caracteres y terminada en «…» si la descripción es larga; la nota conserva la descripción entera. Hasta el 2026-12-09 una
+   descripción de más de unos 50 caracteres hacía fallar el envío con «Ocurrió un error inesperado».
 5. **Aprobar.** Lo decide quien tiene `Approve`, con un monto máximo suficiente, desde la nota o desde la bandeja. No la aprueba nadie que la
    haya **preparado, cambiado (encabezado o líneas, por la grilla o el plano), revisado o enviado**, salvo `Ajustes.UnaPersonaHaceTodo`. La nota
    anota a cada uno y los conserva aunque la devuelvan a borrador. **Aprobar aplica**, en la misma transacción:
