@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Attachments.Common;
 using IngenIA365ERP.Application.Common.Approvals;
 using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Behaviors;
+using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -502,6 +503,7 @@ public sealed class VoidAdjustmentNoteCommandValidator : ValidadorConMotivo<Void
 public sealed class VoidAdjustmentNoteCommandHandler(
     IApplicationDbContext db,
     IAjustesEnRecaudo recaudo,
+    IAjustesEnCuentas cuentas,
     AccountingPoster poster,
     NotasDeAjuste notas,
     IActorActual actorActual,
@@ -543,6 +545,12 @@ public sealed class VoidAdjustmentNoteCommandHandler(
             {
                 var revertidos = await recaudo.RevertirSaldosAsync(nota.PublicId, nota.Number, hoy, detalle, ct);
                 if (revertidos.IsFailure) return Result.Failure<AdjustmentNoteDto>(revertidos.Error);
+            }
+            // 2026-12-10: las cuentas que bajó vuelven con el reverso de su operación (por su clave: una línea, una operación).
+            foreach (var l in carga.Lineas.Where(ContenidoDeLaNota.EsBaja).OrderBy(l => l.Ordinal))
+            {
+                var reversada = await cuentas.ReversarAsync(AplicacionDeNotaDeAjuste.ClaveDeLaBaja(nota.PublicId, l.Ordinal), detalle, ct);
+                if (reversada.IsFailure) return Result.Failure<AdjustmentNoteDto>(reversada.Error);
             }
 
             Guid? reverso = null;

@@ -171,7 +171,8 @@ public sealed class NotasDeAjuste(IApplicationDbContext db, IAjustesEnRecaudo re
                         : cuentas.FirstOrDefault(c => string.Equals(c.Number, f.ProductNumber?.Trim(), StringComparison.OrdinalIgnoreCase));
                     if (cuenta is null) Falla("product", f.ProductPublicId is null && string.IsNullOrWhiteSpace(f.ProductNumber) ? "Diga la cuenta." : "La cuenta no existe.");
                     else { linea.ProductPublicId = cuenta.PublicId; linea.ProductNumber = cuenta.Number; }
-                    linea.AccountModality = f.AccountModality;
+                    // 2026-12-10: la cuenta que se baja no lleva modalidad (no consigna).
+                    linea.AccountModality = f.Operation == AdjustmentOperation.Withdraw ? null : f.AccountModality;
                     break;
                 case AdjustmentLineKind.Invoice:
                     if (string.IsNullOrWhiteSpace(f.ProductNumber)) Falla("product", "Diga el número de la factura.");

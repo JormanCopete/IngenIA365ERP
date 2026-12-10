@@ -199,7 +199,7 @@
                                                     @foreach (var m in TextosDeNotasDeAjuste.ModalidadesDeCredito.Skip(1)) { <option value="@m.Valor">@m.Texto</option> }
                                                 </select>
                                             }
-                                            else if (f.Kind == "Account")
+                                            else if (f.Kind == "Account" && !TextosDeNotasDeAjuste.EsBaja(f.Kind, f.Operation))
                                             {
                                                 <select class="e-input @(f.ModalidadAMano ? null : "modalidad-sugerida")" value="@(f.AccountModality?.ToString() ?? "")" title="@TituloDeModalidad(f)"
                                                         @onchange="@(e => { f.AccountModality = int.TryParse(e.Value?.ToString(), out var m) ? m : null; f.ModalidadAMano = true; Marcar(); })">
@@ -642,7 +642,7 @@
     private static string Modalidad(Fila f) => f.Kind switch
     {
         "Loan" => TextosDeNotasDeAjuste.ModalidadDeCredito(f.LoanModality),
-        "Account" => TextosDeNotasDeAjuste.ModalidadDeCuenta(f.AccountModality),
+        "Account" => TextosDeNotasDeAjuste.EsBaja(f.Kind, f.Operation) ? "Bajar" : TextosDeNotasDeAjuste.ModalidadDeCuenta(f.AccountModality),
         _ => "",
     };
 
@@ -1014,12 +1014,12 @@
         _ => false,
     };
 
-    /// <summary>Lo que la nota entera le suma al saldo del producto: abonar baja un crédito o una factura, consignar sube una cuenta, crear sube un saldo a
-    /// favor o un anticipo y usar lo baja.</summary>
+    /// <summary>Lo que la nota entera le suma al saldo del producto: abonar baja un crédito o una factura, consignar sube una cuenta y bajarla la baja, crear
+    /// sube un saldo a favor o un anticipo y usar lo baja.</summary>
     private decimal EfectoEnElProducto(Fila f) => _filas.Where(x => MismoProducto(f, x)).Sum(x => (x.Amount ?? 0m) * (x.Kind switch
     {
         "Loan" or "Invoice" => -1m,
-        "Account" => 1m,
+        "Account" => x.Operation == "Withdraw" ? -1m : 1m,
         _ => x.Operation == "Use" ? -1m : 1m,
     }));
 
@@ -1265,6 +1265,8 @@
     /// <summary>La modalidad sugerida por el valor y el producto, mientras la persona no la haya cambiado a mano (no obliga a nada).</summary>
     private void Sugerir(Fila f)
     {
+        // La cuenta que se baja no lleva modalidad (no consigna).
+        if (TextosDeNotasDeAjuste.EsBaja(f.Kind, f.Operation)) { f.AccountModality = null; f.ModalidadAMano = false; return; }
         if (f.ModalidadAMano) return;
         if (f.Kind == "Loan") f.LoanModality = TextosDeNotasDeAjuste.ModalidadDeCreditoSugerida(f.Amount, ProductoDe(f));
         else if (f.Kind == "Account") f.AccountModality = TextosDeNotasDeAjuste.ModalidadDeCuentaSugerida(f.Amount, ProductoDe(f));

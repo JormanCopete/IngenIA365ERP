@@ -15,7 +15,7 @@ public class ContenidoDeLaNotaTests
 {
     [Theory]
     [InlineData(AdjustmentLineKind.Loan, new[] { AdjustmentOperation.Pay })]
-    [InlineData(AdjustmentLineKind.Account, new[] { AdjustmentOperation.Pay })]
+    [InlineData(AdjustmentLineKind.Account, new[] { AdjustmentOperation.Pay, AdjustmentOperation.Withdraw })]
     [InlineData(AdjustmentLineKind.Invoice, new[] { AdjustmentOperation.Pay })]
     [InlineData(AdjustmentLineKind.MiscConcept, new[] { AdjustmentOperation.Pay })]
     [InlineData(AdjustmentLineKind.CreditBalance, new[] { AdjustmentOperation.Create, AdjustmentOperation.Use })]
@@ -49,6 +49,8 @@ public class ContenidoDeLaNotaTests
     // Usar un saldo a favor o un anticipo es lo que paga: débito.
     [InlineData(AdjustmentLineKind.CreditBalance, AdjustmentOperation.Use, ContenidoDeLaNota.Debito)]
     [InlineData(AdjustmentLineKind.Advance, AdjustmentOperation.Use, ContenidoDeLaNota.Debito)]
+    // 2026-12-10: bajar una cuenta de aportes o de ahorro es lo que paga: débito.
+    [InlineData(AdjustmentLineKind.Account, AdjustmentOperation.Withdraw, ContenidoDeLaNota.Debito)]
     // Las cuentas contables van del lado que digan.
     [InlineData(AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Debit, ContenidoDeLaNota.Debito)]
     [InlineData(AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Credit, ContenidoDeLaNota.Credito)]
@@ -92,8 +94,25 @@ public class ContenidoDeLaNotaTests
     [InlineData(AdjustmentLineKind.LedgerAccount, false)]
     public void Solo_los_productos_van_en_el_recibo_y_solo_los_saldos_se_mueven_aparte(AdjustmentLineKind clase, bool enElRecibo)
     {
-        Assert.Equal(enElRecibo, ContenidoDeLaNota.VaEnElRecibo(clase));
+        var operacion = ContenidoDeLaNota.OperacionesDe(clase)[0];
+        Assert.Equal(enElRecibo, ContenidoDeLaNota.VaEnElRecibo(clase, operacion));
         Assert.Equal(clase is AdjustmentLineKind.CreditBalance or AdjustmentLineKind.Advance, ContenidoDeLaNota.MueveSaldo(clase));
+        Assert.False(ContenidoDeLaNota.EsBaja(clase, operacion));
+    }
+
+    [Fact]
+    public void La_cuenta_que_se_baja_no_va_en_el_recibo_y_cuadra_contra_un_abono()
+    {
+        Assert.False(ContenidoDeLaNota.VaEnElRecibo(AdjustmentLineKind.Account, AdjustmentOperation.Withdraw));
+        Assert.True(ContenidoDeLaNota.EsBaja(AdjustmentLineKind.Account, AdjustmentOperation.Withdraw));
+        Assert.Equal("Bajar", ContenidoDeLaNota.NombreDeOperacion(AdjustmentLineKind.Account, AdjustmentOperation.Withdraw));
+        // Bajar aportes para abonar un crédito de la misma persona: la nota cuadra.
+        var lineas = new[]
+        {
+            Linea(1, AdjustmentLineKind.Account, AdjustmentOperation.Withdraw, 150_000m),
+            Linea(2, AdjustmentLineKind.Loan, AdjustmentOperation.Pay, 150_000m),
+        };
+        Assert.Equal(0m, Diferencia(lineas));
     }
 
     [Fact]

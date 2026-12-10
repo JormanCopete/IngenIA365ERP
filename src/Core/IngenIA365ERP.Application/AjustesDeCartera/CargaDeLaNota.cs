@@ -15,7 +15,8 @@ public sealed record PersonaDeLaNota(int Id, Guid PublicId, string Document, str
 public sealed record CreditoDeLaNota(int Id, Guid PublicId, string Number, int DebtorPersonId, LoanStatus Status, int CreditLineId);
 
 /// <summary>Una cuenta de aportes o ahorro nombrada por la nota. (nuevo)</summary>
-public sealed record CuentaDeLaNota(int Id, Guid PublicId, string Number, int HolderPersonId, MemberAccountStatus Status, LineNature Nature, int CreditLineId);
+public sealed record CuentaDeLaNota(int Id, Guid PublicId, string Number, int HolderPersonId, MemberAccountStatus Status, LineNature Nature, int CreditLineId,
+    int BranchId = 0);
 
 /// <summary>
 /// Todo lo que la revisión, la aplicación y la pantalla leen de una nota, cargado una vez y sin seguimiento: la nota, sus líneas vivas en orden, las personas,
@@ -82,7 +83,7 @@ public sealed class CargaDeLaNota
         var cuentas = productos.Count == 0
             ? new Dictionary<Guid, CuentaDeLaNota>()
             : await db.MemberAccounts.AsNoTracking().Where(a => productos.Contains(a.PublicId) && !a.IsDeleted)
-                .Select(a => new CuentaDeLaNota(a.Id, a.PublicId, a.Number, a.HolderPersonId, a.Status, a.Nature, a.CreditLineId))
+                .Select(a => new CuentaDeLaNota(a.Id, a.PublicId, a.Number, a.HolderPersonId, a.Status, a.Nature, a.CreditLineId, a.BranchId))
                 .ToDictionaryAsync(a => a.PublicId, ct);
 
         var conceptoIds = lineas.Where(l => l.MiscConceptId is not null).Select(l => l.MiscConceptId!.Value).Distinct().ToList();

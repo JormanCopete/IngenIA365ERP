@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Application.Common.Integration.Adjustments;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Lending.Deposits;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
@@ -70,9 +71,11 @@ public sealed class CargosDeCuentas(
             var clases = disparador == ChargeTrigger.WithdrawalOverFree
                 ? new[] { MemberAccountOperationKind.Withdrawal, MemberAccountOperationKind.Transfer }
                 : [MemberAccountOperationKind.Deposit];
+            // 2026-12-10 (035): la baja de una nota de ajuste no es un retiro del titular: no gasta sus retiros gratuitos.
+            var deNota = MovimientosDeNotasDeAjuste.ClaseDelMedio;
             var hechas = await db.MemberAccountOperations.AsNoTracking()
                 .CountAsync(o => o.MemberAccountId == c.Cuenta.Id && clases.Contains(o.Kind) && o.ValueDate >= periodo.Desde && o.ValueDate <= periodo.Hasta
-                                 && o.ReversedByOperationId == null && !o.IsDeleted, ct);
+                                 && o.ReversedByOperationId == null && !o.IsDeleted && (o.PaymentMeansClass == null || o.PaymentMeansClass != deNota), ct);
             var contexto = await ContextoAsync(c, def, montoDeLaOperacion, periodo.Desde, fecha, hechas + 1, cobrable, ct);
             propuestos.Add(new CargoPropuesto(def, CargosDeCuenta.Calcular(def.Definicion(), contexto)));
         }
