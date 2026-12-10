@@ -107,6 +107,10 @@ public sealed class NotasDeAjusteClient(HttpClient http, CentralAuthClient auth)
     public Task<InvitationApiResult<ArchivoDescargado>> GuiaDelPlanoEnPdfAsync(CancellationToken ct = default) =>
         EnvioDeVentas.DescargarAsync(http, auth, $"{RutaDelPlano}/guide.pdf?download=true", "guia-notas-de-ajuste.pdf", ct);
 
+    /// <summary>2026-12-10 (pedido del dueño): la nota impresa en PDF, en cualquier estado (la pantalla la guarda con <c>DescargaDeArchivos</c>).</summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> ImprimirAsync(Guid nota, string numero, CancellationToken ct = default) =>
+        EnvioDeVentas.DescargarAsync(http, auth, $"{Ruta}/{nota}/print", $"nota-de-ajuste-{numero}.pdf", ct);
+
     private Task<ResultadoDeInventario<T>> Enviar<T>(HttpMethod metodo, string url, object? cuerpo, ClaveDeOperacion? clave, CancellationToken ct) =>
         EnvioDeVentas.EnviarAsync<T>(http, auth, metodo, url, cuerpo, clave, ct);
 }

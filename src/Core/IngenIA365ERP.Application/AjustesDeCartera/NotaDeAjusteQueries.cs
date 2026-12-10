@@ -1,3 +1,5 @@
+using IngenIA365ERP.Application.Accounting.Documents;
+using IngenIA365ERP.Application.Common.Impresos;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
@@ -58,6 +60,35 @@ public sealed record GetAdjustmentNoteQuery(Guid NotePublicId) : IRequest<Result
 public sealed class GetAdjustmentNoteQueryHandler(NotasDeAjuste notas) : IRequestHandler<GetAdjustmentNoteQuery, Result<AdjustmentNoteDto>>
 {
     public Task<Result<AdjustmentNoteDto>> Handle(GetAdjustmentNoteQuery request, CancellationToken ct) => notas.DtoAsync(request.NotePublicId, ct);
+}
+
+/// <summary>
+/// <c>GET /api/lending/adjustments/{id}/print</c> (2026-12-10, pedido del dueño: «no veo la opción para imprimir la nota de ajuste»): lo que lleva el PDF de
+/// la nota —la nota como la ve la pantalla, la empresa del membrete y quién la elaboró y quién la aprobó como lo pide <c>Core.PrintedUserDisplay</c>—. El PDF
+/// lo pinta la API (<c>NotaDeAjusteReport</c>), la única capa que conoce QuestPDF. Se imprime en cualquier estado; la nota sin aplicar lleva marca de agua. (nuevo)
+/// </summary>
+public sealed record PrintAdjustmentNoteQuery(Guid NotePublicId) : IRequest<Result<NotaDeAjusteParaImprimir>>;
+
+/// <summary>La nota lista para imprimir: <see cref="ElaboradoPor"/> y <see cref="AprobadoPor"/> ya van como la cooperativa pide pintar a sus usuarios.</summary>
+public sealed record NotaDeAjusteParaImprimir(AdjustmentNoteDto Nota, EmpresaParaImpresion Empresa, string ElaboradoPor, string? AprobadoPor);
+
+public sealed class PrintAdjustmentNoteQueryHandler(NotasDeAjuste notas, IApplicationDbContext db, UsuarioEnImpresos? usuarios = null)
+    : IRequestHandler<PrintAdjustmentNoteQuery, Result<NotaDeAjusteParaImprimir>>
+{
+    public async Task<Result<NotaDeAjusteParaImprimir>> Handle(PrintAdjustmentNoteQuery request, CancellationToken ct)
+    {
+        var leida = await notas.DtoAsync(request.NotePublicId, ct);
+        if (leida.IsFailure) return Result.Failure<NotaDeAjusteParaImprimir>(leida.Error);
+        var nota = leida.Value;
+
+        var empresa = await db.Companies.AsNoTracking().Where(c => !c.IsDeleted).OrderBy(c => c.Id)
+            .Select(c => new EmpresaParaImpresion(c.Name, c.TaxIdCheckDigit == null ? c.TaxId : c.TaxId + "-" + c.TaxIdCheckDigit))
+            .FirstOrDefaultAsync(ct) ?? new EmpresaParaImpresion(string.Empty, string.Empty);
+
+        if (usuarios is null) return Result.Success(new NotaDeAjusteParaImprimir(nota, empresa, nota.PreparedBy, nota.ApprovedByName));
+        var formato = await usuarios.FormateadorAsync([nota.PreparedBy, nota.ApprovedByName], ct);
+        return Result.Success(new NotaDeAjusteParaImprimir(nota, empresa, formato.TextoONada(nota.PreparedBy), formato.Texto(nota.ApprovedByName)));
+    }
 }
 
 /// <summary>
