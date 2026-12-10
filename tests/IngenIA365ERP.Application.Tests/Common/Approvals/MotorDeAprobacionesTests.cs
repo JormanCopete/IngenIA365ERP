@@ -145,6 +145,33 @@ public class MotorDeAprobacionesTests
     }
 
     [Fact]
+    public async Task Solicitar_acota_el_rotulo_al_largo_de_la_columna()
+    {
+        // 2026-12-09: la nota de ajuste mandaba «Nota de ajuste AJ-… · descripción» recortado a 200 y la columna es de 80: enviar a aprobar
+        // con una descripción larga respondía 500 («value too long for type character varying(80)»).
+        await PoliticaAsync(new DateOnly(2026, 1, 1), null, null, (1, 0m, Supervisor));
+        var largo = "Nota de ajuste AJ-000001 · " + new string('x', 150);
+
+        var r = await Motor().SolicitarAsync(Pedido(500m) with { SourceLabel = largo }, CancellationToken.None);
+
+        r.Value!.SourceLabel.Length.Should().Be(ApprovalRequest.LongitudDelRotulo);
+        r.Value.SourceLabel.Should().StartWith("Nota de ajuste AJ-000001 · ").And.EndWith("…");
+    }
+
+    [Theory]
+    [InlineData("AJ-000123")]
+    [InlineData("")]
+    public void El_rotulo_que_cabe_no_cambia(string rotulo) => ApprovalRequest.RotuloAcotado(rotulo).Should().Be(rotulo);
+
+    [Fact]
+    public void El_rotulo_de_exactamente_el_largo_no_se_corta()
+    {
+        var justo = new string('a', ApprovalRequest.LongitudDelRotulo);
+        ApprovalRequest.RotuloAcotado(justo).Should().Be(justo);
+        ApprovalRequest.RotuloAcotado(justo + "b").Should().HaveLength(ApprovalRequest.LongitudDelRotulo).And.EndWith("…");
+    }
+
+    [Fact]
     public async Task Solicitar_bajo_el_umbral_no_crea_nada()
     {
         await PoliticaAsync(new DateOnly(2026, 1, 1), null, null, (1, 100_000m, Supervisor));

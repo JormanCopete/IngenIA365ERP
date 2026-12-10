@@ -27,7 +27,7 @@ public class ApprovalRequestConfiguration : IEntityTypeConfiguration<ApprovalReq
         builder.Property(e => e.Subject).HasMaxLength(40).IsRequired();
         builder.Property(e => e.SourceType).HasMaxLength(60).IsRequired();
         builder.Property(e => e.SourcePublicId).IsRequired();
-        builder.Property(e => e.SourceLabel).HasMaxLength(80).IsRequired();
+        builder.Property(e => e.SourceLabel).HasMaxLength(ApprovalRequest.LongitudDelRotulo).IsRequired();
         builder.Property(e => e.ScopeWarehousePublicId);
         builder.Property(e => e.ScopePointOfSalePublicId);
         builder.Property(e => e.Amount).HasPrecision(18, 2).IsRequired();

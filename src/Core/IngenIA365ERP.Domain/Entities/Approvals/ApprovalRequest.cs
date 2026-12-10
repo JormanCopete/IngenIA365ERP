@@ -28,8 +28,18 @@ public class ApprovalRequest : AuditableEntity
 
     public Guid SourcePublicId { get; set; }
 
-    /// <summary>Lo que la bandeja muestra sin leer el módulo, p. ej. «AJ-000123» (máx. 80).</summary>
+    /// <summary>Lo que la bandeja muestra sin leer el módulo, p. ej. «AJ-000123» (máx. <see cref="LongitudDelRotulo"/>).</summary>
     public string SourceLabel { get; set; } = string.Empty;
+
+    /// <summary>
+    /// El largo de <see cref="SourceLabel"/>. <c>MotorDeAprobaciones</c> recorta a este largo lo que pide cada módulo: hasta el 2026-12-09 la nota de
+    /// ajuste recortaba a 200 y, con una descripción de más de unos 50 caracteres, enviar a aprobar fallaba con un 500. (nuevo)
+    /// </summary>
+    public const int LongitudDelRotulo = 80;
+
+    /// <summary>El rótulo dentro de <see cref="LongitudDelRotulo"/>: si no cabe, se corta y termina en «…». (nuevo)</summary>
+    public static string RotuloAcotado(string rotulo) =>
+        rotulo.Length <= LongitudDelRotulo ? rotulo : string.Concat(rotulo.AsSpan(0, LongitudDelRotulo - 1).TrimEnd(), "…");
 
     /// <summary>La bodega de lo que se aprueba: el aprobador también necesita alcance sobre ella (T35).</summary>
     public Guid? ScopeWarehousePublicId { get; set; }
