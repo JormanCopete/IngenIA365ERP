@@ -1,4 +1,4 @@
-namespace IngenIA365ERP.Shared.Services.Inventario;
+﻿namespace IngenIA365ERP.Shared.Services.Inventario;
 
 // Feature 012, T429 (US12): los espejos de contracts/api.md §7 (parámetros), §15 (aprobaciones, políticas y montos), §16
 // (alertas, tipos y alcance) y §31 (vendedores). Los enums viajan como número (ParameterScopeKind, AlertChannels,
@@ -341,5 +341,7 @@ public static class TextosDeSeguridad
         ("ProvisionalCredit", "Crédito provisional"),
         ("TransferDiscrepancy", "Diferencia de traslado"),
         ("PurchaseMatchException", "Excepción del cruce de compras"),
+        // 2026-12-10 (pedido del dueño): el egreso vario y la anulación de un egreso de la caja; con un umbral en el nivel, lo menor no pide aprobador.
+        ("CashDisbursementApproval", "Egreso de caja"),
     ];
 }

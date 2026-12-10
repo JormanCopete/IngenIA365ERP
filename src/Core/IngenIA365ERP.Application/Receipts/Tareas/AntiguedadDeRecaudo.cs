@@ -30,7 +30,8 @@ public sealed class AntiguedadDeRecaudo(
     IMovimientosBancariosParaRecaudo movimientos,
     ICalendarioHabil calendario,
     IAlertas alertas,
-    IDateTimeService reloj)
+    IDateTimeService reloj,
+    IngenIA365ERP.Application.Common.Integration.Accounting.IContabilidadParaRecaudo? contabilidad = null)
 {
     /// <summary>Los escalones por defecto (D10) si el parámetro no se puede leer.</summary>
     public static readonly IReadOnlyList<int> EscalonesPorDefecto = [30, 60, 90];
@@ -54,7 +55,30 @@ public sealed class AntiguedadDeRecaudo(
     public async Task<int> RevisarAsync(CancellationToken ct) =>
         await PartidasAsync(ct) + await SaldosAFavorAsync(ct) + await ExtractosSinCargarAsync(ct) + await PartidasAlCierreAsync(ct) + await ContingenciaPorDigitarAsync(ct)
         + await PoliticaContableEnAdvertirAsync(ct) + await CuadreProvisionalPendienteAsync(ct) + await ConsignacionesReportadasAsync(ct)
-        + await GirosDePagaduriaTardiosAsync(ct);
+        + await GirosDePagaduriaTardiosAsync(ct) + await EgresosPorLegalizarAsync(ct);
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): los egresos de caja de conceptos que se legalizan en Contabilidad y siguen sin legalizar pasados los días de
+    /// <c>Caja.DiasParaLegalizar</c> (5; 0 no avisa): <c>Recaudo.EgresoPorLegalizar</c>, una vez por egreso. Sólo avisa.
+    /// </summary>
+    public async Task<int> EgresosPorLegalizarAsync(CancellationToken ct)
+    {
+        var hoy = reloj.HoyLocal;
+        var dias = await parametros.EnteroAsync(ParametrosDeRecaudoYTesoreria.CajaDiasParaLegalizar, hoy, ct);
+        if (dias is not > 0) return 0;
+        var vencidos = (await Disbursements.EgresosPorLegalizar.LeerAsync(db, contabilidad, null, soloPendientes: true, hoy, ct))
+            .Where(e => e.DaysOpen > dias.Value).ToList();
+        foreach (var e in vencidos)
+        {
+            var oficina = await db.CashDisbursements.AsNoTracking().Where(x => x.PublicId == e.PublicId).Select(x => x.BranchId).FirstAsync(ct);
+            await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.RecaudoEgresoPorLegalizar, $"Egreso de caja {e.Number} por legalizar",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"El egreso {e.Number} del {e.Date:dd/MM/yyyy} ({e.ConceptName}) a {e.BeneficiaryName} le faltan {e.Pending:N0} por legalizar después de {e.DaysOpen} días: regístrelo en Contabilidad › Egresos por legalizar."),
+                "CashDisbursement", e.PublicId, DedupKey: $"Recaudo.EgresoPorLegalizar:{e.PublicId:N}", ModuloDeOrigen: "Receipts",
+                ScopeBranchPublicId: await OficinaAsync(oficina, ct)), ct);
+        }
+        return vencidos.Count;
+    }
 
     /// <summary>
     /// Feature 015, R1 (fase 28; FR-082; T0197): lo descontado por una pagaduría y no girado pasada la fecha legal de giro del calendario (<c>Recaudo.GiroDePagaduriaTardio</c>,

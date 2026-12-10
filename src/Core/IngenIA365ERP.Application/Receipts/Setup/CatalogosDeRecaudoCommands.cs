@@ -1,4 +1,4 @@
-using FluentValidation;
+﻿using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Catalogos;
 using IngenIA365ERP.Application.Common.Integration.Accounting;
@@ -130,11 +130,14 @@ public static class CodigosDeConceptosVarios
 internal static class ConceptosDeRecaudo
 {
     public static MiscConceptDto Dto(MiscConcept c, TerceroDeConcepto? fijo = null, CuentaDeConceptoVarioDto? cuenta = null,
-        (Guid PublicId, string Code)? medio = null, IReadOnlyList<TerceroPermitidoDto>? permitidos = null) => new(c.PublicId, c.Code, c.Name,
+        (Guid PublicId, string Code)? medio = null, IReadOnlyList<TerceroPermitidoDto>? permitidos = null, CuentaDeConceptoVarioDto? cuentaDelIva = null) =>
+        new(c.PublicId, c.Code, c.Name,
         c.Direction, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresInvoice, c.RequiresApproval, c.MaxAmount, c.IsSystem, c.Status, c.ThirdPartyMode,
         fijo?.PublicId, fijo?.Nombre, c.SuggestedAmount, cuenta?.AccountCode, cuenta?.AccountName, c.CollectedForThirdParty, c.IsAdvance, medio?.PublicId, medio?.Code,
         c.AdvanceCreditLineCode, c.CrossDocumentMode, cuenta?.AccountPublicId is { } a && a != Guid.Empty ? a : null, cuenta?.Specific ?? false,
-        cuenta?.RequiresThirdParty ?? false, cuenta?.RequiresCrossDocument ?? false, cuenta?.RequiresCostCenter ?? false, permitidos ?? []);
+        cuenta?.RequiresThirdParty ?? false, cuenta?.RequiresCrossDocument ?? false, cuenta?.RequiresCostCenter ?? false, permitidos ?? [], c.VatRate,
+        c.SettledInAccounting, cuentaDelIva?.AccountCode, cuentaDelIva?.AccountName,
+        cuentaDelIva?.AccountPublicId is { } iva && iva != Guid.Empty ? iva : null);
 
     /// <summary>
     /// 2026-11-23 (cruce automático): la línea de Cartera que cubre el anticipo, en mayúsculas y sin espacios; nula si el concepto no es anticipo o no la dice
@@ -160,8 +163,15 @@ internal static class ConceptosDeRecaudo
             ? new Dictionary<int, (Guid, string)>()
             : await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => (m.PublicId, m.Code), ct);
         var permitidos = await TercerosDeConceptos.PermitidosAsync(db, conceptos.Select(c => c.Id).ToList(), ct);
+        // 2026-12-10: la cuenta del IVA sólo de los conceptos de egreso con tarifa (pocos).
+        var cuentasDelIva = new Dictionary<string, CuentaDeConceptoVarioDto>(StringComparer.OrdinalIgnoreCase);
+        if (contabilidad is not null)
+            foreach (var conIva in conceptos.Where(c => c.Direction == MiscConceptDirection.Expense && c.VatRate is > 0m))
+                if (await contabilidad.CuentaDelIvaDeEgresoVarioAsync(conIva.Code, reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.Now), ct) is { } ci)
+                    cuentasDelIva[conIva.Code] = ci;
         return conceptos.Select(c => Dto(c, fijos.GetValueOrDefault(c.Id), cuentas.GetValueOrDefault(c.Code),
-            c.AdvanceMeansId is { } m && medios.TryGetValue(m, out var medio) ? medio : null, permitidos.GetValueOrDefault(c.Id))).ToList();
+            c.AdvanceMeansId is { } m && medios.TryGetValue(m, out var medio) ? medio : null, permitidos.GetValueOrDefault(c.Id),
+            cuentasDelIva.GetValueOrDefault(c.Code))).ToList();
     }
 
     public static async Task<MiscConceptDto> DtoAsync(IApplicationDbContext db, IContabilidadParaRecaudo? contabilidad, IDateTimeService? reloj, MiscConcept c,
@@ -282,6 +292,43 @@ internal static class ConfiguracionDeConceptos
             : Result.Success<(CuentaDeConceptoVarioDto?, bool)>((elegida.Value, true));
     }
 
+    /// <summary>2026-12-10: la tarifa de IVA que se guarda: sólo en conceptos de egreso y mayor que cero; si no, nula.</summary>
+    public static decimal? Tarifa(MiscConceptDirection sentido, decimal? tarifa) =>
+        sentido == MiscConceptDirection.Expense && tarifa is > 0m ? tarifa : null;
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño, egresos de caja simples): el IVA y «se legaliza en Contabilidad» son de los conceptos de egreso. Legalizar pide una cuenta
+    /// en tránsito que exija tercero y documento cruce (así lo legalizado se reconoce por esos dos datos) y no admite IVA (el IVA va en la legalización). Nulo si cumple.
+    /// </summary>
+    public static Error? DelEgreso(MiscConceptDirection sentido, decimal? tarifa, bool legaliza, CuentaDeConceptoVarioDto? cuenta)
+    {
+        if (sentido != MiscConceptDirection.Expense) return null;
+        if (!legaliza) return null;
+        if (tarifa is > 0m)
+            return new Error(CodigoExigenciasDeLaCuenta, "Un egreso que se legaliza en Contabilidad no separa IVA: el IVA va en el comprobante que lo legaliza.");
+        if (cuenta is not null && (!cuenta.RequiresThirdParty || !cuenta.RequiresCrossDocument))
+            return new Error(CodigoExigenciasDeLaCuenta,
+                $"Para legalizar en Contabilidad, la cuenta {cuenta.AccountCode} tiene que exigir tercero y documento cruce (así se reconoce lo legalizado de cada egreso).");
+        return null;
+    }
+
+    /// <summary>
+    /// 2026-12-10: si hay que fijar la cuenta del IVA del concepto (una pedida, con tarifa). Con el permiso de la matriz y si sirve para Recaudo, como la del concepto.
+    /// </summary>
+    public static async Task<Result<bool>> CuentaDelIvaAsync(IContabilidadParaRecaudo? contabilidad,
+        IngenIA365ERP.Application.Payroll.Services.IPermissionChecker? permisos, string codigo, decimal? tarifa, Guid? pedida, DateOnly hoy, CancellationToken ct)
+    {
+        if (tarifa is not > 0m || pedida is not { } cuenta) return Result.Success(false);
+        var actual = contabilidad is null ? null : await contabilidad.CuentaDelIvaDeEgresoVarioAsync(codigo, hoy, ct);
+        if (actual is { Specific: true } && actual.AccountPublicId == cuenta) return Result.Success(false);
+        if (permisos is not null && !await permisos.HasPermissionAsync(PermisoDeLaMatriz, ct))
+            return Result.Failure<bool>(new Error(CodigoCuentaSinPermiso,
+                "Cambiar la cuenta del IVA del concepto cambia la matriz contable de Recaudo: hace falta el permiso «Accounting.ReceiptsMatrix.Manage»."));
+        if (contabilidad is null) return Result.Failure<bool>(SinContabilidadParaConceptos.Error);
+        var elegida = await contabilidad.CuentaParaConceptoAsync(codigo, cuenta, ct);
+        return elegida.IsFailure ? Result.Failure<bool>(elegida.Error) : Result.Success(true);
+    }
+
     /// <summary>Lo que la cuenta exige y el concepto no cumple: documento cruce sin modo, o centro de costo sin centro en la regla. Nulo si cumple.</summary>
     public static Error? Exigencias(CuentaDeConceptoVarioDto? cuenta, bool cambia, MiscConceptCrossDocumentMode modo)
     {
@@ -324,7 +371,8 @@ public sealed record CreateMiscConceptCommand(
     bool RequiresApproval, decimal? MaxAmount, MiscConceptThirdPartyMode ThirdPartyMode = MiscConceptThirdPartyMode.Payer, Guid? DefaultThirdPartyPublicId = null,
     decimal? SuggestedAmount = null, bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null,
     string? AdvanceCreditLineCode = null, MiscConceptCrossDocumentMode? CrossDocumentMode = null, Guid? AccountPublicId = null,
-    IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null)
+    IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null, decimal? VatRate = null, Guid? VatAccountPublicId = null,
+    bool SettledInAccounting = false)
     : IRequest<Result<MiscConceptDto>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -339,6 +387,8 @@ public sealed class CreateMiscConceptCommandValidator : AbstractValidator<Create
         RuleFor(x => x.Direction).IsInEnum();
         RuleFor(x => x.MaxAmount).GreaterThan(0).When(x => x.MaxAmount is not null);
         ReglasDelTerceroDeConcepto.Aplicar(this, x => x.ThirdPartyMode, x => x.DefaultThirdPartyPublicId, x => x.SuggestedAmount, x => x.MaxAmount);
+        RuleFor(x => x.VatRate).InclusiveBetween(0m, 1m).When(x => x.VatRate is not null)
+            .WithMessage("La tarifa de IVA va como fracción entre 0 y 1 (0,19 es el 19 %).");
         RuleFor(x => x.AdvanceCreditLineCode).MaximumLength(20).Matches("^[A-Za-z0-9_-]*$")
             .WithMessage("El código de la línea de Cartera va sin espacios (letras, números, guion).");
     }
@@ -362,10 +412,17 @@ public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IC
             request.IsAdvance, request.AdvanceMeansPublicId, ct, permitidos.Value!.Count);
         if (marcas.IsFailure) return Result.Failure<MiscConceptDto>(marcas.Error);
         var modo = ConfiguracionDeConceptos.Modo(request.CrossDocumentMode, request.RequiresCrossDocument, request.RequiresInvoice, request.CollectedForThirdParty);
+        // 2026-12-10: el egreso que se legaliza lleva cruce; sin modo, el del recibo (el número del egreso), que es lo que Contabilidad cruza.
+        if (request.Direction == MiscConceptDirection.Expense && request.SettledInAccounting && modo == MiscConceptCrossDocumentMode.None)
+            modo = MiscConceptCrossDocumentMode.ByReceipt;
         var hoy = reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.Now);
         var cuenta = await ConfiguracionDeConceptos.CuentaAsync(contabilidad, permisos, codigo, request.AccountPublicId, hoy, ct);
         if (cuenta.IsFailure) return Result.Failure<MiscConceptDto>(cuenta.Error);
         if (ConfiguracionDeConceptos.Exigencias(cuenta.Value.Cuenta, cuenta.Value.Cambia, modo) is { } exigencia) return Result.Failure<MiscConceptDto>(exigencia);
+        if (ConfiguracionDeConceptos.DelEgreso(request.Direction, request.VatRate, request.SettledInAccounting, cuenta.Value.Cuenta) is { } delEgreso)
+            return Result.Failure<MiscConceptDto>(delEgreso);
+        var cuentaDelIva = await ConfiguracionDeConceptos.CuentaDelIvaAsync(contabilidad, permisos, codigo, request.VatRate, request.VatAccountPublicId, hoy, ct);
+        if (cuentaDelIva.IsFailure) return Result.Failure<MiscConceptDto>(cuentaDelIva.Error);
         var concepto = new MiscConcept
         {
             Code = codigo,
@@ -384,6 +441,8 @@ public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IC
             IsAdvance = request.IsAdvance,
             AdvanceMeansId = marcas.Value,
             AdvanceCreditLineCode = ConceptosDeRecaudo.LineaQueCubre(request.IsAdvance, request.AdvanceCreditLineCode),
+            VatRate = ConfiguracionDeConceptos.Tarifa(request.Direction, request.VatRate),
+            SettledInAccounting = request.Direction == MiscConceptDirection.Expense && request.SettledInAccounting,
         };
         concepto.CrossDocumentMode = modo;
         concepto.RequiresCrossDocument = modo != MiscConceptCrossDocumentMode.None;
@@ -400,6 +459,12 @@ public sealed class CreateMiscConceptCommandHandler(IApplicationDbContext db, IC
             if (fijada.IsFailure)
                 return Result.Failure<MiscConceptDto>(new Error(fijada.Error.Code, $"El concepto {codigo} quedó creado, pero sin su cuenta: {fijada.Error.Message}"));
         }
+        if (cuentaDelIva.Value)
+        {
+            var fijada = await contabilidad!.FijarCuentaDelIvaDeEgresoVarioAsync(codigo, request.VatAccountPublicId!.Value, hoy, ct);
+            if (fijada.IsFailure)
+                return Result.Failure<MiscConceptDto>(new Error(fijada.Error.Code, $"El concepto {codigo} quedó creado, pero sin la cuenta del IVA: {fijada.Error.Message}"));
+        }
         return Result.Success(await ConceptosDeRecaudo.DtoAsync(db, contabilidad, reloj, concepto, ct));
     }
 }
@@ -410,7 +475,8 @@ public sealed record UpdateMiscConceptCommand(
     Guid PublicId, string Name, bool RequiresThirdParty, bool RequiresCrossDocument, bool RequiresInvoice, bool RequiresApproval, decimal? MaxAmount,
     MiscConceptThirdPartyMode ThirdPartyMode = MiscConceptThirdPartyMode.Payer, Guid? DefaultThirdPartyPublicId = null, decimal? SuggestedAmount = null,
     bool CollectedForThirdParty = false, bool IsAdvance = false, Guid? AdvanceMeansPublicId = null, string? AdvanceCreditLineCode = null,
-    MiscConceptCrossDocumentMode? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null)
+    MiscConceptCrossDocumentMode? CrossDocumentMode = null, Guid? AccountPublicId = null, IReadOnlyList<TerceroPermitidoRequest>? AllowedThirdParties = null,
+    decimal? VatRate = null, Guid? VatAccountPublicId = null, bool SettledInAccounting = false)
     : IRequest<Result<MiscConceptDto>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -424,6 +490,8 @@ public sealed class UpdateMiscConceptCommandValidator : AbstractValidator<Update
         RuleFor(x => x.Name).NotEmpty().WithMessage("Indique el nombre.").MaximumLength(150);
         RuleFor(x => x.MaxAmount).GreaterThan(0).When(x => x.MaxAmount is not null);
         ReglasDelTerceroDeConcepto.Aplicar(this, x => x.ThirdPartyMode, x => x.DefaultThirdPartyPublicId, x => x.SuggestedAmount, x => x.MaxAmount);
+        RuleFor(x => x.VatRate).InclusiveBetween(0m, 1m).When(x => x.VatRate is not null)
+            .WithMessage("La tarifa de IVA va como fracción entre 0 y 1 (0,19 es el 19 %).");
         RuleFor(x => x.AdvanceCreditLineCode).MaximumLength(20).Matches("^[A-Za-z0-9_-]*$")
             .WithMessage("El código de la línea de Cartera va sin espacios (letras, números, guion).");
     }
@@ -449,10 +517,16 @@ public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IC
             request.CollectedForThirdParty, request.IsAdvance, request.AdvanceMeansPublicId, ct, cuantos);
         if (marcas.IsFailure) return Result.Failure<MiscConceptDto>(marcas.Error);
         var modo = ConfiguracionDeConceptos.Modo(request.CrossDocumentMode, request.RequiresCrossDocument, request.RequiresInvoice, request.CollectedForThirdParty);
+        if (concepto.Direction == MiscConceptDirection.Expense && request.SettledInAccounting && modo == MiscConceptCrossDocumentMode.None)
+            modo = MiscConceptCrossDocumentMode.ByReceipt;
         var hoy = reloj?.HoyLocal ?? DateOnly.FromDateTime(DateTime.Now);
         var cuenta = await ConfiguracionDeConceptos.CuentaAsync(contabilidad, permisos, concepto.Code, request.AccountPublicId, hoy, ct);
         if (cuenta.IsFailure) return Result.Failure<MiscConceptDto>(cuenta.Error);
         if (ConfiguracionDeConceptos.Exigencias(cuenta.Value.Cuenta, cuenta.Value.Cambia, modo) is { } exigencia) return Result.Failure<MiscConceptDto>(exigencia);
+        if (ConfiguracionDeConceptos.DelEgreso(concepto.Direction, request.VatRate, request.SettledInAccounting, cuenta.Value.Cuenta) is { } delEgreso)
+            return Result.Failure<MiscConceptDto>(delEgreso);
+        var cuentaDelIva = await ConfiguracionDeConceptos.CuentaDelIvaAsync(contabilidad, permisos, concepto.Code, request.VatRate, request.VatAccountPublicId, hoy, ct);
+        if (cuentaDelIva.IsFailure) return Result.Failure<MiscConceptDto>(cuentaDelIva.Error);
         // 2026-11-23: un concepto que ya recibió anticipos no deja de ser anticipo (sus saldos se cruzan con su medio).
         if (concepto.IsAdvance && !request.IsAdvance && await db.PayerCreditBalances.AsNoTracking().AnyAsync(s => s.MiscConceptId == concepto.Id, ct))
             return Result.Failure<MiscConceptDto>(new Error(ConceptosDeRecaudo.CodigoMarcasIncompatibles,
@@ -471,6 +545,8 @@ public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IC
         concepto.ThirdPartyMode = request.ThirdPartyMode;
         concepto.DefaultThirdPartyPersonId = tercero.Value;
         concepto.SuggestedAmount = request.SuggestedAmount;
+        concepto.VatRate = ConfiguracionDeConceptos.Tarifa(concepto.Direction, request.VatRate);
+        concepto.SettledInAccounting = concepto.Direction == MiscConceptDirection.Expense && request.SettledInAccounting;
         if (permitidos.Value is { } lista) await ConfiguracionDeConceptos.ReemplazarTercerosAsync(db, concepto, lista, ct);
         await db.SaveChangesAsync(ct);
         if (cuenta.Value.Cambia)
@@ -478,6 +554,12 @@ public sealed class UpdateMiscConceptCommandHandler(IApplicationDbContext db, IC
             var fijada = await contabilidad!.FijarCuentaDeConceptoVarioAsync(concepto.Code, request.AccountPublicId!.Value, hoy, ct);
             if (fijada.IsFailure)
                 return Result.Failure<MiscConceptDto>(new Error(fijada.Error.Code, $"El concepto {concepto.Code} quedó guardado, pero la cuenta no cambió: {fijada.Error.Message}"));
+        }
+        if (cuentaDelIva.Value)
+        {
+            var fijada = await contabilidad!.FijarCuentaDelIvaDeEgresoVarioAsync(concepto.Code, request.VatAccountPublicId!.Value, hoy, ct);
+            if (fijada.IsFailure)
+                return Result.Failure<MiscConceptDto>(new Error(fijada.Error.Code, $"El concepto {concepto.Code} quedó guardado, pero la cuenta del IVA no cambió: {fijada.Error.Message}"));
         }
         return Result.Success(await ConceptosDeRecaudo.DtoAsync(db, contabilidad, reloj, concepto, ct));
     }

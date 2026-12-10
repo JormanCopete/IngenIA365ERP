@@ -197,6 +197,21 @@ public static class ParametrosDeRecaudoYTesoreria
     public const string CajaMovimientoSinTopeDeEfectivo = "Caja.MovimientoSinTopeDeEfectivo";
 
     /// <summary>
+    /// 2026-12-10 (pedido del dueño, egresos de caja simples): la foto o el archivo de la factura del egreso vario. «Opcional» (el defecto) la deja adjuntar;
+    /// «Obligatorio» no entrega el egreso vario sin ella (<c>Receipts.Disbursement.SupportRequired</c>). (nuevo)
+    /// </summary>
+    public const string CajaSoporteDelEgreso = "Caja.SoporteDelEgreso";
+
+    /// <summary>Valores de <see cref="CajaSoporteDelEgreso"/>.</summary>
+    public const string SoporteOpcional = "Opcional", SoporteObligatorio = "Obligatorio";
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): los días que un egreso de un concepto «se legaliza en Contabilidad» puede quedar sin legalizar antes de la alerta
+    /// <c>Recaudo.EgresoPorLegalizar</c> (5 de fábrica; 0 no alerta). Sólo avisa. (nuevo)
+    /// </summary>
+    public const string CajaDiasParaLegalizar = "Caja.DiasParaLegalizar";
+
+    /// <summary>
     /// 2026-12-01 (pedido del dueño): en una oficina con caja principal, el efectivo que una caja del punto de venta (que no está en la caja única) retira a
     /// la caja fuerte lo recibe y lo cuenta la caja principal de Recaudo. Rige desde el inicio de la vigencia en «Sí»: los retiros anteriores no se piden.
     /// </summary>
@@ -382,6 +397,12 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaMovimientoSinTopeDeEfectivo,
                 "La entrega de efectivo a otra caja o a la caja principal y lo que se lleva a la caja fuerte se registran por el valor que digita el cajero, aunque pase del efectivo esperado de su caja de Recaudo. Sirve con la caja única: el efectivo de las ventas del punto de venta entra a Recaudo al arquear y, hasta entonces, no se podía entregar. La caja puede quedar en negativo durante el día y el arqueo del cierre muestra la diferencia si la hay. Con «No» no se entrega más de lo esperado.",
                 false, R1),
+            Eleccion(ModuloRecaudo, CajaSoporteDelEgreso,
+                "La foto o el archivo de la factura del egreso vario: «Opcional» (el defecto) se puede adjuntar; «Obligatorio» no se entrega el egreso vario sin ella.",
+                [SoporteOpcional, SoporteObligatorio], SoporteOpcional, R1),
+            Entero(ModuloRecaudo, CajaDiasParaLegalizar,
+                "Días que un egreso de un concepto que se legaliza en Contabilidad puede quedar sin legalizar antes de avisar (alerta «Egreso de caja por legalizar»); 0 no avisa.",
+                "5", R1),
             SiNo(ModuloRecaudo, CajaArqueoEstricto,
                 "Arqueo estricto en la caja de Recaudo y en la del punto de venta. Con «No» (el defecto) el arqueo es sencillo: se ve lo esperado, el motivo se pide sólo si la diferencia pasa la tolerancia, la diferencia queda resuelta al cerrar con el faltante al gasto, la sesión olvidada la cierra su cajero o un supervisor sin testigo, el movimiento con la bóveda no pide segundo custodio y el acta y los soportes son opcionales. Con «Sí» rigen el arqueo ciego, la doble custodia, el tratamiento del faltante y la aprobación por otra persona.",
                 false, R1),

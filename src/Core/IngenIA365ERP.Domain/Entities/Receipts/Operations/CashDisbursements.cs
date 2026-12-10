@@ -65,6 +65,12 @@ public class CashDisbursement : AuditableEntity, IHechoInmutable
 
     public Guid? SignatureAttachmentPublicId { get; set; }
 
+    /// <summary>2026-12-10 (pedido del dueño): la foto o el archivo de la factura del egreso vario (<c>Caja.SoporteDelEgreso</c> dice si es obligatoria).</summary>
+    public Guid? SupportAttachmentPublicId { get; set; }
+
+    /// <summary>2026-12-10: el IVA que la caja separó del egreso vario con la tarifa de su concepto (sellado: si la tarifa cambia, el egreso no).</summary>
+    public decimal? VatAmount { get; set; }
+
     public Guid? ApprovalRequestPublicId { get; set; }
 
     public string IdempotencyKey { get; set; } = string.Empty;

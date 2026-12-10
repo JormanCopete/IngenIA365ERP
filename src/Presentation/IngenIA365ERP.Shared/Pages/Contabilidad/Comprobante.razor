@@ -1,4 +1,4 @@
-@page "/contabilidad/comprobantes/nuevo"
+﻿@page "/contabilidad/comprobantes/nuevo"
 @page "/contabilidad/comprobantes/{Id:guid}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Models.Contabilidad
@@ -8,6 +8,7 @@
 @using IngenIA365ERP.Shared.Services.Security
 @using IngenIA365ERP.Shared.Services.Teclado
 @inject ContabilidadClient Contabilidad
+@inject IngenIA365ERP.Shared.Services.Recaudo.SesionesClient Recaudo
 @inject HttpClient Http
 @inject INotificationService Notification
 @inject NavigationManager Navigation
@@ -267,6 +268,9 @@
 @code {
     [Parameter] public Guid? Id { get; set; }
 
+    /// <summary>2026-12-10 (pedido del dueño): el egreso de caja que este comprobante nuevo legaliza (desde Contabilidad › Egresos por legalizar).</summary>
+    [SupplyParameterFromQuery(Name = "legalizar")] public Guid? Legalizar { get; set; }
+
     private static readonly string[] TeclasRegistradas =
         ["F2", "F3", "F4", "Ctrl+D", "F6", "F7", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+N", "Ctrl+Alt+D", "Ctrl+Alt+B"];
 
@@ -406,6 +410,43 @@
         if (_ajustes.ProposedBranchPublicId is null && _sucursales.Count == 1) _ajustes = _ajustes with { ProposedBranchPublicId = _sucursales[0].PublicId };
         _centros = centros.Result.Select(x => new LineasDeComprobante.ItemDeCatalogo(x.PublicId, x.Name)).ToList();
         if (Id is null) { Nuevo(); _enfocarDescripcion = true; }
+        if (Id is null && Legalizar is { } egreso && _puedeCrear) await PrellenarLegalizacionAsync(egreso);
+    }
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño, egresos de caja simples): el comprobante que legaliza un egreso de caja, ya armado en su primera línea —el crédito a la cuenta
+    /// en tránsito con el tercero, el documento cruce y lo que falta— y una segunda línea con el mismo tercero para el gasto real. El contador completa el gasto, el
+    /// IVA y las retenciones y contabiliza; lo legalizado se reconoce por la cuenta, el tercero y el cruce.
+    /// </summary>
+    private async Task PrellenarLegalizacionAsync(Guid egreso)
+    {
+        var r = await Recaudo.EgresosPorLegalizarAsync(todos: false);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar el egreso por legalizar."); return; }
+        if (r.Value?.FirstOrDefault(e => e.PublicId == egreso) is not { } e)
+        {
+            await Notification.WarningAsync("Ese egreso ya no tiene nada por legalizar.");
+            return;
+        }
+        if (e.AccountCode is null)
+        {
+            await Notification.WarningAsync($"El egreso {e.Number} no tiene la cuenta de su concepto en la matriz de Recaudo: no se puede proponer la legalización.");
+            return;
+        }
+        var b = await Contabilidad.BuscarCuentasAsync(e.AccountCode, "CNT", onlyMovement: false);
+        var cuenta = b.IsSuccess ? b.Value!.FirstOrDefault(c => c.Code == e.AccountCode) : null;
+        var tercero = new IngenIA365ERP.Shared.Components.Shared.PersonSearchPicker.PersonSearchItem
+        {
+            PublicId = e.BeneficiaryPersonPublicId, IdentificationNumber = e.BeneficiaryTaxId ?? string.Empty, FullName = e.BeneficiaryName,
+        };
+        _m.Descripcion = $"Legalización del egreso de caja {e.Number} · {e.ConceptName} · {e.BeneficiaryName}";
+        _m.Lineas.Clear();
+        _m.Lineas.Add(new LineaDeComprobanteModelo
+        {
+            Cuenta = cuenta, Tercero = tercero, SucursalPublicId = _ajustes.ProposedBranchPublicId, TipoCruce = e.CrossDocumentTypeCode, NumeroCruce = e.CrossDocument,
+            Credito = e.Pending, Detalle = $"Legaliza el egreso {e.Number}",
+        });
+        _m.Lineas.Add(new LineaDeComprobanteModelo { Tercero = tercero, SucursalPublicId = _ajustes.ProposedBranchPublicId, Detalle = e.Reason });
+        await Notification.InfoAsync($"Comprobante propuesto para legalizar {e.Pending:N0} del egreso {e.Number}: complete el gasto, el IVA y las retenciones y contabilice.");
     }
 
     /// <summary>Un comprobante en blanco: el tipo y la fecha del anterior (o el primero y hoy) y una línea con la sucursal propuesta.</summary>
