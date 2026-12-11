@@ -1,7 +1,8 @@
-using IngenIA365ERP.Application.Common.Integration.Receipts;
+﻿using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Payroll.Services;
+using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Adjustments;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using Microsoft.EntityFrameworkCore;
@@ -72,8 +73,13 @@ public sealed class NotasDeAjuste(IApplicationDbContext db, IAjustesEnRecaudo re
         return new AdjustmentNoteLineDto(l.Ordinal, persona.PublicId, persona.Document, persona.Name, l.Kind.ToString(), l.Operation.ToString(),
             ContenidoDeLaNota.Lado(l.Kind, l.Operation), l.Amount, l.ProductPublicId, l.ProductNumber, concepto?.PublicId, concepto?.Code, concepto?.Name,
             l.LoanModality, l.AccountModality, cuenta?.PublicId, cuenta?.Code, cuenta?.Name, tercero?.PublicId, tercero?.Name, centro?.Item1, centro?.Item2,
-            sucursal?.Item1, sucursal?.Item2, l.CrossDocument, l.Detail, l.ReceiptPublicId, l.ReceiptNumber, l.CreditBalancePublicId, l.CrossDocumentType);
+            sucursal?.Item1, sucursal?.Item2, l.CrossDocument, l.Detail, l.ReceiptPublicId, l.ReceiptNumber, l.CreditBalancePublicId, l.CrossDocumentType,
+            cuenta is null ? null : ReglasDe(cuenta));
     }
+
+    /// <summary>Lo que exige la cuenta contable de una línea, como lo da la lista de cuentas de la nota.</summary>
+    public static CuentaDeAjusteDto ReglasDe(ChartOfAccount c) => new(c.PublicId, c.Code, c.Name, c.RequiresThirdParty, c.RequiresCrossDocument,
+        c.RequiresCostCenter, c.Nature.ToString(), c.RequiresBranch, c.RequiresTaxBase);
 
     /// <summary>
     /// Convierte las filas en líneas nuevas de la nota <paramref name="nota"/> (ordinal = fila). Resuelve todo de una vez y devuelve <b>todos</b> los errores por
