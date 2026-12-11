@@ -194,7 +194,7 @@ public class ProcesoDeCausacionTests : IAsyncLifetime
     /// 2026-11-16 (feature 024, fase 4): con <c>Causacion.Momento = InicioDelCiclo</c> y el interés corriente en «Manual», el ciclo no reconoce; el
     /// proceso de la clase «reconocer» arma la cuota que se cruza con el ciclo —lo que va a causar desde el día siguiente al último causado hasta su
     /// vencimiento—, y en firme (cuatro ojos) escribe la fila <c>PeriodRecognition</c> y emite <c>CuotaReconocida</c>; la causación siguiente lo consume.
-    /// Un segundo reconocimiento que se cruza con el que está en firme no se arma.
+    /// Un segundo reconocimiento del mismo rango se arma, pero deja fuera la cuota ya reconocida.
     /// </summary>
     [Fact]
     public async Task Reconocer_la_cuota_del_ciclo_la_arma_en_borrador_y_en_firme_la_reconoce_y_la_causacion_la_consume()
@@ -230,7 +230,8 @@ public class ProcesoDeCausacionTests : IAsyncLifetime
         (await _c.Db.IntegrationMessages.CountAsync(m => m.Type == CuotaReconocidaV1.Type)).Should().Be(1);
 
         var otro = await ArmarAsync(Hoy, new DateOnly(2026, 12, 31), clase: AccrualProcessKind.PeriodRecognition);
-        otro.Error.Code.Should().Be(ErroresDeProcesosDeCausacion.CodigoSeCruza, "el ciclo ya está reconocido por un proceso en firme de la misma clase");
+        otro.IsSuccess.Should().BeTrue("un reconocimiento no se cruza con otro en firme: cada cuota se reconoce una vez");
+        (await LineasAsync(otro.Value.PublicId)).Should().ContainSingle().Which.Reason.Should().Be(AccrualExclusionReason.AlreadyRecognized);
 
         await _c.CausarHastaAsync(D2.AddDays(1));
         var causado = await _c.Db.LoanTransactions.AsNoTracking()
