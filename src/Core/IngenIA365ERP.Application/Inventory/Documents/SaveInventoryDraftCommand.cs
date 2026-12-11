@@ -107,7 +107,8 @@ public sealed class SaveInventoryDraftCommandHandler(
     ReglasDeSeguimiento? seguimiento = null,
     ILectorDeParametros? parametros = null)
     : IRequestHandler<SaveInventoryDraftCommand, Result<InventoryDocumentDto>>,
-      IRequestHandler<CalcularBorradorDeVentaQuery, Result<CalculoDeVentaDto>>
+      IRequestHandler<CalcularBorradorDeVentaQuery, Result<CalculoDeVentaDto>>,
+      IRequestHandler<Purchasing.CalcularBorradorDeCompraQuery, Result<Purchasing.CalculoDeCompraDto>>
 {
     private readonly IReadOnlyList<IBorradorDeGrupo> _deGrupo = borradoresDeGrupo?.ToList() ?? [];
 
@@ -129,6 +130,29 @@ public sealed class SaveInventoryDraftCommandHandler(
             var r = await ProcesarAsync(new SaveInventoryDraftCommand(request.DocumentPublicId, DocumentClassGroup.Sales, request.Draft),
                 async (documento, delGrupo) => calculo = await CalculoDeVenta.ArmarAsync(db, documento, delGrupo, ct), ct);
             return r.IsFailure ? Result.Failure<CalculoDeVentaDto>(r.Error) : Result.Success(calculo!);
+        }
+        finally
+        {
+            db.DescartarCambios();
+        }
+    }
+
+    /// <summary>
+    /// 2026-12-10 (pedido del dueño): los impuestos y los totales de la compra sin guardar (la recepción, la factura del proveedor y la compra
+    /// directa mientras se digitan). El mismo guardado hasta el punto de escribir, con el documento en memoria; se descarta todo.
+    /// </summary>
+    public async Task<Result<Purchasing.CalculoDeCompraDto>> Handle(Purchasing.CalcularBorradorDeCompraQuery request, CancellationToken ct)
+    {
+        Purchasing.CalculoDeCompraDto? calculo = null;
+        try
+        {
+            var r = await ProcesarAsync(new SaveInventoryDraftCommand(request.DocumentPublicId, DocumentClassGroup.Purchases, request.Draft),
+                (documento, delGrupo) =>
+                {
+                    calculo = Purchasing.CalculoDeCompraEnVivo.Armar(documento, delGrupo);
+                    return Task.CompletedTask;
+                }, ct);
+            return r.IsFailure ? Result.Failure<Purchasing.CalculoDeCompraDto>(r.Error) : Result.Success(calculo!);
         }
         finally
         {
@@ -436,7 +460,8 @@ public sealed class SaveInventoryDraftCommandHandler(
 
         if (alCalcular is not null)
         {
-            await alCalcular(documento, delGrupo);
+            // 2026-12-10: el cálculo recibe todos los avisos (comunes, del grupo y de la clase), los mismos que devolvería guardar.
+            await alCalcular(documento, delGrupo with { Avisos = avisos });
             return Result.Success<InventoryDocumentDto>(null!);
         }
 

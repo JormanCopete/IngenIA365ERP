@@ -94,10 +94,11 @@
     /// Pregunta a Contabilidad por el borrador. <c>true</c> si se puede seguir con la confirmación: no aplica, es contabilizable, o no
     /// respondió y la política confirma con pendiente. Un fallo de la consulta no la impide: la confirmación vuelve a evaluar.
     /// </summary>
-    public async Task<bool> ValidarAsync()
+    /// <param name="borrador">2026-12-10: el borrador recién guardado, cuando la pantalla confirma sin haberse vuelto a pintar (si no, <see cref="Documento"/>).</param>
+    public async Task<bool> ValidarAsync(Guid? borrador = null)
     {
         Limpiar();
-        if (Documento is not { } documento) return true;
+        if ((borrador ?? Documento) is not { } documento) return true;
         using var carga = _carga.Iniciar();
         StateHasChanged();
         var r = await Inventario.ValidarConContabilidadAsync(documento);

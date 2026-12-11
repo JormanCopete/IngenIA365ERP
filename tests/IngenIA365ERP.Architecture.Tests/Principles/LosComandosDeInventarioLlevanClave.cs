@@ -211,7 +211,7 @@ public class LosComandosDeInventarioLlevanClave
 
     /// <summary>
     /// I5, T773 (T808; api.md §2.3, §14): toda escritura de <c>/api/inventory/purchases</c> (POST o PUT publicada en <c>PurchasesEndpoints</c>)
-    /// lleva <c>ConClaveDeOperacion()</c>, salvo el prellenado desde el XML, que es una consulta. El ciclo común de solicitudes, órdenes y
+    /// lleva <c>ConClaveDeOperacion()</c>, salvo el prellenado desde el XML y el cálculo en vivo de los impuestos (2026-12-10), que son consultas. El ciclo común de solicitudes, órdenes y
     /// costos adicionales la pone adentro de <c>CicloDeDocumentoRutas</c>. Además, las rutas de I5 están todas.
     /// </summary>
     [Fact]
@@ -229,7 +229,7 @@ public class LosComandosDeInventarioLlevanClave
             var m = escritura.Match(tramo);
             if (!m.Success) continue;
             revisadas++;
-            if (m.Groups["ruta"].Value == "/prefill") continue;
+            if (m.Groups["ruta"].Value is "/prefill" or "/calculate") continue;
             if (!tramo.Contains(".ConClaveDeOperacion()", StringComparison.Ordinal))
                 infractores.Add($"{m.Groups["ruta"].Value} sin ConClaveDeOperacion()");
         }

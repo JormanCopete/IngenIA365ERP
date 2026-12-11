@@ -172,9 +172,8 @@
                                     <td class="numero">
                                         @if (Editable)
                                         {
-                                            <input id="@($"compra-linea-{indice}-cantidad")" class="e-input numero" type="number" min="0" step="any" value="@l.Cantidad.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                                   data-lector="#compra-producto" data-ayuda="La cantidad que se pide. Enter o Tab vuelven al campo de producto."
-                                                   @onchange="@(e => { if (decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)) l.Cantidad = v; })" />
+                                            <CampoDeValor Id="@($"compra-linea-{indice}-cantidad")" Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => l.Cantidad = v ?? 0m)"
+                                                          data-lector="#compra-producto" Ayuda="La cantidad que se pide. Enter o Tab vuelven al campo de producto." />
                                         }
                                         else { @l.Cantidad.ToString("N4") }
                                     </td>

@@ -226,6 +226,16 @@ public sealed class GetPurchaseDocumentQueryHandler(
                     TaxLines = previa.Value.Renglones.Select(r => new DocumentTaxLineDto(r.Linea, r.Kind, r.TaxRateCode, r.Rate, r.AmountPerUnit,
                         r.Base, r.Amount, r.Treatment, r.MunicipalityDaneCode, System.Text.Json.JsonSerializer.Serialize(r.Explicacion))).ToList(),
                 };
+                // 2026-12-10: el borrador abierto dice también que el proveedor no es responsable de IVA (antes sólo lo decía la respuesta
+                // de guardar, y la pantalla la reemplazaba al volver a leer el documento).
+                if (documento.Status == DocumentStatus.Draft && previa.Value.LineasSinIvaPorElProveedor is { Count: > 0 } sinIva
+                    && documento.CounterpartyPersonId is int personaId
+                    && await db.People.AsNoTracking().IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == personaId, ct) is { } vendedor)
+                    detalle = detalle with
+                    {
+                        Warnings = [.. detalle.Warnings, ReglasDelDocumento.ComoAviso(ErroresDeCompras.SupplierNotVatResponsible(
+                            Pos.BorradorDelPos.Nombre(vendedor), vendedor.PublicId, sinIva))],
+                    };
             }
         }
 

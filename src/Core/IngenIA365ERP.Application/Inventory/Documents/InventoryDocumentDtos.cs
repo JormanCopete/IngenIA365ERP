@@ -176,7 +176,11 @@ public sealed record DocumentSummaryDto(
     PostingMode? PostingMode,
     DocumentoReferidoDto? Voids,
     DocumentoReferidoDto? VoidedBy,
-    AprobacionPendienteDto? PendingApproval);
+    AprobacionPendienteDto? PendingApproval)
+{
+    /// <summary>2026-12-10: lo que queda por pagar (el total menos las retenciones), para las listas de compras.</summary>
+    public decimal? AmountDue { get; init; }
+}
 
 // ----------------------------------------------------------------------------------------------- detalle --
 

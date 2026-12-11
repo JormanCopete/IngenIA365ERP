@@ -11,6 +11,7 @@
 @inject INotificationService Notification
 @inject IJSRuntime JS
 @inject BusquedaDeProductosDeLaCooperativa BusquedaDeProductos
+@inject TraspasoACompraDirecta Traspaso
 @implements IAsyncDisposable
 
 <PageTitle>Compra directa - IngenIA365ERP</PageTitle>
@@ -113,68 +114,29 @@
                 }
                 <SelectorDeProducto Operacion="OperacionDeLaLinea.Compra" @ref="_selector" IdCampo="compra-producto" Etiqueta="Producto (F2)" Bodega="@_bodega" FlujoDeLinea="true" Elegido="@AgregarLineaAsync" />
             </div>
-            <div class="tabla-desplazable">
-                <table class="data-grid">
-                    <thead><tr><th>#</th><th>Producto</th><th>Unidad</th><th class="numero">Cantidad</th><th class="numero">Precio</th><th class="numero">Descuento</th><th class="numero">Subtotal</th><th></th></tr></thead>
-                    <tbody>
-                        @for (var i = 0; i < _lineas.Count; i++)
-                        {
-                            var indice = i;
-                            var l = _lineas[i];
-                            <tr data-zona-teclado data-linea data-siguiente="#compra-producto" data-enter="avanza" @onkeydown="@(e => TeclaEnLinea(e, indice))">
-                                <td>@(indice + 1)</td>
-                                <td>
-                                    @if (l.ProductPublicId is null)
-                                    {
-                                        <span class="texto-alerta">Sin producto: @l.DescripcionXml</span>
-                                    }
-                                    else
-                                    {
-                                        <span>@l.Producto@(l.Kind == ClaseServicio ? " (servicio: sólo va a la factura)" : "")</span>
-                                    }
-                                    @if (l.DelXml)
-                                    {
-                                        <div class="texto-tenue">
-                                            XML: @(l.CodigoProveedor is { } codigo ? $"{codigo} · " : "")@l.DescripcionXml@(l.UnidadXml is { } ux ? $" · unidad {ux}" : "")
-                                        </div>
-                                        <div class="@(EsPorConfirmar(l.Emparejado) || l.SinUnidad ? "texto-alerta" : "texto-tenue")">
-                                            @TextoDeEmparejado(l.Emparejado)@(l.SinUnidad ? " · el producto no tiene la unidad del proveedor: elija una y deje la nota aclaratoria" : "")
-                                        </div>
-                                        @if (!string.IsNullOrWhiteSpace(l.CodigoProveedor) && l.ProductPublicId is not null && l.Emparejado != EmparejadoPorEquivalencia)
-                                        {
-                                            <label class="campo-check"><input type="checkbox" checked="@l.Recordar" @onchange="@(e => l.Recordar = e.Value is true)" tabindex="-1" /> Recordar para este proveedor</label>
-                                        }
-                                        <SfButton CssClass="e-flat e-small" tabindex="-1" OnClick="@(() => ElegirProductoPara(l))">@(l.ProductPublicId is null ? "Elegir producto" : "Cambiar producto")</SfButton>
-                                    }
-                                </td>
-                                <td>
-                                    @if (l.Unidades.Count > 1)
-                                    {
-                                        <select class="e-input" tabindex="-1" value="@(l.UnitPublicId?.ToString() ?? "")" @onchange="@(e => CambiarUnidad(l, e.Value?.ToString()))">
-                                            @foreach (var u in l.Unidades) { <option value="@u.PublicId">@u.Code</option> }
-                                        </select>
-                                    }
-                                    else
-                                    {
-                                        @l.Unidad
-                                    }
-                                </td>
-                                <td class="numero"><CampoDeValor Id="@($"compra-linea-{indice}-cantidad")" Decimales="4" Valor="@l.Cantidad" ValorChanged="@(v => l.Cantidad = v ?? 0m)" data-lector="#compra-producto"
-                                                                 Ayuda="La cantidad recibida. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto." /></td>
-                                <td class="numero"><CampoDeValor Decimales="2" Valor="@l.Precio" ValorChanged="@(v => l.Precio = v ?? 0m)" Ayuda="El precio unitario antes de impuestos. Enter pasa al descuento." /></td>
-                                <td class="numero"><CampoDeValor Decimales="2" Valor="@l.Descuento" ValorChanged="@(v => l.Descuento = v ?? 0m)" Ayuda="El descuento de la línea en pesos. Enter vuelve al campo de producto." /></td>
-                                <td class="numero">@((l.Cantidad * l.Precio - l.Descuento).ToString("N2"))</td>
-                                <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" tabindex="-1" OnClick="@(() => QuitarLinea(indice))" title="Quitar la línea (Ctrl+Supr)" /></td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-            @if (_lineas.Count > 0)
-            {
-                <p class="texto-tenue">@_lineas.Count línea(s) · subtotal @_lineas.Sum(l => l.Cantidad * l.Precio - l.Descuento).ToString("N2")@(_xml is { } x ? $" · el XML: antes de impuestos {x.Totals.TaxExclusive:N2}, con impuestos {x.Totals.TaxInclusive:N2}, a pagar {x.Totals.Payable:N2}" : "")</p>
-            }
-            <p class="texto-tenue">Los impuestos y las retenciones los calcula el servidor con el catálogo vigente a la fecha, el concepto de cada producto y el régimen de las dos partes; se ven en el resultado.</p>
+            <LineasDeCompra @ref="_grilla" Lineas="@_lineas" Editable="true" Prefijo="compra" Catalogo="@_catalogo" CtrlSuprEnLaFila="true"
+                            NotaDeServicio="servicio: sólo va a la factura" Cambio="@MarcarCambio" ElegirProducto="@ElegirProductoPara"
+                            Resumen="@(_xml is { } x ? $" · el XML: antes de impuestos {x.Totals.TaxExclusive:N2}, con impuestos {x.Totals.TaxInclusive:N2}, a pagar {x.Totals.Payable:N2}" : null)" />
+            @* 2026-12-10 (pedido del dueño): los impuestos, las retenciones y el total mientras se digita, sin guardar nada (POST /purchases/calculate
+               con la recepción y los servicios). Es la vista previa: el valor definitivo lo calcula la factura al confirmar. *@
+            <IndicadorDeCarga Cargando="@_calculo.Calculando" Texto="Calculando impuestos…" Compacto="true">
+                @if (_calculo.Error is { } errorDeCalculo)
+                {
+                    <p class="texto-tenue">Los impuestos se calculan cuando la compra está completa: @errorDeCalculo</p>
+                }
+                @if (_calculo.Ultimo is { } calculo)
+                {
+                    <ImpuestosDeCompra Renglones="@calculo.TaxLines" Totales="@calculo.Totals" />
+                    @if (_xml is { } xx)
+                    {
+                        <p class="@(Math.Abs(calculo.Totals.TaxTotal - IvaDelXml(xx)) > 1m || Math.Abs(calculo.Totals.Total - xx.Totals.TaxInclusive) > 1m ? "texto-alerta" : "texto-tenue")">
+                            Frente al XML: IVA @calculo.Totals.TaxTotal.ToString("N2") (XML @IvaDelXml(xx).ToString("N2")) · total antes de retenciones
+                            @calculo.Totals.Total.ToString("N2") (XML @xx.Totals.TaxInclusive.ToString("N2")).
+                        </p>
+                    }
+                }
+            </IndicadorDeCarga>
+            <p class="texto-tenue">Los impuestos y las retenciones los calcula el servidor con el catálogo vigente a la fecha, el concepto de cada producto y el régimen de las dos partes.</p>
             @* 2026-11-14: lo que no cuadra con el XML se confirma con una nota aclaratoria (decisión del dueño). *@
             @if (RequiereNota)
             {
@@ -197,10 +159,10 @@
             <ResultadoDeValidacionPrevia @ref="_validacion" />
             @* 2026-11-13: si el cálculo deja el IVA por fuera porque el proveedor no es responsable de IVA, el servidor no confirma sin que
                quien compra lo acepte. Si la factura trae IVA, lo que falta es el perfil tributario del proveedor (Personas). *@
-            @if (_sinIva is not null)
+            @if (AvisoSinIva is { } sinIva)
             {
                 <div class="aviso aviso-alerta" role="alert">
-                    <p>@_sinIva</p>
+                    <p>@sinIva</p>
                     <label class="campo-check">
                         <input type="checkbox" checked="@_aceptaSinIva" @onchange="@(e => _aceptaSinIva = e.Value is true)" />
                         La factura del proveedor no trae IVA: confirmar la compra sin IVA.
@@ -241,48 +203,24 @@
         }
     </IndicadorDeCarga>
 </div>
+<AvisoDeCambiosSinGuardar HayCambios="@(_paso == 2 && _lineas.Count > 0)" Mensaje="La compra no se ha confirmado. Si sale ahora, se pierde lo digitado." />
 </PermissionGate>
 
 @code {
-    /// <summary>Una unidad que la línea puede usar: la base o una alterna de compra, con su código DIAN.</summary>
-    private sealed record UnidadDeLinea(Guid PublicId, string Code, string? Dian);
-
-    private sealed class LineaForm
-    {
-        public Guid? ProductPublicId { get; set; }
-        public string Producto { get; set; } = "";
-        public int Kind { get; set; } = 1;
-        public Guid? UnitPublicId { get; set; }
-        public string Unidad { get; set; } = "";
-        public List<UnidadDeLinea> Unidades { get; set; } = [];
-        public decimal Cantidad { get; set; } = 1m;
-        public decimal Precio { get; set; }
-        public decimal Descuento { get; set; }
-
-        // 2026-11-14: lo que trae la línea del XML.
-        public bool DelXml { get; set; }
-        public string? CodigoProveedor { get; set; }
-        public string DescripcionXml { get; set; } = "";
-        public string? UnidadXml { get; set; }
-        public string? Emparejado { get; set; }
-        public bool Recordar { get; set; }
-        public bool SinUnidad { get; set; }
-    }
-
-    private const int ClaseServicio = 2;
-    private const string EmparejadoPorEquivalencia = "Equivalencia";
-    private const string EmparejadoAMano = "AMano";
     private const string RequiereNotaAclaratoria = "Inventory.Purchase.XmlClarificationRequired";
 
     private readonly EstadoDeCarga _carga = new(), _guardado = new(), _leyendo = new();
     private ClaveDeOperacion _clave = new();
     private const string ProveedorNoResponsableDeIva = "Inventory.Purchase.SupplierNotVatResponsible";
-    private string? _sinIva;
+    private string? _sinIvaAlConfirmar;
     private bool _aceptaSinIva;
     private List<TipoDeDocumentoDto> _tipos = [];
     private List<BodegaDto> _bodegas = [];
-    private List<LineaForm> _lineas = [];
-    private Dictionary<Guid, UnidadDeMedidaDto> _unidades = [];
+    private List<LineaDeCompraEnPantalla> _lineas = [];
+    private CatalogoDeLineasDeCompra _catalogo = null!;
+    private CalculoEnVivoDeCompra _calculo = null!;
+    private LineasDeCompra? _grilla;
+    private int _cambios;
     private PersonSearchPicker.PersonSearchItem? _proveedor;
     private Guid? _bodega, _tipoRecepcion, _tipoFactura;
     private DateOnly? _fecha, _emision, _vence;
@@ -302,7 +240,12 @@
     private PrellenadoDeFacturaDto? _xml;
     private string? _nitDesconocido, _nota;
     private List<string>? _motivosXml;
-    private LineaForm? _asignando;
+    private LineaDeCompraEnPantalla? _asignando;
+
+    /// <summary>2026-12-10: el proveedor no responsable de IVA, por el cálculo en vivo o por la respuesta de confirmar.</summary>
+    private string? AvisoSinIva => _calculo.Ultimo?.Warnings.FirstOrDefault(a => a.Code == ProveedorNoResponsableDeIva)?.Message ?? _sinIvaAlConfirmar;
+
+    private static decimal IvaDelXml(PrellenadoDeFacturaDto x) => x.Lines.Sum(l => l.Taxes.Sum(t => t.Amount));
 
     private bool PuedeAbrir => _proveedor is not null && _bodega is not null && _tipoRecepcion is not null && _tipoFactura is not null
                                && !string.IsNullOrWhiteSpace(_numero) && _emision is not null && (_formaDePago == "Cash" || _vence is not null)
@@ -313,6 +256,8 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _catalogo = new CatalogoDeLineasDeCompra(Inventario);
+        _calculo = new CalculoEnVivoDeCompra(Compras, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
         using var carga = _carga.Iniciar();
         _modoDeBusqueda = await BusquedaDeProductos.ModoAsync();
         var tipos = await Inventario.ListarTiposAsync(grupo: 1);
@@ -320,6 +265,12 @@
         var bodegas = await Inventario.ListarBodegasAsync();
         _bodegas = bodegas.IsSuccess ? [.. (bodegas.Value ?? []).Where(b => !b.IsTransit && b.IsActive)] : [];
         NuevaCompra();
+        // 2026-12-10: la factura del proveedor con mercancía sin recepción manda aquí su XML ya leído («Registrarla como compra directa»).
+        if (Traspaso.Tomar() is { } traspaso)
+        {
+            if (traspaso.Proveedor is not null) _proveedor = traspaso.Proveedor;
+            await AplicarXmlAsync(traspaso.Xml);
+        }
     }
 
     private void NuevaCompra()
@@ -327,9 +278,10 @@
         _clave = new ClaveDeOperacion();
         _paso = 1;
         _resultado = null;
-        _sinIva = null;
+        _sinIvaAlConfirmar = null;
         _aceptaSinIva = false;
         _lineas = [];
+        _calculo.Limpiar();
         _numero = _prefijo = _cufe = _remision = null;
         _fecha = _emision = DateOnly.FromDateTime(DateTime.Today);
         _vence = null;
@@ -366,7 +318,12 @@
         var r = await Compras.PrellenarAsync(e.File.Name, memoria.ToArray(), proveedor: _proveedor?.PublicId);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer el archivo."); return; }
 
-        var x = r.Value;
+        await AplicarXmlAsync(r.Value);
+    }
+
+    /// <summary>Llena el proveedor, la factura y las líneas con lo leído del XML (aquí o en la factura del proveedor que la mandó).</summary>
+    private async Task AplicarXmlAsync(PrellenadoDeFacturaDto x)
+    {
         _xml = x;
         _motivosXml = null;
         _nota = null;
@@ -378,105 +335,39 @@
             _proveedor = new PersonSearchPicker.PersonSearchItem { PublicId = persona, IdentificationNumber = x.Supplier.DocumentNumber, FullName = x.Supplier.Name };
         _nitDesconocido = _proveedor is null ? $"{x.Supplier.DocumentNumber} · {x.Supplier.Name}" : null;
 
-        await CargarUnidadesAsync();
-        var lineas = new List<LineaForm>();
-        foreach (var l in x.Lines) lineas.Add(await LineaDelXmlAsync(l));
+        var lineas = new List<LineaDeCompraEnPantalla>();
+        foreach (var l in x.Lines) lineas.Add(await _catalogo.DesdeXmlAsync(l));
         _lineas = lineas;
+        MarcarCambio();
 
         var sinProducto = _lineas.Count(l => l.ProductPublicId is null);
         await Notification.InfoAsync($"Factura {x.Prefix}{x.Number} leída: {x.Lines.Count} línea(s), a pagar {x.Totals.Payable:N2}"
             + (sinProducto > 0 ? $"; {sinProducto} sin producto: elíjalo en el paso de los productos." : "."));
     }
 
-    private async Task CargarUnidadesAsync()
-    {
-        if (_unidades.Count > 0) return;
-        var r = await Inventario.ListarUnidadesAsync(incluirInactivas: true);
-        _unidades = r.IsSuccess ? (r.Value ?? []).ToDictionary(u => u.PublicId) : [];
-    }
-
-    private async Task<LineaForm> LineaDelXmlAsync(LineaDelXmlDto l)
-    {
-        var linea = new LineaForm
-        {
-            DelXml = true,
-            CodigoProveedor = string.IsNullOrWhiteSpace(l.SupplierItemCode) ? null : l.SupplierItemCode.Trim(),
-            DescripcionXml = l.Description,
-            UnidadXml = string.IsNullOrWhiteSpace(l.UnitCode) ? null : l.UnitCode.Trim(),
-            Cantidad = l.Quantity,
-            Precio = l.UnitPrice,
-            Descuento = l.Discount,
-            Emparejado = l.MatchedBy,
-        };
-        // Recordar se propone en lo que hay que confirmar (referencia o código interno); lo de la equivalencia o el código de barras ya se reconoce solo.
-        linea.Recordar = EsPorConfirmar(l.MatchedBy) && linea.CodigoProveedor is not null;
-        if (l.SuggestedProductPublicId is { } producto) await AsignarProductoAsync(linea, producto, l.SuggestedUnitPublicId, l.UnitMatched);
-        return linea;
-    }
-
     /// <summary>
-    /// Pone el producto en la línea con sus unidades de compra. La unidad: la que sugirió el servidor; si no, la del código DIAN del XML; si el producto
-    /// no la tiene, la de compra por defecto o la base, y la línea queda «sin la unidad del proveedor» (pide la nota aclaratoria).
+    /// 2026-12-10: cualquier cambio de las líneas. Programa la vista previa de los impuestos: la recepción con todas las líneas —los servicios
+    /// también, que la recepción admite con aviso—, sin guardar nada.
     /// </summary>
-    private async Task AsignarProductoAsync(LineaForm linea, Guid productoPublicId, Guid? unidadSugerida, bool? unidadCoincide)
+    private void MarcarCambio()
     {
-        var r = await Inventario.ObtenerProductoAsync(productoPublicId);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer el producto."); return; }
-        var p = r.Value;
-        linea.ProductPublicId = p.PublicId;
-        linea.Producto = $"{p.Code} · {p.Name}";
-        linea.Kind = p.Kind;
-        linea.Unidades = [new UnidadDeLinea(p.BaseUnit.PublicId, p.BaseUnit.Code, Dian(p.BaseUnit.PublicId)),
-            .. p.Units.Where(u => u.Usage != 2).Select(u => new UnidadDeLinea(u.Unit.PublicId, u.Unit.Code, Dian(u.Unit.PublicId)))];
-        var porDefecto = p.Units.FirstOrDefault(u => u.IsDefaultPurchase && u.Usage != 2)?.Unit.PublicId ?? p.BaseUnit.PublicId;
-
-        Guid unidad;
-        if (unidadSugerida is { } sugerida && linea.Unidades.Any(u => u.PublicId == sugerida))
-        {
-            unidad = sugerida;
-            linea.SinUnidad = unidadCoincide == false;
-        }
-        else if (linea.UnidadXml is not { } codigo)
-        {
-            unidad = porDefecto;
-            linea.SinUnidad = false;
-        }
-        else
-        {
-            var coincide = linea.Unidades.FirstOrDefault(u => string.Equals(u.Dian, codigo, StringComparison.OrdinalIgnoreCase));
-            unidad = coincide?.PublicId ?? porDefecto;
-            linea.SinUnidad = coincide is null;
-        }
-        linea.UnitPublicId = unidad;
-        linea.Unidad = linea.Unidades.First(u => u.PublicId == unidad).Code;
+        _cambios++;
+        _calculo.Programar(_cambios, () =>
+            _tipoRecepcion is null || _proveedor is null || _bodega is null || _lineas.Count == 0
+            || _lineas.Any(l => l.ProductPublicId is null || l.UnitPublicId is null)
+                ? (null, null)
+                : (null, new BorradorDeCompraRequest(_tipoRecepcion.Value, _fecha, _bodega, _proveedor.PublicId,
+                    string.IsNullOrWhiteSpace(_remision) ? null : _remision, null, null, null, _lineas.Select(Linea).ToList())));
     }
 
-    private string? Dian(Guid unidad) => _unidades.TryGetValue(unidad, out var u) ? u.DianUnitCode : null;
+    private static LineaDeCompraRequest Linea(LineaDeCompraEnPantalla l) =>
+        new(null, l.ProductPublicId!.Value, l.UnitPublicId!.Value, l.Cantidad, l.Precio, DiscountAmount: l.Descuento > 0m ? l.Descuento : null);
 
-    private void ElegirProductoPara(LineaForm linea)
+    private void ElegirProductoPara(LineaDeCompraEnPantalla linea)
     {
         _asignando = linea;
         _enfocar = "#compra-producto";
     }
-
-    private void CambiarUnidad(LineaForm linea, string? valor)
-    {
-        if (!Guid.TryParse(valor, out var unidad) || linea.Unidades.FirstOrDefault(u => u.PublicId == unidad) is not { } elegida) return;
-        linea.UnitPublicId = elegida.PublicId;
-        linea.Unidad = elegida.Code;
-    }
-
-    private static bool EsPorConfirmar(string? forma) => forma is "Referencia" or "CodigoInterno";
-
-    private static string TextoDeEmparejado(string? forma) => forma switch
-    {
-        EmparejadoPorEquivalencia => "Reconocido por la equivalencia de este proveedor",
-        "CodigoDeBarras" => "Reconocido por el código de barras",
-        "Referencia" => "Reconocido por la referencia del producto: confírmelo",
-        "CodigoInterno" => "Reconocido por el código interno del producto: confírmelo",
-        EmparejadoAMano => "Elegido a mano",
-        _ => "No se reconoció: elija el producto",
-    };
 
     private string MotivoLocal()
     {
@@ -492,52 +383,18 @@
 
     private async Task AgregarLineaAsync(ProductoElegido elegido)
     {
+        if (_grilla is null) return;
         // 2026-11-14: con una línea del XML esperando su producto, lo elegido va a esa línea.
-        if (_asignando is { } destino)
+        if (_asignando is { } destino && _lineas.Contains(destino))
         {
             _asignando = null;
-            await CargarUnidadesAsync();
-            await AsignarProductoAsync(destino, elegido.Producto.PublicId, null, null);
-            destino.Emparejado = EmparejadoAMano;
-            destino.Recordar = destino.CodigoProveedor is not null;
-            _enfocar = "#compra-producto";
+            await _grilla.AsignarAManoAsync(destino, elegido);
             return;
         }
-
-        var producto = await Inventario.ObtenerProductoAsync(elegido.Producto.PublicId);
-        if (!producto.IsSuccess || producto.Value is null) { await Notification.ErrorAsync(producto.ErrorMessage ?? "No se pudo leer el producto."); return; }
-        var p = producto.Value;
-        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
-        var unidad = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId;
-        var cantidad = elegido.Cantidad ?? 1m;
-        if (_lineas.FirstOrDefault(l => l.ProductPublicId == p.PublicId && l.UnitPublicId == unidad && !l.DelXml) is { } existente)
-        {
-            existente.Cantidad += cantidad; // el lector suma sobre la línea ya leída
-            if (elegido.PideCantidad) _enfocar = $"#compra-linea-{_lineas.IndexOf(existente)}-cantidad";
-            return;
-        }
-        var codigoDeUnidad = empaque?.Unit.Code ?? p.BaseUnit.Code;
-        _lineas.Add(new LineaForm
-        {
-            ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}", Kind = p.Kind, UnitPublicId = unidad, Unidad = codigoDeUnidad,
-            Unidades = [new UnidadDeLinea(unidad, codigoDeUnidad, null)], Cantidad = cantidad,
-        });
+        _asignando = null;
         // C3 (2026-11-12): el selector se vacía solo y conserva el foco para la lectura siguiente; sólo lo elegido de la lista en «EnElCampo»
-        // lleva a la cantidad. Antes iba siempre a la cantidad y la segunda lectura del lector caía ahí como un número enorme.
-        if (elegido.PideCantidad) _enfocar = $"#compra-linea-{_lineas.Count - 1}-cantidad";
-    }
-
-    private void QuitarLinea(int indice)
-    {
-        if (indice < 0 || indice >= _lineas.Count) return;
-        if (ReferenceEquals(_asignando, _lineas[indice])) _asignando = null;
-        _lineas.RemoveAt(indice);
-        _enfocar = "#compra-producto";
-    }
-
-    private void TeclaEnLinea(KeyboardEventArgs e, int indice)
-    {
-        if (e.CtrlKey && e.Key == "Delete") QuitarLinea(indice);
+        // lleva a la cantidad (lo resuelve la grilla con PideCantidad).
+        await _grilla.AgregarAsync(elegido);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -578,6 +435,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _calculo.Dispose();
         if (_registroDeTeclas is > 0)
         {
             try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
@@ -591,6 +449,7 @@
     {
         _paso = 2;
         _enfocar = "#compra-producto";
+        MarcarCambio();
     }
 
     private async Task ComprarAsync()
@@ -600,8 +459,8 @@
             await Notification.WarningAsync("Elija el producto de las líneas del XML que no se reconocieron, o quítelas.");
             return;
         }
-        var bienes = _lineas.Where(l => l.Kind != ClaseServicio).ToList();
-        var servicios = _lineas.Where(l => l.Kind == ClaseServicio).ToList();
+        var bienes = _lineas.Where(l => !l.EsServicio).ToList();
+        var servicios = _lineas.Where(l => l.EsServicio).ToList();
         if (bienes.Count == 0)
         {
             await Notification.WarningAsync("La compra sólo trae servicios, que no se reciben en bodega: regístrela en Compras → Facturas de proveedor.");
@@ -614,8 +473,6 @@
         }
 
         using var guardado = _guardado.Iniciar();
-        static LineaDeCompraRequest Linea(LineaForm l) =>
-            new(null, l.ProductPublicId!.Value, l.UnitPublicId!.Value, l.Cantidad, l.Precio, DiscountAmount: l.Descuento > 0m ? l.Descuento : null);
         var recepcion = new BorradorDeCompraRequest(_tipoRecepcion!.Value, _fecha, _bodega, _proveedor!.PublicId,
             string.IsNullOrWhiteSpace(_remision) ? null : _remision, null, null, null, bienes.Select(Linea).ToList());
         var factura = new FacturaDeCompraDirectaRequest(_tipoFactura!.Value, new DocumentoDelProveedorRequest(
@@ -627,14 +484,14 @@
                 _lineas.Where(l => l.DelXml).Select(l => new LineaXmlDeCompraRequest(l.ProductPublicId!.Value, l.UnitPublicId!.Value, l.CodigoProveedor, l.UnidadXml,
                     l.Recordar && l.CodigoProveedor is not null, l.SinUnidad)).ToList())
             : null;
-        var r = await Compras.CompraDirectaAsync(new CompraDirectaRequest(recepcion, factura, _sinIva is not null && _aceptaSinIva, xml,
+        var r = await Compras.CompraDirectaAsync(new CompraDirectaRequest(recepcion, factura, AvisoSinIva is not null && _aceptaSinIva, xml,
             servicios.Count == 0 ? null : servicios.Select(Linea).ToList()), _clave);
         if (!r.IsSuccess || r.Value is null)
         {
             if (r.ErrorCode == ProveedorNoResponsableDeIva)
             {
                 // No se guardó nada: se puede corregir el perfil del proveedor y volver a confirmar, o aceptar que va sin IVA.
-                _sinIva = r.ErrorMessage;
+                _sinIvaAlConfirmar = r.ErrorMessage;
                 _aceptaSinIva = false;
                 _clave = new ClaveDeOperacion();
                 return;
@@ -649,7 +506,7 @@
             if (_validacion?.MostrarRechazo(r) != true) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la compra.");
             return;
         }
-        _sinIva = null;
+        _sinIvaAlConfirmar = null;
         _motivosXml = null;
         _resultado = r.Value;
         _paso = 3;

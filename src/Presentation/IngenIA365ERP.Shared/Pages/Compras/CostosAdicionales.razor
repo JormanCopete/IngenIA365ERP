@@ -127,9 +127,7 @@
                     </select>
                 </label>
                 <label class="campo">Monto a repartir
-                    <input class="e-input numero" type="number" min="0" step="any" disabled="@(!Editable)" placeholder="lo que queda de la factura"
-                           value="@(_monto?.ToString(System.Globalization.CultureInfo.InvariantCulture))"
-                           @onchange="@(e => _monto = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null)" />
+                    <CampoDeValor Decimales="2" Deshabilitado="@(!Editable)" Placeholder="lo que queda de la factura" Valor="@_monto" ValorChanged="@(v => _monto = v)" />
                 </label>
             </div>
 
@@ -199,8 +197,8 @@
                                     @if (EsManual && Editable)
                                     {
                                         <td class="numero">
-                                            <input class="e-input numero" type="number" min="0" step="any" value="@(_manual.TryGetValue(linea, out var m) ? m.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")"
-                                                   @onchange="@(e => { if (decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)) _manual[linea] = v; else _manual.Remove(linea); })" />
+                                            <CampoDeValor Decimales="2" Valor="@(_manual.TryGetValue(linea, out var m) ? m : null)"
+                                                          ValorChanged="@(v => { if (v is { } valor) _manual[linea] = valor; else _manual.Remove(linea); })" />
                                         </td>
                                     }
                                 </tr>

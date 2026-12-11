@@ -57,7 +57,7 @@
                                         <td>@l.Unidad</td>
                                         <td class="numero">@l.Recibido.ToString("N4")</td>
                                         <td class="numero">@l.Devolvible.ToString("N4")</td>
-                                        <td class="numero"><input class="e-input numero" type="number" min="0" step="any" @bind="l.Cantidad" /></td>
+                                        <td class="numero"><CampoDeValor Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => l.Cantidad = v ?? 0m)" /></td>
                                     </tr>
                                 }
                             </tbody>
