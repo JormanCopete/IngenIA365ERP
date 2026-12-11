@@ -193,7 +193,10 @@ public sealed class VistaDeDocumentos(
                 d.ConfirmedByUserId is int c ? usuarios.GetValueOrDefault(c) : null,
                 d.PostingMode,
                 Referido(d.VoidsDocumentId), Referido(d.VoidedByDocumentId),
-                pendiente is null ? null : new AprobacionPendienteDto(pendiente.PublicId, pendiente.CurrentLevel));
+                pendiente is null ? null : new AprobacionPendienteDto(pendiente.PublicId, pendiente.CurrentLevel))
+            {
+                AmountDue = d.AmountDue,
+            };
         }).ToList();
 
         ReferenciaDto? Bodega(int? id) => id is int b && bodegas.TryGetValue(b, out var x) ? new ReferenciaDto(x.PublicId, x.Code, x.Name) : null;
