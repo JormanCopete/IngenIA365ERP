@@ -935,6 +935,8 @@ public static class DependencyInjection
         services.AddScoped<Lending.Ledger.VerificacionDelLibro>();
         services.AddScoped<Lending.Accrual.CicloDiarioDeCartera>();
         services.AddScoped<Lending.Accrual.CorreccionDeValorNacional>();
+        // 2026-12-11: el registro de las diferencias con fecha valor que comparten la corrección por valor nacional y la de la tasa de mora.
+        services.AddScoped<Lending.Accrual.AjusteDeCorreccionPorFechaValor>();
         services.AddScoped<Lending.Processes.IEjecutorDeCorridaDeCartera, Lending.Accrual.EjecutorDelCicloDiario>();
         services.AddScoped<Lending.Processes.IEjecutorDeCorridaDeCartera, Lending.Accrual.EjecutorDeLaCorreccionDeValorNacional>();
         services.AddSingleton<Common.NationalValues.IEfectoDeReplicacion, Lending.Accrual.EfectoDeReplicacionCorreccionDeValorNacional>();

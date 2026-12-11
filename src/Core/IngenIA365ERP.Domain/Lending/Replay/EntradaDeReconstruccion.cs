@@ -27,6 +27,26 @@ public sealed record CondicionesDeCredito(
     public decimal? MoraFijaEA { get; init; }
 
     /// <summary>
+    /// 2026-12-11 (decisión del dueño): las correcciones de la tasa de mora fija del crédito (versiones de condiciones <c>DefaultRateCorrection</c>), en
+    /// el orden en que se registraron, cada una con la fecha valor desde la que rige y la EA fija. Desde su <c>Desde</c> reemplaza la clase y la tasa
+    /// selladas (<see cref="ClaseDeMora"/>, <see cref="MoraFijaEA"/>, <see cref="FactorDeMora"/>); antes no cambia nada. Si dos rigen el mismo día, manda
+    /// la registrada después. La tasa general de mora de la empresa sigue mandando sobre todas, como sobre la sellada. Vacía = ninguna. (nuevo)
+    /// </summary>
+    public IReadOnlyList<ValorConVigencia<decimal>> CorreccionesDeMora { get; init; } = [];
+
+    /// <summary>
+    /// La clase de mora y la EA fija que rigen el día <paramref name="dia"/>: la última corrección registrada con <c>Desde ≤ dia</c> (mora fija con su
+    /// tasa) o, sin corrección que rija, las selladas. (nuevo)
+    /// </summary>
+    public (DefaultRateKind Clase, decimal? MoraFijaEA) MoraDelDia(DateOnly dia)
+    {
+        ValorConVigencia<decimal>? rige = null;
+        foreach (var c in CorreccionesDeMora)
+            if (c.Desde <= dia) rige = c;
+        return rige is null ? (ClaseDeMora, MoraFijaEA) : (DefaultRateKind.Fixed, rige.Valor);
+    }
+
+    /// <summary>
     /// 2026-11-24 (feature 025, HU2): la corriente pactada en mensual vencida (<c>LoanTermsVersion.MonthlyRate</c>); nula = en E.A. Con valor manda
     /// ella y <see cref="CondicionesDeCredito.TasaEfectivaAnual"/> es la E.A. derivada (informativa). (nuevo)
     /// </summary>

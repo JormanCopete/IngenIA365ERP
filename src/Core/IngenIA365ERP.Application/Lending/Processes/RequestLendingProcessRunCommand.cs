@@ -61,6 +61,8 @@ public static class ErroresDeCorridas
         // 2026-11-25 (feature 026).
         LendingProcessKind.BulkCharge => "cargos masivos",
         LendingProcessKind.BulkChargeVoid => "anulación de cargos masivos",
+        // 2026-12-11.
+        LendingProcessKind.DefaultRateCorrection => "corrección de la tasa de mora",
         _ => "proceso",
     };
 }

@@ -450,6 +450,11 @@ public static class ReconstruccionDeCredito
             if (tasa is { } t && !EquivalenciaDeTasas.EsTasaPactable(t))
                 throw new ReglaDeCarteraException(ProblemaDeCartera.Con(EquivalenciaDeTasas.CodigoTasaDemasiadoPrecisa,
                     $"La tasa sellada «{campo}» tiene más de seis decimales de fracción.", "field", campo));
+        // 2026-12-11: la tasa de cada corrección de la mora, igual que la sellada.
+        foreach (var correccion in c.CorreccionesDeMora)
+            if (!EquivalenciaDeTasas.EsTasaPactable(correccion.Valor))
+                throw new ReglaDeCarteraException(ProblemaDeCartera.Con(EquivalenciaDeTasas.CodigoTasaDemasiadoPrecisa,
+                    "La tasa sellada «defaultRate» de una corrección de la mora tiene más de seis decimales de fracción.", "field", "defaultRate"));
         // 2026-11-24 (feature 025, HU2): la mensual sellada admite ocho decimales y exige 30/360 lineal.
         if (c.TasaMensual is { } mv) EquivalenciaDeTasas.ValidarMensual(mv, c.Convencion, c.Equivalencia);
     }
@@ -1020,6 +1025,8 @@ public static class ReconstruccionDeCredito
             }
             // 2026-11-16 (feature 024): cada vigencia de la tasa general de mora cambia la tasa de la mora desde su día, como la usura.
             foreach (var t in _moraGeneral) Poner(t.ValidFrom.AddDays(-1));
+            // 2026-12-11: cada corrección de la tasa de mora del crédito también, desde su fecha valor.
+            foreach (var m in _c.CorreccionesDeMora) Poner(m.Desde.AddDays(-1));
             foreach (var u in entrada.UmbralesDeSuspension)
             {
                 Poner(u.Desde.AddDays(-1));
@@ -1263,12 +1270,17 @@ public static class ReconstruccionDeCredito
             return (ultima?.Ea, false);
         }
 
-        private EntradaDeTasaDelDia EntradaDeTasa(decimal? usura, DateOnly d) => new(_ctx.TasaCorrienteEA, _c.ClaseDeMora, _c.MoraFijaEA, _c.FactorDeMora,
-            usura, _c.SobretasaDeCargos, _c.Convencion, _c.Equivalencia, _c.Periodicidad)
+        private EntradaDeTasaDelDia EntradaDeTasa(decimal? usura, DateOnly d)
         {
-            MoraGeneralEA = MoraGeneral(d),
-            CorrienteMensual = _ctx.TasaCorrienteMensual,
-        };
+            // 2026-12-11: la mora del día con las correcciones de la tasa de mora que rigen ese día (DefaultRateCorrection); sin ellas, la sellada.
+            var (claseDeMora, moraFija) = _c.MoraDelDia(d);
+            return new(_ctx.TasaCorrienteEA, claseDeMora, moraFija, _c.FactorDeMora, usura, _c.SobretasaDeCargos, _c.Convencion, _c.Equivalencia,
+                _c.Periodicidad)
+            {
+                MoraGeneralEA = MoraGeneral(d),
+                CorrienteMensual = _ctx.TasaCorrienteMensual,
+            };
+        }
 
         /// <summary>
         /// 2026-11-16 (pedido del dueño; feature 024): la tasa general de mora que rige el día <paramref name="d"/> con lo conocido en R (la versión propia

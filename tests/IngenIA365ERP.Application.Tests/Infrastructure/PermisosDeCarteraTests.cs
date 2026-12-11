@@ -35,7 +35,7 @@ public class PermisosDeCarteraTests
         "Sessions.Close", "Guarantees.Read", "Guarantees.Manage", "Guarantees.Release", "PromissoryNotes.Manage", "CreditLimits.Read",
         "CreditLimits.Assign", "Blocks.Manage", "NumberReservations.Read",
         "Disbursements.Execute", "Disbursements.Void", "DisbursementOrders.Void", "DisbursementFiles.Generate", "Loans.Read", "Payoffs.Read",
-        "Payments.Simulate", "Payments.Reverse", "Payments.BackdateBeforeClose", "ValidationFailures.Confirm", "Integrity.Verify",
+        "Payments.Simulate", "Payments.Reverse", "Payments.BackdateBeforeClose", "ValidationFailures.Confirm", "Integrity.Verify", "Integrity.CorrectDefaultRate",
         "Messages.Read", "Messages.Reprocess", "Messages.SendNotApplicable", "Processes.View", "Processes.Run", "Reconciliation.View",
         "Ratings.Read", "Ratings.Override", "MonthlyClose.Execute", "MonthlyClose.Reopen", "ImpairmentModel.Manage", "ArrearsHistory.Import",
         "PortfolioEvaluations.Prepare", "PortfolioEvaluations.Apply",
@@ -85,8 +85,8 @@ public class PermisosDeCarteraTests
         // Feature 015, T0307: Lending.TestDoubles.Operate se dio de baja con los dobles (164 → 163).
         // Feature 024, fase 3: los cuatro del proceso de causación (163 → 167). 2026-11-18: las plantillas para firma (168). 2026-11-24: el cambio
         // de plazo (169). 2026-11-25: editar la solicitud radicada sin devolverla (170) y los cargos masivos (173). 2026-12-01: anular créditos de la carga (174)
-        // y las corridas masivas de aportes (176). 2026-12-04 (feature 035): las notas de ajuste de cartera (183).
-        Cartera.Should().HaveCount(183).And.OnlyHaveUniqueItems();
+        // y las corridas masivas de aportes (176). 2026-12-04 (feature 035): las notas de ajuste de cartera (183). 2026-12-11: corregir la tasa de mora (184).
+        Cartera.Should().HaveCount(184).And.OnlyHaveUniqueItems();
         LendingPermissionCatalogSeeder.Catalog.Select(p => $"{p.Resource}.{p.Action}")
             .Should().BeEquivalentTo(Cartera.Select(c => "Lending." + c));
         LendingPermissionCatalogSeeder.Catalog.Should().OnlyContain(p => !string.IsNullOrWhiteSpace(p.Description));
@@ -128,7 +128,7 @@ public class PermisosDeCarteraTests
         concedidos.Should().NotContain("Lending.Sessions.Vote");
         concedidos.Should().NotContain("Lending.NegotiatedRates.Approve", "administrar no es aprobar tasa (decisión del dueño del 2026-10-18, feature 014 D17)");
         concedidos.Should().NotContain(c => c.StartsWith("Lending.Adjustments.", StringComparison.Ordinal), "las notas de ajuste las asigna el administrador (feature 035, FR-010)");
-        concedidos.Should().HaveCount(183 - 4 - 1 - 1 - 7);
+        concedidos.Should().HaveCount(184 - 4 - 1 - 1 - 7);
         concedidos.Should().Contain(["Lending.Sessions.Close", "Lending.Disbursements.Execute", "Lending.Activation.Execute"]);
     }
 

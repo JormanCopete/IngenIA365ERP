@@ -53,6 +53,13 @@ public enum LendingProcessKind
 
     /// <summary>2026-11-25 (feature 026): la anulación de lo vivo de una corrida de cargos masivos. (nuevo)</summary>
     BulkChargeVoid = 10,
+
+    /// <summary>
+    /// 2026-12-11 (decisión del dueño): la corrección de la tasa de mora fija de unos créditos vivos con fecha valor: la corrida (ya terminada) que sella
+    /// la versión de condiciones <c>DefaultRateCorrection</c> y causa la diferencia de los días ya causados, como la corrección por valor nacional. No la
+    /// conduce el procesador: la corre el comando de soporte. (nuevo)
+    /// </summary>
+    DefaultRateCorrection = 11,
 }
 
 /// <summary>Estado de una corrida. <c>Running = 1</c> es el filtro del único «una corriendo por cooperativa».</summary>
@@ -82,6 +89,9 @@ public enum AccountingFactPartSource
 
     /// <summary>2026-11-24 (feature 025, fase 3): el recálculo de la carga desde el corte del proceso de causación <c>CutoverRecalculation</c>. (nuevo)</summary>
     CutoverRecalculation = 8,
+
+    /// <summary>2026-12-11: la corrección de la tasa de mora fija con fecha valor (corrida <c>DefaultRateCorrection</c>). (nuevo)</summary>
+    DefaultRateCorrection = 9,
 }
 
 /// <summary>Estado de una carga de migración (los estados de DT §2.3; el tipo no tenía nombre).</summary>

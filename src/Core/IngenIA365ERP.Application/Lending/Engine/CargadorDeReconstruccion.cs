@@ -160,7 +160,7 @@ public sealed class CargadorDeReconstruccion(IApplicationDbContext db, ISeriesRe
             try
             {
                 var entrada = new EntradaDeReconstruccion(
-                    ConLaCorreccionDelCorte(Condiciones(pactadas, AntesDeLasNovedades(suyas), leidas.Value), suyas) with
+                    ConLasCorreccionesDeMora(ConLaCorreccionDelCorte(Condiciones(pactadas, AntesDeLasNovedades(suyas), leidas.Value), suyas), suyas) with
                     {
                         CausacionDeSeguros = momentosDeSeguro.GetValueOrDefault(pactadas.CreditLineVersionId, InsuranceAccrualTiming.AtDueDate),
                         CausacionDeAdministracion = momentosDeAdministracion.GetValueOrDefault(pactadas.CreditLineVersionId, InsuranceAccrualTiming.AtDueDate),
@@ -355,6 +355,23 @@ public sealed class CargadorDeReconstruccion(IApplicationDbContext db, ISeriesRe
                 Convencion = correccion.DayCount,
                 Equivalencia = correccion.RateEquivalence,
             };
+    }
+
+    /// <summary>
+    /// 2026-12-11 (decisión del dueño): las correcciones de la tasa de mora fija (las versiones con causa <c>DefaultRateCorrection</c> conocidas en R, en
+    /// el orden en que se registraron), cada una con su fecha valor y su EA. A diferencia de la corrección del corte, que rige desde el origen, la
+    /// reconstrucción las aplica <b>día por día</b> desde su <c>EffectiveValueDate</c> (<see cref="CondicionesDeCredito.MoraDelDia"/>): así un día anterior a
+    /// la corrección se reconstruye igual que antes y la verificación del libro no ve diferencias donde no las hay. La versión 1 (las pactadas) no se
+    /// edita (Principio XI). (nuevo)
+    /// </summary>
+    public static CondicionesDeCredito ConLasCorreccionesDeMora(CondicionesDeCredito condiciones, IReadOnlyList<LoanTermsVersion> ordenadas)
+    {
+        ArgumentNullException.ThrowIfNull(condiciones);
+        ArgumentNullException.ThrowIfNull(ordenadas);
+        var correcciones = ordenadas.Where(t => t.Cause == TermsVersionCause.DefaultRateCorrection && t.DefaultRate is not null)
+            .OrderBy(t => t.VersionNumber)
+            .Select(t => new ValorConVigencia<decimal>(t.EffectiveValueDate, t.DefaultRate!.Value)).ToList();
+        return correcciones.Count == 0 ? condiciones : condiciones with { CorreccionesDeMora = correcciones };
     }
 
     /// <summary>El redondeo sellado; una unidad que el motor no admite cae al centavo (nunca debió sellarse).</summary>
