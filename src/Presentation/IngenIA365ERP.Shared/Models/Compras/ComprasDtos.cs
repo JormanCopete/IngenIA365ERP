@@ -109,8 +109,20 @@ public sealed record CompraDirectaRequest(BorradorDeCompraRequest Receipt, Factu
 public sealed record XmlDeCompraRequest(decimal TaxInclusive, decimal TaxTotal, decimal HeaderDiscount, decimal HeaderCharges, string? ClarificationNote,
     IReadOnlyList<LineaXmlDeCompraRequest>? Lines);
 
-/// <summary>2026-11-14: una línea del XML con su producto: para recordar la equivalencia y avisar al supervisor si el producto no tiene la unidad.</summary>
-public sealed record LineaXmlDeCompraRequest(Guid ProductPublicId, Guid UnitPublicId, string? SupplierItemCode, string? XmlUnitCode, bool Remember, bool UnitNotInProduct);
+/// <summary>
+/// 2026-11-14: una línea del XML con su producto: para recordar la equivalencia y avisar al supervisor si el producto no tiene la unidad.
+/// 2026-12-11: <see cref="Description"/>, la descripción del XML; sin código del proveedor, la equivalencia se recuerda por ella.
+/// </summary>
+public sealed record LineaXmlDeCompraRequest(Guid ProductPublicId, Guid UnitPublicId, string? SupplierItemCode, string? XmlUnitCode, bool Remember, bool UnitNotInProduct,
+    string? Description = null);
+
+/// <summary>
+/// 2026-12-11 (decisión del dueño): «Recibir y confirmar» de la factura del proveedor: el borrador de la factura como se guardaría (nuevo o
+/// <see cref="InvoicePublicId"/>), la bodega y el tipo con que se recibe la mercancía que no tiene recepción, la aceptación del proveedor sin IVA
+/// y lo leído del XML.
+/// </summary>
+public sealed record RecibirYConfirmarFacturaRequest(Guid? InvoicePublicId, BorradorDeCompraRequest Invoice, Guid ReceiptTypePublicId, Guid WarehousePublicId,
+    bool? AcknowledgeWithoutVat = null, XmlDeCompraRequest? Xml = null);
 
 /// <summary>Un evento RADIAN de la factura (§14.8).</summary>
 public sealed record EventoRadianDto(int EventCode, int Status, DateOnly? Date, string? Source, string? Cude, UsuarioDeInventarioDto? RegisteredBy,

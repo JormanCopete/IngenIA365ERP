@@ -50,13 +50,15 @@ public class CompraEnPantallaTests
     }
 
     [Fact]
-    public async Task El_calculo_en_vivo_avisa_que_el_proveedor_no_es_responsable_de_IVA()
+    public async Task El_calculo_en_vivo_de_la_factura_avisa_que_el_proveedor_no_es_responsable_de_IVA()
     {
         var c = await ComprasDePrueba.CrearAsync();
+        var recepcion = await c.ConfirmadoAsync(c.Recepcion(lineas: [c.Linea(c.P3, 10m, 1_000m)]));
         c.ProveedorA.IsVatResponsible = false;
         await c.C.Db.SaveChangesAsync();
 
-        var r = await CalcularAsync(c, c.Recepcion(lineas: [c.Linea(c.P3, 10m, 1_000m)]));
+        // 2026-12-11: la recepción ya no pregunta por el IVA (CompraPorPartesTests); lo pregunta la factura.
+        var r = await CalcularAsync(c, await c.FacturaContraAsync(recepcion, ComprasDePrueba.Documento("7010")));
 
         r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
         r.Value.Totals.TaxTotal.Should().Be(0m);
@@ -82,12 +84,13 @@ public class CompraEnPantallaTests
     // ------------------------------------------------------------------------------- confirmar el borrador --
 
     [Fact]
-    public async Task La_recepcion_del_proveedor_sin_IVA_no_se_confirma_sin_que_quien_recibe_lo_acepte()
+    public async Task La_factura_del_proveedor_sin_IVA_no_se_confirma_sin_que_quien_compra_lo_acepte()
     {
         var c = await ComprasDePrueba.CrearAsync();
+        var recepcion = await c.ConfirmadoAsync(c.Recepcion(lineas: [c.Linea(c.P3, 10m, 1_000m)]));
         c.ProveedorA.IsVatResponsible = false;
         await c.C.Db.SaveChangesAsync();
-        var id = await BorradorAsync(c, c.Recepcion(lineas: [c.Linea(c.P3, 10m, 1_000m)]));
+        var id = await BorradorAsync(c, await c.FacturaContraAsync(recepcion, ComprasDePrueba.Documento("7011")));
 
         var sinAceptar = await Confirmar(c).Handle(new ConfirmInventoryDocumentCommand(id, DocumentClassGroup.Purchases) { AcknowledgeWithoutVat = false }, default);
 
@@ -159,12 +162,13 @@ public class CompraEnPantallaTests
     // ---------------------------------------------------------------------------------- abrir el borrador --
 
     [Fact]
-    public async Task El_borrador_abierto_dice_que_el_proveedor_no_es_responsable_de_IVA()
+    public async Task El_borrador_abierto_de_la_factura_dice_que_el_proveedor_no_es_responsable_de_IVA()
     {
         var c = await ComprasDePrueba.CrearAsync();
+        var recepcion = await c.ConfirmadoAsync(c.Recepcion(lineas: [c.Linea(c.P3, 10m, 1_000m)]));
         c.ProveedorA.IsVatResponsible = false;
         await c.C.Db.SaveChangesAsync();
-        var id = await BorradorAsync(c, c.Recepcion(lineas: [c.Linea(c.P3, 10m, 1_000m)]));
+        var id = await BorradorAsync(c, await c.FacturaContraAsync(recepcion, ComprasDePrueba.Documento("7012")));
 
         var detalle = await new GetPurchaseDocumentQueryHandler(c.C.Db, c.K.Vista(), c.Vinculos(), c.Calculo(), c.Pendientes())
             .Handle(new GetPurchaseDocumentQuery(id), default);

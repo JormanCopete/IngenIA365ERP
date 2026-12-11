@@ -72,12 +72,23 @@ Cada usuario sólo trabaja con las bodegas de su alcance. Quien crea un document
 
 ### Recepción
 
-1. **Compras → Recepciones**, «Nueva recepción» (o «Recibir contra esta orden» desde la orden; en la recepción, «Recibir
-   lo pendiente de la orden» trae las líneas).
-2. Tipo, bodega, fecha, proveedor, remisión o guía, municipio de la operación (se propone el de la sucursal) y las líneas
-   leídas con el lector. Si el producto controla lote, vencimiento o serie, la línea los pide.
-3. «Guardar»: cada guardado trae la vista previa de impuestos.
-4. «Confirmar». Si la política lo pide, queda en aprobación, congelada y sin número, hasta la última aprobación.
+La recepción es del almacén: cuenta y valida qué llegó —cantidades y productos—. Desde el 2026-12-11 no muestra precios,
+impuestos ni totales ni pregunta por el IVA; eso lo resuelve compras en la factura del proveedor o en la compra directa.
+
+1. **Compras → Recepciones**, «Nueva recepción» (o «Recibir contra esta orden» desde la orden).
+2. Tipo, bodega, fecha, proveedor y remisión, guía o número de factura. En «Qué llegó», las líneas entran de cuatro maneras,
+   y se pueden combinar:
+   - leídas con el lector (el empaque leído es la unidad);
+   - «Recibir lo pendiente de la orden»;
+   - «Recibir lo de la factura»: la mercancía de una factura del proveedor que compras ya registró y nadie ha recibido;
+   - «Leer el XML del proveedor»: sus productos llegan reconocidos como en la compra directa; los que no, piden «Elegir
+     producto», y «Recordar para este proveedor» guarda la equivalencia (por el código del proveedor o, si el XML no trae
+     código, por la descripción).
+   Corrija la cantidad a lo que de verdad llegó. Si el producto controla lote, vencimiento o serie, la línea los pide.
+3. «Guardar» (F9) deja el borrador; «Confirmar» (F10) lo guarda y lo confirma. Si la política lo pide, queda en aprobación,
+   congelada y sin número, hasta la última aprobación.
+4. El costo de lo recibido es el de la orden, el del XML o el de la factura. Lo leído a mano sin ninguno de ellos entra con
+   el último costo de compra del producto (o en cero si nunca se compró): es provisional y lo corrige la factura.
 5. La recepción confirmada muestra por línea lo que falta facturar y lo devuelto, y sus facturas y devoluciones.
 6. «Anular», con motivo: no se puede si tiene factura, devolución o costos adicionales vigentes; anúlelos primero.
 
@@ -127,20 +138,34 @@ nota no se guarda nada; con ella, la nota queda en la recepción y en la factura
 **Compra sin IVA por el proveedor** (desde el 2026-11-13): si los productos llevan IVA en compras pero el proveedor no
 está marcado como responsable de IVA, la compra directa no se confirma de una vez: muestra el aviso con las líneas que
 quedarían sin IVA. Si la factura del proveedor sí trae IVA, se corrige su perfil tributario en Personas y se vuelve a
-confirmar; si de verdad no lo trae, se marca «La factura del proveedor no trae IVA» y se confirma. En la recepción y en
-la factura del proveedor el mismo aviso sale al guardar el borrador, antes de confirmar. Con documento soporte no se pide,
-porque ahí lo normal es que no haya IVA.
+confirmar; si de verdad no lo trae, se marca «La factura del proveedor no trae IVA» y se confirma. En la factura del
+proveedor el mismo aviso sale al guardar el borrador, antes de confirmar (en la recepción ya no: desde el 2026-12-11 la
+recepción no habla de impuestos). Con documento soporte no se pide, porque ahí lo normal es que no haya IVA.
 
 ### Factura del proveedor
 
 1. **Compras → Facturas de proveedor**, «Registrar factura».
 2. Proveedor, número y CUFE. Se puede prellenar desde el XML de la factura del proveedor: el archivo se lee y se
-   descarta, no se guarda.
-3. «Facturar lo pendiente de la recepción» trae las líneas no facturadas; se agregan los servicios sin recepción.
-   «Guardar» muestra impuestos y retenciones con su explicación y, con el permiso de costos, la diferencia de costo con
-   la recepción.
+   descarta, no se guarda. Desde el 2026-12-11 sus líneas van directo a la grilla, como en la compra directa: cada una con
+   el producto reconocido o «Elegir producto» (mercancía o servicio) y «Recordar para este proveedor».
+3. La mercancía se **enlaza sola** con lo pendiente de facturar de las recepciones del proveedor (mismo producto). La
+   columna «Recepción» de cada línea deja elegir otra o dejarla «Sin recepción». «Facturar lo pendiente de la recepción»
+   sigue trayendo las líneas no facturadas de una recepción. «Guardar» muestra impuestos y retenciones con su explicación
+   y, con el permiso de costos, la diferencia de costo con la recepción.
 4. «Confirmar»: queda la foto de impuestos y retenciones de ese momento.
 5. Si las recepciones vienen de una orden, la factura pasa por el **cruce a tres vías** (pestaña «Cruce»).
+
+**Por partes o completa (2026-12-11).** La factura se puede registrar antes de que llegue la mercancía:
+
+- **Primero la factura**: compras lee el XML y guarda (F9) aunque la mercancía no tenga recepción; la pantalla lo avisa.
+  El almacén la recibe con «Recibir lo de la factura» o leyendo el mismo XML. Al abrir de nuevo la factura, sus líneas
+  quedan enlazadas con esa recepción; se guarda y se confirma.
+- **Primero la recepción**: el almacén recibe; compras registra la factura (o lee el XML) y la mercancía se enlaza sola.
+- **Todo de una vez**: con mercancía sin recepción, «Confirmar» (F10) pregunta la bodega y el tipo de recepción, la recibe
+  con la cantidad y el precio de la factura y confirma la factura, en una sola operación: si algo falla no queda nada.
+  Lo que ya tenía recepción la conserva y los servicios no se reciben.
+
+Una factura con mercancía sin recepción no se confirma sola: se recibe antes o con «Confirmar» (F10), que la recibe.
 
 **Descuentos de la recepción y del XML (2026-11-13).** «Facturar lo pendiente de la recepción» trae cada línea con su
 parte del descuento de la recepción, en proporción a lo que falta facturar (antes venía sin descuento, el neto quedaba

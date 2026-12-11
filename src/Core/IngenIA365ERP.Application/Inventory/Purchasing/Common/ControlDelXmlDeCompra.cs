@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Inventory.Documents;
+using IngenIA365ERP.Domain.Entities.Inventory.Purchasing;
 using IngenIA365ERP.Domain.Inventory.Parameters;
 using Microsoft.EntityFrameworkCore;
 
@@ -62,12 +63,14 @@ public static class ControlDelXmlDeCompra
         var empaques = await db.ProductUnits.AsNoTracking().Where(u => ids.Contains(u.ProductId))
             .Select(u => new { u.Id, u.ProductId, UnitPublicId = u.Unit!.PublicId, UnitCode = u.Unit.Code }).ToListAsync(ct);
 
-        var recordar = lineas.Where(l => l.Remember && !string.IsNullOrWhiteSpace(l.SupplierItemCode) && productos.ContainsKey(l.ProductPublicId))
+        // 2026-12-11 (decisión del dueño): sin código del proveedor, la equivalencia se recuerda por la descripción del XML.
+        var recordar = lineas.Where(l => l.Remember && productos.ContainsKey(l.ProductPublicId)
+                                         && SupplierItemCode.ClaveDeLinea(l.SupplierItemCode, l.Description) is not null)
             .Select(l =>
             {
                 var p = productos[l.ProductPublicId];
                 var empaque = empaques.FirstOrDefault(u => u.ProductId == p.Id && u.UnitPublicId == l.UnitPublicId);
-                return new EquivalenciaARecordar(l.SupplierItemCode!, p.Id, empaque?.Id);
+                return new EquivalenciaARecordar(SupplierItemCode.ClaveDeLinea(l.SupplierItemCode, l.Description)!, p.Id, empaque?.Id);
             }).ToList();
         if (recordar.Count > 0)
         {
@@ -87,8 +90,8 @@ public static class ControlDelXmlDeCompra
             var elegida = empaques.FirstOrDefault(u => u.ProductId == p.Id && u.UnitPublicId == l.UnitPublicId)?.UnitCode ?? "su unidad base";
             await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.ProductoPorRevisar,
                 $"Revisar el producto {p.Code}: el proveedor lo factura en «{unidadDelXml}»",
-                $"{nombre} facturó {p.Code} · {p.Name}{factura} en la unidad «{unidadDelXml}», que el producto no tiene. Quien compró la registró en "
-                + $"{elegida} y dejó esta nota: «{nota}». Revise el producto y agregue la unidad con su factor si corresponde.",
+                $"{nombre} facturó {p.Code} · {p.Name}{factura} en la unidad «{unidadDelXml}», que el producto no tiene. Quien la registró la dejó en "
+                + $"{elegida}{(string.IsNullOrWhiteSpace(nota) ? "" : $" con esta nota: «{nota}»")}. Revise el producto y agregue la unidad con su factor si corresponde.",
                 "InventoryProduct", p.PublicId, DedupKey: $"{TiposDeAlerta.ProductoPorRevisar}:{p.PublicId:N}:{unidadDelXml}", ModuloDeOrigen: "Inventory"), ct);
         }
     }
