@@ -119,6 +119,8 @@ public static class LendingPermissionCatalogSeeder
         ("Lending.Payments",            "BackdateBeforeClose", "Registrar un pago con fecha valor anterior a un cierre"),
         ("Lending.ValidationFailures",  "Confirm",             "Confirmar por excepción una obligación con validación fallida"),
         ("Lending.Integrity",           "Verify",              "Verificar el libro de Cartera contra la reconstrucción"),
+        // 2026-12-11 (decisión del dueño): soporte del administrador; el jefe de cartera no lo trae (su plantilla no tiene Lending.Integrity.*).
+        ("Lending.Integrity",           "CorrectDefaultRate",  "Corregir con fecha valor la tasa de mora de créditos vivos y causar la diferencia"),
 
         // -------------------------------------------------------------------------------------------- integración y procesos --
         ("Lending.Messages",            "Read",                "Ver la bandeja de mensajes de Cartera, los recibos y los hechos con su lista por crédito"),

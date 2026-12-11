@@ -218,7 +218,9 @@ public sealed class PartesDeHechosDeCartera(IApplicationDbContext db, EmisionDeC
         {
             var dia = porDia ? g.Key.Dia : g.Max(x => x.Linea.Dia);
             // 2026-11-24 (feature 025, fase 3): el recálculo de la carga desde el corte se fecha como la corrección por valor nacional (el día de la firma).
-            var deCorreccion = origen.Fuente is AccountingFactPartSource.NationalValueCorrectionBatch or AccountingFactPartSource.CutoverRecalculation;
+            // 2026-12-11: la corrección de la tasa de mora, igual que la corrección por valor nacional.
+            var deCorreccion = origen.Fuente is AccountingFactPartSource.NationalValueCorrectionBatch or AccountingFactPartSource.CutoverRecalculation
+                or AccountingFactPartSource.DefaultRateCorrection;
             var fechaDelSobre = deCorreccion ? origen.Corrida?.AffectedTo ?? dia : dia;
             // US9 (T0711): la causación del día se fecha en su día aunque Cartera ya haya cerrado el mes (no ocurre: el cierre exige la causación al
             // día); lo demás salta los meses cerrados por Cartera.
@@ -273,7 +275,7 @@ public sealed class PartesDeHechosDeCartera(IApplicationDbContext db, EmisionDeC
             var contenido = Contenido(g.Key.Tipo, origen, dia, tanda, numeroDeParte, totales, lineasDelHecho, control, valorCorregido);
             var emitido = await emision.HechoDeParteAsync(new EmisionDeParte(partePublicId, Rotulo(origen, dia, numeroDeParte),
                 contable.Value, datosDelPrimero.SucursalPublicId, null, null,
-                origen.Fuente == AccountingFactPartSource.NationalValueCorrectionBatch ? null
+                origen.Fuente is AccountingFactPartSource.NationalValueCorrectionBatch or AccountingFactPartSource.DefaultRateCorrection ? null
                 : origen.Fuente == AccountingFactPartSource.CutoverRecalculation ? origen.FechaDeRegistro ?? dia : dia, origen.UsuarioDeOrigen)
             {
                 CausacionManual = origen.CausacionManual,
@@ -403,6 +405,8 @@ public sealed class PartesDeHechosDeCartera(IApplicationDbContext db, EmisionDeC
             AccountingFactPartSource.PeriodRecognition => string.Create(CultureInfo.InvariantCulture, $"RCP-{dia:yyyyMMdd}-{parte:0000}"),
             // 2026-11-24 (feature 025, fase 3): el recálculo de la carga desde el corte.
             AccountingFactPartSource.CutoverRecalculation => string.Create(CultureInfo.InvariantCulture, $"RDC-{dia:yyyyMMdd}-{parte:0000}"),
+            // 2026-12-11: la corrección de la tasa de mora con fecha valor.
+            AccountingFactPartSource.DefaultRateCorrection => string.Create(CultureInfo.InvariantCulture, $"CTM-{dia:yyyyMMdd}-{parte:0000}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"CAU-{dia:yyyyMMdd}-{parte:0000}"),
         };
         return rotulo.Length <= LargoDelRotulo ? rotulo : rotulo[..LargoDelRotulo];
@@ -474,6 +478,7 @@ public sealed class PartesDeHechosDeCartera(IApplicationDbContext db, EmisionDeC
                 RunKind = deCorrida, RunPublicId = corrida?.PublicId, FactDate = dia, BatchNumber = tanda, PartNumber = parte, CatchUpOperation = puesta,
                 // 2026-11-24 (feature 025, fase 3): el recálculo de la carga desde el corte lleva su propia causa.
                 Cause = origen.Fuente == AccountingFactPartSource.CutoverRecalculation ? CausaPorRecalculoDelCorte
+                    : origen.Fuente == AccountingFactPartSource.DefaultRateCorrection ? CausaPorCorreccionDeMora
                     : valorCorregido is null ? CausaPorOperacion : CausaPorCorreccion,
                 CorrectedNationalValue = valorCorregido,
                 Totals = totales, Lines = lineas, LineCount = lineas.Count, ControlTotal = control,
@@ -490,4 +495,7 @@ public sealed class PartesDeHechosDeCartera(IApplicationDbContext db, EmisionDeC
 
     /// <summary>2026-11-24 (feature 025, fase 3): la causa del ajuste del recálculo de la carga desde el corte (proceso <c>CutoverRecalculation</c>). (nuevo)</summary>
     public const string CausaPorRecalculoDelCorte = "CutoverRecalculation";
+
+    /// <summary>2026-12-11: la causa del ajuste de la corrida <c>DefaultRateCorrection</c> (la tasa de mora corregida con fecha valor). (nuevo)</summary>
+    public const string CausaPorCorreccionDeMora = "DefaultRateCorrection";
 }

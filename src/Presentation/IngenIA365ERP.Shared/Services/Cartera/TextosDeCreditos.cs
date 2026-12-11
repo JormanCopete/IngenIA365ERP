@@ -192,6 +192,8 @@ public static class TextosDeCreditos
         "CutoverCorrection" => "Corrección desde el corte",
         // 2026-11-25 (feature 026).
         "BulkCharge" => "Cargo masivo",
+        // 2026-12-11.
+        "DefaultRateCorrection" => "Corrección de la tasa de mora",
         _ => v ?? "—",
     };
 
@@ -214,6 +216,8 @@ public static class TextosDeCreditos
         "CloseReopen" => "Reapertura de cierre",
         "NationalValueCorrection" => "Corrección por valor nacional",
         "ScheduledTask" => "Tarea diaria",
+        // 2026-12-11.
+        "DefaultRateCorrection" => "Corrección de la tasa de mora",
         _ => v ?? "—",
     };
 

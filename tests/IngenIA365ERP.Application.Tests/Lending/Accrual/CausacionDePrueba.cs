@@ -92,8 +92,9 @@ internal sealed class CausacionDePrueba : IDisposable
         ValidacionDeProceso = new ValidacionPreviaDeProceso(Db, new ValidacionPreviaContableDeCartera(D.Contabilidad, D.G.Parametros(), D.G.Reloj, null,
             new ModoDePasoDeCartera(Db, D.Contabilidad), D.Alertas, Db));
     public RunDailyAccrualCommandHandler Causar() => new(Db, Ciclo(), D.G.Reloj);
+    public AjusteDeCorreccionPorFechaValor AjustePorFechaValor() => new(Db, Cargador(), D.Registro(), Partes(), D.FechaContable(), D.G.Reloj);
     public CorreccionDeValorNacional Correccion() =>
-        new(Db, D.O.Cerrojo, Cargador(), D.Registro(), Partes(), D.FechaContable(), Tanda, D.O.L.Valores(), D.G.Reloj);
+        new(Db, D.O.Cerrojo, AjustePorFechaValor(), Tanda, D.O.L.Valores(), D.G.Reloj);
     public RunNationalValueCorrectionCommandHandler Corregir() => new(Db, Correccion(), D.G.Reloj);
     public GetLoanSettlementQueryHandler Liquidar() => new(Db, Cargador(), D.G.Alcance, D.G.Auditoria, D.G.Reloj);
     public GetLoanStatementQueryHandler EstadoDeCuenta() => new(Db, Cargador(), D.G.Alcance, D.G.Auditoria, D.G.Reloj);
