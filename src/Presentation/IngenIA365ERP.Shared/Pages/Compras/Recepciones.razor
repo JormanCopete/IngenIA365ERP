@@ -22,6 +22,9 @@
             <PermissionGate Required="Inventory.Purchases.Create">
                 <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Nav.NavigateTo("/compras/recepciones/nueva"))">Nueva recepción</SfButton>
             </PermissionGate>
+            <PermissionGate Required="Inventory.Purchases.Confirm">
+                <SfButton CssClass="e-outline" IconCss="e-icons e-check" OnClick="@(() => Nav.NavigateTo("/compras/compra-directa"))" title="Recibir y registrar la factura de una vez">Compra directa</SfButton>
+            </PermissionGate>
         </div>
     </div>
 

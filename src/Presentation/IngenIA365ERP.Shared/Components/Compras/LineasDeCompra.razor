@@ -1,0 +1,272 @@
+@using IngenIA365ERP.Shared.Models.Compras
+@using IngenIA365ERP.Shared.Services.Compras
+@using IngenIA365ERP.Shared.Services.Inventario
+@inject InventarioClient Inventario
+@inject INotificationService Notification
+@inject IJSRuntime JS
+
+@* 2026-12-10 (pedido del dueño): las líneas de la recepción, la factura del proveedor y la compra directa, iguales en las tres. Salió de la
+   compra directa, que era la que funcionaba bien: cantidad, precio y descuento con CampoDeValor («15.680» es quince mil seiscientos ochenta),
+   Enter recorre cantidad → precio → descuento y vuelve al producto (data-enter="avanza"), el subtotal de cada línea y el de todas a la vista
+   mientras se digita, la unidad se elige si el producto tiene varias de compra, y nada va al servidor por cada campo: la pantalla guarda con
+   F9 o al confirmar. Lo que cambia por pantalla —la columna de la orden o la recepción, el lote, las columnas de lo confirmado, el XML— entra
+   por parámetros. *@
+<div class="lineas-del-comprobante lineas-comerciales">
+    <div class="tabla-desplazable">
+        <table class="data-grid">
+            <thead>
+                <tr>
+                    <th>#</th><th>Producto</th><th>Unidad</th>
+                    @if (ColumnaOrigen is not null) { <th>@ColumnaOrigen</th> }
+                    <th class="numero">Cantidad</th><th class="numero">Precio</th><th class="numero">Descuento</th><th class="numero">Subtotal</th>
+                    @if (ConLotes) { <th>Lote / serie</th> }
+                    @Encabezados
+                    @if (Editable) { <th></th> }
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < Lineas.Count; i++)
+                {
+                    var indice = i;
+                    var l = Lineas[i];
+                    <tr class="@(indice == LineaActiva ? "fila-activa" : null)" data-zona-teclado data-linea data-siguiente="@($"#{IdProducto}")" data-enter="avanza"
+                        @onfocusin="@(() => LineaActiva = indice)" @onkeydown="@(e => TeclaEnLinea(e, indice))">
+                        <td>@(indice + 1)</td>
+                        <td>
+                            @if (l.ProductPublicId is null)
+                            {
+                                <span class="texto-alerta">Sin producto: @l.DescripcionXml</span>
+                            }
+                            else
+                            {
+                                <span>@l.Producto@(l.EsServicio && NotaDeServicio is not null ? $" ({NotaDeServicio})" : "")</span>
+                            }
+                            @if (l.DelXml)
+                            {
+                                <div class="texto-tenue">
+                                    XML: @(l.CodigoProveedor is { } codigo ? $"{codigo} · " : "")@l.DescripcionXml@(l.UnidadXml is { } ux ? $" · unidad {ux}" : "")
+                                </div>
+                                <div class="@(ReglasDeLineasDeCompra.EsPorConfirmar(l.Emparejado) || l.SinUnidad ? "texto-alerta" : "texto-tenue")">
+                                    @ReglasDeLineasDeCompra.TextoDeEmparejado(l.Emparejado)@(l.SinUnidad ? " · el producto no tiene la unidad del proveedor: elija una y deje la nota aclaratoria" : "")
+                                </div>
+                                @if (Editable && !string.IsNullOrWhiteSpace(l.CodigoProveedor) && l.ProductPublicId is not null && l.Emparejado != ReglasDeLineasDeCompra.PorEquivalencia)
+                                {
+                                    <label class="campo-check"><input type="checkbox" checked="@l.Recordar" @onchange="@(e => CambiarRecordar(l, e.Value is true))" tabindex="-1" /> Recordar para este proveedor</label>
+                                }
+                                @if (Editable && ElegirProducto.HasDelegate)
+                                {
+                                    <SfButton CssClass="e-flat e-small" tabindex="-1" OnClick="@(() => ElegirProducto.InvokeAsync(l))">@(l.ProductPublicId is null ? "Elegir producto" : "Cambiar producto")</SfButton>
+                                }
+                            }
+                        </td>
+                        <td>
+                            @if (Editable && l.PuedeCambiarUnidad)
+                            {
+                                <select class="e-input" tabindex="-1" aria-label="@($"Unidad de la línea {indice + 1}")" value="@(l.UnitPublicId?.ToString() ?? "")" @onchange="@(e => CambiarUnidadAsync(l, e.Value?.ToString()))">
+                                    @foreach (var u in l.Unidades) { <option value="@u.PublicId">@u.Code</option> }
+                                </select>
+                            }
+                            else
+                            {
+                                @l.Unidad
+                            }
+                        </td>
+                        @if (ColumnaOrigen is not null)
+                        {
+                            <td>@(l.Origen ?? (l.EsServicio ? TextoSinOrigenDeServicio : TextoSinOrigen))</td>
+                        }
+                        @if (Editable)
+                        {
+                            <td class="numero"><CampoDeValor Id="@IdCantidad(indice)" Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarCantidad(l, v ?? 0m)))"
+                                                             data-lector="@($"#{IdProducto}")" Ayuda="La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto." /></td>
+                            <td class="numero"><CampoDeValor Decimales="2" Valor="@l.Precio" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarPrecio(l, v ?? 0m)))"
+                                                             Ayuda="El precio unitario antes de impuestos. Enter pasa al descuento." /></td>
+                            <td class="numero" title="@(l.DescuentoDeLaOrden && l.TasaDeLaOrden > 0m ? $"El de la orden: {l.TasaDeLaOrden:P2} de lo que se recibe." : null)">
+                                <CampoDeValor Decimales="2" Valor="@l.Descuento" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarDescuento(l, v ?? 0m)))"
+                                              Ayuda="El descuento de la línea en pesos. Enter vuelve al campo de producto." />
+                            </td>
+                        }
+                        else
+                        {
+                            <td class="numero">@l.Cantidad.ToString("#,##0.####")</td>
+                            <td class="numero">@l.Precio.ToString("N2")</td>
+                            <td class="numero">@l.Descuento.ToString("N2")</td>
+                        }
+                        <td class="numero">@l.Subtotal.ToString("N2")</td>
+                        @if (ConLotes)
+                        {
+                            <td>
+                                @if (Editable && (l.ControlaLote || l.ControlaSerie) && l.ProductPublicId is { } producto)
+                                {
+                                    @* I6 (T938): la recepción es una entrada: pide lote y vencimiento; la serie con el lector, una unidad por serie. *@
+                                    <SelectorDeLote Producto="@producto" Entrada="true" ControlaLote="@l.ControlaLote" ControlaVencimiento="@l.ControlaVencimiento"
+                                                    ControlaSerie="@l.ControlaSerie"
+                                                    Lote="@l.Lote" LoteChanged="@(v => CambiarAsync(() => l.Lote = v))"
+                                                    Vencimiento="@l.Vencimiento" VencimientoChanged="@(v => CambiarAsync(() => l.Vencimiento = v))"
+                                                    Serie="@l.Serie" SerieChanged="@(v => CambiarAsync(() => l.Serie = v))" />
+                                }
+                                else { @string.Join(" · ", new[] { l.Lote, l.Vencimiento?.ToString("dd/MM/yyyy"), l.Serie }.Where(x => !string.IsNullOrEmpty(x))) }
+                            </td>
+                        }
+                        @if (Celdas is not null) { @Celdas(l) }
+                        @if (Editable)
+                        {
+                            <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" tabindex="-1" OnClick="@(() => QuitarAsync(indice))" title="Quitar la línea (Ctrl+Supr)" /></td>
+                        }
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (Lineas.Count > 0)
+    {
+        <p class="texto-tenue">@Lineas.Count línea(s) · cantidad @ReglasDeLineasDeCompra.CantidadTotal(Lineas).ToString("#,##0.####") · subtotal @ReglasDeLineasDeCompra.Subtotal(Lineas).ToString("N2")@Resumen</p>
+    }
+</div>
+
+@code {
+    /// <summary>Las líneas de la pantalla; el componente las cambia en su sitio y avisa con <see cref="Cambio"/>.</summary>
+    [Parameter, EditorRequired] public List<LineaDeCompraEnPantalla> Lineas { get; set; } = [];
+
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>El prefijo de los id: el campo de producto es <c>#{Prefijo}-producto</c> y la cantidad de la línea i, <c>#{Prefijo}-linea-{i}-cantidad</c>.</summary>
+    [Parameter] public string Prefijo { get; set; } = "compra";
+
+    /// <summary>El encabezado de la columna del origen («Orden», «Recepción»); nulo, sin la columna.</summary>
+    [Parameter] public string? ColumnaOrigen { get; set; }
+
+    [Parameter] public string TextoSinOrigen { get; set; } = "";
+
+    [Parameter] public string TextoSinOrigenDeServicio { get; set; } = "";
+
+    /// <summary>Lo que se dice al lado de un servicio («servicio: sólo va a la factura»); nulo, nada.</summary>
+    [Parameter] public string? NotaDeServicio { get; set; }
+
+    /// <summary>La columna del lote, el vencimiento y la serie (la recepción).</summary>
+    [Parameter] public bool ConLotesSiHay { get; set; }
+
+    /// <summary>Ctrl+Supr en la fila quita la línea. Falso cuando la pantalla tiene la tecla en su tabla de comandos (si no, quitaría dos).</summary>
+    [Parameter] public bool CtrlSuprEnLaFila { get; set; }
+
+    [Parameter] public RenderFragment? Encabezados { get; set; }
+
+    [Parameter] public RenderFragment<LineaDeCompraEnPantalla>? Celdas { get; set; }
+
+    /// <summary>Lo que se agrega al pie, después del subtotal (lo del XML, por ejemplo).</summary>
+    [Parameter] public string? Resumen { get; set; }
+
+    /// <summary>Cualquier cambio de las líneas (un valor, la unidad, el lote, recordar, quitar o agregar).</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>«Elegir producto» de una línea del XML; sin él, no se ofrece.</summary>
+    [Parameter] public EventCallback<LineaDeCompraEnPantalla> ElegirProducto { get; set; }
+
+    /// <summary>La línea donde está el foco (Ctrl+Supr la quita); −1 = ninguna.</summary>
+    public int LineaActiva { get; private set; } = -1;
+
+    private string IdProducto => $"{Prefijo}-producto";
+
+    private string IdCantidad(int indice) => $"{Prefijo}-linea-{indice}-cantidad";
+
+    private bool ConLotes => ConLotesSiHay && Lineas.Any(l => l.ConSeguimiento);
+
+    /// <summary>Los productos leídos; la pantalla pasa el suyo para no leerlos dos veces.</summary>
+    [Parameter] public CatalogoDeLineasDeCompra? Catalogo { get; set; }
+
+    private CatalogoDeLineasDeCompra? _propio;
+    private CatalogoDeLineasDeCompra Productos => Catalogo ?? (_propio ??= new CatalogoDeLineasDeCompra(Inventario));
+    private string? _enfocar;
+
+    // ------------------------------------------------------------------------------------------------ agregar --
+
+    /// <summary>
+    /// Agrega lo elegido en el selector: el mismo producto y unidad suma su cantidad (<see cref="ReglasDeLineasDeCompra.IndiceParaSumar"/>);
+    /// lo nuevo trae sus unidades de compra y su seguimiento. Con <see cref="ProductoElegido.PideCantidad"/> el foco va a la cantidad
+    /// (con «3*código» se queda en el producto). Devuelve la línea, o nula si no se pudo leer el producto.
+    /// </summary>
+    public async Task<LineaDeCompraEnPantalla?> AgregarAsync(ProductoElegido elegido)
+    {
+        if (await Productos.ProductoAsync(elegido.Producto.PublicId) is not { } p) { await Notification.ErrorAsync(Productos.UltimoError!); return null; }
+        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
+        var unidad = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId;
+        var cantidad = elegido.Cantidad ?? 1m;
+        var indice = ReglasDeLineasDeCompra.IndiceParaSumar(Lineas, p.PublicId, unidad, p.TracksLot || p.TracksSerial);
+        LineaDeCompraEnPantalla linea;
+        if (indice >= 0)
+        {
+            linea = Lineas[indice];
+            ReglasDeLineasDeCompra.CambiarCantidad(linea, linea.Cantidad + cantidad); // el lector suma sobre la línea ya leída
+        }
+        else
+        {
+            linea = new LineaDeCompraEnPantalla { ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}", Cantidad = cantidad };
+            Productos.Completar(linea, p);
+            CatalogoDeLineasDeCompra.FijarUnidad(linea, unidad, empaque?.Unit.Code ?? p.BaseUnit.Code);
+            Lineas.Add(linea);
+            indice = Lineas.Count - 1;
+        }
+        if (elegido.PideCantidad) _enfocar = $"#{IdCantidad(indice)}";
+        await Cambio.InvokeAsync();
+        return linea;
+    }
+
+    /// <summary>Lo elegido en el selector para una línea del XML que esperaba su producto: queda «elegido a mano» y se propone recordarlo.</summary>
+    public async Task AsignarAManoAsync(LineaDeCompraEnPantalla linea, ProductoElegido elegido)
+    {
+        if (!await Productos.AsignarProductoAsync(linea, elegido.Producto.PublicId, null, null)) { await Notification.ErrorAsync(Productos.UltimoError!); return; }
+        linea.Emparejado = ReglasDeLineasDeCompra.AMano;
+        linea.Recordar = linea.CodigoProveedor is not null;
+        _enfocar = $"#{IdProducto}";
+        await Cambio.InvokeAsync();
+    }
+
+    // ------------------------------------------------------------------------------------------------- cambiar --
+
+    private async Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        await Cambio.InvokeAsync();
+    }
+
+    private Task CambiarRecordar(LineaDeCompraEnPantalla linea, bool recordar) => CambiarAsync(() => linea.Recordar = recordar);
+
+    private Task CambiarUnidadAsync(LineaDeCompraEnPantalla linea, string? valor)
+    {
+        if (!Guid.TryParse(valor, out var unidad) || linea.Unidades.FirstOrDefault(u => u.PublicId == unidad) is not { } elegida) return Task.CompletedTask;
+        return CambiarAsync(() =>
+        {
+            linea.UnitPublicId = elegida.PublicId;
+            linea.Unidad = elegida.Code;
+        });
+    }
+
+    /// <summary>Quita la línea <paramref name="indice"/> y devuelve el foco al producto.</summary>
+    public async Task QuitarAsync(int indice)
+    {
+        if (indice < 0 || indice >= Lineas.Count) return;
+        Lineas.RemoveAt(indice);
+        LineaActiva = -1;
+        _enfocar = $"#{IdProducto}";
+        await Cambio.InvokeAsync();
+    }
+
+    /// <summary>Ctrl+Supr de la tabla de comandos de la pantalla: quita la línea donde está el foco.</summary>
+    public Task QuitarActivaAsync() => QuitarAsync(LineaActiva);
+
+    private async Task TeclaEnLinea(KeyboardEventArgs e, int indice)
+    {
+        if (CtrlSuprEnLaFila && e.CtrlKey && e.Key == "Delete") await QuitarAsync(indice);
+    }
+
+    /// <summary>Lleva el foco a <paramref name="selector"/> en el próximo render.</summary>
+    public void Enfocar(string selector) => _enfocar = selector;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_enfocar is not { } selector) return;
+        _enfocar = null;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
+    }
+}

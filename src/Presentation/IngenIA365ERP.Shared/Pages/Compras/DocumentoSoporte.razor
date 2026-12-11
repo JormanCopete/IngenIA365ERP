@@ -99,7 +99,7 @@
                             <tr>
                                 <td>@l.Producto</td>
                                 <td class="numero">@l.Cantidad.ToString("N4")</td>
-                                <td class="numero">@if (Editable) { <input class="e-input numero" type="number" min="0" step="any" @bind="l.Valor" /> } else { @l.Valor.ToString("N2") }</td>
+                                <td class="numero">@if (Editable) { <CampoDeValor Decimales="2" Valor="@l.Valor" ValorChanged="@(v => l.Valor = v ?? 0m)" /> } else { @l.Valor.ToString("N2") }</td>
                             </tr>
                         }
                     </tbody>
@@ -117,9 +117,9 @@
                                 <td>@l.Producto</td>
                                 <td>@l.Unidad</td>
                                 <td>@(l.Recepcion ?? "Servicio")</td>
-                                <td class="numero">@if (Editable) { <input class="e-input numero" type="number" min="0" step="any" @bind="l.Cantidad" /> } else { @l.Cantidad.ToString("N4") }</td>
-                                <td class="numero">@if (Editable) { <input class="e-input numero" type="number" min="0" step="any" @bind="l.Precio" /> } else { @l.Precio.ToString("N2") }</td>
-                                <td class="numero">@if (Editable) { <input class="e-input numero" type="number" min="0" step="any" @bind="l.Descuento" /> } else { @l.Descuento.ToString("N2") }</td>
+                                <td class="numero">@if (Editable) { <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => l.Cantidad = v ?? 0m)" /> } else { @l.Cantidad.ToString("N4") }</td>
+                                <td class="numero">@if (Editable) { <CampoDeValor Decimales="2" Valor="@l.Precio" ValorChanged="@(v => l.Precio = v ?? 0m)" /> } else { @l.Precio.ToString("N2") }</td>
+                                <td class="numero">@if (Editable) { <CampoDeValor Decimales="2" Valor="@l.Descuento" ValorChanged="@(v => l.Descuento = v ?? 0m)" /> } else { @l.Descuento.ToString("N2") }</td>
                                 @if (Editable) { <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" OnClick="@(() => _lineas.RemoveAt(indice))" title="Quitar la línea" /></td> }
                             </tr>
                         }

@@ -22,6 +22,9 @@
             <PermissionGate Required="Inventory.Purchases.Create">
                 <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Nav.NavigateTo("/compras/facturas-proveedor/nueva"))">Registrar factura</SfButton>
             </PermissionGate>
+            <PermissionGate Required="Inventory.Purchases.Confirm">
+                <SfButton CssClass="e-outline" IconCss="e-icons e-check" OnClick="@(() => Nav.NavigateTo("/compras/compra-directa"))" title="Recibir y registrar la factura de una vez">Compra directa</SfButton>
+            </PermissionGate>
         </div>
     </div>
 
@@ -53,7 +56,7 @@
         {
             <div class="tabla-desplazable">
                 <table class="data-grid">
-                    <thead><tr><th>Registro</th><th>Factura</th><th>Fecha</th><th>Proveedor</th><th>Pago</th><th>Estado</th><th class="numero">Total</th><th>030</th><th>032</th></tr></thead>
+                    <thead><tr><th>Registro</th><th>Factura</th><th>Fecha</th><th>Proveedor</th><th>Pago</th><th>Estado</th><th class="numero">Total</th><th class="numero">A pagar</th><th>030</th><th>032</th></tr></thead>
                     <tbody>
                         @foreach (var f in _filas)
                         {
@@ -66,6 +69,7 @@
                                 <td>@(f.Supplier?.PaymentForm == "Credit" ? "Crédito" : "Contado")</td>
                                 <td>@TextosDeInventario.Estado(d.Status)</td>
                                 <td class="numero">@d.Total?.ToString("N2")</td>
+                                <td class="numero">@d.AmountDue?.ToString("N2")</td>
                                 <td>@EventosRadian.Estado(f.Receipt030)</td>
                                 <td>@EventosRadian.Estado(f.GoodsReceived032)</td>
                             </tr>

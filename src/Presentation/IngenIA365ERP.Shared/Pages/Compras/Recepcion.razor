@@ -25,20 +25,29 @@
    por recibir llegan con su orderLinePublicId y el precio de la orden—, y «Recibir contra esta orden» de /compras/ordenes abre esta
    pantalla con ?order= prellenada. Lo recibido de más sólo entra dentro de la tolerancia (lo decide el servidor). I5 (T847): con fecha
    anterior, el impacto en costos antes de confirmar. *@
+@* 2026-12-10 (pedido del dueño): se digita como la compra directa. Las líneas son las de LineasDeCompra («15.680» es quince mil seiscientos
+   ochenta, Enter recorre cantidad → precio → descuento y vuelve al producto); nada va al servidor por cada campo —antes cada salida de un
+   campo guardaba el borrador y volvía a pintar la pantalla—: F9 guarda y F10 guarda y confirma, también una recepción nueva. Los impuestos,
+   las retenciones y el total se calculan mientras se digita sin guardar (POST /purchases/calculate) y salir con cambios sin guardar pregunta.
+   Si el proveedor no es responsable de IVA, se confirma sólo si quien recibe lo acepta, como en la compra directa. *@
 <PermissionGate Required="Inventory.Purchases.View" MostrarAviso="true">
 <div class="ventana-transaccional ventana-comercial">
     <div class="page-header">
         <h3>@Titulo</h3>
         <div class="toolbar">
             <a class="e-btn e-outline" href="/compras/recepciones">Volver a la lista</a>
+            @if (Editable && (_doc is not null || _lineas.Count > 0))
+            {
+                <span class="estado-guardado @(HayCambios || _guardado.Activa ? "texto-tenue" : "texto-exito")">@(_guardado.Activa ? "Guardando…" : HayCambios ? "Sin guardar: F9 guarda" : "Guardado")</span>
+            }
             @if (Editable)
             {
                 <PermissionGate Required="Inventory.Purchases.Create">
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_guardado.Activa" OnClick="@(() => GuardarAsync(false))">Guardar</SfButton>
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_guardado.Activa" OnClick="@(() => GuardarAsync(false))">Guardar (F9)</SfButton>
                 </PermissionGate>
             }
             @if (Puede("Discard")) { <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@(() => AbrirMotivo(false))">Descartar</SfButton> }
-            @if (Puede("Confirm")) { <SfButton CssClass="e-primary" IconCss="e-icons e-check" Disabled="@_guardado.Activa" OnClick="@ConfirmarAsync">Confirmar</SfButton> }
+            @if (PuedeConfirmar) { <SfButton CssClass="e-primary" IconCss="e-icons e-check" Disabled="@_guardado.Activa" OnClick="@ConfirmarAsync">Confirmar (F10)</SfButton> }
             @if (Puede("Void")) { <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@(() => AbrirMotivo(true))">Anular</SfButton> }
             <AnularLaCompra Documento="@_doc?.Document" Anulada="@(() => CargarAsync(_doc!.Document.PublicId))" />
             <ImprimirDocumentoDeCompra Documento="@_doc?.Document.PublicId" />
@@ -53,31 +62,31 @@
         {
             <p class="aviso aviso-info">En aprobación: queda congelada y sin número; la confirma la última aprobación.</p>
         }
-        @if (_doc?.Document.Warnings is { Count: > 0 } avisos)
+        @if (Editable && AvisosQueImpiden is { Count: > 0 } avisos)
         {
             <div class="aviso aviso-alerta"><b>Lo que hoy impediría confirmarla:</b><ul>@foreach (var a in avisos) { <li>@a.Message</li> }</ul></div>
         }
 
         <div class="form-grid">
             <label class="campo">Tipo *
-                <select class="e-input" disabled="@(!Editable || _doc is not null)" value="@(_tipo?.ToString() ?? "")" @onchange="@(e => _tipo = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                <select class="e-input" disabled="@(!Editable || _doc is not null)" value="@(_tipo?.ToString() ?? "")" @onchange="@(e => { _tipo = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null; MarcarCambio(); })">
                     <option value="">Elija…</option>
                     @foreach (var t in _tipos) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
                 </select>
             </label>
             <label class="campo">Bodega que recibe *
-                <select class="e-input" disabled="@(!Editable)" value="@(_bodega?.ToString() ?? "")" @onchange="@(e => _bodega = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                <select class="e-input" disabled="@(!Editable)" value="@(_bodega?.ToString() ?? "")" @onchange="@(e => { _bodega = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null; MarcarCambio(); })">
                     <option value="">Elija…</option>
                     @foreach (var b in _bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
                 </select>
             </label>
-            <label class="campo">Fecha <input type="date" class="e-input" disabled="@(!Editable)" value="@(_fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => _fecha = LeerFecha(e.Value))" /></label>
+            <label class="campo">Fecha <input type="date" class="e-input" disabled="@(!Editable)" value="@(_fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _fecha = LeerFecha(e.Value); MarcarCambio(); })" /></label>
             <label class="campo campo-ancho">Proveedor *
-                <SelectorDeProveedor @bind-Seleccionado="_proveedor" Deshabilitado="@(!Editable)" />
+                <SelectorDeProveedor Seleccionado="_proveedor" SeleccionadoChanged="@CambiarProveedor" Deshabilitado="@(!Editable)" />
             </label>
-            <label class="campo">Remisión o guía <input class="e-input" disabled="@(!Editable)" @bind="_remision" maxlength="60" /></label>
-            <label class="campo">Municipio (DANE) <input class="e-input" disabled="@(!Editable)" @bind="_municipio" maxlength="5" placeholder="el de la sucursal" /></label>
-            <label class="campo campo-ancho">Notas <input class="e-input" disabled="@(!Editable)" @bind="_notas" maxlength="1000" /></label>
+            <label class="campo">Remisión o guía <input class="e-input" disabled="@(!Editable)" @bind="_remision" @bind:after="MarcarCambio" maxlength="60" /></label>
+            <label class="campo">Municipio (DANE) <input class="e-input" disabled="@(!Editable)" @bind="_municipio" @bind:after="MarcarCambio" maxlength="5" placeholder="el de la sucursal" /></label>
+            <label class="campo campo-ancho">Notas <input class="e-input" disabled="@(!Editable)" @bind="_notas" @bind:after="MarcarCambio" maxlength="1000" /></label>
         </div>
 
         @if (Editable)
@@ -99,57 +108,44 @@
             </div>
         }
 
-        <div class="lineas-del-comprobante lineas-comerciales">
-            <div class="tabla-desplazable">
-                <table class="data-grid">
-                    <thead>
-                        <tr>
-                            <th>#</th><th>Producto</th><th>Unidad</th><th>Orden</th><th class="numero">Cantidad</th><th class="numero">En unidad base</th><th class="numero">Precio</th><th class="numero">Descuento</th>
-                            @if (ConSeguimiento) { <th>Lote / serie</th> }
-                            @if (_doc?.Document.Lines.Any(l => l.UnitCost is not null) == true) { <th class="numero">Costo unitario</th> }
-                            @if (_doc?.LineBalances.Count > 0) { <th class="numero">Por facturar</th><th class="numero">Devuelto</th> }
-                            @if (Editable) { <th></th> }
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (var i = 0; i < _lineas.Count; i++)
-                        {
-                            var indice = i;
-                            var l = _lineas[i];
-                            var guardada = _doc?.Document.Lines.FirstOrDefault(x => x.LinePublicId == l.LinePublicId);
-                            var saldo = _doc?.LineBalances.FirstOrDefault(x => x.LinePublicId == l.LinePublicId);
-                            <tr class="@(indice == _lineaActiva ? "fila-activa" : null)" data-zona-teclado data-linea data-siguiente="#compra-producto" data-enter="avanza" @onfocusin="@(() => _lineaActiva = indice)">
-                                <td>@(indice + 1)</td>
-                                <td>@l.Producto</td>
-                                <td>@l.Unidad</td>
-                                <td>@l.Orden</td>
-                                <td class="numero">@CampoNumero(l.Cantidad, v => { l.Cantidad = v; Reestimar(l); }, $"compra-linea-{indice}-cantidad")</td>
-                                <td class="numero">@guardada?.QuantityBase.ToString("N4")</td>
-                                <td class="numero">@CampoNumero(l.Precio, v => { l.Precio = v; Reestimar(l); })</td>
-                                <td class="numero" title="@(l.DescuentoDeLaOrden && l.TasaDeLaOrden > 0m ? $"El de la orden: {l.TasaDeLaOrden:P2} de lo que se recibe." : null)">@CampoNumero(l.Descuento, v => { l.Descuento = v; l.DescuentoDeLaOrden = false; })</td>
-                                @if (ConSeguimiento)
-                                {
-                                    <td>
-                                        @if (Editable && (l.ControlaLote || l.ControlaSerie))
-                                        {
-                                            @* I6 (T938): la recepción es una entrada: pide lote y vencimiento; la serie con el lector, una unidad por serie. *@
-                                            <SelectorDeLote Producto="@l.ProductPublicId" Entrada="true" ControlaLote="@l.ControlaLote" ControlaVencimiento="@l.ControlaVencimiento"
-                                                            ControlaSerie="@l.ControlaSerie" @bind-Lote="l.Lote" @bind-Vencimiento="l.Vencimiento" @bind-Serie="l.Serie" />
-                                        }
-                                        else { @string.Join(" · ", new[] { l.Lote, l.Vencimiento?.ToString("dd/MM/yyyy"), l.Serie }.Where(x => !string.IsNullOrEmpty(x))) }
-                                    </td>
-                                }
-                                @if (_doc?.Document.Lines.Any(x => x.UnitCost is not null) == true) { <td class="numero">@guardada?.UnitCost?.ToString("N6")</td> }
-                                @if (_doc?.LineBalances.Count > 0) { <td class="numero">@saldo?.PendingToInvoice.ToString("N4")</td><td class="numero">@saldo?.Returned.ToString("N4")</td> }
-                                @if (Editable) { <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" OnClick="@(() => QuitarAsync(indice))" title="Quitar la línea" /></td> }
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        <LineasDeCompra @ref="_grilla" Lineas="@_lineas" Editable="@Editable" Prefijo="compra" Catalogo="@_catalogo" ColumnaOrigen="Orden" ConLotesSiHay="true"
+                        Cambio="@MarcarCambio">
+            <Encabezados>
+                @if (_doc is not null) { <th class="numero">En unidad base</th> }
+                @if (_doc?.Document.Lines.Any(l => l.UnitCost is not null) == true) { <th class="numero">Costo unitario</th> }
+                @if (_doc?.LineBalances.Count > 0) { <th class="numero">Por facturar</th><th class="numero">Devuelto</th> }
+            </Encabezados>
+            <Celdas Context="l">
+                @{
+                    var guardada = _doc?.Document.Lines.FirstOrDefault(x => x.LinePublicId == l.LinePublicId);
+                    var saldo = _doc?.LineBalances.FirstOrDefault(x => x.LinePublicId == l.LinePublicId);
+                }
+                @if (_doc is not null) { <td class="numero">@guardada?.QuantityBase.ToString("N4")</td> }
+                @if (_doc?.Document.Lines.Any(x => x.UnitCost is not null) == true) { <td class="numero">@guardada?.UnitCost?.ToString("N6")</td> }
+                @if (_doc?.LineBalances.Count > 0) { <td class="numero">@saldo?.PendingToInvoice.ToString("N4")</td><td class="numero">@saldo?.Returned.ToString("N4")</td> }
+            </Celdas>
+        </LineasDeCompra>
 
-        <ImpuestosDeCompra Renglones="@(_doc?.Document.TaxLines ?? [])" Totales="@_doc?.Document.Totals" />
+        @* 2026-11-13 / 2026-12-10: si el cálculo deja el IVA por fuera porque el proveedor no es responsable de IVA, el servidor no confirma sin
+           que quien recibe lo acepte. Si la factura trae IVA, lo que falta es el perfil tributario del proveedor (Personas). *@
+        @if (Editable && AvisoSinIva is { } sinIva)
+        {
+            <div class="aviso aviso-alerta" role="alert">
+                <p>@sinIva</p>
+                <label class="campo-check">
+                    <input type="checkbox" checked="@_aceptaSinIva" @onchange="@(e => _aceptaSinIva = e.Value is true)" />
+                    La compra del proveedor no trae IVA: confirmar la recepción sin IVA.
+                </label>
+            </div>
+        }
+
+        <IndicadorDeCarga Cargando="@_calculo.Calculando" Texto="Calculando impuestos…" Compacto="true">
+            @if (Editable && _calculo.Error is { } errorDeCalculo)
+            {
+                <p class="texto-tenue">Los impuestos se calculan cuando el borrador está completo: @errorDeCalculo</p>
+            }
+            <ImpuestosDeCompra Renglones="@Renglones" Totales="@Totales" />
+        </IndicadorDeCarga>
 
         @if (_doc?.Document.Links is { Count: > 0 } vinculos)
         {
@@ -165,8 +161,10 @@
     <div class="ventana-pie">
         <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
     </div>
-    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" Elegido="@(p => { _proveedor = p; _enfocar = "#compra-producto"; })" />
+    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" Elegido="@(p => { CambiarProveedor(p); _grilla?.Enfocar("#compra-producto"); })" />
 </div>
+
+<AvisoDeCambiosSinGuardar HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />
 
 <SfDialog @bind-Visible="_mostrarMotivo" Header="@(_anular ? "Anular la recepción" : "Descartar el borrador")" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
@@ -192,7 +190,7 @@
     private DotNetObjectReference<Recepcion>? _referenciaNet;
     private int? _registroDeTeclas;
     private SelectorDeProducto? _selector;
-    private int _lineaActiva = -1;
+    private LineasDeCompra? _grilla;
     private bool _buscarProveedor;
 
     private bool HayVentanaAbierta => _selector?.VentanaAbierta == true || _buscarProveedor;
@@ -200,23 +198,15 @@
     private TablaDeComandos ArmarComandos() => new(
     [
         new("F2", "producto", () => _selector?.TeclaF2Async() ?? Task.CompletedTask, () => Editable && _selector is not null && !HayVentanaAbierta),
-        new("F3", "línea nueva", () => { _enfocar = "#compra-producto"; return Task.CompletedTask; }, () => Editable && !HayVentanaAbierta),
+        new("F3", "línea nueva", () => { _grilla?.Enfocar("#compra-producto"); return Task.CompletedTask; }, () => Editable && !HayVentanaAbierta),
         new("F4", "proveedor", () => { _buscarProveedor = true; return Task.CompletedTask; }, () => Editable && !HayVentanaAbierta),
         new("F9", "guardar", () => GuardarAsync(false), () => Editable && !_guardado.Activa && !HayVentanaAbierta),
-        new("F10", "confirmar", ConfirmarAsync, () => Puede("Confirm") && !_guardado.Activa && !HayVentanaAbierta,
-            PorQueNo: () => _doc is null ? "Guarde primero el borrador (F9)." : null),
-        new("Ctrl+Delete", "quitar línea", () => { QuitarLineaActiva(); return Task.CompletedTask; }, () => Editable && _lineaActiva >= 0 && _lineaActiva < _lineas.Count,
+        new("F10", "confirmar", ConfirmarAsync, () => PuedeConfirmar && _lineas.Count > 0 && !_guardado.Activa && !HayVentanaAbierta,
+            PorQueNo: () => PuedeConfirmar && _lineas.Count == 0 ? "Agregue al menos un producto." : null),
+        new("Ctrl+Delete", "quitar línea", () => _grilla?.QuitarActivaAsync() ?? Task.CompletedTask, () => Editable && _grilla?.LineaActiva is >= 0,
             TeclaVisible: "Ctrl+Supr", PorQueNo: () => Editable ? "Elija primero una línea." : null),
         new("Escape", "volver a la lista", () => { Nav.NavigateTo("/compras/recepciones"); return Task.CompletedTask; }, () => !HayVentanaAbierta, TeclaVisible: "Esc"),
     ]);
-
-    private void QuitarLineaActiva()
-    {
-        if (_lineaActiva < 0 || _lineaActiva >= _lineas.Count) return;
-        _lineas.RemoveAt(_lineaActiva);
-        _lineaActiva = -1;
-        _enfocar = "#compra-producto";
-    }
 
     /// <summary>Lo que avisa teclado.js (o un botón de la barra): una tecla de la tabla de comandos.</summary>
     [JSInvokable]
@@ -250,6 +240,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _calculo.Dispose();
         if (_registroDeTeclas is > 0)
         {
             try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
@@ -259,60 +250,7 @@
         _referenciaNet?.Dispose();
     }
 
-    /// <summary>2026-11-23 (pedido del dueño): a dónde lleva el foco el próximo render (la cantidad de la línea recién agregada).</summary>
-    private string? _enfocar;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (true) await RegistrarTeclasAsync();
-        if (_enfocar is not { } selector) return;
-        _enfocar = null;
-        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
-    }
-
-    private sealed class LineaForm
-    {
-        public Guid? LinePublicId { get; set; }
-        public Guid ProductPublicId { get; set; }
-        public string Producto { get; set; } = "";
-        public Guid UnitPublicId { get; set; }
-        public string Unidad { get; set; } = "";
-        public decimal Cantidad { get; set; } = 1m;
-        public decimal Precio { get; set; }
-        public decimal Descuento { get; set; }
-
-        /// <summary>
-        /// 2026-11-13: la fracción de descuento de la línea de la orden y si el descuento de esta línea es el que el servidor deriva de ella
-        /// (en proporción a lo que se recibe). Mientras lo sea no se manda: el servidor lo vuelve a derivar si cambia la cantidad o el precio.
-        /// Lo que la persona escribe en «Descuento» —también un cero— se manda y gana.
-        /// </summary>
-        public decimal TasaDeLaOrden { get; set; }
-        public bool DescuentoDeLaOrden { get; set; }
-        public Guid? OrderLinePublicId { get; set; }
-        public string? Orden { get; set; }
-        public string? Lote { get; set; }
-        public DateOnly? Vencimiento { get; set; }
-        public string? Serie { get; set; }
-        public bool ControlaLote { get; set; }
-        public bool ControlaVencimiento { get; set; }
-        public bool ControlaSerie { get; set; }
-    }
-
-    // I6 (T938): el seguimiento de cada producto de las líneas.
-    private readonly Dictionary<Guid, (bool Lote, bool Vencimiento, bool Serie)> _seguimiento = [];
-    private bool ConSeguimiento => _lineas.Any(l => l.ControlaLote || l.ControlaSerie || l.Lote is not null || l.Serie is not null);
-
-    private async Task CargarSeguimientoAsync()
-    {
-        foreach (var producto in _lineas.Select(l => l.ProductPublicId).Distinct().Where(p => !_seguimiento.ContainsKey(p)).ToList())
-        {
-            var r = await Inventario.ObtenerProductoAsync(producto);
-            if (r.IsSuccess && r.Value is { } p) _seguimiento[producto] = (p.TracksLot, p.TracksExpiry, p.TracksSerial);
-        }
-        foreach (var l in _lineas)
-            if (_seguimiento.TryGetValue(l.ProductPublicId, out var x)) (l.ControlaLote, l.ControlaVencimiento, l.ControlaSerie) = x;
-    }
+    protected override Task OnAfterRenderAsync(bool firstRender) => RegistrarTeclasAsync();
 
     [Parameter] public Guid? Id { get; set; }
 
@@ -322,15 +260,19 @@
     /// <summary><c>DocumentLinkKind.FromOrder</c>: la línea de la recepción viene de una línea de la orden.</summary>
     private const int VinculoDesdeOrden = 2;
 
+    private const string ProveedorNoResponsableDeIva = "Inventory.Purchase.SupplierNotVatResponsible";
+
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private readonly ClaveDeOperacion _claveGuardar = new(), _claveConfirmar = new(), _claveMotivo = new();
+    private CatalogoDeLineasDeCompra _catalogo = null!;
+    private CalculoEnVivoDeCompra _calculo = null!;
     private DocumentoDeCompraDto? _doc;
     private List<ResumenDeDocumentoDto> _ordenes = [];
     private Guid? _orden, _proveedorDeLasOrdenes;
     private ResultadoDeValidacionPrevia? _validacion;
     private List<TipoDeDocumentoDto> _tipos = [];
     private List<BodegaDto> _bodegas = [];
-    private List<LineaForm> _lineas = [];
+    private List<LineaDeCompraEnPantalla> _lineas = [];
 
     /// <summary>2026-11-13: la fracción de descuento de cada línea de orden ya leída (por su <c>LinePublicId</c>).</summary>
     private readonly Dictionary<Guid, decimal> _tasasDeOrden = [];
@@ -340,9 +282,39 @@
     private string? _remision, _municipio, _notas, _motivo;
     private bool _mostrarMotivo, _anular, _cargado;
 
+    // 2026-12-10: lo escrito y lo guardado se cuentan; lo calculado en vivo vale mientras sea de un cambio posterior a lo guardado.
+    private int _cambiosLocales, _cambiosGuardados;
+    private bool HayCambios => _cambiosLocales != _cambiosGuardados;
+
+    /// <summary>Lo que dijo la respuesta de guardar (al volver a leer el documento se pierde) y lo que respondió el servidor al confirmar.</summary>
+    private IReadOnlyList<AvisoDeInventarioDto> _avisosDelGuardado = [];
+    private string? _sinIvaAlConfirmar;
+    private bool _aceptaSinIva;
+
     private string Titulo => _doc is null ? "Nueva recepción de compra" : $"Recepción {_doc.Document.DisplayNumber ?? "(borrador)"} · {TextosDeInventario.Estado(_doc.Document.Status)}";
     private bool Editable => _doc is null || Puede("Edit");
     private bool Puede(string accion) => _doc?.Document.AllowedActions.Contains(accion) == true;
+
+    /// <summary>Un borrador se confirma con F10 aunque no esté guardado: se guarda antes.</summary>
+    private bool PuedeConfirmar => Puede("Confirm") || _doc is null;
+
+    private bool EnVivo => Editable && _calculo.EsMasNuevoQue(_cambiosGuardados);
+    private IReadOnlyList<RenglonDeImpuestoDto> Renglones => EnVivo ? _calculo.Ultimo!.TaxLines : _doc?.Document.TaxLines ?? [];
+    private TotalesDeDocumentoDto? Totales => EnVivo ? _calculo.Ultimo!.Totals : _doc?.Document.Totals;
+
+    private IReadOnlyList<AvisoDeInventarioDto> Avisos => EnVivo
+        ? _calculo.Ultimo!.Warnings
+        : [.. (_doc?.Document.Warnings ?? []).Concat(_avisosDelGuardado).DistinctBy(a => (a.Code, a.Message))];
+
+    private IReadOnlyList<AvisoDeInventarioDto> AvisosQueImpiden => [.. Avisos.Where(a => a.Code != ProveedorNoResponsableDeIva)];
+
+    private string? AvisoSinIva => Avisos.FirstOrDefault(a => a.Code == ProveedorNoResponsableDeIva)?.Message ?? _sinIvaAlConfirmar;
+
+    protected override void OnInitialized()
+    {
+        _catalogo = new CatalogoDeLineasDeCompra(Inventario);
+        _calculo = new CalculoEnVivoDeCompra(Compras, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -363,9 +335,34 @@
             _tipo = _tipos.FirstOrDefault()?.PublicId;
             _bodega = _bodegas.FirstOrDefault(b => b.IsDefault)?.PublicId ?? _bodegas.FirstOrDefault()?.PublicId;
             _fecha = DateOnly.FromDateTime(DateTime.Today);
+            _proveedor = null;
+            _remision = _municipio = _notas = null;
             _lineas = [];
+            _avisosDelGuardado = [];
+            _sinIvaAlConfirmar = null;
+            _aceptaSinIva = false;
+            _calculo.Limpiar();
+            _cambiosGuardados = _cambiosLocales;
             if (OrdenDeLaQuery is { } orden) await TraerOrdenAsync(orden);
         }
+    }
+
+    /// <summary>2026-12-10: cualquier cambio de la pantalla. Cuenta y programa el cálculo de los impuestos.</summary>
+    private void MarcarCambio()
+    {
+        _cambiosLocales++;
+        _calculo.Programar(_cambiosLocales, () =>
+            _tipo is null || _proveedor is null || _bodega is null || _lineas.Count == 0 || _lineas.Any(l => l.ProductPublicId is null || l.UnitPublicId is null)
+                ? (null, null)
+                : (_doc?.Document.PublicId, Pedido()));
+    }
+
+    private void CambiarProveedor(PersonSearchPicker.PersonSearchItem? proveedor)
+    {
+        _proveedor = proveedor;
+        _sinIvaAlConfirmar = null;
+        _aceptaSinIva = false;
+        MarcarCambio();
     }
 
     /// <summary>Las órdenes confirmadas del proveedor elegido (se piden al abrir la lista, una vez por proveedor).</summary>
@@ -392,7 +389,7 @@
         _bodega ??= o.Document.Warehouse?.PublicId;
         await CargarOrdenesAsync();
         _orden = id;
-        var agregadas = 0;
+        var nuevas = new List<LineaDeCompraEnPantalla>();
         TomarTasas(o);
         foreach (var l in o.Document.Lines.OrderBy(x => x.LineNumber))
         {
@@ -403,17 +400,18 @@
             var cantidad = l.Factor == 0m ? pendiente : Math.Round(pendiente / l.Factor, 4);
             var precio = l.UnitPrice ?? 0m;
             var tasa = _tasasDeOrden.GetValueOrDefault(l.LinePublicId);
-            _lineas.Add(new LineaForm
+            nuevas.Add(new LineaDeCompraEnPantalla
             {
                 ProductPublicId = l.Product.PublicId, Producto = $"{l.Product.Code} · {l.Product.Name}", UnitPublicId = l.Unit.PublicId, Unidad = l.Unit.Code,
                 Cantidad = cantidad, Precio = precio, TasaDeLaOrden = tasa, DescuentoDeLaOrden = true,
                 Descuento = DescuentosDeCompra.EstimadoConLaOrden(cantidad, precio, tasa),
-                OrderLinePublicId = l.LinePublicId, Orden = o.Document.DisplayNumber,
+                OrderLinePublicId = l.LinePublicId, Origen = o.Document.DisplayNumber,
             });
-            agregadas++;
         }
-        if (agregadas == 0) await Notification.InfoAsync($"La orden {o.Document.DisplayNumber} no tiene nada pendiente por recibir.");
-        else if (_doc is not null) await GuardarAsync(true);
+        if (nuevas.Count == 0) { await Notification.InfoAsync($"La orden {o.Document.DisplayNumber} no tiene nada pendiente por recibir."); return; }
+        await _catalogo.CompletarAsync(nuevas);
+        _lineas.AddRange(nuevas);
+        MarcarCambio();
     }
 
     private async Task CargarAsync(Guid id)
@@ -421,8 +419,14 @@
         var r = await Compras.ObtenerRecepcionAsync(id);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar la recepción."); return; }
         if (r.Value.Document.AllowedActions.Contains("Edit")) await CargarTasasDeOrdenAsync(r.Value);
+        if (_doc?.Document.PublicId != id)
+        {
+            _avisosDelGuardado = [];
+            _sinIvaAlConfirmar = null;
+            _aceptaSinIva = false;
+        }
         Mostrar(r.Value);
-        if (Editable) await CargarSeguimientoAsync();
+        if (Editable) await _catalogo.CompletarAsync(_lineas);
     }
 
     private void Mostrar(DocumentoDeCompraDto doc)
@@ -443,19 +447,19 @@
             // 2026-11-13: el descuento guardado es el que el servidor derivó de la orden si coincide con su fracción; si no, lo escribió la persona.
             var tasa = 0m;
             var conTasa = deOrden is not null && _tasasDeOrden.TryGetValue(deOrden.LinePublicId, out tasa);
-            return new LineaForm
+            return new LineaDeCompraEnPantalla
             {
                 LinePublicId = l.LinePublicId, ProductPublicId = l.Product.PublicId, Producto = $"{l.Product.Code} · {l.Product.Name}",
                 UnitPublicId = l.Unit.PublicId, Unidad = l.Unit.Code, Cantidad = l.Quantity, Precio = l.UnitPrice ?? 0m, Descuento = descuento,
                 TasaDeLaOrden = tasa,
                 DescuentoDeLaOrden = conTasa && DescuentosDeCompra.EsElDeLaOrden(descuento, (l.LineSubtotal ?? 0m) + descuento, tasa),
                 OrderLinePublicId = deOrden?.LinePublicId,
-                Orden = deOrden?.DisplayNumber,
+                Origen = deOrden?.DisplayNumber,
                 Lote = l.Lot, Vencimiento = l.ExpiryDate, Serie = l.Serial,
             };
         }).ToList();
-        foreach (var l in _lineas)
-            if (_seguimiento.TryGetValue(l.ProductPublicId, out var x)) (l.ControlaLote, l.ControlaVencimiento, l.ControlaSerie) = x;
+        _calculo.Limpiar();
+        _cambiosGuardados = _cambiosLocales;
     }
 
     /// <summary>2026-11-13: las fracciones de descuento de las líneas de una orden leída.</summary>
@@ -480,106 +484,66 @@
         }
     }
 
-    /// <summary>Con el descuento de la orden, el que se ve sigue a la cantidad y al precio (el que vale lo devuelve el servidor al guardar).</summary>
-    private static void Reestimar(LineaForm l)
-    {
-        if (l.DescuentoDeLaOrden) l.Descuento = DescuentosDeCompra.EstimadoConLaOrden(l.Cantidad, l.Precio, l.TasaDeLaOrden);
-    }
-
-    /// <summary>
-    /// 2026-11-13: el descuento que se manda. En una línea de orden, nada mientras sea el de la orden (lo deriva el servidor) y, si la persona
-    /// lo cambió, su valor —también un cero, que quita el de la orden—. En las demás, el valor si lo hay.
-    /// </summary>
-    private static decimal? DescuentoAEnviar(LineaForm l) =>
-        l.OrderLinePublicId is not null ? (l.DescuentoDeLaOrden ? null : l.Descuento) : l.Descuento > 0m ? l.Descuento : null;
-
     private async Task AgregarLineaAsync(ProductoElegido elegido)
     {
-        var producto = await Inventario.ObtenerProductoAsync(elegido.Producto.PublicId);
-        if (!producto.IsSuccess || producto.Value is null) { await Notification.ErrorAsync(producto.ErrorMessage ?? "No se pudo leer el producto."); return; }
-        var p = producto.Value;
-        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
-        _seguimiento[p.PublicId] = (p.TracksLot, p.TracksExpiry, p.TracksSerial);
-        var unidad = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId;
-        // 2026-11-23 (decisión del dueño): el mismo producto y unidad, sin lote ni serie y sin línea de la orden, suma su cantidad.
-        var indice = p.TracksLot || p.TracksSerial ? -1
-            : _lineas.FindIndex(x => x.ProductPublicId == p.PublicId && x.UnitPublicId == unidad && x.OrderLinePublicId is null && !x.ControlaLote && !x.ControlaSerie);
-        if (indice >= 0)
-        {
-            _lineas[indice].Cantidad += elegido.Cantidad ?? 1m;
-            Reestimar(_lineas[indice]);
-        }
-        else
-        {
-            _lineas.Add(new LineaForm
-            {
-                ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}",
-                UnitPublicId = unidad, Unidad = empaque?.Unit.Code ?? p.BaseUnit.Code,
-                ControlaLote = p.TracksLot, ControlaVencimiento = p.TracksExpiry, ControlaSerie = p.TracksSerial,
-                Cantidad = elegido.Cantidad ?? 1m,
-            });
-            indice = _lineas.Count - 1;
-        }
-        // 2026-11-23: elegido el producto, el foco va a la cantidad de su línea (con «3*» se queda en el producto).
-        if (elegido.PideCantidad) _enfocar = $"#compra-linea-{indice}-cantidad";
-        if (_doc is not null) await GuardarAsync(true);
+        if (_grilla is not null) await _grilla.AgregarAsync(elegido);
     }
-
-    private async Task QuitarAsync(int indice)
-    {
-        _lineas.RemoveAt(indice);
-        if (_doc is not null) await GuardarAsync(true);
-    }
-
-    private RenderFragment CampoNumero(decimal valor, Action<decimal> fijar, string? id = null) => __builder =>
-    {
-        if (Editable)
-        {
-            <input id="@id" data-lector="@(id is null ? null : "#compra-producto")" class="e-input numero" type="number" min="0" step="any" value="@valor.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                   @onchange="@(e => { if (decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v)) fijar(v); })"
-                   @onblur="@(() => _doc is not null ? GuardarAsync(true) : Task.CompletedTask)" />
-        }
-        else
-        {
-            @valor.ToString("N2")
-        }
-    };
 
     private BorradorDeCompraRequest Pedido() => new(_tipo!.Value, _fecha, _bodega, _proveedor?.PublicId,
         string.IsNullOrWhiteSpace(_remision) ? null : _remision, null, string.IsNullOrWhiteSpace(_notas) ? null : _notas, _doc?.Document.RowVersion,
-        _lineas.Select(l => new LineaDeCompraRequest(l.LinePublicId, l.ProductPublicId, l.UnitPublicId, l.Cantidad, l.Precio, DiscountAmount: DescuentoAEnviar(l),
-            OrderLinePublicId: l.OrderLinePublicId, LotCode: l.Lote, SerialNumber: l.Serie,
+        _lineas.Select(l => new LineaDeCompraRequest(l.LinePublicId, l.ProductPublicId!.Value, l.UnitPublicId!.Value, l.Cantidad, l.Precio,
+            DiscountAmount: ReglasDeLineasDeCompra.DescuentoAEnviar(l), OrderLinePublicId: l.OrderLinePublicId, LotCode: l.Lote, SerialNumber: l.Serie,
             ExpiryDate: l.ControlaVencimiento ? l.Vencimiento : null)).ToList(),
         OperationMunicipalityDaneCode: string.IsNullOrWhiteSpace(_municipio) ? null : _municipio.Trim());
 
     private async Task<bool> GuardarAsync(bool silencioso)
     {
         if (_tipo is null) { await Notification.WarningAsync("Elija el tipo de recepción."); return false; }
+        var version = _cambiosLocales;
         using var guardado = _guardado.Iniciar();
         var r = await Compras.GuardarAsync(ComprasClient.Rutas.Recepciones, _doc?.Document.PublicId, Pedido(), _claveGuardar);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el borrador."); return false; }
         var nueva = _doc is null;
         await CargarAsync(r.Value.PublicId);
+        _avisosDelGuardado = r.Value.Warnings;
+        _cambiosGuardados = version;
         if (!silencioso) await Notification.SuccessAsync("Borrador guardado.");
         if (nueva) Nav.NavigateTo($"/compras/recepciones/{r.Value.PublicId}", replace: true);
         return true;
     }
 
+    /// <summary>
+    /// 2026-12-10: F10 guarda lo que falte —también una recepción nueva— y confirma. Si el proveedor no es responsable de IVA, el servidor
+    /// confirma sólo con la aceptación de quien recibe.
+    /// </summary>
     private async Task ConfirmarAsync()
     {
+        if (_lineas.Count == 0) { await Notification.WarningAsync("Agregue al menos un producto."); return; }
+        if (Editable && (_doc is null || HayCambios) && !await GuardarAsync(true)) return;
         if (_doc is null) return;
-        if (Editable && !await GuardarAsync(true)) return;
-        if (_validacion is not null && !await _validacion.ValidarAsync()) return;
+        if (!Puede("Confirm")) { await Notification.WarningAsync("La recepción no se puede confirmar en su estado."); return; }
+        if (_validacion is not null && !await _validacion.ValidarAsync(_doc.Document.PublicId)) return;
         using var guardado = _guardado.Iniciar();
-        var r = await Compras.ConfirmarAsync(ComprasClient.Rutas.Recepciones, _doc.Document.PublicId, _doc.Document.RowVersion, _claveConfirmar);
+        var r = await Compras.ConfirmarCompraAsync(ComprasClient.Rutas.Recepciones, _doc.Document.PublicId, _doc.Document.RowVersion,
+            AvisoSinIva is not null && _aceptaSinIva, null, _claveConfirmar);
         if (!r.IsSuccess || r.Value is null)
         {
+            if (r.ErrorCode == ProveedorNoResponsableDeIva)
+            {
+                // No se confirmó nada: se puede corregir el perfil del proveedor y volver a confirmar, o aceptar que va sin IVA.
+                _sinIvaAlConfirmar = r.ErrorMessage;
+                _aceptaSinIva = false;
+                await Notification.WarningAsync("El proveedor no es responsable de IVA: acepte que la recepción va sin IVA para confirmarla.");
+                return;
+            }
             if (_validacion?.MostrarRechazo(r) != true) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la recepción.");
             return;
         }
         _validacion?.Limpiar();
         if (r.Value.Status == 1) await Notification.InfoAsync("Quedó en aprobación: la confirma la última aprobación.");
         else await Notification.SuccessAsync($"Recepción {r.Value.DisplayNumber} confirmada.");
+        _avisosDelGuardado = [];
+        _sinIvaAlConfirmar = null;
         await CargarAsync(_doc.Document.PublicId);
     }
 
