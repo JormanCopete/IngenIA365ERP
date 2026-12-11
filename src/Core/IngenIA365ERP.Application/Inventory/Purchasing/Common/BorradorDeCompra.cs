@@ -126,6 +126,9 @@ public sealed class BorradorDeCompra(
             {
                 if (esDevolucion) return Falla(ErroresDeCompras.ReturnReceiptLineRequired(numero));
                 if (esNota) return Falla(ErroresDeCompras.NoteLineRequired(numero));
+                // 2026-12-11 (decisión del dueño): el almacén cuenta y no factura; lo que recibe sin precio entra a un costo provisional.
+                if (esRecepcion && l.UnitPrice is null && !compraDirecta.EnCurso && l.ProductPublicId != Guid.Empty)
+                    l = l with { UnitPrice = await PrecioProvisionalAsync(l.ProductPublicId, l.UnitPublicId, ct) };
                 lineas.Add(l);
                 continue;
             }
@@ -180,6 +183,37 @@ public sealed class BorradorDeCompra(
             lineas.Add(l with { ProductPublicId = producto, UnitPublicId = unidad, Quantity = cantidad, UnitPrice = precio, DiscountPercent = descuentoPorcentaje });
         }
         return Result.Success(pedido with { Lines = lineas });
+    }
+
+    /// <summary>
+    /// 2026-12-11 (decisión del dueño): el precio con que entra una línea de recepción que llega sin precio —el almacén cuenta y valida lo
+    /// que llegó; el precio lo pone la factura—. Es el neto por unidad base de la última compra confirmada del producto (factura o
+    /// recepción) en la unidad de la línea; sin compras, el último costo del kardex; sin nada, cero. Es provisional: la factura del
+    /// proveedor lo corrige con su diferencia de precio, que ajusta el costo de lo recibido (E6). Contra una orden manda el precio de la
+    /// orden y desde el XML del proveedor, el del XML (la pantalla lo manda sin mostrarlo).
+    /// </summary>
+    public async Task<decimal> PrecioProvisionalAsync(Guid productoPublicId, Guid unidadPublicId, CancellationToken ct)
+    {
+        var producto = await db.Products.AsNoTracking().Where(p => p.PublicId == productoPublicId)
+            .Select(p => new { p.Id, p.BaseUnitId }).FirstOrDefaultAsync(ct);
+        if (producto is null) return 0m;
+        var unidad = await db.UnitsOfMeasure.AsNoTracking().Where(u => u.PublicId == unidadPublicId).Select(u => (int?)u.Id).FirstOrDefaultAsync(ct);
+        var factor = unidad is int u && u != producto.BaseUnitId
+            ? await db.ProductUnits.AsNoTracking().Where(x => x.ProductId == producto.Id && x.UnitId == u && !x.IsDeleted)
+                .Select(x => (decimal?)x.Factor).FirstOrDefaultAsync(ct) ?? 1m
+            : 1m;
+
+        var ultima = await db.InventoryDocumentLines.AsNoTracking()
+            .Where(l => l.ProductId == producto.Id && !l.IsDeleted && l.QuantityBase > 0m && l.NetAmount > 0m
+                        && (l.Document!.Class == DocumentClass.SupplierInvoice || l.Document.Class == DocumentClass.PurchaseReceipt)
+                        && l.Document.Status == DocumentStatus.Confirmed)
+            .OrderByDescending(l => l.Document!.OperationDate).ThenByDescending(l => l.DocumentId)
+            .Select(l => new { l.NetAmount, l.QuantityBase }).FirstOrDefaultAsync(ct);
+        var porBase = ultima is not null
+            ? ultima.NetAmount / ultima.QuantityBase
+            : await db.CostStates.AsNoTracking().Where(s => s.ProductId == producto.Id && s.LastUnitCost > 0m)
+                .OrderByDescending(s => s.UpdatedAt ?? s.CreatedAt).Select(s => s.LastUnitCost).FirstOrDefaultAsync(ct);
+        return Math.Round(porBase * factor, 2, MidpointRounding.AwayFromZero);
     }
 
     // --------------------------------------------------------------------------------------------- aplicar --
@@ -280,8 +314,10 @@ public sealed class BorradorDeCompra(
                 previstos = calculado.Value.Renglones.Select(r => new DocumentTaxLineDto(r.Linea, r.Kind, r.TaxRateCode, r.Rate, r.AmountPerUnit,
                     r.Base, r.Amount, r.Treatment, r.MunicipalityDaneCode, JsonSerializer.Serialize(r.Explicacion))).ToList();
                 // 2026-11-13: el IVA que el cálculo dejó por fuera porque el proveedor no es responsable de IVA se avisa (antes sólo quedaba
-                // en las omisiones del motor, que ninguna pantalla mostraba).
-                if (calculado.Value.LineasSinIvaPorElProveedor is { Count: > 0 } sinIva
+                // en las omisiones del motor, que ninguna pantalla mostraba). 2026-12-11 (decisión del dueño): la recepción sola no lo avisa: el
+                // almacén cuenta y valida lo que llegó; los impuestos son de la factura. La que arma la compra directa o «recibir y confirmar» sí,
+                // para que la operación lo pida antes de confirmar nada.
+                if ((clase != DocumentClass.PurchaseReceipt || compraDirecta.EnCurso) && calculado.Value.LineasSinIvaPorElProveedor is { Count: > 0 } sinIva
                     && await db.People.AsNoTracking().IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == documento.CounterpartyPersonId, ct) is { } proveedor)
                     avisos.Add(ErroresDeCompras.SupplierNotVatResponsible(Pos.BorradorDelPos.Nombre(proveedor), proveedor.PublicId, sinIva));
             }
@@ -312,8 +348,11 @@ public sealed class BorradorDeCompra(
         {
             if (!origenes.TryGetValue(linea.LineNumber, out var origen))
             {
+                // 2026-12-11 (decisión del dueño): la factura se puede registrar antes que la recepción —compras convierte el XML y el
+                // almacén recibe después—, así que el borrador guarda la mercancía sin recepción y lo avisa; la confirmación la sigue
+                // rechazando (EfectoFacturaDeProveedor), salvo «recibir y confirmar», que la recibe en la misma operación.
                 if (productos.TryGetValue(linea.ProductId, out var p) && p.Kind != ProductKind.Service)
-                    return Result.Failure(ErroresDeCompras.GoodsWithoutReceipt(linea.LineNumber, p.Code));
+                    avisos.Add(ErroresDeCompras.GoodsWithoutReceipt(linea.LineNumber, p.Code));
                 continue;
             }
             pares.Add((origen, linea));

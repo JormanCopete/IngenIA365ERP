@@ -141,4 +141,88 @@ public class CompraEnPantallaClientTests
 
         ReglasDeLineasDeCompra.Renumerar(renglones, [0, 3]).Select(r => r.LineNumber).Should().Equal(1, 4, null);
     }
+
+    // ------------------------------------------------------------------------------- compra por partes (2026-12-11) --
+
+    [Fact]
+    public async Task Recibir_y_confirmar_va_por_su_ruta_con_clave_y_lee_la_recepcion_y_la_factura()
+    {
+        var recepcion = Guid.NewGuid();
+        var factura = Guid.NewGuid();
+        _servidor.Responder = _ => ServidorDeIntegracion.Json(HttpStatusCode.Created, new
+        {
+            status = 2,
+            receipt = new { publicId = recepcion, displayNumber = "REC7", status = 2 },
+            supplierInvoice = new { publicId = factura, displayNumber = "FCP7", status = 2, supplierNumber = "FV8002" },
+            totals = new { subtotal = 10_000m, discountTotal = 0m, taxTotal = 1_900m, withholdingTotal = 0m, total = 11_900m, amountDue = 11_900m },
+            taxLines = Array.Empty<object>(),
+            radianEvents = Array.Empty<object>(),
+            warnings = Array.Empty<object>(),
+        });
+        var bodega = Guid.NewGuid();
+        var tipo = Guid.NewGuid();
+        var borrador = new BorradorDeCompraRequest(Guid.NewGuid(), null, null, Guid.NewGuid(), null, null, null, null,
+            [new LineaDeCompraRequest(null, Guid.NewGuid(), Guid.NewGuid(), 10m, 1_000m)]);
+
+        var r = await _compras.RecibirYConfirmarFacturaAsync(new RecibirYConfirmarFacturaRequest(null, borrador, tipo, bodega, true,
+            new XmlDeCompraRequest(11_900m, 1_900m, 0m, 0m, null, [new LineaXmlDeCompraRequest(Guid.NewGuid(), Guid.NewGuid(), null, "NIU", true, false, "Válvula")])),
+            new ClaveDeOperacion());
+
+        r.IsSuccess.Should().BeTrue(r.ErrorMessage);
+        (r.Value!.Receipt.PublicId, r.Value.SupplierInvoice.PublicId).Should().Be((recepcion, factura));
+        var vista = _servidor.Vistas.Single();
+        (vista.Metodo, vista.Ruta).Should().Be(("POST", "/api/inventory/purchases/invoices/receive-and-confirm"));
+        vista.Cuerpo.Should().Contain($"\"warehousePublicId\":\"{bodega}\"").And.Contain($"\"receiptTypePublicId\":\"{tipo}\"")
+            .And.Contain("\"acknowledgeWithoutVat\":true").And.Contain("\"description\":\"V");
+        vista.Clave.Should().NotBeNullOrWhiteSpace("recibir y confirmar es una escritura");
+    }
+
+    [Fact]
+    public void La_recepcion_manda_el_precio_solo_si_lo_trae_su_origen()
+    {
+        var leida = new LineaDeCompraEnPantalla { ProductPublicId = Guid.NewGuid(), UnitPublicId = Guid.NewGuid(), Precio = 0m };
+        var deOrden = new LineaDeCompraEnPantalla { ProductPublicId = Guid.NewGuid(), OrderLinePublicId = Guid.NewGuid(), Precio = 1_200m };
+        var delXml = new LineaDeCompraEnPantalla { ProductPublicId = Guid.NewGuid(), Precio = 950m, PrecioConocido = true };
+
+        ReglasDeLineasDeCompra.PrecioDeRecepcion(leida).Should().BeNull("lo leído a mano lo costea el servidor");
+        ReglasDeLineasDeCompra.PrecioDeRecepcion(deOrden).Should().Be(1_200m);
+        ReglasDeLineasDeCompra.PrecioDeRecepcion(delXml).Should().Be(950m);
+    }
+
+    [Fact]
+    public void Sin_codigo_del_proveedor_se_puede_recordar_por_la_descripcion()
+    {
+        var producto = Guid.NewGuid();
+        var unidad = Guid.NewGuid();
+        var sinCodigo = new LineaDeCompraEnPantalla
+        {
+            DelXml = true, DescripcionXml = " Válvula eléctrica ", ProductPublicId = producto, UnitPublicId = unidad, Emparejado = ReglasDeLineasDeCompra.AMano, Recordar = true,
+        };
+        var porEquivalencia = new LineaDeCompraEnPantalla
+        {
+            DelXml = true, DescripcionXml = "Válvula", ProductPublicId = producto, UnitPublicId = unidad, Emparejado = ReglasDeLineasDeCompra.PorEquivalencia, Recordar = true,
+        };
+
+        sinCodigo.PuedeRecordar.Should().BeTrue();
+        var pedido = ReglasDeLineasDeCompra.LineaDelXml(sinCodigo);
+        (pedido.SupplierItemCode, pedido.Description, pedido.Remember).Should().Be(((string?)null, "Válvula eléctrica", true));
+        porEquivalencia.PuedeRecordar.Should().BeFalse("ya se reconoce sola");
+        ReglasDeLineasDeCompra.LineaDelXml(porEquivalencia).Remember.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Lo_leido_del_XML_sobrevive_a_volver_a_leer_el_borrador_guardado()
+    {
+        var producto = Guid.NewGuid();
+        var antes = new List<LineaDeCompraEnPantalla>
+        {
+            new() { ProductPublicId = producto, DelXml = true, CodigoProveedor = "A-1", DescripcionXml = "Tornillo", UnidadXml = "DZN", Recordar = true, SinUnidad = true, Origen = "XML FV1" },
+        };
+        var despues = new List<LineaDeCompraEnPantalla> { new() { LinePublicId = Guid.NewGuid(), ProductPublicId = producto } };
+
+        ReglasDeLineasDeCompra.ConservarDelXml(antes, despues);
+
+        var l = despues.Single();
+        (l.DelXml, l.CodigoProveedor, l.UnidadXml, l.Recordar, l.SinUnidad, l.Origen).Should().Be((true, "A-1", "DZN", true, true, "XML FV1"));
+    }
 }

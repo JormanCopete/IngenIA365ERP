@@ -37,7 +37,9 @@ public sealed class ReglasDeConfirmacionDeCompra(
             || documento.Class is not (DocumentClass.PurchaseReceipt or DocumentClass.SupplierInvoice))
             return null;
 
-        if (aceptaSinIva == false && documento.CounterpartyPersonId is int personaId && documento.DocumentType is { } tipo)
+        // 2026-12-11 (decisión del dueño): la recepción no pregunta por el IVA; el almacén cuenta y valida lo que llegó.
+        if (aceptaSinIva == false && documento.Class == DocumentClass.SupplierInvoice && documento.CounterpartyPersonId is int personaId
+            && documento.DocumentType is { } tipo)
         {
             var previa = await calculo.CalcularAsync(documento, tipo, ct);
             if (previa.IsSuccess && previa.Value.LineasSinIvaPorElProveedor is { Count: > 0 } sinIva
@@ -50,13 +52,16 @@ public sealed class ReglasDeConfirmacionDeCompra(
         return null;
     }
 
-    /// <summary>Confirmada la factura, las equivalencias marcadas y el aviso por las unidades, en la misma transacción.</summary>
+    /// <summary>
+    /// Confirmada la factura —o la recepción que leyó el XML del proveedor (2026-12-11)—, las equivalencias marcadas y el aviso por las
+    /// unidades, en la misma transacción.
+    /// </summary>
     public async Task DespuesAsync(Guid documentoPublicId, DirectPurchaseXmlRequest? xml, CancellationToken ct)
     {
         if (xml?.Lines is not { Count: > 0 } lineas) return;
         var documento = await db.InventoryDocuments.AsNoTracking().Where(d => d.PublicId == documentoPublicId)
             .Select(d => new { d.Id, d.Class, d.CounterpartyPersonId }).FirstOrDefaultAsync(ct);
-        if (documento is not { Class: DocumentClass.SupplierInvoice, CounterpartyPersonId: int proveedor }) return;
+        if (documento is not { Class: DocumentClass.SupplierInvoice or DocumentClass.PurchaseReceipt, CounterpartyPersonId: int proveedor }) return;
         var detalle = await db.SupplierInvoiceDetails.AsNoTracking().FirstOrDefaultAsync(d => d.DocumentId == documento.Id, ct);
         var delProveedor = detalle is null ? null : new SupplierDocumentRequest(detalle.SupplierPrefix, detalle.SupplierNumber, detalle.Cufe, detalle.IssueDate);
         await ControlDelXmlDeCompra.DespuesAsync(db, alertas, proveedor, lineas, xml.ClarificationNote?.Trim(), delProveedor, ct);

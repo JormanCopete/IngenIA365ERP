@@ -267,6 +267,18 @@ public class PurchasesEndpoints : ICarterModule
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()
             .RequirePermission(Confirmar);
+        // 2026-12-11 (decisión del dueño): «Recibir y confirmar» de la factura del proveedor: recibe la mercancía que la factura trae sin recepción,
+        // la enlaza y confirma la factura, en una transacción (lo ya recibido conserva su recepción). 201 con la recepción y la factura.
+        compras.MapPost("/invoices/receive-and-confirm", async (RecibirYConfirmarFacturaRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+            {
+                var result = await sender.Send(new ReceiveAndConfirmSupplierInvoiceCommand(body.InvoicePublicId, body.Invoice, body.ReceiptTypePublicId,
+                    body.WarehousePublicId, body.AcknowledgeWithoutVat ?? false, body.Xml) { OperationKey = http.ClaveDeOperacion() }, ct);
+                return result.IsSuccess ? (object)Results.Created($"{Ruta}/supplier-invoices/{result.Value.SupplierInvoice.PublicId}", result.Value) : result;
+            })
+            .WithName("Inventory_Purchases_Invoice_ReceiveAndConfirm")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
+            .ConClaveDeOperacion()
+            .RequirePermission(Confirmar);
         // 2026-11-10: la compra completa (recepción y su única factura) se anula en un paso, desde cualquiera de los dos documentos.
         compras.MapPost("/direct/{id:guid}/void", async (Guid id, AnularCompraRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
                 await sender.Send(new VoidDirectPurchaseCommand(id, body.Reason ?? string.Empty, body.OperationDate) { OperationKey = http.ClaveDeOperacion() }, ct))
@@ -315,6 +327,13 @@ public class PurchasesEndpoints : ICarterModule
     public sealed record CompraDirectaRequest(Application.Inventory.Documents.SaveInventoryDraftRequest Receipt, DirectPurchaseInvoiceRequest Invoice,
         bool? AcknowledgeWithoutVat = null, DirectPurchaseXmlRequest? Xml = null,
         IReadOnlyList<Application.Inventory.Documents.SaveInventoryDraftLine>? ServiceLines = null);
+
+    /// <summary>
+    /// El cuerpo de <c>POST /invoices/receive-and-confirm</c> (2026-12-11): el borrador de la factura como se guardaría (nuevo o
+    /// <paramref name="InvoicePublicId"/>), dónde y con qué tipo se recibe lo que falta, la aceptación del proveedor sin IVA y lo leído del XML. (nuevo)
+    /// </summary>
+    public sealed record RecibirYConfirmarFacturaRequest(Guid? InvoicePublicId, Application.Inventory.Documents.SaveInventoryDraftRequest Invoice,
+        Guid ReceiptTypePublicId, Guid WarehousePublicId, bool? AcknowledgeWithoutVat = null, DirectPurchaseXmlRequest? Xml = null);
 
     /// <summary>Los filtros de las listas de compras (§14.2, §14.4), por query string.</summary>
     public sealed class FiltrosDeComprasRequest

@@ -81,8 +81,12 @@ public static class ErroresDeCompras
 
     /// <summary>Una línea de mercancía sin recepción: sólo los servicios se facturan sin recibir. (nuevo)</summary>
     public static Error GoodsWithoutReceipt(int lineNumber, string productCode) => new ErrorConDatos("Inventory.Purchase.GoodsWithoutReceipt",
-        $"Línea {lineNumber}: {productCode} es mercancía; se factura contra la línea de su recepción. Sin recepción sólo van servicios.",
+        $"Línea {lineNumber}: {productCode} es mercancía sin recepción; se confirma contra la línea de su recepción: recíbala antes o use «Recibir y confirmar». Sin recepción sólo van servicios.",
         new { lineNumber, productCode });
+
+    /// <summary>2026-12-11: «Recibir y confirmar» sin mercancía por recibir (toda tiene su recepción o son servicios). (nuevo)</summary>
+    public static Error NothingToReceive() => new("Inventory.Purchase.NothingToReceive",
+        "Toda la mercancía de la factura ya tiene su recepción: confírmela sin recibir.");
 
     public static Error Duplicate(Guid documentPublicId, string? displayNumber, string supplierNumber) => new ErrorConDatos(
         "Inventory.SupplierInvoice.Duplicate",

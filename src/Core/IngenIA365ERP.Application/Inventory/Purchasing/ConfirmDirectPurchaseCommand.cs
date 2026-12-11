@@ -84,6 +84,7 @@ public sealed class ConfirmDirectPurchaseCommandValidator : AbstractValidator<Co
         {
             l.RuleFor(x => x.ProductPublicId).NotEmpty();
             l.RuleFor(x => x.SupplierItemCode).MaximumLength(SupplierItemCode.LargoDelCodigo);
+            l.RuleFor(x => x.Description).MaximumLength(1000);
         }).When(x => x.Xml is not null);
     }
 }
@@ -203,29 +204,42 @@ public sealed class ConfirmDirectPurchaseCommandHandler(
         if (request.Xml?.Lines is { Count: > 0 } lineasDelXml)
             await DespuesDelXmlAsync(proveedor.Value, lineasDelXml, nota, request.Invoice.Supplier, ct);
 
-        var documentoFactura = await db.InventoryDocuments.AsNoTracking().FirstAsync(d => d.PublicId == factura.Value.PublicId, ct);
+        return Result.Success(await ResultadoAsync(db, vista, confirmada.Value, facturaConfirmada, factura.Value,
+            recepcion.Value.Warnings.Concat(factura.Value.Warnings).ToList(), ct));
+    }
+
+    /// <summary>
+    /// Lo que responde una compra que recibe y factura en la misma operación (la compra directa y, desde el 2026-12-11, «recibir y
+    /// confirmar» de la factura del proveedor): la recepción, la factura con su documento del proveedor, los totales y la foto de impuestos
+    /// de la factura, sus eventos RADIAN y los mensajes de las dos confirmaciones.
+    /// </summary>
+    internal static async Task<DirectPurchaseResultDto> ResultadoAsync(IApplicationDbContext db, VistaDeDocumentos vista,
+        ConfirmationResultDto recepcion, ConfirmationResultDto? facturaConfirmada, InventoryDocumentDto factura, IReadOnlyList<AvisoDto> avisos,
+        CancellationToken ct)
+    {
+        var documentoFactura = await db.InventoryDocuments.AsNoTracking().FirstAsync(d => d.PublicId == factura.PublicId, ct);
         var detalle = await db.SupplierInvoiceDetails.AsNoTracking().FirstOrDefaultAsync(d => d.DocumentId == documentoFactura.Id, ct);
         var eventos = await ConsultasDeCompras.EventosAsync(db, documentoFactura.Id, ct);
         var impuestos = await db.DocumentTaxLines.AsNoTracking().Where(t => t.DocumentId == documentoFactura.Id).OrderBy(t => t.Id).ToListAsync(ct);
         var numeros = await db.InventoryDocumentLines.AsNoTracking().Where(l => l.DocumentId == documentoFactura.Id).ToDictionaryAsync(l => l.Id, l => l.LineNumber, ct);
         var costos = await vista.TieneAsync(PermisosDeGrupo.LeerCostos, ct);
 
-        var mensajes = (confirmada.Value.Messages ?? []).Concat(facturaConfirmada?.Messages ?? []).ToList();
-        return Result.Success(new DirectPurchaseResultDto(
-            confirmada.Value.Status,
-            new DocumentoCreadoDto(confirmada.Value.PublicId, confirmada.Value.DisplayNumber, confirmada.Value.Status),
+        var mensajes = (recepcion.Messages ?? []).Concat(facturaConfirmada?.Messages ?? []).ToList();
+        return new DirectPurchaseResultDto(
+            recepcion.Status,
+            new DocumentoCreadoDto(recepcion.PublicId, recepcion.DisplayNumber, recepcion.Status),
             new FacturaCreadaDto(documentoFactura.PublicId, VistaDeDocumentos.NumeroVisible(documentoFactura.Prefix, documentoFactura.Number),
                 documentoFactura.Status, detalle?.NumeroVisible),
-            confirmada.Value.Approval,
+            recepcion.Approval,
             new DocumentTotalsDto(documentoFactura.Subtotal, documentoFactura.DiscountTotal, documentoFactura.TaxTotal, documentoFactura.WithholdingTotal,
                 documentoFactura.Total, documentoFactura.AmountDue, costos ? documentoFactura.CostTotal : null),
             impuestos.Count > 0
                 ? impuestos.Select(t => new DocumentTaxLineDto(t.DocumentLineId is int li && numeros.TryGetValue(li, out var n) ? n : null,
                     t.Kind, t.TaxRateCode, t.Rate, t.AmountPerUnit, t.Base, t.Amount, t.Treatment, t.MunicipalityDaneCode, t.ExplanationJson)).ToList()
-                : factura.Value.TaxLines,
+                : factura.TaxLines,
             eventos,
-            confirmada.Value.Messages is null && facturaConfirmada?.Messages is null ? null : mensajes,
-            recepcion.Value.Warnings.Concat(factura.Value.Warnings).ToList()));
+            recepcion.Messages is null && facturaConfirmada?.Messages is null ? null : mensajes,
+            avisos);
     }
 
     /// <summary>Lo que no cuadra con el XML (nulo si todo cuadra): <see cref="ControlDelXmlDeCompra.RevisarAsync"/>.</summary>

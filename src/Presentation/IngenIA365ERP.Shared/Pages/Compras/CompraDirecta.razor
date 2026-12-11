@@ -11,7 +11,6 @@
 @inject INotificationService Notification
 @inject IJSRuntime JS
 @inject BusquedaDeProductosDeLaCooperativa BusquedaDeProductos
-@inject TraspasoACompraDirecta Traspaso
 @implements IAsyncDisposable
 
 <PageTitle>Compra directa - IngenIA365ERP</PageTitle>
@@ -265,12 +264,6 @@
         var bodegas = await Inventario.ListarBodegasAsync();
         _bodegas = bodegas.IsSuccess ? [.. (bodegas.Value ?? []).Where(b => !b.IsTransit && b.IsActive)] : [];
         NuevaCompra();
-        // 2026-12-10: la factura del proveedor con mercancía sin recepción manda aquí su XML ya leído («Registrarla como compra directa»).
-        if (Traspaso.Tomar() is { } traspaso)
-        {
-            if (traspaso.Proveedor is not null) _proveedor = traspaso.Proveedor;
-            await AplicarXmlAsync(traspaso.Xml);
-        }
     }
 
     private void NuevaCompra()
@@ -481,8 +474,8 @@
         var xml = _xml is { } x
             ? new XmlDeCompraRequest(x.Totals.TaxInclusive, x.Lines.Sum(l => l.Taxes.Sum(t => t.Amount)), x.Totals.HeaderDiscount, x.Totals.HeaderCharges,
                 string.IsNullOrWhiteSpace(_nota) ? null : _nota.Trim(),
-                _lineas.Where(l => l.DelXml).Select(l => new LineaXmlDeCompraRequest(l.ProductPublicId!.Value, l.UnitPublicId!.Value, l.CodigoProveedor, l.UnidadXml,
-                    l.Recordar && l.CodigoProveedor is not null, l.SinUnidad)).ToList())
+                // 2026-12-11: sin código del proveedor, la equivalencia se recuerda por la descripción del XML.
+                _lineas.Where(l => l.DelXml).Select(ReglasDeLineasDeCompra.LineaDelXml).ToList())
             : null;
         var r = await Compras.CompraDirectaAsync(new CompraDirectaRequest(recepcion, factura, AvisoSinIva is not null && _aceptaSinIva, xml,
             servicios.Count == 0 ? null : servicios.Select(Linea).ToList()), _clave);

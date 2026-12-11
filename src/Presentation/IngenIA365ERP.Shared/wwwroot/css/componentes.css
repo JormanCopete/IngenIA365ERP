@@ -1196,6 +1196,12 @@ input[type="checkbox"], input[type="radio"] {
     .ventana-transaccional .lineas-del-comprobante > .tabla-desplazable { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
     .ventana-transaccional .guia-del-comprobante { min-height: 0; overflow-y: auto; }
     .ventana-transaccional > .ventana-aviso { max-height: 18vh; overflow-y: auto; }
+    /* 2026-12-11: la recepción y la factura del proveedor tienen encabezado, orígenes, avisos y totales además de las líneas; con todo eso la
+       zona de las líneas quedaba en cero y la lista desaparecía. Aquí el cuerpo se desplaza entero y las líneas toman su alto; el pie con la
+       barra de comandos sigue fijo. */
+    .ventana-transaccional.ventana-desplazable > .zona-cargable { overflow-y: auto; overscroll-behavior: contain; }
+    .ventana-transaccional.ventana-desplazable .lineas-del-comprobante { flex: 0 0 auto; min-height: auto; }
+    .ventana-transaccional.ventana-desplazable .lineas-del-comprobante > .tabla-desplazable { flex: 0 0 auto; min-height: auto; overflow-x: auto; overflow-y: hidden; }
 }
 @media (max-width: 1100px) { .ventana-cuerpo.con-guia { grid-template-columns: minmax(0, 1fr); } }
 /* Calendario de períodos: doce meses con su estado. */

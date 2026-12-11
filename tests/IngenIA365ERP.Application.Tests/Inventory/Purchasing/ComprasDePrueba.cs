@@ -163,6 +163,10 @@ public sealed class ComprasDePrueba
     public ConfirmDirectPurchaseCommandHandler CompraDirectaHandler() =>
         new(C.Db, Guardar(), Confirmacion(), CompraDirecta, K.Vista());
 
+    /// <summary>2026-12-11: «Recibir y confirmar» de la factura del proveedor.</summary>
+    public ReceiveAndConfirmSupplierInvoiceCommandHandler RecibirYConfirmarHandler() =>
+        new(C.Db, Guardar(), Confirmacion(), CompraDirecta, K.Vista(), K.Lector(), Alertas);
+
     // ------------------------------------------------------------------------------------------ escenarios --
 
     public Guid Tipo(string codigo) => K.Tipo(codigo).PublicId;
