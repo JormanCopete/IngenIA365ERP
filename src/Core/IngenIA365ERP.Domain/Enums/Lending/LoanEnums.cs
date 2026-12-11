@@ -231,6 +231,13 @@ public enum TermsVersionCause
 
     /// <summary>2026-11-25 (feature 026): las condiciones de una obligación nacida de una corrida de cargos masivos. (nuevo)</summary>
     BulkCharge = 13,
+
+    /// <summary>
+    /// 2026-12-11 (decisión del dueño): la corrección de la <b>tasa de mora fija</b> de un crédito vivo con vigencia desde una fecha valor (la escribe la
+    /// corrida <c>DefaultRateCorrection</c>). Copia la versión vigente con <c>DefaultRateKind = Fixed</c> y la tasa nueva; la reconstrucción la aplica
+    /// <b>día por día</b> desde su <c>EffectiveValueDate</c> (<c>CondicionesDeCredito.CorreccionesDeMora</c>), así los días anteriores no cambian. (nuevo)
+    /// </summary>
+    DefaultRateCorrection = 14,
 }
 
 /// <summary>Forma de un tramo de desembolso; <c>InKind</c> es la venta de Comercial y nunca emite orden de giro.</summary>

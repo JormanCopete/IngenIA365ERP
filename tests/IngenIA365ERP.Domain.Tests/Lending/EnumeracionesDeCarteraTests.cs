@@ -52,7 +52,9 @@ public class EnumeracionesDeCarteraTests
             // 2026-11-24 (feature 025, fase 3): la corrección de la tasa de un crédito cargado desde el corte.
             ("CutoverCorrection", 12),
             // 2026-11-25 (feature 026): las condiciones de una obligación de cargo masivo.
-            ("BulkCharge", 13)],
+            ("BulkCharge", 13),
+            // 2026-12-11: la corrección de la tasa de mora fija con fecha valor.
+            ("DefaultRateCorrection", 14)],
         [typeof(DisbursementForm)] = [("Transfer", 1), ("Check", 2), ("ThirdPartyPayment", 3), ("InKind", 4), ("Charge", 5)],
         [typeof(DisbursementOrderStatus)] = [("Issued", 1), ("Disbursed", 2), ("Rejected", 3), ("CheckNotCashed", 4), ("Voided", 5)],
         [typeof(LoanNumberReservationStatus)] = [("Reserved", 1), ("Used", 2), ("Released", 3), ("Expired", 4)],
@@ -155,7 +157,9 @@ public class EnumeracionesDeCarteraTests
         // Las cuatro clases de corrida de C59 y el vocabulario de C123.
         [typeof(LendingProcessKind)] = [("DailyCycle", 1), ("MonthlyClose", 2), ("CloseReopen", 3), ("NationalValueCorrection", 4),
             ("ScheduledTask", 5), ("MigratedCollectionStages", 6), ("PeriodRecognition", 7), ("CutoverRecalculation", 8),
-            ("BulkCharge", 9), ("BulkChargeVoid", 10)],
+            ("BulkCharge", 9), ("BulkChargeVoid", 10),
+            // 2026-12-11: la corrección de la tasa de mora con fecha valor.
+            ("DefaultRateCorrection", 11)],
         // 2026-11-25 (feature 026): los cargos masivos.
         [typeof(BulkChargeRunStatus)] = [("Draft", 1), ("Queued", 2), ("Running", 3), ("Completed", 4), ("Voiding", 5), ("Voided", 6), ("Discarded", 7)],
         [typeof(BulkChargeLineStatus)] = [("Pending", 1), ("Created", 2), ("Skipped", 3), ("Failed", 4), ("Voided", 5)],
@@ -178,7 +182,7 @@ public class EnumeracionesDeCarteraTests
             ("OwnPayrollCalculated", 5), ("OwnPayrollApproved", 6)],
         [typeof(LendingProcessRunStatus)] = [("Requested", 0), ("Running", 1), ("Completed", 2), ("CompletedWithErrors", 3), ("Failed", 4)],
         [typeof(AccountingFactPartSource)] = [("DailyCycleBatch", 1), ("LoanCatchUp", 2), ("NationalValueCorrectionBatch", 3), ("MonthlyClose", 4),
-            ("CloseReopening", 5), ("AccountCatchUp", 6), ("PeriodRecognition", 7), ("CutoverRecalculation", 8)],
+            ("CloseReopening", 5), ("AccountCatchUp", 6), ("PeriodRecognition", 7), ("CutoverRecalculation", 8), ("DefaultRateCorrection", 9)],
         [typeof(MigrationLoadStatus)] = [("Draft", 1), ("Applied", 2), ("Replaced", 3), ("Activated", 4)],
         [typeof(MigrationPartStatus)] = [("Imported", 1), ("Superseded", 2)],
         [typeof(MigrationDifferenceKind)] = [("BalanceCheck", 1), ("SaleNotMigrated", 2), ("SaleOutsideLending", 3)],

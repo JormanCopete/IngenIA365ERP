@@ -30,7 +30,10 @@ public sealed record AjusteDeCausacionPorFechaValorV1
     /// <summary>Sólo en la puesta al día de una operación (C04).</summary>
     public CatchUpOperationV1? CatchUpOperation { get; init; }
 
-    /// <summary><c>ValueDatedOperation</c> o <c>NationalValueCorrection</c>.</summary>
+    /// <summary>
+    /// <c>ValueDatedOperation</c>, <c>NationalValueCorrection</c>, <c>CutoverRecalculation</c> o, desde el 2026-12-11, <c>DefaultRateCorrection</c> (la
+    /// tasa de mora corregida con fecha valor). Contabilidad no la distingue: el asiento es el mismo.
+    /// </summary>
     public string Cause { get; init; } = string.Empty;
 
     /// <summary>El hecho principal de la operación que lo provocó.</summary>
