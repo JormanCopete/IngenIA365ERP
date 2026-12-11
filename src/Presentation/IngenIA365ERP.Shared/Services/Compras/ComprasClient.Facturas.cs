@@ -19,6 +19,14 @@ public sealed partial class ComprasClient
 
     public Task<ResultadoDeInventario<DocumentoDeCompraDto>> ObtenerFacturaAsync(Guid id, CancellationToken ct = default) => ObtenerAsync(Rutas.Facturas, id, ct);
 
+    /// <summary>
+    /// 2026-12-11 (decisión del dueño): recibe en la bodega la mercancía que la factura trae sin recepción, la enlaza y confirma la factura, en una
+    /// sola operación del servidor (lo ya recibido conserva su recepción). Responde la recepción y la factura, como la compra directa.
+    /// </summary>
+    public Task<ResultadoDeInventario<ResultadoDeCompraDirectaDto>> RecibirYConfirmarFacturaAsync(RecibirYConfirmarFacturaRequest request, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        EnviarAsync<ResultadoDeCompraDirectaDto>(HttpMethod.Post, Rutas.RecibirYConfirmar, request, clave, ct);
+
     /// <summary>Lee el XML (UBL 2.1, AttachedDocument o ZIP) en el servidor y devuelve lo que se puede prellenar. No se guarda.</summary>
     /// <remarks>2026-11-14: <paramref name="proveedor"/> es el proveedor ya elegido (manda sobre el NIT del XML para las equivalencias).</remarks>
     public Task<ResultadoDeInventario<PrellenadoDeFacturaDto>> PrellenarAsync(string nombre, byte[] contenido, CancellationToken ct = default, Guid? proveedor = null) =>

@@ -58,8 +58,10 @@ public class FacturaDeProveedorTests
         var servicio = await c.ConfirmadoAsync(c.Factura(ComprasDePrueba.Documento("SV1"), lineas: [c.Linea(flete, 1m, 50_000m)]));
         c.Documento(servicio.PublicId).Status.Should().Be(DocumentStatus.Confirmed);
 
+        // 2026-12-11 (decisión del dueño): el borrador guarda la mercancía sin recepción con un aviso; la confirmación la sigue rechazando.
         var mercancia = await c.GuardarAsync(c.Factura(ComprasDePrueba.Documento("SV2"), lineas: [c.Linea(c.P1, 1m, 1_000m)]));
-        mercancia.Error.Code.Should().Be("Inventory.Purchase.GoodsWithoutReceipt");
+        mercancia.Value.Warnings.Should().Contain(w => w.Code == "Inventory.Purchase.GoodsWithoutReceipt");
+        (await c.ConfirmarAsync(mercancia.Value.PublicId)).Error.Code.Should().Be("Inventory.Purchase.GoodsWithoutReceipt");
     }
 
     [Fact]

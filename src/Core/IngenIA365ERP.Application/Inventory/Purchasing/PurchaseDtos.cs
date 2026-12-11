@@ -114,6 +114,7 @@ public sealed record DirectPurchaseXmlRequest(
 /// <summary>
 /// Una línea del XML con el producto que quedó: el código del proveedor, la unidad del XML, si se recuerda la equivalencia y si el producto no
 /// tiene la unidad en que factura el proveedor (<see cref="UnitNotInProduct"/>: pide la nota aclaratoria y avisa al supervisor). (nuevo)
+/// <see cref="Description"/> (2026-12-11): la descripción del XML; sin código del proveedor, la equivalencia se recuerda por ella.
 /// </summary>
 public sealed record DirectPurchaseXmlLineRequest(
     Guid ProductPublicId,
@@ -121,7 +122,8 @@ public sealed record DirectPurchaseXmlLineRequest(
     string? SupplierItemCode,
     string? XmlUnitCode,
     bool Remember,
-    bool UnitNotInProduct);
+    bool UnitNotInProduct,
+    string? Description = null);
 
 /// <summary>El cuerpo de registrar un evento RADIAN hecho por fuera (§14.8); <see cref="Correct"/> corrige uno ya registrado. (nuevo)</summary>
 public sealed record RegistrarEventoRadianRequest(SupplierInvoiceEventCode EventCode, DateOnly Date, string Source, string? Cude = null, string? Notes = null, bool Correct = false);

@@ -71,11 +71,13 @@ public sealed class CatalogoDeLineasDeCompra(InventarioClient inventario)
             Cantidad = l.Quantity,
             Precio = l.UnitPrice,
             Descuento = l.Discount,
+            PrecioConocido = true,
             Emparejado = l.MatchedBy,
         };
-        // Recordar se propone en lo que hay que confirmar (referencia o código interno); lo de la equivalencia o el código de barras ya se reconoce solo.
-        linea.Recordar = ReglasDeLineasDeCompra.EsPorConfirmar(l.MatchedBy) && linea.CodigoProveedor is not null;
+        // Recordar se propone en lo que hay que confirmar (referencia o código interno); lo de la equivalencia o el código de barras ya se reconoce
+        // solo. 2026-12-11: sin código del proveedor, se recuerda por la descripción.
         if (l.SuggestedProductPublicId is { } producto) await AsignarProductoAsync(linea, producto, l.SuggestedUnitPublicId, l.UnitMatched);
+        linea.Recordar = ReglasDeLineasDeCompra.EsPorConfirmar(l.MatchedBy) && linea.PuedeRecordar;
         return linea;
     }
 

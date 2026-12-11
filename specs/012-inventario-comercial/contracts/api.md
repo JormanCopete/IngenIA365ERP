@@ -1361,6 +1361,21 @@ o monto sobre el límite de `Purchases.Confirm`, medido con el total de la factu
 guardadas —la recepción en aprobación, la factura en borrador enlazado— y la última aprobación confirma
 las dos en la transacción del aprobador. Errores: los de §9.6, §14.2 y §14.4.
 
+**Recibir y confirmar una factura — `POST /purchases/invoices/receive-and-confirm` (2026-12-11).** Permiso
+`Purchases.Confirm`, con `Idempotency-Key`. Cuerpo `{ invoicePublicId?, invoice: <cuerpo de §14.4>,
+receiptTypePublicId, warehousePublicId, acknowledgeWithoutVat?, xml? }` → 201 `DirectPurchaseResultDto` (el de
+§14.3). La factura que trae mercancía sin recepción: arma la recepción de esas líneas (cantidad, precio y descuento de
+la factura; la remisión es el número del proveedor), guarda la factura —nueva o el borrador `invoicePublicId`— con
+esas líneas enlazadas, revisa proveedor sin IVA y XML **antes de confirmar nada**, y confirma la recepción y, con ella
+confirmada, la factura, en una transacción. Lo ya enlazado conserva su recepción y los servicios no se reciben. Errores:
+los de §14.3 y `Inventory.Purchase.NothingToReceive` (422) si toda la mercancía ya tiene recepción.
+
+Desde el 2026-12-11 la recepción no avisa `SupplierNotVatResponsible` (sólo la factura y las operaciones que
+confirman las dos), el borrador de la factura guarda mercancía sin recepción con el aviso
+`Inventory.Purchase.GoodsWithoutReceipt` (la confirmación la sigue rechazando), una línea de recepción sin precio ni
+origen toma el costo neto de la última compra del producto (o su último costo, o cero) y las equivalencias del XML se
+recuerdan por la descripción cuando la línea no trae código del proveedor (`DESC·` + clave normalizada).
+
 ### 14.4 Facturas del proveedor — `/purchases/supplier-invoices` (`SupplierInvoice`)
 
 | Ruta | Permiso | Cuerpo / respuesta |

@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Models.Compras;
+
 namespace IngenIA365ERP.Shared.Services.Compras;
 
 /// <summary>Una unidad que la línea puede usar: la base o una alterna de compra, con su código DIAN (el del XML del proveedor). (nuevo)</summary>
@@ -32,6 +34,12 @@ public sealed class LineaDeCompraEnPantalla
     public decimal Cantidad { get; set; } = 1m;
     public decimal Precio { get; set; }
     public decimal Descuento { get; set; }
+
+    /// <summary>
+    /// 2026-12-11 (decisión del dueño): el precio viene de un documento —el XML del proveedor, la orden, la factura del proveedor o lo ya
+    /// guardado—. La recepción no muestra precios: lo que el almacén lee a mano va sin precio y el servidor pone el costo provisional.
+    /// </summary>
+    public bool PrecioConocido { get; set; }
 
     // ------------------------------------------------------------------------------------------------ origen --
 
@@ -87,6 +95,13 @@ public sealed class LineaDeCompraEnPantalla
 
     /// <summary>Una línea que viene de una orden o una recepción conserva su unidad.</summary>
     public bool PuedeCambiarUnidad => !TieneOrigen && Unidades.Count > 1;
+
+    /// <summary>
+    /// La línea del XML con su producto que no se reconoció por una equivalencia se puede recordar para el proveedor: por su código y, si el
+    /// proveedor no manda código, por su descripción (2026-12-11, decisión del dueño).
+    /// </summary>
+    public bool PuedeRecordar => DelXml && ProductPublicId is not null && Emparejado != ReglasDeLineasDeCompra.PorEquivalencia
+                                 && (!string.IsNullOrWhiteSpace(CodigoProveedor) || !string.IsNullOrWhiteSpace(DescripcionXml));
 }
 
 /// <summary>Lo que hacen las líneas de compra sin importar la pantalla. (nuevo)</summary>
@@ -136,6 +151,39 @@ public static class ReglasDeLineasDeCompra
     /// </summary>
     public static decimal? DescuentoAEnviar(LineaDeCompraEnPantalla l) =>
         l.OrderLinePublicId is not null ? (l.DescuentoDeLaOrden ? null : l.Descuento) : l.Descuento > 0m ? l.Descuento : null;
+
+    /// <summary>
+    /// 2026-12-11: el precio que manda la recepción: el del documento de donde vino la línea (el XML, la orden, la factura del proveedor o lo
+    /// guardado); lo leído a mano va sin precio y el servidor pone el costo provisional (la factura lo corrige).
+    /// </summary>
+    public static decimal? PrecioDeRecepcion(LineaDeCompraEnPantalla l) => l.PrecioConocido || l.OrderLinePublicId is not null ? l.Precio : null;
+
+    /// <summary>2026-12-11: lo que se manda de una línea del XML: el producto, el código y la descripción para recordarla, y la unidad.</summary>
+    public static LineaXmlDeCompraRequest LineaDelXml(LineaDeCompraEnPantalla l) => new(l.ProductPublicId!.Value, l.UnitPublicId!.Value,
+        string.IsNullOrWhiteSpace(l.CodigoProveedor) ? null : l.CodigoProveedor.Trim(), l.UnidadXml, l.Recordar && l.PuedeRecordar, l.SinUnidad,
+        string.IsNullOrWhiteSpace(l.DescripcionXml) ? null : l.DescripcionXml.Trim());
+
+    /// <summary>
+    /// 2026-12-11: al volver a leer el borrador guardado, sus líneas —en el mismo orden— conservan lo que la pantalla sabía del XML y del
+    /// origen que el servidor no guarda (el XML se lee y se descarta): así «Recordar» y la unidad del proveedor llegan a la confirmación.
+    /// </summary>
+    public static void ConservarDelXml(IReadOnlyList<LineaDeCompraEnPantalla> anteriores, IReadOnlyList<LineaDeCompraEnPantalla> nuevas)
+    {
+        for (var i = 0; i < nuevas.Count && i < anteriores.Count; i++)
+        {
+            var (a, n) = (anteriores[i], nuevas[i]);
+            if (a.ProductPublicId != n.ProductPublicId) continue;
+            n.Origen ??= a.Origen;
+            if (!a.DelXml) continue;
+            n.DelXml = true;
+            n.CodigoProveedor = a.CodigoProveedor;
+            n.DescripcionXml = a.DescripcionXml;
+            n.UnidadXml = a.UnidadXml;
+            n.Emparejado = a.Emparejado;
+            n.Recordar = a.Recordar;
+            n.SinUnidad = a.SinUnidad;
+        }
+    }
 
     public static decimal Subtotal(IEnumerable<LineaDeCompraEnPantalla> lineas) => lineas.Sum(l => l.Subtotal);
 
