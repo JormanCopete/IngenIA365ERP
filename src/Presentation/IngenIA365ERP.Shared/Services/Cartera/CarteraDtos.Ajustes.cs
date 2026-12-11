@@ -62,7 +62,8 @@ public sealed record LineaDeNotaDeAjusteDto(
     Guid? ReceiptPublicId,
     string? ReceiptNumber,
     Guid? CreditBalancePublicId,
-    string? CrossDocumentType = null);
+    string? CrossDocumentType = null,
+    CuentaDeAjusteDto? AccountRules = null);
 
 public sealed record AccionesDeNotaDeAjusteDto(bool CanEdit, bool CanReview, bool CanSubmit, bool CanApprove, bool CanWithdraw, bool CanVoid, bool CanDiscard);
 

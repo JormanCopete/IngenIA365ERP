@@ -39,6 +39,11 @@ public sealed record AdjustmentLineInput(
     string? CrossDocumentType = null);
 
 /// <summary>Una línea de la nota como la ve la pantalla, con lo que produjo si ya se aplicó.</summary>
+/// <remarks>
+/// 2026-12-11: una línea contable trae las reglas de su cuenta como están hoy (<see cref="AccountRules"/>). La pantalla las tomaba de la lista de cuentas
+/// que leyó al abrir; una cuenta habilitada para Ajustes después no estaba en ella, la línea quedaba sin reglas y desaparecía el centro de costo que
+/// la cuenta exigía, así que la revisión rechazaba la nota sin forma de corregirla.
+/// </remarks>
 public sealed record AdjustmentNoteLineDto(
     int Ordinal,
     Guid PersonPublicId,
@@ -69,7 +74,8 @@ public sealed record AdjustmentNoteLineDto(
     Guid? ReceiptPublicId,
     string? ReceiptNumber,
     Guid? CreditBalancePublicId,
-    string? CrossDocumentType = null);
+    string? CrossDocumentType = null,
+    CuentaDeAjusteDto? AccountRules = null);
 
 /// <summary>Lo que la persona puede hacer con la nota ahora (lo decide el servidor).</summary>
 public sealed record AccionesDeLaNotaDto(
