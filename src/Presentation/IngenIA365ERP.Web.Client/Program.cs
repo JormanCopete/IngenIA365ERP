@@ -118,7 +118,6 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Inventario.BusquedaDePr
 // Feature 012, T429: la verificación de integridad de la auditoría (pestaña «Integridad» de la consola).
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Auditoria.IntegridadDeAuditoriaClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Compras.ComprasClient>();
-builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Compras.TraspasoACompraDirecta>();
 // Feature 012, I3 (T633, T634): Ventas (POS, caja, precios, documentos), medios de pago de Core e impresión de la tirilla con pos.js.
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Ventas.VentasClient>();
 // Feature 012, I4 (T752): facturación electrónica (configuración, resoluciones, documentos, contingencias).

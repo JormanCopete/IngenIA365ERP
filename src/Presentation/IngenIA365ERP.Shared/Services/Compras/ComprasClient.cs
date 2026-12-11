@@ -30,6 +30,9 @@ public sealed partial class ComprasClient(HttpClient http, CentralAuthClient aut
         public const string Devoluciones = Base + "/returns";
         public const string CompraDirecta = Base + "/direct";
 
+        /// <summary>2026-12-11: «Recibir y confirmar» de la factura del proveedor (recibe lo que no tiene recepción y la confirma).</summary>
+        public const string RecibirYConfirmar = Base + "/invoices/receive-and-confirm";
+
         /// <summary>El documento soporte y su nota de ajuste (I4, §14.7).</summary>
         public const string DocumentosSoporte = Base + "/support-documents";
 

@@ -228,7 +228,8 @@ public sealed class GetPurchaseDocumentQueryHandler(
                 };
                 // 2026-12-10: el borrador abierto dice también que el proveedor no es responsable de IVA (antes sólo lo decía la respuesta
                 // de guardar, y la pantalla la reemplazaba al volver a leer el documento).
-                if (documento.Status == DocumentStatus.Draft && previa.Value.LineasSinIvaPorElProveedor is { Count: > 0 } sinIva
+                if (documento.Status == DocumentStatus.Draft && documento.Class != DocumentClass.PurchaseReceipt
+                    && previa.Value.LineasSinIvaPorElProveedor is { Count: > 0 } sinIva
                     && documento.CounterpartyPersonId is int personaId
                     && await db.People.AsNoTracking().IgnoreQueryFilters().FirstOrDefaultAsync(p => p.Id == personaId, ct) is { } vendedor)
                     detalle = detalle with

@@ -10,7 +10,8 @@
    Enter recorre cantidad → precio → descuento y vuelve al producto (data-enter="avanza"), el subtotal de cada línea y el de todas a la vista
    mientras se digita, la unidad se elige si el producto tiene varias de compra, y nada va al servidor por cada campo: la pantalla guarda con
    F9 o al confirmar. Lo que cambia por pantalla —la columna de la orden o la recepción, el lote, las columnas de lo confirmado, el XML— entra
-   por parámetros. *@
+   por parámetros. 2026-12-11 (decisión del dueño): con SoloCantidades —la recepción— no hay precio, descuento ni subtotal: el almacén cuenta y
+   valida qué llegó; el precio lo pone la factura. «Recordar» también por la descripción del XML cuando el proveedor no manda código. *@
 <div class="lineas-del-comprobante lineas-comerciales">
     <div class="tabla-desplazable">
         <table class="data-grid">
@@ -18,7 +19,8 @@
                 <tr>
                     <th>#</th><th>Producto</th><th>Unidad</th>
                     @if (ColumnaOrigen is not null) { <th>@ColumnaOrigen</th> }
-                    <th class="numero">Cantidad</th><th class="numero">Precio</th><th class="numero">Descuento</th><th class="numero">Subtotal</th>
+                    <th class="numero">Cantidad</th>
+                    @if (!SoloCantidades) { <th class="numero">Precio</th><th class="numero">Descuento</th><th class="numero">Subtotal</th> }
                     @if (ConLotes) { <th>Lote / serie</th> }
                     @Encabezados
                     @if (Editable) { <th></th> }
@@ -47,11 +49,12 @@
                                     XML: @(l.CodigoProveedor is { } codigo ? $"{codigo} · " : "")@l.DescripcionXml@(l.UnidadXml is { } ux ? $" · unidad {ux}" : "")
                                 </div>
                                 <div class="@(ReglasDeLineasDeCompra.EsPorConfirmar(l.Emparejado) || l.SinUnidad ? "texto-alerta" : "texto-tenue")">
-                                    @ReglasDeLineasDeCompra.TextoDeEmparejado(l.Emparejado)@(l.SinUnidad ? " · el producto no tiene la unidad del proveedor: elija una y deje la nota aclaratoria" : "")
+                                    @ReglasDeLineasDeCompra.TextoDeEmparejado(l.Emparejado)@(l.SinUnidad ? (SoloCantidades ? " · el producto no tiene la unidad del proveedor: cuente en la unidad elegida (se avisa al supervisor)" : " · el producto no tiene la unidad del proveedor: elija una y deje la nota aclaratoria") : "")
                                 </div>
-                                @if (Editable && !string.IsNullOrWhiteSpace(l.CodigoProveedor) && l.ProductPublicId is not null && l.Emparejado != ReglasDeLineasDeCompra.PorEquivalencia)
+                                @if (Editable && l.PuedeRecordar)
                                 {
-                                    <label class="campo-check"><input type="checkbox" checked="@l.Recordar" @onchange="@(e => CambiarRecordar(l, e.Value is true))" tabindex="-1" /> Recordar para este proveedor</label>
+                                    <label class="campo-check"><input type="checkbox" checked="@l.Recordar" @onchange="@(e => CambiarRecordar(l, e.Value is true))" tabindex="-1" />
+                                        Recordar para este proveedor@(string.IsNullOrWhiteSpace(l.CodigoProveedor) ? " (por la descripción: el XML no trae código)" : "")</label>
                                 }
                                 @if (Editable && ElegirProducto.HasDelegate)
                                 {
@@ -73,26 +76,32 @@
                         </td>
                         @if (ColumnaOrigen is not null)
                         {
-                            <td>@(l.Origen ?? (l.EsServicio ? TextoSinOrigenDeServicio : TextoSinOrigen))</td>
+                            <td>@if (CeldaDeOrigen is not null) { @CeldaDeOrigen(l) } else { @(l.Origen ?? (l.EsServicio ? TextoSinOrigenDeServicio : TextoSinOrigen)) }</td>
                         }
                         @if (Editable)
                         {
                             <td class="numero"><CampoDeValor Id="@IdCantidad(indice)" Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarCantidad(l, v ?? 0m)))"
-                                                             data-lector="@($"#{IdProducto}")" Ayuda="La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto." /></td>
+                                                             data-lector="@($"#{IdProducto}")" Ayuda="@(SoloCantidades ? "La cantidad que llegó. Enter vuelve al campo de producto. Una lectura del lector que cae aquí va al campo de producto." : "La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto.")" /></td>
+                            @if (!SoloCantidades)
+                            {
                             <td class="numero"><CampoDeValor Decimales="2" Valor="@l.Precio" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarPrecio(l, v ?? 0m)))"
                                                              Ayuda="El precio unitario antes de impuestos. Enter pasa al descuento." /></td>
                             <td class="numero" title="@(l.DescuentoDeLaOrden && l.TasaDeLaOrden > 0m ? $"El de la orden: {l.TasaDeLaOrden:P2} de lo que se recibe." : null)">
                                 <CampoDeValor Decimales="2" Valor="@l.Descuento" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarDescuento(l, v ?? 0m)))"
                                               Ayuda="El descuento de la línea en pesos. Enter vuelve al campo de producto." />
                             </td>
+                            }
                         }
                         else
                         {
                             <td class="numero">@l.Cantidad.ToString("#,##0.####")</td>
-                            <td class="numero">@l.Precio.ToString("N2")</td>
-                            <td class="numero">@l.Descuento.ToString("N2")</td>
+                            @if (!SoloCantidades)
+                            {
+                                <td class="numero">@l.Precio.ToString("N2")</td>
+                                <td class="numero">@l.Descuento.ToString("N2")</td>
+                            }
                         }
-                        <td class="numero">@l.Subtotal.ToString("N2")</td>
+                        @if (!SoloCantidades) { <td class="numero">@l.Subtotal.ToString("N2")</td> }
                         @if (ConLotes)
                         {
                             <td>
@@ -120,7 +129,7 @@
     </div>
     @if (Lineas.Count > 0)
     {
-        <p class="texto-tenue">@Lineas.Count línea(s) · cantidad @ReglasDeLineasDeCompra.CantidadTotal(Lineas).ToString("#,##0.####") · subtotal @ReglasDeLineasDeCompra.Subtotal(Lineas).ToString("N2")@Resumen</p>
+        <p class="texto-tenue">@Lineas.Count línea(s) · cantidad @ReglasDeLineasDeCompra.CantidadTotal(Lineas).ToString("#,##0.####")@(SoloCantidades ? "" : $" · subtotal {ReglasDeLineasDeCompra.Subtotal(Lineas):N2}")@Resumen</p>
     }
 </div>
 
@@ -142,6 +151,12 @@
 
     /// <summary>Lo que se dice al lado de un servicio («servicio: sólo va a la factura»); nulo, nada.</summary>
     [Parameter] public string? NotaDeServicio { get; set; }
+
+    /// <summary>2026-12-11: sin precio, descuento ni subtotal (la recepción: el almacén cuenta; el precio lo pone la factura).</summary>
+    [Parameter] public bool SoloCantidades { get; set; }
+
+    /// <summary>2026-12-11: lo que va en la columna del origen en vez del número (en la factura, el selector de la recepción de la línea).</summary>
+    [Parameter] public RenderFragment<LineaDeCompraEnPantalla>? CeldaDeOrigen { get; set; }
 
     /// <summary>La columna del lote, el vencimiento y la serie (la recepción).</summary>
     [Parameter] public bool ConLotesSiHay { get; set; }
@@ -216,7 +231,7 @@
     {
         if (!await Productos.AsignarProductoAsync(linea, elegido.Producto.PublicId, null, null)) { await Notification.ErrorAsync(Productos.UltimoError!); return; }
         linea.Emparejado = ReglasDeLineasDeCompra.AMano;
-        linea.Recordar = linea.CodigoProveedor is not null;
+        linea.Recordar = linea.PuedeRecordar;
         _enfocar = $"#{IdProducto}";
         await Cambio.InvokeAsync();
     }
@@ -238,6 +253,8 @@
         {
             linea.UnitPublicId = elegida.PublicId;
             linea.Unidad = elegida.Code;
+            // 2026-12-11: el precio conocido era de la otra unidad (salvo el del XML, que es el de la unidad del proveedor).
+            if (!linea.DelXml) linea.PrecioConocido = false;
         });
     }
 

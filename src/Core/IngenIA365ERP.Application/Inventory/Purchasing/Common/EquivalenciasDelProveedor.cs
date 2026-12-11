@@ -40,7 +40,7 @@ public sealed record EquivalenciaARecordar(string Codigo, int ProductId, int? Pr
 /// El emparejamiento de las líneas del XML del proveedor con los productos de la cooperativa, en un solo sitio (compra directa desde el
 /// XML, decisión del dueño del 2026-11-14). Lo usan el prellenado de la factura y la compra directa. En este orden:
 /// <list type="number">
-/// <item>la equivalencia recordada para ese proveedor y ese código;</item>
+/// <item>la equivalencia recordada para ese proveedor y ese código (sin código, la de su descripción: 2026-12-11);</item>
 /// <item>el código de barras del XML y, si no, el código del proveedor tomado como código de barras (los dos dan el empaque);</item>
 /// <item>la referencia del producto igual al código del proveedor, sólo si es de <b>un único</b> producto;</item>
 /// <item>el código interno del producto igual al código del proveedor.</item>
@@ -58,7 +58,8 @@ public static class EquivalenciasDelProveedor
     public static async Task<IReadOnlyList<SugerenciaDeLinea?>> SugerirAsync(IApplicationDbContext db, int? proveedorId, IReadOnlyList<LineaLeida> lineas,
         CancellationToken ct)
     {
-        var codigos = lineas.Select(l => SupplierItemCode.Normalizar(l.SupplierItemCode)).Where(c => c.Length > 0).Distinct().ToList();
+        // 2026-12-11 (decisión del dueño): sin código del proveedor, la equivalencia se busca por la descripción del XML.
+        var codigos = lineas.Select(l => SupplierItemCode.ClaveDeLinea(l.SupplierItemCode, l.Description)).OfType<string>().Distinct().ToList();
         var crudos = lineas.Select(l => l.SupplierItemCode?.Trim()).OfType<string>().Where(c => c.Length > 0).Distinct().ToList();
         var barras = lineas.Select(l => ProductBarcode.Normalizar(l.Barcode))
             .Concat(lineas.Select(l => ProductBarcode.Normalizar(l.SupplierItemCode)))
@@ -89,8 +90,8 @@ public static class EquivalenciasDelProveedor
 
         return lineas.Select(l =>
         {
-            var codigo = SupplierItemCode.Normalizar(l.SupplierItemCode);
-            if (codigo.Length > 0 && equivalencias.FirstOrDefault(e => e.ItemCode == codigo) is { } e
+            var codigo = SupplierItemCode.ClaveDeLinea(l.SupplierItemCode, l.Description);
+            if (codigo is not null && equivalencias.FirstOrDefault(e => e.ItemCode == codigo) is { } e
                 && productos.TryGetValue(e.ProductId, out var porEquivalencia))
                 return ConEmpaque(porEquivalencia, e.ProductUnitId, FormasDeEmparejar.Equivalencia);
 

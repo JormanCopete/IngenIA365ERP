@@ -207,6 +207,68 @@ public class CompraDirectaTests(CentralIdentityApiFixture fx)
         (await esc.FisicaAsync(http, esc.Admin, "P6", "PRIN")).Should().Be(1m);
     }
 
+    [Fact]
+    public async Task La_factura_con_mercancia_sin_recepcion_se_guarda_y_recibir_y_confirmar_la_recibe_y_la_confirma_en_una_operacion()
+    {
+        var esc = await EscenarioAsync();
+        using var http = fx.CreateClient();
+        var proveedor = await PersonaAsync(http, esc.Admin, "ProveedorPorPartes", null, responsableIva: true);
+
+        // 2026-12-11 (decisión del dueño): el almacén recibió P3; la factura trae P3 y además P7, que nadie ha recibido (productos que las demás pruebas del escenario no cuentan).
+        var recepcion = await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/receipts", new
+        {
+            documentTypePublicId = esc.Tipos["REC"], warehousePublicId = esc.Bodega("PRIN"), supplierPersonPublicId = proveedor,
+            lines = new[] { new { productPublicId = esc.P("P3").Id, unitPublicId = esc.P("P3").Unidad, quantity = 1m, unitPrice = 1_000m } },
+        });
+        var idRecepcion = recepcion.GetProperty("publicId").GetGuid();
+        await InventarioE2E.ConfirmarAsync(http, esc.Admin, $"{Compras}/receipts", idRecepcion);
+        var lineaRecibida = (await InventarioE2E.GetAsync(http, esc.Admin, $"{Compras}/receipts/{idRecepcion}"))
+            .GetProperty("document").GetProperty("lines")[0].GetProperty("linePublicId").GetGuid();
+        var antes = await esc.FisicaAsync(http, esc.Admin, "P7", "PRIN");
+
+        var factura = new
+        {
+            documentTypePublicId = esc.Tipos["FCP"], supplierPersonPublicId = proveedor,
+            supplier = new { prefix = "FP", number = Interlocked.Increment(ref _numeroDeFactura).ToString(), issueDate = InventarioE2E.HoyEnColombia.ToString("yyyy-MM-dd"),
+                paymentForm = "Cash", isElectronic = false },
+            lines = new object[]
+            {
+                new { receiptLinePublicId = (Guid?)lineaRecibida, productPublicId = esc.P("P3").Id, unitPublicId = esc.P("P3").Unidad, quantity = 1m, unitPrice = 1_000m },
+                new { receiptLinePublicId = (Guid?)null, productPublicId = esc.P("P7").Id, unitPublicId = esc.P("P7").Unidad, quantity = 2m, unitPrice = 500m },
+            },
+        };
+
+        // El borrador guarda la mercancía sin recepción con su aviso; confirmar a secas la sigue rechazando.
+        var borrador = await InventarioE2E.BorradorAsync(http, esc.Admin, $"{Compras}/supplier-invoices", factura);
+        borrador.GetProperty("warnings").EnumerateArray().Select(a => a.GetProperty("code").GetString())
+            .Should().Contain("Inventory.Purchase.GoodsWithoutReceipt");
+        var idFactura = borrador.GetProperty("publicId").GetGuid();
+        await InventarioE2E.FallaAsync(await InventarioE2E.PedirConfirmarAsync(http, esc.Admin, $"{Compras}/supplier-invoices", idFactura),
+            "Inventory.Purchase.GoodsWithoutReceipt");
+
+        // «Recibir y confirmar»: recibe sólo P7 en la bodega elegida y confirma la factura con las dos líneas enlazadas.
+        var resp = await InventarioE2E.MandarAsync(http, esc.Admin, HttpMethod.Post, $"{Compras}/invoices/receive-and-confirm", new
+        {
+            invoicePublicId = idFactura, invoice = factura, receiptTypePublicId = esc.Tipos["REC"], warehousePublicId = esc.Bodega("PRIN"),
+        });
+        resp.StatusCode.Should().Be(HttpStatusCode.Created, await resp.Content.ReadAsStringAsync());
+        var r = await InventarioE2E.LeerAsync(resp);
+        r.GetProperty("status").GetInt32().Should().Be(2, "Confirmed");
+        r.GetProperty("supplierInvoice").GetProperty("publicId").GetGuid().Should().Be(idFactura, "confirma el mismo borrador");
+        var nueva = r.GetProperty("receipt").GetProperty("publicId").GetGuid();
+        nueva.Should().NotBe(idRecepcion);
+        var lineasNuevas = (await InventarioE2E.GetAsync(http, esc.Admin, $"{Compras}/receipts/{nueva}")).GetProperty("document").GetProperty("lines");
+        lineasNuevas.GetArrayLength().Should().Be(1, "P3 ya tenía su recepción");
+        (await esc.FisicaAsync(http, esc.Admin, "P7", "PRIN")).Should().Be(antes + 2m);
+
+        var otra = await InventarioE2E.MandarAsync(http, esc.Admin, HttpMethod.Post, $"{Compras}/invoices/receive-and-confirm", new
+        {
+            invoicePublicId = idFactura, invoice = factura, receiptTypePublicId = esc.Tipos["REC"], warehousePublicId = esc.Bodega("PRIN"),
+        });
+        ((int)otra.StatusCode).Should().BeInRange(400, 499, "la factura ya está confirmada: no se recibe dos veces");
+        (await esc.FisicaAsync(http, esc.Admin, "P7", "PRIN")).Should().Be(antes + 2m);
+    }
+
     // ------------------------------------------------------------------------------------------ ayudantes --
 
     /// <summary>¿El renglón es una retención en la fuente (TaxKind.ReteFuente = 3)?</summary>

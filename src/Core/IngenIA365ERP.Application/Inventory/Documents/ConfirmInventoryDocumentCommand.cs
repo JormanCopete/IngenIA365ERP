@@ -47,6 +47,7 @@ public sealed class ConfirmInventoryDocumentCommandValidator : AbstractValidator
         {
             l.RuleFor(x => x.ProductPublicId).NotEmpty();
             l.RuleFor(x => x.SupplierItemCode).MaximumLength(Domain.Entities.Inventory.Purchasing.SupplierItemCode.LargoDelCodigo);
+            l.RuleFor(x => x.Description).MaximumLength(1000);
         }).When(x => x.PurchaseXml is not null);
     }
 }
