@@ -313,13 +313,21 @@ public class SalesEndpoints : ICarterModule
 
         // §20.3: la primera entrega, sin «COPIA». La tirilla vuelve como JSON; la carta de un comprobante no electrónico, como PDF.
         group.MapPost("/{id:guid}/deliver", async (Guid id, EntregaRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
-                ComoArchivoOJson(http, await sender.Send(new DeliverSalesDocumentCommand(id, body.Format ?? CashRegisterPrintFormat.Ticket80, body.SendEmail ?? false, body.Email)
+                ComoArchivoOJson(http, await sender.Send(new DeliverSalesDocumentCommand(id, body.Format ?? CashRegisterPrintFormat.Ticket80, body.SendEmail ?? false, body.Email,
+                    body.WaitForValidation ?? false)
                 {
                     OperationKey = http.ClaveDeOperacion(),
                 }, ct)))
             .WithName("Inventory_Sales_Documents_Deliver")
             .AddEndpointFilter<ErrorEnvelopeFilter>()
             .ConClaveDeOperacion()
+            .RequirePermission(Ver);
+
+        // 2026-12-12: cuánto esperaría la entrega en tirilla con waitForValidation (la pantalla lo dice mientras espera).
+        group.MapGet("/{id:guid}/validation-wait", async (Guid id, ISender sender, CancellationToken ct) =>
+                await sender.Send(new GetValidationWaitQuery(id), ct))
+            .WithName("Inventory_Sales_Documents_ValidationWait")
+            .AddEndpointFilter<ErrorEnvelopeFilter>()
             .RequirePermission(Ver);
 
         // §18.3.1 (I4, T748): el comprador pide factura cuando el documento equivalente POS ya se expidió. Una sola acción: la nota de ajuste
@@ -459,9 +467,10 @@ public class SalesEndpoints : ICarterModule
     /// <summary>
     /// <c>POST …/deliver</c> y <c>/reprint</c>: formato (tirilla o carta), si se manda por correo y a cuál. Sólo en <c>/reprint</c> (2026-12-01, POS):
     /// <c>DianRepresentation</c> pide la representación gráfica guardada al validarse y <c>InlinePdf</c> la carta como archivo, no como enlace.
+    /// 2026-12-12: sólo en <c>/deliver</c>, <c>WaitForValidation</c> espera la validación de la DIAN como el cobro del POS antes de la tirilla.
     /// </summary>
     public sealed record EntregaRequest(CashRegisterPrintFormat? Format, bool? SendEmail, string? Email, string? Reason, bool? DianRepresentation = null,
-        bool? InlinePdf = null);
+        bool? InlinePdf = null, bool? WaitForValidation = null);
 
     /// <summary><c>POST …/invoice-instead</c> (§18.3.1): a nombre de quién va la factura, el motivo y lo que la persona vio a pagar. (nuevo)</summary>
     public sealed record FacturaEnLugarRequest(Guid BuyerPersonPublicId, string? Reason, decimal ExpectedAmountDue);

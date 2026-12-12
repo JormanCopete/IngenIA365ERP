@@ -92,6 +92,10 @@ public sealed partial class VentasClient
     public Task<ResultadoDeInventario<DocumentoDeVentaDto>> ObtenerDocumentoDeFondoAsync(Guid id, CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<DocumentoDeVentaDto>(http, auth, HttpMethod.Get, $"{Rutas.Documentos}/{id}", null, null, ct, deFondo: true);
 
+    /// <summary>2026-12-12: cuánto esperaría la entrega en tirilla con <c>WaitForValidation</c> (0 si no hay nada que esperar).</summary>
+    public Task<ResultadoDeInventario<EsperaDeValidacionDto>> EsperaDeValidacionAsync(Guid id, CancellationToken ct = default) =>
+        Enviar<EsperaDeValidacionDto>(HttpMethod.Get, $"{Rutas.Documentos}/{id}/validation-wait", null, null, ct);
+
     /// <summary>2026-12-12: la lista, consultada por la pantalla sola (las pendientes de entrega de la caja): no cuenta como actividad.</summary>
     public Task<ResultadoDeInventario<PaginaDeInventarioDto<ResumenDeVentaDto>>> ListarDocumentosDeFondoAsync(FiltroDeVentas f, CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<PaginaDeInventarioDto<ResumenDeVentaDto>>(http, auth, HttpMethod.Get, Q(Rutas.Documentos, ParametrosDeLaLista(f, conPagina: true)),

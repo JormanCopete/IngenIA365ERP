@@ -34,7 +34,14 @@ public interface IRepresentacionDeVentaEnPdf
 
 /// <summary>Lo que devuelve la entrega o la reimpresión: la tirilla, o el PDF de la carta, y si salió el correo. (nuevo)</summary>
 public sealed record EntregaDto(Guid DocumentPublicId, CashRegisterPrintFormat Format, bool Copy, TicketDto? Ticket, byte[]? Pdf, string? FileName, bool EmailSent,
-    EnlaceDeDescargaDto? Link = null);
+    EnlaceDeDescargaDto? Link = null)
+{
+    /// <summary>2026-12-12: la tirilla salió sin código único porque la espera se cumplió antes de la validación (la entrega sigue abierta).</summary>
+    public bool PendingValidation { get; init; }
+
+    /// <summary>2026-12-12: cuánto se esperó la validación (sólo con <c>waitForValidation</c>).</summary>
+    public long? WaitedMs { get; init; }
+}
 
 /// <summary>
 /// La <b>primera</b> entrega de una venta confirmada (<c>POST /api/inventory/sales/documents/{id}/deliver</c>, §20.3), sin la marca
@@ -42,8 +49,16 @@ public sealed record EntregaDto(Guid DocumentPublicId, CashRegisterPrintFormat F
 /// no electrónico → el PDF de <see cref="IRepresentacionDeVentaEnPdf"/>; <c>sendEmail</c> manda el PDF por <see cref="IEmailSender"/> al
 /// correo de la copia fiscal o a <c>email</c>. Ya entregada en ese formato → <c>Inventory.Document.AlreadyDelivered</c> (se reimprime);
 /// no confirmada, o un documento electrónico antes de I4 → <c>ElectronicInvoicing.Document.NotDeliverable</c>. (nuevo)
+/// <para>
+/// 2026-12-12 (pedido del dueño: la factura de oficina imprime tirilla esperando como el POS): con <see cref="WaitForValidation"/>, en tirilla
+/// y sin correo, se espera la validación como en el cobro (<see cref="EsperaEnLineaDelPos.EsperarAsync"/>, hasta
+/// <c>Dian.EsperaMaximaPosSegundos</c>). Validado o en contingencia dentro de la espera → la entrega de siempre, con código único y QR o con su
+/// leyenda; espera cumplida → la tirilla igual, sin código único y con «pendiente de validación DIAN» (<see cref="EntregaDto.PendingValidation"/>),
+/// <b>sin</b> anotar la entrega ni auditarla, así la entrega con CUFE sigue disponible cuando valide; rechazo → <c>NotDeliverable</c>.
+/// </para>
 /// </summary>
-public sealed record DeliverSalesDocumentCommand(Guid DocumentPublicId, CashRegisterPrintFormat Format, bool SendEmail = false, string? Email = null)
+public sealed record DeliverSalesDocumentCommand(Guid DocumentPublicId, CashRegisterPrintFormat Format, bool SendEmail = false, string? Email = null,
+    bool WaitForValidation = false)
     : IRequest<Result<EntregaDto>>, IOperacionIdempotente
 {
     public Guid OperationKey { get; init; }
@@ -60,7 +75,7 @@ public sealed class DeliverSalesDocumentCommandValidator : AbstractValidator<Del
 }
 
 public sealed class DeliverSalesDocumentCommandHandler(
-    IApplicationDbContext db, EntregaDeDocumentos entrega, IAuditoriaDelPuntoDeVenta auditoria)
+    IApplicationDbContext db, EntregaDeDocumentos entrega, IAuditoriaDelPuntoDeVenta auditoria, EsperaEnLineaDelPos? espera = null)
     : IRequestHandler<DeliverSalesDocumentCommand, Result<EntregaDto>>
 {
     public async Task<Result<EntregaDto>> Handle(DeliverSalesDocumentCommand request, CancellationToken ct)
@@ -69,6 +84,27 @@ public sealed class DeliverSalesDocumentCommandHandler(
         if (documento.IsFailure) return Result.Failure<EntregaDto>(documento.Error);
         var d = documento.Value;
         if (d.Status != DocumentStatus.Confirmed) return Result.Failure<EntregaDto>(ErroresDelPos.NotDeliverable(d.Status));
+
+        long? esperadoMs = null;
+        if (request.WaitForValidation && espera is not null && request.Format != CashRegisterPrintFormat.Letter && !request.SendEmail
+            && await EstadoElectronicoDeInventario.DeAsync(db, d.PublicId, ct) is { } enEspera && EsperaEnLineaDelPos.EnCurso(enEspera.Status))
+        {
+            esperadoMs = (long)(await espera.EsperarAsync(enEspera, d.PublicId, ct)).TotalMilliseconds;
+            var estado = await db.ElectronicDocuments.AsNoTracking().Where(x => x.Id == enEspera.Id).Select(x => x.Status).FirstAsync(ct);
+            if (EsperaEnLineaDelPos.EnCurso(estado))
+            {
+                // La espera se cumplió: la tirilla sale como la del cobro, sin código único, y la entrega queda abierta (sin DeliveredAt ni auditoría).
+                var pendiente = await entrega.ElectronicoAsync(d, ct, pendienteEnTirilla: true);
+                if (pendiente.IsFailure) return Result.Failure<EntregaDto>(pendiente.Error);
+                var modelo = await EsperaEnLineaDelPos.TirillaElectronicaAsync(db, entrega.Tirilla, d, pendiente.Value!, request.Format, copia: false, ct);
+                return Result.Success(new EntregaDto(d.PublicId, request.Format, false, modelo, null, null, false)
+                {
+                    PendingValidation = true,
+                    WaitedMs = esperadoMs,
+                });
+            }
+        }
+
         // I4 (T743): un documento electrónico se entrega después de validarse (o en contingencia); antes, NotDeliverable con su estado.
         var electronico = await entrega.ElectronicoAsync(d, ct);
         if (electronico.IsFailure) return Result.Failure<EntregaDto>(electronico.Error);
@@ -83,7 +119,30 @@ public sealed class DeliverSalesDocumentCommandHandler(
             new { format = request.Format.ToString(), emailSent = r.Value.EmailSent }, ct,
             new Dictionary<string, string> { [AuditoriaDelPuntoDeVenta.ClaveDeFormato] = request.Format.ToString() });
         await db.SaveChangesAsync(ct);
-        return r;
+        return esperadoMs is null ? r : Result.Success(r.Value with { WaitedMs = esperadoMs });
+    }
+}
+
+/// <summary>La espera de la validación que haría la entrega en tirilla de la venta, en segundos; 0 si no espera (no electrónica o ya resuelta).</summary>
+public sealed record EsperaDeValidacionDto(Guid DocumentPublicId, int Seconds, bool InProgress);
+
+/// <summary>
+/// 2026-12-12: <c>GET /api/inventory/sales/documents/{id}/validation-wait</c>: cuánto esperaría <see cref="DeliverSalesDocumentCommand.WaitForValidation"/>
+/// (<c>Dian.EsperaMaximaPosSegundos</c> de la fecha del documento y su punto de venta), para que la pantalla lo diga mientras espera.
+/// </summary>
+public sealed record GetValidationWaitQuery(Guid DocumentPublicId) : IRequest<Result<EsperaDeValidacionDto>>;
+
+public sealed class GetValidationWaitQueryHandler(IApplicationDbContext db, EntregaDeDocumentos entrega, EsperaEnLineaDelPos espera)
+    : IRequestHandler<GetValidationWaitQuery, Result<EsperaDeValidacionDto>>
+{
+    public async Task<Result<EsperaDeValidacionDto>> Handle(GetValidationWaitQuery request, CancellationToken ct)
+    {
+        var documento = await entrega.DocumentoAsync(request.DocumentPublicId, soloVentas: true, ct);
+        if (documento.IsFailure) return Result.Failure<EsperaDeValidacionDto>(documento.Error);
+        var e = await EstadoElectronicoDeInventario.DeAsync(db, request.DocumentPublicId, ct);
+        if (e is null || !EsperaEnLineaDelPos.EnCurso(e.Status)) return Result.Success(new EsperaDeValidacionDto(request.DocumentPublicId, 0, false));
+        var maxima = await espera.EsperaMaximaAsync(e, request.DocumentPublicId, ct);
+        return Result.Success(new EsperaDeValidacionDto(request.DocumentPublicId, (int)Math.Ceiling(maxima.TotalSeconds), true));
     }
 }
 
@@ -169,6 +228,9 @@ public sealed class EntregaDeDocumentos(
     ElectronicInvoicing.Documents.GeneracionDeRepresentacion? representacionElectronica = null,
     IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
 {
+    /// <summary>El constructor de la tirilla (2026-12-12: lo usa la entrega que espera la validación).</summary>
+    public ConstructorDeTirilla Tirilla => tirilla;
+
     public const string RepresentationUnavailableCode = "Inventory.Document.RepresentationUnavailable";
 
     /// <summary>
