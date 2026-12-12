@@ -41,6 +41,7 @@
     <Project Path="tests/IngenIA365ERP.Architecture.Tests/IngenIA365ERP.Architecture.Tests.csproj" />
     <Project Path="tests/IngenIA365ERP.Shared.Tests/IngenIA365ERP.Shared.Tests.csproj" />
     <Project Path="tests/IngenIA365ERP.Load.Tests/IngenIA365ERP.Load.Tests.csproj" />
+    <Project Path="tests/IngenIA365ERP.Navegador.Tests/IngenIA365ERP.Navegador.Tests.csproj" />
   </Folder>
 
   <!-- Tools -->

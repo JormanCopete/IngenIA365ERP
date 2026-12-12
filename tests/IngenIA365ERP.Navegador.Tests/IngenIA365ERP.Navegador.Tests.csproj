@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Feature 036, etapa 1: los recorridos de navegador. Un navegador real abre el producto completo —la API con sus
+    contenedores, el sitio web publicado y una puerta común delante, como en producción— y hace cada operación de las
+    ventanas del piloto. NO va en IngenIA365ERP.CI.slnf: necesita Docker y un navegador, y corre en su propio flujo
+    (navegador-nightly.yml). Cómo correrlo: specs/036-estandar-de-interfaz/quickstart.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.6.0" />
+    <PackageReference Include="xunit" Version="2.*" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="FluentAssertions" Version="8.10.0" />
+    <!-- La versión fija el navegador: cambiarla cambia el Chromium y puede mover las capturas de referencia. -->
+    <PackageReference Include="Microsoft.Playwright" Version="1.66.0" />
+    <!-- La puerta común: /api y /hubs a la API, lo demás al sitio web, en un solo origen. -->
+    <PackageReference Include="Yarp.ReverseProxy" Version="2.3.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- La fixture, los contenedores y la siembra son los de las pruebas de integración: no se repiten. -->
+    <ProjectReference Include="..\IngenIA365ERP.API.IntegrationTests\IngenIA365ERP.API.IntegrationTests.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Update="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>
