@@ -1,0 +1,18 @@
+# Guía de `Pages/Compras` — compra directa, recepciones y facturas del proveedor
+
+Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí sólo lo propio de Compras.
+
+- **Cantidades y precios con `CampoDeValor`, nunca `type="number"`.** En Compras se digita «15.680» (punto de miles) y el campo
+  numérico del navegador lo lee como 15,68; el error no se ve hasta el total. Lo vigila
+  `LasComprasNoUsanElCampoNumericoDelNavegador`.
+- **Las líneas se digitan con `LineasDeCompra`** (`Components/Compras`), el mismo componente en la compra directa, la recepción y
+  la factura. Una pantalla de Compras es un **documento con líneas**; no se escribe otra grilla de líneas a mano.
+- **El proveedor es una persona**: se elige con `SelectorDeProveedor` (`Components/Compras`), que busca con el buscador de
+  personas y, si no existe, la crea con `PersonaDialog` y `RolSimpleInicial`, que la deja marcada como proveedor. Elegir una
+  persona existente no la marca.
+- **Lo confirmado no se edita**: se anula con un documento nuevo. La pantalla muestra lo que el servidor calculó (impuestos,
+  retenciones, neto por pagar) y no lo recalcula.
+- **Toda escritura lleva `Idempotency-Key`.**
+
+Historia y porqués: [docs/historia/inventario-y-comercial.md](../../../../../docs/historia/inventario-y-comercial.md). Recetas:
+`docs/manual/inventario-documentos-y-kardex.md` y `alta-de-persona-desde-modulos.md`.

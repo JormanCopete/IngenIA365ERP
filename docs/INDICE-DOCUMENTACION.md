@@ -14,6 +14,17 @@
 | Fase 1 (VB.NET → C#) | D:\...\SOLIDO\Plugins\PluginsComplete\ | ERP.Core consolidado (231 archivos, 149K líneas) |
 | Fase 2 (origen) | D:\...\SOLIDO\IngenIA365ERP\ | Copia de trabajo anterior (ya migrada aquí) |
 
+## Guías para quien desarrolla
+
+| Archivo | Ubicación | Descripción |
+|---|---|---|
+| **CLAUDE.md** | raíz | La guía corta: principios, mapa de carpetas, comandos, cómo se trabaja y dónde está cada cosa. Desde la feature 036 pesa menos de 15 KB. |
+| **README.md** | docs/historia/ | **La historia de cada feature**, por tema: lo que la guía raíz llevaba hasta el 2026-12-12, movido tal cual (qué se decidió, por qué y qué regla quedó). |
+| CLAUDE.md | src/Presentation/IngenIA365ERP.Shared/ | La guía de la interfaz: qué componente se usa para cada cosa, las medidas fijas, los cinco moldes de pantalla, el teclado y el indicador de carga. Las carpetas de pantallas de Recaudo, Pos, Ventas, Compras, Contabilidad y Cartera y la de `tests/` tienen la suya. |
+| **estandar-de-interfaz.md** | docs/manual/ | **El estándar de interfaz** (feature 036): un ejemplo por componente del kit y por molde de pantalla, qué existe hoy y qué se usa mientras el kit se construye. |
+| teclado-y-atajos.md | docs/manual/ | Las teclas de cada ventana. |
+| indicador-de-carga.md | docs/manual/ | El indicador de carga por zona. |
+
 ## Documentación por Fase
 
 ### Fase 0: Fundamentos
