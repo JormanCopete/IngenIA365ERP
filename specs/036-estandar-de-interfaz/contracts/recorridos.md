@@ -45,6 +45,24 @@ Las teclas son las de [docs/manual/teclado-y-atajos.md](../../../docs/manual/tec
 | 9 | Punto de venta | `/pos` | Leer tres productos, cambiar una cantidad, cobrar en efectivo. | Ráfaga del lector ×3; F3 cantidad; F10 cobrar; tecla del medio; F10 confirmar; Enter empieza la venta siguiente. | Venta vacía; con líneas; cobro; venta terminada. |
 | 10 | Caja de Recaudo | `/recaudo/caja` | Buscar al asociado, agregar lo exigible, pagar en efectivo y emitir el recibo. | F2 buscar; F4 lo exigible; F10 medios; tecla del medio; F10 confirmar; Enter abre la operación siguiente. | Caja vacía; con ítems y simulación; medios; recibo. |
 
+## Lo que la versión actual hace distinto (enmienda de la etapa 1, 2026-12-12)
+
+La tabla de arriba se escribió antes de grabar. Al grabar contra la versión actual, estas ventanas resultaron hacer otra cosa; el recorrido graba **lo
+que hacen hoy** (es la vara de la etapa 4) y lo que parece un defecto queda en la lista de hallazgos para el dueño, sin corregirse aquí.
+
+| # | Ventana | Lo que hace hoy | El recorrido |
+|---|---|---|---|
+| 1 | Personas | Enter avanza de campo **y además** intenta guardar el diálogo; la validación sale como aviso emergente, no junto al campo. | Comprueba el aviso; con el diálogo completo, Enter guarda. |
+| 2 | Productos | Enter en el filtro no busca: la lista se filtra al escribir (desde 3 caracteres) y Enter pasa al campo siguiente. | Escribe en el filtro y espera la lista. |
+| 3 | Estado de cuenta | La persona sembrada tiene créditos y no cuentas ni aportes; cada diálogo toma el cursor un instante después de abrir y Esc no hace nada antes. | Espera el cursor dentro del diálogo antes de Esc. |
+| 4 | Sesiones de caja | La caja nace abierta por la siembra: el recorrido arquea y cierra primero y abre después. Con el ratón, un campo de valor no selecciona su contenido. | Llega a cada campo con Enter. |
+| 5 | Compras | La compra directa va en tres pasos (abrir, leer los productos, resultado) y confirma con F10; la ráfaga que cae en una cantidad **agrega su línea** y deja el cursor en la cantidad nueva. La factura de proveedor guarda con F9 y, si los productos no tienen recepción, F10 pregunta la bodega y recibe y confirma en una operación. La ventana F4 de la factura sólo busca personas marcadas «Proveedor». | Proveedor con la marca en la siembra; graba los dos documentos. |
+| 6 | Comprobante contable | Enter en la cuenta salta lo que la cuenta no pide (tercero, cruce, centro) y va a la sucursal; F10 contabiliza y deja listo un comprobante nuevo con el cursor en la descripción; desde la lista se abre con clic en la fila. | Tres líneas: dos por Enter y una con F3, cuadrada con F6. |
+| 7 | Solicitud de crédito | Monto y cuotas son campos numéricos del navegador: «2.000.000» **no** se acepta; sólo «2000000». | Escribe «2000000»; la otra forma queda como hallazgo. |
+| 8 | Nueva factura | El borrador se guarda solo y la dirección pasa a llevar el documento; la caja de la persona tiene que estar abierta para cobrar en efectivo. | La siembra abre la caja del punto de venta. |
+| 9 | Punto de venta | Cerrar la venta manda la tirilla a imprimir; F3 abre una ventana con la cantidad y «Aplicar». | El navegador de pruebas no abre la impresión: la cuenta y comprueba que fue una. |
+| 10 | Caja de Recaudo | A un crédito recién desembolsado no se le debe nada: F4 lo dice; la cuota se agrega con Enter desde lo que puede pagar. | Comprueba el aviso de F4 y agrega la cuota con Enter. |
+
 ## Qué hace fallar un recorrido
 
 - El flujo no termina o el resultado no es el esperado.
