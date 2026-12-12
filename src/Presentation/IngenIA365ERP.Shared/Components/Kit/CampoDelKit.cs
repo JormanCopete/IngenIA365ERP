@@ -39,8 +39,11 @@ public abstract class CampoDelKitBase : ComponentBase
 
     [Parameter] public bool SoloLectura { get; set; }
 
-    /// <summary>Ocupa toda la fila de la rejilla de campos: una dirección o una observación no caben en media columna.</summary>
-    [Parameter] public bool Ancho { get; set; }
+    /// <summary>
+    /// Ocupa toda la fila de la rejilla de campos: una dirección o una observación no caben en media columna. Sin decirlo, el campo
+    /// decide (una nota ocupa la fila; los demás, una columna).
+    /// </summary>
+    [Parameter] public bool? Ancho { get; set; }
 
     /// <summary>El id del control. Sin él, el kit pone uno propio para unir el rótulo con el campo.</summary>
     [Parameter] public string? Id { get; set; }
@@ -56,7 +59,24 @@ public abstract class CampoDelKitBase : ComponentBase
 
     public string IdDelError => IdDelCampo + "-error";
 
-    public bool ConError => !string.IsNullOrWhiteSpace(Error);
+    public bool OcupaLaFila => Ancho ?? AnchoPorDefecto;
+
+    /// <summary>Si el campo ocupa la fila cuando la pantalla no lo dice.</summary>
+    protected virtual bool AnchoPorDefecto => false;
+
+    /// <summary>El error que se ve: el del propio campo (lo escrito no se entiende, la búsqueda falló) o el que dijo la pantalla.</summary>
+    public string? ErrorAMostrar => string.IsNullOrWhiteSpace(ErrorPropio) ? Error : ErrorPropio;
+
+    /// <summary>La nota que se ve: la del propio campo (está buscando) o la que dijo la pantalla.</summary>
+    public string? NotaAMostrar => string.IsNullOrWhiteSpace(NotaPropia) ? Nota : NotaPropia;
+
+    public bool ConError => !string.IsNullOrWhiteSpace(ErrorAMostrar);
+
+    /// <summary>Un error que el campo descubre solo.</summary>
+    protected virtual string? ErrorPropio => null;
+
+    /// <summary>Una nota que el campo pone solo mientras espera.</summary>
+    protected virtual string? NotaPropia => null;
 
     /// <summary>La clase de Syncfusion que pinta el campo en rojo.</summary>
     protected string? ClaseDelMotor => ConError ? "e-error" : null;

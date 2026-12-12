@@ -1,7 +1,7 @@
 @* Feature 036 (etapa 3, T301): el marco de todo campo del kit: rótulo unido al control, la ayuda de F1 en el envoltorio (teclado.js
    la busca con closest) y, debajo, el error o la nota. Las medidas son las de .campo y .campo-ancho, así que un campo del kit cabe en
    la rejilla de campos (.form-grid) igual que los de hoy. Sólo lo usan los campos del kit. *@
-<div class="kit-campo campo @(Campo.Ancho ? "campo-ancho" : null) @(Campo.ConError ? "kit-con-error" : null) @(Lateral ? "kit-campo-lateral" : null)"
+<div class="kit-campo campo @(Campo.OcupaLaFila ? "campo-ancho" : null) @(Campo.ConError ? "kit-con-error" : null) @(Lateral ? "kit-campo-lateral" : null)"
      data-ayuda="@Campo.Ayuda">
     @if (!Lateral && Campo.Etiqueta is { Length: > 0 } etiqueta)
     {
@@ -10,9 +10,9 @@
     @ChildContent
     @if (Campo.ConError)
     {
-        <span id="@Campo.IdDelError" class="kit-campo-error" role="alert">@Campo.Error</span>
+        <span id="@Campo.IdDelError" class="kit-campo-error" role="alert">@Campo.ErrorAMostrar</span>
     }
-    else if (Campo.Nota is { Length: > 0 } nota)
+    else if (Campo.NotaAMostrar is { Length: > 0 } nota)
     {
         <span class="kit-campo-nota">@nota</span>
     }

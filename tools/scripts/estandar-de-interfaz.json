@@ -76,8 +76,12 @@
       "necesidad": "Texto",
       "kit": [ "CampoTexto", "CampoNota" ],
       "motor": [ "SfTextBox" ],
-      "existe": false,
-      "mientras": "SfTextBox (Multiline para una nota)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoTexto.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoNota.razor"
+      ],
+      "mientras": "",
       "reemplaza": "<input> directos"
     },
     {
