@@ -1562,15 +1562,14 @@ Ver `README.md` para instrucciones de ejecución y `docs/INDICE-DOCUMENTACION.md
 <!-- SPECKIT START -->
 For additional context about technologies to be used, project structure,
 shell commands, and other important information, read the current plan at
-[specs/028-recogida-de-creditos/plan.md](specs/028-recogida-de-creditos/plan.md)
+[specs/036-estandar-de-interfaz/plan.md](specs/036-estandar-de-interfaz/plan.md)
 along with its companion artifacts:
-- [spec.md](specs/028-recogida-de-creditos/spec.md)
-- [research.md](specs/028-recogida-de-creditos/research.md)
-- [data-model.md](specs/028-recogida-de-creditos/data-model.md)
-- [quickstart.md](specs/028-recogida-de-creditos/quickstart.md)
-- [contracts/](specs/028-recogida-de-creditos/contracts/)
+- [spec.md](specs/036-estandar-de-interfaz/spec.md)
+- [research.md](specs/036-estandar-de-interfaz/research.md)
+- [contracts/](specs/036-estandar-de-interfaz/contracts/)
+- [tasks.md](specs/036-estandar-de-interfaz/tasks.md)
 
-The 028 builds on Lending origination and disbursement (013), deposits (014), Receipts (015) and accrual (024/025): a new loan pays off
-("recoge") the debtor's other loans and, if parametrized, contributions, savings and commercial receivables in its disbursement, with a
-saved projection, recalculation and differences before confirming, and the installment already sent to the paymaster handled everywhere.
+The 036 makes Syncfusion the UI standard in stages: a measured trial (0), a browser safety net with Playwright (1), agent context and
+architecture tests with shrink-only pending lists (2), a component kit over Syncfusion (3) and the 10 most used windows moved to the kit
+behind a per-cooperative and per-user switch (4). It changes no database, API or business rule.
 <!-- SPECKIT END -->
