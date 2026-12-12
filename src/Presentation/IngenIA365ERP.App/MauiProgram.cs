@@ -38,6 +38,8 @@ namespace IngenIA365ERP.App
 
             // Add SyncFusion Blazor services
             builder.Services.AddSyncfusionBlazor();
+            // Feature 036 (T300): formato colombiano y textos de Syncfusion en español, igual que en la web.
+            IngenIA365ERP.Shared.Configuration.CulturaDelProducto.AddCulturaDelProducto(builder.Services);
 
             // Add device-specific services used by the IngenIA365ERP.Shared project
             builder.Services.AddSingleton<IFormFactor, FormFactor>();
