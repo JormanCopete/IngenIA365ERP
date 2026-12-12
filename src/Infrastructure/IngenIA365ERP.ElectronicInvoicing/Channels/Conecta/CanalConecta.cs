@@ -314,7 +314,7 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
             // 2026-12-12: validado en cuanto la DIAN decide. Basta el código único y el QR —el que Conecta publica o, mientras no lo publique,
             // el del XML firmado—; la respuesta de validación y el AttachedDocument los baja el seguimiento. Antes se esperaban los tres archivos
             // aquí, en serie, y el documento quedaba «en proceso» hasta que el proveedor los entregaba.
-            if (string.IsNullOrWhiteSpace(qr) && !string.IsNullOrWhiteSpace(d.QrCode)) qr = d.QrCode.Trim();
+            if (string.IsNullOrWhiteSpace(qr) && !string.IsNullOrWhiteSpace(d.QrUrl)) qr = d.QrUrl.Trim();
             if (string.IsNullOrWhiteSpace(qr) && await ArtefactoAsync(sesion, d, TipoDeArtefacto.XmlFirmado, cronometro, ct) is { } firmado)
             {
                 artefactos.Add(firmado);

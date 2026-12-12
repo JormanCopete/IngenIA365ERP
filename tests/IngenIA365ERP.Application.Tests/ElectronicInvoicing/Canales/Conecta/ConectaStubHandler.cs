@@ -60,7 +60,7 @@ public sealed class ConectaStubHandler : HttpMessageHandler
     /// <summary>Cómo responde <c>GET /v1/documents/{id}/pdf</c>: 200 con un PDF, 404 (el proveedor no lo entregó) o un error.</summary>
     public HttpStatusCode RespuestaDelPdf { get; set; } = HttpStatusCode.OK;
 
-    /// <summary>2026-12-12: si el resumen del documento publica <c>qrCode</c> en cuanto hay código único (el pedido a Conecta).</summary>
+    /// <summary>2026-12-12: si el resumen del documento publica <c>qrUrl</c> en cuanto hay código único (Conecta v0.1.11).</summary>
     public bool PublicaQr { get; set; }
 
     /// <summary>2026-12-12: si el proveedor ya entregó los archivos (XML, respuesta, AttachedDocument). Falso: «Accepted» sin archivos, 404.</summary>
@@ -185,11 +185,11 @@ public sealed class ConectaStubHandler : HttpMessageHandler
         totals = new { lineExtensionAmount = 4200m, taxExclusiveAmount = 4200m, taxInclusiveAmount = 4998m, allowanceTotalAmount = 0m, chargeTotalAmount = 0m, payableAmount = d.Total, ivaAmount = 798m, incAmount = 0m, icaAmount = 0m },
         referencedDocumentId = (Guid?)null, deliveredTo = (string?)null, deliveredAt = (DateTimeOffset?)null,
         createdAt = d.Creado, updatedAt = d.Creado.AddSeconds(2), providerCode = "factible", providerDocumentId = "77", providerStatusCode = (string?)null,
-        qrCode = PublicaQr && d.Codigo is not null ? QrDe(d) : null,
+        qrUrl = PublicaQr && d.Codigo is not null ? QrDe(d) : null,
     };
 
-    /// <summary>El QR que el resumen publica si <see cref="PublicaQr"/> (el del XML firmado es sólo la URL).</summary>
-    public static string QrDe(Doc d) => $"NumFac: {d.Numero}\nQRCode: https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey={d.Codigo}";
+    /// <summary>El QR que el resumen publica si <see cref="PublicaQr"/>: el mismo del XML firmado, la URL del catálogo con el código.</summary>
+    public static string QrDe(Doc d) => $"https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey={d.Codigo}";
 
     private HttpResponseMessage Listar(HttpRequestMessage request)
     {

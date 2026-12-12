@@ -128,8 +128,8 @@ public sealed record EmisionConecta(
     bool Replayed);
 
 /// <summary>
-/// <c>DocumentSummary</c>. <c>QrCode</c> (2026-12-12, pedido a Conecta): el contenido del QR del numeral 11.7 tal como va en el XML firmado, desde
-/// que la DIAN acepta; mientras Conecta no lo publique llega nulo y el QR se lee del XML.
+/// <c>DocumentSummary</c>. <c>QrUrl</c> (2026-12-12, Conecta v0.1.11): el QR tal como va en el XML firmado (la URL del catálogo de la DIAN con el
+/// CUFE/CUDE), desde que hay código único; con una versión anterior de Conecta llega nulo y el QR se lee del XML.
 /// </summary>
 public sealed record DocumentoConecta(
     Guid Id,
@@ -150,7 +150,7 @@ public sealed record DocumentoConecta(
     string? ProviderCode = null,
     string? ProviderDocumentId = null,
     string? ProviderStatusCode = null,
-    string? QrCode = null);
+    string? QrUrl = null);
 
 /// <summary><c>TimelineEntry</c>.</summary>
 public sealed record EntradaDeLineaDeTiempoConecta(DateTimeOffset At, string Kind, string? FromStatus, string? ToStatus, string? Description);
