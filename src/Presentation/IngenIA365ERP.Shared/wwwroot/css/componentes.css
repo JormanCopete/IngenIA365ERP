@@ -2144,3 +2144,13 @@ input[type="checkbox"], input[type="radio"] {
     background: var(--peligro);
     vertical-align: middle;
 }
+
+/* Tabla de detalle: su título encima, a la izquierda, y el aviso de que no hay filas en gris. */
+.kit-tabla-detalle caption.kit-tabla-titulo {
+    caption-side: top;
+    text-align: left;
+    padding: 0 0 var(--gap-xs);
+    font-weight: var(--peso-medio);
+    color: var(--texto-primario);
+}
+.kit-tabla-detalle tr.kit-sin-filas td { color: var(--texto-secundario); }

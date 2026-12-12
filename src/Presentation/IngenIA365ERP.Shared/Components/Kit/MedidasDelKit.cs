@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace IngenIA365ERP.Shared.Components.Kit;
 
 /// <summary>
@@ -24,6 +26,57 @@ public static class MedidasDelKit
         TamanoDeDialogo.XL => "1100px",
         _ => "100%",
     };
+
+    /// <summary>El formato .NET de cada clase de columna, el mismo en la tabla de datos, la de detalle y el árbol.</summary>
+    public static string? FormatoDe(FormatoDeColumna formato) => formato switch
+    {
+        FormatoDeColumna.Entero => "N0",
+        FormatoDeColumna.Dinero => "N2",
+        FormatoDeColumna.Cantidad => "#,##0.###",
+        FormatoDeColumna.Fecha => FormatoDeFecha,
+        FormatoDeColumna.FechaHora => FormatoDeFecha + " HH:mm",
+        _ => null,
+    };
+
+    /// <summary>Las columnas de números se alinean a la derecha: comparar importes alineados a la izquierda obliga a contar dígitos.</summary>
+    public static bool EsNumerica(FormatoDeColumna formato) =>
+        formato is FormatoDeColumna.Entero or FormatoDeColumna.Dinero or FormatoDeColumna.Cantidad;
+
+    /// <summary>Un valor como lo muestra una columna de ese formato, con la cultura del producto.</summary>
+    public static string TextoDe(object? valor, FormatoDeColumna formato)
+    {
+        var patron = FormatoDe(formato);
+        return valor switch
+        {
+            null => "",
+            DateOnly fecha when patron is not null => fecha.ToString(patron, CultureInfo.CurrentCulture),
+            IFormattable formateable when patron is not null => formateable.ToString(patron, CultureInfo.CurrentCulture),
+            IFormattable formateable => formateable.ToString(null, CultureInfo.CurrentCulture),
+            _ => valor.ToString() ?? "",
+        };
+    }
+}
+
+/// <summary>Qué lleva una columna: decide su formato y su alineación. La pantalla dice el formato, no el patrón.</summary>
+public enum FormatoDeColumna
+{
+    /// <summary>Texto, a la izquierda.</summary>
+    Texto,
+
+    /// <summary>Un número entero con separador de miles.</summary>
+    Entero,
+
+    /// <summary>Pesos con centavos.</summary>
+    Dinero,
+
+    /// <summary>Una cantidad con los decimales que tenga, hasta tres.</summary>
+    Cantidad,
+
+    /// <summary>Día/mes/año.</summary>
+    Fecha,
+
+    /// <summary>Día/mes/año y la hora.</summary>
+    FechaHora,
 }
 
 /// <summary>Los cinco tamaños de diálogo del estándar. Un ancho de hoy sube al tamaño siguiente; ninguno se encoge.</summary>

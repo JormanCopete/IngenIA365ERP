@@ -98,6 +98,7 @@ public class LasPantallasUsanElKit
     [InlineData("<CampoLista Opciones=\"@_bancos\" @bind-Valor=\"_b\" /> <SelectorDeCatalogo Buscar=\"@BuscarAsync\" @bind-Valor=\"_m\" />", 0)]
     [InlineData("<CampoCasilla Etiqueta=\"Activo\" @bind-Valor=\"_a\" /> <CampoInterruptor @bind-Valor=\"_b\" />", 0)]
     [InlineData("<Dialogo Titulo=\"Ficha\" Tamano=\"TamanoDeDialogo.L\" @bind-Visible=\"_v\"></Dialogo> <Pestanas><Pestana Titulo=\"Datos\" /></Pestanas>", 0)]
+    [InlineData("<TablaDeDetalle Filas=\"@_cuotas\"><ColumnaDeDetalle Titulo=\"Valor\" Valor=\"@(c => c.Valor)\" /></TablaDeDetalle>", 0)]
     [InlineData("<InputFile OnChange=\"Subir\" /> <TableDeAlgo /> <input-propio /> <buttonGroup />", 0)]
     [InlineData("@* <table> de antes *@ <!-- <input /> --> <p>texto</p>", 0)]
     [InlineData("    // var html = \"<table>\";", 0)]

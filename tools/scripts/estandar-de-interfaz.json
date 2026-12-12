@@ -35,8 +35,12 @@
       "kit": [ "TablaDeDetalle" ],
       "motor": [],
       "motorPropio": "tabla simple con los estilos de la grilla (etapa 0, research.md §3: SfGrid abre un diálogo siete veces más lento)",
-      "existe": false,
-      "mientras": "SfGrid sin paginar para una sola tabla; un diálogo con varias se consulta antes, porque cinco SfGrid lo abren siete veces más lento (research.md §3)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/TablaDeDetalle.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeDetalle.razor"
+      ],
+      "mientras": "",
       "reemplaza": "tablas compactas dentro de diálogos"
     },
     {
