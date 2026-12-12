@@ -1,6 +1,7 @@
 using System.Globalization;
 using Bunit;
 using IngenIA365ERP.Shared.Configuration;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Syncfusion.Blazor;
 
@@ -22,6 +23,9 @@ public abstract class PruebaDelKit : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSyncfusionBlazor();
         Services.AddSingleton<ISyncfusionStringLocalizer, TextosDeSyncfusion>();
+        // Como en el navegador: WebAssembly e interactivo; el diálogo y las pestañas de Syncfusion lo preguntan. Va después de los
+        // servicios porque pedir el Renderer cierra la lista de servicios.
+        Renderer.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
         CultureInfo.CurrentCulture = CulturaDelProducto.Cultura;
         CultureInfo.CurrentUICulture = CulturaDelProducto.Cultura;
     }

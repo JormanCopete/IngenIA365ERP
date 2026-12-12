@@ -20,8 +20,8 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Desglose corto de sólo lectura | `TablaDeDetalle` | propio: tabla simple con los estilos de la grilla | no (etapa 3) |
 | Líneas de un documento | `LineasDeDocumento` | propio: la tabla de líneas de hoy, llevada al kit | no (etapa 3) |
 | Árbol | `ArbolDeDatos` | `SfTreeGrid` | no (etapa 3) |
-| Diálogo | `Dialogo` (cinco tamaños) | `SfDialog` | no (etapa 3) |
-| Pestañas | `Pestanas` | `SfTab` | no (etapa 3) |
+| Diálogo | `Dialogo` (cinco tamaños) | `SfDialog` | **sí** |
+| Pestañas | `Pestanas` (con `Pestana`) | `SfTab` | **sí** |
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | **sí** |
 | Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio: `CampoDeValor` con `LecturaDeValor` | **sí** |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | **sí** |

@@ -88,6 +88,7 @@ public class LasPantallasUsanElKit
     [InlineData("<SfDatePicker TValue=\"DateTime?\" @bind-Value=\"_f\" /> <SfDateRangePicker TValue=\"DateTime?\" />", 2)]
     [InlineData("<SfDropDownList TValue=\"int\" TItem=\"Banco\" /> <SfComboBox TValue=\"string\" TItem=\"Municipio\" />", 2)]
     [InlineData("<SfCheckBox @bind-Checked=\"_a\" Label=\"Activo\" /> <SfSwitch @bind-Checked=\"_b\" />", 2)]
+    [InlineData("<SfDialog Width=\"720px\" IsModal=\"true\"></SfDialog> <SfTab><TabItems></TabItems></SfTab>", 2)]
     // Lo que no cuenta: el motor de un componente que todavía no existe, los componentes del kit y los propios, y lo comentado.
     [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid>", 0)]
     [InlineData("<Boton Texto=\"Guardar\" Variante=\"VarianteDeBoton.Principal\" /> <BarraDeAcciones><Accion Texto=\"Ver\" /></BarraDeAcciones>", 0)]
@@ -96,6 +97,7 @@ public class LasPantallasUsanElKit
     [InlineData("<CampoFecha Etiqueta=\"Fecha\" @bind-Valor=\"_f\" /> <RangoDeFechas @bind-Desde=\"_d\" @bind-Hasta=\"_h\" />", 0)]
     [InlineData("<CampoLista Opciones=\"@_bancos\" @bind-Valor=\"_b\" /> <SelectorDeCatalogo Buscar=\"@BuscarAsync\" @bind-Valor=\"_m\" />", 0)]
     [InlineData("<CampoCasilla Etiqueta=\"Activo\" @bind-Valor=\"_a\" /> <CampoInterruptor @bind-Valor=\"_b\" />", 0)]
+    [InlineData("<Dialogo Titulo=\"Ficha\" Tamano=\"TamanoDeDialogo.L\" @bind-Visible=\"_v\"></Dialogo> <Pestanas><Pestana Titulo=\"Datos\" /></Pestanas>", 0)]
     [InlineData("<InputFile OnChange=\"Subir\" /> <TableDeAlgo /> <input-propio /> <buttonGroup />", 0)]
     [InlineData("@* <table> de antes *@ <!-- <input /> --> <p>texto</p>", 0)]
     [InlineData("    // var html = \"<table>\";", 0)]

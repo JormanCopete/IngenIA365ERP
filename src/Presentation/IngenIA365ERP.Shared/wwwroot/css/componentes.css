@@ -2127,3 +2127,20 @@ input[type="checkbox"], input[type="radio"] {
 
 /* Interruptor: el rótulo al lado también lo cambia. */
 .kit-interruptor-rotulo { cursor: pointer; font-size: var(--texto-sm); color: var(--texto-primario); user-select: none; }
+
+/* Diálogo: el pie alinea sus acciones a la derecha; el error va arriba del contenido. */
+.kit-dialogo-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-sm); }
+.kit-dialogo-error { margin-bottom: var(--gap-md); }
+.e-dialog.kit-dialogo-completo { max-height: 100% !important; }
+
+/* Pestañas: el punto rojo de una pestaña con algo por corregir. */
+.e-tab .e-toolbar-item.kit-pestana-con-aviso .e-tab-text::after {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: var(--gap-xs);
+    border-radius: 50%;
+    background: var(--peligro);
+    vertical-align: middle;
+}

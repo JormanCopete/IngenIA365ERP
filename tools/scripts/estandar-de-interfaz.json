@@ -60,16 +60,23 @@
       "necesidad": "Diálogo",
       "kit": [ "Dialogo" ],
       "motor": [ "SfDialog" ],
-      "existe": false,
-      "mientras": "SfDialog con uno de los cinco anchos: 560, 720, 900 o 1.100 px, o completo",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Dialogo.razor"
+      ],
+      "mientras": "",
       "reemplaza": "30 anchos de diálogo"
     },
     {
       "necesidad": "Pestañas",
       "kit": [ "Pestanas" ],
       "motor": [ "SfTab" ],
-      "existe": false,
-      "mientras": "SfTab",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Pestanas.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Pestana.razor"
+      ],
+      "mientras": "",
       "reemplaza": "39 juegos de pestañas hechos a mano"
     },
     {
