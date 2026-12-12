@@ -89,8 +89,12 @@
       "kit": [ "CampoDinero", "CampoCantidad" ],
       "motor": [ "CampoDeValor" ],
       "motorPropio": "CampoDeValor con LecturaDeValor (etapa 0, research.md §1: SfNumericTextBox lee mal 17 de 44 casos)",
-      "existe": false,
-      "mientras": "CampoDeValor (Components/Comunes): lee «50000», «50.000» y «50 000» igual; nunca type=\"number\"",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoDinero.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoCantidad.razor"
+      ],
+      "mientras": "",
       "reemplaza": "el campo de valor propio y los campos numéricos del navegador"
     },
     {

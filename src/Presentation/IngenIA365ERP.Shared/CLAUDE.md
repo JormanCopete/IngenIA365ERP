@@ -23,7 +23,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Diálogo | `Dialogo` (cinco tamaños) | `SfDialog` | no (etapa 3) |
 | Pestañas | `Pestanas` | `SfTab` | no (etapa 3) |
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | **sí** |
-| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio: `CampoDeValor` con `LecturaDeValor` | no (etapa 3) |
+| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio: `CampoDeValor` con `LecturaDeValor` | **sí** |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | no (etapa 3) |
 | Lista corta | `CampoLista` | `SfDropDownList` | no (etapa 3) |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | no (etapa 3) |

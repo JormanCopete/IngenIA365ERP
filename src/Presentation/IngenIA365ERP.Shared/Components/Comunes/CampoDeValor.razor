@@ -36,6 +36,12 @@
 
     [Parameter] public bool SoloLectura { get; set; }
 
+    /// <summary>
+    /// Feature 036 (etapa 3): avisa el motivo cuando lo escrito no se entiende y null cuando se corrige. El campo de dinero del kit lo
+    /// dice bajo el campo, además del title.
+    /// </summary>
+    [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
+
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Otros { get; set; }
 
     /// <summary>El elemento, para enfocarlo desde la pantalla.</summary>
@@ -68,9 +74,14 @@
         if (!valido)
         {
             _motivo = motivo;
+            await MotivoChanged.InvokeAsync(_motivo);
             return;
         }
-        _motivo = null;
+        if (_motivo is not null)
+        {
+            _motivo = null;
+            await MotivoChanged.InvokeAsync(null);
+        }
         _mostrado = valor;
         _texto = Texto(valor);
         await ValorChanged.InvokeAsync(valor);

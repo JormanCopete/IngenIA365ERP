@@ -84,10 +84,12 @@ public class LasPantallasUsanElKit
     [InlineData("<SfSpinner Visible=\"true\" />", 1)]
     [InlineData("<SfButton OnClick=\"Guardar\">Guardar</SfButton> <SfToolbar><ToolbarItems></ToolbarItems></SfToolbar>", 2)]
     [InlineData("<SfTextBox @bind-Value=\"_x\" /> <SfTextBox Multiline=\"true\" />", 2)]
+    [InlineData("<CampoDeValor @bind-Valor=\"_valor\" Decimales=\"2\" />", 1)]
     // Lo que no cuenta: el motor de un componente que todavía no existe, los componentes del kit y los propios, y lo comentado.
     [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid>", 0)]
     [InlineData("<Boton Texto=\"Guardar\" Variante=\"VarianteDeBoton.Principal\" /> <BarraDeAcciones><Accion Texto=\"Ver\" /></BarraDeAcciones>", 0)]
     [InlineData("<CampoTexto Etiqueta=\"Nombre\" @bind-Valor=\"_x\" /> <CampoNota @bind-Valor=\"_y\" />", 0)]
+    [InlineData("<CampoDinero Etiqueta=\"Valor\" @bind-Valor=\"_v\" /> <CampoCantidad Decimales=\"3\" @bind-Valor=\"_c\" />", 0)]
     [InlineData("<InputFile OnChange=\"Subir\" /> <TableDeAlgo /> <input-propio /> <buttonGroup />", 0)]
     [InlineData("@* <table> de antes *@ <!-- <input /> --> <p>texto</p>", 0)]
     [InlineData("    // var html = \"<table>\";", 0)]
