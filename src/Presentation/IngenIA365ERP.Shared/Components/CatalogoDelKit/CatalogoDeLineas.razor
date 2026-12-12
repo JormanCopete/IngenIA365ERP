@@ -1,5 +1,6 @@
 @* Feature 036 (etapa 3, T323): las líneas de un documento, para digitar y de sólo lectura. Enter recorre cantidad → precio y vuelve al
-   campo de producto; «Agregar línea» deja el foco en la cantidad de la línea nueva; Ctrl+Supr quita la línea donde está el foco. *@
+   campo de producto; «Agregar línea» deja el foco en la cantidad de la línea nueva; Ctrl+Supr quita la línea donde está el foco. La
+   de sólo lectura se muestra también esperando y con error. *@
 <SeccionDelCatalogo Clave="lineas" Titulo="Líneas de un documento"
                     Descripcion="LineasDeDocumento: la tabla de líneas propia, con el recorrido de Enter, el lector y Ctrl+Supr de las líneas de compra.">
     <Muestra Estado="Para digitar" Ancha="true">
@@ -22,6 +23,14 @@
             <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
             <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Total="true" />
             <ColumnaDeLinea Titulo="Precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        </LineasDeDocumento>
+    </Muestra>
+    <Muestra Estado="Guardando, con error" Ancha="true">
+        <LineasDeDocumento Lineas="@_confirmadas" Entrada="catalogo-producto" Prefijo="catalogo-guardando" Cargando="true"
+                           Error="No se pudieron guardar las líneas: el período está cerrado.">
+            <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+            <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Total="true" />
             <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
         </LineasDeDocumento>
     </Muestra>

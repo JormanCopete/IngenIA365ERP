@@ -7,7 +7,8 @@
    - Ctrl+Supr quita la línea donde está el foco, si la pantalla no tiene esa tecla en su tabla de comandos (CtrlSuprEnLaFila);
    - después de agregar o quitar, el foco va donde se diga (EnfocarCelda, Enfocar) en el siguiente pintado.
    Las columnas se declaran con ColumnaDeLinea, en orden; los números se digitan con el campo de valor del estándar («15.680» es quince
-   mil seiscientos ochenta). Nada va al servidor por cada campo: Cambio avisa y la pantalla guarda cuando le toca. *@
+   mil seiscientos ochenta). Nada va al servidor por cada campo: Cambio avisa y la pantalla guarda cuando le toca. Mientras la
+   pantalla trae o guarda las líneas, Cargando las cubre con el indicador; lo que no se pudo hacer se dice arriba con Error. *@
 @typeparam TLinea
 @attribute [CascadingTypeParameter(nameof(TLinea))]
 @inject IJSRuntime JS
@@ -49,6 +50,12 @@
 
     /// <summary>Las líneas que piden atención (sin producto, sin unidad): se ven en amarillo.</summary>
     [Parameter] public Func<TLinea, bool>? EnAlerta { get; set; }
+
+    /// <summary>Mientras la pantalla trae o guarda las líneas: las cubre el indicador de carga.</summary>
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Lo que no se pudo hacer con las líneas (traerlas, guardarlas): se dice arriba de la tabla.</summary>
+    [Parameter] public string? Error { get; set; }
 
     /// <summary>La línea donde está el foco (Ctrl+Supr la quita); −1 = ninguna.</summary>
     public int LineaActiva { get; private set; } = -1;
@@ -94,7 +101,12 @@
     private RenderFragment Tabla => __builder =>
     {
         var columnas = _columnas.Where(c => c.Visible).ToList();
+        <IndicadorDeCarga Cargando="@Cargando">
         <div class="lineas-del-comprobante lineas-comerciales kit-lineas">
+            @if (Error is { Length: > 0 } error)
+            {
+                <div class="aviso aviso-error" role="alert">@error</div>
+            }
             <div class="tabla-desplazable">
                 <table class="data-grid">
                     <thead>
@@ -140,6 +152,7 @@
                 <p class="texto-tenue kit-lineas-pie">@Pie(columnas)</p>
             }
         </div>
+        </IndicadorDeCarga>
     };
 
     private string Pie(IReadOnlyList<ColumnaDeLinea<TLinea>> columnas)

@@ -146,4 +146,18 @@ public class LineasDeDocumentoTests : PruebaDelKit
         cut.Find("tr.kit-sin-filas td").TextContent.Should().Be("Aún no hay líneas.");
         cut.FindAll(".kit-lineas-pie").Should().BeEmpty();
     }
+
+    [Fact]
+    public void Mientras_la_pantalla_trae_o_guarda_las_lineas_lleva_el_indicador_y_el_error_se_dice()
+    {
+        var cut = Lineas();
+        cut.FindAll("[role=alert]").Should().BeEmpty();
+        cut.Find(".zona-cargable").ClassList.Should().NotContain("esta-cargando");
+
+        cut.Render(p => p.Add(t => t.Cargando, true).Add(t => t.Error, "No se pudieron guardar las líneas"));
+
+        cut.Find(".zona-cargable").ClassList.Should().Contain("esta-cargando");
+        cut.Find("[role=alert]").TextContent.Should().Be("No se pudieron guardar las líneas");
+        cut.FindAll("tbody tr[data-linea]").Should().HaveCount(2, "las líneas siguen a la vista debajo del indicador");
+    }
 }

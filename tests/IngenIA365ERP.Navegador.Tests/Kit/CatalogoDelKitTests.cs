@@ -19,6 +19,10 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
         "dialogo", "pestanas",
     ];
 
+    /// <summary>Deja a la vista sólo la sección dada (o todas, con null).</summary>
+    private const string MostrarSolo =
+        "clave => document.querySelectorAll('[data-catalogo]').forEach(s => s.style.display = clave === null || s.dataset.catalogo === clave ? '' : 'none')";
+
     private readonly List<string> _errores = [];
     private IPage _pagina = null!;
 
@@ -63,10 +67,14 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
 
         foreach (var seccion in Secciones)
         {
+            // Sólo la sección que se captura queda a la vista. Si no, su posición depende de lo que miden las de arriba, que puede
+            // ser fraccionario: un cambio de medio píxel en una sección le cambiaba el alto a la captura de la siguiente.
+            await _pagina.EvaluateAsync(MostrarSolo, seccion);
             var zona = _pagina.Locator($"[data-catalogo='{seccion}']");
             await zona.ScrollIntoViewIfNeededAsync();
             await capturas.CompararAsync(zona, seccion);
         }
+        await _pagina.EvaluateAsync(MostrarSolo, (string?)null);
 
         await AbrirYCapturarAsync(capturas, "Diálogo M", ".e-dialog.kit-dialogo-m", "dialogo-m");
         await AbrirYCapturarAsync(capturas, "Diálogo esperando, con error", ".e-dialog.kit-dialogo-s", "dialogo-esperando-con-error");

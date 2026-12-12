@@ -134,6 +134,8 @@ Las líneas de una compra, una venta o un comprobante, digitadas con teclado.
   minúsculas, o `Clave`).
 - `Resumen` y el pie dicen cuántas líneas hay y los totales de las columnas con `Total`; los totales del documento los calcula el
   servidor.
+- `Cargando` cubre las líneas con el indicador mientras la pantalla las trae o las guarda, y `Error` dice arriba lo que no se pudo
+  hacer. Las líneas siguen a la vista debajo.
 
 Es la tabla de líneas de compras llevada al kit, no la grilla de Syncfusion: en compras la grilla tardó 62 % más y perdió 28 de 30
 lecturas del lector, y en el comprobante perdió lo digitado al abrir la línea siguiente (etapa 0, `research.md` §2). Las pantallas
@@ -309,7 +311,7 @@ que pertenece a un diálogo o a una tabla va en su `Error`, a la vista, no en un
 
 ### Espera — `IndicadorDeCarga`
 
-Las tablas, el diálogo y las pestañas del kit traen su espera (`Cargando`). Para otra zona:
+Las tablas, las líneas, el diálogo y las pestañas del kit traen su espera (`Cargando`). Para otra zona:
 
 ```razor
 <IndicadorDeCarga Cargando="@_carga.Activa">

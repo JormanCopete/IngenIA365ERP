@@ -63,7 +63,7 @@ del módulo (`Services/`) y sus DTO. La forma (zonas, espera, errores, teclado) 
   Secundario, Peligro o Plano) y `Pequeno`, la tabla no dice tamaño de página ni anchos. Sin `style="…"`, sin `Height=`, sin
   colores ni bloques `<style>`: lo que falte es una clase de `wwwroot/css/componentes.css`, y si es de un componente, se resuelve
   en el kit.
-- **Espera y error por zona**: las tablas, el diálogo y las pestañas tienen `Cargando` y `Error`; cada campo, su `Error`. Una zona
+- **Espera y error por zona**: las tablas, las líneas y el diálogo tienen `Cargando` y `Error`; cada pestaña, `Cargando` y `Aviso`; cada campo, su `Error`. Una zona
   sin componente que espere va dentro de `<IndicadorDeCarga Cargando="@_carga.Activa">` con su `EstadoDeCarga`
   (`using var carga = _carga.Iniciar();`). Un error nunca se calla.
 - **Teclado**: los campos del kit ya cumplen el contrato; pon `Ayuda` donde el uso no sea obvio (F1) y `data-principal` en el botón

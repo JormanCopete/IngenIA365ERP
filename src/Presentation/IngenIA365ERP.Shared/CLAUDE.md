@@ -46,7 +46,8 @@ toque:
 - **Se parte de la plantilla del molde** (`.claude/skills/pantalla-nueva/plantillas/`), que compila y pasa la revisión tal como está.
 - **Todo campo** tiene `Etiqueta`, `Obligatorio`, `Ayuda` (F1), `Nota`, `Error`, `Deshabilitado`, `SoloLectura`, `Ancho`, `Id` y
   `Placeholder`, y se enlaza con `@bind-Valor`. Lo que se le ponga de más (`data-lector`, `data-siguiente`…) va al control.
-- **Tablas, diálogo y pestañas** tienen `Cargando` y `Error`: la espera y el error de esa zona se dicen ahí.
+- **Tablas, líneas y diálogo** tienen `Cargando` y `Error`: la espera y el error de esa zona se dicen ahí. Cada pestaña tiene
+  `Cargando` y `Aviso` (algo adentro pide atención).
 - **Genéricos**: con `AlElegir`/`AlAbrir` apuntando a un método, `TablaDeDatos` lleva `TFila` (Razor no lo deduce para el evento);
   `CampoFecha` lleva `TFecha`, y `CampoLista` y `SelectorDeCatalogo`, `TItem` y `TValor`.
 - **Las líneas de un documento nuevo** van con `LineasDeDocumento`; las pantallas que ya tienen `LineasDeCompra` o
