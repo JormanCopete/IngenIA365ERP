@@ -1,0 +1,102 @@
+@page "/experimento/tablas-pequenas"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Popups
+
+@* FEATURE 036, ETAPA 0 — CODIGO DE PRUEBA, NO SE INTEGRA. Un dialogo con cinco tablas pequenas de consulta como las del estado de
+   cuenta de la persona (12 filas, 7 columnas, pie de totales): cinco tablas simples (?motor=propio) o cinco SfGrid (?motor=sf). *@
+<PageTitle>Experimento 036 - tablas pequenas</PageTitle>
+<div class="pagina">
+    <div class="page-header"><h3>Experimento 036 · tablas pequeñas · motor @Motor</h3></div>
+    <button id="experimento-abrir" class="e-btn e-primary" @onclick="Abrir">Abrir</button>
+    <button id="experimento-cerrar" class="e-btn" @onclick="() => _abierto = false">Cerrar</button>
+    <span id="experimento-aperturas">@_aperturas</span>
+</div>
+
+<SfDialog @bind-Visible="_abierto" Header="Detalle" Width="1100px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
+    <DialogTemplates>
+        <Content>
+            @if (_abierto)
+            {
+                <div id="experimento-tablas" data-apertura="@_aperturas">
+                    @for (var t = 0; t < 5; t++)
+                    {
+                        var tabla = t;
+                        <h4>Tabla @(tabla + 1)</h4>
+                        @if (Motor == "sf")
+                        {
+                            <SfGrid TValue="Fila" DataSource="@_filas" AllowSelection="false" RowHeight="28" GridLines="GridLine.Both">
+                                <GridColumns>
+                                    <GridColumn Field="@nameof(Fila.Cuota)" HeaderText="Cuota" TextAlign="TextAlign.Right" Width="70" />
+                                    <GridColumn Field="@nameof(Fila.Vence)" HeaderText="Vence" Format="dd/MM/yyyy" Width="110" />
+                                    <GridColumn Field="@nameof(Fila.Estado)" HeaderText="Estado" />
+                                    <GridColumn Field="@nameof(Fila.Capital)" HeaderText="Capital" TextAlign="TextAlign.Right" Format="N0" />
+                                    <GridColumn Field="@nameof(Fila.Interes)" HeaderText="Interés" TextAlign="TextAlign.Right" Format="N0" />
+                                    <GridColumn Field="@nameof(Fila.Otros)" HeaderText="Otros" TextAlign="TextAlign.Right" Format="N0" />
+                                    <GridColumn Field="@nameof(Fila.Total)" HeaderText="Total" TextAlign="TextAlign.Right" Format="N0" />
+                                </GridColumns>
+                                <GridAggregates>
+                                    <GridAggregate>
+                                        <GridAggregateColumns>
+                                            <GridAggregateColumn Field="@nameof(Fila.Capital)" Type="AggregateType.Sum" Format="N0" />
+                                            <GridAggregateColumn Field="@nameof(Fila.Interes)" Type="AggregateType.Sum" Format="N0" />
+                                            <GridAggregateColumn Field="@nameof(Fila.Otros)" Type="AggregateType.Sum" Format="N0" />
+                                            <GridAggregateColumn Field="@nameof(Fila.Total)" Type="AggregateType.Sum" Format="N0" />
+                                        </GridAggregateColumns>
+                                    </GridAggregate>
+                                </GridAggregates>
+                            </SfGrid>
+                        }
+                        else
+                        {
+                            <table class="data-grid tabla-compacta">
+                                <thead><tr><th class="numero">Cuota</th><th>Vence</th><th>Estado</th><th class="numero">Capital</th><th class="numero">Interés</th><th class="numero">Otros</th><th class="numero">Total</th></tr></thead>
+                                <tbody>
+                                    @foreach (var f in _filas)
+                                    {
+                                        <tr><td class="numero">@f.Cuota</td><td>@f.Vence.ToString("dd/MM/yyyy")</td><td>@f.Estado</td><td class="numero">@f.Capital.ToString("N0")</td>
+                                            <td class="numero">@f.Interes.ToString("N0")</td><td class="numero">@f.Otros.ToString("N0")</td><td class="numero">@f.Total.ToString("N0")</td></tr>
+                                    }
+                                </tbody>
+                                <tfoot><tr><th colspan="3">Totales</th><th class="numero">@_filas.Sum(f => f.Capital).ToString("N0")</th><th class="numero">@_filas.Sum(f => f.Interes).ToString("N0")</th>
+                                    <th class="numero">@_filas.Sum(f => f.Otros).ToString("N0")</th><th class="numero">@_filas.Sum(f => f.Total).ToString("N0")</th></tr></tfoot>
+                            </table>
+                        }
+                    }
+                </div>
+            }
+        </Content>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    [SupplyParameterFromQuery(Name = "motor")] public string? MotorPedido { get; set; }
+
+    private string Motor => MotorPedido == "sf" ? "sf" : "propio";
+
+    public sealed class Fila
+    {
+        public int Cuota { get; set; }
+        public DateTime Vence { get; set; }
+        public string Estado { get; set; } = "";
+        public decimal Capital { get; set; }
+        public decimal Interes { get; set; }
+        public decimal Otros { get; set; }
+        public decimal Total { get; set; }
+    }
+
+    private readonly List<Fila> _filas = [.. Enumerable.Range(1, 12).Select(i => new Fila
+    {
+        Cuota = i, Vence = new DateTime(2027, 1, 5).AddMonths(i - 1), Estado = i < 4 ? "Pagada" : "Pendiente",
+        Capital = 250_000 + i * 1_317, Interes = 48_000 - i * 911, Otros = 3_500, Total = 301_500 + i * 406,
+    })];
+
+    private bool _abierto;
+    private int _aperturas;
+
+    private void Abrir()
+    {
+        _aperturas++;
+        _abierto = true;
+    }
+}

@@ -1,0 +1,46 @@
+@page "/experimento/campo-de-dinero"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using Syncfusion.Blazor.Inputs
+
+@* FEATURE 036, ETAPA 0 — CODIGO DE PRUEBA, NO SE INTEGRA. El campo de dinero propio (CampoDeValor) y el de Syncfusion
+   (SfNumericTextBox) lado a lado, en pesos y con dos decimales, con un campo que sigue (Enter avanza) y un destino del lector. *@
+<PageTitle>Experimento 036 - campo de dinero</PageTitle>
+<div class="pagina">
+    <div class="page-header"><h3>Experimento 036 · campo de dinero · cultura @System.Globalization.CultureInfo.CurrentCulture.Name</h3></div>
+    <div class="form-grid" data-zona-teclado>
+        <label class="campo">Propio, pesos
+            <CampoDeValor Id="propio-pesos" @bind-Valor="_propioPesos" data-lector="#destino-del-lector" />
+        </label>
+        <label class="campo">Sigue a propio pesos <input id="propio-pesos-sigue" class="e-input" /></label>
+        <label class="campo">Propio, dos decimales
+            <CampoDeValor Id="propio-decimales" @bind-Valor="_propioDecimales" Decimales="2" data-lector="#destino-del-lector" />
+        </label>
+        <label class="campo">Sigue a propio decimales <input id="propio-decimales-sigue" class="e-input" /></label>
+        <label class="campo">Syncfusion, pesos
+            <SfNumericTextBox ID="sf-pesos" TValue="decimal?" @bind-Value="_sfPesos" ShowSpinButton="false" Decimals="0" Format="N0" ValidateDecimalOnType="true" InputAttributes="@_conLector" />
+        </label>
+        <label class="campo">Sigue a Syncfusion pesos <input id="sf-pesos-sigue" class="e-input" /></label>
+        <label class="campo">Syncfusion, dos decimales
+            <SfNumericTextBox ID="sf-decimales" TValue="decimal?" @bind-Value="_sfDecimales" ShowSpinButton="false" Decimals="2" Format="N2" ValidateDecimalOnType="true" InputAttributes="@_conLector" />
+        </label>
+        <label class="campo">Sigue a Syncfusion decimales <input id="sf-decimales-sigue" class="e-input" /></label>
+        <label class="campo">Destino del lector <input id="destino-del-lector" class="e-input" @bind="_leido" @bind:event="oninput" /></label>
+    </div>
+    <pre id="experimento-datos">@Datos()</pre>
+    <button id="experimento-limpiar" class="e-btn" @onclick="Limpiar">Limpiar</button>
+</div>
+
+@code {
+    private decimal? _propioPesos, _propioDecimales, _sfPesos, _sfDecimales;
+    private string? _leido;
+    private readonly Dictionary<string, object> _conLector = new() { ["data-lector"] = "#destino-del-lector" };
+
+    private void Limpiar() => (_propioPesos, _propioDecimales, _sfPesos, _sfDecimales, _leido) = (null, null, null, null, null);
+
+    private static string? N(decimal? v) => v?.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private string Datos() => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        propioPesos = N(_propioPesos), propioDecimales = N(_propioDecimales), sfPesos = N(_sfPesos), sfDecimales = N(_sfDecimales), leido = _leido,
+    });
+}

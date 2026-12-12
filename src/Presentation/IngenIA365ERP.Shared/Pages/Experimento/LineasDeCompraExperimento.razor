@@ -1,0 +1,72 @@
+@page "/experimento/lineas-de-compra"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using System.Text.Json
+@using IngenIA365ERP.Shared.Components.Compras
+@using IngenIA365ERP.Shared.Components.Experimento
+@using IngenIA365ERP.Shared.Models.Compras
+@using IngenIA365ERP.Shared.Services.Compras
+@using IngenIA365ERP.Shared.Services.Inventario
+@inject InventarioClient Inventario
+
+@* FEATURE 036, ETAPA 0 — CODIGO DE PRUEBA, NO SE INTEGRA. El paso «leer los productos» de la compra directa con el mismo selector y el
+   mismo padre para las dos variantes; lo unico que cambia es el componente de las lineas (?motor=propio | sf). *@
+<PageTitle>Experimento 036 - lineas de compra</PageTitle>
+<div class="pagina">
+    <div class="page-header"><h3>Experimento 036 · líneas de compra · motor @Motor</h3></div>
+    @if (_bodega is null)
+    {
+        <p id="experimento-cargando">Cargando…</p>
+    }
+    else
+    {
+        <div class="info-card">
+            <SelectorDeProducto Operacion="OperacionDeLaLinea.Compra" IdCampo="compra-producto" Etiqueta="Producto (F2)" Bodega="@_bodega" FlujoDeLinea="true" Elegido="@AgregarLineaAsync" />
+        </div>
+        @if (Motor == "sf")
+        {
+            <LineasDeCompraSf @ref="_sf" Lineas="@_lineas" Prefijo="compra" Catalogo="@_catalogo" Cambio="@MarcarCambio" Variante="@(VariantePedida ?? "upa")" />
+            @if (_lineas.Count > 0)
+            {
+                <p class="texto-tenue">@_lineas.Count línea(s) · cantidad @ReglasDeLineasDeCompra.CantidadTotal(_lineas).ToString("#,##0.####") · subtotal @ReglasDeLineasDeCompra.Subtotal(_lineas).ToString("N2")</p>
+            }
+        }
+        else
+        {
+            <LineasDeCompra @ref="_propio" Lineas="@_lineas" Editable="true" Prefijo="compra" Catalogo="@_catalogo" CtrlSuprEnLaFila="true" Cambio="@MarcarCambio" />
+        }
+        <pre id="experimento-datos" data-cambios="@_cambios" style="font-size:10px;max-height:60px;overflow:auto">@Datos()</pre>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "motor")] public string? MotorPedido { get; set; }
+
+    [SupplyParameterFromQuery(Name = "v")] public string? VariantePedida { get; set; }
+
+    private string Motor => MotorPedido == "sf" ? "sf" : "propio";
+
+    private readonly List<LineaDeCompraEnPantalla> _lineas = [];
+    private CatalogoDeLineasDeCompra _catalogo = null!;
+    private LineasDeCompra? _propio;
+    private LineasDeCompraSf? _sf;
+    private Guid? _bodega;
+    private int _cambios;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _catalogo = new CatalogoDeLineasDeCompra(Inventario);
+        var bodegas = await Inventario.ListarBodegasAsync();
+        var activas = bodegas.IsSuccess ? (bodegas.Value ?? []).Where(b => !b.IsTransit && b.IsActive).ToList() : [];
+        _bodega = activas.FirstOrDefault(b => b.IsDefault)?.PublicId ?? activas.FirstOrDefault()?.PublicId;
+    }
+
+    private void MarcarCambio() => _cambios++;
+
+    private async Task AgregarLineaAsync(ProductoElegido elegido)
+    {
+        if (Motor == "sf") { if (_sf is not null) await _sf.AgregarAsync(elegido); }
+        else if (_propio is not null) await _propio.AgregarAsync(elegido);
+    }
+
+    private string Datos() => JsonSerializer.Serialize(_lineas.Select(l => new { p = l.Producto.Split(' ')[0], c = l.Cantidad, v = l.Precio, d = l.Descuento }));
+}

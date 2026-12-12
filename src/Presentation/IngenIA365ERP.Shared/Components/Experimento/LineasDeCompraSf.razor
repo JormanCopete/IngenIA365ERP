@@ -1,0 +1,202 @@
+@using System.Collections.ObjectModel
+@using IngenIA365ERP.Shared.Models.Compras
+@using IngenIA365ERP.Shared.Services.Compras
+@using IngenIA365ERP.Shared.Services.Inventario
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@inject InventarioClient Inventario
+@inject INotificationService Notification
+@inject IJSRuntime JS
+
+@* FEATURE 036, ETAPA 0 — CÓDIGO DE PRUEBA, NO SE INTEGRA. Las líneas de compra sobre la grilla editable de Syncfusion (SfGrid en modo
+   Batch: se edita celda por celda, Tab pasa a la siguiente), con lo mismo que hace LineasDeCompra: AgregarAsync, el foco a la cantidad,
+   el subtotal en vivo y el aviso de cambio. Sirve sólo para medirla contra la grilla propia en la misma pantalla. *@
+<div class="lineas-del-comprobante lineas-comerciales" id="@($"{Prefijo}-lineas-sf")">
+    <SfGrid @ref="_grid" TValue="FilaSf" DataSource="@_filas" AllowSelection="true" GridLines="GridLine.Both" RowHeight="34">
+        <GridEditSettings AllowEditing="true" AllowAdding="true" AllowDeleting="true" Mode="Syncfusion.Blazor.Grids.EditMode.Batch" ShowConfirmDialog="false" ShowDeleteConfirmDialog="false" />
+        <GridEvents TValue="FilaSf" CellSaved="CeldaGuardadaAsync" DataBound="DatosPuestosAsync" OnCellEdit="CeldaEnEdicion" />
+        <GridColumns>
+            <GridColumn Field="@nameof(FilaSf.Numero)" HeaderText="#" IsPrimaryKey="true" AllowEditing="false" Width="56" />
+            <GridColumn Field="@nameof(FilaSf.Producto)" HeaderText="Producto" AllowEditing="false" />
+            <GridColumn Field="@nameof(FilaSf.Unidad)" HeaderText="Unidad" AllowEditing="false" Width="90" />
+            @if (!ConPlantilla)
+            {
+                <GridColumn Field="@nameof(FilaSf.Cantidad)" HeaderText="Cantidad" TextAlign="TextAlign.Right" Width="130" Format="#,##0.####" EditType="EditType.NumericEdit" EditorSettings="@_editorCantidad" />
+                <GridColumn Field="@nameof(FilaSf.Precio)" HeaderText="Precio" TextAlign="TextAlign.Right" Width="150" Format="N2" EditType="EditType.NumericEdit" EditorSettings="@_editorValor" />
+                <GridColumn Field="@nameof(FilaSf.Descuento)" HeaderText="Descuento" TextAlign="TextAlign.Right" Width="150" Format="N2" EditType="EditType.NumericEdit" EditorSettings="@_editorValor" />
+            }
+            else
+            {
+            <GridColumn Field="@nameof(FilaSf.Cantidad)" HeaderText="Cantidad" TextAlign="TextAlign.Right" Width="130" Format="#,##0.####">
+                <EditTemplate>
+                    @{ var fila = (FilaSf)context; }
+                    <SfNumericTextBox ID="Cantidad" TValue="decimal" @bind-Value="fila.Cantidad" ShowSpinButton="false" Decimals="4" Format="#,##0.####"
+                                      ValidateDecimalOnType="true" InputAttributes="@_conLector" />
+                </EditTemplate>
+            </GridColumn>
+            <GridColumn Field="@nameof(FilaSf.Precio)" HeaderText="Precio" TextAlign="TextAlign.Right" Width="150" Format="N2">
+                <EditTemplate>
+                    @{ var fila = (FilaSf)context; }
+                    <SfNumericTextBox ID="Precio" TValue="decimal" @bind-Value="fila.Precio" ShowSpinButton="false" Decimals="2" Format="N2" ValidateDecimalOnType="true" />
+                </EditTemplate>
+            </GridColumn>
+            <GridColumn Field="@nameof(FilaSf.Descuento)" HeaderText="Descuento" TextAlign="TextAlign.Right" Width="150" Format="N2">
+                <EditTemplate>
+                    @{ var fila = (FilaSf)context; }
+                    <SfNumericTextBox ID="Descuento" TValue="decimal" @bind-Value="fila.Descuento" ShowSpinButton="false" Decimals="2" Format="N2" ValidateDecimalOnType="true" />
+                </EditTemplate>
+            </GridColumn>
+            }
+            <GridColumn Field="@nameof(FilaSf.Subtotal)" HeaderText="Subtotal" AllowEditing="false" TextAlign="TextAlign.Right" Width="150" Format="N2" />
+        </GridColumns>
+    </SfGrid>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<LineaDeCompraEnPantalla> Lineas { get; set; } = [];
+
+    [Parameter] public string Prefijo { get; set; } = "compra";
+
+    [Parameter] public CatalogoDeLineasDeCompra? Catalogo { get; set; }
+
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>
+    /// Letras para probar variantes sin volver a publicar: <c>u</c> el subtotal con UpdateCellAsync (lo que documenta Syncfusion), <c>s</c> con
+    /// SetCellValueAsync, <c>n</c> no se repinta; <c>p</c> editores por plantilla, <c>d</c> el editor numérico propio de la grilla;
+    /// <c>a</c> avisa el cambio al padre, <c>q</c> no avisa; <c>b</c> escribe una bitácora en la consola.
+    /// </summary>
+    [Parameter] public string Variante { get; set; } = "upa";
+
+    private bool ConPlantilla => !Variante.Contains('d');
+    private IEditorSettings _editorCantidad = new NumericEditCellParams();
+    private readonly IEditorSettings _editorValor = new NumericEditCellParams
+    {
+        Params = new NumericTextBoxModel<object> { ShowSpinButton = false, Decimals = 2, Format = "N2", ValidateDecimalOnType = true },
+    };
+
+    private void Anotar(string que)
+    {
+        if (Variante.Contains('b')) _ = JS.InvokeVoidAsync("console.info", $"[sf] {que}");
+    }
+
+    private void CeldaEnEdicion(CellEditArgs<FilaSf> args) => Anotar($"OnCellEdit {args.ColumnName} fila {args.RowData?.Numero}");
+
+    private SfGrid<FilaSf>? _grid;
+    private readonly ObservableCollection<FilaSf> _filas = [];
+    private CatalogoDeLineasDeCompra? _propio;
+    private CatalogoDeLineasDeCompra Productos => Catalogo ?? (_propio ??= new CatalogoDeLineasDeCompra(Inventario));
+    private Dictionary<string, object> _conLector = [];
+    private (int Indice, string Campo)? _editar;
+    private bool _pintada;
+
+    /// <summary>
+    /// La grilla se pinta una vez y después se actualiza sola (su colección avisa los cambios). Si este componente se redibujara con cada
+    /// cambio —el padre se redibuja para los totales—, la grilla recibiría sus parámetros otra vez y se saldría de la celda en edición.
+    /// </summary>
+    protected override bool ShouldRender() => !_pintada;
+
+    protected override void OnAfterRender(bool firstRender) => _pintada = true;
+
+    private string IdProducto => $"{Prefijo}-producto";
+
+    protected override void OnParametersSet()
+    {
+        _conLector = new Dictionary<string, object> { ["data-lector"] = $"#{IdProducto}" };
+        _editorCantidad = new NumericEditCellParams
+        {
+            Params = new NumericTextBoxModel<object> { ShowSpinButton = false, Decimals = 4, Format = "#,##0.####", ValidateDecimalOnType = true, InputAttributes = _conLector },
+        };
+    }
+
+    /// <summary>La fila de la grilla: una copia plana de la línea, con llave (la grilla la exige para editar) y constructor sin parámetros.</summary>
+    public sealed class FilaSf
+    {
+        public int Numero { get; set; }
+        public string Producto { get; set; } = "";
+        public string Unidad { get; set; } = "";
+        public decimal Cantidad { get; set; }
+        public decimal Precio { get; set; }
+        public decimal Descuento { get; set; }
+        public decimal Subtotal { get; set; }
+    }
+
+    private static FilaSf Fila(int numero, LineaDeCompraEnPantalla l) => new()
+    {
+        Numero = numero, Producto = l.Producto, Unidad = l.Unidad, Cantidad = l.Cantidad, Precio = l.Precio, Descuento = l.Descuento, Subtotal = l.Subtotal,
+    };
+
+    /// <summary>Lo mismo que <c>LineasDeCompra.AgregarAsync</c>: el mismo producto y unidad suma; lo nuevo entra con sus unidades; el foco, a la cantidad.</summary>
+    public async Task<LineaDeCompraEnPantalla?> AgregarAsync(ProductoElegido elegido)
+    {
+        if (await Productos.ProductoAsync(elegido.Producto.PublicId) is not { } p) { await Notification.ErrorAsync(Productos.UltimoError!); return null; }
+        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
+        var unidad = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId;
+        var cantidad = elegido.Cantidad ?? 1m;
+        var indice = ReglasDeLineasDeCompra.IndiceParaSumar(Lineas, p.PublicId, unidad, p.TracksLot || p.TracksSerial);
+        LineaDeCompraEnPantalla linea;
+        if (indice >= 0)
+        {
+            linea = Lineas[indice];
+            ReglasDeLineasDeCompra.CambiarCantidad(linea, linea.Cantidad + cantidad);
+            _filas[indice] = Fila(indice + 1, linea);
+        }
+        else
+        {
+            linea = new LineaDeCompraEnPantalla { ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}", Cantidad = cantidad };
+            Productos.Completar(linea, p);
+            CatalogoDeLineasDeCompra.FijarUnidad(linea, unidad, empaque?.Unit.Code ?? p.BaseUnit.Code);
+            Lineas.Add(linea);
+            _filas.Add(Fila(Lineas.Count, linea));
+            indice = Lineas.Count - 1;
+        }
+        if (elegido.PideCantidad) _editar = (indice, nameof(FilaSf.Cantidad));
+        await Cambio.InvokeAsync();
+        return linea;
+    }
+
+    /// <summary>Con los datos ya puestos en la grilla, abre la celda pendiente (la cantidad de la línea recién agregada).</summary>
+    private async Task DatosPuestosAsync()
+    {
+        Anotar($"DataBound pendiente={_editar}");
+        if (_editar is not { } pendiente || _grid is null) return;
+        _editar = null;
+        await _grid.EditCellAsync(pendiente.Indice, pendiente.Campo);
+    }
+
+    /// <summary>
+    /// Al guardar una celda: el valor pasa a la línea de la pantalla por las mismas reglas, el subtotal se repinta, se avisa el cambio
+    /// (totales e impuestos en vivo) y, tras el descuento, el foco vuelve al producto.
+    /// </summary>
+    private async Task CeldaGuardadaAsync(CellSavedArgs<FilaSf> args)
+    {
+        var numero = args.RowData.Numero;
+        Anotar($"CellSaved {args.ColumnName} fila {numero} valor {args.Value}");
+        if (numero < 1 || numero > Lineas.Count) return;
+        var linea = Lineas[numero - 1];
+        var valor = args.Value is null ? 0m : Convert.ToDecimal(args.Value, System.Globalization.CultureInfo.InvariantCulture);
+        switch (args.ColumnName)
+        {
+            case nameof(FilaSf.Cantidad): ReglasDeLineasDeCompra.CambiarCantidad(linea, valor); break;
+            case nameof(FilaSf.Precio): ReglasDeLineasDeCompra.CambiarPrecio(linea, valor); break;
+            case nameof(FilaSf.Descuento): ReglasDeLineasDeCompra.CambiarDescuento(linea, valor); VolverAlProducto(); break;
+            default: return;
+        }
+        var fila = _filas[numero - 1];
+        (fila.Cantidad, fila.Precio, fila.Descuento, fila.Subtotal) = (linea.Cantidad, linea.Precio, linea.Descuento, linea.Subtotal);
+        if (_grid is not null)
+        {
+            if (Variante.Contains('u')) await _grid.UpdateCellAsync(numero - 1, nameof(FilaSf.Subtotal), linea.Subtotal);
+            else if (Variante.Contains('s')) await _grid.SetCellValueAsync(numero, nameof(FilaSf.Subtotal), linea.Subtotal);
+        }
+        if (!Variante.Contains('q')) await Cambio.InvokeAsync();
+    }
+
+    /// <summary>Tras el descuento el foco vuelve al campo de producto, cuando la grilla ya terminó de guardar la celda y de mover su foco.</summary>
+    private void VolverAlProducto() => _ = InvokeAsync(async () =>
+    {
+        await Task.Delay(20);
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", $"#{IdProducto}"); }
+        catch (JSException) { }
+    });
+}

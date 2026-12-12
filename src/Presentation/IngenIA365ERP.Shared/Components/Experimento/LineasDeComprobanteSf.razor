@@ -1,0 +1,162 @@
+@using System.Collections.ObjectModel
+@using IngenIA365ERP.Shared.Models.Contabilidad
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using Syncfusion.Blazor.Grids
+@using Syncfusion.Blazor.Inputs
+@inject ContabilidadClient Contabilidad
+@inject IJSRuntime JS
+
+@* FEATURE 036, ETAPA 0 — CODIGO DE PRUEBA, NO SE INTEGRA. Las lineas del comprobante sobre la grilla editable de Syncfusion (SfGrid en
+   modo Batch): cuenta por codigo (se resuelve al guardar la celda), debito, credito y detalle. Tab pasa de celda y, en la ultima celda
+   de la ultima fila, abre la linea siguiente (la forma propia de la grilla: NewRowPosition.Bottom). *@
+<div class="lineas-del-comprobante" id="comprobante-lineas-sf">
+    <SfGrid @ref="_grid" TValue="FilaSf" DataSource="@_filas" AllowSelection="true" GridLines="GridLine.Both" RowHeight="34">
+        <GridEditSettings AllowEditing="true" AllowAdding="true" AllowDeleting="true" Mode="Syncfusion.Blazor.Grids.EditMode.Batch"
+                          NewRowPosition="@(Nativa ? NewRowPosition.Bottom : NewRowPosition.Top)" AllowNextRowEdit="@(Nativa || FilasHechas)" ShowConfirmDialog="false" ShowDeleteConfirmDialog="false" />
+        <GridEvents TValue="FilaSf" CellSaved="CeldaGuardadaAsync" DataBound="DatosPuestosAsync" OnBatchAdd="FilaNueva" OnCellEdit="CeldaEnEdicion" />
+        <GridColumns>
+            <GridColumn Field="@nameof(FilaSf.Numero)" HeaderText="#" IsPrimaryKey="true" AllowEditing="false" Width="56" Visible="@(!FilasHechas)" />
+            <GridColumn Field="@nameof(FilaSf.Nombre)" HeaderText="Nombre" AllowEditing="false" Visible="@(!FilasHechas)" />
+            <GridColumn Field="@nameof(FilaSf.Cuenta)" HeaderText="Cuenta" Width="150" />
+            <GridColumn Field="@nameof(FilaSf.Debito)" HeaderText="Débito" TextAlign="TextAlign.Right" Width="160" Format="N2">
+                <EditTemplate>
+                    @{ var fila = (FilaSf)context; }
+                    <SfNumericTextBox ID="Debito" TValue="decimal" @bind-Value="fila.Debito" ShowSpinButton="false" Decimals="2" Format="N2" ValidateDecimalOnType="true" />
+                </EditTemplate>
+            </GridColumn>
+            <GridColumn Field="@nameof(FilaSf.Credito)" HeaderText="Crédito" TextAlign="TextAlign.Right" Width="160" Format="N2">
+                <EditTemplate>
+                    @{ var fila = (FilaSf)context; }
+                    <SfNumericTextBox ID="Credito" TValue="decimal" @bind-Value="fila.Credito" ShowSpinButton="false" Decimals="2" Format="N2" ValidateDecimalOnType="true" />
+                </EditTemplate>
+            </GridColumn>
+            <GridColumn Field="@nameof(FilaSf.Detalle)" HeaderText="Detalle" Width="260" />
+        </GridColumns>
+    </SfGrid>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public List<LineaDeComprobanteModelo> Lineas { get; set; } = [];
+
+    [Parameter] public Guid? SucursalPropuesta { get; set; }
+
+    [Parameter] public EventCallback OnCambio { get; set; }
+
+    /// <summary>
+    /// Letras para probar variantes sin volver a publicar: <c>n</c> la linea siguiente la agrega la grilla con Tab en la ultima celda
+    /// (NewRowPosition.Bottom; en la prueba no la agrego); sin ella la agrega este componente a su coleccion cuando se guarda el detalle de
+    /// la ultima fila; <c>b</c> escribe una bitacora en la consola.
+    /// </summary>
+    [Parameter] public string Variante { get; set; } = "";
+
+    private bool Nativa => Variante.Contains('n');
+
+    /// <summary>Variante <c>f</c>: las filas ya vienen hechas y Tab en la última celda pasa a la fila siguiente (AllowNextRowEdit).</summary>
+    private bool FilasHechas => Variante.Contains('f');
+
+    private SfGrid<FilaSf>? _grid;
+    private readonly ObservableCollection<FilaSf> _filas = [];
+    private (int Indice, string Campo)? _editar;
+    private bool _pintada;
+
+    /// <summary>La grilla se pinta una vez y se actualiza sola: redibujarla con cada cambio la saca de la celda en edicion.</summary>
+    protected override bool ShouldRender() => !_pintada;
+
+    protected override void OnAfterRender(bool firstRender) => _pintada = true;
+
+    public sealed class FilaSf
+    {
+        public int Numero { get; set; }
+        public string Cuenta { get; set; } = "";
+        public string Nombre { get; set; } = "";
+        public decimal Debito { get; set; }
+        public decimal Credito { get; set; }
+        public string Detalle { get; set; } = "";
+    }
+
+    protected override void OnInitialized()
+    {
+        for (var i = 0; i < Lineas.Count; i++) _filas.Add(Fila(i + 1, Lineas[i]));
+        if (Lineas.Count > 0) _editar = (0, nameof(FilaSf.Cuenta));
+    }
+
+    private static FilaSf Fila(int numero, LineaDeComprobanteModelo l) => new()
+    {
+        Numero = numero, Cuenta = l.Cuenta?.Code ?? "", Nombre = l.Cuenta?.Name ?? "", Debito = l.Debito, Credito = l.Credito, Detalle = l.Detalle ?? "",
+    };
+
+    private void Anotar(string que)
+    {
+        if (Variante.Contains('b')) _ = JS.InvokeVoidAsync("console.info", $"[sf] {que}");
+    }
+
+    private void CeldaEnEdicion(CellEditArgs<FilaSf> args) => Anotar($"OnCellEdit {args.ColumnName} fila {args.RowData?.Numero}");
+
+    private async Task DatosPuestosAsync()
+    {
+        Anotar($"DataBound pendiente={_editar}");
+        if (_editar is not { } pendiente || _grid is null) return;
+        _editar = null;
+        await _grid.EditCellAsync(pendiente.Indice, pendiente.Campo);
+    }
+
+    /// <summary>La grilla va a agregar una fila (Tab en la ultima celda): entra la linea siguiente, que repite sucursal y detalle como la grilla propia.</summary>
+    private void FilaNueva(BeforeBatchAddArgs<FilaSf> args)
+    {
+        var nueva = Lineas.Count > 0 ? Lineas[^1].Siguiente() : new LineaDeComprobanteModelo { SucursalPublicId = SucursalPropuesta };
+        Lineas.Add(nueva);
+        args.DefaultData = Fila(Lineas.Count, nueva);
+        Anotar($"OnBatchAdd fila {Lineas.Count}");
+    }
+
+    private async Task CeldaGuardadaAsync(CellSavedArgs<FilaSf> args)
+    {
+        var numero = args.RowData.Numero;
+        Anotar($"CellSaved {args.ColumnName} fila {numero} valor {args.Value}");
+        if (numero < 1 || numero > Lineas.Count) return;
+        var linea = Lineas[numero - 1];
+        switch (args.ColumnName)
+        {
+            case nameof(FilaSf.Cuenta):
+                var codigo = (args.Value?.ToString() ?? "").Trim();
+                var encontradas = codigo.Length == 0 ? null : await Contabilidad.BuscarCuentasAsync(codigo, "CNT");
+                var cuenta = encontradas is { IsSuccess: true } ? encontradas.Value!.FirstOrDefault(c => c.Code == codigo) : null;
+                linea.Cuenta = cuenta;
+                linea.SucursalPublicId ??= SucursalPropuesta;
+                var nombre = cuenta?.Name ?? (codigo.Length == 0 ? "" : "(no existe)");
+                if (_grid is not null && !FilasHechas) await _grid.UpdateCellAsync(numero - 1, nameof(FilaSf.Nombre), nombre);
+                break;
+            case nameof(FilaSf.Debito):
+                linea.Debito = Numero(args.Value);
+                if (linea.Debito > 0) linea.Credito = 0m;
+                break;
+            case nameof(FilaSf.Credito):
+                linea.Credito = Numero(args.Value);
+                if (linea.Credito > 0) linea.Debito = 0m;
+                break;
+            case nameof(FilaSf.Detalle):
+                linea.Detalle = args.Value?.ToString() ?? "";
+                if (!Nativa && !FilasHechas && numero == Lineas.Count) AbrirLaSiguiente();
+                break;
+            default: return;
+        }
+        await OnCambio.InvokeAsync();
+    }
+
+    /// <summary>
+    /// La linea siguiente entra cuando la grilla ya termino de atender la tecla (agregarla dentro de su aviso de guardado no la repinta):
+    /// se agrega a la coleccion y, con los datos puestos, se abre su cuenta (DatosPuestosAsync), igual que en las lineas de compra.
+    /// </summary>
+    private void AbrirLaSiguiente() => _ = InvokeAsync(async () =>
+    {
+        await Task.Delay(1);
+        var nueva = Lineas[^1].Siguiente();
+        Lineas.Add(nueva);
+        _editar = (Lineas.Count - 1, nameof(FilaSf.Cuenta));
+        _filas.Add(Fila(Lineas.Count, nueva));
+        Anotar($"fila {Lineas.Count} agregada");
+        await OnCambio.InvokeAsync();
+    });
+
+    private static decimal Numero(object? valor) => valor is null ? 0m : Convert.ToDecimal(valor, System.Globalization.CultureInfo.InvariantCulture);
+}
