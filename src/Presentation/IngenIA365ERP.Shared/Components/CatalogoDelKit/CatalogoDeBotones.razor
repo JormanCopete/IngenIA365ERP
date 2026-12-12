@@ -1,0 +1,25 @@
+@* Feature 036 (etapa 3, T323): los botones del kit en sus cuatro variantes, sus dos tamaños y sus estados, y la barra de acciones. *@
+<SeccionDelCatalogo Clave="botones" Titulo="Botones y barra de acciones"
+                    Descripcion="Boton y BarraDeAcciones con Accion. Cuatro variantes y dos tamaños; mientras su acción corre, el botón queda ocupado solo.">
+    <Muestra Estado="Principal"><Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" /></Muestra>
+    <Muestra Estado="Secundario"><Boton Texto="Imprimir" /></Muestra>
+    <Muestra Estado="Peligro"><Boton Texto="Anular" Variante="VarianteDeBoton.Peligro" /></Muestra>
+    <Muestra Estado="Plano"><Boton Texto="Ver detalle" Variante="VarianteDeBoton.Plano" /></Muestra>
+    <Muestra Estado="Pequeños">
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" Pequeno="true" />
+        <Boton Texto="Imprimir" Pequeno="true" />
+        <Boton Texto="Anular" Variante="VarianteDeBoton.Peligro" Pequeno="true" />
+        <Boton Texto="Ver" Variante="VarianteDeBoton.Plano" Pequeno="true" />
+    </Muestra>
+    <Muestra Estado="Con ícono"><Boton Texto="Nuevo" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" /></Muestra>
+    <Muestra Estado="Ocupado"><Boton Texto="Guardar" TextoOcupado="Guardando…" Ocupado="true" Variante="VarianteDeBoton.Principal" /></Muestra>
+    <Muestra Estado="Deshabilitado"><Boton Texto="Guardar" Deshabilitado="true" Variante="VarianteDeBoton.Principal" /></Muestra>
+    <Muestra Estado="Barra de acciones" Ancha="true">
+        <BarraDeAcciones Titulo="Acciones del ejemplo">
+            <Accion Texto="Nuevo" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" />
+            <Accion Texto="Exportar" />
+            <Accion Texto="Imprimir" />
+            <Accion Texto="Anular" Variante="VarianteDeBoton.Peligro" Derecha="true" />
+        </BarraDeAcciones>
+    </Muestra>
+</SeccionDelCatalogo>

@@ -2154,3 +2154,11 @@ input[type="checkbox"], input[type="radio"] {
     color: var(--texto-primario);
 }
 .kit-tabla-detalle tr.kit-sin-filas td { color: var(--texto-secundario); }
+
+/* Catálogo del kit (/dev/kit, sólo fuera de producción): una sección por componente, cada estado con su nombre encima. */
+.kit-catalogo-seccion { margin-bottom: var(--gap-xl); }
+.kit-catalogo-seccion > h2 { font-size: var(--texto-lg); margin: 0 0 var(--gap-xs); }
+.kit-catalogo-muestras { align-items: start; padding: var(--pad-md); background: var(--superficie-0); border: 1px solid var(--borde); border-radius: var(--radio); }
+.kit-catalogo-muestra { display: flex; flex-direction: column; gap: var(--gap-xs); min-width: 0; }
+.kit-catalogo-muestra > .e-btn + .e-btn { margin-left: var(--gap-xs); }
+.kit-catalogo-estado { font-size: var(--texto-xs); color: var(--texto-tenue); text-transform: uppercase; letter-spacing: 0.04em; }

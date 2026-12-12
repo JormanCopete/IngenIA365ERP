@@ -21,6 +21,11 @@ public sealed class SitioWeb : IAsyncDisposable
     private Process? _proceso;
     private readonly List<string> _salida = [];
 
+    // Publicar tarda unos cuatro minutos: con NAVEGADOR_PUBLICAR=1 se publica una sola vez por corrida, aunque arranquen dos sitios
+    // (el de los recorridos y el del catálogo del kit).
+    private static readonly SemaphoreSlim Publicacion = new(1, 1);
+    private static bool _publicadoEnEstaCorrida;
+
     private SitioWeb(string carpeta) => _carpeta = carpeta;
 
     public string Direccion { get; private set; } = "";
@@ -33,7 +38,19 @@ public sealed class SitioWeb : IAsyncDisposable
             ? Path.GetFullPath(dada)
             : Path.Combine(raiz, "artifacts", "navegador", "web");
         var forzar = Environment.GetEnvironmentVariable("NAVEGADOR_PUBLICAR") == "1";
-        if (forzar || !File.Exists(Path.Combine(carpeta, Ensamblado))) await PublicarAsync(carpeta);
+        await Publicacion.WaitAsync();
+        try
+        {
+            if ((forzar && !_publicadoEnEstaCorrida) || !File.Exists(Path.Combine(carpeta, Ensamblado)))
+            {
+                await PublicarAsync(carpeta);
+                _publicadoEnEstaCorrida = true;
+            }
+        }
+        finally
+        {
+            Publicacion.Release();
+        }
         return new SitioWeb(carpeta);
     }
 
@@ -60,8 +77,11 @@ public sealed class SitioWeb : IAsyncDisposable
         await ArrancarAsync(api, puerto);
     }
 
-    /// <summary>Arranca el sitio en un puerto libre y espera a que responda.</summary>
-    public async Task ArrancarAsync(string api, int? puertoFijo = null)
+    /// <summary>
+    /// Arranca el sitio en un puerto libre y espera a que responda. Corre como producción, salvo que se pida otro
+    /// <paramref name="ambiente"/> (el catálogo del kit sólo existe fuera de producción).
+    /// </summary>
+    public async Task ArrancarAsync(string api, int? puertoFijo = null, string ambiente = "Production")
     {
         var puerto = puertoFijo ?? PuertoLibre();
         Direccion = $"http://127.0.0.1:{puerto}";
@@ -73,7 +93,7 @@ public sealed class SitioWeb : IAsyncDisposable
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        inicio.Environment["ASPNETCORE_ENVIRONMENT"] = "Production";
+        inicio.Environment["ASPNETCORE_ENVIRONMENT"] = ambiente;
         // El lado servidor del sitio (prerender) le habla a la API por su dirección; el navegador, por la puerta común.
         inicio.Environment["AppMode__ApiBaseUrl"] = api;
         _proceso = Process.Start(inicio) ?? throw new InvalidOperationException("No arrancó el sitio web.");

@@ -18,11 +18,13 @@ public abstract class PruebaDelKit : BunitContext
     private readonly CultureInfo _cultura = CultureInfo.CurrentCulture;
     private readonly CultureInfo _culturaDeTextos = CultureInfo.CurrentUICulture;
 
-    protected PruebaDelKit()
+    /// <param name="servicios">Lo que la prueba agrega a los servicios: va antes del Renderer, que cierra la lista.</param>
+    protected PruebaDelKit(Action<IServiceCollection>? servicios = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddSyncfusionBlazor();
         Services.AddSingleton<ISyncfusionStringLocalizer, TextosDeSyncfusion>();
+        servicios?.Invoke(Services);
         // Como en el navegador: WebAssembly e interactivo; el diálogo y las pestañas de Syncfusion lo preguntan. Va después de los
         // servicios porque pedir el Renderer cierra la lista de servicios.
         Renderer.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));

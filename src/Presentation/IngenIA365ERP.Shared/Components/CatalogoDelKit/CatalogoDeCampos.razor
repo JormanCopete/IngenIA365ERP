@@ -1,0 +1,50 @@
+@* Feature 036 (etapa 3, T323): los campos de texto, de dinero y cantidad, y de fecha del kit, cada uno en sus estados. Los valores
+   son fijos (ninguna fecha de hoy) para que la captura de referencia sea la misma en cualquier día. *@
+<SeccionDelCatalogo Clave="texto" Titulo="Texto" Descripcion="CampoTexto y CampoNota. F1 muestra la ayuda; el error se dice debajo.">
+    <Muestra Estado="Con valor"><CampoTexto Etiqueta="Nombre" @bind-Valor="_nombre" Ayuda="El nombre como aparece en el documento." /></Muestra>
+    <Muestra Estado="Obligatorio, vacío"><CampoTexto Etiqueta="Correo" Obligatorio="true" Placeholder="nombre@dominio.com" @bind-Valor="_vacio" /></Muestra>
+    <Muestra Estado="Con error"><CampoTexto Etiqueta="Documento" @bind-Valor="_documento" Error="El documento sólo lleva números." /></Muestra>
+    <Muestra Estado="Con nota"><CampoTexto Etiqueta="Referencia" @bind-Valor="_vacio" Nota="La que trae el extracto del banco." /></Muestra>
+    <Muestra Estado="Deshabilitado"><CampoTexto Etiqueta="Código" @bind-Valor="_codigo" Deshabilitado="true" /></Muestra>
+    <Muestra Estado="Sólo lectura"><CampoTexto Etiqueta="Creado por" @bind-Valor="_creador" SoloLectura="true" /></Muestra>
+    <Muestra Estado="Nota (ocupa la fila)" Ancha="true">
+        <CampoNota Etiqueta="Observaciones" @bind-Valor="_observaciones" Maximo="500" Nota="Hasta 500 letras." />
+    </Muestra>
+</SeccionDelCatalogo>
+
+<SeccionDelCatalogo Clave="dinero" Titulo="Dinero y cantidad"
+                    Descripcion="CampoDinero y CampoCantidad: «50000», «50.000» y «50 000» se leen igual. Lo que no se entiende se dice debajo.">
+    <Muestra Estado="Dinero"><CampoDinero Etiqueta="Valor" @bind-Valor="_valor" /></Muestra>
+    <Muestra Estado="Dinero con centavos"><CampoDinero Etiqueta="Interés" @bind-Valor="_interes" /></Muestra>
+    <Muestra Estado="Sin centavos"><CampoDinero Etiqueta="Cuota" SinCentavos="true" @bind-Valor="_cuota" /></Muestra>
+    <Muestra Estado="Con error"><CampoDinero Etiqueta="Abono" @bind-Valor="_abono" Error="El abono no puede pasar del saldo." /></Muestra>
+    <Muestra Estado="Cantidad, tres decimales"><CampoCantidad Etiqueta="Peso (kg)" Decimales="3" @bind-Valor="_peso" /></Muestra>
+    <Muestra Estado="Deshabilitado"><CampoDinero Etiqueta="Saldo" @bind-Valor="_valor" Deshabilitado="true" /></Muestra>
+</SeccionDelCatalogo>
+
+<SeccionDelCatalogo Clave="fecha" Titulo="Fecha y rango" Descripcion="CampoFecha y RangoDeFechas: siempre día/mes/año; el rango trae los de siempre a un clic.">
+    <Muestra Estado="Con valor"><CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de corte" @bind-Valor="_corte" /></Muestra>
+    <Muestra Estado="Obligatoria, vacía"><CampoFecha TFecha="DateTime?" Etiqueta="Vence" Obligatorio="true" @bind-Valor="_vence" /></Muestra>
+    <Muestra Estado="Con error"><CampoFecha TFecha="DateOnly?" Etiqueta="Nacimiento" @bind-Valor="_nacimiento" Error="La persona debe ser mayor de edad." /></Muestra>
+    <Muestra Estado="Deshabilitada"><CampoFecha TFecha="DateOnly?" Etiqueta="Registrada" @bind-Valor="_corte" Deshabilitado="true" /></Muestra>
+    <Muestra Estado="Rango" Ancha="true"><RangoDeFechas Etiqueta="Período" @bind-Desde="_desde" @bind-Hasta="_hasta" /></Muestra>
+</SeccionDelCatalogo>
+
+@code {
+    private string? _nombre = "Persona de ejemplo";
+    private string? _vacio;
+    private string? _documento = "12A45";
+    private string? _codigo = "AS-0042";
+    private string? _creador = "Usuario de ejemplo";
+    private string? _observaciones = "Texto de ejemplo en varias líneas.";
+    private decimal? _valor = 1500000m;
+    private decimal? _interes = 46782.35m;
+    private decimal? _cuota = 350000m;
+    private decimal? _abono = 9800000m;
+    private decimal? _peso = 12.5m;
+    private DateOnly? _corte = new DateOnly(2026, 12, 31);
+    private DateTime? _vence;
+    private DateOnly? _nacimiento = new DateOnly(2012, 5, 20);
+    private DateTime? _desde = new DateTime(2026, 11, 1);
+    private DateTime? _hasta = new DateTime(2026, 11, 30);
+}

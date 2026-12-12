@@ -1,0 +1,46 @@
+@* Feature 036 (etapa 3, T323): las listas, el selector de catálogo, las casillas y la selección múltiple del kit, en sus estados. El
+   selector busca en una lista local: el catálogo no depende de la API. *@
+<SeccionDelCatalogo Clave="listas" Titulo="Lista corta y catálogo grande"
+                    Descripcion="CampoLista para pocas opciones; SelectorDeCatalogo busca en el servidor desde la segunda letra.">
+    <Muestra Estado="Con valor"><CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Banco" Opciones="@DatosDelCatalogo.Bancos" @bind-Valor="_banco" /></Muestra>
+    <Muestra Estado="Sin elegir"><CampoLista TItem="OpcionDeLista<int>" TValor="int?" Etiqueta="Banco destino" Opciones="@DatosDelCatalogo.Bancos" @bind-Valor="_destino" /></Muestra>
+    <Muestra Estado="Cargando"><CampoLista TItem="OpcionDeLista<int>" TValor="int?" Etiqueta="Cuenta" Opciones="@Ninguna" Cargando="true" @bind-Valor="_destino" /></Muestra>
+    <Muestra Estado="Con error"><CampoLista TItem="OpcionDeLista<int>" TValor="int?" Etiqueta="Banco del cheque" Obligatorio="true" Opciones="@DatosDelCatalogo.Bancos" @bind-Valor="_destino" Error="Elija el banco del cheque." /></Muestra>
+    <Muestra Estado="Catálogo con elegido">
+        <SelectorDeCatalogo TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Municipio" Buscar="@DatosDelCatalogo.BuscarMunicipiosAsync"
+                            Elegido="@DatosDelCatalogo.Municipios[0]" @bind-Valor="_municipio" />
+    </Muestra>
+    <Muestra Estado="Catálogo vacío">
+        <SelectorDeCatalogo TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Municipio de nacimiento" Buscar="@DatosDelCatalogo.BuscarMunicipiosAsync"
+                            @bind-Valor="_otroMunicipio" />
+    </Muestra>
+</SeccionDelCatalogo>
+
+<SeccionDelCatalogo Clave="casillas" Titulo="Casilla e interruptor" Descripcion="CampoCasilla y CampoInterruptor, con el rótulo al lado.">
+    <Muestra Estado="Casilla marcada"><CampoCasilla Etiqueta="Envía extracto por correo" @bind-Valor="_extracto" /></Muestra>
+    <Muestra Estado="Casilla sin marcar"><CampoCasilla Etiqueta="Exento de GMF" @bind-Valor="_exento" /></Muestra>
+    <Muestra Estado="Casilla obligatoria"><CampoCasilla Etiqueta="Acepta el tratamiento de datos" Obligatorio="true" @bind-Valor="_exento" /></Muestra>
+    <Muestra Estado="Casilla deshabilitada"><CampoCasilla Etiqueta="Cuenta principal" Deshabilitado="true" @bind-Valor="_extracto" /></Muestra>
+    <Muestra Estado="Interruptor encendido"><CampoInterruptor Etiqueta="Activo" @bind-Valor="_activo" /></Muestra>
+    <Muestra Estado="Interruptor apagado"><CampoInterruptor Etiqueta="Bloqueado" @bind-Valor="_bloqueado" /></Muestra>
+    <Muestra Estado="Interruptor deshabilitado"><CampoInterruptor Etiqueta="Sincronizado" Deshabilitado="true" @bind-Valor="_activo" /></Muestra>
+</SeccionDelCatalogo>
+
+<SeccionDelCatalogo Clave="seleccion" Titulo="Selección múltiple" Descripcion="SeleccionMultiple: resume lo elegido; sin nada elegido dice «Todos».">
+    <Muestra Estado="Sin elegir"><SeleccionMultiple Opciones="@DatosDelCatalogo.Medios" Seleccionados="@_ninguno" SeleccionadosChanged="@(v => _ninguno = v)" /></Muestra>
+    <Muestra Estado="Dos elegidos"><SeleccionMultiple Opciones="@DatosDelCatalogo.Medios" Seleccionados="@_dos" SeleccionadosChanged="@(v => _dos = v)" /></Muestra>
+</SeccionDelCatalogo>
+
+@code {
+    private static readonly IReadOnlyList<OpcionDeLista<int>> Ninguna = [];
+    private int _banco = 2;
+    private int? _destino;
+    private string? _municipio = "76001";
+    private string? _otroMunicipio;
+    private bool _extracto = true;
+    private bool _exento;
+    private bool _activo = true;
+    private bool _bloqueado;
+    private IReadOnlyCollection<string> _ninguno = [];
+    private IReadOnlyCollection<string> _dos = ["efectivo", "tarjeta"];
+}

@@ -24,6 +24,8 @@ builder.Services.AddSyncfusionBlazor();
 
 // Feature 036 (T300): formato colombiano y textos de Syncfusion en español también en lo que se pinta en el servidor, sin importar el idioma del navegador.
 builder.Services.AddCulturaDelProducto();
+// Feature 036 (T323): lo que sólo existe fuera de producción (el catálogo del kit) mira el ambiente del servidor.
+builder.Services.AddAmbienteDelProducto(builder.Environment.EnvironmentName);
 
 // Add device-specific services used by the IngenIA365ERP.Shared project.
 // SecureStorage + TenantService are Singletons because IHttpClientFactory creates

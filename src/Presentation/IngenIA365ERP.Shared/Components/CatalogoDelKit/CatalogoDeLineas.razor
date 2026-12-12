@@ -1,0 +1,41 @@
+@* Feature 036 (etapa 3, T323): las líneas de un documento, para digitar y de sólo lectura. Enter recorre cantidad → precio y vuelve al
+   campo de producto; «Agregar línea» deja el foco en la cantidad de la línea nueva; Ctrl+Supr quita la línea donde está el foco. *@
+<SeccionDelCatalogo Clave="lineas" Titulo="Líneas de un documento"
+                    Descripcion="LineasDeDocumento: la tabla de líneas propia, con el recorrido de Enter, el lector y Ctrl+Supr de las líneas de compra.">
+    <Muestra Estado="Para digitar" Ancha="true">
+        <CampoTexto Id="catalogo-producto" Etiqueta="Producto" Placeholder="Código o nombre" @bind-Valor="_producto"
+                    Ayuda="Aquí entra cada línea; Enter desde el último campo de una línea vuelve aquí." />
+        <BarraDeAcciones Titulo="Acciones de las líneas">
+            <Accion Texto="Agregar línea" Icono="e-icons e-plus" AlPulsar="@Agregar" />
+        </BarraDeAcciones>
+        <LineasDeDocumento @ref="_tabla" Lineas="@_lineas" Editable="true" Entrada="catalogo-producto" Prefijo="catalogo">
+            <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+            <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.Cantidad = v)"
+                            Lector="true" Total="true" Ayuda="La cantidad. Enter pasa al precio." />
+            <ColumnaDeLinea Titulo="Precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.Precio = v)"
+                            Ayuda="El precio unitario. Enter vuelve al campo de producto." />
+            <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        </LineasDeDocumento>
+    </Muestra>
+    <Muestra Estado="De sólo lectura" Ancha="true">
+        <LineasDeDocumento Lineas="@_confirmadas" Entrada="catalogo-producto" Prefijo="catalogo-confirmadas">
+            <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+            <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Total="true" />
+            <ColumnaDeLinea Titulo="Precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        </LineasDeDocumento>
+    </Muestra>
+</SeccionDelCatalogo>
+
+@code {
+    private LineasDeDocumento<DatosDelCatalogo.Linea>? _tabla;
+    private readonly List<DatosDelCatalogo.Linea> _lineas = DatosDelCatalogo.LineasNuevas();
+    private readonly List<DatosDelCatalogo.Linea> _confirmadas = DatosDelCatalogo.LineasNuevas();
+    private string? _producto;
+
+    private void Agregar()
+    {
+        _lineas.Add(new DatosDelCatalogo.Linea { Producto = $"PRD-{_lineas.Count + 1:000} · Producto de ejemplo", Cantidad = 1m, Precio = 1000m });
+        _tabla?.EnfocarCelda(_lineas.Count - 1, "cantidad");
+    }
+}
