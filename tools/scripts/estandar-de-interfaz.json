@@ -101,8 +101,12 @@
       "necesidad": "Fecha y rango",
       "kit": [ "CampoFecha", "RangoDeFechas" ],
       "motor": [ "SfDatePicker", "SfDateRangePicker" ],
-      "existe": false,
-      "mientras": "SfDatePicker o SfDateRangePicker",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoFecha.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/RangoDeFechas.razor"
+      ],
+      "mientras": "",
       "reemplaza": "campos de fecha del navegador"
     },
     {

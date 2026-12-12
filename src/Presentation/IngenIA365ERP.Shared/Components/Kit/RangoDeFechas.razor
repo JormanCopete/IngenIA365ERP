@@ -1,0 +1,48 @@
+@inherits CampoDelKitBase
+@* Feature 036 (etapa 3, T318): un rango de fechas (desde y hasta) sobre SfDateRangePicker, en un solo campo y con los rangos de
+   siempre a un clic: hoy, este mes, el mes anterior y este año. Se enlaza con @bind-Desde y @bind-Hasta. *@
+<MarcoDeCampo Campo="this">
+    <SfDateRangePicker TValue="DateTime?" ID="@IdDelCampo" StartDate="@Desde" StartDateChanged="@CambiarDesdeAsync"
+                       EndDate="@Hasta" EndDateChanged="@CambiarHastaAsync" Format="@MedidasDelKit.FormatoDeFecha" Separator="a"
+                       Placeholder="@(Placeholder ?? "dd/mm/aaaa a dd/mm/aaaa")" Enabled="@(!Deshabilitado)" Readonly="@SoloLectura"
+                       ShowClearButton="@(!Obligatorio)" CssClass="@ClaseDelMotor" InputAttributes="@AtributosDelControl()">
+        @if (ConRangosDeSiempre)
+        {
+            <DateRangePickerPresets>
+                <DateRangePickerPreset Label="Hoy" Start="@Hoy" End="@Hoy" />
+                <DateRangePickerPreset Label="Este mes" Start="@InicioDelMes" End="@InicioDelMes.AddMonths(1).AddDays(-1)" />
+                <DateRangePickerPreset Label="Mes anterior" Start="@InicioDelMes.AddMonths(-1)" End="@InicioDelMes.AddDays(-1)" />
+                <DateRangePickerPreset Label="Este año" Start="@(new DateTime(Hoy.Year, 1, 1))" End="@(new DateTime(Hoy.Year, 12, 31))" />
+            </DateRangePickerPresets>
+        }
+    </SfDateRangePicker>
+</MarcoDeCampo>
+
+@code {
+    [Parameter] public DateTime? Desde { get; set; }
+
+    [Parameter] public EventCallback<DateTime?> DesdeChanged { get; set; }
+
+    [Parameter] public DateTime? Hasta { get; set; }
+
+    [Parameter] public EventCallback<DateTime?> HastaChanged { get; set; }
+
+    /// <summary>Los rangos de siempre en el calendario (hoy, este mes, el mes anterior, este año).</summary>
+    [Parameter] public bool ConRangosDeSiempre { get; set; } = true;
+
+    private static DateTime Hoy => DateTime.Today;
+
+    private static DateTime InicioDelMes => new(Hoy.Year, Hoy.Month, 1);
+
+    private Task CambiarDesdeAsync(DateTime? desde)
+    {
+        Desde = desde;
+        return DesdeChanged.InvokeAsync(desde);
+    }
+
+    private Task CambiarHastaAsync(DateTime? hasta)
+    {
+        Hasta = hasta;
+        return HastaChanged.InvokeAsync(hasta);
+    }
+}
