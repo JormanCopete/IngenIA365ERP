@@ -45,10 +45,36 @@ public static class NavegadorDePruebas
 
     /// <summary>
     /// Corre antes que la página: apaga transiciones y animaciones (una captura a mitad de animación no se puede comparar) y
-    /// deja a mano los ayudantes de espera de los recorridos.
+    /// anula la impresión.
+    /// <para>
+    /// La impresión: cerrar una venta o un recibo imprime la tirilla en un marco oculto (<c>pos.js</c>) y espera
+    /// <c>afterprint</c>. Un Chromium con ventana abre la vista previa y la página queda bloqueada hasta cerrarla; uno sin ventana
+    /// no la abre y la pantalla espera un minuto el aviso. Aquí <c>print</c> no abre nada: cuenta la impresión en
+    /// <c>window.top.__impresiones</c> y dispara <c>afterprint</c> enseguida, en la ventana o en el marco donde se pidió. El
+    /// marco se alcanza por <c>contentWindow</c>, que es por donde <c>pos.js</c> lo imprime.
+    /// </para>
     /// </summary>
     public const string GuionInicial = """
         (() => {
+          const sinImprimir = (ventana) => {
+            try {
+              if (!ventana || ventana.__sinImprimir) return;
+              ventana.__sinImprimir = true;
+              ventana.print = () => {
+                try { const tope = window.top || window; tope.__impresiones = (tope.__impresiones || 0) + 1; } catch (e) { }
+                setTimeout(() => { try { ventana.dispatchEvent(new Event('afterprint')); } catch (e) { } }, 0);
+              };
+            } catch (e) { }
+          };
+          sinImprimir(window);
+          const marco = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'contentWindow');
+          if (marco && marco.get) {
+            Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+              configurable: true, enumerable: marco.enumerable,
+              get() { const ventana = marco.get.call(this); sinImprimir(ventana); return ventana; },
+            });
+          }
+
           const estilo = document.createElement('style');
           estilo.setAttribute('data-recorrido', '');
           estilo.textContent = '*,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;' +

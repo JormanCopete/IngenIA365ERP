@@ -46,6 +46,8 @@ public sealed class ProductoCompleto : IAsyncLifetime
         NavegadorDePruebas.Instalar();
         Playwright = await Microsoft.Playwright.Playwright.CreateAsync();
         Navegador = await NavegadorDePruebas.AbrirAsync(Playwright);
+        // Las comprobaciones que esperan (Expect) usan la misma paciencia que el resto del recorrido.
+        Assertions.SetDefaultExpectTimeout(NavegadorDePruebas.EsperaPorDefectoMs);
     }
 
     public async Task DisposeAsync()

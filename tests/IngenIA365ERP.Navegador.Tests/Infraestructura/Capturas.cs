@@ -45,6 +45,29 @@ public sealed class Capturas(ProductoCompleto producto, string recorrido)
             Mask = mascaras,
             MaskColor = "#7f7f7f",
         });
+        await CompararConLaReferenciaAsync(obtenida, nombre);
+    }
+
+    /// <summary>
+    /// Lo mismo, de un solo elemento (un diálogo, un panel). Sirve cuando lo que hay alrededor cambia entre corridas —la lista
+    /// difuminada detrás de un diálogo— y taparlo taparía también el elemento.
+    /// </summary>
+    public async Task CompararAsync(ILocator elemento, string nombre, params ILocator[] mascaras)
+    {
+        var obtenida = await elemento.ScreenshotAsync(new LocatorScreenshotOptions
+        {
+            Type = ScreenshotType.Png,
+            Animations = ScreenshotAnimations.Disabled,
+            Caret = ScreenshotCaret.Hide,
+            Scale = ScreenshotScale.Css,
+            Mask = mascaras,
+            MaskColor = "#7f7f7f",
+        });
+        await CompararConLaReferenciaAsync(obtenida, nombre);
+    }
+
+    private async Task CompararConLaReferenciaAsync(byte[] obtenida, string nombre)
+    {
         var referencia = Path.Combine(CarpetaDeReferencias(), Plataforma, recorrido, nombre + ".png");
         if (Escribir || !File.Exists(referencia))
         {

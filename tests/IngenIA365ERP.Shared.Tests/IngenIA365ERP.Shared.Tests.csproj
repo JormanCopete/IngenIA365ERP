@@ -13,6 +13,8 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="FluentAssertions" Version="8.10.0" />
+    <!-- Feature 036 (etapa 1): las pruebas de componente (bUnit) fijan lo que hace hoy cada pieza que la etapa 3 lleva al kit. -->
+    <PackageReference Include="bunit" Version="2.15.2" />
   </ItemGroup>
   <ItemGroup>
     <!-- Lo que se prueba aqui es la parte del cliente que no tiene pantalla: la

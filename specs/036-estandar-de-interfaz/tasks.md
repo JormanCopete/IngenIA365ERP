@@ -76,42 +76,43 @@ El código de la prueba vive en una rama aparte (`claude/036-etapa0-prueba-medid
 
 ### Cimientos
 
-- [ ] T100 [US2] Proyecto `tests/IngenIA365ERP.Navegador.Tests/IngenIA365ERP.Navegador.Tests.csproj` (xUnit, `Microsoft.Playwright`, referencia a
+- [x] T100 [US2] Proyecto `tests/IngenIA365ERP.Navegador.Tests/IngenIA365ERP.Navegador.Tests.csproj` (xUnit, `Microsoft.Playwright`, referencia a
       `tests/IngenIA365ERP.API.IntegrationTests` para la fixture y la siembra); agregarlo a `IngenIA365ERP.slnx` y **no** a `IngenIA365ERP.CI.slnf`.
-- [ ] T101 [US2] `Infraestructura/ProductoCompleto.cs`: levanta la API con Kestrel sobre los contenedores de `CentralIdentityApiFixture`, el sitio
+- [x] T101 [US2] `Infraestructura/ProductoCompleto.cs`: levanta la API con Kestrel sobre los contenedores de `CentralIdentityApiFixture`, el sitio
       `IngenIA365ERP.Web` y el mismo origen para el navegador, según el diseño de `research.md`; un solo host por corrida (colección de xUnit).
-- [ ] T102 [US2] `Infraestructura/Sesion.cs`: ingreso por la pantalla con usuario, contraseña y segundo factor (TOTP), elección de cooperativa, y la sesión
-      guardada para no repetir el ingreso en cada recorrido.
-- [ ] T103 [US2] `Infraestructura/Capturas.cs`: captura en tamaño fijo (1366×768), animaciones apagadas, cursor oculto, zonas cambiantes enmascaradas;
+- [x] T102 [US2] `Infraestructura/Sesion.cs`: ingreso por la pantalla con usuario, contraseña y segundo factor (TOTP), elección de cooperativa, y la sesión
+      guardada para no repetir el ingreso en cada recorrido. *(Hecho sin guardar la sesión: cada recorrido entra con su propio usuario, unos
+      cinco segundos, y así no depende de otro.)*
+- [x] T103 [US2] `Infraestructura/Capturas.cs`: captura en tamaño fijo (1366×768), animaciones apagadas, cursor oculto, zonas cambiantes enmascaradas;
       comparación con tolerancia definida; referencias en `Capturas/`; regenerar sólo con `NAVEGADOR_ESCRIBIR_CAPTURAS=1`.
-- [ ] T104 [US2] `Infraestructura/Teclado.cs`: Enter, teclas F y la ráfaga del lector (caracteres con menos de 30 ms entre uno y otro, terminada en Enter).
-- [ ] T105 [US2] `Siembra/CooperativaDelPiloto.cs`: una cooperativa con todo lo que piden las 10 ventanas —usuario con segundo factor, personas, productos
+- [x] T104 [US2] `Infraestructura/Teclado.cs`: Enter, teclas F y la ráfaga del lector (caracteres con menos de 30 ms entre uno y otro, terminada en Enter).
+- [x] T105 [US2] `Siembra/CooperativasDelPiloto.cs` (cuatro cooperativas: comercial, caja, sesiones y contable, cada una sembrada una vez por corrida): una cooperativa con todo lo que piden las 10 ventanas —usuario con segundo factor, personas, productos
       con existencias, plan de cuentas y período abierto, líneas y un crédito desembolsado, caja de recaudo, punto de venta y resolución de facturación—,
       armada con los ayudantes de `API.IntegrationTests`.
 
 ### Los 10 recorridos (cada uno: flujo completo, guion de teclado, capturas)
 
-- [ ] T110 [P] [US2] `Recorridos/PersonasRecorrido.cs` — `/maestros/personas`: buscar, crear una persona en el diálogo, editarla y verla en la lista.
-- [ ] T111 [P] [US2] `Recorridos/ProductosRecorrido.cs` — `/inventario/productos` y `/inventario/productos/{id}`: buscar, abrir la ficha, cambiar un dato y guardar.
-- [ ] T112 [P] [US2] `Recorridos/EstadoDeCuentaRecorrido.cs` — `/cartera/estado-de-cuenta`: buscar la persona, ver sus productos y abrir los detalles.
-- [ ] T113 [P] [US2] `Recorridos/SesionesDeCajaRecorrido.cs` — `/recaudo/sesiones` y `/recaudo/sesiones/{id}/cierre`: abrir caja, ver la sesión y cerrarla con arqueo.
-- [ ] T114 [P] [US2] `Recorridos/ComprasRecorrido.cs` — `/compras/compra-directa` y `/compras/facturas-proveedor/nueva`: proveedor, líneas con teclado y con
+- [x] T110 [P] [US2] `Recorridos/PersonasRecorrido.cs` — `/maestros/personas`: buscar, crear una persona en el diálogo, editarla y verla en la lista.
+- [x] T111 [P] [US2] `Recorridos/ProductosRecorrido.cs` — `/inventario/productos` y `/inventario/productos/{id}`: buscar, abrir la ficha, cambiar un dato y guardar.
+- [x] T112 [P] [US2] `Recorridos/EstadoDeCuentaRecorrido.cs` — `/cartera/estado-de-cuenta`: buscar la persona, ver sus productos y abrir los detalles.
+- [x] T113 [P] [US2] `Recorridos/SesionesDeCajaRecorrido.cs` — `/recaudo/sesiones` y `/recaudo/sesiones/{id}/cierre`: abrir caja, ver la sesión y cerrarla con arqueo.
+- [x] T114 [P] [US2] `Recorridos/ComprasRecorrido.cs` — `/compras/compra-directa` y `/compras/facturas-proveedor/nueva`: proveedor, líneas con teclado y con
       lector, guardar y confirmar.
-- [ ] T115 [P] [US2] `Recorridos/ComprobanteRecorrido.cs` — `/contabilidad/comprobantes` y `/contabilidad/comprobantes/nuevo`: digitar un comprobante
+- [x] T115 [P] [US2] `Recorridos/ComprobanteRecorrido.cs` — `/contabilidad/comprobantes` y `/contabilidad/comprobantes/nuevo`: digitar un comprobante
       cuadrado con las teclas (F3, F6, F9, F10) y verlo en la lista.
-- [ ] T116 [P] [US2] `Recorridos/SolicitudDeCreditoRecorrido.cs` — `/cartera/solicitudes/nueva` y `/cartera/solicitudes/{id}`: radicar una solicitud y abrir su detalle.
-- [ ] T117 [P] [US2] `Recorridos/NuevaFacturaRecorrido.cs` — `/ventas/facturas/nueva`: cliente (F4), líneas con teclado y lector, medios de pago (F10) y confirmar.
-- [ ] T118 [P] [US2] `Recorridos/PuntoDeVentaRecorrido.cs` — `/pos`: abrir caja, leer productos con el lector, F3 cantidad, F10 cobrar y Enter para la venta siguiente.
-- [ ] T119 [P] [US2] `Recorridos/CajaDeRecaudoRecorrido.cs` — `/recaudo/caja`: F2 buscar la persona, agregar lo exigible (F4), medios (F10), confirmar y recibo.
+- [x] T116 [P] [US2] `Recorridos/SolicitudDeCreditoRecorrido.cs` — `/cartera/solicitudes/nueva` y `/cartera/solicitudes/{id}`: radicar una solicitud y abrir su detalle.
+- [x] T117 [P] [US2] `Recorridos/NuevaFacturaRecorrido.cs` — `/ventas/facturas/nueva`: cliente (F4), líneas con teclado y lector, medios de pago (F10) y confirmar.
+- [x] T118 [P] [US2] `Recorridos/PuntoDeVentaRecorrido.cs` — `/pos`: abrir caja, leer productos con el lector, F3 cantidad, F10 cobrar y Enter para la venta siguiente.
+- [x] T119 [P] [US2] `Recorridos/CajaDeRecaudoRecorrido.cs` — `/recaudo/caja`: F2 buscar la persona, agregar lo exigible (F4), medios (F10), confirmar y recibo.
 
 ### Pruebas de componente y CI
 
-- [ ] T120 [P] [US2] bUnit en `tests/IngenIA365ERP.Shared.Tests/IngenIA365ERP.Shared.Tests.csproj` y `Componentes/CampoDeValorTests.cs`: una prueba que
+- [x] T120 [P] [US2] bUnit en `tests/IngenIA365ERP.Shared.Tests/IngenIA365ERP.Shared.Tests.csproj` y `Componentes/CampoDeValorTests.cs`: una prueba que
       pinta un componente real y deja el molde para las del kit.
-- [ ] T121 [US2] `.github/workflows/navegador-nightly.yml`: cada noche y a mano (`workflow_dispatch`), con `load-nightly.yml` como precedente; instala
+- [x] T121 [US2] `.github/workflows/navegador-nightly.yml`: cada noche y a mano (`workflow_dispatch`), con `load-nightly.yml` como precedente; instala
       Chromium, corre los recorridos, publica capturas y trazas como artefactos. No se toca `ci.yml`.
-- [ ] T122 [US2] `specs/036-estandar-de-interfaz/quickstart.md`: cómo correr los recorridos en local, regenerar capturas y leer un fallo.
-- [ ] T123 [US2] Cierre: los 10 recorridos tres veces seguidas en verde; suites sin contenedores; PR de la etapa 1 hacia `develop`; nota de estado.
+- [x] T122 [US2] `specs/036-estandar-de-interfaz/quickstart.md`: cómo correr los recorridos en local, regenerar capturas y leer un fallo.
+- [x] T123 [US2] Cierre: los 10 recorridos tres veces seguidas en verde; suites sin contenedores; PR de la etapa 1 hacia `develop`; nota de estado.
 - [ ] T124 [US2] **Pendiente del dueño** (fuera del repositorio): la regla de caché de Cloudflare para `/_framework` y `/_content`.
 
 ---

@@ -1,0 +1,104 @@
+name: Recorridos de navegador (cada noche)
+
+# Feature 036, etapa 1 — la red de seguridad de la interfaz.
+#
+# Corre los recorridos de las 10 ventanas del piloto (tests/IngenIA365ERP.Navegador.Tests) con un navegador real contra el
+# producto completo: la API con sus contenedores (Testcontainers; el runner de ubuntu trae Docker), el sitio web publicado y
+# Chromium sin ventana. Va aparte y NO en ci.yml: tarda y no debe frenar cada integración.
+#
+# Las capturas de referencia van por plataforma (las letras no se dibujan igual en Windows y en Linux). Mientras no existan las
+# de Linux en el repositorio, cada corrida las genera y las deja como artefacto «capturas-linux»: se descargan, se revisan y se
+# agregan a tests/IngenIA365ERP.Navegador.Tests/Capturas/linux en un PR. Desde entonces se comparan. Para regenerarlas a
+# propósito se dispara a mano con «escribir_capturas».
+
+on:
+  schedule:
+    - cron: '30 7 * * *'  # 07:30 UTC = 02:30 COT, después de la carga nocturna
+  workflow_dispatch:
+    inputs:
+      escribir_capturas:
+        description: 'Reescribir las capturas de referencia de Linux (quedan en el artefacto «capturas-linux»)'
+        type: boolean
+        required: false
+        default: false
+      filtro:
+        description: 'Filtro de pruebas (por defecto, todos los recorridos)'
+        required: false
+        default: 'FullyQualifiedName~Recorridos'
+
+env:
+  DOTNET_VERSION: '10.0.x'
+
+jobs:
+  recorridos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Igual que en ci.yml y en load-nightly.yml: los dos proyectos de migraciones compilados a la vez no caben en el runner.
+      - name: Compilar migraciones de a una
+        run: |
+          set -e
+          dotnet build src/Infrastructure/IngenIA365ERP.Persistence.Migrations.PostgreSql/IngenIA365ERP.Persistence.Migrations.PostgreSql.csproj -c Release --disable-build-servers
+          dotnet build src/Infrastructure/IngenIA365ERP.Persistence.Migrations.SqlServer/IngenIA365ERP.Persistence.Migrations.SqlServer.csproj -c Release --disable-build-servers
+
+      - name: Compilar las pruebas de navegador
+        run: dotnet build tests/IngenIA365ERP.Navegador.Tests/IngenIA365ERP.Navegador.Tests.csproj -c Release -m:1
+
+      # El sitio se publica una vez, aquí; las pruebas lo arrancan desde esta carpeta (NAVEGADOR_SITIO_WEB).
+      - name: Publicar el sitio web
+        run: dotnet publish src/Presentation/IngenIA365ERP.Web/IngenIA365ERP.Web.csproj -c Release -o "$RUNNER_TEMP/sitio-web" -m:1
+
+      - name: Instalar Chromium
+        run: pwsh tests/IngenIA365ERP.Navegador.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
+
+      - name: Recorridos
+        env:
+          DB_PROVIDER: PostgreSql
+          NAVEGADOR_ESCRIBIR_CAPTURAS: ${{ inputs.escribir_capturas && '1' || '' }}
+          FILTRO: ${{ inputs.filtro || 'FullyQualifiedName~Recorridos' }}
+        run: |
+          export NAVEGADOR_SITIO_WEB="$RUNNER_TEMP/sitio-web"
+          # El shell por defecto de Actions corre con pipefail: el tee no tapa una prueba en rojo.
+          dotnet test tests/IngenIA365ERP.Navegador.Tests/IngenIA365ERP.Navegador.Tests.csproj \
+            -c Release --no-build \
+            --filter "$FILTRO" \
+            --logger "trx;LogFileName=recorridos.trx" \
+            --logger "console;verbosity=normal" 2>&1 | tee recorridos.log
+
+      # Lo que difiere de su referencia: la esperada, la obtenida y la diferencia en rojo.
+      - name: Capturas que fallaron
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-con-diferencia-${{ github.run_id }}
+          path: TestResults/capturas/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      # Las referencias de Linux tal como quedaron en esta corrida (nuevas o reescritas), para revisarlas y subirlas en un PR.
+      - name: Capturas de referencia de Linux
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-linux
+          path: tests/IngenIA365ERP.Navegador.Tests/Capturas/linux/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: recorridos-${{ github.run_id }}
+          path: |
+            tests/IngenIA365ERP.Navegador.Tests/**/TestResults/**/*.trx
+            recorridos.log
+          if-no-files-found: ignore
+          retention-days: 30
