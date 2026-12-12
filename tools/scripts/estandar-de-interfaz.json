@@ -48,8 +48,12 @@
       "kit": [ "LineasDeDocumento" ],
       "motor": [],
       "motorPropio": "la tabla de líneas de hoy, llevada al kit (etapa 0, research.md §2: la grilla de Syncfusion pierde lecturas del lector)",
-      "existe": false,
-      "mientras": "los componentes de líneas que ya existen, LineasDeCompra (compras) y LineasDeComprobante (comprobante): no se escribe a mano una grilla de líneas nueva",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/LineasDeDocumento.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeLinea.razor"
+      ],
+      "mientras": "",
       "reemplaza": "las grillas de líneas de compras, ventas y comprobantes"
     },
     {

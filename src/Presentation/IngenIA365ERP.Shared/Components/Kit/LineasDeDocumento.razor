@@ -1,0 +1,180 @@
+@* Feature 036 (etapa 3, T312): las líneas de un documento (compra, venta, comprobante). Es la tabla de líneas propia de hoy
+   (LineasDeCompra) llevada al kit, no la grilla editable de Syncfusion: ésa fue 62 % más lenta digitando y perdió 28 de 30 lecturas del
+   lector (research.md §2). Conserva su recorrido:
+   - cada línea es una zona de teclado (data-linea): Enter recorre sus campos y del último vuelve al campo de entrada del documento
+     (Entrada: el selector de producto, de cuenta…), que agrega la línea siguiente;
+   - una lectura del lector que cae en un campo con Lector va al campo de entrada (data-lector);
+   - Ctrl+Supr quita la línea donde está el foco, si la pantalla no tiene esa tecla en su tabla de comandos (CtrlSuprEnLaFila);
+   - después de agregar o quitar, el foco va donde se diga (EnfocarCelda, Enfocar) en el siguiente pintado.
+   Las columnas se declaran con ColumnaDeLinea, en orden; los números se digitan con el campo de valor del estándar («15.680» es quince
+   mil seiscientos ochenta). Nada va al servidor por cada campo: Cambio avisa y la pantalla guarda cuando le toca. *@
+@typeparam TLinea
+@attribute [CascadingTypeParameter(nameof(TLinea))]
+@inject IJSRuntime JS
+
+<CascadingValue Value="this" IsFixed="true">
+    @ChildContent
+    <Diferido>@Tabla</Diferido>
+</CascadingValue>
+
+@code {
+    private readonly List<ColumnaDeLinea<TLinea>> _columnas = [];
+    private string? _enfocar;
+
+    /// <summary>Las líneas de la pantalla. El componente las cambia en su sitio y avisa con <see cref="Cambio"/>.</summary>
+    [Parameter, EditorRequired] public List<TLinea> Lineas { get; set; } = [];
+
+    /// <summary>Las columnas: componentes <see cref="ColumnaDeLinea{TLinea}"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public bool Editable { get; set; }
+
+    /// <summary>El id (sin #) del campo donde se agrega una línea: a él vuelve Enter desde el último campo y va lo que lee el lector.</summary>
+    [Parameter, EditorRequired] public string Entrada { get; set; } = "";
+
+    /// <summary>El prefijo de los id de las celdas: la celda de la columna «cantidad» de la línea 3 es <c>{Prefijo}-linea-3-cantidad</c>.</summary>
+    [Parameter] public string Prefijo { get; set; } = "lineas";
+
+    /// <summary>Ctrl+Supr en la fila quita la línea. Falso cuando la pantalla tiene la tecla en su tabla de comandos (si no, quitaría dos).</summary>
+    [Parameter] public bool CtrlSuprEnLaFila { get; set; } = true;
+
+    /// <summary>Cualquier cambio de las líneas: un valor, quitar una.</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>Lo que se dice cuando aún no hay líneas.</summary>
+    [Parameter] public string SinLineas { get; set; } = "Aún no hay líneas.";
+
+    /// <summary>Lo que se agrega al pie, después de los totales.</summary>
+    [Parameter] public string? Resumen { get; set; }
+
+    /// <summary>Las líneas que piden atención (sin producto, sin unidad): se ven en amarillo.</summary>
+    [Parameter] public Func<TLinea, bool>? EnAlerta { get; set; }
+
+    /// <summary>La línea donde está el foco (Ctrl+Supr la quita); −1 = ninguna.</summary>
+    public int LineaActiva { get; private set; } = -1;
+
+    /// <summary>El id de la celda editable de la columna <paramref name="clave"/> en la línea <paramref name="indice"/>.</summary>
+    public string IdDeCelda(int indice, string clave) => $"{Prefijo}-linea-{indice}-{clave}";
+
+    /// <summary>Lleva el foco a la celda editable de la columna <paramref name="clave"/> de la línea <paramref name="indice"/> en el próximo pintado.</summary>
+    public void EnfocarCelda(int indice, string clave) => _enfocar = "#" + IdDeCelda(indice, clave);
+
+    /// <summary>Lleva el foco a <paramref name="selector"/> en el próximo pintado.</summary>
+    public void Enfocar(string selector) => _enfocar = selector;
+
+    /// <summary>Quita la línea <paramref name="indice"/> y devuelve el foco al campo de entrada.</summary>
+    public async Task QuitarAsync(int indice)
+    {
+        if (indice < 0 || indice >= Lineas.Count) return;
+        Lineas.RemoveAt(indice);
+        LineaActiva = -1;
+        _enfocar = "#" + Entrada;
+        await Cambio.InvokeAsync();
+    }
+
+    /// <summary>Ctrl+Supr de la tabla de comandos de la pantalla: quita la línea donde está el foco.</summary>
+    public Task QuitarActivaAsync() => QuitarAsync(LineaActiva);
+
+    internal void Agregar(ColumnaDeLinea<TLinea> columna) => _columnas.Add(columna);
+
+    internal void Quitar(ColumnaDeLinea<TLinea> columna)
+    {
+        if (_columnas.Remove(columna))
+            StateHasChanged();
+    }
+
+    internal async Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        // La celda la pinta su columna, que no se repinta: los totales y el pie se repintan desde aquí.
+        StateHasChanged();
+        await Cambio.InvokeAsync();
+    }
+
+    private RenderFragment Tabla => __builder =>
+    {
+        var columnas = _columnas.Where(c => c.Visible).ToList();
+        <div class="lineas-del-comprobante lineas-comerciales kit-lineas">
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            @foreach (var columna in columnas)
+                            {
+                                <th scope="col" class="@ClaseDe(columna)" title="@columna.Ayuda">@columna.Titulo</th>
+                            }
+                            @if (Editable) { <th scope="col"><span class="visualmente-oculto">Quitar</span></th> }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Lineas.Count == 0)
+                        {
+                            <tr class="kit-sin-filas"><td colspan="@(columnas.Count + (Editable ? 2 : 1))">@SinLineas</td></tr>
+                        }
+                        @for (var i = 0; i < Lineas.Count; i++)
+                        {
+                            var indice = i;
+                            var linea = Lineas[i];
+                            <tr class="@ClaseDeFila(indice, linea)" data-zona-teclado data-linea data-siguiente="@("#" + Entrada)" data-enter="avanza"
+                                @onfocusin="@(() => LineaActiva = indice)" @onkeydown="@(e => TeclaEnLineaAsync(e, indice))">
+                                <td>@(indice + 1)</td>
+                                @foreach (var columna in columnas)
+                                {
+                                    <td class="@ClaseDe(columna)">@columna.Celda(linea, indice, Editable)</td>
+                                }
+                                @if (Editable)
+                                {
+                                    <td>
+                                        <Boton Variante="VarianteDeBoton.Plano" Icono="e-icons e-trash" tabindex="-1" title="Quitar la línea (Ctrl+Supr)"
+                                               aria-label="@($"Quitar la línea {indice + 1}")" AlPulsar="@(() => QuitarAsync(indice))" />
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (Lineas.Count > 0)
+            {
+                <p class="texto-tenue kit-lineas-pie">@Pie(columnas)</p>
+            }
+        </div>
+    };
+
+    private string Pie(IReadOnlyList<ColumnaDeLinea<TLinea>> columnas)
+    {
+        var partes = new List<string> { Lineas.Count == 1 ? "1 línea" : $"{Lineas.Count} líneas" };
+        partes.AddRange(columnas.Where(c => c.Total).Select(c => $"{c.Titulo.ToLower(System.Globalization.CultureInfo.CurrentCulture)} {c.TotalDe(Lineas)}"));
+        if (!string.IsNullOrWhiteSpace(Resumen)) partes.Add(Resumen);
+        return string.Join(" · ", partes);
+    }
+
+    private static string? ClaseDe(ColumnaDeLinea<TLinea> columna) => MedidasDelKit.EsNumerica(columna.Formato) ? "numero" : null;
+
+    private string? ClaseDeFila(int indice, TLinea linea)
+    {
+        var activa = indice == LineaActiva;
+        var alerta = EnAlerta?.Invoke(linea) == true;
+        return (activa, alerta) switch
+        {
+            (true, true) => "fila-activa fila-alerta",
+            (true, false) => "fila-activa",
+            (false, true) => "fila-alerta",
+            _ => null,
+        };
+    }
+
+    private async Task TeclaEnLineaAsync(KeyboardEventArgs e, int indice)
+    {
+        if (Editable && CtrlSuprEnLaFila && e.CtrlKey && e.Key == "Delete") await QuitarAsync(indice);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_enfocar is not { } selector) return;
+        _enfocar = null;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
+    }
+}

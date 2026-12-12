@@ -18,7 +18,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 |---|---|---|---|
 | Lista o consulta | `TablaDeDatos` | `SfGrid` | no (etapa 3) |
 | Desglose corto de sólo lectura | `TablaDeDetalle` | propio: tabla simple con los estilos de la grilla | **sí** |
-| Líneas de un documento | `LineasDeDocumento` | propio: la tabla de líneas de hoy, llevada al kit | no (etapa 3) |
+| Líneas de un documento | `LineasDeDocumento` | propio: la tabla de líneas de hoy, llevada al kit | **sí** |
 | Árbol | `ArbolDeDatos` | `SfTreeGrid` | no (etapa 3) |
 | Diálogo | `Dialogo` (cinco tamaños) | `SfDialog` | **sí** |
 | Pestañas | `Pestanas` (con `Pestana`) | `SfTab` | **sí** |
