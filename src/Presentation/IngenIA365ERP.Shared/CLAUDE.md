@@ -17,13 +17,13 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Necesidad | Componente del kit | Motor | ¿Existe? |
 |---|---|---|---|
 | Lista o consulta | `TablaDeDatos` | `SfGrid` | no (etapa 3) |
-| Desglose corto de sólo lectura | `TablaDeDetalle` | <!-- ETAPA0 --> | no (etapa 3) |
-| Líneas de un documento | `LineasDeDocumento` | <!-- ETAPA0 --> | no (etapa 3) |
+| Desglose corto de sólo lectura | `TablaDeDetalle` | propio: tabla simple con los estilos de la grilla | no (etapa 3) |
+| Líneas de un documento | `LineasDeDocumento` | propio: la tabla de líneas de hoy, llevada al kit | no (etapa 3) |
 | Árbol | `ArbolDeDatos` | `SfTreeGrid` | no (etapa 3) |
 | Diálogo | `Dialogo` (cinco tamaños) | `SfDialog` | no (etapa 3) |
 | Pestañas | `Pestanas` | `SfTab` | no (etapa 3) |
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | no (etapa 3) |
-| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | <!-- ETAPA0 --> | no (etapa 3) |
+| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio: `CampoDeValor` con `LecturaDeValor` | no (etapa 3) |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | no (etapa 3) |
 | Lista corta | `CampoLista` | `SfDropDownList` | no (etapa 3) |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | no (etapa 3) |
@@ -47,6 +47,8 @@ El kit nace en la etapa 3, en `Components/Kit/`. Hasta entonces, en lo que se es
   `type="number"`: lee «15.680» como 15,68.
 - **Líneas de un documento**: los componentes que ya existen (`LineasDeCompra`, `LineasDeComprobante`); no se escribe a mano una
   grilla de líneas nueva.
+- **Desglose corto de sólo lectura**: `SfGrid` sin paginar para una sola tabla. Un diálogo con varias se consulta antes: cinco
+  `SfGrid` lo abren siete veces más lento que cinco tablas simples, y por eso `TablaDeDetalle` será una tabla simple.
 - **Lo que ya existe se usa siempre**: `IndicadorDeCarga` (no `SfSpinner`), `INotificationService` (no `SfToast`) y
   `SeleccionMultiple` (no `SfMultiSelect`).
 - Los eventos de `SfGrid` y `SfTreeGrid` van en `<GridEvents>` / `<TreeGridEvents>`: como atributo del grid compilan y nunca se

@@ -16,7 +16,7 @@ estándar. Para todo lo demás se usa, mientras tanto, el componente de Syncfusi
 | Necesidad | Componente del estándar | ¿Existe hoy? | Mientras tanto |
 |---|---|---|---|
 | Lista o consulta | `TablaDeDatos` | no | `SfGrid` dentro de `IndicadorDeCarga`, con sus eventos en `GridEvents` |
-| Desglose corto de sólo lectura | `TablaDeDetalle` | no | `SfGrid` sin paginar |
+| Desglose corto de sólo lectura | `TablaDeDetalle` | no | `SfGrid` sin paginar (una sola tabla; varias en un diálogo, consultar antes) |
 | Líneas de un documento | `LineasDeDocumento` | no | `LineasDeCompra` o `LineasDeComprobante`; no se escribe una grilla de líneas nueva |
 | Árbol | `ArbolDeDatos` | no | `SfTreeGrid`, con sus eventos en `TreeGridEvents` |
 | Diálogo | `Dialogo` | no | `SfDialog` con uno de los cinco anchos |
@@ -82,7 +82,9 @@ Hoy:
 </SfGrid>
 ```
 
-Con el kit: `<TablaDeDetalle Filas="@_cuotas">`, compacta y sin paginar. El motor se decide en la etapa 0.
+Con el kit: `<TablaDeDetalle Filas="@_cuotas">`, compacta y sin paginar. Por dentro es una tabla simple con los estilos de la
+grilla, no `SfGrid`: un diálogo con cinco `SfGrid` tardó siete veces más en abrir que con cinco tablas simples (etapa 0,
+`specs/036-estandar-de-interfaz/research.md` §3).
 
 ### Líneas de un documento — `LineasDeDocumento`
 
@@ -96,7 +98,9 @@ Hoy se usa el componente de líneas que ya existe para ese documento, por ejempl
 ```
 
 Una pantalla nueva con líneas **no escribe su propia grilla**: usa `LineasDeCompra` o `LineasDeComprobante` si le sirven y, si no,
-espera a `LineasDeDocumento` o se consulta antes. El motor se decide en la etapa 0.
+espera a `LineasDeDocumento` o se consulta antes. `LineasDeDocumento` será la tabla de líneas de hoy llevada al kit, no la grilla
+de Syncfusion: en compras la grilla tardó 62 % más y perdió 28 de 30 lecturas del lector, y en el comprobante perdió lo digitado
+al abrir la línea siguiente (etapa 0, `research.md` §2).
 
 ### Árbol — `ArbolDeDatos`
 
@@ -173,8 +177,10 @@ Hoy:
 `CampoDeValor` lee «50000», «50.000» y «50 000» como lo mismo. **Nunca `type="number"`**: el campo numérico del navegador lee
 «15.680» como 15,68 y el error no se ve hasta el total.
 
-Con el kit: `<CampoDinero @bind-Valor="_monto" />` y `<CampoCantidad @bind-Valor="_cantidad" Decimales="4" />`. El motor se decide
-en la etapa 0.
+Con el kit: `<CampoDinero @bind-Valor="_monto" />` y `<CampoCantidad @bind-Valor="_cantidad" Decimales="4" />`. Por dentro siguen
+siendo `CampoDeValor` y `LecturaDeValor`, no `SfNumericTextBox`: éste leyó mal 17 de 44 casos («12.5» en un campo de dos
+decimales quedó en 125,00) y el campo actual, ninguno (etapa 0, `research.md` §1). Cuando el kit exista, una pantalla no escribe
+`CampoDeValor` directo: usa `CampoDinero` o `CampoCantidad`.
 
 ### Fecha y rango — `CampoFecha` y `RangoDeFechas`
 

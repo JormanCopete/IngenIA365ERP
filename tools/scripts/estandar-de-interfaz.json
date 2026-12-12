@@ -11,7 +11,10 @@
     "  entran a la lista de pendientes EN ESE MISMO CAMBIO: se corre la prueba con ESTANDAR_ESCRIBIR_PENDIENTES=todo.",
     "- 'tambienEn' son archivos que no son el componente pero donde su motor se admite (el layout que aloja los avisos).",
     "- 'mientras' dice qué se usa hoy, mientras el componente del kit no exista.",
-    "- Una excepción vive en el kit ('kit' de 'ambito'), nunca en una pantalla."
+    "- Una excepción vive en el kit ('kit' de 'ambito'), nunca en una pantalla.",
+    "- 'motorPropio' marca un componente cuyo motor NO es Syncfusion: lo decidió la etapa 0 con la regla D-02. Si su motor es un",
+    "  componente propio (CampoDeValor), va en 'motor' y, cuando el kit exista, escribirlo directo en una pantalla cuenta como en",
+    "  cualquier otro; si es HTML (una tabla), ya lo cuenta 'directos'."
   ],
   "ambito": {
     "raices": [ "src/Presentation" ],
@@ -31,16 +34,16 @@
       "necesidad": "Desglose corto de sólo lectura",
       "kit": [ "TablaDeDetalle" ],
       "motor": [],
-      "motorPorCerrar": "etapa 0 (specs/036-estandar-de-interfaz/research.md)",
+      "motorPropio": "tabla simple con los estilos de la grilla (etapa 0, research.md §3: SfGrid abre un diálogo siete veces más lento)",
       "existe": false,
-      "mientras": "SfGrid sin paginar",
+      "mientras": "SfGrid sin paginar para una sola tabla; un diálogo con varias se consulta antes, porque cinco SfGrid lo abren siete veces más lento (research.md §3)",
       "reemplaza": "tablas compactas dentro de diálogos"
     },
     {
       "necesidad": "Líneas de un documento",
       "kit": [ "LineasDeDocumento" ],
       "motor": [],
-      "motorPorCerrar": "etapa 0 (specs/036-estandar-de-interfaz/research.md)",
+      "motorPropio": "la tabla de líneas de hoy, llevada al kit (etapa 0, research.md §2: la grilla de Syncfusion pierde lecturas del lector)",
       "existe": false,
       "mientras": "los componentes de líneas que ya existen, LineasDeCompra (compras) y LineasDeComprobante (comprobante): no se escribe a mano una grilla de líneas nueva",
       "reemplaza": "las grillas de líneas de compras, ventas y comprobantes"
@@ -80,8 +83,8 @@
     {
       "necesidad": "Dinero y cantidad",
       "kit": [ "CampoDinero", "CampoCantidad" ],
-      "motor": [],
-      "motorPorCerrar": "etapa 0 (specs/036-estandar-de-interfaz/research.md)",
+      "motor": [ "CampoDeValor" ],
+      "motorPropio": "CampoDeValor con LecturaDeValor (etapa 0, research.md §1: SfNumericTextBox lee mal 17 de 44 casos)",
       "existe": false,
       "mientras": "CampoDeValor (Components/Comunes): lee «50000», «50.000» y «50 000» igual; nunca type=\"number\"",
       "reemplaza": "el campo de valor propio y los campos numéricos del navegador"

@@ -3,7 +3,10 @@
 // Este guion comprueba que no se perdió nada: cada línea no vacía del CLAUDE.md de la revisión dada tiene que seguir,
 // igual, en el CLAUDE.md de hoy o en algún archivo de docs/historia/. También dice cuánto pesa la guía raíz.
 //
-//   node tools/scripts/comprobar-historia-de-la-guia.mjs [revisión]     (por defecto d5c5fd004, la última con la guía larga)
+//   node tools/scripts/comprobar-historia-de-la-guia.mjs [revisión]
+//
+// Sin revisión, busca en la historia de CLAUDE.md la última que pesaba más del tope: la de la guía larga. Así sirve igual
+// antes y después de integrar, y con cualquier forma de integrar (también si se aplasta en un solo commit).
 //
 // Sale con 1 si falta alguna línea o si la guía raíz pasa de 15 KB.
 
@@ -14,13 +17,27 @@ import { fileURLToPath } from 'node:url';
 
 const TOPE_EN_BYTES = 15 * 1024;
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const revision = process.argv[2] ?? 'd5c5fd004';
+const git = argumentos => execFileSync('git', argumentos, { cwd: raiz, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8');
+
+function ultimaConLaGuiaLarga() {
+    for (const commit of git(['log', '--format=%H', '-n', '200', '--', 'CLAUDE.md']).split(/\s+/).filter(Boolean)) {
+        try { if (Number(git(['cat-file', '-s', `${commit}:CLAUDE.md`]).trim()) >= TOPE_EN_BYTES) return commit; }
+        catch { /* en ese commit no había CLAUDE.md */ }
+    }
+    return null;
+}
+
+const revision = process.argv[2] ?? ultimaConLaGuiaLarga();
+if (!revision) {
+    console.error('No se encontró en la historia una guía raíz de más de 15 KB: pase la revisión a mano.');
+    process.exit(2);
+}
 
 const lineasDe = texto => texto.split(/\r\n|\n|\r/);
 
 let original;
 try {
-    original = execFileSync('git', ['show', `${revision}:CLAUDE.md`], { cwd: raiz, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8');
+    original = git(['show', `${revision}:CLAUDE.md`]);
 } catch {
     console.error(`No se pudo leer CLAUDE.md de la revisión ${revision}: este clon no la tiene. Pase otra revisión que tenga la guía larga.`);
     process.exit(2);
