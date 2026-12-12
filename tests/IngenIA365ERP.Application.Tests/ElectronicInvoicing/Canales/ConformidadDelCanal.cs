@@ -160,7 +160,9 @@ public abstract class ConformidadDelCanal
             {
                 if (r.Outcome is not (ChannelOutcome.Validated or ChannelOutcome.ValidatedWithNotices)) continue;
                 Assert.True(r.TieneCodigoUnico, $"{caso}: validado sin código único");
-                Assert.True(r.TieneRespuestaDeValidacion, $"{caso}: validado sin respuesta de validación");
+                // 2026-12-12: o la respuesta, o el canal la publica para bajarla después con el QR ya en la mano.
+                Assert.True(r.TieneRespuestaDeValidacion || (r.RespuestaPorDescargar && !string.IsNullOrWhiteSpace(r.QrContent)),
+                    $"{caso}: validado sin respuesta de validación");
                 Assert.Contains(r.UniqueCodeKind, new[] { "CUFE", "CUDE", "CUDS" });
             }
         }

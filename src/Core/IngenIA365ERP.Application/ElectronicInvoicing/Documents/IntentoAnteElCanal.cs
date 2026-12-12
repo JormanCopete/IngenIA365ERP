@@ -270,7 +270,8 @@ public sealed class IntentoAnteElCanal(
         // Un evento no tiene contingencia: «la DIAN no está» lo deja enviado (se consulta), nunca en contingencia 04 (dian.md §5.1).
         var sinContingencia = esEvento && resultado.Outcome == ChannelOutcome.DianUnavailable;
         var transicion = documento.AplicarEvento(evento, new RespuestaDelCanal(resultado.Outcome, resultado.TieneCodigoUnico && !sinContingencia,
-                resultado.TieneRespuestaDeValidacion), ahora, eventoCerrado);
+                resultado.TieneRespuestaDeValidacion, resultado.RespuestaPorDescargar && resultado.TieneCodigoUnico
+                && !string.IsNullOrWhiteSpace(resultado.QrContent)), ahora, eventoCerrado);
         if (!transicion.Procede)
         {
             documento.LastOutcome = resultado.Outcome;
@@ -324,6 +325,9 @@ public sealed class IntentoAnteElCanal(
         documento.AttemptCount++;
         documento.LastMessagesJson = mensajesTraducidos.Count == 0 ? documento.LastMessagesJson : JsonSerializer.Serialize(mensajesTraducidos, Json);
         documento.NextAttemptAt = SiguienteIntento(documento, transicion, ahora);
+        // 2026-12-12: el aviso que trajo este intento ya se atendió. Si la estampa quedara, el barrido creería que sigue en la cola y no volvería
+        // a avisar hasta Mensajeria:RepublicarTrasSegundos (120 s): la consulta tras «en proceso» llegaba a los dos minutos y no a los 15 s.
+        documento.EnqueuedAt = null;
         documento.CurrentVersionId ??= version.Id;
         // Feature 023 (D3; research R6): el tope de intentos transitorios y, si el documento quedó entregable, su seguimiento —la representación
         // y el correo al comprador—, agendado en ESTA transacción y avisado a la cola después: ya no se hace en línea.
@@ -356,6 +360,10 @@ public sealed class IntentoAnteElCanal(
         if (murio) await Seguro("muerto", () => AlertarMuertoAsync(documento, resultado, ct));
         if (entregableAhora && documento.FollowUpDueAt is not null)
             publicacion?.AvisarTrasElCommit(Common.Mensajeria.TiposDeAviso.FeSeguimiento, documento.PublicId, "resultado");
+        // 2026-12-12: si la pausa que tocaba ya pasó mientras se esperaba al canal, se avisa de una; si no, lo avisa el barrido al vencer. El
+        // reenvío inmediato (NotFound) no: sin pausa, se repetiría seguido hasta el tope.
+        if (documento.NextAttemptAt is { } siguiente && siguiente > ahora && siguiente <= reloj.UtcNow)
+            publicacion?.AvisarTrasElCommit(Common.Mensajeria.TiposDeAviso.FeEmitir, documento.PublicId, "resultado");
 
         var mensajes = resultado.Mensajes.Select(m => new MensajeDelCanalDto(m.Regla, TipoTexto(m.Tipo), m.Texto, m.Traduccion)).ToList();
         return Result.Success(new ElectronicTransmissionResultDto(documento.PublicId, documento.Status, resultado.Outcome, mensajes, true));

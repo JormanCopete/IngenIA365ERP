@@ -202,6 +202,17 @@ public class TransicionesDelDocumentoElectronicoTests
     }
 
     [Theory]
+    [InlineData(S.Pending, E.Emitir, O.Validated, S.Validated)]
+    [InlineData(S.Sent, E.ConsultarEstado, O.ValidatedWithNotices, S.ValidatedWithNotices)]
+    public void La_respuesta_que_el_canal_deja_para_descargar_cuenta_como_respuesta_si_hay_codigo(S desde, E evento, O resultado, S esperado)
+    {
+        TransicionesDelDocumentoElectronico.Aplicar(desde, evento, new RespuestaDelCanal(resultado, TieneCodigoUnico: true, RespuestaPorDescargar: true),
+            eventoDeContingenciaCerrado: true).Hacia.Should().Be(esperado, "2026-12-12: validado en cuanto la DIAN decide");
+        TransicionesDelDocumentoElectronico.Aplicar(desde, evento, new RespuestaDelCanal(resultado, TieneCodigoUnico: false, RespuestaPorDescargar: true),
+            eventoDeContingenciaCerrado: true).Hacia.Should().Be(S.Sent, "sin código único sigue siendo ambiguo");
+    }
+
+    [Theory]
     [InlineData(E.CorregirCasoA)]
     [InlineData(E.ReemplazarCasoB)]
     [InlineData(E.CancelarCasoC)]

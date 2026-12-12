@@ -342,7 +342,75 @@ public class CanalConectaTests
             ConectaDePrueba.Contexto(Cooperativa, d), default);
         consulta.Outcome.Should().Be(ChannelOutcome.Validated);
         consulta.QrContent.Should().StartWith("https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=");
-        consulta.Artefactos.Select(a => a.Tipo).Should().BeEquivalentTo([TipoDeArtefacto.ApplicationResponse, TipoDeArtefacto.XmlFirmado, TipoDeArtefacto.AttachedDocument]);
+        // 2026-12-12: validado al decidir la DIAN; del canal sólo el XML firmado (de él sale el QR), lo demás lo baja el seguimiento.
+        consulta.Artefactos.Select(a => a.Tipo).Should().BeEquivalentTo([TipoDeArtefacto.XmlFirmado]);
+        consulta.RespuestaPorDescargar.Should().BeTrue();
+    }
+
+    // ------------------------------------------------------------------- validado al decidir la DIAN (2026-12-12) --
+
+    private int Pedidas(string sufijo) => _stub.Peticiones.Count(p => p.RequestUri!.AbsolutePath.EndsWith(sufijo, StringComparison.Ordinal));
+
+    [Fact]
+    public async Task Con_el_QR_publicado_queda_validado_sin_bajar_ningun_archivo()
+    {
+        _stub.PublicaQr = true;
+        _stub.ArchivosListos = false;
+        var d = Factura();
+
+        var r = await ConectaDePrueba.Canal(_stub).EmitirAsync(d, ConectaDePrueba.Contexto(Cooperativa, d), default);
+
+        r.Outcome.Should().Be(ChannelOutcome.Validated, string.Join(" | ", r.Mensajes.Select(m => m.Texto)));
+        r.TieneCodigoUnico.Should().BeTrue();
+        r.QrContent.Should().StartWith("NumFac: SETT98594");
+        r.Artefactos.Should().BeEmpty();
+        r.RespuestaPorDescargar.Should().BeTrue();
+        (Pedidas("/xml") + Pedidas("/dian-response") + Pedidas("/attached")).Should().Be(0, "los archivos los baja el seguimiento");
+    }
+
+    [Fact]
+    public async Task Sin_QR_publicado_ni_archivos_todavia_queda_en_proceso_aunque_la_DIAN_haya_decidido()
+    {
+        _stub.ArchivosListos = false;
+        var d = Factura();
+
+        var r = await ConectaDePrueba.Canal(_stub).EmitirAsync(d, ConectaDePrueba.Contexto(Cooperativa, d), default);
+
+        r.Outcome.Should().Be(ChannelOutcome.InProcess, "sin QR no hay representación que entregar");
+        r.RespuestaPorDescargar.Should().BeFalse();
+        Pedidas("/dian-response").Should().Be(0);
+        Pedidas("/attached").Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Sin_QR_publicado_baja_solo_el_XML_firmado_y_toma_su_QR()
+    {
+        var d = Factura();
+
+        var r = await ConectaDePrueba.Canal(_stub).EmitirAsync(d, ConectaDePrueba.Contexto(Cooperativa, d), default);
+
+        r.Outcome.Should().Be(ChannelOutcome.Validated);
+        r.QrContent.Should().StartWith("https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=");
+        r.Artefactos.Select(a => a.Tipo).Should().BeEquivalentTo([TipoDeArtefacto.XmlFirmado]);
+        r.RespuestaPorDescargar.Should().BeTrue();
+        Pedidas("/dian-response").Should().Be(0);
+        Pedidas("/attached").Should().Be(0);
+    }
+
+    [Fact]
+    public async Task El_seguimiento_baja_cada_archivo_y_el_XML_trae_su_QR()
+    {
+        var (canal, d, emision) = await EmitidaAsync();
+        var referencia = new ReferenciaDeEnvio("SETT", 98594, DianEnvironment.Testing, emision.UniqueCode, emision.ExternalReference);
+
+        var xml = await canal.DescargarArtefactoAsync(referencia, TipoDeArtefacto.XmlFirmado, ConectaDePrueba.Contexto(Cooperativa, d), default);
+        var respuesta = await canal.DescargarArtefactoAsync(referencia, TipoDeArtefacto.ApplicationResponse, ConectaDePrueba.Contexto(Cooperativa, d), default);
+        var attached = await canal.DescargarArtefactoAsync(referencia, TipoDeArtefacto.AttachedDocument, ConectaDePrueba.Contexto(Cooperativa, d), default);
+
+        xml.QrContent.Should().StartWith("https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=");
+        respuesta.Artefactos.Should().ContainSingle(a => a.Tipo == TipoDeArtefacto.ApplicationResponse);
+        attached.Artefactos.Should().ContainSingle(a => a.Tipo == TipoDeArtefacto.AttachedDocument);
+        respuesta.QrContent.Should().BeNull();
     }
 
     // ------------------------------------------------------------------- representación del proveedor (2026-11-30) --
