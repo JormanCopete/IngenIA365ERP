@@ -1383,6 +1383,8 @@ input[type="checkbox"], input[type="radio"] {
     border: 1px solid var(--borde); border-radius: var(--radio-sm); background: var(--info-fondo); color: var(--info-texto); font: inherit; font-weight: var(--peso-medio); cursor: pointer; text-align: left; }
 .pos-pendientes-alternar:hover { border-color: var(--acento); }
 .pos-pendientes-alternar:focus-visible { outline: 2px solid var(--borde-foco); outline-offset: 1px; }
+/* 2026-12-12: la venta que la DIAN acaba de validar, lista para imprimirla con CUFE. */
+.pos-pendientes tr.fila-destacada > td { background: var(--exito-fondo); }
 .pos-pendientes-cuenta { min-width: 1.6em; padding: 0 var(--pad-xs); border-radius: var(--radio-pill); background: var(--acento); color: var(--texto-invertido);
     font-size: var(--texto-xs); font-weight: var(--peso-fuerte); line-height: 1.6; text-align: center; font-variant-numeric: tabular-nums; }
 .pos-pendientes-accion { margin-left: auto; font-size: var(--texto-sm); font-weight: normal; }

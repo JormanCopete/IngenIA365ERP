@@ -85,6 +85,18 @@ public sealed partial class VentasClient
     public Task<ResultadoDeInventario<DocumentoDeVentaDto>> ObtenerDocumentoAsync(Guid id, CancellationToken ct = default) =>
         Enviar<DocumentoDeVentaDto>(HttpMethod.Get, $"{Rutas.Documentos}/{id}", null, null, ct);
 
+    /// <summary>
+    /// 2026-12-12: el documento, consultado por la pantalla sola mientras espera la validación de la DIAN: va marcado
+    /// <see cref="RenovadorDeSesion.DeFondo"/> y no cuenta como actividad de la persona.
+    /// </summary>
+    public Task<ResultadoDeInventario<DocumentoDeVentaDto>> ObtenerDocumentoDeFondoAsync(Guid id, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<DocumentoDeVentaDto>(http, auth, HttpMethod.Get, $"{Rutas.Documentos}/{id}", null, null, ct, deFondo: true);
+
+    /// <summary>2026-12-12: la lista, consultada por la pantalla sola (las pendientes de entrega de la caja): no cuenta como actividad.</summary>
+    public Task<ResultadoDeInventario<PaginaDeInventarioDto<ResumenDeVentaDto>>> ListarDocumentosDeFondoAsync(FiltroDeVentas f, CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<PaginaDeInventarioDto<ResumenDeVentaDto>>(http, auth, HttpMethod.Get, Q(Rutas.Documentos, ParametrosDeLaLista(f, conPagina: true)),
+            null, null, ct, deFondo: true);
+
     /// <summary>La primera entrega, sin «COPIA»: la tirilla vuelve como modelo y la carta como PDF (§20.3).</summary>
     public Task<ResultadoDeInventario<EntregaDeVentaDto>> EntregarAsync(Guid id, EntregaRequest request, ClaveDeOperacion clave, CancellationToken ct = default) =>
         EntregaAsync($"{Rutas.Documentos}/{id}/deliver", id, request, clave, ct);

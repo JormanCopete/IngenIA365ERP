@@ -362,7 +362,7 @@ public class CanalConectaTests
 
         r.Outcome.Should().Be(ChannelOutcome.Validated, string.Join(" | ", r.Mensajes.Select(m => m.Texto)));
         r.TieneCodigoUnico.Should().BeTrue();
-        r.QrContent.Should().StartWith("NumFac: SETT98594");
+        r.QrContent.Should().StartWith("https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey=");
         r.Artefactos.Should().BeEmpty();
         r.RespuestaPorDescargar.Should().BeTrue();
         (Pedidas("/xml") + Pedidas("/dian-response") + Pedidas("/attached")).Should().Be(0, "los archivos los baja el seguimiento");

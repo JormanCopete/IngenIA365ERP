@@ -51,8 +51,21 @@
     {
         <div class="info-card ventana-aviso" data-zona-teclado>
             <p>@hecha.Mensaje</p>
+            @if (_carta == EstadoDeLaCarta.Esperando)
+            {
+                <p class="texto-tenue" role="status">Esperando la validación de la DIAN para imprimir la carta…</p>
+            }
+            else if (_carta == EstadoDeLaCarta.SinValidar)
+            {
+                <p class="texto-tenue" role="status">La DIAN todavía no la valida: la emisión sigue sola.
+                    <button type="button" class="e-btn e-flat" @onclick="@(() => EsperarLaValidacion(hecha.DocumentoId))">Consultar de nuevo</button></p>
+            }
+            else if (_carta == EstadoDeLaCarta.Lista && _cartaRecienLista)
+            {
+                <p class="texto-exito" role="status">La DIAN la validó: ya puede imprimir la carta.</p>
+            }
             <div class="toolbar">
-                <SfButton CssClass="e-outline" OnClick="@ImprimirAsync">Imprimir en carta (Ctrl+P)</SfButton>
+                <SfButton CssClass="@(_carta == EstadoDeLaCarta.Lista && _cartaRecienLista ? "e-primary" : "e-outline")" Disabled="@(!CartaDisponible)" OnClick="@ImprimirAsync">Imprimir en carta (Ctrl+P)</SfButton>
                 <a class="e-btn e-outline" href="@($"/ventas/documentos/{hecha.DocumentoId}")">Ver el documento</a>
                 <SfButton id="factura-nueva" CssClass="e-primary" data-principal OnClick="@Nueva">Nueva factura (Enter)</SfButton>
             </div>
@@ -373,6 +386,60 @@
 
     private sealed record Confirmada(Guid DocumentoId, string DisplayNumber, string Mensaje);
 
+    /// <summary>
+    /// 2026-12-12 (pedido del dueño): la carta de una factura electrónica sale cuando la DIAN la valida. Tras confirmar, la pantalla consulta el
+    /// documento sola (sin contar como actividad) hasta <see cref="EsperaDeLaCarta"/> y habilita «Imprimir en carta» al quedar entregable.
+    /// </summary>
+    private enum EstadoDeLaCarta { Lista, Esperando, SinValidar }
+
+    private static readonly TimeSpan EsperaDeLaCarta = TimeSpan.FromSeconds(60), IntervaloDeLaCarta = TimeSpan.FromSeconds(1.5);
+    private EstadoDeLaCarta _carta = EstadoDeLaCarta.Lista;
+    private bool _cartaRecienLista;
+    private CancellationTokenSource? _esperaDeLaCarta;
+
+    private bool CartaDisponible => _confirmada is not null && _carta == EstadoDeLaCarta.Lista;
+
+    /// <summary>Consulta el documento hasta que se pueda entregar (o venza la espera). Sin documento electrónico, la carta queda lista de una.</summary>
+    private void EsperarLaValidacion(Guid documento)
+    {
+        _esperaDeLaCarta?.Cancel();
+        var cts = _esperaDeLaCarta = new CancellationTokenSource();
+        _carta = EstadoDeLaCarta.Esperando;
+        _cartaRecienLista = false;
+        _ = InvokeAsync(async () =>
+        {
+            var hasta = DateTime.UtcNow + EsperaDeLaCarta;
+            var primera = true;
+            try
+            {
+                while (!cts.IsCancellationRequested)
+                {
+                    var r = await Ventas.ObtenerDocumentoDeFondoAsync(documento, cts.Token);
+                    if (r.IsSuccess && r.Value is { } doc)
+                    {
+                        if (doc.Electronico is not { } electronico || electronico.Deliverable)
+                        {
+                            _carta = EstadoDeLaCarta.Lista;
+                            _cartaRecienLista = !primera && doc.Electronico is not null;
+                            break;
+                        }
+                    }
+                    primera = false;
+                    if (DateTime.UtcNow >= hasta) { _carta = EstadoDeLaCarta.SinValidar; break; }
+                    StateHasChanged();
+                    await Task.Delay(IntervaloDeLaCarta, cts.Token);
+                }
+            }
+            catch (OperationCanceledException) { return; }
+            finally
+            {
+                if (ReferenceEquals(_esperaDeLaCarta, cts)) _esperaDeLaCarta = null;
+                cts.Dispose();
+            }
+            StateHasChanged();
+        });
+    }
+
     /// <summary>La factura desde remisiones: sus líneas vienen de las remisiones y son de sólo lectura.</summary>
     private bool DesdeRemisiones => _desdeRemisiones || _doc?.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones;
     private CobroMultiple _cobro = new(0m);
@@ -523,7 +590,8 @@
         new("Ctrl+Delete", "quitar línea", QuitarLineaActivaAsync, () => _confirmada is null && !DesdeRemisiones && _lineaActiva >= 0 && _lineaActiva < _lineas.Count,
             TeclaVisible: "Ctrl+Supr",
             PorQueNo: () => _confirmada is not null ? null : DesdeRemisiones ? "Para no facturar una línea de la remisión, baje su cantidad." : "Elija primero una línea."),
-        new("Ctrl+P", "imprimir", ImprimirAsync, () => _confirmada is not null, PorQueNo: () => "Primero confirme la factura."),
+        new("Ctrl+P", "imprimir", ImprimirAsync, () => CartaDisponible,
+            PorQueNo: () => _confirmada is null ? "Primero confirme la factura." : "La carta sale cuando la DIAN valide la factura."),
         new("Enter", "nueva factura", () => { Nueva(); return Task.CompletedTask; }, () => _confirmada is not null),
     ]);
 
@@ -1004,6 +1072,8 @@
         // Q14: la pantalla se queda con el resultado; Enter abre otra y Ctrl+P la imprime.
         _confirmada = new Confirmada(_doc.DocumentPublicId, r.Value.DisplayNumber ?? _doc.Numero, mensaje);
         _mostrarPagos = false;
+        // En aprobación no hay documento electrónico todavía: la carta queda como antes (el servidor dice por qué no se entrega).
+        if (r.Value.Status != 1) EsperarLaValidacion(_doc.DocumentPublicId);
         await Notification.SuccessAsync(mensaje);
         _enfocar = "#factura-nueva";
     }
@@ -1011,6 +1081,7 @@
     private async Task ImprimirAsync()
     {
         if (_confirmada is not { } hecha) return;
+        if (!CartaDisponible) { await Notification.InfoAsync("La carta sale cuando la DIAN valide la factura: la pantalla lo avisa."); return; }
         using var guardado = _guardado.Iniciar();
         var r = await Ventas.EntregarAsync(hecha.DocumentoId, new EntregaRequest(TextosDeVentas.NombreDeFormato(216)), _claveEntrega);
         _claveEntrega = new ClaveDeOperacion();
@@ -1018,7 +1089,9 @@
         {
             await Notification.ErrorAsync(r.ErrorCode == "Inventory.Document.AlreadyDelivered"
                 ? "Ya se entregó en carta: reimprímala desde el documento."
-                : r.ErrorMessage ?? "No se pudo imprimir (la factura electrónica se entrega cuando la DIAN la valida).");
+                : r.ErrorCode == "ElectronicInvoicing.Document.RepresentationPending"
+                    ? "La DIAN ya la validó y la representación gráfica se está guardando: intente de nuevo en unos segundos."
+                    : r.ErrorMessage ?? "No se pudo imprimir (la factura electrónica se entrega cuando la DIAN la valida).");
             return;
         }
         if (r.Value.Archivo is { } archivo) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
@@ -1029,6 +1102,9 @@
     private void Nueva()
     {
         _confirmada = null;
+        _esperaDeLaCarta?.Cancel();
+        _carta = EstadoDeLaCarta.Lista;
+        _cartaRecienLista = false;
         // 2026-11-23: la nueva es una factura sin origen (la desde remisiones se abre desde «Traer documento»).
         _desdeRemisiones = false;
         _origenes = [];
@@ -1071,6 +1147,7 @@
     public async ValueTask DisposeAsync()
     {
         _espera?.Cancel();
+        _esperaDeLaCarta?.Cancel();
         if (_registroDeTeclas is > 0)
         {
             try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
