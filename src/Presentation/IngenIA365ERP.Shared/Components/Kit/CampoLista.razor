@@ -1,0 +1,31 @@
+@typeparam TItem
+@typeparam TValor
+@inherits CampoDelKit<TValor>
+@* Feature 036 (etapa 3, T319): una lista corta (un estado, un banco, un tipo) sobre SfDropDownList. Se abre con Alt+↓ o con
+   escribir, y se elige con las flechas y Enter. Con Opciones de OpcionDeLista no hace falta decir los campos; con otra clase se dicen
+   TextoDe y ValorDe (con nameof). Mientras sus opciones llegan, dice «Cargando…» y no se puede abrir. Para cientos de opciones va
+   SelectorDeCatalogo, que busca en el servidor. *@
+<MarcoDeCampo Campo="this">
+    <SfDropDownList TItem="TItem" TValue="TValor" ID="@IdDelCampo" DataSource="@Opciones" Value="@Valor"
+                    ValueChanged="@((TValor v) => CambiarAsync(v))" Placeholder="@(Cargando ? "Cargando…" : Placeholder ?? "Elija…")"
+                    Enabled="@(!Deshabilitado && !Cargando)" Readonly="@SoloLectura" AllowFiltering="@Filtrable"
+                    ShowClearButton="@(!Obligatorio)" PopupHeight="320px" CssClass="@ClaseDelMotor" InputAttributes="@AtributosDelControl()">
+        <DropDownListFieldSettings Text="@TextoDe" Value="@ValorDe" />
+    </SfDropDownList>
+</MarcoDeCampo>
+
+@code {
+    [Parameter] public IEnumerable<TItem>? Opciones { get; set; }
+
+    /// <summary>La propiedad que se muestra. Con <see cref="OpcionDeLista{T}"/>, <c>Texto</c>.</summary>
+    [Parameter] public string TextoDe { get; set; } = nameof(OpcionDeLista<int>.Texto);
+
+    /// <summary>La propiedad que se guarda. Con <see cref="OpcionDeLista{T}"/>, <c>Valor</c>.</summary>
+    [Parameter] public string ValorDe { get; set; } = nameof(OpcionDeLista<int>.Valor);
+
+    /// <summary>Las opciones todavía no llegan.</summary>
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Un cuadro para filtrar las opciones mientras se escribe (más de quince opciones).</summary>
+    [Parameter] public bool Filtrable { get; set; }
+}

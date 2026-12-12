@@ -1,0 +1,61 @@
+@typeparam TItem
+@typeparam TValor
+@inherits CampoDelKit<TValor>
+@* Feature 036 (etapa 3, T319): un catálogo grande (un municipio, una actividad económica, un concepto) sobre SfComboBox, buscando en
+   el servidor: no trae las miles de opciones, pide las que coinciden con lo escrito desde la segunda letra, una vez que la persona
+   deja de escribir. Si la búsqueda falla, lo dice bajo el campo (Principio IX). Para personas, cuentas y productos siguen sus
+   buscadores (PersonSearchPicker, BuscadorDeCuenta, SelectorDeProducto). *@
+<MarcoDeCampo Campo="this">
+    <SfComboBox @ref="_combo" TItem="TItem" TValue="TValor" ID="@IdDelCampo" DataSource="@_opciones" Value="@Valor"
+                ValueChanged="@((TValor v) => CambiarAsync(v))" AllowFiltering="true" AllowCustom="false" DebounceDelay="350"
+                Placeholder="@(Placeholder ?? "Escriba para buscar…")" Enabled="@(!Deshabilitado)" Readonly="@SoloLectura"
+                ShowClearButton="@(!Obligatorio)" PopupHeight="320px" CssClass="@ClaseDelMotor" InputAttributes="@AtributosDelControl()">
+        <ComboBoxFieldSettings Text="@TextoDe" Value="@ValorDe" />
+        <ComboBoxEvents TItem="TItem" TValue="TValor" Filtering="@BuscarAsync" ValueChange="@AlElegirAsync" />
+        <ComboBoxTemplates TItem="TItem">
+            <NoRecordsTemplate>@_busqueda.SinResultados</NoRecordsTemplate>
+        </ComboBoxTemplates>
+    </SfComboBox>
+</MarcoDeCampo>
+
+@code {
+    /// <summary>Busca en el servidor lo que coincide con lo escrito.</summary>
+    [Parameter, EditorRequired] public Func<string, CancellationToken, Task<IEnumerable<TItem>>> Buscar { get; set; } = default!;
+
+    /// <summary>La opción elegida hoy, para mostrar su nombre antes de buscar nada.</summary>
+    [Parameter] public TItem? Elegido { get; set; }
+
+    /// <summary>Avisa la opción entera al elegirla (null si se borra).</summary>
+    [Parameter] public EventCallback<TItem?> AlElegir { get; set; }
+
+    [Parameter] public string TextoDe { get; set; } = "Texto";
+
+    [Parameter] public string ValorDe { get; set; } = "Valor";
+
+    /// <summary>Desde cuántas letras busca.</summary>
+    [Parameter] public int MinimoDeLetras { get; set; } = 2;
+
+    private SfComboBox<TValor, TItem>? _combo;
+    private IEnumerable<TItem> _opciones = [];
+    private readonly BusquedaDeCatalogo<TItem> _busqueda = new();
+
+    protected override string? ErrorPropio => _busqueda.Error;
+
+    protected override string? NotaPropia => _busqueda.Buscando ? "Buscando…" : null;
+
+    protected override void OnParametersSet()
+    {
+        _busqueda.MinimoDeLetras = MinimoDeLetras;
+        if (Elegido is not null && !_opciones.Contains(Elegido)) _opciones = [Elegido];
+    }
+
+    private async Task BuscarAsync(Syncfusion.Blazor.DropDowns.FilteringEventArgs e)
+    {
+        e.PreventDefaultAction = true;
+        var opciones = await _busqueda.BuscarAsync(e.Text, Buscar);
+        if (opciones is not null && _combo is not null) await _combo.FilterAsync(opciones);
+    }
+
+    private Task AlElegirAsync(Syncfusion.Blazor.DropDowns.ChangeEventArgs<TValor, TItem> e) =>
+        AlElegir.HasDelegate ? AlElegir.InvokeAsync(e.ItemData) : Task.CompletedTask;
+}

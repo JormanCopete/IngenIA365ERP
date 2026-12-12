@@ -113,16 +113,22 @@
       "necesidad": "Lista corta",
       "kit": [ "CampoLista" ],
       "motor": [ "SfDropDownList" ],
-      "existe": false,
-      "mientras": "SfDropDownList",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoLista.razor"
+      ],
+      "mientras": "",
       "reemplaza": "<select> directos"
     },
     {
       "necesidad": "Catálogo grande con búsqueda",
       "kit": [ "SelectorDeCatalogo" ],
       "motor": [ "SfComboBox" ],
-      "existe": false,
-      "mientras": "SfComboBox con búsqueda en el servidor; para personas, cuentas y productos, sus buscadores (PersonSearchPicker, BuscadorDeCuenta, SelectorDeProducto)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/SelectorDeCatalogo.razor"
+      ],
+      "mientras": "",
       "reemplaza": "listas con cientos de opciones"
     },
     {

@@ -25,8 +25,8 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | **sí** |
 | Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio: `CampoDeValor` con `LecturaDeValor` | **sí** |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | **sí** |
-| Lista corta | `CampoLista` | `SfDropDownList` | no (etapa 3) |
-| Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | no (etapa 3) |
+| Lista corta | `CampoLista` | `SfDropDownList` | **sí** |
+| Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | **sí** |
 | Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | no (etapa 3) |
 | Selección múltiple | `SeleccionMultiple` | `SfMultiSelect` | **sí** |
 | Botones y barra de acciones | `Boton`, `BarraDeAcciones` (con `Accion`) | `SfButton`, `SfToolbar` | **sí** |
