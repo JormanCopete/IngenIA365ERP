@@ -2124,3 +2124,6 @@ input[type="checkbox"], input[type="radio"] {
 .e-toolbar.kit-barra { border: 0; box-shadow: none; min-height: 0; }
 .e-toolbar.kit-barra .e-toolbar-item { padding: 0 var(--gap-xs) 0 0; min-height: 0; }
 .e-toolbar.kit-barra .e-toolbar-item:not(.e-separator) { padding-left: 0; }
+
+/* Interruptor: el rótulo al lado también lo cambia. */
+.kit-interruptor-rotulo { cursor: pointer; font-size: var(--texto-sm); color: var(--texto-primario); user-select: none; }

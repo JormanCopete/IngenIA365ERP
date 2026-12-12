@@ -135,8 +135,12 @@
       "necesidad": "Casilla e interruptor",
       "kit": [ "CampoCasilla", "CampoInterruptor" ],
       "motor": [ "SfCheckBox", "SfSwitch" ],
-      "existe": false,
-      "mientras": "SfCheckBox o SfSwitch",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoCasilla.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoInterruptor.razor"
+      ],
+      "mientras": "",
       "reemplaza": "casillas del navegador"
     },
     {

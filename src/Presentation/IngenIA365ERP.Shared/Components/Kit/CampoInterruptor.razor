@@ -1,0 +1,28 @@
+@inherits CampoDelKit<bool>
+@* Feature 036 (etapa 3, T320): un interruptor sobre SfSwitch, para lo que se enciende y se apaga (un parámetro, un módulo). El rótulo
+   va al lado y también lo cambia con un clic; el lector de pantalla lo lee como el nombre del interruptor. *@
+<MarcoDeCampo Campo="this" Lateral="true">
+    <SfSwitch TChecked="bool" Checked="@Valor" CheckedChanged="@((bool v) => CambiarAsync(v))"
+              Disabled="@(Deshabilitado || SoloLectura)" CssClass="@ClaseDelMotor" HtmlAttributes="@Atributos" />
+    @if (Etiqueta is { Length: > 0 } etiqueta)
+    {
+        <span class="kit-interruptor-rotulo @(Deshabilitado || SoloLectura ? "texto-tenue" : null)" @onclick="CambiarDesdeElRotuloAsync">
+            @etiqueta@if (Obligatorio) {<span class="obligatorio" aria-hidden="true">*</span>}
+        </span>
+    }
+</MarcoDeCampo>
+
+@code {
+    private Dictionary<string, object> Atributos
+    {
+        get
+        {
+            var atributos = AtributosDelControl();
+            atributos["id"] = IdDelCampo;
+            if (Etiqueta is { Length: > 0 } etiqueta) atributos["aria-label"] = etiqueta;
+            return atributos;
+        }
+    }
+
+    private Task CambiarDesdeElRotuloAsync() => Deshabilitado || SoloLectura ? Task.CompletedTask : CambiarAsync(!Valor);
+}

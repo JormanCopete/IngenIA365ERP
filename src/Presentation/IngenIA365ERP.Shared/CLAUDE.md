@@ -27,7 +27,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | **sí** |
 | Lista corta | `CampoLista` | `SfDropDownList` | **sí** |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | **sí** |
-| Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | no (etapa 3) |
+| Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | **sí** |
 | Selección múltiple | `SeleccionMultiple` | `SfMultiSelect` | **sí** |
 | Botones y barra de acciones | `Boton`, `BarraDeAcciones` (con `Accion`) | `SfButton`, `SfToolbar` | **sí** |
 | Avisos | `INotificationService` (`Services`) | `SfToast` | **sí** |
