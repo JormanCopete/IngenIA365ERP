@@ -89,8 +89,8 @@ public class LasPantallasUsanElKit
     [InlineData("<SfDropDownList TValue=\"int\" TItem=\"Banco\" /> <SfComboBox TValue=\"string\" TItem=\"Municipio\" />", 2)]
     [InlineData("<SfCheckBox @bind-Checked=\"_a\" Label=\"Activo\" /> <SfSwitch @bind-Checked=\"_b\" />", 2)]
     [InlineData("<SfDialog Width=\"720px\" IsModal=\"true\"></SfDialog> <SfTab><TabItems></TabItems></SfTab>", 2)]
+    [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid>", 1)]
     // Lo que no cuenta: el motor de un componente que todavía no existe, los componentes del kit y los propios, y lo comentado.
-    [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid>", 0)]
     [InlineData("<Boton Texto=\"Guardar\" Variante=\"VarianteDeBoton.Principal\" /> <BarraDeAcciones><Accion Texto=\"Ver\" /></BarraDeAcciones>", 0)]
     [InlineData("<CampoTexto Etiqueta=\"Nombre\" @bind-Valor=\"_x\" /> <CampoNota @bind-Valor=\"_y\" />", 0)]
     [InlineData("<CampoDinero Etiqueta=\"Valor\" @bind-Valor=\"_v\" /> <CampoCantidad Decimales=\"3\" @bind-Valor=\"_c\" />", 0)]
@@ -100,6 +100,7 @@ public class LasPantallasUsanElKit
     [InlineData("<Dialogo Titulo=\"Ficha\" Tamano=\"TamanoDeDialogo.L\" @bind-Visible=\"_v\"></Dialogo> <Pestanas><Pestana Titulo=\"Datos\" /></Pestanas>", 0)]
     [InlineData("<TablaDeDetalle Filas=\"@_cuotas\"><ColumnaDeDetalle Titulo=\"Valor\" Valor=\"@(c => c.Valor)\" /></TablaDeDetalle>", 0)]
     [InlineData("<LineasDeDocumento Lineas=\"@_lineas\" Entrada=\"compra-producto\"><ColumnaDeLinea Titulo=\"Cantidad\" Editar=\"@Cantidad\" /></LineasDeDocumento>", 0)]
+    [InlineData("<TablaDeDatos Filas=\"@_filas\"><Columna Campo=\"@nameof(Fila.Nombre)\" Titulo=\"Nombre\" /></TablaDeDatos>", 0)]
     [InlineData("<InputFile OnChange=\"Subir\" /> <TableDeAlgo /> <input-propio /> <buttonGroup />", 0)]
     [InlineData("@* <table> de antes *@ <!-- <input /> --> <p>texto</p>", 0)]
     [InlineData("    // var html = \"<table>\";", 0)]

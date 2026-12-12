@@ -16,7 +16,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 
 | Necesidad | Componente del kit | Motor | ¿Existe? |
 |---|---|---|---|
-| Lista o consulta | `TablaDeDatos` | `SfGrid` | no (etapa 3) |
+| Lista o consulta | `TablaDeDatos` | `SfGrid` | **sí** |
 | Desglose corto de sólo lectura | `TablaDeDetalle` | propio: tabla simple con los estilos de la grilla | **sí** |
 | Líneas de un documento | `LineasDeDocumento` | propio: la tabla de líneas de hoy, llevada al kit | **sí** |
 | Árbol | `ArbolDeDatos` | `SfTreeGrid` | no (etapa 3) |

@@ -26,8 +26,12 @@
       "necesidad": "Lista o consulta",
       "kit": [ "TablaDeDatos" ],
       "motor": [ "SfGrid" ],
-      "existe": false,
-      "mientras": "SfGrid, con sus eventos en GridEvents y dentro de IndicadorDeCarga",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/TablaDeDatos.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Columna.razor"
+      ],
+      "mientras": "",
       "reemplaza": "tablas a mano en 281 pantallas"
     },
     {
