@@ -119,12 +119,13 @@ El índice de toda la documentación es `docs/INDICE-DOCUMENTACION.md`; el estad
 
 ## Interfaz: el estándar
 
-Syncfusion es el motor y el **kit** (`Components/Kit/`, nace en la etapa 3 de la 036) son los moldes con las medidas ya puestas. Una pantalla no
+Syncfusion es el motor y el **kit** (`Components/Kit/`, desde la etapa 3 de la 036) son los moldes con las medidas ya puestas. Una pantalla no
 elige anchos, tamaños de página ni estilos de botón, no escribe tablas, campos, listas ni botones directos, y no pasa de 400 líneas.
 
 - La tabla «qué se usa para cada cosa», los moldes y el contrato de teclado: [la guía de Shared](src/Presentation/IngenIA365ERP.Shared/CLAUDE.md).
 - Ejemplos por componente y por molde: `docs/manual/estandar-de-interfaz.md`.
-- Pantalla nueva: la habilidad `pantalla-nueva` (`.claude/skills/pantalla-nueva/`).
+- Pantalla nueva: la habilidad `pantalla-nueva`, que parte de la plantilla del molde (`.claude/skills/pantalla-nueva/plantillas/`).
+- Cada componente en cada estado: el catálogo vivo, `/dev/kit`, sólo fuera de producción.
 - Al guardar un `.razor`, `tools/scripts/revisar-pantalla.mjs` dice qué componente va en vez de lo encontrado.
 - Lo vigilan `LasPantallasUsanElKit`, `LasPantallasNoPasanDeSuTamano` y `LasMedidasLasPoneElKit`, cada una con su lista de pendientes, que sólo
   puede encogerse.

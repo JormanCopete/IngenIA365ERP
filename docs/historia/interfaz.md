@@ -48,3 +48,40 @@
   el archivo no cambió nada del estándar, y habla si sube su cuenta, si es nuevo e incumple, si lo recién tocado trae algo que no
   va, o si bajó y hay que bajar la lista.
 - Recetas: `docs/manual/estandar-de-interfaz.md`, la habilidad `pantalla-nueva` y las guías de carpeta.
+
+## Estándar de interfaz, etapa 3: el kit (feature 036, 2026-12-12)
+
+- **La cultura es una sola, es-CO, para todos** (`Configuration/CulturaDelProducto`, desde la web, el cliente WebAssembly y la app
+  instalable). Antes el idioma del navegador decidía cómo se veían los números y las fechas («1,234,567.50», «12/31/2026» con el
+  navegador en inglés) y los textos de Syncfusion salían en inglés; ahora salen en español (`TextosDeSyncfusion.resx`, 211
+  textos). Se usa `CultureInfo.GetCultureInfo`, no `new CultureInfo`: en un equipo con Windows en otro formato regional,
+  `new CultureInfo("es-CO")` toma los ajustes del equipo y da «1,234,567.50».
+- **El cliente WebAssembly carga todos los datos de idioma** (`BlazorWebAssemblyLoadAllGlobalizationData`). Sin eso, Blazor carga
+  sólo los del idioma del navegador y aborta el arranque cuando la aplicación fija otra cultura: con el navegador en es-419 o en
+  inglés la aplicación no arrancaba. Los recorridos de la etapa 1 no lo vieron porque corren en es-CO; por eso el catálogo del kit
+  corre con el navegador en inglés. Cuesta unos 186 KB más en la primera carga (comprimidos); después queda en caché.
+- **El kit vive en `Components/Kit/`** y cubre toda la tabla del estándar: desde su cierre todos los componentes «existen» y
+  `LasPantallasUsanElKit` cuenta todo el motor de Syncfusion escrito en una pantalla. Cada componente se marcó «existe» en su propio
+  cambio, con su prueba de bUnit, y en ese mismo cambio sus usos directos entraron a la lista de pendientes.
+- **Los campos heredan de `CampoDelKit`**: etiqueta, obligatorio, ayuda (F1), nota, error, deshabilitado, sólo lectura, ancho, id
+  y lo que la pantalla les ponga de más, que pasa al control (así un campo del kit sigue sirviendo a `data-lector` o
+  `data-siguiente`).
+- **Dinero y cantidad, líneas de documento y tabla de detalle son propios**, como cerró la etapa 0: `CampoDinero` y
+  `CampoCantidad` van sobre `CampoDeValor` (que ganó `MotivoChanged` para decir por qué rechazó lo escrito), `LineasDeDocumento`
+  lleva al kit el recorrido de teclado de las líneas de compra y `TablaDeDetalle` es una tabla simple con los estilos de la grilla,
+  siete veces más rápida de abrir en un diálogo que `SfGrid`.
+- **El tamaño de página de una tabla se recuerda en el navegador**, por usuario (`erp-kit-tamano-de-pagina:{usuario}`).
+  Guardarlo en el servidor habría pedido una preferencia nueva en la API, y esta feature no cambia la API.
+- **El diálogo no enfoca a mano**: `SfDialog` pone el foco al terminar de abrirse en el campo con `autofocus`, si no en el primer
+  campo de su contenido y si no en el botón principal. Enfocar desde la pantalla al abrirlo no sirve porque Syncfusion enfoca
+  después; una prueba que pulse Esc o Enter tiene que esperar a que el foco esté adentro.
+- **El catálogo vivo**, `/dev/kit`, muestra cada componente en cada estado, sólo fuera de producción. El ambiente lo pasa el
+  servidor al cliente (`AmbienteDelProducto`): `AppMode.Environment` no sirve, porque el `appsettings.json` del cliente dice
+  Production en todos los ambientes. La app instalable no lo registra y cuenta como producción.
+- **Las cinco plantillas de molde** están en `.claude/skills/pantalla-nueva/plantillas/`; compilan y pasan la revisión tal como
+  están. Una pantalla nueva parte de la suya.
+- **Las reglas de antes reconocen el kit**: `LasPantallasDeCobroSonAgiles` exige ayuda F1 también a los campos del kit (los lee de
+  la carpeta) y a las columnas que se digitan en las líneas; `LosEventosDeSyncfusionVanEnSuComponente` mira también
+  `TablaDeDatos` y `ArbolDeDatos`, y comprueba que el kit lleve sus eventos donde Syncfusion los dispara;
+  `LosCamposConTeclasPropiasLoDicen` comprueba que los campos del kit no toman teclas y pasan al control lo que se les pone.
+- **Ninguna ventana pasó al kit en esta etapa**: eso es la etapa 4.

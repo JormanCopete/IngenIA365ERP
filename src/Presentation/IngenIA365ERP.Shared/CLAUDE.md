@@ -36,25 +36,27 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 Los buscadores de persona (`PersonSearchPicker`), de cuenta contable (`BuscadorDeCuenta`) y de producto (`SelectorDeProducto`) se
 quedan como están: no se reemplazan por `SelectorDeCatalogo`.
 
-### Mientras el kit no existe
+### Cómo se usa el kit
 
-El kit nace en la etapa 3, en `Components/Kit/`. Hasta entonces, en lo que se escriba o se toque:
+El kit existe completo desde la etapa 3 de la 036 (`Components/Kit/`, con `@using` en `_Imports.razor`). En lo que se escriba o se
+toque:
 
 - **Nada de `<table>`, `<input>`, `<select>`, `<textarea>` ni `<button>` directos**, ni campos de formulario de Blazor
-  (`<InputText>`, `<InputNumber>`…). Va el componente de Syncfusion de la fila que corresponde: `SfGrid`, `SfTextBox`,
-  `SfDropDownList`, `SfDatePicker`, `SfCheckBox`, `SfButton`, `SfDialog`, `SfTab`…
-- **Dinero y cantidades**: `CampoDeValor` (`Components/Comunes`), que lee «50000», «50.000» y «50 000» igual. Nunca
-  `type="number"`: lee «15.680» como 15,68.
-- **Líneas de un documento**: los componentes que ya existen (`LineasDeCompra`, `LineasDeComprobante`); no se escribe a mano una
-  grilla de líneas nueva.
-- **Desglose corto de sólo lectura**: `SfGrid` sin paginar para una sola tabla. Un diálogo con varias se consulta antes: cinco
-  `SfGrid` lo abren siete veces más lento que cinco tablas simples, y por eso `TablaDeDetalle` será una tabla simple.
-- **Lo que ya existe se usa siempre**: `IndicadorDeCarga` (no `SfSpinner`), `INotificationService` (no `SfToast`) y
-  `SeleccionMultiple` (no `SfMultiSelect`).
-- Los eventos de `SfGrid` y `SfTreeGrid` van en `<GridEvents>` / `<TreeGridEvents>`: como atributo del grid compilan y nunca se
-  disparan (`LosEventosDeSyncfusionVanEnSuComponente`).
+  (`<InputText>`, `<InputNumber>`…), ni el motor de una fila (`SfGrid`, `SfTextBox`, `SfDialog`…): va el componente del kit.
+- **Se parte de la plantilla del molde** (`.claude/skills/pantalla-nueva/plantillas/`), que compila y pasa la revisión tal como está.
+- **Todo campo** tiene `Etiqueta`, `Obligatorio`, `Ayuda` (F1), `Nota`, `Error`, `Deshabilitado`, `SoloLectura`, `Ancho`, `Id` y
+  `Placeholder`, y se enlaza con `@bind-Valor`. Lo que se le ponga de más (`data-lector`, `data-siguiente`…) va al control.
+- **Tablas, diálogo y pestañas** tienen `Cargando` y `Error`: la espera y el error de esa zona se dicen ahí.
+- **Genéricos**: con `AlElegir`/`AlAbrir` apuntando a un método, `TablaDeDatos` lleva `TFila` (Razor no lo deduce para el evento);
+  `CampoFecha` lleva `TFecha`, y `CampoLista` y `SelectorDeCatalogo`, `TItem` y `TValor`.
+- **Las líneas de un documento nuevo** van con `LineasDeDocumento`; las pantallas que ya tienen `LineasDeCompra` o
+  `LineasDeComprobante` los conservan hasta su turno en la etapa 4.
+- **Una excepción al estándar se resuelve en el kit**, nunca en la pantalla. Un componente nuevo del kit lleva su prueba de bUnit
+  (`tests/IngenIA365ERP.Shared.Tests/Kit/`), su muestra en el catálogo vivo (`/dev/kit`, `Components/CatalogoDelKit/`) y su captura
+  de referencia (`Navegador.Tests.Kit`).
 
-Cuando un componente del kit queda listo, se marca `"existe": true` en la tabla y desde ese cambio su motor ya no se escribe directo.
+El catálogo vivo muestra cada componente en cada estado: `/dev/kit`, sólo fuera de producción (`AmbienteDelProducto`). En local:
+`$env:ASPNETCORE_ENVIRONMENT = 'Development'; dotnet run --project src/Presentation/IngenIA365ERP.Web` y abrir `/dev/kit`.
 
 ## Medidas fijas
 
@@ -88,8 +90,9 @@ servicio; no se parte en archivos `partial` para esconder las líneas. Las 109 q
 ## Teclado
 
 El contrato está en `wwwroot/js/teclado.js` (`window.ingeniaTeclado`) y, para el usuario, en
-[docs/manual/teclado-y-atajos.md](../../../docs/manual/teclado-y-atajos.md). Los componentes del kit lo cumplen solos; mientras
-tanto, cada pantalla lo cumple a mano:
+[docs/manual/teclado-y-atajos.md](../../../docs/manual/teclado-y-atajos.md). Los componentes del kit lo cumplen solos (el diálogo
+pone el foco en su primer campo, o en el que lleve `autofocus`, al terminar de abrirse; las líneas traen el recorrido de Enter, el lector y Ctrl+Supr); lo que una pantalla
+escriba fuera del kit lo cumple a mano:
 
 - **Enter pasa al campo siguiente** dentro de su zona (`data-zona-teclado`, un diálogo o `.pagina`) y en el último lleva al botón
   principal (`data-principal`). No aplica dentro de una grilla ni de un editor de texto.

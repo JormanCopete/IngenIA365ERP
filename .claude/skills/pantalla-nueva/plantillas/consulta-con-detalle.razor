@@ -1,0 +1,90 @@
+@page "/modulo/sesiones"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+
+@* Molde «Consulta con detalle» del estándar de interfaz (feature 036). Plantilla de .claude/skills/pantalla-nueva/plantillas/.
+   Se mira, no se edita: filtros, resultado y el detalle de la fila elegida. Cada zona tiene su propia espera (elegir una fila no vela
+   la tabla). Si los filtros deben quedar en la dirección, para que «atrás» y un enlace compartido devuelvan a lo mismo, use
+   FiltrosEnLaDireccion (Components/Comunes). *@
+<PageTitle>Sesiones de caja</PageTitle>
+
+<div class="pagina">
+    <div class="page-header"><h1>Sesiones de caja</h1></div>
+
+    <div class="rejilla-campos">
+        <RangoDeFechas Etiqueta="Período" @bind-Desde="_desde" @bind-Hasta="_hasta" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Estado" Opciones="@Estados" @bind-Valor="_estado" />
+    </div>
+    <BarraDeAcciones>
+        <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@ConsultarAsync" data-principal />
+        <Accion Texto="Exportar" Icono="e-icons e-export" Deshabilitado="@(_filas.Count == 0)" AlPulsar="@ExportarAsync" />
+    </BarraDeAcciones>
+
+    <TablaDeDatos TFila="Sesion" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" AlElegir="@ElegirAsync">
+        <Columna Campo="@nameof(Sesion.Numero)" Titulo="Número" Formato="FormatoDeColumna.Entero" EsClave="true" />
+        <Columna Campo="@nameof(Sesion.Caja)" Titulo="Caja" />
+        <Columna Campo="@nameof(Sesion.Apertura)" Titulo="Apertura" Formato="FormatoDeColumna.FechaHora" />
+        <Columna Campo="@nameof(Sesion.Recaudado)" Titulo="Recaudado" Formato="FormatoDeColumna.Dinero" />
+    </TablaDeDatos>
+
+    @if (_elegida is { } sesion)
+    {
+        <h2>Sesión @sesion.Numero</h2>
+        <TablaDeDetalle Filas="@_movimientos" Titulo="Movimientos" Cargando="@_cargaDelDetalle.Activa" Error="@_errorDelDetalle"
+                        SinFilas="La sesión no tiene movimientos.">
+            <ColumnaDeDetalle Titulo="Hora" Valor="@(m => m.Hora)" Formato="FormatoDeColumna.FechaHora" />
+            <ColumnaDeDetalle Titulo="Concepto" Valor="@(m => m.Concepto)" />
+            <ColumnaDeDetalle Titulo="Valor" Valor="@(m => m.Valor)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        </TablaDeDetalle>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<OpcionDeLista<string>> Estados =
+        [new("", "Todas"), new("Abierta", "Abiertas"), new("Cerrada", "Cerradas")];
+
+    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _cargaDelDetalle = new();
+    private DateTime? _desde = DateTime.Today.AddDays(-7);
+    private DateTime? _hasta = DateTime.Today;
+    private string? _estado = "";
+    private IReadOnlyList<Sesion> _filas = [];
+    private string? _error;
+    private Sesion? _elegida;
+    private IReadOnlyList<Movimiento> _movimientos = [];
+    private string? _errorDelDetalle;
+
+    private async Task ConsultarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        _elegida = null;
+        var r = await ListarAsync(_desde, _hasta, _estado);
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo consultar. Intente de nuevo."; return; }
+        _filas = r.Value ?? [];
+    }
+
+    private async Task ElegirAsync(Sesion sesion)
+    {
+        _elegida = sesion;
+        using var carga = _cargaDelDetalle.Iniciar();
+        _errorDelDetalle = null;
+        var r = await DetalleAsync(sesion.PublicId);
+        if (!r.IsSuccess) { _errorDelDetalle = r.ErrorMessage ?? "No se pudo traer el detalle."; return; }
+        _movimientos = r.Value ?? [];
+    }
+
+    private Task ExportarAsync() => Task.CompletedTask; // El informe lo arma la API; la pantalla sólo lo pide y lo descarga.
+
+    // ── Cambie esto: el modelo y el cliente de la API del módulo (Services/).
+    private sealed record Sesion(Guid PublicId, int Numero, string Caja, DateTime Apertura, decimal Recaudado);
+
+    private sealed record Movimiento(DateTime Hora, string Concepto, decimal Valor);
+
+    private sealed record Resultado<T>(bool IsSuccess, T? Value, string? ErrorMessage);
+
+    private static Task<Resultado<IReadOnlyList<Sesion>>> ListarAsync(DateTime? desde, DateTime? hasta, string? estado) =>
+        Task.FromResult(new Resultado<IReadOnlyList<Sesion>>(true, [], null));
+
+    private static Task<Resultado<IReadOnlyList<Movimiento>>> DetalleAsync(Guid sesion) =>
+        Task.FromResult(new Resultado<IReadOnlyList<Movimiento>>(true, [], null));
+}

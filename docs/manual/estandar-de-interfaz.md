@@ -4,265 +4,292 @@ Para quien arma o cambia una pantalla del ERP. Dice qué componente va para cada
 uno de los cinco tipos de pantalla.
 
 La regla es una sola: **una necesidad, un componente**. El motor es Syncfusion y la pantalla no lo escribe directo: usa el
-componente del **kit**, que ya trae las medidas, el teclado, los textos en español y el indicador de carga. Así dos ventanas del
-mismo tipo se ven y se manejan igual, y un arreglo se hace en un solo sitio.
+componente del **kit** (`src/Presentation/IngenIA365ERP.Shared/Components/Kit/`), que ya trae las medidas, el teclado, los textos
+en español, el indicador de carga y la forma de decir un error. Así dos ventanas del mismo tipo se ven y se manejan igual, y un
+arreglo se hace en un solo sitio.
 
-## Qué existe hoy y qué no
+## El kit
 
-El kit **todavía no existe**: nace en la etapa 3 de la feature 036, en
-`src/Presentation/IngenIA365ERP.Shared/Components/Kit/`, y entra componente por componente. Hoy sólo existen tres piezas del
-estándar. Para todo lo demás se usa, mientras tanto, el componente de Syncfusion que el kit va a envolver.
+Existe completo desde la etapa 3 de la feature 036. Desde entonces el motor de cada fila ya no se escribe directo en una
+pantalla: las que lo usaban están en la lista de pendientes y se van pasando al kit, primero las diez ventanas más usadas.
 
-| Necesidad | Componente del estándar | ¿Existe hoy? | Mientras tanto |
+| Necesidad | Componente | Motor | Lo esencial |
 |---|---|---|---|
-| Lista o consulta | `TablaDeDatos` | no | `SfGrid` dentro de `IndicadorDeCarga`, con sus eventos en `GridEvents` |
-| Desglose corto de sólo lectura | `TablaDeDetalle` | no | `SfGrid` sin paginar (una sola tabla; varias en un diálogo, consultar antes) |
-| Líneas de un documento | `LineasDeDocumento` | no | `LineasDeCompra` o `LineasDeComprobante`; no se escribe una grilla de líneas nueva |
-| Árbol | `ArbolDeDatos` | no | `SfTreeGrid`, con sus eventos en `TreeGridEvents` |
-| Diálogo | `Dialogo` | no | `SfDialog` con uno de los cinco anchos |
-| Pestañas | `Pestanas` | no | `SfTab` |
-| Texto | `CampoTexto`, `CampoNota` | no | `SfTextBox` (`Multiline` para una nota) |
-| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | no | `CampoDeValor` |
-| Fecha y rango | `CampoFecha`, `RangoDeFechas` | no | `SfDatePicker`, `SfDateRangePicker` |
-| Lista corta | `CampoLista` | no | `SfDropDownList` |
-| Catálogo grande con búsqueda | `SelectorDeCatalogo` | no | `SfComboBox` con búsqueda en el servidor |
-| Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | no | `SfCheckBox`, `SfSwitch` |
-| Selección múltiple | `SeleccionMultiple` | **sí** | — |
-| Botones y barra de acciones | `Boton`, `BarraDeAcciones` | no | `SfButton` en una de las cuatro variantes |
-| Avisos | `INotificationService` | **sí** | — |
-| Espera | `IndicadorDeCarga` | **sí** | — |
+| Lista o consulta | `TablaDeDatos` con `Columna` | `SfGrid` | Ordena, filtra, elige columnas y pagina de a 20; el tamaño que cada persona elija se le recuerda |
+| Desglose corto de sólo lectura | `TablaDeDetalle` con `ColumnaDeDetalle` | propio | Pocas filas, total en el pie, fila elegible con Enter |
+| Líneas de un documento | `LineasDeDocumento` con `ColumnaDeLinea` | propio | Enter recorre la línea y vuelve a la entrada; lector; Ctrl+Supr |
+| Árbol | `ArbolDeDatos` con `ColumnaDeArbol` | `SfTreeGrid` | Filas planas que dicen su padre |
+| Diálogo | `Dialogo` | `SfDialog` | Cinco tamaños; siempre modal; Esc cierra; el foco entra solo |
+| Pestañas | `Pestanas` con `Pestana` | `SfTab` | Cada pestaña se pinta al abrirla y conserva lo escrito |
+| Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | Una línea o varias |
+| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio (`CampoDeValor`) | «50000», «50.000» y «50 000» se leen igual |
+| Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | Siempre día/mes/año |
+| Lista corta | `CampoLista` | `SfDropDownList` | Pocas opciones en memoria |
+| Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` | Busca en el servidor desde la segunda letra |
+| Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | El rótulo al lado |
+| Selección múltiple | `SeleccionMultiple` | `SfMultiSelect` | Resume lo elegido |
+| Botones y barra de acciones | `Boton`, `BarraDeAcciones` con `Accion` | `SfButton`, `SfToolbar` | Cuatro variantes, dos tamaños; se ocupa solo mientras su acción corre |
+| Avisos | `INotificationService` (`Services`) | `SfToast` | Éxito, error, advertencia, información |
+| Espera | `IndicadorDeCarga` (`Components/Shared`) | `SfSpinner` | Una espera por zona |
 
-Lo que **no va nunca**, ni hoy ni después: `<table>`, `<input>`, `<select>`, `<textarea>` y `<button>` escritos directo, ni los
-campos de formulario de Blazor (`<InputText>`, `<InputNumber>`…). Tampoco `SfSpinner`, `SfToast` ni `SfMultiSelect` directos: para
-eso ya está su componente.
+Lo que **no va nunca**: `<table>`, `<input>`, `<select>`, `<textarea>` y `<button>` escritos directo, ni los campos de formulario
+de Blazor (`<InputText>`, `<InputNumber>`…), ni el motor de una fila de la tabla (`SfGrid`, `SfDialog`, `SfTextBox`…). Tampoco
+`type="number"` para un valor: el campo numérico del navegador lee «15.680» como 15,68 y el error no se ve hasta el total.
 
 Para buscar una persona, una cuenta contable o un producto se usan sus buscadores de siempre (`PersonSearchPicker`,
-`BuscadorDeCuenta`, `SelectorDeProducto`).
+`BuscadorDeCuenta`, `SelectorDeProducto`), no `SelectorDeCatalogo`.
 
-> Los ejemplos «con el kit» de este manual muestran la forma prevista de cada componente. Sus parámetros definitivos se fijan
-> cuando el componente se construye, y este manual se corrige en ese mismo cambio.
+### El catálogo vivo
+
+Cada componente en cada estado (normal, con error, esperando, deshabilitado, los cinco tamaños de diálogo, las tablas y las líneas)
+está en la página **`/dev/kit`**, con datos inventados. Sólo existe fuera de producción: en producción dice que la página no existe.
+Para verlo en local, sin base de datos ni API:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'Development'; dotnet run --project src/Presentation/IngenIA365ERP.Web
+```
+
+y abrir `http://localhost:5000/dev/kit` (si la consola dice otro puerto, ése). Sin la variable el sitio corre como producción y la
+página no aparece. Las capturas de referencia de cada componente están en
+`tests/IngenIA365ERP.Navegador.Tests/Capturas/windows/kit/`; la prueba `Navegador.Tests.Kit.CatalogoDelKitTests` las compara con un
+navegador en inglés, para vigilar que el formato sea el colombiano sea cual sea el idioma del navegador.
+
+## Lo que todo campo trae
+
+Todos los campos (`CampoTexto`, `CampoNota`, `CampoDinero`, `CampoCantidad`, `CampoFecha`, `RangoDeFechas`, `CampoLista`,
+`SelectorDeCatalogo`, `CampoCasilla`, `CampoInterruptor`) tienen los mismos parámetros y se enlazan con `@bind-Valor`:
+
+| Parámetro | Qué hace |
+|---|---|
+| `Etiqueta` | El rótulo encima del campo (al lado en una casilla o un interruptor), unido al campo para el lector de pantalla |
+| `Obligatorio` | El asterisco y `aria-required` |
+| `Ayuda` | Lo que muestra F1 sobre el campo |
+| `Nota` | Una línea de apoyo debajo |
+| `Error` | El campo en rojo y el motivo debajo, en lugar de la nota. Vacío: sin error |
+| `Deshabilitado`, `SoloLectura` | Lo obvio |
+| `Ancho` | Ocupa toda la fila de la rejilla. Sin decirlo, una nota ocupa la fila y los demás una columna |
+| `Id`, `Placeholder` | El id del control (sin él el kit pone uno) y el texto de muestra |
+
+Lo que la pantalla le ponga de más (`data-lector`, `data-siguiente`, `data-sin-seleccion`…) va al control mismo. Los campos van
+dentro de una `<div class="rejilla-campos">`, que los acomoda en columnas.
+
+Un campo descubre solo algunos errores: lo escrito en `CampoDinero` que no es un valor, una fecha que no es fecha, una búsqueda que
+falló. Los dice igual que los que manda la pantalla.
 
 ## Un ejemplo por componente
 
 ### Lista o consulta — `TablaDeDatos`
 
-Hoy:
-
 ```razor
-<IndicadorDeCarga Cargando="@_carga.Activa">
-    <SfGrid TValue="AgenciaItem" DataSource="@_filas" AllowPaging="true" AllowSorting="true" AllowFiltering="true">
-        <GridEvents TValue="AgenciaItem" RowSelected="@AbrirAsync" />
-        <GridColumns>
-            <GridColumn Field="@nameof(AgenciaItem.Codigo)" HeaderText="Código" />
-            <GridColumn Field="@nameof(AgenciaItem.Nombre)" HeaderText="Nombre" />
-        </GridColumns>
-    </SfGrid>
-</IndicadorDeCarga>
+<TablaDeDatos TFila="AgenciaItem" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" AlAbrir="@Abrir">
+    <Columna Campo="@nameof(AgenciaItem.Codigo)" Titulo="Código" EsClave="true" />
+    <Columna Campo="@nameof(AgenciaItem.Nombre)" Titulo="Nombre" />
+    <Columna Campo="@nameof(AgenciaItem.Cupo)" Titulo="Cupo" Formato="FormatoDeColumna.Dinero" />
+    <Columna Campo="@nameof(AgenciaItem.Activa)" Titulo="Estado">@(context.Activa ? "Activa" : "Inactiva")</Columna>
+</TablaDeDatos>
 ```
 
-- Los eventos van en `<GridEvents>`. Escritos como atributo del `SfGrid` compilan y nunca se disparan.
-- Las columnas no llevan ancho y la tabla no escribe su tamaño de página: los pondrá `TablaDeDatos`.
-
-Con el kit: `<TablaDeDatos Filas="@_filas" Cargando="@_carga.Activa" AlElegir="@AbrirAsync">` con sus columnas adentro; el
-indicador de carga, el tamaño de página y el recuerdo de las columnas los trae puestos.
+- `AlElegir` corre al elegir una fila; `AlAbrir`, con doble clic. Con un método (no una expresión), escriba `TFila`: Razor no lo
+  deduce para el evento.
+- `Formato`: `Texto`, `Entero`, `Dinero`, `Cantidad`, `Fecha` o `FechaHora`. Los números se alinean a la derecha solos.
+- `Paginar`, `Filtrar` y `ElegirColumnas` vienen encendidos; `SinFilas` cambia el texto de la tabla vacía. Las columnas no llevan
+  ancho ni la tabla tamaño de página: los pone el kit.
+- El contenido de una `Columna` es una plantilla de la celda (`context` es la fila).
 
 ### Desglose corto de sólo lectura — `TablaDeDetalle`
 
 Para pocas filas que sólo se leen: las cuotas de un crédito dentro de un diálogo, el desglose de un total.
 
-Hoy:
-
 ```razor
-<SfGrid TValue="CuotaItem" DataSource="@_cuotas">
-    <GridColumns>
-        <GridColumn Field="@nameof(CuotaItem.Numero)" HeaderText="Cuota" />
-        <GridColumn Field="@nameof(CuotaItem.Vence)" HeaderText="Vence" Format="dd/MM/yyyy" />
-        <GridColumn Field="@nameof(CuotaItem.Valor)" HeaderText="Valor" Format="N0" TextAlign="TextAlign.Right" />
-    </GridColumns>
-</SfGrid>
+<TablaDeDetalle Filas="@_cuotas" Titulo="Cuotas pendientes" SinFilas="No tiene cuotas pendientes." EnAlerta="@(c => c.EnMora)">
+    <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" Formato="FormatoDeColumna.Entero" />
+    <ColumnaDeDetalle Titulo="Vence" Valor="@(c => c.Vence)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle Titulo="Valor" Valor="@(c => c.Valor)" Formato="FormatoDeColumna.Dinero" Total="true" />
+</TablaDeDetalle>
 ```
 
-Con el kit: `<TablaDeDetalle Filas="@_cuotas">`, compacta y sin paginar. Por dentro es una tabla simple con los estilos de la
-grilla, no `SfGrid`: un diálogo con cinco `SfGrid` tardó siete veces más en abrir que con cinco tablas simples (etapa 0,
-`specs/036-estandar-de-interfaz/research.md` §3).
+`Total` suma la columna en el pie. Con `AlElegir` las filas se eligen con clic o Enter, y `Elegida` marca la elegida. También tiene
+`Cargando` y `Error`. Por dentro es una tabla simple con los estilos de la grilla, no `SfGrid`: un diálogo con cinco `SfGrid` tardó
+siete veces más en abrir que con cinco tablas simples (etapa 0, `specs/036-estandar-de-interfaz/research.md` §3).
 
 ### Líneas de un documento — `LineasDeDocumento`
 
-Las líneas de una compra, una venta o un comprobante: se digitan con teclado, Enter pasa de celda en celda y al final abre la
-línea siguiente.
-
-Hoy se usa el componente de líneas que ya existe para ese documento, por ejemplo en Compras:
+Las líneas de una compra, una venta o un comprobante, digitadas con teclado.
 
 ```razor
-<LineasDeCompra Lineas="@_lineas" Editable="true" Catalogo="@_catalogo" Cambio="@MarcarCambio" ElegirProducto="@ElegirProductoPara" />
+<LineasDeDocumento @ref="_tabla" Lineas="@_lineas" Editable="@_esBorrador" Entrada="compra-producto" Cambio="@MarcarCambio">
+    <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+    <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad"
+                    Editar="@((l, v) => l.Cantidad = v)" Lector="true" Total="true" Ayuda="La cantidad recibida." />
+    <ColumnaDeLinea Titulo="Costo" Valor="@(l => l.Costo)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.Costo = v)" />
+    <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
+</LineasDeDocumento>
 ```
 
-Una pantalla nueva con líneas **no escribe su propia grilla**: usa `LineasDeCompra` o `LineasDeComprobante` si le sirven y, si no,
-espera a `LineasDeDocumento` o se consulta antes. `LineasDeDocumento` será la tabla de líneas de hoy llevada al kit, no la grilla
-de Syncfusion: en compras la grilla tardó 62 % más y perdió 28 de 30 lecturas del lector, y en el comprobante perdió lo digitado
-al abrir la línea siguiente (etapa 0, `research.md` §2).
+- `Entrada` es el id (sin `#`) del campo donde entra cada línea, casi siempre el buscador de producto: Enter en el último campo de
+  una línea vuelve allí, y `Lector` manda allí lo que lee el lector de códigos.
+- Una columna con `Editar` se digita con `CampoDeValor` (dinero o cantidad). Ctrl+Supr quita la línea donde está el foco y la
+  papelera de cada fila también.
+- Después de agregar una línea, `_tabla.EnfocarCelda(indice, "cantidad")` deja el foco en su cantidad (la clave es el título en
+  minúsculas, o `Clave`).
+- `Resumen` y el pie dicen cuántas líneas hay y los totales de las columnas con `Total`; los totales del documento los calcula el
+  servidor.
+
+Es la tabla de líneas de compras llevada al kit, no la grilla de Syncfusion: en compras la grilla tardó 62 % más y perdió 28 de 30
+lecturas del lector, y en el comprobante perdió lo digitado al abrir la línea siguiente (etapa 0, `research.md` §2). Las pantallas
+que ya tienen su componente de líneas (`LineasDeCompra`, `LineasDeComprobante`) lo conservan hasta que les toque la etapa 4.
 
 ### Árbol — `ArbolDeDatos`
 
-Hoy: `SfTreeGrid` con `IdMapping` y `ParentIdMapping`, sus eventos en `<TreeGridEvents>` y dentro de `IndicadorDeCarga`, como la
-tabla. Con el kit: `<ArbolDeDatos Filas="@_cuentas" …>`.
+```razor
+<ArbolDeDatos Filas="@_centros" Id="@nameof(Centro.Id)" Padre="@nameof(Centro.PadreId)" Cargando="@_carga.Activa">
+    <ColumnaDeArbol Campo="@nameof(Centro.Nombre)" Titulo="Centro de costo" />
+    <ColumnaDeArbol Campo="@nameof(Centro.Presupuesto)" Titulo="Presupuesto" Formato="FormatoDeColumna.Dinero" />
+</ArbolDeDatos>
+```
+
+Las filas son planas y cada una dice su padre; la primera columna abre y cierra. `Recogido` lo muestra cerrado; `AlElegir` y
+`AlAbrir` como en la tabla. No pagina.
 
 ### Diálogo — `Dialogo`
 
-Hoy:
-
 ```razor
-<SfDialog @bind-Visible="_abierto" Header="Nueva agencia" Width="560px" IsModal="true" ShowCloseIcon="true">
-    <DialogTemplates>
-        <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
-                @* los campos *@
-            </IndicadorDeCarga>
-        </Content>
-        <FooterTemplate>
-            <SfButton CssClass="e-flat" OnClick="@(() => _abierto = false)">Cancelar</SfButton>
-            <SfButton CssClass="e-primary" data-principal OnClick="@GuardarAsync">Guardar</SfButton>
-        </FooterTemplate>
-    </DialogTemplates>
-</SfDialog>
+<Dialogo @bind-Visible="_abierto" Titulo="Nueva agencia" Tamano="TamanoDeDialogo.S" Cargando="@_guardado.Activa" Error="@_error">
+    <ChildContent>
+        <div class="rejilla-campos">@* los campos *@</div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _abierto = false)" />
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
+    </Pie>
+</Dialogo>
 ```
 
-El ancho es uno de los cinco del estándar: `560px` (S), `720px` (M), `900px` (L), `1100px` (XL) o `100%` (Completo). Un diálogo
-que hoy mide otra cosa sube al tamaño siguiente; ninguno se encoge.
-
-Con el kit: `<Dialogo @bind-Abierto="_abierto" Titulo="Nueva agencia" Tamano="TamanoDeDialogo.S">`.
+- `Tamano`: `S` (560 px), `M` (720 px, el de siempre), `L` (900 px), `XL` (1.100 px) o `Completo`. Un diálogo que hoy mide otra cosa
+  sube al tamaño siguiente; ninguno se encoge.
+- Siempre modal, con equis y Esc para cerrar. `Cerrable="false"` sólo mientras algo no admite que se cierre (una firma en curso).
+- Al terminar de abrirse pone el foco en su primer campo (o en el botón principal, si no tiene campos). Para empezar en otro, ese
+  campo lleva `autofocus`; no se enfoca en `AlAbrir`, porque el diálogo enfoca después. El contenido se pinta sólo mientras está
+  abierto.
+- `Error` se ve arriba del contenido; `Cargando` vela el contenido, no el pie.
 
 ### Pestañas — `Pestanas`
 
-Hoy:
-
 ```razor
-<SfTab>
-    <TabItems>
-        <TabItem>
-            <ChildContent><TabHeader Text="Identificación" /></ChildContent>
-            <ContentTemplate>@* contenido *@</ContentTemplate>
-        </TabItem>
-        <TabItem>
-            <ChildContent><TabHeader Text="Afiliación" /></ChildContent>
-            <ContentTemplate>@* contenido *@</ContentTemplate>
-        </TabItem>
-    </TabItems>
-</SfTab>
+<Pestanas @bind-Elegida="_pestana">
+    <Pestana Titulo="Identificación">@* contenido *@</Pestana>
+    <Pestana Titulo="Afiliación" Aviso="@_afiliacionConErrores">@* contenido *@</Pestana>
+    <Pestana Titulo="Historia" Cargando="@_cargaDeLaHistoria.Activa">@* contenido *@</Pestana>
+</Pestanas>
 ```
 
-No se arman pestañas con botones y un `@if`. Con el kit: `<Pestanas>` con una `<Pestana Titulo="…">` por cada una.
+Cada pestaña se pinta la primera vez que se abre y conserva lo escrito al cambiar de pestaña. `Aviso` pone el punto rojo en la que
+tiene algo por corregir; también hay `Deshabilitada` y `Visible`. No se arman pestañas con botones y un `@if`.
 
 ### Texto — `CampoTexto` y `CampoNota`
 
-Hoy:
-
 ```razor
-<SfTextBox @bind-Value="_modelo.Nombre" Placeholder="Nombre de la agencia" data-ayuda="Como sale en los informes." />
-<SfTextBox @bind-Value="_modelo.Motivo" Multiline="true" data-ayuda="Queda en la auditoría." />
+<CampoTexto Etiqueta="Nombre" Obligatorio="true" Maximo="120" @bind-Valor="_modelo.Nombre" Ayuda="Como sale en los informes." />
+<CampoNota Etiqueta="Motivo" Maximo="500" @bind-Valor="_modelo.Motivo" Nota="Queda en la auditoría." />
 ```
 
-Con el kit: `<CampoTexto Rotulo="Nombre" @bind-Valor="_modelo.Nombre" Ayuda="…" Obligatorio />` y `<CampoNota …>`, con el rótulo,
-la marca de obligatorio y el error en su sitio.
+`CampoTexto` tiene además `Limpiable`, `Tipo` (correo, teléfono…) y `AlEscribir` (cada letra, para buscar mientras se escribe);
+`CampoNota`, `Renglones`.
 
 ### Dinero y cantidad — `CampoDinero` y `CampoCantidad`
 
-Hoy:
-
 ```razor
-<CampoDeValor Valor="@_monto" ValorChanged="@(v => _monto = v)" Decimales="2" DecimalesSoloSiHay="true"
-              Ayuda="Con o sin puntos de miles." />
+<CampoDinero Etiqueta="Valor" @bind-Valor="_monto" Ayuda="Con o sin puntos de miles." />
+<CampoDinero Etiqueta="Cuota" SinCentavos="true" @bind-Valor="_cuota" />
+<CampoCantidad Etiqueta="Cantidad" Decimales="4" @bind-Valor="_cantidad" />
 ```
 
-`CampoDeValor` lee «50000», «50.000» y «50 000» como lo mismo. **Nunca `type="number"`**: el campo numérico del navegador lee
-«15.680» como 15,68 y el error no se ve hasta el total.
-
-Con el kit: `<CampoDinero @bind-Valor="_monto" />` y `<CampoCantidad @bind-Valor="_cantidad" Decimales="4" />`. Por dentro siguen
-siendo `CampoDeValor` y `LecturaDeValor`, no `SfNumericTextBox`: éste leyó mal 17 de 44 casos («12.5» en un campo de dos
-decimales quedó en 125,00) y el campo actual, ninguno (etapa 0, `research.md` §1). Cuando el kit exista, una pantalla no escribe
-`CampoDeValor` directo: usa `CampoDinero` o `CampoCantidad`.
+El valor es `decimal?`. `PermiteNegativos` admite negativos. Por dentro siguen siendo `CampoDeValor` y `LecturaDeValor`, no
+`SfNumericTextBox`: éste leyó mal 17 de 44 casos («12.5» en un campo de dos decimales quedó en 125,00) y el campo actual, ninguno
+(etapa 0, `research.md` §1). Una pantalla no escribe `CampoDeValor` directo.
 
 ### Fecha y rango — `CampoFecha` y `RangoDeFechas`
 
-Hoy:
-
 ```razor
-<SfDatePicker TValue="DateTime?" @bind-Value="_desde" Format="dd/MM/yyyy" />
-<SfDateRangePicker TValue="DateTime?" @bind-StartDate="_desde" @bind-EndDate="_hasta" Format="dd/MM/yyyy" />
+<CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de corte" @bind-Valor="_corte" />
+<RangoDeFechas Etiqueta="Período" @bind-Desde="_desde" @bind-Hasta="_hasta" />
 ```
 
-Con el kit: `<CampoFecha @bind-Valor="_desde" />` y `<RangoDeFechas @bind-Desde="_desde" @bind-Hasta="_hasta" />`.
+`CampoFecha` sirve para `DateTime`, `DateTime?`, `DateOnly` y `DateOnly?` (`TFecha`), con `Minima` y `Maxima`. Lo que no es una
+fecha queda escrito y en rojo. El rango (`DateTime?`) trae a un clic hoy, este mes, el mes anterior y este año.
 
 ### Lista corta — `CampoLista`
 
 Pocas opciones que caben en la memoria: estados, tipos, periodicidades.
 
-Hoy:
-
 ```razor
-<SfDropDownList TValue="string" TItem="OpcionDeCatalogo" @bind-Value="_modelo.Estado" DataSource="@_estados">
-    <DropDownListFieldSettings Text="Nombre" Value="Codigo" />
-</SfDropDownList>
+<CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Estado" Opciones="@_estados" @bind-Valor="_modelo.Estado" />
 ```
 
-Con el kit: `<CampoLista Rotulo="Estado" @bind-Valor="_modelo.Estado" Opciones="@_estados" />`.
+`OpcionDeLista<T>(Valor, Texto)` es la opción de siempre; con otro tipo, `TextoDe` y `ValorDe` dicen qué propiedades usar.
+`Filtrable` deja escribir para buscar en la lista; `Cargando` dice que las opciones vienen en camino.
 
 ### Catálogo grande con búsqueda — `SelectorDeCatalogo`
 
 Cientos o miles de opciones: no se traen todas, se buscan en el servidor mientras se escribe.
 
-Hoy: `SfComboBox` con `AllowFiltering="true"` y el evento `Filtering` (en `<ComboBoxEvents>`) consultando al servidor desde tres
-caracteres. Para personas, cuentas y productos, sus buscadores: `PersonSearchPicker`, `BuscadorDeCuenta`, `SelectorDeProducto`.
+```razor
+<SelectorDeCatalogo TItem="OpcionDeLista<Guid>" TValor="Guid?" Etiqueta="Municipio" Buscar="@BuscarMunicipiosAsync"
+                    @bind-Valor="_modelo.MunicipioId" Elegido="@_municipio" AlElegir="@(m => _municipio = m)" />
 
-Con el kit: `<SelectorDeCatalogo @bind-Valor="_modelo.CiudadId" Buscar="@BuscarCiudadesAsync" />`.
+@code {
+    private Task<IEnumerable<OpcionDeLista<Guid>>> BuscarMunicipiosAsync(string texto, CancellationToken ct) => …;
+}
+```
+
+Busca desde `MinimoDeLetras` (2), cancela la búsqueda anterior y dice debajo si la búsqueda falló. `Elegido` es la opción que ya
+estaba elegida al abrir la pantalla (para mostrar su texto); `AlElegir` entrega la opción entera.
 
 ### Casilla e interruptor — `CampoCasilla` y `CampoInterruptor`
 
-Hoy:
-
 ```razor
-<SfCheckBox TChecked="bool" @bind-Checked="_conInactivos" Label="Incluir inactivos" />
-<SfSwitch TChecked="bool" @bind-Checked="_modelo.Activo" />
+<CampoCasilla Etiqueta="Incluir inactivos" @bind-Valor="_conInactivos" />
+<CampoInterruptor Etiqueta="Activa" @bind-Valor="_modelo.Activa" />
 ```
 
-La casilla es para una opción de un formulario o de un filtro; el interruptor, para encender o apagar algo que rige desde ya.
-Con el kit: `<CampoCasilla Rotulo="Incluir inactivos" @bind-Valor="_conInactivos" />` y `<CampoInterruptor …>`.
+La casilla es para una opción de un formulario o de un filtro; el interruptor, para encender o apagar algo que rige desde ya. La
+barra espaciadora la marca y Enter pasa al campo siguiente.
 
-### Selección múltiple — `SeleccionMultiple` (ya existe)
+### Selección múltiple — `SeleccionMultiple`
 
 ```razor
 <SeleccionMultiple Opciones="@_clases" Seleccionados="@_elegidas" SeleccionadosChanged="@(v => _elegidas = v)"
                    TextoSinSeleccion="Todas" />
 ```
 
-`Opciones` es una lista de pares (valor, texto). Vive en el kit (`Components/Kit`) desde la etapa 3; antes estaba en `Components/Comunes`.
+`Opciones` es una lista de pares (valor, texto). Sin nada elegido dice «Todos» (o `TextoSinSeleccion`).
 
 ### Botones y barra de acciones — `Boton` y `BarraDeAcciones`
 
-Hoy:
-
 ```razor
-<div class="toolbar">
-    <SfButton CssClass="e-primary" OnClick="@NuevoAsync">Nueva agencia</SfButton>
-    <SfButton CssClass="e-outline" OnClick="@ExportarAsync">Exportar</SfButton>
-    <SfButton CssClass="e-danger" OnClick="@AnularAsync">Anular</SfButton>
-    <SfButton CssClass="e-flat e-small" OnClick="@VerHistoriaAsync">Historia</SfButton>
-</div>
+<BarraDeAcciones Titulo="Acciones de la agencia" Deshabilitada="@_carga.Activa">
+    <Accion Texto="Nueva agencia" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" AlPulsar="@NuevaAsync" />
+    <Accion Texto="Exportar" AlPulsar="@ExportarAsync" />
+    <Accion Texto="Anular" Variante="VarianteDeBoton.Peligro" Derecha="true" AlPulsar="@AnularAsync" />
+</BarraDeAcciones>
+
+<Boton Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
 ```
 
 Cuatro variantes y dos tamaños, nada más:
 
-| Variante | Clase | Para qué |
-|---|---|---|
-| Principal | `e-primary` | La acción de la zona: Guardar, Confirmar. Una por zona |
-| Secundario | `e-outline` | Las demás acciones |
-| Peligro | `e-danger` | Lo que no se deshace: anular, eliminar |
-| Plano | `e-flat` | Cancelar, cerrar y las acciones dentro de una fila |
+| `Variante` | Para qué |
+|---|---|
+| `Principal` | La acción de la zona: Guardar, Confirmar. Una por zona; con `data-principal`, Enter llega a ella al terminar los campos |
+| `Secundario` (el de siempre) | Las demás acciones |
+| `Peligro` | Lo que no se deshace: anular, eliminar |
+| `Plano` | Cancelar, cerrar y las acciones dentro de una fila |
 
-El tamaño pequeño es `e-small`, junto a la variante. Con el kit: `<Boton Variante="VarianteDeBoton.Principal" AlPulsar="@NuevoAsync">`
-y `<BarraDeAcciones>` para el grupo.
+`Pequeno` es el tamaño pequeño. Mientras la acción de `AlPulsar` corre, el botón se deshabilita y muestra que espera (`TextoOcupado`):
+no hay doble clic. `Ocupado` lo pone ocupado desde afuera y `Enviar` lo vuelve el botón que envía un formulario. En una pantalla
+angosta, lo que no cabe en la barra pasa al menú «…»; la acción principal nunca.
 
-### Avisos — `INotificationService` (ya existe)
+### Avisos — `INotificationService`
 
 ```razor
 @inject INotificationService Notification
@@ -277,13 +304,16 @@ y `<BarraDeAcciones>` para el grupo.
 }
 ```
 
-`SuccessAsync`, `ErrorAsync`, `WarningAsync` e `InfoAsync`. El mensaje dice qué pasó y qué hacer, sin códigos técnicos.
+`SuccessAsync`, `ErrorAsync`, `WarningAsync` e `InfoAsync`. El mensaje dice qué pasó y qué hacer, sin códigos técnicos. Un error
+que pertenece a un diálogo o a una tabla va en su `Error`, a la vista, no en un aviso que se va.
 
-### Espera — `IndicadorDeCarga` (ya existe)
+### Espera — `IndicadorDeCarga`
+
+Las tablas, el diálogo y las pestañas del kit traen su espera (`Cargando`). Para otra zona:
 
 ```razor
 <IndicadorDeCarga Cargando="@_carga.Activa">
-    @* la grilla, el formulario o el panel que espera *@
+    @* el formulario o el panel que espera *@
 </IndicadorDeCarga>
 
 @code {
@@ -299,42 +329,47 @@ y `<BarraDeAcciones>` para el grupo.
 
 Una `EstadoDeCarga` por zona; se apaga sola al salir del método. Receta completa: [indicador-de-carga.md](indicador-de-carga.md).
 
-## Un ejemplo por molde
+## Los cinco moldes
 
-Toda pantalla es uno de estos cinco. Si la suya no encaja en ninguno, pregunte antes de armar un sexto.
+Toda pantalla es uno de estos cinco. Si la suya no encaja en ninguno, pregunte antes de armar un sexto. La plantilla completa de cada
+uno, con su `@code`, compila y pasa la revisión tal como está: `.claude/skills/pantalla-nueva/plantillas/`. Se copia, se cambian la
+ruta, los textos, el modelo y el cliente de la API (al final de su `@code`), y la forma se queda.
 
-### 1. Lista con ficha
+### 1. Lista con ficha — `lista-con-ficha.razor`
 
 Para un catálogo o un maestro: Personas, Productos, Agencias.
 
 ```razor
-@page "/maestros/agencias"
-
 <div class="pagina">
     <div class="page-header"><h1>Agencias</h1></div>
 
-    <div class="toolbar">
-        <SfTextBox @bind-Value="_busqueda" Placeholder="Buscar por código o nombre" />
-        <SfButton CssClass="e-primary" OnClick="@NuevaAsync">Nueva agencia</SfButton>
+    <div class="rejilla-campos">
+        <CampoTexto Etiqueta="Buscar" Placeholder="Código o nombre" @bind-Valor="_busqueda" Limpiable="true" />
+        <CampoCasilla Etiqueta="Incluir inactivas" @bind-Valor="_conInactivas" />
     </div>
+    <BarraDeAcciones>
+        <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@CargarAsync" data-principal />
+        <Accion Texto="Nueva agencia" Icono="e-icons e-plus" AlPulsar="@Nueva" />
+    </BarraDeAcciones>
 
-    <IndicadorDeCarga Cargando="@_carga.Activa">
-        <SfGrid TValue="AgenciaItem" DataSource="@_filas" AllowPaging="true" AllowSorting="true">
-            <GridEvents TValue="AgenciaItem" RowSelected="@AbrirFichaAsync" />
-            <GridColumns>@* columnas *@</GridColumns>
-        </SfGrid>
-    </IndicadorDeCarga>
+    <TablaDeDatos TFila="Fila" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" AlAbrir="@Abrir">
+        @* columnas *@
+    </TablaDeDatos>
 </div>
 
-<SfDialog @bind-Visible="_fichaAbierta" Header="@_tituloDeLaFicha" Width="720px" IsModal="true" ShowCloseIcon="true">
-    @* la ficha: campos, Cancelar y Guardar *@
-</SfDialog>
+<Dialogo @bind-Visible="_fichaAbierta" Titulo="@_tituloDeLaFicha" Tamano="TamanoDeDialogo.M" Cargando="@_guardado.Activa" Error="@_errorDeLaFicha">
+    <ChildContent><div class="rejilla-campos">@* los campos de la ficha *@</div></ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _fichaAbierta = false)" />
+        <Boton Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" AlPulsar="@GuardarAsync" data-principal />
+    </Pie>
+</Dialogo>
 ```
 
-La ficha es un diálogo (o un componente aparte si pasa de unas pocas secciones). Guardar cierra la ficha y refresca la fila, no
-toda la pantalla.
+La ficha es un diálogo (o un componente aparte si pasa de unas pocas secciones). Guardar cierra la ficha y vuelve a traer la lista,
+no recarga la pantalla.
 
-### 2. Consulta con detalle
+### 2. Consulta con detalle — `consulta-con-detalle.razor`
 
 Para mirar sin editar: Estado de cuenta, Sesiones de caja, un informe.
 
@@ -342,29 +377,33 @@ Para mirar sin editar: Estado de cuenta, Sesiones de caja, un informe.
 <div class="pagina">
     <div class="page-header"><h1>Sesiones de caja</h1></div>
 
-    <div class="toolbar">
-        <SfDateRangePicker TValue="DateTime?" @bind-StartDate="_desde" @bind-EndDate="_hasta" Format="dd/MM/yyyy" />
-        <SfDropDownList TValue="string" TItem="OpcionDeCatalogo" @bind-Value="_estado" DataSource="@_estados">
-            <DropDownListFieldSettings Text="Nombre" Value="Codigo" />
-        </SfDropDownList>
-        <SfButton CssClass="e-primary" data-principal OnClick="@ConsultarAsync">Consultar</SfButton>
-        <SfButton CssClass="e-outline" OnClick="@ExportarAsync">Exportar</SfButton>
+    <div class="rejilla-campos">
+        <RangoDeFechas Etiqueta="Período" @bind-Desde="_desde" @bind-Hasta="_hasta" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Estado" Opciones="@Estados" @bind-Valor="_estado" />
     </div>
+    <BarraDeAcciones>
+        <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@ConsultarAsync" data-principal />
+        <Accion Texto="Exportar" Icono="e-icons e-export" AlPulsar="@ExportarAsync" />
+    </BarraDeAcciones>
 
-    <IndicadorDeCarga Cargando="@_carga.Activa">
-        @* la tabla del resultado *@
-    </IndicadorDeCarga>
+    <TablaDeDatos TFila="Sesion" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" AlElegir="@ElegirAsync">
+        @* columnas *@
+    </TablaDeDatos>
 
-    <IndicadorDeCarga Cargando="@_cargaDelDetalle.Activa">
-        @* el detalle de la fila elegida: tarjetas (.info-card) y un desglose corto *@
-    </IndicadorDeCarga>
+    @if (_elegida is { } sesion)
+    {
+        <h2>Sesión @sesion.Numero</h2>
+        <TablaDeDetalle Filas="@_movimientos" Titulo="Movimientos" Cargando="@_cargaDelDetalle.Activa" Error="@_errorDelDetalle">
+            @* columnas, con Total en las de valor *@
+        </TablaDeDetalle>
+    }
 </div>
 ```
 
-Cada zona tiene su propia espera: elegir una fila no vela la tabla. Los filtros se quedan en la dirección de la página, para que
-«atrás» y un enlace compartido devuelvan a lo mismo.
+Cada zona tiene su propia espera: elegir una fila no vela la tabla. Si los filtros deben quedar en la dirección, para que «atrás» y
+un enlace compartido devuelvan a lo mismo, se usa `FiltrosEnLaDireccion` (`Components/Comunes`).
 
-### 3. Documento con líneas
+### 3. Documento con líneas — `documento-con-lineas.razor`
 
 Para un documento que se digita: Comprobante, Compra, Cotización.
 
@@ -372,83 +411,116 @@ Para un documento que se digita: Comprobante, Compra, Cotización.
 <div class="pagina" data-zona-teclado>
     <div class="page-header"><h1>Compra directa</h1></div>
 
-    @* Encabezado: proveedor, fecha, bodega *@
     <IndicadorDeCarga Cargando="@_carga.Activa">
-        <LineasDeCompra Lineas="@_lineas" Editable="@_esBorrador" Catalogo="@_catalogo" Cambio="@MarcarCambio" ElegirProducto="@ElegirProductoPara" />
+        <div class="rejilla-campos">
+            @* encabezado: proveedor, fecha… *@
+            <SelectorDeCatalogo TItem="OpcionDeLista<string>" TValor="string" Id="documento-producto" Etiqueta="Producto"
+                                Buscar="@BuscarProductosAsync" @bind-Valor="_producto" AlElegir="@Agregar" />
+        </div>
+        <LineasDeDocumento @ref="_tabla" Lineas="@_lineas" Editable="@_esBorrador" Entrada="documento-producto" Cambio="@MarcarCambio">
+            @* columnas: las que se digitan con Editar; Total en cantidad y subtotal *@
+        </LineasDeDocumento>
     </IndicadorDeCarga>
 
-    @* Totales: los calcula el servidor; la pantalla los muestra *@
-
-    <div class="toolbar">
-        <SfButton CssClass="e-outline" OnClick="@GuardarBorradorAsync">Guardar borrador</SfButton>
-        <SfButton CssClass="e-primary" data-principal OnClick="@ConfirmarAsync">Confirmar</SfButton>
-    </div>
+    <BarraDeAcciones Deshabilitada="@(!_esBorrador)">
+        <Accion Texto="Guardar borrador" TextoOcupado="Guardando…" AlPulsar="@GuardarBorradorAsync" />
+        <Accion Texto="Confirmar" TextoOcupado="Confirmando…" Variante="VarianteDeBoton.Principal" AlPulsar="@ConfirmarAsync" data-principal />
+    </BarraDeAcciones>
 </div>
 ```
 
-Se trabaja sin ratón: Enter recorre el encabezado, entra a las líneas y al final lleva a Confirmar. El borrador se guarda aunque
-tenga errores; lo confirmado no se edita.
+Se trabaja sin ratón: Enter recorre el encabezado y llega al producto; elegirlo agrega la línea con el foco en su cantidad
+(`_tabla.EnfocarCelda`); Enter recorre la línea y vuelve al producto. Los totales del documento los calcula el servidor. El
+borrador se guarda aunque tenga errores; lo confirmado no se edita. En una pantalla real el producto, la persona y la cuenta van con
+sus buscadores (`SelectorDeProducto`, `PersonSearchPicker`, `BuscadorDeCuenta`).
 
-### 4. Ventana de cobro
+### 4. Ventana de cobro — `ventana-de-cobro.razor`
 
 Para cobrar con público al frente: Caja, Punto de venta, Nueva factura.
 
-- Usa `@layout PosLayout`: pantalla completa, sin menú.
-- Todo por teclado. Las teclas de función están reservadas en `wwwroot/js/pos.js` y se muestran con `BarraDeAtajos`.
-- Cada campo explica con F1 cómo se usa (`data-ayuda` o el parámetro `Ayuda`).
-- Los pagos se arman **sólo** en el panel único de medios; ninguna ventana tiene su propio formulario de medios.
-- Nada la bloquea esperando a un sistema de fuera: se cobra y se entrega la tirilla.
+```razor
+@layout PosLayout
 
-Una ventana de cobro nueva se arma a partir de las piezas de las tres que existen (`Components/Pos`, `Components/Recaudo`,
-`Components/Comunes`), no desde cero.
+<div class="pagina" data-zona-teclado>
+    <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
+    <div class="rejilla-campos">@* el producto o la persona *@</div>
+    <LineasDeDocumento … Entrada="cobro-producto" />
+</div>
 
-### 5. Trámite con estados
+<DialogoDeCobro Visible="@_cobrando" Titulo="@($"Medios de pago · {Total:N0}")" IdConfirmar="cobro-confirmar"
+                PuedeConfirmar="@(_cobro.Problema() is null)" Ocupado="@_trabajo.Activa" Confirmar="@CobrarAsync" Volver="@Volver">
+    <PanelDeMediosDePago Cobro="@_cobro" Medios="@_medios" Cambio="@StateHasChanged" IdConfirmar="cobro-confirmar" />
+</DialogoDeCobro>
+```
+
+- Pantalla completa (`PosLayout`), todo por teclado y nada que espere a un sistema de fuera: se cobra y se entrega la tirilla.
+- Las teclas de función van en **una** `TablaDeComandos`: la misma tabla atiende la tecla (registrada en `teclado.js` con
+  `ingeniaTeclado.registrar`) y el botón de `BarraDeAtajos`, así un botón y su tecla no pueden hacer cosas distintas. Las del punto
+  de venta y la Caja están reservadas en `wwwroot/js/pos.js`.
+- Los pagos se arman **sólo** en el panel único de medios (`PanelDeMediosDePago` dentro de `DialogoDeCobro`); ninguna ventana tiene
+  su propio formulario de medios.
+- Una ventana de cobro nueva se arma con las piezas de las que existen (`Components/Pos`, `Components/Recaudo`, `Components/Pagos`).
+
+### 5. Trámite con estados — `tramite-con-estados.razor`
 
 Para un registro que avanza por pasos: la Solicitud de crédito.
 
 ```razor
 <div class="pagina">
     <div class="page-header">
-        <h1>Solicitud @_solicitud.Numero</h1>
-        <span class="badge">@_solicitud.EstadoTexto</span>
+        <h1>Solicitud @solicitud.Numero</h1>
+        <span class="badge">@solicitud.Estado</span>
     </div>
 
-    <SfTab>
-        <TabItems>@* Solicitante · Condiciones · Codeudores · Documentos · Historia *@</TabItems>
-    </SfTab>
-
-    <div class="toolbar">
-        @foreach (var accion in _solicitud.Acciones)
+    <BarraDeAcciones Titulo="Acciones de la solicitud">
+        @foreach (var accion in solicitud.Acciones)
         {
-            <SfButton CssClass="@accion.Variante" OnClick="@(() => EjecutarAsync(accion))">@accion.Texto</SfButton>
+            <Accion Texto="@accion.Texto" Variante="@(accion.Peligrosa ? VarianteDeBoton.Peligro : VarianteDeBoton.Secundario)"
+                    AlPulsar="@(() => Elegir(accion))" />
         }
-    </div>
+    </BarraDeAcciones>
+
+    <Pestanas @bind-Elegida="_pestana">
+        <Pestana Titulo="Solicitante">…</Pestana>
+        <Pestana Titulo="Condiciones" Aviso="@(solicitud.Observacion is not null)">…</Pestana>
+        <Pestana Titulo="Historia"><TablaDeDetalle Filas="@solicitud.Historia">…</TablaDeDetalle></Pestana>
+    </Pestanas>
 </div>
+
+<Dialogo @bind-Visible="_pidiendoMotivo" Titulo="@(_accion?.Texto ?? "")" Tamano="TamanoDeDialogo.S" Error="@_errorDelCambio">
+    <ChildContent><CampoNota Etiqueta="Motivo" Obligatorio="@(_accion?.PideMotivo ?? false)" @bind-Valor="_motivo" /></ChildContent>
+    <Pie>…Cancelar y Confirmar…</Pie>
+</Dialogo>
 ```
 
 Las acciones que se ofrecen salen del estado que da el servidor: la pantalla no decide qué se puede hacer en cada paso. Cada cambio
-de estado pide su motivo cuando la regla lo pide y deja su fila en la historia.
-
-> En el ejemplo, `accion.Variante` es una de las cuatro clases de botón. Hoy la revisión cuenta un `CssClass` calculado como un
-> estilo propio; con el componente `Boton` deja de ser necesario.
+de estado pide su motivo cuando la regla lo pide y deja su fila en la historia. Cada pestaña grande va en su propio componente.
 
 ## Medidas
 
-Las pone el estándar, no la pantalla:
+Las pone el kit, no la pantalla:
 
-- **Diálogos**: 560, 720, 900 o 1.100 px, o completo.
-- **Botones**: las cuatro variantes en dos tamaños.
-- **Tablas**: un solo tamaño de página por defecto; si el usuario lo cambia, se le recuerda. Las columnas no llevan ancho.
-- **Nada de `style="…"`**, altos ni clases de componente propias. Lo que falte es una clase de `wwwroot/css/componentes.css`
-  con las medidas de `tokens.css`.
+- **Diálogos**: S 560, M 720, L 900, XL 1.100 px o completo (`Tamano`).
+- **Botones**: las cuatro variantes en dos tamaños (`Variante`, `Pequeno`).
+- **Tablas**: un solo tamaño de página (20); si la persona lo cambia, se le recuerda en ese equipo. Las columnas no llevan ancho.
+- **Formatos**: montos «1.234.567,50», fechas «31/12/2026», siempre, sea cual sea el idioma del navegador o del equipo.
+- **Nada de `style="…"`**, altos, `PageSize=` ni clases de componente propias. Lo que falte es una clase de
+  `wwwroot/css/componentes.css` con las medidas de `tokens.css`, y si es de un componente, se resuelve en el kit.
 - **Un `.razor` no pasa de 400 líneas.** Lo que no cabe se parte en componentes de la pantalla o baja a un servicio.
 
 ## Teclado
 
 Enter pasa al campo siguiente y en el último lleva al botón principal; F1 muestra la ayuda del campo; Esc cierra y nunca cancela
-una operación. Lo que ve el usuario está en [teclado-y-atajos.md](teclado-y-atajos.md); las marcas que pone quien desarrolla
-(`data-enter`, `data-ayuda`, `data-principal`, `data-zona-teclado`…) están en la guía de la carpeta,
-`src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`.
+una operación; al entrar a un campo su contenido queda seleccionado. Los componentes del kit lo cumplen solos:
+
+- Los campos ponen su `Ayuda` donde la busca F1 y no toman Enter.
+- El diálogo es una zona de teclado y al terminar de abrirse pone el foco en su primer campo (o en el que lleve `autofocus`), así
+  Enter y Esc llegan a él.
+- Las líneas llevan el recorrido de Enter, el lector y Ctrl+Supr; la tabla de detalle elige su fila con Enter.
+- Dentro de `TablaDeDatos` y `ArbolDeDatos` Enter es de la grilla.
+
+Lo que ve el usuario está en [teclado-y-atajos.md](teclado-y-atajos.md); las marcas que pone quien desarrolla (`data-enter`,
+`data-ayuda`, `data-principal`, `data-zona-teclado`…) están en la guía de la carpeta, `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`.
 
 ## Cómo se revisa
 
@@ -491,12 +563,13 @@ Cómo se baja la lista: `tests/CLAUDE.md`.
 ## Preguntas frecuentes
 
 **Voy a corregir algo pequeño en una pantalla vieja. ¿Tengo que migrarla entera?** No. Basta con no sumarle: lo que agregue va con
-los componentes del estándar. Si de paso quita algo, baje su entrada en la lista.
+el kit. Si de paso quita algo, baje su entrada en la lista.
 
 **Necesito algo que ningún componente da.** No lo resuelva en la pantalla. Se resuelve en el kit, para todas: plantee el caso.
 
 **Mi pantalla no cabe en 400 líneas.** Pártala por zonas: cada pestaña, cada diálogo y cada panel puede ser un componente en
 `Components/<Módulo>/`. La lógica que no es de pantalla baja a un servicio de `Services/`.
 
-**¿Y cuando exista el componente del kit?** Desde ese cambio su motor ya no se escribe directo en pantallas nuevas; las que lo
-usaban entran a la lista de pendientes y se van pasando al kit, primero las diez ventanas más usadas.
+**¿Por qué el kit no usa `SfGrid` para las líneas ni `SfNumericTextBox` para el dinero?** Porque la etapa 0 los midió y perdían
+datos o tiempo frente a lo que ya había (`specs/036-estandar-de-interfaz/research.md`). Donde el motor de Syncfusion ganó, el kit lo
+envuelve; donde perdió, el kit acoge el componente propio.

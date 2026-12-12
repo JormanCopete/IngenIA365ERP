@@ -1,0 +1,138 @@
+@page "/modulo/cobro"
+@layout PosLayout
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@implements IAsyncDisposable
+@using IngenIA365ERP.Shared.Services.Teclado
+@inject IJSRuntime JS
+@inject INotificationService Notification
+
+@* Molde «Ventana de cobro» del estándar de interfaz (feature 036). Plantilla de .claude/skills/pantalla-nueva/plantillas/.
+   Público al frente: pantalla completa (PosLayout), todo por teclado y nada que espere a un sistema de fuera. Las teclas de función
+   van en UNA tabla de comandos: la misma tabla atiende la tecla (teclado.js) y el botón de la barra (BarraDeAtajos), así un botón y su
+   tecla no pueden hacer cosas distintas. Las del punto de venta y la Caja ya están tomadas en wwwroot/js/pos.js: no repita una.
+   Los pagos se arman SÓLO en el panel único de medios (PanelDeMediosDePago dentro de DialogoDeCobro); ninguna ventana tiene su propio
+   formulario de medios. Antes de empezar una desde cero, mire las piezas de las que existen (Components/Pos, Components/Recaudo,
+   Components/Pagos). *@
+<PageTitle>Cobro</PageTitle>
+
+<div class="pagina" data-zona-teclado>
+    <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
+
+    <div class="rejilla-campos">
+        <SelectorDeCatalogo TItem="OpcionDeLista<string>" TValor="string" Id="cobro-producto" Etiqueta="Producto"
+                            Buscar="@BuscarProductosAsync" @bind-Valor="_producto" AlElegir="@Agregar"
+                            Ayuda="Lea el código con el lector o escriba parte del nombre. F10 cobra." />
+    </div>
+
+    <LineasDeDocumento @ref="_tabla" Lineas="@_lineas" Editable="@(!_cobrando)" Entrada="cobro-producto" Prefijo="cobro" Cambio="@StateHasChanged">
+        <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+        <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.Cantidad = v)"
+                        Lector="true" Total="true" />
+        <ColumnaDeLinea Titulo="Precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeLinea Titulo="Total" Valor="@(l => l.Total)" Formato="FormatoDeColumna.Dinero" Total="true" />
+    </LineasDeDocumento>
+</div>
+
+<DialogoDeCobro Visible="@_cobrando" Titulo="@($"Medios de pago · {Total:N0}")" IdConfirmar="cobro-confirmar"
+                PuedeConfirmar="@(_cobro.Problema() is null)" Ocupado="@_trabajo.Activa" Confirmar="@CobrarAsync" Volver="@Volver">
+    <PanelDeMediosDePago Cobro="@_cobro" Medios="@_medios" Cambio="@StateHasChanged" IdConfirmar="cobro-confirmar" />
+</DialogoDeCobro>
+
+@code {
+    private readonly EstadoDeCarga _trabajo = new();
+    private readonly List<Linea> _lineas = [];
+    private LineasDeDocumento<Linea>? _tabla;
+    private TablaDeComandos? _comandos;
+    private IDisposable? _referencia;
+    private int? _registro;
+    private string? _producto;
+    private bool _cobrando;
+    private CobroMultiple _cobro = new(0m);
+    private IReadOnlyList<MedioDisponible> _medios = [];
+
+    private decimal Total => _lineas.Sum(l => l.Total);
+
+    protected override void OnInitialized() => _comandos = new TablaDeComandos(
+    [
+        new ComandoDeTeclado("F10", "Cobrar", AbrirCobroAsync, () => _lineas.Count > 0 && !_cobrando, PorQueNo: () => "Agregue al menos una línea."),
+        new ComandoDeTeclado("Ctrl+Delete", "Quitar línea", () => _tabla?.QuitarActivaAsync() ?? Task.CompletedTask, () => !_cobrando,
+            TeclaVisible: "Ctrl+Supr"),
+    ]);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var referencia = DotNetObjectReference.Create(this);
+        _referencia = referencia;
+        try { _registro = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", referencia, new[] { "F10", "Ctrl+Delete" }); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas del cobro no se registraron"); }
+    }
+
+    /// <summary>Lo que avisa teclado.js o un botón de la barra: una tecla de la tabla de comandos.</summary>
+    [JSInvokable]
+    public Task Tecla(string tecla) => InvokeAsync(async () =>
+    {
+        if (_comandos is null) return;
+        var r = await _comandos.EjecutarAsync(tecla);
+        if (r.Aviso is { } aviso) await Notification.WarningAsync(aviso);
+        StateHasChanged();
+    });
+
+    private void Agregar(OpcionDeLista<string>? producto)
+    {
+        if (producto is null) return;
+        _lineas.Add(new Linea { Producto = producto.Texto, Cantidad = 1m, Precio = 0m });
+        _producto = null;
+        _tabla?.EnfocarCelda(_lineas.Count - 1, "cantidad");
+    }
+
+    private async Task AbrirCobroAsync()
+    {
+        _medios = await MediosAsync();
+        _cobro = new CobroMultiple(Total);
+        _cobrando = true;
+    }
+
+    private void Volver() => _cobrando = false;
+
+    private async Task CobrarAsync()
+    {
+        using var trabajo = _trabajo.Iniciar();
+        var r = await RegistrarVentaAsync();
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el cobro. Intente de nuevo."); return; }
+        _cobrando = false;
+        _lineas.Clear();
+        await Notification.SuccessAsync("Cobro registrado.");
+        _tabla?.Enfocar("#cobro-producto");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_registro is { } registro)
+        {
+            try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", registro); }
+            catch (JSDisconnectedException ex) { InteropDeTeclado.Avisar(ex, "el circuito ya se cerró"); }
+            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
+        }
+        _referencia?.Dispose();
+    }
+
+    // ── Cambie esto: el modelo y el cliente de la API del módulo (Services/). El cobro lo registra el servidor; la tirilla sale de lo
+    //    que responde, sin esperar a la DIAN ni a otro sistema.
+    private sealed class Linea
+    {
+        public string Producto { get; init; } = "";
+        public decimal Cantidad { get; set; }
+        public decimal Precio { get; init; }
+        public decimal Total => Cantidad * Precio;
+    }
+
+    private sealed record Resultado<T>(bool IsSuccess, T? Value, string? ErrorMessage);
+
+    private static Task<IEnumerable<OpcionDeLista<string>>> BuscarProductosAsync(string texto, CancellationToken ct) =>
+        Task.FromResult<IEnumerable<OpcionDeLista<string>>>([]);
+
+    private static Task<IReadOnlyList<MedioDisponible>> MediosAsync() => Task.FromResult<IReadOnlyList<MedioDisponible>>([]);
+
+    private static Task<Resultado<Guid>> RegistrarVentaAsync() => Task.FromResult(new Resultado<Guid>(true, Guid.NewGuid(), null));
+}

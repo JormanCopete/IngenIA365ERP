@@ -1,0 +1,125 @@
+@page "/modulo/solicitudes/{PublicId:guid}"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject INotificationService Notification
+
+@* Molde «Trámite con estados» del estándar de interfaz (feature 036). Plantilla de .claude/skills/pantalla-nueva/plantillas/.
+   Un registro que avanza por pasos. Las acciones que se ofrecen salen del estado que da el servidor: la pantalla no decide qué se
+   puede hacer en cada paso. Cada cambio de estado pide su motivo cuando la regla lo pide y deja su fila en la historia. Cada pestaña
+   grande va en su propio componente (Components/<Módulo>/) para no pasar de 400 líneas. *@
+<PageTitle>Solicitud @_solicitud?.Numero</PageTitle>
+
+<div class="pagina">
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        @if (_error is { Length: > 0 } error)
+        {
+            <p class="aviso aviso-error" role="alert">@error</p>
+        }
+        @if (_solicitud is { } solicitud)
+        {
+            <div class="page-header">
+                <h1>Solicitud @solicitud.Numero</h1>
+                <span class="badge">@solicitud.Estado</span>
+            </div>
+
+            <BarraDeAcciones Titulo="Acciones de la solicitud">
+                @foreach (var accion in solicitud.Acciones)
+                {
+                    <Accion Texto="@accion.Texto" Variante="@(accion.Peligrosa ? VarianteDeBoton.Peligro : VarianteDeBoton.Secundario)"
+                            AlPulsar="@(() => Elegir(accion))" />
+                }
+            </BarraDeAcciones>
+
+            <Pestanas @bind-Elegida="_pestana">
+                <Pestana Titulo="Solicitante">
+                    <div class="rejilla-campos">
+                        <CampoTexto Etiqueta="Nombre" Valor="@solicitud.Solicitante" SoloLectura="true" />
+                        <CampoFecha TFecha="DateOnly?" Etiqueta="Radicada" Valor="@solicitud.Radicada" SoloLectura="true" />
+                    </div>
+                </Pestana>
+                <Pestana Titulo="Condiciones" Aviso="@(solicitud.Observacion is not null)">
+                    <div class="rejilla-campos">
+                        <CampoDinero Etiqueta="Monto" Valor="@solicitud.Monto" SoloLectura="true" Error="@solicitud.Observacion" />
+                        <CampoCantidad Etiqueta="Plazo (meses)" Decimales="0" Valor="@solicitud.Plazo" SoloLectura="true" />
+                    </div>
+                </Pestana>
+                <Pestana Titulo="Historia">
+                    <TablaDeDetalle Filas="@solicitud.Historia" SinFilas="Todavía no hay cambios de estado.">
+                        <ColumnaDeDetalle Titulo="Fecha" Valor="@(h => h.Fecha)" Formato="FormatoDeColumna.FechaHora" />
+                        <ColumnaDeDetalle Titulo="Estado" Valor="@(h => h.Estado)" />
+                        <ColumnaDeDetalle Titulo="Quién" Valor="@(h => h.Usuario)" />
+                        <ColumnaDeDetalle Titulo="Motivo" Valor="@(h => h.Motivo)" />
+                    </TablaDeDetalle>
+                </Pestana>
+            </Pestanas>
+        }
+    </IndicadorDeCarga>
+</div>
+
+<Dialogo @bind-Visible="_pidiendoMotivo" Titulo="@(_accion?.Texto ?? "")" Tamano="TamanoDeDialogo.S" Error="@_errorDelCambio">
+    <ChildContent>
+        <CampoNota Etiqueta="Motivo" Obligatorio="@(_accion?.PideMotivo ?? false)" Maximo="500" @bind-Valor="_motivo"
+                   Ayuda="Queda en la historia de la solicitud." />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _pidiendoMotivo = false)" />
+        <Boton Texto="Confirmar" TextoOcupado="Aplicando…" Variante="VarianteDeBoton.Principal" AlPulsar="@AplicarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter] public Guid PublicId { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private Solicitud? _solicitud;
+    private string? _error;
+    private int _pestana;
+    private AccionDelEstado? _accion;
+    private bool _pidiendoMotivo;
+    private string? _motivo;
+    private string? _errorDelCambio;
+
+    protected override Task OnParametersSetAsync() => CargarAsync();
+
+    private async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        var r = await TraerAsync(PublicId);
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo traer la solicitud. Intente de nuevo."; return; }
+        _solicitud = r.Value;
+    }
+
+    private void Elegir(AccionDelEstado accion)
+    {
+        _accion = accion;
+        _motivo = null;
+        _errorDelCambio = null;
+        _pidiendoMotivo = true;
+    }
+
+    private async Task AplicarAsync()
+    {
+        if (_accion is not { } accion) return;
+        var r = await CambiarEstadoAsync(PublicId, accion.Codigo, _motivo);
+        if (!r.IsSuccess) { _errorDelCambio = r.ErrorMessage ?? "No se pudo aplicar el cambio."; return; }
+        _pidiendoMotivo = false;
+        await Notification.SuccessAsync($"{accion.Texto}: hecho.");
+        await CargarAsync();
+    }
+
+    // ── Cambie esto: el modelo y el cliente de la API del módulo (Services/). Las acciones del estado las manda el servidor.
+    private sealed record AccionDelEstado(string Codigo, string Texto, bool PideMotivo, bool Peligrosa);
+
+    private sealed record CambioDeEstado(DateTime Fecha, string Estado, string Usuario, string? Motivo);
+
+    private sealed record Solicitud(string Numero, string Estado, string Solicitante, DateOnly? Radicada, decimal? Monto, decimal? Plazo,
+        string? Observacion, IReadOnlyList<AccionDelEstado> Acciones, IReadOnlyList<CambioDeEstado> Historia);
+
+    private sealed record Resultado<T>(bool IsSuccess, T? Value, string? ErrorMessage);
+
+    private static Task<Resultado<Solicitud>> TraerAsync(Guid publicId) =>
+        Task.FromResult(new Resultado<Solicitud>(false, null, "Conecte aquí el cliente de la API del módulo."));
+
+    private static Task<Resultado<bool>> CambiarEstadoAsync(Guid publicId, string accion, string? motivo) =>
+        Task.FromResult(new Resultado<bool>(true, true, null));
+}

@@ -1,0 +1,96 @@
+@page "/modulo/documento"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@inject INotificationService Notification
+
+@* Molde «Documento con líneas» del estándar de interfaz (feature 036). Plantilla de .claude/skills/pantalla-nueva/plantillas/.
+   Se trabaja sin ratón: Enter recorre el encabezado y llega al campo de producto; elegir un producto agrega su línea y deja el foco en
+   su cantidad; Enter recorre la línea y vuelve al campo de producto; Ctrl+Supr quita la línea donde está el foco. Los totales los
+   calcula el servidor al guardar; el pie de las líneas sólo suma lo que se ve. El borrador se guarda aunque tenga errores; lo
+   confirmado no se edita. Para el producto, la persona o la cuenta van sus buscadores (SelectorDeProducto, PersonSearchPicker,
+   BuscadorDeCuenta); aquí un SelectorDeCatalogo ocupa su lugar para que la plantilla no dependa de un módulo. *@
+<PageTitle>Compra directa</PageTitle>
+
+<div class="pagina" data-zona-teclado>
+    <div class="page-header"><h1>Compra directa</h1></div>
+
+    <IndicadorDeCarga Cargando="@_carga.Activa">
+        <div class="rejilla-campos">
+            <CampoTexto Etiqueta="Proveedor" Obligatorio="true" @bind-Valor="_proveedor" Deshabilitado="@(!_esBorrador)" />
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" Obligatorio="true" @bind-Valor="_fecha" Deshabilitado="@(!_esBorrador)" />
+            <SelectorDeCatalogo TItem="OpcionDeLista<string>" TValor="string" Id="documento-producto" Etiqueta="Producto"
+                                Buscar="@BuscarProductosAsync" @bind-Valor="_producto" AlElegir="@Agregar" Deshabilitado="@(!_esBorrador)"
+                                Ayuda="Escriba parte del código o del nombre y elija: la línea se agrega con su cantidad lista." />
+        </div>
+
+        <LineasDeDocumento @ref="_tabla" Lineas="@_lineas" Editable="@_esBorrador" Entrada="documento-producto" Cambio="@MarcarCambio">
+            <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+            <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.Cantidad = v)"
+                            Lector="true" Total="true" Ayuda="La cantidad recibida. Enter pasa al costo." />
+            <ColumnaDeLinea Titulo="Costo" Valor="@(l => l.Costo)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.Costo = v)"
+                            Ayuda="El costo unitario antes de impuestos. Enter vuelve al producto." />
+            <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        </LineasDeDocumento>
+    </IndicadorDeCarga>
+
+    <BarraDeAcciones Deshabilitada="@(!_esBorrador)">
+        <Accion Texto="Guardar borrador" TextoOcupado="Guardando…" AlPulsar="@GuardarBorradorAsync" />
+        <Accion Texto="Confirmar" TextoOcupado="Confirmando…" Variante="VarianteDeBoton.Principal" AlPulsar="@ConfirmarAsync" data-principal />
+    </BarraDeAcciones>
+</div>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private LineasDeDocumento<Linea>? _tabla;
+    private readonly List<Linea> _lineas = [];
+    private string? _proveedor;
+    private DateOnly? _fecha = DateOnly.FromDateTime(DateTime.Today);
+    private string? _producto;
+    private bool _esBorrador = true;
+    private bool _cambios;
+
+    private void Agregar(OpcionDeLista<string>? producto)
+    {
+        if (producto is null) return;
+        _lineas.Add(new Linea { Producto = producto.Texto, Cantidad = 1m });
+        _producto = null;
+        MarcarCambio();
+        _tabla?.EnfocarCelda(_lineas.Count - 1, "cantidad");
+    }
+
+    private void MarcarCambio() => _cambios = true;
+
+    private async Task GuardarBorradorAsync()
+    {
+        var r = await GuardarEnLaApiAsync(confirmar: false);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el borrador."); return; }
+        _cambios = false;
+        await Notification.SuccessAsync("Borrador guardado.");
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        var r = await GuardarEnLaApiAsync(confirmar: true);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la compra."); return; }
+        _esBorrador = false;
+        _cambios = false;
+        await Notification.SuccessAsync("Compra confirmada.");
+    }
+
+    // ── Cambie esto: el modelo y el cliente de la API del módulo (Services/).
+    private sealed class Linea
+    {
+        public string Producto { get; init; } = "";
+        public decimal Cantidad { get; set; }
+        public decimal Costo { get; set; }
+        public decimal Subtotal => Cantidad * Costo;
+    }
+
+    private sealed record Resultado<T>(bool IsSuccess, T? Value, string? ErrorMessage);
+
+    /// <summary>La búsqueda en el servidor: el selector la llama desde la segunda letra y cancela la anterior.</summary>
+    private static Task<IEnumerable<OpcionDeLista<string>>> BuscarProductosAsync(string texto, CancellationToken ct) =>
+        Task.FromResult<IEnumerable<OpcionDeLista<string>>>([]);
+
+    private Task<Resultado<Guid>> GuardarEnLaApiAsync(bool confirmar) =>
+        Task.FromResult(new Resultado<Guid>(_cambios || confirmar, Guid.NewGuid(), _cambios || confirmar ? null : "No hay cambios que guardar."));
+}
