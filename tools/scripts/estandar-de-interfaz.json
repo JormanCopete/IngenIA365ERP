@@ -1,0 +1,241 @@
+{
+  "_": [
+    "Feature 036 (etapa 2, T220): la tabla ÚNICA del estándar de interfaz: necesidad -> componente del kit -> motor -> existe.",
+    "La leen las pruebas de arquitectura (tests/IngenIA365ERP.Architecture.Tests/Helpers/EstandarDeInterfaz.cs) y el guion de",
+    "revisión (tools/scripts/revisar-pantalla.mjs). Las dos cuentan con los mismos patrones, que por eso viven aquí y sólo usan",
+    "clases ASCII explícitas: así .NET y JavaScript dan la misma cuenta.",
+    "",
+    "CÓMO SE CAMBIA",
+    "- Al crear un componente del kit (etapa 3) se pone 'existe': true y, en 'archivos', el .razor que lo implementa. Desde ese",
+    "  cambio su motor de Syncfusion escrito directo en una pantalla cuenta como incumplimiento. Las pantallas que ya lo usaban",
+    "  entran a la lista de pendientes EN ESE MISMO CAMBIO: se corre la prueba con ESTANDAR_ESCRIBIR_PENDIENTES=todo.",
+    "- 'tambienEn' son archivos que no son el componente pero donde su motor se admite (el layout que aloja los avisos).",
+    "- 'mientras' dice qué se usa hoy, mientras el componente del kit no exista.",
+    "- Una excepción vive en el kit ('kit' de 'ambito'), nunca en una pantalla."
+  ],
+  "ambito": {
+    "raices": [ "src/Presentation" ],
+    "kit": "src/Presentation/IngenIA365ERP.Shared/Components/Kit/",
+    "limiteDeLineas": 400
+  },
+  "componentes": [
+    {
+      "necesidad": "Lista o consulta",
+      "kit": [ "TablaDeDatos" ],
+      "motor": [ "SfGrid" ],
+      "existe": false,
+      "mientras": "SfGrid, con sus eventos en GridEvents y dentro de IndicadorDeCarga",
+      "reemplaza": "tablas a mano en 281 pantallas"
+    },
+    {
+      "necesidad": "Desglose corto de sólo lectura",
+      "kit": [ "TablaDeDetalle" ],
+      "motor": [],
+      "motorPorCerrar": "etapa 0 (specs/036-estandar-de-interfaz/research.md)",
+      "existe": false,
+      "mientras": "SfGrid sin paginar",
+      "reemplaza": "tablas compactas dentro de diálogos"
+    },
+    {
+      "necesidad": "Líneas de un documento",
+      "kit": [ "LineasDeDocumento" ],
+      "motor": [],
+      "motorPorCerrar": "etapa 0 (specs/036-estandar-de-interfaz/research.md)",
+      "existe": false,
+      "mientras": "los componentes de líneas que ya existen, LineasDeCompra (compras) y LineasDeComprobante (comprobante): no se escribe a mano una grilla de líneas nueva",
+      "reemplaza": "las grillas de líneas de compras, ventas y comprobantes"
+    },
+    {
+      "necesidad": "Árbol",
+      "kit": [ "ArbolDeDatos" ],
+      "motor": [ "SfTreeGrid" ],
+      "existe": false,
+      "mientras": "SfTreeGrid, con sus eventos en TreeGridEvents",
+      "reemplaza": ""
+    },
+    {
+      "necesidad": "Diálogo",
+      "kit": [ "Dialogo" ],
+      "motor": [ "SfDialog" ],
+      "existe": false,
+      "mientras": "SfDialog con uno de los cinco anchos: 560, 720, 900 o 1.100 px, o completo",
+      "reemplaza": "30 anchos de diálogo"
+    },
+    {
+      "necesidad": "Pestañas",
+      "kit": [ "Pestanas" ],
+      "motor": [ "SfTab" ],
+      "existe": false,
+      "mientras": "SfTab",
+      "reemplaza": "39 juegos de pestañas hechos a mano"
+    },
+    {
+      "necesidad": "Texto",
+      "kit": [ "CampoTexto", "CampoNota" ],
+      "motor": [ "SfTextBox" ],
+      "existe": false,
+      "mientras": "SfTextBox (Multiline para una nota)",
+      "reemplaza": "<input> directos"
+    },
+    {
+      "necesidad": "Dinero y cantidad",
+      "kit": [ "CampoDinero", "CampoCantidad" ],
+      "motor": [],
+      "motorPorCerrar": "etapa 0 (specs/036-estandar-de-interfaz/research.md)",
+      "existe": false,
+      "mientras": "CampoDeValor (Components/Comunes): lee «50000», «50.000» y «50 000» igual; nunca type=\"number\"",
+      "reemplaza": "el campo de valor propio y los campos numéricos del navegador"
+    },
+    {
+      "necesidad": "Fecha y rango",
+      "kit": [ "CampoFecha", "RangoDeFechas" ],
+      "motor": [ "SfDatePicker", "SfDateRangePicker" ],
+      "existe": false,
+      "mientras": "SfDatePicker o SfDateRangePicker",
+      "reemplaza": "campos de fecha del navegador"
+    },
+    {
+      "necesidad": "Lista corta",
+      "kit": [ "CampoLista" ],
+      "motor": [ "SfDropDownList" ],
+      "existe": false,
+      "mientras": "SfDropDownList",
+      "reemplaza": "<select> directos"
+    },
+    {
+      "necesidad": "Catálogo grande con búsqueda",
+      "kit": [ "SelectorDeCatalogo" ],
+      "motor": [ "SfComboBox" ],
+      "existe": false,
+      "mientras": "SfComboBox con búsqueda en el servidor; para personas, cuentas y productos, sus buscadores (PersonSearchPicker, BuscadorDeCuenta, SelectorDeProducto)",
+      "reemplaza": "listas con cientos de opciones"
+    },
+    {
+      "necesidad": "Casilla e interruptor",
+      "kit": [ "CampoCasilla", "CampoInterruptor" ],
+      "motor": [ "SfCheckBox", "SfSwitch" ],
+      "existe": false,
+      "mientras": "SfCheckBox o SfSwitch",
+      "reemplaza": "casillas del navegador"
+    },
+    {
+      "necesidad": "Selección múltiple",
+      "kit": [ "SeleccionMultiple" ],
+      "motor": [ "SfMultiSelect" ],
+      "existe": true,
+      "archivos": [ "src/Presentation/IngenIA365ERP.Shared/Components/Comunes/SeleccionMultiple.razor" ],
+      "mientras": "",
+      "reemplaza": ""
+    },
+    {
+      "necesidad": "Botones y barra de acciones",
+      "kit": [ "Boton", "BarraDeAcciones" ],
+      "motor": [ "SfButton", "SfToolbar" ],
+      "existe": false,
+      "mientras": "SfButton en una de las cuatro variantes (principal e-primary, secundario e-outline, peligro e-danger, plano e-flat) y dos tamaños (normal y e-small)",
+      "reemplaza": "19 combinaciones de estilo de botón"
+    },
+    {
+      "necesidad": "Avisos",
+      "kit": [ "INotificationService" ],
+      "motor": [ "SfToast" ],
+      "existe": true,
+      "archivos": [],
+      "tambienEn": [
+        "src/Presentation/IngenIA365ERP.Shared/Layout/MainLayout.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Layout/PosLayout.razor"
+      ],
+      "mientras": "",
+      "reemplaza": ""
+    },
+    {
+      "necesidad": "Espera",
+      "kit": [ "IndicadorDeCarga" ],
+      "motor": [ "SfSpinner" ],
+      "existe": true,
+      "archivos": [ "src/Presentation/IngenIA365ERP.Shared/Components/Shared/IndicadorDeCarga.razor" ],
+      "tambienEn": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Shared/LoadingOverlay.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Layout/MainLayout.razor"
+      ],
+      "mientras": "",
+      "reemplaza": ""
+    }
+  ],
+  "directos": [
+    {
+      "clave": "tabla",
+      "patron": "<table(?![A-Za-z0-9_-])",
+      "encontrado": "una tabla a mano (<table>)",
+      "va": "TablaDeDatos (lista o consulta), TablaDeDetalle (desglose corto) o LineasDeDocumento (líneas de un documento)",
+      "necesidades": [ "Lista o consulta", "Desglose corto de sólo lectura", "Líneas de un documento" ]
+    },
+    {
+      "clave": "campo",
+      "patron": "<input(?![A-Za-z0-9_-])",
+      "encontrado": "un campo directo (<input>)",
+      "va": "CampoTexto, CampoDinero o CampoCantidad, CampoFecha, CampoCasilla o CampoInterruptor, según lo que se digite",
+      "necesidades": [ "Texto", "Dinero y cantidad", "Fecha y rango", "Casilla e interruptor" ]
+    },
+    {
+      "clave": "lista",
+      "patron": "<select(?![A-Za-z0-9_-])",
+      "encontrado": "una lista directa (<select>)",
+      "va": "CampoLista (lista corta) o SelectorDeCatalogo (catálogo grande con búsqueda)",
+      "necesidades": [ "Lista corta", "Catálogo grande con búsqueda" ]
+    },
+    {
+      "clave": "nota",
+      "patron": "<textarea(?![A-Za-z0-9_-])",
+      "encontrado": "un área de texto directa (<textarea>)",
+      "va": "CampoNota",
+      "necesidades": [ "Texto" ]
+    },
+    {
+      "clave": "boton",
+      "patron": "<button(?![A-Za-z0-9_-])",
+      "encontrado": "un botón directo (<button>)",
+      "va": "Boton, o BarraDeAcciones para un grupo",
+      "necesidades": [ "Botones y barra de acciones" ]
+    },
+    {
+      "clave": "campoDeFormulario",
+      "patron": "<Input(?:Text|TextArea|Number|Select|Checkbox|Date|Radio|RadioGroup)(?![A-Za-z0-9_-])",
+      "encontrado": "un campo de formulario de Blazor (<InputText>, <InputNumber>…)",
+      "va": "el campo del kit para ese dato: CampoTexto, CampoNota, CampoDinero, CampoLista, CampoCasilla o CampoFecha",
+      "necesidades": [ "Texto", "Dinero y cantidad", "Lista corta", "Casilla e interruptor", "Fecha y rango" ]
+    }
+  ],
+  "medidas": [
+    {
+      "clave": "ancho",
+      "patron": "(?<![A-Za-z0-9_-])Width[ \\t]*=[ \\t]*\"(?!(?:560px|720px|900px|1100px|100%)\")",
+      "encontrado": "un ancho fuera del estándar (Width=)",
+      "va": "un diálogo usa 560px, 720px, 900px, 1100px o 100% (S, M, L, XL y Completo); las columnas de una tabla no llevan ancho: lo pone la tabla del kit"
+    },
+    {
+      "clave": "alto",
+      "patron": "(?<![A-Za-z0-9_-])Height[ \\t]*=[ \\t]*\"",
+      "encontrado": "un alto escrito en la pantalla (Height=)",
+      "va": "el alto lo pone el molde"
+    },
+    {
+      "clave": "tamanoDePagina",
+      "patron": "(?<![A-Za-z0-9_-])PageSize[ \\t]*=[ \\t]*\"",
+      "encontrado": "un tamaño de página escrito en la pantalla (PageSize=)",
+      "va": "el tamaño de página único de TablaDeDatos, que cada usuario cambia y se le recuerda"
+    },
+    {
+      "clave": "estilo",
+      "patron": "(?<![A-Za-z0-9_-])style[ \\t]*=[ \\t]*\"",
+      "encontrado": "un estilo escrito en la pantalla (style=)",
+      "va": "una clase de componentes.css con las medidas de tokens.css"
+    },
+    {
+      "clave": "claseDeEstilo",
+      "patron": "(?<![A-Za-z0-9_-])CssClass[ \\t]*=[ \\t]*\"(?!(?:e-primary|e-outline|e-danger|e-flat|e-small)(?: (?:e-primary|e-outline|e-danger|e-flat|e-small))*\")",
+      "encontrado": "un estilo de componente fuera del estándar (CssClass=)",
+      "va": "un botón usa las cuatro variantes (e-primary, e-outline, e-danger, e-flat) y e-small; cualquier otro estilo lo pone el kit o una clase de componentes.css"
+    }
+  ]
+}
