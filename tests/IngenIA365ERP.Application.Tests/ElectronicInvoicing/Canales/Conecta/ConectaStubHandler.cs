@@ -60,6 +60,12 @@ public sealed class ConectaStubHandler : HttpMessageHandler
     /// <summary>Cómo responde <c>GET /v1/documents/{id}/pdf</c>: 200 con un PDF, 404 (el proveedor no lo entregó) o un error.</summary>
     public HttpStatusCode RespuestaDelPdf { get; set; } = HttpStatusCode.OK;
 
+    /// <summary>2026-12-12: si el resumen del documento publica <c>qrCode</c> en cuanto hay código único (el pedido a Conecta).</summary>
+    public bool PublicaQr { get; set; }
+
+    /// <summary>2026-12-12: si el proveedor ya entregó los archivos (XML, respuesta, AttachedDocument). Falso: «Accepted» sin archivos, 404.</summary>
+    public bool ArchivosListos { get; set; } = true;
+
     /// <summary>Cuántos 401 responde la API antes de aceptar el token.</summary>
     public int NoAutorizadosPendientes { get; set; }
 
@@ -179,7 +185,11 @@ public sealed class ConectaStubHandler : HttpMessageHandler
         totals = new { lineExtensionAmount = 4200m, taxExclusiveAmount = 4200m, taxInclusiveAmount = 4998m, allowanceTotalAmount = 0m, chargeTotalAmount = 0m, payableAmount = d.Total, ivaAmount = 798m, incAmount = 0m, icaAmount = 0m },
         referencedDocumentId = (Guid?)null, deliveredTo = (string?)null, deliveredAt = (DateTimeOffset?)null,
         createdAt = d.Creado, updatedAt = d.Creado.AddSeconds(2), providerCode = "factible", providerDocumentId = "77", providerStatusCode = (string?)null,
+        qrCode = PublicaQr && d.Codigo is not null ? QrDe(d) : null,
     };
+
+    /// <summary>El QR que el resumen publica si <see cref="PublicaQr"/> (el del XML firmado es sólo la URL).</summary>
+    public static string QrDe(Doc d) => $"NumFac: {d.Numero}\nQRCode: https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey={d.Codigo}";
 
     private HttpResponseMessage Listar(HttpRequestMessage request)
     {
@@ -218,7 +228,7 @@ public sealed class ConectaStubHandler : HttpMessageHandler
             "attached" => d.Estado is "Rendered" or "AcceptedWithNotices",
             _ => false,
         };
-        if (!listo) return new HttpResponseMessage(HttpStatusCode.NotFound);
+        if (!listo || !ArchivosListos) return new HttpResponseMessage(HttpStatusCode.NotFound);
         var xml = artefacto == "xml"
             ? $"<Invoice xmlns:sts=\"dian:gov:co:facturaelectronica:Structures-2-1\"><sts:QRCode>https://catalogo-vpfe-hab.dian.gov.co/document/searchqr?documentkey={d.Codigo}</sts:QRCode></Invoice>"
             : $"<{artefacto}>{d.Numero}</{artefacto}>";

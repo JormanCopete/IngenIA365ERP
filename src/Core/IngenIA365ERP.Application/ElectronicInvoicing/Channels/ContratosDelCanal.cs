@@ -77,6 +77,13 @@ public sealed record ResultadoDeCanal(
     /// <summary>¿Trae código único? (nuevo)</summary>
     public bool TieneCodigoUnico => !string.IsNullOrWhiteSpace(UniqueCode);
 
+    /// <summary>
+    /// 2026-12-12: la DIAN decidió y el canal ya publica el código único y el QR, pero la respuesta de validación, el XML firmado y el
+    /// <c>AttachedDocument</c> se bajan después, en el seguimiento (<c>DescargaDeArtefactosDelCanal</c>). Sólo con <c>Validated</c> o
+    /// <c>ValidatedWithNotices</c>, código único y QR.
+    /// </summary>
+    public bool RespuestaPorDescargar { get; init; }
+
     /// <summary>Un resultado sin datos del canal (p. ej. <c>ChannelUnavailable</c> porque la credencial no se pudo leer). (nuevo)</summary>
     public static ResultadoDeCanal Sin(ChannelOutcome outcome, long duracionMs = 0, params MensajeDelCanal[] mensajes) =>
         new(outcome, null, null, null, null, null, mensajes, [], null, null, null, duracionMs);
