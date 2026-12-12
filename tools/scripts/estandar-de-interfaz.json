@@ -126,7 +126,7 @@
       "kit": [ "SeleccionMultiple" ],
       "motor": [ "SfMultiSelect" ],
       "existe": true,
-      "archivos": [ "src/Presentation/IngenIA365ERP.Shared/Components/Comunes/SeleccionMultiple.razor" ],
+      "archivos": [ "src/Presentation/IngenIA365ERP.Shared/Components/Kit/SeleccionMultiple.razor" ],
       "mientras": "",
       "reemplaza": ""
     },

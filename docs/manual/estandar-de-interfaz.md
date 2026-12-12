@@ -235,7 +235,7 @@ Con el kit: `<CampoCasilla Rotulo="Incluir inactivos" @bind-Valor="_conInactivos
                    TextoSinSeleccion="Todas" />
 ```
 
-`Opciones` es una lista de pares (valor, texto). Vive en `Components/Comunes`.
+`Opciones` es una lista de pares (valor, texto). Vive en el kit (`Components/Kit`) desde la etapa 3; antes estaba en `Components/Comunes`.
 
 ### Botones y barra de acciones — `Boton` y `BarraDeAcciones`
 

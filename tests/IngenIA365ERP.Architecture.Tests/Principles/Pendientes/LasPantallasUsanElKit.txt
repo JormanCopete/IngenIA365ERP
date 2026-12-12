@@ -57,7 +57,6 @@ src/Presentation/IngenIA365ERP.Shared/Components/Comunes/MovimientosDeLaCaja.raz
 src/Presentation/IngenIA365ERP.Shared/Components/Comunes/PanelDeFiltros.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Components/Comunes/ParametrosDelModulo.razor = 14
 src/Presentation/IngenIA365ERP.Shared/Components/Comunes/ResultadoDelArqueo.razor = 1
-src/Presentation/IngenIA365ERP.Shared/Components/Comunes/SeleccionMultiple.razor = 3
 src/Presentation/IngenIA365ERP.Shared/Components/Comunes/TablaDeCajas.razor = 3
 src/Presentation/IngenIA365ERP.Shared/Components/Comunes/VentanaDeMovimientoDeEfectivo.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Components/Contabilidad/ArbolDeCuentas.razor = 4
