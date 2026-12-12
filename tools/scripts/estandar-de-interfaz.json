@@ -64,8 +64,12 @@
       "necesidad": "Árbol",
       "kit": [ "ArbolDeDatos" ],
       "motor": [ "SfTreeGrid" ],
-      "existe": false,
-      "mientras": "SfTreeGrid, con sus eventos en TreeGridEvents",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ArbolDeDatos.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeArbol.razor"
+      ],
+      "mientras": "",
       "reemplaza": ""
     },
     {
