@@ -112,18 +112,19 @@ src/Presentation/IngenIA365ERP.Shared/Components/Kit/   # etapa 3 (no en esta se
 ## El estándar: qué se usa para cada cosa
 
 Syncfusion es el motor; el kit son los moldes con las medidas ya puestas. Una pantalla no elige anchos, tamaños de página ni estilos de botón: usa el
-molde. Las tres filas marcadas «etapa 0» se cierran en [research.md](research.md) y quedan copiadas en [contracts/estandar.md](contracts/estandar.md).
+molde. Las tres filas que dependían de la etapa 0 quedaron cerradas el 2026-12-12 con sus medidas ([research.md](research.md)): en las tres Syncfusion no
+igualó a lo actual y, por la regla D-02, se queda el componente propio **dentro del kit**. La tabla está copiada en [contracts/estandar.md](contracts/estandar.md).
 
 | Necesidad | Componente del kit | Motor de Syncfusion | Qué reemplaza |
 |---|---|---|---|
 | Lista o consulta | `TablaDeDatos` | `SfGrid` (paginar, ordenar, filtrar, elegir columnas) | tablas a mano en 281 pantallas |
-| Desglose corto de sólo lectura | `TablaDeDetalle` | **etapa 0** | tablas compactas dentro de diálogos |
-| Líneas de un documento | `LineasDeDocumento` | **etapa 0** | las grillas de líneas de compras, ventas y comprobantes |
+| Desglose corto de sólo lectura | `TablaDeDetalle` | **Propio** (tabla simple con los estilos de la grilla; cinco `SfGrid` abren 7 veces más lento) | tablas compactas dentro de diálogos |
+| Líneas de un documento | `LineasDeDocumento` | **Propio** (la tabla de líneas de hoy; la grilla de Syncfusion tarda 62 % más y pierde lecturas del lector) | las grillas de líneas de compras, ventas y comprobantes |
 | Árbol | `ArbolDeDatos` | `SfTreeGrid` | — |
 | Diálogo | `Dialogo`, en cinco tamaños | `SfDialog` | 30 anchos |
 | Pestañas | `Pestanas` | `SfTab` | 39 juegos hechos a mano |
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | `<input>` directos (2.038) |
-| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | **etapa 0** (`SfNumericTextBox` si pasa) | campo de valor propio y campos numéricos del navegador |
+| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | **Propio** (`CampoDeValor` con `LecturaDeValor`; `SfNumericTextBox` lee mal 17 de 44 casos) | campo de valor suelto y campos numéricos del navegador |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | campos de fecha del navegador |
 | Lista corta | `CampoLista` | `SfDropDownList` | `<select>` (1.074) |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` con búsqueda en el servidor | listas con cientos de opciones |

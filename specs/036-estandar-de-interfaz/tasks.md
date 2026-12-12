@@ -25,8 +25,8 @@ Las rutas `Pages/…` y `Components/…` son relativas a `src/Presentation/Ingen
 - [x] T002 `specs/036-estandar-de-interfaz/spec.md` con las cinco decisiones como cerradas y `checklists/requirements.md`.
 - [x] T003 `specs/036-estandar-de-interfaz/plan.md` con las etapas, la tabla del estándar, las medidas fijas, los cinco moldes y las 10 ventanas con sus rutas.
 - [x] T004 `specs/036-estandar-de-interfaz/tasks.md` (este archivo) y el bloque de spec-kit de `CLAUDE.md` apuntando a la 036.
-- [ ] T005 [P] `specs/036-estandar-de-interfaz/contracts/recorridos.md`: qué comprueba el recorrido de cada ventana (flujo, guion de teclado, capturas).
-- [ ] T006 [P] `specs/036-estandar-de-interfaz/contracts/estandar.md`: la tabla del estándar y las medidas fijas, cerradas con lo que dé la etapa 0.
+- [x] T005 [P] `specs/036-estandar-de-interfaz/contracts/recorridos.md`: qué comprueba el recorrido de cada ventana (flujo, guion de teclado, capturas).
+- [x] T006 [P] `specs/036-estandar-de-interfaz/contracts/estandar.md`: la tabla del estándar y las medidas fijas, cerradas con lo que dé la etapa 0.
 
 ---
 
@@ -41,25 +41,28 @@ el componente propio dentro del kit, con el mismo aspecto. Si una medición cont
 
 El código de la prueba vive en una rama aparte (`claude/036-etapa0-prueba-medida`) y **no se integra**; sólo sus resultados.
 
-- [ ] T010 [US1] Banco de pruebas: una aplicación WebAssembly mínima fuera de la solución (`tools/experimentos/036-etapa0/`) que carga
+- [x] T010 [US1] Banco de pruebas: una aplicación WebAssembly mínima fuera de la solución (`tools/experimentos/036-etapa0/`) que carga
       `IngenIA365ERP.Shared` con sus estilos, `teclado.js` y `pos.js`, Syncfusion 33.2.8 con cultura `es-CO`, y un conductor de Playwright que mide en el
       mismo equipo las dos variantes de cada caso (publicación `Release`, como en producción).
-- [ ] T011 [US1] Campo de dinero: `SfNumericTextBox` (`es-CO`) frente a `Components/Comunes/CampoDeValor.razor` con los casos de
+      **Hecho de otra forma**: en vez de una aplicación mínima aparte, las dos variantes se montaron como páginas de prueba dentro de la aplicación real
+      (`Pages/Experimento`, `Components/Experimento`) y se midieron con el producto completo de la etapa 1: así corren con la capa de teclado, los
+      estilos y las consultas al servidor de verdad. Ese código vive sólo en la rama de la prueba.
+- [x] T011 [US1] Campo de dinero: `SfNumericTextBox` (`es-CO`) frente a `Components/Comunes/CampoDeValor.razor` con los casos de
       `tests/IngenIA365ERP.Shared.Tests/Pagos/LecturaDeValorTests.cs` («50000», «50.000», «50 000», pegar un valor, ráfaga del lector que cae en el campo):
       valor leído, texto mostrado, tiempo por tecla, contrato de teclado (Enter avanza, F1, selección al entrar).
-- [ ] T012 [US1] Líneas de documento, compras: la grilla editable de `SfGrid` frente a `Components/Compras/LineasDeCompra.razor`: 30 líneas con teclado y 30
+- [x] T012 [US1] Líneas de documento, compras: la grilla editable de `SfGrid` frente a `Components/Compras/LineasDeCompra.razor`: 30 líneas con teclado y 30
       con lector; tiempo por tecla (p50, p95, máximo), tiempo total y teclas perdidas.
-- [ ] T013 [US1] Líneas de documento, comprobante: la grilla editable de `SfGrid` frente a `Components/Contabilidad/LineasDeComprobante.razor`: 30 líneas con
+- [x] T013 [US1] Líneas de documento, comprobante: la grilla editable de `SfGrid` frente a `Components/Contabilidad/LineasDeComprobante.razor`: 30 líneas con
       teclado; las mismas medidas.
-- [ ] T014 [US1] Tablas pequeñas: abrir un diálogo con cinco `SfGrid` frente a cinco tablas simples con la forma de los de
+- [x] T014 [US1] Tablas pequeñas: abrir un diálogo con cinco `SfGrid` frente a cinco tablas simples con la forma de los de
       `Pages/Cartera/EstadoDeCuentaDeLaPersona.razor`; tiempo hasta pintado, repetido.
-- [ ] T015 [US1] Hospedaje: comprobar en la documentación y en el paquete si `WebApplicationFactory` de .NET 10 admite Kestrel (puerto real), cómo se sirve
+- [x] T015 [US1] Hospedaje: comprobar en la documentación y en el paquete si `WebApplicationFactory` de .NET 10 admite Kestrel (puerto real), cómo se sirve
       `src/Presentation/IngenIA365ERP.Web` al navegador con la API en el mismo origen, y levantar el producto completo una vez con una cooperativa sembrada.
-- [ ] T016 [US1] Capturas: comprobar en la documentación de Playwright para .NET si trae comparación de capturas; si no, definir el ayudante propio
+- [x] T016 [US1] Capturas: comprobar en la documentación de Playwright para .NET si trae comparación de capturas; si no, definir el ayudante propio
       (tamaño fijo, animaciones apagadas, tolerancia).
-- [ ] T017 [US1] `specs/036-estandar-de-interfaz/research.md`: la tabla con los números, la decisión de cada duda según D-02, el estándar cerrado y el
+- [x] T017 [US1] `specs/036-estandar-de-interfaz/research.md`: la tabla con los números, la decisión de cada duda según D-02, el estándar cerrado y el
       diseño del hospedaje y de las capturas. Copiar el estándar cerrado a `plan.md` y `contracts/estandar.md` (T006).
-- [ ] T018 [US1] PR de la etapa 0 hacia `develop` con los artefactos de la feature; nota de estado en la carpeta compartida (`036-estado.md`).
+- [x] T018 [US1] PR de la etapa 0 hacia `develop` con los artefactos de la feature; nota de estado en la carpeta compartida (`036-estado.md`).
 
 ---
 
@@ -187,13 +190,13 @@ Cada una guarda su lista en `tests/IngenIA365ERP.Architecture.Tests/Principles/P
 - [ ] T301 [US4] `Components/Kit/` y sus estilos en `wwwroot/css/componentes.css` (medidas de `tokens.css`); `tests/IngenIA365ERP.Shared.Tests/Kit/`.
 - [ ] T310 [P] [US4] `Kit/TablaDeDatos.razor` sobre `SfGrid`: paginar, ordenar, filtrar, elegir columnas; tamaño de página único y recordado por usuario;
       indicador de carga puesto.
-- [ ] T311 [P] [US4] `Kit/TablaDeDetalle.razor`: el motor que cerró la etapa 0 (`research.md`).
-- [ ] T312 [P] [US4] `Kit/LineasDeDocumento.razor`: el motor que cerró la etapa 0; mismo recorrido de Enter y Tab y lector.
+- [ ] T311 [P] [US4] `Kit/TablaDeDetalle.razor`: el motor que cerró la etapa 0 (`research.md` §3): tabla propia con los estilos de la grilla.
+- [ ] T312 [P] [US4] `Kit/LineasDeDocumento.razor`: el motor que cerró la etapa 0 (`research.md` §2): la tabla de líneas propia de hoy; mismo recorrido de Enter y Tab y lector.
 - [ ] T313 [P] [US4] `Kit/ArbolDeDatos.razor` sobre `SfTreeGrid`.
 - [ ] T314 [P] [US4] `Kit/Dialogo.razor` sobre `SfDialog`, tamaños S 560, M 720, L 900, XL 1.100 y Completo.
 - [ ] T315 [P] [US4] `Kit/Pestanas.razor` sobre `SfTab`.
 - [ ] T316 [P] [US4] `Kit/CampoTexto.razor` y `Kit/CampoNota.razor` sobre `SfTextBox`.
-- [ ] T317 [P] [US4] `Kit/CampoDinero.razor` y `Kit/CampoCantidad.razor`: el motor que cerró la etapa 0.
+- [ ] T317 [P] [US4] `Kit/CampoDinero.razor` y `Kit/CampoCantidad.razor`: el motor que cerró la etapa 0 (`research.md` §1): `CampoDeValor` con `LecturaDeValor`.
 - [ ] T318 [P] [US4] `Kit/CampoFecha.razor` y `Kit/RangoDeFechas.razor` sobre `SfDatePicker` y `SfDateRangePicker`.
 - [ ] T319 [P] [US4] `Kit/CampoLista.razor` (`SfDropDownList`) y `Kit/SelectorDeCatalogo.razor` (`SfComboBox` con búsqueda en el servidor).
 - [ ] T320 [P] [US4] `Kit/CampoCasilla.razor`, `Kit/CampoInterruptor.razor` (`SfCheckBox`, `SfSwitch`); `SeleccionMultiple` pasa al kit.
