@@ -82,9 +82,10 @@ public class LasPantallasUsanElKit
     [InlineData("<button type=\"button\" class=\"enlace\">Ver</button>", 1)]
     [InlineData("<InputText @bind-Value=\"_m.Nombre\" /> <InputNumber @bind-Value=\"_m.Valor\" />", 2)]
     [InlineData("<SfSpinner Visible=\"true\" />", 1)]
-    // Lo que no cuenta: el motor de un componente que todavía no existe, los componentes propios y lo comentado.
-    [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid>", 0)]
-    [InlineData("<SfButton OnClick=\"Guardar\">Guardar</SfButton> <SfTextBox @bind-Value=\"_x\" />", 0)]
+    [InlineData("<SfButton OnClick=\"Guardar\">Guardar</SfButton> <SfToolbar><ToolbarItems></ToolbarItems></SfToolbar>", 2)]
+    // Lo que no cuenta: el motor de un componente que todavía no existe, los componentes del kit y los propios, y lo comentado.
+    [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid> <SfTextBox @bind-Value=\"_x\" />", 0)]
+    [InlineData("<Boton Texto=\"Guardar\" Variante=\"VarianteDeBoton.Principal\" /> <BarraDeAcciones><Accion Texto=\"Ver\" /></BarraDeAcciones>", 0)]
     [InlineData("<InputFile OnChange=\"Subir\" /> <TableDeAlgo /> <input-propio /> <buttonGroup />", 0)]
     [InlineData("@* <table> de antes *@ <!-- <input /> --> <p>texto</p>", 0)]
     [InlineData("    // var html = \"<table>\";", 0)]

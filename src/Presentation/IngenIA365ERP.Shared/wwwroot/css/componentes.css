@@ -2082,3 +2082,45 @@ input[type="checkbox"], input[type="radio"] {
 .informe-compuesto .data-grid th.numero { text-align: center; }
 .informe-compuesto .data-grid tbody tr.resaltada td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
 .informe-compuesto .data-grid tfoot td { background: var(--acento-suave); font-weight: var(--peso-fuerte); }
+
+/* --- 15. El kit (feature 036, etapa 3) -------------------------------------- */
+/* Las medidas de los componentes de Components/Kit/. Una pantalla no las repite ni
+   las cambia: lo que falte se agrega aquí, con las medidas de tokens.css. */
+
+/* Campos: el marco de MarcoDeCampo. Usa .campo (rótulo encima) y .campo-ancho. */
+.kit-campo { display: flex; flex-direction: column; min-width: 0; }
+.kit-campo > .e-input-group,
+.kit-campo > .e-control-wrapper,
+.kit-campo > input.e-input { width: 100%; }
+.kit-campo-error,
+.kit-campo-nota { margin-top: var(--gap-xs); font-size: var(--texto-xs); line-height: var(--interlineado-compacto); }
+.kit-campo-error { color: var(--peligro-texto); }
+.kit-campo-nota { color: var(--texto-secundario); }
+/* El campo de valor propio no es de Syncfusion: se pinta como su .campo-invalido. */
+.kit-con-error input.campo-valor { border-color: var(--peligro); background: var(--peligro-fondo); }
+/* La casilla y el interruptor llevan el rótulo al lado. */
+.kit-campo-lateral { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--gap-sm); }
+.kit-campo-lateral > .kit-campo-error,
+.kit-campo-lateral > .kit-campo-nota { flex-basis: 100%; margin-top: 0; }
+
+/* Botones: mientras su acción corre. */
+.kit-boton-espera {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: var(--gap-xs);
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.15em;
+    animation: kit-gira 0.7s linear infinite;
+}
+@keyframes kit-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kit-boton-espera { animation-duration: 2s; } }
+
+/* Barra de acciones: SfToolbar sin su fondo ni su borde, con el espacio de .acciones. */
+.e-toolbar.kit-barra,
+.e-toolbar.kit-barra .e-toolbar-items { background: transparent; }
+.e-toolbar.kit-barra { border: 0; box-shadow: none; min-height: 0; }
+.e-toolbar.kit-barra .e-toolbar-item { padding: 0 var(--gap-xs) 0 0; min-height: 0; }
+.e-toolbar.kit-barra .e-toolbar-item:not(.e-separator) { padding-left: 0; }

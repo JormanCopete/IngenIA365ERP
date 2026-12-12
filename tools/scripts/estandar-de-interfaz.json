@@ -134,8 +134,13 @@
       "necesidad": "Botones y barra de acciones",
       "kit": [ "Boton", "BarraDeAcciones" ],
       "motor": [ "SfButton", "SfToolbar" ],
-      "existe": false,
-      "mientras": "SfButton en una de las cuatro variantes (principal e-primary, secundario e-outline, peligro e-danger, plano e-flat) y dos tamaños (normal y e-small)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Boton.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/BarraDeAcciones.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Accion.razor"
+      ],
+      "mientras": "",
       "reemplaza": "19 combinaciones de estilo de botón"
     },
     {

@@ -29,7 +29,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | no (etapa 3) |
 | Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | no (etapa 3) |
 | Selección múltiple | `SeleccionMultiple` (`Components/Comunes`) | `SfMultiSelect` | **sí** |
-| Botones y barra de acciones | `Boton`, `BarraDeAcciones` | `SfButton`, `SfToolbar` | no (etapa 3) |
+| Botones y barra de acciones | `Boton`, `BarraDeAcciones` (con `Accion`) | `SfButton`, `SfToolbar` | **sí** |
 | Avisos | `INotificationService` (`Services`) | `SfToast` | **sí** |
 | Espera | `IndicadorDeCarga` (`Components/Shared`) | `SfSpinner` | **sí** |
 

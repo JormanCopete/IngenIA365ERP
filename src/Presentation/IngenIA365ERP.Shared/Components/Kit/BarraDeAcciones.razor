@@ -1,0 +1,21 @@
+@* Feature 036 (etapa 3, T321): la barra de acciones de una zona sobre SfToolbar. Cada acción es un Boton del kit dentro de un
+   ToolbarItem; en una pantalla angosta (la app instalable en una tableta) lo que no cabe pasa al menú «…» en vez de partirse en dos
+   renglones. Deshabilitada apaga todas sus acciones mientras la zona espera. *@
+<CascadingValue Value="this" IsFixed="false">
+    <SfToolbar CssClass="kit-barra" OverflowMode="OverflowMode.Popup" HtmlAttributes="@(new Dictionary<string, object> { ["aria-label"] = Titulo })">
+        <ToolbarItems>
+            @ChildContent
+        </ToolbarItems>
+    </SfToolbar>
+</CascadingValue>
+
+@code {
+    /// <summary>Las acciones: componentes <see cref="Accion"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Apaga todas las acciones (la zona espera datos o está guardando).</summary>
+    [Parameter] public bool Deshabilitada { get; set; }
+
+    /// <summary>El nombre de la barra para el lector de pantalla («Acciones del comprobante»).</summary>
+    [Parameter] public string Titulo { get; set; } = "Acciones";
+}

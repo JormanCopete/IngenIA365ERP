@@ -1,0 +1,87 @@
+@* Feature 036 (etapa 3, T321): el botón del estándar sobre SfButton. Cuatro variantes y dos tamaños, nada más: la pantalla dice qué
+   es el botón (Variante) y no qué clases lleva. Mientras su acción corre, el botón queda ocupado solo: se deshabilita, muestra que
+   espera y no admite el doble clic. Por defecto es type="button": dentro de un formulario no lo envía si no lo pide (Enviar). *@
+<SfButton CssClass="@Clases" IconCss="@Icono" Disabled="@(Deshabilitado || EstaOcupado || (Barra?.Deshabilitada ?? false))"
+          OnClick="@AlPulsarAsync" @attributes="Atributos">
+    @if (EstaOcupado)
+    {
+        <span class="kit-boton-espera" aria-hidden="true"></span>
+        @(TextoOcupado ?? Texto)
+    }
+    else if (ChildContent is not null)
+    {
+        @ChildContent
+    }
+    else
+    {
+        @Texto
+    }
+</SfButton>
+
+@code {
+    [Parameter] public string? Texto { get; set; }
+
+    /// <summary>Lo que dice el botón mientras su acción corre («Guardando…»). Sin él, dice lo mismo.</summary>
+    [Parameter] public string? TextoOcupado { get; set; }
+
+    [Parameter] public VarianteDeBoton Variante { get; set; } = VarianteDeBoton.Secundario;
+
+    [Parameter] public bool Pequeno { get; set; }
+
+    /// <summary>Clases del ícono de Syncfusion (<c>e-icons e-save</c>).</summary>
+    [Parameter] public string? Icono { get; set; }
+
+    [Parameter] public bool Deshabilitado { get; set; }
+
+    /// <summary>Ocupado desde afuera (la pantalla espera algo que no es la acción de este botón).</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    /// <summary>Envía el formulario que lo contiene.</summary>
+    [Parameter] public bool Enviar { get; set; }
+
+    [Parameter] public EventCallback<MouseEventArgs> AlPulsar { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary><c>title</c>, <c>aria-label</c>, <c>data-principal</c>… van al botón.</summary>
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Otros { get; set; }
+
+    [CascadingParameter] public BarraDeAcciones? Barra { get; set; }
+
+    private bool _corriendo;
+
+    private bool EstaOcupado => Ocupado || _corriendo;
+
+    private Dictionary<string, object> Atributos
+    {
+        get
+        {
+            var atributos = Otros is null ? new Dictionary<string, object>() : new Dictionary<string, object>(Otros);
+            atributos["type"] = Enviar ? "submit" : "button";
+            if (EstaOcupado) atributos["aria-busy"] = "true";
+            return atributos;
+        }
+    }
+
+    private string Clases => Variante switch
+    {
+        VarianteDeBoton.Principal => "e-primary",
+        VarianteDeBoton.Peligro => "e-danger",
+        VarianteDeBoton.Plano => "e-flat",
+        _ => "e-outline",
+    } + (Pequeno ? " e-small" : "");
+
+    private async Task AlPulsarAsync(MouseEventArgs e)
+    {
+        if (EstaOcupado || !AlPulsar.HasDelegate) return;
+        _corriendo = true;
+        try
+        {
+            await AlPulsar.InvokeAsync(e);
+        }
+        finally
+        {
+            _corriendo = false;
+        }
+    }
+}
