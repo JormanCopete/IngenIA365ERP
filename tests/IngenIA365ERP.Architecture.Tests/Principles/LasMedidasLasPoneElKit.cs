@@ -9,11 +9,11 @@ namespace IngenIA365ERP.Architecture.Tests.Principles;
 ///
 /// <para>
 /// Qué cuenta, según <c>tools/scripts/estandar-de-interfaz.json</c>: <c>Width=</c>, <c>Height=</c>, <c>PageSize=</c>,
-/// <c>style=</c> y <c>CssClass=</c> escritos en la pantalla. <b>No cuentan las medidas del propio estándar</b>, que mientras el kit
-/// no exista hay que escribir a mano sobre el componente de Syncfusion: los cinco anchos de diálogo (<c>560px</c>, <c>720px</c>,
+/// <c>style=</c> y <c>CssClass=</c> escritos en la pantalla. <b>No cuentan las medidas del propio estándar</b>, que las pantallas
+/// de antes del kit escriben a mano sobre el componente de Syncfusion: los cinco anchos de diálogo (<c>560px</c>, <c>720px</c>,
 /// <c>900px</c>, <c>1100px</c>, <c>100%</c>) y las variantes de botón (<c>e-primary</c>, <c>e-outline</c>, <c>e-danger</c>,
-/// <c>e-flat</c>, con <c>e-small</c>). Cuando <c>Dialogo</c> y <c>Boton</c> existan, quien escriba <c>SfDialog</c> o
-/// <c>SfButton</c> directo cae en <c>LasPantallasUsanElKit</c>. La clase <c>class="…"</c> de un elemento de maquetación
+/// <c>e-flat</c>, con <c>e-small</c>). Con el kit (etapa 3) esas medidas las ponen <c>Dialogo</c> (<c>Tamano</c>) y <c>Boton</c>
+/// (<c>Variante</c>), y quien escriba <c>SfDialog</c> o <c>SfButton</c> directo cae en <c>LasPantallasUsanElKit</c>. La clase <c>class="…"</c> de un elemento de maquetación
 /// (<c>.pagina</c>, <c>.toolbar</c>…) no es una medida: sale de <c>componentes.css</c>.
 /// </para>
 ///

@@ -10,9 +10,9 @@ namespace IngenIA365ERP.Architecture.Tests.Principles;
 /// <para>
 /// Qué cuenta, según la tabla de <c>tools/scripts/estandar-de-interfaz.json</c>: <c>&lt;table&gt;</c>, <c>&lt;input&gt;</c>,
 /// <c>&lt;select&gt;</c>, <c>&lt;textarea&gt;</c>, <c>&lt;button&gt;</c>, los campos de formulario de Blazor (<c>&lt;InputText&gt;</c>…)
-/// y el motor de Syncfusion de un componente del kit que <b>ya existe</b> (hoy: el indicador de carga, los avisos y la selección
-/// múltiple). El motor de un componente que todavía no existe se admite: el kit nace en la etapa 3, y cada componente, al
-/// marcarse «existe», empieza a exigirse en ese mismo cambio.
+/// y el motor de Syncfusion de un componente del kit que <b>ya existe</b>. Desde el cierre de la etapa 3 existen todos, así que
+/// cuenta todo el motor de la tabla (<c>SfGrid</c>, <c>SfDialog</c>, <c>SfTextBox</c>…). La marca «existe» de cada fila sigue en la
+/// tabla por si un componente nuevo entra a ella: se exige desde el mismo cambio en que se marca.
 /// </para>
 ///
 /// <para>
