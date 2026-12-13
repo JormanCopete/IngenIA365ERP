@@ -558,10 +558,11 @@ public static class ReconstruccionDeCredito
     /// operaciones con fecha valor hasta <paramref name="desde"/> (y los reversos conocidos) hasta el vencimiento, sin pagos después, con la usura, el tope de
     /// vivienda y la mora general congelados en los vigentes a <paramref name="desde"/>, y se suman las filas <c>Accrual</c> de esa cuota desde ese día —el
     /// suspenso no se reconoce—. Se calcula una vez, al registrar el reconocimiento, y queda sellado en el libro. Vacía si la cuota ya venció, si no existe o
-    /// si el crédito es en UVR. Pura. (nuevo)
+    /// si el crédito es en UVR. Pura. (nuevo) 2026-12-13 (pedido del dueño): con <paramref name="hasta"/> anterior al vencimiento, sólo lo que la cuota causa
+    /// hasta ese día (el reconocimiento hasta el fin del rango de la cuota que vence después de él).
     /// </summary>
     public static IReadOnlyList<(LoanConcept Rubro, decimal Monto)> CuotaPorReconocer(EntradaDeReconstruccion entrada, int cuota, DateOnly desde,
-        IReadOnlyCollection<LoanConcept> rubros, IReadOnlyDictionary<LoanOperationKind, IInterpreteDeOperacion>? interpretes = null)
+        IReadOnlyCollection<LoanConcept> rubros, IReadOnlyDictionary<LoanOperationKind, IInterpreteDeOperacion>? interpretes = null, DateOnly? hasta = null)
     {
         ArgumentNullException.ThrowIfNull(entrada);
         ArgumentNullException.ThrowIfNull(rubros);
@@ -577,10 +578,12 @@ public static class ReconstruccionDeCredito
         var hoy = EnSuUnidad(proyeccion, desde, null, interpretes);
         var laCuota = hoy.Plan?.Cuotas.FirstOrDefault(c => c.Numero == cuota);
         if (laCuota is null || laCuota.Vencimiento < desde) return [];
-        var proyectado = EnSuUnidad(proyeccion, laCuota.Vencimiento, desde, interpretes);
+        var fin = hasta is { } h && h < laCuota.Vencimiento ? h : laCuota.Vencimiento;
+        if (fin < desde) return [];
+        var proyectado = EnSuUnidad(proyeccion, fin, desde, interpretes);
         return rubros.Distinct().Where(r => ConceptosReconocidos.Rubros.Contains(r)).OrderBy(r => (int)r)
             .Select(r => (Rubro: r, Monto: proyectado.Libro.Movimientos
-                .Where(m => m.Clase == LoanTransactionKind.Accrual && m.Cuota == cuota && m.Concepto == r && m.Dia >= desde && m.Dia <= laCuota.Vencimiento)
+                .Where(m => m.Clase == LoanTransactionKind.Accrual && m.Cuota == cuota && m.Concepto == r && m.Dia >= desde && m.Dia <= fin)
                 .Sum(m => m.Monto)))
             .Where(x => x.Monto > 0m)
             .ToList();
@@ -822,12 +825,28 @@ public static class ReconstruccionDeCredito
                     foreach (var k in delRubro) suma += red.Concepto(Exacto(k, d)) - red.Concepto(Exacto(k, vispera));
                     return suma;
                 }
-                decimal Consumido(DateOnly d, DateOnly cobradoHasta) =>
-                    d < t ? 0m : Math.Min(rc.Monto, Math.Max(0m, Causado(d) + cobros.Where(f => f.Dia <= cobradoHasta).Sum(f => f.Monto)));
+                // 2026-12-13 (pedido del dueño; reconocimiento hasta el fin del rango): si después hay otro reconocimiento de la misma cuota y rubro (el del
+                // rango siguiente), éste consume hasta la víspera de ese día y el día del siguiente devuelve lo que no se causó. Sin otro, como siempre.
+                var finDelConsumo = DateOnly.MaxValue;
+                decimal Consumido(DateOnly d, DateOnly cobradoHasta)
+                {
+                    if (d > finDelConsumo) d = finDelConsumo;
+                    if (cobradoHasta > finDelConsumo) cobradoHasta = finDelConsumo;
+                    return d < t ? 0m : Math.Min(rc.Monto, Math.Max(0m, Causado(d) + cobros.Where(f => f.Dia <= cobradoHasta).Sum(f => f.Monto)));
+                }
 
                 // El cierre: el vencimiento de la cuota, o la operación que canceló o extinguió el crédito antes (la primera desde t; si fue antes de t, t).
                 var cuota = _ctx.Plan!.Cuotas.FirstOrDefault(q => q.Numero == rc.Cuota);
                 var cierre = cuota is null || cuota.Vencimiento < t ? t : cuota.Vencimiento;
+                DateOnly? siguienteReconocimiento = null;
+                foreach (var otro in _reconocimientos)
+                    if (otro.Cuota == rc.Cuota && otro.Concepto == rc.Concepto && otro.Fecha > t && (siguienteReconocimiento is null || otro.Fecha < siguienteReconocimiento))
+                        siguienteReconocimiento = otro.Fecha;
+                if (siguienteReconocimiento is { } siguiente && siguiente <= cierre)
+                {
+                    cierre = siguiente;
+                    finDelConsumo = siguiente.AddDays(-1);
+                }
                 string? cerradaPor = null;
                 (DateOnly Dia, string Operacion)? evento = null;
                 foreach (var e in _cierres)

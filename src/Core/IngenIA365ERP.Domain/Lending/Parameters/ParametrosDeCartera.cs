@@ -260,6 +260,22 @@ public static class ParametrosDeCartera
     /// <inheritdoc cref="ReconocimientoIngresoDiferido"/>
     public const string ReconocimientoIngresoDirecto = "IngresoDirecto";
 
+    /// <summary>
+    /// 2026-12-13 (pedido del dueño para COOFLOPAL): hasta dónde reconoce el proceso de causación «Reconocer la cuota del período» en una línea por período
+    /// calendario: «VencimientoDeLaCuota» (de fábrica: lo de siempre, cada cuota que vence en el rango, hasta su vencimiento) o «FinDelRango»: además, lo que
+    /// la cuota siguiente causa desde el día después de ese vencimiento hasta el último día del rango, así el día del proceso queda reconocido y
+    /// contabilizado todo el rango. Lo reconocido de la cuota siguiente se consume hasta la víspera de su próximo reconocimiento, y lo que no se causó se
+    /// devuelve ese día (o al cancelar, con la operación que cancela). Sólo el proceso manual; sin período calendario no aplica. Por empresa y con
+    /// excepción por línea. (nuevo)
+    /// </summary>
+    public const string CausacionInicioDelCicloReconocerHasta = "Causacion.InicioDelCiclo.ReconocerHasta";
+
+    /// <summary>Los valores de <see cref="CausacionInicioDelCicloReconocerHasta"/>.</summary>
+    public const string ReconocerHastaElVencimiento = "VencimientoDeLaCuota";
+
+    /// <inheritdoc cref="ReconocerHastaElVencimiento"/>
+    public const string ReconocerHastaElFinDelRango = "FinDelRango";
+
     /// <summary>Los valores de <c>Causacion.Modo*</c>.</summary>
     public const string CausacionAutomatica = "Automatica";
 
@@ -1006,6 +1022,13 @@ public static class ParametrosDeCartera
             "Contra qué se reconoce la cuota al inicio del ciclo: «IngresoDiferido» la pasa al ingreso día a día con la causación; «IngresoDirecto» la lleva "
             + "toda al ingreso (el seguro, a su cuenta por pagar) el día del reconocimiento. Rige para lo que se reconozca desde su vigencia.",
             [ReconocimientoIngresoDiferido, ReconocimientoIngresoDirecto], ReconocimientoIngresoDiferido, K1, General)
+            with { PendienteDeValidar = PendienteContadora },
+        // 2026-12-13 (pedido del dueño): hasta dónde reconoce el proceso manual por período calendario.
+        Eleccion(Modulo, CausacionInicioDelCicloReconocerHasta,
+            "Hasta dónde reconoce el proceso «Reconocer la cuota del período» (líneas por período calendario): «VencimientoDeLaCuota» reconoce cada cuota que "
+            + "vence en el rango hasta su vencimiento; «FinDelRango» reconoce además lo que la cuota siguiente causa hasta el último día del rango, así queda "
+            + "contabilizado todo el rango el día del proceso. Lo reconocido y no causado se devuelve en el siguiente reconocimiento o al cancelar.",
+            [ReconocerHastaElVencimiento, ReconocerHastaElFinDelRango], ReconocerHastaElVencimiento, K1, General, Linea)
             with { PendienteDeValidar = PendienteContadora },
         Eleccion(Modulo, CausacionModoOtrosRubros,
             "Cómo pasa a contabilidad lo causado de los otros rubros (hoy, la corrección monetaria de los créditos en UVR): «Automatica» cada "

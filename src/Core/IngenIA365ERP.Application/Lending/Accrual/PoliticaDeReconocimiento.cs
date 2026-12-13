@@ -40,6 +40,15 @@ public sealed record PoliticaDeReconocimiento(
     /// </summary>
     public IReadOnlySet<int> LineasPorPeriodoCalendario { get; init; } = new HashSet<int>();
 
+    /// <summary>
+    /// 2026-12-13 (pedido del dueño): de <see cref="LineasPorPeriodoCalendario"/>, las que el proceso manual reconoce hasta el fin del rango
+    /// (<c>Causacion.InicioDelCiclo.ReconocerHasta = FinDelRango</c>). Vacío: hasta el vencimiento de cada cuota, lo de siempre. (nuevo)
+    /// </summary>
+    public IReadOnlySet<int> LineasHastaElFinDelRango { get; init; } = new HashSet<int>();
+
+    /// <summary>2026-12-13: ¿el proceso manual reconoce en la línea hasta el fin del rango? (nuevo)</summary>
+    public bool HastaElFinDelRango(int lineaId) => LineasHastaElFinDelRango.Contains(lineaId);
+
     /// <summary>¿La línea reconoce al inicio del ciclo?</summary>
     public bool AlInicioDelCiclo(int lineaId) => LineasAlInicioDelCiclo.Contains(lineaId);
 
@@ -78,6 +87,14 @@ public sealed class LectorDePoliticaDeReconocimiento(ReglasDeParametrosDeCartera
         var calendario = new HashSet<int>();
         foreach (var linea in alInicio)
             if (await PeriodoDeLaCuota.CalendarioAsync(parametros, fecha, linea, ct)) calendario.Add(linea);
+        // 2026-12-13: de las que causan por período calendario, las que el proceso manual reconoce hasta el fin del rango.
+        var hastaElFin = new HashSet<int>();
+        foreach (var linea in calendario)
+        {
+            var hasta = await parametros.LeerAsync(ParametrosDeCartera.CausacionInicioDelCicloReconocerHasta, fecha, null, ParameterScopeKind.CreditLine, linea, ct);
+            if (hasta.IsSuccess && string.Equals(hasta.Value.Texto?.Trim(), ParametrosDeCartera.ReconocerHastaElFinDelRango, StringComparison.Ordinal))
+                hastaElFin.Add(linea);
+        }
 
         var modo = await parametros.LeerAsync(ParametrosDeCartera.CausacionInicioDelCicloReconocimiento, fecha, ct: ct);
         var automaticos = new List<LoanConcept>();
@@ -92,7 +109,7 @@ public sealed class LectorDePoliticaDeReconocimiento(ReglasDeParametrosDeCartera
             modo.IsSuccess && string.Equals(modo.Value.Texto?.Trim(), ParametrosDeCartera.ReconocimientoIngresoDirecto, StringComparison.Ordinal)
                 ? ModoDeReconocimiento.IngresoDirecto
                 : ModoDeReconocimiento.IngresoDiferido,
-            automaticos, manuales) { LineasPorPeriodoCalendario = calendario };
+            automaticos, manuales) { LineasPorPeriodoCalendario = calendario, LineasHastaElFinDelRango = hastaElFin };
     }
 
     /// <summary>¿La línea reconoce al inicio del ciclo a esa fecha? El parámetro de la línea, con caída al general; ilegible = «Diaria».</summary>
