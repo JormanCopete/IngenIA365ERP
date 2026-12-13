@@ -129,22 +129,22 @@ El código de la prueba vive en una rama aparte (`claude/036-etapa0-prueba-medid
 
 ### Guías
 
-- [ ] T200 [US3] `docs/historia/`: mover ahí, por feature y sin cambiar el texto, la historia que hoy vive en `CLAUDE.md` (stack, cada feature, totales);
+- [x] T200 [US3] `docs/historia/`: mover ahí, por feature y sin cambiar el texto, la historia que hoy vive en `CLAUDE.md` (stack, cada feature, totales);
       índice en `docs/historia/README.md` y enlace desde `docs/INDICE-DOCUMENTACION.md`. Comprobar con un guion que no se perdió ninguna línea.
-- [ ] T201 [US3] `CLAUDE.md` raíz a menos de 15 KB: principios, mapa de carpetas, comandos y enlaces a `docs/historia/`; conserva el bloque de spec-kit.
-- [ ] T202 [US3] `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`: la tabla del estándar cerrada por la etapa 0, las medidas fijas, los moldes, el contrato
+- [x] T201 [US3] `CLAUDE.md` raíz a menos de 15 KB: principios, mapa de carpetas, comandos y enlaces a `docs/historia/`; conserva el bloque de spec-kit.
+- [x] T202 [US3] `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`: la tabla del estándar cerrada por la etapa 0, las medidas fijas, los moldes, el contrato
       de teclado y el indicador de carga.
-- [ ] T203 [P] [US3] `CLAUDE.md` por módulo donde aporte (pantallas de Recaudo, Pos y Ventas, Contabilidad, Cartera, Compras; `tests/`): las reglas que hoy
+- [x] T203 [P] [US3] `CLAUDE.md` por módulo donde aporte (pantallas de Recaudo, Pos y Ventas, Contabilidad, Cartera, Compras; `tests/`): las reglas que hoy
       están enterradas en la guía raíz y que sólo importan al trabajar ahí.
-- [ ] T204 [P] [US3] `docs/manual/estandar-de-interfaz.md`: un ejemplo por componente y por molde de pantalla; enlazado desde el índice.
-- [ ] T205 [P] [US3] `.claude/skills/pantalla-nueva/SKILL.md`: elegir el molde, usar el kit, correr la revisión.
+- [x] T204 [P] [US3] `docs/manual/estandar-de-interfaz.md`: un ejemplo por componente y por molde de pantalla; enlazado desde el índice.
+- [x] T205 [P] [US3] `.claude/skills/pantalla-nueva/SKILL.md`: elegir el molde, usar el kit, correr la revisión.
 
 ### Revisión al guardar
 
-- [ ] T210 [US3] `tools/scripts/revisar-pantalla.py` (o `.ps1`): lee un `.razor` y dice, línea por línea, qué componente del kit va en vez de lo
+- [x] T210 [US3] `tools/scripts/revisar-pantalla.mjs` (Node, sin dependencias; el plan decía `.py` o `.ps1`): lee un `.razor` y dice, línea por línea, qué componente del kit va en vez de lo
       encontrado (tabla, campo, lista o botón directo; Syncfusion sin kit; ancho, tamaño de página o estilo escrito; más de 400 líneas). Lee la misma tabla
       «necesidad → componente → existe» que las pruebas.
-- [ ] T211 [US3] `.claude/settings.json` (configuración compartida): gancho `PostToolUse` sobre `Edit|Write` de archivos `.razor` que corre T210 y devuelve
+- [x] T211 [US3] `.claude/settings.json` (configuración compartida): gancho `PostToolUse` sobre `Edit|Write` de archivos `.razor` que corre T210 y devuelve
       el resultado al agente.
 
 ### Pruebas de arquitectura (con lista de pendientes que sólo encoge)
@@ -152,15 +152,15 @@ El código de la prueba vive en una rama aparte (`claude/036-etapa0-prueba-medid
 Cada una guarda su lista en `tests/IngenIA365ERP.Architecture.Tests/Principles/Pendientes/` con la **cuenta de hoy por archivo**. Falla si un archivo
 **sube** su cuenta, si aparece un archivo nuevo que incumple, o si la lista trae una entrada que ya no hace falta (para que encoja de verdad).
 
-- [ ] T220 [US3] `tests/IngenIA365ERP.Architecture.Tests/Helpers/EstandarDeInterfaz.cs`: la tabla «necesidad → componente del kit → motor → existe» y el
+- [x] T220 [US3] `tests/IngenIA365ERP.Architecture.Tests/Helpers/EstandarDeInterfaz.cs`: la tabla «necesidad → componente del kit → motor → existe» y el
       contador de incumplimientos por archivo, compartidos por las tres pruebas y por T210.
-- [ ] T221 [US3] `Principles/LasPantallasUsanElKit.cs` + `Pendientes/LasPantallasUsanElKit.txt`: `<table>`, `<input>`, `<select>`, `<textarea>`,
+- [x] T221 [US3] `Principles/LasPantallasUsanElKit.cs` + `Pendientes/LasPantallasUsanElKit.txt`: `<table>`, `<input>`, `<select>`, `<textarea>`,
       `<button>` directos y `Sf*` sin pasar por el kit.
-- [ ] T222 [P] [US3] `Principles/LasPantallasNoPasanDeSuTamano.cs` + `Pendientes/LasPantallasNoPasanDeSuTamano.txt`: 400 líneas por `.razor`; las que hoy
+- [x] T222 [P] [US3] `Principles/LasPantallasNoPasanDeSuTamano.cs` + `Pendientes/LasPantallasNoPasanDeSuTamano.txt`: 400 líneas por `.razor`; las que hoy
       pasan quedan con su tamaño de hoy como techo.
-- [ ] T223 [P] [US3] `Principles/LasMedidasLasPoneElKit.cs` + `Pendientes/LasMedidasLasPoneElKit.txt`: `Width=`, `Height=`, `PageSize=`, `style=` y
+- [x] T223 [P] [US3] `Principles/LasMedidasLasPoneElKit.cs` + `Pendientes/LasMedidasLasPoneElKit.txt`: `Width=`, `Height=`, `PageSize=`, `style=` y
       clases de botón escritas en la pantalla.
-- [ ] T224 [US3] Comprobar que `LosCamposConTeclasPropiasLoDicen`, `LasPantallasDeCobroSonAgiles`, `LosEventosDeSyncfusionVanEnSuComponente` y
+- [x] T224 [US3] Comprobar que `LosCamposConTeclasPropiasLoDicen`, `LasPantallasDeCobroSonAgiles`, `LosEventosDeSyncfusionVanEnSuComponente` y
       `LasComprasNoUsanElCampoNumericoDelNavegador` siguen iguales y en verde.
 - [ ] T225 [US3] Cierre: suites sin contenedores (Domain, Application, Architecture, Shared), peso de `CLAUDE.md`, PR de la etapa 2 hacia `develop` y
       nota de estado.

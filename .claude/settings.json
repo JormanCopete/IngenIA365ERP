@@ -1,0 +1,18 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "shell": "bash",
+            "command": "s=\"${CLAUDE_PROJECT_DIR:-.}/tools/scripts/revisar-pantalla.mjs\"; [ -f \"$s\" ] || exit 0; node \"$s\" --hook 2>/dev/null || true",
+            "timeout": 20,
+            "statusMessage": "Revisando la pantalla contra el estándar de interfaz"
+          }
+        ]
+      }
+    ]
+  }
+}
