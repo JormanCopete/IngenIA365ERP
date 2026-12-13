@@ -190,6 +190,16 @@ Reglas para todo adaptador (las verifica su propia batería de pruebas contra `C
    `ChannelOutcome`, y conserva el crudo en `ProviderCode`/`DianStatusCode`.
 5. **`Validated` exige** código único **y** respuesta de validación (`ApplicationResponse` o su
    equivalente del canal). Si falta cualquiera, el resultado es `InProcess` y se consulta.
+   **Enmienda del 2026-12-12 (validado al decidir la DIAN)**: la respuesta puede quedar **por descargar**.
+   Un canal que ya sabe que la DIAN aceptó —tiene el código único **y** el QR— devuelve `Validated` con
+   `RespuestaPorDescargar = true` sin bajar los archivos; la máquina lo admite (`RespuestaDelCanal.RespuestaPorDescargar`)
+   sólo con código único y QR, y sin QR el documento sigue `Sent`. El seguimiento (`ArtefactosPendientesDelCanal`)
+   baja después el XML firmado, el `AttachedDocument` y la respuesta, antes de la representación y del correo; la
+   respuesta queda en un intento `Download` (`TransmissionOperation.Download`), donde la leen la bandeja y el enlace
+   de descarga. Si el proveedor todavía no los entrega, se vuelve a preguntar con las esperas del seguimiento. Así un
+   documento validado tiene siempre código único y QR, y su respuesta de validación llega a lo sumo un seguimiento
+   después. En Conecta el QR sale del `qrUrl` del documento (desde la v0.1.11) o, con una versión anterior, del XML
+   firmado, que entonces se baja en el intento.
 6. **Las notificaciones solas no rechazan**: `ValidatedWithNotices`.
 7. **Sin reintentos HTTP automáticos en `EmitirAsync`**. Sólo `ConsultarEstadoAsync` y
    `DescargarArtefactoAsync`, que son idempotentes, admiten la resiliencia de
@@ -402,7 +412,7 @@ historial muestra que fue de contingencia.
 
 Invariantes:
 
-- Nunca `Validated`/`ValidatedWithNotices` sin código único **y** sin respuesta de validación.
+- Nunca `Validated`/`ValidatedWithNotices` sin código único **y** sin respuesta de validación, salvo la respuesta por descargar con QR (regla 5, enmienda del 2026-12-12), que el seguimiento baja después.
 - Un `Sent` no se corrige ni se anula hasta tener respuesta (`ElectronicInvoicing.Document.AwaitingResponse`, 422; el 409 queda para `Concurrency.*`). Un `Pending` sin respuesta tampoco se corrige: los casos a, b y c sólo aplican a `Rejected`.
 - Nada sale de un estado final salvo `Rejected` por a, b o c.
 - **Nunca se renumera** un documento ya numerado: ni a contingencia 03 cuando su resultado es ambiguo,

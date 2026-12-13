@@ -1,6 +1,5 @@
 @page "/ventas/facturas/nueva"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-@using IngenIA365ERP.Shared.Services.Adjuntos
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
 @using IngenIA365ERP.Shared.Services.Nomina
@@ -12,9 +11,6 @@
 @inject INotificationService Notification
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject DescargaDeArchivos Descargas
-@inject IImpresionDeDocumentos Impresion
-@inject AdjuntosClient Adjuntos
 @inject HttpClient Http
 @inject BusquedaDeProductosDeLaCooperativa BusquedaDeProductos
 @implements IAsyncDisposable
@@ -49,14 +45,8 @@
 
     @if (_confirmada is { } hecha)
     {
-        <div class="info-card ventana-aviso" data-zona-teclado>
-            <p>@hecha.Mensaje</p>
-            <div class="toolbar">
-                <SfButton CssClass="e-outline" OnClick="@ImprimirAsync">Imprimir en carta (Ctrl+P)</SfButton>
-                <a class="e-btn e-outline" href="@($"/ventas/documentos/{hecha.DocumentoId}")">Ver el documento</a>
-                <SfButton id="factura-nueva" CssClass="e-primary" data-principal OnClick="@Nueva">Nueva factura (Enter)</SfButton>
-            </div>
-        </div>
+        <ResultadoDeFactura @ref="_resultado" @key="hecha" DocumentoId="@hecha.DocumentoId" DisplayNumber="@hecha.DisplayNumber" Mensaje="@hecha.Mensaje"
+                            EsperarValidacion="@hecha.EsperarValidacion" Sesion="@_sesion" OnNueva="@Nueva" />
     }
     else
     {
@@ -336,7 +326,6 @@
     private const string ClaveDeLaUltima = "ingenia.factura.ultima";
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
     private readonly ClaveDeOperacion _claveGuardar = new(), _claveConfirmar = new();
-    private ClaveDeOperacion _claveEntrega = new();
     private DocumentoDeVentaDto? _doc;
     private SesionDeCajaDto? _sesion;
     private List<TipoDeDocumentoDto> _tipos = [];
@@ -371,7 +360,10 @@
     private string? _enfocar;
     private Confirmada? _confirmada;
 
-    private sealed record Confirmada(Guid DocumentoId, string DisplayNumber, string Mensaje);
+    private ResultadoDeFactura? _resultado;
+
+    /// <summary>La factura confirmada; su tirilla, su carta y la espera de la DIAN están en <see cref="ResultadoDeFactura"/>.</summary>
+    private sealed record Confirmada(Guid DocumentoId, string DisplayNumber, string Mensaje, bool EsperarValidacion);
 
     /// <summary>La factura desde remisiones: sus líneas vienen de las remisiones y son de sólo lectura.</summary>
     private bool DesdeRemisiones => _desdeRemisiones || _doc?.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones;
@@ -474,7 +466,7 @@
         if (_registroDeTeclas is null)
         {
             _referenciaNet = DotNetObjectReference.Create(this);
-            try { _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, new[] { "F2", "F3", "F4", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Enter" }); }
+            try { _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, new[] { "F2", "F3", "F4", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+T", "Enter" }); }
             catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas de la factura no se registraron"); _registroDeTeclas = -1; }
             if (_selector is not null && Documento is null) await _selector.EnfocarAsync();
         }
@@ -523,7 +515,10 @@
         new("Ctrl+Delete", "quitar línea", QuitarLineaActivaAsync, () => _confirmada is null && !DesdeRemisiones && _lineaActiva >= 0 && _lineaActiva < _lineas.Count,
             TeclaVisible: "Ctrl+Supr",
             PorQueNo: () => _confirmada is not null ? null : DesdeRemisiones ? "Para no facturar una línea de la remisión, baje su cantidad." : "Elija primero una línea."),
-        new("Ctrl+P", "imprimir", ImprimirAsync, () => _confirmada is not null, PorQueNo: () => "Primero confirme la factura."),
+        new("Ctrl+P", "imprimir", () => _resultado?.ImprimirCartaAsync() ?? Task.CompletedTask, () => _resultado?.CartaDisponible == true,
+            PorQueNo: () => _confirmada is null ? "Primero confirme la factura." : "La carta sale cuando la DIAN valide la factura."),
+        new("Ctrl+Alt+T", "imprimir tirilla", () => _resultado?.ImprimirTirillaAsync() ?? Task.CompletedTask, () => _resultado?.TirillaDisponible == true,
+            PorQueNo: () => _confirmada is null ? "Primero confirme la factura." : _resultado?.PorQueNoTirilla),
         new("Enter", "nueva factura", () => { Nueva(); return Task.CompletedTask; }, () => _confirmada is not null),
     ]);
 
@@ -1002,28 +997,11 @@
                 : "Quedó en aprobación: la confirma la última aprobación."
             : $"Factura {r.Value.DisplayNumber} confirmada.";
         // Q14: la pantalla se queda con el resultado; Enter abre otra y Ctrl+P la imprime.
-        _confirmada = new Confirmada(_doc.DocumentPublicId, r.Value.DisplayNumber ?? _doc.Numero, mensaje);
+        // En aprobación no hay documento electrónico todavía: la carta queda como antes (el servidor dice por qué no se entrega).
+        _confirmada = new Confirmada(_doc.DocumentPublicId, r.Value.DisplayNumber ?? _doc.Numero, mensaje, EsperarValidacion: r.Value.Status != 1);
         _mostrarPagos = false;
         await Notification.SuccessAsync(mensaje);
         _enfocar = "#factura-nueva";
-    }
-
-    private async Task ImprimirAsync()
-    {
-        if (_confirmada is not { } hecha) return;
-        using var guardado = _guardado.Iniciar();
-        var r = await Ventas.EntregarAsync(hecha.DocumentoId, new EntregaRequest(TextosDeVentas.NombreDeFormato(216)), _claveEntrega);
-        _claveEntrega = new ClaveDeOperacion();
-        if (!r.IsSuccess || r.Value is null)
-        {
-            await Notification.ErrorAsync(r.ErrorCode == "Inventory.Document.AlreadyDelivered"
-                ? "Ya se entregó en carta: reimprímala desde el documento."
-                : r.ErrorMessage ?? "No se pudo imprimir (la factura electrónica se entrega cuando la DIAN la valida).");
-            return;
-        }
-        if (r.Value.Archivo is { } archivo) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
-        if (r.Value.Link is { Url: { } url }) await Adjuntos.DescargarAsync(url, $"{hecha.DisplayNumber}.pdf");
-        if (r.Value.Ticket is { } tirilla) await Impresion.ImprimirAsync(HtmlDeTirilla.Documento(tirilla), hecha.DisplayNumber);
     }
 
     private void Nueva()

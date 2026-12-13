@@ -15,12 +15,14 @@ namespace IngenIA365ERP.Shared.Services.Ventas;
 internal static class EnvioDeVentas
 {
     public static async Task<ResultadoDeInventario<T>> EnviarAsync<T>(HttpClient http, CentralAuthClient auth, HttpMethod metodo, string url, object? cuerpo,
-        ClaveDeOperacion? clave, CancellationToken ct)
+        ClaveDeOperacion? clave, CancellationToken ct, bool deFondo = false)
     {
         if (auth.CurrentAccessToken is null) return ResultadoDeInventario<T>.SinToken();
         try
         {
             using var req = new HttpRequestMessage(metodo, url);
+            // 2026-12-12: una consulta que la pantalla repite sola no cuenta como actividad de la persona (RenovadorDeSesion.DeFondo).
+            if (deFondo) req.Options.Set(RenovadorDeSesion.DeFondo, true);
             if (cuerpo is not null) req.Content = JsonContent.Create(cuerpo, cuerpo.GetType());
             clave?.Aplicar(req, new { metodo = metodo.Method, url, cuerpo });
             using var resp = await http.SendAsync(req, ct);

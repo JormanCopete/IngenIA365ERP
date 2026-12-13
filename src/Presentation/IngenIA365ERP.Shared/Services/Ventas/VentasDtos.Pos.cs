@@ -335,8 +335,12 @@ public sealed record ResultadoDeCobroDto(
 
 /// <summary><c>POST …/deliver</c> y <c>/reprint</c>: formato por nombre, si se manda por correo y a cuál, y el motivo de la copia.</summary>
 /// <remarks>2026-12-01 (POS): <c>DianRepresentation</c> pide la representación gráfica guardada al validarse; <c>InlinePdf</c>, la carta como archivo.</remarks>
+/// <remarks>2026-12-12: <c>WaitForValidation</c> (sólo en <c>/deliver</c>, en tirilla) espera la validación de la DIAN como el cobro del POS.</remarks>
 public sealed record EntregaRequest(string Format, bool? SendEmail = null, string? Email = null, string? Reason = null, bool? DianRepresentation = null,
-    bool? InlinePdf = null);
+    bool? InlinePdf = null, bool? WaitForValidation = null);
+
+/// <summary>2026-12-12: cuánto esperaría la entrega en tirilla con <c>WaitForValidation</c> (<c>GET …/validation-wait</c>).</summary>
+public sealed record EsperaDeValidacionDto(Guid DocumentPublicId, int Seconds, bool InProgress);
 
 /// <summary>
 /// La entrega o la reimpresión: una tirilla vuelve como modelo (<see cref="Ticket"/>); una carta, como archivo PDF
@@ -351,6 +355,9 @@ public sealed record EntregaDeVentaDto(Guid DocumentPublicId, int Format, bool C
     /// gráfica guardada. (nuevo)
     /// </summary>
     public IngenIA365ERP.Shared.Services.Adjuntos.EnlaceDeDescargaDto? Link { get; init; }
+
+    /// <summary>2026-12-12: la tirilla salió sin CUFE porque la espera se cumplió antes de la validación; la entrega con CUFE sigue disponible.</summary>
+    public bool PendingValidation { get; init; }
 }
 
 // ------------------------------------------------------------------------------ aprobador en persona --

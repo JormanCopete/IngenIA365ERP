@@ -83,19 +83,7 @@ public sealed class EsperaEnLineaDelPos(
         var electronico = await EstadoElectronicoDeInventario.DeAsync(db, cobro.DocumentPublicId, ct);
         if (electronico is null) return cobro;
 
-        var inicio = Tiempo.GetTimestamp();
-        if (EnCurso(electronico.Status))
-        {
-            var espera = await EsperaAsync(electronico, cobro, ct);
-            while (Tiempo.GetElapsedTime(inicio) < espera)
-            {
-                var restante = espera - Tiempo.GetElapsedTime(inicio);
-                await Task.Delay(restante < PausaEntreConsultas ? restante : PausaEntreConsultas, Tiempo, ct);
-                var estado = await db.ElectronicDocuments.AsNoTracking().Where(d => d.Id == electronico.Id).Select(d => d.Status).FirstAsync(ct);
-                if (!EnCurso(estado)) break;
-            }
-        }
-        var esperado = Tiempo.GetElapsedTime(inicio);
+        var esperado = await EsperarAsync(electronico, cobro.DocumentPublicId, ct);
         var esperadoMs = (long)esperado.TotalMilliseconds;
 
         // El documento puede estar seguido en este contexto desde la confirmación: se relee para no devolver el estado de entonces.
@@ -140,7 +128,34 @@ public sealed class EsperaEnLineaDelPos(
         return cobro with { Electronic = bloque, Ticket = ticket };
     }
 
-    private static bool EnCurso(ElectronicDocumentStatus estado) => estado is ElectronicDocumentStatus.Pending or ElectronicDocumentStatus.Sent;
+    /// <summary>¿El documento sigue en curso (sin respuesta de la DIAN)?</summary>
+    public static bool EnCurso(ElectronicDocumentStatus estado) => estado is ElectronicDocumentStatus.Pending or ElectronicDocumentStatus.Sent;
+
+    /// <summary>
+    /// La espera misma (2026-12-12; la usan el cobro y la entrega en tirilla de la factura de oficina): mientras el documento esté en curso, lee
+    /// su estado cada <see cref="PausaEntreConsultas"/> hasta <c>Dian.EsperaMaximaPosSegundos</c> de la fecha del documento y el punto de la
+    /// venta. No llama al canal ni escribe. Devuelve cuánto esperó.
+    /// </summary>
+    public async Task<TimeSpan> EsperarAsync(ElectronicDocument electronico, Guid documento, CancellationToken ct)
+    {
+        var inicio = Tiempo.GetTimestamp();
+        if (EnCurso(electronico.Status))
+        {
+            var espera = await EsperaAsync(electronico, documento, ct);
+            while (Tiempo.GetElapsedTime(inicio) < espera)
+            {
+                var restante = espera - Tiempo.GetElapsedTime(inicio);
+                await Task.Delay(restante < PausaEntreConsultas ? restante : PausaEntreConsultas, Tiempo, ct);
+                var estado = await db.ElectronicDocuments.AsNoTracking().Where(d => d.Id == electronico.Id).Select(d => d.Status).FirstAsync(ct);
+                if (!EnCurso(estado)) break;
+            }
+        }
+        return Tiempo.GetElapsedTime(inicio);
+    }
+
+    /// <summary>La espera configurada para la venta (la pantalla la muestra antes de pedir la tirilla).</summary>
+    public async Task<TimeSpan> EsperaMaximaAsync(ElectronicDocument electronico, Guid documento, CancellationToken ct) =>
+        await EsperaAsync(electronico, documento, ct);
 
     /// <summary>El bloque <c>electronic</c> de un documento electrónico en su estado actual.</summary>
     public static ElectronicoDeLaVentaDto Bloque(ElectronicDocument e, long esperado, IReadOnlyList<MensajeDelCanalDto>? mensajes)
@@ -185,9 +200,9 @@ public sealed class EsperaEnLineaDelPos(
     }
 
     /// <summary><c>Dian.EsperaMaximaPosSegundos</c> a la fecha, por el punto de la venta (su defecto seguro del catálogo si no se lee).</summary>
-    private async Task<TimeSpan> EsperaAsync(ElectronicDocument e, CheckoutResultDto cobro, CancellationToken ct)
+    private async Task<TimeSpan> EsperaAsync(ElectronicDocument e, Guid documento, CancellationToken ct)
     {
-        var punto = await db.InventoryDocuments.AsNoTracking().Where(d => d.PublicId == cobro.DocumentPublicId).Select(d => d.PointOfSaleId).FirstOrDefaultAsync(ct);
+        var punto = await db.InventoryDocuments.AsNoTracking().Where(d => d.PublicId == documento).Select(d => d.PointOfSaleId).FirstOrDefaultAsync(ct);
         var leido = await parametros.LeerAsync(ParametrosDeFacturacionElectronica.Modulo, ParametrosDeFacturacionElectronica.EsperaMaximaPosSegundos,
             e.IssueDate, punto is null ? ParameterScopeKind.None : ParameterScopeKind.PointOfSale, punto ?? 0, ct);
         // Feature 023 (D7): 0 es un valor válido —no esperar—; sólo si no se puede leer vale el defecto seguro del catálogo.
