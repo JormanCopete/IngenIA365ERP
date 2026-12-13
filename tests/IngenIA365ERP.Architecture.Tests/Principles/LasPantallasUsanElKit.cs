@@ -10,9 +10,9 @@ namespace IngenIA365ERP.Architecture.Tests.Principles;
 /// <para>
 /// Qué cuenta, según la tabla de <c>tools/scripts/estandar-de-interfaz.json</c>: <c>&lt;table&gt;</c>, <c>&lt;input&gt;</c>,
 /// <c>&lt;select&gt;</c>, <c>&lt;textarea&gt;</c>, <c>&lt;button&gt;</c>, los campos de formulario de Blazor (<c>&lt;InputText&gt;</c>…)
-/// y el motor de Syncfusion de un componente del kit que <b>ya existe</b> (hoy: el indicador de carga, los avisos y la selección
-/// múltiple). El motor de un componente que todavía no existe se admite: el kit nace en la etapa 3, y cada componente, al
-/// marcarse «existe», empieza a exigirse en ese mismo cambio.
+/// y el motor de Syncfusion de un componente del kit que <b>ya existe</b>. Desde el cierre de la etapa 3 existen todos, así que
+/// cuenta todo el motor de la tabla (<c>SfGrid</c>, <c>SfDialog</c>, <c>SfTextBox</c>…). La marca «existe» de cada fila sigue en la
+/// tabla por si un componente nuevo entra a ella: se exige desde el mismo cambio en que se marca.
 /// </para>
 ///
 /// <para>
@@ -82,9 +82,27 @@ public class LasPantallasUsanElKit
     [InlineData("<button type=\"button\" class=\"enlace\">Ver</button>", 1)]
     [InlineData("<InputText @bind-Value=\"_m.Nombre\" /> <InputNumber @bind-Value=\"_m.Valor\" />", 2)]
     [InlineData("<SfSpinner Visible=\"true\" />", 1)]
-    // Lo que no cuenta: el motor de un componente que todavía no existe, los componentes propios y lo comentado.
-    [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid>", 0)]
-    [InlineData("<SfButton OnClick=\"Guardar\">Guardar</SfButton> <SfTextBox @bind-Value=\"_x\" />", 0)]
+    [InlineData("<SfButton OnClick=\"Guardar\">Guardar</SfButton> <SfToolbar><ToolbarItems></ToolbarItems></SfToolbar>", 2)]
+    [InlineData("<SfTextBox @bind-Value=\"_x\" /> <SfTextBox Multiline=\"true\" />", 2)]
+    [InlineData("<CampoDeValor @bind-Valor=\"_valor\" Decimales=\"2\" />", 1)]
+    [InlineData("<SfDatePicker TValue=\"DateTime?\" @bind-Value=\"_f\" /> <SfDateRangePicker TValue=\"DateTime?\" />", 2)]
+    [InlineData("<SfDropDownList TValue=\"int\" TItem=\"Banco\" /> <SfComboBox TValue=\"string\" TItem=\"Municipio\" />", 2)]
+    [InlineData("<SfCheckBox @bind-Checked=\"_a\" Label=\"Activo\" /> <SfSwitch @bind-Checked=\"_b\" />", 2)]
+    [InlineData("<SfDialog Width=\"720px\" IsModal=\"true\"></SfDialog> <SfTab><TabItems></TabItems></SfTab>", 2)]
+    [InlineData("<SfGrid DataSource=\"@_filas\"><GridColumns></GridColumns></SfGrid> <SfTreeGrid TValue=\"Centro\"></SfTreeGrid>", 2)]
+    // Lo que no cuenta: los componentes del kit y los propios, y lo comentado. (El motor de un componente que todavía no existe tampoco
+    // contaba; desde el cierre de la etapa 3 todos existen.)
+    [InlineData("<Boton Texto=\"Guardar\" Variante=\"VarianteDeBoton.Principal\" /> <BarraDeAcciones><Accion Texto=\"Ver\" /></BarraDeAcciones>", 0)]
+    [InlineData("<CampoTexto Etiqueta=\"Nombre\" @bind-Valor=\"_x\" /> <CampoNota @bind-Valor=\"_y\" />", 0)]
+    [InlineData("<CampoDinero Etiqueta=\"Valor\" @bind-Valor=\"_v\" /> <CampoCantidad Decimales=\"3\" @bind-Valor=\"_c\" />", 0)]
+    [InlineData("<CampoFecha Etiqueta=\"Fecha\" @bind-Valor=\"_f\" /> <RangoDeFechas @bind-Desde=\"_d\" @bind-Hasta=\"_h\" />", 0)]
+    [InlineData("<CampoLista Opciones=\"@_bancos\" @bind-Valor=\"_b\" /> <SelectorDeCatalogo Buscar=\"@BuscarAsync\" @bind-Valor=\"_m\" />", 0)]
+    [InlineData("<CampoCasilla Etiqueta=\"Activo\" @bind-Valor=\"_a\" /> <CampoInterruptor @bind-Valor=\"_b\" />", 0)]
+    [InlineData("<Dialogo Titulo=\"Ficha\" Tamano=\"TamanoDeDialogo.L\" @bind-Visible=\"_v\"></Dialogo> <Pestanas><Pestana Titulo=\"Datos\" /></Pestanas>", 0)]
+    [InlineData("<TablaDeDetalle Filas=\"@_cuotas\"><ColumnaDeDetalle Titulo=\"Valor\" Valor=\"@(c => c.Valor)\" /></TablaDeDetalle>", 0)]
+    [InlineData("<LineasDeDocumento Lineas=\"@_lineas\" Entrada=\"compra-producto\"><ColumnaDeLinea Titulo=\"Cantidad\" Editar=\"@Cantidad\" /></LineasDeDocumento>", 0)]
+    [InlineData("<TablaDeDatos Filas=\"@_filas\"><Columna Campo=\"@nameof(Fila.Nombre)\" Titulo=\"Nombre\" /></TablaDeDatos>", 0)]
+    [InlineData("<ArbolDeDatos Filas=\"@_centros\" Id=\"Id\" Padre=\"PadreId\"><ColumnaDeArbol Campo=\"Nombre\" Titulo=\"Centro\" /></ArbolDeDatos>", 0)]
     [InlineData("<InputFile OnChange=\"Subir\" /> <TableDeAlgo /> <input-propio /> <buttonGroup />", 0)]
     [InlineData("@* <table> de antes *@ <!-- <input /> --> <p>texto</p>", 0)]
     [InlineData("    // var html = \"<table>\";", 0)]

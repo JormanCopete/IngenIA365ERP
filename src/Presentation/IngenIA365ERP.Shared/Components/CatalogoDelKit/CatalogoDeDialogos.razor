@@ -1,0 +1,70 @@
+@* Feature 036 (etapa 3, T323): el diálogo en sus tamaños y estados, y las pestañas. Cada diálogo se abre con su botón; Esc lo cierra. *@
+<SeccionDelCatalogo Clave="dialogo" Titulo="Diálogo"
+                    Descripcion="Dialogo en cinco tamaños: S 560, M 720, L 900, XL 1.100 y Completo. Siempre modal; Esc cierra; el pie lleva las acciones.">
+    <Muestra Estado="Abrir" Ancha="true">
+        <BarraDeAcciones Titulo="Diálogos de ejemplo">
+            <Accion Texto="Diálogo S" AlPulsar="@(() => Abrir(TamanoDeDialogo.S))" />
+            <Accion Texto="Diálogo M" AlPulsar="@(() => Abrir(TamanoDeDialogo.M))" />
+            <Accion Texto="Diálogo L" AlPulsar="@(() => Abrir(TamanoDeDialogo.L))" />
+            <Accion Texto="Diálogo XL" AlPulsar="@(() => Abrir(TamanoDeDialogo.XL))" />
+            <Accion Texto="Diálogo esperando, con error" AlPulsar="@(() => _conError = true)" />
+        </BarraDeAcciones>
+    </Muestra>
+</SeccionDelCatalogo>
+
+<Dialogo @bind-Visible="_abierto" Titulo="@($"Nuevo banco (diálogo {_tamano})")" Tamano="@_tamano">
+    <ChildContent>
+        <div class="rejilla-campos">
+            <CampoTexto Etiqueta="Nombre" Obligatorio="true" @bind-Valor="_nombre" />
+            <CampoTexto Etiqueta="Código" @bind-Valor="_codigo" />
+            <CampoDinero Etiqueta="Saldo inicial" @bind-Valor="_saldo" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => _abierto = false)" />
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => _abierto = false)" data-principal />
+    </Pie>
+</Dialogo>
+
+<Dialogo @bind-Visible="_conError" Titulo="Guardar el comprobante" Tamano="TamanoDeDialogo.S" Cargando="true"
+         Error="No se pudo guardar: el período está cerrado.">
+    <p>El comprobante se guarda en el período de noviembre.</p>
+</Dialogo>
+
+<SeccionDelCatalogo Clave="pestanas" Titulo="Pestañas"
+                    Descripcion="Pestanas con Pestana: cada una se pinta la primera vez que se abre y conserva lo escrito; Aviso marca la que tiene algo por corregir.">
+    <Muestra Estado="Tres pestañas, una con aviso y una esperando" Ancha="true">
+        <Pestanas @bind-Elegida="_pestana">
+            <Pestana Titulo="Datos">
+                <div class="rejilla-campos">
+                    <CampoTexto Etiqueta="Nombre" @bind-Valor="_nombre" />
+                    <CampoFecha TFecha="DateOnly?" Etiqueta="Ingreso" @bind-Valor="_ingreso" />
+                </div>
+            </Pestana>
+            <Pestana Titulo="Cuentas" Aviso="true">
+                <CampoTexto Etiqueta="Cuenta destino" @bind-Valor="_cuenta" Error="La cuenta destino no existe." />
+            </Pestana>
+            <Pestana Titulo="Historial" Cargando="true">
+                <p class="texto-tenue">El historial llega del servidor.</p>
+            </Pestana>
+        </Pestanas>
+    </Muestra>
+</SeccionDelCatalogo>
+
+@code {
+    private bool _abierto;
+    private bool _conError;
+    private TamanoDeDialogo _tamano = TamanoDeDialogo.M;
+    private int _pestana;
+    private string? _nombre = "Banco de ejemplo";
+    private string? _codigo = "07";
+    private decimal? _saldo = 2500000m;
+    private string? _cuenta = "99-000";
+    private DateOnly? _ingreso = new DateOnly(2024, 3, 15);
+
+    private void Abrir(TamanoDeDialogo tamano)
+    {
+        _tamano = tamano;
+        _abierto = true;
+    }
+}

@@ -26,8 +26,12 @@
       "necesidad": "Lista o consulta",
       "kit": [ "TablaDeDatos" ],
       "motor": [ "SfGrid" ],
-      "existe": false,
-      "mientras": "SfGrid, con sus eventos en GridEvents y dentro de IndicadorDeCarga",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/TablaDeDatos.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Columna.razor"
+      ],
+      "mientras": "",
       "reemplaza": "tablas a mano en 281 pantallas"
     },
     {
@@ -35,8 +39,12 @@
       "kit": [ "TablaDeDetalle" ],
       "motor": [],
       "motorPropio": "tabla simple con los estilos de la grilla (etapa 0, research.md §3: SfGrid abre un diálogo siete veces más lento)",
-      "existe": false,
-      "mientras": "SfGrid sin paginar para una sola tabla; un diálogo con varias se consulta antes, porque cinco SfGrid lo abren siete veces más lento (research.md §3)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/TablaDeDetalle.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeDetalle.razor"
+      ],
+      "mientras": "",
       "reemplaza": "tablas compactas dentro de diálogos"
     },
     {
@@ -44,40 +52,59 @@
       "kit": [ "LineasDeDocumento" ],
       "motor": [],
       "motorPropio": "la tabla de líneas de hoy, llevada al kit (etapa 0, research.md §2: la grilla de Syncfusion pierde lecturas del lector)",
-      "existe": false,
-      "mientras": "los componentes de líneas que ya existen, LineasDeCompra (compras) y LineasDeComprobante (comprobante): no se escribe a mano una grilla de líneas nueva",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/LineasDeDocumento.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeLinea.razor"
+      ],
+      "mientras": "",
       "reemplaza": "las grillas de líneas de compras, ventas y comprobantes"
     },
     {
       "necesidad": "Árbol",
       "kit": [ "ArbolDeDatos" ],
       "motor": [ "SfTreeGrid" ],
-      "existe": false,
-      "mientras": "SfTreeGrid, con sus eventos en TreeGridEvents",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ArbolDeDatos.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeArbol.razor"
+      ],
+      "mientras": "",
       "reemplaza": ""
     },
     {
       "necesidad": "Diálogo",
       "kit": [ "Dialogo" ],
       "motor": [ "SfDialog" ],
-      "existe": false,
-      "mientras": "SfDialog con uno de los cinco anchos: 560, 720, 900 o 1.100 px, o completo",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Dialogo.razor"
+      ],
+      "mientras": "",
       "reemplaza": "30 anchos de diálogo"
     },
     {
       "necesidad": "Pestañas",
       "kit": [ "Pestanas" ],
       "motor": [ "SfTab" ],
-      "existe": false,
-      "mientras": "SfTab",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Pestanas.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Pestana.razor"
+      ],
+      "mientras": "",
       "reemplaza": "39 juegos de pestañas hechos a mano"
     },
     {
       "necesidad": "Texto",
       "kit": [ "CampoTexto", "CampoNota" ],
       "motor": [ "SfTextBox" ],
-      "existe": false,
-      "mientras": "SfTextBox (Multiline para una nota)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoTexto.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoNota.razor"
+      ],
+      "mientras": "",
       "reemplaza": "<input> directos"
     },
     {
@@ -85,40 +112,58 @@
       "kit": [ "CampoDinero", "CampoCantidad" ],
       "motor": [ "CampoDeValor" ],
       "motorPropio": "CampoDeValor con LecturaDeValor (etapa 0, research.md §1: SfNumericTextBox lee mal 17 de 44 casos)",
-      "existe": false,
-      "mientras": "CampoDeValor (Components/Comunes): lee «50000», «50.000» y «50 000» igual; nunca type=\"number\"",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoDinero.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoCantidad.razor"
+      ],
+      "mientras": "",
       "reemplaza": "el campo de valor propio y los campos numéricos del navegador"
     },
     {
       "necesidad": "Fecha y rango",
       "kit": [ "CampoFecha", "RangoDeFechas" ],
       "motor": [ "SfDatePicker", "SfDateRangePicker" ],
-      "existe": false,
-      "mientras": "SfDatePicker o SfDateRangePicker",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoFecha.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/RangoDeFechas.razor"
+      ],
+      "mientras": "",
       "reemplaza": "campos de fecha del navegador"
     },
     {
       "necesidad": "Lista corta",
       "kit": [ "CampoLista" ],
       "motor": [ "SfDropDownList" ],
-      "existe": false,
-      "mientras": "SfDropDownList",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoLista.razor"
+      ],
+      "mientras": "",
       "reemplaza": "<select> directos"
     },
     {
       "necesidad": "Catálogo grande con búsqueda",
       "kit": [ "SelectorDeCatalogo" ],
       "motor": [ "SfComboBox" ],
-      "existe": false,
-      "mientras": "SfComboBox con búsqueda en el servidor; para personas, cuentas y productos, sus buscadores (PersonSearchPicker, BuscadorDeCuenta, SelectorDeProducto)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/SelectorDeCatalogo.razor"
+      ],
+      "mientras": "",
       "reemplaza": "listas con cientos de opciones"
     },
     {
       "necesidad": "Casilla e interruptor",
       "kit": [ "CampoCasilla", "CampoInterruptor" ],
       "motor": [ "SfCheckBox", "SfSwitch" ],
-      "existe": false,
-      "mientras": "SfCheckBox o SfSwitch",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoCasilla.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/CampoInterruptor.razor"
+      ],
+      "mientras": "",
       "reemplaza": "casillas del navegador"
     },
     {
@@ -126,7 +171,7 @@
       "kit": [ "SeleccionMultiple" ],
       "motor": [ "SfMultiSelect" ],
       "existe": true,
-      "archivos": [ "src/Presentation/IngenIA365ERP.Shared/Components/Comunes/SeleccionMultiple.razor" ],
+      "archivos": [ "src/Presentation/IngenIA365ERP.Shared/Components/Kit/SeleccionMultiple.razor" ],
       "mientras": "",
       "reemplaza": ""
     },
@@ -134,8 +179,13 @@
       "necesidad": "Botones y barra de acciones",
       "kit": [ "Boton", "BarraDeAcciones" ],
       "motor": [ "SfButton", "SfToolbar" ],
-      "existe": false,
-      "mientras": "SfButton en una de las cuatro variantes (principal e-primary, secundario e-outline, peligro e-danger, plano e-flat) y dos tamaños (normal y e-small)",
+      "existe": true,
+      "archivos": [
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Boton.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/BarraDeAcciones.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/Accion.razor"
+      ],
+      "mientras": "",
       "reemplaza": "19 combinaciones de estilo de botón"
     },
     {

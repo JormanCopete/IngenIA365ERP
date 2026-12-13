@@ -1,0 +1,28 @@
+@* Feature 036 (etapa 3, T315): una pestaña de Pestanas. Aviso marca el título con un punto rojo cuando algo de adentro tiene error
+   (para que se vea sin abrirla); Cargando pone el indicador sobre su contenido mientras espera datos. *@
+<TabItem Disabled="@Deshabilitada" Visible="@Visible" CssClass="@(Aviso ? "kit-pestana-con-aviso" : null)">
+    <ChildContent>
+        <TabHeader Text="@Titulo" />
+    </ChildContent>
+    <ContentTemplate>
+        <IndicadorDeCarga Cargando="@Cargando">@Contenido</IndicadorDeCarga>
+    </ContentTemplate>
+</TabItem>
+
+@code {
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    /// <summary>Lo que va dentro de la pestaña.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Algo de adentro tiene error: el título lo avisa.</summary>
+    [Parameter] public bool Aviso { get; set; }
+
+    [Parameter] public bool Cargando { get; set; }
+
+    [Parameter] public bool Deshabilitada { get; set; }
+
+    [Parameter] public bool Visible { get; set; } = true;
+
+    private RenderFragment? Contenido => ChildContent;
+}

@@ -1,0 +1,44 @@
+@page "/dev/kit"
+@using IngenIA365ERP.Shared.Components.CatalogoDelKit
+@layout MinimalLayout
+@inject IServiceProvider Servicios
+
+@* Feature 036 (etapa 3, T323): el catálogo vivo del kit, cada componente en cada estado. Sólo existe fuera de producción
+   (AmbienteDelProducto): en producción dice lo mismo que una página que no existe. No pide sesión ni habla con la API —sus datos son
+   inventados (DatosDelCatalogo)— y no tiene enlace en el menú. La prueba de navegador CatalogoDelKitTests saca de aquí la captura de
+   referencia de cada sección y comprueba el teclado de las líneas y del diálogo. *@
+<PageTitle>Catálogo del kit</PageTitle>
+
+@if (_ambiente.EsProduccion)
+{
+    <div class="pagina">
+        <div class="page-header">
+            <h3>Pagina no encontrada</h3>
+        </div>
+        <p>Lo sentimos, el contenido que busca no existe.</p>
+    </div>
+}
+else
+{
+    <div class="pagina kit-catalogo" data-zona-teclado data-catalogo-listo="@(RendererInfo.IsInteractive ? "si" : null)">
+        <div class="page-header">
+            <h1>Catálogo del kit</h1>
+        </div>
+        <p class="texto-apoyo">
+            Los componentes de <code>Components/Kit</code> en sus estados, con datos inventados. Sólo se ve fuera de producción
+            (ambiente: @_ambiente.Nombre). Cómo se usa cada uno: <code>docs/manual/estandar-de-interfaz.md</code>.
+        </p>
+        <CatalogoDeBotones />
+        <CatalogoDeCampos />
+        <CatalogoDeListas />
+        <CatalogoDeTablas />
+        <CatalogoDeLineas />
+        <CatalogoDeDialogos />
+    </div>
+}
+
+@code {
+    private AmbienteDelProducto _ambiente = new("Production");
+
+    protected override void OnInitialized() => _ambiente = AmbienteDelProducto.De(Servicios);
+}

@@ -31,12 +31,14 @@ public static class NavegadorDePruebas
         Args = ["--disable-lcd-text", "--force-color-profile=srgb", "--font-render-hinting=none"],
     });
 
-    public static BrowserNewContextOptions OpcionesDeContexto(string origen) => new()
+    /// <param name="idioma">El idioma del navegador: es-CO en los recorridos; el catálogo del kit usa otro para vigilar que la
+    /// aplicación arranque y muestre el formato colombiano sea cual sea el idioma (feature 036, T300).</param>
+    public static BrowserNewContextOptions OpcionesDeContexto(string origen, string idioma = "es-CO") => new()
     {
         BaseURL = origen,
         ViewportSize = new ViewportSize { Width = Ancho, Height = Alto },
         DeviceScaleFactor = 1,
-        Locale = "es-CO",
+        Locale = idioma,
         TimezoneId = "America/Bogota",
         ReducedMotion = ReducedMotion.Reduce,
         ColorScheme = ColorScheme.Light,

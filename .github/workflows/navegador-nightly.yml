@@ -22,9 +22,9 @@ on:
         required: false
         default: false
       filtro:
-        description: 'Filtro de pruebas (por defecto, todos los recorridos)'
+        description: 'Filtro de pruebas (por defecto, todos los recorridos y el catálogo del kit)'
         required: false
-        default: 'FullyQualifiedName~Recorridos'
+        default: 'FullyQualifiedName~Recorridos|FullyQualifiedName~Navegador.Tests.Kit'
 
 env:
   DOTNET_VERSION: '10.0.x'
@@ -62,7 +62,9 @@ jobs:
         env:
           DB_PROVIDER: PostgreSql
           NAVEGADOR_ESCRIBIR_CAPTURAS: ${{ inputs.escribir_capturas && '1' || '' }}
-          FILTRO: ${{ inputs.filtro || 'FullyQualifiedName~Recorridos' }}
+          # El catálogo del kit (036, etapa 3) corre con el navegador en inglés: vigila que la aplicación arranque y se vea en es-CO
+          # sea cual sea el idioma del navegador.
+          FILTRO: ${{ inputs.filtro || 'FullyQualifiedName~Recorridos|FullyQualifiedName~Navegador.Tests.Kit' }}
         run: |
           export NAVEGADOR_SITIO_WEB="$RUNNER_TEMP/sitio-web"
           # El shell por defecto de Actions corre con pipefail: el tee no tapa una prueba en rojo.

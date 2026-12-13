@@ -1,0 +1,65 @@
+@* Feature 036 (etapa 3, T314): el diálogo del estándar sobre SfDialog, en uno de sus cinco tamaños (S 560, M 720, L 900, XL 1.100 y
+   Completo): la pantalla dice el tamaño, no el ancho. Siempre modal, con equis y Esc para cerrar (Esc cierra, nunca cancela una
+   operación). El contenido se pinta sólo mientras está abierto, así que un diálogo cerrado no cuesta nada. Mientras espera datos o
+   guarda, Cargando pone el indicador sobre el contenido; Error lo dice arriba, a la vista. El diálogo es una zona de teclado: Enter
+   avanza por sus campos y en el último llega al botón principal del pie. *@
+<SfDialog Visible="@Visible" VisibleChanged="@CambiarVisibilidadAsync" Width="@MedidasDelKit.AnchoDe(Tamano)"
+          Height="@(Tamano == TamanoDeDialogo.Completo ? "100%" : null)" IsModal="true" ShowCloseIcon="@Cerrable" CloseOnEscape="@Cerrable"
+          CssClass="@($"kit-dialogo kit-dialogo-{Tamano.ToString().ToLowerInvariant()}")">
+    <DialogTemplates Header="@Encabezado" Content="@Contenido" FooterTemplate="@(Pie is null ? null : PieDelDialogo)" />
+    <DialogEvents Opened="@AlAbrirAsync" Closed="@AlCerrarAsync" />
+</SfDialog>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    [Parameter] public TamanoDeDialogo Tamano { get; set; } = TamanoDeDialogo.M;
+
+    /// <summary>El contenido: los campos, la tabla, el texto.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Las acciones del pie (un Boton principal y los demás).</summary>
+    [Parameter] public RenderFragment? Pie { get; set; }
+
+    /// <summary>El diálogo espera datos o está guardando: indicador sobre el contenido.</summary>
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Lo que salió mal, arriba del contenido. Vacío o nulo: nada.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Con la equis y con Esc. Falso sólo mientras algo no admite que se cierre (una firma en curso).</summary>
+    [Parameter] public bool Cerrable { get; set; } = true;
+
+    [Parameter] public EventCallback AlAbrir { get; set; }
+
+    [Parameter] public EventCallback AlCerrar { get; set; }
+
+    private RenderFragment Encabezado => @<span class="kit-dialogo-titulo">@Titulo</span>;
+
+    private RenderFragment Contenido => @<text>
+        @if (Visible)
+        {
+            @if (Error is { Length: > 0 } error)
+            {
+                <div class="aviso aviso-error kit-dialogo-error" role="alert">@error</div>
+            }
+            <IndicadorDeCarga Cargando="@Cargando">@ChildContent</IndicadorDeCarga>
+        }
+    </text>;
+
+    private RenderFragment PieDelDialogo => @<div class="kit-dialogo-pie">@Pie</div>;
+
+    private async Task CambiarVisibilidadAsync(bool visible)
+    {
+        Visible = visible;
+        await VisibleChanged.InvokeAsync(visible);
+    }
+
+    private Task AlAbrirAsync() => AlAbrir.HasDelegate ? AlAbrir.InvokeAsync() : Task.CompletedTask;
+
+    private Task AlCerrarAsync() => AlCerrar.HasDelegate ? AlCerrar.InvokeAsync() : Task.CompletedTask;
+}

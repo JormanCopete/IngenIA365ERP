@@ -1,0 +1,14 @@
+@* Feature 036 (etapa 3, T323): un componente del catálogo en un estado (normal, con error, esperando…), con el estado escrito encima.
+   Ancha ocupa la fila entera (tablas, barras). *@
+<div class="kit-catalogo-muestra @(Ancha ? "campo-ancho" : null)">
+    <span class="kit-catalogo-estado">@Estado</span>
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Estado { get; set; } = "";
+
+    [Parameter] public bool Ancha { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

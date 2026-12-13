@@ -10,6 +10,12 @@ namespace IngenIA365ERP.Architecture.Tests.Principles;
 /// conoce y los pinta en el HTML— y el evento nunca se dispara. Así estuvo el plan de cuentas de
 /// la feature 009: la fila no elegía nada y «Nueva auxiliar» nunca se habilitaba. Es una prueba
 /// sobre el fuente porque ninguna de unidad ve un atributo HTML muerto.
+/// <para>
+/// Feature 036 (etapa 3, T325): reconoce el kit. <c>TablaDeDatos</c> y <c>ArbolDeDatos</c> no aceptan atributos que no conocen: un
+/// evento de Syncfusion escrito en ellos no se calla, revienta al abrir la pantalla. Lo que va es su <c>AlElegir</c> o su
+/// <c>AlAbrir</c>. Y el kit mismo tiene que llevar sus eventos dentro de <c>GridEvents</c>/<c>TreeGridEvents</c>, o sus
+/// <c>AlElegir</c> no se dispararían en ninguna pantalla.
+/// </para>
 /// </summary>
 public class LosEventosDeSyncfusionVanEnSuComponente
 {
@@ -22,7 +28,7 @@ public class LosEventosDeSyncfusionVanEnSuComponente
     ];
 
     /// <summary>La etiqueta de apertura completa del grid, con todos sus atributos (puede ocupar varias líneas).</summary>
-    private static readonly Regex Etiqueta = new(@"<Sf(?:Tree)?Grid\b[^>]*>", RegexOptions.Compiled | RegexOptions.Singleline);
+    private static readonly Regex Etiqueta = new(@"<(?:Sf(?:Tree)?Grid|TablaDeDatos|ArbolDeDatos)\b[^>]*>", RegexOptions.Compiled | RegexOptions.Singleline);
 
     private static readonly Regex Atributo = new(@"\s(" + string.Join("|", Eventos) + @")\s*=", RegexOptions.Compiled);
 
@@ -44,7 +50,26 @@ public class LosEventosDeSyncfusionVanEnSuComponente
 
         Assert.True(infractores.Count == 0,
             "Eventos de Syncfusion escritos como atributo del grid (no se disparan nunca): " +
-            "van en <GridEvents TValue=…> o <TreeGridEvents TValue=…> dentro del grid.\n  " +
+            "van en <GridEvents TValue=…> o <TreeGridEvents TValue=…> dentro del grid; en TablaDeDatos y ArbolDeDatos, AlElegir o AlAbrir.\n  " +
             string.Join("\n  ", infractores));
     }
+
+    [Theory]
+    [InlineData("TablaDeDatos.razor", "<GridEvents", "RowSelected=", "OnRecordDoubleClick=")]
+    [InlineData("ArbolDeDatos.razor", "<TreeGridEvents", "RowSelected=", "OnRecordDoubleClick=")]
+    public void El_kit_lleva_sus_eventos_dentro_de_su_componente(string archivo, string contenedor, params string[] eventos)
+    {
+        var fuente = File.ReadAllText(Path.Combine(RepoPath.FindRepoRoot(), "src", "Presentation", "IngenIA365ERP.Shared", "Components", "Kit", archivo));
+        var inicio = fuente.IndexOf(contenedor, StringComparison.Ordinal);
+        Assert.True(inicio >= 0, $"{archivo} no tiene {contenedor}: sus AlElegir y AlAbrir no se dispararían.");
+        var bloque = fuente[inicio..fuente.IndexOf("/>", inicio, StringComparison.Ordinal)];
+        foreach (var evento in eventos) Assert.Contains(evento, bloque, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("<TablaDeDatos Filas=\"@_filas\" RowSelected=\"@Abrir\">", true)]
+    [InlineData("<ArbolDeDatos Filas=\"@_cuentas\" Id=\"Id\" Padre=\"PadreId\" OnRecordDoubleClick=\"@Abrir\">", true)]
+    [InlineData("<TablaDeDatos Filas=\"@_filas\" AlElegir=\"@Abrir\">", false)]
+    public void Reconoce_las_tablas_del_kit(string etiqueta, bool infringe) =>
+        Assert.Equal(infringe, Etiqueta.Matches(etiqueta).Any(m => Atributo.IsMatch(m.Value)));
 }

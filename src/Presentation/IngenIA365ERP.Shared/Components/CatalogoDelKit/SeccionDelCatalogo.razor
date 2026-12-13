@@ -1,0 +1,22 @@
+@* Feature 036 (etapa 3, T323): una sección del catálogo del kit, un componente o un par. data-catalogo es su nombre en la prueba de
+   navegador, que saca la captura de referencia de cada sección. *@
+<section class="kit-catalogo-seccion" data-catalogo="@Clave" aria-labelledby="@($"catalogo-{Clave}")">
+    <h2 id="@($"catalogo-{Clave}")">@Titulo</h2>
+    @if (!string.IsNullOrWhiteSpace(Descripcion))
+    {
+        <p class="texto-tenue">@Descripcion</p>
+    }
+    <div class="rejilla-campos kit-catalogo-muestras">
+        @ChildContent
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Clave { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    [Parameter] public string? Descripcion { get; set; }
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

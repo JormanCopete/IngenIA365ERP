@@ -15,8 +15,10 @@ namespace IngenIA365ERP.Navegador.Tests.Infraestructura;
 /// <item>Si difiere, quedan en <c>TestResults/capturas</c> la esperada, la obtenida y la diferencia en rojo.</item>
 /// </list>
 /// </summary>
-public sealed class Capturas(ProductoCompleto producto, string recorrido)
+public sealed class Capturas(Func<IBrowser> navegador, string recorrido)
 {
+    public Capturas(ProductoCompleto producto, string recorrido) : this(() => producto.Navegador, recorrido) { }
+
     /// <summary>Un píxel cuenta como distinto si algún canal cambia más que esto (de 255).</summary>
     public const int UmbralPorCanal = 24;
 
@@ -104,7 +106,7 @@ public sealed class Capturas(ProductoCompleto producto, string recorrido)
 
     private async Task<Resultado> DiferenciaAsync(byte[] esperada, byte[] obtenida)
     {
-        await using var contexto = await producto.Navegador.NewContextAsync();
+        await using var contexto = await navegador().NewContextAsync();
         var lienzo = await contexto.NewPageAsync();
         var r = await lienzo.EvaluateAsync<Comparacion>(GuionDeComparacion, new
         {

@@ -1,0 +1,60 @@
+@* Feature 036 (etapa 3, T323): las tres tablas del kit. La tabla de detalle en sus estados (con filas, total, fila elegida y en alerta;
+   sin filas; esperando; con error), la tabla de datos con más de una página y el árbol. *@
+<SeccionDelCatalogo Clave="tabla-detalle" Titulo="Tabla de detalle"
+                    Descripcion="TablaDeDetalle: desglose corto de sólo lectura, tabla propia con los estilos de la grilla. Total en el pie; con AlElegir la fila se elige con clic o Enter.">
+    <Muestra Estado="Con filas, total, elegida y en alerta" Ancha="true">
+        <TablaDeDetalle TFila="DatosDelCatalogo.Cuota" Filas="@DatosDelCatalogo.Cuotas" Titulo="Cuotas pendientes" AlElegir="@((DatosDelCatalogo.Cuota c) => _cuota = c)"
+                        Elegida="@_cuota" EnAlerta="@(c => c.EnMora)">
+            <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" Formato="FormatoDeColumna.Entero" />
+            <ColumnaDeDetalle Titulo="Vence" Valor="@(c => c.Vence)" Formato="FormatoDeColumna.Fecha" />
+            <ColumnaDeDetalle Titulo="Capital" Valor="@(c => c.Capital)" Formato="FormatoDeColumna.Dinero" Total="true" />
+            <ColumnaDeDetalle Titulo="Interés" Valor="@(c => c.Interes)" Formato="FormatoDeColumna.Dinero" Total="true" />
+            <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" Total="true" />
+        </TablaDeDetalle>
+    </Muestra>
+    <Muestra Estado="Sin filas">
+        <TablaDeDetalle Filas="@SinCuotas" SinFilas="La persona no tiene cuotas pendientes.">
+            <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" />
+            <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" />
+        </TablaDeDetalle>
+    </Muestra>
+    <Muestra Estado="Esperando datos">
+        <TablaDeDetalle Filas="@SinCuotas" Cargando="true">
+            <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" />
+            <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" />
+        </TablaDeDetalle>
+    </Muestra>
+    <Muestra Estado="Con error">
+        <TablaDeDetalle Filas="@SinCuotas" Error="No se pudieron traer las cuotas: el servidor no respondió.">
+            <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" />
+            <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" />
+        </TablaDeDetalle>
+    </Muestra>
+</SeccionDelCatalogo>
+
+<SeccionDelCatalogo Clave="tabla-datos" Titulo="Tabla de datos"
+                    Descripcion="TablaDeDatos sobre SfGrid: ordena, filtra, elige columnas y pagina de a 20 (el tamaño que la persona elija se le recuerda).">
+    <Muestra Estado="Lista de 25 filas" Ancha="true">
+        <TablaDeDatos Filas="@DatosDelCatalogo.Asociados">
+            <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Codigo)" Titulo="Código" Formato="FormatoDeColumna.Entero" EsClave="true" />
+            <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Nombre)" Titulo="Nombre" />
+            <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Ciudad)" Titulo="Ciudad" />
+            <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Saldo)" Titulo="Saldo" Formato="FormatoDeColumna.Dinero" />
+            <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Ingreso)" Titulo="Ingreso" Formato="FormatoDeColumna.Fecha" />
+        </TablaDeDatos>
+    </Muestra>
+</SeccionDelCatalogo>
+
+<SeccionDelCatalogo Clave="arbol" Titulo="Árbol" Descripcion="ArbolDeDatos sobre SfTreeGrid: filas planas que dicen su padre; la primera columna abre y cierra.">
+    <Muestra Estado="Centros de costo" Ancha="true">
+        <ArbolDeDatos Filas="@DatosDelCatalogo.Centros" Id="@nameof(DatosDelCatalogo.Centro.Id)" Padre="@nameof(DatosDelCatalogo.Centro.PadreId)">
+            <ColumnaDeArbol Campo="@nameof(DatosDelCatalogo.Centro.Nombre)" Titulo="Centro de costo" />
+            <ColumnaDeArbol Campo="@nameof(DatosDelCatalogo.Centro.Presupuesto)" Titulo="Presupuesto" Formato="FormatoDeColumna.Dinero" />
+        </ArbolDeDatos>
+    </Muestra>
+</SeccionDelCatalogo>
+
+@code {
+    private static readonly IReadOnlyList<DatosDelCatalogo.Cuota> SinCuotas = [];
+    private DatosDelCatalogo.Cuota? _cuota = DatosDelCatalogo.Cuotas[0];
+}

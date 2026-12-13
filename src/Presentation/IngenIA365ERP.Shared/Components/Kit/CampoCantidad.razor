@@ -1,0 +1,21 @@
+@inherits CampoDelKit<decimal?>
+@* Feature 036 (etapa 3, T317): una cantidad (unidades, kilos, galones) con el mismo motor que el dinero (research.md §1): CampoDeValor
+   con LecturaDeValor. Entera salvo que se digan sus decimales; muestra los decimales sólo si la cantidad los tiene. *@
+<MarcoDeCampo Campo="this">
+    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender"
+                  Decimales="@Decimales" DecimalesSoloSiHay="true" PermiteNegativos="@PermiteNegativos"
+                  Placeholder="@Placeholder" Deshabilitado="@Deshabilitado" SoloLectura="@SoloLectura" @attributes="AtributosDelControl()" />
+</MarcoDeCampo>
+
+@code {
+    /// <summary>Decimales admitidos (los de la unidad de medida); 0, entera.</summary>
+    [Parameter] public int Decimales { get; set; }
+
+    [Parameter] public bool PermiteNegativos { get; set; }
+
+    private string? _motivo;
+
+    protected override string? ErrorPropio => _motivo;
+
+    private void AlNoEntender(string? motivo) => _motivo = motivo;
+}
