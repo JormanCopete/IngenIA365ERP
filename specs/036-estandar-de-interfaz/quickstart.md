@@ -70,3 +70,16 @@ capturas de referencia de Linux, cada corrida las deja en el artefacto «captura
 - Antes y después de cambiar una ventana del piloto (etapa 4).
 - Antes de integrar el cambio de cultura de la etapa 3.
 - Al cerrar una etapa. Usan contenedores: una sola vez al final, no mientras se trabaja.
+
+## El catálogo del kit (etapa 3)
+
+`Navegador.Tests.Kit` abre el catálogo vivo (`/dev/kit`) y compara una captura por componente (`Capturas/windows/kit/`); además recorre con
+Enter las líneas de un documento y cierra los diálogos con Esc. **No usa contenedores ni la API**: publica el sitio y lo arranca como
+`Staging`, con el navegador en **inglés** a propósito, para que se note si la cultura es-CO vuelve a depender del idioma del navegador.
+
+```powershell
+dotnet test tests/IngenIA365ERP.Navegador.Tests --no-build --filter "FullyQualifiedName~Navegador.Tests.Kit"
+```
+
+Después de cambiar un componente del kit o el catálogo, con `NAVEGADOR_PUBLICAR=1`. Una captura de referencia nueva se escribe sola si
+no existe; para regenerarla, se borra el archivo y se revisa la imagen nueva en el diff.

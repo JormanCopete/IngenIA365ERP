@@ -177,7 +177,7 @@ Cada una guarda su lista en `tests/IngenIA365ERP.Architecture.Tests/Principles/P
 
 ---
 
-## Etapa 3 — El kit sobre Syncfusion (US4, P2) — no en esta sesión
+## Etapa 3 — El kit sobre Syncfusion (US4, P2)
 
 **Meta**: los componentes del estándar con las medidas ya puestas, y el catálogo vivo que el dueño aprueba.
 
@@ -185,30 +185,31 @@ Cada una guarda su lista en `tests/IngenIA365ERP.Architecture.Tests/Principles/P
 
 **Riesgo para producción**: bajo. Lo único visible es el cambio de cultura, que se valida primero en QA.
 
-- [ ] T300 [US4] Cultura `es-CO` y textos de Syncfusion en español, una sola vez para la web y la app instalable
+- [x] T300 [US4] Cultura `es-CO` y textos de Syncfusion en español, una sola vez para la web y la app instalable
       (`src/Presentation/IngenIA365ERP.Web.Client/Program.cs`, `IngenIA365ERP.Web/Program.cs`, `IngenIA365ERP.App/MauiProgram.cs`), **en un PR aparte**,
-      validado en QA con las capturas de la etapa 1.
-- [ ] T301 [US4] `Components/Kit/` y sus estilos en `wwwroot/css/componentes.css` (medidas de `tokens.css`); `tests/IngenIA365ERP.Shared.Tests/Kit/`.
-- [ ] T310 [P] [US4] `Kit/TablaDeDatos.razor` sobre `SfGrid`: paginar, ordenar, filtrar, elegir columnas; tamaño de página único y recordado por usuario;
+      validado en QA con las capturas de la etapa 1. *(Por encargo fue en el PR de la etapa 3, en commits aislados; con el navegador en
+      es-419 o en inglés la aplicación no arrancaba hasta cargar todos los datos de idioma. No obligó a regenerar capturas.)*
+- [x] T301 [US4] `Components/Kit/` y sus estilos en `wwwroot/css/componentes.css` (medidas de `tokens.css`); `tests/IngenIA365ERP.Shared.Tests/Kit/`.
+- [x] T310 [P] [US4] `Kit/TablaDeDatos.razor` sobre `SfGrid`: paginar, ordenar, filtrar, elegir columnas; tamaño de página único y recordado por usuario;
       indicador de carga puesto.
-- [ ] T311 [P] [US4] `Kit/TablaDeDetalle.razor`: el motor que cerró la etapa 0 (`research.md` §3): tabla propia con los estilos de la grilla.
-- [ ] T312 [P] [US4] `Kit/LineasDeDocumento.razor`: el motor que cerró la etapa 0 (`research.md` §2): la tabla de líneas propia de hoy; mismo recorrido de Enter y Tab y lector.
-- [ ] T313 [P] [US4] `Kit/ArbolDeDatos.razor` sobre `SfTreeGrid`.
-- [ ] T314 [P] [US4] `Kit/Dialogo.razor` sobre `SfDialog`, tamaños S 560, M 720, L 900, XL 1.100 y Completo.
-- [ ] T315 [P] [US4] `Kit/Pestanas.razor` sobre `SfTab`.
-- [ ] T316 [P] [US4] `Kit/CampoTexto.razor` y `Kit/CampoNota.razor` sobre `SfTextBox`.
-- [ ] T317 [P] [US4] `Kit/CampoDinero.razor` y `Kit/CampoCantidad.razor`: el motor que cerró la etapa 0 (`research.md` §1): `CampoDeValor` con `LecturaDeValor`.
-- [ ] T318 [P] [US4] `Kit/CampoFecha.razor` y `Kit/RangoDeFechas.razor` sobre `SfDatePicker` y `SfDateRangePicker`.
-- [ ] T319 [P] [US4] `Kit/CampoLista.razor` (`SfDropDownList`) y `Kit/SelectorDeCatalogo.razor` (`SfComboBox` con búsqueda en el servidor).
-- [ ] T320 [P] [US4] `Kit/CampoCasilla.razor`, `Kit/CampoInterruptor.razor` (`SfCheckBox`, `SfSwitch`); `SeleccionMultiple` pasa al kit.
-- [ ] T321 [P] [US4] `Kit/Boton.razor` y `Kit/BarraDeAcciones.razor` (`SfButton`, `SfToolbar`): cuatro variantes, dos tamaños.
-- [ ] T322 [US4] Cada componente: contrato de teclado (F1, Enter avanza, selección al entrar), estado de espera y de error, prueba de bUnit, y su marca
+- [x] T311 [P] [US4] `Kit/TablaDeDetalle.razor`: el motor que cerró la etapa 0 (`research.md` §3): tabla propia con los estilos de la grilla.
+- [x] T312 [P] [US4] `Kit/LineasDeDocumento.razor`: el motor que cerró la etapa 0 (`research.md` §2): la tabla de líneas propia de hoy; mismo recorrido de Enter y Tab y lector.
+- [x] T313 [P] [US4] `Kit/ArbolDeDatos.razor` sobre `SfTreeGrid`.
+- [x] T314 [P] [US4] `Kit/Dialogo.razor` sobre `SfDialog`, tamaños S 560, M 720, L 900, XL 1.100 y Completo.
+- [x] T315 [P] [US4] `Kit/Pestanas.razor` sobre `SfTab`.
+- [x] T316 [P] [US4] `Kit/CampoTexto.razor` y `Kit/CampoNota.razor` sobre `SfTextBox`.
+- [x] T317 [P] [US4] `Kit/CampoDinero.razor` y `Kit/CampoCantidad.razor`: el motor que cerró la etapa 0 (`research.md` §1): `CampoDeValor` con `LecturaDeValor`.
+- [x] T318 [P] [US4] `Kit/CampoFecha.razor` y `Kit/RangoDeFechas.razor` sobre `SfDatePicker` y `SfDateRangePicker`.
+- [x] T319 [P] [US4] `Kit/CampoLista.razor` (`SfDropDownList`) y `Kit/SelectorDeCatalogo.razor` (`SfComboBox` con búsqueda en el servidor).
+- [x] T320 [P] [US4] `Kit/CampoCasilla.razor`, `Kit/CampoInterruptor.razor` (`SfCheckBox`, `SfSwitch`); `SeleccionMultiple` pasa al kit.
+- [x] T321 [P] [US4] `Kit/Boton.razor` y `Kit/BarraDeAcciones.razor` (`SfButton`, `SfToolbar`): cuatro variantes, dos tamaños.
+- [x] T322 [US4] Cada componente: contrato de teclado (F1, Enter avanza, selección al entrar), estado de espera y de error, prueba de bUnit, y su marca
       «existe» en `EstandarDeInterfaz` (entra en vigor la exigencia de la etapa 2 para ese componente).
-- [ ] T323 [US4] Catálogo vivo `Pages/Dev/Kit.razor` (`/dev/kit`, sólo fuera de producción): cada componente en cada estado; capturas de referencia.
-- [ ] T324 [US4] Las cinco plantillas de molde en `docs/manual/estandar-de-interfaz.md` y en la habilidad «pantalla nueva».
-- [ ] T325 [US4] Ajustar `LosCamposConTeclasPropiasLoDicen`, `LasPantallasDeCobroSonAgiles` y `LosEventosDeSyncfusionVanEnSuComponente` para que reconozcan
+- [x] T323 [US4] Catálogo vivo `Pages/Dev/Kit.razor` (`/dev/kit`, sólo fuera de producción): cada componente en cada estado; capturas de referencia.
+- [x] T324 [US4] Las cinco plantillas de molde en `docs/manual/estandar-de-interfaz.md` y en la habilidad «pantalla nueva».
+- [x] T325 [US4] Ajustar `LosCamposConTeclasPropiasLoDicen`, `LasPantallasDeCobroSonAgiles` y `LosEventosDeSyncfusionVanEnSuComponente` para que reconozcan
       el kit; repetir la comprobación de la etapa 2 con un agente sin contexto previo.
-- [ ] T326 [US4] Cierre: aprobación del catálogo por el dueño; PR de la etapa 3.
+- [ ] T326 [US4] Cierre: aprobación del catálogo por el dueño; PR de la etapa 3. *(PR abierto; falta la aprobación del dueño.)*
 
 ---
 
