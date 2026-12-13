@@ -311,11 +311,14 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
         var tieneCodigo = !string.IsNullOrWhiteSpace(d.UniqueCode);
         if (lectura == LecturaDeEstadoConecta.Validado && tieneCodigo)
         {
-            foreach (var tipo in new[] { TipoDeArtefacto.ApplicationResponse, TipoDeArtefacto.XmlFirmado, TipoDeArtefacto.AttachedDocument })
+            // 2026-12-12: validado en cuanto la DIAN decide. Basta el código único y el QR —el que Conecta publica o, mientras no lo publique,
+            // el del XML firmado—; la respuesta de validación y el AttachedDocument los baja el seguimiento. Antes se esperaban los tres archivos
+            // aquí, en serie, y el documento quedaba «en proceso» hasta que el proveedor los entregaba.
+            if (string.IsNullOrWhiteSpace(qr) && !string.IsNullOrWhiteSpace(d.QrUrl)) qr = d.QrUrl.Trim();
+            if (string.IsNullOrWhiteSpace(qr) && await ArtefactoAsync(sesion, d, TipoDeArtefacto.XmlFirmado, cronometro, ct) is { } firmado)
             {
-                var a = await ArtefactoAsync(sesion, d, tipo, cronometro, ct);
-                if (a is null) break;
-                artefactos.Add(a);
+                artefactos.Add(firmado);
+                qr = Qr(firmado);
             }
         }
         else if (lectura == LecturaDeEstadoConecta.Rechazado)
@@ -332,7 +335,7 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
             .Where(e => e.ToStatus is "Accepted" or "AcceptedWithNotices")
             .Select(e => (DateTimeOffset?)e.At)
             .FirstOrDefault();
-        return TraductorDeResultadosConecta.DeDocumento(d, artefactos, qr, validadoEn, cronometro.ElapsedMilliseconds);
+        return TraductorDeResultadosConecta.DeDocumento(d, artefactos, qr, validadoEn, cronometro.ElapsedMilliseconds, respuestaPorDescargar: true);
     }
 
     private async Task<ArtefactoDelCanal?> ArtefactoAsync(Sesion sesion, DocumentoConecta d, TipoDeArtefacto tipo, Stopwatch cronometro, CancellationToken ct)
@@ -390,8 +393,8 @@ public sealed class CanalConecta : ICanalDeEmisionElectronica, IDeclaraParametro
             var artefacto = await ArtefactoAsync(sesion, documento!, tipo, cronometro, ct);
             return artefacto is null
                 ? ResultadoDeCanal.Sin(ChannelOutcome.NotFound, cronometro.ElapsedMilliseconds)
-                : new ResultadoDeCanal(ChannelOutcome.Validated, referencia.UniqueCode, null, null, null, null, [], [artefacto],
-                    documento!.Id.ToString("D"), null, null, cronometro.ElapsedMilliseconds);
+                : new ResultadoDeCanal(ChannelOutcome.Validated, referencia.UniqueCode, null, tipo == TipoDeArtefacto.XmlFirmado ? Qr(artefacto) : null,
+                    null, null, [], [artefacto], documento!.Id.ToString("D"), null, null, cronometro.ElapsedMilliseconds);
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

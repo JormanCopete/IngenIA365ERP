@@ -128,8 +128,12 @@ public static class TraductorDeResultadosConecta
     };
 
     /// <summary>El resultado de un documento decidido o no (§7), con los artefactos que ya se descargaron.</summary>
+    /// <param name="respuestaPorDescargar">
+    /// 2026-12-12: si con el código único y el QR, sin los tres archivos, el documento ya se da por validado y los archivos los baja el seguimiento
+    /// (<see cref="ResultadoDeCanal.RespuestaPorDescargar"/>). Falso: exige los tres, como antes.
+    /// </param>
     public static ResultadoDeCanal DeDocumento(DocumentoConecta d, IReadOnlyList<ArtefactoDelCanal> artefactos, string? qr, DateTimeOffset? validadoEn,
-        long duracionMs)
+        long duracionMs, bool respuestaPorDescargar = false)
     {
         var crudo = Recortar(d.ProviderStatusCode is { Length: > 0 } p ? $"{d.Status}/{p}" : d.Status, 20);
         var dian = Recortar(d.DianStatusCode, 10);
@@ -155,7 +159,11 @@ public static class TraductorDeResultadosConecta
                     && artefactos.Any(a => a.Tipo == TipoDeArtefacto.ApplicationResponse)
                     && artefactos.Any(a => a.Tipo == TipoDeArtefacto.XmlFirmado)
                     && artefactos.Any(a => a.Tipo == TipoDeArtefacto.AttachedDocument);
-                if (!completo) return EnProceso("La DIAN decidió y Conecta todavía prepara los archivos; se vuelve a consultar.");
+                var porDescargar = !completo && respuestaPorDescargar && tieneCodigo && !string.IsNullOrWhiteSpace(qr);
+                if (!completo && !porDescargar)
+                    return EnProceso(tieneCodigo && respuestaPorDescargar
+                        ? "La DIAN decidió y Conecta todavía no publica el QR; se vuelve a consultar."
+                        : "La DIAN decidió y Conecta todavía prepara los archivos; se vuelve a consultar.");
                 var conNotificaciones = string.Equals(d.Status, "AcceptedWithNotices", StringComparison.Ordinal);
                 IReadOnlyList<MensajeDelCanal> mensajes = conNotificaciones
                     ? [new MensajeDelCanal(d.DianStatusCode ?? ReglaNotificacion, TipoDeMensajeDelCanal.Notificacion,
@@ -163,7 +171,7 @@ public static class TraductorDeResultadosConecta
                     : [];
                 return new ResultadoDeCanal(conNotificaciones ? ChannelOutcome.ValidatedWithNotices : ChannelOutcome.Validated,
                     d.UniqueCode, tipoDeCodigo ?? "CUFE", qr, validadoEn ?? d.UpdatedAt, d.SubtypeCode, mensajes, artefactos, referencia, crudo, dian,
-                    duracionMs);
+                    duracionMs) { RespuestaPorDescargar = porDescargar };
             }
             case LecturaDeEstadoConecta.Rechazado:
             {

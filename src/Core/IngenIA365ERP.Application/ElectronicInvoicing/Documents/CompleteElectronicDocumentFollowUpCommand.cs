@@ -57,7 +57,8 @@ public sealed class SeguimientoDelDocumento(
     IDateTimeService reloj,
     ILogger<SeguimientoDelDocumento> logger,
     GeneracionDeRepresentacion? representacion = null,
-    EntregaAlComprador? entrega = null)
+    EntregaAlComprador? entrega = null,
+    ArtefactosPendientesDelCanal? pendientesDelCanal = null)
 {
     /// <summary>Cuánto después de registrarse se agenda el primer seguimiento: después del primer intento ante el canal.</summary>
     public static readonly TimeSpan PrimeraEspera = TimeSpan.FromMinutes(1);
@@ -121,6 +122,10 @@ public sealed class SeguimientoDelDocumento(
             }
 
             if (!EntregaAlComprador.Entregable(documento.Status)) return null; // lo vuelve a agendar el intento que lo deje entregable
+
+            // 2026-12-12: lo que el canal dejó para después de validar (XML firmado, AttachedDocument, respuesta de validación), antes de la
+            // representación y del correo, que lleva el AttachedDocument.
+            if (pendientesDelCanal is not null && await pendientesDelCanal.CompletarAsync(documento, version, ct) is { } faltan) return faltan;
 
             byte[]? pdf = null;
             if (representacion is not null && version.GraphicPdfAttachmentPublicId is null)
