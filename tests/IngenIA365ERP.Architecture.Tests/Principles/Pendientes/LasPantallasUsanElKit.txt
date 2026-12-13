@@ -108,7 +108,7 @@ src/Presentation/IngenIA365ERP.Shared/Components/Pos/ConteoPorDenominaciones.raz
 src/Presentation/IngenIA365ERP.Shared/Components/Pos/LineasDeVenta.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Components/Pos/LotesDeDatafono.razor = 4
 src/Presentation/IngenIA365ERP.Shared/Components/Pos/MovimientoDeEfectivoDelPos.razor = 2
-src/Presentation/IngenIA365ERP.Shared/Components/Pos/PendientesDeEntrega.razor = 5
+src/Presentation/IngenIA365ERP.Shared/Components/Pos/PendientesDeEntrega.razor = 6
 src/Presentation/IngenIA365ERP.Shared/Components/Pos/VentasParaReimprimir.razor = 16
 src/Presentation/IngenIA365ERP.Shared/Components/Recaudo/AprobacionPresenteDeRecaudo.razor = 8
 src/Presentation/IngenIA365ERP.Shared/Components/Recaudo/ConteoDeBilletes.razor = 2
@@ -153,6 +153,7 @@ src/Presentation/IngenIA365ERP.Shared/Components/Ventas/EstadoElectronico.razor 
 src/Presentation/IngenIA365ERP.Shared/Components/Ventas/EvaluacionDeCredito.razor = 5
 src/Presentation/IngenIA365ERP.Shared/Components/Ventas/FiltrosDeCotizaciones.razor = 7
 src/Presentation/IngenIA365ERP.Shared/Components/Ventas/RemisionesPorFacturar.razor = 3
+src/Presentation/IngenIA365ERP.Shared/Components/Ventas/ResultadoDeFactura.razor = 6
 src/Presentation/IngenIA365ERP.Shared/Layout/MainLayout.razor = 3
 src/Presentation/IngenIA365ERP.Shared/Layout/NavMenu.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Layout/NavMenuGroup.razor = 1
@@ -545,7 +546,7 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/Informes.razor = 22
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/ListaDePrecios.razor = 26
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/ListasDePrecios.razor = 21
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/NotasDebito.razor = 6
-src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/NuevaFactura.razor = 22
+src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/NuevaFactura.razor = 20
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/NuevaNotaCredito.razor = 15
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/Pedidos.razor = 4
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/Promociones.razor = 32
