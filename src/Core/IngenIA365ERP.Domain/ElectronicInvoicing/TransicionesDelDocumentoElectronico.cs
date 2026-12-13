@@ -27,8 +27,14 @@ public enum EventoDelDocumentoElectronico
 /// <summary>
 /// Lo que respondió el canal, reducido a lo que la máquina necesita: el resultado uniforme y si trajo el código único
 /// (CUFE, CUDE o CUDS) y la respuesta de validación (<c>ApplicationResponse</c>). (nuevo)
+/// <para>
+/// <paramref name="RespuestaPorDescargar"/> (2026-12-12): la DIAN ya decidió y el canal la publica con el código único y el QR, pero sus archivos
+/// (respuesta de validación, XML firmado, <c>AttachedDocument</c>) los baja después el seguimiento. Cuenta como la respuesta: el documento queda
+/// validado en cuanto la DIAN decide, no cuando el proveedor termina de preparar los archivos.
+/// </para>
 /// </summary>
-public sealed record RespuestaDelCanal(ChannelOutcome Resultado, bool TieneCodigoUnico = false, bool TieneRespuestaDeValidacion = false);
+public sealed record RespuestaDelCanal(ChannelOutcome Resultado, bool TieneCodigoUnico = false, bool TieneRespuestaDeValidacion = false,
+    bool RespuestaPorDescargar = false);
 
 /// <summary>
 /// El veredicto de <see cref="TransicionesDelDocumentoElectronico.Aplicar"/>: procede hacia <see cref="Hacia"/> con sus
@@ -218,11 +224,15 @@ public static class TransicionesDelDocumentoElectronico
         };
     }
 
-    /// <summary>Validado, validado con notificaciones, rechazado o —si falta el código o la respuesta— enviado.</summary>
+    /// <summary>
+    /// Validado, validado con notificaciones, rechazado o —si falta el código o la respuesta— enviado. La respuesta que el canal publica para
+    /// descargar después (<see cref="RespuestaDelCanal.RespuestaPorDescargar"/>) cuenta como respuesta.
+    /// </summary>
     private static ResultadoDeTransicion Definitivo(RespuestaDelCanal respuesta) => respuesta.Resultado switch
     {
         ChannelOutcome.Validated or ChannelOutcome.ValidatedWithNotices
-            when !(respuesta.TieneCodigoUnico && respuesta.TieneRespuestaDeValidacion) => ResultadoDeTransicion.A(ElectronicDocumentStatus.Sent),
+            when !(respuesta.TieneCodigoUnico && (respuesta.TieneRespuestaDeValidacion || respuesta.RespuestaPorDescargar))
+            => ResultadoDeTransicion.A(ElectronicDocumentStatus.Sent),
         ChannelOutcome.Validated => ResultadoDeTransicion.A(ElectronicDocumentStatus.Validated),
         ChannelOutcome.ValidatedWithNotices => ResultadoDeTransicion.A(ElectronicDocumentStatus.ValidatedWithNotices),
         ChannelOutcome.Rejected => ResultadoDeTransicion.A(ElectronicDocumentStatus.Rejected) with { RechazadoPor = RejectedBy.Dian },

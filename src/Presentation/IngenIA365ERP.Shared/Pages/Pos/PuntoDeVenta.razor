@@ -1396,7 +1396,11 @@
         // completa por correo al validarse. Se avisa sin detener la caja.
         if (tirilla?.Electronic is { } electronica && string.IsNullOrEmpty(electronica.UniqueCode)
             && electronica.Legend?.Contains("pendiente de validación DIAN", StringComparison.OrdinalIgnoreCase) == true)
-            await Notification.InfoAsync("La DIAN aún no valida esta venta: la tirilla salió sin código único y la emisión sigue sola.");
+        {
+            await Notification.InfoAsync("La DIAN aún no valida esta venta: la tirilla salió sin código único. Cuando valide, «Pendientes de entrega» lo avisa para imprimirla con CUFE.");
+            // 2026-12-12: el panel la sigue sola hasta que valide (no imprime solo).
+            if (_pendientes is not null) await _pendientes.ActualizarAsync();
+        }
 
         // Feature 023 (D5): con «Imprimir directo» la tirilla no se muestra: salen las copias de la caja y la pantalla queda lista para la
         // venta siguiente. Si la impresión falla, se muestra como siempre para reimprimir (Ctrl+Alt+R).

@@ -127,7 +127,10 @@ public sealed record EmisionConecta(
     TotalesConecta? Totals,
     bool Replayed);
 
-/// <summary><c>DocumentSummary</c>.</summary>
+/// <summary>
+/// <c>DocumentSummary</c>. <c>QrUrl</c> (2026-12-12, Conecta v0.1.11): el QR tal como va en el XML firmado (la URL del catálogo de la DIAN con el
+/// CUFE/CUDE), desde que hay código único; con una versión anterior de Conecta llega nulo y el QR se lee del XML.
+/// </summary>
 public sealed record DocumentoConecta(
     Guid Id,
     string Family,
@@ -146,7 +149,8 @@ public sealed record DocumentoConecta(
     DateTimeOffset UpdatedAt,
     string? ProviderCode = null,
     string? ProviderDocumentId = null,
-    string? ProviderStatusCode = null);
+    string? ProviderStatusCode = null,
+    string? QrUrl = null);
 
 /// <summary><c>TimelineEntry</c>.</summary>
 public sealed record EntradaDeLineaDeTiempoConecta(DateTimeOffset At, string Kind, string? FromStatus, string? ToStatus, string? Description);

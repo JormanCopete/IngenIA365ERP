@@ -172,7 +172,7 @@ public class TopeMuerteYSeguimientoTests
     private SeguimientoDelDocumento SeguimientoConRepresentacion(IRepresentacionGraficaRenderer renderer) => new(_s.E.Db,
         new ArrendamientoEnMemoria(_s.E.Db), _s.Artefactos(), _s.Esperas, Topes(), _s.Alertas, _s.E.Reloj, NullLogger<SeguimientoDelDocumento>.Instance,
         new GeneracionDeRepresentacion(_s.E.Db, _s.Artefactos(), NullLogger<GeneracionDeRepresentacion>.Instance, renderer,
-            new RepresentacionDelProveedor(_s.E.Db, new RegistroDeCanales(_s.Canal), _s.E.Credenciales, _s.E.Tenant)));
+            new RepresentacionDelProveedor(new RegistroDeCanales(_s.Canal), new DescargaDelCanal(_s.E.Db, new RegistroDeCanales(_s.Canal), _s.E.Credenciales, _s.E.Tenant))));
 
     /// <summary>Una factura validada de una vigencia con la representación del proveedor, con su canal que devuelve PDF.</summary>
     private async Task<(ElectronicDocument Doc, IRepresentacionGraficaRenderer Renderer)> ValidadaConPdfDelProveedorAsync()
