@@ -89,7 +89,7 @@ public class BotonTests : PruebaDelKit
     }
 
     [Fact]
-    public void La_barra_pone_cada_accion_como_boton_y_deshabilitada_las_apaga_todas()
+    public async Task La_barra_pone_cada_accion_como_boton_y_deshabilitada_las_apaga_todas()
     {
         var clics = 0;
         var cut = Render<BarraDeAcciones>(p => p
@@ -103,10 +103,12 @@ public class BotonTests : PruebaDelKit
         botones.Select(b => b.TextContent.Trim()).Should().Contain(["Guardar", "Imprimir"]);
         cut.FindAll("button.e-primary").Should().ContainSingle().Which.TextContent.Trim().Should().Be("Guardar");
 
-        cut.FindAll("button.e-primary").Single().Click();
+        // SfToolbar se vuelve a pintar solo, desde otro hilo, justo después de la primera pintada. Si el clic llega mientras pinta,
+        // queda en cola y Click() vuelve sin esperarlo: ClickAsync espera a que la acción corra.
+        await cut.FindAll("button.e-primary").Single().ClickAsync(new MouseEventArgs());
         clics.Should().Be(1);
 
         cut.Render(p => p.Add(b => b.Deshabilitada, true));
-        cut.FindAll("button.e-btn").Should().OnlyContain(b => b.HasAttribute("disabled"));
+        cut.WaitForAssertion(() => cut.FindAll("button.e-btn").Should().OnlyContain(b => b.HasAttribute("disabled")));
     }
 }
