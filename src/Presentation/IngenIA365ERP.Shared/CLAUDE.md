@@ -108,8 +108,9 @@ escriba fuera del kit lo cumple a mano:
 
 ## Espera
 
-Toda grilla, formulario o panel que espera datos va dentro de `<IndicadorDeCarga Cargando="@_carga.Activa">`, con una
-`EstadoDeCarga` por zona: `using var carga = _carga.Iniciar();` en el método que carga o guarda, y se apaga sola. El velo global
+Toda grilla, formulario o panel que espera datos lo dice. Las tablas, las líneas, el diálogo y las pestañas del kit lo traen
+(`Cargando`); otra zona va dentro de `<IndicadorDeCarga Cargando="@_carga.Activa">`. En los dos casos, una `EstadoDeCarga` por zona:
+`using var carga = _carga.Iniciar();` en el método que carga o guarda, y se apaga sola. El velo global
 (`ILoadingService`) no se usa para esto. Lo exige `LasPantallasDicenQueEstanCargando`; al migrar un módulo se agrega a su lista
 `ModulosMigrados`. Receta: [docs/manual/indicador-de-carga.md](../../../docs/manual/indicador-de-carga.md).
 

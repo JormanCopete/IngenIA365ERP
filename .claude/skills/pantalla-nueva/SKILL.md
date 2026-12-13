@@ -26,7 +26,8 @@ Si no dice qué pantalla es, en qué módulo va y qué hace el usuario en ella, 
 1. `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`: la tabla del estándar, las medidas, los moldes, el teclado y la espera.
 2. La guía de la carpeta del módulo, si la tiene (`Pages/Recaudo`, `Pages/Pos`, `Pages/Ventas`, `Pages/Compras`,
    `Pages/Contabilidad`, `Pages/Cartera`).
-3. Una pantalla vecina del mismo molde, para seguir sus nombres, su cliente de la API y sus textos.
+3. Una pantalla vecina del mismo molde, para seguir sus nombres, su cliente de la API y sus textos; **no su marcado**: las pantallas
+   de referencia todavía no están en el kit (pasan en la etapa 4). El marcado sale de la plantilla.
 
 ## 2. Elige el molde
 
@@ -73,8 +74,16 @@ del módulo (`Services/`) y sus DTO. La forma (zonas, espera, errores, teclado) 
   `CampoLista` y `SelectorDeCatalogo`, `TItem` y `TValor`.
 - **400 líneas como máximo.** Parte por zonas desde el principio: cada pestaña, diálogo o panel grande es un componente en
   `Components/<Módulo>/`; la lógica que no es de pantalla va a `Services/`.
-- **La pantalla no decide reglas de negocio**: muestra lo que responde la API y manda lo que el usuario hizo. Permisos con
-  `PermissionGate`; la sesión la pone el handler, nunca la pantalla.
+- **La pantalla no decide reglas de negocio**: muestra lo que responde la API y manda lo que el usuario hizo. Lo obligatorio sí se
+  revisa también en la pantalla antes de mandar, y cada falta se dice en el `Error` de su campo (Principio VIII; `EstaCompleta` en
+  la plantilla de lista con ficha). Lo que la persona puede ver o hacer según su permiso, con `PermissionGate` y el permiso del
+  módulo (las plantillas no traen ninguno: cada módulo tiene los suyos). La sesión la pone el handler, nunca la pantalla.
+- **Sin ratón**: lo que se hace con una fila de `TablaDeDatos` va también en una acción de la barra que use la fila elegida
+  (`AlElegir`); el doble clic (`AlAbrir`) es un atajo.
+- **Una sola manera de buscar**: si la búsqueda va a la API, la tabla lleva `Filtrar="false"`.
+- **Casilla o interruptor**: en una ficha que se guarda con «Guardar», todo sí o no es `CampoCasilla`; `CampoInterruptor` sólo para
+  lo que rige en cuanto se mueve. **Tamaño del diálogo**: `M` para un formulario corto (la ficha de un catálogo), `S` para una
+  confirmación o un motivo, `L` y `XL` para fichas con secciones o tablas.
 - **Textos** en español llano, sin códigos técnicos y sin nombrar al sistema anterior.
 - Si la página entra al menú, su enlace apunta a un `@page` que existe, con su permiso y su módulo.
 

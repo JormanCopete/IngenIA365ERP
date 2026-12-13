@@ -4,7 +4,11 @@
 
 @* Molde «Lista con ficha» del estándar de interfaz (feature 036). Plantilla de .claude/skills/pantalla-nueva/plantillas/.
    Cambie la ruta, los textos, el modelo y el cliente de la API (al final de @code); la forma se queda: filtros, barra, tabla y la
-   ficha en un diálogo. Guardar cierra la ficha y vuelve a traer la lista, no recarga la pantalla. *@
+   ficha en un diálogo. Guardar cierra la ficha y vuelve a traer la lista, no recarga la pantalla.
+   - La búsqueda va a la API; por eso la tabla no trae su propia fila de filtros (Filtrar="false"): una sola manera de buscar.
+   - La ficha se abre sin ratón: las flechas eligen la fila (AlElegir) y «Abrir» la abre; el doble clic (AlAbrir) es un atajo.
+   - Lo obligatorio se revisa aquí antes de mandar y se dice en el campo (Error); la API lo revisa otra vez y lo que responda se dice
+     arriba de la ficha (Principio VIII). *@
 <PageTitle>Agencias</PageTitle>
 
 <div class="pagina">
@@ -17,9 +21,11 @@
     <BarraDeAcciones>
         <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@CargarAsync" data-principal />
         <Accion Texto="Nueva agencia" Icono="e-icons e-plus" AlPulsar="@Nueva" />
+        <Accion Texto="Abrir" Icono="e-icons e-edit" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => Abrir(_elegida!))" />
     </BarraDeAcciones>
 
-    <TablaDeDatos TFila="Fila" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" AlAbrir="@Abrir">
+    <TablaDeDatos TFila="Fila" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" Filtrar="false"
+                  AlElegir="@(f => _elegida = f)" AlAbrir="@Abrir">
         <Columna Campo="@nameof(Fila.Codigo)" Titulo="Código" EsClave="true" />
         <Columna Campo="@nameof(Fila.Nombre)" Titulo="Nombre" />
         <Columna Campo="@nameof(Fila.Cupo)" Titulo="Cupo" Formato="FormatoDeColumna.Dinero" />
@@ -33,10 +39,11 @@
          Tamano="TamanoDeDialogo.M" Cargando="@_guardado.Activa" Error="@_errorDeLaFicha">
     <ChildContent>
         <div class="rejilla-campos">
-            <CampoTexto Etiqueta="Código" Obligatorio="true" Maximo="10" @bind-Valor="_ficha.Codigo" Ayuda="Como sale en los informes." />
-            <CampoTexto Etiqueta="Nombre" Obligatorio="true" Maximo="120" @bind-Valor="_ficha.Nombre" />
+            <CampoTexto Etiqueta="Código" Obligatorio="true" Maximo="10" @bind-Valor="_ficha.Codigo" Error="@_errorDelCodigo"
+                        Ayuda="Como sale en los informes." />
+            <CampoTexto Etiqueta="Nombre" Obligatorio="true" Maximo="120" @bind-Valor="_ficha.Nombre" Error="@_errorDelNombre" />
             <CampoDinero Etiqueta="Cupo de caja" @bind-Valor="_ficha.Cupo" Ayuda="Con o sin puntos de miles." />
-            <CampoInterruptor Etiqueta="Activa" @bind-Valor="_ficha.Activa" />
+            <CampoCasilla Etiqueta="Activa" @bind-Valor="_ficha.Activa" />
             <CampoNota Etiqueta="Observaciones" Maximo="500" @bind-Valor="_ficha.Observaciones" />
         </div>
     </ChildContent>
@@ -50,12 +57,15 @@
     private readonly EstadoDeCarga _carga = new();
     private readonly EstadoDeCarga _guardado = new();
     private IReadOnlyList<Fila> _filas = [];
+    private Fila? _elegida;
     private string? _busqueda;
     private bool _conInactivas;
     private string? _error;
     private bool _fichaAbierta;
     private Ficha _ficha = new();
     private string? _errorDeLaFicha;
+    private string? _errorDelCodigo;
+    private string? _errorDelNombre;
 
     protected override Task OnInitializedAsync() => CargarAsync();
 
@@ -66,24 +76,32 @@
         var r = await ListarAsync(_busqueda, _conInactivas);
         if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo traer la lista. Intente de nuevo."; return; }
         _filas = r.Value ?? [];
+        _elegida = null;
     }
 
-    private void Nueva()
+    private void Nueva() => AbrirLaFicha(new Ficha());
+
+    private void Abrir(Fila fila) =>
+        AbrirLaFicha(new Ficha { PublicId = fila.PublicId, Codigo = fila.Codigo, Nombre = fila.Nombre, Cupo = fila.Cupo, Activa = fila.Activa });
+
+    private void AbrirLaFicha(Ficha ficha)
     {
-        _ficha = new Ficha();
-        _errorDeLaFicha = null;
+        _ficha = ficha;
+        _errorDeLaFicha = _errorDelCodigo = _errorDelNombre = null;
         _fichaAbierta = true;
     }
 
-    private void Abrir(Fila fila)
+    /// <summary>Lo obligatorio, antes de mandar: cada falta se dice en su campo.</summary>
+    private bool EstaCompleta()
     {
-        _ficha = new Ficha { PublicId = fila.PublicId, Codigo = fila.Codigo, Nombre = fila.Nombre, Cupo = fila.Cupo, Activa = fila.Activa };
-        _errorDeLaFicha = null;
-        _fichaAbierta = true;
+        _errorDelCodigo = string.IsNullOrWhiteSpace(_ficha.Codigo) ? "Escriba el código." : null;
+        _errorDelNombre = string.IsNullOrWhiteSpace(_ficha.Nombre) ? "Escriba el nombre." : null;
+        return _errorDelCodigo is null && _errorDelNombre is null;
     }
 
     private async Task GuardarAsync()
     {
+        if (!EstaCompleta()) return;
         using var guardado = _guardado.Iniciar();
         _errorDeLaFicha = null;
         var r = await GuardarEnLaApiAsync(_ficha);

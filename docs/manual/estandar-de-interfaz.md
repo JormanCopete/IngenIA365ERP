@@ -89,7 +89,9 @@ falló. Los dice igual que los que manda la pantalla.
 </TablaDeDatos>
 ```
 
-- `AlElegir` corre al elegir una fila; `AlAbrir`, con doble clic. Con un método (no una expresión), escriba `TFila`: Razor no lo
+- `AlElegir` corre al elegir una fila (con clic o con las flechas); `AlAbrir`, con doble clic. Dentro de la tabla Enter es de la
+  grilla, así que lo que se hace con una fila también va en una acción de la barra que use la elegida (el «Abrir» de la lista con
+  ficha): así se hace sin ratón. Con un método (no una expresión), escriba `TFila`: Razor no lo
   deduce para el evento.
 - `Formato`: `Texto`, `Entero`, `Dinero`, `Cantidad`, `Fecha` o `FechaHora`. Los números se alinean a la derecha solos.
 - `Paginar`, `Filtrar` y `ElegirColumnas` vienen encendidos; `SinFilas` cambia el texto de la tabla vacía. Las columnas no llevan
@@ -156,7 +158,7 @@ Las filas son planas y cada una dice su padre; la primera columna abre y cierra.
 ### Diálogo — `Dialogo`
 
 ```razor
-<Dialogo @bind-Visible="_abierto" Titulo="Nueva agencia" Tamano="TamanoDeDialogo.S" Cargando="@_guardado.Activa" Error="@_error">
+<Dialogo @bind-Visible="_abierto" Titulo="Nueva agencia" Tamano="TamanoDeDialogo.M" Cargando="@_guardado.Activa" Error="@_error">
     <ChildContent>
         <div class="rejilla-campos">@* los campos *@</div>
     </ChildContent>
@@ -167,8 +169,9 @@ Las filas son planas y cada una dice su padre; la primera columna abre y cierra.
 </Dialogo>
 ```
 
-- `Tamano`: `S` (560 px), `M` (720 px, el de siempre), `L` (900 px), `XL` (1.100 px) o `Completo`. Un diálogo que hoy mide otra cosa
-  sube al tamaño siguiente; ninguno se encoge.
+- `Tamano`: `S` (560 px) para una confirmación o un motivo; `M` (720 px, el de siempre) para un formulario corto, como la ficha de
+  un catálogo; `L` (900 px) para una ficha con secciones; `XL` (1.100 px) para una ficha con tablas; `Completo` para lo que ocupa
+  la pantalla. Un diálogo que hoy mide otra cosa sube al tamaño siguiente; ninguno se encoge.
 - Siempre modal, con equis y Esc para cerrar. `Cerrable="false"` sólo mientras algo no admite que se cierre (una firma en curso).
 - Al terminar de abrirse pone el foco en su primer campo (o en el botón principal, si no tiene campos). Para empezar en otro, ese
   campo lleva `autofocus`; no se enfoca en `AlAbrir`, porque el diálogo enfoca después. El contenido se pinta sólo mientras está
@@ -250,12 +253,13 @@ estaba elegida al abrir la pantalla (para mostrar su texto); `AlElegir` entrega 
 ### Casilla e interruptor — `CampoCasilla` y `CampoInterruptor`
 
 ```razor
-<CampoCasilla Etiqueta="Incluir inactivos" @bind-Valor="_conInactivos" />
-<CampoInterruptor Etiqueta="Activa" @bind-Valor="_modelo.Activa" />
+<CampoCasilla Etiqueta="Activa" @bind-Valor="_modelo.Activa" />
+<CampoInterruptor Etiqueta="Módulo encendido" Valor="@_encendido" ValorChanged="@CambiarModuloAsync" />
 ```
 
-La casilla es para una opción de un formulario o de un filtro; el interruptor, para encender o apagar algo que rige desde ya. La
-barra espaciadora la marca y Enter pasa al campo siguiente.
+La casilla es para un sí o no de un formulario o de un filtro: en una ficha que se guarda con «Guardar», todo sí o no es casilla. El
+interruptor es para encender o apagar algo que rige en cuanto se mueve, sin otro botón. La barra espaciadora los marca y Enter pasa
+al campo siguiente.
 
 ### Selección múltiple — `SeleccionMultiple`
 
@@ -352,9 +356,11 @@ Para un catálogo o un maestro: Personas, Productos, Agencias.
     <BarraDeAcciones>
         <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" AlPulsar="@CargarAsync" data-principal />
         <Accion Texto="Nueva agencia" Icono="e-icons e-plus" AlPulsar="@Nueva" />
+        <Accion Texto="Abrir" Icono="e-icons e-edit" Deshabilitado="@(_elegida is null)" AlPulsar="@(() => Abrir(_elegida!))" />
     </BarraDeAcciones>
 
-    <TablaDeDatos TFila="Fila" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" AlAbrir="@Abrir">
+    <TablaDeDatos TFila="Fila" Filas="@_filas" Cargando="@_carga.Activa" Error="@_error" Filtrar="false"
+                  AlElegir="@(f => _elegida = f)" AlAbrir="@Abrir">
         @* columnas *@
     </TablaDeDatos>
 </div>
@@ -369,7 +375,9 @@ Para un catálogo o un maestro: Personas, Productos, Agencias.
 ```
 
 La ficha es un diálogo (o un componente aparte si pasa de unas pocas secciones). Guardar cierra la ficha y vuelve a traer la lista,
-no recarga la pantalla.
+no recarga la pantalla. La búsqueda va a la API, así que la tabla no trae su fila de filtros: una sola manera de buscar. Lo
+obligatorio se revisa en la pantalla antes de mandar y se dice en el `Error` de cada campo (`EstaCompleta` en la plantilla); la API
+lo revisa otra vez y lo que responda se dice arriba de la ficha.
 
 ### 2. Consulta con detalle — `consulta-con-detalle.razor`
 
