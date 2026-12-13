@@ -110,6 +110,6 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/Documento.razor = 502
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/DocumentosElectronicos.razor = 821
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/Informes.razor = 440
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/ListaDePrecios.razor = 475
-src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/NuevaFactura.razor = 1082
+src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/NuevaFactura.razor = 1060
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/PuntosDeVenta.razor = 582
 src/Presentation/IngenIA365ERP.Shared/Pages/Ventas/Vendedores.razor = 437

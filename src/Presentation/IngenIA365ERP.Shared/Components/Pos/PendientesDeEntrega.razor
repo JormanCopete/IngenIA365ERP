@@ -52,7 +52,14 @@
                                     <td class="numero">@d.Total.ToString("N0")</td>
                                     <td>@(estado is { } e ? TextosDeFacturacionElectronica.Estado(e) : "Pendiente")</td>
                                     <td class="acciones">
-                                        <SfButton CssClass="@(recien ? "e-primary" : "e-flat")" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => ImprimirAsync(d))">@(entregable ? "Imprimir con CUFE" : "Imprimir")</SfButton>
+                                        @if (recien)
+                                        {
+                                            <SfButton CssClass="e-primary" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => ImprimirAsync(d))">Imprimir con CUFE</SfButton>
+                                        }
+                                        else
+                                        {
+                                            <SfButton CssClass="e-flat" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => ImprimirAsync(d))">@(entregable ? "Imprimir con CUFE" : "Imprimir")</SfButton>
+                                        }
                                         <SfButton CssClass="e-flat" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => EnviarAsync(d))">Enviar por correo</SfButton>
                                     </td>
                                 </tr>
@@ -111,6 +118,17 @@
     protected override async Task OnParametersSetAsync()
     {
         if (Sesion != Guid.Empty && Sesion != _cargada) await ActualizarAsync();
+    }
+
+    /// <summary>Lo que se avisa cuando una tirilla sale sin validar.</summary>
+    public const string AvisoDePendiente =
+        "La DIAN aún no valida esta venta: la tirilla salió sin código único. Cuando valide, «Pendientes de entrega» lo avisa para imprimirla con CUFE.";
+
+    /// <summary>Una tirilla salió «pendiente de validación DIAN»: se avisa y el panel la sigue sola hasta que valide.</summary>
+    public async Task AvisarPendienteAsync()
+    {
+        await Notification.InfoAsync(AvisoDePendiente);
+        await ActualizarAsync();
     }
 
     /// <summary>
