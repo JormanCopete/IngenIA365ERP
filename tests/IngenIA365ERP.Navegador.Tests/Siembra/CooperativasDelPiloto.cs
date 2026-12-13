@@ -1,0 +1,173 @@
+using IngenIA365ERP.API.IntegrationTests.Accounting;
+using IngenIA365ERP.API.IntegrationTests.Lending;
+using IngenIA365ERP.API.IntegrationTests.Lending.Deposits;
+using IngenIA365ERP.API.IntegrationTests.Receipts;
+using IngenIA365ERP.API.IntegrationTests.Ventas;
+using IngenIA365ERP.Navegador.Tests.Infraestructura;
+
+namespace IngenIA365ERP.Navegador.Tests.Siembra;
+
+/// <summary>
+/// Las cooperativas de los recorridos del piloto. Se siembran por la API con los mismos ayudantes de las pruebas de integración,
+/// una vez por corrida y sólo si algún recorrido las pide. Ninguna trae datos de una cooperativa real: nombres, documentos y claves
+/// son de la corrida. Los documentos salen de contadores del proceso: los recorridos los leen de aquí y los enmascaran en las capturas.
+/// </summary>
+internal static class UnaVez
+{
+    private static readonly Dictionary<(ProductoCompleto, string), Task<object>> Hechas = [];
+    private static readonly object Cerrojo = new();
+
+    public static async Task<T> PorProductoAsync<T>(ProductoCompleto producto, string clave, Func<Task<T>> preparar) where T : class
+    {
+        Task<object> tarea;
+        lock (Cerrojo)
+        {
+            if (!Hechas.TryGetValue((producto, clave), out tarea!)) Hechas[(producto, clave)] = tarea = Envolver();
+        }
+        return (T)await tarea;
+
+        async Task<object> Envolver() => await preparar();
+    }
+}
+
+/// <summary>
+/// Comercial: inventario con bodegas y productos con código de barras, lista de precios, punto de venta con dos cajas y medios de pago.
+/// La usan Personas, Productos, Compra directa y factura de proveedor, Nueva factura y Punto de venta.
+/// </summary>
+public sealed class PilotoComercial
+{
+    public const string Nombre = "piloto";
+    public const string NombreDelProveedor = "PROVEEDORPILOTO";
+    public const string NombreDelCliente = "CLIENTEPILOTO";
+
+    public required EscenarioDeVentas Ventas { get; init; }
+    public required Usuario Administrador { get; init; }
+    public required Guid Proveedor { get; init; }
+    public required string DocumentoDelProveedor { get; init; }
+    public required Guid Cliente { get; init; }
+    public required string DocumentoDelCliente { get; init; }
+
+    public string Token => Ventas.Admin;
+
+    public static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "comercial", async () =>
+    {
+        var ventas = await EscenarioDeVentas.PrepararAsync(producto.Api, Nombre);
+        using var http = producto.Api.CreateClient();
+        // El proveedor es responsable de IVA (sin eso la compra con IVA no confirma) y lleva la marca «Proveedor»: la ventana F4 de
+        // la factura de proveedor sólo busca entre los marcados. El cliente lleva la suya. Documentos fijos: salen en las capturas.
+        var proveedor = await TerceroAsync(http, ventas.Admin, NombreDelProveedor, "900100201", new { isSupplier = true, isVatResponsible = true });
+        var cliente = await TerceroAsync(http, ventas.Admin, NombreDelCliente, "900100202", new { isCustomer = true });
+        // La caja CJ1 del punto de venta, abierta por el administrador: el punto de venta pide una sesión abierta y la factura de
+        // oficina manda a ella los pagos en efectivo.
+        await EscenarioDeVentas.AbrirAsync(http, ventas.Admin, ventas.Caja1, 200_000m);
+        return new PilotoComercial
+        {
+            Ventas = ventas,
+            Proveedor = proveedor,
+            DocumentoDelProveedor = await ContabilidadE2E.DocumentoDeAsync(http, ventas.Admin, proveedor),
+            Cliente = cliente,
+            DocumentoDelCliente = await ContabilidadE2E.DocumentoDeAsync(http, ventas.Admin, cliente),
+            Administrador = await Ingreso.ConSegundoFactorAsync(http, ventas.Admin, $"admin.{Nombre}@coop.inventario.test", $"Inv-{Nombre}-2026!"),
+        };
+    });
+
+    private static async Task<Guid> TerceroAsync(HttpClient http, string token, string nombre, string documento, object marcas)
+    {
+        var cuerpo = new Dictionary<string, object?>
+        {
+            ["idType"] = "C", ["taxId"] = documento, ["firstName"] = nombre, ["lastName"] = "Tercero",
+            ["email"] = $"{nombre.ToLowerInvariant()}.{documento}@coop.navegador.test",
+        };
+        foreach (var marca in marcas.GetType().GetProperties()) cuerpo[marca.Name] = marca.GetValue(marcas);
+        var resp = await ContabilidadE2E.EnviarAsync(http, token, HttpMethod.Post, "/api/core/people", cuerpo);
+        resp.StatusCode.Should().Be(System.Net.HttpStatusCode.Created, $"persona {nombre}: «{await resp.Content.ReadAsStringAsync()}»");
+        return (await ContabilidadE2E.LeerAsync(resp)).GetGuid();
+    }
+}
+
+/// <summary>
+/// Cartera con Recaudo y Tesorería activados: un asociado con dos créditos desembolsados, la caja de Recaudo con su sesión abierta y
+/// el administrador como cajero. Hay dos iguales, una por recorrido que mueve la caja, para que ninguno dependa del orden:
+/// «caja» (Caja de Recaudo, Estado de cuenta y Solicitud de crédito) y «sesiones» (Sesiones de caja y cierre).
+/// </summary>
+public sealed class PilotoDeCartera
+{
+    public required CajaE2E.Caja Caja { get; init; }
+    public required Usuario Administrador { get; init; }
+
+    /// <summary>El asociado de la caja, con sus dos créditos.</summary>
+    public required string DocumentoDelAsociado { get; init; }
+
+    /// <summary>Otro asociado con un solo crédito que ningún recorrido paga: el del estado de cuenta.</summary>
+    public Guid? PersonaDeConsulta { get; init; }
+    public string? DocumentoDeConsulta { get; init; }
+
+    /// <summary>Un asociado sin créditos, con sus autorizaciones: el de la solicitud nueva.</summary>
+    public Guid? PersonaParaSolicitar { get; init; }
+    public string? DocumentoParaSolicitar { get; init; }
+
+    public string Token => Caja.Token;
+
+    public static Task<PilotoDeCartera> DeLaCajaAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocaja", conPersonas: true);
+
+    public static Task<PilotoDeCartera> DeLasSesionesAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotosesion", conPersonas: false);
+
+    private static Task<PilotoDeCartera> PrepararAsync(ProductoCompleto producto, string nombre, bool conPersonas) =>
+        UnaVez.PorProductoAsync(producto, $"cartera:{nombre}", async () =>
+        {
+            using var http = producto.Api.CreateClient();
+            var caja = await CajaE2E.PreparadaAsync(producto.Api, http, nombre);
+            var esc = caja.Escenario;
+            // El administrador no trae alcance de Cartera (sin él no ve oficinas ni líneas): se le da el total, como al administrador de cartera.
+            await CaptacionesE2E.AlcanceTotalDelAdministradorAsync(producto.Api, esc.Coop);
+
+            Guid? deConsulta = null, paraSolicitar = null;
+            string? documentoDeConsulta = null, documentoParaSolicitar = null;
+            if (conPersonas)
+            {
+                var (_, persona, _) = await DesembolsoE2E.CreditoDesembolsadoAsync(http, esc, "Consulta");
+                deConsulta = persona;
+                documentoDeConsulta = await ContabilidadE2E.DocumentoDeAsync(http, caja.Token, persona);
+                paraSolicitar = await OriginacionE2E.DeudorAsync(http, caja.Token, "Solicitante");
+                documentoParaSolicitar = await ContabilidadE2E.DocumentoDeAsync(http, caja.Token, paraSolicitar.Value);
+            }
+
+            var correo = esc.Coop.CorreoAdmin ?? $"admin.recaudo_{nombre}@coop.cartera.test";
+            return new PilotoDeCartera
+            {
+                Caja = caja,
+                DocumentoDelAsociado = await ContabilidadE2E.DocumentoDeAsync(http, caja.Token, caja.Persona),
+                PersonaDeConsulta = deConsulta,
+                DocumentoDeConsulta = documentoDeConsulta,
+                PersonaParaSolicitar = paraSolicitar,
+                DocumentoParaSolicitar = documentoParaSolicitar,
+                Administrador = await Ingreso.ConSegundoFactorAsync(http, caja.Token, correo, $"Car-recaudo_{nombre}-2026!"),
+            };
+        });
+}
+
+/// <summary>Contabilidad iniciada, con el ejercicio abierto y tres auxiliares de movimiento que no exigen tercero, cruce ni centro.</summary>
+public sealed class PilotoContable
+{
+    public const string Sufijo = "pilotoconta";
+
+    public required string Token { get; init; }
+    public required Usuario Administrador { get; init; }
+
+    /// <summary>Gasto (seguros), gasto (aseo) y caja, en ese orden.</summary>
+    public IReadOnlyList<string> Cuentas { get; } = [ContabilidadE2E.GastoSeguros, ContabilidadE2E.GastoAseo, ContabilidadE2E.CajaNorte];
+
+    public static Task<PilotoContable> PrepararAsync(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "contable", async () =>
+    {
+        var coop = await ContabilidadE2E.CooperativaAisladaAsync(producto.Api, Sufijo, DateTime.Today.Year);
+        using var http = producto.Api.CreateClient();
+        await ContabilidadE2E.CrearAuxiliarAsync(http, coop.TokenAdmin, ContabilidadE2E.GastoSeguros, "Seguros generales");
+        await ContabilidadE2E.CrearAuxiliarAsync(http, coop.TokenAdmin, ContabilidadE2E.GastoAseo, "Aseo y elementos");
+        await ContabilidadE2E.CrearAuxiliarAsync(http, coop.TokenAdmin, ContabilidadE2E.CajaNorte, "Caja general");
+        return new PilotoContable
+        {
+            Token = coop.TokenAdmin,
+            Administrador = await Ingreso.ConSegundoFactorAsync(http, coop.TokenAdmin, $"admin.{Sufijo}@coop.contabilidad.test", $"Conta-{Sufijo}-2026!"),
+        };
+    });
+}

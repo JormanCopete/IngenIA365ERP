@@ -104,6 +104,12 @@ public class CentralIdentityApiFixture : IAsyncLifetime
     /// <summary>Lo que una subclase tiene que cerrar después del host.</summary>
     protected virtual Task DespuesDeCerrarAsync() => Task.CompletedTask;
 
+    /// <summary>
+    /// Arranca el host. Por defecto en memoria (TestServer), que es lo que usan las pruebas por HTTP. Las pruebas de navegador
+    /// (feature 036) necesitan un puerto de verdad y lo arrancan con Kestrel (<c>UseKestrel</c> y <c>StartServer</c>).
+    /// </summary>
+    protected virtual void ArrancarHost(WebApplicationFactory<Program> fabrica) => _ = fabrica.Server;
+
     public async Task InitializeAsync()
     {
         await Task.WhenAll(
@@ -264,7 +270,7 @@ public class CentralIdentityApiFixture : IAsyncLifetime
 
         // Forzar arranque del host (dispara el DatabaseInitializerHostedService:
         // espera BD → lock → migra admin + operativa → seed parametrico).
-        _ = Factory.Server;
+        ArrancarHost(Factory);
 
         // Antes de la primera escritura: que el host hable con NUESTRO contenedor.
         Infrastructure.InfraestructuraDeLaSuite.ExigirQueElHostHableConElContenedor(

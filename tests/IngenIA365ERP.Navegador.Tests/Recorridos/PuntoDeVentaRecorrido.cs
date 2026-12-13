@@ -1,0 +1,113 @@
+using System.Text.RegularExpressions;
+using IngenIA365ERP.Navegador.Tests.Infraestructura;
+using IngenIA365ERP.Navegador.Tests.Siembra;
+using Microsoft.Playwright;
+using Xunit.Abstractions;
+using static Microsoft.Playwright.Assertions;
+
+namespace IngenIA365ERP.Navegador.Tests.Recorridos;
+
+/// <summary>
+/// Recorrido 9 — Punto de venta (<c>/pos</c>): leer tres productos con el lector, cambiar la cantidad de uno con F3, cobrar en
+/// efectivo y empezar la venta siguiente, todo con el teclado. La siembra deja abierta la caja CJ1 del administrador.
+/// </summary>
+[Collection(ColeccionDeNavegador.Nombre)]
+public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "punto-de-venta")
+{
+    private const string Lectura = "#pos-lectura";
+
+    [Fact]
+    public async Task Leer_cambiar_una_cantidad_y_cobrar_en_efectivo()
+    {
+        var coop = await PilotoComercial.PrepararAsync(Producto);
+        var inventario = coop.Ventas.Inv;
+        await EntrarAsync(coop.Administrador);
+        await IrAsync("/pos");
+
+        var contexto = Pagina.Locator(".pos-contexto");
+        var lineas = Pagina.Locator("table.pos-lineas tbody tr");
+        var derecha = Pagina.Locator(".pos-columna-derecha");
+
+        // ---- La venta vacía: el cursor nace en el campo de lectura ----
+        await Expect(contexto).ToContainTextAsync("caja CJ1");
+        await CursorEnAsync(Lectura, "al abrir el punto de venta");
+        await Expect(Pagina.Locator(".pos-contenido")).ToContainTextAsync("Lea el primer producto para empezar la venta.");
+        await CapturaAsync("venta-vacia", contexto);
+
+        // ---- Tres ráfagas del lector: cada una agrega su línea y el cursor no se mueve de la lectura ----
+        await LectorAsync(inventario.P("P1").CodigoDeBarras);
+        await Expect(lineas).ToHaveCountAsync(1);
+        await LectorAsync(inventario.P("P2").CodigoDeBarras);
+        await Expect(lineas).ToHaveCountAsync(2);
+        await LectorAsync(inventario.P("P3").CodigoDeBarras);
+        await Expect(lineas).ToHaveCountAsync(3);
+        await CursorEnAsync(Lectura, "después de las tres lecturas");
+        // La última leída queda elegida.
+        await Expect(lineas.Nth(2)).ToHaveClassAsync(new Regex("pos-linea-elegida"));
+        await Expect(lineas.Nth(0)).ToContainTextAsync("P1 · JABON EN BARRA");
+        await Expect(lineas.Nth(1)).ToContainTextAsync("P2 · PRODUCTO 2");
+        await Expect(lineas.Nth(2)).ToContainTextAsync("P3 · PRODUCTO 3");
+        await Expect(derecha).ToContainTextAsync(new Regex(@"A pagar\s*20[.,]230"));
+
+        // ---- ↑ elige la línea anterior y F3 le cambia la cantidad ----
+        await TeclaAsync("ArrowUp");
+        await Expect(lineas.Nth(1)).ToHaveClassAsync(new Regex("pos-linea-elegida"));
+        await TeclaAsync("F3");
+        var cantidad = await DialogoAbiertoAsync("F3 (cantidad)");
+        await Expect(cantidad.Locator(".e-dlg-header")).ToHaveTextAsync("Cantidad (F3)");
+        await CursorEnAsync("#pos-dialogo", "F3");
+        await DigitarAsync("3", "la cantidad nueva");
+        await TeclaAsync("Enter");
+        await CursorEnBotonAsync("Aplicar", "Enter en la cantidad");
+        await TeclaAsync("Enter");
+        await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
+        await CursorEnAsync(Lectura, "Enter en «Aplicar»");
+        await Expect(lineas.Nth(1).Locator("td").Nth(3)).ToHaveTextAsync("3");
+        await Expect(derecha).ToContainTextAsync(new Regex(@"Subtotal\s*27[.,]000"));
+        await Expect(derecha).ToContainTextAsync(new Regex(@"A pagar\s*32[.,]130"));
+        await ListaAsync();
+        await CapturaAsync("venta-con-lineas", contexto);
+
+        // ---- F10 cobra: el panel de medios con el cursor en el valor ----
+        await TeclaAsync("F10");
+        var cobro = await DialogoAbiertoAsync("F10 (cobrar)");
+        await Expect(cobro.Locator(".e-dlg-header")).ToContainTextAsync("Medios de pago · venta Consumidor final");
+        await CursorEnAsync("input[id^='valor-del-abono']", "F10");
+        await Expect(cobro.Locator(".cobro-a-pagar strong")).ToHaveTextAsync("32.130");
+        await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync("32.130");
+        await Expect(derecha).ToContainTextAsync("Registrando los pagos: Esc vuelve a la venta sin perderlos.");
+        await CapturaDeAsync(cobro, "cobro");
+
+        // Entrega 40.000: Enter pasa a los medios y otro Enter registra el marcado, que es el efectivo.
+        await DigitarValorAsync("40000", "lo que entrega en efectivo");
+        await TeclaAsync("Enter");
+        await CursorEnAsync("[id^='barra-de-medios']", "Enter en el valor");
+        await Expect(cobro.Locator(".boton-de-medio.marcado")).ToHaveTextAsync("Efectivo");
+        await TeclaAsync("Enter");
+        await Expect(cobro.Locator("table.tabla-de-pagos tbody tr")).ToHaveCountAsync(1);
+        await Expect(cobro.Locator(".cobro-resumen")).ToContainTextAsync("Vueltas");
+        await CursorEnAsync("#pos-confirmar", "Enter en el medio");
+        await CapturaDeAsync(cobro, "cobro-con-pago");
+
+        // ---- F10 cierra la venta: la tirilla queda a la derecha y el cursor en «Nueva venta» ----
+        await TeclaAsync("F10");
+        await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
+        await Expect(derecha).ToContainTextAsync(new Regex(@"Total\s*32[.,]130"));
+        await Expect(derecha).ToContainTextAsync(new Regex(@"Vueltas\s*7[.,]870"));
+        await Expect(derecha.Locator(".tirilla")).ToBeVisibleAsync();
+        await CursorEnAsync("#pos-nueva-venta", "F10 (cerrar la venta)");
+        // La tirilla se mandó a imprimir una vez (el navegador de pruebas no abre la impresión: la cuenta).
+        (await Pagina.EvaluateAsync<int>("() => window.__impresiones || 0")).Should().Be(1, "cerrar la venta imprime la tirilla una vez");
+        await ListaAsync();
+        // La tirilla trae el número, la fecha y la hora de la venta: cambian en cada corrida.
+        await CapturaAsync("venta-terminada", contexto, derecha.Locator(".tirilla"), derecha.Locator(".pos-renglon").First);
+
+        // ---- Enter empieza la venta siguiente ----
+        await TeclaAsync("Enter");
+        await CursorEnAsync(Lectura, "Enter en «Nueva venta»");
+        await Expect(lineas).ToHaveCountAsync(0);
+        await Expect(Pagina.Locator(".pos-contenido")).ToContainTextAsync("Lea el primer producto para empezar la venta.");
+
+        SinErrores();
+    }
+}
