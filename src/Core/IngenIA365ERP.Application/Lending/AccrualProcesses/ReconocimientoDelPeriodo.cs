@@ -113,7 +113,8 @@ public sealed class ReconocimientoDelPeriodo(
             {
                 if (!cargados.TryGetValue(c.Id, out var cargado) || !cargado.Listo || !marcas.TryGetValue(c.Id, out var marca)) continue;
                 lineas.AddRange(DelCredito(contexto, c, cargado.Entrada!, marca, rubros, leida.Modo, hoy, leida.PorPeriodoCalendario(c.Linea),
-                    enElLibro.TryGetValue(c.Id, out var reconocidos) ? reconocidos : []));
+                    enElLibro.TryGetValue(c.Id, out var reconocidos) ? reconocidos : [],
+                    leida.PorPeriodoCalendario(c.Linea) && leida.HastaElFinDelRango(c.Linea)));
             }
         }
         if (lineas.Count == 0)
@@ -189,7 +190,7 @@ public sealed class ReconocimientoDelPeriodo(
     /// </summary>
     private static IEnumerable<LineaDelCalculo> DelCredito(ContextoDelCalculo contexto, Candidato c, EntradaDeReconstruccion entrada, DateOnly marca,
         IReadOnlyList<LoanConcept> rubros, ModoDeReconocimiento modo, DateOnly hoy, bool periodoCalendario = false,
-        IReadOnlyList<ReconocimientoDeCuota>? enElLibro = null)
+        IReadOnlyList<ReconocimientoDeCuota>? enElLibro = null, bool hastaElFinDelRango = false)
     {
         var p = contexto.Parametros;
         var estado = MotorDeCartera.Reconstruir(entrada, marca);
@@ -201,17 +202,27 @@ public sealed class ReconocimientoDelPeriodo(
             : null;
         var siguiente = marca.AddDays(1);
         var periodicidad = estado.Plan.Entrada.Periodicidad;
-        var cuotas = periodoCalendario
+        var cuotas = (periodoCalendario
             ? estado.Plan.Cuotas.Where(q => q.Vencimiento >= p.Desde && q.Vencimiento <= p.Hasta)
-            : estado.Plan.Cuotas.Where(q => q.Desde.AddDays(1) <= p.Hasta && q.Vencimiento >= p.Desde);
+            : estado.Plan.Cuotas.Where(q => q.Desde.AddDays(1) <= p.Hasta && q.Vencimiento >= p.Desde)).ToList();
+        // 2026-12-13 (pedido del dueño; Causacion.InicioDelCiclo.ReconocerHasta = FinDelRango): también la cuota que vence después del rango y empieza a
+        // causar dentro de él, sólo hasta el último día del rango. Se reconoce el mismo día que las demás (antes de su período no causa nada).
+        var siguienteDelRango = hastaElFinDelRango
+            ? estado.Plan.Cuotas.Where(q => q.Vencimiento > p.Hasta && q.Desde < p.Hasta).OrderBy(q => q.Vencimiento).FirstOrDefault()
+            : null;
+        if (siguienteDelRango is not null) cuotas.Add(siguienteDelRango);
         foreach (var q in cuotas.Where(q => EnLosFiltros(p, q)))
         {
+            var parcial = ReferenceEquals(q, siguienteDelRango);
             // 2026-11-24 (feature 025, fase 5): por período calendario, el período empieza el primer día del tramo que contiene el vencimiento.
-            var inicio = periodoCalendario ? PuestaAlDiaDeCredito.DiaDeReconocimiento(q, periodicidad) : q.Desde.AddDays(1);
+            var inicio = parcial ? p.Desde : periodoCalendario ? PuestaAlDiaDeCredito.DiaDeReconocimiento(q, periodicidad) : q.Desde.AddDays(1);
             var desde = inicio > siguiente ? inicio : siguiente;
-            if (desde > q.Vencimiento) continue;
+            if (desde > q.Vencimiento || (parcial && desde > p.Hasta)) continue;
+            // 2026-12-13: hasta el fin del rango, lo reconocido antes del rango (la parte de la cuota que reconoció el rango anterior) no la cubre: la cubre
+            // sólo lo reconocido desde el primer día de este rango.
             var ya = entrada.Reconocimientos.Concat(enElLibro ?? [])
-                .Where(r => r.Cuota == q.Numero).DistinctBy(r => (r.Concepto, r.Fecha, r.RegistradoEn)).ToList();
+                .Where(r => r.Cuota == q.Numero && (!hastaElFinDelRango || r.Fecha >= p.Desde))
+                .DistinctBy(r => (r.Concepto, r.Fecha, r.RegistradoEn)).ToList();
             foreach (var r in ya.Where(r => rubros.Contains(ConceptosReconocidos.RubroDe(r.Concepto))))
                 yield return Linea(contexto, c, r.Concepto, r.Monto, AccrualProcessItemStatus.Excluded, AccrualExclusionReason.AlreadyRecognized, q.Numero, r.Fecha);
             var pendientes = rubros.Where(r => ya.All(x => ConceptosReconocidos.RubroDe(x.Concepto) != r)).ToList();
@@ -225,7 +236,7 @@ public sealed class ReconocimientoDelPeriodo(
                     yield return Linea(contexto, c, ConceptosReconocidos.De(r, modo), 0m, AccrualProcessItemStatus.Excluded, fuera, q.Numero, desde);
                 continue;
             }
-            foreach (var (rubro, monto) in ReconstruccionDeCredito.CuotaPorReconocer(entrada, q.Numero, desde, pendientes))
+            foreach (var (rubro, monto) in ReconstruccionDeCredito.CuotaPorReconocer(entrada, q.Numero, desde, pendientes, hasta: parcial ? p.Hasta : null))
                 yield return Linea(contexto, c, ConceptosReconocidos.De(rubro, modo), monto, AccrualProcessItemStatus.Included, null, q.Numero, desde);
         }
     }
@@ -262,18 +273,24 @@ public sealed class ReconocimientoDelPeriodo(
         var ids = lineas.Select(l => l.LoanId).Distinct().Order().ToList();
         await cerrojo.BloquearCreditosAsync(ids, ModoDeEspera.Esperar, ct);
         var marcas = new Dictionary<int, DateOnly>();
-        var yaReconocidas = new HashSet<(int, int, LoanConcept)>();
+        var yaReconocidas = new Dictionary<(int, int, LoanConcept), DateOnly>();
         foreach (var trozo in ids.Chunk(500))
         {
             foreach (var c in await db.LoanControls.AsNoTracking().Where(c => trozo.Contains(c.LoanId)).Select(c => new { c.LoanId, c.LastAccruedDate }).ToListAsync(ct))
                 marcas[c.LoanId] = c.LastAccruedDate;
             foreach (var t in await db.LoanTransactions.AsNoTracking()
                          .Where(t => trozo.Contains(t.LoanId) && t.Kind == LoanTransactionKind.PeriodRecognition && t.ReversesTransactionId == null)
-                         .Select(t => new { t.LoanId, t.InstallmentNumber, t.Concept }).ToListAsync(ct))
-                yaReconocidas.Add((t.LoanId, t.InstallmentNumber ?? 0, ConceptosReconocidos.RubroDe(t.Concept)));
+                         .Select(t => new { t.LoanId, t.InstallmentNumber, t.Concept, t.ValueDate }).ToListAsync(ct))
+            {
+                var clave = (t.LoanId, t.InstallmentNumber ?? 0, ConceptosReconocidos.RubroDe(t.Concept));
+                if (!yaReconocidas.TryGetValue(clave, out var ultima) || t.ValueDate > ultima) yaReconocidas[clave] = t.ValueDate;
+            }
         }
+        // 2026-12-13: una cuota ya reconocida desde ese día (o después) no se reconoce otra vez; la parte de una cuota reconocida en un rango anterior
+        // (hasta el fin del rango) sí admite el reconocimiento del rango siguiente.
         if (lineas.Any(l => !marcas.TryGetValue(l.LoanId, out var marca) || marca >= l.RecognitionDate!.Value
-                            || yaReconocidas.Contains((l.LoanId, l.InstallmentNumber!.Value, ConceptosReconocidos.RubroDe(l.Concept!.Value)))))
+                            || (yaReconocidas.TryGetValue((l.LoanId, l.InstallmentNumber!.Value, ConceptosReconocidos.RubroDe(l.Concept!.Value)), out var ultima)
+                                && ultima >= l.RecognitionDate!.Value)))
             return Result.Failure<LoteDelProceso>(ErroresDeProcesosDeCausacion.Desactualizado());
 
         // 2. La corrida que escribe, ya terminada.
