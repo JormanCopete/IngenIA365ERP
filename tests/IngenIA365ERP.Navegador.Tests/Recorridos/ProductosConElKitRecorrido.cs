@@ -148,6 +148,9 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
                  })
         {
             await Pagina.Locator(".erp-content .e-tab-header .e-toolbar-item", new() { HasText = pestana }).ClickAsync();
+            // Las pestañas del kit conservan lo pintado (LoadOn Demand): mientras SfTab anima el cambio, la que se va y la que llega
+            // están activas a la vez. Se espera a que quede una.
+            await Expect(pestanaActiva).ToHaveCountAsync(1);
             await Expect(pestanaActiva).ToContainTextAsync(texto);
             await CapturaAsync(captura, codigosDeBarras);
         }

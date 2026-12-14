@@ -74,10 +74,23 @@ public class VentanasNuevasDelUsuarioTests : PruebaDelKit
         await ConSesionAsync();
         Servidor.Peticiones.Clear();
 
-        var cut = Render<VentanasNuevasDelUsuario>();
+        var cut = Render<VentanasNuevasDelUsuario>(p => p.Add(c => c.Ventanas, Array.Empty<VentanasNuevas.Ventana>()));
 
         cut.Markup.Trim().Should().BeEmpty();
         Servidor.Peticiones.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Sin_decir_cuales_ofrece_las_que_ya_tienen_version_nueva()
+    {
+        // T416: Productos es la primera con versión nueva.
+        await ConSesionAsync();
+
+        var cut = Render<VentanasNuevasDelUsuario>();
+
+        cut.WaitForAssertion(() => cut.Find("[data-ventana='productos']").HasAttribute("disabled").Should().BeFalse());
+        cut.FindAll("[data-ventana]").Select(c => c.GetAttribute("data-ventana"))
+            .Should().BeEquivalentTo(VentanasNuevas.ConVersionNueva);
     }
 
     [Fact]
