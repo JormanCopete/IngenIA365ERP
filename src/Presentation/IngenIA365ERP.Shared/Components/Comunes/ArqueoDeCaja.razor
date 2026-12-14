@@ -4,8 +4,8 @@
       esperado y la diferencia mientras se cuenta (salvo arqueo ciego). El lote del datáfono y el cotejo pago por pago aparecen sólo con el arqueo estricto.
    2. Revise y cierre: el resumen por medio; el motivo se pide donde hace falta —con el arqueo sencillo, sólo si la diferencia pasa la tolerancia— y lo
       que cada pantalla agregue (testigo, acta, retiro de cierre). Lo mismo sirve para cerrar la caja de otra persona. (nuevo)
-   036 (hallazgo de la etapa 1): al llegar al paso 2 el cursor va al primer campo que pida algo (un motivo, el testigo) y, si no hay ninguno, al botón
-   que cierra; antes quedaba en ningún sitio, porque «Siguiente: revisar» desaparece al pasar. *@
+   036 (hallazgo de la etapa 1): al llegar al paso 2 el cursor va al primer campo que pida algo (un motivo, el testigo). Si no hay ninguno, no queda
+   en ningún botón, tampoco en «Cerrar la caja» (decisión del dueño, 2026-12-14): se llega a él con Tab o con el ratón. *@
 <div class="caja-arqueo">
     <ol class="caja-pasos" aria-label="Pasos del arqueo">
         <li class="@(_paso == 1 ? "activo" : null)">1. Cuente</li>
@@ -212,11 +212,7 @@
     {
         if (!_enfocarAlRevisar) return;
         _enfocarAlRevisar = false;
-        try
-        {
-            if (!await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", ".caja-arqueo"))
-                await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", "#arqueo-confirmar");
-        }
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", ".caja-arqueo"); }
         catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el paso 2 se recorre con Tab"); }
     }
 

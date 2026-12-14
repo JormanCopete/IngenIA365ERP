@@ -1,8 +1,10 @@
 @using IngenIA365ERP.Shared.Services.Recaudo
+@inject IJSRuntime JS
 
 @* 2026-11-23 (pedido del dueño): el efectivo se cuenta como lo pida la cooperativa (Caja.FormaDeConteoDelEfectivo): billete por billete, con
    un solo valor, o a elección de quien cuenta. Lo usan la caja de Recaudo y la del punto de venta al abrir y al arquear. El conteo por
-   billetes lo pone cada pantalla (Billetes), porque cada módulo tiene su componente de denominaciones. (nuevo) *@
+   billetes lo pone cada pantalla (Billetes), porque cada módulo tiene su componente de denominaciones. (nuevo)
+   036 (decisión del dueño, 2026-12-14): al elegir «Billete por billete», el cursor queda en el primer billete. *@
 <div class="conteo-del-efectivo">
     @if (Forma == FormasDeConteo.AElegir)
     {
@@ -14,7 +16,7 @@
     @if (CuentaPorBilletes)
     {
         <p class="hint">Escriba cuántos billetes y monedas hay de cada valor; el total se suma solo.</p>
-        @Billetes
+        <div class="conteo-por-billetes" @ref="_billetes">@Billetes</div>
     }
     else
     {
@@ -54,10 +56,22 @@
     /// <summary>Si en definitiva se cuenta billete por billete.</summary>
     public bool CuentaPorBilletes => FormasDeConteo.PorBilletes(Forma, PorBilletes);
 
+    private ElementReference _billetes;
+    private bool _enfocarBilletes;
+
     private async Task ElegirAsync(bool porBilletes)
     {
         PorBilletes = porBilletes;
+        _enfocarBilletes = porBilletes;
         await PorBilletesChanged.InvokeAsync(porBilletes);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_enfocarBilletes || !CuentaPorBilletes) return;
+        _enfocarBilletes = false;
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", _billetes); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js se llega al primer billete con Tab"); }
     }
 
     private async Task CambiarValorAsync(decimal? valor)

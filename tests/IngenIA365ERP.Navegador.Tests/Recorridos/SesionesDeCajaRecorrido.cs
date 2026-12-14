@@ -60,8 +60,8 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         // El guion de teclado: billete por billete, Enter baja de una cantidad a la siguiente.
         await efectivo.Locator("label", new() { HasText = "Billete por billete" }).ClickAsync();
         await Expect(Pagina.Locator(Cantidades)).ToHaveCountAsync(11);
-        await PonerCursorAsync(Cantidades);
-        await CursorDentroDeAsync("tr", "Billete de 100.000", "inicio del conteo");
+        // Al elegirlo, el cursor queda en el primer billete (decisión del dueño, 2026-12-14; antes había que ponerlo ahí).
+        await CursorDentroDeAsync("tr", "Billete de 100.000", "al elegir «Billete por billete»");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync("tr", "Billete de 50.000", "Enter en los de 100.000");
         await DigitarAsync("10", "cantidad de billetes de 50.000");
@@ -89,9 +89,14 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await Expect(contenido.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("2. Revise y cierre");
         await Expect(contenido).ToContainTextAsync("La caja cuadra.");
         await ListaAsync();
-        // Al llegar al paso 2 el cursor queda en «Cerrar la caja»: no hay motivo que escribir (036: antes no quedaba en ningún control).
-        await CursorEnBotonAsync("Cerrar la caja", "al llegar al paso 2");
+        // No hay motivo que escribir: el cursor no queda en ningún botón, tampoco en «Cerrar la caja» (decisión del dueño, 2026-12-14).
+        // Se llega al botón con Tab.
+        (await Teclado.FocoAsync(Pagina)).Should().Be("(ninguno)", "al llegar al paso 2 sin motivo que escribir, el cursor no queda en ningún control");
         await CapturaAsync("arqueo-paso-2", diaDelArqueo);
+        await TeclaAsync("Tab");
+        await CursorEnBotonAsync("Volver a contar", "Tab al llegar al paso 2");
+        await TeclaAsync("Tab");
+        await CursorEnBotonAsync("Cerrar la caja", "segundo Tab");
         await TeclaAsync("Enter");
         await AvisoAsync("Caja cerrada.");
         await Expect(contenido).ToContainTextAsync("La caja quedó cerrada");
