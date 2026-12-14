@@ -23,9 +23,6 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
 
     private static readonly System.Text.RegularExpressions.Regex CodigoDeBarras = new(@"^\s*(770|177)\d{9}\s*$");
 
-    /// <summary>La referencia que deja un recorrido de Productos (este o el de hoy): cambia en cada corrida.</summary>
-    private static readonly System.Text.RegularExpressions.Regex ReferenciaDeUnaCorrida = new(@"^\s*REF-\d{6}\s*$");
-
     [Fact]
     public async Task Con_el_kit_buscar_abrir_la_ficha_cambiar_un_dato_y_volver()
     {
@@ -58,7 +55,9 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         await Expect(Pagina.Locator(".erp-content h1").First).ToHaveTextAsync("Productos");
         await Expect(filas).ToHaveCountAsync(7);
         var codigosDeBarras = Pagina.Locator(".erp-content").GetByText(CodigoDeBarras);
-        await CapturaAsync("lista", codigosDeBarras, Pagina.Locator(".erp-content").GetByText(ReferenciaDeUnaCorrida));
+        // La referencia de P1 la cambia cada corrida de un recorrido de Productos (este o el de hoy, según cuál corra antes): la columna
+        // va tapada entera, tenga texto o no.
+        await CapturaAsync("lista", codigosDeBarras, filas.Locator("td:nth-child(3)"));
 
         // ---- El alta se abre en su diálogo; Enter avanza por sus campos sin guardar (como en la versión de hoy) y Esc la cierra ----
         await Pagina.GetByRole(AriaRole.Button, new() { Name = "Nuevo producto" }).ClickAsync();
@@ -71,10 +70,11 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         await TeclaAsync("Enter");
         await CursorEnCampoAsync("Clase", "Enter en el nombre del alta");
         // El SfDialog pulsaría su botón principal unos milisegundos después del Enter: se le da tiempo y se comprueba que no guardó
-        // ni avisó nada (sin categoría ni unidad, guardar avisaría lo que falta).
+        // ni avisó nada (sin categoría, guardar avisaría lo que falta, y el aviso dura segundos). Se cuenta en ese momento, sin
+        // esperar: una espera daría por bueno un aviso que ya se fue.
         await Pagina.WaitForTimeoutAsync(300);
         await ListaAsync();
-        await Expect(Pagina.Locator(".e-toast")).ToHaveCountAsync(0);
+        (await Pagina.Locator(".e-toast:visible").CountAsync()).Should().Be(0, "Enter en el alta sólo avanza: no intenta guardar");
         await Expect(alta).ToBeVisibleAsync();
         await CerrarConEscAsync("Esc en el alta");
         await CursorEnBotonAsync("Nuevo producto", "Esc devuelve el cursor al botón que abrió el alta");
