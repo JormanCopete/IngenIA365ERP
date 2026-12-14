@@ -1,8 +1,11 @@
+@inject IJSRuntime JS
 @* 2026-11-24 (pedido del dueño): el arqueo de la caja, igual en Comercial y en Recaudo, en dos pasos.
    1. Cuente: un renglón por medio con un solo valor —el efectivo, con un valor o billete por billete según Caja.FormaDeConteoDelEfectivo—, y al lado lo
       esperado y la diferencia mientras se cuenta (salvo arqueo ciego). El lote del datáfono y el cotejo pago por pago aparecen sólo con el arqueo estricto.
    2. Revise y cierre: el resumen por medio; el motivo se pide donde hace falta —con el arqueo sencillo, sólo si la diferencia pasa la tolerancia— y lo
-      que cada pantalla agregue (testigo, acta, retiro de cierre). Lo mismo sirve para cerrar la caja de otra persona. (nuevo) *@
+      que cada pantalla agregue (testigo, acta, retiro de cierre). Lo mismo sirve para cerrar la caja de otra persona. (nuevo)
+   036 (hallazgo de la etapa 1): al llegar al paso 2 el cursor va al primer campo que pida algo (un motivo, el testigo) y, si no hay ninguno, al botón
+   que cierra; antes quedaba en ningún sitio, porque «Siguiente: revisar» desaparece al pasar. *@
 <div class="caja-arqueo">
     <ol class="caja-pasos" aria-label="Pasos del arqueo">
         <li class="@(_paso == 1 ? "activo" : null)">1. Cuente</li>
@@ -102,7 +105,7 @@
             <p class="texto-tenue">Esta caja no tiene medios que contar.</p>
         }
         <div class="toolbar">
-            <SfButton CssClass="e-primary" OnClick="@(() => _paso = 2)">Siguiente: revisar</SfButton>
+            <SfButton CssClass="e-primary" OnClick="@IrARevisar">Siguiente: revisar</SfButton>
             @Cancelar
         </div>
     }
@@ -154,7 +157,7 @@
         <IndicadorDeCarga Cargando="@Ocupado" Texto="Cerrando…" Compacto="true">
             <div class="toolbar">
                 <SfButton CssClass="e-outline" Disabled="@Ocupado" OnClick="@(() => _paso = 1)">Volver a contar</SfButton>
-                <SfButton CssClass="e-primary" Disabled="@(Ocupado || FaltaMotivo || !PuedeConfirmar)" OnClick="@Confirmar">@TextoConfirmar</SfButton>
+                <SfButton id="arqueo-confirmar" CssClass="e-primary" Disabled="@(Ocupado || FaltaMotivo || !PuedeConfirmar)" OnClick="@Confirmar">@TextoConfirmar</SfButton>
             </div>
         </IndicadorDeCarga>
         @if (FaltaMotivo)
@@ -199,8 +202,23 @@
     [Parameter] public EventCallback Confirmar { get; set; }
 
     private int _paso = 1;
+    private bool _enfocarAlRevisar;
 
     private bool FaltaMotivo => Medios.Any(m => m.PideMotivo(Estricto) && string.IsNullOrWhiteSpace(m.Motivo));
+
+    private void IrARevisar() => (_paso, _enfocarAlRevisar) = (2, true);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_enfocarAlRevisar) return;
+        _enfocarAlRevisar = false;
+        try
+        {
+            if (!await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", ".caja-arqueo"))
+                await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", "#arqueo-confirmar");
+        }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el paso 2 se recorre con Tab"); }
+    }
 
     /// <summary>Vuelve al paso 1 (por ejemplo, si el servidor rechazó el cierre).</summary>
     public void VolverAContar()
