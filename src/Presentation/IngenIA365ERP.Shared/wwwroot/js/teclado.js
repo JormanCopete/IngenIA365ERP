@@ -180,16 +180,27 @@
 
     // 036 (hallazgo de la etapa 3): Enter sobre una fila de una tabla de datos que abre su fila hace el doble clic de esa fila. Va en
     // captura y antes que las escuchas de abajo, para que ni Syncfusion (bajaría de fila) ni un atajo de la pantalla reciban ese Enter.
+    // Un control dentro de una celda (un botón como «Estado» o «Borrar», un enlace, un campo) es suyo: Enter o el doble clic sobre él
+    // lo usan a él y no abren la fila (revisión del #505).
+    const CELDA_QUE_ABRE = '.kit-tabla-datos[data-abrir] .e-gridcontent td.e-rowcell';
+    const CONTROL_DE_CELDA = 'button, a[href], input, select, textarea, [role="button"], [contenteditable="true"]';
+    function controlDeCeldaQueAbre(el) {
+        const control = el instanceof Element ? el.closest(CONTROL_DE_CELDA) : null;
+        return !!control && !!control.closest(CELDA_QUE_ABRE);
+    }
+
     function abrirFilaConEnter(e) {
         if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        const celda = e.target instanceof Element ? e.target.closest('.kit-tabla-datos[data-abrir] .e-gridcontent td.e-rowcell') : null;
-        if (!celda) return;
+        const celda = e.target instanceof Element ? e.target.closest(CELDA_QUE_ABRE) : null;
+        if (!celda || controlDeCeldaQueAbre(e.target)) return;
         porTeclado = true;
         e.preventDefault();
         e.stopImmediatePropagation();
         celda.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
     }
     window.addEventListener('keydown', abrirFilaConEnter, true);
+    // El doble clic sobre un control de la celda no llega a la tabla, que abriría la fila; el control recibe sus clics como siempre.
+    window.addEventListener('dblclick', function (e) { if (controlDeCeldaQueAbre(e.target)) e.stopPropagation(); }, true);
 
     // --------------------------------------------------------------------------------- ayuda de campo --
 

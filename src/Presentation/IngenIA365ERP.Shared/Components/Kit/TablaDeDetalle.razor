@@ -83,23 +83,20 @@
                         @foreach (var fila in filas)
                         {
                             var esta = fila;
-                            <tr @key="esta" class="@ClaseDeFila(esta)" tabindex="@(Elegibles ? 0 : null)" data-enter="propio"
-                                aria-selected="@(Elegibles ? (EsLaElegida(esta) ? "true" : "false") : null)"
-                                @onclick="@(() => ElegirAsync(esta))" @onkeydown="@(e => TeclaAsync(e, esta))">
-                                @foreach (var columna in columnas)
-                                {
-                                    <td class="@ClaseDe(columna)">
-                                        @if (columna.ChildContent is { } plantilla)
-                                        {
-                                            @plantilla(esta)
-                                        }
-                                        else
-                                        {
-                                            @columna.TextoDe(esta)
-                                        }
-                                    </td>
-                                }
-                            </tr>
+                            // Sólo la fila que se elige toma el clic y Enter (data-enter="propio"). Sin AlElegir, Enter en un campo de la
+                            // fila avanza como en cualquier otro (revisión del #505: la vista previa de variantes y los componentes).
+                            if (Elegibles)
+                            {
+                                <tr @key="esta" class="@ClaseDeFila(esta)" tabindex="0" data-enter="propio"
+                                    aria-selected="@(EsLaElegida(esta) ? "true" : "false")"
+                                    @onclick="@(() => ElegirAsync(esta))" @onkeydown="@(e => TeclaAsync(e, esta))">
+                                    @Celdas(columnas, esta)
+                                </tr>
+                            }
+                            else
+                            {
+                                <tr @key="esta" class="@ClaseDeFila(esta)">@Celdas(columnas, esta)</tr>
+                            }
                         }
                     </tbody>
                     @if (filas.Count > 0 && columnas.Any(c => c.Total))
@@ -119,6 +116,23 @@
                 </table>
             </div>
         </IndicadorDeCarga>
+    };
+
+    private RenderFragment Celdas(IReadOnlyList<ColumnaDeDetalle<TFila>> columnas, TFila fila) => __builder =>
+    {
+        @foreach (var columna in columnas)
+        {
+            <td class="@ClaseDe(columna)">
+                @if (columna.ChildContent is { } plantilla)
+                {
+                    @plantilla(fila)
+                }
+                else
+                {
+                    @columna.TextoDe(fila)
+                }
+            </td>
+        }
     };
 
     private static string? ClaseDe(ColumnaDeDetalle<TFila> columna) => MedidasDelKit.EsNumerica(columna.Formato) ? "numero" : null;

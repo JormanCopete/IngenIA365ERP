@@ -19,13 +19,13 @@
         <PermissionGate Required="Inventory.Catalog.Manage">
             <Accion Texto="Nuevo producto" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" AlPulsar="@Estado.AbrirAlta" />
         </PermissionGate>
-        <Accion Texto="Abrir" Icono="e-icons e-edit" Deshabilitado="@(_elegido is null)" AlPulsar="@(() => Abrir(_elegido!))" />
+        <Accion Texto="Abrir" Icono="e-icons e-edit" Deshabilitado="@(Elegido is null)" AlPulsar="@(() => Abrir(Elegido!))" />
         <Accion Texto="Actualización masiva" AlPulsar="@(() => Nav.NavigateTo("/inventario/actualizacion-masiva"))" />
         <Accion Texto="Plantilla" Icono="e-icons e-upload-1" AlPulsar="@(() => Estado.MostrarPlantilla = true)" />
     </BarraDeAcciones>
 
     <div class="rejilla-campos">
-        <CampoTexto Etiqueta="Buscar" Ancho="true" Valor="@Estado.Buscar" AlEscribir="@AlBuscar"
+        <CampoTexto Etiqueta="Buscar" Ancho="true" Valor="@Estado.Buscar" AlEscribir="@AlBuscar" autocomplete="off"
                     Placeholder="@($"Código, nombre, referencia, marca o código de barras (desde {MinimoDeCaracteres} caracteres)")" />
         <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Categoría" Placeholder="Todas"
                     Opciones="@_categorias.De(Estado.Categorias)" Valor="@Estado.Categoria"
@@ -55,7 +55,7 @@
     }
 
     <TablaDeDatos TFila="ProductoDeListaDto" Filas="@Estado.Productos" Cargando="@Estado.Carga.Activa" Filtrar="false" Paginar="false"
-                  SinFilas="No hay productos con esos filtros." AlElegir="@(p => _elegido = p)" AlAbrir="@Abrir">
+                  SinFilas="No hay productos con esos filtros." AlElegir="@Elegir" AlAbrir="@Abrir">
         <Columna Campo="@nameof(ProductoDeListaDto.Code)" Titulo="Código" EsClave="true">
             <a href="@Ruta(context)"><TextoResaltado Texto="@context.Code" Busqueda="@Estado.BusquedaActiva" /></a>
         </Columna>
@@ -88,11 +88,15 @@
         </Columna>
     </TablaDeDatos>
 
-    <BarraDeAcciones Titulo="Páginas" Deshabilitada="@Estado.Carga.Activa">
-        <Accion Texto="Anterior" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Pagina <= 1)" AlPulsar="@(() => Estado.IrAAsync(Estado.Pagina - 1))" />
-        <Accion Texto="Siguiente" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Pagina * TamanoDePagina >= Estado.Total)" AlPulsar="@(() => Estado.IrAAsync(Estado.Pagina + 1))" />
-    </BarraDeAcciones>
-    <p class="texto-tenue">Página @Estado.Pagina de @Math.Max(1, (int)Math.Ceiling(Estado.Total / (double)TamanoDePagina)) · @Estado.Total productos</p>
+    @* Sin productos la tabla lo dice y no hay páginas que recorrer, como en la versión de hoy (revisión del #505). *@
+    @if (Estado.Carga.Activa || Estado.Productos.Count > 0)
+    {
+        <BarraDeAcciones Titulo="Páginas" Deshabilitada="@Estado.Carga.Activa">
+            <Accion Texto="Anterior" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Pagina <= 1)" AlPulsar="@(() => Estado.IrAAsync(Estado.Pagina - 1))" />
+            <Accion Texto="Siguiente" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Pagina * TamanoDePagina >= Estado.Total)" AlPulsar="@(() => Estado.IrAAsync(Estado.Pagina + 1))" />
+        </BarraDeAcciones>
+        <p class="texto-tenue">Página @Estado.Pagina de @Math.Max(1, (int)Math.Ceiling(Estado.Total / (double)TamanoDePagina)) · @Estado.Total productos</p>
+    }
 </div>
 
 <DialogosDeLaLista Estado="@Estado" AlCambiar="@StateHasChanged" />
@@ -102,6 +106,19 @@
     [Parameter, EditorRequired] public EstadoDeLaListaDeProductos Estado { get; set; } = default!;
 
     private ProductoDeListaDto? _elegido;
+    private List<ProductoDeListaDto>? _filasDelElegido;
+
+    /// <summary>
+    /// El producto elegido con las flechas o el clic, mientras siga en la lista que se ve. Buscar, filtrar, cambiar de página, borrar o
+    /// cambiar un estado traen otra lista y lo sueltan: «Abrir» no abre un producto que ya no está a la vista (revisión del #505).
+    /// </summary>
+    private ProductoDeListaDto? Elegido => ReferenceEquals(_filasDelElegido, Estado.Productos) ? _elegido : null;
+
+    private void Elegir(ProductoDeListaDto producto)
+    {
+        _elegido = producto;
+        _filasDelElegido = Estado.Productos;
+    }
 
     private readonly OpcionesRecordadas<CategoriaDto, Guid?> _categorias = new(c => new(c.PublicId, c.Path));
     private readonly OpcionesRecordadas<MarcaDto, Guid?> _marcas = new(m => new(m.PublicId, m.Name));

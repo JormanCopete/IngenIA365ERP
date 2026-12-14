@@ -3,7 +3,8 @@
 @using static IngenIA365ERP.Shared.Components.Inventario.EstadoDeLaFichaDeProducto
 @* Feature 036 (T416): la pestaña «Datos» de la ficha del producto con el kit. Enter recorre los campos en el mismo orden que la versión
    de hoy y en el último llega a «Guardar datos»; lo que no se puede cambiar queda deshabilitado y Enter lo salta: con movimientos, la
-   unidad base, el grupo contable y la clase (el servidor también los rechaza); en una variante, la clase. *@
+   unidad base, el grupo contable y la clase (el servidor también los rechaza); en una variante, la clase. El grupo contable es
+   obligatorio, y sin equis para vaciarlo, salvo en la plantilla: la misma regla del alta (revisión del #505). *@
 <IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
     <div class="rejilla-campos">
         <CampoTexto Etiqueta="Nombre" Obligatorio="true" Ancho="true" Maximo="200" @bind-Valor="F.Name" />
@@ -16,6 +17,7 @@
         <CampoLista TItem="OpcionDeLista<Guid>" TValor="Guid" Etiqueta="Unidad base" Obligatorio="true" Deshabilitado="@Producto.HasMovements"
                     Opciones="@_unidades.De(Estado.Unidades)" @bind-Valor="F.BaseUnitPublicId" />
         <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Grupo contable" Deshabilitado="@Producto.HasMovements"
+                    Obligatorio="@(F.Kind != TextosDeInventario.ClasePlantilla)"
                     Opciones="@_grupos.De(Estado.Grupos)" @bind-Valor="F.AccountingGroupPublicId" />
         <CampoCantidad Etiqueta="Peso (kg)" Decimales="4" @bind-Valor="F.Weight" />
         <CampoCantidad Etiqueta="Volumen (l)" Decimales="4" @bind-Valor="F.Volume" />
