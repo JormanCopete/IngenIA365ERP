@@ -170,7 +170,7 @@
     <div class="ventana-pie">
         <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
     </div>
-    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" Elegido="@(p => { CambiarProveedor(p); _grilla?.Enfocar("#compra-producto"); })" />
+    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" AlCerrar="#compra-producto" Elegido="@(p => { CambiarProveedor(p); _grilla?.Enfocar("#compra-producto"); })" />
 </div>
 
 <AvisoDeCambiosSinGuardar HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />
