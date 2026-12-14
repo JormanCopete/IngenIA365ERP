@@ -154,7 +154,7 @@
                     @foreach (var t in _tipos) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
                 </select>
             </label>
-            <label class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@_proveedor" SeleccionadoChanged="@CambiarProveedorAsync" Deshabilitado="@(!Editable)" /></label>
+            <label class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@_proveedor" SeleccionadoChanged="@CambiarProveedorAsync" Deshabilitado="@(!Editable)" AutoEnfocar="@(Id is null)" /></label>
             <label class="campo">Fecha de registro <input type="date" class="e-input" disabled="@(!Editable)" value="@(_fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _fecha = LeerFecha(e.Value); MarcarCambio(); })" /></label>
             <label class="campo">Prefijo <input class="e-input" disabled="@(!Editable)" @bind="_prefijo" @bind:after="MarcarCambio" maxlength="10" /></label>
             <label class="campo">Número * <input class="e-input" disabled="@(!Editable)" @bind="_numero" @bind:after="MarcarCambio" maxlength="20" /></label>
@@ -324,7 +324,7 @@
     <div class="ventana-pie">
         <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
     </div>
-    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" Elegido="@(async p => { await CambiarProveedorAsync(p); _grilla?.Enfocar("#factura-producto"); })" />
+    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" AlCerrar="#factura-producto" Elegido="@(async p => { await CambiarProveedorAsync(p); _grilla?.Enfocar("#factura-producto"); })" />
 </div>
 
 <AvisoDeCambiosSinGuardar @ref="_avisoDeSalida" HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />

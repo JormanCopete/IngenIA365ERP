@@ -1,6 +1,9 @@
+@inject IJSRuntime JS
 @* 2026-11-23 (pedido del dueño): F4 en las ventanas transaccionales abre la búsqueda del tercero del documento —el cliente de la venta, el
    proveedor de la compra— en una ventana, como F2 la del producto: se escribe el documento o el nombre, ↑ ↓ recorren, Enter elige y la
-   ventana se cierra; Esc la cierra sin cambiar nada. Con FiltroRol sólo salen las personas con esa marca (proveedores). *@
+   ventana se cierra; Esc la cierra sin cambiar nada. Con FiltroRol sólo salen las personas con esa marca (proveedores).
+   036 (hallazgo de la etapa 1): el diálogo devuelve el cursor, al cerrarse, a donde estaba al abrirse. Con AlCerrar, la ventana lo deja en
+   ese campo antes de abrirse; así queda ahí al elegir y al cerrar con Esc, sin carrera con el cierre del diálogo (como la Caja, #491). *@
 <SfDialog Visible="@Visible" VisibleChanged="@CambiarVisibilidad" Header="@Titulo" Width="640px" IsModal="true" ShowCloseIcon="true" CssClass="ventana-de-tercero">
     <DialogTemplates>
         <Content>
@@ -32,14 +35,22 @@
     /// <summary>La persona elegida; la ventana ya se cerró.</summary>
     [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem> Elegido { get; set; }
 
+    /// <summary>036: el campo (selector CSS) donde queda el cursor al cerrar la ventana; vacío, donde estaba al abrirla.</summary>
+    [Parameter] public string? AlCerrar { get; set; }
+
     /// <summary>Cada apertura es un buscador nuevo, vacío y con el foco.</summary>
     private int _apertura;
     private bool _visibleAntes;
 
-    protected override void OnParametersSet()
+    protected override async Task OnParametersSetAsync()
     {
-        if (Visible && !_visibleAntes) _apertura++;
+        var abre = Visible && !_visibleAntes;
         _visibleAntes = Visible;
+        if (!abre) return;
+        _apertura++;
+        if (AlCerrar is not { } campo) return;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", campo); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el cursor vuelve a donde estaba"); }
     }
 
     private Task CambiarVisibilidad(bool visible) => VisibleChanged.InvokeAsync(visible);
