@@ -1,0 +1,84 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inject NavigationManager Nav
+@* Feature 036 (T416): la ficha de un producto con el kit, detrás del interruptor (ventana «productos»). Dibuja sobre
+   EstadoDeLaFichaDeProducto, la misma clase de la versión de hoy, con las mismas pestañas: datos, variantes (plantilla), componentes
+   (combo o kit), unidades, códigos de barras, impuestos, imágenes y grupo contable. Cada pestaña es su propia pieza; ésta pone el
+   encabezado y las pestañas. La confirmación de quitar las unidades alternas y el diálogo de atributos los pone la página, porque
+   sirven a las dos versiones. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>@(Estado.Producto is null ? "Producto" : $"{Estado.Producto.Code} · {Estado.Producto.Name}")</h1>
+    </div>
+    <BarraDeAcciones Titulo="Acciones del producto">
+        <Accion Texto="Volver a productos" Icono="e-icons e-arrow-left" AlPulsar="@(() => Nav.NavigateTo("/inventario/productos"))" />
+    </BarraDeAcciones>
+
+    <IndicadorDeCarga Cargando="@Estado.Carga.Activa">
+        @if (Estado.Producto is { } p)
+        {
+            <p class="texto-tenue">
+                @TextosDeInventario.Texto(TextosDeInventario.ClasesDeProducto, p.Kind) ·
+                @TextosDeInventario.Texto(TextosDeInventario.EstadosDeProducto, p.Status) ·
+                @p.Category.Path@(p.HasMovements ? " · con movimientos: la unidad base y el grupo contable ya no cambian por aquí" : "")
+                @if (p.TracksLot) { <span> · por lote@(p.TracksExpiry ? " con vencimiento" : "")</span> }
+                @if (p.TracksSerial) { <span> · por serie</span> }
+            </p>
+            @if (p.Parent is { } plantilla)
+            {
+                <p class="texto-apoyo">
+                    Variante de <a href="@($"/inventario/productos/{plantilla.PublicId}")">@plantilla.Code · @plantilla.Name</a>:
+                    @string.Join(", ", p.VariantValues.Select(v => $"{v.AttributeName} {v.ValueName}"))
+                </p>
+            }
+            <Pestanas @bind-Elegida="_pestana">
+                <Pestana Titulo="Datos">
+                    <PestanaDeDatos Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+                <Pestana Titulo="Variantes" Visible="@(p.Kind == TextosDeInventario.ClasePlantilla)" Cargando="@Estado.Variantes.Activa">
+                    <PestanaDeVariantes Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+                <Pestana Titulo="Componentes" Visible="@(p.Kind is TextosDeInventario.ClaseCombo or TextosDeInventario.ClaseKit)">
+                    <PestanaDeComponentes Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+                <Pestana Titulo="Unidades">
+                    <PestanaDeUnidades Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+                <Pestana Titulo="Códigos de barras">
+                    <PestanaDeCodigosDeBarras Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+                <Pestana Titulo="Impuestos">
+                    <PestanaDeImpuestos Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+                <Pestana Titulo="Imágenes">
+                    <p class="texto-apoyo">Sólo imágenes JPEG, PNG o WebP.</p>
+                    <PermissionGate Required="Inventory.Catalog.Manage">
+                        <SubirSoporte OwnerEntityType="@DuenoDeImagenes" OwnerEntityPublicId="@p.PublicId" OnSubido="@RefrescarImagenesAsync" />
+                    </PermissionGate>
+                    <AttachmentList @ref="_imagenes" OwnerEntityType="@DuenoDeImagenes" OwnerEntityPublicId="@p.PublicId" />
+                </Pestana>
+                <Pestana Titulo="Grupo contable" Cargando="@Estado.Historial.Activa">
+                    <PestanaDeGrupoContable Estado="@Estado" AlCambiar="@AlCambiar" />
+                </Pestana>
+            </Pestanas>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    /// <summary>El dueño de las imágenes del producto en <c>AdjuntosDeModulo</c> (T221), el mismo de la versión de hoy.</summary>
+    private const string DuenoDeImagenes = "InventoryProduct";
+
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaFichaDeProducto Estado { get; set; } = default!;
+
+    /// <summary>Redibuja la página (su StateHasChanged): las pestañas lo llaman al terminar cada acción (ver PiezaDeLaFicha).</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private int _pestana;
+    private AttachmentList? _imagenes;
+
+    private async Task RefrescarImagenesAsync()
+    {
+        if (_imagenes is not null) await _imagenes.RefreshAsync();
+    }
+}

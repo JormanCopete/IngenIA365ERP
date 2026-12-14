@@ -98,3 +98,14 @@
 - **Lista cerrada** (`Domain.Platform.VentanasNuevas`, copiada en Shared): la preferencia la escribe el propio usuario. Al guardar se
   rechaza un código que no existe, el del usuario y el del parámetro; al leer se ignora.
 - **Apagado no cambia nada**: sin fila, sin respuesta o con la política de otra cooperativa, cada ventana abre la versión de hoy.
+
+## Estándar de interfaz, etapa 4: Productos con el kit (feature 036, T416, 2026-12-14)
+
+- **La primera ventana con dos versiones**: `Components/Inventario/ProductosConElKit/` dibuja la lista y la ficha con el kit sobre las
+  mismas clases de estado de la versión de hoy (`EstadoDeLaListaDeProductos`, `EstadoDeLaFichaDeProducto`). La página no cambia de
+  ruta: envuelve lo de hoy en `VersionDeLaVentana` y le pasa la versión nueva. Apagado, la ventana es exactamente la de hoy.
+- **La clase de estado no avisa cuando cambia**: Blazor redibuja el componente que atendió el evento. Partida en piezas, una pestaña
+  que guarda recarga el producto, pero el título lo dibuja otra pieza. Por eso cada acción de una pestaña avisa a la página al
+  terminar (`PiezaDeLaFicha.HacerAsync`). Lo mismo vale para las ventanas que vienen.
+- **Mismo guion de teclado**: el recorrido de la versión nueva (`ProductosConElKitRecorrido`) usa las mismas teclas que el de hoy y
+  llega al mismo resultado. Los dos anotan sus tiempos (`Tiempos`, en `TestResults/tiempos/`) para la comparación del 10 %.

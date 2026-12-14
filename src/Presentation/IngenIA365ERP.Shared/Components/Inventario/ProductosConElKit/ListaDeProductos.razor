@@ -1,0 +1,119 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@using static IngenIA365ERP.Shared.Components.Inventario.EstadoDeLaListaDeProductos
+@inject NavigationManager Nav
+@* Feature 036 (T416): Productos con el kit, molde «Lista con ficha», detrás del interruptor (ventana «productos»). Dibuja sobre
+   EstadoDeLaListaDeProductos, la misma clase de la versión de hoy, así que busca, filtra, crea, cambia el estado y borra igual:
+   - Un solo buscador (código, nombre, referencia, marca o código de barras) que busca mientras se escribe desde la tercera letra, y
+     seis filtros que se combinan. Vaciar un filtro con su equis es «Todas».
+   - La lista pagina en el servidor, 50 por página como hoy: la tabla no pagina ni filtra por su cuenta. Lo buscado se resalta.
+   - Las flechas eligen el producto y Enter (o el doble clic, o el código) abre su ficha; «Estado» y «Borrar» quedan en su fila.
+   El alta, el estado y la plantilla están en DialogosDeLaLista. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>Productos</h1>
+        <ExportarInformeDeInventario Vista="products" Filtros="@(() => Estado.Categoria is { } c ? $"category={c}" : "")"
+                                     Ayuda="Todos los productos (de la categoría elegida, si hay una) con sus datos, existencia, costo y el precio de cada lista vigente, en Excel." />
+    </div>
+
+    <BarraDeAcciones Titulo="Acciones de productos">
+        <PermissionGate Required="Inventory.Catalog.Manage">
+            <Accion Texto="Nuevo producto" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" AlPulsar="@Estado.AbrirAlta" />
+        </PermissionGate>
+        <Accion Texto="Abrir" Icono="e-icons e-edit" Deshabilitado="@(_elegido is null)" AlPulsar="@(() => Abrir(_elegido!))" />
+        <Accion Texto="Actualización masiva" AlPulsar="@(() => Nav.NavigateTo("/inventario/actualizacion-masiva"))" />
+        <Accion Texto="Plantilla" Icono="e-icons e-upload-1" AlPulsar="@(() => Estado.MostrarPlantilla = true)" />
+    </BarraDeAcciones>
+
+    <div class="rejilla-campos">
+        <CampoTexto Etiqueta="Buscar" Ancho="true" Valor="@Estado.Buscar" AlEscribir="@BuscarAsync"
+                    Placeholder="@($"Código, nombre, referencia, marca o código de barras (desde {MinimoDeCaracteres} caracteres)")" />
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Categoría" Placeholder="Todas"
+                    Opciones="@_categorias.De(Estado.Categorias)" Valor="@Estado.Categoria"
+                    ValorChanged="@(v => Estado.FiltroAsync(() => Estado.Categoria = v))" />
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Marca" Placeholder="Todas"
+                    Opciones="@_marcas.De(Estado.FiltroMarcas)" Valor="@Estado.Marca"
+                    ValorChanged="@(v => Estado.FiltroAsync(() => Estado.Marca = v))" />
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Unidad base" Placeholder="Todas"
+                    Opciones="@_unidades.De(Estado.FiltroUnidades)" Valor="@Estado.Unidad"
+                    ValorChanged="@(v => Estado.FiltroAsync(() => Estado.Unidad = v))" />
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Grupo contable" Placeholder="Todos"
+                    Opciones="@_grupos.De(Estado.FiltroGrupos)" Valor="@Estado.Grupo"
+                    ValorChanged="@(v => Estado.FiltroAsync(() => Estado.Grupo = v))" />
+        <CampoLista TItem="OpcionDeLista<int?>" TValor="int?" Etiqueta="Clase" Placeholder="Todas"
+                    Opciones="@_clases.De(TextosDeInventario.ClasesDeProducto)" Valor="@Estado.Clase"
+                    ValorChanged="@(v => Estado.FiltroAsync(() => Estado.Clase = v))" />
+        <CampoLista TItem="OpcionDeLista<int?>" TValor="int?" Etiqueta="Estado" Placeholder="Todos"
+                    Opciones="@_estados.De(TextosDeInventario.EstadosDeProducto)" Valor="@Estado.FiltroDeEstado"
+                    ValorChanged="@(v => Estado.FiltroAsync(() => Estado.FiltroDeEstado = v))" />
+    </div>
+    @if (Estado.HayFiltros)
+    {
+        <BarraDeAcciones Titulo="Búsqueda">
+            <Accion Texto="Limpiar búsqueda y filtros" Icono="e-icons e-close" Variante="VarianteDeBoton.Plano" AlPulsar="@Estado.LimpiarAsync" />
+        </BarraDeAcciones>
+        <p class="texto-tenue">@Estado.Total producto(s) con estos criterios.</p>
+    }
+
+    <TablaDeDatos TFila="ProductoDeListaDto" Filas="@Estado.Productos" Cargando="@Estado.Carga.Activa" Filtrar="false" Paginar="false"
+                  SinFilas="No hay productos con esos filtros." AlElegir="@(p => _elegido = p)" AlAbrir="@Abrir">
+        <Columna Campo="@nameof(ProductoDeListaDto.Code)" Titulo="Código" EsClave="true">
+            <a href="@Ruta(context)"><TextoResaltado Texto="@context.Code" Busqueda="@Estado.BusquedaActiva" /></a>
+        </Columna>
+        <Columna Campo="@nameof(ProductoDeListaDto.Name)" Titulo="Nombre">
+            <TextoResaltado Texto="@context.Name" Busqueda="@Estado.BusquedaActiva" />@if (context.Brand is { } m) { <span> · </span><TextoResaltado Texto="@m.Name" Busqueda="@Estado.BusquedaActiva" /> }
+        </Columna>
+        <Columna Campo="@nameof(ProductoDeListaDto.Reference)" Titulo="Referencia">
+            <TextoResaltado Texto="@context.Reference" Busqueda="@Estado.BusquedaActiva" />
+        </Columna>
+        <Columna Campo="@nameof(ProductoDeListaDto.Kind)" Titulo="Clase">
+            @TextosDeInventario.Texto(TextosDeInventario.ClasesDeProducto, context.Kind)
+        </Columna>
+        <Columna Campo="Category.Name" Titulo="Categoría" />
+        <Columna Campo="@nameof(ProductoDeListaDto.BaseUnitCode)" Titulo="Unidad" />
+        <Columna Campo="@nameof(ProductoDeListaDto.AccountingGroupCode)" Titulo="Grupo" />
+        <Columna Campo="@nameof(ProductoDeListaDto.PrimaryBarcode)" Titulo="Código de barras">
+            <TextoResaltado Texto="@context.PrimaryBarcode" Busqueda="@Estado.BusquedaActiva" />
+        </Columna>
+        <Columna Campo="@nameof(ProductoDeListaDto.Status)" Titulo="Estado">
+            @TextosDeInventario.Texto(TextosDeInventario.EstadosDeProducto, context.Status)@(context.HasMovements ? " · con movimientos" : "")
+        </Columna>
+        <Columna Campo="@nameof(ProductoDeListaDto.PublicId)" Titulo="Acciones" Ordenable="false">
+            <PermissionGate Required="Inventory.Catalog.Manage">
+                <Boton Texto="Estado" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.AbrirEstado(context, null))" />
+                @if (!context.HasMovements)
+                {
+                    <Boton Texto="Borrar" Icono="e-icons e-trash" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.BorrarAsync(context))" />
+                }
+            </PermissionGate>
+        </Columna>
+    </TablaDeDatos>
+
+    <BarraDeAcciones Titulo="Páginas" Deshabilitada="@Estado.Carga.Activa">
+        <Accion Texto="Anterior" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Pagina <= 1)" AlPulsar="@(() => Estado.IrAAsync(Estado.Pagina - 1))" />
+        <Accion Texto="Siguiente" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Estado.Pagina * TamanoDePagina >= Estado.Total)" AlPulsar="@(() => Estado.IrAAsync(Estado.Pagina + 1))" />
+    </BarraDeAcciones>
+    <p class="texto-tenue">Página @Estado.Pagina de @Math.Max(1, (int)Math.Ceiling(Estado.Total / (double)TamanoDePagina)) · @Estado.Total productos</p>
+</div>
+
+<DialogosDeLaLista Estado="@Estado" AlCambiar="@StateHasChanged" />
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaListaDeProductos Estado { get; set; } = default!;
+
+    private ProductoDeListaDto? _elegido;
+
+    private readonly OpcionesRecordadas<CategoriaDto, Guid?> _categorias = new(c => new(c.PublicId, c.Path));
+    private readonly OpcionesRecordadas<MarcaDto, Guid?> _marcas = new(m => new(m.PublicId, m.Name));
+    private readonly OpcionesRecordadas<UnidadDeMedidaDto, Guid?> _unidades = new(u => new(u.PublicId, $"{u.Code} · {u.Name}"));
+    private readonly OpcionesRecordadas<GrupoContableDto, Guid?> _grupos = new(g => new(g.PublicId, $"{g.Code} · {g.Name}"));
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int?> _clases = new(c => new(c.Key, c.Value));
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int?> _estados = new(e => new(e.Key, e.Value));
+
+    private static string Ruta(ProductoDeListaDto producto) => $"/inventario/productos/{producto.PublicId}";
+
+    private void Abrir(ProductoDeListaDto producto) => Nav.NavigateTo(Ruta(producto));
+
+    /// <summary>La clase de estado busca con lo escrito (espera 300 ms y desde la tercera letra), como con el campo de hoy.</summary>
+    private Task BuscarAsync(string? texto) => Estado.EscribirAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = texto });
+}

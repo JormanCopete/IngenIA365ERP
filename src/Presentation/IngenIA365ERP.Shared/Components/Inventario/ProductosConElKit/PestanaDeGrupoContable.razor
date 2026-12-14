@@ -1,0 +1,37 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@* Feature 036 (T416): la pestaña «Grupo contable» con el kit: el grupo vigente, su cambio con fecha efectiva y motivo (con
+   Inventory.Catalog.ReclassifyAccountingGroup) y el historial de cambios; el valor sale sólo con Inventory.Costs.Read (lo decide el
+   servidor). *@
+<p>Grupo vigente: <b>@(Producto.AccountingGroup is { } g ? $"{g.Code} · {g.Name}" : "—")</b></p>
+<PermissionGate Required="Inventory.Catalog.ReclassifyAccountingGroup">
+    <p class="texto-apoyo">
+        El cambio rige desde la fecha efectiva para los movimientos siguientes: no puede ser anterior al último movimiento
+        del producto ni caer en un período cerrado. Si hay existencia, Contabilidad recibe la reclasificación por bodega.
+    </p>
+    <div class="rejilla-campos">
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Grupo nuevo"
+                    Opciones="@_grupos.De(Estado.Grupos, x => x.IsActive && x.PublicId != Producto.AccountingGroup?.PublicId, Producto.AccountingGroup?.PublicId)"
+                    @bind-Valor="Estado.GrupoNuevo" />
+        <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha efectiva" @bind-Valor="Estado.FechaEfectiva" />
+        <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="500" @bind-Valor="Estado.MotivoDeGrupo" />
+    </div>
+    <BarraDeAcciones Titulo="Cambiar el grupo contable">
+        <Accion Texto="Cambiar grupo" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa"
+                Deshabilitado="@(Estado.GrupoNuevo is null || string.IsNullOrWhiteSpace(Estado.MotivoDeGrupo))" AlPulsar="@(() => HacerAsync(Estado.CambiarGrupoAsync))" />
+    </BarraDeAcciones>
+</PermissionGate>
+<TablaDeDetalle TFila="CambioDeGrupoDto" Filas="@Estado.Cambios" Cargando="@Estado.Historial.Activa" Titulo="Cambios de grupo"
+                SinFilas="El producto no ha cambiado de grupo contable.">
+    <ColumnaDeDetalle Titulo="Desde" Formato="FormatoDeColumna.Fecha" Valor="@(c => c.EffectiveDate)" />
+    <ColumnaDeDetalle Titulo="De" Valor="@(c => c.From.Code)" />
+    <ColumnaDeDetalle Titulo="A" Valor="@(c => c.To.Code)" />
+    <ColumnaDeDetalle Titulo="Cantidad" Valor="@(c => c.Quantity.ToString("N4"))" />
+    <ColumnaDeDetalle Titulo="Valor" Valor="@(c => c.Value?.ToString("N2") ?? "—")" />
+    <ColumnaDeDetalle Titulo="Motivo" Valor="@(c => c.Reason)" />
+    <ColumnaDeDetalle Titulo="Registró" Valor="@(c => $"{c.ChangedBy} · {c.ChangedAt.ToLocalTime():dd/MM/yyyy HH:mm}")" />
+</TablaDeDetalle>
+
+@code {
+    private readonly OpcionesRecordadas<GrupoContableDto, Guid?> _grupos = new(g => new(g.PublicId, $"{g.Code} · {g.Name}"));
+}

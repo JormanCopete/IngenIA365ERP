@@ -236,8 +236,10 @@ a los 10 días hábiles sin regresos.
       las listas de pendientes. Capturas idénticas.)*
 - [ ] T411 [US5] Personas — versión con el kit detrás del interruptor (paso 3); sale de las listas de pendientes.
 - [ ] T412 [US5] Personas — validación y retiro de la anterior (pasos 4 y 5).
-- [ ] T415 [US5] Productos — partir `Pages/Inventario/Productos.razor` y `ProductoDetalle.razor`.
-- [ ] T416 [US5] Productos — versión con el kit detrás del interruptor.
+- [x] T415 [US5] Productos — partir `Pages/Inventario/Productos.razor` y `ProductoDetalle.razor`. *(#493: la lógica pasó a
+      `EstadoDeLaListaDeProductos` y `EstadoDeLaFichaDeProducto`. Capturas idénticas.)*
+- [x] T416 [US5] Productos — versión con el kit detrás del interruptor. *(`Components/Inventario/ProductosConElKit/` sobre las mismas
+      clases de estado; la página elige con `VersionDeLaVentana`. Recorrido propio, `ProductosConElKitRecorrido`, con las mismas teclas.)*
 - [ ] T417 [US5] Productos — validación y retiro.
 
 **Ola 2 (25/01 – 05/02)**

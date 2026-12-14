@@ -21,6 +21,8 @@
    servidor (GET /products/code-proposal: categoría + número de la marca en la categoría + consecutivo), la marca es obligatoria y el
    código se recalcula al cambiar la categoría o la marca; el definitivo lo asigna el alta. *@
 <PermissionGate Required="Inventory.Catalog.View" MostrarAviso="true">
+@* 036 (T416): con el interruptor encendido para la cooperativa o el usuario, la versión con el kit (ProductosConElKit); si no, la de hoy. *@
+<VersionDeLaVentana Ventana="productos" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>Productos</h3>
@@ -275,12 +277,15 @@
         </Content>
     </DialogTemplates>
 </SfDialog>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
     // 036 (etapa 4, partir sin cambiar nada): el buscador, los filtros, la lista, el alta, el estado y el borrado viven en
-    // EstadoDeLaListaDeProductos (Components/Inventario); aquí sólo se dibuja. La versión con el kit dibujará sobre la misma clase.
+    // EstadoDeLaListaDeProductos (Components/Inventario); aquí sólo se dibuja. La versión con el kit (T416) dibuja sobre la misma clase.
     private EstadoDeLaListaDeProductos _estado = default!;
+
+    private RenderFragment Nueva => @<IngenIA365ERP.Shared.Components.Inventario.ProductosConElKit.ListaDeProductos Estado="@_estado" />;
 
     protected override Task OnInitializedAsync()
     {

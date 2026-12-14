@@ -1,0 +1,54 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@* Feature 036 (T416): la pestaña «Unidades» con el kit. Las unidades alternas sólo si la empresa las permite (Productos.VariasUnidades):
+   la casilla las abre y, al quitarla, las retira todas con sus precios después de confirmarlo (la confirmación la pone la página). *@
+<p class="texto-apoyo">La unidad base es @Producto.BaseUnit.Code (@Producto.BaseUnit.AllowedDecimals decimales). El factor dice cuántas unidades base tiene cada unidad alterna (caja × 12 = 12).</p>
+<IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
+    @if (!Estado.PermiteVarias)
+    {
+        <p class="aviso">La empresa trabaja con una sola unidad por producto: todo se compra y se vende en @Producto.BaseUnit.Code
+            (parámetro «Productos.VariasUnidades»).@(Producto.Units.Count > 0 ? " Las unidades alternas que quedan se pueden retirar." : "")</p>
+    }
+    else
+    {
+        <PermissionGate Required="Inventory.Catalog.Manage">
+            <CampoCasilla Etiqueta="Se vende o compra en varias unidades" Valor="@Estado.ConVarias"
+                          ValorChanged="@((bool v) => HacerAsync(() => Estado.CambiarVarias(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = v })))" />
+        </PermissionGate>
+    }
+    @if (Estado.ConVarias || Producto.Units.Count > 0)
+    {
+        <TablaDeDetalle TFila="UnidadAlternaDto" Filas="@Producto.Units" Titulo="Unidades alternas" SinFilas="Todavía no tiene unidades alternas.">
+            <ColumnaDeDetalle Titulo="Unidad" Valor="@(u => $"{u.Unit.Code} · {u.Unit.Name}")" />
+            <ColumnaDeDetalle Titulo="Factor" Formato="FormatoDeColumna.Cantidad" Valor="@(u => u.Factor.ToString("0.######"))" />
+            <ColumnaDeDetalle Titulo="Uso" Valor="@(u => TextosDeInventario.Texto(TextosDeInventario.UsosDeUnidad, u.Usage))" />
+            <ColumnaDeDetalle Titulo="Por defecto" Valor="@(u => $"{(u.IsDefaultPurchase ? "compra " : "")}{(u.IsDefaultSale ? "venta" : "")}")" />
+            <ColumnaDeDetalle Titulo="">
+                <PermissionGate Required="Inventory.Catalog.Manage">
+                    <Boton Texto="Retirar" Icono="e-icons e-trash" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => HacerAsync(() => Estado.RetirarUnidadAsync(context)))" />
+                </PermissionGate>
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+    }
+    @if (Estado.PermiteVarias && Estado.ConVarias)
+    {
+        <PermissionGate Required="Inventory.Catalog.Manage">
+            <div class="rejilla-campos">
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Unidad"
+                            Opciones="@_unidades.De(Estado.Unidades, u => u.PublicId != Producto.BaseUnit.PublicId, Producto.BaseUnit.PublicId)"
+                            @bind-Valor="Estado.UnidadNueva" />
+                <CampoCantidad Etiqueta="Factor" Decimales="6" Valor="@Estado.FactorNuevo" ValorChanged="@(v => { if (v is { } factor) Estado.FactorNuevo = factor; })" />
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Uso" Obligatorio="true"
+                            Opciones="@_usos.De(TextosDeInventario.UsosDeUnidad)" @bind-Valor="Estado.UsoNuevo" />
+            </div>
+            <BarraDeAcciones Titulo="Agregar unidad">
+                <Accion Texto="Agregar unidad" Icono="e-icons e-plus" Ocupado="@Estado.Guardado.Activa" AlPulsar="@(() => HacerAsync(Estado.AgregarUnidadAsync))" />
+            </BarraDeAcciones>
+        </PermissionGate>
+    }
+</IndicadorDeCarga>
+
+@code {
+    private readonly OpcionesRecordadas<UnidadDeMedidaDto, Guid?> _unidades = new(u => new(u.PublicId, $"{u.Code} · {u.Name}"));
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int> _usos = new(u => new(u.Key, u.Value));
+}
