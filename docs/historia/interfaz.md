@@ -116,3 +116,17 @@
 - **Escribir en la búsqueda no redibuja la lista**: la medida dio la búsqueda 60 % más lenta con el kit. Cada tecla redibujaba la
   grilla y los seis filtros de Syncfusion, dos veces. Con `SinRedibujar` la lista se redibuja cuando llegan las filas y la búsqueda
   quedó en 90 % del tiempo de hoy. Personas y las demás listas que buscan al escribir van igual.
+
+## Estándar de interfaz, etapa 4: Personas con el kit (feature 036, T411, 2026-12-14)
+
+- **La lista y su diálogo**: `Components/Personas/PersonasConElKit/` dibuja la lista (`ListaDePersonas`) y el diálogo de persona
+  (`DialogoDePersona`) con el kit, sobre `EstadoDeLaListaDePersonas` y `EstadoDelDialogoDePersona`. La persona se sigue escribiendo en
+  un solo sitio: el diálogo nuevo no llama a la API, lo hace la clase del diálogo compartido.
+- **El diálogo con el kit es sólo de esta lista**: las otras quince pantallas que abren `PersonaDialog` (Caja y POS entre ellas) no
+  cambian. Por eso no trae la autorización de datos ni «Usar esa persona», que piden ellas.
+- **Los campos no se copian**: van los de `PersonaCampos`, una sección por pestaña, que comparten Empleados, Asociados, Vendedores y
+  Agencias. Copiarlos con el kit haría dos formularios de persona; pasan al kit cuando pase ese componente.
+- **La búsqueda conserva el Enter**: con una o dos letras busca con Enter (pedido del dueño del 2026-11-16). El campo del kit lleva
+  `data-enter="propio"` y su manejador de teclas, que no redibuja la lista.
+- **Hallazgo**: la clase de estado avisa a la página (`AlCargar`) con la carga todavía encendida. En la versión de hoy el evento de la
+  tecla redibuja después; sin ese redibujo la lista se quedaba en «Cargando…». La lista se redibuja una vez al terminar si llegaron filas.
