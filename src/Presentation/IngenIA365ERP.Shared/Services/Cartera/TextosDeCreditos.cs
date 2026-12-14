@@ -85,6 +85,7 @@ public static class TextosDeCreditos
         "RecognizedInterestDirect" => "Interés reconocido por causar",
         "RecognizedInsuranceDirect" => "Seguro reconocido por causar",
         "RecognizedAdministrationDirect" => "Administración reconocida por causar",
+        "RecognizedInterestInSuspense" => "Interés en suspenso reconocido por causar",
         _ => v ?? "—",
     };
 

@@ -75,6 +75,7 @@ public static class TextosDeInformesDeCartera
         LoanConcept.RecognizedInterestDirect => "Interés reconocido por causar",
         LoanConcept.RecognizedInsuranceDirect => "Seguro reconocido por causar",
         LoanConcept.RecognizedAdministrationDirect => "Administración reconocida por causar",
+        LoanConcept.RecognizedInterestInSuspense => "Interés en suspenso reconocido por causar (orden)",
         _ => concepto.ToString(),
     };
 
