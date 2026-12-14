@@ -776,7 +776,7 @@
     /// <summary>
     /// 2026-11-12 (pedido del dueño): los comandos del POS, en el orden de la barra (FR-059). Lo que antes era un switch en
     /// <see cref="Tecla"/> y una lista aparte en AtajosDelPos es esta tabla: la tecla y el botón hacen lo mismo y aplican en los mismos
-    /// modos. Con la tirilla en pantalla, F2 y F9 empiezan la venta siguiente.
+    /// modos. Con la tirilla en pantalla, F2 y F9 empiezan la venta siguiente. 036: con un diálogo abierto (Cantidad…), F10 no abre el cobro encima.
     /// </summary>
     private TablaDeComandos CrearComandos() => new(
     [
@@ -787,7 +787,7 @@
         new("F7", "descuento", DescuentoAsync, () => ConVenta),
         new("F8", "suspender", () => PedirSuspenderAsync(luegoRecuperar: false), () => ConVenta),
         new("F9", "recuperar", PedirSuspendidasAsync, () => PuedeEmpezar, PorQueNo: PorQueNoSuspendidas),
-        new("F10", "cobrar", CobrarOEmpezarAsync, () => (Vendiendo && _venta is { Lines.Count: > 0 }) || (Lista && _modo == Modo.Cobrando)),
+        new("F10", "cobrar", CobrarOEmpezarAsync, () => !_mostrarDialogo && ((Vendiendo && _venta is { Lines.Count: > 0 }) || (Lista && _modo == Modo.Cobrando))),
         new("Delete", "quitar línea", QuitarLineaAsync, () => Vendiendo && LineaElegida is not null && !_mostrarDialogo, TeclaVisible: "Supr"),
         new("Enter", "nueva venta", NuevaVentaAsync, () => Lista && _modo == Modo.Entregada && !_mostrarDialogo),
         new("Escape", "volver", EscapeAsync, () => Lista, TeclaVisible: "Esc"),

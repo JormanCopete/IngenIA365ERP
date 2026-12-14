@@ -56,6 +56,13 @@ public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutput
         var cantidad = await DialogoAbiertoAsync("F3 (cantidad)");
         await Expect(cantidad.Locator(".e-dlg-header")).ToHaveTextAsync("Cantidad (F3)");
         await CursorEnAsync("#pos-dialogo", "F3");
+        // 036 (hallazgo de la etapa 1): F10 con la ventana «Cantidad» abierta no abre el cobro encima (quedaban dos ventanas encimadas).
+        await TeclaAsync("F10");
+        await ListaAsync();
+        await Pagina.WaitForTimeoutAsync(500);
+        await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(1);
+        await Expect(cantidad.Locator(".e-dlg-header")).ToHaveTextAsync("Cantidad (F3)");
+        await CursorEnAsync("#pos-dialogo", "F10 con la cantidad abierta");
         await DigitarAsync("3", "la cantidad nueva");
         await TeclaAsync("Enter");
         await CursorEnBotonAsync("Aplicar", "Enter en la cantidad");
