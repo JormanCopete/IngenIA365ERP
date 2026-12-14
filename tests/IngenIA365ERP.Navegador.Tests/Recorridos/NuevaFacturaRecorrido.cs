@@ -33,8 +33,8 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
 
         // ---- La factura vacía ----
         await Expect(titulo).ToContainTextAsync("Nueva factura de venta");
-        // Hallazgo de la versión actual: al llegar, el cursor no queda en ningún campo. El recorrido lo pone en el del producto.
-        await PonerCursorAsync(CampoDelProducto);
+        // Al llegar, el cursor queda en el campo del producto (036: antes no quedaba en ningún campo).
+        await CursorEnAsync(CampoDelProducto, "al llegar a la factura");
         await Expect(pie).ToContainTextAsync("Agregue el primer producto");
         // La mercancía sale del punto de venta 1, donde la siembra dejó existencias.
         var bodega = contenido.Locator("label", new() { HasText = "Bodega *" }).Locator("select");

@@ -103,6 +103,32 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
     }
 
     [Fact]
+    public async Task Un_campo_de_valor_queda_seleccionado_al_entrar_con_clic()
+    {
+        // 036 (hallazgo de la etapa 1): antes sólo se seleccionaba al entrar con el teclado; con clic se digitaba encima del valor.
+        const string Seleccion = "() => { const e = document.activeElement; return e ? `${e.selectionStart}-${e.selectionEnd}-${e.value.length}` : ''; }";
+        var valor = _pagina.Locator("[data-catalogo='dinero']").GetByLabel("Valor", new() { Exact = true });
+        await valor.ClickAsync();
+        await Assertions.Expect(valor).ToBeFocusedAsync();
+        await _pagina.WaitForFunctionAsync("() => { const e = document.activeElement; return e.selectionStart === 0 && e.selectionEnd === e.value.length && e.value.length > 0; }");
+        await _pagina.Keyboard.TypeAsync("75000");
+        await Assertions.Expect(valor).ToHaveValueAsync("75000");
+
+        // El segundo clic, con el cursor ya adentro, pone el cursor donde se hizo.
+        await valor.ClickAsync(new() { Position = new() { X = 4, Y = 8 } });
+        await _pagina.WaitForTimeoutAsync(100);
+        (await _pagina.EvaluateAsync<string>(Seleccion)).Should().MatchRegex(@"^(\d+)-\1-5$", "el segundo clic no selecciona todo");
+
+        // Un campo de texto sigue como antes: con clic no se selecciona.
+        var nombre = _pagina.Locator("[data-catalogo='texto'] .kit-campo", new() { HasText = "Nombre" }).Locator("input");
+        await nombre.ClickAsync();
+        await Assertions.Expect(nombre).ToBeFocusedAsync();
+        await _pagina.WaitForTimeoutAsync(100);
+        (await _pagina.EvaluateAsync<string>(Seleccion)).Should().MatchRegex(@"^(\d+)-\1-\d+$", "un campo de texto no se selecciona con clic");
+        _errores.Should().BeEmpty("la consola del navegador no debe traer errores");
+    }
+
+    [Fact]
     public async Task Cada_campo_del_kit_se_llama_como_su_rotulo()
     {
         // 036 (hallazgo de la etapa 3): Syncfusion les ponía aria-label «datepicker» o «textbox», que tapaban el rótulo en español.

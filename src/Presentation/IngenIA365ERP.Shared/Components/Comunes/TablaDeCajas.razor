@@ -1,6 +1,7 @@
 @* 2026-11-24 (pedido del dueño): la consulta de las cajas, igual en Comercial y en Recaudo y aparte de abrir la propia: las del día elegido y las que
    quedaron pendientes de días anteriores (abiertas, olvidadas o con diferencia por aprobar), con un filtro por estado y las acciones de supervisión
-   que pone cada pantalla. (nuevo) *@
+   que pone cada pantalla. (nuevo)
+   036 (hallazgo de la etapa 1): mientras llega la primera respuesta no se cuenta nada; antes decía «0 caja(s) · 0 abierta(s)» con una abierta. *@
 <div class="toolbar caja-filtros">
     <label class="campo">Día
         <input type="date" class="e-input" value="@Dia.ToString("yyyy-MM-dd")" @onchange="@CambiarDiaAsync" />
@@ -13,7 +14,7 @@
             <option value="@Cerradas">Cerradas</option>
         </select>
     </label>
-    <span class="texto-tenue">@Filtradas.Count() caja(s) · @Filas.Count(f => f.Abierta) abierta(s)</span>
+    @if (!Cargando || Filas.Count > 0) { <span class="texto-tenue">@Filtradas.Count() caja(s) · @Filas.Count(f => f.Abierta) abierta(s)</span> }
 </div>
 <IndicadorDeCarga Cargando="@Cargando" Texto="Buscando las cajas…">
     @if (!Cargando && !Filtradas.Any())

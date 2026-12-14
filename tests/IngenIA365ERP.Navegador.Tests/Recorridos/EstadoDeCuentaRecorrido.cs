@@ -46,6 +46,14 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         await Expect(productos.First).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("fila-seleccionada"), new() { Timeout = 10_000 });
         await CapturaAsync("resumen", [cabecera.Locator(".texto-apoyo"), .. Fechas(Pagina.Locator(".erp-content"))]);
 
+        // ---- Esc cierra el diálogo aunque el cursor no esté adentro ----
+        // 036 (hallazgo de la etapa 1): el diálogo atiende Esc sólo con el cursor adentro, y lo toma un instante después de abrir; antes de
+        // eso Esc no hacía nada. Se saca el cursor del diálogo abierto y Esc igual lo cierra.
+        await TeclaAsync("F3");
+        await DialogoAbiertoAsync("F3 (cuotas pendientes), para Esc con el cursor afuera");
+        await Pagina.EvaluateAsync("() => document.activeElement.blur()");
+        await CerrarConEscAsync("Esc con el cursor fuera del diálogo");
+
         // ---- Cada ventana de detalle se abre con su tecla y se cierra con Esc ----
         foreach (var (tecla, titulo, captura) in new[]
                  {
@@ -82,6 +90,7 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         (await Pagina.TitleAsync()).Should().StartWith("Estado de cuenta");
 
         // ---- F2 vuelve al buscador; ↑ ↓ recorren la lista y Enter elige ----
+        // F2 apenas cerrado el crédito con Esc, sin esperar a que el diálogo termine de cerrarse.
         await TeclaAsync("F2");
         await CursorEnAsync(Buscador, "F2");
         // El buscador busca 200 ms después de la última tecla y cada respuesta vuelve a pintar la lista con la primera elegida: las
@@ -91,9 +100,9 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         await busqueda;
         await Expect(opciones).ToHaveCountAsync(2);
         await ElegidaAsync(0, "al buscar queda elegida la primera");
-        // Hallazgo de la versión actual: cuando llegan los resultados, el cursor sale del buscador (a ningún campo) y las flechas no hacen
-        // nada hasta volver a él. El recorrido lo devuelve al buscador y sigue.
-        await PonerCursorAsync(Buscador);
+        // 036 (hallazgo de la etapa 1): el diálogo que se cerraba le quitaba el cursor al buscador unos 400 ms después de Esc, y cuando
+        // llegaban los resultados el cursor ya no estaba ahí. Ahora sigue en el buscador y las flechas funcionan sin volver a él.
+        await CursorEnAsync(Buscador, "al llegar los resultados");
         await TeclaAsync("ArrowDown");
         await ElegidaAsync(1, "↓ baja a la segunda");
         await TeclaAsync("ArrowDown");

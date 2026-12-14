@@ -97,10 +97,12 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         await CursorEnAsync("#pago-registrado-nueva", "F10 (confirmar)");
         await CapturaAsync("recibo", contexto);
 
-        // ---- Enter empieza la operación siguiente; F2 lleva al buscador ----
+        // ---- Enter empieza la operación siguiente con el cursor en el buscador; F2 también lleva a él ----
         await TeclaAsync("Enter");
         await Expect(quePaga).ToContainTextAsync("Primero elija a la persona.");
         await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
+        // 036: al empezar otra operación el cursor queda en el buscador de la persona (antes se perdía y había que pulsar F2).
+        await CursorEnAsync(Buscador, "Enter en «Nueva operación»");
         await TeclaAsync("F2");
         await CursorEnAsync(Buscador, "F2 en la operación nueva");
 

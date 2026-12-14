@@ -10,7 +10,7 @@ El ERP se puede trabajar sin ratón. Esto aplica en toda la aplicación, y sobre
 | **Shift+Enter** | Vuelve al campo anterior. |
 | **Tab** | También pasa al siguiente campo. |
 | **F1** | Muestra cómo se usa el campo donde está el cursor. Esc o F1 otra vez la cierran. |
-| **Esc** | Cierra lo que esté abierto: una lista, la ayuda o un diálogo. Nunca cancela una operación. |
+| **Esc** | Cierra lo que esté abierto: una lista, la ayuda o un diálogo, aunque acabe de abrirse. Nunca cancela una operación. |
 
 Al entrar a un campo, su contenido queda seleccionado: lo que escriba lo reemplaza.
 

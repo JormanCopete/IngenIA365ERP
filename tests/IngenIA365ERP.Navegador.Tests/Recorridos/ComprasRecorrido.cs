@@ -31,18 +31,20 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         // =====================================================================================================================
         await IrAsync("/compras/compra-directa");
         await Expect(contenido).ToContainTextAsync("Paso 1 de 3");
+        // Al llegar, el cursor queda en el buscador del proveedor (036: antes no quedaba en ningún campo).
+        await CursorEnAsync(BuscadorDelProveedor, "al llegar a la compra directa");
         await CapturaAsync("compra-directa-paso-1", Fechas(contenido));
 
         // ---- Paso 1: el proveedor por su documento, la bodega y los datos de la factura, con Enter de campo en campo ----
-        await PonerCursorAsync(".erp-content input[id^='buscador-persona']");
         await DigitarAsync(coop.DocumentoDelProveedor, "documento del proveedor");
         await Pagina.Locator(".lista-de-busqueda [role=option]").First.WaitForAsync();
         await TeclaAsync("Enter");
         await Expect(contenido.Locator(".persona-chip")).ToContainTextAsync(PilotoComercial.NombreDelProveedor);
         await ListaAsync();
 
+        // Al elegir al proveedor, el cursor pasa a la bodega (036: antes se perdía, porque el buscador se cambia por la persona).
+        await CursorEnEtiquetaAsync("Bodega que recibe", "al elegir el proveedor");
         var bodega = contenido.Locator("label", new() { HasText = "Bodega que recibe" }).Locator("select");
-        await bodega.FocusAsync();
         await bodega.SelectOptionAsync(new SelectOptionValue { Label = "PRIN · Bodega principal" });
         await ListaAsync();
         await TeclaAsync("Enter");
@@ -139,6 +141,8 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         // =====================================================================================================================
         await IrAsync("/compras/facturas-proveedor/nueva");
         await Expect(contenido.Locator("h3").First).ToHaveTextAsync("Registrar factura de proveedor");
+        // Al llegar, el cursor queda en el buscador del proveedor (036: antes no quedaba en ningún campo).
+        await CursorEnAsync(BuscadorDelProveedor, "al llegar a la factura de proveedor");
         await CapturaAsync("factura-vacia", Fechas(contenido));
 
         // ---- F4 busca al proveedor: sólo salen las personas con la marca «Proveedor» ----
@@ -150,9 +154,12 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await TeclaAsync("Enter");
         await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
         await Expect(contenido.Locator(".persona-chip")).ToContainTextAsync(PilotoComercial.NombreDelProveedor);
+        // Elegido con F4, el cursor queda en el campo del producto (036: antes se perdía al cerrarse la ventana).
+        await CursorEnAsync("#factura-producto", "al elegir el proveedor con F4");
         await ListaAsync();
 
         // ---- El encabezado con Enter, del tipo al campo del producto ----
+        // La persona vuelve al encabezado (con el ratón) para llenarlo; desde ahí todo es con Enter.
         await PonerCursorAsync(".erp-content label:has-text('Tipo *') select");
         await TeclaAsync("Enter");
         await CursorEnEtiquetaAsync("Fecha de registro", "Enter en el tipo");
@@ -255,4 +262,6 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
     }
 
     private Task CursorEnEtiquetaAsync(string etiqueta, string paso) => CursorDentroDeAsync("label", etiqueta, paso);
+
+    private const string BuscadorDelProveedor = ".erp-content input[id^='buscador-persona']";
 }

@@ -29,6 +29,19 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         var efectivo = contenido.Locator("section.caja-medio").First;
         var diaDelArqueo = contenido.Locator(".zona-cargable > p.texto-apoyo").First;
 
+        // ---- Cajas del día, mientras carga ----
+        // 036 (hallazgo de la etapa 1): mientras llegaba la política de caja, «Cajas del día» decía «0 caja(s) · No hay cajas» con una abierta.
+        // Con esa respuesta demorada, la pantalla no dice nada de las cajas hasta tenerlas, y entonces cuenta la abierta.
+        await Pagina.RouteAsync("**/sessions/count-policy", async r => { await Task.Delay(3000); await r.ContinueAsync(); });
+        await Pagina.GotoAsync("/recaudo/cajas", new() { WaitUntil = WaitUntilState.Commit });
+        var vistos = await LoQueDiceCajasDelDiaAsync();
+        await Pagina.UnrouteAsync("**/sessions/count-policy");
+        vistos.Should().NotContain(v => v.Contains("0 caja(s)") || v.Contains("No hay cajas"), "mientras carga no dice que no hay cajas");
+        vistos.Last().Should().StartWith("1 caja(s) · 1 abierta(s)");
+        await ListaAsync();
+        await IrAsync("/recaudo/sesiones");
+        await ListaAsync();
+
         // ---- La caja abierta ----
         await Expect(abierta.Locator("h4")).ToContainTextAsync("Su caja abierta:");
         await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500\.000"));
@@ -76,15 +89,14 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await Expect(contenido.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("2. Revise y cierre");
         await Expect(contenido).ToContainTextAsync("La caja cuadra.");
         await ListaAsync();
+        // Al llegar al paso 2 el cursor queda en «Cerrar la caja»: no hay motivo que escribir (036: antes no quedaba en ningún control).
+        await CursorEnBotonAsync("Cerrar la caja", "al llegar al paso 2");
         await CapturaAsync("arqueo-paso-2", diaDelArqueo);
-        // Al llegar al paso 2 el cursor no queda en ningún control: se llega al botón con Tab.
-        await TeclaAsync("Tab");
-        await CursorEnBotonAsync("Volver a contar", "Tab al llegar al paso 2");
-        await TeclaAsync("Tab");
-        await CursorEnBotonAsync("Cerrar la caja", "segundo Tab");
         await TeclaAsync("Enter");
         await AvisoAsync("Caja cerrada.");
         await Expect(contenido).ToContainTextAsync("La caja quedó cerrada");
+        // El encabezado dice cómo quedó la caja (036: antes seguía diciendo «Abierta»).
+        await Expect(diaDelArqueo).ToHaveTextAsync(new Regex(@"· Cerrada$"));
         await ListaAsync();
         await CapturaAsync("caja-cerrada", diaDelArqueo);
 
@@ -112,4 +124,16 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
 
         SinErrores();
     }
+
+    /// <summary>Lo que «Cajas del día» dice de las cajas (la cuenta y si dice que no hay), cada vez que cambia, hasta que cuenta alguna.</summary>
+    private async Task<string[]> LoQueDiceCajasDelDiaAsync() => await Pagina.EvaluateAsync<string[]>(@"() => new Promise(fin => {
+        const vistos = [], t0 = performance.now();
+        const mirar = () => {
+            const txt = document.querySelector('.erp-content')?.innerText ?? '';
+            const v = [txt.match(/\d+ caja\(s\)[^\n]*/)?.[0], txt.includes('No hay cajas') ? 'No hay cajas' : null].filter(x => x).join(' | ');
+            if (v && vistos[vistos.length - 1] !== v) vistos.push(v);
+            if (/[1-9]\d* caja\(s\)/.test(v) || performance.now() - t0 > 15000) fin(vistos); else setTimeout(mirar, 20);
+        };
+        mirar();
+    })");
 }

@@ -379,8 +379,8 @@
             return;
         }
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar lo contado."); return; }
-        _clave = new ClaveDeOperacion();
-        _resultado = r.Value;
+        // 036 (hallazgo de la etapa 1): el encabezado toma el estado en que quedó la caja; antes seguía diciendo «Abierta» después de cerrarla.
+        (_clave, _resultado, _sesion) = (new ClaveDeOperacion(), r.Value, r.Value?.SessionStatus is { } estado ? s with { Status = estado } : s);
         _salidaHecha = EsSorpresivo ? null : EsCorreccion
             ? _correccion?.PendingDeliveryToMainBox is not null
                 ? "La entrega anterior a la caja principal se devolvió y quedó por recibir otra con lo contado ahora."
