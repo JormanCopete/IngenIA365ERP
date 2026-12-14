@@ -21,6 +21,8 @@
 // - Líneas de un documento (2026-11-23, pedido del dueño): en una zona con data-linea y data-siguiente (la fila de remisiones,
 //   cotizaciones, ventas y compras), Tab en el último campo hace lo mismo que Enter: vuelve al campo de producto. Así el recorrido
 //   producto → cantidad → precio → descuento → producto es igual con Enter y con Tab; Shift+Tab sigue devolviendo.
+// - Diálogos (036, hallazgos de la etapa 1): Esc con un diálogo abierto y el cursor todavía afuera se le pasa al diálogo de encima; y
+//   lo que toma el cursor mientras un diálogo se cierra lo conserva cuando el diálogo termina de cerrarse (ver «diálogos que se cierran»).
 // El interop se prueba a mano: no hay pruebas de navegador en el repositorio.
 (function () {
     const CAMPOS = 'input, select, textarea, [contenteditable="true"], [role="combobox"], [role="spinbutton"], [role="textbox"]';
@@ -332,6 +334,65 @@
         return false;
     }
 
+    // ------------------------------------------------------------------------------- diálogos que se cierran --
+    // 036 (hallazgos de la etapa 1), dos cosas del SfDialog de Syncfusion (y del Dialogo del kit, que lo envuelve):
+    // - Esc lo atiende el diálogo sólo con el cursor adentro, y el diálogo lo toma al terminar de abrirse (unos 400 ms); la pantalla no lo
+    //   recibe con un diálogo abierto. Entretanto Esc no hacía nada: ahora se le pasa al diálogo de encima, que decide como siempre.
+    // - Al terminar de cerrarse (otros 400 ms), el diálogo le quita el cursor a lo que lo tenga y lo devuelve a lo que tenía al abrirse.
+    //   Si entretanto la persona ya lo llevó a otro lado (F2 apenas cerrado con Esc), se lo quitaba y lo que digitaba después se perdía.
+    //   Lo que tomó el cursor después de empezar el cierre lo conserva. El cierre empieza cuando el diálogo pierde «e-popup-open», cuando
+    //   Blazor lo saca del documento (así cierran los que dependen de Visible) o cuando se le pasa Esc.
+    const OTRA_CAPA = '.e-popup-open:not(.e-dialog, .e-tooltip-wrap, .e-toolbar-pop)';
+    const CIERRE_MS = 1000;
+    const tomadoEn = new WeakMap();
+    let cierreDesde = -Infinity;
+    let pasandoEsc = false;
+
+    function dialogoDeEncima() {
+        return Array.from(document.querySelectorAll('.e-dialog.e-popup-open')).filter(visible).pop() || null;
+    }
+
+    /** Esc con el cursor fuera del diálogo abierto: se lo pasa al diálogo, como si el cursor ya estuviera adentro. */
+    function pasarEscAlDialogo(e) {
+        if (pasandoEsc || !e.isTrusted || e.defaultPrevented) return false;
+        const dialogo = dialogoDeEncima();
+        const activo = document.activeElement;
+        if (!dialogo || dialogo.contains(activo) || document.querySelector(OTRA_CAPA)) return false;
+        if (activo && activo.getAttribute && activo.getAttribute('aria-expanded') === 'true') return false;
+        const copia = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true });
+        Object.defineProperty(copia, 'keyCode', { get: function () { return 27; } });
+        pasandoEsc = true;
+        cierreDesde = performance.now();
+        try { dialogo.dispatchEvent(copia); } finally { pasandoEsc = false; }
+        return true;
+    }
+
+    function esDialogoQueSeVa(nodo) {
+        return nodo.nodeType === 1 && (nodo.classList.contains('e-dialog') || nodo.classList.contains('e-dlg-container') || !!nodo.querySelector('.e-dialog'));
+    }
+
+    new MutationObserver(function (cambios) {
+        for (const c of cambios) {
+            if (c.type === 'attributes') {
+                const el = c.target;
+                if (el.classList.contains('e-dialog') && !el.classList.contains('e-popup-open') && (c.oldValue || '').includes('e-popup-open'))
+                    cierreDesde = performance.now();
+            } else if (Array.prototype.some.call(c.removedNodes, esDialogoQueSeVa)) {
+                cierreDesde = performance.now();
+            }
+        }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, childList: true, subtree: true });
+
+    /** Un campo que tomó el cursor durante el cierre y lo pierde sin que nadie lo pida (relatedTarget nulo): lo recupera. */
+    function alPerderElCursor(e) {
+        const el = e.target;
+        if (e.relatedTarget || !(el instanceof HTMLElement) || performance.now() - cierreDesde > CIERRE_MS) return;
+        if ((tomadoEn.get(el) ?? -Infinity) < cierreDesde || el.closest('.e-dialog:not(.e-popup-open)')) return;
+        queueMicrotask(function () {
+            if (document.activeElement !== el && el.isConnected && visible(el)) el.focus({ preventScroll: true });
+        });
+    }
+
     // ------------------------------------------------------------------------------------- escuchas --
 
     window.addEventListener('keydown', function (e) {
@@ -339,6 +400,7 @@
         if (alPulsarEnCampoConLector(e)) return;
         // La ayuda abierta se cierra con Esc antes que nada, y ese Esc no llega a la pantalla.
         if (e.key === 'Escape' && cerrarAyuda()) { e.preventDefault(); e.stopImmediatePropagation(); return; }
+        if (e.key === 'Escape' && pasarEscAlDialogo(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
         if (e.key === 'F1' && !e.ctrlKey && !e.altKey && !e.metaKey) {
             e.preventDefault();
             e.stopImmediatePropagation();
@@ -373,11 +435,14 @@
 
     window.addEventListener('focusin', function (e) {
         const el = e.target;
+        tomadoEn.set(el, performance.now());
         if (globoDe && el !== globoDe) cerrarAyuda();
         if (!porTeclado || !(el instanceof HTMLInputElement)) return;
         if (!TIPOS_DE_TEXTO.has((el.type || '').toLowerCase()) || el.readOnly || el.hasAttribute('data-sin-seleccion')) return;
         setTimeout(function () { if (document.activeElement === el) { try { el.select(); } catch (err) { /* nada */ } } }, 0);
     }, true);
+
+    window.addEventListener('focusout', alPerderElCursor, true);
 
     window.addEventListener('scroll', function () { cerrarAyuda(); }, true);
 
