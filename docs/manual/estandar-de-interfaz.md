@@ -232,6 +232,8 @@ Pocas opciones que caben en la memoria: estados, tipos, periodicidades.
 
 `OpcionDeLista<T>(Valor, Texto)` es la opción de siempre; con otro tipo, `TextoDe` y `ValorDe` dicen qué propiedades usar.
 `Filtrable` deja escribir para buscar en la lista; `Cargando` dice que las opciones vienen en camino.
+Con la lista cerrada, Enter pasa al campo siguiente, como en un select (036, T416); la lista se abre con Alt+↓ o escribiendo, y
+abierta, Enter elige.
 
 ### Catálogo grande con búsqueda — `SelectorDeCatalogo`
 

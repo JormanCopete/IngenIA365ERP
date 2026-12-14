@@ -20,6 +20,8 @@
 //   en el campo de producto con su Enter. Así la segunda lectura no queda como una cantidad enorme si el foco se quedó en la línea.
 // - Tabla de datos del kit (036): en una TablaDeDatos que abre su fila (data-abrir), Enter sobre una fila la abre, como el doble clic.
 //   Syncfusion lo usaba para bajar a la fila siguiente; las flechas lo siguen haciendo.
+// - Lista corta del kit (036, T416): en un CampoLista cerrado, Enter pasa al campo siguiente, como en un select; Syncfusion la abría.
+//   Se abre con Alt+↓ o escribiendo, y abierta Enter elige.
 // - Atajos de pantalla: registrar(ref, teclas) apila; el último registro decide primero. Las F y las combinaciones con Ctrl se
 //   avisan siempre; Enter y Supr sólo fuera de un campo editable; Esc sólo si no hay una lista, un diálogo o la ayuda abiertos.
 // - Líneas de un documento (2026-11-23, pedido del dueño): en una zona con data-linea y data-siguiente (la fila de remisiones,
@@ -138,6 +140,29 @@
         const destino = destinoAlTerminar(zona);
         return destino ? enfocarElemento(destino) : false;
     }
+
+    // 036 (T416, hallazgo de Productos con el kit): la lista corta del kit (CampoLista, un SfDropDownList) abría su lista con Enter.
+    // Syncfusion atiende la tecla en su envoltorio (role=combobox), la cancela y abre la lista antes de que llegue a alPulsarEnter, y
+    // el envoltorio tiene además un manejador de Blazor. Con «Enter avanza», Enter en la lista cerrada pasa al campo siguiente, como
+    // en un select; la lista se abre con Alt+↓ o escribiendo, y con la lista abierta Enter elige (lo hace Syncfusion). Va en captura
+    // y detiene el evento sólo cuando avanza: Syncfusion y Blazor no reciben ese Enter. Sólo en el kit: las listas de Syncfusion
+    // escritas directo en las pantallas de hoy no cambian.
+    function listaDelKitAbierta(el) {
+        if (hayListaAbierta(el)) return true;
+        const entrada = el.querySelector('input[id]');
+        const lista = entrada ? document.getElementById(entrada.id + '_popup') : null;
+        return !!lista && lista.classList.contains('e-popup-open');
+    }
+    function alPulsarEnterEnListaDelKit(e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !estado.enterAvanza) return;
+        const el = e.target;
+        if (!(el instanceof Element) || !el.matches('.kit-campo .e-ddl[role="combobox"]') || !esCampo(el)) return;
+        if (el.closest(NO_ENTER) || listaDelKitAbierta(el)) return;
+        if (!avanzar(el, e.shiftKey)) return;
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    window.addEventListener('keydown', alPulsarEnterEnListaDelKit, true);
 
     function alPulsarEnter(e) {
         if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
