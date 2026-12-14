@@ -1,7 +1,9 @@
 @* 2026-11-24 (pedido del dueño): abrir la caja, igual en Comercial y en Recaudo, en tres pasos a la vista: dónde (el punto, sólo si hay más de uno),
    la caja (viene elegida si hay una libre) y la base. Las cajas abiertas por otra persona se ven pero no se eligen; 2026-11-25: tampoco las que son de
-   otros cajeros (Caja.SoloCajerosAsignados), que dicen de quiénes son. (nuevo) *@
-<section class="info-card caja-apertura" aria-label="Abrir la caja">
+   otros cajeros (Caja.SoloCajerosAsignados), que dicen de quiénes son. (nuevo)
+   036 (decisión del dueño, 2026-12-14): al aparecer, el cursor queda en el primer selector (la caja, o el punto si hay varios). *@
+@inject IJSRuntime JS
+<section class="info-card caja-apertura" aria-label="Abrir la caja" @ref="_seccion">
     <h4>Abrir la caja</h4>
     <div class="form-grid">
         @if (Puntos is { Count: > 1 })
@@ -60,6 +62,7 @@
 
     [Parameter] public EventCallback<BaseDeApertura> Abrir { get; set; }
 
+    private ElementReference _seccion;
     private Guid? _caja;
     private decimal? _valor;
     private bool _porBilletes;
@@ -73,6 +76,13 @@
         _cajasVistas = Cajas;
         if (_caja is not { } elegida || Cajas.All(c => c.Id != elegida || !c.Libre))
             _caja = Cajas.FirstOrDefault(c => c.Libre)?.Id;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", _seccion); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js la caja se elige con Tab"); }
     }
 
     private async Task ElegirPuntoAsync(object? valor)
