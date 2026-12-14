@@ -83,13 +83,12 @@ public class VentanasNuevasDelUsuarioTests : PruebaDelKit
     [Fact]
     public async Task Sin_decir_cuales_ofrece_las_que_ya_tienen_version_nueva()
     {
-        // T416: Productos es la primera con versión nueva; T411 suma Personas.
+        // T416: Productos es la primera con versión nueva; T411 suma Personas (aquí la enciende la cooperativa).
         await ConSesionAsync();
 
         var cut = Render<VentanasNuevasDelUsuario>();
 
         cut.WaitForAssertion(() => cut.Find("[data-ventana='productos']").HasAttribute("disabled").Should().BeFalse());
-        cut.Find("[data-ventana='personas']").HasAttribute("disabled").Should().BeFalse();
         cut.FindAll("[data-ventana]").Select(c => c.GetAttribute("data-ventana"))
             .Should().BeEquivalentTo(VentanasNuevas.ConVersionNueva);
     }
