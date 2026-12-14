@@ -532,6 +532,49 @@ una operación; al entrar a un campo su contenido queda seleccionado. Los compon
 Lo que ve el usuario está en [teclado-y-atajos.md](teclado-y-atajos.md); las marcas que pone quien desarrolla (`data-enter`,
 `data-ayuda`, `data-principal`, `data-zona-teclado`…) están en la guía de la carpeta, `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`.
 
+## Las ventanas nuevas: el interruptor
+
+En la etapa 4, cada ventana del piloto (feature 036) tiene dos versiones: la de hoy y la hecha con el kit. Las dos escriben lo mismo
+por la misma API. Cuál se abre lo decide un interruptor, y apagado nadie nota nada.
+
+**Por cooperativa**: Administración → Parámetros del sistema → `Interfaz.VentanasNuevas`. Lleva los códigos separados por coma, por
+ejemplo `personas, productos`; vacío deja todas con la versión de hoy. Un código que no existe se rechaza y el aviso dice cuáles
+valen. Los códigos son:
+
+`personas` · `productos` · `estado-de-cuenta` · `sesiones-de-caja` · `compras` · `comprobante-contable` · `solicitud-de-credito` ·
+`nueva-factura` · `punto-de-venta` · `caja-de-recaudo`
+
+**Por usuario**: Mi perfil → Preferencias → «Ventanas nuevas». Cada persona marca las que quiere ver con la versión nueva en la
+cooperativa activa, sin cambiarlas para nadie más. Las que enciende la cooperativa salen marcadas y no se pueden desmarcar. La
+sección aparece cuando la primera ventana tiene su versión nueva.
+
+Una ventana se abre con la versión nueva si la enciende la cooperativa **o** el usuario. Regresar es apagar: sin despliegue y sin
+tocar datos. El cambio vale la próxima vez que se abre la ventana.
+
+En el código, la pantalla pregunta por su código y pinta una versión o la otra:
+
+```razor
+@inject InterruptorDeVentanas Interruptor
+
+@if (_nueva is null) { <IndicadorDeCarga Cargando="true" /> }
+else if (_nueva.Value) { <PersonasConElKit /> }
+else { <PersonasDeHoy /> }
+
+@code {
+    private bool? _nueva;
+    protected override async Task OnAfterRenderAsync(bool primera)
+    {
+        if (!primera) return;
+        _nueva = await Interruptor.EncendidaAsync("personas");
+        StateHasChanged();
+    }
+}
+```
+
+El PR que trae la versión con el kit de una ventana suma su código a `VentanasNuevas.ConVersionNueva`
+(`Services/Interfaz/VentanasNuevas.cs`); desde ahí Preferencias la ofrece. Los dos catálogos de códigos, el de la pantalla y el del
+dominio (`Domain.Platform.VentanasNuevas`), los vigila `LasVentanasNuevasSonLasMismas`.
+
 ## Cómo se revisa
 
 Una revisión dice, línea por línea, qué va en vez de lo que encontró:

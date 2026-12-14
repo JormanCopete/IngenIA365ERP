@@ -17,6 +17,8 @@ namespace IngenIA365ERP.Application.Identity.Profile.Preferencias;
 /// <param name="DecimalesEstadoDeCuenta">2026-11-16: si los valores del estado de cuenta llevan centavos.</param>
 /// <param name="BalanceDePruebaPresentacion">2026-11-29: debito-credito | naturaleza, cómo muestra los saldos el balance de prueba.</param>
 /// <param name="ImpresionReciboCaja">2026-11-23: preguntar | tirilla | carta, cómo imprime la caja el recibo al confirmarlo.</param>
+/// <param name="VentanasNuevas">Feature 036 (T400): las ventanas que este usuario ve con la versión nueva en esta cooperativa (códigos de
+/// <c>Domain.Platform.VentanasNuevas</c>). Campo nuevo: un cliente viejo lo ignora y su ausencia vale «ninguna».</param>
 public sealed record PreferenciasUsuarioDto(
     string? Tema,
     string? Densidad,
@@ -33,7 +35,8 @@ public sealed record PreferenciasUsuarioDto(
     bool DecimalesEstadoDeCuenta = false,
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
-    IReadOnlyList<string>? ColumnasComprobantes = null);
+    IReadOnlyList<string>? ColumnasComprobantes = null,
+    IReadOnlyList<string>? VentanasNuevas = null);
 
 /// <summary>Un acceso directo del tablero: la ruta de la opción y, si el usuario los eligió, su nombre, ícono y color.</summary>
 public sealed record AccesoDirectoDto(string Ruta, string? Nombre = null, string? Icono = null, string? Color = null);

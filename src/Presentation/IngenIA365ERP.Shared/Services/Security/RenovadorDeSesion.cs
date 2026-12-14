@@ -296,6 +296,20 @@ public sealed class RenovadorDeSesion
     /// </summary>
     public bool VentanasHeredanSesion { get; private set; } = true;
 
+    private static readonly IReadOnlySet<string> NingunaVentana = new HashSet<string>(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Feature 036 (T400): las ventanas que la cooperativa activa ve con la versión nueva (parámetro <c>Interfaz.VentanasNuevas</c>).
+    /// Vacío mientras no se haya leído, si la API no lo publica o si falla: todo con la versión de hoy.
+    /// </summary>
+    public IReadOnlySet<string> VentanasNuevasDeLaCooperativa { get; private set; } = NingunaVentana;
+
+    /// <summary>
+    /// Feature 036 (T400): cambia cada vez que la política de la cooperativa se vuelve a leer (ingreso o cambio de cooperativa). Quien
+    /// guarda algo de la cooperativa activa (las ventanas nuevas del usuario) lo vuelve a pedir cuando cambia.
+    /// </summary>
+    public int GeneracionDeLaCooperativa { get; private set; }
+
     private bool _politicaDeLaCooperativaLeida;
     private DateTime _proximoIntentoDePoliticaDeLaCooperativa = DateTime.MinValue;
 
@@ -332,6 +346,7 @@ public sealed class RenovadorDeSesion
                 // Una API que no la publica, o una sesión sin cooperativa: vale apagado y no se insiste.
                 ContarActividadDelEquipo = false;
                 VentanasHeredanSesion = true;
+                VentanasNuevasDeLaCooperativa = NingunaVentana;
                 _politicaDeLaCooperativaLeida = true;
                 return;
             }
@@ -340,6 +355,9 @@ public sealed class RenovadorDeSesion
             ContarActividadDelEquipo = cuerpo?.CountDeviceActivity == true;
             VentanasHeredanSesion = cuerpo?.NewWindowInheritsSession ?? true;
             AplicarInactividadDeLaCooperativa(cuerpo?.InactivityMinutes);
+            VentanasNuevasDeLaCooperativa = cuerpo?.VentanasNuevas is { Count: > 0 } ventanas
+                ? new HashSet<string>(ventanas.Where(v => !string.IsNullOrWhiteSpace(v)), StringComparer.Ordinal)
+                : NingunaVentana;
             _politicaDeLaCooperativaLeida = true;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
@@ -390,9 +408,11 @@ public sealed class RenovadorDeSesion
         if (esActividad)
         {
             _ultimaActividad = Ahora;
-            // Ingreso o cambio de cooperativa: su política se vuelve a leer.
+            // Ingreso o cambio de cooperativa: su política se vuelve a leer. Las ventanas nuevas de la anterior no se arrastran.
             _politicaDeLaCooperativaLeida = false;
             _proximoIntentoDePoliticaDeLaCooperativa = DateTime.MinValue;
+            VentanasNuevasDeLaCooperativa = NingunaVentana;
+            GeneracionDeLaCooperativa++;
         }
 
         await _storage.SetAsync(ClaveAccessToken, accessToken);
@@ -418,6 +438,8 @@ public sealed class RenovadorDeSesion
         _actividadAnunciada = DateTime.MinValue;
         ContarActividadDelEquipo = false;
         VentanasHeredanSesion = true;
+        VentanasNuevasDeLaCooperativa = NingunaVentana;
+        GeneracionDeLaCooperativa++;
         _politicaDeLaCooperativaLeida = false;
         _storage.Remove(ClaveAccessToken);
         _storage.Remove(ClaveRefreshToken);
@@ -810,7 +832,7 @@ public sealed class RenovadorDeSesion
     private sealed record RespuestaDePolitica(int InactivityMinutes, int MaxDurationHours);
 
     private sealed record RespuestaDePoliticaDeLaCooperativa(bool CountDeviceActivity, bool? NewWindowInheritsSession = null,
-        int? InactivityMinutes = null);
+        int? InactivityMinutes = null, IReadOnlyList<string>? VentanasNuevas = null);
 }
 
 /// <summary>Los dos límites de una sesión, tal como los hace cumplir el servidor.</summary>

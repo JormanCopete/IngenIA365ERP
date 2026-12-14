@@ -66,7 +66,10 @@ public sealed class GetMyPreferencesQueryHandler(
             // 2026-11-29: el balance de prueba con débito y crédito separados, salvo que el usuario elija por naturaleza.
             BalanceDePruebaPresentacion: Valor(UserSettingKeys.BalanceDePruebaPresentacion) ?? "debito-credito",
             // 2026-12-02: las columnas de la lista de comprobantes (vacía = las de por defecto).
-            ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId)));
+            ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId),
+            // Feature 036 (T400): las ventanas nuevas del usuario; un código que ya no exista se deja de lado (sin fila = ninguna).
+            VentanasNuevas: LeerFavoritos(Valor(UserSettingKeys.VentanasNuevas), centralUserId)
+                .Where(Domain.Platform.VentanasNuevas.EsCodigo).Distinct(StringComparer.Ordinal).ToList()));
     }
 
     private IReadOnlyList<AccesoDirectoDto> LeerAccesos(string? json, Guid centralUserId)

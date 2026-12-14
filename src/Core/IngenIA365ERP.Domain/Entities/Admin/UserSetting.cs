@@ -131,6 +131,12 @@ public static class UserSettingKeys
     /// </summary>
     public const string ColumnasComprobantes = "contabilidad.comprobantes.columnas";
 
+    /// <summary>
+    /// Feature 036 (T400): las ventanas del piloto que este usuario ve con la versión nueva de la interfaz en esta cooperativa, JSON con los
+    /// códigos de <see cref="Platform.VentanasNuevas"/>; sin fila = ninguna (se suman a las que encienda la cooperativa).
+    /// </summary>
+    public const string VentanasNuevas = "ui.ventanas-nuevas";
+
     /// <summary>Claves cuyo valor NO depende de la cooperativa.</summary>
     public static readonly IReadOnlySet<string> Globales =
         new HashSet<string>(StringComparer.Ordinal) { Tema, Densidad, Escala, Contraste, EnterAvanza };
@@ -141,6 +147,7 @@ public static class UserSettingKeys
         {
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento,
             TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
+            VentanasNuevas,
         };
 
     public static bool EsValida(string clave) =>
