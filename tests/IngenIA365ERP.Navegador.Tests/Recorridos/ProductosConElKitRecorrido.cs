@@ -1,5 +1,4 @@
 using IngenIA365ERP.API.IntegrationTests.Inventory;
-using IngenIA365ERP.API.IntegrationTests.Lending;
 using IngenIA365ERP.Navegador.Tests.Infraestructura;
 using IngenIA365ERP.Navegador.Tests.Siembra;
 using Microsoft.Playwright;
@@ -258,15 +257,6 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             isSellable = p.GetProperty("isSellable").GetBoolean(), kind = (int?)null,
             priceEnteredAtSale = p.GetProperty("priceEnteredAtSale").GetBoolean(),
         });
-    }
-
-    /// <summary>Enciende o apaga ventanas nuevas para el administrador del piloto (su preferencia <c>ui.ventanas-nuevas</c>).</summary>
-    private async Task VentanasDelUsuarioAsync(PilotoComercial coop, string ventanas)
-    {
-        using var http = Producto.Api.CreateClient();
-        using var respuesta = await CarteraE2E.ConClaveAsync(http, coop.Token, HttpMethod.Put, "/api/profile/preferencias",
-            new { preferencias = new Dictionary<string, string> { ["ui.ventanas-nuevas"] = ventanas } });
-        respuesta.IsSuccessStatusCode.Should().BeTrue($"las ventanas nuevas del usuario ({ventanas}): «{await respuesta.Content.ReadAsStringAsync()}»");
     }
 
     /// <summary>El control de un campo del kit por su rótulo exacto (sin el asterisco de obligatorio): el rótulo dice su id en <c>for</c>.</summary>

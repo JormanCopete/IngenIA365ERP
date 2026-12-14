@@ -10,7 +10,8 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// Recorrido 1 — Personas (<c>/maestros/personas</c>): buscar, crear una persona en el diálogo con el teclado, verla en la lista,
 /// abrirla y cambiarle un dato. Exige lo que corrigieron los hallazgos de la etapa 1 (036): Enter dentro del diálogo sólo pasa al
 /// campo siguiente, sin intentar guardar, y en el último llega a «Guardar»; guardar con datos que faltan dice el error junto al campo,
-/// además del aviso; y al editar, el diálogo dice «Editar persona» desde que abre.
+/// además del aviso; y al editar, el diálogo dice «Editar persona» desde que abre. Anota los tiempos del guion de teclado
+/// (<see cref="Tiempos"/>) para compararlos con los de la versión con el kit (<see cref="PersonasConElKitRecorrido"/>, T411).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "personas")
@@ -31,13 +32,15 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         // El documento cambia en cada corrida (la misma cooperativa puede recibir el recorrido más de una vez al escribirlo).
         var documento = $"9{DateTime.UtcNow:HHmmssfff}";
         var nombre = $"RECORRIDO{DateTime.UtcNow:HHmmss}";
+        var tiempos = new Tiempos("personas");
 
         // ---- La lista y la búsqueda ----
         (await filas.CountAsync()).Should().BeGreaterThan(1, "la cooperativa del piloto trae personas");
         await CapturaAsync("lista", Pagina.Locator(".e-grid .e-gridcontent"), Pagina.Locator(".e-grid .e-gridpager"));
 
         await buscador.ClickAsync();
-        await DigitarAsync(PilotoComercial.NombreDelProveedor, "buscar al proveedor");
+        await tiempos.MedirAsync("buscar", () => DigitarAsync(PilotoComercial.NombreDelProveedor, "buscar al proveedor"),
+            PilotoComercial.NombreDelProveedor.Length);
         await Expect(filas).ToHaveCountAsync(1);
         (await filas.First.InnerTextAsync()).Should().Contain(coop.DocumentoDelProveedor);
 
@@ -65,9 +68,12 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         // antes de llevarlo al número, o lo pisa.
         await DialogoAbiertoAsync("Nueva persona");
         await PonerCursorAsync(Numero);
-        await DigitarAsync(documento, "documento");
-        await TeclaAsync("Enter");
-        await CursorEnAsync("input[placeholder='DV']", "Enter en el documento");
+        await tiempos.MedirAsync("documento", () => DigitarAsync(documento, "documento"), documento.Length);
+        await tiempos.MedirAsync("Enter en el documento", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnAsync("input[placeholder='DV']", "Enter en el documento");
+        });
         // Enter sólo pasa al campo siguiente: no intenta guardar (antes, con los nombres vacíos, avisaba que eran obligatorios).
         await NoIntentoGuardarAsync("Enter en el documento");
 
@@ -75,12 +81,18 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         await CursorEnAsync(".e-ddl", "Tab en el dígito de verificación (tipo de persona)");
         await TeclaAsync("Tab");
         await CursorEnAsync(Nombre, "Tab en el tipo de persona");
-        await DigitarAsync(nombre, "primer nombre");
-        await TeclaAsync("Enter");
-        await CursorEnAsync("input[placeholder='Segundo y demás nombres']", "Enter en el primer nombre");
-        await TeclaAsync("Enter");
-        await CursorEnAsync(Apellido, "Enter en otros nombres");
-        await DigitarAsync("PILOTO", "primer apellido");
+        await tiempos.MedirAsync("primer nombre", () => DigitarAsync(nombre, "primer nombre"), nombre.Length);
+        await tiempos.MedirAsync("Enter en el primer nombre", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnAsync("input[placeholder='Segundo y demás nombres']", "Enter en el primer nombre");
+        });
+        await tiempos.MedirAsync("Enter en otros nombres", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnAsync(Apellido, "Enter en otros nombres");
+        });
+        await tiempos.MedirAsync("primer apellido", () => DigitarAsync("PILOTO", "primer apellido"), "PILOTO".Length);
 
         // F1 muestra la ayuda del campo; Esc cierra la ayuda y no el diálogo.
         var ayuda = Pagina.Locator("#ayuda-de-campo");
@@ -93,8 +105,11 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         await CursorEnAsync(Apellido, "tras cerrar la ayuda");
 
         // Con los obligatorios completos, Enter en el apellido tampoco guarda: pasa al segundo apellido.
-        await TeclaAsync("Enter");
-        await CursorEnAsync("input[placeholder='Segundo apellido']", "Enter en el primer apellido");
+        await tiempos.MedirAsync("Enter en el primer apellido", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnAsync("input[placeholder='Segundo apellido']", "Enter en el primer apellido");
+        });
         (await dialogo.CountAsync()).Should().Be(1, "Enter en un campo no guarda");
 
         // Enter sigue de campo en campo hasta «Guardar», y ahí guarda.
@@ -102,9 +117,13 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         {
             enters.Should().BeLessThan(10, $"Enter debía llegar a «Guardar» recorriendo los campos; el cursor quedó en «{await Teclado.FocoAsync(Pagina)}»");
             (await dialogo.CountAsync()).Should().Be(1, "Enter en un campo no guarda");
-            await TeclaAsync("Enter");
-            await Pagina.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+            await tiempos.MedirAsync($"Enter {enters + 1} hasta «Guardar»", async () =>
+            {
+                await TeclaAsync("Enter");
+                await Pagina.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+            });
         }
+        tiempos.Guardar(Salida);
         await TeclaAsync("Enter");
         await dialogo.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
         await ListaAsync();
