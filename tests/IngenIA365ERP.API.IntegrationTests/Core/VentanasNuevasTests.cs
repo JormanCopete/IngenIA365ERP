@@ -21,14 +21,15 @@ public sealed class VentanasNuevasTests(CentralIdentityApiFixture fx)
     [Fact]
     public async Task Un_rol_sin_permiso_de_parametros_recibe_las_ventanas_que_enciende_la_cooperativa()
     {
-        var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "ventanas-nuevas");
+        var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "ventanasnuevas");
         using var http = fx.CreateClient();
         var admin = coop.TokenAdmin;
-        var (cajero, _) = await ListaDeGoNoGoTests.UsuarioConPermisosAsync(fx, http, coop, "VENNUE", "Platform.GoLive.View");
+        var cajero = await UsuarioSoloConSuRolAsync(http, coop, "VENNUE");
 
-        // Sin permiso de parámetros: la lista de parámetros no es para él.
+        // Sin permiso de parámetros: la lista de parámetros no es para él (el mensaje dice sus permisos si fallara).
         var parametrosDelCajero = await CarteraE2E.EnviarAsync(http, cajero, HttpMethod.Get, "/api/admin/parametros", null);
-        parametrosDelCajero.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+        var permisos = await (await CarteraE2E.EnviarAsync(http, cajero, HttpMethod.Get, "/api/admin/permissions/mine", null)).Content.ReadAsStringAsync();
+        parametrosDelCajero.StatusCode.Should().BeOneOf(new[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound }, $"sus permisos: {permisos}");
 
         // Apagado de fábrica: el sembrador deja la fila vacía y la política trae la lista vacía.
         var parametro = (await CarteraE2E.GetAsync(http, admin, "/api/admin/parametros?modulo=COR")).EnumerateArray()
@@ -58,9 +59,9 @@ public sealed class VentanasNuevasTests(CentralIdentityApiFixture fx)
     [Fact]
     public async Task Las_ventanas_del_usuario_se_guardan_y_se_leen_en_sus_preferencias()
     {
-        var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "ventanas-nuevas");
+        var coop = await CarteraE2E.CooperativaAisladaAsync(fx, "ventanasnuevas");
         using var http = fx.CreateClient();
-        var (usuario, _) = await ListaDeGoNoGoTests.UsuarioConPermisosAsync(fx, http, coop, "VENUSU", "Platform.GoLive.View");
+        var usuario = await UsuarioSoloConSuRolAsync(http, coop, "VENUSU");
 
         (await VentanasDeLasPreferenciasAsync(http, usuario)).Should().BeEmpty("sin fila, ninguna");
 
@@ -72,6 +73,22 @@ public sealed class VentanasNuevasTests(CentralIdentityApiFixture fx)
             new { preferencias = new Dictionary<string, string> { ["ui.ventanas-nuevas"] = "[\"productos\"]" } });
         bueno.IsSuccessStatusCode.Should().BeTrue(await bueno.Content.ReadAsStringAsync());
         (await VentanasDeLasPreferenciasAsync(http, usuario)).Should().Equal("productos");
+    }
+
+    /// <summary>
+    /// Un usuario con sólo un rol propio que no administra parámetros. La invitación le da un rol integrado que ve todo <c>*.View</c>
+    /// (también los parámetros), y aquí se le quita, como en <c>TableroEInformesAvanzadosTests</c>.
+    /// </summary>
+    private async Task<string> UsuarioSoloConSuRolAsync(HttpClient http, CarteraE2E.CooperativaAislada coop, string rol)
+    {
+        var (token, usuario) = await ListaDeGoNoGoTests.UsuarioConPermisosAsync(fx, http, coop, rol, "Platform.GoLive.View");
+        var detalle = await CarteraE2E.GetAsync(http, coop.TokenAdmin, $"/api/admin/users/{usuario}");
+        foreach (var r in detalle.GetProperty("roles").EnumerateArray().Where(r => r.GetProperty("code").GetString() != rol))
+        {
+            var quitar = await CarteraE2E.EnviarAsync(http, coop.TokenAdmin, HttpMethod.Delete, $"/api/admin/users/{usuario}/roles/{r.GetProperty("publicId").GetGuid()}", null);
+            quitar.IsSuccessStatusCode.Should().BeTrue(await quitar.Content.ReadAsStringAsync());
+        }
+        return token;
     }
 
     private static async Task<List<string>> VentanasDeLaPoliticaAsync(HttpClient http, string token)
