@@ -227,11 +227,13 @@ a los 10 días hábiles sin regresos.
 
 - [ ] T400 [US5] El interruptor por cooperativa y por usuario sobre los parámetros y las preferencias que ya existen (`Services/`), sin migración; si la
       necesitara, se detiene y se pregunta. Componente que elige la versión de la ventana.
-- [ ] T401 [US5] Lista de aprobación por ventana (`specs/036-estandar-de-interfaz/aprobacion/`).
+- [x] T401 [US5] Lista de aprobación por ventana (`specs/036-estandar-de-interfaz/aprobacion/`). *(Una por ventana y un README con cómo se llena.)*
 
 **Ola 1 (18/01 – 29/01)**
 
-- [ ] T410 [US5] Personas — partir `Pages/Maestros/Personas.razor` y `Components/Personas/PersonaDialog.razor` (pasos 1 y 2).
+- [x] T410 [US5] Personas — partir `Pages/Maestros/Personas.razor` y `Components/Personas/PersonaDialog.razor` (pasos 1 y 2). *(La lógica pasó a
+      `EstadoDeLaListaDePersonas` y `EstadoDelDialogoDePersona`; el dibujo se queda en su archivo, porque moverlo a uno nuevo lo haría `NUEVO` en
+      las listas de pendientes. Capturas idénticas.)*
 - [ ] T411 [US5] Personas — versión con el kit detrás del interruptor (paso 3); sale de las listas de pendientes.
 - [ ] T412 [US5] Personas — validación y retiro de la anterior (pasos 4 y 5).
 - [ ] T415 [US5] Productos — partir `Pages/Inventario/Productos.razor` y `ProductoDetalle.razor`.

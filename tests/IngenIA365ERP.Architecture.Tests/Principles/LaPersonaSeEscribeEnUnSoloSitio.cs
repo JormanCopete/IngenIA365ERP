@@ -20,10 +20,14 @@ public class LaPersonaSeEscribeEnUnSoloSitio
 {
     private static readonly string Shared = Path.Combine(RepoPath.FindRepoRoot(), "src", "Presentation", "IngenIA365ERP.Shared");
 
-    /// <summary>Lo único que puede escribir la persona desde la interfaz.</summary>
+    /// <summary>
+    /// Lo único que puede escribir la persona desde la interfaz. Desde la feature 036 (etapa 4) la lógica del diálogo vive en su clase de
+    /// estado, que es del diálogo y de nadie más.
+    /// </summary>
     private static readonly string[] EscritoresPermitidos =
     [
         Path.Combine("Components", "Personas", "PersonaDialog.razor"),
+        Path.Combine("Components", "Personas", "EstadoDelDialogoDePersona.cs"),
         Path.Combine("Services", "Core", "PersonasClient.cs"),
     ];
 
@@ -48,9 +52,13 @@ public class LaPersonaSeEscribeEnUnSoloSitio
     /// <summary>La grilla del maestro lista personas con filtro; no es un buscador ad-hoc.</summary>
     private static readonly string ListaDelMaestro = Path.Combine("Pages", "Maestros", "Personas.razor");
 
+    /// <summary>
+    /// Toda pantalla y todo código de la interfaz. Desde la feature 036 (etapa 4) la lógica de una pantalla puede vivir en una clase de
+    /// estado junto a sus componentes, así que se revisan todos los <c>.cs</c>, no sólo los de <c>Services</c>.
+    /// </summary>
     private static IEnumerable<string> Fuentes() =>
         Directory.EnumerateFiles(Shared, "*.razor", SearchOption.AllDirectories)
-            .Concat(Directory.EnumerateFiles(Path.Combine(Shared, "Services"), "*.cs", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(Shared, "*.cs", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 
     private static string Relativo(string f) => Path.GetRelativePath(Shared, f);
@@ -173,6 +181,7 @@ public class LaPersonaSeEscribeEnUnSoloSitio
         string[] permitidos =
         [
             Path.Combine("Components", "Personas", "PersonaDialog.razor"),
+            Path.Combine("Components", "Personas", "EstadoDelDialogoDePersona.cs"),
             Path.Combine("Services", "Core", "PersonasClient.cs"),
             Path.Combine("Services", "Core", "PersonasDtos.cs"),
         ];
