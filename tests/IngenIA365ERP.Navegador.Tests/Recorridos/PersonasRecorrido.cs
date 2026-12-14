@@ -8,8 +8,9 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 
 /// <summary>
 /// Recorrido 1 — Personas (<c>/maestros/personas</c>): buscar, crear una persona en el diálogo con el teclado, verla en la lista,
-/// abrirla y cambiarle un dato. Graba cómo se comporta hoy, incluido que Enter dentro del diálogo pasa al campo siguiente y
-/// además intenta guardar: con los obligatorios completos, guarda.
+/// abrirla y cambiarle un dato. Exige lo que corrigieron los hallazgos de la etapa 1 (036): Enter dentro del diálogo sólo pasa al
+/// campo siguiente, sin intentar guardar, y en el último llega a «Guardar»; guardar con datos que faltan dice el error junto al campo,
+/// además del aviso; y al editar, el diálogo dice «Editar persona» desde que abre.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "personas")
@@ -50,6 +51,8 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         await dialogo.GetByRole(AriaRole.Button, new() { Name = "Guardar" }).ClickAsync();
         await AvisoAsync("El número de documento es obligatorio.");
         (await dialogo.CountAsync()).Should().Be(1, "sin el documento no se guarda y el diálogo sigue abierto");
+        // El error también sale junto al campo, no sólo como aviso.
+        await Expect(dialogo.Locator(".validation-message", new() { HasText = "Número de documento obligatorio." })).ToBeVisibleAsync();
         await CapturaDeAsync(dialogo, "dialogo-con-error");
 
         // ---- Esc cierra el diálogo ----
@@ -65,8 +68,8 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         await DigitarAsync(documento, "documento");
         await TeclaAsync("Enter");
         await CursorEnAsync("input[placeholder='DV']", "Enter en el documento");
-        // Hoy cada Enter dentro del diálogo también intenta guardar: con los nombres vacíos lo dice.
-        await AvisoAsync("Los nombres son obligatorios.");
+        // Enter sólo pasa al campo siguiente: no intenta guardar (antes, con los nombres vacíos, avisaba que eran obligatorios).
+        await NoIntentoGuardarAsync("Enter en el documento");
 
         await TeclaAsync("Tab");
         await CursorEnAsync(".e-ddl", "Tab en el dígito de verificación (tipo de persona)");
@@ -89,7 +92,19 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         (await dialogo.CountAsync()).Should().Be(1, "el Esc que cierra la ayuda no cierra el diálogo");
         await CursorEnAsync(Apellido, "tras cerrar la ayuda");
 
-        // Con los obligatorios completos, Enter guarda.
+        // Con los obligatorios completos, Enter en el apellido tampoco guarda: pasa al segundo apellido.
+        await TeclaAsync("Enter");
+        await CursorEnAsync("input[placeholder='Segundo apellido']", "Enter en el primer apellido");
+        (await dialogo.CountAsync()).Should().Be(1, "Enter en un campo no guarda");
+
+        // Enter sigue de campo en campo hasta «Guardar», y ahí guarda.
+        for (var enters = 0; !await CursorEnGuardarAsync(); enters++)
+        {
+            enters.Should().BeLessThan(10, $"Enter debía llegar a «Guardar» recorriendo los campos; el cursor quedó en «{await Teclado.FocoAsync(Pagina)}»");
+            (await dialogo.CountAsync()).Should().Be(1, "Enter en un campo no guarda");
+            await TeclaAsync("Enter");
+            await Pagina.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        }
         await TeclaAsync("Enter");
         await dialogo.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
         await ListaAsync();
@@ -102,11 +117,21 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
         (await filas.First.InnerTextAsync()).Should().Contain(documento).And.Contain("PILOTO");
 
         // ---- Abrirla y cambiarle un dato ----
+        // Se anotan los títulos que muestra el diálogo mientras abre y lee a la persona: ninguno puede ser «Nueva persona».
+        await Pagina.EvaluateAsync("""
+            () => {
+              window.titulosDelDialogo = [];
+              const anotar = () => document.querySelectorAll('.e-dialog.e-popup-open .e-dlg-header')
+                .forEach(h => window.titulosDelDialogo.push(h.textContent.trim()));
+              new MutationObserver(anotar).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+            }
+            """);
         await filas.First.Locator("button[title='Editar']").ClickAsync();
         await dialogo.WaitForAsync();
         await ListaAsync();
-        // El diálogo abre con el título de «Nueva persona» y lo cambia cuando termina de leer a la persona.
-        await Expect(dialogo.Locator(".e-dlg-header")).ToContainTextAsync("Editar persona");
+        await Expect(dialogo.Locator(".e-dlg-header")).ToContainTextAsync("Editar persona: ");
+        var titulos = await Pagina.EvaluateAsync<string[]>("() => window.titulosDelDialogo");
+        titulos.Should().NotBeEmpty().And.OnlyContain(t => t.StartsWith("Editar persona"), "al editar, el diálogo no dice «Nueva persona» ni un momento");
         await Expect(dialogo.Locator(Numero)).ToHaveValueAsync(documento);
         await dialogo.Locator(".e-tab-header .e-toolbar-item", new() { HasText = "Contacto" }).ClickAsync();
         var celular = dialogo.Locator("input[placeholder='Celular']");
@@ -120,4 +145,15 @@ public sealed class PersonasRecorrido(ProductoCompleto producto, ITestOutputHelp
 
         SinErrores();
     }
+
+    /// <summary>Enter no intentó guardar: no aparece el aviso de los nombres que faltan (lo primero que diría guardar ahí).</summary>
+    private async Task NoIntentoGuardarAsync(string paso)
+    {
+        await Pagina.WaitForTimeoutAsync(500);
+        (await Pagina.Locator(".e-toast", new() { HasText = "Los nombres son obligatorios." }).CountAsync())
+            .Should().Be(0, $"{paso}: Enter pasa al campo siguiente y no intenta guardar");
+    }
+
+    private Task<bool> CursorEnGuardarAsync() => Pagina.EvaluateAsync<bool>(
+        "() => { const e = document.activeElement; return !!e && e.tagName === 'BUTTON' && e.textContent.trim() === 'Guardar'; }");
 }

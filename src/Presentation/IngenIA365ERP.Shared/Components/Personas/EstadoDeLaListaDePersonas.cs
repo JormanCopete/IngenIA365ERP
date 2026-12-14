@@ -122,15 +122,16 @@ public sealed class EstadoDeLaListaDePersonas(
         if (largo is > 0 and < MinimoDeLetras) return;
         _searchDebounce = new CancellationTokenSource();
         var token = _searchDebounce.Token;
+        // La carga va dentro del try, como antes de partir la ventana (036): una cancelación que salga de ella tampoco llega a Blazor.
         try
         {
             await Task.Delay(350, token);
+            if (!token.IsCancellationRequested) await CargarAsync();
         }
         catch (TaskCanceledException)
         {
             return; // llegó otra tecla antes de terminar la pausa: la búsqueda la hace esa
         }
-        if (!token.IsCancellationRequested) await CargarAsync();
     }
 
     /// <summary>Enter busca ya, con lo que haya escrito (también una o dos letras).</summary>
