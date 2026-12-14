@@ -9,7 +9,9 @@
 //   No actúa si la preferencia está apagada (Q3), si el evento ya fue prevenido, en áreas de texto, editores, grillas, listas
 //   abiertas (aria-expanded="true"), con Alt/Ctrl/Meta, ni en un campo con data-enter="propio" o con manejador de teclado de
 //   Blazor (defensa ante un campo que se olvidó marcar). Escucha en window, en burbuja: corre después de Blazor y Syncfusion.
-// - Selección al entrar: al llegar a un campo de texto o valor por teclado, su contenido queda seleccionado (FR-005).
+// - Selección al entrar: al llegar a un campo de texto o valor por teclado, su contenido queda seleccionado (FR-005). Un campo de
+//   valor (data-valor) también al entrar con clic (036): lo que se digita reemplaza el valor. El segundo clic pone el cursor donde
+//   se hizo y arrastrar para escoger una parte la respeta.
 // - Ayuda F1: muestra junto al campo enfocado el texto de data-ayuda (del campo o de su envoltorio) o una ayuda genérica con la
 //   etiqueta, el tipo de campo y sus teclas. Esc, F1 o salir del campo la cierran; ese Esc no llega a la pantalla.
 // - data-prevenir="ArrowUp ArrowDown Enter": previene esas teclas en el campo sin detener el evento (Blazor lo sigue recibiendo).
@@ -369,7 +371,26 @@
     }
     window.addEventListener('keydown', alPulsarTabEnLinea, true);
 
-    window.addEventListener('pointerdown', function () { porTeclado = false; }, true);
+    window.addEventListener('pointerdown', function (e) { porTeclado = false; abajoEn = e.target; }, true);
+
+    // 036 (hallazgo de la etapa 1): un campo de valor queda seleccionado también al entrar con clic. Lo seleccionado al tomar el
+    // cursor el navegador lo deshace al soltar el botón; por eso se selecciona después de soltarlo, y sólo si la persona no arrastró
+    // para escoger una parte. Es mouseup y no pointerup: con el dedo, pointerup llega antes de que el campo tome el cursor.
+    let abajoEn = null;
+    let valorPorClic = null;
+    window.addEventListener('focusin', function (e) {
+        const el = e.target;
+        valorPorClic = !porTeclado && el === abajoEn && el instanceof HTMLInputElement && el.hasAttribute('data-valor')
+            && !el.readOnly && !el.hasAttribute('data-sin-seleccion') ? el : null;
+    }, true);
+    window.addEventListener('mouseup', function () {
+        const el = valorPorClic;
+        valorPorClic = null;
+        if (!el || document.activeElement !== el || el.selectionStart !== el.selectionEnd) return;
+        setTimeout(function () {
+            if (document.activeElement === el && el.selectionStart === el.selectionEnd) { try { el.select(); } catch (err) { /* nada */ } }
+        }, 0);
+    }, true);
 
     window.addEventListener('focusin', function (e) {
         const el = e.target;
