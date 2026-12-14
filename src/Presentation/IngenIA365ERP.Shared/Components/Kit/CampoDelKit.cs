@@ -59,6 +59,12 @@ public abstract class CampoDelKitBase : ComponentBase
 
     public string IdDelError => IdDelCampo + "-error";
 
+    /// <summary>El id del rótulo, que nombra al control (aria-labelledby).</summary>
+    public string IdDelRotulo => IdDelCampo + "-rotulo";
+
+    /// <summary>La casilla y el interruptor llevan el rótulo al lado, puesto por su motor: no hay rótulo del marco que los nombre.</summary>
+    protected virtual bool RotuloAlLado => false;
+
     public bool OcupaLaFila => Ancho ?? AnchoPorDefecto;
 
     /// <summary>Si el campo ocupa la fila cuando la pantalla no lo dice.</summary>
@@ -82,11 +88,15 @@ public abstract class CampoDelKitBase : ComponentBase
     protected string? ClaseDelMotor => ConError ? "e-error" : null;
 
     /// <summary>
-    /// Los atributos del control: los que puso la pantalla, más la marca de error y de obligatorio que lee el lector de pantalla.
+    /// Los atributos del control: los que puso la pantalla, más la marca de error y de obligatorio que lee el lector de pantalla. El
+    /// control se llama como su rótulo (036): Syncfusion le pone aria-label «datepicker» o «textbox», que tapaba el rótulo en español,
+    /// y en el selector de fecha no se deja cambiar; aria-labelledby manda sobre aria-label.
     /// </summary>
     protected Dictionary<string, object> AtributosDelControl()
     {
         var atributos = Otros is null ? new Dictionary<string, object>() : new Dictionary<string, object>(Otros);
+        if (!RotuloAlLado && Etiqueta is { Length: > 0 } && !atributos.ContainsKey("aria-label") && !atributos.ContainsKey("aria-labelledby"))
+            atributos["aria-labelledby"] = IdDelRotulo;
         if (ConError)
         {
             atributos["aria-invalid"] = "true";

@@ -1,7 +1,9 @@
 @using Microsoft.AspNetCore.Components.Authorization
 
 <CascadingAuthenticationState>
-    <Router AppAssembly="typeof(Layout.MainLayout).Assembly">
+    @* 036: la ruta que no existe va con NotFoundPage. El fragmento <NotFound> ya no lo usa .NET 10 y el compilador tomaba
+       <Pages.NotFound /> como una etiqueta HTML (RZ10012): la página quedaba en blanco. *@
+    <Router AppAssembly="typeof(Layout.MainLayout).Assembly" NotFoundPage="typeof(Pages.NotFound)">
         <Found Context="routeData">
             <AuthorizeRouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)">
                 <NotAuthorized>
@@ -17,9 +19,6 @@
             </AuthorizeRouteView>
             <FocusOnNavigate RouteData="routeData" Selector="h1" />
         </Found>
-        <NotFound>
-            <Pages.NotFound />
-        </NotFound>
     </Router>
 </CascadingAuthenticationState>
 

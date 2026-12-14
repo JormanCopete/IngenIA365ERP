@@ -12,7 +12,7 @@
     {
         <div class="aviso aviso-error" role="alert">@error</div>
     }
-    <div class="kit-tabla-datos">
+    <div class="kit-tabla-datos" data-abrir="@(AlAbrir.HasDelegate ? "fila" : null)">
         <SfGrid @ref="_grid" TValue="TFila" DataSource="@Filas" AllowSorting="true" AllowFiltering="@Filtrar"
                 AllowPaging="@Paginar" ShowColumnChooser="@ElegirColumnas" Toolbar="@(ElegirColumnas ? BarraDeColumnas : null)"
                 AllowSelection="true" EnableHover="true">
@@ -63,7 +63,7 @@
     /// <summary>La fila elegida, con clic o con las flechas.</summary>
     [Parameter] public EventCallback<TFila> AlElegir { get; set; }
 
-    /// <summary>Doble clic en una fila: abre su ficha o su detalle.</summary>
+    /// <summary>Doble clic o Enter en una fila: abre su ficha o su detalle. Enter lo convierte en doble clic teclado.js (data-abrir).</summary>
     [Parameter] public EventCallback<TFila> AlAbrir { get; set; }
 
     /// <summary>El tamaño de página que se está usando.</summary>

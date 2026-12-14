@@ -102,6 +102,43 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
         _errores.Should().BeEmpty("la consola del navegador no debe traer errores");
     }
 
+    [Fact]
+    public async Task Cada_campo_del_kit_se_llama_como_su_rotulo()
+    {
+        // 036 (hallazgo de la etapa 3): Syncfusion les ponía aria-label «datepicker» o «textbox», que tapaban el rótulo en español.
+        // Se mira lo que recibe el cursor: en la lista desplegable es su envoltorio (role=combobox); el input de adentro no se enfoca.
+        var campos = await _pagina.EvaluateAsync<string[][]>(
+            """
+            () => [...document.querySelectorAll('[data-catalogo] .kit-campo > label[for]')].map((l, i) => {
+                const control = document.getElementById(l.htmlFor);
+                const enfocable = control && control.tabIndex < 0 ? (control.closest('[role=combobox]') ?? control) : control;
+                enfocable?.setAttribute('data-prueba-nombre', String(i));
+                return [String(i), l.childNodes[0].textContent.trim()];
+            })
+            """);
+        campos.Should().HaveCountGreaterThan(10, "el catálogo muestra los campos del kit con su rótulo");
+        foreach (var campo in campos)
+            await Assertions.Expect(_pagina.Locator($"[data-prueba-nombre='{campo[0]}']")).ToHaveAccessibleNameAsync(campo[1]);
+    }
+
+    [Fact]
+    public async Task En_la_tabla_de_datos_Enter_abre_la_fila_y_las_flechas_cambian_de_fila()
+    {
+        // 036 (hallazgo de la etapa 3): Enter bajaba a la fila siguiente; con AlAbrir abre la fila donde está el cursor, como el doble clic.
+        var filas = _pagina.Locator("[data-catalogo='tabla-datos'] .e-gridcontent tr.e-row");
+        var abierto = _pagina.Locator("[data-catalogo='tabla-datos'] [data-abierto]");
+        await filas.Nth(2).Locator("td").Nth(1).ClickAsync();
+        await _pagina.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(abierto).ToHaveTextAsync($"Abrió la ficha de {await filas.Nth(2).Locator("td").Nth(1).InnerTextAsync()}.");
+        await Assertions.Expect(filas.Nth(2)).ToHaveAttributeAsync("aria-selected", "true");
+
+        await _pagina.Keyboard.PressAsync("ArrowDown");
+        await Assertions.Expect(filas.Nth(3)).ToHaveAttributeAsync("aria-selected", "true");
+        await _pagina.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(abierto).ToHaveTextAsync($"Abrió la ficha de {await filas.Nth(3).Locator("td").Nth(1).InnerTextAsync()}.");
+        _errores.Should().BeEmpty("la consola del navegador no debe traer errores");
+    }
+
     private async Task AbrirYCapturarAsync(Capturas capturas, string boton, string selector, string nombre)
     {
         await _pagina.GetByRole(AriaRole.Button, new() { Name = boton, Exact = true }).ClickAsync();
