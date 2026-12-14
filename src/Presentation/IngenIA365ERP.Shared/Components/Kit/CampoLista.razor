@@ -2,7 +2,7 @@
 @typeparam TValor
 @inherits CampoDelKit<TValor>
 @* Feature 036 (etapa 3, T319): una lista corta (un estado, un banco, un tipo) sobre SfDropDownList. Se abre con Alt+↓ o con
-   escribir, y se elige con las flechas y Enter. Con Opciones de OpcionDeLista no hace falta decir los campos; con otra clase se dicen
+   escribir, y se elige con las flechas y Enter; cerrada, Enter pasa al campo siguiente, como en un select (teclado.js, T416). Con Opciones de OpcionDeLista no hace falta decir los campos; con otra clase se dicen
    TextoDe y ValorDe (con nameof). Mientras sus opciones llegan, dice «Cargando…» y no se puede abrir. Para cientos de opciones va
    SelectorDeCatalogo, que busca en el servidor. *@
 <MarcoDeCampo Campo="this">

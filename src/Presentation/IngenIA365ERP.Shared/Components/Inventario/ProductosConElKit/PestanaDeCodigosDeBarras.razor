@@ -1,0 +1,31 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@* Feature 036 (T416): la pestaña «Códigos de barras» con el kit: los del producto, retirar uno y agregar otro, de la unidad base o de un
+   empaque (una unidad alterna). *@
+<p class="texto-apoyo">Un código es único entre los vivos de la cooperativa. Si es el de un empaque, al leerlo queda elegida esa unidad.</p>
+<IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
+    <TablaDeDetalle TFila="CodigoDeBarrasDto" Filas="@Producto.Barcodes" Titulo="Códigos de barras" SinFilas="Todavía no tiene códigos de barras.">
+        <ColumnaDeDetalle Titulo="Código" Valor="@(b => b.Barcode)" />
+        <ColumnaDeDetalle Titulo="Unidad" Valor="@(b => b.UnitCode)" />
+        <ColumnaDeDetalle Titulo="" Valor="@(b => b.IsPrimary ? "principal" : "")" />
+        <ColumnaDeDetalle Titulo="">
+            <PermissionGate Required="Inventory.Catalog.Manage">
+                <Boton Texto="Retirar" Icono="e-icons e-trash" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => HacerAsync(() => Estado.RetirarCodigoAsync(context)))" />
+            </PermissionGate>
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+    <PermissionGate Required="Inventory.Catalog.Manage">
+        <div class="rejilla-campos">
+            <CampoTexto Etiqueta="Código" Maximo="48" @bind-Valor="Estado.CodigoNuevo" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Empaque" Placeholder="@($"La unidad base ({Producto.BaseUnit.Code})")"
+                        Opciones="@_empaques.De(Producto.Units)" @bind-Valor="Estado.EmpaqueNuevo" />
+        </div>
+        <BarraDeAcciones Titulo="Agregar código">
+            <Accion Texto="Agregar código" Icono="e-icons e-plus" Ocupado="@Estado.Guardado.Activa" AlPulsar="@(() => HacerAsync(Estado.AgregarCodigoAsync))" />
+        </BarraDeAcciones>
+    </PermissionGate>
+</IndicadorDeCarga>
+
+@code {
+    private readonly OpcionesRecordadas<UnidadAlternaDto, Guid?> _empaques = new(u => new(u.ProductUnitPublicId, $"{u.Unit.Code} × {u.Factor:0.######}"));
+}

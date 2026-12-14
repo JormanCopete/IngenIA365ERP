@@ -9,7 +9,8 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 
 /// <summary>
 /// Recorrido 2 — Productos (<c>/inventario/productos</c> y su ficha): buscar un producto, abrir la ficha, recorrerla con Enter,
-/// cambiar un dato y guardar, ver cada pestaña y volver a la lista.
+/// cambiar un dato y guardar, ver cada pestaña y volver a la lista. Anota los tiempos del guion de teclado (<see cref="Tiempos"/>) para
+/// compararlos con los de la versión con el kit (<see cref="ProductosConElKitRecorrido"/>).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class ProductosRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "productos")
@@ -28,6 +29,7 @@ public sealed class ProductosRecorrido(ProductoCompleto producto, ITestOutputHel
         var filas = Pagina.Locator(".erp-content tbody tr");
         var pestanaActiva = Pagina.Locator(".erp-content .e-content .e-item.e-active");
         var referencia = $"REF-{DateTime.UtcNow:HHmmss}";
+        var tiempos = new Tiempos("productos");
 
         // ---- La lista y la búsqueda: desde la tercera letra busca sola ----
         await Expect(filas).ToHaveCountAsync(7);
@@ -35,7 +37,7 @@ public sealed class ProductosRecorrido(ProductoCompleto producto, ITestOutputHel
         var codigosDeBarras = Pagina.Locator(".erp-content").GetByText(CodigoDeBarras);
         await CapturaAsync("lista", codigosDeBarras);
         await PonerCursorAsync(Buscador);
-        await DigitarAsync("JABON", "buscar el producto");
+        await tiempos.MedirAsync("buscar", () => DigitarAsync("JABON", "buscar el producto"), "JABON".Length);
         await Expect(filas).ToHaveCountAsync(1);
         await Expect(filas.First).ToContainTextAsync("P1");
         (await filas.First.Locator("mark.coincidencia").InnerTextAsync()).Should().Be("JABON", "lo buscado queda resaltado");
@@ -50,22 +52,35 @@ public sealed class ProductosRecorrido(ProductoCompleto producto, ITestOutputHel
         // ---- El guion de teclado: Enter recorre la ficha hasta el botón y otro Enter guarda ----
         await Campo("Nombre *").FocusAsync();
         await CursorEnEtiquetaAsync("Nombre *", "inicio");
-        await TeclaAsync("Enter");
-        await CursorEnEtiquetaAsync("Nombre corto", "Enter en el nombre");
-        await TeclaAsync("Enter");
-        await CursorEnEtiquetaAsync("Referencia", "Enter en el nombre corto");
+        await tiempos.MedirAsync("Enter en «Nombre *»", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnEtiquetaAsync("Nombre corto", "Enter en el nombre");
+        });
+        await tiempos.MedirAsync("Enter en «Nombre corto»", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnEtiquetaAsync("Referencia", "Enter en el nombre corto");
+        });
         await TeclaAsync("Control+A");
-        await DigitarAsync(referencia, "referencia");
+        await tiempos.MedirAsync("referencia", () => DigitarAsync(referencia, "referencia"), referencia.Length);
         string[] siguientes = ["Categoría", "Marca", "Peso (kg)", "Volumen (l)", "Controla lote", "Controla serie", "Se compra", "Se vende", "El precio se digita en la venta"];
         var anterior = "Referencia";
         foreach (var etiqueta in siguientes)
         {
-            await TeclaAsync("Enter");
-            await CursorEnEtiquetaAsync(etiqueta, $"Enter en «{anterior}»");
+            await tiempos.MedirAsync($"Enter en «{anterior}»", async () =>
+            {
+                await TeclaAsync("Enter");
+                await CursorEnEtiquetaAsync(etiqueta, $"Enter en «{anterior}»");
+            });
             anterior = etiqueta;
         }
-        await TeclaAsync("Enter");
-        await CursorEnBotonAsync("Guardar datos", "Enter en el último campo");
+        await tiempos.MedirAsync($"Enter en «{anterior}»", async () =>
+        {
+            await TeclaAsync("Enter");
+            await CursorEnBotonAsync("Guardar datos", "Enter en el último campo");
+        });
+        tiempos.Guardar(Salida);
         await TeclaAsync("Enter");
         await AvisoAsync("Datos guardados.");
         await ListaAsync();

@@ -1,0 +1,41 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@* Feature 036 (T416): la pestaña «Impuestos» con el kit: el IVA en la venta, el concepto de retención y los impuestos adicionales
+   vigentes, y su cambio (rige para lo que se confirme después). El concepto de retención es obligatorio, y sin equis para vaciarlo,
+   salvo en la plantilla y el combo: la misma regla del alta (revisión del #505). *@
+<IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
+    <p>IVA en la venta: <b>@TextosDeInventario.Texto(TextosDeInventario.TratamientosDeIva, Producto.VatSaleTreatment)</b> · concepto de retención: <b>@(Producto.WithholdingConcept?.Name ?? "—")</b></p>
+    <TablaDeDetalle TFila="ImpuestoDelProductoDto" Filas="@Producto.Taxes" Titulo="Impuestos" SinFilas="Sin impuestos adicionales.">
+        <ColumnaDeDetalle Titulo="Impuesto" Valor="@(t => $"{t.TaxDefinition.Code} · {t.TaxDefinition.Name}")" />
+        <ColumnaDeDetalle Titulo="Tarifa vigente" Valor="@(t => Tarifa(t))" />
+        <ColumnaDeDetalle Titulo="Unidades gravables" Formato="FormatoDeColumna.Cantidad" Valor="@(t => t.TaxableUnitsPerBaseUnit)" />
+    </TablaDeDetalle>
+    <PermissionGate Required="Inventory.Catalog.Manage">
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="IVA en la venta" Obligatorio="true"
+                        Opciones="@_tratamientos.De(TextosDeInventario.TratamientosDeIva)" @bind-Valor="Estado.IvaNuevo" />
+            @if (Estado.IvaNuevo == TextosDeInventario.TratamientoGravado)
+            {
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tarifa de IVA"
+                            Opciones="@_tarifas.De(Estado.TarifasIva)" @bind-Valor="Estado.TarifaIvaNueva" />
+            }
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Concepto de retención"
+                        Obligatorio="@(Producto.Kind is not (TextosDeInventario.ClasePlantilla or TextosDeInventario.ClaseCombo))"
+                        Opciones="@_conceptos.De(Estado.Conceptos)" @bind-Valor="Estado.ConceptoNuevo" />
+            <p class="texto-tenue campo-ancho">El cambio rige para lo que se confirme después; lo confirmado conserva su foto. Los impuestos adicionales (INC, bolsas) se cargan con la plantilla 6.</p>
+        </div>
+        <BarraDeAcciones Titulo="Acciones de los impuestos">
+            <Accion Texto="Guardar impuestos" TextoOcupado="Guardando…" Ocupado="@Estado.Guardado.Activa" AlPulsar="@(() => HacerAsync(Estado.GuardarImpuestosAsync))" />
+        </BarraDeAcciones>
+    </PermissionGate>
+</IndicadorDeCarga>
+
+@code {
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int> _tratamientos = new(t => new(t.Key, t.Value));
+    private readonly OpcionesRecordadas<TarifaTributariaDto, Guid?> _tarifas = new(t => new(t.TaxRatePublicId, $"{t.Code} · {t.Name}"));
+    private readonly OpcionesRecordadas<ConceptoDeRetencionDto, Guid?> _conceptos = new(c => new(c.WithholdingConceptPublicId, $"{c.Code} · {c.Name}"));
+
+    /// <summary>La tarifa como la muestra la versión de hoy: el código y el porcentaje, o el valor por unidad.</summary>
+    private static string Tarifa(ImpuestoDelProductoDto t) =>
+        t.TaxRate is { } r ? $"{r.Code} {(r.Rate is { } f ? (f * 100).ToString("0.####") + " %" : r.AmountPerUnit?.ToString("N2") + " por unidad")}" : "—";
+}

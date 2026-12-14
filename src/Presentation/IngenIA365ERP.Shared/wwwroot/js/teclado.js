@@ -20,6 +20,8 @@
 //   en el campo de producto con su Enter. Así la segunda lectura no queda como una cantidad enorme si el foco se quedó en la línea.
 // - Tabla de datos del kit (036): en una TablaDeDatos que abre su fila (data-abrir), Enter sobre una fila la abre, como el doble clic.
 //   Syncfusion lo usaba para bajar a la fila siguiente; las flechas lo siguen haciendo.
+// - Lista corta del kit (036, T416): en un CampoLista cerrado, Enter pasa al campo siguiente, como en un select; Syncfusion la abría.
+//   Se abre con Alt+↓ o escribiendo, y abierta Enter elige.
 // - Atajos de pantalla: registrar(ref, teclas) apila; el último registro decide primero. Las F y las combinaciones con Ctrl se
 //   avisan siempre; Enter y Supr sólo fuera de un campo editable; Esc sólo si no hay una lista, un diálogo o la ayuda abiertos.
 // - Líneas de un documento (2026-11-23, pedido del dueño): en una zona con data-linea y data-siguiente (la fila de remisiones,
@@ -141,6 +143,30 @@
         return destino ? enfocarElemento(destino) : false;
     }
 
+    // 036 (T416, hallazgo de Productos con el kit): la lista corta del kit (CampoLista, un SfDropDownList) abría su lista con Enter.
+    // Syncfusion atiende la tecla en su envoltorio (role=combobox), la cancela y abre la lista antes de que llegue a alPulsarEnter, y
+    // el envoltorio tiene además un manejador de Blazor. Con «Enter avanza», Enter en la lista cerrada pasa al campo siguiente, como
+    // en un select; la lista se abre con Alt+↓ o escribiendo, y con la lista abierta Enter elige (lo hace Syncfusion). Va en captura
+    // y detiene el evento: Syncfusion y Blazor no reciben ese Enter. Si no hay a dónde avanzar (la última lista de una zona sin botón
+    // principal), Enter no hace nada, como en un select (revisión del #505). Sólo en el kit: las listas de Syncfusion escritas directo
+    // en las pantallas de hoy no cambian.
+    function listaDelKitAbierta(el) {
+        if (hayListaAbierta(el)) return true;
+        const entrada = el.querySelector('input[id]');
+        const lista = entrada ? document.getElementById(entrada.id + '_popup') : null;
+        return !!lista && lista.classList.contains('e-popup-open');
+    }
+    function alPulsarEnterEnListaDelKit(e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !estado.enterAvanza) return;
+        const el = e.target;
+        if (!(el instanceof Element) || !el.matches('.kit-campo .e-ddl[role="combobox"]') || !esCampo(el)) return;
+        if (el.closest(NO_ENTER) || listaDelKitAbierta(el)) return;
+        avanzar(el, e.shiftKey);
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    window.addEventListener('keydown', alPulsarEnterEnListaDelKit, true);
+
     function alPulsarEnter(e) {
         if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
         if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -157,16 +183,27 @@
 
     // 036 (hallazgo de la etapa 3): Enter sobre una fila de una tabla de datos que abre su fila hace el doble clic de esa fila. Va en
     // captura y antes que las escuchas de abajo, para que ni Syncfusion (bajaría de fila) ni un atajo de la pantalla reciban ese Enter.
+    // Un control dentro de una celda (un botón como «Estado» o «Borrar», un enlace, un campo) es suyo: Enter o el doble clic sobre él
+    // lo usan a él y no abren la fila (revisión del #505).
+    const CELDA_QUE_ABRE = '.kit-tabla-datos[data-abrir] .e-gridcontent td.e-rowcell';
+    const CONTROL_DE_CELDA = 'button, a[href], input, select, textarea, [role="button"], [contenteditable="true"]';
+    function controlDeCeldaQueAbre(el) {
+        const control = el instanceof Element ? el.closest(CONTROL_DE_CELDA) : null;
+        return !!control && !!control.closest(CELDA_QUE_ABRE);
+    }
+
     function abrirFilaConEnter(e) {
         if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-        const celda = e.target instanceof Element ? e.target.closest('.kit-tabla-datos[data-abrir] .e-gridcontent td.e-rowcell') : null;
-        if (!celda) return;
+        const celda = e.target instanceof Element ? e.target.closest(CELDA_QUE_ABRE) : null;
+        if (!celda || controlDeCeldaQueAbre(e.target)) return;
         porTeclado = true;
         e.preventDefault();
         e.stopImmediatePropagation();
         celda.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
     }
     window.addEventListener('keydown', abrirFilaConEnter, true);
+    // El doble clic sobre un control de la celda no llega a la tabla, que abriría la fila; el control recibe sus clics como siempre.
+    window.addEventListener('dblclick', function (e) { if (controlDeCeldaQueAbre(e.target)) e.stopPropagation(); }, true);
 
     // --------------------------------------------------------------------------------- ayuda de campo --
 
@@ -441,13 +478,16 @@
     // (un clic sintético, element.click(), en un setTimeout de 0 a 100 ms), y «Enter avanza» además pasa al campo siguiente: avanzaba
     // e intentaba guardar. En un diálogo marcado con data-enter-solo-avanza se descarta ese clic y nada más: Enter sigue llegando a
     // Blazor, a Syncfusion y a «Enter avanza», que en el último campo lleva al botón principal; ahí otro Enter lo pulsa (un clic real).
-    // Con «Enter avanza» apagado por el usuario, el diálogo guarda con Enter como siempre.
+    // Con «Enter avanza» apagado por el usuario, el diálogo guarda con Enter como siempre. En un campo de varias líneas el SfDialog pulsa
+    // el botón con Ctrl+Enter: también se descarta (revisión del #505, el motivo del estado de un producto).
     let clicDelDialogo = null;
     function alPulsarEnterEnDialogoMarcado(e) {
         clicDelDialogo = null;
-        if (e.key !== 'Enter' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !estado.enterAvanza) return;
+        if (e.key !== 'Enter' || e.isComposing || e.altKey || e.metaKey || !estado.enterAvanza) return;
         const el = e.target;
-        if (!(el instanceof Element) || el.tagName !== 'INPUT') return;
+        if (!(el instanceof Element)) return;
+        const pulsaria = e.ctrlKey ? el.tagName === 'TEXTAREA' || el.isContentEditable : el.tagName === 'INPUT';
+        if (!pulsaria) return;
         const dialogo = el.closest('.e-dialog');
         if (dialogo && el.closest('[data-enter-solo-avanza]')) clicDelDialogo = { dialogo, hasta: performance.now() + 1000 };
     }
@@ -456,7 +496,7 @@
         if (!c || e.isTrusted || performance.now() > c.hasta) return;
         const boton = e.target instanceof Element ? e.target.closest('.e-footer-content button.e-primary') : null;
         if (!boton || !c.dialogo.contains(boton)) return;
-        clicDelDialogo = null;
+        // Con Ctrl+Enter en un campo de varias líneas el SfDialog pulsa dos veces: se descartan todos sus clics de ese Enter.
         e.preventDefault();
         e.stopImmediatePropagation();
     }

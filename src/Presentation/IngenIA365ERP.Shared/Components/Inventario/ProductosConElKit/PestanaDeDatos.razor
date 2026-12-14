@@ -1,0 +1,55 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@using static IngenIA365ERP.Shared.Components.Inventario.EstadoDeLaFichaDeProducto
+@* Feature 036 (T416): la pestaña «Datos» de la ficha del producto con el kit. Enter recorre los campos en el mismo orden que la versión
+   de hoy y en el último llega a «Guardar datos»; lo que no se puede cambiar queda deshabilitado y Enter lo salta: con movimientos, la
+   unidad base, el grupo contable y la clase (el servidor también los rechaza); en una variante, la clase. El grupo contable es
+   obligatorio, y sin equis para vaciarlo, salvo en la plantilla: la misma regla del alta (revisión del #505). *@
+<IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
+    <div class="rejilla-campos">
+        <CampoTexto Etiqueta="Nombre" Obligatorio="true" Ancho="true" Maximo="200" @bind-Valor="F.Name" />
+        <CampoTexto Etiqueta="Nombre corto" Maximo="40" @bind-Valor="F.ShortName" />
+        <CampoTexto Etiqueta="Referencia" Maximo="60" @bind-Valor="F.Reference" />
+        <CampoLista TItem="OpcionDeLista<Guid>" TValor="Guid" Etiqueta="Categoría" Obligatorio="true"
+                    Opciones="@_categorias.De(Estado.Categorias)" @bind-Valor="F.CategoryPublicId" />
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Marca" Placeholder="Sin marca"
+                    Opciones="@_marcas.De(Estado.Marcas)" @bind-Valor="F.BrandPublicId" />
+        <CampoLista TItem="OpcionDeLista<Guid>" TValor="Guid" Etiqueta="Unidad base" Obligatorio="true" Deshabilitado="@Producto.HasMovements"
+                    Opciones="@_unidades.De(Estado.Unidades)" @bind-Valor="F.BaseUnitPublicId" />
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Grupo contable" Deshabilitado="@Producto.HasMovements"
+                    Obligatorio="@(F.Kind != TextosDeInventario.ClasePlantilla)"
+                    Opciones="@_grupos.De(Estado.Grupos)" @bind-Valor="F.AccountingGroupPublicId" />
+        <CampoCantidad Etiqueta="Peso (kg)" Decimales="4" @bind-Valor="F.Weight" />
+        <CampoCantidad Etiqueta="Volumen (l)" Decimales="4" @bind-Valor="F.Volume" />
+        <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Clase" Obligatorio="true"
+                    Deshabilitado="@(Producto.HasMovements || Producto.Kind == TextosDeInventario.ClaseVariante)"
+                    Opciones="@_clases.De(TextosDeInventario.ClasesDeProducto, c => ClasesElegibles(Producto).Contains(c.Key), Producto.Kind)"
+                    @bind-Valor="F.Kind" />
+        @if (AdmiteSeguimiento(F.Kind))
+        {
+            <CampoCasilla Etiqueta="Controla lote" @bind-Valor="F.TracksLot" />
+            <CampoCasilla Etiqueta="Controla vencimiento (exige lote)" Deshabilitado="@(!F.TracksLot)" @bind-Valor="F.TracksExpiry" />
+            <CampoCasilla Etiqueta="Controla serie" @bind-Valor="F.TracksSerial" />
+        }
+        <CampoCasilla Etiqueta="Se compra" @bind-Valor="F.IsPurchasable" />
+        <CampoCasilla Etiqueta="Se vende" @bind-Valor="F.IsSellable" />
+        @* 2026-11-16: un servicio de valor variable: el precio se digita en cada venta, sin precio en la lista. *@
+        <CampoCasilla Etiqueta="El precio se digita en la venta" @bind-Valor="F.PriceEnteredAtSale" />
+    </div>
+    <PermissionGate Required="Inventory.Catalog.Manage">
+        <BarraDeAcciones Titulo="Acciones de los datos">
+            <Accion Texto="Guardar datos" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa"
+                    AlPulsar="@(() => HacerAsync(Estado.GuardarDatosAsync))" data-principal />
+        </BarraDeAcciones>
+    </PermissionGate>
+</IndicadorDeCarga>
+
+@code {
+    private DatosDelProducto F => Estado.Formulario;
+
+    private readonly OpcionesRecordadas<CategoriaDto, Guid> _categorias = new(c => new(c.PublicId, c.Path));
+    private readonly OpcionesRecordadas<MarcaDto, Guid?> _marcas = new(m => new(m.PublicId, $"{m.Code} · {m.Name}"));
+    private readonly OpcionesRecordadas<UnidadDeMedidaDto, Guid> _unidades = new(u => new(u.PublicId, $"{u.Code} · {u.Name}"));
+    private readonly OpcionesRecordadas<GrupoContableDto, Guid?> _grupos = new(g => new(g.PublicId, $"{g.Code} · {g.Name}"));
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int> _clases = new(c => new(c.Key, c.Value));
+}

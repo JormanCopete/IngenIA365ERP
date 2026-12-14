@@ -1,0 +1,36 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@using static IngenIA365ERP.Shared.Components.Inventario.EstadoDeLaFichaDeProducto
+@* Feature 036 (T416): la pestaña «Componentes» de un combo o un kit, con el kit. La lista se reemplaza entera al guardar: se agregan
+   componentes con el buscador de productos, se cambia la cantidad (por unidad, en la unidad base de cada uno) y se quitan. *@
+<p class="texto-apoyo">
+    @(Producto.Kind == TextosDeInventario.ClaseCombo
+        ? "El combo se vende como una línea y descuenta sus componentes; no tiene existencia propia."
+        : "El kit se arma con un ensamble (Ajustes → clase Ensamble), que saca los componentes y entra el kit a su costo.")
+    La cantidad es por unidad, en la unidad base de cada componente. El cambio rige para lo que se venda o ensamble después.
+</p>
+<IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
+    <TablaDeDetalle TFila="ComponenteDelProducto" Filas="@Estado.Componentes" Titulo="Componentes" SinFilas="Todavía no tiene componentes.">
+        <ColumnaDeDetalle Titulo="Componente">
+            <a href="@($"/inventario/productos/{context.ProductPublicId}")">@context.Producto</a>
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="Unidad" Valor="@(c => c.Unidad)" />
+        <ColumnaDeDetalle Titulo="Cantidad" Formato="FormatoDeColumna.Cantidad">
+            <CampoCantidad Decimales="6" Valor="@context.Cantidad" ValorChanged="@(v => { if (v is { } cantidad) context.Cantidad = cantidad; })" />
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="">
+            <PermissionGate Required="Inventory.Catalog.Manage">
+                <Boton Texto="Quitar" Icono="e-icons e-trash" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => { Estado.Componentes.Remove(context); })" />
+            </PermissionGate>
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+    <PermissionGate Required="Inventory.Catalog.Manage">
+        <SelectorDeProducto Modo="ModoDeBusquedaDeProductos.EnElCampo" Etiqueta="Agregar componente" Clases="@ClasesDeComponente" SinPlantillas="true"
+                            Elegido="@((ProductoElegido e) => HacerAsync(() => Estado.AgregarComponenteAsync(e)))" />
+        <BarraDeAcciones Titulo="Acciones de los componentes">
+            <Accion Texto="Guardar componentes" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa"
+                    Deshabilitado="@(Estado.Componentes.Count == 0)" AlPulsar="@(() => HacerAsync(Estado.GuardarComponentesAsync))" />
+        </BarraDeAcciones>
+    </PermissionGate>
+</IndicadorDeCarga>
+

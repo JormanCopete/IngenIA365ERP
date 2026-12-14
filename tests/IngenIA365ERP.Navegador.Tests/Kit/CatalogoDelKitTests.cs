@@ -148,6 +148,38 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
     }
 
     [Fact]
+    public async Task En_la_lista_corta_Enter_pasa_al_campo_siguiente_y_con_la_lista_abierta_elige()
+    {
+        // 036 (T416, hallazgo de Productos con el kit): Enter abría la lista en vez de pasar al campo siguiente, como hace un select.
+        var zona = _pagina.Locator("[data-catalogo='listas']");
+        var banco = ListaDelCatalogo(zona, "Banco");
+        var destino = ListaDelCatalogo(zona, "Banco destino");
+        await banco.FocusAsync();
+        await _pagina.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(destino).ToBeFocusedAsync();
+        await Assertions.Expect(banco).ToHaveAttributeAsync("aria-expanded", "false");
+        await Assertions.Expect(_pagina.Locator(".e-ddl.e-popup-open")).ToHaveCountAsync(0);
+
+        // Con la lista abierta, Enter elige la opción marcada y el cursor se queda en la lista.
+        await _pagina.Keyboard.PressAsync("Alt+ArrowDown");
+        await Assertions.Expect(destino).ToHaveAttributeAsync("aria-expanded", "true");
+        await _pagina.Keyboard.PressAsync("ArrowDown");
+        await _pagina.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(destino).ToHaveAttributeAsync("aria-expanded", "false");
+        await Assertions.Expect(destino).ToBeFocusedAsync();
+        await Assertions.Expect(destino.Locator("input")).Not.ToHaveValueAsync("");
+        _errores.Should().BeEmpty("la consola del navegador no debe traer errores");
+    }
+
+    /// <summary>Lo que recibe el cursor en una lista corta del kit: su envoltorio (role=combobox), no el input de adentro.</summary>
+    private ILocator ListaDelCatalogo(ILocator zona, string rotulo) =>
+        zona.Locator(".kit-campo").Filter(new()
+        {
+            Has = _pagina.Locator("label[for]", new() { HasTextRegex = new System.Text.RegularExpressions.Regex($@"^\s*{System.Text.RegularExpressions.Regex.Escape(rotulo)}\s*$") }),
+        })
+            .Locator(".e-ddl[role='combobox']");
+
+    [Fact]
     public async Task En_la_tabla_de_datos_Enter_abre_la_fila_y_las_flechas_cambian_de_fila()
     {
         // 036 (hallazgo de la etapa 3): Enter bajaba a la fila siguiente; con AlAbrir abre la fila donde está el cursor, como el doble clic.

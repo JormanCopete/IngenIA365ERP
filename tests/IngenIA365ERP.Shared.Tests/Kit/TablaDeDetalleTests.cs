@@ -93,6 +93,7 @@ public class TablaDeDetalleTests : PruebaDelKit
         filas[0].ClassList.Should().Contain("clicable").And.Contain("fila-seleccionada");
         filas[0].GetAttribute("tabindex").Should().Be("0");
         filas[0].GetAttribute("aria-selected").Should().Be("true");
+        filas[0].GetAttribute("data-enter").Should().Be("propio", "Enter en la fila la elige; teclado.js no la recorre");
         filas[1].ClassList.Should().Contain("fila-alerta");
 
         filas[1].Click();
@@ -110,5 +111,9 @@ public class TablaDeDetalleTests : PruebaDelKit
         fila.ClassList.Should().NotContain("clicable");
         fila.HasAttribute("tabindex").Should().BeFalse();
         fila.HasAttribute("aria-selected").Should().BeFalse();
+        // Revisión del #505: sin AlElegir, la fila no se queda con Enter. Con data-enter="propio", teclado.js no avanzaba desde un campo
+        // de la fila (la vista previa de variantes, la cantidad de un componente), y la fila escuchaba cada tecla sin hacer nada.
+        fila.HasAttribute("data-enter").Should().BeFalse();
+        fila.Attributes.Select(a => a.Name).Should().NotContain(n => n.StartsWith("blazor:on"), "sin AlElegir no escucha clics ni teclas");
     }
 }

@@ -1,0 +1,136 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@* Feature 036 (T416): los tres diálogos de la lista de Productos con el kit: el alta, el estado y la plantilla 6. Las reglas son las de
+   EstadoDeLaListaDeProductos (lo obligatorio lo revisa y lo avisa la clase, y el servidor otra vez). Con Productos.Codificacion =
+   Automatica el código no se digita: se muestra el que propone el servidor y se recalcula al cambiar la categoría o la marca. El grupo
+   contable y el concepto de retención son obligatorios según la clase (la plantilla no lleva ninguno; el combo, concepto): obligatorio
+   quita la equis de la lista, y sin ella no se podrían vaciar. *@
+
+@* ------------------------------------------------------------------------------------------------------------- alta -- *@
+<Dialogo @bind-Visible="Estado.MostrarAlta" Titulo="Nuevo producto" Tamano="TamanoDeDialogo.M"
+         Cargando="@(Estado.Guardado.Activa || Estado.CargaDeCatalogos.Activa)">
+    <ChildContent>
+        <div class="rejilla-campos">
+            @if (Estado.Automatica)
+            {
+                <IndicadorDeCarga Cargando="@Estado.Propuesta.Activa" Texto="Calculando el código…" Compacto="true">
+                    <CampoTexto Etiqueta="Código (automático)" Valor="@(Estado.Codificacion!.Code ?? "")" Deshabilitado="true"
+                                Placeholder="Elija la categoría y la marca" />
+                </IndicadorDeCarga>
+            }
+            else
+            {
+                <CampoCodigo Catalogo="productos" @bind-Value="Formulario.Code" Largo="20" Obligatorio="true" DuplicadoChanged="@(d => Estado.CodigoRepetido = d)" />
+            }
+            <CampoTexto Etiqueta="Nombre" Obligatorio="true" Ancho="true" Maximo="200" @bind-Valor="Formulario.Name" />
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Clase" Obligatorio="true"
+                        Opciones="@_clases.De(TextosDeInventario.ClasesDeProductoAlCrear)" @bind-Valor="Formulario.Kind" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Categoría" Obligatorio="true"
+                        Opciones="@_categorias.De(Estado.Categorias, c => c.IsActive)" Valor="@Formulario.CategoryPublicId"
+                        ValorChanged="@(v => ProponerConAsync(() => Formulario.CategoryPublicId = v))" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Marca" Obligatorio="@Estado.MarcaObligatoria"
+                        Placeholder="@(Estado.MarcaObligatoria ? "Elija…" : "Sin marca")"
+                        Opciones="@_marcas.De(Estado.Marcas)" Valor="@Formulario.BrandPublicId"
+                        ValorChanged="@(v => ProponerConAsync(() => Formulario.BrandPublicId = v))" />
+            @if (Estado.Automatica && !string.IsNullOrEmpty(Estado.Codificacion!.Message))
+            {
+                <p class="texto-tenue campo-ancho">@Estado.Codificacion.Message</p>
+            }
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Unidad base" Obligatorio="true"
+                        Opciones="@_unidades.De(Estado.Unidades)" @bind-Valor="Formulario.BaseUnitPublicId" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Grupo contable" Obligatorio="@(Formulario.Kind != TextosDeInventario.ClasePlantilla)"
+                        Opciones="@_grupos.De(Estado.Grupos)" @bind-Valor="Formulario.AccountingGroupPublicId" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Concepto de retención"
+                        Obligatorio="@(Formulario.Kind is not (TextosDeInventario.ClasePlantilla or TextosDeInventario.ClaseCombo))"
+                        Opciones="@_conceptos.De(Estado.Conceptos)" @bind-Valor="Formulario.WithholdingConceptPublicId" />
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="IVA en la venta" Obligatorio="true"
+                        Opciones="@_tratamientos.De(TextosDeInventario.TratamientosDeIva)" @bind-Valor="Formulario.VatSaleTreatment" />
+            @if (Formulario.VatSaleTreatment == TextosDeInventario.TratamientoGravado)
+            {
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tarifa de IVA" Obligatorio="true"
+                            Opciones="@_tarifas.De(Estado.TarifasIva)" @bind-Valor="Formulario.VatRatePublicId" />
+            }
+            <CampoTexto Etiqueta="Referencia" Maximo="60" @bind-Valor="Formulario.Reference" />
+            <CampoTexto Etiqueta="Código de barras" Maximo="48" Placeholder="opcional; más en el detalle" @bind-Valor="Formulario.Barcode" />
+            @if (Estado.Seguimiento)
+            {
+                <CampoCasilla Etiqueta="Controla lote" @bind-Valor="Formulario.TracksLot" />
+                <CampoCasilla Etiqueta="Controla vencimiento (exige lote)" Deshabilitado="@(!Formulario.TracksLot)" @bind-Valor="Formulario.TracksExpiry" />
+                <CampoCasilla Etiqueta="Controla serie" @bind-Valor="Formulario.TracksSerial" />
+            }
+            @* 2026-11-16: un servicio de valor variable: el precio se digita en cada venta, sin precio en la lista. *@
+            <CampoCasilla Etiqueta="El precio se digita en la venta" @bind-Valor="Formulario.PriceEnteredAtSale" />
+            <p class="texto-tenue campo-ancho">Una plantilla genera sus variantes (talla, color…) desde su detalle; un combo o un kit recibe allí sus componentes.
+            La plantilla no lleva grupo contable ni concepto de retención; el combo tampoco concepto de retención.</p>
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.MostrarAlta = false)" />
+        <Boton Texto="Guardar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa"
+               Deshabilitado="@Estado.CodigoRepetido" AlPulsar="@(() => HacerAsync(Estado.CrearAsync))" data-principal />
+    </Pie>
+</Dialogo>
+
+@* ----------------------------------------------------------------------------------------------------------- estado -- *@
+<Dialogo @bind-Visible="Estado.MostrarEstado" Titulo="@($"Estado de {Estado.Cambio?.Code}")" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        @if (Estado.ConHistoria)
+        {
+            <p class="texto-alerta">El producto ya estuvo en un documento y no se puede borrar. Puede inactivarlo (no se ofrece en documentos nuevos) o bloquearlo (ningún movimiento salvo el conteo y la recepción de lo que ya viajaba).</p>
+        }
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Nuevo estado" Obligatorio="true"
+                        Opciones="@_estados.De(TextosDeInventario.EstadosDeProducto)" @bind-Valor="Estado.NuevoEstado" />
+            <CampoNota Etiqueta="Motivo" Obligatorio="true" Maximo="500" Renglones="2" @bind-Valor="Estado.Motivo" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.MostrarEstado = false)" />
+        <Boton Texto="Cambiar" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa"
+               AlPulsar="@(() => HacerAsync(Estado.CambiarEstadoAsync))" data-principal />
+    </Pie>
+</Dialogo>
+
+@* --------------------------------------------------------------------------------------------------------- plantilla -- *@
+<Dialogo @bind-Visible="Estado.MostrarPlantilla" Titulo="Plantilla 6 · Productos" Tamano="TamanoDeDialogo.L">
+    <p class="texto-apoyo">
+        Hojas <code>Productos</code>, <code>CodigosDeBarras</code>, <code>Unidades</code> e <code>ImpuestosAdicionales</code>: se revisan y
+        se aplican juntas, con las mismas reglas que el alta. Un código que ya existe se actualiza.
+    </p>
+    <ImportarPlantilla RutaBase="@InventarioClient.RutaDeProductos"
+                       PermisoDeDescarga="Inventory.Catalog.View"
+                       PermisoDeDescargaConDatos="Inventory.Catalog.Export"
+                       PermisoDeImportacion="Inventory.Catalog.Import"
+                       Aplicado="@(_ => HacerAsync(Estado.CargarAsync))" />
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaListaDeProductos Estado { get; set; } = default!;
+
+    /// <summary>Redibuja la lista: lo que se crea, cambia de estado o entra por la plantilla la recarga (la clase de estado no avisa).</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private FormularioDeProductoNuevo Formulario => Estado.Formulario;
+
+    private readonly OpcionesRecordadas<int, int> _clases = new(k => new(k, TextosDeInventario.Texto(TextosDeInventario.ClasesDeProducto, k)));
+    private readonly OpcionesRecordadas<CategoriaDto, Guid?> _categorias = new(c => new(c.PublicId, c.Path));
+    private readonly OpcionesRecordadas<MarcaDto, Guid?> _marcas = new(m => new(m.PublicId, $"{m.Code} · {m.Name}"));
+    private readonly OpcionesRecordadas<UnidadDeMedidaDto, Guid?> _unidades = new(u => new(u.PublicId, $"{u.Code} · {u.Name}"));
+    private readonly OpcionesRecordadas<GrupoContableDto, Guid?> _grupos = new(g => new(g.PublicId, $"{g.Code} · {g.Name}"));
+    private readonly OpcionesRecordadas<ConceptoDeRetencionDto, Guid?> _conceptos = new(c => new(c.WithholdingConceptPublicId, $"{c.Code} · {c.Name}"));
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int> _tratamientos = new(t => new(t.Key, t.Value));
+    private readonly OpcionesRecordadas<TarifaTributariaDto, Guid?> _tarifas = new(t => new(t.TaxRatePublicId, $"{t.Code} · {t.Name}"));
+    private readonly OpcionesRecordadas<KeyValuePair<int, string>, int> _estados = new(e => new(e.Key, e.Value));
+
+    private async Task HacerAsync(Func<Task> accion)
+    {
+        await accion();
+        await AlCambiar.InvokeAsync();
+    }
+
+    /// <summary>La categoría y la marca deciden el código automático: al cambiar una, el servidor propone el código otra vez.</summary>
+    private Task ProponerConAsync(System.Action fijar)
+    {
+        fijar();
+        return Estado.ProponerCodigoAsync();
+    }
+}

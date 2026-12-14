@@ -1,0 +1,73 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@inherits PiezaDeLaFicha
+@* Feature 036 (T416): la pestaña «Variantes» de una plantilla, con el kit. Las variantes que ya tiene (cada una enlaza a su ficha) y,
+   con permiso, la generación: se eligen atributos y valores (los atributos se crean con «Atributos…»), la vista previa dice qué
+   combinaciones son nuevas y deja ajustar su código, nombre y código de barras, y «Generar» las crea. Todo en EstadoDeLaFichaDeProducto. *@
+<p class="texto-apoyo">Cada variante es un producto con su código, códigos de barras y existencia propios; hereda de la plantilla la categoría,
+la marca, las unidades, el grupo contable, los impuestos y el seguimiento. La plantilla no entra a documentos: se vende una variante.</p>
+<TablaDeDetalle TFila="VarianteDto" Filas="@Estado.ListaDeVariantes" Cargando="@Estado.Variantes.Activa" Titulo="Variantes"
+                SinFilas="La plantilla todavía no tiene variantes.">
+    <ColumnaDeDetalle Titulo="Código">
+        <a href="@($"/inventario/productos/{context.PublicId}")">@context.Code</a>
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Nombre" Valor="@(v => v.Name)" />
+    <ColumnaDeDetalle Titulo="Combinación" Valor="@(v => string.Join(", ", v.Values.Select(x => $"{x.AttributeName} {x.ValueName}")))" />
+    <ColumnaDeDetalle Titulo="Código de barras" Valor="@(v => v.Barcode)" />
+    <ColumnaDeDetalle Titulo="Estado" Valor="@(v => TextosDeInventario.Texto(TextosDeInventario.EstadosDeProducto, v.Status))" />
+</TablaDeDetalle>
+
+<PermissionGate Required="Inventory.Catalog.Manage">
+    <h2>Generar variantes</h2>
+    <BarraDeAcciones Titulo="Atributos de variante">
+        <Accion Texto="Atributos…" Icono="e-icons e-edit" AlPulsar="@(() => HacerAsync(() => { Estado.MostrarAtributos = true; }))" />
+    </BarraDeAcciones>
+    <IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Generando…">
+        @foreach (var a in Estado.Atributos.Where(x => x.IsActive))
+        {
+            var atributo = a;
+            <div class="rejilla-campos">
+                <CampoCasilla Etiqueta="@($"{atributo.Code} · {atributo.Name}")" Valor="@Estado.Elegidos.ContainsKey(atributo.PublicId)"
+                              ValorChanged="@((bool c) => Estado.ElegirAtributo(atributo, c))" />
+                @if (Estado.Elegidos.TryGetValue(atributo.PublicId, out var valores))
+                {
+                    @foreach (var v in atributo.Values.OrderBy(x => x.SortOrder))
+                    {
+                        var valor = v;
+                        <CampoCasilla Etiqueta="@valor.Name" Valor="@valores.Contains(valor.PublicId)"
+                                      ValorChanged="@((bool c) => Estado.ElegirValor(atributo, valor, c))" />
+                    }
+                }
+            </div>
+        }
+        @if (Estado.Atributos.All(x => !x.IsActive))
+        {
+            <p class="texto-tenue">No hay atributos activos: créelos con «Atributos…».</p>
+        }
+        @if (Estado.VistaPrevia.Count > 0)
+        {
+            <TablaDeDetalle TFila="VistaPreviaDeVariantes.Combinacion" Filas="@Estado.VistaPrevia" Titulo="Vista previa">
+                <ColumnaDeDetalle Titulo="Combinación" Valor="@(c => c.VariantKey)" />
+                <ColumnaDeDetalle Titulo="Código">
+                    @if (context.Existe) { @context.Codigo }
+                    else { <CampoTexto Maximo="20" Placeholder="@context.Codigo" @bind-Valor="Estado.Ajuste(context.VariantKey).Codigo" /> }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Nombre">
+                    @if (context.Existe) { @context.Nombre }
+                    else { <CampoTexto Maximo="200" Placeholder="@context.Nombre" @bind-Valor="Estado.Ajuste(context.VariantKey).Nombre" /> }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Código de barras">
+                    @if (!context.Existe) { <CampoTexto Maximo="48" @bind-Valor="Estado.Ajuste(context.VariantKey).CodigoDeBarras" /> }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="" Valor="@(c => c.Existe ? "ya existe" : "nueva")" />
+            </TablaDeDetalle>
+        }
+        <BarraDeAcciones Titulo="Generar variantes">
+            <Accion Texto="@($"Generar {Nuevas} variante(s)")" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Nuevas == 0)"
+                    Ocupado="@Estado.Guardado.Activa" AlPulsar="@(() => HacerAsync(Estado.GenerarVariantesAsync))" />
+        </BarraDeAcciones>
+    </IndicadorDeCarga>
+</PermissionGate>
+
+@code {
+    private int Nuevas => Estado.VistaPrevia.Count(c => !c.Existe);
+}

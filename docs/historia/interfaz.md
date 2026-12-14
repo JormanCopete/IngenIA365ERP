@@ -98,3 +98,21 @@
 - **Lista cerrada** (`Domain.Platform.VentanasNuevas`, copiada en Shared): la preferencia la escribe el propio usuario. Al guardar se
   rechaza un código que no existe, el del usuario y el del parámetro; al leer se ignora.
 - **Apagado no cambia nada**: sin fila, sin respuesta o con la política de otra cooperativa, cada ventana abre la versión de hoy.
+
+## Estándar de interfaz, etapa 4: Productos con el kit (feature 036, T416, 2026-12-14)
+
+- **La primera ventana con dos versiones**: `Components/Inventario/ProductosConElKit/` dibuja la lista y la ficha con el kit sobre las
+  mismas clases de estado de la versión de hoy (`EstadoDeLaListaDeProductos`, `EstadoDeLaFichaDeProducto`). La página no cambia de
+  ruta: envuelve lo de hoy en `VersionDeLaVentana` y le pasa la versión nueva. Apagado, la ventana es exactamente la de hoy.
+- **La clase de estado no avisa cuando cambia**: Blazor redibuja el componente que atendió el evento. Partida en piezas, una pestaña
+  que guarda recarga el producto, pero el título lo dibuja otra pieza. Por eso cada acción de una pestaña avisa a la página al
+  terminar (`PiezaDeLaFicha.HacerAsync`). Lo mismo vale para las ventanas que vienen.
+- **Mismo guion de teclado**: el recorrido de la versión nueva (`ProductosConElKitRecorrido`) usa las mismas teclas que el de hoy y
+  llega al mismo resultado. Los dos anotan sus tiempos (`Tiempos`, en `TestResults/tiempos/`) para la comparación del 10 %.
+- **Dos hallazgos de teclado del kit, que salieron con ese guion**: (1) en la lista corta (`CampoLista`), Enter abría la lista en
+  vez de pasar al campo siguiente; ahora avanza con la lista cerrada y elige con la lista abierta (`teclado.js`, prueba en el
+  catálogo del kit). (2) En el `Dialogo` del kit, Enter en un campo además pulsaba el botón principal del pie, como en el diálogo de
+  persona: el `Dialogo` lleva `data-enter-solo-avanza`, que surte efecto con el arreglo del #504 en `teclado.js`.
+- **Escribir en la búsqueda no redibuja la lista**: la medida dio la búsqueda 60 % más lenta con el kit. Cada tecla redibujaba la
+  grilla y los seis filtros de Syncfusion, dos veces. Con `SinRedibujar` la lista se redibuja cuando llegan las filas y la búsqueda
+  quedó en 90 % del tiempo de hoy. Personas y las demás listas que buscan al escribir van igual.

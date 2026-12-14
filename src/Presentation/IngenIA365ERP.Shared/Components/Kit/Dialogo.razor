@@ -2,10 +2,11 @@
    Completo): la pantalla dice el tamaño, no el ancho. Siempre modal, con equis y Esc para cerrar (Esc cierra, nunca cancela una
    operación). El contenido se pinta sólo mientras está abierto, así que un diálogo cerrado no cuesta nada. Mientras espera datos o
    guarda, Cargando pone el indicador sobre el contenido; Error lo dice arriba, a la vista. El diálogo es una zona de teclado: Enter
-   avanza por sus campos y en el último llega al botón principal del pie. *@
+   avanza por sus campos y en el último llega al botón principal del pie. SfDialog pulsa además ese botón con cada Enter en un campo
+   (un clic sintético): data-enter-solo-avanza le dice a teclado.js que lo descarte, como en PersonaDialog (hallazgo de la etapa 1). *@
 <SfDialog Visible="@Visible" VisibleChanged="@CambiarVisibilidadAsync" Width="@MedidasDelKit.AnchoDe(Tamano)"
           Height="@(Tamano == TamanoDeDialogo.Completo ? "100%" : null)" IsModal="true" ShowCloseIcon="@Cerrable" CloseOnEscape="@Cerrable"
-          CssClass="@($"kit-dialogo kit-dialogo-{Tamano.ToString().ToLowerInvariant()}")">
+          CssClass="@($"kit-dialogo kit-dialogo-{Tamano.ToString().ToLowerInvariant()}")" data-enter-solo-avanza>
     <DialogTemplates Header="@Encabezado" Content="@Contenido" FooterTemplate="@(Pie is null ? null : PieDelDialogo)" />
     <DialogEvents Opened="@AlAbrirAsync" Closed="@AlCerrarAsync" />
 </SfDialog>

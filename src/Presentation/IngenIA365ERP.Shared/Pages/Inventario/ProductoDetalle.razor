@@ -6,9 +6,7 @@
 @inject InventarioClient Inventario
 @inject ImpuestosClient Impuestos
 @inject INotificationService Notification
-
 <PageTitle>Producto - IngenIA365ERP</PageTitle>
-
 <ConfirmDialog @bind-Visible="_estado.ConfirmarQuitarVarias" Title="Quitar las unidades alternas" ConfirmText="Quitar" OnConfirm="@_estado.QuitarVariasAsync"
                Message="@($"Se retirarán las unidades {string.Join(", ", _estado.Producto?.Units.Select(u => u.Unit.Code) ?? [])} y sus precios en todas las listas. El producto quedará sólo con su unidad base.")" />
 
@@ -24,6 +22,7 @@
    y «Generar», con código y código de barras ajustables— y enlaza cada variante a su ficha; una variante enlaza a su plantilla; un combo o
    un kit tiene la pestaña «Componentes», que se reemplaza entera. *@
 <PermissionGate Required="Inventory.Catalog.View" MostrarAviso="true">
+<VersionDeLaVentana Ventana="productos" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>@(_estado.Producto is null ? "Producto" : $"{_estado.Producto.Code} · {_estado.Producto.Name}")</h3>
@@ -472,19 +471,20 @@
         }
     </IndicadorDeCarga>
 </div>
+</VersionDeLaVentana>
 <AtributosDeVarianteDialog @bind-Visible="_estado.MostrarAtributos" OnGuardado="@_estado.CargarAtributosAsync" />
 </PermissionGate>
-
 @code {
     /// <summary>El dueño de las imágenes del producto en <c>AdjuntosDeModulo</c> (T221).</summary>
     private const string DuenoDeImagenes = "InventoryProduct";
 
     [Parameter] public Guid Id { get; set; }
 
-    // 036 (etapa 4, partir sin cambiar nada): los catálogos, los datos, las variantes, los componentes, las unidades, los códigos, los
-    // impuestos y el grupo contable viven en EstadoDeLaFichaDeProducto (Components/Inventario); aquí sólo se dibuja.
+    // 036 (etapa 4): la lógica vive en EstadoDeLaFichaDeProducto (Components/Inventario); aquí se dibuja la versión de hoy, y la del kit
+    // (T416, detrás del interruptor) dibuja sobre la misma clase. La confirmación y los atributos de arriba sirven a las dos.
     private EstadoDeLaFichaDeProducto _estado = default!;
     private AttachmentList? _imagenes;
+    private RenderFragment Nueva => @<IngenIA365ERP.Shared.Components.Inventario.ProductosConElKit.FichaDeProducto Estado="@_estado" AlCambiar="@StateHasChanged" />;
 
     protected override void OnInitialized() => _estado = new EstadoDeLaFichaDeProducto(Inventario, Impuestos, Notification);
 

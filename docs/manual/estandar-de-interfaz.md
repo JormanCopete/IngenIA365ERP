@@ -232,6 +232,8 @@ Pocas opciones que caben en la memoria: estados, tipos, periodicidades.
 
 `OpcionDeLista<T>(Valor, Texto)` es la opción de siempre; con otro tipo, `TextoDe` y `ValorDe` dicen qué propiedades usar.
 `Filtrable` deja escribir para buscar en la lista; `Cargando` dice que las opciones vienen en camino.
+Con la lista cerrada, Enter pasa al campo siguiente, como en un select (036, T416); la lista se abre con Alt+↓ o escribiendo, y
+abierta, Enter elige.
 
 ### Catálogo grande con búsqueda — `SelectorDeCatalogo`
 
@@ -550,25 +552,29 @@ sección aparece cuando la primera ventana tiene su versión nueva.
 Una ventana se abre con la versión nueva si la enciende la cooperativa **o** el usuario. Regresar es apagar: sin despliegue y sin
 tocar datos. El cambio vale la próxima vez que se abre la ventana.
 
-En el código, la pantalla pregunta por su código y pinta una versión o la otra:
+En el código, la página envuelve la versión de hoy en `VersionDeLaVentana` (`Components/Shared`) y le da la nueva. Mientras no se
+sabe cuál va, muestra el indicador de carga; la página no cambia de ruta ni de clase de estado:
 
 ```razor
-@inject InterruptorDeVentanas Interruptor
-
-@if (_nueva is null) { <IndicadorDeCarga Cargando="true" /> }
-else if (_nueva.Value) { <PersonasConElKit /> }
-else { <PersonasDeHoy /> }
+<VersionDeLaVentana Ventana="productos" Nueva="@Nueva">
+    <div class="pagina">… la versión de hoy, tal cual …</div>
+</VersionDeLaVentana>
 
 @code {
-    private bool? _nueva;
-    protected override async Task OnAfterRenderAsync(bool primera)
-    {
-        if (!primera) return;
-        _nueva = await Interruptor.EncendidaAsync("personas");
-        StateHasChanged();
-    }
+    private EstadoDeLaListaDeProductos _estado = default!;
+    private RenderFragment Nueva => @<ListaDeProductos Estado="@_estado" />;
 }
 ```
+
+Las dos versiones dibujan sobre la **misma clase de estado**, que la página crea. Esa clase no avisa cuando cambia: Blazor redibuja
+el componente que atendió el evento. En la versión de hoy es la página entera; en la nueva, partida en piezas, es sólo la pieza. Si
+una acción cambia algo que dibuja otra pieza (guardar recarga el título; un botón abre un diálogo que pone la página), la pieza avisa
+al terminar con un `EventCallback` que le pasa la página (`AlCambiar="@StateHasChanged"`). En Productos lo hace la base de las
+pestañas, `PiezaDeLaFicha`.
+
+Al revés, lo que se avisa con cada tecla no debe redibujar una lista con grilla y filtros: cuestan más que la tabla de hoy y digitar
+se vuelve lento. La búsqueda va con `SinRedibujar.Con(...)` (`Components/Shared/`) y la lista se redibuja cuando llegan las filas
+(ver `ListaDeProductos`). Así se mide igual o más rápida que la de hoy.
 
 El PR que trae la versión con el kit de una ventana suma su código a `VentanasNuevas.ConVersionNueva`
 (`Services/Interfaz/VentanasNuevas.cs`); desde ahí Preferencias la ofrece. Los dos catálogos de códigos, el de la pantalla y el del
