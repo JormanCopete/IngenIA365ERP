@@ -510,7 +510,7 @@
                     }
                 </div>
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" OnClick="@NuevaAsync">Nueva operación (Enter)</SfButton>
+                    <SfButton id="pago-registrado-nueva" CssClass="e-primary" OnClick="@NuevaAsync">Nueva operación (Enter)</SfButton>
                     <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => ImprimirAsync(false))">Tirilla (Ctrl+P)</SfButton>
                     <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => ImprimirAsync(true))">Carta (Ctrl+Shift+P)</SfButton>
                     <SfButton CssClass="e-flat" OnClick="@(() => _mostrarPagoRegistrado = false)">Cerrar</SfButton>
@@ -1422,13 +1422,13 @@
                 _recibo = r.Value;
                 _mostrarMedios = false;
                 _aprobacion = null;
-                // 2026-11-23 (pedido del dueño): la ventana «Pago registrado» con el número del recibo y, si el usuario lo eligió, la impresión.
-                _mostrarPagoRegistrado = true;
                 _reciboEn = DateTime.UtcNow;
-                await Notification.SuccessAsync($"Pago registrado: recibo {_recibo!.Number}.");
+                // 036 (carrera de foco): «Nueva operación» de la caja recibe el foco ANTES de abrir «Pago registrado» (2026-11-23, pedido del dueño), que lo guarda para devolverlo al cerrarse y, abierto, pone el suyo en su botón; después nadie lo mueve.
                 StateHasChanged();
-                if (_impresion is "tirilla" or "carta") await ImprimirAsync(_impresion == "carta");
                 await Enfocar("#caja-nueva");
+                _mostrarPagoRegistrado = true; StateHasChanged();
+                await Notification.SuccessAsync($"Pago registrado: recibo {_recibo!.Number}.");
+                if (_impresion is "tirilla" or "carta") await ImprimirAsync(_impresion == "carta");
                 return;
             case "Approvals.PresenceRequired":
                 _aprobacion = r.Dato<Guid?>("approvalRequestPublicId");
