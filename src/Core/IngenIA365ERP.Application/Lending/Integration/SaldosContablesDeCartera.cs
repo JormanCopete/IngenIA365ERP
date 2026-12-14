@@ -114,6 +114,8 @@ public sealed class SaldosContablesDeCartera(IApplicationDbContext db, IContabil
         LoanConcept.RecognizedInterest or LoanConcept.RecognizedInterestDirect => "InteresPorCobrar",
         LoanConcept.RecognizedInsurance or LoanConcept.RecognizedInsuranceDirect => "PagoPorCuentaDelAsociado",
         LoanConcept.RecognizedAdministration or LoanConcept.RecognizedAdministrationDirect => "CargoPorCobrar",
+        // 2026-12-14 (pedido del dueño): el suspenso reconocido está en la orden del suspenso (con el concepto del rubro).
+        LoanConcept.RecognizedInterestInSuspense => enControl || castigado ? "CastigadaEnOrden" : "SuspensoEnOrden",
         LoanConcept.Principal or LoanConcept.CurrentInterest or LoanConcept.DefaultInterest or LoanConcept.CurrentInterestInSuspense
             or LoanConcept.DefaultInterestInSuspense or LoanConcept.Insurance or LoanConcept.CollectionFee or LoanConcept.OtherCharge
             or LoanConcept.Administration

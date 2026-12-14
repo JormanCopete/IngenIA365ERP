@@ -326,6 +326,48 @@ public class ProcesoDeCausacionTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// 2026-12-14 (pedido del dueño): el crédito con la causación suspendida (61 días de mora) no queda fuera del reconocimiento del período: lo que va a
+    /// causar en suspenso se reconoce en cuentas de orden (<c>RecognizedInterestInSuspense</c>, nunca al ingreso) y la causación en suspenso de cada día
+    /// lo consume; el libro sigue siendo la reconstrucción.
+    /// </summary>
+    [Fact]
+    public async Task El_credito_suspendido_reconoce_su_periodo_en_orden_y_la_causacion_en_suspenso_lo_consume()
+    {
+        await _c.AnexoAsync(new DateOnly(2026, 1, 1));
+        await VigenciaAsync(ParametrosDeCartera.CausacionMomento, ParametrosDeCartera.CausacionAlInicioDelCiclo);
+        await VigenciaAsync(ParametrosDeCartera.CausacionPeriodo, ParametrosDeCartera.PeriodoCalendario);
+        await VigenciaAsync(ParametrosDeCartera.CausacionInicioDelCicloReconocerHasta, ParametrosDeCartera.ReconocerHastaElFinDelRango);
+        var marzo = new DateOnly(2027, 3, 31);
+        await _c.CausarHastaAsync(marzo);
+        (await _c.Db.LoanTransactions.AnyAsync(t => t.Concept == LoanConcept.CurrentInterestInSuspense)).Should().BeTrue("sin pagar, en marzo pasa el umbral");
+
+        var abril = marzo.AddDays(1);
+        _c.Ir(abril);
+        _c.D.G.ActuarComo(_c.D.O.Asesora);
+        var proceso = await ArmarAsync(abril, new DateOnly(2027, 4, 30), clase: AccrualProcessKind.PeriodRecognition);
+        proceso.IsSuccess.Should().BeTrue(proceso.IsFailure ? $"{proceso.Error.Code}: {proceso.Error.Message}" : string.Empty);
+        var lineas = await LineasAsync(proceso.Value.PublicId);
+        lineas.Should().NotContain(l => l.Reason == AccrualExclusionReason.AccrualSuspended, "la suspensión ya no lo deja fuera");
+        var enOrden = lineas.Where(l => l.Concept == LoanConcept.RecognizedInterestInSuspense && l.Status == AccrualProcessItemStatus.Included).ToList();
+        enOrden.Should().NotBeEmpty("lo que va a causar en suspenso se reconoce en orden").And.OnlyContain(l => l.Amount > 0m);
+        lineas.Where(l => l.Status == AccrualProcessItemStatus.Included)
+            .Should().OnlyContain(l => l.Concept == LoanConcept.RecognizedInterestInSuspense, "suspendido, nada va al ingreso");
+        await EnFirmeAsync(proceso.Value);
+
+        await _c.CausarHastaAsync(new DateOnly(2027, 4, 30));
+        var cuotas = enOrden.Select(l => l.InstallmentNumber).ToHashSet();
+        var causadoEnSuspenso = await _c.Db.LoanTransactions.AsNoTracking()
+            .Where(t => t.Kind == LoanTransactionKind.Accrual && t.Concept == LoanConcept.CurrentInterestInSuspense && t.ValueDate >= abril
+                && cuotas.Contains(t.InstallmentNumber))
+            .SumAsync(t => t.Amount);
+        causadoEnSuspenso.Should().Be(enOrden.Sum(l => l.Amount), "lo reconocido en orden es la causación en suspenso de abril proyectada");
+        (await _c.Db.LoanTransactions.AsNoTracking().Where(t => t.Concept == LoanConcept.RecognizedInterestInSuspense).SumAsync(t => t.Amount))
+            .Should().Be(0m, "la causación en suspenso de cada día lo consumió entero");
+        (await _c.Verificar().Handle(new IngenIA365ERP.Application.Lending.Ledger.VerifyLendingLedgerIntegrityQuery([_c.Credito.PublicId]), default))
+            .Value.Mismatches.Should().BeEmpty("el libro sigue siendo la reconstrucción");
+    }
+
+    /// <summary>
     /// 2026-11-24 (feature 025, fase 5, FR-018): los filtros del reconocimiento son exactos —forma de pago del vínculo vigente (Ana paga por caja), cuotas
     /// con o sin prima y ciclo de descuento por el día del vencimiento (el 1, primera quincena)—, se sellan en el proceso y las otras clases no los admiten.
     /// </summary>

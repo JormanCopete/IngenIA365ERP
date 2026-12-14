@@ -455,6 +455,24 @@ de validar por la contadora**). Sólo en el proceso manual y en líneas por per�
   siempre los mismos rangos (todo mensual, o todo quincenal) por línea.
 - No hay migración: la parte de cada cuota se distingue por la fecha de su reconocimiento.
 
+**Créditos con la causación suspendida** (2026-12-14, pedido del dueño; **pendiente de validar por la contadora**). El proceso del período ya no los deja
+fuera con «causación suspendida»: lo que la cuota va a causar en suspenso se reconoce igual, hasta su vencimiento o hasta el fin del rango, pero **en
+cuentas de orden** (concepto `RecognizedInterestInSuspense`: débito a la orden del suspenso, 81, contra su contrapartida, 86), **nunca al ingreso**,
+porque la norma no lo admite. Así el proceso deja reconocido todo el período de toda la cartera, también la que está en mora.
+
+- **Cada día**, la causación en suspenso de la cuota consume lo reconocido en orden (en el comprobante del día sus dos líneas se anulan), igual que el
+  interés al día consume lo reconocido al ingreso.
+- **La mora** sigue causándose día a día sobre cada cuota vencida, según el plan, y la lleva «Contabilizar lo causado»; no se reconoce por anticipado.
+- **Si paga**, el recibo lleva al ingreso lo que cobra del suspenso y cancela su orden, como siempre.
+- **Si se pone al día** a mitad del período, desde el día siguiente al pago causa al ingreso; lo reconocido en orden que ya no se causa en suspenso se
+  devuelve al cerrar la cuota (su vencimiento o el reconocimiento del rango siguiente). Para reconocer al ingreso de una vez lo que falta del período,
+  se corre otro proceso del mismo rango: toma desde el día siguiente al último causado.
+- Un crédito que se suspende dentro del período (cruza el umbral después del día del proceso) reconoce al ingreso los días antes del umbral y en orden los
+  de después: la proyección lo sabe.
+- Siguen fuera el castigado y el crédito en UVR. El reconocimiento automático del ciclo diario no cambia: no reconoce el suspendido.
+- Sin migración: el concepto nuevo es el número 18 del libro y viaja en `CuotaReconocida` e `InteresCausado` con la matriz de siempre (el rol
+  `SuspensoEnOrden` con el concepto `CurrentInterestInSuspense`).
+
 **La conciliación** (`/cartera/conciliacion-contable`) suma a cada cuenta por cobrar lo reconocido por causar de su rubro y compara el
 `IngresoDiferidoDeLaCuota` con lo reconocido por causar contra el diferido; de fábrica no hay nada que sumar.
 

@@ -165,6 +165,9 @@ public enum ConceptoDeObligacion
 
     /// <inheritdoc cref="RecognizedInterest"/>
     RecognizedAdministrationDirect = 17,
+
+    /// <summary>2026-12-14 (pedido del dueño): el interés en suspenso reconocido en cuentas de orden, por causar. (nuevo)</summary>
+    RecognizedInterestInSuspense = 18,
 }
 
 /// <summary>Papel de la persona en la obligación. (nuevo)</summary>

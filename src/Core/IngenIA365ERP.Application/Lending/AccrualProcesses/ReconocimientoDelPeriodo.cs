@@ -34,7 +34,9 @@ namespace IngenIA365ERP.Application.Lending.AccrualProcesses;
 /// (desde el día siguiente a su <c>Desde</c> hasta su vencimiento) se cruza con el rango; lo que la cuota va a causar desde el día del reconocimiento —el
 /// primer día de su período o, si ya empezó, el siguiente al último causado— hasta su vencimiento (<see cref="ReconstruccionDeCredito.CuotaPorReconocer"/>),
 /// con el modo de <c>Causacion.InicioDelCiclo.Reconocimiento</c> sellado en el concepto.</item>
-/// <item><b>Fuera, con su motivo</b>: castigado, en UVR, con la causación suspendida, con abonos posteriores (reproceso), con el ciclo sin empezar
+/// <item>2026-12-14 (pedido del dueño): el crédito con la causación suspendida <b>no</b> queda fuera: lo que va a causar en suspenso se reconoce en cuentas
+/// de orden (<c>RecognizedInterestInSuspense</c>, contra la contrapartida de la orden), nunca al ingreso; al pagar, el recibo lo lleva al ingreso como hoy.</item>
+/// <item><b>Fuera, con su motivo</b>: castigado, en UVR, con abonos posteriores (reproceso), con el ciclo sin empezar
 /// (empieza después de hoy), con el rubro ya reconocido, y los hechos con el mes contable cerrado o inexistente, la contabilidad sin iniciar o el mes
 /// ya cerrado por Cartera. Contabilidad sin respuesta bloquea.</item>
 /// <item>2026-11-24 (feature 025, fase 5, HU5): con <c>Causacion.Periodo = PeriodoCalendario</c> en la línea, toma las cuotas que <b>vencen</b> en el rango
@@ -72,6 +74,9 @@ public sealed class ReconocimientoDelPeriodo(
         var p = contexto.Parametros;
         var hoy = contexto.Hoy;
         var rubros = ConceptosDeCausacion.De(p.Conceptos).Select(c => ConceptosDeCausacion.RubroReconocible(c.Concepto)).OfType<LoanConcept>().ToList();
+        // 2026-12-14 (pedido del dueño): con el interés corriente, también su suspenso: el crédito con la causación suspendida (o que se suspende dentro del
+        // período) reconoce lo que va a causar en suspenso, en cuentas de orden. El motor reparte cada día a uno u otro; nunca a los dos.
+        if (rubros.Contains(LoanConcept.CurrentInterest)) rubros.Insert(rubros.IndexOf(LoanConcept.CurrentInterest) + 1, LoanConcept.CurrentInterestInSuspense);
         var avisos = new List<AvisoDelCalculo>();
 
         // 1. Los créditos vivos del alcance y de los filtros, de las líneas que reconocen al inicio del ciclo.
@@ -198,7 +203,7 @@ public sealed class ReconocimientoDelPeriodo(
         AccrualExclusionReason? delCredito = c.Estado == LoanStatus.WrittenOff ? AccrualExclusionReason.WrittenOff
             : entrada.Uvr is not null ? AccrualExclusionReason.UvrLoan
             : contexto.CreditosConAbonos.Contains(c.Id) ? AccrualExclusionReason.LaterPayment
-            : estado.Suspendida ? AccrualExclusionReason.AccrualSuspended
+            // 2026-12-14 (pedido del dueño): la causación suspendida ya no lo deja fuera: su interés se reconoce en orden (RecognizedInterestInSuspense).
             : null;
         var siguiente = marca.AddDays(1);
         var periodicidad = estado.Plan.Entrada.Periodicidad;
@@ -232,7 +237,8 @@ public sealed class ReconocimientoDelPeriodo(
                 : null);
             if (motivo is { } fuera)
             {
-                foreach (var r in pendientes)
+                // El interés y su suspenso son un mismo rubro del proceso: una sola línea fuera por los dos.
+                foreach (var r in pendientes.Where(r => r != LoanConcept.CurrentInterestInSuspense || !pendientes.Contains(LoanConcept.CurrentInterest)))
                     yield return Linea(contexto, c, ConceptosReconocidos.De(r, modo), 0m, AccrualProcessItemStatus.Excluded, fuera, q.Numero, desde);
                 continue;
             }

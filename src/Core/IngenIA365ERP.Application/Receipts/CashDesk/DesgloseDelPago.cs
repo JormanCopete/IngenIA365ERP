@@ -56,6 +56,7 @@ public static class DesgloseDelPago
         ConceptoDeObligacion.RecognizedInterest or ConceptoDeObligacion.RecognizedInterestDirect => "Interés corriente de la cuota",
         ConceptoDeObligacion.RecognizedInsurance or ConceptoDeObligacion.RecognizedInsuranceDirect => "Seguro de la cuota",
         ConceptoDeObligacion.RecognizedAdministration or ConceptoDeObligacion.RecognizedAdministrationDirect => "Administración de la cuota",
+        ConceptoDeObligacion.RecognizedInterestInSuspense => "Interés corriente de la cuota",
         _ => concepto.ToString(),
     };
 
