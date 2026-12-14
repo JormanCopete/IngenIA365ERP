@@ -446,8 +446,9 @@
         else if (_desdeRemisiones) _traerAlAbrir = true;
         else
         {
+            // 036: el cursor va al producto ya cargada la factura (antes, al primer pintado, se perdía). 2026-11-12: desde la cotización, con sus líneas.
             await ProponerLoUltimoAsync();
-            // 2026-11-12: «Facturar» desde la cotización: la factura nueva nace con sus líneas.
+            _enfocar = "#factura-producto";
             if (Cotizacion is { } cotizacion && !_desdeRemisiones && _tipo is not null) await CargarCotizacionAsync(cotizacion);
         }
     }
@@ -468,7 +469,6 @@
             _referenciaNet = DotNetObjectReference.Create(this);
             try { _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, new[] { "F2", "F3", "F4", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+T", "Enter" }); }
             catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas de la factura no se registraron"); _registroDeTeclas = -1; }
-            if (_selector is not null && Documento is null) await _selector.EnfocarAsync();
         }
         if (_enfocar is { } selector)
         {
