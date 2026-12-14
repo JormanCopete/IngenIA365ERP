@@ -11,7 +11,6 @@ src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SesionDialog.razor = 57
 src/Presentation/IngenIA365ERP.Shared/Components/Contabilidad/LineasDeComprobante.razor = 695
 src/Presentation/IngenIA365ERP.Shared/Components/Inventario/SelectorDeProducto.razor = 483
 src/Presentation/IngenIA365ERP.Shared/Components/Pagos/PanelDeMediosDePago.razor = 439
-src/Presentation/IngenIA365ERP.Shared/Components/Personas/PersonaDialog.razor = 420
 src/Presentation/IngenIA365ERP.Shared/Components/Shared/PersonSearchPicker.razor = 492
 src/Presentation/IngenIA365ERP.Shared/Components/Ventas/EditorDelCiclo.razor = 870
 src/Presentation/IngenIA365ERP.Shared/Layout/NavMenu.razor = 1324
