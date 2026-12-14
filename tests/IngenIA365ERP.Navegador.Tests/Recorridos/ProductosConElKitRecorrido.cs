@@ -17,7 +17,8 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// ficha; Ctrl+Enter en el motivo no cambia el estado; Enter en la última lista de una pestaña no la abre; y otro producto en la misma
 /// ficha empieza en «Datos» con sus propias imágenes. El interruptor
 /// se enciende con la preferencia del usuario y se apaga al terminar, pase o falle: los demás recorridos ven la versión de hoy. Al
-/// terminar, P1 vuelve a la referencia que tenía, para que el orden de este recorrido y el de hoy no cambie lo que captura el otro.
+/// terminar, P1 vuelve a la referencia y al peso que tenía, para que el orden de este recorrido y el de hoy no cambie lo que captura
+/// el otro. En el peso, «0.125» es 0,125 kg (decisión del dueño, 2026-12-14).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "productos-kit")
@@ -31,7 +32,7 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
     {
         var coop = await PilotoComercial.PrepararAsync(Producto);
         var p1 = coop.Ventas.Inv.P("P1").Id;
-        var referenciaDeAntes = await ReferenciaAsync(coop, p1);
+        var (referenciaDeAntes, pesoDeAntes) = await ComoEstabaAsync(coop, p1);
         await VentanasDelUsuarioAsync(coop, "[\"productos\"]");
         try
         {
@@ -40,7 +41,7 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         finally
         {
             await VentanasDelUsuarioAsync(coop, "[]");
-            await DevolverLaReferenciaAsync(coop, p1, referenciaDeAntes);
+            await DevolverComoEstabaAsync(coop, p1, referenciaDeAntes, pesoDeAntes);
         }
     }
 
@@ -157,6 +158,15 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             await CursorEnBotonAsync("Guardar datos", "Enter en el último campo");
         });
         tiempos.Guardar(Salida);
+
+        // 036 (decisión del dueño, 2026-12-14): en el peso, «0.125» es 0,125 kg (un número que empieza por cero no es de miles). Va
+        // después de medir los tiempos, para que el guion siga igual al de la versión de hoy.
+        await Campo("Peso (kg)").FocusAsync();
+        await TeclaAsync("Control+A");
+        await DigitarAsync("0.125", "peso con punto decimal");
+        await Campo("Volumen (l)").FocusAsync();
+        await Expect(Campo("Peso (kg)")).ToHaveValueAsync("0,1250");
+        await Pagina.GetByRole(AriaRole.Button, new() { Name = "Guardar datos" }).FocusAsync();
         await TeclaAsync("Enter");
         await AvisoAsync("Datos guardados.");
         await ListaAsync();
@@ -167,6 +177,7 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             var id = Pagina.Url[(Pagina.Url.LastIndexOf('/') + 1)..];
             var guardado = await InventarioE2E.GetAsync(http, coop.Token, $"/api/inventory/products/{id}");
             guardado.GetProperty("reference").GetString().Should().Be(referencia);
+            guardado.GetProperty("weight").GetDecimal().Should().Be(0.125m, "«0.125» en el peso es 0,125 kg, no 125");
         }
 
         // El aviso «Datos guardados.» dura tres segundos: se espera a que se vaya para que las capturas de las pestañas no dependan del
@@ -216,15 +227,18 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         SinErrores();
     }
 
-    private async Task<string?> ReferenciaAsync(PilotoComercial coop, Guid producto)
+    private async Task<(string? Referencia, decimal? Peso)> ComoEstabaAsync(PilotoComercial coop, Guid producto)
     {
         using var http = Producto.Api.CreateClient();
         var p = await InventarioE2E.GetAsync(http, coop.Token, $"/api/inventory/products/{producto}");
-        return p.GetProperty("reference").GetString();
+        return (p.GetProperty("reference").GetString(),
+                p.TryGetProperty("weight", out var w) && w.ValueKind == System.Text.Json.JsonValueKind.Number ? w.GetDecimal() : null);
     }
 
-    /// <summary>Guarda el producto con la referencia que tenía y todo lo demás como está: lo mismo que manda la ficha al guardar.</summary>
-    private async Task DevolverLaReferenciaAsync(PilotoComercial coop, Guid producto, string? referencia)
+    /// <summary>
+    /// Guarda el producto con la referencia y el peso que tenía y todo lo demás como está: lo mismo que manda la ficha al guardar.
+    /// </summary>
+    private async Task DevolverComoEstabaAsync(PilotoComercial coop, Guid producto, string? referencia, decimal? peso)
     {
         using var http = Producto.Api.CreateClient();
         var p = await InventarioE2E.GetAsync(http, coop.Token, $"/api/inventory/products/{producto}");
@@ -238,7 +252,7 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             categoryPublicId = Id(p, "category"), brandPublicId = Id(p, "brand"), baseUnitPublicId = Id(p, "baseUnit"),
             accountingGroupPublicId = Id(p, "accountingGroup"), vatSaleTreatment = p.GetProperty("vatSaleTreatment").GetInt32(),
             withholdingConceptPublicId = Id(p, "withholdingConcept"), reference = referencia,
-            weight = Numero(p, "weight"), volume = Numero(p, "volume"),
+            weight = peso, volume = Numero(p, "volume"),
             tracksLot = p.GetProperty("tracksLot").GetBoolean(), tracksSerial = p.GetProperty("tracksSerial").GetBoolean(),
             tracksExpiry = p.GetProperty("tracksExpiry").GetBoolean(), isPurchasable = p.GetProperty("isPurchasable").GetBoolean(),
             isSellable = p.GetProperty("isSellable").GetBoolean(), kind = (int?)null,
