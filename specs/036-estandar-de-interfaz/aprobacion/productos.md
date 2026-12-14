@@ -44,6 +44,15 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 - [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos en los
       once archivos, 2026-12-14).
 - [x] Ningún archivo de la versión nueva pasa de 400 líneas (el más grande, `DialogosDeLaLista.razor`, tiene 136).
+- [ ] **A mano: Variantes y Componentes**, que el recorrido no ve porque el piloto no siembra plantillas ni combos. Con el interruptor
+      encendido: (1) en una plantilla, «Variantes» → elegir valores y «Ver vista previa»; en cada combinación nueva, Enter en «Código»,
+      «Nombre» y «Código de barras» pasa al campo siguiente y no elige la fila; generar y ver que salen las variantes. (2) En un combo
+      o un kit, «Componentes» → Enter en «Cantidad» pasa al campo siguiente; «Quitar» y «Agregar componente»; guardar.
+      (3) Desde un componente, su enlace abre la ficha de ese producto en «Datos», y en «Imágenes» se ven las suyas. La prueba de
+      componente fija que una tabla de detalle sin elección deja avanzar a Enter (`TablaDeDetalleTests`). Fecha y quién:
+- [ ] **A mano, cuando entre el PR del «0.xxx» en las cantidades** (decisión del dueño del 2026-12-14): en «Peso», «Volumen», el
+      «Factor» de una unidad y la «Cantidad» de un componente, «0.125» y «0,125» dan 0,125; «1.500» da 1.500 y «1,5» da 1,5. Antes de
+      ese PR, «0.125» da 125. Fecha y quién:
 
 ## 4. Validación (T417, del dueño)
 

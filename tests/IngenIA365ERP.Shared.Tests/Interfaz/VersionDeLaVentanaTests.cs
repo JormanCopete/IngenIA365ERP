@@ -18,12 +18,22 @@ public class VersionDeLaVentanaTests : PruebaDelKit
 {
     private static readonly DateTime Ahora = new(2026, 12, 14, 12, 0, 0, DateTimeKind.Utc);
 
-    private Func<IReadOnlyList<string>?> _delUsuario = () => [];
-
-    public VersionDeLaVentanaTests() : base(null)
+    /// <summary>Las ventanas nuevas que el usuario eligió en sus preferencias; cada prueba dice cuáles (o que preguntar falla).</summary>
+    private sealed class Preferencias
     {
-        var sesion = new RenovadorDeSesion(new AlmacenEnMemoria(), new FabricaDeUnSoloServidor(new ServidorFalso()), new RelojFijo(Ahora));
-        Services.AddSingleton(new InterruptorDeVentanas(sesion, _ => Task.FromResult(_delUsuario())));
+        public Func<IReadOnlyList<string>?> DelUsuario { get; set; } = () => [];
+    }
+
+    private readonly Preferencias _preferencias;
+
+    public VersionDeLaVentanaTests() : this(new Preferencias()) { }
+
+    // El interruptor va en los servicios antes del Renderer, que PruebaDelKit pide en su constructor y cierra la lista.
+    private VersionDeLaVentanaTests(Preferencias preferencias) : base(servicios => servicios.AddSingleton(new InterruptorDeVentanas(
+        new RenovadorDeSesion(new AlmacenEnMemoria(), new FabricaDeUnSoloServidor(new ServidorFalso()), new RelojFijo(Ahora)),
+        _ => Task.FromResult(preferencias.DelUsuario()))))
+    {
+        _preferencias = preferencias;
     }
 
     private IRenderedComponent<VersionDeLaVentana> Pintar() =>
@@ -44,7 +54,7 @@ public class VersionDeLaVentanaTests : PruebaDelKit
     [Fact]
     public void Encendida_por_el_usuario_pinta_la_nueva()
     {
-        _delUsuario = () => ["productos"];
+        _preferencias.DelUsuario = () => ["productos"];
 
         var cut = Pintar();
 
@@ -55,7 +65,7 @@ public class VersionDeLaVentanaTests : PruebaDelKit
     [Fact]
     public void Si_preguntar_falla_pinta_la_version_de_hoy_y_no_se_queda_esperando()
     {
-        _delUsuario = () => throw new NotSupportedException("una falla que el interruptor no espera");
+        _preferencias.DelUsuario = () => throw new NotSupportedException("una falla que el interruptor no espera");
 
         var cut = Pintar();
 

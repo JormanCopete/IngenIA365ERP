@@ -147,8 +147,9 @@
     // Syncfusion atiende la tecla en su envoltorio (role=combobox), la cancela y abre la lista antes de que llegue a alPulsarEnter, y
     // el envoltorio tiene además un manejador de Blazor. Con «Enter avanza», Enter en la lista cerrada pasa al campo siguiente, como
     // en un select; la lista se abre con Alt+↓ o escribiendo, y con la lista abierta Enter elige (lo hace Syncfusion). Va en captura
-    // y detiene el evento sólo cuando avanza: Syncfusion y Blazor no reciben ese Enter. Sólo en el kit: las listas de Syncfusion
-    // escritas directo en las pantallas de hoy no cambian.
+    // y detiene el evento: Syncfusion y Blazor no reciben ese Enter. Si no hay a dónde avanzar (la última lista de una zona sin botón
+    // principal), Enter no hace nada, como en un select (revisión del #505). Sólo en el kit: las listas de Syncfusion escritas directo
+    // en las pantallas de hoy no cambian.
     function listaDelKitAbierta(el) {
         if (hayListaAbierta(el)) return true;
         const entrada = el.querySelector('input[id]');
@@ -160,7 +161,7 @@
         const el = e.target;
         if (!(el instanceof Element) || !el.matches('.kit-campo .e-ddl[role="combobox"]') || !esCampo(el)) return;
         if (el.closest(NO_ENTER) || listaDelKitAbierta(el)) return;
-        if (!avanzar(el, e.shiftKey)) return;
+        avanzar(el, e.shiftKey);
         e.preventDefault();
         e.stopPropagation();
     }
@@ -477,13 +478,16 @@
     // (un clic sintético, element.click(), en un setTimeout de 0 a 100 ms), y «Enter avanza» además pasa al campo siguiente: avanzaba
     // e intentaba guardar. En un diálogo marcado con data-enter-solo-avanza se descarta ese clic y nada más: Enter sigue llegando a
     // Blazor, a Syncfusion y a «Enter avanza», que en el último campo lleva al botón principal; ahí otro Enter lo pulsa (un clic real).
-    // Con «Enter avanza» apagado por el usuario, el diálogo guarda con Enter como siempre.
+    // Con «Enter avanza» apagado por el usuario, el diálogo guarda con Enter como siempre. En un campo de varias líneas el SfDialog pulsa
+    // el botón con Ctrl+Enter: también se descarta (revisión del #505, el motivo del estado de un producto).
     let clicDelDialogo = null;
     function alPulsarEnterEnDialogoMarcado(e) {
         clicDelDialogo = null;
-        if (e.key !== 'Enter' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !estado.enterAvanza) return;
+        if (e.key !== 'Enter' || e.isComposing || e.altKey || e.metaKey || !estado.enterAvanza) return;
         const el = e.target;
-        if (!(el instanceof Element) || el.tagName !== 'INPUT') return;
+        if (!(el instanceof Element)) return;
+        const pulsaria = e.ctrlKey ? el.tagName === 'TEXTAREA' || el.isContentEditable : el.tagName === 'INPUT';
+        if (!pulsaria) return;
         const dialogo = el.closest('.e-dialog');
         if (dialogo && el.closest('[data-enter-solo-avanza]')) clicDelDialogo = { dialogo, hasta: performance.now() + 1000 };
     }
@@ -492,7 +496,7 @@
         if (!c || e.isTrusted || performance.now() > c.hasta) return;
         const boton = e.target instanceof Element ? e.target.closest('.e-footer-content button.e-primary') : null;
         if (!boton || !c.dialogo.contains(boton)) return;
-        clicDelDialogo = null;
+        // Con Ctrl+Enter en un campo de varias líneas el SfDialog pulsa dos veces: se descartan todos sus clics de ese Enter.
         e.preventDefault();
         e.stopImmediatePropagation();
     }

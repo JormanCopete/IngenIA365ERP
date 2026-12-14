@@ -4,7 +4,9 @@
    EstadoDeLaFichaDeProducto, la misma clase de la versión de hoy, con las mismas pestañas: datos, variantes (plantilla), componentes
    (combo o kit), unidades, códigos de barras, impuestos, imágenes y grupo contable. Cada pestaña es su propia pieza; ésta pone el
    encabezado y las pestañas. La confirmación de quitar las unidades alternas y el diálogo de atributos los pone la página, porque
-   sirven a las dos versiones. *@
+   sirven a las dos versiones. Otro producto en la misma ficha (un enlace de ella: la plantilla de una variante, un componente)
+   empieza en «Datos» con las pestañas nuevas: las que ya se abrieron se conservan (LoadOn Demand) y mostrarían lo del producto
+   anterior, como sus imágenes (revisión del #505). *@
 <div class="pagina">
     <div class="page-header">
         <h1>@(Estado.Producto is null ? "Producto" : $"{Estado.Producto.Code} · {Estado.Producto.Name}")</h1>
@@ -30,7 +32,7 @@
                     @string.Join(", ", p.VariantValues.Select(v => $"{v.AttributeName} {v.ValueName}"))
                 </p>
             }
-            <Pestanas @bind-Elegida="_pestana">
+            <Pestanas @key="p.PublicId" @bind-Elegida="_pestana">
                 <Pestana Titulo="Datos">
                     <PestanaDeDatos Estado="@Estado" AlCambiar="@AlCambiar" />
                 </Pestana>
@@ -75,7 +77,15 @@
     [Parameter] public EventCallback AlCambiar { get; set; }
 
     private int _pestana;
+    private Guid? _productoDeLasPestanas;
     private AttachmentList? _imagenes;
+
+    protected override void OnParametersSet()
+    {
+        if (Estado.Producto?.PublicId is not { } producto || producto == _productoDeLasPestanas) return;
+        _productoDeLasPestanas = producto;
+        _pestana = 0;
+    }
 
     private async Task RefrescarImagenesAsync()
     {

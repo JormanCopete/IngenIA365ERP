@@ -12,7 +12,10 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// Feature 036 (T416): el recorrido de Productos con el interruptor encendido, sobre la versión hecha con el kit. Es el mismo de
 /// <see cref="ProductosRecorrido"/>, con las mismas teclas y el mismo resultado: buscar, abrir la ficha, recorrerla con Enter hasta
 /// «Guardar datos», guardar con otro Enter, ver cada pestaña y volver. Además abre «Nuevo producto» y lo cierra con Esc. Cambian sólo
-/// los selectores (los campos del kit llevan el rótulo unido al control, no envuelto) y las capturas, que son las suyas. El interruptor
+/// los selectores (los campos del kit llevan el rótulo unido al control, no envuelto) y las capturas, que son las suyas. Lo que pidió la
+/// revisión del #505 también se exige: «Abrir» se apaga al buscar; Enter y el doble clic sobre «Estado» lo pulsan a él y no abren la
+/// ficha; Ctrl+Enter en el motivo no cambia el estado; Enter en la última lista de una pestaña no la abre; y otro producto en la misma
+/// ficha empieza en «Datos» con sus propias imágenes. El interruptor
 /// se enciende con la preferencia del usuario y se apaga al terminar, pase o falle: los demás recorridos ven la versión de hoy. Al
 /// terminar, P1 vuelve a la referencia que tenía, para que el orden de este recorrido y el de hoy no cambie lo que captura el otro.
 /// </summary>
@@ -79,12 +82,41 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         await CerrarConEscAsync("Esc en el alta");
         await CursorEnBotonAsync("Nuevo producto", "Esc devuelve el cursor al botón que abrió el alta");
 
+        // ---- «Abrir» abre el producto elegido mientras siga a la vista: buscar trae otra lista y lo suelta (revisión del #505) ----
+        // El nombre accesible lleva delante el glifo del ícono: se busca dentro de la barra de la lista, donde ningún otro dice «Abrir».
+        var abrir = Pagina.GetByRole(AriaRole.Toolbar, new() { Name = "Acciones de productos" }).GetByRole(AriaRole.Button, new() { Name = "Abrir" });
+        await Expect(abrir).ToBeDisabledAsync();
+        await filas.Nth(1).Locator("td").Nth(1).ClickAsync();
+        await Expect(abrir).ToBeEnabledAsync();
+
         // ---- La búsqueda: desde la tercera letra busca sola y resalta lo buscado ----
         await PonerCursorAsync(Buscador);
         await tiempos.MedirAsync("buscar", () => DigitarAsync("JABON", "buscar el producto"), "JABON".Length);
         await Expect(filas).ToHaveCountAsync(1);
         await Expect(filas.First).ToContainTextAsync("P1");
         (await filas.First.Locator("mark.coincidencia").First.InnerTextAsync()).Should().Be("JABON", "lo buscado queda resaltado");
+        await Expect(abrir).ToBeDisabledAsync();
+
+        // ---- Enter y el doble clic sobre un botón de la fila lo pulsan a él y no abren la ficha (revisión del #505) ----
+        var botonEstado = filas.First.GetByRole(AriaRole.Button, new() { Name = "Estado", Exact = true });
+        await botonEstado.FocusAsync();
+        await TeclaAsync("Enter");
+        var estado = await DialogoAbiertoAsync("Enter en «Estado» de la fila");
+        await Expect(estado.Locator(".e-dlg-header")).ToContainTextAsync("Estado de P1");
+        Pagina.Url.Should().EndWith("/inventario/productos", "Enter en «Estado» no abre la ficha");
+        // Ctrl+Enter en el motivo no cambia el estado, como en la versión de hoy: lo cambia el botón.
+        await estado.Locator("textarea").FocusAsync();
+        await DigitarAsync("Motivo de prueba", "el motivo del estado");
+        await TeclaAsync("Control+Enter");
+        await Pagina.WaitForTimeoutAsync(300);
+        await ListaAsync();
+        (await Pagina.Locator(".e-toast:visible").CountAsync()).Should().Be(0, "Ctrl+Enter en el motivo no cambia el estado");
+        await Expect(estado).ToBeVisibleAsync();
+        await CerrarConEscAsync("Esc en el estado");
+        await botonEstado.DblClickAsync();
+        await DialogoAbiertoAsync("doble clic en «Estado» de la fila");
+        Pagina.Url.Should().EndWith("/inventario/productos", "el doble clic en «Estado» no abre la ficha");
+        await CerrarConEscAsync("Esc en el estado");
 
         // ---- La ficha ----
         await filas.First.Locator("a").ClickAsync();
@@ -137,6 +169,10 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             guardado.GetProperty("reference").GetString().Should().Be(referencia);
         }
 
+        // El aviso «Datos guardados.» dura tres segundos: se espera a que se vaya para que las capturas de las pestañas no dependan del
+        // reloj (con los pasos de la revisión del #505 ya no salía en la de Impuestos y sí en las dos anteriores).
+        await Expect(Pagina.Locator(".e-toast:visible")).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+
         // ---- Cada pestaña ----
         foreach (var (pestana, captura, texto) in new[]
                  {
@@ -153,7 +189,23 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             await Expect(pestanaActiva).ToHaveCountAsync(1);
             await Expect(pestanaActiva).ToContainTextAsync(texto);
             await CapturaAsync(captura, codigosDeBarras);
+            // Enter en la última lista de una pestaña sin botón principal no la abre: no hace nada, como en la versión de hoy.
+            if (pestana == "Códigos de barras") await EnterNoAbreLaListaAsync("Empaque");
+            if (pestana == "Impuestos") await EnterNoAbreLaListaAsync("Concepto de retención");
         }
+
+        // ---- Otro producto en la misma ficha, como al seguir un enlace de ella (la plantilla de una variante, un componente): empieza
+        // en «Datos» y sus imágenes son las suyas (revisión del #505) ----
+        var p2 = coop.Ventas.Inv.P("P2").Id;
+        await Pagina.EvaluateAsync("u => Blazor.navigateTo(u)", $"/inventario/productos/{p2}");
+        await Expect(Pagina.Locator(".erp-content h1").First).ToContainTextAsync("P2 · ");
+        await ListaAsync();
+        await Expect(Pagina.Locator(".erp-content .e-tab-header .e-toolbar-item.e-active")).ToHaveTextAsync("Datos");
+        await Pagina.RunAndWaitForRequestAsync(
+            () => Pagina.Locator(".erp-content .e-tab-header .e-toolbar-item", new() { HasText = "Imágenes" }).ClickAsync(),
+            r => r.Url.Contains($"ownerEntityPublicId={p2}"), new() { Timeout = 10_000 });
+        await Expect(pestanaActiva).ToHaveCountAsync(1);
+        await Expect(pestanaActiva).ToContainTextAsync("Sin soportes");
 
         // ---- Volver a la lista ----
         await Pagina.GetByRole(AriaRole.Button, new() { Name = "Volver a productos" }).ClickAsync();
@@ -209,6 +261,21 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         {
             Has = Pagina.Locator("label[for]", new() { HasTextRegex = new System.Text.RegularExpressions.Regex($@"^\s*{System.Text.RegularExpressions.Regex.Escape(etiqueta)}\s*\*?\s*$") }),
         }).First.Locator("input").First;
+
+    /// <summary>Enter en la lista del kit con ese rótulo, la última de su pestaña: la lista no se abre y el cursor no se mueve.</summary>
+    private async Task EnterNoAbreLaListaAsync(string etiqueta)
+    {
+        var lista = Pagina.Locator(".kit-campo").Filter(new()
+        {
+            Has = Pagina.Locator("label[for]", new() { HasTextRegex = new System.Text.RegularExpressions.Regex($@"^\s*{System.Text.RegularExpressions.Regex.Escape(etiqueta)}\s*\*?\s*$") }),
+        }).First.Locator(".e-ddl[role='combobox']");
+        await lista.FocusAsync();
+        await CursorEnCampoAsync(etiqueta, $"el cursor en «{etiqueta}»");
+        await TeclaAsync("Enter");
+        await Pagina.WaitForTimeoutAsync(300);
+        (await Pagina.Locator(".e-ddl.e-popup-open").CountAsync()).Should().Be(0, $"Enter en «{etiqueta}», la última lista de la pestaña, no la abre");
+        await CursorEnCampoAsync(etiqueta, $"Enter en «{etiqueta}»");
+    }
 
     /// <summary>Comprueba que el cursor quedó en el campo del kit con ese rótulo exacto (sin el asterisco de obligatorio).</summary>
     private async Task CursorEnCampoAsync(string etiqueta, string paso)
