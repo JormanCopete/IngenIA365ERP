@@ -9,7 +9,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   la factura. Una pantalla de Compras es un **documento con líneas**; no se escribe otra grilla de líneas a mano.
 - **El proveedor es una persona**: se elige con `SelectorDeProveedor` (`Components/Compras`), que busca con el buscador de
   personas y, si no existe, la crea con `PersonaDialog` y `RolSimpleInicial`, que la deja marcada como proveedor. Elegir una
-  persona existente no la marca.
+  persona existente no la marca. F4 (`VentanaDeTercero`) busca igual, entre todas las personas, sin `FiltroRol` (decisión del dueño,
+  2026-12-14), y con `AlCerrar` deja el cursor en el campo del producto.
 - **Lo confirmado no se edita**: se anula con un documento nuevo. La pantalla muestra lo que el servidor calculó (impuestos,
   retenciones, neto por pagar) y no lo recalcula.
 - **Toda escritura lleva `Idempotency-Key`.**

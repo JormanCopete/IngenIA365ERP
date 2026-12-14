@@ -49,8 +49,11 @@ public class LaPersonaSeEscribeEnUnSoloSitio
     /// </summary>
     private static readonly Regex LlamaAlBuscador = new(@"api/core/people(/search|/by-document|\?)", RegexOptions.Compiled);
 
-    /// <summary>La grilla del maestro lista personas con filtro; no es un buscador ad-hoc.</summary>
-    private static readonly string ListaDelMaestro = Path.Combine("Pages", "Maestros", "Personas.razor");
+    /// <summary>
+    /// La grilla del maestro lista personas con filtro; no es un buscador ad-hoc. Desde la feature 036 (etapa 4) esa lectura vive en la
+    /// clase de estado de la lista, no en la página.
+    /// </summary>
+    private static readonly string ListaDelMaestro = Path.Combine("Components", "Personas", "EstadoDeLaListaDePersonas.cs");
 
     /// <summary>
     /// Toda pantalla y todo código de la interfaz. Desde la feature 036 (etapa 4) la lógica de una pantalla puede vivir en una clase de
@@ -62,6 +65,17 @@ public class LaPersonaSeEscribeEnUnSoloSitio
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}"));
 
     private static string Relativo(string f) => Path.GetRelativePath(Shared, f);
+
+    /// <summary>
+    /// Las pantallas y sus componentes: los <c>.razor</c> y, desde la feature 036 (etapa 4), también los <c>.cs</c> de <c>Components</c> y
+    /// <c>Pages</c>, donde ahora vive la lógica de una ventana partida (su clase de estado). Lo que antes se atrapaba en el <c>.razor</c> se
+    /// atrapa igual en la clase. <c>Services</c> queda fuera: ahí están los clientes tipados, que sí llaman a la API.
+    /// </summary>
+    private static IEnumerable<string> Pantallas() =>
+        Fuentes().Where(f => f.EndsWith(".razor", StringComparison.OrdinalIgnoreCase)
+            || (f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
+                && (Relativo(f).StartsWith("Components" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+                    || Relativo(f).StartsWith("Pages" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))));
 
     [Fact]
     public void Solo_el_dialogo_compartido_escribe_la_persona()
@@ -151,8 +165,7 @@ public class LaPersonaSeEscribeEnUnSoloSitio
     public void El_buscador_de_personas_es_PersonSearchPicker()
     {
         var picker = Path.Combine("Components", "Shared", "PersonSearchPicker.razor");
-        var adHoc = Fuentes()
-            .Where(f => f.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
+        var adHoc = Pantallas()
             .Where(f => LlamaAlBuscador.IsMatch(File.ReadAllText(f)))
             .Select(Relativo)
             .Where(r => !r.Equals(picker, StringComparison.OrdinalIgnoreCase) && !r.Equals(ListaDelMaestro, StringComparison.OrdinalIgnoreCase))
@@ -267,8 +280,7 @@ public class LaPersonaSeEscribeEnUnSoloSitio
         // La forma concreta del bug: mandar IsEmployee/IsAssociate en un PUT de la persona desde
         // un módulo. El contrato del servidor ya no las acepta; esto evita que alguien las vuelva a
         // escribir en el cliente creyendo que hacen algo.
-        var culpables = Fuentes()
-            .Where(f => f.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
+        var culpables = Pantallas()
             // Asignación en C# (inicializador o sentencia), no el filtro «&IsEmployee=true» de una URL.
             // Feature 020 (T093; R5): IsDriver la escribe sólo RolDeConductor.
             .Where(f => Regex.IsMatch(File.ReadAllText(f), @"\b(IsEmployee|IsAssociate|IsSalesperson|IsDriver)\s*=\s*true\s*[,;}]"))

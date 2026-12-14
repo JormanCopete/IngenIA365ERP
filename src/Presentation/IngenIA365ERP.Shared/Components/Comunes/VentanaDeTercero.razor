@@ -1,7 +1,8 @@
 @inject IJSRuntime JS
 @* 2026-11-23 (pedido del dueño): F4 en las ventanas transaccionales abre la búsqueda del tercero del documento —el cliente de la venta, el
    proveedor de la compra— en una ventana, como F2 la del producto: se escribe el documento o el nombre, ↑ ↓ recorren, Enter elige y la
-   ventana se cierra; Esc la cierra sin cambiar nada. Con FiltroRol sólo salen las personas con esa marca (proveedores).
+   ventana se cierra; Esc la cierra sin cambiar nada. Con FiltroRol sólo salen las personas con esa marca. 036 (decisión del dueño, 2026-12-14):
+   el proveedor de las compras se busca sin FiltroRol, entre todas las personas, como en su campo; la marca «Proveedor» es informativa.
    036 (hallazgo de la etapa 1): el diálogo devuelve el cursor, al cerrarse, a donde estaba al abrirse. Con AlCerrar, la ventana lo deja en
    ese campo antes de abrirse; así queda ahí al elegir y al cerrar con Esc, sin carrera con el cierre del diálogo (como la Caja, #491). *@
 <SfDialog Visible="@Visible" VisibleChanged="@CambiarVisibilidad" Header="@Titulo" Width="640px" IsModal="true" ShowCloseIcon="true" CssClass="ventana-de-tercero">

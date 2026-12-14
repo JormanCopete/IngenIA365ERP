@@ -1,6 +1,7 @@
 using IngenIA365ERP.Shared.Models.Personas;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Core;
+using Microsoft.AspNetCore.Components.Forms;
 
 namespace IngenIA365ERP.Shared.Components.Personas;
 
@@ -17,9 +18,20 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
 
     private bool _ciudadesCargadas;
 
+    /// <summary>El modelo ya es el de esta apertura (el nuevo o la persona leída); hasta entonces el título sale de lo que se abrió.</summary>
+    private bool _modeloDeEstaApertura;
+
     public EstadoDeCarga Carga { get; } = new();
     public EstadoDeCarga Guardado { get; } = new();
     public PersonaFormularioModelo Modelo { get; private set; } = PersonaFormularioModelo.Nuevo();
+
+    /// <summary>
+    /// El contexto del formulario: el diálogo lo usa en su <c>EditForm</c> y guardar lo valida, para que el mensaje salga junto al campo
+    /// (los <c>ValidationMessage</c> de <c>PersonaCampos</c>) y no sólo como aviso. Uno por modelo: se cambia con él.
+    /// </summary>
+    public EditContext Contexto => _contexto ??= new EditContext(Modelo);
+
+    private EditContext? _contexto;
     public IReadOnlyList<OpcionDeCiudad> Ciudades { get; private set; } = [];
     public bool Guardando { get; private set; }
     public ColisionDeDocumento? Colision { get; private set; }
@@ -49,25 +61,41 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
     public bool PuedeUsarExistente => Modelo.PublicId is null && Parametros.HayQuienEspera
                                       && (!string.IsNullOrEmpty(Parametros.RolSimpleInicial) || Parametros.CapturarAutorizacion);
 
-    public string Titulo => Modelo.PublicId is null
-        ? "Nueva persona"
-        : $"Editar persona: {Modelo.NombreVisible}";
+    /// <summary>
+    /// 036 (hallazgo de la etapa 1): al editar, el diálogo abría con «Nueva persona» y lo cambiaba al terminar de leerla. Mientras el
+    /// modelo no sea el de esta apertura, el título sale de lo que se pidió abrir.
+    /// </summary>
+    public string Titulo => !_modeloDeEstaApertura
+        ? Parametros.PersonaPublicId is null ? "Nueva persona" : "Editar persona"
+        : Modelo.PublicId is null ? "Nueva persona" : $"Editar persona: {Modelo.NombreVisible}";
 
     public async Task AlAbrirAsync()
     {
+        _modeloDeEstaApertura = false;
         Colision = null;
         PoliticaFallo = false;
         await CargarCiudadesAsync();
         if (Parametros.PersonaPublicId is { } id) await CargarPersonaAsync(id);
         else
         {
-            Modelo = PersonaFormularioModelo.Nuevo(Parametros.DocumentoInicial);
+            Poner(PersonaFormularioModelo.Nuevo(Parametros.DocumentoInicial));
             AplicarRolSimpleInicial();
             if (Parametros.CapturarAutorizacion) await CargarPoliticaAsync();
         }
     }
 
-    public void AlCerrar() => Colision = null;
+    public void AlCerrar()
+    {
+        Colision = null;
+        _modeloDeEstaApertura = false;
+    }
+
+    private void Poner(PersonaFormularioModelo modelo)
+    {
+        Modelo = modelo;
+        _contexto = new EditContext(modelo);
+        _modeloDeEstaApertura = true;
+    }
 
     private void AplicarRolSimpleInicial()
     {
@@ -131,12 +159,13 @@ public sealed class EstadoDelDialogoDePersona(PersonasClient personas, INotifica
             await CerrarAsync();
             return;
         }
-        Modelo = PersonaFormularioModelo.DesdeDto(r.Value);
+        Poner(PersonaFormularioModelo.DesdeDto(r.Value));
     }
 
     public async Task GuardarAsync()
     {
         if (Guardando) return;
+        Contexto.Validate();
         var avisos = Modelo.Validar();
         if (avisos.Count > 0)
         {

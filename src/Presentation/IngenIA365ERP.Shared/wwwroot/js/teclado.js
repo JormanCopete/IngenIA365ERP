@@ -29,6 +29,8 @@
 //   producto → cantidad → precio → descuento → producto es igual con Enter y con Tab; Shift+Tab sigue devolviendo.
 // - Diálogos (036, hallazgos de la etapa 1): Esc con un diálogo abierto y el cursor todavía afuera se le pasa al diálogo de encima; y
 //   lo que toma el cursor mientras un diálogo se cierra lo conserva cuando el diálogo termina de cerrarse (ver «diálogos que se cierran»).
+//   En el diálogo que lleve data-enter-solo-avanza (el de persona), Enter en un campo sólo avanza: se descarta el clic con que el
+//   SfDialog pulsaba además su botón principal (ver «Enter sólo avanza en el diálogo»).
 // El interop se prueba a mano: no hay pruebas de navegador en el repositorio.
 (function () {
     const CAMPOS = 'input, select, textarea, [contenteditable="true"], [role="combobox"], [role="spinbutton"], [role="textbox"]';
@@ -469,6 +471,33 @@
     }, true);
 
     window.addEventListener('keydown', alPulsarEnter, false);
+
+    // ------------------------------------------------------------------- Enter sólo avanza en el diálogo --
+    // 036 (hallazgo de la etapa 1, Personas): con cada Enter en un campo, el SfDialog pulsa por su cuenta el botón principal de su pie
+    // (un clic sintético, element.click(), en un setTimeout de 0 a 100 ms), y «Enter avanza» además pasa al campo siguiente: avanzaba
+    // e intentaba guardar. En un diálogo marcado con data-enter-solo-avanza se descarta ese clic y nada más: Enter sigue llegando a
+    // Blazor, a Syncfusion y a «Enter avanza», que en el último campo lleva al botón principal; ahí otro Enter lo pulsa (un clic real).
+    // Con «Enter avanza» apagado por el usuario, el diálogo guarda con Enter como siempre.
+    let clicDelDialogo = null;
+    function alPulsarEnterEnDialogoMarcado(e) {
+        clicDelDialogo = null;
+        if (e.key !== 'Enter' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !estado.enterAvanza) return;
+        const el = e.target;
+        if (!(el instanceof Element) || el.tagName !== 'INPUT') return;
+        const dialogo = el.closest('.e-dialog');
+        if (dialogo && el.closest('[data-enter-solo-avanza]')) clicDelDialogo = { dialogo, hasta: performance.now() + 1000 };
+    }
+    function alClicSinteticoDelDialogo(e) {
+        const c = clicDelDialogo;
+        if (!c || e.isTrusted || performance.now() > c.hasta) return;
+        const boton = e.target instanceof Element ? e.target.closest('.e-footer-content button.e-primary') : null;
+        if (!boton || !c.dialogo.contains(boton)) return;
+        clicDelDialogo = null;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+    window.addEventListener('keydown', alPulsarEnterEnDialogoMarcado, true);
+    window.addEventListener('click', alClicSinteticoDelDialogo, true);
 
     // 2026-11-23: Tab en el último campo de una línea (data-linea) va a donde va Enter (data-siguiente: el campo de producto).
     function alPulsarTabEnLinea(e) {
