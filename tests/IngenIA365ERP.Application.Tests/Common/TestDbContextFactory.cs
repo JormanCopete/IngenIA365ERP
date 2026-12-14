@@ -56,8 +56,15 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         return base.SaveChanges(acceptAllChangesOnSuccess);
     }
 
+    /// <summary>
+    /// 2026-12-14: para simular otro proceso que escribe la fila entre la lectura y el guardado. Si devuelve una excepción, el guardado la
+    /// lanza sin escribir nada.
+    /// </summary>
+    public Func<Exception?>? AntesDeGuardar { get; set; }
+
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
+        if (AntesDeGuardar?.Invoke() is { } falla) throw falla;
         DerivarUsuarioDePersonas();
         return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }

@@ -1,4 +1,11 @@
 using FluentAssertions;
+using IngenIA365ERP.Application.Common.Behaviors;
+using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Entities.ElectronicInvoicing;
+using IngenIA365ERP.Domain.Exceptions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using IngenIA365ERP.Application.Common.Audit;
 using IngenIA365ERP.Application.Common.Interfaces.Notifications;
 using IngenIA365ERP.Application.ElectronicInvoicing;
@@ -63,6 +70,33 @@ public class TirillaEsperandoLaValidacionTests
         e.Electronico(venta).DeliveredAt.Should().NotBeNull();
         await auditoria.Received(1).AnotarAsync(AuditEventTypes.InventoryDocumentDelivered, Arg.Any<object>(), venta, Arg.Any<object>(),
             Arg.Any<CancellationToken>(), Arg.Any<IReadOnlyDictionary<string, string>>());
+    }
+
+    // 2026-12-14: la misma carrera que en la caja. La espera termina cuando el consumidor guarda los archivos en la fila; el guardado de la
+    // entrega chocaba y salía 409 sin tirilla. El comando se repite entero (ReintentoPorConcurrenciaBehavior) y, ya validada, entrega con CUFE.
+    [Fact]
+    public async Task Si_choca_al_guardar_la_entrega_se_repite_y_queda_anotada_una_sola_vez()
+    {
+        typeof(IReintentableAnteConcurrencia).IsAssignableFrom(typeof(DeliverSalesDocumentCommand)).Should().BeTrue();
+        var (e, venta) = await FacturadaAsync();
+        var reloj = new RelojDePrueba { AlEsperar = n => { if (n == 2) e.Estado(venta, ElectronicDocumentStatus.Validated, new string('c', 96)); } };
+        var auditoria = Substitute.For<IAuditoriaDelPuntoDeVenta>();
+        var handler = new DeliverSalesDocumentCommandHandler(e.Db, Entrega(e), auditoria, Espera(e, reloj));
+        var servicios = new ServiceCollection().AddSingleton<IApplicationDbContext>(e.Db).BuildServiceProvider();
+        var reintento = new ReintentoPorConcurrenciaBehavior<DeliverSalesDocumentCommand, Result<EntregaDto>>(servicios,
+            NullLogger<ReintentoPorConcurrenciaBehavior<DeliverSalesDocumentCommand, Result<EntregaDto>>>.Instance);
+        var guardados = 0;
+        e.Db.AntesDeGuardar = () => ++guardados == 1 ? new ConcurrencyConflictException(nameof(ElectronicDocument)) : null;
+
+        var r = await reintento.Handle(Tirilla(venta), ct => handler.Handle(Tirilla(venta), ct), default);
+        e.Db.AntesDeGuardar = null;
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? $"{r.Error.Code}: {r.Error.Message}" : null);
+        guardados.Should().Be(2);
+        r.Value.PendingValidation.Should().BeFalse();
+        r.Value.Ticket!.Electronic!.UniqueCode.Should().Be(new string('c', 96));
+        e.Db.DescartarCambios();
+        e.Electronico(venta).DeliveredAt.Should().NotBeNull();
     }
 
     [Fact]

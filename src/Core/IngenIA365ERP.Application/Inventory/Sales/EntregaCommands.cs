@@ -56,10 +56,14 @@ public sealed record EntregaDto(Guid DocumentPublicId, CashRegisterPrintFormat F
 /// leyenda; espera cumplida → la tirilla igual, sin código único y con «pendiente de validación DIAN» (<see cref="EntregaDto.PendingValidation"/>),
 /// <b>sin</b> anotar la entrega ni auditarla, así la entrega con CUFE sigue disponible cuando valide; rechazo → <c>NotDeliverable</c>.
 /// </para>
+/// <para>
+/// 2026-12-14: la espera termina justo cuando el consumidor guarda los archivos de la DIAN en la misma fila; el guardado de la entrega chocaba
+/// (409) y la tirilla no salía. Es <see cref="IReintentableAnteConcurrencia"/>: el handler relee todo y, ya validada, entrega sin volver a esperar.
+/// </para>
 /// </summary>
 public sealed record DeliverSalesDocumentCommand(Guid DocumentPublicId, CashRegisterPrintFormat Format, bool SendEmail = false, string? Email = null,
     bool WaitForValidation = false)
-    : IRequest<Result<EntregaDto>>, IOperacionIdempotente
+    : IRequest<Result<EntregaDto>>, IOperacionIdempotente, IReintentableAnteConcurrencia
 {
     public Guid OperationKey { get; init; }
 }
