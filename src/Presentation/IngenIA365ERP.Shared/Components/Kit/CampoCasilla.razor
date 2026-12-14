@@ -7,6 +7,8 @@
 </MarcoDeCampo>
 
 @code {
+    protected override bool RotuloAlLado => true;
+
     private string? Rotulo => Obligatorio && Etiqueta is { Length: > 0 } etiqueta ? etiqueta + " *" : Etiqueta;
 
     private Dictionary<string, object> Atributos

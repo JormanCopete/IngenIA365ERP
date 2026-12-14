@@ -5,7 +5,7 @@
      data-ayuda="@Campo.Ayuda">
     @if (!Lateral && Campo.Etiqueta is { Length: > 0 } etiqueta)
     {
-        <label for="@Campo.IdDelCampo">@etiqueta@if (Campo.Obligatorio) {<span class="obligatorio" aria-hidden="true">*</span>}</label>
+        <label id="@Campo.IdDelRotulo" for="@Campo.IdDelCampo">@etiqueta@if (Campo.Obligatorio) {<span class="obligatorio" aria-hidden="true">*</span>}</label>
     }
     @ChildContent
     @if (Campo.ConError)

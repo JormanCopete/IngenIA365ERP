@@ -78,6 +78,27 @@ public class ContratoDeLosCamposTests : PruebaDelKit
             .Should().NotBeEmpty("data-siguiente, data-lector y parientes van al control, no al envoltorio");
     }
 
+    /// <summary>
+    /// 036 (hallazgo de la etapa 3): el control se llama como su rótulo. Syncfusion le pone aria-label «datepicker» o «textbox», que
+    /// tapaba el rótulo en español; aria-labelledby manda sobre él. La casilla y el interruptor llevan el rótulo al lado, de su motor.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Campos))]
+    public void El_control_se_llama_como_su_rotulo(string campo)
+    {
+        var raiz = Pintar(campo, deshabilitado: false);
+        if (campo is "CampoCasilla" or "CampoInterruptor")
+        {
+            raiz.QuerySelectorAll("[aria-labelledby]").Should().BeEmpty("el rótulo al lado no es un rótulo del marco");
+            return;
+        }
+
+        var rotulo = raiz.QuerySelector("label");
+        rotulo.Should().NotBeNull();
+        rotulo!.Id.Should().NotBeNullOrEmpty();
+        raiz.QuerySelectorAll($"[aria-labelledby='{rotulo.Id}']").Should().ContainSingle("el control lo nombra su rótulo");
+    }
+
     [Theory]
     [MemberData(nameof(Campos))]
     public void Deshabilitado_no_se_puede_tocar(string campo)

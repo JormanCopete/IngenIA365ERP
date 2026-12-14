@@ -89,10 +89,9 @@ falló. Los dice igual que los que manda la pantalla.
 </TablaDeDatos>
 ```
 
-- `AlElegir` corre al elegir una fila (con clic o con las flechas); `AlAbrir`, con doble clic. Dentro de la tabla Enter es de la
-  grilla, así que lo que se hace con una fila también va en una acción de la barra que use la elegida (el «Abrir» de la lista con
-  ficha): así se hace sin ratón. Con un método (no una expresión), escriba `TFila`: Razor no lo
-  deduce para el evento.
+- `AlElegir` corre al elegir una fila (con clic o con las flechas); `AlAbrir`, con doble clic o con Enter sobre la fila (036: la
+  tabla lleva `data-abrir` y `teclado.js` convierte ese Enter en el doble clic). Sin `AlAbrir`, Enter es de la grilla. Con un método
+  (no una expresión), escriba `TFila`: Razor no lo deduce para el evento.
 - `Formato`: `Texto`, `Entero`, `Dinero`, `Cantidad`, `Fecha` o `FechaHora`. Los números se alinean a la derecha solos.
 - `Paginar`, `Filtrar` y `ElegirColumnas` vienen encendidos; `SinFilas` cambia el texto de la tabla vacía. Las columnas no llevan
   ancho ni la tabla tamaño de página: los pone el kit.
@@ -527,7 +526,7 @@ una operación; al entrar a un campo su contenido queda seleccionado. Los compon
 - El diálogo es una zona de teclado y al terminar de abrirse pone el foco en su primer campo (o en el que lleve `autofocus`), así
   Enter y Esc llegan a él.
 - Las líneas llevan el recorrido de Enter, el lector y Ctrl+Supr; la tabla de detalle elige su fila con Enter.
-- Dentro de `TablaDeDatos` y `ArbolDeDatos` Enter es de la grilla.
+- Dentro de `TablaDeDatos` con `AlAbrir`, Enter abre la fila; sin él, y en `ArbolDeDatos`, Enter es de la grilla.
 
 Lo que ve el usuario está en [teclado-y-atajos.md](teclado-y-atajos.md); las marcas que pone quien desarrolla (`data-enter`,
 `data-ayuda`, `data-principal`, `data-zona-teclado`…) están en la guía de la carpeta, `src/Presentation/IngenIA365ERP.Shared/CLAUDE.md`.

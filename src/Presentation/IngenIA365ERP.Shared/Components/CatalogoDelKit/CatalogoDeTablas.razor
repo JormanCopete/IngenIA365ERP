@@ -35,13 +35,15 @@
 <SeccionDelCatalogo Clave="tabla-datos" Titulo="Tabla de datos"
                     Descripcion="TablaDeDatos sobre SfGrid: ordena, filtra, elige columnas y pagina de a 20 (el tamaño que la persona elija se le recuerda).">
     <Muestra Estado="Lista de 25 filas" Ancha="true">
-        <TablaDeDatos Filas="@DatosDelCatalogo.Asociados">
+        <TablaDeDatos TFila="DatosDelCatalogo.Asociado" Filas="@DatosDelCatalogo.Asociados" AlAbrir="@((DatosDelCatalogo.Asociado a) => _abierto = a.Nombre)">
             <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Codigo)" Titulo="Código" Formato="FormatoDeColumna.Entero" EsClave="true" />
             <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Nombre)" Titulo="Nombre" />
             <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Ciudad)" Titulo="Ciudad" />
             <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Saldo)" Titulo="Saldo" Formato="FormatoDeColumna.Dinero" />
             <Columna Campo="@nameof(DatosDelCatalogo.Asociado.Ingreso)" Titulo="Ingreso" Formato="FormatoDeColumna.Fecha" />
         </TablaDeDatos>
+        @* Doble clic o Enter en una fila (036): sólo se ve después de abrir una, así la captura de la sección no cambia. *@
+        @if (_abierto is { } abierto) { <p class="texto-tenue" data-abierto>Abrió la ficha de @abierto.</p> }
     </Muestra>
 </SeccionDelCatalogo>
 
@@ -57,4 +59,5 @@
 @code {
     private static readonly IReadOnlyList<DatosDelCatalogo.Cuota> SinCuotas = [];
     private DatosDelCatalogo.Cuota? _cuota = DatosDelCatalogo.Cuotas[0];
+    private string? _abierto;
 }

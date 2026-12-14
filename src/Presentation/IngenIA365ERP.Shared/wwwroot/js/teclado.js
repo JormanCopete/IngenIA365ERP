@@ -18,6 +18,8 @@
 // - data-lector="#campo-de-producto" (2026-11-12): en un campo de cantidad, una ráfaga del lector de códigos (8 dígitos o más, menos de
 //   30 ms entre uno y otro, como en pos.js) terminada en Enter no es una cantidad: el campo vuelve a lo que tenía y la lectura se escribe
 //   en el campo de producto con su Enter. Así la segunda lectura no queda como una cantidad enorme si el foco se quedó en la línea.
+// - Tabla de datos del kit (036): en una TablaDeDatos que abre su fila (data-abrir), Enter sobre una fila la abre, como el doble clic.
+//   Syncfusion lo usaba para bajar a la fila siguiente; las flechas lo siguen haciendo.
 // - Atajos de pantalla: registrar(ref, teclas) apila; el último registro decide primero. Las F y las combinaciones con Ctrl se
 //   avisan siempre; Enter y Supr sólo fuera de un campo editable; Esc sólo si no hay una lista, un diálogo o la ayuda abiertos.
 // - Líneas de un documento (2026-11-23, pedido del dueño): en una zona con data-linea y data-siguiente (la fila de remisiones,
@@ -150,6 +152,19 @@
         if (el.getAttribute('data-enter') !== 'avanza' && tieneTeclasDeBlazor(el)) return;
         if (avanzar(el, e.shiftKey)) e.preventDefault();
     }
+
+    // 036 (hallazgo de la etapa 3): Enter sobre una fila de una tabla de datos que abre su fila hace el doble clic de esa fila. Va en
+    // captura y antes que las escuchas de abajo, para que ni Syncfusion (bajaría de fila) ni un atajo de la pantalla reciban ese Enter.
+    function abrirFilaConEnter(e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const celda = e.target instanceof Element ? e.target.closest('.kit-tabla-datos[data-abrir] .e-gridcontent td.e-rowcell') : null;
+        if (!celda) return;
+        porTeclado = true;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        celda.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    }
+    window.addEventListener('keydown', abrirFilaConEnter, true);
 
     // --------------------------------------------------------------------------------- ayuda de campo --
 
