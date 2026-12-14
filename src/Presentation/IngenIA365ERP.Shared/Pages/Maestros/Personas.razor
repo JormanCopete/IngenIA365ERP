@@ -13,27 +13,27 @@
     <div>
         @* 2026-11-16 (pedido del dueño): busca sola desde la tercera letra; con una o dos, con Enter. Sin distinguir mayúsculas. *@
         <input class="e-input campo-busqueda-personas" placeholder="Buscar por documento, nombre, razón social… (3 letras o Enter)"
-               value="@_search" @oninput="@(e => AlEscribir(Campo.Global, e.Value?.ToString()))"
-               data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Buscar personas" />
-        <SfDropDownList TValue="string" TItem="RoleFilterOption"
-                        @bind-Value="_roleFilter"
-                        DataSource="@_roleFilters"
+               value="@_estado.Search" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.Global, e.Value?.ToString()))"
+               data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Buscar personas" />
+        <SfDropDownList TValue="string" TItem="OpcionDeRol"
+                        @bind-Value="_estado.RoleFilter"
+                        DataSource="@_estado.RoleFilters"
                         Width="160px"
                         Placeholder="Filtrar por rol">
             <DropDownListFieldSettings Text="Name" Value="Value" />
-            <DropDownListEvents TValue="string" TItem="RoleFilterOption"
-                                ValueChange="@((Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, RoleFilterOption> e) => LoadData())" />
+            <DropDownListEvents TValue="string" TItem="OpcionDeRol"
+                                ValueChange="@((Syncfusion.Blazor.DropDowns.ChangeEventArgs<string, OpcionDeRol> e) => _estado.CargarAsync())" />
         </SfDropDownList>
         <PermissionGate Required="Core.People.Create">
-            <SfButton CssClass="e-outline" IconCss="e-icons e-upload-1" OnClick="@(() => _mostrarImportacion = !_mostrarImportacion)">Importar desde archivo</SfButton>
-            <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@OpenCreate">Nueva persona</SfButton>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-upload-1" OnClick="@(() => _estado.MostrarImportacion = !_estado.MostrarImportacion)">Importar desde archivo</SfButton>
+            <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@_estado.AbrirNueva">Nueva persona</SfButton>
         </PermissionGate>
     </div>
 </div>
 
 @* Feature 016 (US1): personas y terceros por plantilla, con las reglas del alta unitaria. El componente lleva su propio
    indicador de carga por zona (descarga, revisión y aplicación). *@
-@if (_mostrarImportacion)
+@if (_estado.MostrarImportacion)
 {
     <div class="info-card">
         <h4>Importar personas y terceros</h4>
@@ -43,56 +43,56 @@
         <ImportarPlantilla RutaBase="/api/core/people" ConDatos="false"
                            PreguntaSiExiste="Si el documento ya está registrado"
                            PermisoDeDescarga="Core.People.View" PermisoDeImportacion="Core.People.Create"
-                           Aplicado="@(_ => LoadData())" />
+                           Aplicado="@(_ => _estado.CargarAsync())" />
     </div>
 }
 
-<IndicadorDeCarga Cargando="@_carga.Activa">
-<SfGrid @ref="_grid" TValue="PersonRow" DataSource="@_items"
+<IndicadorDeCarga Cargando="@_estado.Carga.Activa">
+<SfGrid @ref="_grid" TValue="PersonaDeLaLista" DataSource="@_estado.Items"
         AllowPaging="true" AllowSorting="true" AllowFiltering="true">
     <GridPageSettings PageSize="20" />
     <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.FilterBar" />
     <GridColumns>
-        <GridColumn Field="@nameof(PersonRow.IdType)" HeaderText="Tipo doc." Width="90" TextAlign="TextAlign.Center">
+        <GridColumn Field="@nameof(PersonaDeLaLista.IdType)" HeaderText="Tipo doc." Width="90" TextAlign="TextAlign.Center">
             <FilterTemplate>
-                <input class="e-input" value="@Filtro(Campo.IdType)" @oninput="@(e => AlEscribir(Campo.IdType, e.Value?.ToString()))"
-                       data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Filtrar por tipo doc." />
+                <input class="e-input" value="@_estado.Filtro(FiltroDePersonas.IdType)" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.IdType, e.Value?.ToString()))"
+                       data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Filtrar por tipo doc." />
             </FilterTemplate>
         </GridColumn>
-        <GridColumn Field="@nameof(PersonRow.TaxId)" HeaderText="Documento" Width="130">
+        <GridColumn Field="@nameof(PersonaDeLaLista.TaxId)" HeaderText="Documento" Width="130">
             <FilterTemplate>
-                <input class="e-input" value="@Filtro(Campo.TaxId)" @oninput="@(e => AlEscribir(Campo.TaxId, e.Value?.ToString()))"
-                       data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Filtrar por documento" />
+                <input class="e-input" value="@_estado.Filtro(FiltroDePersonas.TaxId)" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.TaxId, e.Value?.ToString()))"
+                       data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Filtrar por documento" />
             </FilterTemplate>
         </GridColumn>
-        <GridColumn Field="@nameof(PersonRow.FullName)" HeaderText="Nombre / Razón social" Width="280">
+        <GridColumn Field="@nameof(PersonaDeLaLista.FullName)" HeaderText="Nombre / Razón social" Width="280">
             <FilterTemplate>
-                <input class="e-input" value="@Filtro(Campo.Name)" @oninput="@(e => AlEscribir(Campo.Name, e.Value?.ToString()))"
-                       data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Filtrar por nombre / razón social" />
+                <input class="e-input" value="@_estado.Filtro(FiltroDePersonas.Name)" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.Name, e.Value?.ToString()))"
+                       data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Filtrar por nombre / razón social" />
             </FilterTemplate>
         </GridColumn>
-        <GridColumn Field="@nameof(PersonRow.Email)" HeaderText="Correo" Width="200">
+        <GridColumn Field="@nameof(PersonaDeLaLista.Email)" HeaderText="Correo" Width="200">
             <FilterTemplate>
-                <input class="e-input" value="@Filtro(Campo.Email)" @oninput="@(e => AlEscribir(Campo.Email, e.Value?.ToString()))"
-                       data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Filtrar por correo" />
+                <input class="e-input" value="@_estado.Filtro(FiltroDePersonas.Email)" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.Email, e.Value?.ToString()))"
+                       data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Filtrar por correo" />
             </FilterTemplate>
         </GridColumn>
-        <GridColumn Field="@nameof(PersonRow.Mobile)" HeaderText="Móvil" Width="130">
+        <GridColumn Field="@nameof(PersonaDeLaLista.Mobile)" HeaderText="Móvil" Width="130">
             <FilterTemplate>
-                <input class="e-input" value="@Filtro(Campo.Mobile)" @oninput="@(e => AlEscribir(Campo.Mobile, e.Value?.ToString()))"
-                       data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Filtrar por móvil" />
+                <input class="e-input" value="@_estado.Filtro(FiltroDePersonas.Mobile)" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.Mobile, e.Value?.ToString()))"
+                       data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Filtrar por móvil" />
             </FilterTemplate>
         </GridColumn>
-        <GridColumn Field="@nameof(PersonRow.CityName)" HeaderText="Ciudad" Width="140">
+        <GridColumn Field="@nameof(PersonaDeLaLista.CityName)" HeaderText="Ciudad" Width="140">
             <FilterTemplate>
-                <input class="e-input" value="@Filtro(Campo.City)" @oninput="@(e => AlEscribir(Campo.City, e.Value?.ToString()))"
-                       data-enter="propio" @onkeydown="@(e => AlTeclear(e))" aria-label="Filtrar por ciudad" />
+                <input class="e-input" value="@_estado.Filtro(FiltroDePersonas.City)" @oninput="@(e => _estado.AlEscribir(FiltroDePersonas.City, e.Value?.ToString()))"
+                       data-enter="propio" @onkeydown="@(e => _estado.AlTeclear(e))" aria-label="Filtrar por ciudad" />
             </FilterTemplate>
         </GridColumn>
         <GridColumn HeaderText="Roles" Width="170" TextAlign="TextAlign.Center" AllowFiltering="false" AllowSorting="false">
             <Template>
                 @{
-                    var p = context as PersonRow;
+                    var p = context as PersonaDeLaLista;
                     @if (p?.IsAssociate == true) { <span class="e-badge e-badge-success marca-rol">Asociado</span> }
                     @if (p?.IsEmployee == true) { <span class="e-badge e-badge-warning marca-rol">Empleado</span> }
                     @if (p?.IsThirdParty == true) { <span class="e-badge e-badge-info marca-rol">Tercero</span> }
@@ -103,274 +103,68 @@
         <GridColumn HeaderText="Acciones" Width="200" TextAlign="TextAlign.Center" AllowFiltering="false" AllowSorting="false">
             <Template>
                 @{
-                    var p = context as PersonRow;
+                    var p = context as PersonaDeLaLista;
                     @* 2026-11-16 (pedido del dueño): Editar primero, las cuentas como cotitular (feature 014, D20) después y las cuentas
                        bancarias para giros a un clic. *@
                     <PermissionGate Required="Core.People.Update">
                         <SfButton CssClass="e-flat e-small" IconCss="e-icons e-edit"
-                                  OnClick="@(() => OpenEdit(p!))" Title="Editar" />
+                                  OnClick="@(() => _estado.AbrirEdicion(p!))" Title="Editar" />
                     </PermissionGate>
                     <SfButton CssClass="e-flat e-small" IconCss="e-icons e-people"
-                              OnClick="@(() => AbrirCotitular(p!))" Title="Cuentas como cotitular" />
+                              OnClick="@(() => _estado.AbrirCotitular(p!))" Title="Cuentas como cotitular" />
                     <PermissionGate Required="Core.PersonBankAccounts.View">
                         <SfButton CssClass="e-flat e-small" IconCss="e-icons e-table-of-content"
-                                  OnClick="@(() => Nav.NavigateTo($"/maestros/personas/{p!.PublicId}/cuentas-bancarias"))" Title="Cuentas bancarias para giros" />
+                                  OnClick="@(() => _estado.IrACuentasBancarias(p!))" Title="Cuentas bancarias para giros" />
                     </PermissionGate>
                     <PermissionGate Required="Core.People.Delete">
                         <SfButton CssClass="e-flat e-small e-danger" IconCss="e-icons e-trash"
-                                  OnClick="@(() => OpenDelete(p!))" Title="Eliminar" />
+                                  OnClick="@(() => _estado.PedirEliminar(p!))" Title="Eliminar" />
                     </PermissionGate>
                 }
             </Template>
         </GridColumn>
     </GridColumns>
 </SfGrid>
-@if (_total > _items.Count)
+@if (_estado.Total > _estado.Items.Count)
 {
-    <p class="hint">Se muestran @_items.Count.ToString("N0") de @_total.ToString("N0") personas: afine la búsqueda o los filtros para ver las demás.</p>
+    <p class="hint">Se muestran @_estado.Items.Count.ToString("N0") de @_estado.Total.ToString("N0") personas: afine la búsqueda o los filtros para ver las demás.</p>
 }
 </IndicadorDeCarga>
 
 @* El formulario de persona vive en el componente compartido (feature 008): aquí sólo se abre. *@
-<PersonaDialog @bind-Visible="_showDialog" PersonaPublicId="@_editId"
-               RolesRegistrables="@_rolesRegistrables"
-               OnGuardado="@OnGuardadoAsync" OnRegistrarRol="@RegistrarRolAsync" />
+<PersonaDialog @bind-Visible="_estado.MostrarDialogo" PersonaPublicId="@_estado.EditId"
+               RolesRegistrables="@_estado.RolesRegistrables"
+               OnGuardado="@_estado.AlGuardarAsync" OnRegistrarRol="@_estado.RegistrarRol" />
 
-<CuentasComoCotitular @bind-Visible="_showCotitular" PersonaPublicId="@_cotitularId" Nombre="@_cotitularNombre" />
+<CuentasComoCotitular @bind-Visible="_estado.MostrarCotitular" PersonaPublicId="@_estado.CotitularId" Nombre="@_estado.CotitularNombre" />
 
-<ConfirmDialog @bind-Visible="_showConfirm" OnConfirm="ConfirmDelete"
+<ConfirmDialog @bind-Visible="_estado.MostrarConfirmacion" OnConfirm="_estado.ConfirmarEliminarAsync"
                Message="¿Está seguro de eliminar esta persona? Podrá restaurarla quien tenga el permiso de eliminar." />
 
 @code {
-    // Indicadores de carga por zona (ver docs/manual/indicador-de-carga.md).
-    private readonly EstadoDeCarga _carga = new();
-    private SfGrid<PersonRow>? _grid;
-    private List<PersonRow> _items = new();
-    private string _search = "";
-    private string _roleFilter = "";
-    private int _total;
-    private System.Threading.CancellationTokenSource? _searchDebounce;
-
-    /// <summary>Los campos que filtran: la búsqueda global y una caja por columna (van al servidor, sin distinguir mayúsculas).</summary>
-    private enum Campo { Global, IdType, TaxId, Name, Email, Mobile, City }
-
-    private readonly Dictionary<Campo, string> _filtros = new();
-
-    /// <summary>Desde cuántas letras busca sola; con menos, con Enter.</summary>
-    private const int MinimoDeLetras = 3;
-
-    private bool _showDialog, _showConfirm, _showCotitular, _mostrarImportacion;
-    private Guid? _cotitularId;
-    private string? _cotitularNombre;
-    private Guid? _editId;
-    private Guid _deleteId;
-
-    /// <summary>Roles con ficha que este usuario puede registrar desde la pestaña Roles («Registrar como…»).</summary>
-    private IReadOnlyCollection<string> _rolesRegistrables = [];
-
-    private List<RoleFilterOption> _roleFilters = new()
-    {
-        new("", "Todos"),
-        new("associate", "Asociados"),
-        new("employee", "Empleados"),
-        new("salesperson", "Vendedores"),
-        new("supplier", "Proveedores"),
-        new("customer", "Clientes"),
-        new("thirdparty", "Terceros"),
-        new("advisor", "Asesores")
-    };
+    // 036 (etapa 4, partir sin cambiar nada): la búsqueda, los filtros, la lista y las acciones viven en EstadoDeLaListaDePersonas
+    // (Components/Personas); aquí sólo se dibuja. La versión con el kit dibujará sobre la misma clase.
+    private SfGrid<PersonaDeLaLista>? _grid;
+    private EstadoDeLaListaDePersonas _estado = default!;
 
     protected override async Task OnInitializedAsync()
     {
+        _estado = new EstadoDeLaListaDePersonas(Http, Notification, Nav, Permisos) { AlCargar = AlCargarAsync };
         Permisos.Cambiaron += OnPermisosCambiaron;
-        await Task.WhenAll(LoadData(), CalcularRolesRegistrablesAsync());
+        await _estado.IniciarAsync();
     }
 
-    private async Task CalcularRolesRegistrablesAsync()
+    private async Task AlCargarAsync()
     {
-        var roles = new List<string>();
-        if (await Permisos.TieneAsync("Payroll.Employees.Create")) roles.Add("employee");
-        if (await Permisos.TieneAsync("Core.Associates.Create")) roles.Add("associate");
-        if (await Permisos.TieneAsync("Inventory.Salespeople.Manage")) roles.Add("salesperson");
-        _rolesRegistrables = roles;
+        await InvokeAsync(StateHasChanged);
+        if (_grid is not null) await _grid.Refresh();
     }
 
     private void OnPermisosCambiaron() => _ = InvokeAsync(async () =>
     {
-        await CalcularRolesRegistrablesAsync();
+        await _estado.CalcularRolesRegistrablesAsync();
         StateHasChanged();
     });
 
-    private string Filtro(Campo campo) => _filtros.TryGetValue(campo, out var v) ? v : "";
-
-    private async Task LoadData()
-    {
-        using var carga = _carga.Iniciar();
-        try
-        {
-            var url = $"/api/core/people?PageNumber=1&PageSize=500";
-            if (!string.IsNullOrWhiteSpace(_search)) url += $"&SearchTerm={Uri.EscapeDataString(_search.Trim())}";
-            foreach (var (campo, valor) in _filtros.Where(f => !string.IsNullOrWhiteSpace(f.Value)))
-                url += $"&{campo}={Uri.EscapeDataString(valor.Trim())}";
-
-            switch (_roleFilter)
-            {
-                case "associate": url += "&IsAssociate=true"; break;
-                case "employee": url += "&IsEmployee=true"; break;
-                case "thirdparty": url += "&IsThirdParty=true"; break;
-                case "advisor": url += "&IsAdvisor=true"; break;
-                case "salesperson": url += "&IsSalesperson=true"; break;
-                case "supplier": url += "&IsSupplier=true"; break;
-                case "customer": url += "&IsCustomer=true"; break;
-            }
-
-            var pagina = await Http.GetFromJsonAsync<PaginaDePersonas>(url);
-            _items = pagina?.Items ?? new List<PersonRow>();
-            _total = pagina?.TotalCount ?? _items.Count;
-        }
-        catch (Exception ex)
-        {
-            _items = new List<PersonRow>();
-            _total = 0;
-            await Notification.ErrorAsync($"No se pudieron cargar las personas: {ex.Message}");
-        }
-        finally
-        {
-            await InvokeAsync(StateHasChanged);
-            if (_grid is not null) await _grid.Refresh();
-        }
-    }
-
-    /// <summary>
-    /// 2026-11-16 (pedido del dueño): escribir en la búsqueda o en un filtro busca sola (tras una pausa corta) desde la tercera letra o al
-    /// borrarlo todo; con una o dos letras espera el Enter.
-    /// </summary>
-    private async Task AlEscribir(Campo campo, string? valor)
-    {
-        valor ??= "";
-        if (campo == Campo.Global) _search = valor; else _filtros[campo] = valor;
-        _searchDebounce?.Cancel();
-        var largo = valor.Trim().Length;
-        if (largo is > 0 and < MinimoDeLetras) return;
-        _searchDebounce = new System.Threading.CancellationTokenSource();
-        var token = _searchDebounce.Token;
-        try
-        {
-            await Task.Delay(350, token);
-            if (!token.IsCancellationRequested) await LoadData();
-        }
-        catch (TaskCanceledException) { /* expected */ }
-    }
-
-    /// <summary>Enter busca ya, con lo que haya escrito (también una o dos letras).</summary>
-    private async Task AlTeclear(KeyboardEventArgs e)
-    {
-        if (e.Key is not ("Enter" or "NumpadEnter")) return;
-        _searchDebounce?.Cancel();
-        await LoadData();
-    }
-
-    // ---------- Crear / editar (el diálogo compartido hace el resto) ----------
-
-    private void OpenCreate()
-    {
-        _editId = null;
-        _showDialog = true;
-    }
-
-    private void OpenEdit(PersonRow row)
-    {
-        _editId = row.PublicId;
-        _showDialog = true;
-    }
-
-    private Task OnGuardadoAsync(Guid _) => LoadData();
-
-    /// <summary>«Registrar como empleado/asociado/vendedor…»: el alta del rol la hace su módulo, con la persona ya elegida.</summary>
-    /// <summary>«Registrar como…»: con la persona cargada en el diálogo, que puede no ser <c>_editId</c> (tras «Abrir esa persona»).</summary>
-    private void RegistrarRolAsync(RolARegistrar registro)
-    {
-        var (rol, persona) = (registro.Rol, registro.PersonaPublicId);
-        _showDialog = false;
-        var destino = rol switch
-        {
-            "employee" => $"/nomina/empleados?persona={persona}",
-            "associate" => $"/asociados/registro?persona={persona}",
-            "salesperson" => $"/ventas/vendedores?persona={persona}",
-            _ => null,
-        };
-        if (destino is not null) Nav.NavigateTo(destino);
-    }
-
-    // ---------- Cuentas como cotitular (feature 014, D20) ----------
-
-    private void AbrirCotitular(PersonRow row)
-    {
-        _cotitularId = row.PublicId;
-        _cotitularNombre = row.FullName;
-        _showCotitular = true;
-    }
-
-    // ---------- Eliminar ----------
-
-    private void OpenDelete(PersonRow row)
-    {
-        _deleteId = row.PublicId;
-        _showConfirm = true;
-    }
-
-    private async Task ConfirmDelete()
-    {
-        try
-        {
-            var res = await Http.DeleteAsync($"/api/core/people/{_deleteId}");
-            if (res.IsSuccessStatusCode)
-            {
-                await Notification.SuccessAsync("Persona eliminada.");
-                await LoadData();
-            }
-            else
-            {
-                await Notification.ShowErrorAsync(res, "Error al eliminar persona");
-            }
-        }
-        catch (Exception ex)
-        {
-            await Notification.ErrorAsync($"Error inesperado: {ex.Message}");
-        }
-    }
-
     public void Dispose() => Permisos.Cambiaron -= OnPermisosCambiaron;
-
-    // ---------- Modelos ----------
-
-    /// <summary>Coincide con PersonListItemDto.</summary>
-    private class PersonRow
-    {
-        public Guid PublicId { get; set; }
-        public string TaxId { get; set; } = "";
-        public string IdType { get; set; } = "";
-        public string FirstName { get; set; } = "";
-        public string LastName { get; set; } = "";
-        public string? BusinessName { get; set; }
-        public string FullName { get; set; } = "";
-        public string? Email { get; set; }
-        public string? Phone1 { get; set; }
-        public string? Mobile { get; set; }
-        public string? CityName { get; set; }
-        public bool IsAssociate { get; set; }
-        public bool IsEmployee { get; set; }
-        public bool IsThirdParty { get; set; }
-        public bool IsAdvisor { get; set; }
-        public string? Status { get; set; }
-    }
-
-    private record RoleFilterOption(string Value, string Name);
-
-    /// <summary>La página que devuelve <c>GET /api/core/people</c> (PagedList).</summary>
-    private sealed class PaginaDePersonas
-    {
-        public List<PersonRow> Items { get; set; } = new();
-        public int TotalCount { get; set; }
-    }
 }
