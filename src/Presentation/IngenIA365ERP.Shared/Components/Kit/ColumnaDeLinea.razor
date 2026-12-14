@@ -70,7 +70,7 @@
             var atributos = new Dictionary<string, object> { ["aria-label"] = $"{Titulo} de la línea {indice + 1}" };
             if (Lector) atributos["data-lector"] = "#" + Lineas.Entrada;
             <CampoDeValor Id="@Lineas.IdDeCelda(indice, ClaveDeCelda)" Valor="@NumeroDe(linea)" Decimales="@DecimalesAlDigitar"
-                          DecimalesSoloSiHay="@(Formato == FormatoDeColumna.Cantidad)" Ayuda="@Ayuda"
+                          DecimalesSoloSiHay="@(Formato == FormatoDeColumna.Cantidad)" EsCantidad="@(Formato == FormatoDeColumna.Cantidad)" Ayuda="@Ayuda"
                           ValorChanged="@(v => Lineas.CambiarAsync(() => Editar(linea, v ?? 0m)))" @attributes="atributos" />
         }
         else

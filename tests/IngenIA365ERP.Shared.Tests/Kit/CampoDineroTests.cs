@@ -67,4 +67,30 @@ public class CampoDineroTests : PruebaDelKit
         valor.Should().Be(2.5m);
         cut.Find("input").GetAttribute("value").Should().Be("2,500");
     }
+
+    [Theory]
+    [InlineData("0.125", 0.125, "0,125000")]
+    [InlineData("1.500", 1500, "1.500")]
+    public void La_cantidad_que_empieza_por_cero_tiene_punto_decimal(string escrito, decimal esperado, string mostrado)
+    {
+        // 036 (decisión del dueño, 2026-12-14): «0.125» es 0,125 en una cantidad; «1.500» sigue siendo mil quinientos.
+        decimal? valor = null;
+        var cut = Render<CampoCantidad>(p => p.Add(c => c.Decimales, 6).Add(c => c.ValorChanged, v => valor = v));
+
+        cut.Find("input").Change(escrito);
+
+        valor.Should().Be(esperado);
+        cut.Find("input").GetAttribute("value").Should().Be(mostrado);
+    }
+
+    [Fact]
+    public void El_dinero_que_empieza_por_cero_no_cambia()
+    {
+        decimal? valor = null;
+        var cut = Render<CampoDinero>(p => p.Add(c => c.ValorChanged, v => valor = v));
+
+        cut.Find("input").Change("0.125");
+
+        valor.Should().Be(125m);
+    }
 }

@@ -10,7 +10,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Recorrido 5 — Compra directa y factura de proveedor (<c>/compras/compra-directa</c>, <c>/compras/facturas-proveedor/nueva</c>):
 /// la compra en tres pasos con el teclado y el lector, y la factura que se guarda con F9 y se recibe y confirma con F10. Al final, F4 en la
-/// orden de compra y en la recepción.
+/// orden de compra y en la recepción. En la cantidad, «0.125» es 0,125 y «1.500» es mil quinientos (decisión del dueño, 2026-12-14).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "compras")
@@ -113,6 +113,23 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await CursorEnCeldaAsync(Lineas, 3, 5, "Enter en el precio de la línea 3");
         await TeclaAsync("Enter");
         await CursorEnAsync("#compra-producto", "Enter en el descuento de la línea 3");
+
+        // 036 (decisión del dueño, 2026-12-14): en la cantidad, «0.125» es 0,125 (un número que empieza por cero no es de miles) y
+        // «1.500» sigue siendo mil quinientos. Se prueba en la línea 2 y se le devuelve su cantidad.
+        var cantidadDeLaLinea2 = contenido.Locator("#compra-linea-1-cantidad");
+        foreach (var (escrito, mostrado) in new[] { ("0.125", "0,1250"), ("1.500", "1.500") })
+        {
+            await PonerCursorAsync("#compra-linea-1-cantidad");
+            await TeclaAsync("Control+A");
+            await DigitarAsync(escrito, $"cantidad «{escrito}» en la línea 2");
+            await TeclaAsync("Enter");
+            await Expect(cantidadDeLaLinea2).ToHaveValueAsync(mostrado);
+        }
+        await PonerCursorAsync("#compra-linea-1-cantidad");
+        await TeclaAsync("Control+A");
+        await DigitarValorAsync("1", "la cantidad de la línea 2 vuelve a 1");
+        await TeclaAsync("Enter");
+        await Expect(cantidadDeLaLinea2).ToHaveValueAsync("1");
 
         // El precio de la línea 2, volviendo a ella.
         await PonerCursorAsync("#compra-linea-1-cantidad");

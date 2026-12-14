@@ -80,7 +80,7 @@
                         }
                         @if (Editable)
                         {
-                            <td class="numero"><CampoDeValor Id="@IdCantidad(indice)" Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarCantidad(l, v ?? 0m)))"
+                            <td class="numero"><CampoDeValor Id="@IdCantidad(indice)" Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@l.Cantidad" ValorChanged="@(v => CambiarAsync(() => ReglasDeLineasDeCompra.CambiarCantidad(l, v ?? 0m)))"
                                                              data-lector="@($"#{IdProducto}")" Ayuda="@(SoloCantidades ? "La cantidad que llegó. Enter vuelve al campo de producto. Una lectura del lector que cae aquí va al campo de producto." : "La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto.")" /></td>
                             @if (!SoloCantidades)
                             {

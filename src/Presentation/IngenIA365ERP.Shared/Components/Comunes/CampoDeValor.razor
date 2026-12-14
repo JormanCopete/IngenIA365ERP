@@ -25,6 +25,12 @@
 
     [Parameter] public bool PermiteNegativos { get; set; }
 
+    /// <summary>
+    /// 036 (decisión del dueño, 2026-12-14): es una cantidad (unidades, peso, volumen, factor), no dinero: «0.125» se lee 0,125, porque
+    /// un número que empieza por cero no puede ser de miles. Lo demás se lee igual («1.500» es mil quinientos). CampoCantidad lo pone.
+    /// </summary>
+    [Parameter] public bool EsCantidad { get; set; }
+
     [Parameter] public string? Id { get; set; }
 
     [Parameter] public string? Placeholder { get; set; }
@@ -70,7 +76,7 @@
     private async Task AlCambiarAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
         _texto = e.Value?.ToString() ?? "";
-        var (valido, valor, motivo) = LecturaDeValor.Leer(_texto, Decimales, PermiteNegativos);
+        var (valido, valor, motivo) = LecturaDeValor.Leer(_texto, Decimales, PermiteNegativos, EsCantidad);
         if (!valido)
         {
             _motivo = motivo;
