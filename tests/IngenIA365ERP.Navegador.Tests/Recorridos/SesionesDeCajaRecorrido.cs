@@ -110,10 +110,10 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await Pagina.WaitForURLAsync(new Regex("/recaudo/sesiones$"));
         await ListaAsync();
         await Expect(contenido.GetByRole(AriaRole.Button, new() { Name = "Abrir la caja" })).ToBeVisibleAsync();
+        // Al volver a abrir, el cursor queda en el selector de la caja (decisión del dueño, 2026-12-14; antes había que ponerlo ahí).
+        await CursorDentroDeAsync("label", "Caja *", "al volver a abrir la caja");
         await CapturaAsync("apertura");
 
-        await PonerCursorAsync(".erp-content select");
-        await CursorDentroDeAsync("label", "Caja *", "inicio de la apertura");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync("label", "Un solo valor", "Enter en la caja");
         await TeclaAsync("Enter");
