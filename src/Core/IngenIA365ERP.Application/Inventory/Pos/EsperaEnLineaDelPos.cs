@@ -98,34 +98,50 @@ public sealed class EsperaEnLineaDelPos(
             ticket = await TirillaElectronicaAsync(db, tirilla, venta, final, formato, copia: false, ct);
         }
         if (entregable && final.DeliveredAt is null)
-        {
-            // La fila tiene control de concurrencia y el contexto todavía sigue la copia de la confirmación, que el consumidor ya cambió: se
-            // descarta lo seguido y se relee. Si otro proceso la escribe entre tanto (el seguimiento anota la entrega por correo), la anotación
-            // se deja: la tirilla ya está en la respuesta y la venta no depende de ella.
-            var ahora = reloj.UtcNow;
-            db.DescartarCambios();
-            var fresca = await db.ElectronicDocuments.FirstAsync(d => d.Id == final.Id, ct);
-            if (fresca.DeliveredAt is null)
-            {
-                fresca.DeliveredAt = ahora;
-                try
-                {
-                    await db.SaveChangesAsync(ct);
-                }
-                catch (Exception ex) when (ex is DbUpdateConcurrencyException or Domain.Exceptions.ConcurrencyConflictException)
-                {
-                    logger?.LogInformation("[FE.EntregaYaAnotada] {Numero}: otro proceso escribió la fila; la entrega la anota él.", final.Number);
-                    db.DescartarCambios();
-                }
-            }
-            final.DeliveredAt = fresca.DeliveredAt ?? ahora;
-        }
+            final.DeliveredAt = await AnotarEntregaAsync(final, ct);
         if (!entregable && EnCurso(final.Status))
             logger?.LogInformation("[FE.CobroSinValidar] {Numero} ({DocumentoPublicId}): tirilla sin código único tras {Ms} ms; sigue la cola.",
                 final.Number, final.PublicId, esperadoMs);
 
         var bloque = Bloque(final, esperadoMs, MensajesGuardados(final));
         return cobro with { Electronic = bloque, Ticket = ticket };
+    }
+
+    /// <summary>Cuántas veces se intenta anotar la entrega si otro proceso escribe la fila entre la lectura y el guardado.</summary>
+    public const int IntentosDeAnotarLaEntrega = 3;
+
+    /// <summary>
+    /// Anota <c>DeliveredAt</c> de la tirilla entregada. La fila tiene control de concurrencia y, con «validado al decidir», el consumidor guarda
+    /// el XML, el AttachedDocument y la respuesta de la DIAN en la misma fila justo cuando la caja termina de esperar (PDN, 2026-12-14: sin
+    /// correo del comprador nadie más anota la entrega y la venta quedaba pendiente de entrega con la tirilla ya impresa con CUFE). Por eso, si
+    /// choca, se descarta lo seguido, se relee y se vuelve a anotar, hasta <see cref="IntentosDeAnotarLaEntrega"/> veces. Nunca lanza hacia el
+    /// cobro: la tirilla ya está en la respuesta y la venta no depende de esta anotación.
+    /// </summary>
+    private async Task<DateTime?> AnotarEntregaAsync(ElectronicDocument final, CancellationToken ct)
+    {
+        var ahora = reloj.UtcNow;
+        for (var intento = 1; intento <= IntentosDeAnotarLaEntrega; intento++)
+        {
+            // El contexto puede seguir la copia de la confirmación, que el consumidor ya cambió: se descarta y se relee.
+            db.DescartarCambios();
+            var fresca = await db.ElectronicDocuments.FirstAsync(d => d.Id == final.Id, ct);
+            if (fresca.DeliveredAt is not null) return fresca.DeliveredAt;
+            fresca.DeliveredAt = ahora;
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return ahora;
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException or Domain.Exceptions.ConcurrencyConflictException)
+            {
+                logger?.LogInformation("[FE.EntregaReintentada] {Numero}: otro proceso escribió la fila (intento {Intento} de {Maximo}); se relee y se anota de nuevo.",
+                    final.Number, intento, IntentosDeAnotarLaEntrega);
+            }
+        }
+        db.DescartarCambios();
+        logger?.LogWarning("[FE.EntregaSinAnotar] {Numero}: la fila siguió cambiando tras {Maximo} intentos; la venta queda pendiente de entrega.",
+            final.Number, IntentosDeAnotarLaEntrega);
+        return null;
     }
 
     /// <summary>¿El documento sigue en curso (sin respuesta de la DIAN)?</summary>
