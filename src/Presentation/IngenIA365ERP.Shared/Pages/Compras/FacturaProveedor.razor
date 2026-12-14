@@ -324,7 +324,7 @@
     <div class="ventana-pie">
         <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
     </div>
-    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" AlCerrar="#factura-producto" Elegido="@(async p => { await CambiarProveedorAsync(p); _grilla?.Enfocar("#factura-producto"); })" />
+    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" AlCerrar="#factura-producto" Elegido="@(async p => { await CambiarProveedorAsync(p); _grilla?.Enfocar("#factura-producto"); })" />
 </div>
 
 <AvisoDeCambiosSinGuardar @ref="_avisoDeSalida" HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />

@@ -53,8 +53,8 @@ public sealed class PilotoComercial
     {
         var ventas = await EscenarioDeVentas.PrepararAsync(producto.Api, Nombre);
         using var http = producto.Api.CreateClient();
-        // El proveedor es responsable de IVA (sin eso la compra con IVA no confirma) y lleva la marca «Proveedor»: la ventana F4 de
-        // la factura de proveedor sólo busca entre los marcados. El cliente lleva la suya. Documentos fijos: salen en las capturas.
+        // El proveedor es responsable de IVA (sin eso la compra con IVA no confirma) y lleva la marca «Proveedor». El cliente lleva la
+        // suya y no la de proveedor: F4 de las compras lo encuentra igual. Documentos fijos: salen en las capturas.
         var proveedor = await TerceroAsync(http, ventas.Admin, NombreDelProveedor, "900100201", new { isSupplier = true, isVatResponsible = true });
         var cliente = await TerceroAsync(http, ventas.Admin, NombreDelCliente, "900100202", new { isCustomer = true });
         // La caja CJ1 del punto de venta, abierta por el administrador: el punto de venta pide una sesión abierta y la factura de

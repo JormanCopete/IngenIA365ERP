@@ -9,7 +9,8 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 
 /// <summary>
 /// Recorrido 5 — Compra directa y factura de proveedor (<c>/compras/compra-directa</c>, <c>/compras/facturas-proveedor/nueva</c>):
-/// la compra en tres pasos con el teclado y el lector, y la factura que se guarda con F9 y se recibe y confirma con F10.
+/// la compra en tres pasos con el teclado y el lector, y la factura que se guarda con F9 y se recibe y confirma con F10. Al final, F4 en la
+/// orden de compra y en la recepción.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "compras")
@@ -145,12 +146,16 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await CursorEnAsync(BuscadorDelProveedor, "al llegar a la factura de proveedor");
         await CapturaAsync("factura-vacia", Fechas(contenido));
 
-        // ---- F4 busca al proveedor: sólo salen las personas con la marca «Proveedor» ----
+        // ---- F4 busca al proveedor entre todas las personas, como el campo «Proveedor» (decisión del dueño, 2026-12-14) ----
         await TeclaAsync("F4");
         var buscar = await DialogoAbiertoAsync("F4");
         await Expect(buscar.Locator(".e-dlg-header")).ToHaveTextAsync("Buscar proveedor (F4)");
+        // El cliente no tiene la marca «Proveedor» y sale igual (antes la ventana sólo buscaba entre los marcados).
+        await DigitarAsync(coop.DocumentoDelCliente, "documento del cliente en la ventana F4");
+        await Expect(buscar.Locator("[role=option]").First).ToContainTextAsync(PilotoComercial.NombreDelCliente);
+        await TeclaAsync("Control+A");
         await DigitarAsync(coop.DocumentoDelProveedor, "documento del proveedor en la ventana F4");
-        await buscar.Locator("[role=option]").First.WaitForAsync();
+        await Expect(buscar.Locator("[role=option]").First).ToContainTextAsync(PilotoComercial.NombreDelProveedor);
         await TeclaAsync("Enter");
         await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
         await Expect(contenido.Locator(".persona-chip")).ToContainTextAsync(PilotoComercial.NombreDelProveedor);
@@ -258,7 +263,39 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await Pagina.WaitForURLAsync(new Regex("/compras/facturas-proveedor/[0-9a-f-]{36}$"));
         await Expect(contenido.Locator("h3").First).ToHaveTextAsync("Factura de proveedor 2 · Confirmado");
 
+        // =====================================================================================================================
+        // F4 en la orden de compra y en la recepción, como en la factura (decisión del dueño, 2026-12-14). La recepción va de
+        // última: con algo escrito, salir de ella pregunta.
+        // =====================================================================================================================
+        await ProveedorConF4Async(coop, "/compras/ordenes/nueva", "la orden de compra");
+        await ProveedorConF4Async(coop, "/compras/recepciones/nueva", "la recepción");
+
         SinErrores();
+    }
+
+    /// <summary>
+    /// F4 en un documento nuevo, como en la factura: cerrada con Esc, la ventana deja el cursor en el campo del producto; sale el
+    /// cliente, que no tiene la marca «Proveedor», y al elegirlo el cursor también queda en el producto.
+    /// </summary>
+    private async Task ProveedorConF4Async(PilotoComercial coop, string ruta, string documento)
+    {
+        var contenido = Pagina.Locator(".erp-content");
+        await IrAsync(ruta);
+        await Expect(contenido.Locator("#compra-producto")).ToBeVisibleAsync();
+        await TeclaAsync("F4");
+        await DialogoAbiertoAsync($"F4 en {documento}");
+        await CerrarConEscAsync($"Esc en la ventana F4 de {documento}");
+        await CursorEnAsync("#compra-producto", $"Esc en la ventana F4 de {documento}");
+
+        await TeclaAsync("F4");
+        var buscar = await DialogoAbiertoAsync($"F4 en {documento}");
+        await Expect(buscar.Locator(".e-dlg-header")).ToHaveTextAsync("Buscar proveedor (F4)");
+        await DigitarAsync(coop.DocumentoDelCliente, $"documento del cliente en la ventana F4 de {documento}");
+        await Expect(buscar.Locator("[role=option]").First).ToContainTextAsync(PilotoComercial.NombreDelCliente);
+        await TeclaAsync("Enter");
+        await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
+        await Expect(contenido.Locator(".persona-chip")).ToContainTextAsync(PilotoComercial.NombreDelCliente);
+        await CursorEnAsync("#compra-producto", $"al elegir el proveedor con F4 en {documento}");
     }
 
     private Task CursorEnEtiquetaAsync(string etiqueta, string paso) => CursorDentroDeAsync("label", etiqueta, paso);

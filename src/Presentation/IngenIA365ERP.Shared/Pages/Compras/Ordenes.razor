@@ -220,7 +220,7 @@
         <div class="ventana-pie">
             <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
         </div>
-        <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" Elegido="@(p => { _proveedor = p; _enfocar = "#compra-producto"; })" />
+        <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" AlCerrar="#compra-producto" Elegido="@(p => { _proveedor = p; _enfocar = "#compra-producto"; })" />
     }
 </div>
 
