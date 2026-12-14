@@ -62,9 +62,9 @@
                 </IndicadorDeCarga>
             </div>
             <div class="form-grid">
-                <div class="campo campo-ancho">Proveedor * <SelectorDeProveedor @bind-Seleccionado="_proveedor" /></div>
+                <div class="campo campo-ancho">Proveedor * <SelectorDeProveedor @bind-Seleccionado="_proveedor" AutoEnfocar="true" Siguiente="#compra-bodega" /></div>
                 <label class="campo">Bodega que recibe *
-                    <select class="e-input" value="@(_bodega?.ToString() ?? "")" @onchange="@(e => _bodega = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                    <select id="compra-bodega" class="e-input" value="@(_bodega?.ToString() ?? "")" @onchange="@(e => _bodega = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                         <option value="">Elija…</option>
                         @foreach (var b in _bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
                     </select>
