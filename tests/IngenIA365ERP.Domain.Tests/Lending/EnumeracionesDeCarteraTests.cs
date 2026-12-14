@@ -22,7 +22,7 @@ public class EnumeracionesDeCarteraTests
             ("Administration", 11),
             // 2026-11-16 (feature 024, fase 4): lo reconocido al inicio del ciclo y todavía no causado, por rubro y modo.
             ("RecognizedInterest", 12), ("RecognizedInsurance", 13), ("RecognizedAdministration", 14), ("RecognizedInterestDirect", 15),
-            ("RecognizedInsuranceDirect", 16), ("RecognizedAdministrationDirect", 17)],
+            ("RecognizedInsuranceDirect", 16), ("RecognizedAdministrationDirect", 17), ("RecognizedInterestInSuspense", 18)],
         [typeof(LoanTransactionKind)] = [("Disbursement", 1), ("OpeningBalance", 2), ("Accrual", 3), ("AccrualAdjustment", 4),
             ("SuspenseReclassification", 5), ("PaymentAllocation", 6), ("PaymentReallocation", 7), ("AdvanceReceived", 8),
             ("AdvanceApplied", 9), ("CreditBalanceRecognized", 10), ("CreditBalanceSettled", 11), ("Charge", 12), ("Waiver", 13),

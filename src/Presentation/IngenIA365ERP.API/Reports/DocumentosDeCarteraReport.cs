@@ -660,6 +660,7 @@ public static class DocumentosDeCarteraReport
             LoanConcept.RecognizedInterest or LoanConcept.RecognizedInterestDirect => "Interés reconocido por causar",
             LoanConcept.RecognizedInsurance or LoanConcept.RecognizedInsuranceDirect => "Seguro reconocido por causar",
             LoanConcept.RecognizedAdministration or LoanConcept.RecognizedAdministrationDirect => "Administración reconocida por causar",
+            LoanConcept.RecognizedInterestInSuspense => "Interés en suspenso reconocido por causar",
             _ => concepto,
         }
         : concepto;
