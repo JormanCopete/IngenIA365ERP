@@ -16,8 +16,12 @@
     <DialogEvents Opened="@OnAbiertoAsync" Closed="@OnCerrado" />
     <DialogTemplates>
         <Content>
+            @* 036 (hallazgo de la etapa 1): el SfDialog pulsa «Guardar» con cada Enter en un campo, y Enter además pasa al siguiente:
+               avanzaba e intentaba guardar. Con esta marca, teclado.js descarta ese clic: Enter sólo avanza y en el último campo llega
+               a «Guardar», que se pulsa con otro Enter. *@
+            <div data-enter-solo-avanza>
             <IndicadorDeCarga Cargando="@(_estado.Carga.Activa || _estado.Guardado.Activa)" Texto="@(_estado.Guardado.Activa ? "Guardando…" : "Cargando…")">
-                <EditForm Model="_estado.Modelo" OnValidSubmit="_estado.GuardarAsync">
+                <EditForm EditContext="@_estado.Contexto" OnValidSubmit="_estado.GuardarAsync">
                     <DataAnnotationsValidator />
                     @* «Registrar como…» sólo tiene sentido con una persona ya guardada. *@
                     <PersonaFormulario Modelo="@_estado.Modelo" Ciudades="@_estado.Ciudades" Compacto="@Compacto"
@@ -104,6 +108,7 @@
                     </div>
                 }
             </IndicadorDeCarga>
+            </div>
         </Content>
     </DialogTemplates>
     <DialogButtons>
