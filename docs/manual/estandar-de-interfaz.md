@@ -575,7 +575,7 @@ El PR que trae la versión con el kit de una ventana suma su código a `Ventanas
 (`Services/Interfaz/VentanasNuevas.cs`); desde ahí Preferencias la ofrece. Los dos catálogos de códigos, el de la pantalla y el del
 dominio (`Domain.Platform.VentanasNuevas`), los vigila `LasVentanasNuevasSonLasMismas`.
 
-## Cómo se revisa
+## Cómo se revisa
 
 Una revisión dice, línea por línea, qué va en vez de lo que encontró:
 
