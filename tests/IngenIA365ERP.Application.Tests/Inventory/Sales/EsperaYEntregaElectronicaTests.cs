@@ -117,6 +117,49 @@ public class EsperaYEntregaElectronicaTests
         e.Electronico(venta).DeliveredAt.Should().NotBeNull();
     }
 
+    // 2026-12-14 (PDN, COOFLOPAL): la caja termina de esperar justo cuando el consumidor guarda los archivos de la DIAN en la misma fila; sin correo
+    // del comprador nadie más anota la entrega y la venta quedaba pendiente de entrega con la tirilla ya impresa con CUFE.
+    [Fact]
+    public async Task Si_otro_proceso_escribe_la_fila_al_anotar_la_entrega_se_relee_y_queda_anotada()
+    {
+        var (e, venta) = await FacturadaAsync();
+        e.Estado(venta, ElectronicDocumentStatus.Validated, new string('c', 96));
+        await e.Db.SaveChangesAsync();
+        var guardados = 0;
+        e.Db.AntesDeGuardar = () => ++guardados <= 2
+            ? new Domain.Exceptions.ConcurrencyConflictException(nameof(Domain.Entities.ElectronicInvoicing.ElectronicDocument))
+            : null;
+
+        var r = await Espera(e).CompletarAsync(Cobro(venta), CashRegisterPrintFormat.Ticket80, default);
+        e.Db.AntesDeGuardar = null;
+
+        guardados.Should().Be(3, "dos choques y el tercer intento guarda");
+        r.Ticket!.Electronic!.UniqueCode.Should().Be(new string('c', 96));
+        var bloque = r.Electronic.Should().BeOfType<ElectronicoDeLaVentaDto>().Subject;
+        bloque.PendingDelivery.Should().BeFalse();
+        e.Db.DescartarCambios();
+        e.Electronico(venta).DeliveredAt.Should().NotBeNull("la entrega se anota aunque no haya correo del comprador");
+    }
+
+    [Fact]
+    public async Task Si_la_fila_sigue_cambiando_el_cobro_no_falla_y_la_venta_queda_pendiente_de_entrega()
+    {
+        var (e, venta) = await FacturadaAsync();
+        e.Estado(venta, ElectronicDocumentStatus.Validated, new string('c', 96));
+        await e.Db.SaveChangesAsync();
+        var guardados = 0;
+        e.Db.AntesDeGuardar = () => { guardados++; return new Domain.Exceptions.ConcurrencyConflictException(nameof(Domain.Entities.ElectronicInvoicing.ElectronicDocument)); };
+
+        var r = await Espera(e).CompletarAsync(Cobro(venta), CashRegisterPrintFormat.Ticket80, default);
+        e.Db.AntesDeGuardar = null;
+
+        guardados.Should().Be(EsperaEnLineaDelPos.IntentosDeAnotarLaEntrega);
+        r.Ticket!.Electronic!.UniqueCode.Should().Be(new string('c', 96), "la tirilla ya salió");
+        r.Electronic.Should().BeOfType<ElectronicoDeLaVentaDto>().Which.PendingDelivery.Should().BeTrue();
+        e.Db.DescartarCambios();
+        e.Electronico(venta).DeliveredAt.Should().BeNull();
+    }
+
     [Fact]
     public async Task Cumplida_la_espera_entrega_la_tirilla_sin_codigo_con_la_leyenda_de_pendiente()
     {
