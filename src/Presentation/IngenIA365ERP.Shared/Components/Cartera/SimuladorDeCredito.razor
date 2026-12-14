@@ -41,18 +41,13 @@
                 </select>
             </label>
         }
-        <label class="campo">@(Opciones.Count > 0 ? "Monto del crédito" : "Monto *")
-            <input class="e-input" type="number" min="0" step="1000" value="@_monto" disabled="@(Opciones.Count > 0)"
-                   @onchange="@(e => { _monto = LeerDecimal(e.Value) ?? 0m; Cambio(); })" />
-            @if (Opciones.Count > 0 && Subsidio is { } fondo)
-            {
-                <span class="texto-tenue">El fondo pone @TextosDeOriginacion.Pesos(fondo); al proveedor se giran @TextosDeOriginacion.Pesos(_valorDelBien ?? 0m).</span>
-            }
-        </label>
-        <label class="campo">@(EsPagoUnico ? "Cuotas (pago único: 1)" : "Cuotas *")
-            <input class="e-input" type="number" min="1" max="600" value="@_cuotas" disabled="@EsPagoUnico" @onchange="@(e => { _cuotas = LeerEntero(e.Value) ?? 0; Cambio(); })" />
-            @if (!EsPagoUnico && EquivalenciaDeCuotas is { Length: > 0 } eq) { <span class="texto-tenue">@eq</span> }
-        </label>
+        @* 036 (hallazgo de la etapa 1): monto y cuotas con el campo de valor del kit; antes, type=number no admitía «2.000.000». *@
+        <CampoDinero Etiqueta="@(Opciones.Count > 0 ? "Monto del crédito" : "Monto")" Obligatorio="@(Opciones.Count == 0)" SinCentavos="true"
+                     Valor="@_monto" ValorChanged="@((decimal? v) => { _monto = v ?? 0m; Cambio(); })" Deshabilitado="@(Opciones.Count > 0)"
+                     Nota="@(Opciones.Count > 0 && Subsidio is { } fondo ? $"El fondo pone {TextosDeOriginacion.Pesos(fondo)}; al proveedor se giran {TextosDeOriginacion.Pesos(_valorDelBien ?? 0m)}." : null)" />
+        <CampoCantidad Etiqueta="@(EsPagoUnico ? "Cuotas (pago único: 1)" : "Cuotas")" Obligatorio="@(!EsPagoUnico)" Deshabilitado="@EsPagoUnico"
+                       Valor="@_cuotas" ValorChanged="@((decimal? v) => { _cuotas = v is { } c && c >= 0 && c <= int.MaxValue ? (int)c : 0; Cambio(); })"
+                       Nota="@(EsPagoUnico ? null : EquivalenciaDeCuotas)" />
         <label class="campo">Periodicidad
             <select class="e-input" value="@_periodicidad" @onchange="@(e => { _periodicidad = LeerEntero(e.Value) ?? 0; Cambio(); })">
                 @if (_condiciones is null) { <option value="@DeLaLinea">La de la línea</option> }

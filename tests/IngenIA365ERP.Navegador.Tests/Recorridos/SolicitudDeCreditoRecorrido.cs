@@ -10,7 +10,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Recorrido 7 — Solicitud de crédito (<c>/cartera/solicitudes/nueva</c> y <c>/cartera/solicitudes/{id}</c>): simular, usar la
 /// simulación, completar los datos del solicitante, guardar el borrador, radicar y abrir el detalle desde la lista.
-/// Hoy el monto del simulador es un campo numérico del navegador: se escribe «2000000», sin puntos.
+/// El monto y las cuotas del simulador son el campo de valor del kit: el monto se escribe con sus puntos, «2.000.000» (036).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "solicitud-de-credito")
@@ -38,12 +38,12 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         await Expect(simulador).ToContainTextAsync("plazo de 1 a 60 meses");
         await ListaAsync();
         await TeclaAsync("Enter");
-        await CursorDentroDeAsync("label", "Monto *", "Enter en la línea");
-        await TeclaAsync("Control+A");
-        await DigitarAsync("2000000", "monto");
+        // 036 (hallazgo de la etapa 1): el monto acepta los puntos de miles; al entrar con el teclado ya queda seleccionado.
+        await CursorDentroDeAsync(".kit-campo", "Monto", "Enter en la línea");
+        await DigitarAsync("2.000.000", "monto");
         await TeclaAsync("Enter");
-        await CursorDentroDeAsync("label", "Cuotas *", "Enter en el monto");
-        await TeclaAsync("Control+A");
+        await CursorDentroDeAsync(".kit-campo", "Cuotas", "Enter en el monto");
+        await Expect(simulador.Locator(".kit-campo", new() { HasText = "Monto" }).Locator("input")).ToHaveValueAsync("2.000.000");
         await DigitarAsync("24", "cuotas");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync("label", "Periodicidad", "Enter en las cuotas");

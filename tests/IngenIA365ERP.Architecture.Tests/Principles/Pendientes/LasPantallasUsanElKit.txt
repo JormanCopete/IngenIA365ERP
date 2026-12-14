@@ -35,7 +35,7 @@ src/Presentation/IngenIA365ERP.Shared/Components/Cartera/ResumenDeVersion.razor 
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SelectorDeCredito.razor = 3
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SelectorDeLineaDeCredito.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SesionDialog.razor = 37
-src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SimuladorDeCredito.razor = 14
+src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SimuladorDeCredito.razor = 12
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/TablaDeExcluidosDeCentral.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/TablaDeIncidenciasRegulatorias.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/TablaDeLineasDeDescuento.razor = 1
