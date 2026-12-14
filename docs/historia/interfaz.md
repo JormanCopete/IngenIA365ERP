@@ -109,3 +109,10 @@
   terminar (`PiezaDeLaFicha.HacerAsync`). Lo mismo vale para las ventanas que vienen.
 - **Mismo guion de teclado**: el recorrido de la versión nueva (`ProductosConElKitRecorrido`) usa las mismas teclas que el de hoy y
   llega al mismo resultado. Los dos anotan sus tiempos (`Tiempos`, en `TestResults/tiempos/`) para la comparación del 10 %.
+- **Dos hallazgos de teclado del kit, que salieron con ese guion**: (1) en la lista corta (`CampoLista`), Enter abría la lista en
+  vez de pasar al campo siguiente; ahora avanza con la lista cerrada y elige con la lista abierta (`teclado.js`, prueba en el
+  catálogo del kit). (2) En el `Dialogo` del kit, Enter en un campo además pulsaba el botón principal del pie, como en el diálogo de
+  persona: el `Dialogo` lleva `data-enter-solo-avanza`, que surte efecto con el arreglo del #504 en `teclado.js`.
+- **Escribir en la búsqueda no redibuja la lista**: la medida dio la búsqueda 60 % más lenta con el kit. Cada tecla redibujaba la
+  grilla y los seis filtros de Syncfusion, dos veces. Con `SinRedibujar` la lista se redibuja cuando llegan las filas y la búsqueda
+  quedó en 90 % del tiempo de hoy. Personas y las demás listas que buscan al escribir van igual.

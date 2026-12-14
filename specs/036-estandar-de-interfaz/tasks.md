@@ -239,7 +239,8 @@ a los 10 días hábiles sin regresos.
 - [x] T415 [US5] Productos — partir `Pages/Inventario/Productos.razor` y `ProductoDetalle.razor`. *(#493: la lógica pasó a
       `EstadoDeLaListaDeProductos` y `EstadoDeLaFichaDeProducto`. Capturas idénticas.)*
 - [x] T416 [US5] Productos — versión con el kit detrás del interruptor. *(`Components/Inventario/ProductosConElKit/` sobre las mismas
-      clases de estado; la página elige con `VersionDeLaVentana`. Recorrido propio, `ProductosConElKitRecorrido`, con las mismas teclas.)*
+      clases de estado; la página elige con `VersionDeLaVentana`. Recorrido propio, `ProductosConElKitRecorrido`, con las mismas teclas;
+      digitar, 96 % del tiempo de hoy por tecla y a lo más 104 % por paso, mediana de 3 corridas. Ver `aprobacion/productos.md`.)*
 - [ ] T417 [US5] Productos — validación y retiro.
 
 **Ola 2 (25/01 – 05/02)**
