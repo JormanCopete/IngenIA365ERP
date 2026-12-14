@@ -572,6 +572,10 @@ una acción cambia algo que dibuja otra pieza (guardar recarga el título; un bo
 al terminar con un `EventCallback` que le pasa la página (`AlCambiar="@StateHasChanged"`). En Productos lo hace la base de las
 pestañas, `PiezaDeLaFicha`.
 
+Al revés, lo que se avisa con cada tecla no debe redibujar una lista con grilla y filtros: cuestan más que la tabla de hoy y digitar
+se vuelve lento. La búsqueda va con `SinRedibujar.Con(...)` (`Components/Shared/`) y la lista se redibuja cuando llegan las filas
+(ver `ListaDeProductos`). Así se mide igual o más rápida que la de hoy.
+
 El PR que trae la versión con el kit de una ventana suma su código a `VentanasNuevas.ConVersionNueva`
 (`Services/Interfaz/VentanasNuevas.cs`); desde ahí Preferencias la ofrece. Los dos catálogos de códigos, el de la pantalla y el del
 dominio (`Domain.Platform.VentanasNuevas`), los vigila `LasVentanasNuevasSonLasMismas`.

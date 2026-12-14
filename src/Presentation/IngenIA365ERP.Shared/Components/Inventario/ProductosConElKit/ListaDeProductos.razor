@@ -25,7 +25,7 @@
     </BarraDeAcciones>
 
     <div class="rejilla-campos">
-        <CampoTexto Etiqueta="Buscar" Ancho="true" Valor="@Estado.Buscar" AlEscribir="@BuscarAsync"
+        <CampoTexto Etiqueta="Buscar" Ancho="true" Valor="@Estado.Buscar" AlEscribir="@AlBuscar"
                     Placeholder="@($"Código, nombre, referencia, marca o código de barras (desde {MinimoDeCaracteres} caracteres)")" />
         <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Categoría" Placeholder="Todas"
                     Opciones="@_categorias.De(Estado.Categorias)" Valor="@Estado.Categoria"
@@ -114,6 +114,19 @@
 
     private void Abrir(ProductoDeListaDto producto) => Nav.NavigateTo(Ruta(producto));
 
-    /// <summary>La clase de estado busca con lo escrito (espera 300 ms y desde la tercera letra), como con el campo de hoy.</summary>
-    private Task BuscarAsync(string? texto) => Estado.EscribirAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = texto });
+    private Func<string?, Task>? _alBuscar;
+
+    private Func<string?, Task> AlBuscar => _alBuscar ??= SinRedibujar.Con<string?>(BuscarAsync);
+
+    /// <summary>
+    /// La clase de estado busca con lo escrito (espera 300 ms y desde la tercera letra), como con el campo de hoy. La lista se
+    /// redibuja cuando llegan las filas, no con cada tecla: la grilla y los filtros de Syncfusion cuestan más que la tabla de hoy y
+    /// digitar en «Buscar» iba 60 % más lento (T416).
+    /// </summary>
+    private async Task BuscarAsync(string? texto)
+    {
+        var filas = Estado.Productos;
+        await Estado.EscribirAsync(new Microsoft.AspNetCore.Components.ChangeEventArgs { Value = texto });
+        if (!ReferenceEquals(filas, Estado.Productos)) StateHasChanged();
+    }
 }
