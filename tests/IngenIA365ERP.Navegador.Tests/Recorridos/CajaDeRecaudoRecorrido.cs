@@ -92,7 +92,9 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         await Expect(registrado).ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"Recibido\s*80\.000"));
         await Expect(medios.Locator(".caja-recibo-confirmado")).ToContainTextAsync("Pago registrado · recibo");
         await Expect(medios.Locator(".caja-aplicaciones").First).ToContainTextAsync("comprobante PAG-");
-        await CursorEnAsync("#caja-nueva", "F10 (confirmar)");
+        // El diálogo pone el foco en su «Nueva operación (Enter)» al terminar de abrirse; antes, el cursor pasaba un momento por el
+        // botón de la caja y la captura salía con uno o con otro según cuánto tardara (036, carrera de foco).
+        await CursorEnAsync("#pago-registrado-nueva", "F10 (confirmar)");
         await CapturaAsync("recibo", contexto);
 
         // ---- Enter empieza la operación siguiente; F2 lleva al buscador ----
