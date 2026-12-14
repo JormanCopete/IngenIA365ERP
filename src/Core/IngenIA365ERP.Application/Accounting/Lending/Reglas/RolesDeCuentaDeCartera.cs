@@ -253,9 +253,12 @@ public static class RolesDeCuentaDeCartera
     public const string RecognizedInsuranceDirect = "RecognizedInsuranceDirect";
     public const string RecognizedAdministrationDirect = "RecognizedAdministrationDirect";
 
+    /// <summary>2026-12-14 (pedido del dueño): el interés en suspenso reconocido en cuentas de orden, por causar. (nuevo)</summary>
+    public const string RecognizedInterestInSuspense = "RecognizedInterestInSuspense";
+
     /// <summary>¿Es lo reconocido al inicio del ciclo y no causado (feature 024, fase 4)?</summary>
     public static bool EsReconocido(string concepto) => concepto is RecognizedInterest or RecognizedInsurance or RecognizedAdministration
-        or RecognizedInterestDirect or RecognizedInsuranceDirect or RecognizedAdministrationDirect;
+        or RecognizedInterestDirect or RecognizedInsuranceDirect or RecognizedAdministrationDirect or RecognizedInterestInSuspense;
 
     /// <summary>¿Se reconoció contra el ingreso diferido (y no directo)?</summary>
     public static bool EsReconocidoDiferido(string concepto) => concepto is RecognizedInterest or RecognizedInsurance or RecognizedAdministration;
@@ -266,6 +269,7 @@ public static class RolesDeCuentaDeCartera
         RecognizedInterest or RecognizedInterestDirect => CurrentInterest,
         RecognizedInsurance or RecognizedInsuranceDirect => Insurance,
         RecognizedAdministration or RecognizedAdministrationDirect => Administration,
+        RecognizedInterestInSuspense => CurrentInterestInSuspense,
         _ => concepto,
     };
 
@@ -491,6 +495,8 @@ public static class RolesDeCuentaDeCartera
         RecognizedInterest or RecognizedInterestDirect => InteresPorCobrar,
         RecognizedInsurance or RecognizedInsuranceDirect => PagoPorCuentaDelAsociado,
         RecognizedAdministration or RecognizedAdministrationDirect => CargoPorCobrar,
+        // 2026-12-14 (pedido del dueño): el suspenso reconocido vive en la orden de su rubro, contra su contrapartida (nunca al ingreso).
+        RecognizedInterestInSuspense => castigado ? CastigadaEnOrden : SuspensoEnOrden,
         _ => null,
     };
 

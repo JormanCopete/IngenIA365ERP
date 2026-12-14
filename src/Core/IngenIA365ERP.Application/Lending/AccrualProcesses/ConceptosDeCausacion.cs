@@ -71,7 +71,7 @@ public static class ConceptosDeCausacion
     /// <summary>2026-11-16 (feature 024, fase 4): el concepto del proceso de un rubro reconocible (o del concepto reconocido de ese rubro). (nuevo)</summary>
     public static AccrualProcessConcepts DelRubro(LoanConcept rubro) => Domain.Lending.Replay.ConceptosReconocidos.RubroDe(rubro) switch
     {
-        LoanConcept.CurrentInterest => AccrualProcessConcepts.CurrentInterest,
+        LoanConcept.CurrentInterest or LoanConcept.CurrentInterestInSuspense => AccrualProcessConcepts.CurrentInterest,
         LoanConcept.Insurance => AccrualProcessConcepts.Insurance,
         LoanConcept.Administration => AccrualProcessConcepts.Administration,
         _ => AccrualProcessConcepts.None,

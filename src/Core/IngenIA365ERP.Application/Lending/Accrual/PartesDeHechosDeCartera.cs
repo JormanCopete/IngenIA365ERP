@@ -126,7 +126,8 @@ public sealed class PartesDeHechosDeCartera(IApplicationDbContext db, EmisionDeC
         // 2026-11-16 (feature 024, fase 4): el consumo de lo reconocido al inicio del ciclo y lo que se devuelve al vencer van con la causación de su
         // rubro (el reconocimiento mismo, PeriodRecognition, en CuotaReconocida: ver TipoDe(fila)).
         [InteresCausadoV1.Type] =
-            [LoanConcept.CurrentInterest, LoanConcept.CurrentInterestInSuspense, LoanConcept.RecognizedInterest, LoanConcept.RecognizedInterestDirect],
+            [LoanConcept.CurrentInterest, LoanConcept.CurrentInterestInSuspense, LoanConcept.RecognizedInterest, LoanConcept.RecognizedInterestDirect,
+                LoanConcept.RecognizedInterestInSuspense],
         [MoraCausadaV1.Type] = [LoanConcept.DefaultInterest, LoanConcept.DefaultInterestInSuspense],
         [SeguroCausadoV1.Type] = [LoanConcept.Insurance, LoanConcept.RecognizedInsurance, LoanConcept.RecognizedInsuranceDirect],
         // 2026-11-16 (pedido del dueño; feature 024, fase 2): la administración, en su propio hecho.
