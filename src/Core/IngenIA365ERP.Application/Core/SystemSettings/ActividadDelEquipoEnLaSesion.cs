@@ -47,12 +47,31 @@ public static class VentanasConSesion
     }
 }
 
+/// <summary>
+/// Feature 036 (T400): las ventanas del piloto que la cooperativa ve con la versión nueva de la interfaz (parámetro
+/// <see cref="Domain.Platform.VentanasNuevas.ClaveDelParametro"/>, códigos separados por coma). Sin fila o vacío, ninguna: todos con la
+/// versión de hoy. Cada usuario puede sumar las suyas en sus preferencias.
+/// </summary>
+public static class VentanasNuevasDeLaCooperativa
+{
+    public static async Task<IReadOnlyList<string>> LeerAsync(IApplicationDbContext db, CancellationToken ct)
+    {
+        var valor = await db.SystemSettings.AsNoTracking()
+            .Where(s => s.SettingKey == Domain.Platform.VentanasNuevas.ClaveDelParametro).Select(s => s.SettingValue).FirstOrDefaultAsync(ct);
+        return Domain.Platform.VentanasNuevas.LeerParametro(valor);
+    }
+}
+
 /// <summary>Lo que la pestaña necesita saber de la cooperativa activa para contar la inactividad.</summary>
 public sealed record PoliticaDeSesionDeLaCooperativaQuery : IRequest<Result<PoliticaDeSesionDeLaCooperativaDto>>;
 
 /// <param name="InactivityMinutes">2026-11-23: los minutos de inactividad de la cooperativa (su política de identidad o el general):
 /// la pestaña cuenta los mismos que el refresh hace cumplir. Nulo si no se pudo leer (la pestaña sigue con el general).</param>
-public sealed record PoliticaDeSesionDeLaCooperativaDto(bool CountDeviceActivity, bool NewWindowInheritsSession = true, int? InactivityMinutes = null);
+/// <param name="VentanasNuevas">Feature 036 (T400): las ventanas que la cooperativa ve con la versión nueva. Va aquí y no en
+/// <c>/api/admin/parametros</c> porque lo necesita la pestaña de cualquier persona, tenga o no permiso de parámetros. Campo nuevo: un
+/// cliente viejo lo ignora y su ausencia vale «ninguna».</param>
+public sealed record PoliticaDeSesionDeLaCooperativaDto(bool CountDeviceActivity, bool NewWindowInheritsSession = true, int? InactivityMinutes = null,
+    IReadOnlyList<string>? VentanasNuevas = null);
 
 public sealed class PoliticaDeSesionDeLaCooperativaQueryHandler(
     IApplicationDbContext db,
@@ -69,6 +88,7 @@ public sealed class PoliticaDeSesionDeLaCooperativaQueryHandler(
         return Result.Success(new PoliticaDeSesionDeLaCooperativaDto(
             await ActividadDelEquipoEnLaSesion.ActivaAsync(db, ct),
             await VentanasConSesion.HeredanAsync(db, ct),
-            minutos));
+            minutos,
+            await VentanasNuevasDeLaCooperativa.LeerAsync(db, ct)));
     }
 }

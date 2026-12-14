@@ -105,6 +105,8 @@ namespace IngenIA365ERP.App
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.MensajesMuertosClient>(); // feature 023
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.CorreosRetenidosClient>(); // modo de prueba del correo (2026-11-17)
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.PersonasClient>();
+            // Feature 036 (T400): el interruptor de las ventanas nuevas (misma salvedad: PreferenciasClient y CentralAuthClient, verificación de MAUI).
+            builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Interfaz.InterruptorDeVentanas>();
             // Feature 015 (T0032): las cuentas bancarias de la persona.
             builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.CuentasBancariasDePersonaClient>();
             // Feature 015 (T0063, T0077): el alcance y la configuración de Recaudo.

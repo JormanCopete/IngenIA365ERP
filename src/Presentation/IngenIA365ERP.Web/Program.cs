@@ -88,6 +88,8 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Security.MembershipsCli
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Security.SaasAdminClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Security.MfaResetClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Security.PreferenciasClient>();
+// Feature 036 (T400): si una ventana del piloto abre con la versión nueva (cooperativa o usuario); apagado no cambia nada.
+builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Interfaz.InterruptorDeVentanas>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Security.PromocionesClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Security.ParametrosClient>();
 // Feature 005 — cliente tipado del módulo de nómina (planes, períodos, novedades, liquidación).

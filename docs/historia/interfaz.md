@@ -85,3 +85,16 @@
   `TablaDeDatos` y `ArbolDeDatos`, y comprueba que el kit lleve sus eventos donde Syncfusion los dispara;
   `LosCamposConTeclasPropiasLoDicen` comprueba que los campos del kit no toman teclas y pasan al control lo que se les pone.
 - **Ninguna ventana pasó al kit en esta etapa**: eso es la etapa 4.
+
+## Estándar de interfaz, etapa 4: el interruptor (feature 036, T400, 2026-12-14)
+
+- **Por cooperativa y por usuario, sin migración**: el parámetro `Interfaz.VentanasNuevas` en `COR_SystemSettings` y la preferencia
+  `ui.ventanas-nuevas`, por cooperativa, en `ADM_UserSettings`. Cada uno guarda una lista de códigos. Una ventana usa la versión nueva
+  si la enciende cualquiera de los dos. Así el dueño la ve en la cooperativa real sin que cambie para los cajeros.
+- **El único cambio de API que autorizó el dueño (opción A)**: dos campos nuevos y aditivos. Uno va en la respuesta de preferencias y
+  el otro en `/api/sesion/politica-de-la-cooperativa`, que lee cualquier pestaña sin permiso de parámetros.
+  `/api/admin/parametros` no servía para esto: exige `Security.Parameters.View`. Un cliente viejo ignora los campos nuevos, y su
+  ausencia vale «todo apagado».
+- **Lista cerrada** (`Domain.Platform.VentanasNuevas`, copiada en Shared): la preferencia la escribe el propio usuario. Al guardar se
+  rechaza un código que no existe, el del usuario y el del parámetro; al leer se ignora.
+- **Apagado no cambia nada**: sin fila, sin respuesta o con la política de otra cooperativa, cada ventana abre la versión de hoy.
