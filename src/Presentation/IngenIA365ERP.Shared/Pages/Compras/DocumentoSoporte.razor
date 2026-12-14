@@ -117,7 +117,7 @@
                                 <td>@l.Producto</td>
                                 <td>@l.Unidad</td>
                                 <td>@(l.Recepcion ?? "Servicio")</td>
-                                <td class="numero">@if (Editable) { <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" Valor="@l.Cantidad" ValorChanged="@(v => l.Cantidad = v ?? 0m)" /> } else { @l.Cantidad.ToString("N4") }</td>
+                                <td class="numero">@if (Editable) { <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@l.Cantidad" ValorChanged="@(v => l.Cantidad = v ?? 0m)" /> } else { @l.Cantidad.ToString("N4") }</td>
                                 <td class="numero">@if (Editable) { <CampoDeValor Decimales="2" Valor="@l.Precio" ValorChanged="@(v => l.Precio = v ?? 0m)" /> } else { @l.Precio.ToString("N2") }</td>
                                 <td class="numero">@if (Editable) { <CampoDeValor Decimales="2" Valor="@l.Descuento" ValorChanged="@(v => l.Descuento = v ?? 0m)" /> } else { @l.Descuento.ToString("N2") }</td>
                                 @if (Editable) { <td><SfButton CssClass="e-flat" IconCss="e-icons e-trash" OnClick="@(() => _lineas.RemoveAt(indice))" title="Quitar la línea" /></td> }

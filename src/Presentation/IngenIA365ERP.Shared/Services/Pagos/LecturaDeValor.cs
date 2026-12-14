@@ -10,6 +10,10 @@ namespace IngenIA365ERP.Shared.Services.Pagos;
 /// «50 000» y «1,250,000» valen lo mismo que sin separadores; «12.5» no se entiende y se dice.</item>
 /// <item>Con decimales, la coma es la coma decimal («12,5»), el punto es de miles si arma grupos de tres («12.500») y si no, decimal
 /// («12.5»); con los dos, el último que aparece es el decimal («1.234,56» o «1,234.56»).</item>
+/// <item>En una cantidad (unidades, peso, volumen, factor; <c>cantidad = true</c>), un número que empieza por cero no puede ser de
+/// miles (decisión del dueño, 2026-12-14): «0.125» y «00.125» son 0,125, y «0.125.000» o «0.125,5» no se entienden y se dice. Lo demás
+/// se lee igual que el dinero: «15.680» y «1.500» siguen siendo de miles (pedido del 2026-12-10 para Compras) y los decimales van con
+/// coma. En dinero «0.125» sigue siendo 125.</item>
 /// </list>
 /// Se muestra con la cultura es-CO (miles con punto, decimales con coma). Pura y sin estado: la usa <c>CampoDeValor</c>.
 /// </summary>
@@ -36,9 +40,10 @@ public static class LecturaDeValor
 
     /// <summary>
     /// Lee lo escrito. Devuelve <c>Valido=false</c> y un motivo si no se entiende. Vacío es válido y vale nulo.
-    /// Admite «$» y espacios; el signo menos, sólo si <paramref name="permiteNegativos"/>.
+    /// Admite «$» y espacios; el signo menos, sólo si <paramref name="permiteNegativos"/>. Con <paramref name="cantidad"/>, lo escrito
+    /// es una cantidad y no dinero: «0.125» es 0,125.
     /// </summary>
-    public static (bool Valido, decimal? Valor, string? Motivo) Leer(string? texto, int decimales = 0, bool permiteNegativos = false)
+    public static (bool Valido, decimal? Valor, string? Motivo) Leer(string? texto, int decimales = 0, bool permiteNegativos = false, bool cantidad = false)
     {
         var t = (texto ?? "").Replace("$", "").Replace(" ", " ").Trim();
         if (t.Length == 0) return (true, null, null);
@@ -57,14 +62,23 @@ public static class LecturaDeValor
         var puntos = t.Count(c => c == '.');
         var comas = t.Count(c => c == ',');
         string enteros, fraccion = "";
+        var empiezaEnCero = t.TakeWhile(char.IsAsciiDigit).ToArray() is { Length: > 0 } primeros && primeros.All(c => c == '0');
 
-        if (puntos == 0 && comas == 0)
+        if (cantidad && empiezaEnCero && puntos + comas > 1)
+        {
+            return (false, null, "No se entiende la cantidad: si empieza por cero no lleva puntos de miles; los decimales van con coma (0,125).");
+        }
+        else if (cantidad && empiezaEnCero && puntos == 1)
+        {
+            var i = t.IndexOf('.'); enteros = t[..i]; fraccion = t[(i + 1)..];
+        }
+        else if (puntos == 0 && comas == 0)
         {
             enteros = t;
         }
         else if (decimales <= 0)
         {
-            if (!SonMiles(t)) return (false, null, "En pesos no hay decimales: escriba el valor entero (50000 o 50.000).");
+            if (!SonMiles(t)) return (false, null, cantidad ? "Esta cantidad es entera: escríbala sin decimales." : "En pesos no hay decimales: escriba el valor entero (50000 o 50.000).");
             enteros = t;
         }
         else if (puntos > 0 && comas > 0)
@@ -88,7 +102,8 @@ public static class LecturaDeValor
             else return (false, null, "No se entiende el valor: use el punto para los miles y la coma para los decimales.");
         }
 
-        if (fraccion.Length > Math.Max(0, decimales)) return (false, null, $"Admite hasta {decimales} decimales.");
+        if (fraccion.Length > Math.Max(0, decimales))
+            return (false, null, decimales <= 0 && cantidad ? "Esta cantidad es entera: escríbala sin decimales." : $"Admite hasta {decimales} decimales.");
         var digitos = new string(enteros.Where(char.IsAsciiDigit).ToArray());
         if (digitos.Length == 0) digitos = "0";
         var numero = fraccion.Length > 0 ? digitos + "." + fraccion : digitos;

@@ -212,6 +212,11 @@ El valor es `decimal?`. `PermiteNegativos` admite negativos. Por dentro siguen s
 `SfNumericTextBox`: éste leyó mal 17 de 44 casos («12.5» en un campo de dos decimales quedó en 125,00) y el campo actual, ninguno
 (etapa 0, `research.md` §1). Una pantalla no escribe `CampoDeValor` directo.
 
+En una cantidad, un número que empieza por cero tiene punto decimal: «0.125» y «0,125» son 0,125 (decisión del dueño del
+2026-12-14). Lo demás se lee como en el dinero: «1.500» y «15.680» son de miles, y los decimales van con coma. En `CampoDinero`,
+«0.125» sigue siendo 125. `CampoCantidad` y la columna de cantidad de `LineasDeDocumento` ya lo hacen; un `CampoDeValor` de las
+pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`.
+
 ### Fecha y rango — `CampoFecha` y `RangoDeFechas`
 
 ```razor

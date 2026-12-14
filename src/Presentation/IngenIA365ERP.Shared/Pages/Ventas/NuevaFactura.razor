@@ -168,7 +168,7 @@
                                                     }
                                                 </td>
                                             }
-                                            <td class="numero"><CampoDeValor Id="@($"linea-{indice}-cantidad")" Decimales="4" Valor="@l.Cantidad" data-lector="#factura-producto"
+                                            <td class="numero"><CampoDeValor Id="@($"linea-{indice}-cantidad")" Decimales="4" EsCantidad="true" Valor="@l.Cantidad" data-lector="#factura-producto"
                                                                              ValorChanged="@(v => CambiarCantidad(l, v))"
                                                                              Ayuda="@(DesdeRemisiones ? "Lo que se factura de esta línea de la remisión: puede bajarlo para facturar en parte. Enter pasa a la línea siguiente." : "La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto.")" /></td>
                                             <td class="numero"><CampoDeValor Id="@($"linea-{indice}-precio")" Decimales="2" Deshabilitado="@DesdeRemisiones" Valor="@l.Precio" Placeholder="@LecturaDeValor.MostrarMonto(guardada?.ListPrice ?? l.PrecioDeLista)"

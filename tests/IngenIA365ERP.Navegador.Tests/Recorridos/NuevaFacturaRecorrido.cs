@@ -10,7 +10,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Recorrido 8 — Nueva factura (<c>/ventas/facturas/nueva</c>): el cliente con F4, una línea por código y otra con el lector, el
 /// pago de contado en los medios (F10) y confirmar (F10); Enter abre una nueva. Los pagos en efectivo van a la caja del punto de
-/// venta que la siembra deja abierta al administrador.
+/// venta que la siembra deja abierta al administrador. En la cantidad, «0.125» es 0,125 (decisión del dueño, 2026-12-14).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "nueva-factura")
@@ -58,6 +58,13 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
         await TeclaAsync("Enter");
         await CursorEnAsync("#linea-0-cantidad", "Enter con el código del producto");
         await Expect(lineas).ToHaveCountAsync(1);
+        // 036 (decisión del dueño, 2026-12-14): «0.125» en la cantidad es 0,125, no 125. Se prueba y se le pone su cantidad.
+        await DigitarAsync("0.125", "cantidad con punto decimal");
+        await TeclaAsync("Enter");
+        await Expect(Pagina.Locator("#linea-0-cantidad")).ToHaveValueAsync("0,1250");
+        await CursorEnAsync("#linea-0-precio", "Enter en la cantidad");
+        await PonerCursorAsync("#linea-0-cantidad");
+        await TeclaAsync("Control+A");
         await DigitarValorAsync("2", "cantidad de la línea 1");
         await TeclaAsync("Enter");
         await CursorEnAsync("#linea-0-precio", "Enter en la cantidad");

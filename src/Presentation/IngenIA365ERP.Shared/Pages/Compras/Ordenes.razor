@@ -522,7 +522,7 @@
         if (Editable)
         {
             @* 2026-12-10: CampoDeValor lee «15.680» como quince mil seiscientos ochenta (el campo numérico del navegador lo leía como 15,68). *@
-            <CampoDeValor Id="@id" Decimales="@(formato == "N4" ? 4 : 2)" DecimalesSoloSiHay="@(formato == "N4")" Valor="@valor" ValorChanged="@(v => fijar(v ?? 0m))"
+            <CampoDeValor Id="@id" Decimales="@(formato == "N4" ? 4 : 2)" DecimalesSoloSiHay="@(formato == "N4")" EsCantidad="@(formato == "N4")" Valor="@valor" ValorChanged="@(v => fijar(v ?? 0m))"
                           data-lector="@(id is null ? null : "#compra-producto")" />
         }
         else
