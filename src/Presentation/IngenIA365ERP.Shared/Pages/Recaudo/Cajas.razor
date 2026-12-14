@@ -272,7 +272,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _politica = await Cliente.PoliticaAsync();
+        using (_carga.Iniciar()) _politica = await Cliente.PoliticaAsync(); // 036: ya «Buscando»; antes, mientras llegaba, decía «No hay cajas».
         await CargarAsync();
     }
 
