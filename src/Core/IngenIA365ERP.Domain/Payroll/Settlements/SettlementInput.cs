@@ -254,6 +254,9 @@ public sealed record SettlementPolicies
 
     public ModoDeTopesAnuales RetefteTopesAnualesModo { get; init; } = ModoDeTopesAnuales.Mensualizado;
 
+    /// <summary>El mismo piso de la ordinaria para las incapacidades del período pendiente (<c>IncapacidadPisoSalarioMinimo</c>).</summary>
+    public bool SickLeaveMinimumWageFloor { get; init; } = true;
+
     /// <summary>Fecha del primer período de nómina de la cooperativa (<c>ArranqueNominaFecha</c>): quien ingresó antes necesita saldo inicial.</summary>
     public DateTime? PayrollStartDate { get; init; }
 }
