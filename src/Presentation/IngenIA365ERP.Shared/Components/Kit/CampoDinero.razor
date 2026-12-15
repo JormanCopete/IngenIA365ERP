@@ -5,7 +5,7 @@
    sólo si el valor los tiene («50000», «46782,35»). Lo que no se entiende queda escrito y su motivo se dice debajo. *@
 <MarcoDeCampo Campo="this">
     <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender"
-                  Decimales="@(SinCentavos ? 0 : 2)" DecimalesSoloSiHay="true" PermiteNegativos="@PermiteNegativos"
+                  Decimales="@(SinCentavos ? 0 : 2)" DecimalesSoloSiHay="true" PermiteNegativos="@PermiteNegativos" Minimo="@Minimo" Maximo="@Maximo"
                   Placeholder="@Placeholder" Deshabilitado="@Deshabilitado" SoloLectura="@SoloLectura" @attributes="AtributosDelControl()" />
 </MarcoDeCampo>
 
@@ -14,6 +14,11 @@
     [Parameter] public bool SinCentavos { get; set; }
 
     [Parameter] public bool PermiteNegativos { get; set; }
+
+    /// <summary>El menor y el mayor valor admitidos. Lo que se sale no se acepta y el campo dice el tope.</summary>
+    [Parameter] public decimal? Minimo { get; set; }
+
+    [Parameter] public decimal? Maximo { get; set; }
 
     private string? _motivo;
 

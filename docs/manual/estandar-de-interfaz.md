@@ -233,6 +233,27 @@ dejaría un punto que ya no es de miles. Deshabilitado o de sólo lectura, y en 
 Las cantidades de Ventas, el punto de venta e Inventario van igual desde el 2026-12-15; antes usaban `type="number"`, que según el
 equipo leía «1,5» como 15. Lo vigila `LasCantidadesNoUsanElCampoNumericoDelNavegador`.
 
+**Un valor con decimales no va en `SfNumericTextBox`**: en español se salta el punto y «1.5» queda en 15, sin aviso. Los enteros sí
+pueden. Lo vigila `LosDecimalesNoUsanElCampoNumericoDeSyncfusion`, con la lista de lo que falta por pasar.
+
+El campo conserva el valor anterior cuando no acepta lo escrito. Por eso, en una pantalla de hoy, el formulario va dentro de
+`ValoresDelFormulario` y al guardar pregunta primero:
+
+```razor
+<ValoresDelFormulario @ref="_valores">
+    <CampoCantidad Etiqueta="Tarifa (%)" Decimales="2" Maximo="100" @bind-Valor="_tarifa" />
+</ValoresDelFormulario>
+```
+
+```csharp
+if (await _valores.FaltaCorregirAsync()) return;   // avisa el motivo y lleva el cursor al campo
+```
+
+Si el formulario tiene `SfTab`, pregunta lo mismo en `TabEvents.Selecting` y cancela: al cambiar de pestaña Syncfusion quita el campo, y con
+él lo que faltaba corregir (ver `Empleados.razor`).
+
+`Minimo` y `Maximo` no acercan el valor al tope, como hacía Syncfusion: no lo aceptan y el motivo dice cuál es el tope.
+
 ### Fecha y rango — `CampoFecha` y `RangoDeFechas`
 
 ```razor

@@ -75,8 +75,8 @@ else
 {
     @* Velo de la ficha mientras se guardan los datos laborales; el guardado ya deshabilita el botón. *@
     <IndicadorDeCarga Cargando="@_saving" Texto="Guardando…">
-    <SfTab>
-        <TabItems>
+    <ValoresDelFormulario @ref="_valores"><SfTab>
+        <TabEvents Selecting="@(async (SelectingEventArgs e) => e.Cancel = await _valores.FaltaCorregirAsync("No se cambió de pestaña"))" /><TabItems>
             @* ===== Tab 1: Datos Personales (read-only, vienen de Persona) ===== *@
             <TabItem>
                 <ChildContent>
@@ -128,10 +128,7 @@ else
                 <ContentTemplate>
                     <div class="rejilla-campos panel-pestana">
                         <div>
-                            <label>Salario Base <span style="color:var(--peligro-texto)">*</span></label>
-                            <SfNumericTextBox TValue="decimal" @bind-Value="_labor.BaseSalary"
-                                              Format="N2" Min="0" Step="50000m"
-                                              ValueChange="@((Syncfusion.Blazor.Inputs.ChangeEventArgs<decimal> e) => MarkChanged())" />
+                            <CampoDinero Etiqueta="Salario Base" Obligatorio="true" Valor="@_labor.BaseSalary" ValorChanged="@(v => { _labor.BaseSalary = v ?? 0m; MarkChanged(); })" />
                         </div>
                         <div>
                             <label>Tipo de Contrato <span style="color:var(--peligro-texto)">*</span></label>
@@ -487,7 +484,7 @@ else
                 </ContentTemplate>
             </TabItem>
         </TabItems>
-    </SfTab>
+    </SfTab></ValoresDelFormulario>
     </IndicadorDeCarga>
 }
 
@@ -503,6 +500,7 @@ else
     private bool _loading = true;
     private bool _hasChanges;
     private bool _saving;
+    private ValoresDelFormulario _valores = null!;
     private FichaEmpleadoDto? _employee;
     private LaborData _labor = new();
 
@@ -646,7 +644,7 @@ else
 
     private async Task SaveLaborData()
     {
-        if (_saving || _employee is null) return;
+        if (_saving || _employee is null || await _valores.FaltaCorregirAsync()) return;
 
         if (_labor.BaseSalary <= 0)
         {

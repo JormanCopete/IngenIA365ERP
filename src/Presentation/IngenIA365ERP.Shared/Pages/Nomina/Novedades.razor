@@ -135,7 +135,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardando" Texto="Guardando…">
-            <EditForm Model="_form" OnValidSubmit="GuardarNovedad">
+            <EditForm Model="_form" OnValidSubmit="GuardarNovedad"><ValoresDelFormulario @ref="_valores">
                 <DataAnnotationsValidator />
                 <div class="pagina">
                     @if (_corrigiendo is null)
@@ -199,11 +199,11 @@
                     {
                         @if (_concepto.RequiresQuantity || (_concepto.CalculationKind == "QuantityTimesUnit" && !_concepto.RequiresDates))
                         {
-                            <SfNumericTextBox TValue="decimal?" @bind-Value="_form.Quantity" Placeholder="@($"Cantidad ({_concepto.UnidadTexto})")" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0" />
+                            <CampoCantidad Etiqueta="@($"Cantidad ({_concepto.UnidadTexto})")" Decimales="2" @bind-Valor="_form.Quantity" />
                         }
                         @if (_concepto.RequiresAmount || _concepto.CalculationKind == "FixedAmount" && !_concepto.IsAutomatic && _concepto.FixedAmount is null)
                         {
-                            <SfNumericTextBox TValue="decimal?" @bind-Value="_form.Amount" Placeholder="Valor" FloatLabelType="FloatLabelType.Always" Format="N0" Min="0" />
+                            <CampoDinero Etiqueta="Valor" @bind-Valor="_form.Amount" />
                         }
                         @if (_concepto.RequiresDates)
                         {
@@ -235,7 +235,7 @@
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarNovedad = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" type="submit" Disabled="@_guardando">Guardar</SfButton>
                 </div>
-            </EditForm>
+            </ValoresDelFormulario></EditForm>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -295,7 +295,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardando" Texto="Guardando…">
-            <EditForm Model="_salario" OnValidSubmit="GuardarCambioSalario">
+            <EditForm Model="_salario" OnValidSubmit="GuardarCambioSalario"><ValoresDelFormulario @ref="_valoresDeSalario">
                 <DataAnnotationsValidator />
                 <div class="pagina">
                     <div class="campo">
@@ -327,7 +327,7 @@
                         }
                         <ValidationMessage For="() => _salario.EmpleadoId" />
                     </div>
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_salario.NewSalary" Placeholder="Salario nuevo" FloatLabelType="FloatLabelType.Always" Format="N0" Min="0" />
+                    <CampoDinero Etiqueta="Salario nuevo" Valor="@_salario.NewSalary" ValorChanged="@(v => _salario.NewSalary = v ?? 0m)" />
                     <ValidationMessage For="() => _salario.NewSalary" />
                     <SfDatePicker TValue="DateTime" @bind-Value="_salario.EffectiveFrom" Placeholder="Fecha de efecto" FloatLabelType="FloatLabelType.Always" />
                     <SfTextBox @bind-Value="_salario.Reason" Placeholder="Motivo" FloatLabelType="FloatLabelType.Always" />
@@ -351,7 +351,7 @@
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarSalario = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" type="submit" Disabled="@_guardando">Guardar</SfButton>
                 </div>
-            </EditForm>
+            </ValoresDelFormulario></EditForm>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -449,7 +449,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardando" Texto="Guardando…">
-            <EditForm Model="_nuevaRecurrente" OnValidSubmit="GuardarRecurrente">
+            <EditForm Model="_nuevaRecurrente" OnValidSubmit="GuardarRecurrente"><ValoresDelFormulario @ref="_valoresDeRecurrente">
                 <DataAnnotationsValidator />
                 <div class="formulario">
                     <label>Empleado
@@ -478,8 +478,8 @@
                             }
                         </select>
                     </label>
-                    <label>Cantidad <SfNumericTextBox TValue="decimal?" @bind-Value="_nuevaRecurrente.Quantity" Format="0.##" Min="0" ShowSpinButton="false" /></label>
-                    <label>Valor <SfNumericTextBox TValue="decimal?" @bind-Value="_nuevaRecurrente.Amount" Format="N0" Min="0" ShowSpinButton="false" /></label>
+                    <CampoCantidad Etiqueta="Cantidad" Decimales="2" @bind-Valor="_nuevaRecurrente.Quantity" />
+                    <CampoDinero Etiqueta="Valor" @bind-Valor="_nuevaRecurrente.Amount" />
                     <label>Desde <SfDatePicker TValue="DateTime" @bind-Value="_nuevaRecurrente.StartDate" Format="dd/MM/yyyy" /></label>
                     <label>Hasta (opcional) <SfDatePicker TValue="DateTime?" @bind-Value="_nuevaRecurrente.EndDate" Format="dd/MM/yyyy" /></label>
                     <label>Cuotas (opcional) <SfNumericTextBox TValue="int?" @bind-Value="_nuevaRecurrente.TotalInstallments" Min="1" Format="0" /></label>
@@ -498,7 +498,7 @@
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarNuevaRecurrente = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" type="submit" Disabled="@(_guardando || _nuevaRecurrente.Empleado is null)">Guardar</SfButton>
                 </div>
-            </EditForm>
+            </ValoresDelFormulario></EditForm>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -533,7 +533,7 @@
     private List<ConceptoDto> _conceptos = [];
     private string _buscar = string.Empty, _filtroNaturaleza = string.Empty, _filtroEstado = string.Empty, _filtroOrigen = string.Empty;
 
-    private bool _mostrarNovedad, _mostrarAnular, _mostrarHistorial, _mostrarSalario, _guardando;
+    private bool _mostrarNovedad, _mostrarAnular, _mostrarHistorial, _mostrarSalario, _guardando; private ValoresDelFormulario? _valores, _valoresDeSalario, _valoresDeRecurrente;
     private string _tituloNovedad = string.Empty;
     private FormNovedad _form = new();
     private ConceptoDto? _concepto;
@@ -623,7 +623,7 @@
 
     private async Task GuardarRecurrente()
     {
-        if (_nuevaRecurrente.Empleado is null || _guardando) return;
+        if (_nuevaRecurrente.Empleado is null || _guardando || await _valoresDeRecurrente!.FaltaCorregirAsync()) return;
         _guardando = true;
         try
         {
@@ -747,7 +747,7 @@
 
     private async Task GuardarNovedad()
     {
-        if (_guardando) return;
+        if (_guardando || await _valores!.FaltaCorregirAsync()) return;
         _guardando = true;
         try
         {
@@ -842,7 +842,7 @@
 
     private async Task GuardarCambioSalario()
     {
-        if (_guardando) return;
+        if (_guardando || await _valoresDeSalario!.FaltaCorregirAsync()) return;
         if (_salario.Empleado is null) { await Notification.WarningAsync("Elegí el empleado."); return; }
         _guardando = true;
         try

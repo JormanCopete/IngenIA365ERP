@@ -7,6 +7,7 @@
 @inject NominaClient Nomina
 @inject INotificationService Notification
 
+<ValoresDelFormulario @ref="_valores">
 <div class="panel-pestana">
     @if (_datos is null)
     {
@@ -56,7 +57,7 @@
                     @foreach (var t in _tasas)
                     {
                         <tr>
-                            <td><SfNumericTextBox TValue="decimal" @bind-Value="t.RatePercent" Decimals="3" Min="0" Max="100" /></td>
+                            <td><CampoCantidad Decimales="3" Valor="@t.RatePercent" ValorChanged="@(v => t.RatePercent = v ?? 0m)" Maximo="100" /></td>
                             <td><SfDatePicker TValue="DateTime" @bind-Value="t.ValidFrom" /></td>
                             <td><SfDatePicker TValue="DateTime?" @bind-Value="t.ValidTo" Placeholder="abierta" /></td>
                             <td><SfButton CssClass="e-flat e-small e-danger" IconCss="e-icons e-trash" type="button" OnClick="@(() => _tasas.Remove(t))" /></td>
@@ -85,8 +86,8 @@
                                 <option value="AfcSavings">Ahorro AFC</option>
                             </select>
                         </td>
-                        <td><SfNumericTextBox TValue="decimal?" @bind-Value="d.MonthlyAmount" Format="N0" Min="0" /></td>
-                        <td><SfNumericTextBox TValue="decimal?" @bind-Value="d.Percent" Decimals="2" Min="0" Max="100" /></td>
+                        <td><CampoDinero @bind-Valor="d.MonthlyAmount" /></td>
+                        <td><CampoCantidad Decimales="2" @bind-Valor="d.Percent" Maximo="100" /></td>
                         <td><SfDatePicker TValue="DateTime" @bind-Value="d.ValidFrom" /></td>
                         <td><SfDatePicker TValue="DateTime?" @bind-Value="d.ValidTo" Placeholder="abierta" /></td>
                         <td><SfButton CssClass="e-flat e-small e-danger" IconCss="e-icons e-trash" type="button" OnClick="@(() => _deducciones.Remove(d))" /></td>
@@ -102,6 +103,7 @@
         </div>
     }
 </div>
+</ValoresDelFormulario>
 
 @code {
     [Parameter, EditorRequired] public Guid EmployeeId { get; set; }
@@ -113,6 +115,7 @@
     private List<FilaTasa> _tasas = [];
     private List<FilaDeduccion> _deducciones = [];
     private bool _guardando;
+    private ValoresDelFormulario _valores = null!;
 
     protected override async Task OnParametersSetAsync()
     {
@@ -136,7 +139,7 @@
 
     private async Task Guardar()
     {
-        if (_guardando) return;
+        if (_guardando || await _valores.FaltaCorregirAsync()) return;
         _guardando = true;
         try
         {
