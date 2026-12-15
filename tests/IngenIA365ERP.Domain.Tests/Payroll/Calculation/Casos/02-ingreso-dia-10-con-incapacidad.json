@@ -1,6 +1,6 @@
 {
   "nombre": "Ingreso el día 10 con salario mínimo e incapacidad de 3 días",
-  "descripcion": "Ingresa el 10 de marzo: 21 días comerciales. Incapacidad general del 20 al 22 (3 días) al 66,67 % a cargo del empleador; el salario se liquida por 18 días y el auxilio de transporte se proporciona a los 18 días pagados. La incapacidad entra al IBC y a la base prestacional pero no a los devengos salariales (vacaciones).",
+  "descripcion": "Ingresa el 10 de marzo: 21 días comerciales. Incapacidad general del 20 al 22 (3 días): el 66,67 % del valor día (38.910,95) queda por debajo del salario mínimo diario y se paga el piso, 3 × 58.363,50 = 175.090,50; el salario se liquida por 18 días y el auxilio de transporte se proporciona a los 18 días pagados. La incapacidad entra al IBC y a la base prestacional pero no a los devengos salariales (vacaciones). El neto sin redondear es 1.277.039,78 y las líneas redondeadas suman 1.277.041: el ajuste es -1.",
   "periodo": { "inicio": "2026-03-01", "fin": "2026-03-31", "periodicidad": "Monthly" },
   "empleado": {
     "nombre": "Bruno Díaz", "clase": "Standard", "ingreso": "2026-03-10",
@@ -14,12 +14,13 @@
   "politicas": { "redondeo": "Peso", "exoneracion": false },
   "esperado": {
     "lineas": {
-      "SALARIO": 1050543, "AUX_TRANSPORTE": 149457, "INCAP_GENERAL": 116733,
-      "SALUD_EMP": 46691, "PENSION_EMP": 46691, "FSP": 0, "RETEFTE": 0,
-      "SALUD_EMPLEADOR": 99218, "PENSION_EMPLEADOR": 140073, "ARL": 6093, "SENA": 23346, "ICBF": 35018, "CAJA": 46691,
-      "PROV_CESANTIAS": 109684, "PROV_INT_CESANTIAS": 13167, "PROV_PRIMA": 109684, "PROV_VACACIONES": 43808
+      "SALARIO": 1050543, "AUX_TRANSPORTE": 149457, "INCAP_GENERAL": 175091,
+      "SALUD_EMP": 49025, "PENSION_EMP": 49025, "FSP": 0, "RETEFTE": 0,
+      "SALUD_EMPLEADOR": 104179, "PENSION_EMPLEADOR": 147076, "ARL": 6398, "SENA": 24513, "ICBF": 36769, "CAJA": 49025,
+      "PROV_CESANTIAS": 114545, "PROV_INT_CESANTIAS": 13751, "PROV_PRIMA": 114545, "PROV_VACACIONES": 43808,
+      "AJUSTE_REDONDEO": -1
     },
-    "totales": { "devengos": 1316733, "deducciones": 93382, "aportesEmpleador": 350439, "provisiones": 276343, "neto": 1223351, "ajusteRedondeo": 0 },
+    "totales": { "devengos": 1375090, "deducciones": 98050, "aportesEmpleador": 367960, "provisiones": 286649, "neto": 1277040, "ajusteRedondeo": -1 },
     "banderas": "None", "diasPagados": 18, "diasAusencia": 3
   }
 }

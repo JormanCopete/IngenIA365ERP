@@ -63,7 +63,7 @@ public static class PendingNoveltiesRule
                 Novelties = ctx.Input.PendingNovelties,
                 Concepts = ctx.Input.Concepts,
                 Parameters = ctx.Input.Parameters,
-                Policies = new CalculationPolicies { Rounding = ctx.Policies.Rounding },
+                Policies = new CalculationPolicies { Rounding = ctx.Policies.Rounding, SickLeaveMinimumWageFloor = ctx.Policies.SickLeaveMinimumWageFloor },
             },
             Parameters = ctx.Parameters,
             Concepts = ctx.Concepts,

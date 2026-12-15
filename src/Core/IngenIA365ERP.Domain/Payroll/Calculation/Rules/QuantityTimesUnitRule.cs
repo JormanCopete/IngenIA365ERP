@@ -9,7 +9,7 @@ namespace IngenIA365ERP.Domain.Payroll.Calculation.Rules;
 /// según parámetro, por el factor de recargo), días de incapacidad, licencia o
 /// vacaciones (día = salario / 30, por el porcentaje que corresponda). La cantidad es
 /// la de la novedad o los días de sus fechas dentro del período; el salario, el vigente
-/// en la fecha de la novedad.
+/// en la fecha de la novedad. El día de incapacidad general tiene piso (<see cref="SickLeaveFloor"/>).
 /// </summary>
 public sealed class QuantityTimesUnitRule : ICalculationRule
 {
@@ -99,6 +99,20 @@ public sealed class QuantityTimesUnitRule : ICalculationRule
                 : $"Porcentaje de la definición ({Fmt.Pct(fraccion)})", fraccion * 100m);
         }
         exp.Parameter ??= parametro;
+
+        // --- piso de la incapacidad general: se paga el día completo del piso, sin porcentaje ---
+        if (SickLeaveFloor.Resolve(concept, unitKind, unidad, unidad * factor * fraccion, ctx) is { } piso)
+        {
+            exp.Step("Valor día con el porcentaje", unidad * factor * fraccion);
+            exp.Step(piso.CappedBySalary
+                ? $"Piso: su propio salario diario, que es menor que el salario mínimo diario ({piso.Parameter.Code} {Fmt.Money(piso.MinimumDaily)})"
+                : $"Piso: salario mínimo diario ({piso.Parameter.Code} vigente desde {Fmt.Date(piso.Parameter.ValidFrom)} / {CalendarConventions.DaysPerMonth})", piso.Daily);
+            exp.Note("Se aplica el piso", "El día de incapacidad general no se paga por debajo del salario mínimo diario (política IncapacidadPisoSalarioMinimo).");
+            exp.Parameter = piso.Parameter;
+            unidad = piso.Daily;
+            factor = 1m;
+            fraccion = 1m;
+        }
 
         var valor = cantidad * unidad * factor * fraccion;
         exp.Factor = factor * fraccion;

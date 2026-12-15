@@ -54,6 +54,12 @@ public sealed record CalculationPolicies
     public bool CotizaArlEnVacaciones { get; init; }
 
     /// <summary>
+    /// Si el día de incapacidad general tiene como piso el salario mínimo diario (política
+    /// <c>IncapacidadPisoSalarioMinimo</c>, «sí» por defecto; <see cref="Rules.SickLeaveFloor"/>).
+    /// </summary>
+    public bool SickLeaveMinimumWageFloor { get; init; } = true;
+
+    /// <summary>
     /// Feature 014 (decisión del dueño del 2026-10-18, D37): el orden de los descuentos de la Cartera dentro de las deducciones autorizadas
     /// —aportes, créditos y ahorros—, de la política <c>PrelacionDescuentosDeCartera</c> de la cooperativa, con vigencia. Por defecto aportes → créditos →
     /// ahorros (E-02).
