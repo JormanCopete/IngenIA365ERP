@@ -190,6 +190,12 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    antes. **Al salir de cada campo** la línea se valida con las reglas de la cuenta —las mismas con que se contabiliza— y el error se ve debajo de la
    línea.
 
+   **Lo que la cuenta pide lo dice el servidor** con cada línea guardada, como está hoy en el plan de cuentas. Por eso una cuenta habilitada para
+   Ajustes después de abrir la nota sigue mostrando su centro de costo, su cruce o su sucursal después de guardar. Hasta el 2026-12-11 la pantalla
+   tomaba las reglas de la lista de cuentas leída al abrir: con una cuenta habilitada después, al guardar desaparecía el centro de costo que la
+   cuenta exigía y la revisión rechazaba la nota sin forma de corregirla (había que recargar la página). La cuenta que propone el motivo se vuelve a
+   leer si no estaba en esa lista.
+
    **Con el teclado** (y con los botones de la barra de abajo):
 
    | Tecla | Qué hace |

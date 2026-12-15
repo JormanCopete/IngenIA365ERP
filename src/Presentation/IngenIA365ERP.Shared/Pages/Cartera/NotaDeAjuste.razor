@@ -624,8 +624,15 @@
             AccountBranchPublicId = l.AccountBranchPublicId, CrossDocument = l.CrossDocument, CrossDocumentType = l.CrossDocumentType, Detail = l.Detail,
             ReceiptNumber = l.ReceiptNumber, ModalidadAMano = l.LoanModality is not null || l.AccountModality is not null,
             Descripcion = DescripcionDeLinea(l), ThirdPartyName = l.ThirdPartyName,
-            Cuenta = l.AccountPublicId is { } cuenta ? CuentaDe(cuenta, l.AccountCode, l.AccountName) : null,
+            Cuenta = l.AccountRules is { } reglas ? Convertir(reglas)
+                : l.AccountPublicId is { } cuenta ? CuentaDe(cuenta, l.AccountCode, l.AccountName) : null,
         }).ToList();
+        // Las reglas que trae cada línea ponen al día la lista leída al abrir: una cuenta habilitada después también sirve a la cuenta que propone el motivo.
+        foreach (var reglas in nota.Lines.Select(l => l.AccountRules).OfType<CuentaDeAjusteDto>())
+        {
+            _cuentas.RemoveAll(c => c.PublicId == reglas.PublicId);
+            _cuentas.Add(reglas);
+        }
         if (_activa >= _filas.Count) _activa = _filas.Count - 1;
         _sucia = false;
         if (!nota.Actions.CanReview) _revision = null;
@@ -738,11 +745,11 @@
         _filas.Where(f => f.PersonPublicId == persona).Sum(f => (TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? -1m : 1m) * (f.Amount ?? 0m));
 
     /// <summary>F6: una línea contable con la cuenta que propone el motivo por la diferencia de la persona de la línea activa, al lado que la cuadra.</summary>
-    private Task CuadrarAsync()
+    private async Task CuadrarAsync()
     {
-        if (FilaActiva is not { PersonPublicId: { } persona } activa) return Task.CompletedTask;
+        if (FilaActiva is not { PersonPublicId: { } persona } activa) return;
         var diferencia = DiferenciaDe(persona);
-        if (diferencia == 0m) return Task.CompletedTask;
+        if (diferencia == 0m) return;
         var nueva = AgregarFila();
         var f = _filas[nueva];
         f.Kind = "LedgerAccount";
@@ -754,9 +761,9 @@
             f.AccountCode = motivo.ProposedAccountCode;
             f.Cuenta = CuentaDe(propuesta, motivo.ProposedAccountCode, motivo.ProposedAccountName);
         }
-        _ = ValidarFilaAsync(f);
         _enfocarFila = nueva;
-        return Task.CompletedTask;
+        await CompletarReglasAsync(f);
+        _ = ValidarFilaAsync(f);
     }
 
     private void QuitarFila(int indice)
@@ -862,6 +869,7 @@
         f.Cuenta = f.AccountPublicId is { } propuesta ? CuentaDe(propuesta, f.AccountCode, MotivoElegido?.ProposedAccountName) : null;
         f.Problemas = [];
         Marcar();
+        await CompletarReglasAsync(f);
         if (f.PersonPublicId is { } p && (TextosDeNotasDeAjuste.LlevaProducto(f.Kind) || f.Kind is "Advance" or "CreditBalance")) await OpcionesAsync(p);
         Sugerir(f);
     }
@@ -906,6 +914,19 @@
     private CuentaBuscadaDto CuentaDe(Guid cuenta, string? codigo, string? nombre) =>
         _cuentas.FirstOrDefault(c => c.PublicId == cuenta) is { } c ? Convertir(c)
             : new CuentaBuscadaDto(cuenta, codigo ?? "", nombre ?? "", "", false, false, false, false, false);
+
+    /// <summary>
+    /// 2026-12-11: la cuenta que propone el motivo puede haberse habilitado para Ajustes después de abrir la pantalla; sin estar en la lista leída al
+    /// abrir, la línea quedaba sin reglas (sin centro de costo ni cruce que elegir). Se vuelve a leer por su código y se ponen sus reglas.
+    /// </summary>
+    private async Task CompletarReglasAsync(Fila f)
+    {
+        if (f.AccountPublicId is not { } cuenta || _cuentas.Any(c => c.PublicId == cuenta) || string.IsNullOrWhiteSpace(f.AccountCode)) return;
+        var r = await Notas.CuentasAsync(f.AccountCode, 50);
+        if (!r.IsSuccess || r.Value?.FirstOrDefault(c => c.PublicId == cuenta) is not { } leida) return;
+        _cuentas.Add(leida);
+        if (f.AccountPublicId == cuenta) f.Cuenta = Convertir(leida);
+    }
 
     private static CuentaBuscadaDto Convertir(CuentaDeAjusteDto c) =>
         new(c.PublicId, c.Code, c.Name, c.Nature, c.RequiresThirdParty, c.RequiresCrossDocument, c.RequiresCostCenter, c.RequiresBranch, c.RequiresTaxBase);
