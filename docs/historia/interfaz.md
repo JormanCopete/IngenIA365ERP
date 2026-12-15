@@ -130,3 +130,18 @@
   `data-enter="propio"` y su manejador de teclas, que no redibuja la lista.
 - **Hallazgo**: la clase de estado avisa a la página (`AlCargar`) con la carga todavía encendida. En la versión de hoy el evento de la
   tecla redibuja después; sin ese redibujo la lista se quedaba en «Cargando…». La lista se redibuja una vez al terminar si llegaron filas.
+
+## El punto es siempre decimal (feature 036, decisión del dueño, 2026-12-15)
+
+- **La regla**: en cantidades, peso, volumen, factor, porcentajes y dinero, un solo separador —punto o coma— es el decimal: «1.500» es
+  1,5 y «15.680» es 15,68. Los miles se escriben sin separar. Reemplaza el pedido del 2026-12-10 («15.680» = quince mil en Compras) y la
+  regla del 2026-12-14 (sólo «0.xxx» era decimal). El dueño la confirmó sabiendo que deshace lo primero.
+- **Por qué**: la mayoría de los campos de la aplicación ya leían el punto como decimal (los del navegador, `type="number"`), y los
+  propios (`CampoDeValor`) lo leían de miles. La misma tecla daba dos números según la pantalla.
+- **Donde no caben los decimales escritos** no se adivina: «50.000» en pesos enteros o con dos decimales no es cincuenta ni cincuenta
+  mil; el campo no lo acepta y dice «si son miles, escriba 50000».
+- **Ida y vuelta**: un campo que se puede editar muestra el valor sin puntos de miles (`LecturaDeValor.ParaEditar`). Se descartó dar
+  formato al salir y quitarlo al entrar: en la app instalable el cambio llega después de la selección, y lo digitado se sumaría a lo
+  que había.
+- **Varios separadores** se aceptan sólo sin otra lectura posible («1.234,56», «1,234.56», «1.234.567»), para lo que se pega.
+- **La coma del campo del navegador**: `type="number"` la pierde según el equipo («1,5» queda en 15). Por eso Compras no vuelve a él.

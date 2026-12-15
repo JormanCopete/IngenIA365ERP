@@ -22,7 +22,7 @@ pantalla: las que lo usaban están en la lista de pendientes y se van pasando al
 | Diálogo | `Dialogo` | `SfDialog` | Cinco tamaños; siempre modal; Esc cierra; el foco entra solo |
 | Pestañas | `Pestanas` con `Pestana` | `SfTab` | Cada pestaña se pinta al abrirla y conserva lo escrito |
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | Una línea o varias |
-| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio (`CampoDeValor`) | «50000», «50.000» y «50 000» se leen igual |
+| Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio (`CampoDeValor`) | El punto es siempre decimal; los miles no se separan («50000») |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | Siempre día/mes/año |
 | Lista corta | `CampoLista` | `SfDropDownList` | Pocas opciones en memoria |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` | Busca en el servidor desde la segunda letra |
@@ -34,7 +34,7 @@ pantalla: las que lo usaban están en la lista de pendientes y se van pasando al
 
 Lo que **no va nunca**: `<table>`, `<input>`, `<select>`, `<textarea>` y `<button>` escritos directo, ni los campos de formulario
 de Blazor (`<InputText>`, `<InputNumber>`…), ni el motor de una fila de la tabla (`SfGrid`, `SfDialog`, `SfTextBox`…). Tampoco
-`type="number"` para un valor: el campo numérico del navegador lee «15.680» como 15,68 y el error no se ve hasta el total.
+`type="number"` para un valor: el campo numérico del navegador, según el equipo, lee «1,5» como 15 y el error no se ve hasta el total.
 
 Para buscar una persona, una cuenta contable o un producto se usan sus buscadores de siempre (`PersonSearchPicker`,
 `BuscadorDeCuenta`, `SelectorDeProducto`), no `SelectorDeCatalogo`.
@@ -203,7 +203,7 @@ tiene algo por corregir; también hay `Deshabilitada` y `Visible`. No se arman p
 ### Dinero y cantidad — `CampoDinero` y `CampoCantidad`
 
 ```razor
-<CampoDinero Etiqueta="Valor" @bind-Valor="_monto" Ayuda="Con o sin puntos de miles." />
+<CampoDinero Etiqueta="Valor" @bind-Valor="_monto" Ayuda="Sin puntos de miles." />
 <CampoDinero Etiqueta="Cuota" SinCentavos="true" @bind-Valor="_cuota" />
 <CampoCantidad Etiqueta="Cantidad" Decimales="4" @bind-Valor="_cantidad" />
 ```
@@ -212,10 +212,23 @@ El valor es `decimal?`. `PermiteNegativos` admite negativos. Por dentro siguen s
 `SfNumericTextBox`: éste leyó mal 17 de 44 casos («12.5» en un campo de dos decimales quedó en 125,00) y el campo actual, ninguno
 (etapa 0, `research.md` §1). Una pantalla no escribe `CampoDeValor` directo.
 
-En una cantidad, un número que empieza por cero tiene punto decimal: «0.125» y «0,125» son 0,125 (decisión del dueño del
-2026-12-14). Lo demás se lee como en el dinero: «1.500» y «15.680» son de miles, y los decimales van con coma. En `CampoDinero`,
-«0.125» sigue siendo 125. `CampoCantidad` y la columna de cantidad de `LineasDeDocumento` ya lo hacen; un `CampoDeValor` de las
-pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`.
+**El punto es siempre decimal**, en cantidades y en dinero, igual que la coma (decisión del dueño del 2026-12-15; reemplaza las reglas
+del 10 y del 14 de diciembre):
+
+| Se escribe | Se lee |
+|---|---|
+| «1.500», «1,5» | 1,5 |
+| «15.680» | 15,68 |
+| «0.125» | 0,125 |
+| «50000», «50 000» | cincuenta mil |
+| «50.000» donde no van decimales o caben dos | no se acepta: «El punto es el decimal… si son miles, escriba 50000.» |
+| «1.234,56», «1,234.56» (pegado de un informe) | 1234,56: el último separador es el decimal |
+| «1.234.567» (pegado) | 1234567: no tiene otra lectura |
+| «12.34.5», «0.125.000», «1.234,567,8» | no se entiende y lo dice |
+
+Mientras el campo se puede editar muestra el valor **sin puntos de miles** («50000», «1234,50»): corregir un dígito sobre «50.000»
+dejaría un punto que ya no es de miles. Deshabilitado o de sólo lectura, y en el resto de la pantalla, los miles sí se separan. Un
+`CampoDeValor` de las pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`, que cambia cómo se dice el motivo.
 
 ### Fecha y rango — `CampoFecha` y `RangoDeFechas`
 

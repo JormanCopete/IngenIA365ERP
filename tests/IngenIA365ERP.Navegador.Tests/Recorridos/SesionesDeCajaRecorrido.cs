@@ -121,7 +121,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await DigitarValorAsync("500000", "base");
         await TeclaAsync("Enter");
         await CursorEnBotonAsync("Abrir la caja", "Enter en la base");
-        (await contenido.Locator("input[data-valor]").First.InputValueAsync()).Should().Be("500.000", "al salir del campo el valor queda con sus puntos");
+        (await contenido.Locator("input[data-valor]").First.InputValueAsync()).Should().Be("500000", "el campo se puede editar: muestra el valor sin puntos de miles");
         await TeclaAsync("Enter");
         await AvisoAsync("Caja abierta.");
         await Expect(abierta.Locator("h4")).ToContainTextAsync("Su caja abierta:");

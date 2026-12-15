@@ -110,7 +110,7 @@
                             var indice = i;
                             <tr>
                                 <td>@(indice + 1)</td>
-                                <td><input type="number" min="0" step="0.01" class="e-input" value="@_niveles[indice].Umbral" @onchange="@(e => _niveles[indice].Umbral = decimal.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var u) ? u : 0)" /></td>
+                                <td><input type="number" min="0" step="0.01" class="e-input" value="@_niveles[indice].Umbral.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => _niveles[indice].Umbral = decimal.TryParse(e.Value?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var u) ? u : 0)" /></td>
                                 <td><input class="e-input" @bind="_niveles[indice].Permiso" placeholder="Inventory.Approvals.Supervisor" /></td>
                                 <td><SfButton CssClass="e-flat e-small" OnClick="@(() => _niveles.RemoveAt(indice))">Quitar</SfButton></td>
                             </tr>

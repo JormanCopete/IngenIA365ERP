@@ -139,12 +139,12 @@
                                 @foreach (var o in _pagable.Obligations?.Obligations ?? [])
                                 {
                                     <tr><td>Crédito @o.Number · @o.CreditLineName</td><td>@o.DueToday.ToString("N2")</td>
-                                        <td><input type="number" class="e-input" value="@Valor(o.ObligationPublicId)" @onchange="@(e => Fijar(o.ObligationPublicId, 1, e.Value))" /></td></tr>
+                                        <td><input type="number" class="e-input" value="@Valor(o.ObligationPublicId).ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => Fijar(o.ObligationPublicId, 1, e.Value))" /></td></tr>
                                 }
                                 @foreach (var c in _pagable.Accounts?.Accounts ?? [])
                                 {
                                     <tr><td>Cuenta @c.Number · @c.LineName</td><td>—</td>
-                                        <td><input type="number" class="e-input" value="@Valor(c.AccountPublicId)" @onchange="@(e => Fijar(c.AccountPublicId, 2, e.Value))" /></td></tr>
+                                        <td><input type="number" class="e-input" value="@Valor(c.AccountPublicId).ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => Fijar(c.AccountPublicId, 2, e.Value))" /></td></tr>
                                 }
                             </tbody>
                         </table>
@@ -334,7 +334,7 @@
     private void Fijar(Guid producto, int destino, object? valor)
     {
         _partes.RemoveAll(p => p.ProductPublicId == producto);
-        if (_persona is not null && decimal.TryParse(valor?.ToString(), out var v) && v > 0)
+        if (_persona is not null && decimal.TryParse(valor?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0)
             _partes.Add(new ParteDeAbonoRequest(destino, _persona.PublicId, v, producto));
     }
 

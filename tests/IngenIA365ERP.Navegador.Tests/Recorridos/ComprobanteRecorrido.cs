@@ -84,7 +84,7 @@ public sealed class ComprobanteRecorrido(ProductoCompleto producto, ITestOutputH
         await TeclaAsync("Enter");
         await CursorEnCeldaAsync(3, Credito, "Enter en el débito de la línea 3");
         await TeclaAsync("F6");
-        await Expect(lineas.Nth(2).Locator("td").Nth(Credito).Locator("input")).ToHaveValueAsync("150.000");
+        await Expect(lineas.Nth(2).Locator("td").Nth(Credito).Locator("input")).ToHaveValueAsync("150000");
         await Expect(pie).ToContainTextAsync("Cuadrado");
         await Expect(pie).ToContainTextAsync("3 líneas");
         await Expect(pie).ToContainTextAsync("Sin guardar");

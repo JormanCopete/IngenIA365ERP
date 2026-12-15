@@ -79,7 +79,7 @@ public class LineasDeDocumentoTests : PruebaDelKit
         var cut = Lineas();
 
         cut.Find("#compra-linea-0-cantidad").Change("10");
-        cut.Find("#compra-linea-0-precio").Change("4.800");
+        cut.Find("#compra-linea-0-precio").Change("4800");
 
         _lineas[0].Cantidad.Should().Be(10m);
         _lineas[0].Precio.Should().Be(4800m);
