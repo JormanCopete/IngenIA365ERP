@@ -67,6 +67,19 @@ La rotación está en `docs/operaciones/canal-digital-llaves.md` (fase de pulido
   `https://asociados.ingenia365.com/webhooks/placetopay/{sitioPublicId}`. El valor exacto lo muestra la pantalla
   `/canal/destinos` del ERP.
 
+## QA (montado el 2026-12-15)
+
+DEV está apagado, así que el primer ambiente fue QA (`erp-qa`, aplicación `canal-qa` de Argo CD):
+
+- `workloads/canal/` con un solo overlay, `qa`, y una réplica. Sin overlay de `dev` el CI avisa y no despliega ahí.
+- La API del ERP toma las llaves del Secret `erp-canal-servicio` (componente `workloads/erp/components/canal-digital`) y la
+  URL interna del ConfigMap. La llave del canal es `qa1`.
+- El correo usa el Secret `erp-smtp`, el mismo relevo del ERP: los códigos salen **de verdad**.
+- `/internal` (canal) y `/api/canal` (ERP) responden 404 por Traefik, y la NetworkPolicy sólo deja entrar a Traefik y a la API.
+- La ruta pública se pone en el panel de Cloudflare (túnel `erp-nonprod`): `asociados-qa.ingenia365.com` hacia
+  `http://traefik.kube-system.svc.cluster.local:80`. El host debe quedar **fuera de Cloudflare Access**: con Access delante no
+  entran ni el aviso de la pasarela ni la app.
+
 ## Orden del primer despliegue en DEV
 
 1. Crear la base y el rol (`ingenia365_canal`).
