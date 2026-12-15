@@ -313,7 +313,7 @@
                 else
                 {
                     <div class="rejilla-campos">
-                        <div><SfNumericTextBox TValue="decimal?" @bind-Value="_diasCompensacion" Placeholder="Días hábiles a compensar *" FloatLabelType="FloatLabelType.Always" Decimals="2" Min="0.5m" Format="0.##" /></div>
+                        <div><ValoresDelFormulario @ref="_valores"><CampoCantidad Etiqueta="Días hábiles a compensar" Obligatorio="true" Decimales="2" @bind-Valor="_diasCompensacion" Minimo="0.5m" /></ValoresDelFormulario></div>
                         <div><SfDatePicker TValue="DateTime?" @bind-Value="_fechaPago" Placeholder="Fecha de pago (hoy si se deja vacía)" FloatLabelType="FloatLabelType.Always" /></div>
                     </div>
                     @if (_maximoCompensable is { } max && _diasCompensacion is { } dias && dias > max)
@@ -395,7 +395,7 @@
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
             <div class="pagina">
                 <p class="texto-tenue">Positivo suma al saldo (días reconocidos por acuerdo); negativo lo resta (días tomados sin registro). Queda auditado con su motivo.</p>
-                <SfNumericTextBox TValue="decimal?" @bind-Value="_diasAjuste" Placeholder="Días hábiles (con signo) *" FloatLabelType="FloatLabelType.Always" Decimals="2" Format="+0.##;-0.##;0" />
+                <ValoresDelFormulario @ref="_valoresDeAjuste"><CampoCantidad Etiqueta="Días hábiles (con signo)" Obligatorio="true" Decimales="2" @bind-Valor="_diasAjuste" PermiteNegativos="true" /></ValoresDelFormulario>
                 <SfTextBox @bind-Value="_motivo" MaxLength="300" Multiline="true" Placeholder="Motivo *" FloatLabelType="FloatLabelType.Always" />
                 <div class="toolbar">
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarAjuste = false)">Cancelar</SfButton>
@@ -586,7 +586,7 @@
     private VacacionesCalculadasDto? _resultado;
 
     // ajuste
-    private bool _mostrarAjuste;
+    private bool _mostrarAjuste; private ValoresDelFormulario? _valores, _valoresDeAjuste;
     private SaldoVacacionesDto? _ajusteDe;
     private decimal? _diasAjuste;
 
@@ -758,7 +758,7 @@
 
     private async Task RegistrarAsync()
     {
-        if (!PuedeRegistrar || _registroDe is null) return;
+        if (!PuedeRegistrar || _registroDe is null || (!_esDisfrute && await _valores!.FaltaCorregirAsync())) return;
         using var guardado = _guardado.Iniciar();
         var request = new RegistrarVacacionesRequest(
             _registroDe.EmployeePublicId,
@@ -793,7 +793,7 @@
 
     private async Task AjustarAsync()
     {
-        if (_ajusteDe is null || _diasAjuste is null or 0m || string.IsNullOrWhiteSpace(_motivo)) return;
+        if (_ajusteDe is null || _diasAjuste is null or 0m || string.IsNullOrWhiteSpace(_motivo) || await _valoresDeAjuste!.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         var res = await Nomina.AjustarVacacionesAsync(_ajusteDe.EmployeePublicId, _diasAjuste.Value, _motivo.Trim());
         if (!res.IsSuccess) { await Notification.ErrorAsync(res.ErrorMessage ?? "No se pudo registrar el ajuste."); return; }

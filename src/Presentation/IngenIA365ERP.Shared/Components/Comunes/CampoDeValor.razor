@@ -1,4 +1,5 @@
 @using IngenIA365ERP.Shared.Services.Pagos
+@implements IDisposable
 
 @* Feature 022 (T053; FR-007): un valor o una cantidad sin las sorpresas del type=number. El punto es siempre decimal, como la coma, y
    los miles no se separan: «50000», «1234.5» (decisión del dueño, 2026-12-15). Al salir (o con Enter, que además avanza por la capa de
@@ -25,6 +26,15 @@
     [Parameter] public bool DecimalesSoloSiHay { get; set; }
 
     [Parameter] public bool PermiteNegativos { get; set; }
+
+    /// <summary>El menor valor admitido. Uno menor no se acepta y el motivo lo dice; no se cambia por el tope en silencio.</summary>
+    [Parameter] public decimal? Minimo { get; set; }
+
+    /// <summary>El mayor valor admitido, con la misma regla que <see cref="Minimo"/>.</summary>
+    [Parameter] public decimal? Maximo { get; set; }
+
+    /// <summary>El formulario que no deja guardar mientras quede algo sin entender, si la pantalla lo usa.</summary>
+    [CascadingParameter] private ValoresDelFormulario? Formulario { get; set; }
 
     /// <summary>
     /// Es una cantidad (unidades, peso, volumen, factor), no dinero. Se lee igual que el dinero; cambia cómo se dice el motivo cuando no
@@ -73,8 +83,19 @@
             _mostrado = Valor;
             _texto = Texto(Valor);
             _motivo = null;
+            Formulario?.Anotar(this, null);
         }
     }
+
+    public void Dispose() => Formulario?.Anotar(this, null);
+
+    private string? FueraDeLosTopes(decimal? valor) =>
+        valor < Minimo ? $"El valor mínimo es {EscribirTope(Minimo)}."
+        : valor > Maximo ? $"El valor máximo es {EscribirTope(Maximo)}."
+        : null;
+
+    private static string EscribirTope(decimal? tope) =>
+        tope?.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) ?? "";
 
     private string Texto(decimal? valor)
     {
@@ -86,6 +107,8 @@
     {
         _texto = e.Value?.ToString() ?? "";
         var (valido, valor, motivo) = LecturaDeValor.Leer(_texto, Decimales, PermiteNegativos, EsCantidad);
+        if (valido && FueraDeLosTopes(valor) is { } tope) (valido, motivo) = (false, tope);
+        Formulario?.Anotar(this, valido ? null : motivo);
         if (!valido)
         {
             _motivo = motivo;

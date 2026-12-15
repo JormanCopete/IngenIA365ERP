@@ -157,3 +157,15 @@
 - **Lo que no se entiende no se aplica**: la ventana «Cantidad» y el conteo avisan el motivo en vez de seguir con la cantidad anterior.
 - **Se pierde** que ↑ y ↓ suban o bajen la cantidad de a uno, que era del campo del navegador.
 - **Vigilancia**: `LasCantidadesNoUsanElCampoNumericoDelNavegador` pide que todo `type="number"` de esas carpetas diga qué es.
+
+## Los decimales dejan `SfNumericTextBox` (feature 036, 2026-12-15)
+
+- **Decisión del dueño**: «todas deberían leer el punto como decimal». El campo de Syncfusion se salta el punto en español: «1.5» quedaba en
+  15, sin aviso. Eran 83 campos; los 40 de Nómina pasan primero, después Recaudo y Tesorería (25) y el resto (18), a
+  `CampoDinero` y `CampoCantidad`.
+- **No se guarda con algo sin entender**: `CampoDeValor` conserva el valor anterior, así que un formulario podía guardar el viejo sin que se
+  notara. `ValoresDelFormulario` lo impide, dice el motivo y lleva el cursor allá. También
+  antes de cambiar de pestaña: `SfTab` quita el campo al salir y la ficha del empleado se guardaba con el salario anterior.
+- **Los topes no se aplican solos**: Syncfusion cambiaba 1500 por 100 sin avisar; ahora no se acepta y el motivo dice el tope.
+- **Se pierde**: las flechas para subir y bajar el valor, y el paso de 50.000 en los salarios.
+- **Vigilancia**: `LosDecimalesNoUsanElCampoNumericoDeSyncfusion`, con una lista que sólo encoge. Los enteros pueden quedarse.

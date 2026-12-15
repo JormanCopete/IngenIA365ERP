@@ -14,10 +14,10 @@
             @foreach (var (fila, i) in _filas.Select((f, i) => (f, i)))
             {
                 <tr>
-                    <td><SfNumericTextBox TValue="decimal" Value="@fila.Desde" ValueChanged="@((decimal v) => { fila.Desde = v; Emitir(); })" Decimals="4" Min="0" Readonly="@SoloLectura" /></td>
-                    <td><SfNumericTextBox TValue="decimal?" Value="@fila.Hasta" ValueChanged="@((decimal? v) => { fila.Hasta = v; Emitir(); })" Decimals="4" Min="0" Placeholder="@(i == _filas.Count - 1 ? "abierto" : "")" Readonly="@SoloLectura" /></td>
-                    <td><SfNumericTextBox TValue="decimal?" Value="@fila.Tarifa" ValueChanged="@((decimal? v) => { fila.Tarifa = v; Emitir(); })" Decimals="3" Min="0" Readonly="@SoloLectura" /></td>
-                    <td><SfNumericTextBox TValue="decimal?" Value="@fila.Fijo" ValueChanged="@((decimal? v) => { fila.Fijo = v; Emitir(); })" Decimals="4" Min="0" Readonly="@SoloLectura" /></td>
+                    <td><CampoCantidad Decimales="@DecimalesDelTramo" Valor="@fila.Desde" ValorChanged="@(v => { fila.Desde = v ?? 0m; Emitir(); })" SoloLectura="@SoloLectura" /></td>
+                    <td><CampoCantidad Decimales="@DecimalesDelTramo" Valor="@fila.Hasta" ValorChanged="@(v => { fila.Hasta = v; Emitir(); })" Placeholder="@(i == _filas.Count - 1 ? "abierto" : "")" SoloLectura="@SoloLectura" /></td>
+                    <td><CampoCantidad Decimales="3" Valor="@fila.Tarifa" ValorChanged="@(v => { fila.Tarifa = v; Emitir(); })" SoloLectura="@SoloLectura" /></td>
+                    <td><CampoCantidad Decimales="@DecimalesDelTramo" Valor="@fila.Fijo" ValorChanged="@(v => { fila.Fijo = v; Emitir(); })" SoloLectura="@SoloLectura" /></td>
                     @if (!SoloLectura)
                     {
                         <td><SfButton CssClass="e-flat e-small e-danger" IconCss="e-icons e-trash" type="button" OnClick="@(() => Quitar(fila))" Title="Quitar tramo" /></td>
@@ -46,6 +46,9 @@
     [Parameter] public string? EtiquetaFijo { get; set; }
 
     private List<Fila> _filas = [];
+
+    // En pesos, dos decimales: «950.000» no se toma por 950; en UVT o SMMLV, los cuatro que guarda la tabla.
+    private int DecimalesDelTramo => Unidad == "pesos" ? 2 : 4;
     private IReadOnlyList<TramoDto>? _ultimoRecibido;
 
     /// <summary>Mensaje del primer problema de la tabla; nulo si es válida.</summary>

@@ -39,6 +39,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+            <ValoresDelFormulario @ref="_valores">
             <div class="pagina">
                 <div class="rejilla-campos">
                     <SfNumericTextBox TValue="int" @bind-Value="_model.Code" Placeholder="Codigo" FloatLabelType="FloatLabelType.Always" />
@@ -53,17 +54,18 @@
                     <SfTextBox @bind-Value="_model.CityName" MaxLength="50" Placeholder="Ciudad" FloatLabelType="FloatLabelType.Always" />
                 </div>
                 <div class="rejilla-campos rejilla-tres">
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.HealthRate" Placeholder="% Salud" Format="N3" FloatLabelType="FloatLabelType.Always" />
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.PensionRate" Placeholder="% Pension" Format="N3" FloatLabelType="FloatLabelType.Always" />
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.WorkRiskRate" Placeholder="% ARL" Format="N3" FloatLabelType="FloatLabelType.Always" />
+                    <CampoCantidad Etiqueta="% Salud" Decimales="3" Valor="@_model.HealthRate" ValorChanged="@(v => _model.HealthRate = v ?? 0m)" PermiteNegativos="true" />
+                    <CampoCantidad Etiqueta="% Pension" Decimales="3" Valor="@_model.PensionRate" ValorChanged="@(v => _model.PensionRate = v ?? 0m)" PermiteNegativos="true" />
+                    <CampoCantidad Etiqueta="% ARL" Decimales="3" Valor="@_model.WorkRiskRate" ValorChanged="@(v => _model.WorkRiskRate = v ?? 0m)" PermiteNegativos="true" />
                 </div>
                 <div class="rejilla-campos rejilla-tres">
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.CcfRate" Placeholder="% CCF" Format="N3" FloatLabelType="FloatLabelType.Always" />
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.SenaRate" Placeholder="% SENA" Format="N3" FloatLabelType="FloatLabelType.Always" />
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.IcbfRate" Placeholder="% ICBF" Format="N3" FloatLabelType="FloatLabelType.Always" />
+                    <CampoCantidad Etiqueta="% CCF" Decimales="3" Valor="@_model.CcfRate" ValorChanged="@(v => _model.CcfRate = v ?? 0m)" PermiteNegativos="true" />
+                    <CampoCantidad Etiqueta="% SENA" Decimales="3" Valor="@_model.SenaRate" ValorChanged="@(v => _model.SenaRate = v ?? 0m)" PermiteNegativos="true" />
+                    <CampoCantidad Etiqueta="% ICBF" Decimales="3" Valor="@_model.IcbfRate" ValorChanged="@(v => _model.IcbfRate = v ?? 0m)" PermiteNegativos="true" />
                 </div>
-                <SfNumericTextBox TValue="decimal" @bind-Value="_model.MinimumWage" Placeholder="Salario Minimo" Format="N2" FloatLabelType="FloatLabelType.Always" />
+                <CampoDinero Etiqueta="Salario Minimo" Valor="@_model.MinimumWage" ValorChanged="@(v => _model.MinimumWage = v ?? 0m)" PermiteNegativos="true" />
             </div>
+            </ValoresDelFormulario>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -78,6 +80,7 @@
 @code {
     // Indicadores de carga por zona (ver docs/manual/indicador-de-carga.md).
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private ValoresDelFormulario _valores = null!;
     private SfGrid<ItemModel>? _grid;
     private List<ItemModel> _items = [];
     private FormModel _model = new();
@@ -113,6 +116,7 @@
 
     private async Task Save()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         var res = _editId.HasValue
             ? await Http.PutAsJsonAsync($"/api/payroll/auto-contribution-params/{_editId}", _model)
