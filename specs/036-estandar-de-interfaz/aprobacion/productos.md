@@ -50,8 +50,8 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       o un kit, «Componentes» → Enter en «Cantidad» pasa al campo siguiente; «Quitar» y «Agregar componente»; guardar.
       (3) Desde un componente, su enlace abre la ficha de ese producto en «Datos», y en «Imágenes» se ven las suyas. La prueba de
       componente fija que una tabla de detalle sin elección deja avanzar a Enter (`TablaDeDetalleTests`). Fecha y quién:
-- [ ] **A mano: el «0.xxx» en las cantidades** (decisión del dueño del 2026-12-14): en «Peso», «Volumen», el «Factor» de una unidad
-      y la «Cantidad» de un componente, «0.125» y «0,125» dan 0,125; «1.500» da 1.500 y «1,5» da 1,5. El recorrido con el kit ya lo
+- [ ] **A mano: el punto decimal en las cantidades** (decisión del dueño del 2026-12-15): en «Peso», «Volumen», el «Factor» de una unidad
+      y la «Cantidad» de un componente, «0.125» y «0,125» dan 0,125; «1.500» y «1,5» dan 1,5. El recorrido con el kit ya lo
       exige en «Peso» (en la pantalla y en lo que guarda la API). Fecha y quién:
 
 ## 4. Validación (T417, del dueño)

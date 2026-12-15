@@ -11,8 +11,8 @@
     </label>
     @if (Pedido.Resultado == 2)
     {
-        <label class="campo">Monto aprobado <input class="e-input" type="number" min="0" step="1000" value="@Pedido.Monto"
-                                                   @onchange="@(e => Cambiar(p => p.Monto = decimal.TryParse(e.Value?.ToString(), out var m) ? m : null))" /></label>
+        <label class="campo">Monto aprobado <input class="e-input" type="number" min="0" step="1000" value="@Pedido.Monto?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                   @onchange="@(e => Cambiar(p => p.Monto = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var m) ? m : null))" /></label>
         <label class="campo">Cuotas aprobadas <input class="e-input" type="number" min="1" value="@Pedido.Cuotas"
                                                      @onchange="@(e => Cambiar(p => p.Cuotas = int.TryParse(e.Value?.ToString(), out var c) ? c : null))" /></label>
     }

@@ -1,7 +1,8 @@
 @inherits CampoDelKit<decimal?>
 @* Feature 036 (etapa 3, T317): un valor en pesos. El motor es el que cerró la etapa 0 (research.md §1): CampoDeValor con LecturaDeValor,
-   que lee «50000», «50.000» y «50 000» igual y nunca adivina lo que no entiende; SfNumericTextBox leía mal 17 de 44 casos. Muestra
-   los centavos sólo si el valor los tiene («50.000», «46.782,35»). Lo que no se entiende queda escrito y su motivo se dice debajo. *@
+   que nunca adivina lo que no entiende; SfNumericTextBox leía mal 17 de 44 casos. El punto es siempre decimal y los miles no se
+   separan: se escribe «50000», y «50.000» no se acepta y dice qué escribir (decisión del dueño, 2026-12-15). Muestra los centavos
+   sólo si el valor los tiene («50000», «46782,35»). Lo que no se entiende queda escrito y su motivo se dice debajo. *@
 <MarcoDeCampo Campo="this">
     <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender"
                   Decimales="@(SinCentavos ? 0 : 2)" DecimalesSoloSiHay="true" PermiteNegativos="@PermiteNegativos"

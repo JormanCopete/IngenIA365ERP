@@ -32,7 +32,7 @@
         {
             @* 2026-11-23 (descuento condicionado, el caso del SOAT): el monto es el valor del bien menos lo que paga el fondo según la opción. *@
             <label class="campo">Valor del bien *
-                <input class="e-input" type="number" min="0" step="1000" value="@_valorDelBien" @onchange="@(e => { _valorDelBien = LeerDecimal(e.Value); Recalcular(); })" />
+                <input class="e-input" type="number" min="0" step="1000" value="@_valorDelBien?.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => { _valorDelBien = LeerDecimal(e.Value); Recalcular(); })" />
             </label>
             <label class="campo">Opción de descuento *
                 <select class="e-input" value="@_opcion" @onchange="@(e => { _opcion = e.Value?.ToString(); Recalcular(); })">
