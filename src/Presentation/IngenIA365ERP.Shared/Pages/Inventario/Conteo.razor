@@ -80,8 +80,8 @@
                                 @foreach (var u in _ubicaciones) { <option value="@u.PublicId">@u.Code · @u.Name</option> }
                             </select>
                         </label>
-                        <label class="campo">Cantidad por lectura <input class="e-input numero" type="number" step="any" value="@(_cantidad?.ToString(System.Globalization.CultureInfo.InvariantCulture))" placeholder="1"
-                            @onchange="@(e => _cantidad = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var q) ? q : null)" /></label>
+                        <label class="campo">Cantidad por lectura <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" PermiteNegativos="true" Placeholder="1"
+                            @bind-Valor="_cantidad" MotivoChanged="@(m => _cantidadSinEntender = m)" /></label>
                         <label class="campo">Lote (si el producto lo controla) <input class="e-input" @bind="_lote" maxlength="40" placeholder="sin lote" /></label>
                         <label class="campo campo-ancho">Código (lector: lea y Enter) <input class="e-input" @bind="_codigo" @bind:event="oninput" data-enter="propio" @onkeydown="@TeclaAsync" placeholder="Código de barras" /></label>
                     </div>
@@ -205,6 +205,7 @@
     private int _ronda = 1;
     private Guid? _ubicacion;
     private decimal? _cantidad;
+    private string? _cantidadSinEntender;
     private string _codigo = "";
     private string? _lote;
     private string? _motivo;
@@ -268,6 +269,7 @@
     private async Task TeclaAsync(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
     {
         if (e.Key != "Enter" || string.IsNullOrWhiteSpace(_codigo)) return;
+        if (_cantidadSinEntender is { } motivo) { await Notification.WarningAsync(motivo); return; }
         _pendientes.Add(new LecturaDeConteoRequest(_codigo.Trim(), null, null, _cantidad, _ubicacion,
             string.IsNullOrWhiteSpace(_lote) ? null : _lote.Trim().ToUpperInvariant(), DateTime.UtcNow));
         _codigo = "";

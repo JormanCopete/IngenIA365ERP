@@ -145,3 +145,15 @@
   que había.
 - **Varios separadores** se aceptan sólo sin otra lectura posible («1.234,56», «1,234.56», «1.234.567»), para lo que se pega.
 - **La coma del campo del navegador**: `type="number"` la pierde según el equipo («1,5» queda en 15). Por eso Compras no vuelve a él.
+
+## Las cantidades de Ventas e Inventario dejan `type="number"` (feature 036, 2026-12-15)
+
+- **Decisión del dueño**: toda cantidad, peso, volumen y factor se digita en `CampoDeValor`, con la regla de arriba.
+- **Lo que leían antes, medido en el navegador** (Chromium, Chrome y Edge; Windows con el punto como separador decimal): «1.500» era 1,5,
+  «0.125» era 0,125 y «1,5» era **15**, porque el campo se comía la coma. La coma depende de la configuración del equipo; el punto, no.
+  Por eso el cambio es la coma: el punto ya se leía decimal y así sigue.
+- **Dónde**: la ventana «Cantidad» del punto de venta, `EditorDelCiclo` (cotización, pedido, remisión y nota débito), la nota crédito,
+  las promociones, el ajuste, el traslado, el conteo, los mínimos y máximos de la bodega y la ficha del producto de hoy.
+- **Lo que no se entiende no se aplica**: la ventana «Cantidad» y el conteo avisan el motivo en vez de seguir con la cantidad anterior.
+- **Se pierde** que ↑ y ↓ suban o bajen la cantidad de a uno, que era del campo del navegador.
+- **Vigilancia**: `LasCantidadesNoUsanElCampoNumericoDelNavegador` pide que todo `type="number"` de esas carpetas diga qué es.

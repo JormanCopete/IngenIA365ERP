@@ -8,6 +8,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   anulación para lo electrónico). Un borrador sí se edita entero.
 - **El precio acompaña a la unidad.** La lista de precios se cambia en la ventana del producto, con el buscador único (desde tres
   caracteres); la pantalla no guarda precios por su lado. La unidad que no sirve para la operación la rechaza el servidor.
+- **Las cantidades van en `CampoDeValor` con `EsCantidad="true"`, nunca en `type="number"`**: el punto, como la coma, es el
+  decimal, y los miles no se separan; el campo del navegador pierde la coma según el equipo (`LasCantidadesNoUsanElCampoNumericoDelNavegador`, también para Inventario y el POS).
 - **Campos adicionales de venta** (la placa): los define la cooperativa, se sellan en el documento y son obligatorios al confirmar;
   la pantalla pinta los que le llegan, no una lista fija.
 - **El cliente es una persona**: se busca con `PersonSearchPicker` y se crea con `PersonaDialog`. La cotización se confirma sin

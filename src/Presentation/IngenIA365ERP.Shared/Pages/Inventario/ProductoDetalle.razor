@@ -79,8 +79,8 @@
                                             @foreach (var g in _estado.Grupos) { <option value="@g.PublicId">@g.Code · @g.Name</option> }
                                         </select>
                                     </label>
-                                    <label class="campo">Peso (kg) <input class="e-input" type="number" step="0.0001" @bind="_estado.Formulario.Weight" /></label>
-                                    <label class="campo">Volumen (l) <input class="e-input" type="number" step="0.0001" @bind="_estado.Formulario.Volume" /></label>
+                                    <label class="campo">Peso (kg) <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" @bind-Valor="_estado.Formulario.Weight" /></label>
+                                    <label class="campo">Volumen (l) <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" @bind-Valor="_estado.Formulario.Volume" /></label>
                                     <label class="campo">Clase
                                         <select class="e-input" @bind="_estado.Formulario.Kind" disabled="@(p.HasMovements || p.Kind == TextosDeInventario.ClaseVariante)">
                                             @foreach (var k in ClasesElegibles(p)) { <option value="@k">@TextosDeInventario.Texto(TextosDeInventario.ClasesDeProducto, k)</option> }
@@ -224,7 +224,7 @@
                                                     <tr>
                                                         <td><a href="@($"/inventario/productos/{c.ProductPublicId}")">@c.Producto</a></td>
                                                         <td>@c.Unidad</td>
-                                                        <td class="numero"><input class="e-input numero" type="number" min="0" step="any" @bind="c.Cantidad" /></td>
+                                                        <td class="numero"><CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@c.Cantidad" ValorChanged="@(v => c.Cantidad = v ?? c.Cantidad)" /></td>
                                                         <td>
                                                             <PermissionGate Required="Inventory.Catalog.Manage">
                                                                 <SfButton CssClass="e-flat" IconCss="e-icons e-trash" title="Quitar" OnClick="@(() => _estado.Componentes.RemoveAt(indice))" />
@@ -301,7 +301,7 @@
                                                 @foreach (var u in _estado.Unidades.Where(u => u.PublicId != p.BaseUnit.PublicId)) { <option value="@u.PublicId">@u.Code · @u.Name</option> }
                                             </select>
                                         </label>
-                                        <label class="campo">Factor <input class="e-input" type="number" step="0.000001" @bind="_estado.FactorNuevo" /></label>
+                                        <label class="campo">Factor <CampoDeValor Decimales="6" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@_estado.FactorNuevo" ValorChanged="@(v => _estado.FactorNuevo = v ?? _estado.FactorNuevo)" /></label>
                                         <label class="campo">Uso
                                             <select class="e-input" @bind="_estado.UsoNuevo">
                                                 @foreach (var (n, t) in TextosDeInventario.UsosDeUnidad) { <option value="@n">@t</option> }

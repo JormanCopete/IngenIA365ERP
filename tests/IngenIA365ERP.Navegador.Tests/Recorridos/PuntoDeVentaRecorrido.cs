@@ -115,6 +115,39 @@ public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutput
         await Expect(lineas).ToHaveCountAsync(0);
         await Expect(Pagina.Locator(".pos-contenido")).ToContainTextAsync("Lea el primer producto para empezar la venta.");
 
+        // ---- 036 (decisión del dueño, 2026-12-15): en la ventana «Cantidad» el punto es decimal y mil quinientos se escribe «1500» ----
+        // Va al final, para no cambiar las capturas de la venta.
+        await LectorAsync(inventario.P("P1").CodigoDeBarras);
+        await Expect(lineas).ToHaveCountAsync(1);
+        foreach (var (escrito, mostrado, enviado) in new[] { ("1500", "1500", 1500m), ("1.500", "1,5000", 1.5m), ("1,5", "1,5000", 1.5m), ("0.125", "0,1250", 0.125m) })
+        {
+            await CursorEnAsync(Lectura, $"antes de F3 («{escrito}»)");
+            await TeclaAsync("F3");
+            await DialogoAbiertoAsync($"F3 («{escrito}»)");
+            await CursorEnAsync("#pos-dialogo", "F3");
+            await DigitarAsync(escrito, $"cantidad «{escrito}»");
+            await TeclaAsync("Enter");
+            await CursorEnBotonAsync("Aplicar", $"Enter en «{escrito}»");
+            await Expect(Pagina.Locator("#pos-dialogo")).ToHaveValueAsync(mostrado);
+            var peticion = await Pagina.RunAndWaitForRequestAsync(() => TeclaAsync("Enter"), r => r.Method == "PATCH" && r.Url.Contains("/lines/"));
+            System.Text.Json.JsonDocument.Parse(peticion.PostData!).RootElement.GetProperty("quantity").GetDecimal().Should().Be(enviado);
+            await ListaAsync();
+            // La unidad del producto no admite decimales: el servidor rechaza 1,5 y 0,125, y la ventana sigue abierta.
+            if (enviado == 1500m) await Expect(lineas.First.Locator("td").Nth(3)).ToHaveTextAsync(new Regex(@"^1[.,]?500$"));
+            else await CerrarConEscAsync("la cantidad rechazada");
+        }
+        // Lo que no se entiende no se aplica: avisa y la ventana sigue abierta.
+        await CursorEnAsync(Lectura, "Esc en la cantidad");
+        await TeclaAsync("F3");
+        await DialogoAbiertoAsync("F3 (cantidad mal escrita)");
+        await CursorEnAsync("#pos-dialogo", "F3");
+        await DigitarAsync("1,23456", "cantidad con cinco decimales");
+        await TeclaAsync("Enter");
+        await CursorEnBotonAsync("Aplicar", "Enter en la cantidad mal escrita");
+        await TeclaAsync("Enter");
+        await AvisoAsync("Admite hasta 4 decimales.");
+        await CerrarConEscAsync("la cantidad mal escrita");
+
         SinErrores();
     }
 }
