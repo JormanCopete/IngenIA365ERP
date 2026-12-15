@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using IngenIA365ERP.Domain.Payroll.Calculation.Rules;
 
 namespace IngenIA365ERP.Domain.Payroll.Calculation;
 
@@ -23,6 +24,9 @@ public static class InputsHasher
         // Feature 014 (D37): la prelación de la Cartera entra a la huella sólo si no es la de defecto (las huellas anteriores no cambian).
         if (!input.Policies.CarteraDeductionOrder.SequenceEqual(CarteraDeductionKinds.Defecto))
             Add(sb, "carteraOrder", string.Join(",", input.Policies.CarteraDeductionOrder.Select(k => (int)k)));
+
+        // El piso de la incapacidad entra sólo si hay una que lo use: las demás huellas no cambian.
+        if (input.Policies.SickLeaveMinimumWageFloor && SickLeaveFloor.AnyUses(input.Novelties, input.Concepts)) Add(sb, "pisoIncapacidad", true);
 
         var e = input.Employee;
         Add(sb, "emp", e.PublicId, (int)e.Class, e.JoinDate, e.TerminationDate, e.WithholdingProcedure, e.WithholdingRatePercent,

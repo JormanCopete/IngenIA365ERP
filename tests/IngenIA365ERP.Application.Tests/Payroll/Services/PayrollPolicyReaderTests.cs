@@ -30,6 +30,7 @@ public class PayrollPolicyReaderTests
         p.SemanaLaboral.Should().Be(SemanaLaboral.LunesASabado);
         p.VacacionesPagoAnticipado.Should().BeTrue("D-01");
         p.CotizaArlEnVacaciones.Should().BeFalse();
+        p.IncapacidadPisoSalarioMinimo.Should().BeTrue("el piso de la incapacidad rige sin que nadie lo configure");
         p.RetefteTopesAnualesModo.Should().Be(ModoDeTopesAnuales.Mensualizado);
         p.P2SecuenciaDepuracion.Should().Be(SecuenciaDepuracionP2.DepurarLuegoDividir);
         p.DianPlazoComputo.Should().Be(ComputoDePlazo.Calendario);
@@ -38,6 +39,21 @@ public class PayrollPolicyReaderTests
         p.CodigoDianDeMedioDePago("Transfer").Should().Be("47");
         p.ArranqueNominaFecha.Should().BeNull("no tiene defecto: lo pone la semilla con el primer período");
         p.ForSettlement().PayrollStartDate.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task El_piso_de_la_incapacidad_llega_a_la_ordinaria_y_a_la_definitiva()
+    {
+        var d = new NominaTestData();
+        d.Politica(CompanyPolicyKeys.IncapacidadPisoSalarioMinimo, CompanyPolicyKeys.Falso, new DateOnly(2026, 7, 1));
+
+        var enero = await d.Policies.ReadAsync(Enero, CancellationToken.None);
+        var agosto = await d.Policies.ReadAsync(Agosto, CancellationToken.None);
+
+        enero.ForCalculation().SickLeaveMinimumWageFloor.Should().BeTrue();
+        enero.ForSettlement().SickLeaveMinimumWageFloor.Should().BeTrue();
+        agosto.ForCalculation().SickLeaveMinimumWageFloor.Should().BeFalse();
+        agosto.ForSettlement().SickLeaveMinimumWageFloor.Should().BeFalse();
     }
 
     [Fact]
