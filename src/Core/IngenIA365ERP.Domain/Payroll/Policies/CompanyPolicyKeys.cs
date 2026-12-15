@@ -33,6 +33,9 @@ public static class CompanyPolicyKeys
     /// <summary>Feature 014 (decisión del dueño del 2026-10-18, D37): el orden de los descuentos de aportes, créditos y ahorros de la Cartera.</summary>
     public const string PrelacionDescuentosDeCartera = "PrelacionDescuentosDeCartera";
 
+    /// <summary>Si el día de incapacidad general nunca se paga por debajo del salario mínimo diario (ver <c>SickLeaveFloor</c>).</summary>
+    public const string IncapacidadPisoSalarioMinimo = "IncapacidadPisoSalarioMinimo";
+
     public const string Verdadero = "true";
     public const string Falso = "false";
 
@@ -130,6 +133,8 @@ public static class CompanyPolicyKeys
             "Permitir que quien calculó apruebe la misma liquidación, con confirmación expresa"),
         new(PrelacionDescuentosDeCartera, PrelacionDescuentosDeCarteraValores.Todos, PrelacionDescuentosDeCarteraValores.AportesCreditosAhorros,
             "Orden en que la nómina descuenta las cuotas de la Cartera entre las deducciones autorizadas: aportes, créditos y ahorros (la liquidación definitiva sigue recaudando sólo créditos)"),
+        new(IncapacidadPisoSalarioMinimo, Booleanos, Verdadero,
+            "El día de incapacidad general no se paga por debajo del salario mínimo diario; a quien gana menos del mínimo se le paga hasta su propio salario diario. La leen la ordinaria y la definitiva"),
     ];
 
     public static bool Existe(string clave) =>

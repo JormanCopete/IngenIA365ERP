@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using IngenIA365ERP.Domain.Payroll.Calculation.Rules;
 
 using IngenIA365ERP.Domain.Enums.Payroll;
 namespace IngenIA365ERP.Domain.Payroll.Settlements;
@@ -22,6 +23,8 @@ public static class SettlementInputsHasher
         Add(sb, "kind", (int)input.Kind, input.CutoffDate, input.PeriodStart);
         var pol = input.Policies;
         Add(sb, "policy", (int)pol.Rounding, (int)pol.SemanaLaboral, pol.VacacionesPagoAnticipado, (int)pol.RetefteTopesAnualesModo, pol.PayrollStartDate);
+        // El piso de la incapacidad entra sólo si hay una que lo use: las demás huellas no cambian.
+        if (pol.SickLeaveMinimumWageFloor && SickLeaveFloor.AnyUses(input.PendingNovelties, input.Concepts)) Add(sb, "pisoIncapacidad", true);
 
         var e = input.Employee;
         Add(sb, "emp", e.PublicId, (int)e.Class, e.JoinDate, e.TerminationDate, e.ApprenticeStage is { } st ? (int)st : null, e.ApprenticeStageFrom,

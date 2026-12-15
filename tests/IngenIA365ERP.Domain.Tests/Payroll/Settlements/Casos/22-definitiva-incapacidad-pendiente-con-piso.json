@@ -1,0 +1,23 @@
+{
+  "nombre": "Definitiva con incapacidad del período pendiente: el día no baja del salario mínimo diario",
+  "descripcion": "La incapacidad general que quedó en el período abierto donde cae el retiro la liquida la definitiva (D-29) con la misma regla de la ordinaria, incluido el piso. El caso mira sólo la incapacidad.",
+  "derivacion": "Salario 2.100.000 → valor día 70.000 × 66,67 % = 46.669, por debajo de 1.750.905 / 30 = 58.363,50. Incapacidad del 07 al 10 de septiembre: 4 días × 58.363,50 = 233.454.",
+  "tipo": "Settlement",
+  "corte": "2026-09-15",
+  "empleado": {
+    "nombre": "Retiro con incapacidad en el mes",
+    "ingreso": "2024-01-15",
+    "salarios": [ { "desde": "2024-01-15", "mensual": 2100000 } ],
+    "tipoContrato": "Indefinite"
+  },
+  "salarioPendiente": { "inicio": "2026-09-01", "fin": "2026-09-30" },
+  "novedadesPendientes": [
+    { "id": "aaaaaaaa-0000-0000-0000-000000000001", "concepto": "INCAP_GENERAL", "desde": "2026-09-07", "hasta": "2026-09-10", "descripcion": "Incapacidad EPS" }
+  ],
+  "terminacion": { "motivo": "RENUNCIA", "nombreMotivo": "Renuncia voluntaria", "generaIndemnizacion": false },
+  "esperado": {
+    "soloLineasListadas": true,
+    "lineas": { "INCAP_GENERAL": 233454 },
+    "explicaciones": [ "INCAP_GENERAL: Piso: salario mínimo diario", "INCAP_GENERAL: Período pendiente" ]
+  }
+}

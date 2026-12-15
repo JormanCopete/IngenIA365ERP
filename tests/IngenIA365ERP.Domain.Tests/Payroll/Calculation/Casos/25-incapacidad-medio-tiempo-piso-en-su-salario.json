@@ -1,0 +1,23 @@
+{
+  "nombre": "Incapacidad general de diez días de quien gana menos del mínimo",
+  "descripcion": "Salario 900.000 por medio tiempo: valor día 30.000. El piso no sube al mínimo diario (58.363,50) sino a su propio salario diario: 10 × 30.000 = 300.000. Incapacitado no recibe más que trabajando.",
+  "periodo": { "inicio": "2026-03-01", "fin": "2026-03-31", "periodicidad": "Monthly" },
+  "empleado": {
+    "nombre": "Empleado de prueba", "clase": "Standard", "ingreso": "2023-02-01",
+    "salarios": [ { "desde": "2023-02-01", "mensual": 900000 } ],
+    "afiliaciones": { "salud": true, "pension": true, "arl": 1, "caja": true },
+    "procedimientoRetencion": 1
+  },
+  "novedades": [ { "concepto": "INCAP_GENERAL", "desde": "2026-03-06", "hasta": "2026-03-15" } ],
+  "politicas": { "redondeo": "Peso", "exoneracion": false },
+  "esperado": {
+    "lineas": {
+      "SALARIO": 600000, "AUX_TRANSPORTE": 166063, "INCAP_GENERAL": 300000,
+      "SALUD_EMP": 36000, "PENSION_EMP": 36000, "FSP": 0, "RETEFTE": 0,
+      "SALUD_EMPLEADOR": 76500, "PENSION_EMPLEADOR": 108000, "ARL": 4698, "SENA": 18000, "ICBF": 27000, "CAJA": 36000,
+      "PROV_CESANTIAS": 88803, "PROV_INT_CESANTIAS": 10661, "PROV_PRIMA": 88803, "PROV_VACACIONES": 25020
+    },
+    "totales": { "devengos": 1066063, "deducciones": 72000, "aportesEmpleador": 270198, "provisiones": 213287, "neto": 994063, "ajusteRedondeo": 0 },
+    "banderas": "None", "diasPagados": 20, "diasAusencia": 10
+  }
+}

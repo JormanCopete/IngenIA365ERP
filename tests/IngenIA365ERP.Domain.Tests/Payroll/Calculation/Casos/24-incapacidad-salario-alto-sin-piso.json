@@ -1,0 +1,23 @@
+{
+  "nombre": "Incapacidad general de diez días con salario de 3.000.000: el piso no interviene",
+  "descripcion": "Valor día 100.000 × 66,67 % = 66.670, por encima del salario mínimo diario (58.363,50): la incapacidad paga 666.700, igual que sin piso.",
+  "periodo": { "inicio": "2026-03-01", "fin": "2026-03-31", "periodicidad": "Monthly" },
+  "empleado": {
+    "nombre": "Empleado de prueba", "clase": "Standard", "ingreso": "2023-02-01",
+    "salarios": [ { "desde": "2023-02-01", "mensual": 3000000 } ],
+    "afiliaciones": { "salud": true, "pension": true, "arl": 1, "caja": true },
+    "procedimientoRetencion": 1
+  },
+  "novedades": [ { "concepto": "INCAP_GENERAL", "desde": "2026-03-06", "hasta": "2026-03-15" } ],
+  "politicas": { "redondeo": "Peso", "exoneracion": false },
+  "esperado": {
+    "lineas": {
+      "SALARIO": 2000000, "AUX_TRANSPORTE": 166063, "INCAP_GENERAL": 666700,
+      "SALUD_EMP": 106668, "PENSION_EMP": 106668, "FSP": 0, "RETEFTE": 0,
+      "SALUD_EMPLEADOR": 226670, "PENSION_EMPLEADOR": 320004, "ARL": 13920, "SENA": 53334, "ICBF": 80001, "CAJA": 106668,
+      "PROV_CESANTIAS": 235969, "PROV_INT_CESANTIAS": 28328, "PROV_PRIMA": 235969, "PROV_VACACIONES": 83400
+    },
+    "totales": { "devengos": 2832763, "deducciones": 213336, "aportesEmpleador": 800597, "provisiones": 583666, "neto": 2619427, "ajusteRedondeo": 0 },
+    "banderas": "None", "diasPagados": 20, "diasAusencia": 10
+  }
+}
