@@ -8,6 +8,7 @@
 
 <PageTitle>Personas - IngenIA365ERP</PageTitle>
 
+<VersionDeLaVentana Ventana="personas" Nueva="@Nueva">
 <div class="page-header">
     <h3>Personas</h3>
     <div>
@@ -140,12 +141,15 @@
 
 <ConfirmDialog @bind-Visible="_estado.MostrarConfirmacion" OnConfirm="_estado.ConfirmarEliminarAsync"
                Message="¿Está seguro de eliminar esta persona? Podrá restaurarla quien tenga el permiso de eliminar." />
+</VersionDeLaVentana>
 
 @code {
     // 036 (etapa 4, partir sin cambiar nada): la búsqueda, los filtros, la lista y las acciones viven en EstadoDeLaListaDePersonas
     // (Components/Personas); aquí sólo se dibuja. La versión con el kit dibujará sobre la misma clase.
     private SfGrid<PersonaDeLaLista>? _grid;
     private EstadoDeLaListaDePersonas _estado = default!;
+    // T411: la versión con el kit, detrás del interruptor (ventana «personas»), dibuja sobre la misma clase de estado.
+    private RenderFragment Nueva => @<IngenIA365ERP.Shared.Components.Personas.PersonasConElKit.ListaDePersonas Estado="@_estado" />;
 
     protected override async Task OnInitializedAsync()
     {

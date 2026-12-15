@@ -28,12 +28,22 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 3. Versión con el kit, detrás del interruptor (T411)
 
-- [ ] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR:
-- [ ] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado.
-- [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
-      los mismos casos (mediana de 3 corridas, como en la etapa 0).
-- [ ] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos).
-- [ ] Ningún archivo de la versión nueva pasa de 400 líneas.
+- [x] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR: rama `claude/036-personas-kit`
+      (`Components/Personas/PersonasConElKit/`: `ListaDePersonas` sobre `EstadoDeLaListaDePersonas` y `DialogoDePersona` sobre
+      `EstadoDelDialogoDePersona`; ventana `personas` del interruptor). El diálogo con el kit lo abre sólo esta lista: las otras
+      quince pantallas siguen con `PersonaDialog`. Los campos son los de `PersonaCampos`, que comparten Empleados, Asociados,
+      Vendedores y Agencias: pasan al kit cuando pase ese componente.
+- [x] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado
+      (`PersonasConElKitRecorrido`, 2026-12-14, tres corridas seguidas junto al de hoy, sin regenerar capturas del de hoy). Exige
+      además: con una o dos letras la búsqueda corre con Enter y el cursor no se va; lo buscado se resalta; la fila elegida enciende
+      «Editar» y Enter sobre ella la abre; «Eliminar» pregunta antes y Esc no elimina.
+- [x] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
+      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-14: por tecla, 47,4 ms contra 69,5 ms (68 %); los 8
+      Enter suman 329,3 ms contra 384,3 ms (86 %); el paso más alto, 105 % (Enter en «Otros nombres»); buscar, 41 % (la grilla de
+      hoy se redibuja con cada tecla). Todo lo digitado llegó entero al campo.
+- [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos en los
+      dos archivos, 2026-12-14).
+- [x] Ningún archivo de la versión nueva pasa de 400 líneas (`ListaDePersonas.razor`, 188; `DialogoDePersona.razor`, 113).
 
 ## 4. Validación (T412, del dueño)
 

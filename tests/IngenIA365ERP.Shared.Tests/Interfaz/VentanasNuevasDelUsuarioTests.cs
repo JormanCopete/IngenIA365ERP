@@ -83,7 +83,7 @@ public class VentanasNuevasDelUsuarioTests : PruebaDelKit
     [Fact]
     public async Task Sin_decir_cuales_ofrece_las_que_ya_tienen_version_nueva()
     {
-        // T416: Productos es la primera con versión nueva.
+        // T416: Productos es la primera con versión nueva; T411 suma Personas (aquí la enciende la cooperativa).
         await ConSesionAsync();
 
         var cut = Render<VentanasNuevasDelUsuario>();

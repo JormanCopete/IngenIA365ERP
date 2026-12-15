@@ -234,7 +234,10 @@ a los 10 días hábiles sin regresos.
 - [x] T410 [US5] Personas — partir `Pages/Maestros/Personas.razor` y `Components/Personas/PersonaDialog.razor` (pasos 1 y 2). *(La lógica pasó a
       `EstadoDeLaListaDePersonas` y `EstadoDelDialogoDePersona`; el dibujo se queda en su archivo, porque moverlo a uno nuevo lo haría `NUEVO` en
       las listas de pendientes. Capturas idénticas.)*
-- [ ] T411 [US5] Personas — versión con el kit detrás del interruptor (paso 3); sale de las listas de pendientes.
+- [x] T411 [US5] Personas — versión con el kit detrás del interruptor (paso 3); sale de las listas de pendientes. *(`Components/Personas/
+      PersonasConElKit/` sobre las mismas clases de estado; recorrido propio, `PersonasConElKitRecorrido`, con las mismas teclas; digitar,
+      68 % del tiempo de hoy por tecla y a lo más 105 % por paso. `Personas.razor` sale de las listas con el retiro de la versión de hoy
+      (T412), como Productos. Ver `aprobacion/personas.md`.)*
 - [ ] T412 [US5] Personas — validación y retiro de la anterior (pasos 4 y 5).
 - [x] T415 [US5] Productos — partir `Pages/Inventario/Productos.razor` y `ProductoDetalle.razor`. *(#493: la lógica pasó a
       `EstadoDeLaListaDeProductos` y `EstadoDeLaFichaDeProducto`. Capturas idénticas.)*

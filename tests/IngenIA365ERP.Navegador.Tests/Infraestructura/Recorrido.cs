@@ -280,6 +280,18 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     protected Task AvisoAsync(string texto) =>
         Pagina.Locator(".e-toast", new PageLocatorOptions { HasText = texto }).First.WaitForAsync();
 
+    /// <summary>
+    /// Enciende o apaga ventanas nuevas para el administrador del piloto (su preferencia <c>ui.ventanas-nuevas</c>): los recorridos de una
+    /// ventana con el kit la encienden al empezar y la apagan al terminar, pase o falle (T416, T411).
+    /// </summary>
+    protected async Task VentanasDelUsuarioAsync(Siembra.PilotoComercial coop, string ventanas)
+    {
+        using var http = Producto.Api.CreateClient();
+        using var respuesta = await IngenIA365ERP.API.IntegrationTests.Lending.CarteraE2E.ConClaveAsync(http, coop.Token, HttpMethod.Put,
+            "/api/profile/preferencias", new { preferencias = new Dictionary<string, string> { ["ui.ventanas-nuevas"] = ventanas } });
+        respuesta.IsSuccessStatusCode.Should().BeTrue($"las ventanas nuevas del usuario ({ventanas}): «{await respuesta.Content.ReadAsStringAsync()}»");
+    }
+
     /// <summary>El cierre del recorrido: ni errores en la consola ni respuestas 5xx mientras duró.</summary>
     protected void SinErrores()
     {

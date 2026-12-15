@@ -1,0 +1,113 @@
+@using IngenIA365ERP.Shared.Models.Personas
+@inject PersonasClient Personas
+@inject INotificationService Notification
+@* Feature 036 (T411): el diálogo de persona de Personas con el kit. Dibuja sobre EstadoDelDialogoDePersona, la clase del diálogo
+   compartido (PersonaDialog), así que carga, valida, guarda, avisa del documento repetido y restaura igual: la persona se sigue
+   escribiendo en un solo sitio (feature 008). Los campos son los de siempre (PersonaCampos, una sección por pestaña), que comparten
+   Empleados, Asociados y Vendedores: pasan al kit cuando pase ese componente, no aquí, para que un campo nuevo siga apareciendo en
+   todas. Lo abre sólo la lista de Personas con el kit; las demás pantallas siguen con PersonaDialog, y por eso no trae la
+   autorización de datos ni «Usar esa persona», que piden POS, Compras y Caja. Enter sólo avanza y en el último campo llega a
+   «Guardar» (el Dialogo del kit lleva data-enter-solo-avanza). *@
+<Dialogo Visible="@Visible" VisibleChanged="@CambiarVisibilidadAsync" Titulo="@_estado.Titulo" Tamano="TamanoDeDialogo.L"
+         Cargando="@(_estado.Carga.Activa || _estado.Guardado.Activa)" AlAbrir="@AlAbrirAsync" AlCerrar="@_estado.AlCerrar">
+    <ChildContent>
+        <EditForm EditContext="@_estado.Contexto" OnValidSubmit="_estado.GuardarAsync">
+            <DataAnnotationsValidator />
+            <Pestanas>
+                <Pestana Titulo="Identificación">
+                    <PersonaCampos Seccion="SeccionDePersona.Identificacion" Modelo="@_estado.Modelo" />
+                </Pestana>
+                <Pestana Titulo="Contacto">
+                    <PersonaCampos Seccion="SeccionDePersona.Contacto" Modelo="@_estado.Modelo" Ciudades="@_estado.Ciudades" />
+                </Pestana>
+                <Pestana Titulo="Demografía">
+                    <PersonaCampos Seccion="SeccionDePersona.Demografia" Modelo="@_estado.Modelo" />
+                </Pestana>
+                <Pestana Titulo="Datos tributarios">
+                    <PersonaCampos Seccion="SeccionDePersona.DatosTributarios" Modelo="@_estado.Modelo" />
+                </Pestana>
+                <Pestana Titulo="Roles">
+                    @* «Registrar como…» sólo tiene sentido con una persona ya guardada. *@
+                    <PersonaCampos Seccion="SeccionDePersona.Roles" Modelo="@_estado.Modelo" MostrarEstado="true"
+                                   RolesRegistrables="@(_estado.Modelo.PublicId is null ? [] : RolesRegistrables)"
+                                   OnRegistrarRol="@_estado.RegistrarRolAsync" />
+                </Pestana>
+            </Pestanas>
+        </EditForm>
+
+        @* Feature 015 (T0032; FR-210): las cuentas bancarias para giros se registran y aprueban aparte, con doble control. *@
+        @if (_estado.Modelo.PublicId is { } existente)
+        {
+            <PermissionGate Required="Core.PersonBankAccounts.View">
+                <p class="hint"><a href="@($"/maestros/personas/{existente}/cuentas-bancarias")">Cuentas bancarias para giros</a>: se piden y se aprueban aparte, con su certificación.</p>
+            </PermissionGate>
+        }
+
+        @if (_estado.Colision is not null)
+        {
+            <div class="aviso aviso-error aviso-documento">
+                <span>@_estado.Colision.Mensaje</span>
+                @if (_estado.Colision.Eliminada)
+                {
+                    <PermissionGate Required="Core.People.Delete">
+                        <Boton Texto="Restaurar persona" Pequeno="true" Deshabilitado="@_estado.Guardando" AlPulsar="@_estado.RestaurarAsync" />
+                    </PermissionGate>
+                    <PermissionGate Required="Core.People.Delete" Fallback="@SinPermisoDeRestaurar" />
+                }
+                else
+                {
+                    <Boton Texto="Abrir esa persona" Pequeno="true" Deshabilitado="@_estado.Guardando" AlPulsar="@_estado.AbrirExistenteAsync" />
+                }
+            </div>
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@_estado.CancelarAsync" />
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" AlPulsar="@_estado.GuardarAsync"
+               Deshabilitado="@(_estado.Guardando || _estado.Carga.Activa || _estado.Guardado.Activa)" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    /// <summary>Persona a editar; nulo = crear una nueva.</summary>
+    [Parameter] public Guid? PersonaPublicId { get; set; }
+
+    /// <summary>Roles derivados que Personas puede ofrecer registrar según los permisos del usuario.</summary>
+    [Parameter] public IReadOnlyCollection<string> RolesRegistrables { get; set; } = [];
+
+    /// <summary>Se guardó (creación o edición); el argumento es el PublicId de la persona.</summary>
+    [Parameter] public EventCallback<Guid> OnGuardado { get; set; }
+
+    /// <summary>«Registrar como…» con la persona cargada en el diálogo; quien contiene el diálogo navega.</summary>
+    [Parameter] public EventCallback<RolARegistrar> OnRegistrarRol { get; set; }
+
+    private EstadoDelDialogoDePersona _estado = default!;
+
+    private RenderFragment SinPermisoDeRestaurar => @<span class="hint">Pedile la restauración a quien administra Maestros › Personas.</span>;
+
+    protected override void OnInitialized() =>
+        _estado = new EstadoDelDialogoDePersona(Personas, Notification)
+        {
+            Cerrar = () => CambiarVisibilidadAsync(false),
+            AlGuardar = id => OnGuardado.InvokeAsync(id),
+            AlRegistrarRol = registro => OnRegistrarRol.InvokeAsync(registro),
+        };
+
+    protected override void OnParametersSet() =>
+        _estado.Parametros = new ParametrosDelDialogoDePersona(PersonaPublicId, null, null, false, null, OnGuardado.HasDelegate);
+
+    private async Task AlAbrirAsync()
+    {
+        await _estado.AlAbrirAsync();
+        StateHasChanged();
+    }
+
+    private async Task CambiarVisibilidadAsync(bool visible)
+    {
+        Visible = visible;
+        await VisibleChanged.InvokeAsync(visible);
+    }
+}

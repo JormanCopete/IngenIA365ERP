@@ -1,0 +1,188 @@
+@using IngenIA365ERP.Shared.Services.Security
+@using Microsoft.AspNetCore.Components.Web
+@inject PermisosDelUsuario Permisos
+@* Feature 036 (T411): Personas con el kit, molde «Lista con ficha», detrás del interruptor (ventana «personas»). Dibuja sobre
+   EstadoDeLaListaDePersonas, la misma clase de la versión de hoy, así que busca, filtra, abre, crea y elimina igual:
+   - Un buscador y una caja por columna (tipo de documento, documento, nombre, correo, móvil y ciudad), que filtran en el servidor:
+     buscan solos desde la tercera letra y con Enter con una o dos (pedido del dueño del 2026-11-16). El rol se elige en su lista.
+   - La tabla pagina lo que trajo el servidor (hasta 500) y no filtra por su cuenta. Lo buscado se resalta.
+   - Las flechas eligen a la persona y Enter (o el doble clic) la abre para editarla, si se tiene el permiso; las acciones de siempre
+     quedan en su fila. La persona se escribe en DialogoDePersona, sobre la clase del diálogo compartido. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>Personas</h1>
+    </div>
+
+    <BarraDeAcciones Titulo="Acciones de personas">
+        <PermissionGate Required="Core.People.Create">
+            <Accion Texto="Nueva persona" Icono="e-icons e-plus" Variante="VarianteDeBoton.Principal" AlPulsar="@Estado.AbrirNueva" />
+        </PermissionGate>
+        <PermissionGate Required="Core.People.Update">
+            <Accion Texto="Editar" Icono="e-icons e-edit" Deshabilitado="@(Elegida is null)" AlPulsar="@(() => Estado.AbrirEdicion(Elegida!))" />
+        </PermissionGate>
+        <PermissionGate Required="Core.People.Create">
+            <Accion Texto="Importar desde archivo" Icono="e-icons e-upload-1" AlPulsar="@(() => Estado.MostrarImportacion = !Estado.MostrarImportacion)" />
+        </PermissionGate>
+    </BarraDeAcciones>
+
+    @* Feature 016 (US1): personas y terceros por plantilla, con las reglas del alta unitaria. *@
+    @if (Estado.MostrarImportacion)
+    {
+        <div class="info-card">
+            <h4>Importar personas y terceros</h4>
+            <p>Descargue la plantilla, llénela desde la fila 2 y revísela: no se guarda nada hasta aplicar, y con un solo error no se guarda
+               ninguna. El tipo y el número de documento identifican a la persona.
+               Las cuentas bancarias se cargan en Maestros › Cuentas bancarias de persona.</p>
+            <ImportarPlantilla RutaBase="/api/core/people" ConDatos="false"
+                               PreguntaSiExiste="Si el documento ya está registrado"
+                               PermisoDeDescarga="Core.People.View" PermisoDeImportacion="Core.People.Create"
+                               Aplicado="@(_ => Estado.CargarAsync())" />
+        </div>
+    }
+
+    <div class="rejilla-campos">
+        <CampoTexto Etiqueta="Buscar" Ancho="true" Valor="@Estado.Search" AlEscribir="@Escribir(FiltroDePersonas.Global)"
+                    Placeholder="@($"Documento, nombre, razón social… (desde {EstadoDeLaListaDePersonas.MinimoDeLetras} letras o con Enter)")"
+                    autocomplete="off" data-enter="propio" onkeydown="@AlTeclear" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Rol" Placeholder="Todos"
+                    Opciones="@_roles" Valor="@Estado.RoleFilter" ValorChanged="@CambiarRolAsync" />
+        @foreach (var (campo, etiqueta) in Filtros)
+        {
+            <CampoTexto @key="campo" Etiqueta="@etiqueta" Valor="@Estado.Filtro(campo)" AlEscribir="@Escribir(campo)"
+                        autocomplete="off" data-enter="propio" onkeydown="@AlTeclear" />
+        }
+    </div>
+
+    <TablaDeDatos TFila="PersonaDeLaLista" Filas="@Estado.Items" Cargando="@Estado.Carga.Activa" Filtrar="false"
+                  SinFilas="No hay personas con esa búsqueda." AlElegir="@Elegir" AlAbrir="@AbrirAsync">
+        <Columna Campo="@nameof(PersonaDeLaLista.IdType)" Titulo="Tipo doc." />
+        <Columna Campo="@nameof(PersonaDeLaLista.TaxId)" Titulo="Documento" EsClave="true">
+            <TextoResaltado Texto="@context.TaxId" Busqueda="@Estado.Search" />
+        </Columna>
+        <Columna Campo="@nameof(PersonaDeLaLista.FullName)" Titulo="Nombre / Razón social">
+            <TextoResaltado Texto="@context.FullName" Busqueda="@Estado.Search" />
+        </Columna>
+        <Columna Campo="@nameof(PersonaDeLaLista.Email)" Titulo="Correo" />
+        <Columna Campo="@nameof(PersonaDeLaLista.Mobile)" Titulo="Móvil" />
+        <Columna Campo="@nameof(PersonaDeLaLista.CityName)" Titulo="Ciudad" />
+        <Columna Campo="@nameof(PersonaDeLaLista.IsAssociate)" Titulo="Roles" Ordenable="false">
+            @if (context.IsAssociate) { <span class="e-badge e-badge-success marca-rol">Asociado</span> }
+            @if (context.IsEmployee) { <span class="e-badge e-badge-warning marca-rol">Empleado</span> }
+            @if (context.IsThirdParty) { <span class="e-badge e-badge-info marca-rol">Tercero</span> }
+            @if (context.IsAdvisor) { <span class="e-badge marca-rol">Asesor</span> }
+        </Columna>
+        <Columna Campo="@nameof(PersonaDeLaLista.PublicId)" Titulo="Acciones" Ordenable="false">
+            @* 2026-11-16 (pedido del dueño): Editar primero, las cuentas como cotitular (feature 014, D20) después y las cuentas
+               bancarias para giros a un clic. *@
+            <PermissionGate Required="Core.People.Update">
+                <Boton Icono="e-icons e-edit" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Editar" aria-label="Editar"
+                       AlPulsar="@(() => Estado.AbrirEdicion(context))" />
+            </PermissionGate>
+            <Boton Icono="e-icons e-people" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Cuentas como cotitular"
+                   aria-label="Cuentas como cotitular" AlPulsar="@(() => Estado.AbrirCotitular(context))" />
+            <PermissionGate Required="Core.PersonBankAccounts.View">
+                <Boton Icono="e-icons e-table-of-content" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Cuentas bancarias para giros"
+                       aria-label="Cuentas bancarias para giros" AlPulsar="@(() => Estado.IrACuentasBancarias(context))" />
+            </PermissionGate>
+            <PermissionGate Required="Core.People.Delete">
+                <Boton Icono="e-icons e-trash" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Eliminar" aria-label="Eliminar"
+                       AlPulsar="@(() => Estado.PedirEliminar(context))" />
+            </PermissionGate>
+        </Columna>
+    </TablaDeDatos>
+    @if (Estado.Total > Estado.Items.Count)
+    {
+        <p class="texto-tenue">Se muestran @Estado.Items.Count.ToString("N0") de @Estado.Total.ToString("N0") personas: afine la búsqueda o los filtros para ver las demás.</p>
+    }
+</div>
+
+<DialogoDePersona @bind-Visible="Estado.MostrarDialogo" PersonaPublicId="@Estado.EditId" RolesRegistrables="@Estado.RolesRegistrables"
+                  OnGuardado="@Estado.AlGuardarAsync" OnRegistrarRol="@Estado.RegistrarRol" />
+
+<CuentasComoCotitular @bind-Visible="Estado.MostrarCotitular" PersonaPublicId="@Estado.CotitularId" Nombre="@Estado.CotitularNombre" />
+
+<Dialogo @bind-Visible="Estado.MostrarConfirmacion" Titulo="Eliminar persona" Tamano="TamanoDeDialogo.S">
+    <ChildContent>
+        <p>¿Está seguro de eliminar esta persona? Podrá restaurarla quien tenga el permiso de eliminar.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.MostrarConfirmacion = false)" />
+        <Boton Texto="Eliminar" Variante="VarianteDeBoton.Peligro" AlPulsar="@EliminarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaListaDePersonas Estado { get; set; } = default!;
+
+    private static readonly (FiltroDePersonas Campo, string Etiqueta)[] Filtros =
+    [
+        (FiltroDePersonas.IdType, "Tipo doc."), (FiltroDePersonas.TaxId, "Documento"), (FiltroDePersonas.Name, "Nombre / Razón social"),
+        (FiltroDePersonas.Email, "Correo"), (FiltroDePersonas.Mobile, "Móvil"), (FiltroDePersonas.City, "Ciudad"),
+    ];
+
+    private List<OpcionDeLista<string>> _roles = [];
+    private bool _puedeEditar;
+    private PersonaDeLaLista? _elegida;
+    private List<PersonaDeLaLista>? _filasDeLaElegida;
+    private readonly Dictionary<FiltroDePersonas, Func<string?, Task>> _escribir = new();
+    private Func<KeyboardEventArgs, Task>? _alTeclear;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // «Todos» es vaciar la lista con su equis: la opción vacía no se repite como opción.
+        _roles = Estado.RoleFilters.Where(r => r.Value.Length > 0).Select(r => new OpcionDeLista<string>(r.Value, r.Name)).ToList();
+        _puedeEditar = await Permisos.TieneAsync("Core.People.Update");
+    }
+
+    /// <summary>La persona elegida con las flechas o el clic, mientras siga en la lista que se ve (como en Productos con el kit).</summary>
+    private PersonaDeLaLista? Elegida => ReferenceEquals(_filasDeLaElegida, Estado.Items) ? _elegida : null;
+
+    private void Elegir(PersonaDeLaLista persona)
+    {
+        _elegida = persona;
+        _filasDeLaElegida = Estado.Items;
+    }
+
+    /// <summary>Enter o el doble clic en una fila: abre a la persona para editarla, como «Editar», con el mismo permiso.</summary>
+    private Task AbrirAsync(PersonaDeLaLista persona)
+    {
+        if (_puedeEditar) Estado.AbrirEdicion(persona);
+        return Task.CompletedTask;
+    }
+
+    private Task CambiarRolAsync(string? rol)
+    {
+        Estado.RoleFilter = rol ?? "";
+        return Estado.CargarAsync();
+    }
+
+    private async Task EliminarAsync()
+    {
+        Estado.MostrarConfirmacion = false;
+        await Estado.ConfirmarEliminarAsync();
+    }
+
+    /// <summary>
+    /// Escribir en la búsqueda o en una caja no redibuja la ventana con cada tecla: la clase de estado busca tras la pausa y la lista se
+    /// redibuja cuando llegan las filas. Es lo de Productos con el kit (T416): sin esto, la grilla y las ocho cajas se redibujaban con
+    /// cada tecla.
+    /// </summary>
+    private Func<string?, Task> Escribir(FiltroDePersonas campo) =>
+        _escribir.TryGetValue(campo, out var f) ? f : _escribir[campo] = SinRedibujar.Con<string?>(v => RedibujarSiLlegaronFilas(() => Estado.AlEscribir(campo, v)));
+
+    /// <summary>Enter busca ya, también con una o dos letras; las demás teclas no hacen nada aquí ni redibujan.</summary>
+    private Func<KeyboardEventArgs, Task> AlTeclear =>
+        _alTeclear ??= SinRedibujar.Con<KeyboardEventArgs>(e => RedibujarSiLlegaronFilas(() => Estado.AlTeclear(e)));
+
+    /// <summary>
+    /// La clase de estado avisa a la página (AlCargar) con la carga todavía encendida: en la versión de hoy el evento de la tecla redibuja
+    /// después, y aquí, sin ese redibujo, la lista se quedaba en «Cargando…». Se redibuja una vez al terminar, si trajo filas.
+    /// </summary>
+    private async Task RedibujarSiLlegaronFilas(Func<Task> buscar)
+    {
+        var filas = Estado.Items;
+        await buscar();
+        if (!ReferenceEquals(filas, Estado.Items)) StateHasChanged();
+    }
+}
