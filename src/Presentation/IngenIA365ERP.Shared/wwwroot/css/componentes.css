@@ -1440,6 +1440,9 @@ input[type="checkbox"], input[type="radio"] {
 /* Campo de valor en pesos: alineado a la derecha y con cifras tabulares. */
 .campo-valor { text-align: right; font-variant-numeric: tabular-nums; }
 .campo-invalido { border-color: var(--peligro) !important; background: var(--peligro-fondo); }
+/* 036: por qué no se entendió lo escrito en un campo de valor, debajo del campo; y el aviso al intentar seguir (valores.js). */
+.campo-motivo { display: block; margin-top: var(--pad-xs); color: var(--peligro); font-size: var(--texto-xs); line-height: var(--interlineado); text-align: left; white-space: normal; }
+.aviso-de-valor { border-color: var(--peligro); }
 /* Panel único de medios de pago (feature 022, T063). */
 .panel-de-medios { display: flex; flex-direction: column; gap: var(--gap-sm); }
 .barra-de-medios { display: flex; flex-wrap: wrap; gap: var(--gap-xs); padding: var(--pad-xs); border: 1px dashed var(--borde); border-radius: var(--radio-sm); }

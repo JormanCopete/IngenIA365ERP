@@ -39,14 +39,12 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         await ListaAsync();
         await TeclaAsync("Enter");
         // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, y un monto en pesos enteros no los lleva: «50.000» no se
-        // acepta, ni como cincuenta ni como cincuenta mil, y el campo dice qué escribir. Al volver con el teclado queda seleccionado.
+        // acepta, ni como cincuenta ni como cincuenta mil, y el campo dice qué escribir. Enter no avanza: el cursor se queda y lo escrito queda seleccionado.
         await CursorDentroDeAsync(".kit-campo", "Monto", "Enter en la línea");
         var campoDelMonto = simulador.Locator(".kit-campo", new() { HasText = "Monto" });
         await DigitarAsync("50.000", "monto con punto");
         await TeclaAsync("Enter");
-        await Expect(campoDelMonto.Locator(".kit-campo-error")).ToHaveTextAsync("El punto es el decimal y aquí no van decimales: si son miles, escriba 50000.");
-        await TeclaAsync("Shift+Tab");
-        await CursorDentroDeAsync(".kit-campo", "Monto", "Mayús+Tab para corregir el monto");
+        await NoSeHizoNadaAsync(campoDelMonto.Locator("input"), "El punto es el decimal y aquí no van decimales: si son miles, escriba 50000.", "Enter en el monto");
         await DigitarAsync("2000000", "monto");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync(".kit-campo", "Cuotas", "Enter en el monto");

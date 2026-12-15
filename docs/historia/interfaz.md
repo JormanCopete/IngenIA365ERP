@@ -169,3 +169,22 @@
 - **Los topes no se aplican solos**: Syncfusion cambiaba 1500 por 100 sin avisar; ahora no se acepta y el motivo dice el tope.
 - **Se pierde**: las flechas para subir y bajar el valor, y el paso de 50.000 en los salarios.
 - **Vigilancia**: `LosDecimalesNoUsanElCampoNumericoDeSyncfusion`, con una lista que sólo encoge. Los enteros pueden quedarse.
+
+## Un valor que no se entiende detiene la pantalla (feature 036, 2026-12-15)
+
+- **Qué pasaba, medido**: un campo que no entiende lo escrito conserva el valor que tenía y nada impedía seguir. En la Caja de Recaudo,
+  con «50.000» en el valor del producto o en «Valor del abono», salía el cobro por la cuota completa (74.393); con 20.000 y después
+  «50.000» en «Valor que entrega», F6 repartía 20.000. El punto de venta y la factura cobraban el total, y el arqueo cerraba con lo
+  contado antes. Lo único que se veía era el borde rojo; el motivo estaba en el `title`.
+- **La regla**: el motivo se dice debajo del campo y, mientras siga ahí, la pantalla no cobra, no guarda ni reparte, ni con teclas ni con
+  el ratón: dice por qué y deja el cursor en el campo.
+- **Un solo sitio**: `valores.js` escucha teclas y clics en `window`, en captura, antes que `pos.js` y `teclado.js`. Toda acción de una
+  persona llega por ahí, así que cubre los atajos, los botones, Syncfusion y las pantallas que se escriban después. La marca
+  (`data-sin-entender`) la pone `CampoDeValor` y ninguna pantalla la puede quitar.
+- **Lo escrito se lee antes de actuar**: F10 sin salir del campo usaba el valor anterior aunque lo escrito estuviera bien.
+- **Se puede salir siempre**: Esc, Tab, los enlaces, la X, y Cancelar, Cerrar, No, Volver y Quitar. Vacío se entiende.
+- **No cubre** lo que la pantalla hace sola (el borrador que se guarda a los segundos): guarda el último valor que sí se entendió.
+- **Se descartó** preguntar en cada pantalla (más de cincuenta arreglos, y el siguiente campo nacería sin él) y frenar las peticiones al
+  servidor (repartir no hace ninguna, y la sesión también escribe).
+- **`ValoresDelFormulario`** (Nómina) queda como segunda red: pregunta lo mismo desde la pantalla, si el guion del navegador no estuviera.
+- **Vigilancia**: `UnValorSinEntenderDetieneLaPantalla` y el recorrido `ValorSinEntenderRecorrido`.

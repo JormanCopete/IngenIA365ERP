@@ -3,7 +3,7 @@
    con LecturaDeValor. Entera salvo que se digan sus decimales; muestra los decimales sólo si la cantidad los tiene. El punto
    es siempre decimal: «1.500» es 1,5 y mil quinientos se escribe «1500» (decisión del dueño, 2026-12-15). *@
 <MarcoDeCampo Campo="this">
-    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender"
+    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender" MotivoAparte="true"
                   Decimales="@Decimales" DecimalesSoloSiHay="true" EsCantidad="true" PermiteNegativos="@PermiteNegativos" Minimo="@Minimo" Maximo="@Maximo"
                   Placeholder="@Placeholder" Deshabilitado="@Deshabilitado" SoloLectura="@SoloLectura" @attributes="AtributosDelControl()" />
 </MarcoDeCampo>

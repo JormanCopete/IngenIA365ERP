@@ -49,9 +49,14 @@ public sealed class PilotoComercial
 
     public string Token => Ventas.Admin;
 
-    public static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "comercial", async () =>
+    public static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto) => PrepararAsync(producto, Nombre);
+
+    /// <summary>La de los valores que no se entienden: vende, y una venta queda en «Pendientes de entrega» en las capturas del punto de venta.</summary>
+    public static Task<PilotoComercial> DelValorAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotovalor");
+
+    private static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto, string nombre) => UnaVez.PorProductoAsync(producto, $"comercial:{nombre}", async () =>
     {
-        var ventas = await EscenarioDeVentas.PrepararAsync(producto.Api, Nombre);
+        var ventas = await EscenarioDeVentas.PrepararAsync(producto.Api, nombre);
         using var http = producto.Api.CreateClient();
         // El proveedor es responsable de IVA (sin eso la compra con IVA no confirma) y lleva la marca «Proveedor». El cliente lleva la
         // suya y no la de proveedor: F4 de las compras lo encuentra igual. Documentos fijos: salen en las capturas.
@@ -67,7 +72,7 @@ public sealed class PilotoComercial
             DocumentoDelProveedor = await ContabilidadE2E.DocumentoDeAsync(http, ventas.Admin, proveedor),
             Cliente = cliente,
             DocumentoDelCliente = await ContabilidadE2E.DocumentoDeAsync(http, ventas.Admin, cliente),
-            Administrador = await Ingreso.ConSegundoFactorAsync(http, ventas.Admin, $"admin.{Nombre}@coop.inventario.test", $"Inv-{Nombre}-2026!"),
+            Administrador = await Ingreso.ConSegundoFactorAsync(http, ventas.Admin, $"admin.{nombre}@coop.inventario.test", $"Inv-{nombre}-2026!"),
         };
     });
 
@@ -87,8 +92,8 @@ public sealed class PilotoComercial
 
 /// <summary>
 /// Cartera con Recaudo y Tesorería activados: un asociado con dos créditos desembolsados, la caja de Recaudo con su sesión abierta y
-/// el administrador como cajero. Hay dos iguales, una por recorrido que mueve la caja, para que ninguno dependa del orden:
-/// «caja» (Caja de Recaudo, Estado de cuenta y Solicitud de crédito) y «sesiones» (Sesiones de caja y cierre).
+/// el administrador como cajero. Hay tres iguales, una por recorrido que mueve la caja, para que ninguno dependa del orden:
+/// «caja» (Caja de Recaudo, Estado de cuenta y Solicitud de crédito), «sesiones» (Sesiones de caja y cierre) y «valor» (valor sin entender).
 /// </summary>
 public sealed class PilotoDeCartera
 {
@@ -111,6 +116,14 @@ public sealed class PilotoDeCartera
     public static Task<PilotoDeCartera> DeLaCajaAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocaja", conPersonas: true);
 
     public static Task<PilotoDeCartera> DeLasSesionesAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotosesion", conPersonas: false);
+
+    /// <summary>La de los valores que no se entienden: cobra y arquea, y la cuota pagada dos veces la rechazaría el servidor.</summary>
+    public static async Task<PilotoDeCartera> DelValorAsync(ProductoCompleto producto)
+    {
+        // Los documentos salen de un contador y el del asociado de la caja está en sus capturas: esa cooperativa se siembra antes.
+        await DeLaCajaAsync(producto);
+        return await PrepararAsync(producto, "pilotovalor", conPersonas: false);
+    }
 
     private static Task<PilotoDeCartera> PrepararAsync(ProductoCompleto producto, string nombre, bool conPersonas) =>
         UnaVez.PorProductoAsync(producto, $"cartera:{nombre}", async () =>

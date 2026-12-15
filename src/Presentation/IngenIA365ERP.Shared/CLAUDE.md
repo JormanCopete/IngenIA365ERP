@@ -105,6 +105,7 @@ escriba fuera del kit lo cumple a mano:
   contenido queda seleccionado.
 - **Esc cierra, nunca cancela una operación.** Las teclas de función de la Caja y del punto de venta están reservadas en
   `wwwroot/js/pos.js`; una pantalla con atajos los muestra con `BarraDeAtajos`.
+- Un valor que no se entiende detiene toda tecla y todo botón de la pantalla (`wwwroot/js/valores.js`, que carga antes que los otros dos).
 
 ## Espera
 
@@ -145,7 +146,7 @@ estándar se resuelve en el kit, nunca en la pantalla.
 - **La persona se escribe en un solo sitio**, `Components/Personas/PersonaDialog`; las fichas de los roles la editan por ahí.
 - **Adjuntos**: el archivo sube directo al almacén con `wwwroot/js/adjuntos.js`; nada de `InputFile` hacia el servidor.
 - **El navegador se toca desde su archivo**: `webauthn.js` (llaves), `ventanas.js` (ventanas independientes), `adjuntos.js`,
-  `teclado.js`, `pos.js`. En `App.razor` todo CSS y JS va con `@Assets[...]`.
+  `valores.js`, `teclado.js`, `pos.js`. En `App.razor` todo CSS y JS va con `@Assets[...]`.
 - **Syncfusion va por paquete de componente** en `IngenIA365ERP.Shared.csproj`, todos en la misma versión; el meta-paquete
   `Syncfusion.Blazor` no se referencia. Un componente nuevo trae su paquete.
 - **Ningún texto del producto nombra al sistema anterior**: se dice «el sistema anterior» o «cifras de referencia».

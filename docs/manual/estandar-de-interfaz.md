@@ -230,6 +230,10 @@ Mientras el campo se puede editar muestra el valor **sin puntos de miles** («50
 dejaría un punto que ya no es de miles. Deshabilitado o de sólo lectura, y en el resto de la pantalla, los miles sí se separan. Un
 `CampoDeValor` de las pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`, que cambia cómo se dice el motivo.
 
+Mientras un campo tenga escrito algo que no se entiende, `valores.js` detiene toda tecla y todo botón de la pantalla, dice el motivo y deja
+el cursor en el campo. La pantalla no tiene que preguntar nada. Se puede salir con Esc, Tab, los enlaces y los botones que digan sólo
+Cancelar, Cerrar, No, Volver o Quitar: un botón de salida con otro texto queda detenido como los demás.
+
 Las cantidades de Ventas, el punto de venta e Inventario van igual desde el 2026-12-15; antes usaban `type="number"`, que según el
 equipo leía «1,5» como 15. Lo vigila `LasCantidadesNoUsanElCampoNumericoDelNavegador`.
 

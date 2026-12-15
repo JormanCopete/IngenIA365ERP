@@ -5,11 +5,16 @@
    los miles no se separan: «50000», «1234.5» (decisión del dueño, 2026-12-15). Al salir (o con Enter, que además avanza por la capa de
    teclado) se lee con LecturaDeValor. Mientras se pueda editar, el valor se muestra sin puntos de miles, para que corregir un dígito
    no deje un punto que se leería decimal; deshabilitado o de sólo lectura sí los lleva. Lo que no se entiende queda escrito, marcado y
-   con su motivo, y no cambia el valor. Al entrar con el teclado se selecciona todo (teclado.js). *@
+   con su motivo debajo, y no cambia el valor. Mientras siga así, valores.js detiene toda acción de la pantalla (data-sin-entender): sin
+   eso se cobraba o se guardaba con el valor anterior (2026-12-15). Al entrar con el teclado se selecciona todo (teclado.js). *@
 <input @ref="Elemento" id="@Id" class="e-input campo-valor @(_motivo is null ? "" : "campo-invalido")" type="text" inputmode="decimal" autocomplete="off"
        data-valor data-ayuda="@Ayuda" aria-invalid="@(_motivo is not null ? "true" : null)" title="@_motivo"
        placeholder="@Placeholder" disabled="@Deshabilitado" readonly="@SoloLectura" value="@_texto"
-       @onchange="AlCambiarAsync" @attributes="Otros" />
+       @onchange="AlCambiarAsync" @attributes="Otros" data-sin-entender="@_motivo" data-lecturas="@_lecturas" />
+@if (_motivo is not null && !MotivoAparte)
+{
+    <span class="campo-motivo" role="alert">@_motivo</span>
+}
 
 @code {
     [Parameter] public decimal? Valor { get; set; }
@@ -59,6 +64,9 @@
     /// </summary>
     [Parameter] public EventCallback<string?> MotivoChanged { get; set; }
 
+    /// <summary>Quien pone el campo ya dice el motivo a la vista (el marco del kit): aquí no se repite.</summary>
+    [Parameter] public bool MotivoAparte { get; set; }
+
     [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Otros { get; set; }
 
     /// <summary>El elemento, para enfocarlo desde la pantalla.</summary>
@@ -66,6 +74,10 @@
 
     private string _texto = "";
     private string? _motivo;
+    private string? _leido;
+
+    /// <summary>Cuántas veces ha leído lo escrito: valores.js espera a que cambie para saber que ya hay respuesta.</summary>
+    private int _lecturas;
     private decimal? _mostrado;
     private bool _primera = true;
     private bool _seEdita;
@@ -84,6 +96,7 @@
             _texto = Texto(Valor);
             _motivo = null;
             Formulario?.Anotar(this, null);
+            _leido = null;
         }
     }
 
@@ -105,7 +118,11 @@
 
     private async Task AlCambiarAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
-        _texto = e.Value?.ToString() ?? "";
+        _lecturas++;
+        var escrito = e.Value?.ToString() ?? "";
+        // valores.js hace leer el campo antes de un atajo; al salir, el navegador avisa otra vez lo mismo.
+        if (escrito == _leido && _motivo is null) return;
+        _texto = _leido = escrito;
         var (valido, valor, motivo) = LecturaDeValor.Leer(_texto, Decimales, PermiteNegativos, EsCantidad);
         if (valido && FueraDeLosTopes(valor) is { } tope) (valido, motivo) = (false, tope);
         Formulario?.Anotar(this, valido ? null : motivo);
@@ -121,7 +138,7 @@
             await MotivoChanged.InvokeAsync(null);
         }
         _mostrado = valor;
-        _texto = Texto(valor);
+        _texto = _leido = Texto(valor);
         await ValorChanged.InvokeAsync(valor);
     }
 }
