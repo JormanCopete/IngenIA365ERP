@@ -20,7 +20,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cantidades")
 {
     /// <summary>Lo escrito y cómo queda al salir: sin puntos de miles, y con decimales sólo si los hay. El último es el que queda.</summary>
-    private static readonly (string Escrito, string Mostrado)[] Casos = [("0.125", "0,1250"), ("1.500", "1,5000"), ("1,5", "1,5000"), ("1500", "1500")];
+    private static readonly (string Escrito, string Mostrado)[] Casos = [("1.500", "1,5000"), ("0.125", "0,1250"), ("1,5", "1,5000"), ("1500", "1500")];
 
     private ILocator Contenido => Pagina.Locator(".erp-content");
     private ILocator PrimeraFila => Contenido.Locator("table.data-grid tbody tr").First;
