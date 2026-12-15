@@ -128,8 +128,8 @@
                             <td class="numero">
                                 @if (Editable)
                                 {
-                                    <input class="e-input numero" type="number" min="0" step="any" value="@l.Cantidad.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                           @onchange="@(e => l.Cantidad = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : l.Cantidad)" />
+                                    <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@l.Cantidad"
+                                                  ValorChanged="@(v => l.Cantidad = v ?? l.Cantidad)" />
                                 }
                                 else { @l.Cantidad.ToString("N4") }
                             </td>
@@ -255,10 +255,10 @@
                                 <tr>
                                     <td>@r.Producto</td>
                                     <td class="numero">@r.Despachado.ToString("N4")</td>
-                                    <td class="numero"><input class="e-input numero" type="number" min="0" step="any" value="@r.Recibido.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                        @onchange="@(e => r.Recibido = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : r.Recibido)" /></td>
-                                    <td class="numero"><input class="e-input numero" type="number" min="0" step="any" value="@r.Sobrante.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                        @onchange="@(e => r.Sobrante = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : r.Sobrante)" /></td>
+                                    <td class="numero"><CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@r.Recibido"
+                                        ValorChanged="@(v => r.Recibido = v ?? r.Recibido)" /></td>
+                                    <td class="numero"><CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@r.Sobrante"
+                                        ValorChanged="@(v => r.Sobrante = v ?? r.Sobrante)" /></td>
                                     <td>
                                         <select class="e-input" value="@(r.Ubicacion?.ToString() ?? "")" @onchange="@(e => r.Ubicacion = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                                             <option value="">Por defecto</option>
@@ -296,8 +296,8 @@
                             @foreach (var r in ResolucionesDe(dif.Kind)) { <option value="@r">@TextosDeInventario.Texto(TextosDeInventario.ResolucionesDeDiferencia, r)</option> }
                         </select>
                     </label>
-                    <label class="campo">Cantidad <input class="e-input numero" type="number" min="0" step="any" value="@(_cantidadAResolver?.ToString(System.Globalization.CultureInfo.InvariantCulture))" placeholder="lo pendiente"
-                        @onchange="@(e => _cantidadAResolver = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : null)" /></label>
+                    <label class="campo">Cantidad <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Placeholder="lo pendiente"
+                        @bind-Valor="_cantidadAResolver" /></label>
                     @if (ExigeCausa)
                     {
                         <label class="campo">Causa *

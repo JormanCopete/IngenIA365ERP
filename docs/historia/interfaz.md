@@ -130,3 +130,15 @@
   `data-enter="propio"` y su manejador de teclas, que no redibuja la lista.
 - **Hallazgo**: la clase de estado avisa a la página (`AlCargar`) con la carga todavía encendida. En la versión de hoy el evento de la
   tecla redibuja después; sin ese redibujo la lista se quedaba en «Cargando…». La lista se redibuja una vez al terminar si llegaron filas.
+
+## Las cantidades de Ventas e Inventario dejan `type="number"` (feature 036, 2026-12-15)
+
+- **Decisión del dueño**: la regla de Compras vale para toda cantidad, peso, volumen y factor. «1.500» es mil quinientos, «0.125» es
+  0,125 y los decimales van con coma. El dinero y los porcentajes no cambian.
+- **Lo que leían antes, medido en el navegador** (Chromium, Chrome y Edge; Windows con el punto como separador decimal): «1.500» era 1,5,
+  «0.125» era 0,125 y «1,5» era **15**, porque el campo se comía la coma. La coma depende de la configuración del equipo; el punto, no.
+- **Dónde**: la ventana «Cantidad» del punto de venta, `EditorDelCiclo` (cotización, pedido, remisión y nota débito), la nota crédito,
+  las promociones, el ajuste, el traslado, el conteo, los mínimos y máximos de la bodega y la ficha del producto de hoy.
+- **Lo que no se entiende no se aplica**: la ventana «Cantidad» y el conteo avisan el motivo en vez de seguir con la cantidad anterior.
+- **Se pierde** que ↑ y ↓ suban o bajen la cantidad de a uno, que era del campo del navegador.
+- **Vigilancia**: `LasCantidadesNoUsanElCampoNumericoDelNavegador` pide que todo `type="number"` de esas carpetas diga qué es.

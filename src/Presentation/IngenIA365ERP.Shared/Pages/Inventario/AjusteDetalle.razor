@@ -122,8 +122,8 @@
                         @if (_kit is { } kit) { <span class="texto-apoyo">@kit.Code · @kit.Name</span> }
                     </div>
                     <label class="campo">Cantidad de kits
-                        <input class="e-input numero" type="number" min="0" step="any" value="@_cantidadDeKits.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                               @onchange="@(e => _cantidadDeKits = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : _cantidadDeKits)" />
+                        <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@_cantidadDeKits"
+                                      ValorChanged="@(v => _cantidadDeKits = v ?? _cantidadDeKits)" />
                     </label>
                 </div>
                 <IndicadorDeCarga Cargando="@_vistaDeEnsamble.Activa">
@@ -190,9 +190,9 @@
                             <td class="numero">
                                 @if (Editable)
                                 {
-                                    <input class="e-input numero" type="number" min="0" step="any" value="@l.Cantidad.ToString(System.Globalization.CultureInfo.InvariantCulture)"
-                                           @onchange="@(e => l.Cantidad = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var c) ? c : l.Cantidad)"
-                                           @onblur="@(() => GuardarAlSalirAsync())" />
+                                    <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@l.Cantidad"
+                                                  ValorChanged="@(v => l.Cantidad = v ?? l.Cantidad)"
+                                                  @onblur="@(() => GuardarAlSalirAsync())" />
                                 }
                                 else { @l.Cantidad.ToString("N4") }
                             </td>

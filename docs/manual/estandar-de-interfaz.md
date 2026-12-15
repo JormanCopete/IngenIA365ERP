@@ -215,7 +215,9 @@ El valor es `decimal?`. `PermiteNegativos` admite negativos. Por dentro siguen s
 En una cantidad, un número que empieza por cero tiene punto decimal: «0.125» y «0,125» son 0,125 (decisión del dueño del
 2026-12-14). Lo demás se lee como en el dinero: «1.500» y «15.680» son de miles, y los decimales van con coma. En `CampoDinero`,
 «0.125» sigue siendo 125. `CampoCantidad` y la columna de cantidad de `LineasDeDocumento` ya lo hacen; un `CampoDeValor` de las
-pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`.
+pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`. Desde el 2026-12-15 vale también en Ventas, el punto de venta e
+Inventario, que usaban `type="number"`: quien escribía «1.250» para decir 1,25 ahora escribe «1,25». Lo vigila
+`LasCantidadesNoUsanElCampoNumericoDelNavegador`.
 
 ### Fecha y rango — `CampoFecha` y `RangoDeFechas`
 

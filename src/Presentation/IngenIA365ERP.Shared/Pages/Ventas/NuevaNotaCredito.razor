@@ -75,7 +75,7 @@
                                 <tr>
                                     <td>@l.Origen.LineNumber</td><td>@l.Origen.Product.Code · @l.Origen.Product.Name</td>
                                     <td class="numero">@l.Origen.Quantity.ToString("0.####") @l.Origen.Unit.Code</td><td class="numero">@l.Origen.UnitPrice.ToString("N0")</td>
-                                    <td class="numero"><input class="e-input numero" type="number" min="0" step="any" @bind="linea.Cantidad" /></td>
+                                    <td class="numero"><CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" @bind-Valor="linea.Cantidad" /></td>
                                     <td class="numero"><input class="e-input numero" type="number" min="0" step="any" @bind="linea.Valor" /></td>
                                 </tr>
                             }

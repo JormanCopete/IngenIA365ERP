@@ -140,6 +140,16 @@ public class CampoDeValorTests : BunitContext
     }
 
     [Fact]
+    public void Una_cantidad_sin_ayuda_propia_no_habla_de_pesos()
+    {
+        Render<CampoDeValor>(p => p.Add(c => c.EsCantidad, true)).Find("input").GetAttribute("data-ayuda")
+            .Should().Contain("cantidad").And.Contain("coma", "F1 sin ayuda propia diría «el valor en pesos»");
+        Render<CampoDeValor>(p => p.Add(c => c.EsCantidad, true).Add(c => c.Ayuda, "La cantidad que llegó.")).Find("input")
+            .GetAttribute("data-ayuda").Should().Be("La cantidad que llegó.");
+        Render<CampoDeValor>().Find("input").HasAttribute("data-ayuda").Should().BeFalse("el dinero usa la ayuda general de la capa de teclado");
+    }
+
+    [Fact]
     public void Deshabilitado_y_de_solo_lectura_se_reflejan_en_el_campo()
     {
         var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, 10m).Add(c => c.Deshabilitado, true).Add(c => c.SoloLectura, true));

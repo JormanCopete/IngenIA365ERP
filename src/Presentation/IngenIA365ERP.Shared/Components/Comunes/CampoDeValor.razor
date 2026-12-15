@@ -5,7 +5,7 @@
    Lo que no se entiende queda escrito, marcado y con su motivo, y no cambia el valor. Al entrar con el teclado se selecciona todo
    (teclado.js). *@
 <input @ref="Elemento" id="@Id" class="e-input campo-valor @(_motivo is null ? "" : "campo-invalido")" type="text" inputmode="decimal" autocomplete="off"
-       data-valor data-ayuda="@Ayuda" aria-invalid="@(_motivo is not null ? "true" : null)" title="@_motivo"
+       data-valor data-ayuda="@(Ayuda ?? (EsCantidad ? AyudaDeCantidad : null))" aria-invalid="@(_motivo is not null ? "true" : null)" title="@_motivo"
        placeholder="@Placeholder" disabled="@Deshabilitado" readonly="@SoloLectura" value="@_texto"
        @onchange="AlCambiarAsync" @attributes="Otros" />
 
@@ -37,6 +37,9 @@
 
     /// <summary>La explicación de F1 (FR-010).</summary>
     [Parameter] public string? Ayuda { get; set; }
+
+    /// <summary>La de una cantidad que no trae la suya: la general del campo de valor habla de pesos.</summary>
+    private const string AyudaDeCantidad = "Escriba la cantidad: «1.500» es mil quinientos; los decimales van con coma (0,125).";
 
     [Parameter] public bool Deshabilitado { get; set; }
 

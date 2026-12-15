@@ -276,7 +276,7 @@
                                             Precio="@(new ContextoDePrecioDeBusqueda(Borrador: _venta?.DraftPublicId, SesionDeCaja: _venta is null ? SesionId : null))" />
                         break;
                     case Dialogo.Cantidad:
-                        <label class="campo">Cantidad <input id="pos-dialogo" class="e-input numero" type="number" min="0" step="any" @bind="_cantidad" data-ayuda="La cantidad de la línea elegida. Enter lleva a «Aplicar» y otro Enter la cambia." /></label>
+                        <label class="campo">Cantidad <CampoDeValor Id="pos-dialogo" Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" @bind-Valor="_cantidad" MotivoChanged="@(m => _cantidadSinEntender = m)" Ayuda="La cantidad de la línea elegida: «1.500» es mil quinientos; los decimales van con coma (0,125). Enter lleva a «Aplicar» y otro Enter la cambia." /></label>
                         <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@CambiarCantidadAsync">Aplicar</SfButton></div>
                         break;
                     case Dialogo.Cliente:
@@ -409,7 +409,7 @@
     private Modo _modo = Modo.Vendiendo;
     private Dialogo _dialogo = Dialogo.Ninguno;
     private bool _mostrarDialogo, _sinPos, _montado, _descuentoDeLinea = true, _volverAlPrecioDeLista;
-    private string? _lectura, _avisoCaja, _rotulo, _motivo;
+    private string? _lectura, _avisoCaja, _rotulo, _motivo, _cantidadSinEntender;
 
     /// <summary>I6 (T941): el código del producto que controla serie y espera que se lea la serie de la unidad.</summary>
     private string? _pideSerie;
@@ -851,7 +851,7 @@
     private async Task CantidadAsync()
     {
         if (LineaElegida is not { } linea) return;
-        _cantidad = linea.Quantity;
+        (_cantidad, _cantidadSinEntender) = (linea.Quantity, null);
         await AbrirAsync(Dialogo.Cantidad);
     }
 
@@ -1131,8 +1131,8 @@
 
     private async Task CambiarCantidadAsync()
     {
-        if (_venta is null || LineaElegida is not { } linea || _cantidad is not > 0) return;
-        await CambiarLineaAsync(linea.LinePublicId, new LineaRequest(Quantity: _cantidad));
+        if (_cantidadSinEntender is { } motivo) await Notification.WarningAsync(motivo);
+        else if (_venta is not null && LineaElegida is { } linea && _cantidad is > 0) await CambiarLineaAsync(linea.LinePublicId, new LineaRequest(Quantity: _cantidad));
     }
 
     private async Task AplicarDescuentoAsync()

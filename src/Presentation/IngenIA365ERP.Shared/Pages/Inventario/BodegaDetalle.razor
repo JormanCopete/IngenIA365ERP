@@ -142,9 +142,9 @@
                                         <SelectorDeProducto Modo="ModoDeBusquedaDeProductos.EnElCampo" Etiqueta="Producto" Clases="@TextosDeInventario.ClasesDeProductoDeI1.Take(1).ToList()" Elegido="@(e => _productoDeReorden = e.Producto)" />
                                         <div class="form-grid">
                                             <div class="campo"><span class="texto-tenue">Elegido</span> @(_productoDeReorden is { } pr ? $"{pr.Code} · {pr.Name}" : "—")</div>
-                                            <label class="campo">Mínimo <input class="e-input" type="number" step="0.0001" @bind="_minimo" /></label>
-                                            <label class="campo">Punto de reorden <input class="e-input" type="number" step="0.0001" @bind="_punto" /></label>
-                                            <label class="campo">Máximo <input class="e-input" type="number" step="0.0001" @bind="_maximo" /></label>
+                                            <label class="campo">Mínimo <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@_minimo" ValorChanged="@(v => _minimo = v ?? _minimo)" /></label>
+                                            <label class="campo">Punto de reorden <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@_punto" ValorChanged="@(v => _punto = v ?? _punto)" /></label>
+                                            <label class="campo">Máximo <CampoDeValor Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" Valor="@_maximo" ValorChanged="@(v => _maximo = v ?? _maximo)" /></label>
                                             <div class="toolbar"><SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || _productoDeReorden is null)" OnClick="@FijarReordenAsync">Guardar mínimos y máximos</SfButton></div>
                                         </div>
                                     </PermissionGate>
