@@ -6,6 +6,7 @@
 @inject INotificationService Notification
 @inject IJSRuntime JS
 @using IngenIA365ERP.Shared.Services.Teclado
+@implements IDisposable
 
 @* Feature 012, I4 (T758; FR-063, SC-004; contracts/api.md §20.2, §20.3): las ventas de la sesión de caja cuya entrega espera la validación
    de la DIAN (la espera en línea del POS se cumplió sin respuesta). La caja siguió vendiendo; cuando cada una se valida (o sale en
@@ -14,6 +15,9 @@
    que sólo aparece si hay pendientes, se pliega con su botón (la elección se recuerda en el equipo) y, desplegado, crece hacia abajo
    hasta un alto acotado y se desplaza por dentro: muchas pendientes ya no le quitan espacio a la venta. Los botones no se llevan el
    foco (mousedown sin efecto): el campo de lectura lo conserva para el lector. *@
+@* 2026-12-12 (pedido del dueño): mientras haya ventas sin validar, el panel se vuelve a consultar solo cada pocos segundos (sin contar como
+   actividad de la persona) y, cuando una queda con su código único, lo avisa y la resalta con «Imprimir con CUFE». No imprime solo: la
+   tirilla «pendiente» ya salió y una segunda impresión automática gastaría papel en cada venta; la persona decide si la reimprime. *@
 @if (Sesion != Guid.Empty && _filas.Count > 0)
 {
     <section class="pos-pendientes @(_plegado ? "plegado" : null)" aria-label="Pendientes de entrega">
@@ -42,12 +46,20 @@
                             {
                                 var estado = TextosDeFacturacionElectronica.EstadoPorNombre(d.ElectronicStatus);
                                 var entregable = estado is { } valor && AccionesDelDocumentoElectronico.Entregable(valor);
-                                <tr>
+                                var recien = entregable && _recienValidadas.Contains(d.DocumentPublicId);
+                                <tr class="@(recien ? "fila-destacada" : null)">
                                     <td>@d.Numero</td>
                                     <td class="numero">@d.Total.ToString("N0")</td>
                                     <td>@(estado is { } e ? TextosDeFacturacionElectronica.Estado(e) : "Pendiente")</td>
                                     <td class="acciones">
-                                        <SfButton CssClass="e-flat" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => ImprimirAsync(d))">Imprimir</SfButton>
+                                        @if (recien)
+                                        {
+                                            <SfButton CssClass="e-primary" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => ImprimirAsync(d))">Imprimir con CUFE</SfButton>
+                                        }
+                                        else
+                                        {
+                                            <SfButton CssClass="e-flat" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => ImprimirAsync(d))">@(entregable ? "Imprimir con CUFE" : "Imprimir")</SfButton>
+                                        }
                                         <SfButton CssClass="e-flat" Disabled="@(_entrega.Activa || !entregable)" OnClick="@(() => EnviarAsync(d))">Enviar por correo</SfButton>
                                     </td>
                                 </tr>
@@ -72,6 +84,13 @@
     private readonly EstadoDeCarga _carga = new(), _entrega = new();
     private List<ResumenDeVentaDto> _filas = [];
     private Guid _cargada;
+
+    /// <summary>2026-12-12: cada cuánto se vuelve a consultar sola mientras haya ventas sin validar, y hasta cuándo.</summary>
+    private static readonly TimeSpan Intervalo = TimeSpan.FromSeconds(3), Vigilancia = TimeSpan.FromMinutes(2);
+    private CancellationTokenSource? _vigilancia;
+    private DateTime _vigilarHasta;
+    private HashSet<Guid> _sinValidar = [];
+    private readonly HashSet<Guid> _recienValidadas = [];
 
     /// <summary>2026-11-17: el panel plegado; se recuerda en el equipo (localStorage, con try/catch: puede no haber almacenamiento).</summary>
     private bool _plegado;
@@ -101,17 +120,83 @@
         if (Sesion != Guid.Empty && Sesion != _cargada) await ActualizarAsync();
     }
 
-    /// <summary>Vuelve a consultar la lista (la pantalla lo llama después de cada venta que quedó pendiente).</summary>
+    /// <summary>Lo que se avisa cuando una tirilla sale sin validar.</summary>
+    public const string AvisoDePendiente =
+        "La DIAN aún no valida esta venta: la tirilla salió sin código único. Cuando valide, «Pendientes de entrega» lo avisa para imprimirla con CUFE.";
+
+    /// <summary>Una tirilla salió «pendiente de validación DIAN»: se avisa y el panel la sigue sola hasta que valide.</summary>
+    public async Task AvisarPendienteAsync()
+    {
+        await Notification.InfoAsync(AvisoDePendiente);
+        await ActualizarAsync();
+    }
+
+    /// <summary>
+    /// Vuelve a consultar la lista (la pantalla lo llama después de cada venta que quedó pendiente) y, si hay ventas sin validar, la sigue
+    /// consultando sola por <see cref="Vigilancia"/>.
+    /// </summary>
     public async Task ActualizarAsync()
     {
         if (Sesion == Guid.Empty) return;
         _cargada = Sesion;
-        using var carga = _carga.Iniciar();
-        var r = await Ventas.ListarDocumentosAsync(new FiltroDeVentas { CashSession = Sesion, PendingDelivery = true, PageSize = 50 });
-        if (!r.IsSuccess || r.Value is null) { _filas = []; await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las ventas pendientes de entrega."); return; }
-        _filas = [.. r.Value.Items];
+        using (_carga.Iniciar())
+        {
+            var r = await Ventas.ListarDocumentosAsync(new FiltroDeVentas { CashSession = Sesion, PendingDelivery = true, PageSize = 50 });
+            if (!r.IsSuccess || r.Value is null) { _filas = []; await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las ventas pendientes de entrega."); return; }
+            await AdoptarAsync(r.Value.Items);
+        }
+        _vigilarHasta = DateTime.UtcNow + Vigilancia;
+        Vigilar();
         StateHasChanged();
     }
+
+    /// <summary>Toma la lista nueva y avisa de las que pasaron de «sin validar» a entregables.</summary>
+    private async Task AdoptarAsync(IReadOnlyList<ResumenDeVentaDto> filas)
+    {
+        _filas = [.. filas];
+        var ahoraSinValidar = _filas.Where(d => !Entregable(d)).Select(d => d.DocumentPublicId).ToHashSet();
+        var validadas = _filas.Where(d => Entregable(d) && _sinValidar.Contains(d.DocumentPublicId)).ToList();
+        _sinValidar = ahoraSinValidar;
+        _recienValidadas.IntersectWith(_filas.Select(d => d.DocumentPublicId));
+        foreach (var d in validadas)
+        {
+            _recienValidadas.Add(d.DocumentPublicId);
+            await Notification.InfoAsync($"La DIAN validó {d.Numero}: puede imprimirla con CUFE desde «Pendientes de entrega».");
+        }
+    }
+
+    private static bool Entregable(ResumenDeVentaDto d) =>
+        TextosDeFacturacionElectronica.EstadoPorNombre(d.ElectronicStatus) is { } e && AccionesDelDocumentoElectronico.Entregable(e);
+
+    /// <summary>Mientras haya ventas sin validar y no venza la vigilancia, vuelve a consultar cada <see cref="Intervalo"/>, sin indicador ni aviso de error.</summary>
+    private void Vigilar()
+    {
+        if (_vigilancia is not null || _sinValidar.Count == 0) return;
+        var cts = _vigilancia = new CancellationTokenSource();
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                while (!cts.IsCancellationRequested && _sinValidar.Count > 0 && DateTime.UtcNow < _vigilarHasta && Sesion != Guid.Empty)
+                {
+                    await Task.Delay(Intervalo, cts.Token);
+                    if (_entrega.Activa || _carga.Activa) continue;
+                    var r = await Ventas.ListarDocumentosDeFondoAsync(new FiltroDeVentas { CashSession = Sesion, PendingDelivery = true, PageSize = 50 }, cts.Token);
+                    if (!r.IsSuccess || r.Value is null) continue; // un fallo de fondo no interrumpe la caja: se intenta en la siguiente vuelta
+                    await AdoptarAsync(r.Value.Items);
+                    StateHasChanged();
+                }
+            }
+            catch (OperationCanceledException) { }
+            finally
+            {
+                if (ReferenceEquals(_vigilancia, cts)) _vigilancia = null;
+                cts.Dispose();
+            }
+        });
+    }
+
+    public void Dispose() => _vigilancia?.Cancel();
 
     private async Task ImprimirAsync(ResumenDeVentaDto d)
     {
@@ -119,6 +204,7 @@
         var r = await Ventas.EntregarAsync(d.DocumentPublicId, new EntregaRequest(TextosDeVentas.NombreDeFormato(Formato)), new ClaveDeOperacion());
         if (!r.IsSuccess || r.Value is null) { await Notification.WarningAsync(r.ErrorMessage ?? "Todavía no se puede entregar."); return; }
         if (r.Value.Ticket is { } tirilla) await Impresion.ImprimirAsync(HtmlDeTirilla.Documento(tirilla), d.Numero);
+        _recienValidadas.Remove(d.DocumentPublicId);
         await ActualizarAsync();
     }
 

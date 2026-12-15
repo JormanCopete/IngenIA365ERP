@@ -41,17 +41,22 @@ public sealed record SaldoReconocido(int Cuota, LoanConcept Concepto, DateOnly D
 public static class ConceptosReconocidos
 {
     /// <summary>Los rubros que se reconocen al inicio del ciclo, en su orden.</summary>
-    public static IReadOnlyList<LoanConcept> Rubros { get; } = [LoanConcept.CurrentInterest, LoanConcept.Insurance, LoanConcept.Administration];
+    public static IReadOnlyList<LoanConcept> Rubros { get; } =
+        [LoanConcept.CurrentInterest, LoanConcept.CurrentInterestInSuspense, LoanConcept.Insurance, LoanConcept.Administration];
 
-    /// <summary>Los seis conceptos reconocidos, en su orden.</summary>
+    /// <summary>Los siete conceptos reconocidos, en su orden (el suspenso en orden, desde el 2026-12-14).</summary>
     public static IReadOnlyList<LoanConcept> Todos { get; } =
     [
         LoanConcept.RecognizedInterest, LoanConcept.RecognizedInsurance, LoanConcept.RecognizedAdministration,
         LoanConcept.RecognizedInterestDirect, LoanConcept.RecognizedInsuranceDirect, LoanConcept.RecognizedAdministrationDirect,
+        LoanConcept.RecognizedInterestInSuspense,
     ];
 
     /// <summary>¿Es un concepto de lo reconocido y no causado?</summary>
-    public static bool Es(LoanConcept concepto) => concepto is >= LoanConcept.RecognizedInterest and <= LoanConcept.RecognizedAdministrationDirect;
+    public static bool Es(LoanConcept concepto) => concepto is >= LoanConcept.RecognizedInterest and <= LoanConcept.RecognizedInterestInSuspense;
+
+    /// <summary>2026-12-14 (pedido del dueño): ¿es el interés en suspenso reconocido en cuentas de orden? (nuevo)</summary>
+    public static bool EsEnSuspenso(LoanConcept concepto) => concepto == LoanConcept.RecognizedInterestInSuspense;
 
     /// <summary>¿Se reconoció contra el ingreso diferido?</summary>
     public static bool EsDiferido(LoanConcept concepto) => concepto is >= LoanConcept.RecognizedInterest and <= LoanConcept.RecognizedAdministration;
@@ -66,10 +71,11 @@ public static class ConceptosReconocidos
         LoanConcept.RecognizedInterest or LoanConcept.RecognizedInterestDirect => LoanConcept.CurrentInterest,
         LoanConcept.RecognizedInsurance or LoanConcept.RecognizedInsuranceDirect => LoanConcept.Insurance,
         LoanConcept.RecognizedAdministration or LoanConcept.RecognizedAdministrationDirect => LoanConcept.Administration,
+        LoanConcept.RecognizedInterestInSuspense => LoanConcept.CurrentInterestInSuspense,
         _ => concepto,
     };
 
-    /// <summary>El concepto reconocido de un rubro con un modo. Sólo el interés corriente, el seguro y la administración se reconocen.</summary>
+    /// <summary>El concepto reconocido de un rubro con un modo. Sólo el interés corriente (o su suspenso, en orden), el seguro y la administración se reconocen.</summary>
     public static LoanConcept De(LoanConcept rubro, ModoDeReconocimiento modo) => (rubro, modo) switch
     {
         (LoanConcept.CurrentInterest, ModoDeReconocimiento.IngresoDiferido) => LoanConcept.RecognizedInterest,
@@ -78,6 +84,8 @@ public static class ConceptosReconocidos
         (LoanConcept.CurrentInterest, ModoDeReconocimiento.IngresoDirecto) => LoanConcept.RecognizedInterestDirect,
         (LoanConcept.Insurance, ModoDeReconocimiento.IngresoDirecto) => LoanConcept.RecognizedInsuranceDirect,
         (LoanConcept.Administration, ModoDeReconocimiento.IngresoDirecto) => LoanConcept.RecognizedAdministrationDirect,
+        // 2026-12-14 (pedido del dueño): el suspenso se reconoce siempre en cuentas de orden, cualquiera sea el modo (no hay diferido de lo que no es ingreso).
+        (LoanConcept.CurrentInterestInSuspense, _) => LoanConcept.RecognizedInterestInSuspense,
         _ => throw new ArgumentOutOfRangeException(nameof(rubro), rubro, "Sólo el interés corriente, el seguro y la administración se reconocen al inicio del ciclo."),
     };
 }

@@ -46,6 +46,12 @@ public enum LoanConcept
 
     /// <summary>Administración reconocida directo al ingreso, por causar.</summary>
     RecognizedAdministrationDirect = 17,
+
+    /// <summary>
+    /// 2026-12-14 (pedido del dueño): interés corriente en suspenso reconocido en cuentas de orden, por causar. El proceso del período reconoce también el de
+    /// los créditos con la causación suspendida, pero en orden (nunca al ingreso: la norma no lo admite); la causación en suspenso de cada día lo consume. (nuevo)
+    /// </summary>
+    RecognizedInterestInSuspense = 18,
 }
 
 /// <summary>Clase de una fila del libro (<c>LND_LoanTransactions</c>, M).</summary>

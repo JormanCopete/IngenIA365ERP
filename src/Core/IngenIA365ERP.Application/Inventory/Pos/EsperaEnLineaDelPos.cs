@@ -83,19 +83,7 @@ public sealed class EsperaEnLineaDelPos(
         var electronico = await EstadoElectronicoDeInventario.DeAsync(db, cobro.DocumentPublicId, ct);
         if (electronico is null) return cobro;
 
-        var inicio = Tiempo.GetTimestamp();
-        if (EnCurso(electronico.Status))
-        {
-            var espera = await EsperaAsync(electronico, cobro, ct);
-            while (Tiempo.GetElapsedTime(inicio) < espera)
-            {
-                var restante = espera - Tiempo.GetElapsedTime(inicio);
-                await Task.Delay(restante < PausaEntreConsultas ? restante : PausaEntreConsultas, Tiempo, ct);
-                var estado = await db.ElectronicDocuments.AsNoTracking().Where(d => d.Id == electronico.Id).Select(d => d.Status).FirstAsync(ct);
-                if (!EnCurso(estado)) break;
-            }
-        }
-        var esperado = Tiempo.GetElapsedTime(inicio);
+        var esperado = await EsperarAsync(electronico, cobro.DocumentPublicId, ct);
         var esperadoMs = (long)esperado.TotalMilliseconds;
 
         // El documento puede estar seguido en este contexto desde la confirmación: se relee para no devolver el estado de entonces.
@@ -110,28 +98,7 @@ public sealed class EsperaEnLineaDelPos(
             ticket = await TirillaElectronicaAsync(db, tirilla, venta, final, formato, copia: false, ct);
         }
         if (entregable && final.DeliveredAt is null)
-        {
-            // La fila tiene control de concurrencia y el contexto todavía sigue la copia de la confirmación, que el consumidor ya cambió: se
-            // descarta lo seguido y se relee. Si otro proceso la escribe entre tanto (el seguimiento anota la entrega por correo), la anotación
-            // se deja: la tirilla ya está en la respuesta y la venta no depende de ella.
-            var ahora = reloj.UtcNow;
-            db.DescartarCambios();
-            var fresca = await db.ElectronicDocuments.FirstAsync(d => d.Id == final.Id, ct);
-            if (fresca.DeliveredAt is null)
-            {
-                fresca.DeliveredAt = ahora;
-                try
-                {
-                    await db.SaveChangesAsync(ct);
-                }
-                catch (Exception ex) when (ex is DbUpdateConcurrencyException or Domain.Exceptions.ConcurrencyConflictException)
-                {
-                    logger?.LogInformation("[FE.EntregaYaAnotada] {Numero}: otro proceso escribió la fila; la entrega la anota él.", final.Number);
-                    db.DescartarCambios();
-                }
-            }
-            final.DeliveredAt = fresca.DeliveredAt ?? ahora;
-        }
+            final.DeliveredAt = await AnotarEntregaAsync(final, ct);
         if (!entregable && EnCurso(final.Status))
             logger?.LogInformation("[FE.CobroSinValidar] {Numero} ({DocumentoPublicId}): tirilla sin código único tras {Ms} ms; sigue la cola.",
                 final.Number, final.PublicId, esperadoMs);
@@ -140,7 +107,71 @@ public sealed class EsperaEnLineaDelPos(
         return cobro with { Electronic = bloque, Ticket = ticket };
     }
 
-    private static bool EnCurso(ElectronicDocumentStatus estado) => estado is ElectronicDocumentStatus.Pending or ElectronicDocumentStatus.Sent;
+    /// <summary>Cuántas veces se intenta anotar la entrega si otro proceso escribe la fila entre la lectura y el guardado.</summary>
+    public const int IntentosDeAnotarLaEntrega = 3;
+
+    /// <summary>
+    /// Anota <c>DeliveredAt</c> de la tirilla entregada. La fila tiene control de concurrencia y, con «validado al decidir», el consumidor guarda
+    /// el XML, el AttachedDocument y la respuesta de la DIAN en la misma fila justo cuando la caja termina de esperar (PDN, 2026-12-14: sin
+    /// correo del comprador nadie más anota la entrega y la venta quedaba pendiente de entrega con la tirilla ya impresa con CUFE). Por eso, si
+    /// choca, se descarta lo seguido, se relee y se vuelve a anotar, hasta <see cref="IntentosDeAnotarLaEntrega"/> veces. Nunca lanza hacia el
+    /// cobro: la tirilla ya está en la respuesta y la venta no depende de esta anotación.
+    /// </summary>
+    private async Task<DateTime?> AnotarEntregaAsync(ElectronicDocument final, CancellationToken ct)
+    {
+        var ahora = reloj.UtcNow;
+        for (var intento = 1; intento <= IntentosDeAnotarLaEntrega; intento++)
+        {
+            // El contexto puede seguir la copia de la confirmación, que el consumidor ya cambió: se descarta y se relee.
+            db.DescartarCambios();
+            var fresca = await db.ElectronicDocuments.FirstAsync(d => d.Id == final.Id, ct);
+            if (fresca.DeliveredAt is not null) return fresca.DeliveredAt;
+            fresca.DeliveredAt = ahora;
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return ahora;
+            }
+            catch (Exception ex) when (ex is DbUpdateConcurrencyException or Domain.Exceptions.ConcurrencyConflictException)
+            {
+                logger?.LogInformation("[FE.EntregaReintentada] {Numero}: otro proceso escribió la fila (intento {Intento} de {Maximo}); se relee y se anota de nuevo.",
+                    final.Number, intento, IntentosDeAnotarLaEntrega);
+            }
+        }
+        db.DescartarCambios();
+        logger?.LogWarning("[FE.EntregaSinAnotar] {Numero}: la fila siguió cambiando tras {Maximo} intentos; la venta queda pendiente de entrega.",
+            final.Number, IntentosDeAnotarLaEntrega);
+        return null;
+    }
+
+    /// <summary>¿El documento sigue en curso (sin respuesta de la DIAN)?</summary>
+    public static bool EnCurso(ElectronicDocumentStatus estado) => estado is ElectronicDocumentStatus.Pending or ElectronicDocumentStatus.Sent;
+
+    /// <summary>
+    /// La espera misma (2026-12-12; la usan el cobro y la entrega en tirilla de la factura de oficina): mientras el documento esté en curso, lee
+    /// su estado cada <see cref="PausaEntreConsultas"/> hasta <c>Dian.EsperaMaximaPosSegundos</c> de la fecha del documento y el punto de la
+    /// venta. No llama al canal ni escribe. Devuelve cuánto esperó.
+    /// </summary>
+    public async Task<TimeSpan> EsperarAsync(ElectronicDocument electronico, Guid documento, CancellationToken ct)
+    {
+        var inicio = Tiempo.GetTimestamp();
+        if (EnCurso(electronico.Status))
+        {
+            var espera = await EsperaAsync(electronico, documento, ct);
+            while (Tiempo.GetElapsedTime(inicio) < espera)
+            {
+                var restante = espera - Tiempo.GetElapsedTime(inicio);
+                await Task.Delay(restante < PausaEntreConsultas ? restante : PausaEntreConsultas, Tiempo, ct);
+                var estado = await db.ElectronicDocuments.AsNoTracking().Where(d => d.Id == electronico.Id).Select(d => d.Status).FirstAsync(ct);
+                if (!EnCurso(estado)) break;
+            }
+        }
+        return Tiempo.GetElapsedTime(inicio);
+    }
+
+    /// <summary>La espera configurada para la venta (la pantalla la muestra antes de pedir la tirilla).</summary>
+    public async Task<TimeSpan> EsperaMaximaAsync(ElectronicDocument electronico, Guid documento, CancellationToken ct) =>
+        await EsperaAsync(electronico, documento, ct);
 
     /// <summary>El bloque <c>electronic</c> de un documento electrónico en su estado actual.</summary>
     public static ElectronicoDeLaVentaDto Bloque(ElectronicDocument e, long esperado, IReadOnlyList<MensajeDelCanalDto>? mensajes)
@@ -185,9 +216,9 @@ public sealed class EsperaEnLineaDelPos(
     }
 
     /// <summary><c>Dian.EsperaMaximaPosSegundos</c> a la fecha, por el punto de la venta (su defecto seguro del catálogo si no se lee).</summary>
-    private async Task<TimeSpan> EsperaAsync(ElectronicDocument e, CheckoutResultDto cobro, CancellationToken ct)
+    private async Task<TimeSpan> EsperaAsync(ElectronicDocument e, Guid documento, CancellationToken ct)
     {
-        var punto = await db.InventoryDocuments.AsNoTracking().Where(d => d.PublicId == cobro.DocumentPublicId).Select(d => d.PointOfSaleId).FirstOrDefaultAsync(ct);
+        var punto = await db.InventoryDocuments.AsNoTracking().Where(d => d.PublicId == documento).Select(d => d.PointOfSaleId).FirstOrDefaultAsync(ct);
         var leido = await parametros.LeerAsync(ParametrosDeFacturacionElectronica.Modulo, ParametrosDeFacturacionElectronica.EsperaMaximaPosSegundos,
             e.IssueDate, punto is null ? ParameterScopeKind.None : ParameterScopeKind.PointOfSale, punto ?? 0, ct);
         // Feature 023 (D7): 0 es un valor válido —no esperar—; sólo si no se puede leer vale el defecto seguro del catálogo.

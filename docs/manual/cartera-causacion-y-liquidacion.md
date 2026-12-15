@@ -433,6 +433,46 @@ cuatro ojos, numeración `PCA-`). Lo propio:
   mes de un crédito quincenal con `PeriodNotStarted`, y el día 16 otro reconocimiento del mismo mes la toma. Reprocesar no sirve para eso: deja
   intactos los créditos con abonos posteriores, y el quincenal ya pagó la primera.
 
+**Hasta el fin del rango** (`Causacion.InicioDelCiclo.ReconocerHasta`, 2026-12-13, pedido del dueño; por empresa y con excepción por línea, **pendiente
+de validar por la contadora**). Sólo en el proceso manual y en líneas por período calendario:
+
+| Valor | Qué reconoce el proceso |
+|---|---|
+| «VencimientoDeLaCuota» (de fábrica) | Cada cuota que vence en el rango, hasta su vencimiento. Los días que siguen al vencimiento van por la causación diaria |
+| «FinDelRango» | Además, lo que la **cuota siguiente** causa desde el día después de ese vencimiento hasta el **último día del rango**. Así el día que se corre el proceso queda reconocido y contabilizado todo el rango |
+
+- Ejemplo: proceso mensual del 01-12 al 31-12 corrido el 01-12, cuota que vence el 05-12. Se reconoce del 01 al 05-12 de esa cuota y del 06 al 31-12 de
+  la de enero, los dos el 01-12, en el mismo comprobante. El proceso de enero (01-01 al 31-01) reconoce de la cuota de enero sólo del 01 al 05-01 (lo de
+  diciembre ya está) y de la de febrero, del 06 al 31-01.
+- Quincenales: un proceso del 1 al 15 y otro del 16 al fin de mes, el día que la empresa decida (no tiene que ser el 1 ni el 16, pero sí después de que
+  el rango empezó). Si la cuota no vence el 15 ni el último día, la parte que sigue al vencimiento se reconoce igual hasta el fin de la quincena.
+- La parte reconocida de la cuota siguiente **se consume hasta la víspera** de su próximo reconocimiento (el del rango siguiente); lo que no se causó (un
+  abono a capital que bajó el interés) **se devuelve ese día**. Sin un reconocimiento siguiente, como siempre: hasta el vencimiento.
+- **Al cancelar** el crédito, con `Pagos.InteresesAlPagarAntesDelVencimiento = Corrido` se devuelve con la operación que cancela todo lo reconocido y no
+  corrido, también la parte de la cuota siguiente: es decir, desde la fecha del pago hasta el fin del rango. Pagar sólo la cuota no devuelve nada: esos días
+  los sigue debiendo en la cuota siguiente.
+- Un proceso del mismo rango corrido otra vez no repite: la cuota reconocida desde el primer día del rango queda fuera como «ya reconocida». Conviene usar
+  siempre los mismos rangos (todo mensual, o todo quincenal) por línea.
+- No hay migración: la parte de cada cuota se distingue por la fecha de su reconocimiento.
+
+**Créditos con la causación suspendida** (2026-12-14, pedido del dueño; **pendiente de validar por la contadora**). El proceso del período ya no los deja
+fuera con «causación suspendida»: lo que la cuota va a causar en suspenso se reconoce igual, hasta su vencimiento o hasta el fin del rango, pero **en
+cuentas de orden** (concepto `RecognizedInterestInSuspense`: débito a la orden del suspenso, 81, contra su contrapartida, 86), **nunca al ingreso**,
+porque la norma no lo admite. Así el proceso deja reconocido todo el período de toda la cartera, también la que está en mora.
+
+- **Cada día**, la causación en suspenso de la cuota consume lo reconocido en orden (en el comprobante del día sus dos líneas se anulan), igual que el
+  interés al día consume lo reconocido al ingreso.
+- **La mora** sigue causándose día a día sobre cada cuota vencida, según el plan, y la lleva «Contabilizar lo causado»; no se reconoce por anticipado.
+- **Si paga**, el recibo lleva al ingreso lo que cobra del suspenso y cancela su orden, como siempre.
+- **Si se pone al día** a mitad del período, desde el día siguiente al pago causa al ingreso; lo reconocido en orden que ya no se causa en suspenso se
+  devuelve al cerrar la cuota (su vencimiento o el reconocimiento del rango siguiente). Para reconocer al ingreso de una vez lo que falta del período,
+  se corre otro proceso del mismo rango: toma desde el día siguiente al último causado.
+- Un crédito que se suspende dentro del período (cruza el umbral después del día del proceso) reconoce al ingreso los días antes del umbral y en orden los
+  de después: la proyección lo sabe.
+- Siguen fuera el castigado y el crédito en UVR. El reconocimiento automático del ciclo diario no cambia: no reconoce el suspendido.
+- Sin migración: el concepto nuevo es el número 18 del libro y viaja en `CuotaReconocida` e `InteresCausado` con la matriz de siempre (el rol
+  `SuspensoEnOrden` con el concepto `CurrentInterestInSuspense`).
+
 **La conciliación** (`/cartera/conciliacion-contable`) suma a cada cuenta por cobrar lo reconocido por causar de su rubro y compara el
 `IngresoDiferidoDeLaCuota` con lo reconocido por causar contra el diferido; de fábrica no hay nada que sumar.
 

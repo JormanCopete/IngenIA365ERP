@@ -274,6 +274,100 @@ public class ProcesoDeCausacionTests : IAsyncLifetime
     }
 
     /// <summary>
+    /// 2026-12-13 (pedido del dueño; <c>Causacion.InicioDelCiclo.ReconocerHasta = FinDelRango</c>): el crédito de Ana vence el primero de cada mes. El proceso
+    /// de diciembre reconoce el día que se corre lo que la cuota 1 causa hasta el 31-12, aunque venza en enero; la causación de diciembre lo consume. El de
+    /// enero reconoce de la cuota 1 sólo el 01-01 (lo de diciembre ya está) y de la cuota 2 lo que causa hasta el 31-01; el primero deja de consumir el
+    /// 31-12, así ningún día se reconoce dos veces.
+    /// </summary>
+    [Fact]
+    public async Task Hasta_el_fin_del_rango_reconoce_la_cuota_siguiente_y_el_rango_siguiente_solo_lo_que_falta()
+    {
+        await VigenciaAsync(ParametrosDeCartera.CausacionMomento, ParametrosDeCartera.CausacionAlInicioDelCiclo);
+        await VigenciaAsync(ParametrosDeCartera.CausacionPeriodo, ParametrosDeCartera.PeriodoCalendario);
+        await VigenciaAsync(ParametrosDeCartera.CausacionInicioDelCicloReconocerHasta, ParametrosDeCartera.ReconocerHastaElFinDelRango);
+        _c.D.G.ActuarComo(_c.D.O.Asesora);
+
+        var diciembre = await ArmarAsync(Hoy, new DateOnly(2026, 12, 31), clase: AccrualProcessKind.PeriodRecognition);
+        diciembre.IsSuccess.Should().BeTrue(diciembre.IsFailure ? $"{diciembre.Error.Code}: {diciembre.Error.Message}" : string.Empty);
+        var deDiciembre = (await LineasAsync(diciembre.Value.PublicId)).Should().ContainSingle("la cuota 1 vence en enero, pero causa en diciembre").Subject;
+        (deDiciembre.InstallmentNumber, deDiciembre.RecognitionDate, deDiciembre.Status)
+            .Should().Be(((int?)1, (DateOnly?)Hoy.AddDays(1), AccrualProcessItemStatus.Included), "desde el día siguiente al último causado");
+        await EnFirmeAsync(diciembre.Value);
+
+        // La causación de diciembre consume lo reconocido día a día; el 31-12 no queda nada por causar.
+        await _c.CausarHastaAsync(new DateOnly(2026, 12, 31));
+        var causadoEnDiciembre = await _c.Db.LoanTransactions.AsNoTracking()
+            .Where(t => t.Kind == LoanTransactionKind.Accrual && t.Concept == LoanConcept.CurrentInterest && t.InstallmentNumber == 1).SumAsync(t => t.Amount);
+        causadoEnDiciembre.Should().Be(deDiciembre.Amount, "lo reconocido es la causación de diciembre proyectada");
+        (await _c.Db.LoanTransactions.AsNoTracking().Where(t => t.Concept == LoanConcept.RecognizedInterest).SumAsync(t => t.Amount))
+            .Should().Be(0m, "lo reconocido de diciembre se consumió entero");
+
+        var primero = new DateOnly(2027, 1, 1);
+        _c.Ir(primero);
+        var enero = await ArmarAsync(primero, new DateOnly(2027, 1, 31), clase: AccrualProcessKind.PeriodRecognition);
+        enero.IsSuccess.Should().BeTrue(enero.IsFailure ? $"{enero.Error.Code}: {enero.Error.Message}" : string.Empty);
+        var deEnero = await LineasAsync(enero.Value.PublicId);
+        deEnero.Should().HaveCount(2).And.OnlyContain(l => l.Status == AccrualProcessItemStatus.Included && l.RecognitionDate == primero);
+        var cuota1 = deEnero.Single(l => l.InstallmentNumber == 1);
+        var cuota2 = deEnero.Single(l => l.InstallmentNumber == 2);
+        cuota1.Amount.Should().BeLessThan(deDiciembre.Amount / 20m, "de la cuota 1 sólo falta el 01-01");
+        cuota2.Amount.Should().BeGreaterThan(deDiciembre.Amount / 2m, "la cuota 2, del 02-01 al 31-01");
+        await EnFirmeAsync(enero.Value);
+
+        await _c.CausarHastaAsync(primero);
+        var cuota1Causada = await _c.Db.LoanTransactions.AsNoTracking()
+            .Where(t => t.Kind == LoanTransactionKind.Accrual && t.Concept == LoanConcept.CurrentInterest && t.InstallmentNumber == 1).SumAsync(t => t.Amount);
+        cuota1Causada.Should().Be(deDiciembre.Amount + cuota1.Amount, "la cuota 1 venció: causó lo reconocido en los dos rangos");
+        (await _c.Db.LoanTransactions.AsNoTracking()
+                .Where(t => t.Concept == LoanConcept.RecognizedInterest && t.InstallmentNumber == 1).SumAsync(t => t.Amount))
+            .Should().Be(0m, "lo reconocido de la cuota 1 quedó consumido, sin consumir dos veces el 01-01");
+        (await _c.Verificar().Handle(new IngenIA365ERP.Application.Lending.Ledger.VerifyLendingLedgerIntegrityQuery([_c.Credito.PublicId]), default))
+            .Value.Mismatches.Should().BeEmpty("el libro sigue siendo la reconstrucción");
+    }
+
+    /// <summary>
+    /// 2026-12-14 (pedido del dueño): el crédito con la causación suspendida (61 días de mora) no queda fuera del reconocimiento del período: lo que va a
+    /// causar en suspenso se reconoce en cuentas de orden (<c>RecognizedInterestInSuspense</c>, nunca al ingreso) y la causación en suspenso de cada día
+    /// lo consume; el libro sigue siendo la reconstrucción.
+    /// </summary>
+    [Fact]
+    public async Task El_credito_suspendido_reconoce_su_periodo_en_orden_y_la_causacion_en_suspenso_lo_consume()
+    {
+        await _c.AnexoAsync(new DateOnly(2026, 1, 1));
+        await VigenciaAsync(ParametrosDeCartera.CausacionMomento, ParametrosDeCartera.CausacionAlInicioDelCiclo);
+        await VigenciaAsync(ParametrosDeCartera.CausacionPeriodo, ParametrosDeCartera.PeriodoCalendario);
+        await VigenciaAsync(ParametrosDeCartera.CausacionInicioDelCicloReconocerHasta, ParametrosDeCartera.ReconocerHastaElFinDelRango);
+        var marzo = new DateOnly(2027, 3, 31);
+        await _c.CausarHastaAsync(marzo);
+        (await _c.Db.LoanTransactions.AnyAsync(t => t.Concept == LoanConcept.CurrentInterestInSuspense)).Should().BeTrue("sin pagar, en marzo pasa el umbral");
+
+        var abril = marzo.AddDays(1);
+        _c.Ir(abril);
+        _c.D.G.ActuarComo(_c.D.O.Asesora);
+        var proceso = await ArmarAsync(abril, new DateOnly(2027, 4, 30), clase: AccrualProcessKind.PeriodRecognition);
+        proceso.IsSuccess.Should().BeTrue(proceso.IsFailure ? $"{proceso.Error.Code}: {proceso.Error.Message}" : string.Empty);
+        var lineas = await LineasAsync(proceso.Value.PublicId);
+        lineas.Should().NotContain(l => l.Reason == AccrualExclusionReason.AccrualSuspended, "la suspensión ya no lo deja fuera");
+        var enOrden = lineas.Where(l => l.Concept == LoanConcept.RecognizedInterestInSuspense && l.Status == AccrualProcessItemStatus.Included).ToList();
+        enOrden.Should().NotBeEmpty("lo que va a causar en suspenso se reconoce en orden").And.OnlyContain(l => l.Amount > 0m);
+        lineas.Where(l => l.Status == AccrualProcessItemStatus.Included)
+            .Should().OnlyContain(l => l.Concept == LoanConcept.RecognizedInterestInSuspense, "suspendido, nada va al ingreso");
+        await EnFirmeAsync(proceso.Value);
+
+        await _c.CausarHastaAsync(new DateOnly(2027, 4, 30));
+        var cuotas = enOrden.Select(l => l.InstallmentNumber).ToHashSet();
+        var causadoEnSuspenso = await _c.Db.LoanTransactions.AsNoTracking()
+            .Where(t => t.Kind == LoanTransactionKind.Accrual && t.Concept == LoanConcept.CurrentInterestInSuspense && t.ValueDate >= abril
+                && cuotas.Contains(t.InstallmentNumber))
+            .SumAsync(t => t.Amount);
+        causadoEnSuspenso.Should().Be(enOrden.Sum(l => l.Amount), "lo reconocido en orden es la causación en suspenso de abril proyectada");
+        (await _c.Db.LoanTransactions.AsNoTracking().Where(t => t.Concept == LoanConcept.RecognizedInterestInSuspense).SumAsync(t => t.Amount))
+            .Should().Be(0m, "la causación en suspenso de cada día lo consumió entero");
+        (await _c.Verificar().Handle(new IngenIA365ERP.Application.Lending.Ledger.VerifyLendingLedgerIntegrityQuery([_c.Credito.PublicId]), default))
+            .Value.Mismatches.Should().BeEmpty("el libro sigue siendo la reconstrucción");
+    }
+
+    /// <summary>
     /// 2026-11-24 (feature 025, fase 5, FR-018): los filtros del reconocimiento son exactos —forma de pago del vínculo vigente (Ana paga por caja), cuotas
     /// con o sin prima y ciclo de descuento por el día del vencimiento (el 1, primera quincena)—, se sellan en el proceso y las otras clases no los admiten.
     /// </summary>

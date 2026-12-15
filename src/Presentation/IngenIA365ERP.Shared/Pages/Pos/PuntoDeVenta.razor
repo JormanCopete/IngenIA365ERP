@@ -1392,11 +1392,11 @@
 
     private async Task EntregarAsync(TirillaDto? tirilla)
     {
-        // Feature 023 (D7): la tirilla salió antes de que la DIAN validara; la emisión sigue detrás y el comprador recibe la representación
-        // completa por correo al validarse. Se avisa sin detener la caja.
+        // Feature 023 (D7): la tirilla salió sin validar; la emisión sigue detrás y se avisa sin detener la caja. 2026-12-12: «Pendientes de
+        // entrega» la sigue sola hasta que valide (no imprime solo) y avisa para imprimirla con CUFE.
         if (tirilla?.Electronic is { } electronica && string.IsNullOrEmpty(electronica.UniqueCode)
             && electronica.Legend?.Contains("pendiente de validación DIAN", StringComparison.OrdinalIgnoreCase) == true)
-            await Notification.InfoAsync("La DIAN aún no valida esta venta: la tirilla salió sin código único y la emisión sigue sola.");
+            await (_pendientes?.AvisarPendienteAsync() ?? Notification.InfoAsync(PendientesDeEntrega.AvisoDePendiente));
 
         // Feature 023 (D5): con «Imprimir directo» la tirilla no se muestra: salen las copias de la caja y la pantalla queda lista para la
         // venta siguiente. Si la impresión falla, se muestra como siempre para reimprimir (Ctrl+Alt+R).

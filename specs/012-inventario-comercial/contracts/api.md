@@ -2315,10 +2315,23 @@ el ambiente de pruebas.
 |---|---|---|
 | `GET /api/inventory/sales/documents?pendingDelivery=true&cashSession=` | Sales.View | las ventas de la caja cuya entrega espera la validación de la DIAN |
 | `POST /api/inventory/sales/documents/{id}/deliver` | Sales.View | `{ format: Ticket80 \| Ticket58 \| Letter, sendEmail?, email? }`: **primera** entrega, sin la marca «COPIA», auditada como `Inventory.Document.Delivered`. Ticket → `TicketDto`. `Letter` de un documento electrónico → `{ direct, url, expiresAt }`, el enlace firmado de 60 s (feature 011) a la representación gráfica guardada. `Letter` de un comprobante no electrónico → `application/pdf` generado al vuelo (`SalesDocumentReport`). `sendEmail` manda por `IEmailSender` el PDF y el AttachedDocument al correo de la copia fiscal, o a `email`. Si todavía no es entregable → 422 `ElectronicInvoicing.Document.NotDeliverable` (`data: { status }`). Si ya se entregó en ese formato → 422 `Inventory.Document.AlreadyDelivered` (se usa la reimpresión) |
+| `GET /api/inventory/sales/documents/{id}/validation-wait` | Sales.View | 2026-12-12: `{ documentPublicId, seconds, inProgress }`, cuánto esperaría `deliver` con `waitForValidation` (`Dian.EsperaMaximaPosSegundos` de la fecha del documento y su punto de venta, o el general); `seconds = 0` e `inProgress = false` si no es electrónico o ya tiene respuesta. La pantalla lo dice mientras espera |
 | `POST /api/inventory/documents/{id}/reprint` | Documents.Reprint | `ReprintDocumentCommand`: `{ format, reason? }` → lo mismo que `deliver`, con `copy = true` y la marca «COPIA». Usa la copia fiscal vigente o el archivo firmado (FR-011). Queda auditado. Sirve para cualquier grupo; las ventas usan `format` de tirilla o carta |
 
 El correo al comprador sale **solo** después de la validación cuando `Dian.EntregaCorreo = Erp` y la
 copia fiscal trae correo. `sendEmail` sirve para reenviarlo.
+
+**`deliver` con `waitForValidation: true` (2026-12-12, la factura de oficina imprime tirilla esperando como el POS).** Sólo en tirilla y sin
+`sendEmail`; en carta o con correo se ignora. Si el documento electrónico está en curso, el servidor lee su estado como la espera del cobro
+(`EsperaEnLineaDelPos.EsperarAsync`, cada 150 ms, hasta `Dian.EsperaMaximaPosSegundos`), sin llamar al canal:
+
+- validado o en contingencia dentro de la espera → la entrega de siempre (con código único y QR, o con la leyenda de la contingencia), anotada
+  y auditada, sin agotar la espera;
+- espera cumplida → la tirilla igual, sin código único ni QR y con «pendiente de validación DIAN», con `pendingValidation: true`. **No** anota
+  `DeliveredAt` ni audita `Inventory.Document.Delivered`: cuando valide, `deliver` en tirilla entrega con CUFE en vez de `AlreadyDelivered`;
+- rechazo → 422 `ElectronicInvoicing.Document.NotDeliverable` (`data.status` = 4); los motivos están en `GET /documents/{id}` (`electronic.messages`).
+
+La respuesta suma `pendingValidation` y `waitedMs` (cuánto se esperó). Sin `waitForValidation`, `deliver` no cambia.
 
 ### 20.4 Errores del POS
 
