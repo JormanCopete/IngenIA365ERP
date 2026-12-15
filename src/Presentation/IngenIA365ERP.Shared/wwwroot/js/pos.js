@@ -142,8 +142,11 @@
             if (rf.top < rc.top + cabecera) caja.scrollTop -= (rc.top + cabecera - rf.top);
             else if (rf.bottom > rc.bottom) caja.scrollTop += (rf.bottom - rc.bottom);
         },
-        enfocar(id) {
+        /** Con `soloSiFalta`, no toca el cursor si ya está en un control del mismo diálogo. */
+        enfocar(id, soloSiFalta) {
             const el = document.getElementById(id || idDelCampo || '');
+            const dialogo = soloSiFalta && el ? el.closest('.e-dialog') : null;
+            if (dialogo && dialogo !== document.activeElement && dialogo.contains(document.activeElement)) return;
             if (el) { el.focus(); if (el.select) el.select(); }
         },
 

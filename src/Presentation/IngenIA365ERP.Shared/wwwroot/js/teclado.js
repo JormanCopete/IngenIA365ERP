@@ -439,6 +439,7 @@
         for (const c of cambios) {
             if (c.type === 'attributes') {
                 const el = c.target;
+                if (el.classList.contains('e-dialog') && el.classList.contains('e-popup-open')) cuidarElCierre();
                 if (el.classList.contains('e-dialog') && !el.classList.contains('e-popup-open') && (c.oldValue || '').includes('e-popup-open'))
                     cierreDesde = performance.now();
             } else if (Array.prototype.some.call(c.removedNodes, esDialogoQueSeVa)) {
@@ -447,11 +448,30 @@
         }
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, childList: true, subtree: true });
 
+    /** Si el campo tomó el cursor después de empezar el cierre de un diálogo (y no es del que se va). */
+    function tomadoDuranteElCierre(el) {
+        return el instanceof HTMLElement && performance.now() - cierreDesde <= CIERRE_MS
+            && (tomadoEn.get(el) ?? -Infinity) >= cierreDesde && !el.closest('.e-dialog:not(.e-popup-open)');
+    }
+
+    /**
+     * El diálogo no devuelve el cursor si la persona ya está en otro campo. Recuperarlo después no alcanza: al quitárselo a medio
+     * escribir, la pantalla lee lo que va («1.5») y lo reescribe, y lo que sigue cae encima (en la factura, «1.500» quedaba en «500»).
+     * popupCloseHandler es interno de Syncfusion 33.2.8: si cambia de nombre, queda la recuperación de abajo.
+     */
+    function cuidarElCierre() {
+        for (const d of Object.values(window.sfBlazor?.instances ?? {})) {
+            if (!d || d.cierreCuidado || typeof d.popupCloseHandler !== 'function') continue;
+            const devolverElCursor = d.popupCloseHandler;
+            d.cierreCuidado = true;
+            d.popupCloseHandler = function () { if (!tomadoDuranteElCierre(document.activeElement)) devolverElCursor.call(this); };
+        }
+    }
+
     /** Un campo que tomó el cursor durante el cierre y lo pierde sin que nadie lo pida (relatedTarget nulo): lo recupera. */
     function alPerderElCursor(e) {
         const el = e.target;
-        if (e.relatedTarget || !(el instanceof HTMLElement) || performance.now() - cierreDesde > CIERRE_MS) return;
-        if ((tomadoEn.get(el) ?? -Infinity) < cierreDesde || el.closest('.e-dialog:not(.e-popup-open)')) return;
+        if (e.relatedTarget || !tomadoDuranteElCierre(el)) return;
         queueMicrotask(function () {
             if (document.activeElement !== el && el.isConnected && visible(el)) el.focus({ preventScroll: true });
         });
@@ -532,6 +552,11 @@
     // para escoger una parte. Es mouseup y no pointerup: con el dedo, pointerup llega antes de que el campo tome el cursor.
     let abajoEn = null;
     let valorPorClic = null;
+    // Con el equipo ocupado las teclas llegan antes que la selección diferida: si ya se escribió, seleccionar haría que la tecla
+    // siguiente borrara lo anterior («1.500» quedaba en «500»).
+    let escritoEn = null;
+    window.addEventListener('input', function (e) { escritoEn = e.target; }, true);
+
     window.addEventListener('focusin', function (e) {
         const el = e.target;
         valorPorClic = !porTeclado && el === abajoEn && el instanceof HTMLInputElement && el.hasAttribute('data-valor')
@@ -542,17 +567,18 @@
         valorPorClic = null;
         if (!el || document.activeElement !== el || el.selectionStart !== el.selectionEnd) return;
         setTimeout(function () {
-            if (document.activeElement === el && el.selectionStart === el.selectionEnd) { try { el.select(); } catch (err) { /* nada */ } }
+            if (document.activeElement === el && escritoEn !== el && el.selectionStart === el.selectionEnd) { try { el.select(); } catch (err) { /* nada */ } }
         }, 0);
     }, true);
 
     window.addEventListener('focusin', function (e) {
         const el = e.target;
         tomadoEn.set(el, performance.now());
+        escritoEn = null;
         if (globoDe && el !== globoDe) cerrarAyuda();
         if (!porTeclado || !(el instanceof HTMLInputElement)) return;
         if (!TIPOS_DE_TEXTO.has((el.type || '').toLowerCase()) || el.readOnly || el.hasAttribute('data-sin-seleccion')) return;
-        setTimeout(function () { if (document.activeElement === el) { try { el.select(); } catch (err) { /* nada */ } } }, 0);
+        setTimeout(function () { if (document.activeElement === el && escritoEn !== el) { try { el.select(); } catch (err) { /* nada */ } } }, 0);
     }, true);
 
     window.addEventListener('focusout', alPerderElCursor, true);

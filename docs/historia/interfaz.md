@@ -188,3 +188,18 @@
   servidor (repartir no hace ninguna, y la sesión también escribe).
 - **`ValoresDelFormulario`** (Nómina) queda como segunda red: pregunta lo mismo desde la pantalla, si el guion del navegador no estuviera.
 - **Vigilancia**: `UnValorSinEntenderDetieneLaPantalla` y el recorrido `ValorSinEntenderRecorrido`.
+
+## El cursor que las ventanas del punto de venta devolvían al terminar de abrir (feature 036, 2026-12-15)
+
+- **Lo que pasaba, medido en el navegador**: la pantalla pone el cursor en el campo a los ~60 ms de abrir la ventana, y a los ~400 ms,
+  al terminar la animación, `SfDialog` enfoca otra vez el primer campo. Quien en ese rato escribía y pulsaba Enter volvía de «Aplicar» al
+  campo; en «Descuento», el cursor saltaba de «Porcentaje» a «A la línea elegida».
+- **Decisión del dueño**: «Descuento» (F7) abre en «Porcentaje» y el cursor se queda ahí.
+- **El arreglo**: el evento `Opened` del diálogo con `PreventFocus`, sólo en las ventanas cuyo campo enfoca la pantalla (`#pos-dialogo`):
+  Cantidad, Descuento, Suspender, Suspendidas, Descartar y Cotizaciones. En las demás, quien pone el cursor sigue siendo `SfDialog`.
+- **La cantidad de la factura que perdía teclas** («1.500» quedaba en «500»): la ventana del cliente (F4) termina de cerrarse unos 400 ms
+  después y devolvía el cursor al producto, aunque la persona ya estuviera escribiendo la cantidad. `teclado.js` lo recuperaba, pero
+  tarde: lo escrito ya se había leído y quedaba seleccionado. Ahora el diálogo no lo devuelve si otro campo lo tomó durante el cierre.
+- **La selección al entrar a un campo** llega un instante después; si ya se escribió algo, no se hace.
+- **`Opened` y `Closed` van en `<DialogEvents>`**: puestos en `<SfDialog>` no dan error y nunca se ejecutan.
+- **Regla**: una ventana que pone el cursor por su cuenta usa `PreventFocus`; si no, hay dos que lo mueven y gana el que llega tarde.
