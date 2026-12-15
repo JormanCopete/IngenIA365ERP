@@ -168,8 +168,8 @@
     window.addEventListener('keydown', alPulsarEnterEnListaDelKit, true);
 
     // 036 (prueba del catálogo en Windows): Alt+↓ abre la lista o el calendario del kit, pero el navegador además puede bajar la página
-    // una pantalla, y Syncfusion cierra la lista cuando la página se mueve. En Windows no pasa con el teclado (Alt llega como tecla de
-    // sistema), sí con el navegador de las pruebas. Se cancela sólo el desplazamiento; la tecla sigue su camino.
+    // una pantalla, y Syncfusion cierra la lista cuando la página se mueve. Se vio en Windows con el navegador de las pruebas;
+    // con Alt simulado como tecla de sistema, que es como llega del teclado, no pasó. Se cancela sólo el desplazamiento; la tecla sigue.
     window.addEventListener('keydown', (e) => {
         if (!e.altKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
         if (e.target instanceof Element && e.target.closest('.kit-campo')) e.preventDefault();
