@@ -276,6 +276,21 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
         return (await avisos.Last.InnerTextAsync()).Replace('\n', ' ');
     }
 
+    /// <summary>
+    /// 036 (2026-12-15): con un valor que no se entiende, la tecla o el clic no hicieron nada: el motivo está a la vista bajo el campo y en
+    /// el aviso de encima, y el cursor quedó en el campo.
+    /// </summary>
+    protected async Task NoSeHizoNadaAsync(ILocator campo, string motivo, string paso)
+    {
+        Salida.WriteLine($"Sin entender: {paso}");
+        await Assertions.Expect(Pagina.Locator(".aviso-de-valor")).ToContainTextAsync("No se hizo nada: corrija primero este valor." + motivo);
+        await Assertions.Expect(campo).ToBeFocusedAsync();
+        await Assertions.Expect(campo).ToHaveAttributeAsync("data-sin-entender", motivo);
+        await Assertions.Expect(campo.Locator("xpath=following-sibling::span[@role='alert']")).ToHaveTextAsync(motivo);
+        // Se quita para que el intento siguiente no pase con el aviso de éste.
+        await Pagina.EvaluateAsync("() => document.querySelector('.aviso-de-valor').remove()");
+    }
+
     /// <summary>Espera a que aparezca un aviso emergente con ese texto (los avisos se apilan: se busca en todos).</summary>
     protected Task AvisoAsync(string texto) =>
         Pagina.Locator(".e-toast", new PageLocatorOptions { HasText = texto }).First.WaitForAsync();

@@ -102,10 +102,9 @@ public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestO
         // Syncfusion quita el campo al cambiar de pestaña: con algo por corregir no se cambia, o se guardaría el salario anterior.
         await EscribirAsync(salario, "950.000");
         await PestanaAsync("Datos Personales");
-        await AvisoAsync("No se cambió de pestaña: hay un valor por corregir.");
-        await Expect(salario).ToBeFocusedAsync();
+        await SeDetuvoAsync(salario, "cambiar de pestaña");
         await NoSaleAsync(() => Contenido.Locator("button:has(.e-save)").First.ClickAsync(), "/api/payroll/employees");
-        await AvisoAsync("No se guardó");
+        await SeDetuvoAsync(salario, "guardar la ficha");
         await Expect(salario).ToHaveValueAsync("950.000", new() { Timeout = 5_000 });
         await EscribirAsync(salario, "1500000.5");
         await EnviaAsync(() => Contenido.Locator("button:has(.e-save)").First.ClickAsync(), "/api/payroll/employees", ("baseSalary", 1_500_000.5m));
@@ -245,9 +244,16 @@ public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestO
     {
         await EscribirAsync(campo, escrito);
         await NoSaleAsync(() => BotonAsync(Dialogo, boton), ruta);
-        await AvisoAsync("No se guardó: hay un valor por corregir.");
-        await Expect(campo).ToBeFocusedAsync();
+        await SeDetuvoAsync(campo, $"clic en «{boton}»");
         await EscribirAsync(campo, "1.5");
+    }
+
+    /// <summary>La pantalla se detuvo (valores.js) y dice el motivo que tiene el campo.</summary>
+    private async Task SeDetuvoAsync(ILocator campo, string paso)
+    {
+        var motivo = await campo.GetAttributeAsync("data-sin-entender");
+        motivo.Should().NotBeNullOrEmpty($"{paso}: el campo debe decir por qué no entiende lo escrito");
+        await NoSeHizoNadaAsync(campo, motivo!, paso);
     }
 
     private async Task NoSaleAsync(Func<Task> accion, string ruta)

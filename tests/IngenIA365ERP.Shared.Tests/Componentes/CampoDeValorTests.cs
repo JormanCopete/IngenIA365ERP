@@ -58,6 +58,41 @@ public class CampoDeValorTests : BunitContext
     }
 
     [Fact]
+    public void Lo_que_no_se_entiende_se_dice_a_la_vista_y_deja_la_marca_que_detiene_la_pantalla()
+    {
+        // valores.js mira data-sin-entender antes de cada tecla y cada clic (2026-12-15). Una pantalla no puede quitar la marca.
+        var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, 1000m).AddUnmatched("data-sin-entender", ""));
+        cut.FindAll(".campo-motivo").Should().BeEmpty();
+        cut.Find("input").HasAttribute("data-sin-entender").Should().BeFalse();
+
+        cut.Find("input").Change("50.000");
+
+        var motivo = cut.Find(".campo-motivo");
+        motivo.TextContent.Should().Be("El punto es el decimal y aquí no van decimales: si son miles, escriba 50000.");
+        motivo.GetAttribute("role").Should().Be("alert");
+        cut.Find("input").GetAttribute("data-sin-entender").Should().Be(motivo.TextContent);
+
+        cut.Find("input").Change("");
+
+        cut.FindAll(".campo-motivo").Should().BeEmpty("vacío se entiende: siempre se puede salir");
+        cut.Find("input").HasAttribute("data-sin-entender").Should().BeFalse();
+    }
+
+    [Fact]
+    public void Leer_dos_veces_lo_mismo_avisa_una_sola_vez_y_cuenta_las_dos_lecturas()
+    {
+        // valores.js hace leer el campo antes de un atajo y, al salir, el navegador avisa otra vez lo mismo.
+        var avisos = 0;
+        var cut = Render<CampoDeValor>(p => p.Add(c => c.ValorChanged, _ => avisos++));
+
+        cut.Find("input").Change("50000");
+        cut.Find("input").Change("50000");
+
+        avisos.Should().Be(1);
+        cut.Find("input").GetAttribute("data-lecturas").Should().Be("2");
+    }
+
+    [Fact]
     public void Corregir_lo_mal_escrito_quita_la_marca()
     {
         decimal? recibido = null;

@@ -117,7 +117,7 @@ public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHe
             await EnfocarAsync(codigo);
             await DigitarAsync("SIN-LEER", "código con la cantidad mal escrita");
             await TeclaAsync("Enter");
-            await AvisoAsync("Admite hasta 4 decimales.");
+            await NoSeHizoNadaAsync(porLectura, "Admite hasta 4 decimales.", "Enter en el código del conteo");
             await Expect(Contenido).ToContainTextAsync("0 lectura(s) sin enviar");
             await EscribirAsync(porLectura, "-2", "cantidad negativa en el conteo");
             await EnfocarAsync(codigo);

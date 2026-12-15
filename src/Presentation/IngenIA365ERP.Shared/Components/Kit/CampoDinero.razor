@@ -4,7 +4,7 @@
    separan: se escribe «50000», y «50.000» no se acepta y dice qué escribir (decisión del dueño, 2026-12-15). Muestra los centavos
    sólo si el valor los tiene («50000», «46782,35»). Lo que no se entiende queda escrito y su motivo se dice debajo. *@
 <MarcoDeCampo Campo="this">
-    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender"
+    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender" MotivoAparte="true"
                   Decimales="@(SinCentavos ? 0 : 2)" DecimalesSoloSiHay="true" PermiteNegativos="@PermiteNegativos" Minimo="@Minimo" Maximo="@Maximo"
                   Placeholder="@Placeholder" Deshabilitado="@Deshabilitado" SoloLectura="@SoloLectura" @attributes="AtributosDelControl()" />
 </MarcoDeCampo>

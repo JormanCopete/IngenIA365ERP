@@ -143,9 +143,9 @@ public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutput
         await CursorEnAsync("#pos-dialogo", "F3");
         await DigitarAsync("1,23456", "cantidad con cinco decimales");
         await TeclaAsync("Enter");
-        await CursorEnBotonAsync("Aplicar", "Enter en la cantidad mal escrita");
-        await TeclaAsync("Enter");
-        await AvisoAsync("Admite hasta 4 decimales.");
+        await NoSeHizoNadaAsync(Pagina.Locator("#pos-dialogo"), "Admite hasta 4 decimales.", "Enter en la cantidad mal escrita");
+        await Dialogo.GetByRole(AriaRole.Button, new() { Name = "Aplicar" }).ClickAsync();
+        await NoSeHizoNadaAsync(Pagina.Locator("#pos-dialogo"), "Admite hasta 4 decimales.", "clic en «Aplicar»");
         await CerrarConEscAsync("la cantidad mal escrita");
 
         SinErrores();
