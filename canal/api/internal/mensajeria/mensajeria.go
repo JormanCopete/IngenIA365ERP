@@ -137,11 +137,14 @@ func (s *SMTPMensajero) Enviar(ctx context.Context, m Mensaje) error {
 	}
 	defer cliente.Close()
 	if s.cfg.Puerto != 465 {
-		if ok, _ := cliente.Extension("STARTTLS"); !ok {
+		ofrece, _ := cliente.Extension("STARTTLS")
+		switch {
+		case ofrece:
+			if err := cliente.StartTLS(tlsCfg); err != nil {
+				return fmt.Errorf("mensajeria: STARTTLS: %w", err)
+			}
+		case !esLaPropiaMaquina(s.cfg.Host):
 			return errors.New("mensajeria: el relevo no ofrece STARTTLS; no se envía en claro")
-		}
-		if err := cliente.StartTLS(tlsCfg); err != nil {
-			return fmt.Errorf("mensajeria: STARTTLS: %w", err)
 		}
 	}
 	if s.cfg.Usuario != "" {
@@ -167,6 +170,16 @@ func (s *SMTPMensajero) Enviar(ctx context.Context, m Mensaje) error {
 		return fmt.Errorf("mensajeria: cerrar el correo: %w", err)
 	}
 	return cliente.Quit()
+}
+
+// esLaPropiaMaquina dice si el relevo corre aquí mismo (el smtp4dev de desarrollo, que no trae TLS): es el único caso en que
+// un código puede ir en claro, porque no sale de la máquina.
+func esLaPropiaMaquina(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 func armarCorreo(de, para *mail.Address, asunto, texto string) []byte {

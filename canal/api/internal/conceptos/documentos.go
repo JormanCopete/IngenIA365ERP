@@ -29,6 +29,8 @@ type DocumentosDelERP interface {
 var (
 	ErrDocumentoNoDisponible = sobre.Nuevo(http.StatusNotFound, "Canal.Documento.NoDisponible",
 		"Ese documento no está disponible para ti en el canal.")
+	ErrDocumentoSinEmitir = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Documento.SinEmitir",
+		"Tu cooperativa todavía no puede emitir este documento en línea. Comunícate con ella para pedirlo.")
 	ErrDocumentoInvalido = sobre.Nuevo(http.StatusBadRequest, "Canal.Documento.Invalido",
 		"Elige el documento y, si lo pide, el período (desde y hasta) o el año.")
 )
@@ -119,8 +121,13 @@ func fechaValida(f *string) bool {
 	return err == nil
 }
 
-// falla: no disponible → 404; un rechazo de negocio de Cartera (período, año, firmante) pasa con su mensaje; lo demás es
-// «la cooperativa no está disponible».
+// rechazosParaElAsociado son los rechazos de Cartera que el asociado puede corregir: pasan con su mensaje. Los demás (falta el
+// firmante, por ejemplo) le hablan al funcionario: van al log y el asociado ve que su cooperativa todavía no lo puede emitir.
+var rechazosParaElAsociado = map[string]bool{
+	"PeriodInvalid": true, "TaxYearNotClosed": true, "NothingToCertify": true, "FutureDateNotAllowed": true,
+}
+
+// falla: no disponible → 404; un rechazo de negocio de Cartera → 422; lo demás es «la cooperativa no está disponible».
 func (d *Documentos) falla(w http.ResponseWriter, r *http.Request, err error) {
 	var e *erp.ErrorDelERP
 	switch {
@@ -129,7 +136,13 @@ func (d *Documentos) falla(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.As(err, &e) && e.Codigo == "Channel.Document.NotAvailable":
 		sobre.Escribir(w, ErrDocumentoNoDisponible)
 	case errors.As(err, &e) && strings.HasPrefix(e.Codigo, "Lending.Document.") && e.Estado < 500:
-		sobre.Escribir(w, sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Documento."+strings.TrimPrefix(e.Codigo, "Lending.Document."), e.Mensaje))
+		motivo := strings.TrimPrefix(e.Codigo, "Lending.Document.")
+		if !rechazosParaElAsociado[motivo] {
+			d.logger.WarnContext(r.Context(), "la cooperativa no puede emitir el documento", "codigo", e.Codigo, "mensaje", e.Mensaje)
+			sobre.Escribir(w, ErrDocumentoSinEmitir)
+			return
+		}
+		sobre.Escribir(w, sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Documento."+motivo, e.Mensaje))
 	default:
 		d.logger.ErrorContext(r.Context(), "el ERP no entregó el documento", "error", err)
 		sobre.Escribir(w, ErrEntidadNoDisponible)

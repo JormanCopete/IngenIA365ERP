@@ -37,8 +37,9 @@ function puenteDeLaApp(): Plugin {
   }
 }
 
-// Rutas del servicio que nunca resuelve la PWA: van siempre a la red, sin el index.html de respaldo.
-const RUTAS_DEL_SERVIDOR = [/^\/api(\/|$)/, /^\/webhooks(\/|$)/, /^\/internal(\/|$)/, /^\/salud(\/|$)/]
+// Rutas del servicio que nunca resuelve la PWA: van siempre a la red, sin el index.html de respaldo. «/simulada» es la
+// página de la pasarela de mentira, que en desarrollo sirve el propio canal.
+const RUTAS_DEL_SERVIDOR = [/^\/api(\/|$)/, /^\/webhooks(\/|$)/, /^\/internal(\/|$)/, /^\/salud(\/|$)/, /^\/simulada(\/|$)/, /^\/\.well-known(\/|$)/]
 
 // En modo «app» (empaquetado en MAUI HybridWebView) las rutas van por hash y no hay service worker:
 // la app ya trae los archivos locales.

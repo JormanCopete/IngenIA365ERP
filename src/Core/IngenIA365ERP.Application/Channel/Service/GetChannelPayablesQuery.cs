@@ -31,6 +31,7 @@ public sealed record ChannelDestinationDto(Guid DestinationPublicId, Guid SitePu
 /// <summary>
 /// Un concepto publicado del asociado. <see cref="Kind"/> va por nombre (<c>Loan</c>, <c>Contribution</c>, <c>ContractualSaving</c>,
 /// <c>ProgrammedSaving</c>). En créditos, <see cref="Installment"/> es nulo; en aportes y ahorros, <see cref="PayoffAmount"/> lo es.
+/// <see cref="Advance"/> es lo que ya pagó del crédito y espera sus próximas cuotas: no baja el saldo, así que se dice aparte.
 /// </summary>
 public sealed record ChannelPayableDto(
     string ConceptKey,
@@ -52,7 +53,8 @@ public sealed record ChannelPayableDto(
     ModosDelConceptoDto Modes,
     bool CanCombine,
     CuotaDeCuentaDelCanalDto? Installment,
-    IReadOnlyList<string> BlockReasons);
+    IReadOnlyList<string> BlockReasons,
+    decimal Advance = 0m);
 
 /// <summary>Las modalidades con que se puede pagar el concepto: las publicadas que además admite el módulo dueño.</summary>
 public sealed record ModosDelConceptoDto(bool Due, PagoParcialDto? Partial, AbonoACapitalDto? Prepayment, bool Payoff);
@@ -207,7 +209,8 @@ public sealed class GetChannelPayablesQueryHandler(
                 modos,
                 publicado.Concepto.CanCombine,
                 null,
-                o.BlockReasons));
+                o.BlockReasons,
+                o.Advance));
         }
         return salida;
     }

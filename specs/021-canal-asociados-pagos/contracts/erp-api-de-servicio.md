@@ -66,12 +66,13 @@ factura se cobra hasta su saldo (Recaudo escribe `RCD_CommercialReceivableApplic
     "dueToday": 332500, "payoffAmount": 5450000, "nextDueDate": "2026-12-15", "daysPastDue": 12,
     "destinationPublicId": "…", "payable": true,
     "modes": { "due": true, "partial": { "minimum": 20000 }, "prepayment": { "defaultChoice": "ReduceTerm" }, "payoff": true },
-    "canCombine": true, "taxes": []
+    "canCombine": true, "advance": 0, "taxes": []
   }],
   "notices": [],
   "destinations": [{ "destinationPublicId": "…", "sitePublicId": "…", "name": "Avalpay", "offerPse": true, "offerCard": false }]
 }
 ```
+`advance` es lo que ya pagó de un crédito y espera sus próximas cuotas: no baja `balance`, así que el canal lo muestra aparte.
 `destinations` lista los destinos activos que usan los ítems, con el sitio de pasarela (R10) con que el canal crea la sesión de
 pago (T090).
 Aportes y ahorros: `kind = Contribution | ContractualSaving | ProgrammedSaving`, `conceptKey = "ACCOUNT:{accountPublicId}"`,

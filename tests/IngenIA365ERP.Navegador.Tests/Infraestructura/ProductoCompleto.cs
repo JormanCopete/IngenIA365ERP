@@ -1,8 +1,13 @@
 using IngenIA365ERP.API.IntegrationTests.Identity;
+using IngenIA365ERP.Application.Channel.Common;
+using IngenIA365ERP.ExternalChannels.Canal;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Playwright;
 
 namespace IngenIA365ERP.Navegador.Tests.Infraestructura;
@@ -81,6 +86,21 @@ public sealed class ApiConPuerto : CentralIdentityApiFixture
         fabrica.StartServer();
     }
 
+    /// <summary>
+    /// Feature 021: con <c>CANAL_URL</c> el ERP habla con el canal digital de verdad (el servicio Go de <c>canal/api</c>) en vez del doble, con
+    /// las llaves de desarrollo que deja <c>canal/scripts/llaves-dev.sh</c> fuera del repositorio.
+    /// </summary>
+    protected override void ConfigurarHost(IWebHostBuilder builder)
+    {
+        if (CanalDeLaCorrida.Url is not { } canal) return;
+        // UseKestrel(puerto) no manda sobre la dirección por defecto (5000): el puerto va aquí.
+        builder.UseUrls($"http://127.0.0.1:{CanalDeLaCorrida.PuertoDeLaApi}");
+        builder.UseSetting("CanalServicio:UrlInterna", canal);
+        builder.UseSetting("CanalServicio:LlavePrivadaErp", File.ReadAllText(Path.Combine(CanalDeLaCorrida.Llaves, "erp-privada.pem")));
+        builder.UseSetting("CanalServicio:LlavesPublicas:dev1", File.ReadAllText(Path.Combine(CanalDeLaCorrida.Llaves, "canal-publica.pem")));
+        builder.ConfigureTestServices(s => s.Replace(ServiceDescriptor.Singleton<ICanalSatelite, ClienteDelCanal>()));
+    }
+
     /// <summary>La dirección en la que quedó escuchando (<c>http://127.0.0.1:puerto</c>).</summary>
     public string Direccion
     {
@@ -93,6 +113,21 @@ public sealed class ApiConPuerto : CentralIdentityApiFixture
             return direccion.Replace("[::]", "127.0.0.1").Replace("0.0.0.0", "127.0.0.1").Replace("localhost", "127.0.0.1").TrimEnd('/');
         }
     }
+}
+
+/// <summary>
+/// Dónde está el canal digital de la corrida (feature 021). Sin <c>CANAL_URL</c> no hay canal y todo queda como siempre. El canal y la API se
+/// llaman entre sí, así que los dos puertos se fijan antes de arrancar: el de la API con <c>NAVEGADOR_API_PUERTO</c> (por defecto 5300).
+/// </summary>
+internal static class CanalDeLaCorrida
+{
+    public static string? Url { get; } = Environment.GetEnvironmentVariable("CANAL_URL") is { Length: > 0 } url ? url.TrimEnd('/') : null;
+
+    public static int PuertoDeLaApi { get; } = int.TryParse(Environment.GetEnvironmentVariable("NAVEGADOR_API_PUERTO"), out var p) ? p : 5300;
+
+    public static string Llaves { get; } = Environment.GetEnvironmentVariable("CANAL_LLAVES_DIR") is { Length: > 0 } carpeta
+        ? carpeta
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ingenia365", "canal-dev");
 }
 
 [CollectionDefinition(Nombre)]

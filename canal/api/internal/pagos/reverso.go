@@ -35,6 +35,9 @@ const (
 
 // Errores del reverso.
 var (
+	// ErrReversoNoAdmitido: el medio con que se pagó no se reversa en la pasarela (PSE). El ERP lo lleva a Tesorería.
+	ErrReversoNoAdmitido = sobre.Nuevo(http.StatusConflict, "Canal.Reverso.NoAdmitido",
+		"La pasarela no reversa pagos hechos con este medio. La devolución va por Tesorería.")
 	ErrFueraDeCorte = sobre.Nuevo(http.StatusConflict, "Canal.Reverso.FueraDeCorte",
 		"Ya pasó el corte diario de la pasarela para este pago: el reverso va como devolución por Tesorería.")
 	ErrReversoNoAprobado = sobre.Nuevo(http.StatusConflict, "Canal.Reverso.NoAprobado", "Sólo se reversa un pago aprobado.")
@@ -127,6 +130,9 @@ func (s *Servicio) Reversar(ctx context.Context, cooperativa uuid.UUID, referenc
 		return ResultadoDelReverso{}, fmt.Errorf("pagos: cargar el sitio del intento: %w", err)
 	}
 	r, err := s.o.Pasarela.Reversar(ctx, sitio, ap.ReferenciaInterna)
+	if errors.Is(err, pasarela.ErrReversoNoAdmitido) {
+		return ResultadoDelReverso{}, ErrReversoNoAdmitido
+	}
 	if err != nil {
 		s.o.Logger.ErrorContext(ctx, "la pasarela no respondió el reverso", "intento", a.ID, "error", err)
 		return ResultadoDelReverso{}, ErrPasarelaNoDisp

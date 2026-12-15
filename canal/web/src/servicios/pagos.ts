@@ -149,7 +149,7 @@ export const NOMBRE_DEL_ESTADO: Record<EstadoDelIntento, string> = {
 export const REVERSOS: Record<TipoDeReverso, { nombre: string; mensaje: string }> = {
   gateway: {
     nombre: 'Reversado',
-    mensaje: 'Este pago se reversó: la pasarela devuelve el dinero al medio con que pagaste. Tu cooperativa no lo aplicó a tus productos.',
+    mensaje: 'Este pago se reversó: la pasarela devuelve el dinero al medio con que pagaste y el pago ya no cuenta en tus productos.',
   },
   treasury: {
     nombre: 'Devuelto',

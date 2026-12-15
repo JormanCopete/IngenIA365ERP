@@ -177,7 +177,7 @@ func TestCrearSesionArmaElPedido(t *testing.T) {
 	defer srv.Close()
 
 	s, err := nueva(srv.Client()).CrearSesion(context.Background(), sitio(srv.URL), pasarela.SolicitudDeSesion{
-		Referencia: "ABC2611090000000A1", Descripcion: "Pago en línea", Total: 332500, Comprador: comprador(),
+		Referencia: "ABC2611090000000A1", Descripcion: "Pago en línea Coop. «Uno» & Cía · ABC2611090000000A1", Total: 332500, Comprador: comprador(),
 		IP: "190.0.0.1", Agente: "Mozilla/5.0", Vence: relojFijo.Add(15 * time.Minute),
 		URLDeRetorno: "https://asociados.ejemplo.test/pagos/x/retorno", Medios: []string{"pse", "amex"},
 	})
@@ -195,6 +195,9 @@ func TestCrearSesionArmaElPedido(t *testing.T) {
 	monto := pago["amount"].(map[string]any)
 	if pago["reference"] != "ABC2611090000000A1" || pago["allowPartial"] != false || monto["currency"] != "COP" || monto["total"] != float64(332500) {
 		t.Fatalf("pago %+v", pago)
+	}
+	if pago["description"] != "Pago en línea Coop. Uno Cía ABC2611090000000A1" {
+		t.Fatalf("descripción %q: la pasarela rechaza los signos fuera de lo común", pago["description"])
 	}
 	if _, hay := monto["taxes"]; hay {
 		t.Fatal("sin impuestos no va el arreglo")
@@ -231,6 +234,26 @@ func TestErroresDeLaPasarela(t *testing.T) {
 	}
 	if _, err := p.ConsultarSesion(context.Background(), sitio("http://127.0.0.1:1"), 1); !errors.Is(err, pasarela.ErrNoDisponible) {
 		t.Fatalf("sin red → %v", err)
+	}
+}
+
+// PSE no se reversa en la pasarela: sólo esa respuesta exacta abre la devolución por Tesorería. Con otro rechazo del mismo
+// código no se sabe si ya se reversó, y desviarlo devolvería el dinero dos veces.
+func TestElReversoQueElMedioNoAdmite(t *testing.T) {
+	mensaje := `La acción \"reverse\" no es soportada por este servicio`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"status":{"status":"FAILED","reason":"transaction_request_error","message":"` + mensaje + `"}}`))
+	}))
+	defer srv.Close()
+	p := nueva(srv.Client())
+
+	if _, err := p.Reversar(context.Background(), sitio(srv.URL), 1); !errors.Is(err, pasarela.ErrReversoNoAdmitido) {
+		t.Fatalf("PSE → %v", err)
+	}
+	mensaje = "La transacción ya fue reversada"
+	if _, err := p.Reversar(context.Background(), sitio(srv.URL), 1); err == nil || errors.Is(err, pasarela.ErrReversoNoAdmitido) {
+		t.Fatalf("otro rechazo → %v", err)
 	}
 }
 

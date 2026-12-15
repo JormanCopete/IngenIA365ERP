@@ -44,6 +44,7 @@ function Detalle({ concepto: c, fecha }: { concepto: Concepto; fecha: string }) 
         ['Valor vencido', pesos(c.pastDue)],
         ['Interés de mora', pesos(c.defaultInterest)],
         ['Cuota', pesos(c.cycleInstallment)],
+        ...(c.advance ? [['Abonado a tus próximas cuotas', pesos(c.advance)] as [string, string]] : []),
         ['Días de mora', String(c.daysPastDue)],
         ['Próxima fecha de pago', c.nextDueDate ? fechaLarga(c.nextDueDate) : 'Sin cuotas por vencer'],
         ['Para pagar hoy', pesos(c.dueToday)],
