@@ -71,6 +71,31 @@ public class LecturaDeValorTests
         LecturaDeValor.Leer(escrito, decimales).Should().Be((false, (decimal?)null, motivo));
     }
 
+    [Theory]
+    [InlineData("+5", true, "5")]
+    [InlineData("+5", false, "5")]
+    [InlineData(" + 1.5 ", true, "1.5")]
+    [InlineData("$ +1,5", true, "1.5")]
+    [InlineData("-5", true, "-5")]
+    public void El_mas_al_inicio_es_un_valor_positivo(string escrito, bool negativos, string esperado)
+    {
+        LecturaDeValor.Leer(escrito, decimales: 2, permiteNegativos: negativos).Should().Be((true, (decimal?)D(esperado), (string?)null));
+    }
+
+    [Theory]
+    [InlineData("+")]
+    [InlineData("++5")]
+    [InlineData("+-5")]
+    [InlineData("-+5")]
+    [InlineData("5+")]
+    [InlineData("5+3")]
+    public void Un_mas_en_otro_lugar_no_se_entiende(string escrito)
+    {
+        var (valido, valor, motivo) = LecturaDeValor.Leer(escrito, decimales: 2, permiteNegativos: true);
+        (valido, valor).Should().Be((false, (decimal?)null));
+        motivo.Should().NotBeNullOrEmpty();
+    }
+
     [Fact]
     public void Una_cantidad_entera_lo_dice_como_cantidad()
     {

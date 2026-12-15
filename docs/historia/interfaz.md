@@ -161,7 +161,7 @@
 ## Los decimales dejan `SfNumericTextBox` (feature 036, 2026-12-15)
 
 - **Decisión del dueño**: «todas deberían leer el punto como decimal». El campo de Syncfusion se salta el punto en español: «1.5» quedaba en
-  15, sin aviso. Eran 83 campos; los 40 de Nómina pasan primero, después Recaudo y Tesorería (25) y el resto (18), a
+  15, sin aviso. Eran 83 campos; pasaron los 40 de Nómina y los 25 de Recaudo y Tesorería, y después el resto (18), a
   `CampoDinero` y `CampoCantidad`.
 - **No se guarda con algo sin entender**: `CampoDeValor` conserva el valor anterior, así que un formulario podía guardar el viejo sin que se
   notara. `ValoresDelFormulario` lo impide, dice el motivo y lleva el cursor allá. También
