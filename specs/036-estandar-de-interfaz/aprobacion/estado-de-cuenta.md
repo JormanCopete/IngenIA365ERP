@@ -16,12 +16,13 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 1. Base
 
-- [ ] El recorrido pasa en verde con la versión de hoy. Fecha y commit:
+- [x] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-15, sobre `4640ef9c2` con T420.
 
 ## 2. Partir sin cambiar nada (T420)
 
-- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR:
-- [ ] El recorrido pasa con las capturas idénticas, sin regenerar ninguna.
+- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR: T420 (2026-12-15). La lógica sí; la
+      pantalla queda en 510 líneas (eran 1208), sólo con el dibujo de hoy, que se retira en T422.
+- [x] El recorrido pasa con las capturas idénticas, sin regenerar ninguna. 2026-12-15.
 - [ ] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha:
 
 ## 3. Versión con el kit, detrás del interruptor (T421)

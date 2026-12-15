@@ -248,7 +248,9 @@ a los 10 días hábiles sin regresos.
 
 **Ola 2 (25/01 – 05/02)**
 
-- [ ] T420 [US5] Estado de cuenta — partir `Pages/Cartera/EstadoDeCuentaDeLaPersona.razor` (13 tablas, 5 diálogos).
+- [x] T420 [US5] Estado de cuenta — partir `Pages/Cartera/EstadoDeCuentaDeLaPersona.razor` (13 tablas, 5 diálogos). *(La lógica pasó a
+      `Components/Cartera/`: `EstadoDeLaVentanaEstadoDeCuenta`, `DetalleDelProductoElegido`, `SimulacionDeCancelacion` e
+      `ImpresosDelEstadoDeCuenta`. El dibujo se queda en su archivo, como en Personas y Productos. Capturas idénticas.)*
 - [ ] T421 [US5] Estado de cuenta — versión con el kit detrás del interruptor.
 - [ ] T422 [US5] Estado de cuenta — validación y retiro.
 - [ ] T425 [US5] Sesiones de caja y cierre — partir `Pages/Recaudo/Sesiones.razor` y `CierreDeCaja.razor`.
