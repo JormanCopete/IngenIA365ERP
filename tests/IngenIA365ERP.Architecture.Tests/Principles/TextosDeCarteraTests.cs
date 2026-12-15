@@ -193,6 +193,8 @@ public class TextosDeCarteraTests
         "Presentation/IngenIA365ERP.Shared/Pages/Cartera",
         "Presentation/IngenIA365ERP.Shared/Pages/CarteraFinanciera",
         "Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Cartera",
+        // Feature 036 (T420): los impresos, los avisos y los títulos del Estado de cuenta salieron de su página a esta carpeta.
+        "Presentation/IngenIA365ERP.Shared/Components/Cartera",
         "Presentation/IngenIA365ERP.Shared/Services/Cartera",
         "Core/IngenIA365ERP.Application/Lending",
         "Core/IngenIA365ERP.Domain/Lending",
