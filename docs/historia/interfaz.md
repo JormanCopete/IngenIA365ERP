@@ -141,7 +141,7 @@
 - **Donde no caben los decimales escritos** no se adivina: «50.000» en pesos enteros o con dos decimales no es cincuenta ni cincuenta
   mil; el campo no lo acepta y dice «si son miles, escriba 50000».
 - **Ida y vuelta**: un campo que se puede editar muestra el valor sin puntos de miles (`LecturaDeValor.ParaEditar`). Se descartó dar
-  formato al salir y quitarlo al entrar: en la app instalable el cambio llega después de la selección, y lo digitado se sumaría a lo
+  formato al salir y quitarlo al entrar: en la app instalable el cambio puede llegar después de la selección, y lo digitado se sumaría a lo
   que había.
 - **Varios separadores** se aceptan sólo sin otra lectura posible («1.234,56», «1,234.56», «1.234.567»), para lo que se pega.
 - **La coma del campo del navegador**: `type="number"` la pierde según el equipo («1,5» queda en 15). Por eso Compras no vuelve a él.
