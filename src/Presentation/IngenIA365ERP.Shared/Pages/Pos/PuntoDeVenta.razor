@@ -276,7 +276,7 @@
                                             Precio="@(new ContextoDePrecioDeBusqueda(Borrador: _venta?.DraftPublicId, SesionDeCaja: _venta is null ? SesionId : null))" />
                         break;
                     case Dialogo.Cantidad:
-                        <label class="campo">Cantidad <CampoDeValor Id="pos-dialogo" Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" @bind-Valor="_cantidad" MotivoChanged="@(m => _cantidadSinEntender = m)" Ayuda="La cantidad de la línea elegida: «1.500» es mil quinientos; los decimales van con coma (0,125). Enter lleva a «Aplicar» y otro Enter la cambia." /></label>
+                        <label class="campo">Cantidad <CampoDeValor Id="pos-dialogo" Decimales="4" DecimalesSoloSiHay="true" EsCantidad="true" @bind-Valor="_cantidad" MotivoChanged="@(m => _cantidadSinEntender = m)" Ayuda="La cantidad de la línea elegida: el punto, como la coma, es el decimal (1.5); mil quinientos se escribe 1500. Enter lleva a «Aplicar» y otro Enter la cambia." /></label>
                         <div class="toolbar"><SfButton CssClass="e-primary" OnClick="@CambiarCantidadAsync">Aplicar</SfButton></div>
                         break;
                     case Dialogo.Cliente:

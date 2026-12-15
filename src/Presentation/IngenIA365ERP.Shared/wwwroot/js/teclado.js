@@ -239,7 +239,7 @@
     }
 
     const GENERICAS = {
-        'valor': 'Escriba el valor en pesos, con o sin puntos de miles (50000 o 50.000). Al salir se muestra con su formato.',
+        'valor': 'Escriba el número sin separar los miles (50000). El punto, como la coma, es el decimal (12.5).',
         'numero': 'Escriba el número; ↑ ↓ lo suben o bajan de a uno.',
         'fecha': 'Escriba la fecha (día, mes y año) o use ↑ ↓ sobre cada parte.',
         'lista': 'Escriba la primera letra de la opción o use ↑ ↓ para recorrerlas.',

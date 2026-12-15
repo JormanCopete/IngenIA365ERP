@@ -17,7 +17,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// ficha empieza en «Datos» con sus propias imágenes. El interruptor
 /// se enciende con la preferencia del usuario y se apaga al terminar, pase o falle: los demás recorridos ven la versión de hoy. Al
 /// terminar, P1 vuelve a la referencia y al peso que tenía, para que el orden de este recorrido y el de hoy no cambie lo que captura
-/// el otro. En el peso, «0.125» es 0,125 kg (decisión del dueño, 2026-12-14).
+/// el otro. En el peso el punto es siempre decimal: «1.125» es 1,125 kg (decisión del dueño, 2026-12-15).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "productos-kit")
@@ -158,13 +158,13 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
         });
         tiempos.Guardar(Salida);
 
-        // 036 (decisión del dueño, 2026-12-14): en el peso, «0.125» es 0,125 kg (un número que empieza por cero no es de miles). Va
+        // 036 (decisión del dueño, 2026-12-15): en el peso el punto es siempre decimal, «1.125» es 1,125 kg. Va
         // después de medir los tiempos, para que el guion siga igual al de la versión de hoy.
         await Campo("Peso (kg)").FocusAsync();
         await TeclaAsync("Control+A");
-        await DigitarAsync("0.125", "peso con punto decimal");
+        await DigitarAsync("1.125", "peso con punto decimal");
         await Campo("Volumen (l)").FocusAsync();
-        await Expect(Campo("Peso (kg)")).ToHaveValueAsync("0,1250");
+        await Expect(Campo("Peso (kg)")).ToHaveValueAsync("1,1250");
         await Pagina.GetByRole(AriaRole.Button, new() { Name = "Guardar datos" }).FocusAsync();
         await TeclaAsync("Enter");
         await AvisoAsync("Datos guardados.");
@@ -176,7 +176,7 @@ public sealed class ProductosConElKitRecorrido(ProductoCompleto producto, ITestO
             var id = Pagina.Url[(Pagina.Url.LastIndexOf('/') + 1)..];
             var guardado = await InventarioE2E.GetAsync(http, coop.Token, $"/api/inventory/products/{id}");
             guardado.GetProperty("reference").GetString().Should().Be(referencia);
-            guardado.GetProperty("weight").GetDecimal().Should().Be(0.125m, "«0.125» en el peso es 0,125 kg, no 125");
+            guardado.GetProperty("weight").GetDecimal().Should().Be(1.125m, "«1.125» en el peso es 1,125 kg, no 1125");
         }
 
         // El aviso «Datos guardados.» dura tres segundos: se espera a que se vaya para que las capturas de las pestañas no dependan del

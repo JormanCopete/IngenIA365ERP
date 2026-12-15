@@ -94,7 +94,7 @@ public sealed class CasoDorado
             }).ToList(),
             Concepts = conceptos,
             Parameters = parametros,
-            Policies = new CalculationPolicies { Rounding = Politicas.Redondeo, ApplyEmployerExemption = Politicas.Exoneracion, CotizaArlEnVacaciones = Politicas.CotizaArlEnVacaciones },
+            Policies = new CalculationPolicies { Rounding = Politicas.Redondeo, ApplyEmployerExemption = Politicas.Exoneracion, CotizaArlEnVacaciones = Politicas.CotizaArlEnVacaciones, SickLeaveMinimumWageFloor = Politicas.PisoDeIncapacidad },
         };
     }
 
@@ -159,6 +159,9 @@ public sealed class CasoDorado
 
         /// <summary>Feature 010 (R6): la ARL también sobre los días de vacaciones pagados por la liquidación; «no» por defecto.</summary>
         public bool CotizaArlEnVacaciones { get; set; }
+
+        /// <summary>El día de incapacidad general no baja del salario mínimo diario; «sí» por defecto.</summary>
+        public bool PisoDeIncapacidad { get; set; } = true;
     }
 
     public sealed class EsperadoJson

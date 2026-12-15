@@ -2,10 +2,10 @@
 
 Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí sólo lo propio de Compras.
 
-- **Cantidades y precios con `CampoDeValor`, nunca `type="number"`.** En Compras se digita «15.680» (punto de miles) y el campo
-  numérico del navegador lo lee como 15,68; el error no se ve hasta el total. Lo vigila
-  `LasComprasNoUsanElCampoNumericoDelNavegador`. En la cantidad, el campo lleva `EsCantidad="true"`: «0.125» es 0,125, porque un
-  número que empieza por cero no es de miles (decisión del dueño del 2026-12-14). Los precios y descuentos no lo llevan.
+- **Cantidades y precios con `CampoDeValor`, nunca `type="number"`.** El campo numérico del navegador pierde la coma
+  según el equipo («1,5» queda en 15) y el error no se ve hasta el total. Lo vigila `LasComprasNoUsanElCampoNumericoDelNavegador`.
+  El punto es siempre decimal, en cantidades y en precios: «15.680» es 15,68 y quince mil se escribe «15680» (decisión del dueño del
+  2026-12-15, que reemplaza su pedido del 2026-12-10). En la cantidad, el campo lleva `EsCantidad="true"`.
 - **Las líneas se digitan con `LineasDeCompra`** (`Components/Compras`), el mismo componente en la compra directa, la recepción y
   la factura. Una pantalla de Compras es un **documento con líneas**; no se escribe otra grilla de líneas a mano.
 - **El proveedor es una persona**: se elige con `SelectorDeProveedor` (`Components/Compras`), que busca con el buscador de

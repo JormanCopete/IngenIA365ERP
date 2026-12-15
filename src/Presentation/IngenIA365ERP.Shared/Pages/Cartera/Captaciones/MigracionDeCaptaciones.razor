@@ -210,7 +210,7 @@
                                                 @foreach (var c in TextosDeMigracionDeCaptaciones.ConceptosDe(a.Nature)) { <option value="@c">@TextosDeMigracionDeCaptaciones.Concepto(c)</option> }
                                             </select>
                                         </td>
-                                        <td><input class="e-input numero" @bind="f.Valor" /></td>
+                                        <td class="numero"><CampoDeValor Decimales="2" DecimalesSoloSiHay="true" PermiteNegativos="true" Valor="@f.Valor" ValorChanged="@(v => f.Valor = v ?? 0m)" /></td>
                                         <td><input class="e-input" @bind="f.Fuente" maxlength="120" /></td>
                                         <td><SfButton CssClass="e-flat e-small" OnClick="@(() => _edicion.Remove(f))">Quitar</SfButton></td>
                                     </tr>

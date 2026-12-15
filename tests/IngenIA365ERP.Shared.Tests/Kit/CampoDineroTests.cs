@@ -13,7 +13,6 @@ public class CampoDineroTests : PruebaDelKit
 {
     [Theory]
     [InlineData("50000", 50000)]
-    [InlineData("50.000", 50000)]
     [InlineData("50 000", 50000)]
     [InlineData("46.782,35", 46782.35)]
     public void El_dinero_se_lee_como_lo_escriba_la_persona(string escrito, double esperado)
@@ -42,9 +41,14 @@ public class CampoDineroTests : PruebaDelKit
 
         cut.Find("input").Change("12.500");
 
+        avisos.Should().Be(0);
+        cut.Find(".kit-campo-error").TextContent.Should().Contain("escriba 12500");
+
+        cut.Find("input").Change("12500");
+
         avisos.Should().Be(1);
         cut.FindAll(".kit-campo-error").Should().BeEmpty();
-        cut.Find("input").GetAttribute("value").Should().Be("12.500");
+        cut.Find("input").GetAttribute("value").Should().Be("12500");
     }
 
     [Fact]
@@ -70,10 +74,11 @@ public class CampoDineroTests : PruebaDelKit
 
     [Theory]
     [InlineData("0.125", 0.125, "0,125000")]
-    [InlineData("1.500", 1500, "1.500")]
-    public void La_cantidad_que_empieza_por_cero_tiene_punto_decimal(string escrito, decimal esperado, string mostrado)
+    [InlineData("1.500", 1.5, "1,500000")]
+    [InlineData("1500", 1500, "1500")]
+    public void En_la_cantidad_el_punto_es_decimal(string escrito, decimal esperado, string mostrado)
     {
-        // 036 (decisión del dueño, 2026-12-14): «0.125» es 0,125 en una cantidad; «1.500» sigue siendo mil quinientos.
+        // 036 (decisión del dueño, 2026-12-15).
         decimal? valor = null;
         var cut = Render<CampoCantidad>(p => p.Add(c => c.Decimales, 6).Add(c => c.ValorChanged, v => valor = v));
 
@@ -84,13 +89,29 @@ public class CampoDineroTests : PruebaDelKit
     }
 
     [Fact]
-    public void El_dinero_que_empieza_por_cero_no_cambia()
+    public void En_el_dinero_el_punto_tambien_es_decimal()
     {
         decimal? valor = null;
         var cut = Render<CampoDinero>(p => p.Add(c => c.ValorChanged, v => valor = v));
 
-        cut.Find("input").Change("0.125");
+        cut.Find("input").Change("15.68");
+        valor.Should().Be(15.68m);
 
-        valor.Should().Be(125m);
+        cut.Find("input").Change("50.000");
+        valor.Should().Be(15.68m, "«50.000» no es cincuenta ni cincuenta mil: no se acepta");
+        cut.Find(".kit-campo-error").TextContent.Should().Contain("escriba 50000");
+    }
+
+    [Fact]
+    public void Lo_que_se_puede_editar_va_sin_puntos_de_miles_y_lo_que_no_con_ellos()
+    {
+        var cut = Render<CampoDinero>(p => p.Add(c => c.Valor, 1250000m));
+        cut.Find("input").GetAttribute("value").Should().Be("1250000");
+
+        cut.Render(p => p.Add(c => c.Deshabilitado, true));
+        cut.Find("input").GetAttribute("value").Should().Be("1.250.000");
+
+        cut.Render(p => p.Add(c => c.Deshabilitado, false));
+        cut.Find("input").GetAttribute("value").Should().Be("1250000");
     }
 }

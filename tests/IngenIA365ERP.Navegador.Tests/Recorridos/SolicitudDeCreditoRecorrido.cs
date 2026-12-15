@@ -10,7 +10,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Recorrido 7 — Solicitud de crédito (<c>/cartera/solicitudes/nueva</c> y <c>/cartera/solicitudes/{id}</c>): simular, usar la
 /// simulación, completar los datos del solicitante, guardar el borrador, radicar y abrir el detalle desde la lista.
-/// El monto y las cuotas del simulador son el campo de valor del kit: el monto se escribe con sus puntos, «2.000.000» (036).
+/// El monto y las cuotas del simulador son el campo de valor del kit: el monto se escribe sin puntos de miles, y «50.000» no se acepta y dice qué escribir (036).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "solicitud-de-credito")
@@ -38,12 +38,19 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         await Expect(simulador).ToContainTextAsync("plazo de 1 a 60 meses");
         await ListaAsync();
         await TeclaAsync("Enter");
-        // 036 (hallazgo de la etapa 1): el monto acepta los puntos de miles; al entrar con el teclado ya queda seleccionado.
+        // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, y un monto en pesos enteros no los lleva: «50.000» no se
+        // acepta, ni como cincuenta ni como cincuenta mil, y el campo dice qué escribir. Al volver con el teclado queda seleccionado.
         await CursorDentroDeAsync(".kit-campo", "Monto", "Enter en la línea");
-        await DigitarAsync("2.000.000", "monto");
+        var campoDelMonto = simulador.Locator(".kit-campo", new() { HasText = "Monto" });
+        await DigitarAsync("50.000", "monto con punto");
+        await TeclaAsync("Enter");
+        await Expect(campoDelMonto.Locator(".kit-campo-error")).ToHaveTextAsync("El punto es el decimal y aquí no van decimales: si son miles, escriba 50000.");
+        await TeclaAsync("Shift+Tab");
+        await CursorDentroDeAsync(".kit-campo", "Monto", "Mayús+Tab para corregir el monto");
+        await DigitarAsync("2000000", "monto");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync(".kit-campo", "Cuotas", "Enter en el monto");
-        await Expect(simulador.Locator(".kit-campo", new() { HasText = "Monto" }).Locator("input")).ToHaveValueAsync("2.000.000");
+        await Expect(campoDelMonto.Locator("input")).ToHaveValueAsync("2000000");
         await DigitarAsync("24", "cuotas");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync("label", "Periodicidad", "Enter en las cuotas");

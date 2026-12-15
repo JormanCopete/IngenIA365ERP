@@ -7,16 +7,15 @@ namespace IngenIA365ERP.Shared.Tests.Componentes;
 
 /// <summary>
 /// Feature 036 (etapa 1, T120): el campo de valor probado como componente, sin navegador. Fija lo que hace hoy para que su versión
-/// dentro del kit (etapa 3) se mida con la misma vara: lee «50000», «50.000» y «50 000» como cincuenta mil, muestra los miles de
-/// Colombia, deja escrito y marcado lo que no entiende, y pasa al campo los atributos de la capa de teclado.
+/// dentro del kit (etapa 3) se mida con la misma vara: el punto es decimal y los miles no se separan (decisión del dueño, 2026-12-15),
+/// deja escrito y marcado lo que no entiende, y pasa al campo los atributos de la capa de teclado.
 /// </summary>
 public class CampoDeValorTests : BunitContext
 {
     [Theory]
     [InlineData("50000")]
-    [InlineData("50.000")]
     [InlineData("50 000")]
-    public void Cincuenta_mil_se_lee_igual_como_se_escriba_y_se_muestra_con_miles(string escrito)
+    public void Cincuenta_mil_se_lee_y_se_muestra_sin_puntos_de_miles_para_poder_corregirlo(string escrito)
     {
         decimal? recibido = null;
         var cut = Render<CampoDeValor>(p => p.Add(c => c.ValorChanged, v => recibido = v));
@@ -24,8 +23,22 @@ public class CampoDeValorTests : BunitContext
         cut.Find("input").Change(escrito);
 
         recibido.Should().Be(50000m);
-        cut.Find("input").GetAttribute("value").Should().Be("50.000");
+        cut.Find("input").GetAttribute("value").Should().Be("50000");
         cut.Find("input").ClassList.Should().NotContain("campo-invalido");
+    }
+
+    [Fact]
+    public void Cincuenta_mil_con_punto_no_se_acepta_y_dice_que_escribir()
+    {
+        string? motivo = null;
+        var avisos = 0;
+        var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, 7m).Add(c => c.ValorChanged, _ => avisos++).Add(c => c.MotivoChanged, m => motivo = m));
+
+        cut.Find("input").Change("50.000");
+
+        avisos.Should().Be(0, "no es cincuenta ni cincuenta mil");
+        motivo.Should().Be("El punto es el decimal y aquí no van decimales: si son miles, escriba 50000.");
+        cut.Find("input").GetAttribute("title").Should().Be(motivo);
     }
 
     [Fact]
@@ -52,7 +65,7 @@ public class CampoDeValorTests : BunitContext
         cut.Find("input").Change("abc");
         cut.Find("input").ClassList.Should().Contain("campo-invalido");
 
-        cut.Find("input").Change("2.500");
+        cut.Find("input").Change("2500");
 
         recibido.Should().Be(2500m);
         cut.Find("input").ClassList.Should().NotContain("campo-invalido");
@@ -61,9 +74,10 @@ public class CampoDeValorTests : BunitContext
 
     [Theory]
     [InlineData("12,5", 12.5, "12,50")]
-    [InlineData("1.234,56", 1234.56, "1.234,56")]
-    [InlineData("46.782", 46782, "46.782,00")]
-    public void Con_decimales_la_coma_es_el_decimal_y_el_punto_los_miles(string escrito, double esperado, string mostrado)
+    [InlineData("12.5", 12.5, "12,50")]
+    [InlineData("1.234,56", 1234.56, "1234,56")]
+    [InlineData("46782", 46782, "46782,00")]
+    public void Con_decimales_el_punto_y_la_coma_son_el_decimal(string escrito, double esperado, string mostrado)
     {
         decimal? recibido = null;
         var cut = Render<CampoDeValor>(p => p.Add(c => c.Decimales, 2).Add(c => c.ValorChanged, v => recibido = v));
@@ -75,8 +89,8 @@ public class CampoDeValorTests : BunitContext
     }
 
     [Theory]
-    [InlineData(50000, "50.000")]
-    [InlineData(46782.35, "46.782,35")]
+    [InlineData(50000, "50000")]
+    [InlineData(46782.35, "46782,35")]
     public void Un_monto_muestra_los_decimales_solo_si_los_tiene(double valor, string mostrado)
     {
         var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, (decimal)valor).Add(c => c.Decimales, 2).Add(c => c.DecimalesSoloSiHay, true));
@@ -88,11 +102,11 @@ public class CampoDeValorTests : BunitContext
     public void El_valor_que_cambia_desde_afuera_reescribe_el_campo()
     {
         var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, 1000m));
-        cut.Find("input").GetAttribute("value").Should().Be("1.000");
+        cut.Find("input").GetAttribute("value").Should().Be("1000");
 
         cut.Render(p => p.Add(c => c.Valor, 2500m));
 
-        cut.Find("input").GetAttribute("value").Should().Be("2.500");
+        cut.Find("input").GetAttribute("value").Should().Be("2500");
     }
 
     [Fact]
@@ -112,12 +126,12 @@ public class CampoDeValorTests : BunitContext
     {
         decimal? recibido = null;
         var sin = Render<CampoDeValor>(p => p.Add(c => c.ValorChanged, v => recibido = v));
-        sin.Find("input").Change("-5.000");
+        sin.Find("input").Change("-5000");
         recibido.Should().BeNull();
         sin.Find("input").ClassList.Should().Contain("campo-invalido");
 
         var con = Render<CampoDeValor>(p => p.Add(c => c.PermiteNegativos, true).Add(c => c.ValorChanged, v => recibido = v));
-        con.Find("input").Change("-5.000");
+        con.Find("input").Change("-5000");
         recibido.Should().Be(-5000m);
     }
 
@@ -134,27 +148,18 @@ public class CampoDeValorTests : BunitContext
         campo.GetAttribute("data-lector").Should().Be("#compra-producto", "la ráfaga del lector que cae aquí se manda a ese campo");
         campo.GetAttribute("data-ayuda").Should().Be("Cantidad en la unidad de la línea");
         campo.HasAttribute("data-valor").Should().BeTrue();
-        campo.GetAttribute("type").Should().Be("text", "con type=number «50.000» serían cincuenta");
+        campo.GetAttribute("type").Should().Be("text", "type=number pierde la coma según el equipo: «1,5» queda en 15");
         campo.GetAttribute("inputmode").Should().Be("decimal");
         campo.ClassList.Should().Contain(["e-input", "campo-valor"]);
     }
 
     [Fact]
-    public void Una_cantidad_sin_ayuda_propia_no_habla_de_pesos()
-    {
-        Render<CampoDeValor>(p => p.Add(c => c.EsCantidad, true)).Find("input").GetAttribute("data-ayuda")
-            .Should().Contain("cantidad").And.Contain("coma", "F1 sin ayuda propia diría «el valor en pesos»");
-        Render<CampoDeValor>(p => p.Add(c => c.EsCantidad, true).Add(c => c.Ayuda, "La cantidad que llegó.")).Find("input")
-            .GetAttribute("data-ayuda").Should().Be("La cantidad que llegó.");
-        Render<CampoDeValor>().Find("input").HasAttribute("data-ayuda").Should().BeFalse("el dinero usa la ayuda general de la capa de teclado");
-    }
-
-    [Fact]
     public void Deshabilitado_y_de_solo_lectura_se_reflejan_en_el_campo()
     {
-        var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, 10m).Add(c => c.Deshabilitado, true).Add(c => c.SoloLectura, true));
+        var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, 10000m).Add(c => c.Deshabilitado, true).Add(c => c.SoloLectura, true));
 
         cut.Find("input").HasAttribute("disabled").Should().BeTrue();
         cut.Find("input").HasAttribute("readonly").Should().BeTrue();
+        cut.Find("input").GetAttribute("value").Should().Be("10.000", "lo que no se edita sí separa los miles");
     }
 }

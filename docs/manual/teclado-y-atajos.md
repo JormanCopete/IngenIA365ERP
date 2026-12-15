@@ -16,7 +16,8 @@ Al entrar a un campo, su contenido queda seleccionado: lo que escriba lo reempla
 
 Si prefiere el comportamiento normal del navegador, apague **Perfil › Preferencias › Teclado › «Enter pasa al siguiente campo»**. El cambio se guarda en su cuenta.
 
-Los valores en pesos se escriben con o sin puntos de miles: «50000» o «50.000». Al salir del campo se muestran con su formato.
+Los valores y las cantidades se escriben sin separar los miles: «50000». El punto, como la coma, es el decimal: «12.5». Si se escribe
+«50.000» donde no caben esos decimales, el campo no lo acepta y dice qué escribir.
 
 ## Buscar personas
 

@@ -115,11 +115,11 @@ public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutput
         await Expect(lineas).ToHaveCountAsync(0);
         await Expect(Pagina.Locator(".pos-contenido")).ToContainTextAsync("Lea el primer producto para empezar la venta.");
 
-        // ---- 036 (decisión del dueño, 2026-12-15): en la ventana «Cantidad», «1.500» es mil quinientos y «0.125» es 0,125 ----
-        // Antes el campo del navegador leía «1.500» como 1,5. Va al final, para no cambiar las capturas de la venta.
+        // ---- 036 (decisión del dueño, 2026-12-15): en la ventana «Cantidad» el punto es decimal y mil quinientos se escribe «1500» ----
+        // Va al final, para no cambiar las capturas de la venta.
         await LectorAsync(inventario.P("P1").CodigoDeBarras);
         await Expect(lineas).ToHaveCountAsync(1);
-        foreach (var (escrito, mostrado, enviado) in new[] { ("1.500", "1.500", 1500m), ("0.125", "0,1250", 0.125m) })
+        foreach (var (escrito, mostrado, enviado) in new[] { ("1500", "1500", 1500m), ("1.500", "1,5000", 1.5m), ("1,5", "1,5000", 1.5m), ("0.125", "0,1250", 0.125m) })
         {
             await CursorEnAsync(Lectura, $"antes de F3 («{escrito}»)");
             await TeclaAsync("F3");
@@ -132,7 +132,7 @@ public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutput
             var peticion = await Pagina.RunAndWaitForRequestAsync(() => TeclaAsync("Enter"), r => r.Method == "PATCH" && r.Url.Contains("/lines/"));
             System.Text.Json.JsonDocument.Parse(peticion.PostData!).RootElement.GetProperty("quantity").GetDecimal().Should().Be(enviado);
             await ListaAsync();
-            // La unidad del producto no admite decimales: el servidor rechaza 0,125 y la ventana sigue abierta.
+            // La unidad del producto no admite decimales: el servidor rechaza 1,5 y 0,125, y la ventana sigue abierta.
             if (enviado == 1500m) await Expect(lineas.First.Locator("td").Nth(3)).ToHaveTextAsync(new Regex(@"^1[.,]?500$"));
             else await CerrarConEscAsync("la cantidad rechazada");
         }

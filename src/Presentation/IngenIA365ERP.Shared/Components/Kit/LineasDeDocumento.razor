@@ -6,8 +6,8 @@
    - una lectura del lector que cae en un campo con Lector va al campo de entrada (data-lector);
    - Ctrl+Supr quita la línea donde está el foco, si la pantalla no tiene esa tecla en su tabla de comandos (CtrlSuprEnLaFila);
    - después de agregar o quitar, el foco va donde se diga (EnfocarCelda, Enfocar) en el siguiente pintado.
-   Las columnas se declaran con ColumnaDeLinea, en orden; los números se digitan con el campo de valor del estándar («15.680» es quince
-   mil seiscientos ochenta). Nada va al servidor por cada campo: Cambio avisa y la pantalla guarda cuando le toca. Mientras la
+   Las columnas se declaran con ColumnaDeLinea, en orden; los números se digitan con el campo de valor del estándar (el punto es el
+   decimal: «15.680» es 15,68). Nada va al servidor por cada campo: Cambio avisa y la pantalla guarda cuando le toca. Mientras la
    pantalla trae o guarda las líneas, Cargando las cubre con el indicador; lo que no se pudo hacer se dice arriba con Error. *@
 @typeparam TLinea
 @attribute [CascadingTypeParameter(nameof(TLinea))]

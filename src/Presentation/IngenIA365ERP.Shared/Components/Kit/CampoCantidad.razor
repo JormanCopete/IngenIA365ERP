@@ -1,7 +1,7 @@
 @inherits CampoDelKit<decimal?>
 @* Feature 036 (etapa 3, T317): una cantidad (unidades, kilos, galones) con el mismo motor que el dinero (research.md §1): CampoDeValor
-   con LecturaDeValor. Entera salvo que se digan sus decimales; muestra los decimales sólo si la cantidad los tiene. Como cantidad,
-   «0.125» es 0,125 (decisión del dueño, 2026-12-14); «1.500» sigue siendo mil quinientos. *@
+   con LecturaDeValor. Entera salvo que se digan sus decimales; muestra los decimales sólo si la cantidad los tiene. El punto
+   es siempre decimal: «1.500» es 1,5 y mil quinientos se escribe «1500» (decisión del dueño, 2026-12-15). *@
 <MarcoDeCampo Campo="this">
     <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender"
                   Decimales="@Decimales" DecimalesSoloSiHay="true" EsCantidad="true" PermiteNegativos="@PermiteNegativos"

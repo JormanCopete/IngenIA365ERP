@@ -12,15 +12,15 @@ using static Microsoft.Playwright.Assertions;
 namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 
 /// <summary>
-/// Las cantidades de Ventas e Inventario se leen con la regla de Compras (decisión del dueño, 2026-12-15): «1.500» es mil quinientos,
-/// «0.125» es 0,125 y «1,5» es uno y medio. Hasta ese día usaban el campo numérico del navegador, que leía 1,5 · 0,125 · 15. La ventana
+/// Las cantidades de Ventas e Inventario se leen como en Compras (decisión del dueño, 2026-12-15): el punto y la coma son el decimal y
+/// mil quinientos se escribe «1500». Hasta ese día usaban el campo numérico del navegador, que según el equipo leía «1,5» como 15. La ventana
 /// «Cantidad» del punto de venta la prueba <see cref="PuntoDeVentaRecorrido"/> y Compras, <see cref="ComprasRecorrido"/>.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cantidades")
 {
-    /// <summary>Lo escrito y cómo queda al salir: el campo muestra los miles con punto, y los decimales sólo si los hay.</summary>
-    private static readonly (string Escrito, string Mostrado)[] Casos = [("0.125", "0,1250"), ("1,5", "1,5000"), ("1.500", "1.500")];
+    /// <summary>Lo escrito y cómo queda al salir: sin puntos de miles, y con decimales sólo si los hay. El último es el que queda.</summary>
+    private static readonly (string Escrito, string Mostrado)[] Casos = [("0.125", "0,1250"), ("1.500", "1,5000"), ("1,5", "1,5000"), ("1500", "1500")];
 
     private ILocator Contenido => Pagina.Locator(".erp-content");
     private ILocator PrimeraFila => Contenido.Locator("table.data-grid tbody tr").First;
@@ -89,10 +89,10 @@ public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHe
         await ListaAsync();
         await EnfocarAsync(delAjuste);
         await TeclaAsync("Control+A");
-        await DigitarAsync("2.000", "otra cantidad en el ajuste guardado");
+        await DigitarAsync("2000", "otra cantidad en el ajuste guardado");
         (await CantidadEnviadaAsync("/api/inventory/adjustments/", () => TeclaAsync("Tab"))).Should().Be(2000m);
         await ListaAsync();
-        await Expect(delAjuste).ToHaveValueAsync("2.000");
+        await Expect(delAjuste).ToHaveValueAsync("2000");
 
         await IrAsync("/inventario/traslados/nuevo");
         await ElegirAsync("Tipo *", "TRD");
@@ -144,7 +144,7 @@ public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHe
         await ComprobarAsync("Ficha, volumen", Campo("Volumen (l)"));
         await Pagina.Locator(".erp-content .e-tab-header .e-toolbar-item", new() { HasText = "Unidades" }).ClickAsync();
         await Contenido.Locator("label", new() { HasText = "Se vende o compra en varias unidades" }).Locator("input").CheckAsync();
-        await ComprobarAsync("Ficha, factor", Campo("Factor"), [("0.125", "0,125000"), ("12,5", "12,500000"), ("1.500", "1.500")]);
+        await ComprobarAsync("Ficha, factor", Campo("Factor"), [("0.125", "0,125000"), ("12,5", "12,500000"), ("1.500", "1,500000"), ("1500", "1500")]);
 
         await IrAsync("/ventas/promociones");
         await Contenido.Locator("button", new() { HasText = "Nueva promoción" }).First.ClickAsync();

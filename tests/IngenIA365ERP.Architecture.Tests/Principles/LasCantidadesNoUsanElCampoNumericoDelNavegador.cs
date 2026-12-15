@@ -6,8 +6,8 @@ namespace IngenIA365ERP.Architecture.Tests.Principles;
 
 /// <summary>
 /// 036 (decisión del dueño, 2026-12-15): en Ventas, el punto de venta e Inventario una cantidad, un peso, un volumen o un factor se digita
-/// con la misma regla de Compras: «1.500» es mil quinientos y los decimales van con coma. El campo numérico del navegador
-/// (<c>type="number"</c>) lee «1.500» como 1,5 y, según el equipo, «1,5» como 15.
+/// con <c>CampoDeValor</c>, como en Compras. El campo numérico del navegador (<c>type="number"</c>) pierde la coma según el equipo: «1,5»
+/// queda en 15, sin aviso. El punto es decimal en los dos.
 /// <para>
 /// En esas carpetas todo <c>type="number"</c> tiene que estar en <see cref="NoSonCantidades"/> con lo que es (un número de documento, un
 /// porcentaje, pesos, un conteo entero). Uno nuevo hace fallar la prueba: si es una cantidad va en <c>CampoDeValor</c> con
@@ -119,7 +119,7 @@ public class LasCantidadesNoUsanElCampoNumericoDelNavegador
         }
 
         Assert.True(hallados.Count == 0,
-            "Una cantidad va en CampoDeValor con EsCantidad=\"true\", no en type=\"number\" (lee «1.500» como 1,5). Si no es una cantidad, dígalo en NoSonCantidades: "
+            "Una cantidad va en CampoDeValor con EsCantidad=\"true\", no en type=\"number\" (según el equipo lee «1,5» como 15). Si no es una cantidad, dígalo en NoSonCantidades: "
             + string.Join(", ", hallados));
         var sobran = NoSonCantidades.Where(n => !usadas.Contains((n.Archivo, n.Campo))).Select(n => $"{n.Archivo} ({n.Campo})").ToList();
         Assert.True(sobran.Count == 0, "Ya no existen: quítelos de NoSonCantidades: " + string.Join(", ", sobran));
@@ -134,7 +134,7 @@ public class LasCantidadesNoUsanElCampoNumericoDelNavegador
             .Select(c => $"{c.Archivo} ({c.Campo})")
             .ToList();
 
-        Assert.True(faltan.Count == 0, "Deben ser CampoDeValor con EsCantidad=\"true\" (sin eso «0.125» se lee 125): " + string.Join(", ", faltan));
+        Assert.True(faltan.Count == 0, "Deben ser CampoDeValor con EsCantidad=\"true\" (así dice el motivo como cantidad): " + string.Join(", ", faltan));
     }
 
     /// <summary>El campo por su nombre completo: «_valor» no es «_valorDesde».</summary>

@@ -13,7 +13,7 @@
 </SeccionDelCatalogo>
 
 <SeccionDelCatalogo Clave="dinero" Titulo="Dinero y cantidad"
-                    Descripcion="CampoDinero y CampoCantidad: «50000», «50.000» y «50 000» se leen igual. Lo que no se entiende se dice debajo.">
+                    Descripcion="CampoDinero y CampoCantidad: el punto es el decimal y los miles no se separan («50000», «12.5»). Lo que no se entiende se dice debajo.">
     <Muestra Estado="Dinero"><CampoDinero Etiqueta="Valor" @bind-Valor="_valor" /></Muestra>
     <Muestra Estado="Dinero con centavos"><CampoDinero Etiqueta="Interés" @bind-Valor="_interes" /></Muestra>
     <Muestra Estado="Sin centavos"><CampoDinero Etiqueta="Cuota" SinCentavos="true" @bind-Valor="_cuota" /></Muestra>

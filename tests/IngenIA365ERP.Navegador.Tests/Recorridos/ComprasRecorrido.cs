@@ -10,7 +10,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Recorrido 5 — Compra directa y factura de proveedor (<c>/compras/compra-directa</c>, <c>/compras/facturas-proveedor/nueva</c>):
 /// la compra en tres pasos con el teclado y el lector, y la factura que se guarda con F9 y se recibe y confirma con F10. Al final, F4 en la
-/// orden de compra y en la recepción. En la cantidad, «0.125» es 0,125 y «1.500» es mil quinientos (decisión del dueño, 2026-12-14).
+/// orden de compra y en la recepción. En la cantidad el punto es siempre decimal: «1.500» es 1,5 (decisión del dueño, 2026-12-15).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "compras")
@@ -114,10 +114,10 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await TeclaAsync("Enter");
         await CursorEnAsync("#compra-producto", "Enter en el descuento de la línea 3");
 
-        // 036 (decisión del dueño, 2026-12-14): en la cantidad, «0.125» es 0,125 (un número que empieza por cero no es de miles) y
-        // «1.500» sigue siendo mil quinientos. Se prueba en la línea 2 y se le devuelve su cantidad.
+        // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, como la coma, y los miles se escriben sin separar. Se
+        // prueba en la línea 2 y se le devuelve su cantidad.
         var cantidadDeLaLinea2 = contenido.Locator("#compra-linea-1-cantidad");
-        foreach (var (escrito, mostrado) in new[] { ("0.125", "0,1250"), ("1.500", "1.500") })
+        foreach (var (escrito, mostrado) in new[] { ("0.125", "0,1250"), ("1.500", "1,5000"), ("15.680", "15,6800"), ("1,5", "1,5000"), ("1500", "1500") })
         {
             await PonerCursorAsync("#compra-linea-1-cantidad");
             await TeclaAsync("Control+A");
@@ -125,6 +125,13 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
             await TeclaAsync("Enter");
             await Expect(cantidadDeLaLinea2).ToHaveValueAsync(mostrado);
         }
+        // Ida y vuelta: corregir el último dígito de lo que muestra el campo cambia ese dígito y nada más.
+        await PonerCursorAsync("#compra-linea-1-cantidad");
+        await TeclaAsync("End");
+        await TeclaAsync("Backspace");
+        await Pagina.Keyboard.TypeAsync("5");
+        await TeclaAsync("Enter");
+        await Expect(cantidadDeLaLinea2).ToHaveValueAsync("1505");
         await PonerCursorAsync("#compra-linea-1-cantidad");
         await TeclaAsync("Control+A");
         await DigitarValorAsync("1", "la cantidad de la línea 2 vuelve a 1");

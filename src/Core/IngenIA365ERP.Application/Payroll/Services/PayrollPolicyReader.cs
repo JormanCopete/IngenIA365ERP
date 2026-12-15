@@ -123,6 +123,7 @@ public sealed class PayrollPolicyReader(IApplicationDbContext db, IDateTimeServi
             ? SemanaLaboral.LunesAViernes : SemanaLaboral.LunesASabado;
         var pagoAnticipado = Booleano(CompanyPolicyKeys.VacacionesPagoAnticipado);
         var arlEnVacaciones = Booleano(CompanyPolicyKeys.CotizaArlEnVacaciones);
+        var pisoIncapacidad = Booleano(CompanyPolicyKeys.IncapacidadPisoSalarioMinimo);
         var topes = Admitido(CompanyPolicyKeys.RetefteTopesAnualesModo) == CompanyPolicyKeys.RetefteTopesAnualesModoValores.Acumulado
             ? ModoDeTopesAnuales.Acumulado : ModoDeTopesAnuales.Mensualizado;
         var secuenciaP2 = Admitido(CompanyPolicyKeys.P2SecuenciaDepuracion) == CompanyPolicyKeys.P2SecuenciaDepuracionValores.DividirLuegoDepurar
@@ -162,6 +163,7 @@ public sealed class PayrollPolicyReader(IApplicationDbContext db, IDateTimeServi
             mapa ?? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase), deduccion, arranque)
         {
             PrelacionDeCartera = prelacion,
+            IncapacidadPisoSalarioMinimo = pisoIncapacidad,
         });
     }
 
@@ -223,10 +225,14 @@ public sealed record PoliticasDeNomina(
     /// <summary>Feature 014 (D37): el orden de los descuentos de la Cartera (política <c>PrelacionDescuentosDeCartera</c>).</summary>
     public IReadOnlyList<CarteraDeductionKind> PrelacionDeCartera { get; init; } = CarteraDeductionKinds.Defecto;
 
+    /// <summary>Si el día de incapacidad general no baja del salario mínimo diario (política <c>IncapacidadPisoSalarioMinimo</c>).</summary>
+    public bool IncapacidadPisoSalarioMinimo { get; init; } = true;
+
     /// <summary>Lo que el motor ordinario recibe.</summary>
     public CalculationPolicies ForCalculation() => new()
     {
         Rounding = Rounding, ApplyEmployerExemption = Exonerada114_1, CotizaArlEnVacaciones = CotizaArlEnVacaciones, CarteraDeductionOrder = PrelacionDeCartera,
+        SickLeaveMinimumWageFloor = IncapacidadPisoSalarioMinimo,
     };
 
     /// <summary>Lo que el motor de liquidaciones recibe (Domain no conoce esta clase).</summary>
@@ -236,6 +242,7 @@ public sealed record PoliticasDeNomina(
         SemanaLaboral = SemanaLaboral,
         VacacionesPagoAnticipado = VacacionesPagoAnticipado,
         RetefteTopesAnualesModo = RetefteTopesAnualesModo,
+        SickLeaveMinimumWageFloor = IncapacidadPisoSalarioMinimo,
         PayrollStartDate = ArranqueNominaFecha is { } a ? a.ToDateTime(TimeOnly.MinValue) : null,
     };
 

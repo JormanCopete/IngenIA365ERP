@@ -93,6 +93,19 @@
   N3 (nómina electrónica: servicio central **sin estado**, modo «software propio» de cada
   cooperativa primero) sigue pendiente.
 
+## Piso de la incapacidad general (2026-12-15)
+
+- El día de incapacidad general (`INCAP_GENERAL`, o un concepto propio que use
+  `INCAPACIDAD_EMPLEADOR_PCT`) **no se paga por debajo del salario mínimo diario** (sentencia
+  C-543 de 2007): se compara el valor día ya con su porcentaje contra `SMMLV` / 30 y se paga el mayor.
+  Hasta esa fecha se pagaba el 66,67 % a secas. A quien gana menos del mínimo el piso le llega
+  **hasta su propio salario diario**. La regla vive en un solo sitio, `SickLeaveFloor`, que usa
+  `QuantityTimesUnitRule`, y por eso rige igual en la ordinaria, en la definitiva (D-29) y en el
+  «Valor previsto» de Novedades. La gobierna la política con vigencia `IncapacidadPisoSalarioMinimo`
+  (**sí** por defecto, sin migración). Lo aprobado no cambia; un borrador la toma al recalcularse.
+- Sigue sin separarse la incapacidad a cargo de la empresa de la que reconoce la EPS:
+  `INCAPACIDAD_EMPLEADOR_DIAS` está sembrado pero ninguna regla lo usa.
+
 ## PILA y procedimiento 2 (feature 010, entrega N2)
 
 - **PILA y procedimiento 2 (feature 010, entrega N2, misma rama, 2026-09-21)**: la planilla de
