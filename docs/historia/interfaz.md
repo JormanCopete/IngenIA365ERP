@@ -271,3 +271,11 @@
   `specs/036-estandar-de-interfaz/aprobacion/compras.md`; qué hacer con la demora lo decide el dueño.
 - **Las teclas de una ventana** se registran y se sueltan con `RegistroDeTeclas` (`Services/Teclado`), que reemplaza lo que las dos pantallas
   tenían escrito igual. Otras nueve pantallas aún lo hacen a mano; pasan cuando se toquen.
+
+## El motivo del rechazo de Contabilidad vuelve a verse (2026-12-16)
+
+- **Lo que pasaba**: al confirmar un borrador ya guardado, `ResultadoDeValidacionPrevia` apagaba su indicador y guardaba el motivo sin volver a
+  pintarse. La pantalla tampoco lo pintaba, porque su único parámetro, `Documento`, no había cambiado. Quedaba «Preguntando a Contabilidad…».
+- **Regla**: un componente que su pantalla llama por referencia (`@ref`) se pinta solo al terminar, por cualquier salida y **después** de apagar
+  su `EstadoDeCarga`. La pantalla sólo lo vuelve a pintar si algún parámetro cambió o no es un valor simple.
+- **Al probarlo**: en bUnit, `Render` con parámetros lo pinta siempre y tapa la falla; se llama al método y se mira sin volver a pintar.

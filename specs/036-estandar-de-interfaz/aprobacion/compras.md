@@ -88,7 +88,8 @@ Lo que cambia a propósito y el dueño tiene que ver al validar:
 - **La tabla de impuestos** es más compacta, y el pie de las líneas dice «3 líneas» donde decía «3 línea(s)».
 - **Las cantidades del cruce** se ven sin ceros de relleno: «4» donde decía «4,0000».
 
-Sigue igual que hoy, en las dos versiones: al confirmar un borrador ya guardado, «Preguntando a Contabilidad…» se queda encendido.
+En las dos versiones, al confirmar un borrador ya guardado, «Preguntando a Contabilidad…» ya se apaga y el motivo del rechazo se ve
+(arreglo aparte, 2026-12-16).
 
 ## 4. Validación (T432, del dueño)
 
