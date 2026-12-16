@@ -69,7 +69,7 @@ public sealed class IntegracionesDeEntradaClient(HttpClient http, CentralAuthCli
     public Task<ResultadoDeInventario<PaginaDeTransaccionesDto>> TransaccionesAsync(Guid? cliente, DateOnly? desde, DateOnly? hasta, string? estado,
         string? buscar, int pagina, int tamano, CancellationToken ct = default) =>
         EnviarAsync<PaginaDeTransaccionesDto>(http, auth, HttpMethod.Get, ConQuery($"{Base}/transactions", Query(
-            ("client", Texto(cliente)), ("desde", Texto(desde)), ("hasta", Texto(hasta?.AddDays(1))), ("estado", estado), ("buscar", buscar),
+            ("client", Texto(cliente)), ("desde", Texto(desde)), ("hasta", Texto(hasta)), ("estado", estado), ("buscar", buscar),
             ("pagina", Texto(pagina)), ("tamano", Texto(tamano)))), null, null, ct);
 
     public Task<ResultadoDeInventario<TransaccionEntranteDto>> TransaccionAsync(Guid id, CancellationToken ct = default) =>

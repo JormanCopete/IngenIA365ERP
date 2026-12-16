@@ -132,8 +132,8 @@ public sealed class ListInboundTransactionsQueryHandler(IApplicationDbContext db
         var tamano = Math.Clamp(request.Tamano, 1, 200);
         var q = db.InboundTransactions.AsNoTracking().AsQueryable();
         if (request.ClientPublicId is Guid c) q = q.Where(t => t.InboundClient!.PublicId == c);
-        if (request.Desde is DateTime d) q = q.Where(t => t.ReceivedAt >= d);
-        if (request.Hasta is DateTime h) q = q.Where(t => t.ReceivedAt < h);
+        if (RangoDeConsulta.Desde(request.Desde) is DateTime d) q = q.Where(t => t.ReceivedAt >= d);
+        if (RangoDeConsulta.HastaExcluido(request.Hasta) is DateTime h) q = q.Where(t => t.ReceivedAt < h);
         if (!string.IsNullOrWhiteSpace(request.Estado))
         {
             if (EstadosDeEntrada.Leer(request.Estado) is not InboundTransactionStatus s)
