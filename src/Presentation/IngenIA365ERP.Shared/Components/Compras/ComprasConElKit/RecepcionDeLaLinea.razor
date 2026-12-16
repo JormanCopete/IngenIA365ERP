@@ -1,0 +1,55 @@
+@* Feature 036 (T431): la recepción contra la que va una línea de la factura, con el kit: la que se enlazó sola, otra pendiente del mismo producto
+   o ninguna, y en qué se diferencia de ella. Se elige con el ratón, como hoy. *@
+@if (Linea.EsServicio)
+{
+    <span>Servicio</span>
+}
+else if (!Estado.Editable)
+{
+    <span>@(Linea.Origen ?? "Sin recepción")</span>
+}
+else if (Linea.ProductPublicId is null)
+{
+    <span class="texto-tenue">Elija el producto</span>
+}
+else
+{
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Obligatorio="true" FueraDelRecorrido="true" aria-label="Recepción de la línea"
+                Opciones="@Opciones()" Valor="@(Linea.ReceiptLinePublicId?.ToString() ?? SinRecepcion)" ValorChanged="@CambiarAsync" />
+    @if (Estado.Recepciones.Diferencia(Linea) is { } diferencia)
+    {
+        <div class="texto-alerta">@diferencia</div>
+    }
+}
+
+@code {
+    private const string SinRecepcion = "sin-recepcion";
+
+    private IReadOnlyList<OpcionDeLista<string>> _opciones = [];
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeProveedor Estado { get; set; } = default!;
+
+    [Parameter, EditorRequired] public LineaDeCompraEnPantalla Linea { get; set; } = default!;
+
+    /// <summary>La línea cambió de recepción: la ventana se redibuja.</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>Las mismas opciones mientras digan lo mismo, para que la lista no se vuelva a cargar en cada dibujo.</summary>
+    private IReadOnlyList<OpcionDeLista<string>> Opciones()
+    {
+        List<OpcionDeLista<string>> nuevas = [new(SinRecepcion, "Sin recepción")];
+        if (Linea.ReceiptLinePublicId is { } actual && Estado.Recepciones.Pendientes.All(p => p.ReceiptLinePublicId != actual))
+            nuevas.Add(new(actual.ToString(), Linea.Origen ?? ""));
+        nuevas.AddRange(Estado.Recepciones.Opciones(Linea)
+            .Select(p => new OpcionDeLista<string>(p.ReceiptLinePublicId.ToString(), $"{p.Recepcion} · por facturar {p.Pendiente:#,##0.####} {p.Unidad}")));
+        if (!_opciones.SequenceEqual(nuevas)) _opciones = nuevas;
+        return _opciones;
+    }
+
+    private async Task CambiarAsync(string? valor)
+    {
+        if (valor is null || valor == (Linea.ReceiptLinePublicId?.ToString() ?? SinRecepcion)) return;
+        Estado.Recepciones.Cambiar(Linea, valor);
+        await Cambio.InvokeAsync();
+    }
+}

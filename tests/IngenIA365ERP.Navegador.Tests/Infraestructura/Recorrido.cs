@@ -23,6 +23,30 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     protected IPage Pagina { get; private set; } = null!;
     protected Capturas Capturas { get; } = new(producto, nombre);
 
+    /// <summary>
+    /// 036 (T431): si el recorrido lo pone, cada tecla o lectura del lector seguida de una comprobación del cursor queda medida con el nombre
+    /// de su paso, sin cambiar el guion. La versión de hoy y la del kit se miden así con las mismas palabras.
+    /// </summary>
+    protected Tiempos? Cronometro { get; set; }
+
+    private readonly System.Diagnostics.Stopwatch _desdeLaTecla = new();
+
+    private void EmpezarAMedir()
+    {
+        if (Cronometro is not null) _desdeLaTecla.Restart();
+    }
+
+    private Task DigitarMidiendoAsync(string texto, string paso) => Cronometro is { } tiempos && texto.Length > 1
+        ? tiempos.MedirAsync($"digitar: {paso}", () => Teclado.DigitarAsync(Pagina, texto), texto.Length)
+        : Teclado.DigitarAsync(Pagina, texto);
+
+    private void AnotarElPaso(string paso)
+    {
+        if (Cronometro is null || !_desdeLaTecla.IsRunning) return;
+        _desdeLaTecla.Stop();
+        Cronometro.Anotar(paso, _desdeLaTecla.Elapsed.TotalMilliseconds);
+    }
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
@@ -111,6 +135,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
             throw new Xunit.Sdk.XunitException($"{paso}: el cursor debía quedar en «{selector}» y quedó en «{await Teclado.FocoAsync(Pagina)}».");
         }
         await Pagina.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        AnotarElPaso(paso);
     }
 
     /// <summary>
@@ -130,6 +155,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
             throw new Xunit.Sdk.XunitException($"{paso}: el cursor debía quedar en «{texto}» y quedó en «{await Teclado.FocoAsync(Pagina)}».");
         }
         await Pagina.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        AnotarElPaso(paso);
     }
 
     /// <summary>Comprueba que el cursor quedó en un botón con ese texto.</summary>
@@ -138,7 +164,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     /// <summary>Digita en el campo donde está el cursor y comprueba que quedó escrito lo mismo: ninguna tecla perdida.</summary>
     protected async Task DigitarAsync(string texto, string paso)
     {
-        await Teclado.DigitarAsync(Pagina, texto);
+        await DigitarMidiendoAsync(texto, paso);
         var escrito = await Pagina.EvaluateAsync<string>("() => document.activeElement?.value ?? ''");
         escrito.Should().Be(texto, $"{paso}: lo digitado debe llegar entero al campo «{await Teclado.FocoAsync(Pagina)}»");
     }
@@ -149,15 +175,23 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     /// </summary>
     protected async Task DigitarValorAsync(string cifras, string paso)
     {
-        await Teclado.DigitarAsync(Pagina, cifras);
+        await DigitarMidiendoAsync(cifras, paso);
         var escrito = await Pagina.EvaluateAsync<string>("() => (document.activeElement?.value ?? '').replace(/[,.]00$/, '').replace(/[^0-9]/g, '')");
         escrito.Should().Be(cifras, $"{paso}: las cifras digitadas deben llegar enteras al campo «{await Teclado.FocoAsync(Pagina)}»");
     }
 
-    protected Task TeclaAsync(string tecla) => Teclado.TeclaAsync(Pagina, tecla);
+    protected Task TeclaAsync(string tecla)
+    {
+        EmpezarAMedir();
+        return Teclado.TeclaAsync(Pagina, tecla);
+    }
 
     /// <summary>La ráfaga del lector de códigos de barras con su Enter, sobre el campo donde esté el cursor.</summary>
-    protected Task LectorAsync(string codigo) => Teclado.LectorAsync(Pagina, codigo);
+    protected Task LectorAsync(string codigo)
+    {
+        EmpezarAMedir();
+        return Teclado.LectorAsync(Pagina, codigo);
+    }
 
     /// <summary>
     /// Comprueba que el cursor está en esa fila (1, 2, 3…) y esa columna (desde 0) de una tabla de líneas. <paramref name="filas"/>
@@ -185,6 +219,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
                 $"{paso}: el cursor debía quedar en la línea {fila}, columna {columna}, y quedó en «{await Pagina.EvaluateAsync<string>(Donde, argumentos)}» ({await Teclado.FocoAsync(Pagina)}).");
         }
         await Pagina.EvaluateAsync("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))");
+        AnotarElPaso(paso);
     }
 
     /// <summary>Pone el cursor en un campo, como al llegar con Tab (el primer paso de un guion de teclado).</summary>

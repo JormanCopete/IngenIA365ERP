@@ -1,0 +1,26 @@
+@* Feature 036 (T431): «Evento RADIAN emitido por fuera» con el kit: dónde y cuándo lo emitió la cooperativa. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Evento RADIAN emitido por fuera" Tamano="TamanoDeDialogo.S" Cargando="@Guardando">
+    <ChildContent>
+        <p class="texto-apoyo">@EventosRadian.Evento(Eventos.Codigo) · anote dónde y cuándo lo emitió la cooperativa.</p>
+        <div class="rejilla-campos">
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" Obligatorio="true" @bind-Valor="Eventos.Fecha" />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Fuente" Obligatorio="true" Opciones="@Fuentes" @bind-Valor="Eventos.Fuente" />
+            <CampoTexto Etiqueta="CUDE" Ancho="true" Maximo="96" @bind-Valor="Eventos.Cude" />
+            <CampoTexto Etiqueta="Notas" Ancho="true" Maximo="300" @bind-Valor="Eventos.Notas" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Registrar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Guardando || Eventos.Fecha is null)" AlPulsar="@(() => Registrar.InvokeAsync())" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly IReadOnlyList<OpcionDeLista<string>> Fuentes = [new("DianPortal", "Portal de la DIAN"), new("SupplierPortal", "Portal del proveedor")];
+
+    [Parameter, EditorRequired] public EventosRadianDeLaFactura Eventos { get; set; } = default!;
+    [Parameter] public bool Guardando { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback Registrar { get; set; }
+}

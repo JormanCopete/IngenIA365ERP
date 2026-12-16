@@ -23,6 +23,7 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         var coop = await PilotoComercial.PrepararAsync(Producto);
         var inventario = coop.Ventas.Inv;
         await EntrarAsync(coop.Administrador);
+        var tiempos = Cronometro = new Tiempos("compras");
 
         var contenido = Pagina.Locator(".erp-content");
         var lineas = contenido.Locator(Lineas).First.Locator("tbody tr");
@@ -30,8 +31,11 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         // =====================================================================================================================
         // La compra directa
         // =====================================================================================================================
-        await IrAsync("/compras/compra-directa");
-        await Expect(contenido).ToContainTextAsync("Paso 1 de 3");
+        await tiempos.MedirAsync("abrir «Compra directa»", async () =>
+        {
+            await IrAsync("/compras/compra-directa");
+            await Expect(contenido).ToContainTextAsync("Paso 1 de 3");
+        });
         // Al llegar, el cursor queda en el buscador del proveedor (036: antes no quedaba en ningún campo).
         await CursorEnAsync(BuscadorDelProveedor, "al llegar a la compra directa");
         await CapturaAsync("compra-directa-paso-1", Fechas(contenido));
@@ -154,8 +158,11 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await CapturaAsync("compra-directa-lineas");
 
         // ---- F10 confirma: paso 3, el resultado ----
-        await TeclaAsync("F10");
-        await Expect(contenido).ToContainTextAsync("Paso 3 de 3");
+        await tiempos.MedirAsync("F10 en la compra directa", async () =>
+        {
+            await TeclaAsync("F10");
+            await Expect(contenido).ToContainTextAsync("Paso 3 de 3");
+        });
         await Expect(contenido).ToContainTextAsync("Compra confirmada.");
         await Expect(contenido).ToContainTextAsync("Recepción 1 · factura 1 del proveedor 1001");
         await Expect(contenido.Locator("button", new() { HasText = "Otra compra" })).ToBeVisibleAsync();
@@ -164,14 +171,21 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         // =====================================================================================================================
         // La factura de proveedor
         // =====================================================================================================================
-        await IrAsync("/compras/facturas-proveedor/nueva");
-        await Expect(contenido.Locator("h3").First).ToHaveTextAsync("Registrar factura de proveedor");
+        await tiempos.MedirAsync("abrir «Factura de proveedor»", async () =>
+        {
+            await IrAsync("/compras/facturas-proveedor/nueva");
+            await Expect(contenido.Locator("h3").First).ToHaveTextAsync("Registrar factura de proveedor");
+        });
         // Al llegar, el cursor queda en el buscador del proveedor (036: antes no quedaba en ningún campo).
         await CursorEnAsync(BuscadorDelProveedor, "al llegar a la factura de proveedor");
         await CapturaAsync("factura-vacia", Fechas(contenido));
 
         // ---- F4 busca al proveedor entre todas las personas, como el campo «Proveedor» (decisión del dueño, 2026-12-14) ----
-        await TeclaAsync("F4");
+        await tiempos.MedirAsync("F4 abre «Buscar proveedor»", async () =>
+        {
+            await TeclaAsync("F4");
+            await Expect(Dialogo.Locator(".e-dlg-header")).ToBeVisibleAsync();
+        });
         var buscar = await DialogoAbiertoAsync("F4");
         await Expect(buscar.Locator(".e-dlg-header")).ToHaveTextAsync("Buscar proveedor (F4)");
         // El cliente no tiene la marca «Proveedor» y sale igual (antes la ventana sólo buscaba entre los marcados).
@@ -247,16 +261,35 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await Expect(contenido).ToContainTextAsync("2 productos no tienen recepción");
         await CapturaAsync("factura-con-lineas", Fechas(contenido));
 
+        // ---- F2 busca el producto por nombre desde una cantidad; con Esc el cursor vuelve a ella ----
+        await PonerCursorAsync("#factura-linea-0-cantidad");
+        await tiempos.MedirAsync("F2 abre la búsqueda del producto", async () =>
+        {
+            await TeclaAsync("F2");
+            await Expect(Dialogo.Locator(".e-dlg-header")).ToBeVisibleAsync();
+        });
+        await DialogoAbiertoAsync("F2 desde una cantidad");
+        await CerrarConEscAsync("Esc en la búsqueda del producto");
+        await CursorEnAsync("#factura-linea-0-cantidad", "Esc en la búsqueda del producto");
+        await PonerCursorAsync("#factura-producto");
+
         // ---- F9 guarda el borrador y el cursor no se mueve ----
-        await TeclaAsync("F9");
-        await AvisoAsync("Borrador guardado.");
+        await tiempos.MedirAsync("F9 guarda el borrador", async () =>
+        {
+            await TeclaAsync("F9");
+            await AvisoAsync("Borrador guardado.");
+        });
         await Pagina.WaitForURLAsync(new Regex("/compras/facturas-proveedor/[0-9a-f-]{36}$"));
         await Expect(contenido.Locator("h3").First).ToContainTextAsync("Borrador");
         await CursorEnAsync("#factura-producto", "F9 (guardar)");
 
         // ---- F10 confirma: como nada tiene recepción, pregunta la bodega y recibe y confirma en una operación ----
         await ListaAsync();
-        await TeclaAsync("F10");
+        await tiempos.MedirAsync("F10 abre «Recibir y confirmar» (dos listas)", async () =>
+        {
+            await TeclaAsync("F10");
+            await Expect(Dialogo.Locator(".e-dlg-header")).ToBeVisibleAsync();
+        });
         var recibir = await DialogoAbiertoAsync("F10 (confirmar)");
         await Expect(recibir.Locator(".e-dlg-header")).ToHaveTextAsync("Recibir y confirmar");
         await CursorEnEtiquetaAsync("Bodega que recibe", "al abrir «Recibir y confirmar»");
@@ -267,8 +300,11 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await CursorEnEtiquetaAsync("Tipo de recepción", "Enter en la bodega");
         await TeclaAsync("Enter");
         await CursorEnBotonAsync("Recibir y confirmar", "Enter en el tipo de recepción");
-        await TeclaAsync("Enter");
-        await AvisoAsync("Recepción 2 y factura 2 confirmadas.");
+        await tiempos.MedirAsync("recibir y confirmar", async () =>
+        {
+            await TeclaAsync("Enter");
+            await AvisoAsync("Recepción 2 y factura 2 confirmadas.");
+        });
         await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
         await Expect(contenido.Locator("h3").First).ToHaveTextAsync("Factura de proveedor 2 · Confirmado");
         await Expect(contenido.Locator("button", new() { HasText = "Anular la compra" })).ToBeVisibleAsync();
@@ -286,6 +322,9 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await laSegunda.Locator("a").First.ClickAsync();
         await Pagina.WaitForURLAsync(new Regex("/compras/facturas-proveedor/[0-9a-f-]{36}$"));
         await Expect(contenido.Locator("h3").First).ToHaveTextAsync("Factura de proveedor 2 · Confirmado");
+
+        tiempos.Guardar(Salida);
+        Cronometro = null;
 
         // =====================================================================================================================
         // F4 en la orden de compra y en la recepción, como en la factura (decisión del dueño, 2026-12-14). La recepción va de

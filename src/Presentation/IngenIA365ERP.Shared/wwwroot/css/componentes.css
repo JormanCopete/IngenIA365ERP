@@ -2097,6 +2097,11 @@ input[type="checkbox"], input[type="radio"] {
 .kit-campo > .e-input-group,
 .kit-campo > .e-control-wrapper,
 .kit-campo > input.e-input { width: 100%; }
+/* T431: el marco de Syncfusion mide el 100 % y encima su borde: en una ventana que desplaza, el borde derecho quedaba cortado. */
+.ventana-del-kit .kit-campo > .e-input-group { box-sizing: border-box; }
+/* T431: las tablas del kit van en su zona de carga, que tiene un alto mínimo propio: en un cuerpo que desplaza se encogía hasta él y lo
+   siguiente quedaba encima. */
+.ventana-del-kit.ventana-desplazable > .zona-cargable > * { flex: 0 0 auto; }
 .kit-campo-error,
 .kit-campo-nota { margin-top: var(--gap-xs); font-size: var(--texto-xs); line-height: var(--interlineado-compacto); }
 .kit-campo-error { color: var(--peligro-texto); }

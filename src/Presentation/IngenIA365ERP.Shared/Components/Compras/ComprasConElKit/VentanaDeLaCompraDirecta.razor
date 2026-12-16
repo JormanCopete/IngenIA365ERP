@@ -1,0 +1,97 @@
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@* Feature 036 (T431): la compra directa con el kit, molde «Documento con líneas», detrás del interruptor (ventana «compras»). Dibuja sobre
+   EstadoDeLaCompraDirecta, la misma clase de la versión de hoy: los mismos tres pasos, reglas, cálculo en vivo y clave de operación. Las
+   teclas (F2 y F10) las registra y atiende la página. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>Compra directa</h1>
+        <div class="toolbar">
+            <Boton Texto="Recepciones" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/compras/recepciones"))" />
+            <Boton Texto="Facturas de proveedor" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/compras/facturas-proveedor"))" />
+        </div>
+    </div>
+    <p class="texto-tenue">Paso @Estado.Paso de 3 · @(Estado.Paso switch { 1 => "Abrir la compra", 2 => "Leer los productos", _ => "Resultado" })</p>
+
+    <IndicadorDeCarga Cargando="@(Estado.Carga.Activa || Estado.Guardado.Activa)" Texto="@(Estado.Guardado.Activa ? "Comprando…" : "Cargando…")">
+        @if (Estado.Paso == 1)
+        {
+            <AbrirLaCompra Estado="@Estado" LeerXml="@Estado.LeerXmlAsync" Seguir="@Estado.IrALosProductos" />
+        }
+        else if (Estado.Paso == 2)
+        {
+            <div class="info-card">
+                @if (Estado.Asignando is { } destino)
+                {
+                    <p class="aviso aviso-info">Elija el producto para la línea del XML «@destino.DescripcionXml»@(destino.CodigoProveedor is { } cp ? $" (código del proveedor {cp})" : "").
+                        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.Asignando = null)" /></p>
+                }
+                <SelectorDeProducto Operacion="OperacionDeLaLinea.Compra" @ref="Estado.Selector" IdCampo="compra-producto" Etiqueta="Producto (F2)" Bodega="@Estado.Bodega"
+                                    FlujoDeLinea="true" Elegido="@Estado.AgregarLineaAsync" />
+            </div>
+            <LineasDeLaCompra @ref="Estado.Grilla" Lineas="@Estado.Lineas" Editable="true" Prefijo="compra" Catalogo="@Estado.Catalogo" CtrlSuprEnLaFila="true"
+                              NotaDeServicio="servicio: sólo va a la factura" Cambio="@Estado.MarcarCambio" ElegirProducto="@Estado.ElegirProductoPara"
+                              Resumen="@TotalesDelXml" />
+            <IndicadorDeCarga Cargando="@Estado.Calculo.Calculando" Texto="Calculando impuestos…" Compacto="true">
+                @if (Estado.Calculo.Error is { } errorDeCalculo)
+                {
+                    <p class="texto-tenue">Los impuestos se calculan cuando la compra está completa: @errorDeCalculo</p>
+                }
+                @if (Estado.Calculo.Ultimo is { } calculo)
+                {
+                    <ImpuestosDeLaCompra Renglones="@calculo.TaxLines" Totales="@calculo.Totals" />
+                    @if (Estado.Xml is { } xx)
+                    {
+                        <p class="@(Math.Abs(calculo.Totals.TaxTotal - EstadoDeLaCompraDirecta.IvaDelXml(xx)) > 1m || Math.Abs(calculo.Totals.Total - xx.Totals.TaxInclusive) > 1m ? "texto-alerta" : "texto-tenue")">
+                            Frente al XML: IVA @calculo.Totals.TaxTotal.ToString("N2") (XML @EstadoDeLaCompraDirecta.IvaDelXml(xx).ToString("N2")) · total antes de retenciones
+                            @calculo.Totals.Total.ToString("N2") (XML @xx.Totals.TaxInclusive.ToString("N2")).
+                        </p>
+                    }
+                }
+            </IndicadorDeCarga>
+            <p class="texto-tenue">Los impuestos y las retenciones los calcula el servidor con el catálogo vigente a la fecha, el concepto de cada producto y el régimen de las dos partes.</p>
+            @if (Estado.RequiereNota)
+            {
+                <LoQuePideElXml Motivos="@Estado.MotivosDelXml" Motivo="@Estado.MotivoLocal()" Requerida="true" @bind-Nota="Estado.Nota"
+                                Ejemplo="Explique la diferencia (queda en la recepción y en la factura)" />
+            }
+            <ResultadoDeValidacionPrevia @ref="Estado.Validacion" />
+            @if (Estado.AvisoSinIva is { } sinIva)
+            {
+                <div class="aviso aviso-alerta" role="alert">
+                    <p>@sinIva</p>
+                    <CampoCasilla Etiqueta="La factura del proveedor no trae IVA: confirmar la compra sin IVA." @bind-Valor="Estado.AceptaSinIva" />
+                </div>
+            }
+            <div class="toolbar">
+                <Boton Texto="Volver" tabindex="-1" AlPulsar="@(() => Estado.Paso = 1)" />
+                <Boton Texto="Confirmar la compra (F10)" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" tabindex="-1"
+                       Deshabilitado="@(Estado.Lineas.Count == 0 || Estado.Guardado.Activa)" AlPulsar="@Estado.ComprarAsync" />
+            </div>
+            <p class="texto-tenue">F2 @TextosDeBusquedaDeProductos.AccionDeF2(Estado.ModoDeBusqueda) · Enter siguiente campo · Ctrl+Supr quitar línea · F10 confirmar la compra</p>
+        }
+        else if (Estado.Resultado is { } r)
+        {
+            <ResultadoDeLaCompra Resultado="@r" OtraCompra="@Estado.NuevaCompra" />
+        }
+    </IndicadorDeCarga>
+</div>
+<AvisoDeCambiosSinGuardar HayCambios="@(Estado.Paso == 2 && Estado.Lineas.Count > 0)" Mensaje="La compra no se ha confirmado. Si sale ahora, se pierde lo digitado." />
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaCompraDirecta Estado { get; set; } = default!;
+
+    private string? TotalesDelXml => Estado.Xml is { } x
+        ? $"el XML: antes de impuestos {x.Totals.TaxExclusive:N2}, con impuestos {x.Totals.TaxInclusive:N2}, a pagar {x.Totals.Payable:N2}"
+        : null;
+
+    /// <summary>A dónde va el cursor: cuando sólo se redibuja esta ventana, la página no se entera y lo lleva ella.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Estado.PorEnfocar is not { } selector) return;
+        Estado.PorEnfocar = null;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
+    }
+}

@@ -1,0 +1,32 @@
+@* Feature 036 (T431): los impuestos y retenciones de una compra con el kit: lo mismo que ImpuestosDeCompra, que siguen usando la recepción y
+   los documentos en lectura. Los nombres y la explicación salen de allá. *@
+@if (Renglones.Count > 0)
+{
+    <TablaDeDetalle Titulo="Impuestos y retenciones" Filas="@Renglones">
+        <ColumnaDeDetalle Titulo="Línea" Valor="@(r => r.LineNumber?.ToString() ?? "Documento")" />
+        <ColumnaDeDetalle Titulo="Impuesto" Valor="@(r => TextosDeImpuestosDeCompra.Clase(r.Kind) + (r.MunicipalityDaneCode is { } m ? $" ({m})" : ""))" />
+        <ColumnaDeDetalle Titulo="Tarifa" Valor="@(r => r.RateCode + (r.Rate is { } tarifa ? $" · {tarifa * 100m:0.####} %" : ""))" />
+        <ColumnaDeDetalle Titulo="Tratamiento" Valor="@(r => TextosDeImpuestosDeCompra.Tratamiento(r.Treatment))" />
+        <ColumnaDeDetalle Titulo="Base" Valor="@(r => r.Base)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeDetalle Titulo="Valor" Valor="@(r => r.Amount)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeDetalle Titulo="Explicación"><span class="texto-tenue">@TextosDeImpuestosDeCompra.Resumen(context.ExplanationJson)</span></ColumnaDeDetalle>
+    </TablaDeDetalle>
+}
+@if (Totales is { } t)
+{
+    <div class="info-card">
+        <span>Subtotal <b>@t.Subtotal.ToString("N2")</b></span> ·
+        <span>Descuentos <b>@t.DiscountTotal.ToString("N2")</b></span> ·
+        <span>Impuestos <b>@t.TaxTotal.ToString("N2")</b></span> ·
+        <span>Total <b>@t.Total.ToString("N2")</b></span> ·
+        <span>Retenciones <b>@t.WithholdingTotal.ToString("N2")</b></span> ·
+        <span>Total a pagar <b>@t.AmountDue.ToString("N2")</b></span>
+        @if (t.CostTotal is { } costo) { <span> · Valor al costo <b>@costo.ToString("N2")</b></span> }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<RenglonDeImpuestoDto> Renglones { get; set; } = [];
+
+    [Parameter] public TotalesDeDocumentoDto? Totales { get; set; }
+}

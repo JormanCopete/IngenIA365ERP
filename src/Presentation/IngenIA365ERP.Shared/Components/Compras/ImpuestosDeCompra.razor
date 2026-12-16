@@ -14,12 +14,12 @@
                 {
                     <tr>
                         <td>@(r.LineNumber?.ToString() ?? "Documento")</td>
-                        <td>@Clase(r.Kind)@(r.MunicipalityDaneCode is { } m ? $" ({m})" : "")</td>
+                        <td>@TextosDeImpuestosDeCompra.Clase(r.Kind)@(r.MunicipalityDaneCode is { } m ? $" ({m})" : "")</td>
                         <td>@r.RateCode@(r.Rate is { } tarifa ? $" · {tarifa * 100m:0.####} %" : "")</td>
-                        <td>@Tratamiento(r.Treatment)</td>
+                        <td>@TextosDeImpuestosDeCompra.Tratamiento(r.Treatment)</td>
                         <td class="numero">@r.Base.ToString("N2")</td>
                         <td class="numero">@r.Amount.ToString("N2")</td>
-                        <td class="texto-tenue">@Resumen(r.ExplanationJson)</td>
+                        <td class="texto-tenue">@TextosDeImpuestosDeCompra.Resumen(r.ExplanationJson)</td>
                     </tr>
                 }
             </tbody>
@@ -43,29 +43,4 @@
     [Parameter] public IReadOnlyList<RenglonDeImpuestoDto> Renglones { get; set; } = [];
 
     [Parameter] public TotalesDeDocumentoDto? Totales { get; set; }
-
-    private static string Clase(int kind) => kind switch
-    {
-        1 => "IVA", 2 => "INC", 3 => "ReteFuente", 4 => "ReteIVA", 5 => "ReteICA", 6 => "ICA", _ => "Otro",
-    };
-
-    private static string Tratamiento(int tratamiento) => tratamiento switch
-    {
-        1 => "Generado", 2 => "Descontable", 3 => "Al costo", 4 => "Retención practicada", 5 => "Retención sufrida", _ => "",
-    };
-
-    /// <summary>El resumen de la explicación del motor (el JSON de <c>ExplicacionTributaria</c>).</summary>
-    private static string Resumen(string json)
-    {
-        try
-        {
-            using var doc = System.Text.Json.JsonDocument.Parse(json);
-            return doc.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object
-                   && doc.RootElement.TryGetProperty("Resumen", out var r) ? r.GetString() ?? "" : "";
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return "";
-        }
-    }
 }

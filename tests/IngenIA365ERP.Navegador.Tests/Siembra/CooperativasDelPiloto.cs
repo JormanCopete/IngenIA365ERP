@@ -57,6 +57,12 @@ public sealed class PilotoComercial
     /// <summary>La de las ventanas de Compras: registra más facturas, y la numeración sale en las capturas del recorrido de Compras.</summary>
     public static Task<PilotoComercial> DeLasComprasAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocompra");
 
+    /// <summary>Las de Compras con el kit (T431): una para la compra y la factura, cuya numeración sale en las capturas, y otra para las demás ventanas.</summary>
+    public static Task<PilotoComercial> DeLaCompraConElKitAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocomprakit");
+
+    /// <inheritdoc cref="DeLaCompraConElKitAsync"/>
+    public static Task<PilotoComercial> DeLasVentanasDeComprasConElKitAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocompravk");
+
     private static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto, string nombre) => UnaVez.PorProductoAsync(producto, $"comercial:{nombre}", async () =>
     {
         var ventas = await EscenarioDeVentas.PrepararAsync(producto.Api, nombre);

@@ -1,0 +1,28 @@
+@* Feature 036 (T431): lo que no cuadra con el XML del proveedor se confirma con una nota aclaratoria (decisión del dueño, 2026-11-14). *@
+<div class="aviso aviso-alerta" role="alert">
+    @if (Motivos is { Count: > 0 } motivos)
+    {
+        <ul>@foreach (var m in motivos) { <li>@m</li> }</ul>
+    }
+    else if (Motivo is { Length: > 0 } motivo)
+    {
+        <p>@motivo</p>
+    }
+    <CampoNota Etiqueta="Nota aclaratoria" Obligatorio="@Requerida" Renglones="2" Maximo="450" Placeholder="@Ejemplo" Valor="@Nota" ValorChanged="@NotaChanged" />
+</div>
+
+@code {
+    /// <summary>Lo que respondió el servidor; sin ellos, <see cref="Motivo"/>.</summary>
+    [Parameter] public IReadOnlyList<string>? Motivos { get; set; }
+
+    /// <summary>Lo que la pantalla sabe antes de preguntar.</summary>
+    [Parameter] public string? Motivo { get; set; }
+
+    [Parameter] public bool Requerida { get; set; }
+
+    [Parameter] public string? Ejemplo { get; set; }
+
+    [Parameter] public string? Nota { get; set; }
+
+    [Parameter] public EventCallback<string?> NotaChanged { get; set; }
+}

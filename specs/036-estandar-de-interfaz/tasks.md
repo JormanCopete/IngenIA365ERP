@@ -271,7 +271,10 @@ a los 10 días hábiles sin regresos.
       `EstadoDeLaCompraDirecta`, y `EstadoDeLaFacturaDeProveedor` con sus piezas `RecepcionesDeLaFactura`, `ConfirmacionDeLaFactura`,
       `MotivoDeLaFactura` y `EventosRadianDeLaFactura`. Recorrido nuevo, `VentanasDeComprasRecorrido`, grabado antes de partir. La factura queda
       en 455 líneas, sólo con el dibujo de hoy, como el Estado de cuenta. Capturas idénticas.)*
-- [ ] T431 [US5] Compras — versión con el kit detrás del interruptor.
+- [x] T431 [US5] Compras — versión con el kit detrás del interruptor. *(`Components/Compras/ComprasConElKit/` sobre las mismas clases de estado; un
+      interruptor, `compras`, para las dos pantallas. Los recorridos de Compras pasan con las dos versiones. Digitar, 101 % por tecla; varios pasos
+      pasan de 110 %, y el mayor es Enter en una factura de 30 líneas, 54 → 108 ms, por la lista de la recepción de cada línea: lo decide el dueño en
+      T432. Ver `aprobacion/compras.md`.)*
 - [ ] T432 [US5] Compras — validación y retiro.
 - [ ] T435 [US5] Comprobante — partir `Pages/Contabilidad/Comprobantes.razor`, `Comprobante.razor` y `Components/Contabilidad/LineasDeComprobante.razor`.
 - [ ] T436 [US5] Comprobante — versión con el kit detrás del interruptor.

@@ -25,10 +25,10 @@ public static class VentanasNuevas
 
     /// <summary>
     /// Las que ya tienen su versión nueva hecha. Cada ventana se suma aquí en el PR que trae su versión con el kit (Personas en la T411,
-    /// Productos en la T416, Estado de cuenta en la T421, Sesiones de caja en la T426…); hasta entonces, encenderla no
+    /// Productos en la T416, Estado de cuenta en la T421, Sesiones de caja en la T426, Compras en la T431…); hasta entonces, encenderla no
     /// cambia nada y Preferencias no la ofrece.
     /// </summary>
-    public static readonly IReadOnlySet<string> ConVersionNueva = new HashSet<string>(StringComparer.Ordinal) { "personas", "productos", "estado-de-cuenta", "sesiones-de-caja" };
+    public static readonly IReadOnlySet<string> ConVersionNueva = new HashSet<string>(StringComparer.Ordinal) { "personas", "productos", "estado-de-cuenta", "sesiones-de-caja", "compras" };
 
     public static bool EsCodigo(string? codigo) => codigo is not null && Todas.Any(v => v.Codigo == codigo);
 }

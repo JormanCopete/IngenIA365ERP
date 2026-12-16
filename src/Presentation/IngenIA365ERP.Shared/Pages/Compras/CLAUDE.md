@@ -6,6 +6,9 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   según el equipo («1,5» queda en 15) y el error no se ve hasta el total. Lo vigila `LasComprasNoUsanElCampoNumericoDelNavegador`.
   El punto es siempre decimal, en cantidades y en precios: «15.680» es 15,68 y quince mil se escribe «15680» (decisión del dueño del
   2026-12-15, que reemplaza su pedido del 2026-12-10). En la cantidad, el campo lleva `EsCantidad="true"`.
+- **Con el interruptor `compras`** (036, T431) la compra directa y la factura se dibujan con el kit, `Components/Compras/ComprasConElKit/`,
+  sobre las mismas clases de estado. Lo que cambie en una versión se cambia en las dos; lo común va en la clase de estado, en
+  `CatalogoDeLineasDeCompra` o en `ReglasDeLineasDeCompra`.
 - **Las líneas se digitan con `LineasDeCompra`** (`Components/Compras`), el mismo componente en la compra directa, la recepción y
   la factura. Una pantalla de Compras es un **documento con líneas**; no se escribe otra grilla de líneas a mano.
 - **El proveedor es una persona**: se elige con `SelectorDeProveedor` (`Components/Compras`), que busca con el buscador de

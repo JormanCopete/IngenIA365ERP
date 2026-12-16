@@ -1,0 +1,30 @@
+@* Feature 036 (T431): el paso 3 de la compra directa con el kit: los dos números, los avisos, los impuestos y cómo imprimirlos. *@
+@if (Resultado.Status == 1)
+{
+    <p class="aviso aviso-info">La recepción quedó en aprobación (@(Resultado.Approval?.Reason == "AmountLimit" ? "el total supera su monto máximo" : "la política del tipo lo pide")). La factura quedó en borrador enlazada y se confirma con la última aprobación.</p>
+}
+else
+{
+    <p class="aviso aviso-ok">Compra confirmada.</p>
+}
+<div class="info-card">
+    <p>Recepción <a href="@($"/compras/recepciones/{Resultado.Receipt.PublicId}")">@(Resultado.Receipt.DisplayNumber ?? "(en aprobación)")</a> ·
+       factura <a href="@($"/compras/facturas-proveedor/{Resultado.SupplierInvoice.PublicId}")">@(Resultado.SupplierInvoice.DisplayNumber ?? "(borrador)")</a>
+       del proveedor @Resultado.SupplierInvoice.SupplierNumber</p>
+</div>
+@if (Resultado.Warnings.Count > 0)
+{
+    <div class="aviso aviso-alerta"><ul>@foreach (var a in Resultado.Warnings) { <li>@a.Message</li> }</ul></div>
+}
+<ImpuestosDeLaCompra Renglones="@Resultado.TaxLines" Totales="@Resultado.Totals" />
+<div class="toolbar">
+    <span class="texto-tenue">Recepción:</span> <ImprimirDocumentoDeCompra Documento="@Resultado.Receipt.PublicId" />
+    <span class="texto-tenue">Factura:</span> <ImprimirDocumentoDeCompra Documento="@Resultado.SupplierInvoice.PublicId" />
+</div>
+<div class="toolbar"><Boton Texto="Otra compra" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => OtraCompra.InvokeAsync())" /></div>
+
+@code {
+    [Parameter, EditorRequired] public ResultadoDeCompraDirectaDto Resultado { get; set; } = default!;
+
+    [Parameter] public EventCallback OtraCompra { get; set; }
+}

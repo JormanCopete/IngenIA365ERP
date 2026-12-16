@@ -1,10 +1,12 @@
 @page "/compras/compra-directa"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Compras
+@using IngenIA365ERP.Shared.Components.Compras.ComprasConElKit
 @using IngenIA365ERP.Shared.Models.Compras
 @using IngenIA365ERP.Shared.Services.Compras
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Teclado
 @inject ComprasClient Compras
 @inject InventarioClient Inventario
 @inject INotificationService Notification
@@ -26,6 +28,7 @@
    del proveedor o el IVA o el total fuera de la tolerancia piden una nota aclaratoria; el servidor avisa al supervisor por la unidad. Los
    servicios del XML van sólo a la factura. *@
 <PermissionGate Required="Inventory.Purchases.Confirm" MostrarAviso="true">
+<VersionDeLaVentana Ventana="compras" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>Compra directa</h3>
@@ -202,28 +205,28 @@
     </IndicadorDeCarga>
 </div>
 <AvisoDeCambiosSinGuardar HayCambios="@(_estado.Paso == 2 && _estado.Lineas.Count > 0)" Mensaje="La compra no se ha confirmado. Si sale ahora, se pierde lo digitado." />
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
     // 036 (etapa 4): la lógica vive en EstadoDeLaCompraDirecta (Components/Compras).
     private EstadoDeLaCompraDirecta _estado = default!;
-    private DotNetObjectReference<CompraDirecta>? _referenciaNet;
-    private int? _registroDeTeclas;
+
+    // 036 (T431): la versión con el kit, si la ventana «compras» está encendida.
+    private RenderFragment Nueva => @<VentanaDeLaCompraDirecta Estado="@_estado" />;
+
+    private RegistroDeTeclas _teclas = default!;
 
     protected override Task OnInitializedAsync()
     {
         _estado = new EstadoDeLaCompraDirecta(Compras, Inventario, Notification, BusquedaDeProductos, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
+        _teclas = new RegistroDeTeclas(JS, Tecla);
         return _estado.IniciarAsync();
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_registroDeTeclas is null)
-        {
-            _referenciaNet = DotNetObjectReference.Create(this);
-            try { _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, new[] { "F2", "F10" }); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas de la compra no se registraron"); _registroDeTeclas = -1; }
-        }
+        await _teclas.RegistrarAsync(["F2", "F10"]);
         if (_estado.PorEnfocar is { } selector)
         {
             _estado.PorEnfocar = null;
@@ -236,7 +239,6 @@
     /// Lo que avisa teclado.js, sólo en el paso de los productos: F2 lo atiende el selector según el modo de la cooperativa (la ventana
     /// por nombre o el foco al campo) y F10 confirma.
     /// </summary>
-    [JSInvokable]
     public Task Tecla(string tecla) => InvokeAsync(async () =>
     {
         if (_estado.Paso != 2) return;
@@ -255,13 +257,7 @@
     public async ValueTask DisposeAsync()
     {
         _estado.Dispose();
-        if (_registroDeTeclas is > 0)
-        {
-            try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
-            catch (JSDisconnectedException ex) { InteropDeTeclado.Avisar(ex, "el circuito ya se cerró"); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
-        }
-        _referenciaNet?.Dispose();
+        await _teclas.DisposeAsync();
     }
 
     private static DateOnly? LeerFecha(object? valor) =>

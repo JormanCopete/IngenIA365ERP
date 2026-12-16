@@ -282,6 +282,8 @@ Pocas opciones que caben en la memoria: estados, tipos, periodicidades.
 `nameof(OpcionDeLista<string>.Deshabilitada)`. Sirve para lo que existe y hoy no toca, como la caja de otro cajero: diga en el texto por qué.
 Con la lista cerrada, Enter pasa al campo siguiente, como en un select (036, T416); la lista se abre con Alt+↓ o escribiendo, y
 abierta, Enter elige.
+`FueraDelRecorrido` hace que Enter y Tab la pasen de largo: se elige con el ratón (036, T431). Es para la lista que casi nunca se cambia y que
+estorbaría al digitar, como la unidad de una línea.
 
 ### Catálogo grande con búsqueda — `SelectorDeCatalogo`
 

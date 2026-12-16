@@ -29,6 +29,9 @@ public sealed class Tiempos(string recorrido)
         _pasos.Add(new Paso(paso, _reloj.Elapsed.TotalMilliseconds, teclas));
     }
 
+    /// <summary>Anota un paso ya medido (lo usa <c>Recorrido.Cronometro</c>).</summary>
+    public void Anotar(string paso, double ms) => _pasos.Add(new Paso(paso, ms, 1));
+
     /// <summary>Escribe los tiempos en la salida de la prueba y agrega la corrida al archivo del recorrido.</summary>
     public void Guardar(ITestOutputHelper salida)
     {

@@ -1,0 +1,77 @@
+@inject NavigationManager Nav
+@* Feature 036 (T431): la factura del proveedor con el kit, molde «Documento con líneas», detrás del interruptor (ventana «compras»). Dibuja sobre
+   EstadoDeLaFacturaDeProveedor y sus piezas, las mismas de la versión de hoy: guarda, recibe, confirma, descarta y anula igual, con las mismas
+   claves de operación. Las teclas (F2, F4, F9, F10, Ctrl+Supr y Esc) las registra la página y las atiende la misma tabla de comandos. *@
+<div class="ventana-transaccional ventana-desplazable ventana-comercial ventana-del-kit">
+    <div class="page-header">
+        <h1>@Estado.Titulo</h1>
+        <div class="toolbar">
+            <Boton Texto="Volver a la lista" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/compras/facturas-proveedor"))" />
+            @if (Estado.Editable && (Estado.Doc is not null || Estado.Lineas.Count > 0))
+            {
+                <span class="estado-guardado @(Estado.HayCambios || Estado.Guardado.Activa ? "texto-tenue" : "texto-exito")">@(Estado.Guardado.Activa ? "Guardando…" : Estado.HayCambios ? "Sin guardar: F9 guarda" : "Guardado")</span>
+            }
+            @if (Estado.Editable)
+            {
+                <PermissionGate Required="Inventory.Purchases.Create">
+                    <Boton Texto="Guardar (F9)" Icono="e-icons e-save" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Estado.GuardarAsync(false))" />
+                </PermissionGate>
+            }
+            @if (Estado.Puede("Discard")) { <Boton Texto="Descartar" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Estado.Motivo.Abrir(false))" /> }
+            @if (Estado.PuedeConfirmar) { <Boton Texto="Confirmar (F10)" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@Estado.Confirmacion.ConfirmarAsync" /> }
+            @if (Estado.Puede("Void")) { <Boton Texto="Anular el registro" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Estado.Motivo.Abrir(true))" /> }
+            <AnularLaCompra Documento="@Estado.Doc?.Document" Anulada="@(() => Estado.CargarAsync(Estado.Doc!.Document.PublicId))" />
+            <ImprimirDocumentoDeCompra Documento="@Estado.Doc?.Document.PublicId" />
+        </div>
+    </div>
+
+    <IndicadorDeCarga Cargando="@(Estado.Carga.Activa || Estado.Guardado.Activa)" Texto="@(Estado.Guardado.Activa ? "Guardando…" : "Cargando…")">
+        <ResultadoDeValidacionPrevia @ref="Estado.Validacion" Documento="@Estado.Doc?.Document.PublicId" />
+        <ImpactoEnCostos Documento="@Estado.Doc?.Document.PublicId" Fecha="@Estado.Doc?.Document.OperationDate" Borrador="@(Estado.Doc?.Document.Status == 0)" Version="@Estado.Doc?.Document.RowVersion" />
+        @if (Estado.Doc?.Document is { Status: 1 } && Estado.Doc.Match?.Any(m => m.Status == EstadosDelCruce.Retenida) == true)
+        {
+            <p class="aviso aviso-info">En aprobación: hay líneas retenidas por el cruce a tres vías. Véalas en la pestaña «Cruce» y decídalas en <a href="/inventario/aprobaciones">Aprobaciones</a>.</p>
+        }
+        @if (Estado.Doc?.Match is { Count: > 0 } cruce)
+        {
+            <Pestanas @bind-Elegida="Estado.Pestana">
+                <Pestana Titulo="Factura">@Factura</Pestana>
+                <Pestana Titulo="Cruce"><CruceDeLaFactura Cruce="@cruce" /></Pestana>
+            </Pestanas>
+        }
+        else
+        {
+            @Factura
+        }
+    </IndicadorDeCarga>
+    <div class="ventana-pie">
+        <BarraDeAtajos Comandos="@Estado.Comandos" Ejecutar="@Tecla" />
+    </div>
+    <VentanaDeTercero @bind-Visible="Estado.BuscarProveedor" Titulo="Buscar proveedor (F4)" AlCerrar="#factura-producto" Elegido="@ElegirProveedorAsync" />
+</div>
+
+<AvisoDeCambiosSinGuardar @ref="Estado.AvisoDeSalida" HayCambios="@(Estado.Editable && Estado.HayCambios)" GuardarAsync="@(() => Estado.GuardarAsync(true))" />
+<RecibirYConfirmar Estado="@Estado" @bind-Visible="Estado.Confirmacion.Mostrar" Confirmar="@Estado.Confirmacion.RecibirYConfirmarAsync" />
+<EventoEmitidoPorFuera Eventos="@Estado.Eventos" Guardando="@Estado.Guardado.Activa" @bind-Visible="Estado.Eventos.Mostrar" Registrar="@Estado.Eventos.RegistrarAsync" />
+<MotivoDelCambio Motivo="@Estado.Motivo" Guardando="@Estado.Guardado.Activa" @bind-Visible="Estado.Motivo.Mostrar" Aceptar="@Estado.Motivo.AplicarAsync" />
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeProveedor Estado { get; set; } = default!;
+
+    /// <summary>La ruta es la de una factura nueva: el cursor entra al buscador del proveedor.</summary>
+    [Parameter] public bool EsNueva { get; set; }
+
+    /// <summary>Un botón de la barra de atajos: la página lo despacha como si hubieran pulsado su tecla.</summary>
+    [Parameter] public EventCallback<string> Tecla { get; set; }
+
+    private RenderFragment Factura => @<ContenidoDeLaFactura Estado="@Estado" EsNueva="@EsNueva" LeerXml="@Estado.PrellenarAsync" CambiarProveedor="@Estado.CambiarProveedorAsync"
+                                                             TraerRecepcion="@Estado.Recepciones.TraerAsync" AgregarLinea="@Estado.AgregarLineaAsync" ElegirProducto="@Estado.ElegirProductoPara"
+                                                             RegistrarEvento="@Estado.Eventos.Abrir" EmitirEventos="@Estado.Eventos.EmitirAsync" Cambio="@Estado.MarcarCambio" Redibujar="@(() => { })" />;
+
+    private async Task ElegirProveedorAsync(PersonSearchPicker.PersonSearchItem persona)
+    {
+        await Estado.CambiarProveedorAsync(persona);
+        Estado.Grilla?.Enfocar("#factura-producto");
+    }
+}

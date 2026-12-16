@@ -32,7 +32,7 @@ public static class MedidasDelKit
     {
         FormatoDeColumna.Entero => "N0",
         FormatoDeColumna.Dinero => "N2",
-        FormatoDeColumna.Cantidad => "#,##0.###",
+        FormatoDeColumna.Cantidad => "#,##0.####",
         FormatoDeColumna.Fecha => FormatoDeFecha,
         FormatoDeColumna.FechaHora => FormatoDeFecha + " HH:mm",
         _ => null,
@@ -69,7 +69,7 @@ public enum FormatoDeColumna
     /// <summary>Pesos con centavos.</summary>
     Dinero,
 
-    /// <summary>Una cantidad con los decimales que tenga, hasta tres.</summary>
+    /// <summary>Una cantidad con los decimales que tenga, hasta cuatro: los mismos que se pueden digitar en una línea.</summary>
     Cantidad,
 
     /// <summary>Día/mes/año.</summary>

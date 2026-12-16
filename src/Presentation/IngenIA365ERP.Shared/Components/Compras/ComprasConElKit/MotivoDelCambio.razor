@@ -1,0 +1,22 @@
+@* Feature 036 (T431): el motivo para descartar el borrador de la factura o anular su registro, con el kit. «Aceptar» se enciende al escribir. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@(Motivo.Anular ? "Anular el registro de la factura" : "Descartar el borrador")"
+         Tamano="TamanoDeDialogo.S" Cargando="@Guardando">
+    <ChildContent>
+        <p class="texto-apoyo">@(Motivo.Anular ? "Se anula el registro (documento contrario): su número queda libre y los eventos RADIAN no cambian. Con notas vigentes no se anula." : "El borrador queda descartado con su motivo.")</p>
+        <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="500" Valor="@Motivo.Texto" ValorChanged="@Escribir" AlEscribir="@Escribir" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Aceptar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Guardando || string.IsNullOrWhiteSpace(Motivo.Texto))" AlPulsar="@(() => Aceptar.InvokeAsync())" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public MotivoDeLaFactura Motivo { get; set; } = default!;
+    [Parameter] public bool Guardando { get; set; }
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback Aceptar { get; set; }
+
+    private void Escribir(string? texto) => Motivo.Texto = texto;
+}
