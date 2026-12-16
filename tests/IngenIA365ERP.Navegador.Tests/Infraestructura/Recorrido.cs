@@ -300,12 +300,19 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     /// Enciende o apaga ventanas nuevas para el administrador del piloto (su preferencia <c>ui.ventanas-nuevas</c>): los recorridos de una
     /// ventana con el kit la encienden al empezar y la apagan al terminar, pase o falle (T416, T411).
     /// </summary>
-    protected async Task VentanasDelUsuarioAsync(Siembra.PilotoComercial coop, string ventanas)
+    protected Task VentanasDelUsuarioAsync(Siembra.PilotoComercial coop, string ventanas) => VentanasDelUsuarioAsync(coop.Token, ventanas);
+
+    /// <summary>Lo mismo con el testigo de sesión del administrador de otro piloto (T421, el de Cartera).</summary>
+    protected Task VentanasDelUsuarioAsync(string token, string ventanas) =>
+        PreferenciasAsync(token, new() { ["ui.ventanas-nuevas"] = ventanas });
+
+    /// <summary>Escribe preferencias del administrador del piloto por la API, para dejarlas como las espera otro recorrido.</summary>
+    protected async Task PreferenciasAsync(string token, Dictionary<string, string> preferencias)
     {
         using var http = Producto.Api.CreateClient();
-        using var respuesta = await IngenIA365ERP.API.IntegrationTests.Lending.CarteraE2E.ConClaveAsync(http, coop.Token, HttpMethod.Put,
-            "/api/profile/preferencias", new { preferencias = new Dictionary<string, string> { ["ui.ventanas-nuevas"] = ventanas } });
-        respuesta.IsSuccessStatusCode.Should().BeTrue($"las ventanas nuevas del usuario ({ventanas}): «{await respuesta.Content.ReadAsStringAsync()}»");
+        using var respuesta = await IngenIA365ERP.API.IntegrationTests.Lending.CarteraE2E.ConClaveAsync(http, token, HttpMethod.Put,
+            "/api/profile/preferencias", new { preferencias });
+        respuesta.IsSuccessStatusCode.Should().BeTrue($"las preferencias del usuario ({string.Join(", ", preferencias)}): «{await respuesta.Content.ReadAsStringAsync()}»");
     }
 
     /// <summary>El cierre del recorrido: ni errores en la consola ni respuestas 5xx mientras duró.</summary>

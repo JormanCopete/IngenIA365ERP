@@ -1,0 +1,26 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): el plan de pagos del crédito elegido (F7) o sólo sus cuotas extras (F6). *@
+@{ var cuotas = Cuotas; }
+<TablaDeDetalle Filas="@cuotas" SinFilas="@(Extras ? "El crédito no tiene cuotas extras pactadas." : "El crédito no tiene plan de pagos.")">
+    <ColumnaDeDetalle Titulo="Cuota" Valor="@(q => q.Number)" Formato="FormatoDeColumna.Entero" />
+    <ColumnaDeDetalle Titulo="Vence" Valor="@(q => q.DueDate)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle Titulo="Saldo inicial" Valor="@(q => q.OpeningPrincipal)" Formato="@Estado.Pesos" />
+    <ColumnaDeDetalle Titulo="Capital" Valor="@(q => q.Principal)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Interés" Valor="@(q => q.Interest + q.GraceInterest)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Seguro" Valor="@(q => q.Insurance)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Administración" Valor="@(q => q.Administration)" Formato="@Estado.Pesos" Total="true"
+                      Visible="@cuotas.Any(q => q.Administration != 0m)" />
+    <ColumnaDeDetalle Titulo="Otros" Valor="@(q => q.OtherCharges)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Total" Valor="@(q => q.Total)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Saldo final" Valor="@(q => q.ClosingPrincipal)" Formato="@Estado.Pesos" />
+    <ColumnaDeDetalle Titulo="Clase" Valor="@(q => q.IsExtraordinary ? "Extra" : q.IsGraceInstallment ? "Gracia" : "Ordinaria")" />
+</TablaDeDetalle>
+@if (Estado.Detalle.Plan is { } plan) { <p class="texto-apoyo">Plan vigente versión @plan.Version, desde @TextosDeCreditos.Fecha(plan.ValidFrom).</p> }
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    private bool Extras => Estado.Detalle.Ver == VistaDelDetalle.Extras;
+
+    private List<CuotaDelPlanDto> Cuotas => Estado.Detalle.Plan?.Installments.Where(q => !Extras || q.IsExtraordinary).ToList() ?? [];
+}

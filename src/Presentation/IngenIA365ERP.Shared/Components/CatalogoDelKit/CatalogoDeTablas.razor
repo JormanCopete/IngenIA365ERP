@@ -4,13 +4,15 @@
                     Descripcion="TablaDeDetalle: desglose corto de sólo lectura, tabla propia con los estilos de la grilla. Total en el pie; con AlElegir la fila se elige con clic o Enter.">
     <Muestra Estado="Con filas, total, elegida y en alerta" Ancha="true">
         <TablaDeDetalle TFila="DatosDelCatalogo.Cuota" Filas="@DatosDelCatalogo.Cuotas" Titulo="Cuotas pendientes" AlElegir="@((DatosDelCatalogo.Cuota c) => _cuota = c)"
-                        Elegida="@_cuota" EnAlerta="@(c => c.EnMora)">
+                        AlAbrir="@((DatosDelCatalogo.Cuota c) => _cuotaAbierta = c.Numero)" Elegida="@_cuota" EnAlerta="@(c => c.EnMora)">
             <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" Formato="FormatoDeColumna.Entero" />
             <ColumnaDeDetalle Titulo="Vence" Valor="@(c => c.Vence)" Formato="FormatoDeColumna.Fecha" />
             <ColumnaDeDetalle Titulo="Capital" Valor="@(c => c.Capital)" Formato="FormatoDeColumna.Dinero" Total="true" />
             <ColumnaDeDetalle Titulo="Interés" Valor="@(c => c.Interes)" Formato="FormatoDeColumna.Dinero" Total="true" />
             <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" Total="true" />
         </TablaDeDetalle>
+        @* Doble clic o Enter en una fila (T421): sólo se ve después de abrir una, así la captura de la sección no cambia. *@
+        @if (_cuotaAbierta is { } abierta) { <p class="texto-tenue" data-cuota-abierta>Abrió la cuota @abierta.</p> }
     </Muestra>
     <Muestra Estado="Sin filas">
         <TablaDeDetalle Filas="@SinCuotas" SinFilas="La persona no tiene cuotas pendientes.">
@@ -60,4 +62,5 @@
     private static readonly IReadOnlyList<DatosDelCatalogo.Cuota> SinCuotas = [];
     private DatosDelCatalogo.Cuota? _cuota = DatosDelCatalogo.Cuotas[0];
     private string? _abierto;
+    private int? _cuotaAbierta;
 }

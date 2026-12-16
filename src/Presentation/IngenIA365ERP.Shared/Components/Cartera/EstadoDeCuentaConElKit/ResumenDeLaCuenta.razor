@@ -1,0 +1,63 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): la persona y sus totales, arriba de la lista de productos del estado de cuenta con el kit. *@
+<div class="info-card">
+    <div class="cabecera-de-persona">
+        <h4>@Cuenta.Persona.Nombre</h4>
+        <span class="texto-apoyo">
+            Documento @Cuenta.Persona.Documento · @(Cuenta.Persona.EsAsociado ? "Asociado" : "No asociado")
+            @if (!string.IsNullOrWhiteSpace(Cuenta.Persona.Celular)) { <span> · Celular @Cuenta.Persona.Celular</span> }
+            @if (!string.IsNullOrWhiteSpace(Cuenta.Persona.Correo)) { <span> · @Cuenta.Persona.Correo</span> }
+            · Corte al @TextosDeCreditos.Fecha(Cuenta.Fecha)
+        </span>
+    </div>
+    <div class="kpi-grid kpi-compacto">
+        @foreach (var (rotulo, valor, alerta, nota) in Tarjetas)
+        {
+            <div class="kpi-card" title="@nota"><span class="kpi-label">@rotulo</span><span class="kpi-value @(alerta ? "texto-alerta" : null)">@valor</span></div>
+        }
+    </div>
+    @if (T.ConResumenDeConceptos)
+    {
+        <p class="texto-apoyo">
+            Lo que debe por concepto: capital @V(T.ConceptoCapital) · interés corriente @V(T.ConceptoInteresCorriente)
+            · interés de mora @V(T.ConceptoInteresDeMora) · seguro @V(T.ConceptoSeguro)
+            @if (T.ConceptoAdministracion is > 0m or < 0m) { <text>· administración @V(T.ConceptoAdministracion)</text> }
+            · otros @V(T.ConceptoOtros)
+            · <strong>total @V(T.TotalDeConceptos)</strong>
+            @if (T.VencidoEnAportes > 0m) { <text>· aportes vencidos @V(T.VencidoEnAportes)</text> }
+        </p>
+    }
+    else if (T.VencidoEnAportes > 0m)
+    {
+        @* 2026-12-03 (pedido del dueño): sin créditos, lo vencido de los aportes también se dice. *@
+        <p class="texto-apoyo">Lo que debe: aportes vencidos @V(T.VencidoEnAportes)</p>
+    }
+</div>
+@foreach (var aviso in Cuenta.Avisos) { <p class="aviso aviso-alerta">@aviso</p> }
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeCuentaDeLaPersonaDto Cuenta { get; set; } = default!;
+
+    /// <summary>Si el usuario quiere ver centavos.</summary>
+    [Parameter] public bool Decimales { get; set; }
+
+    private TotalesDelEstadoDeCuentaDto T => Cuenta.Totales;
+
+    private string V(decimal? valor) => FormatoDelEstadoDeCuenta.Valor(valor, Decimales);
+
+    private IEnumerable<(string Rotulo, string Valor, bool Alerta, string? Nota)> Tarjetas
+    {
+        get
+        {
+            yield return ("Saldo de créditos", V(T.SaldoDeCreditos), false, null);
+            yield return ("Total para cancelar", V(T.ParaCancelar), false, null);
+            yield return ("Vencido", V(T.ValorVencido), T.ValorVencido > 0m,
+                T.VencidoEnAportes > 0m ? $"Créditos {V(T.VencidoEnCreditos)} · aportes {V(T.VencidoEnAportes)}" : null);
+            yield return ("Mora máxima (días)", T.DiasDeMoraMaximos.ToString(), T.DiasDeMoraMaximos > 0, null);
+            yield return ("Aportes", V(T.SaldoEnAportes), false, null);
+            yield return ("Ahorros", V(T.SaldoEnAhorros), false, null);
+            if (T.CupoDisponible is { } cupo)
+                yield return ("Cupo disponible", V(cupo), false, T.CupoAsignado is { } asignado ? $"Cupo asignado {V(asignado)}" : null);
+        }
+    }
+}

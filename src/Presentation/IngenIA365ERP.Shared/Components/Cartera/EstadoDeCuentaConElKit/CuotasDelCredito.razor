@@ -1,0 +1,48 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): las cuotas pendientes del crédito elegido (F3), con lo que debe de cada una por rubro, o las anticipadas (F4), con los
+   valores del plan. 2026-11-26 (pedido del dueño): las anticipadas son las cubiertas y también las por vencer con algo anticipado, con
+   cuánto, cuándo y con qué recibo se anticipó cada una. *@
+@{ var filas = Filas; }
+<TablaDeDetalle Filas="@filas" SinFilas="@(Anticipadas ? "No hay cuotas cubiertas por anticipo." : "No hay cuotas pendientes.")">
+    <ColumnaDeDetalle Titulo="Cuota" Valor="@(f => f.Cuota.Number)" Formato="FormatoDeColumna.Entero" />
+    <ColumnaDeDetalle Titulo="Vence" Valor="@(f => f.Cuota.DueDate)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle Titulo="Estado">
+        <span class="@(context.Cuota.Status == "PastDue" ? "texto-alerta" : null)">@TextosDeCreditos.EstadoDeCuota(context.Cuota.Status)</span>
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Capital" Valor="@(f => f.Rubros.Capital)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Interés corriente" Valor="@(f => f.Rubros.Corriente)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Interés de mora" Valor="@(f => f.Rubros.Mora)" Formato="@Estado.Pesos" Total="true">
+        <span class="@(context.Rubros.Mora > 0m ? "texto-alerta" : null)">@Estado.V(context.Rubros.Mora)</span>
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Seguro" Valor="@(f => f.Rubros.Seguro)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Administración" Valor="@(f => f.Rubros.Administracion)" Formato="@Estado.Pesos" Total="true"
+                      Visible="@filas.Any(f => f.Rubros.Administracion != 0m)" />
+    <ColumnaDeDetalle Titulo="Otros" Valor="@(f => f.Rubros.Otros)" Formato="@Estado.Pesos" Total="true" Visible="@filas.Any(f => f.Rubros.Otros != 0m)" />
+    <ColumnaDeDetalle Titulo="Valor cuota" Valor="@(f => f.Cuota.Total)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Debe" Valor="@(f => RubrosDeCuota.Debe(f.Cuota))" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Anticipado" Valor="@(f => f.Anticipado)" Formato="@Estado.Pesos" Total="true" Visible="@Anticipadas" />
+    <ColumnaDeDetalle Titulo="Anticipado el" Valor="@(f => f.Fechas)" Visible="@Anticipadas" />
+    <ColumnaDeDetalle Titulo="Recibo" Valor="@(f => f.Recibos)" Visible="@Anticipadas" />
+</TablaDeDetalle>
+@if (Anticipadas && Estado.Elegido?.Anticipo is > 0m and var anticipo) { <p class="texto-apoyo">Anticipo o saldo a favor sin aplicar: @Estado.V(anticipo).</p> }
+
+@code {
+    private sealed record Fila(CuotaDelEstadoDto Cuota, RubrosDeCuota Rubros, decimal Anticipado, string Fechas, string Recibos);
+
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    private bool Anticipadas => Estado.Detalle.Ver == VistaDelDetalle.Anticipadas;
+
+    private List<Fila> Filas
+    {
+        get
+        {
+            var cuotas = Estado.Detalle.CuotasDelCredito?.Installments ?? [];
+            if (!Anticipadas)
+                return cuotas.Where(q => q.Status is "Upcoming" or "PastDue").Select(q => new Fila(q, RubrosDeCuota.De(q, true), 0m, "", "")).ToList();
+            return cuotas.Select(q => (Cuota: q, A: Estado.Detalle.AnticiposDeCuota(q.Number)))
+                .Where(x => x.Cuota.Status == "Covered" || (x.Cuota.Status == "Upcoming" && x.A.Saldo > 0m))
+                .Select(x => new Fila(x.Cuota, RubrosDeCuota.De(x.Cuota, false), x.A.Saldo, x.A.Fechas, x.A.Recibos)).ToList();
+        }
+    }
+}

@@ -27,12 +27,20 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 3. Versión con el kit, detrás del interruptor (T421)
 
-- [ ] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR:
-- [ ] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado.
+- [x] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR: rama `claude/036-estado-de-cuenta-kit`
+      (`Components/Cartera/EstadoDeCuentaConElKit/`, nueve archivos; ventana `estado-de-cuenta` del interruptor).
+- [x] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado
+      (`EstadoDeCuentaConElKitRecorrido`, 2026-12-15; las capturas de hoy no se regeneraron). Exige además: Enter o doble clic en un producto
+      abre sus cuotas; los movimientos se filtran; la simulación calcula; la vista guarda columnas y centavos; Ctrl+↑ / Ctrl+↓ mueven la
+      elegida; una cuenta de aportes (con respuestas simuladas) muestra sus cuotas y su extracto, y las seis secciones por persona abren.
 - [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
-      los mismos casos (mediana de 3 corridas, como en la etapa 0).
-- [ ] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos).
-- [ ] Ningún archivo de la versión nueva pasa de 400 líneas.
+      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-15, cada versión sola: por tecla, 49,2 ms contra 48,9 ms
+      (101 %), y todo lo digitado llegó entero. La suma de los pasos, 99 %. **Tres pasos pasan de 110 %**: F3, 63 ms contra 57 ms (111 %);
+      F8, 134 ms contra 112 ms (120 %), y Ctrl+Alt+S, 63 ms contra 38 ms (166 %). Son los que abren un diálogo; los dos últimos traen campos
+      de Syncfusion en vez de los del navegador. Falta que el dueño diga si lo acepta.
+- [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos en los nueve
+      archivos, 2026-12-15). `TablaDeReporte`, `BarraDeAtajos` y el buscador de personas son componentes compartidos y siguen igual.
+- [x] Ningún archivo de la versión nueva pasa de 400 líneas (el mayor, `VentanaEstadoDeCuenta.razor`, 108).
 
 ## 4. Validación (T422, del dueño)
 

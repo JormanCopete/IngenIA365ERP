@@ -1,0 +1,52 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): el detalle del producto elegido en el estado de cuenta: cuotas pendientes (F3), anticipadas o pagadas (F4), extras
+   (F6), plan de pagos (F7) y movimientos (F8). Sobre DetalleDelProductoElegido, la clase de la versión de hoy. *@
+<Dialogo Visible="@(Detalle.Ver != VistaDelDetalle.Ninguno)" VisibleChanged="@(v => { if (!v) Detalle.Cerrar(); })" Tamano="@Tamano"
+         Titulo="@($"{Detalle.Titulo} · {Estado.Elegido?.Producto} {Estado.Elegido?.Numero}")" Cargando="@Detalle.Carga.Activa">
+    <ChildContent>
+        <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(Estado.Tamano)">
+            @if (Estado.Elegido is { } elegido)
+            {
+                @if (Detalle.Ver == VistaDelDetalle.Movimientos)
+                {
+                    <MovimientosDelProducto Estado="@Estado" Filtrar="@Detalle.CargarMovimientosAsync" />
+                }
+                else if (elegido.EsCredito && Detalle.Ver is VistaDelDetalle.Plan or VistaDelDetalle.Extras)
+                {
+                    <PlanDelCredito Estado="@Estado" />
+                }
+                else if (elegido.EsCredito)
+                {
+                    <CuotasDelCredito Estado="@Estado" />
+                }
+                else if (Estado.ConCuotas && Detalle.Ver is VistaDelDetalle.Pendientes or VistaDelDetalle.Anticipadas)
+                {
+                    <CuotasDeLaCuenta Estado="@Estado" />
+                }
+                else
+                {
+                    <p class="texto-tenue">@Detalle.Titulo aplica a los créditos y a las cuentas con cuotas (aportes, ahorro permanente y contractual). De esta cuenta se ven sus movimientos (F8).</p>
+                }
+            }
+        </div>
+    </ChildContent>
+    <Pie>
+        @if (Detalle.Ver == VistaDelDetalle.Movimientos && Estado.ConCredito)
+        {
+            <Boton Texto="Excel" Icono="e-icons e-download" AlPulsar="@Detalle.ExportarMovimientosAsync" />
+        }
+        @* Donde no hay campos, el cursor queda en «Imprimir» al abrir, como en la versión de hoy: F7 y Enter imprimen el plan. *@
+        <Boton Texto="Imprimir" Icono="e-icons e-print" AlPulsar="@Detalle.ImprimirAsync" autofocus="@(Detalle.Ver != VistaDelDetalle.Movimientos)" />
+        <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@Detalle.Cerrar" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    private DetalleDelProductoElegido Detalle => Estado.Detalle;
+
+    /// <summary>El auxiliar y el plan tienen más columnas que las cuotas (hoy, 1.080, 1.040 y 860 px: cada una sube al tamaño siguiente).</summary>
+    private TamanoDeDialogo Tamano =>
+        Detalle.Ver is VistaDelDetalle.Pendientes or VistaDelDetalle.Anticipadas ? TamanoDeDialogo.L : TamanoDeDialogo.XL;
+}
