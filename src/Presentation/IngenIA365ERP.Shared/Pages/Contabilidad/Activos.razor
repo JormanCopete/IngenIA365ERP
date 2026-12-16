@@ -264,7 +264,7 @@
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa">
                 @if (_bloqueado) { <p class="aviso">El activo ya tiene cuotas contabilizadas: sólo cambian nombre, documento, proveedor, sucursal, centro, vida útil y residual (hacia adelante).</p> }
-                <div class="formulario-dos-columnas">
+                <ValoresDelFormulario @ref="_valores"><div class="formulario-dos-columnas">
                     <label class="campo">Código * <SfTextBox @bind-Value="_m.Code" MaxLength="10" /></label>
                     <label class="campo">Clase *
                         <select class="e-input" @bind="_m.Kind" disabled="@_bloqueado">
@@ -292,17 +292,17 @@
                     <label class="campo campo-largo">Proveedor <PersonSearchPicker @bind-Selected="_m.Supplier" ShowHelpText="false" Compacto="true" /></label>
                     <label class="campo">Fecha de compra * <SfDatePicker TValue="DateTime" @bind-Value="_m.PurchaseDate" Format="yyyy-MM-dd" /></label>
                     <label class="campo">Documento de compra <SfTextBox @bind-Value="_m.PurchaseDocument" MaxLength="60" /></label>
-                    <label class="campo">Costo * <SfNumericTextBox TValue="decimal" @bind-Value="_m.Cost" Format="N2" Min="0" Readonly="@_bloqueado" /></label>
-                    <label class="campo">Valor residual <SfNumericTextBox TValue="decimal" @bind-Value="_m.ResidualValue" Format="N2" Min="0" /></label>
+                    <CampoDinero Etiqueta="Costo" Obligatorio="true" Valor="@_m.Cost" ValorChanged="@(v => _m.Cost = v ?? 0m)" SoloLectura="@_bloqueado" />
+                    <CampoDinero Etiqueta="Valor residual" Valor="@_m.ResidualValue" ValorChanged="@(v => _m.ResidualValue = v ?? 0m)" />
                     <label class="campo">Vida útil (meses) * <SfNumericTextBox TValue="int" @bind-Value="_m.LifeMonths" Format="0" Min="1" Max="1200" /></label>
                     <label class="campo">Primer mes de depreciación * <SfDatePicker TValue="DateTime" @bind-Value="_m.StartDate" Format="yyyy-MM" Readonly="@_bloqueado" /></label>
-                    <label class="campo">Acumulada al entrar <SfNumericTextBox TValue="decimal" @bind-Value="_m.OpeningAccumulated" Format="N2" Min="0" Readonly="@_bloqueado" /></label>
+                    <CampoDinero Etiqueta="Acumulada al entrar" Valor="@_m.OpeningAccumulated" ValorChanged="@(v => _m.OpeningAccumulated = v ?? 0m)" SoloLectura="@_bloqueado" />
                     <label class="campo">Meses ya depreciados <SfNumericTextBox TValue="int" @bind-Value="_m.OpeningElapsedMonths" Format="0" Min="0" Readonly="@_bloqueado" /></label>
                     @if (_editandoId is not null)
                     {
                         <label class="campo campo-largo">Motivo del cambio <SfTextBox @bind-Value="_motivo" MaxLength="200" /></label>
                     }
-                </div>
+                </div></ValoresDelFormulario>
                 <p class="texto-tenue">La acumulada al entrar es la de un activo que la cooperativa ya traía (llega al libro por la apertura); en uno nuevo va en cero.</p>
             </IndicadorDeCarga>
         </Content>
@@ -394,6 +394,7 @@
     private bool _editando, _bloqueado;
     private Guid? _editandoId;
     private Modelo _m = new();
+    private ValoresDelFormulario _valores = null!;
     private string _motivo = "";
     private ActivoDto? _aDarDeBaja;
     private DateTime _fechaBaja = DateTime.Today;
@@ -459,14 +460,12 @@
 
     private async Task GuardarAsync()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         // El buscador resuelve el código inicial a la cuenta al abrir; si no lo hizo, la cuenta sigue siendo la que el activo traía.
         var cuentaActivo = _m.AssetAccount?.PublicId;
         var cuentaGasto = _m.ExpenseAccount?.PublicId;
         if (cuentaActivo is null || cuentaGasto is null || !Guid.TryParse(_m.BranchPublicId, out var sucursal))
-        {
-            await Notification.WarningAsync("Indique la cuenta del activo, la de gasto y la sucursal.");
-            return;
-        }
+        { await Notification.WarningAsync("Indique la cuenta del activo, la de gasto y la sucursal."); return; }
         var input = new ActivoInput(_m.Code, _m.Name, _m.Kind, cuentaActivo.Value, _m.AccumulatedAccount?.PublicId, cuentaGasto.Value, sucursal,
             Guid.TryParse(_m.CostCenterPublicId, out var centro) ? centro : null, _m.Supplier?.PublicId,
             DateOnly.FromDateTime(_m.PurchaseDate), _m.PurchaseDocument, _m.Cost, _m.ResidualValue, _m.LifeMonths,

@@ -127,8 +127,8 @@
             {
                 <PermissionGate Required="Core.People.Update" Fallback="@AvisoDePersonaEnFicha.SinPermiso(RolDeFicha.Asociado)" />
             }
-            <SfTab @bind-SelectedItem="_pestana">
-                <TabItems>
+            <ValoresDelFormulario @ref="_valores"><SfTab @bind-SelectedItem="_pestana">
+                <TabEvents Selecting="@(async (SelectingEventArgs e) => e.Cancel = await _valores.FaltaCorregirAsync("No se cambió de pestaña"))" /><TabItems>
                     <TabItem>
                         <ChildContent><TabHeader Text="Identificación" /></ChildContent>
                         <ContentTemplate>
@@ -163,16 +163,8 @@
                                     <label>Fecha de ingreso</label>
                                     <SfDatePicker TValue="DateTime?" @bind-Value="_associateModel.JoinDateDt" Format="dd/MM/yyyy" />
                                 </div>
-                                <div>
-                                    <label>Tasa de aporte (%)</label>
-                                    <SfNumericTextBox TValue="decimal" @bind-Value="_associateModel.ContributionRate"
-                                                      Format="N2" Min="0" Max="100" Step="0.5m" />
-                                </div>
-                                <div>
-                                    <label>Aporte comprometido</label>
-                                    <SfNumericTextBox TValue="decimal" @bind-Value="_associateModel.ContributionPledged"
-                                                      Format="N2" Min="0" Step="50000m" />
-                                </div>
+                                <CampoCantidad Etiqueta="Tasa de aporte (%)" Decimales="2" Maximo="100" Valor="@_associateModel.ContributionRate" ValorChanged="@(v => _associateModel.ContributionRate = v ?? 0m)" />
+                                <CampoDinero Etiqueta="Aporte comprometido" Valor="@_associateModel.ContributionPledged" ValorChanged="@(v => _associateModel.ContributionPledged = v ?? 0m)" />
                                 @if (!_isNewAssociate)
                                 {
                                     @* 2026-12-09 (pedido del dueño): un retirado no vuelve a «Activo» cambiando el estado: se reingresa con «Reingresar…»,
@@ -256,18 +248,12 @@
                                     <label>Fecha de ingreso a la empresa</label>
                                     <SfDatePicker TValue="DateTime?" @bind-Value="_associateModel.ExternalEmploymentStartDateDt" Format="dd/MM/yyyy" />
                                 </div>
-                                <div>
-                                    <label>Salario</label>
-                                    <SfNumericTextBox TValue="decimal" @bind-Value="_associateModel.ExternalSalary" Format="N2" Min="0" Step="50000m" />
-                                </div>
+                                <CampoDinero Etiqueta="Salario" Valor="@_associateModel.ExternalSalary" ValorChanged="@(v => _associateModel.ExternalSalary = v ?? 0m)" />
                                 <div>
                                     <label>Tipo de salario</label>
                                     <SfTextBox @bind-Value="_associateModel.ExternalSalaryType" />
                                 </div>
-                                <div>
-                                    <label>Cesantías</label>
-                                    <SfNumericTextBox TValue="decimal" @bind-Value="_associateModel.ExternalSeverance" Format="N2" Min="0" />
-                                </div>
+                                <CampoDinero Etiqueta="Cesantías" Valor="@_associateModel.ExternalSeverance" ValorChanged="@(v => _associateModel.ExternalSeverance = v ?? 0m)" />
                                 <div class="campo-ancho">
                                     <label>Fondo de cesantías</label>
                                     <SfTextBox @bind-Value="_associateModel.ExternalSeveranceFund" />
@@ -313,10 +299,7 @@
                                     <label>Empresa donde trabaja el cónyuge</label>
                                     <SfTextBox @bind-Value="_associateModel.SpouseEmployer" />
                                 </div>
-                                <div>
-                                    <label>Salario del cónyuge</label>
-                                    <SfNumericTextBox TValue="decimal" @bind-Value="_associateModel.SpouseSalary" Format="N2" Min="0" Step="50000m" />
-                                </div>
+                                <CampoDinero Etiqueta="Salario del cónyuge" Valor="@_associateModel.SpouseSalary" ValorChanged="@(v => _associateModel.SpouseSalary = v ?? 0m)" />
                                 <div>
                                     <label>Cargo del cónyuge</label>
                                     <SfTextBox @bind-Value="_associateModel.SpousePosition" />
@@ -329,7 +312,7 @@
                         </ContentTemplate>
                     </TabItem>
                 </TabItems>
-            </SfTab>
+            </SfTab></ValoresDelFormulario>
 
             @if (_colision is not null)
             {
@@ -441,6 +424,7 @@
 
     /// <summary>La pestaña abierta: Identificación con persona nueva, Afiliación al editar (FR-007).</summary>
     private int _pestana;
+    private ValoresDelFormulario _valores = null!;
     private const int PestanaDelRol = 4;
     private string _dialogTitle = "";
     private Guid? _associatePublicId;
@@ -793,7 +777,7 @@
 
     private async Task Save()
     {
-        if (_saving) return;
+        if (_saving || await _valores.FaltaCorregirAsync()) return;
 
         // Feature 029: la persona se valida en el alta y cuando se corrigió algo; sin cambios no viaja (FR-004).
         var avisos = _persona.Validar();

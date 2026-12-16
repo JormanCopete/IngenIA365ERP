@@ -10,9 +10,6 @@ namespace IngenIA365ERP.Architecture.Tests.Principles;
 /// Los enteros (días, meses, dígito de verificación) pueden
 /// seguir en el campo de Syncfusion: no tienen decimales que perder.
 /// <para>
-/// Lo que queda está en <see cref="Pendientes"/>, por archivo y con su cuenta exacta: pasan en el PR que sigue. La lista sólo encoge.
-/// </para>
-/// <para>
 /// Un campo del kit conserva el valor anterior cuando no entiende lo escrito. <c>valores.js</c> detiene las teclas y los clics; como segunda
 /// barrera va dentro de <c>ValoresDelFormulario</c>, y la pantalla
 /// le pregunta <c>FaltaCorregirAsync</c>. La prueba ve que el campo esté adentro y que la pregunta exista; que se haga antes de guardar lo
@@ -24,22 +21,6 @@ public class LosDecimalesNoUsanElCampoNumericoDeSyncfusion
     private static readonly Regex Campo = new(@"<SfNumericTextBox\b(?:[^>""]|""[^""]*"")*>", RegexOptions.Compiled);
     private static readonly Regex Tipo = new(@"\bTValue\s*=\s*""([^""]+)""", RegexOptions.Compiled);
     private static readonly HashSet<string> Enteros = ["int", "int?", "short", "short?", "long", "long?", "byte", "byte?"];
-
-    private const string ElResto = "pasa con el PR del resto de los módulos";
-
-    private static readonly (string Archivo, int Cuantos, string PorQue)[] Pendientes =
-    [
-        ("Components/Contabilidad/ReglasDeCuenta.razor", 1, ElResto),
-        ("Pages/Asociados/RegistroAsociado.razor", 5, ElResto),
-        ("Pages/Canal/Conceptos.razor", 1, ElResto),
-        ("Pages/Cartera/Captaciones/CuentasDeAhorro.razor", 1, ElResto),
-        ("Pages/Contabilidad/Activos.razor", 3, ElResto),
-        ("Pages/Contabilidad/ConfiguracionInicial.razor", 1, ElResto),
-        ("Pages/Contabilidad/Exogena.razor", 1, ElResto),
-        ("Pages/Debito/ParametrosDiarios.razor", 2, ElResto),
-        ("Pages/Maestros/Bancos.razor", 1, ElResto),
-        ("Pages/Maestros/Convenios.razor", 2, ElResto),
-    ];
 
     private const string EsMuestra = "es el catálogo del kit: no guarda nada";
     private const string SinGuarda = "con un valor sin entender la detiene valores.js; le falta la pregunta propia antes de guardar";
@@ -106,14 +87,10 @@ public class LosDecimalesNoUsanElCampoNumericoDeSyncfusion
             var campos = Campo.Matches(File.ReadAllText(archivo));
             vistos += campos.Count;
             var conDecimales = campos.Count(m => !Enteros.Contains(Tipo.Match(m.Value).Groups[1].Value));
-            var admitidos = Pendientes.FirstOrDefault(p => p.Archivo == relativo).Cuantos;
-            if (conDecimales > admitidos) fallas.Add($"{relativo}: {conDecimales} campos con decimales (o sin TValue) en SfNumericTextBox y se admiten {admitidos}. Use CampoDinero o CampoCantidad.");
-            if (conDecimales < admitidos) fallas.Add($"{relativo}: quedan {conDecimales}; baje su cuenta en Pendientes (decía {admitidos}).");
+            if (conDecimales > 0) fallas.Add($"{relativo}: {conDecimales} campos con decimales (o sin TValue) en SfNumericTextBox. Use CampoDinero o CampoCantidad.");
         }
 
         Assert.True(vistos > 0, "No se encontró ningún SfNumericTextBox: la prueba no estaría mirando nada.");
-        var perdidos = Pendientes.Where(p => !File.Exists(Path.Combine(shared, p.Archivo))).Select(p => $"{p.Archivo} ya no existe: quítelo de Pendientes.");
-        fallas.AddRange(perdidos);
         Assert.True(fallas.Count == 0, string.Join(Environment.NewLine, fallas));
     }
 }

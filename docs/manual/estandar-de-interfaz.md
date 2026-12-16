@@ -238,7 +238,7 @@ Las cantidades de Ventas, el punto de venta e Inventario van igual desde el 2026
 equipo leía «1,5» como 15. Lo vigila `LasCantidadesNoUsanElCampoNumericoDelNavegador`.
 
 **Un valor con decimales no va en `SfNumericTextBox`**: en español se salta el punto y «1.5» queda en 15, sin aviso. Los enteros sí
-pueden. Lo vigila `LosDecimalesNoUsanElCampoNumericoDeSyncfusion`, con la lista de lo que falta por pasar.
+pueden. Lo vigila `LosDecimalesNoUsanElCampoNumericoDeSyncfusion`, sin excepciones.
 
 El campo conserva el valor anterior cuando no acepta lo escrito. Por eso, en una pantalla de hoy, el formulario va dentro de
 `ValoresDelFormulario` y al guardar pregunta primero:

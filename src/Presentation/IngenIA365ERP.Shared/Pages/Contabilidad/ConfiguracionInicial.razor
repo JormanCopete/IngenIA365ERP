@@ -107,10 +107,7 @@
                 <label>Tolerancia de días en conciliación</label>
                 <SfNumericTextBox TValue="int" @bind-Value="_modelo.ReconciliationDayTolerance" Min="0" Max="30" Format="N0" />
             </div>
-            <div class="campo">
-                <label>Tolerancia en pesos entre base × tarifa y el valor</label>
-                <SfNumericTextBox TValue="decimal" @bind-Value="_modelo.TaxTolerance" Min="0" Format="N2" />
-            </div>
+            <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Tolerancia en pesos entre base × tarifa y el valor" Valor="@_modelo.TaxTolerance" ValorChanged="@(v => _modelo.TaxTolerance = v ?? 0m)" /></ValoresDelFormulario>
         }
     </div>
     <div class="toolbar">
@@ -139,6 +136,7 @@
     private List<CuentaBuscadaDto> _cuentas = [];
     private string _busquedaCuenta = "";
     private readonly Modelo _modelo = new();
+    private ValoresDelFormulario? _valores;   // Sólo está cuando la contabilidad ya se inició.
 
     private static readonly List<OpcionNivel> _niveles = [new(5, "Nivel 5 (auxiliar)"), new(6, "Nivel 6 (sub-auxiliar)")];
     private static readonly List<OpcionNivel> _grupos = [new(1, "Grupo 1 - NIIF plenas"), new(2, "Grupo 2 - NIIF para PYMES"), new(3, "Grupo 3 - microempresas")];
@@ -199,6 +197,7 @@
 
     private async Task GuardarAsync()
     {
+        if (_valores is { } valores && await valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         var r = await Contabilidad.ActualizarConfiguracionAsync(new ActualizarConfiguracionRequest(
             Estructural ? _modelo.CatalogCode : null, Estructural ? _modelo.MovementLevel : null,

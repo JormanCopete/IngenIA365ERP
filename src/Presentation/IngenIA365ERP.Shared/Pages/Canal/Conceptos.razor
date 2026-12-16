@@ -113,9 +113,7 @@
                     <label class="campo-check"><input type="checkbox" @bind="_parcial" /> Pago parcial</label>
                     @if (_parcial)
                     {
-                        <label class="campo">Valor mínimo del pago parcial *
-                            <SfNumericTextBox TValue="decimal?" @bind-Value="_minimo" Format="N0" Min="1" Decimals="0" />
-                        </label>
+                        <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor mínimo del pago parcial" Obligatorio="true" SinCentavos="true" @bind-Valor="_minimo" Minimo="1" /></ValoresDelFormulario>
                     }
                     <label class="campo-check">
                         <input type="checkbox" @bind="_anticipado" disabled="@(!EsCredito)" />
@@ -170,6 +168,7 @@
     private string _linea = "", _destino = "";
     private bool _exigible = true, _parcial, _anticipado, _total, _combinable = true, _extracto = true, _certificado, _tributario;
     private decimal? _minimo;
+    private ValoresDelFormulario? _valores;   // Sólo está con pago parcial.
     private bool _lineasNoDisponibles;
     private List<(string Codigo, string Texto)> _opcionesDeLinea = [];
     private List<(Guid Id, string Texto)> _opcionesDeDestino = [];
@@ -314,6 +313,7 @@
     private async Task GuardarAsync()
     {
         if (_guardado.Activa) return;
+        if (_parcial && _valores is { } v && await v.FaltaCorregirAsync()) return;
         if (Validar() is { } aviso) { await Notification.WarningAsync(aviso); return; }
         Guid? destino = Guid.TryParse(_destino, out var d) ? d : null;
         var anticipado = EsCredito && _anticipado;
