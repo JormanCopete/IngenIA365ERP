@@ -243,3 +243,12 @@
   registra, abre, recibe o pasa a revisar lo pregunta antes.
 - **Indicio sobre la demora de los diálogos**: los que no tienen listas abren como hoy y el de dos listas tarda unos 55 ms más. Apunta a
   `CampoLista`, no a `Dialogo`. No se midió la lista sola.
+
+## Estándar de interfaz, etapa 4: Compras partida (feature 036, T430, 2026-12-16)
+
+- **Dónde está la lógica**: `Components/Compras/`. `EstadoDeLaCompraDirecta` lleva los tres pasos; `EstadoDeLaFacturaDeProveedor`, el documento, el XML
+  y guardar, con una pieza por tema: `RecepcionesDeLaFactura`, `ConfirmacionDeLaFactura`, `MotivoDeLaFactura` y `EventosRadianDeLaFactura`.
+- **Lo que no cuadra con el XML** estaba escrito dos veces, igual; ahora está una vez, en `ReglasDelXmlDeCompra`.
+- **Un defecto de antes, sin tocar**: al confirmar, el indicador «Preguntando a Contabilidad…» puede quedarse encendido.
+  `ResultadoDeValidacionPrevia` no se vuelve a pintar al terminar la consulta, y se apaga al volver a abrir la factura. Lo usan también otras
+  pantallas de Compras y de Inventario.

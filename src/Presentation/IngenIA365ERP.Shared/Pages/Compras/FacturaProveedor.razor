@@ -53,9 +53,9 @@
                     <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.GuardarAsync(false))">Guardar (F9)</SfButton>
                 </PermissionGate>
             }
-            @if (_estado.Puede("Discard")) { <SfButton CssClass="e-outline" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.AbrirMotivo(false))">Descartar</SfButton> }
-            @if (_estado.PuedeConfirmar) { <SfButton CssClass="e-primary" IconCss="e-icons e-check" Disabled="@_estado.Guardado.Activa" OnClick="@_estado.ConfirmarAsync">Confirmar (F10)</SfButton> }
-            @if (_estado.Puede("Void")) { <SfButton CssClass="e-outline" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.AbrirMotivo(true))">Anular el registro</SfButton> }
+            @if (_estado.Puede("Discard")) { <SfButton CssClass="e-outline" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.Motivo.Abrir(false))">Descartar</SfButton> }
+            @if (_estado.PuedeConfirmar) { <SfButton CssClass="e-primary" IconCss="e-icons e-check" Disabled="@_estado.Guardado.Activa" OnClick="@_estado.Confirmacion.ConfirmarAsync">Confirmar (F10)</SfButton> }
+            @if (_estado.Puede("Void")) { <SfButton CssClass="e-outline" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.Motivo.Abrir(true))">Anular el registro</SfButton> }
             <AnularLaCompra Documento="@_estado.Doc?.Document" Anulada="@(() => _estado.CargarAsync(_estado.Doc!.Document.PublicId))" />
             <ImprimirDocumentoDeCompra Documento="@_estado.Doc?.Document.PublicId" />
         </div>
@@ -330,7 +330,7 @@
 <AvisoDeCambiosSinGuardar @ref="_estado.AvisoDeSalida" HayCambios="@(_estado.Editable && _estado.HayCambios)" GuardarAsync="@(() => _estado.GuardarAsync(true))" />
 
 @* 2026-12-11 (decisión del dueño): la mercancía sin recepción se recibe al confirmar, en una sola operación del servidor. *@
-<SfDialog @bind-Visible="_estado.MostrarRecibir" Header="Recibir y confirmar" Width="600px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.Confirmacion.Mostrar" Header="Recibir y confirmar" Width="600px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Recibiendo y confirmando…">
@@ -339,20 +339,20 @@
                 <ul>@foreach (var l in _estado.SinRecepcion) { <li>@l.Producto · @l.Cantidad.ToString("#,##0.####") @l.Unidad</li> }</ul>
                 <div class="form-grid">
                     <label class="campo">Bodega que recibe *
-                        <select class="e-input" value="@(_estado.BodegaQueRecibe?.ToString() ?? "")" @onchange="@(e => _estado.BodegaQueRecibe = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                        <select class="e-input" value="@(_estado.Confirmacion.BodegaQueRecibe?.ToString() ?? "")" @onchange="@(e => _estado.Confirmacion.BodegaQueRecibe = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                             <option value="">Elija…</option>
                             @foreach (var b in _estado.Bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
                         </select>
                     </label>
                     <label class="campo">Tipo de recepción *
-                        <select class="e-input" value="@(_estado.TipoDeRecepcion?.ToString() ?? "")" @onchange="@(e => _estado.TipoDeRecepcion = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                        <select class="e-input" value="@(_estado.Confirmacion.TipoDeRecepcion?.ToString() ?? "")" @onchange="@(e => _estado.Confirmacion.TipoDeRecepcion = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                             @foreach (var t in _estado.TiposDeRecepcion) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
                         </select>
                     </label>
                 </div>
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || _estado.BodegaQueRecibe is null || _estado.TipoDeRecepcion is null)" OnClick="@_estado.RecibirYConfirmarAsync">Recibir y confirmar</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.MostrarRecibir = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || _estado.Confirmacion.BodegaQueRecibe is null || _estado.Confirmacion.TipoDeRecepcion is null)" OnClick="@_estado.Confirmacion.RecibirYConfirmarAsync">Recibir y confirmar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.Confirmacion.Mostrar = false)">Cancelar</SfButton>
                 </div>
                 <p class="texto-tenue">Si el almacén la va a recibir, cancele y guarde la factura (F9): cuando confirme la recepción, ábrala y quedará enlazada.</p>
             </IndicadorDeCarga>
@@ -382,15 +382,15 @@
     </DialogTemplates>
 </SfDialog>
 
-<SfDialog @bind-Visible="_estado.MostrarMotivo" Header="@(_estado.Anular ? "Anular el registro de la factura" : "Descartar el borrador")" Width="520px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.Motivo.Mostrar" Header="@(_estado.Motivo.Anular ? "Anular el registro de la factura" : "Descartar el borrador")" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Guardando…">
-                <p class="texto-apoyo">@(_estado.Anular ? "Se anula el registro (documento contrario): su número queda libre y los eventos RADIAN no cambian. Con notas vigentes no se anula." : "El borrador queda descartado con su motivo.")</p>
-                <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_estado.Motivo" maxlength="500" /></label>
+                <p class="texto-apoyo">@(_estado.Motivo.Anular ? "Se anula el registro (documento contrario): su número queda libre y los eventos RADIAN no cambian. Con notas vigentes no se anula." : "El borrador queda descartado con su motivo.")</p>
+                <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_estado.Motivo.Texto" maxlength="500" /></label>
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || string.IsNullOrWhiteSpace(_estado.Motivo))" OnClick="@_estado.AplicarMotivoAsync">Aceptar</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.MostrarMotivo = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || string.IsNullOrWhiteSpace(_estado.Motivo.Texto))" OnClick="@_estado.Motivo.AplicarAsync">Aceptar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.Motivo.Mostrar = false)">Cancelar</SfButton>
                 </div>
             </IndicadorDeCarga>
         </Content>

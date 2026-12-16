@@ -13,9 +13,9 @@ using Microsoft.AspNetCore.Components.Forms;
 namespace IngenIA365ERP.Shared.Components.Compras;
 
 /// <summary>
-/// La lógica de la factura del proveedor: el documento, el XML, las líneas, guardar, confirmar, recibir y confirmar, descartar y anular. La
-/// pantalla (<c>Pages/Compras/FacturaProveedor.razor</c>) sólo dibuja (feature 036, etapa 4: «partir sin cambiar nada»). La recepción de cada línea
-/// y los eventos RADIAN van en <see cref="Recepciones"/> y <see cref="Eventos"/>.
+/// La lógica de la factura del proveedor: el documento, el XML, las líneas y guardar. La pantalla
+/// (<c>Pages/Compras/FacturaProveedor.razor</c>) sólo dibuja (feature 036, etapa 4: «partir sin cambiar nada»). Sus piezas:
+/// <see cref="Recepciones"/>, <see cref="Confirmacion"/>, <see cref="Motivo"/> y <see cref="Eventos"/>.
 /// </summary>
 public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
 {
@@ -27,13 +27,12 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
 
     private const string MercanciaSinRecepcion = "Inventory.Purchase.GoodsWithoutReceipt";
     private const string ProveedorNoResponsableDeIva = "Inventory.Purchase.SupplierNotVatResponsible";
-    private const string RequiereNotaAclaratoria = "Inventory.Purchase.XmlClarificationRequired";
 
     private readonly ComprasClient compras;
     private readonly InventarioClient inventario;
     private readonly INotificationService notification;
     private readonly NavigationManager nav;
-    private readonly ClaveDeOperacion _claveGuardar = new(), _claveConfirmar = new(), _claveMotivo = new(), _claveRecibir = new();
+    private readonly ClaveDeOperacion _claveGuardar = new();
     private bool _cargado;
 
     // 2026-12-10: lo escrito y lo guardado se cuentan; lo calculado en vivo vale mientras sea de un cambio posterior a lo guardado.
@@ -51,6 +50,8 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
         Calculo = new CalculoEnVivoDeCompra(compras, invocar, redibujar);
         Recepciones = new RecepcionesDeLaFactura(this, compras, notification);
         Eventos = new EventosRadianDeLaFactura(this, compras, notification);
+        Confirmacion = new ConfirmacionDeLaFactura(this, compras, notification, nav);
+        Motivo = new MotivoDeLaFactura(this, compras, notification);
         Comandos = ArmarComandos();
     }
 
@@ -66,6 +67,12 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
 
     /// <summary>Los eventos RADIAN de la factura confirmada.</summary>
     public EventosRadianDeLaFactura Eventos { get; }
+
+    /// <summary>Confirmar y «Recibir y confirmar».</summary>
+    public ConfirmacionDeLaFactura Confirmacion { get; }
+
+    /// <summary>Descartar el borrador o anular el registro, con su motivo.</summary>
+    public MotivoDeLaFactura Motivo { get; }
 
     public DocumentoDeCompraDto? Doc { get; private set; }
     public List<TipoDeDocumentoDto> Tipos { get; private set; } = [];
@@ -102,25 +109,18 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
     /// <summary>La ventana de F4.</summary>
     public bool BuscarProveedor { get; set; }
 
-    /// <summary>2026-12-11: «Recibir y confirmar»: dónde y con qué tipo se recibe la mercancía sin recepción.</summary>
-    public bool MostrarRecibir { get; set; }
-    public Guid? BodegaQueRecibe { get; set; }
-    public Guid? TipoDeRecepcion { get; set; }
-
-    /// <summary>La ventana del motivo: descartar el borrador o, con <see cref="Anular"/>, anular el registro.</summary>
-    public bool MostrarMotivo { get; set; }
-    public bool Anular { get; private set; }
-    public string? Motivo { get; set; }
-
     // Las piezas de la pantalla que la lógica usa; las pone la pantalla al dibujarlas.
     public LineasDeCompra? Grilla { get; set; }
     public SelectorDeProducto? Selector { get; set; }
     public ResultadoDeValidacionPrevia? Validacion { get; set; }
     public AvisoDeCambiosSinGuardar? AvisoDeSalida { get; set; }
 
+    /// <summary>Cuántos cambios lleva la pantalla: la versión de lo escrito que se está guardando.</summary>
+    public int Cambios => _cambiosLocales;
+
     public bool HayCambios => _cambiosLocales != _cambiosGuardados;
 
-    private bool HayVentanaAbierta => Selector?.VentanaAbierta == true || BuscarProveedor || Eventos.Mostrar || MostrarMotivo || MostrarRecibir;
+    private bool HayVentanaAbierta => Selector?.VentanaAbierta == true || BuscarProveedor || Eventos.Mostrar || Motivo.Mostrar || Confirmacion.Mostrar;
 
     public string Titulo => Doc is null ? "Registrar factura de proveedor" : $"Factura de proveedor {Doc.Document.DisplayNumber ?? "(borrador)"} · {TextosDeInventario.Estado(Doc.Document.Status)}";
     public bool Editable => Doc is null || Puede("Edit");
@@ -154,7 +154,7 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
         new("F2", "producto", () => Selector?.TeclaF2Async() ?? Task.CompletedTask, () => Editable && Pestana == 0 && Selector is not null && !HayVentanaAbierta),
         new("F4", "proveedor", () => { BuscarProveedor = true; return Task.CompletedTask; }, () => Editable && !HayVentanaAbierta),
         new("F9", "guardar", () => GuardarAsync(false), () => Editable && !Guardado.Activa && !HayVentanaAbierta),
-        new("F10", "confirmar", ConfirmarAsync, () => PuedeConfirmar && Lineas.Count > 0 && !Guardado.Activa && !HayVentanaAbierta,
+        new("F10", "confirmar", Confirmacion.ConfirmarAsync, () => PuedeConfirmar && Lineas.Count > 0 && !Guardado.Activa && !HayVentanaAbierta,
             PorQueNo: () => PuedeConfirmar && Lineas.Count == 0 ? "Lea el XML, traiga lo pendiente de una recepción o agregue un producto." : null),
         new("Ctrl+Delete", "quitar línea", () => Grilla?.QuitarActivaAsync() ?? Task.CompletedTask, () => Editable && Grilla?.LineaActiva is >= 0,
             TeclaVisible: "Ctrl+Supr", PorQueNo: () => Editable ? "Elija primero una línea." : null),
@@ -355,7 +355,7 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
         if (x.AlreadyRegistered is { } registrada) await notification.WarningAsync(registrada);
     }
 
-    private BorradorDeCompraRequest Pedido() => new(Tipo!.Value, Fecha, null, Proveedor?.PublicId, null, null,
+    public BorradorDeCompraRequest Pedido() => new(Tipo!.Value, Fecha, null, Proveedor?.PublicId, null, null,
         ReglasDeLineasDeCompra.UnirNotas(Notas, Nota), Doc?.Document.RowVersion,
         Lineas.Select(l => new LineaDeCompraRequest(l.LinePublicId, l.ReceiptLinePublicId is null ? l.ProductPublicId!.Value : Guid.Empty,
             l.ReceiptLinePublicId is null ? l.UnitPublicId!.Value : Guid.Empty, l.Cantidad, l.Precio, DiscountAmount: l.Descuento > 0m ? l.Descuento : null,
@@ -363,13 +363,6 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
         OperationMunicipalityDaneCode: string.IsNullOrWhiteSpace(Municipio) ? null : Municipio.Trim(),
         Supplier: new DocumentoDelProveedorRequest(string.IsNullOrWhiteSpace(Prefijo) ? null : Prefijo.Trim(), Numero?.Trim() ?? "",
             string.IsNullOrWhiteSpace(Cufe) ? null : Cufe.Trim(), Emision ?? DateOnly.FromDateTime(DateTime.Today), Vence, FormaDePago, Electronica));
-
-    /// <summary>Lo leído del XML para el control al confirmar (las líneas del XML que quedaron en la factura, con su producto).</summary>
-    private XmlDeCompraRequest? XmlParaConfirmar() => Xml is { } x
-        ? new XmlDeCompraRequest(x.Totals.TaxInclusive, x.Lines.Sum(l => l.Taxes.Sum(t => t.Amount)), x.Totals.HeaderDiscount, x.Totals.HeaderCharges,
-            string.IsNullOrWhiteSpace(Nota) ? null : Nota.Trim(),
-            [.. Lineas.Where(l => l.DelXml && l.ProductPublicId is not null && l.UnitPublicId is not null).Select(ReglasDeLineasDeCompra.LineaDelXml)])
-        : null;
 
     public async Task<bool> GuardarAsync(bool silencioso)
     {
@@ -396,148 +389,27 @@ public sealed class EstadoDeLaFacturaDeProveedor : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// 2026-12-10: F10 guarda lo que falte —también una factura nueva— y confirma, con lo mismo que pide la compra directa: a crédito, el
-    /// vencimiento; lo que no cuadra con el XML, la nota aclaratoria; y si el proveedor no es responsable de IVA, la aceptación.
-    /// 2026-12-11: con mercancía sin recepción, pregunta dónde recibirla y lo hace todo en una operación (<see cref="RecibirYConfirmarAsync"/>).
-    /// </summary>
-    public async Task ConfirmarAsync()
+    /// <summary>Confirmada (o en aprobación): los avisos de antes de confirmar y lo leído del XML ya no cuentan.</summary>
+    public void DarPorConfirmada()
     {
-        if (Lineas.Count == 0) { await notification.WarningAsync("Lea el XML, traiga lo pendiente de una recepción o agregue un producto."); return; }
-        if (!await ListaParaConfirmarAsync()) return;
-        if (Editable && SinRecepcion.Count > 0)
-        {
-            BodegaQueRecibe ??= Bodegas.FirstOrDefault(b => b.IsDefault)?.PublicId ?? Bodegas.FirstOrDefault()?.PublicId;
-            TipoDeRecepcion ??= TiposDeRecepcion.FirstOrDefault()?.PublicId;
-            MostrarRecibir = true;
-            return;
-        }
-        if (Editable && (Doc is null || HayCambios) && !await GuardarAsync(true)) return;
-        if (Doc is null) return;
-        if (!Puede("Confirm")) { await notification.WarningAsync("La factura no se puede confirmar en su estado."); return; }
-        if (Validacion is not null && !await Validacion.ValidarAsync(Doc.Document.PublicId)) return;
-        using var guardado = Guardado.Iniciar();
-        var r = await compras.ConfirmarCompraAsync(ComprasClient.Rutas.Facturas, Doc.Document.PublicId, Doc.Document.RowVersion,
-            AvisoSinIva is not null && AceptaSinIva, XmlParaConfirmar(), _claveConfirmar);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            if (await AtenderRechazoAsync(r.ErrorCode, r.ErrorMessage, r.Data)) return;
-            if (Validacion?.MostrarRechazo(r) != true) await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la factura.");
-            return;
-        }
-        Validacion?.Limpiar();
-        await notification.SuccessAsync(r.Value.Status == 1 ? "Quedó en aprobación." : $"Factura {r.Value.DisplayNumber} registrada.");
         _avisosDelGuardado = [];
         _sinIvaAlConfirmar = null;
         MotivosDelXml = null;
         Xml = null;
-        await CargarAsync(Doc.Document.PublicId);
     }
 
-    /// <summary>Lo que se revisa en pantalla antes de confirmar (con o sin recibir): el vencimiento, los productos y la nota aclaratoria.</summary>
-    private async Task<bool> ListaParaConfirmarAsync()
+    /// <summary>Lo escrito hasta esa versión quedó guardado.</summary>
+    public void DarPorGuardado(int version) => _cambiosGuardados = version;
+
+    /// <summary>El servidor no confirmó porque el proveedor no es responsable de IVA: la pantalla pide aceptarlo.</summary>
+    public void PedirAceptarSinIva(string? mensaje)
     {
-        if (!Editable) return true;
-        if (FormaDePago == "Credit" && Vence is null) { await notification.WarningAsync("La factura es a crédito: indique su vencimiento."); return false; }
-        if (Lineas.FirstOrDefault(l => l.ProductPublicId is null || l.UnitPublicId is null) is { } sinProducto)
-        {
-            await notification.WarningAsync($"La línea del XML «{sinProducto.DescripcionXml}» no tiene producto: use «Elegir producto» o quítela.");
-            return false;
-        }
-        if (RequiereNota && string.IsNullOrWhiteSpace(Nota))
-        {
-            await notification.WarningAsync("Escriba la nota aclaratoria: lo que no cuadra con el XML del proveedor se confirma con ella.");
-            return false;
-        }
-        return true;
+        _sinIvaAlConfirmar = mensaje;
+        AceptaSinIva = false;
     }
 
-    /// <summary>
-    /// El proveedor sin IVA y lo que no cuadra con el XML no confirman nada: la pantalla los muestra para aceptar o escribir la nota y volver a
-    /// confirmar. Verdadero si lo atendió.
-    /// </summary>
-    private async Task<bool> AtenderRechazoAsync(string? codigo, string? mensaje, System.Text.Json.JsonElement? data)
-    {
-        if (codigo == ProveedorNoResponsableDeIva)
-        {
-            _sinIvaAlConfirmar = mensaje;
-            AceptaSinIva = false;
-            await notification.WarningAsync("El proveedor no es responsable de IVA: acepte que la factura va sin IVA para confirmarla.");
-            return true;
-        }
-        if (codigo == RequiereNotaAclaratoria)
-        {
-            MotivosDelXml = ReglasDelXmlDeCompra.Motivos(data) ?? [mensaje ?? "La factura no cuadra con el XML del proveedor."];
-            await notification.WarningAsync("La factura no cuadra con el XML del proveedor: escriba la nota aclaratoria y vuelva a confirmar.");
-            return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// 2026-12-11 (decisión del dueño): recibe la mercancía sin recepción en la bodega elegida, la enlaza y confirma la factura, en una sola
-    /// operación del servidor (un error no deja nada guardado). Lo ya guardado de la factura se reemplaza con lo de la pantalla.
-    /// </summary>
-    public async Task RecibirYConfirmarAsync()
-    {
-        if (Tipo is null || BodegaQueRecibe is not { } bodega || TipoDeRecepcion is not { } tipoDeRecepcion) return;
-        if (!await ListaParaConfirmarAsync()) return;
-        using var guardado = Guardado.Iniciar();
-        var version = _cambiosLocales;
-        var r = await compras.RecibirYConfirmarFacturaAsync(new RecibirYConfirmarFacturaRequest(Doc?.Document.PublicId, Pedido(), tipoDeRecepcion, bodega,
-            AvisoSinIva is not null && AceptaSinIva, XmlParaConfirmar()), _claveRecibir);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            MostrarRecibir = false;
-            if (await AtenderRechazoAsync(r.ErrorCode, r.ErrorMessage, r.Data)) return;
-            if (Validacion?.MostrarRechazo(r) != true) await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo recibir y confirmar la factura.");
-            return;
-        }
-        MostrarRecibir = false;
-        Validacion?.Limpiar();
-        var v = r.Value;
-        await notification.SuccessAsync(v.Status == 1
-            ? $"La recepción {v.Receipt.DisplayNumber ?? ""} quedó en aprobación; la factura se confirma con la última aprobación."
-            : $"Recepción {v.Receipt.DisplayNumber} y factura {v.SupplierInvoice.DisplayNumber} confirmadas.");
-        _avisosDelGuardado = [];
-        _sinIvaAlConfirmar = null;
-        MotivosDelXml = null;
-        Xml = null;
-        _cambiosGuardados = version;
-        if (Doc is null)
-        {
-            AvisoDeSalida?.PermitirSalida();
-            nav.NavigateTo($"/compras/facturas-proveedor/{v.SupplierInvoice.PublicId}", replace: true);
-        }
-        else await CargarAsync(v.SupplierInvoice.PublicId);
-    }
-
-    public void AbrirMotivo(bool anular)
-    {
-        Anular = anular;
-        Motivo = null;
-        MostrarMotivo = true;
-    }
-
-    public async Task AplicarMotivoAsync()
-    {
-        if (Doc is null || string.IsNullOrWhiteSpace(Motivo)) return;
-        using var guardado = Guardado.Iniciar();
-        if (Anular)
-        {
-            var r = await compras.AnularAsync(ComprasClient.Rutas.Facturas, Doc.Document.PublicId, Motivo, _claveMotivo);
-            if (!r.IsSuccess) { await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo anular."); return; }
-            await notification.SuccessAsync($"Registro anulado con {r.Value?.DisplayNumber}.");
-        }
-        else
-        {
-            var r = await compras.DescartarAsync(ComprasClient.Rutas.Facturas, Doc.Document.PublicId, Motivo, _claveMotivo);
-            if (!r.IsSuccess) { await notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descartar."); return; }
-            await notification.SuccessAsync("Borrador descartado.");
-        }
-        MostrarMotivo = false;
-        await CargarAsync(Doc.Document.PublicId);
-    }
+    /// <summary>Lo que no cuadra con el XML: la pantalla pide la nota aclaratoria.</summary>
+    public void PedirNota(List<string> motivos) => MotivosDelXml = motivos;
 
     public void Dispose() => Calculo.Dispose();
 }

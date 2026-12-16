@@ -7,6 +7,7 @@
 | Ola | 3 |
 | Tareas | T430 (partir), T431 (versión con el kit), T432 (validación y retiro, del dueño) |
 | Recorrido de la etapa 1 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/ComprasRecorrido.cs` |
+| Recorrido de T430 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/VentanasDeComprasRecorrido.cs` |
 | Interruptor | ventana `compras` |
 
 Archivos de la ventana:
@@ -17,12 +18,17 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 1. Base
 
-- [ ] El recorrido pasa en verde con la versión de hoy. Fecha y commit:
+- [ ] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-16, sobre `5965acc1b`; el de T430, también.
 
 ## 2. Partir sin cambiar nada (T430)
 
-- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR:
-- [ ] El recorrido pasa con las capturas idénticas, sin regenerar ninguna.
+- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR: T430 (2026-12-16), rama
+      `claude/036-compras-partir`. La lógica sí. `CompraDirecta.razor`, de 516 a 268 líneas; `FacturaProveedor.razor`, de 1118 a 455, sólo con
+      el dibujo de hoy, que se retira en T432.
+- [x] El recorrido pasa con las capturas idénticas, sin regenerar ninguna. 2026-12-16, los dos recorridos, tres corridas. El de T430 se grabó
+      con las pantallas sin partir y usa el servidor de la prueba: la compra y la factura desde el XML, la nota aclaratoria, la recepción de
+      cada línea, descartar, anular, un evento RADIAN emitido por fuera y el proveedor sin IVA. No cubre emitir los eventos desde el ERP ni
+      la factura que queda en aprobación.
 - [ ] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha:
 
 ## 3. Versión con el kit, detrás del interruptor (T431)
