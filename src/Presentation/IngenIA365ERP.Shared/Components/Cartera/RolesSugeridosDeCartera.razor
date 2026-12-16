@@ -1,0 +1,45 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Http
+@inject CarteraClient Cartera
+@inject INotificationService Notification
+
+@* El requisito de los roles se arregla donde se lee: las dos activaciones (créditos, y captaciones o aportes) piden los roles de sus plantillas y
+   ninguna pantalla los creaba. Sale sólo si falta alguno de los dos requisitos y con permiso de crear roles; nacen todos los de Cartera que falten. *@
+@if (Faltan)
+{
+    <PermissionGate Required="Security.Roles.Create">
+        <div class="info-card">
+            <h4>Roles sugeridos</h4>
+            <p class="texto-apoyo">Crea los roles de créditos y de captaciones que falten, con los permisos de su plantilla. Los que ya existen no se tocan, y después se ajustan en Roles. No se asignan a ningún usuario.</p>
+            <IndicadorDeCarga Cargando="@_creando.Activa" Texto="Creando los roles…">
+                <Boton Texto="Crear los roles que faltan" Icono="e-icons e-plus" Deshabilitado="@_creando.Activa" AlPulsar="@CrearAsync" />
+            </IndicadorDeCarga>
+        </div>
+    </PermissionGate>
+}
+
+@code {
+    private static readonly string[] CodigosDeRoles = ["LendingRolesCreated", "DepositRolesCreated"];
+
+    [Parameter, EditorRequired] public IReadOnlyList<RequisitoDeActivacionDto> Requisitos { get; set; } = [];
+
+    /// <summary>Se crearon: la pantalla vuelve a leer sus requisitos.</summary>
+    [Parameter] public EventCallback AlCrear { get; set; }
+
+    private readonly EstadoDeCarga _creando = new();
+    private ClaveDeOperacion _clave = new();
+
+    private bool Faltan => Requisitos.Any(r => !r.Met && CodigosDeRoles.Contains(r.Code));
+
+    private async Task CrearAsync()
+    {
+        using (_creando.Iniciar())
+        {
+            var r = await Cartera.CrearRolesSugeridosAsync(_clave);
+            if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron crear los roles."); return; }
+            _clave = new ClaveDeOperacion();
+            await Notification.SuccessAsync($"Se crearon {r.Value.Created.Count} rol(es); {r.Value.AlreadyExisting.Count} ya existían.");
+        }
+        await AlCrear.InvokeAsync();
+    }
+}
