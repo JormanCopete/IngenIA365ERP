@@ -79,6 +79,13 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         (await TokenAsync(http, clientId, "secreto-equivocado")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         var token = await TokenValidoAsync(http, clientId, secreto);
 
+        // 4a. Sin scope da los permisos del cliente; con las credenciales sólo en Basic también; sin credenciales, 401. Ninguno es un 500.
+        (await FormularioAsync(http, new() { ["grant_type"] = "client_credentials", ["client_id"] = clientId, ["client_secret"] = secreto }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        (await FormularioAsync(http, new() { ["grant_type"] = "client_credentials" }, $"{clientId}:{secreto}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await FormularioAsync(http, new() { ["grant_type"] = "client_credentials" })).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await FormularioAsync(http, new() { ["client_id"] = clientId })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
         // 5. Pago con aviso pedido: 202; repetido igual, 200 (no se registra otra vez); con otro contenido, 409.
         var pagoA = Pago("E2E-INT-0001", "INT201", notificar: true);
         var r = await PagarAsync(http, token, pagoA);
@@ -104,9 +111,15 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         (await ConsultarAsync(http, token, "E2E-INT-0001")).GetProperty("aviso").GetProperty("estado").GetString().Should().Be("Avisado");
 
         // 7. Pago sin aviso pedido: se factura igual y no sale nada al sistema externo (lo interno manda).
-        (await PagarAsync(http, token, Pago("E2E-INT-0002", "INT202", notificar: false))).StatusCode.Should().Be(HttpStatusCode.Accepted);
+        (await PagarAsync(http, token, Pago("E2E-INT-0002", "INT202", notificar: false, referencia: "PSE-1797379198448"))).StatusCode.Should().Be(HttpStatusCode.Accepted);
         var idB = await PublicIdAsync(http, t, "E2E-INT-0002");
         await ProcesarAsync(conductor, coop.TenantPublicId, idB, "Facturado");
+
+        // 7a. La consulta por el día de hoy (de Colombia, fecha sola) trae lo recibido hoy; la de mañana en adelante, nada.
+        var diaDeHoy = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5));
+        (await TotalAsync(http, token, $"desde={diaDeHoy:yyyy-MM-dd}&hasta={diaDeHoy:yyyy-MM-dd}")).Should().BeGreaterThanOrEqualTo(2);
+        (await TotalAsync(http, token, $"desde={diaDeHoy.AddDays(1):yyyy-MM-dd}")).Should().Be(0);
+
         await conductor.PasadasAsync(coop.TenantPublicId);
         fx.Proveedor.ExternalIds.Count.Should().Be(avisosAntes + 1, "sin aviso pedido no se avisa");
         (await ConsultarAsync(http, token, "E2E-INT-0002")).GetProperty("aviso").GetProperty("estado").GetString().Should().Be("SinAviso");
@@ -171,14 +184,14 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         (await PagarAsync(http, token, Pago("E2E-INT-0004", "INT201", notificar: false))).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
-    private static object Pago(string transactionId, string vehiculo, bool notificar, decimal valor = PrecioRadio) => new
+    private static object Pago(string transactionId, string vehiculo, bool notificar, decimal valor = PrecioRadio, string? referencia = null) => new
     {
         transactionId,
         vehiculo = new { referencia = vehiculo },
         servicio = "RADIO",
         valor,
         pagadoEn = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(-5)),
-        medio = new { codigo = "PSE", referencia = $"PSE-{transactionId}" },
+        medio = new { codigo = "PSE", referencia = referencia ?? $"PSE-{transactionId}" },
         notificarSistemaExterno = notificar,
         observacion = "Prueba e2e",
     };
@@ -241,6 +254,23 @@ public class IntegracionesDeEntradaTests(ApiConProveedorFalsoFixture fx)
         });
         await InventarioE2E.ExitoAsync(http, t, HttpMethod.Post, $"/api/transport/vehicles/{alta.GetProperty("vehiclePublicId").GetGuid()}/subscriptions",
             new { servicePublicId = servicio, from = desde.ToString("yyyy-MM-dd") });
+    }
+
+    private static async Task<int> TotalAsync(HttpClient http, string token, string filtro)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"/api/integraciones/v1/transacciones?{filtro}");
+        req.Headers.Authorization = new("Bearer", token);
+        var r = await http.SendAsync(req);
+        var cuerpo = await r.Content.ReadAsStringAsync();
+        r.StatusCode.Should().Be(HttpStatusCode.OK, cuerpo);
+        return JsonDocument.Parse(cuerpo).RootElement.GetProperty("total").GetInt32();
+    }
+
+    private static async Task<HttpResponseMessage> FormularioAsync(HttpClient http, Dictionary<string, string> campos, string? basic = null)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Post, PeticionDeIntegracionRutas.Token) { Content = new FormUrlEncodedContent(campos) };
+        if (basic is not null) req.Headers.Authorization = new("Basic", Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(basic)));
+        return await http.SendAsync(req);
     }
 
     private static Task<HttpResponseMessage> TokenAsync(HttpClient http, string clientId, string secreto) =>

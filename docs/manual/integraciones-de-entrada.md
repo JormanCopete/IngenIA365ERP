@@ -89,6 +89,8 @@ Content-Type: application/json
 ```
 
 - `transactionId`: suyo, único por cliente, hasta 64 caracteres `[A-Za-z0-9._:-]`. Es la llave de idempotencia.
+- `medio.referencia`: el número del pago, para conciliar. Si tiene forma de número de tarjeta (13 a 19 dígitos seguidos) no se guarda en la venta
+  ni en el recibo: en su lugar queda el `transactionId` (o `INT-{n}` si también la tiene). El cuerpo recibido la conserva.
 - `tipo`: `Facturacion` (o ausente) o `Recaudo`, si su cliente lo admite (si no, `Integracion.TipoNoAdmitido`).
 - `vehiculo.referencia`: placa, lateral o número interno. Un vehículo de fuera del parque manda su lateral en `referencia` y
   su placa en `placaExterno`. En recaudo el vehículo es opcional si viene `pagador.numero`.

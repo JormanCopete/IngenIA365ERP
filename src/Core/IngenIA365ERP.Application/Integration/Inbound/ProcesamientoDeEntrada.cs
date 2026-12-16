@@ -266,7 +266,7 @@ public sealed class ProcessInboundTransactionCommandHandler(
 
         // 2. El pago con el medio del cliente (sin arqueo: no pide caja, research R2); 3. la confirmación con la decisión del aviso.
         var pagoDelDocumento = new DocumentPaymentInput(medio.Value, valor,
-            Reference: Recortar(pago.Medio?.Referencia ?? t.ExternalTransactionId, 80));
+            Reference: ReferenciaDelPago.Para(pago.Medio?.Referencia, t.ExternalTransactionId, t.Id, 80));
         var conPago = await sender.Send(new SaveInventoryDraftCommand(guardado.Value.PublicId, DocumentClassGroup.Sales, Borrador(fecha, [pagoDelDocumento])) { OperationKey = Guid.NewGuid() }, ct);
         if (conPago.IsFailure) return Desenlace.DeComercial(conPago.Error);
 
@@ -336,7 +336,7 @@ public sealed class ProcessInboundTransactionCommandHandler(
         var linea = new Receipts.BankItems.LineaNoInteractiva(Referencia(t.PublicId), Domain.Enums.Receipts.ReceiptChannel.Online, persona.Value, fecha, valor,
             sucursal.Value, [new Receipts.BankItems.ParteNoInteractiva(Domain.Enums.Receipts.ApplicationTarget.MiscConcept, null, persona.Value, valor, concepto.PublicId)],
             Receipts.Common.ClavesDeRecaudo.ClaseDelContrato(claseDelMedio), claseDelMedio,
-            MeansReference: Recortar(pago.Medio?.Referencia ?? t.ExternalTransactionId, 60), PaymentMeansId: medio.Id);
+            MeansReference: ReferenciaDelPago.Para(pago.Medio?.Referencia, t.ExternalTransactionId, t.Id, 60), PaymentMeansId: medio.Id);
         var r = await sender.Send(new ApplyInboundCollectionCommand(linea) { OperationKey = Guid.NewGuid() }, ct);
         if (r.IsFailure) return Desenlace.Revision(r.Error.Code, $"Recaudo: {r.Error.Message}");
         return Desenlace.Aplicado(r.Value.ReceiptPublicId, r.Value.ReceiptNumber);
