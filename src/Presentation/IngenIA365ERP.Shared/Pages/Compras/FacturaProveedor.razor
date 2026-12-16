@@ -40,43 +40,43 @@
 <PermissionGate Required="Inventory.Purchases.View" MostrarAviso="true">
 <div class="ventana-transaccional ventana-desplazable ventana-comercial">
     <div class="page-header">
-        <h3>@Titulo</h3>
+        <h3>@_estado.Titulo</h3>
         <div class="toolbar">
             <a class="e-btn e-outline" href="/compras/facturas-proveedor">Volver a la lista</a>
-            @if (Editable && (_doc is not null || _lineas.Count > 0))
+            @if (_estado.Editable && (_estado.Doc is not null || _estado.Lineas.Count > 0))
             {
-                <span class="estado-guardado @(HayCambios || _guardado.Activa ? "texto-tenue" : "texto-exito")">@(_guardado.Activa ? "Guardando…" : HayCambios ? "Sin guardar: F9 guarda" : "Guardado")</span>
+                <span class="estado-guardado @(_estado.HayCambios || _estado.Guardado.Activa ? "texto-tenue" : "texto-exito")">@(_estado.Guardado.Activa ? "Guardando…" : _estado.HayCambios ? "Sin guardar: F9 guarda" : "Guardado")</span>
             }
-            @if (Editable)
+            @if (_estado.Editable)
             {
                 <PermissionGate Required="Inventory.Purchases.Create">
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_guardado.Activa" OnClick="@(() => GuardarAsync(false))">Guardar (F9)</SfButton>
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-save" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.GuardarAsync(false))">Guardar (F9)</SfButton>
                 </PermissionGate>
             }
-            @if (Puede("Discard")) { <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@(() => AbrirMotivo(false))">Descartar</SfButton> }
-            @if (PuedeConfirmar) { <SfButton CssClass="e-primary" IconCss="e-icons e-check" Disabled="@_guardado.Activa" OnClick="@ConfirmarAsync">Confirmar (F10)</SfButton> }
-            @if (Puede("Void")) { <SfButton CssClass="e-outline" Disabled="@_guardado.Activa" OnClick="@(() => AbrirMotivo(true))">Anular el registro</SfButton> }
-            <AnularLaCompra Documento="@_doc?.Document" Anulada="@(() => CargarAsync(_doc!.Document.PublicId))" />
-            <ImprimirDocumentoDeCompra Documento="@_doc?.Document.PublicId" />
+            @if (_estado.Puede("Discard")) { <SfButton CssClass="e-outline" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.AbrirMotivo(false))">Descartar</SfButton> }
+            @if (_estado.PuedeConfirmar) { <SfButton CssClass="e-primary" IconCss="e-icons e-check" Disabled="@_estado.Guardado.Activa" OnClick="@_estado.ConfirmarAsync">Confirmar (F10)</SfButton> }
+            @if (_estado.Puede("Void")) { <SfButton CssClass="e-outline" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.AbrirMotivo(true))">Anular el registro</SfButton> }
+            <AnularLaCompra Documento="@_estado.Doc?.Document" Anulada="@(() => _estado.CargarAsync(_estado.Doc!.Document.PublicId))" />
+            <ImprimirDocumentoDeCompra Documento="@_estado.Doc?.Document.PublicId" />
         </div>
     </div>
 
-    <IndicadorDeCarga Cargando="@(_carga.Activa || _guardado.Activa)" Texto="@(_guardado.Activa ? "Guardando…" : "Cargando…")">
+    <IndicadorDeCarga Cargando="@(_estado.Carga.Activa || _estado.Guardado.Activa)" Texto="@(_estado.Guardado.Activa ? "Guardando…" : "Cargando…")">
         @* US7 (T539): lo que dijo Contabilidad antes de confirmar, con quién corrige cada hallazgo. *@
-        <ResultadoDeValidacionPrevia @ref="_validacion" Documento="@_doc?.Document.PublicId" />
-        <ImpactoEnCostos Documento="@_doc?.Document.PublicId" Fecha="@_doc?.Document.OperationDate" Borrador="@(_doc?.Document.Status == 0)" Version="@_doc?.Document.RowVersion" />
-        @if (_doc?.Document is { Status: 1 } && _doc.Match?.Any(m => m.Status == EstadosDelCruce.Retenida) == true)
+        <ResultadoDeValidacionPrevia @ref="_estado.Validacion" Documento="@_estado.Doc?.Document.PublicId" />
+        <ImpactoEnCostos Documento="@_estado.Doc?.Document.PublicId" Fecha="@_estado.Doc?.Document.OperationDate" Borrador="@(_estado.Doc?.Document.Status == 0)" Version="@_estado.Doc?.Document.RowVersion" />
+        @if (_estado.Doc?.Document is { Status: 1 } && _estado.Doc.Match?.Any(m => m.Status == EstadosDelCruce.Retenida) == true)
         {
             <p class="aviso aviso-info">En aprobación: hay líneas retenidas por el cruce a tres vías. Véalas en la pestaña «Cruce» y decídalas en <a href="/inventario/aprobaciones">Aprobaciones</a>.</p>
         }
-        @if (_doc?.Match is { Count: > 0 })
+        @if (_estado.Doc?.Match is { Count: > 0 })
         {
             <div class="toolbar" role="tablist">
-                <button type="button" role="tab" class="@(_pestana == 0 ? "e-btn e-primary" : "e-btn e-outline")" aria-selected="@(_pestana == 0)" @onclick="@(() => _pestana = 0)">Factura</button>
-                <button type="button" role="tab" class="@(_pestana == 1 ? "e-btn e-primary" : "e-btn e-outline")" aria-selected="@(_pestana == 1)" @onclick="@(() => _pestana = 1)">Cruce</button>
+                <button type="button" role="tab" class="@(_estado.Pestana == 0 ? "e-btn e-primary" : "e-btn e-outline")" aria-selected="@(_estado.Pestana == 0)" @onclick="@(() => _estado.Pestana = 0)">Factura</button>
+                <button type="button" role="tab" class="@(_estado.Pestana == 1 ? "e-btn e-primary" : "e-btn e-outline")" aria-selected="@(_estado.Pestana == 1)" @onclick="@(() => _estado.Pestana = 1)">Cruce</button>
             </div>
         }
-        @if (_pestana == 1 && _doc?.Match is { Count: > 0 } cruce)
+        @if (_estado.Pestana == 1 && _estado.Doc?.Match is { Count: > 0 } cruce)
         {
             <div class="tabla-desplazable">
                 <table class="data-grid">
@@ -114,33 +114,33 @@
         else
         {
         <div>
-        @if (Editable && AvisosQueImpiden is { Count: > 0 } avisos)
+        @if (_estado.Editable && _estado.AvisosQueImpiden is { Count: > 0 } avisos)
         {
             <div class="aviso aviso-alerta"><b>Lo que hoy impediría confirmarla:</b><ul>@foreach (var a in avisos) { <li>@a.Message</li> }</ul></div>
         }
 
-        @if (Editable)
+        @if (_estado.Editable)
         {
             <div class="info-card">
-                <IndicadorDeCarga Cargando="@_leyendo.Activa" Texto="Leyendo el XML…" Compacto="true">
+                <IndicadorDeCarga Cargando="@_estado.Leyendo.Activa" Texto="Leyendo el XML…" Compacto="true">
                     <label class="campo campo-ancho">Prellenar desde el XML del proveedor (UBL 2.1, AttachedDocument o ZIP)
-                        <InputFile OnChange="@PrellenarAsync" accept=".xml,.zip" />
+                        <InputFile OnChange="@_estado.PrellenarAsync" accept=".xml,.zip" />
                     </label>
                     <p class="texto-tenue">El archivo se lee y se descarta: no se guarda en el ERP.</p>
-                    @if (_xml?.AlreadyRegistered is { } registrada)
+                    @if (_estado.Xml?.AlreadyRegistered is { } registrada)
                     {
                         <p class="aviso aviso-alerta" role="alert">@registrada</p>
                     }
                     @* 2026-11-13: el valor a pagar del XML junto al que dan sus líneas; un descuento o cargo de la cabecera no se reparte a las líneas. *@
-                    @if (_xml?.Totals is { } tx)
+                    @if (_estado.Xml?.Totals is { } tx)
                     {
                         <p class="texto-apoyo">Valor a pagar del XML: @tx.Payable.ToString("N2") · con las líneas: @tx.FromLines.ToString("N2")@(tx.Difference != 0m ? $" · diferencia: {tx.Difference:N2}" : "")@(tx.HeaderDiscount > 0m ? $" · descuento de la factura: {tx.HeaderDiscount:N2}" : "")</p>
                     }
-                    @foreach (var aviso in _xml?.Warnings ?? [])
+                    @foreach (var aviso in _estado.Xml?.Warnings ?? [])
                     {
                         <p class="aviso aviso-alerta">@aviso</p>
                     }
-                    @if (_nitDesconocido is { } nit)
+                    @if (_estado.NitDesconocido is { } nit)
                     {
                         <p class="aviso aviso-alerta">El NIT @nit del XML no está registrado. Búsquelo en «Proveedor» y créelo con la autorización de datos del titular.</p>
                     }
@@ -150,60 +150,60 @@
 
         <div class="form-grid">
             <label class="campo">Tipo *
-                <select class="e-input" disabled="@(!Editable || _doc is not null)" value="@(_tipo?.ToString() ?? "")" @onchange="@(e => { _tipo = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null; MarcarCambio(); })">
-                    @foreach (var t in _tipos) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
+                <select class="e-input" disabled="@(!_estado.Editable || _estado.Doc is not null)" value="@(_estado.Tipo?.ToString() ?? "")" @onchange="@(e => { _estado.Tipo = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null; _estado.MarcarCambio(); })">
+                    @foreach (var t in _estado.Tipos) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
                 </select>
             </label>
-            <label class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@_proveedor" SeleccionadoChanged="@CambiarProveedorAsync" Deshabilitado="@(!Editable)" AutoEnfocar="@(Id is null)" /></label>
-            <label class="campo">Fecha de registro <input type="date" class="e-input" disabled="@(!Editable)" value="@(_fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _fecha = LeerFecha(e.Value); MarcarCambio(); })" /></label>
-            <label class="campo">Prefijo <input class="e-input" disabled="@(!Editable)" @bind="_prefijo" @bind:after="MarcarCambio" maxlength="10" /></label>
-            <label class="campo">Número * <input class="e-input" disabled="@(!Editable)" @bind="_numero" @bind:after="MarcarCambio" maxlength="20" /></label>
-            <label class="campo campo-ancho">CUFE <input class="e-input" disabled="@(!Editable)" @bind="_cufe" @bind:after="MarcarCambio" maxlength="96" /></label>
-            <label class="campo">Emisión * <input type="date" class="e-input" disabled="@(!Editable)" value="@(_emision?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _emision = LeerFecha(e.Value); MarcarCambio(); })" /></label>
+            <label class="campo campo-ancho">Proveedor * <SelectorDeProveedor Seleccionado="@_estado.Proveedor" SeleccionadoChanged="@_estado.CambiarProveedorAsync" Deshabilitado="@(!_estado.Editable)" AutoEnfocar="@(Id is null)" /></label>
+            <label class="campo">Fecha de registro <input type="date" class="e-input" disabled="@(!_estado.Editable)" value="@(_estado.Fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _estado.Fecha = LeerFecha(e.Value); _estado.MarcarCambio(); })" /></label>
+            <label class="campo">Prefijo <input class="e-input" disabled="@(!_estado.Editable)" @bind="_estado.Prefijo" @bind:after="_estado.MarcarCambio" maxlength="10" /></label>
+            <label class="campo">Número * <input class="e-input" disabled="@(!_estado.Editable)" @bind="_estado.Numero" @bind:after="_estado.MarcarCambio" maxlength="20" /></label>
+            <label class="campo campo-ancho">CUFE <input class="e-input" disabled="@(!_estado.Editable)" @bind="_estado.Cufe" @bind:after="_estado.MarcarCambio" maxlength="96" /></label>
+            <label class="campo">Emisión * <input type="date" class="e-input" disabled="@(!_estado.Editable)" value="@(_estado.Emision?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _estado.Emision = LeerFecha(e.Value); _estado.MarcarCambio(); })" /></label>
             <label class="campo">Forma de pago
-                <select class="e-input" disabled="@(!Editable)" @bind="_forma" @bind:after="MarcarCambio"><option value="Cash">Contado</option><option value="Credit">Crédito</option></select>
+                <select class="e-input" disabled="@(!_estado.Editable)" @bind="_estado.FormaDePago" @bind:after="_estado.MarcarCambio"><option value="Cash">Contado</option><option value="Credit">Crédito</option></select>
             </label>
-            <label class="campo">Vencimiento@(_forma == "Credit" ? " *" : "") <input type="date" class="e-input" disabled="@(!Editable)" value="@(_vence?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _vence = LeerFecha(e.Value); MarcarCambio(); })" /></label>
-            <label class="campo"><input type="checkbox" disabled="@(!Editable)" @bind="_electronica" @bind:after="MarcarCambio" /> Electrónica (exige CUFE)</label>
-            <label class="campo">Municipio (DANE) <input class="e-input" disabled="@(!Editable)" @bind="_municipio" @bind:after="MarcarCambio" maxlength="5" placeholder="el de la bodega" /></label>
-            <label class="campo campo-ancho">Notas <input class="e-input" disabled="@(!Editable)" @bind="_notas" @bind:after="MarcarCambio" maxlength="500" /></label>
+            <label class="campo">Vencimiento@(_estado.FormaDePago == "Credit" ? " *" : "") <input type="date" class="e-input" disabled="@(!_estado.Editable)" value="@(_estado.Vence?.ToString("yyyy-MM-dd"))" @onchange="@(e => { _estado.Vence = LeerFecha(e.Value); _estado.MarcarCambio(); })" /></label>
+            <label class="campo"><input type="checkbox" disabled="@(!_estado.Editable)" @bind="_estado.Electronica" @bind:after="_estado.MarcarCambio" /> Electrónica (exige CUFE)</label>
+            <label class="campo">Municipio (DANE) <input class="e-input" disabled="@(!_estado.Editable)" @bind="_estado.Municipio" @bind:after="_estado.MarcarCambio" maxlength="5" placeholder="el de la bodega" /></label>
+            <label class="campo campo-ancho">Notas <input class="e-input" disabled="@(!_estado.Editable)" @bind="_estado.Notas" @bind:after="_estado.MarcarCambio" maxlength="500" /></label>
         </div>
 
-        @if (Editable)
+        @if (_estado.Editable)
         {
             <div class="info-card">
-                @if (_proveedor is not null)
+                @if (_estado.Proveedor is not null)
                 {
                     <div class="toolbar">
                         <label class="campo">Recepción del proveedor
-                            <select class="e-input" value="@(_recepcion?.ToString() ?? "")" @onchange="@(e => _recepcion = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                            <select class="e-input" value="@(_estado.Recepciones.Elegida?.ToString() ?? "")" @onchange="@(e => _estado.Recepciones.Elegida = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                                 <option value="">Elija…</option>
-                                @foreach (var r in _recepciones) { <option value="@r.Document.PublicId">@r.Document.DisplayNumber · @r.Document.OperationDate.ToString("dd/MM/yyyy") · por facturar @r.PendingToInvoice.ToString("N2")</option> }
+                                @foreach (var r in _estado.Recepciones.Disponibles) { <option value="@r.Document.PublicId">@r.Document.DisplayNumber · @r.Document.OperationDate.ToString("dd/MM/yyyy") · por facturar @r.PendingToInvoice.ToString("N2")</option> }
                             </select>
                         </label>
-                        <SfButton CssClass="e-outline" Disabled="@(_recepcion is null)" OnClick="@TraerRecepcionAsync">Facturar lo pendiente de la recepción</SfButton>
+                        <SfButton CssClass="e-outline" Disabled="@(_estado.Recepciones.Elegida is null)" OnClick="@_estado.Recepciones.TraerAsync">Facturar lo pendiente de la recepción</SfButton>
                     </div>
                 }
-                @if (_asignando is { } destino)
+                @if (_estado.Asignando is { } destino)
                 {
                     <p class="aviso aviso-info">Elija el producto o servicio para la línea del XML «@destino.DescripcionXml»@(destino.CodigoProveedor is { } cp ? $" (código del proveedor {cp})" : "").
-                        <SfButton CssClass="e-flat e-small" OnClick="@(() => _asignando = null)">Cancelar</SfButton></p>
+                        <SfButton CssClass="e-flat e-small" OnClick="@(() => _estado.Asignando = null)">Cancelar</SfButton></p>
                 }
-                <SelectorDeProducto @ref="_selector" Operacion="OperacionDeLaLinea.Compra" IdCampo="factura-producto" FlujoDeLinea="true"
-                                    Etiqueta="Agregar producto o servicio (F2)" Elegido="@AgregarLineaAsync" />
+                <SelectorDeProducto @ref="_estado.Selector" Operacion="OperacionDeLaLinea.Compra" IdCampo="factura-producto" FlujoDeLinea="true"
+                                    Etiqueta="Agregar producto o servicio (F2)" Elegido="@_estado.AgregarLineaAsync" />
             </div>
         }
 
-        <LineasDeCompra @ref="_grilla" Lineas="@_lineas" Editable="@Editable" Prefijo="factura" Catalogo="@_catalogo" ColumnaOrigen="Recepción"
-                        TextoSinOrigen="Sin recepción" TextoSinOrigenDeServicio="Servicio" NotaDeServicio="servicio: no se recibe" Cambio="@MarcarCambio"
-                        ElegirProducto="@ElegirProductoPara"
-                        Resumen="@(_xml is { } x ? $" · el XML: antes de impuestos {x.Totals.TaxExclusive:N2}, con impuestos {x.Totals.TaxInclusive:N2}, a pagar {x.Totals.Payable:N2}" : null)">
+        <LineasDeCompra @ref="_estado.Grilla" Lineas="@_estado.Lineas" Editable="@_estado.Editable" Prefijo="factura" Catalogo="@_estado.Catalogo" ColumnaOrigen="Recepción"
+                        TextoSinOrigen="Sin recepción" TextoSinOrigenDeServicio="Servicio" NotaDeServicio="servicio: no se recibe" Cambio="@_estado.MarcarCambio"
+                        ElegirProducto="@_estado.ElegirProductoPara"
+                        Resumen="@(_estado.Xml is { } x ? $" · el XML: antes de impuestos {x.Totals.TaxExclusive:N2}, con impuestos {x.Totals.TaxInclusive:N2}, a pagar {x.Totals.Payable:N2}" : null)">
             <CeldaDeOrigen Context="l">
                 @if (l.EsServicio)
                 {
                     <span>Servicio</span>
                 }
-                else if (!Editable)
+                else if (!_estado.Editable)
                 {
                     <span>@(l.Origen ?? "Sin recepción")</span>
                 }
@@ -213,73 +213,73 @@
                 }
                 else
                 {
-                    <select class="e-input" tabindex="-1" aria-label="Recepción de la línea" value="@(l.ReceiptLinePublicId?.ToString() ?? "")" @onchange="@(e => CambiarRecepcion(l, e.Value?.ToString()))">
+                    <select class="e-input" tabindex="-1" aria-label="Recepción de la línea" value="@(l.ReceiptLinePublicId?.ToString() ?? "")" @onchange="@(e => _estado.Recepciones.Cambiar(l, e.Value?.ToString()))">
                         <option value="">Sin recepción</option>
-                        @if (l.ReceiptLinePublicId is { } actual && _pendientes.All(p => p.ReceiptLinePublicId != actual))
+                        @if (l.ReceiptLinePublicId is { } actual && _estado.Recepciones.Pendientes.All(p => p.ReceiptLinePublicId != actual))
                         {
                             <option value="@actual">@l.Origen</option>
                         }
-                        @foreach (var p in OpcionesDeRecepcion(l)) { <option value="@p.ReceiptLinePublicId">@p.Recepcion · por facturar @p.Pendiente.ToString("#,##0.####") @p.Unidad</option> }
+                        @foreach (var p in _estado.Recepciones.Opciones(l)) { <option value="@p.ReceiptLinePublicId">@p.Recepcion · por facturar @p.Pendiente.ToString("#,##0.####") @p.Unidad</option> }
                     </select>
-                    @if (DiferenciaConLaRecepcion(l) is { } diferencia)
+                    @if (_estado.Recepciones.Diferencia(l) is { } diferencia)
                     {
                         <div class="texto-alerta">@diferencia</div>
                     }
                 }
             </CeldaDeOrigen>
         </LineasDeCompra>
-        @if (Editable && SinRecepcion.Count > 0)
+        @if (_estado.Editable && _estado.SinRecepcion.Count > 0)
         {
-            <p class="aviso aviso-info">@(SinRecepcion.Count == 1 ? "Un producto no tiene recepción" : $"{SinRecepcion.Count} productos no tienen recepción"): guarde la factura (F9) para que el almacén
+            <p class="aviso aviso-info">@(_estado.SinRecepcion.Count == 1 ? "Un producto no tiene recepción" : $"{_estado.SinRecepcion.Count} productos no tienen recepción"): guarde la factura (F9) para que el almacén
                 la reciba —al abrirla después queda enlazada— o confírmela (F10), que la recibe en la bodega que elija y la confirma en una sola operación.</p>
         }
 
         @* 2026-11-14 / 2026-12-10: lo que no cuadra con el XML se confirma con una nota aclaratoria (decisión del dueño); queda en las notas. *@
-        @if (Editable && (RequiereNota || !string.IsNullOrWhiteSpace(_nota)))
+        @if (_estado.Editable && (_estado.RequiereNota || !string.IsNullOrWhiteSpace(_estado.Nota)))
         {
             <div class="aviso aviso-alerta" role="alert">
-                @if (_motivosXml is { Count: > 0 } motivos)
+                @if (_estado.MotivosDelXml is { Count: > 0 } motivos)
                 {
                     <ul>@foreach (var m in motivos) { <li>@m</li> }</ul>
                 }
-                else if (MotivoLocal() is { Length: > 0 } motivo)
+                else if (_estado.MotivoLocal() is { Length: > 0 } motivo)
                 {
                     <p>@motivo</p>
                 }
-                <label class="campo campo-ancho">Nota aclaratoria @(RequiereNota ? "*" : "")
-                    <textarea class="e-input" rows="2" maxlength="450" @bind="_nota" @bind:after="MarcarCambio" placeholder="Explique la diferencia con el XML del proveedor"></textarea>
+                <label class="campo campo-ancho">Nota aclaratoria @(_estado.RequiereNota ? "*" : "")
+                    <textarea class="e-input" rows="2" maxlength="450" @bind="_estado.Nota" @bind:after="_estado.MarcarCambio" placeholder="Explique la diferencia con el XML del proveedor"></textarea>
                 </label>
             </div>
         }
 
         @* 2026-11-13 / 2026-12-10: si el cálculo deja el IVA por fuera porque el proveedor no es responsable de IVA, el servidor no confirma sin
            que quien registra lo acepte. Si la factura trae IVA, lo que falta es el perfil tributario del proveedor (Personas). *@
-        @if (Editable && AvisoSinIva is { } sinIva)
+        @if (_estado.Editable && _estado.AvisoSinIva is { } sinIva)
         {
             <div class="aviso aviso-alerta" role="alert">
                 <p>@sinIva</p>
                 <label class="campo-check">
-                    <input type="checkbox" checked="@_aceptaSinIva" @onchange="@(e => _aceptaSinIva = e.Value is true)" />
+                    <input type="checkbox" checked="@_estado.AceptaSinIva" @onchange="@(e => _estado.AceptaSinIva = e.Value is true)" />
                     La factura del proveedor no trae IVA: confirmarla sin IVA.
                 </label>
             </div>
         }
 
-        <IndicadorDeCarga Cargando="@_calculo.Calculando" Texto="Calculando impuestos…" Compacto="true">
-            @if (Editable && _calculo.Error is { } errorDeCalculo)
+        <IndicadorDeCarga Cargando="@_estado.Calculo.Calculando" Texto="Calculando impuestos…" Compacto="true">
+            @if (_estado.Editable && _estado.Calculo.Error is { } errorDeCalculo)
             {
                 <p class="texto-tenue">Los impuestos se calculan cuando la factura está completa: @errorDeCalculo</p>
             }
-            <ImpuestosDeCompra Renglones="@Renglones" Totales="@Totales" />
+            <ImpuestosDeCompra Renglones="@_estado.Renglones" Totales="@_estado.Totales" />
         </IndicadorDeCarga>
 
-        @if (_doc?.CostAdjustments is { Count: > 0 } ajustes)
+        @if (_estado.Doc?.CostAdjustments is { Count: > 0 } ajustes)
         {
             <h4>Diferencias de costo con la recepción</h4>
             <ul>@foreach (var a in ajustes) { <li>@a.Product.Code · @a.Product.Name: @a.Difference.ToString("N2")</li> }</ul>
         }
 
-        @if (_doc?.RadianEvents is { Count: > 0 } eventos)
+        @if (_estado.Doc?.RadianEvents is { Count: > 0 } eventos)
         {
             <h4>Eventos RADIAN</h4>
             <div class="tabla-desplazable">
@@ -299,7 +299,7 @@
                                     @if (e.Status is 0 or 1)
                                     {
                                         <PermissionGate Required="Inventory.Purchases.RegisterRadianEvent">
-                                            <SfButton CssClass="e-flat" OnClick="@(() => AbrirEvento(e))">@(e.Status == 0 ? "Registrar que se emitió por fuera" : "Corregir")</SfButton>
+                                            <SfButton CssClass="e-flat" OnClick="@(() => _estado.Eventos.Abrir(e))">@(e.Status == 0 ? "Registrar que se emitió por fuera" : "Corregir")</SfButton>
                                         </PermissionGate>
                                     }
                                 </td>
@@ -309,12 +309,12 @@
                 </table>
             </div>
         }
-        @if (EventosPorEmitir.Count > 0)
+        @if (_estado.Eventos.PorEmitir.Count > 0)
         {
             <PermissionGate Required="Inventory.Purchases.EmitRadianEvent">
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@EmitirAsync">Emitir acuse y recibo</SfButton>
-                    <span class="texto-tenue">El ERP emite @string.Join(" y ", EventosPorEmitir.Select(EventosRadian.Evento)) por el canal de facturación electrónica; el recibo del bien exige la recepción confirmada.</span>
+                    <SfButton CssClass="e-primary" Disabled="@_estado.Guardado.Activa" OnClick="@_estado.Eventos.EmitirAsync">Emitir acuse y recibo</SfButton>
+                    <span class="texto-tenue">El ERP emite @string.Join(" y ", _estado.Eventos.PorEmitir.Select(EventosRadian.Evento)) por el canal de facturación electrónica; el recibo del bien exige la recepción confirmada.</span>
                 </div>
             </PermissionGate>
         }
@@ -322,37 +322,37 @@
         }
     </IndicadorDeCarga>
     <div class="ventana-pie">
-        <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
+        <BarraDeAtajos Comandos="@_estado.Comandos" Ejecutar="@Tecla" />
     </div>
-    <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" AlCerrar="#factura-producto" Elegido="@(async p => { await CambiarProveedorAsync(p); _grilla?.Enfocar("#factura-producto"); })" />
+    <VentanaDeTercero @bind-Visible="_estado.BuscarProveedor" Titulo="Buscar proveedor (F4)" AlCerrar="#factura-producto" Elegido="@(async p => { await _estado.CambiarProveedorAsync(p); _estado.Grilla?.Enfocar("#factura-producto"); })" />
 </div>
 
-<AvisoDeCambiosSinGuardar @ref="_avisoDeSalida" HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />
+<AvisoDeCambiosSinGuardar @ref="_estado.AvisoDeSalida" HayCambios="@(_estado.Editable && _estado.HayCambios)" GuardarAsync="@(() => _estado.GuardarAsync(true))" />
 
 @* 2026-12-11 (decisión del dueño): la mercancía sin recepción se recibe al confirmar, en una sola operación del servidor. *@
-<SfDialog @bind-Visible="_mostrarRecibir" Header="Recibir y confirmar" Width="600px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.MostrarRecibir" Header="Recibir y confirmar" Width="600px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Recibiendo y confirmando…">
+            <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Recibiendo y confirmando…">
                 <p class="texto-apoyo">Estos productos no tienen recepción. Se reciben en la bodega que elija, con la cantidad y el precio de la factura, y la factura
                     se confirma enlazada a esa recepción, todo en una operación. Lo que ya tiene recepción la conserva.</p>
-                <ul>@foreach (var l in SinRecepcion) { <li>@l.Producto · @l.Cantidad.ToString("#,##0.####") @l.Unidad</li> }</ul>
+                <ul>@foreach (var l in _estado.SinRecepcion) { <li>@l.Producto · @l.Cantidad.ToString("#,##0.####") @l.Unidad</li> }</ul>
                 <div class="form-grid">
                     <label class="campo">Bodega que recibe *
-                        <select class="e-input" value="@(_bodegaQueRecibe?.ToString() ?? "")" @onchange="@(e => _bodegaQueRecibe = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                        <select class="e-input" value="@(_estado.BodegaQueRecibe?.ToString() ?? "")" @onchange="@(e => _estado.BodegaQueRecibe = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
                             <option value="">Elija…</option>
-                            @foreach (var b in _bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
+                            @foreach (var b in _estado.Bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
                         </select>
                     </label>
                     <label class="campo">Tipo de recepción *
-                        <select class="e-input" value="@(_tipoDeRecepcion?.ToString() ?? "")" @onchange="@(e => _tipoDeRecepcion = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
-                            @foreach (var t in _tiposDeRecepcion) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
+                        <select class="e-input" value="@(_estado.TipoDeRecepcion?.ToString() ?? "")" @onchange="@(e => _estado.TipoDeRecepcion = Guid.TryParse(e.Value?.ToString(), out var g) ? g : null)">
+                            @foreach (var t in _estado.TiposDeRecepcion) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
                         </select>
                     </label>
                 </div>
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _bodegaQueRecibe is null || _tipoDeRecepcion is null)" OnClick="@RecibirYConfirmarAsync">Recibir y confirmar</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarRecibir = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || _estado.BodegaQueRecibe is null || _estado.TipoDeRecepcion is null)" OnClick="@_estado.RecibirYConfirmarAsync">Recibir y confirmar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.MostrarRecibir = false)">Cancelar</SfButton>
                 </div>
                 <p class="texto-tenue">Si el almacén la va a recibir, cancele y guarde la factura (F9): cuando confirme la recepción, ábrala y quedará enlazada.</p>
             </IndicadorDeCarga>
@@ -360,37 +360,37 @@
     </DialogTemplates>
 </SfDialog>
 
-<SfDialog @bind-Visible="_mostrarEvento" Header="Evento RADIAN emitido por fuera" Width="560px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.Eventos.Mostrar" Header="Evento RADIAN emitido por fuera" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
-                <p class="texto-apoyo">@EventosRadian.Evento(_evento) · anote dónde y cuándo lo emitió la cooperativa.</p>
+            <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Guardando…">
+                <p class="texto-apoyo">@EventosRadian.Evento(_estado.Eventos.Codigo) · anote dónde y cuándo lo emitió la cooperativa.</p>
                 <div class="form-grid">
-                    <label class="campo">Fecha * <input type="date" class="e-input" value="@(_eventoFecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => _eventoFecha = LeerFecha(e.Value))" /></label>
+                    <label class="campo">Fecha * <input type="date" class="e-input" value="@(_estado.Eventos.Fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => _estado.Eventos.Fecha = LeerFecha(e.Value))" /></label>
                     <label class="campo">Fuente *
-                        <select class="e-input" @bind="_eventoFuente"><option value="DianPortal">Portal de la DIAN</option><option value="SupplierPortal">Portal del proveedor</option></select>
+                        <select class="e-input" @bind="_estado.Eventos.Fuente"><option value="DianPortal">Portal de la DIAN</option><option value="SupplierPortal">Portal del proveedor</option></select>
                     </label>
-                    <label class="campo campo-ancho">CUDE <input class="e-input" @bind="_eventoCude" maxlength="96" /></label>
-                    <label class="campo campo-ancho">Notas <input class="e-input" @bind="_eventoNotas" maxlength="300" /></label>
+                    <label class="campo campo-ancho">CUDE <input class="e-input" @bind="_estado.Eventos.Cude" maxlength="96" /></label>
+                    <label class="campo campo-ancho">Notas <input class="e-input" @bind="_estado.Eventos.Notas" maxlength="300" /></label>
                 </div>
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _eventoFecha is null)" OnClick="@RegistrarEventoAsync">Registrar</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarEvento = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || _estado.Eventos.Fecha is null)" OnClick="@_estado.Eventos.RegistrarAsync">Registrar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.Eventos.Mostrar = false)">Cancelar</SfButton>
                 </div>
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
 </SfDialog>
 
-<SfDialog @bind-Visible="_mostrarMotivo" Header="@(_anular ? "Anular el registro de la factura" : "Descartar el borrador")" Width="520px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.MostrarMotivo" Header="@(_estado.Anular ? "Anular el registro de la factura" : "Descartar el borrador")" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
-                <p class="texto-apoyo">@(_anular ? "Se anula el registro (documento contrario): su número queda libre y los eventos RADIAN no cambian. Con notas vigentes no se anula." : "El borrador queda descartado con su motivo.")</p>
-                <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
+            <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Guardando…">
+                <p class="texto-apoyo">@(_estado.Anular ? "Se anula el registro (documento contrario): su número queda libre y los eventos RADIAN no cambian. Con notas vigentes no se anula." : "El borrador queda descartado con su motivo.")</p>
+                <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_estado.Motivo" maxlength="500" /></label>
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@AplicarMotivoAsync">Aceptar</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarMotivo = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Guardado.Activa || string.IsNullOrWhiteSpace(_estado.Motivo))" OnClick="@_estado.AplicarMotivoAsync">Aceptar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.MostrarMotivo = false)">Cancelar</SfButton>
                 </div>
             </IndicadorDeCarga>
         </Content>
@@ -399,134 +399,25 @@
 </PermissionGate>
 
 @code {
-    /// <summary>Lo pendiente de facturar de una línea de recepción del proveedor, en la unidad de la recepción.</summary>
-    private sealed record PendienteDeRecepcion(Guid ReceiptLinePublicId, Guid ProductPublicId, string Producto, Guid UnitPublicId, string Unidad, string Recepcion,
-        decimal Pendiente, decimal Precio);
-
     [Parameter] public Guid? Id { get; set; }
 
-    /// <summary><c>DocumentLinkKind.InvoiceOfReceipt</c>.</summary>
-    private const int VinculoFacturaDeRecepcion = 6;
-
-    private const string MercanciaSinRecepcion = "Inventory.Purchase.GoodsWithoutReceipt";
-    private const string ProveedorNoResponsableDeIva = "Inventory.Purchase.SupplierNotVatResponsible";
-    private const string RequiereNotaAclaratoria = "Inventory.Purchase.XmlClarificationRequired";
-
-    // 2026-11-23 / 2026-12-10: la ventana transaccional común y su mapa de teclas.
-    private TablaDeComandos? _comandos;
+    // 036 (etapa 4): la lógica vive en EstadoDeLaFacturaDeProveedor y sus piezas (Components/Compras).
+    private EstadoDeLaFacturaDeProveedor _estado = default!;
     private DotNetObjectReference<FacturaProveedor>? _referenciaNet;
     private int? _registroDeTeclas;
-    private SelectorDeProducto? _selector;
-    private LineasDeCompra? _grilla;
-    private AvisoDeCambiosSinGuardar? _avisoDeSalida;
-    private bool _buscarProveedor;
 
-    private bool HayVentanaAbierta => _selector?.VentanaAbierta == true || _buscarProveedor || _mostrarEvento || _mostrarMotivo || _mostrarRecibir;
+    protected override void OnInitialized() =>
+        _estado = new EstadoDeLaFacturaDeProveedor(Compras, Inventario, Notification, Nav, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
 
-    private readonly EstadoDeCarga _leyendo = new();
-
-    /// <summary>El último XML leído (sus totales, avisos y si la factura ya estaba registrada); sus líneas van a la grilla.</summary>
-    private PrellenadoDeFacturaDto? _xml;
-    private List<PendienteDeRecepcion> _pendientes = [];
-    private LineaDeCompraEnPantalla? _asignando;
-    private List<string>? _motivosXml;
-
-    /// <summary>2026-12-11: las líneas de mercancía que la persona dejó «Sin recepción» (el enlace automático no las vuelve a tomar).</summary>
-    private HashSet<LineaDeCompraEnPantalla> _sinRecepcionElegida = new(ReferenceEqualityComparer.Instance);
-
-    /// <summary>2026-12-11: «Recibir y confirmar»: dónde y con qué tipo se recibe la mercancía sin recepción.</summary>
-    private bool _mostrarRecibir;
-    private Guid? _bodegaQueRecibe, _tipoDeRecepcion;
-    private List<BodegaDto> _bodegas = [];
-    private List<TipoDeDocumentoDto> _tiposDeRecepcion = [];
-    private readonly ClaveDeOperacion _claveRecibir = new();
-
-    private readonly EstadoDeCarga _carga = new(), _guardado = new();
-    private readonly ClaveDeOperacion _claveGuardar = new(), _claveConfirmar = new(), _claveMotivo = new(), _claveEvento = new();
-    private CatalogoDeLineasDeCompra _catalogo = null!;
-    private CalculoEnVivoDeCompra _calculo = null!;
-    private DocumentoDeCompraDto? _doc;
-    private ResultadoDeValidacionPrevia? _validacion;
-    private List<TipoDeDocumentoDto> _tipos = [];
-    private List<ResumenDeRecepcionDto> _recepciones = [];
-    private List<LineaDeCompraEnPantalla> _lineas = [];
-    private PersonSearchPicker.PersonSearchItem? _proveedor;
-    private Guid? _tipo, _recepcion;
-    private DateOnly? _fecha, _emision, _vence, _eventoFecha;
-    private string? _prefijo, _numero, _cufe, _municipio, _notas, _nota, _motivo, _nitDesconocido, _eventoCude, _eventoNotas;
-    private string _forma = "Cash", _eventoFuente = "DianPortal";
-    private bool _electronica, _mostrarMotivo, _anular, _mostrarEvento, _cargado;
-    private int _evento, _pestana;
-    private readonly ClaveDeOperacion _claveEmision = new();
-
-    // 2026-12-10: lo escrito y lo guardado se cuentan; lo calculado en vivo vale mientras sea de un cambio posterior a lo guardado.
-    private int _cambiosLocales, _cambiosGuardados;
-    private bool HayCambios => _cambiosLocales != _cambiosGuardados;
-    private IReadOnlyList<AvisoDeInventarioDto> _avisosDelGuardado = [];
-    private string? _sinIvaAlConfirmar;
-    private bool _aceptaSinIva;
-
-    /// <summary>Los eventos RADIAN pendientes (o rechazados) que el ERP puede emitir, en orden: el 030 antes que el 032.</summary>
-    private IReadOnlyList<int> EventosPorEmitir => _doc?.RadianEvents is { Count: > 0 } eventos && _doc.Document.Status == 2
-        ? [.. eventos.Where(e => e.Status is 0 or 3).Select(e => e.EventCode).OrderBy(c => c)]
-        : [];
-    private bool _corregir;
-
-    private string Titulo => _doc is null ? "Registrar factura de proveedor" : $"Factura de proveedor {_doc.Document.DisplayNumber ?? "(borrador)"} · {TextosDeInventario.Estado(_doc.Document.Status)}";
-    private bool Editable => _doc is null || Puede("Edit");
-    private bool Puede(string accion) => _doc?.Document.AllowedActions.Contains(accion) == true;
-    private bool PuedeConfirmar => Puede("Confirm") || _doc is null;
-
-    private bool EnVivo => Editable && _calculo.EsMasNuevoQue(_cambiosGuardados);
-    private IReadOnlyList<RenglonDeImpuestoDto> Renglones => EnVivo ? _calculo.Ultimo!.TaxLines : _doc?.Document.TaxLines ?? [];
-    private TotalesDeDocumentoDto? Totales => EnVivo ? _calculo.Ultimo!.Totals : _doc?.Document.Totals;
-
-    private IReadOnlyList<AvisoDeInventarioDto> Avisos => EnVivo
-        ? _calculo.Ultimo!.Warnings
-        : [.. (_doc?.Document.Warnings ?? []).Concat(_avisosDelGuardado).DistinctBy(a => (a.Code, a.Message))];
-
-    /// <summary>2026-12-11: la mercancía sin recepción no impide: la pantalla la explica y F10 la recibe.</summary>
-    private IReadOnlyList<AvisoDeInventarioDto> AvisosQueImpiden => [.. Avisos.Where(a => a.Code is not (ProveedorNoResponsableDeIva or MercanciaSinRecepcion))];
-
-    private string? AvisoSinIva => Avisos.FirstOrDefault(a => a.Code == ProveedorNoResponsableDeIva)?.Message ?? _sinIvaAlConfirmar;
-
-    /// <summary>2026-12-11: la mercancía de la factura que no tiene recepción (F10 la recibe).</summary>
-    private List<LineaDeCompraEnPantalla> SinRecepcion =>
-        [.. _lineas.Where(l => l.ProductPublicId is not null && !l.EsServicio && l.ReceiptLinePublicId is null)];
-
-    /// <summary>Lo que pide la nota aclaratoria antes de confirmar: un descuento o cargo de la cabecera, una unidad que el producto no tiene o lo que respondió el servidor.</summary>
-    private bool RequiereNota => _xml is { } x && (x.Totals.HeaderDiscount > 0m || x.Totals.HeaderCharges > 0m || _lineas.Any(l => l.DelXml && l.SinUnidad) || _motivosXml is not null);
-
-    private string MotivoLocal()
-    {
-        var partes = new List<string>();
-        if (_xml is { } x && (x.Totals.HeaderDiscount > 0m || x.Totals.HeaderCharges > 0m))
-            partes.Add($"El XML trae {(x.Totals.HeaderDiscount > 0m ? $"un descuento de {x.Totals.HeaderDiscount:N2}" : $"cargos de {x.Totals.HeaderCharges:N2}")} a nivel de la factura, que no se reparte a las líneas.");
-        var sinUnidad = _lineas.Count(l => l.DelXml && l.SinUnidad);
-        if (sinUnidad > 0) partes.Add(sinUnidad == 1 ? "Un producto no tiene la unidad en que factura el proveedor: al confirmar se avisa al supervisor." : $"{sinUnidad} productos no tienen la unidad en que factura el proveedor: al confirmar se avisa al supervisor.");
-        return string.Join(" ", partes);
-    }
-
-    private TablaDeComandos ArmarComandos() => new(
-    [
-        new("F2", "producto", () => _selector?.TeclaF2Async() ?? Task.CompletedTask, () => Editable && _pestana == 0 && _selector is not null && !HayVentanaAbierta),
-        new("F4", "proveedor", () => { _buscarProveedor = true; return Task.CompletedTask; }, () => Editable && !HayVentanaAbierta),
-        new("F9", "guardar", () => GuardarAsync(false), () => Editable && !_guardado.Activa && !HayVentanaAbierta),
-        new("F10", "confirmar", ConfirmarAsync, () => PuedeConfirmar && _lineas.Count > 0 && !_guardado.Activa && !HayVentanaAbierta,
-            PorQueNo: () => PuedeConfirmar && _lineas.Count == 0 ? "Lea el XML, traiga lo pendiente de una recepción o agregue un producto." : null),
-        new("Ctrl+Delete", "quitar línea", () => _grilla?.QuitarActivaAsync() ?? Task.CompletedTask, () => Editable && _grilla?.LineaActiva is >= 0,
-            TeclaVisible: "Ctrl+Supr", PorQueNo: () => Editable ? "Elija primero una línea." : null),
-        new("Escape", "volver a la lista", () => { Nav.NavigateTo("/compras/facturas-proveedor"); return Task.CompletedTask; }, () => !HayVentanaAbierta, TeclaVisible: "Esc"),
-    ]);
+    protected override Task OnParametersSetAsync() => _estado.AbrirAsync(Id);
 
     /// <summary>Lo que avisa teclado.js (o un botón de la barra): una tecla de la tabla de comandos.</summary>
     [JSInvokable]
     public Task Tecla(string tecla) => InvokeAsync(async () =>
     {
-        _comandos ??= ArmarComandos();
         try
         {
-            var r = await _comandos.EjecutarAsync(tecla);
+            var r = await _estado.Comandos.EjecutarAsync(tecla);
             if (r.Aviso is { } aviso) await Notification.WarningAsync(aviso);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -539,18 +430,17 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_registroDeTeclas is not null) return;
-        _comandos ??= ArmarComandos();
         _referenciaNet = DotNetObjectReference.Create(this);
         try
         {
-            _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, new[] { "F2", "F4", "F9", "F10", "Ctrl+Delete", "Escape" });
+            _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, EstadoDeLaFacturaDeProveedor.TeclasRegistradas);
         }
         catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas del documento no se registraron"); _registroDeTeclas = -1; }
     }
 
     public async ValueTask DisposeAsync()
     {
-        _calculo.Dispose();
+        _estado.Dispose();
         if (_registroDeTeclas is > 0)
         {
             try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
@@ -558,559 +448,6 @@
             catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
         }
         _referenciaNet?.Dispose();
-    }
-
-    protected override void OnInitialized()
-    {
-        _catalogo = new CatalogoDeLineasDeCompra(Inventario);
-        _calculo = new CalculoEnVivoDeCompra(Compras, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
-    }
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (_cargado && _doc?.Document.PublicId == Id) return;
-        using var carga = _carga.Iniciar();
-        if (!_cargado)
-        {
-            var tipos = await Inventario.ListarTiposAsync(grupo: 1);
-            _tipos = tipos.IsSuccess ? [.. (tipos.Value ?? []).Where(t => t.IsActive && t.Class == ClasesDeCompra.Factura)] : [];
-            _tiposDeRecepcion = tipos.IsSuccess ? [.. (tipos.Value ?? []).Where(t => t.IsActive && t.Class == ClasesDeCompra.Recepcion)] : [];
-            var bodegas = await Inventario.ListarBodegasAsync();
-            _bodegas = bodegas.IsSuccess ? [.. (bodegas.Value ?? []).Where(b => !b.IsTransit && b.IsActive)] : [];
-            _cargado = true;
-        }
-        if (Id is { } id) await CargarAsync(id);
-        else
-        {
-            _doc = null;
-            _tipo = _tipos.FirstOrDefault()?.PublicId;
-            _fecha = _emision = DateOnly.FromDateTime(DateTime.Today);
-            _calculo.Limpiar();
-            _cambiosGuardados = _cambiosLocales;
-        }
-    }
-
-    /// <summary>2026-12-10: cualquier cambio de la pantalla. Cuenta y programa el cálculo de los impuestos.</summary>
-    private void MarcarCambio()
-    {
-        _cambiosLocales++;
-        _calculo.Programar(_cambiosLocales, () =>
-            _tipo is null || _proveedor is null || string.IsNullOrWhiteSpace(_numero) || _lineas.Count == 0
-            || _lineas.Any(l => l.ProductPublicId is null || l.UnitPublicId is null)
-                ? (null, null)
-                : (_doc?.Document.PublicId, Pedido()));
-    }
-
-    private async Task CargarAsync(Guid id)
-    {
-        var r = await Compras.ObtenerFacturaAsync(id);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar la factura."); return; }
-        var doc = r.Value;
-        if (_doc?.Document.PublicId != id)
-        {
-            _avisosDelGuardado = [];
-            _sinIvaAlConfirmar = null;
-            _aceptaSinIva = false;
-        }
-        // 2026-12-11: lo que se acaba de guardar vuelve en el mismo orden; lo del XML y lo que la persona dejó sin recepción se conserva.
-        var anteriores = _doc is null || _doc.Document.PublicId == id ? _lineas : [];
-        _doc = doc;
-        var d = doc.Document;
-        _tipo = d.DocumentType.PublicId;
-        _fecha = d.OperationDate;
-        _proveedor = SelectorDeProveedor.Desde(d.Counterparty);
-        _municipio = doc.OperationMunicipalityDaneCode;
-        (_notas, _nota) = ReglasDeLineasDeCompra.SepararNotas(d.Notes);
-        if (doc.SupplierInvoice is { } s)
-        {
-            _prefijo = s.Prefix; _numero = s.Number; _cufe = s.Cufe; _emision = s.IssueDate; _vence = s.DueDate; _forma = s.PaymentForm; _electronica = s.IsElectronic;
-        }
-        _lineas = d.Lines.OrderBy(l => l.LineNumber).Select(l => new LineaDeCompraEnPantalla
-        {
-            LinePublicId = l.LinePublicId, ProductPublicId = l.Product.PublicId, Producto = $"{l.Product.Code} · {l.Product.Name}",
-            UnitPublicId = l.Unit.PublicId, Unidad = l.Unit.Code, Cantidad = l.Quantity, Precio = l.UnitPrice ?? 0m, Descuento = l.DiscountAmount ?? 0m,
-            PrecioConocido = true,
-            ReceiptLinePublicId = l.Links.FirstOrDefault(v => v.Kind == VinculoFacturaDeRecepcion)?.LinePublicId,
-            Origen = l.Links.FirstOrDefault(v => v.Kind == VinculoFacturaDeRecepcion)?.DisplayNumber,
-        }).ToList();
-        ReglasDeLineasDeCompra.ConservarDelXml(anteriores, _lineas);
-        var elegidas = new HashSet<LineaDeCompraEnPantalla>(ReferenceEqualityComparer.Instance);
-        for (var i = 0; i < _lineas.Count && i < anteriores.Count; i++)
-            if (_sinRecepcionElegida.Contains(anteriores[i]) && _lineas[i].ReceiptLinePublicId is null) elegidas.Add(_lineas[i]);
-        _sinRecepcionElegida = elegidas;
-        if (Editable) await _catalogo.CompletarAsync(_lineas);
-        _calculo.Limpiar();
-        _cambiosGuardados = _cambiosLocales;
-        await CargarRecepcionesAsync();
-        // La mercancía guardada sin recepción que el almacén ya recibió queda enlazada (se guarda con F9 o al confirmar).
-        if (Editable && EnlazarConRecepciones() is > 0 and var enlazadas)
-        {
-            MarcarCambio();
-            await Notification.InfoAsync(enlazadas == 1
-                ? "Un producto quedó enlazado con su recepción: revíselo y guarde (F9)."
-                : $"{enlazadas} productos quedaron enlazados con su recepción: revíselos y guarde (F9).");
-        }
-    }
-
-    private async Task CambiarProveedorAsync(PersonSearchPicker.PersonSearchItem? proveedor)
-    {
-        var otro = proveedor?.PublicId != _proveedor?.PublicId;
-        _proveedor = proveedor;
-        _nitDesconocido = null;
-        _sinIvaAlConfirmar = null;
-        _aceptaSinIva = false;
-        // Las recepciones del proveedor anterior no son de esta factura: lo no guardado se desenlaza y se vuelve a enlazar con las del nuevo.
-        if (otro)
-            foreach (var l in _lineas.Where(l => l.LinePublicId is null && l.ReceiptLinePublicId is not null))
-                (l.ReceiptLinePublicId, l.Origen) = (null, null);
-        await CargarRecepcionesAsync();
-        EnlazarConRecepciones();
-        MarcarCambio();
-    }
-
-    /// <summary>Las recepciones confirmadas del proveedor con algo por facturar y lo pendiente de cada una de sus líneas.</summary>
-    private async Task CargarRecepcionesAsync()
-    {
-        _recepciones = [];
-        _pendientes = [];
-        if (_proveedor is null || !Editable) return;
-        var r = await Compras.ListarRecepcionesAsync(new FiltroDeCompras { SupplierPersonPublicId = _proveedor.PublicId, Status = 2, PageSize = 100 });
-        _recepciones = r.IsSuccess ? [.. r.Value!.Items.Where(x => x.PendingToInvoice > 0m)] : [];
-        await CargarPendientesAsync();
-    }
-
-    /// <summary>Las líneas de la recepción con lo que falta por facturar, en su unidad, a su precio y con su parte del descuento de la
-    /// recepción (2026-11-13: antes iban sin descuento; el neto superaba al de la recepción y nacía una diferencia de precio falsa).
-    /// </summary>
-    private async Task TraerRecepcionAsync()
-    {
-        if (_recepcion is not { } id) return;
-        var r = await Compras.ObtenerRecepcionAsync(id);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer la recepción."); return; }
-        var nuevas = new List<LineaDeCompraEnPantalla>();
-        foreach (var l in r.Value.Document.Lines.OrderBy(x => x.LineNumber))
-        {
-            var pendiente = r.Value.LineBalances.FirstOrDefault(s => s.LinePublicId == l.LinePublicId)?.PendingToInvoice ?? 0m;
-            if (pendiente <= 0m || _lineas.Any(x => x.ReceiptLinePublicId == l.LinePublicId)) continue;
-            nuevas.Add(new LineaDeCompraEnPantalla
-            {
-                ProductPublicId = l.Product.PublicId, Producto = $"{l.Product.Code} · {l.Product.Name}", UnitPublicId = l.Unit.PublicId, Unidad = l.Unit.Code,
-                ReceiptLinePublicId = l.LinePublicId, Origen = r.Value.Document.DisplayNumber,
-                Cantidad = l.Factor == 0m ? pendiente : Math.Round(pendiente / l.Factor, 4), Precio = l.UnitPrice ?? 0m, PrecioConocido = true,
-                Descuento = DescuentosDeCompra.Proporcional(l.DiscountAmount, pendiente, l.QuantityBase),
-            });
-        }
-        if (nuevas.Count == 0) { await Notification.InfoAsync($"La recepción {r.Value.Document.DisplayNumber} no tiene nada pendiente por facturar."); return; }
-        await _catalogo.CompletarAsync(nuevas);
-        _lineas.AddRange(nuevas);
-        MarcarCambio();
-    }
-
-    /// <summary>
-    /// 2026-12-11: lo elegido en el selector (mercancía o servicio). Con una línea del XML esperando su producto, va a esa línea; si no, una línea
-    /// nueva (el mismo producto leído otra vez suma su cantidad). La mercancía se enlaza sola con lo pendiente de sus recepciones.
-    /// </summary>
-    private async Task AgregarLineaAsync(ProductoElegido elegido)
-    {
-        if (_grilla is null) return;
-        if (_asignando is { } destino && _lineas.Contains(destino))
-        {
-            _asignando = null;
-            await _grilla.AsignarAManoAsync(destino, elegido);
-        }
-        else
-        {
-            _asignando = null;
-            await _grilla.AgregarAsync(elegido);
-        }
-        if (EnlazarConRecepciones() > 0) MarcarCambio();
-    }
-
-    private void ElegirProductoPara(LineaDeCompraEnPantalla linea)
-    {
-        _asignando = linea;
-        _grilla?.Enfocar("#factura-producto");
-    }
-
-    /// <summary>
-    /// El XML se lee en el servidor y se descarta: sólo vuelve lo que se puede prellenar. Con el proveedor elegido usa sus equivalencias.
-    /// 2026-12-11 (decisión del dueño): sus líneas van a la grilla como en la compra directa; la que ya estaba (traída de una recepción o leída
-    /// antes) toma los valores del XML, y la mercancía se enlaza sola con lo pendiente de las recepciones del proveedor.
-    /// </summary>
-    private async Task PrellenarAsync(InputFileChangeEventArgs e)
-    {
-        using var carga = _leyendo.Iniciar();
-        using var memoria = new MemoryStream();
-        try
-        {
-            await e.File.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024).CopyToAsync(memoria);
-        }
-        catch (IOException ex)
-        {
-            await Notification.ErrorAsync($"No se pudo leer el archivo: {ex.Message}");
-            return;
-        }
-        var r = await Compras.PrellenarAsync(e.File.Name, memoria.ToArray(), proveedor: _proveedor?.PublicId);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo leer el archivo."); return; }
-        var x = r.Value;
-        _xml = x;
-        _motivosXml = null;
-        _asignando = null;
-        _prefijo = x.Prefix; _numero = x.Number; _cufe = x.Cufe; _emision = x.IssueDate; _vence = x.DueDate; _forma = x.PaymentForm == "Credit" ? "Credit" : "Cash";
-        _electronica = x.Cufe is not null;
-        if (x.Supplier.PersonPublicId is { } persona)
-        {
-            if (_proveedor?.PublicId != persona)
-                await CambiarProveedorAsync(new PersonSearchPicker.PersonSearchItem { PublicId = persona, IdentificationNumber = x.Supplier.DocumentNumber, FullName = x.Supplier.Name });
-            _nitDesconocido = null;
-        }
-        else _nitDesconocido = x.Supplier.DocumentNumber;
-
-        // Las líneas de un XML leído antes y sin guardar se retiran; las demás pueden tomar los valores de este.
-        _lineas.RemoveAll(l => l.DelXml && l.LinePublicId is null);
-        var tomadas = new HashSet<LineaDeCompraEnPantalla>(ReferenceEqualityComparer.Instance);
-        var nuevas = 0;
-        foreach (var l in x.Lines)
-        {
-            var leida = await _catalogo.DesdeXmlAsync(l);
-            var existente = leida.ProductPublicId is { } producto
-                ? _lineas.FirstOrDefault(o => o.ProductPublicId == producto && !tomadas.Contains(o))
-                : null;
-            if (existente is null)
-            {
-                _lineas.Add(leida);
-                tomadas.Add(leida);
-                nuevas++;
-                continue;
-            }
-            // La línea que ya estaba conserva su unidad y su recepción y toma la cantidad, el precio y lo leído del XML.
-            (existente.Cantidad, existente.Precio, existente.Descuento, existente.PrecioConocido) = (leida.Cantidad, leida.Precio, leida.Descuento, true);
-            (existente.DelXml, existente.CodigoProveedor, existente.DescripcionXml, existente.UnidadXml) = (true, leida.CodigoProveedor, leida.DescripcionXml, leida.UnidadXml);
-            (existente.Emparejado, existente.Recordar, existente.SinUnidad) = (leida.Emparejado, leida.Recordar, leida.SinUnidad);
-            tomadas.Add(existente);
-        }
-        var enlazadas = EnlazarConRecepciones();
-        MarcarCambio();
-        var sinProducto = _lineas.Count(l => l.ProductPublicId is null);
-        var sinRecepcion = SinRecepcion.Count;
-        await Notification.InfoAsync($"Factura {x.Prefix}{x.Number} leída: {x.Lines.Count} línea(s), total {x.Totals.Payable:N2}"
-            + $"{(enlazadas > 0 ? $"; {enlazadas} enlazada(s) con su recepción" : "")}"
-            + $"{(sinProducto > 0 ? $"; {sinProducto} sin reconocer: use «Elegir producto»" : "")}"
-            + $"{(sinRecepcion > 0 ? $"; {sinRecepcion} producto(s) sin recepción: F10 los recibe" : "")}.");
-        if (x.AlreadyRegistered is { } registrada) await Notification.WarningAsync(registrada);
-    }
-
-    // ------------------------------------------------------------------ la recepción de cada línea (2026-12-11) --
-
-    /// <summary>Lo pendiente de facturar de cada línea de las recepciones del proveedor que tienen algo por facturar.</summary>
-    private async Task CargarPendientesAsync()
-    {
-        _pendientes = [];
-        foreach (var r in _recepciones)
-        {
-            var d = await Compras.ObtenerRecepcionAsync(r.Document.PublicId);
-            if (!d.IsSuccess || d.Value is null) continue;
-            foreach (var l in d.Value.Document.Lines.OrderBy(x => x.LineNumber))
-            {
-                var pendiente = d.Value.LineBalances.FirstOrDefault(s => s.LinePublicId == l.LinePublicId)?.PendingToInvoice ?? 0m;
-                if (pendiente <= 0m) continue;
-                _pendientes.Add(new PendienteDeRecepcion(l.LinePublicId, l.Product.PublicId, $"{l.Product.Code} · {l.Product.Name}", l.Unit.PublicId, l.Unit.Code,
-                    d.Value.Document.DisplayNumber ?? string.Empty, l.Factor == 0m ? pendiente : Math.Round(pendiente / l.Factor, 4), l.UnitPrice ?? 0m));
-            }
-        }
-    }
-
-    /// <summary>¿Otra línea de la factura ya tomó esa línea de recepción?</summary>
-    private bool Usada(Guid lineaDeRecepcion, LineaDeCompraEnPantalla salvo) =>
-        _lineas.Any(o => !ReferenceEquals(o, salvo) && o.ReceiptLinePublicId == lineaDeRecepcion);
-
-    /// <summary>Las líneas de recepción pendientes del mismo producto que no tomó otra línea.</summary>
-    private List<PendienteDeRecepcion> OpcionesDeRecepcion(LineaDeCompraEnPantalla l) =>
-        [.. _pendientes.Where(p => p.ProductPublicId == l.ProductPublicId && !Usada(p.ReceiptLinePublicId, l))];
-
-    /// <summary>
-    /// La mercancía sin recepción toma la primera línea pendiente libre del mismo producto —la de la misma unidad y cantidad, si la hay; si no,
-    /// la de la misma unidad—, salvo la que la persona dejó «Sin recepción». Devuelve cuántas enlazó.
-    /// </summary>
-    private int EnlazarConRecepciones()
-    {
-        var enlazadas = 0;
-        foreach (var l in _lineas.Where(l => l.ReceiptLinePublicId is null && l.ProductPublicId is not null && !l.EsServicio && !_sinRecepcionElegida.Contains(l)))
-        {
-            var libres = OpcionesDeRecepcion(l);
-            var p = libres.FirstOrDefault(p => p.UnitPublicId == l.UnitPublicId && p.Pendiente == l.Cantidad)
-                    ?? libres.FirstOrDefault(p => p.UnitPublicId == l.UnitPublicId)
-                    ?? libres.FirstOrDefault();
-            if (p is null) continue;
-            Enlazar(l, p);
-            enlazadas++;
-        }
-        return enlazadas;
-    }
-
-    /// <summary>La línea contra la recepción: toma su unidad (el servidor factura en la unidad de la línea recibida).</summary>
-    private static void Enlazar(LineaDeCompraEnPantalla l, PendienteDeRecepcion p)
-    {
-        l.ReceiptLinePublicId = p.ReceiptLinePublicId;
-        l.Origen = p.Recepcion;
-        if (l.UnitPublicId != p.UnitPublicId) CatalogoDeLineasDeCompra.FijarUnidad(l, p.UnitPublicId, p.Unidad);
-    }
-
-    private void CambiarRecepcion(LineaDeCompraEnPantalla l, string? valor)
-    {
-        if (Guid.TryParse(valor, out var id) && _pendientes.FirstOrDefault(p => p.ReceiptLinePublicId == id) is { } p)
-        {
-            Enlazar(l, p);
-            _sinRecepcionElegida.Remove(l);
-        }
-        else if (!Guid.TryParse(valor, out _))
-        {
-            (l.ReceiptLinePublicId, l.Origen) = (null, null);
-            _sinRecepcionElegida.Add(l);
-        }
-        MarcarCambio();
-    }
-
-    /// <summary>Lo que la línea trae distinto de lo pendiente de su recepción (la cantidad en la unidad recibida, el precio recibido).</summary>
-    private string? DiferenciaConLaRecepcion(LineaDeCompraEnPantalla l)
-    {
-        if (l.ReceiptLinePublicId is not { } id || _pendientes.FirstOrDefault(p => p.ReceiptLinePublicId == id) is not { } p) return null;
-        var partes = new List<string>();
-        if (Math.Abs(l.Cantidad - p.Pendiente) > 0.0001m)
-            partes.Add($"queda por facturar {p.Pendiente:#,##0.####} {p.Unidad}{(l.DelXml && !string.IsNullOrWhiteSpace(l.UnidadXml) ? $" (el XML viene en {l.UnidadXml})" : "")}");
-        if (p.Precio > 0m && Math.Abs(l.Precio - p.Precio) > 0.005m) partes.Add($"recibido a {p.Precio:N2}");
-        return partes.Count == 0 ? null : string.Join(" · ", partes);
-    }
-
-    private BorradorDeCompraRequest Pedido() => new(_tipo!.Value, _fecha, null, _proveedor?.PublicId, null, null,
-        ReglasDeLineasDeCompra.UnirNotas(_notas, _nota), _doc?.Document.RowVersion,
-        _lineas.Select(l => new LineaDeCompraRequest(l.LinePublicId, l.ReceiptLinePublicId is null ? l.ProductPublicId!.Value : Guid.Empty,
-            l.ReceiptLinePublicId is null ? l.UnitPublicId!.Value : Guid.Empty, l.Cantidad, l.Precio, DiscountAmount: l.Descuento > 0m ? l.Descuento : null,
-            ReceiptLinePublicId: l.ReceiptLinePublicId)).ToList(),
-        OperationMunicipalityDaneCode: string.IsNullOrWhiteSpace(_municipio) ? null : _municipio.Trim(),
-        Supplier: new DocumentoDelProveedorRequest(string.IsNullOrWhiteSpace(_prefijo) ? null : _prefijo.Trim(), _numero?.Trim() ?? "",
-            string.IsNullOrWhiteSpace(_cufe) ? null : _cufe.Trim(), _emision ?? DateOnly.FromDateTime(DateTime.Today), _vence, _forma, _electronica));
-
-    /// <summary>Lo leído del XML para el control al confirmar (las líneas del XML que quedaron en la factura, con su producto).</summary>
-    private XmlDeCompraRequest? XmlParaConfirmar() => _xml is { } x
-        ? new XmlDeCompraRequest(x.Totals.TaxInclusive, x.Lines.Sum(l => l.Taxes.Sum(t => t.Amount)), x.Totals.HeaderDiscount, x.Totals.HeaderCharges,
-            string.IsNullOrWhiteSpace(_nota) ? null : _nota.Trim(),
-            [.. _lineas.Where(l => l.DelXml && l.ProductPublicId is not null && l.UnitPublicId is not null).Select(ReglasDeLineasDeCompra.LineaDelXml)])
-        : null;
-
-    private async Task<bool> GuardarAsync(bool silencioso)
-    {
-        if (_tipo is null) { await Notification.WarningAsync("Elija el tipo de factura."); return false; }
-        if (_lineas.FirstOrDefault(l => l.ProductPublicId is null || l.UnitPublicId is null) is { } sinProducto)
-        {
-            await Notification.WarningAsync($"La línea del XML «{sinProducto.DescripcionXml}» no tiene producto: use «Elegir producto» o quítela.");
-            return false;
-        }
-        var version = _cambiosLocales;
-        using var guardado = _guardado.Iniciar();
-        var r = await Compras.GuardarAsync(ComprasClient.Rutas.Facturas, _doc?.Document.PublicId, Pedido(), _claveGuardar);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el borrador."); return false; }
-        var nueva = _doc is null;
-        await CargarAsync(r.Value.PublicId);
-        _avisosDelGuardado = r.Value.Warnings;
-        _cambiosGuardados = version;
-        if (!silencioso) await Notification.SuccessAsync("Borrador guardado.");
-        if (nueva)
-        {
-            _avisoDeSalida?.PermitirSalida();
-            Nav.NavigateTo($"/compras/facturas-proveedor/{r.Value.PublicId}", replace: true);
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// 2026-12-10: F10 guarda lo que falte —también una factura nueva— y confirma, con lo mismo que pide la compra directa: a crédito, el
-    /// vencimiento; lo que no cuadra con el XML, la nota aclaratoria; y si el proveedor no es responsable de IVA, la aceptación.
-    /// 2026-12-11: con mercancía sin recepción, pregunta dónde recibirla y lo hace todo en una operación (<see cref="RecibirYConfirmarAsync"/>).
-    /// </summary>
-    private async Task ConfirmarAsync()
-    {
-        if (_lineas.Count == 0) { await Notification.WarningAsync("Lea el XML, traiga lo pendiente de una recepción o agregue un producto."); return; }
-        if (!await ListaParaConfirmarAsync()) return;
-        if (Editable && SinRecepcion.Count > 0)
-        {
-            _bodegaQueRecibe ??= _bodegas.FirstOrDefault(b => b.IsDefault)?.PublicId ?? _bodegas.FirstOrDefault()?.PublicId;
-            _tipoDeRecepcion ??= _tiposDeRecepcion.FirstOrDefault()?.PublicId;
-            _mostrarRecibir = true;
-            return;
-        }
-        if (Editable && (_doc is null || HayCambios) && !await GuardarAsync(true)) return;
-        if (_doc is null) return;
-        if (!Puede("Confirm")) { await Notification.WarningAsync("La factura no se puede confirmar en su estado."); return; }
-        if (_validacion is not null && !await _validacion.ValidarAsync(_doc.Document.PublicId)) return;
-        using var guardado = _guardado.Iniciar();
-        var r = await Compras.ConfirmarCompraAsync(ComprasClient.Rutas.Facturas, _doc.Document.PublicId, _doc.Document.RowVersion,
-            AvisoSinIva is not null && _aceptaSinIva, XmlParaConfirmar(), _claveConfirmar);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            if (await AtenderRechazoAsync(r.ErrorCode, r.ErrorMessage, r.Data)) return;
-            if (_validacion?.MostrarRechazo(r) != true) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar la factura.");
-            return;
-        }
-        _validacion?.Limpiar();
-        await Notification.SuccessAsync(r.Value.Status == 1 ? "Quedó en aprobación." : $"Factura {r.Value.DisplayNumber} registrada.");
-        _avisosDelGuardado = [];
-        _sinIvaAlConfirmar = null;
-        _motivosXml = null;
-        _xml = null;
-        await CargarAsync(_doc.Document.PublicId);
-    }
-
-    /// <summary>Lo que se revisa en pantalla antes de confirmar (con o sin recibir): el vencimiento, los productos y la nota aclaratoria.</summary>
-    private async Task<bool> ListaParaConfirmarAsync()
-    {
-        if (!Editable) return true;
-        if (_forma == "Credit" && _vence is null) { await Notification.WarningAsync("La factura es a crédito: indique su vencimiento."); return false; }
-        if (_lineas.FirstOrDefault(l => l.ProductPublicId is null || l.UnitPublicId is null) is { } sinProducto)
-        {
-            await Notification.WarningAsync($"La línea del XML «{sinProducto.DescripcionXml}» no tiene producto: use «Elegir producto» o quítela.");
-            return false;
-        }
-        if (RequiereNota && string.IsNullOrWhiteSpace(_nota))
-        {
-            await Notification.WarningAsync("Escriba la nota aclaratoria: lo que no cuadra con el XML del proveedor se confirma con ella.");
-            return false;
-        }
-        return true;
-    }
-
-    /// <summary>
-    /// El proveedor sin IVA y lo que no cuadra con el XML no confirman nada: la pantalla los muestra para aceptar o escribir la nota y volver a
-    /// confirmar. Verdadero si lo atendió.
-    /// </summary>
-    private async Task<bool> AtenderRechazoAsync(string? codigo, string? mensaje, System.Text.Json.JsonElement? data)
-    {
-        if (codigo == ProveedorNoResponsableDeIva)
-        {
-            _sinIvaAlConfirmar = mensaje;
-            _aceptaSinIva = false;
-            await Notification.WarningAsync("El proveedor no es responsable de IVA: acepte que la factura va sin IVA para confirmarla.");
-            return true;
-        }
-        if (codigo == RequiereNotaAclaratoria)
-        {
-            _motivosXml = Motivos(data) ?? [mensaje ?? "La factura no cuadra con el XML del proveedor."];
-            await Notification.WarningAsync("La factura no cuadra con el XML del proveedor: escriba la nota aclaratoria y vuelva a confirmar.");
-            return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// 2026-12-11 (decisión del dueño): recibe la mercancía sin recepción en la bodega elegida, la enlaza y confirma la factura, en una sola
-    /// operación del servidor (un error no deja nada guardado). Lo ya guardado de la factura se reemplaza con lo de la pantalla.
-    /// </summary>
-    private async Task RecibirYConfirmarAsync()
-    {
-        if (_tipo is null || _bodegaQueRecibe is not { } bodega || _tipoDeRecepcion is not { } tipoDeRecepcion) return;
-        if (!await ListaParaConfirmarAsync()) return;
-        using var guardado = _guardado.Iniciar();
-        var version = _cambiosLocales;
-        var r = await Compras.RecibirYConfirmarFacturaAsync(new RecibirYConfirmarFacturaRequest(_doc?.Document.PublicId, Pedido(), tipoDeRecepcion, bodega,
-            AvisoSinIva is not null && _aceptaSinIva, XmlParaConfirmar()), _claveRecibir);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            _mostrarRecibir = false;
-            if (await AtenderRechazoAsync(r.ErrorCode, r.ErrorMessage, r.Data)) return;
-            if (_validacion?.MostrarRechazo(r) != true) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo recibir y confirmar la factura.");
-            return;
-        }
-        _mostrarRecibir = false;
-        _validacion?.Limpiar();
-        var v = r.Value;
-        await Notification.SuccessAsync(v.Status == 1
-            ? $"La recepción {v.Receipt.DisplayNumber ?? ""} quedó en aprobación; la factura se confirma con la última aprobación."
-            : $"Recepción {v.Receipt.DisplayNumber} y factura {v.SupplierInvoice.DisplayNumber} confirmadas.");
-        _avisosDelGuardado = [];
-        _sinIvaAlConfirmar = null;
-        _motivosXml = null;
-        _xml = null;
-        _cambiosGuardados = version;
-        if (_doc is null)
-        {
-            _avisoDeSalida?.PermitirSalida();
-            Nav.NavigateTo($"/compras/facturas-proveedor/{v.SupplierInvoice.PublicId}", replace: true);
-        }
-        else await CargarAsync(v.SupplierInvoice.PublicId);
-    }
-
-    /// <summary>Los motivos que devolvió el servidor (<c>data.reasons</c>).</summary>
-    private static List<string>? Motivos(System.Text.Json.JsonElement? data) =>
-        data is { ValueKind: System.Text.Json.JsonValueKind.Object } d && d.TryGetProperty("reasons", out var razones) && razones.ValueKind == System.Text.Json.JsonValueKind.Array
-            ? razones.EnumerateArray().Select(m => m.GetString()).OfType<string>().ToList()
-            : null;
-
-    private void AbrirEvento(EventoRadianDto e)
-    {
-        _evento = e.EventCode;
-        _corregir = e.Status == 1;
-        _eventoFecha = e.Date ?? DateOnly.FromDateTime(DateTime.Today);
-        _eventoFuente = e.Source is "SupplierPortal" ? "SupplierPortal" : "DianPortal";
-        _eventoCude = e.Cude;
-        _eventoNotas = e.Notes;
-        _mostrarEvento = true;
-    }
-
-    private async Task RegistrarEventoAsync()
-    {
-        if (_doc is null || _eventoFecha is null) return;
-        using var guardado = _guardado.Iniciar();
-        var r = await Compras.RegistrarEventoRadianAsync(_doc.Document.PublicId,
-            new RegistrarEventoRadianRequest(_evento, _eventoFecha.Value, _eventoFuente, string.IsNullOrWhiteSpace(_eventoCude) ? null : _eventoCude,
-                string.IsNullOrWhiteSpace(_eventoNotas) ? null : _eventoNotas, _corregir), _claveEvento);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el evento."); return; }
-        _mostrarEvento = false;
-        await Notification.SuccessAsync("Evento registrado.");
-        await CargarAsync(_doc.Document.PublicId);
-    }
-
-    /// <summary>I5 (T815; api.md §14.8): el ERP emite los eventos pendientes por el canal (202: quedan pendientes y los lleva el procesador).</summary>
-    private async Task EmitirAsync()
-    {
-        if (_doc is null || EventosPorEmitir.Count == 0) return;
-        using var guardado = _guardado.Iniciar();
-        var r = await Compras.EmitirEventosRadianAsync(_doc.Document.PublicId, EventosPorEmitir, _claveEmision);
-        if (!r.IsSuccess)
-        {
-            await Notification.ErrorAsync(r.ErrorCode == "ElectronicInvoicing.NotReady"
-                ? $"{r.ErrorMessage} Falta: {string.Join(", ", r.Dato<List<string>>("missing") ?? [])}."
-                : r.ErrorMessage ?? "No se pudieron emitir los eventos.");
-            return;
-        }
-        await Notification.SuccessAsync($"{r.Value?.Events.Count ?? 0} evento(s) enviados al canal: se verán emitidos cuando la DIAN los valide.");
-        await CargarAsync(_doc.Document.PublicId);
-    }
-
-    private void AbrirMotivo(bool anular)
-    {
-        _anular = anular;
-        _motivo = null;
-        _mostrarMotivo = true;
-    }
-
-    private async Task AplicarMotivoAsync()
-    {
-        if (_doc is null || string.IsNullOrWhiteSpace(_motivo)) return;
-        using var guardado = _guardado.Iniciar();
-        if (_anular)
-        {
-            var r = await Compras.AnularAsync(ComprasClient.Rutas.Facturas, _doc.Document.PublicId, _motivo, _claveMotivo);
-            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo anular."); return; }
-            await Notification.SuccessAsync($"Registro anulado con {r.Value?.DisplayNumber}.");
-        }
-        else
-        {
-            var r = await Compras.DescartarAsync(ComprasClient.Rutas.Facturas, _doc.Document.PublicId, _motivo, _claveMotivo);
-            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descartar."); return; }
-            await Notification.SuccessAsync("Borrador descartado.");
-        }
-        _mostrarMotivo = false;
-        await CargarAsync(_doc.Document.PublicId);
     }
 
     private static DateOnly? LeerFecha(object? valor) =>
