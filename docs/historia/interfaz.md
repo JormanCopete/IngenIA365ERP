@@ -251,4 +251,5 @@
 - **Lo que no cuadra con el XML** estaba escrito dos veces, igual; ahora está una vez, en `ReglasDelXmlDeCompra`.
 - **Un defecto de antes, sin tocar**: `ResultadoDeValidacionPrevia` no se vuelve a pintar al terminar la consulta. El indicador «Preguntando a
   Contabilidad…» queda encendido y, si Contabilidad rechaza el documento, el motivo no aparece. Se comprobó con una prueba del componente, que no
-  quedó en el repositorio; en el navegador sólo se vio el indicador. Lo usan Compras, los ajustes y los traslados de Inventario.
+  quedó en el repositorio; en el navegador sólo se vio el indicador. Compra directa no hace esa consulta; las demás
+  pantallas de Compras que confirman, los ajustes y los traslados, sí.
