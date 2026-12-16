@@ -255,7 +255,10 @@ a los 10 días hábiles sin regresos.
       clases de estado; recorrido propio, `EstadoDeCuentaConElKitRecorrido`, con las mismas teclas. Digitar, 101 % del tiempo de hoy por tecla;
       F8 y Ctrl+Alt+S abren unos 25 ms más tarde y pasan de 110 %: lo decide el dueño en T422. Ver `aprobacion/estado-de-cuenta.md`.)*
 - [ ] T422 [US5] Estado de cuenta — validación y retiro.
-- [ ] T425 [US5] Sesiones de caja y cierre — partir `Pages/Recaudo/Sesiones.razor` y `CierreDeCaja.razor`.
+- [x] T425 [US5] Sesiones de caja y cierre — partir `Pages/Recaudo/Sesiones.razor` y `CierreDeCaja.razor`. *(La lógica pasó a
+      `Components/Recaudo/`: `EstadoDeMiCaja` con sus piezas `MovimientoDeMiCaja`, `RecepcionDeEntrega` y `ReclasificacionDeMedio`, y
+      `EstadoDelCierreDeCaja`. Las dos pantallas quedan por debajo de 400 líneas. Recorrido nuevo, `VentanasDeMiCajaRecorrido`, grabado antes
+      de partir: las ventanas y los modos del arqueo que el recorrido de la etapa 1 no abre. Capturas idénticas.)*
 - [ ] T426 [US5] Sesiones de caja y cierre — versión con el kit detrás del interruptor.
 - [ ] T427 [US5] Sesiones de caja y cierre — validación y retiro.
 

@@ -23,7 +23,7 @@
     <div class="page-header">
         <h3>Mi caja</h3>
         <div class="toolbar">
-            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@ActualizarAsync">Actualizar</SfButton>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_estado.Carga.Activa" OnClick="@ActualizarAsync">Actualizar</SfButton>
             <PermissionGate Required="Receipts.Session.View">
                 <a class="e-btn e-flat" href="/recaudo/cajas">Cajas del día</a>
                 <a class="e-btn e-flat" href="/recaudo/cierre-del-dia">Cierre del día</a>
@@ -33,28 +33,28 @@
 
     <PendientesDeRecaudo />
 
-    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Buscando su caja…">
-        @if (_actual is not { } s)
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Buscando su caja…">
+        @if (_estado.Actual is not { } s)
         {
-            @if (!_carga.Activa)
+            @if (!_estado.Carga.Activa)
             {
-                <AperturaDeCaja Cajas="@_opcionesDeCaja" Denominaciones="@_denominaciones" Forma="@_politica.FormaDelEfectivo" Ocupado="@_guardado.Activa"
+                <AperturaDeCaja Cajas="@_estado.OpcionesDeCaja" Denominaciones="@_estado.Denominaciones" Forma="@_estado.Politica.FormaDelEfectivo" Ocupado="@_estado.Guardado.Activa"
                                 AyudaDeLaCaja="La caja donde va a recibir el dinero hoy."
                                 AyudaDeLaBase="El efectivo que recibe para dar vueltas; no es recaudo. Si la caja trabaja con fondo fijo, tiene que ser igual al fondo. Sin efectivo, deje 0."
-                                Abrir="@AbrirAsync" />
+                                Abrir="@_estado.AbrirAsync" />
             }
         }
         else
         {
             <MiCajaAbierta Caja="@($"{s.CollectionPointCode} · caja {s.CashBoxCode}")" Dia="@s.BusinessDate" AbiertaEl="@s.OpenedAt" Base="@s.OpeningBase"
-                           Esperados="@_esperados" Ciego="@(_esperado?.AlgunoCiego == true)" UrlParaCerrar="@UrlDelCierre(s)">
+                           Esperados="@_estado.Esperados" Ciego="@(_estado.Esperado?.AlgunoCiego == true)" UrlParaCerrar="@EstadoDeMiCaja.UrlDelCierre(s)">
                 <Avisos>
                     @if (s.Status == SesionesClient.EstadoOlvidada)
                     {
                         <p class="aviso aviso-alerta">Esta caja quedó abierta después de la hora de corte y ya no recibe pagos. Ciérrela con «Arquear y cerrar».</p>
                     }
                     @* 2026-11-23, caja única: la caja del punto de venta abre y cierra con esta sesión. *@
-                    @if (_cajaUnica is { Enabled: true, PosCashRegisterPublicId: not null } cu)
+                    @if (_estado.CajaUnica is { Enabled: true, PosCashRegisterPublicId: not null } cu)
                     {
                         @if (cu.PosSessionOpen)
                         {
@@ -71,15 +71,15 @@
                         {
                             <p class="aviso aviso-alerta">Caja única: la caja del punto de venta de esta caja no está abierta.
                                 @* 2026-12-07: qué faltó al abrirla (la apertura de la sesión o el último intento con el botón). *@
-                                @if (_motivoDelPuntoDeVenta is { } motivo)
+                                @if (_estado.MotivoDelPuntoDeVenta is { } motivo)
                                 {
                                     <br /><span>@motivo</span>
                                 }
-                                <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@AbrirCajaDelPuntoDeVentaAsync">Abrir la caja del punto de venta</SfButton></p>
+                                <SfButton CssClass="e-flat" Disabled="@_estado.Guardado.Activa" OnClick="@_estado.AbrirCajaDelPuntoDeVentaAsync">Abrir la caja del punto de venta</SfButton></p>
                         }
                     }
                     @* 2026-12-01, Caja.EntregaConConfirmacion: lo que le entregaron y tiene que contar, y lo que entregó y todavía no reciben. *@
-                    @foreach (var e in _entregas)
+                    @foreach (var e in _estado.Entregas)
                     {
                         @if (e.Incoming)
                         {
@@ -90,7 +90,7 @@
                                     <span>Al confirmarlo pasa a la caja fuerte.</span>
                                 }
                                 <PermissionGate Required="Receipts.Session.Move">
-                                    <SfButton CssClass="e-primary" Disabled="@_guardado.Activa" OnClick="@(() => AbrirRecepcion(e))">Recibir</SfButton>
+                                    <SfButton CssClass="e-primary" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.Entrega.Abrir(e))">Recibir</SfButton>
                                 </PermissionGate></p>
                         }
                         else
@@ -98,7 +98,7 @@
                             <p class="aviso aviso-info">Entregó <strong>@e.Amount.ToString("N0")</strong> a @e.Counterpart (@e.Number): por recibir. Su caja no cierra hasta que
                                 lo confirmen.
                                 <PermissionGate Required="Receipts.Session.Move">
-                                    <SfButton CssClass="e-flat" Disabled="@_guardado.Activa" OnClick="@(() => AbrirDevolucion(e))">Retirar la entrega</SfButton>
+                                    <SfButton CssClass="e-flat" Disabled="@_estado.Guardado.Activa" OnClick="@(() => _estado.Entrega.AbrirDevolucion(e))">Retirar la entrega</SfButton>
                                 </PermissionGate></p>
                         }
                     }
@@ -113,30 +113,30 @@
                     @if (s.Status is 1 or 5)
                     {
                         <PermissionGate Required="Receipts.Session.Close">
-                            <a class="e-btn @(s.Status == 5 ? "e-primary" : "e-outline")" href="@UrlDelCierre(s)">Arquear y cerrar</a>
+                            <a class="e-btn @(s.Status == 5 ? "e-primary" : "e-outline")" href="@EstadoDeMiCaja.UrlDelCierre(s)">Arquear y cerrar</a>
                         </PermissionGate>
                     }
                     @if (s.Status == 1)
                     {
                         <PermissionGate Required="Receipts.Session.Move">
-                            <SfButton CssClass="e-outline" OnClick="@AbrirMovimientoAsync">Movimiento de efectivo</SfButton>
+                            <SfButton CssClass="e-outline" OnClick="@_estado.Movimiento.AbrirAsync">Movimiento de efectivo</SfButton>
                         </PermissionGate>
                         <PermissionGate Required="Receipts.Session.Reclassify">
-                            <SfButton CssClass="e-flat" OnClick="@(() => CambiarReclasificacionVisible(true))">Reclasificar un medio</SfButton>
+                            <SfButton CssClass="e-flat" OnClick="@(() => _estado.Reclasificacion.CambiarVisible(true))">Reclasificar un medio</SfButton>
                         </PermissionGate>
                     }
                 </Acciones>
             </MiCajaAbierta>
 
             @* 2026-12-03 (pedido del dueño): los movimientos de efectivo de hoy —entregas, recepciones, caja fuerte— con su comprobante para imprimir. *@
-            @if (_movimientosDeEfectivo.Count > 0)
+            @if (_estado.MovimientosDeEfectivo.Count > 0)
             {
                 <div class="info-card">
                     <h4>Movimientos de efectivo de esta caja</h4>
                     <table class="data-grid">
                         <thead><tr><th>Número</th><th>Hora</th><th>Movimiento</th><th>Con la caja</th><th class="num">Valor</th><th>Motivo</th><th></th></tr></thead>
                         <tbody>
-                            @foreach (var mv in _movimientosDeEfectivo)
+                            @foreach (var mv in _estado.MovimientosDeEfectivo)
                             {
                                 <tr>
                                     <td>@mv.Number</td>
@@ -149,8 +149,8 @@
                                         @* 2026-12-04: la consignación al banco (Kind 8) se imprime con su documento de egreso; su anulación (9), desde Egresos. *@
                                         @if (mv.Kind != 9)
                                         {
-                                            <SfButton CssClass="e-flat" IconCss="e-icons e-print" Disabled="@_guardado.Activa"
-                                                      OnClick="@(() => mv.Kind == 8 ? ImprimirEgresoAsync(mv.PublicId, mv.Number) : ImprimirMovimientoAsync(mv.PublicId, mv.Number))">Imprimir</SfButton>
+                                            <SfButton CssClass="e-flat" IconCss="e-icons e-print" Disabled="@_estado.Guardado.Activa"
+                                                      OnClick="@(() => mv.Kind == 8 ? _estado.ImprimirEgresoAsync(mv.PublicId, mv.Number) : _estado.ImprimirMovimientoAsync(mv.PublicId, mv.Number))">Imprimir</SfButton>
                                         }
                                     </td>
                                 </tr>
@@ -165,7 +165,7 @@
             {
                 <PuntosDeVentaAbiertos Sesion="@s.PublicId" />
                 @* 2026-12-04, Caja.CorreccionDelCuadre: en la caja principal, las solicitudes de los cajeros para reabrir su caja. *@
-                <SolicitudesDeReapertura @ref="_solicitudesDeReapertura" Cambio="@CargarAsync" />
+                <SolicitudesDeReapertura @ref="_solicitudesDeReapertura" Cambio="@_estado.CargarAsync" />
             }
         }
     </IndicadorDeCarga>
@@ -180,48 +180,48 @@
    la configuración de la oficina (Recaudo → Configuración → Bóvedas): con «caja principal» se le entrega el efectivo a la caja principal; la caja fuerte o
    bóveda guarda el efectivo y su saldo se ve como referencia. 2026-12-03: la entrega a otra caja se cuenta como diga Caja.FormaDeConteoDelEfectivo; lo que
    toca la caja fuerte, por billetes. *@
-<VentanaDeMovimientoDeEfectivo @bind-Visible="_movimientoVisible" Ocupado="@_guardado.Activa" Opciones="@OpcionesDeMovimiento().ToList()"
-                               @bind-Opcion="_opcion" @bind-Motivo="_motivo" MotivoMaximo="500" FormaDelEfectivo="@_politica.FormaDelEfectivo"
-                               SoloBilletes="@(!EsEntregaACaja)" Denominaciones="@_denominaciones" Billetes="@_movimiento"
-                               @bind-PorBilletes="_movimientoPorBilletes" @bind-Valor="_movimientoValor" Registrar="@MoverAsync">
+<VentanaDeMovimientoDeEfectivo @bind-Visible="_estado.Movimiento.Visible" Ocupado="@_estado.Guardado.Activa" Opciones="@_estado.Movimiento.Opciones().ToList()"
+                               @bind-Opcion="_estado.Movimiento.Opcion" @bind-Motivo="_estado.Motivo" MotivoMaximo="500" FormaDelEfectivo="@_estado.Politica.FormaDelEfectivo"
+                               SoloBilletes="@(!_estado.Movimiento.EsEntregaACaja)" Denominaciones="@_estado.Denominaciones" Billetes="@_estado.Movimiento.Billetes"
+                               @bind-PorBilletes="_estado.Movimiento.PorBilletes" @bind-Valor="_estado.Movimiento.Valor" Registrar="@_estado.Movimiento.RegistrarAsync">
     <Avisos>
-        @if (_destinos?.Message is { } aviso)
+        @if (_estado.Movimiento.Destinos?.Message is { } aviso)
         {
             <p class="aviso aviso-alerta">@aviso</p>
         }
-        @if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: null } sinAbrir)
+        @if (_estado.Movimiento.Destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: null } sinAbrir)
         {
             <p class="aviso aviso-info">La caja principal @sinAbrir.CashBoxCode no está abierta hoy: cuando abra, aquí podrá entregarle el efectivo.</p>
         }
-        @if (_destinos?.Vault is { } fuerte)
+        @if (_estado.Movimiento.Destinos?.Vault is { } fuerte)
         {
-            <p class="texto-apoyo">Saldo de la @NombreDeLaBoveda: <strong>@LecturaDeValor.MostrarMonto(fuerte.Balance)</strong>@(fuerte.Usable ? "" : $" · {fuerte.NotUsableReason}")</p>
+            <p class="texto-apoyo">Saldo de la @_estado.Movimiento.NombreDeLaBoveda: <strong>@LecturaDeValor.MostrarMonto(fuerte.Balance)</strong>@(fuerte.Usable ? "" : $" · {fuerte.NotUsableReason}")</p>
         }
     </Avisos>
     <Campos>
-        @if (_opcion == OpcionOtraCaja)
+        @if (_estado.Movimiento.Opcion == MovimientoDeMiCaja.OpcionOtraCaja)
         {
             <label class="campo">Caja que recibe
-                <select class="e-input" @bind="_contraparte">
+                <select class="e-input" @bind="_estado.Movimiento.Contraparte">
                     <option value="">Elija la caja…</option>
-                    @foreach (var o in _otrasAbiertas) { <option value="@o.PublicId">@o.CashBoxCode · @o.CashierName</option> }
+                    @foreach (var o in _estado.Movimiento.OtrasAbiertas) { <option value="@o.PublicId">@o.CashBoxCode · @o.CashierName</option> }
                 </select>
             </label>
         }
-        else if (_opcion is OpcionLlevar or OpcionSacar && _politica.Estricto)
+        else if (_estado.Movimiento.Opcion is MovimientoDeMiCaja.OpcionLlevar or MovimientoDeMiCaja.OpcionSacar && _estado.Politica.Estricto)
         {
             <label class="campo">Segundo custodio
-                <select class="e-input" @bind="_segundoCustodio">
+                <select class="e-input" @bind="_estado.Movimiento.SegundoCustodio">
                     <option value="">Elija el custodio…</option>
-                    @foreach (var u in _usuarios) { <option value="@u.PublicId">@u.Username</option> }
+                    @foreach (var u in _estado.Movimiento.Usuarios) { <option value="@u.PublicId">@u.Username</option> }
                 </select>
             </label>
-            <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
+            <label class="campo">Sello de la bolsa <input class="e-input" @bind="_estado.Movimiento.Sello" maxlength="40" /></label>
         }
-        else if (_opcion is OpcionLlevar or OpcionSacar && _destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } conCustodio)
+        else if (_estado.Movimiento.Opcion is MovimientoDeMiCaja.OpcionLlevar or MovimientoDeMiCaja.OpcionSacar && _estado.Movimiento.Destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } conCustodio)
         {
-            <label class="campo">Custodio que @(_opcion == OpcionLlevar ? "recibe" : "entrega") *
-                <select class="e-input" @bind="_segundoCustodio">
+            <label class="campo">Custodio que @(_estado.Movimiento.Opcion == MovimientoDeMiCaja.OpcionLlevar ? "recibe" : "entrega") *
+                <select class="e-input" @bind="_estado.Movimiento.SegundoCustodio">
                     <option value="">Elija el custodio…</option>
                     @foreach (var u in conCustodio.Custodians) { <option value="@u.UserPublicId">@u.UserName</option> }
                 </select>
@@ -230,14 +230,14 @@
     </Campos>
 </VentanaDeMovimientoDeEfectivo>
 
-<SfDialog @bind-Visible="_recepcionVisible" Header="@(_devolver ? (_entrega is { Incoming: false } ? "Retirar la entrega" : "Devolver la entrega") : "Recibir la entrega")" Width="560px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.Entrega.Visible" Header="@(_estado.Entrega.Devolver ? (_estado.Entrega.Elegida is { Incoming: false } ? "Retirar la entrega" : "Devolver la entrega") : "Recibir la entrega")" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
-                @if (_entrega is { } en)
+            <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Guardando…">
+                @if (_estado.Entrega.Elegida is { } en)
                 {
                     <p>@(en.Incoming ? $"{en.Counterpart} le entregó" : $"Entregó a {en.Counterpart}") <strong>@en.Amount.ToString("N0")</strong> (@en.Number). @en.Reason</p>
-                    @if (_devolver)
+                    @if (_estado.Entrega.Devolver)
                     {
                         <p class="aviso aviso-info">@(en.Incoming ? "La entrega vuelve entera a la caja que la entregó." : "La entrega vuelve entera a su caja.")</p>
                     }
@@ -251,145 +251,86 @@
                             @(en.ToVault ? " Al confirmarlo, lo contado pasa a la caja fuerte, que se cuenta billete por billete." : "")</p>
                         @if (en.ToVault)
                         {
-                            <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
+                            <BilletesYMonedas Denominaciones="@_estado.Denominaciones" Cantidades="@_estado.Entrega.Billetes" TotalChanged="@(_ => StateHasChanged())" />
                         }
                         else
                         {
-                        <ConteoDelEfectivo Forma="@_politica.FormaDelEfectivo" @bind-PorBilletes="_recibidoPorBilletes" @bind-ValorGlobal="_recibidoValor"
+                        <ConteoDelEfectivo Forma="@_estado.Politica.FormaDelEfectivo" @bind-PorBilletes="_estado.Entrega.PorBilletes" @bind-ValorGlobal="_estado.Entrega.Valor"
                                            Etiqueta="Valor que recibe">
                             <Billetes>
-                                <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_recibido" TotalChanged="@(_ => StateHasChanged())" />
+                                <BilletesYMonedas Denominaciones="@_estado.Denominaciones" Cantidades="@_estado.Entrega.Billetes" TotalChanged="@(_ => StateHasChanged())" />
                             </Billetes>
                         </ConteoDelEfectivo>
                         }
-                        @if (Recibido != en.Amount)
+                        @if (_estado.Entrega.Recibido != en.Amount)
                         {
-                            <p class="aviso aviso-alerta">Contó @Recibido.ToString("N0") y le entregaron @en.Amount.ToString("N0"): diferencia de
-                                @((en.Amount - Recibido).ToString("N0")).</p>
+                            <p class="aviso aviso-alerta">Contó @_estado.Entrega.Recibido.ToString("N0") y le entregaron @en.Amount.ToString("N0"): diferencia de
+                                @((en.Amount - _estado.Entrega.Recibido).ToString("N0")).</p>
                         }
                     }
-                    <label class="campo">Motivo @(_devolver || Recibido != en.Amount ? "" : "(opcional)")
-                        <input class="e-input" @bind="_motivoDeEntrega" maxlength="400" />
+                    <label class="campo">Motivo @(_estado.Entrega.Devolver || _estado.Entrega.Recibido != en.Amount ? "" : "(opcional)")
+                        <input class="e-input" @bind="_estado.Entrega.Motivo" maxlength="400" />
                     </label>
                 }
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        @if (!_devolver && _entrega is { Incoming: true, FromPointOfSale: false, FromClosing: false })
+        @if (!_estado.Entrega.Devolver && _estado.Entrega.Elegida is { Incoming: true, FromPointOfSale: false, FromClosing: false })
         {
-            <DialogButton Content="Devolver sin recibir" OnClick="@(() => _devolver = true)" Disabled="@_guardado.Activa" />
+            <DialogButton Content="Devolver sin recibir" OnClick="@(() => _estado.Entrega.Devolver = true)" Disabled="@_estado.Guardado.Activa" />
         }
-        <DialogButton Content="@(_devolver ? "Devolver" : "Confirmar lo recibido")" IsPrimary="true" OnClick="@ConfirmarEntregaAsync" Disabled="@_guardado.Activa" />
+        <DialogButton Content="@(_estado.Entrega.Devolver ? "Devolver" : "Confirmar lo recibido")" IsPrimary="true" OnClick="@_estado.Entrega.ConfirmarAsync" Disabled="@_estado.Guardado.Activa" />
     </DialogButtons>
 </SfDialog>
 
 @* 2026-12-04: la aprobación de otra persona va dentro de la ventana; antes salía en la página, detrás de la ventana, y no se veía. *@
-<SfDialog Visible="@_reclasificacionVisible" VisibleChanged="@CambiarReclasificacionVisible" Header="Reclasificar un medio" Width="560px" IsModal="true" ShowCloseIcon="true">
+<SfDialog Visible="@_estado.Reclasificacion.Visible" VisibleChanged="@_estado.Reclasificacion.CambiarVisible" Header="Reclasificar un medio" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+            <IndicadorDeCarga Cargando="@_estado.Guardado.Activa" Texto="Guardando…">
                 <p class="hint">El recibo no cambia: lo esperado pasa de un medio a otro. Desde efectivo hace falta otra persona que apruebe.</p>
                 <div class="form-grid">
                     <label class="campo">Desde
-                        <select class="e-input" @bind="_desde">@foreach (var m in _actual?.Means ?? []) { <option value="@m.PaymentMeansPublicId">@m.Name</option> }</select>
+                        <select class="e-input" @bind="_estado.Reclasificacion.Desde">@foreach (var m in _estado.Actual?.Means ?? []) { <option value="@m.PaymentMeansPublicId">@m.Name</option> }</select>
                     </label>
                     <label class="campo">Hacia
-                        <select class="e-input" @bind="_hacia">@foreach (var m in _actual?.Means ?? []) { <option value="@m.PaymentMeansPublicId">@m.Name</option> }</select>
+                        <select class="e-input" @bind="_estado.Reclasificacion.Hacia">@foreach (var m in _estado.Actual?.Means ?? []) { <option value="@m.PaymentMeansPublicId">@m.Name</option> }</select>
                     </label>
-                    <label class="campo">Valor * <CampoDeValor Valor="@_valor" ValorChanged="@(v => _valor = v ?? 0m)" /></label>
-                    <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
+                    <label class="campo">Valor * <CampoDeValor Valor="@_estado.Reclasificacion.Valor" ValorChanged="@(v => _estado.Reclasificacion.Valor = v ?? 0m)" /></label>
+                    <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_estado.Motivo" maxlength="500" /></label>
                 </div>
-                @if (_actual is { } sesion)
+                @if (_estado.Actual is { } sesion)
                 {
                     <SubirSoporte OwnerEntityType="@AdjuntosDeRecaudo.SoporteDeCaja" OwnerEntityPublicId="@sesion.PublicId"
-                                  Rotulo="@(_politica.Estricto ? "Subir el soporte *" : "Subir el soporte (opcional)")" OnDisponible="@(id => _soporte = id)" />
+                                  Rotulo="@(_estado.Politica.Estricto ? "Subir el soporte *" : "Subir el soporte (opcional)")" OnDisponible="@(id => _estado.Reclasificacion.Soporte = id)" />
                 }
             </IndicadorDeCarga>
-            @if (_aprobacion is not null)
+            @if (_estado.Reclasificacion.Aprobacion is not null)
             {
-                <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="@_motivoDeAprobacion" Aprobada="@RepetirConAprobacionAsync"
-                                             Cancelada="@(() => _aprobacion = null)" />
+                <AprobacionPresenteDeRecaudo Solicitud="_estado.Reclasificacion.Aprobacion.Value" Huella="@_estado.Reclasificacion.Huella" Motivo="@_estado.Reclasificacion.MotivoDeAprobacion" Aprobada="@_estado.Reclasificacion.RepetirConAprobacionAsync"
+                                             Cancelada="@(() => _estado.Reclasificacion.Aprobacion = null)" />
             }
         </Content>
     </DialogTemplates>
     <DialogButtons>
-        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => CambiarReclasificacionVisible(false))" />
-        <DialogButton Content="Reclasificar" IsPrimary="true" OnClick="@(() => ReclasificarAsync(null))" Disabled="@(_guardado.Activa || _aprobacion is not null)" />
+        <DialogButton Content="Cancelar" CssClass="e-flat" OnClick="@(() => _estado.Reclasificacion.CambiarVisible(false))" />
+        <DialogButton Content="Reclasificar" IsPrimary="true" OnClick="@(() => _estado.Reclasificacion.RegistrarAsync(null))" Disabled="@(_estado.Guardado.Activa || _estado.Reclasificacion.Aprobacion is not null)" />
     </DialogButtons>
 </SfDialog>
 </PermissionGate>
 
 @code {
-    private readonly EstadoDeCarga _carga = new(), _guardado = new();
-    private ClaveDeOperacion _clave = new();
-    private SesionDeCajaDto? _actual;
-    private EsperadoDeSesionDto? _esperado;
-    private IReadOnlyList<(string Medio, decimal Esperado)>? _esperados;
-    private CajaUnicaDto? _cajaUnica;
-    /// <summary>2026-12-07: por qué no abrió la caja del punto de venta de la caja única, para decirlo junto al botón.</summary>
-    private string? _motivoDelPuntoDeVenta;
-    private PoliticaDeCaja _politica = PoliticaDeCaja.PorDefecto;
-    private IReadOnlyList<OpcionDeCaja> _opcionesDeCaja = [];
-    private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
-    private IReadOnlyList<Services.Inventario.PersonaDeLaCooperativaDto> _usuarios = [];
-    private IReadOnlyList<SesionDeCajaDto> _otrasAbiertas = [];
-    private readonly Dictionary<Guid, int> _movimiento = [];
-    private string _contraparte = "", _segundoCustodio = "", _desde = "", _hacia = "";
-    private string? _sello, _motivo, _huella, _motivoDeAprobacion;
-    private Guid? _soporte, _aprobacion;
-    private const string OpcionPrincipal = "principal", OpcionLlevar = "llevar", OpcionSacar = "sacar", OpcionOtraCaja = "otra";
-    private string _opcion = OpcionOtraCaja;
-    private DestinosDelEfectivoDto? _destinos;
-    private IReadOnlyList<EntregaPorRecibirDto> _entregas = [];
-    private EntregaPorRecibirDto? _entrega;
-    private readonly Dictionary<Guid, int> _recibido = [];
-    private string? _motivoDeEntrega;
-    private bool _recepcionVisible, _devolver;
+    // 036 (etapa 4): la lógica vive en EstadoDeMiCaja y sus piezas (Components/Recaudo).
+    private EstadoDeMiCaja _estado = default!;
+    private MisCajasCerradas? _misCajasCerradas;
+    private SolicitudesDeReapertura? _solicitudesDeReapertura;
     private System.Threading.Timer? _vigia;
-    private decimal TotalRecibido => _denominaciones.Sum(d => _recibido.GetValueOrDefault(d.Id) * d.Valor);
-
-    // 2026-12-03 (pedido del dueño): la entrega y su recepción también con un solo valor (Caja.FormaDeConteoDelEfectivo), y los movimientos de hoy.
-    private bool _movimientoPorBilletes, _recibidoPorBilletes;
-    private decimal? _movimientoValor, _recibidoValor;
-    private IReadOnlyList<MovimientoDeEfectivoDto> _movimientosDeEfectivo = [];
-    private bool EsEntregaACaja => _opcion is OpcionPrincipal or OpcionOtraCaja;
-    private bool MovimientoPorBilletes => !EsEntregaACaja || FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _movimientoPorBilletes);
-    // Lo que va para la caja fuerte se cuenta siempre por billetes: la caja fuerte lleva su saldo por denominación.
-    private bool RecibidoPorBilletes => _entrega is { ToVault: true } || FormasDeConteo.PorBilletes(_politica.FormaDelEfectivo, _recibidoPorBilletes);
-    private decimal Recibido => RecibidoPorBilletes ? TotalRecibido : _recibidoValor ?? 0m;
-
-    private string NombreDeLaBoveda => _destinos?.Mode == 1 ? "bóveda" : "caja fuerte";
-
-    /// <summary>2026-12-01: sólo lo que la oficina de la caja tiene configurado, en el orden en que se usa.</summary>
-    private IEnumerable<(string Valor, string Texto)> OpcionesDeMovimiento()
-    {
-        if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: not null } principal)
-            yield return (OpcionPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.CashierName})");
-        if (_destinos?.Vault is { Usable: true })
-        {
-            yield return (OpcionLlevar, $"Llevar a la {NombreDeLaBoveda}");
-            yield return (OpcionSacar, $"Sacar de la {NombreDeLaBoveda}");
-        }
-        yield return (OpcionOtraCaja, "Pasar a otra caja");
-    }
-    private decimal _valor;
-    private bool _movimientoVisible, _reclasificacionVisible;
-    private Func<Guid, Task>? _repetir;
-
-    private static string UrlDelCierre(SesionDeCajaDto s) => $"/recaudo/sesiones/{s.PublicId}/cierre";
 
     protected override async Task OnInitializedAsync()
     {
-        using (_carga.Iniciar())
-        {
-            _politica = await Cliente.PoliticaAsync();
-            var d = await Cliente.DenominacionesAsync();
-            _denominaciones = d.IsSuccess && d.Value is not null
-                ? d.Value.Where(x => x.IsActive).Select(x => new DenominacionDeConteo(x.CashDenominationPublicId, x.Value, x.Kind != 1)).ToList()
-                : [];
-        }
-        await CargarAsync();
+        _estado = new EstadoDeMiCaja(Cliente, Configuracion, Notification, Descargas, JS);
+        await _estado.IniciarAsync();
         // 2026-12-01: las entregas de otras cajas llegan mientras la pantalla está abierta; se miran cada 30 segundos.
         _vigia = new System.Threading.Timer(_ => InvokeAsync(VigilarEntregasAsync), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
@@ -398,283 +339,14 @@
 
     private async Task VigilarEntregasAsync()
     {
-        if (_actual is not { Status: 1 } s || _recepcionVisible || _guardado.Activa) return;
-        var antes = _entregas.Count;
-        await CargarEntregasAsync(s.PublicId);
-        if (_entregas.Count != antes) StateHasChanged();
+        if (await _estado.VigilarEntregasAsync()) StateHasChanged();
     }
-
-    private async Task CargarEntregasAsync(Guid sesion)
-    {
-        var r = await Cliente.EntregasPorRecibirAsync(sesion);
-        _entregas = r.IsSuccess && r.Value is not null ? r.Value : [];
-    }
-
-    private void AbrirRecepcion(EntregaPorRecibirDto e)
-    {
-        _entrega = e;
-        _devolver = false;
-        _motivoDeEntrega = null;
-        _recibido.Clear();
-        foreach (var d in e.Denominations) _recibido[d.DenominationPublicId] = d.Quantity;
-        // Viene con lo entregado: por billetes si la entrega trae billetes; si no, con su valor.
-        _recibidoPorBilletes = e.Denominations.Count > 0;
-        _recibidoValor = e.Amount;
-        _recepcionVisible = true;
-    }
-
-    private void AbrirDevolucion(EntregaPorRecibirDto e)
-    {
-        AbrirRecepcion(e);
-        _devolver = true;
-    }
-
-    private async Task ConfirmarEntregaAsync()
-    {
-        if (_actual is null || _entrega is not { } e) return;
-        if (!_devolver && Recibido <= 0m) { await Notification.WarningAsync("Cuente lo que recibe. Si no la recibe, devuélvala."); return; }
-        if ((_devolver || Recibido != e.Amount) && string.IsNullOrWhiteSpace(_motivoDeEntrega))
-        {
-            await Notification.WarningAsync(_devolver ? "Escriba por qué se devuelve." : "Escriba el motivo de la diferencia.");
-            return;
-        }
-        using var g = _guardado.Iniciar();
-        var r = _devolver
-            ? await Cliente.DevolverEntregaAsync(e.PublicId, new DevolucionDeEntregaRequest(_motivoDeEntrega!.Trim()), _clave)
-            : await Cliente.RecibirEntregaAsync(_actual.PublicId, e.PublicId, RecibidoPorBilletes
-                ? new RecepcionDeEntregaRequest(Billetes(_recibido), _motivoDeEntrega?.Trim())
-                : new RecepcionDeEntregaRequest([], _motivoDeEntrega?.Trim(), _recibidoValor), _clave);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar."); return; }
-        _clave = new ClaveDeOperacion();
-        _recepcionVisible = false;
-        await Notification.SuccessAsync(_devolver ? (e.Incoming ? "Entrega devuelta." : "Entrega retirada.") : $"Entrega recibida ({r.Value!.Number}).");
-        // 2026-12-03: el comprobante de lo recibido (o devuelto), firmado por las dos cajas.
-        await ImprimirMovimientoAsync(r.Value!.PublicId, r.Value.Number);
-        await CargarAsync();
-    }
-
-    private MisCajasCerradas? _misCajasCerradas;
-    private SolicitudesDeReapertura? _solicitudesDeReapertura;
 
     /// <summary>2026-12-04: «Actualizar» trae también las cajas cerradas y las solicitudes de reapertura.</summary>
     private async Task ActualizarAsync()
     {
-        await CargarAsync();
+        await _estado.CargarAsync();
         if (_misCajasCerradas is not null) await _misCajasCerradas.CargarAsync();
         if (_solicitudesDeReapertura is not null) await _solicitudesDeReapertura.CargarAsync();
-    }
-
-    private async Task CargarAsync()
-    {
-        using var carga = _carga.Iniciar();
-        var r = await Cliente.ActualAsync();
-        _actual = r.IsSuccess ? r.Value : null;
-        _esperado = null;
-        _esperados = null;
-        _cajaUnica = null;
-        _entregas = [];
-        _movimientosDeEfectivo = [];
-        if (_actual is { } s)
-        {
-            await CargarEntregasAsync(s.PublicId);
-            var movimientos = await Cliente.MovimientosDeEfectivoAsync(s.PublicId);
-            _movimientosDeEfectivo = movimientos.IsSuccess && movimientos.Value is not null ? movimientos.Value : [];
-            var cu = await Cliente.CajaUnicaAsync(s.PublicId);
-            _cajaUnica = cu.IsSuccess ? cu.Value : null;
-            // Lo esperado se ve con Receipts.Session.ViewExpected; sin el permiso, la consulta falla y no se muestra.
-            var e = await Cliente.EsperadoAsync(s.PublicId);
-            _esperado = e.IsSuccess ? e.Value : null;
-            if (_esperado is { Hidden: false } esp)
-            {
-                // 2026-11-26, caja única: lo esperado suma lo del punto de venta (POS y facturas de oficina), igual que «Arquear y cerrar».
-                IReadOnlyList<CajaUnicaMedioDto> delPunto = _cajaUnica is { PosSessionOpen: true } caja ? caja.Means : [];
-                var propios = esp.Means.Select(m => (s.Means.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId)?.Name ?? m.Code,
-                    m.Expected + (delPunto.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId)?.Expected ?? 0m))).ToList();
-                var soloDelPunto = delPunto.Where(x => x.Expected is > 0m && esp.Means.All(m => m.PaymentMeansPublicId != x.PaymentMeansPublicId))
-                    .Select(x => ($"{x.Code} (punto de venta)", x.Expected ?? 0m));
-                _esperados = [.. propios, .. soloDelPunto];
-            }
-            _desde = s.Means.FirstOrDefault()?.PaymentMeansPublicId.ToString() ?? "";
-            _hacia = s.Means.Skip(1).FirstOrDefault()?.PaymentMeansPublicId.ToString() ?? "";
-        }
-        else
-        {
-            var c = await Configuracion.CajasAsync();
-            // 2026-11-25: las cajas de otros cajeros (Caja.SoloCajerosAsignados) se ven pero no se eligen, y las de quien abre van primero.
-            _opcionesDeCaja = c.IsSuccess && c.Value is not null
-                ? c.Value.OrderByDescending(x => x.OpenableByMe == true && x.CashierNames is { Count: > 0 })
-                    .Select(x => new OpcionDeCaja(x.PublicId, $"{x.CollectionPointCode} · {x.Code} · {x.Name}", null,
-                        OpcionDeCaja.Para(x.OpenableByMe, x.CashierNames))).ToList()
-                : [];
-        }
-    }
-
-    private async Task AbrirAsync(BaseDeApertura pedido)
-    {
-        using var g = _guardado.Iniciar();
-        var r = pedido.Billetes is { } billetes
-            ? await Cliente.AbrirAsync(new AbrirSesionRequest(pedido.Caja, Billetes(billetes)), _clave)
-            : await Cliente.AbrirAsync(new AbrirSesionRequest(pedido.Caja, [], pedido.Valor ?? 0m), _clave);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir la caja."); return; }
-        _clave = new ClaveDeOperacion();
-        _motivoDelPuntoDeVenta = r.Value?.PointOfSaleNotOpened;
-        if (_motivoDelPuntoDeVenta is { } motivo) await Notification.WarningAsync($"Caja abierta. {motivo}");
-        else await Notification.SuccessAsync("Caja abierta.");
-        await CargarAsync();
-    }
-
-    private static IReadOnlyList<DenominacionContadaRequest> Billetes(IReadOnlyDictionary<Guid, int> cantidades) =>
-        cantidades.Where(c => c.Value > 0).Select(c => new DenominacionContadaRequest(c.Key, c.Value)).ToList();
-
-    private async Task AbrirMovimientoAsync()
-    {
-        _movimiento.Clear();
-        _movimientoValor = null;
-        _motivo = null;
-        _contraparte = "";
-        _segundoCustodio = "";
-        _sello = null;
-        _destinos = null;
-        _movimientoVisible = true;
-        if (_actual is not null)
-        {
-            var destinos = await Cliente.DestinosAsync(_actual.PublicId);
-            _destinos = destinos.IsSuccess ? destinos.Value : null;
-        }
-        _opcion = OpcionesDeMovimiento().First().Valor;
-        // Las otras cajas abiertas hoy (para pasar efectivo) y, con el arqueo estricto, quién puede ser segundo custodio.
-        var abiertas = await Cliente.SesionesAsync(estado: 1);
-        _otrasAbiertas = abiertas.IsSuccess && abiertas.Value is not null ? abiertas.Value.Where(x => x.PublicId != _actual?.PublicId).ToList() : [];
-        if (_politica.Estricto && _usuarios.Count == 0)
-        {
-            var u = await Configuracion.UsuariosAsync();
-            if (u.IsSuccess && u.Value is not null) _usuarios = u.Value.Items.Where(x => x.IsActive).ToList();
-        }
-    }
-
-    private async Task MoverAsync()
-    {
-        if (_actual is null) return;
-        if (string.IsNullOrWhiteSpace(_motivo)) { await Notification.WarningAsync("Escriba el motivo."); return; }
-        using var g = _guardado.Iniciar();
-        var (clase, contraparte) = _opcion switch
-        {
-            OpcionPrincipal => (4, _destinos?.MainCashBox?.SessionPublicId),
-            OpcionLlevar => (3, (Guid?)null),
-            OpcionSacar => (2, (Guid?)null),
-            _ => (4, Guid.TryParse(_contraparte, out var c) ? c : (Guid?)null),
-        };
-        if (clase == 4 && contraparte is null) { await Notification.WarningAsync("Elija la caja que recibe."); return; }
-        var porBilletes = MovimientoPorBilletes;
-        if (!porBilletes && _movimientoValor is not > 0m) { await Notification.WarningAsync("Escriba el valor que entrega."); return; }
-        var r = await Cliente.MoverAsync(_actual.PublicId, new MovimientoRequest(clase, porBilletes ? Billetes(_movimiento) : [], _motivo.Trim(),
-            contraparte, clase != 4 && Guid.TryParse(_segundoCustodio, out var s) ? s : null, clase != 4 ? _sello : null,
-            porBilletes ? null : _movimientoValor), _clave);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar el movimiento."); return; }
-        _clave = new ClaveDeOperacion();
-        _movimientoVisible = false;
-        await Notification.SuccessAsync(r.Value!.Kind == 11
-            ? $"Entrega {r.Value.Number} registrada: queda por recibir hasta que la otra caja la cuente y la confirme."
-            : $"Movimiento {r.Value.Number} registrado.");
-        // 2026-12-03 (pedido del dueño): el comprobante del movimiento, para firmar quien entrega y quien recibe.
-        await ImprimirMovimientoAsync(r.Value.PublicId, r.Value.Number);
-        await CargarAsync();
-    }
-
-    /// <summary>
-    /// 2026-12-03: imprime el comprobante del movimiento en el acto (descargas.imprimirPdf); si el navegador no deja, lo entrega como archivo. Un fallo al
-    /// imprimir no deshace el movimiento: se avisa y se puede reimprimir desde la lista de movimientos de la caja.
-    /// </summary>
-    private async Task ImprimirMovimientoAsync(Guid movimiento, string numero)
-    {
-        if (_actual is null) return;
-        var r = await Cliente.DocumentoDeMovimientoAsync(_actual.PublicId, movimiento);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            await Notification.WarningAsync(r.ErrorMessage ?? $"El movimiento {numero} quedó registrado, pero no se pudo traer su comprobante. Reimprímalo desde la lista.");
-            return;
-        }
-        try
-        {
-            using var flujo = new MemoryStream(r.Value.Contenido);
-            using var referencia = new DotNetStreamReference(flujo);
-            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
-        }
-        catch (JSException)
-        {
-            await Descargas.GuardarAsync($"movimiento-de-efectivo-{numero}.pdf", r.Value.TipoContenido, r.Value.Contenido);
-        }
-    }
-
-    /// <summary>2026-12-04: el documento de la consignación al banco (un egreso de caja).</summary>
-    private async Task ImprimirEgresoAsync(Guid egreso, string numero)
-    {
-        var r = await Cliente.DocumentoDeEgresoAsync(egreso);
-        if (!r.IsSuccess || r.Value is null) { await Notification.WarningAsync(r.ErrorMessage ?? $"No se pudo traer el documento de {numero}."); return; }
-        try
-        {
-            using var flujo = new MemoryStream(r.Value.Contenido);
-            using var referencia = new DotNetStreamReference(flujo);
-            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
-        }
-        catch (JSException)
-        {
-            await Descargas.GuardarAsync($"egreso-{numero}.pdf", r.Value.TipoContenido, r.Value.Contenido);
-        }
-    }
-
-    private async Task ReclasificarAsync(Guid? aprobacion)
-    {
-        if (_actual is null || !Guid.TryParse(_desde, out var desde) || !Guid.TryParse(_hacia, out var hacia)) return;
-        if (string.IsNullOrWhiteSpace(_motivo)) { await Notification.WarningAsync("Escriba el motivo."); return; }
-        using var g = _guardado.Iniciar();
-        var r = await Cliente.ReclasificarAsync(_actual.PublicId, new ReclasificacionRequest(desde, hacia, _valor, _motivo.Trim(), _soporte), _clave, aprobacion);
-        if (PideAprobacion(r, $"Reclasificar {_valor:N0}", ReclasificarAsync)) return;
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo reclasificar."); return; }
-        _clave = new ClaveDeOperacion();
-        _reclasificacionVisible = false;
-        _aprobacion = null;
-        _soporte = null;
-        await Notification.SuccessAsync("Medio reclasificado.");
-        await CargarAsync();
-    }
-
-    /// <summary>Abrir o cerrar la ventana de reclasificar deja la aprobación que estaba pidiendo: cada vez empieza de cero.</summary>
-    private void CambiarReclasificacionVisible(bool visible)
-    {
-        _reclasificacionVisible = visible;
-        _aprobacion = null;
-    }
-
-    /// <summary>Un 428: muestra la aprobación presente y deja lista la repetición con la misma clave.</summary>
-    private bool PideAprobacion<T>(Services.Inventario.ResultadoDeInventario<T> r, string motivo, Func<Guid?, Task> repetir)
-    {
-        if (r.ErrorCode != "Approvals.PresenceRequired") return false;
-        _aprobacion = r.Dato<Guid?>("approvalRequestPublicId");
-        _huella = r.Dato<string>("contentSha256");
-        _motivoDeAprobacion = motivo;
-        _repetir = id => repetir(id);
-        return true;
-    }
-
-    private async Task RepetirConAprobacionAsync(Guid solicitud)
-    {
-        if (_repetir is not null) await _repetir(solicitud);
-    }
-
-    private async Task AbrirCajaDelPuntoDeVentaAsync()
-    {
-        if (_actual is null) return;
-        using var g = _guardado.Iniciar();
-        var r = await Cliente.AbrirCajaDelPuntoDeVentaAsync(_actual.PublicId, new ClaveDeOperacion());
-        if (!r.IsSuccess)
-        {
-            _motivoDelPuntoDeVenta = r.ErrorMessage ?? "No se pudo abrir la caja del punto de venta.";
-            await Notification.ErrorAsync(_motivoDelPuntoDeVenta);
-            return;
-        }
-        _motivoDelPuntoDeVenta = null;
-        await Notification.SuccessAsync("Caja del punto de venta abierta.");
-        await CargarAsync();
     }
 }
