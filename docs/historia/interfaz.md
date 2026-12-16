@@ -203,3 +203,22 @@
 - **La selección al entrar a un campo** llega un instante después; si ya se escribió algo, no se hace.
 - **`Opened` y `Closed` van en `<DialogEvents>`**: puestos en `<SfDialog>` no dan error y nunca se ejecutan.
 - **Regla**: una ventana que pone el cursor por su cuenta usa `PreventFocus`; si no, hay dos que lo mueven y gana el que llega tarde.
+
+## Estándar de interfaz, etapa 4: Estado de cuenta con el kit (feature 036, T421, 2026-12-15)
+
+- **La consulta y sus detalles**: `Components/Cartera/EstadoDeCuentaConElKit/` dibuja la ventana con el kit sobre las clases de estado de
+  T420 (`EstadoDeLaVentanaEstadoDeCuenta`, `DetalleDelProductoElegido`, `SimulacionDeCancelacion`). Cada diálogo y cada tabla de detalle va
+  en su archivo. Las teclas las sigue registrando la página, así que son las mismas con las dos versiones.
+- **La lista de productos es `TablaDeDetalle`, no `TablaDeDatos`**: son pocas filas que se ven todas, las columnas las elige cada usuario en
+  «Vista» (son las que se imprimen y exportan) y Ctrl+↑ / Ctrl+↓ mueven la elegida desde cualquier parte. Le faltaba abrir la fila, y eso se
+  agregó al kit (`AlAbrir`), no a la pantalla: el doble clic abre las cuotas pendientes, y ahora también Enter en la fila.
+- **Los diálogos suben al tamaño siguiente del kit**: los detalles de 860 px pasan a 900 y los de 960 a 1.080 px, a 1.100; F9 sigue ocupando
+  casi toda la pantalla. Siguen sin cambiar el crédito, el CDAT y la cuenta que F9 abre por dentro: son de otras pantallas.
+- **Lo que se ve distinto a propósito**: en la simulación, la casilla de marcar todas sale del encabezado de la tabla y va arriba, con su
+  rótulo («Todas las deudas»); los totales del pie dicen «Total» en la primera columna.
+- **Hallazgo, el diálogo que se volvía a cerrar**: al abrir un diálogo del kit enseguida de cerrarlo con Esc (F3, Esc, F4), el nuevo
+  desaparecía. `Dialogo` escuchaba el evento `Closed` de Syncfusion, que llega unos 400 ms después de cerrar y le pone las clases de cerrado
+  al que esté abierto. Ahora `AlCerrar` sale de la visibilidad y `Dialogo` no escucha `Closed`. `PersonaDialog` y `DialogoDeMotivo`, de las
+  pantallas de hoy, lo siguen escuchando.
+- **El cursor al abrir**: con los botones en el pie, un diálogo sin campos dejaba el cursor en la equis. «Imprimir» lleva `autofocus`, así que
+  Enter sigue imprimiendo lo que se abrió, como hoy.

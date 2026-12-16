@@ -1,0 +1,83 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): los movimientos del producto elegido (F8), con sus filtros: el auxiliar del crédito o el extracto de la cuenta. *@
+<div class="toolbar">
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Desde" @bind-Valor="Detalle.Desde" />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Hasta" @bind-Valor="Detalle.Hasta" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="@(Estado.ConCredito ? "Rubro" : "Movimiento")" Placeholder="Todos"
+                Opciones="@Rubros" @bind-Valor="Detalle.Rubro" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Tipo" Placeholder="Débitos y créditos" Opciones="@Sentidos"
+                @bind-Valor="Detalle.Sentido" />
+    <Boton Texto="Filtrar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Detalle.Carga.Activa" AlPulsar="@(() => Filtrar.InvokeAsync())" />
+</div>
+@if (Estado.ConCredito)
+{
+    <p class="texto-apoyo">Débito: aumenta lo que debe (desembolso, causación, cargos). Crédito: lo disminuye (pagos, condonaciones). El saldo corre sobre lo que se ve.</p>
+    <TablaDeDetalle Filas="@Detalle.MovimientosDeCredito" SinFilas="@SinMovimientos">
+        <ColumnaDeDetalle Titulo="Fecha valor" Valor="@(m => m.Fila.ValueDate)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Movimiento" Valor="@(m => Movimiento(m.Fila))" />
+        <ColumnaDeDetalle Titulo="Rubro" Valor="@(m => TextosDeCreditos.Concepto(m.Fila.Concept))" />
+        <ColumnaDeDetalle Titulo="Cuota" Valor="@(m => m.Fila.Installment?.ToString() ?? "—")" Formato="FormatoDeColumna.Entero" />
+        <ColumnaDeDetalle Titulo="Recibo" Valor="@(m => m.Fila.ReceiptNumber)" />
+        <ColumnaDeDetalle Titulo="Débito" Valor="@(m => m.Debito > 0m ? m.Debito : null)" Formato="@Estado.Pesos" Total="true" />
+        <ColumnaDeDetalle Titulo="Crédito" Valor="@(m => m.Credito > 0m ? m.Credito : null)" Formato="@Estado.Pesos" Total="true" />
+        <ColumnaDeDetalle Titulo="Saldo" Valor="@(m => m.Saldo)" Formato="@Estado.Pesos" />
+    </TablaDeDetalle>
+    @if (Detalle.MovimientosTruncados) { <p class="aviso aviso-alerta">Se muestran los primeros @Detalle.MovimientosLeidos movimientos: acote las fechas.</p> }
+}
+else
+{
+    <TablaDeDetalle Filas="@DeLaCuenta" SinFilas="@SinMovimientos">
+        <ColumnaDeDetalle Titulo="Fecha valor" Valor="@(l => l.Fecha)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Operación" Valor="@(l => l.Linea?.OperationNumber ?? "—")" />
+        <ColumnaDeDetalle Titulo="Movimiento">
+            @if (context.Linea is { } linea) { @Movimiento(linea) } else { <strong>Saldo inicial</strong> }
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="Débito" Valor="@(l => l.Linea is { Amount: < 0m } x ? -x.Amount : null)" Formato="@Estado.Pesos" />
+        <ColumnaDeDetalle Titulo="Crédito" Valor="@(l => l.Linea is { Amount: > 0m } x ? x.Amount : null)" Formato="@Estado.Pesos" />
+        <ColumnaDeDetalle Titulo="Retención" Valor="@(l => l.Linea?.Withholding)" Formato="@Estado.Pesos" />
+        <ColumnaDeDetalle Titulo="GMF" Valor="@(l => l.Linea?.Gmf)" Formato="@Estado.Pesos" />
+        <ColumnaDeDetalle Titulo="Saldo" Formato="@Estado.Pesos">
+            @if (context.Linea is null) { <strong>@Estado.V(context.Saldo)</strong> } else { @Estado.V(context.Saldo) }
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+    @if (Detalle.MovimientosDeCuenta.Count == 0 && Detalle.SaldoInicialDeCuenta is not null) { <p class="texto-tenue">@SinMovimientos</p> }
+    <p class="texto-apoyo">Aportes, ahorros y CDAT son de naturaleza crédito: lo que entra (pagos, consignaciones, intereses) es crédito y aumenta el saldo; lo que sale (retiros, cargos) es débito y lo disminuye.@(Detalle.Desde is null && Detalle.SaldoInicialDeCuenta is { } d ? $" Sin fechas se ven los últimos 12 meses, desde el {TextosDeCreditos.Fecha(d.Desde)}." : "")</p>
+}
+
+@code {
+    private const string SinMovimientos = "Sin movimientos con esos filtros.";
+
+    private static readonly List<OpcionDeLista<string>> Sentidos = [new("D", "Sólo débitos"), new("C", "Sólo créditos")];
+
+    private static readonly List<OpcionDeLista<string>> RubrosDelCredito =
+        DetalleDelProductoElegido.RubrosDeCredito.Select(r => new OpcionDeLista<string>(r, TextosDeCreditos.Concepto(r))).ToList();
+
+    /// <summary>Un movimiento de la cuenta o, sin línea, su saldo inicial.</summary>
+    private sealed record FilaDeLaCuenta(DateOnly Fecha, decimal Saldo, LineaDeExtractoEnPantallaDto? Linea);
+
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    /// <summary>Trae los movimientos con los filtros puestos. Lo atiende el diálogo, que es el que muestra la espera.</summary>
+    [Parameter, EditorRequired] public EventCallback Filtrar { get; set; }
+
+    private DetalleDelProductoElegido Detalle => Estado.Detalle;
+
+    private List<OpcionDeLista<string>> Rubros => Estado.ConCredito
+        ? RubrosDelCredito
+        : Detalle.ClasesDeLaCuenta.Select(c => new OpcionDeLista<string>(c, DetalleDelProductoElegido.ClaseDeMovimientoDeCuenta(c))).ToList();
+
+    private IEnumerable<FilaDeLaCuenta> DeLaCuenta
+    {
+        get
+        {
+            if (Detalle.SaldoInicialDeCuenta is { } inicial) yield return new(inicial.Desde, inicial.Saldo, null);
+            foreach (var l in Detalle.MovimientosDeCuenta) yield return new(l.ValueDate, l.Balance, l);
+        }
+    }
+
+    private static string Movimiento(FilaDelLibroDto f) =>
+        TextosDeCreditos.ClaseDeMovimiento(f.Kind) + (f.ReversesTransaction is not null ? " (reverso)" : "") + (f.Description is { } d ? $" · {d}" : "");
+
+    private static string Movimiento(LineaDeExtractoEnPantallaDto l) =>
+        DetalleDelProductoElegido.ClaseDeMovimientoDeCuenta(l.Kind) + (l.Description is { } d ? $" · {d}" : "");
+}

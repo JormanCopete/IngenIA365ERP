@@ -1,0 +1,108 @@
+@using IngenIA365ERP.Shared.Components.Reportes
+@using IngenIA365ERP.Shared.Pages.Cartera
+@using IngenIA365ERP.Shared.Pages.Cartera.Captaciones
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): Estado de cuenta con el kit, molde «Consulta con detalle», detrás del interruptor (ventana «estado-de-cuenta»).
+   Dibuja sobre EstadoDeLaVentanaEstadoDeCuenta, la misma clase de la versión de hoy, así que consulta, abre, imprime y envía igual, con
+   las mismas teclas (las registra la página). El detalle del elegido, la simulación y la vista van cada uno en su archivo.
+   La lista de productos es TablaDeDetalle y no TablaDeDatos: son pocas filas que se ven todas a la vez, las columnas las elige cada
+   usuario en «Vista» (quedan en su preferencia y son las que se imprimen y exportan) y Ctrl+↑ / Ctrl+↓ mueven la elegida desde
+   cualquier parte de la pantalla. Enter o el doble clic en una fila abre sus cuotas pendientes. *@
+<div class="pantalla-con-barra @FormatoDelEstadoDeCuenta.ClaseDeTamano(Estado.Tamano)">
+    <div class="pantalla-cuerpo">
+        <div class="page-header">
+            <h1>Estado de cuenta</h1>
+            <Boton Texto="Vista" Icono="e-icons e-settings" AlPulsar="@Estado.AbrirVista" />
+        </div>
+
+        <div class="toolbar">
+            <label class="campo campo-ancho">Persona
+                <PersonSearchPicker @ref="_buscador" Selected="@Estado.Persona" SelectedChanged="@Estado.ElegirPersonaAsync" ShowHelpText="false"
+                                    Compacto="true" AutoEnfocar="true" Placeholder="Documento, nombre o apellido del asociado o cliente" />
+            </label>
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de corte" @bind-Valor="Estado.Fecha" />
+            <CampoCasilla Etiqueta="Incluir cancelados y cerrados" @bind-Valor="Estado.IncluirCerrados" />
+            <Boton Texto="Consultar" Variante="VarianteDeBoton.Principal" Icono="e-icons e-search"
+                   Deshabilitado="@(Estado.Persona is null || Estado.Carga.Activa)" AlPulsar="@Estado.ConsultarAsync" />
+        </div>
+
+        <IndicadorDeCarga Cargando="@Estado.Carga.Activa">
+            @if (Estado.Cuenta is { } cuenta)
+            {
+                <ResumenDeLaCuenta Cuenta="@cuenta" Decimales="@Estado.Decimales" />
+
+                <TablaDeDetalle TFila="ProductoDelEstadoDeCuentaDto" Filas="@Estado.Productos" AlElegir="@Estado.Elegir" AlAbrir="@AbrirPendientesAsync"
+                                Elegida="@Estado.Elegido"
+                                SinFilas="@($"La persona no tiene créditos ni cuentas{(Estado.IncluirCerrados ? "" : " vigentes")} en su alcance.")">
+                    <ColumnaDeDetalle Titulo="Clase" Valor="@(p => p.EsCredito ? "Crédito" : p.Naturaleza)" />
+                    @foreach (var columna in ColumnasDelEstadoDeCuenta.Todas)
+                    {
+                        <ColumnaDeDetalle @key="columna.Codigo" Titulo="@columna.Nombre" Ayuda="@ColumnasDelEstadoDeCuenta.NombreLargo(columna)"
+                                          Visible="@Estado.Visibles.Contains(columna)"
+                                          Formato="@(columna.Numerica ? FormatoDeColumna.Dinero : FormatoDeColumna.Texto)">
+                            <span class="@(EnMora(columna, context) ? "texto-alerta" : null)">@columna.Valor(context, Estado.Decimales)</span>
+                        </ColumnaDeDetalle>
+                    }
+                </TablaDeDetalle>
+                @if (Estado.Productos.Count > 0)
+                {
+                    <p class="texto-tenue">Elija un producto con clic (o Ctrl+↑ / Ctrl+↓) y mírelo por dentro con los botones de abajo o sus teclas. Doble clic o Enter en la fila: cuotas pendientes.</p>
+                }
+            }
+            else if (Estado.Persona is null)
+            {
+                <p class="texto-tenue">Busque a la persona por su documento, nombre o apellido (F2).</p>
+            }
+        </IndicadorDeCarga>
+    </div>
+
+    <BarraDeAtajos Comandos="@Estado.Comandos" Ejecutar="@Ejecutar" />
+</div>
+
+<VistaDelEstadoDeCuenta Estado="@Estado" AlGuardar="@StateHasChanged" />
+<DetalleDelProducto Estado="@Estado" />
+<SimularCancelacion Estado="@Estado" />
+
+@* Las secciones por persona: cuotas de todas, circulares, gestiones, solicitudes, novedades y cupo. *@
+<Dialogo Visible="@(Estado.Seccion is not null)" VisibleChanged="@(v => { if (!v) Estado.Seccion = null; })" Tamano="TamanoDeDialogo.XL"
+         Titulo="@($"{Estado.TituloDeSeccion} · {Estado.Cuenta?.Persona.Nombre}")" Cargando="@Estado.CargaDeSeccion.Activa">
+    <ChildContent>
+        <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(Estado.Tamano)">
+            <TablaDeReporte Tabla="@Estado.TablaDeSeccion" MostrarTitulo="false" TextoSinTabla="" TextoSinFilas="No hay nada que mostrar para esta persona." />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Imprimir" Icono="e-icons e-print" Deshabilitado="@(Estado.TablaDeSeccion is null)" AlPulsar="@Estado.ImprimirSeccionAsync" autofocus />
+        <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.Seccion = null)" />
+    </Pie>
+</Dialogo>
+
+@* El producto completo (F9). 2026-11-24: el PublicId de una fila de cuenta es el de la CUENTA, no el de la persona: la de aportes se abre
+   con el detalle de la cuenta, que trae sus «Documentos al titular». *@
+<Dialogo Visible="@(Estado.ProductoAbierto is not null)" VisibleChanged="@(v => { if (!v) Estado.ProductoAbierto = null; })"
+         Tamano="TamanoDeDialogo.Completo" Titulo="@($"{Estado.ProductoAbierto?.Producto} {Estado.ProductoAbierto?.Numero}")">
+    @if (Estado.ProductoAbierto is { } abierto)
+    {
+        @if (abierto.EsCredito) { <CreditoDetalle Id="@abierto.PublicId" EnPopup="true" /> }
+        else if (abierto.Naturaleza == "CDAT") { <CdatDetalle Id="@abierto.PublicId" /> }
+        else { <DetalleDeCuenta Id="@abierto.PublicId" EnPopup="true" /> }
+    }
+</Dialogo>
+
+@code {
+    private PersonSearchPicker? _buscador;
+
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    /// <summary>Una tecla de la barra de atajos: la despacha la página, como si la hubieran pulsado.</summary>
+    [Parameter] public EventCallback<string> Ejecutar { get; set; }
+
+    /// <summary>F2: limpia el buscador de personas y le pone el cursor.</summary>
+    public Task EnfocarBuscadorAsync() => _buscador is null ? Task.CompletedTask : _buscador.EnfocarAsync(limpiar: true);
+
+    private Task AbrirPendientesAsync(ProductoDelEstadoDeCuentaDto producto) => Estado.Detalle.AbrirAsync(VistaDelDetalle.Pendientes);
+
+    private static bool EnMora(ColumnasDelEstadoDeCuenta.Columna columna, ProductoDelEstadoDeCuentaDto producto) =>
+        columna.Codigo is "diasDeMora" or "valorVencido" && producto.DiasDeMora is > 0;
+}

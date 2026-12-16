@@ -2,7 +2,8 @@
    los estilos de la grilla y no SfGrid: en un diálogo con cinco tablas, SfGrid lo abre siete veces más lento (research.md §3), y un
    desglose corto no necesita ordenar, filtrar ni paginar; para eso está TablaDeDatos.
    Las columnas se declaran con ColumnaDeDetalle, en orden; una columna que a veces no va se esconde con Visible, no con @if (una
-   columna que aparece después se agrega al final). Con AlElegir las filas se eligen con clic o con Enter. *@
+   columna que aparece después se agrega al final). Con AlElegir las filas se eligen con clic o con Enter. Con AlAbrir (T421), el doble
+   clic o Enter en la fila la elige y además la abre, como en TablaDeDatos. *@
 @typeparam TFila
 @attribute [CascadingTypeParameter(nameof(TFila))]
 
@@ -34,6 +35,9 @@
     /// <summary>Hace que las filas se elijan con clic o con Enter.</summary>
     [Parameter] public EventCallback<TFila> AlElegir { get; set; }
 
+    /// <summary>Doble clic o Enter en una fila: la elige y abre su detalle.</summary>
+    [Parameter] public EventCallback<TFila> AlAbrir { get; set; }
+
     /// <summary>La fila elegida: se ve marcada.</summary>
     [Parameter] public TFila? Elegida { get; set; }
 
@@ -50,7 +54,7 @@
 
     private IReadOnlyList<ColumnaDeDetalle<TFila>> Visibles => _columnas.Where(c => c.Visible).ToList();
 
-    private bool Elegibles => AlElegir.HasDelegate;
+    private bool Elegibles => AlElegir.HasDelegate || AlAbrir.HasDelegate;
 
     private RenderFragment Tabla => __builder =>
     {
@@ -89,7 +93,7 @@
                             {
                                 <tr @key="esta" class="@ClaseDeFila(esta)" tabindex="0" data-enter="propio"
                                     aria-selected="@(EsLaElegida(esta) ? "true" : "false")"
-                                    @onclick="@(() => ElegirAsync(esta))" @onkeydown="@(e => TeclaAsync(e, esta))">
+                                    @onclick="@(() => ElegirAsync(esta))" @ondblclick="@(() => AbrirAsync(esta))" @onkeydown="@(e => TeclaAsync(e, esta))">
                                     @Celdas(columnas, esta)
                                 </tr>
                             }
@@ -148,7 +152,14 @@
 
     private bool EsLaElegida(TFila fila) => Elegida is not null && EqualityComparer<TFila>.Default.Equals(fila, Elegida);
 
-    private Task ElegirAsync(TFila fila) => Elegibles ? AlElegir.InvokeAsync(fila) : Task.CompletedTask;
+    private Task ElegirAsync(TFila fila) => AlElegir.HasDelegate ? AlElegir.InvokeAsync(fila) : Task.CompletedTask;
 
-    private Task TeclaAsync(KeyboardEventArgs e, TFila fila) => e.Key == "Enter" ? ElegirAsync(fila) : Task.CompletedTask;
+    private Task AbrirAsync(TFila fila) => AlAbrir.HasDelegate ? AlAbrir.InvokeAsync(fila) : Task.CompletedTask;
+
+    private async Task TeclaAsync(KeyboardEventArgs e, TFila fila)
+    {
+        if (e.Key != "Enter") return;
+        await ElegirAsync(fila);
+        await AbrirAsync(fila);
+    }
 }

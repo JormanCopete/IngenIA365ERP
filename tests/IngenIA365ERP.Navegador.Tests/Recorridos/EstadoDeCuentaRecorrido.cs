@@ -9,7 +9,8 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Recorrido 3 — Estado de cuenta de la persona (<c>/cartera/estado-de-cuenta</c>): buscar a la persona, ver su resumen y abrir
 /// cada ventana de detalle de un crédito (cuotas, anticipadas, extras, plan, movimientos, simulación y el crédito por dentro).
-/// La persona del piloto tiene un crédito recién desembolsado; aportes y ahorros salen en cero.
+/// La persona del piloto tiene un crédito recién desembolsado; aportes y ahorros salen en cero. Anota sus tiempos
+/// (<see cref="Tiempos"/>) para compararlos con los de la versión con el kit (<see cref="EstadoDeCuentaConElKitRecorrido"/>, T421).
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
 public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "estado-de-cuenta")
@@ -28,13 +29,17 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         var productos = Pagina.Locator(".erp-content table.data-grid tbody tr");
         var opciones = Pagina.Locator(".lista-de-busqueda [role=option]");
         await CapturaAsync("sin-persona");
+        var tiempos = new Tiempos("estado-de-cuenta");
 
         // ---- Documento completo + Enter elige a la persona de una ----
         await PonerCursorAsync(Buscador);
-        await DigitarAsync(documento, "documento de la persona");
+        await tiempos.MedirAsync("documento", () => DigitarAsync(documento, "documento de la persona"), documento.Length);
         await Expect(opciones).ToHaveCountAsync(1);
-        await TeclaAsync("Enter");
-        await Expect(cabecera.Locator("h4")).ToHaveTextAsync("Consulta Desembolso");
+        await tiempos.MedirAsync("Enter elige a la persona", async () =>
+        {
+            await TeclaAsync("Enter");
+            await Expect(cabecera.Locator("h4")).ToHaveTextAsync("Consulta Desembolso");
+        });
         await ListaAsync();
         await Expect(cabecera).ToContainTextAsync($"Documento {documento}");
         await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3.000.000");
@@ -65,7 +70,11 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
                      ("Control+Alt+s", "Simular cuánto paga para cancelar", "simular-cancelacion"),
                  })
         {
-            await TeclaAsync(tecla);
+            await tiempos.MedirAsync($"{tecla} abre", async () =>
+            {
+                await TeclaAsync(tecla);
+                await Expect(Dialogo.Locator(".e-dlg-header")).ToContainTextAsync(titulo);
+            });
             var dialogo = await DialogoAbiertoAsync($"{tecla} ({titulo})");
             (await dialogo.Locator(".e-dlg-header").InnerTextAsync()).Should().StartWith(titulo);
             // Las cifras de cada cuota dependen del día del desembolso (hoy): se tapa el cuerpo de la tabla y se deja su forma.
@@ -91,20 +100,26 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
 
         // ---- F2 vuelve al buscador; ↑ ↓ recorren la lista y Enter elige ----
         // F2 apenas cerrado el crédito con Esc, sin esperar a que el diálogo termine de cerrarse.
-        await TeclaAsync("F2");
-        await CursorEnAsync(Buscador, "F2");
+        await tiempos.MedirAsync("F2", async () =>
+        {
+            await TeclaAsync("F2");
+            await CursorEnAsync(Buscador, "F2");
+        });
         // El buscador busca 200 ms después de la última tecla y cada respuesta vuelve a pintar la lista con la primera elegida: las
         // flechas van después de la respuesta de lo escrito completo.
         var busqueda = Pagina.WaitForResponseAsync(r => r.Url.Contains("/api/core/people/search?q=desem"));
-        await DigitarAsync("desem", "apellido de las personas del piloto");
+        await tiempos.MedirAsync("apellido", () => DigitarAsync("desem", "apellido de las personas del piloto"), "desem".Length);
         await busqueda;
         await Expect(opciones).ToHaveCountAsync(2);
         await ElegidaAsync(0, "al buscar queda elegida la primera");
         // 036 (hallazgo de la etapa 1): el diálogo que se cerraba le quitaba el cursor al buscador unos 400 ms después de Esc, y cuando
         // llegaban los resultados el cursor ya no estaba ahí. Ahora sigue en el buscador y las flechas funcionan sin volver a él.
         await CursorEnAsync(Buscador, "al llegar los resultados");
-        await TeclaAsync("ArrowDown");
-        await ElegidaAsync(1, "↓ baja a la segunda");
+        await tiempos.MedirAsync("↓ en la lista", async () =>
+        {
+            await TeclaAsync("ArrowDown");
+            await ElegidaAsync(1, "↓ baja a la segunda");
+        });
         await TeclaAsync("ArrowDown");
         await ElegidaAsync(1, "↓ en la última se queda en la última");
         await TeclaAsync("ArrowUp");
@@ -112,6 +127,7 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         var primera = (await opciones.First.InnerTextAsync()).Trim();
         await TeclaAsync("Enter");
         await Expect(cabecera).ToContainTextAsync($"Documento {primera.Split(' ', '\n')[0]}");
+        tiempos.Guardar(Salida);
 
         SinErrores();
     }

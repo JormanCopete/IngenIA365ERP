@@ -1,0 +1,42 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): la vista que cada usuario elige (Ctrl+Alt+C): el tamaño del texto, los centavos y las columnas. *@
+<Dialogo @bind-Visible="Estado.MostrarVista" Titulo="Vista del estado de cuenta" Tamano="TamanoDeDialogo.L" Cargando="@Estado.Guardando.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">Lo que elija queda guardado para su usuario en cualquier equipo.</p>
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Tamaño del texto" Obligatorio="true" Opciones="@Tamanos"
+                        @bind-Valor="Estado.TamanoEnEdicion" />
+            <CampoCasilla Etiqueta="Ver centavos" @bind-Valor="Estado.DecimalesEnEdicion" />
+        </div>
+        <h4>Columnas</h4>
+        <div class="rejilla-checks">
+            @foreach (var columna in ColumnasDelEstadoDeCuenta.Todas)
+            {
+                <CampoCasilla @key="columna.Codigo" Etiqueta="@ColumnasDelEstadoDeCuenta.NombreLargo(columna)"
+                              Valor="@Estado.ColumnasEnEdicion.Contains(columna.Codigo)" ValorChanged="@(v => Estado.MarcarColumna(columna.Codigo, v))" />
+            }
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Columnas de por defecto" Variante="VarianteDeBoton.Plano"
+               AlPulsar="@(() => Estado.ColumnasEnEdicion = [.. ColumnasDelEstadoDeCuenta.PorDefecto])" />
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.MostrarVista = false)" />
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardando.Activa" AlPulsar="@GuardarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly List<OpcionDeLista<string>> Tamanos =
+        FormatoDelEstadoDeCuenta.Tamanos.Select(t => new OpcionDeLista<string>(t.Codigo, t.Nombre)).ToList();
+
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    /// <summary>La vista quedó guardada: la ventana se redibuja con las columnas y el tamaño nuevos.</summary>
+    [Parameter] public EventCallback AlGuardar { get; set; }
+
+    private async Task GuardarAsync()
+    {
+        await Estado.GuardarVistaAsync();
+        await AlGuardar.InvokeAsync();
+    }
+}

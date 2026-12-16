@@ -1,4 +1,5 @@
 using System.Text.Json;
+using IngenIA365ERP.Shared.Components.Kit;
 using IngenIA365ERP.Shared.Components.Shared;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Cartera;
@@ -13,8 +14,8 @@ namespace IngenIA365ERP.Shared.Components.Cartera;
 /// <summary>
 /// La lógica de Cartera › Estado de cuenta: la persona, lo que tiene, la vista que cada usuario elige, las secciones por persona, las teclas
 /// y lo que se imprime, exporta o envía. La pantalla (<c>Pages/Cartera/EstadoDeCuentaDeLaPersona.razor</c>) sólo dibuja (feature 036,
-/// etapa 4: «partir sin cambiar nada»); la versión con el kit dibujará sobre esta misma clase. El detalle del producto elegido y la
-/// simulación de cancelación van en <see cref="Detalle"/> y <see cref="Simulacion"/>.
+/// etapa 4: «partir sin cambiar nada»); la versión con el kit (<c>EstadoDeCuentaConElKit/</c>) dibuja sobre esta misma clase. El detalle del
+/// producto elegido y la simulación de cancelación van en <see cref="Detalle"/> y <see cref="Simulacion"/>.
 /// </summary>
 public sealed class EstadoDeLaVentanaEstadoDeCuenta
 {
@@ -112,6 +113,9 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
     public string V(decimal valor) => FormatoDelEstadoDeCuenta.Valor(valor, Decimales);
 
     public string V(decimal? valor) => FormatoDelEstadoDeCuenta.Valor(valor, Decimales);
+
+    /// <summary>Lo mismo que <see cref="V"/> para una columna del kit: con o sin centavos, como lo eligió el usuario.</summary>
+    public FormatoDeColumna Pesos => Decimales ? FormatoDeColumna.Dinero : FormatoDeColumna.Entero;
 
     public IReadOnlyList<ColumnasDelEstadoDeCuenta.Columna> Visibles => ColumnasDelEstadoDeCuenta.Elegidas(Columnas);
 

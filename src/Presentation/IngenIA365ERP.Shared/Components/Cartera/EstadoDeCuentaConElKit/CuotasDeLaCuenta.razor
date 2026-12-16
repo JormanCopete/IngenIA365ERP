@@ -1,0 +1,29 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421). 2026-11-17 (pedido del dueño): las cuotas de una cuenta de aportes o de ahorro permanente o contractual —las pendientes
+   (F3) y las pagadas (F4)—, con lo que vale, lo pagado y lo que debe de cada período. *@
+@{
+    var cuotas = Estado.Detalle.CuotasDeCuentaVisibles;
+    var conReparto = cuotas.Any(q => q.ContributionShare is not null || q.PermanentSavingsShare is not null);
+}
+<TablaDeDetalle Filas="@cuotas"
+                SinFilas="@(Estado.Detalle.Ver == VistaDelDetalle.Anticipadas ? "La cuenta no tiene cuotas pagadas." : "La cuenta no tiene cuotas pendientes.")">
+    <ColumnaDeDetalle Titulo="Período" Valor="@(q => q.Period)" />
+    <ColumnaDeDetalle Titulo="Vence" Valor="@(q => q.DueDate)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle Titulo="Estado">
+        <span class="@(Vencida(context) ? "texto-alerta" : null)">@DetalleDelProductoElegido.EstadoDeCuotaDeCuenta(context.Status)@(Vencida(context) ? " · vencida" : "")</span>
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Valor cuota" Valor="@(q => q.Amount)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Aporte" Valor="@(q => q.ContributionShare ?? 0m)" Formato="@Estado.Pesos" Total="true" Visible="@conReparto" />
+    <ColumnaDeDetalle Titulo="Ahorro permanente" Valor="@(q => q.PermanentSavingsShare ?? 0m)" Formato="@Estado.Pesos" Total="true" Visible="@conReparto" />
+    <ColumnaDeDetalle Titulo="Pagado" Valor="@(q => q.Paid)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Debe" Valor="@(q => q.Pending)" Formato="@Estado.Pesos" Total="true" />
+    <ColumnaDeDetalle Titulo="Observación" Valor="@(q => q.NotDeductedReason is { } motivo ? $"No descontada: {motivo}" : "")" />
+</TablaDeDetalle>
+@if (cuotas.Count > 0) { <p class="texto-apoyo">@cuotas.Count cuota(s).</p> }
+@if (Estado.Detalle.CuotasDeCuentaTruncadas) { <p class="texto-apoyo">Se muestran las primeras @DetalleDelProductoElegido.MaximoDeCuotasDeCuenta cuotas de la persona.</p> }
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    private static bool Vencida(CuotaDeCuentaDto q) => q.Pending > 0m && q.DueDate < DateOnly.FromDateTime(DateTime.Today);
+}

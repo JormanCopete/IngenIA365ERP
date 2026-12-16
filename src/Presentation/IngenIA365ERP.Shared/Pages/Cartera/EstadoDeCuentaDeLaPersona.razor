@@ -1,12 +1,9 @@
 @page "/cartera/estado-de-cuenta"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Cartera
-@using IngenIA365ERP.Shared.Services.Security
-@using IngenIA365ERP.Shared.Services.Teclado
 @using IngenIA365ERP.Shared.Services.Nomina
-@using IngenIA365ERP.Shared.Services.Reportes
-@using IngenIA365ERP.Shared.Components.Cartera
 @using IngenIA365ERP.Shared.Components.Reportes
+@using IngenIA365ERP.Shared.Components.Cartera.EstadoDeCuentaConElKit
 @using IngenIA365ERP.Shared.Pages.Cartera.Captaciones
 @implements IAsyncDisposable
 @inject EstadoDeCuentaDeLaPersonaClient EstadoDeCuenta
@@ -28,10 +25,10 @@
    2026-11-16 (pedido del dueño): compacto y sin desplazamiento horizontal con pocas columnas; el usuario elige además el tamaño del texto y si ve
    centavos (preferencias cartera.estado-de-cuenta.tamano-texto y .decimales); los valores van sin símbolo de moneda; la fila elegida se resalta; la
    información se desplaza por dentro y la barra de botones queda siempre a la vista; todo lo que abren los botones sale en un popup; cuotas
-   pendientes del elegido (F3) y de todas las obligaciones (Shift+F3); F9 abre el producto completo en un popup con sus opciones (y los documentos
-   firmados para reimprimir); impresión y PDF con el membrete de la cooperativa, Excel y correo; simulación de cancelación a una fecha; y los
-   botones de circulares de cobro, gestiones, solicitudes, novedades y cupo. *@
+   pendientes del elegido (F3) y de todas (Shift+F3); F9 abre el producto completo en un popup, con los documentos firmados para reimprimir;
+   impresión y PDF con membrete, Excel y correo; simulación de cancelación; circulares de cobro, gestiones, solicitudes, novedades y cupo. *@
 <PermissionGate Required="Lending.Loans.Read" MostrarAviso="true">
+<VersionDeLaVentana Ventana="estado-de-cuenta" Nueva="@Nueva">
 <div class="pantalla-con-barra @FormatoDelEstadoDeCuenta.ClaseDeTamano(_estado.Tamano)">
     <div class="pantalla-cuerpo">
         <div class="page-header">
@@ -460,11 +457,13 @@
         </Content>
     </DialogTemplates>
 </SfDialog>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
-    // 036 (etapa 4, partir sin cambiar nada): la persona, la consulta, la vista, las teclas, el detalle, la simulación y los impresos viven en
-    // EstadoDeLaVentanaEstadoDeCuenta y sus piezas (Components/Cartera); aquí sólo se dibuja. La versión con el kit (T421) dibuja sobre ellas.
+    // 036 (etapa 4): la lógica vive en EstadoDeLaVentanaEstadoDeCuenta y sus piezas (Components/Cartera); la versión con el kit (T421) usa las mismas.
+    private VentanaEstadoDeCuenta? _nueva;
+    private RenderFragment Nueva => @<VentanaEstadoDeCuenta @ref="_nueva" Estado="@_estado" Ejecutar="@Tecla" />;
     private EstadoDeLaVentanaEstadoDeCuenta _estado = default!;
     private PersonSearchPicker? _buscador;
     private DotNetObjectReference<EstadoDeCuentaDeLaPersona>? _referencia;
@@ -494,7 +493,8 @@
 
     private async Task BuscarPersonaAsync()
     {
-        if (_buscador is not null) await _buscador.EnfocarAsync(limpiar: true);
+        if (_nueva is not null) await _nueva.EnfocarBuscadorAsync();
+        else if (_buscador is not null) await _buscador.EnfocarAsync(limpiar: true);
     }
 
     public async ValueTask DisposeAsync()

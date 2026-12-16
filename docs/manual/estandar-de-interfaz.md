@@ -109,8 +109,8 @@ Para pocas filas que sólo se leen: las cuotas de un crédito dentro de un diál
 </TablaDeDetalle>
 ```
 
-`Total` suma la columna en el pie. Con `AlElegir` las filas se eligen con clic o Enter, y `Elegida` marca la elegida. También tiene
-`Cargando` y `Error`. Por dentro es una tabla simple con los estilos de la grilla, no `SfGrid`: un diálogo con cinco `SfGrid` tardó
+`Total` suma la columna en el pie. Con `AlElegir` las filas se eligen con clic o Enter, y `Elegida` marca la elegida. Con `AlAbrir`, el
+doble clic abre la fila, y Enter la elige y la abre, como en `TablaDeDatos` (036, T421). También tiene `Cargando` y `Error`. Por dentro es una tabla simple con los estilos de la grilla, no `SfGrid`: un diálogo con cinco `SfGrid` tardó
 siete veces más en abrir que con cinco tablas simples (etapa 0, `specs/036-estandar-de-interfaz/research.md` §3).
 
 ### Líneas de un documento — `LineasDeDocumento`

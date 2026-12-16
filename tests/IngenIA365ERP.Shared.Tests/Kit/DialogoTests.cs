@@ -69,6 +69,35 @@ public class DialogoTests : PruebaDelKit
     }
 
     [Fact]
+    public void Avisa_que_se_cerro_una_vez_y_sin_el_evento_de_Syncfusion()
+    {
+        // T421: el evento Closed llega unos 400 ms tarde y cierra el diálogo que se volvió a abrir en ese rato.
+        var cierres = 0;
+        var cut = Render<Dialogo>(p => p.Add(d => d.Visible, true).Add(d => d.Titulo, "Cuotas").Add(d => d.AlCerrar, () => cierres++));
+        cut.FindComponents<Syncfusion.Blazor.Popups.DialogEvents>().Should().BeEmpty("sin AlAbrir no se suscribe a nada");
+
+        cut.Render(p => p.Add(d => d.Titulo, "Cuotas pendientes"));
+        cierres.Should().Be(0);
+        cut.Render(p => p.Add(d => d.Visible, false));
+        cut.Render(p => p.Add(d => d.Titulo, "Plan"));
+        cierres.Should().Be(1);
+
+        cut.Render(p => p.Add(d => d.Visible, true));
+        cut.Find(".e-dlg-closeicon-btn").Click();
+        cierres.Should().Be(2, "con la equis también");
+    }
+
+    [Fact]
+    public void Con_AlAbrir_se_suscribe_solo_a_la_apertura()
+    {
+        var cut = Render<Dialogo>(p => p.Add(d => d.Visible, true).Add(d => d.Titulo, "Ficha").Add(d => d.AlAbrir, () => { }));
+
+        var eventos = cut.FindComponent<Syncfusion.Blazor.Popups.DialogEvents>().Instance;
+        eventos.Opened.HasDelegate.Should().BeTrue();
+        eventos.Closed.HasDelegate.Should().BeFalse();
+    }
+
+    [Fact]
     public void Sin_pie_no_hay_pie_y_si_no_es_cerrable_no_hay_equis()
     {
         var cut = Render<Dialogo>(p => p.Add(d => d.Visible, true).Add(d => d.Titulo, "Firmando").Add(d => d.Cerrable, false));

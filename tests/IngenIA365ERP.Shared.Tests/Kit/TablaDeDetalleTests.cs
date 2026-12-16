@@ -103,6 +103,34 @@ public class TablaDeDetalleTests : PruebaDelKit
     }
 
     [Fact]
+    public void Con_AlAbrir_el_doble_clic_abre_y_Enter_elige_y_abre()
+    {
+        // T421: en el estado de cuenta, el doble clic en un producto abre sus cuotas; Enter en la fila hace lo mismo.
+        var hechos = new List<string>();
+        var cut = Tabla(Cuotas, p => p
+            .Add(t => t.AlElegir, (Cuota c) => hechos.Add($"elige {c.Numero}"))
+            .Add(t => t.AlAbrir, (Cuota c) => hechos.Add($"abre {c.Numero}")));
+
+        cut.FindAll("tbody tr")[1].DoubleClick();
+        cut.FindAll("tbody tr")[0].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        hechos.Should().Equal("abre 2", "elige 1", "abre 1");
+    }
+
+    [Fact]
+    public void Con_solo_AlAbrir_la_fila_tambien_recibe_el_cursor()
+    {
+        var abiertas = new List<int>();
+        var cut = Tabla(Cuotas, p => p.Add(t => t.AlAbrir, (Cuota c) => abiertas.Add(c.Numero)));
+
+        cut.FindAll("tbody tr")[0].GetAttribute("tabindex").Should().Be("0");
+        cut.FindAll("tbody tr")[0].Click();
+        cut.FindAll("tbody tr")[0].KeyDown(new Microsoft.AspNetCore.Components.Web.KeyboardEventArgs { Key = "Enter" });
+
+        abiertas.Should().Equal([1], "el clic sólo elige");
+    }
+
+    [Fact]
     public void Sin_AlElegir_las_filas_no_son_elegibles()
     {
         var cut = Tabla(Cuotas);

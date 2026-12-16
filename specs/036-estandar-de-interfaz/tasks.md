@@ -251,7 +251,9 @@ a los 10 días hábiles sin regresos.
 - [x] T420 [US5] Estado de cuenta — partir `Pages/Cartera/EstadoDeCuentaDeLaPersona.razor` (13 tablas, 5 diálogos). *(La lógica pasó a
       `Components/Cartera/`: `EstadoDeLaVentanaEstadoDeCuenta`, `DetalleDelProductoElegido`, `SimulacionDeCancelacion` e
       `ImpresosDelEstadoDeCuenta`. El dibujo se queda en su archivo, como en Personas y Productos. Capturas idénticas.)*
-- [ ] T421 [US5] Estado de cuenta — versión con el kit detrás del interruptor.
+- [x] T421 [US5] Estado de cuenta — versión con el kit detrás del interruptor. *(`Components/Cartera/EstadoDeCuentaConElKit/` sobre las mismas
+      clases de estado; recorrido propio, `EstadoDeCuentaConElKitRecorrido`, con las mismas teclas. Digitar, 101 % del tiempo de hoy por tecla;
+      F8 y Ctrl+Alt+S abren unos 25 ms más tarde y pasan de 110 %: lo decide el dueño en T422. Ver `aprobacion/estado-de-cuenta.md`.)*
 - [ ] T422 [US5] Estado de cuenta — validación y retiro.
 - [ ] T425 [US5] Sesiones de caja y cierre — partir `Pages/Recaudo/Sesiones.razor` y `CierreDeCaja.razor`.
 - [ ] T426 [US5] Sesiones de caja y cierre — versión con el kit detrás del interruptor.

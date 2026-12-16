@@ -1,0 +1,84 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): «Simular cuánto paga para cancelar» (Ctrl+Alt+S), sobre SimulacionDeCancelacion, la clase de la versión de hoy. No
+   aplica nada. *@
+<Dialogo @bind-Visible="Simulacion.Mostrar" Titulo="Simular cuánto paga para cancelar" Tamano="TamanoDeDialogo.XL">
+    <ChildContent>
+        <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(Estado.Tamano)">
+            <p class="texto-apoyo">Elija las deudas y la fecha en que pagaría (hoy o después) y pulse «Simular». Cambie la fecha y vuelva a simular las veces que quiera: no se aplica nada.</p>
+            <div class="toolbar">
+                <CampoFecha TFecha="DateOnly" Etiqueta="Fecha de pago" Obligatorio="true" Minima="@DateTime.Today" Valor="@Simulacion.Fecha"
+                            ValorChanged="@CambiarFecha" />
+                <CampoCasilla Etiqueta="Todas las deudas" Valor="@(Simulables.Count > 0 && Simulacion.Elegidos.Count == Simulables.Count)"
+                              ValorChanged="@Simulacion.MarcarTodos" />
+                <Boton Texto="Simular" Variante="VarianteDeBoton.Principal" Icono="e-icons e-play"
+                       Deshabilitado="@(Simulacion.Carga.Activa || Simulacion.Elegidos.Count == 0)" AlPulsar="@Simulacion.SimularAsync" />
+            </div>
+            <TablaDeDetalle Filas="@Simulables" SinFilas="La persona no tiene créditos vigentes como deudora.">
+                <ColumnaDeDetalle Titulo="Simular">
+                    <CampoCasilla Valor="@Simulacion.Elegidos.Contains(context.PublicId)" ValorChanged="@(v => Simulacion.Marcar(context.PublicId, v))"
+                                  aria-label="@($"Simular {context.Numero}")" />
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Crédito" Valor="@(p => p.Numero)" />
+                <ColumnaDeDetalle Titulo="Producto" Valor="@(p => p.Producto)" />
+                <ColumnaDeDetalle Titulo="Saldo" Valor="@(p => p.Saldo)" Formato="@Estado.Pesos" />
+                <ColumnaDeDetalle Titulo="Para cancelar hoy" Valor="@(p => p.ParaCancelar)" Formato="@Estado.Pesos" />
+                <ColumnaDeDetalle Titulo="Días mora" Formato="FormatoDeColumna.Entero">
+                    <span class="@(context.DiasDeMora is > 0 ? "texto-alerta" : null)">@(context.DiasDeMora ?? 0)</span>
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+
+            <IndicadorDeCarga Cargando="@Simulacion.Carga.Activa" Texto="Calculando…">
+                @if (Simulacion.Resultado is { } s)
+                {
+                    <h4>Para cancelar el @TextosDeCreditos.Fecha(s.Fecha)</h4>
+                    <TablaDeDetalle Filas="@s.Creditos">
+                        <ColumnaDeDetalle Titulo="Crédito" Valor="@(c => c.Numero)" />
+                        <ColumnaDeDetalle Titulo="Producto" Valor="@(c => c.Linea)" />
+                        <ColumnaDeDetalle Titulo="Capital" Valor="@(c => c.Capital)" Formato="@Estado.Pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Interés corriente" Valor="@(c => c.InteresCorriente)" Formato="@Estado.Pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Interés de mora" Valor="@(c => c.InteresDeMora)" Formato="@Estado.Pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Seguro" Valor="@(c => c.Seguro)" Formato="@Estado.Pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Administración" Valor="@(c => c.Administracion)" Formato="@Estado.Pesos" Total="true"
+                                          Visible="@s.Creditos.Any(c => c.Administracion != 0m)" />
+                        <ColumnaDeDetalle Titulo="Otros" Valor="@(c => c.Otros)" Formato="@Estado.Pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Anticipo" Valor="@(c => c.Anticipo)" Formato="@Estado.Pesos" Total="true">
+                            @(context.Anticipo > 0m ? "−" + Estado.V(context.Anticipo) : Estado.V(0m))
+                        </ColumnaDeDetalle>
+                        <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="@Estado.Pesos" Total="true">
+                            <strong>@Estado.V(context.Total)</strong>
+                        </ColumnaDeDetalle>
+                    </TablaDeDetalle>
+                    <p class="texto-apoyo">
+                        @(s.CobraCuotaCompleta
+                            ? "La cooperativa cobra el interés completo de la cuota en curso aunque se pague antes de su vencimiento."
+                            : "Se cobra el interés causado día a día hasta la fecha de pago; lo que falta de la cuota en curso no se cobra.")
+                        Un valor proyectado a una fecha futura puede cambiar con los pagos, la mora o la tasa que se registren antes.
+                    </p>
+                    @foreach (var aviso in s.Creditos.SelectMany(c => c.Avisos.Select(a => $"{c.Numero}: {a}"))) { <p class="aviso aviso-alerta">@aviso</p> }
+                }
+            </IndicadorDeCarga>
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Imprimir" Icono="e-icons e-print" Deshabilitado="@(Simulacion.Resultado is null)" AlPulsar="@Simulacion.ImprimirAsync" />
+        <Boton Texto="PDF" Icono="e-icons e-download" Deshabilitado="@(Simulacion.Resultado is null || Simulacion.Carga.Activa)" AlPulsar="@Simulacion.PdfAsync" />
+        <Boton Texto="Enviar al correo" Icono="e-icons e-send" Deshabilitado="@(Simulacion.Resultado is null || Simulacion.Carga.Activa || !Estado.PuedeEnviar)"
+               AlPulsar="@Simulacion.EnviarAsync" />
+        <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Simulacion.Mostrar = false)" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    private SimulacionDeCancelacion Simulacion => Estado.Simulacion;
+
+    private IReadOnlyList<ProductoDelEstadoDeCuentaDto> Simulables => Simulacion.Simulables;
+
+    /// <summary>Hoy o después: una fecha anterior queda en hoy. Lo que no es una fecha deja la que había.</summary>
+    private void CambiarFecha(DateOnly fecha)
+    {
+        if (fecha == default) return;
+        Simulacion.Fecha = fecha < SimulacionDeCancelacion.Hoy ? SimulacionDeCancelacion.Hoy : fecha;
+    }
+}
