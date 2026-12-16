@@ -8,7 +8,6 @@ src/Presentation/IngenIA365ERP.Shared/Components/Cartera/BandejaDeEmitidos.razor
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/EditorDeVersionDeLinea.razor = 704
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/ProductosParaRecoger.razor = 404
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SesionDialog.razor = 572
-src/Presentation/IngenIA365ERP.Shared/Components/Contabilidad/LineasDeComprobante.razor = 695
 src/Presentation/IngenIA365ERP.Shared/Components/Inventario/SelectorDeProducto.razor = 483
 src/Presentation/IngenIA365ERP.Shared/Components/Pagos/PanelDeMediosDePago.razor = 439
 src/Presentation/IngenIA365ERP.Shared/Components/Shared/PersonSearchPicker.razor = 492
@@ -61,7 +60,6 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Recepcion.razor = 682
 src/Presentation/IngenIA365ERP.Shared/Pages/Compras/Solicitudes.razor = 509
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Activos.razor = 560
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Cartera/Matriz.razor = 788
-src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Comprobante.razor = 804
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Exogena.razor = 431
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Inventario/Matriz.razor = 527
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Periodos.razor = 511

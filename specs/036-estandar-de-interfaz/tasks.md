@@ -276,7 +276,11 @@ a los 10 días hábiles sin regresos.
       pasan de 110 %, y el mayor es Enter en una factura de 30 líneas, 54 → 108 ms, por la lista de la recepción de cada línea: lo decide el dueño en
       T432. Ver `aprobacion/compras.md`.)*
 - [ ] T432 [US5] Compras — validación y retiro.
-- [ ] T435 [US5] Comprobante — partir `Pages/Contabilidad/Comprobantes.razor`, `Comprobante.razor` y `Components/Contabilidad/LineasDeComprobante.razor`.
+- [x] T435 [US5] Comprobante — partir `Pages/Contabilidad/Comprobantes.razor`, `Comprobante.razor` y `Components/Contabilidad/LineasDeComprobante.razor`.
+      *(La lógica pasó a `Components/Contabilidad/`: `EstadoDelComprobante` con `GuardadoDelBorrador`, `AccionesDelComprobante`, `MemoriaDelComprobante` y
+      `LegalizacionDeEgreso`; `EstadoDeLasLineas` con `SeleccionDeLineas`, `FocoDeLasLineas`, `BusquedaEnLasLineas` y `SaldosDeLasLineas`; y
+      `EstadoDeLaListaDeComprobantes`. Las tres quedan por debajo de 400 líneas. Recorrido nuevo, `VentanasDelComprobanteRecorrido`, grabado antes de
+      partir. Capturas idénticas.)*
 - [ ] T436 [US5] Comprobante — versión con el kit detrás del interruptor.
 - [ ] T437 [US5] Comprobante — validación y retiro.
 - [ ] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`.
