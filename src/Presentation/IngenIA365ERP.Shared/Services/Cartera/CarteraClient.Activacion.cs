@@ -31,4 +31,8 @@ public sealed partial class CarteraClient
     /// <summary>Activa con fecha = corte + 1 y el punto del acta; si algo falla no queda nada (todo o nada).</summary>
     public Task<ResultadoDeInventario<CarteraActivadaDto>> ActivarAsync(ActivarCarteraRequest request, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<CarteraActivadaDto>(HttpMethod.Post, RutaDeActivacion, request, clave, ct);
+
+    /// <summary>Crea los roles de Cartera y de captaciones que falten, desde sus plantillas. Es idempotente: el que ya existe no se toca.</summary>
+    public Task<ResultadoDeInventario<RolesSugeridosCreadosDto>> CrearRolesSugeridosAsync(ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<RolesSugeridosCreadosDto>(HttpMethod.Post, $"{RutaDeActivacion}/suggested-roles", new { }, clave, ct);
 }

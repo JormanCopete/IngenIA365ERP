@@ -139,6 +139,12 @@ public sealed record AceptarDiferenciasRequest(IReadOnlyList<Guid> DifferencePub
 /// <summary>Un requisito; <see cref="Status"/>: <c>Met</c>, <c>Missing</c>, <c>NotApplicable</c> o <c>Waived</c> (falta, pero fuera de producción no bloquea).</summary>
 public sealed record RequisitoDeActivacionDto(string Code, bool Met, string Detail, QuienCorrigeDto? WhoFixes, string Status);
 
+/// <summary>Un rol nacido de su plantilla.</summary>
+public sealed record RolSugeridoCreadoDto(string TemplateKey, Guid RolePublicId, string Code);
+
+/// <summary>Lo que hizo la creación de los roles sugeridos: los creados y las plantillas cuyo rol ya existía.</summary>
+public sealed record RolesSugeridosCreadosDto(IReadOnlyList<RolSugeridoCreadoDto> Created, IReadOnlyList<string> AlreadyExisting);
+
 /// <summary>Un aviso que no bloquea.</summary>
 public sealed record AvisoDeActivacionDto(string Code, string Detail, QuienCorrigeDto? WhoFixes);
 

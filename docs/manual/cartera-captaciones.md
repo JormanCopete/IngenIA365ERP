@@ -86,7 +86,7 @@
 Todo está en el grupo de menú **«Captaciones y aportes»** (configuración, cuentas, puesta en marcha); las fichas (`/cartera/ahorros/{id}`,
 `/cartera/aportes/{persona}`, `/cartera/cdat/{id}`, `/cartera/retiros-asociado/{id}`) se abren desde sus listas. Los informes están en
 `/cartera/informes` y en el centro de reportes («Captaciones y aportes»). Cuatro roles sugeridos de captaciones, que se crean con los de créditos
-o aparte (el requisito de activación `DepositRolesCreated` los exige): **Jefe de captaciones** (`cartera.jefe-captaciones`), **Asesor de
+desde la pantalla de activación, con «Crear los roles que faltan» (el requisito `DepositRolesCreated` los exige): **Jefe de captaciones** (`cartera.jefe-captaciones`), **Asesor de
 captaciones** (`cartera.asesor-captaciones`), **Analista de aportes** (`cartera.analista-aportes`) y **Tesorero del fondo de liquidez**
 (`cartera.tesorero-liquidez`). El administrador de la empresa **no** recibe `Lending.NegotiatedRates.Approve` (D17).
 
