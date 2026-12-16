@@ -410,16 +410,17 @@
     // 036 (T431): la versión con el kit, si la ventana «compras» está encendida.
     private RenderFragment Nueva => @<VentanaDeLaFactura Estado="@_estado" EsNueva="@(Id is null)" Tecla="@Tecla" />;
 
-    private DotNetObjectReference<FacturaProveedor>? _referenciaNet;
-    private int? _registroDeTeclas;
+    private RegistroDeTeclas _teclas = default!;
 
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
         _estado = new EstadoDeLaFacturaDeProveedor(Compras, Inventario, Notification, Nav, InvokeAsync, () => _ = InvokeAsync(StateHasChanged));
+        _teclas = new RegistroDeTeclas(JS, Tecla);
+    }
 
     protected override Task OnParametersSetAsync() => _estado.AbrirAsync(Id);
 
     /// <summary>Lo que avisa teclado.js (o un botón de la barra): una tecla de la tabla de comandos.</summary>
-    [JSInvokable]
     public Task Tecla(string tecla) => InvokeAsync(async () =>
     {
         try
@@ -434,27 +435,12 @@
         StateHasChanged();
     });
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_registroDeTeclas is not null) return;
-        _referenciaNet = DotNetObjectReference.Create(this);
-        try
-        {
-            _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, EstadoDeLaFacturaDeProveedor.TeclasRegistradas);
-        }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas del documento no se registraron"); _registroDeTeclas = -1; }
-    }
+    protected override Task OnAfterRenderAsync(bool firstRender) => _teclas.RegistrarAsync(EstadoDeLaFacturaDeProveedor.TeclasRegistradas);
 
     public async ValueTask DisposeAsync()
     {
         _estado.Dispose();
-        if (_registroDeTeclas is > 0)
-        {
-            try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
-            catch (JSDisconnectedException ex) { InteropDeTeclado.Avisar(ex, "el circuito ya se cerró"); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
-        }
-        _referenciaNet?.Dispose();
+        await _teclas.DisposeAsync();
     }
 
     private static DateOnly? LeerFecha(object? valor) =>

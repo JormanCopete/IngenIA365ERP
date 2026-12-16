@@ -253,3 +253,21 @@
   Contabilidad…» queda encendido y, si Contabilidad rechaza el documento, el motivo no aparece. Se comprobó con una prueba del componente, que no
   quedó en el repositorio; en el navegador sólo se vio el indicador. Compra directa no hace esa consulta; las demás
   pantallas de Compras que confirman, los ajustes y los traslados, sí.
+
+## Estándar de interfaz, etapa 4: Compras con el kit (feature 036, T431, 2026-12-16)
+
+- **Las dos pantallas**: `Components/Compras/ComprasConElKit/` dibuja la compra directa y la factura de proveedor sobre las clases de estado de
+  T430. Un solo interruptor, `compras`, cambia las dos. Las demás pantallas de Compras siguen como estaban.
+- **Las líneas**: `IGrillaDeCompra` es lo que la clase de estado le pide a sus líneas; la cumplen `LineasDeCompra`, la de hoy, y `LineasDeLaCompra`,
+  la del kit. Agregar, sumar lo repetido, asignar a mano y cambiar la unidad pasaron a `CatalogoDeLineasDeCompra`, una sola vez para las dos.
+- **Lo que ganó el kit**: `CampoLista.FueraDelRecorrido`, para la unidad y la recepción de cada línea, que Enter y Tab saltan; y las cantidades se
+  muestran con hasta cuatro decimales, los mismos que se digitan (antes, tres).
+- **Una tabla encima de otra**: las tablas del kit van dentro de su zona de carga, que tiene un alto mínimo propio. En un cuerpo que desplaza
+  (`ventana-desplazable`) se encogía hasta él y lo siguiente quedaba encima. La raíz de una ventana así lleva `ventana-del-kit`. El recorrido
+  comprueba que nada quede encimado: el texto se lee igual y no lo habría visto.
+- **`PermissionGate` no admite `Context`**: dentro de una columna compila y al abrir la pantalla falla. Adentro se usa el `context` de la columna.
+- **La lista desplegable, medida aparte**: con 30 líneas, cada lista le suma a cada Enter cerca de 1,4 ms aunque no cambie. Digitar en una factura
+  de 30 líneas pasa de 54 a 108 ms por Enter; sin listas, de 61 a 68. Confirma el indicio de T426. Las cifras están en
+  `specs/036-estandar-de-interfaz/aprobacion/compras.md`; qué hacer con la demora lo decide el dueño.
+- **Las teclas de una ventana** se registran y se sueltan con `RegistroDeTeclas` (`Services/Teclado`), que reemplaza lo que las dos pantallas
+  tenían escrito igual. Otras nueve pantallas aún lo hacen a mano; pasan cuando se toquen.
