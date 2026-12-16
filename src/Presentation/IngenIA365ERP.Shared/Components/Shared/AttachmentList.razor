@@ -86,6 +86,14 @@
     /// <summary>Recarga la lista —llamable desde el padre tras subir un archivo— y confirma las subidas vencidas.</summary>
     public async Task RefreshAsync()
     {
+        // Quien llama es la pantalla, y sin un parámetro distinto no vuelve a pintar esta lista: se pinta sola al terminar, por cualquier
+        // salida y ya con el indicador apagado (036, 2026-12-16: el archivo recién subido no aparecía hasta volver a abrirla).
+        try { await RecargarAsync(); }
+        finally { StateHasChanged(); }
+    }
+
+    private async Task RecargarAsync()
+    {
         using var carga = _carga.Iniciar();
         _error = string.Empty;
         if (!await CargarAsync()) return;

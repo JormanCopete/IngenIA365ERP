@@ -179,9 +179,14 @@ public sealed class PilotoContable
     /// <summary>Gasto (seguros), gasto (aseo) y caja, en ese orden.</summary>
     public IReadOnlyList<string> Cuentas { get; } = [ContabilidadE2E.GastoSeguros, ContabilidadE2E.GastoAseo, ContabilidadE2E.CajaNorte];
 
-    public static Task<PilotoContable> PrepararAsync(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "contable", async () =>
+    public static Task<PilotoContable> PrepararAsync(ProductoCompleto producto) => PrepararAsync(producto, Sufijo);
+
+    /// <summary>La de los soportes: deja un borrador, que saldría en las capturas del recorrido del comprobante.</summary>
+    public static Task<PilotoContable> DeLosSoportesAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotosoporte");
+
+    private static Task<PilotoContable> PrepararAsync(ProductoCompleto producto, string sufijo) => UnaVez.PorProductoAsync(producto, $"contable:{sufijo}", async () =>
     {
-        var coop = await ContabilidadE2E.CooperativaAisladaAsync(producto.Api, Sufijo, DateTime.Today.Year);
+        var coop = await ContabilidadE2E.CooperativaAisladaAsync(producto.Api, sufijo, DateTime.Today.Year);
         using var http = producto.Api.CreateClient();
         await ContabilidadE2E.CrearAuxiliarAsync(http, coop.TokenAdmin, ContabilidadE2E.GastoSeguros, "Seguros generales");
         await ContabilidadE2E.CrearAuxiliarAsync(http, coop.TokenAdmin, ContabilidadE2E.GastoAseo, "Aseo y elementos");
@@ -189,7 +194,7 @@ public sealed class PilotoContable
         return new PilotoContable
         {
             Token = coop.TokenAdmin,
-            Administrador = await Ingreso.ConSegundoFactorAsync(http, coop.TokenAdmin, $"admin.{Sufijo}@coop.contabilidad.test", $"Conta-{Sufijo}-2026!"),
+            Administrador = await Ingreso.ConSegundoFactorAsync(http, coop.TokenAdmin, $"admin.{sufijo}@coop.contabilidad.test", $"Conta-{sufijo}-2026!"),
         };
     });
 }
