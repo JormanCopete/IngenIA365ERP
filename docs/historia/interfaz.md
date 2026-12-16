@@ -249,6 +249,6 @@
 - **Dónde está la lógica**: `Components/Compras/`. `EstadoDeLaCompraDirecta` lleva los tres pasos; `EstadoDeLaFacturaDeProveedor`, el documento, el XML
   y guardar, con una pieza por tema: `RecepcionesDeLaFactura`, `ConfirmacionDeLaFactura`, `MotivoDeLaFactura` y `EventosRadianDeLaFactura`.
 - **Lo que no cuadra con el XML** estaba escrito dos veces, igual; ahora está una vez, en `ReglasDelXmlDeCompra`.
-- **Un defecto de antes, sin tocar**: al confirmar, el indicador «Preguntando a Contabilidad…» puede quedarse encendido.
-  `ResultadoDeValidacionPrevia` no se vuelve a pintar al terminar la consulta, y se apaga al volver a abrir la factura. Lo usan también otras
-  pantallas de Compras y de Inventario.
+- **Un defecto de antes, sin tocar**: `ResultadoDeValidacionPrevia` no se vuelve a pintar al terminar la consulta. El indicador «Preguntando a
+  Contabilidad…» queda encendido y, si Contabilidad rechaza el documento, el motivo no aparece. Se comprobó con una prueba del componente, que no
+  quedó en el repositorio; en el navegador sólo se vio el indicador. Lo usan Compras, los ajustes y los traslados de Inventario.
