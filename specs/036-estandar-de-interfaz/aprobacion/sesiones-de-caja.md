@@ -66,7 +66,17 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       `CampoLista` (el `SfDropDownList` de Syncfusion) y no al diálogo. No es una causa probada: no se midió la lista sola, y en «Movimiento de
       efectivo», con una lista, la diferencia fue de 17 ms en una tanda de tres corridas y de 6 ms en la otra. No se cambió nada.
 
-      En Linux: LINUX
+      En Linux hay **una sola corrida** (49814725549, con la versión de hoy primero), que sirve de indicio y no de medida:
+
+      | Paso | Hoy | Con el kit | |
+      |---|---|---|---|
+      | «Reclasificar un medio» abre | 175 ms | 243 ms | 139 % |
+      | «Movimiento de efectivo» abre | 137 ms | 135 ms | 99 % |
+      | «Recibir» abre | 69 ms | 43 ms | 62 % |
+      | «Retirar la entrega» abre | 70 ms | 54 ms | 77 % |
+      | Elegir el conteo por billetes | 55 ms | 68 ms | 122 % |
+      | «Siguiente: revisar» | 15 ms | 28 ms | 186 % |
+      | Digitar, por tecla | 42,9 ms | 42,5 ms | 99 % |
 
 - [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos, 2026-12-16).
       `PendientesDeRecaudo`, `SolicitudesDeReapertura`, `AprobacionPresenteDeRecaudo` y `SubirSoporte` los comparten otras pantallas de Recaudo:
