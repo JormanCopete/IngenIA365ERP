@@ -1,0 +1,74 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using IngenIA365ERP.Navegador.Tests.Infraestructura;
+using Microsoft.Playwright;
+using Xunit.Abstractions;
+
+namespace IngenIA365ERP.Navegador.Tests.Recorridos;
+
+/// <summary>
+/// Lo común de los recorridos de las ventanas del comprobante que el de la etapa 1 no abre (T435): lo que la pantalla pide y manda a Contabilidad, y
+/// las celdas de la grilla de líneas por su nombre.
+/// </summary>
+public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOutputHelper salida, string nombre) : Recorrido(producto, salida, nombre)
+{
+    protected const int Cuenta = 1, Tercero = 2, Cruce = 3, Centro = 4, Sucursal = 5, Debito = 6, Credito = 7, Detalle = 9;
+
+    /// <summary>Lo pedido a Contabilidad, en orden: las escrituras con su cuerpo y las lecturas con su consulta.</summary>
+    protected readonly List<(string Metodo, string Ruta, string Consulta, JsonNode? Cuerpo)> Pedidos = [];
+
+    protected ILocator Contenido => Pagina.Locator(".erp-content");
+    protected ILocator Pie => Contenido.Locator(".ventana-pie");
+    protected ILocator Lineas => Contenido.Locator("table.grilla-lineas tbody tr:not(.fila-de-saldos)");
+    protected ILocator Saldos => Contenido.Locator("tr.fila-de-saldos");
+
+    protected void AnotarLoQueSePide() => Pagina.Request += (_, r) =>
+    {
+        var url = new Uri(r.Url);
+        if (r.Method == "OPTIONS" || !Regex.IsMatch(url.AbsolutePath, "^/api/(accounting/documents|profile/preferencias|attachments)")) return;
+        lock (Pedidos) Pedidos.Add((r.Method, url.AbsolutePath, Uri.UnescapeDataString(url.Query), Json(r.PostData)));
+    };
+
+    private static JsonNode? Json(string? texto) => texto is { Length: > 0 } && texto[0] is '{' or '[' ? JsonNode.Parse(texto) : null;
+
+    protected (string Metodo, string Ruta, string Consulta, JsonNode? Cuerpo) Ultimo(string metodo, string ruta)
+    {
+        lock (Pedidos) return Pedidos.Last(p => p.Metodo == metodo && Regex.IsMatch(p.Ruta, ruta));
+    }
+
+    protected int Cuantos(string metodo, string ruta)
+    {
+        lock (Pedidos) return Pedidos.Count(p => p.Metodo == metodo && Regex.IsMatch(p.Ruta, ruta));
+    }
+
+    protected ILocator Celda(int linea, int columna) => Lineas.Nth(linea - 1).Locator("> td").Nth(columna);
+
+    protected static ILocator Campo(ILocator zona, string etiqueta) =>
+        zona.Locator("label", new() { HasText = etiqueta }).Locator("input:not([type=checkbox]), select, textarea").First;
+
+    /// <summary>Por su texto y no por su nombre accesible, que en los botones con ícono incluye el carácter del ícono.</summary>
+    protected static Task BotonAsync(ILocator zona, string texto) =>
+        zona.Locator("button", new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(texto)}\s*$") }).First.ClickAsync();
+
+    protected Task CursorEnCeldaAsync(int linea, int columna, string paso) =>
+        CursorEnCeldaAsync("table.grilla-lineas", linea, columna, paso, "tr:not(.fila-de-saldos)");
+
+    /// <summary>Escribe en el buscador donde está el cursor, espera a que proponga <paramref name="esperado"/> y lo elige con Enter.</summary>
+    protected async Task ElegirAsync(string texto, string esperado, string paso)
+    {
+        await DigitarAsync(texto, paso);
+        await Pagina.Locator("[role=listbox] [role=option]", new() { HasText = esperado }).First.WaitForAsync();
+        await TeclaAsync("Enter");
+    }
+
+    /// <summary>Digita un valor en una celda de importe, desde cualquier sitio.</summary>
+    protected async Task ValorEnAsync(int linea, int columna, string cifras)
+    {
+        await Celda(linea, columna).Locator("input").FocusAsync();
+        await CursorEnCeldaAsync(linea, columna, "foco en el importe");
+        await DigitarValorAsync(cifras, $"importe de la línea {linea}");
+    }
+
+    /// <summary>Lo que cambia con el día o la hora: las fechas y el «Borrador guardado 10:20:30».</summary>
+    protected ILocator[] LoQueCambia => [.. Fechas(Contenido), RenglonesConFecha(Contenido), Contenido.Locator(".estado-guardado")];
+}

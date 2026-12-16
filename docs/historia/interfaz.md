@@ -279,3 +279,18 @@
 - **Regla**: un componente que su pantalla llama por referencia (`@ref`) se pinta solo al terminar, por cualquier salida y **después** de apagar
   su `EstadoDeCarga`. La pantalla sólo lo vuelve a pintar si algún parámetro cambió o no es un valor simple.
 - **Al probarlo**: en bUnit, `Render` con parámetros lo pinta siempre y tapa la falla; se llama al método y se mira sin volver a pintar.
+
+## Estándar de interfaz, etapa 4: Comprobante partido (feature 036, T435, 2026-12-16)
+
+- **Dónde está la lógica**: `Components/Contabilidad/`. `EstadoDelComprobante` lleva el documento, la fecha y las teclas, con una pieza por tema:
+  `GuardadoDelBorrador` (el borrador que se guarda solo), `AccionesDelComprobante` (contabilizar, anular, descartar, imprimir),
+  `MemoriaDelComprobante` (lo que el equipo recuerda) y `LegalizacionDeEgreso`. `EstadoDeLasLineas` lleva la grilla, con `SeleccionDeLineas`,
+  `FocoDeLasLineas`, `BusquedaEnLasLineas` (F2 y F4) y `SaldosDeLasLineas` (F7 y F8). `EstadoDeLaListaDeComprobantes`, la lista.
+- **`IPantallaDeLineas`** es lo que la lógica de las líneas lee de la pantalla que las dibuja: sus parámetros de ese momento. Así la versión con el
+  kit podrá dibujar las mismas líneas sin repetir la lógica.
+- **Defectos de antes, vistos al grabar el recorrido y sin tocar**:
+  - Al elegir en las ventanas de F7, F8 y F2, el cursor llega al campo siguiente y medio segundo después se va: con F7 y F8 queda en la página y con
+    F2 vuelve al campo desde el que se abrió la ventana.
+  - Los botones ⧉, ⚖ y × de una línea que no es la activa no hacen nada: al presionar, la fila de saldos cambia de sitio, el cursor vuelve a la línea
+    de antes y el navegador no da el clic. Se comprobó con ×; los otros dos son iguales. Con el cursor en la línea sí sirven.
+  - `AttachmentList` no se vuelve a pintar al subir un soporte: no aparece en la lista hasta cerrar y volver a abrir la ventana.
