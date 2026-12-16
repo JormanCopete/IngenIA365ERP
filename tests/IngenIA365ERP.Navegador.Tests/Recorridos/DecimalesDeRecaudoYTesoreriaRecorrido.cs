@@ -199,16 +199,6 @@ public sealed class DecimalesDeRecaudoYTesoreriaRecorrido(ProductoCompleto produ
         await Contenido.Locator("select:has(option:has-text('soporte.pdf'))").SelectOptionAsync(new SelectOptionValue { Index = 1 });
     }
 
-    private async Task ElegirPersonaAsync(ILocator donde, string documento)
-    {
-        await donde.Locator("input[id^='buscador-persona']").First.FocusAsync();
-        await DigitarAsync(documento, "el documento");
-        await Expect(Pagina.Locator(".lista-de-busqueda [role=option]")).ToHaveCountAsync(1);
-        await TeclaAsync("Enter");
-        await Expect(donde.Locator(".persona-chip").First).ToBeVisibleAsync();
-        await ListaAsync();
-    }
-
     private async Task<PilotoDeCartera> PrepararAsync()
     {
         var coop = await PilotoDeCartera.DeLaCajaAsync(Producto);

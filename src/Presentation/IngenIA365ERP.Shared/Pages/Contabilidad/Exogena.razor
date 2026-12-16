@@ -160,7 +160,7 @@
                     <SfButton CssClass="e-outline" IconCss="e-icons e-plus" Disabled="@(_columnas.Count >= 10)" OnClick="@(() => _columnas.Add(new ColumnaEditable()))">Agregar columna</SfButton>
                     <h4>Conceptos y cuentas</h4>
                     <div class="toolbar">
-                        <label class="campo">Cuantía mínima <SfNumericTextBox TValue="decimal" @bind-Value="_cuantia" Format="N0" Min="0" /></label>
+                        <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Cuantía mínima" Valor="@_cuantia" ValorChanged="@(v => _cuantia = v ?? 0m)" /></ValoresDelFormulario>
                         <label class="campo"><input type="checkbox" @bind="_reglaMenores" /> Agrupar menores cuantías</label>
                     </div>
                     <table class="data-grid">
@@ -239,7 +239,7 @@
     private int _version = 1;
     private List<ColumnaEditable> _columnas = [];
     private FormatoDeExogenaDto? _enEdicion;
-    private decimal _cuantia;
+    private decimal _cuantia; private ValoresDelFormulario _valores = null!;
     private List<FilaDeConcepto> _filas = [];
     private int _anio = DateTime.Today.Year - 1;
     private List<FormatoDeExogenaDto> _formatos = [];
@@ -397,7 +397,7 @@
 
     private async Task GuardarFormatoAsync()
     {
-        if (_enEdicion is not { } f) return;
+        if (_enEdicion is not { } f || await _valores.FaltaCorregirAsync()) return;
         if (string.IsNullOrWhiteSpace(_codigo) || string.IsNullOrWhiteSpace(_nombre) || string.IsNullOrWhiteSpace(_elemento) || !_columnas.Any(c => !string.IsNullOrWhiteSpace(c.Field)))
         {
             await Notification.WarningAsync("Indique código, nombre, el elemento de cada fila del XML y al menos una columna.");

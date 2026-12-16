@@ -136,6 +136,16 @@ public abstract class RecorridoDeDecimales(ProductoCompleto producto, ITestOutpu
         await Task.Delay(300);
     }
 
+    protected async Task ElegirPersonaAsync(ILocator donde, string documento)
+    {
+        await donde.Locator("input[id^='buscador-persona']").First.FocusAsync();
+        await DigitarAsync(documento, "el documento");
+        await Expect(Pagina.Locator(".lista-de-busqueda [role=option]")).ToHaveCountAsync(1);
+        await TeclaAsync("Enter");
+        await Expect(donde.Locator(".persona-chip").First).ToBeVisibleAsync();
+        await ListaAsync();
+    }
+
     protected async Task FilaAsync(string texto, string boton)
     {
         await ListaAsync();

@@ -162,9 +162,7 @@
                            pone la línea y quedan sellados al abrir; la primera cuota vence un período después. *@
                         <p class="texto-apoyo">El contrato de ahorro — la cuota y el plazo deben caber en los de la línea; las tasas y la tolerancia las pone la línea.</p>
                         <div class="form-grid">
-                            <label class="campo">Cuota *
-                                <SfNumericTextBox TValue="decimal" @bind-Value="contrato.Installment" Min="0" Format="N0" ShowSpinButton="false" />
-                            </label>
+                            <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Cuota" Obligatorio="true" Valor="@contrato.Installment" ValorChanged="@(v => contrato.Installment = v ?? 0m)" /></ValoresDelFormulario>
                             <label class="campo">Plazo en meses *
                                 <SfNumericTextBox TValue="int" @bind-Value="contrato.TermMonths" Min="1" Max="600" Format="N0" />
                             </label>
@@ -247,6 +245,7 @@
     private PersonSearchPicker.PersonSearchItem? _titular;
     private Guid? _linea, _oficina, _origenDeFondos;
     private AbrirCuentaRequest _pedido = new();
+    private ValoresDelFormulario? _valores;   // Sólo está en el ahorro contractual.
     private CuotaDeLaCuentaDeAportesRequest _cuota = new();
     private ModoDeCuotaDeAportesDto? _modoDeCuota;
     private CuotaDeLaLineaDeAportesDto? _cuotaDeLaLinea;
@@ -405,7 +404,7 @@
 
     private async Task AbrirCuentaAsync()
     {
-        if (_titular is null || _linea is null || _oficina is null) return;
+        if (_titular is null || _linea is null || _oficina is null || _valores is { } v && await v.FaltaCorregirAsync("No se abrió la cuenta")) return;
         if (_pedido.Contractual is { } contrato)
             contrato.MaturityInstruction = _alVencer switch
             {

@@ -81,16 +81,10 @@
                     </div>
                 </div>
                 <div class="rejilla-campos">
-                    <div>
-                        <label>% Maximo Descuento</label>
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_model.MaxDiscountPercentage"
-                            Placeholder="0.00" Decimals="2" Format="N2" Min="0" Max="100" Step="0.01m" />
-                    </div>
-                    <div>
-                        <label>Monto Maximo Descuento</label>
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_model.MaxDiscountAmount"
-                            Placeholder="0.00" Decimals="2" Format="N2" Min="0" />
-                    </div>
+                    <ValoresDelFormulario @ref="_valores">
+                    <CampoCantidad Etiqueta="% Maximo Descuento" Decimales="2" Maximo="100" @bind-Valor="_model.MaxDiscountPercentage" Placeholder="0" />
+                    <CampoDinero Etiqueta="Monto Maximo Descuento" @bind-Valor="_model.MaxDiscountAmount" Placeholder="0" />
+                    </ValoresDelFormulario>
                 </div>
                 <div class="rejilla-campos">
                     <div>
@@ -130,6 +124,7 @@
     private Guid? _editId;
     private bool _codigoRepetido;
     private bool _showDialog, _showConfirm;
+    private ValoresDelFormulario _valores = null!;
     private string _dialogTitle = "";
     private Guid _deleteId;
 
@@ -177,6 +172,7 @@
 
     private async Task Save()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         if (_codigoRepetido)
         {

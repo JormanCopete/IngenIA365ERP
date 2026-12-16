@@ -63,7 +63,7 @@
             {
                 <div class="toolbar">
                     <SfDatePicker TValue="DateTime?" @bind-Value="_nuevaVigencia" Placeholder="Vigente desde" Format="yyyy-MM-dd" />
-                    <SfNumericTextBox TValue="decimal?" @bind-Value="_nuevaTarifa" Placeholder="Tarifa %" Min="0" Max="100" Format="N4" Decimals="4" />
+                    <ValoresDelFormulario @ref="_valores"><CampoCantidad Etiqueta="Tarifa %" Decimales="4" @bind-Valor="_nuevaTarifa" Minimo="0" Maximo="100" /></ValoresDelFormulario>
                     <SfButton CssClass="e-outline e-small" type="button" OnClick="@AgregarTarifa">Agregar tarifa</SfButton>
                 </div>
                 <span class="hint">La línea usa la tarifa vigente a su fecha; una tarifa nueva no cambia lo ya contabilizado.</span>
@@ -79,6 +79,7 @@
     private List<BancoItem> _bancos = [];
     private DateTime? _nuevaVigencia;
     private decimal? _nuevaTarifa;
+    private ValoresDelFormulario _valores = null!;
     private static readonly List<OpcionTexto> _clases = ReglasDeCuentaModelo.ClasesDeImpuesto.Select(c => new OpcionTexto(c.Codigo, c.Nombre)).ToList();
 
     protected override async Task OnInitializedAsync()
@@ -86,8 +87,9 @@
         if (!SoloLectura) _bancos = await Http.TryGetListAsync<BancoItem>("/api/core/banks?PageNumber=1&PageSize=500&SortBy=name");
     }
 
-    private void AgregarTarifa()
+    private async Task AgregarTarifa()
     {
+        if (await _valores.FaltaCorregirAsync("No se agregó la tarifa")) return;
         if (_nuevaVigencia is not { } desde || _nuevaTarifa is not { } tarifa) return;
         var fecha = DateOnly.FromDateTime(desde);
         Modelo.Tarifas.RemoveAll(t => t.ValidFrom == fecha);

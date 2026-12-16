@@ -82,11 +82,7 @@
                     <PersonSearchPicker @bind-Selected="_persona" ShowHelpText="false" PermitirCrear="@_puedeCrearPersona" OnCrearPersona="@CrearPersonaAsync" TextoSinResultados="Regístrela en Maestros › Personas y vuelva a buscarla." />
                     <span class="texto-tenue">Con ella se contabilizan los aportes en las cuentas que exigen tercero.</span>
                 </div>
-                <div>
-                    <label>Tasa GMF (%)</label>
-                    <SfNumericTextBox TValue="decimal?" @bind-Value="_model.FinancialTaxRate"
-                        Placeholder="0.0000" Decimals="4" Format="N4" Min="0" Max="100" Step="0.0001m" />
-                </div>
+                <ValoresDelFormulario @ref="_valores"><CampoCantidad Etiqueta="Tasa GMF (%)" Decimales="4" Maximo="100" @bind-Valor="_model.FinancialTaxRate" Placeholder="0" /></ValoresDelFormulario>
             </div>
         </IndicadorDeCarga>
         </Content>
@@ -111,6 +107,7 @@
     private Guid? _editId;
     private bool _codigoRepetido;
     private bool _showDialog, _showConfirm;
+    private ValoresDelFormulario _valores = null!;
     private string _dialogTitle = "";
     private Guid _deleteId;
 
@@ -159,6 +156,7 @@
 
     private async Task Save()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         _model.PersonPublicId = _persona?.PublicId;
         if (_codigoRepetido)
