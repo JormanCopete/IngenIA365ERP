@@ -12,6 +12,8 @@ public sealed class SeleccionDeLineas(IPantallaDeLineas pantalla, FocoDeLasLinea
     private HashSet<Guid> _seleccion = [];
     private Guid? _ancla;
     private bool _porMouse;
+    private bool _presionando;
+    private Guid? _conSaldos;
 
     private List<LineaDeComprobanteModelo> Lineas => pantalla.Lineas;
 
@@ -30,8 +32,18 @@ public sealed class SeleccionDeLineas(IPantallaDeLineas pantalla, FocoDeLasLinea
     public string ClaseDeFila(int i, LineaDeComprobanteModelo l) =>
         string.Join(' ', new[] { i == Indice ? "linea-activa" : null, _seleccion.Contains(l.Clave) && _seleccion.Count > 1 ? "linea-seleccionada" : null }.Where(x => x is not null));
 
+    /// <summary>
+    /// Si la fila de saldos va bajo esa línea: la activa. Con el mouse presionado sigue donde estaba: moverla saca las líneas de su sitio en el
+    /// documento y el navegador ya no da el clic sobre el botón presionado (⧉, ⚖, × y los ≡).
+    /// </summary>
+    public bool MuestraSaldos(int i) => _presionando ? Lineas[i].Clave == _conSaldos : i == Indice;
+
+    /// <summary>Terminó el clic (o se siguió con el teclado): la fila de saldos pasa a la línea activa.</summary>
+    public void AlSoltar() => _presionando = false;
+
     public void Marcar(int i)
     {
+        AlSoltar();
         Indice = i;
         if (i >= 0 && i < Lineas.Count) { _seleccion = [Lineas[i].Clave]; _ancla = Lineas[i].Clave; }
     }
@@ -46,6 +58,7 @@ public sealed class SeleccionDeLineas(IPantallaDeLineas pantalla, FocoDeLasLinea
     public void AlPresionar(MouseEventArgs e, int i)
     {
         if (e.Button != 0) return;
+        if (!_presionando) (_presionando, _conSaldos) = (true, Activa?.Clave);
         var clave = Lineas[i].Clave;
         if (e.ShiftKey && _ancla is { } ancla && Lineas.FindIndex(l => l.Clave == ancla) is var j and >= 0)
         {
@@ -69,6 +82,7 @@ public sealed class SeleccionDeLineas(IPantallaDeLineas pantalla, FocoDeLasLinea
     {
         Indice = i;
         if (_porMouse) { _porMouse = false; return; }
+        AlSoltar();
         if (i < Lineas.Count && !_seleccion.Contains(Lineas[i].Clave)) Marcar(i);
     }
 
@@ -81,6 +95,7 @@ public sealed class SeleccionDeLineas(IPantallaDeLineas pantalla, FocoDeLasLinea
     /// <summary>Shift+↑/↓ extiende la selección a la línea de arriba o de abajo y lleva el cursor al mismo campo de esa línea.</summary>
     public void AlTeclear(KeyboardEventArgs e, string campo)
     {
+        AlSoltar();
         if (pantalla.SoloLectura || !e.ShiftKey || e.CtrlKey || e.AltKey) return;
         if (e.Key == "ArrowDown") Extender(1, campo);
         else if (e.Key == "ArrowUp") Extender(-1, campo);
