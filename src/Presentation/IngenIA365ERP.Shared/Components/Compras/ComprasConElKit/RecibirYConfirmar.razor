@@ -1,0 +1,30 @@
+@* Feature 036 (T431): «Recibir y confirmar» con el kit: dónde y con qué tipo se recibe la mercancía que no tiene recepción (2026-12-11). *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Recibir y confirmar" Tamano="TamanoDeDialogo.M" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">Estos productos no tienen recepción. Se reciben en la bodega que elija, con la cantidad y el precio de la factura, y la factura
+            se confirma enlazada a esa recepción, todo en una operación. Lo que ya tiene recepción la conserva.</p>
+        <ul>@foreach (var l in Estado.SinRecepcion) { <li>@l.Producto · @l.Cantidad.ToString("#,##0.####") @l.Unidad</li> }</ul>
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Bodega que recibe" Obligatorio="true" Opciones="@_bodegas.De(Estado.Bodegas)"
+                        @bind-Valor="Estado.Confirmacion.BodegaQueRecibe" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tipo de recepción" Obligatorio="true" Opciones="@_tipos.De(Estado.TiposDeRecepcion)"
+                        @bind-Valor="Estado.Confirmacion.TipoDeRecepcion" />
+        </div>
+        <p class="texto-tenue">Si el almacén la va a recibir, cancele y guarde la factura (F9): cuando confirme la recepción, ábrala y quedará enlazada.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Recibir y confirmar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Confirmar.InvokeAsync())"
+               Deshabilitado="@(Estado.Guardado.Activa || Estado.Confirmacion.BodegaQueRecibe is null || Estado.Confirmacion.TipoDeRecepcion is null)" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private readonly OpcionesRecordadas<BodegaDto, Guid?> _bodegas = new(b => new(b.PublicId, $"{b.Code} · {b.Name}"));
+    private readonly OpcionesRecordadas<TipoDeDocumentoDto, Guid?> _tipos = new(t => new(t.PublicId, $"{t.Code} · {t.Name}"));
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeProveedor Estado { get; set; } = default!;
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public EventCallback Confirmar { get; set; }
+}

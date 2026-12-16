@@ -1,6 +1,7 @@
 @page "/compras/compra-directa"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Compras
+@using IngenIA365ERP.Shared.Components.Compras.ComprasConElKit
 @using IngenIA365ERP.Shared.Models.Compras
 @using IngenIA365ERP.Shared.Services.Compras
 @using IngenIA365ERP.Shared.Services.Http
@@ -26,6 +27,7 @@
    del proveedor o el IVA o el total fuera de la tolerancia piden una nota aclaratoria; el servidor avisa al supervisor por la unidad. Los
    servicios del XML van sólo a la factura. *@
 <PermissionGate Required="Inventory.Purchases.Confirm" MostrarAviso="true">
+<VersionDeLaVentana Ventana="compras" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>Compra directa</h3>
@@ -202,11 +204,16 @@
     </IndicadorDeCarga>
 </div>
 <AvisoDeCambiosSinGuardar HayCambios="@(_estado.Paso == 2 && _estado.Lineas.Count > 0)" Mensaje="La compra no se ha confirmado. Si sale ahora, se pierde lo digitado." />
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
     // 036 (etapa 4): la lógica vive en EstadoDeLaCompraDirecta (Components/Compras).
     private EstadoDeLaCompraDirecta _estado = default!;
+
+    // 036 (T431): la versión con el kit, si la ventana «compras» está encendida.
+    private RenderFragment Nueva => @<VentanaDeLaCompraDirecta Estado="@_estado" />;
+
     private DotNetObjectReference<CompraDirecta>? _referenciaNet;
     private int? _registroDeTeclas;
 

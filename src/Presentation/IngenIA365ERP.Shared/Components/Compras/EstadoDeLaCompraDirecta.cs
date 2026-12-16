@@ -71,7 +71,7 @@ public sealed class EstadoDeLaCompraDirecta(
     public string? PorEnfocar { get; set; }
 
     // Las piezas de la pantalla que la lógica usa; las pone la pantalla al dibujarlas.
-    public LineasDeCompra? Grilla { get; set; }
+    public IGrillaDeCompra? Grilla { get; set; }
     public SelectorDeProducto? Selector { get; set; }
     public ResultadoDeValidacionPrevia? Validacion { get; set; }
 

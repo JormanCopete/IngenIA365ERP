@@ -1,0 +1,40 @@
+@* Feature 036 (T431): los eventos RADIAN de la factura del proveedor con el kit: los que hay, «Registrar que se emitió por fuera» y
+   «Emitir acuse y recibo», con los mismos permisos de hoy. *@
+@if (Estado.Doc?.RadianEvents is { Count: > 0 } eventos)
+{
+    <TablaDeDetalle Titulo="Eventos RADIAN" Filas="@eventos">
+        <ColumnaDeDetalle Titulo="Evento" Valor="@(e => EventosRadian.Evento(e.EventCode))" />
+        <ColumnaDeDetalle Titulo="Estado" Valor="@(e => EventosRadian.Estado(e.Status))" />
+        <ColumnaDeDetalle Titulo="Fecha" Valor="@(e => e.Date)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Fuente" Valor="@(e => e.Source)" />
+        <ColumnaDeDetalle Titulo="Registró" Valor="@(e => e.RegisteredBy?.Name)" />
+        <ColumnaDeDetalle Titulo="Notas" Valor="@(e => e.Notes)" />
+        <ColumnaDeDetalle Titulo="Acciones">
+            @if (context.Status is 0 or 1)
+            {
+                <PermissionGate Required="Inventory.Purchases.RegisterRadianEvent">
+                    <Boton Texto="@(context.Status == 0 ? "Registrar que se emitió por fuera" : "Corregir")" Variante="VarianteDeBoton.Plano" Pequeno="true"
+                           AlPulsar="@(() => Registrar.InvokeAsync(context))" />
+                </PermissionGate>
+            }
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+}
+@if (Estado.Eventos.PorEmitir.Count > 0)
+{
+    <PermissionGate Required="Inventory.Purchases.EmitRadianEvent">
+        <div class="toolbar">
+            <Boton Texto="Emitir acuse y recibo" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Emitir.InvokeAsync())" />
+            <span class="texto-tenue">El ERP emite @string.Join(" y ", Estado.Eventos.PorEmitir.Select(EventosRadian.Evento)) por el canal de facturación electrónica; el recibo del bien exige la recepción confirmada.</span>
+        </div>
+    </PermissionGate>
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeProveedor Estado { get; set; } = default!;
+
+    /// <summary>Abre «Evento RADIAN emitido por fuera» con ese evento.</summary>
+    [Parameter] public EventCallback<EventoRadianDto> Registrar { get; set; }
+
+    [Parameter] public EventCallback Emitir { get; set; }
+}

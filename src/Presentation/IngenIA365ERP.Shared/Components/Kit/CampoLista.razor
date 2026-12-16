@@ -9,7 +9,7 @@
     <SfDropDownList TItem="TItem" TValue="TValor" ID="@IdDelCampo" DataSource="@Opciones" Value="@Valor"
                     ValueChanged="@((TValor v) => CambiarAsync(v))" Placeholder="@(Cargando ? "Cargando…" : Placeholder ?? "Elija…")"
                     Enabled="@(!Deshabilitado && !Cargando)" Readonly="@SoloLectura" AllowFiltering="@Filtrable"
-                    ShowClearButton="@(!Obligatorio)" PopupHeight="320px" CssClass="@ClaseDelMotor" InputAttributes="@AtributosDelControl()">
+                    ShowClearButton="@(!Obligatorio)" TabIndex="@(FueraDelRecorrido ? -1 : 0)" PopupHeight="320px" CssClass="@ClaseDelMotor" InputAttributes="@AtributosDelControl()">
         <DropDownListFieldSettings Text="@TextoDe" Value="@ValorDe" Disabled="@(DeshabilitadaDe ?? "")" />
     </SfDropDownList>
 </MarcoDeCampo>
@@ -28,6 +28,12 @@
 
     /// <summary>Las opciones todavía no llegan.</summary>
     [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>
+    /// Enter y Tab pasan de largo: se elige con el ratón (T431: la unidad de una línea, que casi nunca se cambia y estorbaría entre el
+    /// producto y la cantidad).
+    /// </summary>
+    [Parameter] public bool FueraDelRecorrido { get; set; }
 
     /// <summary>Un cuadro para filtrar las opciones mientras se escribe (más de quince opciones).</summary>
     [Parameter] public bool Filtrable { get; set; }

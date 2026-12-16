@@ -3,6 +3,7 @@
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Services.Teclado
 @using IngenIA365ERP.Shared.Components.Compras
+@using IngenIA365ERP.Shared.Components.Compras.ComprasConElKit
 @using IngenIA365ERP.Shared.Models.Compras
 @using IngenIA365ERP.Shared.Services.Compras
 @using IngenIA365ERP.Shared.Services.Http
@@ -38,6 +39,7 @@
    «Recepción» deja cambiarla o dejarla sin recepción. Una factura con mercancía sin recepción se guarda (F9) para que el almacén la reciba
    y, al abrirla después, queda enlazada; o F10 la recibe en la bodega que se elija y confirma la factura en una sola operación. *@
 <PermissionGate Required="Inventory.Purchases.View" MostrarAviso="true">
+<VersionDeLaVentana Ventana="compras" Nueva="@Nueva">
 <div class="ventana-transaccional ventana-desplazable ventana-comercial">
     <div class="page-header">
         <h3>@_estado.Titulo</h3>
@@ -396,6 +398,7 @@
         </Content>
     </DialogTemplates>
 </SfDialog>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
@@ -403,6 +406,10 @@
 
     // 036 (etapa 4): la lógica vive en EstadoDeLaFacturaDeProveedor y sus piezas (Components/Compras).
     private EstadoDeLaFacturaDeProveedor _estado = default!;
+
+    // 036 (T431): la versión con el kit, si la ventana «compras» está encendida.
+    private RenderFragment Nueva => @<VentanaDeLaFactura Estado="@_estado" EsNueva="@(Id is null)" Tecla="@Tecla" />;
+
     private DotNetObjectReference<FacturaProveedor>? _referenciaNet;
     private int? _registroDeTeclas;
 

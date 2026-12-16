@@ -1,0 +1,23 @@
+@* Feature 036 (T431): la pestaña «Cruce» con el kit: la factura contra lo ordenado y lo recibido, línea por línea (012, T815). *@
+<TablaDeDetalle Filas="@Cruce" EnAlerta="@(m => m.Status == EstadosDelCruce.Retenida)">
+    <ColumnaDeDetalle Titulo="Línea" Valor="@(m => m.LineNumber)" />
+    <ColumnaDeDetalle Titulo="Producto" Valor="@(m => $"{m.Product.Code} · {m.Product.Name}")" />
+    <ColumnaDeDetalle Titulo="Ordenado" Valor="@(m => m.Ordered)" Formato="FormatoDeColumna.Cantidad" />
+    <ColumnaDeDetalle Titulo="Recibido" Valor="@(m => m.Received)" Formato="FormatoDeColumna.Cantidad" />
+    <ColumnaDeDetalle Titulo="Facturado" Valor="@(m => m.Invoiced)" Formato="FormatoDeColumna.Cantidad" />
+    <ColumnaDeDetalle Titulo="Precio orden" Valor="@(m => m.OrderPrice)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle Titulo="Precio recepción" Valor="@(m => m.ReceiptPrice)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle Titulo="Precio factura" Valor="@(m => m.InvoicePrice)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle Titulo="Dif. cantidad" Valor="@(m => m.QuantityVariance)" Formato="FormatoDeColumna.Cantidad" />
+    <ColumnaDeDetalle Titulo="Dif. precio" Valor="@(m => m.PriceVariance?.ToString("P2"))" />
+    <ColumnaDeDetalle Titulo="Razones" Valor="@(m => string.Join(", ", m.Reasons.Select(EstadosDelCruce.Razon)))" />
+    <ColumnaDeDetalle Titulo="Tolerancia usada"><span class="texto-tenue">@context.Tolerance</span></ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Estado">
+        @EstadosDelCruce.Texto(context.Status)@if (context.ApprovalRequestPublicId is not null && context.Status == EstadosDelCruce.Retenida) { <text> · </text><a href="/inventario/aprobaciones">decidir</a> }
+    </ColumnaDeDetalle>
+</TablaDeDetalle>
+<p class="texto-tenue">Cantidades en la unidad base. Facturar más de lo recibido nunca entra por tolerancia. Todas las líneas cruzadas en <a href="/compras/cruce">Compras → Cruce a tres vías</a>.</p>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LineaDelCruceDto> Cruce { get; set; } = [];
+}

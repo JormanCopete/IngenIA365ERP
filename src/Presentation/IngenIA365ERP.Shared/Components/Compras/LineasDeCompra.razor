@@ -4,6 +4,7 @@
 @inject InventarioClient Inventario
 @inject INotificationService Notification
 @inject IJSRuntime JS
+@implements IGrillaDeCompra
 
 @* 2026-12-10 (pedido del dueño): las líneas de la recepción, la factura del proveedor y la compra directa, iguales en las tres. Salió de la
    compra directa, que era la que funcionaba bien: cantidad, precio y descuento con CampoDeValor (el punto es el decimal: «15.680» es 15,68),
@@ -202,25 +203,9 @@
     /// </summary>
     public async Task<LineaDeCompraEnPantalla?> AgregarAsync(ProductoElegido elegido)
     {
-        if (await Productos.ProductoAsync(elegido.Producto.PublicId) is not { } p) { await Notification.ErrorAsync(Productos.UltimoError!); return null; }
-        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
-        var unidad = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId;
-        var cantidad = elegido.Cantidad ?? 1m;
-        var indice = ReglasDeLineasDeCompra.IndiceParaSumar(Lineas, p.PublicId, unidad, p.TracksLot || p.TracksSerial);
-        LineaDeCompraEnPantalla linea;
-        if (indice >= 0)
-        {
-            linea = Lineas[indice];
-            ReglasDeLineasDeCompra.CambiarCantidad(linea, linea.Cantidad + cantidad); // el lector suma sobre la línea ya leída
-        }
-        else
-        {
-            linea = new LineaDeCompraEnPantalla { ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}", Cantidad = cantidad };
-            Productos.Completar(linea, p);
-            CatalogoDeLineasDeCompra.FijarUnidad(linea, unidad, empaque?.Unit.Code ?? p.BaseUnit.Code);
-            Lineas.Add(linea);
-            indice = Lineas.Count - 1;
-        }
+        var indice = await Productos.AgregarAsync(Lineas, elegido);
+        if (indice < 0) { await Notification.ErrorAsync(Productos.UltimoError!); return null; }
+        var linea = Lineas[indice];
         if (elegido.PideCantidad) _enfocar = $"#{IdCantidad(indice)}";
         await Cambio.InvokeAsync();
         return linea;
@@ -229,9 +214,7 @@
     /// <summary>Lo elegido en el selector para una línea del XML que esperaba su producto: queda «elegido a mano» y se propone recordarlo.</summary>
     public async Task AsignarAManoAsync(LineaDeCompraEnPantalla linea, ProductoElegido elegido)
     {
-        if (!await Productos.AsignarProductoAsync(linea, elegido.Producto.PublicId, null, null)) { await Notification.ErrorAsync(Productos.UltimoError!); return; }
-        linea.Emparejado = ReglasDeLineasDeCompra.AMano;
-        linea.Recordar = linea.PuedeRecordar;
+        if (!await Productos.AsignarAManoAsync(linea, elegido)) { await Notification.ErrorAsync(Productos.UltimoError!); return; }
         _enfocar = $"#{IdProducto}";
         await Cambio.InvokeAsync();
     }
@@ -246,17 +229,8 @@
 
     private Task CambiarRecordar(LineaDeCompraEnPantalla linea, bool recordar) => CambiarAsync(() => linea.Recordar = recordar);
 
-    private Task CambiarUnidadAsync(LineaDeCompraEnPantalla linea, string? valor)
-    {
-        if (!Guid.TryParse(valor, out var unidad) || linea.Unidades.FirstOrDefault(u => u.PublicId == unidad) is not { } elegida) return Task.CompletedTask;
-        return CambiarAsync(() =>
-        {
-            linea.UnitPublicId = elegida.PublicId;
-            linea.Unidad = elegida.Code;
-            // 2026-12-11: el precio conocido era de la otra unidad (salvo el del XML, que es el de la unidad del proveedor).
-            if (!linea.DelXml) linea.PrecioConocido = false;
-        });
-    }
+    private Task CambiarUnidadAsync(LineaDeCompraEnPantalla linea, string? valor) =>
+        Guid.TryParse(valor, out var unidad) && CatalogoDeLineasDeCompra.CambiarUnidad(linea, unidad) ? Cambio.InvokeAsync() : Task.CompletedTask;
 
     /// <summary>Quita la línea <paramref name="indice"/> y devuelve el foco al producto.</summary>
     public async Task QuitarAsync(int indice)

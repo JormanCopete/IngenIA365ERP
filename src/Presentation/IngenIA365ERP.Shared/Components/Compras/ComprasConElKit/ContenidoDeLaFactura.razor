@@ -1,0 +1,126 @@
+@* Feature 036 (T431): la factura del proveedor con el kit: el XML, los datos, las líneas con su recepción, lo que falta para confirmarla, los
+   impuestos y los eventos RADIAN. Lo que cambia lo hace la ventana, que se redibuja entera. *@
+@if (Estado.Editable && Estado.AvisosQueImpiden is { Count: > 0 } avisos)
+{
+    <div class="aviso aviso-alerta"><b>Lo que hoy impediría confirmarla:</b><ul>@foreach (var a in avisos) { <li>@a.Message</li> }</ul></div>
+}
+
+@if (Estado.Editable)
+{
+    <div class="info-card">
+        <IndicadorDeCarga Cargando="@Estado.Leyendo.Activa" Texto="Leyendo el XML…" Compacto="true">
+            <label class="campo campo-ancho">Prellenar desde el XML del proveedor (UBL 2.1, AttachedDocument o ZIP)
+                <InputFile OnChange="@LeerXml" accept=".xml,.zip" />
+            </label>
+            <p class="texto-tenue">El archivo se lee y se descarta: no se guarda en el ERP.</p>
+            @if (Estado.Xml?.AlreadyRegistered is { } registrada)
+            {
+                <p class="aviso aviso-alerta" role="alert">@registrada</p>
+            }
+            @if (Estado.Xml?.Totals is { } tx)
+            {
+                <p class="texto-apoyo">Valor a pagar del XML: @tx.Payable.ToString("N2") · con las líneas: @tx.FromLines.ToString("N2")@(tx.Difference != 0m ? $" · diferencia: {tx.Difference:N2}" : "")@(tx.HeaderDiscount > 0m ? $" · descuento de la factura: {tx.HeaderDiscount:N2}" : "")</p>
+            }
+            @foreach (var aviso in Estado.Xml?.Warnings ?? [])
+            {
+                <p class="aviso aviso-alerta">@aviso</p>
+            }
+            @if (Estado.NitDesconocido is { } nit)
+            {
+                <p class="aviso aviso-alerta">El NIT @nit del XML no está registrado. Búsquelo en «Proveedor» y créelo con la autorización de datos del titular.</p>
+            }
+        </IndicadorDeCarga>
+    </div>
+}
+
+<EncabezadoDeLaFactura Estado="@Estado" EsNueva="@EsNueva" CambiarProveedor="@CambiarProveedor" Cambio="@Cambio" />
+
+@if (Estado.Editable)
+{
+    <div class="info-card">
+        @if (Estado.Proveedor is not null)
+        {
+            <div class="toolbar">
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Recepción del proveedor" Opciones="@_recepciones.De(Estado.Recepciones.Disponibles)"
+                            @bind-Valor="Estado.Recepciones.Elegida" />
+                <Boton Texto="Facturar lo pendiente de la recepción" Deshabilitado="@(Estado.Recepciones.Elegida is null)" AlPulsar="@(() => TraerRecepcion.InvokeAsync())" />
+            </div>
+        }
+        @if (Estado.Asignando is { } destino)
+        {
+            <p class="aviso aviso-info">Elija el producto o servicio para la línea del XML «@destino.DescripcionXml»@(destino.CodigoProveedor is { } cp ? $" (código del proveedor {cp})" : "").
+                <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.Asignando = null)" /></p>
+        }
+        <SelectorDeProducto @ref="Estado.Selector" Operacion="OperacionDeLaLinea.Compra" IdCampo="factura-producto" FlujoDeLinea="true"
+                            Etiqueta="Agregar producto o servicio (F2)" Elegido="@AgregarLinea" />
+    </div>
+}
+
+<LineasDeLaCompra @ref="Estado.Grilla" Lineas="@Estado.Lineas" Editable="@Estado.Editable" Prefijo="factura" Catalogo="@Estado.Catalogo"
+                  NotaDeServicio="servicio: no se recibe" Cambio="@Cambio" ElegirProducto="@ElegirProducto" Resumen="@TotalesDelXml">
+    <Origen Context="l"><RecepcionDeLaLinea Estado="@Estado" Linea="@l" Cambio="@Redibujar" /></Origen>
+</LineasDeLaCompra>
+@if (Estado.Editable && Estado.SinRecepcion.Count > 0)
+{
+    <p class="aviso aviso-info">@(Estado.SinRecepcion.Count == 1 ? "Un producto no tiene recepción" : $"{Estado.SinRecepcion.Count} productos no tienen recepción"): guarde la factura (F9) para que el almacén
+        la reciba —al abrirla después queda enlazada— o confírmela (F10), que la recibe en la bodega que elija y la confirma en una sola operación.</p>
+}
+
+@if (Estado.Editable && (Estado.RequiereNota || !string.IsNullOrWhiteSpace(Estado.Nota)))
+{
+    <LoQuePideElXml Motivos="@Estado.MotivosDelXml" Motivo="@Estado.MotivoLocal()" Requerida="@Estado.RequiereNota" Ejemplo="Explique la diferencia con el XML del proveedor"
+                    @bind-Nota="Estado.Nota" @bind-Nota:after="AvisarAsync" />
+}
+
+@if (Estado.Editable && Estado.AvisoSinIva is { } sinIva)
+{
+    <div class="aviso aviso-alerta" role="alert">
+        <p>@sinIva</p>
+        <CampoCasilla Etiqueta="La factura del proveedor no trae IVA: confirmarla sin IVA." @bind-Valor="Estado.AceptaSinIva" />
+    </div>
+}
+
+<IndicadorDeCarga Cargando="@Estado.Calculo.Calculando" Texto="Calculando impuestos…" Compacto="true">
+    @if (Estado.Editable && Estado.Calculo.Error is { } errorDeCalculo)
+    {
+        <p class="texto-tenue">Los impuestos se calculan cuando la factura está completa: @errorDeCalculo</p>
+    }
+    <ImpuestosDeLaCompra Renglones="@Estado.Renglones" Totales="@Estado.Totales" />
+</IndicadorDeCarga>
+
+@if (Estado.Doc?.CostAdjustments is { Count: > 0 } ajustes)
+{
+    <h4>Diferencias de costo con la recepción</h4>
+    <ul>@foreach (var a in ajustes) { <li>@a.Product.Code · @a.Product.Name: @a.Difference.ToString("N2")</li> }</ul>
+}
+
+<EventosDeLaFactura Estado="@Estado" Registrar="@RegistrarEvento" Emitir="@EmitirEventos" />
+
+@code {
+    private readonly OpcionesRecordadas<ResumenDeRecepcionDto, Guid?> _recepciones = new(r =>
+        new(r.Document.PublicId, $"{r.Document.DisplayNumber} · {r.Document.OperationDate:dd/MM/yyyy} · por facturar {r.PendingToInvoice:N2}"));
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeProveedor Estado { get; set; } = default!;
+    [Parameter] public bool EsNueva { get; set; }
+
+    // Lo que hace la ventana.
+    [Parameter] public EventCallback<InputFileChangeEventArgs> LeerXml { get; set; }
+    [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem?> CambiarProveedor { get; set; }
+    [Parameter] public EventCallback TraerRecepcion { get; set; }
+    [Parameter] public EventCallback<ProductoElegido> AgregarLinea { get; set; }
+    [Parameter] public EventCallback<LineaDeCompraEnPantalla> ElegirProducto { get; set; }
+    [Parameter] public EventCallback<EventoRadianDto> RegistrarEvento { get; set; }
+    [Parameter] public EventCallback EmitirEventos { get; set; }
+
+    /// <summary>La persona escribió algo: se cuenta y se programa el cálculo.</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>Algo ya contado cambió: sólo se vuelve a dibujar.</summary>
+    [Parameter] public EventCallback Redibujar { get; set; }
+
+    private Task AvisarAsync() => Cambio.InvokeAsync();
+
+    private string? TotalesDelXml => Estado.Xml is { } x
+        ? $"el XML: antes de impuestos {x.Totals.TaxExclusive:N2}, con impuestos {x.Totals.TaxInclusive:N2}, a pagar {x.Totals.Payable:N2}"
+        : null;
+}

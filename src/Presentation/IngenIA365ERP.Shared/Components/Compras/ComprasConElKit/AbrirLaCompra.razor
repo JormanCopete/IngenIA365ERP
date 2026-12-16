@@ -1,0 +1,61 @@
+@* Feature 036 (T431): el paso 1 de la compra directa con el kit: el XML del proveedor, el proveedor, la bodega y los datos de su factura.
+   El archivo se elige con InputFile, como hoy: no es un adjunto, el servidor lo lee y lo descarta. *@
+<div class="info-card">
+    <IndicadorDeCarga Cargando="@Estado.Leyendo.Activa" Texto="Leyendo el XML…" Compacto="true">
+        <label class="campo campo-ancho">Leer el XML de la factura del proveedor (UBL 2.1, AttachedDocument o ZIP)
+            <InputFile OnChange="@LeerXml" accept=".xml,.zip" />
+        </label>
+        <p class="texto-tenue">El archivo se lee y se descarta: no se guarda. Llena el proveedor, la factura y los productos. Si crea el proveedor después
+            de leerlo, vuelva a leer el XML para usar las equivalencias que tenga.</p>
+        @if (Estado.NitDesconocido is { } nit)
+        {
+            <p class="aviso aviso-alerta">El proveedor del XML (@nit) no está registrado. Créelo en «Proveedor» con su autorización de datos.</p>
+        }
+        @if (Estado.Xml?.AlreadyRegistered is { } registrada)
+        {
+            <p class="aviso aviso-alerta" role="alert">@registrada</p>
+        }
+        @foreach (var aviso in Estado.Xml?.Warnings ?? [])
+        {
+            <p class="aviso aviso-alerta">@aviso</p>
+        }
+    </IndicadorDeCarga>
+</div>
+<div class="rejilla-campos">
+    <div class="campo campo-ancho">Proveedor * <SelectorDeProveedor @bind-Seleccionado="Estado.Proveedor" AutoEnfocar="true" Siguiente=".kit-campo:has(#compra-bodega) .e-ddl" /></div>
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Id="compra-bodega" Etiqueta="Bodega que recibe" Obligatorio="true"
+                Opciones="@_bodegas.De(Estado.Bodegas)" @bind-Valor="Estado.Bodega" />
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tipo de recepción" Obligatorio="true"
+                Opciones="@_recepciones.De(Estado.Tipos, t => t.Class == ClasesDeCompra.Recepcion)" @bind-Valor="Estado.TipoDeRecepcion" />
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tipo de factura" Obligatorio="true"
+                Opciones="@_facturas.De(Estado.Tipos, t => t.Class == ClasesDeCompra.Factura)" @bind-Valor="Estado.TipoDeFactura" />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" @bind-Valor="Estado.Fecha" />
+    <CampoTexto Etiqueta="Prefijo de la factura" Maximo="10" @bind-Valor="Estado.Prefijo" />
+    <CampoTexto Etiqueta="Número de la factura" Obligatorio="true" Maximo="20" @bind-Valor="Estado.Numero" />
+    <CampoTexto Etiqueta="CUFE" Ancho="true" Maximo="96" @bind-Valor="Estado.Cufe" />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Emisión" Obligatorio="true" @bind-Valor="Estado.Emision" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Forma de pago" Obligatorio="true" Opciones="@FormasDePagoDeLaCompra.Opciones" @bind-Valor="Estado.FormaDePago" />
+    @if (Estado.FormaDePago == "Credit")
+    {
+        <CampoFecha @key="@("vencimiento")" TFecha="DateOnly?" Etiqueta="Vencimiento" Obligatorio="true" @bind-Valor="Estado.Vence" />
+    }
+    <CampoCasilla @key="@("electronica")" Etiqueta="Factura electrónica (exige CUFE)" @bind-Valor="Estado.Electronica" />
+    <CampoTexto @key="@("remision")" Etiqueta="Remisión o guía" Maximo="60" @bind-Valor="Estado.Remision" />
+</div>
+<div class="toolbar">
+    <Boton Texto="Leer los productos" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!Estado.PuedeAbrir)" AlPulsar="@(() => Seguir.InvokeAsync())" data-principal />
+</div>
+
+@code {
+    private readonly OpcionesRecordadas<BodegaDto, Guid?> _bodegas = new(b => new(b.PublicId, $"{b.Code} · {b.Name}"));
+    private readonly OpcionesRecordadas<TipoDeDocumentoDto, Guid?> _recepciones = new(t => new(t.PublicId, $"{t.Code} · {t.Name}"));
+    private readonly OpcionesRecordadas<TipoDeDocumentoDto, Guid?> _facturas = new(t => new(t.PublicId, $"{t.Code} · {t.Name}"));
+
+    [Parameter, EditorRequired] public EstadoDeLaCompraDirecta Estado { get; set; } = default!;
+
+    /// <summary>Lee el XML; la ventana se redibuja con lo que trajo.</summary>
+    [Parameter] public EventCallback<InputFileChangeEventArgs> LeerXml { get; set; }
+
+    /// <summary>«Leer los productos»: al paso 2.</summary>
+    [Parameter] public EventCallback Seguir { get; set; }
+}
