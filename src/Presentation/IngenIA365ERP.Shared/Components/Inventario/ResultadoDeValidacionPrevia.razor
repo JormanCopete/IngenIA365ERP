@@ -97,8 +97,16 @@
     /// <param name="borrador">2026-12-10: el borrador recién guardado, cuando la pantalla confirma sin haberse vuelto a pintar (si no, <see cref="Documento"/>).</param>
     public async Task<bool> ValidarAsync(Guid? borrador = null)
     {
-        Limpiar();
-        if ((borrador ?? Documento) is not { } documento) return true;
+        // Quien llama es la pantalla: si Documento no cambió, este componente no se vuelve a pintar con ella. Se pinta solo al terminar,
+        // por cualquier salida y ya con el indicador apagado (036, 2026-12-16: se quedaba encendido y el motivo del rechazo no aparecía).
+        try { return await PreguntarAsync(borrador ?? Documento); }
+        finally { StateHasChanged(); }
+    }
+
+    private async Task<bool> PreguntarAsync(Guid? borrador)
+    {
+        Borrar();
+        if (borrador is not { } documento) return true;
         using var carga = _carga.Iniciar();
         StateHasChanged();
         var r = await Inventario.ValidarConContabilidadAsync(documento);
@@ -127,7 +135,7 @@
     {
         var hallazgos = HallazgosDeValidacionPrevia.DelRechazo(resultado.ErrorCode, resultado.Data);
         if (hallazgos is null) return false;
-        Limpiar();
+        Borrar();
         _hallazgos = hallazgos;
         _sinRespuesta = resultado.ErrorCode == InventarioClient.ValidacionPreviaSinRespuesta;
         if (_sinRespuesta) _politica = Bloquear;
@@ -137,6 +145,12 @@
 
     /// <summary>Borra lo mostrado (otro borrador, o confirmado).</summary>
     public void Limpiar()
+    {
+        Borrar();
+        StateHasChanged();
+    }
+
+    private void Borrar()
     {
         _hallazgos = [];
         _avisos = [];

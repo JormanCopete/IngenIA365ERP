@@ -226,9 +226,8 @@ public sealed class VentanasDeComprasConElKitRecorrido(ProductoCompleto producto
         Ultimo("/confirm").Clave.Should().NotBeNullOrEmpty();
 
         // ---- Los eventos RADIAN: uno emitido por fuera ----
-        // Se vuelve a abrir: hoy, al confirmar un borrador ya guardado, el indicador «Preguntando a Contabilidad…» se queda encendido
-        // (ResultadoDeValidacionPrevia no se vuelve a pintar al terminar). Es de antes de partir la pantalla y no se toca aquí.
-        await IrAsync(new Uri(Pagina.Url).AbsolutePath);
+        // Sin volver a abrir: al confirmar un borrador ya guardado, «Preguntando a Contabilidad…» se quedaba encendido (2026-12-16).
+        await Expect(Contenido.Locator(".zona-cargable.esta-cargando")).ToHaveCountAsync(0);
         await Expect(Contenido).ToContainTextAsync("Eventos RADIAN");
         await BotonAsync(Contenido, "Registrar que se emitió por fuera");
         var evento = await DialogoAbiertoAsync("Registrar que se emitió por fuera");
