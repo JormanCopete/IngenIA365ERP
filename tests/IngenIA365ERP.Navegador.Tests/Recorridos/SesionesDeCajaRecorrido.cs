@@ -27,6 +27,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         var contenido = Pagina.Locator(".erp-content");
         var abierta = contenido.Locator("section.caja-abierta");
         var efectivo = contenido.Locator("section.caja-medio").First;
+        var tiempos = new Tiempos("sesiones-de-caja");
         var diaDelArqueo = contenido.Locator(".zona-cargable > p.texto-apoyo").First;
 
         // ---- Cajas del día, mientras carga ----
@@ -58,8 +59,11 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await CapturaAsync("arqueo-paso-1", diaDelArqueo);
 
         // El guion de teclado: billete por billete, Enter baja de una cantidad a la siguiente.
-        await efectivo.Locator("label", new() { HasText = "Billete por billete" }).ClickAsync();
-        await Expect(Pagina.Locator(Cantidades)).ToHaveCountAsync(11);
+        await tiempos.MedirAsync("contar por billetes", async () =>
+        {
+            await efectivo.Locator("label", new() { HasText = "Billete por billete" }).ClickAsync();
+            await Expect(Pagina.Locator(Cantidades)).ToHaveCountAsync(11);
+        });
         // Al elegirlo, el cursor queda en el primer billete (decisión del dueño, 2026-12-14; antes había que ponerlo ahí).
         await CursorDentroDeAsync("tr", "Billete de 100.000", "al elegir «Billete por billete»");
         await TeclaAsync("Enter");
@@ -73,8 +77,11 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         var anterior = "Billete de 50.000";
         foreach (var valor in siguientes)
         {
-            await TeclaAsync("Enter");
-            await CursorDentroDeAsync("tr", valor, $"Enter en «{anterior}»");
+            await tiempos.MedirAsync($"Enter en «{anterior}»", async () =>
+            {
+                await TeclaAsync("Enter");
+                await CursorDentroDeAsync("tr", valor, $"Enter en «{anterior}»");
+            });
             anterior = valor;
         }
         await TeclaAsync("Enter");
@@ -85,8 +92,11 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await CapturaAsync("arqueo-paso-1-billetes", diaDelArqueo);
 
         // ---- El arqueo, paso 2: revisar y cerrar ----
-        await TeclaAsync("Enter");
-        await Expect(contenido.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("2. Revise y cierre");
+        await tiempos.MedirAsync("«Siguiente: revisar»", async () =>
+        {
+            await TeclaAsync("Enter");
+            await Expect(contenido.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("2. Revise y cierre");
+        });
         await Expect(contenido).ToContainTextAsync("La caja cuadra.");
         await ListaAsync();
         // No hay motivo que escribir: el cursor no queda en ningún botón, tampoco en «Cerrar la caja» (decisión del dueño, 2026-12-14).
@@ -118,7 +128,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await CursorDentroDeAsync("label", "Un solo valor", "Enter en la caja");
         await TeclaAsync("Enter");
         await CursorDentroDeAsync("label", "Base", "Enter en la forma de contar");
-        await DigitarValorAsync("500000", "base");
+        await tiempos.MedirAsync("base", () => DigitarValorAsync("500000", "base"), 6);
         await TeclaAsync("Enter");
         await CursorEnBotonAsync("Abrir la caja", "Enter en la base");
         (await contenido.Locator("input[data-valor]").First.InputValueAsync()).Should().Be("500000", "el campo se puede editar: muestra el valor sin puntos de miles");
@@ -128,6 +138,7 @@ public sealed class SesionesDeCajaRecorrido(ProductoCompleto producto, ITestOutp
         await Expect(abierta.Locator("table.caja-esperado tbody tr").First).ToContainTextAsync("500");
 
         SinErrores();
+        tiempos.Guardar(Salida);
     }
 
     /// <summary>Lo que «Cajas del día» dice de las cajas (la cuenta y si dice que no hay), cada vez que cambia, hasta que cuenta alguna.</summary>

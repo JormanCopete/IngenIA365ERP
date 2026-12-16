@@ -1,0 +1,83 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@* Feature 036 (T426): «Movimiento de efectivo» con el kit, sobre MovimientoDeMiCaja, la clase de la versión de hoy: a dónde va o de dónde
+   viene el efectivo, por qué y cuánto. Lo que toca la caja fuerte se cuenta siempre billete por billete, porque lleva su saldo así. *@
+<Dialogo @bind-Visible="Movimiento.Visible" Titulo="Movimiento de efectivo" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        @if (Movimiento.Destinos?.Message is { } aviso)
+        {
+            <p class="aviso aviso-alerta">@aviso</p>
+        }
+        @if (Movimiento.Destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: null } sinAbrir)
+        {
+            <p class="aviso aviso-info">La caja principal @sinAbrir.CashBoxCode no está abierta hoy: cuando abra, aquí podrá entregarle el efectivo.</p>
+        }
+        @if (Movimiento.Destinos?.Vault is { } fuerte)
+        {
+            <p class="texto-apoyo">Saldo de la @Movimiento.NombreDeLaBoveda: <strong>@LecturaDeValor.MostrarMonto(fuerte.Balance)</strong>@(fuerte.Usable ? "" : $" · {fuerte.NotUsableReason}")</p>
+        }
+        <div class="form-grid">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Movimiento" Obligatorio="true" Ancho="true"
+                        Opciones="@_destinos.De(Movimiento.Opciones().Select(o => new OpcionDeLista<string>(o.Valor, o.Texto)))" @bind-Valor="Movimiento.Opcion" />
+            @if (Movimiento.Opcion == MovimientoDeMiCaja.OpcionOtraCaja)
+            {
+                <CampoLista @key="@("caja")" TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Caja que recibe" Obligatorio="true" Placeholder="Elija la caja…"
+                            Opciones="@_cajas.De(Movimiento.OtrasAbiertas.Select(o => new OpcionDeLista<string>(o.PublicId.ToString(), $"{o.CashBoxCode} · {o.CashierName}")))"
+                            Valor="@Movimiento.Contraparte" ValorChanged="@((string? v) => Movimiento.Contraparte = v ?? "")" />
+            }
+            else if (ConLaCajaFuerte && Estado.Politica.Estricto)
+            {
+                <CampoLista @key="@("segundo")" TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Segundo custodio" Placeholder="Elija el custodio…" Filtrable="true"
+                            Opciones="@_custodios.De(Movimiento.Usuarios.Select(u => new OpcionDeLista<string>(u.PublicId.ToString(), u.Username)))"
+                            Valor="@Movimiento.SegundoCustodio" ValorChanged="@((string? v) => Movimiento.SegundoCustodio = v ?? "")" />
+                <CampoTexto Etiqueta="Sello de la bolsa" Maximo="40" @bind-Valor="Movimiento.Sello" />
+            }
+            else if (ConLaCajaFuerte && Movimiento.Destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } conCustodio)
+            {
+                <CampoLista @key="@("custodio")" TItem="OpcionDeLista<string>" TValor="string" Obligatorio="true" Placeholder="Elija el custodio…"
+                            Etiqueta="@($"Custodio que {(Movimiento.Opcion == MovimientoDeMiCaja.OpcionLlevar ? "recibe" : "entrega")}")"
+                            Opciones="@_custodios.De(conCustodio.Custodians.Select(u => new OpcionDeLista<string>(u.UserPublicId.ToString(), u.UserName)))"
+                            Valor="@Movimiento.SegundoCustodio" ValorChanged="@((string? v) => Movimiento.SegundoCustodio = v ?? "")" />
+            }
+            <CampoTexto @key="@("motivo")" Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="500" @bind-Valor="Estado.Motivo" />
+        </div>
+        @if (Movimiento.EsEntregaACaja)
+        {
+            <ContarElEfectivo @ref="_valor" Forma="@Estado.Politica.FormaDelEfectivo" @bind-PorBilletes="Movimiento.PorBilletes" @bind-Valor="Movimiento.Valor"
+                              Denominaciones="@Estado.Denominaciones" Cantidades="@Movimiento.Billetes" Etiqueta="Valor que entrega" />
+        }
+        else
+        {
+            <p class="hint">Cuente los billetes y monedas que se mueven: la caja fuerte lleva su saldo por billete.</p>
+            <BilletesDelConteo @ref="_billetes" Denominaciones="@Estado.Denominaciones" Cantidades="@Movimiento.Billetes" />
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Movimiento.Visible = false)" />
+        <Boton Texto="Registrar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@RegistrarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeMiCaja Estado { get; set; } = default!;
+
+    /// <summary>Registra el movimiento; la ventana se redibuja con lo que quedó.</summary>
+    [Parameter] public EventCallback Registrar { get; set; }
+
+    private readonly OpcionesDeLaCaja _destinos = new(), _cajas = new(), _custodios = new();
+
+    private ContarElEfectivo? _valor;        // A otra caja.
+    private BilletesDelConteo? _billetes;    // Con la caja fuerte.
+
+    private async Task RegistrarAsync()
+    {
+        const string Nada = "No se registró el movimiento";
+        if (Movimiento.EsEntregaACaja
+                ? _valor is { } valor && await valor.FaltaCorregirAsync(Nada)
+                : _billetes is { } billetes && await billetes.FaltaCorregirAsync(Nada)) return;
+        await Registrar.InvokeAsync();
+    }
+
+    private MovimientoDeMiCaja Movimiento => Estado.Movimiento;
+
+    private bool ConLaCajaFuerte => Movimiento.Opcion is MovimientoDeMiCaja.OpcionLlevar or MovimientoDeMiCaja.OpcionSacar;
+}

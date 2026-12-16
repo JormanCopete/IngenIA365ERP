@@ -1,6 +1,7 @@
 ﻿@page "/recaudo/sesiones"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Recaudo
+@using IngenIA365ERP.Shared.Components.Recaudo.SesionesDeCajaConElKit
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Recaudo
@@ -19,6 +20,7 @@
    el movimiento con la bóveda no pide segundo custodio ni sello y la reclasificación no pide soporte. Antes (feature 015, US2, T0098) todo esto estaba
    en una sola pantalla con la lista del supervisor debajo. *@
 <PermissionGate Required="Receipts.Session.Open" MostrarAviso="true">
+<VersionDeLaVentana Ventana="sesiones-de-caja" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>Mi caja</h3>
@@ -318,10 +320,13 @@
         <DialogButton Content="Reclasificar" IsPrimary="true" OnClick="@(() => _estado.Reclasificacion.RegistrarAsync(null))" Disabled="@(_estado.Guardado.Activa || _estado.Reclasificacion.Aprobacion is not null)" />
     </DialogButtons>
 </SfDialog>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
-    // 036 (etapa 4): la lógica vive en EstadoDeMiCaja y sus piezas (Components/Recaudo).
+    // 036 (etapa 4): la lógica vive en EstadoDeMiCaja y sus piezas (Components/Recaudo); la versión con el kit (T426) usa las mismas.
+    private VentanaMiCaja? _nueva;
+    private RenderFragment Nueva => @<VentanaMiCaja @ref="_nueva" Estado="@_estado" Actualizar="@ActualizarAsync" />;
     private EstadoDeMiCaja _estado = default!;
     private MisCajasCerradas? _misCajasCerradas;
     private SolicitudesDeReapertura? _solicitudesDeReapertura;
@@ -346,6 +351,7 @@
     private async Task ActualizarAsync()
     {
         await _estado.CargarAsync();
+        if (_nueva is not null) await _nueva.ActualizarPanelesAsync();
         if (_misCajasCerradas is not null) await _misCajasCerradas.CargarAsync();
         if (_solicitudesDeReapertura is not null) await _solicitudesDeReapertura.CargarAsync();
     }

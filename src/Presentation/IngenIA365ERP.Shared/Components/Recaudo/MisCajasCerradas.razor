@@ -1,8 +1,7 @@
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Recaudo
-@inject SesionesClient Cliente
-@inject INotificationService Notification
+@inherits PanelDeMisCajasCerradas
 
 @* 2026-12-04 (pedido del dueño, Caja.CorreccionDelCuadre): en «Mi caja», las cajas que el cajero cerró en un día que sigue abierto. Con «El cajero
    corrige» abre el mismo arqueo con lo que contó («Corregir mi arqueo»); con «Reapertura con aprobación» pide reabrirla con un motivo y la caja
@@ -73,71 +72,4 @@
             }
         </IndicadorDeCarga>
     </section>
-}
-
-@code {
-    /// <summary>Se llama después de pedir o retirar una solicitud, para que la página se actualice.</summary>
-    [Parameter] public EventCallback Cambio { get; set; }
-
-    private readonly EstadoDeCarga _carga = new(), _guardado = new();
-    private List<CajaCerradaDto> _cajas = [];
-    private CajaCerradaDto? _pidiendo;
-    private string _motivo = "";
-    private ClaveDeOperacion _clave = new();
-
-    protected override Task OnInitializedAsync() => CargarAsync();
-
-    /// <summary>Vuelve a consultar las cajas cerradas (la página lo llama al actualizar).</summary>
-    public async Task CargarAsync()
-    {
-        using var carga = _carga.Iniciar();
-        var r = await Cliente.MisCajasCerradasAsync();
-        // Sin permiso o sin respuesta no se muestra nada: no es un panel obligatorio.
-        _cajas = r.IsSuccess && r.Value is not null
-            ? r.Value.Where(c => c.CanCorrect || c.CanRequestReopening || c.LastRequest is not null || c.Blocker is not null).ToList()
-            : [];
-        StateHasChanged();
-    }
-
-    private void AbrirPedido(CajaCerradaDto caja)
-    {
-        _pidiendo = caja;
-        _motivo = "";
-        _clave = new ClaveDeOperacion();
-    }
-
-    private async Task PedirAsync()
-    {
-        if (_pidiendo is not { } caja) return;
-        using (_guardado.Iniciar())
-        {
-            var r = await Cliente.PedirReaperturaAsync(caja.SessionPublicId, new PedirReaperturaRequest(_motivo.Trim()), _clave);
-            if (!r.IsSuccess)
-            {
-                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar la solicitud.");
-                return;
-            }
-            _pidiendo = null;
-            _clave = new ClaveDeOperacion();
-            await Notification.SuccessAsync("Solicitud enviada: la caja principal o un supervisor la aprueba o la rechaza.");
-        }
-        await CargarAsync();
-        await Cambio.InvokeAsync();
-    }
-
-    private async Task RetirarAsync(SolicitudDeReaperturaDto solicitud)
-    {
-        using (_guardado.Iniciar())
-        {
-            var r = await Cliente.RetirarReaperturaAsync(solicitud.PublicId, new ClaveDeOperacion());
-            if (!r.IsSuccess)
-            {
-                await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo retirar la solicitud.");
-                return;
-            }
-            await Notification.SuccessAsync("Solicitud retirada.");
-        }
-        await CargarAsync();
-        await Cambio.InvokeAsync();
-    }
 }

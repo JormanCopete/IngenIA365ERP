@@ -1,0 +1,61 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@* Feature 036 (T426): lo que cada modo del arqueo pide en el paso 2, con el kit: a dónde va el efectivo al cerrar y quién lo recibe, el
+   motivo de la corrección, el testigo y el acta. Las mismas reglas de EstadoDelCierreDeCaja que la versión de hoy. *@
+@if (Estado.OpcionesDeSalida().Any())
+{
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Al cerrar, el efectivo" Obligatorio="true" Ancho="true" Nota="@Estado.AyudaDeLaSalida"
+                Opciones="@_salidas.De([new(EnLaCaja, "Queda en la caja"), .. Estado.OpcionesDeSalida().Select(o => new OpcionDeLista<string>(o.Valor, o.Texto))])"
+                Valor="@(Estado.Salida.Length == 0 ? EnLaCaja : Estado.Salida)"
+                ValorChanged="@((string? v) => CambiarAsync(() => Estado.Salida = v is null or EnLaCaja ? "" : v))" />
+    @if (Estado.Salida == EstadoDelCierreDeCaja.SalidaALaBoveda && Estado.Destinos?.Vault is { RequiresCustodian: true, IsCustodian: false } fuerte)
+    {
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Custodio que recibe" Obligatorio="true" Placeholder="Elija el custodio"
+                    Opciones="@_custodios.De(fuerte.Custodians.Select(c => new OpcionDeLista<string>(c.UserPublicId.ToString(), c.UserName)))"
+                    Valor="@Estado.Custodio" ValorChanged="@((string? v) => CambiarAsync(() => Estado.Custodio = v ?? ""))" />
+    }
+}
+@if (Estado.EsCorreccion)
+{
+    <CampoNota Etiqueta="Motivo de la corrección" Obligatorio="true" Renglones="2" Maximo="500" Placeholder="Por ejemplo: conté mal los billetes de 50.000"
+               Nota="Lo contado antes queda guardado como reemplazado; en la contabilidad entra sólo la diferencia."
+               Valor="@Estado.MotivoDeCorreccion" ValorChanged="@EscribirMotivoAsync" AlEscribir="@EscribirMotivoAsync" />
+    @if (Estado.Correccion?.PendingDeliveryToMainBox is { } entregado)
+    {
+        <p class="aviso aviso-info">El efectivo que entregó al cerrar (@LecturaDeValor.MostrarMonto(entregado)) todavía no lo recibe la caja principal:
+            esa entrega se devuelve y sale otra con lo que cuente ahora.</p>
+    }
+}
+@if (Estado.EsSorpresivo || Estado.EsOlvidadaDeOtro)
+{
+    var obligatorio = Estado.EsOlvidadaDeOtro && Estado.Politica.Estricto;
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="@(obligatorio ? "Testigo" : "Testigo (opcional)")" Obligatorio="@obligatorio" Filtrable="true"
+                Placeholder="Sin testigo" Nota="Otra persona que está presente mientras se cuenta."
+                Opciones="@_testigos.De(Estado.Usuarios.Select(u => new OpcionDeLista<string>(u.PublicId.ToString(), u.Username)))"
+                Valor="@Estado.Testigo" ValorChanged="@((string? v) => CambiarAsync(() => Estado.Testigo = v ?? ""))" />
+}
+@if (Estado.EsSorpresivo && Estado.Sesion is { } sesion)
+{
+    <SubirSoporte OwnerEntityType="@AdjuntosDeRecaudo.SoporteDeCaja" OwnerEntityPublicId="@sesion.PublicId"
+                  Rotulo="@(Estado.Politica.Estricto ? "Subir el acta firmada *" : "Subir el acta (opcional)")" OnDisponible="@(id => CambiarAsync(() => Estado.Acta = id))" />
+    @if (Estado.Acta is not null) { <p class="texto-tenue">Acta subida.</p> }
+}
+
+@code {
+    /// <summary>La opción «Queda en la caja»: en la clase de estado es la salida vacía, y una lista no distingue vacío de «sin elegir».</summary>
+    private const string EnLaCaja = "caja";
+
+    [Parameter, EditorRequired] public EstadoDelCierreDeCaja Estado { get; set; } = default!;
+
+    /// <summary>Cambió algo de lo que depende poder cerrar.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private readonly OpcionesDeLaCaja _salidas = new(), _custodios = new(), _testigos = new();
+
+    private Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        return AlCambiar.InvokeAsync();
+    }
+
+    private Task EscribirMotivoAsync(string? motivo) => CambiarAsync(() => Estado.MotivoDeCorreccion = motivo ?? "");
+}

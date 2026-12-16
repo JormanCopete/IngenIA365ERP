@@ -1,6 +1,5 @@
 @using IngenIA365ERP.Shared.Services.Recaudo
-@inject SesionesClient Cliente
-@implements IDisposable
+@inherits PanelDePuntosDeVenta
 
 @* 2026-12-03 (pedido del dueño): en «Mi caja» de la caja principal, los puntos de venta abiertos de la oficina en vivo: quién atiende, desde cuándo, lo
    vendido por medio, el efectivo que hay en su caja, lo que ya retiró y lo que falta por recibir aquí. Se refresca solo cada minuto, como consulta de fondo
@@ -69,51 +68,4 @@
             }
         </IndicadorDeCarga>
     </section>
-}
-
-@code {
-    /// <summary>La sesión de Recaudo abierta (la de la caja principal, si lo es).</summary>
-    [Parameter, EditorRequired] public Guid Sesion { get; set; }
-
-    private readonly EstadoDeCarga _carga = new();
-    private PuntosDeVentaAbiertosDto? _datos;
-    private string? _error;
-    private System.Threading.Timer? _vigia;
-    private Guid _cargada;
-
-    protected override async Task OnParametersSetAsync()
-    {
-        if (Sesion == _cargada) return;
-        _cargada = Sesion;
-        _datos = null;
-        await CargarAsync(deFondo: false);
-        _vigia ??= new System.Threading.Timer(_ => InvokeAsync(async () =>
-        {
-            if (_datos is not { Applies: true } || _carga.Activa) return;
-            await CargarAsync(deFondo: true);
-            StateHasChanged();
-        }), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
-    }
-
-    private async Task CargarAsync(bool deFondo)
-    {
-        using var carga = _carga.Iniciar();
-        var r = await Cliente.PuntosDeVentaAbiertosAsync(Sesion, deFondo);
-        if (r.IsSuccess && r.Value is { } v)
-        {
-            _datos = v;
-            _error = null;
-        }
-        else if (_datos is null)
-        {
-            // Sin permiso o sin respuesta no se muestra nada (no es un panel obligatorio).
-            _datos = new PuntosDeVentaAbiertosDto(false, [], DateTime.UtcNow);
-        }
-        else
-        {
-            _error = r.ErrorMessage ?? "No se pudo actualizar.";
-        }
-    }
-
-    public void Dispose() => _vigia?.Dispose();
 }

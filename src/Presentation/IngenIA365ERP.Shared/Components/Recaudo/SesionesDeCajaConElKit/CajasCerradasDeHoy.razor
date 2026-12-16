@@ -1,0 +1,62 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inherits PanelDeMisCajasCerradas
+@inject NavigationManager Nav
+@* Feature 036 (T426): «Mis cajas cerradas de hoy» con el kit, sobre PanelDeMisCajasCerradas, la lógica de la versión de hoy: corregir el
+   arqueo o pedir reabrir una caja cerrada en un día que sigue abierto (Caja.CorreccionDelCuadre). Sin nada que hacer, no se muestra. *@
+@if (_cajas.Count > 0)
+{
+    <section class="info-card" aria-label="Mis cajas cerradas de hoy">
+        <IndicadorDeCarga Cargando="@(_carga.Activa || _guardado.Activa)" Texto="Consultando sus cajas cerradas…">
+            <TablaDeDetalle Titulo="Mis cajas cerradas de hoy" Filas="@_cajas">
+                <ColumnaDeDetalle Titulo="Caja" Valor="@(c => $"{c.CollectionPointCode} · {c.CashBoxCode}")" />
+                <ColumnaDeDetalle Titulo="Día" Valor="@(c => c.BusinessDate)" Formato="FormatoDeColumna.Fecha" />
+                <ColumnaDeDetalle Titulo="Cerró" Valor="@(c => c.ClosedAt?.ToLocalTime().ToString("HH:mm"))" />
+                <ColumnaDeDetalle Titulo="Contado" Valor="@(c => c.TotalCounted)" Formato="@Pesos" />
+                <ColumnaDeDetalle Titulo="Diferencia" Valor="@(c => c.TotalDifference)" Formato="@Pesos" />
+                <ColumnaDeDetalle Titulo="Estado">
+                    @SesionesClient.Estado(context.Status)
+                    @if (context.LastRequest is { } ultima)
+                    {
+                        <div class="hint">Solicitud de reapertura: @ultima.EstadoEnPalabras@(ultima.DecidedBy is { } quien && ultima.Status != SolicitudDeReaperturaDto.Retirada ? $" por {quien}" : "")@(string.IsNullOrWhiteSpace(ultima.DecisionReason) ? "" : $" · {ultima.DecisionReason}")</div>
+                    }
+                    @if (context.Blocker is { } motivo) { <div class="hint">@motivo</div> }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Qué puede hacer">
+                    @if (context.CanCorrect)
+                    {
+                        <Boton Texto="Corregir mi arqueo" AlPulsar="@(() => Nav.NavigateTo($"/recaudo/sesiones/{context.SessionPublicId}/cierre?modo=correccion"))" />
+                    }
+                    @if (context.CanRequestReopening)
+                    {
+                        <Boton Texto="Pedir reabrir" Variante="VarianteDeBoton.Plano" Deshabilitado="@_guardado.Activa" AlPulsar="@(() => AbrirPedido(context))" />
+                    }
+                    @if (context.LastRequest is { Status: SolicitudDeReaperturaDto.Pendiente } pendiente)
+                    {
+                        <Boton Texto="Retirar la solicitud" Variante="VarianteDeBoton.Plano" Deshabilitado="@_guardado.Activa" AlPulsar="@(() => RetirarAsync(pendiente))" />
+                    }
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+            @if (_pidiendo is { } caja)
+            {
+                <CampoNota Etiqueta="@($"¿Por qué necesita reabrir la caja {caja.CashBoxCode}?")" Obligatorio="true" Renglones="2" Maximo="500"
+                           Placeholder="Por ejemplo: falta registrar el recibo del SOAT que cobré en efectivo" Nota="@Explicacion(caja)"
+                           Valor="@_motivo" ValorChanged="@EscribirMotivo" AlEscribir="@EscribirMotivo" />
+                <div class="toolbar">
+                    <Boton Texto="Enviar la solicitud" Variante="VarianteDeBoton.Principal"
+                           Deshabilitado="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo))" AlPulsar="@PedirAsync" />
+                    <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" Deshabilitado="@_guardado.Activa" AlPulsar="@(() => _pidiendo = null)" />
+                </div>
+            }
+        </IndicadorDeCarga>
+    </section>
+}
+
+@code {
+    private FormatoDeColumna Pesos => PesosDeLaCaja.De(_cajas.SelectMany(c => new decimal?[] { c.TotalCounted, c.TotalDifference }));
+
+    private void EscribirMotivo(string? motivo) => _motivo = motivo ?? "";
+
+    private static string Explicacion(CajaCerradaDto caja) =>
+        "La solicitud le llega a la caja principal (o a un supervisor). Aprobada, la caja vuelve a quedar abierta: registre lo que faltó y ciérrela otra vez."
+        + (caja.PendingDeliveryToMainBox is { } entregado ? $" La entrega de {LecturaDeValor.MostrarMonto(entregado)} a la caja principal se devuelve a su caja." : "");
+}
