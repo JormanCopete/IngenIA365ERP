@@ -173,7 +173,7 @@
     <VentanaDeTercero @bind-Visible="_buscarProveedor" Titulo="Buscar proveedor (F4)" FiltroRol="supplier" Elegido="@(p => { CambiarProveedor(p); _grilla?.Enfocar("#compra-producto"); })" />
 </div>
 
-<AvisoDeCambiosSinGuardar HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />
+<AvisoDeCambiosSinGuardar @ref="_avisoDeSalida" HayCambios="@(Editable && HayCambios)" GuardarAsync="@(() => GuardarAsync(true))" />
 
 <SfDialog @bind-Visible="_mostrarMotivo" Header="@(_anular ? "Anular la recepción" : "Descartar el borrador")" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
@@ -286,7 +286,7 @@
     /// <summary>2026-12-11: la línea del XML que espera que le elijan el producto.</summary>
     private LineaDeCompraEnPantalla? _asignando;
     private string? _nitDesconocido;
-    private ResultadoDeValidacionPrevia? _validacion;
+    private ResultadoDeValidacionPrevia? _validacion; private AvisoDeCambiosSinGuardar? _avisoDeSalida;
     private List<TipoDeDocumentoDto> _tipos = [];
     private List<BodegaDto> _bodegas = [];
     private List<LineaDeCompraEnPantalla> _lineas = [];
@@ -620,7 +620,7 @@
         _avisosDelGuardado = r.Value.Warnings;
         _cambiosGuardados = version;
         if (!silencioso) await Notification.SuccessAsync("Borrador guardado.");
-        if (nueva) Nav.NavigateTo($"/compras/recepciones/{r.Value.PublicId}", replace: true);
+        if (nueva) { _avisoDeSalida?.PermitirSalida(); Nav.NavigateTo($"/compras/recepciones/{r.Value.PublicId}", replace: true); } // F9: salida a propósito
         return true;
     }
 
