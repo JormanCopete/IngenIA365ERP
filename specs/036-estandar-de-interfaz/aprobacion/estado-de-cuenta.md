@@ -27,7 +27,7 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 3. Versión con el kit, detrás del interruptor (T421)
 
-- [x] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR: rama `claude/036-estado-de-cuenta-kit`
+- [x] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR: #528
       (`Components/Cartera/EstadoDeCuentaConElKit/`, nueve archivos; ventana `estado-de-cuenta` del interruptor).
 - [x] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado
       (`EstadoDeCuentaConElKitRecorrido`, 2026-12-15; las capturas de hoy no se regeneraron). Exige además: Enter o doble clic en un producto
@@ -37,7 +37,18 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-15, cada versión sola: por tecla, 49,2 ms contra 48,9 ms
       (101 %), y todo lo digitado llegó entero. La suma de los pasos, 99 %. **Tres pasos pasan de 110 %**: F3, 63 ms contra 57 ms (111 %);
       F8, 134 ms contra 112 ms (120 %), y Ctrl+Alt+S, 63 ms contra 38 ms (166 %). Son los que abren un diálogo; los dos últimos traen campos
-      de Syncfusion en vez de los del navegador. Falta que el dueño diga si lo acepta.
+      de Syncfusion en vez de los del navegador. Falta que el dueño diga si lo acepta. Las cifras de arriba son de Windows; en Linux hay
+      **una sola corrida** (49709918243, con la versión de hoy primero), que sirve de indicio y no de medida:
+
+      | Tecla | Hoy | Con el kit | |
+      |---|---|---|---|
+      | F3, cuotas pendientes | 69 ms | 73 ms | 106 % |
+      | F6, cuotas extras | 65 ms | 80 ms | 124 % |
+      | F7, plan de pagos | 46 ms | 51 ms | 111 % |
+      | F8, movimientos | 103 ms | 194 ms | 188 % |
+      | Ctrl+Alt+S, simular | 47 ms | 74 ms | 156 % |
+      | Digitar, por tecla | 43,6 ms | 43,5 ms | 100 % |
+
 - [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos en los nueve
       archivos, 2026-12-15). `TablaDeReporte`, `BarraDeAtajos` y el buscador de personas son componentes compartidos y siguen igual.
 - [x] Ningún archivo de la versión nueva pasa de 400 líneas (el mayor, `VentanaEstadoDeCuenta.razor`, 108).

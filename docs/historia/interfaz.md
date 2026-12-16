@@ -216,6 +216,9 @@
   casi toda la pantalla. Siguen sin cambiar el crédito, el CDAT y la cuenta que F9 abre por dentro: son de otras pantallas.
 - **Lo que se ve distinto a propósito**: en la simulación, la casilla de marcar todas sale del encabezado de la tabla y va arriba, con su
   rótulo («Todas las deudas»); los totales del pie dicen «Total» en la primera columna.
+- **Dos que parecen diferencias y no lo son**: el «Total» del pie de la simulación lo suma la tabla y antes venía del servidor, que lo calcula
+  con esa misma suma (`SimulatePersonPayoffQueryHandler`). Y una columna del kit deja en blanco un valor nulo, donde la pantalla de hoy pone «—»;
+  en la simulación no hay nulos, porque sólo entran los créditos que tienen algo para cancelar.
 - **Hallazgo, el diálogo que se volvía a cerrar**: al abrir un diálogo del kit enseguida de cerrarlo con Esc (F3, Esc, F4), el nuevo
   desaparecía. `Dialogo` escuchaba el evento `Closed` de Syncfusion, que llega unos 400 ms después de cerrar y le pone las clases de cerrado
   al que esté abierto. Ahora `AlCerrar` sale de la visibilidad y `Dialogo` no escucha `Closed`. `PersonaDialog` y `DialogoDeMotivo`, de las
