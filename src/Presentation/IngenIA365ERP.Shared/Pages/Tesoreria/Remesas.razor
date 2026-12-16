@@ -96,7 +96,7 @@
                             @foreach (var b in _bovedas) { <option value="@b.PublicId">@b.BranchName</option> }
                         </select>
                     </label>
-                    <label class="campo">Valor * <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N0" Min="0" /></label>
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor" Obligatorio="true" Valor="@_valor" ValorChanged="@(v => _valor = v ?? 0m)" /></ValoresDelFormulario>
                     <label class="campo">Sello de la bolsa <input class="e-input" @bind="_sello" maxlength="40" /></label>
                 </div>
                 @if (_bovedas.Count == 0)
@@ -127,6 +127,7 @@
     private IReadOnlyList<CuentaBancariaPropiaDto> _cuentas = [];
     private IReadOnlyList<BovedaDto> _bovedas = [];
     private string _cuenta = "", _boveda = "";
+    private ValoresDelFormulario _valores = null!;
     private decimal _valor;
     private string? _sello;
     private ClaveDeOperacion _clave = new();
@@ -181,7 +182,7 @@
 
     private async Task RegistrarBancoABovedaAsync()
     {
-        if (!Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_boveda, out var boveda) || _bovedas.FirstOrDefault(b => b.PublicId == boveda) is not { } b) return;
+        if (!Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_boveda, out var boveda) || _bovedas.FirstOrDefault(b => b.PublicId == boveda) is not { } b || await _valores.FaltaCorregirAsync("No se registró la remesa")) return;
         using var g = _guardado.Iniciar();
         var r = await ChequesApi.BancoABovedaAsync(new BancoABovedaRequest(cuenta, boveda, b.BranchPublicId, _valor, _sello, null, null), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la remesa."); return; }

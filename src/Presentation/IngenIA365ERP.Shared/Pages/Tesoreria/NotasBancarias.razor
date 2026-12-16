@@ -68,14 +68,14 @@
                                 <option value="5">Otra</option>
                             </select>
                         </label>
-                        @if (_clase == 2)
+                        <ValoresDelFormulario @ref="_valores" @key="p">@if (_clase == 2)
                         {
-                            <label class="campo">IVA de la comisión <SfNumericTextBox TValue="decimal" @bind-Value="_iva" Format="N2" Min="0" /></label>
+                            <CampoDinero Etiqueta="IVA de la comisión" Valor="@_iva" ValorChanged="@(v => _iva = v ?? 0m)" />
                         }
                         @if (_clase == 3)
                         {
-                            <label class="campo">Retención practicada <SfNumericTextBox TValue="decimal" @bind-Value="_retencion" Format="N2" Min="0" /></label>
-                        }
+                            <CampoDinero Etiqueta="Retención practicada" Valor="@_retencion" ValorChanged="@(v => _retencion = v ?? 0m)" />
+                        }</ValoresDelFormulario>
                         <label class="campo campo-ancho">Descripción <input class="e-input" @bind="_descripcion" maxlength="300" /></label>
                     </div>
                     <div class="toolbar">
@@ -131,6 +131,7 @@
     private SugerenciaDeNotaDto? _preparada;
     private string _cuenta = "", _descripcion = "", _motivo = "";
     private int _clase = 1;
+    private ValoresDelFormulario _valores = null!;
     private decimal _iva, _retencion;
     private ClaveDeOperacion _clave = new();
 
@@ -171,7 +172,7 @@
 
     private async Task RegistrarAsync()
     {
-        if (_preparada is not { } p || !Guid.TryParse(_cuenta, out var cuenta)) return;
+        if (_preparada is not { } p || !Guid.TryParse(_cuenta, out var cuenta) || await _valores.FaltaCorregirAsync("No se registró")) return;
         using (_guardado.Iniciar())
         {
             decimal? baseDeLaNota = _clase switch { 2 => p.Amount - _iva, 3 => p.Amount + _retencion, _ => null };

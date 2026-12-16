@@ -53,7 +53,7 @@ public static class LecturaDeValor
 
     /// <summary>
     /// Lee lo escrito. Devuelve <c>Valido=false</c> y un motivo si no se entiende. Vacío es válido y vale nulo.
-    /// Admite «$» y espacios; el signo menos, sólo si <paramref name="permiteNegativos"/>. Cantidad y dinero se leen igual;
+    /// Admite «$», espacios y un «+» al inicio («+5» es 5); el signo menos, sólo si <paramref name="permiteNegativos"/>. Cantidad y dinero se leen igual;
     /// <paramref name="cantidad"/> sólo cambia cómo se dice el motivo.
     /// </summary>
     public static (bool Valido, decimal? Valor, string? Motivo) Leer(string? texto, int decimales = 0, bool permiteNegativos = false, bool cantidad = false)
@@ -67,6 +67,7 @@ public static class LecturaDeValor
             if (!permiteNegativos) return (false, null, "El valor no puede ser negativo.");
             t = t[1..].Trim();
         }
+        else if (t.StartsWith('+')) t = t[1..].Trim();
 
         if (!t.Any(char.IsAsciiDigit) || t.Any(c => !char.IsAsciiDigit(c) && c is not ('.' or ',' or ' ')))
             return (false, null, "Escriba sólo números, sin separar los miles (50000).");

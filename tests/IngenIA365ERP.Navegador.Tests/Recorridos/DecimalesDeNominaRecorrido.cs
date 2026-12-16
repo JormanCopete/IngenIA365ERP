@@ -17,11 +17,9 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// «50.000», y en cada formulario se comprueba lo que sale hacia el servidor y que con algo sin entender no se guarda.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
-public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "decimales-nomina")
+public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : RecorridoDeDecimales(producto, salida, "decimales-nomina")
 {
     private static int _sufijo = 500;
-
-    private ILocator Contenido => Pagina.Locator(".erp-content");
 
     [Fact]
     public async Task Catalogos_y_parametros()
@@ -32,7 +30,7 @@ public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestO
         await AbrirAsync("Nuevo");
         await CodigoYNombreAsync("R1", "Nombre *", "ARL del recorrido");
         await ComprobarAsync("ARL, factor", Campo("Factor"), 4);
-        await NoGuardaSinEntenderAsync(Campo("Factor"), "1,23456", "Guardar", "/api/payroll/work-risk");
+        await NoGuardaSinEntenderAsync(Campo("Factor"), "1,23456", () => BotonAsync(Dialogo, "Guardar"), "/api/payroll/work-risk");
         await EnviaAsync("Guardar", "/api/payroll/work-risk", ("factor", 1.5m));
 
         await IrAsync("/nomina/arl-tarifas");
@@ -150,7 +148,7 @@ public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestO
         await ElegirEmpleadoAsync(documento);
         await ComprobarAsync("Cambio de salario", Campo("Salario nuevo"), 2);
         await TextoAsync("Motivo", "Recorrido");
-        await NoGuardaSinEntenderAsync(Campo("Salario nuevo"), "950.000", "Guardar", "salary");
+        await NoGuardaSinEntenderAsync(Campo("Salario nuevo"), "950.000", () => BotonAsync(Dialogo, "Guardar"), "salary");
         await EnviaAsync("Guardar", "salary", ("newSalary", 1.5m));
 
         await IrAsync("/nomina/novedades");
@@ -205,111 +203,7 @@ public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestO
 
     // ------------------------------------------------------------------------------------------ ayudantes --
 
-    /// <summary>Los cuatro casos de la regla. El campo queda con 1,5, que es lo que después se busca en la petición.</summary>
-    private async Task ComprobarAsync(string donde, ILocator campo, int decimales, bool maximo = false)
-    {
-        var unoYMedio = "1," + "5".PadRight(decimales, '0');
-        await EscribirAsync(campo, "7");   // Otro campo de la pantalla puede compartir el valor: con el mismo, quedaría escrito tal cual.
-        await QuedaAsync("1.5", unoYMedio, null);
-        await QuedaAsync("1500", "1500", maximo ? "El valor máximo es 100." : null);
-        await QuedaAsync("1,5", unoYMedio, null);
-        await QuedaAsync("50.000", decimales >= 3 ? "50" : "50.000", decimales >= 3 ? null : "si son miles, escriba 50000");
-        await QuedaAsync("1.5", unoYMedio, null);
-        Salida.WriteLine($"{donde}: comprobado");
-
-        async Task QuedaAsync(string escrito, string mostrado, string? motivo)
-        {
-            await EscribirAsync(campo, escrito);
-            await Expect(campo).ToHaveValueAsync(mostrado);
-            var aviso = campo.Locator("xpath=following-sibling::span[@role='alert']");
-            if (motivo is null) await Expect(aviso).ToHaveCountAsync(0);
-            else await Expect(aviso).ToContainTextAsync(motivo);
-        }
-    }
-
-    private async Task EscribirAsync(ILocator campo, string texto)
-    {
-        // El campo vecino de Syncfusion termina de tomar el foco un instante después del Tab: se espera antes de volver, como una persona.
-        await Task.Delay(150);
-        await campo.FocusAsync();
-        await Task.Delay(50);
-        await Expect(campo).ToBeFocusedAsync();
-        await TeclaAsync("Control+A");
-        await DigitarAsync(texto, $"«{texto}»");
-        await TeclaAsync("Tab");
-    }
-
-    /// <summary>Con algo sin entender, Guardar avisa, devuelve el cursor al campo y no manda nada; luego el campo queda en 1,5.</summary>
-    private async Task NoGuardaSinEntenderAsync(ILocator campo, string escrito, string boton, string ruta)
-    {
-        await EscribirAsync(campo, escrito);
-        await NoSaleAsync(() => BotonAsync(Dialogo, boton), ruta);
-        await SeDetuvoAsync(campo, $"clic en «{boton}»");
-        await EscribirAsync(campo, "1.5");
-    }
-
-    /// <summary>La pantalla se detuvo (valores.js) y dice el motivo que tiene el campo.</summary>
-    private async Task SeDetuvoAsync(ILocator campo, string paso)
-    {
-        var motivo = await campo.GetAttributeAsync("data-sin-entender");
-        motivo.Should().NotBeNullOrEmpty($"{paso}: el campo debe decir por qué no entiende lo escrito");
-        await NoSeHizoNadaAsync(campo, motivo!, paso);
-    }
-
-    private async Task NoSaleAsync(Func<Task> accion, string ruta)
-    {
-        var salio = false;
-        void Anotar(object? _, IRequest r) => salio |= r.Method is "POST" or "PUT" && r.Url.Contains(ruta, StringComparison.Ordinal);
-        Pagina.Request += Anotar;
-        await accion();
-        await Task.Delay(700);
-        Pagina.Request -= Anotar;
-        salio.Should().BeFalse($"con un valor sin entender no se manda nada a {ruta}");
-    }
-
-    private Task EnviaAsync(string boton, string ruta, params (string Campo, decimal Valor)[] esperado) =>
-        EnviaAsync(() => BotonAsync(Dialogo, boton), ruta, esperado);
-
-    private async Task EnviaAsync(Func<Task> accion, string ruta, params (string Campo, decimal Valor)[] esperado)
-    {
-        var peticion = await Pagina.RunAndWaitForRequestAsync(accion, r => r.Method is "POST" or "PUT" && r.Url.Contains(ruta, StringComparison.Ordinal) && r.PostData is not null);
-        var cuerpo = JsonDocument.Parse(peticion.PostData!).RootElement;
-        foreach (var (campo, valor) in esperado) Buscar(cuerpo, campo).Should().Be(valor, $"«{campo}» en {peticion.Method} {ruta}");
-        await ListaAsync();
-    }
-
-    private static decimal? Buscar(JsonElement e, string campo) => e.ValueKind switch
-    {
-        JsonValueKind.Object => e.EnumerateObject().Select(p =>
-            string.Equals(p.Name, campo, StringComparison.OrdinalIgnoreCase) && p.Value.ValueKind == JsonValueKind.Number ? p.Value.GetDecimal() : Buscar(p.Value, campo)).FirstOrDefault(v => v is not null),
-        JsonValueKind.Array => e.EnumerateArray().Select(i => Buscar(i, campo)).FirstOrDefault(v => v is not null),
-        _ => null,
-    };
-
-    private ILocator Campo(string rotulo) => Dialogo.Locator(".campo", new() { HasText = rotulo }).Locator("input.campo-valor").First;
-
-    private ILocator CampoExacto(string rotulo) =>
-        Dialogo.Locator(".campo", new() { Has = Pagina.Locator("label", new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(rotulo)}\b") }) }).Locator("input.campo-valor").First;
-
-    private async Task BotonAsync(ILocator donde, string texto) =>
-        await donde.Locator("button", new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(texto)}\s*$") }).First.ClickAsync();
-
-    /// <summary>Abre un diálogo y espera a que tome el cursor: lo hace un instante después de aparecer.</summary>
-    private async Task AbrirAsync(string boton)
-    {
-        await BotonAsync(Contenido, boton);
-        await DialogoAbiertoAsync(boton);
-        await Task.Delay(300);
-    }
-
     private async Task PestanaAsync(string texto) => await Contenido.Locator(".e-tab-header .e-toolbar-item", new() { HasText = texto }).First.ClickAsync();
-
-    private async Task FilaAsync(string documento, string boton)
-    {
-        await ListaAsync();
-        await Contenido.Locator("tr", new() { HasText = documento }).First.Locator(boton).First.ClickAsync();
-        await ListaAsync();
-    }
 
     private async Task TextoAsync(string rotulo, string valor)
     {
