@@ -36,6 +36,10 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
         if (Cronometro is not null) _desdeLaTecla.Restart();
     }
 
+    private Task DigitarMidiendoAsync(string texto, string paso) => Cronometro is { } tiempos && texto.Length > 1
+        ? tiempos.MedirAsync($"digitar: {paso}", () => Teclado.DigitarAsync(Pagina, texto), texto.Length)
+        : Teclado.DigitarAsync(Pagina, texto);
+
     private void AnotarElPaso(string paso)
     {
         if (Cronometro is null || !_desdeLaTecla.IsRunning) return;
@@ -160,7 +164,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     /// <summary>Digita en el campo donde está el cursor y comprueba que quedó escrito lo mismo: ninguna tecla perdida.</summary>
     protected async Task DigitarAsync(string texto, string paso)
     {
-        await Teclado.DigitarAsync(Pagina, texto);
+        await DigitarMidiendoAsync(texto, paso);
         var escrito = await Pagina.EvaluateAsync<string>("() => document.activeElement?.value ?? ''");
         escrito.Should().Be(texto, $"{paso}: lo digitado debe llegar entero al campo «{await Teclado.FocoAsync(Pagina)}»");
     }
@@ -171,7 +175,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     /// </summary>
     protected async Task DigitarValorAsync(string cifras, string paso)
     {
-        await Teclado.DigitarAsync(Pagina, cifras);
+        await DigitarMidiendoAsync(cifras, paso);
         var escrito = await Pagina.EvaluateAsync<string>("() => (document.activeElement?.value ?? '').replace(/[,.]00$/, '').replace(/[^0-9]/g, '')");
         escrito.Should().Be(cifras, $"{paso}: las cifras digitadas deben llegar enteras al campo «{await Teclado.FocoAsync(Pagina)}»");
     }

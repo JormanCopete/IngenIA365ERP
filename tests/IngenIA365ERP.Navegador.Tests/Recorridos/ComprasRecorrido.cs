@@ -184,9 +184,9 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await tiempos.MedirAsync("F4 abre «Buscar proveedor»", async () =>
         {
             await TeclaAsync("F4");
-            await DialogoAbiertoAsync("F4");
+            await Expect(Dialogo.Locator(".e-dlg-header")).ToBeVisibleAsync();
         });
-        var buscar = Dialogo;
+        var buscar = await DialogoAbiertoAsync("F4");
         await Expect(buscar.Locator(".e-dlg-header")).ToHaveTextAsync("Buscar proveedor (F4)");
         // El cliente no tiene la marca «Proveedor» y sale igual (antes la ventana sólo buscaba entre los marcados).
         await DigitarAsync(coop.DocumentoDelCliente, "documento del cliente en la ventana F4");
@@ -266,8 +266,9 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await tiempos.MedirAsync("F2 abre la búsqueda del producto", async () =>
         {
             await TeclaAsync("F2");
-            await DialogoAbiertoAsync("F2 desde una cantidad");
+            await Expect(Dialogo.Locator(".e-dlg-header")).ToBeVisibleAsync();
         });
+        await DialogoAbiertoAsync("F2 desde una cantidad");
         await CerrarConEscAsync("Esc en la búsqueda del producto");
         await CursorEnAsync("#factura-linea-0-cantidad", "Esc en la búsqueda del producto");
         await PonerCursorAsync("#factura-producto");
@@ -287,9 +288,9 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         await tiempos.MedirAsync("F10 abre «Recibir y confirmar» (dos listas)", async () =>
         {
             await TeclaAsync("F10");
-            await DialogoAbiertoAsync("F10 (confirmar)");
+            await Expect(Dialogo.Locator(".e-dlg-header")).ToBeVisibleAsync();
         });
-        var recibir = Dialogo;
+        var recibir = await DialogoAbiertoAsync("F10 (confirmar)");
         await Expect(recibir.Locator(".e-dlg-header")).ToHaveTextAsync("Recibir y confirmar");
         await CursorEnEtiquetaAsync("Bodega que recibe", "al abrir «Recibir y confirmar»");
         await Expect(recibir).ToContainTextAsync("P4 · PRODUCTO 4 · 4 UND");
