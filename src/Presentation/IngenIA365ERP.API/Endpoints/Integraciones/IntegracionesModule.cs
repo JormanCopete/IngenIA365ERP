@@ -134,10 +134,12 @@ public sealed class IntegracionesModule : ICarterModule
         var crudo = await LeerConTopeAsync(http.Request.Body, CuerpoMaximoDelToken, ct);
         if (crudo is null) return OAuth("invalid_request", "La petición es demasiado grande.");
         var form = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(crudo);
-        if (form["grant_type"].ToString() != "client_credentials") return OAuth("unsupported_grant_type", "Sólo client_credentials.");
+        // El diccionario lanza si falta la clave: sin esto, un token sin scope, o con las credenciales sólo en Basic, respondía 500.
+        string Campo(string nombre) => form.TryGetValue(nombre, out var v) ? v.ToString() : string.Empty;
+        if (Campo("grant_type") != "client_credentials") return OAuth("unsupported_grant_type", "Sólo client_credentials.");
 
-        string? clientId = form["client_id"].ToString();
-        string? secreto = form["client_secret"].ToString();
+        string? clientId = Campo("client_id");
+        string? secreto = Campo("client_secret");
         if (AuthenticationHeaderValue.TryParse(http.Request.Headers.Authorization, out var basic) && basic.Scheme.Equals("Basic", StringComparison.OrdinalIgnoreCase)
             && basic.Parameter is { } p)
         {
@@ -166,7 +168,7 @@ public sealed class IntegracionesModule : ICarterModule
             return Results.Json(new { error = "invalid_client" }, statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        if (AutenticacionDeClientes.Recortar(r.Value.Scopes, form["scope"].ToString()) is not { } alcances)
+        if (AutenticacionDeClientes.Recortar(r.Value.Scopes, Campo("scope")) is not { } alcances)
             return OAuth("invalid_scope", "Ninguno de los permisos pedidos es de este cliente.");
 
         var token = llaves.Emitir(r.Value, reloj, alcances);

@@ -84,6 +84,7 @@ espacios u otro orden de propiedades es el mismo pago.
 ```
 
 `GET /transacciones?desde=2026-12-01&hasta=2026-12-03&estado=EnRevision&pagina=1&tamano=100` → `{ items: [...], total }`.
+`desde` y `hasta` se leen en hora de Colombia si no traen zona; una fecha sola en `hasta` incluye todo ese día.
 
 La consulta trae `tipo` y, en recaudo, `recibo` (número y `PublicId`) en lugar de `factura`.
 
