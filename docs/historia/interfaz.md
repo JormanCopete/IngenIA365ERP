@@ -278,6 +278,8 @@
   pintarse. La pantalla tampoco lo pintaba, porque su único parámetro, `Documento`, no había cambiado. Quedaba «Preguntando a Contabilidad…».
 - **Regla**: un componente que su pantalla llama por referencia (`@ref`) se pinta solo al terminar, por cualquier salida y **después** de apagar
   su `EstadoDeCarga`. La pantalla sólo lo vuelve a pintar si algún parámetro cambió o no es un valor simple.
+- **Otras dos piezas tenían lo mismo** y se arreglaron igual: `AttachmentList`, que no mostraba el archivo recién subido hasta volver a abrir la
+  pantalla, y `PendientesDelTablero`, que al usar «Actualizar» en el inicio se quedaba en «Cargando…».
 - **Al probarlo**: en bUnit, `Render` con parámetros lo pinta siempre y tapa la falla; se llama al método y se mira sin volver a pintar.
 
 ## Estándar de interfaz, etapa 4: Comprobante partido (feature 036, T435, 2026-12-16)

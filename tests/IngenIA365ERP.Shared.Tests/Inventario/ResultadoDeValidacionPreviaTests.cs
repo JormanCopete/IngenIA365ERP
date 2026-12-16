@@ -18,14 +18,14 @@ public class ResultadoDeValidacionPreviaTests : PruebaDelKit
 {
     private static readonly Guid Borrador = Guid.NewGuid();
     private readonly ServidorDeIntegracion _servidor;
-    private readonly Puerta _puerta;
+    private readonly PuertaDeRespuestas _puerta;
     private readonly IRenderedComponent<ResultadoDeValidacionPrevia> _vista;
 
     public ResultadoDeValidacionPreviaTests() : this(new ServidorDeIntegracion()) { }
 
-    private ResultadoDeValidacionPreviaTests(ServidorDeIntegracion servidor) : this(servidor, new Puerta(servidor)) { }
+    private ResultadoDeValidacionPreviaTests(ServidorDeIntegracion servidor) : this(servidor, new PuertaDeRespuestas(servidor)) { }
 
-    private ResultadoDeValidacionPreviaTests(ServidorDeIntegracion servidor, Puerta puerta) : base(servicios =>
+    private ResultadoDeValidacionPreviaTests(ServidorDeIntegracion servidor, PuertaDeRespuestas puerta) : base(servicios =>
         servicios.AddSingleton(new InventarioClient(new HttpClient(puerta) { BaseAddress = new Uri("https://erp.pruebas") }, servidor.ConSesion().Auth)))
     {
         (_servidor, _puerta) = (servidor, puerta);
@@ -143,18 +143,4 @@ public class ResultadoDeValidacionPreviaTests : PruebaDelKit
         sealedOnConfirm = false, requiresLegalSource = false, availableFrom = "I1", current = new { value = valor, source = "Company" },
         overrides = Array.Empty<object>(), scheduled = Array.Empty<object>(),
     };
-
-    /// <summary>Detiene la respuesta hasta que la prueba la deja pasar: así se ve lo que hay en pantalla mientras tanto.</summary>
-    private sealed class Puerta(HttpMessageHandler servidor) : DelegatingHandler(servidor)
-    {
-        private readonly TaskCompletionSource _abierta = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public void Abrir() => _abierta.TrySetResult();
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            await _abierta.Task.WaitAsync(ct);
-            return await base.SendAsync(request, ct);
-        }
-    }
 }
