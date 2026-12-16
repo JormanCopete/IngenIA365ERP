@@ -61,7 +61,9 @@ public class LasPantallasDeComprasCompletasEstanEnElMenu
         var factura = Leer("Pages", "Compras", "FacturaProveedor.razor");
         Assert.Contains("Cruce", factura, StringComparison.Ordinal);
         Assert.Contains("<PermissionGate Required=\"Inventory.Purchases.EmitRadianEvent\">", factura, StringComparison.Ordinal);
-        Assert.Contains("EmitirEventosRadianAsync", factura, StringComparison.Ordinal);
+        // Feature 036 (T430): la pantalla llama y la pieza emite (la lógica salió de la página a Components/Compras).
+        Assert.Contains("@_estado.Eventos.EmitirAsync", factura, StringComparison.Ordinal);
+        Assert.Contains("compras.EmitirEventosRadianAsync(", Leer("Components", "Compras", "EventosRadianDeLaFactura.cs"), StringComparison.Ordinal);
 
         var ordenes = Leer("Pages", "Compras", "Ordenes.razor");
         Assert.Contains("/compras/recepciones/nueva?order=", ordenes, StringComparison.Ordinal);

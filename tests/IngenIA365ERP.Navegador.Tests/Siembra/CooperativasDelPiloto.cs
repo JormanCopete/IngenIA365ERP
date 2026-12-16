@@ -54,6 +54,9 @@ public sealed class PilotoComercial
     /// <summary>La de los valores que no se entienden: vende, y una venta queda en «Pendientes de entrega» en las capturas del punto de venta.</summary>
     public static Task<PilotoComercial> DelValorAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotovalor");
 
+    /// <summary>La de las ventanas de Compras: registra más facturas, y la numeración sale en las capturas del recorrido de Compras.</summary>
+    public static Task<PilotoComercial> DeLasComprasAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocompra");
+
     private static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto, string nombre) => UnaVez.PorProductoAsync(producto, $"comercial:{nombre}", async () =>
     {
         var ventas = await EscenarioDeVentas.PrepararAsync(producto.Api, nombre);

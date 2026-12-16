@@ -267,7 +267,10 @@ a los 10 días hábiles sin regresos.
 
 **Ola 3 (01/02 – 12/02)**
 
-- [ ] T430 [US5] Compras — partir `Pages/Compras/CompraDirecta.razor` y `FacturaProveedor.razor`.
+- [x] T430 [US5] Compras — partir `Pages/Compras/CompraDirecta.razor` y `FacturaProveedor.razor`. *(La lógica pasó a `Components/Compras/`:
+      `EstadoDeLaCompraDirecta`, y `EstadoDeLaFacturaDeProveedor` con sus piezas `RecepcionesDeLaFactura`, `ConfirmacionDeLaFactura`,
+      `MotivoDeLaFactura` y `EventosRadianDeLaFactura`. Recorrido nuevo, `VentanasDeComprasRecorrido`, grabado antes de partir. La factura queda
+      en 455 líneas, sólo con el dibujo de hoy, como el Estado de cuenta. Capturas idénticas.)*
 - [ ] T431 [US5] Compras — versión con el kit detrás del interruptor.
 - [ ] T432 [US5] Compras — validación y retiro.
 - [ ] T435 [US5] Comprobante — partir `Pages/Contabilidad/Comprobantes.razor`, `Comprobante.razor` y `Components/Contabilidad/LineasDeComprobante.razor`.
