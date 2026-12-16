@@ -404,7 +404,8 @@
     //   recibe con un diálogo abierto. Entretanto Esc no hacía nada: ahora se le pasa al diálogo de encima, que decide como siempre.
     // - Al terminar de cerrarse (otros 400 ms), el diálogo le quita el cursor a lo que lo tenga y lo devuelve a lo que tenía al abrirse.
     //   Si entretanto la persona ya lo llevó a otro lado (F2 apenas cerrado con Esc), se lo quitaba y lo que digitaba después se perdía.
-    //   Lo que tomó el cursor después de empezar el cierre lo conserva. El cierre empieza cuando el diálogo pierde «e-popup-open», cuando
+    //   Si el cursor ya está fuera del diálogo que se cierra, se queda donde está. Además, lo que lo tomó después de empezar el cierre y lo
+    //   pierde sin que nadie lo pida lo recupera (alPerderElCursor). El cierre empieza cuando el diálogo pierde «e-popup-open», cuando
     //   Blazor lo saca del documento (así cierran los que dependen de Visible) o cuando se le pasa Esc.
     const OTRA_CAPA = '.e-popup-open:not(.e-dialog, .e-tooltip-wrap, .e-toolbar-pop)';
     const CIERRE_MS = 1000;
@@ -455,7 +456,9 @@
     }
 
     /**
-     * El diálogo no devuelve el cursor si la persona ya está en otro campo. Recuperarlo después no alcanza: al quitárselo a medio
+     * El diálogo no devuelve el cursor si ya está en otro campo, lo haya llevado la persona o la pantalla. Se mira dónde está y no cuándo
+     * llegó: al elegir en una ventana (F2, F7 y F8 del comprobante), la pantalla lo pone en el campo siguiente unos milisegundos antes de
+     * que el diálogo empiece a cerrarse, y por la hora parecía que ya estaba ahí (2026-12-16). Recuperarlo después no alcanza: al quitárselo a medio
      * escribir, la pantalla lee lo que va («1.5») y lo reescribe, y lo que sigue cae encima (en la factura, «1.500» quedaba en «500»).
      * popupCloseHandler es interno de Syncfusion 33.2.8: si cambia de nombre, queda la recuperación de abajo.
      */
@@ -464,8 +467,15 @@
             if (!d || d.cierreCuidado || typeof d.popupCloseHandler !== 'function') continue;
             const devolverElCursor = d.popupCloseHandler;
             d.cierreCuidado = true;
-            d.popupCloseHandler = function () { if (!tomadoDuranteElCierre(document.activeElement)) devolverElCursor.call(this); };
+            d.popupCloseHandler = function () { if (!elCursorYaSalio(this.dlgContainer, this.element)) devolverElCursor.call(this); };
         }
+    }
+
+    /** Si el cursor está en un campo o botón fuera del diálogo que se cierra (y no en la página, que es no estar en ninguno). */
+    function elCursorYaSalio(...delDialogo) {
+        const activo = document.activeElement;
+        return activo instanceof HTMLElement && activo !== document.body && !delDialogo.some(function (d) { return d && d.contains(activo); })
+            && !activo.closest('.e-dialog:not(.e-popup-open)');
     }
 
     /** Un campo que tomó el cursor durante el cierre y lo pierde sin que nadie lo pida (relatedTarget nulo): lo recupera. */

@@ -292,9 +292,23 @@
   `FocoDeLasLineas`, `BusquedaEnLasLineas` (F2 y F4) y `SaldosDeLasLineas` (F7 y F8). `EstadoDeLaListaDeComprobantes`, la lista.
 - **`IPantallaDeLineas`** es lo que la lógica de las líneas lee de la pantalla que las dibuja: sus parámetros de ese momento. Así la versión con el
   kit podrá dibujar las mismas líneas sin repetir la lógica.
-- **Defectos de antes, vistos al grabar el recorrido y sin tocar**:
+- **Defectos de antes, vistos al grabar el recorrido y sin tocar** (los dos primeros se arreglaron aparte, en la sección que sigue):
   - Al elegir en las ventanas de F7, F8 y F2, el cursor llega al campo siguiente y medio segundo después se va: con F7 y F8 queda en la página y con
     F2 vuelve al campo desde el que se abrió la ventana.
   - Los botones ⧉, ⚖ y × de una línea que no es la activa no hacen nada: al presionar, la fila de saldos cambia de sitio, el cursor vuelve a la línea
     de antes y el navegador no da el clic. Se comprobó con ×; los otros dos son iguales. Con el cursor en la línea sí sirven.
   - `AttachmentList` no se vuelve a pintar al subir un soporte: no aparece en la lista hasta cerrar y volver a abrir la ventana.
+
+## El cursor y los botones de línea del comprobante (2026-12-16)
+
+- **El cursor que se iba**: al terminar de cerrarse, el diálogo de Syncfusion le quita el cursor a lo que lo tenga y lo devuelve a lo que lo tenía al
+  abrirse. `teclado.js` ya lo evitaba, pero miraba la hora: si el campo lo había tomado después de empezar el cierre. Al elegir en una ventana, la
+  pantalla lo pone en el campo siguiente unos 14 ms **antes**, y no contaba. Ahora mira el sitio: si el cursor ya está fuera del diálogo que se
+  cierra, se queda. Vale para todos los diálogos de la aplicación.
+- **El Enter que seguía de largo**: con el cursor en su sitio se vio que elegir en F7 con Enter desplegaba la lista de «Doc. cruce»: el mismo Enter le
+  llegaba. Las filas de las ventanas de F7 y F8 lo retienen (`data-prevenir="Enter"`).
+- **Los botones que no respondían**: la fila de saldos va bajo la línea activa. Al presionar el mouse en otra línea, moverla sacaba esa línea del
+  documento y la volvía a meter, y el navegador no da un clic cuando el botón presionado cambió de sitio. Ahora la línea queda activa al presionar,
+  como antes, y la fila de saldos se mueve al terminar el clic (`SeleccionDeLineas.MuestraSaldos` y `AlSoltar`). Sirve también para los ≡.
+- **Regla**: nada que cambie de sitio las filas o su alto se dibuja entre presionar y soltar el mouse.
+- **Sin comprobar**: la nota de ajuste de cartera también mueve su fila de saldos al recibir el cursor, y puede tener el mismo defecto en sus botones.

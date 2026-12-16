@@ -20,7 +20,7 @@
    Ctrl+clic (suelta), Shift+↑/↓ (extiende). La sucursal arranca con la propuesta; centro y tipo de cruce se ponen solos si hay uno.
    036 (T435): la lógica vive en EstadoDeLasLineas y sus piezas (esta carpeta); aquí sólo se dibuja. *@
 <div class="lineas-del-comprobante">
-<div class="tabla-desplazable" data-enter="avanza" @onkeydown="@(e => _estado.Seleccion.AlTeclear(e, _estado.Campo))">
+<div class="tabla-desplazable" data-enter="avanza" @onkeydown="@(e => _estado.Seleccion.AlTeclear(e, _estado.Campo))" @onclick="_estado.Seleccion.AlSoltar">
     <table class="grilla-lineas">
         <thead>
             <tr>
@@ -158,7 +158,7 @@
                     }
                 </tr>
                 @* 2026-12-03 (pedido del dueño): bajo la línea que se está digitando, una segunda de sólo lectura con el saldo de cada campo. *@
-                @if (!SoloLectura && indice == _estado.Seleccion.Indice)
+                @if (!SoloLectura && _estado.Seleccion.MuestraSaldos(indice))
                 {
                     <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@l" Lineas="@Lineas" Fecha="@Fecha" Columnas="11" />
                 }

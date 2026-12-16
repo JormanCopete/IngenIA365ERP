@@ -50,9 +50,10 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await terceros.Locator("input[type=search]").FillAsync(PilotoDelComprobante.NombreDeUno);
         await BotonAsync(terceros, "Buscar");
         await Expect(terceros.Locator("tr.fila-elegible")).ToHaveCountAsync(1);
-        await terceros.Locator("tr.fila-elegible").ClickAsync();
-        await CursorEnCeldaAsync(1, Cruce, "al elegir el tercero en F7");
-        await SeAsientaElCursorAsync("F7");
+        await terceros.Locator("tr.fila-elegible").FocusAsync();
+        await TeclaAsync("Enter");
+        await CursorEnCeldaAsync(1, Cruce, "al elegir el tercero en F7 con Enter");
+        await ElCursorSigueAsync("F7");
         await Expect(Celda(1, Tercero)).ToContainTextAsync(PilotoDelComprobante.DocumentoDeUno);
         await Expect(Saldos).ToContainTextAsync(new Regex(@"Saldo tercero 300[.,]000[.,]00"));
 
@@ -64,8 +65,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await CapturaDeAsync(cruces, "f8-documentos", Fechas(cruces));
         await BotonAsync(cruces, "Elegir y cancelar el saldo");
         await CursorEnCeldaAsync(1, Detalle, "al cancelar el saldo con F8");
-        await SeAsientaElCursorAsync("F8");
-        await Celda(1, Detalle).Locator("input").FocusAsync();
+        await ElCursorSigueAsync("F8");
         await Expect(Celda(1, Cruce).Locator("select")).ToHaveValueAsync("FV");
         await Expect(Celda(1, Cruce).Locator("input")).ToHaveValueAsync("900");
         await Expect(Celda(1, Credito).Locator("input")).ToHaveValueAsync(new Regex(@"^300[.,]?000$"));
@@ -162,9 +162,9 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Lineas).ToHaveCountAsync(3);
         await Contenido.Locator("table.grilla-lineas thead th").First.ClickAsync();
         await Expect(Pie).ToContainTextAsync("3 seleccionadas");
-        // Hoy el «×» sólo sirve en la línea activa: en otra, al presionar, la fila de saldos cambia de sitio, el cursor vuelve a la línea de antes y no hay clic.
-        await Celda(2, Detalle).Locator("input").FocusAsync();
-        await Lineas.Nth(1).Locator("button[title^='Quitar (Ctrl']").ClickAsync();
+        await Celda(1, Detalle).Locator("input").FocusAsync();
+        var cambiosAntesDeQuitar = Cuantos("PUT", Borradores);
+        await BotonDeLineaAsync(2, "×");
         await Expect(Lineas).ToHaveCountAsync(2);
         await Expect(Pie).ToContainTextAsync("Cuadrado");
 
@@ -175,6 +175,8 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Celda(1, Detalle).Locator("input").FocusAsync();
         await Expect(Contenido.Locator(".panel-saldos")).ToContainTextAsync("línea 1");
         await Expect(Contenido.Locator(".guia-del-comprobante")).ToContainTextAsync("Pasos");
+        // La validación de lo que se quitó sale con el guardado, 600 ms después del último cambio: sin esperarla quedaban errores de una línea que ya no está.
+        await GuardadoAsync(cambiosAntesDeQuitar);
         await CapturaAsync("saldos-y-ayuda", [.. LoQueCambia, Contenido.Locator(".panel-saldos .texto-tenue")]);
 
         // ---- Volver a abrirlo: las líneas, con las reglas de sus cuentas, y lo recordado ----
@@ -218,6 +220,85 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await AvisoAsync("Borrador descartado.");
         await Pagina.WaitForURLAsync(new Regex("/contabilidad/borradores$"));
         Ultimo("DELETE", Borradores).Consulta.Should().Be("?deleteAttachments=true");
+
+        SinErrores();
+    }
+
+    /// <summary>
+    /// Los botones de una línea sirven sin tener el cursor en ella y actúan sobre ella. Antes, al presionarlos la fila de saldos cambiaba de sitio y el
+    /// navegador no daba el clic. Nada se guarda: no se llega a F9.
+    /// </summary>
+    [Fact]
+    public async Task Los_botones_sirven_en_cualquier_linea()
+    {
+        var coop = await PilotoDelComprobante.PrepararAsync(Producto);
+        await EntrarAsync(coop.Administrador);
+        await IrAsync("/contabilidad/comprobantes/nuevo");
+        await CursorEnAsync("#comprobante-descripcion", "al abrir el comprobante nuevo");
+        await DigitarAsync("Botones de la línea", "descripción");
+        await TeclaAsync("Enter");
+        string[] cuentas = [ContabilidadE2E.GastoSeguros, ContabilidadE2E.GastoAseo, ContabilidadE2E.CajaNorte, PilotoDelComprobante.Cartera];
+        string[] debitos = ["100000", "20000", "", "5000"];
+        for (var i = 0; i < cuentas.Length; i++)
+        {
+            if (i > 0) await TeclaAsync("F3");
+            await CursorEnCeldaAsync(i + 1, Cuenta, $"la línea {i + 1}");
+            await ElegirAsync(cuentas[i], cuentas[i], $"cuenta de la línea {i + 1}");
+            await Expect(Celda(i + 1, Cuenta)).ToContainTextAsync(cuentas[i]);
+            if (debitos[i].Length > 0) await ValorEnAsync(i + 1, Debito, debitos[i]);
+        }
+
+        // ---- ⚖ en una línea más abajo, con un valor a medio digitar en la activa: lo cuenta ----
+        await ValorEnAsync(1, Debito, "150000");
+        await BotonDeLineaAsync(3, "⚖");
+        await Expect(Celda(3, Credito).Locator("input")).ToHaveValueAsync(new Regex(@"^175[.,]?000$"));
+        await Expect(Celda(1, Debito).Locator("input")).ToHaveValueAsync(new Regex(@"^150[.,]?000$"));
+        await Expect(Pie).ToContainTextAsync("Cuadrado");
+        await Expect(Lineas.Nth(2)).ToHaveClassAsync(new Regex("linea-activa"));
+
+        // ---- ⧉ en una línea más arriba, y en otra más abajo ----
+        await Celda(4, Detalle).Locator("input").FocusAsync();
+        await BotonDeLineaAsync(2, "⧉");
+        await Expect(Lineas).ToHaveCountAsync(5);
+        await CursorEnCeldaAsync(3, Debito, "⧉ en la línea 2");
+        await Expect(Celda(3, Cuenta)).ToContainTextAsync(ContabilidadE2E.GastoAseo);
+        await Celda(1, Detalle).Locator("input").FocusAsync();
+        await BotonDeLineaAsync(4, "⧉");
+        await Expect(Lineas).ToHaveCountAsync(6);
+        await CursorEnCeldaAsync(5, Debito, "⧉ en la línea 4");
+        await Expect(Celda(5, Cuenta)).ToContainTextAsync(ContabilidadE2E.CajaNorte);
+
+        // ---- ≡ de la celda: los terceros con saldo de esa línea, no de la activa ----
+        await Celda(1, Detalle).Locator("input").FocusAsync();
+        await BotonDeLineaAsync(6, "≡", Tercero);
+        var terceros = await DialogoAbiertoAsync("≡ en el tercero de la línea 6");
+        await Expect(terceros.Locator(".e-dlg-header")).ToContainTextAsync(PilotoDelComprobante.Cartera);
+        await CerrarConEscAsync("≡ en el tercero de la línea 6");
+
+        // ---- × quita la suya, hacia abajo y hacia arriba ----
+        await Celda(1, Detalle).Locator("input").FocusAsync();
+        await BotonDeLineaAsync(5, "×");
+        await Expect(Lineas).ToHaveCountAsync(5);
+        await Expect(Celda(4, Cuenta)).ToContainTextAsync(ContabilidadE2E.CajaNorte);
+        await Expect(Celda(5, Cuenta)).ToContainTextAsync(PilotoDelComprobante.Cartera);
+        await Celda(5, Detalle).Locator("input").FocusAsync();
+        await BotonDeLineaAsync(3, "×");
+        await Expect(Lineas).ToHaveCountAsync(4);
+        await Expect(Celda(3, Cuenta)).ToContainTextAsync(ContabilidadE2E.CajaNorte);
+
+        // ---- La selección como en Excel sigue igual, y quitar varias pregunta ----
+        await Celda(1, 0).ClickAsync();
+        await Celda(3, 0).ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
+        await Expect(Pie).ToContainTextAsync("3 seleccionadas");
+        await Celda(2, 0).ClickAsync(new() { Modifiers = [KeyboardModifier.Control] });
+        await Expect(Pie).ToContainTextAsync("2 seleccionadas");
+        await TeclaAsync("Control+Delete");
+        var quitar = await DialogoAbiertoAsync("Ctrl+Supr con dos líneas");
+        await Expect(quitar).ToContainTextAsync("Se quitan las 2 líneas seleccionadas.");
+        await BotonAsync(quitar, "Quitar");
+        await Expect(Lineas).ToHaveCountAsync(2);
+        await Expect(Celda(1, Cuenta)).ToContainTextAsync(ContabilidadE2E.GastoAseo);
+        await Expect(Celda(2, Cuenta)).ToContainTextAsync(PilotoDelComprobante.Cartera);
 
         SinErrores();
     }
@@ -316,7 +397,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await DigitarAsync("CG", "filtro del tipo");
         await TeclaAsync("Enter");
         await CursorEnAsync("input[id^='datepicker']", "al elegir el tipo en la ventana");
-        await SeAsientaElCursorAsync("F2 tipo");
+        await ElCursorSigueAsync("F2 en el tipo");
         await Expect(Contenido.Locator("#comprobante-tipo")).ToHaveValueAsync("CG");
 
         // ---- En la cuenta se busca por nombre, en la ventana ----
@@ -327,6 +408,8 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(ventana.Locator(".e-dlg-header")).ToContainTextAsync("Buscar cuenta · línea 2");
         await ElegirAsync("Aseo y", ContabilidadE2E.GastoAseo, "nombre de la cuenta en la ventana");
         await Expect(Celda(2, Cuenta)).ToContainTextAsync(ContabilidadE2E.GastoAseo);
+        await CursorEnCeldaAsync(2, Centro, "al elegir la cuenta en la ventana");
+        await ElCursorSigueAsync("F2 en la cuenta");
         await Expect(Celda(2, Centro).Locator("select")).ToHaveValueAsync(coop.CentroId.ToString());
 
         // ---- F4 cambia el tercero; F2 en el centro y en la sucursal ----
@@ -343,15 +426,13 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(ventana.Locator("[role=option]")).ToHaveCountAsync(1);
         await TeclaAsync("Enter");
         await CursorEnCeldaAsync(2, Sucursal, "al elegir el centro en la ventana");
-        await SeAsientaElCursorAsync("F2 centro");
-        await Celda(2, Sucursal).Locator("select").FocusAsync();
+        await ElCursorSigueAsync("F2 en el centro");
         await TeclaAsync("F2");
         await DialogoAbiertoAsync("F2 en la sucursal");
         await DigitarAsync("Nor", "filtro de la sucursal");
         await TeclaAsync("Enter");
         await CursorEnCeldaAsync(2, Debito, "al elegir la sucursal en la ventana");
-        await SeAsientaElCursorAsync("F2 sucursal");
-        await Celda(2, Debito).Locator("input").FocusAsync();
+        await ElCursorSigueAsync("F2 en la sucursal");
         await Expect(Celda(2, Sucursal).Locator("select option:checked")).ToHaveTextAsync(PilotoDelComprobante.OtraSucursal);
         await TeclaAsync("F2");
         await AvisoAsync("F2 busca en Cuenta, Tercero, Doc. cruce, Centro y Sucursal");
@@ -495,14 +576,28 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         ((string?)l["accountCode"], (Guid?)l["personPublicId"], (string?)l["crossDocumentType"], (string?)l["crossDocumentNumber"], (decimal)l["debit"]!, (decimal)l["credit"]!,
             (string?)l["detail"]);
 
-    /// <summary>
-    /// Hoy, medio segundo después de cerrarse la ventana, el cursor que ya había llegado al campo siguiente se va: con F7 y F8 queda en la página y con F2
-    /// vuelve al campo desde el que se abrió. Se espera a que pase y el recorrido lo pone a mano donde lo necesita; la salida dice dónde quedó.
-    /// </summary>
-    private async Task SeAsientaElCursorAsync(string ventana)
+    /// <summary>Pulsa un botón de la línea: ⧉, ⚖ o ×, o el ≡ de una de sus celdas.</summary>
+    private Task BotonDeLineaAsync(int linea, string texto, int? columna = null) =>
+        (columna is { } c ? Celda(linea, c) : Lineas.Nth(linea - 1).Locator("td.linea-acciones")).Locator("button", new() { HasText = texto }).ClickAsync();
+
+    /// <summary>Espera a que se guarde solo lo que cambió después de <paramref name="antes"/> guardados, y lo diga el pie.</summary>
+    private async Task GuardadoAsync(int antes)
     {
-        await Task.Delay(900);
-        salida.WriteLine($"Al cerrar la ventana de {ventana}, el cursor queda en «{await Teclado.FocoAsync(Pagina)}».");
+        await EsperarAsync(() => Cuantos("PUT", Borradores) > antes, "el cambio se guarda solo");
+        await ListaAsync();
+        await Expect(Pie.Locator(".estado-guardado")).ToContainTextAsync("Borrador guardado");
+    }
+
+    /// <summary>
+    /// El cursor que ya llegó a su campo sigue ahí pasado un segundo. El diálogo de Syncfusion termina de cerrarse 400 ms después y se lo quitaba: con F7 y
+    /// F8 quedaba en la página y con F2 volvía al campo desde el que se abrió.
+    /// </summary>
+    private async Task ElCursorSigueAsync(string ventana)
+    {
+        await Pagina.EvaluateAsync("() => { window.__cursor = document.activeElement; }");
+        await Task.Delay(1100);
+        (await Pagina.EvaluateAsync<bool>("() => document.activeElement === window.__cursor")).Should()
+            .BeTrue($"un segundo después de cerrar la ventana de {ventana} el cursor sigue en su campo, y está en «{await Teclado.FocoAsync(Pagina)}»");
     }
 
     private static async Task EsperarAsync(Func<bool> listo, string que)
