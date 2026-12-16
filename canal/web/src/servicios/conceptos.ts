@@ -41,6 +41,8 @@ export interface Concepto {
   canCombine: boolean
   installment: CuotaDeCuenta | null
   blockReasons: string[]
+  /** Lo ya pagado de un crédito que espera sus próximas cuotas: no baja el saldo, por eso se dice aparte. */
+  advance?: number
 }
 
 export interface Conceptos {

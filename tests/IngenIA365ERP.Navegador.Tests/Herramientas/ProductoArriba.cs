@@ -9,7 +9,8 @@ namespace IngenIA365ERP.Navegador.Tests.Herramientas;
 /// Para quien escribe un recorrido: deja el producto completo arriba, con las cooperativas del piloto sembradas, para mirarlo con un
 /// navegador mientras se escribe. No es una prueba: sin <c>NAVEGADOR_EXPLORAR</c> termina de inmediato.
 /// <list type="bullet">
-/// <item><c>NAVEGADOR_EXPLORAR</c>: qué cooperativas sembrar, separadas por coma: <c>comercial</c>, <c>caja</c>, <c>sesiones</c>, <c>contable</c>.</item>
+/// <item><c>NAVEGADOR_EXPLORAR</c>: qué cooperativas sembrar, separadas por coma: <c>comercial</c>, <c>caja</c>, <c>sesiones</c>, <c>contable</c>,
+/// <c>canal</c> (ésta exige <c>CANAL_URL</c> y el canal digital ya arriba).</item>
 /// <item>Escribe en <c>artifacts/navegador/exploracion.json</c> (carpeta que git ignora) la dirección y los usuarios de la corrida.</item>
 /// <item>Con el archivo <c>artifacts/navegador/recargar</c> vuelve a publicar el sitio y lo reinicia en el mismo puerto (después de
 /// cambiar una pantalla); responde con <c>recargado</c>. Con <c>detener</c> termina. Si nadie lo detiene, a los 90 minutos
@@ -38,7 +39,8 @@ public sealed class ProductoArriba(ProductoCompleto producto, ITestOutputHelper 
                 "caja" => DeCartera(await PilotoDeCartera.DeLaCajaAsync(producto)),
                 "sesiones" => DeCartera(await PilotoDeCartera.DeLasSesionesAsync(producto)),
                 "contable" => await DeLaContableAsync(),
-                _ => throw new InvalidOperationException($"NAVEGADOR_EXPLORAR no conoce «{cual}»: comercial, caja, sesiones o contable."),
+                "canal" => DelCanal(await PilotoDelCanal.PrepararAsync(producto)),
+                _ => throw new InvalidOperationException($"NAVEGADOR_EXPLORAR no conoce «{cual}»: comercial, caja, sesiones, contable o canal."),
             };
         await File.WriteAllTextAsync(Path.Combine(carpeta, "exploracion.json"),
             JsonSerializer.Serialize(new { origen = producto.Origen, api = producto.Api.Direccion, cooperativas }, new JsonSerializerOptions { WriteIndented = true }));
@@ -74,6 +76,14 @@ public sealed class ProductoArriba(ProductoCompleto producto, ITestOutputHelper 
         proveedor = new { c.Proveedor, c.DocumentoDelProveedor }, cliente = new { c.Cliente, c.DocumentoDelCliente },
         productos = c.Ventas.Inv.Productos.Select(p => new { p.Key, p.Value.CodigoDeBarras }),
         cajas = new { c.Ventas.Caja1, c.Ventas.Caja2, c.Ventas.Punto },
+    };
+
+    private static object DelCanal(PilotoDelCanal c) => new
+    {
+        usuario = c.Administrador, token = c.Token, cooperativa = c.Cooperativa, destino = c.Destino,
+        asociado = new { c.Asociado, c.DocumentoDelAsociado, c.CreditoA, c.CreditoB, c.CuentaDeAportes },
+        sinContacto = new { c.PersonaSinContacto, c.DocumentoSinContacto },
+        segunda = new { usuario = c.AdministradorDeLaSegunda, cooperativa = c.SegundaCooperativa, persona = c.PersonaEnLaSegunda },
     };
 
     private static object DeCartera(PilotoDeCartera c) => new

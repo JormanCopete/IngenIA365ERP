@@ -89,8 +89,8 @@ public sealed class ReverseChannelPaymentCommandHandler(
                     return Result.Failure<ChannelPaymentReversalDto>(ErroresDelReversoDelCanal.LaPasarelaNoLoReverso(enLaPasarela.Value.Motivo));
                 return await PorLaPasarelaEnElErpAsync(referencia, motivo, ct);
             }
-            if (enLaPasarela.Error.Code != ErroresDelReversoDelCanal.FueraDeCorte) return Result.Failure<ChannelPaymentReversalDto>(enLaPasarela.Error);
-            // El corte pasó entre la lectura y la llamada: sigue por Tesorería.
+            if (!ErroresDelReversoDelCanal.VaPorTesoreria(enLaPasarela.Error.Code)) return Result.Failure<ChannelPaymentReversalDto>(enLaPasarela.Error);
+            // El corte pasó entre la lectura y la llamada, o el medio no se reversa en la pasarela (PSE): sigue por Tesorería.
         }
 
         if (recibo is null) return Result.Failure<ChannelPaymentReversalDto>(ErroresDelReversoDelCanal.NoHayRecibo());

@@ -85,7 +85,7 @@ public class ConceptosDelCanalTests
         public ObligacionListadaDto Credito(string linea, params ModalidadDePago[] admitidas)
         {
             var o = new ObligacionListadaDto(Guid.NewGuid(), "CR-" + (Obligaciones_.Count + 123), linea, "Consumo", RolEnLaObligacion.Debtor,
-                EstadoDeObligacion.Active, 12, 332_500m, 280_000m, 320_000m, 5_450_000m, 0m, 0m,
+                EstadoDeObligacion.Active, 12, 332_500m, 280_000m, 320_000m, 5_450_000m, 25_000m, 0m,
                 admitidas.Length == 0 ? [ModalidadDePago.PastDue, ModalidadDePago.FreeAmount, ModalidadDePago.ExtraordinaryPrincipal, ModalidadDePago.FullPayoff] : admitidas,
                 [], false, false);
             Obligaciones_.Add(o);
@@ -124,6 +124,7 @@ public class ConceptosDelCanalTests
         item.PastDue.Should().Be(visible.PastDue);
         item.PayoffAmount.Should().Be(visible.PayoffAmount);
         item.CycleInstallment.Should().Be(visible.CycleInstallment);
+        item.Advance.Should().Be(25_000m, "lo abonado a las próximas cuotas no baja el saldo: el canal lo dice aparte");
         item.DaysPastDue.Should().Be(12);
         item.Balance.Should().Be(5_400_000m);
         item.DefaultInterest.Should().Be(12_500m);

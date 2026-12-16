@@ -50,6 +50,15 @@ func Nueva(hostPublico string) *Pasarela {
 
 var _ pasarela.Pasarela = (*Pasarela)(nil)
 
+// NumerarDesde fija el último número de sesión usado. Las sesiones viven en memoria pero los intentos quedan en la base: sin
+// esto, al reiniciar el canal los números vuelven a empezar y chocan con los ya guardados.
+func (p *Pasarela) NumerarDesde(n int64) *Pasarela {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.siguiente = n
+	return p
+}
+
 // ConReloj fija el reloj (pruebas).
 func (p *Pasarela) ConReloj(ahora func() time.Time) *Pasarela {
 	p.ahora = ahora

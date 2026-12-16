@@ -90,7 +90,7 @@ export function Credito() {
           <div className="tarjeta">
             <Campo etiqueta="Línea de crédito">
               {(props) => (
-                <select {...props} value={lineaElegida} onChange={(e) => { setLinea(e.target.value); setSimulacion(null) }}>
+                <select className="campo__entrada" {...props} value={lineaElegida} onChange={(e) => { setLinea(e.target.value); setSimulacion(null) }}>
                   {lineas.data?.lines.map((l) => (
                     <option key={l.publicId} value={l.publicId}>{l.name}</option>
                   ))}
@@ -98,10 +98,10 @@ export function Credito() {
               )}
             </Campo>
             <Campo etiqueta="Monto (pesos)">
-              {(props) => <input {...props} inputMode="numeric" value={monto} onChange={(e) => { setMonto(e.target.value); setSimulacion(null) }} />}
+              {(props) => <input className="campo__entrada" {...props} inputMode="numeric" value={monto} onChange={(e) => { setMonto(e.target.value); setSimulacion(null) }} />}
             </Campo>
             <Campo etiqueta="Número de cuotas">
-              {(props) => <input {...props} inputMode="numeric" value={cuotas} onChange={(e) => { setCuotas(e.target.value); setSimulacion(null) }} />}
+              {(props) => <input className="campo__entrada" {...props} inputMode="numeric" value={cuotas} onChange={(e) => { setCuotas(e.target.value); setSimulacion(null) }} />}
             </Campo>
             <p className="fila-de-botones">
               <button type="button" className="boton boton--secundario" disabled={!lineaElegida || valor <= 0 || plazo <= 0 || trabajando !== null}
@@ -120,10 +120,10 @@ export function Credito() {
                   <p key={w.code} className="aviso aviso--advertencia">{w.message}</p>
                 ))}
                 <Campo etiqueta="¿Para qué es el crédito? (opcional)">
-                  {(props) => <input {...props} maxLength={300} value={destino} onChange={(e) => setDestino(e.target.value)} />}
+                  {(props) => <input className="campo__entrada" {...props} maxLength={300} value={destino} onChange={(e) => setDestino(e.target.value)} />}
                 </Campo>
                 <Campo etiqueta="Ingresos mensuales (opcional)">
-                  {(props) => <input {...props} inputMode="numeric" value={ingresos} onChange={(e) => setIngresos(e.target.value)} />}
+                  {(props) => <input className="campo__entrada" {...props} inputMode="numeric" value={ingresos} onChange={(e) => setIngresos(e.target.value)} />}
                 </Campo>
                 <p className="pagina__texto-suave">
                   Esta es una simulación. Tu cooperativa estudia la solicitud y te contacta; puede pedirte más información o documentos.

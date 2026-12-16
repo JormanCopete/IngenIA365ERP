@@ -137,6 +137,10 @@ var (
 	ErrNoDisponible = errors.New("pasarela: no disponible")
 )
 
+// ErrReversoNoAdmitido: la pasarela no reversa pagos hechos con ese medio (PSE) y no reversó nada. La devolución va por
+// Tesorería, como después del corte.
+var ErrReversoNoAdmitido = errors.New("pasarela: el medio de pago no admite reverso")
+
 // ErrRechazo es un rechazo de la pasarela a una petición (credenciales, datos inválidos). No se reintenta.
 type ErrRechazo struct {
 	Codigo  string

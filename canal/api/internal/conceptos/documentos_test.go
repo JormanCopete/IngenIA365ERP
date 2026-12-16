@@ -72,4 +72,10 @@ func TestLosDocumentosSePidenAlERPConLaPersonaDeLaSesion(t *testing.T) {
 		r["code"] != "Canal.Documento.TaxYearNotClosed" || r["message"] != "El año 2026 no ha terminado." {
 		t.Fatalf("año sin cerrar: %d %v", w.Code, r)
 	}
+	// Lo que le falta configurar a la cooperativa no se le muestra al asociado.
+	f.err = &erp.ErrorDelERP{Estado: http.StatusUnprocessableEntity, Codigo: "Lending.Document.SignerMissing", Mensaje: "en Cartera › Parámetros registre…"}
+	if w, r := pedir(t, h, http.MethodPost, "/api/v1/documents", `{"kind":"Statement"}`); w.Code != http.StatusUnprocessableEntity ||
+		r["code"] != "Canal.Documento.SinEmitir" || strings.Contains(r["message"].(string), "Parámetros") {
+		t.Fatalf("sin firmante: %d %v", w.Code, r)
+	}
 }

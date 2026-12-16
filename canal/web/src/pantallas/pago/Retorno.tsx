@@ -93,7 +93,7 @@ function Resultado({ intento: i }: { intento: Intento }) {
     <>
       <p className={`aviso ${titulo.clase}`} role="status">
         <strong>{titulo.texto}.</strong>{' '}
-        {i.status === 'approved' && !i.reversalKind && 'Tu cooperativa recibirá el pago y lo aplicará a tus productos.'}
+        {i.status === 'approved' && !i.reversalKind && avisoEnCurso(i) && 'Tu cooperativa recibirá el pago y lo aplicará a tus productos.'}
         {(i.status === 'pending' || i.status === 'created') &&
           'La pasarela todavía no confirma el resultado. No vuelvas a pagar estos productos mientras tanto; te mostraremos el resultado aquí apenas llegue.'}
         {(i.status === 'rejected' || i.status === 'failed') && (i.message ?? 'No se hizo ningún cobro.')}

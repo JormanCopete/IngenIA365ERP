@@ -86,7 +86,7 @@ public class ChannelAdminModule : ICarterModule
             .WithName("Channel_Concepts_Unpublish").ConClaveDeOperacion().RequirePermission(AdministrarConfiguracion);
 
         // Habilitaciones.
-        var h = g.MapGroup("/enablements");
+        var h = g.MapGroup("/enablements").AddEndpointFilter<AvisoDeHabilitacionesAlCanalFilter>();
         h.MapGet("/", async (EnablementStatus? status, string? q, int? page, int? pageSize, ISender s, CancellationToken ct) =>
                 await s.Send(new ListChannelEnablementsQuery(status, q, page ?? 1, pageSize ?? 50), ct))
             .WithName("Channel_Enablements_List").RequirePermission(new AlgunPermiso(VerHabilitaciones, AdministrarHabilitaciones));

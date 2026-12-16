@@ -38,7 +38,7 @@ public sealed class ChequeRecibidoDevueltoTests(CentralIdentityApiFixture fx)
         });
         var t = c.Token;
         var hoy = c.Escenario.Hoy;
-        var aporte = await CuentaDeAportesAsync(http, c);
+        var aporte = await CajaE2E.CuentaDeAportesAsync(fx, http, c);
 
         // La cuota del ciclo de A (74.397,28) con 50.000 en efectivo y 10.000 del cheque; el aporte de 40.000 todo con el cheque.
         var banco = await RecaudoYTesoreriaE2E.BancoAsync(http, t);
@@ -156,58 +156,4 @@ public sealed class ChequeRecibidoDevueltoTests(CentralIdentityApiFixture fx)
     private async Task<List<string>> PagosVigentesAsync(CajaE2E.Caja c) =>
         (await PagosE2E.OperacionesAsync(fx, c.Escenario, c.CreditoA))
         .Where(o => o.Clase == IngenIA365ERP.Domain.Enums.Lending.LoanOperationKind.Payment && o.ReversadaPor is null).Select(o => o.Numero).ToList();
-
-    /// <summary>
-    /// Los aportes de la persona de la caja (recorrido H): la naturaleza de aportes activada sin carga en la cooperativa de la caja —con los requisitos que exige en todo
-    /// ambiente—, una línea de aportes que admite extraordinarios y la cuenta de aportes de la persona. Devuelve la cuenta.
-    /// </summary>
-    private async Task<Guid> CuentaDeAportesAsync(HttpClient http, CajaE2E.Caja c)
-    {
-        var coop = c.Escenario.Coop;
-        var admin = coop.TokenAdmin;
-        var hoy = c.Escenario.Hoy;
-        await CaptacionesE2E.AlcanceTotalDelAdministradorAsync(fx, coop);
-        await CaptacionesE2E.RequisitosDeCaptacionesAsync(http, admin, hoy);
-        // El asociado se registra con su autorización de tratamiento de datos, y ésta exige una política vigente de esa finalidad (la cooperativa del desembolso sólo
-        // trae la de estudio de crédito).
-        await CarteraE2E.EnviarAsync(http, admin, HttpMethod.Post, "/api/compliance/habeas-data/policies/", new
-        {
-            title = "Política de datos: GeneralTreatment", contentMarkdown = "Texto de la política para las e2e de la caja.", effectiveFrom = DateTime.UtcNow.AddMinutes(-5),
-            purpose = "GeneralTreatment",
-        });
-        var activada = await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, "/api/lending/deposits/activation", new
-        {
-            nature = "Contribution", activationDate = hoy, acknowledgeWarnings = true, reason = "Activación sin carga de aportes (e2e de la caja)",
-        });
-        if (activada.StatusCode != HttpStatusCode.Created)
-            (await CarteraE2E.CodigoDeErrorAsync(activada)).Should().Be("Lending.Activation.AlreadyActivated", $"activar aportes: «{await activada.Content.ReadAsStringAsync()}»");
-
-        var linea = await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, "/api/lending/lines/contribution", new
-        {
-            code = "APCAJA", name = "Aportes sociales (caja)", active = true,
-            firstVersion = new
-            {
-                validFrom = hoy, reason = "Estatutos, art. 20 (e2e)", minimumNonReducible = new { kind = "FixedAmount", amount = 0m },
-                installment = new { kind = "FixedAmount", amount = 50_000m, periodicity = "Monthly", dueDay = 5 }, allowsExtraordinary = true, refundTermDays = 60,
-            },
-        });
-        linea.StatusCode.Should().Be(HttpStatusCode.Created, $"la línea de aportes: «{await linea.Content.ReadAsStringAsync()}»");
-        // La activación de aportes ya ocurrió: con la línea activa, la matriz mínima que pide la cuenta (recaudo por aplicar y aportes ordinarios).
-        await CaptacionesE2E.RequisitosDeCaptacionesAsync(http, admin, hoy);
-        await OriginacionE2E.AutorizarAsync(http, admin, c.Persona, "GeneralTreatment");
-        // La persona del crédito nace sin fecha de nacimiento y abrir una cuenta exige los datos de conocimiento (Lending.Savings.MemberDataIncomplete).
-        var actual = await CarteraE2E.GetAsync(http, admin, $"/api/core/people/{c.Persona}");
-        var persona = actual.EnumerateObject().ToDictionary(p => p.Name, p => (object?)p.Value.Clone());
-        persona["dateOfBirth"] = new DateOnly(1984, 5, 20);
-        var editada = await CarteraE2E.EnviarAsync(http, admin, HttpMethod.Put, $"/api/core/people/{c.Persona}", persona);
-        editada.IsSuccessStatusCode.Should().BeTrue($"completar la fecha de nacimiento: «{await editada.Content.ReadAsStringAsync()}»");
-        var cuenta = await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, "/api/lending/accounts", new
-        {
-            linePublicId = (await CarteraE2E.LeerAsync(linea)).GetProperty("publicId").GetGuid(), holderPersonPublicId = c.Persona,
-            officePublicId = c.Escenario.Usuarios.O1.AgenciaPublicId, handlingMode = "Indistinct", parties = Array.Empty<object>(), beneficiaries = Array.Empty<object>(),
-            markGmfExempt = false,
-        });
-        cuenta.StatusCode.Should().Be(HttpStatusCode.Created, $"abrir la cuenta de aportes: «{await cuenta.Content.ReadAsStringAsync()}»");
-        return (await CarteraE2E.LeerAsync(cuenta)).GetProperty("publicId").GetGuid();
-    }
 }
