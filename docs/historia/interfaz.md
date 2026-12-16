@@ -225,3 +225,21 @@
   pantallas de hoy, lo siguen escuchando.
 - **El cursor al abrir**: con los botones en el pie, un diálogo sin campos dejaba el cursor en la equis. «Imprimir» lleva `autofocus`, así que
   Enter sigue imprimiendo lo que se abrió, como hoy.
+
+## Estándar de interfaz, etapa 4: Sesiones de caja con el kit (feature 036, T426, 2026-12-16)
+
+- **Mi caja y el arqueo**: `Components/Recaudo/SesionesDeCajaConElKit/` dibuja las dos pantallas con el kit sobre las clases de estado de T425
+  (`EstadoDeMiCaja` y sus piezas, `EstadoDelCierreDeCaja`). Un solo interruptor, `sesiones-de-caja`, cambia las dos. Las piezas de
+  `Components/Comunes/` (`ArqueoDeCaja`, `AperturaDeCaja`, `ConteoDelEfectivo`…) no se tocaron: las usa el punto de venta.
+- **Dos paneles partidos**: la lógica de `MisCajasCerradas` y `PuntosDeVentaAbiertos` pasó a `PanelDeMisCajasCerradas` y `PanelDePuntosDeVenta`,
+  de las que heredan el dibujo de hoy y el del kit.
+- **Quién guarda**: cada ventana avisa a `VentanaMiCaja` y ella llama a la clase de estado, para que se redibuje entera al terminar.
+- **El motivo de «Reclasificar un medio»** abre en blanco. `EstadoDeMiCaja.Motivo` sigue siendo uno solo para las dos ventanas; la versión nueva
+  lo borra al abrir.
+- **El cierre ciego**: con sólo el efectivo oculto, las columnas «Esperado» y «Diferencia» no suman; el total dejaría deducir el efectivo.
+- **Lo que ganó el kit**: `CampoNota.AlEscribir`, para que «Guardar la corrección» se encienda al escribir, y `CampoLista.DeshabilitadaDe`, para
+  ver la caja de otro cajero sin poder elegirla. El kit no tiene botones de opción: la forma de contar es un `CampoInterruptor`.
+- **Un valor sin entender**: cada pieza con campos de dinero los envuelve en `ValoresDelFormulario` y responde `FaltaCorregirAsync`; quien
+  registra, abre, recibe o pasa a revisar lo pregunta antes.
+- **Indicio sobre la demora de los diálogos**: los que no tienen listas abren como hoy y el de dos listas tarda unos 55 ms más. Apunta a
+  `CampoLista`, no a `Dialogo`. No se midió la lista sola.

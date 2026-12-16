@@ -1,0 +1,73 @@
+@* Feature 036 (T426): recibir la entrega de otra caja contándola, devolverla o retirar la propia, con el kit, sobre RecepcionDeEntrega, la
+   clase de la versión de hoy. Viene con lo entregado; si lo contado no cuadra, dice la diferencia y pide el motivo. *@
+<Dialogo @bind-Visible="Entrega.Visible" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa"
+         Titulo="@(Entrega.Devolver ? Entrega.Elegida is { Incoming: false } ? "Retirar la entrega" : "Devolver la entrega" : "Recibir la entrega")">
+    <ChildContent>
+        @if (Entrega.Elegida is { } en)
+        {
+            <p>@(en.Incoming ? $"{en.Counterpart} le entregó" : $"Entregó a {en.Counterpart}") <strong>@LecturaDeValor.MostrarMonto(en.Amount)</strong> (@en.Number). @en.Reason</p>
+            @if (Entrega.Devolver)
+            {
+                <p class="aviso aviso-info">@(en.Incoming ? "La entrega vuelve entera a la caja que la entregó." : "La entrega vuelve entera a su caja.")</p>
+            }
+            else
+            {
+                <p class="ayuda">@(en.FromPointOfSale
+                    ? "Cuente lo que recibe del punto de venta. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la política de la cooperativa."
+                    : en.FromClosing
+                        ? "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Su caja ya cerró: si no cuadra, la diferencia queda a cargo de quien entregó o al gasto, según la política de la cooperativa."
+                        : "Cuente lo que recibe. Viene con lo entregado; corrija lo que cuente distinto. Si no cuadra, la diferencia vuelve al arqueo de quien entregó.")
+                    @(en.ToVault ? " Al confirmarlo, lo contado pasa a la caja fuerte, que se cuenta billete por billete." : "")</p>
+                @if (en.ToVault)
+                {
+                    <BilletesDelConteo @ref="_billetes" Denominaciones="@Estado.Denominaciones" Cantidades="@Entrega.Billetes" AlContar="@AlContar" />
+                }
+                else
+                {
+                    <ContarElEfectivo @ref="_valor" Forma="@Estado.Politica.FormaDelEfectivo" @bind-PorBilletes="Entrega.PorBilletes" @bind-Valor="Entrega.Valor"
+                                      Denominaciones="@Estado.Denominaciones" Cantidades="@Entrega.Billetes" AlContar="@AlContar" Etiqueta="Valor que recibe" />
+                }
+                @if (Entrega.Recibido != en.Amount)
+                {
+                    <p class="aviso aviso-alerta">Contó @LecturaDeValor.MostrarMonto(Entrega.Recibido) y le entregaron @LecturaDeValor.MostrarMonto(en.Amount): diferencia de
+                        @LecturaDeValor.MostrarMonto(en.Amount - Entrega.Recibido).</p>
+                }
+            }
+            <CampoTexto Etiqueta="@(PideMotivo(en.Amount) ? "Motivo" : "Motivo (opcional)")" Obligatorio="@PideMotivo(en.Amount)" Maximo="400" @bind-Valor="Entrega.Motivo" />
+        }
+    </ChildContent>
+    <Pie>
+        @if (!Entrega.Devolver && Entrega.Elegida is { Incoming: true, FromPointOfSale: false, FromClosing: false })
+        {
+            <Boton Texto="Devolver sin recibir" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Entrega.Devolver = true)" />
+        }
+        <Boton Texto="@(Entrega.Devolver ? "Devolver" : "Confirmar lo recibido")" Variante="VarianteDeBoton.Principal"
+               Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@ConfirmarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeMiCaja Estado { get; set; } = default!;
+
+    /// <summary>Recibe o devuelve la entrega; la ventana se redibuja con lo que quedó.</summary>
+    [Parameter] public EventCallback Confirmar { get; set; }
+
+    private ContarElEfectivo? _valor;        // Para esta caja.
+    private BilletesDelConteo? _billetes;    // Para la caja fuerte.
+
+    private async Task ConfirmarAsync()
+    {
+        const string Nada = "No se recibió la entrega";
+        if (!Entrega.Devolver && (Entrega.Elegida is { ToVault: true }
+                ? _billetes is { } billetes && await billetes.FaltaCorregirAsync(Nada)
+                : _valor is { } valor && await valor.FaltaCorregirAsync(Nada))) return;
+        await Confirmar.InvokeAsync();
+    }
+
+    private RecepcionDeEntrega Entrega => Estado.Entrega;
+
+    private bool PideMotivo(decimal entregado) => Entrega.Devolver || Entrega.Recibido != entregado;
+
+    /// <summary>Lo contado ya quedó en el diccionario de la entrega: sólo hay que repintar la diferencia.</summary>
+    private void AlContar(decimal total) { }
+}

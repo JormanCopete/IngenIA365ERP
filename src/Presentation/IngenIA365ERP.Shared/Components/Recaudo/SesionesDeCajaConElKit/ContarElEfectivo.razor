@@ -1,0 +1,75 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject IJSRuntime JS
+@* Feature 036 (T426): el efectivo contado como lo pida la cooperativa (Caja.FormaDeConteoDelEfectivo), con el kit: con un solo valor,
+   billete por billete, o a elección de quien cuenta. Donde hoy hay dos botones de opción va un interruptor, «Contar billete por billete».
+   Al encenderlo el cursor queda en el primer billete (decisión del dueño, 2026-12-14); al abrir la pantalla no se mueve. *@
+@if (Forma == FormasDeConteo.AElegir)
+{
+    <CampoInterruptor Etiqueta="Contar billete por billete" Valor="@PorBilletes" ValorChanged="@ElegirAsync" />
+}
+@if (FormasDeConteo.PorBilletes(Forma, PorBilletes))
+{
+    <p class="hint">Escriba cuántos billetes y monedas hay de cada valor; el total se suma solo.</p>
+    <div class="conteo-por-billetes" @ref="_billetes">
+        <BilletesDelConteo @ref="_conteo" Denominaciones="@Denominaciones" Cantidades="@Cantidades" AlContar="@AlContar" />
+    </div>
+    @if (!string.IsNullOrEmpty(Ayuda)) { <p class="hint">@Ayuda</p> }
+}
+else
+{
+    <ValoresDelFormulario @ref="_valores">
+        <CampoDinero Etiqueta="@Etiqueta" Nota="@Ayuda" Ayuda="@Ayuda" Placeholder="0" Valor="@Valor" ValorChanged="@ValorChanged" />
+    </ValoresDelFormulario>
+}
+
+@code {
+    /// <summary><see cref="FormasDeConteo"/>: la que fijó la cooperativa.</summary>
+    [Parameter] public string Forma { get; set; } = FormasDeConteo.AElegir;
+
+    /// <summary>Con <see cref="FormasDeConteo.AElegir"/>, lo que eligió quien cuenta.</summary>
+    [Parameter] public bool PorBilletes { get; set; }
+
+    [Parameter] public EventCallback<bool> PorBilletesChanged { get; set; }
+
+    [Parameter] public decimal? Valor { get; set; }
+
+    [Parameter] public EventCallback<decimal?> ValorChanged { get; set; }
+
+    [Parameter] public IReadOnlyList<DenominacionDeConteo> Denominaciones { get; set; } = [];
+
+    [Parameter, EditorRequired] public Dictionary<Guid, int> Cantidades { get; set; } = [];
+
+    /// <summary>El total contado billete por billete, cada vez que cambia.</summary>
+    [Parameter] public EventCallback<decimal> AlContar { get; set; }
+
+    [Parameter] public string Etiqueta { get; set; } = "Efectivo contado";
+
+    /// <summary>Para qué es el valor, en una línea.</summary>
+    [Parameter] public string? Ayuda { get; set; }
+
+    private ElementReference _billetes;
+    private bool _enfocarBilletes;
+    private ValoresDelFormulario? _valores;   // Con un solo valor.
+    private BilletesDelConteo? _conteo;       // Billete por billete.
+
+    /// <summary>Si hay escrito algo que no se entiende, lo dice, deja el cursor ahí y devuelve true: quien guarda lo pregunta antes.</summary>
+    public async Task<bool> FaltaCorregirAsync(string loQueNoSeHizo) =>
+        FormasDeConteo.PorBilletes(Forma, PorBilletes)
+            ? _conteo is { } conteo && await conteo.FaltaCorregirAsync(loQueNoSeHizo)
+            : _valores is { } valores && await valores.FaltaCorregirAsync(loQueNoSeHizo);
+
+    private async Task ElegirAsync(bool porBilletes)
+    {
+        PorBilletes = porBilletes;
+        _enfocarBilletes = porBilletes;
+        await PorBilletesChanged.InvokeAsync(porBilletes);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_enfocarBilletes || !FormasDeConteo.PorBilletes(Forma, PorBilletes)) return;
+        _enfocarBilletes = false;
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", _billetes); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js se llega al primer billete con Tab"); }
+    }
+}

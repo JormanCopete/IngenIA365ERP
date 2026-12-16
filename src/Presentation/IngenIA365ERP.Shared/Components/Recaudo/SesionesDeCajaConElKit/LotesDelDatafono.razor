@@ -1,0 +1,47 @@
+@* Feature 036 (T426): los lotes del datáfono, con el kit: un renglón por cada cierre de lote. Sólo con el arqueo estricto. *@
+<p class="hint">Un renglón por cada cierre de lote del datáfono: el número del lote y su valor.</p>
+<ValoresDelFormulario @ref="_valores">
+<TablaDeDetalle Filas="@Medio.Lotes" SinFilas="Todavía no hay lotes: agréguelos con el botón de abajo.">
+    <ColumnaDeDetalle Titulo="Datáfono">
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Obligatorio="true" aria-label="Datáfono" Opciones="@Datafonos"
+                    Valor="@(context.Datafono?.ToString())" ValorChanged="@((string? v) => context.Datafono = Guid.TryParse(v, out var g) ? g : null)" />
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Lote">
+        <CampoTexto Maximo="20" aria-label="Número del lote" Valor="@context.Numero" ValorChanged="@(v => context.Numero = v ?? "")" />
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Valor" Formato="FormatoDeColumna.Dinero">
+        <CampoDinero aria-label="Valor del lote" Valor="@context.Valor" ValorChanged="@(v => ContarAsync(() => context.Valor = v ?? 0m))" />
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Pagos" Formato="FormatoDeColumna.Entero">
+        <CampoCantidad aria-label="Pagos del lote" Maximo="999999" Valor="@context.Cantidad" ValorChanged="@(v => context.Cantidad = (int)(v ?? 0m))" />
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Quitar">
+        <Boton Texto="Quitar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => ContarAsync(() => Medio.Lotes.Remove(context)))" />
+    </ColumnaDeDetalle>
+</TablaDeDetalle>
+</ValoresDelFormulario>
+<Boton Texto="Agregar lote" Variante="VarianteDeBoton.Plano" Icono="e-icons e-plus" AlPulsar="@Agregar" />
+
+@code {
+    [Parameter, EditorRequired] public MedioAContar Medio { get; set; } = default!;
+
+    /// <summary>Cambió lo contado del medio, que es la suma de sus lotes.</summary>
+    [Parameter] public EventCallback AlContar { get; set; }
+
+    private ValoresDelFormulario _valores = null!;
+    private readonly OpcionesDeLaCaja _datafonos = new();
+
+    /// <summary>Si hay escrito algo que no se entiende, lo dice, deja el cursor ahí y devuelve true: quien guarda lo pregunta antes.</summary>
+    public Task<bool> FaltaCorregirAsync(string loQueNoSeHizo) => _valores.FaltaCorregirAsync(loQueNoSeHizo);
+
+    private IReadOnlyList<OpcionDeLista<string>> Datafonos => _datafonos.De(Medio.Datafonos.Select(d => new OpcionDeLista<string>(d.Id.ToString(), d.Rotulo)));
+
+    private void Agregar() => Medio.Lotes.Add(new LoteDigitado { Datafono = Medio.Datafonos.Count == 1 ? Medio.Datafonos[0].Id : null });
+
+    private async Task ContarAsync(System.Action cambio)
+    {
+        cambio();
+        Medio.Contado = Medio.Lotes.Sum(l => l.Valor);
+        await AlContar.InvokeAsync();
+    }
+}

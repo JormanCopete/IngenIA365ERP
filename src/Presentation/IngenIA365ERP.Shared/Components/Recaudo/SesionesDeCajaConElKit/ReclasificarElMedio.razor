@@ -1,0 +1,59 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@* Feature 036 (T426): «Reclasificar un medio» con el kit, sobre ReclasificacionDeMedio, la clase de la versión de hoy. La aprobación de otra
+   persona va dentro de la ventana, con el componente que comparten las demás pantallas de Recaudo. *@
+<Dialogo Visible="@Reclasificacion.Visible" VisibleChanged="@Reclasificacion.CambiarVisible" Titulo="Reclasificar un medio" Tamano="TamanoDeDialogo.S"
+         Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="hint">El recibo no cambia: lo esperado pasa de un medio a otro. Desde efectivo hace falta otra persona que apruebe.</p>
+        <ValoresDelFormulario @ref="_valores">
+        <div class="form-grid">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Desde" Obligatorio="true" Opciones="@Medios"
+                        Valor="@Reclasificacion.Desde" ValorChanged="@((string? v) => Reclasificacion.Desde = v ?? "")" />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Hacia" Obligatorio="true" Opciones="@Medios"
+                        Valor="@Reclasificacion.Hacia" ValorChanged="@((string? v) => Reclasificacion.Hacia = v ?? "")" />
+            <CampoDinero Etiqueta="Valor" Obligatorio="true" SinCentavos="true" Valor="@Reclasificacion.Valor" ValorChanged="@(v => Reclasificacion.Valor = v ?? 0m)" />
+            <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="500" @bind-Valor="Estado.Motivo" />
+        </div>
+        </ValoresDelFormulario>
+        @if (Estado.Actual is { } sesion)
+        {
+            <SubirSoporte OwnerEntityType="@AdjuntosDeRecaudo.SoporteDeCaja" OwnerEntityPublicId="@sesion.PublicId"
+                          Rotulo="@(Estado.Politica.Estricto ? "Subir el soporte *" : "Subir el soporte (opcional)")" OnDisponible="@(id => Reclasificacion.Soporte = id)" />
+        }
+        @if (Reclasificacion.Aprobacion is { } solicitud)
+        {
+            <AprobacionPresenteDeRecaudo Solicitud="@solicitud" Huella="@Reclasificacion.Huella" Motivo="@Reclasificacion.MotivoDeAprobacion"
+                                         Aprobada="@Repetir" Cancelada="@(() => Reclasificacion.Aprobacion = null)" />
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Reclasificacion.CambiarVisible(false))" />
+        <Boton Texto="Reclasificar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Guardado.Activa || Reclasificacion.Aprobacion is not null)"
+               AlPulsar="@RegistrarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeMiCaja Estado { get; set; } = default!;
+
+    /// <summary>Registra la reclasificación; si hace falta, deja pedida la aprobación.</summary>
+    [Parameter] public EventCallback Registrar { get; set; }
+
+    /// <summary>Otra persona aprobó: la repite con esa solicitud.</summary>
+    [Parameter] public EventCallback<Guid> Repetir { get; set; }
+
+    private readonly OpcionesDeLaCaja _medios = new();
+
+    private ValoresDelFormulario _valores = null!;
+
+    private async Task RegistrarAsync()
+    {
+        if (await _valores.FaltaCorregirAsync("No se reclasificó el medio")) return;
+        await Registrar.InvokeAsync();
+    }
+
+    private ReclasificacionDeMedio Reclasificacion => Estado.Reclasificacion;
+
+    private IReadOnlyList<OpcionDeLista<string>> Medios =>
+        _medios.De((Estado.Actual?.Means ?? []).Select(m => new OpcionDeLista<string>(m.PaymentMeansPublicId.ToString(), m.Name)));
+}

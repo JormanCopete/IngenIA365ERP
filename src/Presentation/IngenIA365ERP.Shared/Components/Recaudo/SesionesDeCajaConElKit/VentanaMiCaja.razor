@@ -1,0 +1,141 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject NavigationManager Nav
+@* Feature 036 (T426): Recaudo › Mi caja con el kit, molde «Consulta con detalle», detrás del interruptor (ventana «sesiones-de-caja»).
+   Dibuja sobre EstadoDeMiCaja, la misma clase de la versión de hoy, así que abre, mueve, recibe y reclasifica igual, con la misma clave de
+   operación. Cada ventana va en su archivo. Lo que guarda lo llama esta ventana y no el diálogo: al terminar se redibuja entera.
+   Distinto de hoy, a propósito: «Reclasificar un medio» abre con el motivo en blanco, sin el del último movimiento de efectivo. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>Mi caja</h1>
+        <div class="toolbar">
+            <Boton Texto="Actualizar" Icono="e-icons e-refresh" Deshabilitado="@Estado.Carga.Activa" AlPulsar="@(() => Actualizar.InvokeAsync())" />
+            <PermissionGate Required="Receipts.Session.View">
+                <Boton Texto="Cajas del día" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/recaudo/cajas"))" />
+                <Boton Texto="Cierre del día" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/recaudo/cierre-del-dia"))" />
+            </PermissionGate>
+        </div>
+    </div>
+
+    <PendientesDeRecaudo />
+
+    <IndicadorDeCarga Cargando="@Estado.Carga.Activa" Texto="Buscando su caja…">
+        @if (Estado.Actual is { } s)
+        {
+            <section class="info-card caja-abierta" aria-label="Su caja abierta">
+                <AvisoSesionDeOtroDia Dia="@s.BusinessDate" UrlParaCerrar="@EstadoDeMiCaja.UrlDelCierre(s)" />
+                <h4>Su caja abierta: @s.CollectionPointCode · caja @s.CashBoxCode</h4>
+                <dl class="caja-resumen">
+                    <div><dt>Día</dt><dd>@s.BusinessDate.ToString("dd/MM/yyyy")</dd></div>
+                    <div><dt>Abierta</dt><dd>@s.OpenedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</dd></div>
+                    <div><dt>Base</dt><dd>@LecturaDeValor.MostrarMonto(s.OpeningBase)</dd></div>
+                </dl>
+                <AvisosDeMiCaja Estado="@Estado" Sesion="@s" AbrirPuntoDeVenta="@Estado.AbrirCajaDelPuntoDeVentaAsync" Recibir="@Estado.Entrega.Abrir"
+                                Retirar="@Estado.Entrega.AbrirDevolucion" />
+                @if (Estado.Esperados is { Count: > 0 } esperados)
+                {
+                    <div class="caja-esperado">
+                        <TablaDeDetalle Titulo="Lo que debería haber en la caja ahora" Filas="@esperados">
+                            <ColumnaDeDetalle Titulo="Medio" Valor="@(e => e.Medio)" />
+                            <ColumnaDeDetalle Titulo="Esperado" Valor="@(e => e.Esperado)" Formato="@PesosDeLaCaja.De(esperados.Select(e => (decimal?)e.Esperado))" />
+                        </TablaDeDetalle>
+                    </div>
+                }
+                @if (Estado.Esperado?.AlgunoCiego == true)
+                {
+                    <p class="texto-tenue">@(Estado.Esperados is { Count: > 0 } ? "Cierre ciego: lo esperado en efectivo se ve después de contar." : "Arqueo ciego: lo esperado se ve después de contar.")</p>
+                }
+                <div class="toolbar caja-acciones">
+                    @if (s.Status == 1)
+                    {
+                        <PermissionGate Required="Receipts.Receipt.Register">
+                            <Boton Texto="Ir a la caja" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Nav.NavigateTo("/recaudo/caja"))" />
+                        </PermissionGate>
+                    }
+                    @if (s.Status is 1 or 5)
+                    {
+                        <PermissionGate Required="Receipts.Session.Close">
+                            <Boton Texto="Arquear y cerrar" Variante="@(s.Status == 5 ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)"
+                                   AlPulsar="@(() => Nav.NavigateTo(EstadoDeMiCaja.UrlDelCierre(s)))" />
+                        </PermissionGate>
+                    }
+                    @if (s.Status == 1)
+                    {
+                        <PermissionGate Required="Receipts.Session.Move">
+                            <Boton Texto="Movimiento de efectivo" AlPulsar="@Estado.Movimiento.AbrirAsync" />
+                        </PermissionGate>
+                        <PermissionGate Required="Receipts.Session.Reclassify">
+                            <Boton Texto="Reclasificar un medio" Variante="VarianteDeBoton.Plano" AlPulsar="@AbrirReclasificacion" />
+                        </PermissionGate>
+                    }
+                </div>
+            </section>
+
+            @if (Estado.MovimientosDeEfectivo.Count > 0)
+            {
+                <section class="info-card" aria-label="Movimientos de efectivo de esta caja">
+                    <TablaDeDetalle Titulo="Movimientos de efectivo de esta caja" Filas="@Estado.MovimientosDeEfectivo">
+                        <ColumnaDeDetalle Titulo="Número" Valor="@(m => m.Number)" />
+                        <ColumnaDeDetalle Titulo="Hora" Valor="@(m => m.MovedAt.ToLocalTime().ToString("HH:mm"))" />
+                        <ColumnaDeDetalle Titulo="Movimiento" Valor="@(m => m.Description)" />
+                        <ColumnaDeDetalle Titulo="Con la caja" Valor="@(m => m.Counterpart ?? (m.Kind is 2 or 3 ? "Caja fuerte" : ""))" />
+                        <ColumnaDeDetalle Titulo="Valor" Valor="@(m => m.Amount)" Formato="@PesosDeLaCaja.De(Estado.MovimientosDeEfectivo.Select(m => (decimal?)m.Amount))" />
+                        <ColumnaDeDetalle Titulo="Motivo" Valor="@(m => m.Reason)" />
+                        <ColumnaDeDetalle Titulo="Comprobante">
+                            @* La consignación al banco (8) se imprime con su documento de egreso; su anulación (9), desde Egresos. *@
+                            @if (context.Kind != 9)
+                            {
+                                <Boton Texto="Imprimir" Variante="VarianteDeBoton.Plano" Pequeno="true" Icono="e-icons e-print" Deshabilitado="@Estado.Guardado.Activa"
+                                       AlPulsar="@(() => ImprimirAsync(context))" />
+                            }
+                        </ColumnaDeDetalle>
+                    </TablaDeDetalle>
+                </section>
+            }
+
+            @if (s.Status == 1)
+            {
+                <PuntosDeVentaDeLaOficina Sesion="@s.PublicId" />
+                <SolicitudesDeReapertura @ref="_solicitudes" Cambio="@Estado.CargarAsync" />
+            }
+        }
+        else if (!Estado.Carga.Activa)
+        {
+            <AbrirMiCaja Estado="@Estado" Abrir="@Estado.AbrirAsync" />
+        }
+    </IndicadorDeCarga>
+
+    <PermissionGate Required="Receipts.Session.Close">
+        <CajasCerradasDeHoy @ref="_cerradas" />
+    </PermissionGate>
+</div>
+
+<MoverElEfectivo Estado="@Estado" Registrar="@Estado.Movimiento.RegistrarAsync" />
+<RecibirLaEntrega Estado="@Estado" Confirmar="@Estado.Entrega.ConfirmarAsync" />
+<ReclasificarElMedio Estado="@Estado" Registrar="@(() => Estado.Reclasificacion.RegistrarAsync(null))" Repetir="@Estado.Reclasificacion.RepetirConAprobacionAsync" />
+
+@code {
+    private CajasCerradasDeHoy? _cerradas;
+    private SolicitudesDeReapertura? _solicitudes;
+
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeMiCaja Estado { get; set; } = default!;
+
+    /// <summary>«Actualizar»: lo hace la página, que trae la caja y los paneles.</summary>
+    [Parameter] public EventCallback Actualizar { get; set; }
+
+    /// <summary>Vuelve a leer las cajas cerradas y las solicitudes de reapertura.</summary>
+    public async Task ActualizarPanelesAsync()
+    {
+        if (_cerradas is not null) await _cerradas.CargarAsync();
+        if (_solicitudes is not null) await _solicitudes.CargarAsync();
+    }
+
+    private Task ImprimirAsync(MovimientoDeEfectivoDto m) =>
+        m.Kind == 8 ? Estado.ImprimirEgresoAsync(m.PublicId, m.Number) : Estado.ImprimirMovimientoAsync(m.PublicId, m.Number);
+
+    private void AbrirReclasificacion()
+    {
+        Estado.Motivo = null;
+        Estado.Reclasificacion.CambiarVisible(true);
+    }
+}

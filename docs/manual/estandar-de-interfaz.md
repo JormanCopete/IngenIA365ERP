@@ -198,7 +198,7 @@ tiene algo por corregir; también hay `Deshabilitada` y `Visible`. No se arman p
 ```
 
 `CampoTexto` tiene además `Limpiable`, `Tipo` (correo, teléfono…) y `AlEscribir` (cada letra, para buscar mientras se escribe);
-`CampoNota`, `Renglones`.
+`CampoNota`, `Renglones` y también `AlEscribir` (036, T426): sirve para un botón que espera la nota, que así se enciende al escribir.
 
 ### Dinero y cantidad — `CampoDinero` y `CampoCantidad`
 
@@ -278,6 +278,8 @@ Pocas opciones que caben en la memoria: estados, tipos, periodicidades.
 
 `OpcionDeLista<T>(Valor, Texto)` es la opción de siempre; con otro tipo, `TextoDe` y `ValorDe` dicen qué propiedades usar.
 `Filtrable` deja escribir para buscar en la lista; `Cargando` dice que las opciones vienen en camino.
+`DeshabilitadaDe` nombra la propiedad que dice si una opción se ve y no se puede elegir (036, T426); con `OpcionDeLista`,
+`nameof(OpcionDeLista<string>.Deshabilitada)`. Sirve para lo que existe y hoy no toca, como la caja de otro cajero: diga en el texto por qué.
 Con la lista cerrada, Enter pasa al campo siguiente, como en un select (036, T416); la lista se abre con Alt+↓ o escribiendo, y
 abierta, Enter elige.
 

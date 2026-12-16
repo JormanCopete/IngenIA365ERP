@@ -1,0 +1,42 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inherits PanelDePuntosDeVenta
+@* Feature 036 (T426): «Puntos de venta abiertos» con el kit, sobre PanelDePuntosDeVenta, la lógica de la versión de hoy. Sólo en la caja
+   principal; es informativo y se refresca solo cada minuto. *@
+@if (_datos is not { Applies: false })
+{
+    <section class="info-card" aria-label="Puntos de venta abiertos">
+        <div class="page-header">
+            <h5>Puntos de venta abiertos</h5>
+            <div class="toolbar">
+                @if (_datos is { } leidos) { <span class="hint">Actualizado a las @leidos.AsOf.ToLocalTime().ToString("HH:mm")</span> }
+                <Boton Texto="Actualizar" Variante="VarianteDeBoton.Plano" Icono="e-icons e-refresh" Deshabilitado="@_carga.Activa"
+                       AlPulsar="@(() => CargarAsync(deFondo: false))" />
+            </div>
+        </div>
+        <TablaDeDetalle Filas="@Puntos" Cargando="@_carga.Activa" Error="@_error" SinFilas="No hay cajas del punto de venta abiertas en la oficina.">
+            <ColumnaDeDetalle Titulo="Caja" Valor="@(x => $"{x.Point.CashRegisterCode} · {x.Point.PointOfSaleName}")" />
+            <ColumnaDeDetalle Titulo="Cajero" Valor="@(x => x.Point.CashierName)" />
+            <ColumnaDeDetalle Titulo="Abrió" Valor="@(x => x.Point.OpenedAt.ToLocalTime().ToString("HH:mm"))" />
+            <ColumnaDeDetalle Titulo="Ventas" Formato="FormatoDeColumna.Entero">@context.Point.SalesCount · @LecturaDeValor.MostrarMonto(context.Point.SalesTotal)</ColumnaDeDetalle>
+            <ColumnaDeDetalle Titulo="Vendido por medio">
+                @foreach (var m in context.Point.ByMeans) { <div>@m.Name: @LecturaDeValor.MostrarMonto(m.Sold)</div> }
+                @if (context.Point.CreditSalesTotal != 0m) { <div class="hint">A crédito: @LecturaDeValor.MostrarMonto(context.Point.CreditSalesTotal)</div> }
+            </ColumnaDeDetalle>
+            <ColumnaDeDetalle Titulo="Efectivo en la caja" Valor="@(x => x.Point.CashInRegister)" Formato="@Pesos" />
+            <ColumnaDeDetalle Titulo="Retirado" Valor="@(x => x.Point.CashWithdrawn)" Formato="@Pesos" />
+            <ColumnaDeDetalle Titulo="Por recibir aquí" Valor="@(x => x.PendingToReceive)" Formato="@Pesos" />
+        </TablaDeDetalle>
+        @if (Puntos.Count > 0)
+        {
+            <p class="hint">Sólo informativo. El efectivo llega a esta caja cuando el cajero del punto de venta lo retira o cierra: aparece arriba para recibirlo
+                contándolo. Tarjetas y transferencias no se reciben aquí.</p>
+        }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<PuntoDeVentaEnLaPrincipalDto> Puntos => _datos?.Points ?? [];
+
+    private FormatoDeColumna Pesos => PesosDeLaCaja.De(Puntos.SelectMany(x =>
+        new decimal?[] { x.Point.CashInRegister, x.Point.CashWithdrawn, x.PendingToReceive }));
+}

@@ -122,4 +122,16 @@ public class CampoTextoTests : PruebaDelKit
         area.Change("Primera línea\nSegunda línea");
         valor.Should().Be("Primera línea\nSegunda línea");
     }
+
+    [Fact]
+    public void La_nota_avisa_con_cada_tecla_y_guarda_al_salir()
+    {
+        string? escrito = null, guardado = null;
+        var cut = Render<CampoNota>(p => p.Add(c => c.AlEscribir, v => escrito = v).Add(c => c.ValorChanged, v => guardado = v));
+
+        cut.Find("textarea").Input("Conté mal");
+
+        escrito.Should().Be("Conté mal", "un botón que espera la nota se enciende al escribir (T426)");
+        guardado.Should().BeNull("el valor llega al salir del campo");
+    }
 }

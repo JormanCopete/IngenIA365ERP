@@ -1,0 +1,93 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject NavigationManager Nav
+@* Feature 036 (T426): el arqueo de una caja de Recaudo con el kit, detrás del interruptor (ventana «sesiones-de-caja»), sobre
+   EstadoDelCierreDeCaja, la misma clase de la versión de hoy: cerrar la propia, la olvidada de otra persona, el sorpresivo y la corrección. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>@Estado.Titulo</h1>
+        <div class="toolbar">
+            <Boton Texto="@(Estado.EsSorpresivo || !Estado.Propia ? "Volver a las cajas del día" : "Volver a mi caja")" Variante="VarianteDeBoton.Plano" AlPulsar="@Volver" />
+        </div>
+    </div>
+
+    <IndicadorDeCarga Cargando="@Estado.Carga.Activa" Texto="Calculando lo que debería haber…">
+        @if (Estado.Sesion is { } s)
+        {
+            <p class="texto-apoyo">Caja @s.CollectionPointCode · @s.CashBoxCode de @s.CashierName · día @s.BusinessDate.ToString("dd/MM/yyyy") · @SesionesClient.Estado(s.Status)</p>
+            @if (Estado.Resultado is { } res)
+            {
+                var lineas = Estado.Lineas(res);
+                var pesos = PesosDeLaCaja.De(lineas.SelectMany(l => new decimal?[] { l.Esperado, l.Contado, l.Diferencia }));
+                <section class="info-card caja-resultado" aria-label="Resultado del arqueo">
+                    <h4>@TituloDelResultado(res.AmountToApprove > 0)</h4>
+                    <TablaDeDetalle Filas="@lineas">
+                        <ColumnaDeDetalle Titulo="Medio" Valor="@(l => l.Medio)" />
+                        <ColumnaDeDetalle Titulo="Esperado" Valor="@(l => l.Esperado)" Formato="@pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Contado" Valor="@(l => l.Contado)" Formato="@pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Diferencia" Valor="@(l => l.Diferencia)" Formato="@pesos" Total="true" />
+                        <ColumnaDeDetalle Titulo="Qué se hizo" Valor="@(l => l.Tratamiento)" />
+                    </TablaDeDetalle>
+                    @if (res.AmountToApprove > 0)
+                    {
+                        <p class="aviso aviso-alerta">Quedó una diferencia por @LecturaDeValor.MostrarMonto(res.AmountToApprove) que tiene que aprobar otra persona en «Cajas del día».</p>
+                    }
+                    @if (Estado.SalidaHecha is not null) { <p class="aviso aviso-info">@Estado.SalidaHecha</p> }
+                    <div class="toolbar">
+                        @if (!Estado.EsSorpresivo)
+                        {
+                            <Boton Texto="Informe del cierre" Icono="e-icons e-download" AlPulsar="@Estado.DescargarAsync" />
+                        }
+                        <Boton Texto="Listo" Variante="VarianteDeBoton.Principal" AlPulsar="@Volver" />
+                    </div>
+                </section>
+            }
+            else if (!Estado.Cerrable(s))
+            {
+                <p class="aviso aviso-info">@Estado.MotivoNoCerrable(s)</p>
+            }
+            else
+            {
+                @if (Estado.MovimientosDeEfectivo.Count > 0)
+                {
+                    <section class="info-card" aria-label="Movimientos de efectivo">
+                        <TablaDeDetalle Titulo="Movimientos de efectivo" Filas="@Estado.MovimientosDeEfectivo">
+                            <ColumnaDeDetalle Titulo="Número" Valor="@(m => m.Numero)" />
+                            <ColumnaDeDetalle Titulo="Movimiento" Valor="@(m => m.Descripcion)" />
+                            <ColumnaDeDetalle Titulo="Con" Valor="@(m => m.Con)" />
+                            <ColumnaDeDetalle Titulo="Valor" Valor="@(m => m.Valor)" Formato="@PesosDeLaCaja.De(Estado.MovimientosDeEfectivo.Select(m => (decimal?)m.Valor))" Total="true" />
+                            <ColumnaDeDetalle Titulo="Motivo" Valor="@(m => m.Motivo)" />
+                        </TablaDeDetalle>
+                        <p class="hint">Ya están incluidos en lo esperado: positivo entró a la caja, negativo salió.</p>
+                    </section>
+                }
+                @if (Estado.Creditos.Count > 0)
+                {
+                    <section class="info-card" aria-label="Ventas a crédito">
+                        <TablaDeDetalle Titulo="Ventas a crédito (no se cuentan)" Filas="@Estado.Creditos">
+                            <ColumnaDeDetalle Titulo="Medio" Valor="@(c => c.Medio)" />
+                            <ColumnaDeDetalle Titulo="Valor" Valor="@(c => c.Valor)" Formato="@PesosDeLaCaja.De(Estado.Creditos.Select(c => (decimal?)c.Valor))" Total="true" />
+                        </TablaDeDetalle>
+                        <p class="hint">Lo vendido a crédito no entra a la caja: queda por cobrar en Cartera.</p>
+                    </section>
+                }
+                <ArqueoEnDosPasos Estado="@Estado" Confirmar="@Estado.ConfirmarAsync" Cancelar="@Volver" />
+            }
+        }
+        else if (!Estado.Carga.Activa)
+        {
+            <p class="aviso aviso-alerta">@(Estado.Error ?? "No se encontró la caja.")</p>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDelCierreDeCaja Estado { get; set; } = default!;
+
+    private void Volver() => Nav.NavigateTo(Estado.Volver);
+
+    private string TituloDelResultado(bool porAprobar) =>
+        Estado.EsSorpresivo ? "Arqueo sorpresivo registrado"
+        : Estado.EsCorreccion ? porAprobar ? "Arqueo corregido, con diferencia por aprobar" : "Arqueo corregido"
+        : porAprobar ? "La caja quedó cerrada con diferencia por aprobar" : "La caja quedó cerrada";
+}

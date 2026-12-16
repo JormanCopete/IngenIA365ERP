@@ -1,6 +1,7 @@
 @page "/recaudo/sesiones/{Id:guid}/cierre"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Recaudo
+@using IngenIA365ERP.Shared.Components.Recaudo.SesionesDeCajaConElKit
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Recaudo
@@ -19,6 +20,7 @@
    Sesiones de caja. 2026-12-04 (Caja.CorreccionDelCuadre): ?modo=correccion, el cajero corrige el arqueo de su caja ya cerrada mientras el día siga
    abierto; abre con lo que contó y pide el motivo. *@
 <PermissionGate Required="@PermisoDelModo" MostrarAviso="true">
+<VersionDeLaVentana Ventana="sesiones-de-caja" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>@_estado.Titulo</h3>
@@ -128,6 +130,7 @@
         }
     </IndicadorDeCarga>
 </div>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
@@ -135,7 +138,8 @@
 
     [SupplyParameterFromQuery(Name = "modo")] public string? Modo { get; set; }
 
-    // 036 (etapa 4): la lógica vive en EstadoDelCierreDeCaja (Components/Recaudo).
+    // 036 (etapa 4): la lógica vive en EstadoDelCierreDeCaja (Components/Recaudo); la versión con el kit (T426) usa la misma.
+    private RenderFragment Nueva => @<VentanaDelCierre Estado="@_estado" />;
     private EstadoDelCierreDeCaja _estado = default!;
 
     private const string PermisoSorpresivo="Receipts.Session.SurpriseCount";

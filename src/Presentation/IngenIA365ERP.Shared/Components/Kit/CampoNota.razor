@@ -1,9 +1,9 @@
 @inherits CampoDelKit<string?>
 @* Feature 036 (etapa 3, T316): un texto de varios renglones (observaciones, motivo) sobre SfTextBox con Multiline. Enter aquí es un
    renglón nuevo, no avanza: teclado.js deja en paz las áreas de texto, y Tab pasa al campo siguiente. Ocupa toda la fila de la
-   rejilla salvo que se diga lo contrario. *@
+   rejilla salvo que se diga lo contrario. AlEscribir avisa con cada tecla (T426): un botón que espera la nota se enciende al escribir. *@
 <MarcoDeCampo Campo="this">
-    <SfTextBox ID="@IdDelCampo" Value="@Valor" ValueChanged="@((string? v) => CambiarAsync(v))" Multiline="true"
+    <SfTextBox ID="@IdDelCampo" Value="@Valor" ValueChanged="@((string? v) => CambiarAsync(v))" Input="@AlEscribirAsync" Multiline="true"
                Placeholder="@Placeholder" Enabled="@(!Deshabilitado)" Readonly="@SoloLectura"
                CssClass="@ClaseDelMotor" InputAttributes="@Atributos" />
 </MarcoDeCampo>
@@ -14,6 +14,12 @@
 
     /// <summary>Renglones visibles.</summary>
     [Parameter] public int Renglones { get; set; } = 3;
+
+    /// <summary>Avisa con cada tecla lo que va escrito.</summary>
+    [Parameter] public EventCallback<string?> AlEscribir { get; set; }
+
+    private Task AlEscribirAsync(Syncfusion.Blazor.Inputs.InputEventArgs e) =>
+        AlEscribir.HasDelegate ? AlEscribir.InvokeAsync(e.Value) : Task.CompletedTask;
 
     protected override bool AnchoPorDefecto => true;
 

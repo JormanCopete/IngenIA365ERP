@@ -1,0 +1,159 @@
+@inject IJSRuntime JS
+@* Feature 036 (T426): el arqueo de una caja de Recaudo con el kit, en dos pasos, sobre EstadoDelCierreDeCaja, la clase de la versión de hoy.
+   1. Cuente: un renglón por medio, con lo esperado y la diferencia al lado (salvo arqueo ciego). Abre sin mover el cursor.
+   2. Revise y cierre: el resumen, el motivo donde hace falta y lo que pide cada modo (DatosDelCierre). El cursor va al primer campo que pida
+      algo; si no hay ninguno, no queda en ningún botón, tampoco en «Cerrar la caja» (decisiones del dueño, 2026-12-14).
+   No trae el cotejo pago por pago de ArqueoDeCaja: en Recaudo ningún medio se cuenta así. *@
+<div class="caja-arqueo">
+    <ol class="caja-pasos" aria-label="Pasos del arqueo">
+        <li class="@(_paso == 1 ? "activo" : null)">1. Cuente</li>
+        <li class="@(_paso == 2 ? "activo" : null)">2. Revise y cierre</li>
+    </ol>
+
+    @if (_paso == 1)
+    {
+        @if (Estado.Ciego)
+        {
+            <p class="aviso aviso-info">@(TodoCiego
+                ? "Arqueo ciego: cuente sin ver lo esperado; la diferencia se ve al cerrar."
+                : "Cierre ciego del efectivo: cuente el efectivo sin ver lo esperado; la diferencia se ve al cerrar. Los demás medios vienen con lo esperado: corrija sólo lo que no cuadre.")</p>
+        }
+        <ValoresDelFormulario @ref="_totales">
+        @foreach (var m in Estado.Medios)
+        {
+            <section @key="m.Id" class="info-card caja-medio" aria-label="@m.Nombre">
+                <h5>@m.Nombre <span class="texto-tenue">(@m.Codigo)</span></h5>
+                @if (m.Forma == FormaDeContar.Efectivo)
+                {
+                    <ContarElEfectivo @ref="_efectivo[m.Id]" Forma="@Estado.Politica.FormaDelEfectivo" PorBilletes="@m.PorBilletes" PorBilletesChanged="@(v => CambiarForma(m, v))"
+                                      Valor="@m.Contado" ValorChanged="@(v => m.Contado = v ?? 0m)" Denominaciones="@Estado.Denominaciones" Cantidades="@m.Billetes"
+                                      AlContar="@(total => m.Contado = total)" Ayuda="Todo el efectivo que hay en la caja, incluida la base." />
+                }
+                else if (m.Forma == FormaDeContar.Lotes)
+                {
+                    <LotesDelDatafono @ref="_lotes[m.Id]" Medio="@m" AlContar="@Repintar" />
+                }
+                else
+                {
+                    <CampoDinero Etiqueta="Total contado" Placeholder="0" Valor="@m.Contado" ValorChanged="@(v => m.Contado = v ?? 0m)"
+                                 Nota="@(m.Esperado is null ? "La suma de los comprobantes de este medio." : "Viene con lo esperado: cámbielo sólo si los comprobantes suman otra cosa.")" />
+                }
+                @if (m.Esperado is { } esperado)
+                {
+                    <p class="@(m.FueraDeTolerancia ? "aviso aviso-alerta" : "texto-tenue")">
+                        Esperado @LecturaDeValor.MostrarMonto(esperado) · contado @LecturaDeValor.MostrarMonto(m.Contado) · diferencia @LecturaDeValor.MostrarMonto(m.Diferencia)
+                        @if (!string.IsNullOrEmpty(m.DetalleDelEsperado)) { <span class="hint"> (@m.DetalleDelEsperado)</span> }
+                    </p>
+                }
+            </section>
+        }
+        </ValoresDelFormulario>
+        @if (Estado.Medios.Count == 0)
+        {
+            <p class="texto-tenue">Esta caja no tiene medios que contar.</p>
+        }
+        <div class="toolbar">
+            <Boton Texto="Siguiente: revisar" Variante="VarianteDeBoton.Principal" AlPulsar="@IrARevisarAsync" />
+            <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Cancelar.InvokeAsync())" />
+        </div>
+    }
+    else
+    {
+        <section class="info-card" aria-label="Resumen del arqueo">
+            <h4>Revise lo contado</h4>
+            <TablaDeDetalle Filas="@Estado.Medios" EnAlerta="@(m => m.FueraDeTolerancia)">
+                <ColumnaDeDetalle Titulo="Medio" Valor="@(m => m.Nombre)" />
+                @* Con el cierre ciego sólo del efectivo, el total de lo esperado dejaría deducir el efectivo: no se suma. *@
+                <ColumnaDeDetalle Titulo="Esperado" Valor="@(m => m.Esperado)" Formato="@Pesos" Total="@(!Estado.Ciego)" Visible="@(!TodoCiego)">
+                    @(context.Esperado is { } esperado ? MedidasDelKit.TextoDe(esperado, Pesos) : Estado.Ciego ? "se ve al cerrar" : "—")
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Contado" Valor="@(m => m.Contado)" Formato="@Pesos" Total="true" />
+                <ColumnaDeDetalle Titulo="Diferencia" Valor="@(m => m.Diferencia)" Formato="@Pesos" Total="@(!Estado.Ciego)" Visible="@(!TodoCiego)">
+                    @(context.Diferencia is { } diferencia ? MedidasDelKit.TextoDe(diferencia, Pesos) : "—")
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+            @foreach (var m in Estado.Medios.Where(m => (Estado.Ciego && m.Esperado is null) || m.PideMotivo(Estricto) || !string.IsNullOrEmpty(m.Motivo)))
+            {
+                var obligatorio = m.PideMotivo(Estricto);
+                <CampoTexto @key="m.Id" Etiqueta="@($"Motivo de la diferencia en {m.Nombre}")" Obligatorio="@obligatorio" Ancho="true" Maximo="300"
+                            Valor="@m.Motivo" ValorChanged="@(v => m.Motivo = v)" AlEscribir="@(v => m.Motivo = v)"
+                            Nota="@(obligatorio ? "Qué pasó: por ejemplo, un billete falso o un vuelto mal dado." : "Si cree que hay diferencia, diga qué pasó; si no, déjelo vacío.")" />
+            }
+            @if (!Estado.Ciego && Estado.Medios.All(m => (m.Diferencia ?? 0m) == 0m))
+            {
+                <p class="texto-tenue">La caja cuadra.</p>
+            }
+            else if (!Estado.Ciego && !Estricto && Estado.Medios.Any(m => m.Diferencia is < 0m))
+            {
+                <p class="hint">El faltante se registra al gasto con su motivo.</p>
+            }
+            <DatosDelCierre Estado="@Estado" AlCambiar="@Repintar" />
+        </section>
+        <div class="toolbar">
+            <Boton Texto="Volver a contar" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => _paso = 1)" />
+            <Boton id="arqueo-confirmar" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa" TextoOcupado="Cerrando…"
+                   Texto="@(Estado.EsSorpresivo ? "Registrar el arqueo" : Estado.EsCorreccion ? "Guardar la corrección" : "Cerrar la caja")"
+                   Deshabilitado="@(FaltaMotivo || !Estado.PuedeConfirmar)" AlPulsar="@(() => Confirmar.InvokeAsync())" />
+        </div>
+        @if (FaltaMotivo)
+        {
+            <p class="hint">Escriba el motivo de cada diferencia marcada con * para continuar.</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelCierreDeCaja Estado { get; set; } = default!;
+
+    /// <summary>Registra lo contado; la ventana se redibuja con el resultado.</summary>
+    [Parameter] public EventCallback Confirmar { get; set; }
+
+    /// <summary>Salir sin arquear.</summary>
+    [Parameter] public EventCallback Cancelar { get; set; }
+
+    private int _paso = 1;
+    private bool _enfocarAlRevisar;
+
+    private bool Estricto => Estado.Politica.Estricto;
+
+    /// <summary>Si ningún medio muestra lo esperado (el arqueo ciego de siempre).</summary>
+    private bool TodoCiego => Estado.Ciego && Estado.Medios.All(m => m.Esperado is null);
+
+    private bool FaltaMotivo => Estado.Medios.Any(m => m.PideMotivo(Estricto) && string.IsNullOrWhiteSpace(m.Motivo));
+
+    private FormatoDeColumna Pesos => PesosDeLaCaja.De(Estado.Medios.SelectMany(m => new[] { m.Esperado, m.Contado, m.Diferencia }));
+
+    private ValoresDelFormulario _totales = null!;
+    private readonly Dictionary<Guid, ContarElEfectivo> _efectivo = [];
+    private readonly Dictionary<Guid, LotesDelDatafono> _lotes = [];
+
+    /// <summary>No pasa a revisar con algo escrito que no se entiende: se cerraría con lo contado antes.</summary>
+    private async Task IrARevisarAsync()
+    {
+        const string Nada = "No se pasó a revisar";
+        foreach (var conteo in _efectivo.Values.ToList())
+            if (conteo is not null && await conteo.FaltaCorregirAsync(Nada)) return;
+        foreach (var lotes in _lotes.Values.ToList())
+            if (lotes is not null && await lotes.FaltaCorregirAsync(Nada)) return;
+        if (await _totales.FaltaCorregirAsync(Nada)) return;
+        (_paso, _enfocarAlRevisar) = (2, true);
+    }
+
+    /// <summary>Una pieza de adentro cambió la clase de estado: basta con que este componente atienda el aviso para que se redibuje.</summary>
+    private void Repintar() { }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_enfocarAlRevisar) return;
+        _enfocarAlRevisar = false;
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", ".caja-arqueo"); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el paso 2 se recorre con Tab"); }
+    }
+
+    /// <summary>Al pasar a billetes, lo contado es lo que suman los que ya se habían escrito.</summary>
+    private void CambiarForma(MedioAContar m, bool porBilletes)
+    {
+        m.PorBilletes = porBilletes;
+        if (porBilletes) m.Contado = Estado.Denominaciones.Sum(d => m.Billetes.GetValueOrDefault(d.Id) * d.Valor);
+    }
+}

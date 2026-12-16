@@ -259,7 +259,10 @@ a los 10 días hábiles sin regresos.
       `Components/Recaudo/`: `EstadoDeMiCaja` con sus piezas `MovimientoDeMiCaja`, `RecepcionDeEntrega` y `ReclasificacionDeMedio`, y
       `EstadoDelCierreDeCaja`. Las dos pantallas quedan por debajo de 400 líneas. Recorrido nuevo, `VentanasDeMiCajaRecorrido`, grabado antes
       de partir: las ventanas y los modos del arqueo que el recorrido de la etapa 1 no abre. Capturas idénticas.)*
-- [ ] T426 [US5] Sesiones de caja y cierre — versión con el kit detrás del interruptor.
+- [x] T426 [US5] Sesiones de caja y cierre — versión con el kit detrás del interruptor. *(`Components/Recaudo/SesionesDeCajaConElKit/` sobre las
+      mismas clases de estado. Dos recorridos propios: uno cierra y abre la caja en el servidor, el otro comprueba lo que se manda con respuestas
+      simuladas. Digitar, 96 % por tecla; cuatro pasos pasan de 110 %, y el mayor es «Reclasificar un medio», que abre unos 55 ms más tarde: lo decide el dueño en T427. Ver
+      `aprobacion/sesiones-de-caja.md`.)*
 - [ ] T427 [US5] Sesiones de caja y cierre — validación y retiro.
 
 **Ola 3 (01/02 – 12/02)**

@@ -1,0 +1,59 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject IJSRuntime JS
+@* Feature 036 (T426): abrir la caja con el kit: cuál (viene elegida si hay una libre) y con qué base. Las que son de otros cajeros se ven y
+   no se eligen, y dicen de quiénes son. Al aparecer, el cursor queda en la caja (decisión del dueño, 2026-12-14). *@
+<section class="info-card caja-apertura" aria-label="Abrir la caja" @ref="_seccion">
+    <h4>Abrir la caja</h4>
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Caja" Obligatorio="true" Nota="La caja donde va a recibir el dinero hoy."
+                Placeholder="@(Estado.OpcionesDeCaja.Count == 0 ? "No hay cajas para elegir" : null)" Opciones="@_cajas"
+                DeshabilitadaDe="@nameof(OpcionDeLista<string>.Deshabilitada)" @bind-Valor="_caja" />
+    <ContarElEfectivo @ref="_conteo" Forma="@Estado.Politica.FormaDelEfectivo" @bind-PorBilletes="_porBilletes" @bind-Valor="_valor" Etiqueta="Base"
+                      Denominaciones="@Estado.Denominaciones" Cantidades="@_billetes"
+                      Ayuda="El efectivo que recibe para dar vueltas; no es recaudo. Si la caja trabaja con fondo fijo, tiene que ser igual al fondo. Sin efectivo, deje 0." />
+    <div class="toolbar">
+        <Boton Texto="Abrir la caja" TextoOcupado="Abriendo…" Variante="VarianteDeBoton.Principal" Ocupado="@Estado.Guardado.Activa"
+               Deshabilitado="@(Elegida is null)" AlPulsar="@AbrirAsync" />
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeMiCaja Estado { get; set; } = default!;
+
+    /// <summary>Abre la caja; la ventana se redibuja con lo que quedó.</summary>
+    [Parameter] public EventCallback<BaseDeApertura> Abrir { get; set; }
+
+    private ElementReference _seccion;
+    private ContarElEfectivo? _conteo;
+    private string? _caja;
+    private decimal? _valor;
+    private bool _porBilletes;
+    private readonly Dictionary<Guid, int> _billetes = [];
+    private IReadOnlyList<OpcionDeCaja>? _vistas;
+    private List<OpcionDeLista<string>> _cajas = [];
+
+    /// <summary>La caja elegida, si se puede abrir.</summary>
+    private OpcionDeCaja? Elegida => Estado.OpcionesDeCaja.FirstOrDefault(c => c.Libre && c.Id.ToString() == _caja);
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_vistas, Estado.OpcionesDeCaja)) return;
+        _vistas = Estado.OpcionesDeCaja;
+        _cajas = _vistas.Select(c => new OpcionDeLista<string>(c.Id.ToString(), c.SoloPara is { } motivo ? $"{c.Rotulo} ({motivo})" : c.Rotulo, !c.Libre)).ToList();
+        if (Elegida is null) _caja = _vistas.FirstOrDefault(c => c.Libre)?.Id.ToString();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await JS.InvokeAsync<bool>("ingeniaTeclado.enfocarPrimero", _seccion); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js la caja se elige con Tab"); }
+    }
+
+    private async Task AbrirAsync()
+    {
+        if (Elegida is not { } caja || _conteo is { } conteo && await conteo.FaltaCorregirAsync("No se abrió la caja")) return;
+        var porBilletes = FormasDeConteo.PorBilletes(Estado.Politica.FormaDelEfectivo, _porBilletes);
+        await Abrir.InvokeAsync(new BaseDeApertura(caja.Id, porBilletes ? null : _valor ?? 0m,
+            porBilletes ? new Dictionary<Guid, int>(_billetes) : null));
+    }
+}

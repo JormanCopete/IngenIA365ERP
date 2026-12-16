@@ -1,0 +1,40 @@
+@* Feature 036 (T426): el conteo billete por billete con el kit: cuántos hay de cada valor y el total, que se suma solo. Escribe en el
+   diccionario que recibe, como BilletesYMonedas, el de la versión de hoy (que sigue en el punto de venta). *@
+<ValoresDelFormulario @ref="_valores">
+<TablaDeDetalle Filas="@_filas">
+    <ColumnaDeDetalle Titulo="Valor" Valor="@(d => $"{(d.EsMoneda ? "Moneda" : "Billete")} de {d.Valor:N0}")" />
+    <ColumnaDeDetalle Titulo="Cantidad" Formato="FormatoDeColumna.Entero">
+        <CampoCantidad Valor="@Cantidades.GetValueOrDefault(context.Id)" ValorChanged="@(v => FijarAsync(context.Id, v))" Maximo="999999"
+                       aria-label="@($"Cantidad de {context.Valor:N0}")" />
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Subtotal" Valor="@(d => Subtotal(d))" Formato="@PesosDeLaCaja.De(_filas.Select(d => (decimal?)Subtotal(d)))" Total="true" />
+</TablaDeDetalle>
+</ValoresDelFormulario>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DenominacionDeConteo> Denominaciones { get; set; } = [];
+
+    /// <summary>Cuántos hay de cada denominación; lo llena este componente.</summary>
+    [Parameter, EditorRequired] public Dictionary<Guid, int> Cantidades { get; set; } = [];
+
+    /// <summary>Avisa el total cada vez que cambia una cantidad.</summary>
+    [Parameter] public EventCallback<decimal> AlContar { get; set; }
+
+    private ValoresDelFormulario _valores = null!;
+    private List<DenominacionDeConteo> _filas = [];
+
+    /// <summary>Si hay escrito algo que no se entiende, lo dice, deja el cursor ahí y devuelve true: quien guarda lo pregunta antes.</summary>
+    public Task<bool> FaltaCorregirAsync(string loQueNoSeHizo) => _valores.FaltaCorregirAsync(loQueNoSeHizo);
+
+    protected override void OnParametersSet() => _filas = Denominaciones.OrderByDescending(d => d.Valor).ToList();
+
+    private decimal Subtotal(DenominacionDeConteo d) => Cantidades.GetValueOrDefault(d.Id) * d.Valor;
+
+    private async Task FijarAsync(Guid id, decimal? valor)
+    {
+        var cantidad = (int)(valor ?? 0m);
+        if (cantidad == 0) Cantidades.Remove(id);
+        else Cantidades[id] = cantidad;
+        await AlContar.InvokeAsync(_filas.Sum(Subtotal));
+    }
+}
