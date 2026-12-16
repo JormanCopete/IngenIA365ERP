@@ -63,7 +63,18 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
         await TeclaAsync("Enter");
         await Expect(Pagina.Locator("#linea-0-cantidad")).ToHaveValueAsync("1,5000");
         await CursorEnAsync("#linea-0-precio", "Enter en la cantidad");
-        await PonerCursorAsync("#linea-0-cantidad");
+        // Con el equipo ocupado se alcanza a escribir antes de que el campo seleccione su contenido: lo escrito no se puede borrar.
+        var seleccionado = await Pagina.EvaluateAsync<string>("""
+            async () => {
+              const campo = document.querySelector('#linea-0-cantidad');
+              campo.focus();
+              campo.select();
+              document.execCommand('insertText', false, '1.');
+              await new Promise(r => setTimeout(r, 50));
+              return campo.value + '|' + campo.value.slice(campo.selectionStart, campo.selectionEnd);
+            }
+            """);
+        seleccionado.Should().Be("1.|", "lo que se alcanzó a escribir queda sin seleccionar, o la tecla siguiente lo borraría");
         await TeclaAsync("Control+A");
         await DigitarValorAsync("2", "cantidad de la línea 1");
         await TeclaAsync("Enter");

@@ -53,7 +53,9 @@ public static class Sesion
     public static async Task PantallaListaAsync(IPage pagina)
     {
         await pagina.WaitForLoadStateAsync(LoadState.NetworkIdle);
-        // .zona-cargable.esta-cargando es el IndicadorDeCarga de la aplicación mientras su zona espera datos.
-        await pagina.WaitForFunctionAsync("() => !document.querySelector('.zona-cargable.esta-cargando')");
+        await SinIndicadoresAsync(pagina);
     }
+
+    /// <summary>Ninguna zona espera datos: .zona-cargable.esta-cargando es el IndicadorDeCarga de la aplicación mientras espera.</summary>
+    public static Task SinIndicadoresAsync(IPage pagina) => pagina.WaitForFunctionAsync("() => !document.querySelector('.zona-cargable.esta-cargando')");
 }

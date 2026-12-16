@@ -59,6 +59,8 @@ jobs:
         run: pwsh tests/IngenIA365ERP.Navegador.Tests/bin/Release/net10.0/playwright.ps1 install --with-deps chromium
 
       - name: Recorridos
+        # Con «shell: bash» Actions agrega pipefail: el tee no tapa una prueba en rojo. Sin decirlo, corre «bash -e» y la tapaba.
+        shell: bash
         env:
           DB_PROVIDER: PostgreSql
           NAVEGADOR_ESCRIBIR_CAPTURAS: ${{ inputs.escribir_capturas && '1' || '' }}
@@ -67,7 +69,6 @@ jobs:
           FILTRO: ${{ inputs.filtro || 'FullyQualifiedName~Recorridos|FullyQualifiedName~Navegador.Tests.Kit' }}
         run: |
           export NAVEGADOR_SITIO_WEB="$RUNNER_TEMP/sitio-web"
-          # El shell por defecto de Actions corre con pipefail: el tee no tapa una prueba en rojo.
           dotnet test tests/IngenIA365ERP.Navegador.Tests/IngenIA365ERP.Navegador.Tests.csproj \
             -c Release --no-build \
             --filter "$FILTRO" \

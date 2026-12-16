@@ -264,7 +264,7 @@
 }
 
 @* ------------------------------------------------------------------------------------ diálogos --*@
-<SfDialog @bind-Visible="_mostrarDialogo" Header="@TituloDelDialogo" Width="@(_dialogo is Dialogo.Cotizacion or Dialogo.Ventas ? "1000px" : _dialogo == Dialogo.Reimprimir ? "860px" : "620px")" IsModal="true" ShowCloseIcon="true" Closed="@EnfocarSegunElModoAsync">
+<SfDialog @bind-Visible="_mostrarDialogo" Header="@TituloDelDialogo" Width="@(_dialogo is Dialogo.Cotizacion or Dialogo.Ventas ? "1000px" : _dialogo == Dialogo.Reimprimir ? "860px" : "620px")" IsModal="true" ShowCloseIcon="true" Closed="@EnfocarSegunElModoAsync"><DialogEvents Opened="@AlAbrirElDialogoAsync" />
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_trabajo.Activa" Texto="…">
@@ -1475,11 +1475,19 @@
 
     private async Task AbrirAsync(Dialogo dialogo)
     {
-        _dialogo = dialogo;
-        _mostrarDialogo = true;
+        (_dialogo, _mostrarDialogo) = (dialogo, true);
         StateHasChanged();
         await Task.Delay(50);
         await Enfocar("pos-dialogo");
+    }
+
+    /// <summary>036 (2026-12-15): al terminar de abrir (unos 400 ms) Syncfusion vuelve a poner el cursor en el primer campo, y a quien ya
+    /// había pasado a «Aplicar» con Enter lo devolvía. Aquí lo pone AbrirAsync; esto sólo lo repone si no alcanzó a quedar.</summary>
+    private Task AlAbrirElDialogoAsync(Syncfusion.Blazor.Popups.OpenEventArgs e)
+    {
+        if (!_mostrarDialogo || _dialogo is not (Dialogo.Cantidad or Dialogo.Descuento or Dialogo.Suspender or Dialogo.Recuperar or Dialogo.Descartar or Dialogo.Cotizacion)) return Task.CompletedTask;
+        e.PreventFocus = true;
+        return Enfocar("pos-dialogo", soloSiFalta: true);
     }
 
     private async Task EscapeAsync()
@@ -1489,8 +1497,7 @@
         if (_modo == Modo.Cobrando) { VolverAVender(); return; }
         if (_modo == Modo.Entregada) { NuevaVenta(); return; }
         if (_pideSerie is not null) { _pideSerie = null; _lectura = null; return; }
-        _multiplicador = null;
-        _lectura = null;
+        (_multiplicador, _lectura) = (null, null);
         await EnfocarLecturaAsync();
     }
 
@@ -1524,17 +1531,10 @@
         await EnfocarSegunElModoAsync();
     });
 
-    private async Task Enfocar(string id)
+    private async Task Enfocar(string id, bool soloSiFalta = false)
     {
-        try
-        {
-            await JS.InvokeVoidAsync("ingeniaPos.enfocar", id);
-        }
-        catch (JSException ex)
-        {
-            // Sin pos.js no hay a dónde mover el foco; el campo se puede tocar igual.
-            _avisoCaja ??= $"El foco automático no está disponible ({ex.Message}).";
-        }
+        try { await JS.InvokeVoidAsync("ingeniaPos.enfocar", id, soloSiFalta); }
+        catch (JSException ex) { _avisoCaja ??= $"El foco automático no está disponible ({ex.Message})."; } // Sin pos.js, el campo se puede tocar igual.
     }
 
     public async ValueTask DisposeAsync()

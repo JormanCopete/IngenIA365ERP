@@ -148,6 +148,65 @@ public sealed class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutput
         await NoSeHizoNadaAsync(Pagina.Locator("#pos-dialogo"), "Admite hasta 4 decimales.", "clic en «Aplicar»");
         await CerrarConEscAsync("la cantidad mal escrita");
 
+        // ---- 036 (2026-12-15): quien digita apenas abre la ventana no pierde el cursor cuando ésta termina de abrir (unos 400 ms) ----
+        const int TerminoDeAbrir = 900;
+        await AbrirDeUnaAsync("F3");
+        (await Pagina.EvaluateAsync<string>("() => { const c = document.activeElement; return c.value.slice(c.selectionStart, c.selectionEnd); }"))
+            .Should().Be("1500", "al abrir «Cantidad» el valor queda seleccionado: lo que se digita lo reemplaza");
+        await Pagina.Keyboard.PressAsync("1");
+        await Pagina.Keyboard.PressAsync("2");
+        await Pagina.Keyboard.PressAsync("Enter");
+        await Task.Delay(TerminoDeAbrir);
+        await CursorEnBotonAsync("Aplicar", "la ventana terminó de abrir después del Enter");
+        await Expect(Pagina.Locator("#pos-dialogo")).ToHaveValueAsync("12");
+        await CerrarConEscAsync("la cantidad digitada apenas abrió");
+
+        // El primer dígito antes de que termine de abrir y el segundo después: quedan los dos.
+        await AbrirDeUnaAsync("F3");
+        await Pagina.Keyboard.PressAsync("1");
+        await Task.Delay(TerminoDeAbrir);
+        await Pagina.Keyboard.PressAsync("2");
+        await Expect(Pagina.Locator("#pos-dialogo")).ToHaveValueAsync("12");
+        await CerrarConEscAsync("la cantidad digitada en dos tiempos");
+
+        await AbrirDeUnaAsync("F8");
+        await Pagina.Keyboard.PressAsync("M");
+        await Pagina.Keyboard.PressAsync("Enter");
+        await Task.Delay(TerminoDeAbrir);
+        await CursorEnBotonAsync("Suspender", "la ventana terminó de abrir después del Enter");
+        await CerrarConEscAsync("el rótulo digitado apenas abrió");
+
+        // «Descuento» abre en «Porcentaje» y se queda ahí (decisión del dueño, 2026-12-15): antes saltaba a «A la línea elegida».
+        var alcance = Dialogo.Locator("input[name='alcance']");
+        await AbrirDeUnaAsync("F7");
+        await Pagina.Keyboard.PressAsync("1");
+        await Pagina.Keyboard.PressAsync("0");
+        await Task.Delay(TerminoDeAbrir);
+        await CursorEnAsync("#pos-dialogo", "F7, cuando la ventana terminó de abrir");
+        await Expect(Pagina.Locator("#pos-dialogo")).ToHaveValueAsync("10");
+        await Expect(alcance.Nth(0)).ToBeCheckedAsync();
+        // Con el teclado, Mayús+Tab vuelve a la opción y las flechas la cambian.
+        await TeclaAsync("Shift+Tab");
+        await Expect(alcance.Nth(0)).ToBeFocusedAsync();
+        await TeclaAsync("ArrowDown");
+        await Expect(alcance.Nth(1)).ToBeCheckedAsync();
+        await Expect(Dialogo).Not.ToContainTextAsync("Precio digitado");
+        await TeclaAsync("ArrowUp");
+        await Expect(alcance.Nth(0)).ToBeCheckedAsync();
+        await Expect(Dialogo).ToContainTextAsync("Precio digitado");
+        await TeclaAsync("Tab");
+        await CursorEnAsync("#pos-dialogo", "Tab desde la opción del descuento");
+        await Expect(Pagina.Locator("#pos-dialogo")).ToHaveValueAsync("10");
+        await CerrarConEscAsync("el descuento");
+
         SinErrores();
+
+        async Task AbrirDeUnaAsync(string tecla)
+        {
+            await CursorEnAsync(Lectura, $"antes de {tecla}");
+            await ListaAsync();
+            await Pagina.Keyboard.PressAsync(tecla);
+            await Pagina.WaitForFunctionAsync("() => document.activeElement?.id === 'pos-dialogo'");
+        }
     }
 }

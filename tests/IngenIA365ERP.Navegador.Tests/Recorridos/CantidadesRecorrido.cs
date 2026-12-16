@@ -196,8 +196,10 @@ public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHe
     private async Task ElegirAsync(string etiqueta, string codigo)
     {
         var lista = Contenido.Locator("label", new() { HasText = etiqueta }).Locator("select").First;
-        var opciones = await lista.Locator("option").AllInnerTextsAsync();
-        await lista.SelectOptionAsync(new SelectOptionValue { Label = opciones.First(o => o.StartsWith(codigo, StringComparison.Ordinal)) });
+        // Las opciones llegan del servidor: se espera la que se busca, no la que haya al mirar.
+        var opcion = lista.Locator("option", new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(codigo)}") }).First;
+        await opcion.WaitForAsync(new() { State = WaitForSelectorState.Attached });
+        await lista.SelectOptionAsync(new SelectOptionValue { Label = await opcion.InnerTextAsync() });
         await ListaAsync();
     }
 
