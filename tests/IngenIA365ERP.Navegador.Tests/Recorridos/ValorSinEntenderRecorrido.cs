@@ -37,6 +37,8 @@ public sealed class ValorSinEntenderRecorrido(ProductoCompleto producto, ITestOu
         var quePaga = Pagina.Locator(".caja-zona-que-paga");
         var entrega = quePaga.Locator(".caja-reparto input.campo-valor");
         var producto = quePaga.Locator(".item-de-caja input.campo-valor");
+        // La pantalla pone el cursor en el buscador al terminar de abrir: lo digitado antes se pierde.
+        await CursorEnAsync("input[id^='buscador-persona']", "al abrir la caja");
         await DigitarAsync(coop.DocumentoDelAsociado, "documento del asociado");
         await Expect(Pagina.Locator(".lista-de-busqueda:not(#lista-pagable) [role=option]")).ToHaveCountAsync(1);
         await TeclaAsync("Enter");
