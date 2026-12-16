@@ -276,6 +276,8 @@
 
 - **Lo que pasaba**: al confirmar un borrador ya guardado, `ResultadoDeValidacionPrevia` apagaba su indicador y guardaba el motivo sin volver a
   pintarse. La pantalla tampoco lo pintaba, porque su único parámetro, `Documento`, no había cambiado. Quedaba «Preguntando a Contabilidad…».
+- **«Mis cajas cerradas de hoy»**, en Mi caja, lo mismo (`PanelDeMisCajasCerradas`, las dos versiones): con «Actualizar» se quedaba en
+  «Consultando sus cajas cerradas…».
 - **Regla**: un componente que su pantalla llama por referencia (`@ref`) se pinta solo al terminar, por cualquier salida y **después** de apagar
   su `EstadoDeCarga`. La pantalla sólo lo vuelve a pintar si algún parámetro cambió o no es un valor simple.
 - **Otras dos piezas tenían lo mismo** y se arreglaron igual: `AttachmentList`, que no mostraba el archivo recién subido hasta volver a abrir la

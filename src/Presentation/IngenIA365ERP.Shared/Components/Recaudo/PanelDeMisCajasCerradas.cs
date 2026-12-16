@@ -30,13 +30,20 @@ public abstract class PanelDeMisCajasCerradas : ComponentBase
     /// <summary>Vuelve a consultar las cajas cerradas (la página lo llama al actualizar).</summary>
     public async Task CargarAsync()
     {
+        // La pantalla lo llama por referencia y no lo vuelve a pintar: se pinta solo al terminar, por cualquier salida y con el indicador ya
+        // apagado (036, 2026-12-16: quedaba en «Consultando sus cajas cerradas…»).
+        try { await ConsultarAsync(); }
+        finally { StateHasChanged(); }
+    }
+
+    private async Task ConsultarAsync()
+    {
         using var carga = _carga.Iniciar();
         var r = await Cliente.MisCajasCerradasAsync();
         // Sin permiso o sin respuesta no se muestra nada: no es un panel obligatorio.
         _cajas = r.IsSuccess && r.Value is not null
             ? r.Value.Where(c => c.CanCorrect || c.CanRequestReopening || c.LastRequest is not null || c.Blocker is not null).ToList()
             : [];
-        StateHasChanged();
     }
 
     protected void AbrirPedido(CajaCerradaDto caja)
