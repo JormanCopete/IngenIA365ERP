@@ -70,11 +70,12 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
     /// <summary>
     /// Espera a que la pantalla termine lo que hacía: ninguna petición de datos en vuelo durante <see cref="QuietudMs"/> y ningún indicador de
     /// carga a la vista. La espera de Playwright por la red quieta sólo vale para la carga de la página: después de la primera vez responde
-    /// enseguida, y una búsqueda que sale 200 ms después de la última tecla llegaba cuando el recorrido ya había seguido.
+    /// enseguida, y una búsqueda que sale 200 ms después de la última tecla llegaba cuando el recorrido ya había seguido. Y puede no responder
+    /// nunca: si se retira un marco (el de la tirilla) justo después de una petición, se queda esperando hasta que salga otra.
     /// </summary>
     protected async Task ListaAsync()
     {
-        await Sesion.PantallaListaAsync(Pagina);
+        await Sesion.SinIndicadoresAsync(Pagina);
         var limite = Environment.TickCount64 + 20_000;
         while (Volatile.Read(ref _peticionesEnVuelo) > 0 || Environment.TickCount64 - Interlocked.Read(ref _ultimaPeticion) < QuietudMs)
         {
@@ -82,7 +83,7 @@ public abstract class Recorrido(ProductoCompleto producto, ITestOutputHelper sal
                 throw new Xunit.Sdk.XunitException($"La pantalla siguió pidiendo datos durante 20 s ({Volatile.Read(ref _peticionesEnVuelo)} en vuelo).");
             await Task.Delay(50);
         }
-        await Sesion.PantallaListaAsync(Pagina);
+        await Sesion.SinIndicadoresAsync(Pagina);
     }
 
     private static bool EsDeDatos(IRequest peticion) => peticion.ResourceType is "fetch" or "xhr";
