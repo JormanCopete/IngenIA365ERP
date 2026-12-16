@@ -88,6 +88,7 @@ function TarjetaDeConcepto({ concepto: c }: { concepto: Concepto }) {
       <span className="conceptos__detalle">
         {vencido && <span className="conceptos__mora">{c.daysPastDue > 0 ? `${c.daysPastDue} días de mora` : 'Tiene valores vencidos'}</span>}
         {c.nextDueDate && <span>Próxima fecha: {fechaLarga(c.nextDueDate)}</span>}
+        {c.advance ? <span>Abonado a tus próximas cuotas: {pesos(c.advance)}</span> : null}
         {!c.payable && <span>Sólo consulta</span>}
       </span>
     </Link>

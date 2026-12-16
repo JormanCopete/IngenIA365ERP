@@ -97,6 +97,7 @@ func correr() error {
 	if cfg.Pasarela == config.PasarelaSimulada {
 		pasarelaSimulada = simulada.Nueva(cfg.HostPublico)
 		pasarelaSimulada.Esquema = esquemaDe(cfg.HostPublico)
+		pasarelaSimulada.NumerarDesde(time.Now().Unix())
 		pasarelaDePago, verificadorDeSitios = pasarelaSimulada, pasarela.VerificadorSimulado{}
 	} else {
 		ptp := placetopay.Nueva(nil)

@@ -19,6 +19,8 @@ Además:
 - Si el pago **dejó un saldo a favor** (parte que ningún producto admitió), va siempre por Tesorería y la orden devuelve
   también ese saldo: es dinero del asociado que ya está en Recaudo.
 - Si el canal responde que el corte ya pasó (su reloj manda), el ERP sigue por Tesorería sin preguntar.
+- **Un pago por PSE no se reversa en la pasarela** (comprobado con Avalpay el 2026-12-15): va siempre por Tesorería, aunque
+  sea el mismo día y antes del corte. El reverso por la pasarela sólo aplica a tarjetas.
 - Si la pasarela **no** lo reversa, no se cambia nada y el ERP muestra el motivo de la pasarela.
 - Si el recibo ya se anuló en Recaudo, el reverso no se hace desde el canal.
 - Repetir el reverso no hace nada dos veces. Si la llamada se cortó después de que la pasarela reversó, repetirlo termina

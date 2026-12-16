@@ -104,3 +104,44 @@ la PWA iba dentro de un `<p>` (HTML inválido).
 **Sin recorrer a mano** (es del dueño): C1–C6 contra Avalpay DEV real, la app en teléfonos Android e iOS
 (biometría, Custom Tabs/`ASWebAuthenticationSession`, App Links, push) y la certificación con Avalpay (T111).
 La suite completa en SQL Server no se corrió; sí las 8 del canal.
+
+## Recorrido a mano (2026-12-15, rama `claude/021-pruebas-canal`)
+
+En un equipo local: el ERP completo con dos cooperativas sembradas (`ProductoArriba` con `NAVEGADOR_EXPLORAR=canal` y
+`CANAL_URL`), el canal de verdad (Go y PWA) y un navegador. Primero con la pasarela simulada y después contra el **ambiente
+de pruebas real de Avalpay**.
+
+| Bloque | Resultado |
+|---|---|
+| C1 identidad y consulta | pasa: activación, dispositivo nuevo, mismo texto y mismo tiempo exista o no el documento, dos cooperativas, inactividad, bloqueo a los 5 fallos |
+| C2 pago | pasa: aprobado, rechazado, fallido, cancelado, pendiente resuelto por la sonda, doble clic, aviso repetido, crédito pagado en caja a la vez |
+| C3 operación | pasa: conciliación del archivo, reverso por la pasarela (simulada) y por Tesorería, atención, desbloqueo, cierre de sesiones, indicadores |
+| C4 documentos y avisos | pasa: extractos y certificados, recordatorio de cuota próxima, sin duplicados y apagable |
+| C5 app | **sin recorrer**: necesita teléfonos |
+| C6 crédito en línea | pasa: misma simulación que el ERP, solicitud en borrador, sin duplicados |
+| Avalpay de pruebas | ver `docs/operaciones/certificacion-pasarela-avalpay.md` |
+
+Suites después de los arreglos: Go todos los paquetes ok; Vitest 103/103; Playwright 2/2; Application del canal y
+Architecture (1.027) sin fallas.
+
+Defectos que destapó y quedaron corregidos:
+
+1. **Avalpay rechazaba todas las sesiones** (`request_not_valid … description`) por el «·» de la descripción: ahora va sólo con
+   letras, números y signos comunes. La pasarela simulada no lo podía mostrar.
+2. **Un pago por PSE no se podía reversar antes del corte**: la pasarela no reversa ese medio y el ERP decía «intenta más
+   tarde». Ahora sigue por Tesorería (`Canal.Reverso.NoAdmitido`). Igual cuando falta la referencia interna.
+3. Un pago parcial sin nada exigible queda como anticipo y el asociado no veía ningún cambio: la lista y el detalle dicen
+   «Abonado a tus próximas cuotas».
+4. El ERP nunca avisaba al canal al habilitar o inhabilitar (el canal se enteraba con su arrastre de 60 s): ahora avisa y el
+   cambio se ve en menos de un segundo.
+5. Los certificados mostraban al asociado mensajes internos del ERP («falta el firmante»): ahora un texto general y el
+   detalle en el registro.
+6. El service worker de la PWA capturaba `/simulada` y `/.well-known`; el correo local sin TLS no salía; los números de la
+   pasarela simulada se repetían al reiniciar.
+
+Para tener en cuenta:
+
+- Publicar una línea de crédito para **pagar** también la ofrece para **solicitar** crédito en línea: no hay un interruptor
+  aparte.
+- Quien cierra la pestaña de la pasarela sin terminar no puede volver a pagar ese producto hasta que la sesión vence, y la
+  pantalla no le ofrece retomarla.

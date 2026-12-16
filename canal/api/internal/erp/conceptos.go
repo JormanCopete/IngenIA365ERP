@@ -52,6 +52,8 @@ type Concepto struct {
 	Combinable        bool           `json:"canCombine"`
 	CuotaDeCuenta     *CuotaDeCuenta `json:"installment"`
 	MotivosDeBloqueo  []string       `json:"blockReasons"`
+	// Anticipo es lo ya pagado de un crédito que espera sus próximas cuotas (no baja el saldo).
+	Anticipo json.Number `json:"advance"`
 }
 
 // ModosDePago son las modalidades con que se puede pagar el concepto.

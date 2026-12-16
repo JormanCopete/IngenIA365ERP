@@ -85,17 +85,17 @@ function TarjetaDeDocumento({ documento: d }: { documento: DocumentoPublicado })
       {d.parameter === 'period' && (
         <div className="fila-de-campos">
           <Campo etiqueta="Desde">
-            {(props) => <input {...props} type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />}
+            {(props) => <input className="campo__entrada" {...props} type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />}
           </Campo>
           <Campo etiqueta="Hasta">
-            {(props) => <input {...props} type="date" value={hasta} max={iso(hoy)} onChange={(e) => setHasta(e.target.value)} />}
+            {(props) => <input className="campo__entrada" {...props} type="date" value={hasta} max={iso(hoy)} onChange={(e) => setHasta(e.target.value)} />}
           </Campo>
         </div>
       )}
       {d.parameter === 'year' && (
         <Campo etiqueta="Año">
           {(props) => (
-            <select {...props} value={año} onChange={(e) => setAño(Number(e.target.value))}>
+            <select className="campo__entrada" {...props} value={año} onChange={(e) => setAño(Number(e.target.value))}>
               {[1, 2, 3, 4, 5].map((n) => (
                 <option key={n} value={hoy.getFullYear() - n}>
                   {hoy.getFullYear() - n}

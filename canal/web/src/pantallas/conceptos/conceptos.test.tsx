@@ -99,6 +99,16 @@ describe('conceptos del asociado (US3)', () => {
     expect(fila('Para cancelar el crédito')).toHaveTextContent(pesos(5_450_000))
   })
 
+  it('lo abonado a las próximas cuotas se dice en la lista y en el detalle, porque no baja el saldo', async () => {
+    const api = conPerfil()
+    api.responder('GET', '/payables', { cuerpo: { asOf: '2026-12-05', items: [concepto({ advance: 100_000 })], notices: [] } })
+    montarRuta('/cooperativa')
+
+    expect(await screen.findByText(`Abonado a tus próximas cuotas: ${pesos(100_000)}`)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Crédito CR-000123 · Consumo'))
+    expect((await screen.findByText('Abonado a tus próximas cuotas')).closest('div')).toHaveTextContent(pesos(100_000))
+  })
+
   it('el detalle de aportes muestra la cuota pendiente', async () => {
     const api = conPerfil()
     api.responder('GET', '/payables', { cuerpo: { asOf: '2026-12-05', items: [APORTES], notices: [] } })

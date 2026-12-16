@@ -60,6 +60,16 @@ public static class ErroresDelReversoDelCanal
     public const string ReciboSinAnular = "Channel.Reversal.GatewayReversedButNotVoided";
     public const string FueraDeCorte = "Canal.Reverso.FueraDeCorte";
 
+    /// <summary>La pasarela no reversa pagos hechos con ese medio (PSE) y no reversó nada: la devolución va por Tesorería, como después del corte.</summary>
+    public const string NoAdmitido = "Canal.Reverso.NoAdmitido";
+
+    /// <summary>La pasarela no informó la referencia con que se reversa: el canal no la llamó.</summary>
+    public const string SinReferenciaInterna = "Canal.Reverso.SinReferenciaInterna";
+
+    /// <summary>Los motivos del canal en que la pasarela no reversó nada y la devolución va por Tesorería. Cualquier otro error no se desvía: no se sabe
+    /// si la pasarela alcanzó a reversar, y se devolvería dos veces.</summary>
+    public static bool VaPorTesoreria(string codigo) => codigo is FueraDeCorte or NoAdmitido or SinReferenciaInterna;
+
     public static Error AvisoInexistente() => new(NoExiste, "No hay un pago del canal con esa referencia.");
 
     public static Error NoHayRecibo() => new(SinRecibo,

@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { config as configurarZod } from 'zod'
 import { QueryClientProvider } from '@tanstack/react-query'
 import './marca/tokens.css'
 import './marca/base.css'
@@ -8,6 +9,9 @@ import { LimiteDeErrores } from './componentes/LimiteDeErrores'
 import { detectarPlataforma, instalarGanchosDelCanal, obtenerPlataforma } from './plataforma'
 import { establecerPlataformaDeLaApi } from './servicios/api'
 import { crearClienteDeConsultas } from './servicios/consultas'
+
+// La política de contenido no admite compilar código en la página: sin esto Zod lo intenta una vez y ensucia la consola.
+configurarZod({ jitless: true })
 
 const raiz = document.getElementById('raiz')
 if (!raiz) {

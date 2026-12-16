@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 
@@ -219,7 +220,7 @@ func (p *Pasarela) CrearSesion(ctx context.Context, sitio pasarela.Sitio, s pasa
 		},
 		Payment: pago{
 			Reference:   s.Referencia,
-			Description: recortar(s.Descripcion, 250),
+			Description: descripcionAdmitida(s.Descripcion),
 			Amount:      monto{Currency: "COP", Total: s.Total},
 		},
 		Expiration:    s.Vence.UTC().Format(time.RFC3339),
@@ -353,6 +354,9 @@ func (p *Pasarela) Reversar(ctx context.Context, sitio pasarela.Sitio, referenci
 	}
 	cuerpo := map[string]any{"auth": auth, "internalReference": referenciaInterna, "action": "reverse"}
 	if err := p.enviar(ctx, sitio, "/api/transaction", cuerpo, &r); err != nil {
+		if noAdmiteReverso(err) {
+			return pasarela.ResultadoDeReverso{}, fmt.Errorf("%w (%v)", pasarela.ErrReversoNoAdmitido, err)
+		}
 		return pasarela.ResultadoDeReverso{}, err
 	}
 	resp, _ := json.Marshal(map[string]any{"status": r.Status, "authorization": r.Authorization})
@@ -363,6 +367,18 @@ func (p *Pasarela) Reversar(ctx context.Context, sitio pasarela.Sitio, referenci
 		Autorizacion: r.Authorization,
 		Respuesta:    resp,
 	}, nil
+}
+
+// noAdmiteReverso reconoce la respuesta de los medios que no se reversan (PSE: «La acción "reverse" no es soportada por
+// este servicio»). El código es genérico, así que también se mira el texto: con cualquier otro rechazo no se sabe si el
+// pago ya se había reversado, y tomarlo por «no admitido» llevaría a devolver el dinero dos veces.
+func noAdmiteReverso(err error) bool {
+	var r *pasarela.ErrRechazo
+	if !errors.As(err, &r) || r.Codigo != "transaction_request_error" {
+		return false
+	}
+	m := strings.ToLower(r.Mensaje)
+	return strings.Contains(m, "reverse") && strings.Contains(m, "no es soportada")
 }
 
 // ------------------------------------------------------------------------------------------------ notificación --
@@ -456,6 +472,18 @@ func medios(pedidos, delSitio []string) []string {
 		}
 	}
 	return r
+}
+
+// descripcionAdmitida deja la descripción en letras, números, espacios y «- . ,». La pasarela rechaza la sesión entera
+// (request_not_valid) si trae otros signos, y el nombre de la cooperativa es texto libre.
+func descripcionAdmitida(s string) string {
+	limpia := strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("-.,", r) {
+			return r
+		}
+		return ' '
+	}, s)
+	return strings.TrimSpace(recortar(strings.Join(strings.Fields(limpia), " "), 250))
 }
 
 func recortar(s string, n int) string {

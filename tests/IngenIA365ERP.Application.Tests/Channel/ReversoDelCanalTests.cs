@@ -167,11 +167,14 @@ public sealed class ReversoDelCanalTests
         r.Value.Mode.Should().Be(nameof(ModoDeReversoDelCanal.Treasury));
     }
 
-    [Fact]
-    public async Task Si_el_canal_dice_que_ya_paso_el_corte_sigue_por_Tesoreria()
+    [Theory]
+    [InlineData(ErroresDelReversoDelCanal.FueraDeCorte)]
+    [InlineData(ErroresDelReversoDelCanal.NoAdmitido)] // PSE: la pasarela no reversa ese medio
+    [InlineData(ErroresDelReversoDelCanal.SinReferenciaInterna)]
+    public async Task Si_la_pasarela_ya_no_puede_reversarlo_sigue_por_Tesoreria(string codigo)
     {
         _canal.ReversarAsync(Arg.Any<Guid>(), Arg.Any<string>(), Arg.Is<PedidoDeReversoAlCanal>(p => p.Mode == PedidoDeReversoAlCanal.PorLaPasarela), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<ReversoEnPasarelaDto>(ErroresDelReversoDelCanal.FueraDeCorte, "Ya pasó el corte."));
+            .Returns(Result.Failure<ReversoEnPasarelaDto>(codigo, "No se reversa por la pasarela."));
 
         var r = await Reversar();
 
