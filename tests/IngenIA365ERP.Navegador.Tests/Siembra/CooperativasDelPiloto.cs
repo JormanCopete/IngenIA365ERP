@@ -85,7 +85,7 @@ public sealed class PilotoComercial
         };
     });
 
-    private static async Task<Guid> TerceroAsync(HttpClient http, string token, string nombre, string documento, object marcas)
+    internal static async Task<Guid> TerceroAsync(HttpClient http, string token, string nombre, string documento, object marcas)
     {
         var cuerpo = new Dictionary<string, object?>
         {
@@ -190,6 +190,74 @@ public sealed class PilotoContable
         {
             Token = coop.TokenAdmin,
             Administrador = await Ingreso.ConSegundoFactorAsync(http, coop.TokenAdmin, $"admin.{Sufijo}@coop.contabilidad.test", $"Conta-{Sufijo}-2026!"),
+        };
+    });
+}
+
+/// <summary>
+/// La contabilidad de las ventanas del comprobante que el recorrido de la etapa 1 no abre (T435): una cuenta que exige tercero y documento cruce, con
+/// dos terceros que ya tienen saldo, otra que exige centro de costo, dos sucursales y un comprobante contabilizado. Documentos fijos: salen en las capturas.
+/// </summary>
+public sealed class PilotoDelComprobante
+{
+    public const string Cartera = "14050501";
+    public const string Centro = "Administración";
+    public const string OtraSucursal = "Norte";
+    public const string DocumentoDeUno = "900100301";
+    public const string DocumentoDeDos = "900100302";
+    public const string NombreDeUno = "TERCEROUNO";
+    public const string NombreDeDos = "TERCERODOS";
+
+    public required string Token { get; init; }
+    public required Usuario Administrador { get; init; }
+    public required Guid Uno { get; init; }
+    public required Guid Dos { get; init; }
+    public required Guid Principal { get; init; }
+    public required Guid CentroId { get; init; }
+
+    /// <summary>La cartera de los dos terceros contra la caja: 300.000 (FV 900) y 120.000 (FV 901).</summary>
+    public required Guid Contabilizado { get; init; }
+
+    public static Task<PilotoDelComprobante> PrepararAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotoventanas");
+
+    /// <summary>La que busca con F2 en una ventana (<c>Accounting.VoucherSearchMode</c>), y la de la apertura.</summary>
+    public static Task<PilotoDelComprobante> ConVentanaF2Async(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "comprobante:f2", async () =>
+    {
+        var coop = await PrepararAsync(producto, "pilotof");
+        using var http = producto.Api.CreateClient();
+        var parametros = await ContabilidadE2E.GetAsync(http, coop.Token, "/api/admin/parametros");
+        var modo = parametros.EnumerateArray().Single(p => p.GetProperty("clave").GetString() == "Accounting.VoucherSearchMode").GetProperty("publicId").GetGuid();
+        var resp = await ContabilidadE2E.EnviarAsync(http, coop.Token, HttpMethod.Put, $"/api/admin/parametros/{modo}", new { valor = "VentanaF2" });
+        resp.IsSuccessStatusCode.Should().BeTrue($"buscar con F2 en una ventana: «{await resp.Content.ReadAsStringAsync()}»");
+        return coop;
+    });
+
+    private static Task<PilotoDelComprobante> PrepararAsync(ProductoCompleto producto, string sufijo) => UnaVez.PorProductoAsync(producto, $"comprobante:{sufijo}", async () =>
+    {
+        var coop = await ContabilidadE2E.CooperativaAisladaAsync(producto.Api, sufijo, DateTime.Today.Year);
+        using var http = producto.Api.CreateClient();
+        var t = coop.TokenAdmin;
+        await ContabilidadE2E.CrearAuxiliarAsync(http, t, ContabilidadE2E.CajaNorte, "Caja general");
+        await ContabilidadE2E.CrearAuxiliarAsync(http, t, ContabilidadE2E.GastoSeguros, "Seguros generales");
+        await ContabilidadE2E.CrearCuentaAsync(http, t, Cartera, "Créditos de consumo", "140505", ["CNT"], tercero: true, cruce: true);
+        await ContabilidadE2E.CrearCuentaAsync(http, t, ContabilidadE2E.GastoAseo, "Aseo y elementos", "511010", ["CNT"], centro: true);
+        var centro = await ContabilidadE2E.EnviarAsync(http, t, HttpMethod.Post, "/api/core/cost-centers", new { code = "ADM", name = Centro });
+        centro.StatusCode.Should().Be(System.Net.HttpStatusCode.Created, $"centro de costo: «{await centro.Content.ReadAsStringAsync()}»");
+        var sucursal = await ContabilidadE2E.EnviarAsync(http, t, HttpMethod.Post, "/api/core/branches", new { name = OtraSucursal, shortName = "NTE" });
+        sucursal.IsSuccessStatusCode.Should().BeTrue($"sucursal: «{await sucursal.Content.ReadAsStringAsync()}»");
+        var uno = await PilotoComercial.TerceroAsync(http, t, NombreDeUno, DocumentoDeUno, new { });
+        var dos = await PilotoComercial.TerceroAsync(http, t, NombreDeDos, DocumentoDeDos, new { });
+        var contabilizado = await ContabilidadE2E.ContabilizarAsync(http, t, DateOnly.FromDateTime(DateTime.Today), "Cartera de los dos terceros",
+        [
+            ContabilidadE2E.Linea(Cartera, coop.SucursalPrincipal, 300_000m, 0m, uno, "FV", "900"),
+            ContabilidadE2E.Linea(Cartera, coop.SucursalPrincipal, 120_000m, 0m, dos, "FV", "901"),
+            ContabilidadE2E.Linea(ContabilidadE2E.CajaNorte, coop.SucursalPrincipal, 0m, 420_000m),
+        ]);
+        return new PilotoDelComprobante
+        {
+            Token = t, Uno = uno, Dos = dos, Principal = coop.SucursalPrincipal, Contabilizado = contabilizado,
+            CentroId = (await ContabilidadE2E.LeerAsync(centro)).GetGuid(),
+            Administrador = await Ingreso.ConSegundoFactorAsync(http, t, $"admin.{sufijo}@coop.contabilidad.test", $"Conta-{sufijo}-2026!"),
         };
     });
 }
