@@ -1,0 +1,78 @@
+@* Feature 036 (T441): «Lo que recoge» en el expediente, con el kit: por producto, lo que se proyectó al guardar o radicar la solicitud, con su desglose
+   desplegable bajo la fila; el total, el neto a girar y la fecha proyectada. No consulta nada: pinta lo que trajo la solicitud. *@
+@if (Recogidas.Count > 0)
+{
+    <div class="info-card">
+        <h4>Lo que recoge</h4>
+        <p class="texto-apoyo">
+            Lo que el crédito nuevo cancela o abona con su desembolso, proyectado
+            @(Resumen is { } r ? $"al {r.ProjectedDate:dd/MM/yyyy} con la información registrada hasta el {r.RecordedAsOf.ToLocalTime():dd/MM/yyyy HH:mm}" : "a la fecha de desembolso").
+            Al desembolsar se vuelve a calcular y se muestran las diferencias.
+        </p>
+        <TablaDeDetalle TFila="RecogidaDeSolicitudDto" Filas="@Recogidas" Desplegada="@TieneDebajo">
+            <ChildContent>
+                <ColumnaDeDetalle TFila="RecogidaDeSolicitudDto" Titulo="Producto" Valor="@(p => $"{TextosDeRecogida.Clase(p.Kind)} {p.Number}")" />
+                <ColumnaDeDetalle TFila="RecogidaDeSolicitudDto" Titulo="Modo" Valor="@(p => TextosDeRecogida.Modo(p.Mode))" />
+                <ColumnaDeDetalle TFila="RecogidaDeSolicitudDto" Titulo="Valor pedido" Formato="FormatoDeColumna.Dinero" Context="p">@TextosDeRecogida.Pesos(p.RequestedAmount)</ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="RecogidaDeSolicitudDto" Titulo="Proyectado" Formato="FormatoDeColumna.Dinero"
+                                  Context="p">@(p.Projected ? TextosDeRecogida.Pesos(p.ProjectedAmount) : "Se proyecta al radicar")</ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="RecogidaDeSolicitudDto" Titulo="Cuota causada" Context="p">
+                    @if (p.CurrentInstallment is { } c)
+                    {
+                        <span>Cuota @c.Number por @TextosDeRecogida.Pesos(c.Treatment == TextosDeRecogida.CuotaExcluida ? c.Left ?? c.Amount : c.Amount): @TextosDeRecogida.TratamientoDeCuota(c.Treatment).ToLowerInvariant()</span>
+                        @if (c.Sent is { } enviada) { <span class="texto-alerta"> · @TextosDeRecogida.EstadoDeEnvio(enviada.State)</span> }
+                    }
+                    else
+                    {
+                        <span>—</span>
+                    }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="RecogidaDeSolicitudDto" Titulo="" Context="p">
+                    @if (p.Projected)
+                    {
+                        <Boton Texto="@(_abiertos.Contains(p.Order) ? "Ocultar" : "Detalle")" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Alternar(p.Order))" />
+                    }
+                </ColumnaDeDetalle>
+            </ChildContent>
+            <BajoLaFila Context="p">
+                @if (p.InOtherApplication is not null) { <p class="texto-alerta">@TextosDeRecogida.EnOtraSolicitud(p.InOtherApplication), que también lo recoge.</p> }
+                @if (p.CurrentInstallment?.Explanation is { } explicacion) { <p class="texto-apoyo">@explicacion</p> }
+                @if (_abiertos.Contains(p.Order))
+                {
+                    <ValoresPorConcepto Desglose="@p.Breakdown" RotuloDelTotal="Proyectado" Total="@p.ProjectedAmount" />
+                    @if (p.InterestMode is { } modo) { <p class="texto-tenue">@TextosDeRecogida.ModoDeIntereses(modo)</p> }
+                    @foreach (var texto in TextosDeRecogida.InteresesDelDesglose(p.Breakdown, p.InterestMode)) { <p class="texto-apoyo">@texto</p> }
+                }
+            </BajoLaFila>
+        </TablaDeDetalle>
+        @if (Resumen is { } resumen)
+        {
+            <div class="kpi-grid">
+                <div class="kpi-card"><span class="kpi-label">Total recogido</span><span class="kpi-value">@TextosDeRecogida.Pesos(resumen.Total)</span></div>
+                <div class="kpi-card"><span class="kpi-label">Neto a girar</span><span class="kpi-value">@TextosDeRecogida.Pesos(resumen.NetToDisburse)</span></div>
+                <div class="kpi-card"><span class="kpi-label">Fecha proyectada</span><span class="kpi-value">@resumen.ProjectedDate.ToString("dd/MM/yyyy")</span></div>
+            </div>
+            @if (Recogidas.Any(r => !r.Projected))
+            {
+                <p class="aviso aviso-info">Algunos productos se pidieron antes de que la solicitud guardara su proyección: se proyectan al radicarla.</p>
+            }
+        }
+    </div>
+}
+
+@code {
+    /// <summary>Lo que recoge la solicitud, en su orden.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<RecogidaDeSolicitudDto> Recogidas { get; set; } = [];
+
+    /// <summary>El total, el neto, la fecha proyectada y hasta cuándo se tomó la información.</summary>
+    [Parameter] public ResumenDeRecogidasDeSolicitudDto? Resumen { get; set; }
+
+    private readonly HashSet<int> _abiertos = [];
+
+    private bool TieneDebajo(RecogidaDeSolicitudDto p) => p.InOtherApplication is not null || p.CurrentInstallment?.Explanation is not null || _abiertos.Contains(p.Order);
+
+    private void Alternar(int orden)
+    {
+        if (!_abiertos.Remove(orden)) _abiertos.Add(orden);
+    }
+}

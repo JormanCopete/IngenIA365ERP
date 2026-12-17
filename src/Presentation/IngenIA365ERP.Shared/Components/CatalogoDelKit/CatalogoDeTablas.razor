@@ -14,6 +14,15 @@
         @* Doble clic o Enter en una fila (T421): sólo se ve después de abrir una, así la captura de la sección no cambia. *@
         @if (_cuotaAbierta is { } abierta) { <p class="texto-tenue" data-cuota-abierta>Abrió la cuota @abierta.</p> }
     </Muestra>
+    <Muestra Estado="Con una fila desplegada" Ancha="true">
+        <TablaDeDetalle TFila="DatosDelCatalogo.Cuota" Filas="@DatosDelCatalogo.Cuotas" Desplegada="@(c => c == DatosDelCatalogo.Cuotas[0])">
+            <ChildContent>
+                <ColumnaDeDetalle TFila="DatosDelCatalogo.Cuota" Titulo="Cuota" Valor="@(c => c.Numero)" Formato="FormatoDeColumna.Entero" />
+                <ColumnaDeDetalle TFila="DatosDelCatalogo.Cuota" Titulo="Vence" Valor="@(c => c.Vence)" Formato="FormatoDeColumna.Fecha" />
+            </ChildContent>
+            <BajoLaFila Context="c">El detalle de la cuota @c.Numero, a todo lo ancho de la tabla.</BajoLaFila>
+        </TablaDeDetalle>
+    </Muestra>
     <Muestra Estado="Sin filas">
         <TablaDeDetalle Filas="@SinCuotas" SinFilas="La persona no tiene cuotas pendientes.">
             <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Numero)" />

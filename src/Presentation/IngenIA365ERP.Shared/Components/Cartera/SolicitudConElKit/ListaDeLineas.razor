@@ -1,0 +1,29 @@
+@inject LineasDeCreditoClient Lineas
+@* Feature 036 (T441): elegir la línea de crédito por su código y su nombre, con la lista del kit: las líneas del alcance de quien elige, como
+   SelectorDeLineaDeCredito. Con más de quince trae el cuadro para filtrarlas. *@
+<CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Línea de crédito" Obligatorio="true" Ancho="true" Placeholder="Elija una línea…"
+            Opciones="@_lineas" Valor="@Valor" ValorChanged="@ElegirAsync" Cargando="@_carga.Activa" Filtrable="@(_lineas.Count > 15)" Deshabilitado="@Deshabilitado"
+            Nota="@Nota" Error="@_error" />
+
+@code {
+    [Parameter] public Guid? Valor { get; set; }
+    [Parameter] public EventCallback<Guid?> ValorChanged { get; set; }
+    [Parameter] public bool Deshabilitado { get; set; }
+    [Parameter] public string? Nota { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private List<OpcionDeLista<Guid?>> _lineas = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Lineas.LineasAsync(new FiltrosDeLineas());
+        if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudieron leer las líneas de crédito."; return; }
+        _lineas = [.. (r.Value ?? []).OrderBy(l => l.Code, StringComparer.Ordinal)
+            .Select(l => new OpcionDeLista<Guid?>(l.PublicId, $"{l.Code} · {l.Name}{(l.Status == 3 ? " (cerrada)" : "")}"))];
+    }
+
+    /// <summary>Elegir la misma no vuelve a leer sus condiciones, que pondría los valores por defecto sobre lo digitado.</summary>
+    private Task ElegirAsync(Guid? linea) => linea == Valor ? Task.CompletedTask : ValorChanged.InvokeAsync(linea);
+}

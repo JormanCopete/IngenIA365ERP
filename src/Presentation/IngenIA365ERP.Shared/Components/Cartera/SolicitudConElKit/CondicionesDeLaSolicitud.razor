@@ -1,0 +1,36 @@
+@* Feature 036 (T441): el resumen del expediente: estado, monto, cuotas y consolidado, y las condiciones pedidas con sus partes, la compra con descuento y
+   la aprobación. *@
+<div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Estado</span><span class="kpi-value">@TextosDeOriginacion.EstadoDeSolicitud(Solicitud.Status)</span></div>
+    <div class="kpi-card"><span class="kpi-label">Monto</span><span class="kpi-value">@TextosDeOriginacion.Pesos(Solicitud.Amount)</span></div>
+    <div class="kpi-card"><span class="kpi-label">Cuotas</span><span class="kpi-value">@Solicitud.Installments</span></div>
+    <div class="kpi-card"><span class="kpi-label">Consolidado</span><span class="kpi-value">@(Solicitud.ConsolidatedExposure is { } c ? TextosDeOriginacion.Pesos(c) : "—")</span></div>
+</div>
+<div class="info-card">
+    <p><strong>Solicitante:</strong> @Solicitud.Applicant.FullName · <strong>Línea:</strong> @Solicitud.Line.Code · @Solicitud.Line.Name · <strong>Oficina:</strong> @(Solicitud.Office?.Name)</p>
+    <p><strong>Desembolso previsto:</strong> @(Solicitud.ExpectedDisbursementDate?.ToString("dd/MM/yyyy") ?? "el día que se desembolse") ·
+        <strong>Primer pago:</strong> @(Solicitud.FirstDueDate?.ToString("dd/MM/yyyy") ?? "según la periodicidad") ·
+        <strong>Sistema:</strong> @(Solicitud.AmortizationSystem is { } sis ? TextosDeOriginacion.SistemaDeAmortizacion(sis) : "el de la línea")@(Solicitud.Purpose is { } destino ? $" · Destino: {destino}" : "")</p>
+    <p><strong>Periodicidad:</strong> @TextosDeOriginacion.Periodicidad(Solicitud.Periodicity) · <strong>Abonos a capital:</strong> @TextosDeOriginacion.PreferenciaDeAbono(Solicitud.PrepaymentPreference)
+        @if (Solicitud.IsRelatedParty) { <span> · <strong>Persona vinculada</strong> (decide el consejo)</span> }
+        @if (Solicitud.IsSocialHousing is { } vis) { <span> · <strong>Vivienda:</strong> @(vis ? "de interés social (VIS)" : "no VIS")</span> }</p>
+    @if (Solicitud.Parties.Count > 0)
+    {
+        <p><strong>Partes:</strong> @string.Join(", ", Solicitud.Parties.Select(p => p.Person.FullName))</p>
+    }
+    @if (Solicitud.SubsidizedPurchase is { } compra)
+    {
+        @* 2026-11-23 (descuento condicionado): quien decide confirma la opción al aprobar; para cambiarla, devuelve la solicitud. *@
+        <p><strong>Compra con descuento:</strong> bien de @TextosDeOriginacion.Pesos(compra.AssetValue) a @(compra.Supplier?.FullName ?? "—") ·
+            opción «@compra.OptionName» (@(compra.FixedAmount is > 0m and var fijo ? TextosDeOriginacion.Pesos(fijo) : (compra.Fraction * 100m).ToString("0.##") + " %")) · el fondo @compra.FundCode pone @TextosDeOriginacion.Pesos(compra.FundedAmount)
+            y el crédito @TextosDeOriginacion.Pesos(compra.LoanAmount)</p>
+    }
+    @if (Solicitud.Approval is { } a)
+    {
+        <p><strong>Aprobación:</strong> @(a.Amount is { } m ? TextosDeOriginacion.Pesos(m) : "") @(a.Conditions) — vence @(a.ExpiresAt?.ToString("dd/MM/yyyy"))</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
+}

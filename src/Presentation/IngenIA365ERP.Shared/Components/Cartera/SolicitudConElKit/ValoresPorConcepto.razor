@@ -1,0 +1,20 @@
+@* Feature 036 (T441): un desglose corto de concepto y valor con su total en la última fila. El total lo da quien la usa: lo devuelto y el anticipo
+   descuentan, así que no siempre es la suma de lo que se ve. *@
+<TablaDeDetalle TFila="Renglon" Titulo="@Titulo" Filas="@Renglones">
+    <ColumnaDeDetalle TFila="Renglon" Titulo="Concepto" Context="r">@if (r.EsTotal) { <strong>@r.Concepto</strong> } else { @r.Concepto }</ColumnaDeDetalle>
+    <ColumnaDeDetalle TFila="Renglon" Titulo="Valor" Formato="FormatoDeColumna.Dinero" Context="r">@if (r.EsTotal) { <strong>@TextosDeRecogida.Pesos(r.Valor)</strong> } else { @TextosDeRecogida.Pesos(r.Valor) }</ColumnaDeDetalle>
+</TablaDeDetalle>
+
+@code {
+    private sealed record Renglon(int Orden, string Concepto, decimal Valor, bool EsTotal);
+
+    [Parameter] public string? Titulo { get; set; }
+    [Parameter, EditorRequired] public DesgloseDeRecogidaDto Desglose { get; set; } = default!;
+
+    /// <summary>Cómo se llama el total y cuánto es.</summary>
+    [Parameter, EditorRequired] public string RotuloDelTotal { get; set; } = "";
+    [Parameter, EditorRequired] public decimal Total { get; set; }
+
+    private IEnumerable<Renglon> Renglones => TextosDeRecogida.Conceptos(Desglose).Select((c, i) => new Renglon(i, c.Concepto, c.Valor, false))
+        .Append(new(int.MaxValue, RotuloDelTotal, Total, true));
+}

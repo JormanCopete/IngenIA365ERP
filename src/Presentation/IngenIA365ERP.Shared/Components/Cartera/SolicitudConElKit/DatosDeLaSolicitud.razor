@@ -1,0 +1,148 @@
+@* Feature 036 (T441): los datos de la solicitud con el kit: las condiciones que quedaron, el solicitante, la oficina, la capacidad, los codeudores y
+   guardar. El solicitante lo muestran también los productos que recoge, así que se cambia por la ventana (AlCambiarElSolicitante). *@
+<div class="info-card">
+    <h4>Datos de la solicitud</h4>
+    <ValoresDelFormulario @ref="_valores">
+        <IndicadorDeCarga Cargando="@Estado.Carga.Activa" Texto="Leyendo las oficinas…">
+            <div class="kpi-grid">
+                <div class="kpi-card"><span class="kpi-label">Línea</span><span class="kpi-value">@Estado.LineaVisible</span></div>
+                <div class="kpi-card"><span class="kpi-label">Monto</span><span class="kpi-value">@TextosDeOriginacion.Pesos(Estado.MontoVisible)</span></div>
+                <div class="kpi-card"><span class="kpi-label">Cuotas</span><span class="kpi-value">@Estado.CuotasVisibles</span></div>
+                @if (Estado.Simulacion is { } sim)
+                {
+                    <div class="kpi-card"><span class="kpi-label">Primera cuota</span><span class="kpi-value">@(sim.Resultado.Installments.FirstOrDefault() is { } c1 ? $"{TextosDeOriginacion.Pesos(c1.Total)} el {c1.DueDate:dd/MM/yyyy}" : "—")</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Desembolso previsto</span><span class="kpi-value">@sim.Resultado.DisbursementDate.ToString("dd/MM/yyyy")</span></div>
+                }
+                else if (Estado.Original is { } o)
+                {
+                    <div class="kpi-card"><span class="kpi-label">Desembolso previsto</span><span class="kpi-value">@(o.ExpectedDisbursementDate?.ToString("dd/MM/yyyy") ?? "el día que se desembolse")</span></div>
+                }
+                @if (Estado.Recogidas is { Marcadas.Count: > 0 } recogidas)
+                {
+                    <div class="kpi-card"><span class="kpi-label">Recoge</span><span class="kpi-value">@TextosDeRecogida.Pesos(recogidas.Resumen.SelectedTotal)</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Neto a girar</span><span class="kpi-value">@TextosDeRecogida.Pesos(recogidas.Resumen.NetToDisburse)</span></div>
+                }
+            </div>
+            @if (!Estado.EsCorreccion)
+            {
+                <p class="texto-tenue">Para cambiar monto, plazo o fechas, simule de nuevo arriba y pulse otra vez «Usar en la solicitud».</p>
+            }
+            <div class="form-grid">
+                <div class="campo campo-ancho">
+                    <span class="etiqueta-campo">Solicitante *</span>
+                    @if (Estado.EsCorreccion)
+                    {
+                        <p>@(Estado.Original?.Applicant.FullName) <span class="texto-tenue">(no cambia: para otra persona, otra solicitud)</span></p>
+                    }
+                    else
+                    {
+                        <PersonSearchPicker Selected="@Estado.Solicitante" SelectedChanged="@AlCambiarElSolicitante" ShowHelpText="false" Compacto="true"
+                                            PermitirCrear="@Estado.PuedeCrearPersona" OnCrearPersona="@AlCrearPersona" TextoSinResultados="Regístrela con «Crear persona» y vuelva a buscarla." />
+                    }
+                </div>
+                @if (Estado.Compra is { } compra)
+                {
+                    @* 2026-11-23 (descuento condicionado): el proveedor del bien recibe el giro completo. *@
+                    <div class="campo campo-ancho">
+                        <span class="etiqueta-campo">Proveedor del bien * (bien de @TextosDeOriginacion.Pesos(compra.Valor), opción @compra.Opcion)</span>
+                        @if (Estado.Edita("Condiciones"))
+                        {
+                            <PersonSearchPicker @bind-Selected="Estado.Proveedor" ShowHelpText="false" Compacto="true" />
+                        }
+                        else
+                        {
+                            <p>@(Estado.Proveedor?.FullName)</p>
+                        }
+                    </div>
+                }
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Oficina" Obligatorio="true" Placeholder="Elija la oficina…" Opciones="@_oficinas.De(Estado.Oficinas)"
+                            @bind-Valor="Estado.Oficina" Deshabilitado="@(!Estado.Edita("Oficina"))" />
+                <CampoTexto Etiqueta="Destino" Maximo="200" @bind-Valor="Estado.Destino" Deshabilitado="@(!Estado.Edita("Destino"))" />
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Forma de pago" Obligatorio="true" Opciones="@FormasDePago"
+                            @bind-Valor="Estado.FormaDePago" Deshabilitado="@(!Estado.Edita("FormaDePago"))" />
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Abonos extraordinarios a capital" Obligatorio="true" Opciones="@Preferencias"
+                            @bind-Valor="Estado.Preferencia" Deshabilitado="@(!Estado.Edita("PreferenciaDeAbono"))" />
+                @* 2026-11-30: con nómina propia la capacidad de descuento se mide siempre, aunque la línea no valide ingresos y gastos. *@
+                <CampoDinero Etiqueta="Ingreso mensual del solicitante" Obligatorio="@(Estado.FormaDePago == 2)" Minimo="0" @bind-Valor="Estado.Ingreso" Deshabilitado="@(!Estado.Edita("Capacidad"))"
+                             Nota="@(Estado.FormaDePago == 2 ? "Con pago por nómina propia digite el ingreso mensual neto: la ley limita lo que se descuenta a una parte de ese ingreso y, sin él, la validación «Capacidad de descuento» bloquea. No se apaga con «Validar ingresos y gastos»." : null)" />
+                <CampoDinero Etiqueta="Gasto mensual" Minimo="0" @bind-Valor="Estado.Gasto" Deshabilitado="@(!Estado.Edita("Capacidad"))" />
+                <CampoDinero Etiqueta="Cuotas que paga a otras entidades" Minimo="0" @bind-Valor="Estado.Externas" Deshabilitado="@(!Estado.Edita("Capacidad"))" />
+                @if (Estado.EsVivienda)
+                {
+                    @* K6b (T1060; FR-024): en vivienda, VIS elige el porcentaje financiable de interés social (Ley 546 de 1999). *@
+                    <CampoCasilla Etiqueta="El inmueble es vivienda de interés social (VIS)" @bind-Valor="Estado.EsVis" Deshabilitado="@(!Estado.Edita("Condiciones"))" />
+                }
+            </div>
+
+            <h5>Codeudores</h5>
+            @if (Estado.Edita("Codeudores"))
+            {
+                <div class="toolbar">
+                    <div class="campo"><PersonSearchPicker @bind-Selected="Estado.CodeudorElegido" ShowHelpText="false" Compacto="true" /></div>
+                    <Boton Texto="Agregar codeudor" Deshabilitado="@(Estado.CodeudorElegido is null)" AlPulsar="@Estado.AgregarCodeudor" />
+                </div>
+            }
+            @if (Estado.Codeudores.Count > 0)
+            {
+                <TablaDeDetalle TFila="EstadoDeLaSolicitudNueva.Codeudor" Filas="@Estado.Codeudores">
+                    <ColumnaDeDetalle TFila="EstadoDeLaSolicitudNueva.Codeudor" Titulo="Codeudor" Valor="@(c => c.Nombre + (c.Rol == 3 ? " (avalista)" : ""))" />
+                    <ColumnaDeDetalle TFila="EstadoDeLaSolicitudNueva.Codeudor" Titulo="Ingreso" Formato="FormatoDeColumna.Dinero" Context="c">
+                        <CampoDinero Minimo="0" @bind-Valor="c.Ingreso" Deshabilitado="@(!Estado.Edita("Codeudores"))" aria-label="@($"Ingreso de {c.Nombre}")" />
+                    </ColumnaDeDetalle>
+                    <ColumnaDeDetalle TFila="EstadoDeLaSolicitudNueva.Codeudor" Titulo="Gasto" Formato="FormatoDeColumna.Dinero" Context="c">
+                        <CampoDinero Minimo="0" @bind-Valor="c.Gasto" Deshabilitado="@(!Estado.Edita("Codeudores"))" aria-label="@($"Gasto de {c.Nombre}")" />
+                    </ColumnaDeDetalle>
+                    <ColumnaDeDetalle TFila="EstadoDeLaSolicitudNueva.Codeudor" Titulo="" Visible="@Estado.Edita("Codeudores")" Context="c">
+                        <Boton Texto="Quitar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.Codeudores.Remove(c))" />
+                    </ColumnaDeDetalle>
+                </TablaDeDetalle>
+            }
+            else if (Estado.EsCorreccion)
+            {
+                <p class="texto-tenue">Sin codeudores.</p>
+            }
+            <p class="aviso aviso-info">
+                Cada persona necesita su autorización de tratamiento de datos para el estudio del crédito (y para consultar centrales si la
+                línea lo exige), registrada con su evidencia en <a href="/cartera/autorizaciones">Autorizaciones del titular</a>.
+            </p>
+        </IndicadorDeCarga>
+
+        <IndicadorDeCarga Cargando="@Estado.Guardado.Activa" Texto="Guardando…">
+            @if (Estado.EsRadicada)
+            {
+                @* 2026-11-25: editar la radicada pide el motivo; queda en su historial y en la auditoría. *@
+                <CampoNota Etiqueta="Motivo del cambio" Obligatorio="true" Renglones="2" Maximo="500" Placeholder="Por qué se cambia la solicitud ya radicada"
+                           Valor="@Estado.MotivoDeEdicion" ValorChanged="@EscribirMotivo" AlEscribir="@EscribirMotivo" />
+            }
+            @if (Estado.Error is not null) { <p class="aviso aviso-error" role="alert">@Estado.Error</p> }
+            @if (Estado.Faltan.Count > 0) { <p class="texto-tenue">Para guardar falta: @string.Join(", ", Estado.Faltan).</p> }
+            <div class="toolbar">
+                <Boton Texto="@(!Estado.EsCorreccion ? "Guardar borrador y adjuntar documentos" : Estado.EsRadicada ? "Guardar los cambios" : "Guardar la corrección")"
+                       Variante="VarianteDeBoton.Principal" Icono="e-icons e-save" Deshabilitado="@(Estado.Guardado.Activa || Estado.Faltan.Count > 0)" AlPulsar="@GuardarAsync" data-principal />
+            </div>
+        </IndicadorDeCarga>
+    </ValoresDelFormulario>
+</div>
+
+@code {
+    private static readonly List<OpcionDeLista<int>> FormasDePago = [.. TextosDeOriginacion.FormasDePago.Select(f => new OpcionDeLista<int>(f.Valor, f.Texto))];
+    private static readonly List<OpcionDeLista<int>> Preferencias = [.. TextosDeOriginacion.PreferenciasDeAbono.Select(p => new OpcionDeLista<int>(p.Valor, p.Texto))];
+
+    [Parameter, EditorRequired] public EstadoDeLaSolicitudNueva Estado { get; set; } = default!;
+
+    /// <summary>La persona elegida como solicitante.</summary>
+    [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem?> AlCambiarElSolicitante { get; set; }
+
+    /// <summary>Pide registrar a la persona que no se encontró, con lo que se buscó.</summary>
+    [Parameter] public EventCallback<string> AlCrearPersona { get; set; }
+
+    private readonly OpcionesRecordadas<SucursalContableDto, Guid?> _oficinas = new(o => new(o.PublicId, o.Name));
+    private ValoresDelFormulario _valores = default!;
+
+    private void EscribirMotivo(string? motivo) => Estado.MotivoDeEdicion = motivo;
+
+    private async Task GuardarAsync()
+    {
+        if (!await _valores.FaltaCorregirAsync()) await Estado.GuardarAsync();
+    }
+}

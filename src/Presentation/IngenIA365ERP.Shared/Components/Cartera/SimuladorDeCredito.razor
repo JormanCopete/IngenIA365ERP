@@ -14,84 +14,85 @@
    originación); con SimulacionHecha la solicitud toma lo simulado.
    2026-11-17 (pedido del dueño): al elegir la línea se leen sus condiciones vigentes y sólo se ofrecen sus periodicidades y sistemas (con los
    de defecto elegidos), se muestran sus rangos de monto y plazo, el desembolso arranca en hoy y, si la línea lo pide, la fecha del primer pago
-   (las demás cuotas salen de ella con la periodicidad). Cambiar un dato deja la simulación anterior como vieja: hay que volver a simular. *@
+   (las demás cuotas salen de ella con la periodicidad). Cambiar un dato deja la simulación anterior como vieja: hay que volver a simular.
+   Feature 036, etapa 4 (T441): la lógica está en EstadoDelSimulador; aquí sólo se dibuja. *@
 <div class="info-card simulador-credito">
     <h4>Simulador</h4>
     <div class="form-grid">
         <div class="campo campo-ancho">
             <span class="etiqueta-campo">Línea de crédito *</span>
-            <SelectorDeLineaDeCredito Value="@_linea" ValueChanged="@ElegirLineaAsync" Deshabilitado="@LineaFija" />
-            @if (_condiciones is { } c)
+            <SelectorDeLineaDeCredito Value="@_estado.Linea" ValueChanged="@_estado.ElegirLineaAsync" Deshabilitado="@LineaFija" />
+            @if (_estado.Condiciones is { } c)
             {
                 <span class="texto-tenue">
                     Monto de @TextosDeOriginacion.Pesos(c.MinAmount) a @TextosDeOriginacion.Pesos(c.MaxAmount) · plazo de @c.MinTermMonths a @c.MaxTermMonths meses@(c.MaxInstallments is { } mc ? $" (hasta {mc} cuotas)" : "")@(c.PaymentDay is { } dp ? $" · día de pago {dp}" : "")
                 </span>
             }
         </div>
-        @if (Opciones.Count > 0)
+        @if (_estado.Opciones.Count > 0)
         {
             @* 2026-11-23 (descuento condicionado, el caso del SOAT): el monto es el valor del bien menos lo que paga el fondo según la opción. *@
             <label class="campo">Valor del bien *
-                <input class="e-input" type="number" min="0" step="1000" value="@_valorDelBien?.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => { _valorDelBien = LeerDecimal(e.Value); Recalcular(); })" />
+                <input class="e-input" type="number" min="0" step="1000" value="@_estado.ValorDelBien?.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => { _estado.ValorDelBien = LeerDecimal(e.Value); _estado.Recalcular(); })" />
             </label>
             <label class="campo">Opción de descuento *
-                <select class="e-input" value="@_opcion" @onchange="@(e => { _opcion = e.Value?.ToString(); Recalcular(); })">
+                <select class="e-input" value="@_estado.Opcion" @onchange="@(e => { _estado.Opcion = e.Value?.ToString(); _estado.Recalcular(); })">
                     <option value="">Elija…</option>
-                    @foreach (var o in Opciones) { <option value="@o.Code">@o.Name (@(o.Amount is > 0m and var fijo ? "$" + fijo.ToString("N0", Colombia) : (o.Fraction * 100m).ToString("0.##", Colombia) + " %"))</option> }
+                    @foreach (var o in _estado.Opciones) { <option value="@o.Code">@o.Name (@(o.Amount is > 0m and var fijo ? "$" + fijo.ToString("N0", Colombia) : (o.Fraction * 100m).ToString("0.##", Colombia) + " %"))</option> }
                 </select>
             </label>
         }
         @* 036 (hallazgo de la etapa 1): monto y cuotas con el campo de valor del kit; antes, type=number no admitía «2.000.000». *@
-        <CampoDinero Etiqueta="@(Opciones.Count > 0 ? "Monto del crédito" : "Monto")" Obligatorio="@(Opciones.Count == 0)" SinCentavos="true"
-                     Valor="@_monto" ValorChanged="@((decimal? v) => { _monto = v ?? 0m; Cambio(); })" Deshabilitado="@(Opciones.Count > 0)"
-                     Nota="@(Opciones.Count > 0 && Subsidio is { } fondo ? $"El fondo pone {TextosDeOriginacion.Pesos(fondo)}; al proveedor se giran {TextosDeOriginacion.Pesos(_valorDelBien ?? 0m)}." : null)" />
-        <CampoCantidad Etiqueta="@(EsPagoUnico ? "Cuotas (pago único: 1)" : "Cuotas")" Obligatorio="@(!EsPagoUnico)" Deshabilitado="@EsPagoUnico"
-                       Valor="@_cuotas" ValorChanged="@((decimal? v) => { _cuotas = v is { } c && c >= 0 && c <= int.MaxValue ? (int)c : 0; Cambio(); })"
-                       Nota="@(EsPagoUnico ? null : EquivalenciaDeCuotas)" />
+        <CampoDinero Etiqueta="@(_estado.Opciones.Count > 0 ? "Monto del crédito" : "Monto")" Obligatorio="@(_estado.Opciones.Count == 0)" SinCentavos="true"
+                     Valor="@_estado.Monto" ValorChanged="@((decimal? v) => { _estado.Monto = v ?? 0m; _estado.Cambio(); })" Deshabilitado="@(_estado.Opciones.Count > 0)"
+                     Nota="@(_estado.Opciones.Count > 0 && _estado.Subsidio is { } fondo ? $"El fondo pone {TextosDeOriginacion.Pesos(fondo)}; al proveedor se giran {TextosDeOriginacion.Pesos(_estado.ValorDelBien ?? 0m)}." : null)" />
+        <CampoCantidad Etiqueta="@(_estado.EsPagoUnico ? "Cuotas (pago único: 1)" : "Cuotas")" Obligatorio="@(!_estado.EsPagoUnico)" Deshabilitado="@_estado.EsPagoUnico"
+                       Valor="@_estado.Cuotas" ValorChanged="@((decimal? v) => { _estado.Cuotas = v is { } c && c >= 0 && c <= int.MaxValue ? (int)c : 0; _estado.Cambio(); })"
+                       Nota="@(_estado.EsPagoUnico ? null : _estado.EquivalenciaDeCuotas)" />
         <label class="campo">Periodicidad
-            <select class="e-input" value="@_periodicidad" @onchange="@(e => { _periodicidad = LeerEntero(e.Value) ?? 0; Cambio(); })">
-                @if (_condiciones is null) { <option value="@DeLaLinea">La de la línea</option> }
-                @foreach (var p in PeriodicidadesOfrecidas) { <option value="@p.Valor">@p.Texto</option> }
+            <select class="e-input" value="@_estado.Periodicidad" @onchange="@(e => { _estado.Periodicidad = LeerEntero(e.Value) ?? 0; _estado.Cambio(); })">
+                @if (_estado.Condiciones is null) { <option value="@EstadoDelSimulador.DeLaLinea">La de la línea</option> }
+                @foreach (var p in _estado.PeriodicidadesOfrecidas) { <option value="@p.Valor">@p.Texto</option> }
             </select>
         </label>
         <label class="campo">Sistema
-            <select class="e-input" value="@_sistema" disabled="@EsPagoUnico" @onchange="@(e => { _sistema = LeerEntero(e.Value) ?? 0; Cambio(); })">
-                @if (_condiciones is null) { <option value="@DeLaLinea">El de la línea</option> }
-                @foreach (var s in SistemasOfrecidos) { <option value="@s.Valor">@s.Texto</option> }
+            <select class="e-input" value="@_estado.Sistema" disabled="@_estado.EsPagoUnico" @onchange="@(e => { _estado.Sistema = LeerEntero(e.Value) ?? 0; _estado.Cambio(); })">
+                @if (_estado.Condiciones is null) { <option value="@EstadoDelSimulador.DeLaLinea">El de la línea</option> }
+                @foreach (var s in _estado.SistemasOfrecidos) { <option value="@s.Valor">@s.Texto</option> }
             </select>
         </label>
         <label class="campo">Fecha de desembolso
-            <input type="date" class="e-input" value="@_desembolso.ToString("yyyy-MM-dd")" @onchange="@(e => { _desembolso = LeerFecha(e.Value) ?? Hoy; Cambio(); })" />
+            <input type="date" class="e-input" value="@_estado.Desembolso.ToString("yyyy-MM-dd")" @onchange="@(e => { _estado.Desembolso = LeerFecha(e.Value) ?? EstadoDelSimulador.Hoy; _estado.Cambio(); })" />
         </label>
-        @if (PideFechaDePrimerPago)
+        @if (_estado.PideFechaDePrimerPago)
         {
-            <label class="campo">@(EsPagoUnico ? "Fecha de vencimiento *" : "Fecha del primer pago *")
-                <input type="date" class="e-input" value="@(_primerPago?.ToString("yyyy-MM-dd"))" min="@_desembolso.AddDays(1).ToString("yyyy-MM-dd")"
-                       @onchange="@(e => { _primerPago = LeerFecha(e.Value); Cambio(); })" />
-                @if (!EsPagoUnico) { <span class="texto-tenue">Las demás cuotas se calculan desde esta fecha, @TextosDeOriginacion.Periodicidad(PeriodicidadElegida).ToLowerInvariant().</span> }
+            <label class="campo">@(_estado.EsPagoUnico ? "Fecha de vencimiento *" : "Fecha del primer pago *")
+                <input type="date" class="e-input" value="@(_estado.PrimerPago?.ToString("yyyy-MM-dd"))" min="@_estado.Desembolso.AddDays(1).ToString("yyyy-MM-dd")"
+                       @onchange="@(e => { _estado.PrimerPago = LeerFecha(e.Value); _estado.Cambio(); })" />
+                @if (!_estado.EsPagoUnico) { <span class="texto-tenue">Las demás cuotas se calculan desde esta fecha, @TextosDeOriginacion.Periodicidad(_estado.PeriodicidadElegida).ToLowerInvariant().</span> }
             </label>
         }
         <div class="campo campo-ancho">
             <span class="etiqueta-campo">Persona (opcional: aplica su banda de tasa y permite enviarle la simulación)</span>
-            <PersonSearchPicker Selected="@_persona" SelectedChanged="@(p => { _persona = p; Cambio(); })" ShowHelpText="false" Compacto="true" />
+            <PersonSearchPicker Selected="@_estado.Persona" SelectedChanged="@(p => { _estado.Persona = p; _estado.Cambio(); })" ShowHelpText="false" Compacto="true" />
         </div>
     </div>
-    @if (_avisoDeDatos is { } aviso) { <p class="aviso aviso-info">@aviso</p> }
+    @if (_estado.AvisoDeDatos is { } aviso) { <p class="aviso aviso-info">@aviso</p> }
     <div class="toolbar">
-        <SfButton CssClass="e-primary" IconCss="e-icons e-play" Disabled="@(_carga.Activa || !PuedeSimular)" OnClick="@SimularAsync">Simular</SfButton>
-        <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@(_simulacion is null || _vieja || _carga.Activa)" OnClick="@ImprimirAsync">Imprimir</SfButton>
-        <SfButton CssClass="e-outline" IconCss="e-icons e-send" Disabled="@(_simulacion is null || _vieja || _persona is null || _carga.Activa)" OnClick="@EnviarAsync">Enviar por correo</SfButton>
-        @if (SimulacionHecha.HasDelegate && _simulacion is not null && !_vieja)
+        <SfButton CssClass="e-primary" IconCss="e-icons e-play" Disabled="@(_estado.Carga.Activa || !_estado.PuedeSimular)" OnClick="@_estado.SimularAsync">Simular</SfButton>
+        <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@(_estado.Simulacion is null || _estado.Vieja || _estado.Carga.Activa)" OnClick="@_estado.ImprimirAsync">Imprimir</SfButton>
+        <SfButton CssClass="e-outline" IconCss="e-icons e-send" Disabled="@(_estado.Simulacion is null || _estado.Vieja || _estado.Persona is null || _estado.Carga.Activa)" OnClick="@_estado.EnviarAsync">Enviar por correo</SfButton>
+        @if (SimulacionHecha.HasDelegate && _estado.Simulacion is not null && !_estado.Vieja)
         {
-            <SfButton CssClass="e-success" IconCss="e-icons e-check" OnClick="@UsarAsync">Usar en la solicitud</SfButton>
+            <SfButton CssClass="e-success" IconCss="e-icons e-check" OnClick="@(() => _estado.UsarAsync(SimulacionHecha, CompraElegida, PersonaElegida))">Usar en la solicitud</SfButton>
         }
     </div>
 
-    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Simulando…">
-        @if (_error is not null) { <p class="aviso aviso-error" role="alert">@_error</p> }
-        @if (_simulacion is { } s)
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Simulando…">
+        @if (_estado.Error is not null) { <p class="aviso aviso-error" role="alert">@_estado.Error</p> }
+        @if (_estado.Simulacion is { } s)
         {
-            @if (_vieja) { <p class="aviso aviso-alerta">Este plan es de los datos anteriores: vuelva a simular.</p> }
+            @if (_estado.Vieja) { <p class="aviso aviso-alerta">Este plan es de los datos anteriores: vuelva a simular.</p> }
             @if (!s.Usury.Passes)
             {
                 <p class="aviso aviso-alerta" role="alert">
@@ -186,7 +187,6 @@
 
 @code {
     private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
-    private const int DeLaLinea = -1;
 
     /// <summary>Lo que la solicitud nueva toma del simulador: la entrada, el resultado y la persona simulada (si se eligió).</summary>
     [Parameter] public EventCallback<(SimulacionRequest Entrada, SimulacionDto Resultado)> SimulacionHecha { get; set; }
@@ -209,162 +209,12 @@
     /// <summary>2026-11-23: lo que la solicitud toma de una línea con descuento condicionado: el valor del bien y la opción; nulo sin descuento.</summary>
     [Parameter] public EventCallback<(decimal Valor, string Opcion)?> CompraElegida { get; set; }
 
-    private decimal? _valorDelBien;
-    private string? _opcion;
+    private EstadoDelSimulador _estado = default!;
 
-    private IReadOnlyList<OpcionDeDescuentoDto> Opciones => _condiciones?.DiscountOptions ?? [];
-
-    /// <summary>Lo que paga el fondo con el valor y la opción elegidos (al peso, como el servidor).</summary>
-    private decimal? Subsidio => _valorDelBien is { } v && Opciones.FirstOrDefault(o => o.Code == _opcion) is { } o
-        ? o.Amount is > 0m and var fijo
-            ? Math.Min(Math.Round(fijo, 0, MidpointRounding.AwayFromZero), Math.Max(v, 0m))
-            : Math.Round(v * o.Fraction, 0, MidpointRounding.AwayFromZero)
-        : null;
-
-    private void Recalcular()
+    protected override Task OnInitializedAsync()
     {
-        if (_valorDelBien is { } v && Subsidio is { } fondo) _monto = v - fondo;
-        Cambio();
-    }
-
-    private readonly EstadoDeCarga _carga = new();
-    private Guid? _linea;
-    private VersionDeLineaDto? _condiciones;
-    private decimal _monto = 1_000_000m;
-    private int _cuotas = 12, _periodicidad = DeLaLinea, _sistema = DeLaLinea;
-    private DateOnly _desembolso = Hoy;
-    private DateOnly? _primerPago;
-    private PersonSearchPicker.PersonSearchItem? _persona;
-    private SimulacionDto? _simulacion;
-    private SimulacionRequest? _entrada;
-    private bool _vieja;
-    private string? _error, _avisoDeDatos;
-    private ClaveDeOperacion _claveDeEnvio = new();
-
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
-
-    private int PeriodicidadElegida => _periodicidad != DeLaLinea ? _periodicidad : _condiciones?.DefaultPeriodicity ?? 30;
-    private bool EsPagoUnico => PeriodicidadElegida == 0;
-    /// <summary>Las cuotas son pagos, no meses: el plazo en meses que dan y el rango de cuotas de la línea con la periodicidad elegida.</summary>
-    private string EquivalenciaDeCuotas => TextosDeOriginacion.EquivalenciaDeCuotas(_cuotas, PeriodicidadElegida,
-        _condiciones?.MinTermMonths, _condiciones?.MaxTermMonths, _condiciones?.MaxInstallments);
-    private bool PideFechaDePrimerPago => (_condiciones?.AsksFirstDueDate ?? false) || EsPagoUnico;
-
-    private IEnumerable<(int Valor, string Texto)> PeriodicidadesOfrecidas => _condiciones is { } c
-        ? TextosDeOriginacion.Periodicidades.Where(p => c.Periodicities.Contains(p.Valor))
-        : TextosDeOriginacion.Periodicidades;
-
-    private IEnumerable<(int Valor, string Texto)> SistemasOfrecidos => _condiciones is { } c
-        ? TextosDeOriginacion.SistemasDeAmortizacion.Where(s => c.AmortizationSystems.Contains(s.Valor))
-        : TextosDeOriginacion.SistemasDeAmortizacion;
-
-    private bool PuedeSimular => _linea is not null && _monto > 0 && (EsPagoUnico || _cuotas > 0) && (Opciones.Count == 0 || Subsidio is not null)
-        && (!PideFechaDePrimerPago || _primerPago is { } p && p > _desembolso);
-
-    protected override async Task OnInitializedAsync()
-    {
-        if (Inicial is { } i)
-        {
-            _desembolso = i.DisbursementDate ?? Hoy;
-            await ElegirLineaAsync(i.CreditLinePublicId);
-            _monto = i.Amount;
-            _cuotas = i.Installments;
-            if (i.Periodicity is { } p) _periodicidad = p;
-            if (i.AmortizationSystem is { } sis) _sistema = sis;
-            if (i.FirstDueDate is { } f) _primerPago = f;
-            if (CompraInicial is { } c) { _valorDelBien = c.Valor; _opcion = c.Opcion; }
-            Cambio();
-        }
-        else if (LineaInicial is { } l) await ElegirLineaAsync(l);
-    }
-
-    /// <summary>Elegir la línea lee sus condiciones vigentes a la fecha de desembolso y propone sus valores por defecto.</summary>
-    private async Task ElegirLineaAsync(Guid? linea)
-    {
-        _linea = linea;
-        _condiciones = null;
-        _valorDelBien = null;
-        _opcion = null;
-        _periodicidad = _sistema = DeLaLinea;
-        Cambio();
-        if (linea is not { } id) return;
-        using var carga = _carga.Iniciar();
-        var r = await Lineas.LineaAsync(id, _desembolso);
-        if (!r.IsSuccess || r.Value?.CurrentVersion is not { } v) return;    // sin las condiciones, el servidor sigue aplicando las de la línea
-        _condiciones = v;
-        _periodicidad = v.DefaultPeriodicity;
-        _sistema = v.DefaultAmortizationSystem;
-        _monto = Math.Clamp(_monto, v.MinAmount, v.MaxAmount);
-        _primerPago = v.AsksFirstDueDate || EsPagoUnico ? Propuesta() : null;
-    }
-
-    /// <summary>La fecha del primer pago que se propone: un período después del desembolso (en pago único, un mes), o el día de pago de la línea.</summary>
-    private DateOnly Propuesta()
-    {
-        var p = PeriodicidadElegida;
-        var fecha = p switch
-        {
-            0 => _desembolso.AddMonths(1),
-            _ when p % 30 == 0 => _desembolso.AddMonths(p / 30),
-            _ => _desembolso.AddDays(p),
-        };
-        if (_condiciones?.PaymentDay is { } dia && p >= 30)
-            fecha = new DateOnly(fecha.Year, fecha.Month, Math.Min(dia, DateTime.DaysInMonth(fecha.Year, fecha.Month)));
-        return fecha > _desembolso ? fecha : _desembolso.AddDays(1);
-    }
-
-    /// <summary>Un dato cambió: la simulación que se ve ya no corresponde, y la fecha del primer pago se ajusta si quedó antes del desembolso.</summary>
-    private void Cambio()
-    {
-        if (_simulacion is not null) _vieja = true;
-        _error = null;
-        if (PideFechaDePrimerPago && (_primerPago is null || _primerPago <= _desembolso)) _primerPago = Propuesta();
-        _avisoDeDatos = _vieja ? "Cambió un dato: vuelva a simular para ver el plan con lo nuevo." : null;
-    }
-
-    private SimulacionRequest Entrada() => new(_linea!.Value, _monto, EsPagoUnico ? 1 : _cuotas,
-        _periodicidad == DeLaLinea ? null : _periodicidad, _desembolso, PideFechaDePrimerPago ? _primerPago : null,
-        AmortizationSystem: _sistema == DeLaLinea || EsPagoUnico ? null : _sistema, PersonPublicId: _persona?.PublicId);
-
-    private async Task SimularAsync()
-    {
-        if (_linea is null) return;
-        using var carga = _carga.Iniciar();
-        _error = null;
-        _avisoDeDatos = null;
-        _entrada = Entrada();
-        var r = await Originacion.SimularAsync(_entrada);
-        if (!r.IsSuccess) { _simulacion = null; _error = string.Join(" ", LineasDeCreditoClient.Explicar(r)); return; }
-        _simulacion = r.Value;
-        _vieja = false;
-        _claveDeEnvio = new ClaveDeOperacion();
-    }
-
-    private async Task ImprimirAsync()
-    {
-        if (_entrada is null) return;
-        using var carga = _carga.Iniciar();
-        var r = await Originacion.SimulacionEnPdfAsync(_entrada);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el PDF."); return; }
-        using var flujo = new DotNetStreamReference(new MemoryStream(r.Value.Contenido));
-        await JS.InvokeVoidAsync("descargas.downloadFromStream", r.Value.Nombre, r.Value.TipoContenido, flujo);
-    }
-
-    private async Task EnviarAsync()
-    {
-        if (_entrada is null || _persona is null) return;
-        using var carga = _carga.Iniciar();
-        var r = await Originacion.EnviarSimulacionAsync(new EnviarSimulacionRequest(_entrada, _persona.PublicId), _claveDeEnvio);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar la simulación."); return; }
-        await Notification.SuccessAsync("La simulación quedó en la cola de mensajes al deudor.");
-    }
-
-    private async Task UsarAsync()
-    {
-        if (_entrada is not { } e || _simulacion is not { } s) return;
-        await SimulacionHecha.InvokeAsync((e, s));
-        await CompraElegida.InvokeAsync(Opciones.Count > 0 && _valorDelBien is { } v && _opcion is { } o ? (v, o) : null);
-        if (_persona is not null) await PersonaElegida.InvokeAsync(_persona);
+        _estado = new(Originacion, Lineas, Notification, JS);
+        return _estado.AbrirAsync(Inicial, CompraInicial, LineaInicial);
     }
 
     private static DateOnly? LeerFecha(object? valor) =>
