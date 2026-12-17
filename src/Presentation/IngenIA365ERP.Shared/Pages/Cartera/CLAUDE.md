@@ -9,7 +9,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
 - **No hay saldos guardados**: lo que la pantalla muestra de un crédito o una cuenta lo calcula el servidor a la fecha pedida. La
   pantalla no suma cuotas ni recalcula intereses.
 - **La solicitud de crédito es un trámite con estados**: los pasos y las acciones salen del estado que da el servidor; qué grupos
-  se pueden corregir lo dice un parámetro, no la pantalla.
+  se pueden corregir lo dice un parámetro, no la pantalla. Tiene dos versiones tras el interruptor `solicitud-de-credito`: la de hoy y la del kit
+  (`Components/Cartera/SolicitudConElKit/`), sobre las mismas clases de estado. Un cambio de comportamiento va en la clase; uno de dibujo, en las dos.
 - **Las corridas masivas** (cargos, cuotas y apertura de aportes, facturación) siguen un mismo recorrido: borrador, vista previa
   con huella, confirmar con motivo y avance por tandas que conduce la pantalla. Si la vista previa cambió, el servidor lo dice y
   se vuelve a mostrar.

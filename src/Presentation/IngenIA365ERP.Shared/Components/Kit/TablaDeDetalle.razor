@@ -5,7 +5,9 @@
    columna que aparece después se agrega al final). Con AlElegir las filas se eligen con clic o con Enter. Con AlAbrir (T421), el doble
    clic o Enter en la fila la elige y además la abre, como en TablaDeDatos.
    Si al consultar hace falta ordenar o filtrar (T436, las líneas de un comprobante), lo hace quien la usa con AlOrdenar y AlFiltrar de
-   sus columnas: la tabla pone el título que se pulsa y el campo. *@
+   sus columnas: la tabla pone el título que se pulsa y el campo.
+   Con BajoLaFila (T441), una fila puede desplegar debajo un contenido a todo lo ancho (el detalle de un producto, un cuadro de adjuntar):
+   Desplegada dice cuáles lo muestran, y quién las abre es quien usa la tabla, con un botón en una de sus columnas. *@
 @typeparam TFila
 @attribute [CascadingTypeParameter(nameof(TFila))]
 
@@ -45,6 +47,12 @@
 
     /// <summary>Las filas que piden atención (mora, diferencia): se ven en amarillo.</summary>
     [Parameter] public Func<TFila, bool>? EnAlerta { get; set; }
+
+    /// <summary>Lo que una fila despliega debajo, a todo lo ancho (T441).</summary>
+    [Parameter] public RenderFragment<TFila>? BajoLaFila { get; set; }
+
+    /// <summary>Las filas que muestran su <see cref="BajoLaFila"/>; sin decirlo, todas.</summary>
+    [Parameter] public Func<TFila, bool>? Desplegada { get; set; }
 
     internal void Agregar(ColumnaDeDetalle<TFila> columna) => _columnas.Add(columna);
 
@@ -127,6 +135,10 @@
                             else
                             {
                                 <tr @key="esta" class="@ClaseDeFila(esta)">@Celdas(columnas, esta)</tr>
+                            }
+                            @if (BajoLaFila is { } despliegue && Desplegada?.Invoke(esta) != false)
+                            {
+                                <tr @key="(esta, despliegue: true)" class="kit-fila-desplegada"><td colspan="@Math.Max(columnas.Count, 1)">@despliegue(esta)</td></tr>
                             }
                         }
                     </tbody>

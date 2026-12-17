@@ -1,0 +1,75 @@
+@* Feature 036 (T441): con qué se decide la solicitud: las validaciones con su evidencia, el puntaje con su explicación, el nivel de decisión y sus razones,
+   la consulta a centrales y las decisiones que ya se tomaron. *@
+@if (Solicitud.Checks.Count > 0)
+{
+    <div class="info-card">
+        <h4>Validaciones</h4>
+        @foreach (var chk in Solicitud.Checks)
+        {
+            <div class="@TextosDeOriginacion.ClaseDeAviso(chk.Outcome, chk.ErrorCode, chk.Detail)">
+                <strong>@TextosDeOriginacion.ClaseDeValidacion(chk.Kind)</strong>@(chk.Person is { } p ? $" · {p.FullName}" : ""):
+                @TextosDeOriginacion.ResultadoDeValidacion(chk.Outcome)@(chk.Outcome == 3 && !chk.IsExceptionable ? " (no admite excepción)" : "")@TextosDeOriginacion.NotaDeValidacion(chk.ErrorCode, chk.Detail)
+                <span class="texto-tenue"> · evidencia @chk.EvidenceSha256[..12]…</span>
+            </div>
+        }
+    </div>
+}
+@if (Solicitud.Score is { } puntaje)
+{
+    <div class="info-card">
+        <h4>Puntaje: @puntaje.Value.ToString("N2")@(puntaje.Minimum is { } min ? $" (mínimo {min:N2})" : "")</h4>
+        @if (puntaje.BelowMinimum) { <p class="aviso aviso-alerta">Bajo el mínimo: la solicitud va al nivel de excepción.</p> }
+        <ul>@foreach (var v in puntaje.Variables) { <li><strong>@v.Code</strong>: @v.Points.ToString("N2") puntos, aporta @v.Contribution.ToString("N4") — @v.Explanation</li> }</ul>
+    </div>
+}
+@if (Estado.Ruta is { } ruta)
+{
+    <div class="info-card">
+        <h4>Nivel de decisión: @ruta.EffectiveLevelName</h4>
+        <p class="texto-apoyo">Monto consolidado @TextosDeOriginacion.Pesos(ruta.ConsolidatedAmount); matriz versión @ruta.MatrixVersion.</p>
+        <ul>@foreach (var r in ruta.Reasons) { <li>@TextosDeCartera.RazonDeEnrutamiento(r.Kind): @r.Detail</li> }</ul>
+        @if (Solicitud.Status == 3 && !ruta.CanDecide && ruta.DecisionNote is { } nota)
+        {
+            <p class="aviso aviso-alerta">@nota</p>
+        }
+        @if (ruta.NonExceptionable.Count > 0)
+        {
+            <p class="aviso aviso-error">No admite excepción: @string.Join(", ", ruta.NonExceptionable.Select(TextosDeCartera.NoExceptuable)).</p>
+        }
+        @if (ruta.EffectiveLevelKind == 2)
+        {
+            <PermissionGate Required="Lending.Sessions.Read">
+                <Boton Texto="Llevar a sesión" AlPulsar="@(() => AlLlevarASesion.InvokeAsync())" />
+            </PermissionGate>
+        }
+    </div>
+}
+@if (Solicitud.Status == 3)
+{
+    <PermissionGate Required="Lending.CreditBureau.Query">
+        <div class="info-card">
+            <h4>Centrales de riesgo</h4>
+            <div class="toolbar">
+                <CampoTexto Etiqueta="Central" Maximo="20" Valor="@Estado.Central" ValorChanged="@EscribirCentral" AlEscribir="@EscribirCentral" />
+                <Boton Texto="Consultar" Deshabilitado="@(Estado.Accion.Activa || string.IsNullOrWhiteSpace(Estado.Central))" AlPulsar="@(() => AlConsultarCentral.InvokeAsync())" />
+            </div>
+            <p class="texto-tenue">Exige la autorización del titular para consultar centrales. En producción una consulta simulada no sirve para aprobar.</p>
+        </div>
+    </PermissionGate>
+}
+@if (Solicitud.Decisions.Count > 0)
+{
+    <div class="info-card">
+        <h4>Decisiones</h4>
+        <ul>@foreach (var d in Solicitud.Decisions) { <li>@d.At.ToLocalTime().ToString("dd/MM/yyyy HH:mm") — @TextosDeOriginacion.ResultadoDeDecision(d.Outcome)@(d.Reason is { } m ? $": {m}" : "")</li> }</ul>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelExpedienteDeSolicitud Estado { get; set; } = default!;
+    [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
+    [Parameter] public EventCallback AlConsultarCentral { get; set; }
+    [Parameter] public EventCallback AlLlevarASesion { get; set; }
+
+    private void EscribirCentral(string? central) => Estado.Central = central;
+}

@@ -1,6 +1,7 @@
 @page "/cartera/solicitudes/nueva"
 @page "/cartera/solicitudes/{Id:guid}/corregir"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Cartera.SolicitudConElKit
 @using IngenIA365ERP.Shared.Services.Cartera
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
@@ -30,8 +31,10 @@
    2026-11-27 (feature 028, HU2, T028): al guardar manda lo marcado (payoffs) con su proyección (la fecha proyectada y hasta cuándo se tomó la
    información); el servidor lo valida y lo vuelve a liquidar. Al corregir abre con lo que la solicitud ya recoge y lo deja cambiar sólo si el grupo
    «Recogidas» se puede corregir; si no, lo manda tal como está. Las recogidas ya no impiden corregir la solicitud.
-   Feature 036, etapa 4 (T440): la lógica está en EstadoDeLaSolicitudNueva; aquí sólo se dibuja. *@
+   Feature 036, etapa 4 (T440): la lógica está en EstadoDeLaSolicitudNueva; aquí sólo se dibuja. La versión con el kit (T441), detrás del interruptor, es
+   VentanaDeLaSolicitud. *@
 <PermissionGate Required="Lending.Applications.Create" AnyOf="@(new[] { "Lending.Applications.EditSubmitted" })" MostrarAviso="true">
+<VersionDeLaVentana Ventana="solicitud-de-credito" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>@(!_estado.EsCorreccion ? "Nueva solicitud de crédito" : _estado.EsRadicada ? $"Editar la solicitud radicada {_estado.Original?.Number}" : $"Corregir la solicitud {_estado.Original?.Number ?? "en borrador"}")</h3>
@@ -237,6 +240,7 @@
 </div>
 
 <PersonaDialog @bind-Visible="_estado.MostrarPersona" DocumentoInicial="@_estado.DocumentoInicial" CapturarAutorizacion="true" OnGuardado="@_estado.PersonaGuardadaAsync" />
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
@@ -244,6 +248,8 @@
     [Parameter] public Guid? Id { get; set; }
 
     private EstadoDeLaSolicitudNueva _estado = default!;
+
+    private RenderFragment Nueva => @<VentanaDeLaSolicitud Estado="@_estado" />;
 
     protected override Task OnInitializedAsync()
     {

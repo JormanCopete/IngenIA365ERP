@@ -1,0 +1,80 @@
+@using System.Globalization
+@* Feature 036 (T441): lo que respondió el simulador, con el kit: las tasas, el costo, los avisos y el plan cuota a cuota; en una línea en UVR, además
+   el plan en UVR. *@
+@if (Viejo) { <p class="aviso aviso-alerta">Este plan es de los datos anteriores: vuelva a simular.</p> }
+@if (!Plan.Usury.Passes)
+{
+    <p class="aviso aviso-alerta" role="alert">
+        La tasa efectiva con cargos (@TextosDeOriginacion.Porcentaje(Plan.EffectiveRateWithCharges) EA) supera la usura
+        @(Plan.Usury.Rate is { } u ? $"de {TextosDeOriginacion.Porcentaje(u)} EA" : "") vigente el @Plan.Usury.Date.ToString("dd/MM/yyyy").
+        Con estas condiciones la solicitud no se puede radicar.
+    </p>
+}
+<div class="kpi-grid">
+    <div class="kpi-card"><span class="kpi-label">Tasa efectiva anual</span><span class="kpi-value">@TextosDeOriginacion.Porcentaje(Plan.EffectiveAnnualRate)</span></div>
+    @if (Plan.MonthlyRate is { } mv)
+    {
+        <div class="kpi-card"><span class="kpi-label">Tasa pactada</span><span class="kpi-value">@TasaMensualVencida.Texto(Plan.EffectiveAnnualRate, mv)</span></div>
+    }
+    <div class="kpi-card"><span class="kpi-label">Tasa nominal del período</span><span class="kpi-value">@TextosDeOriginacion.Porcentaje(Plan.NominalPeriodRate)</span></div>
+    <div class="kpi-card"><span class="kpi-label">Efectiva con cargos</span><span class="kpi-value">@TextosDeOriginacion.Porcentaje(Plan.EffectiveRateWithCharges)</span></div>
+    <div class="kpi-card"><span class="kpi-label">Costo total</span><span class="kpi-value">@TextosDeOriginacion.Pesos(Plan.Totals.ToPay)</span></div>
+    <div class="kpi-card"><span class="kpi-label">Usura</span><span class="kpi-value">@(Plan.Usury.Rate is { } r ? TextosDeOriginacion.Porcentaje(r) : "—")</span></div>
+</div>
+<p class="texto-apoyo">
+    @Plan.CreditLineCode · @Plan.CreditLineName — @TextosDeOriginacion.Pesos(Plan.Amount) en @Plan.InstallmentCount cuotas
+    (@TextosDeOriginacion.Periodicidad(Plan.Periodicity)), intereses @TextosDeOriginacion.Pesos(Plan.Totals.Interest), seguros
+    @TextosDeOriginacion.Pesos(Plan.Totals.Insurance).
+</p>
+@foreach (var a in Plan.Warnings) { <p class="aviso aviso-info">@a.Message</p> }
+<TablaDeDetalle TFila="CuotaSimuladaDto" Filas="@Plan.Installments">
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Cuota" Valor="@(c => c.Number)" Formato="FormatoDeColumna.Entero" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Vence" Valor="@(c => c.DueDate)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Capital" Valor="@(c => c.Principal)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Interés" Valor="@(c => c.Interest)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Seguros" Valor="@(c => c.Insurance)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Otros" Valor="@(c => c.Other)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" />
+    <ColumnaDeDetalle TFila="CuotaSimuladaDto" Titulo="Saldo" Valor="@(c => c.BalanceAfter)" Formato="FormatoDeColumna.Dinero" />
+</TablaDeDetalle>
+@if (Plan.Uvr is { } uvr)
+{
+    @* K6b (T1060; FR-024): la cuota se pacta en UVR; los pesos de arriba son su equivalencia a la UVR publicada del desembolso. *@
+    <div class="info-card">
+        <h4>Plan en UVR</h4>
+        <p class="aviso aviso-info">@uvr.Legend</p>
+        <div class="kpi-grid">
+            <div class="kpi-card"><span class="kpi-label">UVR del @uvr.UvrDate.ToString("dd/MM/yyyy")</span><span class="kpi-value">@TextosDeCreditos.ValorDeUvr(uvr.UvrValue)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Monto en UVR</span><span class="kpi-value">@TextosDeCreditos.Uvr(uvr.AmountUvr)</span></div>
+            <div class="kpi-card"><span class="kpi-label">Total a pagar en UVR</span><span class="kpi-value">@TextosDeCreditos.Uvr(uvr.ToPayUvr)</span></div>
+        </div>
+        <TablaDeDetalle TFila="CuotaEnUvrDto" Filas="@uvr.Installments">
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Cuota" Valor="@(c => c.Number)" Formato="FormatoDeColumna.Entero" />
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Vence" Valor="@(c => c.DueDate)" Formato="FormatoDeColumna.Fecha" />
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Capital (UVR)" Formato="FormatoDeColumna.Cantidad" Context="c">@EnUvr(c.Principal)</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Interés (UVR)" Formato="FormatoDeColumna.Cantidad" Context="c">@EnUvr(c.Interest)</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Seguros (UVR)" Formato="FormatoDeColumna.Cantidad" Context="c">@EnUvr(c.Insurance)</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Cuota (UVR)" Formato="FormatoDeColumna.Cantidad" Context="c">@EnUvr(c.Total)</ColumnaDeDetalle>
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Equivalencia en pesos" Valor="@(c => c.Total * uvr.UvrValue)" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeDetalle TFila="CuotaEnUvrDto" Titulo="Saldo (UVR)" Formato="FormatoDeColumna.Cantidad" Context="c">@EnUvr(c.BalanceAfter)</ColumnaDeDetalle>
+        </TablaDeDetalle>
+        <p class="texto-tenue">La equivalencia en pesos usa la UVR del @uvr.UvrDate.ToString("dd/MM/yyyy") para todas las cuotas: es una proyección, no el valor a pagar de cada fecha.</p>
+    </div>
+}
+@if (Plan.ExplanationLines.Count > 0)
+{
+    <details>
+        <summary>Cómo se calculó</summary>
+        <ul>@foreach (var l in Plan.ExplanationLines) { <li>@l</li> }</ul>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired] public SimulacionDto Plan { get; set; } = default!;
+
+    /// <summary>Cambió un dato después de simular: el plan ya no corresponde.</summary>
+    [Parameter] public bool Viejo { get; set; }
+
+    /// <summary>Las UVR van siempre con sus cuatro decimales.</summary>
+    private static string EnUvr(decimal valor) => valor.ToString("N4", CultureInfo.GetCultureInfo("es-CO"));
+}

@@ -1,0 +1,59 @@
+@* Feature 036 (T441): decidir la solicitud y anularla o registrar el desistimiento, con el diálogo del kit. Lo que se registra cambia todo el expediente:
+   lo hace la ventana (AlDecidir, AlCancelar). *@
+<Dialogo @bind-Visible="Estado.MostrarDecision" Titulo="Decidir la solicitud" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Accion.Activa" Error="@Estado.ErrorDelDialogo">
+    <ChildContent>
+        @if (Estado.Solicitud is { } sd)
+        {
+            <p class="texto-apoyo">@sd.Applicant.FullName — @TextosDeOriginacion.Pesos(sd.Amount) en @sd.Installments cuotas, línea @sd.Line.Code.
+                @(Estado.Ruta is { } rd ? $"Nivel de decisión: {rd.EffectiveLevelName}." : "")</p>
+        }
+        <ValoresDelFormulario @ref="_valores">
+            <div class="form-grid">
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Resultado" Obligatorio="true" Opciones="@Resultados" @bind-Valor="Estado.Pedido.Resultado" />
+                @if (Estado.Pedido.Resultado == 2)
+                {
+                    <CampoDinero Etiqueta="Monto aprobado" Minimo="0" @bind-Valor="Estado.Pedido.Monto" />
+                    <CampoCantidad Etiqueta="Cuotas aprobadas" Minimo="1" Valor="@Estado.Pedido.Cuotas"
+                                   ValorChanged="@((decimal? v) => Estado.Pedido.Cuotas = v is >= 1m and <= int.MaxValue ? (int)v : null)" />
+                }
+                <CampoTexto Etiqueta="Motivo" Obligatorio="@(Estado.Pedido.Resultado is 3 or 4)" Ancho="true" Maximo="500" @bind-Valor="Estado.Pedido.Motivo" />
+            </div>
+        </ValoresDelFormulario>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => Estado.MostrarDecision = false)" />
+        <Boton Texto="Registrar decisión" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Accion.Activa" AlPulsar="@DecidirAsync" />
+    </Pie>
+</Dialogo>
+
+<Dialogo @bind-Visible="Estado.MostrarCancelar" Titulo="Anular o desistir" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Accion.Activa" Error="@Estado.ErrorDelDialogo">
+    <ChildContent>
+        <div class="form-grid">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Clase" Obligatorio="true" Opciones="@Clases" @bind-Valor="Estado.ClaseDeCancelacion" />
+            <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="500" Valor="@Estado.Motivo" ValorChanged="@EscribirMotivo" AlEscribir="@EscribirMotivo" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Volver" AlPulsar="@(() => Estado.MostrarCancelar = false)" />
+        <Boton Texto="Registrar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Accion.Activa || string.IsNullOrWhiteSpace(Estado.Motivo))"
+               AlPulsar="@(() => AlCancelar.InvokeAsync())" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly List<OpcionDeLista<int>> Resultados = [.. TextosDeOriginacion.ResultadosDeDecision.Select(r => new OpcionDeLista<int>(r.Valor, r.Texto))];
+    private static readonly OpcionDeLista<string>[] Clases = [new("Annulment", "Anulación"), new("Withdrawal", "Desistimiento del solicitante")];
+
+    [Parameter, EditorRequired] public EstadoDelExpedienteDeSolicitud Estado { get; set; } = default!;
+    [Parameter] public EventCallback AlDecidir { get; set; }
+    [Parameter] public EventCallback AlCancelar { get; set; }
+
+    private ValoresDelFormulario? _valores;
+
+    private void EscribirMotivo(string? motivo) => Estado.Motivo = motivo;
+
+    private async Task DecidirAsync()
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se registró la decisión")) await AlDecidir.InvokeAsync();
+    }
+}

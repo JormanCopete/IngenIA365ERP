@@ -1,0 +1,118 @@
+@using System.Globalization
+@inject DocumentosParaFirmaClient Cliente
+@inject AdjuntosClient Adjuntos
+@inject DescargaDeArchivos Descargas
+@inject INotificationService Notification
+@* Feature 036 (T441): los documentos para firma de la solicitud con el kit, sobre EstadoDeLosDocumentosParaFirma, la misma clase de la versión de hoy. Cada
+   campo que se digita va con el componente de su clase (dinero, número, fecha o texto) y viaja igual: como texto, con punto decimal y la fecha
+   año-mes-día. *@
+<div class="@(DentroDelPagare ? "documentos-del-pagare" : "info-card")">
+    @if (DentroDelPagare) { <h5>Generar el pagaré y los documentos para firma</h5> } else { <h4>Documentos para firma</h4> }
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa">
+        @if (_estado.Documentos is { } e)
+        {
+            @if (e.Applicable.Count > 0)
+            {
+                <p>
+                    Aplican: @string.Join(", ", e.Applicable.Select(d => d.Name)).
+                    @if (e.PromissoryNoteNumber is { } numero) { <span>Pagaré No. @numero.</span> }
+                </p>
+                @if (e.Applicable.Any(d => !d.Verified))
+                {
+                    <p class="texto-tenue">Hay plantillas sin validar por el abogado de la cooperativa: revíselas en Cartera › Documentos para firma.</p>
+                }
+            }
+            @if (!e.CanGenerate)
+            {
+                <p class="texto-tenue">@e.Reason</p>
+            }
+            else
+            {
+                <PermissionGate Required="Lending.PromissoryNotes.Manage">
+                    <IndicadorDeCarga Cargando="@_estado.Generando.Activa" Texto="Generando…">
+                        <ValoresDelFormulario @ref="_valores">
+                            @if (e.TypedFields.Count > 0)
+                            {
+                                <div class="form-grid">
+                                    @foreach (var campo in e.TypedFields)
+                                    {
+                                        switch (campo.Kind)
+                                        {
+                                            case "Money":
+                                                <CampoDinero @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
+                                                break;
+                                            case "Number":
+                                                <CampoCantidad @key="campo.Code" Decimales="4" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
+                                                break;
+                                            case "Date":
+                                                <CampoFecha TFecha="DateOnly?" @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText"
+                                                            Valor="@Fecha(campo.Code)" ValorChanged="@((DateOnly? v) => _estado.Valores[campo.Code] = v?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" />
+                                                break;
+                                            default:
+                                                <CampoTexto @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@_estado.Valor(campo.Code)" ValorChanged="@((string? v) => _estado.Valores[campo.Code] = v)" />
+                                                break;
+                                        }
+                                    }
+                                </div>
+                            }
+                        </ValoresDelFormulario>
+                        <div class="toolbar">
+                            <Boton Texto="@(HayVigentes(e) ? "Volver a generar" : "Generar documentos para firma")" Icono="e-icons e-print"
+                                   Variante="@(HayVigentes(e) ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)"
+                                   Deshabilitado="@_estado.Generando.Activa" AlPulsar="@GenerarAsync" />
+                        </div>
+                    </IndicadorDeCarga>
+                </PermissionGate>
+            }
+            @if (_estado.Ultimo is { } u && (u.EmptyFields.Count > 0 || u.Warnings.Count > 0))
+            {
+                <div class="aviso aviso-alerta">
+                    @if (u.EmptyFields.Count > 0) { <p>Salieron con espacio para llenar a mano: @string.Join(", ", u.EmptyFields).</p> }
+                    @foreach (var aviso in u.Warnings) { <p>@aviso</p> }
+                </div>
+            }
+            @if (e.Sets.Count > 0)
+            {
+                <TablaDeDetalle TFila="JuegoDeFirmaDto" Filas="@e.Sets">
+                    <ColumnaDeDetalle TFila="JuegoDeFirmaDto" Titulo="Generado" Valor="@(j => j.GeneratedAt.ToLocalTime())" Formato="FormatoDeColumna.FechaHora" />
+                    <ColumnaDeDetalle TFila="JuegoDeFirmaDto" Titulo="Documentos" Valor="@(j => string.Join(", ", j.Documents.Select(d => d.Name)))" />
+                    <ColumnaDeDetalle TFila="JuegoDeFirmaDto" Titulo="Estado" Valor="@(j => j.Status == "Active" ? "Vigente" : "Reemplazado")" />
+                    <ColumnaDeDetalle TFila="JuegoDeFirmaDto" Titulo="" Context="j">
+                        <Boton Texto="Descargar" Variante="VarianteDeBoton.Plano" Pequeno="true" Icono="e-icons e-download" Deshabilitado="@_estado.Bajando.Activa"
+                               AlPulsar="@(() => _estado.DescargarAsync(j))" />
+                    </ColumnaDeDetalle>
+                </TablaDeDetalle>
+            }
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Guid Solicitud { get; set; }
+
+    /// <summary>Va dentro de la zona «Pagaré» (sin tarjeta propia).</summary>
+    [Parameter] public bool DentroDelPagare { get; set; }
+
+    /// <summary>Se generaron: pueden haber creado el pagaré o puesto su número.</summary>
+    [Parameter] public EventCallback AlGenerar { get; set; }
+
+    private ValoresDelFormulario? _valores;
+    private EstadoDeLosDocumentosParaFirma _estado = default!;
+
+    protected override void OnInitialized() => _estado = new(Cliente, Adjuntos, Descargas, Notification);
+
+    protected override Task OnParametersSetAsync() => _estado.TomarAsync(Solicitud, AlGenerar);
+
+    private static bool HayVigentes(DocumentosParaFirmaDeSolicitudDto e) => e.Sets.Any(j => j.Status == "Active");
+
+    private decimal? Numero(string codigo) => decimal.TryParse(_estado.Valor(codigo), NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    private DateOnly? Fecha(string codigo) => DateOnly.TryParse(_estado.Valor(codigo), CultureInfo.InvariantCulture, out var f) ? f : null;
+
+    private void Poner(string codigo, decimal? valor) => _estado.Valores[codigo] = valor?.ToString(CultureInfo.InvariantCulture);
+
+    private async Task GenerarAsync()
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se generaron los documentos")) await _estado.GenerarAsync();
+    }
+}

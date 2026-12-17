@@ -1,0 +1,42 @@
+@* Feature 036 (T441): los documentos que pide la línea y, en borrador o devuelta, subirlos y asociarlos a su requisito. *@
+<div class="info-card">
+    <h4>Documentos</h4>
+    <TablaDeDetalle TFila="RequisitoDeSolicitudDto" Filas="@Solicitud.Requirements" SinFilas="La línea no pide documentos.">
+        <ColumnaDeDetalle TFila="RequisitoDeSolicitudDto" Titulo="Requisito" Valor="@(r => r.Name)" />
+        <ColumnaDeDetalle TFila="RequisitoDeSolicitudDto" Titulo="Obligatorio" Valor="@(r => r.Mandatory ? "Sí" : "No")" />
+        <ColumnaDeDetalle TFila="RequisitoDeSolicitudDto" Titulo="Documento" Valor="@ComoEsta" />
+    </TablaDeDetalle>
+    @if (Solicitud.Status == 1 || Solicitud.Status == 4 && Solicitud.Edita("Documentos"))
+    {
+        <PermissionGate Required="Lending.Applications.Create">
+            <SubirSoporte OwnerEntityType="@OriginacionClient.DuenoDeDocumentos" OwnerEntityPublicId="@Solicitud.PublicId" OnSubido="@AlSubir" />
+            @foreach (var adjunto in Estado.SinAsociar)
+            {
+                <div class="toolbar" @key="adjunto.PublicId">
+                    <span>@adjunto.FileName</span>
+                    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Placeholder="Documento adicional" Opciones="@_requisitos.De(Solicitud.Requirements)"
+                                Valor="@Estado.RequisitoDe.GetValueOrDefault(adjunto.PublicId)" ValorChanged="@((string? v) => Estado.RequisitoDe[adjunto.PublicId] = v)"
+                                aria-label="@($"Requisito de {adjunto.FileName}")" />
+                    <Boton Texto="Asociar" Variante="VarianteDeBoton.Plano" Pequeno="true" Deshabilitado="@Estado.Accion.Activa" AlPulsar="@(() => AlAsociar.InvokeAsync(adjunto))" />
+                </div>
+            }
+        </PermissionGate>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelExpedienteDeSolicitud Estado { get; set; } = default!;
+    [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
+
+    /// <summary>Se subió un archivo: hay que leer los que faltan por asociar.</summary>
+    [Parameter] public EventCallback AlSubir { get; set; }
+    [Parameter] public EventCallback<AdjuntoDto> AlAsociar { get; set; }
+
+    private readonly OpcionesRecordadas<RequisitoDeSolicitudDto, string> _requisitos = new(r => new(r.Code, r.Name));
+
+    private object ComoEsta(RequisitoDeSolicitudDto requisito)
+    {
+        var documento = Solicitud.Documents.FirstOrDefault(d => d.RequirementCode == requisito.Code);
+        return documento is null ? "Falta" : documento.RejectionReason is { } motivo ? $"Adjunto (rechazado: {motivo})" : "Adjunto";
+    }
+}

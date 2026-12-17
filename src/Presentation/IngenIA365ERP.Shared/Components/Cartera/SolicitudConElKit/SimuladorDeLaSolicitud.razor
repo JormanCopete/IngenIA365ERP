@@ -1,0 +1,147 @@
+@using System.Globalization
+@using Microsoft.JSInterop
+@inject OriginacionClient Originacion
+@inject LineasDeCreditoClient Lineas
+@inject INotificationService Notification
+@inject IJSRuntime JS
+@* Feature 036 (T441): el simulador de la solicitud con el kit, sobre EstadoDelSimulador, la misma clase de SimuladorDeCredito (que sigue en
+   /cartera/simulador). El plan va en PlanSimulado. *@
+<div class="info-card simulador-credito">
+    <h4>Simulador</h4>
+    <ValoresDelFormulario @ref="_valores">
+        <div class="form-grid">
+            <ListaDeLineas Valor="@_estado.Linea" ValorChanged="@_estado.ElegirLineaAsync" Deshabilitado="@LineaFija" Nota="@Rangos" />
+            @if (_estado.Opciones.Count > 0)
+            {
+                @* 2026-11-23 (descuento condicionado, el caso del SOAT): el monto es el valor del bien menos lo que paga el fondo según la opción. *@
+                <CampoDinero Etiqueta="Valor del bien" Obligatorio="true" SinCentavos="true" Minimo="0"
+                             Valor="@_estado.ValorDelBien" ValorChanged="@((decimal? v) => { _estado.ValorDelBien = v; _estado.Recalcular(); })" />
+                <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Opción de descuento" Obligatorio="true" Opciones="@_descuentos.De(_estado.Opciones)"
+                            Valor="@_estado.Opcion" ValorChanged="@ElegirOpcion" />
+            }
+            <CampoDinero Etiqueta="@(_estado.Opciones.Count > 0 ? "Monto del crédito" : "Monto")" Obligatorio="@(_estado.Opciones.Count == 0)" SinCentavos="true"
+                         Valor="@_estado.Monto" ValorChanged="@((decimal? v) => Cambiar(_estado.Monto, v ?? 0m, n => _estado.Monto = n))" Deshabilitado="@(_estado.Opciones.Count > 0)"
+                         Nota="@(_estado.Opciones.Count > 0 && _estado.Subsidio is { } fondo ? $"El fondo pone {TextosDeOriginacion.Pesos(fondo)}; al proveedor se giran {TextosDeOriginacion.Pesos(_estado.ValorDelBien ?? 0m)}." : null)" />
+            <CampoCantidad Etiqueta="@(_estado.EsPagoUnico ? "Cuotas (pago único: 1)" : "Cuotas")" Obligatorio="@(!_estado.EsPagoUnico)" Deshabilitado="@_estado.EsPagoUnico"
+                           Valor="@_estado.Cuotas" ValorChanged="@((decimal? v) => Cambiar(_estado.Cuotas, v is { } c && c >= 0 && c <= int.MaxValue ? (int)c : 0, n => _estado.Cuotas = n))"
+                           Nota="@(_estado.EsPagoUnico ? null : _estado.EquivalenciaDeCuotas)" />
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Periodicidad" Obligatorio="true" Opciones="@Periodicidades"
+                        Valor="@_estado.Periodicidad" ValorChanged="@((int v) => Cambiar(_estado.Periodicidad, v, n => _estado.Periodicidad = n))" />
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Sistema" Obligatorio="true" Deshabilitado="@_estado.EsPagoUnico" Opciones="@Sistemas"
+                        Valor="@_estado.Sistema" ValorChanged="@((int v) => Cambiar(_estado.Sistema, v, n => _estado.Sistema = n))" />
+            <CampoFecha TFecha="DateOnly" Etiqueta="Fecha de desembolso" Obligatorio="true" Valor="@_estado.Desembolso"
+                        ValorChanged="@((DateOnly v) => Cambiar(_estado.Desembolso, v == default ? EstadoDelSimulador.Hoy : v, n => _estado.Desembolso = n))" />
+            @if (_estado.PideFechaDePrimerPago)
+            {
+                <CampoFecha TFecha="DateOnly?" Etiqueta="@(_estado.EsPagoUnico ? "Fecha de vencimiento" : "Fecha del primer pago")" Obligatorio="true"
+                            Minima="@_estado.Desembolso.AddDays(1).ToDateTime(TimeOnly.MinValue)"
+                            Valor="@_estado.PrimerPago" ValorChanged="@((DateOnly? v) => Cambiar(_estado.PrimerPago, v, n => _estado.PrimerPago = n))"
+                            Nota="@(_estado.EsPagoUnico ? null : $"Las demás cuotas se calculan desde esta fecha, {TextosDeOriginacion.Periodicidad(_estado.PeriodicidadElegida).ToLowerInvariant()}.")" />
+            }
+            <div class="campo campo-ancho">
+                <span class="etiqueta-campo">Persona (opcional: aplica su banda de tasa y permite enviarle la simulación)</span>
+                <PersonSearchPicker Selected="@_estado.Persona" SelectedChanged="@(p => { _estado.Persona = p; _estado.Cambio(); })" ShowHelpText="false" Compacto="true" />
+            </div>
+        </div>
+    </ValoresDelFormulario>
+    @if (_estado.AvisoDeDatos is { } aviso) { <p class="aviso aviso-info">@aviso</p> }
+    <div class="toolbar">
+        <Boton Texto="Simular" Variante="@(SePuedeUsar ? VarianteDeBoton.Secundario : VarianteDeBoton.Principal)" Icono="e-icons e-play"
+               Deshabilitado="@(_estado.Carga.Activa || !_estado.PuedeSimular)" AlPulsar="@SimularAsync" />
+        <Boton Texto="Imprimir" Icono="e-icons e-print" Deshabilitado="@(SinPlan || _estado.Carga.Activa)" AlPulsar="@_estado.ImprimirAsync" />
+        <Boton Texto="Enviar por correo" Icono="e-icons e-send" Deshabilitado="@(SinPlan || _estado.Persona is null || _estado.Carga.Activa)" AlPulsar="@_estado.EnviarAsync" />
+        @if (SePuedeUsar)
+        {
+            <Boton Texto="Usar en la solicitud" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" AlPulsar="@UsarAsync" />
+        }
+    </div>
+
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Simulando…">
+        @if (_estado.Error is not null) { <p class="aviso aviso-error" role="alert">@_estado.Error</p> }
+        @if (_estado.Simulacion is { } s) { <PlanSimulado Plan="@s" Viejo="@_estado.Vieja" /> }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+
+    /// <summary>Lo que la solicitud toma del simulador: la entrada y el resultado.</summary>
+    [Parameter] public EventCallback<(SimulacionRequest Entrada, SimulacionDto Resultado)> SimulacionHecha { get; set; }
+
+    /// <summary>La persona elegida en el simulador, para proponerla como solicitante.</summary>
+    [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem?> PersonaElegida { get; set; }
+
+    /// <summary>Los datos con que abre al corregir.</summary>
+    [Parameter] public SimulacionRequest? Inicial { get; set; }
+
+    /// <summary>La línea no se puede cambiar.</summary>
+    [Parameter] public bool LineaFija { get; set; }
+
+    /// <summary>El valor del bien y la opción de descuento con que abre al corregir.</summary>
+    [Parameter] public (decimal Valor, string Opcion)? CompraInicial { get; set; }
+
+    /// <summary>El valor del bien y la opción de una línea con descuento condicionado; nulo sin descuento.</summary>
+    [Parameter] public EventCallback<(decimal Valor, string Opcion)?> CompraElegida { get; set; }
+
+    private readonly OpcionesRecordadas<OpcionDeDescuentoDto, string> _descuentos = new(o =>
+        new(o.Code, $"{o.Name} ({(o.Amount is > 0m and var fijo ? "$" + fijo.ToString("N0", Colombia) : (o.Fraction * 100m).ToString("0.##", Colombia) + " %")})"));
+
+    private ValoresDelFormulario _valores = default!;
+    private EstadoDelSimulador _estado = default!;
+    private VersionDeLineaDto? _deQuien;
+    private List<OpcionDeLista<int>>? _periodicidades, _sistemas;
+
+    private bool SinPlan => _estado.Simulacion is null || _estado.Vieja;
+    private bool SePuedeUsar => SimulacionHecha.HasDelegate && !SinPlan;
+
+    private string? Rangos => _estado.Condiciones is { } c
+        ? $"Monto de {TextosDeOriginacion.Pesos(c.MinAmount)} a {TextosDeOriginacion.Pesos(c.MaxAmount)} · plazo de {c.MinTermMonths} a {c.MaxTermMonths} meses"
+          + (c.MaxInstallments is { } mc ? $" (hasta {mc} cuotas)" : "") + (c.PaymentDay is { } dp ? $" · día de pago {dp}" : "")
+        : null;
+
+    private List<OpcionDeLista<int>> Periodicidades { get { ArmarListas(); return _periodicidades!; } }
+    private List<OpcionDeLista<int>> Sistemas { get { ArmarListas(); return _sistemas!; } }
+
+    protected override Task OnInitializedAsync()
+    {
+        _estado = new(Originacion, Lineas, Notification, JS);
+        return _estado.AbrirAsync(Inicial, CompraInicial, null);
+    }
+
+    /// <summary>Las listas se arman de nuevo sólo cuando cambian las condiciones de la línea, no en cada pintado.</summary>
+    private void ArmarListas()
+    {
+        if (_periodicidades is not null && ReferenceEquals(_deQuien, _estado.Condiciones)) return;
+        _deQuien = _estado.Condiciones;
+        _periodicidades = [.. _estado.PeriodicidadesOfrecidas.Select(p => new OpcionDeLista<int>(p.Valor, p.Texto))];
+        _sistemas = [.. _estado.SistemasOfrecidos.Select(s => new OpcionDeLista<int>(s.Valor, s.Texto))];
+        if (_deQuien is not null) return;
+        _periodicidades.Insert(0, new(EstadoDelSimulador.DeLaLinea, "La de la línea"));
+        _sistemas.Insert(0, new(EstadoDelSimulador.DeLaLinea, "El de la línea"));
+    }
+
+    private void ElegirOpcion(string? opcion)
+    {
+        if (opcion == _estado.Opcion) return;
+        _estado.Opcion = opcion;
+        _estado.Recalcular();
+    }
+
+    /// <summary>Un campo del kit puede avisar sin que nadie haya digitado: sólo un valor distinto deja viejo el plan.</summary>
+    private void Cambiar<T>(T antes, T ahora, Action<T> poner)
+    {
+        if (EqualityComparer<T>.Default.Equals(antes, ahora)) return;
+        poner(ahora);
+        _estado.Cambio();
+    }
+
+    private async Task SimularAsync()
+    {
+        if (!await _valores.FaltaCorregirAsync("No se simuló")) await _estado.SimularAsync();
+    }
+
+    private async Task UsarAsync()
+    {
+        if (!await _valores.FaltaCorregirAsync("No se usó el plan")) await _estado.UsarAsync(SimulacionHecha, CompraElegida, PersonaElegida);
+    }
+}
