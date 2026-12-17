@@ -43,6 +43,14 @@ Además de los del sistema, la cooperativa crea los suyos (`CODIGO` en mayúscul
 Tipos: texto, texto largo, número, **pesos** (además da `{{CODIGO_LETRAS}}` con el valor en letras), fecha y sí/no (sirve en `{{#SI}}`).
 Un campo que usa una plantilla no se puede borrar; su código no cambia.
 
+**Los valores en pesos** (desde el 2026-12-17) se escriben como en todo el sistema: el punto y la coma son el decimal y los miles van sin separar.
+
+- Al generar, «150000.50» y «150000,50» se imprimen $ 150.000,50, en número y en letras. «150.000» no se acepta y el mensaje dice qué escribir;
+  «1.500.000» sí, porque sólo tiene una lectura.
+- El valor fijo o propuesto de un campo se guarda en pesos enteros; uno con centavos o que no se entiende no se guarda.
+- Lo guardado antes imprime lo mismo que siempre: un «150.000» sigue siendo ciento cincuenta mil y la solicitud lo propone como 150000. Conviene
+  revisar los que se hayan escrito con centavos y punto: «150000.50» se imprimía, y se sigue imprimiendo, $ 15.000.050 hasta que se vuelva a escribir.
+
 ## 2. Cómo se escribe una plantilla
 
 | Escritura | Resultado |

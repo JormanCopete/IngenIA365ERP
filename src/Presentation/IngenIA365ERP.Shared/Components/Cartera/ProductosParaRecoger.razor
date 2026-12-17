@@ -89,7 +89,7 @@
                                                @onchange="@(e => _estado.MarcarAsync(p, e.Value is true))" />
                                     </td>
                                     <td>
-                                        @if (p.EsCuenta) { <span class="texto-tenue">@TextosDeRecogida.ProductoDeCuenta(p.AccountProduct) </span> }
+                                        @if (p.EsCuenta) { <span class="texto-tenue">@($"{TextosDeRecogida.ProductoDeCuenta(p.AccountProduct)} ")</span> }
                                         @if (p.EsFactura) { <span class="texto-tenue">Factura </span> }
                                         @p.Number
                                         @if (p.Origin is 2 or 4) { <span class="texto-tenue"> (@TextosDeRecogida.Origen(p.Origin))</span> }

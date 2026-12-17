@@ -32,6 +32,10 @@
   **físico** con el número de la solicitud si no lo había; cada juego guarda su PDF no borrable (`LND_SignatureDocumentSets`). Las plantillas base
   **no están validadas por un abogado**: cambiar el texto quita la validación. Migración aditiva `DocumentosParaFirma`, permiso
   `Lending.SignatureTemplates.Manage`. Receta: `docs/manual/cartera-documentos-para-firma.md`.
+- **Pesos digitados con punto decimal (2026-12-17)**: «150000.50» se imprimía 15.000.050, porque el servidor quitaba los puntos. Lo digitado lo lee
+  `PesosDigitados` (la misma regla de `LecturaDeValor`, comparadas por `PesosDigitadosTests`) y conserva los centavos. **Lo guardado** en
+  `ConstantValue` y `DefaultValue` se sigue leyendo con `CamposPropios.PesosGuardados` (punto de miles, redondeo al peso) para que ninguna plantilla
+  cambie lo que imprime; la pantalla recibe el propuesto ya sin separar y un campo en pesos sólo se guarda entero, que las dos lecturas entienden igual.
 
 ## Cartera financiera (feature 013)
 

@@ -92,7 +92,7 @@
         @* 2026-11-27 (feature 028, T051): el interés renglón a renglón, con los días que cuenta el servidor; el proporcional por la ley ya dice su motivo. *@
         @foreach (var renglon in Producto.InterestExplanation.Where(r => !r.EsInformativo && !(SeDeja && r.Installment == Producto.CurrentInstallment?.Number)))
         {
-            <span class="texto-apoyo">@renglon.Text</span>
+            <div class="texto-apoyo">@renglon.Text</div>
         }
         @if (Producto.InterestModeExplanation is { } explicacion && !Producto.InterestExplanation.Any(r => r.Kind == "Proportional"))
         {
@@ -104,11 +104,11 @@
             <span>@TextoDeLaCuota(c, c.Tratamiento(Tratamiento))</span>
             @if (c.Sent is { } enviada)
             {
-                <span class="texto-alerta">@enviada.Texto</span>
+                <div class="texto-alerta">@enviada.Texto</div>
             }
             @if (c.Explicacion(Tratamiento) is { } explicacionDeLaCuota)
             {
-                <span class="texto-apoyo">@explicacionDeLaCuota</span>
+                <div class="texto-apoyo">@explicacionDeLaCuota</div>
             }
             @if (c.NotLeftReason is { } porque)
             {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using IngenIA365ERP.Application.Common.Digitados;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Attributions;
@@ -34,17 +35,18 @@ public sealed class CamposPropios(IReadOnlyList<SignatureDocumentField> campos)
 
     /// <summary>
     /// Los valores con formato: los fijos con el suyo y los digitados con lo que llegó (o su valor propuesto). Un valor que no es del tipo del campo
-    /// es un error.
+    /// es un error. En pesos, lo digitado se lee con el punto decimal (<see cref="PesosDigitados"/>) y conserva sus centavos; lo guardado en el campo se
+    /// sigue leyendo como siempre (<see cref="PesosGuardados"/>), para que una plantilla imprima lo mismo.
     /// </summary>
     public Result<Dictionary<string, string?>> Valores(IReadOnlyDictionary<string, string?>? digitados)
     {
         var valores = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var f in Campos)
         {
-            var crudo = f.Source == SignatureFieldSource.Constant
-                ? f.ConstantValue
-                : digitados is not null && digitados.TryGetValue(f.Code, out var d) && !string.IsNullOrWhiteSpace(d) ? d : f.DefaultValue;
-            var formateado = Formatear(f, crudo);
+            var digitado = f.Source == SignatureFieldSource.Typed ? digitados?.GetValueOrDefault(f.Code) : null;
+            var formateado = string.IsNullOrWhiteSpace(digitado)
+                ? Formatear(f, Guardado(f))
+                : f.Kind == SignatureFieldKind.Money ? PesosDeLaPantalla(f, digitado) : Formatear(f, digitado);
             if (formateado.IsFailure) return Result.Failure<Dictionary<string, string?>>(formateado.Error);
             valores[f.Code] = formateado.Value.Valor;
             if (f.Kind == SignatureFieldKind.Money) valores[f.Code + C.SufijoLetras] = formateado.Value.Letras;
@@ -53,6 +55,45 @@ public sealed class CamposPropios(IReadOnlyList<SignatureDocumentField> campos)
         return Result.Success(valores);
     }
 
+    /// <summary>El valor guardado que usa el campo: el fijo, o el propuesto si se digita.</summary>
+    public static string? Guardado(SignatureDocumentField f) => f.Source == SignatureFieldSource.Constant ? f.ConstantValue : f.DefaultValue;
+
+    /// <summary>
+    /// Cómo se lee un valor en pesos <b>ya guardado</b> en un campo: el punto separa miles y la coma es el decimal, y se imprime al peso («150.000» es
+    /// ciento cincuenta mil). Desde el 2026-12-17 sólo se guardan pesos enteros sin separar, que las dos lecturas entienden igual. Nulo si no es un valor.
+    /// </summary>
+    public static decimal? PesosGuardados(string? guardado)
+    {
+        var limpio = (guardado ?? string.Empty).Trim().Replace("$", "").Replace(" ", "").Replace(".", "").Replace(",", ".");
+        return decimal.TryParse(limpio, NumberStyles.Number, CultureInfo.InvariantCulture, out var pesos) && pesos >= 0
+            ? decimal.Round(pesos, 0, MidpointRounding.AwayFromZero) : null;
+    }
+
+    /// <summary>El valor propuesto como lo recibe la pantalla: en pesos, lo que se imprimiría, sin separar los miles («150.000» va como «150000»).</summary>
+    public static string? Propuesto(SignatureDocumentField f) =>
+        f.Kind == SignatureFieldKind.Money && PesosGuardados(f.DefaultValue) is { } pesos ? EnTexto(pesos) : f.DefaultValue;
+
+    /// <summary>
+    /// El valor que se va a guardar en un campo en pesos: entero y sin separar los miles. Lo que no se entiende, o trae centavos (lo guardado se
+    /// imprime al peso), se rechaza con su motivo.
+    /// </summary>
+    public static Result<string?> PesosParaGuardar(SignatureDocumentField f)
+    {
+        var (valor, motivo) = PesosDigitados.Leer(Guardado(f));
+        if (valor is { } v && v != decimal.Truncate(v))
+            motivo = $"El valor guardado en el campo va en pesos enteros: escriba {EnTexto(decimal.Truncate(v))}.";
+        return motivo is null
+            ? Result.Success(valor is { } pesos ? EnTexto(pesos) : null)
+            : Result.Failure<string?>(ErroresDeDocumentosParaFirma.ValorSinEntender(f.Label, motivo));
+    }
+
+    private static string EnTexto(decimal pesos) => pesos.ToString("F0", CultureInfo.InvariantCulture);
+
+    private static Result<(string? Valor, string? Letras)> PesosDeLaPantalla(SignatureDocumentField f, string digitado) =>
+        PesosDigitados.Leer(digitado) is var (valor, motivo) && motivo is not null
+            ? Result.Failure<(string?, string?)>(ErroresDeDocumentosParaFirma.ValorSinEntender(f.Label, motivo))
+            : Result.Success<(string?, string?)>(valor is { } v ? (FormatoDeFirma.PesosConCentavos(v), FormatoDeFirma.LetrasConCentavos(v)) : (null, null));
+
     private static Result<(string? Valor, string? Letras)> Formatear(SignatureDocumentField f, string? crudo)
     {
         if (string.IsNullOrWhiteSpace(crudo)) return Result.Success<(string?, string?)>((null, null));
@@ -60,8 +101,7 @@ public sealed class CamposPropios(IReadOnlyList<SignatureDocumentField> campos)
         switch (f.Kind)
         {
             case SignatureFieldKind.Money:
-                var limpio = texto.Replace("$", "").Replace(" ", "").Replace(".", "").Replace(",", ".");
-                if (!decimal.TryParse(limpio, NumberStyles.Number, CultureInfo.InvariantCulture, out var pesos) || pesos < 0)
+                if (PesosGuardados(texto) is not { } pesos)
                     return Result.Failure<(string?, string?)>(ErroresDeDocumentosParaFirma.ValorInvalido(f.Label, "un valor en pesos"));
                 return Result.Success<(string?, string?)>((FormatoDeFirma.Pesos(pesos), FormatoDeFirma.Letras(pesos)));
             case SignatureFieldKind.Number:
@@ -88,6 +128,11 @@ public static class FormatoDeFirma
     public static string Pesos(decimal valor) => "$ " + decimal.Round(valor, 0, MidpointRounding.AwayFromZero).ToString("N0", Co);
 
     public static string Letras(decimal valor) => ValorEnLetras.Pesos(decimal.Round(valor, 0, MidpointRounding.AwayFromZero)).ToUpper(Co);
+
+    /// <summary>Un valor digitado: sin decimales si es entero («$ 150.000») y con sus centavos si los tiene («$ 150.000,50»).</summary>
+    public static string PesosConCentavos(decimal valor) => valor == decimal.Truncate(valor) ? Pesos(valor) : "$ " + valor.ToString("N2", Co);
+
+    public static string LetrasConCentavos(decimal valor) => ValorEnLetras.Pesos(valor).ToUpper(Co);
 
     public static string Fecha(DateOnly fecha) => fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 

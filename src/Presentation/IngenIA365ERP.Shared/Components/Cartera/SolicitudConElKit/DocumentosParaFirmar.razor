@@ -41,7 +41,7 @@
                                             case "Money":
                                                 <CampoDinero @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
                                                 break;
-                                            case "Number":
+                                            case "Number" when EstadoDeLosDocumentosParaFirma.SeVeComoSeImprime(campo.DefaultValue):
                                                 <CampoCantidad @key="campo.Code" Decimales="4" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
                                                 break;
                                             case "Date":
@@ -105,9 +105,9 @@
 
     private static bool HayVigentes(DocumentosParaFirmaDeSolicitudDto e) => e.Sets.Any(j => j.Status == "Active");
 
-    private decimal? Numero(string codigo) => decimal.TryParse(_estado.Valor(codigo), NumberStyles.Number, CultureInfo.InvariantCulture, out var n) ? n : null;
+    private decimal? Numero(string codigo) => EstadoDeLosDocumentosParaFirma.Numero(_estado.Valor(codigo));
 
-    private DateOnly? Fecha(string codigo) => DateOnly.TryParse(_estado.Valor(codigo), CultureInfo.InvariantCulture, out var f) ? f : null;
+    private DateOnly? Fecha(string codigo) => EstadoDeLosDocumentosParaFirma.Fecha(_estado.Valor(codigo));
 
     private void Poner(string codigo, decimal? valor) => _estado.Valores[codigo] = valor?.ToString(CultureInfo.InvariantCulture);
 

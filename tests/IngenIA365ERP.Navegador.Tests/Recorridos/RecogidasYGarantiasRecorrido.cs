@@ -247,7 +247,7 @@ public sealed class RecogidasYGarantiasRecorrido(ProductoCompleto producto, ITes
             return (200, new { set = juegos[0], emptyFields = new[] { "Dirección" }, warnings = new[] { "Revise la tasa." } });
         });
         await ResponderAsync("POST", "/download-link", () => Rechazo(404, "Attachments.NotFound", "El archivo no existe."));
-        await EscribirAsync(Campo(zona, "Honorarios"), "150000");
+        await EscribirAsync(Campo(zona, "Honorarios"), "150000.50");
         await FechaAsync(Campo(zona, "Fecha de firma"), DateTime.Today);
         await Boton(zona, "Generar documentos para firma").ClickAsync();
         await AvisoAsync("Documentos generados. Descárguelos, imprímalos y hágalos firmar.");
@@ -258,7 +258,7 @@ public sealed class RecogidasYGarantiasRecorrido(ProductoCompleto producto, ITes
         await Expect(Boton(zona, "Volver a generar")).ToBeVisibleAsync();
         var valores = Ultimo("/signature-documents").Cuerpo["values"]!;
         Dato(valores, "CIUDAD").Should().Be("Cali");
-        Cifra(valores, "HONORARIOS").Should().Be(150_000m);
+        Cifra(valores, "HONORARIOS").Should().Be(150_000.50m);
         Dato(valores, "FIRMA").Should().Be(Hoy);
         await FotoDeAsync(zona, "pagare-generado", LoQueCambia);
 
