@@ -69,7 +69,8 @@ public sealed record CajaUnicaDto(bool Enabled, Guid? PosCashRegisterPublicId, G
     bool PosSessionOpen, IReadOnlyList<CajaUnicaMedioDto> Means, IReadOnlyList<CajaUnicaMedioDto>? Credits = null);
 
 /// <summary>2026-12-01: la caja principal de la oficina y su sesión abierta del mismo día.</summary>
-public sealed record CajaPrincipalDestinoDto(Guid CashBoxPublicId, string CashBoxCode, Guid? SessionPublicId, string? CashierName, bool IsThisSession);
+public sealed record CajaPrincipalDestinoDto(Guid CashBoxPublicId, string CashBoxCode, Guid? SessionPublicId, string? CashierName, bool IsThisSession,
+    Guid? ClosingSessionPublicId = null, string? ClosingCashierName = null);
 
 /// <summary>2026-12-01: un custodio vigente de la caja fuerte.</summary>
 public sealed record CustodioDestinoDto(Guid UserPublicId, string UserName, DateOnly ValidFrom, DateOnly? ValidTo);

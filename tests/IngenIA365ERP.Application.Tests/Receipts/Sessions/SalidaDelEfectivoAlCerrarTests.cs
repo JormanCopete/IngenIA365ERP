@@ -110,6 +110,60 @@ public class SalidaDelEfectivoAlCerrarTests
     }
 
     [Fact]
+    public async Task Al_dia_siguiente_con_las_dos_cajas_olvidadas_entrega_a_la_principal_y_ella_no_cierra_sin_recibir()
+    {
+        // 2026-12-17 (pedido del dueño): un corte de energía dejó las cajas para cerrar al día siguiente y el efectivo se quedó sin entregar.
+        await ConCajaPrincipalAsync();
+        var cajera = await _c.AbrirAsync();
+        var principal = await _c.AbrirAsync(_c.C2, _c.E.OtroCajero);
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.RecaudoHoraDeCorte, "09:00");
+        (await _c.Olvidadas().MarcarAsync(default)).Should().Be(2);
+        _c.E.Como(_c.E.Cajera);
+
+        var destino = (await DestinosAsync(cajera)).MainCashBox!;
+        destino.SessionPublicId.Should().BeNull("con la caja olvidada no hay movimientos de efectivo, sólo el cierre");
+        destino.ClosingSessionPublicId.Should().Be(principal.PublicId);
+        destino.ClosingCashierName.Should().NotBeNullOrWhiteSpace();
+        var cierre = await CerrarAsync(cajera, _c.EnBilletes(null, (_c.B50, 10)), ALaPrincipal);
+        cierre.IsSuccess.Should().BeTrue(cierre.IsFailure ? cierre.Error.Message : string.Empty);
+
+        _c.E.Como(_c.E.OtroCajero);
+        (await CerrarAsync(principal, _c.EnBilletes(null, (_c.B50, 10)), null)).Error.Message.Should().Contain("por recibir");
+        var entrega = (await PendientesAsync(principal)).Should().ContainSingle().Subject;
+        (await _c.Recibir().Handle(new ReceiveCashDeliveryCommand(principal.PublicId, entrega.PublicId, CajaDePrueba.Billetes((_c.B50, 10))), default))
+            .IsSuccess.Should().BeTrue();
+        var r = await CerrarAsync(principal, _c.EnBilletes(null, (_c.B50, 20)), null);
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        r.Value.TotalDifference.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Si_la_principal_de_su_dia_ya_cerro_entrega_a_la_que_abrio_despues_y_nunca_a_una_de_antes()
+    {
+        await ConCajaPrincipalAsync();
+        var cajera = await _c.AbrirAsync();
+        var principal = await _c.AbrirAsync(_c.C2, _c.E.OtroCajero);
+        _c.E.Como(_c.E.Cajera);
+        var dia = new IngenIA365ERP.Domain.Entities.Receipts.Sessions.CollectionPointDay { CollectionPointId = _c.Punto.Id, BusinessDate = EscenarioDeRecaudo.Hoy.AddDays(1) };
+        _c.E.Db.CollectionPointDays.Add(dia);
+        await _c.E.Db.SaveChangesAsync();
+        var sesion = await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == principal.PublicId);
+        sesion.CollectionPointDayId = dia.Id;
+        await _c.E.Db.SaveChangesAsync();
+
+        (await DestinosAsync(cajera)).MainCashBox!.Should().Match<CajaPrincipalDestinoDto>(p =>
+            p.SessionPublicId == null && p.ClosingSessionPublicId == principal.PublicId);
+
+        dia.BusinessDate = EscenarioDeRecaudo.Hoy.AddDays(-1);
+        await _c.E.Db.SaveChangesAsync();
+        (await DestinosAsync(cajera)).MainCashBox!.ClosingSessionPublicId.Should().BeNull("la de un día anterior no recibe lo de hoy");
+    }
+
+    private async Task<CashDestinationsDto> DestinosAsync(CashSessionDto s) =>
+        (await new GetCashDestinationsQueryHandler(_c.E.Db, _c.E.Alcance, _c.E.Actor, _c.E.Parametros, _c.E.Reloj)
+            .Handle(new GetCashDestinationsQuery(s.PublicId), default)).Value;
+
+    [Fact]
     public async Task A_la_caja_fuerte_se_lleva_contado_por_billetes()
     {
         var cajera = await _c.AbrirAsync();
