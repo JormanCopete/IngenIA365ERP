@@ -93,15 +93,19 @@ public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOu
     }
 
     /// <summary>Lo elegido en la lista de esa zona (una celda o un campo): su valor en la de hoy, lo que se lee en la del kit.</summary>
-    protected Task EnLaListaAsync(ILocator zona, string valor, string texto) => ConElKit
-        ? Assertions.Expect(zona.Locator(".e-ddl input").First).ToHaveValueAsync(new Regex(Regex.Escape(texto)))
-        : Assertions.Expect(zona.Locator("select").First).ToHaveValueAsync(valor);
+    protected async Task EnLaListaAsync(ILocator zona, string valor, string texto)
+    {
+        var select = zona.Locator("select").First;
+        if (!ConElKit) await Assertions.Expect(select).ToHaveValueAsync(valor);
+        else if (await select.CountAsync() > 0) await Assertions.Expect(select.Locator("option:checked")).ToContainTextAsync(texto);
+        else await Assertions.Expect(zona.Locator(".e-ddl input").First).ToHaveValueAsync(new Regex(Regex.Escape(texto)));
+    }
 
     /// <summary>La lista desplegable de una celda, que toma el cursor.</summary>
     protected ILocator ListaDe(int linea, int columna) => Celda(linea, columna).Locator("select, .e-ddl").First;
 
     /// <summary>El campo de texto de una celda que además tiene una lista (el número del documento cruce).</summary>
-    protected ILocator TextoDe(int linea, int columna) => Celda(linea, columna).Locator(ConElKit ? "input.e-textbox:not(.e-dropdownlist), .e-control.e-textbox" : "input").First;
+    protected ILocator TextoDe(int linea, int columna) => Celda(linea, columna).Locator(ConElKit ? "input.e-textbox, .e-control.e-textbox" : "input").First;
 
     /// <summary>Por su texto y no por su nombre accesible, que en los botones con ícono incluye el carácter del ícono.</summary>
     protected static Task BotonAsync(ILocator zona, string texto) =>

@@ -30,7 +30,7 @@
     </td>
     <td id="@Id("CrossDocument")" class="@Clase("CrossDocument")" data-ayuda="@Ayuda("CrossDocument")" @onfocusin="@(() => Campo.InvokeAsync("CrossDocument"))">
         <div class="celda-doble">
-            <CampoLista TItem="OpcionDeLista<string?>" TValor="string?" Opciones="@Opciones.TiposDeCruce" Valor="@Linea.TipoCruce" Placeholder="—" Deshabilitado="@(!ExigeCruce)"
+            <CampoListaDeLinea TValor="string?" Opciones="@Opciones.TiposDeCruce" Valor="@Linea.TipoCruce" Placeholder="—" Deshabilitado="@(!ExigeCruce)"
                         ValorChanged="@(v => Estado.CambiarAsync(() => Linea.TipoCruce = v))" aria-label="@($"Tipo de documento cruce de la línea {Numero}")" />
             <CampoTexto Valor="@Linea.NumeroCruce" Placeholder="Número" Maximo="30" Deshabilitado="@(!ExigeCruce)"
                         ValorChanged="@(v => Estado.CambiarAsync(() => Linea.NumeroCruce = Texto(v)))" aria-label="@($"Número del documento cruce de la línea {Numero}")" />
@@ -43,13 +43,13 @@
         @Motivo("CrossDocument")
     </td>
     <td id="@Id("CostCenter")" class="@Clase("CostCenter")" data-ayuda="@Ayuda("CostCenter")" @onfocusin="@(() => Campo.InvokeAsync("CostCenter"))">
-        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Opciones="@Opciones.Centros" Valor="@Linea.CentroPublicId" Placeholder="—"
+        <CampoListaDeLinea TValor="Guid?" Opciones="@Opciones.Centros" Valor="@Linea.CentroPublicId" Placeholder="—"
                     Deshabilitado="@(Cuenta is not { RequiresCostCenter: true })" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.CentroPublicId = v))"
                     aria-label="@($"Centro de la línea {Numero}")" />
         @Motivo("CostCenter")
     </td>
     <td id="@Id("Branch")" class="@Clase("Branch")" data-ayuda="@Ayuda("Branch")" @onfocusin="@(() => Campo.InvokeAsync("Branch"))">
-        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Opciones="@Opciones.Sucursales" Valor="@Linea.SucursalPublicId" Obligatorio="true"
+        <CampoListaDeLinea TValor="Guid?" Opciones="@Opciones.Sucursales" Valor="@Linea.SucursalPublicId" Obligatorio="true"
                     Placeholder="@(Cuenta is { RequiresBranch: true } ? "Elija…" : "(propuesta)")" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.SucursalPublicId = v))"
                     aria-label="@($"Sucursal de la línea {Numero}")" />
         @Motivo("Branch")

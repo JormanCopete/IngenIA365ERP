@@ -22,7 +22,7 @@ public class ContratoDeLosCamposTests : PruebaDelKit
 
     private static readonly string[] NombresDeLosCampos =
     [
-        "CampoTexto", "CampoNota", "CampoDinero", "CampoCantidad", "CampoFecha", "RangoDeFechas", "CampoLista", "SelectorDeCatalogo",
+        "CampoTexto", "CampoNota", "CampoDinero", "CampoCantidad", "CampoFecha", "RangoDeFechas", "CampoLista", "CampoListaDeLinea", "SelectorDeCatalogo",
         "CampoCasilla", "CampoInterruptor",
     ];
 
@@ -118,6 +118,8 @@ public class ContratoDeLosCamposTests : PruebaDelKit
         "RangoDeFechas" => Raiz(Render<RangoDeFechas>(p => Contrato(p, deshabilitado))),
         "CampoLista" => Raiz(Render<CampoLista<OpcionDeLista<int>, int?>>(p => Contrato(p, deshabilitado)
             .Add(c => c.Opciones, new OpcionDeLista<int>[] { new(1, "Uno"), new(2, "Dos") }))),
+        "CampoListaDeLinea" => Raiz(Render<CampoListaDeLinea<int?>>(p => Contrato(p, deshabilitado)
+            .Add(c => c.Opciones, [new(1, "Uno"), new(2, "Dos")]))),
         "SelectorDeCatalogo" => Raiz(Render<SelectorDeCatalogo<OpcionDeLista<string>, string?>>(p => Contrato(p, deshabilitado)
             .Add(c => c.Buscar, (_, _) => Task.FromResult(Enumerable.Empty<OpcionDeLista<string>>())))),
         "CampoCasilla" => Raiz(Render<CampoCasilla>(p => Contrato(p, deshabilitado))),

@@ -172,7 +172,8 @@
     // con Alt simulado como tecla de sistema, que es como llega del teclado, no pasó. Se cancela sólo el desplazamiento; la tecla sigue.
     window.addEventListener('keydown', (e) => {
         if (!e.altKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-        if (e.target instanceof Element && e.target.closest('.kit-campo')) e.preventDefault();
+        // El select de las líneas (CampoListaDeLinea) lo abre el navegador con esa misma tecla: no se cancela.
+        if (e.target instanceof Element && e.target.tagName !== 'SELECT' && e.target.closest('.kit-campo')) e.preventDefault();
     }, true);
 
     function alPulsarEnter(e) {

@@ -180,4 +180,123 @@ public class LineasDeDocumentoTests : PruebaDelKit
         cut.Find("thead th").Click();
         tocado.Should().Be(1);
     }
+
+    // ---- Con Huella, cada línea se dibuja sólo si cambió ----
+
+    private readonly Dictionary<string, int> _dibujos = [];
+
+    private IRenderedComponent<LineasDeDocumento<Linea>> ConHuella(bool huella = true)
+    {
+        _lineas = [.. Enumerable.Range(1, 3).Select(n => new Linea { Producto = $"P{n}", Cantidad = n, Precio = 100m })];
+        return Render<LineasDeDocumento<Linea>>(p =>
+        {
+            p.Add(t => t.Lineas, _lineas).Add(t => t.Editable, true).Add(t => t.Entrada, "compra-producto").Add(t => t.Prefijo, "compra")
+                .Add(t => t.Cambio, () => _cambios++)
+                .AddChildContent<ColumnaDeLinea<Linea>>(c => c.Add(x => x.Titulo, "Producto").Add(x => x.ChildContent, l => b =>
+                {
+                    _dibujos[l.Producto] = _dibujos.GetValueOrDefault(l.Producto) + 1;
+                    b.AddContent(0, l.Producto);
+                }))
+                // La cantidad no pasa de diez: la pantalla deja el tope, no lo digitado.
+                .AddChildContent<ColumnaDeLinea<Linea>>(c => c.Add(x => x.Titulo, "Cantidad").Add(x => x.Valor, l => l.Cantidad)
+                    .Add(x => x.Formato, FormatoDeColumna.Cantidad).Add(x => x.Editar, (l, v) => l.Cantidad = Math.Min(v, 10m)).Add(x => x.Total, true))
+                .AddChildContent<ColumnaDeLinea<Linea>>(c => c.Add(x => x.Titulo, "Subtotal").Add(x => x.Valor, l => l.Subtotal)
+                    .Add(x => x.Formato, FormatoDeColumna.Dinero).Add(x => x.Total, true));
+            if (huella) p.Add(t => t.Huella, l => l.Producto);
+        });
+    }
+
+    [Fact]
+    public void Con_huella_digitar_en_una_linea_dibuja_solo_esa_y_el_pie_suma()
+    {
+        var cut = ConHuella();
+        _dibujos.Clear();
+
+        cut.Find("#compra-linea-1-cantidad").Change("5");
+
+        _dibujos.Keys.Should().Equal("P2");
+        cut.FindAll("tbody tr")[1].QuerySelectorAll("td")[3].TextContent.Should().Be("500,00");
+        cut.Find(".kit-lineas-pie").TextContent.Should().Be("3 líneas · cantidad 9 · subtotal 900,00");
+    }
+
+    [Fact]
+    public void Sin_huella_se_dibujan_todas_como_siempre()
+    {
+        var cut = ConHuella(huella: false);
+        _dibujos.Clear();
+
+        cut.Find("#compra-linea-1-cantidad").Change("5");
+
+        _dibujos.Keys.Should().Equal("P1", "P2", "P3");
+    }
+
+    [Fact]
+    public void Con_huella_lo_que_la_pantalla_no_acepta_no_se_queda_escrito()
+    {
+        var cut = ConHuella();
+        cut.Find("#compra-linea-0-cantidad").Change("10");
+
+        cut.Find("#compra-linea-0-cantidad").Change("50");
+
+        _lineas[0].Cantidad.Should().Be(10m);
+        cut.Find("#compra-linea-0-cantidad").GetAttribute("value").Should().Be("10");
+    }
+
+    [Fact]
+    public void Con_huella_la_activa_se_mueve_y_las_demas_no_se_dibujan()
+    {
+        var cut = ConHuella();
+        cut.FindAll("tbody tr")[0].FocusIn();
+        _dibujos.Clear();
+
+        cut.FindAll("tbody tr")[2].FocusIn();
+
+        cut.FindAll("tbody tr").Select(f => f.ClassList.Contains("fila-activa")).Should().Equal(false, false, true);
+        _dibujos.Keys.Should().BeEquivalentTo("P1", "P3");
+    }
+
+    [Fact]
+    public void Si_la_pantalla_vuelve_a_traer_las_lineas_cada_fila_sigue_siendo_la_misma()
+    {
+        var cut = Lineas();
+        var antes = cut.FindComponents<FilaDeDocumento<Linea>>().Select(f => f.Instance).ToList();
+
+        // Al guardar, la pantalla cambia la lista por la que devolvió el servidor: el cursor estaba en una de esas filas.
+        _lineas = [.. _lineas.Select(l => new Linea { Producto = l.Producto, Cantidad = l.Cantidad + 1, Precio = l.Precio })];
+        cut.Render(p => p.Add(t => t.Lineas, _lineas));
+
+        cut.FindComponents<FilaDeDocumento<Linea>>().Select(f => f.Instance).Should().Equal(antes, "otra fila dejaría el cursor en ninguna parte");
+        cut.Find("#compra-linea-1-cantidad").GetAttribute("value").Should().Be("2,5000", "muestra lo que volvió");
+        cut.Find("#compra-linea-1-cantidad").Change("7");
+        _lineas[1].Cantidad.Should().Be(7m, "se digita en la línea nueva, no en la de antes");
+    }
+
+    [Fact]
+    public void Al_quitar_una_linea_lo_que_no_se_entendia_no_pasa_a_la_siguiente()
+    {
+        var cut = ConHuella();
+        _lineas[1].Cantidad = _lineas[2].Cantidad = 2m;
+        cut.Render();
+        cut.Find("#compra-linea-1-cantidad").Change("dos");
+        cut.FindAll(".campo-motivo").Should().HaveCount(1);
+
+        cut.FindAll("tbody tr")[1].QuerySelector("button")!.Click();
+
+        cut.FindAll("tbody tr").Select(f => f.QuerySelectorAll("td")[1].TextContent.Trim()).Should().Equal("P1", "P3");
+        cut.FindAll(".campo-motivo").Should().BeEmpty();
+        cut.Find("#compra-linea-1-cantidad").GetAttribute("value").Should().Be("2");
+        cut.FindAll("tbody tr")[1].QuerySelectorAll("td")[0].TextContent.Should().Be("2");
+    }
+
+    [Fact]
+    public void Con_huella_un_valor_que_no_se_entiende_lo_dice()
+    {
+        var cut = ConHuella();
+
+        cut.Find("#compra-linea-0-cantidad").Change("dos");
+
+        cut.Find(".campo-motivo").TextContent.Should().NotBeEmpty();
+        cut.Find("#compra-linea-0-cantidad").GetAttribute("value").Should().Be("dos");
+        _lineas[0].Cantidad.Should().Be(1m);
+    }
 }
