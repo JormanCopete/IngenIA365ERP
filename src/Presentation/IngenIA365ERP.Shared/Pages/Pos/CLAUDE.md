@@ -4,7 +4,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
 
 - **`PuntoDeVenta.razor` es una ventana de cobro**: usa `PosLayout` (pantalla completa), todo por teclado, teclas reservadas en
   `wwwroot/js/pos.js`, ayuda con F1 en cada campo y los pagos **sólo en el panel único de medios**
-  (`LasPantallasDeCobroSonAgiles`). Ya pasa de 400 líneas y no puede crecer: lo nuevo va en `Components/Pos/`.
+  (`LasPantallasDeCobroSonAgiles`). La pantalla sólo dibuja: su lógica está en `Components/Pos/EstadoDelPuntoDeVenta` y sus piezas
+  (lectura, referencias, diálogos, suspendidas, cobro y equipo).
 - **El cobro no espera a la DIAN.** La pantalla no llama al canal de facturación: confirma la venta y entrega **siempre** la
   tirilla, con CUDE y QR si el documento ya validó y con «pendiente de validación DIAN» si no. Nada en esta carpeta bloquea al
   cajero esperando una respuesta de fuera.
