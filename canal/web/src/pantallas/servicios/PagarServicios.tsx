@@ -9,6 +9,8 @@ import {
   itemsDeServicios,
   precioFijo,
   problemaDelRenglon,
+  SIN_PRECIO,
+  sinPrecio,
   useServicios,
   type RenglonElegido,
 } from '../../servicios/servicios'
@@ -20,7 +22,7 @@ import '../pago/Pago.css'
 
 /**
  * Feature 033, I5: pagar servicios del vehículo (radio, app y los conceptos de recaudo que la cooperativa ofrezca). Se arma
- * un renglón por servicio —el vehículo y el valor— y se confirma con el mismo resumen de los demás pagos. Va aparte de
+ * un renglón por servicio —el vehículo y el valor, que en los facturables lo pone la cooperativa— y se confirma con el mismo resumen de los demás pagos. Va aparte de
  * créditos, aportes y facturas; el ERP registra un registro por renglón.
  */
 export function PagarServicios() {
@@ -122,6 +124,8 @@ export function PagarServicios() {
               </Campo>
               {fijo !== null ? (
                 <p className="pago__modalidad">Valor del servicio: {pesos(fijo)}</p>
+              ) : elegido?.tipo === 'Facturacion' ? (
+                borrador && sinPrecio(borrador) && <p className="pago__modalidad">{SIN_PRECIO}</p>
               ) : (
                 <Campo
                   etiqueta="Valor"

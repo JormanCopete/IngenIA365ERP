@@ -120,6 +120,8 @@ public sealed class GetChannelServicePaymentQueryHandler(IApplicationDbContext d
 public sealed record CatalogoDeServiciosDelCanalDto(IReadOnlyList<VehiculoDelCanalDto> Vehiculos, IReadOnlyList<ServicioDelCanalDto> Servicios,
     Channel.Service.ChannelDestinationDto? Destino = null);
 
+/// <param name="PreciosPorServicio">El precio de cada servicio de facturación para ese vehículo, por código: el pactado de su suscripción o, si no
+/// tiene, el de Comercial con impuestos (2026-12-16). Un servicio de facturación sin precio aquí no se puede pagar en la app.</param>
 public sealed record VehiculoDelCanalDto(string Placa, string NumeroInterno, string? Lateral,
     IReadOnlyDictionary<string, decimal> PreciosPorServicio);
 
@@ -130,7 +132,7 @@ public sealed record ServicioDelCanalDto(string Codigo, string Tipo, string Nomb
 
 public sealed record GetChannelServiceCatalogQuery(Guid PersonPublicId) : IRequest<Result<CatalogoDeServiciosDelCanalDto>>;
 
-public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext db, IDateTimeService reloj)
+public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext db, IDateTimeService reloj, PrecioDeServicioDelCanal precioDeComercial)
     : IRequestHandler<GetChannelServiceCatalogQuery, Result<CatalogoDeServiciosDelCanalDto>>
 {
     public async Task<Result<CatalogoDeServiciosDelCanalDto>> Handle(GetChannelServiceCatalogQuery request, CancellationToken ct)
@@ -147,7 +149,7 @@ public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext d
         var equivalencias = await db.InboundServiceMappings.AsNoTracking().Where(m => m.InboundClientId == cliente.Id && !m.IsDeleted).ToListAsync(ct);
         var servicioIds = equivalencias.Where(m => m.TransportServiceId is not null).Select(m => m.TransportServiceId!.Value).ToList();
         var servicios = await db.TransportServices.AsNoTracking().Where(s => servicioIds.Contains(s.Id) && s.IsActive)
-            .ToDictionaryAsync(s => s.Id, s => s.Name, ct);
+            .ToDictionaryAsync(s => s.Id, s => new { s.Name, s.ProductPublicId }, ct);
         var conceptoIds = equivalencias.Where(m => m.MiscConceptId is not null).Select(m => m.MiscConceptId!.Value).ToList();
         var conceptos = await db.MiscConcepts.AsNoTracking()
             .Where(c => conceptoIds.Contains(c.Id) && c.Status == ReceiptsCatalogStatus.Active && c.Direction == MiscConceptDirection.Income)
@@ -162,13 +164,13 @@ public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext d
                 if (m.MiscConceptId is int c && conceptos.TryGetValue(c, out var k))
                     ofrecidos.Add(new ServicioDelCanalDto(m.ExternalCode, TiposDeRegistro.Recaudo, k.Name, k.MaxAmount));
             }
-            else if (m.TransportServiceId is int s && servicios.TryGetValue(s, out var nombre))
+            else if (m.TransportServiceId is int s && servicios.TryGetValue(s, out var servicio))
             {
-                ofrecidos.Add(new ServicioDelCanalDto(m.ExternalCode, TiposDeRegistro.Facturacion, nombre, null));
+                ofrecidos.Add(new ServicioDelCanalDto(m.ExternalCode, TiposDeRegistro.Facturacion, servicio.Name, null));
             }
         }
 
-        // Los vehículos vivos de los que es propietaria, con el precio vigente de cada servicio al que están suscritos.
+        // Los vehículos vivos de los que es propietaria, con el precio de cada servicio: el pactado de la suscripción o el de Comercial.
         var hoy = reloj.HoyLocal;
         var vehiculos = await db.Vehicles.AsNoTracking().Where(v => v.OwnerPersonId == personaId && v.Status != VehicleStatus.Retired)
             .OrderBy(v => v.InternalNumber).Select(v => new { v.Id, v.Plate, v.InternalNumber, v.RadioCode }).ToListAsync(ct);
@@ -179,9 +181,16 @@ public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext d
         var codigosPorServicio = equivalencias.Where(m => m.Kind == InboundTransactionKind.ServicePayment && m.TransportServiceId is not null)
             .GroupBy(m => m.TransportServiceId!.Value).ToDictionary(g => g.Key, g => g.Select(m => m.ExternalCode).ToList());
 
+        var deComercial = vehiculos.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : await precioDeComercial.DeAsync(habilitada.Id, servicios.Values.Select(s => s.ProductPublicId).Distinct().ToList(), hoy, ct);
+
         var lista = vehiculos.Select(v =>
         {
             var precios = new Dictionary<string, decimal>(StringComparer.Ordinal);
+            foreach (var (servicioId, codigos) in codigosPorServicio)
+                if (servicios.TryGetValue(servicioId, out var s) && deComercial.TryGetValue(s.ProductPublicId, out var general))
+                    foreach (var codigo in codigos) precios[codigo] = general;
             foreach (var s in suscripciones.Where(x => x.VehicleId == v.Id))
                 if (s.Prices.FirstOrDefault(p => !p.IsDeleted && p.VigenteEn(hoy)) is { } precio && codigosPorServicio.TryGetValue(s.ServiceId, out var codigos))
                     foreach (var codigo in codigos) precios[codigo] = precio.Price;
