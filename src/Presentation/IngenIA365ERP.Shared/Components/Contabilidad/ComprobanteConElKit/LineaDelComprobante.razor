@@ -1,0 +1,154 @@
+@* Feature 036 (T436): una línea del comprobante con los campos del kit. Es un componente por fila para que sólo se vuelva a dibujar la línea
+   que cambió (ShouldRender compara su huella): cada campo avisa al salir y la ventana se redibuja con cada tecla que avanza, y con treinta
+   líneas volver a dibujar todas sus listas se sentía al digitar. Lo que se hace está en EstadoDeLasLineas, la misma clase de la de hoy. *@
+@{ _dibujada = LaDeAhora(); }
+<tr id="@Estado.Foco.Fila(Indice)" class="@Estado.Seleccion.ClaseDeFila(Indice, Linea)" @onmousedown="@PresionarAsync" @onfocusin="@EnfocarAsync">
+    <td class="numero numero-de-linea" title="Clic selecciona · Shift+clic rango · Ctrl+clic suma o quita">@Numero</td>
+    <td id="@Id("Account")" class="@Clase("Account")" data-ayuda="@Ayuda("Account")" @onfocusin="@(() => Campo.InvokeAsync("Account"))">
+        <BuscadorDeCuenta @ref="Estado.Foco.Cuentas[Linea.Clave]" Modulo="CNT" Compacto="true" MinimoParaListar="4" Cuenta="@Cuenta" SoloCodigo="@Opciones.BuscaEnVentana"
+                          Ayuda="@Ayuda("Account")" CuentaChanged="@(v => Estado.CuentaElegidaAsync(Indice, v))"
+                          OnBuscarEnVentana="@(t => Estado.Busqueda.AbrirVentana(Indice, "Account", t))" />
+        @Motivo("Account")
+    </td>
+    <td id="@Id("Person")" class="@Clase("Person")" data-ayuda="@Ayuda("Person")" @onfocusin="@(() => Campo.InvokeAsync("Person"))">
+        @if (Cuenta is { RequiresThirdParty: true } || Linea.Tercero is not null)
+        {
+            <div class="celda-con-boton">
+                <PersonSearchPicker @ref="Estado.Foco.Terceros[Linea.Clave]" Compacto="true" Selected="@Linea.Tercero" SelectedChanged="@(v => Estado.TerceroElegidoAsync(Indice, v))"
+                                    Ayuda="@Ayuda("Person")" PermitirCrear="@Opciones.PuedeCrearPersona" OnCrearPersona="@CrearTerceroAsync" />
+                @if (Cuenta is { RequiresThirdParty: true })
+                {
+                    <Boton Texto="≡" Pequeno="true" title="Terceros con saldo en la cuenta (F7)" tabindex="-1" AlPulsar="@(() => Estado.Saldos.AbrirTercerosAsync(Indice))" />
+                }
+            </div>
+        }
+        else
+        {
+            <span class="texto-tenue" title="La cuenta no exige tercero">—</span>
+        }
+        @Motivo("Person")
+    </td>
+    <td id="@Id("CrossDocument")" class="@Clase("CrossDocument")" data-ayuda="@Ayuda("CrossDocument")" @onfocusin="@(() => Campo.InvokeAsync("CrossDocument"))">
+        <div class="celda-doble">
+            <CampoLista TItem="OpcionDeLista<string?>" TValor="string?" Opciones="@Opciones.TiposDeCruce" Valor="@Linea.TipoCruce" Placeholder="—" Deshabilitado="@(!ExigeCruce)"
+                        ValorChanged="@(v => Estado.CambiarAsync(() => Linea.TipoCruce = v))" aria-label="@($"Tipo de documento cruce de la línea {Numero}")" />
+            <CampoTexto Valor="@Linea.NumeroCruce" Placeholder="Número" Maximo="30" Deshabilitado="@(!ExigeCruce)"
+                        ValorChanged="@(v => Estado.CambiarAsync(() => Linea.NumeroCruce = Texto(v)))" aria-label="@($"Número del documento cruce de la línea {Numero}")" />
+            @if (ExigeCruce)
+            {
+                <Boton Texto="≡" Pequeno="true" title="@(Linea.Tercero is null ? "Elija primero el tercero" : "Documentos cruce del tercero (F8)")" tabindex="-1"
+                       Deshabilitado="@(Linea.Tercero is null)" AlPulsar="@(() => Estado.Saldos.AbrirCrucesAsync(Indice))" />
+            }
+        </div>
+        @Motivo("CrossDocument")
+    </td>
+    <td id="@Id("CostCenter")" class="@Clase("CostCenter")" data-ayuda="@Ayuda("CostCenter")" @onfocusin="@(() => Campo.InvokeAsync("CostCenter"))">
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Opciones="@Opciones.Centros" Valor="@Linea.CentroPublicId" Placeholder="—"
+                    Deshabilitado="@(Cuenta is not { RequiresCostCenter: true })" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.CentroPublicId = v))"
+                    aria-label="@($"Centro de la línea {Numero}")" />
+        @Motivo("CostCenter")
+    </td>
+    <td id="@Id("Branch")" class="@Clase("Branch")" data-ayuda="@Ayuda("Branch")" @onfocusin="@(() => Campo.InvokeAsync("Branch"))">
+        <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Opciones="@Opciones.Sucursales" Valor="@Linea.SucursalPublicId" Obligatorio="true"
+                    Placeholder="@(Cuenta is { RequiresBranch: true } ? "Elija…" : "(propuesta)")" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.SucursalPublicId = v))"
+                    aria-label="@($"Sucursal de la línea {Numero}")" />
+        @Motivo("Branch")
+    </td>
+    <ValoresDelFormulario @ref="_valores">
+    <td id="@Id("Debit")" class="numero @Clase("Debit")" data-ayuda="@Ayuda("Amount")" @onfocusin="@(() => Campo.InvokeAsync("Amount"))">
+        <CampoDinero Valor="@(Linea.Debito == 0 ? null : Linea.Debito)" ValorChanged="@(v => Estado.CambiarAsync(() => { Linea.Debito = v ?? 0m; if (Linea.Debito > 0) Linea.Credito = 0; }))"
+                     aria-label="@($"Débito de la línea {Numero}")" />
+        @Motivo("Debit")@Motivo("Amount")
+    </td>
+    <td id="@Id("Credit")" class="numero @Clase("Credit")" data-ayuda="@Ayuda("Amount")" @onfocusin="@(() => Campo.InvokeAsync("Amount"))">
+        <CampoDinero Valor="@(Linea.Credito == 0 ? null : Linea.Credito)" ValorChanged="@(v => Estado.CambiarAsync(() => { Linea.Credito = v ?? 0m; if (Linea.Credito > 0) Linea.Debito = 0; }))"
+                     aria-label="@($"Crédito de la línea {Numero}")" />
+        @Motivo("Credit")
+    </td>
+    <td id="@Id("TaxBase")" class="numero @Clase("TaxBase")" data-ayuda="@Ayuda("TaxBase")" @onfocusin="@(() => Campo.InvokeAsync("TaxBase"))">
+        <CampoDinero Valor="@Linea.Base" Deshabilitado="@(Cuenta is not { RequiresTaxBase: true })" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.Base = v))"
+                     aria-label="@($"Base de la línea {Numero}")" />
+        @Motivo("TaxBase")
+    </td>
+    </ValoresDelFormulario>
+    <td id="@Id("Detail")" class="@Clase("Detail")" data-ayuda="@Ayuda("Detail")" data-enter="propio" data-prevenir="Enter" @onfocusin="@(() => Campo.InvokeAsync("Detail"))"
+        @onkeydown="@(e => Estado.UltimaCeldaAsync(e, Indice))">
+        <CampoTexto Valor="@Linea.Detalle" Maximo="200" Placeholder="Detalle de la línea" ValorChanged="@(v => Estado.CambiarAsync(() => Linea.Detalle = Texto(v)))"
+                    aria-label="@($"Detalle de la línea {Numero}")" />
+        @Motivo("Detail")
+        @foreach (var otro in Estado.Sueltos(Numero))
+        {
+            <span class="hint @(otro.Bloquea ? "texto-peligro" : "texto-alerta")">@otro.Message</span>
+        }
+    </td>
+    <td class="linea-acciones">
+        <Boton Texto="⧉" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Duplicar (Ctrl+D)" tabindex="-1" AlPulsar="@DuplicarAsync" />
+        <Boton Texto="⚖" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Balancear con esta línea (F6)" tabindex="-1" AlPulsar="@BalancearAsync" />
+        <Boton Texto="×" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Quitar (Ctrl+Supr)" tabindex="-1" AlPulsar="@(() => Estado.QuitarAsync([Linea.Clave]))" />
+    </td>
+</tr>
+
+@code {
+    [Parameter, EditorRequired] public LineaDeComprobanteModelo Linea { get; set; } = default!;
+    [Parameter, EditorRequired] public int Indice { get; set; }
+    [Parameter, EditorRequired] public EstadoDeLasLineas Estado { get; set; } = default!;
+    [Parameter, EditorRequired] public OpcionesDeLasLineas Opciones { get; set; } = default!;
+
+    /// <summary>El cursor entró a un campo: su nombre, para F2 y el panel de ayuda.</summary>
+    [Parameter] public EventCallback<string> Campo { get; set; }
+
+    /// <summary>Cambió la línea activa o lo seleccionado: se vuelven a dibujar las líneas que cambiaron.</summary>
+    [Parameter] public EventCallback Redibujar { get; set; }
+
+    private Huella _dibujada;
+    private ValoresDelFormulario _valores = default!;
+
+    private int Numero => Indice + 1;
+    private CuentaBuscadaDto? Cuenta => Linea.Cuenta;
+    private bool ExigeCruce => Cuenta is { RequiresCrossDocument: true };
+
+    /// <summary>Todo lo que se ve en la fila. La línea es un objeto que cambia por dentro: compararla a ella no diría nada.</summary>
+    private readonly record struct Huella(Guid Clave, int Indice, string Clase, CuentaBuscadaDto? Cuenta, PersonSearchPicker.PersonSearchItem? Tercero, string? TipoCruce, string? NumeroCruce,
+        Guid? Centro, Guid? Sucursal, decimal Debito, decimal Credito, decimal? Base, string? Detalle, string Errores, OpcionesDeLasLineas Opciones);
+
+    private Huella LaDeAhora() => new(Linea.Clave, Indice, Estado.Seleccion.ClaseDeFila(Indice, Linea), Linea.Cuenta, Linea.Tercero, Linea.TipoCruce, Linea.NumeroCruce,
+        Linea.CentroPublicId, Linea.SucursalPublicId, Linea.Debito, Linea.Credito, Linea.Base, Linea.Detalle, Estado.ErroresDe(Numero), Opciones);
+
+    protected override bool ShouldRender() => LaDeAhora() != _dibujada;
+
+    private string Id(string campo) => Estado.Foco.Celda(Indice, campo);
+    private string Clase(string campo) => Estado.Clase(Numero, campo);
+    private static string Ayuda(string campo) => AyudaDelComprobante.Texto(campo);
+    private static string? Texto(string? escrito) => string.IsNullOrWhiteSpace(escrito) ? null : escrito;
+
+    private RenderFragment? Motivo(string campo) => Estado.Error(Numero, campo) is { } e ? @<span class="hint">@e.Message</span> : null;
+
+    // Con un valor que no se entiende, la línea conserva el anterior: ni se copia ni sirve para balancear. F9, F10 y los demás los detiene valores.js.
+    private async Task DuplicarAsync()
+    {
+        if (!await _valores.FaltaCorregirAsync("No se duplicó la línea")) await Estado.DuplicarAsync(Indice);
+    }
+
+    private async Task BalancearAsync()
+    {
+        if (!await _valores.FaltaCorregirAsync("No se balanceó con la línea")) await Estado.BalancearAsync(Indice);
+    }
+
+    private Task PresionarAsync(MouseEventArgs e)
+    {
+        Estado.Seleccion.AlPresionar(e, Indice);
+        return Redibujar.InvokeAsync();
+    }
+
+    private Task EnfocarAsync()
+    {
+        Estado.Seleccion.AlEnfocar(Indice);
+        return Redibujar.InvokeAsync();
+    }
+
+    private Task CrearTerceroAsync(string termino)
+    {
+        Estado.AbrirAlta(Indice, termino);
+        return Redibujar.InvokeAsync();
+    }
+}

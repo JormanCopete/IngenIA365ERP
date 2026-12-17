@@ -1,0 +1,65 @@
+@* Feature 036 (T436): los filtros de la lista de comprobantes con los campos del kit. Enter en un campo busca; en una lista desplegable pasa al campo
+   siguiente, como en todas las del kit. *@
+<div class="rejilla-campos">
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Desde" @bind-Valor="Estado.Desde" data-enter="propio" onkeydown="@Buscar" />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Hasta" @bind-Valor="Estado.Hasta" data-enter="propio" onkeydown="@Buscar" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Tipo" Placeholder="Todos" Opciones="@_tipos.De(Estado.Tipos)" Valor="@Estado.Tipo" ValorChanged="@(v => Estado.Tipo = v ?? "")" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Estado" Placeholder="Todos" Opciones="@Estados" Valor="@Estado.Estado" ValorChanged="@(v => Estado.Estado = v ?? "")" />
+    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Origen" Placeholder="Todos" Opciones="@Origenes" Valor="@Estado.Origen" ValorChanged="@(v => Estado.Origen = v ?? "")" />
+    <CampoTexto Etiqueta="Descripción contiene" Maximo="200" Placeholder="Texto del comprobante o de sus líneas" Valor="@Estado.Texto" AlEscribir="@((string? v) => Estado.Texto = v)"
+                data-enter="propio" onkeydown="@Buscar" />
+</div>
+
+@if (Estado.VerMasFiltros)
+{
+    <ValoresDelFormulario @ref="_valores">
+    <div class="info-card panel-mas-filtros">
+        <div class="rejilla-filtros">
+            <div class="campo campo-largo">Tercero
+                <PersonSearchPicker @bind-Selected="Estado.Tercero" ShowHelpText="false" Compacto="true" Placeholder="Documento o nombre del tercero" />
+            </div>
+            <CampoTexto Etiqueta="Cuenta (código o prefijo)" Maximo="20" inputmode="numeric" Placeholder="Ej.: 1105 o 13050501" Valor="@Estado.Cuenta" AlEscribir="@((string? v) => Estado.Cuenta = v)"
+                        data-enter="propio" onkeydown="@Buscar" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Sucursal" Placeholder="Todas" Opciones="@_sucursales.De(Estado.Sucursales)" @bind-Valor="Estado.Sucursal" />
+            <CampoTexto Etiqueta="Documento cruce (número)" Maximo="30" Valor="@Estado.Cruce" AlEscribir="@((string? v) => Estado.Cruce = v)" data-enter="propio" onkeydown="@Buscar" />
+            <CampoCantidad Etiqueta="Número desde" Decimales="0" Minimo="1" Valor="@Estado.Numero" ValorChanged="@(v => Estado.Numero = (long?)v)" data-enter="propio" onkeydown="@Buscar" />
+            <CampoCantidad Etiqueta="Número hasta" Decimales="0" Minimo="1" Valor="@Estado.NumeroHasta" ValorChanged="@(v => Estado.NumeroHasta = (long?)v)" data-enter="propio" onkeydown="@Buscar" />
+            <CampoDinero Etiqueta="Valor desde" Minimo="0" @bind-Valor="Estado.ValorDesde" data-enter="propio" onkeydown="@Buscar" />
+            <CampoDinero Etiqueta="Valor hasta" Minimo="0" @bind-Valor="Estado.ValorHasta" data-enter="propio" onkeydown="@Buscar" />
+            <CampoTexto Etiqueta="Usuario (registró o contabilizó)" Maximo="100" Valor="@Estado.Usuario" AlEscribir="@((string? v) => Estado.Usuario = v)" data-enter="propio" onkeydown="@Buscar" />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Clase" Placeholder="Todas" Opciones="@Clases" Valor="@Estado.Clase" ValorChanged="@(v => Estado.Clase = v ?? "")" />
+        </div>
+        <p class="texto-apoyo">El valor se compara con el total débito del comprobante. Con sólo «Número desde» se busca ese número exacto.</p>
+    </div>
+    </ValoresDelFormulario>
+}
+
+<BarraDeAcciones Titulo="Búsqueda">
+    <Accion Texto="Buscar" Icono="e-icons e-search" Variante="VarianteDeBoton.Principal" AlPulsar="@BuscarAsync" />
+    <Accion Texto="@($"Más filtros{(Estado.FiltrosAdicionales > 0 ? $" ({Estado.FiltrosAdicionales})" : "")}")" Icono="@(Estado.VerMasFiltros ? "e-icons e-chevron-up" : "e-icons e-chevron-down")"
+            Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.VerMasFiltros = !Estado.VerMasFiltros)" />
+    <Accion Texto="Limpiar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Hacer.InvokeAsync(Estado.LimpiarAsync))" />
+</BarraDeAcciones>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Estados = [.. new[] { "Draft", "Posted", "Reversed" }.Select(e => new OpcionDeLista<string>(e, EstadoDeLaListaDeComprobantes.NombreDelEstado(e)))];
+    private static readonly OpcionDeLista<string>[] Origenes = [.. EstadoDeLaListaDeComprobantes.Modulos.Select(m => new OpcionDeLista<string>(m.Codigo, m.Nombre))];
+    private static readonly OpcionDeLista<string>[] Clases = [.. new[] { "Regular", "Opening", "Closing", "Reversal" }.Select(c => new OpcionDeLista<string>(c, EstadoDeLaListaDeComprobantes.NombreDeLaClase(c)))];
+
+    [Parameter, EditorRequired] public EstadoDeLaListaDeComprobantes Estado { get; set; } = default!;
+
+    /// <summary>Buscar y limpiar los corre la lista, que es la que muestra lo que llega.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private ValoresDelFormulario? _valores;
+    private readonly OpcionesRecordadas<TipoComprobanteDto, string> _tipos = new(t => new(t.Code, $"{t.Code} · {t.Name}"));
+    private readonly OpcionesRecordadas<ItemDeCatalogo, Guid?> _sucursales = new(s => new(s.PublicId, s.Name));
+
+    private EventCallback<KeyboardEventArgs> Buscar => EventCallback.Factory.Create<KeyboardEventArgs>(this, e => e.Key == "Enter" ? BuscarAsync() : Task.CompletedTask);
+
+    private async Task BuscarAsync()
+    {
+        if (Estado.VerMasFiltros && _valores is { } valores && await valores.FaltaCorregirAsync("No se buscó")) return;
+        await Hacer.InvokeAsync(() => Estado.CargarAsync(1));
+    }
+}

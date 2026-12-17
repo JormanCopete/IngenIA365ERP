@@ -28,6 +28,8 @@ on:
 
 env:
   DOTNET_VERSION: '10.0.x'
+  # La hora de las cooperativas: con la del runner (UTC), desde las 7 p. m. de Colombia la siembra fecha los comprobantes «mañana» y la API los rechaza.
+  TZ: America/Bogota
 
 jobs:
   recorridos:

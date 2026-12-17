@@ -1,6 +1,7 @@
 ﻿@page "/contabilidad/comprobantes/nuevo"
 @page "/contabilidad/comprobantes/{Id:guid}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Contabilidad.ComprobanteConElKit
 @using IngenIA365ERP.Shared.Models.Contabilidad
 @using IngenIA365ERP.Shared.Services.Contabilidad
 @using IngenIA365ERP.Shared.Services.Nomina
@@ -37,8 +38,10 @@
    tercero; F9 y F10 siguen como teclas pero salen de la barra de atajos porque ya son los botones principales.
    2026-12-03 (pedido del dueño): el panel «Saldos» es opcional y arranca oculto (ocupa espacio); el botón «Panel de saldos» lo muestra y el
    equipo lo recuerda. Los saldos de la línea que se digita salen siempre en una segunda línea bajo ella (FilaDeSaldosDeLinea).
-   036 (T435): la lógica vive en EstadoDelComprobante y sus piezas (Components/Contabilidad); aquí sólo se dibuja. *@
+   036 (T435): la lógica vive en EstadoDelComprobante y sus piezas (Components/Contabilidad); aquí sólo se dibuja.
+   036 (T436): con el interruptor «comprobante-contable» encendido se dibuja VentanaDelComprobante, hecha con el kit, sobre el mismo estado. *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
+<VersionDeLaVentana Ventana="comprobante-contable" Nueva="@Nueva" AlPintar="@(() => _pintada = true)">
 <div class="ventana-transaccional ventana-comprobante" data-zona-teclado>
     <div class="page-header">
         <h3>@_estado.Titulo</h3>
@@ -264,6 +267,7 @@
 
 <VentanaDeBusquedaContable @bind-Visible="_estado.VentanaDeTipos" Tipo="VentanaDeBusquedaContable.TipoDeBusqueda.Catalogo" Titulo="Tipo de comprobante"
                            Opciones="@(_estado.Tipos.Select(t => new VentanaDeBusquedaContable.Opcion(t.Code, t.Code, t.Name)).ToList())" OnOpcion="@_estado.TipoDeVentanaAsync" />
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
@@ -275,6 +279,9 @@
     // 036 (etapa 4, T435): la lógica vive en EstadoDelComprobante (Components/Contabilidad).
     private EstadoDelComprobante _estado = default!;
     private RegistroDeTeclas _teclas = default!;
+    private bool _pintada;
+
+    private RenderFragment Nueva => @<VentanaDelComprobante Estado="@_estado" Tecla="@Tecla" />;
 
     protected override Task OnInitializedAsync()
     {
@@ -297,7 +304,7 @@
                 StateHasChanged();
             }
             if (await _estado.TomarElTipoRecordadoAsync()) StateHasChanged();
-            if (_estado.TocaLaDescripcion()) await JS.InvokeAsync<bool>("ingeniaTeclado.enfocar", "#comprobante-descripcion");
+            if (_pintada && _estado.TocaLaDescripcion()) await JS.InvokeAsync<bool>("ingeniaTeclado.enfocar", "#comprobante-descripcion");
         }
         catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el comprobante se maneja con los botones"); }
         catch (Exception ex) when (ex is JSDisconnectedException or InvalidOperationException or TaskCanceledException) { /* prerender o circuito cerrado */ }

@@ -1,0 +1,77 @@
+@inject NavigationManager Navigation
+@* Feature 036 (T436): el comprobante contable con el kit, molde «Documento con líneas», detrás del interruptor (ventana «comprobante-contable»).
+   Dibuja sobre EstadoDelComprobante, la misma clase de la versión de hoy: las mismas teclas (las registra la página), el mismo borrador que se
+   guarda solo, la misma validación y los mismos botones.
+   Lo que se dice de todo el comprobante (la fecha que no sirve, un error que no es de una línea) va en el pie y no sobre las líneas: aparece al
+   salir de un campo, que puede ser al presionar un botón de una línea, y correría las líneas bajo el ratón. *@
+<div class="ventana-transaccional ventana-comprobante ventana-del-kit" data-zona-teclado>
+    <div class="page-header">
+        <h1>@Estado.Titulo</h1>
+        <div class="toolbar">
+            <Boton Texto="Volver" Variante="VarianteDeBoton.Plano" Icono="e-icons e-arrow-left" AlPulsar="@Volver" />
+            @if (Estado.Id is not null || Estado.Acciones.Ultimo is not null)
+            {
+                <Boton Texto="Imprimir" Icono="e-icons e-print" Deshabilitado="@Estado.Trabajando" AlPulsar="@Estado.Acciones.ImprimirAsync"
+                       title="@(Estado.Id is null ? $"Imprime el último contabilizado ({Estado.Acciones.Ultimo?.Referencia})" : null)" />
+                <Boton Texto="Excel" Icono="e-icons e-export-excel" Deshabilitado="@Estado.Trabajando" AlPulsar="@Estado.Acciones.ExportarAsync"
+                       title="@(Estado.Id is null ? $"Baja a Excel el último contabilizado ({Estado.Acciones.Ultimo?.Referencia})" : "Todas las líneas, con filtro en los encabezados")" />
+            }
+            @if (Estado.Documento?.Origin is { } origen && origen.Module != "CNT" && (origen.Link ?? EnlacesDeOrigen.Ruta(origen.SourceType, origen.SourcePublicId)) is { } enlace)
+            {
+                <Boton Texto="@($"Ver en {origen.ModuleName}")" Icono="e-icons e-open-link" AlPulsar="@(() => Navigation.NavigateTo(enlace))" />
+            }
+            @if (!Estado.SoloLectura)
+            {
+                <Boton Texto="Panel de saldos" Icono="e-icons e-chart" AlPulsar="@Estado.Equipo.AlternarSaldosAsync" aria-pressed="@(Estado.Equipo.VerSaldos ? "true" : "false")"
+                       title="Mostrar u ocultar el panel con el saldo de la cuenta, el tercero, el documento cruce y el centro de la línea activa" />
+                <Boton Texto="Pasos y ayuda" Icono="e-icons e-help" AlPulsar="@Estado.Equipo.AlternarGuiaAsync" aria-pressed="@(Estado.Equipo.VerGuia ? "true" : "false")" />
+            }
+        </div>
+    </div>
+
+    @if (Estado.Documento is { } documento && !Estado.EsBorrador)
+    {
+        <DeDondeSale Documento="@documento" />
+    }
+
+    <IndicadorDeCarga Cargando="@Estado.Carga.Activa">
+        <div class="ventana-cuerpo @(ConGuia ? "con-guia" : "")">
+            <div class="ventana-principal">
+                <EncabezadoDelComprobante Estado="@Estado" Hacer="@HacerAsync" />
+                @if (Estado.SoloLectura && Estado.Documento is not null)
+                {
+                    <ConsultaDelComprobante Lineas="@Estado.Documento.Lines" />
+                }
+                else
+                {
+                    <LineasDelComprobante @ref="Estado.Lineas" Lineas="@Estado.Modelo.Lineas" Errores="@Estado.Errores" Sucursales="@Estado.Sucursales" Centros="@Estado.Centros"
+                                          TiposDeCruce="@Estado.TiposDeCruce" BuscaEnVentana="@Estado.Ajustes.BuscaEnVentana" SucursalPropuesta="@Estado.Ajustes.ProposedBranchPublicId"
+                                          Fecha="@Estado.Modelo.Fecha" OnCambio="@Estado.Guardado.Cambio" OnCampo="@(c => Estado.Campo = c)" OnLineaActiva="@(() => { })" />
+                }
+            </div>
+            @if (ConGuia)
+            {
+                <GuiaDelComprobante Estado="@Estado" />
+            }
+        </div>
+    </IndicadorDeCarga>
+
+    <PieDelComprobante Estado="@Estado" Tecla="@Tecla" Hacer="@HacerAsync" />
+</div>
+
+<DialogosDelComprobante Estado="@Estado" Hacer="@HacerAsync" />
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDelComprobante Estado { get; set; } = default!;
+
+    /// <summary>Un botón de la barra de atajos: la página lo despacha como si hubieran pulsado su tecla.</summary>
+    [Parameter] public EventCallback<string> Tecla { get; set; }
+
+    private bool ConGuia => (Estado.Equipo.VerGuia || Estado.Equipo.VerSaldos) && !Estado.SoloLectura;
+
+    /// <summary>Corre lo que pidió una de sus piezas: por ser de la ventana, todas se vuelven a dibujar al empezar y al terminar.</summary>
+    private Task HacerAsync(Func<Task> accion) => accion();
+
+    private void Volver() => Navigation.NavigateTo(Estado.Documento is null || Estado.Documento.Status == "Draft" ? "/contabilidad/borradores" : "/contabilidad/comprobantes");
+}

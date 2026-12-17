@@ -34,6 +34,9 @@ else
     /// <summary>La versión de hoy.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
+    /// <summary>Ya se sabe cuál es y está pintada: la página que pone el cursor al abrir lo hace aquí (T436).</summary>
+    [Parameter] public EventCallback AlPintar { get; set; }
+
     private bool? _nueva;
 
     protected override async Task OnAfterRenderAsync(bool primera)
@@ -49,5 +52,6 @@ else
             Console.Error.WriteLine($"[Interfaz] no se supo si «{Ventana}» va con el kit; se abre la versión de hoy: {ex.GetType().Name}: {ex.Message}");
         }
         StateHasChanged();
+        await AlPintar.InvokeAsync();
     }
 }

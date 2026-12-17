@@ -1,0 +1,35 @@
+@* Feature 036 (T436): a la derecha, lo que quien digita pidió ver: los saldos de la línea activa y los pasos con la ayuda del campo. *@
+<aside class="guia-del-comprobante">
+    @if (Estado.Equipo.VerSaldos)
+    {
+        <PanelDeSaldosDeLinea Linea="@Estado.Lineas?.Activa" NumeroDeLinea="@(Estado.Lineas?.NumeroActivo ?? 0)" Lineas="@Estado.Modelo.Lineas" Fecha="@Estado.Modelo.Fecha" />
+    }
+    @if (Estado.Equipo.VerGuia)
+    {
+        <div class="info-card">
+            <span class="label">Pasos</span>
+            <div class="guia-de-pasos">
+                @for (var i = 1; i <= Pasos.Length; i++)
+                {
+                    <div class="paso @(Estado.Paso == i ? "paso-activo" : Estado.Paso > i ? "paso-hecho" : "")"><span class="paso-numero">@i</span><span>@Pasos[i - 1]</span></div>
+                }
+            </div>
+        </div>
+        <div class="info-card">
+            <span class="label">Ayuda · @AyudaDelComprobante.Nombre(Estado.Campo)</span>
+            <p>@AyudaDelComprobante.Texto(Estado.Campo)</p>
+        </div>
+    }
+</aside>
+
+@code {
+    private static readonly string[] Pasos =
+    [
+        "Tipo, fecha y descripción.",
+        "Líneas: cuenta, lo que exige, débito o crédito.",
+        "Cuadre y corrección de lo marcado. F9 guarda el borrador y desde ahí se guarda solo.",
+        "F10 contabiliza: toma el número y pasa al libro. Después sólo se reversa.",
+    ];
+
+    [Parameter, EditorRequired] public EstadoDelComprobante Estado { get; set; } = default!;
+}

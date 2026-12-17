@@ -3,7 +3,9 @@
    desglose corto no necesita ordenar, filtrar ni paginar; para eso está TablaDeDatos.
    Las columnas se declaran con ColumnaDeDetalle, en orden; una columna que a veces no va se esconde con Visible, no con @if (una
    columna que aparece después se agrega al final). Con AlElegir las filas se eligen con clic o con Enter. Con AlAbrir (T421), el doble
-   clic o Enter en la fila la elige y además la abre, como en TablaDeDatos. *@
+   clic o Enter en la fila la elige y además la abre, como en TablaDeDatos.
+   Si al consultar hace falta ordenar o filtrar (T436, las líneas de un comprobante), lo hace quien la usa con AlOrdenar y AlFiltrar de
+   sus columnas: la tabla pone el título que se pulsa y el campo. *@
 @typeparam TFila
 @attribute [CascadingTypeParameter(nameof(TFila))]
 
@@ -75,9 +77,34 @@
                         <tr>
                             @foreach (var columna in columnas)
                             {
-                                <th scope="col" class="@ClaseDe(columna)" title="@columna.Ayuda">@columna.Titulo</th>
+                                <th scope="col" class="@ClaseDe(columna)" title="@columna.Ayuda" aria-sort="@TituloOrdenable.Aria(columna.Orden)">
+                                    @if (columna.AlOrdenar.HasDelegate)
+                                    {
+                                        <TituloOrdenable Texto="@columna.Titulo" Orden="@columna.Orden" AlOrdenar="@columna.AlOrdenar" />
+                                    }
+                                    else
+                                    {
+                                        @columna.Titulo
+                                    }
+                                </th>
                             }
                         </tr>
+                        @if (columnas.Any(c => c.AlFiltrar.HasDelegate))
+                        {
+                            <tr class="kit-fila-de-filtros">
+                                @foreach (var columna in columnas)
+                                {
+                                    <th @key="columna" class="@ClaseDe(columna)">
+                                        @if (columna.AlFiltrar.HasDelegate)
+                                        {
+                                            <CampoTexto Valor="@columna.Filtro" AlEscribir="@columna.AlFiltrar" autocomplete="off" aria-label="@($"Filtrar {columna.Titulo}")"
+                                                        Placeholder="@(ClaseDe(columna) is null ? "Filtrar" : ">0")"
+                                                        title="@(ClaseDe(columna) is null ? "Contiene" : "Número, o >, <, >=, <=, = y el número")" />
+                                        }
+                                    </th>
+                                }
+                            </tr>
+                        }
                     </thead>
                     <tbody>
                         @if (filas.Count == 0 && !Cargando)

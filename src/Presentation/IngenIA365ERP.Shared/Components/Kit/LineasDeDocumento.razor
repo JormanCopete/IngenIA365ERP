@@ -57,6 +57,16 @@
     /// <summary>Lo que no se pudo hacer con las líneas (traerlas, guardarlas): se dice arriba de la tabla.</summary>
     [Parameter] public string? Error { get; set; }
 
+    /// <summary>
+    /// Las filas, dibujadas por la pantalla, cuando a una línea no le basta una celda por columna (T436, el comprobante: se seleccionan varias, llevan
+    /// sus botones y, bajo la activa, la fila de saldos). Las columnas ponen entonces sólo los títulos, y el recorrido del teclado es el de la pantalla.
+    /// Cada fila en su componente, que se vuelve a dibujar sólo si su línea cambió.
+    /// </summary>
+    [Parameter] public RenderFragment? Filas { get; set; }
+
+    /// <summary>Con <see cref="Filas"/>: clic en el «#» de los títulos (seleccionar todas o ninguna).</summary>
+    [Parameter] public EventCallback AlTocarElNumero { get; set; }
+
     /// <summary>La línea donde está el foco (Ctrl+Supr la quita); −1 = ninguna.</summary>
     public int LineaActiva { get; private set; } = -1;
 
@@ -108,15 +118,22 @@
                 <div class="aviso aviso-error" role="alert">@error</div>
             }
             <div class="tabla-desplazable">
-                <table class="data-grid">
+                <table class="@(Filas is null ? "data-grid" : "grilla-lineas")">
                     <thead>
                         <tr>
-                            <th scope="col">#</th>
+                            @if (Filas is null)
+                            {
+                                <th scope="col">#</th>
+                            }
+                            else
+                            {
+                                <th scope="col" class="numero numero-de-linea" title="Clic: seleccionar todas o ninguna" @onclick="@AlTocarElNumero">#</th>
+                            }
                             @foreach (var columna in columnas)
                             {
                                 <th scope="col" class="@ClaseDe(columna)" title="@columna.Ayuda">@columna.Titulo</th>
                             }
-                            @if (Editable) { <th scope="col"><span class="visualmente-oculto">Quitar</span></th> }
+                            @if (Editable) { <th scope="col"><span class="visualmente-oculto">@(Filas is null ? "Quitar" : "Acciones")</span></th> }
                         </tr>
                     </thead>
                     <tbody>
@@ -124,7 +141,8 @@
                         {
                             <tr class="kit-sin-filas"><td colspan="@(columnas.Count + (Editable ? 2 : 1))">@SinLineas</td></tr>
                         }
-                        @for (var i = 0; i < Lineas.Count; i++)
+                        @Filas
+                        @for (var i = 0; Filas is null && i < Lineas.Count; i++)
                         {
                             var indice = i;
                             var linea = Lineas[i];
@@ -147,7 +165,7 @@
                     </tbody>
                 </table>
             </div>
-            @if (Lineas.Count > 0)
+            @if (Lineas.Count > 0 && Filas is null)
             {
                 <p class="texto-tenue kit-lineas-pie">@Pie(columnas)</p>
             }

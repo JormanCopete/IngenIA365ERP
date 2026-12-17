@@ -73,4 +73,22 @@ public class VersionDeLaVentanaTests : PruebaDelKit
         cut.FindAll("#nueva").Should().BeEmpty();
         cut.FindAll(".esta-cargando").Should().BeEmpty("la espera se quita aunque preguntar falle");
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Avisa_cuando_ya_pinto_para_poner_el_cursor(bool encendida)
+    {
+        _preferencias.DelUsuario = () => encendida ? ["productos"] : [];
+        var avisos = 0;
+
+        var cut = Render<VersionDeLaVentana>(p => p
+            .Add(v => v.Ventana, "productos")
+            .Add(v => v.Nueva, "<p id=\"nueva\">con el kit</p>")
+            .Add(v => v.AlPintar, () => { avisos++; })
+            .AddChildContent("<p id=\"hoy\">la de hoy</p>"));
+
+        cut.WaitForAssertion(() => avisos.Should().Be(1));
+        cut.FindAll(encendida ? "#nueva" : "#hoy").Should().ContainSingle();
+    }
 }

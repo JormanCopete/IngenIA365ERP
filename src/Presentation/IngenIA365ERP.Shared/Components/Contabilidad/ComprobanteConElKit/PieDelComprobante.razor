@@ -1,0 +1,85 @@
+@* Feature 036 (T436): el pie fijo: lo que se dice de todo el comprobante, los errores con salto a su línea, los totales, el estado del borrador, los
+   botones y la barra de atajos. Crece hacia arriba: los botones y las líneas no se mueven de su sitio. *@
+<div class="ventana-pie">
+    @if (Estado.AvisoDeFecha is not null || DelDocumento.Any())
+    {
+        <div class="ventana-pie-avisos">
+            @if (Estado.AvisoDeFecha is { } avisoDeFecha) { <p class="aviso aviso-alerta">@avisoDeFecha</p> }
+            @foreach (var e in DelDocumento) { <p class="aviso @(e.Bloquea ? "aviso-error" : "aviso-alerta")">@e.Message</p> }
+        </div>
+    }
+    @if (Estado.VerErrores && Estado.Errores.Count > 0)
+    {
+        <ul class="lista-de-errores ventana-pie-errores">
+            @foreach (var e in Estado.Errores.OrderBy(x => x.LineNumber))
+            {
+                <li class="@(e.Bloquea ? "" : "texto-tenue")">
+                    @if (e.LineNumber > 0)
+                    {
+                        <Boton Texto="@($"Línea {e.LineNumber}")" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => PulsarAsync(() => Estado.Lineas!.IrALineaAsync(e.LineNumber)))" />
+                    }
+                    @e.Message
+                </li>
+            }
+        </ul>
+    }
+    <div class="ventana-pie-fila">
+        <div class="pie-de-totales">
+            <span>Débitos: @Estado.Modelo.TotalDebito.ToString("N2")</span>
+            <span>Créditos: @Estado.Modelo.TotalCredito.ToString("N2")</span>
+            <span class="@(Estado.Modelo.Diferencia == 0m ? "cuadrado" : "diferencia")">@(Estado.Modelo.Diferencia == 0m ? "Cuadrado" : $"Diferencia: {Estado.Modelo.Diferencia:N2}")</span>
+            <span class="texto-tenue">@Estado.Modelo.Lineas.Count @(Estado.Modelo.Lineas.Count == 1 ? "línea" : "líneas")@(Estado.Lineas?.Seleccionadas > 1 ? $" · {Estado.Lineas.Seleccionadas} seleccionadas" : "")</span>
+            @if (Estado.Errores.Count > 0)
+            {
+                <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.VerErrores = !Estado.VerErrores)" aria-expanded="@(Estado.VerErrores ? "true" : "false")"
+                       Texto="@($"{Estado.Errores.Count(x => x.Bloquea)} por corregir · {Estado.Errores.Count(x => !x.Bloquea)} avisos {(Estado.VerErrores ? "▾" : "▸")}")" />
+            }
+            @if (!Estado.SoloLectura)
+            {
+                <span class="estado-guardado @Estado.Guardado.Clase">@Estado.Guardado.Texto</span>
+            }
+        </div>
+        <div class="toolbar">
+            @if (Estado.Id is not null)
+            {
+                <Boton Texto="Soportes" Icono="e-icons e-attachment" AlPulsar="@(() => PulsarAsync(() => { Estado.Acciones.VerSoportes = true; }))" />
+            }
+            @if (!Estado.SoloLectura)
+            {
+                <PermissionGate Required="Accounting.Vouchers.Create">
+                    @if (Estado.Id is not null)
+                    {
+                        <Boton Texto="Descartar borrador" Variante="VarianteDeBoton.Peligro" Icono="e-icons e-trash" Deshabilitado="@Estado.Ocupado" AlPulsar="@(() => PulsarAsync(() => { Estado.Acciones.ConfirmarDescarte = true; }))" />
+                    }
+                    <Boton Texto="Guardar borrador (F9)" Icono="e-icons e-save" Deshabilitado="@Estado.Ocupado" AlPulsar="@(() => PulsarAsync(Estado.Guardado.GuardarAsync))" />
+                </PermissionGate>
+                <PermissionGate Required="Accounting.Vouchers.Post">
+                    <Boton Texto="Contabilizar (F10)" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" Deshabilitado="@(Estado.Ocupado || Estado.AvisoDeFecha is not null)"
+                           AlPulsar="@(() => PulsarAsync(Estado.Acciones.ContabilizarAsync))" title="@(Estado.AvisoDeFecha ?? "Guarda, toma el consecutivo, pasa al libro y deja listo uno nuevo")" />
+                </PermissionGate>
+            }
+            else if (Estado.Documento is { Status: "Posted", Origin.Module: "CNT" })
+            {
+                <PermissionGate Required="Accounting.Vouchers.Void">
+                    <Boton Texto="Anular (reversar)" Variante="VarianteDeBoton.Peligro" Icono="e-icons e-undo" Deshabilitado="@Estado.Ocupado" AlPulsar="@(() => PulsarAsync(Estado.Acciones.PedirAnulacion))" />
+                </PermissionGate>
+            }
+        </div>
+    </div>
+    <BarraDeAtajos Comandos="@Estado.Comandos" Ejecutar="@Tecla" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelComprobante Estado { get; set; } = default!;
+
+    /// <summary>Un botón de la barra de atajos.</summary>
+    [Parameter] public EventCallback<string> Tecla { get; set; }
+
+    /// <summary>Lo que se hace aquí y se ve en otra pieza (abrir un diálogo, guardar, contabilizar): lo corre la ventana, que se vuelve a dibujar entera.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private Task PulsarAsync(Func<Task> accion) => Hacer.InvokeAsync(accion);
+    private Task PulsarAsync(System.Action accion) => Hacer.InvokeAsync(() => { accion(); return Task.CompletedTask; });
+
+    private IEnumerable<ErrorDeLineaDto> DelDocumento => Estado.Errores.Where(x => x.LineNumber == 0);
+}
