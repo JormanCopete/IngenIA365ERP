@@ -109,11 +109,11 @@ repetidos. Responder 2xx en ≤ 10 s. Eventos: `transaccion.facturada`, `transac
 ## 5. Canal digital (021)
 
 Rutas de la API de servicio (`/api/canal/v1/tenants/{t}/people/{persona}/…`, token ES256 del satélite, `sub` = cooperativa).
-El cliente es el de tipo `Canal` de la cooperativa: lo crea el ERP la primera vez, sin secretos, con los dos tipos y sin medio
+El cliente es el de tipo `Canal` de la cooperativa: lo crea el ERP al publicar el concepto «Servicios del vehículo», sin secretos, con los dos tipos y sin medio
 de pago (hasta configurarlo, lo que llega queda en revisión).
 
-- `GET …/service-catalog`: los vehículos vivos de la persona (placa, número interno, lateral y el precio vigente de cada
-  servicio suscrito), los servicios y conceptos del cliente `Canal` (código, tipo, nombre, máximo) y el **destino** de pasarela
+- `GET …/service-catalog`: los vehículos vivos de la persona (placa, número interno, lateral y el precio de cada
+  servicio de facturación: el pactado de la suscripción o, desde el 2026-12-16, el de Comercial con impuestos; sin precio no se paga), los servicios y conceptos del cliente `Canal` (código, tipo, nombre, máximo) y el **destino** de pasarela
   del concepto publicado «Servicios del vehículo» (`ConceptKind.VehicleService`; nulo = no se pagan en la app).
 - `POST …/service-payments`: el cuerpo de §2; el pagador lo pone el ERP con la persona.
 - `POST …/service-payment-notices`: el aviso de un pago **aprobado** por la pasarela,

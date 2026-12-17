@@ -12,10 +12,11 @@ func catalogoDePrueba() erp.CatalogoDeServicios {
 	lateral := "245"
 	maximo := 500000.0
 	return erp.CatalogoDeServicios{
-		Vehiculos: []erp.VehiculoDelCatalogo{{Placa: "ABC123", NumeroInterno: "15", Lateral: &lateral, PreciosPorServicio: map[string]float64{"RADIO": 85000}}},
+		Vehiculos: []erp.VehiculoDelCatalogo{{Placa: "ABC123", NumeroInterno: "15", Lateral: &lateral, PreciosPorServicio: map[string]float64{"RADIO": 85000, "APP": 10000}}},
 		Servicios: []erp.ServicioDelCatalogo{
 			{Codigo: "RADIO", Tipo: erp.TipoFacturacion, Nombre: "Radio"},
 			{Codigo: "APP", Tipo: erp.TipoFacturacion, Nombre: "App"},
+			{Codigo: "RASTREO", Tipo: erp.TipoFacturacion, Nombre: "Rastreo"},
 			{Codigo: "SOAT", Tipo: erp.TipoRecaudo, Nombre: "SOAT", ValorMaximo: &maximo},
 		},
 		Destino: &erp.Destino{ID: uuid.New(), Sitio: uuid.New(), Nombre: "Pasarela"},
@@ -72,6 +73,7 @@ func TestArmarItemsDeServicio(t *testing.T) {
 		codigo string
 	}{
 		{"precio distinto", PedidoDeItem{Clave: "SERVICE:F:RADIO:ABC123", Modalidad: "Due", Valor: 80000}, "Canal.Pago.ValorInvalido"},
+		{"facturable sin precio", PedidoDeItem{Clave: "SERVICE:F:RASTREO:ABC123", Modalidad: "Due", Valor: 10000}, "Canal.Pago.SinPrecio"},
 		{"sobre el máximo", PedidoDeItem{Clave: "SERVICE:R:SOAT:", Modalidad: "Due", Valor: 600000}, "Canal.Pago.ValorInvalido"},
 		{"vehículo ajeno", PedidoDeItem{Clave: "SERVICE:F:APP:XYZ987", Modalidad: "Due", Valor: 10000}, "Canal.Pago.VehiculoNoDisponible"},
 		{"servicio no ofrecido", PedidoDeItem{Clave: "SERVICE:F:GPS:ABC123", Modalidad: "Due", Valor: 10000}, "Canal.Pago.ConceptoNoDisponible"},

@@ -3,6 +3,7 @@ import {
   claveDeServicio,
   itemsDeServicios,
   problemaDelRenglon,
+  SIN_PRECIO,
   type RenglonElegido,
   type ServicioDelCatalogo,
   type VehiculoDelCatalogo,
@@ -18,7 +19,7 @@ describe('servicios del vehículo', () => {
     expect(claveDeServicio('Recaudo', 'SOAT', null)).toBe('SERVICE:R:SOAT:')
   })
 
-  it('toma el precio de la suscripción y el valor escrito donde no lo hay', () => {
+  it('toma el precio del vehículo en facturación y el valor escrito en recaudo', () => {
     const renglones: RenglonElegido[] = [
       { servicio: radio, vehiculo: taxi, valor: '' },
       { servicio: soat, vehiculo: null, valor: '350.000' },
@@ -27,6 +28,12 @@ describe('servicios del vehículo', () => {
       { conceptKey: 'SERVICE:F:RADIO:ABC123', modality: 'Due', amount: 85000, prepaymentChoice: null },
       { conceptKey: 'SERVICE:R:SOAT:', modality: 'Due', amount: 350000, prepaymentChoice: null },
     ])
+  })
+
+  it('un servicio facturable sin precio no se paga, aunque se escriba un valor', () => {
+    const rastreo: ServicioDelCatalogo = { codigo: 'RASTREO', tipo: 'Facturacion', nombre: 'Rastreo', valorMaximo: null }
+    expect(problemaDelRenglon({ servicio: rastreo, vehiculo: taxi, valor: '1000' })).toBe(SIN_PRECIO)
+    expect(itemsDeServicios([{ servicio: rastreo, vehiculo: taxi, valor: '1000' }])[0]?.amount).toBeNaN()
   })
 
   it('pide el vehículo en facturación y respeta el máximo', () => {
