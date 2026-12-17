@@ -26,12 +26,6 @@ public sealed class EstadoDeCuentaDeLaPersonaClient(HttpClient http, CentralAuth
         EnviarAsync<EstadoDeCuentaDeLaPersonaDto>(http, auth, HttpMethod.Get, ConQuery(Ruta, Query(
             ("personPublicId", persona.ToString()), ("date", Texto(fecha)), ("includeClosed", incluirCerrados ? "true" : null))), null, null, ct);
 
-    /// <summary>El envío lleva su <see cref="ClaveDeOperacion"/>: un doble clic o un reintento no manda dos correos.</summary>
-    public Task<ResultadoDeInventario<EnvioDelEstadoDeCuentaDto>> EnviarPorCorreoAsync(Guid persona, DateOnly? fecha, IReadOnlyList<string> columnas,
-        bool incluirCerrados, ClaveDeOperacion clave, CancellationToken ct = default) =>
-        EnviarAsync<EnvioDelEstadoDeCuentaDto>(http, auth, HttpMethod.Post, $"{Ruta}/send",
-            new EnvioDelEstadoDeCuentaRequest(persona, fecha, columnas, incluirCerrados), clave, ct);
-
     /// <summary>Los filtros de la vista <see cref="Vista"/> para exportar lo mismo que se ve (sin «?»).</summary>
     public static string QueryDeLaVista(Guid persona, DateOnly? fecha, IReadOnlyList<string> columnas, bool incluirCerrados)
     {
@@ -44,24 +38,24 @@ public sealed class EstadoDeCuentaDeLaPersonaClient(HttpClient http, CentralAuth
     // 2026-11-16 (pedido del dueño): el envío lleva si los valores van con centavos; las secciones por persona, el PDF con membrete, el Excel
     // con el resumen de conceptos y la simulación de cancelación a una fecha.
 
-    /// <summary>El envío por correo con o sin centavos (el PDF es el del membrete).</summary>
-    public Task<ResultadoDeInventario<EnvioDelEstadoDeCuentaDto>> EnviarPorCorreoAsync(Guid persona, DateOnly? fecha, IReadOnlyList<string> columnas,
-        bool incluirCerrados, bool decimales, ClaveDeOperacion clave, CancellationToken ct = default) =>
-        EnviarAsync<EnvioDelEstadoDeCuentaDto>(http, auth, HttpMethod.Post, $"{Ruta}/send",
-            new EnvioDelEstadoDeCuentaRequest(persona, fecha, columnas, incluirCerrados, decimales), clave, ct);
+    /// <summary>
+    /// El envío en PDF al correo de la persona, con las columnas de la hoja, su orientación y el texto que lo cierra (2026-12-17). Lleva su
+    /// <see cref="ClaveDeOperacion"/>: un doble clic o un reintento no manda dos correos.
+    /// </summary>
+    public Task<ResultadoDeInventario<EnvioDelEstadoDeCuentaDto>> EnviarPorCorreoAsync(EnvioDelEstadoDeCuentaRequest envio, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        EnviarAsync<EnvioDelEstadoDeCuentaDto>(http, auth, HttpMethod.Post, $"{Ruta}/send", envio, clave, ct);
 
     /// <summary>Una sección por persona (cuotas de todas las obligaciones, circulares, gestiones, solicitudes, novedades, cupo) como tabla.</summary>
     public Task<ResultadoDeInventario<TablaReporteDto>> SeccionAsync(string seccion, Guid persona, DateOnly? fecha, CancellationToken ct = default) =>
         EnviarAsync<TablaReporteDto>(http, auth, HttpMethod.Get, ConQuery($"{Ruta}/sections/{seccion}", Query(
             ("personPublicId", persona.ToString()), ("date", Texto(fecha)))), null, null, ct);
 
-    /// <summary>El estado de cuenta en PDF (con membrete) o Excel (<paramref name="formato"/> <c>pdf</c> | <c>xlsx</c>).</summary>
-    public Task<InvitationApiResult<ArchivoDescargado>> DescargarAsync(string formato, Guid persona, DateOnly? fecha, IReadOnlyList<string> columnas,
-        bool incluirCerrados, bool decimales, CancellationToken ct = default) =>
-        EnvioDeVentas.DescargarAsync(http, auth, ConQuery($"{Ruta}/{formato}", Query(
-                ("personPublicId", persona.ToString()), ("date", Texto(fecha)), ("columns", string.Join(',', columnas)),
-                ("includeClosed", incluirCerrados ? "true" : null), ("decimals", decimales ? "true" : null))),
-            $"estado-de-cuenta.{formato}", ct);
+    /// <summary>
+    /// El estado de cuenta en PDF, Word o Excel. POST desde el 2026-12-17: lleva el texto de quien lo emite, que no debe quedar en una dirección.
+    /// </summary>
+    public Task<InvitationApiResult<ArchivoDescargado>> DescargarAsync(ExportacionDelEstadoDeCuentaRequest pedido, CancellationToken ct = default) =>
+        DescargarPorPostAsync("export", pedido, $"estado-de-cuenta.{pedido.Format}", ct);
 
     /// <summary>Lo que costaría cancelar los créditos elegidos en <paramref name="fecha"/> (hoy o después).</summary>
     public Task<ResultadoDeInventario<SimulacionDeCancelacionDto>> SimularCancelacionAsync(Guid persona, IReadOnlyList<Guid> creditos, DateOnly fecha,
@@ -70,16 +64,19 @@ public sealed class EstadoDeCuentaDeLaPersonaClient(HttpClient http, CentralAuth
             new SimulacionDeCancelacionRequest(persona, creditos, fecha), null, ct);
 
     /// <summary>La simulación en PDF (POST: lleva la lista de créditos).</summary>
-    public async Task<InvitationApiResult<ArchivoDescargado>> SimulacionEnPdfAsync(Guid persona, IReadOnlyList<Guid> creditos, DateOnly fecha,
-        CancellationToken ct = default)
+    public Task<InvitationApiResult<ArchivoDescargado>> SimulacionEnPdfAsync(Guid persona, IReadOnlyList<Guid> creditos, DateOnly fecha,
+        CancellationToken ct = default) =>
+        DescargarPorPostAsync("payoff-simulation/pdf", new SimulacionDeCancelacionRequest(persona, creditos, fecha), "simulacion-de-cancelacion.pdf", ct);
+
+    private async Task<InvitationApiResult<ArchivoDescargado>> DescargarPorPostAsync<T>(string ruta, T cuerpo, string nombrePorDefecto, CancellationToken ct)
     {
         if (auth.CurrentAccessToken is null)
             return InvitationApiResult<ArchivoDescargado>.Failure("Identity.NoAccessToken", "Falta el token. Vuelve a iniciar sesión.", 401);
         try
         {
-            using var resp = await http.PostAsJsonAsync($"{Ruta}/payoff-simulation/pdf", new SimulacionDeCancelacionRequest(persona, creditos, fecha), ct);
+            using var resp = await http.PostAsJsonAsync($"{Ruta}/{ruta}", cuerpo, ct);
             if (!resp.IsSuccessStatusCode) return await CentralAuthApi.ParseAsync<ArchivoDescargado>(resp, ct);
-            return InvitationApiResult<ArchivoDescargado>.Success(await EnvioDeVentas.ArchivoAsync(resp, "simulacion-de-cancelacion.pdf", ct));
+            return InvitationApiResult<ArchivoDescargado>.Success(await EnvioDeVentas.ArchivoAsync(resp, nombrePorDefecto, ct));
         }
         catch (HttpRequestException ex)
         {
@@ -179,7 +176,34 @@ public sealed record TotalesDelEstadoDeCuentaDto(decimal SaldoDeCreditos, decima
     /// <inheritdoc cref="VencidoEnCreditos"/>
     public decimal VencidoEnAportes { get; init; }
 
-    public decimal TotalDeConceptos => (ConceptoCapital ?? 0m) + (ConceptoInteresCorriente ?? 0m) + (ConceptoInteresDeMora ?? 0m)
+    /// <summary>
+    /// 2026-12-17 (pedido del dueño): los dos sumandos de <see cref="ParaCancelar"/>: lo que cuesta cancelar los créditos como deudor y las cuotas de
+    /// aportes pendientes, que también son exigibles.
+    /// </summary>
+    public decimal ParaCancelarEnCreditos { get; init; }
+
+    /// <inheritdoc cref="ParaCancelarEnCreditos"/>
+    public decimal AportesPendientes { get; init; }
+
+    /// <summary>Lo que debe por concepto, con su nombre: los de los créditos y, al final, las cuotas de aportes pendientes. La administración y los aportes, sólo si los debe.</summary>
+    public IReadOnlyList<(string Nombre, decimal Valor)> Conceptos
+    {
+        get
+        {
+            var lista = new List<(string, decimal)>();
+            if (ConResumenDeConceptos)
+            {
+                lista.AddRange([("Capital", ConceptoCapital ?? 0m), ("Interés corriente", ConceptoInteresCorriente ?? 0m),
+                    ("Interés de mora", ConceptoInteresDeMora ?? 0m), ("Seguro", ConceptoSeguro ?? 0m)]);
+                if (ConceptoAdministracion is { } administracion && administracion != 0m) lista.Add(("Administración", administracion));
+                lista.Add(("Otros", ConceptoOtros ?? 0m));
+            }
+            if (AportesPendientes != 0m) lista.Add(("Cuotas de aportes pendientes", AportesPendientes));
+            return lista;
+        }
+    }
+
+    public decimal TotalDeConceptos => AportesPendientes + (ConceptoCapital ?? 0m) + (ConceptoInteresCorriente ?? 0m) + (ConceptoInteresDeMora ?? 0m)
         + (ConceptoSeguro ?? 0m) + (ConceptoAdministracion ?? 0m) + (ConceptoOtros ?? 0m);
 }
 
@@ -189,7 +213,12 @@ public sealed record MembreteDto(string Cooperativa, string? Nit, string? LogoDa
 public sealed record EstadoDeCuentaDeLaPersonaDto(PersonaDelEstadoDeCuentaDto Persona, DateOnly Fecha, IReadOnlyList<ProductoDelEstadoDeCuentaDto> Productos,
     TotalesDelEstadoDeCuentaDto Totales, IReadOnlyList<string> Avisos, MembreteDto? Membrete = null);
 
-public sealed record EnvioDelEstadoDeCuentaRequest(Guid PersonPublicId, DateOnly? Date, IReadOnlyList<string> Columns, bool IncludeClosed, bool Decimals = false);
+public sealed record EnvioDelEstadoDeCuentaRequest(Guid PersonPublicId, DateOnly? Date, IReadOnlyList<string> Columns, bool IncludeClosed, bool Decimals = false,
+    bool Landscape = false, string? Note = null);
+
+/// <summary>2026-12-17: la descarga en <c>pdf</c>, <c>docx</c> o <c>xlsx</c>, con la orientación de la hoja y el texto que cierra el documento.</summary>
+public sealed record ExportacionDelEstadoDeCuentaRequest(Guid PersonPublicId, string Format, DateOnly? Date, IReadOnlyList<string> Columns, bool IncludeClosed,
+    bool Decimals = false, bool Landscape = false, string? Note = null);
 
 /// <summary>2026-11-16: los créditos a simular y la fecha de pago (hoy o después).</summary>
 public sealed record SimulacionDeCancelacionRequest(Guid PersonPublicId, IReadOnlyList<Guid> Loans, DateOnly Date);
@@ -313,5 +342,53 @@ public static class ColumnasDelEstadoDeCuenta
         var pedidas = (codigos ?? []).ToHashSet(StringComparer.Ordinal);
         var lista = Todas.Where(c => pedidas.Contains(c.Codigo)).ToList();
         return lista.Count == 0 ? Todas.Where(c => c.PorDefecto).ToList() : lista;
+    }
+}
+
+/// <summary>
+/// 2026-12-17 (pedido del dueño): qué columnas caben en la hoja del PDF y del Word. Los mismos anchos, en milímetros, de
+/// <c>Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta</c>, que es quien decide al generar el archivo (una prueba de arquitectura los compara):
+/// aquí sirven para decir cuánto espacio queda y no dejar marcar lo que no cabe. (nuevo)
+/// </summary>
+public static class HojaDelEstadoDeCuenta
+{
+    public const int AnchoVertical = 190;
+    public const int AnchoHorizontal = 253;
+    public const string Vertical = "vertical";
+    public const string Horizontal = "horizontal";
+
+    /// <summary>Lo más que admite el texto que cierra el estado de cuenta.</summary>
+    public const int MaximoDelTexto = 500;
+
+    public static readonly IReadOnlyList<(string Codigo, string Nombre)> Orientaciones = [(Vertical, "Vertical"), (Horizontal, "Horizontal")];
+
+    public static readonly IReadOnlyDictionary<string, int> Anchos = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["producto"] = 42, ["numero"] = 26, ["rol"] = 16, ["estado"] = 17, ["fecha"] = 20, ["valorInicial"] = 21, ["saldo"] = 21,
+        ["paraCancelar"] = 21, ["cuota"] = 21, ["periodicidad"] = 18, ["plazo"] = 13, ["plazoMeses"] = 13, ["tasa"] = 15, ["tipoDeCuota"] = 20,
+        ["primerVencimiento"] = 20, ["proximoVencimiento"] = 20, ["valorProximaCuota"] = 21, ["ultimoVencimiento"] = 20, ["cuotasPagadas"] = 15,
+        ["cuotasPendientes"] = 17, ["cuotasVencidas"] = 15, ["cuotasAnticipadas"] = 17, ["cuotasExtras"] = 13, ["diasDeMora"] = 13,
+        ["valorVencido"] = 21, ["interesCorriente"] = 21, ["interesDeMora"] = 21, ["seguro"] = 19, ["administracion"] = 21,
+        ["reconocidoPorCausar"] = 21, ["anticipo"] = 21, ["disponible"] = 21, ["calificacion"] = 17, ["oficina"] = 26,
+    };
+
+    public static readonly IReadOnlyList<string> PorDefecto =
+        ["producto", "numero", "saldo", "paraCancelar", "cuota", "proximoVencimiento", "diasDeMora", "valorVencido"];
+
+    public static int AnchoUtil(string hoja) => hoja == Horizontal ? AnchoHorizontal : AnchoVertical;
+
+    public static int Ocupado(IEnumerable<string> columnas) => columnas.Sum(c => Anchos.GetValueOrDefault(c));
+
+    public static bool Cabe(string columna, IEnumerable<string> elegidas, string hoja) => Ocupado(elegidas) + Anchos.GetValueOrDefault(columna) <= AnchoUtil(hoja);
+
+    /// <summary>Las elegidas que caben, en el orden del catálogo; ninguna = las de por defecto.</summary>
+    public static IReadOnlyList<string> QueCaben(IEnumerable<string>? elegidas, string hoja)
+    {
+        var pedidas = (elegidas ?? []).Where(Anchos.ContainsKey).ToHashSet(StringComparer.Ordinal);
+        if (pedidas.Count == 0) pedidas = [.. PorDefecto];
+        var caben = new List<string>();
+        foreach (var codigo in ColumnasDelEstadoDeCuenta.Todas.Select(c => c.Codigo).Where(pedidas.Contains))
+            if (Cabe(codigo, caben, hoja)) caben.Add(codigo);
+        return caben;
     }
 }

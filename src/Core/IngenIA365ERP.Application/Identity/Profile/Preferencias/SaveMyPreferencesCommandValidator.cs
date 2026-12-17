@@ -52,7 +52,7 @@ public sealed class SaveMyPreferencesCommandValidator : AbstractValidator<SaveMy
             UserSettingKeys.Favoritos => EsListaDeRutasInternas(par.Value),
             UserSettingKeys.Accesos => EsListaDeAccesos(par.Value),
             UserSettingKeys.Tablero => Tablero.TarjetasDelTablero.EsJsonValido(par.Value),
-            UserSettingKeys.ColumnasEstadoDeCuenta => EsListaDeColumnas(par.Value),
+            UserSettingKeys.ColumnasEstadoDeCuenta or UserSettingKeys.ColumnasHojaEstadoDeCuenta => EsListaDeColumnas(par.Value),
             UserSettingKeys.ColumnasLibroAuxiliar => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDelLibroAuxiliar.Codigos),
             UserSettingKeys.ColumnasComprobantes => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDeComprobantes.Codigos),
             _ => false,
