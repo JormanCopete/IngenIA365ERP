@@ -50,8 +50,8 @@ public class LosCamposConTeclasPropiasLoDicen
 
         Assert.True(faltan.Count == 0,
             "Un elemento con @onkeydown/@onkeyup/@onkeypress tiene que decir data-enter=\"propio\" o \"avanza\" (teclado.js): " + string.Join(", ", faltan));
-        Assert.True(revisados.IsSupersetOf(["LineasDeDocumento.razor", "TablaDeDetalle.razor"]),
-            "La regla no revisó las piezas del kit que manejan teclas (LineasDeDocumento, TablaDeDetalle): ¿cambió Components/Kit?");
+        Assert.True(revisados.IsSupersetOf(["FilaDeDocumento.razor", "TablaDeDetalle.razor"]),
+            "La regla no revisó las piezas del kit que manejan teclas (FilaDeDocumento, que es la fila de LineasDeDocumento; TablaDeDetalle): ¿cambió Components/Kit?");
     }
 
     [Fact]

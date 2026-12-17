@@ -24,7 +24,7 @@
     <Muestra Estado="Lista de una línea, sin elegir"><CampoListaDeLinea TValor="string" Etiqueta="Centro de la línea" Opciones="@DatosDelCatalogo.Unidades" Placeholder="Sin centro" @bind-Valor="_unidad" /></Muestra>
     <Muestra Estado="Lista de una línea, cargando"><CampoListaDeLinea TValor="string" Etiqueta="Recepción de la línea" Cargando="true" @bind-Valor="_unidad" /></Muestra>
     <Muestra Estado="Lista de una línea, con error"><CampoListaDeLinea TValor="string" Etiqueta="Unidad de la línea" Obligatorio="true" Opciones="@DatosDelCatalogo.Unidades" @bind-Valor="_unidad" Error="Elija la unidad." /></Muestra>
-    <Muestra Estado="Lista de una línea, de sólo lectura"><CampoListaDeLinea TValor="string" Etiqueta="Unidad recibida" SoloLectura="true" Opciones="@DatosDelCatalogo.Unidades" Valor="CAJA" /></Muestra>
+    <Muestra Estado="Lista de una línea, de sólo lectura"><CampoListaDeLinea TValor="string" Etiqueta="Unidad recibida" SoloLectura="true" Opciones="@DatosDelCatalogo.Unidades" Valor="@("CAJA")" /></Muestra>
     <Muestra Estado="De sólo lectura" Ancha="true">
         <LineasDeDocumento Lineas="@_confirmadas" Entrada="catalogo-producto" Prefijo="catalogo-confirmadas">
             <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
