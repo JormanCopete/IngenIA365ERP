@@ -1,0 +1,38 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* Lo que paga un ítem de cada rubro, cómo queda el producto y por qué lo rechazó el servidor. Sacado de Caja.razor sin cambiarlo (feature 036, T455). *@
+@if (Simulado?.Breakdown is { } desglose && Item.Amount > 0m)
+{
+    <div class="caja-desglose">
+        @if (desglose.Concepts.Count > 0)
+        {
+            <span>Abona: @string.Join(" · ", desglose.Concepts.Select(r => $"{r.Name} {Caja.V(r.Amount)}"))</span>
+        }
+        @if (desglose.Installments.Count > 0) { <span>Cuota(s) @string.Join(", ", desglose.Installments)</span> }
+        @if (desglose.Periods.Count > 0) { <span>Períodos: @string.Join(" · ", desglose.Periods.Select(p => $"{p.Period} {Caja.V(p.Amount)}"))</span> }
+        @if (desglose.Advance > 0m) { <span>Queda como anticipo @Caja.V(desglose.Advance)</span> }
+        @if (desglose.CreditBalance > 0m) { <span class="texto-alerta">Queda como saldo a favor @Caja.V(desglose.CreditBalance)</span> }
+        @if (Caja.Reglas.QuedaDespues(desglose) is { } queda) { <span class="caja-desglose-queda">@queda</span> }
+    </div>
+}
+else if (Simulado is not null)
+{
+    <div class="texto-tenue">Aplica @Caja.V(Simulado.SimulatedApplied ?? 0m)</div>
+}
+@if (Simulado is not null && (Simulado.Alternatives.Count > 0 || Simulado.Notices.Count > 0))
+{
+    <div class="texto-tenue">
+        @foreach (var a in Simulado.Alternatives) { <span>@(a.Choice == 1 ? "Reduciendo el plazo" : "Reduciendo la cuota"): aplica @Caja.V(a.AppliedAmount). </span> }
+        @string.Join(" · ", Simulado.Notices)
+    </div>
+}
+@if (Caja.Items.Rechazados.TryGetValue(Item.ItemId!.Value, out var motivo)) { <div class="aviso aviso-error">@motivo</div> }
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ItemPedidoRequest Item { get; set; } = default!;
+
+    /// <summary>El ítem como lo simuló su módulo; sin simular todavía, nulo.</summary>
+    [Parameter] public ItemDeCajaDto? Simulado { get; set; }
+}

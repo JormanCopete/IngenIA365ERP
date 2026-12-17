@@ -390,3 +390,17 @@
   de una factura que sí quedó confirmada, al reintentar dice «ya no es un borrador» y la ventana se queda en el cobro; sin caja abierta, recién entrado,
   el cursor no llega solo al producto; en las cotizaciones de F8, Enter no carga la fila aunque la ayuda lo dice; con el cursor en los medios, F10 no hace
   nada, y con él en «Confirmar», tampoco Esc.
+
+## Estándar de interfaz, etapa 4: Caja de Recaudo partida (feature 036, T455, 2026-12-17)
+
+- **Qué cambió**: la lógica de la Caja está en `Components/Recaudo/`: `EstadoDeLaCaja` y sus piezas `PagablesDeLaCaja`, `ItemsDeLaCaja`,
+  `ReglasDeLaCajaEnPantalla`, `CuotasDeCuentaEnLaCaja`, `CobroDeLaCaja`, `EntregaDelReciboDeCaja`, `EquipoDeLaCaja` y `ComandosDeLaCaja`. La pantalla
+  sólo dibuja. Nada cambia para quien la usa.
+- **El recorrido nuevo**, `CobroDeLaCajaRecorrido`, se grabó con la pantalla sin partir y compara lo que se manda a la API.
+- **Defectos de hoy, vistos y sin tocar**: dos Enter casi juntos sobre el medio de pago registran el pago y confirman el recibo; nunca cobran dos veces.
+  Tras un rechazo del servidor el cursor no queda en ninguna parte y Esc no cierra el cobro. Con avisos, anticipos y saldo a favor a la vez, la
+  distribución «Apilada» en 1366 × 768 deja la lista de lo que se paga sin alto: sólo se usa con el teclado.
+- **Dos más**: el Enter que elige a quién efectúa el pago ya confirma el recibo, antes de registrar a esa persona; «Registrar y confirmar» la registra y
+  confirma otra vez. Y al volver a abrir los medios con los pagos completos, el cursor se queda en la barra de medios y F10 no confirma.
+- **Lo que queda de hoy, también**: Esc no hace nada con el cursor en «Confirmar», y la tarjeta «Aprobación de otra persona» queda detrás de los medios
+  de pago y no se puede pulsar.

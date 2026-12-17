@@ -1,0 +1,23 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* Lo que la caja dice de la persona: sus avisos, sus anticipos de concepto y su saldo a favor. Sacado de Caja.razor sin cambiarlo (feature 036, T455). *@
+@foreach (var n in Caja.LoQuePuedePagar!.Notices) { <p class="texto-alerta">@n</p> }
+@* 2026-11-23 (pedido del dueño): los anticipos de concepto de la persona; se cruzan con su medio en los medios de pago. *@
+@if (Caja.LoQuePuedePagar!.Advances is { Count: > 0 } anticipos)
+{
+    <p class="aviso aviso-info caja-anticipos">
+        <b>Anticipos:</b>
+        @string.Join(" · ", anticipos.Select(a => $"{a.ConceptName} {Caja.V(a.Balance)}{(a.MeansCode is { } m ? $" (se cruza con el medio {a.MeansName ?? m})" : "")}"))
+    </p>
+}
+@* Feature 031 (FR-006): los saldos a favor de la persona se usan con el medio «Saldo a favor» en los medios de pago (sin dinero, no van al arqueo). *@
+@if (Caja.LoQuePuedePagar!.CreditBalance is { Balance: > 0m } saldo)
+{
+    <p class="aviso aviso-info caja-anticipos">
+        <b>Saldo a favor:</b> @Caja.V(saldo.Balance) disponibles; se usan con el medio @saldo.MeansName en los medios de pago.
+    </p>
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+}

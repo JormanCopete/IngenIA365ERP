@@ -1,0 +1,13 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* Los totales del recibo, iguales en la caja y en «Pago registrado». Sacado de Caja.razor sin cambiarlo (feature 036, T455). *@
+<div class="pos-total">
+    @if (Caja.Recibo!.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuentos</span><span>−@Caja.V(Caja.Recibo!.TotalDiscount)</span></div> }
+    <div class="pos-renglon"><span>Total pagado</span><span class="pos-a-pagar">@Caja.V(Caja.Recibo!.TotalApplied - Caja.Recibo!.TotalDiscount)</span></div>
+    <div class="pos-renglon"><span>Recibido</span><span>@Caja.V(Caja.Recibo!.TotalMeans)</span></div>
+    @if (Caja.Recibo!.ChangeGiven > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@Caja.V(Caja.Recibo!.ChangeGiven)</span></div> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+}
