@@ -45,7 +45,7 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       con descuento condicionado desde el simulador, volver a simular al corregir, la vivienda en UVR, enviar la simulación por correo, al usuario sin
       permiso ni la app de escritorio y móvil.
 - [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
-      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-17, en Windows, cada versión sola. **En conjunto es igual**; cuatro pasos
+      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-17, en Windows, cada versión sola. **En conjunto es igual**; cinco pasos
       sueltos pasan de 110 %. Falta que el dueño diga si lo acepta:
 
       | Medida | Hoy | Con el kit | |
