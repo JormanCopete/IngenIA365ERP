@@ -103,4 +103,7 @@ public static class ErroresDeDocumentosParaFirma
 
     public static Error ValorInvalido(string nombre, string esperado) => new ErrorConDatos(CodigoValorInvalido,
         $"«{nombre}» debe ser {esperado}.", new { field = nombre });
+
+    /// <summary>2026-12-17: un valor en pesos que no se entiende: el campo y qué escribir.</summary>
+    public static Error ValorSinEntender(string nombre, string motivo) => new ErrorConDatos(CodigoValorInvalido, $"«{nombre}»: {motivo}", new { field = nombre });
 }

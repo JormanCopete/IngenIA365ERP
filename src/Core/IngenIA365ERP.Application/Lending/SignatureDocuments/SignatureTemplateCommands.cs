@@ -336,7 +336,15 @@ public sealed class SaveSignatureFieldCommandHandler(IApplicationDbContext db) :
         campo.Order = e.Order;
         campo.IsActive = e.IsActive;
 
-        // Un valor que no es del tipo del campo no se guarda.
+        // Un valor que no es del tipo del campo no se guarda. En pesos, el punto es decimal: «150.000» se rechaza y «1.500.000» queda «1500000».
+        if (campo.Kind == SignatureFieldKind.Money)
+        {
+            var pesos = CamposPropios.PesosParaGuardar(campo);
+            if (pesos.IsFailure) return Result.Failure<SignatureFieldDto>(pesos.Error);
+            if (campo.Source == SignatureFieldSource.Constant) campo.ConstantValue = pesos.Value;
+            else campo.DefaultValue = pesos.Value;
+        }
+
         var prueba = new CamposPropios([campo]).Valores(null);
         if (prueba.IsFailure) return Result.Failure<SignatureFieldDto>(prueba.Error);
         await db.SaveChangesAsync(ct);
