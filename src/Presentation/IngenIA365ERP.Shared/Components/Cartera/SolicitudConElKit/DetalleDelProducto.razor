@@ -51,7 +51,7 @@ else
             <span>@TextosDeRecogida.ModoDeIntereses(Producto.InterestMode)</span>
             @foreach (var renglon in Producto.InterestExplanation.Where(r => !r.EsInformativo && !(SeDeja && r.Installment == Producto.CurrentInstallment?.Number)))
             {
-                <span class="texto-apoyo">@renglon.Text</span>
+                <div class="texto-apoyo">@renglon.Text</div>
             }
             @if (Producto.InterestModeExplanation is { } explicacion && !Producto.InterestExplanation.Any(r => r.Kind == "Proportional"))
             {
@@ -61,8 +61,8 @@ else
             {
                 <span class="etiqueta-campo">Cuota causada</span>
                 <span>@TextoDeLaCuota(c, c.Tratamiento(Tratamiento))</span>
-                @if (c.Sent is { } enviada) { <span class="texto-alerta">@enviada.Texto</span> }
-                @if (c.Explicacion(Tratamiento) is { } explicacionDeLaCuota) { <span class="texto-apoyo">@explicacionDeLaCuota</span> }
+                @if (c.Sent is { } enviada) { <div class="texto-alerta">@enviada.Texto</div> }
+                @if (c.Explicacion(Tratamiento) is { } explicacionDeLaCuota) { <div class="texto-apoyo">@explicacionDeLaCuota</div> }
                 @if (c.NotLeftReason is { } porque) { <span class="texto-tenue">@porque</span> }
             }
             <span class="etiqueta-campo">Estado</span>
