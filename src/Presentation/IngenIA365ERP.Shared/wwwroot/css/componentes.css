@@ -2182,7 +2182,9 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-lineas .celda-doble > .kit-campo { flex: 1 1 0; min-width: 6rem; }
 .grilla-lineas .celda-doble > .kit-campo:has(.kit-lista-de-linea) { min-width: 8.5rem; }
 /* La lista de una línea es un select: con el alto, la letra y el fondo de los demás campos del kit, que los pone Syncfusion. */
-.kit-campo .kit-lista-de-linea { flex: 0 0 auto; box-sizing: border-box; width: 100%; min-width: 0; height: 30px; padding: 0 var(--pad-sm);
+.kit-campo select.kit-lista-de-linea, .grilla-lineas .celda-doble .kit-campo select.kit-lista-de-linea { flex: 0 0 auto; }
+.kit-lineas .data-grid .kit-campo:has(.kit-lista-de-linea) { min-width: 10rem; }
+.kit-campo .kit-lista-de-linea { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; padding: 0 var(--pad-sm);
     border: 1px solid var(--color-sf-border); border-bottom-color: var(--color-sf-border-alt); border-radius: var(--radio-sm);
     background: var(--color-sf-content-bg-color-alt1); color: var(--color-sf-content-text-color); font-family: var(--e-font-family, inherit); font-size: 14px;
     text-overflow: ellipsis; }

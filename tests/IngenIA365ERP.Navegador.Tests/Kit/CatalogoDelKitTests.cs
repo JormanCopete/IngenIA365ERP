@@ -181,6 +181,7 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
         await Assertions.Expect(unidad).ToHaveValueAsync("CAJA");
         await _pagina.Keyboard.PressAsync("b");
         await Assertions.Expect(unidad).ToHaveValueAsync("BULTO");
+        await _pagina.WaitForTimeoutAsync(1500); // dos letras seguidas se buscan juntas, «bu»
         await _pagina.Keyboard.PressAsync("u");
         await Assertions.Expect(unidad).ToHaveValueAsync("UND");
         await _pagina.Keyboard.PressAsync("Enter");
