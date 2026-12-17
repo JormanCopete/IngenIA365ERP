@@ -24,4 +24,20 @@ public class LasColumnasDelEstadoDeCuentaSonLasMismas
 
         Assert.Equal(ColumnasDelEstadoDeCuenta.Todas.Select(c => c.Codigo).ToList(), deLaPantalla);
     }
+
+    /// <summary>2026-12-17: los anchos con que la pantalla dice qué cabe en la hoja son los del dominio, que es quien decide al generar el archivo.</summary>
+    [Fact]
+    public void La_pantalla_y_el_dominio_miden_igual_la_hoja()
+    {
+        Assert.Equal(ColumnasDelEstadoDeCuenta.Todas.Select(c => c.Codigo).Order(), HojaDelEstadoDeCuenta.Anchos.Keys.Order());
+
+        var texto = File.ReadAllText(Path.Combine(RepoPath.FindRepoRoot(), "src", "Presentation", "IngenIA365ERP.Shared", "Services", "Cartera",
+            "EstadoDeCuentaDeLaPersonaClient.cs"));
+        var hoja = texto[texto.IndexOf("public static class HojaDelEstadoDeCuenta", StringComparison.Ordinal)..];
+        var anchos = Regex.Matches(hoja, @"\[""([a-zA-Z]+)""\] = (\d+)").ToDictionary(m => m.Groups[1].Value, m => int.Parse(m.Groups[2].Value));
+        Assert.Equal(HojaDelEstadoDeCuenta.Anchos.OrderBy(a => a.Key), anchos.OrderBy(a => a.Key));
+        Assert.Contains($"AnchoVertical = {HojaDelEstadoDeCuenta.AnchoVertical};", hoja);
+        Assert.Contains($"AnchoHorizontal = {HojaDelEstadoDeCuenta.AnchoHorizontal};", hoja);
+        Assert.Contains("[" + string.Join(", ", HojaDelEstadoDeCuenta.PorDefecto.Select(c => $"\"{c}\"")) + "]", hoja);
+    }
 }

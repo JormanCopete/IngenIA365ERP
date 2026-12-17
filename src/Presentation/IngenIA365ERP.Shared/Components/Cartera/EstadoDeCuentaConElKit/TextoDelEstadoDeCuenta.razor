@@ -1,0 +1,10 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* 2026-12-17 (pedido del dueño): el texto que cierra el estado de cuenta en lo que se imprime (Ctrl+P), se descarga (PDF, Word y Excel) o se envía por
+   correo. No se guarda: es de la persona que se está viendo y se borra al cambiarla. *@
+<CampoNota Etiqueta="Texto para el estado de cuenta" Placeholder="Opcional: sale al final de lo que imprima, descargue o envíe" Renglones="1"
+           Maximo="@HojaDelEstadoDeCuenta.MaximoDelTexto" Nota="@($"{Estado.Texto?.Length ?? 0} de {HojaDelEstadoDeCuenta.MaximoDelTexto} caracteres")"
+           @bind-Valor="Estado.Texto" AlEscribir="@(texto => Estado.Texto = texto)" />
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+}

@@ -61,6 +61,9 @@ public sealed class GetMyPreferencesQueryHandler(
             // 2026-11-16: tamaño del texto y centavos del estado de cuenta (sin fila = normal y sin centavos).
             TamanoTextoEstadoDeCuenta: Valor(UserSettingKeys.TamanoTextoEstadoDeCuenta) ?? "normal",
             DecimalesEstadoDeCuenta: Valor(UserSettingKeys.DecimalesEstadoDeCuenta) == "si",
+            // 2026-12-17: las columnas y la orientación del PDF y del Word (sin fila = las de por defecto, vertical).
+            ColumnasHojaEstadoDeCuenta: LeerFavoritos(Valor(UserSettingKeys.ColumnasHojaEstadoDeCuenta), centralUserId),
+            HojaEstadoDeCuenta: Valor(UserSettingKeys.HojaEstadoDeCuenta) ?? "vertical",
             // 2026-11-23: cómo imprime la caja el recibo (sin fila = preguntar).
             ImpresionReciboCaja: Valor(UserSettingKeys.ImpresionReciboCaja) ?? "preguntar",
             // 2026-11-29: el balance de prueba con débito y crédito separados, salvo que el usuario elija por naturaleza.

@@ -233,6 +233,8 @@ public sealed record PreferenciasUsuarioRespuesta(
     bool LibroAuxiliarSoloMovimiento = false,
     string TamanoTextoEstadoDeCuenta = "normal",
     bool DecimalesEstadoDeCuenta = false,
+    IReadOnlyList<string>? ColumnasHojaEstadoDeCuenta = null,
+    string HojaEstadoDeCuenta = "vertical",
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
     IReadOnlyList<string>? ColumnasComprobantes = null,
