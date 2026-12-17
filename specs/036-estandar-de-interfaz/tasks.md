@@ -286,7 +286,9 @@ a los 10 días hábiles sin regresos.
       Enter tarda cerca de la mitad; con tres, igual en total, con dos pasos por encima de 110 %, 10 y 17 ms más (con `CampoListaDeLinea`, 2026-12-17): lo decide el dueño en T437. Ver
       `aprobacion/comprobante.md`.)*
 - [ ] T437 [US5] Comprobante — validación y retiro.
-- [ ] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`.
+- [x] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`. *(La lógica pasó a
+      `Components/Cartera/`: `EstadoDeLaSolicitudNueva` y `EstadoDelExpedienteDeSolicitud`. Las dos quedan por debajo de 400 líneas. Recorrido nuevo,
+      `VentanasDeLaSolicitudRecorrido`, grabado antes de partir. Capturas idénticas.)*
 - [ ] T441 [US5] Solicitud de crédito — versión con el kit detrás del interruptor.
 - [ ] T442 [US5] Solicitud de crédito — validación y retiro.
 

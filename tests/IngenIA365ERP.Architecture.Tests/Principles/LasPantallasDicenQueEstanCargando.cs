@@ -127,12 +127,23 @@ public class LasPantallasDicenQueEstanCargando
             Assert.True(File.Exists(archivo), $"No existe {relativa}.");
             var texto = File.ReadAllText(archivo);
             Assert.Contains("<IndicadorDeCarga", texto, StringComparison.Ordinal);
-            Assert.Contains("EstadoDeCarga", texto, StringComparison.Ordinal);
+            Assert.Contains("EstadoDeCarga", texto + SuClaseDeEstado(texto, relativa), StringComparison.Ordinal);
             Assert.Contains("<PermissionGate", texto, StringComparison.Ordinal);
             Assert.DoesNotContain("<style", texto, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotMatch(@"#[0-9a-fA-F]{3,6}\b|rgb\(", texto);
             Assert.DoesNotContain("SOLIDO", texto, StringComparison.OrdinalIgnoreCase);
         }
+    }
+
+    /// <summary>036 (etapa 4): en una pantalla partida la lógica, y con ella sus <c>EstadoDeCarga</c>, vive en la clase de su campo <c>_estado</c>.</summary>
+    private static string SuClaseDeEstado(string pantalla, string relativa)
+    {
+        var clase = System.Text.RegularExpressions.Regex.Match(pantalla, @"private (Estado\w+) _estado\b");
+        if (!clase.Success) return "";
+        var componentes = Path.Combine(RepoPath.FindRepoRoot(), "src", "Presentation", "IngenIA365ERP.Shared", "Components");
+        var archivo = Directory.EnumerateFiles(componentes, clase.Groups[1].Value + ".cs", SearchOption.AllDirectories).SingleOrDefault();
+        Assert.True(archivo is not null, $"No se encontró {clase.Groups[1].Value}.cs, la clase de estado de {relativa}.");
+        return File.ReadAllText(archivo!);
     }
 
     private static IEnumerable<string> PantallasMigradas()

@@ -353,3 +353,12 @@
   recién dibujada (`LineasDeLaCompraTests`). Lo que se olvida fácil es lo que cambia por **otra** línea: al tomar una recepción, las opciones de las
   demás del mismo producto son otras.
 - **Regla: `teclado.js` no le quita Alt+↓ a un select.** Es la tecla con la que el navegador lo abre.
+
+## Estándar de interfaz, etapa 4: Solicitud de crédito partida (feature 036, T440, 2026-12-17)
+
+- **Qué cambió**: la lógica de la solicitud nueva, de la corrección y de la edición de una radicada está en `EstadoDeLaSolicitudNueva`, y la del
+  expediente en `EstadoDelExpedienteDeSolicitud`, las dos en `Components/Cartera/`. Las pantallas sólo dibujan. Nada cambia para quien las usa.
+- **El recorrido nuevo**, `VentanasDeLaSolicitudRecorrido`, crea un borrador de verdad y lo muestra en cada estado cambiando lo que lee la pantalla: así se
+  prueban devuelta, por decidir, aprobada y terminada sin montar la aprobación de cada una. Las escrituras las contesta la prueba y se revisa lo mandado.
+- **`LasPantallasDicenQueEstanCargando`** buscaba `EstadoDeCarga` en la propia pantalla. En una partida lo busca también en la clase de su campo
+  `_estado`, que es donde quedó.
