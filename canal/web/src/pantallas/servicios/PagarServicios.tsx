@@ -4,14 +4,17 @@ import { Campo } from '../../componentes/Formulario'
 import { IndicadorDeCarga } from '../../componentes/IndicadorDeCarga'
 import { pesos } from '../../servicios/conceptos'
 import {
-  claveDeServicio,
+  claveDelRenglon,
+  combosAplicados,
   descripcionDelRenglon,
-  itemsDeServicios,
+  descuentoDelCombo,
   precioFijo,
   problemaDelRenglon,
+  renglonesDelPago,
   SIN_PRECIO,
   sinPrecio,
   useServicios,
+  valorDelRenglon,
   type RenglonElegido,
 } from '../../servicios/servicios'
 import { usePerfil } from '../../sesion/sesion'
@@ -20,10 +23,14 @@ import { Resumen } from '../pago/Resumen'
 import '../conceptos/Conceptos.css'
 import '../pago/Pago.css'
 
+/** El prefijo de un combo en la lista de servicios. */
+const COMBO = 'Combo:'
+
 /**
  * Feature 033, I5: pagar servicios del vehículo (radio, app y los conceptos de recaudo que la cooperativa ofrezca). Se arma
  * un renglón por servicio —el vehículo y el valor, que en los facturables lo pone la cooperativa— y se confirma con el mismo resumen de los demás pagos. Va aparte de
- * créditos, aportes y facturas; el ERP registra un registro por renglón.
+ * créditos, aportes y facturas; el ERP registra un registro por renglón. Un combo agrega sus servicios de una vez; si se
+ * agregan por separado para el mismo vehículo, el descuento se aplica solo.
  */
 export function PagarServicios() {
   const { data: perfil } = usePerfil()
@@ -45,10 +52,46 @@ export function PagarServicios() {
   const delVehiculo = vehiculos.find((v) => v.placa === vehiculo) ?? null
   const borrador: RenglonElegido | null = elegido ? { servicio: elegido, vehiculo: delVehiculo, valor } : null
   const fijo = borrador ? precioFijo(borrador) : null
-  const items = itemsDeServicios(renglones)
+  const delPago = renglonesDelPago(renglones)
+  const items = delPago.map((r) => r.item)
   const total = items.reduce((s, i) => s + i.amount, 0)
+  const aplicados = combosAplicados(renglones)
+
+  // Un combo se ofrece en la misma lista; su precio es el del vehículo que se elija.
+  const combos = [...new Map(vehiculos.flatMap((v) => (v.combos ?? []).map((c) => [c.codigo, c] as const))).values()]
+  const codigoDeCombo = servicio.startsWith(COMBO) ? servicio.slice(COMBO.length) : null
+  const comboElegido = delVehiculo?.combos?.find((c) => c.codigo === codigoDeCombo) ?? null
+
+  const limpiar = () => {
+    setServicio('')
+    setVehiculo('')
+    setValor('')
+    setProblema(null)
+  }
+
+  const agregarCombo = () => {
+    if (!delVehiculo || !comboElegido) {
+      setProblema(delVehiculo ? 'Ese vehículo no tiene este combo.' : 'Elige el vehículo.')
+      return
+    }
+    const ya = new Set(renglones.map(claveDelRenglon))
+    const nuevos = comboElegido.codigos
+      .flatMap((codigo) => ofrecidos.filter((s) => s.tipo === 'Facturacion' && s.codigo === codigo))
+      .map((s): RenglonElegido => ({ servicio: s, vehiculo: delVehiculo, valor: '' }))
+      .filter((r) => !ya.has(claveDelRenglon(r)))
+    if (nuevos.length === 0) {
+      setProblema('Ese combo ya está en el pago.')
+      return
+    }
+    setRenglones([...renglones, ...nuevos])
+    limpiar()
+  }
 
   const agregar = () => {
+    if (codigoDeCombo !== null) {
+      agregarCombo()
+      return
+    }
     if (!borrador) {
       setProblema('Elige el servicio.')
       return
@@ -58,16 +101,13 @@ export function PagarServicios() {
       setProblema(p)
       return
     }
-    const clave = claveDeServicio(borrador.servicio.tipo, borrador.servicio.codigo, borrador.vehiculo?.placa ?? null)
-    if (items.some((i) => i.conceptKey === clave)) {
+    const clave = claveDelRenglon(borrador)
+    if (renglones.some((r) => claveDelRenglon(r) === clave)) {
       setProblema('Ese servicio ya está en el pago.')
       return
     }
     setRenglones([...renglones, borrador])
-    setServicio('')
-    setVehiculo('')
-    setValor('')
-    setProblema(null)
+    limpiar()
   }
 
   return (
@@ -99,6 +139,11 @@ export function PagarServicios() {
                     }}
                   >
                     <option value="">Elige el servicio</option>
+                    {combos.map((c) => (
+                      <option key={c.codigo} value={COMBO + c.codigo}>
+                        {c.nombre}
+                      </option>
+                    ))}
                     {ofrecidos.map((s) => (
                       <option key={`${s.tipo}:${s.codigo}`} value={`${s.tipo}:${s.codigo}`}>
                         {s.nombre}
@@ -122,7 +167,16 @@ export function PagarServicios() {
                   </select>
                 )}
               </Campo>
-              {fijo !== null ? (
+              {codigoDeCombo !== null ? (
+                comboElegido ? (
+                  <p className="pago__modalidad">
+                    Valor del combo: {pesos(comboElegido.precio)}. Por separado cuesta {pesos(comboElegido.precioNormal)}: ahorras{' '}
+                    {pesos(descuentoDelCombo(comboElegido))}.
+                  </p>
+                ) : (
+                  delVehiculo && <p className="pago__modalidad">Ese vehículo no tiene este combo.</p>
+                )
+              ) : fijo !== null ? (
                 <p className="pago__modalidad">Valor del servicio: {pesos(fijo)}</p>
               ) : elegido?.tipo === 'Facturacion' ? (
                 borrador && sinPrecio(borrador) && <p className="pago__modalidad">{SIN_PRECIO}</p>
@@ -152,14 +206,23 @@ export function PagarServicios() {
                   <caption>Lo que vas a pagar</caption>
                   <tbody>
                     {renglones.map((r, i) => (
-                      <tr key={items[i]?.conceptKey}>
+                      <tr key={claveDelRenglon(r)}>
                         <td>{descripcionDelRenglon(r)}</td>
-                        <td>{pesos(items[i]?.amount ?? 0)}</td>
+                        <td>{pesos(valorDelRenglon(r))}</td>
                         <td>
                           <button type="button" className="boton boton--enlace" onClick={() => setRenglones(renglones.filter((_, j) => j !== i))}>
                             Quitar
                           </button>
                         </td>
+                      </tr>
+                    ))}
+                    {aplicados.map((a) => (
+                      <tr key={`${a.vehiculo.placa}:${a.combo.codigo}`}>
+                        <td>
+                          Descuento {a.combo.nombre} · {a.vehiculo.placa}
+                        </td>
+                        <td>−{pesos(descuentoDelCombo(a.combo))}</td>
+                        <td />
                       </tr>
                     ))}
                   </tbody>
@@ -182,7 +245,7 @@ export function PagarServicios() {
         ) : (
           <Resumen
             items={items}
-            conceptos={renglones.map((r, i) => ({ conceptKey: items[i]?.conceptKey ?? '', description: descripcionDelRenglon(r) }))}
+            conceptos={delPago.map((r) => ({ conceptKey: r.item.conceptKey, description: r.descripcion }))}
             destino={catalogo.destino}
             soporte={elegida?.support}
             alVolver={() => setPaso('armar')}

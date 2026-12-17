@@ -11,6 +11,7 @@ using IngenIA365ERP.Application.Inventory.Sales;
 using IngenIA365ERP.Application.Platform.Modules;
 using IngenIA365ERP.Application.Transport.Notifications;
 using IngenIA365ERP.Domain.Entities.Integration.Inbound;
+using IngenIA365ERP.Domain.Entities.Transport;
 using IngenIA365ERP.Domain.Enums.Integration;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Inventory;
@@ -196,13 +197,21 @@ public sealed class ProcessInboundTransactionCommandHandler(
                 "El cliente no tiene una persona responsable activa: las facturas se crean y confirman a su nombre.");
         using var enSuNombre = EnNombreDe(responsable);
 
-        // El servicio: el código del integrador por su equivalencia en la cooperativa.
-        var codigo = (correccion?.Servicio ?? pago.Servicio ?? string.Empty).Trim().ToUpperInvariant();
-        var servicioId = await db.InboundServiceMappings.AsNoTracking()
-            .Where(m => m.InboundClientId == cliente.Id && m.ExternalCode == codigo).Select(m => (int?)m.TransportServiceId).FirstOrDefaultAsync(ct);
-        var servicio = servicioId is int sid ? await db.TransportServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid && s.IsActive, ct) : null;
-        if (servicio is null)
-            return Desenlace.Revision(MotivosDeRevision.ServicioSinEquivalencia, $"El servicio «{codigo}» no tiene un servicio activo equivalente en la cooperativa.");
+        // El servicio: el código del integrador por su equivalencia en la cooperativa. Un combo («APP+RADIO») trae varios: una línea por servicio.
+        var codigos = CombosDeServicios.Leer((correccion?.Servicio ?? pago.Servicio ?? string.Empty).Trim().ToUpperInvariant());
+        var servicios = new List<TransportService>(codigos.Count);
+        foreach (var codigo in codigos)
+        {
+            var servicioId = await db.InboundServiceMappings.AsNoTracking()
+                .Where(m => m.InboundClientId == cliente.Id && m.ExternalCode == codigo).Select(m => (int?)m.TransportServiceId).FirstOrDefaultAsync(ct);
+            var equivalente = servicioId is int sid ? await db.TransportServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == sid && s.IsActive, ct) : null;
+            if (equivalente is null)
+                return Desenlace.Revision(MotivosDeRevision.ServicioSinEquivalencia, $"El servicio «{codigo}» no tiene un servicio activo equivalente en la cooperativa.");
+            if (servicios.All(s => s.Id != equivalente.Id)) servicios.Add(equivalente);
+        }
+        if (servicios.Count == 0) return Desenlace.Revision(MotivosDeRevision.ServicioSinEquivalencia, "El registro no trae el servicio.");
+        var servicio = servicios[0];
+        var esCombo = servicios.Count > 1;
 
         // El vehículo: la misma regla de la venta en caja (placa, lateral o número interno; un externo con su lateral y su placa).
         var referenciaDigitada = (correccion?.VehiculoReferencia ?? pago.Vehiculo?.Referencia ?? string.Empty).Trim();
@@ -231,9 +240,6 @@ public sealed class ProcessInboundTransactionCommandHandler(
         if (tipo is null || bodega is null)
             return Desenlace.Revision(MotivosDeRevision.SinPoliticaDeFacturacion,
                 "No hay una política de facturación de servicios vigente con tipo de documento y bodega válidos (Transporte › Servicios).");
-        var unidad = await facturas.UnidadBaseAsync(servicio.ProductPublicId, ct);
-        if (unidad is null) return Desenlace.Revision(MotivosDeRevision.ServicioSinEquivalencia, $"El producto del servicio {servicio.Name} no existe.");
-
         var (comprador, notaDelPagador) = await CompradorAsync(resuelta.Value.Valor, pago.Pagador, ct);
         var valor = pago.Valor ?? 0m;
         var notas = string.Join(" · ", new[]
@@ -242,14 +248,23 @@ public sealed class ProcessInboundTransactionCommandHandler(
             notaDelPagador,
             string.IsNullOrWhiteSpace(pago.Observacion) ? null : pago.Observacion.Trim(),
         }.Where(x => x is not null));
-        var linea = new SaveInventoryDraftLine(null, servicio.ProductPublicId, unidad.Value, 1m, Notes: Recortar(servicio.Name, 200))
+        // Un servicio suelto se factura por lo pagado. En un combo lo pagado es de todos: cada línea va a su precio —el pactado o el de la lista— y
+        // el descuento lo pone la promoción «Precio de paquete» de Comercial; la suma tiene que dar lo pagado.
+        var pactados = esCombo ? await PactadosAsync(resuelta.Value.Valor, servicios, fecha, ct) : new Dictionary<int, decimal>();
+        var lineas = new List<SaveInventoryDraftLine>(servicios.Count);
+        foreach (var s in servicios)
         {
-            AgreedPrice = valor,
-            ItemReference = resuelta.Value.Valor,
-        };
+            var unidad = await facturas.UnidadBaseAsync(s.ProductPublicId, ct);
+            if (unidad is null) return Desenlace.Revision(MotivosDeRevision.ServicioSinEquivalencia, $"El producto del servicio {s.Name} no existe.");
+            lineas.Add(new SaveInventoryDraftLine(null, s.ProductPublicId, unidad.Value, 1m, Notes: Recortar(s.Name, 200))
+            {
+                AgreedPrice = !esCombo ? valor : pactados.TryGetValue(s.Id, out var pactado) ? pactado : null,
+                ItemReference = resuelta.Value.Valor,
+            });
+        }
         SaveInventoryDraftRequest Borrador(DateOnly dia, IReadOnlyList<DocumentPaymentInput> pagos) =>
-            new(tipo.Value, dia, bodega, null, null, comprador, referencia, null, null, Recortar(notas, 1000), null, null, null, [linea],
-                Sales: new DatosDeVentaDelBorrador(null, null, null, pagos));
+            new(tipo.Value, dia, bodega, null, null, comprador, referencia, null, null, Recortar(notas, 1000), null, null, null, lineas,
+                Sales: new DatosDeVentaDelBorrador(null, null, null, pagos) { TotalCobrado = esCombo ? valor : null });
 
         // 1. Borrador sin pagos, para que Comercial precifique (con el día del pago; si ese mes está cerrado, con el de hoy).
         var guardado = await sender.Send(new SaveInventoryDraftCommand(existente?.PublicId, DocumentClassGroup.Sales, Borrador(fecha, [])) { OperationKey = Guid.NewGuid() }, ct);
@@ -262,7 +277,7 @@ public sealed class ProcessInboundTransactionCommandHandler(
         var precificada = await facturas.PorPublicIdAsync(guardado.Value.PublicId, ct);
         if (precificada is null || Math.Abs(precificada.AmountDue - valor) > 0.005m)
             return Desenlace.Revision(MotivosDeRevision.ValorNoCuadra,
-                $"La venta suma {precificada?.AmountDue:N2} y el pago fue de {valor:N2}: revise el producto y sus impuestos.");
+                $"La venta suma {precificada?.AmountDue:N2} y el pago fue de {valor:N2}: revise el producto y sus impuestos{(esCombo ? ", y la promoción del combo" : "")}.");
 
         // 2. El pago con el medio del cliente (sin arqueo: no pide caja, research R2); 3. la confirmación con la decisión del aviso.
         var pagoDelDocumento = new DocumentPaymentInput(medio.Value, valor,
@@ -383,12 +398,25 @@ public sealed class ProcessInboundTransactionCommandHandler(
         return (null, $"Pagador {pagador.TipoDocumento} {pagador.Numero}{nombre}".Trim());
     }
 
-    /// <summary>La venta quedó confirmada: se enlaza su cargo y se dice qué pasó con el aviso.</summary>
+    /// <summary>El precio pactado que las suscripciones del vehículo tienen ese día, por servicio.</summary>
+    private async Task<Dictionary<int, decimal>> PactadosAsync(string placa, IReadOnlyList<TransportService> servicios, DateOnly dia, CancellationToken ct)
+    {
+        var ids = servicios.Select(s => s.Id).ToList();
+        var suscripciones = await db.VehicleSubscriptions.AsNoTracking().Include(x => x.Prices)
+            .Where(x => x.Vehicle!.Plate == placa && x.Vehicle.Status != VehicleStatus.Retired && ids.Contains(x.ServiceId)
+                && x.From <= dia && (x.To == null || x.To >= dia)).ToListAsync(ct);
+        var precios = new Dictionary<int, decimal>();
+        foreach (var s in suscripciones)
+            if (s.Prices.FirstOrDefault(p => !p.IsDeleted && p.VigenteEn(dia)) is { } precio) precios[s.ServiceId] = precio.Price;
+        return precios;
+    }
+
+    /// <summary>La venta quedó confirmada: se enlaza su cargo y se dice qué pasó con el aviso. De un combo, el primero que se avisó.</summary>
     private async Task<Desenlace> FacturadoAsync(Guid documento, DecisionDeAviso decision, CancellationToken ct)
     {
         var factura = await facturas.PorPublicIdAsync(documento, ct);
         var cargo = await db.ServiceCharges.AsNoTracking().Where(c => c.InvoicePublicId == documento && c.Origin == ChargeOrigin.Sale)
-            .OrderBy(c => c.Id).Select(c => new { c.PublicId, c.Status, c.ReviewFlag, c.NotifiedRequestPublicId, ConConector = c.Service!.ConnectorId != null })
+            .OrderBy(c => c.NotifiedRequestPublicId == null).ThenBy(c => c.Id).Select(c => new { c.PublicId, c.Status, c.ReviewFlag, c.NotifiedRequestPublicId, ConConector = c.Service!.ConnectorId != null })
             .FirstOrDefaultAsync(ct);
 
         (InboundNoticeStatus Estado, string? Motivo) aviso = cargo switch

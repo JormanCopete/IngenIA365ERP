@@ -55,6 +55,11 @@ public sealed record PrecioFijado(int? PriceListId, decimal ListPrice, bool Incl
 /// <c>Redondeo.Montos</c>. Antes la oficina lo calculaba con una precificación previa a dos decimales fijos y el POS sobre todas las
 /// líneas, promociones incluidas. Si llegan <see cref="DescuentoPorTotal"/> y la fracción, manda el valor.
 /// </para>
+/// <para>
+/// <see cref="TotalCobrado"/> (2026-12-16): lo que la persona ya pagó por esta venta. Con una promoción, el redondeo de cada línea puede dejar
+/// el total a un centavo o dos de ese valor; hasta <see cref="PrecificacionDeVenta.CentavosDelRedondeo"/> la diferencia va al bruto de la línea
+/// mayor, visible en su residuo. Una diferencia más grande no se toca: la venta no cuadra y lo dice quien la pidió.
+/// </para>
 /// </summary>
 public sealed record PedidoDePrecificacion(
     DateOnly Fecha,
@@ -66,7 +71,8 @@ public sealed record PedidoDePrecificacion(
     IReadOnlyList<LineaAPrecificar> Lineas,
     decimal? DescuentoPorTotal = null,
     string? MunicipioDane = null,
-    decimal? DescuentoPorTotalFraccion = null);
+    decimal? DescuentoPorTotalFraccion = null,
+    decimal? TotalCobrado = null);
 
 /// <summary>
 /// Un descuento de la línea tal como irá a <c>INV_DocumentLineDiscounts</c> (nuevo). I6 (T875): <see cref="Source"/> =
@@ -159,6 +165,9 @@ public sealed record VentaPrecificada(
 /// </summary>
 public sealed class PrecificacionDeVenta(IApplicationDbContext db, LectorDeCatalogoTributario catalogo, ILectorDeParametros parametros)
 {
+    /// <summary>Lo más que se ajusta por redondeo contra lo ya cobrado.</summary>
+    public const decimal CentavosDelRedondeo = 0.05m;
+
     private readonly LectorDePromocionesVigentes promociones = new(db);
 
     public async Task<Result<VentaPrecificada>> PrecificarAsync(PedidoDePrecificacion pedido, CancellationToken ct)
@@ -352,6 +361,19 @@ public sealed class PrecificacionDeVenta(IApplicationDbContext db, LectorDeCatal
                     sinDescuento[i].Residuo = partes[i];
                     sinDescuento[i].Gross += partes[i];
                 }
+            }
+        }
+
+        // Los centavos del redondeo contra lo que ya se cobró (un combo pagado en línea).
+        if (pedido.TotalCobrado is { } cobrado)
+        {
+            var retenido = resultado.Renglones.Where(r => r.EsRetencion).Sum(r => r.Amount);
+            var diferencia = cobrado - (borradores.Sum(b => b.Gross - b.Descuentos.Sum(d => d.Amount) + b.Tax) - retenido);
+            if (diferencia != 0m && Math.Abs(diferencia) <= CentavosDelRedondeo)
+            {
+                var mayor = borradores.OrderByDescending(b => b.Gross).ThenBy(b => b.Linea.LineNumber).First();
+                mayor.Residuo += diferencia;
+                mayor.Gross += diferencia;
             }
         }
 
