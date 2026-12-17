@@ -91,7 +91,7 @@ public static class UserSettingKeys
 
     /// <summary>
     /// 2026-11-13 (pedido del dueño): las columnas que el usuario ve en el estado de cuenta de Cartera, JSON con los códigos de
-    /// <see cref="Lending.PersonStatement.ColumnasDelEstadoDeCuenta"/> en cualquier orden; sin fila = las de por defecto.
+    /// <see cref="IngenIA365ERP.Domain.Lending.PersonStatement.ColumnasDelEstadoDeCuenta"/> en cualquier orden; sin fila = las de por defecto.
     /// </summary>
     public const string ColumnasEstadoDeCuenta = "cartera.estado-de-cuenta.columnas";
 
@@ -112,6 +112,16 @@ public static class UserSettingKeys
 
     /// <summary>2026-11-16: si los valores del estado de cuenta se ven con centavos (<c>si</c> | <c>no</c>; sin fila = no).</summary>
     public const string DecimalesEstadoDeCuenta = "cartera.estado-de-cuenta.decimales";
+
+    /// <summary>
+    /// 2026-12-17 (pedido del dueño): las columnas que salen en el PDF y el Word del estado de cuenta, JSON con los códigos de
+    /// <see cref="IngenIA365ERP.Domain.Lending.PersonStatement.ColumnasDelEstadoDeCuenta"/>; salen las que caben (<see cref="IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta"/>).
+    /// Sin fila = las de por defecto de la hoja.
+    /// </summary>
+    public const string ColumnasHojaEstadoDeCuenta = "cartera.estado-de-cuenta.columnas-hoja";
+
+    /// <summary>2026-12-17: cómo va la hoja del PDF y del Word (<c>vertical</c> | <c>horizontal</c>; sin fila = vertical).</summary>
+    public const string HojaEstadoDeCuenta = "cartera.estado-de-cuenta.hoja";
 
     /// <summary>
     /// 2026-11-23 (pedido del dueño): cómo imprime la caja el recibo al confirmarlo (<c>preguntar</c> | <c>tirilla</c> | <c>carta</c>; sin fila =
@@ -140,7 +150,7 @@ public static class UserSettingKeys
         new HashSet<string>(StringComparer.Ordinal)
         {
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento,
-            TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
+            TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ColumnasHojaEstadoDeCuenta, HojaEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
         };
 
     public static bool EsValida(string clave) =>
@@ -162,6 +172,8 @@ public static class UserSettingKeys
             [LibroAuxiliarSoloMovimiento] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
             [TamanoTextoEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal) { "pequeno", "normal", "grande" },
             [DecimalesEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
+            [HojaEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal)
+                { IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta.Vertical, IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta.Horizontal },
             [ImpresionReciboCaja] = new HashSet<string>(StringComparer.Ordinal) { "preguntar", "tirilla", "carta" },
             [BalanceDePruebaPresentacion] = new HashSet<string>(StringComparer.Ordinal) { "debito-credito", "naturaleza" },
         };

@@ -42,4 +42,24 @@ public class FormatoDelEstadoDeCuentaTests
         Assert.Equal("1.501", saldo.Valor(producto, false));
         Assert.Equal("1.500,50", saldo.Valor(producto, true));
     }
+
+    /// <summary>2026-12-17: los aportes pendientes entran a los conceptos y a su total.</summary>
+    [Fact]
+    public void Los_conceptos_suman_los_aportes_pendientes()
+    {
+        var totales = new TotalesDelEstadoDeCuentaDto(1_000m, 1_200m, 0m, 0, 0m, 0m, ConceptoCapital: 1_000m) { ParaCancelarEnCreditos = 1_000m, AportesPendientes = 200m };
+        Assert.Equal(1_200m, totales.TotalDeConceptos);
+        Assert.Contains(totales.Conceptos, c => c.Nombre == "Cuotas de aportes pendientes");
+    }
+
+    /// <summary>2026-12-17: una columna que no cabe en la hoja no se puede marcar, y al pasar a la hoja angosta salen las que sobran.</summary>
+    [Fact]
+    public void La_hoja_admite_solo_lo_que_cabe()
+    {
+        Assert.True(HojaDelEstadoDeCuenta.Ocupado(HojaDelEstadoDeCuenta.PorDefecto) <= HojaDelEstadoDeCuenta.AnchoVertical);
+        Assert.False(HojaDelEstadoDeCuenta.Cabe("oficina", HojaDelEstadoDeCuenta.PorDefecto, HojaDelEstadoDeCuenta.Vertical));
+        Assert.True(HojaDelEstadoDeCuenta.Cabe("oficina", HojaDelEstadoDeCuenta.PorDefecto, HojaDelEstadoDeCuenta.Horizontal));
+        var todas = ColumnasDelEstadoDeCuenta.Todas.Select(c => c.Codigo).ToList();
+        Assert.True(HojaDelEstadoDeCuenta.Ocupado(HojaDelEstadoDeCuenta.QueCaben(todas, HojaDelEstadoDeCuenta.Vertical)) <= HojaDelEstadoDeCuenta.AnchoVertical);
+    }
 }

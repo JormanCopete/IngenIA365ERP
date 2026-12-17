@@ -10,6 +10,7 @@
 @using IngenIA365ERP.Shared.Services.Pagos
 @using IngenIA365ERP.Shared.Services.Reportes
 @using IngenIA365ERP.Shared.Components.Reportes
+@using IngenIA365ERP.Shared.Components.Cartera.EstadoDeCuentaConElKit
 @using IngenIA365ERP.Shared.Pages.Cartera.Captaciones
 @implements IAsyncDisposable
 @inject EstadoDeCuentaDeLaPersonaClient EstadoDeCuenta
@@ -33,13 +34,18 @@
    información se desplaza por dentro y la barra de botones queda siempre a la vista; todo lo que abren los botones sale en un popup; cuotas
    pendientes del elegido (F3) y de todas las obligaciones (Shift+F3); F9 abre el producto completo en un popup con sus opciones (y los documentos
    firmados para reimprimir); impresión y PDF con el membrete de la cooperativa, Excel y correo; simulación de cancelación a una fecha; y los
-   botones de circulares de cobro, gestiones, solicitudes, novedades y cupo. *@
+   botones de circulares de cobro, gestiones, solicitudes, novedades y cupo.
+   2026-12-17 (pedido del dueño): PDF, Excel y Word con los botones de arriba; un texto propio, hasta 500 caracteres, que cierra lo que se imprime,
+   descarga o envía, y las columnas de la hoja (PDF, Word y correo) aparte de las de la pantalla, sólo las que caben. *@
 <PermissionGate Required="Lending.Loans.Read" MostrarAviso="true">
 <div class="pantalla-con-barra @FormatoDelEstadoDeCuenta.ClaseDeTamano(_tamano)">
     <div class="pantalla-cuerpo">
         <div class="page-header">
             <h3>Estado de cuenta</h3>
             <div class="toolbar">
+                <SfButton CssClass="e-outline" IconCss="e-icons e-export-pdf" Disabled="@(_estado is null || _carga.Activa)" OnClick="@(() => DescargarAsync("pdf"))">PDF</SfButton>
+                <SfButton CssClass="e-outline" IconCss="e-icons e-export-excel" Disabled="@(_estado is null || _carga.Activa)" OnClick="@(() => DescargarAsync("xlsx"))">Excel</SfButton>
+                <SfButton CssClass="e-outline" IconCss="e-icons e-export-word-1" Disabled="@(_estado is null || _carga.Activa)" OnClick="@(() => DescargarAsync("docx"))">Word</SfButton>
                 <SfButton CssClass="e-outline" IconCss="e-icons e-settings" OnClick="@AbrirVista">Vista</SfButton>
             </div>
         </div>
@@ -59,50 +65,8 @@
         <IndicadorDeCarga Cargando="@_carga.Activa">
             @if (_estado is { } e)
             {
-                <div class="info-card">
-                    <div class="cabecera-de-persona">
-                        <h4>@e.Persona.Nombre</h4>
-                        <span class="texto-apoyo">
-                            Documento @e.Persona.Documento · @(e.Persona.EsAsociado ? "Asociado" : "No asociado")
-                            @if (!string.IsNullOrWhiteSpace(e.Persona.Celular)) { <span> · Celular @e.Persona.Celular</span> }
-                            @if (!string.IsNullOrWhiteSpace(e.Persona.Correo)) { <span> · @e.Persona.Correo</span> }
-                            · Corte al @TextosDeCreditos.Fecha(e.Fecha)
-                        </span>
-                    </div>
-                    <div class="kpi-grid kpi-compacto">
-                        <div class="kpi-card"><span class="kpi-label">Saldo de créditos</span><span class="kpi-value">@V(e.Totales.SaldoDeCreditos)</span></div>
-                        <div class="kpi-card"><span class="kpi-label">Total para cancelar</span><span class="kpi-value">@V(e.Totales.ParaCancelar)</span></div>
-                        <div class="kpi-card" title="@(e.Totales.VencidoEnAportes > 0m ? $"Créditos {V(e.Totales.VencidoEnCreditos)} · aportes {V(e.Totales.VencidoEnAportes)}" : null)"><span class="kpi-label">Vencido</span><span class="kpi-value @(e.Totales.ValorVencido > 0 ? "texto-alerta" : "")">@V(e.Totales.ValorVencido)</span></div>
-                        <div class="kpi-card"><span class="kpi-label">Mora máxima (días)</span><span class="kpi-value @(e.Totales.DiasDeMoraMaximos > 0 ? "texto-alerta" : "")">@e.Totales.DiasDeMoraMaximos</span></div>
-                        <div class="kpi-card"><span class="kpi-label">Aportes</span><span class="kpi-value">@V(e.Totales.SaldoEnAportes)</span></div>
-                        <div class="kpi-card"><span class="kpi-label">Ahorros</span><span class="kpi-value">@V(e.Totales.SaldoEnAhorros)</span></div>
-                        @if (e.Totales.CupoDisponible is { } cupo)
-                        {
-                            <div class="kpi-card" title="@(e.Totales.CupoAsignado is { } asignado ? $"Cupo asignado {V(asignado)}" : null)">
-                                <span class="kpi-label">Cupo disponible</span><span class="kpi-value">@V(cupo)</span>
-                            </div>
-                        }
-                    </div>
-                    @if (e.Totales.ConResumenDeConceptos)
-                    {
-                        <p class="texto-apoyo">
-                            Lo que debe por concepto: capital @V(e.Totales.ConceptoCapital) · interés corriente @V(e.Totales.ConceptoInteresCorriente)
-                            · interés de mora @V(e.Totales.ConceptoInteresDeMora) · seguro @V(e.Totales.ConceptoSeguro)
-                            @if (e.Totales.ConceptoAdministracion is > 0m or < 0m) { <text>· administración @V(e.Totales.ConceptoAdministracion)</text> }
-                            · otros @V(e.Totales.ConceptoOtros)
-                            · <strong>total @V(e.Totales.TotalDeConceptos)</strong>
-                            @if (e.Totales.VencidoEnAportes > 0m) { <text>· aportes vencidos @V(e.Totales.VencidoEnAportes)</text> }
-                        </p>
-                    }
-                    else if (e.Totales.VencidoEnAportes > 0m)
-                    {
-                        @* 2026-12-03 (pedido del dueño): sin créditos, lo vencido de los aportes también se dice. *@
-                        <p class="texto-apoyo">Lo que debe: aportes vencidos @V(e.Totales.VencidoEnAportes)</p>
-                    }
-                </div>
-                @foreach (var aviso in e.Avisos) { <p class="aviso aviso-alerta">@aviso</p> }
-
-                <div class="tabla-desplazable">
+                <ResumenDeLaCuenta Cuenta="@e" Decimales="@_decimales" />
+                <div class="tabla-desplazable informe-compuesto">
                     <table class="data-grid tabla-compacta">
                         <thead>
                             <tr>
@@ -129,6 +93,11 @@
                 </div>
                 @if (Productos.Count == 0) { <p class="texto-tenue">La persona no tiene créditos ni cuentas@(_incluirCerrados ? "" : " vigentes") en su alcance.</p> }
                 else { <p class="texto-tenue">Elija un producto con clic (o Ctrl+↑ / Ctrl+↓) y mírelo por dentro con los botones de abajo o sus teclas. Doble clic: cuotas pendientes.</p> }
+                <label class="campo campo-ancho">Texto para el estado de cuenta
+                    <textarea class="e-input" rows="1" maxlength="@HojaDelEstadoDeCuenta.MaximoDelTexto" placeholder="Opcional: sale al final de lo que imprima, descargue o envíe"
+                              value="@_texto" @oninput="@(x => _texto = x.Value?.ToString())"></textarea>
+                    <span class="texto-apoyo">@(_texto?.Length ?? 0) de @HojaDelEstadoDeCuenta.MaximoDelTexto caracteres</span>
+                </label>
             }
             else if (_persona is null)
             {
@@ -154,7 +123,7 @@
                     </label>
                     <label class="campo-check"><input type="checkbox" checked="@_decimalesEnEdicion" @onchange="@(e => _decimalesEnEdicion = e.Value is true)" /> Ver centavos</label>
                 </div>
-                <h4>Columnas</h4>
+                <h4>En la pantalla, el Excel y Ctrl+P</h4>
                 <div class="rejilla-checks">
                     @foreach (var c in ColumnasDelEstadoDeCuenta.Todas)
                     {
@@ -162,8 +131,29 @@
                         <label class="campo-check"><input type="checkbox" checked="@_columnasEnEdicion.Contains(columna.Codigo)" @onchange="@(e => MarcarColumna(columna.Codigo, e.Value is true))" /> @ColumnasDelEstadoDeCuenta.NombreLargo(columna)</label>
                     }
                 </div>
+                <h4>En el PDF, el Word y el correo</h4>
+                <div class="toolbar">
+                    <label class="campo">Hoja
+                        <select class="e-input" value="@_hojaEnEdicion" @onchange="@(e => CambiarHoja(e.Value?.ToString() ?? HojaDelEstadoDeCuenta.Vertical))">
+                            @foreach (var (codigo, nombre) in HojaDelEstadoDeCuenta.Orientaciones) { <option value="@codigo">@nombre</option> }
+                        </select>
+                    </label>
+                    <div class="espacio-de-la-hoja">
+                        <span>@($"Espacio usado: {PorcentajeDeLaHoja} %")</span>
+                        <progress max="100" value="@PorcentajeDeLaHoja" aria-label="Espacio usado de la hoja"></progress>
+                        <span class="texto-apoyo">La columna que no cabe queda apagada.</span>
+                    </div>
+                </div>
+                <div class="rejilla-checks">
+                    @foreach (var c in ColumnasDelEstadoDeCuenta.Todas)
+                    {
+                        var columna = c;
+                        var marcada = _columnasDeLaHojaEnEdicion.Contains(columna.Codigo);
+                        <label class="campo-check"><input type="checkbox" checked="@marcada" disabled="@(!marcada && !HojaDelEstadoDeCuenta.Cabe(columna.Codigo, _columnasDeLaHojaEnEdicion, _hojaEnEdicion))" @onchange="@(e => MarcarColumnaDeLaHoja(columna.Codigo, e.Value is true))" /> @ColumnasDelEstadoDeCuenta.NombreLargo(columna)</label>
+                    }
+                </div>
                 <div class="popup-acciones">
-                    <SfButton CssClass="e-flat" OnClick="@(() => _columnasEnEdicion = [.. ColumnasDelEstadoDeCuenta.PorDefecto])">Columnas de por defecto</SfButton>
+                    <SfButton CssClass="e-flat" OnClick="@ColumnasDeFabrica">Columnas de por defecto</SfButton>
                     <SfButton CssClass="e-flat" OnClick="@(() => _mostrarVista = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" Disabled="@_guardando.Activa" OnClick="@GuardarVistaAsync">Guardar</SfButton>
                 </div>
@@ -471,7 +461,7 @@
     private sealed record MovimientoDelAuxiliar(FilaDelLibroDto Fila, decimal Debito, decimal Credito, decimal Saldo);
 
     private static readonly string[] TeclasRegistradas =
-        ["F2", "F3", "Shift+F3", "F4", "F6", "F7", "F8", "F9", "Escape", "Ctrl+ArrowDown", "Ctrl+ArrowUp", "Ctrl+P", "Ctrl+Alt+D", "Ctrl+Alt+E",
+        ["F2", "F3", "Shift+F3", "F4", "F6", "F7", "F8", "F9", "Escape", "Ctrl+ArrowDown", "Ctrl+ArrowUp", "Ctrl+P", "Ctrl+Alt+D", "Ctrl+Alt+E", "Ctrl+Alt+W",
          "Ctrl+Alt+M", "Ctrl+Alt+C", "Ctrl+Alt+S", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+O", "Ctrl+Alt+N", "Ctrl+Alt+U"];
 
     private readonly EstadoDeCarga _carga = new(), _cargaDetalle = new(), _guardando = new(), _cargaSeccion = new(), _cargaSimulacion = new();
@@ -484,6 +474,15 @@
     private bool _incluirCerrados, _mostrarVista, _puedeEnviar, _movimientosTruncados, _mostrarSimulacion;
     private List<string> _columnas = [.. ColumnasDelEstadoDeCuenta.PorDefecto], _columnasEnEdicion = [];
     private string _tamano = "normal", _tamanoEnEdicion = "normal";
+
+    // 2026-12-17 (pedido del dueño): el PDF y el Word llevan sus propias columnas, las que caben en la hoja; el Excel y Ctrl+P, las de la pantalla.
+    private List<string> _columnasDeLaHoja = [.. HojaDelEstadoDeCuenta.PorDefecto], _columnasDeLaHojaEnEdicion = [];
+    private string _hoja = HojaDelEstadoDeCuenta.Vertical, _hojaEnEdicion = HojaDelEstadoDeCuenta.Vertical;
+
+    /// <summary>2026-12-17 (pedido del dueño): el texto que cierra lo que se imprime, descarga o envía. Es de esta persona: al cambiarla se borra, y no se guarda.</summary>
+    private string? _texto;
+
+    private int PorcentajeDeLaHoja => 100 * HojaDelEstadoDeCuenta.Ocupado(_columnasDeLaHojaEnEdicion) / HojaDelEstadoDeCuenta.AnchoUtil(_hojaEnEdicion);
     private bool _decimales, _decimalesEnEdicion;
     private Detalle _detalle = Detalle.Ninguno;
     private EstadoDeCuentaDto? _estadoDelCredito;
@@ -577,6 +576,7 @@
             new("Ctrl+P", "imprimir", ImprimirAsync, () => ConEstado, TeclaVisible: "Ctrl+P"),
             new("Ctrl+Alt+D", "PDF", () => DescargarAsync("pdf"), () => ConEstado),
             new("Ctrl+Alt+E", "Excel", () => DescargarAsync("xlsx"), () => ConEstado),
+            new("Ctrl+Alt+W", "Word", () => DescargarAsync("docx"), () => ConEstado),
             new("Ctrl+Alt+M", "enviar por correo", EnviarPorCorreoAsync, () => ConEstado && _puedeEnviar,
                 PorQueNo: () => _estado is null ? "Consulte primero a una persona." : _puedeEnviar ? null : "No tiene el permiso de emitir documentos de Cartera."),
             new("Ctrl+Alt+C", "vista", () => { AbrirVista(); return Task.CompletedTask; }),
@@ -591,6 +591,8 @@
             if (p.ColumnasEstadoDeCuenta is { Count: > 0 } guardadas) _columnas = [.. ColumnasDelEstadoDeCuenta.Elegidas(guardadas).Select(c => c.Codigo)];
             _tamano = p.TamanoTextoEstadoDeCuenta;
             _decimales = p.DecimalesEstadoDeCuenta;
+            _hoja = p.HojaEstadoDeCuenta;
+            _columnasDeLaHoja = [.. HojaDelEstadoDeCuenta.QueCaben(p.ColumnasHojaEstadoDeCuenta, _hoja)];
         }
     }
 
@@ -638,6 +640,7 @@
 
     private async Task ElegirPersonaAsync(PersonSearchPicker.PersonSearchItem? persona)
     {
+        if (persona?.PublicId != _persona?.PublicId) _texto = null;
         _persona = persona;
         _estado = null;
         _elegido = null;
@@ -674,7 +677,30 @@
         _columnasEnEdicion = [.. Visibles.Select(c => c.Codigo)];
         _tamanoEnEdicion = _tamano;
         _decimalesEnEdicion = _decimales;
+        _columnasDeLaHojaEnEdicion = [.. _columnasDeLaHoja];
+        _hojaEnEdicion = _hoja;
         _mostrarVista = true;
+    }
+
+    /// <summary>Marca una columna para la hoja si cabe; la que no cabe no entra.</summary>
+    private void MarcarColumnaDeLaHoja(string codigo, bool marcada)
+    {
+        _columnasDeLaHojaEnEdicion.Remove(codigo);
+        if (marcada && HojaDelEstadoDeCuenta.Cabe(codigo, _columnasDeLaHojaEnEdicion, _hojaEnEdicion)) _columnasDeLaHojaEnEdicion.Add(codigo);
+    }
+
+    /// <summary>Al pasar a una hoja más angosta salen las columnas que ya no caben.</summary>
+    private void CambiarHoja(string hoja)
+    {
+        _hojaEnEdicion = hoja;
+        if (_columnasDeLaHojaEnEdicion.Count > 0) _columnasDeLaHojaEnEdicion = [.. HojaDelEstadoDeCuenta.QueCaben(_columnasDeLaHojaEnEdicion, hoja)];
+    }
+
+    /// <summary>Las columnas de fábrica, en la pantalla y en la hoja.</summary>
+    private void ColumnasDeFabrica()
+    {
+        _columnasEnEdicion = [.. ColumnasDelEstadoDeCuenta.PorDefecto];
+        _columnasDeLaHojaEnEdicion = [.. HojaDelEstadoDeCuenta.PorDefecto];
     }
 
     private void MarcarColumna(string codigo, bool marcada)
@@ -687,16 +713,21 @@
     {
         using var guardando = _guardando.Iniciar();
         var codigos = ColumnasDelEstadoDeCuenta.Elegidas(_columnasEnEdicion).Select(c => c.Codigo).ToList();
+        var deLaHoja = HojaDelEstadoDeCuenta.QueCaben(_columnasDeLaHojaEnEdicion, _hojaEnEdicion).ToList();
         var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?>
         {
             ["cartera.estado-de-cuenta.columnas"] = JsonSerializer.Serialize(codigos),
             ["cartera.estado-de-cuenta.tamano-texto"] = _tamanoEnEdicion,
             ["cartera.estado-de-cuenta.decimales"] = _decimalesEnEdicion ? "si" : "no",
+            ["cartera.estado-de-cuenta.columnas-hoja"] = JsonSerializer.Serialize(deLaHoja),
+            ["cartera.estado-de-cuenta.hoja"] = _hojaEnEdicion,
         });
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar la vista."); return; }
         _columnas = codigos;
         _tamano = _tamanoEnEdicion;
         _decimales = _decimalesEnEdicion;
+        _columnasDeLaHoja = deLaHoja;
+        _hoja = _hojaEnEdicion;
         _mostrarVista = false;
         await Notification.SuccessAsync("Vista guardada.");
     }
@@ -1043,7 +1074,7 @@
         var t = e.Totales;
         html.Append("<div class=\"kpis\">");
         AgregarKpi(html, "Saldo de créditos", V(t.SaldoDeCreditos));
-        AgregarKpi(html, "Total para cancelar", V(t.ParaCancelar));
+        AgregarKpi(html, "Total para cancelar", V(t.ParaCancelar) + (t.AportesPendientes > 0m ? $" (aportes {V(t.AportesPendientes)})" : ""));
         AgregarKpi(html, "Vencido", V(t.ValorVencido) + (t.VencidoEnAportes > 0m ? $" (aportes {V(t.VencidoEnAportes)})" : ""));
         AgregarKpi(html, "Mora máxima", $"{t.DiasDeMoraMaximos} días");
         AgregarKpi(html, "Aportes", V(t.SaldoEnAportes));
@@ -1060,18 +1091,14 @@
             html.Append("</tr>");
         }
         html.Append("</tbody></table>");
-        if (t.ConResumenDeConceptos)
+        if (t.Conceptos.Count > 0)
         {
             html.Append("<h2>Resumen por concepto</h2><table class=\"resumen\"><tbody>");
-            foreach (var (nombre, valor) in new (string, decimal?)[]
-                     {
-                         ("Capital", t.ConceptoCapital), ("Interés corriente", t.ConceptoInteresCorriente), ("Interés de mora", t.ConceptoInteresDeMora),
-                         ("Seguro", t.ConceptoSeguro), ("Administración", t.ConceptoAdministracion), ("Otros", t.ConceptoOtros),
-                     }.Where(x => x.Item1 != "Administración" || x.Item2 is > 0m or < 0m))
-                html.Append($"<tr><td>{H(nombre)}</td><td class=\"n\">{V(valor)}</td></tr>");
+            foreach (var (nombre, valor) in t.Conceptos) html.Append($"<tr><td>{H(nombre)}</td><td class=\"n\">{V(valor)}</td></tr>");
             html.Append($"</tbody><tfoot><tr><th>Total</th><th class=\"n\">{V(t.TotalDeConceptos)}</th></tr></tfoot></table>");
         }
         foreach (var aviso in e.Avisos) html.Append($"<p class=\"nota\">{H(aviso)}</p>");
+        if (!string.IsNullOrWhiteSpace(_texto)) html.Append($"<p class=\"texto-final\">{H(_texto.Trim())}</p>");
         if (!await Impresion.ImprimirAsync(Documento(html.ToString()), $"Estado de cuenta {e.Persona.Documento}"))
             await Notification.WarningAsync("No se pudo abrir la impresión en este equipo: use el PDF (Ctrl+Alt+D).");
     }
@@ -1157,13 +1184,15 @@
         + "h2{font-size:12px;color:#4a1c63;margin:10px 0 4px}table{border-collapse:collapse;width:100%;margin-top:4px}"
         + "th,td{border-bottom:1px solid #e3d9ea;padding:3px 5px;text-align:left}th{background:#ede4f3;color:#3a1450;font-weight:600}"
         + "tfoot th{background:#f5f0f8}.n{text-align:right;white-space:nowrap}table.resumen{width:50%}.nota{color:#6b5a78;font-size:9px}"
+        + ".texto-final{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #4a1c63;background:#f5f0f8;padding:6px 10px;margin-top:12px;font-size:11px}"
         + "</style></head><body>" + cuerpo + "</body></html>";
 
     private async Task DescargarAsync(string formato)
     {
         if (_estado is not { } e) return;
         using var carga = _carga.Iniciar();
-        var r = await EstadoDeCuenta.DescargarAsync(formato, e.Persona.PublicId, _fecha, Visibles.Select(c => c.Codigo).ToList(), _incluirCerrados, _decimales);
+        var r = await EstadoDeCuenta.DescargarAsync(new ExportacionDelEstadoDeCuentaRequest(e.Persona.PublicId, formato, _fecha,
+            formato == "xlsx" ? Visibles.Select(c => c.Codigo).ToList() : _columnasDeLaHoja, _incluirCerrados, _decimales, _hoja == HojaDelEstadoDeCuenta.Horizontal, _texto));
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar el estado de cuenta."); return; }
         await Descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);
     }
@@ -1189,7 +1218,8 @@
             return;
         }
         using var carga = _carga.Iniciar();
-        var r = await EstadoDeCuenta.EnviarPorCorreoAsync(e.Persona.PublicId, _fecha, Visibles.Select(c => c.Codigo).ToList(), _incluirCerrados, _decimales, _claveDeEnvio);
+        var r = await EstadoDeCuenta.EnviarPorCorreoAsync(new EnvioDelEstadoDeCuentaRequest(e.Persona.PublicId, _fecha, _columnasDeLaHoja, _incluirCerrados, _decimales,
+            _hoja == HojaDelEstadoDeCuenta.Horizontal, _texto), _claveDeEnvio);
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar el estado de cuenta."); return; }
         _claveDeEnvio = new();
         await Notification.SuccessAsync($"Estado de cuenta enviado a {r.Value.SentTo}.");

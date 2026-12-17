@@ -24,7 +24,7 @@ namespace IngenIA365ERP.API.Endpoints.Lending;
 /// (<see cref="EstadoDeCuentaDeLaPersonaReport"/>) y acepta <c>decimals</c>.</item>
 /// <item>2026-11-16 (pedido del dueño): <c>GET /sections/{section}?personPublicId=&amp;date=</c>, una sección por persona como tabla
 /// (<see cref="GetPersonStatementSectionQuery"/>; cada una con el permiso de su módulo, <see cref="SeccionesDelEstadoDeCuenta.Todas"/>);
-/// <c>GET /pdf</c> y <c>GET /xlsx</c> con los filtros de la consulta más <c>columns</c> y <c>decimals</c>, con los permisos y la auditoría de exportar
+/// <c>POST /export</c> (PDF, Word o Excel; hasta el 2026-12-17, <c>GET /pdf</c> y <c>GET /xlsx</c>, que siguen) con los filtros de la consulta, con los permisos y la auditoría de exportar
 /// la vista <c>person-statement</c>; y la simulación de cancelación a una fecha (<see cref="SimulatePersonPayoffQuery"/>): <c>POST /payoff-simulation</c>
 /// y <c>/payoff-simulation/pdf</c> (<c>Lending.Payoffs.Read</c>) y <c>/payoff-simulation/send</c> (<c>Lending.Documents.Issue</c>, con clave).</item>
 /// </list>
@@ -59,49 +59,34 @@ public class PersonStatementEndpoints : ICarterModule
                 .RequirePermission(seccion.Permiso);
         }
 
-        // El PDF con membrete y el Excel: lo mismo que exportar la vista person-statement (ver, exportar, leer créditos y datos personales).
-        estado.MapGet("/pdf", async (Guid personPublicId, DateOnly? date, string? columns, bool? includeClosed, bool? decimals, ISender sender,
-                LendingAuditEmitter auditoria, IDateTimeService reloj, CancellationToken ct) =>
-            {
-                var leido = await sender.Send(new GetPersonAccountStatementQuery(personPublicId, date, includeClosed ?? false), ct);
-                if (leido.IsFailure) return (object)leido;
-                var e = leido.Value;
-                var elegidas = Columnas(columns);
-                var pdf = EstadoDeCuentaDeLaPersonaReport.Generate(e, elegidas, decimals ?? false, reloj.AhoraLocal);
-                await auditoria.EmitirExportacionAsync(PersonStatementReportQueryHandler.Vista.Key,
-                    new { person = personPublicId, date = e.Fecha, columns = elegidas, includeClosed = includeClosed ?? false, decimals = decimals ?? false },
-                    "pdf", e.Productos.Count, ct);
-                return Results.File(pdf, "application/pdf", $"{NombreDelArchivo(e)}.pdf");
-            })
-            .WithName("Lending_PersonStatement_Pdf")
+        // El PDF, el Word y el Excel: lo mismo que exportar la vista person-statement (ver, exportar, leer créditos y datos personales). Va por POST
+        // porque lleva el texto de quien lo emite, que no debe quedar en una dirección (2026-12-17).
+        estado.MapPost("/export", async (ExportacionRequest body, ISender sender, LendingAuditEmitter auditoria, IDateTimeService reloj, CancellationToken ct) =>
+                body.Format is EstadoDeCuentaDeLaPersonaReport.Pdf or EstadoDeCuentaDeLaPersonaReport.Word or EstadoDeCuentaDeLaPersonaReport.Excel
+                    ? await ExportarAsync(body, sender, auditoria, reloj, ct)
+                    : Result.Failure(new Error("Lending.PersonStatement.UnknownFormat", "El estado de cuenta se descarga en PDF, Word o Excel.")))
+            .WithName("Lending_PersonStatement_Export")
             .RequirePermission(LendingReportsRoutes.PermisoDeVer)
             .RequirePermission(LendingReportsRoutes.PermisoDeExportar)
             .RequirePermission(Leer)
             .RequirePermission(LendingReportsRoutes.PermisoDeDatosPersonales);
 
-        estado.MapGet("/xlsx", async (Guid personPublicId, DateOnly? date, string? columns, bool? includeClosed, ISender sender,
-                LendingAuditEmitter auditoria, CancellationToken ct) =>
-            {
-                var leido = await sender.Send(new GetPersonAccountStatementQuery(personPublicId, date, includeClosed ?? false), ct);
-                if (leido.IsFailure) return (object)leido;
-                var e = leido.Value;
-                var elegidas = Columnas(columns);
-                // Las notas de la tabla ya llevan el resumen de conceptos y el cupo (TablaDelEstadoDeCuenta.NotasDelResumen).
-                var tabla = TablaDelEstadoDeCuenta.Armar(e, elegidas);
-                var archivo = ExportadorDeTablas.Exportar(tabla, "xlsx", NombreDelArchivo(e));
-                await auditoria.EmitirExportacionAsync(PersonStatementReportQueryHandler.Vista.Key,
-                    new { person = personPublicId, date = e.Fecha, columns = elegidas, includeClosed = includeClosed ?? false }, "xlsx", tabla.Filas.Count, ct);
-                return Results.File(archivo.Contenido, archivo.TipoContenido, archivo.NombreArchivo);
-            })
-            .WithName("Lending_PersonStatement_Xlsx")
-            .RequirePermission(LendingReportsRoutes.PermisoDeVer)
-            .RequirePermission(LendingReportsRoutes.PermisoDeExportar)
-            .RequirePermission(Leer)
-            .RequirePermission(LendingReportsRoutes.PermisoDeDatosPersonales);
+        // Las rutas de antes, sin texto: las sigue usando una pestaña abierta con la versión anterior.
+        foreach (var formato in new[] { EstadoDeCuentaDeLaPersonaReport.Pdf, EstadoDeCuentaDeLaPersonaReport.Excel })
+            estado.MapGet($"/{formato}", async (Guid personPublicId, DateOnly? date, string? columns, bool? includeClosed, bool? decimals, ISender sender,
+                    LendingAuditEmitter auditoria, IDateTimeService reloj, CancellationToken ct) =>
+                    await ExportarAsync(new ExportacionRequest(personPublicId, formato, date, Columnas(columns), includeClosed, decimals, Landscape: true),
+                        sender, auditoria, reloj, ct))
+                .WithName(formato == EstadoDeCuentaDeLaPersonaReport.Pdf ? "Lending_PersonStatement_Pdf" : "Lending_PersonStatement_Xlsx")
+                .RequirePermission(LendingReportsRoutes.PermisoDeVer)
+                .RequirePermission(LendingReportsRoutes.PermisoDeExportar)
+                .RequirePermission(Leer)
+                .RequirePermission(LendingReportsRoutes.PermisoDeDatosPersonales);
 
         estado.MapPost("/send", async (EnvioRequest body, ISender sender, IEmailSender correo, LendingAuditEmitter auditoria, IDateTimeService reloj,
                 CancellationToken ct) =>
             {
+                if (!DocumentoDelEstadoDeCuenta.TextoAdmitido(body.Note)) return (object)TextoLargo();
                 var leido = await sender.Send(new GetPersonAccountStatementQuery(body.PersonPublicId, body.Date, body.IncludeClosed ?? false), ct);
                 if (leido.IsFailure) return (object)leido;
                 var e = leido.Value;
@@ -109,15 +94,16 @@ public class PersonStatementEndpoints : ICarterModule
                     return Result.Failure(new Error("Lending.PersonStatement.NoEmail",
                         $"{e.Persona.Nombre} no tiene correo registrado: regístrelo en su ficha antes de enviar el estado de cuenta."));
 
-                // 2026-11-16: el PDF con membrete, tarjetas y resumen de conceptos (antes, el genérico de ExportadorDeTablas).
-                var pdf = EstadoDeCuentaDeLaPersonaReport.Generate(e, body.Columns, body.Decimals ?? false, reloj.AhoraLocal);
+                var pdf = EstadoDeCuentaDeLaPersonaReport.Exportar(e, EstadoDeCuentaDeLaPersonaReport.Pdf, body.Columns, body.Landscape ?? false,
+                    body.Decimals ?? false, body.Note, reloj.AhoraLocal);
                 var cuerpo = $"<p>Hola, {System.Net.WebUtility.HtmlEncode(e.Persona.Nombre)}.</p>"
                              + $"<p>Adjuntamos su estado de cuenta al {e.Fecha:dd/MM/yyyy}.</p>"
                              + "<p>Si tiene alguna pregunta, comuníquese con la cooperativa.</p>";
                 await correo.SendAsync(new EmailMessage(e.Persona.Correo!, $"Estado de cuenta al {e.Fecha:dd/MM/yyyy}", cuerpo,
-                    Attachments: [new EmailAttachment($"{NombreDelArchivo(e)}.pdf", "application/pdf", pdf)]), ct);
+                    Attachments: [new EmailAttachment(pdf.NombreArchivo, pdf.TipoContenido, pdf.Contenido)]), ct);
                 await auditoria.EmitirExportacionAsync(PersonStatementReportQueryHandler.Vista.Key,
-                    new { person = body.PersonPublicId, date = e.Fecha, columns = body.Columns, decimals = body.Decimals ?? false, to = "titular" }, "email-pdf",
+                    new { person = body.PersonPublicId, date = e.Fecha, columns = body.Columns, decimals = body.Decimals ?? false,
+                        conTexto = DocumentoDelEstadoDeCuenta.Texto(body.Note) is not null, to = "titular" }, "email-pdf",
                     e.Productos.Count, ct);
                 return Results.Ok(new { sentTo = Enmascarar(e.Persona.Correo!), products = e.Productos.Count });
             })
@@ -176,7 +162,22 @@ public class PersonStatementEndpoints : ICarterModule
     private static IReadOnlyList<string> Columnas(string? columns) =>
         (columns ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static string NombreDelArchivo(EstadoDeCuentaDeLaPersonaDto e) => $"estado-de-cuenta-{e.Persona.Documento}-{e.Fecha:yyyyMMdd}";
+    /// <summary>Lee el estado de cuenta, lo pinta en el formato pedido y deja la exportación en la auditoría (que tuvo texto, no cuál).</summary>
+    private static async Task<object> ExportarAsync(ExportacionRequest body, ISender sender, LendingAuditEmitter auditoria, IDateTimeService reloj, CancellationToken ct)
+    {
+        if (!DocumentoDelEstadoDeCuenta.TextoAdmitido(body.Note)) return TextoLargo();
+        var leido = await sender.Send(new GetPersonAccountStatementQuery(body.PersonPublicId, body.Date, body.IncludeClosed ?? false), ct);
+        if (leido.IsFailure) return leido;
+        var e = leido.Value;
+        var archivo = EstadoDeCuentaDeLaPersonaReport.Exportar(e, body.Format, body.Columns, body.Landscape ?? false, body.Decimals ?? false, body.Note, reloj.AhoraLocal);
+        await auditoria.EmitirExportacionAsync(PersonStatementReportQueryHandler.Vista.Key,
+            new { person = body.PersonPublicId, date = e.Fecha, columns = body.Columns, includeClosed = body.IncludeClosed ?? false, decimals = body.Decimals ?? false,
+                conTexto = DocumentoDelEstadoDeCuenta.Texto(body.Note) is not null }, body.Format, e.Productos.Count, ct);
+        return Results.File(archivo.Contenido, archivo.TipoContenido, archivo.NombreArchivo);
+    }
+
+    private static Result TextoLargo() => Result.Failure(new Error(DocumentoDelEstadoDeCuenta.CodigoTextoLargo,
+        $"El texto para el estado de cuenta admite hasta {DocumentoDelEstadoDeCuenta.MaximoDelTexto} caracteres."));
 
     private static string NombreDeLaSimulacion(SimulacionDeCancelacionDto s) => $"simulacion-de-cancelacion-{s.Persona.Documento}-{s.Fecha:yyyyMMdd}";
 
@@ -191,9 +192,17 @@ public class PersonStatementEndpoints : ICarterModule
 
     /// <summary>
     /// El envío: la persona, la fecha, las columnas que se ven, si van los productos cerrados y (2026-11-16) si los valores van con centavos (por
-    /// defecto, sin ellos).
+    /// defecto, sin ellos). 2026-12-17: las columnas son las de la hoja, con su orientación, y el texto que cierra el PDF.
     /// </summary>
-    public sealed record EnvioRequest(Guid PersonPublicId, DateOnly? Date, IReadOnlyList<string>? Columns, bool? IncludeClosed, bool? Decimals = null);
+    public sealed record EnvioRequest(Guid PersonPublicId, DateOnly? Date, IReadOnlyList<string>? Columns, bool? IncludeClosed, bool? Decimals = null,
+        bool? Landscape = null, string? Note = null);
+
+    /// <summary>
+    /// La descarga (2026-12-17): el formato (<c>pdf</c>, <c>docx</c> o <c>xlsx</c>), las columnas, si la hoja va horizontal y el texto que cierra el documento
+    /// (hasta <see cref="DocumentoDelEstadoDeCuenta.MaximoDelTexto"/> caracteres).
+    /// </summary>
+    public sealed record ExportacionRequest(Guid PersonPublicId, string Format, DateOnly? Date, IReadOnlyList<string>? Columns, bool? IncludeClosed,
+        bool? Decimals = null, bool? Landscape = null, string? Note = null);
 
     /// <summary>La simulación (2026-11-16): la persona, los créditos (de ella como deudora, hasta 50), la fecha de pago y, para el PDF, los centavos.</summary>
     public sealed record SimulacionRequest(Guid PersonPublicId, IReadOnlyList<Guid>? Loans, DateOnly Date, bool? Decimals = null);

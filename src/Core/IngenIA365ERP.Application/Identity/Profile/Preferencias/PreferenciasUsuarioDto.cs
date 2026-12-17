@@ -15,6 +15,8 @@ namespace IngenIA365ERP.Application.Identity.Profile.Preferencias;
 /// <param name="EnterAvanza">Feature 022 (T031): si Enter pasa al siguiente campo. Sin fila guardada, encendido (Q3).</param>
 /// <param name="TamanoTextoEstadoDeCuenta">2026-11-16: pequeno | normal | grande en el estado de cuenta y el detalle de la caja.</param>
 /// <param name="DecimalesEstadoDeCuenta">2026-11-16: si los valores del estado de cuenta llevan centavos.</param>
+/// <param name="ColumnasHojaEstadoDeCuenta">2026-12-17: las columnas del PDF y del Word del estado de cuenta (vacío = las de por defecto).</param>
+/// <param name="HojaEstadoDeCuenta">2026-12-17: vertical | horizontal, la hoja del PDF y del Word del estado de cuenta.</param>
 /// <param name="BalanceDePruebaPresentacion">2026-11-29: debito-credito | naturaleza, cómo muestra los saldos el balance de prueba.</param>
 /// <param name="ImpresionReciboCaja">2026-11-23: preguntar | tirilla | carta, cómo imprime la caja el recibo al confirmarlo.</param>
 public sealed record PreferenciasUsuarioDto(
@@ -31,6 +33,8 @@ public sealed record PreferenciasUsuarioDto(
     bool LibroAuxiliarSoloMovimiento = false,
     string TamanoTextoEstadoDeCuenta = "normal",
     bool DecimalesEstadoDeCuenta = false,
+    IReadOnlyList<string>? ColumnasHojaEstadoDeCuenta = null,
+    string HojaEstadoDeCuenta = "vertical",
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
     IReadOnlyList<string>? ColumnasComprobantes = null);

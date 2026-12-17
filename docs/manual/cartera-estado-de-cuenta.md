@@ -8,17 +8,30 @@ rediseñado el 2026-11-16.
 
 - **F2** busca a la persona por documento, nombre o apellido. La fecha de corte es opcional (sin ella, hoy). «Incluir cancelados y cerrados»
   suma lo que ya terminó.
-- Arriba van los datos de la persona y el resumen: saldo de créditos, total para cancelar, vencido, mora máxima, aportes, ahorros y **cupo
+- Arriba van los datos de la persona y el resumen: total para cancelar (destacado), saldo de créditos, vencido, mora máxima, aportes, ahorros y **cupo
   disponible** (pase el ratón por encima para ver el asignado). Debajo, **lo que debe por concepto**: capital, interés corriente, interés de mora,
-  seguro, otros y el total.
+  seguro, otros, las cuotas de aportes pendientes y el total.
+- **Total para cancelar** (desde el 2026-12-17) es lo que cuesta cancelar los créditos como deudor **más las cuotas de aportes pendientes**, vencidas
+  o no: lo mismo que cobra la caja con «Todo para cancelar». Cuando hay aportes pendientes dice cuánto es de cada uno. Antes sólo sumaba los créditos
+  mientras «Vencido» sí llevaba los aportes, y lo vencido podía salir mayor que el total. Los créditos como codeudor no suman.
+- **Texto para el estado de cuenta**: hasta 500 caracteres que salen al final de lo que imprima, descargue o envíe. Es de la persona que está viendo:
+  al cambiarla se borra, y no se guarda.
 - La tabla de productos se recorre con clic o con **Ctrl+↑ / Ctrl+↓**; el elegido queda resaltado. La información se desplaza por dentro y la
   barra de botones de abajo queda siempre a la vista.
 
 ## 2. La vista de cada usuario
 
-**Vista (Ctrl+Alt+C)** abre un popup donde cada usuario elige qué columnas ve, el **tamaño del texto** (pequeño, normal, grande) y si los
-valores llevan **centavos**. Se guarda para su usuario en cualquier equipo (preferencias `cartera.estado-de-cuenta.columnas`, `.tamano-texto`
-y `.decimales`). Los valores van sin símbolo de moneda. El mismo tamaño y centavos se usan en el detalle de una obligación en la caja.
+**Vista (Ctrl+Alt+C)** abre un popup donde cada usuario elige el **tamaño del texto** (pequeño, normal, grande), si los valores llevan **centavos** y
+dos listas de columnas (desde el 2026-12-17):
+
+- **En la pantalla, el Excel y Ctrl+P**: las que quiera.
+- **En el PDF, el Word y el correo**: sólo las que **caben en la hoja**, vertical u horizontal. Una barra dice cuánto espacio lleva y la columna que no
+  cabe queda apagada; al pasar de horizontal a vertical salen las que sobran. De fábrica: producto, número, saldo, total para cancelar, cuota, próximo
+  vencimiento, días de mora y valor vencido, en hoja vertical.
+
+Se guarda para su usuario en cualquier equipo (preferencias `cartera.estado-de-cuenta.columnas`, `.tamano-texto`, `.decimales`, `.columnas-hoja` y
+`.hoja`). Los valores van sin símbolo de moneda. El mismo tamaño y centavos se usan en el detalle de una obligación en la caja. El ancho de cada columna
+está en `HojaDelEstadoDeCuenta` (Domain), y la pantalla lo repite.
 
 ## 3. Mirar un producto por dentro
 
@@ -56,13 +69,19 @@ Botones de la barra, cada uno con su permiso:
 
 Cada una se puede imprimir desde su popup.
 
-## 5. Imprimir, PDF, Excel y correo
+## 5. Imprimir, PDF, Word, Excel y correo
 
-- **Ctrl+P** imprime con el membrete de la cooperativa (logotipo de Cartera, nombre y NIT), los datos de la persona, el resumen, la tabla con las
-  columnas elegidas y el resumen por concepto.
-- **Ctrl+Alt+D** baja el mismo estado de cuenta en **PDF**; **Ctrl+Alt+E** en **Excel** (con el resumen por concepto y el cupo en las notas).
-  Piden los permisos de exportar informes de Cartera con datos personales.
-- **Ctrl+Alt+M** lo envía en PDF al correo registrado de la persona (`Lending.Documents.Issue`).
+Los botones **PDF**, **Excel**, **Word** y **Vista** están arriba, junto al título; sus teclas siguen en la barra de abajo.
+
+- **PDF (Ctrl+Alt+D)** y **Word (Ctrl+Alt+W)** llevan el diseño del informe diario de ventas: logotipo, cooperativa, NIT y corte; los datos de la persona
+  frente a las cifras, con el total para cancelar destacado; lo que debe por concepto; los créditos; los créditos como codeudor; los aportes y
+  ahorros, cada tabla con su total y lo vencido resaltado; el texto del usuario, y el pie con la página y la fecha.
+- **Excel (Ctrl+Alt+E)** lleva lo mismo con todas las columnas que se ven en la pantalla.
+- **Ctrl+P** imprime lo de la pantalla con el membrete, como siempre, y cierra con el texto del usuario.
+- **Ctrl+Alt+M** envía el PDF, con el mismo texto, al correo registrado de la persona (`Lending.Documents.Issue`).
+
+Los tres archivos piden los permisos de exportar informes de Cartera con datos personales. La auditoría guarda que la exportación llevó texto, no cuál.
+Se piden por `POST /api/lending/person-statement/export` (`format`: `pdf`, `docx` o `xlsx`), para que el texto no quede en una dirección.
 
 ## 6. Simular la cancelación
 

@@ -52,7 +52,8 @@ public static class ExportadorDeTablas
     };
 
     internal static bool EsNumerica(TipoDeColumna t) => t is TipoDeColumna.Entero or TipoDeColumna.Moneda or TipoDeColumna.Decimal
-        or TipoDeColumna.Porcentaje or TipoDeColumna.Cantidad or TipoDeColumna.Costo or TipoDeColumna.MonedaConCentavos;
+        or TipoDeColumna.Porcentaje or TipoDeColumna.Cantidad or TipoDeColumna.Costo or TipoDeColumna.MonedaConCentavos
+        or TipoDeColumna.Importe;
 
     /// <summary>Una tabla con encabezado o bloques (2026-12-09, el informe diario de ventas) se pinta como un documento compuesto.</summary>
     private static bool EsCompuesta(TablaExportable tabla) => tabla.Encabezado.Count > 0 || tabla.Bloques.Count > 0;
@@ -207,6 +208,7 @@ public static class ExportadorDeTablas
     public static string FormatoNumerico(TipoDeColumna tipo) => tipo switch
     {
         TipoDeColumna.Moneda => "#,##0",
+        TipoDeColumna.Importe => "#,##0.00",
         TipoDeColumna.MonedaConCentavos => @"""$ ""#,##0.00",
         TipoDeColumna.Porcentaje => @"#,##0.00 ""%""",
         TipoDeColumna.Cantidad => "#,##0.0000",
@@ -220,6 +222,7 @@ public static class ExportadorDeTablas
 
     private static byte[] Word(TablaExportable tabla)
     {
+        if (EsCompuesta(tabla)) return DisenoDeInformeEnWord.Generar(tabla);
         using var ms = new MemoryStream();
         using (var doc = WordprocessingDocument.Create(ms, WordprocessingDocumentType.Document))
         {
@@ -229,33 +232,13 @@ public static class ExportadorDeTablas
             body.Append(Parrafo(tabla.Titulo, negrita: true, tamano: 28));
             body.Append(Parrafo(tabla.Subtitulo, cursiva: true, tamano: 20));
 
-            if (EsCompuesta(tabla))
-            {
-                if (tabla.Encabezado.Count > 0) body.Append(EncabezadoWord(tabla.Encabezado));
-                if (tabla.Columnas.Count > 0) body.Append(TablaWord(tabla));
-                foreach (var bloque in tabla.Bloques)
-                {
-                    body.Append(Parrafo(bloque.Titulo, negrita: true, tamano: 24));
-                    body.Append(TablaWord(bloque));
-                    foreach (var nota in bloque.Notas) body.Append(Parrafo(nota, cursiva: true, tamano: 16));
-                }
-            }
-            else body.Append(TablaWord(tabla));
+            body.Append(TablaWord(tabla));
             foreach (var nota in tabla.Notas) body.Append(Parrafo(nota, tamano: 18));
             body.Append(new SectionProperties(new W.PageSize { Width = 15840, Height = 12240, Orient = PageOrientationValues.Landscape },
                 new PageMargin { Top = 720, Bottom = 720, Left = 720, Right = 720 }));
             main.Document.Save();
         }
         return ms.ToArray();
-    }
-
-    /// <summary>Los datos del encabezado como una tabla de dos columnas, etiqueta y valor, sin bordes.</summary>
-    private static Table EncabezadoWord(IReadOnlyList<DatoDeEncabezado> datos)
-    {
-        var t = new Table(new TableProperties(new TableWidth { Type = TableWidthUnitValues.Pct, Width = "2500" }));
-        foreach (var dato in datos)
-            t.Append(new TableRow(CeldaWord(dato.Etiqueta, negrita: true), CeldaWord(Texto(dato.Valor, dato.Tipo), derecha: EsNumerica(dato.Tipo))));
-        return t;
     }
 
     private static Table TablaWord(TablaExportable tabla)

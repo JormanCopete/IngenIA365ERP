@@ -1,0 +1,62 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* Feature 036 (T421): la persona y sus totales, arriba de la lista de productos del estado de cuenta. Desde el 2026-12-17 (pedido del dueño) lo
+   usan las dos versiones de la ventana, con el estilo del PDF: el total para cancelar, destacado, y lo que debe por concepto, aportes incluidos. *@
+<div class="info-card resumen-de-cuenta">
+    <div class="cabecera-de-persona">
+        <h4>@Cuenta.Persona.Nombre</h4>
+        <span class="texto-apoyo">
+            Documento @Cuenta.Persona.Documento · @(Cuenta.Persona.EsAsociado ? "Asociado" : "No asociado")
+            @if (!string.IsNullOrWhiteSpace(Cuenta.Persona.Celular)) { <span> · Celular @Cuenta.Persona.Celular</span> }
+            @if (!string.IsNullOrWhiteSpace(Cuenta.Persona.Correo)) { <span> · @Cuenta.Persona.Correo</span> }
+            · Corte al @TextosDeCreditos.Fecha(Cuenta.Fecha)
+        </span>
+    </div>
+    <div class="kpi-grid kpi-compacto">
+        @foreach (var (rotulo, valor, clase, nota) in Tarjetas)
+        {
+            <div class="kpi-card @(clase == Destacada ? Destacada : null)">
+                <span class="kpi-label">@rotulo</span><span class="kpi-value @(clase == Alerta ? Alerta : null)">@valor</span>
+                @if (nota is not null) { <span class="kpi-label">@nota</span> }
+            </div>
+        }
+    </div>
+    @if (T.Conceptos.Count > 0)
+    {
+        <dl class="conceptos-de-cuenta">
+            @foreach (var (nombre, valor) in T.Conceptos) { <div><dt>@nombre</dt><dd>@V(valor)</dd></div> }
+            <div class="total"><dt>Total por concepto</dt><dd>@V(T.TotalDeConceptos)</dd></div>
+        </dl>
+    }
+</div>
+@foreach (var aviso in Cuenta.Avisos) { <p class="aviso aviso-alerta">@aviso</p> }
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeCuentaDeLaPersonaDto Cuenta { get; set; } = default!;
+
+    /// <summary>Si el usuario quiere ver centavos.</summary>
+    [Parameter] public bool Decimales { get; set; }
+
+    private TotalesDelEstadoDeCuentaDto T => Cuenta.Totales;
+
+    private string V(decimal? valor) => FormatoDelEstadoDeCuenta.Valor(valor, Decimales);
+
+    private const string Alerta = "texto-alerta";
+    private const string Destacada = "destacada";
+
+    private IEnumerable<(string Rotulo, string Valor, string? Clase, string? Nota)> Tarjetas
+    {
+        get
+        {
+            yield return ("Total para cancelar", V(T.ParaCancelar), Destacada,
+                T.AportesPendientes > 0m ? $"Créditos {V(T.ParaCancelarEnCreditos)} + aportes {V(T.AportesPendientes)}" : null);
+            yield return ("Vencido", V(T.ValorVencido), T.ValorVencido > 0m ? Alerta : null,
+                T.VencidoEnAportes > 0m ? $"Créditos {V(T.VencidoEnCreditos)} + aportes {V(T.VencidoEnAportes)}" : null);
+            yield return ("Mora máxima (días)", T.DiasDeMoraMaximos.ToString(), T.DiasDeMoraMaximos > 0 ? Alerta : null, null);
+            yield return ("Saldo de créditos", V(T.SaldoDeCreditos), null, null);
+            yield return ("Aportes", V(T.SaldoEnAportes), null, null);
+            yield return ("Ahorros", V(T.SaldoEnAhorros), null, null);
+            if (T.CupoDisponible is { } cupo)
+                yield return ("Cupo disponible", V(cupo), null, T.CupoAsignado is { } asignado ? $"Asignado {V(asignado)}" : null);
+        }
+    }
+}
