@@ -21,7 +21,8 @@
    2026-11-27 (feature 028, E3, T081; HU6): también las cuentas del titular (aportes, ahorro a la vista, permanente y contractual; nunca el CDAT), con sus
    modos —por cuotas (lo pendiente a la fecha) o abono (con su valor)—; de fábrica se ven sin poder marcarse («La cooperativa no los recoge»).
    2026-11-27 (feature 028, E4, T089; HU7): y las facturas a crédito de Comercial pendientes, total o parcial; de fábrica se ven sin poder marcarse («La
-   cooperativa no las recoge»). Sin zonas de carga nuevas: todo llega con la consulta. *@
+   cooperativa no las recoge»). Sin zonas de carga nuevas: todo llega con la consulta.
+   Feature 036, etapa 4 (T441): la lógica está en EstadoDeLosProductosParaRecoger; aquí sólo se dibuja. *@
 <div class="info-card">
     <h4>Productos que recoge</h4>
     <p class="texto-apoyo">
@@ -31,32 +32,32 @@
     </p>
     <div class="form-grid">
         <label class="campo">Fecha proyectada de desembolso
-            <input type="date" class="e-input" value="@_fecha.ToString("yyyy-MM-dd")" min="@Hoy.ToString("yyyy-MM-dd")"
-                   @onchange="@(e => { _fecha = LeerFecha(e.Value) is { } f && f >= Hoy ? f : Hoy; _fechaVieja = true; })" />
+            <input type="date" class="e-input" value="@_estado.Fecha.ToString("yyyy-MM-dd")" min="@EstadoDeLosProductosParaRecoger.Hoy.ToString("yyyy-MM-dd")"
+                   @onchange="@(e => { _estado.Fecha = LeerFecha(e.Value) is { } f && f >= EstadoDeLosProductosParaRecoger.Hoy ? f : EstadoDeLosProductosParaRecoger.Hoy; _estado.FechaVieja = true; })" />
         </label>
     </div>
-    <IndicadorDeCarga Cargando="@_impresion.Activa" Compacto="true" Texto="Generando el PDF…">
+    <IndicadorDeCarga Cargando="@_estado.Impresion.Activa" Compacto="true" Texto="Generando el PDF…">
         <div class="toolbar">
-            <SfButton CssClass="e-primary" IconCss="e-icons e-refresh" Disabled="@(_carga.Activa || Persona is null)" OnClick="@SimularAsync">Simular</SfButton>
-            <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@(_respuesta is null || _marcadas.Count == 0 || _impresion.Activa || _carga.Activa)"
-                      OnClick="@ImprimirAsync">Imprimir simulación</SfButton>
+            <SfButton CssClass="e-primary" IconCss="e-icons e-refresh" Disabled="@(_estado.Carga.Activa || Persona is null)" OnClick="@_estado.ConsultarAsync">Simular</SfButton>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-print" Disabled="@(_estado.Respuesta is null || _estado.Marcadas.Count == 0 || _estado.Impresion.Activa || _estado.Carga.Activa)"
+                      OnClick="@_estado.ImprimirAsync">Imprimir simulación</SfButton>
         </div>
     </IndicadorDeCarga>
-    @if (_fechaVieja)
+    @if (_estado.FechaVieja)
     {
         <p class="aviso aviso-alerta">Cambió la fecha proyectada: pulse «Simular» para recalcular los valores a esa fecha.</p>
     }
 
-    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Liquidando los productos del deudor…">
-        @if (_error is not null)
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Liquidando los productos del deudor…">
+        @if (_estado.Error is not null)
         {
-            <p class="aviso aviso-error" role="alert">@_error</p>
+            <p class="aviso aviso-error" role="alert">@_estado.Error</p>
         }
         else if (Persona is null)
         {
             <p class="texto-tenue">Elija el solicitante para ver sus productos.</p>
         }
-        else if (_respuesta is { } r)
+        else if (_estado.Respuesta is { } r)
         {
             @if (r.Products.Count == 0)
             {
@@ -79,13 +80,13 @@
                             @foreach (var producto in r.Products)
                             {
                                 var p = producto;
-                                var marcada = Marcada(p.ProductPublicId);
+                                var marcada = _estado.Marcada(p.ProductPublicId);
                                 <tr>
                                     <td>
                                         <input type="checkbox" checked="@(marcada is not null)" disabled="@(!p.Eligible || SoloLectura)"
                                                title="@(p.Eligible ? (p.EsCuenta ? "Recoger esta cuenta" : p.EsFactura ? "Recoger esta factura" : "Recoger este crédito") : p.BlockMessage)"
                                                aria-label="@($"Recoger {(p.EsCuenta ? "la cuenta" : p.EsFactura ? "la factura" : "el crédito")} {p.Number}")"
-                                               @onchange="@(e => MarcarAsync(p, e.Value is true))" />
+                                               @onchange="@(e => _estado.MarcarAsync(p, e.Value is true))" />
                                     </td>
                                     <td>
                                         @if (p.EsCuenta) { <span class="texto-tenue">@TextosDeRecogida.ProductoDeCuenta(p.AccountProduct) </span> }
@@ -112,7 +113,7 @@
                                         else if (marcada is { } m)
                                         {
                                             <select class="e-input" value="@m.Mode" disabled="@(p.AdmittedModes.Count < 2 || SoloLectura)" aria-label="@($"Modo de recogida de {p.Number}")"
-                                                    @onchange="@(e => CambiarModoAsync(p, LeerEntero(e.Value) ?? TextosDeRecogida.ModoTotal))">
+                                                    @onchange="@(e => _estado.CambiarModoAsync(p, LeerEntero(e.Value) ?? TextosDeRecogida.ModoTotal))">
                                                 @foreach (var modo in p.AdmittedModes)
                                                 {
                                                     <option value="@modo">@TextosDeRecogida.Modo(modo)</option>
@@ -122,7 +123,7 @@
                                             {
                                                 <select class="e-input" value="@p.TratamientoDeLaCuota(m.InstallmentTreatment)" disabled="@SoloLectura"
                                                         aria-label="@($"Cuota causada del crédito {p.Number}")"
-                                                        @onchange="@(e => CambiarTratamientoAsync(p, LeerEntero(e.Value) ?? TextosDeRecogida.CuotaIncluida))">
+                                                        @onchange="@(e => _estado.CambiarTratamientoAsync(p, LeerEntero(e.Value) ?? TextosDeRecogida.CuotaIncluida))">
                                                     <option value="@TextosDeRecogida.CuotaIncluida">@TextosDeRecogida.OpcionDeCuota(TextosDeRecogida.CuotaIncluida)</option>
                                                     <option value="@TextosDeRecogida.CuotaExcluida">@TextosDeRecogida.OpcionDeCuota(TextosDeRecogida.CuotaExcluida)</option>
                                                 </select>
@@ -131,14 +132,14 @@
                                             {
                                                 <input class="e-input" type="number" min="1" step="1000" disabled="@SoloLectura"
                                                        value="@m.Amount?.ToString(CultureInfo.InvariantCulture)" aria-label="@($"Valor del abono a la cuenta {p.Number}")"
-                                                       @onchange="@(e => CambiarValorAsync(p, LeerDecimal(e.Value)))" />
+                                                       @onchange="@(e => _estado.CambiarValorAsync(p, LeerDecimal(e.Value)))" />
                                             }
                                             @if (m.Mode == TextosDeRecogida.ModoParcial)
                                             {
                                                 <input class="e-input" type="number" min="1" step="1000" max="@p.ToPayOff.ToString(CultureInfo.InvariantCulture)"
                                                        disabled="@SoloLectura" value="@m.Amount?.ToString(CultureInfo.InvariantCulture)"
                                                        aria-label="@($"Valor parcial {(p.EsFactura ? "de la factura" : "del crédito")} {p.Number}")"
-                                                       @onchange="@(e => CambiarValorAsync(p, LeerDecimal(e.Value)))" />
+                                                       @onchange="@(e => _estado.CambiarValorAsync(p, LeerDecimal(e.Value)))" />
                                             }
                                         }
                                         else if (p.InOtherApplication is not null)
@@ -147,12 +148,12 @@
                                         }
                                     </td>
                                     <td>
-                                        <SfButton CssClass="e-flat e-small" OnClick="@(() => Alternar(p.ProductPublicId))">
-                                            @(_abiertos.Contains(p.ProductPublicId) ? "Ocultar" : "Detalle")
+                                        <SfButton CssClass="e-flat e-small" OnClick="@(() => _estado.Alternar(p.ProductPublicId))">
+                                            @(_estado.Abiertos.Contains(p.ProductPublicId) ? "Ocultar" : "Detalle")
                                         </SfButton>
                                     </td>
                                 </tr>
-                                @if (_abiertos.Contains(p.ProductPublicId))
+                                @if (_estado.Abiertos.Contains(p.ProductPublicId))
                                 {
                                     <tr>
                                         <td colspan="9">
@@ -167,18 +168,18 @@
             }
 
             <div class="kpi-grid">
-                <div class="kpi-card"><span class="kpi-label">Total recogido</span><span class="kpi-value">@TextosDeRecogida.Pesos(_resumen.SelectedTotal)</span></div>
-                @if (_resumen.NetToDisburse is { } neto)
+                <div class="kpi-card"><span class="kpi-label">Total recogido</span><span class="kpi-value">@TextosDeRecogida.Pesos(_estado.Resumen.SelectedTotal)</span></div>
+                @if (_estado.Resumen.NetToDisburse is { } neto)
                 {
                     <div class="kpi-card"><span class="kpi-label">Neto a girar</span><span class="kpi-value">@TextosDeRecogida.Pesos(neto)</span></div>
                 }
-                <div class="kpi-card"><span class="kpi-label">Cuotas que se liberan</span><span class="kpi-value">@TextosDeRecogida.Pesos(_resumen.ReleasedInstallments)</span></div>
+                <div class="kpi-card"><span class="kpi-label">Cuotas que se liberan</span><span class="kpi-value">@TextosDeRecogida.Pesos(_estado.Resumen.ReleasedInstallments)</span></div>
                 @if (CuotaNueva is { } cuota)
                 {
                     <div class="kpi-card"><span class="kpi-label">Cuota del crédito nuevo</span><span class="kpi-value">@TextosDeRecogida.Pesos(cuota)</span></div>
                 }
             </div>
-            @foreach (var aviso in _resumen.Warnings)
+            @foreach (var aviso in _estado.Resumen.Warnings)
             {
                 <p class="aviso aviso-alerta" role="alert">@aviso</p>
             }
@@ -214,184 +215,12 @@
     /// <summary>Cada cambio de lo marcado o de la simulación.</summary>
     [Parameter] public EventCallback<SeleccionDeRecogida> SeleccionCambiada { get; set; }
 
-    private readonly EstadoDeCarga _carga = new(), _impresion = new();
-    private readonly List<RecogidaMarcada> _marcadas = [];
-    private readonly HashSet<Guid> _abiertos = [];
-    private ProductosParaRecogerDto? _respuesta;
-    private ResumenDeRecogidaDto _resumen = new(0m, null, 0m, null, []);
-    private DateOnly _fecha = Hoy;
-    private bool _fechaVieja, _inicialTomada;
-    private string? _error;
-    private (Guid? Persona, Guid? Linea, DateOnly? Fecha) _consultado;
-    private (decimal? Monto, decimal? Cuota) _avisado;
+    private EstadoDeLosProductosParaRecoger _estado = default!;
 
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
+    protected override void OnInitialized() => _estado = new(Recogidas, Descargas, Notification);
 
-    protected override async Task OnParametersSetAsync()
-    {
-        var recienTomada = false;
-        if (!_inicialTomada && Inicial is { Count: > 0 } inicial)
-        {
-            _marcadas.AddRange(inicial);
-            _inicialTomada = recienTomada = true;
-        }
-        // Otra persona, otra línea u otra fecha de desembolso de la simulación: se vuelve a consultar. El monto y la cuota sólo cambian el resumen.
-        if (_consultado != (Persona, Linea, FechaDeDesembolso))
-        {
-            _consultado = (Persona, Linea, FechaDeDesembolso);
-            _fecha = FechaDeDesembolso is { } f && f >= Hoy ? f : Hoy;
-            if (Persona is not null) await ConsultarAsync();
-            else { _respuesta = null; _marcadas.Clear(); await AvisarAsync(); }
-        }
-        else if (recienTomada || _avisado != (Monto, CuotaNueva))
-        {
-            // Otro monto u otra cuota (se volvió a simular con la misma fecha), o lo que ya recogía llegó después de consultar: el neto cambia y quien la
-            // contiene lo muestra. No se vuelve a liquidar.
-            await AvisarAsync();
-        }
-    }
-
-    private async Task SimularAsync()
-    {
-        await ConsultarAsync();
-    }
-
-    private async Task ConsultarAsync()
-    {
-        if (Persona is not { } persona) return;
-        using var carga = _carga.Iniciar();
-        _error = null;
-        // Sin lo marcado: el resumen sale aquí (Resumir) y un marcado que ya no es del deudor no tumba la consulta.
-        var r = await Recogidas.ProductosAsync(Pedido(persona) with { Selected = null });
-        if (!r.IsSuccess || r.Value is not { } respuesta)
-        {
-            _error = r.ErrorMessage ?? "No se pudieron leer los productos del deudor.";
-            _respuesta = null;
-            return;
-        }
-        _respuesta = respuesta;
-        _fechaVieja = false;
-        if (SoloLectura)
-        {
-            // Sólo se ve: lo marcado queda como está, con el valor de ahora si el producto sigue entre los del deudor.
-            var todos = respuesta.Products.ToDictionary(p => p.ProductPublicId);
-            for (var i = 0; i < _marcadas.Count; i++)
-                if (todos.TryGetValue(_marcadas[i].ProductPublicId, out var producto))
-                    _marcadas[i] = _marcadas[i] with { ToPayOff = producto.ParaRecoger(_marcadas[i].InstallmentTreatment) };
-            await AvisarAsync();
-            return;
-        }
-        // Lo marcado que ya no se puede recoger (otra fecha, otra línea) se desmarca; lo demás toma el valor de ahora.
-        var vigentes = respuesta.Products.Where(p => p.Eligible).ToDictionary(p => p.ProductPublicId);
-        // 2026-11-27 (T072): la elección de la cuota causada sólo se conserva si el crédito la sigue dejando elegir.
-        var siguen = _marcadas.Where(m => vigentes.ContainsKey(m.ProductPublicId) && vigentes[m.ProductPublicId].AdmittedModes.Contains(m.Mode))
-            .Select(m =>
-            {
-                var p = vigentes[m.ProductPublicId];
-                return p.CuotaElegible ? m with { ToPayOff = p.ParaRecoger(m.InstallmentTreatment) } : m with { ToPayOff = p.ToPayOff, InstallmentTreatment = null, Kind = p.Kind };
-            }).ToList();
-        var quitadas = _marcadas.Count - siguen.Count;
-        _marcadas.Clear();
-        _marcadas.AddRange(siguen);
-        if (quitadas > 0)
-            await Notification.WarningAsync(quitadas == 1
-                ? "Un producto marcado ya no se puede recoger con estas condiciones y se desmarcó."
-                : $"{quitadas} productos marcados ya no se pueden recoger con estas condiciones y se desmarcaron.");
-        await AvisarAsync();
-    }
-
-    private ProductosParaRecogerRequest Pedido(Guid persona) => new(persona, Linea, _fecha, null,
-        _marcadas.Select(m => m.ComoPedido()).ToList(), Monto is { } monto && monto > 0m ? new CreditoNuevoDeRecogidaRequest(monto, CuotaNueva) : null,
-        SolicitudExcluida);
-
-    private RecogidaMarcada? Marcada(Guid producto) => _marcadas.FirstOrDefault(m => m.ProductPublicId == producto);
-
-    private async Task MarcarAsync(ProductoParaRecogerDto p, bool marcar)
-    {
-        if (SoloLectura) return;
-        _marcadas.RemoveAll(m => m.ProductPublicId == p.ProductPublicId);
-        if (marcar && p.Eligible)
-        {
-            var modo = p.AdmittedModes.Contains(TextosDeRecogida.ModoTotal) ? TextosDeRecogida.ModoTotal : p.AdmittedModes.FirstOrDefault();
-            // 2026-11-27 (feature 028, E3): una cuenta se marca por cuotas si lo admite (si no, abono, con el valor por digitar).
-            if (p.EsCuenta) modo = p.AdmittedModes.Contains(TextosDeRecogida.ModoCuotas) && p.ToPayOff > 0m ? TextosDeRecogida.ModoCuotas : p.AdmittedModes.FirstOrDefault();
-            // 2026-11-27 (feature 028, E4, T089): una factura va por su número.
-            _marcadas.Add(new RecogidaMarcada(p.ProductPublicId, p.Number, modo, modo == TextosDeRecogida.ModoParcial ? p.ToPayOff : null, p.ToPayOff, Kind: p.Kind,
-                Reference: p.Reference));
-        }
-        await AvisarAsync();
-    }
-
-    private async Task CambiarModoAsync(ProductoParaRecogerDto p, int modo)
-    {
-        var i = _marcadas.FindIndex(m => m.ProductPublicId == p.ProductPublicId);
-        if (i < 0 || !p.AdmittedModes.Contains(modo)) return;
-        _marcadas[i] = _marcadas[i] with
-        {
-            Mode = modo,
-            Amount = modo == TextosDeRecogida.ModoParcial ? _marcadas[i].Amount ?? p.ToPayOff : modo == TextosDeRecogida.ModoAbono ? _marcadas[i].Amount : null,
-        };
-        await AvisarAsync();
-    }
-
-    /// <summary>2026-11-27 (feature 028, E2, T072): con «Preguntar», incluir la cuota causada o dejarla a su canal.</summary>
-    private async Task CambiarTratamientoAsync(ProductoParaRecogerDto p, int tratamiento)
-    {
-        var i = _marcadas.FindIndex(m => m.ProductPublicId == p.ProductPublicId);
-        if (i < 0 || SoloLectura || !p.CuotaElegible) return;
-        _marcadas[i] = _marcadas[i] with { InstallmentTreatment = tratamiento, ToPayOff = p.ParaRecoger(tratamiento) };
-        await AvisarAsync();
-    }
-
-    private async Task CambiarValorAsync(ProductoParaRecogerDto p, decimal? valor)
-    {
-        var i = _marcadas.FindIndex(m => m.ProductPublicId == p.ProductPublicId);
-        if (i < 0) return;
-        if (valor is not > 0m)
-        {
-            await Notification.WarningAsync(p.EsCuenta ? "El valor del abono es mayor que cero." : "El valor parcial es mayor que cero.");
-            return;
-        }
-        if (!p.EsCuenta && valor > p.ToPayOff)
-        {
-            await Notification.WarningAsync(p.EsFactura
-                ? $"El valor parcial pasa de lo pendiente de la factura {p.Number}: se toma {TextosDeRecogida.Pesos(p.ToPayOff)}."
-                : $"El valor parcial pasa de lo que cuesta recoger el crédito {p.Number}: se toma {TextosDeRecogida.Pesos(p.ToPayOff)}.");
-            valor = p.ToPayOff;
-        }
-        _marcadas[i] = _marcadas[i] with { Amount = valor };
-        await AvisarAsync();
-    }
-
-    private void Alternar(Guid producto)
-    {
-        if (!_abiertos.Remove(producto)) _abiertos.Add(producto);
-    }
-
-    private void Resumir() =>
-        _resumen = SeleccionDeRecogida.Resumir(_respuesta?.Products ?? [], _marcadas, Monto is > 0m ? Monto : null, CuotaNueva);
-
-    private async Task AvisarAsync()
-    {
-        _avisado = (Monto, CuotaNueva);
-        Resumir();
-        await SeleccionCambiada.InvokeAsync(new SeleccionDeRecogida(_marcadas.ToList(), _resumen, _respuesta?.Date ?? _fecha, _respuesta?.RecordedAsOf));
-    }
-
-    private async Task ImprimirAsync()
-    {
-        if (Persona is not { } persona || _respuesta is null) return;
-        using var carga = _impresion.Iniciar();
-        // Para imprimir sí va lo marcado (el PDF trae su resumen), sólo lo que la consulta trajo.
-        var deLaConsulta = _respuesta.Products.Select(p => p.ProductPublicId).ToHashSet();
-        var r = await Recogidas.SimulacionEnPdfAsync(Pedido(persona) with
-        {
-            ProjectedDisbursementDate = _respuesta.Date,
-            Selected = _marcadas.Where(m => deLaConsulta.Contains(m.ProductPublicId)).Select(m => m.ComoPedido()).ToList(),
-        });
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el PDF de la simulación."); return; }
-        await Descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);
-    }
+    protected override Task OnParametersSetAsync() =>
+        _estado.TomarAsync(new(Persona, Linea, Monto, CuotaNueva, FechaDeDesembolso, SolicitudExcluida, Inicial, SoloLectura), SeleccionCambiada);
 
     private static DateOnly? LeerFecha(object? valor) =>
         DateOnly.TryParse(valor?.ToString(), CultureInfo.InvariantCulture, out var f) ? f : null;
