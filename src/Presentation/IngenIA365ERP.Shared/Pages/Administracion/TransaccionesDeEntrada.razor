@@ -145,7 +145,7 @@
                                             @if (w.Estado != "Pendiente")
                                             {
                                                 <PermissionGate Required="Integration.Inbound.Reprocess">
-                                                    <SfButton CssClass="e-flat" Disabled="@(_guardado.Activa || _motivo.Trim().Length < 10)" OnClick="@(() => ReenviarAsync(w))">Reenviar</SfButton>
+                                                    <SfButton CssClass="e-flat" Disabled="@(_guardado.Activa || FaltanAlMotivo > 0)" OnClick="@(() => ReenviarAsync(w))">Reenviar</SfButton>
                                                 </PermissionGate>
                                             }
                                         </td>
@@ -156,6 +156,7 @@
                         <PermissionGate Required="Integration.Inbound.Reprocess">
                             <label class="campo campo-ancho">Motivo (para reenviar, corregir o reprocesar)
                                 <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                                <span class="texto-tenue" aria-live="polite">@AyudaDelMotivo</span>
                             </label>
                         </PermissionGate>
                     }
@@ -191,12 +192,13 @@
                             {
                                 <label class="campo campo-ancho">Motivo
                                     <textarea class="e-input" rows="2" maxlength="500" @bind="_motivo" @bind:event="oninput"></textarea>
+                                    <span class="texto-tenue" aria-live="polite">@AyudaDelMotivo</span>
                                 </label>
                             }
                         </div>
                         <div class="toolbar">
-                            <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || !HayCorreccion || _motivo.Trim().Length < 10)" OnClick="@CorregirAsync">Corregir y reprocesar</SfButton>
-                            <SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || _motivo.Trim().Length < 10)" OnClick="@ReprocesarAsync">Reprocesar sin cambios</SfButton>
+                            <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || !HayCorreccion || FaltanAlMotivo > 0)" OnClick="@CorregirAsync">Corregir y reprocesar</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || FaltanAlMotivo > 0)" OnClick="@ReprocesarAsync">Reprocesar sin cambios</SfButton>
                         </div>
                         </PermissionGate>
                     }
@@ -217,6 +219,13 @@
     private TransaccionEntranteDto? _detalle;
     private Guid? _cliente;
     private string _estado = string.Empty, _buscar = string.Empty, _motivo = string.Empty;
+
+    /// <summary>El mismo mínimo que exige el servidor; sin decirlo, los botones quedaban apagados sin explicación.</summary>
+    private const int MotivoMinimo = 10;
+    private int FaltanAlMotivo => Math.Max(0, MotivoMinimo - _motivo.Trim().Length);
+    private string AyudaDelMotivo => _motivo.Trim().Length == 0 ? $"Obligatorio, mínimo {MotivoMinimo} caracteres."
+        : FaltanAlMotivo > 0 ? $"Mínimo {MotivoMinimo} caracteres: {(FaltanAlMotivo == 1 ? "falta 1" : $"faltan {FaltanAlMotivo}")}." : string.Empty;
+
     private string _vehiculo = string.Empty, _placaExterno = string.Empty, _servicio = string.Empty;
     private DateOnly? _desde, _hasta;
     private int _numero = 1;

@@ -127,6 +127,7 @@ public class TablaDeDatosTests : PruebaDelKit
         var titulo = cut.Find("button.encabezado-ordenable");
         titulo.ClassList.Should().Contain("activo");
         titulo.Click();
-        pulsado.Should().Be(1);
+        // La tabla de Syncfusion sigue dibujándose un momento: el clic espera su turno.
+        cut.WaitForAssertion(() => pulsado.Should().Be(1));
     }
 }

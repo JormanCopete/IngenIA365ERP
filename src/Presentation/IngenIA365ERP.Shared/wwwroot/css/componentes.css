@@ -1046,7 +1046,7 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-lineas tr.linea-activa td { background: var(--acento-suave); }
 /* 2026-11-16 (pedido del dueño): la línea activa se nota —barra a la izquierda y número en negrita— y las seleccionadas (Shift+clic,
    Ctrl+clic, Shift+↑/↓) se ven como un rango de Excel. El número de línea es por donde se selecciona. */
-.grilla-lineas tr.linea-activa td:first-child { box-shadow: inset 4px 0 0 var(--acento); font-weight: var(--peso-fuerte); color: var(--acento-texto); }
+.grilla-lineas tr.linea-activa td:first-child { box-shadow: inset 4px 0 0 var(--acento); font-weight: var(--peso-fuerte); color: var(--texto-primario); }
 .grilla-lineas tr.linea-seleccionada td { background: var(--acento-suave); }
 .grilla-lineas tr.linea-seleccionada td:first-child { box-shadow: inset 4px 0 0 var(--acento); }
 .grilla-lineas .numero-de-linea { cursor: pointer; user-select: none; width: 2.5rem; }
@@ -1994,7 +1994,7 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-lineas .celda-con-boton { display: flex; gap: var(--gap-xs); align-items: flex-start; }
 .grilla-lineas .celda-con-boton > :first-child { flex: 1 1 auto; min-width: 0; }
 .boton-celda { flex: 0 0 auto; min-width: 1.9rem; height: 1.9rem; border: 1px solid var(--borde); border-radius: var(--radio-sm); background: var(--superficie-1);
-    color: var(--acento-texto); cursor: pointer; }
+    color: var(--texto-primario); cursor: pointer; }
 .boton-celda:hover:not(:disabled) { background: var(--acento-suave); }
 .boton-celda:disabled { color: var(--texto-secundario); cursor: not-allowed; opacity: .6; }
 .tabla-de-eleccion .fila-elegible { cursor: pointer; }
@@ -2042,7 +2042,7 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-nota-ajuste col.col-modalidad { width: 7.5rem; }
 .grilla-nota-ajuste col.col-valor { width: 7.25rem; }
 .grilla-nota-ajuste col.col-detalle { width: 14%; }
-.grilla-nota-ajuste col.col-acciones { width: 4.25rem; }
+.grilla-nota-ajuste col.col-acciones { width: 5.5rem; }
 .grilla-lineas.grilla-nota-ajuste select.e-input, .grilla-nota-ajuste td > input.e-input { width: 100%; min-width: 0; }
 .grilla-lineas.grilla-nota-ajuste .campo-valor { width: 100%; }
 .grilla-nota-ajuste .buscador-compacto { min-width: 0; }

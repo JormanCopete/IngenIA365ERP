@@ -107,6 +107,8 @@ escriba fuera del kit lo cumple a mano:
 - **Esc cierra, nunca cancela una operación.** Las teclas de función de la Caja y del punto de venta están reservadas en
   `wwwroot/js/pos.js`; una pantalla con atajos los muestra con `BarraDeAtajos`.
 - Un valor que no se entiende detiene toda tecla y todo botón de la pantalla (`wwwroot/js/valores.js`, que carga antes que los otros dos).
+- **Nada se corre bajo el ratón**: lo que cambie de sitio las filas o su alto espera a que se suelte el botón, o el clic se pierde. En una grilla con
+  botones por línea, `PresionDelRaton` (`Services/Teclado`).
 
 ## Espera
 
