@@ -1,0 +1,46 @@
+@using IngenIA365ERP.Shared.Services.Ventas
+@using Microsoft.AspNetCore.Components.Web
+
+@* La lista de F9 (o de la campana) en el punto de venta: sacada de PuntoDeVenta.razor sin cambiarla (feature 036, T450). *@
+@if (Ventas.Count == 0)
+{
+    <p class="texto-tenue">No hay ventas suspendidas en este punto.</p>
+}
+@* Feature 022 (FR-062): la lista se recorre con ↑ ↓ y Enter recupera la marcada. 2026-11-12: primero las de esta caja (las
+   que cuenta la campana) y después las del resto del punto, que también se recuperan aquí; al abrirla se marca la primera. *@
+<ul id="pos-dialogo" class="lista-de-busqueda" role="listbox" tabindex="0" aria-label="Ventas suspendidas" data-enter="propio"
+    data-prevenir="ArrowUp ArrowDown Enter" @onkeydown="@AlPulsar"
+    data-ayuda="↑ ↓ recorren las ventas suspendidas del punto, primero las de esta caja; Enter recupera la marcada en esta caja.">
+    @for (var i = 0; i < Ventas.Count; i++)
+    {
+        var indice = i;
+        var suspendida = Ventas[i];
+        var deEstaCaja = EsDeEstaCaja(suspendida);
+        if (indice == 0 && deEstaCaja)
+        {
+            <li role="presentation" class="lista-de-busqueda-grupo">De esta caja</li>
+        }
+        else if (!deEstaCaja && (indice == 0 || EsDeEstaCaja(Ventas[indice - 1])))
+        {
+            <li role="presentation" class="lista-de-busqueda-grupo">De otras cajas del punto</li>
+        }
+        <li role="option" aria-selected="@(indice == Marcada ? "true" : "false")" @onclick="@(() => Recuperar.InvokeAsync(suspendida.DraftPublicId))">
+            <span class="principal">@(suspendida.Suspended?.Label ?? "Sin rótulo")</span>
+            <span class="secundario">@suspendida.Suspended?.SuspendedByName · @suspendida.Suspended?.SuspendedAt?.ToLocalTime().ToString("HH:mm")@(deEstaCaja || string.IsNullOrEmpty(suspendida.CashierName) ? null : $" · caja de {suspendida.CashierName}")</span>
+            <span class="derecha">@suspendida.Lines línea(s) · @suspendida.Total.ToString("N0")</span>
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ResumenDeVentaPosDto> Ventas { get; set; } = [];
+
+    /// <summary>La posición marcada: la que recupera Enter.</summary>
+    [Parameter] public int Marcada { get; set; }
+
+    [Parameter, EditorRequired] public Func<ResumenDeVentaPosDto, bool> EsDeEstaCaja { get; set; } = default!;
+
+    [Parameter] public EventCallback<Guid> Recuperar { get; set; }
+
+    [Parameter] public EventCallback<KeyboardEventArgs> AlPulsar { get; set; }
+}

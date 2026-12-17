@@ -27,9 +27,9 @@ public class LasCantidadesNoUsanElCampoNumericoDelNavegador
     /// <summary>Archivo, lo que distingue al campo dentro de su etiqueta, y qué es.</summary>
     private static readonly (string Archivo, string Campo, string QueEs)[] NoSonCantidades =
     [
-        ("Pages/Pos/PuntoDeVenta.razor", "_descuento.Porcentaje", "porcentaje"),
-        ("Pages/Pos/PuntoDeVenta.razor", "_descuento.Valor", "pesos"),
-        ("Pages/Pos/PuntoDeVenta.razor", "_precio", "pesos"),
+        ("Pages/Pos/PuntoDeVenta.razor", "Dialogos.Descuento.Porcentaje", "porcentaje"),
+        ("Pages/Pos/PuntoDeVenta.razor", "Dialogos.Descuento.Valor", "pesos"),
+        ("Pages/Pos/PuntoDeVenta.razor", "Dialogos.Precio", "pesos"),
         ("Pages/Ventas/CamposAdicionales.razor", "_f.MaxLength", "caracteres"),
         ("Pages/Ventas/CamposAdicionales.razor", "_f.SortOrder", "orden"),
         ("Pages/Ventas/Documentos.razor", "_numero", "número de documento"),
@@ -70,7 +70,7 @@ public class LasCantidadesNoUsanElCampoNumericoDelNavegador
     /// <summary>Las cantidades que el 2026-12-15 dejaron el campo del navegador: siguen siendo campos de valor y cantidades.</summary>
     private static readonly (string Archivo, string Campo)[] Cantidades =
     [
-        ("Pages/Pos/PuntoDeVenta.razor", "_cantidad"),
+        ("Pages/Pos/PuntoDeVenta.razor", "Dialogos.Cantidad"),
         ("Components/Ventas/EditorDelCiclo.razor", "l.Cantidad"),
         ("Pages/Ventas/NuevaNotaCredito.razor", "linea.Cantidad"),
         ("Pages/Ventas/Promociones.razor", "f.Lleve"),
