@@ -286,7 +286,9 @@ a los 10 días hábiles sin regresos.
       Enter baja de 76 a 36 ms; con tres, igual por tecla y unos 20 ms más al abrir una línea: lo decide el dueño en T437. Ver
       `aprobacion/comprobante.md`.)*
 - [ ] T437 [US5] Comprobante — validación y retiro.
-- [ ] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`.
+- [x] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`. *(La lógica pasó a
+      `Components/Cartera/`: `EstadoDeLaSolicitudNueva` y `EstadoDelExpedienteDeSolicitud`. Las dos quedan por debajo de 400 líneas. Recorrido nuevo,
+      `VentanasDeLaSolicitudRecorrido`, grabado antes de partir. Capturas idénticas.)*
 - [ ] T441 [US5] Solicitud de crédito — versión con el kit detrás del interruptor.
 - [ ] T442 [US5] Solicitud de crédito — validación y retiro.
 

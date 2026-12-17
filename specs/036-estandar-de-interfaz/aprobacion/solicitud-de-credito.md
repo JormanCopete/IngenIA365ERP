@@ -7,6 +7,7 @@
 | Ola | 3 |
 | Tareas | T440 (partir), T441 (versión con el kit), T442 (validación y retiro, del dueño) |
 | Recorrido de la etapa 1 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/SolicitudDeCreditoRecorrido.cs` |
+| Recorrido de T440 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/VentanasDeLaSolicitudRecorrido.cs` |
 | Interruptor | ventana `solicitud-de-credito` |
 
 Archivos de la ventana:
@@ -17,12 +18,18 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 1. Base
 
-- [ ] El recorrido pasa en verde con la versión de hoy. Fecha y commit:
+- [x] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-17, sobre `a151ef63d`; el de T440, también.
 
 ## 2. Partir sin cambiar nada (T440)
 
-- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR:
-- [ ] El recorrido pasa con las capturas idénticas, sin regenerar ninguna.
+- [x] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR: T440 (2026-12-17), rama
+      `claude/036-solicitud-partir`. `SolicitudNueva.razor`, de 512 a 255 líneas; `SolicitudDetalle.razor`, de 503 a 338.
+- [x] El recorrido pasa con las capturas idénticas, sin regenerar ninguna. 2026-12-17, los dos recorridos, tres corridas. El de T440 se grabó con las
+      pantallas sin partir y comprueba lo que se manda: corregir un borrador con codeudor, avalista, compra con descuento y un crédito que recoge; editar
+      una radicada con su motivo; las que no se pueden corregir; y el expediente devuelto (asociar un documento, radicar), por decidir (central, decidir,
+      anular), en un nivel colegiado, aprobado y terminado. El borrador es de verdad y los demás estados los contesta la prueba. No cubre: crear una
+      persona desde la solicitud, volver a simular al corregir, la vivienda, cambiar lo que recoge, subir el archivo, las garantías y los documentos
+      para firma, al usuario sin permiso, ni la app de escritorio y móvil.
 - [ ] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha:
 
 ## 3. Versión con el kit, detrás del interruptor (T441)

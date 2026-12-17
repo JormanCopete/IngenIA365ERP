@@ -336,3 +336,12 @@
   entera al empezar y al terminar. Sin eso, «Soportes», «Anular» y «Buscar» no mostraban nada.
 - **Defecto de hoy, visto y sin tocar**: Enter en «Detalle» cuando la línea siguiente ya está llena pasa a su lista y el mismo Enter la despliega; el
   Enter que sigue sólo la cierra. La versión con el kit lo retiene con `data-prevenir="Enter"` en la celda.
+
+## Estándar de interfaz, etapa 4: Solicitud de crédito partida (feature 036, T440, 2026-12-17)
+
+- **Qué cambió**: la lógica de la solicitud nueva, de la corrección y de la edición de una radicada está en `EstadoDeLaSolicitudNueva`, y la del
+  expediente en `EstadoDelExpedienteDeSolicitud`, las dos en `Components/Cartera/`. Las pantallas sólo dibujan. Nada cambia para quien las usa.
+- **El recorrido nuevo**, `VentanasDeLaSolicitudRecorrido`, crea un borrador de verdad y lo muestra en cada estado cambiando lo que lee la pantalla: así se
+  prueban devuelta, por decidir, aprobada y terminada sin montar la aprobación de cada una. Las escrituras las contesta la prueba y se revisa lo mandado.
+- **`LasPantallasDicenQueEstanCargando`** buscaba `EstadoDeCarga` en la propia pantalla. En una partida lo busca también en la clase de su campo
+  `_estado`, que es donde quedó.
