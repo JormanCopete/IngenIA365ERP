@@ -337,6 +337,23 @@
 - **Defecto de hoy, visto y sin tocar**: Enter en «Detalle» cuando la línea siguiente ya está llena pasa a su lista y el mismo Enter la despliega; el
   Enter que sigue sólo la cierra. La versión con el kit lo retiene con `data-prevenir="Enter"` en la celda.
 
+## Estándar de interfaz, etapa 4: las líneas de un documento, más livianas (feature 036, 2026-12-16)
+
+- **Qué pasaba**: en una factura de proveedor de 30 líneas con el kit, cada Enter tardaba el doble que en la versión de hoy. Se dibujaban las 30 líneas
+  con cada Enter, y cada una llevaba una lista de Syncfusion.
+- **Sólo se dibuja la fila que cambió**: `LineasDeDocumento.Huella`, opcional. La pantalla devuelve todo lo que se ve de una línea y que no sale de una
+  columna con `Valor`; si no cambió nada, la fila no se dibuja. Sin `Huella`, todo como antes.
+- **Regla: si la pantalla cambia la lista por la que devolvió el servidor, cada fila sigue siendo la de su lugar.** `LineasDeDocumento` pasa el seguimiento
+  de la línea vieja a la nueva. Sin eso, F9 desde una línea de la factura dejaba el cursor en ninguna parte.
+- **La lista de una línea es `CampoListaDeLinea`**, un select del navegador con el marco del kit: en la unidad y la recepción de Compras, y en el cruce, el
+  centro y la sucursal del comprobante. Fuera de las líneas sigue `CampoLista`.
+- **Cifras** (tres corridas): el Enter pasó de 200 % a 71 % del de hoy; que aparezcan las 30 líneas, de 132 % a 101 %. Sin listas (compra directa), que
+  aparezcan sigue en 130 %, unos 40 ms. Detalle en `specs/036-estandar-de-interfaz/aprobacion/compras.md`.
+- **Regla: una fila que se queda vieja es peor que una lenta.** Cada dato de la huella lleva una prueba que lo cambia y compara la fila con una
+  recién dibujada (`LineasDeLaCompraTests`). Lo que se olvida fácil es lo que cambia por **otra** línea: al tomar una recepción, las opciones de las
+  demás del mismo producto son otras.
+- **Regla: `teclado.js` no le quita Alt+↓ a un select.** Es la tecla con la que el navegador lo abre.
+
 ## Estándar de interfaz, etapa 4: Solicitud de crédito partida (feature 036, T440, 2026-12-17)
 
 - **Qué cambió**: la lógica de la solicitud nueva, de la corrección y de la edición de una radicada está en `EstadoDeLaSolicitudNueva`, y la del

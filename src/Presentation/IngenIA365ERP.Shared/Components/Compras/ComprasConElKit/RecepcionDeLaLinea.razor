@@ -14,8 +14,8 @@ else if (Linea.ProductPublicId is null)
 }
 else
 {
-    <CampoLista TItem="OpcionDeLista<string>" TValor="string" Obligatorio="true" FueraDelRecorrido="true" aria-label="Recepción de la línea"
-                Opciones="@Opciones()" Valor="@(Linea.ReceiptLinePublicId?.ToString() ?? SinRecepcion)" ValorChanged="@CambiarAsync" />
+    <CampoListaDeLinea TValor="string" Obligatorio="true" FueraDelRecorrido="true" aria-label="Recepción de la línea"
+                       Opciones="@OpcionesDe(Estado, Linea)" Valor="@(Linea.ReceiptLinePublicId?.ToString() ?? SinRecepcion)" ValorChanged="@CambiarAsync" />
     @if (Estado.Recepciones.Diferencia(Linea) is { } diferencia)
     {
         <div class="texto-alerta">@diferencia</div>
@@ -25,8 +25,6 @@ else
 @code {
     private const string SinRecepcion = "sin-recepcion";
 
-    private IReadOnlyList<OpcionDeLista<string>> _opciones = [];
-
     [Parameter, EditorRequired] public EstadoDeLaFacturaDeProveedor Estado { get; set; } = default!;
 
     [Parameter, EditorRequired] public LineaDeCompraEnPantalla Linea { get; set; } = default!;
@@ -34,16 +32,19 @@ else
     /// <summary>La línea cambió de recepción: la ventana se redibuja.</summary>
     [Parameter] public EventCallback Cambio { get; set; }
 
-    /// <summary>Las mismas opciones mientras digan lo mismo, para que la lista no se vuelva a cargar en cada dibujo.</summary>
-    private IReadOnlyList<OpcionDeLista<string>> Opciones()
+    /// <summary>Todo lo que se ve aquí, para saber si la línea se vuelve a dibujar: las opciones también cambian por lo que elijan las demás.</summary>
+    public static object Huella(EstadoDeLaFacturaDeProveedor estado, LineaDeCompraEnPantalla linea) =>
+        (linea.EsServicio, estado.Editable, linea.Origen, linea.ProductPublicId, linea.ReceiptLinePublicId, estado.Recepciones.Diferencia(linea),
+            estado.Editable ? string.Join('|', OpcionesDe(estado, linea).Select(o => $"{o.Valor}{o.Texto}")) : "");
+
+    private static List<OpcionDeLista<string>> OpcionesDe(EstadoDeLaFacturaDeProveedor estado, LineaDeCompraEnPantalla linea)
     {
-        List<OpcionDeLista<string>> nuevas = [new(SinRecepcion, "Sin recepción")];
-        if (Linea.ReceiptLinePublicId is { } actual && Estado.Recepciones.Pendientes.All(p => p.ReceiptLinePublicId != actual))
-            nuevas.Add(new(actual.ToString(), Linea.Origen ?? ""));
-        nuevas.AddRange(Estado.Recepciones.Opciones(Linea)
+        List<OpcionDeLista<string>> opciones = [new(SinRecepcion, "Sin recepción")];
+        if (linea.ReceiptLinePublicId is { } actual && estado.Recepciones.Pendientes.All(p => p.ReceiptLinePublicId != actual))
+            opciones.Add(new(actual.ToString(), linea.Origen ?? ""));
+        opciones.AddRange(estado.Recepciones.Opciones(linea)
             .Select(p => new OpcionDeLista<string>(p.ReceiptLinePublicId.ToString(), $"{p.Recepcion} · por facturar {p.Pendiente:#,##0.####} {p.Unidad}")));
-        if (!_opciones.SequenceEqual(nuevas)) _opciones = nuevas;
-        return _opciones;
+        return opciones;
     }
 
     private async Task CambiarAsync(string? valor)

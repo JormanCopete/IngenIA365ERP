@@ -171,6 +171,27 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
         _errores.Should().BeEmpty("la consola del navegador no debe traer errores");
     }
 
+    [Fact]
+    public async Task En_la_lista_de_una_linea_el_teclado_es_el_de_siempre()
+    {
+        // 036 (2026-12-16): dentro de una línea la lista es el select del navegador. Alt+↓ no se le puede quitar: es la tecla que lo abre.
+        var unidad = _pagina.Locator("[data-catalogo='lineas'] select[aria-label='Unidad']").First;
+        await unidad.FocusAsync();
+        await _pagina.Keyboard.PressAsync("ArrowDown");
+        await Assertions.Expect(unidad).ToHaveValueAsync("CAJA");
+        await _pagina.Keyboard.PressAsync("b");
+        await Assertions.Expect(unidad).ToHaveValueAsync("BULTO");
+        await _pagina.WaitForTimeoutAsync(1500); // dos letras seguidas se buscan juntas, «bu»
+        await _pagina.Keyboard.PressAsync("u");
+        await Assertions.Expect(unidad).ToHaveValueAsync("UND");
+        await _pagina.Keyboard.PressAsync("Enter");
+        await Assertions.Expect(_pagina.Locator("#catalogo-linea-0-cantidad")).ToBeFocusedAsync();
+
+        (await unidad.EvaluateAsync<bool>("s => s.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', altKey: true, bubbles: true, cancelable: true }))"))
+            .Should().BeTrue("nadie cancela Alt+↓ sobre el select");
+        _errores.Should().BeEmpty("la consola del navegador no debe traer errores");
+    }
+
     /// <summary>Lo que recibe el cursor en una lista corta del kit: su envoltorio (role=combobox), no el input de adentro.</summary>
     private ILocator ListaDelCatalogo(ILocator zona, string rotulo) =>
         zona.Locator(".kit-campo").Filter(new()

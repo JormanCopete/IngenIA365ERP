@@ -45,6 +45,13 @@ public abstract class RecorridoDeComprasConElKit(ProductoCompleto producto, ITes
 
     protected async Task ElegirEnAsync(ILocator campo, string opcion)
     {
+        // Dentro de las líneas es un select (CampoListaDeLinea); fuera de ellas, la lista de Syncfusion.
+        if (await campo.Locator("select").CountAsync() > 0)
+        {
+            var texto = await campo.Locator("option", new() { HasText = opcion }).First.TextContentAsync();
+            await campo.Locator("select").SelectOptionAsync(new SelectOptionValue { Label = texto!.Trim() });
+            return;
+        }
         await campo.Locator(".e-ddl").ClickAsync();
         await ListaAbierta.Locator("li", new() { HasText = opcion }).First.ClickAsync();
         await Expect(ListaAbierta).ToHaveCountAsync(0);

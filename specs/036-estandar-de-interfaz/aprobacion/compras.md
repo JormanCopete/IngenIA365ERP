@@ -47,39 +47,42 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       - **Sin probar en el navegador**: la pestaña «Cruce» y la factura que queda en aprobación, emitir los eventos desde el ERP, las diferencias
         de costo con la recepción y la app de escritorio y móvil.
 - [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
-      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-16, en Windows, cada versión sola: por tecla, 48,2 ms contra
-      47,6 ms (101 %), y todo lo digitado llegó entero; un Enter entre campos, 34 ms contra 33 ms. **Varios pasos pasan de 110 %**, y el que más
-      importa es digitar en una factura larga. Falta que el dueño diga si lo acepta:
+      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-16, en Windows, cada versión sola, con las líneas livianas. Por tecla,
+      lo mismo que hoy, y todo lo digitado llegó entero. **La factura larga ya no es más lenta**: antes un Enter tardaba el doble. Quedan pasos
+      por encima de 110 %, casi todos entre 4 y 17 ms más; los mayores, la compra directa cuando aparecen las 30 líneas (42 ms) y elegir el proveedor
+      (61 ms). Falta que el dueño diga si los acepta. «Antes» es la primera versión con el kit:
 
-      | Paso | Hoy | Con el kit | | Linux (una corrida) |
+      | Paso | Hoy | Con el kit | | Antes |
       |---|---|---|---|---|
-      | Factura con 30 líneas y su lista en cada una: Enter en la cantidad | 54 ms | 108 ms | 200 % | 68 → 140 ms |
-      | Compra directa con 30 líneas, sin listas: Enter en la cantidad | 61 ms | 68 ms | 110 % | 58 → 79 ms |
-      | Factura: aparecen las 30 líneas, con lista | 400 ms | 527 ms | 132 % | 522 → 797 ms |
-      | Compra directa: aparecen las 30 líneas, sin listas | 145 ms | 169 ms | 117 % | 140 → 227 ms |
-      | F10 abre «Recibir y confirmar» (dos listas) | 20 ms | 34 ms | 165 % | 25 → 44 ms |
-      | F2 abre la búsqueda del producto | 21 ms | 24 ms | 116 % | 25 → 30 ms |
-      | F4 abre «Buscar proveedor» (sin listas) | 50 ms | 47 ms | 94 % | 69 → 62 ms |
-      | Enter en «Leer los productos» | 50 ms | 66 ms | 132 % | 67 → 67 ms |
-      | Enter en la unidad | 113 ms | 147 ms | 130 % | 78 → 128 ms |
-      | Enter después de escribir el precio (línea 3) | 28 ms | 37 ms | 131 % | 34 → 48 ms |
-      | Enter en la bodega, en la fecha y en el número | 26 a 33 ms | 35 a 49 ms | 134 a 148 % | 33 a 47 → 43 a 51 ms |
-      | Enter con el código del producto | 165 ms | 184 ms | 111 % | 177 → 199 ms |
-      | El lector sobre el campo del producto | 200 ms | 200 ms | 100 % | 191 → 192 ms |
-      | F9 guarda el borrador | 834 ms | 822 ms | 99 % | 316 → 309 ms |
-      | F10 confirma la compra directa | 1.348 ms | 1.344 ms | 100 % | 238 → 235 ms |
-      | Abrir «Compra directa», con la aplicación desde cero | 2.019 ms | 2.244 ms | 111 % | 2.495 → 2.746 ms |
-      | Abrir «Factura de proveedor», con la aplicación desde cero | 2.049 ms | 2.191 ms | 107 % | 2.478 → 2.800 ms |
+      | Factura con 30 líneas y su lista en cada una: Enter en la cantidad | 56 ms | 40 ms | 71 % | 200 % |
+      | Factura: aparecen las 30 líneas, con lista | 378 ms | 382 ms | 101 % | 132 % |
+      | Compra directa con 30 líneas, sin listas: Enter en la cantidad | 56 ms | 35 ms | 63 % | 110 % |
+      | Compra directa: aparecen las 30 líneas, sin listas | 139 ms | 180 ms | **130 %** | 117 % |
+      | Enter en la unidad | 78 ms | 80 ms | 103 % | 130 % |
+      | Enter en la cantidad | 33 ms | 43 ms | **130 %** | — |
+      | Enter en el precio, según la línea | 26 a 32 ms | 35 a 37 ms | **111 a 140 %** | 131 % |
+      | Enter en la bodega | 28 ms | 38 ms | **137 %** | 134 a 148 % |
+      | Enter en el tipo de recepción | 33 ms | 38 ms | **114 %** | — |
+      | Enter en la fecha | 34 ms | 49 ms | **146 %** | 134 a 148 % |
+      | Al elegir el proveedor en la compra directa | 278 ms | 339 ms | **122 %** | — |
+      | Enter en «Leer los productos» | 50 ms | 67 ms | **135 %** | 132 % |
+      | Enter con el código del producto | 155 ms | 176 ms | **114 %** | 111 % |
+      | F2 abre la búsqueda del producto | 21 ms | 26 ms | **123 %** | 116 % |
+      | F10 abre «Recibir y confirmar» (dos listas) | 21 ms | 34 ms | **167 %** | 165 % |
+      | F4 abre «Buscar proveedor» | 50 ms | 46 ms | 93 % | 94 % |
+      | El lector sobre el campo del producto | 200 ms | 200 ms | 100 % | 100 % |
+      | F9 guarda el borrador | 352 ms | 332 ms | 94 % | 99 % |
+      | Abrir «Compra directa», con la aplicación desde cero | 1.914 ms | 2.096 ms | 110 % | 111 % |
+      | Abrir «Factura de proveedor», con la aplicación desde cero | 1.905 ms | 2.097 ms | 110 % | 107 % |
 
-      **La lista desplegable, medida aparte**: el mismo XML de 30 líneas, en la compra directa (ninguna lista en las líneas) y en la factura (una por
-      línea). Con la pantalla de hoy las listas no cuestan al digitar. Con el kit, cada Enter tarda unos 40 ms más en la factura que en la compra
-      directa, cerca de 1,4 ms por lista y por Enter, aunque la lista no cambie. **Confirma el indicio de T426**: el grueso de la demora es de
-      `CampoLista` (el `SfDropDownList` de Syncfusion). No es todo: sin listas, 30 líneas con el kit también tardan algo más (7 ms por Enter en
-      Windows, 21 ms en Linux). No se cambió nada por esto.
+      **Qué se cambió**: cada línea es un componente que se vuelve a dibujar sólo si cambió algo de lo que se ve de ella (`LineasDeDocumento.Huella`), y la
+      unidad y la recepción de cada línea son `CampoListaDeLinea`, el select del navegador con el marco del kit. La lista de Syncfusion costaba unos
+      5 ms al nacer, por línea. Que la compra directa siga en 130 % al aparecer sus 30 líneas no es de las listas, porque no tiene; la causa no se
+      buscó.
 - [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos, 2026-12-16).
       `SelectorDeProveedor`, `SelectorDeProducto`, `ResultadoDeValidacionPrevia`, `ImpactoEnCostos`, `AnularLaCompra` e `ImprimirDocumentoDeCompra` los
       comparten otras pantallas: siguen como hoy por dentro. El archivo del XML se elige con `InputFile`, que el kit no tiene.
-- [x] Ningún archivo de la versión nueva pasa de 400 líneas (el mayor, `ContenidoDeLaFactura.razor`, 126).
+- [x] Ningún archivo de la versión nueva pasa de 400 líneas (el mayor, `ContenidoDeLaFactura.razor`, 127).
 
 Lo que cambia a propósito y el dueño tiene que ver al validar:
 

@@ -1,0 +1,70 @@
+@typeparam TValor
+@inherits CampoDelKit<TValor>
+@* Feature 036 (2026-12-16, pedido del dueño): la lista corta que va DENTRO de una línea de un documento (la unidad, la recepción, el centro).
+   Es un select del navegador con el marco, las medidas y las marcas del kit. CampoLista, sobre Syncfusion, cuesta unos 5 ms al nacer:
+   uno no se nota; treinta, uno por línea, sí. Fuera de las líneas va CampoLista. El teclado es el de siempre: Enter pasa al
+   campo siguiente (teclado.js), Alt+↓ la abre, las flechas o escribir eligen. Muestra siempre lo que dice Valor: si la pantalla
+   no acepta lo elegido, vuelve a lo anterior. *@
+<MarcoDeCampo Campo="this">
+    @if (SoloLectura)
+    {
+        <input id="@IdDelCampo" class="e-input kit-lista-de-linea" type="text" readonly tabindex="@Recorrido" value="@TextoElegido" @attributes="AtributosDelControl()" />
+    }
+    else
+    {
+        <select id="@IdDelCampo" class="e-input kit-lista-de-linea @ClaseDelMotor" disabled="@(Deshabilitado || Cargando)" tabindex="@Recorrido"
+                @bind:get="@Clave(Valor)" @bind:set="@ElegirAsync" @attributes="AtributosDelControl()">
+            @if (Cargando)
+            {
+                <option value="@Clave(Valor)">Cargando…</option>
+            }
+            else
+            {
+                @if (!Todas.Any(o => Clave(o.Valor) == "") && (!Obligatorio || Elegida is null))
+                {
+                    <option @key="@Vacia" value="@(Elegida is null ? Clave(Valor) : "")" disabled="@Obligatorio">@(Placeholder ?? "Elija…")</option>
+                }
+                @foreach (var opcion in Todas)
+                {
+                    <option @key="@Clave(opcion.Valor)" value="@Clave(opcion.Valor)" disabled="@opcion.Deshabilitada">@opcion.Texto</option>
+                }
+            }
+        </select>
+    }
+</MarcoDeCampo>
+
+@code {
+    private static readonly object Vacia = new();
+
+    [Parameter] public IEnumerable<OpcionDeLista<TValor>>? Opciones { get; set; }
+
+    /// <summary>Las opciones todavía no llegan.</summary>
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Enter y Tab pasan de largo: se elige con el ratón (la unidad de una línea, que casi nunca se cambia).</summary>
+    [Parameter] public bool FueraDelRecorrido { get; set; }
+
+    private IReadOnlyList<OpcionDeLista<TValor>> Todas { get; set; } = [];
+
+    private OpcionDeLista<TValor>? Elegida { get; set; }
+
+    private string? Recorrido => FueraDelRecorrido ? "-1" : null;
+
+    private string TextoElegido => Elegida?.Texto ?? Placeholder ?? "";
+
+    protected override void OnParametersSet()
+    {
+        // Las opciones se leen en cada dibujo: la lista que da la pantalla puede cambiar por dentro.
+        Todas = [.. (Opciones ?? []).DistinctBy(o => Clave(o.Valor))];
+        Elegida = Todas.FirstOrDefault(o => Clave(o.Valor) == Clave(Valor));
+    }
+
+    private static string Clave(TValor? valor) => valor?.ToString() ?? "";
+
+    private Task ElegirAsync(string? clave)
+    {
+        if (clave == Clave(Valor)) return Task.CompletedTask;
+        if (Todas.FirstOrDefault(o => Clave(o.Valor) == (clave ?? "")) is { } elegida) return ValorChanged.InvokeAsync(elegida.Valor);
+        return Obligatorio ? Task.CompletedTask : ValorChanged.InvokeAsync(default!);
+    }
+}

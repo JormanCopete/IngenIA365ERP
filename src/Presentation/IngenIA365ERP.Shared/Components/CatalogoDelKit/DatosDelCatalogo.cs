@@ -43,10 +43,13 @@ public static class DatosDelCatalogo
     public sealed class Linea
     {
         public string Producto { get; init; } = "";
+        public string Unidad { get; set; } = "UND";
         public decimal Cantidad { get; set; }
         public decimal Precio { get; set; }
         public decimal Subtotal => Cantidad * Precio;
     }
+
+    public static readonly IReadOnlyList<OpcionDeLista<string>> Unidades = [new("UND", "UND"), new("CAJA", "CAJA"), new("BULTO", "BULTO")];
 
     public static List<Linea> LineasNuevas() =>
     [

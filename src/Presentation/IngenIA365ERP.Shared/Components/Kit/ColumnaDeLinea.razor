@@ -52,6 +52,11 @@
 
     private string ClaveDeCelda => Clave ?? Titulo.ToLowerInvariant().Replace(' ', '-');
 
+    internal string? Clase => MedidasDelKit.EsNumerica(Formato) ? "numero" : null;
+
+    /// <summary>Lo que de la columna se ve en cada fila: si cambia, se vuelven a dibujar todas.</summary>
+    internal string Firma => $"{ClaveDeCelda}|{Titulo}|{Formato}|{DecimalesAlDigitar}|{Ayuda}|{Lector}|{Editar is not null}|{ChildContent is not null}";
+
     private int DecimalesAlDigitar => Decimales ?? Formato switch
     {
         FormatoDeColumna.Dinero => 2,
@@ -71,7 +76,7 @@
             if (Lector) atributos["data-lector"] = "#" + Lineas.Entrada;
             <CampoDeValor Id="@Lineas.IdDeCelda(indice, ClaveDeCelda)" Valor="@NumeroDe(linea)" Decimales="@DecimalesAlDigitar"
                           DecimalesSoloSiHay="@(Formato == FormatoDeColumna.Cantidad)" EsCantidad="@(Formato == FormatoDeColumna.Cantidad)" Ayuda="@Ayuda"
-                          ValorChanged="@(v => Lineas.CambiarAsync(() => Editar(linea, v ?? 0m)))" @attributes="atributos" />
+                          ValorChanged="@(v => Lineas.CambiarAsync(linea, () => Editar(linea, v ?? 0m)))" @attributes="atributos" />
         }
         else
         {
