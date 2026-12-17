@@ -1,5 +1,6 @@
 @page "/contabilidad/comprobantes"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Contabilidad.ComprobanteConElKit
 @using IngenIA365ERP.Shared.Services.Contabilidad
 @using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Security
@@ -17,8 +18,10 @@
    2026-12-02 (pedido del dueño): orden por cualquier encabezado (en el servidor, sobre todas las páginas), columnas que elige cada usuario
    (guardadas en su preferencia `contabilidad.comprobantes.columnas`) con ancho ajustado al contenido, «Más filtros» y Excel con los
    mismos filtros y el mismo orden.
-   036 (T435): la lógica vive en EstadoDeLaListaDeComprobantes (Components/Contabilidad); aquí sólo se dibuja. *@
+   036 (T435): la lógica vive en EstadoDeLaListaDeComprobantes (Components/Contabilidad); aquí sólo se dibuja.
+   036 (T436): con el interruptor «comprobante-contable» encendido se dibuja ListaDeComprobantes, hecha con el kit, sobre el mismo estado. *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
+<VersionDeLaVentana Ventana="comprobante-contable" Nueva="@Nueva">
 <div class="page-header">
     <h3>Comprobantes</h3>
     <div class="toolbar">
@@ -193,12 +196,15 @@
         </div>
     }
 </IndicadorDeCarga>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
     // 036 (etapa 4, T435): la lógica vive en EstadoDeLaListaDeComprobantes (Components/Contabilidad).
     private EstadoDeLaListaDeComprobantes _estado = default!;
     private SfGrid<ComprobanteResumenDto>? _grid;
+
+    private RenderFragment Nueva => @<ListaDeComprobantes Estado="@_estado" />;
 
     protected override Task OnInitializedAsync()
     {

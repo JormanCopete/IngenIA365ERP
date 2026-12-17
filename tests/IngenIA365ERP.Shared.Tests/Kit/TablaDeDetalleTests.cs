@@ -144,4 +144,40 @@ public class TablaDeDetalleTests : PruebaDelKit
         fila.HasAttribute("data-enter").Should().BeFalse();
         fila.Attributes.Select(a => a.Name).Should().NotContain(n => n.StartsWith("blazor:on"), "sin AlElegir no escucha clics ni teclas");
     }
+
+    [Fact]
+    public void El_titulo_que_ordena_avisa_y_dice_como_quedo()
+    {
+        // T436: las líneas de un comprobante contabilizado se ordenan por cualquier título; las ordena quien usa la tabla.
+        var pulsado = 0;
+        var cut = Render<TablaDeDetalle<Cuota>>(p => p.Add(t => t.Filas, Cuotas)
+            .AddChildContent<ColumnaDeDetalle<Cuota>>(c => c.Add(x => x.Titulo, "Cuota").Add(x => x.Valor, f => f.Numero)
+                .Add(x => x.AlOrdenar, () => { pulsado++; }).Add(x => x.Orden, SentidoDelOrden.Descendente))
+            .AddChildContent<ColumnaDeDetalle<Cuota>>(c => c.Add(x => x.Titulo, "Valor").Add(x => x.Valor, f => f.Valor)));
+
+        cut.Find("thead th button").Click();
+
+        pulsado.Should().Be(1);
+        cut.FindAll("thead th")[0].GetAttribute("aria-sort").Should().Be("descending");
+        cut.FindAll("thead th")[1].HasAttribute("aria-sort").Should().BeFalse();
+        cut.FindAll("thead th")[1].QuerySelectorAll("button").Should().BeEmpty("sin AlOrdenar el título es sólo texto");
+        cut.FindAll("tr.kit-fila-de-filtros").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Con_AlFiltrar_lleva_un_campo_bajo_el_titulo_y_avisa_con_cada_tecla()
+    {
+        string? escrito = null;
+        var cut = Render<TablaDeDetalle<Cuota>>(p => p.Add(t => t.Filas, Cuotas)
+            .AddChildContent<ColumnaDeDetalle<Cuota>>(c => c.Add(x => x.Titulo, "Cuota").Add(x => x.Valor, f => f.Numero)
+                .Add(x => x.AlFiltrar, v => { escrito = v; }))
+            .AddChildContent<ColumnaDeDetalle<Cuota>>(c => c.Add(x => x.Titulo, "Valor").Add(x => x.Valor, f => f.Valor)));
+
+        var campos = cut.FindAll("tr.kit-fila-de-filtros input");
+        campos.Should().ContainSingle("la otra columna no se filtra");
+        campos[0].GetAttribute("aria-label").Should().Be("Filtrar Cuota");
+        campos[0].Input("2");
+
+        escrito.Should().Be("2");
+    }
 }

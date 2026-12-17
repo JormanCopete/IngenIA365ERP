@@ -38,6 +38,9 @@ public sealed class SeleccionDeLineas(IPantallaDeLineas pantalla, FocoDeLasLinea
     /// </summary>
     public bool MuestraSaldos(int i) => _presionando ? Lineas[i].Clave == _conSaldos : i == Indice;
 
+    /// <summary>El ratón está presionado sobre una línea y todavía no se suelta.</summary>
+    public bool Presionando => _presionando;
+
     /// <summary>Terminó el clic (o se siguió con el teclado): la fila de saldos pasa a la línea activa.</summary>
     public void AlSoltar() => _presionando = false;
 

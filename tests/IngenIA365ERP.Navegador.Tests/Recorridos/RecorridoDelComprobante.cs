@@ -19,8 +19,43 @@ public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOu
 
     protected ILocator Contenido => Pagina.Locator(".erp-content");
     protected ILocator Pie => Contenido.Locator(".ventana-pie");
-    protected ILocator Lineas => Contenido.Locator("table.grilla-lineas tbody tr:not(.fila-de-saldos)");
+    protected ILocator Lineas => Contenido.Locator("table.grilla-lineas tbody tr:not(.fila-de-saldos), .consulta-del-kit tbody tr");
+    protected ILocator Titulo => Contenido.Locator("h1, h3").First;
+
+    /// <summary>La fecha del comprobante y la lista de su tipo, que es lo que toma el cursor en cada versión.</summary>
+    protected const string FechaDelComprobante = ".encabezado-comprobante .e-date-wrapper input";
+    protected string TipoDelComprobante => ConElKit ? ".encabezado-comprobante .e-ddl" : "#comprobante-tipo";
+
+    /// <summary>Las filas que se eligen en las ventanas de F7 y F8.</summary>
+    protected const string FilaElegible = "tr.fila-elegible, .kit-tabla-detalle tbody tr.clicable";
     protected ILocator Saldos => Contenido.Locator("tr.fila-de-saldos");
+
+    /// <summary>
+    /// Feature 036 (T436): el mismo recorrido corre con la versión de hoy y con la del kit: las mismas teclas llevan al mismo sitio. Cambia cómo se lee una
+    /// lista o un campo, no lo que se hace. Las capturas de la del kit terminan en «-kit».
+    /// </summary>
+    protected bool ConElKit { get; private set; }
+
+    /// <summary>Recorre la ventana en esa versión para ese usuario y deja el interruptor apagado al terminar, pase o falle.</summary>
+    protected async Task EnLaVersionAsync(string token, bool conElKit, Func<Task> recorrer)
+    {
+        ConElKit = conElKit;
+        await VentanasDelUsuarioAsync(token, conElKit ? "[\"comprobante-contable\"]" : "[]");
+        try { await recorrer(); }
+        finally { if (conElKit) await VentanasDelUsuarioAsync(token, "[]"); }
+    }
+
+    protected async Task FotoAsync(string nombreDeLaFoto, params ILocator[] mascaras)
+    {
+        // Los avisos emergentes se tapan, pero cuántos quedan depende de cuánto tardó lo anterior: en las capturas nuevas se espera a que se vayan.
+        if (ConElKit) await Assertions.Expect(Pagina.Locator(".e-toast-message")).ToHaveCountAsync(0);
+        // Bajo la línea activa, los saldos ya llegaron: «Consultando saldos…» mide otra cosa y dura lo que tarde el servidor.
+        await Assertions.Expect(Contenido).Not.ToContainTextAsync("Consultando saldos");
+        await CapturaAsync(ConElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto, mascaras);
+    }
+
+    protected Task FotoDeAsync(ILocator elemento, string nombreDeLaFoto, params ILocator[] mascaras) =>
+        CapturaDeAsync(elemento, ConElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto, mascaras);
 
     protected void AnotarLoQueSePide() => Pagina.Request += (_, r) =>
     {
@@ -43,8 +78,30 @@ public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOu
 
     protected ILocator Celda(int linea, int columna) => Lineas.Nth(linea - 1).Locator("> td").Nth(columna);
 
-    protected static ILocator Campo(ILocator zona, string etiqueta) =>
-        zona.Locator("label", new() { HasText = etiqueta }).Locator("input:not([type=checkbox]), select, textarea").First;
+    protected ILocator Campo(ILocator zona, string etiqueta) => ConElKit
+        ? zona.Locator(".kit-campo", new() { HasText = etiqueta }).Locator("input:not([type=hidden]), textarea").First
+        : zona.Locator("label", new() { HasText = etiqueta }).Locator("input:not([type=checkbox]), select, textarea").First;
+
+    /// <summary>Elige en la lista desplegable con ese rótulo: en la de hoy por su valor, en la del kit por lo que se lee.</summary>
+    protected async Task ElegirDeLaListaAsync(ILocator zona, string etiqueta, string valor, string texto)
+    {
+        if (!ConElKit) { await Campo(zona, etiqueta).SelectOptionAsync(valor); return; }
+        await zona.Locator(".kit-campo", new() { HasText = etiqueta }).Locator(".e-ddl").First.ClickAsync();
+        var abierta = Pagina.Locator(".e-ddl.e-popup-open");
+        await abierta.Locator("li", new() { HasText = texto }).First.ClickAsync();
+        await Assertions.Expect(abierta).ToHaveCountAsync(0);
+    }
+
+    /// <summary>Lo elegido en la lista de esa zona (una celda o un campo): su valor en la de hoy, lo que se lee en la del kit.</summary>
+    protected Task EnLaListaAsync(ILocator zona, string valor, string texto) => ConElKit
+        ? Assertions.Expect(zona.Locator(".e-ddl input").First).ToHaveValueAsync(new Regex(Regex.Escape(texto)))
+        : Assertions.Expect(zona.Locator("select").First).ToHaveValueAsync(valor);
+
+    /// <summary>La lista desplegable de una celda, que toma el cursor.</summary>
+    protected ILocator ListaDe(int linea, int columna) => Celda(linea, columna).Locator("select, .e-ddl").First;
+
+    /// <summary>El campo de texto de una celda que además tiene una lista (el número del documento cruce).</summary>
+    protected ILocator TextoDe(int linea, int columna) => Celda(linea, columna).Locator(ConElKit ? "input.e-textbox:not(.e-dropdownlist), .e-control.e-textbox" : "input").First;
 
     /// <summary>Por su texto y no por su nombre accesible, que en los botones con ícono incluye el carácter del ícono.</summary>
     protected static Task BotonAsync(ILocator zona, string texto) =>

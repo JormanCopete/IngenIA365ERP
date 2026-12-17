@@ -1,0 +1,127 @@
+@inject IJSRuntime JS
+@* Feature 036 (T436): la ventana de F2 con el kit, cuando la cooperativa eligió «ventana F2» (Accounting.VoucherSearchMode). Busca lo que corresponde al
+   campo donde estaba el cursor: una cuenta, un tercero (que también se crea) o una opción de un catálogo, filtrando mientras se escribe. ↑ ↓ recorren,
+   Enter elige, Esc cierra sin elegir. Cada apertura arranca con buscadores nuevos: el Dialogo pinta su contenido sólo mientras está abierto. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@Titulo" Tamano="TamanoDeDialogo.S">
+    @switch (Tipo)
+    {
+        case VentanaDeBusquedaContable.TipoDeBusqueda.Cuenta:
+            <BuscadorDeCuenta Modulo="CNT" AutoEnfocar="true" TerminoInicial="@TerminoInicial" CuentaChanged="@CuentaElegidaAsync" />
+            <p class="texto-tenue">Código o nombre: sólo cuentas de movimiento, activas y habilitadas para Contabilidad. ↑ ↓ recorren, Enter elige, Esc cierra.</p>
+            break;
+        case VentanaDeBusquedaContable.TipoDeBusqueda.Tercero:
+            <PersonSearchPicker AutoEnfocar="true" PermitirCrear="@PermitirCrear" OnCrearPersona="@CrearPersonaAsync" SelectedChanged="@TerceroElegidoAsync" />
+            break;
+        case VentanaDeBusquedaContable.TipoDeBusqueda.Catalogo:
+            <CampoTexto Id="@_filtroId" Placeholder="Escriba para filtrar" Valor="@_filtro" AlEscribir="@Filtrar" autocomplete="off" aria-label="Filtrar" autofocus="true"
+                        data-enter="propio" data-prevenir="ArrowUp ArrowDown Enter" onkeydown="@AlTeclear" />
+            <ul id="@($"{_filtroId}-lista")" class="lista-de-busqueda" role="listbox">
+                @if (Filtradas.Count == 0) { <li class="texto-tenue">Nada coincide.</li> }
+                @for (var i = 0; i < Filtradas.Count; i++)
+                {
+                    var o = Filtradas[i];
+                    var indice = i;
+                    <li role="option" aria-selected="@(indice == _marcada ? "true" : "false")" @onmousedown:preventDefault="true" @onmousedown="@(() => ElegirAsync(o))">
+                        @if (!string.IsNullOrEmpty(o.Codigo)) { <span class="principal">@o.Codigo</span> }
+                        <span>@o.Nombre</span>
+                    </li>
+                }
+            </ul>
+            break;
+    }
+</Dialogo>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public VentanaDeBusquedaContable.TipoDeBusqueda Tipo { get; set; }
+    [Parameter] public string Titulo { get; set; } = "Buscar";
+    [Parameter] public string? TerminoInicial { get; set; }
+    [Parameter] public IReadOnlyList<VentanaDeBusquedaContable.Opcion> Opciones { get; set; } = [];
+    [Parameter] public bool PermitirCrear { get; set; }
+
+    [Parameter] public EventCallback<CuentaBuscadaDto> OnCuenta { get; set; }
+    [Parameter] public EventCallback<PersonSearchPicker.PersonSearchItem> OnTercero { get; set; }
+    [Parameter] public EventCallback<string> OnCrearTercero { get; set; }
+    [Parameter] public EventCallback<string> OnOpcion { get; set; }
+
+    private readonly string _filtroId = "busqueda-" + Guid.NewGuid().ToString("N")[..8];
+    private string _filtro = "";
+    private int _marcada;
+    private bool _abierta, _verMarcado;
+
+    private IReadOnlyList<VentanaDeBusquedaContable.Opcion> Filtradas =>
+        string.IsNullOrWhiteSpace(_filtro) ? Opciones : Opciones.Where(o => Coincide(o, _filtro)).ToList();
+
+    private static bool Coincide(VentanaDeBusquedaContable.Opcion o, string filtro) =>
+        filtro.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(p => $"{o.Codigo} {o.Nombre}".Contains(p, StringComparison.CurrentCultureIgnoreCase));
+
+    private EventCallback<KeyboardEventArgs> AlTeclear => EventCallback.Factory.Create<KeyboardEventArgs>(this, TeclaAsync);
+
+    protected override void OnParametersSet()
+    {
+        // Cada vez que se abre arranca limpia, con el filtro que traiga y la primera opción marcada.
+        if (Visible && !_abierta)
+        {
+            _filtro = Tipo == VentanaDeBusquedaContable.TipoDeBusqueda.Catalogo ? TerminoInicial ?? "" : "";
+            _marcada = 0;
+        }
+        _abierta = Visible;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_verMarcado) return;
+        _verMarcado = false;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.mostrarMarcado", $"#{_filtroId}-lista"); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            // Sin teclado.js la ventana sigue sirviendo con el mouse.
+        }
+    }
+
+    private void Filtrar(string? texto)
+    {
+        _filtro = texto ?? "";
+        _marcada = 0;
+    }
+
+    private async Task TeclaAsync(KeyboardEventArgs e)
+    {
+        var lista = Filtradas;
+        switch (e.Key)
+        {
+            case "ArrowDown": _marcada = Math.Min(_marcada + 1, Math.Max(lista.Count - 1, 0)); _verMarcado = true; break;
+            case "ArrowUp": _marcada = Math.Max(_marcada - 1, 0); _verMarcado = true; break;
+            case "Enter": if (_marcada >= 0 && _marcada < lista.Count) await ElegirAsync(lista[_marcada]); break;
+        }
+    }
+
+    private Task CerrarAsync() => VisibleChanged.InvokeAsync(false);
+
+    private async Task ElegirAsync(VentanaDeBusquedaContable.Opcion o)
+    {
+        await CerrarAsync();
+        await OnOpcion.InvokeAsync(o.Valor);
+    }
+
+    private async Task CuentaElegidaAsync(CuentaBuscadaDto? cuenta)
+    {
+        if (cuenta is null) return;
+        await CerrarAsync();
+        await OnCuenta.InvokeAsync(cuenta);
+    }
+
+    private async Task TerceroElegidoAsync(PersonSearchPicker.PersonSearchItem? persona)
+    {
+        if (persona is null) return;
+        await CerrarAsync();
+        await OnTercero.InvokeAsync(persona);
+    }
+
+    private async Task CrearPersonaAsync(string termino)
+    {
+        await CerrarAsync();
+        await OnCrearTercero.InvokeAsync(termino);
+    }
+}

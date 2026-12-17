@@ -160,4 +160,24 @@ public class LineasDeDocumentoTests : PruebaDelKit
         cut.Find("[role=alert]").TextContent.Should().Be("No se pudieron guardar las líneas");
         cut.FindAll("tbody tr[data-linea]").Should().HaveCount(2, "las líneas siguen a la vista debajo del indicador");
     }
+
+    [Fact]
+    public void Con_Filas_las_dibuja_la_pantalla_y_las_columnas_ponen_los_titulos()
+    {
+        // T436: en el comprobante una línea lleva botones, se selecciona y la activa tiene debajo la fila de saldos.
+        var tocado = 0;
+        var cut = Render<LineasDeDocumento<Linea>>(p => p
+            .Add(t => t.Lineas, new List<Linea> { new() { Producto = "UNO" }, new() { Producto = "DOS" } })
+            .Add(t => t.Entrada, "")
+            .Add(t => t.Editable, true)
+            .Add(t => t.AlTocarElNumero, () => { tocado++; })
+            .Add(t => t.Filas, "<tr id=\"mia\"><td>1</td></tr><tr id=\"suya\"><td>2</td></tr>")
+            .AddChildContent<ColumnaDeLinea<Linea>>(c => c.Add(x => x.Titulo, "Cuenta").Add(x => x.Valor, l => l.Producto)));
+
+        cut.FindAll("tbody tr").Select(f => f.Id).Should().Equal("mia", "suya");
+        cut.FindAll("thead th").Select(t => t.TextContent).Should().Equal("#", "Cuenta", "Acciones");
+        cut.FindAll(".kit-lineas-pie").Should().BeEmpty("los totales van en el pie de la ventana");
+        cut.Find("thead th").Click();
+        tocado.Should().Be(1);
+    }
 }

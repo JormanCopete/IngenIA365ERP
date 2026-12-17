@@ -60,7 +60,8 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         await Expect(quePaga).ToContainTextAsync("Queda: para cancelar");
         await Expect(medios).ToContainTextAsync("Todo listo para cobrar.");
         await ListaAsync();
-        await CapturaAsync("con-items", contexto);
+        // El documento del asociado depende de cuántas personas sembraron antes otros recorridos: se tapa donde sale.
+        await CapturaAsync("con-items", contexto, persona.Locator(".persona-chip"), persona.Locator(".caja-quien"));
 
         // ---- F10 abre los medios de pago con el cursor en el valor del abono ----
         await TeclaAsync("F10");

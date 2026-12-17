@@ -43,6 +43,7 @@ Para volver a intentar alguna con Syncfusion (una versión nueva, por ejemplo) s
 
 ## Las medidas fijas
 
+- **Columnas de una tabla**: repartidas por igual; con muchas, corta 110, media 150, larga 220 o amplia 320, por su nombre (`AnchoDeColumna`).
 - **Diálogos**: S 560, M 720, L 900, XL 1.100 y Completo. Cada ancho actual sube al tamaño siguiente; ninguno se encoge.
 - **Botones**: cuatro variantes (principal, secundario, peligro y plano) en dos tamaños.
 - **Grillas**: un solo tamaño de página por defecto, con el cambio recordado por usuario.

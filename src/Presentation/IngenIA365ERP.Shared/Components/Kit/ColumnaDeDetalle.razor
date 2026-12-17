@@ -22,6 +22,18 @@
 
     [Parameter] public bool Visible { get; set; } = true;
 
+    /// <summary>Clic en el título: quien usa la tabla ordena sus filas y dice en <see cref="Orden"/> cómo quedaron (T436).</summary>
+    [Parameter] public EventCallback AlOrdenar { get; set; }
+
+    /// <summary>Cómo está ordenada por esta columna; nulo si no lo está.</summary>
+    [Parameter] public SentidoDelOrden? Orden { get; set; }
+
+    /// <summary>Bajo el título va un campo para filtrar la columna: lo escrito llega aquí con cada tecla y quien usa la tabla filtra sus filas (T436).</summary>
+    [Parameter] public EventCallback<string?> AlFiltrar { get; set; }
+
+    /// <summary>Lo escrito en el filtro de la columna.</summary>
+    [Parameter] public string? Filtro { get; set; }
+
     /// <summary>Un contenido propio en vez del texto del valor.</summary>
     [Parameter] public RenderFragment<TFila>? ChildContent { get; set; }
 

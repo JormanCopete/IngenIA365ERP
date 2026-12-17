@@ -6,6 +6,11 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   (`Components/Contabilidad`); la cuenta se busca con `BuscadorDeCuenta`. El borrador **se guarda con errores** y cada campo se
   valida al salir (el servidor responde con `lineNumber` y `field`): la pantalla marca el campo, no impide guardar. Contabilizar es
   otro permiso.
+- **Con el interruptor `comprobante-contable`** (036, T436) el comprobante y la lista de comprobantes se dibujan con el kit,
+  `Components/Contabilidad/ComprobanteConElKit/`, sobre las mismas clases de estado (`EstadoDelComprobante`, `EstadoDeLasLineas`,
+  `EstadoDeLaListaDeComprobantes`). Un cambio de comportamiento va en ellas; uno de dibujo, en las dos versiones. Los recorridos corren con las dos.
+- **Nada que mueva las filas se dibuja entre presionar y soltar el ratón**: el navegador no daría el clic (`SeleccionDeLineas`). Lo que se dice
+  de todo el comprobante va, en la versión con el kit, en el pie.
 - **Los saldos de la línea activa** (tercero, documento cruce, centro, sucursal) los leen `FilaDeSaldosDeLinea`,
   `VentanaDeTercerosConSaldo` y `VentanaDeDocumentosCruce` de una `IFuenteDeSaldosContables`. Las notas de ajuste de Cartera usan
   estos mismos componentes con su propia fuente: un cambio aquí se prueba allá.

@@ -181,6 +181,9 @@ public sealed class PilotoContable
 
     public static Task<PilotoContable> PrepararAsync(ProductoCompleto producto) => PrepararAsync(producto, Sufijo);
 
+    /// <summary>La del recorrido del comprobante, una por versión (T436): cada una contabiliza y deja su lista y su consecutivo como los espera.</summary>
+    public static Task<PilotoContable> DelComprobanteAsync(ProductoCompleto producto, bool conElKit) => PrepararAsync(producto, conElKit ? "pilotocontakit" : Sufijo);
+
     /// <summary>La de los soportes: deja un borrador, que saldría en las capturas del recorrido del comprobante.</summary>
     public static Task<PilotoContable> DeLosSoportesAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotosoporte");
 
@@ -207,6 +210,7 @@ public sealed class PilotoDelComprobante
 {
     public const string Cartera = "14050501";
     public const string Centro = "Administración";
+    public const string SucursalPrincipal = "Principal";
     public const string OtraSucursal = "Norte";
     public const string DocumentoDeUno = "900100301";
     public const string DocumentoDeDos = "900100302";
@@ -225,10 +229,10 @@ public sealed class PilotoDelComprobante
 
     public static Task<PilotoDelComprobante> PrepararAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotoventanas");
 
-    /// <summary>La que busca con F2 en una ventana (<c>Accounting.VoucherSearchMode</c>), y la de la apertura.</summary>
-    public static Task<PilotoDelComprobante> ConVentanaF2Async(ProductoCompleto producto) => UnaVez.PorProductoAsync(producto, "comprobante:f2", async () =>
+    /// <summary>La que busca con F2 en una ventana (<c>Accounting.VoucherSearchMode</c>), y la de la apertura; una por versión, que crea un tercero y la apertura.</summary>
+    public static Task<PilotoDelComprobante> ConVentanaF2Async(ProductoCompleto producto, bool conElKit) => UnaVez.PorProductoAsync(producto, $"comprobante:f2:{conElKit}", async () =>
     {
-        var coop = await PrepararAsync(producto, "pilotof");
+        var coop = await PrepararAsync(producto, conElKit ? "pilotofkit" : "pilotof");
         using var http = producto.Api.CreateClient();
         var parametros = await ContabilidadE2E.GetAsync(http, coop.Token, "/api/admin/parametros");
         var modo = parametros.EnumerateArray().Single(p => p.GetProperty("clave").GetString() == "Accounting.VoucherSearchMode").GetProperty("publicId").GetGuid();

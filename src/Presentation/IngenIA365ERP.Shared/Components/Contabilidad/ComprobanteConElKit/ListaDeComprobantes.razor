@@ -1,0 +1,97 @@
+@inject NavigationManager Navigation
+@* Feature 036 (T436): la lista de comprobantes con el kit, detrás del mismo interruptor del comprobante. Dibuja sobre EstadoDeLaListaDeComprobantes: los
+   filtros, el orden, las páginas y el Excel los hace el servidor, y las columnas que elige cada usuario son las mismas en las dos versiones. *@
+<div class="pagina ventana-del-kit">
+    <div class="page-header">
+        <h1>Comprobantes</h1>
+        <div class="toolbar">
+            <Boton Texto="Columnas" Icono="e-icons e-column-chooser" aria-pressed="@(Estado.VerColumnas ? "true" : "false")" AlPulsar="@(() => Estado.VerColumnas = !Estado.VerColumnas)" />
+            <Boton Texto="Excel" Icono="e-icons e-export-excel" Deshabilitado="@(Estado.Pagina is null || Estado.Pagina.TotalCount == 0 || Estado.Exportando.Activa)" AlPulsar="@Estado.ExportarAsync" />
+            <PermissionGate Required="Accounting.Vouchers.Create">
+                <Boton Texto="Nuevo comprobante" Variante="VarianteDeBoton.Principal" Icono="e-icons e-plus" AlPulsar="@(() => Navigation.NavigateTo("/contabilidad/comprobantes/nuevo"))" />
+            </PermissionGate>
+        </div>
+    </div>
+
+    <FiltrosDeComprobantes Estado="@Estado" Hacer="@((Func<Task> accion) => accion())" />
+
+    @if (Estado.VerColumnas)
+    {
+        <div class="info-card">
+            <h4>Columnas de la lista</h4>
+            <p class="texto-apoyo">Comprobante, fecha, descripción y débitos van siempre. Lo que elija queda guardado para su usuario en cualquier equipo.</p>
+            <div class="rejilla-checks">
+                @foreach (var c in ColumnasDeComprobantes.Todas)
+                {
+                    <CampoCasilla @key="c.Codigo" Etiqueta="@c.Nombre" Valor="@Estado.Ve(c.Codigo)" ValorChanged="@(v => Estado.MarcarColumna(c.Codigo, v))" />
+                }
+            </div>
+            <div class="toolbar">
+                <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardando.Activa" AlPulsar="@Estado.GuardarColumnasAsync" />
+                <Boton Texto="Las de por defecto" Variante="VarianteDeBoton.Plano" AlPulsar="@Estado.LasDePorDefecto" />
+                <Boton Texto="Cerrar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.VerColumnas = false)" />
+            </div>
+        </div>
+    }
+
+    @if (Estado.Pagina is null && !Estado.Carga.Activa)
+    {
+        <p class="texto-tenue">Elija los filtros y pulse «Buscar».</p>
+    }
+    else
+    {
+        <TablaDeDatos TFila="ComprobanteResumenDto" Filas="@(Estado.Pagina?.Items ?? [])" Cargando="@Estado.Carga.Activa" Filtrar="false" Paginar="false" ElegirColumnas="false"
+                      SinFilas="Ningún comprobante coincide con los filtros (o ninguno tiene líneas en sus sucursales)." AlElegir="@Abrir">
+            <Columna Campo="@nameof(ComprobanteResumenDto.Number)" Titulo="Comprobante" Ancho="AnchoDeColumna.Media" Orden="@Orden("voucher")" AlOrdenar="@(() => Estado.OrdenarAsync("voucher"))">
+                @context.VoucherTypeCode@(context.Number is { } n ? $"-{n}" : " (borrador)")
+            </Columna>
+            <Columna Campo="@nameof(ComprobanteResumenDto.VoucherTypeName)" Titulo="Tipo" Ancho="AnchoDeColumna.Media" Visible="@Estado.Ve("tipo")" Orden="@Orden("type")" AlOrdenar="@(() => Estado.OrdenarAsync("type"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.Date)" Titulo="Fecha" Ancho="AnchoDeColumna.Corta" Formato="FormatoDeColumna.Fecha" Orden="@Orden("date")" AlOrdenar="@(() => Estado.OrdenarAsync("date"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.Description)" Titulo="Descripción" Ancho="AnchoDeColumna.Amplia" Orden="@Orden("description")" AlOrdenar="@(() => Estado.OrdenarAsync("description"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.ThirdParty)" Titulo="Tercero" Ancho="AnchoDeColumna.Larga" Visible="@Estado.Ve("tercero")" Ordenable="false" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.OriginModule)" Titulo="Origen" Ancho="AnchoDeColumna.Corta" Visible="@Estado.Ve("origen")" Orden="@Orden("origin")" AlOrdenar="@(() => Estado.OrdenarAsync("origin"))">
+                <span class="marca-origen @(context.OriginModule == "CNT" ? "marca-origen-manual" : "")">@EstadoDeLaListaDeComprobantes.NombreDelModulo(context.OriginModule)</span>
+            </Columna>
+            <Columna Campo="@nameof(ComprobanteResumenDto.Status)" Titulo="Estado" Ancho="AnchoDeColumna.Larga" Visible="@Estado.Ve("estado")" Orden="@Orden("status")" AlOrdenar="@(() => Estado.OrdenarAsync("status"))">
+                @EstadoDeLaListaDeComprobantes.NombreDelEstado(context.Status)@(context.Kind == "Reversal" && !Estado.Ve("clase") ? " · reversión" : "")
+            </Columna>
+            <Columna Campo="@nameof(ComprobanteResumenDto.Kind)" Titulo="Clase" Ancho="AnchoDeColumna.Corta" Visible="@Estado.Ve("clase")" Ordenable="false">
+                @EstadoDeLaListaDeComprobantes.NombreDeLaClase(context.Kind)
+            </Columna>
+            <Columna Campo="@nameof(ComprobanteResumenDto.TotalDebit)" Titulo="Débitos" Ancho="AnchoDeColumna.Media" Formato="FormatoDeColumna.Dinero" Orden="@Orden("debit")" AlOrdenar="@(() => Estado.OrdenarAsync("debit"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.TotalCredit)" Titulo="Créditos" Ancho="AnchoDeColumna.Media" Formato="FormatoDeColumna.Dinero" Visible="@Estado.Ve("creditos")" Orden="@Orden("credit")" AlOrdenar="@(() => Estado.OrdenarAsync("credit"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.Lines)" Titulo="Líneas" Ancho="AnchoDeColumna.Corta" Formato="FormatoDeColumna.Entero" Visible="@Estado.Ve("lineas")" Orden="@Orden("lines")" AlOrdenar="@(() => Estado.OrdenarAsync("lines"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.RegisteredBy)" Titulo="Registró" Ancho="AnchoDeColumna.Media" Visible="@Estado.Ve("registro")" Orden="@Orden("registeredBy")" AlOrdenar="@(() => Estado.OrdenarAsync("registeredBy"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.RegisteredAt)" Titulo="Registrado el" Ancho="AnchoDeColumna.Media" Visible="@Estado.Ve("registradoEl")" Orden="@Orden("registeredAt")" AlOrdenar="@(() => Estado.OrdenarAsync("registeredAt"))">
+                @Momento(context.RegisteredAt)
+            </Columna>
+            <Columna Campo="@nameof(ComprobanteResumenDto.PostedBy)" Titulo="Contabilizó" Ancho="AnchoDeColumna.Media" Visible="@Estado.Ve("contabilizo")" Orden="@Orden("postedBy")" AlOrdenar="@(() => Estado.OrdenarAsync("postedBy"))" />
+            <Columna Campo="@nameof(ComprobanteResumenDto.PostedAt)" Titulo="Contabilizado el" Ancho="AnchoDeColumna.Media" Visible="@Estado.Ve("contabilizadoEl")" Orden="@Orden("postedAt")" AlOrdenar="@(() => Estado.OrdenarAsync("postedAt"))">
+                @Momento(context.PostedAt)
+            </Columna>
+            <Columna Campo="@nameof(ComprobanteResumenDto.ReversalReference)" Titulo="Reversión" Ancho="AnchoDeColumna.Media" Visible="@Estado.Ve("reversion")" Ordenable="false" />
+        </TablaDeDatos>
+    }
+    @if (Estado.Pagina is { Items.Count: > 0 } pagina)
+    {
+        <div class="toolbar">
+            <span class="texto-tenue">@pagina.TotalCount comprobantes · página @pagina.PageNumber de @Math.Max(1, pagina.TotalPages)@(Estado.Orden is null ? "" : $" · ordenado por {Estado.NombreDelOrden} {(Estado.Descendente ? "↓" : "↑")}")</span>
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Etiqueta="Por página" Obligatorio="true" Opciones="@Tamanos" Valor="@Estado.Tamano" ValorChanged="@Estado.PorPaginaAsync" />
+            <Boton Texto="Anterior" Pequeno="true" Deshabilitado="@(pagina.PageNumber <= 1)" AlPulsar="@(() => Estado.CargarAsync(pagina.PageNumber - 1))" />
+            <Boton Texto="Siguiente" Pequeno="true" Deshabilitado="@(pagina.PageNumber >= pagina.TotalPages)" AlPulsar="@(() => Estado.CargarAsync(pagina.PageNumber + 1))" />
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly OpcionDeLista<int>[] Tamanos = [new(25, "25"), new(50, "50"), new(100, "100"), new(200, "200")];
+
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaListaDeComprobantes Estado { get; set; } = default!;
+
+    private SentidoDelOrden? Orden(string clave) => Estado.Orden != clave ? null : Estado.Descendente ? SentidoDelOrden.Descendente : SentidoDelOrden.Ascendente;
+
+    private static string? Momento(DateTime? cuando) => cuando?.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+
+    private void Abrir(ComprobanteResumenDto comprobante) => Navigation.NavigateTo($"/contabilidad/comprobantes/{comprobante.PublicId}");
+}

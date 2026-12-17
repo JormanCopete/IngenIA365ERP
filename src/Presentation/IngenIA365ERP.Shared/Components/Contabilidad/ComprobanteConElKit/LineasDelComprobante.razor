@@ -1,0 +1,154 @@
+@inject PersonasClient Personas
+@inject PermisosDelUsuario Permisos
+@inject INotificationService Notification
+@inject IJSRuntime JS
+@implements IPantallaDeLineas
+@implements IGrillaDelComprobante
+@* Feature 036 (T436): las líneas del comprobante con el kit, sobre LineasDeDocumento, con cada línea en su componente (LineaDelComprobante).
+   Hace lo mismo que LineasDeComprobante, la de hoy, porque la lógica es la misma: EstadoDeLasLineas y sus piezas. Enter avanza de campo en
+   campo, el «Detalle» lleva a la línea siguiente, se seleccionan varias como en Excel y, bajo la activa, va la fila de sus saldos. Nada que
+   mueva las líneas se dibuja entre presionar y soltar el ratón (SeleccionDeLineas). *@
+<div class="lineas-del-kit" data-enter="avanza" @onkeydown="@(e => _estado.Seleccion.AlTeclear(e, _estado.Campo))" @onclick="@_estado.Seleccion.AlSoltar">
+    <LineasDeDocumento Lineas="@Lineas" Editable="true" Entrada="" Prefijo="comprobante" AlTocarElNumero="@_estado.Seleccion.AlternarTodas"
+                       SinLineas="Sin líneas. F3 agrega la primera.">
+        <ChildContent>
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Cuenta" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Tercero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Doc. cruce" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Centro" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Sucursal" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Débito" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Crédito" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Base" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Detalle" />
+        </ChildContent>
+        <Filas>
+            @for (var i = 0; i < Lineas.Count; i++)
+            {
+                var linea = Lineas[i];
+                <LineaDelComprobante @key="linea.Clave" Linea="@linea" Indice="@i" Estado="@_estado" Opciones="@_opciones" Campo="@Campo" Redibujar="@(() => { })" />
+                @if (_estado.Seleccion.MuestraSaldos(i))
+                {
+                    <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@linea" Lineas="@Lineas" Fecha="@Fecha" Columnas="11" />
+                }
+            }
+        </Filas>
+    </LineasDeDocumento>
+</div>
+<PersonaDialog @bind-Visible="_estado.MostrarAlta" DocumentoInicial="@_estado.DocumentoDelAlta" RolSimpleInicial="thirdparty" OnGuardado="@_estado.TerceroCreadoAsync" />
+<BuscarConF2 @bind-Visible="_estado.Busqueda.Visible" Tipo="@_estado.Busqueda.Tipo" Titulo="@_estado.Busqueda.Titulo" TerminoInicial="@_estado.Busqueda.Termino" Opciones="@_estado.Busqueda.Opciones"
+                           PermitirCrear="@_puedeCrearPersona" OnCuenta="@_estado.Busqueda.CuentaAsync" OnTercero="@_estado.Busqueda.TerceroElegidoAsync" OnCrearTercero="@(t => _estado.AbrirAlta(_estado.Busqueda.Linea, t))"
+                           OnOpcion="@_estado.Busqueda.OpcionAsync" />
+<TercerosConSaldo @bind-Visible="_estado.Saldos.VerTerceros" Cuenta="@_estado.Saldos.Linea?.Cuenta" Fecha="@Fecha" PermitirCrear="@_puedeCrearPersona"
+                           OnTercero="@(p => _estado.TerceroElegidoAsync(_estado.Saldos.Indice, p))" OnCrearTercero="@(t => _estado.AbrirAlta(_estado.Saldos.Indice, t))" />
+<DocumentosCruce @bind-Visible="_estado.Saldos.VerCruces" Cuenta="@_estado.Saldos.Linea?.Cuenta" Tercero="@_estado.Saldos.Linea?.Tercero" Fecha="@Fecha"
+                          TiposDeCruce="@TiposDeCruce" TipoPropuesto="@_estado.Saldos.Linea?.TipoCruce" OnElegido="@_estado.Saldos.CruceElegidoAsync" />
+<ConfirmDialog @bind-Visible="_estado.ConfirmarQuitar" Title="Quitar líneas" ConfirmText="Quitar" OnConfirm="@(() => _estado.QuitarAsync(_estado.PorQuitar))"
+               Message="@($"Se quitan las {_estado.PorQuitar.Count} líneas seleccionadas. ¿Continuar?")" />
+
+@code {
+    [Parameter, EditorRequired] public List<LineaDeComprobanteModelo> Lineas { get; set; } = [];
+    [Parameter] public IReadOnlyList<ErrorDeLineaDto> Errores { get; set; } = [];
+    [Parameter] public IReadOnlyList<ItemDeCatalogo> Sucursales { get; set; } = [];
+    [Parameter] public IReadOnlyList<ItemDeCatalogo> Centros { get; set; } = [];
+    [Parameter] public IReadOnlyList<TipoCruceDto> TiposDeCruce { get; set; } = [];
+
+    /// <summary>Algo cambió: quien lo usa revalida (y guarda el borrador) con espera.</summary>
+    [Parameter] public EventCallback OnCambio { get; set; }
+
+    /// <summary>El campo donde está el cursor (Account, Person, CrossDocument, CostCenter, Branch, Amount, TaxBase, Detail).</summary>
+    [Parameter] public EventCallback<string> OnCampo { get; set; }
+
+    /// <summary>Cambió la línea activa o cuántas hay seleccionadas: el panel de saldos, el pie y los atajos lo muestran. Se avisa después de pintar.</summary>
+    [Parameter] public EventCallback OnLineaActiva { get; set; }
+
+    /// <summary>«Ventana F2» (Accounting.VoucherSearchMode): la cuenta sólo lee el código y F2 busca en una ventana.</summary>
+    [Parameter] public bool BuscaEnVentana { get; set; }
+
+    /// <summary>La sucursal que lleva la primera línea (la de la oficina de quien digita o la principal).</summary>
+    [Parameter] public Guid? SucursalPropuesta { get; set; }
+
+    /// <summary>La fecha del comprobante, para los saldos.</summary>
+    [Parameter] public DateTime Fecha { get; set; } = DateTime.Today;
+
+    private readonly OpcionesRecordadas<TipoCruceDto, string?> _cruces = new(t => new(t.Code, $"{t.Code} · {t.Name}"));
+    private readonly OpcionesRecordadas<ItemDeCatalogo, Guid?> _centros = new(c => new(c.PublicId, c.Name));
+    private readonly OpcionesRecordadas<ItemDeCatalogo, Guid?> _sucursales = new(s => new(s.PublicId, s.Name));
+    private OpcionesDeLasLineas _opciones = default!;
+    private EstadoDeLasLineas _estado = default!;
+    private bool _puedeCrearPersona;
+    private (Guid? Activa, int Numero, int Seleccionadas) _avisada;
+
+    /// <summary>Un comprobante que ya no se digita no llega aquí: sus líneas se consultan.</summary>
+    bool IPantallaDeLineas.SoloLectura => false;
+
+    /// <summary>Un error que llega mientras se presiona el ratón cambiaría el alto de una línea y el clic se perdería: espera a que se suelte.</summary>
+    IReadOnlyList<ErrorDeLineaDto> IPantallaDeLineas.Errores => _errores;
+    private IReadOnlyList<ErrorDeLineaDto> _errores = [];
+
+    public int Seleccionadas => _estado.Seleccion.Cuantas;
+    public bool HayActiva => _estado.Seleccion.HayActiva;
+    public LineaDeComprobanteModelo? Activa => _estado.Seleccion.Activa;
+    public int NumeroActivo => HayActiva ? _estado.Seleccion.Indice + 1 : 0;
+
+    public Task IrALineaAsync(int numero)
+    {
+        _estado.IrALinea(numero);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public Task EnfocarPrimeraAsync() => _estado.EnfocarPrimeraAsync();
+    public Task NuevaLineaAsync() => _estado.NuevaAsync();
+    public Task DuplicarAsync() => HayActiva ? _estado.DuplicarAsync(_estado.Seleccion.Indice) : Task.CompletedTask;
+    public Task BalancearAsync() => HayActiva ? _estado.BalancearAsync(_estado.Seleccion.Indice) : Task.CompletedTask;
+    public Task QuitarSeleccionAsync() => _estado.QuitarSeleccionAsync();
+    public Task BuscarTerceroAsync() => _estado.Busqueda.TerceroAsync();
+    public Task BuscarAsync() => _estado.Busqueda.BuscarAsync();
+    public Task TercerosConSaldoAsync() => _estado.Saldos.TercerosAsync();
+    public Task DocumentosCruceAsync() => _estado.Saldos.CrucesAsync();
+
+    Task IPantallaDeLineas.AvisarCambioAsync() => OnCambio.InvokeAsync();
+    void IPantallaDeLineas.Redibujar() => StateHasChanged();
+
+    protected override void OnInitialized() => _estado = new EstadoDeLasLineas(this, Personas, Notification, JS);
+
+    protected override async Task OnInitializedAsync() => _puedeCrearPersona = await Permisos.TieneAsync("Core.People.Create");
+
+    protected override bool ShouldRender()
+    {
+        if (!_estado.Seleccion.Presionando) _errores = Errores;
+        ArmarLasOpciones();
+        return true;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!_estado.Seleccion.Presionando) _errores = Errores;
+        ArmarLasOpciones();
+    }
+
+    /// <summary>Compara sus listas por referencia: mientras sean las mismas, las líneas reciben lo mismo y no se vuelven a dibujar.</summary>
+    private void ArmarLasOpciones()
+    {
+        var ahora = new OpcionesDeLasLineas(_cruces.De(TiposDeCruce), _centros.De(Centros), _sucursales.De(Sucursales), BuscaEnVentana, _puedeCrearPersona);
+        if (ahora != _opciones) _opciones = ahora;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Presionar el número de una línea no lleva el cursor a ningún campo: sin este aviso, OnCampo no llega y la ventana sigue en la línea anterior.
+        var ahora = (Activa?.Clave, NumeroActivo, Seleccionadas);
+        if (ahora != _avisada)
+        {
+            _avisada = ahora;
+            await OnLineaActiva.InvokeAsync();
+        }
+        await _estado.Foco.AplicarAsync(HayActiva ? _estado.Seleccion.Indice : null);
+    }
+
+    private Task Campo(string campo)
+    {
+        _estado.Campo = campo;
+        return OnCampo.InvokeAsync(campo);
+    }
+}

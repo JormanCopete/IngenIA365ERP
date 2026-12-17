@@ -1,0 +1,19 @@
+@* Feature 036 (T436): el título de una columna que se pulsa para ordenar, cuando el orden lo hace quien usa la tabla. Lo ponen Columna y
+   ColumnaDeDetalle con AlOrdenar; una pantalla no lo usa directo. *@
+<button type="button" class="encabezado-ordenable @(Orden is null ? "" : "activo")" title="@($"Ordenar por {Texto.ToLowerInvariant()}")" @onclick="@AlOrdenar">
+    @Texto
+    <span class="e-icons @Icono" aria-hidden="true"></span>
+</button>
+
+@code {
+    [Parameter, EditorRequired] public string Texto { get; set; } = "";
+
+    [Parameter] public SentidoDelOrden? Orden { get; set; }
+
+    [Parameter] public EventCallback AlOrdenar { get; set; }
+
+    private string Icono => Orden switch { SentidoDelOrden.Ascendente => "e-sort-ascending", SentidoDelOrden.Descendente => "e-sort-descending", _ => "e-sorting-1" };
+
+    /// <summary>Lo que oye un lector de pantalla en la celda del título.</summary>
+    internal static string? Aria(SentidoDelOrden? orden) => orden switch { SentidoDelOrden.Ascendente => "ascending", SentidoDelOrden.Descendente => "descending", _ => null };
+}

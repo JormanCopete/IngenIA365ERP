@@ -1,0 +1,39 @@
+@* Feature 036 (T436): las preguntas y ventanas del comprobante: descartar, anular con su motivo, los soportes y F2 en el tipo. *@
+<ConfirmDialog @bind-Visible="Estado.Acciones.ConfirmarDescarte" Title="Descartar borrador" Message="El borrador se descarta y no aparece más en la lista. ¿Continuar?" ConfirmText="Descartar" OnConfirm="@(() => Hacer.InvokeAsync(() => Estado.Acciones.DescartarAsync(borrarSoportes: false)))" />
+<ConfirmDialog @bind-Visible="Estado.Acciones.ConfirmarDescarteConSoportes" Title="El borrador tiene soportes" ConfirmText="Descartar y borrar soportes" OnConfirm="@(() => Hacer.InvokeAsync(() => Estado.Acciones.DescartarAsync(borrarSoportes: true)))"
+               Message="@($"Tiene {Estado.Acciones.SoportesPorBorrar} {(Estado.Acciones.SoportesPorBorrar == 1 ? "soporte" : "soportes")}; se borrarán y quedarán 90 días en la papelera. ¿Continuar?")" />
+
+<Dialogo @bind-Visible="Estado.Acciones.VerAnulacion" Titulo="Anular comprobante" Tamano="TamanoDeDialogo.S">
+    <ChildContent>
+        <p>Se crea un comprobante de reversión con las líneas invertidas y el original queda «Reversado». Si el mes está cerrado, la reversión se fecha en el primer período abierto.</p>
+        <CampoTexto Etiqueta="Motivo" Obligatorio="true" Maximo="200" Placeholder="Por qué se anula" @bind-Valor="Estado.Acciones.Motivo" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" AlPulsar="@(() => Estado.Acciones.VerAnulacion = false)" />
+        <Boton Texto="Reversar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Trabajando || string.IsNullOrWhiteSpace(Estado.Acciones.Motivo))" AlPulsar="@(() => Hacer.InvokeAsync(Estado.Acciones.ReversarAsync))" />
+    </Pie>
+</Dialogo>
+
+@if (Estado.Id is { } idAdjuntos)
+{
+    <Dialogo @bind-Visible="Estado.Acciones.VerSoportes" Titulo="Soportes del comprobante" Tamano="TamanoDeDialogo.M">
+        @* Feature 011 (FR-017): se agregan soportes al borrador y también al contabilizado, que es cuando suelen llegar; borrarlos, sólo mientras
+           sea borrador (lo decide el servidor). *@
+        <PermissionGate Required="Attachments.Upload">
+            <PermissionGate Required="Accounting.Vouchers.Create">
+                <SubirSoporte OwnerEntityType="AccountingDocument" OwnerEntityPublicId="@idAdjuntos" OnSubido="@Estado.Acciones.RefrescarSoportesAsync" />
+            </PermissionGate>
+        </PermissionGate>
+        <AttachmentList @ref="Estado.Acciones.Soportes" OwnerEntityType="AccountingDocument" OwnerEntityPublicId="@idAdjuntos" />
+    </Dialogo>
+}
+
+<BuscarConF2 @bind-Visible="Estado.VentanaDeTipos" Tipo="VentanaDeBusquedaContable.TipoDeBusqueda.Catalogo" Titulo="Tipo de comprobante"
+                           Opciones="@(Estado.Tipos.Select(t => new VentanaDeBusquedaContable.Opcion(t.Code, t.Code, t.Name)).ToList())" OnOpcion="@((string t) => Hacer.InvokeAsync(() => Estado.TipoDeVentanaAsync(t)))" />
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelComprobante Estado { get; set; } = default!;
+
+    /// <summary>Lo que se hace aquí y se ve en otra pieza (abrir un diálogo, guardar, contabilizar): lo corre la ventana, que se vuelve a dibujar entera.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+}

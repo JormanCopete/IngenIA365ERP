@@ -31,7 +31,10 @@ public sealed class FocoDeLasLineas(IPantallaDeLineas pantalla, IJSRuntime js)
     public void AlCampo(int i, string campo) => _enfocarCelda = Celda(i, campo);
 
     /// <summary>Al campo que sigue al elegido.</summary>
-    public void DespuesDe(int i, string campo, string dentro = "") => _avanzarDesde = $"#{Celda(i, campo)}{dentro}";
+    public void DespuesDe(int i, string campo) => _avanzarDesde = $"#{Celda(i, campo)}";
+
+    /// <summary>Al campo que sigue a la lista desplegable de la celda, sea la de hoy o la del kit.</summary>
+    public void DespuesDeLaLista(int i, string campo) => _avanzarDesde = $"#{Celda(i, campo)} select, #{Celda(i, campo)} .kit-campo";
 
     public void Olvidar(IEnumerable<Guid> claves)
     {
@@ -72,7 +75,7 @@ public sealed class FocoDeLasLineas(IPantallaDeLineas pantalla, IJSRuntime js)
     /// <summary>Abre la lista de la celda (F2 en el campo).</summary>
     public async Task DesplegarAsync(int i, string campo)
     {
-        try { await js.InvokeAsync<bool>("ingeniaTeclado.desplegar", $"#{Celda(i, campo)} select"); }
+        try { await js.InvokeAsync<bool>("ingeniaTeclado.desplegar", $"#{Celda(i, campo)} select, #{Celda(i, campo)} .kit-campo .e-ddl"); }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
         {
             // Sin teclado.js la lista se abre con el mouse.
