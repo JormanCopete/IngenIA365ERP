@@ -168,6 +168,9 @@ public class PuntoDeVentaEnRecaudoTests
         var otraCaja = await _c.AbrirAsync();
         var deOtraCaja = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros,
             await _c.E.Db.ReceiptsCashSessions.SingleAsync(s => s.PublicId == otraCaja.PublicId), default);
+        // 2026-12-17: la caja del punto de venta que abrió al día siguiente no detiene el cierre atrasado de la principal.
+        _delPunto[0] = _delPunto[0] with { OperatingDate = EscenarioDeRecaudo.Hoy.AddDays(1) };
+        var delDiaSiguiente = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros, sesion, default);
         _delPunto.Clear();
         CajaDelPunto(unidaA: null, efectivo: 40_000, abierta: false);
         var cerradas = await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(_c.E.Db, _c.Sender, _c.E.Parametros, sesion, default);
@@ -175,6 +178,7 @@ public class PuntoDeVentaEnRecaudoTests
         sinConcentrar.Should().BeNull();
         conConcentrar.Should().Contain("cierra de última").And.Contain("CAJA2");
         deOtraCaja.Should().BeNull("sólo la caja principal espera a las cajas del punto de venta");
+        delDiaSiguiente.Should().BeNull();
         cerradas.Should().BeNull();
     }
 

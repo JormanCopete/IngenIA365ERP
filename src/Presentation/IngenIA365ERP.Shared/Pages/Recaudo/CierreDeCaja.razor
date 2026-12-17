@@ -66,6 +66,10 @@
                     <Extra>
                         @* 2026-12-03 (pedido del dueño): a dónde va el efectivo contado al cerrar. La caja cierra de una vez; la entrega queda por recibir en la
                            caja principal, que la cuenta. *@
+                        @if (AvisoSinPrincipal is { } sinPrincipal)
+                        {
+                            <p class="aviso aviso-alerta">@sinPrincipal</p>
+                        }
                         @if (OpcionesDeSalida().Any())
                         {
                             <label class="campo">Al cerrar, el efectivo
@@ -182,11 +186,17 @@
     private IEnumerable<(string Valor, string Texto)> OpcionesDeSalida()
     {
         if (EsSorpresivo || EsCorreccion || !_propia) yield break;
-        if (_destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: not null } principal)
-            yield return (SalidaALaPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.CashierName})");
+        if (_destinos?.MainCashBox is { IsThisSession: false, ClosingSessionPublicId: not null } principal)
+            yield return (SalidaALaPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.ClosingCashierName})");
         if (_destinos?.Vault is { Usable: true })
             yield return (SalidaALaBoveda, $"Llevar a la {NombreDeLaBoveda}");
     }
+
+    /// <summary>2026-12-17 (pedido del dueño): por qué no se ofrece la caja principal, para que el efectivo no se quede en la caja sin que el cajero lo note.</summary>
+    private string? AvisoSinPrincipal => !EsSorpresivo && !EsCorreccion && _propia
+                                         && _destinos?.MainCashBox is { IsThisSession: false, ClosingSessionPublicId: null } principal
+        ? $"La caja principal {principal.CashBoxCode} no está abierta: si cierra ahora, el efectivo no se le entrega. Pida que la abran y vuelva a entrar aquí."
+        : null;
 
     private string AyudaDeLaSalida => _salida switch
     {
