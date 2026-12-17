@@ -22,6 +22,8 @@
     private readonly List<ColumnaDeLinea<TLinea>> _columnas = [];
     /// <summary>Por línea —por referencia: dos pueden decir lo mismo—, su fila y cuántas veces se digitó en ella.</summary>
     private readonly Dictionary<object, Seguimiento> _seguimiento = new(ReferenceEqualityComparer.Instance);
+    private List<TLinea>? _lista;
+    private List<TLinea> _dibujadas = [];
     private string? _enfocar;
 
     /// <summary>Las líneas de la pantalla. El componente las cambia en su sitio y avisa con <see cref="Cambio"/>.</summary>
@@ -218,6 +220,24 @@
     {
         if (Editable && CtrlSuprEnLaFila && e.CtrlKey && e.Key == "Delete") await QuitarAsync(indice);
     }
+
+    /// <summary>
+    /// Si la pantalla cambió la lista por otra (la que devolvió el servidor al guardar), cada fila sigue siendo la de su lugar, con los valores
+    /// nuevos. Con filas nuevas, el cursor que estaba en una se perdía al guardar con F9.
+    /// </summary>
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_lista, Lineas)) return;
+        _lista = Lineas;
+        var nuevas = new HashSet<object>(Lineas.OfType<object>(), ReferenceEqualityComparer.Instance);
+        for (var i = 0; i < _dibujadas.Count; i++)
+        {
+            if (_dibujadas[i] is not { } vieja || nuevas.Contains(vieja) || !_seguimiento.Remove(vieja, out var suyo)) continue;
+            if (i < Lineas.Count && Lineas[i] is { } nueva) _seguimiento.TryAdd(nueva, suyo);
+        }
+    }
+
+    protected override void OnAfterRender(bool firstRender) => _dibujadas = [.. Lineas];
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

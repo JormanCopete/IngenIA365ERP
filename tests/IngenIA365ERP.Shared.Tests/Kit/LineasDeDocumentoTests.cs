@@ -256,6 +256,22 @@ public class LineasDeDocumentoTests : PruebaDelKit
     }
 
     [Fact]
+    public void Si_la_pantalla_vuelve_a_traer_las_lineas_cada_fila_sigue_siendo_la_misma()
+    {
+        var cut = Lineas();
+        var antes = cut.FindComponents<FilaDeDocumento<Linea>>().Select(f => f.Instance).ToList();
+
+        // Al guardar, la pantalla cambia la lista por la que devolvió el servidor: el cursor estaba en una de esas filas.
+        _lineas = [.. _lineas.Select(l => new Linea { Producto = l.Producto, Cantidad = l.Cantidad + 1, Precio = l.Precio })];
+        cut.Render(p => p.Add(t => t.Lineas, _lineas));
+
+        cut.FindComponents<FilaDeDocumento<Linea>>().Select(f => f.Instance).Should().Equal(antes, "otra fila dejaría el cursor en ninguna parte");
+        cut.Find("#compra-linea-1-cantidad").GetAttribute("value").Should().Be("2,5000", "muestra lo que volvió");
+        cut.Find("#compra-linea-1-cantidad").Change("7");
+        _lineas[1].Cantidad.Should().Be(7m, "se digita en la línea nueva, no en la de antes");
+    }
+
+    [Fact]
     public void Al_quitar_una_linea_lo_que_no_se_entendia_no_pasa_a_la_siguiente()
     {
         var cut = ConHuella();

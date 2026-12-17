@@ -343,6 +343,8 @@
   con cada Enter, y cada una llevaba una lista de Syncfusion.
 - **Sólo se dibuja la fila que cambió**: `LineasDeDocumento.Huella`, opcional. La pantalla devuelve todo lo que se ve de una línea y que no sale de una
   columna con `Valor`; si no cambió nada, la fila no se dibuja. Sin `Huella`, todo como antes.
+- **Regla: si la pantalla cambia la lista por la que devolvió el servidor, cada fila sigue siendo la de su lugar.** `LineasDeDocumento` pasa el seguimiento
+  de la línea vieja a la nueva. Sin eso, F9 desde una línea de la factura dejaba el cursor en ninguna parte.
 - **La lista de una línea es `CampoListaDeLinea`**, un select del navegador con el marco del kit: en la unidad y la recepción de Compras, y en el cruce, el
   centro y la sucursal del comprobante. Fuera de las líneas sigue `CampoLista`.
 - **Cifras** (tres corridas): el Enter pasó de 200 % a 71 % del de hoy; que aparezcan las 30 líneas, de 132 % a 101 %. Sin listas (compra directa), que
