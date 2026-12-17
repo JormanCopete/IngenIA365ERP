@@ -18,23 +18,24 @@
    2026-11-17 (pedido del dueño): los pasos arriba, «Qué sigue» con lo que falta para avanzar, las fechas pactadas, y «Decidir…» sólo para quien
    tiene la atribución del nivel: a los demás se les dice quién decide (antes el diálogo respondía «La solicitud de crédito no existe»).
    2026-11-27 (feature 028, HU2, T029): «Lo que recoge» (LoQueRecoge): cada producto con lo proyectado y su desglose, el total, el neto a girar y la
-   fecha proyectada, para quien decide; viene con la solicitud, dentro de su zona de carga. *@
+   fecha proyectada, para quien decide; viene con la solicitud, dentro de su zona de carga.
+   Feature 036, etapa 4 (T440): la lógica está en EstadoDelExpedienteDeSolicitud; aquí sólo se dibuja. *@
 <PermissionGate Required="Lending.Applications.Read" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
-        <h3>Solicitud @(_s?.Number ?? "en borrador")</h3>
+        <h3>Solicitud @(_estado.Solicitud?.Number ?? "en borrador")</h3>
         <div class="toolbar">
             <SfButton CssClass="e-outline" OnClick="@(() => Navegacion.NavigateTo("/cartera/solicitudes"))">Volver</SfButton>
-            @if (_s is { Status: 1 or 4 } && _s.EditableGroups.Any(g => g is not ("Documentos" or "Garantias")))
+            @if (_estado.Solicitud is { Status: 1 or 4 } && _estado.Solicitud.EditableGroups.Any(g => g is not ("Documentos" or "Garantias")))
             {
                 @* 2026-11-23: corregir el borrador o la devuelta, en lo que el parámetro de su línea deja. *@
                 <PermissionGate Required="Lending.Applications.Create">
                     <SfButton CssClass="e-outline" IconCss="e-icons e-edit" OnClick="@(() => Navegacion.NavigateTo($"/cartera/solicitudes/{Id}/corregir"))">
-                        @(_s.Status == 4 ? "Corregir datos" : "Editar")
+                        @(_estado.Solicitud.Status == 4 ? "Corregir datos" : "Editar")
                     </SfButton>
                 </PermissionGate>
             }
-            @if (_s is { Radicada: true } && _s.EditableGroups.Any(g => g is not ("Documentos" or "Garantias")))
+            @if (_estado.Solicitud is { Radicada: true } && _estado.Solicitud.EditableGroups.Any(g => g is not ("Documentos" or "Garantias")))
             {
                 @* 2026-11-25 (pedido del dueño): la radicada se edita sin devolverla, con motivo, si Originacion.EditarRadicadaSinDevolver lo deja. *@
                 <PermissionGate Required="Lending.Applications.EditSubmitted">
@@ -43,37 +44,37 @@
                     </SfButton>
                 </PermissionGate>
             }
-            @if (_s is { Status: 1 or 4 })
+            @if (_estado.Solicitud is { Status: 1 or 4 })
             {
                 <PermissionGate Required="Lending.Applications.Submit">
-                    <SfButton CssClass="e-primary" Disabled="@_accion.Activa" OnClick="@RadicarAsync">Radicar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@_estado.Accion.Activa" OnClick="@_estado.RadicarAsync">Radicar</SfButton>
                 </PermissionGate>
             }
-            @if (_s is { Status: 3 } && _ruta is { CanDecide: true })
+            @if (_estado.Solicitud is { Status: 3 } && _estado.Ruta is { CanDecide: true })
             {
-                <SfButton CssClass="e-primary" Disabled="@_accion.Activa" OnClick="@AbrirDecision">Decidir…</SfButton>
+                <SfButton CssClass="e-primary" Disabled="@_estado.Accion.Activa" OnClick="@_estado.AbrirDecision">Decidir…</SfButton>
             }
-            @if (_s is { Status: 5 })
+            @if (_estado.Solicitud is { Status: 5 })
             {
                 <PermissionGate Required="Lending.Disbursements.Execute">
                     <SfButton CssClass="e-primary" OnClick="@(() => Navegacion.NavigateTo($"/cartera/desembolsos?solicitud={Id}"))">Desembolsar</SfButton>
                 </PermissionGate>
             }
-            @if (_s is { Status: 1 or 2 or 3 or 4 or 5 })
+            @if (_estado.Solicitud is { Status: 1 or 2 or 3 or 4 or 5 })
             {
                 <PermissionGate Required="Lending.Applications.Cancel">
-                    <SfButton CssClass="e-outline" OnClick="@(() => { _mostrarCancelar = true; _clave = new(); _motivo = null; })">Anular o desistir…</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@_estado.AbrirCancelacion">Anular o desistir…</SfButton>
                 </PermissionGate>
             }
         </div>
     </div>
 
-    <IndicadorDeCarga Cargando="@_carga.Activa">
-        @if (_error is not null) { <p class="aviso aviso-error" role="alert">@_error</p> }
-        @if (_s is { } s)
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa">
+        @if (_estado.Error is not null) { <p class="aviso aviso-error" role="alert">@_estado.Error</p> }
+        @if (_estado.Solicitud is { } s)
         {
-            <PasosDeSolicitud Actual="@PasosDeSolicitud.PasoDelEstado(s.Status)" Terminada="@Terminada(s)" />
-            @if (QueSigue(s) is { Count: > 0 } pendientes)
+            <PasosDeSolicitud Actual="@PasosDeSolicitud.PasoDelEstado(s.Status)" Terminada="@EstadoDelExpedienteDeSolicitud.Terminada(s)" />
+            @if (_estado.QueSigue(s) is { Count: > 0 } pendientes)
             {
                 <div class="aviso aviso-info que-sigue" role="status">
                     <strong>Qué sigue</strong>
@@ -179,17 +180,17 @@
                 @if (s.Status is 1 || s.Status == 4 && s.Edita("Documentos"))
                 {
                     <PermissionGate Required="Lending.Applications.Create">
-                        <SubirSoporte OwnerEntityType="@OriginacionClient.DuenoDeDocumentos" OwnerEntityPublicId="@s.PublicId" OnSubido="@CargarAdjuntosAsync" />
-                        @foreach (var a in _sinAsociar)
+                        <SubirSoporte OwnerEntityType="@OriginacionClient.DuenoDeDocumentos" OwnerEntityPublicId="@s.PublicId" OnSubido="@_estado.CargarAdjuntosAsync" />
+                        @foreach (var a in _estado.SinAsociar)
                         {
                             var adjunto = a;
                             <div class="toolbar">
                                 <span>@adjunto.FileName</span>
-                                <select class="e-input" @onchange="@(e => _requisitoDe[adjunto.PublicId] = e.Value?.ToString())">
+                                <select class="e-input" @onchange="@(e => _estado.RequisitoDe[adjunto.PublicId] = e.Value?.ToString())">
                                     <option value="">Documento adicional</option>
                                     @foreach (var r in s.Requirements) { <option value="@r.Code">@r.Name</option> }
                                 </select>
-                                <SfButton CssClass="e-flat e-small" Disabled="@_accion.Activa" OnClick="@(() => AsociarAsync(adjunto))">Asociar</SfButton>
+                                <SfButton CssClass="e-flat e-small" Disabled="@_estado.Accion.Activa" OnClick="@(() => _estado.AsociarAsync(adjunto))">Asociar</SfButton>
                             </div>
                         }
                     </PermissionGate>
@@ -202,7 +203,7 @@
                ve las garantías. La zona dice también lo que la línea exige para desembolsar y lo que falta. *@
             <PermissionGate Required="Lending.Guarantees.Read">
                 <ChildContent>
-                    <GarantiasYPagare Solicitud="@s" Requisitos="@_requisitos" OnCambio="@CargarRequisitosAsync" />
+                    <GarantiasYPagare Solicitud="@s" Requisitos="@_estado.Requisitos" OnCambio="@_estado.CargarRequisitosAsync" />
                 </ChildContent>
                 <Fallback>
                     @if (s.Status is not (6 or 9))
@@ -236,7 +237,7 @@
                 </div>
             }
 
-            @if (_ruta is { } ruta)
+            @if (_estado.Ruta is { } ruta)
             {
                 <div class="info-card">
                     <h4>Nivel de decisión: @ruta.EffectiveLevelName</h4>
@@ -265,8 +266,8 @@
                     <div class="info-card">
                         <h4>Centrales de riesgo</h4>
                         <div class="toolbar">
-                            <label class="campo">Central <input class="e-input" @bind="_central" maxlength="20" /></label>
-                            <SfButton CssClass="e-outline" Disabled="@(_accion.Activa || string.IsNullOrWhiteSpace(_central))" OnClick="@ConsultarCentralAsync">Consultar</SfButton>
+                            <label class="campo">Central <input class="e-input" @bind="_estado.Central" maxlength="20" /></label>
+                            <SfButton CssClass="e-outline" Disabled="@(_estado.Accion.Activa || string.IsNullOrWhiteSpace(_estado.Central))" OnClick="@_estado.ConsultarCentralAsync">Consultar</SfButton>
                         </div>
                         <p class="texto-tenue">Exige la autorización del titular para consultar centrales. En producción una consulta simulada no sirve para aprobar.</p>
                     </div>
@@ -284,41 +285,41 @@
     </IndicadorDeCarga>
 </div>
 
-<SfDialog @bind-Visible="_mostrarDecision" Header="Decidir la solicitud" Width="560px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.MostrarDecision" Header="Decidir la solicitud" Width="560px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_accion.Activa" Texto="Registrando la decisión…">
-                @if (_s is { } sd)
+            <IndicadorDeCarga Cargando="@_estado.Accion.Activa" Texto="Registrando la decisión…">
+                @if (_estado.Solicitud is { } sd)
                 {
                     <p class="texto-apoyo">@sd.Applicant.FullName — @TextosDeOriginacion.Pesos(sd.Amount) en @sd.Installments cuotas, línea @sd.Line.Code.
-                        @(_ruta is { } rd ? $"Nivel de decisión: {rd.EffectiveLevelName}." : "")</p>
+                        @(_estado.Ruta is { } rd ? $"Nivel de decisión: {rd.EffectiveLevelName}." : "")</p>
                 }
-                <DecisionDeCredito @bind-Pedido="_pedido" />
-                @if (_errorDialogo is not null) { <p class="aviso aviso-error" role="alert">@_errorDialogo</p> }
+                <DecisionDeCredito @bind-Pedido="_estado.Pedido" />
+                @if (_estado.ErrorDelDialogo is not null) { <p class="aviso aviso-error" role="alert">@_estado.ErrorDelDialogo</p> }
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@_accion.Activa" OnClick="@DecidirAsync">Registrar decisión</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarDecision = false)">Cancelar</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@_estado.Accion.Activa" OnClick="@_estado.DecidirAsync">Registrar decisión</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.MostrarDecision = false)">Cancelar</SfButton>
                 </div>
             </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
 </SfDialog>
 
-<SfDialog @bind-Visible="_mostrarCancelar" Header="Anular o desistir" Width="520px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.MostrarCancelar" Header="Anular o desistir" Width="520px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
-            <IndicadorDeCarga Cargando="@_accion.Activa" Texto="Registrando…">
+            <IndicadorDeCarga Cargando="@_estado.Accion.Activa" Texto="Registrando…">
                 <label class="campo">Clase
-                    <select class="e-input" @bind="_claseDeCancelacion">
+                    <select class="e-input" @bind="_estado.ClaseDeCancelacion">
                         <option value="Annulment">Anulación</option>
                         <option value="Withdrawal">Desistimiento del solicitante</option>
                     </select>
                 </label>
-                <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_motivo" maxlength="500" /></label>
-                @if (_errorDialogo is not null) { <p class="aviso aviso-error" role="alert">@_errorDialogo</p> }
+                <label class="campo campo-ancho">Motivo * <input class="e-input" @bind="_estado.Motivo" maxlength="500" /></label>
+                @if (_estado.ErrorDelDialogo is not null) { <p class="aviso aviso-error" role="alert">@_estado.ErrorDelDialogo</p> }
                 <div class="toolbar">
-                    <SfButton CssClass="e-primary" Disabled="@(_accion.Activa || string.IsNullOrWhiteSpace(_motivo))" OnClick="@CancelarAsync">Registrar</SfButton>
-                    <SfButton CssClass="e-outline" OnClick="@(() => _mostrarCancelar = false)">Volver</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Accion.Activa || string.IsNullOrWhiteSpace(_estado.Motivo))" OnClick="@_estado.CancelarAsync">Registrar</SfButton>
+                    <SfButton CssClass="e-outline" OnClick="@(() => _estado.MostrarCancelar = false)">Volver</SfButton>
                 </div>
             </IndicadorDeCarga>
         </Content>
@@ -329,175 +330,9 @@
 @code {
     [Parameter] public Guid Id { get; set; }
 
-    private readonly EstadoDeCarga _carga = new(), _accion = new();
-    private SolicitudDto? _s;
-    private EnrutamientoDeSolicitudDto? _ruta;
-    private RequisitosParaDesembolsarDto? _requisitos;
-    private List<AdjuntoDto> _sinAsociar = [];
-    private readonly Dictionary<Guid, string?> _requisitoDe = [];
-    private string? _error, _errorDialogo, _motivo, _central = "DATACREDITO";
-    private string _claseDeCancelacion = "Withdrawal";
-    private bool _mostrarDecision, _mostrarCancelar;
-    private DecisionDeCredito.PedidoDeDecision _pedido = new();
-    private ClaveDeOperacion _clave = new();
+    private EstadoDelExpedienteDeSolicitud _estado = default!;
 
-    protected override async Task OnParametersSetAsync() => await CargarAsync();
+    protected override void OnInitialized() => _estado = new(Originacion, Adjuntos, Notification);
 
-    private async Task CargarAsync()
-    {
-        using var carga = _carga.Iniciar();
-        _error = null;
-        var r = await Originacion.SolicitudAsync(Id);
-        if (!r.IsSuccess) { _s = null; _error = r.ErrorMessage ?? "La solicitud no existe."; return; }
-        _s = r.Value;
-        _ruta = _s is { Status: >= 2 } ? (await Originacion.EnrutamientoAsync(Id)).Value : null;
-        await CargarRequisitosAsync();
-        await CargarAdjuntosAsync();
-    }
-
-    /// <summary>2026-12-02: lo que la línea exige para desembolsar y lo que falta, mientras la solicitud no se haya desembolsado ni cerrado.</summary>
-    private async Task CargarRequisitosAsync()
-    {
-        _requisitos = _s is { Status: >= 1 and <= 5 } ? (await Originacion.RequisitosParaDesembolsarAsync(Id)).Value : null;
-    }
-
-    /// <summary>Lo que falta para avanzar la solicitud en su estado, dicho para quien la tiene abierta.</summary>
-    private List<string> QueSigue(SolicitudDto s)
-    {
-        var lista = new List<string>();
-        switch (s.Status)
-        {
-            case 1 or 4:
-                var faltan = s.Requirements.Where(r => r.Mandatory && !s.Documents.Any(d => d.RequirementCode == r.Code && d.RejectionReason is null))
-                    .Select(r => r.Name).ToList();
-                if (s.Status == 4) lista.Add(s.EditableGroups.Count > 0
-                    ? $"La solicitud fue devuelta: corrija lo indicado en la decisión ({string.Join(", ", s.EditableGroups.Select(TextosDeOriginacion.GrupoEditable))}) con «Corregir datos» y vuelva a radicarla."
-                    : "La solicitud fue devuelta: corrija lo indicado en la decisión y vuelva a radicarla.");
-                lista.Add(faltan.Count > 0
-                    ? $"Adjunte los documentos obligatorios que faltan: {string.Join(", ", faltan)}."
-                    : "Los documentos obligatorios están completos.");
-                lista.Add("Verifique que el solicitante y los codeudores tengan registrada su autorización de tratamiento de datos (Autorizaciones del titular).");
-                lista.Add("Pulse «Radicar»: se corren las validaciones y la solicitud pasa a decisión.");
-                break;
-            case 3:
-                if (s.EditableGroups.Any(g => g is not ("Documentos" or "Garantias")))
-                    lista.Add("Si hay que cambiar algo, quien tenga el permiso lo corrige con «Editar radicada», sin devolverla y con motivo: se vuelven a correr las validaciones y el enrutamiento.");
-                lista.Add(_ruta is { } r
-                    ? r.CanDecide
-                        ? $"Revise validaciones, puntaje y garantías, y pulse «Decidir…» (nivel {r.EffectiveLevelName})."
-                        : r.EffectiveLevelKind == 2
-                            ? $"La decide {r.EffectiveLevelName} en sesión: llévela a un acta."
-                            : $"La decide alguien con la atribución del nivel {r.EffectiveLevelName}."
-                    : "Está pendiente de decisión.");
-                break;
-            case 5:
-                var plazo = s.Approval?.ExpiresAt is { } v ? $" antes del {v:dd/MM/yyyy}" : "";
-                if (s.Approval is { Expired: true })
-                    lista.Add("La aprobación venció: hay que decidirla de nuevo antes de desembolsar.");
-                else if (_requisitos is { Ready: false } req)
-                {
-                    // 2026-12-02: lo que falta, uno por uno, con las mismas reglas que el desembolso.
-                    lista.AddRange(req.Pending.Select(p => $"Falta para desembolsar: {p.Reason}."));
-                    lista.AddRange(req.Shortfalls.Select(f => $"Falta para desembolsar: {f}"));
-                    lista.Add($"Resuelto eso, desembolse{plazo}.");
-                }
-                else
-                    lista.Add(_requisitos is { Required.Count: > 0 }
-                        ? $"Las garantías y el pagaré que exige la línea están completos: desembolse{plazo}."
-                        : $"Desembolse{plazo}.");
-                break;
-        }
-        // 2026-12-02 (pedido del dueño): desde el borrador se sabe qué exige la línea para desembolsar, no al final.
-        if (s.Status is >= 1 and <= 4 && _requisitos is { Required.Count: > 0 } exige)
-            lista.Add($"Para desembolsar, la línea exige: {string.Join("; ", exige.Required)}.");
-        return lista;
-    }
-
-    private static string? Terminada(SolicitudDto s) => s.Status switch
-    {
-        6 => "La solicitud fue negada.",
-        7 => "La solicitud ya fue desembolsada: el crédito está en Créditos.",
-        8 => "El cupo fue otorgado.",
-        9 => "La solicitud fue anulada o desistida.",
-        _ => null,
-    };
-
-    private async Task CargarAdjuntosAsync()
-    {
-        if (_s is not { Status: 1 or 4 } s) { _sinAsociar = []; return; }
-        var r = await Adjuntos.ListarAsync(OriginacionClient.DuenoDeDocumentos, s.PublicId);
-        var asociados = s.Documents.Select(d => d.AttachmentPublicId).ToHashSet();
-        _sinAsociar = (r.Value ?? []).Where(a => !asociados.Contains(a.PublicId) && a.Disponible).ToList();
-    }
-
-    private async Task AsociarAsync(AdjuntoDto adjunto)
-    {
-        using var carga = _accion.Iniciar();
-        var r = await Originacion.AdjuntarDocumentoAsync(Id, new DocumentoDeSolicitudRequest(_requisitoDe.GetValueOrDefault(adjunto.PublicId), adjunto.PublicId),
-            new ClaveDeOperacion());
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo asociar el documento."); return; }
-        await CargarAsync();
-    }
-
-    private async Task RadicarAsync()
-    {
-        if (_s is not { } s) return;
-        using var carga = _accion.Iniciar();
-        var r = await Originacion.RadicarAsync(Id, s.RowVersion, new ClaveDeOperacion());
-        if (!r.IsSuccess)
-        {
-            var faltan = r.Dato<List<System.Text.Json.JsonElement>>("missing");
-            _error = (r.ErrorMessage ?? "No se pudo radicar.") + (faltan is { Count: > 0 }
-                ? " Faltan: " + string.Join(", ", faltan.Select(f => f.TryGetProperty("name", out var n) ? n.GetString() : "")) + "."
-                : "");
-            return;
-        }
-        await Notification.SuccessAsync($"Solicitud radicada con el número {r.Value?.Number}.");
-        await CargarAsync();
-    }
-
-    private void AbrirDecision()
-    {
-        _pedido = new DecisionDeCredito.PedidoDeDecision();
-        _errorDialogo = null;
-        _clave = new ClaveDeOperacion();
-        _mostrarDecision = true;
-    }
-
-    private async Task DecidirAsync()
-    {
-        using var carga = _accion.Iniciar();
-        _errorDialogo = null;
-        var r = await Originacion.DecidirSolicitudAsync(Id, _pedido.ComoRequest(_ruta?.ContentSha256), _clave);
-        if (!r.IsSuccess)
-        {
-            _errorDialogo = r.ErrorMessage ?? "No se pudo registrar la decisión.";
-            await CargarAsync();
-            return;
-        }
-        _mostrarDecision = false;
-        await Notification.SuccessAsync("Decisión registrada.");
-        await CargarAsync();
-    }
-
-    private async Task ConsultarCentralAsync()
-    {
-        if (_s is not { } s || string.IsNullOrWhiteSpace(_central)) return;
-        using var carga = _accion.Iniciar();
-        var r = await Originacion.ConsultarCentralAsync(new ConsultaACentralRequest(s.Applicant.PersonPublicId, _central.Trim(), "CreditApplication", s.PublicId),
-            new ClaveDeOperacion());
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar la central."); return; }
-        await Notification.SuccessAsync($"Consulta registrada: {TextosDeOriginacion.EstadoDeConsulta(r.Value!.Status)}{(r.Value.Simulated ? " (canal simulado)" : "")}.");
-    }
-
-    private async Task CancelarAsync()
-    {
-        if (string.IsNullOrWhiteSpace(_motivo)) return;
-        using var carga = _accion.Iniciar();
-        _errorDialogo = null;
-        var r = await Originacion.CancelarAsync(Id, new CancelarSolicitudRequest(_claseDeCancelacion, _motivo.Trim()), _clave);
-        if (!r.IsSuccess) { _errorDialogo = r.ErrorMessage ?? "No se pudo registrar."; return; }
-        _mostrarCancelar = false;
-        await CargarAsync();
-    }
+    protected override Task OnParametersSetAsync() => _estado.AbrirAsync(Id);
 }
