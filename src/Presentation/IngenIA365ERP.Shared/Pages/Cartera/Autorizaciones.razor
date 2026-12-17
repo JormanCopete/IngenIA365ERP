@@ -77,9 +77,9 @@
                                 <td>@TextosDeCartera.CanalDeAutorizacion(a.ContactChannel)</td>
                                 <td>
                                     @TextosDeCartera.EstadoDeAutorizacion(a.Status)
-                                    @if (a.RevokedAt is { } revocada) { <br /><span class="texto-tenue">revocada el @revocada.ToLocalTime().ToString("dd/MM/yyyy")</span> }
+                                    @if (a.RevokedAt is { } revocada) { <br /><span class="texto-tenue">revocada el @FechaDeAutorizacion.Dia(revocada).ToString("dd/MM/yyyy")</span> }
                                 </td>
-                                <td>@a.GrantedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td>@FechaDeAutorizacion.Dia(a.GrantedAt).ToString("dd/MM/yyyy")</td>
                                 <td>Versión @a.PolicyVersion.Version</td>
                                 <td>@TextosDeCartera.OrigenDeAutorizacion(a.Origin)</td>
                                 <td>
@@ -175,7 +175,7 @@
     private List<AutorizacionDeDatosDto> _autorizaciones = [];
     private bool _mostrarRegistro;
     private int _finalidad = FinalidadGeneral, _canal = 1, _decision = 1;
-    private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today);
+    private DateOnly _fecha = DiaDeCaja.Hoy();
     private string? _notas, _error;
 
     private async Task CambiarPersonaAsync(PersonSearchPicker.PersonSearchItem? persona)
@@ -200,7 +200,7 @@
         _finalidad = FinalidadGeneral;
         _canal = 1;
         _decision = 1;
-        _fecha = DateOnly.FromDateTime(DateTime.Today);
+        _fecha = DiaDeCaja.Hoy();
         _notas = _error = null;
         _evidencia = null;
         _clave = new ClaveDeOperacion();
@@ -226,7 +226,7 @@
         if (_finalidad == FinalidadGeneral)
         {
             var g = await Configuracion.RegistrarAutorizacionGeneralAsync(new RegistrarAutorizacionGeneralRequest(persona.PublicId, _evidencia, null,
-                _fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), _decision, notas), _clave);
+                FechaDeAutorizacion.Instante(_fecha), _decision, notas), _clave);
             if (!g.IsSuccess || g.Value is null) { _error = g.ErrorMessage ?? "No se pudo registrar la autorización general."; return; }
             _resultadoGeneral = g.Value;
             _mostrarRegistro = false;
@@ -239,7 +239,7 @@
         }
         _resultadoGeneral = null;
         var r = await Configuracion.RegistrarAutorizacionAsync(new RegistrarAutorizacionRequest(persona.PublicId, _finalidad, _finalidad == 5 ? _canal : null,
-            null, _evidencia, null, _fecha.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), _decision,
+            null, _evidencia, null, FechaDeAutorizacion.Instante(_fecha), _decision,
             string.IsNullOrWhiteSpace(_notas) ? null : _notas.Trim()), _clave);
         if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo registrar la decisión."; return; }
         _mostrarRegistro = false;
