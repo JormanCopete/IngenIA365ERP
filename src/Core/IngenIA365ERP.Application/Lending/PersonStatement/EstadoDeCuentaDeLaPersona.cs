@@ -101,8 +101,18 @@ public sealed record TotalesDelEstadoDeCuentaDto(decimal SaldoDeCreditos, decima
     /// <inheritdoc cref="VencidoEnCreditos"/>
     public decimal VencidoEnAportes { get; init; }
 
-    /// <summary>La suma de los seis conceptos (antes de descontar el anticipo: eso es <see cref="ParaCancelar"/>).</summary>
-    public decimal TotalDeConceptos => (ConceptoCapital ?? 0m) + (ConceptoInteresCorriente ?? 0m) + (ConceptoInteresDeMora ?? 0m) + (ConceptoSeguro ?? 0m)
+    /// <summary>
+    /// 2026-12-17 (pedido del dueño): <see cref="ParaCancelar"/> es lo que cuesta cancelar los créditos como deudor más las cuotas de aportes pendientes
+    /// —lo mismo que cobra la caja con «Todo para cancelar»—; éstos son los dos sumandos. Hasta esa fecha sólo sumaba los créditos y el vencido, que
+    /// sí llevaba los aportes, podía salir mayor que el total. (nuevo)
+    /// </summary>
+    public decimal ParaCancelarEnCreditos { get; init; }
+
+    /// <inheritdoc cref="ParaCancelarEnCreditos"/>
+    public decimal AportesPendientes { get; init; }
+
+    /// <summary>La suma de los seis conceptos de los créditos más los aportes pendientes (antes de descontar el anticipo: eso es <see cref="ParaCancelar"/>).</summary>
+    public decimal TotalDeConceptos => AportesPendientes + (ConceptoCapital ?? 0m) + (ConceptoInteresCorriente ?? 0m) + (ConceptoInteresDeMora ?? 0m) + (ConceptoSeguro ?? 0m)
         + (ConceptoAdministracion ?? 0m) + (ConceptoOtros ?? 0m);
 }
 
@@ -215,15 +225,17 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
                 if (!request.IncludeClosed && c.Status is MemberAccountStatus.Closed) continue;
                 var entidad = entidades.GetValueOrDefault(c.PublicId);
                 var q = entidad is null ? null : cuotas.GetValueOrDefault(entidad.Id);
+                // Una cuenta cerrada ya no debe cuotas: verla con «Incluir cancelados y cerrados» no cambia lo que la persona debe.
+                var debe = c.Status is not MemberAccountStatus.Closed;
                 productos.Add(new ProductoDelEstadoDeCuentaDto(
                     "Cuenta", c.PublicId, c.Number, $"{c.Line.Code} · {c.Line.Name}", Naturaleza(c.Nature, c.DepositClass), "Titular",
                     EstadoDeCuenta(c.Status), c.Office?.Name, entidad?.OpenedOn,
-                    ValorInicial: null, Saldo: c.Balance, ParaCancelar: null,
+                    ValorInicial: null, Saldo: c.Balance, ParaCancelar: debe ? q?.ValorPendiente : null,
                     Cuota: q?.Cuota, Periodicidad: q is null ? null : Periodicidad(q.Periodicidad), Plazo: null, PlazoMeses: null, Tasa: null,
                     TipoDeCuota: null, PrimerVencimiento: q?.PrimerVencimiento, ProximoVencimiento: q?.ProximoVencimiento,
                     ValorProximaCuota: q?.ValorProximaCuota, UltimoVencimiento: null, CuotasPagadas: q?.CuotasPagadas,
-                    CuotasPendientes: q?.CuotasPendientes, CuotasVencidas: q?.CuotasVencidas, CuotasAnticipadas: null, CuotasExtras: null,
-                    DiasDeMora: q is null ? null : q.DiasVencido, ValorVencido: q?.ValorVencido, InteresCorriente: null, InteresDeMora: null, Seguro: null, Anticipo: null,
+                    CuotasPendientes: q?.CuotasPendientes, CuotasVencidas: debe ? q?.CuotasVencidas : null, CuotasAnticipadas: null, CuotasExtras: null,
+                    DiasDeMora: debe ? q?.DiasVencido : null, ValorVencido: debe ? q?.ValorVencido : null, InteresCorriente: null, InteresDeMora: null, Seguro: null, Anticipo: null,
                     Disponible: c.Available, Calificacion: null));
             }
         }
@@ -238,10 +250,13 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
         var aportes = productos.Where(p => p.Clase == "Cuenta" && p.Naturaleza == NaturalezaAportes).ToList();
         var vencidoEnCreditos = deudor.Sum(p => p.ValorVencido ?? 0m);
         var vencidoEnAportes = aportes.Sum(p => p.ValorVencido ?? 0m);
+        // 2026-12-17 (pedido del dueño): las cuotas de aportes pendientes son exigibles y entran al total para cancelar, como en la caja.
+        var paraCancelarEnCreditos = deudor.Sum(p => p.ParaCancelar ?? 0m);
+        var aportesPendientes = aportes.Sum(p => p.ParaCancelar ?? 0m);
         var (cupoAsignado, cupoDisponible) = await CupoAsync(request.PersonPublicId, fecha, avisos, ct);
         var conConceptos = deudor.Count > 0;
         var totales = new TotalesDelEstadoDeCuentaDto(
-            deudor.Sum(p => p.Saldo), deudor.Sum(p => p.ParaCancelar ?? 0m), vencidoEnCreditos + vencidoEnAportes,
+            deudor.Sum(p => p.Saldo), paraCancelarEnCreditos + aportesPendientes, vencidoEnCreditos + vencidoEnAportes,
             deudor.Concat(aportes).Select(p => p.DiasDeMora ?? 0).DefaultIfEmpty(0).Max(),
             productos.Where(p => p.Clase == "Cuenta" && p.Naturaleza == NaturalezaAportes).Sum(p => p.Saldo),
             productos.Where(p => p.Clase == "Cuenta" && p.Naturaleza != NaturalezaAportes).Sum(p => p.Saldo),
@@ -256,6 +271,8 @@ public sealed class GetPersonAccountStatementQueryHandler(IApplicationDbContext 
             ConceptoAdministracion = conConceptos ? deudor.Sum(p => p.Administracion ?? 0m) : null,
             VencidoEnCreditos = vencidoEnCreditos,
             VencidoEnAportes = vencidoEnAportes,
+            ParaCancelarEnCreditos = paraCancelarEnCreditos,
+            AportesPendientes = aportesPendientes,
         };
 
         var membrete = await LecturasDelEstadoDeCuenta.MembreteAsync(db, store, cifrado, ct);
@@ -489,6 +506,9 @@ public static class TablaDelEstadoDeCuenta
     /// <summary>Los códigos del catálogo que tienen definición: los deja ver una prueba para que el catálogo y la tabla no se separen.</summary>
     public static IReadOnlyCollection<string> CodigosDefinidos => [.. Definiciones.Keys];
 
+    /// <summary>El tipo y el valor de una columna del catálogo: los usa también <see cref="DocumentoDelEstadoDeCuenta"/>.</summary>
+    internal static (TipoDeColumna Tipo, Func<ProductoDelEstadoDeCuentaDto, object?> Valor) Definicion(string codigo) => Definiciones[codigo];
+
     public static TablaExportable Armar(EstadoDeCuentaDeLaPersonaDto e, IEnumerable<string>? columnas)
     {
         var elegidas = ColumnasDelEstadoDeCuenta.Normalizar(columnas).Where(Definiciones.ContainsKey).ToList();
@@ -504,7 +524,7 @@ public static class TablaDelEstadoDeCuenta
         var t = e.Totales;
         var notas = new List<string>
         {
-            string.Create(Cultura, $"Créditos como deudor: saldo de capital {t.SaldoDeCreditos:N0}; total para cancelar {t.ParaCancelar:N0}; vencido {t.ValorVencido:N0}{(t.VencidoEnAportes > 0m ? $" (créditos {t.VencidoEnCreditos:N0} y aportes {t.VencidoEnAportes:N0})" : "")}; mora máxima {t.DiasDeMoraMaximos} días."),
+            string.Create(Cultura, $"Créditos como deudor: saldo de capital {t.SaldoDeCreditos:N0}; total para cancelar {t.ParaCancelar:N0}{(t.AportesPendientes > 0m ? $" (créditos {t.ParaCancelarEnCreditos:N0} y aportes pendientes {t.AportesPendientes:N0})" : "")}; vencido {t.ValorVencido:N0}{(t.VencidoEnAportes > 0m ? $" (créditos {t.VencidoEnCreditos:N0} y aportes {t.VencidoEnAportes:N0})" : "")}; mora máxima {t.DiasDeMoraMaximos} días."),
             string.Create(Cultura, $"Aportes: {t.SaldoEnAportes:N0}. Ahorros: {t.SaldoEnAhorros:N0}."),
         };
         notas.AddRange(NotasDelResumen(t));
@@ -527,7 +547,7 @@ public static class TablaDelEstadoDeCuenta
                 ? string.Create(Cultura, $"administración {t.ConceptoAdministracion:N0}; ")
                 : string.Empty;
             notas.Add(string.Create(Cultura,
-                $"Resumen de conceptos como deudor: capital {t.ConceptoCapital:N0}; interés corriente {t.ConceptoInteresCorriente:N0}; interés de mora {t.ConceptoInteresDeMora:N0}; seguro {t.ConceptoSeguro:N0}; {administracion}otros {t.ConceptoOtros:N0}; total {t.TotalDeConceptos:N0}."));
+                $"Resumen de conceptos como deudor: capital {t.ConceptoCapital:N0}; interés corriente {t.ConceptoInteresCorriente:N0}; interés de mora {t.ConceptoInteresDeMora:N0}; seguro {t.ConceptoSeguro:N0}; {administracion}otros {t.ConceptoOtros:N0}; {(t.AportesPendientes > 0m ? string.Create(Cultura, $"aportes pendientes {t.AportesPendientes:N0}; ") : "")}total {t.TotalDeConceptos:N0}."));
         }
         // 2026-12-03 (pedido del dueño): lo vencido de los aportes, aparte de los conceptos de los créditos (va también en el vencido total).
         if (t.VencidoEnAportes > 0m)

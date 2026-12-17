@@ -10,9 +10,9 @@ namespace IngenIA365ERP.Shared.Components.Cartera;
 /// </summary>
 public static class ImpresosDelEstadoDeCuenta
 {
-    /// <summary>El estado de cuenta, con las columnas que eligió el usuario.</summary>
+    /// <summary>El estado de cuenta, con las columnas que eligió el usuario y, al final, su <paramref name="texto"/>.</summary>
     public static string EstadoDeCuenta(EstadoDeCuentaDeLaPersonaDto e, IReadOnlyList<ColumnasDelEstadoDeCuenta.Columna> visibles,
-        IReadOnlyList<ProductoDelEstadoDeCuentaDto> productos, bool decimales)
+        IReadOnlyList<ProductoDelEstadoDeCuentaDto> productos, bool decimales, string? texto = null)
     {
         string V(decimal? valor) => FormatoDelEstadoDeCuenta.Valor(valor, decimales);
         var html = new StringBuilder();
@@ -20,7 +20,7 @@ public static class ImpresosDelEstadoDeCuenta
         var t = e.Totales;
         html.Append("<div class=\"kpis\">");
         AgregarKpi(html, "Saldo de créditos", V(t.SaldoDeCreditos));
-        AgregarKpi(html, "Total para cancelar", V(t.ParaCancelar));
+        AgregarKpi(html, "Total para cancelar", V(t.ParaCancelar) + (t.AportesPendientes > 0m ? $" (aportes {V(t.AportesPendientes)})" : ""));
         AgregarKpi(html, "Vencido", V(t.ValorVencido) + (t.VencidoEnAportes > 0m ? $" (aportes {V(t.VencidoEnAportes)})" : ""));
         AgregarKpi(html, "Mora máxima", $"{t.DiasDeMoraMaximos} días");
         AgregarKpi(html, "Aportes", V(t.SaldoEnAportes));
@@ -37,18 +37,14 @@ public static class ImpresosDelEstadoDeCuenta
             html.Append("</tr>");
         }
         html.Append("</tbody></table>");
-        if (t.ConResumenDeConceptos)
+        if (t.Conceptos.Count > 0)
         {
             html.Append("<h2>Resumen por concepto</h2><table class=\"resumen\"><tbody>");
-            foreach (var (nombre, valor) in new (string, decimal?)[]
-                     {
-                         ("Capital", t.ConceptoCapital), ("Interés corriente", t.ConceptoInteresCorriente), ("Interés de mora", t.ConceptoInteresDeMora),
-                         ("Seguro", t.ConceptoSeguro), ("Administración", t.ConceptoAdministracion), ("Otros", t.ConceptoOtros),
-                     }.Where(x => x.Item1 != "Administración" || x.Item2 is > 0m or < 0m))
-                html.Append($"<tr><td>{H(nombre)}</td><td class=\"n\">{V(valor)}</td></tr>");
+            foreach (var (nombre, valor) in t.Conceptos) html.Append($"<tr><td>{H(nombre)}</td><td class=\"n\">{V(valor)}</td></tr>");
             html.Append($"</tbody><tfoot><tr><th>Total</th><th class=\"n\">{V(t.TotalDeConceptos)}</th></tr></tfoot></table>");
         }
         foreach (var aviso in e.Avisos) html.Append($"<p class=\"nota\">{H(aviso)}</p>");
+        if (!string.IsNullOrWhiteSpace(texto)) html.Append($"<p class=\"texto-final\">{H(texto.Trim())}</p>");
         return Documento(html.ToString());
     }
 
@@ -177,5 +173,6 @@ public static class ImpresosDelEstadoDeCuenta
         + "h2{font-size:12px;color:#4a1c63;margin:10px 0 4px}table{border-collapse:collapse;width:100%;margin-top:4px}"
         + "th,td{border-bottom:1px solid #e3d9ea;padding:3px 5px;text-align:left}th{background:#ede4f3;color:#3a1450;font-weight:600}"
         + "tfoot th{background:#f5f0f8}.n{text-align:right;white-space:nowrap}table.resumen{width:50%}.nota{color:#6b5a78;font-size:9px}"
+        + ".texto-final{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid #4a1c63;background:#f5f0f8;padding:6px 10px;margin-top:12px;font-size:11px}"
         + "</style></head><body>" + cuerpo + "</body></html>";
 }

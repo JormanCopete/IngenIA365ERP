@@ -8,7 +8,7 @@ using QuestPDF.Infrastructure;
 namespace IngenIA365ERP.API.Reports.Exportadores;
 
 /// <summary>
-/// El PDF y el Excel de una tabla con encabezado o bloques (<see cref="TablaExportable.Encabezado"/>, <see cref="TablaExportable.Bloques"/>),
+/// El PDF y el Excel (el Word, en <see cref="DisenoDeInformeEnWord"/>) de una tabla con encabezado o bloques (<see cref="TablaExportable.Encabezado"/>, <see cref="TablaExportable.Bloques"/>),
 /// con el diseño que pidió el dueño el 2026-12-09 para el informe diario de ventas, en el morado de la marca:
 /// <list type="bullet">
 /// <item>el membrete de la cooperativa (nombre y NIT) y el título, centrados;</item>
@@ -18,6 +18,8 @@ namespace IngenIA365ERP.API.Reports.Exportadores;
 /// renglones resaltados («Diferencia con…») en ámbar y los totales sombreados;</item>
 /// <item>los pesos con «$», las tablas de pocas columnas más angostas y centradas, y en el pie la ubicación en el menú, la página y la hora
 /// en que se generó.</item>
+/// <item>desde el 2026-12-17, si el informe los trae: el logotipo al lado del membrete, el ancho de cada columna, la orientación de la hoja y un
+/// texto de cierre en un recuadro (el estado de cuenta de una persona).</item>
 /// </list>
 /// Las tablas sin encabezado ni bloques no pasan por aquí: siguen con <see cref="ExportadorDeTablas"/> como siempre. (nuevo)
 /// </summary>
@@ -33,6 +35,8 @@ internal static class DisenoDeInformeCompuesto
     internal const string FondoResaltado = "#FFF1D6";
     internal const string Linea = "#C9BFD3";
     internal const string TextoTenue = "#5A5A5A";
+    /// <summary>El recuadro del texto de cierre.</summary>
+    internal const string FondoTexto = "#F6F2F9";
 
     /// <summary>Las tablas de hasta estas columnas van más angostas y centradas.</summary>
     private const int ColumnasDeTablaAngosta = 4;
@@ -61,9 +65,12 @@ internal static class DisenoDeInformeCompuesto
 
     // ------------------------------------------------------------------------------------------------------------- PDF --
 
+    /// <summary>La hoja pedida; si no se pidió, acostada cuando alguna tabla pasa de ocho columnas.</summary>
+    internal static bool EsHorizontal(TablaExportable tabla) => tabla.Horizontal ?? tabla.Bloques.Append(tabla).Any(b => b.Columnas.Count > 8);
+
     public static byte[] Pdf(TablaExportable tabla)
     {
-        var horizontal = tabla.Bloques.Append(tabla).Any(b => b.Columnas.Count > 8);
+        var horizontal = EsHorizontal(tabla);
         var tamano = horizontal ? PageSizes.Letter.Landscape() : PageSizes.Letter;
         var ancho = tamano.Width - 2 * Margen;
         var documento = Document.Create(c => c.Page(page =>
@@ -97,6 +104,8 @@ internal static class DisenoDeInformeCompuesto
                     {
                         b.Item().PaddingBottom(4).Text(bloque.Titulo.ToUpper(Cultura)).FontSize(10.5f).Bold().FontColor(Morado);
                         var lugar = bloque.Columnas.Count <= ColumnasDeTablaAngosta ? b.Item().AlignCenter().MaxWidth(ancho * 0.72f) : b.Item();
+                        // Con anchos propios la tabla va medida al milímetro: media letra menos, para que ningún valor se parta.
+                        if (bloque.Columnas.Any(x => x.Ancho is not null)) lugar = lugar.DefaultTextStyle(x => x.FontSize(7.5f));
                         lugar.Table(t => TablaPdf(t, bloque));
                         foreach (var nota in bloque.Notas) b.Item().PaddingTop(2).Text(nota).FontSize(7.5f).Italic().FontColor(TextoTenue);
                     });
@@ -106,6 +115,9 @@ internal static class DisenoDeInformeCompuesto
                     {
                         foreach (var nota in tabla.Notas) n.Item().Text(nota).FontSize(7.5f).Italic().FontColor(TextoTenue);
                     });
+                if (tabla.TextoFinal is { } texto)
+                    col.Item().PaddingTop(14).BorderLeft(3).BorderColor(Morado).Background(FondoTexto).PaddingVertical(7).PaddingHorizontal(10)
+                        .Text(texto).FontSize(9);
             });
 
             page.Footer().PaddingTop(4).BorderTop(0.5f).BorderColor(Linea).PaddingTop(3).Row(r =>
@@ -122,11 +134,26 @@ internal static class DisenoDeInformeCompuesto
                 });
             });
         }));
-        return documento.GeneratePdf();
+        return documento.WithMetadata(new DocumentMetadata
+        {
+            Title = tabla.Titulo, Subject = tabla.Titulo, Author = tabla.Membrete?.Nombre ?? "IngenIA365ERP", Creator = "IngenIA365ERP", Producer = "IngenIA365ERP",
+        }).GeneratePdf();
     }
 
     /// <summary>El nombre y el NIT de la cooperativa, el título en mayúsculas y el subtítulo, centrados. Sin membrete, el título hace de cabeza.</summary>
     private static void MembretePdf(ColumnDescriptor c, TablaExportable tabla)
+    {
+        if (LogotipoDeInforme.Leer(tabla.Membrete?.Logotipo) is not { } logo) { TitularesPdf(c, tabla); return; }
+        // El logotipo a la izquierda y el mismo ancho vacío a la derecha: el nombre queda centrado en la hoja.
+        c.Item().Row(r =>
+        {
+            r.ConstantItem(96).Height(56).AlignMiddle().Image(logo.Bytes).FitArea();
+            r.RelativeItem().AlignMiddle().Column(t => TitularesPdf(t, tabla));
+            r.ConstantItem(96);
+        });
+    }
+
+    private static void TitularesPdf(ColumnDescriptor c, TablaExportable tabla)
     {
         if (tabla.Membrete is { } m)
         {
@@ -142,21 +169,23 @@ internal static class DisenoDeInformeCompuesto
     private static void ResumenPdf(IContainer contenedor, IReadOnlyList<DatoDeEncabezado> datos)
     {
         var (izquierda, derecha) = DosColumnas(datos);
+        // Un nombre o un correo largo pide más lugar que su etiqueta.
+        var conValorLargo = izquierda.Any(d => d.Valor is string { Length: > 24 });
         contenedor.BorderTop(1).BorderBottom(1).BorderColor(Morado).PaddingVertical(4).Row(r =>
         {
-            r.RelativeItem().Column(c => { foreach (var d in izquierda) DatoPdf(c.Item(), d); });
+            r.RelativeItem().Column(c => { foreach (var d in izquierda) DatoPdf(c.Item(), d, conValorLargo); });
             r.ConstantItem(28);
-            r.RelativeItem().Column(c => { foreach (var d in derecha) DatoPdf(c.Item(), d); });
+            r.RelativeItem().Column(c => { foreach (var d in derecha) DatoPdf(c.Item(), d, conValorLargo: false); });
         });
     }
 
-    private static void DatoPdf(IContainer item, DatoDeEncabezado dato)
+    private static void DatoPdf(IContainer item, DatoDeEncabezado dato, bool conValorLargo)
     {
         var numerico = ExportadorDeTablas.EsNumerica(dato.Tipo);
         var renglon = dato.Destacado ? item.PaddingTop(2).BorderTop(0.5f).BorderColor(Linea).PaddingTop(2) : item.PaddingVertical(1.2f);
         renglon.Row(r =>
         {
-            var etiqueta = r.RelativeItem(5).Text(dato.Etiqueta).Bold().FontColor(Morado);
+            var etiqueta = r.RelativeItem(conValorLargo ? 1.6f : 5).Text(dato.Etiqueta).Bold().FontColor(Morado);
             var valor = (numerico ? r.RelativeItem(4).AlignRight() : r.RelativeItem(4)).Text(Texto(dato.Valor, dato.Tipo));
             if (dato.Destacado)
             {
@@ -167,6 +196,10 @@ internal static class DisenoDeInformeCompuesto
         });
     }
 
+    /// <summary>El ancho relativo de una columna: el que trae o, sin él, el que le toca por su tipo.</summary>
+    internal static float AnchoDe(ColumnaExportable col) =>
+        col.Ancho ?? (ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
+
     /// <summary>Una tabla: encabezado en banda de color, cuadrícula completa, renglones resaltados en ámbar y totales sombreados.</summary>
     private static void TablaPdf(TableDescriptor t, TablaExportable tabla)
     {
@@ -174,7 +207,7 @@ internal static class DisenoDeInformeCompuesto
         t.ColumnsDefinition(cols =>
         {
             if (conSeccion) cols.RelativeColumn(2);
-            foreach (var col in tabla.Columnas) cols.RelativeColumn(ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
+            foreach (var col in tabla.Columnas) cols.RelativeColumn(AnchoDe(col));
         });
         t.Header(h =>
         {
@@ -282,6 +315,11 @@ internal static class DisenoDeInformeCompuesto
 
         hoja.Columns(1, columnas).AdjustToContents();
         foreach (var columna in hoja.Columns(1, columnas)) columna.Width = Math.Clamp(columna.Width, 12, 45);
+        if (tabla.TextoFinal is { } texto) TextoDeCierre(hoja, fila + 1, columnas, texto);
+        if (LogotipoDeInforme.Leer(tabla.Membrete?.Logotipo) is { } logo) LogotipoExcel(hoja, logo);
+        hoja.PageSetup.PaperSize = XLPaperSize.LetterPaper;
+        hoja.PageSetup.PageOrientation = columnas > 8 ? XLPageOrientation.Landscape : XLPageOrientation.Portrait;
+        hoja.PageSetup.FitToPages(1, 0);
         using var ms = new MemoryStream();
         libro.SaveAs(ms);
         return ms.ToArray();
@@ -298,6 +336,31 @@ internal static class DisenoDeInformeCompuesto
         celda.Value = texto;
         celda.Style.Font.Italic = true;
         celda.Style.Font.FontColor = XLColor.FromHtml(TextoTenue);
+    }
+
+    /// <summary>El texto de cierre, combinado sobre el ancho de las tablas. Excel no ajusta el alto de una celda combinada: se calcula aquí.</summary>
+    private static void TextoDeCierre(IXLWorksheet hoja, int fila, int columnas, string texto)
+    {
+        var rango = hoja.Range(fila, 1, fila, columnas);
+        rango.Merge();
+        rango.Style.Fill.BackgroundColor = XLColor.FromHtml(FondoTexto);
+        rango.Style.Alignment.WrapText = true;
+        rango.Style.Alignment.Vertical = XLAlignmentVerticalValues.Top;
+        rango.Style.Border.LeftBorder = XLBorderStyleValues.Thick;
+        rango.Style.Border.LeftBorderColor = XLColor.FromHtml(Morado);
+        // Como texto: un «=…» escrito por el usuario no es una fórmula.
+        hoja.Cell(fila, 1).SetValue(texto);
+        var ancho = Math.Max(20d, hoja.Columns(1, columnas).Sum(c => c.Width) * 0.95);
+        var renglones = texto.Split('\n').Sum(r => Math.Max(1, (int)Math.Ceiling(r.Length / ancho)));
+        hoja.Row(fila).Height = Math.Min(400, 15.5 * renglones + 4);
+    }
+
+    /// <summary>El logotipo arriba a la izquierda, dentro del alto de los renglones del membrete.</summary>
+    private static void LogotipoExcel(IXLWorksheet hoja, LogotipoDeInforme logo)
+    {
+        using var imagen = new MemoryStream(logo.Bytes);
+        var (ancho, alto) = logo.Encajar(110, 60);
+        hoja.AddPicture(imagen).MoveTo(hoja.Cell(1, 1), 4, 4).WithSize(ancho, alto);
     }
 
     /// <summary>Un renglón de título centrado sobre el ancho de las tablas.</summary>

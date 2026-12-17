@@ -1706,6 +1706,22 @@ input[type="checkbox"], input[type="radio"] {
 .cabecera-de-persona { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--gap-xs) var(--gap-md); }
 .cabecera-de-persona h4 { margin: 0; }
 
+/* 2026-12-17 (pedido del dueño): el resumen del estado de cuenta con el estilo de su PDF: entre dos líneas de la marca, el total para cancelar
+   destacado y lo que debe por concepto en renglones de etiqueta y valor. */
+.resumen-de-cuenta { border-block: 2px solid var(--acento); }
+.resumen-de-cuenta .cabecera-de-persona h4 { color: var(--texto-marca); }
+.resumen-de-cuenta .kpi-card { gap: 0; }
+.resumen-de-cuenta .kpi-card.destacada { background: var(--acento-suave); border-color: var(--acento); }
+@media (min-width: 900px) { .resumen-de-cuenta .kpi-card.destacada { grid-column: span 2; } }
+.conceptos-de-cuenta { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 0 var(--gap-lg); margin: 0; }
+.conceptos-de-cuenta > div { display: flex; justify-content: space-between; gap: var(--gap-sm); padding: 1px 0; font-size: var(--texto-sm); border-bottom: 1px solid var(--borde); }
+.conceptos-de-cuenta dt { color: var(--texto-tenue); }
+.conceptos-de-cuenta dd { margin: 0; font-variant-numeric: tabular-nums; }
+.conceptos-de-cuenta > .total dt, .conceptos-de-cuenta > .total dd { color: var(--texto-marca); font-weight: var(--peso-fuerte); }
+.informe-compuesto .data-grid tr.fila-seleccionada > td { background: var(--acento-suave); }
+.espacio-de-la-hoja { display: flex; flex-direction: column; gap: var(--gap-xs); }
+.espacio-de-la-hoja progress { width: 100%; accent-color: var(--acento); }
+
 /* Popups de consulta: anchos que se acomodan a lo que muestran y nunca pasan de la pantalla. */
 .e-dialog.popup-de-consulta { max-width: 96vw; max-height: 92vh; }
 .e-dialog.popup-de-consulta .e-dlg-content { overflow-y: auto; }

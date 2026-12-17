@@ -32,7 +32,8 @@ public sealed class CondicionesDeCuotaDeAportesTests
         var r = CondicionesDeCuotaDeAportes.Resumir(Mensual10, cuotas, "2026-12-1", new DateOnly(2026, 12, 15));
 
         r.Should().Be(new ResumenDeCuotasDeAportes(35_018m, RepaymentPeriodicity.Monthly, new DateOnly(2018, 1, 10), new DateOnly(2027, 1, 10), 35_018m,
-            CuotasPagadas: 1, CuotasPendientes: 1, CuotasVencidas: 1, ValorVencido: 35_018m, DiasVencido: 35));
+            CuotasPagadas: 1, CuotasPendientes: 1, CuotasVencidas: 1, ValorVencido: 35_018m, DiasVencido: 35)
+            { ValorPendiente = 35_018m });
     }
 
     /// <summary>2026-12-03 (pedido del dueño): los días de lo vencido se cuentan desde la cuota más antigua sin pagar, como la mora de un crédito.</summary>
@@ -64,6 +65,8 @@ public sealed class CondicionesDeCuotaDeAportesTests
         var r = CondicionesDeCuotaDeAportes.Resumir(Mensual10, cuotas, "2026-12-1", new DateOnly(2026, 12, 1));
 
         (r.ProximoVencimiento, r.ValorProximaCuota, r.CuotasVencidas, r.ValorVencido).Should().Be((new DateOnly(2026, 12, 10), 25_018m, 0, 0m));
+        // 2026-12-17: la generada que no ha vencido también se paga para cancelar, como en la caja.
+        r.ValorPendiente.Should().Be(25_018m);
     }
 
     [Fact]
