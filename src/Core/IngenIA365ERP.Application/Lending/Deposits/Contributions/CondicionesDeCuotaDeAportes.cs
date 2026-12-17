@@ -36,7 +36,12 @@ public sealed record ResumenDeCuotasDeAportes(
     int CuotasPendientes,
     int CuotasVencidas,
     decimal ValorVencido,
-    int DiasVencido = 0);
+    int DiasVencido = 0)
+{
+    /// <summary>2026-12-17 (pedido del dueño): lo que falta por pagar de las cuotas ya generadas, vencidas o no: lo mismo que cobra la caja con
+    /// «Todo para cancelar». Entra al «Total para cancelar» del estado de cuenta. (nuevo)</summary>
+    public decimal ValorPendiente { get; init; }
+}
 
 /// <summary>
 /// 2026-12-01 (pedido del dueño): el único sitio que dice qué cuota, periodicidad y día de vencimiento rigen una cuenta de aportes —los propios de la
@@ -149,7 +154,10 @@ public static class CondicionesDeCuotaDeAportes
             vivas.Count(q => q.Pendiente > 0m),
             vencidas.Count,
             vencidas.Sum(q => q.Pendiente),
-            vencidas.Count == 0 ? 0 : fecha.DayNumber - vencidas.Min(q => q.Cuota.DueDate).DayNumber);
+            vencidas.Count == 0 ? 0 : fecha.DayNumber - vencidas.Min(q => q.Cuota.DueDate).DayNumber)
+        {
+            ValorPendiente = vivas.Sum(q => q.Pendiente),
+        };
     }
 
     /// <summary>

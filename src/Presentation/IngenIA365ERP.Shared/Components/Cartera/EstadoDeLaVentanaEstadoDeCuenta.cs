@@ -21,7 +21,7 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
 {
     /// <summary>Las teclas que la pantalla registra; las atiende <see cref="TeclaAsync"/>.</summary>
     public static readonly string[] TeclasRegistradas =
-        ["F2", "F3", "Shift+F3", "F4", "F6", "F7", "F8", "F9", "Escape", "Ctrl+ArrowDown", "Ctrl+ArrowUp", "Ctrl+P", "Ctrl+Alt+D", "Ctrl+Alt+E",
+        ["F2", "F3", "Shift+F3", "F4", "F6", "F7", "F8", "F9", "Escape", "Ctrl+ArrowDown", "Ctrl+ArrowUp", "Ctrl+P", "Ctrl+Alt+D", "Ctrl+Alt+E", "Ctrl+Alt+W",
          "Ctrl+Alt+M", "Ctrl+Alt+C", "Ctrl+Alt+S", "Ctrl+Alt+K", "Ctrl+Alt+G", "Ctrl+Alt+O", "Ctrl+Alt+N", "Ctrl+Alt+U"];
 
     private readonly EstadoDeCuentaDeLaPersonaClient _api;
@@ -68,6 +68,7 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
             new("Ctrl+P", "imprimir", ImprimirAsync, () => ConEstado, TeclaVisible: "Ctrl+P"),
             new("Ctrl+Alt+D", "PDF", () => DescargarAsync("pdf"), () => ConEstado),
             new("Ctrl+Alt+E", "Excel", () => DescargarAsync("xlsx"), () => ConEstado),
+            new("Ctrl+Alt+W", "Word", () => DescargarAsync("docx"), () => ConEstado),
             new("Ctrl+Alt+M", "enviar por correo", EnviarPorCorreoAsync, () => ConEstado && PuedeEnviar,
                 PorQueNo: () => Cuenta is null ? "Consulte primero a una persona." : PuedeEnviar ? null : "No tiene el permiso de emitir documentos de Cartera."),
             new("Ctrl+Alt+C", "vista", () => { AbrirVista(); return Task.CompletedTask; }),
@@ -105,6 +106,15 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
     public string TamanoEnEdicion { get; set; } = "normal";
     public bool Decimales { get; private set; }
     public bool DecimalesEnEdicion { get; set; }
+
+    // 2026-12-17 (pedido del dueño): el PDF y el Word llevan sus propias columnas, las que caben en la hoja; el Excel y Ctrl+P, las de la pantalla.
+    public List<string> ColumnasDeLaHoja { get; private set; } = [.. HojaDelEstadoDeCuenta.PorDefecto];
+    public List<string> ColumnasDeLaHojaEnEdicion { get; private set; } = [];
+    public string Hoja { get; private set; } = HojaDelEstadoDeCuenta.Vertical;
+    public string HojaEnEdicion { get; private set; } = HojaDelEstadoDeCuenta.Vertical;
+
+    /// <summary>2026-12-17 (pedido del dueño): el texto que cierra lo que se imprime, descarga o envía. Es de esta persona: al cambiarla se borra, y no se guarda.</summary>
+    public string? Texto { get; set; }
 
     public string? Seccion { get; set; }
     public TablaReporteDto? TablaDeSeccion { get; private set; }
@@ -149,6 +159,8 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
             if (p.ColumnasEstadoDeCuenta is { Count: > 0 } guardadas) Columnas = [.. ColumnasDelEstadoDeCuenta.Elegidas(guardadas).Select(c => c.Codigo)];
             Tamano = p.TamanoTextoEstadoDeCuenta;
             Decimales = p.DecimalesEstadoDeCuenta;
+            Hoja = p.HojaEstadoDeCuenta;
+            ColumnasDeLaHoja = [.. HojaDelEstadoDeCuenta.QueCaben(p.ColumnasHojaEstadoDeCuenta, Hoja)];
         }
     }
 
@@ -179,6 +191,7 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
 
     public async Task ElegirPersonaAsync(PersonSearchPicker.PersonSearchItem? persona)
     {
+        if (persona?.PublicId != Persona?.PublicId) Texto = null;
         Persona = persona;
         Cuenta = null;
         Elegido = null;
@@ -215,7 +228,30 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
         ColumnasEnEdicion = [.. Visibles.Select(c => c.Codigo)];
         TamanoEnEdicion = Tamano;
         DecimalesEnEdicion = Decimales;
+        ColumnasDeLaHojaEnEdicion = [.. ColumnasDeLaHoja];
+        HojaEnEdicion = Hoja;
         MostrarVista = true;
+    }
+
+    /// <summary>Marca una columna para la hoja si cabe; la que no cabe no entra.</summary>
+    public void MarcarColumnaDeLaHoja(string codigo, bool marcada)
+    {
+        ColumnasDeLaHojaEnEdicion.Remove(codigo);
+        if (marcada && HojaDelEstadoDeCuenta.Cabe(codigo, ColumnasDeLaHojaEnEdicion, HojaEnEdicion)) ColumnasDeLaHojaEnEdicion.Add(codigo);
+    }
+
+    /// <summary>Al pasar a una hoja más angosta salen las columnas que ya no caben.</summary>
+    public void CambiarHoja(string hoja)
+    {
+        HojaEnEdicion = hoja;
+        if (ColumnasDeLaHojaEnEdicion.Count > 0) ColumnasDeLaHojaEnEdicion = [.. HojaDelEstadoDeCuenta.QueCaben(ColumnasDeLaHojaEnEdicion, hoja)];
+    }
+
+    /// <summary>Las columnas de fábrica, en la pantalla y en la hoja.</summary>
+    public void ColumnasDeFabrica()
+    {
+        ColumnasEnEdicion = [.. ColumnasDelEstadoDeCuenta.PorDefecto];
+        ColumnasDeLaHojaEnEdicion = [.. HojaDelEstadoDeCuenta.PorDefecto];
     }
 
     public void MarcarColumna(string codigo, bool marcada)
@@ -228,16 +264,21 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
     {
         using var guardando = Guardando.Iniciar();
         var codigos = ColumnasDelEstadoDeCuenta.Elegidas(ColumnasEnEdicion).Select(c => c.Codigo).ToList();
+        var deLaHoja = HojaDelEstadoDeCuenta.QueCaben(ColumnasDeLaHojaEnEdicion, HojaEnEdicion).ToList();
         var r = await _preferencias.EstablecerAsync(new Dictionary<string, string?>
         {
             ["cartera.estado-de-cuenta.columnas"] = JsonSerializer.Serialize(codigos),
             ["cartera.estado-de-cuenta.tamano-texto"] = TamanoEnEdicion,
             ["cartera.estado-de-cuenta.decimales"] = DecimalesEnEdicion ? "si" : "no",
+            ["cartera.estado-de-cuenta.columnas-hoja"] = JsonSerializer.Serialize(deLaHoja),
+            ["cartera.estado-de-cuenta.hoja"] = HojaEnEdicion,
         });
         if (!r.IsSuccess) { await _notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar la vista."); return; }
         Columnas = codigos;
         Tamano = TamanoEnEdicion;
         Decimales = DecimalesEnEdicion;
+        ColumnasDeLaHoja = deLaHoja;
+        Hoja = HojaEnEdicion;
         MostrarVista = false;
         await _notification.SuccessAsync("Vista guardada.");
     }
@@ -274,15 +315,17 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
     public async Task ImprimirAsync()
     {
         if (Cuenta is not { } e) return;
-        if (!await _impresion.ImprimirAsync(ImpresosDelEstadoDeCuenta.EstadoDeCuenta(e, Visibles, Productos, Decimales), $"Estado de cuenta {e.Persona.Documento}"))
+        if (!await _impresion.ImprimirAsync(ImpresosDelEstadoDeCuenta.EstadoDeCuenta(e, Visibles, Productos, Decimales, Texto), $"Estado de cuenta {e.Persona.Documento}"))
             await _notification.WarningAsync("No se pudo abrir la impresión en este equipo: use el PDF (Ctrl+Alt+D).");
     }
 
+    /// <summary>El archivo en <c>pdf</c>, <c>docx</c> o <c>xlsx</c>: el Excel con las columnas de la pantalla; los otros, con las de la hoja.</summary>
     public async Task DescargarAsync(string formato)
     {
         if (Cuenta is not { } e) return;
         using var carga = Carga.Iniciar();
-        var r = await _api.DescargarAsync(formato, e.Persona.PublicId, Fecha, Visibles.Select(c => c.Codigo).ToList(), IncluirCerrados, Decimales);
+        var r = await _api.DescargarAsync(new ExportacionDelEstadoDeCuentaRequest(e.Persona.PublicId, formato, Fecha,
+            formato == "xlsx" ? Visibles.Select(c => c.Codigo).ToList() : ColumnasDeLaHoja, IncluirCerrados, Decimales, Hoja == HojaDelEstadoDeCuenta.Horizontal, Texto));
         if (!r.IsSuccess || r.Value is null) { await _notification.ErrorAsync(r.ErrorMessage ?? "No se pudo exportar el estado de cuenta."); return; }
         await _descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);
     }
@@ -296,7 +339,8 @@ public sealed class EstadoDeLaVentanaEstadoDeCuenta
             return;
         }
         using var carga = Carga.Iniciar();
-        var r = await _api.EnviarPorCorreoAsync(e.Persona.PublicId, Fecha, Visibles.Select(c => c.Codigo).ToList(), IncluirCerrados, Decimales, _claveDeEnvio);
+        var r = await _api.EnviarPorCorreoAsync(new EnvioDelEstadoDeCuentaRequest(e.Persona.PublicId, Fecha, ColumnasDeLaHoja, IncluirCerrados, Decimales,
+            Hoja == HojaDelEstadoDeCuenta.Horizontal, Texto), _claveDeEnvio);
         if (!r.IsSuccess || r.Value is null) { await _notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar el estado de cuenta."); return; }
         _claveDeEnvio = new();
         await _notification.SuccessAsync($"Estado de cuenta enviado a {r.Value.SentTo}.");

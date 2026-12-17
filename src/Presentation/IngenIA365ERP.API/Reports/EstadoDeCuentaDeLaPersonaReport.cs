@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Lending.Documents;
 using IngenIA365ERP.Application.Lending.PersonStatement;
 using IngenIA365ERP.Domain.Lending.Parameters;
+using IngenIA365ERP.Domain.Lending.PersonStatement;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -11,43 +12,32 @@ using QuestPDF.Infrastructure;
 namespace IngenIA365ERP.API.Reports;
 
 /// <summary>
-/// El estado de cuenta de una persona y su simulación de cancelación en PDF (2026-11-16, pedido del dueño; molde del encabezado:
-/// <see cref="DocumentosDeCarteraReport"/>): membrete con el logotipo de Cartera, el nombre y el NIT de la cooperativa, el título a la derecha y una
-/// línea; los datos de la persona; las tarjetas de resumen (saldo de créditos, total para cancelar, vencido, mora máxima, aportes, ahorros y cupo
-/// disponible); la tabla de productos con las columnas que eligió quien imprime (los códigos de <c>ColumnasDelEstadoDeCuenta</c>, por
-/// <see cref="TablaDelEstadoDeCuenta"/>); el resumen de conceptos y los avisos. Carta vertical, apaisada si la tabla pasa de
-/// <see cref="ColumnasParaApaisado"/> columnas; al pie, la fecha de generación y «Página x de y».
+/// El estado de cuenta de una persona y su simulación de cancelación (2026-11-16, pedido del dueño; molde del encabezado:
+/// <see cref="DocumentosDeCarteraReport"/>). Desde el 2026-12-17 el estado de cuenta se arma en <see cref="DocumentoDelEstadoDeCuenta"/> y sale en PDF,
+/// Word o Excel con el diseño del informe diario de ventas; la simulación conserva su PDF con membrete, los datos de la persona y la tabla de créditos.
 /// <para>Los valores van sin símbolo de moneda: sin centavos (<c>N0</c>) o con ellos (<c>N2</c>) según <c>decimales</c>. No lee la base: todo sale de
 /// los DTO de Application. (nuevo)</para>
 /// </summary>
 public static class EstadoDeCuentaDeLaPersonaReport
 {
-    /// <summary>Desde cuántas columnas de la tabla de productos la hoja va apaisada.</summary>
-    public const int ColumnasParaApaisado = 8;
-
     private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
 
-    /// <summary>El estado de cuenta en PDF con las columnas elegidas (vacías = las de por defecto).</summary>
-    public static byte[] Generate(EstadoDeCuentaDeLaPersonaDto e, IEnumerable<string>? columnas, bool decimales, DateTimeOffset generadoEn)
+    public const string Pdf = "pdf";
+    public const string Excel = "xlsx";
+    public const string Word = "docx";
+
+    /// <summary>
+    /// 2026-12-17 (pedido del dueño): el estado de cuenta en PDF, Word o Excel con el diseño de <see cref="DisenoDeInformeCompuesto"/>. El Excel lleva las
+    /// columnas pedidas; el PDF y el Word, las que caben en la hoja (<see cref="HojaDelEstadoDeCuenta"/>). <paramref name="texto"/> cierra el documento.
+    /// </summary>
+    public static ArchivoExportado Exportar(EstadoDeCuentaDeLaPersonaDto e, string formato, IEnumerable<string>? columnas, bool horizontal, bool decimales,
+        string? texto, DateTimeOffset generadoEn)
     {
         ArgumentNullException.ThrowIfNull(e);
-        var tabla = TablaDelEstadoDeCuenta.Armar(e, columnas).SinOcultas();
-        var apaisado = tabla.Columnas.Count > ColumnasParaApaisado;
-        var logotipo = Logotipo(e.Membrete?.LogoDataUri);
-        return Document.Create(container => container.Page(page =>
-            {
-                Hoja(page, apaisado, e.Membrete, logotipo, TablaDelEstadoDeCuenta.Titulo, $"Corte al {Fecha(e.Fecha)}", generadoEn);
-                page.Content().PaddingVertical(4).Column(col =>
-                {
-                    DatosDeLaPersona(col, e.Persona, "Fecha de corte", e.Fecha);
-                    Tarjetas(col, e.Totales, decimales);
-                    Productos(col, tabla, decimales);
-                    ResumenDeConceptos(col, e.Totales, decimales);
-                    Avisos(col, e.Avisos);
-                });
-            }))
-            .WithMetadata(Metadatos(e.Membrete, TablaDelEstadoDeCuenta.Titulo, generadoEn))
-            .GeneratePdf();
+        var enHoja = formato != Excel;
+        var elegidas = enHoja ? HojaDelEstadoDeCuenta.QueCaben(columnas, horizontal) : ColumnasDelEstadoDeCuenta.Normalizar(columnas);
+        var tabla = DocumentoDelEstadoDeCuenta.Armar(e, elegidas, conClase: !enHoja, decimales, horizontal, texto, generadoEn);
+        return ExportadorDeTablas.Exportar(tabla, formato, $"estado-de-cuenta-{e.Persona.Documento}-{e.Fecha:yyyyMMdd}");
     }
 
     /// <summary>La simulación de cancelación en PDF, con el mismo membrete.</summary>
@@ -160,92 +150,6 @@ public static class EstadoDeCuentaDeLaPersonaReport
             Par("Correo", p.Correo);
             Par(etiquetaDeFecha, Fecha(fecha));
         });
-    }
-
-    private static void Tarjetas(ColumnDescriptor col, TotalesDelEstadoDeCuentaDto t, bool decimales)
-    {
-        var tarjetas = new List<(string Etiqueta, string Valor)>
-        {
-            ("Saldo de créditos", Valor(t.SaldoDeCreditos, decimales)),
-            ("Total para cancelar", Valor(t.ParaCancelar, decimales)),
-            ("Vencido", Valor(t.ValorVencido, decimales)),
-            ("Mora máxima", $"{t.DiasDeMoraMaximos.ToString(Co)} días"),
-            ("Aportes", Valor(t.SaldoEnAportes, decimales)),
-            ("Ahorros", Valor(t.SaldoEnAhorros, decimales)),
-            ("Cupo disponible", t.CupoDisponible is { } cupo ? Valor(cupo, decimales) : "—"),
-        };
-        col.Item().PaddingTop(8).Row(row =>
-        {
-            foreach (var (etiqueta, valor) in tarjetas)
-                row.RelativeItem().Padding(2).Border(0.5f).BorderColor(Colors.Grey.Lighten1).Background(Colors.Grey.Lighten4).Padding(4).Column(c =>
-                {
-                    c.Item().Text(etiqueta).FontSize(7).FontColor(Colors.Grey.Darken2);
-                    c.Item().Text(valor).SemiBold().FontSize(9);
-                });
-        });
-    }
-
-    private static void Productos(ColumnDescriptor col, TablaExportable tabla, bool decimales)
-    {
-        col.Item().PaddingTop(10).Text("Productos").SemiBold().FontSize(10);
-        if (tabla.Filas.Count == 0)
-        {
-            col.Item().PaddingTop(2).Text("La persona no tiene créditos, aportes ni ahorros en el estado de cuenta.").FontSize(8);
-            return;
-        }
-        var letra = tabla.Columnas.Count > 12 ? 7f : 8f;
-        col.Item().PaddingTop(4).Table(table =>
-        {
-            table.ColumnsDefinition(c =>
-            {
-                foreach (var columna in tabla.Columnas) c.RelativeColumn(Numerica(columna.Tipo) ? 2 : 3);
-            });
-            table.Header(h =>
-            {
-                foreach (var columna in tabla.Columnas)
-                {
-                    var celda = h.Cell().Element(c => EncabezadoDeTabla(c, letra));
-                    (Numerica(columna.Tipo) ? celda.AlignRight() : celda).Text(columna.Nombre);
-                }
-            });
-            foreach (var fila in tabla.Filas)
-                for (var i = 0; i < tabla.Columnas.Count; i++)
-                {
-                    var tipo = tabla.Columnas[i].Tipo;
-                    var celda = table.Cell().Element(c => Celda(c, letra));
-                    (Numerica(tipo) ? celda.AlignRight() : celda).Text(Texto(i < fila.Valores.Count ? fila.Valores[i] : null, tipo, decimales));
-                }
-        });
-    }
-
-    private static void ResumenDeConceptos(ColumnDescriptor col, TotalesDelEstadoDeCuentaDto t, bool decimales)
-    {
-        if (!t.ConResumenDeConceptos) return;
-        col.Item().PaddingTop(10).Text("Resumen de conceptos como deudor").SemiBold().FontSize(10);
-        var conceptos = new List<(string Concepto, decimal Valor)>
-        {
-            ("Capital", t.ConceptoCapital ?? 0m), ("Interés corriente", t.ConceptoInteresCorriente ?? 0m), ("Interés de mora", t.ConceptoInteresDeMora ?? 0m),
-            ("Seguro", t.ConceptoSeguro ?? 0m),
-        };
-        // 2026-11-16 (pedido del dueño; feature 024, fase 2): la administración, aparte, si la debe.
-        if (t.ConceptoAdministracion is > 0m or < 0m) conceptos.Add(("Administración", t.ConceptoAdministracion.Value));
-        conceptos.Add(("Otros", t.ConceptoOtros ?? 0m));
-        col.Item().PaddingTop(4).Width(280).Table(table =>
-        {
-            table.ColumnsDefinition(c =>
-            {
-                c.RelativeColumn(3);
-                c.RelativeColumn(2);
-            });
-            foreach (var (concepto, valor) in conceptos)
-            {
-                table.Cell().Element(c => Celda(c, 8f)).Text(concepto);
-                table.Cell().Element(c => Celda(c, 8f)).AlignRight().Text(Valor(valor, decimales));
-            }
-            table.Cell().Element(c => EncabezadoDeTabla(c, 8f)).Text("Total");
-            table.Cell().Element(c => EncabezadoDeTabla(c, 8f)).AlignRight().Text(Valor(t.TotalDeConceptos, decimales));
-        });
-        col.Item().PaddingTop(2).Text("El total para cancelar descuenta el anticipo de cada crédito.").FontSize(7).FontColor(Colors.Grey.Darken1);
     }
 
     private static void CreditosSimulados(ColumnDescriptor col, SimulacionDeCancelacionDto s, bool decimales)

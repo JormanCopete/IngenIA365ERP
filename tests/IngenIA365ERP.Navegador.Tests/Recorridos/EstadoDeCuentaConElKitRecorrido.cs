@@ -79,6 +79,20 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         await Expect(productos.First).ToHaveClassAsync(new Regex("fila-seleccionada"), new() { Timeout = 10_000 });
         await CapturaAsync("resumen", [cabecera.Locator(".texto-apoyo"), .. Fechas(Pagina.Locator(".erp-content"))]);
 
+        // ---- El texto que cierra el estado de cuenta y los tres archivos de arriba ----
+        // 2026-12-17 (pedido del dueño): el texto admite 500 caracteres con su cuenta; PDF, Word y Excel salen del servidor.
+        var texto = Pagina.Locator(".erp-content textarea");
+        await texto.FillAsync("Póngase al día antes del 30.");
+        await Expect(Pagina.Locator(".erp-content")).ToContainTextAsync("28 de 500 caracteres");
+        (await texto.GetAttributeAsync("maxlength")).Should().Be("500");
+        foreach (var (boton, extension) in new[] { ("PDF", ".pdf"), ("Word", ".docx"), ("Excel", ".xlsx") })
+        {
+            var descarga = await Pagina.RunAndWaitForDownloadAsync(() =>
+                Pagina.Locator(".page-header").GetByRole(AriaRole.Button, new() { Name = boton }).ClickAsync());
+            descarga.SuggestedFilename.Should().StartWith($"estado-de-cuenta-{documento}-").And.EndWith(extension);
+        }
+        await ListaAsync();
+
         // ---- Esc cierra el diálogo aunque el cursor no esté adentro ----
         // 036 (hallazgo de la etapa 1): el diálogo atiende Esc sólo con el cursor adentro, y lo toma un instante después de abrir; antes de
         // eso Esc no hacía nada. Se saca el cursor del diálogo abierto y Esc igual lo cierra.
@@ -205,8 +219,12 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
             estado["productos"]!.AsArray().Add(JsonSerializer.SerializeToNode(new
             {
                 clase = "Cuenta", publicId = cuenta, numero = "AP-000001", producto = "Aportes de prueba", naturaleza = "Aportes", rol = "Titular",
-                estado = "Activa", saldo = 120000m, cuota = 35000m, valorVencido = 20000m, diasDeMora = 5,
+                estado = "Activa", saldo = 120000m, paraCancelar = 20000m, cuota = 35000m, valorVencido = 20000m, diasDeMora = 5,
             }));
+            var totales = estado["totales"]!;
+            totales["paraCancelarEnCreditos"] = totales["paraCancelar"]!.DeepClone();
+            totales["aportesPendientes"] = 20000m;
+            totales["paraCancelar"] = totales["paraCancelar"]!.GetValue<decimal>() + 20000m;
             await ruta.FulfillAsync(new() { Response = original, Body = estado.ToJsonString() });
         });
         object Cuota(string periodo, int dias, decimal pagado, string estado) => new
@@ -236,6 +254,12 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         var productos = Pagina.Locator(".erp-content table.data-grid tbody tr");
         await Expect(productos).ToHaveCountAsync(2);
         await ListaAsync();
+
+        // ---- 2026-12-17 (pedido del dueño): el total para cancelar lleva los aportes pendientes y dice cuánto es de cada uno ----
+        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3.020.000");
+        await Expect(Pagina.Locator(".kpi-card.destacada")).ToContainTextAsync("Créditos 3.000.000 + aportes 20.000");
+        await Expect(Pagina.Locator(".conceptos-de-cuenta")).ToContainTextAsync("Cuotas de aportes pendientes");
+        await CapturaAsync("con-aportes", [Pagina.Locator(".cabecera-de-persona .texto-apoyo"), .. Fechas(Pagina.Locator(".erp-content"))]);
 
         // ---- Ctrl+↓ y Ctrl+↑ mueven la elegida; el clic también ----
         var elegida = new Regex("fila-seleccionada");
@@ -320,6 +344,17 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
             await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3.000.000,00");
             await Expect(productos.First).ToContainTextAsync("3.000.000,00");
             await Expect(titulos).ToHaveCountAsync(antes.Count - 1);
+
+            // 2026-12-17: en la hoja vertical de fábrica no cabe otra columna ancha; en la horizontal, sí.
+            await TeclaAsync("Control+Alt+c");
+            vista = await DialogoAbiertoAsync("Ctrl+Alt+C (la hoja)");
+            var oficina = vista.Locator(".rejilla-checks").Nth(1).Locator(".e-checkbox-wrapper", new() { HasText = "Oficina" }).Locator("input");
+            await Expect(oficina).ToBeDisabledAsync();
+            await vista.Locator(".kit-campo", new() { HasText = "Hoja" }).Locator(".e-ddl").ClickAsync();
+            await Pagina.Locator(".e-popup-open li", new() { HasText = "Horizontal" }).ClickAsync();
+            await Expect(oficina).ToBeEnabledAsync();
+            await vista.GetByRole(AriaRole.Button, new() { Name = "Cancelar" }).ClickAsync();
+            await vista.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
         }
         finally
         {
@@ -327,6 +362,8 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
             {
                 ["cartera.estado-de-cuenta.columnas"] = "[]",
                 ["cartera.estado-de-cuenta.decimales"] = "no",
+                ["cartera.estado-de-cuenta.columnas-hoja"] = "[]",
+                ["cartera.estado-de-cuenta.hoja"] = "vertical",
             }); // sin columnas elegidas valen las de por defecto
         }
     }

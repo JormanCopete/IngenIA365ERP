@@ -62,3 +62,52 @@ public static class ColumnasDelEstadoDeCuenta
         return validas.Count == 0 ? PorDefecto : validas;
     }
 }
+
+/// <summary>
+/// 2026-12-17 (pedido del dueño): qué columnas del estado de cuenta caben en la hoja del PDF y del Word. El Excel lleva todas las que se ven; el
+/// papel, sólo las que quepan a lo ancho de una carta, vertical u horizontal. Cada columna tiene un ancho en milímetros, pensado para que su valor
+/// más largo no se parta; la pantalla (Shared) repite estos números para decir cuánto espacio queda. (nuevo)
+/// </summary>
+public static class HojaDelEstadoDeCuenta
+{
+    /// <summary>Lo que queda de una carta (216 × 279 mm) sin las márgenes.</summary>
+    public const int AnchoVertical = 190;
+    public const int AnchoHorizontal = 253;
+
+    /// <summary>Los valores de la preferencia de la hoja.</summary>
+    public const string Vertical = "vertical";
+    public const string Horizontal = "horizontal";
+
+    /// <summary>El ancho de cada columna, en milímetros.</summary>
+    public static readonly IReadOnlyDictionary<string, int> Anchos = new Dictionary<string, int>(StringComparer.Ordinal)
+    {
+        ["producto"] = 42, ["numero"] = 26, ["rol"] = 16, ["estado"] = 17, ["fecha"] = 20, ["valorInicial"] = 21, ["saldo"] = 21,
+        ["paraCancelar"] = 21, ["cuota"] = 21, ["periodicidad"] = 18, ["plazo"] = 13, ["plazoMeses"] = 13, ["tasa"] = 15, ["tipoDeCuota"] = 20,
+        ["primerVencimiento"] = 20, ["proximoVencimiento"] = 20, ["valorProximaCuota"] = 21, ["ultimoVencimiento"] = 20, ["cuotasPagadas"] = 15,
+        ["cuotasPendientes"] = 17, ["cuotasVencidas"] = 15, ["cuotasAnticipadas"] = 17, ["cuotasExtras"] = 13, ["diasDeMora"] = 13,
+        ["valorVencido"] = 21, ["interesCorriente"] = 21, ["interesDeMora"] = 21, ["seguro"] = 19, ["administracion"] = 21,
+        ["reconocidoPorCausar"] = 21, ["anticipo"] = 21, ["disponible"] = 21, ["calificacion"] = 17, ["oficina"] = 26,
+    };
+
+    /// <summary>Lo más importante de cada producto, que cabe en la hoja vertical.</summary>
+    public static readonly IReadOnlyList<string> PorDefecto =
+        ["producto", "numero", "saldo", "paraCancelar", "cuota", "proximoVencimiento", "diasDeMora", "valorVencido"];
+
+    public static int AnchoUtil(bool horizontal) => horizontal ? AnchoHorizontal : AnchoVertical;
+
+    /// <summary>Las elegidas que caben, en el orden del catálogo y sin desconocidas; ninguna = las de por defecto. Lo que no quepa queda por fuera.</summary>
+    public static IReadOnlyList<string> QueCaben(IEnumerable<string>? elegidas, bool horizontal)
+    {
+        var pedidas = (elegidas ?? []).Where(c => !string.IsNullOrWhiteSpace(c)).Select(c => c.Trim()).ToHashSet(StringComparer.Ordinal);
+        if (!pedidas.Overlaps(ColumnasDelEstadoDeCuenta.Codigos)) pedidas = [.. PorDefecto];
+        var libre = AnchoUtil(horizontal);
+        var caben = new List<string>();
+        foreach (var codigo in ColumnasDelEstadoDeCuenta.Todas.Select(c => c.Codigo).Where(pedidas.Contains))
+        {
+            if (Anchos[codigo] > libre) continue;
+            libre -= Anchos[codigo];
+            caben.Add(codigo);
+        }
+        return caben;
+    }
+}

@@ -51,6 +51,20 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         await Expect(productos.First).ToHaveClassAsync(new System.Text.RegularExpressions.Regex("fila-seleccionada"), new() { Timeout = 10_000 });
         await CapturaAsync("resumen", [cabecera.Locator(".texto-apoyo"), .. Fechas(Pagina.Locator(".erp-content"))]);
 
+        // ---- El texto que cierra el estado de cuenta y los tres archivos de arriba ----
+        // 2026-12-17 (pedido del dueño): el texto admite 500 caracteres con su cuenta; PDF, Word y Excel salen del servidor.
+        var texto = Pagina.Locator(".erp-content textarea");
+        await texto.FillAsync("Póngase al día antes del 30.");
+        await Expect(Pagina.Locator(".erp-content")).ToContainTextAsync("28 de 500 caracteres");
+        (await texto.GetAttributeAsync("maxlength")).Should().Be("500");
+        foreach (var (boton, extension) in new[] { ("PDF", ".pdf"), ("Word", ".docx"), ("Excel", ".xlsx") })
+        {
+            var descarga = await Pagina.RunAndWaitForDownloadAsync(() =>
+                Pagina.Locator(".page-header").GetByRole(AriaRole.Button, new() { Name = boton }).ClickAsync());
+            descarga.SuggestedFilename.Should().StartWith($"estado-de-cuenta-{documento}-").And.EndWith(extension);
+        }
+        await ListaAsync();
+
         // ---- Esc cierra el diálogo aunque el cursor no esté adentro ----
         // 036 (hallazgo de la etapa 1): el diálogo atiende Esc sólo con el cursor adentro, y lo toma un instante después de abrir; antes de
         // eso Esc no hacía nada. Se saca el cursor del diálogo abierto y Esc igual lo cierra.
@@ -127,6 +141,8 @@ public sealed class EstadoDeCuentaRecorrido(ProductoCompleto producto, ITestOutp
         var primera = (await opciones.First.InnerTextAsync()).Trim();
         await TeclaAsync("Enter");
         await Expect(cabecera).ToContainTextAsync($"Documento {primera.Split(' ', '\n')[0]}");
+        // El texto es de la persona que se estaba viendo: al buscar de nuevo se borra.
+        await Expect(texto).ToHaveValueAsync("");
         tiempos.Guardar(Salida);
 
         SinErrores();

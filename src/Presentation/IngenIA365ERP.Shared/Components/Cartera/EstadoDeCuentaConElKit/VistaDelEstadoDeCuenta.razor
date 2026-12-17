@@ -1,5 +1,7 @@
 @using IngenIA365ERP.Shared.Services.Cartera
-@* Feature 036 (T421): la vista que cada usuario elige (Ctrl+Alt+C): el tamaño del texto, los centavos y las columnas. *@
+@* Feature 036 (T421): la vista que cada usuario elige (Ctrl+Alt+C): el tamaño del texto, los centavos y las columnas.
+   2026-12-17 (pedido del dueño): la pantalla (y con ella el Excel y Ctrl+P) y la hoja del PDF y del Word tienen cada una sus columnas; en la hoja
+   sólo se marcan las que caben. Lo usan las dos versiones de la ventana. *@
 <Dialogo @bind-Visible="Estado.MostrarVista" Titulo="Vista del estado de cuenta" Tamano="TamanoDeDialogo.L" Cargando="@Estado.Guardando.Activa">
     <ChildContent>
         <p class="texto-apoyo">Lo que elija queda guardado para su usuario en cualquier equipo.</p>
@@ -8,7 +10,7 @@
                         @bind-Valor="Estado.TamanoEnEdicion" />
             <CampoCasilla Etiqueta="Ver centavos" @bind-Valor="Estado.DecimalesEnEdicion" />
         </div>
-        <h4>Columnas</h4>
+        <h4>En la pantalla, el Excel y Ctrl+P</h4>
         <div class="rejilla-checks">
             @foreach (var columna in ColumnasDelEstadoDeCuenta.Todas)
             {
@@ -16,10 +18,28 @@
                               Valor="@Estado.ColumnasEnEdicion.Contains(columna.Codigo)" ValorChanged="@(v => Estado.MarcarColumna(columna.Codigo, v))" />
             }
         </div>
+        <h4>En el PDF, el Word y el correo</h4>
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Hoja" Obligatorio="true" Opciones="@Hojas"
+                        Valor="@Estado.HojaEnEdicion" ValorChanged="@Estado.CambiarHoja" />
+            <div class="espacio-de-la-hoja">
+                <span>@($"Espacio usado: {Porcentaje} %")</span>
+                <progress max="100" value="@Porcentaje" aria-label="Espacio usado de la hoja"></progress>
+                <span class="texto-apoyo">La columna que no cabe queda apagada.</span>
+            </div>
+        </div>
+        <div class="rejilla-checks">
+            @foreach (var columna in ColumnasDelEstadoDeCuenta.Todas)
+            {
+                var marcada = Estado.ColumnasDeLaHojaEnEdicion.Contains(columna.Codigo);
+                <CampoCasilla @key="columna.Codigo" Etiqueta="@ColumnasDelEstadoDeCuenta.NombreLargo(columna)" Valor="@marcada"
+                              Deshabilitado="@(!marcada && !HojaDelEstadoDeCuenta.Cabe(columna.Codigo, Estado.ColumnasDeLaHojaEnEdicion, Estado.HojaEnEdicion))"
+                              ValorChanged="@(v => Estado.MarcarColumnaDeLaHoja(columna.Codigo, v))" />
+            }
+        </div>
     </ChildContent>
     <Pie>
-        <Boton Texto="Columnas de por defecto" Variante="VarianteDeBoton.Plano"
-               AlPulsar="@(() => Estado.ColumnasEnEdicion = [.. ColumnasDelEstadoDeCuenta.PorDefecto])" />
+        <Boton Texto="Columnas de por defecto" Variante="VarianteDeBoton.Plano" AlPulsar="@Estado.ColumnasDeFabrica" />
         <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.MostrarVista = false)" />
         <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardando.Activa" AlPulsar="@GuardarAsync" />
     </Pie>
@@ -28,6 +48,11 @@
 @code {
     private static readonly List<OpcionDeLista<string>> Tamanos =
         FormatoDelEstadoDeCuenta.Tamanos.Select(t => new OpcionDeLista<string>(t.Codigo, t.Nombre)).ToList();
+
+    private static readonly List<OpcionDeLista<string>> Hojas =
+        HojaDelEstadoDeCuenta.Orientaciones.Select(o => new OpcionDeLista<string>(o.Codigo, o.Nombre)).ToList();
+
+    private int Porcentaje => 100 * HojaDelEstadoDeCuenta.Ocupado(Estado.ColumnasDeLaHojaEnEdicion) / HojaDelEstadoDeCuenta.AnchoUtil(Estado.HojaEnEdicion);
 
     [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
 
