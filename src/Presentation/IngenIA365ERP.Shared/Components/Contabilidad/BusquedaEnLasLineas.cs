@@ -110,7 +110,7 @@ public sealed class BusquedaEnLasLineas(EstadoDeLasLineas lineas, IPantallaDeLin
             case "CostCenter": l.CentroPublicId = Guid.TryParse(valor, out var c) ? c : null; break;
             case "Branch": l.SucursalPublicId = Guid.TryParse(valor, out var s) ? s : null; break;
         }
-        lineas.Foco.DespuesDe(Linea, _campo, " select");
+        lineas.Foco.DespuesDeLaLista(Linea, _campo);
         await pantalla.AvisarCambioAsync();
     }
 }

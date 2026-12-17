@@ -657,6 +657,9 @@
         desplegar(objetivo) {
             const el = typeof objetivo === 'string' ? document.querySelector(objetivo) : objetivo;
             if (!el || el.disabled) return false;
+            // 036 (T436): la lista del kit se abre como con el ratón; no es un select y no tiene showPicker.
+            const lista = el.closest('.kit-campo .e-ddl');
+            if (lista) { if (!esCampo(lista)) return false; lista.focus(); if (!listaDelKitAbierta(lista)) lista.click(); return true; }
             el.focus();
             try { if (typeof el.showPicker === 'function') el.showPicker(); } catch (err) { /* sin gesto del usuario algunos navegadores no la abren */ }
             return document.activeElement === el;

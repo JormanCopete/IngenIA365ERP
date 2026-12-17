@@ -113,4 +113,20 @@ public class TablaDeDatosTests : PruebaDelKit
         grid.ShowColumnChooser.Should().BeFalse();
         JSInterop.Invocations.Should().NotContain(i => i.Identifier == "localStorage.getItem");
     }
+
+    [Fact]
+    public void Con_AlOrdenar_el_titulo_avisa_y_la_tabla_no_ordena_la_pagina()
+    {
+        // T436: la lista de comprobantes viene por páginas; ordenar sólo la que se ve engañaría.
+        var pulsado = 0;
+        var cut = Render<TablaDeDatos<Banco>>(p => p.Add(t => t.Filas, Bancos)
+            .AddChildContent<Columna<Banco>>(c => c.Add(x => x.Campo, nameof(Banco.Nombre)).Add(x => x.Titulo, "Nombre")
+                .Add(x => x.AlOrdenar, () => { pulsado++; }).Add(x => x.Orden, SentidoDelOrden.Ascendente)));
+
+        cut.FindComponent<GridColumn>().Instance.AllowSorting.Should().BeFalse();
+        var titulo = cut.Find("button.encabezado-ordenable");
+        titulo.ClassList.Should().Contain("activo");
+        titulo.Click();
+        pulsado.Should().Be(1);
+    }
 }

@@ -8,7 +8,8 @@
 | Tareas | T435 (partir), T436 (versión con el kit), T437 (validación y retiro, del dueño) |
 | Recorrido de la etapa 1 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/ComprobanteRecorrido.cs` |
 | Recorrido de T435 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/VentanasDelComprobanteRecorrido.cs` |
-| Interruptor | ventana `comprobante` |
+| Recorrido de T436 | los dos de arriba corren con las dos versiones; `LineasDelComprobanteRecorrido.cs` mide 30 líneas |
+| Interruptor | ventana `comprobante-contable` (cubre el comprobante y la lista de comprobantes) |
 
 Archivos de la ventana:
   - `src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Comprobantes.razor`
@@ -32,16 +33,50 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       ventana, crear un tercero desde la línea, la apertura, y los filtros, el orden y las columnas de la lista. Simulados: el egreso de caja por
       legalizar y el comprobante de otro módulo. No cubre al usuario sin permiso de contabilizar o con sucursales restringidas, la fecha fuera de
       período ni la app de escritorio y móvil.
-- [ ] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha:
+- [x] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha: 2026-12-16, en DEV y QA, corrida 49913251824 sobre `98a7e4b3a`.
 
 ## 3. Versión con el kit, detrás del interruptor (T436)
 
-- [ ] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR:
-- [ ] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado.
+- [x] Hay una versión nueva sobre la misma clase de estado, y está apagada por defecto. PR: T436 (2026-12-16), rama
+      `claude/036-comprobante-kit` (`Components/Contabilidad/ComprobanteConElKit/`).
+- [x] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado (2026-12-16; las
+      capturas de hoy no se regeneraron). El mismo guion corre con las dos versiones y comprueba lo mismo en lo que se manda al servidor: también que un
+      valor que no se entiende («50.000») no se guarda ni se copia, los botones ⧉, ⚖, × y ≡ de una línea que no es la activa, y que el cursor siga en su campo al cerrar F2, F7 y F8. Lo que T435 no cubre, tampoco
+      aquí: el usuario sin permiso de contabilizar o con sucursales restringidas, la fecha fuera de período y la app de escritorio y móvil.
 - [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
-      los mismos casos (mediana de 3 corridas, como en la etapa 0).
-- [ ] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos).
-- [ ] Ningún archivo de la versión nueva pasa de 400 líneas.
+      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-16, en Windows, cada versión sola. **Con muchas líneas el kit es más
+      rápido**; con pocas es igual por tecla, y cinco pasos pasan de 110 %, entre 4 y 29 ms más. Falta que el dueño diga si lo acepta:
+
+      | Medida | Hoy | Con el kit | |
+      |---|---|---|---|
+      | 30 líneas: un Enter | 76 ms | 36 ms | 47 % |
+      | 30 líneas: por tecla | 62 ms | 47 ms | 76 % |
+      | 30 líneas: Enter en el último «Detalle», línea nueva | 95 ms | 63 ms | 66 % |
+      | 3 líneas: por tecla | 47,1 ms | 47,4 ms | 100 % |
+      | 3 líneas: un Enter (mediana) | 41 ms | 40 ms | 97 % |
+      | 3 líneas: la suma de los Enter y las teclas de función | 701 ms | 800 ms | 114 % |
+      | 3 líneas: F3, línea nueva | 51 ms | 76 ms | 148 % |
+      | 3 líneas: Enter en el último «Detalle», línea nueva | 54 ms | 71 ms | 131 % |
+      | 3 líneas: F10 contabiliza | 130 ms | 159 ms | 123 % |
+      | 3 líneas: Enter en la cuenta de la línea 1 | 43 ms | 48 ms | 112 % |
+      | 3 líneas: Enter en el débito | 40 ms | 45 ms | 111 % |
+
+      **Por qué**: crear una línea crea tres listas desplegables del kit, y eso cuesta unos 20 ms más que tres `select`. Al digitar no se paga, porque cada
+      línea es un componente que se vuelve a dibujar sólo si cambió; en la versión de hoy se dibujan todas. La lista del kit no se cambió. El mismo
+      arreglo serviría para la factura de proveedor, donde la lista llevó el Enter de 54 a 108 ms.
+- [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos, 2026-12-16).
+      `BuscadorDeCuenta`, `PersonSearchPicker`, `PersonaDialog`, `ConfirmDialog`, `PanelDeSaldosDeLinea`, `FilaDeSaldosDeLinea` y los adjuntos los
+      comparten otras pantallas: siguen como hoy por dentro.
+- [x] Ningún archivo de la versión nueva pasa de 400 líneas (los mayores, `LineasDelComprobante.razor` y `LineaDelComprobante.razor`, 140).
+
+Lo que cambia a propósito y el dueño tiene que ver al validar:
+
+- **Lo que se dice de todo el comprobante** (no cuadra, la fecha no sirve) va en el pie y no sobre las líneas: así no las corre bajo el ratón.
+- **Los valores** de las líneas se ven sin separador de miles («100000»), como en todo el kit; los totales del pie, con él.
+- **Las listas** de cruce, centro y sucursal son algo más anchas y la tabla se desplaza un poco más a los lados.
+- **En F8**, Enter sobre «Elegir y cancelar el saldo» cancela el saldo. En la versión de hoy, Enter elige el documento sin cancelarlo.
+- **En los filtros de la lista**, Enter busca con lo que se acaba de escribir; en una lista desplegable pasa al campo siguiente en vez de buscar.
+- **Las fechas** se escriben día/mes/año con el calendario del kit, y los botones «Contabilizar» y «Descartar» llevan los colores del kit.
 
 ## 4. Validación (T437, del dueño)
 

@@ -281,7 +281,10 @@ a los 10 días hábiles sin regresos.
       `LegalizacionDeEgreso`; `EstadoDeLasLineas` con `SeleccionDeLineas`, `FocoDeLasLineas`, `BusquedaEnLasLineas` y `SaldosDeLasLineas`; y
       `EstadoDeLaListaDeComprobantes`. Las tres quedan por debajo de 400 líneas. Recorrido nuevo, `VentanasDelComprobanteRecorrido`, grabado antes de
       partir. Capturas idénticas.)*
-- [ ] T436 [US5] Comprobante — versión con el kit detrás del interruptor.
+- [x] T436 [US5] Comprobante — versión con el kit detrás del interruptor. *(`Components/Contabilidad/ComprobanteConElKit/` sobre las mismas clases de
+      estado; un interruptor, `comprobante-contable`, para el comprobante y la lista. Los recorridos corren con las dos versiones. Con 30 líneas, un
+      Enter baja de 76 a 36 ms; con tres, igual por tecla y unos 20 ms más al abrir una línea: lo decide el dueño en T437. Ver
+      `aprobacion/comprobante.md`.)*
 - [ ] T437 [US5] Comprobante — validación y retiro.
 - [ ] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`.
 - [ ] T441 [US5] Solicitud de crédito — versión con el kit detrás del interruptor.

@@ -1,0 +1,128 @@
+@inject ContabilidadClient Contabilidad
+@* Feature 036 (T436): F8 con el kit. Los últimos documentos cruce del tercero de la línea en su cuenta, con su saldo a la fecha. Elegir uno lo pone en
+   la línea; «Elegir y cancelar el saldo» además lleva el valor que lo deja en cero; «Documento cruce nuevo» lo pone con su tipo, número y valor.
+   data-prevenir: el Enter que elige no sigue hasta el campo siguiente; sobre el botón de la fila, Enter lo pulsa a él. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@Titulo" Tamano="TamanoDeDialogo.M" Cargando="@_carga.Activa" Error="@_error">
+    <ChildContent>
+        <CampoCasilla Etiqueta="Sólo con saldo" Valor="@_soloAbiertos" ValorChanged="@SoloAbiertosAsync" />
+        <div data-prevenir="Enter">
+            <TablaDeDetalle TFila="DocumentoCruceConSaldoDto" Filas="@_documentos" AlElegir="@(d => ElegirAsync(d, false))"
+                            SinFilas="@($"El tercero no tiene documentos cruce {(_soloAbiertos ? "con saldo " : "")}en esta cuenta a la fecha.")">
+                <ColumnaDeDetalle TFila="DocumentoCruceConSaldoDto" Titulo="Tipo"><span title="@context.TypeName">@context.Type</span></ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="DocumentoCruceConSaldoDto" Titulo="Número" Valor="@(d => d.Number)" />
+                <ColumnaDeDetalle TFila="DocumentoCruceConSaldoDto" Titulo="Saldo" Formato="FormatoDeColumna.Dinero">
+                    <span class="@(context.Balance < 0 ? "texto-peligro" : null)">@context.Balance.ToString("N2")</span>
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="DocumentoCruceConSaldoDto" Titulo="Primer mov." Formato="FormatoDeColumna.Fecha" Valor="@(d => d.FirstMovement)" />
+                <ColumnaDeDetalle TFila="DocumentoCruceConSaldoDto" Titulo="Último mov." Formato="FormatoDeColumna.Fecha" Valor="@(d => d.LastMovement)" />
+                <ColumnaDeDetalle TFila="DocumentoCruceConSaldoDto" Titulo="Cancelar">
+                    @if (context.Balance != 0)
+                    {
+                        <span data-prevenir="" @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                            <Boton Texto="Elegir y cancelar el saldo" Variante="VarianteDeBoton.Plano" Pequeno="true" title="Pone en la línea el valor que deja el documento en cero"
+                                   AlPulsar="@(() => ElegirAsync(context, true))" />
+                        </span>
+                    }
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+        </div>
+        @if (_documentos.Count >= _cuantos)
+        {
+            <Boton Texto="Más" Pequeno="true" AlPulsar="@MasAsync" />
+        }
+        <h5>Documento cruce nuevo</h5>
+        <div class="rejilla-campos">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Tipo" Placeholder="Elija…" Opciones="@_tipos.De(TiposDeCruce)" Valor="@_nuevoTipo" ValorChanged="@(v => _nuevoTipo = v ?? "")" />
+            <CampoTexto Etiqueta="Número" Maximo="30" Valor="@_nuevoNumero" AlEscribir="@((string? v) => _nuevoNumero = v)" />
+            <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor" @bind-Valor="_nuevoValor" /></ValoresDelFormulario>
+            <CampoLista TItem="OpcionDeLista<bool>" TValor="bool" Etiqueta="Va al" Obligatorio="true" Opciones="@Lados" @bind-Valor="_nuevoDebito" />
+        </div>
+        @if (_documentos.Any(d => d.Type == _nuevoTipo && d.Number == _nuevoNumero?.Trim()))
+        {
+            <p class="aviso aviso-alerta">Ese documento ya existe para el tercero: al usarlo, el valor se suma a su saldo.</p>
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cerrar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+        <Boton Texto="Usar en la línea" Variante="VarianteDeBoton.Principal" Deshabilitado="@(string.IsNullOrEmpty(_nuevoTipo) || string.IsNullOrWhiteSpace(_nuevoNumero))" AlPulsar="@NuevoAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public CuentaBuscadaDto? Cuenta { get; set; }
+    [Parameter] public PersonSearchPicker.PersonSearchItem? Tercero { get; set; }
+    [Parameter] public DateTime Fecha { get; set; }
+    [Parameter] public IReadOnlyList<TipoCruceDto> TiposDeCruce { get; set; } = [];
+
+    /// <summary>El tipo de cruce que ya trae la línea, para proponerlo en el documento nuevo.</summary>
+    [Parameter] public string? TipoPropuesto { get; set; }
+    [Parameter] public EventCallback<VentanaDeDocumentosCruce.Eleccion> OnElegido { get; set; }
+
+    private static readonly OpcionDeLista<bool>[] Lados = [new(true, "Débito"), new(false, "Crédito")];
+    private readonly OpcionesRecordadas<TipoCruceDto, string> _tipos = new(t => new(t.Code, $"{t.Code} · {t.Name}"));
+    private readonly EstadoDeCarga _carga = new();
+    private List<DocumentoCruceConSaldoDto> _documentos = [];
+    private bool _soloAbiertos, _abierta, _nuevoDebito = true;
+    private int _cuantos = 10;
+    private string _nuevoTipo = "";
+    private string? _nuevoNumero, _error;
+    private decimal? _nuevoValor;
+    private ValoresDelFormulario _valores = default!;
+
+    private string Titulo => $"Documentos cruce · {Tercero?.FullName ?? "tercero"} · {Cuenta?.Code}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Visible && !_abierta)
+        {
+            _abierta = true;
+            _cuantos = 10;
+            _nuevoTipo = TipoPropuesto ?? (TiposDeCruce.Count == 1 ? TiposDeCruce[0].Code : "");
+            _nuevoNumero = null;
+            _nuevoValor = null;
+            _nuevoDebito = Cuenta?.Nature != "Credit";
+            await CargarAsync();
+        }
+        else if (!Visible) _abierta = false;
+    }
+
+    private Task SoloAbiertosAsync(bool solo)
+    {
+        _soloAbiertos = solo;
+        _cuantos = 10;
+        return CargarAsync();
+    }
+
+    private Task MasAsync()
+    {
+        _cuantos += 10;
+        return CargarAsync();
+    }
+
+    private async Task CargarAsync()
+    {
+        if (Cuenta is null || Tercero is null) { _documentos = []; return; }
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.DocumentosCruceConSaldoAsync(Cuenta.PublicId, Tercero.PublicId, DateOnly.FromDateTime(Fecha), _soloAbiertos, _cuantos);
+        _error = r.IsSuccess ? null : r.ErrorMessage ?? "No se pudieron leer los documentos cruce.";
+        _documentos = r.IsSuccess ? [.. r.Value!] : [];
+    }
+
+    private async Task ElegirAsync(DocumentoCruceConSaldoDto d, bool cancelar)
+    {
+        // El saldo va por naturaleza: un saldo positivo de una cuenta débito se cancela con un crédito, y al revés.
+        var debito = Cuenta?.Nature == "Credit";
+        if (cancelar && d.Balance < 0) debito = !debito;
+        await VisibleChanged.InvokeAsync(false);
+        await OnElegido.InvokeAsync(new(d.Type, d.Number, cancelar ? Math.Abs(d.Balance) : null, debito));
+    }
+
+    private async Task NuevoAsync()
+    {
+        if (await _valores.FaltaCorregirAsync("No se puso el documento")) return;
+        await VisibleChanged.InvokeAsync(false);
+        await OnElegido.InvokeAsync(new(_nuevoTipo, _nuevoNumero!.Trim(), _nuevoValor is > 0 ? _nuevoValor : null, _nuevoDebito));
+    }
+}

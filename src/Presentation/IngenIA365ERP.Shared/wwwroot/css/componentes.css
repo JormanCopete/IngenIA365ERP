@@ -2172,3 +2172,28 @@ input[type="checkbox"], input[type="radio"] {
 .kit-catalogo-muestra { display: flex; flex-direction: column; gap: var(--gap-xs); min-width: 0; }
 .kit-catalogo-muestra > .e-btn + .e-btn { margin-left: var(--gap-xs); }
 .kit-catalogo-estado { font-size: var(--texto-xs); color: var(--texto-tenue); text-transform: uppercase; letter-spacing: 0.04em; }
+/* 036 (T436), el comprobante con el kit: las líneas ocupan el alto que queda y se desplazan solas, como hoy (aquí hay más envoltorios entre la ventana y la
+   tabla); los campos llenan su celda y los avisos de todo el comprobante van en el pie. */
+.sin-caja { display: contents; }
+.lineas-del-kit { min-width: 0; }
+.grilla-lineas .kit-campo .e-input-group { margin: 0; }
+.grilla-lineas .kit-campo { min-width: 7rem; }
+.grilla-lineas .kit-campo:has(.e-ddl) { min-width: 9.5rem; }
+.grilla-lineas .celda-doble > .kit-campo { flex: 1 1 0; min-width: 6rem; }
+.grilla-lineas .celda-doble > .kit-campo:has(.e-ddl) { min-width: 8.5rem; }
+.grilla-lineas td[data-enter="propio"] > .kit-campo { min-width: 12rem; }
+.lineas-del-kit tr.linea-activa > td.numero-de-linea { color: var(--texto-primario); }
+.grilla-lineas .kit-campo .campo-valor { width: 8.5rem; }
+.grilla-lineas .celda-con-boton > .e-btn, .grilla-lineas .celda-doble > .e-btn { flex: 0 0 auto; }
+.ventana-pie-avisos { max-height: 18vh; overflow-y: auto; padding: var(--pad-sm) var(--pad-md) 0; }
+.ventana-pie-avisos > .aviso { margin: 0 0 var(--gap-xs); }
+@media (min-width: 900px) {
+    .ventana-comprobante.ventana-del-kit .lineas-del-kit, .ventana-comprobante.ventana-del-kit .lineas-del-kit > .zona-cargable {
+        display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+}
+.kit-fila-de-filtros th { padding-top: 0; }
+.kit-fila-de-filtros .kit-campo { min-width: 4rem; font-weight: var(--peso-normal, 400); }
+@media (min-width: 900px) {
+    .ventana-comprobante.ventana-del-kit .consulta-del-kit > .zona-cargable { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .ventana-comprobante.ventana-del-kit .lineas-del-comprobante > .zona-cargable > .tabla-desplazable { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+}

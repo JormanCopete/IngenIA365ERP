@@ -1,0 +1,57 @@
+@* Feature 036 (T436): las líneas de un comprobante que ya no se digita, con el kit: se ordenan por cualquier título y se filtran en cada columna,
+   como en ConsultaDeLineas, la de hoy (las reglas del filtro son las suyas: EstadoDeLaConsulta). *@
+@{ var visibles = _estado.Visibles(Lineas); }
+<div class="lineas-del-comprobante consulta-del-kit">
+    @if (_estado.HayFiltro || _estado.Orden is not null)
+    {
+        <div class="consulta-lineas-estado">
+            @if (_estado.HayFiltro)
+            {
+                <span><strong>Filtro:</strong> @_estado.TextoDelFiltro</span>
+                <span>@visibles.Count de @Lineas.Count @(Lineas.Count == 1 ? "línea" : "líneas")</span>
+                <span>Débitos: @visibles.Sum(l => l.Debit).ToString("N2") · Créditos: @visibles.Sum(l => l.Credit).ToString("N2")</span>
+            }
+            @if (_estado.TextoDelOrden is { } orden)
+            {
+                <span><strong>Orden:</strong> @orden</span>
+            }
+            <Boton Texto="Quitar filtro y orden" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@_estado.Limpiar" />
+        </div>
+    }
+    <TablaDeDetalle TFila="LineaDeComprobanteDto" Filas="@visibles" SinFilas="@(Lineas.Count == 0 ? "Sin líneas." : "Ninguna línea cumple el filtro.")">
+        @foreach (var c in ConsultaDeLineas.Columnas)
+        {
+            <ColumnaDeDetalle @key="c.Clave" TFila="LineaDeComprobanteDto" Titulo="@c.Titulo" Valor="@Valor(c.Clave)" Formato="@Formato(c.Clave)" Orden="@Orden(c.Clave)"
+                              AlOrdenar="@(() => _estado.Ordenar(c.Clave))" Filtro="@_estado.Filtro(c.Clave)" AlFiltrar="@((string? v) => _estado.Filtrar(c.Clave, v))" />
+        }
+    </TablaDeDetalle>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LineaDeComprobanteDto> Lineas { get; set; } = [];
+
+    private readonly EstadoDeLaConsulta _estado = new();
+
+    private SentidoDelOrden? Orden(string clave) => _estado.Orden != clave ? null : _estado.Descendente ? SentidoDelOrden.Descendente : SentidoDelOrden.Ascendente;
+
+    private static FormatoDeColumna Formato(string clave) => clave switch
+    {
+        "linea" => FormatoDeColumna.Entero,
+        "debito" or "credito" or "base" => FormatoDeColumna.Dinero,
+        _ => FormatoDeColumna.Texto,
+    };
+
+    private static Func<LineaDeComprobanteDto, object?> Valor(string clave) => clave switch
+    {
+        "linea" => l => l.LineNumber,
+        "cuenta" => l => $"{l.AccountCode} {l.AccountName}",
+        "tercero" => l => l.PersonName is null ? null : $"{l.PersonTaxId} {l.PersonName}",
+        "cruce" => l => $"{l.CrossDocumentType} {l.CrossDocumentNumber}",
+        "centro" => l => l.CostCenterName,
+        "sucursal" => l => l.BranchName,
+        "debito" => l => l.Debit == 0 ? null : l.Debit,
+        "credito" => l => l.Credit == 0 ? null : l.Credit,
+        "base" => l => l.TaxBase,
+        _ => l => l.Detail,
+    };
+}

@@ -129,7 +129,13 @@ public sealed class EstadoDeLaListaDeComprobantes(ContabilidadClient contabilida
 
     public async Task CambiarTamanoAsync(ChangeEventArgs e)
     {
-        if (int.TryParse(e.Value?.ToString(), out var n)) { Tamano = n; await CargarAsync(1); }
+        if (int.TryParse(e.Value?.ToString(), out var n)) await PorPaginaAsync(n);
+    }
+
+    public Task PorPaginaAsync(int tamano)
+    {
+        Tamano = tamano;
+        return CargarAsync(1);
     }
 
     // ------------------------------------------------------------------------------------- columnas --

@@ -73,7 +73,7 @@ public sealed class EstadoDelComprobante : IDisposable
     public bool VentanaDeTipos { get; set; }
 
     /// <summary>La grilla de líneas; la pone la pantalla al dibujarla.</summary>
-    public LineasDeComprobante? Lineas { get; set; }
+    public IGrillaDelComprobante? Lineas { get; set; }
 
     public bool EsBorrador => Documento is null || Documento.Status == "Draft";
     public bool EsApertura => Documento?.Kind == "Opening";

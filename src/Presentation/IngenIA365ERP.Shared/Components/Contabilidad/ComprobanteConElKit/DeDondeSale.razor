@@ -1,0 +1,29 @@
+@* Feature 036 (T436): de dónde salió un comprobante que ya no es borrador, quién lo registró y contabilizó, y lo que lo reversó o reversa. *@
+<div class="info-card ventana-aviso">
+    <span class="label">
+        <span class="marca-origen @(Documento.Origin.Module == "CNT" ? "marca-origen-manual" : "")">@Documento.Origin.ModuleName</span>
+        @Documento.Referencia · @Estado(Documento.Status) · @Documento.Date.ToString("dd/MM/yyyy")
+    </span>
+    <p>
+        Registró @Documento.RegisteredBy el @Documento.RegisteredAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")
+        @if (Documento.PostedBy is not null) { <text>· contabilizó @Documento.PostedBy el @Documento.PostedAt?.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</text> }
+    </p>
+    @if (Documento.Reversal.ReversedByPublicId is { } rev)
+    {
+        <p class="aviso aviso-info">Reversado por <a href="/contabilidad/comprobantes/@rev">@Documento.Reversal.ReversedByNumber</a>. Motivo: @Documento.Reversal.Reason</p>
+    }
+    @if (Documento.Reversal.ReversesPublicId is { } orig)
+    {
+        <p class="aviso aviso-info">Reversa a <a href="/contabilidad/comprobantes/@orig">@Documento.Reversal.ReversesNumber</a>.</p>
+    }
+    @if (Documento.Origin.Module != "CNT")
+    {
+        <p class="texto-apoyo">Lo generó @Documento.Origin.ModuleName: se consulta aquí y sólo se anula desde ese módulo.</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ComprobanteDto Documento { get; set; } = default!;
+
+    private static string Estado(string s) => s switch { "Draft" => "borrador", "Posted" => "contabilizado", "Reversed" => "reversado", _ => s };
+}

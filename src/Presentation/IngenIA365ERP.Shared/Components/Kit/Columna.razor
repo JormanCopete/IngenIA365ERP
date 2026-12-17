@@ -4,9 +4,9 @@
 @typeparam TFila
 
 <GridColumn Field="@Campo" HeaderText="@Titulo" Format="@MedidasDelKit.FormatoDe(Formato)"
-            TextAlign="@(MedidasDelKit.EsNumerica(Formato) ? TextAlign.Right : TextAlign.Left)" AllowSorting="@Ordenable"
+            TextAlign="@(MedidasDelKit.EsNumerica(Formato) ? TextAlign.Right : TextAlign.Left)" AllowSorting="@(Ordenable && !AlOrdenar.HasDelegate)"
             AllowFiltering="@Filtrable" Visible="@Visible" ShowInColumnChooser="@(!EsClave)" IsPrimaryKey="@EsClave"
-            Template="@Plantilla" />
+            Template="@Plantilla" HeaderTemplate="@(AlOrdenar.HasDelegate ? TituloQueOrdena : null)" />
 
 @code {
     /// <summary>El nombre de la propiedad de la fila: <c>nameof(Fila.Nombre)</c>.</summary>
@@ -18,6 +18,15 @@
 
     [Parameter] public bool Ordenable { get; set; } = true;
 
+    /// <summary>
+    /// Clic en el título cuando el orden lo hace quien usa la tabla (el servidor, si la lista viene por páginas: ordenar sólo la página que se ve
+    /// engañaría): pide las filas ordenadas y dice en <see cref="Orden"/> cómo quedaron (T436).
+    /// </summary>
+    [Parameter] public EventCallback AlOrdenar { get; set; }
+
+    /// <summary>Con <see cref="AlOrdenar"/>: cómo está ordenada por esta columna; nulo si no lo está.</summary>
+    [Parameter] public SentidoDelOrden? Orden { get; set; }
+
     [Parameter] public bool Filtrable { get; set; } = true;
 
     /// <summary>Si se ve al abrir; la persona la puede poner o quitar con «Columnas».</summary>
@@ -28,6 +37,8 @@
 
     /// <summary>Un contenido propio en vez del valor.</summary>
     [Parameter] public RenderFragment<TFila>? ChildContent { get; set; }
+
+    private RenderFragment<object> TituloQueOrdena => _ => @<TituloOrdenable Texto="@Titulo" Orden="@Orden" AlOrdenar="@AlOrdenar" />;
 
     private RenderFragment<object>? Plantilla => ChildContent is null ? null : fila => ChildContent((TFila)fila);
 }

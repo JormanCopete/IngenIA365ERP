@@ -312,3 +312,22 @@
   como antes, y la fila de saldos se mueve al terminar el clic (`SeleccionDeLineas.MuestraSaldos` y `AlSoltar`). Sirve también para los ≡.
 - **Regla**: nada que cambie de sitio las filas o su alto se dibuja entre presionar y soltar el mouse.
 - **Sin comprobar**: la nota de ajuste de cartera también mueve su fila de saldos al recibir el cursor, y puede tener el mismo defecto en sus botones.
+
+## Estándar de interfaz, etapa 4: Comprobante con el kit (feature 036, T436, 2026-12-16)
+
+- **Dónde está**: `Components/Contabilidad/ComprobanteConElKit/`, con el comprobante, sus líneas, la consulta del ya contabilizado, las ventanas de F2,
+  F7 y F8 y la lista de comprobantes. Un solo interruptor, `comprobante-contable`. `IGrillaDelComprobante` es lo que el estado le pide a las líneas; la
+  cumplen las de hoy y las del kit.
+- **Cada línea es un componente** (`LineaDelComprobante`) que compara una huella de lo que se ve y se vuelve a dibujar sólo si cambió. La lista del
+  kit cuesta al dibujarla; así, con 90 listas en pantalla, un Enter tarda menos que en la versión de hoy (36 ms contra 76). Crear una línea sí
+  cuesta unos 20 ms más. Cifras en `specs/036-estandar-de-interfaz/aprobacion/comprobante.md`.
+- **Nada se corre bajo el ratón**: los errores que llegan con el botón presionado esperan a que se suelte, y lo que se dice de todo el comprobante va en
+  el pie. La descripción que falta se dice en el renglón de su nota.
+- **Lo que ganó el kit**: `LineasDeDocumento.Filas` (la pantalla dibuja las filas), `AlOrdenar` y `Orden` en `Columna` y `ColumnaDeDetalle`, `AlFiltrar` en
+  `ColumnaDeDetalle`, y `VersionDeLaVentana.AlPintar`, que dice cuándo poner el cursor.
+- **Regla: un campo del kit puede avisar sin que nadie haya digitado**, cuando su motor acomoda el valor que le llegó. Al abrir un borrador de apertura,
+  eso lo guardaba solo. El encabezado compara antes de dar el cambio por hecho, y el recorrido comprueba que abrir no guarda.
+- **Regla: lo que hace una pieza y se ve en otra lo corre la ventana** (`Hacer`, un `EventCallback` con la acción): por ser suyo, se vuelve a dibujar
+  entera al empezar y al terminar. Sin eso, «Soportes», «Anular» y «Buscar» no mostraban nada.
+- **Defecto de hoy, visto y sin tocar**: Enter en «Detalle» cuando la línea siguiente ya está llena pasa a su lista y el mismo Enter la despliega; el
+  Enter que sigue sólo la cierra. La versión con el kit lo retiene con `data-prevenir="Enter"` en la celda.

@@ -1,0 +1,56 @@
+@* Feature 036 (T436): el tipo, la fecha y la descripción con los campos del kit. La descripción que falta se dice en el renglón de su nota, que ya
+   está ahí: si el error abriera un renglón, al presionar un botón de una línea las líneas se correrían antes de soltar el ratón. *@
+<div class="form-grid encabezado-comprobante">
+    <div class="sin-caja" @onfocusin="@(() => PulsarAsync(() => Estado.Campo = "VoucherType"))">
+        @* Un borrador de apertura (AP) se edita aquí como cualquier otro, pero su tipo no se elige: es un tipo reservado. *@
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Id="comprobante-tipo" Etiqueta="Tipo de comprobante" Obligatorio="true" Opciones="@Tipos" Valor="@Estado.Modelo.TipoCode"
+                    ValorChanged="@CambiarTipoAsync" Deshabilitado="@TipoFijo" Ayuda="@AyudaDelComprobante.Texto("VoucherType")" Nota=" " />
+    </div>
+    <div class="sin-caja" @onfocusin="@(() => PulsarAsync(() => Estado.Campo = "Date"))">
+        @* La apertura puede quedar fechada en el futuro del reloj (el fin del primer ejercicio), así que su tope es otro. *@
+        <CampoFecha TFecha="DateTime" Etiqueta="Fecha" Obligatorio="true" Valor="@Estado.Modelo.Fecha" ValorChanged="@CambiarFechaAsync" Deshabilitado="@Estado.SoloLectura"
+                    Maxima="@(Estado.EsApertura ? Estado.TopeDeApertura : DateTime.Today)" Ayuda="@AyudaDelComprobante.Texto("Date")" />
+    </div>
+    <div class="sin-caja" @onfocusin="@(() => PulsarAsync(() => Estado.Campo = "Description"))">
+        <CampoTexto Id="comprobante-descripcion" Etiqueta="Descripción" Obligatorio="true" Ancho="true" Maximo="200" Valor="@Estado.Modelo.Descripcion" ValorChanged="@CambiarDescripcionAsync"
+                    Deshabilitado="@Estado.SoloLectura" Ayuda="@AyudaDelComprobante.Texto("Description")" Nota="Qué registra este comprobante."
+                    Error="@(Estado.FaltaDescripcion ? "Escriba qué registra este comprobante." : null)" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelComprobante Estado { get; set; } = default!;
+
+    /// <summary>Lo que se hace aquí y se ve en otra pieza (abrir un diálogo, guardar, contabilizar): lo corre la ventana, que se vuelve a dibujar entera.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private readonly OpcionesRecordadas<TipoComprobanteDto, string> _tipos = new(t => new(t.Code, $"{t.Code} · {t.Name}"));
+    private List<OpcionDeLista<string>> _elDelDocumento = [];
+
+    private bool TipoFijo => Estado.SoloLectura || Estado.EsApertura;
+
+    private List<OpcionDeLista<string>> Tipos
+    {
+        get
+        {
+            if (!TipoFijo) return _tipos.De(Estado.Tipos);
+            if (_elDelDocumento is not [var unico] || unico.Valor != Estado.Modelo.TipoCode)
+                _elDelDocumento = [new(Estado.Modelo.TipoCode, $"{Estado.Modelo.TipoCode} · {Estado.Documento?.VoucherTypeName}")];
+            return _elDelDocumento;
+        }
+    }
+
+    private Task PulsarAsync(System.Action accion) => Hacer.InvokeAsync(() => { accion(); return Task.CompletedTask; });
+
+    // Un campo del kit también avisa cuando su motor acomoda el valor que le llegó: si no cambió nada, no hay nada que guardar.
+    private Task CambiarTipoAsync(string? tipo) => (tipo ?? "") == Estado.Modelo.TipoCode ? Task.CompletedTask : PulsarAsync(() => Estado.CambiarTipo(tipo));
+
+    private Task CambiarDescripcionAsync(string? texto) =>
+        (texto ?? "") == Estado.Modelo.Descripcion ? Task.CompletedTask : PulsarAsync(() => Estado.CambiarDescripcion(texto));
+
+    private Task CambiarFechaAsync(DateTime fecha) => fecha == Estado.Modelo.Fecha ? Task.CompletedTask : PulsarAsync(() =>
+    {
+        Estado.Modelo.Fecha = fecha;
+        Estado.Guardado.Cambio();
+    });
+}

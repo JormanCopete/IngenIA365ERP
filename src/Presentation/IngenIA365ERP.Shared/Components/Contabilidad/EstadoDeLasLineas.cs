@@ -216,6 +216,9 @@ public sealed class EstadoDeLasLineas
 
     public string Clase(int n, string campo) => Error(n, campo) switch { null => "", { Bloquea: true } => "celda-error", _ => "celda-aviso" };
 
+    /// <summary>Los errores y avisos de la línea en un solo texto, para saber si cambiaron (la línea del kit, que sólo se redibuja si cambió).</summary>
+    public string ErroresDe(int n) => string.Join('|', pantalla.Errores.Where(x => x.LineNumber == n).Select(x => $"{x.Field}:{x.Bloquea}:{x.Message}"));
+
     /// <summary>Los de la línea que no tienen una celda propia: van bajo el detalle.</summary>
     public IEnumerable<ErrorDeLineaDto> Sueltos(int n) =>
         pantalla.Errores.Where(x => x.LineNumber == n && !CamposConCelda.Contains(x.Field, StringComparer.OrdinalIgnoreCase));

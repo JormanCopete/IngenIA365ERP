@@ -22,10 +22,17 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
 {
     private const string Borradores = "/documents/drafts(/[0-9a-f-]+)?$";
 
-    [Fact]
-    public async Task El_borrador_se_guarda_solo_y_cada_linea_muestra_sus_saldos()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task El_borrador_se_guarda_solo_y_cada_linea_muestra_sus_saldos(bool conElKit)
     {
         var coop = await PilotoDelComprobante.PrepararAsync(Producto);
+        await EnLaVersionAsync(coop.Token, conElKit, () => BorradorYSaldosAsync(coop));
+    }
+
+    private async Task BorradorYSaldosAsync(PilotoDelComprobante coop)
+    {
         await EntrarAsync(coop.Administrador);
         AnotarLoQueSePide();
         await IrAsync("/contabilidad/comprobantes/nuevo");
@@ -45,12 +52,12 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await TeclaAsync("F7");
         var terceros = await DialogoAbiertoAsync("F7");
         await Expect(terceros.Locator(".e-dlg-header")).ToContainTextAsync("Terceros con saldo en 14050501 Créditos de consumo");
-        await Expect(terceros.Locator("tr.fila-elegible")).ToHaveCountAsync(2);
-        await CapturaDeAsync(terceros, "f7-terceros", Fechas(terceros));
-        await terceros.Locator("input[type=search]").FillAsync(PilotoDelComprobante.NombreDeUno);
+        await Expect(terceros.Locator(FilaElegible)).ToHaveCountAsync(2);
+        await FotoDeAsync(terceros, "f7-terceros", Fechas(terceros));
+        await terceros.Locator("input[type=search]").First.FillAsync(PilotoDelComprobante.NombreDeUno);
         await BotonAsync(terceros, "Buscar");
-        await Expect(terceros.Locator("tr.fila-elegible")).ToHaveCountAsync(1);
-        await terceros.Locator("tr.fila-elegible").FocusAsync();
+        await Expect(terceros.Locator(FilaElegible)).ToHaveCountAsync(1);
+        await terceros.Locator(FilaElegible).FocusAsync();
         await TeclaAsync("Enter");
         await CursorEnCeldaAsync(1, Cruce, "al elegir el tercero en F7 con Enter");
         await ElCursorSigueAsync("F7");
@@ -61,13 +68,13 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await ListaAsync();
         await TeclaAsync("F8");
         var cruces = await DialogoAbiertoAsync("F8");
-        await Expect(cruces.Locator("tr.fila-elegible")).ToHaveCountAsync(1);
-        await CapturaDeAsync(cruces, "f8-documentos", Fechas(cruces));
+        await Expect(cruces.Locator(FilaElegible)).ToHaveCountAsync(1);
+        await FotoDeAsync(cruces, "f8-documentos", Fechas(cruces));
         await BotonAsync(cruces, "Elegir y cancelar el saldo");
         await CursorEnCeldaAsync(1, Detalle, "al cancelar el saldo con F8");
         await ElCursorSigueAsync("F8");
-        await Expect(Celda(1, Cruce).Locator("select")).ToHaveValueAsync("FV");
-        await Expect(Celda(1, Cruce).Locator("input")).ToHaveValueAsync("900");
+        await EnLaListaAsync(Celda(1, Cruce), "FV", "FV · ");
+        await Expect(TextoDe(1, Cruce)).ToHaveValueAsync("900");
         await Expect(Celda(1, Credito).Locator("input")).ToHaveValueAsync(new Regex(@"^300[.,]?000$"));
         await Expect(Saldos).ToContainTextAsync(new Regex(@"Saldo doc\. 300[.,]000[.,]00"));
         await Expect(Saldos).ToContainTextAsync(new Regex(@"Quedaría 120[.,]000[.,]00"));
@@ -79,7 +86,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Celda(2, Tercero)).ToContainTextAsync(PilotoDelComprobante.DocumentoDeUno);
         await Expect(Celda(2, Detalle).Locator("input")).ToHaveValueAsync("");
         await ElegirAsync(ContabilidadE2E.GastoAseo, ContabilidadE2E.GastoAseo, "cuenta de la línea 2");
-        await Expect(Celda(2, Centro).Locator("select")).ToHaveValueAsync(coop.CentroId.ToString());
+        await EnLaListaAsync(Celda(2, Centro), coop.CentroId.ToString(), PilotoDelComprobante.Centro);
         await TeclaAsync("F6");
         await Expect(Celda(2, Debito).Locator("input")).ToHaveValueAsync(new Regex(@"^300[.,]?000$"));
         await Expect(Pie).ToContainTextAsync("Cuadrado");
@@ -87,7 +94,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         Cuantos("POST", Borradores).Should().Be(0, "antes del primer F9 sólo se valida");
         await ListaAsync();
         Cuantos("POST", "/documents/validate$").Should().BePositive();
-        await CapturaAsync("linea-con-saldos", LoQueCambia);
+        await FotoAsync("linea-con-saldos", LoQueCambia);
 
         // ---- F9 crea el borrador ----
         await TeclaAsync("F9");
@@ -144,7 +151,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await TeclaAsync("F10");
         await AvisoAsync("No se contabilizó:");
         await Expect(Pie.Locator(".lista-de-errores")).ToContainTextAsync("Línea 2");
-        await CapturaAsync("errores", LoQueCambia);
+        await FotoAsync("errores", LoQueCambia);
         await Celda(1, Detalle).Locator("input").FocusAsync();
         await Expect(Lineas.Nth(0)).ToHaveClassAsync(new Regex("linea-activa"));
         await Pie.Locator("button", new() { HasText = "Línea 2" }).First.ClickAsync();
@@ -177,7 +184,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Contenido.Locator(".guia-del-comprobante")).ToContainTextAsync("Pasos");
         // La validación de lo que se quitó sale con el guardado, 600 ms después del último cambio: sin esperarla quedaban errores de una línea que ya no está.
         await GuardadoAsync(cambiosAntesDeQuitar);
-        await CapturaAsync("saldos-y-ayuda", [.. LoQueCambia, Contenido.Locator(".panel-saldos .texto-tenue")]);
+        await FotoAsync("saldos-y-ayuda", [.. LoQueCambia, Contenido.Locator(".panel-saldos .texto-tenue")]);
 
         // ---- Volver a abrirlo: las líneas, con las reglas de sus cuentas, y lo recordado ----
         await Task.Delay(1000);
@@ -185,8 +192,8 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await IrAsync($"/contabilidad/comprobantes/{borrador}");
         await Expect(Lineas).ToHaveCountAsync(2);
         await Expect(Celda(1, Credito).Locator("input")).ToHaveValueAsync(new Regex(@"^300[.,]?000$"));
-        await Expect(Celda(1, Cruce).Locator("input")).ToBeEnabledAsync();
-        await Expect(Celda(2, Cruce).Locator("input")).ToBeDisabledAsync();
+        await Expect(TextoDe(1, Cruce)).ToBeEnabledAsync();
+        await Expect(TextoDe(2, Cruce)).ToBeDisabledAsync();
         await Expect(Contenido.Locator(".panel-saldos")).ToBeVisibleAsync();
         await BotonAsync(Contenido, "Panel de saldos");
         await BotonAsync(Contenido, "Pasos y ayuda");
@@ -228,10 +235,17 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
     /// Los botones de una línea sirven sin tener el cursor en ella y actúan sobre ella. Antes, al presionarlos la fila de saldos cambiaba de sitio y el
     /// navegador no daba el clic. Nada se guarda: no se llega a F9.
     /// </summary>
-    [Fact]
-    public async Task Los_botones_sirven_en_cualquier_linea()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Los_botones_sirven_en_cualquier_linea(bool conElKit)
     {
         var coop = await PilotoDelComprobante.PrepararAsync(Producto);
+        await EnLaVersionAsync(coop.Token, conElKit, () => BotonesAsync(coop));
+    }
+
+    private async Task BotonesAsync(PilotoDelComprobante coop)
+    {
         await EntrarAsync(coop.Administrador);
         await IrAsync("/contabilidad/comprobantes/nuevo");
         await CursorEnAsync("#comprobante-descripcion", "al abrir el comprobante nuevo");
@@ -303,10 +317,17 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         SinErrores();
     }
 
-    [Fact]
-    public async Task Contabilizado_se_anula_con_su_motivo_y_lo_de_un_modulo_solo_se_consulta()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Contabilizado_se_anula_con_su_motivo_y_lo_de_un_modulo_solo_se_consulta(bool conElKit)
     {
         var coop = await PilotoDelComprobante.PrepararAsync(Producto);
+        await EnLaVersionAsync(coop.Token, conElKit, () => AnularYConsultarAsync(coop));
+    }
+
+    private async Task AnularYConsultarAsync(PilotoDelComprobante coop)
+    {
         Guid comprobante;
         using (var http = Producto.Api.CreateClient())
         {
@@ -321,12 +342,12 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
 
         // ---- Anular pide el motivo y lleva a la reversión ----
         await IrAsync($"/contabilidad/comprobantes/{comprobante}");
-        await Expect(Contenido.Locator("h3").First).ToContainTextAsync("Comprobante CG-");
-        var original = (await Contenido.Locator("h3").First.InnerTextAsync()).Replace("Comprobante ", "").Trim();
+        await Expect(Titulo).ToContainTextAsync("Comprobante CG-");
+        var original = (await Titulo.InnerTextAsync()).Replace("Comprobante ", "").Trim();
         await BotonAsync(Pie, "Anular (reversar)");
         var anular = await DialogoAbiertoAsync("Anular (reversar)");
         await Expect(anular.GetByRole(AriaRole.Button, new() { Name = "Reversar", Exact = true })).ToBeDisabledAsync();
-        await CapturaDeAsync(anular, "anular");
+        await FotoDeAsync(anular, "anular");
         await Campo(anular, "Motivo").FillAsync("Documento repetido");
         await Campo(anular, "Motivo").BlurAsync();
         await BotonAsync(anular, "Reversar");
@@ -355,17 +376,24 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Contenido).ToContainTextAsync("Lo generó Inventario: se consulta aquí y sólo se anula desde ese módulo.");
         await Expect(Pie.GetByRole(AriaRole.Button, new() { Name = "Anular (reversar)" })).ToHaveCountAsync(0);
         await Expect(Lineas).ToHaveCountAsync(3);
-        await CapturaAsync("de-otro-modulo", [.. LoQueCambia, Contenido.Locator(".ventana-aviso"), Contenido.Locator("h3").First]);
+        await FotoAsync("de-otro-modulo", [.. LoQueCambia, Contenido.Locator(".ventana-aviso"), Titulo]);
         await BotonAsync(Contenido, "Ver en Inventario");
         await Pagina.WaitForURLAsync(new Regex("/contabilidad/borradores$"));
 
         SinErrores();
     }
 
-    [Fact]
-    public async Task F2_busca_en_una_ventana_y_la_apertura_se_edita_sin_cambiar_su_tipo()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task F2_busca_en_una_ventana_y_la_apertura_se_edita_sin_cambiar_su_tipo(bool conElKit)
     {
-        var coop = await PilotoDelComprobante.ConVentanaF2Async(Producto);
+        var coop = await PilotoDelComprobante.ConVentanaF2Async(Producto, conElKit);
+        await EnLaVersionAsync(coop.Token, conElKit, () => VentanaF2YAperturaAsync(coop));
+    }
+
+    private async Task VentanaF2YAperturaAsync(PilotoDelComprobante coop)
+    {
         await EntrarAsync(coop.Administrador);
         AnotarLoQueSePide();
 
@@ -389,16 +417,16 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Celda(2, Detalle).Locator("input")).ToHaveValueAsync("Compra de aseo");
 
         // ---- F2 en el tipo ----
-        await PonerCursorAsync("#comprobante-tipo");
+        await PonerCursorAsync(TipoDelComprobante);
         await TeclaAsync("F2");
         var ventana = await DialogoAbiertoAsync("F2 en el tipo");
         await Expect(ventana.Locator(".e-dlg-header")).ToContainTextAsync("Tipo de comprobante");
-        await CapturaDeAsync(ventana, "f2-tipo");
+        await FotoDeAsync(ventana, "f2-tipo");
         await DigitarAsync("CG", "filtro del tipo");
         await TeclaAsync("Enter");
-        await CursorEnAsync("input[id^='datepicker']", "al elegir el tipo en la ventana");
+        await CursorEnAsync(FechaDelComprobante, "al elegir el tipo en la ventana");
         await ElCursorSigueAsync("F2 en el tipo");
-        await Expect(Contenido.Locator("#comprobante-tipo")).ToHaveValueAsync("CG");
+        await EnLaListaAsync(Contenido.Locator(".encabezado-comprobante"), "CG", "CG · ");
 
         // ---- En la cuenta se busca por nombre, en la ventana ----
         await Celda(2, Cuenta).Locator("input").FocusAsync();
@@ -410,7 +438,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Celda(2, Cuenta)).ToContainTextAsync(ContabilidadE2E.GastoAseo);
         await CursorEnCeldaAsync(2, Centro, "al elegir la cuenta en la ventana");
         await ElCursorSigueAsync("F2 en la cuenta");
-        await Expect(Celda(2, Centro).Locator("select")).ToHaveValueAsync(coop.CentroId.ToString());
+        await EnLaListaAsync(Celda(2, Centro), coop.CentroId.ToString(), PilotoDelComprobante.Centro);
 
         // ---- F4 cambia el tercero; F2 en el centro y en la sucursal ----
         await ListaAsync();
@@ -420,7 +448,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await ElegirAsync(PilotoDelComprobante.DocumentoDeDos, PilotoDelComprobante.NombreDeDos, "documento del tercero en la ventana");
         await Expect(Celda(2, Tercero)).ToContainTextAsync(PilotoDelComprobante.DocumentoDeDos);
         await ListaAsync();
-        await Celda(2, Centro).Locator("select").FocusAsync();
+        await ListaDe(2, Centro).FocusAsync();
         await TeclaAsync("F2");
         ventana = await DialogoAbiertoAsync("F2 en el centro");
         await Expect(ventana.Locator("[role=option]")).ToHaveCountAsync(1);
@@ -433,7 +461,8 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await TeclaAsync("Enter");
         await CursorEnCeldaAsync(2, Debito, "al elegir la sucursal en la ventana");
         await ElCursorSigueAsync("F2 en la sucursal");
-        await Expect(Celda(2, Sucursal).Locator("select option:checked")).ToHaveTextAsync(PilotoDelComprobante.OtraSucursal);
+        if (ConElKit) await EnLaListaAsync(Celda(2, Sucursal), "", PilotoDelComprobante.OtraSucursal);
+        else await Expect(Celda(2, Sucursal).Locator("select option:checked")).ToHaveTextAsync(PilotoDelComprobante.OtraSucursal);
         await TeclaAsync("F2");
         await AvisoAsync("F2 busca en Cuenta, Tercero, Doc. cruce, Centro y Sucursal");
 
@@ -470,9 +499,10 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         var apertura = await ImportarAperturaAsync(coop.Token);
         await IrAsync($"/contabilidad/comprobantes/{apertura}");
         await Expect(Contenido.Locator("#comprobante-tipo")).ToBeDisabledAsync();
-        await Expect(Contenido.Locator("#comprobante-tipo")).ToHaveValueAsync("AP");
+        await EnLaListaAsync(Contenido.Locator(".encabezado-comprobante"), "AP", "AP · ");
         await Expect(Lineas).ToHaveCountAsync(2);
-        await CapturaAsync("apertura", LoQueCambia);
+        await FotoAsync("apertura", LoQueCambia);
+        Cuantos("PUT", apertura.ToString()).Should().Be(0, "abrir un borrador no lo guarda");
         await Contenido.Locator("#comprobante-descripcion").FillAsync("Saldos iniciales revisados");
         await Contenido.Locator("#comprobante-descripcion").BlurAsync();
         await EsperarAsync(() => Cuantos("PUT", apertura.ToString()) > 0, "el cambio de la apertura se guarda solo");
@@ -484,10 +514,65 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         SinErrores();
     }
 
-    [Fact]
-    public async Task La_lista_filtra_ordena_y_recuerda_sus_columnas()
+    /// <summary>Un valor que no se entiende («50.000») no se adivina: la línea conserva el anterior y ni las teclas ni los botones hacen nada con ella.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Un_valor_que_no_se_entiende_no_se_guarda_ni_se_copia(bool conElKit)
     {
         var coop = await PilotoDelComprobante.PrepararAsync(Producto);
+        await EnLaVersionAsync(coop.Token, conElKit, () => ValorSinEntenderAsync(coop));
+    }
+
+    private async Task ValorSinEntenderAsync(PilotoDelComprobante coop)
+    {
+        Guid borrador;
+        using (var http = Producto.Api.CreateClient())
+        {
+            borrador = await ContabilidadE2E.BorradorAsync(http, coop.Token, DateOnly.FromDateTime(DateTime.Today), "Valor sin entender",
+            [
+                ContabilidadE2E.Linea(ContabilidadE2E.GastoSeguros, coop.Principal, 80_000m, 0m),
+                ContabilidadE2E.Linea(ContabilidadE2E.CajaNorte, coop.Principal, 0m, 80_000m),
+            ], admiteErrores: true);
+        }
+        await EntrarAsync(coop.Administrador);
+        AnotarLoQueSePide();
+        await IrAsync($"/contabilidad/comprobantes/{borrador}");
+        await Expect(Lineas).ToHaveCountAsync(2);
+        await Celda(1, Debito).Locator("input").SelectTextAsync();
+        await DigitarAsync("50.000", "débito de la línea 1");
+        foreach (var tecla in new[] { "F9", "F10", "Enter" }) await TeclaAsync(tecla);
+        await BotonDeLineaAsync(1, "⧉");
+        await Task.Delay(900);
+        await ListaAsync();
+        await Expect(Lineas).ToHaveCountAsync(2);
+        await Expect(Celda(1, Debito).Locator("input")).ToHaveValueAsync("50.000");
+        await Expect(Celda(1, Debito)).ToContainTextAsync("50000");
+        (Cuantos("PUT", Borradores) + Cuantos("POST", Borradores)).Should().Be(0, "no se guarda ni se contabiliza con un valor que no se entiende");
+
+        // Corregido, se guarda solo con lo que ahora dice.
+        await Celda(1, Debito).Locator("input").SelectTextAsync();
+        await DigitarValorAsync("50000", "débito de la línea 1");
+        await TeclaAsync("Enter");
+        await GuardadoAsync(0);
+        ((decimal)Ultimo("PUT", Borradores).Cuerpo!["lines"]![0]!["debit"]!).Should().Be(50_000m);
+
+        SinErrores();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task La_lista_filtra_ordena_y_recuerda_sus_columnas(bool conElKit)
+    {
+        var coop = await PilotoDelComprobante.PrepararAsync(Producto);
+        await EnLaVersionAsync(coop.Token, conElKit, () => ListaYColumnasAsync(coop));
+    }
+
+    private async Task ListaYColumnasAsync(PilotoDelComprobante coop)
+    {
+        // Las de por defecto: la otra versión deja guardadas las suyas.
+        await PreferenciasAsync(coop.Token, new() { ["contabilidad.comprobantes.columnas"] = """["tercero","origen","estado","creditos","registro","contabilizo"]""" });
         await EntrarAsync(coop.Administrador);
         AnotarLoQueSePide();
         await IrAsync("/contabilidad/comprobantes");
@@ -496,17 +581,17 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(filas.Filter(new() { HasText = "Cartera de los dos terceros" })).ToHaveCountAsync(1);
 
         // ---- Todos los filtros llegan al servidor ----
-        await Campo(Contenido, "Tipo").SelectOptionAsync("CG");
-        await Campo(Contenido, "Estado").SelectOptionAsync("Posted");
-        await Campo(Contenido, "Origen").SelectOptionAsync("CNT");
+        await ElegirDeLaListaAsync(Contenido, "Tipo", "CG", "CG · ");
+        await ElegirDeLaListaAsync(Contenido, "Estado", "Posted", "Contabilizado");
+        await ElegirDeLaListaAsync(Contenido, "Origen", "CNT", "Contabilidad");
         await Campo(Contenido, "Descripción contiene").FillAsync("los dos");
         await BotonAsync(Contenido, "Más filtros");
         var mas = Contenido.Locator(".panel-mas-filtros");
-        await mas.Locator("[role=combobox]").FocusAsync();
+        await mas.Locator(".person-search-picker [role=combobox]").FocusAsync();
         await ElegirAsync(PilotoDelComprobante.DocumentoDeUno, PilotoDelComprobante.NombreDeUno, "tercero del filtro");
         await Expect(mas.Locator(".persona-chip")).ToContainTextAsync(PilotoDelComprobante.DocumentoDeUno);
         await Campo(mas, "Cuenta (código").FillAsync("1405");
-        await Campo(mas, "Sucursal").SelectOptionAsync(coop.Principal.ToString());
+        await ElegirDeLaListaAsync(mas, "Sucursal", coop.Principal.ToString(), PilotoDelComprobante.SucursalPrincipal);
         await Campo(mas, "Documento cruce").FillAsync("900");
         await Campo(mas, "Número desde").FillAsync("1");
         await Campo(mas, "Número hasta").FillAsync("9999");
@@ -514,9 +599,11 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Campo(mas, "Valor hasta").FillAsync("420000");
         await Campo(mas, "Usuario").FillAsync("admin");
         await Campo(mas, "Usuario").BlurAsync();
-        await Campo(mas, "Clase").SelectOptionAsync("Regular");
+        await ElegirDeLaListaAsync(mas, "Clase", "Regular", "Normal");
         await Expect(Contenido.Locator("button", new() { HasText = "Más filtros" })).ToContainTextAsync("(10)");
-        await CapturaAsync("lista-mas-filtros", [.. Fechas(Contenido), Contenido.Locator(".e-grid"), Contenido.Locator(".toolbar").Last]);
+        // Debajo, la tabla mide según los comprobantes que hayan dejado los demás recorridos: en la versión nueva va sólo el panel.
+        if (ConElKit) await FotoDeAsync(mas, "lista-mas-filtros");
+        else await FotoAsync("lista-mas-filtros", [.. Fechas(Contenido), Contenido.Locator(".e-grid"), Contenido.Locator(".toolbar").Last]);
         await BotonAsync(Contenido, "Buscar");
         await ListaAsync();
         var consulta = Ultimo("GET", Lista).Consulta;
@@ -545,7 +632,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         Ultimo("GET", Lista).Consulta.Should().NotContain("sortBy");
 
         // ---- Por página y limpiar ----
-        await Campo(Contenido, "Por página").SelectOptionAsync("25");
+        await ElegirDeLaListaAsync(Contenido, "Por página", "25", "25");
         await ListaAsync();
         Ultimo("GET", Lista).Consulta.Should().Contain("pageSize=25");
         await BotonAsync(Contenido, "Limpiar");
@@ -558,9 +645,17 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(enLineas).ToBeHiddenAsync();
         await BotonAsync(Contenido, "Columnas");
         var columnas = Contenido.Locator(".info-card", new() { HasText = "Columnas de la lista" });
-        await CapturaDeAsync(columnas, "lista-columnas");
-        await columnas.GetByLabel("Líneas", new() { Exact = true }).CheckAsync();
-        await columnas.GetByLabel("Registró", new() { Exact = true }).UncheckAsync();
+        await FotoDeAsync(columnas, "lista-columnas");
+        if (ConElKit)
+        {
+            await columnas.GetByText("Líneas", new() { Exact = true }).ClickAsync();
+            await columnas.GetByText("Registró", new() { Exact = true }).ClickAsync();
+        }
+        else
+        {
+            await columnas.GetByLabel("Líneas", new() { Exact = true }).CheckAsync();
+            await columnas.GetByLabel("Registró", new() { Exact = true }).UncheckAsync();
+        }
         await BotonAsync(columnas, "Guardar");
         await AvisoAsync("Columnas guardadas.");
         ((string?)Ultimo("PUT", "/preferencias$").Cuerpo!["preferencias"]!["contabilidad.comprobantes.columnas"]).Should()

@@ -96,6 +96,8 @@ falló. Los dice igual que los que manda la pantalla.
 - `Paginar`, `Filtrar` y `ElegirColumnas` vienen encendidos; `SinFilas` cambia el texto de la tabla vacía. Las columnas no llevan
   ancho ni la tabla tamaño de página: los pone el kit.
 - El contenido de una `Columna` es una plantilla de la celda (`context` es la fila).
+- Si la lista viene por páginas del servidor, el orden lo hace él: la `Columna` lleva `AlOrdenar`, que pide las filas ordenadas, y `Orden`, que dice
+  cómo quedaron. Ordenar sólo la página que se ve engañaría (T436, la lista de comprobantes).
 
 ### Desglose corto de sólo lectura — `TablaDeDetalle`
 
@@ -112,6 +114,9 @@ Para pocas filas que sólo se leen: las cuotas de un crédito dentro de un diál
 `Total` suma la columna en el pie. Con `AlElegir` las filas se eligen con clic o Enter, y `Elegida` marca la elegida. Con `AlAbrir`, el
 doble clic abre la fila, y Enter la elige y la abre, como en `TablaDeDatos` (036, T421). También tiene `Cargando` y `Error`. Por dentro es una tabla simple con los estilos de la grilla, no `SfGrid`: un diálogo con cinco `SfGrid` tardó
 siete veces más en abrir que con cinco tablas simples (etapa 0, `specs/036-estandar-de-interfaz/research.md` §3).
+
+Cuando hay que ordenar o filtrar lo que se consulta, la columna lleva `AlOrdenar` con `Orden` y `AlFiltrar` con `Filtro`: la tabla pone el título que
+se pulsa y el campo bajo él, y la pantalla ordena y filtra sus filas (T436, las líneas de un comprobante contabilizado).
 
 ### Líneas de un documento — `LineasDeDocumento`
 
@@ -131,6 +136,9 @@ Las líneas de una compra, una venta o un comprobante, digitadas con teclado.
   una línea vuelve allí, y `Lector` manda allí lo que lee el lector de códigos.
 - Una columna con `Editar` se digita con `CampoDeValor` (dinero o cantidad). Ctrl+Supr quita la línea donde está el foco y la
   papelera de cada fila también.
+- Si a una línea no le basta una celda por columna (el comprobante: varias seleccionadas, botones propios, saldos bajo la activa), la pantalla dibuja
+  las filas en `Filas` y las columnas ponen sólo los títulos. Cada fila va en **su componente**, con un `ShouldRender` que compara lo que se ve de
+  ella: así digitar en una no vuelve a dibujar las listas de las otras. `LineaDelComprobante` es el ejemplo.
 - Después de agregar una línea, `_tabla.EnfocarCelda(indice, "cantidad")` deja el foco en su cantidad (la clave es el título en
   minúsculas, o `Clave`).
 - `Resumen` y el pie dicen cuántas líneas hay y los totales de las columnas con `Total`; los totales del documento los calcula el
