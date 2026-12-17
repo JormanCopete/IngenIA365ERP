@@ -81,7 +81,7 @@ public sealed class EstadoDeMiCaja
     /// <summary>Vuelve a leer las entregas por recibir; dice si cambió cuántas hay. Con la ventana de recibir abierta o guardando, no lee.</summary>
     public async Task<bool> VigilarEntregasAsync()
     {
-        if (Actual is not { Status: 1 } s || Entrega.Visible || Guardado.Activa) return false;
+        if (Actual is not { Status: 1 or SesionesClient.EstadoOlvidada } s || Entrega.Visible || Guardado.Activa) return false;
         var antes = Entregas.Count;
         await CargarEntregasAsync(s.PublicId);
         return Entregas.Count != antes;

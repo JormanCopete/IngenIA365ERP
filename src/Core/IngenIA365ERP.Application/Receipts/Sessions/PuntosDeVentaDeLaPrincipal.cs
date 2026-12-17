@@ -38,7 +38,7 @@ public sealed class ListOpenPointsOfSaleQueryHandler(IApplicationDbContext db, I
 
         var abiertos = await sender.Send(new ListOpenPosSessionsOfBranchQuery(oficina), ct);
         if (abiertos.IsFailure) return Result.Failure<PuntosDeVentaAbiertosDto>(abiertos.Error);
-        var pendientes = sesion.Status == CashSessionState.Open
+        var pendientes = sesion.Status is CashSessionState.Open or CashSessionState.ForgottenOpen
             ? await EntregasDelPuntoDeVenta.PendientesAsync(db, sender, parametros, sesion, null, ct)
             : [];
         var porCaja = pendientes.GroupBy(p => p.CashRegisterCode).ToDictionary(g => g.Key, g => g.Sum(p => p.Amount));

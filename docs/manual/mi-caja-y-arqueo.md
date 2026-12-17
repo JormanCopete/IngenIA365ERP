@@ -138,11 +138,17 @@ Pedido del dueño: el cajero de Recaudo y el del punto de venta eligen, en el ar
 
 | En el arqueo de… | «Al cerrar, el efectivo» |
 |---|---|
-| Recaudo (Mi caja → Arquear y cerrar) | Queda en la caja · Entregar a la caja principal (sólo si la oficina trabaja con caja principal, está abierta hoy y la atiende otra persona) · Llevar a la caja fuerte o bóveda (si esta caja puede usarla). |
+| Recaudo (Mi caja → Arquear y cerrar) | Queda en la caja · Entregar a la caja principal (sólo si la oficina trabaja con caja principal, está abierta y la atiende otra persona) · Llevar a la caja fuerte o bóveda (si esta caja puede usarla). |
 | Punto de venta (Cerrar sesión) | Queda en la caja · Entregar a la caja principal · Llevar a la caja fuerte · Va a consignar. Si la oficina no trabaja con caja principal, las dos primeras van a la caja fuerte, como antes. |
 
 - **Desde el 2026-12-04 viene elegido «Entregar a la caja principal»** (pedido del dueño): en Recaudo cuando esa opción aparece; en el punto de
   venta, siempre. Quien quiera dejarlo en la caja o llevarlo a la caja fuerte lo cambia antes de cerrar.
+- **Cuando el cierre se hace al día siguiente (2026-12-17, pedido del dueño).**
+  - La caja le entrega a la caja principal de su mismo día, aunque las dos hayan quedado olvidadas. Si esa ya cerró, le entrega a la que la
+    principal tenga abierta después.
+  - La caja principal ve y recibe los retiros de las cajas del punto de venta de su día, aunque hayan cerrado después, y **no cierra** sin
+    recibirlos. Lo de las cajas que abrieron al día siguiente lo recibe en su caja de ese día.
+  - Si no hay ninguna caja principal abierta, el arqueo lo avisa antes de cerrar.
 - **Sale todo el efectivo contado** (en el punto de venta, con fondo fijo, lo contado menos el fondo).
 - **Llevar a la caja fuerte** exige contar el efectivo por billetes y monedas (la caja fuerte lleva su saldo por denominación) y sigue
   `Caja.QuienUsaLaBoveda` y `Caja.BovedaConCustodio`: quien no es custodio elige el custodio que lo recibe.
