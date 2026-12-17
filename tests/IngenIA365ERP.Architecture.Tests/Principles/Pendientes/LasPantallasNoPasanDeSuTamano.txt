@@ -6,7 +6,6 @@
 # tools/scripts/estandar-de-interfaz.json. Una entrada que sube en cualquier otro cambio es una regresión.
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/BandejaDeEmitidos.razor = 540
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/EditorDeVersionDeLinea.razor = 704
-src/Presentation/IngenIA365ERP.Shared/Components/Cartera/ProductosParaRecoger.razor = 404
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/SesionDialog.razor = 572
 src/Presentation/IngenIA365ERP.Shared/Components/Inventario/SelectorDeProducto.razor = 483
 src/Presentation/IngenIA365ERP.Shared/Components/Pagos/PanelDeMediosDePago.razor = 439

@@ -362,3 +362,19 @@
   prueban devuelta, por decidir, aprobada y terminada sin montar la aprobación de cada una. Las escrituras las contesta la prueba y se revisa lo mandado.
 - **`LasPantallasDicenQueEstanCargando`** buscaba `EstadoDeCarga` en la propia pantalla. En una partida lo busca también en la clase de su campo
   `_estado`, que es donde quedó.
+
+## Estándar de interfaz, etapa 4: Solicitud de crédito con el kit (feature 036, T441, 2026-12-17)
+
+- **Dónde está**: `Components/Cartera/SolicitudConElKit/`, con la solicitud nueva, la corrección, la edición de una radicada y el expediente. Un solo
+  interruptor, `solicitud-de-credito`.
+- **Cuatro piezas más se partieron** sin cambiar nada: el simulador, los productos que recoge, las garantías con el pagaré y los documentos para firma.
+  Su lógica está en `Components/Cartera/` (`EstadoDelSimulador`, `EstadoDeLosProductosParaRecoger`, `EstadoDeGarantiasYPagare` y
+  `EstadoDeLosDocumentosParaFirma`) y la usan las dos versiones. `/cartera/simulador` sigue con la de hoy.
+- **Lo que ganó el kit**: `TablaDeDetalle.BajoLaFila` y `Desplegada`, para lo que una fila abre debajo a todo lo ancho.
+- **El recorrido nuevo**, `RecogidasYGarantiasRecorrido`, abre lo que ningún otro abría: marcar lo que se recoge, sus modos y valores, registrar y mover una
+  garantía, generar el pagaré, firmarlo y su custodia. Las respuestas las da la prueba y se revisa lo mandado.
+- **Regla: un paso que espera al servidor se mide con cada versión en su propia corrida.** La primera simulación que atiende un servidor recién
+  arrancado tarda unos 70 ms más, y la versión que corría primero parecía un 60 % más lenta. La prueba espera cuadro por cuadro y no con `Expect`, que
+  mira a los 0, 100 y 250 ms.
+- **Defecto de hoy, visto y sin tocar**: al generar por primera vez los documentos para firma nace el pagaré, la pantalla vuelve a crear esa parte y se
+  pierde el aviso «Salieron con espacio para llenar a mano». La versión con el kit la dibuja en un solo lugar y lo conserva.

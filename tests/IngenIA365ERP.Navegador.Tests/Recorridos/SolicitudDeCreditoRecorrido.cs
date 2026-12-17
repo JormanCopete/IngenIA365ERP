@@ -72,11 +72,11 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         await Expect(simulador.Locator(".persona-chip")).ToContainTextAsync(documento);
 
         // ---- Simular ----
-        var plan = simulador.Locator("table.data-grid tbody tr");
         await tiempos.MedirAsync("«Simular» pinta el plan", async () =>
         {
             await simulador.Locator("button", new() { HasText = "Simular" }).First.ClickAsync();
-            await Expect(plan).ToHaveCountAsync(24);
+            // Cuadro por cuadro: Expect mira a los 0, 100 y 250 ms, y con esos saltos una diferencia de unos milisegundos parece del doble.
+            await Pagina.WaitForFunctionAsync("() => document.querySelectorAll('.simulador-credito table.data-grid tbody tr').length === 24");
         });
         await Expect(Kpi(simulador, "Tasa efectiva anual")).ToHaveTextAsync("22 %");
         await Expect(simulador).ToContainTextAsync("2.000.000 COP en 24 cuotas (Mensual)");
@@ -88,7 +88,7 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         await tiempos.MedirAsync("«Usar en la solicitud» abre los datos", async () =>
         {
             await simulador.Locator("button", new() { HasText = "Usar en la solicitud" }).ClickAsync();
-            await Expect(pasoActual).ToContainTextAsync("Datos del solicitante");
+            await Pagina.WaitForFunctionAsync("() => document.querySelector('ol.pasos-solicitud li.actual')?.textContent.includes('Datos del solicitante')");
         });
         await Expect(contenido).ToContainTextAsync("Para guardar falta: la oficina.");
         await ElegirAsync(Marco(contenido, "Oficina"), coop.Caja.Escenario.Originacion.Usuarios.O1.AgenciaPublicId.ToString(), "Agencia O1");

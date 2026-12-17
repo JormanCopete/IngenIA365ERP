@@ -33,7 +33,27 @@
                         <ValoresDelFormulario @ref="_valores">
                             @if (e.TypedFields.Count > 0)
                             {
-                                <div class="form-grid">@foreach (var campo in e.TypedFields) { @CampoDigitado(campo) }</div>
+                                <div class="form-grid">
+                                    @foreach (var campo in e.TypedFields)
+                                    {
+                                        switch (campo.Kind)
+                                        {
+                                            case "Money":
+                                                <CampoDinero @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
+                                                break;
+                                            case "Number":
+                                                <CampoCantidad @key="campo.Code" Decimales="4" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
+                                                break;
+                                            case "Date":
+                                                <CampoFecha TFecha="DateOnly?" @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText"
+                                                            Valor="@Fecha(campo.Code)" ValorChanged="@((DateOnly? v) => _estado.Valores[campo.Code] = v?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" />
+                                                break;
+                                            default:
+                                                <CampoTexto @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@_estado.Valor(campo.Code)" ValorChanged="@((string? v) => _estado.Valores[campo.Code] = v)" />
+                                                break;
+                                        }
+                                    }
+                                </div>
                             }
                         </ValoresDelFormulario>
                         <div class="toolbar">
@@ -82,26 +102,6 @@
     protected override void OnInitialized() => _estado = new(Cliente, Adjuntos, Descargas, Notification);
 
     protected override Task OnParametersSetAsync() => _estado.TomarAsync(Solicitud, AlGenerar);
-
-    private RenderFragment CampoDigitado(CampoDigitadoDto campo) => __builder =>
-    {
-        switch (campo.Kind)
-        {
-            case "Money":
-                <CampoDinero @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
-                break;
-            case "Number":
-                <CampoCantidad @key="campo.Code" Decimales="4" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@Numero(campo.Code)" ValorChanged="@((decimal? v) => Poner(campo.Code, v))" />
-                break;
-            case "Date":
-                <CampoFecha TFecha="DateOnly?" @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText"
-                            Valor="@Fecha(campo.Code)" ValorChanged="@((DateOnly? v) => _estado.Valores[campo.Code] = v?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))" />
-                break;
-            default:
-                <CampoTexto @key="campo.Code" Etiqueta="@campo.Label" Obligatorio="@campo.IsRequired" title="@campo.HelpText" Valor="@_estado.Valor(campo.Code)" ValorChanged="@((string? v) => _estado.Valores[campo.Code] = v)" />
-                break;
-        }
-    };
 
     private static bool HayVigentes(DocumentosParaFirmaDeSolicitudDto e) => e.Sets.Any(j => j.Status == "Active");
 

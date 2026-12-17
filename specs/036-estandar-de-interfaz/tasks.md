@@ -289,7 +289,10 @@ a los 10 días hábiles sin regresos.
 - [x] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`. *(La lógica pasó a
       `Components/Cartera/`: `EstadoDeLaSolicitudNueva` y `EstadoDelExpedienteDeSolicitud`. Las dos quedan por debajo de 400 líneas. Recorrido nuevo,
       `VentanasDeLaSolicitudRecorrido`, grabado antes de partir. Capturas idénticas.)*
-- [ ] T441 [US5] Solicitud de crédito — versión con el kit detrás del interruptor.
+- [x] T441 [US5] Solicitud de crédito — versión con el kit detrás del interruptor. *(`Components/Cartera/SolicitudConElKit/` sobre las mismas clases de
+      estado; un interruptor, `solicitud-de-credito`, para la solicitud, la corrección y el expediente. Antes se partieron el simulador, las recogidas, las
+      garantías y los documentos para firma. Los recorridos corren con las dos versiones, y hay uno nuevo, `RecogidasYGarantiasRecorrido`. Tiempos y lo que
+      cambia a propósito, en `aprobacion/solicitud-de-credito.md`.)*
 - [ ] T442 [US5] Solicitud de crédito — validación y retiro.
 
 **Ola 4 (08/02 – 26/02; no antes de febrero de 2027, D-05)**
