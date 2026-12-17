@@ -60,4 +60,65 @@ public class TablaDelEstadoDeCuentaTests
         var r = validador.Validate(new SaveMyPreferencesCommand(new Dictionary<string, string?> { [UserSettingKeys.ColumnasEstadoDeCuenta] = valor }));
         Assert.Equal(valida, r.IsValid);
     }
+
+    // ------------------------------------------------------------ 2026-12-17: el documento, la hoja y el texto --
+
+    [Fact]
+    public void El_documento_separa_creditos_codeudor_y_cuentas_y_destaca_el_total()
+    {
+        var e = Estado(Credito("CR-000001"), Credito("CR-000002"), Credito("CR-000003", "Codeudor"), Aportes() with { ParaCancelar = 90_000m, ValorVencido = 90_000m }) with
+        {
+            Totales = new TotalesDelEstadoDeCuentaDto(604_700m, 710_000m, 90_000m, 17, 1_000_000m, 0m, null, null, 604_700m, 15_300m, 0m, 0m, 0m)
+            { ParaCancelarEnCreditos = 620_000m, AportesPendientes = 90_000m },
+        };
+        var d = DocumentoDelEstadoDeCuenta.Armar(e, ["producto", "numero", "paraCancelar", "cuota"], conClase: false, decimales: false, horizontal: false, "  Hola\r\nadiós ",
+            DateTimeOffset.UnixEpoch);
+
+        Assert.Equal(["Lo que debe por concepto", "Créditos", "Créditos como codeudor", "Aportes y ahorros"], d.Bloques.Select(b => b.Titulo));
+        var destacado = Assert.Single(d.Encabezado, x => x.Destacado);
+        Assert.Equal(("Total para cancelar", (object?)710_000m), (destacado.Etiqueta, destacado.Valor));
+        Assert.Equal(["Total", (object?)710_000m], d.Bloques[0].Totales!.Valores);
+        Assert.Contains(d.Bloques[0].Filas, f => Equals(f.Valores[0], "Cuotas de aportes pendientes") && Equals(f.Valores[1], 90_000m));
+        // La cuota no se suma; el total para cancelar, sí. Una sola fila no lleva total.
+        Assert.Equal(["Total (2)", null, (object?)620_000m, null], d.Bloques[1].Totales!.Valores);
+        Assert.Null(d.Bloques[3].Totales);
+        Assert.True(d.Bloques[3].Filas[0].Resaltada);
+        Assert.Equal("Hola\nadiós", d.TextoFinal);
+    }
+
+    [Fact]
+    public void En_la_hoja_salen_solo_las_columnas_que_caben()
+    {
+        var todas = ColumnasDelEstadoDeCuenta.Todas.Select(c => c.Codigo).ToList();
+        var vertical = HojaDelEstadoDeCuenta.QueCaben(todas, horizontal: false);
+        var horizontal = HojaDelEstadoDeCuenta.QueCaben(todas, horizontal: true);
+
+        Assert.True(vertical.Sum(c => HojaDelEstadoDeCuenta.Anchos[c]) <= HojaDelEstadoDeCuenta.AnchoVertical);
+        Assert.True(horizontal.Sum(c => HojaDelEstadoDeCuenta.Anchos[c]) <= HojaDelEstadoDeCuenta.AnchoHorizontal);
+        Assert.True(horizontal.Count > vertical.Count);
+        Assert.Equal(HojaDelEstadoDeCuenta.PorDefecto.Order(), HojaDelEstadoDeCuenta.QueCaben(null, horizontal: false).Order());
+        Assert.Equal(["numero", "saldo"], HojaDelEstadoDeCuenta.QueCaben(["saldo", "inventada", "numero"], horizontal: false));
+    }
+
+    [Theory]
+    [InlineData(500, true)]
+    [InlineData(501, false)]
+    public void El_texto_admite_hasta_quinientos_caracteres(int largo, bool admitido)
+    {
+        Assert.Equal(admitido, DocumentoDelEstadoDeCuenta.TextoAdmitido(new string('a', largo)));
+        Assert.Null(DocumentoDelEstadoDeCuenta.Texto("  \r\n "));
+    }
+
+    [Theory]
+    [InlineData("vertical", true)]
+    [InlineData("horizontal", true)]
+    [InlineData("oficio", false)]
+    public void La_preferencia_de_la_hoja_es_vertical_u_horizontal(string valor, bool valida)
+    {
+        var r = new SaveMyPreferencesCommandValidator().Validate(new SaveMyPreferencesCommand(new Dictionary<string, string?>
+        {
+            [UserSettingKeys.HojaEstadoDeCuenta] = valor, [UserSettingKeys.ColumnasHojaEstadoDeCuenta] = "[\"saldo\"]",
+        }));
+        Assert.Equal(valida, r.IsValid);
+    }
 }

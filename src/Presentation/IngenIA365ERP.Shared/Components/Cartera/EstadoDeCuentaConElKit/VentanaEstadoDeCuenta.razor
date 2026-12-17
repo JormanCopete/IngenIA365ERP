@@ -12,7 +12,7 @@
     <div class="pantalla-cuerpo">
         <div class="page-header">
             <h1>Estado de cuenta</h1>
-            <Boton Texto="Vista" Icono="e-icons e-settings" AlPulsar="@Estado.AbrirVista" />
+            <BotonesDelEstadoDeCuenta Estado="@Estado" AlCambiar="@StateHasChanged" />
         </div>
 
         <div class="toolbar">
@@ -30,7 +30,6 @@
             @if (Estado.Cuenta is { } cuenta)
             {
                 <ResumenDeLaCuenta Cuenta="@cuenta" Decimales="@Estado.Decimales" />
-
                 <TablaDeDetalle TFila="ProductoDelEstadoDeCuentaDto" Filas="@Estado.Productos" AlElegir="@Estado.Elegir" AlAbrir="@AbrirPendientesAsync"
                                 Elegida="@Estado.Elegido"
                                 SinFilas="@($"La persona no tiene créditos ni cuentas{(Estado.IncluirCerrados ? "" : " vigentes")} en su alcance.")">
@@ -48,6 +47,7 @@
                 {
                     <p class="texto-tenue">Elija un producto con clic (o Ctrl+↑ / Ctrl+↓) y mírelo por dentro con los botones de abajo o sus teclas. Doble clic o Enter en la fila: cuotas pendientes.</p>
                 }
+                <TextoDelEstadoDeCuenta Estado="@Estado" />
             }
             else if (Estado.Persona is null)
             {

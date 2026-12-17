@@ -25,7 +25,9 @@ public sealed record RetiroDelPuntoDeVentaDto(Guid DocumentPublicId, string Numb
 public sealed record BilleteDelRetiroDto(Guid DenominationPublicId, int Quantity, decimal Amount);
 
 /// <summary>
-/// Los retiros confirmados a la caja fuerte de las cajas del punto de venta de una oficina entre dos fechas de operación, sin los de la caja única. Con
+/// Los retiros confirmados a la caja fuerte de las cajas del punto de venta de una oficina entre dos fechas de operación, sin los de la caja única. Entran
+/// también (2026-12-17) los hechos después de <see cref="Hasta"/> por una caja de ese día o de antes: la que cierra al día siguiente fecha su retiro ese día,
+/// pero el efectivo es del día de la caja. Con
 /// <see cref="DocumentPublicId"/>, sólo ese. (nuevo)
 /// </summary>
 public sealed record ListPosWithdrawalsToSafeQuery(int BranchId, DateOnly Desde, DateOnly Hasta, Guid? DocumentPublicId = null)
@@ -46,7 +48,7 @@ public sealed class ListPosWithdrawalsToSafeQueryHandler(IApplicationDbContext d
                        where !m.IsDeleted && m.Kind == CashMovementKind.WithdrawalToSafe && d.Status == DocumentStatus.Confirmed
                              && medio.Class == PaymentMeansClass.Cash
                              && s.LinkedSessionPublicId == null && p.BranchId == request.BranchId
-                             && d.OperationDate >= request.Desde && d.OperationDate <= request.Hasta
+                             && d.OperationDate >= request.Desde && (d.OperationDate <= request.Hasta || s.OperatingDate <= request.Hasta)
                        select new { m, d, s, c, p };
         if (request.DocumentPublicId is { } uno) consulta = consulta.Where(x => x.d.PublicId == uno);
         var filas = await consulta.OrderBy(x => x.d.ConfirmedAt).ToListAsync(ct);

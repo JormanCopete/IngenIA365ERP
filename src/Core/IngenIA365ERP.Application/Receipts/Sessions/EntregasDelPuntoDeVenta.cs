@@ -13,7 +13,8 @@ namespace IngenIA365ERP.Application.Receipts.Sessions;
 
 // 2026-12-01 (pedido del dueño), Caja.PuntoDeVentaEntregaALaCajaPrincipal: en una oficina con caja principal, el efectivo que una caja del punto de venta
 // que no está en la caja única retira a la caja fuerte (al cerrar o a mano) lo recibe y lo cuenta la caja principal. Aparece en sus entregas por recibir
-// desde el inicio de la vigencia del parámetro en «Sí» hasta el día de su sesión (lo que no recibió un día lo recibe el siguiente); al recibirlo entra a
+// desde el inicio de la vigencia del parámetro en «Sí» hasta el día de su sesión (lo que no recibió un día lo recibe el siguiente) —con los retiros hechos
+// después por una caja del punto de venta de ese día o de antes que cerró tarde (2026-12-17)—; al recibirlo entra a
 // su caja por lo contado (FromPointOfSaleDelivery) y la contabilidad lleva lo retirado del puente del punto de venta a la caja, con la diferencia al
 // cajero del punto de venta o al gasto (Caja.FaltanteDelArqueoSencillo) o a sobrantes. El retiro del punto de venta no cambia: su sesión ya cerró con su
 // arqueo. No se devuelve: el dinero ya salió de la caja del punto de venta. (nuevo)
@@ -92,7 +93,9 @@ public static class EntregasDelPuntoDeVenta
         var principal = await db.Vaults.AsNoTracking().Where(v => v.BranchId == oficina).Select(v => v.MainCashBoxId).FirstOrDefaultAsync(ct);
         if (principal != sesion.CashBoxId) return [];
         var delPunto = await sender.Send(new ListPosSessionsForReceiptsQuery([oficina], dia), ct);
-        return delPunto.IsFailure ? [] : delPunto.Value.Where(c => c.Open && c.LinkedSessionPublicId is null && c.BranchId == oficina).ToList();
+        return delPunto.IsFailure ? [] : delPunto.Value.Where(c => c.Open && c.LinkedSessionPublicId is null && c.BranchId == oficina
+                                                                  // 2026-12-17: las que abrieron después del día de esta sesión no la detienen; son de la siguiente.
+                                                                  && c.OperatingDate <= dia).ToList();
     }
 
     /// <summary>La recepción, contada, de un retiro del punto de venta en la sesión de la caja principal.</summary>

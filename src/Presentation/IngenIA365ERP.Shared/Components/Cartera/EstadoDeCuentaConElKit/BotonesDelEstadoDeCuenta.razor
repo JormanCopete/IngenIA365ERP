@@ -1,0 +1,32 @@
+@* 2026-12-17 (pedido del dueño): los botones de arriba del estado de cuenta, en las dos versiones de la ventana: los tres archivos y la vista.
+   Las mismas acciones de Ctrl+Alt+D, W, E y C. *@
+<div class="toolbar">
+    <Boton Texto="PDF" Icono="e-icons e-export-pdf" Deshabilitado="@SinArchivo" AlPulsar="@(() => DescargarAsync("pdf"))" />
+    <Boton Texto="Excel" Icono="e-icons e-export-excel" Deshabilitado="@SinArchivo" AlPulsar="@(() => DescargarAsync("xlsx"))" />
+    <Boton Texto="Word" Icono="e-icons e-export-word-1" Deshabilitado="@SinArchivo" AlPulsar="@(() => DescargarAsync("docx"))" />
+    <Boton Texto="Vista" Icono="e-icons e-settings" AlPulsar="@AbrirVistaAsync" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaVentanaEstadoDeCuenta Estado { get; set; } = default!;
+
+    /// <summary>Algo cambió en el estado compartido: la ventana se redibuja.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private bool SinArchivo => !Estado.ConEstado || Estado.Carga.Activa;
+
+    /// <summary>La ventana se redibuja al empezar (para que se vea la carga) y al terminar.</summary>
+    private async Task DescargarAsync(string formato)
+    {
+        var descarga = Estado.DescargarAsync(formato);
+        await AlCambiar.InvokeAsync();
+        await descarga;
+        await AlCambiar.InvokeAsync();
+    }
+
+    private Task AbrirVistaAsync()
+    {
+        Estado.AbrirVista();
+        return AlCambiar.InvokeAsync();
+    }
+}

@@ -43,7 +43,8 @@ public sealed class ListPendingDeliveriesQueryHandler(IApplicationDbContext db, 
         if (sesion is null) return Result.Failure<IReadOnlyList<EntregaPorRecibirDto>>(ErroresDeRecaudo.NoEncontrado("La sesión"));
         var entreCajas = await EntregasEntreCajas.PendientesAsync(db, sesion.Id, ct);
         // 2026-12-01: y los retiros de las cajas del punto de venta que recibe la caja principal (Caja.PuntoDeVentaEntregaALaCajaPrincipal).
-        var delPunto = sesion.Status == CashSessionState.Open
+        // 2026-12-17: también la caja principal olvidada, que tiene que recibirlos para cerrar.
+        var delPunto = sesion.Status is CashSessionState.Open or CashSessionState.ForgottenOpen
             ? (await EntregasDelPuntoDeVenta.PendientesAsync(db, sender, parametros, sesion, null, ct)).Select(EntregasDelPuntoDeVenta.Dto)
             : [];
         return Result.Success<IReadOnlyList<EntregaPorRecibirDto>>([.. entreCajas, .. delPunto]);
@@ -101,7 +102,8 @@ public sealed class ReceiveCashDeliveryCommandHandler(
         // 2026-12-01: si no es de otra caja de Recaudo, puede ser un retiro de una caja del punto de venta (Caja.PuntoDeVentaEntregaALaCajaPrincipal).
         if (entrega is null)
         {
-            if (operable.IsFailure) return Result.Failure<CashMovementDto>(operable.Error);
+            // 2026-12-17: el retiro del punto de venta no se devuelve, así que también lo recibe la caja principal olvidada (si no, no cerraría).
+            if (operable.IsFailure && sesion.Status != CashSessionState.ForgottenOpen) return Result.Failure<CashMovementDto>(operable.Error);
             return await EntregasDelPuntoDeVenta.RecibirAsync(db, sender, parametros, cerrojo, numerador, segregacion, emision, reloj, sesion,
                 request.DeliveryPublicId, request.Denominations, request.Reason, usuario, ct, request.Total);
         }

@@ -27,6 +27,8 @@ public enum TipoDeColumna
     /// de ventas (2026-12-09). <see cref="Moneda"/> sigue sin decimales.
     /// </summary>
     MonedaConCentavos = 8,
+    /// <summary>Pesos con centavos y sin el signo (<c>#,##0.00</c>): los valores del estado de cuenta, que no llevan «$» (2026-12-17).</summary>
+    Importe = 9,
 }
 
 /// <summary>
@@ -37,10 +39,17 @@ public enum TipoDeColumna
 public sealed record DatoDeEncabezado(string Etiqueta, object? Valor, TipoDeColumna Tipo = TipoDeColumna.Texto, bool Destacado = false);
 
 /// <summary>La cooperativa que emite el informe, para el encabezado del PDF y del Excel: nombre y NIT con su dígito. (nuevo)</summary>
-public sealed record MembreteDeInforme(string Nombre, string? Nit);
+public sealed record MembreteDeInforme(string Nombre, string? Nit)
+{
+    /// <summary>2026-12-17: la imagen del logotipo, para los archivos (nunca viaja a la pantalla). Nulo en los informes que no lo llevan.</summary>
+    [JsonIgnore] public byte[]? Logotipo { get; init; }
+}
 
 public sealed record ColumnaExportable(string Nombre, TipoDeColumna Tipo = TipoDeColumna.Texto, string? Clave = null)
 {
+    /// <summary>2026-12-17: el ancho de la columna en el PDF y el Word, relativo a las demás. Nulo = el que le toca por su tipo.</summary>
+    [JsonIgnore] public float? Ancho { get; init; }
+
     /// <summary>
     /// Una columna cuya <see cref="Clave"/> empieza con «_» viaja a la pantalla pero no se pinta ni
     /// se exporta: lleva claves de profundización (el nodo del libro auxiliar, el comprobante que
@@ -101,6 +110,12 @@ public sealed record TablaExportable(
 
     /// <summary>Cuándo se generó, en hora local, para el pie del PDF. Nulo en los demás informes.</summary>
     public DateTimeOffset? GeneradoEl { get; init; }
+
+    /// <summary>2026-12-17: la hoja del PDF y del Word acostada o de pie. Nulo = según las columnas, como siempre.</summary>
+    [JsonIgnore] public bool? Horizontal { get; init; }
+
+    /// <summary>2026-12-17: un texto de quien lo emite, que cierra el documento en un recuadro. Nulo = sin él.</summary>
+    [JsonIgnore] public string? TextoFinal { get; init; }
 
     /// <summary>Las filas de la tabla y de sus bloques: lo que la auditoría de una exportación cuenta.</summary>
     public int ContarFilas() => Filas.Count + Bloques.Sum(b => b.ContarFilas());
