@@ -1,5 +1,6 @@
 using FluentAssertions;
 using IngenIA365ERP.Shared.Components.Cartera;
+using Xunit;
 
 namespace IngenIA365ERP.Shared.Tests.Cartera;
 
