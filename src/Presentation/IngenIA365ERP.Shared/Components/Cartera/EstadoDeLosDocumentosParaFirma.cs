@@ -1,9 +1,11 @@
+using System.Globalization;
 using IngenIA365ERP.Shared.Components.Comunes;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Adjuntos;
 using IngenIA365ERP.Shared.Services.Cartera;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Nomina;
+using IngenIA365ERP.Shared.Services.Pagos;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -49,6 +51,23 @@ public sealed class EstadoDeLosDocumentosParaFirma(DocumentosParaFirmaClient cli
         foreach (var campo in Documentos?.TypedFields ?? [])
             if (!Valores.ContainsKey(campo.Code)) Valores[campo.Code] = campo.DefaultValue;
     }
+
+    /// <summary>Los decimales de un campo de número.</summary>
+    public const int DecimalesDeUnNumero = 4;
+
+    /// <summary>El valor de un campo de dinero o de número, leído con la regla de todas las pantallas; nulo si no se entiende.</summary>
+    public static decimal? Numero(string? texto) => LecturaDeValor.Leer(texto, DecimalesDeUnNumero, permiteNegativos: true).Valor;
+
+    /// <summary>
+    /// Un campo de número se imprime tal como está escrito. Si el valor propuesto se vería distinto en un campo de número («150.000» se vería 150), va
+    /// como texto, para que quien genera vea lo que sale en el papel.
+    /// </summary>
+    public static bool SeVeComoSeImprime(string? propuesto) =>
+        string.IsNullOrWhiteSpace(propuesto) || Numero(propuesto)?.ToString("G29", CultureInfo.InvariantCulture) == propuesto.Trim().Replace(',', '.');
+
+    /// <summary>Una fecha como la lee el servidor: año-mes-día o día/mes/año, nunca mes/día.</summary>
+    public static DateOnly? Fecha(string? texto) =>
+        DateOnly.TryParseExact(texto?.Trim(), ["yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var f) ? f : null;
 
     public string? Valor(string codigo) => Valores.TryGetValue(codigo, out var v) ? v : null;
 
