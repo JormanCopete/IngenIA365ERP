@@ -1,5 +1,6 @@
 @page "/cartera/solicitudes/{Id:guid}"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Cartera.SolicitudConElKit
 @using IngenIA365ERP.Shared.Services.Adjuntos
 @using IngenIA365ERP.Shared.Services.Cartera
 @using IngenIA365ERP.Shared.Services.Http
@@ -19,8 +20,10 @@
    tiene la atribución del nivel: a los demás se les dice quién decide (antes el diálogo respondía «La solicitud de crédito no existe»).
    2026-11-27 (feature 028, HU2, T029): «Lo que recoge» (LoQueRecoge): cada producto con lo proyectado y su desglose, el total, el neto a girar y la
    fecha proyectada, para quien decide; viene con la solicitud, dentro de su zona de carga.
-   Feature 036, etapa 4 (T440): la lógica está en EstadoDelExpedienteDeSolicitud; aquí sólo se dibuja. *@
+   Feature 036, etapa 4 (T440): la lógica está en EstadoDelExpedienteDeSolicitud; aquí sólo se dibuja. La versión con el kit (T441), detrás del interruptor, es
+   VentanaDelExpediente. *@
 <PermissionGate Required="Lending.Applications.Read" MostrarAviso="true">
+<VersionDeLaVentana Ventana="solicitud-de-credito" Nueva="@Nueva">
 <div class="pagina">
     <div class="page-header">
         <h3>Solicitud @(_estado.Solicitud?.Number ?? "en borrador")</h3>
@@ -325,12 +328,15 @@
         </Content>
     </DialogTemplates>
 </SfDialog>
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
     [Parameter] public Guid Id { get; set; }
 
     private EstadoDelExpedienteDeSolicitud _estado = default!;
+
+    private RenderFragment Nueva => @<VentanaDelExpediente Id="@Id" Estado="@_estado" />;
 
     protected override void OnInitialized() => _estado = new(Originacion, Adjuntos, Notification);
 

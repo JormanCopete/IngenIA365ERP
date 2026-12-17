@@ -1,0 +1,92 @@
+@* Feature 036 (T441): la parte «Pagaré» de las garantías, con el kit: cómo va, generarlo con los documentos para firma (la forma de siempre), crearlo físico
+   o desmaterializado, marcarlo firmado y registrar su custodia. DocumentosParaFirmar es uno solo en todos los casos: al nacer el pagaré no se vuelve a
+   crear, así que se conserva lo que dijo la generación (los espacios por llenar a mano). *@
+<h4>Pagaré</h4>
+@if (Estado.Pagare is { } p)
+{
+    <p>
+        @TextosDeDesembolso.FormaDePagare(p.Form) · @TextosDeDesembolso.EstadoDePagare(p.Status)@(p.Number is { } n ? $" · No. {n}" : "")
+        @if (p.Perfected) { <span class="e-badge e-badge-success">Perfeccionado</span> }
+        @if (p.Simulated) { <span class="e-badge e-badge-warning">Depósito simulado: sin efecto legal en producción</span> }
+        @if (p.SignatureRejected) { <span class="e-badge e-badge-danger">El firmante rechazó la firma</span> }
+    </p>
+    @if (p.GeneratedDocument is { } pdf)
+    {
+        <div class="toolbar"><Boton Texto="Ver el pagaré" Icono="e-icons e-eye" Deshabilitado="@Estado.Viendo.Activa" AlPulsar="@(() => Estado.VerPagareAsync(pdf))" /></div>
+    }
+}
+else
+{
+    <p class="texto-tenue">La solicitud todavía no tiene pagaré.</p>
+}
+
+@if (PorCrear)
+{
+    <PermissionGate Required="Lending.PromissoryNotes.Manage">
+        <div class="toolbar">
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Forma del pagaré" Obligatorio="true" Opciones="@Formas" @bind-Valor="Estado.FormaDelPagare" />
+            @if (Estado.FormaDelPagare == "Physical")
+            {
+                <CampoTexto Etiqueta="Número" Maximo="40" Placeholder="@Solicitud.Number" @bind-Valor="Estado.NumeroFisico" />
+            }
+            @if (Estado.FormaDelPagare != "SystemGenerated")
+            {
+                <Boton Texto="Crear pagaré" Deshabilitado="@Estado.Accion.Activa" AlPulsar="@(() => AlCrear.InvokeAsync())" />
+            }
+        </div>
+    </PermissionGate>
+}
+@if (PorCrear ? Estado.FormaDelPagare == "SystemGenerated" : Solicitud.Status is not (6 or 9) && Estado.Pagare?.Form != "Dematerialized")
+{
+    <DocumentosParaFirmar Solicitud="@Solicitud.PublicId" DentroDelPagare="true" AlGenerar="@AlGenerar" />
+}
+
+@if (Estado.Pagare is { } pagare)
+{
+    <PermissionGate Required="Lending.PromissoryNotes.Manage">
+        @if (TextosDeDesembolso.SeFirmaEnPapel(pagare.Form) && pagare.Status is "Created" or "PendingSignature")
+        {
+            <p>Cuando el deudor lo firme, márquelo firmado:</p>
+            <div class="toolbar">
+                <CampoFecha TFecha="DateOnly?" Etiqueta="Firmado el" Obligatorio="true" Maxima="@DateTime.Today" @bind-Valor="Estado.FirmadoEl" />
+                <Boton Texto="Marcar firmado" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Accion.Activa || Estado.FirmadoEl is null)" AlPulsar="@(() => AlFirmar.InvokeAsync())" />
+            </div>
+        }
+        @if (pagare.Form == "Dematerialized" && pagare.Status is "Created" or "PendingSignature" or "Signed")
+        {
+            <div class="toolbar"><Boton Texto="Actualizar estado" Deshabilitado="@Estado.Accion.Activa" AlPulsar="@(() => AlActualizar.InvokeAsync())" /></div>
+        }
+        @if (TextosDeDesembolso.SeFirmaEnPapel(pagare.Form) && pagare.Status is "Created" or "Signed")
+        {
+            <details class="mas-datos">
+                <summary>Registrar la custodia con el pagaré firmado escaneado (opcional)</summary>
+                <div class="toolbar">
+                    <SubirSoporte OwnerEntityType="@GarantiasClient.DuenoDeDocumentos" OwnerEntityPublicId="@pagare.PublicId" OnSubido="@AlSubir" />
+                    <CampoTexto Etiqueta="Custodia" Maximo="120" Placeholder="Dónde queda el original" Valor="@Estado.Custodia" ValorChanged="@EscribirCustodia" AlEscribir="@EscribirCustodia" />
+                    <Boton Texto="Registrar custodia" Deshabilitado="@(Estado.Accion.Activa || pagare.Documents.Count == 0 || string.IsNullOrWhiteSpace(Estado.Custodia))"
+                           AlPulsar="@(() => AlCustodiar.InvokeAsync())" />
+                </div>
+            </details>
+        }
+    </PermissionGate>
+}
+
+@code {
+    private static readonly OpcionDeLista<string>[] Formas =
+        [new("SystemGenerated", "Generado por el sistema"), new("Physical", "Físico"), new("Dematerialized", "Desmaterializado (depósito de valores)")];
+
+    [Parameter, EditorRequired] public EstadoDeGarantiasYPagare Estado { get; set; } = default!;
+    [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
+
+    /// <summary>Se generaron los documentos para firma: puede haber nacido el pagaré.</summary>
+    [Parameter] public EventCallback AlGenerar { get; set; }
+    [Parameter] public EventCallback AlSubir { get; set; }
+    [Parameter] public EventCallback AlCrear { get; set; }
+    [Parameter] public EventCallback AlFirmar { get; set; }
+    [Parameter] public EventCallback AlActualizar { get; set; }
+    [Parameter] public EventCallback AlCustodiar { get; set; }
+
+    private bool PorCrear => Estado.Pagare is null && Solicitud.Status is not (6 or 7 or 8 or 9);
+
+    private void EscribirCustodia(string? custodia) => Estado.Custodia = custodia;
+}

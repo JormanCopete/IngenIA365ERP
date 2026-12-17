@@ -132,7 +132,7 @@ public sealed class RecogidasYGarantiasRecorrido(ProductoCompleto producto, ITes
         Dato(mandado["payoffProjection"]!, "projectedDisbursementDate").Should().Be(DateTime.Today.AddDays(3).ToString("yyyy-MM-dd"));
         SinErrores();
 
-        ILocator Casilla(string numero) => zona.Locator($"input[type=checkbox][aria-label$='{numero}']");
+        ILocator Casilla(string numero) => zona.GetByRole(AriaRole.Checkbox, new() { NameRegex = new Regex(numero + "$") });
         ILocator Kpi(string titulo) => zona.Locator(".kpi-card", new() { HasText = titulo }).Locator(".kpi-value").First;
     }
 

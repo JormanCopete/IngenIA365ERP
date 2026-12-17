@@ -1,0 +1,187 @@
+@inject RecogidasClient Recogidas
+@inject DescargaDeArchivos Descargas
+@inject INotificationService Notification
+@* Feature 036 (T441): «Productos que recoge» con el kit, sobre EstadoDeLosProductosParaRecoger, la misma clase de la versión de hoy. El detalle de cada
+   producto se despliega bajo su fila. *@
+<div class="info-card">
+    <h4>Productos que recoge</h4>
+    <p class="texto-apoyo">
+        Marque los créditos del deudor que el crédito nuevo cancela o abona con su desembolso y, si la cooperativa los recoge, las cuotas de aportes y
+        ahorros o un abono a ellos y sus facturas a crédito. Los valores son una proyección a la fecha de desembolso:
+        al desembolsar se vuelven a calcular y se muestran las diferencias.
+    </p>
+    <div class="toolbar">
+        <CampoFecha TFecha="DateOnly" Etiqueta="Fecha proyectada de desembolso" Obligatorio="true" Minima="@DateTime.Today" Valor="@_estado.Fecha" ValorChanged="@CambiarFecha" />
+        <Boton Texto="Simular" Icono="e-icons e-refresh" Deshabilitado="@(_estado.Carga.Activa || Datos.Persona is null)" AlPulsar="@SimularAsync" />
+        <Boton Texto="Imprimir simulación" TextoOcupado="Generando el PDF…" Icono="e-icons e-print" AlPulsar="@ImprimirAsync"
+               Deshabilitado="@(_estado.Respuesta is null || _estado.Marcadas.Count == 0 || _estado.Impresion.Activa || _estado.Carga.Activa)" />
+    </div>
+    @if (_estado.FechaVieja)
+    {
+        <p class="aviso aviso-alerta">Cambió la fecha proyectada: pulse «Simular» para recalcular los valores a esa fecha.</p>
+    }
+
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Liquidando los productos del deudor…">
+        @if (_estado.Error is not null)
+        {
+            <p class="aviso aviso-error" role="alert">@_estado.Error</p>
+        }
+        else if (Datos.Persona is null)
+        {
+            <p class="texto-tenue">Elija el solicitante para ver sus productos.</p>
+        }
+        else if (_estado.Respuesta is { } r)
+        {
+            @if (r.Products.Count == 0)
+            {
+                <p class="texto-tenue">@(r.Person?.Nombre ?? "El deudor") no tiene créditos vivos como deudor, ni cuentas ni facturas a crédito que se puedan recoger.</p>
+            }
+            else
+            {
+                <p class="texto-tenue">
+                    Valores al @r.Date.ToString("dd/MM/yyyy") con la información registrada hasta el @r.RecordedAsOf.ToLocalTime().ToString("dd/MM/yyyy HH:mm").
+                </p>
+                <ValoresDelFormulario @ref="_valores">
+                    <TablaDeDetalle TFila="ProductoParaRecogerDto" Filas="@r.Products" Desplegada="@(p => _estado.Abiertos.Contains(p.ProductPublicId))">
+                        <ChildContent>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Recoger" Context="p">
+                                <CampoCasilla Valor="@(_estado.Marcada(p.ProductPublicId) is not null)" ValorChanged="@((bool v) => MarcarAsync(p, v))"
+                                              Deshabilitado="@(!p.Eligible || Datos.SoloLectura)" title="@QueMarca(p)"
+                                              aria-label="@($"Recoger {(p.EsCuenta ? "la cuenta" : p.EsFactura ? "la factura" : "el crédito")} {p.Number}")" />
+                            </ColumnaDeDetalle>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Producto" Context="p">
+                                @if (p.EsCuenta) { <span class="texto-tenue">@TextosDeRecogida.ProductoDeCuenta(p.AccountProduct) </span> }
+                                @if (p.EsFactura) { <span class="texto-tenue">Factura </span> }
+                                @p.Number
+                                @if (p.Origin is 2 or 4) { <span class="texto-tenue"> (@TextosDeRecogida.Origen(p.Origin))</span> }
+                            </ColumnaDeDetalle>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Línea" Valor="@(p => p.Line)" />
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Forma de pago" Context="p">
+                                @TextosDeRecogida.Canal(p.Channel)
+                                @if (p.CurrentInstallment?.Sent is { } enviada) { <span class="texto-alerta" title="@enviada.Texto"> · cuota enviada</span> }
+                            </ColumnaDeDetalle>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Días de mora" Valor="@(p => p.DaysPastDue)" Formato="FormatoDeColumna.Entero" />
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Cuota" Formato="FormatoDeColumna.Dinero" Context="p">@TextosDeRecogida.Pesos(p.Installment)</ColumnaDeDetalle>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Para recoger" Formato="FormatoDeColumna.Dinero"
+                                              Context="p">@TextosDeRecogida.Pesos(p.ParaRecoger(_estado.Marcada(p.ProductPublicId)?.InstallmentTreatment))</ColumnaDeDetalle>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="Modo" Context="p">@ModoDe(p)</ColumnaDeDetalle>
+                            <ColumnaDeDetalle TFila="ProductoParaRecogerDto" Titulo="" Context="p">
+                                <Boton Texto="@(_estado.Abiertos.Contains(p.ProductPublicId) ? "Ocultar" : "Detalle")" Variante="VarianteDeBoton.Plano" Pequeno="true"
+                                       AlPulsar="@(() => _estado.Alternar(p.ProductPublicId))" />
+                            </ColumnaDeDetalle>
+                        </ChildContent>
+                        <BajoLaFila Context="p">
+                            <DetalleDelProducto Producto="@p" Tratamiento="@_estado.Marcada(p.ProductPublicId)?.InstallmentTreatment" />
+                        </BajoLaFila>
+                    </TablaDeDetalle>
+                </ValoresDelFormulario>
+            }
+
+            <div class="kpi-grid">
+                <div class="kpi-card"><span class="kpi-label">Total recogido</span><span class="kpi-value">@TextosDeRecogida.Pesos(_estado.Resumen.SelectedTotal)</span></div>
+                @if (_estado.Resumen.NetToDisburse is { } neto)
+                {
+                    <div class="kpi-card"><span class="kpi-label">Neto a girar</span><span class="kpi-value">@TextosDeRecogida.Pesos(neto)</span></div>
+                }
+                <div class="kpi-card"><span class="kpi-label">Cuotas que se liberan</span><span class="kpi-value">@TextosDeRecogida.Pesos(_estado.Resumen.ReleasedInstallments)</span></div>
+                @if (Datos.CuotaNueva is { } cuota)
+                {
+                    <div class="kpi-card"><span class="kpi-label">Cuota del crédito nuevo</span><span class="kpi-value">@TextosDeRecogida.Pesos(cuota)</span></div>
+                }
+            </div>
+            @foreach (var aviso in _estado.Resumen.Warnings)
+            {
+                <p class="aviso aviso-alerta" role="alert">@aviso</p>
+            }
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    /// <summary>El deudor y lo que se sabe del crédito nuevo.</summary>
+    [Parameter, EditorRequired] public DatosParaRecoger Datos { get; set; } = default!;
+
+    /// <summary>Cada cambio de lo marcado o de la simulación.</summary>
+    [Parameter] public EventCallback<SeleccionDeRecogida> SeleccionCambiada { get; set; }
+
+    private static readonly List<OpcionDeLista<int>> Tratamientos =
+        [.. new[] { TextosDeRecogida.CuotaIncluida, TextosDeRecogida.CuotaExcluida }.Select(t => new OpcionDeLista<int>(t, TextosDeRecogida.OpcionDeCuota(t)))];
+
+    private readonly Dictionary<string, List<OpcionDeLista<int>>> _modos = [];
+    private ValoresDelFormulario? _valores;
+    private EstadoDeLosProductosParaRecoger _estado = default!;
+
+    protected override void OnInitialized() => _estado = new(Recogidas, Descargas, Notification);
+
+    protected override Task OnParametersSetAsync() => _estado.TomarAsync(Datos, SeleccionCambiada);
+
+    private RenderFragment ModoDe(ProductoParaRecogerDto p) => __builder =>
+    {
+        @if (!p.Eligible)
+        {
+            <span class="texto-alerta">@TextosDeRecogida.Motivo(p.BlockReason, p.Kind)</span>
+        }
+        else if (_estado.Marcada(p.ProductPublicId) is { } m)
+        {
+            <CampoLista TItem="OpcionDeLista<int>" TValor="int" Obligatorio="true" Opciones="@ModosDe(p)" Valor="@m.Mode" ValorChanged="@((int v) => CambiarModoAsync(p, m, v))"
+                        Deshabilitado="@(p.AdmittedModes.Count < 2 || Datos.SoloLectura)" aria-label="@($"Modo de recogida de {p.Number}")" />
+            @if (m.Mode == TextosDeRecogida.ModoTotal && p.CuotaElegible)
+            {
+                <CampoLista TItem="OpcionDeLista<int>" TValor="int" Obligatorio="true" Opciones="@Tratamientos" Valor="@p.TratamientoDeLaCuota(m.InstallmentTreatment)"
+                            ValorChanged="@((int v) => CambiarTratamientoAsync(p, m, v))" Deshabilitado="@Datos.SoloLectura" aria-label="@($"Cuota causada del crédito {p.Number}")" />
+            }
+            @if (m.Mode is TextosDeRecogida.ModoAbono or TextosDeRecogida.ModoParcial)
+            {
+                <CampoDinero Valor="@m.Amount" ValorChanged="@((decimal? v) => CambiarValorAsync(p, m, v))" Deshabilitado="@Datos.SoloLectura"
+                             aria-label="@(m.Mode == TextosDeRecogida.ModoAbono ? $"Valor del abono a la cuenta {p.Number}" : $"Valor parcial {(p.EsFactura ? "de la factura" : "del crédito")} {p.Number}")" />
+            }
+        }
+        else if (p.InOtherApplication is not null)
+        {
+            <span class="texto-alerta">@TextosDeRecogida.EnOtraSolicitud(p.InOtherApplication)</span>
+        }
+    };
+
+    private static string? QueMarca(ProductoParaRecogerDto p) =>
+        !p.Eligible ? p.BlockMessage : p.EsCuenta ? "Recoger esta cuenta" : p.EsFactura ? "Recoger esta factura" : "Recoger este crédito";
+
+    /// <summary>Los modos que admite: siempre la misma lista para los mismos modos, no una nueva en cada pintado.</summary>
+    private List<OpcionDeLista<int>> ModosDe(ProductoParaRecogerDto p)
+    {
+        var clave = string.Join(',', p.AdmittedModes);
+        if (!_modos.TryGetValue(clave, out var modos))
+            _modos[clave] = modos = [.. p.AdmittedModes.Select(m => new OpcionDeLista<int>(m, TextosDeRecogida.Modo(m)))];
+        return modos;
+    }
+
+    // Un campo del kit puede avisar sin que nadie haya elegido: sólo cuenta un valor distinto del que ya tiene.
+    private Task MarcarAsync(ProductoParaRecogerDto p, bool marcar) =>
+        marcar == (_estado.Marcada(p.ProductPublicId) is not null) ? Task.CompletedTask : _estado.MarcarAsync(p, marcar);
+
+    private Task CambiarModoAsync(ProductoParaRecogerDto p, RecogidaMarcada m, int modo) =>
+        modo == m.Mode ? Task.CompletedTask : _estado.CambiarModoAsync(p, modo);
+
+    private Task CambiarTratamientoAsync(ProductoParaRecogerDto p, RecogidaMarcada m, int tratamiento) =>
+        tratamiento == p.TratamientoDeLaCuota(m.InstallmentTreatment) ? Task.CompletedTask : _estado.CambiarTratamientoAsync(p, tratamiento);
+
+    private Task CambiarValorAsync(ProductoParaRecogerDto p, RecogidaMarcada m, decimal? valor) =>
+        valor == m.Amount ? Task.CompletedTask : _estado.CambiarValorAsync(p, valor);
+
+    private void CambiarFecha(DateOnly fecha)
+    {
+        var nueva = fecha >= EstadoDeLosProductosParaRecoger.Hoy ? fecha : EstadoDeLosProductosParaRecoger.Hoy;
+        if (nueva == _estado.Fecha) return;
+        _estado.Fecha = nueva;
+        _estado.FechaVieja = true;
+    }
+
+    private async Task SimularAsync()
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se simuló")) await _estado.ConsultarAsync();
+    }
+
+    private async Task ImprimirAsync()
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se imprimió")) await _estado.ImprimirAsync();
+    }
+}

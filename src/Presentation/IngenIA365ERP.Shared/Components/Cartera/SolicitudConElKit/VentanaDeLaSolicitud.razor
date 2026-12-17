@@ -1,0 +1,64 @@
+@* Feature 036 (T441): la solicitud de crédito nueva, su corrección y la edición de una radicada con el kit, molde «Trámite con estados», detrás del
+   interruptor (ventana «solicitud-de-credito»). Dibuja sobre EstadoDeLaSolicitudNueva, la misma clase de la versión de hoy: toma, pide y guarda
+   igual. El simulador, los productos que recoge y los datos van cada uno en su archivo; lo que uno cambia y otro muestra pasa por aquí. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>@(!Estado.EsCorreccion ? "Nueva solicitud de crédito" : Estado.EsRadicada ? $"Editar la solicitud radicada {Estado.Original?.Number}" : $"Corregir la solicitud {Estado.Original?.Number ?? "en borrador"}")</h1>
+        <div class="toolbar"><Boton Texto="Volver" AlPulsar="@Estado.Volver" /></div>
+    </div>
+
+    <PasosDeSolicitud Actual="@Estado.Paso" />
+
+    @if (Estado.EsCorreccion)
+    {
+        <IndicadorDeCarga Cargando="@Estado.CargaOriginal.Activa" Texto="Leyendo la solicitud…">
+            @if (Estado.Bloqueo is { } bloqueo)
+            {
+                <p class="aviso aviso-alerta" role="alert">@bloqueo</p>
+            }
+            else if (Estado.Original is { } o)
+            {
+                <p class="texto-apoyo">
+                    @(o.Status == 4 ? "La solicitud fue devuelta para corregir." : o.Radicada ? "La solicitud está radicada y espera decisión: se edita sin devolverla." : "La solicitud está en borrador.")
+                    Puede cambiar: @string.Join(", ", o.EditableGroups.Select(TextosDeOriginacion.GrupoEditable)).
+                    Lo demás queda como está.
+                    @if (o.Radicada)
+                    {
+                        <text>Al guardar se vuelven a correr las validaciones y el enrutamiento, y el cambio queda en su historial con el motivo: quien decide lo ve.</text>
+                    }
+                </p>
+            }
+        </IndicadorDeCarga>
+    }
+    else
+    {
+        <p class="texto-apoyo">@(Estado.Paso == 1
+            ? "Elija la línea, simule y, si el plan le sirve, pulse «Usar en la solicitud»."
+            : "Complete los datos del solicitante y guarde el borrador. Después adjunta los documentos y radica la solicitud.")</p>
+    }
+
+    @if (Estado.MuestraSimulador)
+    {
+        @if (Estado.EsCorreccion)
+        {
+            <p class="texto-tenue">Para cambiar monto, cuotas o fechas, simule y pulse «Usar en la solicitud»; si no simula, quedan las condiciones guardadas.</p>
+        }
+        <SimuladorDeLaSolicitud SimulacionHecha="@Estado.TomarSimulacion" PersonaElegida="@Estado.TomarPersona" Inicial="@Estado.Inicial"
+                                LineaFija="@(Estado.EsCorreccion && !Estado.Edita("Linea"))" CompraInicial="@Estado.CompraInicial" CompraElegida="@(c => Estado.Compra = c)" />
+    }
+
+    @if (Estado.HayDatos)
+    {
+        <PermissionGate Required="Lending.Payoffs.Read">
+            <ProductosQueRecoge Datos="@(new(Estado.SolicitanteElegido, Estado.LineaElegida, Estado.MontoVisible, Estado.CuotaNuevaVisible, Estado.FechaDeDesembolsoVisible,
+                                           Estado.Id, Estado.RecogidasIniciales, !Estado.Edita("Recogidas")))" SeleccionCambiada="@Estado.TomarRecogidas" />
+        </PermissionGate>
+        <DatosDeLaSolicitud Estado="@Estado" AlCambiarElSolicitante="@((PersonSearchPicker.PersonSearchItem? p) => Estado.Solicitante = p)" AlCrearPersona="@Estado.CrearPersona" />
+    }
+</div>
+
+<PersonaDialog @bind-Visible="Estado.MostrarPersona" DocumentoInicial="@Estado.DocumentoInicial" CapturarAutorizacion="true" OnGuardado="@Estado.PersonaGuardadaAsync" />
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaSolicitudNueva Estado { get; set; } = default!;
+}

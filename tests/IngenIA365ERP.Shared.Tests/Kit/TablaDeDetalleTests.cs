@@ -180,4 +180,16 @@ public class TablaDeDetalleTests : PruebaDelKit
 
         escrito.Should().Be("2");
     }
+
+    [Fact]
+    public void Una_fila_desplegada_muestra_lo_suyo_debajo_a_todo_lo_ancho()
+    {
+        var cut = Tabla(Cuotas, p => p.Add(t => t.BajoLaFila, f => $"Detalle de la {f.Numero}").Add(t => t.Desplegada, f => f.Numero == 1));
+
+        var filas = cut.FindAll("tbody tr");
+        filas.Should().HaveCount(3, "la segunda cuota no está desplegada");
+        filas[1].ClassList.Should().Contain("kit-fila-desplegada");
+        filas[1].QuerySelector("td")!.GetAttribute("colspan").Should().Be("3");
+        filas[1].TextContent.Trim().Should().Be("Detalle de la 1");
+    }
 }

@@ -119,6 +119,10 @@ siete veces más en abrir que con cinco tablas simples (etapa 0, `specs/036-esta
 Cuando hay que ordenar o filtrar lo que se consulta, la columna lleva `AlOrdenar` con `Orden` y `AlFiltrar` con `Filtro`: la tabla pone el título que
 se pulsa y el campo bajo él, y la pantalla ordena y filtra sus filas (T436, las líneas de un comprobante contabilizado).
 
+Si una fila despliega algo debajo, a todo lo ancho —el detalle de un producto, un cuadro para adjuntar—, va en `<BajoLaFila Context="f">` y `Desplegada`
+dice cuáles lo muestran; las columnas pasan a ir dentro de `<ChildContent>`. Quien usa la tabla lo abre y lo cierra con un botón en una columna (T441,
+«Productos que recoge» de la solicitud de crédito).
+
 ### Líneas de un documento — `LineasDeDocumento`
 
 Las líneas de una compra, una venta o un comprobante, digitadas con teclado.

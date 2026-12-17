@@ -1,0 +1,100 @@
+@inject NavigationManager Navegacion
+@* Feature 036 (T441): el expediente de una solicitud de crédito con el kit, molde «Trámite con estados», detrás del interruptor (ventana
+   «solicitud-de-credito»). Dibuja sobre EstadoDelExpedienteDeSolicitud, la misma clase de la versión de hoy: lee, radica, decide y anula igual. Lo que
+   una zona hace y otra muestra (asociar un documento cambia «Qué sigue») pasa por aquí. *@
+<div class="pagina">
+    <div class="page-header">
+        <h1>Solicitud @(Estado.Solicitud?.Number ?? "en borrador")</h1>
+        <div class="toolbar">
+            <Boton Texto="Volver" AlPulsar="@(() => Navegacion.NavigateTo("/cartera/solicitudes"))" />
+            @if (Estado.Solicitud is { } abierta)
+            {
+                @if (abierta.Status is 1 or 4 && SeCorrige(abierta))
+                {
+                    <PermissionGate Required="Lending.Applications.Create">
+                        <Boton Texto="@(abierta.Status == 4 ? "Corregir datos" : "Editar")" Icono="e-icons e-edit" AlPulsar="@Corregir" />
+                    </PermissionGate>
+                }
+                @if (abierta.Radicada && SeCorrige(abierta))
+                {
+                    <PermissionGate Required="Lending.Applications.EditSubmitted">
+                        <Boton Texto="Editar radicada" Icono="e-icons e-edit" AlPulsar="@Corregir" />
+                    </PermissionGate>
+                }
+                @if (abierta.Status is 1 or 2 or 3 or 4 or 5)
+                {
+                    <PermissionGate Required="Lending.Applications.Cancel">
+                        <Boton Texto="Anular o desistir…" AlPulsar="@Estado.AbrirCancelacion" />
+                    </PermissionGate>
+                }
+                @if (abierta.Status is 1 or 4)
+                {
+                    <PermissionGate Required="Lending.Applications.Submit">
+                        <Boton Texto="Radicar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Accion.Activa" AlPulsar="@Estado.RadicarAsync" />
+                    </PermissionGate>
+                }
+                @if (abierta.Status == 3 && Estado.Ruta is { CanDecide: true })
+                {
+                    <Boton Texto="Decidir…" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Accion.Activa" AlPulsar="@Estado.AbrirDecision" />
+                }
+                @if (abierta.Status == 5)
+                {
+                    <PermissionGate Required="Lending.Disbursements.Execute">
+                        <Boton Texto="Desembolsar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Navegacion.NavigateTo($"/cartera/desembolsos?solicitud={Id}"))" />
+                    </PermissionGate>
+                }
+            }
+        </div>
+    </div>
+
+    <IndicadorDeCarga Cargando="@Estado.Carga.Activa">
+        @if (Estado.Error is not null) { <p class="aviso aviso-error" role="alert">@Estado.Error</p> }
+        @if (Estado.Solicitud is { } s)
+        {
+            <PasosDeSolicitud Actual="@PasosDeSolicitud.PasoDelEstado(s.Status)" Terminada="@EstadoDelExpedienteDeSolicitud.Terminada(s)" />
+            @if (Estado.QueSigue(s) is { Count: > 0 } pendientes)
+            {
+                <div class="aviso aviso-info que-sigue" role="status">
+                    <strong>Qué sigue</strong>
+                    <ul>@foreach (var p in pendientes) { <li>@p</li> }</ul>
+                </div>
+            }
+            @if (s.BlockedByRestrictiveLists)
+            {
+                <p class="aviso aviso-error">La persona coincide con una lista restrictiva: la solicitud queda bloqueada hasta que el oficial de cumplimiento la libere.</p>
+            }
+            @if (s.Approval is { Expired: true })
+            {
+                <p class="aviso aviso-alerta">La aprobación venció: hay que decidir de nuevo antes de desembolsar.</p>
+            }
+            <CambiosDeLaSolicitud Solicitud="@s" />
+            <CondicionesDeLaSolicitud Solicitud="@s" />
+            <LoRecogido Recogidas="@s.Payoffs" Resumen="@s.PayoffSummary" />
+            <DocumentosDeLaSolicitud Estado="@Estado" Solicitud="@s" AlSubir="@Estado.CargarAdjuntosAsync" AlAsociar="@((AdjuntoDto a) => Estado.AsociarAsync(a))" />
+
+            @* Los documentos para firma van dentro de «Pagaré», como la primera forma de tenerlo; aparte sólo para quien no ve las garantías. *@
+            <PermissionGate Required="Lending.Guarantees.Read">
+                <ChildContent>
+                    <GarantiasDeLaSolicitud Solicitud="@s" Requisitos="@Estado.Requisitos" AlCambiar="@Estado.CargarRequisitosAsync" />
+                </ChildContent>
+                <Fallback>
+                    @if (s.Status is not (6 or 9)) { <DocumentosParaFirmar Solicitud="@s.PublicId" /> }
+                </Fallback>
+            </PermissionGate>
+
+            <EvaluacionDeLaSolicitud Estado="@Estado" Solicitud="@s" AlConsultarCentral="@Estado.ConsultarCentralAsync" AlLlevarASesion="@(() => Navegacion.NavigateTo("/cartera/actas"))" />
+        }
+    </IndicadorDeCarga>
+</div>
+
+<DialogosDelExpediente Estado="@Estado" AlDecidir="@Estado.DecidirAsync" AlCancelar="@Estado.CancelarAsync" />
+
+@code {
+    [Parameter, EditorRequired] public Guid Id { get; set; }
+    [Parameter, EditorRequired] public EstadoDelExpedienteDeSolicitud Estado { get; set; } = default!;
+
+    /// <summary>Hay algo de sus datos que se puede corregir (los documentos y las garantías se cambian aquí mismo).</summary>
+    private static bool SeCorrige(SolicitudDto s) => s.EditableGroups.Any(g => g is not ("Documentos" or "Garantias"));
+
+    private void Corregir() => Navegacion.NavigateTo($"/cartera/solicitudes/{Id}/corregir");
+}

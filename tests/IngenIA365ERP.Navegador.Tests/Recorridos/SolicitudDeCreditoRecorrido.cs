@@ -49,7 +49,7 @@ public sealed class SolicitudDeCreditoRecorrido(ProductoCompleto producto, ITest
         // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, y un monto en pesos enteros no los lleva: «50.000» no se
         // acepta, ni como cincuenta ni como cincuenta mil, y el campo dice qué escribir. Enter no avanza: el cursor se queda y lo escrito queda seleccionado.
         await CursorEnCampoAsync("Monto", "Enter en la línea");
-        var campoDelMonto = simulador.Locator(".kit-campo", new() { HasText = "Monto" });
+        var campoDelMonto = simulador.Locator(".kit-campo", new() { HasTextRegex = new Regex(@"^\s*Monto") });
         await DigitarAsync("50.000", "monto con punto");
         await TeclaAsync("Enter");
         await NoSeHizoNadaAsync(campoDelMonto.Locator("input"), "El punto es el decimal y aquí no van decimales: si son miles, escriba 50000.", "Enter en el monto");

@@ -66,7 +66,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         // ---- Nómina propia: el ingreso es obligatorio y lo dice ----
         await ElegirAsync(Marco(datos, "Forma de pago"), "2", "Nómina propia");
         await Expect(datos).ToContainTextAsync("Con pago por nómina propia digite el ingreso mensual neto");
-        await Expect(datos).ToContainTextAsync("Ingreso mensual del solicitante *");
+        await Expect(datos).ToContainTextAsync(new Regex(@"Ingreso mensual del solicitante\s*\*"));
 
         // ---- Codeudores: el solicitante no entra; otra persona sí, se digita su capacidad y se puede quitar ----
         await CodeudorAsync(coop.DocumentoParaSolicitar!);

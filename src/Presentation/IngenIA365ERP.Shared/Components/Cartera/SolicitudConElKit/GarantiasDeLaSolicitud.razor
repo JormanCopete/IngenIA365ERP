@@ -1,0 +1,125 @@
+@inject GarantiasClient ClienteDeGarantias
+@inject AdjuntosClient Adjuntos
+@inject DescargaDeArchivos Descargas
+@inject INotificationService Notification
+@* Feature 036 (T441): «Garantías y pagaré» del expediente con el kit, sobre EstadoDeGarantiasYPagare, la misma clase de la versión de hoy. Lo que exige la
+   línea se ve desde el borrador; el cuadro de adjuntar se despliega bajo su garantía; el pagaré va en PagareDeLaSolicitud. *@
+<div class="info-card">
+    <h4>Garantías y pagaré</h4>
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa">
+        @if (Requisitos is { } req && (req.Required.Count > 0 || !req.Ready))
+        {
+            <div class="@(req.Ready ? "aviso aviso-ok" : Solicitud.Status == 5 ? "aviso aviso-error" : "aviso aviso-info")" role="status">
+                @if (req.Required.Count > 0)
+                {
+                    <p><strong>Para desembolsar, la línea exige:</strong> @string.Join("; ", req.Required).</p>
+                }
+                @if (req.Ready)
+                {
+                    <p>Está completo.</p>
+                }
+                else
+                {
+                    <p><strong>Falta:</strong></p>
+                    <ul>
+                        @foreach (var falta in req.Pending) { <li>@EstadoDeGarantiasYPagare.Mayuscula(falta.Reason).</li> }
+                        @foreach (var falta in req.Shortfalls) { <li>@falta</li> }
+                    </ul>
+                }
+            </div>
+        }
+        <TablaDeDetalle TFila="GarantiaDto" Filas="@_estado.Garantias" SinFilas="La solicitud no tiene garantías reales registradas." Desplegada="@(g => _estado.AdjuntarA == g.PublicId)">
+            <ChildContent>
+                <ColumnaDeDetalle TFila="GarantiaDto" Titulo="Clase" Valor="@(g => TextosDeDesembolso.ClaseDeGarantia(g.Kind))" />
+                <ColumnaDeDetalle TFila="GarantiaDto" Titulo="Descripción"
+                                  Valor="@(g => g.Description + (g.MortgageRank is { } grado ? $" · hipoteca de grado {grado}" : "") + (g.ValidUntil is { } v ? $" · vigente hasta {v:dd/MM/yyyy}" : ""))" />
+                <ColumnaDeDetalle TFila="GarantiaDto" Titulo="Valor" Formato="FormatoDeColumna.Dinero" Context="g">@TextosDeOriginacion.Pesos(g.Value)</ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="GarantiaDto" Titulo="Admisible" Formato="FormatoDeColumna.Dinero" Context="g">@TextosDeOriginacion.Pesos(g.AdmissibleValue)</ColumnaDeDetalle>
+                <ColumnaDeDetalle TFila="GarantiaDto" Titulo="Estado" Valor="@(g => $"{TextosDeDesembolso.EstadoDeGarantia(g.Status)} · {g.Documents.Count} documento(s)")" />
+                <ColumnaDeDetalle TFila="GarantiaDto" Titulo="" Context="g">
+                    <PermissionGate Required="Lending.Guarantees.Manage">
+                        @foreach (var estado in TextosDeDesembolso.SiguientesEstados(g.Status))
+                        {
+                            <Boton Texto="@($"{TextosDeDesembolso.EstadoDeGarantia(estado)}…")" Variante="VarianteDeBoton.Plano" Pequeno="true"
+                                   Deshabilitado="@_estado.Accion.Activa" AlPulsar="@(() => _estado.AbrirEstado(g, estado))" />
+                        }
+                        @if (g.Status is "Constituted" or "Valid")
+                        {
+                            <Boton Texto="Adjuntar" Variante="VarianteDeBoton.Plano" Pequeno="true"
+                                   AlPulsar="@(() => _estado.AdjuntarA = _estado.AdjuntarA == g.PublicId ? null : g.PublicId)" />
+                        }
+                    </PermissionGate>
+                </ColumnaDeDetalle>
+            </ChildContent>
+            <BajoLaFila Context="g">
+                <SubirSoporte OwnerEntityType="@GarantiasClient.DuenoDeDocumentos" OwnerEntityPublicId="@g.PublicId" OnSubido="@_estado.CargarAsync" />
+            </BajoLaFila>
+        </TablaDeDetalle>
+
+        @if (Solicitud.Status is 1 or 2 or 3 or 4)
+        {
+            <PermissionGate Required="Lending.Guarantees.Manage">
+                <ValoresDelFormulario @ref="_valores">
+                    <div class="form-grid" data-zona-teclado data-siguiente="#registrar-garantia">
+                        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Clase" Obligatorio="true" Opciones="@Clases" @bind-Valor="_estado.Nueva.Clase" />
+                        <CampoTexto Etiqueta="Descripción" Obligatorio="true" Maximo="300" Valor="@_estado.Nueva.Descripcion" ValorChanged="@EscribirDescripcion" AlEscribir="@EscribirDescripcion" />
+                        <CampoDinero Etiqueta="Valor" Obligatorio="true" Minimo="0" @bind-Valor="_estado.Nueva.Valor" />
+                        <CampoFecha TFecha="DateOnly?" Etiqueta="Vigente hasta" @bind-Valor="_estado.Nueva.VigenteHasta" />
+                        @if (_estado.Nueva.Clase == "Mortgage")
+                        {
+                            @* K6b (T1060): la hipoteca lleva su matrícula y su grado; vivienda exige primer grado para desembolsar (Ley 546). *@
+                            <CampoTexto Etiqueta="Matrícula" Maximo="60" @bind-Valor="_estado.Nueva.Matricula" />
+                            <CampoCantidad Etiqueta="Grado" Minimo="1" Maximo="9" Valor="@_estado.Nueva.Grado"
+                                           ValorChanged="@((decimal? v) => _estado.Nueva.Grado = v is >= 1m and <= 9m ? (byte)v : null)" />
+                        }
+                    </div>
+                </ValoresDelFormulario>
+                <div class="toolbar">
+                    <Boton Texto="Registrar garantía" Deshabilitado="@(_estado.Accion.Activa || string.IsNullOrWhiteSpace(_estado.Nueva.Descripcion) || _estado.Nueva.Valor is not > 0)"
+                           AlPulsar="@RegistrarAsync" id="registrar-garantia" />
+                </div>
+            </PermissionGate>
+        }
+
+        <PagareDeLaSolicitud Estado="@_estado" Solicitud="@Solicitud" AlGenerar="@_estado.CambioAsync" AlSubir="@_estado.CargarAsync" AlCrear="@_estado.CrearPagareAsync"
+                             AlFirmar="@_estado.MarcarFirmadoAsync" AlActualizar="@_estado.ActualizarAsync" AlCustodiar="@_estado.CustodiaAsync" />
+    </IndicadorDeCarga>
+</div>
+
+<Dialogo @bind-Visible="_estado.MostrarEstado" Titulo="@($"Pasar a «{TextosDeDesembolso.EstadoDeGarantia(_estado.EstadoNuevo)}»")" Tamano="TamanoDeDialogo.S" Cargando="@_estado.Accion.Activa">
+    <ChildContent>
+        <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="500" Valor="@_estado.Motivo" ValorChanged="@EscribirMotivo" AlEscribir="@EscribirMotivo" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Volver" AlPulsar="@(() => _estado.MostrarEstado = false)" />
+        <Boton Texto="Registrar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(_estado.Accion.Activa || string.IsNullOrWhiteSpace(_estado.Motivo))" AlPulsar="@_estado.CambiarEstadoAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly List<OpcionDeLista<string>> Clases = [.. TextosDeDesembolso.ClasesDeGarantia.Select(c => new OpcionDeLista<string>(c.Valor, c.Texto))];
+
+    [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
+
+    /// <summary>Lo que la línea exige para desembolsar y lo que falta (lo lee la ventana).</summary>
+    [Parameter] public RequisitosParaDesembolsarDto? Requisitos { get; set; }
+
+    /// <summary>Cambió una garantía o el pagaré: la ventana vuelve a leer lo que falta.</summary>
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private ValoresDelFormulario? _valores;
+    private EstadoDeGarantiasYPagare _estado = default!;
+
+    protected override void OnInitialized() => _estado = new(ClienteDeGarantias, Adjuntos, Descargas, Notification);
+
+    protected override Task OnParametersSetAsync() => _estado.TomarAsync(Solicitud, AlCambiar);
+
+    private void EscribirDescripcion(string? texto) => _estado.Nueva.Descripcion = texto;
+
+    private void EscribirMotivo(string? motivo) => _estado.Motivo = motivo;
+
+    private async Task RegistrarAsync()
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se registró la garantía")) await _estado.RegistrarAsync();
+    }
+}

@@ -1,0 +1,38 @@
+@* Feature 036 (T441): para quien decide, lo que se corrigió desde la última devolución y cada edición de la radicada sin devolverla —quién, cuándo, por
+   qué y qué cambió—. *@
+@if (Solicitud.ChangesSinceReturn.Count > 0)
+{
+    <div class="info-card">
+        <h4>Qué cambió desde la devolución</h4>
+        @Tabla(Solicitud.ChangesSinceReturn)
+    </div>
+}
+@if (Solicitud.SubmittedEdits.Count > 0)
+{
+    <div class="info-card">
+        <h4>Ediciones después de radicar (@Solicitud.SubmittedEdits.Count)</h4>
+        @foreach (var edicion in Solicitud.SubmittedEdits)
+        {
+            <p>
+                <strong>@edicion.EditedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</strong> · @edicion.EditedBy · motivo: @edicion.Reason
+                @if (edicion.LevelBefore != edicion.LevelAfter)
+                {
+                    <span class="texto-tenue"> · nivel: @(edicion.LevelBefore ?? "—") → @(edicion.LevelAfter ?? "—")</span>
+                }
+            </p>
+            @Tabla(edicion.Changes)
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public SolicitudDto Solicitud { get; set; } = default!;
+
+    private static RenderFragment Tabla(IReadOnlyList<CambioDeSolicitudDto> cambios) =>
+        @<TablaDeDetalle TFila="CambioDeSolicitudDto" Filas="@cambios">
+            <ColumnaDeDetalle TFila="CambioDeSolicitudDto" Titulo="Grupo" Valor="@(c => c.Group)" />
+            <ColumnaDeDetalle TFila="CambioDeSolicitudDto" Titulo="Dato" Valor="@(c => c.Field)" />
+            <ColumnaDeDetalle TFila="CambioDeSolicitudDto" Titulo="Antes" Valor="@(c => c.Before ?? "—")" />
+            <ColumnaDeDetalle TFila="CambioDeSolicitudDto" Titulo="Ahora" Valor="@(c => c.After ?? "—")" />
+        </TablaDeDetalle>;
+}

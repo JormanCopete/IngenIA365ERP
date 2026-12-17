@@ -2164,6 +2164,8 @@ input[type="checkbox"], input[type="radio"] {
     color: var(--texto-primario);
 }
 .kit-tabla-detalle tr.kit-sin-filas td { color: var(--texto-secundario); }
+/* T441: lo que una fila despliega debajo, a todo lo ancho. */
+.kit-tabla-detalle tr.kit-fila-desplegada > td { padding: var(--pad-sm) var(--pad-md); background: var(--superficie-0); white-space: normal; }
 
 /* Catálogo del kit (/dev/kit, sólo fuera de producción): una sección por componente, cada estado con su nombre encima. */
 .kit-catalogo-seccion { margin-bottom: var(--gap-xl); }

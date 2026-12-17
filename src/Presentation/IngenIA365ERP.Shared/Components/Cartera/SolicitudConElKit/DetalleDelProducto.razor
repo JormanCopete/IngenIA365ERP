@@ -1,0 +1,104 @@
+@* Feature 036 (T441): el detalle desplegable de un producto en «Productos que recoge», con el kit: lo mismo que DetalleDeRecogida —lo que cuesta
+   recogerlo, el modo de intereses con su explicación, la cuota causada y qué se hace con ella, por qué no se puede recoger y los avisos—. No consulta
+   nada: pinta lo que trajo la consulta. *@
+@if (Producto.EsFactura)
+{
+    <div class="form-grid">
+        <div class="campo">
+            <span class="etiqueta-campo">Factura a crédito</span>
+            <span>@Producto.Number@(Producto.InvoiceDate is { } fecha ? $" del {fecha:dd/MM/yyyy}" : "")</span>
+            <span class="etiqueta-campo">Saldo pendiente</span>
+            <span>@TextosDeRecogida.Pesos(Producto.ToPayOff)</span>
+        </div>
+        <div class="campo">
+            <span class="etiqueta-campo">Cómo se recoge</span>
+            <span>Con un recibo de Recaudo sin caja que nace del desembolso: la factura queda pagada (o con el resto, si es parcial) igual que con un pago en la caja.</span>
+        </div>
+    </div>
+}
+else if (Producto.EsCuenta)
+{
+    <div class="form-grid">
+        <div class="campo">
+            <TablaDeDetalle TFila="CuotaDeCuentaParaRecogerDto" Titulo="Cuotas pendientes a la fecha" Filas="@Producto.PendingInstallments"
+                            SinFilas="Sin cuotas pendientes a la fecha proyectada.">
+                <ColumnaDeDetalle TFila="CuotaDeCuentaParaRecogerDto" Titulo="Período" Valor="@(c => c.Period)" />
+                <ColumnaDeDetalle TFila="CuotaDeCuentaParaRecogerDto" Titulo="Vence" Valor="@(c => c.DueDate)" Formato="FormatoDeColumna.Fecha" />
+                <ColumnaDeDetalle TFila="CuotaDeCuentaParaRecogerDto" Titulo="Pendiente" Formato="FormatoDeColumna.Dinero" Context="c">@TextosDeRecogida.Pesos(c.Pending)</ColumnaDeDetalle>
+            </TablaDeDetalle>
+            @if (Producto.PendingInstallments.Count > 0)
+            {
+                <span class="etiqueta-campo">Por cuotas</span>
+                <span>@TextosDeRecogida.Pesos(Producto.ToPayOff)</span>
+            }
+        </div>
+        <div class="campo">
+            <span class="etiqueta-campo">Producto</span>
+            <span>@TextosDeRecogida.ProductoDeCuenta(Producto.AccountProduct) · @Producto.Line</span>
+            <span class="etiqueta-campo">Abono</span>
+            <span>@(Producto.DepositNotAllowedReason ?? "La cuenta admite un abono por el valor que se indique.")</span>
+        </div>
+    </div>
+}
+else
+{
+    <div class="form-grid">
+        <div class="campo">
+            <ValoresPorConcepto Titulo="Lo que cuesta recogerlo" Desglose="@Producto.Desglose(Tratamiento)" RotuloDelTotal="Para recoger" Total="@Producto.ParaRecoger(Tratamiento)" />
+        </div>
+        <div class="campo">
+            <span class="etiqueta-campo">Intereses</span>
+            <span>@TextosDeRecogida.ModoDeIntereses(Producto.InterestMode)</span>
+            @foreach (var renglon in Producto.InterestExplanation.Where(r => !r.EsInformativo && !(SeDeja && r.Installment == Producto.CurrentInstallment?.Number)))
+            {
+                <span class="texto-apoyo">@renglon.Text</span>
+            }
+            @if (Producto.InterestModeExplanation is { } explicacion && !Producto.InterestExplanation.Any(r => r.Kind == "Proportional"))
+            {
+                <span class="texto-tenue">@explicacion</span>
+            }
+            @if (Producto.CurrentInstallment is { } c)
+            {
+                <span class="etiqueta-campo">Cuota causada</span>
+                <span>@TextoDeLaCuota(c, c.Tratamiento(Tratamiento))</span>
+                @if (c.Sent is { } enviada) { <span class="texto-alerta">@enviada.Texto</span> }
+                @if (c.Explicacion(Tratamiento) is { } explicacionDeLaCuota) { <span class="texto-apoyo">@explicacionDeLaCuota</span> }
+                @if (c.NotLeftReason is { } porque) { <span class="texto-tenue">@porque</span> }
+            }
+            <span class="etiqueta-campo">Estado</span>
+            <span>@TextosDeRecogida.Estado(Producto.Status) · @TextosDeRecogida.Origen(Producto.Origin)</span>
+        </div>
+    </div>
+    @foreach (var liberado in Producto.InterestExplanation.Where(r => r.EsInformativo))
+    {
+        <p class="aviso aviso-info">@liberado.Text</p>
+    }
+}
+@if (!Producto.Eligible && Producto.BlockMessage is { } motivo)
+{
+    <p class="aviso aviso-alerta">@motivo</p>
+}
+@if (EnOtra)
+{
+    <p class="aviso aviso-alerta">@TextosDeRecogida.EnOtraSolicitud(Producto.InOtherApplication), que también lo recoge.</p>
+}
+@foreach (var aviso in Producto.Warnings.Where(a => !EnOtra || !a.Contains("que también lo recoge", StringComparison.Ordinal)))
+{
+    <p class="aviso aviso-info">@aviso</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public ProductoParaRecogerDto Producto { get; set; } = null!;
+
+    /// <summary>El tratamiento de la cuota causada que eligió el asesor; nulo, el de la línea.</summary>
+    [Parameter] public int? Tratamiento { get; set; }
+
+    private bool SeDeja => Producto.CurrentInstallment?.Tratamiento(Tratamiento) == TextosDeRecogida.CuotaExcluida;
+
+    private bool EnOtra => !Producto.EsCuenta && !Producto.EsFactura && Producto.InOtherApplication is not null;
+
+    private static string TextoDeLaCuota(CuotaCausadaDeRecogidaDto c, int tratamiento) =>
+        $"Cuota {c.Number}{(c.DueDate is { } vence ? $" (vence el {vence:dd/MM/yyyy})" : "")} por "
+        + $"{TextosDeRecogida.Pesos(tratamiento == TextosDeRecogida.CuotaExcluida ? c.Left ?? c.Amount : c.Amount)}: "
+        + $"{TextosDeRecogida.TratamientoDeCuota(tratamiento).ToLowerInvariant()}.";
+}
