@@ -80,7 +80,6 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Nomina/Novedades.razor = 888
 src/Presentation/IngenIA365ERP.Shared/Pages/Nomina/Pila.razor = 429
 src/Presentation/IngenIA365ERP.Shared/Pages/Nomina/Prima.razor = 872
 src/Presentation/IngenIA365ERP.Shared/Pages/Nomina/Vacaciones.razor = 905
-src/Presentation/IngenIA365ERP.Shared/Pages/Recaudo/Caja.razor = 1780
 src/Presentation/IngenIA365ERP.Shared/Pages/Recaudo/Cajas.razor = 440
 src/Presentation/IngenIA365ERP.Shared/Pages/Recaudo/Configuracion/Conceptos.razor = 618
 src/Presentation/IngenIA365ERP.Shared/Pages/Recaudo/Egresos.razor = 599
