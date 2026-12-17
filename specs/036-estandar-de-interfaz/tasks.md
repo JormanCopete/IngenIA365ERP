@@ -272,9 +272,9 @@ a los 10 días hábiles sin regresos.
       `MotivoDeLaFactura` y `EventosRadianDeLaFactura`. Recorrido nuevo, `VentanasDeComprasRecorrido`, grabado antes de partir. La factura queda
       en 455 líneas, sólo con el dibujo de hoy, como el Estado de cuenta. Capturas idénticas.)*
 - [x] T431 [US5] Compras — versión con el kit detrás del interruptor. *(`Components/Compras/ComprasConElKit/` sobre las mismas clases de estado; un
-      interruptor, `compras`, para las dos pantallas. Los recorridos de Compras pasan con las dos versiones. Digitar, 101 % por tecla; varios pasos
-      pasan de 110 %, y el mayor es Enter en una factura de 30 líneas, 54 → 108 ms, por la lista de la recepción de cada línea: lo decide el dueño en
-      T432. Ver `aprobacion/compras.md`.)*
+      interruptor, `compras`, para las dos pantallas. Los recorridos de Compras pasan con las dos versiones. Digitar, 101 % por tecla. El Enter en
+      una factura de 30 líneas tardaba el doble; con las líneas livianas (2026-12-16, otro PR) quedó en 71 % del de hoy. Algunos pasos cortos siguen
+      por encima de 110 %: lo decide el dueño en T432. Ver `aprobacion/compras.md`.)*
 - [ ] T432 [US5] Compras — validación y retiro.
 - [x] T435 [US5] Comprobante — partir `Pages/Contabilidad/Comprobantes.razor`, `Comprobante.razor` y `Components/Contabilidad/LineasDeComprobante.razor`.
       *(La lógica pasó a `Components/Contabilidad/`: `EstadoDelComprobante` con `GuardadoDelBorrador`, `AccionesDelComprobante`, `MemoriaDelComprobante` y
@@ -283,7 +283,7 @@ a los 10 días hábiles sin regresos.
       partir. Capturas idénticas.)*
 - [x] T436 [US5] Comprobante — versión con el kit detrás del interruptor. *(`Components/Contabilidad/ComprobanteConElKit/` sobre las mismas clases de
       estado; un interruptor, `comprobante-contable`, para el comprobante y la lista. Los recorridos corren con las dos versiones. Con 30 líneas, un
-      Enter baja de 76 a 36 ms; con tres, igual por tecla y unos 20 ms más al abrir una línea: lo decide el dueño en T437. Ver
+      Enter tarda cerca de la mitad; con tres, igual, salvo F3, 10 ms más (con `CampoListaDeLinea`, 2026-12-16): lo decide el dueño en T437. Ver
       `aprobacion/comprobante.md`.)*
 - [ ] T437 [US5] Comprobante — validación y retiro.
 - [ ] T440 [US5] Solicitud de crédito — partir `Pages/Cartera/SolicitudNueva.razor` y `SolicitudDetalle.razor`.

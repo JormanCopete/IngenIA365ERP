@@ -345,7 +345,7 @@
   columna con `Valor`; si no cambió nada, la fila no se dibuja. Sin `Huella`, todo como antes.
 - **La lista de una línea es `CampoListaDeLinea`**, un select del navegador con el marco del kit: en la unidad y la recepción de Compras, y en el cruce, el
   centro y la sucursal del comprobante. Fuera de las líneas sigue `CampoLista`.
-- **Cifras** (tres corridas): el Enter pasó de 200 % a 75 % del de hoy; que aparezcan las 30 líneas, de 132 % a 99 %. Sin listas (compra directa), que
+- **Cifras** (tres corridas): el Enter pasó de 200 % a 71 % del de hoy; que aparezcan las 30 líneas, de 132 % a 101 %. Sin listas (compra directa), que
   aparezcan sigue en 130 %, unos 40 ms. Detalle en `specs/036-estandar-de-interfaz/aprobacion/compras.md`.
 - **Regla: una fila que se queda vieja es peor que una lenta.** Cada dato de la huella lleva una prueba que lo cambia y compara la fila con una
   recién dibujada (`LineasDeLaCompraTests`). Lo que se olvida fácil es lo que cambia por **otra** línea: al tomar una recepción, las opciones de las
