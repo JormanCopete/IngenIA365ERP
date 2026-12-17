@@ -45,7 +45,8 @@ No se vuelven a preguntar.
 - **D-03 — Aspecto.** Las ventanas conservan su distribución actual; sólo se unifican. Nada se rediseña de paso.
 - **D-04 — Convivencia.** La versión nueva de cada ventana convive con la anterior detrás de un interruptor por cooperativa y por usuario; se valida primero
   en la cooperativa de pruebas de producción. Volver atrás es apagar el interruptor, sin desplegar.
-- **D-05 — Fechas.** Caja, Punto de venta y Nueva factura se cambian en febrero de 2027, después del cierre de año.
+- **D-05 — Fechas.** Caja, Punto de venta y Nueva factura se construyen ya, apagadas (decisión del dueño del 2026-12-17, que reemplaza la del
+  2026-12-12: se cambiaban en febrero de 2027, después del cierre de año). Cuándo se encienden lo decide el dueño; no hay fecha.
 
 ## Escenarios de usuario y pruebas
 
@@ -209,7 +210,7 @@ firma la lista de aprobación.
 - **FR-041** El interruptor es por cooperativa y por usuario (D-04); apagarlo devuelve la versión anterior sin desplegar.
 - **FR-042** Por ventana, queda hecha cuando: el recorrido y el guion de teclado pasan igual que antes; digitar no es más lento (tolerancia del 10 %); no
   queda ninguna tabla, campo, lista ni botón directo; ningún archivo pasa de 400 líneas; y el dueño firma la lista de aprobación.
-- **FR-043** Caja, Punto de venta y Nueva factura no se cambian antes de febrero de 2027 (D-05).
+- **FR-043** Las versiones nuevas de Caja, Punto de venta y Nueva factura llegan apagadas; encenderlas, para quien sea, es decisión del dueño (D-05).
 
 ### Conceptos
 

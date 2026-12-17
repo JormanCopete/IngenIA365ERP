@@ -4,7 +4,7 @@
 
 Decisiones cerradas por el dueño el 2026-12-12 (D-01 a D-05 de `spec.md`): las 10 ventanas y su orden; Syncfusion por defecto y, en dinero y líneas,
 sólo si iguala a lo actual; las ventanas conservan su distribución; conviven detrás de un interruptor por cooperativa y por usuario; Caja, Punto de venta
-y Nueva factura, en febrero de 2027.
+y Nueva factura se construyen ya, apagadas, y encenderlas es decisión suya (D-05, cambiada por el dueño el 2026-12-17).
 
 **Numeración**: por etapa. `T00x` apertura, `T01x`–`T02x` etapa 0, `T1xx` etapa 1, `T2xx` etapa 2, `T3xx` etapa 3, `T4xx` etapa 4. `[P]` = se puede hacer
 en paralelo con sus vecinas (archivos distintos, sin dependencia). `[US#]` = la historia de `spec.md` (US1 = etapa 0 … US5 = etapa 4).
@@ -295,7 +295,7 @@ a los 10 días hábiles sin regresos.
       cambia a propósito, en `aprobacion/solicitud-de-credito.md`.)*
 - [ ] T442 [US5] Solicitud de crédito — validación y retiro.
 
-**Ola 4 (08/02 – 26/02; no antes de febrero de 2027, D-05)**
+**Ola 4 (se construye desde el 2026-12-17, apagada; encenderla es decisión del dueño, D-05)**
 
 - [ ] T445 [US5] Nueva factura — partir `Pages/Ventas/NuevaFactura.razor`.
 - [ ] T446 [US5] Nueva factura — versión con el kit detrás del interruptor.
