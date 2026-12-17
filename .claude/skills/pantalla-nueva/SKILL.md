@@ -53,7 +53,7 @@ del módulo (`Services/`) y sus DTO. La forma (zonas, espera, errores, teclado) 
 
 - **Un componente del kit por necesidad**, según la tabla del estándar: `TablaDeDatos`, `TablaDeDetalle`, `LineasDeDocumento`,
   `ArbolDeDatos`, `Dialogo`, `Pestanas`, `CampoTexto`, `CampoNota`, `CampoDinero`, `CampoCantidad`, `CampoFecha`, `RangoDeFechas`,
-  `CampoLista`, `SelectorDeCatalogo`, `CampoCasilla`, `CampoInterruptor`, `SeleccionMultiple`, `Boton`, `BarraDeAcciones`.
+  `CampoLista` (dentro de una línea de documento, `CampoListaDeLinea`), `SelectorDeCatalogo`, `CampoCasilla`, `CampoInterruptor`, `SeleccionMultiple`, `Boton`, `BarraDeAcciones`.
   Los parámetros de cada uno, con ejemplo, están en el manual; si dudas, lee el componente en `Components/Kit/`.
 - **Nunca** `<table>`, `<input>`, `<select>`, `<textarea>` ni `<button>` directos, ni `<InputText>` y parientes, ni el motor de
   Syncfusion de una fila (`SfGrid`, `SfDialog`, `SfTextBox`…), ni `SfSpinner`, `SfToast` o `SfMultiSelect`: para eso están el kit,

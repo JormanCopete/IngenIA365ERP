@@ -2,7 +2,7 @@
    campo de producto; «Agregar línea» deja el foco en la cantidad de la línea nueva; Ctrl+Supr quita la línea donde está el foco. La
    de sólo lectura se muestra también esperando y con error. *@
 <SeccionDelCatalogo Clave="lineas" Titulo="Líneas de un documento"
-                    Descripcion="LineasDeDocumento: la tabla de líneas propia, con el recorrido de Enter, el lector y Ctrl+Supr de las líneas de compra.">
+                    Descripcion="LineasDeDocumento: la tabla de líneas propia, con el recorrido de Enter, el lector y Ctrl+Supr de las líneas de compra. Dentro de una línea, la lista corta es CampoListaDeLinea.">
     <Muestra Estado="Para digitar" Ancha="true">
         <CampoTexto Id="catalogo-producto" Etiqueta="Producto" Placeholder="Código o nombre" @bind-Valor="_producto"
                     Ayuda="Aquí entra cada línea; Enter desde el último campo de una línea vuelve aquí." />
@@ -11,6 +11,9 @@
         </BarraDeAcciones>
         <LineasDeDocumento @ref="_tabla" Lineas="@_lineas" Editable="true" Entrada="catalogo-producto" Prefijo="catalogo">
             <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
+            <ColumnaDeLinea Titulo="Unidad" Context="l">
+                <CampoListaDeLinea TValor="string" Opciones="@DatosDelCatalogo.Unidades" Obligatorio="true" aria-label="Unidad" @bind-Valor="l.Unidad" />
+            </ColumnaDeLinea>
             <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => l.Cantidad = v)"
                             Lector="true" Total="true" Ayuda="La cantidad. Enter pasa al precio." />
             <ColumnaDeLinea Titulo="Precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" Editar="@((l, v) => l.Precio = v)"
@@ -18,6 +21,10 @@
             <ColumnaDeLinea Titulo="Subtotal" Valor="@(l => l.Subtotal)" Formato="FormatoDeColumna.Dinero" Total="true" />
         </LineasDeDocumento>
     </Muestra>
+    <Muestra Estado="Lista de una línea, sin elegir"><CampoListaDeLinea TValor="string" Etiqueta="Centro de la línea" Opciones="@DatosDelCatalogo.Unidades" Placeholder="Sin centro" @bind-Valor="_unidad" /></Muestra>
+    <Muestra Estado="Lista de una línea, cargando"><CampoListaDeLinea TValor="string" Etiqueta="Recepción de la línea" Cargando="true" @bind-Valor="_unidad" /></Muestra>
+    <Muestra Estado="Lista de una línea, con error"><CampoListaDeLinea TValor="string" Etiqueta="Unidad de la línea" Obligatorio="true" Opciones="@DatosDelCatalogo.Unidades" @bind-Valor="_unidad" Error="Elija la unidad." /></Muestra>
+    <Muestra Estado="Lista de una línea, de sólo lectura"><CampoListaDeLinea TValor="string" Etiqueta="Unidad recibida" SoloLectura="true" Opciones="@DatosDelCatalogo.Unidades" Valor="CAJA" /></Muestra>
     <Muestra Estado="De sólo lectura" Ancha="true">
         <LineasDeDocumento Lineas="@_confirmadas" Entrada="catalogo-producto" Prefijo="catalogo-confirmadas">
             <ColumnaDeLinea Titulo="Producto" Valor="@(l => l.Producto)" />
@@ -41,6 +48,7 @@
     private readonly List<DatosDelCatalogo.Linea> _lineas = DatosDelCatalogo.LineasNuevas();
     private readonly List<DatosDelCatalogo.Linea> _confirmadas = DatosDelCatalogo.LineasNuevas();
     private string? _producto;
+    private string? _unidad;
 
     private void Agregar()
     {

@@ -57,7 +57,8 @@
 }
 
 <LineasDeLaCompra @ref="Estado.Grilla" Lineas="@Estado.Lineas" Editable="@Estado.Editable" Prefijo="factura" Catalogo="@Estado.Catalogo"
-                  NotaDeServicio="servicio: no se recibe" Cambio="@Cambio" ElegirProducto="@ElegirProducto" Resumen="@TotalesDelXml">
+                  NotaDeServicio="servicio: no se recibe" Cambio="@Cambio" ElegirProducto="@ElegirProducto" Resumen="@TotalesDelXml"
+                  HuellaDelOrigen="@(l => RecepcionDeLaLinea.Huella(Estado, l))">
     <Origen Context="l"><RecepcionDeLaLinea Estado="@Estado" Linea="@l" Cambio="@Redibujar" /></Origen>
 </LineasDeLaCompra>
 @if (Estado.Editable && Estado.SinRecepcion.Count > 0)

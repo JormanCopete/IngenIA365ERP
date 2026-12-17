@@ -25,6 +25,7 @@ pantalla: las que lo usaban están en la lista de pendientes y se van pasando al
 | Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio (`CampoDeValor`) | El punto es siempre decimal; los miles no se separan («50000») |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | Siempre día/mes/año |
 | Lista corta | `CampoLista` | `SfDropDownList` | Pocas opciones en memoria |
+| Lista corta de una línea | `CampoListaDeLinea` | propio: un select | La unidad o el centro de cada línea de un documento; sólo ahí |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` | Busca en el servidor desde la segunda letra |
 | Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | El rótulo al lado |
 | Selección múltiple | `SeleccionMultiple` | `SfMultiSelect` | Resume lo elegido |
@@ -56,7 +57,7 @@ navegador en inglés, para vigilar que el formato sea el colombiano sea cual sea
 
 ## Lo que todo campo trae
 
-Todos los campos (`CampoTexto`, `CampoNota`, `CampoDinero`, `CampoCantidad`, `CampoFecha`, `RangoDeFechas`, `CampoLista`,
+Todos los campos (`CampoTexto`, `CampoNota`, `CampoDinero`, `CampoCantidad`, `CampoFecha`, `RangoDeFechas`, `CampoLista`, `CampoListaDeLinea`,
 `SelectorDeCatalogo`, `CampoCasilla`, `CampoInterruptor`) tienen los mismos parámetros y se enlazan con `@bind-Valor`:
 
 | Parámetro | Qué hace |
@@ -136,6 +137,10 @@ Las líneas de una compra, una venta o un comprobante, digitadas con teclado.
   una línea vuelve allí, y `Lector` manda allí lo que lee el lector de códigos.
 - Una columna con `Editar` se digita con `CampoDeValor` (dinero o cantidad). Ctrl+Supr quita la línea donde está el foco y la
   papelera de cada fila también.
+- `Huella` hace que cada fila se vuelva a dibujar sólo si cambió algo de ella: con 30 líneas, un Enter deja de redibujarlas todas. Es una función que
+  devuelve, de una línea, **todo** lo que se ve y que no sale de una columna con `Valor`: las opciones de su lista, sus avisos, lo que cambia por otra
+  línea. Una fila que se queda vieja es peor que una lenta: cada dato de la huella lleva su prueba (`LineasDeLaCompraTests`). Sin `Huella`,
+  la tabla entera se dibuja con cada cambio.
 - Si a una línea no le basta una celda por columna (el comprobante: varias seleccionadas, botones propios, saldos bajo la activa), la pantalla dibuja
   las filas en `Filas` y las columnas ponen sólo los títulos. Cada fila va en **su componente**, con un `ShouldRender` que compara lo que se ve de
   ella: así digitar en una no vuelve a dibujar las listas de las otras. `LineaDelComprobante` es el ejemplo.
@@ -292,6 +297,19 @@ Con la lista cerrada, Enter pasa al campo siguiente, como en un select (036, T41
 abierta, Enter elige.
 `FueraDelRecorrido` hace que Enter y Tab la pasen de largo: se elige con el ratón (036, T431). Es para la lista que casi nunca se cambia y que
 estorbaría al digitar, como la unidad de una línea.
+
+### Lista corta dentro de una línea — `CampoListaDeLinea`
+
+La unidad, la recepción o el centro de **cada línea** de un documento. Va sólo ahí; en encabezados, filtros y diálogos va `CampoLista`.
+
+```razor
+<CampoListaDeLinea TValor="Guid" Opciones="@_unidades" Valor="@l.Unidad" ValorChanged="@(v => CambiarUnidadAsync(l, v))" Obligatorio="true" />
+```
+
+Es el select del navegador con el marco, el error y las medidas del kit. `CampoLista` cuesta unos 5 ms al nacer: una no se nota, treinta a la vez
+sí (036, 2026-12-16). Las opciones son siempre `OpcionDeLista<T>`. Tiene `Cargando`, `SoloLectura`, `Deshabilitado` y `FueraDelRecorrido`, y el
+mismo teclado: Enter avanza, Alt+↓ la abre, las flechas o escribir eligen. Muestra siempre lo que dice `Valor`: si la pantalla no acepta lo elegido,
+vuelve a lo anterior. No busca dentro de la lista: si son tantas opciones que hay que buscar, no es una lista corta.
 
 ### Catálogo grande con búsqueda — `SelectorDeCatalogo`
 

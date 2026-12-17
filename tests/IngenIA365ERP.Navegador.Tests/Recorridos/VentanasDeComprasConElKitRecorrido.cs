@@ -137,14 +137,15 @@ public sealed class VentanasDeComprasConElKitRecorrido(ProductoCompleto producto
         await Expect(Contenido.Locator(".persona-chip")).ToContainTextAsync(coop.DocumentoDelProveedor);
         await Expect(Lineas).ToHaveCountAsync(2);
         var origen = Lineas.Nth(0).Locator(".kit-campo:has([aria-label='Recepción de la línea'])");
-        await Expect(origen.Locator("input").First).ToHaveValueAsync(new Regex(Regex.Escape(recepcion) + ".*por facturar 4 UND"));
+        await Expect(origen.Locator("select option:checked")).ToHaveTextAsync(new Regex(Regex.Escape(recepcion) + ".*por facturar 4 UND"));
         await Expect(Lineas.Nth(0)).ToContainTextAsync(new Regex(@"queda por facturar 4 UND .*recibido a 2[.,]500"));
         await Expect(Lineas.Nth(1)).ToContainTextAsync("Elija el producto");
         await NadaEncimadoAsync("con el XML leído");
-        await CapturaAsync("factura-xml", [.. Fechas(Contenido), RenglonesConFecha(Contenido), Contenido.Locator(".kit-campo").Filter(new() { HasText = "Recepción del proveedor" })]);
+        // El número de la recepción depende de cuántas hayan hecho antes los demás recorridos.
+        await CapturaAsync("factura-xml", [.. Fechas(Contenido), RenglonesConFecha(Contenido), origen, Contenido.Locator(".kit-campo").Filter(new() { HasText = "Recepción del proveedor" })]);
 
         await Contenido.Locator("#factura-linea-1-cantidad").ScrollIntoViewIfNeededAsync();
-        await CapturaAsync("factura-xml-lineas", [.. Fechas(Contenido), RenglonesConFecha(Contenido), Contenido.Locator(".kit-campo").Filter(new() { HasText = "Recepción del proveedor" })]);
+        await CapturaAsync("factura-xml-lineas", [.. Fechas(Contenido), RenglonesConFecha(Contenido), origen, Contenido.Locator(".kit-campo").Filter(new() { HasText = "Recepción del proveedor" })]);
 
         // ---- Sin el producto de la línea no guarda ----
         await TeclaAsync("F9");

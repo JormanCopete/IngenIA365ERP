@@ -7,7 +7,8 @@
 @implements IGrillaDeCompra
 
 @* 2026-12-10 (pedido del dueño): las líneas de la recepción, la factura del proveedor y la compra directa, iguales en las tres. Salió de la
-   compra directa, que era la que funcionaba bien: cantidad, precio y descuento con CampoDeValor (el punto es el decimal: «15.680» es 15,68),
+   compra directa, que era la que funcionaba bien: cantidad, precio y descuento con CampoDeValor (el punto es el decimal: «15.680» es 15,68
+   en la cantidad; en el precio sólo caben dos decimales y el campo no lo acepta),
    Enter recorre cantidad → precio → descuento y vuelve al producto (data-enter="avanza"), el subtotal de cada línea y el de todas a la vista
    mientras se digita, la unidad se elige si el producto tiene varias de compra, y nada va al servidor por cada campo: la pantalla guarda con
    F9 o al confirmar. Lo que cambia por pantalla —la columna de la orden o la recepción, el lote, las columnas de lo confirmado, el XML— entra

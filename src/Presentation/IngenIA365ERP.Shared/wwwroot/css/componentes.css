@@ -2178,9 +2178,18 @@ input[type="checkbox"], input[type="radio"] {
 .lineas-del-kit { min-width: 0; }
 .grilla-lineas .kit-campo .e-input-group { margin: 0; }
 .grilla-lineas .kit-campo { min-width: 7rem; }
-.grilla-lineas .kit-campo:has(.e-ddl) { min-width: 9.5rem; }
+.grilla-lineas .kit-campo:has(.kit-lista-de-linea) { min-width: 9.5rem; }
 .grilla-lineas .celda-doble > .kit-campo { flex: 1 1 0; min-width: 6rem; }
-.grilla-lineas .celda-doble > .kit-campo:has(.e-ddl) { min-width: 8.5rem; }
+.grilla-lineas .celda-doble > .kit-campo:has(.kit-lista-de-linea) { min-width: 8.5rem; }
+/* La lista de una línea es un select: con el alto, la letra y el fondo de los demás campos del kit, que los pone Syncfusion. */
+.kit-campo .kit-lista-de-linea { flex: 0 0 auto; box-sizing: border-box; width: 100%; min-width: 0; height: 30px; padding: 0 var(--pad-sm);
+    border: 1px solid var(--color-sf-border); border-bottom-color: var(--color-sf-border-alt); border-radius: var(--radio-sm);
+    background: var(--color-sf-content-bg-color-alt1); color: var(--color-sf-content-text-color); font-family: var(--e-font-family, inherit); font-size: 14px;
+    text-overflow: ellipsis; }
+.kit-campo .kit-lista-de-linea option { background: var(--superficie-1); color: var(--texto-primario); }
+.kit-campo .kit-lista-de-linea:focus-visible { outline: none; border-bottom: 2px solid var(--borde-foco); }
+.kit-campo .kit-lista-de-linea:disabled { color: var(--texto-tenue); opacity: 1; }
+.kit-campo.kit-con-error .kit-lista-de-linea { border-color: var(--peligro); background: var(--peligro-fondo); }
 .grilla-lineas td[data-enter="propio"] > .kit-campo { min-width: 12rem; }
 .lineas-del-kit tr.linea-activa > td.numero-de-linea { color: var(--texto-primario); }
 .grilla-lineas .kit-campo .campo-valor { width: 8.5rem; }

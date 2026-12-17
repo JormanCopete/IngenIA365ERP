@@ -20,6 +20,8 @@
 
 @code {
     private readonly List<ColumnaDeLinea<TLinea>> _columnas = [];
+    /// <summary>Por línea —por referencia: dos pueden decir lo mismo—, su fila y cuántas veces se digitó en ella.</summary>
+    private readonly Dictionary<object, Seguimiento> _seguimiento = new(ReferenceEqualityComparer.Instance);
     private string? _enfocar;
 
     /// <summary>Las líneas de la pantalla. El componente las cambia en su sitio y avisa con <see cref="Cambio"/>.</summary>
@@ -50,6 +52,14 @@
 
     /// <summary>Las líneas que piden atención (sin producto, sin unidad): se ven en amarillo.</summary>
     [Parameter] public Func<TLinea, bool>? EnAlerta { get; set; }
+
+    /// <summary>
+    /// Lo que se ve de una línea en las columnas de contenido propio, como un valor que se pueda comparar (una tupla). Con ella, cada línea se
+    /// vuelve a dibujar sólo si cambió algo suyo. Los valores de las demás columnas los compara el kit. Tiene que incluir <b>todo</b> lo que
+    /// esos contenidos leen, también lo que cambia por otra línea, y las listas que cambian por dentro van como texto: lo que falte se
+    /// queda viejo en la pantalla. Sin ella, todas se dibujan siempre.
+    /// </summary>
+    [Parameter] public Func<TLinea, object?>? Huella { get; set; }
 
     /// <summary>Mientras la pantalla trae o guarda las líneas: las cubre el indicador de carga.</summary>
     [Parameter] public bool Cargando { get; set; }
@@ -86,6 +96,7 @@
         Lineas.RemoveAt(indice);
         LineaActiva = -1;
         _enfocar = "#" + Entrada;
+        StateHasChanged();
         await Cambio.InvokeAsync();
     }
 
@@ -100,10 +111,33 @@
             StateHasChanged();
     }
 
-    internal async Task CambiarAsync(System.Action cambio)
+    /// <summary>Las columnas a la vista, en orden, y lo que de ellas se ve en cada fila.</summary>
+    internal IReadOnlyList<ColumnaDeLinea<TLinea>> Visibles { get; private set; } = [];
+
+    internal string FirmaDeLasColumnas { get; private set; } = "";
+
+    internal sealed class Seguimiento { public int Digitada { get; set; } }
+
+    internal Seguimiento SeguimientoDe(TLinea linea)
+    {
+        if (linea is null) return new();
+        if (!_seguimiento.TryGetValue(linea, out var suyo)) _seguimiento[linea] = suyo = new();
+        return suyo;
+    }
+
+    /// <summary>El foco entró a la línea: se pintan la que lo tenía y ésta.</summary>
+    internal void Activar(int indice)
+    {
+        if (LineaActiva == indice) return;
+        LineaActiva = indice;
+        StateHasChanged();
+    }
+
+    internal async Task CambiarAsync(TLinea linea, System.Action cambio)
     {
         cambio();
-        // La celda la pinta su columna, que no se repinta: los totales y el pie se repintan desde aquí.
+        SeguimientoDe(linea).Digitada++;
+        // La celda la pinta su columna, que no se repinta: la línea, los totales y el pie se repintan desde aquí.
         StateHasChanged();
         await Cambio.InvokeAsync();
     }
@@ -111,6 +145,8 @@
     private RenderFragment Tabla => __builder =>
     {
         var columnas = _columnas.Where(c => c.Visible).ToList();
+        Visibles = columnas;
+        FirmaDeLasColumnas = string.Join('\u001f', columnas.Select(c => c.Firma));
         <IndicadorDeCarga Cargando="@Cargando">
         <div class="lineas-del-comprobante lineas-comerciales kit-lineas">
             @if (Error is { Length: > 0 } error)
@@ -131,7 +167,7 @@
                             }
                             @foreach (var columna in columnas)
                             {
-                                <th scope="col" class="@ClaseDe(columna)" title="@columna.Ayuda">@columna.Titulo</th>
+                                <th scope="col" class="@columna.Clase" title="@columna.Ayuda">@columna.Titulo</th>
                             }
                             @if (Editable) { <th scope="col"><span class="visualmente-oculto">@(Filas is null ? "Quitar" : "Acciones")</span></th> }
                         </tr>
@@ -144,23 +180,7 @@
                         @Filas
                         @for (var i = 0; Filas is null && i < Lineas.Count; i++)
                         {
-                            var indice = i;
-                            var linea = Lineas[i];
-                            <tr class="@ClaseDeFila(indice, linea)" data-zona-teclado data-linea data-siguiente="@("#" + Entrada)" data-enter="avanza"
-                                @onfocusin="@(() => LineaActiva = indice)" @onkeydown="@(e => TeclaEnLineaAsync(e, indice))">
-                                <td>@(indice + 1)</td>
-                                @foreach (var columna in columnas)
-                                {
-                                    <td class="@ClaseDe(columna)">@columna.Celda(linea, indice, Editable)</td>
-                                }
-                                @if (Editable)
-                                {
-                                    <td>
-                                        <Boton Variante="VarianteDeBoton.Plano" Icono="e-icons e-trash" tabindex="-1" title="Quitar la línea (Ctrl+Supr)"
-                                               aria-label="@($"Quitar la línea {indice + 1}")" AlPulsar="@(() => QuitarAsync(indice))" />
-                                    </td>
-                                }
-                            </tr>
+                            <FilaDeDocumento @key="@SeguimientoDe(Lineas[i])" Tabla="this" Linea="@Lineas[i]" Indice="@i" />
                         }
                     </tbody>
                 </table>
@@ -181,9 +201,7 @@
         return string.Join(" · ", partes);
     }
 
-    private static string? ClaseDe(ColumnaDeLinea<TLinea> columna) => MedidasDelKit.EsNumerica(columna.Formato) ? "numero" : null;
-
-    private string? ClaseDeFila(int indice, TLinea linea)
+    internal string? ClaseDeFila(int indice, TLinea linea)
     {
         var activa = indice == LineaActiva;
         var alerta = EnAlerta?.Invoke(linea) == true;
@@ -196,7 +214,7 @@
         };
     }
 
-    private async Task TeclaEnLineaAsync(KeyboardEventArgs e, int indice)
+    internal async Task TeclaEnLineaAsync(KeyboardEventArgs e, int indice)
     {
         if (Editable && CtrlSuprEnLaFila && e.CtrlKey && e.Key == "Delete") await QuitarAsync(indice);
     }
