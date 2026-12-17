@@ -16,8 +16,8 @@ using Microsoft.EntityFrameworkCore;
 namespace IngenIA365ERP.Application.Receipts.Sessions;
 
 // 2026-12-03 (pedido del dueño): al arquear para cerrar, el cajero elige a dónde va el efectivo que contó: queda en la caja, se le entrega a la caja principal
-// o se lleva a la caja fuerte. La caja cierra sin esperar a nadie. La entrega a la caja principal queda por recibir en la sesión que la principal tiene abierta
-// ese día; la principal la cuenta y, si no cuadra, la diferencia queda a cargo de quien la entregó (o al gasto, Caja.FaltanteDelArqueoSencillo) o a sobrantes,
+// o se lleva a la caja fuerte. La caja cierra sin esperar a nadie. La entrega a la caja principal queda por recibir en la sesión que la principal tiene de
+// ese día, aunque haya quedado olvidada (2026-12-17), o en la que tenga abierta después; la principal la cuenta y, si no cuadra, la diferencia queda a cargo de quien la entregó (o al gasto, Caja.FaltanteDelArqueoSencillo) o a sobrantes,
 // porque su caja ya cerró con su arqueo. La principal no cierra mientras la tenga por recibir y la entrega del cierre no se devuelve. Llevarlo a la caja
 // fuerte es el retiro de siempre, con las mismas reglas (quién usa la caja fuerte, el custodio) y contado por denominaciones. Sale todo el efectivo contado.
 // (nuevo)
@@ -56,7 +56,7 @@ public static class SalidaDelEfectivoAlCerrar
         entrega.Kind == CashMovementKindR.DeliveryToBox && origen.ClosedAt is { } cerro && entrega.MovedAt >= cerro;
 
     /// <summary>
-    /// Valida la salida antes de arquear, sin escribir: el efectivo contado (por denominaciones o por total), y la caja principal abierta ese día o la caja
+    /// Valida la salida antes de arquear, sin escribir: el efectivo contado (por denominaciones o por total), y la caja principal que lo recibe o la caja
     /// fuerte que esta caja puede usar, contado por denominaciones y con su custodio. Sin salida o sin efectivo contado no sale nada (nulo).
     /// </summary>
     internal static async Task<Result<Plan?>> PrepararAsync(IApplicationDbContext db, ParametrosDeCaja parametros, SegregacionDeRecaudo segregacion,
@@ -83,9 +83,9 @@ public static class SalidaDelEfectivoAlCerrar
                 return Falla("Esta oficina no trabaja con caja principal: deje el efectivo en la caja o llévelo a la caja fuerte.");
             if (cajaPrincipal == sesion.CashBoxId)
                 return Falla("Esta es la caja principal: deje el efectivo en la caja o llévelo a la caja fuerte.");
-            var abierta = await DestinosDelEfectivo.SesionDeLaCajaPrincipalAsync(db, sesion, cajaPrincipal, ct);
+            var abierta = await DestinosDelEfectivo.SesionQueRecibeElCierreAsync(db, sesion, cajaPrincipal, ct);
             if (abierta is null)
-                return Falla("La caja principal no está abierta hoy: deje el efectivo en la caja o llévelo a la caja fuerte.");
+                return Falla("La caja principal no está abierta: deje el efectivo en la caja o llévelo a la caja fuerte.");
             if (await segregacion.MismaPersonaAsync(sesion.CashierUserId, abierta.CashierUserId, ct))
                 return Falla("Usted también atiende la caja principal y no puede recibir su propia entrega: deje el efectivo en la caja o llévelo a la caja fuerte.");
             var principal = await db.ReceiptsCashSessions.FirstAsync(s => s.Id == abierta.Id, ct);

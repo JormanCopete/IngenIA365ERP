@@ -1,6 +1,10 @@
 @using IngenIA365ERP.Shared.Services.Recaudo
 @* Feature 036 (T426): lo que cada modo del arqueo pide en el paso 2, con el kit: a dónde va el efectivo al cerrar y quién lo recibe, el
    motivo de la corrección, el testigo y el acta. Las mismas reglas de EstadoDelCierreDeCaja que la versión de hoy. *@
+@if (Estado.AvisoSinPrincipal is { } sinPrincipal)
+{
+    <p class="aviso aviso-alerta">@sinPrincipal</p>
+}
 @if (Estado.OpcionesDeSalida().Any())
 {
     <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Al cerrar, el efectivo" Obligatorio="true" Ancho="true" Nota="@Estado.AyudaDeLaSalida"

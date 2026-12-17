@@ -89,7 +89,8 @@ public sealed class RegisterClosingCountCommandHandler(
             new[] { sesion.Id, principal?.Id ?? sesion.Id }.Distinct().OrderBy(i => i).Select(i => (long)i).ToList(), ct: ct);
         if (salida.Value?.Boveda is { } boveda) await cerrojo.BloquearAsync(NivelDeRecaudo.Boveda, TablasDeRecaudo.Bovedas, [boveda.Id], ct: ct);
         if (principal is not null
-            && await db.ReceiptsCashSessions.AsNoTracking().Where(s => s.Id == principal.Id).Select(s => s.Status).FirstAsync(ct) != CashSessionState.Open)
+            && await db.ReceiptsCashSessions.AsNoTracking().Where(s => s.Id == principal.Id).Select(s => s.Status).FirstAsync(ct)
+                is not (CashSessionState.Open or CashSessionState.ForgottenOpen))
             return Result.Failure<CashCountDto>(ErroresDeRecaudo.MovimientoInvalido(
                 "La caja principal acaba de cerrar: deje el efectivo en la caja o llévelo a la caja fuerte."));
 
@@ -366,7 +367,8 @@ internal static class PrecondicionesDelCierre
         // 2026-12-01, Caja.EntregaConConfirmacion: ninguna de las dos cajas cierra con entregas por recibir.
         if (await EntregasEntreCajas.BloqueoDelCierreAsync(db, sesion.Id, ct) is { } bloqueo) return Falla(ErroresDeRecaudo.MovimientoInvalido(bloqueo));
         // 2026-12-03 (pedido del dueño): la caja principal tampoco cierra con retiros del punto de venta por recibir (Caja.PuntoDeVentaEntregaALaCajaPrincipal).
-        if (sender is not null && !olvidada && await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(db, sender, parametros, sesion, ct) is { } delPunto)
+        // 2026-12-17 (pedido del dueño): tampoco cuando su cajero la cierra olvidada, al día siguiente; hasta ese día cerraba y la entrega quedaba sin recibir.
+        if (sender is not null && await EntregasDelPuntoDeVenta.BloqueoDelCierreAsync(db, sender, parametros, sesion, ct) is { } delPunto)
             return Falla(ErroresDeRecaudo.MovimientoInvalido(delPunto));
         return Result.Success((sesion, olvidada));
 
