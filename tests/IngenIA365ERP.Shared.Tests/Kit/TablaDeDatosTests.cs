@@ -66,6 +66,19 @@ public class TablaDeDatosTests : PruebaDelKit
     }
 
     [Fact]
+    public void Con_muchas_columnas_cada_una_dice_cual_de_los_cuatro_anchos_le_toca()
+    {
+        // T436: diez columnas repartidas por igual quedaban de 100 px y el título «Comprobante» salía cortado.
+        var cut = Render<TablaDeDatos<Banco>>(p => p.Add(t => t.Filas, Bancos)
+            .AddChildContent<Columna<Banco>>(c => c.Add(x => x.Campo, nameof(Banco.Nombre)).Add(x => x.Titulo, "Nombre").Add(x => x.Ancho, AnchoDeColumna.Amplia)));
+
+        var columna = cut.FindComponent<GridColumn>().Instance;
+        columna.Width.Should().Be("320");
+        columna.ClipMode.Should().Be(ClipMode.EllipsisWithTooltip, "lo que no cabe se lee al pasar el ratón");
+        Enum.GetValues<AnchoDeColumna>().Select(MedidasDelKit.AnchoDe).Should().Equal(null, "110", "150", "220", "320");
+    }
+
+    [Fact]
     public void Se_le_recuerda_a_la_persona_el_tamano_que_eligio()
     {
         JSInterop.Setup<string?>("localStorage.getItem", TamanoDePaginaRecordado.ClaveDe(null)).SetResult("50");

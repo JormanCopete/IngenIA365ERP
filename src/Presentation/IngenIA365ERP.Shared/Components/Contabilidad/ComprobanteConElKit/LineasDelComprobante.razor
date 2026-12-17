@@ -59,6 +59,9 @@
     /// <summary>El campo donde está el cursor (Account, Person, CrossDocument, CostCenter, Branch, Amount, TaxBase, Detail).</summary>
     [Parameter] public EventCallback<string> OnCampo { get; set; }
 
+    /// <summary>Cambió la línea activa o cuántas hay seleccionadas: el panel de saldos, el pie y los atajos lo muestran. Se avisa después de pintar.</summary>
+    [Parameter] public EventCallback OnLineaActiva { get; set; }
+
     /// <summary>«Ventana F2» (Accounting.VoucherSearchMode): la cuenta sólo lee el código y F2 busca en una ventana.</summary>
     [Parameter] public bool BuscaEnVentana { get; set; }
 
@@ -74,6 +77,7 @@
     private OpcionesDeLasLineas _opciones = default!;
     private EstadoDeLasLineas _estado = default!;
     private bool _puedeCrearPersona;
+    private (Guid? Activa, int Numero, int Seleccionadas) _avisada;
 
     /// <summary>Un comprobante que ya no se digita no llega aquí: sus líneas se consultan.</summary>
     bool IPantallaDeLineas.SoloLectura => false;
@@ -130,7 +134,17 @@
         if (ahora != _opciones) _opciones = ahora;
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _estado.Foco.AplicarAsync(HayActiva ? _estado.Seleccion.Indice : null);
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Presionar el número de una línea no lleva el cursor a ningún campo: sin este aviso, OnCampo no llega y la ventana sigue en la línea anterior.
+        var ahora = (Activa?.Clave, NumeroActivo, Seleccionadas);
+        if (ahora != _avisada)
+        {
+            _avisada = ahora;
+            await OnLineaActiva.InvokeAsync();
+        }
+        await _estado.Foco.AplicarAsync(HayActiva ? _estado.Seleccion.Indice : null);
+    }
 
     private Task Campo(string campo)
     {

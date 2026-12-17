@@ -2182,7 +2182,6 @@ input[type="checkbox"], input[type="radio"] {
 .grilla-lineas .celda-doble > .kit-campo { flex: 1 1 0; min-width: 6rem; }
 .grilla-lineas .celda-doble > .kit-campo:has(.e-ddl) { min-width: 8.5rem; }
 .grilla-lineas td[data-enter="propio"] > .kit-campo { min-width: 12rem; }
-.lineas-del-kit tr.linea-activa > td.numero-de-linea { color: var(--texto-primario); }
 .grilla-lineas .kit-campo .campo-valor { width: 8.5rem; }
 .grilla-lineas .celda-con-boton > .e-btn, .grilla-lineas .celda-doble > .e-btn { flex: 0 0 auto; }
 .ventana-pie-avisos { max-height: 18vh; overflow-y: auto; padding: var(--pad-sm) var(--pad-md) 0; }

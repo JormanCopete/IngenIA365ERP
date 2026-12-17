@@ -94,6 +94,7 @@ public sealed class ComprobanteRecorrido(ProductoCompleto producto, ITestOutputH
         await Expect(pie).ToContainTextAsync("3 líneas");
         await Expect(pie).ToContainTextAsync("Sin guardar");
         await ListaAsync();
+        await Expect(contenido).Not.ToContainTextAsync("no cuadra"); // la validación del comprobante ya cuadrado
         await FotoAsync("con-lineas-y-saldos", Fechas(contenido));
 
         // ---- F9 guarda el borrador ----
