@@ -67,7 +67,8 @@ type CatalogoDeServicios struct {
 	Destino *Destino `json:"destino"`
 }
 
-// VehiculoDelCatalogo es un vehículo vivo del que la persona es propietaria, con el precio vigente de cada servicio suscrito.
+// VehiculoDelCatalogo es un vehículo vivo del que la persona es propietaria, con el precio de cada servicio de
+// facturación: el pactado de la suscripción o el de la lista de la cooperativa, con impuestos. Sin precio no se puede pagar.
 type VehiculoDelCatalogo struct {
 	Placa              string             `json:"placa"`
 	NumeroInterno      string             `json:"numeroInterno"`

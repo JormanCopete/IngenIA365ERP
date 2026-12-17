@@ -10,7 +10,7 @@ export interface VehiculoDelCatalogo {
   placa: string
   numeroInterno: string
   lateral: string | null
-  /** El precio vigente de cada servicio suscrito, por código. */
+  /** El precio de cada servicio de facturación, por código: el de la suscripción o el de la cooperativa. Sin precio no se paga. */
   preciosPorServicio: Record<string, number>
 }
 
@@ -50,23 +50,32 @@ export interface RenglonElegido {
   valor: string
 }
 
-/** El precio fijo del renglón (el de la suscripción del vehículo), o null si se escribe. */
+/** El precio fijo del renglón para el vehículo, o null si no lo tiene. */
 export function precioFijo(r: Pick<RenglonElegido, 'servicio' | 'vehiculo'>): number | null {
   const p = r.vehiculo?.preciosPorServicio[r.servicio.codigo]
   return p && p > 0 ? Math.round(p) : null
+}
+
+/** El servicio de facturación no tiene precio para el vehículo elegido: el valor lo pone la cooperativa, no el asociado. */
+export function sinPrecio(r: Pick<RenglonElegido, 'servicio' | 'vehiculo'>): boolean {
+  return r.servicio.tipo === 'Facturacion' && r.vehiculo !== null && precioFijo(r) === null
 }
 
 /** El valor del renglón en pesos enteros, o NaN. */
 export function valorDelRenglon(r: RenglonElegido): number {
   const fijo = precioFijo(r)
   if (fijo !== null) return fijo
+  if (r.servicio.tipo === 'Facturacion') return Number.NaN
   const limpio = r.valor.replace(/[.\s$]/g, '')
   return /^\d{1,12}$/.test(limpio) ? Number(limpio) : Number.NaN
 }
 
+export const SIN_PRECIO = 'Este servicio no tiene un precio para ese vehículo. Consulta con tu cooperativa.'
+
 /** El problema del renglón, o null. */
 export function problemaDelRenglon(r: RenglonElegido): string | null {
   if (r.servicio.tipo === 'Facturacion' && !r.vehiculo) return 'Elige el vehículo.'
+  if (sinPrecio(r)) return SIN_PRECIO
   const v = valorDelRenglon(r)
   if (!Number.isFinite(v) || v <= 0) return 'Escribe un valor en pesos, sin decimales.'
   if (r.servicio.valorMaximo && v > Math.floor(r.servicio.valorMaximo)) return 'El valor supera el máximo de este servicio.'

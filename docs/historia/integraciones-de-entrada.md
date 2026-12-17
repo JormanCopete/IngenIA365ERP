@@ -37,6 +37,8 @@
     (un registro por renglón, `{referencia}-{n}`, claves `SERVICE:{F|R}:{código}:{vehículo}`) y `service-payments/{id}`; el destino de pasarela es el
     concepto publicado `VehicleService`. El satélite hace un intento sólo de servicios y la PWA la pantalla `/cooperativa/servicios`. La conciliación
     de la pasarela arma los mismos registros (`RegistrosDelPagoDelCanal`): nada se registra dos veces.
+    Desde el 2026-12-16 (decisión del dueño) el asociado **no escribe el valor de un servicio facturable**: es el pactado de la suscripción o el de
+    Comercial con impuestos (`PrecioDeServicioDelCanal`); sin precio, `Canal.Pago.SinPrecio`. El cliente `Canal` nace al publicar el concepto.
   - Pantallas `/admin/integraciones-entrada` y `/admin/integraciones-entrada/transacciones`; permisos `Integration.Inbound.View`, `.ManageClients`,
     `.Reprocess`. Migraciones aditivas `IntegracionesDeEntradaAdmin` (admin) e `IntegracionesDeEntrada` (cooperativa). Manual del integrador y de la
     cooperativa: `docs/manual/integraciones-de-entrada.md`; contrato `specs/033-integraciones-de-entrada/contracts/api-integraciones.md`.
