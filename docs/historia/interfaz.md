@@ -311,4 +311,9 @@
   documento y la volvía a meter, y el navegador no da un clic cuando el botón presionado cambió de sitio. Ahora la línea queda activa al presionar,
   como antes, y la fila de saldos se mueve al terminar el clic (`SeleccionDeLineas.MuestraSaldos` y `AlSoltar`). Sirve también para los ≡.
 - **Regla**: nada que cambie de sitio las filas o su alto se dibuja entre presionar y soltar el mouse.
-- **Sin comprobar**: la nota de ajuste de cartera también mueve su fila de saldos al recibir el cursor, y puede tener el mismo defecto en sus botones.
+- **La nota de ajuste de cartera** tenía el mismo defecto: los botones de una línea más abajo que la activa no respondían (se vio con ⧉).
+  Allí además se mueven los avisos de la validación, que llega con el botón presionado, y el alto del medio renglón. En vez de retener cada cosa, la
+  pantalla entera espera a que se suelte el botón para dibujarse: `PresionDelRaton` (`Services/Teclado`), con un tope de dos segundos por si se suelta
+  en otra parte. Sólo en las zonas de botones: presionar un campo o una lista se dibuja como siempre. Recorrido: `NotaDeAjusteRecorrido`.
+- **Botones que no se veían**: ≡ y el número de la línea activa llevaban letra blanca sobre fondo claro (`--acento-texto` es la letra que va **sobre** el
+  acento, no la del color del acento), en la nota y en el comprobante. Y en la nota la × de quitar la línea salía cortada por el borde de la grilla.

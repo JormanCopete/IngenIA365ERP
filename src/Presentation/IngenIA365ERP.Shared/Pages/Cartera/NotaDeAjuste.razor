@@ -30,15 +30,11 @@
    cuadre por persona, parámetros, matriz contable y una simulación de los recibos— y muestra el comprobante que saldría; (4) enviar a aprobar, y quien
    aprueba la ve tal como se revisó; al aprobarla se aplica entera o nada. Aplicada, sólo se anula (con su reverso). Receta:
    docs/manual/cartera-notas-de-ajuste.md.
-   2026-12-08 (entrega D, pedido del dueño: «tan flexible como la Caja y Comprobantes»): la grilla se maneja con el teclado —Enter al final de una línea va a
-   la siguiente o abre una nueva; F2 busca la cuenta, F3 línea nueva, F4 la persona, F5 su estado de cuenta, Ctrl+D duplica, F6 cuadra la persona, Ctrl+Supr
-   quita, F7 plano, F8 revisa y F9 guarda, todas también como botones de la barra—; al elegir la persona sale su estado de cuenta para llenar la línea; las
-   líneas contables buscan la cuenta como Comprobantes, piden tercero, centro, sucursal y cruce según la cuenta y se validan al salir del campo.
+   2026-12-08 (entrega D, pedido del dueño: «tan flexible como la Caja y Comprobantes»): la grilla se maneja con el teclado (_comandos); al elegir la persona
+   sale su estado de cuenta para llenar la línea, y las líneas contables se validan al salir del campo.
    2026-12-09 (entrega E, pedido del dueño: «como /contabilidad/comprobantes/nuevo, sin desplazamiento»): la grilla del comprobante —una línea por renglón,
-   anchos fijos, el texto largo con «…»— y bajo la línea activa un medio renglón: del producto, su saldo, lo vencido, la cuota y cómo queda con la nota; de la
-   cuenta contable, el tercero (F7, terceros con saldo), el documento cruce con su tipo (F8), el centro y la sucursal, con el saldo de cada uno, con los mismos
-   componentes del comprobante alimentados por las rutas de la nota. El valor se digita en la columna de su lado y ésta dice la operación; la modalidad de
-   créditos y cuentas se sugiere mientras no se cambie a mano. *@
+   anchos fijos, el texto largo con «…»— y bajo la línea activa un medio renglón con lo que informa su producto o lo que pide su cuenta, y sus saldos, con los
+   componentes del comprobante alimentados por las rutas de la nota. *@
 <PermissionGate Required="Lending.Adjustments.Read" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -123,7 +119,7 @@
     @* ------------------------------------------------------------------------------------------------- las líneas -- *@
     @if (_nota is { } nota)
     {
-        <div class="info-card">
+        <div class="info-card" @onmouseup="@_raton.AlLevantar" @onclick="@_raton.AlHacerClic">
             <div class="page-header">
                 <h4>Líneas</h4>
                 @if (PuedeEditar)
@@ -138,8 +134,6 @@
                 }
             </div>
             <IndicadorDeCarga Cargando="@_lineas.Activa" Texto="Guardando las líneas…">
-                @* 2026-12-09 (entrega E): la grilla del comprobante —una línea por renglón, anchos fijos, sin desplazamiento horizontal— y, bajo la línea activa,
-                   el medio renglón con lo que informa su producto o lo que pide su cuenta contable con los saldos. *@
                 <div class="tabla-desplazable lineas-de-la-nota" data-enter="avanza">
                     <table class="grilla-lineas grilla-nota-ajuste">
                         <colgroup>
@@ -165,7 +159,7 @@
                                     <td title="@(f.PersonPublicId is null ? null : $"{f.PersonDocument} · {f.PersonName}")">
                                         @if (PuedeEditar)
                                         {
-                                            <div class="celda-con-boton">
+                                            <div class="celda-con-boton" @onmousedown="@_raton.AlPresionar">
                                                 <button type="button" class="enlace texto-cortado" @onclick="@(() => BuscarPersona(indice))" title="Elegir o cambiar la persona (F4)">
                                                     @(f.PersonPublicId is null ? "Elegir persona" : f.PersonDocument)
                                                 </button>
@@ -213,7 +207,7 @@
                                         <td>
                                             <input class="e-input" maxlength="200" value="@f.Detail" placeholder="Detalle" @onchange="@(e => { f.Detail = e.Value?.ToString(); Marcar(); })" />
                                         </td>
-                                        <td class="linea-acciones">
+                                        <td class="linea-acciones" @onmousedown="@_raton.AlPresionar">
                                             <button type="button" class="enlace" title="Duplicar (Ctrl+D)" tabindex="-1" @onclick="@(() => { _activa = indice; return DuplicarAsync(); })">⧉</button>
                                             @if (f.PersonPublicId is not null)
                                             {
@@ -275,7 +269,7 @@
                         comprobante: la columna dice la operación (abonar, consignar, crear o usar el saldo, débito o crédito). La modalidad en cursiva es la sugerida por el valor y el producto: cámbiela si quiere otra.
                     </p>
                     @if (_sucia) { <p class="texto-alerta">Hay cambios sin guardar en las líneas.</p> }
-                    <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
+                    <div @onmousedown="@_raton.AlPresionar"><BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" /></div>
                 }
             </IndicadorDeCarga>
         </div>
@@ -478,6 +472,7 @@
     private List<ItemCrudo> _centros = [];
     private TablaDeComandos? _comandos;
     private DotNetObjectReference<NotaDeAjuste>? _referencia;
+    private readonly PresionDelRaton _raton;
     private int _registroDeTeclas, _activa = -1;
     private int? _enfocarFila, _enfocarValor;
     private bool _estadoDeCuenta, _ventanaTerceros, _ventanaCruces;
@@ -538,6 +533,8 @@
         }
     }
 
+    public NotaDeAjuste() => _raton = new(StateHasChanged);
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         PedirSaldos();
@@ -582,6 +579,9 @@
         _referencia?.Dispose();
         _lectura.Dispose();
     }
+
+    /// <summary>Con un botón de la grilla presionado, la pantalla espera a que se suelte: si se corre, se pierde el clic.</summary>
+    protected override bool ShouldRender() => !_raton.Presionado;
 
     private Fila? FilaActiva => _activa >= 0 && _activa < _filas.Count ? _filas[_activa] : null;
 
@@ -896,7 +896,7 @@
         }
         else if (f.Kind == "LedgerAccount")
         {
-            <div id="@($"cuenta-ajuste-{_filas.IndexOf(f)}")">
+            <div id="@($"cuenta-ajuste-{_filas.IndexOf(f)}")" @onmousedown="@_raton.AlPresionar">
                 <BuscadorDeCuenta Compacto="true" Modulo="AJU" Cuenta="@f.Cuenta" CuentaChanged="@(c => ElegirCuentaAsync(f, c))" Buscar="@BuscarCuentasAsync"
                                   Placeholder="@(MotivoElegido?.ProposedAccountCode is { } cp ? $"Vacío = {cp}" : "Código o nombre")"
                                   Ayuda="Las cuentas de movimiento habilitadas para «Ajustes de cartera». F2 vuelve a buscar." />
@@ -1138,7 +1138,7 @@
             <span class="texto-cortado medio-cuenta">@c.Code @c.Name</span>
             @if (s is not null) { @Saldo("saldo", s.Account, $"Saldo de la cuenta al {s.Date:yyyy-MM-dd}, naturaleza {s.NaturalezaTexto}") }
         </span>
-        <span class="grupo-medio">
+        <span class="grupo-medio" @onmousedown="@_raton.AlPresionar">
             <span>Tercero</span>
             <PersonSearchPicker Compacto="true" ShowHelpText="false" Selected="@f.Tercero" SelectedChanged="@(v => TerceroElegidoAsync(f, v))"
                                 Ayuda="Vacío = la persona de la línea." />
@@ -1161,7 +1161,7 @@
                        @onchange="@(async e => { f.CrossDocument = e.Value?.ToString()?.Trim(); Marcar(); await ValidarFilaAsync(f); })" />
                 @if (c.RequiresCrossDocument)
                 {
-                    <button type="button" class="boton-celda" title="Documentos cruce con saldo del tercero (F8)" tabindex="-1" @onclick="@DocumentosCruceAsync">≡</button>
+                    <button type="button" class="boton-celda" title="Documentos cruce con saldo del tercero (F8)" tabindex="-1" @onmousedown="@_raton.AlPresionar" @onclick="@DocumentosCruceAsync">≡</button>
                 }
                 @if (s?.CrossDocument is { } sd) { @Saldo("saldo", sd) }
             </span>
