@@ -67,6 +67,7 @@ public sealed class LecturaDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, VentasC
         catch (OperationCanceledException)
         {
             // Llegó otra tecla, o el Enter del lector: lo nuevo reemplaza a esta búsqueda.
+            return;
         }
     }
 

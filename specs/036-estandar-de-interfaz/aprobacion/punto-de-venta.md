@@ -17,7 +17,7 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 1. Base
 
-- [x] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-17, sobre `1c9e0cae0`; el de T450, también (19 pruebas).
+- [x] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-17, sobre `1c9e0cae0`; el de T450, también (20 pruebas entre los dos).
 
 ## 2. Partir sin cambiar nada (T450)
 
