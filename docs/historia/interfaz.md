@@ -390,3 +390,12 @@
   de una factura que sí quedó confirmada, al reintentar dice «ya no es un borrador» y la ventana se queda en el cobro; sin caja abierta, recién entrado,
   el cursor no llega solo al producto; en las cotizaciones de F8, Enter no carga la fila aunque la ayuda lo dice; con el cursor en los medios, F10 no hace
   nada, y con él en «Confirmar», tampoco Esc.
+
+## Estándar de interfaz, etapa 4: Punto de venta partido (feature 036, T450, 2026-12-17)
+
+- **Qué cambió**: la lógica del Punto de venta está en `Components/Pos/`: `EstadoDelPuntoDeVenta` y sus piezas `LecturaDelPuntoDeVenta`,
+  `ReferenciasDelPuntoDeVenta`, `DialogosDelPuntoDeVenta`, `SuspendidasDelPuntoDeVenta`, `CobroDelPuntoDeVenta` y `EquipoDelPuntoDeVenta` (teclas,
+  impresión, cursor y pestaña a la vista). La pantalla sólo dibuja. Nada cambia para quien la usa.
+- **El recorrido nuevo**, `CobroDelPuntoDeVentaRecorrido`, se grabó con la pantalla sin partir y compara lo que se manda a la API.
+- **Defectos de hoy, vistos y sin tocar**: dos Enter casi juntos sobre el medio de pago registran el pago y cierran la venta (y una vez, a 15 ms, también
+  sobre el valor); nunca cobran dos veces. Con impresión directa, al cerrar la venta el cursor no vuelve al campo de lectura: el lector sí funciona.
