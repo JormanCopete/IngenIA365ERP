@@ -103,7 +103,7 @@ public sealed class PrecioDeServicioDelCanal(IApplicationDbContext db, Precifica
             var precio = EnPesos(r.Value.Totales.AmountDue);
             var normal = suyos.Sum(x => precios[x.Servicio.Codigo]);
             // La app cobra pesos enteros: un paquete que con impuestos no da pesos enteros no cuadraría con su factura.
-            if (precio <= 0m || precio >= normal || Math.Abs(precio - r.Value.Totales.AmountDue) > PrecificacionDeVenta.CentavosDelRedondeo) continue;
+            if (precio <= 0m || precio >= normal || !PrecificacionDeVenta.EsDelRedondeo(precio - r.Value.Totales.AmountDue)) continue;
             combos.Add(new ComboDelCanalDto(codigo, paquete.Name, suyos.Select(x => x.Servicio.Codigo).ToList(), normal, precio));
         }
         return combos.OrderByDescending(c => c.PrecioNormal - c.Precio).ToList();

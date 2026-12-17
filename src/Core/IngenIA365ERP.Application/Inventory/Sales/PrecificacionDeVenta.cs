@@ -57,7 +57,7 @@ public sealed record PrecioFijado(int? PriceListId, decimal ListPrice, bool Incl
 /// </para>
 /// <para>
 /// <see cref="TotalCobrado"/> (2026-12-16): lo que la persona ya pagó por esta venta. Con una promoción, el redondeo de cada línea puede dejar
-/// el total a un centavo o dos de ese valor; hasta <see cref="PrecificacionDeVenta.CentavosDelRedondeo"/> la diferencia va al bruto de la línea
+/// el total a un centavo o dos de ese valor; si es sólo del redondeo (<see cref="PrecificacionDeVenta.EsDelRedondeo"/>) la diferencia va al bruto de la línea
 /// mayor, visible en su residuo. Una diferencia más grande no se toca: la venta no cuadra y lo dice quien la pidió.
 /// </para>
 /// </summary>
@@ -165,8 +165,11 @@ public sealed record VentaPrecificada(
 /// </summary>
 public sealed class PrecificacionDeVenta(IApplicationDbContext db, LectorDeCatalogoTributario catalogo, ILectorDeParametros parametros)
 {
-    /// <summary>Lo más que se ajusta por redondeo contra lo ya cobrado.</summary>
-    public const decimal CentavosDelRedondeo = 0.05m;
+    /// <summary>Lo más que se ajusta contra lo ya cobrado: cinco centavos, lo que puede dejar el redondeo de unas pocas líneas.</summary>
+    private const int CentavosDelRedondeo = 5;
+
+    /// <summary>¿La diferencia es sólo del redondeo de las líneas?</summary>
+    public static bool EsDelRedondeo(decimal diferencia) => Math.Abs(diferencia) * 100m <= CentavosDelRedondeo;
 
     private readonly LectorDePromocionesVigentes promociones = new(db);
 
@@ -369,7 +372,7 @@ public sealed class PrecificacionDeVenta(IApplicationDbContext db, LectorDeCatal
         {
             var retenido = resultado.Renglones.Where(r => r.EsRetencion).Sum(r => r.Amount);
             var diferencia = cobrado - (borradores.Sum(b => b.Gross - b.Descuentos.Sum(d => d.Amount) + b.Tax) - retenido);
-            if (diferencia != 0m && Math.Abs(diferencia) <= CentavosDelRedondeo)
+            if (diferencia != 0m && EsDelRedondeo(diferencia))
             {
                 var mayor = borradores.OrderByDescending(b => b.Gross).ThenBy(b => b.Linea.LineNumber).First();
                 mayor.Residuo += diferencia;
