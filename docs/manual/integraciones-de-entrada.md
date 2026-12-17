@@ -30,9 +30,10 @@ Los ejemplos son genéricos.
      cuenta `notificarSistemaExterno` del pago (ausente = no). El recaudo nunca avisa.
    - **Webhook** (opcional): URL `https`, eventos y su secreto de firma (también se ve una vez). «Enviar prueba» manda un
      evento de prueba firmado.
-3. **El cliente del canal (021)** lo crea el ERP solo, la primera vez que la app consulta el catálogo: sin secretos, con los
-   dos tipos y sin medio de pago. Hay que ponerle las equivalencias y los medios, y publicar el concepto «Servicios del
-   vehículo» en **Canal → Conceptos** con su destino de pasarela. Sin ese concepto la app no ofrece servicios.
+3. **El cliente del canal (021)** lo crea el ERP solo, al publicar el concepto «Servicios del vehículo» en
+   **Canal → Conceptos** con su destino de pasarela: sin secretos, con los dos tipos y sin medio de pago. Si el concepto ya
+   estaba publicado, basta con abrirlo y guardarlo. Después, en **Integraciones de entrada**, hay que ponerle las
+   equivalencias, los medios y la persona responsable. Sin el concepto o sin equivalencias la app no ofrece servicios.
 
 ### Tablero de transacciones
 
