@@ -19,8 +19,12 @@ namespace IngenIA365ERP.Application.Receipts.Sessions;
 // referencia: Caja.QuienUsaLaBoveda dice si la usan todas las cajas o sólo la principal, y Caja.BovedaConCustodio si quien la usa tiene que ser su
 // custodio o nombrar al que recibe. Antes el modo «caja principal» sólo se guardaba en la configuración y sin bóveda el efectivo no tenía salida. (nuevo)
 
-/// <summary>La caja principal de la oficina y su sesión abierta del mismo día, si la tiene. (nuevo)</summary>
-public sealed record CajaPrincipalDestinoDto(Guid CashBoxPublicId, string CashBoxCode, Guid? SessionPublicId, string? CashierName, bool IsThisSession);
+/// <summary>
+/// La caja principal de la oficina y su sesión abierta del mismo día, si la tiene. <see cref="ClosingSessionPublicId"/> y <see cref="ClosingCashierName"/>
+/// (2026-12-17): la sesión que recibe lo que esta caja entregue al cerrar, que también puede ser la olvidada de ese día o la abierta de un día posterior. (nuevo)
+/// </summary>
+public sealed record CajaPrincipalDestinoDto(Guid CashBoxPublicId, string CashBoxCode, Guid? SessionPublicId, string? CashierName, bool IsThisSession,
+    Guid? ClosingSessionPublicId = null, string? ClosingCashierName = null);
 
 /// <summary>La caja fuerte o bóveda de la oficina: su saldo de referencia, si esta caja la puede usar y si pide custodio. (nuevo)</summary>
 public sealed record BovedaDestinoDto(Guid VaultPublicId, decimal Balance, bool Usable, string? NotUsableReason, bool RequiresCustodian,
@@ -88,7 +92,10 @@ public static class DestinosDelEfectivo
             var caja = await db.CashBoxes.AsNoTracking().Where(c => c.Id == cajaPrincipal).Select(c => new { c.PublicId, c.Code }).FirstAsync(ct);
             var abierta = await SesionDeLaCajaPrincipalAsync(db, sesion, cajaPrincipal, ct);
             var cajero = abierta is null ? null : await SesionesDeCaja.NombreAsync(db, abierta.CashierUserId, ct);
-            principal = new CajaPrincipalDestinoDto(caja.PublicId, caja.Code, abierta?.PublicId, cajero, sesion.CashBoxId == cajaPrincipal);
+            var alCerrar = abierta ?? await SesionQueRecibeElCierreAsync(db, sesion, cajaPrincipal, ct);
+            var cajeroAlCerrar = alCerrar is null ? null : cajero ?? await SesionesDeCaja.NombreAsync(db, alCerrar.CashierUserId, ct);
+            principal = new CajaPrincipalDestinoDto(caja.PublicId, caja.Code, abierta?.PublicId, cajero, sesion.CashBoxId == cajaPrincipal,
+                alCerrar?.PublicId, cajeroAlCerrar);
         }
 
         var uso = await PuedeUsarLaBovedaAsync(parametros, boveda, sesion, hoy, ct);
@@ -113,6 +120,22 @@ public static class DestinosDelEfectivo
                       join d in db.CollectionPointDays.AsNoTracking() on s.CollectionPointDayId equals d.Id
                       where s.CashBoxId == cajaPrincipal && s.Status == CashSessionState.Open && d.BusinessDate == dia
                       orderby s.Id descending
+                      select s).FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// 2026-12-17 (pedido del dueño): la sesión de la caja principal que recibe lo que otra caja entrega al cerrar. Es la de su mismo día, abierta u olvidada
+    /// (un cierre que se hace al día siguiente encuentra las dos cajas olvidadas); si esa ya cerró, la que la principal tenga abierta de un día posterior. Hasta
+    /// ese día sólo servía la abierta del mismo día, y en un cierre atrasado el efectivo se quedaba en la caja sin entregar.
+    /// </summary>
+    public static async Task<CashSession?> SesionQueRecibeElCierreAsync(IApplicationDbContext db, CashSession sesion, int cajaPrincipal, CancellationToken ct)
+    {
+        var dia = await DiaAsync(db, sesion, ct);
+        return await (from s in db.ReceiptsCashSessions.AsNoTracking()
+                      join d in db.CollectionPointDays.AsNoTracking() on s.CollectionPointDayId equals d.Id
+                      where s.CashBoxId == cajaPrincipal && d.BusinessDate >= dia
+                            && (s.Status == CashSessionState.Open || s.Status == CashSessionState.ForgottenOpen)
+                      orderby d.BusinessDate, s.Id descending
                       select s).FirstOrDefaultAsync(ct);
     }
 

@@ -71,11 +71,17 @@ public sealed class EstadoDelCierreDeCaja(
     public IEnumerable<(string Valor, string Texto)> OpcionesDeSalida()
     {
         if (EsSorpresivo || EsCorreccion || !Propia) yield break;
-        if (Destinos?.MainCashBox is { IsThisSession: false, SessionPublicId: not null } principal)
-            yield return (SalidaALaPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.CashierName})");
+        if (Destinos?.MainCashBox is { IsThisSession: false, ClosingSessionPublicId: not null } principal)
+            yield return (SalidaALaPrincipal, $"Entregar a la caja principal ({principal.CashBoxCode} · {principal.ClosingCashierName})");
         if (Destinos?.Vault is { Usable: true })
             yield return (SalidaALaBoveda, $"Llevar a la {NombreDeLaBoveda}");
     }
+
+    /// <summary>2026-12-17 (pedido del dueño): por qué no se ofrece la caja principal, para que el efectivo no se quede en la caja sin que el cajero lo note.</summary>
+    public string? AvisoSinPrincipal => !EsSorpresivo && !EsCorreccion && Propia
+                                        && Destinos?.MainCashBox is { IsThisSession: false, ClosingSessionPublicId: null } principal
+        ? $"La caja principal {principal.CashBoxCode} no está abierta: si cierra ahora, el efectivo no se le entrega. Pida que la abran y vuelva a entrar aquí."
+        : null;
 
     public string AyudaDeLaSalida => Salida switch
     {

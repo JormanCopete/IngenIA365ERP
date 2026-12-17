@@ -523,6 +523,26 @@ public class CashCommandsTests
         r.Value.Should().ContainSingle().Which.Should().Match<RetiroDelPuntoDeVentaDto>(x => x.ToVault && x.Amount == total && x.PaymentMeansId == t.V.Efectivo.Id);
     }
 
+    [Fact]
+    public async Task La_caja_que_cierra_al_dia_siguiente_entrega_en_el_dia_de_su_sesion()
+    {
+        // 2026-12-17 (pedido del dueño): la caja del 16 cerró el 17 y su retiro, con fecha del 17, no le aparecía a la caja principal del 16.
+        var t = await CrearAsync();
+        var sesion = t.SesionEn(t._caja2, 50_000m);
+        var total = await t.VentaEnEfectivoAsync(sesion);
+        (await t.Cerrar().Handle(new CloseCashSessionCommand(sesion.PublicId, [Efectivo(t.V, 50_000m + total)],
+            new ClosingWithdrawalInput(CashMovementDestination.Safe)), default)).IsSuccess.Should().BeTrue();
+        var dia = sesion.OperatingDate;
+        var retiro = t.Db.InventoryDocuments.Single(d => d.Id == t.Db.CashMovementDetails.Single().DocumentId);
+        retiro.OperationDate = dia.AddDays(1);
+        await t.Db.SaveChangesAsync();
+        Task<Result<IReadOnlyList<RetiroDelPuntoDeVentaDto>>> Hasta(DateOnly hasta) =>
+            new ListPosWithdrawalsToSafeQueryHandler(t.Db).Handle(new ListPosWithdrawalsToSafeQuery(t.V.Punto.BranchId, dia.AddDays(-5), hasta), default);
+
+        (await Hasta(dia)).Value.Should().ContainSingle("el efectivo es del día de la caja");
+        (await Hasta(dia.AddDays(-1))).Value.Should().BeEmpty("la principal de un día anterior no recibe lo de una caja posterior");
+    }
+
     // ------------------------------------------------- movimiento de efectivo desde la pantalla (2026-12-07) --
 
     [Fact]

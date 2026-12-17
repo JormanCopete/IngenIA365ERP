@@ -160,6 +160,25 @@ public class EntregasDelPuntoDeVentaTests
     }
 
     [Fact]
+    public async Task La_principal_olvidada_ve_el_retiro_lo_recibe_y_no_cierra_sin_el()
+    {
+        // 2026-12-17 (pedido del dueño): al cerrar al día siguiente no veía el retiro del punto de venta y cerró sin él.
+        var principal = await PrincipalAsync();
+        var retiro = Retiro(100_000);
+        _c.E.Parametro(ParametrosDeRecaudoYTesoreria.RecaudoHoraDeCorte, "09:00");
+        (await _c.Olvidadas().MarcarAsync(default)).Should().Be(1);
+
+        (await PendientesAsync(principal)).Should().ContainSingle();
+        var cerrar = await _c.Contar().Handle(new RegisterClosingCountCommand(principal.PublicId, [_c.EnBilletes(null, (_c.B50, 10))]), default);
+        cerrar.Error.Message.Should().Contain("punto de venta");
+        var r = await RecibirAsync(principal, retiro, 2);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        (await _c.Contar().Handle(new RegisterClosingCountCommand(principal.PublicId, [_c.EnBilletes(null, (_c.B50, 12))]), default))
+            .IsSuccess.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task La_caja_principal_ve_los_puntos_de_venta_abiertos_con_lo_que_falta_por_recibir()
     {
         // 2026-12-03 (pedido del dueño): el panel «Puntos de venta abiertos» de Mi caja, sólo en la caja principal.
