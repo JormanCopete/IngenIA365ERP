@@ -45,21 +45,23 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       panel de saldos y el pie pasen a ella. Lo que T435 no cubre, tampoco
       aquí: el usuario sin permiso de contabilizar o con sucursales restringidas, la fecha fuera de período y la app de escritorio y móvil.
 - [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
-      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-16, en Windows, cada versión sola. **Con muchas líneas el kit es más
-      rápido**; con pocas es igual, y sólo F3 pasa de 110 %, 10 ms más. Falta que el dueño diga si lo acepta. «Antes» es la versión con la lista de
+      los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-17, en Windows, cada versión sola. **Con muchas líneas el kit es más
+      rápido**; con pocas es igual en total; pasan de 110 % la mediana del Enter, 4 ms más, y dos pasos, 10 y 17 ms más. No son los mismos de la medida de la víspera (entonces era F3,
+      10 ms más): son la variación de pasos cortos. Falta que el dueño diga si lo acepta. «Antes» es la versión con la lista de
       Syncfusion en las líneas (PR #547):
 
       | Medida | Hoy | Con el kit | | Antes |
       |---|---|---|---|---|
-      | 30 líneas: un Enter | 67 ms | 39 ms | 58 % | 47 % |
-      | 30 líneas: por tecla | 61 ms | 48 ms | 78 % | 76 % |
-      | 30 líneas: Enter en el último «Detalle», línea nueva | 81 ms | 55 ms | 69 % | 66 % |
-      | 3 líneas: por tecla | 47,5 ms | 47,2 ms | 99 % | 100 % |
-      | 3 líneas: un Enter (mediana) | 41 ms | 36 ms | 87 % | 97 % |
-      | 3 líneas: la suma de los Enter y las teclas de función | 687 ms | 689 ms | 100 % | 114 % |
-      | 3 líneas: F3, línea nueva | 50 ms | 60 ms | **120 %** | 148 % |
-      | 3 líneas: Enter en el último «Detalle», línea nueva | 55 ms | 51 ms | 91 % | 131 % |
-      | 3 líneas: F10 contabiliza | 125 ms | 134 ms | 107 % | 123 % |
+      | 30 líneas: un Enter | 67 ms | 36 ms | 54 % | 47 % |
+      | 30 líneas: por tecla | 61 ms | 48 ms | 77 % | 76 % |
+      | 30 líneas: Enter en el último «Detalle», línea nueva | 83 ms | 51 ms | 62 % | 66 % |
+      | 3 líneas: por tecla | 47,2 ms | 46,9 ms | 99 % | 100 % |
+      | 3 líneas: un Enter (mediana) | 37 ms | 41 ms | 113 % | 97 % |
+      | 3 líneas: la suma de los Enter y las teclas de función | 699 ms | 723 ms | 103 % | 114 % |
+      | 3 líneas: F3, línea nueva | 57 ms | 62 ms | 108 % | 148 % |
+      | 3 líneas: Enter en el primer débito | 38 ms | 48 ms | **127 %** | |
+      | 3 líneas: Enter en el último «Detalle», línea nueva | 61 ms | 57 ms | 93 % | 131 % |
+      | 3 líneas: F10 contabiliza | 120 ms | 137 ms | **114 %** | 123 % |
 
       **Por qué mejoró**: crear una línea creaba tres listas desplegables de Syncfusion, unos 5 ms cada una. Ahora las listas de las líneas son
       `CampoListaDeLinea`, el select del navegador con el marco del kit. Y cada línea sigue siendo un componente que se vuelve a dibujar sólo si cambió;
