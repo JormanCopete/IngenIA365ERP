@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using IngenIA365ERP.Navegador.Tests.Infraestructura;
+using IngenIA365ERP.Navegador.Tests.Siembra;
 using Microsoft.Playwright;
 using Xunit.Abstractions;
 using static Microsoft.Playwright.Assertions;
@@ -16,12 +17,14 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, ITestOutputHelper salida)
     : RecorridoDeSolicitud(producto, salida, "ventanas-de-la-solicitud")
 {
-    private static readonly string Hoy = DateTime.Today.ToString("yyyy-MM-dd");
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Corregir_un_borrador_manda_lo_que_tenia_y_lo_que_cambio(bool conElKit) => EnLaVersionAsync(conElKit, CorregirAsync);
 
-    [Fact]
-    public async Task Corregir_un_borrador_manda_lo_que_tenia_y_lo_que_cambio()
+    private async Task CorregirAsync(PilotoDeCartera coop)
     {
-        var coop = await BorradorAsync();
+        await BorradorAsync(coop);
         var proveedor = Guid.NewGuid();
         var recogido = Guid.NewGuid();
         Solicitud["parties"]!.AsArray().Add(new JsonObject
@@ -49,7 +52,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         });
         await IrAsync($"{Expediente}/corregir");
         var datos = Zona("Datos de la solicitud");
-        await Expect(Contenido.Locator("h3").First).ToHaveTextAsync("Corregir la solicitud en borrador");
+        await Expect(Titulo).ToHaveTextAsync("Corregir la solicitud en borrador");
         await Expect(Contenido).ToContainTextAsync("La solicitud está en borrador. Puede cambiar: condiciones (monto, cuotas, fechas), línea de crédito, oficina");
         await Expect(datos).ToContainTextAsync("(no cambia: para otra persona, otra solicitud)");
         await Expect(datos).ToContainTextAsync("Proveedor de Prueba");
@@ -58,10 +61,10 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         var codeudores = datos.Locator("table tbody tr");
         await Expect(codeudores).ToHaveCountAsync(1);
         await Expect(codeudores.First).ToContainTextAsync("Avalista de Prueba (avalista)");
-        await CapturaAsync("corregir-borrador", LoQueCambia);
+        await FotoAsync("corregir-borrador", LoQueCambia);
 
         // ---- Nómina propia: el ingreso es obligatorio y lo dice ----
-        await Campo(datos, "Forma de pago").SelectOptionAsync("2");
+        await ElegirAsync(Marco(datos, "Forma de pago"), "2", "Nómina propia");
         await Expect(datos).ToContainTextAsync("Con pago por nómina propia digite el ingreso mensual neto");
         await Expect(datos).ToContainTextAsync("Ingreso mensual del solicitante *");
 
@@ -75,11 +78,11 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await Expect(codeudores).ToHaveCountAsync(1);
         await CodeudorAsync(coop.DocumentoDeConsulta!);
         await Expect(codeudores).ToHaveCountAsync(2);
-        await codeudores.Nth(1).Locator("input").Nth(0).FillAsync("1800000");
-        await codeudores.Nth(1).Locator("input").Nth(1).FillAsync("700000");
-        await Campo(datos, "Destino").FillAsync("  Vivienda  ");
-        await Campo(datos, "Abonos extraordinarios").SelectOptionAsync("2");
-        await CapturaDeAsync(datos, "corregir-codeudores", LoQueCambia);
+        await EscribirAsync(codeudores.Nth(1).Locator("input").Nth(0), "1800000");
+        await EscribirAsync(codeudores.Nth(1).Locator("input").Nth(1), "700000");
+        await EscribirAsync(Campo(datos, "Destino"), "  Vivienda  ");
+        await ElegirAsync(Marco(datos, "Abonos extraordinarios"), "2", "Reducir la cuota");
+        await FotoDeAsync(datos, "corregir-codeudores", LoQueCambia);
 
         // ---- El servidor lo rechaza: se dice qué campo y queda lo digitado. Guardar otra vez va con la misma clave ----
         var rechazar = true;
@@ -87,7 +90,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
             ? Rechazo(400, "Lending.Application.Invalid", "Revise los datos.", new { errors = new[] { new { field = "coDebtors", message = "El codeudor no tiene autorización." } } })
             : (200, Solicitud));
         await Boton(datos, "Guardar la corrección").ClickAsync();
-        await Expect(datos.Locator("p[role=alert]")).ToHaveTextAsync("Revise los datos. Campo coDebtors: El codeudor no tiene autorización.");
+        await Expect(datos.Locator(".aviso-error[role=alert]")).ToHaveTextAsync("Revise los datos. Campo coDebtors: El codeudor no tiene autorización.");
         await Expect(codeudores).ToHaveCountAsync(2);
         rechazar = false;
         await Boton(datos, "Guardar la corrección").ClickAsync();
@@ -128,14 +131,18 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         }
     }
 
-    [Fact]
-    public async Task Editar_una_radicada_pide_el_motivo_y_la_que_no_se_puede_corregir_lo_dice()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Editar_una_radicada_pide_el_motivo_y_la_que_no_se_puede_corregir_lo_dice(bool conElKit) => EnLaVersionAsync(conElKit, EditarRadicadaAsync);
+
+    private async Task EditarRadicadaAsync(PilotoDeCartera coop)
     {
-        await BorradorAsync();
+        await BorradorAsync(coop);
         Con(new { number = "SOL-000900", status = 3, editableGroups = new[] { "Oficina", "Destino" } });
         await IrAsync($"{Expediente}/corregir");
         var datos = Zona("Datos de la solicitud");
-        await Expect(Contenido.Locator("h3").First).ToHaveTextAsync("Editar la solicitud radicada SOL-000900");
+        await Expect(Titulo).ToHaveTextAsync("Editar la solicitud radicada SOL-000900");
         await Expect(Contenido).ToContainTextAsync("Puede cambiar: oficina, destino. Lo demás queda como está.");
         await Expect(Contenido.Locator(".simulador-credito")).ToHaveCountAsync(0);
         await Expect(Campo(datos, "Forma de pago")).ToBeDisabledAsync();
@@ -145,13 +152,17 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await Expect(Boton(datos, "Agregar codeudor")).ToHaveCountAsync(0);
         await Expect(datos).ToContainTextAsync("Para guardar falta: el motivo del cambio.");
         await Expect(Boton(datos, "Guardar los cambios")).ToBeDisabledAsync();
-        await CapturaAsync("editar-radicada", LoQueCambia);
+        await FotoAsync("editar-radicada", LoQueCambia);
 
         await ResponderAsync("PUT", $"/applications/{Id}/submitted", () => (200, Solicitud));
-        await Campo(datos, "Oficina").SelectOptionAsync("");
-        await Expect(datos).ToContainTextAsync("Para guardar falta: la oficina, el motivo del cambio.");
-        await Campo(datos, "Oficina").SelectOptionAsync(new SelectOptionValue { Label = "Agencia O1" });
-        await Campo(datos, "Destino").FillAsync("Educación");
+        // En la del kit, la oficina es obligatoria y su lista no deja volver a «ninguna».
+        if (!ConElKit)
+        {
+            await ElegirAsync(Marco(datos, "Oficina"), "", "");
+            await Expect(datos).ToContainTextAsync("Para guardar falta: la oficina, el motivo del cambio.");
+        }
+        await ElegirAsync(Marco(datos, "Oficina"), coop.Caja.Escenario.Originacion.Usuarios.O1.AgenciaPublicId.ToString(), "Agencia O1");
+        await EscribirAsync(Campo(datos, "Destino"), "Educación");
         await Campo(datos, "Motivo del cambio").FillAsync(" Corrige el destino ");
         await Expect(datos).Not.ToContainTextAsync("Para guardar falta");
         await Boton(datos, "Guardar los cambios").ClickAsync();
@@ -175,10 +186,14 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         SinErrores();
     }
 
-    [Fact]
-    public async Task El_expediente_devuelto_dice_que_falta_asocia_documentos_y_se_radica()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task El_expediente_devuelto_dice_que_falta_asocia_documentos_y_se_radica(bool conElKit) => EnLaVersionAsync(conElKit, DevueltoAsync);
+
+    private async Task DevueltoAsync(PilotoDeCartera coop)
     {
-        await BorradorAsync();
+        await BorradorAsync(coop);
         var adjunto = Guid.NewGuid();
         Con(new
         {
@@ -201,7 +216,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await EnrutamientoAsync(() => Ruta(decide: false, nota: null));
         await RequisitosAsync(() => Requisitos(listo: false, exige: ["pagaré firmado", "un codeudor"]));
         await IrAsync(Expediente);
-        await Expect(Contenido.Locator("h3").First).ToHaveTextAsync("Solicitud SOL-000901");
+        await Expect(Titulo).ToHaveTextAsync("Solicitud SOL-000901");
         await Expect(QueSigue.Locator("li")).ToHaveTextAsync(
         [
             "La solicitud fue devuelta: corrija lo indicado en la decisión (destino, documentos) con «Corregir datos» y vuelva a radicarla.",
@@ -214,7 +229,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         var documentos = Zona("Documentos");
         await Expect(documentos).ToContainTextAsync("Adjunto (rechazado: Ilegible)");
         await Expect(documentos).ToContainTextAsync("cedula.pdf");
-        await CapturaAsync("expediente-devuelto", LoQueCambia);
+        await FotoAsync("expediente-devuelto", LoQueCambia);
 
         // ---- Asociar el documento subido a su requisito ----
         await ResponderAsync("POST", $"/applications/{Id}/documents", () =>
@@ -226,7 +241,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
             return (200, Solicitud["documents"]![1]);
         });
         var renglon = documentos.Locator(".toolbar", new() { HasText = "cedula.pdf" });
-        await renglon.Locator("select").SelectOptionAsync("CED");
+        await ElegirAsync(renglon, "CED", "Cédula");
         await Boton(renglon, "Asociar").ClickAsync();
         await Expect(renglon).ToHaveCountAsync(0);
         await Expect(QueSigue).ToContainTextAsync("Los documentos obligatorios están completos.");
@@ -242,7 +257,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
             return (200, Solicitud);
         });
         await Boton(Contenido, "Radicar").ClickAsync();
-        await Expect(Contenido.Locator("p.aviso-error[role=alert]")).ToHaveTextAsync("No se puede radicar. Faltan: Autorización de datos.");
+        await Expect(Contenido.Locator(".aviso-error[role=alert]")).ToHaveTextAsync("No se puede radicar. Faltan: Autorización de datos.");
         rechazar = false;
         await Boton(Contenido, "Radicar").ClickAsync();
         await AvisoAsync("Solicitud radicada con el número SOL-000901.");
@@ -253,10 +268,14 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         SinErrores();
     }
 
-    [Fact]
-    public async Task Por_decidir_se_consulta_la_central_se_decide_y_se_anula()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task Por_decidir_se_consulta_la_central_se_decide_y_se_anula(bool conElKit) => EnLaVersionAsync(conElKit, PorDecidirAsync);
+
+    private async Task PorDecidirAsync(PilotoDeCartera coop)
     {
-        await BorradorAsync();
+        await BorradorAsync(coop);
         Con(new
         {
             number = "SOL-000902", status = 3, editableGroups = new[] { "Destino" }, blockedByRestrictiveLists = true, isRelatedParty = true,
@@ -291,7 +310,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await Expect(Zona("Puntaje")).ToContainTextAsync("Bajo el mínimo: la solicitud va al nivel de excepción.");
         await Expect(Zona("Nivel de decisión: Gerencia")).ToContainTextAsync("Tope de monto: hasta 10 millones");
         await Expect(Boton(Contenido, "Editar radicada")).ToBeVisibleAsync();
-        await CapturaAsync("expediente-por-decidir", LoQueCambia);
+        await FotoAsync("expediente-por-decidir", LoQueCambia);
 
         // ---- La central ----
         var central = Zona("Centrales de riesgo");
@@ -299,7 +318,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         {
             bureauQueryPublicId = Guid.NewGuid(), status = "Completed", simulated = true, queriedAt = DateTime.UtcNow, validUntil = Hoy, reused = false,
         }));
-        await Campo(central, "Central").FillAsync("CIFIN");
+        await EscribirAsync(Campo(central, "Central"), "CIFIN");
         await Boton(central, "Consultar").ClickAsync();
         await AvisoAsync("(canal simulado)");
         Dato(Ultimo("/bureau-queries").Cuerpo, "bureauCode").Should().Be("CIFIN");
@@ -313,13 +332,13 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await Boton(Contenido, "Decidir…").ClickAsync();
         var decidir = await DialogoAbiertoAsync("Decidir…");
         await Expect(decidir).ToContainTextAsync("Nivel de decisión: Gerencia.");
-        await Campo(decidir, "Resultado").SelectOptionAsync("2");
-        await Campo(decidir, "Monto aprobado").FillAsync("1500000");
-        await Campo(decidir, "Cuotas aprobadas").FillAsync("24");
-        await Campo(decidir, "Motivo").FillAsync("Capacidad justa");
-        await CapturaDeAsync(decidir, "decidir");
+        await ElegirAsync(Marco(decidir, "Resultado"), "2", "Aprobar con condiciones");
+        await EscribirAsync(Campo(decidir, "Monto aprobado"), "1500000");
+        await EscribirAsync(Campo(decidir, "Cuotas aprobadas"), "24");
+        await EscribirAsync(Campo(decidir, "Motivo"), "Capacidad justa");
+        await FotoDeAsync(decidir, "decidir");
         await Boton(decidir, "Registrar decisión").ClickAsync();
-        await Expect(decidir.Locator("p[role=alert]")).ToHaveTextAsync("La solicitud cambió desde que la abrió.");
+        await Expect(decidir.Locator(".aviso-error[role=alert]")).ToHaveTextAsync("La solicitud cambió desde que la abrió.");
         rechazar = false;
         await Boton(decidir, "Registrar decisión").ClickAsync();
         await AvisoAsync("Decisión registrada.");
@@ -336,11 +355,11 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await Boton(Contenido, "Anular o desistir…").ClickAsync();
         var anular = await DialogoAbiertoAsync("Anular o desistir…");
         await Expect(Boton(anular, "Registrar")).ToBeDisabledAsync();
-        await Campo(anular, "Clase").SelectOptionAsync("Annulment");
+        await ElegirAsync(Marco(anular, "Clase"), "Annulment", "Anulación");
         await Campo(anular, "Motivo").FillAsync("Se digitó dos veces");
         await TeclaAsync("Tab");
         await Expect(Boton(anular, "Registrar")).ToBeEnabledAsync();
-        await CapturaDeAsync(anular, "anular");
+        await FotoDeAsync(anular, "anular");
         await Boton(anular, "Registrar").ClickAsync();
         await Expect(Contenido).ToContainTextAsync("La solicitud fue anulada o desistida.");
         await Expect(Boton(Contenido, "Anular o desistir…")).ToHaveCountAsync(0);
@@ -349,10 +368,14 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         SinErrores();
     }
 
-    [Fact]
-    public async Task El_nivel_colegiado_va_a_sesion_y_la_aprobada_dice_que_falta_para_desembolsar()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task El_nivel_colegiado_va_a_sesion_y_la_aprobada_dice_que_falta_para_desembolsar(bool conElKit) => EnLaVersionAsync(conElKit, ColegiadoYAprobadaAsync);
+
+    private async Task ColegiadoYAprobadaAsync(PilotoDeCartera coop)
     {
-        await BorradorAsync();
+        await BorradorAsync(coop);
         Con(new { number = "SOL-000903", status = 3, editableGroups = Array.Empty<string>() });
         var colegiado = true;
         var requisitos = Requisitos(listo: true, exige: []);
@@ -365,7 +388,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         await Expect(nivel).ToContainTextAsync("No admite excepción: Usura.");
         await Expect(Boton(nivel, "Llevar a sesión")).ToBeVisibleAsync();
         await Expect(Boton(Contenido, "Decidir…")).ToHaveCountAsync(0);
-        await CapturaDeAsync(nivel, "nivel-colegiado");
+        await FotoDeAsync(nivel, "nivel-colegiado");
 
         // ---- Aprobada: lo que falta para desembolsar, uno por uno ----
         colegiado = false;
@@ -382,7 +405,7 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
             $"Resuelto eso, desembolse antes del {DateTime.Today:dd/MM/yyyy}.",
         ]);
         await Expect(Zona("Decisiones")).ToContainTextAsync("Capacidad justa");
-        await CapturaAsync("expediente-aprobado", LoQueCambia);
+        await FotoAsync("expediente-aprobado", LoQueCambia);
         Con(new { approval = new { amount = 1_500_000m, expiresAt = Hoy, expired = true } });
         await IrAsync(Expediente);
         await Expect(Contenido.Locator("p.aviso-alerta").First).ToContainTextAsync("La aprobación venció: hay que decidir de nuevo antes de desembolsar.");
@@ -402,29 +425,4 @@ public sealed class VentanasDeLaSolicitudRecorrido(ProductoCompleto producto, IT
         }
         SinErrores();
     }
-
-    private ILocator QueSigue => Contenido.Locator(".que-sigue");
-
-    private Task EnrutamientoAsync(Func<object> ruta) => ResponderAsync("GET", $"/applications/{Id}/routing", () => (200, ruta()));
-
-    private Task RequisitosAsync(Func<object> requisitos) => ResponderAsync("GET", $"/applications/{Id}/disbursement-requirements", () => (200, requisitos()));
-
-    private static string? Dato(JsonNode cuerpo, string campo) => cuerpo[campo]?.ToString();
-
-    private static decimal Cifra(JsonNode cuerpo, string campo) => decimal.Parse(Dato(cuerpo, campo)!, System.Globalization.CultureInfo.InvariantCulture);
-
-    private static object Requisitos(bool listo, string[] exige, string? pendiente = null, string? faltante = null) => new
-    {
-        required = exige, ready = listo,
-        pending = pendiente is null ? Array.Empty<object>() : [new { kind = "PromissoryNote", reason = pendiente }],
-        shortfalls = faltante is null ? Array.Empty<string>() : [faltante],
-    };
-
-    private static object Ruta(bool decide, string? nota, bool colegiado = false) => new
-    {
-        matrixVersion = 3, effectiveLevelCode = colegiado ? "COM" : "GER", effectiveLevelName = colegiado ? "Comité de crédito" : "Gerencia",
-        effectiveLevelKind = colegiado ? 2 : 1, reasons = new[] { new { kind = 1, levelCode = "GER", detail = "hasta 10 millones" } },
-        consolidatedAmount = 5_000_000m, relatedParty = false, nonExceptionable = colegiado ? new[] { 4 } : [], contentSha256 = "huella-vista",
-        canDecide = decide, decisionNote = nota,
-    };
 }
