@@ -84,7 +84,12 @@ func armarItemsDeServicio(pedidos []PedidoDeItem, c erp.CatalogoDeServicios) ([]
 			if v == nil {
 				return nil, erp.Destino{}, errConcepto("VehiculoNoDisponible", "Ese vehículo no figura a tu nombre en la cooperativa.", p.Clave, nil)
 			}
-			if precio, hay := v.PreciosPorServicio[codigo]; hay && precio > 0 {
+			precio := v.PreciosPorServicio[codigo]
+			if tipo == erp.TipoFacturacion && precio <= 0 {
+				// El valor de un servicio facturable lo pone la cooperativa, nunca el asociado.
+				return nil, erp.Destino{}, errConcepto("SinPrecio", "Este servicio no tiene un precio para ese vehículo. Consulta con tu cooperativa.", p.Clave, nil)
+			}
+			if precio > 0 {
 				if esperado := int64(math.Round(precio)); p.Valor != esperado {
 					return nil, erp.Destino{}, errConcepto("ValorInvalido", "El valor no coincide con el precio del servicio. Actualiza la información.", p.Clave,
 						map[string]any{"expected": esperado})

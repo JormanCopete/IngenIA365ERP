@@ -164,7 +164,11 @@ Responda **2xx en menos de 10 s** y procese después. Si no, el ERP reintenta co
 ## 3. La app del asociado (021)
 
 La app no usa `/token`: entra por la API de servicio del canal. En **Mis productos → Servicios del vehículo** el asociado
-elige el servicio, el vehículo (de los suyos) y el valor; el pago va aparte de créditos, aportes y facturas y pasa por la
+elige el servicio y el vehículo (de los suyos). **El valor de un servicio facturable lo pone la cooperativa**: el precio
+pactado de la suscripción del vehículo o, si no tiene, el de la lista de precios de Comercial con sus impuestos. Para usar la
+lista hace falta una política de facturación vigente con tipo de documento y bodega. Si el servicio no tiene precio (no está
+en ninguna lista, es de precio digitado sin precio sugerido, o tiene una promoción), la app lo muestra pero no deja pagarlo.
+En un concepto de recaudo (el SOAT, por ejemplo) el asociado sí escribe el valor, hasta el máximo del concepto. El pago va aparte de créditos, aportes y facturas y pasa por la
 misma pasarela. Aprobado, el ERP arma **un registro por renglón** (`{referencia}-{n}`), de facturación o de recaudo según el
 servicio, cada uno con su identificador, y los procesa como cualquier otro. Si el aviso de la pasarela no llega, la
 conciliación del archivo de la pasarela arma los mismos registros: nada se registra dos veces.

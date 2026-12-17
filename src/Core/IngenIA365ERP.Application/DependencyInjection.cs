@@ -630,6 +630,7 @@ public static class DependencyInjection
         // Feature 012 (I3, T601, T602): la precificación de las líneas de venta y la aprobación de los descuentos sobre el tope, con
         // su fuente (SourceType DocumentLineDiscount), que exige al aprobador un tope suficiente y le copia aprobador y método.
         services.AddScoped<Inventory.Sales.PrecificacionDeVenta>();
+        services.AddScoped<Integration.Inbound.PrecioDeServicioDelCanal>();
         services.AddScoped<Inventory.Pricing.AprobacionDeDescuentos>();
         services.AddScoped<Common.Approvals.IFuenteDeAprobacion, Inventory.Pricing.FuenteDeAprobacionDeDescuento>();
         // Feature 012, I3 (T603-T607): el borrador del POS, los pagos del documento, la tirilla, la entrega y los eventos de riesgo.
