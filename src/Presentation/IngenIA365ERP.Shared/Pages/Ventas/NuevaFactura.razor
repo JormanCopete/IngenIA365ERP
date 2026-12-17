@@ -35,153 +35,153 @@
    factura trae remisiones y cotizaciones con «Traer documento» (F8); F4 abre la búsqueda del cliente en una ventana. *@
 <div class="ventana-transaccional ventana-comercial">
     <div class="page-header">
-        <h3>@(_confirmada is not null ? $"Factura {_confirmada.DisplayNumber}" : _doc is null ? "Nueva factura de venta" : $"Factura {_doc.Numero} · {TextosDeInventario.Estado(_doc.Status)}")
-            @if (_confirmada is null && (_doc is not null || _lineas.Count > 0)) { <span class="estado-guardado @(HayCambiosSinGuardar || _guardado.Activa ? "texto-tenue" : "texto-exito")">@(_guardado.Activa ? "Guardando…" : HayCambiosSinGuardar ? "Sin guardar" : "Borrador guardado")</span> }
+        <h3>@(_estado.Confirmada is not null ? $"Factura {_estado.Confirmada.DisplayNumber}" : _estado.Documento is null ? "Nueva factura de venta" : $"Factura {_estado.Documento.Numero} · {TextosDeInventario.Estado(_estado.Documento.Status)}")
+            @if (_estado.Confirmada is null && (_estado.Documento is not null || _estado.Lineas.Todas.Count > 0)) { <span class="estado-guardado @(_estado.Guardado.HayCambiosSinGuardar || _estado.Guardado.Trabajando.Activa ? "texto-tenue" : "texto-exito")">@(_estado.Guardado.Trabajando.Activa ? "Guardando…" : _estado.Guardado.HayCambiosSinGuardar ? "Sin guardar" : "Borrador guardado")</span> }
         </h3>
         <div class="toolbar">
             <a class="e-btn e-outline" href="/ventas/documentos">Volver a las ventas</a>
         </div>
     </div>
 
-    @if (_confirmada is { } hecha)
+    @if (_estado.Confirmada is { } hecha)
     {
-        <ResultadoDeFactura @ref="_resultado" @key="hecha" DocumentoId="@hecha.DocumentoId" DisplayNumber="@hecha.DisplayNumber" Mensaje="@hecha.Mensaje"
-                            EsperarValidacion="@hecha.EsperarValidacion" Sesion="@_sesion" OnNueva="@Nueva" />
+        <ResultadoDeFactura @ref="_estado.Resultado" @key="hecha" DocumentoId="@hecha.DocumentoId" DisplayNumber="@hecha.DisplayNumber" Mensaje="@hecha.Mensaje"
+                            EsperarValidacion="@hecha.EsperarValidacion" Sesion="@_estado.Sesion" OnNueva="@_estado.Nueva" />
     }
     else
     {
-        @if ((_rechazoContable is { Count: > 0 } && !_mostrarPagos) || _doc?.Issues is { Count: > 0 } || _sesion is null || _origenes.Count > 0
-             || (_sesion is { } vieja && DiaDeCaja.EsDeUnDiaAnterior(vieja.OperatingDate, DiaDeCaja.Hoy())))
+        @if ((_estado.Cobro.RechazoContable is { Count: > 0 } && !_estado.Cobro.Visible) || _estado.Documento?.Issues is { Count: > 0 } || _estado.Sesion is null || _estado.Origenes.Count > 0
+             || (_estado.Sesion is { } vieja && DiaDeCaja.EsDeUnDiaAnterior(vieja.OperatingDate, DiaDeCaja.Hoy())))
         {
             <div class="ventana-aviso">
-                <AvisoSesionDeOtroDia Dia="@_sesion?.OperatingDate" UrlParaCerrar="@($"/pos/sesiones/{_sesion?.CashSessionPublicId}/cierre")" />
-                @if (_rechazoContable is { Count: > 0 } rechazo && !_mostrarPagos)
+                <AvisoSesionDeOtroDia Dia="@_estado.Sesion?.OperatingDate" UrlParaCerrar="@($"/pos/sesiones/{_estado.Sesion?.CashSessionPublicId}/cierre")" />
+                @if (_estado.Cobro.RechazoContable is { Count: > 0 } rechazo && !_estado.Cobro.Visible)
                 {
                     <div class="aviso aviso-alerta" role="alert"><b>Contabilidad no puede contabilizar esta factura:</b><ul>@foreach (var h in rechazo) { <li>@DialogoDeCobro.TextoDelHallazgo(h)</li> }</ul></div>
                 }
-                @if (_doc?.Issues is { Count: > 0 } hallazgos)
+                @if (_estado.Documento?.Issues is { Count: > 0 } hallazgos)
                 {
                     <div class="aviso aviso-alerta"><b>Lo que hoy impediría confirmarla:</b><ul>@foreach (var h in hallazgos) { <li>@(h.LineNumber is { } n ? $"Línea {n}: " : "")@h.Message</li> }</ul></div>
                 }
-                @if (_sesion is null)
+                @if (_estado.Sesion is null)
                 {
                     <p class="aviso aviso-info">No tiene una sesión de caja abierta: los pagos que se arquean (efectivo, tarjetas) no se pueden registrar hasta abrirla.</p>
                 }
-                @if (_origenes.Count > 0)
+                @if (_estado.Origenes.Count > 0)
                 {
-                    <p class="texto-apoyo">@(DesdeRemisiones ? "Factura desde las remisiones" : "Factura desde") @string.Join(", ", _origenes.Select(o => o.DisplayNumber ?? "(sin número)")).
-                        @(DesdeRemisiones ? "Se factura lo pendiente de cada línea: para facturar en parte baje la cantidad (al precio de la remisión)." : "")</p>
+                    <p class="texto-apoyo">@(_estado.DesdeRemisiones ? "Factura desde las remisiones" : "Factura desde") @string.Join(", ", _estado.Origenes.Select(o => o.DisplayNumber ?? "(sin número)")).
+                        @(_estado.DesdeRemisiones ? "Se factura lo pendiente de cada línea: para facturar en parte baje la cantidad (al precio de la remisión)." : "")</p>
                 }
             </div>
         }
-        <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando…">
+        <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Cargando…">
             <div class="ventana-cuerpo">
                 <div class="ventana-principal">
                     <div class="form-grid encabezado-comercial" data-zona-teclado data-siguiente="#factura-producto">
                         <label class="campo">Tipo *
-                            <select class="e-input" disabled="@(_doc is not null)" value="@(_tipo?.ToString() ?? "")" @onchange="@(e => CambiarCabecera(() => _tipo = Id(e.Value)))"
+                            <select class="e-input" disabled="@(_estado.Documento is not null)" value="@(_estado.Tipo?.ToString() ?? "")" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Tipo = Id(e.Value)))"
                                     data-ayuda="El tipo de documento: factura electrónica o comprobante. Se propone el de la última factura de este equipo.">
                                 <option value="">Elija…</option>
-                                @foreach (var t in TiposElegibles) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
+                                @foreach (var t in _estado.TiposElegibles) { <option value="@t.PublicId">@t.Code · @t.Name</option> }
                             </select>
                         </label>
                         <label class="campo">Bodega *
-                            <select class="e-input" disabled="@DesdeRemisiones" value="@(_bodega?.ToString() ?? "")" @onchange="@(e => CambiarCabecera(() => _bodega = Id(e.Value)))" data-ayuda="La bodega de donde sale la mercancía.">
-                                <option value="">@(DesdeRemisiones ? "La de las remisiones" : "Elija…")</option>
-                                @foreach (var b in _bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
+                            <select class="e-input" disabled="@_estado.DesdeRemisiones" value="@(_estado.Bodega?.ToString() ?? "")" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Bodega = Id(e.Value)))" data-ayuda="La bodega de donde sale la mercancía.">
+                                <option value="">@(_estado.DesdeRemisiones ? "La de las remisiones" : "Elija…")</option>
+                                @foreach (var b in _estado.Bodegas) { <option value="@b.PublicId">@b.Code · @b.Name</option> }
                             </select>
                         </label>
-                        <label class="campo">Fecha <input type="date" class="e-input" value="@(_fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => CambiarCabecera(() => _fecha = Fecha(e.Value)))" data-ayuda="La fecha de la factura." /></label>
+                        <label class="campo">Fecha <input type="date" class="e-input" value="@(_estado.Fecha?.ToString("yyyy-MM-dd"))" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Fecha = Fecha(e.Value)))" data-ayuda="La fecha de la factura." /></label>
                         <div class="campo campo-ancho">Cliente (F4)
-                            <ClienteDelPos @ref="_clienteDelPos" Seleccionado="_cliente" SeleccionadoChanged="@CambiarClienteAsync" />
+                            <ClienteDelPos Seleccionado="_estado.Cliente" SeleccionadoChanged="@_estado.CambiarClienteAsync" />
                         </div>
                         <label class="campo">Vendedor
-                            <select class="e-input" value="@(_vendedor?.ToString() ?? "")" @onchange="@(e => CambiarCabecera(() => _vendedor = Id(e.Value)))" data-ayuda="Quien hizo la venta; se propone el de la última factura de este equipo.">
+                            <select class="e-input" value="@(_estado.Vendedor?.ToString() ?? "")" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Vendedor = Id(e.Value)))" data-ayuda="Quien hizo la venta; se propone el de la última factura de este equipo.">
                                 <option value="">Sin vendedor</option>
-                                @foreach (var v in _vendedores) { <option value="@v.SalespersonPublicId">@v.Person.Name</option> }
+                                @foreach (var v in _estado.Vendedores) { <option value="@v.SalespersonPublicId">@v.Person.Name</option> }
                             </select>
                         </label>
                     </div>
                     <details class="mas-datos">
                         <summary>Más datos: vencimiento, referencia, descuento al total, notas y campos de la cooperativa</summary>
                         <div class="form-grid" data-zona-teclado data-siguiente="#factura-producto">
-                            <label class="campo">Vence <input type="date" class="e-input" value="@(_vence?.ToString("yyyy-MM-dd"))" @onchange="@(e => CambiarCabecera(() => _vence = Fecha(e.Value)))" data-ayuda="Hasta cuándo se puede pagar (para las ventas a crédito)." /></label>
-                            <label class="campo">Referencia externa <input class="e-input" value="@_referencia" maxlength="60" @onchange="@(e => CambiarCabecera(() => _referencia = e.Value?.ToString()))" data-ayuda="Una referencia del cliente (su orden de compra, por ejemplo)." /></label>
+                            <label class="campo">Vence <input type="date" class="e-input" value="@(_estado.Vence?.ToString("yyyy-MM-dd"))" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Vence = Fecha(e.Value)))" data-ayuda="Hasta cuándo se puede pagar (para las ventas a crédito)." /></label>
+                            <label class="campo">Referencia externa <input class="e-input" value="@_estado.Referencia" maxlength="60" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Referencia = e.Value?.ToString()))" data-ayuda="Una referencia del cliente (su orden de compra, por ejemplo)." /></label>
                             <label class="campo">Descuento al total (%)
-                                <CampoDeValor Decimales="2" Valor="@_descuentoTotal" ValorChanged="@(v => CambiarCabecera(() => _descuentoTotal = v))" Ayuda="Un descuento en porcentaje sobre todo el documento. Sobre el tope pide aprobación." />
+                                <CampoDeValor Decimales="2" Valor="@_estado.DescuentoTotal" ValorChanged="@(v => _estado.CambiarCabecera(() => _estado.DescuentoTotal = v))" Ayuda="Un descuento en porcentaje sobre todo el documento. Sobre el tope pide aprobación." />
                             </label>
                             @* 2026-11-15: los campos adicionales de la cooperativa (la placa): se guardan con el borrador y salen en la factura. *@
-                            <CamposAdicionalesDelDocumento Documento="@_doc?.DocumentPublicId" Clase="@(_doc?.Class ?? 26)" Editable="@(_doc is null || _doc.Status == 0)" />
-                            <label class="campo campo-ancho">Notas <input class="e-input" value="@_notas" maxlength="1000" @onchange="@(e => CambiarCabecera(() => _notas = e.Value?.ToString()))" data-ayuda="Observaciones que salen en la factura." /></label>
+                            <CamposAdicionalesDelDocumento Documento="@_estado.Documento?.DocumentPublicId" Clase="@(_estado.Documento?.Class ?? 26)" Editable="@(_estado.Documento is null || _estado.Documento.Status == 0)" />
+                            <label class="campo campo-ancho">Notas <input class="e-input" value="@_estado.Notas" maxlength="1000" @onchange="@(e => _estado.CambiarCabecera(() => _estado.Notas = e.Value?.ToString()))" data-ayuda="Observaciones que salen en la factura." /></label>
                         </div>
                     </details>
 
-                    @if (!DesdeRemisiones)
+                    @if (!_estado.DesdeRemisiones)
                     {
                         @* 2026-11-12: un solo contexto de precio (con borrador, el borrador); la leyenda y F2 los pone el selector según el modo de la cooperativa.
                            2026-11-23: FlujoDeLinea lleva el foco a la cantidad de la línea al elegir el producto. *@
-                        <SelectorDeProducto Operacion="OperacionDeLaLinea.Venta" @ref="_selector" IdCampo="factura-producto" Etiqueta="Agregar producto (F2)" Bodega="@_bodega" SinPlantillas="true"
-                                            FlujoDeLinea="true" Elegido="@AgregarLineaAsync"
-                                            Precio="@ContextoDePrecioDeBusqueda.DeLaVenta(_doc?.DocumentPublicId, _cliente?.PublicId, _tipo, _bodega, _fecha)" />
+                        <SelectorDeProducto Operacion="OperacionDeLaLinea.Venta" @ref="_estado.Selector" IdCampo="factura-producto" Etiqueta="Agregar producto (F2)" Bodega="@_estado.Bodega" SinPlantillas="true"
+                                            FlujoDeLinea="true" Elegido="@_estado.Lineas.AgregarAsync"
+                                            Precio="@ContextoDePrecioDeBusqueda.DeLaVenta(_estado.Documento?.DocumentPublicId, _estado.Cliente?.PublicId, _estado.Tipo, _estado.Bodega, _estado.Fecha)" />
                     }
                     <div class="lineas-del-comprobante lineas-comerciales">
                         <div class="tabla-desplazable">
                             <table class="data-grid">
-                                <thead><tr><th>#</th><th>Producto</th><th>Unidad</th>@if (_lineas.Any(x => x.ControlaLote || x.ControlaSerie)) { <th>Lote / serie</th> }@if (HayLineasConReferencia) { <th>Placa o lateral</th> }<th class="numero">Cantidad</th><th class="numero">Precio (vacío: el de la lista)</th><th class="numero">Descuento %</th><th class="numero">Total</th><th></th></tr></thead>
+                                <thead><tr><th>#</th><th>Producto</th><th>Unidad</th>@if (_estado.Lineas.HayConSeguimiento) { <th>Lote / serie</th> }@if (_estado.Lineas.HayConReferencia) { <th>Placa o lateral</th> }<th class="numero">Cantidad</th><th class="numero">Precio (vacío: el de la lista)</th><th class="numero">Descuento %</th><th class="numero">Total</th><th></th></tr></thead>
                                 <tbody>
-                                    @for (var i = 0; i < _lineas.Count; i++)
+                                    @for (var i = 0; i < _estado.Lineas.Todas.Count; i++)
                                     {
                                         var indice = i;
-                                        var l = _lineas[i];
-                                        var guardada = _doc?.Lines.FirstOrDefault(x => x.LinePublicId == l.LinePublicId);
-                                        <tr class="@(indice == _lineaActiva ? "fila-activa" : null)" data-zona-teclado data-linea data-siguiente="@SiguienteDe(indice)" data-enter="avanza"
-                                            @onkeydown="@(e => TeclaEnLinea(e, indice))" @onfocusin="@(() => _lineaActiva = indice)">
+                                        var l = _estado.Lineas.Todas[i];
+                                        var guardada = _estado.Lineas.Guardada(l);
+                                        <tr class="@(indice == _estado.Lineas.Activa ? "fila-activa" : null)" data-zona-teclado data-linea data-siguiente="@_estado.Lineas.SiguienteDe(indice)" data-enter="avanza"
+                                            @onkeydown="@(e => TeclaEnLinea(e, indice))" @onfocusin="@(() => _estado.Lineas.Activa = indice)">
                                             <td>@(indice + 1)</td><td>@l.Producto@(guardada?.Discounts.Any(d => d.Approval is { Status: not "Approved" }) == true ? " · descuento por aprobar" : "")</td><td>@l.Unidad</td>
-                                            @if (_lineas.Any(x => x.ControlaLote || x.ControlaSerie))
+                                            @if (_estado.Lineas.HayConSeguimiento)
                                             {
                                                 <td>
                                                     @if (l.ControlaLote || l.ControlaSerie)
                                                     {
                                                         @* I6 (T938): la venta es una salida: propone el lote que vence primero y marca vencidos; la serie, con el lector. *@
-                                                        <SelectorDeLote Producto="@l.ProductPublicId" Bodega="@_bodega" ControlaLote="@l.ControlaLote" ControlaSerie="@l.ControlaSerie"
-                                                                        Deshabilitado="@DesdeRemisiones" Lote="@l.Lote" LoteChanged="@(v => CambiarLinea(() => l.Lote = v))"
-                                                                        Serie="@l.Serie" SerieChanged="@(v => CambiarLinea(() => l.Serie = v))" />
+                                                        <SelectorDeLote Producto="@l.ProductPublicId" Bodega="@_estado.Bodega" ControlaLote="@l.ControlaLote" ControlaSerie="@l.ControlaSerie"
+                                                                        Deshabilitado="@_estado.DesdeRemisiones" Lote="@l.Lote" LoteChanged="@(v => _estado.Lineas.Cambiar(() => l.Lote = v))"
+                                                                        Serie="@l.Serie" SerieChanged="@(v => _estado.Lineas.Cambiar(() => l.Serie = v))" />
                                                     }
                                                 </td>
                                             }
-                                            @if (HayLineasConReferencia)
+                                            @if (_estado.Lineas.HayConReferencia)
                                             {
                                                 <td>
-                                                    @if (_conReferencia.ContainsKey(l.ProductPublicId))
+                                                    @if (_estado.Lineas.PideReferencia(l.ProductPublicId))
                                                     {
                                                         @* 2026-11-18 (feature 020): el vehículo del servicio; se resuelve al salir del campo y se guarda la placa. *@
                                                         <input id="@($"linea-{indice}-referencia")" class="e-input" maxlength="40" placeholder="Placa o lateral" value="@ReferenciaConComplemento.Parte(l.Referencia)" data-ayuda="La placa, el lateral (el número que recibe el sistema del proveedor) o el número interno del vehículo de este servicio; si el vehículo no es de la cooperativa, su lateral (letras o números) y después su placa, cualquiera. Sin él la venta no se cobra."
-                                                               disabled="@DesdeRemisiones" @onchange="@(e => ResolverReferenciaAsync(l, e.Value?.ToString()))" />
+                                                               disabled="@_estado.DesdeRemisiones" @onchange="@(e => _estado.Lineas.ResolverReferenciaAsync(l, e.Value?.ToString()))" />
                                                         @if (l.FaltaComplemento is not null || ReferenciaConComplemento.Complemento(l.Referencia) is not null)
                                                         {
                                                             @* 2026-11-26: el vehículo externo pide también su placa; el sistema del proveedor recibe lateral y placa. *@
-                                                            <input id="@($"linea-{indice}-complemento")" class="e-input" maxlength="12" placeholder="@RotuloDelComplemento(l)" value="@ReferenciaConComplemento.Complemento(l.Referencia)"
+                                                            <input id="@($"linea-{indice}-complemento")" class="e-input" maxlength="12" placeholder="@_estado.Lineas.RotuloDelComplemento(l)" value="@ReferenciaConComplemento.Complemento(l.Referencia)"
                                                                    data-ayuda="La placa del vehículo que no es de la cooperativa: se envía al sistema del proveedor con el lateral. Sin ella la venta no se confirma."
-                                                                   disabled="@DesdeRemisiones" @onchange="@(e => ResolverComplementoAsync(l, e.Value?.ToString()))" />
+                                                                   disabled="@_estado.DesdeRemisiones" @onchange="@(e => _estado.Lineas.ResolverComplementoAsync(l, e.Value?.ToString()))" />
                                                         }
                                                         @if (l.EtiquetaDeReferencia is { Length: > 0 } etiqueta) { <div class="texto-tenue">@etiqueta</div> }
                                                     }
                                                 </td>
                                             }
                                             <td class="numero"><CampoDeValor Id="@($"linea-{indice}-cantidad")" Decimales="4" EsCantidad="true" Valor="@l.Cantidad" data-lector="#factura-producto"
-                                                                             ValorChanged="@(v => CambiarCantidad(l, v))"
-                                                                             Ayuda="@(DesdeRemisiones ? "Lo que se factura de esta línea de la remisión: puede bajarlo para facturar en parte. Enter pasa a la línea siguiente." : "La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto.")" /></td>
-                                            <td class="numero"><CampoDeValor Id="@($"linea-{indice}-precio")" Decimales="2" Deshabilitado="@DesdeRemisiones" Valor="@l.Precio" Placeholder="@LecturaDeValor.MontoParaEditar(guardada?.ListPrice ?? l.PrecioDeLista)"
-                                                                             ValorChanged="@(v => CambiarLinea(() => l.Precio = v))" Ayuda="Vacío usa el precio de la lista que aplica; un precio digitado bajo el tope pide aprobación. Enter pasa al descuento." /></td>
-                                            <td class="numero"><CampoDeValor Id="@($"linea-{indice}-descuento")" Decimales="2" Deshabilitado="@(DesdeRemisiones || l.ConPromocion)" Valor="@l.Descuento"
-                                                                             ValorChanged="@(v => CambiarLinea(() => l.Descuento = v))" Ayuda="El descuento de la línea en porcentaje. Enter o Tab vuelven al campo de producto." /></td>
+                                                                             ValorChanged="@(v => _estado.Lineas.CambiarCantidad(l, v))"
+                                                                             Ayuda="@(_estado.DesdeRemisiones ? "Lo que se factura de esta línea de la remisión: puede bajarlo para facturar en parte. Enter pasa a la línea siguiente." : "La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto.")" /></td>
+                                            <td class="numero"><CampoDeValor Id="@($"linea-{indice}-precio")" Decimales="2" Deshabilitado="@_estado.DesdeRemisiones" Valor="@l.Precio" Placeholder="@LecturaDeValor.MontoParaEditar(guardada?.ListPrice ?? l.PrecioDeLista)"
+                                                                             ValorChanged="@(v => _estado.Lineas.Cambiar(() => l.Precio = v))" Ayuda="Vacío usa el precio de la lista que aplica; un precio digitado bajo el tope pide aprobación. Enter pasa al descuento." /></td>
+                                            <td class="numero"><CampoDeValor Id="@($"linea-{indice}-descuento")" Decimales="2" Deshabilitado="@(_estado.DesdeRemisiones || l.ConPromocion)" Valor="@l.Descuento"
+                                                                             ValorChanged="@(v => _estado.Lineas.Cambiar(() => l.Descuento = v))" Ayuda="El descuento de la línea en porcentaje. Enter o Tab vuelven al campo de producto." /></td>
                                             <td class="numero">@guardada?.Total.ToString("N0")@(FormularioDelCiclo.Promociones(guardada) is { Length: > 0 } promo ? $" · {promo}" : "")</td>
-                                            <td>@if (!DesdeRemisiones) { <SfButton CssClass="e-flat" IconCss="e-icons e-trash" title="Quitar la línea (Ctrl+Supr)" tabindex="-1" OnClick="@(() => QuitarLinea(indice))" /> }</td>
+                                            <td>@if (!_estado.DesdeRemisiones) { <SfButton CssClass="e-flat" IconCss="e-icons e-trash" title="Quitar la línea (Ctrl+Supr)" tabindex="-1" OnClick="@(() => _estado.Lineas.Quitar(indice))" /> }</td>
                                         </tr>
                                     }
-                                    @if (_lineas.Count == 0)
+                                    @if (_estado.Lineas.Todas.Count == 0)
                                     {
-                                        <tr><td colspan="9" class="texto-tenue">@(DesdeRemisiones ? "Guardando para traer lo pendiente de las remisiones…" : "Agregue el primer producto (F2) o traiga una remisión o una cotización (F8): el borrador se guarda solo.")</td></tr>
+                                        <tr><td colspan="9" class="texto-tenue">@(_estado.DesdeRemisiones ? "Guardando para traer lo pendiente de las remisiones…" : "Agregue el primer producto (F2) o traiga una remisión o una cotización (F8): el borrador se guarda solo.")</td></tr>
                                     }
                                 </tbody>
                             </table>
@@ -194,18 +194,18 @@
         <div class="ventana-pie">
             <div class="ventana-pie-fila">
                 <div class="pie-de-totales">
-                    @if (_doc is { } d)
+                    @if (_estado.Documento is { } d)
                     {
                         <span>Subtotal @LecturaDeValor.MostrarMonto(d.Totals.Subtotal) · descuentos @LecturaDeValor.MostrarMonto(d.Totals.DiscountTotal) · impuestos @LecturaDeValor.MostrarMonto(d.Totals.TaxTotal) · retenciones @LecturaDeValor.MostrarMonto(d.Totals.WithholdingTotal)</span>
                         <strong class="pos-a-pagar">Total @LecturaDeValor.MostrarMonto(d.Totals.Total) · a pagar @LecturaDeValor.MostrarMonto(d.Totals.AmountDue)</strong>
                         <span>
                             <b>Pagos</b>
-                            @if (_cobro.Pagos.Count == 0) { <span class="texto-tenue"> · sin registrar</span> }
+                            @if (_estado.Cobro.Pagos.Pagos.Count == 0) { <span class="texto-tenue"> · sin registrar</span> }
                             else
                             {
-                                <span> · @string.Join(", ", _cobro.Pagos.Select(p => $"{p.Medio.Nombre} {LecturaDeValor.MostrarMonto(p.Monto)}"))</span>
-                                @if (_cobro.Falta > 0m) { <span class="texto-alerta"> · falta @LecturaDeValor.MostrarMonto(_cobro.Falta)</span> }
-                                @if (_cobro.Vueltas > 0m) { <span> · vueltas @LecturaDeValor.MostrarMonto(_cobro.Vueltas)</span> }
+                                <span> · @string.Join(", ", _estado.Cobro.Pagos.Pagos.Select(p => $"{p.Medio.Nombre} {LecturaDeValor.MostrarMonto(p.Monto)}"))</span>
+                                @if (_estado.Cobro.Pagos.Falta > 0m) { <span class="texto-alerta"> · falta @LecturaDeValor.MostrarMonto(_estado.Cobro.Pagos.Falta)</span> }
+                                @if (_estado.Cobro.Pagos.Vueltas > 0m) { <span> · vueltas @LecturaDeValor.MostrarMonto(_estado.Cobro.Pagos.Vueltas)</span> }
                             }
                         </span>
                     }
@@ -215,26 +215,26 @@
                     }
                 </div>
                 <div class="toolbar">
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-edit" Disabled="@(_doc is null || _guardado.Activa)" OnClick="@AbrirPagosAsync">Medios de pago (F10)</SfButton>
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-edit" Disabled="@(_estado.Documento is null || _estado.Guardado.Trabajando.Activa)" OnClick="@_estado.Cobro.AbrirAsync">Medios de pago (F10)</SfButton>
                     <PermissionGate Required="Inventory.Sales.Confirm">
                         <SfButton id="factura-confirmar" CssClass="e-primary" IconCss="e-icons e-check" data-principal
-                                  Disabled="@(_doc is null || _guardado.Activa || _cobro.Problema(_cliente is not null) is not null)" OnClick="@ConfirmarAsync">Confirmar</SfButton>
+                                  Disabled="@(_estado.Documento is null || _estado.Guardado.Trabajando.Activa || _estado.Cobro.Problema is not null)" OnClick="@_estado.Cobro.ConfirmarAsync">Confirmar</SfButton>
                     </PermissionGate>
                 </div>
             </div>
-            <BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
+            <BarraDeAtajos Comandos="@_estado.Comandos" Ejecutar="@Tecla" />
         </div>
-        @if (_doc is { } doc)
+        @if (_estado.Documento is { } doc)
         {
             @* 2026-11-09 (pedido del dueño): los pagos se registran en un popup; aquí queda el resumen. *@
-            <DialogoDeCobro Visible="@_mostrarPagos" Titulo="@($"Medios de pago · factura {doc.Numero}")" IdConfirmar="factura-cobro-confirmar"
+            <DialogoDeCobro Visible="@_estado.Cobro.Visible" Titulo="@($"Medios de pago · factura {doc.Numero}")" IdConfirmar="factura-cobro-confirmar"
                             TextoConfirmar="Confirmar la factura" TextoVolver="Volver a la factura"
-                            PuedeConfirmar="@(_cobro.Problema(_cliente is not null) is null)" Ocupado="@_guardado.Activa" RechazoContable="@_rechazoContable"
-                            Confirmar="@ConfirmarAsync" Volver="@CerrarPagos" Abierto="@EnfocarPanelAsync">
-                <PanelDeMediosDePago @ref="_panel" Cobro="@_cobro" Medios="@_medios" Cambio="@CambioDelCobro" Billetes="@_billetes" Bancos="@_bancos" ClienteIdentificado="@(_cliente is not null)"
+                            PuedeConfirmar="@(_estado.Cobro.Problema is null)" Ocupado="@_estado.Guardado.Trabajando.Activa" RechazoContable="@_estado.Cobro.RechazoContable"
+                            Confirmar="@_estado.Cobro.ConfirmarAsync" Volver="@_estado.Cobro.Cerrar" Abierto="@EnfocarPanelAsync">
+                <PanelDeMediosDePago @ref="_panel" Cobro="@_estado.Cobro.Pagos" Medios="@_estado.Cobro.Medios" Cambio="@CambioDelCobro" Billetes="@_estado.Cobro.Billetes" Bancos="@_estado.Cobro.Bancos" ClienteIdentificado="@(_estado.Cliente is not null)"
                                      IdConfirmar="factura-cobro-confirmar">
                     <DetalleDelPago Context="pago">
-                        <EvaluacionDeCredito Pago="@pago" Cliente="@_cliente?.PublicId" Cambio="@CambioDelCobro" TipoDeDocumento="@_tipo" Fecha="@_fecha" />
+                        <EvaluacionDeCredito Pago="@pago" Cliente="@_estado.Cliente?.PublicId" Cambio="@CambioDelCobro" TipoDeDocumento="@_estado.Tipo" Fecha="@_estado.Fecha" />
                     </DetalleDelPago>
                 </PanelDeMediosDePago>
             </DialogoDeCobro>
@@ -242,36 +242,36 @@
     }
 </div>
 @* 2026-11-23 (pedido del dueño): «Traer documento» (F8): las remisiones por facturar del cliente o una cotización confirmada. *@
-<SfDialog @bind-Visible="_mostrarTraer" Header="Traer documento (F8)" Width="1000px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.Traer.Visible" Header="Traer documento (F8)" Width="1000px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <PermissionGate Required="Inventory.Sales.View">
             <div class="pestanas" role="tablist" aria-label="Qué traer">
-                <button type="button" role="tab" class="e-btn @(_pestanaTraer == PestanaRemisiones ? "e-primary" : "e-outline")" aria-selected="@(_pestanaTraer == PestanaRemisiones ? "true" : "false")"
-                        @onclick="@(() => _pestanaTraer = PestanaRemisiones)">Remisiones por facturar</button>
-                <button type="button" role="tab" class="e-btn @(_pestanaTraer == PestanaCotizaciones ? "e-primary" : "e-outline")" aria-selected="@(_pestanaTraer == PestanaCotizaciones ? "true" : "false")"
-                        disabled="@DesdeRemisiones" @onclick="@(() => _pestanaTraer = PestanaCotizaciones)">Cotizaciones</button>
+                <button type="button" role="tab" class="e-btn @(_estado.Traer.Pestana == DocumentosDeLaFactura.PestanaRemisiones ? "e-primary" : "e-outline")" aria-selected="@(_estado.Traer.Pestana == DocumentosDeLaFactura.PestanaRemisiones ? "true" : "false")"
+                        @onclick="@(() => _estado.Traer.Pestana = DocumentosDeLaFactura.PestanaRemisiones)">Remisiones por facturar</button>
+                <button type="button" role="tab" class="e-btn @(_estado.Traer.Pestana == DocumentosDeLaFactura.PestanaCotizaciones ? "e-primary" : "e-outline")" aria-selected="@(_estado.Traer.Pestana == DocumentosDeLaFactura.PestanaCotizaciones ? "true" : "false")"
+                        disabled="@_estado.DesdeRemisiones" @onclick="@(() => _estado.Traer.Pestana = DocumentosDeLaFactura.PestanaCotizaciones)">Cotizaciones</button>
             </div>
-            @if (_mostrarTraer && _pestanaTraer == PestanaRemisiones)
+            @if (_estado.Traer.Visible && _estado.Traer.Pestana == DocumentosDeLaFactura.PestanaRemisiones)
             {
-                @if (_doc is not null && !DesdeRemisiones)
+                @if (_estado.Documento is not null && !_estado.DesdeRemisiones)
                 {
                     <p class="aviso aviso-info">Las remisiones se facturan en una factura nueva; esta queda guardada como borrador.</p>
                 }
-                <RemisionesPorFacturar @key="_aperturaDeTraer" Cliente="@_cliente?.PublicId" Ocupado="@_guardado.Activa" Traer="@TraerRemisionesAsync" />
+                <RemisionesPorFacturar @key="_estado.Traer.Apertura" Cliente="@_estado.Cliente?.PublicId" Ocupado="@_estado.Guardado.Trabajando.Activa" Traer="@_estado.Traer.TraerRemisionesAsync" />
             }
-            else if (_mostrarTraer)
+            else if (_estado.Traer.Visible)
             {
                 @* La búsqueda es la misma del POS (BuscadorDeCotizaciones); cargar la decide esta pantalla. *@
-                <BuscadorDeCotizaciones @key="_aperturaDeTraer" IdDelNumero="factura-cotizacion-numero" Cliente="@_cliente?.PublicId" Fecha="@_fecha"
-                                        Ocupado="@_guardado.Activa" Cargar="@((ResumenDeVentaDto c) => CargarCotizacionAsync(c))"
+                <BuscadorDeCotizaciones @key="_estado.Traer.Apertura" IdDelNumero="factura-cotizacion-numero" Cliente="@_estado.Cliente?.PublicId" Fecha="@_estado.Fecha"
+                                        Ocupado="@_estado.Guardado.Trabajando.Activa" Cargar="@((ResumenDeVentaDto c) => _estado.Traer.CargarCotizacionAsync(c))"
                                         Explicacion="Sólo cotizaciones confirmadas. Vigente, la factura respeta sus precios y descuentos; vencida, toma los precios de hoy. Las líneas se agregan a la factura y después todo se puede cambiar. Doble clic o Enter sobre una fila la carga." />
             }
             </PermissionGate>
         </Content>
     </DialogTemplates>
 </SfDialog>
-<VentanaDeTercero @bind-Visible="_buscarCliente" Titulo="Buscar cliente (F4)" Elegido="@ClienteDeLaVentanaAsync"
+<VentanaDeTercero @bind-Visible="_estado.BuscarCliente" Titulo="Buscar cliente (F4)" Elegido="@_estado.ClienteDeLaVentanaAsync"
                   Ayuda="Si no existe, créelo desde el campo «Cliente» de la factura." />
 </PermissionGate>
 
@@ -287,517 +287,45 @@
     /// <summary>2026-11-12: la cotización que se carga en una factura nueva (desde «Facturar» en Cotizaciones).</summary>
     [SupplyParameterFromQuery(Name = "cotizacion")] public Guid? Cotizacion { get; set; }
 
-    /// <summary>
-    /// 2026-11-23 (pedido del dueño): los comandos de la factura. La misma tabla la despachan las teclas (teclado.js) y los botones de la barra
-    /// (BarraDeAtajos), así un botón y su tecla no pueden hacer cosas distintas. Lo que hace F2 depende del modo de búsqueda de la cooperativa.
-    /// </summary>
-    private TablaDeComandos? _comandos;
-
-    // 2026-11-12 (decisión del dueño): «Cargar cotización». La búsqueda vive en BuscadorDeCotizaciones, compartida con el POS.
-    // 2026-11-23: «Traer documento» (F8) con dos pestañas: las remisiones por facturar y las cotizaciones.
-    private ClaveDeOperacion _claveCotizacion = new();
-    private bool _mostrarTraer;
-    private const string PestanaRemisiones = "remisiones", PestanaCotizaciones = "cotizaciones";
-    private string _pestanaTraer = PestanaRemisiones;
-    /// <summary>Cada apertura del diálogo es un buscador nuevo (@key): sin número, busca las del cliente.</summary>
-    private int _aperturaDeTraer;
-
-    /// <summary>2026-11-23: F4 abre la búsqueda del cliente en una ventana.</summary>
-    private bool _buscarCliente;
-
-    /// <summary>2026-11-23: la línea donde está el foco (Ctrl+Supr la quita); -1 sin línea.</summary>
-    private int _lineaActiva = -1;
-
-    /// <summary>
-    /// 2026-11-23 (decisión del dueño): en la factura desde remisiones, lo pendiente que el servidor propuso para cada línea; la cantidad se baja
-    /// (factura en parte, al precio de la remisión) pero no se sube.
-    /// </summary>
-    private readonly Dictionary<Guid, decimal> _maximos = [];
-
-    /// <summary>Hay una ventana abierta (la búsqueda de producto o de cliente, «Traer documento» o los medios de pago).</summary>
-    private bool HayVentanaAbierta => _selector?.VentanaAbierta == true || _mostrarTraer || _buscarCliente || _mostrarPagos;
-
-    /// <summary>Los tipos que se ofrecen: desde remisiones, sólo los suyos; si no, los de factura y comprobante.</summary>
-    private IEnumerable<TipoDeDocumentoDto> TiposElegibles =>
-        _tipos.Where(t => (t.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones) == DesdeRemisiones || t.PublicId == _tipo);
-
-    private ModoDeBusquedaDeProductos _modoDeBusqueda = ModoDeBusquedaDeProductos.VentanaF2;
-
-    private const string ClaveDeLaUltima = "ingenia.factura.ultima";
-    private readonly EstadoDeCarga _carga = new(), _guardado = new();
-    private readonly ClaveDeOperacion _claveGuardar = new(), _claveConfirmar = new();
-    private DocumentoDeVentaDto? _doc;
-    private SesionDeCajaDto? _sesion;
-    private List<TipoDeDocumentoDto> _tipos = [];
-    private List<BodegaDto> _bodegas = [];
-    private List<VendedorDto> _vendedores = [];
-    private IReadOnlyList<MedioDisponible> _medios = [];
-    private IReadOnlyList<decimal> _billetes = [];
-    private IReadOnlyList<OpcionDeMedio> _bancos = [];
-    private sealed record BancoDeCheque(Guid PublicId, string Name);
-    private List<LineaDelCiclo> _lineas = [];
-    private List<DocumentoReferidoDeInventarioDto> _origenes = [];
-    private bool _desdeRemisiones;
-    private SelectorDeProducto? _selector;
-    private ClienteDelPos? _clienteDelPos;
+    // 036 (T445): la lógica vive en EstadoDeLaFacturaDeVenta (Components/Ventas); aquí sólo se dibuja y se atiende el teclado.
+    private EstadoDeLaFacturaDeVenta _estado = default!;
+    private RegistroDeTeclas _teclas = default!;
     private PanelDeMediosDePago? _panel;
-    private bool _mostrarPagos;
-    /// <summary>Lo que Contabilidad rechazó en el último intento de confirmar (2026-11-13); nulo si no hubo rechazo contable.</summary>
-    private IReadOnlyList<HallazgoDeValidacionPreviaDto>? _rechazoContable;
-    private DotNetObjectReference<NuevaFactura>? _referenciaNet;
-    private int? _registroDeTeclas;
-    private CancellationTokenSource? _espera;
-    private bool _guardando, _otraVez;
 
-    /// <summary>
-    /// 2026-11-12: cuántas veces cambió la pantalla (líneas o cabecera) y hasta cuál quedó guardado. Si cambió mientras el guardado
-    /// automático estaba en vuelo, la respuesta no reemplaza lo de la pantalla —antes se perdía la línea agregada en ese momento— y el
-    /// guardado siguiente lo lleva.
-    /// </summary>
-    private int _cambiosLocales, _cambiosGuardados;
-
-    private bool HayCambiosSinGuardar => _cambiosLocales != _cambiosGuardados;
-    private string? _enfocar;
-    private Confirmada? _confirmada;
-
-    private ResultadoDeFactura? _resultado;
-
-    /// <summary>La factura confirmada; su tirilla, su carta y la espera de la DIAN están en <see cref="ResultadoDeFactura"/>.</summary>
-    private sealed record Confirmada(Guid DocumentoId, string DisplayNumber, string Mensaje, bool EsperarValidacion);
-
-    /// <summary>La factura desde remisiones: sus líneas vienen de las remisiones y son de sólo lectura.</summary>
-    private bool DesdeRemisiones => _desdeRemisiones || _doc?.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones;
-    private CobroMultiple _cobro = new(0m);
-    private Guid? _tipo, _bodega, _vendedor;
-    private readonly HashSet<Guid> _productosRevisados = [];
-    private DateOnly? _fecha = DateOnly.FromDateTime(DateTime.Today), _vence;
-    private PersonSearchPicker.PersonSearchItem? _cliente;
-    private string? _referencia, _notas;
-    private decimal? _descuentoTotal;
-
-    /// <summary>2026-11-18 (feature 020): los productos que piden la placa o el lateral del vehículo en la línea (los servicios de Transporte).</summary>
-    private Dictionary<Guid, string> _conReferencia = [];
-    private bool HayLineasConReferencia => _lineas.Any(x => _conReferencia.ContainsKey(x.ProductPublicId));
-
-    /// <summary>2026-11-26: el rótulo del segundo dato por producto («Placa del vehículo externo»).</summary>
-    private Dictionary<Guid, string> _rotulosDeComplemento = [];
-
-    private string RotuloDelComplemento(LineaDelCiclo l) =>
-        l.FaltaComplemento ?? _rotulosDeComplemento.GetValueOrDefault(l.ProductPublicId) ?? "Complemento";
-
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        using var carga = _carga.Iniciar();
-        // Las nueve lecturas que no dependen de otra salen a la vez (2026-11-24): en fila, abrir la factura sumaba
-        // nueve idas y vueltas a la API antes de poder digitar.
-        var tModo = BusquedaDeProductos.ModoAsync();
-        var tConReferencia = Ventas.ProductosConReferenciaAsync();
-        var tTipos = Inventario.ListarTiposAsync(grupo: TextosDeVentas.GrupoDeVentas);
-        var tBodegas = Inventario.ListarBodegasAsync();
-        var tVendedores = Inventario.VendedoresAsync(null, conRetirados: false, 1, 200);
-        var tSesion = Ventas.MiSesionAbiertaAsync();
-        var tMedios = Medios.ListarAsync(activos: true);
-        var tDatafonos = Medios.DatafonosAsync(activos: true);
-        var tBilletes = Medios.DenominacionesAsync(DateOnly.FromDateTime(DateTime.Today));
-        await Task.WhenAll(tModo, tConReferencia, tTipos, tBodegas, tVendedores, tSesion, tMedios, tDatafonos, tBilletes);
-
-        _modoDeBusqueda = await tModo;
-        _comandos = ArmarComandos();
-        var conReferencia = await tConReferencia;
-        _conReferencia = conReferencia.IsSuccess ? (conReferencia.Value ?? []).ToDictionary(p => p.ProductPublicId, p => p.Rotulo) : [];
-        _rotulosDeComplemento = conReferencia.IsSuccess
-            ? (conReferencia.Value ?? []).Where(p => p.RotuloDelComplemento is not null).ToDictionary(p => p.ProductPublicId, p => p.RotuloDelComplemento!)
-            : [];
-        var tipos = await tTipos;
-        var remisiones = (Remisiones ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(x => Guid.TryParse(x, out var g) ? g : Guid.Empty).Where(g => g != Guid.Empty).Distinct().ToList();
-        _desdeRemisiones = remisiones.Count > 0;
-        int[] clases = _desdeRemisiones ? [TextosDeVentas.ClaseFacturaDesdeRemisiones]
-            : Pedido is not null ? [TextosDeVentas.ClaseFactura, TextosDeVentas.ClaseComprobanteNoElectronico]
-            : [TextosDeVentas.ClaseFactura, TextosDeVentas.ClaseComprobanteNoElectronico, TextosDeVentas.ClaseFacturaDesdeRemisiones];
-        _tipos = tipos.IsSuccess ? [.. (tipos.Value ?? []).Where(t => t.IsActive && clases.Contains(t.Class))] : [];
-        _origenes = _desdeRemisiones ? remisiones.Select(r => new DocumentoReferidoDeInventarioDto(r, null)).ToList()
-            : Pedido is { } pedido ? [new DocumentoReferidoDeInventarioDto(pedido, null)] : [];
-        var bodegas = await tBodegas;
-        _bodegas = bodegas.IsSuccess ? [.. (bodegas.Value ?? []).Where(b => !b.IsTransit && b.IsActive)] : [];
-        var vendedores = await tVendedores;
-        _vendedores = vendedores.IsSuccess ? [.. vendedores.Value!.Items.Where(v => v.IsActive)] : [];
-        var sesion = await tSesion;
-        _sesion = sesion.IsSuccess ? sesion.Value : null;
-        var medios = await tMedios;
-        var datafonos = await tDatafonos;
-        // Q16: las cuentas propias habilitadas para el punto de la sesión de caja del usuario.
-        IReadOnlyList<CuentaPropiaDeLaSesionDto> cuentas = [];
-        if (_sesion is { } abierta)
-        {
-            var c = await Ventas.CuentasPropiasDeLaSesionAsync(abierta.CashSessionPublicId);
-            if (c.IsSuccess && c.Value is not null) cuentas = c.Value;
-        }
-        _medios = MediosDeOficina.Desde(medios.IsSuccess ? medios.Value ?? [] : [], datafonos.IsSuccess ? datafonos.Value ?? [] : [], DateOnly.FromDateTime(DateTime.Today))
-            .Select(m => AdaptadoresDeCobro.DesdeVenta(m, cuentas)).ToList();
-        if (_medios.Any(m => m.EsCheque))
-            _bancos = (await Http.TryGetListAsync<BancoDeCheque>("/api/core/banks?PageNumber=1&PageSize=500&SortBy=name")).Select(b => new OpcionDeMedio(b.PublicId, b.Name)).ToList();
-        var billetes = await tBilletes;
-        if (billetes.IsSuccess && billetes.Value is not null)
-            _billetes = billetes.Value.Where(b => b.Kind == 1 && b.IsActive).Select(b => b.Value).Distinct().OrderBy(v => v).ToList();
-        _tipo = _tipos.FirstOrDefault(t => t.Class != TextosDeVentas.ClaseFacturaDesdeRemisiones || _desdeRemisiones)?.PublicId ?? _tipos.FirstOrDefault()?.PublicId;
-        if (_origenes.Count == 0) _bodega = _bodegas.FirstOrDefault(b => b.IsDefault)?.PublicId ?? _bodegas.FirstOrDefault()?.PublicId;
-        if (Documento is { } id) await CargarAsync(id);
-        else if (_desdeRemisiones) _traerAlAbrir = true;
-        else
-        {
-            // 036: el cursor va al producto ya cargada la factura (antes, al primer pintado, se perdía). 2026-11-12: desde la cotización, con sus líneas.
-            await ProponerLoUltimoAsync();
-            _enfocar = "#factura-producto";
-            if (Cotizacion is { } cotizacion && !_desdeRemisiones && _tipo is not null) await CargarCotizacionAsync(cotizacion);
-        }
+        _estado = new EstadoDeLaFacturaDeVenta(Ventas, Inventario, Medios, Http, Notification, Nav, JS, BusquedaDeProductos, InvokeAsync, StateHasChanged);
+        _teclas = new RegistroDeTeclas(JS, Tecla);
+        return _estado.IniciarAsync(new AperturaDeLaFactura(Documento, Pedido, Remisiones, Cotizacion));
     }
-
-    /// <summary>2026-11-23: abierta desde «Facturar» de una remisión, guarda al pintarse para traer lo pendiente de cada línea.</summary>
-    private bool _traerAlAbrir;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_traerAlAbrir && !_carga.Activa)
+        if (await _estado.TraerAlAbrirAsync()) StateHasChanged();
+        await _teclas.RegistrarAsync(EstadoDeLaFacturaDeVenta.TeclasRegistradas);
+        if (_estado.PorEnfocar is { } selector)
         {
-            _traerAlAbrir = false;
-            if (await GuardarAsync()) _enfocar = "#linea-0-cantidad";
-            StateHasChanged();
-        }
-        if (_registroDeTeclas is null)
-        {
-            _referenciaNet = DotNetObjectReference.Create(this);
-            try { _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referenciaNet, new[] { "F2", "F3", "F4", "F8", "F9", "F10", "Ctrl+Delete", "Ctrl+P", "Ctrl+Alt+T", "Enter" }); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "las teclas de la factura no se registraron"); _registroDeTeclas = -1; }
-        }
-        if (_enfocar is { } selector)
-        {
-            _enfocar = null;
+            _estado.PorEnfocar = null;
             try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
             catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
         }
     }
 
     /// <summary>Lo que avisa teclado.js (o un botón de la barra): una tecla de la tabla de comandos de la factura.</summary>
-    [JSInvokable]
     public Task Tecla(string tecla) => InvokeAsync(async () =>
     {
-        if (_comandos is null) return;
-        try
-        {
-            var r = await _comandos.EjecutarAsync(tecla);
-            if (r.Aviso is { } aviso) await Notification.WarningAsync(aviso);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            await Notification.ErrorAsync($"No se pudo completar la acción ({ex.Message}). Intente de nuevo.");
-        }
+        await _estado.TeclaAsync(tecla);
         StateHasChanged();
     });
-
-    /// <summary>
-    /// 2026-11-23 (pedido del dueño): el mapa único de teclas de las ventanas transaccionales —F2 producto, F3 línea nueva, F4 cliente, F8 traer
-    /// documento, F9 guardar, F10 pagos y confirmar, Ctrl+Supr quitar la línea, Ctrl+P imprimir— con su botón en la barra.
-    /// </summary>
-    private TablaDeComandos ArmarComandos() => new(
-    [
-        new("F2", TextosDeBusquedaDeProductos.AccionDeF2(_modoDeBusqueda), () => _selector?.TeclaF2Async() ?? Task.CompletedTask,
-            () => _confirmada is null && !DesdeRemisiones && _selector is not null && !HayVentanaAbierta,
-            PorQueNo: () => DesdeRemisiones && _confirmada is null ? "La factura desde remisiones sólo lleva las líneas de sus remisiones." : null),
-        new("F3", "línea nueva", EnfocarProductoAsync, () => _confirmada is null && !DesdeRemisiones && !HayVentanaAbierta),
-        new("F4", "cliente", AbrirClienteAsync, () => _confirmada is null && !DesdeRemisiones && !HayVentanaAbierta,
-            PorQueNo: () => DesdeRemisiones && _confirmada is null ? "El cliente es el de las remisiones." : null),
-        new("F8", "traer documento", () => AbrirTraerAsync(), () => _confirmada is null && !HayVentanaAbierta && _tipo is not null),
-        new("F9", "guardar borrador", async () => await GuardarAsync(),
-            () => _confirmada is null && !_guardado.Activa && (_doc is not null || _lineas.Count > 0 || _origenes.Count > 0),
-            PorQueNo: () => _confirmada is not null ? null : "Agregue primero un producto."),
-        new("F10", "pagos / confirmar", F10Async, () => _confirmada is null && !_buscarCliente && !_mostrarTraer && _selector?.VentanaAbierta != true),
-        new("Ctrl+Delete", "quitar línea", QuitarLineaActivaAsync, () => _confirmada is null && !DesdeRemisiones && _lineaActiva >= 0 && _lineaActiva < _lineas.Count,
-            TeclaVisible: "Ctrl+Supr",
-            PorQueNo: () => _confirmada is not null ? null : DesdeRemisiones ? "Para no facturar una línea de la remisión, baje su cantidad." : "Elija primero una línea."),
-        new("Ctrl+P", "imprimir", () => _resultado?.ImprimirCartaAsync() ?? Task.CompletedTask, () => _resultado?.CartaDisponible == true,
-            PorQueNo: () => _confirmada is null ? "Primero confirme la factura." : "La carta sale cuando la DIAN valide la factura."),
-        new("Ctrl+Alt+T", "imprimir tirilla", () => _resultado?.ImprimirTirillaAsync() ?? Task.CompletedTask, () => _resultado?.TirillaDisponible == true,
-            PorQueNo: () => _confirmada is null ? "Primero confirme la factura." : _resultado?.PorQueNoTirilla),
-        new("Enter", "nueva factura", () => { Nueva(); return Task.CompletedTask; }, () => _confirmada is not null),
-    ]);
-
-    private async Task F10Async()
-    {
-        if (_doc is null) { await GuardarAsync(); return; }
-        // Cerrado, F10 abre los medios de pago; abierto, confirma (ConfirmarAsync avisa lo que falte).
-        if (!_mostrarPagos) { await AbrirPagosAsync(); return; }
-        await ConfirmarAsync();
-    }
-
-    private Task EnfocarProductoAsync()
-    {
-        _enfocar = "#factura-producto";
-        return Task.CompletedTask;
-    }
-
-    private Task AbrirClienteAsync()
-    {
-        _buscarCliente = true;
-        return Task.CompletedTask;
-    }
-
-    private Task ClienteDeLaVentanaAsync(PersonSearchPicker.PersonSearchItem persona)
-    {
-        _enfocar = "#factura-producto";
-        return CambiarClienteAsync(persona);
-    }
-
-    private Task QuitarLineaActivaAsync()
-    {
-        QuitarLinea(_lineaActiva);
-        _lineaActiva = -1;
-        _enfocar = "#factura-producto";
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// A dónde lleva Enter (o Tab) desde el último campo de la línea: al campo de producto; en la factura desde remisiones, a la cantidad de la
-    /// línea siguiente y, en la última, a «Confirmar».
-    /// </summary>
-    private string SiguienteDe(int indice) => !DesdeRemisiones ? "#factura-producto"
-        : indice + 1 < _lineas.Count ? $"#linea-{indice + 1}-cantidad" : "#factura-confirmar";
-
-    // ----------------------------------------------------------------------------------- lo último del equipo --
-
-    private async Task ProponerLoUltimoAsync()
-    {
-        try
-        {
-            var texto = await JS.InvokeAsync<string?>("ingeniaTeclado.recordado", ClaveDeLaUltima);
-            var partes = (texto ?? "").Split('|');
-            if (partes.Length != 3) return;
-            if (Guid.TryParse(partes[0], out var t) && _tipos.Any(x => x.PublicId == t) && _origenes.Count == 0) _tipo = t;
-            if (Guid.TryParse(partes[1], out var b) && _bodegas.Any(x => x.PublicId == b) && _origenes.Count == 0) _bodega = b;
-            if (Guid.TryParse(partes[2], out var v) && _vendedores.Any(x => x.SalespersonPublicId == v)) _vendedor = v;
-        }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin almacenamiento quedan los de la cooperativa"); }
-    }
-
-    private async Task RecordarLoUltimoAsync()
-    {
-        try { await JS.InvokeAsync<bool>("ingeniaTeclado.recordar", ClaveDeLaUltima, $"{_tipo}|{_bodega}|{_vendedor}"); }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin almacenamiento no se recuerda"); }
-    }
-
-    // ----------------------------------------------------------------------------------------------- líneas --
-
-    /// <param name="enviadas">
-    /// 2026-11-12: las líneas que viajaron en el guardado que acaba de terminar, si la pantalla cambió mientras tanto. Entonces no se
-    /// reemplazan las líneas ni la cabecera de la pantalla (se perdería lo cambiado): sólo se toman los identificadores de las líneas
-    /// nuevas (<see cref="FormularioDelCiclo.TomarIdentificadores"/>), los totales y la versión de la fila.
-    /// </param>
-    private async Task CargarAsync(Guid id, IReadOnlyList<LineaDelCiclo>? enviadas = null)
-    {
-        var r = await Ventas.ObtenerDocumentoAsync(id);
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar la factura."); return; }
-        var d = r.Value;
-        if (d.Status != 0) { Nav.NavigateTo($"/ventas/documentos/{id}"); return; }
-        _doc = d;
-        if (enviadas is not null)
-        {
-            FormularioDelCiclo.TomarIdentificadores(enviadas, d);
-            _origenes = [.. d.Origins ?? []];
-            _cobro.CambiarAPagar(d.Totals.AmountDue);
-            return;
-        }
-        _tipo = d.DocumentType.PublicId;
-        _bodega = d.Warehouse?.PublicId;
-        _fecha = d.OperationDate;
-        _vendedor = d.Salesperson?.PublicId;
-        _cliente = d.Counterparty is { IsFinalConsumer: false } c
-            ? new PersonSearchPicker.PersonSearchItem { PublicId = c.PersonPublicId, FullName = c.Name, IdentificationNumber = c.IdNumber ?? "" }
-            : null;
-        // 2026-11-13: el descuento al total guardado vuelve al campo; antes no se releía y el guardado automático siguiente lo borraba.
-        _descuentoTotal = d.DescuentoAlTotalPorcentaje;
-        var antes = _lineas;
-        _lineas = FormularioDelCiclo.Lineas(d);
-        FormularioDelCiclo.ConservarSeguimiento(antes, _lineas);
-        // 2026-11-23: lo pendiente que el servidor propuso para cada línea de la remisión es el tope de su cantidad.
-        if (DesdeRemisiones)
-            foreach (var x in _lineas.Where(x => x.LinePublicId is not null)) _maximos.TryAdd(x.LinePublicId!.Value, x.Cantidad);
-        // I6 (T938): las marcas de seguimiento de los productos que no las traen (un borrador recién abierto).
-        foreach (var producto in _lineas.Where(x => !x.ControlaLote && !x.ControlaSerie).Select(x => x.ProductPublicId).Distinct()
-                     .Where(_productosRevisados.Add).ToList())
-        {
-            var leido = await Inventario.ObtenerProductoAsync(producto);
-            if (leido.Value is not { } p || !(p.TracksLot || p.TracksSerial)) continue;
-            foreach (var x in _lineas.Where(x => x.ProductPublicId == producto)) (x.ControlaLote, x.ControlaSerie) = (p.TracksLot, p.TracksSerial);
-        }
-        _origenes = [.. d.Origins ?? []];
-        // Los pagos guardados se conservan como estaban en el panel; si el total cambió, el panel dice cuánto falta o sobra.
-        if (_cobro.Pagos.Count == 0)
-        {
-            var cobro = new CobroMultiple(d.Totals.AmountDue);
-            foreach (var p in d.Payments.Where(x => x.Direction == 1))
-            {
-                var medio = _medios.FirstOrDefault(m => m.Codigo == p.MeansCode);
-                if (medio is null) continue;
-                var pago = cobro.Agregar(medio);
-                if (pago is null) break;
-                pago.Monto = p.Amount;
-                pago.Recibido = p.Tendered;
-                pago.Referencia = p.Reference;
-                pago.Aprobacion = p.AuthorizationCode;
-                pago.Lote = p.BatchNumber;
-                pago.Last4 = p.Last4;
-            }
-            _cobro = cobro;
-        }
-        else _cobro.CambiarAPagar(d.Totals.AmountDue);
-    }
-
-    private async Task AgregarLineaAsync(ProductoElegido elegido)
-    {
-        var producto = await Inventario.ObtenerProductoAsync(elegido.Producto.PublicId);
-        if (!producto.IsSuccess || producto.Value is null) { await Notification.ErrorAsync(producto.ErrorMessage ?? "No se pudo leer el producto."); return; }
-        var p = producto.Value;
-        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
-        // 2026-11-23 (decisión del dueño): el mismo producto, unidad y precio, sin lote ni placa, suma su cantidad a la línea que ya lo tiene.
-        var indice = FormularioDelCiclo.AgregarOSumar(_lineas, new LineaDelCiclo
-        {
-            ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}", UnitPublicId = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId, Unidad = empaque?.Unit.Code ?? p.BaseUnit.Code,
-            ControlaLote = p.TracksLot, ControlaSerie = p.TracksSerial,
-            // 2026-11-12: «3*código» trae la cantidad; el precio de lista se ve desde ya (lo trae la búsqueda con el contexto de precio).
-            Cantidad = elegido.Cantidad ?? 1m, PrecioDeLista = FormularioDelCiclo.PrecioDeLista(elegido),
-        }, pideReferencia: _conReferencia.ContainsKey(p.PublicId));
-        _lineaActiva = indice;
-        // 2026-11-23 (pedido del dueño): elegido el producto (FlujoDeLinea), el foco va a la cantidad de su línea; con «3*» se queda en el producto.
-        // Una ráfaga del lector que cae en la cantidad vuelve sola al producto (data-lector).
-        if (elegido.PideCantidad) _enfocar = $"#linea-{indice}-cantidad";
-        // 2026-11-18 (feature 020): un servicio de vehículo pide primero la placa o el lateral.
-        if (_conReferencia.ContainsKey(p.PublicId)) _enfocar = $"#linea-{indice}-referencia";
-        MarcarCambio();
-    }
-
-    /// <summary>Resuelve la placa o el lateral digitado; guarda la placa y muestra el vehículo, o avisa por qué no sirve.</summary>
-    private async Task ResolverReferenciaAsync(LineaDelCiclo l, string? texto)
-    {
-        if (string.IsNullOrWhiteSpace(texto))
-        {
-            CambiarLinea(() => (l.Referencia, l.EtiquetaDeReferencia, l.FaltaComplemento) = (null, null, null));
-            return;
-        }
-        var r = await Ventas.ResolverReferenciaAsync(l.ProductPublicId, texto.Trim());
-        if (!r.IsSuccess || r.Value is null)
-        {
-            (l.Referencia, l.EtiquetaDeReferencia, l.FaltaComplemento) = (texto.Trim().ToUpperInvariant(), null, null);
-            await Notification.ErrorAsync(r.ErrorMessage ?? "No se encontró el vehículo.");
-            MarcarCambio();
-            return;
-        }
-        CambiarLinea(() => (l.Referencia, l.EtiquetaDeReferencia, l.FaltaComplemento) = (r.Value.Valor, r.Value.Etiqueta, r.Value.FaltaComplemento));
-        // 2026-11-26: el vehículo externo pide su placa: el foco va a ese campo.
-        if (r.Value.FaltaComplemento is not null && _lineas.IndexOf(l) is var indice and >= 0) _enfocar = $"#linea-{indice}-complemento";
-    }
-
-    /// <summary>
-    /// 2026-11-26: el segundo dato de la referencia (la placa del vehículo externo): se resuelve junto con la primera parte; vacío, vuelve a
-    /// faltar.
-    /// </summary>
-    private async Task ResolverComplementoAsync(LineaDelCiclo l, string? texto)
-    {
-        var parte = ReferenciaConComplemento.Parte(l.Referencia);
-        if (string.IsNullOrWhiteSpace(parte)) return;
-        if (string.IsNullOrWhiteSpace(texto))
-        {
-            CambiarLinea(() => (l.Referencia, l.FaltaComplemento) = (parte, RotuloDelComplemento(l)));
-            return;
-        }
-        var r = await Ventas.ResolverReferenciaAsync(l.ProductPublicId, ReferenciaConComplemento.Unir(parte, texto.Trim()));
-        if (!r.IsSuccess || r.Value is null)
-        {
-            await Notification.ErrorAsync(r.ErrorMessage ?? "La placa no sirve.");
-            return;
-        }
-        CambiarLinea(() => (l.Referencia, l.EtiquetaDeReferencia, l.FaltaComplemento) = (r.Value.Valor, r.Value.Etiqueta, r.Value.FaltaComplemento));
-    }
-
-    /// <summary>La pantalla cambió: cuenta el cambio y programa el guardado automático.</summary>
-    private void MarcarCambio()
-    {
-        _cambiosLocales++;
-        ProgramarGuardado();
-    }
-
-    private void CambiarLinea(System.Action cambio)
-    {
-        cambio();
-        MarcarCambio();
-    }
-
-    private void CambiarCabecera(System.Action cambio)
-    {
-        cambio();
-        _cambiosLocales++;
-        if (_doc is not null || _lineas.Count > 0) ProgramarGuardado();
-    }
-
-    private async Task CambiarClienteAsync(PersonSearchPicker.PersonSearchItem? persona)
-    {
-        _cliente = persona;
-        _cambiosLocales++;
-        if (_doc is not null || _lineas.Count > 0) ProgramarGuardado();
-        await Task.CompletedTask;
-    }
-
-    /// <summary>Quita la línea. Si era la última, el borrador también se guarda sin líneas (antes se quedaba con las suyas en el servidor).</summary>
-    private void QuitarLinea(int indice)
-    {
-        if (indice < 0 || indice >= _lineas.Count) return;
-        _lineas.RemoveAt(indice);
-        MarcarCambio();
-    }
 
     /// <summary>Ctrl+Supr sin teclado.js (la tabla de comandos lo atiende si está): quita la línea.</summary>
     private void TeclaEnLinea(KeyboardEventArgs e, int indice)
     {
-        if (e.CtrlKey && e.Key == "Delete" && !DesdeRemisiones)
+        if (e.CtrlKey && e.Key == "Delete" && !_estado.DesdeRemisiones)
         {
-            QuitarLinea(indice);
-            _enfocar = "#factura-producto";
+            _estado.Lineas.Quitar(indice);
+            _estado.PorEnfocar = "#factura-producto";
         }
-    }
-
-    /// <summary>
-    /// 2026-11-23 (decisión del dueño): la cantidad de una línea. En la factura desde remisiones sólo se baja —factura en parte, al precio de la
-    /// remisión—; subirla sobre lo pendiente se rechaza aquí, antes de que el servidor lo diga al confirmar.
-    /// </summary>
-    private void CambiarCantidad(LineaDelCiclo l, decimal? valor)
-    {
-        var cantidad = valor ?? 0m;
-        if (DesdeRemisiones && l.LinePublicId is { } id && _maximos.TryGetValue(id, out var maximo) && cantidad > maximo)
-        {
-            _ = Notification.WarningAsync($"De esta línea quedan {maximo:0.####} por facturar: la cantidad se puede bajar, no subir.");
-            StateHasChanged();
-            return;
-        }
-        if (cantidad <= 0m)
-        {
-            _ = Notification.WarningAsync(DesdeRemisiones ? "La cantidad tiene que ser mayor que cero: para no facturar la línea, facture las remisiones en otra factura." : "La cantidad tiene que ser mayor que cero.");
-            StateHasChanged();
-            return;
-        }
-        CambiarLinea(() => l.Cantidad = cantidad);
-    }
-
-    private async Task AbrirPagosAsync()
-    {
-        if (_doc is null || _guardado.Activa) return;
-        // Antes de cobrar se guarda lo digitado, para que el total del popup sea el del borrador.
-        if (!await GuardarAsync(avisar: false)) return;
-        _mostrarPagos = true;
-    }
-
-    private void CerrarPagos()
-    {
-        _mostrarPagos = false;
-        StateHasChanged();
     }
 
     private async Task EnfocarPanelAsync()
@@ -811,236 +339,6 @@
         return Task.CompletedTask;
     }
 
-    // ----------------------------------------------------------------------------- cargar cotización (2026-11-12) --
-
-    /// <summary>
-    /// 2026-11-23: «Traer documento» (F8): las remisiones por facturar (del cliente, si lo hay) o, en la otra pestaña, las cotizaciones confirmadas.
-    /// Desde remisiones sólo se traen más remisiones.
-    /// </summary>
-    private Task AbrirTraerAsync(string? pestana = null)
-    {
-        if (_confirmada is not null) return Task.CompletedTask;
-        _aperturaDeTraer++;
-        _pestanaTraer = DesdeRemisiones ? PestanaRemisiones : pestana ?? _pestanaTraer;
-        _mostrarTraer = true;
-        if (_pestanaTraer == PestanaCotizaciones) _enfocar = "#factura-cotizacion-numero";
-        return Task.CompletedTask;
-    }
-
-    /// <summary>
-    /// 2026-11-23 (pedido del dueño): factura las remisiones elegidas en una factura desde remisiones nueva —la que estaba queda guardada como
-    /// borrador—: guarda de una vez para que el servidor proponga lo pendiente de cada línea, que después se baja si se factura en parte.
-    /// </summary>
-    private async Task TraerRemisionesAsync(IReadOnlyList<ResumenDeVentaDto> remisiones)
-    {
-        if (remisiones.Count == 0) return;
-        var tipo = _tipos.FirstOrDefault(t => t.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones);
-        if (tipo is null) { await Notification.WarningAsync("No hay un tipo de documento activo para facturar remisiones: créelo en Inventario › Tipos de documento."); return; }
-        _espera?.Cancel();
-        if (_doc is not null && HayCambiosSinGuardar && !await GuardarAsync(avisar: false)) return;
-        _mostrarTraer = false;
-        _doc = null;
-        _lineas = [];
-        _maximos.Clear();
-        _cobro = new CobroMultiple(0m);
-        _rechazoContable = null;
-        _lineaActiva = -1;
-        _desdeRemisiones = true;
-        _origenes = remisiones.Select(r => new DocumentoReferidoDeInventarioDto(r.DocumentPublicId, r.Numero)).ToList();
-        _tipo = tipo.PublicId;
-        _bodega = null;
-        var primera = remisiones[0];
-        _cliente = primera.CounterpartyPersonPublicId is { } c
-            ? new PersonSearchPicker.PersonSearchItem { PublicId = c, FullName = primera.CounterpartyName ?? "" }
-            : null;
-        _cambiosLocales = _cambiosGuardados = 0;
-        Nav.NavigateTo($"/ventas/facturas/nueva?remisiones={string.Join(",", remisiones.Select(r => r.DocumentPublicId))}", replace: true);
-        await GuardarAsync();
-        _enfocar = "#linea-0-cantidad";
-    }
-
-    private Task CargarCotizacionAsync(ResumenDeVentaDto cotizacion) => CargarCotizacionAsync(cotizacion.DocumentPublicId);
-
-    /// <summary>
-    /// Carga la cotización en esta factura: guarda antes lo pendiente (el servidor agrega las líneas al borrador guardado), la carga por el
-    /// servidor —vigente, con sus precios y descuentos; vencida, con los de hoy, y lo avisa— y relee la factura, que sigue siendo un
-    /// borrador normal.
-    /// </summary>
-    private async Task CargarCotizacionAsync(Guid cotizacion)
-    {
-        if (_tipo is null) { await Notification.WarningAsync("Elija el tipo de la factura."); return; }
-        _espera?.Cancel();
-        if (_doc is not null && HayCambiosSinGuardar && !await GuardarAsync()) return;
-        ResultadoDeInventario<CotizacionCargadaDto> r;
-        using (_guardado.Iniciar())
-            r = await Ventas.CargarCotizacionEnFacturaAsync(cotizacion, _doc?.DocumentPublicId, _tipo, _bodega, _claveCotizacion);
-        _claveCotizacion = new ClaveDeOperacion();
-        if (!r.IsSuccess || r.Value is not { } cargada)
-        {
-            await Notification.ErrorAsync(r.ErrorCode switch
-            {
-                "Inventory.Quote.CustomerMismatch" => r.ErrorMessage ?? "La factura es de otro cliente.",
-                "Inventory.Quote.NotConfirmed" => "Sólo se carga una cotización confirmada.",
-                _ => r.ErrorMessage ?? "No se pudo cargar la cotización.",
-            });
-            return;
-        }
-        _mostrarTraer = false;
-        var nueva = _doc is null;
-        await CargarAsync(cargada.DraftPublicId);
-        _cambiosGuardados = _cambiosLocales;
-        if (nueva) Nav.NavigateTo($"/ventas/facturas/nueva?documento={cargada.DraftPublicId}", replace: true);
-        var numero = cargada.QuoteNumber ?? "";
-        if (cargada.Repriced) await Notification.WarningAsync($"La cotización {numero} venció: sus {cargada.LinesAdded} línea(s) quedaron con los precios de hoy. Revíselos antes de cobrar.");
-        else await Notification.SuccessAsync($"Se cargó la cotización {numero} con sus precios ({cargada.LinesAdded} línea(s)). Puede cambiar lo que necesite.");
-        foreach (var aviso in cargada.Warnings.Skip(cargada.Repriced ? 1 : 0)) await Notification.WarningAsync(aviso);
-        _enfocar = "#factura-producto";
-    }
-
-    // ------------------------------------------------------------------------------------ borrador automático --
-
-    /// <summary>Q13: el borrador se guarda solo 800 ms después del último cambio, una escritura a la vez (la siguiente espera).</summary>
-    private void ProgramarGuardado()
-    {
-        _espera?.Cancel();
-        _espera = new CancellationTokenSource();
-        var token = _espera.Token;
-        _ = InvokeAsync(async () =>
-        {
-            try { await Task.Delay(800, token); }
-            catch (OperationCanceledException) { return; }
-            await GuardarEnColaAsync();
-            StateHasChanged();
-        });
-    }
-
-    private async Task GuardarEnColaAsync()
-    {
-        if (_guardando) { _otraVez = true; return; }
-        _guardando = true;
-        try
-        {
-            do
-            {
-                _otraVez = false;
-                await GuardarAsync(avisar: false);
-            } while (_otraVez);
-        }
-        finally { _guardando = false; }
-    }
-
-    private BorradorDeVentaRequest Borrador() => new(
-        _tipo!.Value, _bodega ?? Guid.Empty,
-        FormularioDelCiclo.Pedido(_lineas),
-        _doc is null ? [] : AdaptadoresDeCobro.ParaVenta(_cobro, _sesion?.CashSessionPublicId),
-        _fecha, _cliente?.PublicId, _vendedor, DueDate: _vence, ExternalReference: string.IsNullOrWhiteSpace(_referencia) ? null : _referencia.Trim(),
-        Notes: string.IsNullOrWhiteSpace(_notas) ? null : _notas.Trim(),
-        DocumentDiscount: _descuentoTotal is > 0 ? new DescuentoRequest(Percent: _descuentoTotal / 100m) : null,
-        OriginPublicIds: _origenes.Count > 0 ? _origenes.Select(o => o.PublicId).ToList() : null, RowVersion: _doc?.RowVersion);
-
-    private async Task<bool> GuardarAsync(bool avisar = true)
-    {
-        if (_tipo is null || (_bodega is null && _origenes.Count == 0)) { if (avisar) await Notification.WarningAsync("Elija el tipo y la bodega."); return false; }
-        // 2026-11-12: sólo el borrador que todavía no existe necesita un producto; uno guardado se guarda también sin líneas (quitar la
-        // última dejaba la grilla vacía y el borrador con sus líneas y sus totales en el servidor). Confirmarlo sigue exigiendo líneas.
-        if (_doc is null && _lineas.Count == 0 && _origenes.Count == 0) { if (avisar) await Notification.WarningAsync("Agregue al menos un producto."); return false; }
-        using var guardado = _guardado.Iniciar();
-        var nueva = _doc is null;
-        var version = _cambiosLocales;
-        var enviadas = _lineas.ToList();
-        var r = await Ventas.GuardarFacturaAsync(_doc?.DocumentPublicId, Borrador(), _claveGuardar);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            // FR-070 / IX: el borrador automático que falla lo dice; con otra edición en medio se recarga sin perder lo digitado.
-            if (r.ErrorCode == "Generic.Concurrency" && _doc is not null)
-            {
-                await CargarAsync(_doc.DocumentPublicId);
-                _cambiosGuardados = _cambiosLocales;
-                await Notification.WarningAsync("Alguien más cambió la factura: se recargó.");
-                return false;
-            }
-            await Notification.ErrorAsync(Mensaje(r.ErrorCode, r.ErrorMessage, "No se pudo guardar el borrador."));
-            return false;
-        }
-        var cambioMientras = version != _cambiosLocales;
-        await CargarAsync(r.Value.DocumentPublicId, cambioMientras ? enviadas : null);
-        if (cambioMientras) ProgramarGuardado();
-        else _cambiosGuardados = version;
-        await RecordarLoUltimoAsync();
-        if (nueva) Nav.NavigateTo($"/ventas/facturas/nueva?documento={r.Value.DocumentPublicId}", replace: true);
-        return true;
-    }
-
-    private async Task ConfirmarAsync()
-    {
-        if (_doc is null) return;
-        _espera?.Cancel();
-        if (!await GuardarAsync()) return;
-        // Lo que cambió mientras se guardaba se guarda antes de confirmar: se confirma lo que se ve.
-        if (HayCambiosSinGuardar && !await GuardarAsync()) return;
-        _espera?.Cancel();
-        if (HayCambiosSinGuardar) { await Notification.WarningAsync("La factura siguió cambiando mientras se guardaba: revísela y confirme de nuevo."); return; }
-        if (_cobro.Problema(_cliente is not null) is { } problema) { await Notification.WarningAsync(problema); return; }
-        using var guardado = _guardado.Iniciar();
-        _rechazoContable = null;
-        var r = await Ventas.ConfirmarAsync(VentasClient.Rutas.Facturas, _doc.DocumentPublicId, _doc.Totals.AmountDue, _doc.RowVersion, _claveConfirmar);
-        if (!r.IsSuccess || r.Value is null)
-        {
-            // 2026-11-13: el rechazo de Contabilidad trae su detalle (data.errors[]); se muestra en el cobro y en la factura.
-            _rechazoContable = HallazgosDeValidacionPrevia.DelRechazo(r.ErrorCode, r.Data);
-            await Notification.ErrorAsync(Mensaje(r.ErrorCode, r.ErrorMessage, "No se pudo confirmar la factura."));
-            return;
-        }
-        var mensaje = r.Value.Status == 1
-            ? _cobro.Pagos.Any(p => p.Medio.EsCredito)
-                ? "El crédito quedó esperando la aprobación de alguien con monto suficiente: la venta se confirma con la última aprobación. Siga su estado en la pestaña «Crédito» del documento."
-                : "Quedó en aprobación: la confirma la última aprobación."
-            : $"Factura {r.Value.DisplayNumber} confirmada.";
-        // Q14: la pantalla se queda con el resultado; Enter abre otra y Ctrl+P la imprime.
-        // En aprobación no hay documento electrónico todavía: la carta queda como antes (el servidor dice por qué no se entrega).
-        _confirmada = new Confirmada(_doc.DocumentPublicId, r.Value.DisplayNumber ?? _doc.Numero, mensaje, EsperarValidacion: r.Value.Status != 1);
-        _mostrarPagos = false;
-        await Notification.SuccessAsync(mensaje);
-        _enfocar = "#factura-nueva";
-    }
-
-    private void Nueva()
-    {
-        _confirmada = null;
-        // 2026-11-23: la nueva es una factura sin origen (la desde remisiones se abre desde «Traer documento»).
-        _desdeRemisiones = false;
-        _origenes = [];
-        _maximos.Clear();
-        _lineaActiva = -1;
-        if (_tipos.FirstOrDefault(t => t.PublicId == _tipo) is not { } actual || actual.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones)
-            _tipo = _tipos.FirstOrDefault(t => t.Class != TextosDeVentas.ClaseFacturaDesdeRemisiones)?.PublicId;
-        _bodega ??= _bodegas.FirstOrDefault(b => b.IsDefault)?.PublicId ?? _bodegas.FirstOrDefault()?.PublicId;
-        _rechazoContable = null;
-        _doc = null;
-        _lineas = [];
-        _cobro = new CobroMultiple(0m);
-        _mostrarPagos = false;
-        _cliente = null;
-        _referencia = null;
-        _notas = null;
-        _descuentoTotal = null;
-        _vence = null;
-        _fecha = DateOnly.FromDateTime(DateTime.Today);
-        _cambiosLocales = _cambiosGuardados = 0;
-        Nav.NavigateTo("/ventas/facturas/nueva", replace: true);
-        _enfocar = "#factura-producto";
-    }
-
-    /// <summary>Los errores del ciclo comercial en lenguaje de la pantalla; los demás, como los dice el servidor.</summary>
-    private static string Mensaje(string? codigo, string? mensaje, string porDefecto) => codigo switch
-    {
-        "Inventory.PostingMode.ChainMismatch" => "Estas remisiones no se pueden facturar juntas: pasan a contabilidad de formas distintas. Facture cada grupo por separado.",
-        "Inventory.Shipment.AlreadyInvoiced" => "Alguna de las remisiones ya se facturó (del todo o en parte): quedó menos pendiente de lo que pide la factura.",
-        "Inventory.Shipment.CustomerMismatch" => "Las remisiones son de clientes distintos: sólo se facturan juntas las del mismo cliente.",
-        "Inventory.Order.ExceedsPending" => "La factura pide más de lo pendiente del pedido.",
-        _ => mensaje ?? porDefecto,
-    };
-
     private static Guid? Id(object? valor) => Guid.TryParse(valor?.ToString(), out var g) ? g : null;
 
     private static DateOnly? Fecha(object? valor) =>
@@ -1048,13 +346,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        _espera?.Cancel();
-        if (_registroDeTeclas is > 0)
-        {
-            try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
-            catch (JSDisconnectedException ex) { InteropDeTeclado.Avisar(ex, "el circuito ya se cerró"); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
-        }
-        _referenciaNet?.Dispose();
+        _estado.Dispose();
+        await _teclas.DisposeAsync();
     }
 }
