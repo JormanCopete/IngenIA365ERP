@@ -46,7 +46,7 @@
                 {
                     <LineasDelComprobante @ref="Estado.Lineas" Lineas="@Estado.Modelo.Lineas" Errores="@Estado.Errores" Sucursales="@Estado.Sucursales" Centros="@Estado.Centros"
                                           TiposDeCruce="@Estado.TiposDeCruce" BuscaEnVentana="@Estado.Ajustes.BuscaEnVentana" SucursalPropuesta="@Estado.Ajustes.ProposedBranchPublicId"
-                                          Fecha="@Estado.Modelo.Fecha" OnCambio="@Estado.Guardado.Cambio" OnCampo="@(c => Estado.Campo = c)" />
+                                          Fecha="@Estado.Modelo.Fecha" OnCambio="@Estado.Guardado.Cambio" OnCampo="@(c => Estado.Campo = c)" OnLineaActiva="@(() => { })" />
                 }
             </div>
             @if (ConGuia)

@@ -49,6 +49,8 @@ public abstract class RecorridoDelComprobante(ProductoCompleto producto, ITestOu
     {
         // Los avisos emergentes se tapan, pero cuántos quedan depende de cuánto tardó lo anterior: en las capturas nuevas se espera a que se vayan.
         if (ConElKit) await Assertions.Expect(Pagina.Locator(".e-toast-message")).ToHaveCountAsync(0);
+        // Bajo la línea activa, los saldos ya llegaron: «Consultando saldos…» mide otra cosa y dura lo que tarde el servidor.
+        await Assertions.Expect(Contenido).Not.ToContainTextAsync("Consultando saldos");
         await CapturaAsync(ConElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto, mascaras);
     }
 

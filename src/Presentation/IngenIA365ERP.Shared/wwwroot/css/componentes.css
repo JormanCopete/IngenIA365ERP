@@ -2193,7 +2193,6 @@ input[type="checkbox"], input[type="radio"] {
 .kit-campo .kit-lista-de-linea:disabled { color: var(--texto-tenue); opacity: 1; }
 .kit-campo.kit-con-error .kit-lista-de-linea { border-color: var(--peligro); background: var(--peligro-fondo); }
 .grilla-lineas td[data-enter="propio"] > .kit-campo { min-width: 12rem; }
-.lineas-del-kit tr.linea-activa > td.numero-de-linea { color: var(--texto-primario); }
 .grilla-lineas .kit-campo .campo-valor { width: 8.5rem; }
 .grilla-lineas .celda-con-boton > .e-btn, .grilla-lineas .celda-doble > .e-btn { flex: 0 0 auto; }
 .ventana-pie-avisos { max-height: 18vh; overflow-y: auto; padding: var(--pad-sm) var(--pad-md) 0; }

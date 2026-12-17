@@ -41,7 +41,8 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       `claude/036-comprobante-kit` (`Components/Contabilidad/ComprobanteConElKit/`).
 - [x] Con el interruptor encendido, el recorrido y el guion de teclado pasan igual: las mismas teclas llevan al mismo resultado (2026-12-16; las
       capturas de hoy no se regeneraron). El mismo guion corre con las dos versiones y comprueba lo mismo en lo que se manda al servidor: también que un
-      valor que no se entiende («50.000») no se guarda ni se copia, los botones ⧉, ⚖, × y ≡ de una línea que no es la activa, y que el cursor siga en su campo al cerrar F2, F7 y F8. Lo que T435 no cubre, tampoco
+      valor que no se entiende («50.000») no se guarda ni se copia, los botones ⧉, ⚖, × y ≡ de una línea que no es la activa, que el cursor siga en su campo al cerrar F2, F7 y F8, y que al presionar el número de una línea el
+      panel de saldos y el pie pasen a ella. Lo que T435 no cubre, tampoco
       aquí: el usuario sin permiso de contabilizar o con sucursales restringidas, la fecha fuera de período y la app de escritorio y móvil.
 - [ ] Digitar no es más lento: el tiempo por tecla y por paso no pasa de 110 % del de la versión de hoy, sin teclas perdidas y con
       los mismos casos (mediana de 3 corridas, como en la etapa 0). 2026-12-16, en Windows, cada versión sola. **Con muchas líneas el kit es más
@@ -71,7 +72,6 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 Lo que cambia a propósito y el dueño tiene que ver al validar:
 
 - **Lo que se dice de todo el comprobante** (no cuadra, la fecha no sirve) va en el pie y no sobre las líneas: así no las corre bajo el ratón.
-- **Los valores** de las líneas se ven sin separador de miles («100000»), como en todo el kit; los totales del pie, con él.
 - **Las listas** de cruce, centro y sucursal son algo más anchas y la tabla se desplaza un poco más a los lados.
 - **En F8**, Enter sobre «Elegir y cancelar el saldo» cancela el saldo. En la versión de hoy, Enter elige el documento sin cancelarlo.
 - **En los filtros de la lista**, Enter busca con lo que se acaba de escribir; en una lista desplegable pasa al campo siguiente en vez de buscar.

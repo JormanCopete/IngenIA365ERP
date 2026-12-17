@@ -27,6 +27,16 @@ public static class MedidasDelKit
         _ => "100%",
     };
 
+    /// <summary>El ancho de cada tamaño de columna: corta 110, media 150, larga 220 y amplia 320. Sin decirlo, las columnas se reparten lo que haya.</summary>
+    public static string? AnchoDe(AnchoDeColumna ancho) => ancho switch
+    {
+        AnchoDeColumna.Corta => "110",
+        AnchoDeColumna.Media => "150",
+        AnchoDeColumna.Larga => "220",
+        AnchoDeColumna.Amplia => "320",
+        _ => null,
+    };
+
     /// <summary>El formato .NET de cada clase de columna, el mismo en la tabla de datos, la de detalle y el árbol.</summary>
     public static string? FormatoDe(FormatoDeColumna formato) => formato switch
     {
@@ -77,6 +87,25 @@ public enum FormatoDeColumna
 
     /// <summary>Día/mes/año y la hora.</summary>
     FechaHora,
+}
+
+/// <summary>Lo que ocupa una columna en una tabla de muchas: la pantalla dice cuál, no cuántos píxeles. Si no caben todas, la tabla se desplaza.</summary>
+public enum AnchoDeColumna
+{
+    /// <summary>Las columnas se reparten el ancho por partes iguales. Sirve mientras sean pocas.</summary>
+    Repartida,
+
+    /// <summary>110 px: una fecha, un estado, un número corto.</summary>
+    Corta,
+
+    /// <summary>150 px: un valor, un usuario, una referencia.</summary>
+    Media,
+
+    /// <summary>220 px: el nombre de una persona. Lo que no cabe se lee al pasar el ratón.</summary>
+    Larga,
+
+    /// <summary>320 px: una descripción. Lo que no cabe se lee al pasar el ratón.</summary>
+    Amplia,
 }
 
 /// <summary>Los cinco tamaños de diálogo del estándar. Un ancho de hoy sube al tamaño siguiente; ninguno se encoge.</summary>

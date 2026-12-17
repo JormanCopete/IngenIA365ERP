@@ -1,9 +1,9 @@
 @* Feature 036 (etapa 3, T310): una columna de TablaDeDatos. Campo es el nombre de la propiedad (con nameof); Formato decide cómo se ve
-   y hacia dónde se alinea; la columna no lleva ancho escrito. Para algo que no es un texto (un estado con su color, un enlace) va un
+   y hacia dónde se alinea; la columna no lleva ancho escrito: con muchas, Ancho dice cuál de los cuatro del kit le toca. Para algo que no es un texto (un estado con su color, un enlace) va un
    contenido propio con Context. El tipo lo deduce Syncfusion de la propiedad (sirve igual para DateTime y DateOnly). *@
 @typeparam TFila
 
-<GridColumn Field="@Campo" HeaderText="@Titulo" Format="@MedidasDelKit.FormatoDe(Formato)"
+<GridColumn Field="@Campo" HeaderText="@Titulo" Width="@MedidasDelKit.AnchoDe(Ancho)" ClipMode="@(Ancho >= AnchoDeColumna.Larga ? ClipMode.EllipsisWithTooltip : ClipMode.Ellipsis)" Format="@MedidasDelKit.FormatoDe(Formato)"
             TextAlign="@(MedidasDelKit.EsNumerica(Formato) ? TextAlign.Right : TextAlign.Left)" AllowSorting="@(Ordenable && !AlOrdenar.HasDelegate)"
             AllowFiltering="@Filtrable" Visible="@Visible" ShowInColumnChooser="@(!EsClave)" IsPrimaryKey="@EsClave"
             Template="@Plantilla" HeaderTemplate="@(AlOrdenar.HasDelegate ? TituloQueOrdena : null)" />
@@ -15,6 +15,9 @@
     [Parameter, EditorRequired] public string Titulo { get; set; } = "";
 
     [Parameter] public FormatoDeColumna Formato { get; set; }
+
+    /// <summary>Cuánto ocupa. Se dice en todas las columnas de la tabla o en ninguna.</summary>
+    [Parameter] public AnchoDeColumna Ancho { get; set; }
 
     [Parameter] public bool Ordenable { get; set; } = true;
 

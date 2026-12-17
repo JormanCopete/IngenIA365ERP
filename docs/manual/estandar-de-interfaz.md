@@ -95,7 +95,8 @@ falló. Los dice igual que los que manda la pantalla.
   (no una expresión), escriba `TFila`: Razor no lo deduce para el evento.
 - `Formato`: `Texto`, `Entero`, `Dinero`, `Cantidad`, `Fecha` o `FechaHora`. Los números se alinean a la derecha solos.
 - `Paginar`, `Filtrar` y `ElegirColumnas` vienen encendidos; `SinFilas` cambia el texto de la tabla vacía. Las columnas no llevan
-  ancho ni la tabla tamaño de página: los pone el kit.
+  ancho ni la tabla tamaño de página: los pone el kit. Sin decir nada, las columnas se reparten el ancho por igual. Con muchas (más de seis o
+  siete) los títulos se cortan: entonces cada una lleva `Ancho`, que es `Corta`, `Media`, `Larga` o `Amplia` (`AnchoDeColumna`), y la tabla se desplaza.
 - El contenido de una `Columna` es una plantilla de la celda (`context` es la fila).
 - Si la lista viene por páginas del servidor, el orden lo hace él: la `Columna` lleva `AlOrdenar`, que pide las filas ordenadas, y `Orden`, que dice
   cómo quedaron. Ordenar sólo la página que se ve engañaría (T436, la lista de comprobantes).

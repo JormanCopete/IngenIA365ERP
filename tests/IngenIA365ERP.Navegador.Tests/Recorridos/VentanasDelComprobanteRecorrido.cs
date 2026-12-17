@@ -94,6 +94,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         Cuantos("POST", Borradores).Should().Be(0, "antes del primer F9 sólo se valida");
         await ListaAsync();
         Cuantos("POST", "/documents/validate$").Should().BePositive();
+        await Expect(Contenido).Not.ToContainTextAsync("al menos dos líneas"); // la validación con la segunda línea ya puesta
         await FotoAsync("linea-con-saldos", LoQueCambia);
 
         // ---- F9 crea el borrador ----
@@ -299,6 +300,25 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await BotonDeLineaAsync(3, "×");
         await Expect(Lineas).ToHaveCountAsync(4);
         await Expect(Celda(3, Cuenta)).ToContainTextAsync(ContabilidadE2E.CajaNorte);
+
+        // ---- El número no toma el cursor: el panel y el pie se enteran igual, sin nada por guardar que vuelva a dibujar la ventana ----
+        await BotonAsync(Contenido, "Panel de saldos");
+        var panel = Contenido.Locator(".panel-saldos");
+        await Celda(1, Detalle).Locator("input").FocusAsync();
+        await Expect(panel).ToContainTextAsync("línea 1");
+        await Task.Delay(1500);
+        await ListaAsync();
+        await Celda(3, 0).ClickAsync();
+        await Expect(panel).ToContainTextAsync("línea 3");
+        await Task.Delay(1500);
+        await ListaAsync();
+        await Celda(1, 0).ClickAsync(new() { Modifiers = [KeyboardModifier.Shift] });
+        await Expect(Pie).ToContainTextAsync("3 seleccionadas");
+        await Expect(panel).ToContainTextAsync("línea 1");
+        await Celda(2, 0).ClickAsync(new() { Modifiers = [KeyboardModifier.Control] });
+        await Expect(Pie).ToContainTextAsync("2 seleccionadas");
+        await Expect(panel).ToContainTextAsync("línea 2");
+        await BotonAsync(Contenido, "Panel de saldos");
 
         // ---- La selección como en Excel sigue igual, y quitar varias pregunta ----
         await Celda(1, 0).ClickAsync();
