@@ -2,6 +2,7 @@ using FluentValidation;
 using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Integration.Inbound;
 using IngenIA365ERP.Domain.Entities.Channel;
 using IngenIA365ERP.Domain.Enums.Channel;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -136,7 +137,7 @@ public sealed class SaveChannelConceptCommandValidator : AbstractValidator<SaveC
     }
 }
 
-public sealed class SaveChannelConceptCommandHandler(IApplicationDbContext db)
+public sealed class SaveChannelConceptCommandHandler(IApplicationDbContext db, IAdminDbContext admin, ICurrentTenantService cooperativa, IDateTimeService reloj)
     : IRequestHandler<SaveChannelConceptCommand, Result<ChannelConceptDto>>
 {
     public async Task<Result<ChannelConceptDto>> Handle(SaveChannelConceptCommand r, CancellationToken ct)
@@ -185,6 +186,14 @@ public sealed class SaveChannelConceptCommandHandler(IApplicationDbContext db)
         concepto.PublishCertificate = r.PublishCertificate;
         concepto.PublishTaxCertificate = r.PublishTaxCertificate;
         await db.SaveChangesAsync(ct);
+
+        // El catálogo de servicios sale de las equivalencias del cliente «Canal» de Integraciones de entrada. Nace aquí, al publicar: si
+        // esperara al primer pago no nacería nunca, porque sin él la app no tiene servicios que ofrecer.
+        if (r.Kind == ConceptKind.VehicleService)
+        {
+            var cliente = await ClienteDelCanal.ObtenerAsync(db, admin, cooperativa, reloj.UtcNow, ct);
+            if (cliente.IsFailure) return Result.Failure<ChannelConceptDto>(cliente.Error);
+        }
 
         var dto = await Conceptos.ProyectarAsync(db, db.ChannelPublishedConcepts.AsNoTracking().Where(c => c.Id == concepto.Id), ct);
         return Result.Success(dto.Single());

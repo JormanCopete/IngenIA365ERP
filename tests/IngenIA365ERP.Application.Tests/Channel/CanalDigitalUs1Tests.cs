@@ -12,6 +12,7 @@ using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Receipts.Agreements;
 using IngenIA365ERP.Domain.Enums.Channel;
+using IngenIA365ERP.Domain.Enums.Integration;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Enums.Receipts;
 using Microsoft.EntityFrameworkCore;
@@ -34,6 +35,9 @@ public class CanalDigitalUs1Tests
         public IDateTimeService Reloj { get; } = Substitute.For<IDateTimeService>();
         public ICanalSatelite Canal { get; } = Substitute.For<ICanalSatelite>();
         public ICurrentTenantService Tenant { get; } = Substitute.For<ICurrentTenantService>();
+        public TestAdminDbContext Admin { get; } = TestAdminDbContext.Create();
+
+        public SaveChannelConceptCommandHandler GuardarConcepto() => new(Db, Admin, Tenant, Reloj);
 
         public Escenario()
         {
@@ -198,7 +202,7 @@ public class CanalDigitalUs1Tests
         e.Db.CreditLines.Add(new CreditLine { Code = "CONSUMO", Name = "Consumo", Nature = LineNature.Placement, CreatedBy = "test" });
         e.Db.CreditLines.Add(new CreditLine { Code = "APORTES", Name = "Aportes", Nature = LineNature.Contribution, CreatedBy = "test" });
         await e.Db.SaveChangesAsync();
-        var h = new SaveChannelConceptCommandHandler(e.Db);
+        var h = e.GuardarConcepto();
 
         SaveChannelConceptCommand Credito(string linea) => new(null, ConceptKind.Loan, linea, null, true, false, null, true, true, true,
             ChannelPrepaymentChoice.ReduceTerm, true, false, false);
@@ -210,6 +214,31 @@ public class CanalDigitalUs1Tests
         creado.Value.LineName.Should().Be("Consumo");
         creado.Value.DestinationPublicId.Should().BeNull("sin destino es sólo consulta");
         (await h.Handle(Credito("CONSUMO"), default)).Error.Code.Should().Be(Conceptos.Duplicado);
+    }
+
+    [Fact]
+    public async Task Publicar_los_servicios_del_vehiculo_crea_el_cliente_del_canal_una_sola_vez()
+    {
+        var e = new Escenario();
+        SaveChannelConceptCommand Servicios(Guid? id) => new(id, ConceptKind.VehicleService, null, null, true, false, null, false, false, false,
+            null, false, false, false);
+
+        var publicado = await e.GuardarConcepto().Handle(Servicios(null), default);
+        publicado.IsSuccess.Should().BeTrue();
+        (await e.GuardarConcepto().Handle(Servicios(publicado.Value.PublicId), default)).IsSuccess.Should().BeTrue();
+
+        var cliente = await e.Db.InboundClients.SingleAsync();
+        cliente.Kind.Should().Be(InboundClientKind.Channel, "sin él la cooperativa no puede ponerle equivalencias y la app no ofrece servicios");
+        (await e.Admin.IntegrationClients.SingleAsync()).PublicId.Should().Be(cliente.PublicId);
+    }
+
+    [Fact]
+    public async Task Publicar_otro_concepto_no_crea_el_cliente_del_canal()
+    {
+        var e = new Escenario();
+        (await e.GuardarConcepto().Handle(new SaveChannelConceptCommand(null, ConceptKind.Contribution, null, null, true, false, null, false, false,
+            true, null, false, false, false), default)).IsSuccess.Should().BeTrue();
+        (await e.Db.InboundClients.CountAsync()).Should().Be(0);
     }
 
     [Fact]
