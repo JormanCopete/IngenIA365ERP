@@ -4,7 +4,7 @@
 
 Decisiones cerradas por el dueño el 2026-12-12 (D-01 a D-05 de `spec.md`): las 10 ventanas y su orden; Syncfusion por defecto y, en dinero y líneas,
 sólo si iguala a lo actual; las ventanas conservan su distribución; conviven detrás de un interruptor por cooperativa y por usuario; Caja, Punto de venta
-y Nueva factura, en febrero de 2027.
+y Nueva factura se construyen ya, apagadas, y encenderlas es decisión suya (D-05, cambiada por el dueño el 2026-12-17).
 
 **Numeración**: por etapa. `T00x` apertura, `T01x`–`T02x` etapa 0, `T1xx` etapa 1, `T2xx` etapa 2, `T3xx` etapa 3, `T4xx` etapa 4. `[P]` = se puede hacer
 en paralelo con sus vecinas (archivos distintos, sin dependencia). `[US#]` = la historia de `spec.md` (US1 = etapa 0 … US5 = etapa 4).
@@ -163,8 +163,9 @@ Cada una guarda su lista en `tests/IngenIA365ERP.Architecture.Tests/Principles/P
       clases de botón escritas en la pantalla.
 - [x] T224 [US3] Comprobar que `LosCamposConTeclasPropiasLoDicen`, `LasPantallasDeCobroSonAgiles`, `LosEventosDeSyncfusionVanEnSuComponente` y
       `LasComprasNoUsanElCampoNumericoDelNavegador` siguen iguales y en verde.
-- [ ] T225 [US3] Cierre: suites sin contenedores (Domain, Application, Architecture, Shared), peso de `CLAUDE.md`, PR de la etapa 2 hacia `develop` y
-      nota de estado.
+- [x] T225 [US3] Cierre: suites sin contenedores (Domain, Application, Architecture, Shared), peso de `CLAUDE.md`, PR de la etapa 2 hacia `develop` y
+      nota de estado. *(PR #483, integrado el 2026-12-13 con su CI en verde: Architecture 998, Domain 3.432, Application 10.054 y Shared 880; `CLAUDE.md`,
+      13.068 bytes de 15.360. La nota de estado es su descripción, con lo que queda para el dueño.)*
 
 ### Cuándo entran en vigor (el kit nace en la etapa 3)
 
@@ -225,8 +226,9 @@ estado, el dibujo en piezas de menos de 400 líneas, capturas idénticas; se des
 interruptor; (4) validación: QA → PRUEBAS COOFLOPAL en producción → el usuario del dueño en la cooperativa real → todos; (5) retiro de la versión anterior
 a los 10 días hábiles sin regresos.
 
-- [ ] T400 [US5] El interruptor por cooperativa y por usuario sobre los parámetros y las preferencias que ya existen (`Services/`), sin migración; si la
-      necesitara, se detiene y se pregunta. Componente que elige la versión de la ventana.
+- [x] T400 [US5] El interruptor por cooperativa y por usuario sobre los parámetros y las preferencias que ya existen (`Services/`), sin migración; si la
+      necesitara, se detiene y se pregunta. Componente que elige la versión de la ventana. *(PR #503, integrado el 2026-12-14 con su CI en verde, sin
+      migración. Lo prueba `VentanasNuevasTests` contra PostgreSQL, por cooperativa y por usuario. El componente es `VersionDeLaVentana`.)*
 - [x] T401 [US5] Lista de aprobación por ventana (`specs/036-estandar-de-interfaz/aprobacion/`). *(Una por ventana y un README con cómo se llena.)*
 
 **Ola 1 (18/01 – 29/01)**
@@ -295,9 +297,11 @@ a los 10 días hábiles sin regresos.
       cambia a propósito, en `aprobacion/solicitud-de-credito.md`.)*
 - [ ] T442 [US5] Solicitud de crédito — validación y retiro.
 
-**Ola 4 (08/02 – 26/02; no antes de febrero de 2027, D-05)**
+**Ola 4 (se construye desde el 2026-12-17, apagada; encenderla es decisión del dueño, D-05)**
 
-- [ ] T445 [US5] Nueva factura — partir `Pages/Ventas/NuevaFactura.razor`.
+- [x] T445 [US5] Nueva factura — partir `Pages/Ventas/NuevaFactura.razor`. *(De 1.060 a 352 líneas. La lógica pasó a `Components/Ventas/`:
+      `EstadoDeLaFacturaDeVenta` y sus cuatro piezas. Recorrido nuevo, `CobroDeLaFacturaRecorrido`, grabado antes de partir. Capturas y peticiones
+      idénticas.)*
 - [ ] T446 [US5] Nueva factura — versión con el kit detrás del interruptor.
 - [ ] T447 [US5] Nueva factura — validación y retiro.
 - [ ] T450 [US5] Punto de venta — partir `Pages/Pos/PuntoDeVenta.razor`.

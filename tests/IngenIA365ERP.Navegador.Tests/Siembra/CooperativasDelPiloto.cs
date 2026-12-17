@@ -1,3 +1,4 @@
+using IngenIA365ERP.API.IntegrationTests.Inventory;
 using IngenIA365ERP.API.IntegrationTests.Accounting;
 using IngenIA365ERP.API.IntegrationTests.Lending;
 using IngenIA365ERP.API.IntegrationTests.Lending.Deposits;
@@ -62,6 +63,32 @@ public sealed class PilotoComercial
 
     /// <inheritdoc cref="DeLaCompraConElKitAsync"/>
     public static Task<PilotoComercial> DeLasVentanasDeComprasConElKitAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocompravk");
+
+    /// <summary>El asociado que compra a crédito en la cooperativa de los cobros.</summary>
+    public const string NombreDelAsociado = "ASOCIADOPILOTO";
+    public const string DocumentoDelAsociado = "900100203";
+
+    /// <summary>
+    /// La de los caminos del cobro (ola 4), una por ventana: vende con varios medios, a crédito y con rechazos, y su consecutivo no sale en las
+    /// capturas de los demás recorridos. Trae un asociado, el único a quien se le vende a crédito.
+    /// </summary>
+    public static Task<PilotoComercial> DeLosCobrosAsync(ProductoCompleto producto, string ventana) => UnaVez.PorProductoAsync(producto, $"cobros:{ventana}", async () =>
+    {
+        var coop = await PrepararAsync(producto, $"pilotocobro{ventana}");
+        using var http = producto.Api.CreateClient();
+        await ContabilidadDeVentasE2E.AsociadoAsync(http, coop.Token, NombreDelAsociado, DocumentoDelAsociado);
+        // El administrador descuenta hasta el 15 % sin pedir aprobación: los descuentos del cobro se prueban sin esperar a otro usuario.
+        var roles = await InventarioE2E.GetAsync(http, coop.Token, "/api/admin/roles?includeBuiltIn=true&pageSize=50");
+        foreach (var rol in roles.GetProperty("items").EnumerateArray().Where(r => r.GetProperty("code").GetString() is not ("CAJERO" or "SUPERVISOR")))
+        {
+            await InventarioE2E.ExitoAsync(http, coop.Token, HttpMethod.Post, "/api/inventory/discount-caps", new
+            {
+                rolePublicId = rol.GetProperty("publicId").GetGuid(), maxLinePercent = 0.15m, maxDocumentPercent = 0.15m,
+                validFrom = InventarioE2E.HoyEnColombia.ToString("yyyy-MM-dd"), reason = "Tope del ensayo",
+            });
+        }
+        return coop;
+    });
 
     private static Task<PilotoComercial> PrepararAsync(ProductoCompleto producto, string nombre) => UnaVez.PorProductoAsync(producto, $"comercial:{nombre}", async () =>
     {

@@ -167,7 +167,8 @@ igualó a lo actual y, por la regla D-02, se queda el componente propio **dentro
 | 10 | 4 | Caja de Recaudo | Ventana de cobro | `/recaudo/caja` | `Pages/Recaudo/Caja.razor` (1.780) |
 
 Las rutas de archivo son relativas a `src/Presentation/IngenIA365ERP.Shared/`. Con estas diez quedan partidas cinco de las ocho páginas de más de 1.000
-líneas. Las ventanas 8, 9 y 10 no se cambian antes de febrero de 2027 (D-05).
+líneas. Las ventanas 8, 9 y 10 se construyen ya, apagadas; encenderlas es decisión del
+dueño (D-05, 2026-12-17).
 
 ## Las etapas
 
@@ -292,7 +293,7 @@ Un PR por etapa hacia `develop`; ninguno se integra sin autorización del dueño
 | Dos versiones de una ventana durante la validación | Comparten la lógica; la anterior se retira con fecha |
 | Capturas que fallan por diferencias mínimas | Tamaño fijo, animaciones apagadas y tolerancia definida |
 | Los agentes vuelven al camino viejo | Pruebas de arquitectura con lista que sólo encoge y revisión al guardar |
-| Cierre de año y enero son la época de más carga | Las ventanas de cobro se cambian en febrero; diciembre y enero son etapas sin cambio visible |
+| Cierre de año y enero son la época de más carga | Las ventanas de cobro se construyen ya, apagadas, y las enciende el dueño cuando decida; partirlas no cambia nada de lo que se ve |
 | Los recorridos agotan la memoria del equipo o del CI | Un solo navegador, una cooperativa sembrada por corrida, sin paralelismo; flujo nocturno aparte |
 
 ## Calendario
@@ -305,7 +306,7 @@ Un PR por etapa hacia `develop`; ninguno se integra sin autorización del dueño
 | 18/01 – 29/01 | 4. Ola 1: Personas y Productos | sí, con interruptor |
 | 25/01 – 05/02 | 4. Ola 2: Estado de cuenta y Sesiones | sí, con interruptor |
 | 01/02 – 12/02 | 4. Ola 3: Compras, Comprobante y Solicitud | sí, con interruptor |
-| 08/02 – 26/02 | 4. Ola 4: Factura, Punto de venta y Caja | sí, con interruptor |
+| desde el 17/12 | 4. Ola 4: Factura, Punto de venta y Caja (se construyen; las enciende el dueño, sin fecha) | no, mientras estén apagadas |
 
 Las fechas son estimadas. Lo que más pesa es la validación del dueño en cada ola.
 
