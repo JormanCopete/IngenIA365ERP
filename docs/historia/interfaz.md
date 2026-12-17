@@ -378,3 +378,15 @@
   mira a los 0, 100 y 250 ms.
 - **Defecto de hoy, visto y sin tocar**: al generar por primera vez los documentos para firma nace el pagaré, la pantalla vuelve a crear esa parte y se
   pierde el aviso «Salieron con espacio para llenar a mano». La versión con el kit la dibuja en un solo lugar y lo conserva.
+
+## Estándar de interfaz, etapa 4: Nueva factura partida (feature 036, T445, 2026-12-17)
+
+- **Las tres ventanas de cobro se construyen desde el 2026-12-17, apagadas**, por decisión del dueño (D-05). Cuándo se encienden lo decide él.
+- **Qué cambió**: la lógica de Nueva factura está en `Components/Ventas/`: `EstadoDeLaFacturaDeVenta` (cabecera, teclas, abrir y terminar) y sus piezas
+  `LineasDeLaFactura`, `GuardadoDeLaFactura`, `CobroDeLaFactura` y `DocumentosDeLaFactura`. La pantalla sólo dibuja. Nada cambia para quien la usa.
+- **El recorrido nuevo**, `CobroDeLaFacturaRecorrido`, se grabó con la pantalla sin partir. `Escrituras` anota lo que la página manda a la API, con los
+  identificadores numerados por orden de aparición: el archivo de antes y el de después se comparan y tienen que ser iguales.
+- **Defectos de hoy, vistos y sin tocar**: dos Enter casi juntos sobre el medio de pago registran el pago y confirman la factura; si se pierde la respuesta
+  de una factura que sí quedó confirmada, al reintentar dice «ya no es un borrador» y la ventana se queda en el cobro; sin caja abierta, recién entrado,
+  el cursor no llega solo al producto; en las cotizaciones de F8, Enter no carga la fila aunque la ayuda lo dice; con el cursor en los medios, F10 no hace
+  nada, y con él en «Confirmar», tampoco Esc.

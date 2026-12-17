@@ -91,9 +91,11 @@ public class LasPantallasDelCicloComercialEstanEnElMenu
         var factura = Leer("Pages", "Ventas", "NuevaFactura.razor");
         Assert.Contains("SupplyParameterFromQuery(Name = \"pedido\")", factura, StringComparison.Ordinal);
         Assert.Contains("SupplyParameterFromQuery(Name = \"remisiones\")", factura, StringComparison.Ordinal);
-        Assert.Contains("OriginPublicIds", factura, StringComparison.Ordinal);
-        Assert.Contains("FormularioDelCiclo.Pedido(_lineas)", factura, StringComparison.Ordinal); // reenvía la línea origen
-        Assert.Contains("Inventory.PostingMode.ChainMismatch", factura, StringComparison.Ordinal);
+        // 036 (T445): lo que se guarda y lo que se confirma está en las clases de la factura, no en la pantalla.
+        var guardado = Leer("Components", "Ventas", "GuardadoDeLaFactura.cs");
+        Assert.Contains("OriginPublicIds", guardado, StringComparison.Ordinal);
+        Assert.Contains("FormularioDelCiclo.Pedido(estado.Lineas.Todas)", guardado, StringComparison.Ordinal); // reenvía la línea origen
+        Assert.Contains("Inventory.PostingMode.ChainMismatch", Leer("Components", "Ventas", "CobroDeLaFactura.cs"), StringComparison.Ordinal);
     }
 
     [Theory]

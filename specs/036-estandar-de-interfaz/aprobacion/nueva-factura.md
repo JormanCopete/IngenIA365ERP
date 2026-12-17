@@ -7,6 +7,7 @@
 | Ola | 4 |
 | Tareas | T445 (partir), T446 (versión con el kit), T447 (validación y retiro, del dueño) |
 | Recorrido de la etapa 1 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/NuevaFacturaRecorrido.cs` |
+| Recorrido de T445 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/CobroDeLaFacturaRecorrido.cs` |
 | Interruptor | ventana `nueva-factura` |
 
 Archivos de la ventana:
@@ -16,12 +17,18 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 1. Base
 
-- [ ] El recorrido pasa en verde con la versión de hoy. Fecha y commit:
+- [x] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-17, sobre `7d3b1d67e`; el de T445, también.
 
 ## 2. Partir sin cambiar nada (T445)
 
-- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR:
-- [ ] El recorrido pasa con las capturas idénticas, sin regenerar ninguna.
+- [x] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR: T445 (2026-12-17), rama
+      `claude/036-nueva-factura-partir`. `NuevaFactura.razor`, de 1.060 a 352 líneas; la mayor de las cinco clases, 359.
+- [x] El recorrido pasa con las capturas idénticas, sin regenerar ninguna. 2026-12-17, los dos recorridos, cinco corridas. El de T445 se grabó con la
+      pantalla sin partir. Cubre: tres medios de pago con sus datos, vueltas, descuento de línea y al total, venta a crédito, rechazos del servidor,
+      respuesta que se demora o se pierde, caja sin abrir o de ayer, tirilla, carta y reimpresión, borrador que falla, cotización y remisión, y la
+      ventana independiente. Lo que se manda a la API es igual antes y después: mismas rutas y mismos cuerpos, la misma clave al reintentar lo mismo y
+      otra si cambió. No cubre: cheque, bono, confirmar una factura desde remisiones (pide resolución), placa o lote en la línea, al usuario sin permiso
+      ni la app de escritorio y móvil. Anular una factura no es de esta ventana: se hace en el documento.
 - [ ] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha:
 
 ## 3. Versión con el kit, detrás del interruptor (T446)
