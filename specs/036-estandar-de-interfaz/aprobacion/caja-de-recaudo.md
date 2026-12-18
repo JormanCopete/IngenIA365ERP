@@ -7,6 +7,7 @@
 | Ola | 4 |
 | Tareas | T455 (partir), T456 (versión con el kit), T457 (validación y retiro, del dueño) |
 | Recorrido de la etapa 1 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/CajaDeRecaudoRecorrido.cs` |
+| Recorrido de T455 | `tests/IngenIA365ERP.Navegador.Tests/Recorridos/CobroDeLaCajaRecorrido.cs` |
 | Interruptor | ventana `caja-de-recaudo` |
 
 Archivos de la ventana:
@@ -16,12 +17,19 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 ## 1. Base
 
-- [ ] El recorrido pasa en verde con la versión de hoy. Fecha y commit:
+- [x] El recorrido pasa en verde con la versión de hoy. Fecha y commit: 2026-12-17, sobre `1af178549`; el de T455, también (17 pruebas).
 
 ## 2. Partir sin cambiar nada (T455)
 
-- [ ] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR:
-- [ ] El recorrido pasa con las capturas idénticas, sin regenerar ninguna.
+- [x] La lógica está en una clase de estado y ningún archivo de la ventana pasa de 400 líneas. PR: T455 (2026-12-17), rama
+      `claude/036-caja-partir`. `Caja.razor`, de 1.780 a 394 líneas; la mayor de las nueve clases, 397.
+- [x] El recorrido pasa con las capturas idénticas, sin regenerar ninguna. 2026-12-17, los dos recorridos, cinco corridas. El de T455 se grabó con la
+      pantalla sin partir. Cubre: dos medios de pago con vueltas, tirilla, carta, correo e impresión sola; cada cosa que se paga con sus campos
+      (créditos al día, en mora y con la cuota enviada, aportes, facturas y conceptos varios); lo exigible, repartir y todo para cancelar; elegir cuotas
+      por dentro; rechazos del servidor; origen de los fondos, quién efectúa, aprobación de otra persona y retención; respuesta que se demora (F10,
+      Enter y clic) o se pierde; dos Enter casi juntos; caja sin abrir o de ayer; cancelar, columnas y otra ventana. Lo que se manda a la API es igual
+      antes y después. No cubre: crear a la persona desde la caja, subir el soporte, cheque, la impresora de verdad, al usuario sin permiso ni la app de
+      escritorio y móvil. Anular un recibo no es de esta ventana: aquí sólo se pide.
 - [ ] Integrado en `develop` y desplegado solo, sin la versión nueva. Fecha:
 
 ## 3. Versión con el kit, detrás del interruptor (T456)

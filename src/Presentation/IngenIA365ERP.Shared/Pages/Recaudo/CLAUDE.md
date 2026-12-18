@@ -7,7 +7,8 @@ que es propio de Recaudo.
   `wwwroot/js/pos.js`; cada campo explica con F1 cómo se usa (`data-ayuda` o `Ayuda`) y los pagos se arman **sólo en el panel único
   de medios**. Lo vigila `LasPantallasDeCobroSonAgiles`. Una tecla nueva se escribe también en
   [docs/manual/teclado-y-atajos.md](../../../../../docs/manual/teclado-y-atajos.md).
-- **La Caja ya pasa de 400 líneas y no puede crecer.** Lo nuevo va en un componente de `Components/Recaudo/`.
+- **`Caja.razor` sólo dibuja.** Su lógica está en `Components/Recaudo/EstadoDeLaCaja` y sus piezas: pagables, ítems, reglas en pantalla,
+  cuotas de la cuenta, cobro, entrega del recibo, equipo y tabla de comandos.
 - **La caja es común con el punto de venta.** «Mi caja» (`/recaudo/sesiones`), «Cajas del día» (`/recaudo/cajas`), el arqueo en dos
   pasos y el movimiento de efectivo usan las piezas de `Components/Comunes` (`AperturaDeCaja`, `ArqueoDeCaja`,
   `ConteoDelEfectivo`, `VentanaDeMovimientoDeEfectivo`, `TablaDeCajas`…). Un cambio de la caja se hace en la pieza común y se

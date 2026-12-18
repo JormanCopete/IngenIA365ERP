@@ -1,0 +1,17 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* El anuncio de la ventana «Pago registrado». Sacado de Caja.razor sin cambiarlo (feature 036, T455). *@
+<div class="pago-registrado" role="status" aria-live="assertive">
+    <span class="e-icons e-check pago-registrado-icono" aria-hidden="true"></span>
+    <p class="pago-registrado-titulo">El pago quedó registrado</p>
+    <p class="pago-registrado-recibo">Recibo <strong>@Caja.Recibo!.Number</strong></p>
+    <TotalesDelReciboEnCaja Caja="@Caja" />
+    @if (Caja.Entrega.Impresion is "tirilla" or "carta")
+    {
+        <p class="texto-tenue">Se envió a imprimir en @(Caja.Entrega.Impresion == "carta" ? "carta" : "tirilla").</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+}

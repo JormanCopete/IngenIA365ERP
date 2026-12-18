@@ -1,0 +1,12 @@
+@* Lo que queda por repartir de lo que entrega la persona, y la prelación de la cooperativa. Sacado de Caja.razor sin cambiarlo (feature 036, T455). *@
+@if (Caja.Items.ValorRecibido is { } recibido && recibido != Caja.Items.Total)
+{
+    <p class="@(recibido > Caja.Items.Total ? "texto-alerta" : "texto-tenue")">
+        @(recibido > Caja.Items.Total ? $"Por repartir {Caja.V(recibido - Caja.Items.Total)}: escríbalo en el producto que quiera abonar." : $"Lo repartido pasa lo que entrega en {Caja.V(Caja.Items.Total - recibido)}.")
+    </p>
+}
+@if (Caja.Reglas.Prelacion.Count > 0) { <p class="texto-tenue">Prelación de la cooperativa: @string.Join(" → ", Caja.Reglas.Prelacion.Select(ReglasDeLaCajaEnPantalla.NombreDeClase)).</p> }
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+}
