@@ -73,8 +73,8 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 
 Lo que cambia a propósito y el dueño tiene que ver al validar:
 
-- **Dos Enter casi juntos en el cobro ya no confirman la factura.** Un Enter sostenido, o que llega antes de 200 milésimas de haber recibido el cursor
-  los medios, «Confirmar» o «Nueva factura», no cuenta. En la versión de hoy, dos Enter sobre el medio registran el pago y confirman.
+- **Dos Enter casi juntos en el cobro ya no confirman la factura.** Un Enter sostenido, o el que llega antes de 200 milésimas de que el cursor
+  llegue a los medios, a «Confirmar» o a «Nueva factura», no cuenta. En la versión de hoy, dos Enter sobre el medio registran el pago y confirman.
 - **F10 sirve con el cursor en los medios**, y Esc con el cursor en «Confirmar». En la versión de hoy no hacen nada.
 - **En las cotizaciones de F8, Enter carga la fila**, como ya decía la ayuda. En la versión de hoy no la carga.
 - **Las cantidades van sin ceros de más**: «2», no «2,0000».
