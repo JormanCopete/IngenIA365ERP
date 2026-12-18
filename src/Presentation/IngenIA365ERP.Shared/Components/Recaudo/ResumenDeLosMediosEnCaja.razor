@@ -1,0 +1,31 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* Los medios registrados, lo que falta o las vueltas, y lo que hay que revisar antes de cobrar. Sacado de Caja.razor sin cambiarlo (feature 036, T455). *@
+<div class="caja-desplazable">
+    <div class="pos-total">
+        <div class="pos-renglon"><span>A pagar</span><span class="pos-a-pagar">@Caja.V(Caja.Items.Total)</span></div>
+        @foreach (var p in Caja.Cobro.Pagos.Pagos) { <div class="pos-renglon"><span>@p.Medio.Nombre</span><span>@Caja.V(p.Monto)</span></div> }
+        @if (Caja.Cobro.Pagos.Pagos.Count == 0) { <div class="texto-tenue">Sin medios registrados: se registran al cobrar (F10).</div> }
+        @if (Caja.Cobro.Pagos.Falta > 0m && Caja.Cobro.Pagos.Pagos.Count > 0) { <div class="pos-renglon texto-alerta"><span>Falta</span><span>@Caja.V(Caja.Cobro.Pagos.Falta)</span></div> }
+        @if (Caja.Cobro.Pagos.Vueltas > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@Caja.V(Caja.Cobro.Pagos.Vueltas)</span></div> }
+    </div>
+    @if (Caja.Items.Lista.Count > 0)
+    {
+        var problemas = Caja.Reglas.Problemas();
+        @if (problemas.Count > 0)
+        {
+            <div class="aviso aviso-alerta caja-problemas" role="status">
+                <b>Antes de cobrar:</b>
+                <ul>@foreach (var p in problemas) { <li>@p</li> }</ul>
+            </div>
+        }
+        else
+        {
+            <p class="aviso aviso-ok">Todo listo para cobrar. Pulse F10 para registrar los medios y confirmar.</p>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+}

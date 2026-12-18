@@ -1,7 +1,6 @@
 @page "/recaudo/caja"
 @layout PosLayout
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
-@using IngenIA365ERP.Shared.Components.Personas
 @using IngenIA365ERP.Shared.Components.Recaudo
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Nomina
@@ -22,57 +21,32 @@
 
 <PageTitle>Caja - IngenIA365ERP</PageTitle>
 
-@* Feature 015, US3 (T0120; R-35; FR-018, FR-037 a FR-045, FR-188 a FR-191; SC-003): la caja —la persona, qué paga (cada ítem simulado con su
-   módulo) y los medios con su imputación— y la confirmación todo o nada. Los rechazos se leen por su código, nunca por el texto. La misma
-   clave de operación se repite al reconfirmar tras «la distribución cambió» o tras la aprobación presente.
-   Feature 022 (T070; FR-050 a FR-056, Q11, Q12): a pantalla completa (PosLayout) y sin ratón. Un solo buscador (documento, nombre o número
-   del crédito o de la cuenta); lo que puede pagar es una lista que se recorre con ↑ ↓ y se agrega con Espacio o Enter; la simulación se
-   actualiza sola; el panel único de medios; F10 lleva a los medios y, completos, imputa y confirma en un paso. Esc nunca cancela: cancelar
-   es Ctrl+Alt+X y pide confirmación. Tras el recibo, Enter abre la siguiente; Ctrl+P la tirilla y Ctrl+Shift+P la carta.
-   2026-11-16 (pedido del dueño): lo que puede pagar sale agrupado (Cartera, aportes y ahorros, Contabilidad y Comercial, conceptos) y cada
-   obligación se mira por dentro antes de cobrar (F3: saldos por concepto, cuotas y lo que cuesta anticipar cada una). Al elegir la persona entra solo
-   lo exigible. Con cuotas vencidas sólo se paga lo exigible o se cancela (Caja.ConMoraSoloExigible); sin nada exigible se paga al menos una cuota
-   (Caja.AnticipoMinimoUnaCuota) o se anticipan cuotas elegidas por número. El valor que entrega la persona se reparte (F6) respetando la prelación
-   por clase de la cooperativa (Caja.PrelacionPorClase); el servidor vuelve a validar todo. Un concepto vario pide su tercero según cómo funciona
-   (quien paga, el tercero fijo del concepto o el que elija el cajero), su documento cruce y su valor sugerido.
-   2026-11-17 (pedido del dueño): ver el comentario de la pantalla abajo (disposición, desplazamiento, validaciones y desglose) y, en el código, el
-   reemplazo de ítems por su identificador y una sola simulación a la vez (causas del «error inesperado» y del 500 por concurrencia). *@
+@* 036 (T455): la lógica y la historia de la ventana están en EstadoDeLaCaja (Components/Recaudo); aquí sólo se dibuja. *@
 <PermissionGate Required="Receipts.Receipt.Register" MostrarAviso="true">
-@* 2026-11-17 (pedido del dueño): la caja cabe en la ventana (como el POS) y se reparte de dos formas que se cambian con los botones de la barra y se
-   recuerdan en este navegador: «apilada» (por defecto) —la persona con lo que puede pagar arriba y «Qué paga» abajo, ocupando la izquierda y el
-   centro; los medios de pago y los comandos a la derecha— o «columnas» (las tres columnas de antes). Cada zona se desplaza por dentro: «Qué paga» no
-   crece sin fin y su total y la barra de atajos quedan siempre a la vista. Antes de cobrar, la columna de los medios dice qué falta o qué se va a
-   corregir (valores, modalidades, mora, cuota mínima, elección del deudor, aviso del anticipo, terceros, documentos) y cada ítem muestra lo que
-   paga de cada rubro y cómo queda el producto. *@
-<div class="pos-pantalla caja-pantalla" inert="@MenuAbierto">
+<div class="pos-pantalla caja-pantalla" inert="@_estado.MenuAbierto">
 <div class="pos-barra">
     @if (Menu is { } menu)
     {
-        <button type="button" class="pos-boton-barra" title="Menú de la aplicación" aria-label="Abrir el menú de la aplicación" aria-controls="pos-menu"
-                aria-expanded="@(menu.Abierto ? "true" : "false")" @onclick="menu.Alternar">
+        <button type="button" class="pos-boton-barra" title="Menú de la aplicación" aria-label="Abrir el menú de la aplicación" aria-controls="pos-menu" aria-expanded="@(menu.Abierto ? "true" : "false")" @onclick="menu.Alternar">
             <span class="e-icons e-menu" aria-hidden="true"></span>
         </button>
     }
     <span class="pos-marca">Caja</span>
     <span class="pos-contexto">
-        @if (_sesion is { } s) { @($"{s.CollectionPointCode} — caja {s.CashBoxCode} — {s.CashierName} — {s.BusinessDate:dd/MM/yyyy} — {SesionesClient.Estado(s.Status)}") }
+        @if (_estado.Sesion is { } s) { @($"{s.CollectionPointCode} — caja {s.CashBoxCode} — {s.CashierName} — {s.BusinessDate:dd/MM/yyyy} — {SesionesClient.Estado(s.Status)}") }
     </span>
-    @if (_pagables is not null) { <span class="caja-persona-en-barra">@_pagables.PersonName</span> }
+    @if (_estado.LoQuePuedePagar is not null) { <span class="caja-persona-en-barra">@_estado.LoQuePuedePagar.PersonName</span> }
     <span class="caja-disposicion" role="group" aria-label="Distribución de la pantalla">
-        <button type="button" class="pos-boton-barra @(_disposicion == Apilada ? "activo" : null)" aria-pressed="@(_disposicion == Apilada ? "true" : "false")"
-                title="Persona y «Qué paga» a la izquierda, medios de pago a la derecha" @onclick="@(() => CambiarDisposicionAsync(Apilada))">
+        <button type="button" class="pos-boton-barra @(_estado.Equipo.Disposicion == EquipoDeLaCaja.Apilada ? "activo" : null)" aria-pressed="@(_estado.Equipo.Disposicion == EquipoDeLaCaja.Apilada ? "true" : "false")" title="Persona y «Qué paga» a la izquierda, medios de pago a la derecha" @onclick="@(() => _estado.Equipo.CambiarDisposicionAsync(EquipoDeLaCaja.Apilada))">
             <span class="caja-disposicion-texto">Apilada</span>
         </button>
-        <button type="button" class="pos-boton-barra @(_disposicion == Columnas ? "activo" : null)" aria-pressed="@(_disposicion == Columnas ? "true" : "false")"
-                title="Tres columnas: persona, «Qué paga» y medios de pago" @onclick="@(() => CambiarDisposicionAsync(Columnas))">
+        <button type="button" class="pos-boton-barra @(_estado.Equipo.Disposicion == EquipoDeLaCaja.Columnas ? "activo" : null)" aria-pressed="@(_estado.Equipo.Disposicion == EquipoDeLaCaja.Columnas ? "true" : "false")" title="Tres columnas: persona, «Qué paga» y medios de pago" @onclick="@(() => _estado.Equipo.CambiarDisposicionAsync(EquipoDeLaCaja.Columnas))">
             <span class="caja-disposicion-texto">Columnas</span>
         </button>
     </span>
-    @* 2026-11-23 (pedido del dueño): cómo imprime el recibo este usuario al confirmar; se guarda en sus preferencias. *@
     <label class="caja-impresion" title="Cómo se imprime el recibo al confirmarlo. Se guarda para su usuario.">
         <span class="caja-disposicion-texto">Al confirmar</span>
-        <select class="e-input" value="@_impresion" aria-label="Impresión del recibo al confirmar"
-                data-ayuda="Cómo sale el recibo al confirmar el pago: sólo con los botones, o se imprime solo en tirilla o en carta. Se guarda para su usuario." @onchange="@(e => CambiarImpresionAsync(e.Value?.ToString()))">
+        <select class="e-input" value="@_estado.Entrega.Impresion" aria-label="Impresión del recibo al confirmar" data-ayuda="Cómo sale el recibo al confirmar el pago: sólo con los botones, o se imprime solo en tirilla o en carta. Se guarda para su usuario." @onchange="@(e => _estado.Entrega.CambiarImpresionAsync(e.Value?.ToString()))">
             <option value="preguntar">Sólo mostrar los botones</option>
             <option value="tirilla">Imprimir tirilla</option>
             <option value="carta">Imprimir carta</option>
@@ -82,165 +56,95 @@
 </div>
 
 <div class="pos-contenido">
-    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Buscando su sesión de caja…">
-        @if (!_carga.Activa && _sesion is null)
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Buscando su sesión de caja…">
+        @if (!_estado.Carga.Activa && _estado.Sesion is null)
         {
             <div class="aviso aviso-alerta">
-                <p>@(_errorDeSesion ?? "No tiene una sesión de caja abierta.")</p>
+                <p>@(_estado.ErrorDeSesion ?? "No tiene una sesión de caja abierta.")</p>
                 <a class="e-btn e-primary" href="/recaudo/sesiones">Abrir la caja</a>
             </div>
         }
-        else if (_sesion is not null)
+        else if (_estado.Sesion is not null)
         {
-            <AvisoSesionDeOtroDia Dia="@_sesion.BusinessDate" UrlParaCerrar="/recaudo/sesiones" />
-            <div class="caja-recaudo @(_disposicion == Columnas ? "caja-columnas" : "caja-apilada")">
+            <AvisoSesionDeOtroDia Dia="@_estado.Sesion.BusinessDate" UrlParaCerrar="/recaudo/sesiones" />
+            <div class="caja-recaudo @(_estado.Equipo.Disposicion == EquipoDeLaCaja.Columnas ? "caja-columnas" : "caja-apilada")">
                 <section class="caja-columna caja-zona-persona" aria-label="Persona y lo que puede pagar" data-zona-teclado>
                     <div class="caja-zona-cabecera">
                         <h4>Persona (F2)</h4>
-                        <label class="campo-check"><input type="checkbox" checked="@_comoCodeudor" @onchange="@(e => CambiarCodeudorAsync(e.Value is true))"
-                                                          data-ayuda="Muestra también las obligaciones donde la persona es codeudora." /> También como codeudor</label>
+                        <label class="campo-check"><input type="checkbox" checked="@_estado.ComoCodeudor" @onchange="@(e => _estado.CambiarCodeudorAsync(e.Value is true))" data-ayuda="Muestra también las obligaciones donde la persona es codeudora." /> También como codeudor</label>
                     </div>
-                    <PersonSearchPicker @ref="_buscador" Selected="_persona" SelectedChanged="@PersonaElegidaAsync" PermitirCrear="true" OnCrearPersona="@CrearPersona"
-                                        Compacto="true" AutoEnfocar="true" BuscarNumero="@BuscarPorNumeroAsync"
+                    <PersonSearchPicker @ref="_estado.Buscador" Selected="_estado.Persona" SelectedChanged="@_estado.PersonaElegidaAsync" PermitirCrear="true" OnCrearPersona="@_estado.PedirPersonaNueva" Compacto="true" AutoEnfocar="true" BuscarNumero="@_estado.BuscarPorNumeroAsync"
                                         Ayuda="Escriba el documento, el nombre o el número del crédito o de la cuenta. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
 
-                    <IndicadorDeCarga Cargando="@_cargaDePagables.Activa" Texto="Consultando lo que puede pagar…">
-                        @if (_pagables is not null)
+                    <IndicadorDeCarga Cargando="@_estado.CargaDePagables.Activa" Texto="Consultando lo que puede pagar…">
+                        @if (_estado.LoQuePuedePagar is not null)
                         {
-                            <p class="caja-quien"><strong>@_pagables.PersonName</strong>@(_pagables.TaxId is { Length: > 0 } doc ? $" · {doc}" : "") @(_pagables.IsAssociate ? "· asociado" : "· no asociado")</p>
-                            @foreach (var n in _pagables.Notices) { <p class="texto-alerta">@n</p> }
-                            @* 2026-11-23 (pedido del dueño): los anticipos de concepto de la persona; se cruzan con su medio en los medios de pago. *@
-                            @if (_pagables.Advances is { Count: > 0 } anticipos)
-                            {
-                                <p class="aviso aviso-info caja-anticipos">
-                                    <b>Anticipos:</b>
-                                    @string.Join(" · ", anticipos.Select(a => $"{a.ConceptName} {V(a.Balance)}{(a.MeansCode is { } m ? $" (se cruza con el medio {a.MeansName ?? m})" : "")}"))
-                                </p>
-                            }
-                            @* Feature 031 (FR-006): los saldos a favor de la persona se usan con el medio «Saldo a favor» en los medios de pago (sin dinero, no van al arqueo). *@
-                            @if (_pagables.CreditBalance is { Balance: > 0m } saldo)
-                            {
-                                <p class="aviso aviso-info caja-anticipos">
-                                    <b>Saldo a favor:</b> @V(saldo.Balance) disponibles; se usan con el medio @saldo.MeansName en los medios de pago.
-                                </p>
-                            }
-                            @if (_pagable.Count == 0)
-                            {
-                                <p class="texto-tenue">No tiene nada para pagar en caja.</p>
-                            }
+                            <p class="caja-quien"><strong>@_estado.LoQuePuedePagar.PersonName</strong>@(_estado.LoQuePuedePagar.TaxId is { Length: > 0 } doc ? $" · {doc}" : "") @(_estado.LoQuePuedePagar.IsAssociate ? "· asociado" : "· no asociado")</p>
+                            <AvisosDeLaPersonaEnCaja Caja="@_estado" />
+                            @if (_estado.Pagables.Filas.Count == 0) { <p class="texto-tenue">No tiene nada para pagar en caja.</p> }
                             else
                             {
-                                <ul id="lista-pagable" class="lista-de-busqueda lista-pagable caja-desplazable" role="listbox" tabindex="0" aria-label="Lo que puede pagar"
-                                    data-enter="propio" data-prevenir="ArrowUp ArrowDown Enter" @onkeydown="TeclaEnPagableAsync"
-                                    data-ayuda="↑ ↓ recorren lo que puede pagar; Espacio o Enter lo agregan a «Qué paga» con su valor propuesto; F3 muestra el producto por dentro. F4 agrega todo lo exigible; F7, todo para cancelar.">
-                                    @for (var i = 0; i < _pagable.Count; i++)
-                                    {
-                                        var indice = i;
-                                        var x = _pagable[i];
-                                        if (i == 0 || _pagable[i - 1].Grupo != x.Grupo)
-                                        {
-                                            <li role="presentation" class="grupo-pagable">@x.Grupo</li>
-                                        }
-                                        <li role="option" aria-selected="@(indice == _marcado ? "true" : "false")" aria-disabled="@(x.Bloqueo is not null ? "true" : null)"
-                                            class="@(EstaEnQuePaga(x) ? "en-que-paga" : null)" @onclick="@(() => AgregarPagable(indice))">
-                                            <span class="principal">@x.Rotulo</span>
-                                            @if (x.Detalle is { Length: > 0 }) { <span class="secundario">@x.Detalle</span> }
-                                            @if (x.Valor is { } v) { <span class="derecha">@V(v)</span> }
-                                            @if (x.Bloqueo is { } b) { <span class="secundario texto-alerta">@b</span> }
-                                            @if (x.Obligacion is { } ob)
-                                            {
-                                                <button type="button" class="e-btn e-flat e-small boton-detalle" tabindex="-1" title="Ver la obligación por dentro (F3)"
-                                                        @onclick:stopPropagation="true" @onclick="@(() => VerDetalle(ob, x.Numero))">Detalle</button>
-                                            }
-                                            else if (x.Cuenta is { } cuenta && CuotasDeLaCuenta(cuenta).Count > 0)
-                                            {
-                                                <button type="button" class="e-btn e-flat e-small boton-detalle" tabindex="-1" title="Ver y elegir las cuotas pendientes de la cuenta (F3)"
-                                                        @onclick:stopPropagation="true" @onclick="@(() => VerCuotasDeCuenta(cuenta))">Cuotas</button>
-                                            }
-                                        </li>
-                                    }
-                                </ul>
+                                <ListaDePagablesEnCaja Caja="@_estado" AlPulsar="@_estado.Pagables.AlPulsarAsync" Elegir="@_estado.Pagables.Agregar">
+                                    <Botones Context="fila">
+                                    @if (fila.Obligacion is { } ob)
+                                    { <button type="button" class="e-btn e-flat e-small boton-detalle" tabindex="-1" title="Ver la obligación por dentro (F3)" @onclick:stopPropagation="true" @onclick="@(() => _estado.Pagables.VerDetalle(ob, fila.Numero))">Detalle</button> }
+                                    else if (fila.Cuenta is { } cuenta && _estado.Cuotas.DeLaCuenta(cuenta).Count > 0)
+                                    { <button type="button" class="e-btn e-flat e-small boton-detalle" tabindex="-1" title="Ver y elegir las cuotas pendientes de la cuenta (F3)" @onclick:stopPropagation="true" @onclick="@(() => _estado.Cuotas.Ver(cuenta))">Cuotas</button> }
+                                    </Botones>
+                                </ListaDePagablesEnCaja>
                             }
                         }
-                        else
-                        {
-                            <p class="texto-tenue">Busque a la persona por su documento, su nombre o el número del crédito o de la cuenta.</p>
-                        }
+                        else { <p class="texto-tenue">Busque a la persona por su documento, su nombre o el número del crédito o de la cuenta.</p> }
                     </IndicadorDeCarga>
                 </section>
 
                 <section class="caja-columna caja-zona-que-paga" aria-label="Qué paga">
                     <div class="caja-zona-cabecera">
                         <h4>Qué paga</h4>
-                        @if (_items.Count > 0)
+                        @if (_estado.Items.Lista.Count > 0)
                         {
                             <div class="fila-campos caja-reparto" data-zona-teclado>
                                 <label class="campo">Valor que entrega
-                                    <CampoDeValor Valor="@_valorRecibido" ValorChanged="@(v => _valorRecibido = v)"
-                                                  Ayuda="Lo que la persona entrega en total. «Repartir» (F6) lo distribuye: primero lo exigible, en el orden de prelación de la cooperativa." />
+                                    <CampoDeValor Valor="@_estado.Items.ValorRecibido" ValorChanged="@(v => _estado.Items.ValorRecibido = v)" Ayuda="Lo que la persona entrega en total. «Repartir» (F6) lo distribuye: primero lo exigible, en el orden de prelación de la cooperativa." />
                                 </label>
-                                <SfButton CssClass="e-outline" Disabled="@(_valorRecibido is not > 0m)" OnClick="@Repartir">Repartir (F6)</SfButton>
+                                <SfButton CssClass="e-outline" Disabled="@(_estado.Items.ValorRecibido is not > 0m)" OnClick="@_estado.Items.Repartir">Repartir (F6)</SfButton>
                             </div>
                         }
                     </div>
-                    @if (_items.Count > 0)
-                    {
-                        @if (_valorRecibido is { } recibido && recibido != TotalItems)
-                        {
-                            <p class="@(recibido > TotalItems ? "texto-alerta" : "texto-tenue")">
-                                @(recibido > TotalItems ? $"Por repartir {V(recibido - TotalItems)}: escríbalo en el producto que quiera abonar." : $"Lo repartido pasa lo que entrega en {V(TotalItems - recibido)}.")
-                            </p>
-                        }
-                        @if (Prelacion.Count > 0) { <p class="texto-tenue">Prelación de la cooperativa: @string.Join(" → ", Prelacion.Select(NombreDeClase)).</p> }
-                    }
-                    <IndicadorDeCarga Cargando="@_cargaDeItems.Activa" Texto="Simulando con cada módulo…">
+                    @if (_estado.Items.Lista.Count > 0) { <NotasDelRepartoEnCaja Caja="@_estado" /> }
+                    <IndicadorDeCarga Cargando="@_estado.Items.Carga.Activa" Texto="Simulando con cada módulo…">
                         <div class="caja-desplazable caja-items">
-                            @if (_items.Count == 0)
-                            {
-                                <p class="texto-tenue">@(_pagables is null ? "Primero elija a la persona." : "Elija en la lista lo que se va a pagar (Espacio o Enter), o pulse F4 para todo lo exigible o F7 para todo lo que debe.")</p>
-                            }
-                            @foreach (var i in _items)
+                            @if (_estado.Items.Lista.Count == 0) { <p class="texto-tenue">@(_estado.LoQuePuedePagar is null ? "Primero elija a la persona." : "Elija en la lista lo que se va a pagar (Espacio o Enter), o pulse F4 para todo lo exigible o F7 para todo lo que debe.")</p> }
+                            @foreach (var i in _estado.Items.Lista)
                             {
                                 var item = i;
-                                var simulado = _operacion?.Items.FirstOrDefault(x => x.ItemId == item.ItemId);
-                                var obligacion = ObligacionDe(item);
-                                <div class="item-de-caja @(_rechazados.ContainsKey(item.ItemId!.Value) ? "fila-error" : "")" data-zona-teclado>
+                                var simulado = _estado.Operacion?.Items.FirstOrDefault(x => x.ItemId == item.ItemId);
+                                var obligacion = _estado.Reglas.ObligacionDe(item);
+                                <div class="item-de-caja @(_estado.Items.Rechazados.ContainsKey(item.ItemId!.Value) ? "fila-error" : "")" data-zona-teclado>
                                     <div class="pago-de-medio-cabecera">
-                                        <b>@_rotulos.GetValueOrDefault(item.ItemId!.Value)</b>
-                                        <span class="item-de-caja-valor">@V(item.Amount)</span>
-                                        <SfButton CssClass="e-flat e-small" IconCss="e-icons e-trash" title="Quitar" tabindex="-1" OnClick="@(() => QuitarItem(item))" />
+                                        <b>@_estado.Items.Rotulos.GetValueOrDefault(item.ItemId!.Value)</b>
+                                        <span class="item-de-caja-valor">@_estado.V(item.Amount)</span>
+                                        <SfButton CssClass="e-flat e-small" IconCss="e-icons e-trash" title="Quitar" tabindex="-1" OnClick="@(() => _estado.Items.Quitar(item))" />
                                     </div>
-                                    @if (item.LoanModality == 6 && _descuentoOfrecido.Contains(item.ItemId!.Value))
+                                    @if (item.LoanModality == 6 && _estado.Items.DescuentoOfrecido.Contains(item.ItemId!.Value))
                                     {
-                                        @* 2026-11-26 (pedido del dueño): el descuento por pago anticipado lo asume la cooperativa; el crédito recibe la cuota completa. *@
                                         <div class="fila-campos">
-                                            <label class="campo"><input type="checkbox" checked="@item.ApplyAdvanceDiscount" data-ayuda="Descuento de intereses por pago anticipado de la cuota: lo asume la cooperativa; el crédito recibe la cuota completa y la persona paga menos." @onchange="@(e => CambiarDescuento(item, e.Value is true))" /> Descuento por pago anticipado</label>
-                                            @if (item.ApplyAdvanceDiscount && simulado is { AdvanceDiscount: > 0m } conDescuento)
-                                            {
-                                                <span class="texto-apoyo">−@V(conDescuento.AdvanceDiscount) · paga @V(item.Amount - conDescuento.AdvanceDiscount)</span>
-                                            }
+                                            <label class="campo"><input type="checkbox" checked="@item.ApplyAdvanceDiscount" data-ayuda="Descuento de intereses por pago anticipado de la cuota: lo asume la cooperativa; el crédito recibe la cuota completa y la persona paga menos." @onchange="@(e => _estado.Items.CambiarDescuento(item, e.Value is true))" /> Descuento por pago anticipado</label>
+                                            @if (item.ApplyAdvanceDiscount && simulado is { AdvanceDiscount: > 0m } conDescuento) { <span class="texto-apoyo">−@_estado.V(conDescuento.AdvanceDiscount) · paga @_estado.V(item.Amount - conDescuento.AdvanceDiscount)</span> }
                                         </div>
                                     }
-                                    @if (RedondeoDe(item) is { } redondeo)
-                                    {
-                                        @* 2026-12-01 (pedido del dueño, Caja.RedondeoAlPeso): los centavos que faltan para el peso entran al crédito como anticipo. *@
-                                        <p class="texto-apoyo" data-ayuda="La caja cobra cada crédito en pesos enteros: los centavos que faltan entran a este mismo crédito como anticipo de la cuota siguiente.">Redondeo al peso +@V(redondeo.Amount) · entra al crédito como anticipo</p>
-                                    }
+                                    @if (_estado.Items.RedondeoDe(item) is { } redondeo) { <p class="texto-apoyo" data-ayuda="La caja cobra cada crédito en pesos enteros: los centavos que faltan entran a este mismo crédito como anticipo de la cuota siguiente.">Redondeo al peso +@_estado.V(redondeo.Amount) · entra al crédito como anticipo</p> }
                                     @if (obligacion is not null)
                                     {
-                                        <div class="texto-tenue">
-                                            Exigible @V(obligacion.DueToday) · cuota @V(obligacion.CycleInstallment) · para cancelar @V(obligacion.PayoffAmount)@(obligacion.DaysPastDue > 0 ? $" · {obligacion.DaysPastDue} días de mora" : " · al día")@(obligacion.Advance > 0m ? $" · anticipo {V(obligacion.Advance)}" : "")
-                                        </div>
-                                        @* 2026-11-27 (feature 028, E2, T071): la cuota del período ya va en su canal; con «Preguntar», el cajero la deja o la incluye. *@
+                                        <div class="texto-tenue">Exigible @_estado.V(obligacion.DueToday) · cuota @_estado.V(obligacion.CycleInstallment) · para cancelar @_estado.V(obligacion.PayoffAmount)@(obligacion.DaysPastDue > 0 ? $" · {obligacion.DaysPastDue} días de mora" : " · al día")@(obligacion.Advance > 0m ? $" · anticipo {_estado.V(obligacion.Advance)}" : "")</div>
                                         @if (CuotaEnviadaEnLaCaja.Aviso(obligacion, item.LoanModality) is { } avisoDeLaCuota)
                                         {
                                             <p class="aviso aviso-info">@avisoDeLaCuota</p>
                                             @if (CuotaEnviadaEnLaCaja.ElCajeroElige(obligacion))
                                             {
                                                 <label class="campo-check">
-                                                    <input type="checkbox" checked="@(item.LoanModality == CuotaEnviadaEnLaCaja.SalvoLaCuota)"
-                                                           data-ayuda="Marcado, se cancela todo menos la cuota enviada: queda en el crédito (con el interés proporcional dentro del tope legal del prepago; fuera, tal como se envió) y la paga su canal. Sin marcar, la cancelación la cobra."
-                                                           @onchange="@(e => DejarLaCuota(item, e.Value is true))" />
+                                                    <input type="checkbox" checked="@(item.LoanModality == CuotaEnviadaEnLaCaja.SalvoLaCuota)" data-ayuda="Marcado, se cancela todo menos la cuota enviada: queda en el crédito (con el interés proporcional dentro del tope legal del prepago; fuera, tal como se envió) y la paga su canal. Sin marcar, la cancelación la cobra."
+                                                           @onchange="@(e => _estado.Items.DejarLaCuota(item, e.Value is true))" />
                                                     Dejar la cuota enviada para que la pague su canal
                                                 </label>
                                             }
@@ -249,35 +153,25 @@
                                     <div class="fila-campos">
                                         @if (item.Target == 1)
                                         {
-                                            @* 2026-11-24 (pedido del dueño): cada modalidad explica cómo funciona y cuándo usarla: al pasar el cursor por la lista
-                                               (la elegida) o por cada opción, y con F1. *@
                                             <label class="campo" title="@CajaClient.AyudaDeModalidad(item.LoanModality)">Modalidad <span class="texto-tenue" aria-hidden="true">ⓘ</span>
-                                                <select class="e-input" value="@item.LoanModality" title="@CajaClient.AyudaDeModalidad(item.LoanModality)"
-                                                        data-ayuda="@CajaClient.AyudaDeModalidad(item.LoanModality)"
-                                                        @onchange="@(e => CambiarModalidad(item, e.Value?.ToString()))">
-                                                    @foreach (var m in ModalidadesPermitidas(obligacion)) { <option value="@m" title="@CajaClient.AyudaDeModalidad(m)">@CajaClient.Modalidad(m)</option> }
+                                                <select class="e-input" value="@item.LoanModality" title="@CajaClient.AyudaDeModalidad(item.LoanModality)" data-ayuda="@CajaClient.AyudaDeModalidad(item.LoanModality)" @onchange="@(e => _estado.Items.CambiarModalidad(item, e.Value?.ToString()))">
+                                                    @foreach (var m in _estado.Reglas.ModalidadesPermitidas(obligacion)) { <option value="@m" title="@CajaClient.AyudaDeModalidad(m)">@CajaClient.Modalidad(m)</option> }
                                                 </select>
                                             </label>
                                             @if (item.LoanModality == 6)
                                             {
                                                 <label class="campo">Cuota
-                                                    <input type="number" class="e-input" min="1" value="@item.InstallmentNumber" data-ayuda="El número de la cuota que paga o anticipa. Para varias, use «Detalle» (F3) y márquelas."
-                                                           @onchange="@(e => CambiarCuota(item, e.Value?.ToString()))" />
+                                                    <input type="number" class="e-input" min="1" value="@item.InstallmentNumber" data-ayuda="El número de la cuota que paga o anticipa. Para varias, use «Detalle» (F3) y márquelas." @onchange="@(e => _estado.Items.CambiarCuota(item, e.Value?.ToString()))" />
                                                 </label>
                                             }
                                         }
-                                        @if (item.Target == 3 && ConceptoDe(item) is { } concepto)
+                                        @if (item.Target == 3 && _estado.Reglas.ConceptoDe(item) is { } concepto)
                                         {
-                                            @if (concepto.ThirdPartyMode == 2)
-                                            {
-                                                <span class="campo">Tercero: <b>@(concepto.DefaultThirdPartyName ?? "el del concepto")</b></span>
-                                            }
+                                            @if (concepto.ThirdPartyMode == 2) { <span class="campo">Tercero: <b>@(concepto.DefaultThirdPartyName ?? "el del concepto")</b></span> }
                                             else if (concepto.ThirdPartyMode == 3 && concepto.AllowedThirdParties is { Count: > 0 } permitidos)
                                             {
-                                                @* 2026-12-01 (pedido del dueño): con lista de terceros permitidos (las aseguradoras del SOAT), sólo uno de ellos. *@
                                                 <label class="campo campo-ancho">Tercero *
-                                                    <select class="e-input" value="@(item.BeneficiaryPersonPublicId?.ToString() ?? "")" data-ayuda="A nombre de quién queda lo recaudado con este concepto."
-                                                            @onchange="@(e => CambiarTerceroPermitido(item, e.Value?.ToString()))">
+                                                    <select class="e-input" value="@(item.BeneficiaryPersonPublicId?.ToString() ?? "")" data-ayuda="A nombre de quién queda lo recaudado con este concepto." @onchange="@(e => _estado.Items.CambiarTerceroPermitido(item, e.Value?.ToString()))">
                                                         <option value="">Elija el tercero…</option>
                                                         @foreach (var t in permitidos) { <option value="@t.PersonPublicId">@t.Name@(string.IsNullOrEmpty(t.TaxId) ? "" : $" · {t.TaxId}")</option> }
                                                     </select>
@@ -286,193 +180,112 @@
                                             else if (concepto.ThirdPartyMode == 3)
                                             {
                                                 <label class="campo campo-ancho">Tercero *
-                                                    <PersonSearchPicker Selected="@TerceroDe(item)" SelectedChanged="@(p => CambiarTercero(item, p))" Compacto="true" ShowHelpText="false" />
+                                                    <PersonSearchPicker Selected="@_estado.Items.TerceroDe(item)" SelectedChanged="@(p => _estado.Items.CambiarTercero(item, p))" Compacto="true" ShowHelpText="false" />
                                                 </label>
                                             }
                                             @if (concepto.RequiresCrossDocument || concepto.RequiresInvoice)
                                             {
                                                 <label class="campo">Documento cruce@(concepto.CrossDocumentMode == 3 && !concepto.RequiresInvoice ? "" : " *")
                                                     <input class="e-input" maxlength="60" value="@item.CrossDocument" data-ayuda="@(concepto.CrossDocumentMode switch { 2 => "El período que se le liquida al tercero ({código}-{aaaamm}); cámbielo si paga otro período.", 3 => "Opcional: el número de la póliza o del documento que este pago cancela. Si lo deja vacío, se usa el número del recibo.", _ => "El número del documento que este pago cancela (p. ej. la póliza)." })"
-                                                           @onchange="@(e => CambiarCruce(item, e.Value?.ToString()))" />
+                                                           @onchange="@(e => _estado.Items.CambiarCruce(item, e.Value?.ToString()))" />
                                                 </label>
                                             }
                                             @if (concepto.DiscountOptions is { Count: > 0 } opciones)
                                             {
-                                                @* Feature 032 (2026-12-03, pedido del dueño): las tarifas de descuento del concepto (el SOAT); la persona paga el valor menos el descuento. *@
                                                 <label class="campo campo-ancho">Descuento
-                                                    <select class="e-input" value="@(item.DiscountOptionCode ?? "")" data-ayuda="Elija la tarifa de descuento que asume el fondo, o «Sin descuento». La persona paga el valor menos el descuento."
-                                                            @onchange="@(e => CambiarOpcionDeDescuento(item, e.Value?.ToString()))">
+                                                    <select class="e-input" value="@(item.DiscountOptionCode ?? "")" data-ayuda="Elija la tarifa de descuento que asume el fondo, o «Sin descuento». La persona paga el valor menos el descuento." @onchange="@(e => _estado.Items.CambiarOpcionDeDescuento(item, e.Value?.ToString()))">
                                                         <option value="">Sin descuento</option>
                                                         @foreach (var o in opciones) { <option value="@o.Code">@o.Name · @o.Descuenta@(o.OnlyAssociates ? " · sólo asociados" : "")</option> }
                                                     </select>
                                                 </label>
-                                                @if (_operacion?.Items.FirstOrDefault(x => x.ItemId == item.ItemId) is { ConceptDiscount: > 0m } conDescuentoDeConcepto && item.DiscountOptionCode is not null)
-                                                {
-                                                    <span class="texto-apoyo">−@V(conDescuentoDeConcepto.ConceptDiscount) · paga @V(item.Amount - conDescuentoDeConcepto.ConceptDiscount)</span>
-                                                }
+                                                @if (_estado.Operacion?.Items.FirstOrDefault(x => x.ItemId == item.ItemId) is { ConceptDiscount: > 0m } conDescuentoDeConcepto && item.DiscountOptionCode is not null) { <span class="texto-apoyo">−@_estado.V(conDescuentoDeConcepto.ConceptDiscount) · paga @_estado.V(item.Amount - conDescuentoDeConcepto.ConceptDiscount)</span> }
                                             }
                                         }
                                         <label class="campo">Valor
-                                            <CampoDeValor Valor="@item.Amount" ValorChanged="@(v => CambiarValor(item, v))" Ayuda="Lo que paga en este producto. Se propone lo exigible; puede escribir otro valor." />
+                                            <CampoDeValor Valor="@item.Amount" ValorChanged="@(v => _estado.Items.CambiarValor(item, v))" Ayuda="Lo que paga en este producto. Se propone lo exigible; puede escribir otro valor." />
                                         </label>
                                         @if (item.LoanModality == 5)
                                         {
                                             <label class="campo">Elección del deudor *
-                                                <select class="e-input" value="@(item.Choice?.ToString() ?? "")" data-ayuda="El abono extraordinario reduce el plazo o reduce la cuota: lo decide el deudor."
-                                                        @onchange="@(e => CambiarEleccion(item, e.Value?.ToString()))">
+                                                <select class="e-input" value="@(item.Choice?.ToString() ?? "")" data-ayuda="El abono extraordinario reduce el plazo o reduce la cuota: lo decide el deudor." @onchange="@(e => _estado.Items.CambiarEleccion(item, e.Value?.ToString()))">
                                                     <option value="">Elija…</option><option value="1">Reducir el plazo</option><option value="2">Reducir la cuota</option>
                                                 </select>
                                             </label>
                                         }
                                         @if (simulado?.AdvanceWithoutPrincipal == true)
                                         {
-                                            <label class="campo-check"><input type="checkbox" checked="@item.AdvanceNoticeAccepted" @onchange="@(e => AceptarAviso(item, e.Value is true))"
-                                                                              data-ayuda="Marque sólo si el deudor acepta que este anticipo no abona a capital." /> El deudor acepta que el anticipo no abona a capital</label>
+                                            <label class="campo-check"><input type="checkbox" checked="@item.AdvanceNoticeAccepted" @onchange="@(e => _estado.Items.AceptarAviso(item, e.Value is true))" data-ayuda="Marque sólo si el deudor acepta que este anticipo no abona a capital." /> El deudor acepta que el anticipo no abona a capital</label>
                                         }
                                     </div>
-                                    @foreach (var aviso in AvisosDelItem(item, obligacion)) { <div class="texto-alerta">@aviso</div> }
-                                    @if (simulado?.Breakdown is { } desglose && item.Amount > 0m)
-                                    {
-                                        <div class="caja-desglose">
-                                            @if (desglose.Concepts.Count > 0)
-                                            {
-                                                <span>Abona: @string.Join(" · ", desglose.Concepts.Select(r => $"{r.Name} {V(r.Amount)}"))</span>
-                                            }
-                                            @if (desglose.Installments.Count > 0) { <span>Cuota(s) @string.Join(", ", desglose.Installments)</span> }
-                                            @if (desglose.Periods.Count > 0) { <span>Períodos: @string.Join(" · ", desglose.Periods.Select(p => $"{p.Period} {V(p.Amount)}"))</span> }
-                                            @if (desglose.Advance > 0m) { <span>Queda como anticipo @V(desglose.Advance)</span> }
-                                            @if (desglose.CreditBalance > 0m) { <span class="texto-alerta">Queda como saldo a favor @V(desglose.CreditBalance)</span> }
-                                            @if (QuedaDespues(desglose) is { } queda) { <span class="caja-desglose-queda">@queda</span> }
-                                        </div>
-                                    }
-                                    else if (simulado is not null)
-                                    {
-                                        <div class="texto-tenue">Aplica @V(simulado.SimulatedApplied ?? 0m)</div>
-                                    }
-                                    @if (simulado is not null && (simulado.Alternatives.Count > 0 || simulado.Notices.Count > 0))
-                                    {
-                                        <div class="texto-tenue">
-                                            @foreach (var a in simulado.Alternatives) { <span>@(a.Choice == 1 ? "Reduciendo el plazo" : "Reduciendo la cuota"): aplica @V(a.AppliedAmount). </span> }
-                                            @string.Join(" · ", simulado.Notices)
-                                        </div>
-                                    }
-                                    @if (_rechazados.TryGetValue(item.ItemId!.Value, out var motivo)) { <div class="aviso aviso-error">@motivo</div> }
+                                    @foreach (var aviso in _estado.Reglas.AvisosDelItem(item, obligacion)) { <div class="texto-alerta">@aviso</div> }
+                                    <DesgloseDelItemEnCaja Caja="@_estado" Item="@item" Simulado="@simulado" />
                                 </div>
                             }
                         </div>
                     </IndicadorDeCarga>
-                    @if (TotalDescuentos > 0m)
-                    {
-                        <div class="caja-pie pos-renglon texto-tenue"><span>Descuentos</span><span>−@V(TotalDescuentos)</span></div>
-                    }
-                    <div class="caja-pie pos-renglon"><span>Total a pagar · @_items.Count ítem(s)</span><strong>@V(TotalItems)</strong></div>
+                    @if (_estado.Items.TotalDescuentos > 0m) { <div class="caja-pie pos-renglon texto-tenue"><span>Descuentos</span><span>−@_estado.V(_estado.Items.TotalDescuentos)</span></div> }
+                    <div class="caja-pie pos-renglon"><span>Total a pagar · @_estado.Items.Lista.Count ítem(s)</span><strong>@_estado.V(_estado.Items.Total)</strong></div>
                 </section>
 
                 <section class="caja-columna caja-zona-medios" aria-label="Medios de pago y confirmación">
                     <h4>Medios de pago</h4>
-                    @if (_recibo is null)
+                    @if (_estado.Recibo is null)
                     {
-                        <div class="caja-desplazable">
-                            <div class="pos-total">
-                                <div class="pos-renglon"><span>A pagar</span><span class="pos-a-pagar">@V(TotalItems)</span></div>
-                                @foreach (var p in _cobro.Pagos) { <div class="pos-renglon"><span>@p.Medio.Nombre</span><span>@V(p.Monto)</span></div> }
-                                @if (_cobro.Pagos.Count == 0) { <div class="texto-tenue">Sin medios registrados: se registran al cobrar (F10).</div> }
-                                @if (_cobro.Falta > 0m && _cobro.Pagos.Count > 0) { <div class="pos-renglon texto-alerta"><span>Falta</span><span>@V(_cobro.Falta)</span></div> }
-                                @if (_cobro.Vueltas > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@V(_cobro.Vueltas)</span></div> }
-                            </div>
-                            @if (_items.Count > 0)
-                            {
-                                var problemas = Problemas();
-                                @if (problemas.Count > 0)
-                                {
-                                    <div class="aviso aviso-alerta caja-problemas" role="status">
-                                        <b>Antes de cobrar:</b>
-                                        <ul>@foreach (var p in problemas) { <li>@p</li> }</ul>
-                                    </div>
-                                }
-                                else
-                                {
-                                    <p class="aviso aviso-ok">Todo listo para cobrar. Pulse F10 para registrar los medios y confirmar.</p>
-                                }
-                            }
-                        </div>
+                        <ResumenDeLosMediosEnCaja Caja="@_estado" />
                         <div class="caja-comandos" data-zona-teclado>
-                            <SfButton CssClass="e-primary" IconCss="e-icons e-check" data-principal Disabled="@(_items.Count == 0 || HayBloqueantes || _procesandoPago.Activa)" OnClick="@AbrirMediosAsync">@(_procesandoPago.Activa ? "Procesando el pago…" : "Cobrar: medios de pago (F10)")</SfButton>
-                            <SfButton CssClass="e-outline" Disabled="@(_pagables is null || !TieneExigible || _procesandoPago.Activa)" OnClick="@PreseleccionarAsync">Lo exigible (F4)</SfButton>
-                            <SfButton CssClass="e-outline" Disabled="@(_recibo is not null || !TieneParaCancelar)" OnClick="@TodoParaCancelar">Todo para cancelar (F7)</SfButton>
-                            <SfButton CssClass="e-outline" Disabled="@(_valorRecibido is not > 0m || _items.Count == 0)" OnClick="@Repartir">Repartir lo que entrega (F6)</SfButton>
-                            <SfButton CssClass="e-outline" IconCss="e-icons e-trash" Disabled="@(_items.Count == 0 || _procesandoPago.Activa)" OnClick="@QuitarTodo">Quitar todo (Ctrl+Supr)</SfButton>
-                            <SfButton CssClass="e-outline" Disabled="@(_pagables is null)" OnClick="@VerDetalleDelMarcado">Ver por dentro (F3)</SfButton>
-                            <SfButton CssClass="e-flat" Disabled="@(_items.Count == 0 && _operacion is null)" OnClick="@PedirCancelar">Cancelar (Ctrl+Alt+X)</SfButton>
+                            <SfButton CssClass="e-primary" IconCss="e-icons e-check" data-principal Disabled="@(_estado.Items.Lista.Count == 0 || _estado.Reglas.HayBloqueantes || _estado.Cobro.Procesando.Activa)" OnClick="@_estado.Cobro.AbrirAsync">@(_estado.Cobro.Procesando.Activa ? "Procesando el pago…" : "Cobrar: medios de pago (F10)")</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_estado.LoQuePuedePagar is null || !_estado.Pagables.TieneExigible || _estado.Cobro.Procesando.Activa)" OnClick="@_estado.Items.PreseleccionarAsync">Lo exigible (F4)</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_estado.Recibo is not null || !_estado.Pagables.TieneParaCancelar)" OnClick="@_estado.Items.TodoParaCancelar">Todo para cancelar (F7)</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_estado.Items.ValorRecibido is not > 0m || _estado.Items.Lista.Count == 0)" OnClick="@_estado.Items.Repartir">Repartir lo que entrega (F6)</SfButton>
+                            <SfButton CssClass="e-outline" IconCss="e-icons e-trash" Disabled="@(_estado.Items.Lista.Count == 0 || _estado.Cobro.Procesando.Activa)" OnClick="@_estado.Items.QuitarTodo">Quitar todo (Ctrl+Supr)</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@(_estado.LoQuePuedePagar is null)" OnClick="@_estado.Pagables.VerDetalleDelMarcado">Ver por dentro (F3)</SfButton>
+                            <SfButton CssClass="e-flat" Disabled="@(_estado.Items.Lista.Count == 0 && _estado.Operacion is null)" OnClick="@_estado.PedirCancelar">Cancelar (Ctrl+Alt+X)</SfButton>
                         </div>
-                        <DialogoDeCobro Visible="@_mostrarMedios" Titulo="@($"Medios de pago · {TotalItems:N0}")" IdConfirmar="caja-confirmar"
-                                        TextoConfirmar="Confirmar el recibo" TextoVolver="Volver a la caja"
-                                        PuedeConfirmar="@(_items.Count > 0 && _cobro.Problema() is null)"
-                                        Ocupado="@(_procesandoPago.Activa || _cargaDeMedios.Activa || _confirmando.Activa)" TextoOcupado="Procesando el pago…"
-                                        Confirmar="@(() => ImputarYConfirmarAsync(null))" Volver="@CerrarMedios" Abierto="@EnfocarMediosAsync">
-                            <PanelDeMediosDePago @ref="_panel" Cobro="@_cobro" Medios="@_mediosDelPanel" Cambio="@StateHasChanged" Billetes="@_billetes"
-                                                 Bancos="@_bancosDelPanel" IdConfirmar="caja-confirmar" />
+                        <DialogoDeCobro Visible="@_estado.Cobro.Visible" Titulo="@($"Medios de pago · {_estado.Items.Total:N0}")" IdConfirmar="caja-confirmar" TextoConfirmar="Confirmar el recibo" TextoVolver="Volver a la caja" PuedeConfirmar="@(_estado.Items.Lista.Count > 0 && _estado.Cobro.Pagos.Problema() is null)"
+                                        Ocupado="@(_estado.Cobro.Procesando.Activa || _estado.Cobro.CargaDeMedios.Activa || _estado.Cobro.Confirmando.Activa)" TextoOcupado="Procesando el pago…"
+                                        Confirmar="@(() => _estado.Cobro.ImputarYConfirmarAsync(null))" Volver="@_estado.Cobro.Cerrar" Abierto="@_estado.Cobro.EnfocarAsync">
+                            <PanelDeMediosDePago @ref="_estado.Cobro.Panel" Cobro="@_estado.Cobro.Pagos" Medios="@_estado.Cobro.Medios" Cambio="@StateHasChanged" Billetes="@_estado.Cobro.Billetes" Bancos="@_estado.Cobro.Bancos" IdConfirmar="caja-confirmar" />
 
-                            @if (_operacion is not null && _operacion.Imputation.Count > 0)
-                            {
-                                <p>Medios @_operacion.TotalMeans.ToString("N0") · aplicado @_operacion.TotalItems.ToString("N0") · vueltas <strong>@_operacion.Change.ToString("N0")</strong></p>
-                            }
-                            @if (_pideDeclaracion)
+                            @if (_estado.Operacion is not null && _estado.Operacion.Imputation.Count > 0) { <p>Medios @_estado.Operacion.TotalMeans.ToString("N0") · aplicado @_estado.Operacion.TotalItems.ToString("N0") · vueltas <strong>@_estado.Operacion.Change.ToString("N0")</strong></p> }
+                            @if (_estado.Cobro.PideDeclaracion)
                             {
                                 <div class="form-grid" data-zona-teclado>
-                                    <label class="campo campo-ancho">Origen de los fondos * <input class="e-input" @bind="_origen" maxlength="500"
-                                        data-ayuda="De dónde vienen los fondos que se entregan en efectivo (lo exige la prevención de lavado de activos)." /></label>
-                                    @* Feature 022 (T034, FR-056): el soporte se adjunta como archivo; la caja cita su PublicId en la declaración. *@
-                                    @if (_operacion is not null)
+                                    <label class="campo campo-ancho">Origen de los fondos * <input class="e-input" @bind="_estado.Cobro.Origen" maxlength="500" data-ayuda="De dónde vienen los fondos que se entregan en efectivo (lo exige la prevención de lavado de activos)." /></label>
+                                    @if (_estado.Operacion is not null)
                                     {
                                         <div class="campo">Soporte *
-                                            <SubirSoporte OwnerEntityType="ReceiptsSourceOfFunds" OwnerEntityPublicId="@_operacion.PublicId" Rotulo="Adjuntar el soporte"
-                                                          OnDisponible="@(id => _soporteDeDeclaracion = id.ToString())" />
-                                            @if (_soporteDeDeclaracion is not null) { <span class="texto-tenue">Soporte adjunto.</span> }
+                                            <SubirSoporte OwnerEntityType="ReceiptsSourceOfFunds" OwnerEntityPublicId="@_estado.Operacion.PublicId" Rotulo="Adjuntar el soporte" OnDisponible="@(id => _estado.Cobro.Soporte = id.ToString())" />
+                                            @if (_estado.Cobro.Soporte is not null) { <span class="texto-tenue">Soporte adjunto.</span> }
                                         </div>
                                     }
-                                    <SfButton CssClass="e-primary" OnClick="@DeclararAsync">Registrar la declaración</SfButton>
+                                    <SfButton CssClass="e-primary" OnClick="@_estado.Cobro.DeclararAsync">Registrar la declaración</SfButton>
                                 </div>
                             }
-                            @if (_pideQuienEfectua)
+                            @if (_estado.Cobro.PideQuienEfectua)
                             {
-                                @* Decisión del dueño del 2026-10-24 (T0115): obligatorio con el efectivo en el umbral de la transacción individual o si el pagador no es el titular. *@
-                                <p class="texto-alerta">@_motivoQuienEfectua</p>
+                                <p class="texto-alerta">@_estado.Cobro.MotivoQuienEfectua</p>
                                 <label class="campo campo-ancho">Quién efectúa el pago *</label>
-                                <PersonSearchPicker Selected="_quienEfectua" SelectedChanged="@(p => _quienEfectua = p)" Compacto="true" AutoEnfocar="true" />
-                                <SfButton CssClass="e-primary" Disabled="@(_quienEfectua is null)" OnClick="@RegistrarQuienEfectuaAsync">Registrar y confirmar</SfButton>
+                                <PersonSearchPicker Selected="_estado.Cobro.QuienEfectua" SelectedChanged="@(p => _estado.Cobro.QuienEfectua = p)" Compacto="true" AutoEnfocar="true" />
+                                <SfButton CssClass="e-primary" Disabled="@(_estado.Cobro.QuienEfectua is null)" OnClick="@_estado.Cobro.RegistrarQuienEfectuaAsync">Registrar y confirmar</SfButton>
                             }
                         </DialogoDeCobro>
                     }
                     else
                     {
                         <div class="caja-desplazable">
-                            <div class="aviso aviso-ok caja-recibo-confirmado" role="status">Pago registrado · recibo <b>@_recibo.Number</b></div>
-                            <div class="pos-total">
-                                @if (_recibo.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuentos</span><span>−@V(_recibo.TotalDiscount)</span></div> }
-                                <div class="pos-renglon"><span>Total pagado</span><span class="pos-a-pagar">@V(_recibo.TotalApplied - _recibo.TotalDiscount)</span></div>
-                                <div class="pos-renglon"><span>Recibido</span><span>@V(_recibo.TotalMeans)</span></div>
-                                @if (_recibo.ChangeGiven > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@V(_recibo.ChangeGiven)</span></div> }
-                            </div>
-                            <ul class="caja-aplicaciones">
-                                @foreach (var a in _recibo.Applications) { <li>@a.Ordinal. @CajaClient.Destino(a.Target) @a.ProductNumber · @V(a.Amount)@(a.ModuleVoucherNumber is { } c ? $" · comprobante {c}" : "")</li> }
-                            </ul>
-                            <ul class="caja-aplicaciones">
-                                @foreach (var m in _recibo.Means) { <li>@(m.MeansName ?? m.MeansCode) · @V(m.Amount)@(m.Reference is { Length: > 0 } r ? $" · ref. {r}" : "")</li> }
-                            </ul>
-                            @* Feature 015, R1 (T0365; FR-020, FR-045): por correo, sólo con la autorización del canal; el servidor dice si salió. *@
+                            <ReciboRegistradoEnCaja Caja="@_estado" />
                             <label class="campo">Correo (opcional)
-                                <input class="e-input" placeholder="El registrado de la persona" @bind="_correoDelAviso" maxlength="200" data-ayuda="El correo al que se envía el recibo; vacío, el registrado de la persona." />
+                                <input class="e-input" placeholder="El registrado de la persona" @bind="_estado.Entrega.Correo" maxlength="200" data-ayuda="El correo al que se envía el recibo; vacío, el registrado de la persona." />
                             </label>
                         </div>
                         <div class="caja-comandos" data-zona-teclado>
-                            <SfButton id="caja-nueva" CssClass="e-primary" data-principal OnClick="@NuevaAsync">Nueva operación (Enter)</SfButton>
-                            <SfButton CssClass="e-outline" OnClick="@(() => _mostrarPagoRegistrado = true)">Ver el pago</SfButton>
-                            <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => ImprimirAsync(false))">Tirilla (Ctrl+P)</SfButton>
-                            <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => ImprimirAsync(true))">Carta (Ctrl+Shift+P)</SfButton>
-                            <SfButton CssClass="e-outline" Disabled="@_enviandoAviso.Activa" OnClick="@AvisarAsync">Enviar por correo</SfButton>
+                            <SfButton id="caja-nueva" CssClass="e-primary" data-principal OnClick="@_estado.NuevaAsync">Nueva operación (Enter)</SfButton>
+                            <SfButton CssClass="e-outline" OnClick="@(() => _estado.Entrega.Visible = true)">Ver el pago</SfButton>
+                            <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => _estado.Entrega.ImprimirAsync(false))">Tirilla (Ctrl+P)</SfButton>
+                            <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => _estado.Entrega.ImprimirAsync(true))">Carta (Ctrl+Shift+P)</SfButton>
+                            <SfButton CssClass="e-outline" Disabled="@_estado.Entrega.Enviando.Activa" OnClick="@_estado.Entrega.AvisarAsync">Enviar por correo</SfButton>
                             <PermissionGate Required="Receipts.Voiding.Request">
-                                <SfButton CssClass="e-flat" OnClick="@(() => Navegacion.NavigateTo($"recaudo/anulaciones?numero={Uri.EscapeDataString(_recibo.Number)}"))">Pedir su anulación</SfButton>
+                                <SfButton CssClass="e-flat" OnClick="@(() => Navegacion.NavigateTo($"recaudo/anulaciones?numero={Uri.EscapeDataString(_estado.Recibo.Number)}"))">Pedir su anulación</SfButton>
                             </PermissionGate>
                         </div>
                     }
@@ -482,70 +295,48 @@
     </IndicadorDeCarga>
 </div>
 
-<BarraDeAtajos Comandos="@_comandos" Ejecutar="@Tecla" />
+<BarraDeAtajos Comandos="@_comandos" Ejecutar="@_estado.Equipo.Tecla" />
 </div>
 
-@* 2026-11-23 (pedido del dueño): después de pagar se ve claro que quedó pagado y con qué recibo. Enter, pasado un momento, abre la siguiente
-   operación; si el usuario eligió imprimir al confirmar, la impresión ya salió. *@
-<SfDialog Visible="@(_mostrarPagoRegistrado && _recibo is not null)" VisibleChanged="@(v => { if (!v) _mostrarPagoRegistrado = false; })" Width="520px"
-          IsModal="true" ShowCloseIcon="true" CssClass="dialogo-pago-registrado">
+<SfDialog Visible="@(_estado.Entrega.Visible && _estado.Recibo is not null)" VisibleChanged="@(v => { if (!v) _estado.Entrega.Visible = false; })" Width="520px" IsModal="true" ShowCloseIcon="true" CssClass="dialogo-pago-registrado">
     <DialogTemplates>
         <Header>Pago registrado</Header>
         <Content>
-            @if (_recibo is { } recibo)
+            @if (_estado.Recibo is { } recibo)
             {
-                <div class="pago-registrado" role="status" aria-live="assertive">
-                    <span class="e-icons e-check pago-registrado-icono" aria-hidden="true"></span>
-                    <p class="pago-registrado-titulo">El pago quedó registrado</p>
-                    <p class="pago-registrado-recibo">Recibo <strong>@recibo.Number</strong></p>
-                    <div class="pos-total">
-                        @if (recibo.TotalDiscount > 0m) { <div class="pos-renglon"><span>Descuentos</span><span>−@V(recibo.TotalDiscount)</span></div> }
-                        <div class="pos-renglon"><span>Total pagado</span><span class="pos-a-pagar">@V(recibo.TotalApplied - recibo.TotalDiscount)</span></div>
-                        <div class="pos-renglon"><span>Recibido</span><span>@V(recibo.TotalMeans)</span></div>
-                        @if (recibo.ChangeGiven > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@V(recibo.ChangeGiven)</span></div> }
-                    </div>
-                    @if (_impresion is "tirilla" or "carta")
-                    {
-                        <p class="texto-tenue">Se envió a imprimir en @(_impresion == "carta" ? "carta" : "tirilla").</p>
-                    }
-                </div>
+                <PagoRegistradoEnCaja Caja="@_estado" />
                 <div class="toolbar">
-                    <SfButton id="pago-registrado-nueva" CssClass="e-primary" OnClick="@NuevaAsync">Nueva operación (Enter)</SfButton>
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => ImprimirAsync(false))">Tirilla (Ctrl+P)</SfButton>
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => ImprimirAsync(true))">Carta (Ctrl+Shift+P)</SfButton>
-                    <SfButton CssClass="e-flat" OnClick="@(() => _mostrarPagoRegistrado = false)">Cerrar</SfButton>
+                    <SfButton id="pago-registrado-nueva" CssClass="e-primary" OnClick="@_estado.NuevaAsync">Nueva operación (Enter)</SfButton>
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => _estado.Entrega.ImprimirAsync(false))">Tirilla (Ctrl+P)</SfButton>
+                    <SfButton CssClass="e-outline" IconCss="e-icons e-print" OnClick="@(() => _estado.Entrega.ImprimirAsync(true))">Carta (Ctrl+Shift+P)</SfButton>
+                    <SfButton CssClass="e-flat" OnClick="@(() => _estado.Entrega.Visible = false)">Cerrar</SfButton>
                 </div>
             }
         </Content>
     </DialogTemplates>
 </SfDialog>
 
-@if (_aprobacion is not null)
-{
-    <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="Recibo con fecha valor anterior" Aprobada="@(id => ConfirmarAsync(id))"
-                                 Cancelada="@(() => _aprobacion = null)" />
-}
+@if (_estado.Cobro.Aprobacion is not null) { <AprobacionPresenteDeRecaudo Solicitud="_estado.Cobro.Aprobacion.Value" Huella="@_estado.Cobro.Huella" Motivo="Recibo con fecha valor anterior" Aprobada="@(id => _estado.Cobro.ConfirmarAsync(id))" Cancelada="@(() => _estado.Cobro.Aprobacion = null)" /> }
 
-<SfDialog @bind-Visible="_confirmarCancelar" Header="Cancelar la operación" Width="420px" IsModal="true" ShowCloseIcon="true">
+<SfDialog @bind-Visible="_estado.ConfirmarCancelar" Header="Cancelar la operación" Width="420px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
         <Content>
             <p>Se descarta lo que se iba a pagar y los medios. ¿Cancelar la operación?</p>
             <div class="toolbar">
-                <SfButton CssClass="e-primary" OnClick="@CancelarAsync">Sí, cancelar</SfButton>
-                <SfButton CssClass="e-flat" OnClick="@(() => _confirmarCancelar = false)">No</SfButton>
+                <SfButton CssClass="e-primary" OnClick="@_estado.CancelarAsync">Sí, cancelar</SfButton>
+                <SfButton CssClass="e-flat" OnClick="@(() => _estado.ConfirmarCancelar = false)">No</SfButton>
             </div>
         </Content>
     </DialogTemplates>
 </SfDialog>
 
-@* 2026-11-17 (pedido del dueño): las cuotas pendientes de una cuenta de aportes o ahorro (permanente o contractual) y cuáles se pagan. *@
-<SfDialog Visible="@(_cuotasDe is not null)" VisibleChanged="@(v => { if (!v) _cuotasDe = null; })" Width="640px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
+<SfDialog Visible="@(_estado.Cuotas.De is not null)" VisibleChanged="@(v => { if (!v) _estado.Cuotas.De = null; })" Width="640px" IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
-        <Header>Cuotas pendientes · @(_cuotasDe?.Number) @(_cuotasDe?.LineName)</Header>
+        <Header>Cuotas pendientes · @(_estado.Cuotas.De?.Number) @(_estado.Cuotas.De?.LineName)</Header>
         <Content>
-            @if (_cuotasDe is { } cuentaElegida)
+            @if (_estado.Cuotas.De is { } cuentaElegida)
             {
-                var cuotas = CuotasDeLaCuenta(cuentaElegida);
+                var cuotas = _estado.Cuotas.DeLaCuenta(cuentaElegida);
                 <p class="texto-apoyo">Marque las cuotas que paga; entran a «Qué paga» por lo que debe de cada una, de la más antigua a la más nueva.</p>
                 <table class="data-grid tabla-compacta">
                     <thead><tr><th></th><th>Período</th><th>Vence</th><th class="numero">Debe</th></tr></thead>
@@ -553,1228 +344,51 @@
                         @foreach (var q in cuotas)
                         {
                             var cuota = q;
-                            <tr class="@(_cuotasMarcadas.Contains(cuota.InstallmentPublicId) ? "fila-seleccionada" : null)">
-                                <td><input type="checkbox" checked="@_cuotasMarcadas.Contains(cuota.InstallmentPublicId)" aria-label="@($"Pagar la cuota de {cuota.Period}")"
-                                           data-ayuda="Marque las cuotas que paga: al marcar una se marcan las anteriores; al desmarcarla, las posteriores." @onchange="@(e => MarcarCuotaDeCuenta(cuota.InstallmentPublicId, e.Value is true))" /></td>
+                            <tr class="@(_estado.Cuotas.Marcadas.Contains(cuota.InstallmentPublicId) ? "fila-seleccionada" : null)">
+                                <td><input type="checkbox" checked="@_estado.Cuotas.Marcadas.Contains(cuota.InstallmentPublicId)" aria-label="@($"Pagar la cuota de {cuota.Period}")"
+                                           data-ayuda="Marque las cuotas que paga: al marcar una se marcan las anteriores; al desmarcarla, las posteriores." @onchange="@(e => _estado.Cuotas.Marcar(cuota.InstallmentPublicId, e.Value is true))" /></td>
                                 <td>@q.Period</td><td>@q.DueDate.ToString("dd/MM/yyyy")</td>
-                                <td class="numero @(q.DueDate < Hoy ? "texto-alerta" : null)">@V(q.Pending)</td>
+                                <td class="numero @(q.DueDate < EstadoDeLaCaja.Hoy ? "texto-alerta" : null)">@_estado.V(q.Pending)</td>
                             </tr>
                         }
                     </tbody>
-                    <tfoot><tr><th colspan="3">Marcadas</th><th class="numero">@V(cuotas.Where(q => _cuotasMarcadas.Contains(q.InstallmentPublicId)).Sum(q => q.Pending))</th></tr></tfoot>
+                    <tfoot><tr><th colspan="3">Marcadas</th><th class="numero">@_estado.V(cuotas.Where(q => _estado.Cuotas.Marcadas.Contains(q.InstallmentPublicId)).Sum(q => q.Pending))</th></tr></tfoot>
                 </table>
                 <div class="popup-acciones">
-                    <SfButton CssClass="e-primary" Disabled="@(_cuotasMarcadas.Count == 0)" OnClick="@AgregarCuotasDeCuenta">Agregar a «Qué paga»</SfButton>
-                    <SfButton CssClass="e-flat" OnClick="@(() => _cuotasDe = null)">Cerrar (Esc)</SfButton>
+                    <SfButton CssClass="e-primary" Disabled="@(_estado.Cuotas.Marcadas.Count == 0)" OnClick="@_estado.Cuotas.Agregar">Agregar a «Qué paga»</SfButton>
+                    <SfButton CssClass="e-flat" OnClick="@(() => _estado.Cuotas.De = null)">Cerrar (Esc)</SfButton>
                 </div>
             }
         </Content>
     </DialogTemplates>
 </SfDialog>
 
-<PersonaDialog @bind-Visible="_crearPersona" DocumentoInicial="@_documentoNuevo" CapturarAutorizacion="true" Compacto="true" OnGuardado="@PersonaCreadaAsync" />
+<PersonaDialog @bind-Visible="_estado.CrearPersona" DocumentoInicial="@_estado.DocumentoNuevo" CapturarAutorizacion="true" Compacto="true" OnGuardado="@_estado.PersonaCreadaAsync" />
 
-@if (_detalleDe is { } detalleDe)
+@if (_estado.Pagables.DetalleDe is { } detalleDe)
 {
-    <DetalleDeObligacionEnCaja Visible="true" VisibleChanged="@(v => { if (!v) _detalleDe = null; })" Obligacion="@detalleDe" Numero="@_numeroDelDetalle"
-                               Fecha="@_operacion?.ValueDate" Tamano="@_tamano" Decimales="@_decimales" ConMoraSoloExigible="@(_pagables?.OverdueOnlyDue ?? true)"
-                               ConMoraPermiteAnticipar="@(_pagables?.OverdueAllowsAdvance ?? false)" Anticipar="@AnticiparCuotas" />
+    <DetalleDeObligacionEnCaja Visible="true" VisibleChanged="@(v => { if (!v) _estado.Pagables.DetalleDe = null; })" Obligacion="@detalleDe" Numero="@_estado.Pagables.NumeroDelDetalle" Fecha="@_estado.Operacion?.ValueDate" Tamano="@_estado.Tamano" Decimales="@_estado.Decimales" ConMoraSoloExigible="@(_estado.LoQuePuedePagar?.OverdueOnlyDue ?? true)"
+                               ConMoraPermiteAnticipar="@(_estado.LoQuePuedePagar?.OverdueAllowsAdvance ?? false)" Anticipar="@_estado.Items.AnticiparCuotas" />
 }
 </PermissionGate>
 
+
 @code {
-
-    private readonly EstadoDeCarga _carga = new(), _cargaDePagables = new(), _cargaDeItems = new(), _cargaDeMedios = new(), _confirmando = new();
-
-    /// <summary>
-    /// 2026-11-23 (pedido del dueño): todo el cobro —simular, imputar los medios y confirmar— es un solo «procesando». Mientras dura, F10 y los
-    /// botones no hacen nada y se ve «Procesando el pago…»: antes una segunda pulsación mientras simulaba chocaba con la primera.
-    /// </summary>
-    private readonly EstadoDeCarga _procesandoPago = new();
-
-    /// <summary>2026-11-23: cómo imprime este usuario el recibo al confirmar (preguntar | tirilla | carta), de sus preferencias.</summary>
-    private string _impresion = "preguntar";
-
-    /// <summary>2026-11-23: la ventana «Pago registrado» y desde cuándo, para que el Enter que confirmó no la cierre de una.</summary>
-    private bool _mostrarPagoRegistrado;
-    private DateTime _reciboEn = DateTime.MinValue;
-    private ClaveDeOperacion _claveDeCreacion = new(), _claveDeItems = new(), _claveDeMedios = new(), _claveDeConfirmacion = new(), _claveDeDeclaracion = new();
-    private PersonSearchPicker? _buscador;
-    private PanelDeMediosDePago? _panel;
-
-    /// <summary>El popup de medios está abierto (2026-11-10). Cerrarlo (Esc) no borra los medios registrados.</summary>
-    private bool _mostrarMedios;
-
-    private async Task AbrirMediosAsync()
-    {
-        if (_items.Count == 0) { await Notification.WarningAsync("Elija primero lo que se va a pagar."); return; }
-        _mostrarMedios = true;
-    }
-
-    private void CerrarMedios() => _mostrarMedios = false;
-
-    private async Task EnfocarMediosAsync()
-    {
-        if (_panel is not null) await _panel.EnfocarAsync();
-    }
-    private PersonSearchPicker.PersonSearchItem? _persona;
-    private SesionDeCajaDto? _sesion;
-    private LoQuePuedePagarDto? _pagables;
-    private OperacionDeCajaDto? _operacion;
-    private ReciboDto? _recibo;
-    private readonly List<ItemPedidoRequest> _items = [];
-    private IReadOnlyList<CuentaPorCobrarComercialDto> _cuentasPorCobrar = [];
-    private readonly Dictionary<Guid, string> _rotulos = [];
-    private readonly Dictionary<Guid, string> _rechazados = [];
-    private CobroMultiple _cobro = new(0m);
-    private IReadOnlyList<MedioDisponible> _mediosDelPanel = [];
-    private IReadOnlyList<decimal> _billetes = [];
-    private IReadOnlyList<OpcionDeMedio> _bancosDelPanel = [];
-    private List<Pagable> _pagable = [];
-    private int _marcado;
-    private Guid? _aprobacion;
-    private string? _huella, _origen, _soporteDeDeclaracion, _documentoNuevo;
-    private bool _pideDeclaracion, _crearPersona, _pideQuienEfectua, _confirmarCancelar;
-    private PersonSearchPicker.PersonSearchItem? _quienEfectua;
-    private string? _motivoQuienEfectua;
-    private ClaveDeOperacion _claveDeQuienEfectua = new();
-    private DotNetObjectReference<Caja>? _referencia;
-    private int? _registroDeTeclas;
-    private CancellationTokenSource? _simulacion;
-
-    /// <summary>
-    /// Una fila de «lo que puede pagar»: crédito, cuenta, pendiente, factura o concepto, con lo que agrega. 2026-11-16: su grupo (Cartera, aportes y
-    /// ahorros, Contabilidad y Comercial, conceptos) y, si es un crédito, la obligación para verla por dentro.
-    /// </summary>
-    private sealed record Pagable(string Grupo, string Rotulo, string? Detalle, decimal? Valor, string? Bloqueo, System.Action Agregar,
-        Guid? Obligacion = null, string? Numero = null, CuentaPagableDto? Cuenta = null);
-
-    /// <summary>
-    /// Lo que paga la persona: lo de los ítems menos el descuento por pago anticipado que asume la cooperativa (2026-11-26), según la última simulación.
-    /// </summary>
-    private decimal TotalItems => _items.Sum(i => i.Amount) - TotalDescuentos + TotalRedondeo;
-
-    /// <summary>
-    /// 2026-12-01 (pedido del dueño, <c>Caja.RedondeoAlPeso</c>): los centavos que la última simulación sumó a cada crédito para cobrarlo en pesos enteros. Sólo
-    /// los de créditos que siguen en «Qué paga»; el servidor los recalcula en cada simulación.
-    /// </summary>
-    private decimal TotalRedondeo => (_operacion?.Items ?? []).Where(x => x.IsRounding && _items.Any(i => i.Target == 1 && i.ProductPublicId == x.ProductPublicId))
-        .Sum(x => x.Amount);
-
-    /// <summary>El redondeo del crédito de <paramref name="i"/>, sólo bajo su último ítem.</summary>
-    private ItemDeCajaDto? RedondeoDe(ItemPedidoRequest i) =>
-        i.Target == 1 && i.ProductPublicId is { } producto && _items.LastOrDefault(x => x.Target == 1 && x.ProductPublicId == producto)?.ItemId == i.ItemId
-            ? _operacion?.Items.FirstOrDefault(x => x.IsRounding && x.ProductPublicId == producto)
-            : null;
-
-    /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado de los ítems que lo llevan, según la última simulación.</summary>
-    private decimal TotalDescuentos => _items.Where(i => i.ApplyAdvanceDiscount || i.DiscountOptionCode is not null).Sum(DescuentoDe);
-
-    /// <summary>El descuento por pago anticipado o, feature 032, el de la opción del concepto vario, según la última simulación.</summary>
-    private decimal DescuentoDe(ItemPedidoRequest i) =>
-        i.ApplyAdvanceDiscount ? _operacion?.Items.FirstOrDefault(x => x.ItemId == i.ItemId)?.AdvanceDiscount ?? 0m
-        : i.DiscountOptionCode is not null ? _operacion?.Items.FirstOrDefault(x => x.ItemId == i.ItemId)?.ConceptDiscount ?? 0m
-        : 0m;
-
-    /// <summary>Feature 032 (2026-12-03): elige o quita la opción de descuento del concepto vario.</summary>
-    private void CambiarOpcionDeDescuento(ItemPedidoRequest i, string? codigo) =>
-        Reemplazar(i, Vigente(i) with { DiscountOptionCode = string.IsNullOrWhiteSpace(codigo) ? null : codigo });
-
-    /// <summary>2026-11-26: quita o vuelve a pedir el descuento por pago anticipado de una cuota anticipada.</summary>
-    private void CambiarDescuento(ItemPedidoRequest i, bool aplica) => Reemplazar(i, Vigente(i) with { ApplyAdvanceDiscount = aplica });
-
-    // Feature 015, R1 (T0358): tarjetas y bonos; US15 (T0219): cheques; D-f: cuentas propias.
-    private const int ClaseConsignacion = 6, ClaseTransferencia = 7, ClaseCheque = 9;
-    private sealed record BancoDeCheque(Guid PublicId, string Name);
-
-    protected override async Task OnInitializedAsync()
-    {
-        using var carga = _carga.Iniciar();
-        _comandos = ArmarComandos();
-        var r = await Sesiones.ActualAsync();
-        _sesion = r.IsSuccess ? r.Value : null;
-        // 2026-11-17: si la consulta falló por otra cosa (la sesión del usuario venció, sin conexión), se dice eso y no «no tiene caja abierta».
-        _errorDeSesion = r.IsSuccess || r.ErrorCode is null || r.ErrorCode.EndsWith("NotFound", StringComparison.Ordinal) ? null : r.ErrorMessage;
-        if (_sesion is not { } s) return;
-        // Las preferencias no dependen de lo que sigue: salen ya, en paralelo con cuentas y bancos (2026-11-24).
-        var tPreferencias = Preferencias.LeerDelServidorAsync();
-
-        IReadOnlyList<OpcionDeCuentaDto> cuentas = [];
-        if (s.Means.Any(x => x.Class is ClaseConsignacion or ClaseTransferencia))
-        {
-            var c = await Cliente.CuentasDeTransferenciaAsync(s.PublicId);
-            if (c.IsSuccess && c.Value is not null) cuentas = c.Value;
-        }
-        if (s.Means.Any(x => x.Class == ClaseCheque))
-        {
-            var bancos = await Http.TryGetListAsync<BancoDeCheque>("/api/core/banks?PageNumber=1&PageSize=500&SortBy=name");
-            _bancosDelPanel = bancos.Select(b => new OpcionDeMedio(b.PublicId, b.Name)).ToList();
-        }
-        // Feature 022 (T032): la sesión trae tecla, vueltas, referencia, orden y datáfonos de cada medio (la cajera no lee el catálogo).
-        _mediosDelPanel = s.Means.OrderBy(m => m.DisplayOrder).ThenBy(m => m.Code, StringComparer.Ordinal).Select(m => AdaptadoresDeCobro.DesdeRecaudo(m, cuentas)).ToList();
-
-        // 2026-11-16: el detalle de una obligación se ve con el tamaño de texto y los centavos que el usuario eligió para el estado de cuenta.
-        var preferencias = await tPreferencias;
-        if (preferencias.IsSuccess && preferencias.Value is { } pref)
-        {
-            _tamano = pref.TamanoTextoEstadoDeCuenta;
-            _decimales = pref.DecimalesEstadoDeCuenta;
-            _impresion = pref.ImpresionReciboCaja is "tirilla" or "carta" ? pref.ImpresionReciboCaja : "preguntar";
-        }
-
-        var billetes = await CatalogoDeMedios.DenominacionesAsync(DateOnly.FromDateTime(DateTime.Today));
-        if (billetes.IsSuccess && billetes.Value is not null)
-            _billetes = billetes.Value.Where(b => b.Kind == 1 && b.IsActive).Select(b => b.Value).Distinct().OrderBy(v => v).ToList();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender) await LeerDisposicionAsync();
-        if (_registroDeTeclas is not null || _sesion is null) return;
-        _referencia = DotNetObjectReference.Create(this);
-        try
-        {
-            _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referencia,
-                new[] { "F2", "F3", "F4", "F6", "F7", "F10", "Ctrl+Alt+X", "Ctrl+Delete", "Ctrl+P", "Ctrl+Shift+P", "Enter" });
-        }
-        catch (JSException ex)
-        {
-            await Notification.WarningAsync($"El teclado de la caja no se pudo preparar ({ex.Message}); use los botones.");
-            _registroDeTeclas = -1;
-        }
-    }
-
-    /// <summary>Lo que avisa teclado.js (o el botón de la barra): una tecla de la tabla de comandos de la caja.</summary>
-    [JSInvokable]
-    public Task Tecla(string tecla) => InvokeAsync(async () =>
-    {
-        if (MenuAbierto || _comandos is null) return;
-        try
-        {
-            var r = await _comandos.EjecutarAsync(tecla);
-            if (r.Aviso is { } aviso) await Notification.WarningAsync(aviso);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            // 2026-11-17: un error de una acción no tumba la pantalla («Ha ocurrido un error inesperado»): se avisa y se sigue.
-            await Notification.ErrorAsync($"No se pudo completar la acción ({ex.Message}). Intente de nuevo.");
-        }
-        StateHasChanged();
-    });
-
-    // ------------------------------------------------------------------------------------- la persona --
-
-    private void CrearPersona(string documento)
-    {
-        _documentoNuevo = documento;
-        _crearPersona = true;
-    }
-
-    private async Task PersonaCreadaAsync(Guid persona)
-    {
-        _crearPersona = false;
-        await CargarPagablesAsync(persona);
-    }
-
-    private async Task PersonaElegidaAsync(PersonSearchPicker.PersonSearchItem? persona)
-    {
-        _persona = persona;
-        if (persona is null) { _pagables = null; _pagable = []; return; }
-        await CargarPagablesAsync(persona.PublicId);
-    }
-
-    /// <summary>Decisión del dueño del 2026-10-24 (T0113): también por el número del crédito o de la cuenta, que Cartera y Captaciones resuelven.</summary>
-    private async Task BuscarPorNumeroAsync(string numero)
-    {
-        _persona = null;
-        await CargarPagablesAsync(null, numero.Trim());
-    }
-
-    // Feature 015, R1 (T0365): codeudor, F4, recaudo pendiente de aplicar y aviso por correo.
-    private bool _comoCodeudor;
-    private string? _correoDelAviso;
-    private readonly EstadoDeCarga _enviandoAviso = new();
-    private ClaveDeOperacion _claveDePreseleccion = new(), _claveDeAviso = new();
-
-    private async Task CambiarCodeudorAsync(bool incluir)
-    {
-        _comoCodeudor = incluir;
-        if (_pagables is not null) await CargarPagablesAsync(_pagables.PersonPublicId);
-    }
-
-    /// <summary>1 = Cartera, 2 = Captaciones: el módulo no está activado (estado 1) y, en cuentas, la persona está en la carga.</summary>
-    private bool PuedeDejarPendiente(int modulo) => _pagables is not null && modulo switch
-    {
-        1 => _pagables.Obligations?.LendingStatus == 1,
-        _ => (_pagables.DueInstallments?.DepositsStatus == 1 || _pagables.DueInstallments?.ContributionsStatus == 1)
-             && (_pagables.DueInstallments?.MigratedNotActivated ?? []).Contains(_pagables.PersonPublicId),
-    };
-
-    private async Task CargarPagablesAsync(Guid? persona, string? numero = null)
-    {
-        // 2026-11-16: la operación sin confirmar de la persona anterior se abandona (antes quedaba abierta al cambiar de persona).
-        if (_operacion is not null && _recibo is null) _ = Cliente.AbandonarAsync(_operacion.PublicId, new ClaveDeOperacion());
-        _valorRecibido = null;
-        using var carga = _cargaDePagables.Iniciar();
-        var r = await Cliente.LoQuePuedePagarAsync(persona, null, _comoCodeudor, numero: numero);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar lo que puede pagar."); return; }
-        _pagables = r.Value;
-        _cuentasPorCobrar = [];
-        if (r.Value?.PersonPublicId is { } quien)
-        {
-            var cxc = await Cliente.CuentasPorCobrarAsync(quien);
-            if (cxc.IsSuccess) _cuentasPorCobrar = cxc.Value ?? [];
-        }
-        _items.Clear();
-        _rotulos.Clear();
-        _cobro = new CobroMultiple(0m);
-        _operacion = null;
-        _recibo = null;
-        _claveDeCreacion = new ClaveDeOperacion();
-        _claveDeConfirmacion = new ClaveDeOperacion();
-        ArmarPagable();
-        StateHasChanged();
-        if (_pagable.Count > 0) await Enfocar("#lista-pagable");
-        // 2026-11-16 (pedido del dueño): al entrar, lo exigible (lo causado y vencido) quedaba ya en «Qué paga». 2026-11-23: sólo si la cooperativa
-        // lo pide (Caja.CargarExigibleAlElegir, de fábrica «No»); si no, entra con «Lo exigible» (F4) o «Todo para cancelar» (F7).
-        if (TieneExigible && _pagables?.PreselectDueOnSelect == true) await PreseleccionarAsync();
-    }
-
-    /// <summary>La persona tiene algo exigible: cuotas causadas o vencidas de créditos o cuotas pendientes de sus cuentas.</summary>
-    private bool TieneExigible => _pagables is { } p
-        // 2026-11-16 (feature 024, fase 4): la cuota reconocida al inicio del ciclo es exigible del período.
-        && ((p.Obligations?.Obligations ?? []).Any(o => (o.DueToday > 0m || o.CuotaReconocida) && o.BlockReasons.Count == 0)
-            || (p.DueInstallments?.Installments ?? []).Any(x => x.Pending > 0m));
-
-    private void ArmarPagable()
-    {
-        var lista = new List<Pagable>();
-        if (_pagables is { } p)
-        {
-            foreach (var o in p.Obligations?.Obligations ?? [])
-            {
-                var obligacion = o;
-                lista.Add(new Pagable(GrupoCartera, $"{o.Number} · {o.CreditLineName}{(o.Role == 2 ? " (codeudor)" : "")}",
-                    $"exigible {V(o.DueToday)} · cuota {V(o.CycleInstallment)}{(o.CuotaReconocida ? " (reconocida: se paga completa)" : "")} · vencido {V(o.PastDue)} · para cancelar {V(o.PayoffAmount)}{(o.DaysPastDue > 0 ? $" · {o.DaysPastDue} días de mora" : "")}{(o.SentInstallment is { } enviada ? $" · {(enviada.InstallmentNumber is { } n ? $"cuota {n}" : "cuota del período")} enviada a {(enviada.EnNominaPropia ? "la nómina" : "la pagaduría")}" : "")}",
-                    o.DueToday > 0 ? o.DueToday : o.CycleInstallment, o.BlockReasons.Count > 0 ? string.Join(", ", o.BlockReasons.Select(Bloqueo)) : null,
-                    () => AgregarCredito(obligacion), o.ObligationPublicId, o.Number));
-            }
-            foreach (var c in p.Accounts?.Accounts ?? [])
-            {
-                var cuenta = c;
-                var cuotas = (p.DueInstallments?.Installments ?? []).Where(x => x.AccountPublicId == c.AccountPublicId).ToList();
-                lista.Add(new Pagable(GrupoCuentas, $"{c.Number} · {c.LineName}",
-                    CuotasDeCuentaEnCaja.Detalle(cuotas, Hoy, V),
-                    cuotas.Sum(x => x.Pending), c.AcceptsDeposits ? null : "no recibe consignaciones", () => AgregarCuenta(cuenta), Cuenta: cuenta));
-            }
-            if (PuedeDejarPendiente(1)) lista.Add(new Pagable(GrupoCartera, "Crédito de la carga (Cartera sin activar)", "Queda pendiente de aplicar el día de la activación.", null, null, () => AgregarPendiente(1)));
-            if (PuedeDejarPendiente(2)) lista.Add(new Pagable(GrupoCuentas, "Cuenta de la carga (Captaciones sin activar)", "Queda pendiente de aplicar el día de la activación.", null, null, () => AgregarPendiente(2)));
-            // R1 (T0398; FR-049): las facturas comerciales con saldo, con tercero y factura de cruce; nunca como concepto vario.
-            foreach (var f in _cuentasPorCobrar)
-            {
-                var factura = f;
-                lista.Add(new Pagable(GrupoContabilidad, $"Factura {f.InvoiceNumber}", f.Date.ToString("dd/MM/yyyy"), f.Pending, null, () => AgregarCuentaPorCobrar(factura)));
-            }
-            foreach (var k in p.MiscConcepts)
-            {
-                var concepto = k;
-                lista.Add(new Pagable(GrupoConceptos, $"Concepto {k.Code} · {k.Name}",
-                    k.ThirdPartyMode == 2 && k.DefaultThirdPartyName is { } tercero ? $"a nombre de {tercero}" : null, k.SuggestedAmount, null, () => AgregarConcepto(concepto)));
-            }
-        }
-        // Ordenados por grupo, para que cada grupo salga junto bajo su título; dentro del grupo, como vinieron.
-        _pagable = lista.Select((x, i) => (x, i)).OrderBy(t => Array.IndexOf(OrdenDeGrupos, t.x.Grupo)).ThenBy(t => t.i).Select(t => t.x).ToList();
-        _marcado = 0;
-    }
-
-    private const string GrupoCartera = "Cartera · créditos", GrupoCuentas = "Aportes y ahorros", GrupoContabilidad = "Contabilidad y Comercial · facturas",
-        GrupoConceptos = "Conceptos varios";
-
-    private static readonly string[] OrdenDeGrupos = [GrupoCartera, GrupoCuentas, GrupoContabilidad, GrupoConceptos];
-
-    private static string Bloqueo(string codigo) => codigo switch
-    {
-        "WrittenOff" => "castigado",
-        "Insolvency" => "en proceso de insolvencia",
-        _ => codigo,
-    };
-
-    private async Task TeclaEnPagableAsync(KeyboardEventArgs e)
-    {
-        if (_pagable.Count == 0) return;
-        switch (e.Key)
-        {
-            case "ArrowDown": _marcado = Math.Min(_marcado + 1, _pagable.Count - 1); await MostrarMarcado(); break;
-            case "ArrowUp": _marcado = Math.Max(_marcado - 1, 0); await MostrarMarcado(); break;
-            case " " or "Enter": AgregarPagable(_marcado); break;
-        }
-    }
-
-    private void AgregarPagable(int indice)
-    {
-        if (indice < 0 || indice >= _pagable.Count) return;
-        _marcado = indice;
-        var x = _pagable[indice];
-        if (x.Bloqueo is not null) { _ = Notification.WarningAsync($"No se puede pagar: {x.Bloqueo}."); return; }
-        // 2026-11-23: el mismo crédito o la misma cuenta no entra dos veces; su valor se cambia en «Qué paga».
-        if (EstaEnQuePaga(x)) { _ = Notification.WarningAsync($"{x.Rotulo} ya está en «Qué paga»: cambie ahí su valor o su modalidad."); return; }
-        x.Agregar();
-        ProgramarSimulacion();
-    }
-
-    // ------------------------------------------------------------------------------------- qué paga --
-
-    private Guid Agregar(ItemPedidoRequest item, string rotulo)
-    {
-        var conId = item with { ItemId = Guid.NewGuid() };
-        _items.Add(conId);
-        _rotulos[conId.ItemId!.Value] = rotulo;
-        return conId.ItemId.Value;
-    }
-
-    /// <summary>2026-11-26 (pedido del dueño): los ítems a los que el cajero aplicó el descuento por pago anticipado en el detalle (puede quitarlo y volver a ponerlo).</summary>
-    private readonly HashSet<Guid> _descuentoOfrecido = [];
-
-    private void AgregarPendiente(int modulo) =>
-        Agregar(new ItemPedidoRequest(5, 0, PendingTarget: modulo), modulo == 1 ? "Pendiente de aplicar · crédito" : "Pendiente de aplicar · cuenta");
-
-    /// <summary>
-    /// 2026-11-16: con algo exigible y la regla de la cooperativa, entra lo exigible (modalidad «lo vencido»); sin nada exigible, la cuota del ciclo
-    /// por su valor completo. 2026-11-26 (pedido del dueño): lo que decide es lo vencido; por período calendario, con sólo el interés ya causado del mes
-    /// entra la cuota del período completa.
-    /// </summary>
-    private void AgregarCredito(ObligacionPagableDto o)
-    {
-        if (o.ConVencido && (_pagables?.OverdueOnlyDue ?? true))
-            Agregar(new ItemPedidoRequest(1, o.DueToday, o.ObligationPublicId, LoanModality: 2), $"Crédito {o.Number}");
-        else
-            Agregar(new ItemPedidoRequest(1, o.CycleInstallment > 0 ? o.CycleInstallment : o.DueToday, o.ObligationPublicId, LoanModality: 3), $"Crédito {o.Number}");
-    }
-
-    private void AgregarCuenta(CuentaPagableDto c)
-    {
-        var exigibles = (_pagables?.DueInstallments?.Installments ?? []).Where(x => x.AccountPublicId == c.AccountPublicId).ToList();
-        Agregar(new ItemPedidoRequest(2, exigibles.Sum(x => x.Pending), c.AccountPublicId, AccountModality: exigibles.Count > 0 ? 2 : 1,
-            InstallmentPublicIds: exigibles.Select(x => x.InstallmentPublicId).ToList()), $"Cuenta {c.Number}");
-    }
-
-    private void AgregarCuentaPorCobrar(CuentaPorCobrarComercialDto f) =>
-        Agregar(new ItemPedidoRequest(4, f.Pending, CrossDocument: f.InvoiceNumber, InvoicePublicId: f.AccountingDocumentPublicId), $"Factura {f.InvoiceNumber}");
-
-    /// <summary>2026-11-16: con su valor sugerido y, si el concepto tiene tercero fijo, a nombre de ese tercero.</summary>
-    /// <remarks>2026-11-23: el recaudo para terceros propone el documento cruce del período ({código}-{aaaamm}), el que se le liquida al tercero.</remarks>
-    private void AgregarConcepto(ConceptoVarioPagableDto k) =>
-        Agregar(new ItemPedidoRequest(3, k.SuggestedAmount ?? 0m, MiscConceptPublicId: k.MiscConceptPublicId,
-            BeneficiaryPersonPublicId: k.ThirdPartyMode == 2 ? k.DefaultThirdPartyPublicId
-                : k.ThirdPartyMode == 3 ? k.AllowedThirdParties?.FirstOrDefault(t => t.IsDefault)?.PersonPublicId : null,
-            // 2026-12-01: el documento cruce del período cuando el concepto lo lleva así.
-            // 2026-12-07: «por recibo» empieza vacío (lo completa el número del recibo).
-            CrossDocument: k.CrossDocumentMode == 2 || k.CollectedForThirdParty && k.CrossDocumentMode == 0 ? $"{k.Code}-{Hoy:yyyyMM}" : null), $"Concepto {k.Code}{(k.IsAdvance ? " (anticipo)" : "")}");
-
-    /// <summary>2026-12-01: el tercero elegido de la lista de terceros permitidos del concepto.</summary>
-    private void CambiarTerceroPermitido(ItemPedidoRequest i, string? valor) =>
-        Reemplazar(i, Vigente(i) with { BeneficiaryPersonPublicId = Guid.TryParse(valor, out var g) ? g : null });
-
-    /// <summary>
-    /// Cambia un ítem por su versión nueva, buscándolo por su identificador. 2026-11-17: antes se buscaba el registro mismo (IndexOf); si entre el
-    /// render y el cambio otro paso lo había reemplazado (Repartir, F4, la simulación), no aparecía, el índice era -1 y la pantalla caía con «Ha
-    /// ocurrido un error inesperado».
-    /// </summary>
-    private void Reemplazar(ItemPedidoRequest viejo, ItemPedidoRequest nuevo)
-    {
-        var indice = _items.FindIndex(x => x.ItemId == viejo.ItemId);
-        if (indice < 0) return;
-        _items[indice] = nuevo with { ItemId = viejo.ItemId };
-        ProgramarSimulacion();
-    }
-
-    /// <summary>2026-11-16: al cambiar la modalidad se propone su valor (lo exigible, la cuota del ciclo, lo de cancelar).</summary>
-    private void CambiarModalidad(ItemPedidoRequest viejo, string? valor)
-    {
-        var i = _items.FirstOrDefault(x => x.ItemId == viejo.ItemId) ?? viejo;
-        var modalidad = int.TryParse(valor, out var m) ? m : 3;
-        var o = ObligacionDe(i);
-        var propuesto = (modalidad, o) switch
-        {
-            (1, { } ob) => ob.PayoffAmount,
-            (2, { } ob) => ob.DueToday,
-            (3, { } ob) => ob.CycleInstallment,
-            (8, { PayoffExceptSentInstallmentAmount: { } salvo }) => salvo,
-            _ => i.Amount,
-        };
-        Reemplazar(i, i with { LoanModality = modalidad, Choice = null, Amount = propuesto, InstallmentNumber = modalidad == 6 ? i.InstallmentNumber : null });
-    }
-
-    /// <summary>2026-11-27 (feature 028, E2, T071): con «Preguntar», el cajero deja o incluye la cuota enviada (cambia la modalidad y el valor propuesto).</summary>
-    private void DejarLaCuota(ItemPedidoRequest viejo, bool dejarla)
-    {
-        var i = _items.FirstOrDefault(x => x.ItemId == viejo.ItemId) ?? viejo;
-        if (ObligacionDe(i) is not { } o) return;
-        var (modalidad, valor) = CuotaEnviadaEnLaCaja.AlDejarla(o, dejarla);
-        Reemplazar(i, i with { LoanModality = modalidad, Choice = null, Amount = valor, InstallmentNumber = null });
-    }
-
-    private void CambiarCuota(ItemPedidoRequest i, string? valor) => Reemplazar(i, Vigente(i) with { InstallmentNumber = int.TryParse(valor, out var n) && n > 0 ? n : null });
-
-    private void CambiarCruce(ItemPedidoRequest i, string? valor) => Reemplazar(i, Vigente(i) with { CrossDocument = string.IsNullOrWhiteSpace(valor) ? null : valor.Trim() });
-
-    private readonly Dictionary<Guid, PersonSearchPicker.PersonSearchItem> _terceros = [];
-
-    private PersonSearchPicker.PersonSearchItem? TerceroDe(ItemPedidoRequest i) => i.ItemId is { } id ? _terceros.GetValueOrDefault(id) : null;
-
-    private void CambiarTercero(ItemPedidoRequest i, PersonSearchPicker.PersonSearchItem? tercero)
-    {
-        if (i.ItemId is { } id) { if (tercero is null) _terceros.Remove(id); else _terceros[id] = tercero; }
-        Reemplazar(i, Vigente(i) with { BeneficiaryPersonPublicId = tercero?.PublicId });
-    }
-
-    // ------------------------------------------------------------------------- 2026-11-16: reglas de la caja --
-
-    private string _tamano = "normal";
-    private bool _decimales;
-    private decimal? _valorRecibido;
-    private Guid? _detalleDe;
-    private string? _numeroDelDetalle;
-
-    private string V(decimal valor) => IngenIA365ERP.Shared.Services.Cartera.FormatoDelEstadoDeCuenta.Valor(valor, _decimales);
-
-    private ObligacionPagableDto? ObligacionDe(ItemPedidoRequest i) =>
-        i.Target == 1 ? _pagables?.Obligations?.Obligations.FirstOrDefault(o => o.ObligationPublicId == i.ProductPublicId) : null;
-
-    private ConceptoVarioPagableDto? ConceptoDe(ItemPedidoRequest i) => _pagables?.MiscConcepts.FirstOrDefault(k => k.MiscConceptPublicId == i.MiscConceptPublicId);
-
-    /// <summary>
-    /// Las modalidades que se ofrecen: las que admite la obligación y, si tiene algo exigible y la cooperativa así lo dice
-    /// (<c>Caja.ConMoraSoloExigible</c>), sólo lo exigible, la cancelación y una cuota específica (para pagar una vencida). 2026-11-26 (pedido del dueño):
-    /// lo que decide es lo vencido, y con <c>Caja.ConMoraPermiteAnticipar</c> se ofrecen todas: las que cubren primero lo exigible y la cuota específica
-    /// detrás de «Lo exigible».
-    /// </summary>
-    private IReadOnlyList<int> ModalidadesPermitidas(ObligacionPagableDto? o)
-    {
-        // 2026-11-27 (feature 028, E2, T071): «todo menos la cuota enviada» sólo si la línea deja la cuota enviada y Cartera dio lo que cuesta.
-        int[] orden = [2, 3, 1, CuotaEnviadaEnLaCaja.SalvoLaCuota, 5, 6, 4, 7];
-        var admitidas = o?.AdmittedModalities is { Count: > 0 } a ? a : orden;
-        var lista = orden.Where(admitidas.Contains).Where(m => m != CuotaEnviadaEnLaCaja.SalvoLaCuota || (o is not null && CuotaEnviadaEnLaCaja.OfreceDejarla(o)));
-        if (o is { ConVencido: true } && (_pagables?.OverdueOnlyDue ?? true) && _pagables?.OverdueAllowsAdvance != true)
-            lista = lista.Where(m => m is 1 or 2 or 6);
-        return lista.ToList();
-    }
-
-    /// <summary>
-    /// Sin nada exigible y con la regla de la cooperativa, la cuota del ciclo se paga completa: el mínimo es su valor menos lo que ya tenga
-    /// anticipado (lo mismo que exige el servidor). 2026-11-26: «nada exigible» es nada vencido.
-    /// </summary>
-    private decimal? MinimoDe(ItemPedidoRequest i, ObligacionPagableDto o) =>
-        !o.ConVencido && (_pagables?.MinimumOneInstallment ?? true) && i.LoanModality == 3 && o.CycleInstallment - o.Advance > 0m
-            ? o.CycleInstallment - o.Advance : null;
-
-    private static readonly string[] ClasesPorDefecto = ["Aportes", "Creditos", "Ahorros", "Facturas", "Conceptos"];
-
-    /// <summary>La prelación por clase que configuró la cooperativa (vacía = libre).</summary>
-    private IReadOnlyList<string> Prelacion => _pagables?.PriorityClasses ?? [];
-
-    private static string NombreDeClase(string clase) => clase switch
-    {
-        "Aportes" => "aportes", "Creditos" => "créditos", "Ahorros" => "ahorros", "Facturas" => "facturas", "Conceptos" => "conceptos", _ => clase,
-    };
-
-    private string ClaseDe(ItemPedidoRequest i) => i.Target switch
-    {
-        1 => "Creditos",
-        2 => _pagables?.Accounts?.Accounts.FirstOrDefault(c => c.AccountPublicId == i.ProductPublicId)?.Nature == 3 ? "Aportes" : "Ahorros",
-        4 => "Facturas",
-        5 => i.PendingTarget == 2 ? "Ahorros" : "Creditos",
-        _ => "Conceptos",
-    };
-
-    /// <summary>Lo exigible de un ítem: lo causado y vencido de un crédito, las cuotas pendientes de una cuenta, el saldo de una factura.</summary>
-    private decimal ExigibleDe(ItemPedidoRequest i) => i.Target switch
-    {
-        1 => ObligacionDe(i)?.DueToday ?? 0m,
-        2 => (_pagables?.DueInstallments?.Installments ?? []).Where(x => x.AccountPublicId == i.ProductPublicId).Sum(x => x.Pending),
-        4 => _cuentasPorCobrar.FirstOrDefault(f => f.InvoiceNumber == i.CrossDocument)?.Pending ?? i.Amount,
-        _ => 0m,
-    };
-
-    /// <summary>Lo que se propone para un ítem cuando sobra después de lo exigible: la cuota del ciclo, lo de cancelar la cuenta o el valor escrito.</summary>
-    private decimal PropuestoDe(ItemPedidoRequest i) => i.Target switch
-    {
-        1 when ObligacionDe(i) is { } o => i.LoanModality switch
-        {
-            1 => o.PayoffAmount,
-            2 => o.DueToday,
-            // 2026-11-27 (feature 028, E2, T071): todo menos la cuota enviada.
-            CuotaEnviadaEnLaCaja.SalvoLaCuota => o.PayoffExceptSentInstallmentAmount ?? i.Amount,
-            _ => Math.Max(o.CycleInstallment, o.DueToday),
-        },
-        _ => Math.Max(i.Amount, ExigibleDe(i)),
-    };
-
-    /// <summary>
-    /// F6: reparte lo que entrega la persona entre lo que va a pagar. Primero lo exigible de cada ítem, en el orden de la prelación de la cooperativa
-    /// (o el de la lista si no hay); después, si sobra, hasta lo propuesto de cada uno en el mismo orden. Lo que todavía sobre queda «por repartir»:
-    /// el cajero lo escribe en el producto que la persona quiera abonar.
-    /// </summary>
-    private void Repartir()
-    {
-        if (_valorRecibido is not > 0m || _items.Count == 0) return;
-        var orden = Prelacion.Count > 0 ? Prelacion : ClasesPorDefecto;
-        var items = _items.Select((x, i) => (Item: x, Indice: i))
-            .OrderBy(t => Array.IndexOf([.. orden], ClaseDe(t.Item)) is var k && k < 0 ? int.MaxValue : k).ThenBy(t => t.Indice).ToList();
-        var resto = _valorRecibido.Value;
-        var asignado = items.ToDictionary(t => t.Indice, _ => 0m);
-        foreach (var pasada in new Func<ItemPedidoRequest, decimal>[] { ExigibleDe, PropuestoDe })
-            foreach (var (item, indice) in items)
-            {
-                if (resto <= 0m) break;
-                var tope = Math.Max(0m, pasada(item) - asignado[indice]);
-                var parte = Math.Min(resto, tope);
-                asignado[indice] += parte;
-                resto -= parte;
-            }
-        for (var i = 0; i < _items.Count; i++) _items[i] = _items[i] with { Amount = asignado[i] };
-        _items.RemoveAll(x => x.Amount <= 0m && x.Target != 3);
-        ProgramarSimulacion();
-    }
-
-    private void VerDetalle(Guid obligacion, string? numero)
-    {
-        _detalleDe = obligacion;
-        _numeroDelDetalle = numero;
-    }
-
-    private void VerDetalleDelMarcado()
-    {
-        if (_marcado >= 0 && _marcado < _pagable.Count && _pagable[_marcado].Obligacion is { } ob) { VerDetalle(ob, _pagable[_marcado].Numero); return; }
-        if (_marcado >= 0 && _marcado < _pagable.Count && _pagable[_marcado].Cuenta is { } cuenta && CuotasDeLaCuenta(cuenta).Count > 0) { VerCuotasDeCuenta(cuenta); return; }
-        if (_items.Select(ObligacionDe).FirstOrDefault(o => o is not null) is { } enQuePaga) VerDetalle(enQuePaga.ObligationPublicId, enQuePaga.Number);
-    }
-
-    /// <summary>
-    /// Las cuotas que el asociado quiere anticipar: un ítem «cuota específica» por cada una, con su valor completo. 2026-11-26 (pedido del dueño): con cuotas
-    /// vencidas (y la cooperativa que lo permite), antes va «Lo exigible» por todo lo exigible, así el recibo cubre primero lo vencido; y lo que de una cuota
-    /// del período en curso ya pagó lo exigible (su interés causado) no se vuelve a anticipar.
-    /// </summary>
-    private void AnticiparCuotas(AnticipoElegido elegido)
-    {
-        if (_detalleDe is not { } obligacion) return;
-        var cuotas = elegido.Cuotas;
-        var numero = _numeroDelDetalle ?? "";
-        // 2026-12-03 (pedido del dueño): sólo algunas cuotas vencidas, sin anticipar: «Lo exigible» por lo que deben esas cuotas.
-        if (elegido.Cuotas.Count == 0 && elegido.Vencido is { } parcial && parcial > 0m)
-        {
-            var actual = _items.FirstOrDefault(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality == 2);
-            if (actual is null) Agregar(new ItemPedidoRequest(1, parcial, obligacion, LoanModality: 2), $"Crédito {numero} · lo exigible");
-            else Reemplazar(actual, actual with { Amount = parcial });
-            _detalleDe = null;
-            ProgramarSimulacion();
-            return;
-        }
-        var conVencido = _pagables?.Obligations?.Obligations.FirstOrDefault(o => o.ObligationPublicId == obligacion) is { ConVencido: true } ob ? ob : null;
-        // Lo que ya está en «Qué paga» de este crédito y cubre primero lo exigible (todo menos la cuota específica): si alcanza para lo vencido, no se agrega nada.
-        var yaCubre = _items.Where(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality is not (null or 6)).Sum(x => x.Amount);
-        if (conVencido is not null && yaCubre < conVencido.Vencido)
-        {
-            var exigible = _items.FirstOrDefault(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality == 2);
-            if (exigible is null)
-                Agregar(new ItemPedidoRequest(1, conVencido.DueToday, obligacion, LoanModality: 2), $"Crédito {numero} · lo exigible");
-            else if (exigible.Amount < conVencido.DueToday)
-                Reemplazar(exigible, exigible with { Amount = conVencido.DueToday });
-        }
-        foreach (var q in cuotas)
-        {
-            _items.RemoveAll(x => x.Target == 1 && x.ProductPublicId == obligacion && x.LoanModality == 6 && x.InstallmentNumber == q.Number);
-            var valor = conVencido is null ? q.ValueToAnticipate : Math.Max(0m, q.ValueToAnticipate - q.DueInPeriod);
-            // 2026-11-26 (pedido del dueño): el descuento por pago anticipado, si el cajero lo aplicó y la cuota lo admite (el servidor lo calcula y lo decide).
-            var conDescuento = elegido.ConDescuento && q.AdmiteDescuentoPorAnticipo;
-            if (valor <= 0m) continue;
-            var id = Agregar(new ItemPedidoRequest(1, valor, obligacion, LoanModality: 6, InstallmentNumber: q.Number, ApplyAdvanceDiscount: conDescuento),
-                $"Crédito {numero} · cuota {q.Number}");
-            if (conDescuento) _descuentoOfrecido.Add(id);
-        }
-        _detalleDe = null;
-        ProgramarSimulacion();
-    }
-
-    private void CambiarValor(ItemPedidoRequest i, decimal? valor) => Reemplazar(i, Vigente(i) with { Amount = valor ?? 0m });
-
-    private void CambiarEleccion(ItemPedidoRequest i, string? valor) => Reemplazar(i, Vigente(i) with { Choice = int.TryParse(valor, out var c) ? c : null });
-
-    private void AceptarAviso(ItemPedidoRequest i, bool acepta) => Reemplazar(i, Vigente(i) with { AdvanceNoticeAccepted = acepta });
-
-    /// <summary>La versión vigente del ítem (la de la lista), para no pisar con un cambio lo que otro cambio ya hizo.</summary>
-    private ItemPedidoRequest Vigente(ItemPedidoRequest i) => _items.FirstOrDefault(x => x.ItemId == i.ItemId) ?? i;
-
-    private void QuitarItem(ItemPedidoRequest i)
-    {
-        _items.RemoveAll(x => x.ItemId == i.ItemId);
-        _rechazados.Remove(i.ItemId!.Value);
-        ProgramarSimulacion();
-    }
-
-    /// <summary>
-    /// 2026-11-23 (pedido del dueño): quita de una vez todo lo de «Qué paga» y conserva a la persona y lo que puede pagar (Ctrl+Supr). Los medios
-    /// ya registrados quedan, como al quitar un ítem.
-    /// </summary>
-    private void QuitarTodo()
-    {
-        if (_items.Count == 0 || _recibo is not null || _procesandoPago.Activa) return;
-        var cuantos = _items.Count;
-        _items.Clear();
-        _rotulos.Clear();
-        _rechazados.Clear();
-        _terceros.Clear();
-        _valorRecibido = null;
-        ProgramarSimulacion();
-        _ = Notification.InfoAsync(cuantos == 1 ? "Se quitó el ítem de «Qué paga»." : $"Se quitaron los {cuantos} ítems de «Qué paga».");
-    }
-
-    /// <summary>Q12: la simulación se actualiza sola, 400 ms después del último cambio; un cambio nuevo cancela la anterior.</summary>
-    private void ProgramarSimulacion()
-    {
-        _cobro.CambiarAPagar(TotalItems);
-        _simulacion?.Cancel();
-        _simulacion = new CancellationTokenSource();
-        var token = _simulacion.Token;
-        _ = InvokeAsync(async () =>
-        {
-            try
-            {
-                await Task.Delay(400, token);
-                if (_items.Count == 0) { StateHasChanged(); return; }
-                await SimularAsync();
-            }
-            catch (OperationCanceledException) { return; }
-            catch (Exception ex)
-            {
-                // 2026-11-17: un fallo de la simulación en segundo plano se avisa; antes quedaba suelto.
-                await Notification.ErrorAsync($"No se pudo simular ({ex.Message}).");
-            }
-            StateHasChanged();
-        });
-    }
-
-    private async Task PreseleccionarAsync()
-    {
-        using var carga = _cargaDeItems.Iniciar();
-        await _cerrojoDeSimulacion.WaitAsync();
-        try { await PreseleccionarSinCerrojoAsync(); }
-        finally { _cerrojoDeSimulacion.Release(); }
-    }
-
-    private async Task PreseleccionarSinCerrojoAsync()
-    {
-        if (!await AsegurarOperacionAsync()) return;
-        _rechazados.Clear();
-        var r = await Cliente.PreseleccionarAsync(_operacion!.PublicId, _comoCodeudor, _claveDePreseleccion);
-        _claveDePreseleccion = new ClaveDeOperacion();
-        if (!r.IsSuccess)
-        {
-            if (r.ErrorCode == "Receipts.Receipt.ItemRejected")
-                foreach (var x in r.Dato<List<RechazoDeItem>>("items") ?? []) _rechazados[x.ItemId] = x.Message;
-            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo preseleccionar lo exigible.");
-            return;
-        }
-        _operacion = r.Value;
-        _items.Clear();
-        foreach (var i in _operacion!.Items.Where(x => !x.IsRounding))
-        {
-            _items.Add(new ItemPedidoRequest(i.Target, i.Amount, i.ProductPublicId, i.BeneficiaryPersonPublicId, i.LoanModality, i.AccountModality, i.Choice,
-                i.InstallmentNumber, i.InstallmentPublicIds, i.AdvanceNoticeAccepted, i.MiscConceptPublicId, i.CrossDocument, i.InvoicePublicId, i.ItemId,
-                i.PendingTarget, i.LoadObligationPublicId, i.ProductReference, ApplyAdvanceDiscount: i.AdvanceDiscount > 0m,
-                DiscountOptionCode: i.ConceptDiscount > 0m ? i.ConceptDiscountOptionCode : null));
-            if (!_rotulos.ContainsKey(i.ItemId)) _rotulos[i.ItemId] = $"{CajaClient.Destino(i.Target)} {i.ProductNumber}";
-        }
-        _cobro.CambiarAPagar(TotalItems);
-        _pideDeclaracion = _operacion.Items.Any(x => x.RequiresSourceOfFunds) && !_operacion.SourceOfFundsDeclared;
-    }
-
-    /// <summary>2026-11-18 (pedido del dueño): los créditos que se pueden cancelar hoy (sin bloqueo, con saldo y con la cancelación entre sus modalidades).</summary>
-    private IEnumerable<ObligacionPagableDto> CreditosParaCancelar =>
-        (_pagables?.Obligations?.Obligations ?? []).Where(o => o.BlockReasons.Count == 0 && o.PayoffAmount > 0m
-            && (o.AdmittedModalities is not { Count: > 0 } m || m.Contains(1)));
-
-    private bool TieneParaCancelar => _pagables is { } p
-        && (CreditosParaCancelar.Any() || (p.DueInstallments?.Installments ?? []).Any(x => x.Pending > 0m) || _cuentasPorCobrar.Any(f => f.Pending > 0m));
-
-    /// <summary>
-    /// F7, 2026-11-18 (pedido del dueño): todo lo que la persona debe, sin elegirlo uno a uno. Cada crédito por su valor de cancelación (modalidad
-    /// «cancelación»), las cuotas pendientes de sus cuentas y el saldo de sus facturas. Los conceptos varios y las consignaciones libres no entran: no
-    /// son una deuda. Reemplaza lo que hubiera en «Qué paga».
-    /// </summary>
-    private void TodoParaCancelar()
-    {
-        if (_pagables is null || _recibo is not null) return;
-        _items.Clear();
-        _rotulos.Clear();
-        _rechazados.Clear();
-        // 2026-11-27 (feature 028, E2, T071): con la cuota del período ya en su canal y la línea en «Excluir», todo menos esa cuota; el aviso va en el ítem.
-        foreach (var o in CreditosParaCancelar)
-        {
-            var (modalidad, valor) = CuotaEnviadaEnLaCaja.ParaCancelar(o);
-            Agregar(new ItemPedidoRequest(1, valor, o.ObligationPublicId, LoanModality: modalidad), $"Crédito {o.Number}");
-        }
-        foreach (var c in _pagables.Accounts?.Accounts ?? [])
-            if (c.AcceptsDeposits && (_pagables.DueInstallments?.Installments ?? []).Any(x => x.AccountPublicId == c.AccountPublicId && x.Pending > 0m))
-                AgregarCuenta(c);
-        foreach (var f in _cuentasPorCobrar.Where(f => f.Pending > 0m)) AgregarCuentaPorCobrar(f);
-        ProgramarSimulacion();
-    }
-
-    private async Task<bool> AsegurarOperacionAsync()
-    {
-        if (_operacion is not null) return true;
-        if (_sesion is null || _pagables is null) return false;
-        var r = await Cliente.CrearAsync(new CrearOperacionRequest(_sesion.PublicId, _pagables.PersonPublicId, null, null, null, null, null), _claveDeCreacion);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo empezar la operación."); return false; }
-        _operacion = r.Value;
-        return true;
-    }
-
-    private async Task<bool> SimularAsync()
-    {
-        using var carga = _cargaDeItems.Iniciar();
-        await _cerrojoDeSimulacion.WaitAsync();
-        try { return await SimularSinCerrojoAsync(); }
-        finally { _cerrojoDeSimulacion.Release(); }
-    }
-
-    private async Task<bool> SimularSinCerrojoAsync()
-    {
-        if (!await AsegurarOperacionAsync()) return false;
-        _rechazados.Clear();
-        // 2026-11-16: un concepto recién agregado sin valor todavía no se manda (el servidor rechaza un ítem en cero y con él toda la lista).
-        var r = await Cliente.ItemsAsync(_operacion!.PublicId, _items.Where(i => i.Amount > 0m).ToList(), _claveDeItems);
-        _claveDeItems = new ClaveDeOperacion();
-        if (!r.IsSuccess)
-        {
-            if (r.ErrorCode == "Receipts.Receipt.ItemRejected")
-                foreach (var x in r.Dato<List<RechazoDeItem>>("items") ?? []) _rechazados[x.ItemId] = x.Message;
-            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo simular.");
-            return false;
-        }
-        _operacion = r.Value;
-        _pideDeclaracion = _operacion!.Items.Any(x => x.RequiresSourceOfFunds) && !_operacion.SourceOfFundsDeclared;
-        // 2026-11-27 (pedido del dueño): el descuento por pago anticipado lo trae la simulación; sin esto el cobro se quedaba con el total sin
-        // descuento que se fijó antes de simular, y el diálogo de medios pedía la cuota completa.
-        _cobro.CambiarAPagar(TotalItems);
-        return true;
-    }
-
-    // ----------------------------------------------------------------------------------- confirmación --
-
-    /// <summary>Q12: imputa (los medios del panel) y confirma en un paso. La simulación pendiente se hace antes.</summary>
-    private async Task ImputarYConfirmarAsync(Guid? aprobacion)
-    {
-        // 2026-11-23: un solo cobro a la vez; la comprobación y el inicio van antes del primer await.
-        if (_procesandoPago.Activa) return;
-        using var procesando = _procesandoPago.Iniciar();
-        StateHasChanged();
-        if (_cobro.Problema() is { } problema) { await Notification.WarningAsync(problema); return; }
-        _simulacion?.Cancel();
-        if (!await SimularAsync()) return;
-        using (_cargaDeMedios.Iniciar())
-        {
-            var r = await Cliente.MediosAsync(_operacion!.PublicId, AdaptadoresDeCobro.ParaRecaudo(_cobro), null, _claveDeMedios);
-            _claveDeMedios = new ClaveDeOperacion();
-            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo imputar."); return; }
-            _operacion = r.Value;
-        }
-        await ConfirmarAsync(aprobacion);
-    }
-
-    private async Task DeclararAsync()
-    {
-        if (_operacion is null || string.IsNullOrWhiteSpace(_origen) || !Guid.TryParse(_soporteDeDeclaracion, out var soporte))
-        {
-            await Notification.WarningAsync("Escriba el origen y adjunte el soporte.");
-            return;
-        }
-        using var carga = _cargaDeMedios.Iniciar();
-        var efectivo = _operacion.Means.Where(m => _sesion!.Means.FirstOrDefault(x => x.PaymentMeansPublicId == m.PaymentMeansPublicId)?.Class == 1).Sum(m => m.Amount);
-        var r = await Cliente.DeclararAsync(_operacion.PublicId, _origen.Trim(), efectivo, soporte, _claveDeDeclaracion);
-        _claveDeDeclaracion = new ClaveDeOperacion();
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar la declaración."); return; }
-        _operacion = r.Value;
-        _pideDeclaracion = false;
-    }
-
-    private async Task RegistrarQuienEfectuaAsync()
-    {
-        if (_operacion is null || _quienEfectua is null) return;
-        IngenIA365ERP.Shared.Services.Inventario.ResultadoDeInventario<OperacionDeCajaDto> r;
-        using (_confirmando.Iniciar()) r = await Cliente.QuienEfectuaAsync(_operacion.PublicId, _quienEfectua.PublicId, _claveDeQuienEfectua);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo registrar quién efectúa el pago."); return; }
-        _claveDeQuienEfectua = new ClaveDeOperacion();
-        _operacion = r.Value;
-        _pideQuienEfectua = false;
-        await ConfirmarAsync(null);
-    }
-
-    private async Task ConfirmarAsync(Guid? aprobacion)
-    {
-        if (_operacion is null) return;
-        using var carga = _confirmando.Iniciar();
-        var r = await Cliente.ConfirmarAsync(_operacion.PublicId, _claveDeConfirmacion, aprobacion);
-        switch (r.ErrorCode)
-        {
-            case null when r.IsSuccess:
-                _recibo = r.Value;
-                _mostrarMedios = false;
-                _aprobacion = null;
-                _reciboEn = DateTime.UtcNow;
-                // 036 (carrera de foco): «Nueva operación» de la caja recibe el foco ANTES de abrir «Pago registrado» (2026-11-23, pedido del dueño), que lo guarda para devolverlo al cerrarse y, abierto, pone el suyo en su botón; después nadie lo mueve.
-                StateHasChanged();
-                await Enfocar("#caja-nueva");
-                _mostrarPagoRegistrado = true; StateHasChanged();
-                await Notification.SuccessAsync($"Pago registrado: recibo {_recibo!.Number}.");
-                if (_impresion is "tirilla" or "carta") await ImprimirAsync(_impresion == "carta");
-                return;
-            case "Approvals.PresenceRequired":
-                _aprobacion = r.Dato<Guid?>("approvalRequestPublicId");
-                _huella = r.Dato<string>("contentSha256");
-                return;
-            case "Receipts.Compliance.DeclarationRequired":
-                _pideDeclaracion = true;
-                break;
-            case "Receipts.Compliance.WithholdRequired":
-                // US14 (T0245): coincidencia no vinculante con «retiene»: el efectivo queda en custodia hasta que el oficial lo libere o lo devuelva.
-                var retenida = await CumplimientoApi.RetenerAsync(_operacion.PublicId, new ClaveDeOperacion());
-                if (retenida.IsSuccess)
-                {
-                    await Notification.WarningAsync("La operación quedó retenida por cumplimiento: el efectivo está en custodia hasta que el oficial decida.");
-                    return;
-                }
-                break;
-            case "Receipts.Compliance.DeliveredByRequired":
-                _pideQuienEfectua = true;
-                _motivoQuienEfectua = r.ErrorMessage;
-                return;
-            case "Receipts.Receipt.DistributionChanged":
-                await SimularAsync();
-                break;
-            case "Receipts.Receipt.ItemRejected":
-                foreach (var x in r.Dato<List<RechazoDeItem>>("items") ?? []) _rechazados[x.ItemId] = x.Message;
-                break;
-        }
-        await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo confirmar el recibo.");
-    }
-
-    private async Task AvisarAsync()
-    {
-        if (_recibo is null) return;
-        using var envio = _enviandoAviso.Iniciar();
-        var r = await Cliente.AvisarAsync(_recibo.PublicId, string.IsNullOrWhiteSpace(_correoDelAviso) ? null : _correoDelAviso.Trim(), _claveDeAviso);
-        _claveDeAviso = new ClaveDeOperacion();
-        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo enviar el aviso."); return; }
-        if (r.Value.Outcome == "Sent") await Notification.SuccessAsync(r.Value.Message);
-        else await Notification.WarningAsync(r.Value.Message);
-    }
-
-    /// <summary>
-    /// 2026-11-23 (pedido del dueño): el recibo se imprime (abre el diálogo de impresión con el PDF) en vez de descargarse. Si el navegador no deja
-    /// imprimir desde la pantalla, se descarga como antes.
-    /// </summary>
-    private async Task ImprimirAsync(bool carta)
-    {
-        if (_recibo is null) return;
-        // 2026-11-24: la tirilla se imprime como imagen en una página de 80 mm. Como PDF, el diálogo del navegador la ajustaba a la hoja y en una
-        // carta salía casi tres veces más grande. Si no se puede, sigue el PDF de siempre.
-        if (!carta && await ImprimirTirillaAsync()) return;
-        var r = await Cliente.DocumentoAsync(_recibo.PublicId, carta, copia: false);
-        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo generar el recibo."); return; }
-        try
-        {
-            using var flujo = new MemoryStream(r.Value!.Contenido);
-            using var referencia = new DotNetStreamReference(flujo);
-            await JS.InvokeVoidAsync("descargas.imprimirPdf", referencia);
-        }
-        catch (JSException)
-        {
-            await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
-        }
-    }
-
-    /// <summary>2026-11-24: la tirilla a tamaño real: la imagen de 80 mm del recibo dentro de una página de ese ancho.</summary>
-    private async Task<bool> ImprimirTirillaAsync()
-    {
-        var r = await Cliente.TirillaComoImagenAsync(_recibo!.PublicId, copia: false);
-        if (!r.IsSuccess || r.Value is null) return false;
-        var html = "<!DOCTYPE html><html lang=\"es\"><head><meta charset=\"utf-8\"><title>Recibo de caja</title><style>"
-            + "@page{size:80mm auto;margin:0}html,body{margin:0;padding:0}img{display:block;width:80mm;height:auto}"
-            + "</style></head><body><img alt=\"Recibo de caja\" src=\"data:image/png;base64,"
-            + Convert.ToBase64String(r.Value.Contenido) + "\"></body></html>";
-        return await Impresora.ImprimirAsync(html, "Recibo de caja");
-    }
-
-    /// <summary>2026-11-23: guarda en las preferencias del usuario cómo imprime el recibo al confirmar.</summary>
-    private async Task CambiarImpresionAsync(string? valor)
-    {
-        _impresion = valor is "tirilla" or "carta" ? valor : "preguntar";
-        var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?>
-        {
-            [IngenIA365ERP.Shared.Services.Security.PreferenciasClient.ClaveImpresionReciboCaja] = _impresion,
-        });
-        if (!r.IsSuccess) await Notification.WarningAsync(r.ErrorMessage ?? "No se pudo guardar la preferencia de impresión; vale mientras esté en la caja.");
-    }
-
-    private void PedirCancelar() => _confirmarCancelar = true;
-
-    /// <summary>FR-054: cancelar es un acto propio y confirmado; Esc nunca lo hace.</summary>
-    private async Task CancelarAsync()
-    {
-        _mostrarMedios = false;
-        _confirmarCancelar = false;
-        if (_operacion is not null && _recibo is null) await Cliente.AbandonarAsync(_operacion.PublicId, new ClaveDeOperacion());
-        await NuevaAsync();
-    }
-
-    private async Task NuevaAsync()
-    {
-        _mostrarMedios = false;
-        _mostrarPagoRegistrado = false;
-        _valorRecibido = null;
-        _detalleDe = null;
-        _cuotasDe = null;
-        _terceros.Clear();
-        _simulacion?.Cancel();
-        _persona = null;
-        _pagables = null;
-        _pagable = [];
-        _operacion = null;
-        _recibo = null;
-        _items.Clear();
-        _cobro = new CobroMultiple(0m);
-        _rechazados.Clear();
-        _aprobacion = null;
-        _pideDeclaracion = false;
-        _pideQuienEfectua = false;
-        _claveDeCreacion = new ClaveDeOperacion();
-        _claveDeConfirmacion = new ClaveDeOperacion();
-        StateHasChanged();
-        if (_buscador is not null) await _buscador.EnfocarAsync();
-    }
-
-    private async Task MostrarMarcado()
-    {
-        try { await JS.InvokeVoidAsync("ingeniaTeclado.mostrarMarcado", "#lista-pagable"); }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js la lista se recorre igual"); }
-    }
-
-    private async Task Enfocar(string selector)
-    {
-        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        _simulacion?.Cancel();
-        if (_registroDeTeclas is > 0)
-        {
-            try { await JS.InvokeVoidAsync("ingeniaTeclado.soltar", _registroDeTeclas); }
-            catch (JSDisconnectedException ex) { InteropDeTeclado.Avisar(ex, "el circuito ya se cerró"); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js no hay nada que soltar"); }
-        }
-        _referencia?.Dispose();
-        _cerrojoDeSimulacion.Dispose();
-    }
-
-    // ------------------------------------------------------------------- 2026-11-17: disposición, comandos y validaciones --
-
-    private const string Apilada = "apilada", Columnas = "columnas", ClaveDeDisposicion = "ingenia.caja.disposicion";
-
-    /// <summary>Cómo se reparte la pantalla: «apilada» (por defecto) o «columnas». Se recuerda en este navegador.</summary>
-    private string _disposicion = Apilada;
-
     [CascadingParameter] public MenuLateralDelPos? Menu { get; set; }
 
-    private bool MenuAbierto => Menu?.Abierto == true;
+    private EstadoDeLaCaja _estado = default!;
+    private TablaDeComandos _comandos = default!;
 
-    private string? _errorDeSesion;
-    private TablaDeComandos? _comandos;
-    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
-
-    /// <summary>Una sola simulación a la vez: dos PUT de la misma operación chocaban por concurrencia (500 en producción el 2026-11-17).</summary>
-    private readonly SemaphoreSlim _cerrojoDeSimulacion = new(1, 1);
-
-    private TablaDeComandos ArmarComandos() => new(
-    [
-        new("F2", "buscar persona", EnfocarBuscadorAsync),
-        new("F3", "ver por dentro", () => { VerDetalleDelMarcado(); return Task.CompletedTask; }, () => _pagables is not null,
-            PorQueNo: () => "Busque primero a la persona."),
-        new("F4", "lo exigible", PreseleccionarAsync, () => _pagables is not null && _recibo is null && TieneExigible && !_procesandoPago.Activa,
-            PorQueNo: () => _pagables is null ? "Busque primero a la persona." : "La persona no tiene nada exigible."),
-        new("F7", "todo para cancelar", () => { TodoParaCancelar(); return Task.CompletedTask; }, () => _pagables is not null && _recibo is null && TieneParaCancelar,
-            PorQueNo: () => _pagables is null ? "Busque primero a la persona." : "La persona no tiene nada que cancelar."),
-        new("F6", "repartir", () => { Repartir(); return Task.CompletedTask; }, () => _items.Count > 0 && _recibo is null && _valorRecibido is > 0m,
-            PorQueNo: () => _items.Count == 0 ? "Elija primero lo que se va a pagar." : "Escriba el valor que entrega la persona."),
-        new("F10", "cobrar", F10Async, () => _recibo is null && _items.Count > 0 && !_procesandoPago.Activa,
-            PorQueNo: () => _recibo is not null || _procesandoPago.Activa ? null : "Elija primero lo que se va a pagar."),
-        new("Ctrl+Delete", "quitar todo", () => { QuitarTodo(); return Task.CompletedTask; }, () => _recibo is null && _items.Count > 0 && !_procesandoPago.Activa,
-            PorQueNo: () => _recibo is not null ? null : "No hay nada en «Qué paga»."),
-        new("Ctrl+Alt+X", "cancelar", () => { PedirCancelar(); return Task.CompletedTask; }, () => _recibo is null && (_items.Count > 0 || _operacion is not null)),
-        new("Ctrl+P", "tirilla", () => ImprimirAsync(false), () => _recibo is not null, PorQueNo: () => "Primero confirme el recibo."),
-        new("Ctrl+Shift+P", "carta", () => ImprimirAsync(true), () => _recibo is not null, PorQueNo: () => "Primero confirme el recibo."),
-        // 2026-11-23: no en el primer segundo y medio tras el recibo, para que el Enter que confirmó no cierre «Pago registrado» de una.
-        new("Enter", "nueva (tras el recibo)", NuevaAsync, () => _recibo is not null && DateTime.UtcNow - _reciboEn > TimeSpan.FromSeconds(1.5)),
-    ]);
-
-    private async Task EnfocarBuscadorAsync()
+    protected override void OnInitialized()
     {
-        if (_recibo is not null) await NuevaAsync();
-        if (_buscador is not null) await _buscador.EnfocarAsync(limpiar: true);
+        _estado = new EstadoDeLaCaja(new(Cliente, Sesiones, Notification, Descargas, Http, CumplimientoApi, CatalogoDeMedios, Preferencias, JS, Impresora), Menu,
+            InvokeAsync, StateHasChanged, tecla => _comandos.EjecutarAsync(tecla));
+        _comandos = ComandosDeLaCaja.Para(_estado);
     }
 
-    private async Task F10Async()
-    {
-        if (_procesandoPago.Activa) return;
-        if (!_mostrarMedios)
-        {
-            if (HayBloqueantes) { await Notification.WarningAsync("Antes de cobrar: " + string.Join(" ", Problemas(soloBloqueantes: true))); return; }
-            await AbrirMediosAsync();
-            return;
-        }
-        if (_cobro.Pagos.Count == 0 || _cobro.Problema() is not null) { if (_panel is not null) await _panel.EnfocarAsync(); return; }
-        await ImputarYConfirmarAsync(null);
-    }
+    protected override Task OnInitializedAsync() => _estado.IniciarAsync();
 
-    private async Task CambiarDisposicionAsync(string disposicion)
-    {
-        _disposicion = disposicion == Columnas ? Columnas : Apilada;
-        try { await JS.InvokeVoidAsync("localStorage.setItem", ClaveDeDisposicion, _disposicion); }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin almacenamiento local la disposición dura lo que dure la pantalla"); }
-    }
+    protected override Task OnAfterRenderAsync(bool firstRender) => _estado.Equipo.AlPintarAsync(firstRender);
 
-    private async Task LeerDisposicionAsync()
-    {
-        try
-        {
-            var guardada = await JS.InvokeAsync<string?>("localStorage.getItem", ClaveDeDisposicion);
-            if (guardada is Columnas or Apilada && guardada != _disposicion) { _disposicion = guardada; StateHasChanged(); }
-        }
-        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin almacenamiento local queda la disposición de defecto"); }
-    }
-
-    /// <summary>La fila de «lo que puede pagar» ya está en «Qué paga».</summary>
-    private bool EstaEnQuePaga(Pagable x) =>
-        (x.Obligacion is { } o && _items.Any(i => i.Target == 1 && i.ProductPublicId == o))
-        || (x.Cuenta is { } c && _items.Any(i => i.Target == 2 && i.ProductPublicId == c.AccountPublicId));
-
-    /// <summary>
-    /// Lo que se ve antes de cobrar: lo que el servidor va a rechazar (bloqueante) y lo que conviene revisar. Las mismas reglas que valida el servidor
-    /// (<c>ReglasDeLaCaja</c>); el servidor sigue siendo quien decide.
-    /// </summary>
-    private List<string> Problemas(bool soloBloqueantes = false)
-    {
-        var lista = new List<string>();
-        foreach (var i in _items)
-        {
-            var rotulo = _rotulos.GetValueOrDefault(i.ItemId!.Value) ?? "Un ítem";
-            foreach (var p in ProblemasDelItem(i, ObligacionDe(i)).Where(p => !soloBloqueantes || p.Bloquea)) lista.Add($"{rotulo}: {p.Texto}");
-        }
-        if (!soloBloqueantes && _valorRecibido is { } recibido && recibido > 0m && recibido < TotalItems)
-            lista.Add($"Lo que entrega ({V(recibido)}) no alcanza para lo que va a pagar ({V(TotalItems)}): ajuste los valores o use «Repartir» (F6).");
-        return lista;
-    }
-
-    private bool HayBloqueantes => _items.Any(i => ProblemasDelItem(i, ObligacionDe(i)).Any(p => p.Bloquea));
-
-    private readonly record struct Problema(string Texto, bool Bloquea);
-
-    private IEnumerable<Problema> ProblemasDelItem(ItemPedidoRequest i, ObligacionPagableDto? o)
-    {
-        if (_rechazados.TryGetValue(i.ItemId!.Value, out var rechazo)) yield return new(rechazo, true);
-        if (i.Amount <= 0m) { yield return new("escriba el valor que paga.", true); yield break; }
-        if (i.Target == 1 && o is not null)
-        {
-            if (!ModalidadesPermitidas(o).Contains(i.LoanModality ?? 0))
-                yield return new($"con {V(o.DueToday)} exigible sólo se paga lo exigible, una cuota vencida o la cancelación.", true);
-            if (MinimoDe(i, o) is { } minimo && i.Amount < minimo) yield return new($"sin nada exigible se paga al menos una cuota completa: {V(minimo)}.", true);
-            if (i.LoanModality == 5 && i.Choice is null) yield return new("el deudor tiene que elegir si el abono reduce el plazo o la cuota.", true);
-            if (i.LoanModality == 6 && i.InstallmentNumber is null) yield return new("diga el número de la cuota.", true);
-            if (i.LoanModality != 1 && o.PayoffAmount > 0m && i.Amount > o.PayoffAmount)
-                yield return new($"paga más de lo que vale cancelar el crédito ({V(o.PayoffAmount)}); lo que sobre queda a favor del deudor.", false);
-            else if (i.LoanModality == 2 && o.DueToday > 0m && i.Amount < o.DueToday)
-                yield return new($"paga menos de lo exigible ({V(o.DueToday)}): el crédito sigue en mora por {V(o.DueToday - i.Amount)}.", false);
-        }
-        if (_operacion?.Items.FirstOrDefault(x => x.ItemId == i.ItemId) is { AdvanceWithoutPrincipal: true } && !i.AdvanceNoticeAccepted)
-            yield return new("el anticipo no abona a capital: el deudor tiene que aceptarlo (marque la casilla).", true);
-        if (i.Target == 3 && ConceptoDe(i) is { } k)
-        {
-            if (k.ThirdPartyMode == 3 && i.BeneficiaryPersonPublicId is null) yield return new("elija el tercero del concepto.", true);
-            if ((k.RequiresCrossDocument && k.CrossDocumentMode != 3 || k.RequiresInvoice) && string.IsNullOrWhiteSpace(i.CrossDocument))
-                yield return new("escriba el documento cruce.", true);
-            if (k.MaxAmount is { } tope && i.Amount > tope) yield return new($"el concepto admite hasta {V(tope)}.", true);
-        }
-        if (i.Target == 2 && i.InstallmentPublicIds is { Count: > 0 } marcadas)
-        {
-            var debe = (_pagables?.DueInstallments?.Installments ?? []).Where(x => marcadas.Contains(x.InstallmentPublicId)).Sum(x => x.Pending);
-            if (i.Amount < debe) yield return new($"las cuotas elegidas suman {V(debe)}: paga menos que eso.", false);
-        }
-    }
-
-    /// <summary>Los avisos de un ítem que se ven en su tarjeta (los mismos de «Antes de cobrar», sin el rótulo).</summary>
-    private IEnumerable<string> AvisosDelItem(ItemPedidoRequest i, ObligacionPagableDto? o) =>
-        ProblemasDelItem(i, o).Where(p => !_rechazados.ContainsKey(i.ItemId!.Value) || p.Texto != _rechazados[i.ItemId!.Value]).Select(p => p.Texto);
-
-    /// <summary>Cómo queda el producto después de este pago, en una frase.</summary>
-    private string? QuedaDespues(DesgloseDelPagoDto d)
-    {
-        if (d.AccountBalanceAfter is { } saldo) return $"Saldo de la cuenta después: {V(saldo)}";
-        if (d.PaidOff) return "Con este pago el crédito queda cancelado.";
-        if (d.PayoffAfter is not { } cancelar) return null;
-        var texto = $"Queda: para cancelar {V(cancelar)}";
-        texto += d.PastDueAfter is > 0m ? $" · vencido {V(d.PastDueAfter.Value)}{(d.DaysPastDueAfter is > 0 ? $" ({d.DaysPastDueAfter} días de mora)" : "")}" : " · al día";
-        if (d.NextDueDate is { } proxima) texto += $" · próxima cuota {(d.NextInstallment is { } v ? V(v) + " " : "")}el {proxima:dd/MM/yyyy}";
-        return texto;
-    }
-
-    // ---------------------------------------------------------------- 2026-11-17: las cuotas pendientes de una cuenta --
-
-    private CuentaPagableDto? _cuotasDe;
-    private readonly HashSet<Guid> _cuotasMarcadas = [];
-
-    private List<ExigiblePagableDto> CuotasDeLaCuenta(CuentaPagableDto c) =>
-        [.. (_pagables?.DueInstallments?.Installments ?? []).Where(x => x.AccountPublicId == c.AccountPublicId && x.Pending > 0m).OrderBy(x => x.DueDate)];
-
-    private void VerCuotasDeCuenta(CuentaPagableDto c)
-    {
-        _cuotasDe = c;
-        _cuotasMarcadas.Clear();
-        // Lo que ya está en «Qué paga» de esa cuenta sale marcado; si no hay nada, todas.
-        var enQuePaga = _items.FirstOrDefault(i => i.Target == 2 && i.ProductPublicId == c.AccountPublicId);
-        foreach (var q in CuotasDeLaCuenta(c).Where(q => enQuePaga?.InstallmentPublicIds is not { Count: > 0 } ids || ids.Contains(q.InstallmentPublicId)))
-            _cuotasMarcadas.Add(q.InstallmentPublicId);
-    }
-
-    /// <summary>Las cuotas se pagan en orden: marcar una marca las anteriores; desmarcarla desmarca las posteriores.</summary>
-    private void MarcarCuotaDeCuenta(Guid cuota, bool marcar)
-    {
-        if (_cuotasDe is not { } c) return;
-        var cuotas = CuotasDeLaCuenta(c);
-        var indice = cuotas.FindIndex(q => q.InstallmentPublicId == cuota);
-        if (indice < 0) return;
-        for (var k = 0; k < cuotas.Count; k++)
-        {
-            if (marcar && k <= indice) _cuotasMarcadas.Add(cuotas[k].InstallmentPublicId);
-            if (!marcar && k >= indice) _cuotasMarcadas.Remove(cuotas[k].InstallmentPublicId);
-        }
-    }
-
-    private void AgregarCuotasDeCuenta()
-    {
-        if (_cuotasDe is not { } c) return;
-        var marcadas = CuotasDeLaCuenta(c).Where(q => _cuotasMarcadas.Contains(q.InstallmentPublicId)).ToList();
-        if (marcadas.Count == 0) return;
-        _items.RemoveAll(i => i.Target == 2 && i.ProductPublicId == c.AccountPublicId);
-        // Por cuotas (modalidad 2): la cuenta las recibe de la más antigua a la más nueva, y como se marcan en ese orden, el valor de las marcadas cubre
-        // exactamente esas.
-        Agregar(new ItemPedidoRequest(2, marcadas.Sum(q => q.Pending), c.AccountPublicId, AccountModality: 2,
-            InstallmentPublicIds: marcadas.Select(q => q.InstallmentPublicId).ToList()), $"Cuenta {c.Number} · {string.Join(", ", marcadas.Select(q => q.Period))}");
-        _cuotasDe = null;
-        ProgramarSimulacion();
-    }
-
-    private sealed record RechazoDeItem(Guid ItemId, string Code, string Message);
+    public ValueTask DisposeAsync() => _estado.Equipo.DisposeAsync();
 }

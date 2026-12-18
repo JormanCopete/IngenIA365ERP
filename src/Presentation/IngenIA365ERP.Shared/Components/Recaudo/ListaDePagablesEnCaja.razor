@@ -1,0 +1,36 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+
+@* Lo que la persona puede pagar, por grupos: se recorre con ↑ ↓ y se agrega con Espacio, Enter o un clic. Sacado de Caja.razor sin cambiarlo
+   (feature 036, T455); los botones de cada fila los pone la pantalla. *@
+<ul id="lista-pagable" class="lista-de-busqueda lista-pagable caja-desplazable" role="listbox" tabindex="0" aria-label="Lo que puede pagar"
+    data-enter="propio" data-prevenir="ArrowUp ArrowDown Enter" @onkeydown="AlPulsar"
+    data-ayuda="↑ ↓ recorren lo que puede pagar; Espacio o Enter lo agregan a «Qué paga» con su valor propuesto; F3 muestra el producto por dentro. F4 agrega todo lo exigible; F7, todo para cancelar.">
+    @for (var i = 0; i < Caja.Pagables.Filas.Count; i++)
+    {
+        var indice = i;
+        var x = Caja.Pagables.Filas[i];
+        if (i == 0 || Caja.Pagables.Filas[i - 1].Grupo != x.Grupo)
+        {
+            <li role="presentation" class="grupo-pagable">@x.Grupo</li>
+        }
+        <li role="option" aria-selected="@(indice == Caja.Pagables.Marcado ? "true" : "false")" aria-disabled="@(x.Bloqueo is not null ? "true" : null)"
+            class="@(Caja.Pagables.EstaEnQuePaga(x) ? "en-que-paga" : null)" @onclick="@(() => Elegir.InvokeAsync(indice))">
+            <span class="principal">@x.Rotulo</span>
+            @if (x.Detalle is { Length: > 0 }) { <span class="secundario">@x.Detalle</span> }
+            @if (x.Valor is { } v) { <span class="derecha">@Caja.V(v)</span> }
+            @if (x.Bloqueo is { } b) { <span class="secundario texto-alerta">@b</span> }
+            @Botones(x)
+        </li>
+    }
+</ul>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter] public EventCallback<KeyboardEventArgs> AlPulsar { get; set; }
+
+    /// <summary>La posición de la fila elegida con un clic.</summary>
+    [Parameter] public EventCallback<int> Elegir { get; set; }
+
+    [Parameter, EditorRequired] public RenderFragment<PagableEnLaCaja> Botones { get; set; } = default!;
+}
