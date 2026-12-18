@@ -231,6 +231,66 @@ public class ContenidoDeLaNotaTests
     public void El_pago_de_una_nota_queda_en_firme_el_mismo_dia(string? parametro) =>
         Assert.Equal(0, FirmezaDelPago.Dias(parametro, ClaseDeMedioDeRecaudo.Adjustment));
 
+    // 2026-12-18: cruces entre personas. El puente de cada persona salda lo que dejan sus recibos, bajas y saldos, no el neto de sus cuentas contables.
+
+    [Fact]
+    public void Si_la_persona_cuadra_sola_su_puente_es_el_contrario_de_sus_cuentas_contables()
+    {
+        // Caja 500 al débito y abono de 500 al crédito: el recibo debita el puente 500 y el comprobante lo acredita 500, como antes.
+        var lineas = new[]
+        {
+            Linea(1, AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Debit, 500m),
+            Linea(2, AdjustmentLineKind.Loan, AdjustmentOperation.Pay, 500m),
+        };
+        var contables = lineas.Where(l => l.Kind == AdjustmentLineKind.LedgerAccount).Sum(l => ContenidoDeLaNota.EsDebito(l) ? l.Amount : -l.Amount);
+        Assert.Equal(-contables, ContenidoDeLaNota.NetoDelPuente(lineas));
+        Assert.Equal(-500m, ContenidoDeLaNota.NetoDelPuente(lineas));
+    }
+
+    [Fact]
+    public void Con_cruces_el_puente_de_cada_persona_queda_en_cero_y_el_comprobante_cuadra()
+    {
+        // El caso de la nota: A recibe 500 en caja y abona 425 a su crédito; B lleva 75 a cobros jurídicos.
+        var lineas = new[]
+        {
+            Linea(1, AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Debit, 500m, persona: 1),
+            Linea(2, AdjustmentLineKind.Loan, AdjustmentOperation.Pay, 425m, persona: 1),
+            Linea(3, AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Credit, 75m, persona: 2, cuenta: 8),
+        };
+        Assert.Equal(0m, Diferencia(lineas));
+        Assert.NotEqual(0m, Diferencia(lineas.Where(l => l.PersonId == 1)));
+
+        var puentes = lineas.GroupBy(l => l.PersonId).ToDictionary(g => g.Key, ContenidoDeLaNota.NetoDelPuente);
+        // A: el recibo debita el puente 425; el comprobante lo acredita 425 (neto con signo de débito −425). B no deja nada en el puente.
+        Assert.Equal(-425m, puentes[1]);
+        Assert.Equal(0m, puentes[2]);
+
+        // El comprobante de la nota: las cuentas contables más el puente de cada persona cuadran.
+        var contables = lineas.Where(l => l.Kind == AdjustmentLineKind.LedgerAccount).Sum(l => ContenidoDeLaNota.EsDebito(l) ? l.Amount : -l.Amount);
+        Assert.Equal(0m, contables + puentes.Values.Sum());
+    }
+
+    [Fact]
+    public void Una_nota_que_pasa_valor_sin_cuentas_contables_lleva_comprobante_propio()
+    {
+        // A usa su saldo a favor y B abona su crédito: sin cuentas contables, pero el puente de cada uno no queda en cero sin el comprobante.
+        var cruce = new[]
+        {
+            Linea(1, AdjustmentLineKind.CreditBalance, AdjustmentOperation.Use, 300m, persona: 1),
+            Linea(2, AdjustmentLineKind.Loan, AdjustmentOperation.Pay, 300m, persona: 2),
+        };
+        Assert.True(ContenidoDeLaNota.LlevaComprobantePropio(cruce));
+
+        // La misma operación de una sola persona se salda sola, como siempre.
+        var sola = new[]
+        {
+            Linea(1, AdjustmentLineKind.CreditBalance, AdjustmentOperation.Use, 300m),
+            Linea(2, AdjustmentLineKind.Loan, AdjustmentOperation.Pay, 300m),
+        };
+        Assert.False(ContenidoDeLaNota.LlevaComprobantePropio(sola));
+        Assert.True(ContenidoDeLaNota.LlevaComprobantePropio([Linea(1, AdjustmentLineKind.LedgerAccount, AdjustmentOperation.Debit, 1m)]));
+    }
+
     // --------------------------------------------------------------------------------------------------------------------- auxiliares --
 
     private static AdjustmentNote Nota() => new()
