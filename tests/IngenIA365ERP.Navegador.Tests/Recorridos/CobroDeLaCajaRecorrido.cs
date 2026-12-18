@@ -52,7 +52,6 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
     private async Task AbrirLaCajaAsync(Func<Task>? antes = null, bool seCobra = true)
     {
         _coop = ConElKit ? await PilotoDeCartera.DeLaCajaConElKitAsync(Producto) : await PilotoDeCartera.DeLaCajaAsync(Producto);
-        await VentanasDelUsuarioAsync(_coop.Token, ConElKit ? "[\"caja-de-recaudo\"]" : "[]");
         _caja = new CajaFingida(_coop.Caja.Persona);
         await EntrarAsync(_coop.Administrador);
         _mandado = new Escrituras(Pagina);

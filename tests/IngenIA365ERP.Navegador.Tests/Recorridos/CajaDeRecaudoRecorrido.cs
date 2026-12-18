@@ -25,7 +25,6 @@ public class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutputHelper
     public async Task Cobrar_una_cuota_en_efectivo_con_el_teclado()
     {
         var coop = ConElKit ? await PilotoDeCartera.DeLaCajaConElKitAsync(Producto) : await PilotoDeCartera.DeLaCajaAsync(Producto);
-        await VentanasDelUsuarioAsync(coop.Token, ConElKit ? "[\"caja-de-recaudo\"]" : "[]");
         await EntrarAsync(coop.Administrador);
         var tiempos = Cronometro = new Tiempos(ConElKit ? "caja-de-recaudo-kit" : "caja-de-recaudo");
         await IrAsync("/recaudo/caja");
