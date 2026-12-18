@@ -597,10 +597,13 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         traer = await DialogoAbiertoAsync("F8 (traer documento)");
         await traer.Locator("[role=tab]", new() { HasText = "Remisiones" }).ClickAsync();
         await ListaAsync();
+        // Mientras la pestaña se desliza se ven las dos tablas y la casilla todavía se mueve: se pulsa cuando queda una.
+        await Expect(traer.Locator("table.data-grid:visible")).ToHaveCountAsync(1);
         var casilla = traer.Locator("table.data-grid:visible tbody tr").Filter(new() { Has = Pagina.Locator("td", new() { HasTextRegex = new Regex($"^\\s*{Regex.Escape(remision)}\\s*$") }) }).Locator(ConElKit ? ".e-frame" : "input[type=checkbox]");
         await Expect(casilla).ToHaveCountAsync(1);
-        if (ConElKit) await casilla.ClickAsync();
-        else await casilla.CheckAsync();
+        // Si es la única remisión, la lista la trae marcada: se marca sólo si no lo está (un clic la desmarcaría).
+        if (!ConElKit) await casilla.CheckAsync();
+        else if (!(await casilla.GetAttributeAsync("class") ?? "").Contains("e-check")) await casilla.ClickAsync();
         await traer.Locator("button.e-primary", new() { HasText = "Traer las elegidas (1)" }).ClickAsync();
         await Expect(SinVentanas).ToHaveCountAsync(0);
         await CursorEnAsync("#linea-0-cantidad", "la remisión traída");
