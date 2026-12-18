@@ -13,10 +13,11 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// <summary>
 /// Los caminos del cobro de la factura de oficina que el recorrido de la etapa 1 no pisa (feature 036, T445): varios medios con vueltas y descuentos,
 /// la venta a crédito, los rechazos, la respuesta que se demora o se pierde, la caja sin abrir, la impresión, los documentos que se traen y la ventana
-/// independiente. Además de lo que se ve, comprueba lo que se manda: la ruta, el cuerpo y la clave de operación.
+/// independiente. Además de lo que se ve, comprueba lo que se manda: la ruta, el cuerpo y la clave de operación. La versión con el kit (T446) hace los
+/// mismos recorridos en <see cref="CobroDeLaFacturaConElKitRecorrido"/>: cambia cómo se encuentra cada cosa, no lo que se espera.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
-public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cobro-de-la-factura")
+public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cobro-de-la-factura")
 {
     private const string CampoDelProducto = "#factura-producto";
     private const string ValorDelAbono = "input[id^='valor-del-abono']";
@@ -29,11 +30,14 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
     private PilotoComercial _coop = null!;
     private Escrituras _mandado = null!;
 
+    /// <summary>Si se recorre la versión con el kit, detrás del interruptor «nueva-factura».</summary>
+    protected virtual bool ConElKit => false;
+
     private ILocator Contenido => Pagina.Locator(".erp-content");
-    private ILocator Titulo => Contenido.Locator(".page-header h3");
+    private ILocator Titulo => Contenido.Locator(".page-header h1, .page-header h3");
     private ILocator Lineas => Contenido.Locator(".lineas-comerciales table.data-grid tbody tr[data-linea]");
     private ILocator Pie => Contenido.Locator(".ventana-pie");
-    private ILocator PagosRegistrados => Dialogo.Locator("table.tabla-de-pagos tbody tr");
+    private ILocator PagosRegistrados => Dialogo.Locator(ConElKit ? ".panel-de-medios .kit-tabla-detalle tbody tr" : "table.tabla-de-pagos tbody tr");
     private ILocator SinVentanas => Pagina.Locator(".e-dialog.e-popup-open");
 
     // ------------------------------------------------------------------------------------------ lo común --
@@ -41,6 +45,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
     private async Task AbrirLaFacturaAsync(Func<Task>? antes = null, bool conCaja = true)
     {
         _coop = await PilotoComercial.DeLosCobrosAsync(Producto, "nf");
+        await VentanasDelUsuarioAsync(_coop, ConElKit ? "[\"nueva-factura\"]" : "[]");
         await EntrarAsync(_coop.Administrador);
         _mandado = new Escrituras(Pagina);
         if (antes is not null) await antes();
@@ -48,7 +53,8 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         // Sin caja abierta, recién entrado, hoy el cursor no llega solo al producto: la factura carga antes que los permisos (reportado en el PR).
         if (conCaja) await CursorEnAsync(CampoDelProducto, "al llegar a la factura");
         else await ListaAsync();
-        await Contenido.Locator("label", new() { HasText = "Bodega *" }).Locator("select").SelectOptionAsync(new SelectOptionValue { Label = "PV1 · Punto de venta 1" });
+        if (ConElKit) await CamposDelKit.ElegirAsync(Contenido, "Bodega", "PV1 · Punto de venta 1");
+        else await Contenido.Locator("label", new() { HasText = "Bodega *" }).Locator("select").SelectOptionAsync(new SelectOptionValue { Label = "PV1 · Punto de venta 1" });
         await PonerCursorAsync(CampoDelProducto);
     }
 
@@ -104,7 +110,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         if (valor.Length > 0) await DigitarValorAsync(valor, $"valor con {medio}");
         await TeclaAsync("Enter");
         await CursorEnAsync(Barra, "Enter en el valor");
-        var marcado = Dialogo.Locator(".boton-de-medio.marcado");
+        var marcado = Dialogo.Locator(ConElKit ? "[data-medio=marcado]" : ".boton-de-medio.marcado");
         for (var i = 0; i < 12 && !(await marcado.InnerTextAsync()).Trim().EndsWith(medio, StringComparison.Ordinal); i++)
         {
             var antes = await marcado.InnerTextAsync();
@@ -113,7 +119,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         }
         await Expect(marcado).ToContainTextAsync(medio);
         var cuantos = await PagosRegistrados.CountAsync();
-        await TeclaAsync("Enter");
+        await EnterPensadoAsync();
         await Expect(PagosRegistrados).ToHaveCountAsync(cuantos + 1);
     }
 
@@ -125,9 +131,16 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await CerrarConEscAsync("los medios de pago");
     }
 
+    /// <summary>Un Enter a propósito. Con el kit, el que llega pegado al que movió el cursor no cuenta (<c>data-sin-rebote</c>).</summary>
+    private async Task EnterPensadoAsync()
+    {
+        if (ConElKit) await Task.Delay(300);
+        await TeclaAsync("Enter");
+    }
+
     private async Task DatoDelPagoAsync(string etiqueta, string valor)
     {
-        var campo = Dialogo.Locator(".pago-de-medio label.campo", new() { HasTextRegex = new Regex("^\\s*" + Regex.Escape(etiqueta)) }).Locator("input").First;
+        var campo = ConElKit ? CamposDelKit.Entrada(Dialogo.Locator(".pago-de-medio"), etiqueta, empieza: true) : Dialogo.Locator(".pago-de-medio label.campo", new() { HasTextRegex = new Regex("^\\s*" + Regex.Escape(etiqueta)) }).Locator("input").First;
         await campo.FillAsync(valor);
         await campo.BlurAsync();
     }
@@ -138,6 +151,8 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await Expect(SinVentanas).ToHaveCountAsync(0);
         await CursorEnAsync("#factura-nueva", "la factura confirmada");
     }
+
+    private string Foto(string nombreDeLaFoto) => ConElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto;
 
     private static decimal Cifra(JsonNode? valor) => valor!.GetValue<JsonElement>().GetDecimal();
 
@@ -159,7 +174,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
 
         // El descuento al total, en «Más datos».
         await Contenido.Locator("details.mas-datos summary").ClickAsync();
-        var alTotal = Contenido.Locator("label", new() { HasText = "Descuento al total (%)" }).Locator("input");
+        var alTotal = ConElKit ? CamposDelKit.Entrada(Contenido, "Descuento al total (%)") : Contenido.Locator("label", new() { HasText = "Descuento al total (%)" }).Locator("input");
         await alTotal.FillAsync("10");
         await alTotal.BlurAsync();
         await GuardadaAsync();
@@ -180,7 +195,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
 
         // Transferencia: exige la referencia y el cursor cae en ella.
         await AbonoAsync("30000", "Transferencia");
-        await CursorDentroDeAsync("label", "Referencia", "Enter en la transferencia");
+        await CursorDentroDeAsync(ConElKit ? ".kit-campo" : "label", "Referencia", "Enter en la transferencia");
         await Expect(PagosRegistrados.Nth(1)).ToContainTextAsync("Falta la referencia");
         await Expect(cobro.Locator(".aviso-alerta")).ToContainTextAsync("Faltan");
         await DigitarAsync("TR-9001", "referencia de la transferencia");
@@ -200,7 +215,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await AbonoAsync("100000", "Efectivo");
         await CursorEnAsync(BotonDeConfirmar, "Enter en el efectivo");
         await Expect(cobro.Locator(".cobro-vueltas strong")).ToHaveTextAsync((50_000m + 100_000m - aPagar).ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO")));
-        await CapturaDeAsync(cobro, "varios-medios");
+        await CapturaDeAsync(cobro, Foto("varios-medios"));
         var efectivo = PagosRegistrados.Nth(2).Locator("input");
         await efectivo.FocusAsync();
         await TeclaAsync("Alt+0");
@@ -257,7 +272,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
 
         // Enter abre una nueva, limpia y con el cursor en el producto.
         await PonerCursorAsync("#factura-nueva");
-        await TeclaAsync("Enter");
+        await EnterPensadoAsync();
         await CursorEnAsync(CampoDelProducto, "Enter en «Nueva factura»");
         await Expect(Lineas).ToHaveCountAsync(0);
         _mandado.Guardar("factura-varios-medios");
@@ -290,7 +305,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await DatoDelPagoAsync("Cuotas", "4");
         await ListaAsync();
         await Expect(datos).ToContainTextAsync("Cuotas cada 30 días");
-        await CapturaDeAsync(cobro, "a-credito", [datos.Locator("input[type=date]"), RenglonesConFecha(datos)]);
+        await CapturaDeAsync(cobro, Foto("a-credito"), [datos.Locator("input[type=date], .e-date-wrapper"), RenglonesConFecha(datos)]);
 
         await TeclaAsync("F10");
         await Expect(Contenido.Locator(".info-card.ventana-aviso")).ToContainTextAsync("El crédito quedó esperando la aprobación");
@@ -328,7 +343,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await AvisoAsync("La venta no se puede contabilizar: corrija lo indicado.");
         await ListaAsync();
         await Expect(PagosRegistrados).ToHaveCountAsync(1);
-        await CapturaDeAsync(cobro, "rechazo-contable");
+        await CapturaDeAsync(cobro, Foto("rechazo-contable"));
         await VolverALaFacturaAsync();
         await Expect(Contenido.Locator(".ventana-aviso")).ToContainTextAsync("Contabilidad no puede contabilizar esta factura:");
 
@@ -469,7 +484,7 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await CursorEnAsync(ValorDelAbono, "F10");
         await ListaAsync();
         await DosVecesAsync("Enter", separacionMs);
-        await ContarLoQuePasoAsync($"Dos Enter en el valor, a {separacionMs} ms");
+        await ContarLoQuePasoAsync($"Dos Enter en el valor, a {separacionMs} ms", pagosConElKit: 0);
     }
 
     [Theory]
@@ -486,10 +501,10 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         await CursorEnAsync(Barra, "Enter en el valor");
         await Task.Delay(300);
         await DosVecesAsync("Enter", separacionMs);
-        await ContarLoQuePasoAsync($"Dos Enter en el medio, a {separacionMs} ms");
+        await ContarLoQuePasoAsync($"Dos Enter en el medio, a {separacionMs} ms", pagosConElKit: 1);
     }
 
-    private async Task ContarLoQuePasoAsync(string que)
+    private async Task ContarLoQuePasoAsync(string que, int pagosConElKit)
     {
         await Task.Delay(1_500);
         await ListaAsync();
@@ -497,6 +512,9 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         var pagos = await SinVentanas.CountAsync() == 0 ? "cobro cerrado" : $"{await PagosRegistrados.CountAsync()} pago(s)";
         Salida.WriteLine($"{que}: {confirmadas} confirmación(es), {pagos}; el cursor, en «{await Teclado.FocoAsync(Pagina)}».");
         confirmadas.Should().BeLessThanOrEqualTo(1, "una venta no se cobra dos veces");
+        if (!ConElKit) return;
+        confirmadas.Should().Be(0, "con el kit, el Enter pegado al anterior no confirma");
+        await Expect(PagosRegistrados).ToHaveCountAsync(pagosConElKit);
     }
 
     [Fact]
@@ -558,9 +576,16 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         var traer = await DialogoAbiertoAsync("F8 (traer documento)");
         await traer.Locator("[role=tab]", new() { HasText = "Cotizaciones" }).ClickAsync();
         await ListaAsync();
-        var fila = traer.Locator("table.data-grid tbody tr", new() { HasText = cotizacion });
+        // En el kit la otra pestaña sigue en la página, escondida; mientras una se desliza y llega la otra se ven las dos.
+        var fila = traer.Locator("table.data-grid:visible tbody tr").Filter(new() { Has = Pagina.Locator("td", new() { HasTextRegex = new Regex($"^\\s*{Regex.Escape(cotizacion)}\\s*$") }) });
+        await Expect(fila).ToHaveCountAsync(1);
         // «Doble clic o Enter sobre una fila la carga»: en la factura de hoy Enter no la carga, se lo queda el atajo «nueva factura» (reportado en el PR).
-        await fila.Locator("td").First.DblClickAsync();
+        if (ConElKit)
+        {
+            await fila.FocusAsync();
+            await TeclaAsync("Enter");
+        }
+        else await fila.Locator("td").First.DblClickAsync();
         await AvisoAsync("con sus precios (1 línea(s)). Puede cambiar lo que necesite.");
         await Expect(SinVentanas).ToHaveCountAsync(0);
         await CursorEnAsync(CampoDelProducto, "la cotización cargada");
@@ -572,7 +597,10 @@ public sealed class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOu
         traer = await DialogoAbiertoAsync("F8 (traer documento)");
         await traer.Locator("[role=tab]", new() { HasText = "Remisiones" }).ClickAsync();
         await ListaAsync();
-        await traer.Locator("table.data-grid tbody tr", new() { HasText = remision }).Locator("input[type=checkbox]").CheckAsync();
+        var casilla = traer.Locator("table.data-grid:visible tbody tr").Filter(new() { Has = Pagina.Locator("td", new() { HasTextRegex = new Regex($"^\\s*{Regex.Escape(remision)}\\s*$") }) }).Locator(ConElKit ? ".e-frame" : "input[type=checkbox]");
+        await Expect(casilla).ToHaveCountAsync(1);
+        if (ConElKit) await casilla.ClickAsync();
+        else await casilla.CheckAsync();
         await traer.Locator("button.e-primary", new() { HasText = "Traer las elegidas (1)" }).ClickAsync();
         await Expect(SinVentanas).ToHaveCountAsync(0);
         await CursorEnAsync("#linea-0-cantidad", "la remisión traída");

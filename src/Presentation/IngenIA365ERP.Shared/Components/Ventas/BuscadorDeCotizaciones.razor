@@ -12,18 +12,18 @@
    «Cargar» la cargan. *@
 <div data-zona-teclado class="buscador-de-cotizaciones">
     <p class="texto-apoyo">@Explicacion</p>
-    <FiltrosDeCotizaciones Filtro="@_filtro" Estados="@EstadosDelBuscador" IdDelNumero="@IdDelNumero" SoloElCliente="@SoloElClienteActivo" Cambio="@BuscarDesdeElInicioAsync" />
+    <FiltrosDeCotizaciones Filtro="@_estado.Filtro" Estados="@EstadoDelBuscadorDeCotizaciones.Estados" IdDelNumero="@IdDelNumero" SoloElCliente="@_estado.SoloElClienteActivo" Cambio="@_estado.BuscarDesdeElInicioAsync" />
     @if (Cliente is not null)
     {
         <label class="campo-check">
-            <input type="checkbox" @bind="_soloElCliente" @bind:after="BuscarDesdeElInicioAsync" />
+            <input type="checkbox" @bind="_estado.SoloElCliente" @bind:after="_estado.BuscarDesdeElInicioAsync" />
             Sólo las del cliente de la venta
         </label>
     }
-    <IndicadorDeCarga Cargando="@(_carga.Activa || Ocupado)">
-        @if (_halladas.Count == 0)
+    <IndicadorDeCarga Cargando="@(_estado.Carga.Activa || Ocupado)">
+        @if (_estado.Halladas.Count == 0)
         {
-            <p class="texto-tenue">@(_carga.Activa ? "" : "No hay cotizaciones con estos filtros.")</p>
+            <p class="texto-tenue">@(_estado.Carga.Activa ? "" : "No hay cotizaciones con estos filtros.")</p>
         }
         else
         {
@@ -31,12 +31,12 @@
                 <table class="data-grid">
                     <thead><tr><th>Número</th><th>Fecha</th><th>Cliente</th><th>Hecha por</th><th>Vendedor</th><th>Vigencia</th><th class="numero">Total</th><th></th></tr></thead>
                     <tbody>
-                        @foreach (var c in _halladas)
+                        @foreach (var c in _estado.Halladas)
                         {
                             var cotizacion = c;
-                            var vencida = c.ValidUntil is { } v && v < (Fecha ?? DateOnly.FromDateTime(DateTime.Today));
-                            <tr class="@(_marcada == c.DocumentPublicId ? "fila-seleccionada" : "")" tabindex="0" data-enter="propio"
-                                @onclick="@(() => _marcada = cotizacion.DocumentPublicId)"
+                            var vencida = EstadoDelBuscadorDeCotizaciones.EstaVencida(c, Fecha);
+                            <tr class="@(_estado.Marcada == c.DocumentPublicId ? "fila-seleccionada" : "")" tabindex="0" data-enter="propio"
+                                @onclick="@(() => _estado.Marcada = cotizacion.DocumentPublicId)"
                                 @ondblclick="@(() => CargarAsync(cotizacion))"
                                 @onkeydown="@(e => e.Key == "Enter" ? CargarAsync(cotizacion) : Task.CompletedTask)">
                                 <td>@c.Numero</td>
@@ -44,7 +44,7 @@
                                 <td>@c.CounterpartyName</td>
                                 <td>@(c.CreatedByName ?? "—")</td>
                                 <td>@(c.SalespersonName ?? "—")</td>
-                                <td class="@(vencida ? "texto-alerta" : "")">@(c.Status != TextosDeVentas.EstadoConfirmado ? TextosDeVentas.EstadoDeCotizacion(c.Status, c.ValidUntil, Fecha ?? DateOnly.FromDateTime(DateTime.Today)) : c.ValidUntil is { } hasta ? (vencida ? $"Vencida el {hasta:dd/MM/yyyy} (precios de hoy)" : $"Vigente hasta {hasta:dd/MM/yyyy}") : "—")</td>
+                                <td class="@(vencida ? "texto-alerta" : "")">@EstadoDelBuscadorDeCotizaciones.Vigencia(c, Fecha)</td>
                                 <td class="numero">@c.Total.ToString("N0")</td>
                                 <td><SfButton CssClass="e-primary e-small" Disabled="@(Ocupado || c.Status != TextosDeVentas.EstadoConfirmado)" OnClick="@(() => CargarAsync(cotizacion))">Cargar</SfButton></td>
                             </tr>
@@ -52,7 +52,7 @@
                     </tbody>
                 </table>
             </div>
-            <Paginador Pagina="@_pagina" Total="@_total" Tamano="@TamanoDePagina" Cambia="@IrAPaginaAsync" />
+            <Paginador Pagina="@_estado.Pagina" Total="@_estado.Total" Tamano="@EstadoDelBuscadorDeCotizaciones.TamanoDePagina" Cambia="@_estado.IrAPaginaAsync" />
         }
     </IndicadorDeCarga>
 </div>
@@ -76,57 +76,16 @@
     /// <summary>La cotización elegida: la carga la pantalla.</summary>
     [Parameter] public EventCallback<ResumenDeVentaDto> Cargar { get; set; }
 
-    private const int TamanoDePagina = 10;
+    // 036 (T446): la lógica está en EstadoDelBuscadorDeCotizaciones, la misma de la versión con el kit; aquí sólo se dibuja.
+    private EstadoDelBuscadorDeCotizaciones _estado = default!;
 
-    /// <summary>Sólo se cargan las confirmadas: el buscador no ofrece borradores ni anuladas.</summary>
-    private static readonly IReadOnlyList<(string, string)> EstadosDelBuscador =
-    [
-        (FiltroDeCotizaciones.Confirmada, "Vigentes y vencidas"),
-        (FiltroDeCotizaciones.Vigente, "Sólo vigentes"),
-        (FiltroDeCotizaciones.Vencida, "Sólo vencidas"),
-    ];
-
-    private readonly EstadoDeCarga _carga = new();
-    private readonly FiltroDeCotizaciones _filtro = new(FiltroDeCotizaciones.Confirmada);
-    private List<ResumenDeVentaDto> _halladas = [];
-    private bool _soloElCliente = true;
-    private int _pagina = 1;
-    private long _total;
-    private Guid? _marcada;
-
-    private bool SoloElClienteActivo => Cliente is not null && _soloElCliente;
-
-    protected override Task OnInitializedAsync() => BuscarAsync();
-
-    private Task BuscarDesdeElInicioAsync()
+    protected override Task OnInitializedAsync()
     {
-        _pagina = 1;
-        return BuscarAsync();
+        _estado = new EstadoDelBuscadorDeCotizaciones(Ventas, Notification, StateHasChanged) { Cliente = Cliente };
+        return _estado.BuscarAsync();
     }
 
-    private Task IrAPaginaAsync(int pagina)
-    {
-        _pagina = Math.Max(1, pagina);
-        return BuscarAsync();
-    }
+    protected override void OnParametersSet() => _estado.Cliente = Cliente;
 
-    private async Task BuscarAsync()
-    {
-        using var carga = _carga.Iniciar();
-        // Con número se busca en todas las del cliente o no: el número manda.
-        var persona = SoloElClienteActivo && _filtro.Numero is null ? Cliente : null;
-        var r = await Ventas.ListarDocumentosAsync(_filtro.ParaLaApi(_pagina, TamanoDePagina, persona));
-        _halladas = r.IsSuccess ? [.. r.Value!.Items] : [];
-        _total = r.IsSuccess ? r.Value!.TotalCount : 0;
-        _marcada = _halladas.Count == 1 ? _halladas[0].DocumentPublicId : _marcada;
-        if (!r.IsSuccess) await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron consultar las cotizaciones.");
-        StateHasChanged();
-    }
-
-    private async Task CargarAsync(ResumenDeVentaDto cotizacion)
-    {
-        if (Ocupado || cotizacion.Status != TextosDeVentas.EstadoConfirmado) return;
-        _marcada = cotizacion.DocumentPublicId;
-        await Cargar.InvokeAsync(cotizacion);
-    }
+    private Task CargarAsync(ResumenDeVentaDto cotizacion) => _estado.SePuedeCargar(cotizacion, Ocupado) ? Cargar.InvokeAsync(cotizacion) : Task.CompletedTask;
 }

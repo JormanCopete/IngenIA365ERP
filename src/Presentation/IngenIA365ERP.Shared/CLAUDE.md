@@ -102,7 +102,7 @@ escriba fuera del kit lo cumple a mano:
   `data-enter="avanza"` (tiene teclas propias y deja avanzar). Lo exige `LosCamposConTeclasPropiasLoDicen`.
 - **F1** muestra la ayuda del campo: `data-ayuda="…"` o el parámetro `Ayuda` del componente.
 - Otras marcas: `data-siguiente` (a dónde va Enter), `data-lector="#campo"` (a dónde va lo que lee el lector de códigos),
-  `data-linea` (una línea de un documento), `data-prevenir` (teclas que no debe tomar el navegador). Al entrar a un campo su
+  `data-linea` (una línea de un documento), `data-prevenir` (teclas que no debe tomar el navegador), `data-sin-rebote` (no cuenta el Enter pegado al que trajo el cursor). Al entrar a un campo su
   contenido queda seleccionado.
 - **Esc cierra, nunca cancela una operación.** Las teclas de función de la Caja y del punto de venta están reservadas en
   `wwwroot/js/pos.js`; una pantalla con atajos los muestra con `BarraDeAtajos`.

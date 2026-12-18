@@ -1,0 +1,33 @@
+@* Feature 036 (T446): lo que se dice arriba de la factura, con el kit: la caja de otro día o sin abrir, lo que impediría confirmarla y de qué documentos viene. *@
+@if (HayAvisos)
+{
+    <div class="ventana-aviso">
+        <AvisoSesionDeOtroDia Dia="@Estado.Sesion?.OperatingDate" UrlParaCerrar="@($"/pos/sesiones/{Estado.Sesion?.CashSessionPublicId}/cierre")" />
+        @if (RechazoALaVista is { } rechazo)
+        {
+            <div class="aviso aviso-alerta" role="alert"><b>Contabilidad no puede contabilizar esta factura:</b><ul>@foreach (var h in rechazo) { <li>@DialogoDeCobro.TextoDelHallazgo(h)</li> }</ul></div>
+        }
+        @if (Estado.Documento?.Issues is { Count: > 0 } hallazgos)
+        {
+            <div class="aviso aviso-alerta"><b>Lo que hoy impediría confirmarla:</b><ul>@foreach (var h in hallazgos) { <li>@(h.LineNumber is { } n ? $"Línea {n}: " : "")@h.Message</li> }</ul></div>
+        }
+        @if (Estado.Sesion is null)
+        {
+            <p class="aviso aviso-info">No tiene una sesión de caja abierta: los pagos que se arquean (efectivo, tarjetas) no se pueden registrar hasta abrirla.</p>
+        }
+        @if (Estado.Origenes.Count > 0)
+        {
+            <p class="texto-apoyo">@(Estado.DesdeRemisiones ? "Factura desde las remisiones" : "Factura desde") @string.Join(", ", Estado.Origenes.Select(o => o.DisplayNumber ?? "(sin número)")).
+                @(Estado.DesdeRemisiones ? "Se factura lo pendiente de cada línea: para facturar en parte baje la cantidad (al precio de la remisión)." : "")</p>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeVenta Estado { get; set; } = default!;
+
+    private IReadOnlyList<HallazgoDeValidacionPreviaDto>? RechazoALaVista => Estado.Cobro is { Visible: false, RechazoContable: { Count: > 0 } rechazo } ? rechazo : null;
+
+    private bool HayAvisos => RechazoALaVista is not null || Estado.Documento?.Issues is { Count: > 0 } || Estado.Origenes.Count > 0
+        || Estado.Sesion is not { } sesion || DiaDeCaja.EsDeUnDiaAnterior(sesion.OperatingDate, DiaDeCaja.Hoy());
+}

@@ -19,6 +19,15 @@
     /// <summary>Cómo se guarda en la línea lo digitado; sin él, la columna es de sólo lectura. Sólo para columnas de números.</summary>
     [Parameter] public System.Action<TLinea, decimal>? Editar { get; set; }
 
+    /// <summary>Como <see cref="Editar"/>, cuando dejar la celda vacía quiere decir algo (T446: sin precio, el de la lista): llega nulo.</summary>
+    [Parameter] public System.Action<TLinea, decimal?>? EditarOVacio { get; set; }
+
+    /// <summary>Lo que se lee en la celda vacía (T446: el precio de la lista).</summary>
+    [Parameter] public Func<TLinea, string?>? SiVacia { get; set; }
+
+    /// <summary>Las líneas donde esta celda se ve pero no se digita (T446: el descuento de una línea en promoción).</summary>
+    [Parameter] public Func<TLinea, bool>? Bloqueada { get; set; }
+
     /// <summary>La parte final del id de su celda editable («cantidad», «precio»). Por defecto, el título en minúsculas.</summary>
     [Parameter] public string? Clave { get; set; }
 
@@ -43,19 +52,24 @@
     {
         if (Lineas is null)
             throw new InvalidOperationException("ColumnaDeLinea va dentro de unas LineasDeDocumento.");
-        if (Editar is not null && !MedidasDelKit.EsNumerica(Formato))
+        if (SeDigita && !MedidasDelKit.EsNumerica(Formato))
             throw new InvalidOperationException($"La columna «{Titulo}» se edita con Editar sólo si es de números; lo demás va con un contenido propio.");
         Lineas.Agregar(this);
     }
 
     protected override bool ShouldRender() => false;
 
+    private bool SeDigita => Editar is not null || EditarOVacio is not null;
+
+    /// <summary>Lo que se ve en su celda de una línea: con la Huella, la fila se vuelve a dibujar si cambia.</summary>
+    internal string LoQueSeVeDe(TLinea linea) => $"{Valor?.Invoke(linea)}|{SiVacia?.Invoke(linea)}|{Bloqueada?.Invoke(linea)}";
+
     private string ClaveDeCelda => Clave ?? Titulo.ToLowerInvariant().Replace(' ', '-');
 
     internal string? Clase => MedidasDelKit.EsNumerica(Formato) ? "numero" : null;
 
     /// <summary>Lo que de la columna se ve en cada fila: si cambia, se vuelven a dibujar todas.</summary>
-    internal string Firma => $"{ClaveDeCelda}|{Titulo}|{Formato}|{DecimalesAlDigitar}|{Ayuda}|{Lector}|{Editar is not null}|{ChildContent is not null}";
+    internal string Firma => $"{ClaveDeCelda}|{Titulo}|{Formato}|{DecimalesAlDigitar}|{Ayuda}|{Lector}|{SeDigita}|{ChildContent is not null}";
 
     private int DecimalesAlDigitar => Decimales ?? Formato switch
     {
@@ -70,19 +84,26 @@
         {
             @ChildContent(linea)
         }
-        else if (editable && Editar is not null && Lineas is not null)
+        else if (editable && SeDigita && Lineas is not null)
         {
             var atributos = new Dictionary<string, object> { ["aria-label"] = $"{Titulo} de la línea {indice + 1}" };
             if (Lector) atributos["data-lector"] = "#" + Lineas.Entrada;
             <CampoDeValor Id="@Lineas.IdDeCelda(indice, ClaveDeCelda)" Valor="@NumeroDe(linea)" Decimales="@DecimalesAlDigitar"
                           DecimalesSoloSiHay="@(Formato == FormatoDeColumna.Cantidad)" EsCantidad="@(Formato == FormatoDeColumna.Cantidad)" Ayuda="@Ayuda"
-                          ValorChanged="@(v => Lineas.CambiarAsync(linea, () => Editar(linea, v ?? 0m)))" @attributes="atributos" />
+                          Placeholder="@SiVacia?.Invoke(linea)" Deshabilitado="@(Bloqueada?.Invoke(linea) == true)"
+                          ValorChanged="@(v => Lineas.CambiarAsync(linea, () => Digitar(linea, v)))" @attributes="atributos" />
         }
         else
         {
             @MedidasDelKit.TextoDe(Valor?.Invoke(linea), Formato)
         }
     };
+
+    private void Digitar(TLinea linea, decimal? valor)
+    {
+        if (EditarOVacio is not null) EditarOVacio(linea, valor);
+        else Editar?.Invoke(linea, valor ?? 0m);
+    }
 
     internal string TotalDe(IEnumerable<TLinea> lineas) => MedidasDelKit.TextoDe(lineas.Sum(l => NumeroDe(l) ?? 0m), Formato);
 

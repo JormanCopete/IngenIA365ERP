@@ -37,11 +37,29 @@
     /// <summary>El id (sin #) del campo donde se agrega una línea: a él vuelve Enter desde el último campo y va lo que lee el lector.</summary>
     [Parameter, EditorRequired] public string Entrada { get; set; } = "";
 
-    /// <summary>El prefijo de los id de las celdas: la celda de la columna «cantidad» de la línea 3 es <c>{Prefijo}-linea-3-cantidad</c>.</summary>
+    /// <summary>El prefijo de los id de las celdas: la celda de la columna «cantidad» de la línea 3 es <c>{Prefijo}-linea-3-cantidad</c>; sin prefijo, <c>linea-3-cantidad</c>.</summary>
     [Parameter] public string Prefijo { get; set; } = "lineas";
 
     /// <summary>Ctrl+Supr en la fila quita la línea. Falso cuando la pantalla tiene la tecla en su tabla de comandos (si no, quitaría dos).</summary>
     [Parameter] public bool CtrlSuprEnLaFila { get; set; } = true;
+
+    /// <summary>Falso cuando las líneas se digitan pero no se quitan (T446: la factura desde remisiones).</summary>
+    [Parameter] public bool SePuedenQuitar { get; set; } = true;
+
+    /// <summary>
+    /// Quien quita la línea es la pantalla, que recibe su índice (T446: su clase de estado también cuenta el cambio). Sin él, la quita el componente y
+    /// avisa con <see cref="Cambio"/>. El cursor va igual al campo de entrada.
+    /// </summary>
+    [Parameter] public EventCallback<int> AlQuitar { get; set; }
+
+    /// <summary>La línea donde está el cursor, cuando la lleva la pantalla (su Ctrl+Supr la quita); nulo, la lleva el componente.</summary>
+    [Parameter] public int? Activa { get; set; }
+
+    /// <summary>El cursor entró a otra línea (−1: a ninguna).</summary>
+    [Parameter] public EventCallback<int> ActivaChanged { get; set; }
+
+    /// <summary>A dónde lleva Enter desde el último campo de la línea, si no es al campo de entrada (T446: a la línea siguiente).</summary>
+    [Parameter] public Func<int, string>? Siguiente { get; set; }
 
     /// <summary>Cualquier cambio de las líneas: un valor, quitar una.</summary>
     [Parameter] public EventCallback Cambio { get; set; }
@@ -51,6 +69,9 @@
 
     /// <summary>Lo que se agrega al pie, después de los totales.</summary>
     [Parameter] public string? Resumen { get; set; }
+
+    /// <summary>El pie con cuántas líneas hay y los totales de sus columnas. Falso donde la ventana ya pone los totales en su pie (T446).</summary>
+    [Parameter] public bool ConPie { get; set; } = true;
 
     /// <summary>Las líneas que piden atención (sin producto, sin unidad): se ven en amarillo.</summary>
     [Parameter] public Func<TLinea, bool>? EnAlerta { get; set; }
@@ -83,7 +104,9 @@
     public int LineaActiva { get; private set; } = -1;
 
     /// <summary>El id de la celda editable de la columna <paramref name="clave"/> en la línea <paramref name="indice"/>.</summary>
-    public string IdDeCelda(int indice, string clave) => $"{Prefijo}-linea-{indice}-{clave}";
+    public string IdDeCelda(int indice, string clave) => Prefijo.Length == 0 ? $"linea-{indice}-{clave}" : $"{Prefijo}-linea-{indice}-{clave}";
+
+    internal string SiguienteDe(int indice) => Siguiente?.Invoke(indice) ?? "#" + Entrada;
 
     /// <summary>Lleva el foco a la celda editable de la columna <paramref name="clave"/> de la línea <paramref name="indice"/> en el próximo pintado.</summary>
     public void EnfocarCelda(int indice, string clave) => _enfocar = "#" + IdDeCelda(indice, clave);
@@ -94,12 +117,13 @@
     /// <summary>Quita la línea <paramref name="indice"/> y devuelve el foco al campo de entrada.</summary>
     public async Task QuitarAsync(int indice)
     {
-        if (indice < 0 || indice >= Lineas.Count) return;
-        Lineas.RemoveAt(indice);
+        if (!SePuedenQuitar || indice < 0 || indice >= Lineas.Count) return;
+        if (!AlQuitar.HasDelegate) Lineas.RemoveAt(indice);
         LineaActiva = -1;
         _enfocar = "#" + Entrada;
         StateHasChanged();
-        await Cambio.InvokeAsync();
+        await ActivaChanged.InvokeAsync(-1);
+        await (AlQuitar.HasDelegate ? AlQuitar.InvokeAsync(indice) : Cambio.InvokeAsync());
     }
 
     /// <summary>Ctrl+Supr de la tabla de comandos de la pantalla: quita la línea donde está el foco.</summary>
@@ -128,11 +152,12 @@
     }
 
     /// <summary>El foco entró a la línea: se pintan la que lo tenía y ésta.</summary>
-    internal void Activar(int indice)
+    internal Task ActivarAsync(int indice)
     {
-        if (LineaActiva == indice) return;
+        if (LineaActiva == indice) return Task.CompletedTask;
         LineaActiva = indice;
         StateHasChanged();
+        return ActivaChanged.InvokeAsync(indice);
     }
 
     internal async Task CambiarAsync(TLinea linea, System.Action cambio)
@@ -171,13 +196,13 @@
                             {
                                 <th scope="col" class="@columna.Clase" title="@columna.Ayuda">@columna.Titulo</th>
                             }
-                            @if (Editable) { <th scope="col"><span class="visualmente-oculto">@(Filas is null ? "Quitar" : "Acciones")</span></th> }
+                            @if (Editable && SePuedenQuitar) { <th scope="col"><span class="visualmente-oculto">@(Filas is null ? "Quitar" : "Acciones")</span></th> }
                         </tr>
                     </thead>
                     <tbody>
                         @if (Lineas.Count == 0)
                         {
-                            <tr class="kit-sin-filas"><td colspan="@(columnas.Count + (Editable ? 2 : 1))">@SinLineas</td></tr>
+                            <tr class="kit-sin-filas"><td colspan="@(columnas.Count + (Editable && SePuedenQuitar ? 2 : 1))">@SinLineas</td></tr>
                         }
                         @Filas
                         @for (var i = 0; Filas is null && i < Lineas.Count; i++)
@@ -187,7 +212,7 @@
                     </tbody>
                 </table>
             </div>
-            @if (Lineas.Count > 0 && Filas is null)
+            @if (ConPie && Lineas.Count > 0 && Filas is null)
             {
                 <p class="texto-tenue kit-lineas-pie">@Pie(columnas)</p>
             }
@@ -227,6 +252,7 @@
     /// </summary>
     protected override void OnParametersSet()
     {
+        if (Activa is { } activa) LineaActiva = activa;
         if (ReferenceEquals(_lista, Lineas)) return;
         _lista = Lineas;
         var nuevas = new HashSet<object>(Lineas.OfType<object>(), ReferenceEqualityComparer.Instance);

@@ -1,0 +1,93 @@
+@inject VentasClient Ventas
+@inject INotificationService Notification
+@* Feature 036 (T446): «Cargar cotización» con el kit, para la factura de oficina y el punto de venta, sobre EstadoDelBuscadorDeCotizaciones, la misma clase de la
+   versión de hoy. Al abrir lista las confirmadas más recientes —las del cliente de la venta, con una casilla para ver todas— y se filtran por número, cliente,
+   usuario, fechas y vigencia. Clic en una fila la marca; doble clic, Enter sobre la fila o «Cargar» la cargan. *@
+<div data-zona-teclado class="buscador-de-cotizaciones">
+    <p class="texto-apoyo">@Explicacion</p>
+    <ValoresDelFormulario @ref="_valores">
+        <div class="form-grid filtros-de-cotizaciones">
+            <CampoCantidad Id="@IdDelNumero" Etiqueta="Número" Minimo="1" Valor="@_estado.Filtro.Numero" ValorChanged="@(v => FiltrarAsync(() => _estado.Filtro.Numero = (long?)v))" Ayuda="El número de la cotización, sin el prefijo." />
+            <CampoTexto Etiqueta="Cliente" Maximo="80" Placeholder="Documento o nombre" Deshabilitado="@_estado.SoloElClienteActivo" title="@(_estado.SoloElClienteActivo ? "Se buscan sólo las del cliente de la venta" : "")"
+                        Valor="@_estado.Filtro.Cliente" ValorChanged="@(v => FiltrarAsync(() => _estado.Filtro.Cliente = v))" />
+            <CampoTexto Etiqueta="Usuario" Maximo="80" Placeholder="Quien la hizo" Valor="@_estado.Filtro.Usuario" ValorChanged="@(v => FiltrarAsync(() => _estado.Filtro.Usuario = v))" />
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Desde" Valor="@_estado.Filtro.Desde" ValorChanged="@(v => FiltrarAsync(() => _estado.Filtro.Desde = v))" />
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Hasta" Valor="@_estado.Filtro.Hasta" ValorChanged="@(v => FiltrarAsync(() => _estado.Filtro.Hasta = v))" />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Estado" Obligatorio="true" Opciones="@Estados" Valor="@_estado.Filtro.Estado" ValorChanged="@(v => FiltrarAsync(() => _estado.Filtro.Estado = v))" />
+            @if (_estado.Filtro.HayCriterio)
+            {
+                <div class="campo filtros-de-cotizaciones-limpiar">
+                    <Boton Texto="Quitar filtros" Variante="VarianteDeBoton.Plano" Icono="e-icons e-close" AlPulsar="@(() => BuscarAsync(() => _estado.Filtro.Limpiar(Estados[0].Valor)))" />
+                </div>
+            }
+        </div>
+    </ValoresDelFormulario>
+    @if (Cliente is not null)
+    {
+        <CampoCasilla Etiqueta="Sólo las del cliente de la venta" Valor="@_estado.SoloElCliente" ValorChanged="@(v => BuscarAsync(() => _estado.SoloElCliente = v))" />
+    }
+    <TablaDeDetalle TFila="ResumenDeVentaDto" Filas="@_estado.Halladas" Cargando="@(_estado.Carga.Activa || Ocupado)" SinFilas="No hay cotizaciones con estos filtros." Elegida="@Marcada" EnAlerta="@Vencida"
+                    AlElegir="@(c => _estado.Marcada = c.DocumentPublicId)" AlAbrir="@CargarAsync">
+        <ColumnaDeDetalle Titulo="Número" Valor="@(c => c.Numero)" />
+        <ColumnaDeDetalle Titulo="Fecha" Valor="@(c => c.OperationDate)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Cliente" Valor="@(c => c.CounterpartyName)" />
+        <ColumnaDeDetalle Titulo="Hecha por" Valor="@(c => c.CreatedByName ?? "—")" />
+        <ColumnaDeDetalle Titulo="Vendedor" Valor="@(c => c.SalespersonName ?? "—")" />
+        <ColumnaDeDetalle Titulo="Vigencia" Valor="@(c => EstadoDelBuscadorDeCotizaciones.Vigencia(c, Fecha))" />
+        <ColumnaDeDetalle Titulo="Total" Valor="@(c => c.Total)" Formato="FormatoDeColumna.Dinero" />
+        <ColumnaDeDetalle Titulo="" Context="c">
+            @* El clic y Enter del botón son suyos: si llegaran a la fila, la cargaría dos veces. *@
+            <span @onclick:stopPropagation="true" @ondblclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                <Boton Texto="Cargar" Variante="VarianteDeBoton.Principal" Pequeno="true" Deshabilitado="@(Ocupado || c.Status != TextosDeVentas.EstadoConfirmado)" AlPulsar="@(() => CargarAsync(c))" />
+            </span>
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+    <Paginador Pagina="@_estado.Pagina" Total="@_estado.Total" Tamano="@EstadoDelBuscadorDeCotizaciones.TamanoDePagina" Cambia="@_estado.IrAPaginaAsync" />
+</div>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Estados = [.. EstadoDelBuscadorDeCotizaciones.Estados.Select(e => new OpcionDeLista<string>(e.Valor, e.Texto))];
+
+    private EstadoDelBuscadorDeCotizaciones _estado = default!;
+    private ValoresDelFormulario? _valores;
+
+    /// <summary>El <c>id</c> del campo del número: la pantalla lo enfoca al abrir.</summary>
+    [Parameter, EditorRequired] public string IdDelNumero { get; set; } = "";
+
+    /// <summary>El cliente de la venta (su persona); nulo, todas.</summary>
+    [Parameter] public Guid? Cliente { get; set; }
+
+    /// <summary>La fecha de la venta: con ella se dice si la cotización sigue vigente.</summary>
+    [Parameter] public DateOnly? Fecha { get; set; }
+
+    [Parameter] public bool Ocupado { get; set; }
+
+    [Parameter] public string Explicacion { get; set; } = "";
+
+    [Parameter] public EventCallback<ResumenDeVentaDto> Cargar { get; set; }
+
+    private ResumenDeVentaDto? Marcada => _estado.Halladas.FirstOrDefault(c => c.DocumentPublicId == _estado.Marcada);
+
+    protected override Task OnInitializedAsync()
+    {
+        _estado = new EstadoDelBuscadorDeCotizaciones(Ventas, Notification, StateHasChanged) { Cliente = Cliente };
+        return _estado.BuscarAsync();
+    }
+
+    protected override void OnParametersSet() => _estado.Cliente = Cliente;
+
+    private bool Vencida(ResumenDeVentaDto c) => EstadoDelBuscadorDeCotizaciones.EstaVencida(c, Fecha);
+
+    private async Task FiltrarAsync(System.Action cambio)
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se buscó")) await BuscarAsync(cambio);
+    }
+
+    private Task BuscarAsync(System.Action cambio)
+    {
+        cambio();
+        return _estado.BuscarDesdeElInicioAsync();
+    }
+
+    private Task CargarAsync(ResumenDeVentaDto cotizacion) => _estado.SePuedeCargar(cotizacion, Ocupado) ? Cargar.InvokeAsync(cotizacion) : Task.CompletedTask;
+}

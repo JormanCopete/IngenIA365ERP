@@ -3,14 +3,14 @@
    duplicaba la espera al digitar. Sin Huella se dibuja siempre. La usa sólo LineasDeDocumento. *@
 @typeparam TLinea
 @{ _dibujada = DeAhora(); }
-<tr class="@_dibujada.Clase" data-zona-teclado data-linea data-siguiente="@("#" + Tabla.Entrada)" data-enter="avanza"
-    @onfocusin="@(() => Tabla.Activar(Indice))" @onkeydown="@(e => Tabla.TeclaEnLineaAsync(e, Indice))">
+<tr class="@_dibujada.Clase" data-zona-teclado data-linea data-siguiente="@_dibujada.Siguiente" data-enter="avanza"
+    @onfocusin="@(() => Tabla.ActivarAsync(Indice))" @onkeydown="@(e => Tabla.TeclaEnLineaAsync(e, Indice))">
     <td>@(Indice + 1)</td>
     @foreach (var columna in Tabla.Visibles)
     {
         <td class="@columna.Clase">@columna.Celda(Linea, Indice, Tabla.Editable)</td>
     }
-    @if (Tabla.Editable)
+    @if (Tabla.Editable && Tabla.SePuedenQuitar)
     {
         <td>
             <Boton Variante="VarianteDeBoton.Plano" Icono="e-icons e-trash" tabindex="-1" title="Quitar la línea (Ctrl+Supr)"
@@ -28,12 +28,12 @@
     /// Todo lo que se ve en la fila: los valores de las columnas los pone el kit, y lo de los contenidos propios, la Huella de la pantalla.
     /// <c>Digitado</c> cuenta lo digitado en la línea: si la pantalla no acepta un valor y deja el anterior, el campo vuelve a mostrarlo.
     /// </summary>
-    private readonly record struct LoQueSeVe(object? Linea, int Indice, string? Clase, bool Editable, string Entrada, string Columnas, string Valores, object? Propio, int Digitado);
+    private readonly record struct LoQueSeVe(object? Linea, int Indice, string? Clase, bool Editable, bool SePuedenQuitar, string Siguiente, string Entrada, string Columnas, string Valores, object? Propio, int Digitado);
 
     private LoQueSeVe _dibujada;
 
-    private LoQueSeVe DeAhora() => new(Linea, Indice, Tabla.ClaseDeFila(Indice, Linea), Tabla.Editable, Tabla.Entrada, Tabla.FirmaDeLasColumnas,
-        Tabla.Huella is null ? "" : string.Join('\u001f', Tabla.Visibles.Select(c => c.Valor?.Invoke(Linea))), Tabla.Huella?.Invoke(Linea), Tabla.SeguimientoDe(Linea).Digitada);
+    private LoQueSeVe DeAhora() => new(Linea, Indice, Tabla.ClaseDeFila(Indice, Linea), Tabla.Editable, Tabla.SePuedenQuitar, Tabla.SiguienteDe(Indice), Tabla.Entrada, Tabla.FirmaDeLasColumnas,
+        Tabla.Huella is null ? "" : string.Join('\u001f', Tabla.Visibles.Select(c => c.LoQueSeVeDe(Linea))), Tabla.Huella?.Invoke(Linea), Tabla.SeguimientoDe(Linea).Digitada);
 
     protected override bool ShouldRender() => Tabla.Huella is null || DeAhora() != _dibujada;
 }

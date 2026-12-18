@@ -1,0 +1,84 @@
+@* Feature 036 (T446): las líneas de la factura con el kit, sobre LineasDeDocumento. Agregar, sumar lo repetido, el tope de una remisión y la placa los hace
+   LineasDeLaFactura, la misma clase de la versión de hoy. Enter recorre cantidad, precio y descuento y vuelve al producto; desde remisiones, de cantidad en
+   cantidad y al final a «Confirmar». Cada línea se dibuja sólo si cambió algo suyo. *@
+<LineasDeDocumento TLinea="LineaDelCiclo" Lineas="@Estado.Lineas.Todas" Editable="true" SePuedenQuitar="@(!Estado.DesdeRemisiones)" Entrada="factura-producto" Prefijo="" ConPie="false" Huella="@LoQueSeVe"
+                   CtrlSuprEnLaFila="false" Siguiente="@(Estado.DesdeRemisiones ? Estado.Lineas.SiguienteDe : null)" Activa="@Estado.Lineas.Activa" ActivaChanged="@ActivarAsync" AlQuitar="@QuitarAsync"
+                   Cambio="@Cambio"
+                   SinLineas="@(Estado.DesdeRemisiones ? "Guardando para traer lo pendiente de las remisiones…" : "Agregue el primer producto (F2) o traiga una remisión o una cotización (F8): el borrador se guarda solo.")">
+    <ColumnaDeLinea Titulo="Producto" Context="l">@l.Producto@(PorAprobar(l) ? " · descuento por aprobar" : "")</ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Unidad" Context="l">@l.Unidad</ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Lote / serie" Visible="@Estado.Lineas.HayConSeguimiento" Context="l">
+        @if (l.ControlaLote || l.ControlaSerie)
+        {
+            @* La venta es una salida: propone el lote que vence primero y marca vencidos; la serie, con el lector. *@
+            <SelectorDeLote Producto="@l.ProductPublicId" Bodega="@Estado.Bodega" ControlaLote="@l.ControlaLote" ControlaSerie="@l.ControlaSerie" Deshabilitado="@Estado.DesdeRemisiones"
+                            Lote="@l.Lote" LoteChanged="@(v => CambiarAsync(() => Estado.Lineas.Cambiar(() => l.Lote = v)))" Serie="@l.Serie" SerieChanged="@(v => CambiarAsync(() => Estado.Lineas.Cambiar(() => l.Serie = v)))" />
+        }
+    </ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Placa o lateral" Visible="@Estado.Lineas.HayConReferencia" Context="l">
+        @if (Estado.Lineas.PideReferencia(l.ProductPublicId))
+        {
+            var i = Estado.Lineas.Todas.IndexOf(l);
+            <CampoTexto Id="@($"linea-{i}-referencia")" Maximo="40" Placeholder="Placa o lateral" aria-label="@($"Placa o lateral de la línea {i + 1}")" Deshabilitado="@Estado.DesdeRemisiones"
+                        Valor="@ReferenciaConComplemento.Parte(l.Referencia)" ValorChanged="@(v => ResolverAsync(() => Estado.Lineas.ResolverReferenciaAsync(l, v)))" Nota="@l.EtiquetaDeReferencia"
+                        Ayuda="La placa, el lateral (el número que recibe el sistema del proveedor) o el número interno del vehículo de este servicio; si el vehículo no es de la cooperativa, su lateral (letras o números) y después su placa, cualquiera. Sin él la venta no se cobra." />
+            @if (l.FaltaComplemento is not null || ReferenciaConComplemento.Complemento(l.Referencia) is not null)
+            {
+                <CampoTexto Id="@($"linea-{i}-complemento")" Maximo="12" Placeholder="@Estado.Lineas.RotuloDelComplemento(l)" aria-label="@Estado.Lineas.RotuloDelComplemento(l)" Deshabilitado="@Estado.DesdeRemisiones"
+                            Valor="@ReferenciaConComplemento.Complemento(l.Referencia)" ValorChanged="@(v => ResolverAsync(() => Estado.Lineas.ResolverComplementoAsync(l, v)))"
+                            Ayuda="La placa del vehículo que no es de la cooperativa: se envía al sistema del proveedor con el lateral. Sin ella la venta no se confirma." />
+            }
+        }
+    </ColumnaDeLinea>
+    <ColumnaDeLinea TLinea="LineaDelCiclo" Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" EditarOVacio="@Estado.Lineas.CambiarCantidad" Lector="true"
+                    Ayuda="@(Estado.DesdeRemisiones ? "Lo que se factura de esta línea de la remisión: puede bajarlo para facturar en parte. Enter pasa a la línea siguiente." : "La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto.")" />
+    <ColumnaDeLinea TLinea="LineaDelCiclo" Titulo="Precio (vacío: el de la lista)" Clave="precio" Valor="@(l => l.Precio)" Formato="FormatoDeColumna.Dinero" EditarOVacio="@((l, v) => Estado.Lineas.Cambiar(() => l.Precio = v))"
+                    SiVacia="@(l => LecturaDeValor.MontoParaEditar(Estado.Lineas.Guardada(l)?.ListPrice ?? l.PrecioDeLista))" Bloqueada="@(_ => Estado.DesdeRemisiones)"
+                    Ayuda="Vacío usa el precio de la lista que aplica; un precio digitado bajo el tope pide aprobación. Enter pasa al descuento." />
+    <ColumnaDeLinea TLinea="LineaDelCiclo" Titulo="Descuento %" Clave="descuento" Valor="@(l => l.Descuento)" Formato="FormatoDeColumna.Dinero" EditarOVacio="@((l, v) => Estado.Lineas.Cambiar(() => l.Descuento = v))"
+                    Bloqueada="@(l => Estado.DesdeRemisiones || l.ConPromocion)" Ayuda="El descuento de la línea en porcentaje. Enter o Tab vuelven al campo de producto." />
+    <ColumnaDeLinea Titulo="Total" Formato="FormatoDeColumna.Dinero" Context="l">@TotalDe(l)</ColumnaDeLinea>
+</LineasDeDocumento>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeVenta Estado { get; set; } = default!;
+
+    /// <summary>Cambió una línea, o la línea donde está el cursor: la ventana se vuelve a dibujar (el estado de guardado y la barra de comandos).</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    private bool PorAprobar(LineaDelCiclo l) => Estado.Lineas.Guardada(l)?.Discounts.Any(d => d.Approval is { Status: not "Approved" }) == true;
+
+    private string TotalDe(LineaDelCiclo l)
+    {
+        var guardada = Estado.Lineas.Guardada(l);
+        return $"{guardada?.Total:N0}{(FormularioDelCiclo.Promociones(guardada) is { Length: > 0 } promociones ? $" · {promociones}" : "")}";
+    }
+
+    /// <summary>
+    /// Lo que se ve de una línea en las columnas de contenido propio. <b>Lo que se agregue a una de ellas se agrega aquí</b>: si falta, la línea se queda
+    /// mostrando lo viejo.
+    /// </summary>
+    private object? LoQueSeVe(LineaDelCiclo l) => ((l.Producto, l.Unidad, PorAprobar(l), TotalDe(l)), (l.ControlaLote, l.ControlaSerie, l.Lote, l.Serie, Estado.Bodega, Estado.DesdeRemisiones),
+        (Estado.Lineas.PideReferencia(l.ProductPublicId), l.Referencia, l.EtiquetaDeReferencia, l.FaltaComplemento));
+
+    private Task ActivarAsync(int indice)
+    {
+        Estado.Lineas.Activa = indice;
+        return Cambio.InvokeAsync();
+    }
+
+    private Task QuitarAsync(int indice) => CambiarAsync(() => Estado.Lineas.Quitar(indice));
+
+    private Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        return Cambio.InvokeAsync();
+    }
+
+    /// <summary>La placa se busca en el servidor y puede pedir el cursor en otro campo: la ventana se dibuja al terminar, y la página lo lleva.</summary>
+    private async Task ResolverAsync(Func<Task> resolver)
+    {
+        await resolver();
+        await Cambio.InvokeAsync();
+    }
+}

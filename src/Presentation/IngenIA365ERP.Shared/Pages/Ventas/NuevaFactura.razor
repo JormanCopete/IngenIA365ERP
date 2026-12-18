@@ -1,5 +1,6 @@
 @page "/ventas/facturas/nueva"
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Components.Ventas.FacturaConElKit
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Inventario
 @using IngenIA365ERP.Shared.Services.Nomina
@@ -30,6 +31,7 @@
    están siempre a la vista. F2 producto, F4 cliente, F10 pagos y luego confirmar, Ctrl+Supr quita la línea. Al confirmar la pantalla se
    queda con el resultado: Enter abre una nueva y Ctrl+P la imprime en carta. *@
 <PermissionGate Required="Inventory.Sales.Create" MostrarAviso="true">
+<VersionDeLaVentana Ventana="nueva-factura" Nueva="@Nueva" AlPintar="@(() => _pintada = true)">
 @* 2026-11-23 (pedido del dueño): la ventana transaccional común (la del comprobante contable): encabezado compacto con «Más datos», las líneas
    con su propio desplazamiento y el pie fijo con los totales, los botones y la barra de comandos clicable. «Traer el pedido» se retiró: la
    factura trae remisiones y cotizaciones con «Traer documento» (F8); F4 abre la búsqueda del cliente en una ventana. *@
@@ -273,6 +275,7 @@
 </SfDialog>
 <VentanaDeTercero @bind-Visible="_estado.BuscarCliente" Titulo="Buscar cliente (F4)" Elegido="@_estado.ClienteDeLaVentanaAsync"
                   Ayuda="Si no existe, créelo desde el campo «Cliente» de la factura." />
+</VersionDeLaVentana>
 </PermissionGate>
 
 @code {
@@ -291,6 +294,10 @@
     private EstadoDeLaFacturaDeVenta _estado = default!;
     private RegistroDeTeclas _teclas = default!;
     private PanelDeMediosDePago? _panel;
+    private bool _pintada;
+
+    // 036 (T446): la versión con el kit, sobre la misma clase de estado, detrás del interruptor.
+    private RenderFragment Nueva => @<VentanaDeFacturar Estado="@_estado" Tecla="@Tecla" />;
 
     protected override Task OnInitializedAsync()
     {
@@ -303,12 +310,8 @@
     {
         if (await _estado.TraerAlAbrirAsync()) StateHasChanged();
         await _teclas.RegistrarAsync(EstadoDeLaFacturaDeVenta.TeclasRegistradas);
-        if (_estado.PorEnfocar is { } selector)
-        {
-            _estado.PorEnfocar = null;
-            try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
-            catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
-        }
+        // Mientras no se sabe qué versión va, no hay a dónde llevar el cursor: se lleva ya pintada.
+        if (_pintada) await _estado.LlevarElCursorAsync();
     }
 
     /// <summary>Lo que avisa teclado.js (o un botón de la barra): una tecla de la tabla de comandos de la factura.</summary>

@@ -399,3 +399,18 @@
 - **El recorrido nuevo**, `CobroDelPuntoDeVentaRecorrido`, se grabó con la pantalla sin partir y compara lo que se manda a la API.
 - **Defectos de hoy, vistos y sin tocar**: dos Enter casi juntos sobre el medio de pago registran el pago y cierran la venta (y una vez, a 15 ms, también
   sobre el valor); nunca cobran dos veces. Con impresión directa, al cerrar la venta el cursor no vuelve al campo de lectura: el lector sí funciona.
+
+## Estándar de interfaz, etapa 4: Nueva factura con el kit (feature 036, T446, 2026-12-17)
+
+- **Dónde está**: `Components/Ventas/FacturaConElKit/`, interruptor `nueva-factura`, apagado. El cobro, `Components/Pagos/CobroConElKit/`
+  (`DialogoDelCobro`, `PanelDeCobroDelKit`, `DatosDelPago` y `EvaluacionDelCredito`), es uno solo para la factura, el Punto de venta y Caja.
+- **Cinco piezas más se partieron** sin cambiar nada: el panel de medios (`EstadoDelPanelDeMedios`), la evaluación del crédito, el buscador de
+  cotizaciones, las remisiones por facturar y la factura confirmada. Las dos versiones usan la misma lógica.
+- **Regla: un Enter pegado al que trajo el cursor no cobra.** `data-sin-rebote` (en `teclado.js`) descarta un Enter sostenido o que llega antes de 200
+  milésimas de haber recibido el cursor. Va en los medios, en «Confirmar» y en «Nueva factura». La hora es la de la tecla, no la de cuando se atiende.
+- **Regla: con el kit, el cursor lo lleva también la ventana.** Lo que pasa adentro dibuja la ventana y no la página. Como sólo la página llevaba el
+  cursor, al agregar un producto llegaba a la cantidad con el guardado automático, más de un segundo después.
+  Lo mostró medir los tiempos de las dos versiones.
+- **Regla: `Dialogo` avisa que cambió la visibilidad también cuando lo cerró la pantalla.** `DialogoDelCobro` sólo vuelve a la venta si estaba abierto: en
+  el Punto de venta, una venta que quedaba esperando aprobación volvía sola a «vendiendo».
+- **Lo que ganó el kit**: en `ColumnaDeLinea`, `EditarOVacio`, `SiVacia` y `Bloqueada`; en `LineasDeDocumento`, `SePuedenQuitar`, `AlQuitar`, `Activa`, `Siguiente` y `ConPie`.

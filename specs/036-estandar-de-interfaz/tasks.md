@@ -302,7 +302,8 @@ a los 10 días hábiles sin regresos.
 - [x] T445 [US5] Nueva factura — partir `Pages/Ventas/NuevaFactura.razor`. *(De 1.060 a 352 líneas. La lógica pasó a `Components/Ventas/`:
       `EstadoDeLaFacturaDeVenta` y sus cuatro piezas. Recorrido nuevo, `CobroDeLaFacturaRecorrido`, grabado antes de partir. Capturas y peticiones
       idénticas.)*
-- [ ] T446 [US5] Nueva factura — versión con el kit detrás del interruptor.
+- [x] T446 [US5] Nueva factura — versión con el kit detrás del interruptor. *(`Components/Ventas/FacturaConElKit/`, apagada. El cobro con el kit,
+      `Components/Pagos/CobroConElKit/`, es de las tres ventanas. Dos Enter casi juntos no confirman. Tiempos en la lista.)*
 - [ ] T447 [US5] Nueva factura — validación y retiro.
 - [x] T450 [US5] Punto de venta — partir `Pages/Pos/PuntoDeVenta.razor`. *(De 1.563 a 386 líneas. La lógica pasó a `Components/Pos/`:
       `EstadoDelPuntoDeVenta` y sus seis piezas. Recorrido nuevo, `CobroDelPuntoDeVentaRecorrido`, grabado antes de partir. Capturas y peticiones

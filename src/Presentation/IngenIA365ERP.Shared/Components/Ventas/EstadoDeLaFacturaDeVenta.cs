@@ -90,12 +90,21 @@ public sealed class EstadoDeLaFacturaDeVenta : IDisposable
     /// <summary>A dónde va el cursor en el próximo dibujo; la pantalla lo lleva y lo borra.</summary>
     public string? PorEnfocar { get; set; }
 
+    /// <summary>Lleva el cursor a <see cref="PorEnfocar"/>. Lo llama lo que se acaba de dibujar: la página y, con el kit, su ventana (T446).</summary>
+    public async Task LlevarElCursorAsync()
+    {
+        if (PorEnfocar is not { } selector) return;
+        PorEnfocar = null;
+        try { await js.InvokeVoidAsync("ingeniaTeclado.enfocar", selector); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
+    }
+
     /// <summary>La factura confirmada; su tirilla, su carta y la espera de la DIAN están en <see cref="ResultadoDeFactura"/>.</summary>
     public FacturaConfirmada? Confirmada { get; private set; }
 
     // Las piezas de la pantalla que la lógica usa; las pone la pantalla al dibujarlas.
     public SelectorDeProducto? Selector { get; set; }
-    public ResultadoDeFactura? Resultado { get; set; }
+    public IResultadoDeFactura? Resultado { get; set; }
 
     /// <summary>La factura desde remisiones: sus líneas vienen de las remisiones y son de sólo lectura.</summary>
     public bool DesdeRemisiones => _desdeRemisiones || Documento?.Class == TextosDeVentas.ClaseFacturaDesdeRemisiones;

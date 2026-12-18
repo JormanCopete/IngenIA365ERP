@@ -7,6 +7,7 @@
 @inject DescargaDeArchivos Descargas
 @inject IImpresionDeDocumentos Impresion
 @inject AdjuntosClient Adjuntos
+@implements IResultadoDeFactura
 @implements IDisposable
 
 @* La factura de oficina ya confirmada (feature 022, Q14; sale de NuevaFactura el 2026-12-13 para el estándar de interfaz): el mensaje, la
@@ -17,52 +18,52 @@
    entrega queda abierta y, cuando valide, el botón pasa a «Imprimir con CUFE». El formato de la tirilla es el de la caja de la sesión. *@
 <div class="info-card ventana-aviso" data-zona-teclado>
     <p>@Mensaje</p>
-    @if (_esperaDeTirilla is { } segundos)
+    @if (_estado.EsperaDeTirilla is { } segundos)
     {
         <p class="texto-tenue" role="status">Esperando la validación de la DIAN (hasta @segundos s)…</p>
     }
-    else if (_tirillaPendiente && _carta == EstadoDeLaCarta.Lista)
+    else if (_estado.TirillaPendiente && _estado.Carta == EstadoDeLaCarta.Lista)
     {
         <p class="texto-exito" role="status">La DIAN la validó: imprima la tirilla con CUFE.</p>
     }
-    else if (_tirillaPendiente)
+    else if (_estado.TirillaPendiente)
     {
         <p class="texto-tenue" role="status">La tirilla salió sin CUFE («pendiente de validación DIAN»). Cuando la DIAN valide, se podrá imprimir con CUFE.</p>
     }
-    @if (_rechazoDian is { } rechazo)
+    @if (_estado.RechazoDian is { } rechazo)
     {
         <div class="aviso aviso-alerta" role="alert"><b>La DIAN rechazó la factura:</b> @rechazo</div>
     }
-    @if (_carta == EstadoDeLaCarta.Esperando && _esperaDeTirilla is null)
+    @if (_estado.Carta == EstadoDeLaCarta.Esperando && _estado.EsperaDeTirilla is null)
     {
         <p class="texto-tenue" role="status">Esperando la validación de la DIAN para imprimir la carta…</p>
     }
-    else if (_carta == EstadoDeLaCarta.SinValidar)
+    else if (_estado.Carta == EstadoDeLaCarta.SinValidar)
     {
         <p class="texto-tenue" role="status">La DIAN todavía no la valida: la emisión sigue sola.
-            <SfButton CssClass="e-flat" OnClick="@EsperarLaValidacion">Consultar de nuevo</SfButton></p>
+            <SfButton CssClass="e-flat" OnClick="@_estado.EsperarLaValidacion">Consultar de nuevo</SfButton></p>
     }
-    else if (_carta == EstadoDeLaCarta.Lista && _cartaRecienLista)
+    else if (_estado.Carta == EstadoDeLaCarta.Lista && _estado.CartaRecienLista)
     {
         <p class="texto-exito" role="status">La DIAN la validó: ya puede imprimir la carta.</p>
     }
-    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Imprimiendo…" Compacto="true">
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Imprimiendo…" Compacto="true">
         <div class="toolbar">
-            @if (_tirillaPendiente && _carta == EstadoDeLaCarta.Lista)
+            @if (_estado.TirillaPendiente && _estado.Carta == EstadoDeLaCarta.Lista)
             {
-                <SfButton CssClass="e-primary" Disabled="@(!TirillaDisponible)" OnClick="@ImprimirTirillaAsync">Imprimir con CUFE (Ctrl+Alt+T)</SfButton>
+                <SfButton CssClass="e-primary" Disabled="@(!TirillaDisponible)" OnClick="@_estado.ImprimirTirillaAsync">Imprimir con CUFE (Ctrl+Alt+T)</SfButton>
             }
             else
             {
-                <SfButton CssClass="e-outline" Disabled="@(!TirillaDisponible)" OnClick="@ImprimirTirillaAsync">@(_tirillaPendiente ? "Imprimir con CUFE" : "Imprimir tirilla") (Ctrl+Alt+T)</SfButton>
+                <SfButton CssClass="e-outline" Disabled="@(!TirillaDisponible)" OnClick="@_estado.ImprimirTirillaAsync">@(_estado.TirillaPendiente ? "Imprimir con CUFE" : "Imprimir tirilla") (Ctrl+Alt+T)</SfButton>
             }
-            @if (_carta == EstadoDeLaCarta.Lista && _cartaRecienLista)
+            @if (_estado.Carta == EstadoDeLaCarta.Lista && _estado.CartaRecienLista)
             {
-                <SfButton CssClass="e-primary" Disabled="@(!CartaDisponible)" OnClick="@ImprimirCartaAsync">Imprimir en carta (Ctrl+P)</SfButton>
+                <SfButton CssClass="e-primary" Disabled="@(!CartaDisponible)" OnClick="@_estado.ImprimirCartaAsync">Imprimir en carta (Ctrl+P)</SfButton>
             }
             else
             {
-                <SfButton CssClass="e-outline" Disabled="@(!CartaDisponible)" OnClick="@ImprimirCartaAsync">Imprimir en carta (Ctrl+P)</SfButton>
+                <SfButton CssClass="e-outline" Disabled="@(!CartaDisponible)" OnClick="@_estado.ImprimirCartaAsync">Imprimir en carta (Ctrl+P)</SfButton>
             }
             <a class="e-btn e-outline" href="@($"/ventas/documentos/{DocumentoId}")">Ver el documento</a>
             <SfButton id="factura-nueva" CssClass="e-primary" data-principal OnClick="@OnNueva">Nueva factura (Enter)</SfButton>
@@ -87,132 +88,22 @@
 
     [Parameter] public EventCallback OnNueva { get; set; }
 
-    private enum EstadoDeLaCarta { Lista, Esperando, SinValidar }
+    // 036 (T446): la lógica está en EstadoDelResultadoDeFactura, la misma de la versión con el kit; aquí sólo se dibuja.
+    private EstadoDelResultadoDeFactura _estado = default!;
 
-    private static readonly TimeSpan EsperaDeLaCarta = TimeSpan.FromSeconds(60), IntervaloDeLaCarta = TimeSpan.FromSeconds(1.5);
-    private readonly EstadoDeCarga _carga = new();
-    private EstadoDeLaCarta _carta = EstadoDeLaCarta.Lista;
-    private bool _cartaRecienLista, _tirillaPendiente;
-    private CancellationTokenSource? _esperaDeLaCarta;
-    private ClaveDeOperacion _claveEntrega = new();
-    private int? _esperaDeTirilla;
-    private string? _rechazoDian;
-    private int _formatoDeTirilla = 80;
+    public bool CartaDisponible => _estado.CartaDisponible;
+    public bool TirillaDisponible => _estado.TirillaDisponible;
+    public string PorQueNoTirilla => _estado.PorQueNoTirilla;
 
-    /// <summary>¿Se puede imprimir la carta? (Ctrl+P de la pantalla lo pregunta.)</summary>
-    public bool CartaDisponible => _carta == EstadoDeLaCarta.Lista && !_carga.Activa;
-
-    /// <summary>¿Se puede imprimir la tirilla? (Ctrl+Alt+T de la pantalla lo pregunta.)</summary>
-    public bool TirillaDisponible => _esperaDeTirilla is null && !_carga.Activa && (!_tirillaPendiente || _carta == EstadoDeLaCarta.Lista);
-
-    /// <summary>Por qué no se puede imprimir la tirilla ahora.</summary>
-    public string PorQueNoTirilla => _esperaDeTirilla is not null ? "Está esperando la validación de la DIAN."
-        : "La tirilla pendiente ya salió: espere a que la DIAN valide para imprimirla con CUFE.";
-
-    protected override async Task OnInitializedAsync()
+    protected override Task OnInitializedAsync()
     {
-        if (EsperarValidacion) EsperarLaValidacion();
-        if (Sesion is not { } s) return;
-        var cajas = await Ventas.ListarCajasAsync(s.PointOfSale.PointOfSalePublicId);
-        if (cajas.IsSuccess && cajas.Value?.FirstOrDefault(c => c.CashRegisterPublicId == s.CashRegister.PublicId) is { } caja)
-            _formatoDeTirilla = caja.PrintFormat is 58 ? 58 : 80;
+        _estado = new EstadoDelResultadoDeFactura(DocumentoId, DisplayNumber, Ventas, Notification, Descargas, Impresion, Adjuntos, InvokeAsync, StateHasChanged);
+        return _estado.IniciarAsync(EsperarValidacion, Sesion);
     }
 
-    /// <summary>Consulta el documento hasta que se pueda entregar (o venza la espera). Sin documento electrónico, la carta queda lista de una.</summary>
-    private void EsperarLaValidacion()
-    {
-        _esperaDeLaCarta?.Cancel();
-        var cts = _esperaDeLaCarta = new CancellationTokenSource();
-        _carta = EstadoDeLaCarta.Esperando;
-        _cartaRecienLista = false;
-        _ = InvokeAsync(async () =>
-        {
-            var hasta = DateTime.UtcNow + EsperaDeLaCarta;
-            var primera = true;
-            try
-            {
-                while (!cts.IsCancellationRequested)
-                {
-                    var r = await Ventas.ObtenerDocumentoDeFondoAsync(DocumentoId, cts.Token);
-                    if (r.IsSuccess && r.Value is { } doc && (doc.Electronico is not { } electronico || electronico.Deliverable))
-                    {
-                        _carta = EstadoDeLaCarta.Lista;
-                        _cartaRecienLista = !primera && doc.Electronico is not null;
-                        break;
-                    }
-                    primera = false;
-                    if (DateTime.UtcNow >= hasta) { _carta = EstadoDeLaCarta.SinValidar; break; }
-                    StateHasChanged();
-                    await Task.Delay(IntervaloDeLaCarta, cts.Token);
-                }
-            }
-            catch (OperationCanceledException) { return; }
-            finally
-            {
-                if (ReferenceEquals(_esperaDeLaCarta, cts)) _esperaDeLaCarta = null;
-                cts.Dispose();
-            }
-            StateHasChanged();
-        });
-    }
+    public Task ImprimirTirillaAsync() => _estado.ImprimirTirillaAsync();
 
-    /// <summary>La tirilla, esperando la validación en el servidor como el cobro del POS.</summary>
-    public async Task ImprimirTirillaAsync()
-    {
-        if (!TirillaDisponible) return;
-        _rechazoDian = null;
-        var espera = await Ventas.EsperaDeValidacionAsync(DocumentoId);
-        _esperaDeTirilla = espera is { IsSuccess: true, Value: { InProgress: true } v } ? v.Seconds : 0;
-        StateHasChanged();
-        try
-        {
-            var r = await Ventas.EntregarAsync(DocumentoId, new EntregaRequest(TextosDeVentas.NombreDeFormato(_formatoDeTirilla), WaitForValidation: true),
-                _claveEntrega);
-            if (!r.IsSuccess || r.Value is null)
-            {
-                // 4 = Rejected: los motivos están en el documento.
-                if (r.ErrorCode == "ElectronicInvoicing.Document.NotDeliverable"
-                    && await Ventas.ObtenerDocumentoAsync(DocumentoId) is { IsSuccess: true, Value.Electronico: { Status: 4 } rechazada })
-                    _rechazoDian = rechazada.Messages is { Count: > 0 } m ? string.Join(" ", m.Select(x => x.Translation ?? x.Text)) : "sin motivos guardados.";
-                else
-                    await Notification.ErrorAsync(r.ErrorCode == "Inventory.Document.AlreadyDelivered"
-                        ? "Ya se entregó en tirilla: reimprímala desde el documento."
-                        : r.ErrorMessage ?? "No se pudo imprimir la tirilla.");
-                return;
-            }
-            _claveEntrega = new ClaveDeOperacion();
-            if (r.Value.Ticket is { } tirilla) await Impresion.ImprimirAsync(HtmlDeTirilla.Documento(tirilla), DisplayNumber);
-            var antes = _tirillaPendiente;
-            _tirillaPendiente = r.Value.PendingValidation;
-            if (_tirillaPendiente && (!antes || _carta != EstadoDeLaCarta.Esperando)) EsperarLaValidacion();
-        }
-        finally
-        {
-            _esperaDeTirilla = null;
-            StateHasChanged();
-        }
-    }
+    public Task ImprimirCartaAsync() => _estado.ImprimirCartaAsync();
 
-    /// <summary>La carta: sólo validada (o no electrónica).</summary>
-    public async Task ImprimirCartaAsync()
-    {
-        if (!CartaDisponible) { await Notification.InfoAsync("La carta sale cuando la DIAN valide la factura: la pantalla lo avisa."); return; }
-        using var carga = _carga.Iniciar();
-        var r = await Ventas.EntregarAsync(DocumentoId, new EntregaRequest(TextosDeVentas.NombreDeFormato(216)), _claveEntrega);
-        _claveEntrega = new ClaveDeOperacion();
-        if (!r.IsSuccess || r.Value is null)
-        {
-            await Notification.ErrorAsync(r.ErrorCode == "Inventory.Document.AlreadyDelivered"
-                ? "Ya se entregó en carta: reimprímala desde el documento."
-                : r.ErrorCode == "ElectronicInvoicing.Document.RepresentationPending"
-                    ? "La DIAN ya la validó y la representación gráfica se está guardando: intente de nuevo en unos segundos."
-                    : r.ErrorMessage ?? "No se pudo imprimir (la factura electrónica se entrega cuando la DIAN la valida).");
-            return;
-        }
-        if (r.Value.Archivo is { } archivo) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
-        if (r.Value.Link is { Url: { } url }) await Adjuntos.DescargarAsync(url, $"{DisplayNumber}.pdf");
-        if (r.Value.Ticket is { } tirilla) await Impresion.ImprimirAsync(HtmlDeTirilla.Documento(tirilla), DisplayNumber);
-    }
-
-    public void Dispose() => _esperaDeLaCarta?.Cancel();
+    public void Dispose() => _estado?.Dispose();
 }
