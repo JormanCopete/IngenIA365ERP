@@ -11,7 +11,8 @@ Una **nota de ajuste de cartera** hace en un solo documento lo que antes pedía 
 Es como un recibo de caja, pero más flexible: el medio es la nota misma y la contrapartida la elige quien la prepara.
 
 **La nota cuadra por persona**: lo que entra a los productos de cada asociado sale de sus cuentas contables o de sus saldos, y no se pasa valor de
-un asociado a otro.
+un asociado a otro. Con `Ajustes.CrucesEntrePersonas` en «Sí» **basta que cuadre la nota**: una persona puede llevar el débito y otra el crédito, y
+la revisión sólo avisa de lo que no cuadra por persona (ver «Cruces entre personas»).
 
 **Se revisa antes de enviarla**: la revisión mira todas las reglas de Cartera, Recaudo y Contabilidad sin grabar nada.
 
@@ -130,7 +131,7 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
 | `Ajustes.UnaPersonaHaceTodo` | No | Con «Sí», quien preparó, cambió, revisó o envió la nota puede aprobarla. Con «No», la aprueba otra persona |
 | `Ajustes.BajarCuentas` | (vacío) | Qué cuentas puede **bajar** una nota: `Aportes`, `Ahorros`, o las dos separadas por coma. Vacío: ninguna. Puede ir por línea |
 | `Ajustes.AumentarSaldos` | (vacío) | Qué puede **subir** una nota: `Aportes`, `Ahorros` (consignar sin dinero), `SaldoAFavor`, `Anticipos` (crearlos). También `Capital`, `Interes`, `Mora`, `Seguro` y `Otros`, reservados para la entrega B. Vacío: ninguno. Se separan con coma; puede ir por línea de crédito |
-| `Ajustes.CrucesEntrePersonas` | No | Reservado. Esta versión **no** pasa valor entre asociados aunque diga «Sí» |
+| `Ajustes.CrucesEntrePersonas` | No | Con «Sí», basta que cuadre la nota: el valor puede pasar de un asociado a otro y lo que no cuadra por persona sólo se avisa. Con «No», cada persona cuadra sola |
 | `Ajustes.SoporteDesdeMonto` | 0 | Total de la nota desde el cual se exige soporte. 0: siempre |
 | `Ajustes.ExigeSoporte` | Sí | Con «No», la nota avanza sin soporte y la revisión sólo avisa. El motivo marcado «exige soporte» lo sigue exigiendo |
 | `Ajustes.UnSoloComprobante` | No | Con «Sí», la nota entera va en **un solo comprobante** del tipo de `Ajustes.TipoDeComprobante` (ver §5) |
@@ -217,7 +218,7 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    F7 y F8 son las mismas del comprobante; hasta la entrega E eran el plano y «Revisar».
 3. **Revisar.** La revisión no graba nada. Dice:
    - **los problemas**: los que bloquean y los avisos, con fila y campo;
-   - **el cuadre de cada persona**;
+   - **el cuadre de cada persona** (con cruces entre personas, la diferencia de cada una es un aviso y lo que bloquea es que no cuadre la nota);
    - **los recibos que saldrán**;
    - **el comprobante previsto**, validado por el contrato contable.
 
@@ -315,7 +316,24 @@ Bajar 100 de aportes para abonar 100 a un crédito de la misma persona:
 | Recibo sin caja (Recaudo, `ReciboEmitido`) | Ajustes de cartera por aplicar 100 (medio `AJUSTE`) | Puente del módulo (Cartera) 100 |
 | Pago (Cartera, `PagoAplicado`) | Recaudo por aplicar 100 | Capital del crédito 100 |
 
-El puente queda en cero por nota y por persona, porque cada persona cuadra: la revisión no deja enviar una nota descuadrada.
+El puente queda en cero por nota y por persona: la línea del puente de cada persona en el comprobante de la nota salda lo que dejaron sus recibos,
+bajas y saldos. La revisión no deja enviar una nota descuadrada.
+
+### Cruces entre personas
+
+Con `Ajustes.CrucesEntrePersonas` en «Sí» (2026-12-18), una nota puede, por ejemplo, recibir 500 en caja a nombre de un asociado, abonar 425 a su
+crédito y llevar 75 a una cuenta por pagar de otro asociado:
+
+| Línea | Persona | Débito | Crédito |
+|---|---|---|---|
+| Caja general | A | 500 | |
+| Abono al crédito | A | | 425 |
+| Cobros jurídicos (tercero B) | B | | 75 |
+
+A queda con 75 más al débito y B con 75 al crédito: la revisión lo **avisa** en cada uno y deja seguir, porque la nota cuadra. El comprobante de la
+nota lleva la caja, la cuenta por pagar y el puente de A por 425, que salda su recibo. B no tiene puente: no tiene recibo ni saldos. Una nota que pasa
+valor entre asociados sin cuentas contables (usar el saldo a favor de uno para abonar el crédito de otro) también lleva comprobante, sólo con el puente de
+cada persona.
 
 ### Un solo comprobante
 

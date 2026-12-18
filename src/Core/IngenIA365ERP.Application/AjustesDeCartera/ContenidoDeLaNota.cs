@@ -10,7 +10,7 @@ namespace IngenIA365ERP.Application.AjustesDeCartera;
 /// Las reglas puras de la forma de una nota de ajuste (feature 035): qué operación admite cada clase de línea, de qué lado va cada línea y la huella del
 /// contenido. <b>El lado</b> es el contable desde la nota, como en un comprobante: abonar un crédito, una factura o un concepto, consignar en una cuenta o crear
 /// un saldo a favor o un anticipo es un <b>crédito</b> (baja lo que la persona debe o sube lo que se le debe); usar un saldo a favor o un anticipo es un
-/// <b>débito</b>, y también <b>bajar</b> una cuenta de aportes o de ahorro (2026-12-10); las cuentas contables van del lado que digan. Cada persona cuadra: sus débitos igualan sus créditos (D4: no se pasa valor entre asociados).
+/// <b>débito</b>, y también <b>bajar</b> una cuenta de aportes o de ahorro (2026-12-10); las cuentas contables van del lado que digan. Cada persona cuadra: sus débitos igualan sus créditos (D4: no se pasa valor entre asociados), salvo con «Ajustes.CrucesEntrePersonas» en «Sí» (2026-12-18), donde basta que cuadre la nota.
 /// (nuevo)
 /// </summary>
 public static class ContenidoDeLaNota
@@ -60,6 +60,24 @@ public static class ContenidoDeLaNota
 
     /// <inheritdoc cref="EsBaja(AdjustmentLineKind, AdjustmentOperation)"/>
     public static bool EsBaja(AdjustmentNoteLine l) => EsBaja(l.Kind, l.Operation);
+
+    /// <summary>
+    /// 2026-12-18: lo que las líneas de una persona que no son cuentas contables (su recibo sin caja, las cuentas que baja, sus saldos a favor y anticipos)
+    /// dejan en el puente de ajustes, con signo de débito (positivo: el puente va al débito en el comprobante de la nota). Si la persona cuadra sola es lo
+    /// mismo que sus cuentas contables con el signo contrario; con «Ajustes.CrucesEntrePersonas» no tiene por qué, y el puente sigue en cero por persona.
+    /// </summary>
+    public static decimal NetoDelPuente(IEnumerable<AdjustmentNoteLine> dePersona) =>
+        dePersona.Where(l => l.Kind != AdjustmentLineKind.LedgerAccount).Sum(l => EsDebito(l) ? l.Amount : -l.Amount);
+
+    /// <summary>
+    /// 2026-12-18: ¿la nota lleva comprobante propio? Sí si tiene cuentas contables o si alguna persona deja algo en el puente (una nota que pasa valor de un
+    /// asociado a otro sin cuentas contables: el comprobante salda el puente persona por persona).
+    /// </summary>
+    public static bool LlevaComprobantePropio(IEnumerable<AdjustmentNoteLine> lineas)
+    {
+        var lista = lineas as IReadOnlyCollection<AdjustmentNoteLine> ?? lineas.ToList();
+        return lista.Any(l => l.Kind == AdjustmentLineKind.LedgerAccount) || lista.GroupBy(l => l.PersonId).Any(g => NetoDelPuente(g) != 0m);
+    }
 
     /// <summary>¿La línea mueve un saldo a favor o un anticipo?</summary>
     public static bool MueveSaldo(AdjustmentLineKind clase) => clase is AdjustmentLineKind.CreditBalance or AdjustmentLineKind.Advance;
