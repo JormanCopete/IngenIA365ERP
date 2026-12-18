@@ -90,7 +90,7 @@ public sealed class AplicacionDeNotaDeAjuste(
             }
         }
 
-        if (unSoloComprobante && (Toca(carga) || carga.Tiene(AdjustmentLineKind.LedgerAccount)))
+        if (unSoloComprobante && (Toca(carga) || ContenidoDeLaNota.LlevaComprobantePropio(carga.Lineas)))
         {
             if (string.IsNullOrWhiteSpace(tipoDeComprobante)) return Result.Failure<AplicacionDeLaNota>(ReglasDeLaNotaDeAjuste.SinTipoDeComprobante());
             var tipo = tipoDeComprobante.Trim().ToUpperInvariant();
@@ -106,7 +106,7 @@ public sealed class AplicacionDeNotaDeAjuste(
             return Result.Success(new AplicacionDeLaNota(unido.Value.PublicId, $"{tipo}-{unido.Value.Number}"));
         }
 
-        if (!carga.Tiene(AdjustmentLineKind.LedgerAccount)) return Result.Success(new AplicacionDeLaNota(null, null));
+        if (!ContenidoDeLaNota.LlevaComprobantePropio(carga.Lineas)) return Result.Success(new AplicacionDeLaNota(null, null));
         if (string.IsNullOrWhiteSpace(tipoDeComprobante)) return Result.Failure<AplicacionDeLaNota>(ReglasDeLaNotaDeAjuste.SinTipoDeComprobante());
         var armadoPropio = await comprobante.ArmarAsync(carga, tipoDeComprobante.Trim(), ct);
         if (armadoPropio.IsFailure) return Result.Failure<AplicacionDeLaNota>(armadoPropio.Error);
