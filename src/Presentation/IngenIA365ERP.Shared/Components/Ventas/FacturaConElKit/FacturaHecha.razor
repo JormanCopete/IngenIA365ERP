@@ -1,0 +1,82 @@
+@inject VentasClient Ventas
+@inject INotificationService Notification
+@inject DescargaDeArchivos Descargas
+@inject IImpresionDeDocumentos Impresion
+@inject AdjuntosClient Adjuntos
+@inject NavigationManager Nav
+@implements IResultadoDeFactura
+@implements IDisposable
+@* Feature 036 (T446): la factura ya confirmada, con el kit, sobre EstadoDelResultadoDeFactura, la misma clase de la versión de hoy: espera a la DIAN sin
+   contar como actividad e imprime la tirilla y la carta. «Nueva factura» no cuenta el Enter pegado al que confirmó (data-sin-rebote). *@
+<div class="info-card ventana-aviso" data-zona-teclado>
+    <p>@Factura.Mensaje</p>
+    @if (_estado.EsperaDeTirilla is { } segundos)
+    {
+        <p class="texto-tenue" role="status">Esperando la validación de la DIAN (hasta @segundos s)…</p>
+    }
+    else if (_estado.TirillaPendiente && Lista)
+    {
+        <p class="texto-exito" role="status">La DIAN la validó: imprima la tirilla con CUFE.</p>
+    }
+    else if (_estado.TirillaPendiente)
+    {
+        <p class="texto-tenue" role="status">La tirilla salió sin CUFE («pendiente de validación DIAN»). Cuando la DIAN valide, se podrá imprimir con CUFE.</p>
+    }
+    @if (_estado.RechazoDian is { } rechazo)
+    {
+        <div class="aviso aviso-alerta" role="alert"><b>La DIAN rechazó la factura:</b> @rechazo</div>
+    }
+    @if (_estado.Carta == EstadoDeLaCarta.Esperando && _estado.EsperaDeTirilla is null)
+    {
+        <p class="texto-tenue" role="status">Esperando la validación de la DIAN para imprimir la carta…</p>
+    }
+    else if (_estado.Carta == EstadoDeLaCarta.SinValidar)
+    {
+        <p class="texto-tenue" role="status">La DIAN todavía no la valida: la emisión sigue sola.
+            <Boton Texto="Consultar de nuevo" Variante="VarianteDeBoton.Plano" AlPulsar="@_estado.EsperarLaValidacion" /></p>
+    }
+    else if (Lista && _estado.CartaRecienLista)
+    {
+        <p class="texto-exito" role="status">La DIAN la validó: ya puede imprimir la carta.</p>
+    }
+    <IndicadorDeCarga Cargando="@_estado.Carga.Activa" Texto="Imprimiendo…" Compacto="true">
+        <div class="toolbar">
+            <Boton Texto="@($"{(_estado.TirillaPendiente ? "Imprimir con CUFE" : "Imprimir tirilla")} (Ctrl+Alt+T)")" Variante="@(_estado.TirillaPendiente && Lista ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)"
+                   Deshabilitado="@(!TirillaDisponible)" AlPulsar="@ImprimirTirillaAsync" />
+            <Boton Texto="Imprimir en carta (Ctrl+P)" Variante="@(Lista && _estado.CartaRecienLista ? VarianteDeBoton.Principal : VarianteDeBoton.Secundario)" Deshabilitado="@(!CartaDisponible)"
+                   AlPulsar="@ImprimirCartaAsync" />
+            <Boton Texto="Ver el documento" AlPulsar="@(() => Nav.NavigateTo($"/ventas/documentos/{Factura.DocumentoId}"))" />
+            <Boton Texto="Nueva factura (Enter)" Variante="VarianteDeBoton.Principal" id="factura-nueva" data-principal data-sin-rebote AlPulsar="@(() => Nueva.InvokeAsync())" />
+        </div>
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    private EstadoDelResultadoDeFactura _estado = default!;
+
+    /// <summary>La factura confirmada: nace una de éstas con cada confirmación, así su estado empieza limpio.</summary>
+    [Parameter, EditorRequired] public FacturaConfirmada Factura { get; set; } = default!;
+
+    /// <summary>La sesión de caja: el formato de la tirilla es el de su caja.</summary>
+    [Parameter] public SesionDeCajaDto? Sesion { get; set; }
+
+    [Parameter] public EventCallback Nueva { get; set; }
+
+    private bool Lista => _estado.Carta == EstadoDeLaCarta.Lista;
+
+    public bool CartaDisponible => _estado.CartaDisponible;
+    public bool TirillaDisponible => _estado.TirillaDisponible;
+    public string PorQueNoTirilla => _estado.PorQueNoTirilla;
+
+    protected override Task OnInitializedAsync()
+    {
+        _estado = new EstadoDelResultadoDeFactura(Factura.DocumentoId, Factura.DisplayNumber, Ventas, Notification, Descargas, Impresion, Adjuntos, InvokeAsync, StateHasChanged);
+        return _estado.IniciarAsync(Factura.EsperarValidacion, Sesion);
+    }
+
+    public Task ImprimirTirillaAsync() => _estado.ImprimirTirillaAsync();
+
+    public Task ImprimirCartaAsync() => _estado.ImprimirCartaAsync();
+
+    public void Dispose() => _estado?.Dispose();
+}

@@ -1,0 +1,111 @@
+@* Feature 036 (T446): los datos propios del medio del pago elegido, con el kit: los billetes del efectivo, el datáfono, la cuenta, el bono, el cheque y las
+   condiciones del crédito. Lo que se pide, lo que se propone y a dónde va Enter al terminar es lo mismo del panel de hoy. *@
+<div id="@($"pago-{Pago.Id:N}-datos")" class="pago-de-medio elegido" data-zona-teclado data-siguiente="@Estado.SiguienteDeLosDatos" data-enter="avanza">
+    <div class="pago-de-medio-cabecera">
+        <b>Datos del pago con @Pago.Medio.Nombre</b>
+        <span>@LecturaDeValor.MostrarMonto(Pago.Monto)</span>
+    </div>
+    <div class="fila-campos">
+        @if (Pago.Medio.EsEfectivo)
+        {
+            <div class="billetes" aria-label="Billetes">
+                <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" tabindex="-1" AlPulsar="@(() => Estado.FijarMontoAsync(Pago, Estado.Cobro.CabeEn(Pago)))"><span class="tecla">Alt+0</span> Exacto</Boton>
+                @for (var b = 0; b < Estado.Billetes.Count && b < 9; b++)
+                {
+                    var billete = Estado.Billetes[b];
+                    var tecla = b + 1;
+                    <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" tabindex="-1" AlPulsar="@(() => Estado.FijarMontoAsync(Pago, billete))"><span class="tecla">Alt+@tecla</span> @billete.ToString("N0")</Boton>
+                }
+            </div>
+        }
+
+        @if (Pago.Medio.EsTarjeta)
+        {
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Datáfono" Placeholder="—" Opciones="@_datafonos.De(Pago.Medio.Datafonos)" Valor="@Pago.Datafono"
+                        ValorChanged="@(v => Estado.CambiarDatafonoAsync(Pago, v?.ToString()))" Ayuda="El datáfono por el que pasó la tarjeta. Se propone el último usado en este equipo." />
+            <CampoTexto Etiqueta="Aprobación" Maximo="20" Valor="@Pago.Aprobacion" ValorChanged="@(v => Fijar(() => Pago.Aprobacion = Texto(v)))" Ayuda="El número de aprobación que imprime el datáfono en el comprobante." />
+            <CampoTexto Etiqueta="Lote" Maximo="20" Valor="@Pago.Lote" ValorChanged="@(v => Fijar(() => Pago.Lote = Texto(v)))" Ayuda="El lote del datáfono que aparece en el comprobante." />
+            @if (ConUltimos4)
+            {
+                <CampoTexto Etiqueta="Últimos 4" Maximo="4" inputmode="numeric" autocomplete="off" Valor="@Pago.Last4" ValorChanged="@(v => Fijar(() => Pago.Last4 = Texto(v)))"
+                            Ayuda="Sólo los últimos cuatro dígitos de la tarjeta. Nunca escriba el número completo." />
+            }
+        }
+
+        @if (Pago.Medio.Clase is ClasesDeMedio.Transferencia or ClasesDeMedio.Consignacion)
+        {
+            @if (Pago.Medio.CuentasPropias.Count > 0)
+            {
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Cuenta propia" Obligatorio="true" Ancho="true" Placeholder="Elija la cuenta" Opciones="@_cuentas.De(Pago.Medio.CuentasPropias)"
+                            Valor="@Pago.CuentaPropia" ValorChanged="@(v => Fijar(() => Pago.CuentaPropia = v))"
+                            Ayuda="La cuenta de la entidad donde entró el dinero. Sólo aparecen las habilitadas aquí; si hay una sola, ya está elegida." />
+            }
+            <CampoTexto Etiqueta="Referencia" Obligatorio="@Pago.Medio.PideReferencia" Maximo="40" Valor="@Pago.Referencia" ValorChanged="@(v => Fijar(() => Pago.Referencia = Texto(v)))"
+                        Ayuda="El número de la transferencia o de la consignación que da el banco." />
+        }
+
+        @if (Pago.Medio.EsBono)
+        {
+            <CampoTexto Etiqueta="Número del bono" Obligatorio="true" Maximo="40" Valor="@Pago.NumeroDeBono" ValorChanged="@(v => Fijar(() => Pago.NumeroDeBono = Texto(v)))"
+                        Ayuda="El número impreso en el bono. Un bono se usa una sola vez." />
+        }
+
+        @if (Pago.Medio.EsCheque && Pago.Cheque is { } cheque)
+        {
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Banco librado" Obligatorio="true" Filtrable="true" Placeholder="Elija el banco" Opciones="@_bancos.De(Bancos)"
+                        Valor="@cheque.Banco" ValorChanged="@(v => Fijar(() => cheque.Banco = v))" Ayuda="El banco que emitió el cheque. Escriba la primera letra para buscarlo." />
+            <CampoTexto Etiqueta="Número" Obligatorio="true" Maximo="20" Valor="@cheque.Numero" ValorChanged="@(v => Fijar(() => cheque.Numero = Texto(v)))" Ayuda="El número del cheque." />
+            <CampoTexto Etiqueta="Cuenta" Obligatorio="true" Maximo="30" Valor="@cheque.Cuenta" ValorChanged="@(v => Fijar(() => cheque.Cuenta = Texto(v)))" Ayuda="El número de la cuenta del cheque." />
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" Obligatorio="true" Valor="@cheque.Fecha" ValorChanged="@(v => Fijar(() => cheque.Fecha = v))" Ayuda="La fecha escrita en el cheque." />
+            <CampoCasilla Etiqueta="Misma plaza" Valor="@cheque.MismaPlaza" ValorChanged="@(v => Fijar(() => cheque.MismaPlaza = v))" Ayuda="Marque si el banco del cheque es de esta misma ciudad." />
+            <CampoTexto Etiqueta="Girador (si no es quien paga)" Maximo="200" Valor="@cheque.Girador" ValorChanged="@(v => Fijar(() => cheque.Girador = Texto(v)))"
+                        Ayuda="El nombre de quien firmó el cheque, sólo si no es quien paga." />
+        }
+
+        @if (Pago.Medio.EsCredito)
+        {
+            @* Del crédito sólo se piden las cuotas y la fecha del primer pago (2026-11-13): la periodicidad es la del medio y el plazo lo calcula el servidor. *@
+            <ValoresDelFormulario @ref="_valores">
+                <CampoCantidad Etiqueta="@($"Cuotas{(Pago.Medio.Credito?.MaximoDeCuotas is { } maximo ? $" (máx. {maximo})" : "")}")" Maximo="999" Valor="@Pago.Cuotas"
+                               ValorChanged="@(v => Fijar(() => Pago.Cuotas = (short?)v))" Ayuda="En cuántas cuotas se paga el crédito." />
+            </ValoresDelFormulario>
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de vencimiento (fecha de primer pago)" Valor="@Pago.PrimerVencimiento" ValorChanged="@CambiarVencimientoAsync"
+                        Ayuda="La fecha en que vence la primera cuota; vacía, la propone el sistema." />
+            @if (Pago.Cuotas is > 1 && Pago.PeriodicidadDias is { } cada)
+            {
+                <p class="texto-apoyo">Cuotas cada @cada días@(Pago.UltimoVencimiento is { } ultima ? $"; la última vence el {ultima:dd/MM/yyyy}" : "").</p>
+            }
+        }
+
+        @if (EstadoDelPanelDeMedios.PideReferenciaSuelta(Pago.Medio))
+        {
+            <CampoTexto Etiqueta="Referencia" Obligatorio="true" Maximo="40" Valor="@Pago.Referencia" ValorChanged="@(v => Fijar(() => Pago.Referencia = Texto(v)))" Ayuda="La referencia que exige este medio." />
+        }
+    </div>
+    @if (Detalle is not null) { @Detalle(Pago) }
+</div>
+
+@code {
+    private readonly OpcionesRecordadas<OpcionDeMedio, Guid?> _datafonos = new(o => new(o.PublicId, o.Texto)), _cuentas = new(o => new(o.PublicId, o.Texto)), _bancos = new(o => new(o.PublicId, o.Texto));
+    private ValoresDelFormulario? _valores;
+
+    [Parameter, EditorRequired] public EstadoDelPanelDeMedios Estado { get; set; } = default!;
+
+    [Parameter, EditorRequired] public PagoMultiple Pago { get; set; } = default!;
+
+    [Parameter] public IReadOnlyList<OpcionDeMedio> Bancos { get; set; } = [];
+
+    [Parameter] public bool ConUltimos4 { get; set; } = true;
+
+    /// <summary>Lo que va debajo (la evaluación del crédito en ventas).</summary>
+    [Parameter] public RenderFragment<PagoMultiple>? Detalle { get; set; }
+
+    private Task Fijar(System.Action accion) => Estado.FijarAsync(accion);
+
+    private async Task CambiarVencimientoAsync(DateOnly? fecha)
+    {
+        if (_valores is null || !await _valores.FaltaCorregirAsync("No se cambió el vencimiento")) await Fijar(() => Pago.PrimerVencimiento = fecha);
+    }
+
+    private static string? Texto(string? escrito) => CobroMultiple.Texto(escrito);
+}

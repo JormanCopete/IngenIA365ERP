@@ -31,6 +31,7 @@
 //   lo que toma el cursor mientras un diálogo se cierra lo conserva cuando el diálogo termina de cerrarse (ver «diálogos que se cierran»).
 //   En el diálogo que lleve data-enter-solo-avanza (el de persona), Enter en un campo sólo avanza: se descarta el clic con que el
 //   SfDialog pulsaba además su botón principal (ver «Enter sólo avanza en el diálogo»).
+// - data-sin-rebote (036, T446): en el botón o la barra que lo lleve, un Enter sostenido o pegado al que trajo el cursor no hace nada.
 // El interop se prueba a mano: no hay pruebas de navegador en el repositorio.
 (function () {
     const CAMPOS = 'input, select, textarea, [contenteditable="true"], [role="combobox"], [role="spinbutton"], [role="textbox"]';
@@ -335,6 +336,8 @@
 
     function puedeAvisar(nombre, e) {
         const el = e.target instanceof Element ? e.target : null;
+        // 036 (T446): en la tabla de detalle del kit, Enter es de la fila (la elige o la abre) y no del atajo de la pantalla.
+        if (nombre === 'Enter' && el && el.closest('.kit-tabla-detalle tr[data-enter="propio"]')) return false;
         if (nombre === 'Enter' || nombre === 'Delete') return !el || !el.closest(INTERACTIVOS);
         if (nombre === 'Escape') return !hayCapaAbierta();
         return true;
@@ -541,6 +544,21 @@
     }
     window.addEventListener('keydown', alPulsarEnterEnDialogoMarcado, true);
     window.addEventListener('click', alClicSinteticoDelDialogo, true);
+
+    // ------------------------------------------------------------------------------------- Enter sin rebote --
+    // 036 (T446): en el cobro, Enter lleva el cursor al paso siguiente y otro Enter lo ejecuta: del valor a los medios (registra el pago) y de
+    // ahí a «Confirmar» (cierra la venta). Dos Enter casi juntos, o uno sostenido, hacían el paso siguiente sin que nadie lo quisiera. En un elemento
+    // con data-sin-rebote no cuenta un Enter repetido ni el que llega antes de REBOTE_MS de haber recibido el cursor; el siguiente sí.
+    // La hora es la de la tecla (timeStamp), no la de cuando se atiende: con el equipo ocupado, un rebote sigue siendo un rebote.
+    const REBOTE_MS = 200;
+    function descartarRebote(e) {
+        if (e.key !== 'Enter' || e.isComposing) return;
+        const el = e.target instanceof Element ? e.target.closest('[data-sin-rebote]') : null;
+        if (!el || (!e.repeat && e.timeStamp - (tomadoEn.get(e.target) ?? -Infinity) >= REBOTE_MS)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+    }
+    window.addEventListener('keydown', descartarRebote, true);
 
     // 2026-11-23: Tab en el último campo de una línea (data-linea) va a donde va Enter (data-siguiente: el campo de producto).
     function alPulsarTabEnLinea(e) {

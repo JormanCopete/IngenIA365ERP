@@ -153,6 +153,10 @@ Las líneas de una compra, una venta o un comprobante, digitadas con teclado.
   minúsculas, o `Clave`).
 - `Resumen` y el pie dicen cuántas líneas hay y los totales de las columnas con `Total`; los totales del documento los calcula el
   servidor.
+- `EditarOVacio`, en vez de `Editar`, cuando dejar la celda vacía quiere decir algo (sin precio, el de la lista): llega nulo, y `SiVacia` dice qué se lee
+  en ella. `Bloqueada` es la celda que en algunas líneas se ve y no se digita.
+- `SePuedenQuitar="false"` deja las líneas sin papelera, `AlQuitar` deja que las quite la pantalla, `Siguiente` cambia a dónde va Enter al terminar una
+  línea, y `ConPie="false"` quita el pie donde la ventana ya pone los totales en el suyo.
 - `Cargando` cubre las líneas con el indicador mientras la pantalla las trae o las guarda, y `Error` dice arriba lo que no se pudo
   hacer. Las líneas siguen a la vista debajo.
 
@@ -550,7 +554,9 @@ Para cobrar con público al frente: Caja, Punto de venta, Nueva factura.
   `ingeniaTeclado.registrar`) y el botón de `BarraDeAtajos`, así un botón y su tecla no pueden hacer cosas distintas. Las del punto
   de venta y la Caja están reservadas en `wwwroot/js/pos.js`.
 - Los pagos se arman **sólo** en el panel único de medios (`PanelDeMediosDePago` dentro de `DialogoDeCobro`); ninguna ventana tiene
-  su propio formulario de medios.
+  su propio formulario de medios. Con el kit son `DialogoDelCobro`, que ya trae el panel, y `PanelDeCobroDelKit` (`Components/Pagos/CobroConElKit`).
+- Un botón o una barra a donde llega el cursor con Enter y que hace algo definitivo lleva `data-sin-rebote`: un Enter sostenido, o el que llega antes de
+  200 milésimas de haber recibido el cursor, no cuenta. Así dos Enter casi juntos no cobran sin querer.
 - Una ventana de cobro nueva se arma con las piezas de las que existen (`Components/Pos`, `Components/Recaudo`, `Components/Pagos`).
 
 ### 5. Trámite con estados — `tramite-con-estados.razor`

@@ -3,7 +3,8 @@
 Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí sólo lo propio de Ventas.
 
 - **`NuevaFactura.razor` es una ventana de cobro** (la factura de oficina): ayuda con F1 en cada campo y los pagos sólo en el panel
-  único de medios (`LasPantallasDeCobroSonAgiles`). Cotización, pedido, remisión y notas son **documentos con líneas**.
+  único de medios (`LasPantallasDeCobroSonAgiles`). Su versión con el kit está en `Components/Ventas/FacturaConElKit/`, detrás del interruptor
+  `nueva-factura`; las dos dibujan sobre `EstadoDeLaFacturaDeVenta`. Cotización, pedido, remisión y notas son **documentos con líneas**.
 - **Lo confirmado no se edita.** La pantalla no ofrece corregir un documento confirmado: se anula con un documento nuevo (nota de
   anulación para lo electrónico). Un borrador sí se edita entero.
 - **El precio acompaña a la unidad.** La lista de precios se cambia en la ventana del producto, con el buscador único (desde tres

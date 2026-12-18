@@ -1,0 +1,117 @@
+@inject VentasClient Ventas
+@inject INotificationService Notification
+@* Feature 036 (T446): la evaluación de un pago a crédito con el kit, sobre EstadoDeLaEvaluacionDeCredito, la misma clase de la de hoy
+   (EvaluacionDeCredito): elegibilidad, línea, lo que respondió Cartera y la evidencia que pide la mora. La aprobación del supervisor presente es la
+   de hoy (AprobacionDeMoraEnCaja). *@
+@if (Pago.Medio.EsCredito)
+{
+    <IndicadorDeCarga Cargando="@_estado.Trabajando" Texto="Evaluando el crédito…" Compacto="true">
+        @if (Cliente is null)
+        {
+            <p class="aviso aviso-alerta">Elija un cliente identificado: al consumidor final no se le vende a crédito.</p>
+        }
+        else if (_estado.Evaluacion is { } ev)
+        {
+            @if (ev.Lending is { Lines.Count: > 0 } conLineas)
+            {
+                <CampoLista TItem="OpcionDeLista<string?>" TValor="string?" Etiqueta="Línea de crédito" Obligatorio="true" Opciones="@_lineas.De(conLineas.Lines)" Valor="@Pago.Linea"
+                            ValorChanged="@(v => _estado.CambiarLineaAsync(v))" Ayuda="La línea de Cartera con la que se registra el crédito; sólo las que Cartera admite para la persona." />
+            }
+            @if (!ev.Person.Eligible)
+            {
+                <p class="aviso aviso-alerta">@string.Join(" ", ev.Person.Reasons.Select(r => r.Message))</p>
+            }
+            else if (ev.Lending is { } cartera)
+            {
+                @if (EstadoDeLaEvaluacionDeCredito.Bloqueada(cartera))
+                {
+                    <p class="aviso aviso-alerta">Cartera no permite venderle a crédito a @ev.Person.Name@(cartera.BlockReason is { Length: > 0 } motivo ? $": {motivo}" : cartera.Status == EstadoDeLaEvaluacionDeCredito.EstadoEnMora ? ": está en mora." : ".") Cobre con otro medio.</p>
+                }
+                else
+                {
+                    @if (cartera.ArrearsAction == AccionesDeMora.Confirmar)
+                    {
+                        <div class="aviso aviso-alerta" role="alert">
+                            <p>@ev.Person.Name tiene <strong>@EstadoDeLaEvaluacionDeCredito.DiasDeMora(cartera) días de mora</strong>@(cartera.ArrearsToleranceDays is { } tol ? $" (Cartera tolera {tol})" : ""). Para venderle a crédito confirme que la vio.</p>
+                            <CampoCasilla Etiqueta="@($"Vi los {EstadoDeLaEvaluacionDeCredito.DiasDeMora(cartera)} días de mora y vendo a crédito de todas formas.")" Valor="@_estado.MoraConfirmada(cartera)"
+                                          ValorChanged="@(v => _estado.ConfirmarMoraAsync(cartera, v))" />
+                        </div>
+                    }
+                    else if (cartera.ArrearsAction == AccionesDeMora.Aprobar)
+                    {
+                        @if (Pago.AprobacionDeMora is not null)
+                        {
+                            <p class="aviso aviso-info">@ev.Person.Name tiene @EstadoDeLaEvaluacionDeCredito.DiasDeMora(cartera) días de mora: el supervisor presente aprobó la venta a crédito.</p>
+                        }
+                        else if (_estado.Solicitud is { } solicitud)
+                        {
+                            <AprobacionDeMoraEnCaja Solicitud="@solicitud.ApprovalRequestPublicId" Huella="@solicitud.ContentSha256"
+                                                     Motivo="@($"{ev.Person.Name} tiene {solicitud.DaysPastDue} días de mora. Un supervisor presente aprueba la venta a crédito por {Pago.Monto:N0}.")"
+                                                     Aprobada="@_estado.AprobadaAsync" Cancelada="@_estado.CanceladaAsync" />
+                        }
+                        else
+                        {
+                            <div class="aviso aviso-alerta" role="alert">
+                                <p>@ev.Person.Name tiene <strong>@EstadoDeLaEvaluacionDeCredito.DiasDeMora(cartera) días de mora</strong>@(cartera.ArrearsToleranceDays is { } tol ? $" (Cartera tolera {tol})" : ""): venderle a crédito exige la aprobación de un supervisor presente.</p>
+                                <Boton Texto="Pedir la aprobación del supervisor" Deshabilitado="@_estado.Pidiendo" AlPulsar="@_estado.PedirAprobacionAsync" />
+                            </div>
+                        }
+                    }
+
+                    @if (cartera.AvailableQuota is { } cupo && Pago.Monto > cupo)
+                    {
+                        <p class="aviso aviso-alerta">El cupo disponible de @ev.Person.Name en Cartera es @cupo.ToString("N0") y el crédito pide @Pago.Monto.ToString("N0").</p>
+                        @if (cupo > 0m)
+                        {
+                            <Boton Texto="Financiar sólo el cupo" AlPulsar="@(() => _estado.FinanciarSoloElCupoAsync(cupo))" />
+                        }
+                    }
+                    else if (_estado.MoraResuelta(cartera))
+                    {
+                        <p class="aviso aviso-info">Crédito con Cartera a @ev.Person.Name@(cartera.AvailableQuota is { } disponible ? $": cupo disponible {disponible:N0}" : "")@(cartera.Status == EstadoDeLaEvaluacionDeCredito.EstadoEnMora && cartera.ArrearsAction == AccionesDeMora.Ninguna ? " (en mora, dentro de lo que Cartera admite)" : ""). Al cobrar, Cartera reserva el número de la obligación.</p>
+                    }
+                }
+            }
+            else
+            {
+                <p class="aviso aviso-info">
+                    @if (ev.Origin == EstadoDeLaEvaluacionDeCredito.OrigenSinRespuesta)
+                    {
+                        <span>Cartera no respondió a tiempo. Al cobrar se aplica lo que la cooperativa definió para este caso: no vender a crédito o pedir aprobación.</span>
+                    }
+                    else
+                    {
+                        <span>Crédito provisional a @ev.Person.Name@(ev.CreditDefaults.SuggestedLineCode is { } linea ? $", línea sugerida {linea}" : "").</span>
+                    }
+                    @if (ev.RequiresApproval)
+                    {
+                        <span> Exige la aprobación de alguien con monto suficiente@(ev.Approval?.ApproverMaxAmount is { } max ? $" (hasta {max:N0})" : ""): la venta queda pendiente hasta que la aprueben, nunca quien cobra.</span>
+                    }
+                </p>
+            }
+        }
+        <Boton Texto="Evaluar el crédito" Variante="VarianteDeBoton.Plano" tabindex="-1" Deshabilitado="@(Cliente is null)" AlPulsar="@_estado.EvaluarAsync" />
+    </IndicadorDeCarga>
+}
+
+@code {
+    [Parameter, EditorRequired] public PagoMultiple Pago { get; set; } = default!;
+
+    /// <summary>El cliente de la venta; nulo = consumidor final.</summary>
+    [Parameter] public Guid? Cliente { get; set; }
+
+    [Parameter] public Guid? PuntoDeVenta { get; set; }
+
+    [Parameter] public Guid? TipoDeDocumento { get; set; }
+
+    [Parameter] public DateOnly? Fecha { get; set; }
+
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    private readonly OpcionesRecordadas<LineaDeCarteraDto, string?> _lineas = new(l => new(l.Code, $"{l.Code} · {l.Name}"));
+    private EstadoDeLaEvaluacionDeCredito _estado = default!;
+
+    protected override void OnInitialized() => _estado = new EstadoDeLaEvaluacionDeCredito(Ventas, Notification, () => Cambio.InvokeAsync());
+
+    protected override Task OnParametersSetAsync() => _estado.TomarAsync(Pago, Cliente, PuntoDeVenta, TipoDeDocumento, Fecha);
+}

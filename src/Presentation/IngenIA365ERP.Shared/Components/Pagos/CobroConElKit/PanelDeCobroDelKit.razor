@@ -1,0 +1,137 @@
+@* Feature 036 (T446): el panel de medios de pago con el kit, para la factura, el punto de venta y Caja. Dibuja sobre EstadoDelPanelDeMedios, la
+   misma clase del panel de hoy: el abono, la barra de medios (letra, ← → y Enter, ↑ ↓ y Supr), la tabla de pagos, sus datos y los billetes con Alt.
+   Cambia dos cosas, las dos a propósito: un Enter pegado al que trajo el cursor a los medios no registra el pago (data-sin-rebote), y F10 también
+   sirve con el cursor en los medios. *@
+<div class="panel-de-medios" data-zona-teclado data-enter="avanza" @onkeydown="@Estado.TeclaEnPanelAsync">
+    <div class="cobro-resumen" aria-live="polite">
+        <div class="cobro-cifra cobro-a-pagar"><span>A pagar</span><strong>@LecturaDeValor.MostrarMonto(Cobro.APagar)</strong></div>
+        <div class="cobro-cifra"><span>Pagado</span><strong>@LecturaDeValor.MostrarMonto(Cobro.Pagado)</strong></div>
+        @if (Cobro.Falta > 0m)
+        {
+            <div class="cobro-cifra cobro-falta"><span>Falta</span><strong>@LecturaDeValor.MostrarMonto(Cobro.Falta)</strong></div>
+        }
+        else if (Cobro.Sobra > 0m)
+        {
+            <div class="cobro-cifra cobro-falta"><span>Sobra</span><strong>@LecturaDeValor.MostrarMonto(Cobro.Sobra)</strong></div>
+        }
+        else if (Cobro.Vueltas > 0m)
+        {
+            <div class="cobro-cifra cobro-vueltas"><span>Vueltas</span><strong>@LecturaDeValor.MostrarMonto(Cobro.Vueltas)</strong></div>
+        }
+        else if (Cobro.Pagos.Count > 0)
+        {
+            <div class="cobro-cifra cobro-completo"><span>Completo</span><strong>✓</strong></div>
+        }
+    </div>
+
+    <ValoresDelFormulario @ref="_valores">
+        <div class="cobro-abono" data-zona-teclado data-siguiente="#@Estado.IdBarra">
+            <CampoDinero Etiqueta="Valor del abono" Id="@Estado.IdValor" @bind-Valor="Estado.ValorDelAbono" Deshabilitado="@(Cobro.Falta <= 0m)"
+                         Placeholder="@(Cobro.Falta > 0m ? LecturaDeValor.MontoParaEditar(Cobro.Falta) : "Pago completo")"
+                         Ayuda="Cuánto se paga con el medio que elija enseguida. Vacío, lo que falta. Un valor menor deja el resto para otro medio; en efectivo, un valor mayor es lo recibido y la diferencia sale en vueltas. Enter pasa a los medios." />
+            <div id="@Estado.IdBarra" class="barra-de-medios" role="toolbar" aria-label="Medios de pago" tabindex="0" data-enter="propio" data-sin-rebote
+                 data-prevenir="ArrowLeft ArrowRight ArrowUp ArrowDown Enter Delete" @onkeydown="@TeclaEnBarraAsync"
+                 data-ayuda="Pulse la tecla del medio (la letra o el número que aparece en cada botón) para registrar el abono con ese medio. ← → marcan un medio y Enter lo registra. ↑ ↓ eligen un pago registrado y Supr lo quita.">
+                @for (var i = 0; i < Estado.Medios.Count; i++)
+                {
+                    var medio = Estado.Medios[i];
+                    <Boton @key="medio.Codigo" tabindex="-1" data-medio="@(i == Estado.Marcado ? "marcado" : "")" Deshabilitado="@(Cobro.Falta <= 0m)" AlPulsar="@(() => RegistrarAsync(medio))">
+                        @if (!string.IsNullOrWhiteSpace(medio.Tecla)) { <span class="tecla">@medio.Tecla</span> }
+                        @medio.Nombre
+                    </Boton>
+                }
+                @if (Estado.Medios.Count == 0)
+                {
+                    <p class="texto-tenue">No hay medios de pago disponibles aquí.</p>
+                }
+            </div>
+        </div>
+
+        @if (Estado.Aviso is not null)
+        {
+            <p class="aviso aviso-info">@Estado.Aviso</p>
+        }
+
+        @if (Cobro.Pagos.Count > 0)
+        {
+            @* La fila no toma el teclado (sin AlElegir): Enter recorre sus campos y no elige. El pago elegido es el que tiene el cursor o el clic. *@
+            <TablaDeDetalle TFila="PagoMultiple" Filas="@Cobro.Pagos" Elegida="@Estado.Elegido">
+                <ColumnaDeDetalle Titulo="Medio" Context="pago">
+                    <div class="celda-de-pago" @onfocusin="@(() => Elegir(pago))" @onclick="@(() => Elegir(pago))">
+                        <CampoListaDeLinea TValor="string" Opciones="@_medios.De(Estado.Medios)" Valor="@pago.Medio.Codigo" ValorChanged="@(v => Estado.CambiarMedioAsync(pago, v))"
+                                           Obligatorio="true" aria-label="Medio del pago" Ayuda="Cambie el medio de este pago: conserva el valor y pide los datos del medio nuevo." />
+                    </div>
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Valor" Formato="FormatoDeColumna.Dinero" Context="pago">
+                    <div class="celda-de-pago" @onfocusin="@(() => Elegir(pago))" @onclick="@(() => Elegir(pago))">
+                        <CampoDinero Id="@($"pago-{pago.Id:N}-valor")" Valor="@(pago.Recibido ?? pago.Monto)" ValorChanged="@(v => Estado.FijarMontoAsync(pago, v))" aria-label="Valor del pago"
+                                     Ayuda="Lo que se paga con este medio. Bájelo para pagar el resto con otro medio; en efectivo, un valor mayor es lo recibido y sale en vueltas." />
+                        @if (pago.Vueltas > 0m) { <div class="texto-tenue">paga @LecturaDeValor.MostrarMonto(pago.Monto) · vueltas @LecturaDeValor.MostrarMonto(pago.Vueltas)</div> }
+                    </div>
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Datos" Context="pago">
+                    <div class="celda-de-pago" @onclick="@(() => Elegir(pago))">
+                        @if (Estado.FaltaDato(pago) is { } falta) { <span class="texto-alerta">@falta</span> }
+                        else { <span class="texto-tenue">@EstadoDelPanelDeMedios.Resumen(pago)</span> }
+                    </div>
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="" Context="pago">
+                    @if (Estado.TieneDatos(pago))
+                    {
+                        <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" Icono="e-icons e-edit" title="Llenar los datos de este pago" tabindex="-1" AlPulsar="@(() => Estado.EditarDatos(pago))" />
+                    }
+                    <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" Icono="e-icons e-trash" title="Quitar este pago" tabindex="-1" AlPulsar="@(() => Estado.QuitarAsync(pago))" />
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+        }
+
+        @if (Estado.Elegido is { } elegido && Cobro.Pagos.Contains(elegido) && Estado.TieneDatos(elegido))
+        {
+            <DatosDelPago @key="elegido.Id" Estado="@Estado" Pago="@elegido" Bancos="@Bancos" ConUltimos4="@ConUltimos4" Detalle="@DetalleDelPago" />
+        }
+    </ValoresDelFormulario>
+
+    @if (Cobro.Pagos.Count > 0 && Cobro.Problema(ClienteIdentificado) is { } problema)
+    {
+        <p class="aviso aviso-alerta">@problema</p>
+    }
+</div>
+
+@code {
+    private readonly OpcionesRecordadas<MedioDisponible, string> _medios = new(m => new(m.Codigo, m.Nombre));
+    private ValoresDelFormulario? _valores;
+
+    /// <summary>La clase del panel; la crea quien lo pone, que le da el cobro, los medios y los billetes con <c>Tomar</c>.</summary>
+    [Parameter, EditorRequired] public EstadoDelPanelDeMedios Estado { get; set; } = default!;
+
+    /// <summary>Los bancos para el cheque.</summary>
+    [Parameter] public IReadOnlyList<OpcionDeMedio> Bancos { get; set; } = [];
+
+    /// <summary>Si quien paga está identificado (el cheque y el crédito lo exigen).</summary>
+    [Parameter] public bool ClienteIdentificado { get; set; } = true;
+
+    /// <summary>Si se piden los últimos cuatro dígitos de la tarjeta.</summary>
+    [Parameter] public bool ConUltimos4 { get; set; } = true;
+
+    /// <summary>Lo que la pantalla quiere mostrar bajo los datos del pago elegido (la evaluación del crédito en ventas).</summary>
+    [Parameter] public RenderFragment<PagoMultiple>? DetalleDelPago { get; set; }
+
+    private CobroMultiple Cobro => Estado.Cobro;
+
+    protected override Task OnAfterRenderAsync(bool firstRender) => Estado.EnfocarLoPendienteAsync();
+
+    private void Elegir(PagoMultiple pago) => Estado.Elegido = pago;
+
+    private async Task TeclaEnBarraAsync(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or { Length: 1 } && await FaltaCorregirAsync()) return;
+        await Estado.TeclaEnBarraAsync(e);
+    }
+
+    private async Task RegistrarAsync(MedioDisponible medio)
+    {
+        if (!await FaltaCorregirAsync()) await Estado.AgregarAsync(medio);
+    }
+
+    private Task<bool> FaltaCorregirAsync() => _valores?.FaltaCorregirAsync("No se registró el pago") ?? Task.FromResult(false);
+}

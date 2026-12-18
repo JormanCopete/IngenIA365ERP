@@ -1,0 +1,104 @@
+@inject NavigationManager Nav
+@* Feature 036 (T446): la factura de venta de oficina con el kit, molde «Documento con líneas», detrás del interruptor (ventana «nueva-factura»).
+   Dibuja sobre EstadoDeLaFacturaDeVenta y sus piezas, las mismas de la versión de hoy: el borrador se guarda solo, se cobra, se confirma y se imprime
+   igual, con las mismas claves de operación. Las teclas las registra la página y las atiende la misma tabla de comandos; el cursor lo lleva la página. *@
+<div class="ventana-transaccional ventana-comercial ventana-del-kit">
+    <div class="page-header">
+        <h1>@Titulo
+            @if (Estado.Confirmada is null && (Estado.Documento is not null || Estado.Lineas.Todas.Count > 0))
+            {
+                <span class="estado-guardado @(Estado.Guardado.HayCambiosSinGuardar || Guardando ? "texto-tenue" : "texto-exito")">@(Guardando ? "Guardando…" : Estado.Guardado.HayCambiosSinGuardar ? "Sin guardar" : "Borrador guardado")</span>
+            }
+        </h1>
+        <div class="toolbar">
+            <Boton Texto="Volver a las ventas" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/ventas/documentos"))" />
+        </div>
+    </div>
+
+    @if (Estado.Confirmada is { } hecha)
+    {
+        <FacturaHecha @ref="Estado.Resultado" @key="hecha" Factura="@hecha" Sesion="@Estado.Sesion" Nueva="@Estado.Nueva" />
+    }
+    else
+    {
+        <AvisosDeLaFactura Estado="@Estado" />
+        <IndicadorDeCarga Cargando="@Estado.Carga.Activa" Texto="Cargando…">
+            <div class="ventana-cuerpo">
+                <div class="ventana-principal">
+                    <EncabezadoDeLaVenta Estado="@Estado" Cambio="@(() => { })" />
+                    @if (!Estado.DesdeRemisiones)
+                    {
+                        <SelectorDeProducto Operacion="OperacionDeLaLinea.Venta" @ref="Estado.Selector" IdCampo="factura-producto" Etiqueta="Agregar producto (F2)" Bodega="@Estado.Bodega" SinPlantillas="true"
+                                            FlujoDeLinea="true" Elegido="@Estado.Lineas.AgregarAsync"
+                                            Precio="@ContextoDePrecioDeBusqueda.DeLaVenta(Estado.Documento?.DocumentPublicId, Estado.Cliente?.PublicId, Estado.Tipo, Estado.Bodega, Estado.Fecha)" />
+                    }
+                    <LineasDeLaVenta Estado="@Estado" Cambio="@(() => { })" />
+                </div>
+            </div>
+        </IndicadorDeCarga>
+
+        <div class="ventana-pie">
+            <div class="ventana-pie-fila">
+                <div class="pie-de-totales">
+                    @if (Estado.Documento is { } d)
+                    {
+                        <span>Subtotal @LecturaDeValor.MostrarMonto(d.Totals.Subtotal) · descuentos @LecturaDeValor.MostrarMonto(d.Totals.DiscountTotal) · impuestos @LecturaDeValor.MostrarMonto(d.Totals.TaxTotal) · retenciones @LecturaDeValor.MostrarMonto(d.Totals.WithholdingTotal)</span>
+                        <strong class="pos-a-pagar">Total @LecturaDeValor.MostrarMonto(d.Totals.Total) · a pagar @LecturaDeValor.MostrarMonto(d.Totals.AmountDue)</strong>
+                        <span>
+                            <b>Pagos</b>
+                            @if (Estado.Cobro.Pagos.Pagos.Count == 0) { <span class="texto-tenue"> · sin registrar</span> }
+                            else
+                            {
+                                <span> · @string.Join(", ", Estado.Cobro.Pagos.Pagos.Select(p => $"{p.Medio.Nombre} {LecturaDeValor.MostrarMonto(p.Monto)}"))</span>
+                                @if (Estado.Cobro.Pagos.Falta > 0m) { <span class="texto-alerta"> · falta @LecturaDeValor.MostrarMonto(Estado.Cobro.Pagos.Falta)</span> }
+                                @if (Estado.Cobro.Pagos.Vueltas > 0m) { <span> · vueltas @LecturaDeValor.MostrarMonto(Estado.Cobro.Pagos.Vueltas)</span> }
+                            }
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="texto-tenue">Agregue el primer producto: el borrador se guarda solo y aquí aparecen el total y los pagos.</span>
+                    }
+                </div>
+                <div class="toolbar">
+                    <Boton Texto="Medios de pago (F10)" Icono="e-icons e-edit" Deshabilitado="@(Estado.Documento is null || Guardando)" AlPulsar="@Estado.Cobro.AbrirAsync" />
+                    <PermissionGate Required="Inventory.Sales.Confirm">
+                        <Boton Texto="Confirmar" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" id="factura-confirmar" data-principal data-sin-rebote
+                               Deshabilitado="@(Estado.Documento is null || Guardando || Estado.Cobro.Problema is not null)" AlPulsar="@Estado.Cobro.ConfirmarAsync" />
+                    </PermissionGate>
+                </div>
+            </div>
+            <BarraDeAtajos Comandos="@Estado.Comandos" Ejecutar="@Tecla" />
+        </div>
+        @if (Estado.Documento is { } documento)
+        {
+            <DialogoDelCobro Visible="@Estado.Cobro.Visible" Titulo="@($"Medios de pago · factura {documento.Numero}")" IdConfirmar="factura-cobro-confirmar" TextoConfirmar="Confirmar la factura"
+                             TextoVolver="Volver a la factura" PuedeConfirmar="@(Estado.Cobro.Problema is null)" Ocupado="@Guardando" RechazoContable="@Estado.Cobro.RechazoContable"
+                             Cobro="@Estado.Cobro.Pagos" Medios="@Estado.Cobro.Medios" Billetes="@Estado.Cobro.Billetes" Bancos="@Estado.Cobro.Bancos" ClienteIdentificado="@(Estado.Cliente is not null)"
+                             Confirmar="@Estado.Cobro.ConfirmarAsync" Volver="@Estado.Cobro.Cerrar" Cambio="@(() => { })">
+                <DetalleDelPago Context="pago">
+                    <EvaluacionDelCredito Pago="@pago" Cliente="@Estado.Cliente?.PublicId" Cambio="@(() => { })" TipoDeDocumento="@Estado.Tipo" Fecha="@Estado.Fecha" />
+                </DetalleDelPago>
+            </DialogoDelCobro>
+        }
+    }
+</div>
+<TraerDocumento Estado="@Estado" Visible="@Estado.Traer.Visible" VisibleChanged="@(v => Estado.Traer.Visible = v)" />
+<VentanaDeTercero @bind-Visible="Estado.BuscarCliente" Titulo="Buscar cliente (F4)" AlCerrar="#factura-producto" Elegido="@Estado.ClienteDeLaVentanaAsync"
+                  Ayuda="Si no existe, créelo desde el campo «Cliente» de la factura." />
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeVenta Estado { get; set; } = default!;
+
+    /// <summary>Un botón de la barra de atajos: la página lo despacha como si hubieran pulsado su tecla.</summary>
+    [Parameter] public EventCallback<string> Tecla { get; set; }
+
+    private bool Guardando => Estado.Guardado.Trabajando.Activa;
+
+    /// <summary>Lo que se hace aquí adentro dibuja esta ventana y no la página: el cursor se lleva desde las dos.</summary>
+    protected override Task OnAfterRenderAsync(bool firstRender) => Estado.LlevarElCursorAsync();
+
+    private string Titulo => Estado.Confirmada is { } hecha ? $"Factura {hecha.DisplayNumber}"
+        : Estado.Documento is { } d ? $"Factura {d.Numero} · {TextosDeInventario.Estado(d.Status)}" : "Nueva factura de venta";
+}

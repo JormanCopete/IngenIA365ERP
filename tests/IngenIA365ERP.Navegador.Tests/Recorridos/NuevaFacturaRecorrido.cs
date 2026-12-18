@@ -18,16 +18,28 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
     private const string CampoDelProducto = "#factura-producto";
     private const string Lineas = ".lineas-comerciales table.data-grid";
 
-    [Fact]
-    public async Task Cliente_dos_lineas_pago_de_contado_y_confirmar()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cliente_dos_lineas_pago_de_contado_y_confirmar(bool conElKit)
     {
         var coop = await PilotoComercial.PrepararAsync(Producto);
+        // La versión con el kit (T446), detrás del interruptor, hace el mismo recorrido.
+        await VentanasDelUsuarioAsync(coop, conElKit ? "[\"nueva-factura\"]" : "[]");
+        try { await RecorrerAsync(coop, conElKit); }
+        finally { if (conElKit) await VentanasDelUsuarioAsync(coop, "[]"); }
+    }
+
+    private async Task RecorrerAsync(PilotoComercial coop, bool conElKit)
+    {
+        string Foto(string nombreDeLaFoto) => conElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto;
         var inventario = coop.Ventas.Inv;
         await EntrarAsync(coop.Administrador);
+        var tiempos = Cronometro = new Tiempos(conElKit ? "nueva-factura-kit" : "nueva-factura");
         await IrAsync("/ventas/facturas/nueva");
 
         var contenido = Pagina.Locator(".erp-content");
-        var titulo = contenido.Locator(".page-header h3");
+        var titulo = contenido.Locator(".page-header h1, .page-header h3");
         var lineas = contenido.Locator(Lineas + " tbody tr[data-linea]");
         var pie = contenido.Locator(".ventana-pie");
 
@@ -37,10 +49,10 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
         await CursorEnAsync(CampoDelProducto, "al llegar a la factura");
         await Expect(pie).ToContainTextAsync("Agregue el primer producto");
         // La mercancía sale del punto de venta 1, donde la siembra dejó existencias.
-        var bodega = contenido.Locator("label", new() { HasText = "Bodega *" }).Locator("select");
-        await bodega.SelectOptionAsync(new SelectOptionValue { Label = "PV1 · Punto de venta 1" });
+        if (conElKit) await CamposDelKit.ElegirAsync(contenido, "Bodega", "PV1 · Punto de venta 1");
+        else await contenido.Locator("label", new() { HasText = "Bodega *" }).Locator("select").SelectOptionAsync(new SelectOptionValue { Label = "PV1 · Punto de venta 1" });
         await ListaAsync();
-        await CapturaAsync("factura-vacia", Fechas(contenido));
+        await CapturaAsync(Foto("factura-vacia"), Fechas(contenido));
 
         // ---- F4 busca al cliente; al elegirlo el cursor vuelve al campo del producto ----
         await TeclaAsync("F4");
@@ -96,45 +108,50 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
         await ListaAsync();
         await Expect(pie).ToContainTextAsync("Total");
         await Expect(pie).ToContainTextAsync("sin registrar");
-        await CapturaAsync("factura-con-lineas", Fechas(contenido));
+        await CapturaAsync(Foto("factura-con-lineas"), Fechas(contenido));
 
         // ---- F10 abre los medios de pago con el cursor en el valor ----
         await TeclaAsync("F10");
+        await CursorEnAsync("input[id^='valor-del-abono']", "F10");
         var cobro = await DialogoAbiertoAsync("F10 (medios de pago)");
         await Expect(cobro.Locator(".e-dlg-header")).ToContainTextAsync("Medios de pago · factura");
-        await CursorEnAsync("input[id^='valor-del-abono']", "F10");
+        await CursorEnAsync("input[id^='valor-del-abono']", "con los medios ya abiertos");
         var aPagar = (await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync()).Trim();
         aPagar.Should().MatchRegex(@"^\d{1,3}(\.\d{3})*$", "el valor a pagar de la factura");
         await Expect(pie).ToContainTextAsync($"a pagar {aPagar}");
-        await CapturaDeAsync(cobro, "medios");
+        await CapturaDeAsync(cobro, Foto("medios"));
 
         // De contado, en efectivo y lo justo: Enter pasa a los medios y otro Enter registra el marcado, que es el efectivo.
         await DigitarValorAsync(Regex.Replace(aPagar, "[^0-9]", ""), "lo que paga en efectivo");
         await TeclaAsync("Enter");
         await CursorEnAsync("[id^='barra-de-medios']", "Enter en el valor");
-        await Expect(cobro.Locator(".boton-de-medio.marcado")).ToHaveTextAsync("Efectivo");
+        await Expect(cobro.Locator(conElKit ? "[data-medio=marcado]" : ".boton-de-medio.marcado")).ToContainTextAsync("Efectivo");
+        await Task.Delay(300); // con el kit, un Enter pegado al anterior no registra el pago (data-sin-rebote)
         await TeclaAsync("Enter");
-        await Expect(cobro.Locator("table.tabla-de-pagos tbody tr")).ToHaveCountAsync(1);
+        await Expect(cobro.Locator(conElKit ? ".panel-de-medios .kit-tabla-detalle tbody tr" : "table.tabla-de-pagos tbody tr")).ToHaveCountAsync(1);
         await Expect(cobro.Locator(".cobro-completo")).ToBeVisibleAsync();
         await CursorEnAsync("#factura-cobro-confirmar", "Enter en el medio");
 
         // ---- F10 confirma: la pantalla se queda con el resultado y el cursor en «Nueva factura» ----
         await TeclaAsync("F10");
+        // El cursor se mira primero: lo demás se comprueba a pasos de hasta un segundo y alargaría la medida.
+        await CursorEnAsync("#factura-nueva", "F10 (confirmar)");
         var confirmada = Pagina.Locator(".e-toast", new() { HasTextRegex = new Regex(@"Factura .+ confirmada\.") }).First;
         await confirmada.WaitForAsync();
         await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
         await Expect(titulo).ToContainTextAsync("Factura ");
         await Expect(contenido.Locator(".info-card.ventana-aviso")).ToContainTextAsync("confirmada.");
-        await CursorEnAsync("#factura-nueva", "F10 (confirmar)");
+        await CursorEnAsync("#factura-nueva", "con la factura ya confirmada");
         await ListaAsync();
         // El número de la factura depende de cuántas ventas hizo antes la corrida (el punto de venta usa el mismo tipo).
-        await CapturaAsync("factura-confirmada", [titulo, contenido.Locator(".info-card.ventana-aviso p"), .. Fechas(contenido)]);
+        await CapturaAsync(Foto("factura-confirmada"), [titulo, contenido.Locator(".info-card.ventana-aviso p"), .. Fechas(contenido)]);
 
         // ---- Enter abre una nueva ----
         await TeclaAsync("Enter");
         await Expect(titulo).ToContainTextAsync("Nueva factura de venta");
         await Expect(lineas).ToHaveCountAsync(0);
 
+        tiempos.Guardar(Salida);
         SinErrores();
     }
 }

@@ -1,0 +1,50 @@
+@inject VentasClient Ventas
+@inject INotificationService Notification
+@* Feature 036 (T446): las remisiones por facturar con el kit, sobre EstadoDeRemisionesPorFacturar, la misma clase de la versión de hoy. Clic en la fila o Espacio
+   en su casilla la marcan; «Traer las elegidas» las entrega. Las marcadas tienen que ser del mismo cliente. *@
+<div data-zona-teclado>
+    <TablaDeDetalle TFila="ResumenDeVentaDto" Filas="@_estado.Remisiones" Cargando="@_estado.Carga.Activa" SinFilas="@(Cliente is null ? "No hay remisiones por facturar." : "Este cliente no tiene remisiones por facturar.")"
+                    AlElegir="@(r => _estado.Alternar(r))">
+        <ColumnaDeDetalle Titulo="" Context="r">
+            @* El clic y las teclas de la casilla son suyos: si llegaran a la fila, la marcaría y la desmarcaría. *@
+            <span @onclick:stopPropagation="true" @onkeydown:stopPropagation="true">
+                <CampoCasilla Valor="@_estado.EstaElegida(r)" ValorChanged="@(v => _estado.Elegir(r, v))" aria-label="@($"Elegir la remisión {r.Numero}")" Ayuda="Marque las remisiones que va a facturar; deben ser del mismo cliente." />
+            </span>
+        </ColumnaDeDetalle>
+        <ColumnaDeDetalle Titulo="Número" Valor="@(r => r.Numero)" />
+        <ColumnaDeDetalle Titulo="Fecha" Valor="@(r => r.OperationDate)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Días" Valor="@(r => FormularioDelCiclo.DiasDesde(r.OperationDate, DateOnly.FromDateTime(DateTime.Today)))" Formato="FormatoDeColumna.Entero" />
+        <ColumnaDeDetalle Titulo="Cliente" Valor="@(r => r.CounterpartyName)" />
+        <ColumnaDeDetalle Titulo="Facturación" Valor="@(r => TextosDeVentas.EstadoDeFacturacion(r.InvoicingState))" />
+        <ColumnaDeDetalle Titulo="Total" Valor="@(r => r.Total)" Formato="FormatoDeColumna.Dinero" />
+    </TablaDeDetalle>
+    @if (_estado.Motivo is { } motivo && _estado.Cuantas > 0)
+    {
+        <p class="texto-alerta">@motivo</p>
+    }
+    <div class="toolbar">
+        <Boton Texto="@($"Traer las elegidas ({_estado.Cuantas})")" Variante="VarianteDeBoton.Principal" data-principal Deshabilitado="@(_estado.Motivo is not null || Ocupado)" AlPulsar="@TraerAsync" />
+    </div>
+    <p class="texto-apoyo">La factura trae lo pendiente de cada línea; para facturar en parte, baje la cantidad en la factura (al precio de la remisión).</p>
+</div>
+
+@code {
+    private EstadoDeRemisionesPorFacturar _estado = default!;
+
+    /// <summary>El cliente de la factura: con él, sólo sus remisiones.</summary>
+    [Parameter] public Guid? Cliente { get; set; }
+
+    /// <summary>La pantalla está ocupada (guardando): no se trae mientras tanto.</summary>
+    [Parameter] public bool Ocupado { get; set; }
+
+    /// <summary>Las remisiones elegidas, todas confirmadas y del mismo cliente.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<ResumenDeVentaDto>> Traer { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        _estado = new EstadoDeRemisionesPorFacturar(Ventas, Notification);
+        return _estado.BuscarAsync(Cliente);
+    }
+
+    private Task TraerAsync() => _estado.Motivo is null ? Traer.InvokeAsync([.. _estado.Elegidas]) : Task.CompletedTask;
+}

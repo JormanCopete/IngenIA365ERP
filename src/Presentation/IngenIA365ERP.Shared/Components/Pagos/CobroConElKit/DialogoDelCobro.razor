@@ -1,0 +1,104 @@
+@inject IJSRuntime JS
+@* Feature 036 (T446): el cobro en su ventana, con el kit: arriba, fijo, lo que hay que pagar; adentro, el panel de medios. Confirmar (F10 o el botón)
+   cierra la venta; volver (Esc, la equis o el botón) la deja modificar y conserva los pagos. F10 lo avisa el teclado de cada pantalla.
+   Es dueño del estado del panel: al volver a abrirlo sigue elegido el mismo pago.
+   Dos Enter casi juntos no confirman: en «Confirmar» no cuenta un Enter sostenido ni el pegado al que trajo el cursor (data-sin-rebote), y mientras
+   confirma, el botón no admite otro. Con la ventana cerrada no se vuelve a dibujar: la pantalla se dibuja con cada tecla de las líneas. *@
+<Dialogo Visible="@Visible" VisibleChanged="@AlCambiarLaVisibilidadAsync" Titulo="@Titulo" Tamano="TamanoDeDialogo.L" Cerrable="@(Cerrable && !Ocupado)" Cargando="@Ocupado"
+         AlAbrir="@_panel.EnfocarAsync">
+    <ChildContent>
+        @if (RechazoContable is { } rechazo)
+        {
+            <div class="aviso aviso-alerta" role="alert" id="cobro-rechazo-contable">
+                <b>Contabilidad no puede contabilizar esta venta.</b> Corrija lo que sigue (o pídaselo a quien corresponde) y vuelva a confirmar:
+                <ul>
+                    @if (rechazo.Count == 0)
+                    {
+                        <li>Contabilidad no dijo qué falta. Revise la matriz contable de inventario en Contabilidad › Inventario › Completitud.</li>
+                    }
+                    @foreach (var h in rechazo)
+                    {
+                        <li>@DialogoDeCobro.TextoDelHallazgo(h)</li>
+                    }
+                </ul>
+            </div>
+        }
+        <PanelDeCobroDelKit Estado="@_panel" Bancos="@Bancos" ClienteIdentificado="@ClienteIdentificado" ConUltimos4="@ConUltimos4" DetalleDelPago="@DetalleDelPago" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="@($"{TextoVolver} (Esc)")" Deshabilitado="@Ocupado" AlPulsar="@Volver" />
+        <Boton Texto="@($"{TextoConfirmar} (F10)")" TextoOcupado="@TextoOcupado" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" id="@IdConfirmar" data-principal data-sin-rebote
+               Ocupado="@Ocupado" Deshabilitado="@(!PuedeConfirmar)" AlPulsar="@Confirmar" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private EstadoDelPanelDeMedios _panel = default!;
+    private bool _dibujadaAbierta;
+
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public string Titulo { get; set; } = "Medios de pago";
+
+    [Parameter, EditorRequired] public CobroMultiple Cobro { get; set; } = new(0m);
+
+    [Parameter, EditorRequired] public IReadOnlyList<MedioDisponible> Medios { get; set; } = [];
+
+    /// <summary>Los billetes activos del catálogo de denominaciones, de menor a mayor (Alt+1…).</summary>
+    [Parameter] public IReadOnlyList<decimal> Billetes { get; set; } = [];
+
+    [Parameter] public IReadOnlyList<OpcionDeMedio> Bancos { get; set; } = [];
+
+    [Parameter] public bool ClienteIdentificado { get; set; } = true;
+
+    [Parameter] public bool ConUltimos4 { get; set; } = true;
+
+    /// <summary>Lo que va bajo los datos del pago elegido (la evaluación del crédito en ventas).</summary>
+    [Parameter] public RenderFragment<PagoMultiple>? DetalleDelPago { get; set; }
+
+    /// <summary>El id del botón de confirmar: a donde va el cursor cuando ya no falta nada.</summary>
+    [Parameter, EditorRequired] public string IdConfirmar { get; set; } = "";
+
+    [Parameter] public string TextoConfirmar { get; set; } = "Cerrar la venta";
+
+    [Parameter] public string TextoVolver { get; set; } = "Volver a la venta";
+
+    [Parameter] public string TextoOcupado { get; set; } = "Confirmando…";
+
+    [Parameter] public bool PuedeConfirmar { get; set; }
+
+    [Parameter] public bool Ocupado { get; set; }
+
+    /// <summary>Falso donde la pantalla atrapa Esc antes (el punto de venta).</summary>
+    [Parameter] public bool Cerrable { get; set; } = true;
+
+    /// <summary>Lo que Contabilidad dijo que no puede contabilizar en el último intento; nulo, nada. Vacía es el rechazo sin detalle.</summary>
+    [Parameter] public IReadOnlyList<HallazgoDeValidacionPreviaDto>? RechazoContable { get; set; }
+
+    [Parameter] public EventCallback Confirmar { get; set; }
+
+    [Parameter] public EventCallback Volver { get; set; }
+
+    /// <summary>Cambió el cobro: la pantalla repinta su total y su botón.</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>Se agregó un pago (ventas evalúa el crédito).</summary>
+    [Parameter] public EventCallback<PagoMultiple> PagoAgregado { get; set; }
+
+    protected override void OnInitialized() => _panel = new EstadoDelPanelDeMedios(JS, p => PagoAgregado.InvokeAsync(p), () => Cambio.InvokeAsync());
+
+    protected override void OnParametersSet() => _panel.Tomar(Cobro, Medios, Billetes, IdConfirmar);
+
+    /// <summary>
+    /// Volver es decisión de la persona (Esc o la equis). Syncfusion también avisa cuando la cerró la pantalla: ahí no se vuelve a la venta, porque
+    /// una que quedó esperando aprobación dejaría de esperar.
+    /// </summary>
+    private Task AlCambiarLaVisibilidadAsync(bool visible) => visible || !Visible ? Task.CompletedTask : Volver.InvokeAsync();
+
+    protected override bool ShouldRender() => Visible || _dibujadaAbierta;
+
+    protected override void OnAfterRender(bool firstRender) => _dibujadaAbierta = Visible;
+
+    /// <summary>Lleva el cursor al abono (o, completo el pago, al botón de confirmar).</summary>
+    public Task EnfocarAsync() => _panel.EnfocarAsync();
+}

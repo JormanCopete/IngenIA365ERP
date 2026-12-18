@@ -1,0 +1,70 @@
+@* Feature 036 (T446): la cabecera de la factura con el kit: tipo, bodega, fecha, cliente y vendedor, y en «Más datos» lo que casi nunca cambia. El buscador del
+   cliente (ClienteDelPos) y los campos de la cooperativa son los de siempre.
+   Sólo se vuelve a dibujar si cambió algo de lo que muestra: la ventana se dibuja con cada tecla de las líneas, y con ella las listas y fechas de
+   Syncfusion. Lo que se agregue aquí se agrega a LoQueSeVe. *@
+<div class="form-grid encabezado-comercial" data-zona-teclado data-siguiente="#factura-producto">
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Tipo" Obligatorio="true" Deshabilitado="@(Estado.Documento is not null)" Opciones="@_tipos.De(Estado.Tipos, SeOfrece, (Estado.DesdeRemisiones, Estado.Tipo))"
+                Valor="@Estado.Tipo" ValorChanged="@(v => CambiarAsync(() => Estado.Tipo = v))" Ayuda="El tipo de documento: factura electrónica o comprobante. Se propone el de la última factura de este equipo." />
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Bodega" Obligatorio="true" Deshabilitado="@Estado.DesdeRemisiones" Opciones="@_bodegas.De(Estado.Bodegas)" Valor="@Estado.Bodega"
+                ValorChanged="@(v => CambiarAsync(() => Estado.Bodega = v))" Placeholder="@(Estado.DesdeRemisiones ? "La de las remisiones" : null)" Ayuda="La bodega de donde sale la mercancía." />
+    <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" Valor="@Estado.Fecha" ValorChanged="@(v => CambiarAsync(() => Estado.Fecha = v))" Ayuda="La fecha de la factura." />
+    <div class="campo campo-ancho">Cliente (F4)
+        <ClienteDelPos Seleccionado="@Estado.Cliente" SeleccionadoChanged="@CambiarClienteAsync" />
+    </div>
+    <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Vendedor" Placeholder="Sin vendedor" Opciones="@_vendedores.De(Estado.Vendedores)" Valor="@Estado.Vendedor"
+                ValorChanged="@(v => CambiarAsync(() => Estado.Vendedor = v))" Ayuda="Quien hizo la venta; se propone el de la última factura de este equipo." />
+</div>
+<details class="mas-datos">
+    <summary>Más datos: vencimiento, referencia, descuento al total, notas y campos de la cooperativa</summary>
+    <div class="form-grid" data-zona-teclado data-siguiente="#factura-producto">
+        <CampoFecha TFecha="DateOnly?" Etiqueta="Vence" Valor="@Estado.Vence" ValorChanged="@(v => CambiarAsync(() => Estado.Vence = v))" Ayuda="Hasta cuándo se puede pagar (para las ventas a crédito)." />
+        <CampoTexto Etiqueta="Referencia externa" Maximo="60" Valor="@Estado.Referencia" ValorChanged="@(v => CambiarAsync(() => Estado.Referencia = v))" Ayuda="Una referencia del cliente (su orden de compra, por ejemplo)." />
+        <ValoresDelFormulario @ref="_valores">
+            <CampoCantidad Etiqueta="Descuento al total (%)" Decimales="2" Valor="@Estado.DescuentoTotal" ValorChanged="@(v => CambiarAsync(() => Estado.DescuentoTotal = v))"
+                           Ayuda="Un descuento en porcentaje sobre todo el documento. Sobre el tope pide aprobación." />
+        </ValoresDelFormulario>
+        <CamposAdicionalesDelDocumento Documento="@Estado.Documento?.DocumentPublicId" Clase="@(Estado.Documento?.Class ?? 26)" Editable="@(Estado.Documento is null || Estado.Documento.Status == 0)" />
+        <CampoTexto Etiqueta="Notas" Ancho="true" Maximo="1000" Valor="@Estado.Notas" ValorChanged="@CambiarNotasAsync" Ayuda="Observaciones que salen en la factura." />
+    </div>
+</details>
+
+@code {
+    private readonly OpcionesRecordadas<TipoDeDocumentoDto, Guid?> _tipos = new(t => new(t.PublicId, $"{t.Code} · {t.Name}"));
+    private readonly OpcionesRecordadas<BodegaDto, Guid?> _bodegas = new(b => new(b.PublicId, $"{b.Code} · {b.Name}"));
+    private readonly OpcionesRecordadas<VendedorDto, Guid?> _vendedores = new(v => new(v.SalespersonPublicId, v.Person.Name));
+    private ValoresDelFormulario? _valores;
+    private object? _dibujado;
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeVenta Estado { get; set; } = default!;
+
+    /// <summary>Cambió algo: la ventana se vuelve a dibujar (su estado de guardado).</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    protected override bool ShouldRender() => !LoQueSeVe().Equals(_dibujado);
+
+    protected override void OnAfterRender(bool firstRender) => _dibujado = LoQueSeVe();
+
+    private object LoQueSeVe() => ((Estado.Tipo, Estado.Bodega, Estado.Fecha, Estado.Cliente, Estado.Vendedor), (Estado.Vence, Estado.Referencia, Estado.DescuentoTotal, Estado.Notas),
+        (Estado.Documento?.DocumentPublicId, Estado.Documento?.Class, Estado.Documento?.Status, Estado.DesdeRemisiones), (Estado.Tipos, Estado.Bodegas, Estado.Vendedores));
+
+    private bool SeOfrece(TipoDeDocumentoDto tipo) => Estado.TiposElegibles.Contains(tipo);
+
+    private Task CambiarAsync(System.Action cambio)
+    {
+        Estado.CambiarCabecera(cambio);
+        return Cambio.InvokeAsync();
+    }
+
+    private async Task CambiarClienteAsync(PersonSearchPicker.PersonSearchItem? persona)
+    {
+        await Estado.CambiarClienteAsync(persona);
+        await Cambio.InvokeAsync();
+    }
+
+    private async Task CambiarNotasAsync(string? notas)
+    {
+        await CambiarAsync(() => Estado.Notas = notas);
+        // Las notas van después del descuento: si en él quedó algo que no se entiende, el cursor vuelve a él. Lo escrito en las notas ya quedó.
+        if (_valores is not null) await _valores.FaltaCorregirAsync("El descuento no se tomó");
+    }
+}

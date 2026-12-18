@@ -1448,7 +1448,8 @@ input[type="checkbox"], input[type="radio"] {
 .barra-de-medios { display: flex; flex-wrap: wrap; gap: var(--gap-xs); padding: var(--pad-xs); border: 1px dashed var(--borde); border-radius: var(--radio-sm); }
 .barra-de-medios:focus-visible { outline: 2px solid var(--borde-foco); outline-offset: 2px; }
 .barra-de-medios .boton-de-medio.marcado { border-color: var(--acento); background: var(--acento-suave); }
-.barra-de-medios .boton-de-medio .tecla, .billetes .tecla { margin-right: var(--pad-xs); }
+.barra-de-medios .e-btn[data-medio="marcado"] { border-color: var(--acento); background: var(--acento-suave); }
+.barra-de-medios .e-btn .tecla, .billetes .tecla { margin-right: var(--pad-xs); }
 .pago-de-medio { border: 1px solid var(--borde); border-radius: var(--radio-sm); padding: var(--pad-sm); background: var(--superficie-1); }
 .pago-de-medio.elegido { border-color: var(--acento); }
 .pago-de-medio-cabecera { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--pad-xs); }
@@ -1473,6 +1474,16 @@ input[type="checkbox"], input[type="radio"] {
 .tabla-de-pagos td.acciones { width: 1%; white-space: nowrap; }
 .tabla-de-pagos tr.elegido > td { background: var(--acento-suave); }
 .tabla-de-pagos select.e-input { min-width: 160px; }
+/* 036 (T446): en la factura con el kit se desplazan las líneas, no la ventana: los totales y los botones siguen a la vista. */
+@media (min-width: 900px) {
+    .ventana-comercial.ventana-del-kit:not(.ventana-desplazable) .ventana-principal > .zona-cargable:has(> .kit-lineas) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+}
+.ventana-comercial.ventana-del-kit > .page-header h1 { font-size: var(--texto-lg); }
+/* 036 (T446): el cobro con el kit. El resumen queda fijo arriba del todo y la ventana no pasa del alto de la pantalla. */
+.kit-dialogo.e-dialog:has(.panel-de-medios) { max-height: 92vh; }
+.kit-dialogo .e-dlg-content:has(.panel-de-medios) { padding-top: 0; }
+.panel-de-medios .kit-tabla-detalle td { vertical-align: top; }
+.panel-de-medios .kit-tabla-detalle .celda-de-pago .kit-campo { min-width: 150px; }
 /* El popup de cobro: alto acotado; el cuerpo desplaza y el resumen queda fijo arriba. */
 .dialogo-de-cobro.e-dialog { max-height: 92vh; }
 .dialogo-de-cobro .e-dlg-content { padding-top: 0; }

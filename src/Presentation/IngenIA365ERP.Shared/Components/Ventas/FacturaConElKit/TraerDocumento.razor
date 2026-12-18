@@ -1,0 +1,48 @@
+@inject IJSRuntime JS
+@* Feature 036 (T446): «Traer documento» (F8) con el kit: las remisiones por facturar o una cotización confirmada. Qué hace cada una lo decide
+   DocumentosDeLaFactura, la misma clase de la versión de hoy. Cerrado no se vuelve a dibujar. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="Traer documento (F8)" Tamano="TamanoDeDialogo.XL" AlAbrir="@EnfocarAsync">
+    <PermissionGate Required="Inventory.Sales.View">
+        <Pestanas Elegida="@(Traer.Pestana == DocumentosDeLaFactura.PestanaCotizaciones ? 1 : 0)" ElegidaChanged="@CambiarPestana">
+            <Pestana Titulo="Remisiones por facturar">
+                @if (Estado.Documento is not null && !Estado.DesdeRemisiones)
+                {
+                    <p class="aviso aviso-info">Las remisiones se facturan en una factura nueva; esta queda guardada como borrador.</p>
+                }
+                <RemisionesParaTraer @key="Traer.Apertura" Cliente="@Estado.Cliente?.PublicId" Ocupado="@Estado.Guardado.Trabajando.Activa" Traer="@Traer.TraerRemisionesAsync" />
+            </Pestana>
+            <Pestana Titulo="Cotizaciones" Deshabilitada="@Estado.DesdeRemisiones">
+                <CotizacionesParaCargar @key="Traer.Apertura" IdDelNumero="@IdDelNumero" Cliente="@Estado.Cliente?.PublicId" Fecha="@Estado.Fecha" Ocupado="@Estado.Guardado.Trabajando.Activa"
+                                        Cargar="@((ResumenDeVentaDto c) => Traer.CargarCotizacionAsync(c))"
+                                        Explicacion="Sólo cotizaciones confirmadas. Vigente, la factura respeta sus precios y descuentos; vencida, toma los precios de hoy. Las líneas se agregan a la factura y después todo se puede cambiar. Doble clic o Enter sobre una fila la carga." />
+            </Pestana>
+        </Pestanas>
+    </PermissionGate>
+</Dialogo>
+
+@code {
+    private const string IdDelNumero = "factura-cotizacion-numero";
+    private bool _dibujadoAbierto;
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeVenta Estado { get; set; } = default!;
+
+    [Parameter] public bool Visible { get; set; }
+
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+
+    private DocumentosDeLaFactura Traer => Estado.Traer;
+
+    protected override bool ShouldRender() => Visible || _dibujadoAbierto;
+
+    protected override void OnAfterRender(bool firstRender) => _dibujadoAbierto = Visible;
+
+    private void CambiarPestana(int elegida) => Traer.Pestana = elegida == 1 ? DocumentosDeLaFactura.PestanaCotizaciones : DocumentosDeLaFactura.PestanaRemisiones;
+
+    /// <summary>En las cotizaciones el cursor entra al número. Al terminar de abrir el diálogo: antes, la pestaña todavía no está dibujada.</summary>
+    private async Task EnfocarAsync()
+    {
+        if (Traer.Pestana != DocumentosDeLaFactura.PestanaCotizaciones) return;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", "#" + IdDelNumero); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
+    }
+}
