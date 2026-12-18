@@ -1,0 +1,22 @@
+@inherits CampoDelKit<string?>
+@* Feature 036 (T451): el campo donde escribe el lector de códigos en una ventana de cobro. Es un campo del navegador con el marco, las medidas y las marcas del
+   kit, y no CampoTexto: el lector escribe un código entero en pocos milisegundos y repite cientos de veces por hora. Cada tecla llega a Valor; la
+   pantalla atiende lo que pasa con lo escrito (AlEscribir) y, como en todo campo del kit, las teclas: le pone @onkeydown con data-enter="propio",
+   que van al campo mismo. *@
+<MarcoDeCampo Campo="this">
+    <input id="@IdDelCampo" class="e-input kit-lectura" type="text" autocomplete="off" placeholder="@Placeholder" disabled="@Deshabilitado" readonly="@SoloLectura"
+           value="@Valor" @oninput="@EscribirAsync" @attributes="AtributosDelControl()" />
+</MarcoDeCampo>
+
+@code {
+    /// <summary>Cambió lo escrito, con cada tecla; <see cref="CampoDelKit{TValor}.Valor"/> ya lo tiene.</summary>
+    [Parameter] public EventCallback AlEscribir { get; set; }
+
+    protected override bool AnchoPorDefecto => true;
+
+    private async Task EscribirAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
+    {
+        await CambiarAsync(e.Value?.ToString());
+        await AlEscribir.InvokeAsync();
+    }
+}

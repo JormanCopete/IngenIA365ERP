@@ -1,0 +1,125 @@
+@* Feature 036 (T451): las ventanas del punto de venta con el kit: buscar, cantidad, cliente, vendedor, descuento, suspender, recuperar, descartar, cotización y
+   reimprimir. Es una sola, como en la versión de hoy: «Suspender y ver las suspendidas» pasa de una a otra sin cerrarla. Al cerrar, el cursor vuelve a donde
+   trabaja la caja. *@
+<Dialogo Visible="@D.Visible" VisibleChanged="@(v => Hacer.InvokeAsync(() => CambiarVisibilidad(v)))" Titulo="@D.Titulo" Tamano="@Tamano" Cargando="@Estado.Trabajo.Activa"
+         CursorDeLaPantalla="@ConCursorPropio" AlAbrir="@AlAbrirAsync" AlCerrar="@Estado.Equipo.EnfocarSegunElModoAsync" Pie="@Pie">
+    <ValoresDelFormulario @ref="_valores">
+    @switch (D.Abierto)
+    {
+        case DialogoDelPuntoDeVenta.Buscar:
+            <SelectorDeProducto Operacion="OperacionDeLaLinea.Venta" Modo="ModoDeBusquedaDeProductos.EnElCampo" Etiqueta="Producto" Bodega="@Estado.Venta?.Warehouse.PublicId"
+                                Elegido="@(p => Hacer.InvokeAsync(() => Estado.Lectura.ProductoElegidoAsync(p)))" TextoInicial="@D.TextoBuscado" AutoEnfocar="true"
+                                Precio="@(new ContextoDePrecioDeBusqueda(Borrador: Estado.Venta?.DraftPublicId, SesionDeCaja: Estado.Venta is null ? Estado.SesionId : null))" />
+            break;
+        case DialogoDelPuntoDeVenta.Cantidad:
+            <CampoCantidad Id="pos-dialogo" Etiqueta="Cantidad" Decimales="4" @bind-Valor="D.Cantidad"
+                           Ayuda="La cantidad de la línea elegida: el punto, como la coma, es el decimal (1.5); mil quinientos se escribe 1500. Enter lleva a «Aplicar» y otro Enter la cambia." />
+            break;
+        case DialogoDelPuntoDeVenta.Cliente:
+            <ClienteDelPos Seleccionado="@Estado.Cliente" SeleccionadoChanged="@(p => Hacer.InvokeAsync(() => Estado.CambiarClienteAsync(p)))" />
+            @* 2026-11-13: la caja que ya emite la factura electrónica (Dian.CajaEmiteFactura) no tiene factura a petición: no se ofrece. *@
+            @if (Estado.Caja?.DocumentTypes.Any(t => t.Role == TextosDeVentas.RolFacturaAPedido) ?? true)
+            {
+                <CampoCasilla Etiqueta="El comprador pide factura" Valor="@(Estado.Venta?.DocumentType.Role == TextosDeVentas.RolFacturaAPedido)" ValorChanged="@(v => Hacer.InvokeAsync(() => Estado.CambiarRolAsync(v)))"
+                              Ayuda="Marque si el comprador pide factura electrónica a su nombre en vez del documento equivalente." />
+            }
+            break;
+        case DialogoDelPuntoDeVenta.Vendedor:
+            <CampoLista Id="pos-dialogo" TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Vendedor" Placeholder="Sin vendedor" Filtrable="true" Opciones="@_vendedores.De(D.Vendedores)"
+                        Valor="@Estado.Venta?.Salesperson?.SalespersonPublicId" ValorChanged="@(v => Hacer.InvokeAsync(() => Estado.CambiarVendedorAsync(v?.ToString())))"
+                        Ayuda="Quien hizo la venta. Escriba su nombre para buscarlo." />
+            break;
+        case DialogoDelPuntoDeVenta.Descuento:
+            <div class="form-grid">
+                <CampoLista TItem="OpcionDeLista<bool>" TValor="bool" Etiqueta="Se aplica" Obligatorio="true" Ancho="true" Opciones="@Alcances" @bind-Valor="D.DescuentoDeLinea"
+                            Ayuda="Sólo a la línea elegida o al total de la venta." />
+                <CampoCantidad Id="pos-dialogo" Etiqueta="Porcentaje" Decimales="4" Minimo="0" Maximo="100" @bind-Valor="D.Descuento.Porcentaje"
+                               Ayuda="El descuento en porcentaje (de 0 a 100). Escribirlo borra el valor: se usa uno de los dos." />
+                <CampoDinero Etiqueta="o valor" Minimo="0" @bind-Valor="D.Descuento.Valor" Ayuda="El descuento en pesos. Escribirlo borra el porcentaje: se usa uno de los dos." />
+                @if (D.DescuentoDeLinea)
+                {
+                    <CampoDinero Etiqueta="Precio digitado" Minimo="0" @bind-Valor="D.Precio"
+                                 Ayuda="Un precio digitado reemplaza el de la lista; bajo el tope pide aprobación. En un producto que se cobra con precio digitado en la venta, el precio escrito es su precio y no cuenta como descuento." />
+                    <CampoCasilla Etiqueta="Volver al precio de la lista" @bind-Valor="D.VolverAlPrecioDeLista" Ayuda="Quita el precio digitado y vuelve al de la lista que aplica." />
+                }
+            </div>
+            <p class="texto-tenue">Sobre su tope, la línea queda esperando la aprobación de alguien con un tope suficiente.</p>
+            break;
+        case DialogoDelPuntoDeVenta.Suspender:
+            @if (Estado.Suspendidas.LuegoRecuperar)
+            {
+                <p class="aviso aviso-info">Hay una venta en curso. Para ver las suspendidas, suspéndala aquí o termínela primero; Esc la deja como está.</p>
+            }
+            <CampoTexto Id="pos-dialogo" Etiqueta="Rótulo" Ancho="true" Maximo="60" Placeholder="Para reconocerla al recuperarla" @bind-Valor="Estado.Suspendidas.Rotulo"
+                        Ayuda="Un nombre corto para reconocer la venta al recuperarla con F9 (el cliente, la mesa…)." />
+            break;
+        case DialogoDelPuntoDeVenta.Recuperar:
+            <ListaDeSuspendidas Ventas="@Estado.Suspendidas.Lista" Marcada="@Estado.Suspendidas.Marcada" EsDeEstaCaja="@Estado.Suspendidas.DeEstaCaja"
+                                Recuperar="@(id => Hacer.InvokeAsync(() => Estado.Suspendidas.RecuperarAsync(id)))" AlPulsar="@(e => Hacer.InvokeAsync(() => Estado.Suspendidas.AlPulsarAsync(e)))" />
+            break;
+        case DialogoDelPuntoDeVenta.Descartar:
+            @* Cada tecla cuenta: «Descartar la venta» se enciende al escribir el motivo, y Enter lo encuentra encendido. *@
+            <CampoTexto Id="pos-dialogo" Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="300" @bind-Valor="Estado.Suspendidas.Motivo" AlEscribir="@(t => Estado.Suspendidas.Motivo = t)" Ayuda="El motivo queda en la auditoría." />
+            break;
+        case DialogoDelPuntoDeVenta.Cotizacion:
+            <CotizacionesParaCargar @key="D.AperturaDeCotizaciones" IdDelNumero="pos-dialogo" Cliente="@Estado.ClienteDeLaVenta" Fecha="@(Estado.Venta?.OperationDate ?? Estado.Sesion?.OperatingDate)"
+                                    Cargar="@((ResumenDeVentaDto c) => Hacer.InvokeAsync(() => D.CargarCotizacionAsync(c)))"
+                                    Explicacion="Sólo cotizaciones confirmadas. Vigente, la venta respeta sus precios y descuentos; vencida, toma los precios de hoy. Las líneas se agregan a la venta en curso (o a una nueva) y después todo se puede cambiar. Doble clic o Enter sobre una fila la carga." />
+            break;
+        case DialogoDelPuntoDeVenta.Reimprimir:
+            <ReimpresionDelPos @key="Estado.UltimoDocumento" Documento="@Estado.UltimoDocumento" FormatoTirilla="@Estado.FormatoDeTirilla" Impreso="@(() => Hacer.InvokeAsync(() => CambiarVisibilidad(false)))" />
+            break;
+        case DialogoDelPuntoDeVenta.Ventas:
+            <ReimpresionDelPos @key="D.AperturaDeVentas" Fecha="@Estado.Sesion?.OperatingDate" FormatoTirilla="@Estado.FormatoDeTirilla" />
+            break;
+    }
+    </ValoresDelFormulario>
+</Dialogo>
+
+@code {
+    private static readonly OpcionDeLista<bool>[] Alcances = [new(true, "A la línea elegida"), new(false, "Al total")];
+    private readonly OpcionesRecordadas<VendedorDto, Guid?> _vendedores = new(v => new(v.SalespersonPublicId, v.Person.Name));
+    private ValoresDelFormulario? _valores;
+
+    [Parameter, EditorRequired] public EstadoDelPuntoDeVenta Estado { get; set; } = default!;
+
+    /// <summary>Corre una acción del estado y vuelve a dibujar la página entera: la venta cambia fuera de esta ventana.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private DialogosDelPuntoDeVenta D => Estado.Dialogos;
+
+    private TamanoDeDialogo Tamano => D.Abierto switch
+    {
+        DialogoDelPuntoDeVenta.Cotizacion or DialogoDelPuntoDeVenta.Ventas => TamanoDeDialogo.XL,
+        DialogoDelPuntoDeVenta.Reimprimir => TamanoDeDialogo.L,
+        DialogoDelPuntoDeVenta.Buscar or DialogoDelPuntoDeVenta.Cliente or DialogoDelPuntoDeVenta.Recuperar => TamanoDeDialogo.M,
+        _ => TamanoDeDialogo.S,
+    };
+
+    /// <summary>Al abrir, el cursor lo pone <c>DialogosDelPuntoDeVenta.AbrirAsync</c> en #pos-dialogo; en buscar y en cliente, el propio campo.</summary>
+    private bool ConCursorPropio => D.Abierto is not (DialogoDelPuntoDeVenta.Buscar or DialogoDelPuntoDeVenta.Cliente);
+
+    private RenderFragment? Pie => D.Abierto switch
+    {
+        DialogoDelPuntoDeVenta.Cantidad => @<Boton Texto="Aplicar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => AplicarAsync("No se cambió la cantidad", D.CambiarCantidadAsync))" />,
+        DialogoDelPuntoDeVenta.Descuento => @<Boton Texto="Aplicar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => AplicarAsync("No se aplicó el descuento", D.AplicarDescuentoAsync))" />,
+        DialogoDelPuntoDeVenta.Suspender => @<Boton Texto="@(Estado.Suspendidas.LuegoRecuperar ? "Suspender y ver las suspendidas" : "Suspender")" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Hacer.InvokeAsync(Estado.Suspendidas.SuspenderAsync))" />,
+        DialogoDelPuntoDeVenta.Descartar => @<Boton Texto="Descartar la venta" Variante="VarianteDeBoton.Peligro" Deshabilitado="@string.IsNullOrWhiteSpace(Estado.Suspendidas.Motivo)" AlPulsar="@(() => Hacer.InvokeAsync(Estado.Suspendidas.DescartarAsync))" />,
+        _ => null,
+    };
+
+    private async Task AplicarAsync(string loQueNoSeHizo, Func<Task> accion)
+    {
+        if (_valores is not null && await _valores.FaltaCorregirAsync(loQueNoSeHizo)) return;
+        await Hacer.InvokeAsync(accion);
+    }
+
+    private Task CambiarVisibilidad(bool visible)
+    {
+        D.Visible = visible;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Repone el cursor sólo si no alcanzó a quedar: quien ya pasó a «Aplicar» con Enter lo conserva.</summary>
+    private Task AlAbrirAsync() => D.Visible && ConCursorPropio ? Estado.Equipo.EnfocarAsync("pos-dialogo", soloSiFalta: true) : Task.CompletedTask;
+}

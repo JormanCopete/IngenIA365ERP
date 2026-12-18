@@ -1,0 +1,33 @@
+@inherits PendientesDeEntregaBase
+@* Feature 036 (T451): las ventas que esperan la validación de la DIAN con el kit, sobre PendientesDeEntregaBase, la misma lógica de la versión de hoy: se
+   vuelven a consultar solas y avisan al validarse. Los botones de la cabecera no se llevan el cursor: el campo de lectura lo conserva. *@
+@if (Sesion != Guid.Empty && _filas.Count > 0)
+{
+    <section class="pos-pendientes @(_plegado ? "plegado" : null)" aria-label="Pendientes de entrega">
+        <div class="pos-pendientes-cabecera" @onmousedown:preventDefault="true">
+            <Boton Variante="VarianteDeBoton.Plano" Icono="@($"e-icons {(_plegado ? "e-chevron-right" : "e-chevron-down")}")" Texto="@($"Pendientes de entrega · {_filas.Count} · {(_plegado ? "Mostrar" : "Ocultar")}")"
+                   aria-expanded="@(_plegado ? "false" : "true")" aria-controls="pos-pendientes-cuerpo" title="@(_plegado ? "Mostrar las ventas pendientes de entrega" : "Ocultar las ventas pendientes de entrega")"
+                   AlPulsar="@AlternarAsync" />
+            <Boton Variante="VarianteDeBoton.Plano" Icono="e-icons e-refresh" title="Actualizar las pendientes" aria-label="Actualizar las pendientes de entrega" Deshabilitado="@_carga.Activa" AlPulsar="@ActualizarAsync" />
+        </div>
+        @if (!_plegado)
+        {
+            <div id="pos-pendientes-cuerpo" class="pos-pendientes-cuerpo">
+                <TablaDeDetalle TFila="ResumenDeVentaDto" Filas="@_filas" Cargando="@(_carga.Activa || _entrega.Activa)" EnAlerta="@RecienValidada">
+                    <ColumnaDeDetalle Titulo="Venta" Valor="@(d => d.Numero)" />
+                    <ColumnaDeDetalle Titulo="Total" Formato="FormatoDeColumna.Dinero" Valor="@(d => d.Total)" />
+                    <ColumnaDeDetalle Titulo="Ante la DIAN" Valor="@(d => TextosDeFacturacionElectronica.EstadoPorNombre(d.ElectronicStatus) is { } e ? TextosDeFacturacionElectronica.Estado(e) : "Pendiente")" />
+                    <ColumnaDeDetalle Titulo="" Context="d">
+                        <Boton Pequeno="true" Variante="@(RecienValidada(d) ? VarianteDeBoton.Principal : VarianteDeBoton.Plano)" Texto="@(Entregable(d) ? "Imprimir con CUFE" : "Imprimir")"
+                               Deshabilitado="@(_entrega.Activa || !Entregable(d))" AlPulsar="@(() => ImprimirAsync(d))" />
+                        <Boton Pequeno="true" Variante="VarianteDeBoton.Plano" Texto="Enviar por correo" Deshabilitado="@(_entrega.Activa || !Entregable(d))" AlPulsar="@(() => EnviarAsync(d))" />
+                    </ColumnaDeDetalle>
+                </TablaDeDetalle>
+            </div>
+        }
+    </section>
+}
+
+@code {
+    private bool RecienValidada(ResumenDeVentaDto d) => Entregable(d) && _recienValidadas.Contains(d.DocumentPublicId);
+}

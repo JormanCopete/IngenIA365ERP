@@ -1,9 +1,10 @@
 @* Feature 036 (etapa 3, T323): los campos de texto, de dinero y cantidad, y de fecha del kit, cada uno en sus estados. Los valores
    son fijos (ninguna fecha de hoy) para que la captura de referencia sea la misma en cualquier día. *@
-<SeccionDelCatalogo Clave="texto" Titulo="Texto" Descripcion="CampoTexto y CampoNota. F1 muestra la ayuda; el error se dice debajo.">
+<SeccionDelCatalogo Clave="texto" Titulo="Texto" Descripcion="CampoTexto y CampoNota; en una ventana de cobro, el lector escribe en CampoDeLectura. F1 muestra la ayuda; el error se dice debajo.">
     <Muestra Estado="Con valor"><CampoTexto Etiqueta="Nombre" @bind-Valor="_nombre" Ayuda="El nombre como aparece en el documento." /></Muestra>
     <Muestra Estado="Obligatorio, vacío"><CampoTexto Etiqueta="Correo" Obligatorio="true" Placeholder="nombre@dominio.com" @bind-Valor="_vacio" /></Muestra>
     <Muestra Estado="Con error"><CampoTexto Etiqueta="Documento" @bind-Valor="_documento" Error="El documento sólo lleva números." /></Muestra>
+    <Muestra Estado="Lectura de códigos"><CampoDeLectura Etiqueta="Lectura" Placeholder="Código de barras" @bind-Valor="_vacio" Ayuda="Donde escribe el lector en una ventana de cobro." /></Muestra>
     <Muestra Estado="Con nota"><CampoTexto Etiqueta="Referencia" @bind-Valor="_vacio" Nota="La que trae el extracto del banco." /></Muestra>
     <Muestra Estado="Deshabilitado"><CampoTexto Etiqueta="Código" @bind-Valor="_codigo" Deshabilitado="true" /></Muestra>
     <Muestra Estado="Sólo lectura"><CampoTexto Etiqueta="Creado por" @bind-Valor="_creador" SoloLectura="true" /></Muestra>

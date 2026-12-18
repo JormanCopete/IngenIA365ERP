@@ -26,6 +26,7 @@ pantalla: las que lo usaban están en la lista de pendientes y se van pasando al
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | Siempre día/mes/año |
 | Lista corta | `CampoLista` | `SfDropDownList` | Pocas opciones en memoria |
 | Lista corta de una línea | `CampoListaDeLinea` | propio: un select | La unidad o el centro de cada línea de un documento; sólo ahí |
+| Lectura de códigos | `CampoDeLectura` | propio: un campo del navegador | Donde escribe el lector en una ventana de cobro; sólo ahí |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` | Busca en el servidor desde la segunda letra |
 | Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | El rótulo al lado |
 | Selección múltiple | `SeleccionMultiple` | `SfMultiSelect` | Resume lo elegido |
@@ -193,6 +194,8 @@ Las filas son planas y cada una dice su padre; la primera columna abre y cierra.
 - `Tamano`: `S` (560 px) para una confirmación o un motivo; `M` (720 px, el de siempre) para un formulario corto, como la ficha de
   un catálogo; `L` (900 px) para una ficha con secciones; `XL` (1.100 px) para una ficha con tablas; `Completo` para lo que ocupa
   la pantalla. Un diálogo que hoy mide otra cosa sube al tamaño siguiente; ninguno se encoge.
+- `CursorDeLaPantalla` (036, T451): el cursor lo pone la pantalla, por ejemplo porque el primer campo no es donde se escribe. Sin él, unos
+  400 ms después de abrir Syncfusion lleva el cursor al primer campo, aunque quien digita rápido ya vaya en el siguiente.
 - Siempre modal, con equis y Esc para cerrar. `Cerrable="false"` sólo mientras algo no admite que se cierre (una firma en curso).
 - Al terminar de abrirse pone el foco en su primer campo (o en el botón principal, si no tiene campos). Para empezar en otro, ese
   campo lleva `autofocus`; no se enfoca en `AlAbrir`, porque el diálogo enfoca después. El contenido se pinta sólo mientras está
@@ -319,6 +322,19 @@ Es el select del navegador con el marco, el error y las medidas del kit. `CampoL
 sí (036, 2026-12-16). Las opciones son siempre `OpcionDeLista<T>`. Tiene `Cargando`, `SoloLectura`, `Deshabilitado` y `FueraDelRecorrido`, y el
 mismo teclado: Enter avanza, Alt+↓ la abre, las flechas o escribir eligen. Muestra siempre lo que dice `Valor`: si la pantalla no acepta lo elegido,
 vuelve a lo anterior. No busca dentro de la lista: si son tantas opciones que hay que buscar, no es una lista corta.
+
+### Lectura de códigos — `CampoDeLectura`
+
+El campo donde escribe el lector de códigos en una ventana de cobro (el punto de venta). Va sólo ahí; lo demás es `CampoTexto`.
+
+```razor
+<CampoDeLectura Id="pos-lectura" Etiqueta="Lectura" @bind-Valor="_texto" AlEscribir="@BuscarAsync"
+                @onkeydown="@AlPulsarAsync" data-enter="propio" />
+```
+
+Es el campo del navegador con el marco, la ayuda de F1 y las medidas del kit (036, T451): el lector escribe un código entero en pocos milisegundos.
+Cada tecla llega a `Valor` y avisa por `AlEscribir`. Como todo campo del kit, no atiende teclas: la pantalla le pone `@onkeydown` con
+`data-enter="propio"`, que van al campo mismo, porque ahí Enter lee lo escrito y no pasa al campo siguiente.
 
 ### Catálogo grande con búsqueda — `SelectorDeCatalogo`
 

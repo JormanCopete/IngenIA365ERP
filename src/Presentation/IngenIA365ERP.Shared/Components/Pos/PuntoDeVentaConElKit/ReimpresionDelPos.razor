@@ -1,0 +1,69 @@
+@inherits VentasParaReimprimirBase
+@* Feature 036 (T451): reimprimir con el kit, sobre VentasParaReimprimirBase, la misma lógica de la versión de hoy: la última venta de la caja o las que se
+   buscan, en tirilla, carta o la representación que validó la DIAN. Toda copia sale marcada y queda en la auditoría. *@
+<div class="pos-reimpresion">
+    @if (Documento is null)
+    {
+        <ValoresDelFormulario @ref="_valores">
+            <div class="form-grid">
+                <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Tipo" Obligatorio="true" Opciones="@Tipos" Valor="@_tipo" ValorChanged="@(v => FiltrarAsync(() => _tipo = v))" />
+                <CampoCantidad Id="@IdDelPrimerCampo" Etiqueta="Número" Minimo="1" Valor="@_numero" ValorChanged="@(v => FiltrarAsync(() => _numero = (int?)v))" Ayuda="Sólo el consecutivo, sin el prefijo." />
+                <CampoTexto Etiqueta="Cliente" Maximo="100" Valor="@_cliente" ValorChanged="@(v => FiltrarAsync(() => _cliente = v))" Ayuda="Documento o nombre." />
+                <CampoFecha TFecha="DateOnly?" Etiqueta="Desde" @bind-Valor="_desde" />
+                <CampoFecha TFecha="DateOnly?" Etiqueta="Hasta" @bind-Valor="_hasta" />
+                <CampoCasilla Etiqueta="Sólo mías" Valor="@_soloMias" ValorChanged="@(v => FiltrarAsync(() => _soloMias = v))" />
+            </div>
+        </ValoresDelFormulario>
+        <div class="toolbar">
+            <Boton Texto="Buscar" Variante="VarianteDeBoton.Principal" Icono="e-icons e-search" Deshabilitado="@_carga.Activa" AlPulsar="@(() => FiltrarAsync(() => { }))" />
+        </div>
+    }
+    <CampoTexto Id="@(Documento is null ? null : IdDelPrimerCampo)" Etiqueta="Motivo de la copia" Ancho="true" Maximo="250" @bind-Valor="_motivo" Ayuda="Opcional. Queda en la auditoría con la copia." />
+
+    @if (Documento is { } unico && _sinConsulta)
+    {
+        @* Sin permiso para consultar ventas no se sabe su estado ante la DIAN: tirilla y carta; «Formato DIAN» no. *@
+        <p class="texto-secundario">Su rol no consulta las ventas: sin «Formato DIAN». La carta de una venta electrónica sale cuando la DIAN la valida.</p>
+        <div class="toolbar">
+            <Boton Texto="Tirilla (COPIA)" Variante="VarianteDeBoton.Principal" Deshabilitado="@_impresion.Activa" AlPulsar="@(() => ImprimirAsync(unico, "la última venta", Copia.Tirilla))" />
+            <Boton Texto="Carta" Variante="VarianteDeBoton.Plano" Deshabilitado="@_impresion.Activa" AlPulsar="@(() => ImprimirAsync(unico, "la última venta", Copia.Carta))" />
+        </div>
+    }
+    else
+    {
+        <TablaDeDetalle TFila="ResumenDeVentaDto" Filas="@_filas" Cargando="@(_carga.Activa || _impresion.Activa)" SinFilas="@(Documento is null ? "No hay ventas con esos filtros." : "No se encontró la venta.")">
+            <ColumnaDeDetalle Titulo="Venta" Valor="@(d => d.AnnulledByNote is { } nota ? $"{d.Numero} (anulada con {nota})" : d.Numero)" />
+            <ColumnaDeDetalle Titulo="Fecha" Valor="@(d => d.ConfirmedAt is { } hora ? hora.ToLocalTime().ToString("dd/MM HH:mm") : d.OperationDate.ToString("dd/MM/yyyy"))" />
+            <ColumnaDeDetalle Titulo="Cliente" Valor="@(d => d.CounterpartyName)" />
+            <ColumnaDeDetalle Titulo="Total" Formato="FormatoDeColumna.Dinero" Valor="@(d => d.Total)" />
+            <ColumnaDeDetalle Titulo="Ante la DIAN" Valor="@(d => Ante(d) is { } e ? TextosDeFacturacionElectronica.Estado(e) : "No electrónica")" />
+            <ColumnaDeDetalle Titulo="" Context="d">
+                <Boton Texto="Tirilla" Variante="VarianteDeBoton.Plano" Pequeno="true" Deshabilitado="@_impresion.Activa" AlPulsar="@(() => ImprimirAsync(d.DocumentPublicId, d.Numero, Copia.Tirilla))" />
+                <Boton Texto="Carta" Variante="VarianteDeBoton.Plano" Pequeno="true" Deshabilitado="@(_impresion.Activa || !SaleEnCarta(d))" title="@(SaleEnCarta(d) ? "Copia en carta" : "La carta sale cuando la DIAN valide la venta")"
+                       AlPulsar="@(() => ImprimirAsync(d.DocumentPublicId, d.Numero, Copia.Carta))" />
+                <Boton Texto="Formato DIAN" Variante="VarianteDeBoton.Plano" Pequeno="true" Deshabilitado="@(_impresion.Activa || !d.DianPrintable)" title="@PorQueNoDian(d, Ante(d))"
+                       AlPulsar="@(() => ImprimirAsync(d.DocumentPublicId, d.Numero, Copia.Dian))" />
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+        @if (Documento is null && _total > TamanoDePagina)
+        {
+            <Paginador Pagina="@_pagina" Total="@_total" Tamano="@TamanoDePagina" Cambia="@IrAPaginaAsync" />
+        }
+    }
+</div>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Tipos = [new(TipoFacturas, "Facturas"), new(TipoTodas, "Todas las ventas"), new(TipoNotas, "Notas")];
+    private ValoresDelFormulario? _valores;
+
+    private static int? Ante(ResumenDeVentaDto d) => TextosDeFacturacionElectronica.EstadoPorNombre(d.ElectronicStatus);
+
+    private static bool SaleEnCarta(ResumenDeVentaDto d) => Ante(d) is not { } e || AccionesDelDocumentoElectronico.Entregable(e);
+
+    private async Task FiltrarAsync(System.Action cambio)
+    {
+        if (_valores is not null && await _valores.FaltaCorregirAsync("No se buscó")) return;
+        cambio();
+        await BuscarDesdeElInicioAsync();
+    }
+}

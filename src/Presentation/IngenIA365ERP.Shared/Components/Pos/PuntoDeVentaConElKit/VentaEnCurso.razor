@@ -1,0 +1,85 @@
+@* Feature 036 (T451): la venta en curso con el kit: la serie que se espera, las líneas, la placa y el lote de la línea, los avisos y la espera de una
+   aprobación. La línea elegida es la que cambian F3, F7 y Supr; por defecto, la última leída. pos.js la trae a la vista. *@
+<IndicadorDeCarga Cargando="@Estado.Trabajo.Activa" Texto="…" Compacto="true">
+    @if (Estado.Lectura.PideSerie is { } pide)
+    {
+        <p class="aviso aviso-info">@pide controla serie: lea la serie de la unidad (Esc cancela).</p>
+    }
+    @if (Estado.Venta is { Lines.Count: > 0 } v)
+    {
+        <div class="pos-lineas-del-kit">
+            <TablaDeDetalle TFila="LineaDelPosDto" Filas="@v.Lines.OrderBy(l => l.LineNumber)" Elegida="@Estado.LineaElegida" AlElegir="@(l => Hacer.InvokeAsync(() => ElegirAsync(l)))">
+                <ColumnaDeDetalle Titulo="#" Context="l">@if (l.LinePublicId == Estado.Elegida) { <span class="pos-linea-marca" aria-hidden="true">▶</span> }@l.LineNumber</ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Producto" Context="l">
+                    <span class="@(l.LinePublicId == Estado.Venta?.LastLine?.LinePublicId ? "pos-linea-leida" : null)">@l.Product.Code · @l.Product.Name</span>
+                    @foreach (var marca in Marcas(l)) { <span class="badge">@marca</span> }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Unidad" Valor="@(l => l.Unit.Code)" />
+                <ColumnaDeDetalle Titulo="Cantidad" Formato="FormatoDeColumna.Cantidad" Valor="@(l => l.Quantity)" />
+                <ColumnaDeDetalle Titulo="Precio" Formato="FormatoDeColumna.Dinero" Context="l">@LecturaDeValor.MostrarMonto(l.UnitPrice)@(l.UnitPrice != l.ListPrice ? " *" : "")</ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Descuento" Formato="FormatoDeColumna.Dinero" Context="l">@(l.Descuento > 0m ? LecturaDeValor.MostrarMonto(l.Descuento) : "")</ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Total" Formato="FormatoDeColumna.Dinero" Context="l">@LecturaDeValor.MostrarMonto(l.Total)</ColumnaDeDetalle>
+            </TablaDeDetalle>
+        </div>
+        @foreach (var linea in v.Lines.Where(x => Estado.Referencias.ConReferencia.ContainsKey(x.Product.PublicId)).OrderBy(x => x.LineNumber))
+        {
+            <div class="form-grid" @key="linea.LinePublicId">
+                <CampoTexto Id="@($"pos-referencia-{linea.LinePublicId:N}")" Etiqueta="@($"Línea {linea.LineNumber} · {linea.Product.Name} · placa o lateral")" Maximo="40" Deshabilitado="@(!Vendiendo)"
+                            Valor="@ReferenciaConComplemento.Parte(linea.ItemReference)" ValorChanged="@(t => Hacer.InvokeAsync(() => Estado.Referencias.CambiarAsync(linea, t)))" Nota="@Estado.Referencias.Etiquetas.GetValueOrDefault(linea.LinePublicId)"
+                            Ayuda="La placa, el lateral (el número que recibe el sistema del proveedor) o el número interno del vehículo de este servicio; si el vehículo no es de la cooperativa, su lateral (letras o números) y después su placa, cualquiera. Sin él la venta no se cobra." />
+                @if (Estado.Referencias.FaltaComplemento.ContainsKey(linea.LinePublicId) || ReferenciaConComplemento.Complemento(linea.ItemReference) is not null)
+                {
+                    <CampoTexto Id="@($"pos-complemento-{linea.LinePublicId:N}")" Etiqueta="@Estado.Referencias.RotuloDelComplemento(linea)" Maximo="12" Deshabilitado="@(!Vendiendo)"
+                                Valor="@ReferenciaConComplemento.Complemento(linea.ItemReference)" ValorChanged="@(t => Hacer.InvokeAsync(() => Estado.Referencias.CambiarComplementoAsync(linea, t)))"
+                                Ayuda="La placa del vehículo que no es de la cooperativa: se envía al sistema del proveedor con el lateral. Sin ella la venta no se cobra." />
+                }
+            </div>
+        }
+        @if (Vendiendo && Estado.LineaElegida is { TracksLot: true, SerialNumber: null } conLote)
+        {
+            <div class="toolbar">
+                <SelectorDeLote Producto="@conLote.Product.PublicId" Bodega="@v.Warehouse.PublicId" ControlaLote="true" Lote="@conLote.LotCode"
+                                LoteChanged="@(lote => Hacer.InvokeAsync(() => Estado.CambiarLineaAsync(conLote.LinePublicId, new LineaRequest(LotCode: lote))))" />
+            </div>
+        }
+    }
+    else if (Vendiendo)
+    {
+        <p class="pos-vacia">Lea el primer producto para empezar la venta.</p>
+    }
+    @if (Estado.Venta?.Warnings is { Count: > 0 } avisos)
+    {
+        <ul class="aviso aviso-alerta">@foreach (var a in avisos) { <li>@a.Message</li> }</ul>
+    }
+    @if (Vendiendo && Estado.Venta is { PendingApprovals.Count: > 0 } pendiente)
+    {
+        <AprobacionDelPos VentaId="@pendiente.DraftPublicId" Pendientes="@pendiente.PendingApprovals" Resuelta="@Estado.AprobacionResueltaAsync" />
+    }
+</IndicadorDeCarga>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelPuntoDeVenta Estado { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private bool Vendiendo => Estado.Modo == ModoDelPuntoDeVenta.Vendiendo;
+
+    private Task ElegirAsync(LineaDelPosDto linea)
+    {
+        Estado.Elegida = linea.LinePublicId;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Lo que hay que saber de una línea: lo que espera aprobación, lo que va bajo el costo, su promoción, la existencia, el lote y la serie.</summary>
+    private static IEnumerable<string> Marcas(LineaDelPosDto l)
+    {
+        if (l.EsperaAprobacion) yield return "descuento por aprobar";
+        if (l.BelowCost) yield return "bajo el costo";
+        foreach (var promo in l.Discounts.Where(d => d.PromotionName is not null)) yield return $"{promo.PromotionName} · {LecturaDeValor.MostrarMonto(promo.Amount)}";
+        if (l.Available is { } hay && hay < l.QuantityBase) yield return $"existencia {hay:0.##}";
+        if (l.LotCode is { } lote) yield return $"lote {lote}{(l.LotExpiryDate is { } vence ? $" · vence {vence:dd/MM/yyyy}" : "")}";
+        else if (l.TracksLot) yield return "lote: el que vence primero";
+        if (l.LotExpired) yield return "lote vencido";
+        if (l.SerialNumber is { } serie) yield return $"serie {serie}";
+    }
+}

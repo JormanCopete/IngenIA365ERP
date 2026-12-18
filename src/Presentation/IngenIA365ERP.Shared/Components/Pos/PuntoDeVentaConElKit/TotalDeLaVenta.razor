@@ -1,0 +1,49 @@
+@* Feature 036 (T451): la columna derecha del punto de venta con el kit: los totales de la venta, la espera de una aprobación o la venta ya cerrada con su
+   tirilla. «Nueva venta» no cuenta el Enter pegado al que cerró la venta (data-sin-rebote). *@
+@if (Estado.Modo == ModoDelPuntoDeVenta.Entregada && Estado.Resultado is { } res)
+{
+    <div class="pos-total">
+        <div class="pos-renglon"><span>Venta</span><span>@res.Prefix@res.Number</span></div>
+        <div class="pos-renglon"><span>Total</span><span class="pos-a-pagar">@LecturaDeValor.MostrarMonto(res.Total)</span></div>
+        @if (res.Change > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@LecturaDeValor.MostrarMonto(res.Change)</span></div> }
+    </div>
+    @* Arriba de la tirilla: con el cursor en él, una tirilla larga se desplaza sin esconder el botón. *@
+    <div class="toolbar">
+        <Boton Texto="Nueva venta (Enter)" Variante="VarianteDeBoton.Principal" id="pos-nueva-venta" data-sin-rebote AlPulsar="@(() => Ejecutar.InvokeAsync("Enter"))" />
+        @if (Estado.Tirilla is not null) { <Boton Texto="Imprimir" AlPulsar="@Estado.Cobro.ImprimirAsync" /> }
+    </div>
+    @if (Estado.Tirilla is not null)
+    {
+        <TirillaDeVenta Tirilla="@Estado.Tirilla" />
+    }
+    else
+    {
+        <p class="aviso aviso-info">La venta quedó confirmada; su entrega espera la validación. Queda en «pendientes de entrega» de la caja.</p>
+    }
+}
+else if (Estado.Modo == ModoDelPuntoDeVenta.Esperando && Estado.Resultado is { } espera)
+{
+    <AprobacionDelPos VentaId="@espera.DocumentPublicId" SolicitudDelDocumento="@espera.ApprovalRequestPublicId" Pendientes="@(Estado.Venta?.PendingApprovals ?? [])"
+                      Resuelta="@Estado.Cobro.AprobadoAsync" />
+}
+else
+{
+    <div class="pos-total">
+        <div class="pos-renglon"><span>Subtotal</span><span>@Monto(Estado.Venta?.Totals.Subtotal)</span></div>
+        <div class="pos-renglon"><span>Descuentos</span><span>@Monto(Estado.Venta?.Totals.DiscountTotal)</span></div>
+        <div class="pos-renglon"><span>Impuestos</span><span>@Monto(Estado.Venta?.Totals.TaxTotal)</span></div>
+        <div class="pos-renglon"><span>A pagar</span><span class="pos-a-pagar">@Monto(Estado.Venta?.Totals.AmountDue)</span></div>
+    </div>
+    @if (Estado.Modo == ModoDelPuntoDeVenta.Cobrando)
+    {
+        <p class="aviso aviso-info">Registrando los pagos: Esc vuelve a la venta sin perderlos.</p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelPuntoDeVenta Estado { get; set; } = default!;
+
+    [Parameter] public EventCallback<string> Ejecutar { get; set; }
+
+    private static string Monto(decimal? valor) => LecturaDeValor.MostrarMonto(valor ?? 0m);
+}

@@ -10,7 +10,7 @@
           Height="@(Tamano == TamanoDeDialogo.Completo ? "100%" : null)" IsModal="true" ShowCloseIcon="@Cerrable" CloseOnEscape="@Cerrable"
           CssClass="@($"kit-dialogo kit-dialogo-{Tamano.ToString().ToLowerInvariant()}")" data-enter-solo-avanza>
     <DialogTemplates Header="@Encabezado" Content="@Contenido" FooterTemplate="@(Pie is null ? null : PieDelDialogo)" />
-    @if (AlAbrir.HasDelegate) { <DialogEvents Opened="@AlAbrirAsync" /> }
+    @if (AlAbrir.HasDelegate || CursorDeLaPantalla) { <DialogEvents Opened="@AlAbrirAsync" /> }
 </SfDialog>
 
 @code {
@@ -42,6 +42,12 @@
     /// <summary>Se cerró, por la equis, Esc o la pantalla. Una vez por cada vez que estuvo abierto.</summary>
     [Parameter] public EventCallback AlCerrar { get; set; }
 
+    /// <summary>
+    /// El cursor lo pone la pantalla (T451). Sin esto, al terminar de abrir (unos 400 ms) Syncfusion lo lleva al primer campo, y a quien ya había
+    /// pasado a «Aplicar» con Enter lo devuelve.
+    /// </summary>
+    [Parameter] public bool CursorDeLaPantalla { get; set; }
+
     private bool _estuvoAbierto;
 
     protected override Task OnParametersSetAsync() => AvisarElCierreAsync();
@@ -68,7 +74,11 @@
         await AvisarElCierreAsync();
     }
 
-    private Task AlAbrirAsync() => AlAbrir.InvokeAsync();
+    private Task AlAbrirAsync(Syncfusion.Blazor.Popups.OpenEventArgs e)
+    {
+        if (CursorDeLaPantalla) e.PreventFocus = true;
+        return AlAbrir.InvokeAsync();
+    }
 
     private Task AvisarElCierreAsync()
     {
