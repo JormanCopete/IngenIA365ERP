@@ -1,0 +1,51 @@
+@inject NavigationManager Nav
+@* Feature 036 (T451): la barra de arriba del punto de venta con el kit: el menú, la sesión, el cliente y el vendedor de la venta, la campana de las
+   suspendidas y el tamaño de la pantalla. Los botones no se llevan el cursor: el campo de lectura lo conserva. *@
+<div class="pos-barra">
+    @if (Menu is { } menu)
+    {
+        <Boton Variante="VarianteDeBoton.Plano" Icono="e-icons e-menu" title="Menú de la aplicación" aria-label="Abrir el menú de la aplicación" aria-controls="pos-menu"
+               aria-expanded="@(menu.Abierto ? "true" : "false")" AlPulsar="@(() => menu.Alternar())" />
+    }
+    <span class="pos-marca">Punto de venta</span>
+    <span class="pos-contexto">
+        @if (Estado.Sesion is { } s)
+        {
+            @($"{s.PointOfSale.Code} · {s.PointOfSale.Name} — caja {s.CashRegister.Code} — {s.Cashier.Name} — {s.OperatingDate:dd/MM/yyyy}")
+        }
+    </span>
+    @if (Estado.Venta?.Customer is { } cliente)
+    {
+        <span>Cliente: @cliente.Name</span>
+    }
+    @if (Estado.Venta?.Salesperson is { } vendedor)
+    {
+        <span>Vendedor: @vendedor.Name</span>
+    }
+    @if (Estado.Sesion is not null && !Estado.SinPos)
+    {
+        <PermissionGate Required="Inventory.Pos.Sell">
+            <CampanaDelPos @ref="Estado.Suspendidas.Campana" Sesion="@Estado.SesionId" Abrir="@(() => Ejecutar.InvokeAsync("F9"))" />
+        </PermissionGate>
+    }
+    <span class="pos-tamano" role="group" aria-label="Tamaño de la pantalla" @onmousedown:preventDefault="true">
+        @foreach (var (valor, rotulo, texto) in EquipoDelPuntoDeVenta.Tamanos)
+        {
+            var opcion = valor;
+            <Boton Texto="@rotulo" Pequeno="true" Variante="@(Estado.Equipo.Tamano == opcion ? VarianteDeBoton.Principal : VarianteDeBoton.Plano)" aria-pressed="@(Estado.Equipo.Tamano == opcion ? "true" : "false")"
+                   title="@($"Tamaño {texto.ToLowerInvariant()}")" AlPulsar="@(() => Hacer.InvokeAsync(() => Estado.Equipo.CambiarTamanoAsync(opcion)))" />
+        }
+    </span>
+    <Boton Texto="Caja" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/pos/sesiones"))" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDelPuntoDeVenta Estado { get; set; } = default!;
+
+    [Parameter] public MenuLateralDelPos? Menu { get; set; }
+
+    [Parameter] public EventCallback<string> Ejecutar { get; set; }
+
+    /// <summary>La marca del tamaño la lleva la página: se vuelve a dibujar entera.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+}

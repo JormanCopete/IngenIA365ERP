@@ -26,6 +26,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Dinero y cantidad | `CampoDinero`, `CampoCantidad` | propio: `CampoDeValor` con `LecturaDeValor` | **sí** |
 | Fecha y rango | `CampoFecha`, `RangoDeFechas` | `SfDatePicker`, `SfDateRangePicker` | **sí** |
 | Lista corta | `CampoLista` | `SfDropDownList` | **sí** |
+| Lectura de códigos en una ventana de cobro | `CampoDeLectura` | propio: el campo del navegador con el marco del kit | **sí** |
 | Lista corta dentro de una línea de documento | `CampoListaDeLinea` | propio: el select del navegador con el marco del kit | **sí** |
 | Catálogo grande con búsqueda | `SelectorDeCatalogo` | `SfComboBox` (búsqueda en el servidor) | **sí** |
 | Casilla e interruptor | `CampoCasilla`, `CampoInterruptor` | `SfCheckBox`, `SfSwitch` | **sí** |

@@ -1,0 +1,17 @@
+@inherits CampanaDeSuspendidasBase
+@* Feature 036 (T451): la campana de las ventas suspendidas con el kit, sobre CampanaDeSuspendidasBase, la misma lógica de la versión de hoy. Su clic es F9. *@
+<span class="pos-campana-del-kit">
+    <Boton Variante="VarianteDeBoton.Plano" title="@Titulo" aria-label="@Titulo" AlPulsar="@(() => Abrir.InvokeAsync())">
+        <svg class="pos-campana-icono" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 3a1 1 0 0 1 1 1v.6A6 6 0 0 1 18 10.5V15l1.7 2.3a.5.5 0 0 1-.4.7H4.7a.5.5 0 0 1-.4-.7L6 15v-4.5A6 6 0 0 1 11 4.6V4a1 1 0 0 1 1-1zm-2 16h4a2 2 0 0 1-4 0z" />
+        </svg>
+        @if (_error is not null)
+        {
+            <span class="pos-insignia pos-insignia-sin-dato" aria-hidden="true">?</span>
+        }
+        else if (_cantidad > 0)
+        {
+            <span class="pos-insignia" aria-hidden="true">@(_cantidad > 99 ? "99+" : _cantidad.ToString())</span>
+        }
+    </Boton>
+</span>

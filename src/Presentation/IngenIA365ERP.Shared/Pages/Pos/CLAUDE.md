@@ -22,3 +22,9 @@ Historia y porqués: [docs/historia/inventario-y-comercial.md](../../../../../do
 [recaudo-y-cajas.md](../../../../../docs/historia/recaudo-y-cajas.md) y
 [facturacion-electronica.md](../../../../../docs/historia/facturacion-electronica.md). Recetas:
 `docs/manual/comercial-ventas-y-pos.md`, `mi-caja-y-arqueo.md`, `caja-unica.md` y `emision-asincrona-y-mensajes-muertos.md`.
+
+## Dos versiones (feature 036)
+
+El punto de venta tiene dos versiones sobre la misma lógica (`Components/Pos/EstadoDelPuntoDeVenta` y sus piezas): la de hoy, en esta página, y la
+del kit, en `Components/Pos/PuntoDeVentaConElKit/`, detrás del interruptor `punto-de-venta` (apagado). Un cambio de comportamiento va en la lógica,
+no en una de las dos: si va en una sola, las dos dejan de hacer lo mismo. El cobro con el kit es el de la factura (`Components/Pagos/CobroConElKit/`).

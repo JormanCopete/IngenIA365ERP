@@ -23,7 +23,7 @@ public class ContratoDeLosCamposTests : PruebaDelKit
     private static readonly string[] NombresDeLosCampos =
     [
         "CampoTexto", "CampoNota", "CampoDinero", "CampoCantidad", "CampoFecha", "RangoDeFechas", "CampoLista", "CampoListaDeLinea", "SelectorDeCatalogo",
-        "CampoCasilla", "CampoInterruptor",
+        "CampoCasilla", "CampoInterruptor", "CampoDeLectura",
     ];
 
     public static TheoryData<string> Campos => new(NombresDeLosCampos);
@@ -124,6 +124,7 @@ public class ContratoDeLosCamposTests : PruebaDelKit
             .Add(c => c.Buscar, (_, _) => Task.FromResult(Enumerable.Empty<OpcionDeLista<string>>())))),
         "CampoCasilla" => Raiz(Render<CampoCasilla>(p => Contrato(p, deshabilitado))),
         "CampoInterruptor" => Raiz(Render<CampoInterruptor>(p => Contrato(p, deshabilitado))),
+        "CampoDeLectura" => Raiz(Render<CampoDeLectura>(p => Contrato(p, deshabilitado))),
         _ => throw new ArgumentOutOfRangeException(nameof(campo), campo, "Campo sin caso en la prueba"),
     };
 

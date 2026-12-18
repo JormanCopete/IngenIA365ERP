@@ -64,6 +64,9 @@ public sealed class PilotoComercial
     /// <inheritdoc cref="DeLaCompraConElKitAsync"/>
     public static Task<PilotoComercial> DeLasVentanasDeComprasConElKitAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocompravk");
 
+    /// <summary>La del punto de venta con el kit (T451): la numeración de sus ventas sale en las capturas.</summary>
+    public static Task<PilotoComercial> DelPuntoDeVentaConElKitAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotoposkit");
+
     /// <summary>El asociado que compra a crédito en la cooperativa de los cobros.</summary>
     public const string NombreDelAsociado = "ASOCIADOPILOTO";
     public const string DocumentoDelAsociado = "900100203";

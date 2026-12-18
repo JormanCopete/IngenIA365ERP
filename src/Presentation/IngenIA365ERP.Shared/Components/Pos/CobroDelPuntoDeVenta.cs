@@ -29,7 +29,7 @@ public sealed class CobroDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, VentasCli
     public PanelDeMediosDePago? Panel { get; set; }
 
     /// <summary>Las ventas pendientes de entrega; lo pone la pantalla al dibujarlo.</summary>
-    public PendientesDeEntrega? Pendientes { get; set; }
+    public PendientesDeEntregaBase? Pendientes { get; set; }
 
     /// <summary>Sin pagos: la venta siguiente empieza de cero.</summary>
     public void Vaciar() => (Pagos, _cobroDe) = (new CobroMultiple(0m), null);

@@ -2236,3 +2236,20 @@ input[type="checkbox"], input[type="radio"] {
     .ventana-comprobante.ventana-del-kit .consulta-del-kit > .zona-cargable { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
     .ventana-comprobante.ventana-del-kit .lineas-del-comprobante > .zona-cargable > .tabla-desplazable { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 }
+/* 036 (T451), el punto de venta con el kit: el campo de lectura, la barra, las líneas y las pendientes con las medidas y los tamaños que ya tenía. */
+.kit-campo .kit-lectura { box-sizing: border-box; width: 100%; height: auto; min-height: 1.9em; line-height: 1.4; padding-block: var(--pad-xs); border: 1px solid var(--color-sf-border); border-bottom-color: var(--color-sf-border-alt); border-radius: var(--radio-sm);
+    background: var(--color-sf-content-bg-color-alt1); color: var(--color-sf-content-text-color); }
+.kit-campo .kit-lectura:focus-visible { outline: none; border-color: var(--borde-foco); box-shadow: 0 0 0 1px var(--borde-foco); }
+.kit-campo .kit-lectura:disabled { color: var(--texto-tenue); opacity: 1; }
+.pos-campana-del-kit .e-btn { position: relative; }
+.pos-tamano .e-btn { margin: 0; }
+.pos-lineas-del-kit .tabla-desplazable { overflow: visible; overflow-x: clip; }
+.pos-pantalla .pos-lineas-del-kit .data-grid { font-size: calc(var(--texto-md) * var(--pos-escala)); }
+.pos-lineas-del-kit .data-grid thead th { position: sticky; top: 0; z-index: 1; background: var(--superficie-2); box-shadow: inset 0 -2px 0 var(--borde-fuerte); border-bottom: 0; }
+.pos-lineas-del-kit .data-grid tbody td { padding-top: calc(var(--pad-xs) * 1.5); padding-bottom: calc(var(--pad-xs) * 1.5); border-bottom: 1px solid var(--borde-fuerte); vertical-align: top; white-space: normal; }
+.pos-lineas-del-kit .data-grid td.numero { white-space: nowrap; }
+.pos-lineas-del-kit .data-grid tbody td:first-child { width: 3.5em; white-space: nowrap; }
+.pos-lineas-del-kit .data-grid tr.fila-seleccionada > td { font-weight: var(--peso-medio); border-top: 2px solid var(--acento); border-bottom: 2px solid var(--acento); }
+.pos-lineas-del-kit .pos-linea-leida { font-weight: var(--peso-medio); }
+.pos-pendientes-cabecera > .e-btn:last-child { margin-left: auto; }
+.pos-pendientes tr.fila-alerta > td { background: var(--exito-fondo); }

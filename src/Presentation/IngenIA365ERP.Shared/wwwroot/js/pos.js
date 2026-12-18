@@ -125,7 +125,7 @@
 
         /** 2026-11-17: trae a la vista la línea elegida de la venta (la recién leída, o la movida con ↑ ↓), sin mover la página. */
         mostrarElegida() {
-            const fila = document.querySelector('.pos-lineas tr.pos-linea-elegida');
+            const fila = document.querySelector('.pos-lineas tr.pos-linea-elegida, .pos-lineas-del-kit tr.fila-seleccionada');
             if (!fila) return;
             // Sólo el contenedor que se desplaza por dentro (las líneas, o todo el medio bajo 900 px): scrollIntoView movería también
             // la pantalla, que tiene overflow hidden y debe quedarse quieta.

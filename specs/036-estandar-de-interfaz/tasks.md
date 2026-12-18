@@ -308,7 +308,8 @@ a los 10 días hábiles sin regresos.
 - [x] T450 [US5] Punto de venta — partir `Pages/Pos/PuntoDeVenta.razor`. *(De 1.563 a 386 líneas. La lógica pasó a `Components/Pos/`:
       `EstadoDelPuntoDeVenta` y sus seis piezas. Recorrido nuevo, `CobroDelPuntoDeVentaRecorrido`, grabado antes de partir. Capturas y peticiones
       idénticas.)*
-- [ ] T451 [US5] Punto de venta — versión con el kit detrás del interruptor.
+- [x] T451 [US5] Punto de venta — versión con el kit detrás del interruptor. *(`Components/Pos/PuntoDeVentaConElKit/`, apagada, con el cobro de la
+      factura. Antes se partieron la aprobación, la campana, las pendientes y la reimpresión. `CampoDeLectura` nuevo en el kit. Tiempos en la lista.)*
 - [ ] T452 [US5] Punto de venta — validación y retiro.
 - [x] T455 [US5] Caja de Recaudo — partir `Pages/Recaudo/Caja.razor`. *(De 1.780 a 394 líneas. La lógica pasó a `Components/Recaudo/`:
       `EstadoDeLaCaja` y sus ocho piezas. Recorrido nuevo, `CobroDeLaCajaRecorrido`, grabado antes de partir. Capturas y peticiones idénticas.)*

@@ -428,3 +428,18 @@
 - **Regla: `Dialogo` avisa que cambió la visibilidad también cuando lo cerró la pantalla.** `DialogoDelCobro` sólo vuelve a la venta si estaba abierto: en
   el Punto de venta, una venta que quedaba esperando aprobación volvía sola a «vendiendo».
 - **Lo que ganó el kit**: en `ColumnaDeLinea`, `EditarOVacio`, `SiVacia` y `Bloqueada`; en `LineasDeDocumento`, `SePuedenQuitar`, `AlQuitar`, `Activa`, `Siguiente` y `ConPie`.
+
+## Estándar de interfaz, etapa 4: Punto de venta con el kit (feature 036, T451, 2026-12-17)
+
+- **Dónde está**: `Components/Pos/PuntoDeVentaConElKit/`, interruptor `punto-de-venta`, apagado. El cobro es el mismo de la factura,
+  `Components/Pagos/CobroConElKit/`.
+- **Cuatro piezas más se partieron** sin cambiar nada, con su lógica en una clase base que usan las dos versiones: la aprobación en la caja
+  (`AprobacionEnCajaBase`), la campana de las suspendidas, las ventas que esperan a la DIAN y la reimpresión.
+- **`CampoDeLectura`**, nuevo en el kit: el campo donde escribe el lector en una ventana de cobro. Es el campo del navegador con el marco y la ayuda
+  del kit, porque el lector escribe un código entero en pocos milisegundos y cada tecla tiene que llegar. Va sólo ahí.
+- **Regla: en una ventana, el cursor lo pone la pantalla cuando ella lo dice** (`CursorDeLaPantalla` en `Dialogo`). Sin eso, Syncfusion lo lleva al
+  primer campo unos 400 ms después de abrir, aunque quien digita rápido ya vaya en el siguiente. Por eso, al cerrar una ventana, el cursor vuelve a la
+  lectura en unos 30 ms y no en 450.
+- **Defecto de la versión de hoy, sin arreglar**: Esc con el cursor en «Cerrar la venta» a veces deja el cursor en ninguna parte. `VolverAVender`
+  pide el cursor para la lectura antes de que la pantalla se vuelva a pintar, cuando la lectura sigue deshabilitada. Lo hace según el orden de las
+  pruebas, también en `develop`.

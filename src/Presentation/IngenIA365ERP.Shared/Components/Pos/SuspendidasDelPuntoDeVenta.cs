@@ -21,7 +21,7 @@ public sealed class SuspendidasDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, Ven
     public string? Motivo { get; set; }
 
     /// <summary>2026-11-12: la campana de la barra con las suspendidas de esta caja; la pone la pantalla al dibujarla.</summary>
-    public CampanaDeSuspendidas? Campana { get; set; }
+    public CampanaDeSuspendidasBase? Campana { get; set; }
 
     public bool DeEstaCaja(ResumenDeVentaPosDto venta) => venta.CashSessionPublicId == estado.SesionId;
 

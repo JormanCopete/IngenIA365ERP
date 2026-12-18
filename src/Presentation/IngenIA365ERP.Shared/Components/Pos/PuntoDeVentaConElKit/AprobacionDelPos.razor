@@ -1,0 +1,59 @@
+@inherits AprobacionEnCajaBase
+@* Feature 036 (T451): la espera de una aprobación en la caja con el kit, sobre AprobacionEnCajaBase, la misma lógica de la versión de hoy. El aprobador
+   presente decide con su llave o con el código de su autenticador; nunca se pide una contraseña. *@
+<div class="info-card" aria-live="polite">
+    <h4>Esperando aprobación</h4>
+    @foreach (var p in Pendientes)
+    {
+        <p>@p.Subject@(p.LineNumber is { } n ? $" (línea {n})" : "") · @p.Status</p>
+    }
+    <p class="texto-tenue">Se consulta cada 2 segundos. El aprobador puede decidir desde su bandeja o aquí, en persona.</p>
+
+    @if (!_enPersona)
+    {
+        <div class="toolbar">
+            <Boton Texto="Aprobar en persona" AlPulsar="@(() => _enPersona = true)" />
+        </div>
+    }
+    else
+    {
+        <IndicadorDeCarga Cargando="@_decidiendo.Activa" Texto="Verificando…" Compacto="true">
+            <div class="form-grid">
+                <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Solicitud" Obligatorio="true" Opciones="@_solicitudes.De(Pendientes)" @bind-Valor="_solicitud" />
+                <CampoTexto Etiqueta="Correo del aprobador" Obligatorio="true" Tipo="InputType.Email" autocomplete="off" @bind-Valor="_correo" />
+                @if (_desafio is { } desafio && desafio.Methods.Contains("Totp"))
+                {
+                    <CampoTexto Etiqueta="Código de su autenticador" Maximo="8" inputmode="numeric" autocomplete="one-time-code" @bind-Valor="_totp" />
+                }
+                @if (_desafio is not null)
+                {
+                    <CampoTexto Etiqueta="Motivo (obligatorio para rechazar)" Ancho="true" Maximo="500" @bind-Valor="_motivo" />
+                }
+            </div>
+            <div class="toolbar">
+                @if (_desafio is null)
+                {
+                    <Boton Texto="Continuar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(string.IsNullOrWhiteSpace(_correo) || _solicitud is null)" AlPulsar="@PedirDesafioAsync" />
+                }
+                else
+                {
+                    @if (_desafio.Methods.Contains("Passkey") && _desafio.PublicKeyOptions is not null)
+                    {
+                        <Boton Texto="Aprobar con su llave" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => DecidirAsync("Approve", conPasskey: true))" />
+                    }
+                    @if (_desafio.Methods.Contains("Totp"))
+                    {
+                        <Boton Texto="Aprobar con el código" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_totp)" AlPulsar="@(() => DecidirAsync("Approve", conPasskey: false))" />
+                    }
+                    <Boton Texto="Rechazar" Deshabilitado="@string.IsNullOrWhiteSpace(_motivo)"
+                           AlPulsar="@(() => DecidirAsync("Reject", conPasskey: _desafio.PublicKeyOptions is not null && string.IsNullOrWhiteSpace(_totp)))" />
+                    <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@Cancelar" />
+                }
+            </div>
+        </IndicadorDeCarga>
+    }
+</div>
+
+@code {
+    private readonly OpcionesRecordadas<AprobacionPendienteDelPosDto, Guid?> _solicitudes = new(p => new(p.ApprovalRequestPublicId, p.Subject));
+}

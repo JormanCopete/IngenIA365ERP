@@ -1,0 +1,94 @@
+@inject NavigationManager Nav
+@* Feature 036 (T451): el punto de venta con el kit, molde «Ventana de cobro», detrás del interruptor (ventana «punto-de-venta»). Dibuja sobre
+   EstadoDelPuntoDeVenta y sus piezas, las mismas de la versión de hoy: la lectura, las líneas, el cobro, las suspendidas y la tirilla hacen lo mismo, con
+   las mismas claves de operación. Las teclas las atrapa pos.js y las atiende la tabla de comandos de la página. *@
+<BarraDelPos Estado="@Estado" Menu="@Menu" Ejecutar="@Ejecutar" Hacer="@Hacer" />
+
+<PermissionGate Required="Inventory.Pos.Sell" MostrarAviso="true">
+<div class="pos-contenido">
+    <IndicadorDeCarga Cargando="@Estado.Arranque.Activa" Texto="Buscando su sesión de caja…">
+        @if (Estado.SinPos)
+        {
+            <div class="aviso aviso-info">
+                <p>El punto @(Estado.Sesion?.PointOfSale.Name) no vende en el POS: cobra en oficina.</p>
+                <Boton Texto="Ir a las ventas de oficina" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Nav.NavigateTo("/ventas/documentos"))" />
+            </div>
+        }
+        else if (!Estado.Arranque.Activa && Estado.Sesion is null)
+        {
+            <div class="aviso aviso-alerta">
+                <p>No tiene una sesión de caja abierta. Abra la caja para vender.</p>
+                <Boton Texto="Abrir la caja" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Nav.NavigateTo("/pos/sesiones"))" />
+            </div>
+        }
+        else if (Estado.Sesion is { } sesion)
+        {
+            <AvisoSesionDeOtroDia Dia="@sesion.OperatingDate" UrlParaCerrar="@($"/pos/sesiones/{sesion.CashSessionPublicId}/cierre")" />
+            @if (Estado.AvisoCaja is not null)
+            {
+                <p class="aviso aviso-info">@Estado.AvisoCaja</p>
+            }
+            <div class="pos-venta">
+                <div class="pos-columna pos-panel">
+                    <div class="pos-lectura">
+                        <CampoDeLectura Id="pos-lectura" Etiqueta="@(Estado.Lectura.Multiplicador is { } x ? $"Lectura × {x:0.####}" : "Lectura")" Ayuda="@Estado.Lectura.Ayuda" @bind-Valor="Estado.Lectura.Texto"
+                                        AlEscribir="@Estado.Lectura.AlEscribirAsync" @onkeydown="@Estado.Lectura.AlPulsarAsync" data-enter="propio" Deshabilitado="@(Estado.Modo is ModoDelPuntoDeVenta.Esperando or ModoDelPuntoDeVenta.Cobrando)"
+                                        aria-expanded="@(Estado.Lectura.ListaAbierta ? "true" : "false")" Placeholder="@(Estado.Lectura.PideSerie is { } ps ? $"Lea la serie de {ps}" : Estado.Lectura.Placeholder)" />
+                        @if (Estado.Lectura.ListaAbierta)
+                        {
+                            <IndicadorDeCarga Cargando="@Estado.Lectura.Buscando.Activa" Compacto="true" Texto="Buscando…">
+                                <ResultadosDeProducto Id="pos-resultados" Mensaje="@Estado.Lectura.Mensaje" Resultados="@Estado.Lectura.Resultados" Marcado="@Estado.Lectura.Marcado"
+                                                      ConPrecio="true" ConDisponible="@(Estado.Venta is not null)" Elegir="@Estado.Lectura.ElegirDeLaListaAsync" />
+                            </IndicadorDeCarga>
+                        }
+                    </div>
+                    @if (Estado.Venta is { } ventaConCampos)
+                    {
+                        <CamposAdicionalesDelDocumento Documento="@ventaConCampos.DraftPublicId" Clase="@ventaConCampos.Class" Editable="@(ventaConCampos.Status == 0)" />
+                    }
+                    <div class="pos-desplazable">
+                        <VentaEnCurso Estado="@Estado" Hacer="@Hacer" />
+                    </div>
+                    <PendientesDelPos @ref="Estado.Cobro.Pendientes" Sesion="@Estado.SesionId" Formato="@Estado.FormatoDeTirilla" />
+                </div>
+                <div class="pos-columna pos-desplazable pos-columna-derecha">
+                    <TotalDeLaVenta Estado="@Estado" Ejecutar="@Ejecutar" />
+                </div>
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+
+<AtajosDelPos Comandos="@Comandos" Ejecutar="@Ejecutar" />
+
+@if (Estado.Venta is { } cobrar)
+{
+    @* Esc lo atrapa pos.js: la ventana no lo atiende, para que una pulsación no haga dos cosas. *@
+    <DialogoDelCobro Visible="@(Estado.Modo == ModoDelPuntoDeVenta.Cobrando)" Titulo="@($"Medios de pago · venta {cobrar.Customer.Name}")" IdConfirmar="pos-confirmar" Cerrable="false"
+                     PuedeConfirmar="@(Estado.Cobro.Pagos.Problema(!cobrar.Customer.IsFinalConsumer) is null)" Ocupado="@Estado.Trabajo.Activa" RechazoContable="@Estado.Cobro.RechazoContable"
+                     Cobro="@Estado.Cobro.Pagos" Medios="@Estado.Cobro.Medios" Billetes="@Estado.Cobro.Billetes" Bancos="@Estado.Cobro.Bancos" ClienteIdentificado="@(!cobrar.Customer.IsFinalConsumer)"
+                     Confirmar="@Estado.Cobro.CobrarAsync" Volver="@Estado.Cobro.VolverAVender" Cambio="@(() => { })">
+        <DetalleDelPago Context="pago">
+            <EvaluacionDelCredito Pago="@pago" Cliente="@(cobrar.Customer.IsFinalConsumer ? null : cobrar.Customer.PersonPublicId)" Cambio="@(() => { })"
+                                  PuntoDeVenta="@Estado.Sesion?.PointOfSale.PointOfSalePublicId" TipoDeDocumento="@cobrar.DocumentType.PublicId" Fecha="@cobrar.OperationDate" />
+        </DetalleDelPago>
+    </DialogoDelCobro>
+}
+
+<DialogosDelPos Estado="@Estado" Hacer="@Hacer" />
+</PermissionGate>
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDelPuntoDeVenta Estado { get; set; } = default!;
+
+    [Parameter, EditorRequired] public TablaDeComandos Comandos { get; set; } = default!;
+
+    [Parameter] public MenuLateralDelPos? Menu { get; set; }
+
+    /// <summary>Un botón que hace lo de una tecla: la página lo despacha por la misma tabla.</summary>
+    [Parameter] public EventCallback<string> Ejecutar { get; set; }
+
+    /// <summary>Corre una acción del estado y vuelve a dibujar la página entera; lo que se hace en una pieza cambia la venta que muestran las demás.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+}
