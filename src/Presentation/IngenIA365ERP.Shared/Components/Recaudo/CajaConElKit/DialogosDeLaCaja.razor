@@ -1,0 +1,75 @@
+@* Feature 036 (T456): las ventanas de la caja con el kit: «Pago registrado», cancelar, las cuotas de una cuenta y la obligación por dentro. *@
+<Dialogo Visible="@(Caja.Entrega.Visible && Caja.Recibo is not null)" VisibleChanged="@(v => Cambiar(() => Caja.Entrega.Visible = v))" Titulo="Pago registrado" Tamano="TamanoDeDialogo.S">
+    <ChildContent>
+        <PagoRegistradoEnCaja Caja="@Caja" />
+        <div class="toolbar">
+            <Boton Texto="Nueva operación (Enter)" Variante="VarianteDeBoton.Principal" id="pago-registrado-nueva" data-sin-rebote AlPulsar="@(() => Hacer.InvokeAsync(Caja.NuevaAsync))" />
+            <Boton Texto="Tirilla (Ctrl+P)" Icono="e-icons e-print" AlPulsar="@(() => Caja.Entrega.ImprimirAsync(false))" />
+            <Boton Texto="Carta (Ctrl+Shift+P)" Icono="e-icons e-print" AlPulsar="@(() => Caja.Entrega.ImprimirAsync(true))" />
+            <Boton Texto="Cerrar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Cambiar(() => Caja.Entrega.Visible = false))" />
+        </div>
+    </ChildContent>
+</Dialogo>
+
+@* Con el cobro abierto, la aprobación va dentro de él (MediosYRecibo): aquí quedaría detrás. *@
+@if (!Caja.Cobro.Visible && Caja.Cobro.Aprobacion is { } aprobacion)
+{
+    <AprobacionPresenteDeRecaudo Solicitud="@aprobacion" Huella="@Caja.Cobro.Huella" Motivo="Recibo con fecha valor anterior" Aprobada="@(id => Hacer.InvokeAsync(() => Caja.Cobro.ConfirmarAsync(id)))"
+                                 Cancelada="@(() => Cambiar(() => Caja.Cobro.Aprobacion = null))" />
+}
+
+<Dialogo Visible="@Caja.ConfirmarCancelar" VisibleChanged="@(v => Cambiar(() => Caja.ConfirmarCancelar = v))" Titulo="Cancelar la operación" Tamano="TamanoDeDialogo.S">
+    <ChildContent>
+        <p>Se descarta lo que se iba a pagar y los medios. ¿Cancelar la operación?</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Sí, cancelar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Hacer.InvokeAsync(Caja.CancelarAsync))" />
+        <Boton Texto="No" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Cambiar(() => Caja.ConfirmarCancelar = false))" />
+    </Pie>
+</Dialogo>
+
+<Dialogo Visible="@(Caja.Cuotas.De is not null)" VisibleChanged="@(v => Cambiar(() => { if (!v) Caja.Cuotas.De = null; }))" Titulo="@($"Cuotas pendientes · {Caja.Cuotas.De?.Number} {Caja.Cuotas.De?.LineName}")" Tamano="TamanoDeDialogo.M">
+    <ChildContent>
+        @if (Caja.Cuotas.De is { } cuenta)
+        {
+            <p class="texto-apoyo">Marque las cuotas que paga; entran a «Qué paga» por lo que debe de cada una, de la más antigua a la más nueva.</p>
+            <TablaDeDetalle TFila="ExigiblePagableDto" Filas="@Caja.Cuotas.DeLaCuenta(cuenta)">
+                <ColumnaDeDetalle Titulo="" Context="q">
+                    <CampoCasilla Valor="@Caja.Cuotas.Marcadas.Contains(q.InstallmentPublicId)" ValorChanged="@(v => Cambiar(() => Caja.Cuotas.Marcar(q.InstallmentPublicId, v)))" aria-label="@($"Pagar la cuota de {q.Period}")"
+                                  Ayuda="Marque las cuotas que paga: al marcar una se marcan las anteriores; al desmarcarla, las posteriores." />
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Período" Valor="@(q => q.Period)" />
+                <ColumnaDeDetalle Titulo="Vence" Formato="FormatoDeColumna.Fecha" Valor="@(q => q.DueDate)" />
+                <ColumnaDeDetalle Titulo="Debe" Formato="FormatoDeColumna.Dinero" Context="q"><span class="@(q.DueDate < EstadoDeLaCaja.Hoy ? "texto-alerta" : null)">@Caja.V(q.Pending)</span></ColumnaDeDetalle>
+            </TablaDeDetalle>
+            <p><b>Marcadas: @Caja.V(Caja.Cuotas.DeLaCuenta(cuenta).Where(q => Caja.Cuotas.Marcadas.Contains(q.InstallmentPublicId)).Sum(q => q.Pending))</b></p>
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Agregar a «Qué paga»" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Caja.Cuotas.Marcadas.Count == 0)" AlPulsar="@(() => Cambiar(Caja.Cuotas.Agregar))" />
+        <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Cambiar(() => Caja.Cuotas.De = null))" />
+    </Pie>
+</Dialogo>
+
+@* «Registrar una persona» es el diálogo común de todo el producto: todavía no tiene versión con el kit. *@
+<PersonaDialog Visible="@Caja.CrearPersona" VisibleChanged="@(v => Cambiar(() => Caja.CrearPersona = v))" DocumentoInicial="@Caja.DocumentoNuevo" CapturarAutorizacion="true" Compacto="true"
+               OnGuardado="@(id => Hacer.InvokeAsync(() => Caja.PersonaCreadaAsync(id)))" />
+
+@if (Caja.Pagables.DetalleDe is { } detalleDe)
+{
+    <DetalleDeLaObligacion Visible="true" VisibleChanged="@(v => Cambiar(() => { if (!v) Caja.Pagables.DetalleDe = null; }))" Obligacion="@detalleDe" Numero="@Caja.Pagables.NumeroDelDetalle" Fecha="@Caja.Operacion?.ValueDate"
+                           Tamano="@Caja.Tamano" Decimales="@Caja.Decimales" ConMoraSoloExigible="@(Caja.LoQuePuedePagar?.OverdueOnlyDue ?? true)" ConMoraPermiteAnticipar="@(Caja.LoQuePuedePagar?.OverdueAllowsAdvance ?? false)"
+                           Anticipar="@((AnticipoElegido a) => Cambiar(() => Caja.Items.AnticiparCuotas(a)))" />
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private Task Cambiar(System.Action cambio) => Hacer.InvokeAsync(() =>
+    {
+        cambio();
+        return Task.CompletedTask;
+    });
+}

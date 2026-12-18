@@ -1,0 +1,42 @@
+@inject NavigationManager Nav
+@* Feature 036 (T456): la Caja de Recaudo con el kit, molde «Ventana de cobro», detrás del interruptor (ventana «caja-de-recaudo»). Dibuja sobre
+   EstadoDeLaCaja y sus piezas, las mismas de la versión de hoy: la persona, lo que paga, la simulación, el cobro y la entrega del recibo hacen lo mismo,
+   con las mismas claves de operación, las mismas zonas y las mismas teclas. *@
+<div class="pos-pantalla caja-pantalla" inert="@Caja.MenuAbierto">
+<BarraDeLaCaja Caja="@Caja" Hacer="@Hacer" />
+
+<div class="pos-contenido">
+    <IndicadorDeCarga Cargando="@Caja.Carga.Activa" Texto="Buscando su sesión de caja…">
+        @if (!Caja.Carga.Activa && Caja.Sesion is null)
+        {
+            <div class="aviso aviso-alerta">
+                <p>@(Caja.ErrorDeSesion ?? "No tiene una sesión de caja abierta.")</p>
+                <Boton Texto="Abrir la caja" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Nav.NavigateTo("/recaudo/sesiones"))" />
+            </div>
+        }
+        else if (Caja.Sesion is { } sesion)
+        {
+            <AvisoSesionDeOtroDia Dia="@sesion.BusinessDate" UrlParaCerrar="/recaudo/sesiones" />
+            <div class="caja-recaudo caja-del-kit @(Caja.Equipo.Disposicion == EquipoDeLaCaja.Columnas ? "caja-columnas" : "caja-apilada")">
+                <PersonaQuePaga Caja="@Caja" Hacer="@Hacer" />
+                <LoQuePaga Caja="@Caja" Hacer="@Hacer" />
+                <MediosYRecibo Caja="@Caja" Hacer="@Hacer" />
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+
+<BarraDeAtajos Comandos="@Comandos" Ejecutar="@Caja.Equipo.Tecla" />
+</div>
+
+<DialogosDeLaCaja Caja="@Caja" Hacer="@Hacer" />
+
+@code {
+    /// <summary>La clase de estado que crea la página; la misma de la versión de hoy.</summary>
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter, EditorRequired] public TablaDeComandos Comandos { get; set; } = default!;
+
+    /// <summary>Corre una acción del estado y vuelve a dibujar la página entera; lo que se hace en una zona cambia lo que muestran las demás.</summary>
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+}

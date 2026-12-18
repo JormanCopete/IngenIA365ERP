@@ -1,0 +1,111 @@
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@* Feature 036 (T456): la zona de la derecha de la caja con el kit: los medios y los botones del cobro o, ya pagado, el recibo con sus salidas. El cobro es el
+   mismo diálogo de la factura y del punto de venta; aquí agrega la declaración del origen de los fondos y quién efectúa el pago. *@
+<section class="caja-columna caja-zona-medios" aria-label="Medios de pago y confirmación">
+    <h4>Medios de pago</h4>
+    @if (Caja.Recibo is null)
+    {
+        <ResumenDeLosMediosEnCaja Caja="@Caja" />
+        <div class="caja-comandos" data-zona-teclado>
+            <Boton Texto="@(Procesando ? "Procesando el pago…" : "Cobrar: medios de pago (F10)")" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" data-principal
+                   Deshabilitado="@(Caja.Items.Lista.Count == 0 || Caja.Reglas.HayBloqueantes || Procesando)" AlPulsar="@(() => Hacer.InvokeAsync(Caja.Cobro.AbrirAsync))" />
+            <Boton Texto="Lo exigible (F4)" Deshabilitado="@(Caja.LoQuePuedePagar is null || !Caja.Pagables.TieneExigible || Procesando)" AlPulsar="@(() => Hacer.InvokeAsync(Caja.Items.PreseleccionarAsync))" />
+            <Boton Texto="Todo para cancelar (F7)" Deshabilitado="@(!Caja.Pagables.TieneParaCancelar)" AlPulsar="@(() => Cambiar(Caja.Items.TodoParaCancelar))" />
+            <Boton Texto="Repartir lo que entrega (F6)" Deshabilitado="@(Caja.Items.ValorRecibido is not > 0m || Caja.Items.Lista.Count == 0)" AlPulsar="@(() => Cambiar(Caja.Items.Repartir))" />
+            <Boton Texto="Quitar todo (Ctrl+Supr)" Icono="e-icons e-trash" Deshabilitado="@(Caja.Items.Lista.Count == 0 || Procesando)" AlPulsar="@(() => Cambiar(Caja.Items.QuitarTodo))" />
+            <Boton Texto="Ver por dentro (F3)" Deshabilitado="@(Caja.LoQuePuedePagar is null)" AlPulsar="@(() => Cambiar(Caja.Pagables.VerDetalleDelMarcado))" />
+            <Boton Texto="Cancelar (Ctrl+Alt+X)" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Caja.Items.Lista.Count == 0 && Caja.Operacion is null)" AlPulsar="@(() => Cambiar(Caja.PedirCancelar))" />
+        </div>
+        <DialogoDelCobro @ref="Caja.Cobro.DelKit" Visible="@Caja.Cobro.Visible" Titulo="@($"Medios de pago · {LecturaDeValor.MostrarMonto(Caja.Items.Total)}")" IdConfirmar="caja-confirmar" TextoConfirmar="Confirmar el recibo"
+                         TextoVolver="Volver a la caja" TextoOcupado="Procesando el pago…" PuedeConfirmar="@(Caja.Items.Lista.Count > 0 && Caja.Cobro.Pagos.Problema() is null)"
+                         Ocupado="@(Procesando || Caja.Cobro.CargaDeMedios.Activa || Caja.Cobro.Confirmando.Activa)"
+                         Cobro="@Caja.Cobro.Pagos" Medios="@Caja.Cobro.Medios" Billetes="@Caja.Cobro.Billetes" Bancos="@Caja.Cobro.Bancos"
+                         Confirmar="@(() => Hacer.InvokeAsync(() => Caja.Cobro.ImputarYConfirmarAsync(null)))" Volver="@(() => Cambiar(Caja.Cobro.Cerrar))" Cambio="@(() => Cambiar(() => { }))" BajoLosMedios="@Cumplimiento" />
+    }
+    else
+    {
+        <div class="caja-desplazable">
+            <ReciboRegistradoEnCaja Caja="@Caja" />
+            <CampoTexto Etiqueta="Correo (opcional)" Placeholder="El registrado de la persona" Maximo="200" @bind-Valor="Caja.Entrega.Correo" Ayuda="El correo al que se envía el recibo; vacío, el registrado de la persona." />
+        </div>
+        <div class="caja-comandos" data-zona-teclado>
+            <Boton Texto="Nueva operación (Enter)" Variante="VarianteDeBoton.Principal" id="caja-nueva" data-principal data-sin-rebote AlPulsar="@(() => Hacer.InvokeAsync(Caja.NuevaAsync))" />
+            <Boton Texto="Ver el pago" AlPulsar="@(() => Cambiar(() => Caja.Entrega.Visible = true))" />
+            <Boton Texto="Tirilla (Ctrl+P)" Icono="e-icons e-print" AlPulsar="@(() => Caja.Entrega.ImprimirAsync(false))" />
+            <Boton Texto="Carta (Ctrl+Shift+P)" Icono="e-icons e-print" AlPulsar="@(() => Caja.Entrega.ImprimirAsync(true))" />
+            <Boton Texto="Enviar por correo" Deshabilitado="@Caja.Entrega.Enviando.Activa" AlPulsar="@Caja.Entrega.AvisarAsync" />
+            <PermissionGate Required="Receipts.Voiding.Request">
+                <Boton Texto="Pedir su anulación" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo($"recaudo/anulaciones?numero={Uri.EscapeDataString(Caja.Recibo!.Number)}"))" />
+            </PermissionGate>
+        </div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private bool Procesando => Caja.Cobro.Procesando.Activa;
+
+    private RenderFragment Cumplimiento => @<text>
+        @if (Caja.Cobro.Aprobacion is { } aprobacion)
+        {
+            <AprobacionPresenteDeRecaudo Solicitud="@aprobacion" Huella="@Caja.Cobro.Huella" Motivo="Recibo con fecha valor anterior" Aprobada="@(id => Hacer.InvokeAsync(() => Caja.Cobro.ConfirmarAsync(id)))"
+                                         Cancelada="@(() => Cambiar(() => Caja.Cobro.Aprobacion = null))" />
+        }
+        @if (Caja.Operacion is { Imputation.Count: > 0 } op)
+        {
+            <p>Medios @LecturaDeValor.MostrarMonto(op.TotalMeans) · aplicado @LecturaDeValor.MostrarMonto(op.TotalItems) · vueltas <strong>@LecturaDeValor.MostrarMonto(op.Change)</strong></p>
+        }
+        @if (Caja.Cobro.PideDeclaracion)
+        {
+            <div class="form-grid" data-zona-teclado>
+                <CampoTexto Etiqueta="Origen de los fondos" Obligatorio="true" Ancho="true" Maximo="500" @bind-Valor="Caja.Cobro.Origen"
+                            Ayuda="De dónde vienen los fondos que se entregan en efectivo (lo exige la prevención de lavado de activos)." />
+                @if (Caja.Operacion is { } operacion)
+                {
+                    <div class="campo">
+                        <span>Soporte *</span>
+                        <SubirSoporte OwnerEntityType="ReceiptsSourceOfFunds" OwnerEntityPublicId="@operacion.PublicId" Rotulo="Adjuntar el soporte" OnDisponible="@(id => Cambiar(() => Caja.Cobro.Soporte = id.ToString()))" />
+                        @if (Caja.Cobro.Soporte is not null) { <span class="texto-tenue">Soporte adjunto.</span> }
+                    </div>
+                }
+                <Boton Texto="Registrar la declaración" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Hacer.InvokeAsync(Caja.Cobro.DeclararAsync))" />
+            </div>
+        }
+        @if (Caja.Cobro.PideQuienEfectua)
+        {
+            <p class="texto-alerta">@Caja.Cobro.MotivoQuienEfectua</p>
+            <div class="campo campo-ancho">
+                <span>Quién efectúa el pago *</span>
+                <PersonSearchPicker Selected="@Caja.Cobro.QuienEfectua" SelectedChanged="@ElegirQuienEfectuaAsync" Compacto="true" AutoEnfocar="true" />
+            </div>
+            <Boton Texto="Registrar y confirmar" Variante="VarianteDeBoton.Principal" id="caja-registrar-quien" data-sin-rebote Deshabilitado="@(Caja.Cobro.QuienEfectua is null)" AlPulsar="@(() => Hacer.InvokeAsync(Caja.Cobro.RegistrarQuienEfectuaAsync))" />
+        }
+    </text>;
+
+    private bool _alBotonDeQuienEfectua;
+
+    /// <summary>Elegida la persona que efectúa el pago, el cursor va a «Registrar y confirmar»: el Enter que la eligió no confirma.</summary>
+    private Task ElegirQuienEfectuaAsync(PersonSearchPicker.PersonSearchItem? persona)
+    {
+        _alBotonDeQuienEfectua = persona is not null;
+        return Cambiar(() => Caja.Cobro.QuienEfectua = persona);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_alBotonDeQuienEfectua) return;
+        _alBotonDeQuienEfectua = false;
+        try { await JS.InvokeVoidAsync("ingeniaTeclado.enfocar", "#caja-registrar-quien"); }
+        catch (JSException ex) { InteropDeTeclado.Avisar(ex, "sin teclado.js el foco se pone a mano"); }
+    }
+
+    private Task Cambiar(System.Action cambio) => Hacer.InvokeAsync(() =>
+    {
+        cambio();
+        return Task.CompletedTask;
+    });
+}

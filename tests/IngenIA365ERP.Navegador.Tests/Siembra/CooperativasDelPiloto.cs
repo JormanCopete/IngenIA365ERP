@@ -154,6 +154,14 @@ public sealed class PilotoDeCartera
 
     public static Task<PilotoDeCartera> DeLaCajaAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocaja", conPersonas: true);
 
+    /// <summary>La de la Caja de Recaudo con el kit (T456), aparte: la cuota que se paga es la primera.</summary>
+    public static async Task<PilotoDeCartera> DeLaCajaConElKitAsync(ProductoCompleto producto)
+    {
+        // Los documentos salen de un contador y el del asociado de la caja está en sus capturas: esa cooperativa se siembra antes.
+        await DeLaCajaAsync(producto);
+        return await PrepararAsync(producto, "pilotocajakit", conPersonas: false);
+    }
+
     public static Task<PilotoDeCartera> DeLasSesionesAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotosesion", conPersonas: false);
 
     /// <summary>La de los valores que no se entienden: cobra y arquea, y la cuota pagada dos veces la rechazaría el servidor.</summary>

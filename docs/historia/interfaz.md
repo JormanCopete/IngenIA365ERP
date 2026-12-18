@@ -443,3 +443,15 @@
 - **Defecto de la versión de hoy, sin arreglar**: Esc con el cursor en «Cerrar la venta» a veces deja el cursor en ninguna parte. `VolverAVender`
   pide el cursor para la lectura antes de que la pantalla se vuelva a pintar, cuando la lectura sigue deshabilitada. Lo hace según el orden de las
   pruebas, también en `develop`.
+
+## Estándar de interfaz, etapa 4: Caja de Recaudo con el kit (feature 036, T456, 2026-12-18)
+
+- **Dónde está**: `Components/Recaudo/CajaConElKit/`, interruptor `caja-de-recaudo`, apagado. El cobro es el mismo de la factura y del Punto de venta;
+  `DialogoDelCobro` ganó `BajoLosMedios`, donde la caja pone el origen de los fondos, quién efectúa el pago y la aprobación de otra persona.
+- **Se partió sin cambiar nada** el detalle de la obligación (`DetalleDeObligacionEnCajaBase`), que usan las dos versiones.
+- **La caja se prepara cuando ya se sabe qué versión pinta** (`EquipoDeLaCaja.Pintada`, que pone `VersionDeLaVentana`): antes se preparaba en el
+  primer dibujo de la página, que ahora todavía no sabe cuál de las dos va.
+- **Regla: elegir en una lista no confirma.** Con el kit, el Enter que elige a quién efectúa el pago lleva el cursor a «Registrar y confirmar»; en la
+  versión de hoy confirmaba sin haber registrado a la persona (reportado con T455, sin arreglar en esa versión).
+- **Las pruebas que miden van solas**: medidas juntas, la primera versión se llevaba el arranque del servidor de pruebas (el primer recibo y la primera
+  búsqueda de la persona tardan el doble). Cada una se midió en su corrida.

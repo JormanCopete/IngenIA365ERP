@@ -1,3 +1,4 @@
+using IngenIA365ERP.Shared.Components.Pagos.CobroConElKit;
 using IngenIA365ERP.Shared.Components.Comunes;
 using IngenIA365ERP.Shared.Components.Pagos;
 using IngenIA365ERP.Shared.Components.Personas;
@@ -35,6 +36,9 @@ public sealed class CobroDeLaCaja(EstadoDeLaCaja caja, CajaClient cliente, Cumpl
     public bool Visible { get; set; }
     /// <summary>El panel de medios; lo pone la pantalla al dibujarlo.</summary>
     public PanelDeMediosDePago? Panel { get; set; }
+
+    /// <summary>El cobro con el kit (T456), que lleva su propio panel; lo pone la pantalla al dibujarlo.</summary>
+    public DialogoDelCobro? DelKit { get; set; }
     public Guid? Aprobacion { get; set; }
     public string? Huella { get; private set; }
     public string? Origen { get; set; }
@@ -57,6 +61,7 @@ public sealed class CobroDeLaCaja(EstadoDeLaCaja caja, CajaClient cliente, Cumpl
     public async Task EnfocarAsync()
     {
         if (Panel is not null) await Panel.EnfocarAsync();
+        else if (DelKit is not null) await DelKit.EnfocarAsync();
     }
 
     public async Task CobrarAsync()
@@ -68,7 +73,7 @@ public sealed class CobroDeLaCaja(EstadoDeLaCaja caja, CajaClient cliente, Cumpl
             await AbrirAsync();
             return;
         }
-        if (Pagos.Pagos.Count == 0 || Pagos.Problema() is not null) { if (Panel is not null) await Panel.EnfocarAsync(); return; }
+        if (Pagos.Pagos.Count == 0 || Pagos.Problema() is not null) { await EnfocarAsync(); return; }
         await ImputarYConfirmarAsync(null);
     }
 
