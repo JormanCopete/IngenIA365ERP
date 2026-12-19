@@ -13,11 +13,15 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// Los caminos de la Caja de Recaudo que el recorrido de la etapa 1 no pisa (feature 036, T455): varios medios con vueltas, la impresión y el correo, cada
 /// clase de cosa que se paga con sus campos, la mora, las cuotas elegidas, repartir, los rechazos, los avisos de cumplimiento, la respuesta que se demora o
 /// se pierde, la caja sin abrir o de ayer, cancelar y la ventana independiente. Además de lo que se ve, comprueba lo que se manda. La API de la caja la
-/// contesta <see cref="CajaFingida"/>; el cobro de verdad es <see cref="CajaDeRecaudoRecorrido"/>.
+/// contesta <see cref="CajaFingida"/>; el cobro de verdad es <see cref="CajaDeRecaudoRecorrido"/>. La versión con el kit (T456) hace estos mismos recorridos
+/// en <see cref="CobroDeLaCajaConElKitRecorrido"/>: cambia cómo se encuentra cada cosa, no lo que se espera.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
-public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cobro-de-la-caja")
+public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cobro-de-la-caja")
 {
+    /// <summary>Si se recorre la versión con el kit, detrás del interruptor «caja-de-recaudo».</summary>
+    protected virtual bool ConElKit => false;
+
     private const string Buscador = "input[id^='buscador-persona']";
     private const string Lista = "#lista-pagable";
     private const string ValorDelAbono = "input[id^='valor-del-abono']";
@@ -40,14 +44,14 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
     private ILocator QuePaga => Pagina.Locator(".caja-zona-que-paga");
     private ILocator ZonaDeMedios => Pagina.Locator(".caja-zona-medios");
     private ILocator Items => QuePaga.Locator(".item-de-caja");
-    private ILocator PagosRegistrados => Dialogo.Locator("table.tabla-de-pagos tbody tr");
+    private ILocator PagosRegistrados => Dialogo.Locator(ConElKit ? ".panel-de-medios .kit-tabla-detalle tbody tr" : "table.tabla-de-pagos tbody tr");
     private ILocator Ventanas => Pagina.Locator(".e-dialog.e-popup-open");
 
     // ------------------------------------------------------------------------------------------ lo común --
 
     private async Task AbrirLaCajaAsync(Func<Task>? antes = null, bool seCobra = true)
     {
-        _coop = await PilotoDeCartera.DeLaCajaAsync(Producto);
+        _coop = ConElKit ? await PilotoDeCartera.DeLaCajaConElKitAsync(Producto) : await PilotoDeCartera.DeLaCajaAsync(Producto);
         _caja = new CajaFingida(_coop.Caja.Persona);
         await EntrarAsync(_coop.Administrador);
         _mandado = new Escrituras(Pagina);
@@ -82,8 +86,9 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         });
     }
 
-    private static ILocator Campo(ILocator zona, string etiqueta, string control = "input") =>
-        zona.Locator("label.campo", new() { HasTextRegex = new Regex("^\\s*" + Regex.Escape(etiqueta)) }).Locator(control).First;
+    private ILocator Campo(ILocator zona, string etiqueta, string control = "input") => ConElKit
+        ? CamposDelKit.Campo(zona, etiqueta, empieza: true).Locator(control == "input" ? "input:not([type=hidden])" : control).First
+        : zona.Locator("label.campo", new() { HasTextRegex = new Regex("^\\s*" + Regex.Escape(etiqueta)) }).Locator(control).First;
 
     private async Task EscribirAsync(ILocator campo, string valor)
     {
@@ -98,9 +103,36 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
     private Task ElegirAsync(ILocator item, string etiqueta, string opcion) =>
         SimulandoAsync($"{etiqueta}: {opcion}", () => Campo(item, etiqueta, "select").SelectOptionAsync(new SelectOptionValue { Label = opcion }));
 
-    private Task MarcarAsync(ILocator item, string texto, bool marcada = true) => SimulandoAsync(texto, () => Casilla(item, texto).SetCheckedAsync(marcada));
+    private Task MarcarAsync(ILocator item, string texto, bool marcada = true) => SimulandoAsync(texto, () => PonerAsync(Casilla(item, texto), marcada));
 
     private static ILocator Casilla(ILocator zona, string texto) => zona.Locator("label", new() { HasText = texto }).Locator("input[type=checkbox]");
+
+    /// <summary>La casilla del kit dibuja su marco encima del control: se pulsa ahí, como una persona.</summary>
+    private async Task PonerAsync(ILocator casilla, bool marcada = true)
+    {
+        if (!ConElKit)
+        {
+            await casilla.SetCheckedAsync(marcada);
+            return;
+        }
+        if (await casilla.IsCheckedAsync() != marcada) await casilla.Locator("xpath=..").Locator(".e-frame").ClickAsync();
+        await Expect(casilla).ToBeCheckedAsync(new() { Checked = marcada });
+    }
+
+    /// <summary>Un Enter a propósito. Con el kit, el que llega pegado al que movió el cursor no cuenta (<c>data-sin-rebote</c>).</summary>
+    private async Task EnterPensadoAsync()
+    {
+        if (ConElKit) await Task.Delay(300);
+        await TeclaAsync("Enter");
+    }
+
+    private Task AlConfirmarAsync(string valor, string texto) => ConElKit
+        ? CamposDelKit.ElegirAsync(Pagina.Locator(".caja-impresion"), "Al confirmar", texto)
+        : Pagina.Locator(".caja-impresion select").SelectOptionAsync(valor);
+
+    private string Foto(string nombreDeLaFoto) => ConElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto;
+
+    private void Guardar(string nombre) => _mandado.Guardar(ConElKit ? nombre + "-kit" : nombre);
 
     private async Task<ILocator> AbrirElCobroAsync()
     {
@@ -127,7 +159,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         if (valor.Length > 0) await DigitarValorAsync(valor, $"valor con {medio}");
         await TeclaAsync("Enter");
         await CursorEnAsync(Barra, "Enter en el valor");
-        var marcado = Dialogo.Locator(".boton-de-medio.marcado");
+        var marcado = Dialogo.Locator(ConElKit ? "[data-medio=marcado]" : ".boton-de-medio.marcado");
         for (var i = 0; i < 6 && !(await marcado.InnerTextAsync()).Trim().EndsWith(medio, StringComparison.Ordinal); i++)
         {
             var antes = await marcado.InnerTextAsync();
@@ -136,7 +168,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         }
         await Expect(marcado).ToContainTextAsync(medio);
         var cuantos = await PagosRegistrados.CountAsync();
-        await TeclaAsync("Enter");
+        await EnterPensadoAsync();
         await Expect(PagosRegistrados).ToHaveCountAsync(cuantos + 1);
     }
 
@@ -153,7 +185,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
 
     private async Task RegistradoAsync()
     {
-        await Pagina.Locator(".e-dialog.e-popup-open.dialogo-pago-registrado").WaitForAsync();
+        await Pagina.Locator(ConElKit ? ".kit-dialogo.e-popup-open:has(#pago-registrado-nueva)" : ".e-dialog.e-popup-open.dialogo-pago-registrado").WaitForAsync();
         await CursorEnAsync(NuevaOperacion, "el pago registrado");
         await ListaAsync();
     }
@@ -202,7 +234,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await AbonoAsync("50000", "EFCJ");
         await CursorEnAsync(BotonDeConfirmar, "Enter en el efectivo");
         await Expect(cobro.Locator(".cobro-vueltas strong")).ToHaveTextAsync("5.600");
-        await CapturaDeAsync(cobro, "varios-medios");
+        await CapturaDeAsync(cobro, Foto("varios-medios"));
 
         // Esc vuelve a la caja sin perder los pagos; F10 los encuentra y otro F10 confirma. Se pulsa con el cursor en los medios: con él en «Confirmar»,
         // hoy Esc no hace nada (se reporta con T455).
@@ -232,7 +264,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await ZonaDeMedios.GetByRole(AriaRole.Button, new() { Name = "Enviar por correo" }).ClickAsync();
         await AvisoAsync("El recibo se envió a");
         _mandado.De("/notify").Should().ContainSingle().Subject.Cuerpo!["email"]!.ToString().Should().Be("persona@correo.test");
-        await CapturaDeAsync(ZonaDeMedios, "recibo-en-la-caja");
+        await CapturaDeAsync(ZonaDeMedios, Foto("recibo-en-la-caja"));
         await ZonaDeMedios.GetByRole(AriaRole.Button, new() { Name = "Ver el pago" }).ClickAsync();
         await RegistradoAsync();
 
@@ -240,7 +272,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await Task.Delay(1_600);
         await TeclaAsync("Enter");
         await CursorEnAsync(Buscador, "Enter en «Nueva operación»");
-        await Pagina.Locator(".caja-impresion select").SelectOptionAsync("tirilla");
+        await AlConfirmarAsync("tirilla", "Imprimir tirilla");
         await ListaAsync();
         await PonerCursorAsync(Buscador);
         await ListaParaConfirmarAsync();
@@ -251,19 +283,19 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         _mandado.De("POST", Confirmacion).Select(e => e.Clave).Should().OnlyHaveUniqueItems().And.HaveCount(2);
         _mandado.De("POST", Apertura).Select(e => e.Clave).Should().OnlyHaveUniqueItems().And.HaveCount(2);
         await Dialogo.GetByRole(AriaRole.Button, new() { Name = "Cerrar", Exact = true }).ClickAsync();
-        await Pagina.Locator(".caja-impresion select").SelectOptionAsync("preguntar");
+        await AlConfirmarAsync("preguntar", "Sólo mostrar los botones");
         await ListaAsync();
         _mandado.Todas.Should().OnlyContain(e => e.Clave.Length > 0 || !e.Ruta.Contains("/receipts/"), "toda escritura lleva su clave");
-        _mandado.Guardar("caja-varios-medios");
+        Guardar("caja-varios-medios");
         SinErrores();
     }
 
     private async Task DigitarEnLaReferenciaAsync(string referencia)
     {
         // La cuenta propia ya viene elegida (hay una sola), pero el cursor pasa por ella.
-        await CursorDentroDeAsync("label", "Cuenta propia", "Enter en la transferencia");
+        await CursorDentroDeAsync(ConElKit ? ".kit-campo" : "label", "Cuenta propia", "Enter en la transferencia");
         await TeclaAsync("Enter");
-        await CursorDentroDeAsync("label", "Referencia", "Enter en la cuenta propia");
+        await CursorDentroDeAsync(ConElKit ? ".kit-campo" : "label", "Referencia", "Enter en la cuenta propia");
         await DigitarAsync(referencia, "la referencia");
         await TeclaAsync("Enter");
         await CursorEnAsync(ValorDelAbono, "Enter en la referencia");
@@ -282,9 +314,9 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         // Reportado (T455): con los tres avisos y la distribución apilada, en 1366 × 768 la lista queda sin alto y no se le puede hacer clic.
         Salida.WriteLine($"Con avisos, anticipos y saldo a favor, el alto de la lista es {await Pagina.Locator(Lista).EvaluateAsync<double>("e => Math.round(e.getBoundingClientRect().height)")} px.");
         _caja.ConAvisos = false;
-        await Casilla(Persona, "También como codeudor").CheckAsync();
+        await PonerAsync(Casilla(Persona, "También como codeudor"));
         await ListaAsync();
-        await Casilla(Persona, "También como codeudor").UncheckAsync();
+        await PonerAsync(Casilla(Persona, "También como codeudor"), false);
         await ListaAsync();
         await Expect(Persona.Locator(".grupo-pagable")).ToHaveTextAsync(["Cartera · créditos", "Aportes y ahorros", "Contabilidad y Comercial · facturas", "Conceptos varios"]);
 
@@ -332,8 +364,8 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await MarcarAsync(enviada, "Dejar la cuota enviada para que la pague su canal");
         UltimosItems()[2]!["loanModality"]!.ToString().Should().Be("8");
         Cifra(UltimosItems()[2]!["amount"]).Should().Be(915_000m);
-        await CapturaDeAsync(QuePaga, "creditos");
-        _mandado.Guardar("caja-creditos");
+        await CapturaDeAsync(QuePaga, Foto("creditos"));
+        Guardar("caja-creditos");
 
         // «Quitar» un ítem y Ctrl+Supr los quita todos.
         await SimulandoAsync("quitar", () => enviada.Locator("button[title='Quitar']").ClickAsync());
@@ -371,8 +403,8 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
             .Should().Be((CajaFingida.Id(502).ToString(), "PZ-1", "MITAD"));
         items[1]!["beneficiaryPersonPublicId"]!.ToString().Should().Be(_coop.Caja.Persona.ToString());
         items[4]!["installmentPublicIds"]!.AsArray().Should().HaveCount(2);
-        await CapturaDeAsync(QuePaga, "conceptos", dona.Locator(".persona-chip"));
-        _mandado.Guardar("caja-conceptos");
+        await CapturaDeAsync(QuePaga, Foto("conceptos"), dona.Locator(".persona-chip"));
+        Guardar("caja-conceptos");
         SinErrores();
     }
 
@@ -409,8 +441,8 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await TeclaAsync("F3");
         var detalle = await DialogoAbiertoAsync("F3 (por dentro)");
         await Expect(detalle.Locator(".e-dlg-header")).ToContainTextAsync("Obligación " + CajaFingida.AlDia);
-        await detalle.Locator("input[type=checkbox]").Nth(1).CheckAsync();
-        await detalle.Locator("label", new() { HasText = "Aplicar descuento por pago anticipado" }).Locator("input").CheckAsync();
+        await PonerAsync(detalle.Locator("input[type=checkbox]").Nth(1));
+        await PonerAsync(Casilla(detalle, "Aplicar descuento por pago anticipado"));
         await SimulandoAsync("las cuotas elegidas", () => detalle.GetByRole(AriaRole.Button, new() { Name = "Agregar a «Qué paga»" }).ClickAsync());
         await Expect(Ventanas).ToHaveCountAsync(0);
         await Expect(Items).ToHaveCountAsync(3);
@@ -424,9 +456,9 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await EnLaLista("AP-000201").Locator("button", new() { HasText = "Cuotas" }).ClickAsync();
         var cuotas = await DialogoAbiertoAsync("«Cuotas»");
         await Expect(cuotas.Locator(".e-dlg-header")).ToContainTextAsync("Cuotas pendientes · AP-000201");
-        await CapturaDeAsync(cuotas, "cuotas-de-la-cuenta");
-        await cuotas.Locator("tbody input[type=checkbox]").Nth(1).UncheckAsync();
-        await Expect(cuotas.Locator("tfoot")).ToContainTextAsync("50.000");
+        await CapturaDeAsync(cuotas, Foto("cuotas-de-la-cuenta"));
+        await PonerAsync(cuotas.Locator("tbody input[type=checkbox]").Nth(1), false);
+        await Expect(ConElKit ? cuotas.Locator("p", new() { HasText = "Marcadas" }) : cuotas.Locator("tfoot")).ToContainTextAsync("50.000");
         await SimulandoAsync("las cuotas de la cuenta", () => cuotas.GetByRole(AriaRole.Button, new() { Name = "Agregar a «Qué paga»" }).ClickAsync());
         await Expect(Ventanas).ToHaveCountAsync(0);
         await Expect(Item("AP-000201")).ToContainTextAsync("2098-11");
@@ -436,12 +468,12 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         // En mora, por dentro se marca hasta qué cuota vencida se abona.
         await EnLaLista(CajaFingida.EnMora).Locator("button", new() { HasText = "Detalle" }).ClickAsync();
         detalle = await DialogoAbiertoAsync("«Detalle»");
-        await detalle.Locator("input[type=checkbox]").First.CheckAsync();
+        await PonerAsync(detalle.Locator("input[type=checkbox]").First);
         await SimulandoAsync("las cuotas elegidas", () => detalle.GetByRole(AriaRole.Button, new() { Name = "Agregar a «Qué paga»" }).ClickAsync());
         await Expect(Item(CajaFingida.EnMora)).ToContainTextAsync("lo exigible");
         await ListaAsync();
         Cifra(UltimosItems()[4]!["amount"]).Should().Be(110_000m);
-        _mandado.Guardar("caja-cuotas");
+        Guardar("caja-cuotas");
         SinErrores();
     }
 
@@ -464,7 +496,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await Dialogo.GetByRole(AriaRole.Button, new() { Name = "Volver a la caja" }).ClickAsync();
         await Expect(Ventanas).ToHaveCountAsync(0);
         await Expect(Items.First).ToContainTextAsync("El crédito está en revisión.");
-        await CapturaDeAsync(QuePaga, "rechazado");
+        await CapturaDeAsync(QuePaga, Foto("rechazado"));
 
         // La distribución cambió: se vuelve a simular y la misma clave sirve para repetir.
         await CambiarAsync(Campo(Items.First, "Valor"), "80000");
@@ -493,7 +525,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await TeclaAsync("F10");
         await RegistradoAsync();
         UnaClavePorCobro("la clave se conserva hasta que el cobro se registra");
-        _mandado.Guardar("caja-rechazos");
+        Guardar("caja-rechazos");
     }
 
     [Fact]
@@ -506,8 +538,10 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         _caja.Confirmaciones.Enqueue(CajaFingida.Rechazo(422, "Receipts.Compliance.DeclarationRequired", "Falta la declaración del origen de los fondos."));
         await TeclaAsync("F10");
         await AvisoAsync("Falta la declaración del origen de los fondos.");
-        await EscribirAsync(Campo(Dialogo, "Origen de los fondos *"), "Venta de una moto");
-        await CapturaDeAsync(Dialogo, "origen-de-los-fondos");
+        await EscribirAsync(Campo(Dialogo, "Origen de los fondos"), "Venta de una moto");
+        // Con el kit, el texto sale seleccionado o no según cuándo llega el foco: End lo deja siempre igual en la captura.
+        if (ConElKit) await Campo(Dialogo, "Origen de los fondos").PressAsync("End");
+        await CapturaDeAsync(Dialogo, Foto("origen-de-los-fondos"));
         await Dialogo.GetByRole(AriaRole.Button, new() { Name = "Registrar la declaración" }).ClickAsync();
         await AvisoAsync("Escriba el origen y adjunte el soporte.");
         _mandado.De("/declaration").Should().BeEmpty();
@@ -526,21 +560,38 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await Dialogo.Locator("[role=option]").First.WaitForAsync();
         await TeclaAsync("Enter");
         var aprobacion = Pagina.Locator(".info-card", new() { HasText = "Aprobación de otra persona" });
-        await Expect(aprobacion).ToContainTextAsync("Recibo con fecha valor anterior");
+        if (ConElKit)
+        {
+            // Con el kit, ese Enter sólo elige a la persona: el cursor queda en «Registrar y confirmar», que registra y confirma.
+            await CursorEnAsync("#caja-registrar-quien", "Enter en quién efectúa el pago");
+            _mandado.De("POST", Confirmacion).Should().HaveCount(2, "el Enter que elige a la persona no confirma");
+            _mandado.De("/delivered-by").Should().BeEmpty();
+            await EnterPensadoAsync();
+            await Expect(aprobacion).ToContainTextAsync("Recibo con fecha valor anterior");
+            _mandado.De("/delivered-by").Should().ContainSingle();
+        }
+        else
+        {
+            await Expect(aprobacion).ToContainTextAsync("Recibo con fecha valor anterior");
+            _mandado.De("/delivered-by").Should().BeEmpty();
+        }
         _mandado.De("POST", Confirmacion).Should().HaveCount(3);
-        _mandado.De("/delivered-by").Should().BeEmpty();
         // Hoy la tarjeta queda detrás de los medios de pago y no se puede pulsar (se reporta con T455): el clic se manda sin ratón.
-        await aprobacion.Locator("button", new() { HasText = "Cancelar" }).DispatchEventAsync("click");
+        var cancelarla = aprobacion.Locator("button", new() { HasText = "Cancelar" });
+        if (ConElKit) await cancelarla.ClickAsync();
+        else await cancelarla.DispatchEventAsync("click");
         await Expect(aprobacion).ToHaveCountAsync(0);
 
         // Retenida: el efectivo queda en custodia.
         _caja.Confirmaciones.Enqueue(CajaFingida.Rechazo(422, "Receipts.Compliance.WithholdRequired", "Coincidencia en listas."));
-        await Dialogo.GetByRole(AriaRole.Button, new() { Name = "Registrar y confirmar" }).ClickAsync();
+        // Con el kit, quién efectúa el pago ya quedó registrado: se confirma el recibo.
+        if (ConElKit) await Dialogo.Locator(BotonDeConfirmar).ClickAsync();
+        else await Dialogo.GetByRole(AriaRole.Button, new() { Name = "Registrar y confirmar" }).ClickAsync();
         await AvisoAsync("La operación quedó retenida por cumplimiento");
         _mandado.De("/delivered-by").Should().ContainSingle().Subject.Cuerpo!["deliveredByPersonPublicId"]!.ToString().Should().Be(_coop.Caja.Persona.ToString());
         _mandado.De("/withhold").Should().ContainSingle();
         UnaClavePorCobro("es la misma operación");
-        _mandado.Guardar("caja-cumplimiento");
+        Guardar("caja-cumplimiento");
         SinErrores();
     }
 
@@ -610,6 +661,8 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         // 036 (arreglo del 2026-12-19): el Enter pegado al que llevó el cursor a «Confirmar el recibo» no lo confirma (data-sin-rebote).
         cobros.Should().Be(0, "el Enter pegado al anterior no confirma el recibo");
         if (donde == "medio") await Expect(PagosRegistrados).ToHaveCountAsync(1);
+        if (!ConElKit) return;
+        await Expect(PagosRegistrados).ToHaveCountAsync(donde == "medio" ? 1 : 0);
     }
 
     [Fact]
@@ -629,7 +682,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
             await CajaFingida.ContestarAsync(ruta, sesion);
         }));
         await Expect(Pagina.Locator(".pos-contenido")).ToContainTextAsync("No tiene una sesión de caja abierta.");
-        await Expect(Pagina.Locator(".pos-contenido a[href='/recaudo/sesiones']")).ToHaveTextAsync("Abrir la caja");
+        await Expect(ConElKit ? Pagina.Locator(".pos-contenido button") : Pagina.Locator(".pos-contenido a[href='/recaudo/sesiones']")).ToHaveTextAsync("Abrir la caja");
         await TeclaAsync("F10");
         await Expect(Ventanas).ToHaveCountAsync(0);
 
@@ -650,7 +703,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await Pagina.Locator("[role=option]", new() { HasText = "Crédito o cuenta N.º" }).ClickAsync();
         await Expect(Persona.Locator(".caja-quien")).ToContainTextAsync(CajaFingida.NombreDeLaPersona);
         await Expect(EnLaLista(CajaFingida.DeOtro)).ToHaveCountAsync(0);
-        await Casilla(Persona, "También como codeudor").CheckAsync();
+        await PonerAsync(Casilla(Persona, "También como codeudor"));
         await Expect(EnLaLista(CajaFingida.DeOtro)).ToContainTextAsync("(codeudor)");
         await ListaAsync();
 
@@ -658,7 +711,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await Pagina.GetByRole(AriaRole.Button, new() { Name = "Columnas" }).ClickAsync();
         await Expect(Pagina.Locator(".caja-recaudo.caja-columnas")).ToBeVisibleAsync();
         await AgregarAsync(CajaFingida.AlDia);
-        await CapturaAsync("columnas", Pagina.Locator(".pos-contexto"));
+        await CapturaAsync(Foto("columnas"), Pagina.Locator(".pos-contexto"));
 
         // Ctrl+Alt+X pregunta; «No» y Esc la dejan como estaba y «Sí, cancelar» abandona la operación en el servidor.
         await TeclaAsync("Control+Alt+X");
@@ -684,7 +737,7 @@ public sealed class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutpu
         await Expect(Items).ToHaveCountAsync(0);
         await ListaAsync();
         _mandado.De("POST", Abandono).Should().HaveCount(2);
-        _mandado.Guardar("caja-cancelar");
+        Guardar("caja-cancelar");
 
         // Otra ventana con la sesión puesta abre la misma caja, con las columnas que se eligieron y sin la operación de ésta.
         await IrAsync("/recaudo/sesiones");

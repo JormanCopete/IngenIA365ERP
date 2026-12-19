@@ -1,0 +1,52 @@
+@* Feature 036 (T456): la zona «Qué paga» de la caja con el kit: lo que entrega la persona, los productos que paga y el total. *@
+<section class="caja-columna caja-zona-que-paga" aria-label="Qué paga">
+    <div class="caja-zona-cabecera">
+        <h4>Qué paga</h4>
+        @if (Caja.Items.Lista.Count > 0)
+        {
+            <ValoresDelFormulario @ref="_valores">
+            <div class="fila-campos caja-reparto" data-zona-teclado>
+                <CampoDinero Etiqueta="Valor que entrega" SinCentavos="true" Valor="@Caja.Items.ValorRecibido" ValorChanged="@(v => Cambiar(() => Caja.Items.ValorRecibido = v))"
+                             Ayuda="Lo que la persona entrega en total. «Repartir» (F6) lo distribuye: primero lo exigible, en el orden de prelación de la cooperativa." />
+                <Boton Texto="Repartir (F6)" Deshabilitado="@(Caja.Items.ValorRecibido is not > 0m)" AlPulsar="@RepartirAsync" />
+            </div>
+            </ValoresDelFormulario>
+        }
+    </div>
+    @if (Caja.Items.Lista.Count > 0) { <NotasDelRepartoEnCaja Caja="@Caja" /> }
+    <IndicadorDeCarga Cargando="@Caja.Items.Carga.Activa" Texto="Simulando con cada módulo…">
+        <div class="caja-desplazable caja-items">
+            @if (Caja.Items.Lista.Count == 0)
+            {
+                <p class="texto-tenue">@(Caja.LoQuePuedePagar is null ? "Primero elija a la persona." : "Elija en la lista lo que se va a pagar (Espacio o Enter), o pulse F4 para todo lo exigible o F7 para todo lo que debe.")</p>
+            }
+            @foreach (var item in Caja.Items.Lista)
+            {
+                @* Con su propia llave: cada cambio reemplaza el renglón y el cursor sigue en el campo donde estaba. *@
+                <ProductoQuePaga @key="item.ItemId" Caja="@Caja" Item="@item" Hacer="@Hacer" />
+            }
+        </div>
+    </IndicadorDeCarga>
+    @if (Caja.Items.TotalDescuentos > 0m) { <div class="caja-pie pos-renglon texto-tenue"><span>Descuentos</span><span>−@Caja.V(Caja.Items.TotalDescuentos)</span></div> }
+    <div class="caja-pie pos-renglon"><span>Total a pagar · @Caja.Items.Lista.Count ítem(s)</span><strong>@Caja.V(Caja.Items.Total)</strong></div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private ValoresDelFormulario? _valores;
+
+    private async Task RepartirAsync()
+    {
+        if (_valores is not null && await _valores.FaltaCorregirAsync("No se repartió")) return;
+        await Cambiar(Caja.Items.Repartir);
+    }
+
+    private Task Cambiar(System.Action cambio) => Hacer.InvokeAsync(() =>
+    {
+        cambio();
+        return Task.CompletedTask;
+    });
+}

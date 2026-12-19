@@ -1,0 +1,102 @@
+@inherits DetalleDeObligacionEnCajaBase
+@* Feature 036 (T456): la obligación por dentro con el kit, sobre DetalleDeObligacionEnCajaBase, la misma lógica de la versión de hoy: lo que debe, sus
+   saldos y sus cuotas, con las que el cajero marca para abonar a lo vencido o para anticipar. *@
+<Dialogo Visible="@Visible" VisibleChanged="@CambioDeVisible" Titulo="@($"Obligación {_detalle?.Number ?? Numero} · {_detalle?.CreditLineName}")" Tamano="TamanoDeDialogo.XL" Cargando="@_carga.Activa">
+    <ChildContent>
+        @if (_detalle is { } d)
+        {
+            <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(Tamano)">
+                <div class="kpi-grid kpi-compacto">
+                    <div class="kpi-card"><span class="kpi-label">Exigible hoy</span><span class="kpi-value @(d.DueToday > 0 ? "texto-alerta" : "")">@V(d.DueToday)</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Vencido</span><span class="kpi-value">@V(d.PastDue)</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Días de mora</span><span class="kpi-value">@d.DaysPastDue</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Para cancelar</span><span class="kpi-value">@V(d.PayoffAmount)</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Cuota</span><span class="kpi-value">@V(d.RegularInstallment)</span></div>
+                    <div class="kpi-card"><span class="kpi-label">Anticipo / a favor</span><span class="kpi-value">@V(d.Advance + d.CreditBalance)</span></div>
+                </div>
+                <p class="texto-apoyo">Estado @d.Status@(d.NextDueDate is { } proxima ? $" · próximo vencimiento {TextosDeCreditos.Fecha(proxima)}" : "").</p>
+                @foreach (var aviso in d.Notices) { <p class="aviso aviso-alerta">@aviso</p> }
+
+                <h4>Saldos por concepto</h4>
+                <TablaDeDetalle Filas="@d.Balances.Where(b => b.Amount != 0m)">
+                    <ColumnaDeDetalle Titulo="Concepto" Valor="@(b => b.Name)" />
+                    <ColumnaDeDetalle Titulo="Saldo" Formato="FormatoDeColumna.Dinero" Context="b">@V(b.Amount)</ColumnaDeDetalle>
+                </TablaDeDetalle>
+
+                <h4>Cuotas</h4>
+                @if (Vencidas.Count > 0)
+                {
+                    <p class="texto-apoyo">Para abonar a lo vencido, marque hasta qué cuota vencida paga: se marcan en orden desde la más antigua y entran a «Lo exigible» por lo que deben. Las vencidas no llevan descuento.</p>
+                }
+                @if (PuedeAnticipar && Anticipables.Count > 0)
+                {
+                    <p class="texto-apoyo">Marque hasta qué cuota quiere anticipar: se marcan en orden desde la próxima. Cada una entra a «Qué paga» con su valor.</p>
+                    @if (d.Vencido > 0m)
+                    {
+                        <p class="aviso">Tiene @V(d.Vencido) vencidos: antes de las cuotas entra «Lo exigible» por @V(d.DueToday), y el recibo cubre primero lo vencido.</p>
+                    }
+                }
+                else if (!PuedeAnticipar && d.Vencido > 0)
+                {
+                    <p class="aviso aviso-alerta">Tiene cuotas vencidas por @V(d.Vencido): primero se paga lo exigible. Mientras tanto no se anticipan cuotas ni se abona a capital.</p>
+                }
+                <TablaDeDetalle Filas="@d.Installments.Where(q => q.Status != "Paid")">
+                    <ColumnaDeDetalle Titulo="" Context="q">
+                        @if (Anticipable(q))
+                        {
+                            <CampoCasilla Valor="@Marcada(q)" ValorChanged="@((bool v) => MarcarHasta(q.Number, v))" aria-label="@($"Anticipar hasta la cuota {q.Number}")" />
+                        }
+                        else if (Vencida(q))
+                        {
+                            <CampoCasilla Valor="@Marcada(q)" ValorChanged="@((bool v) => MarcarVencidaHasta(q.Number, v))" aria-label="@($"Abonar lo vencido hasta la cuota {q.Number}")" />
+                        }
+                    </ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Cuota" Formato="FormatoDeColumna.Cantidad" Valor="@(q => q.Number)" />
+                    <ColumnaDeDetalle Titulo="Vence" Context="q">@TextosDeCreditos.Fecha(q.DueDate)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Estado" Context="q"><span class="@(q.Status == "PastDue" ? "texto-alerta" : null)">@EstadoDeCuota(q.Status)@(q.Recognized > 0m ? " · reconocida" : "")</span></ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Capital" Formato="FormatoDeColumna.Dinero" Context="q">@V(q.Principal)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Interés" Formato="FormatoDeColumna.Dinero" Context="q">@V(q.Interest)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Seguro" Formato="FormatoDeColumna.Dinero" Context="q">@V(q.Insurance)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Administración" Formato="FormatoDeColumna.Dinero" Visible="@ConAdministracion" Context="q">@V(q.Administration)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Otros" Formato="FormatoDeColumna.Dinero" Context="q">@V(q.Other)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Total" Formato="FormatoDeColumna.Dinero" Context="q">@V(q.Total)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Debe" Formato="FormatoDeColumna.Dinero" Context="q">@V(q.Owed)</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Para anticipar" Formato="FormatoDeColumna.Dinero" Context="q">@(Anticipable(q) ? V(q.ValueToAnticipate) : "—")</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Descuento" Formato="FormatoDeColumna.Dinero" Visible="@ConDescuentoDisponible" Context="q"
+                                      Ayuda="Descuento por pago anticipado: lo asume la cooperativa; el crédito recibe la cuota completa">@(Anticipable(q) && DescuentoDe(q) > 0m ? V(DescuentoDe(q)) : "—")</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="A pagar" Formato="FormatoDeColumna.Dinero" Visible="@ConDescuentoDisponible" Context="q">@(Anticipable(q) ? V(q.ValueToAnticipate - DescuentoDe(q)) : "—")</ColumnaDeDetalle>
+                    <ColumnaDeDetalle Titulo="Reconocido" Formato="FormatoDeColumna.Dinero" Visible="@ConReconocido" Context="q"
+                                      Ayuda="Reconocida al inicio de su ciclo y todavía por causar: la cuota se paga completa">@(q.Recognized > 0m ? V(q.Recognized) : "—")</ColumnaDeDetalle>
+                </TablaDeDetalle>
+                @if (PuedeAnticipar && _hasta is not null && ConDescuentoDisponible && ElegidasParaAnticipar.Any(q => q.AdmiteDescuentoPorAnticipo))
+                {
+                    <CampoCasilla Etiqueta="@($"Aplicar descuento por pago anticipado ({PorcentajeDelDescuento} del interés): {V(ElegidasParaAnticipar.Sum(DescuentoDe))}")" @bind-Valor="_conDescuento" />
+                    <p class="texto-tenue">Sólo las cuotas completas de períodos que no han empezado. El crédito recibe la cuota completa; la diferencia la asume la cooperativa.</p>
+                }
+                @if (_hasta is null && _hastaVencida is not null)
+                {
+                    <p class="texto-apoyo">@VencidasElegidas.Count cuota(s) vencida(s) por @V(ValorDeLasVencidas), a «Lo exigible»</p>
+                }
+                @if (PuedeAnticipar && _hasta is not null)
+                {
+                    <p class="texto-apoyo">@ElegidasParaAnticipar.Count cuota(s) por @V(ValorDeLasElegidas)@(d.Vencido > 0m ? $" más lo exigible ({V(d.DueToday)})" : "")@(_conDescuento && DescuentoDeLasElegidas > 0m ? $" · descuento {V(DescuentoDeLasElegidas)} · paga {V(ValorDeLasElegidas - DescuentoDeLasElegidas)}" : "")</p>
+                }
+            </div>
+        }
+    </ChildContent>
+    <Pie>
+        @if ((_hasta is null && _hastaVencida is not null) || (PuedeAnticipar && _hasta is not null))
+        {
+            <Boton Texto="Agregar a «Qué paga»" Variante="VarianteDeBoton.Principal" AlPulsar="@AgregarAnticipoAsync" />
+        }
+        <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => CambioDeVisible(false))" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private bool Anticipable(CuotaDeObligacionDto q) => PuedeAnticipar && Anticipables.Any(a => a.Number == q.Number);
+
+    private bool Vencida(CuotaDeObligacionDto q) => Vencidas.Any(a => a.Number == q.Number);
+
+    private bool Marcada(CuotaDeObligacionDto q) => (_hasta is { } h && Anticipable(q) && q.Number <= h) || (Vencida(q) && _hastaVencida is { } hv && q.Number <= hv);
+}

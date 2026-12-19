@@ -313,7 +313,8 @@ a los 10 días hábiles sin regresos.
 - [ ] T452 [US5] Punto de venta — validación y retiro.
 - [x] T455 [US5] Caja de Recaudo — partir `Pages/Recaudo/Caja.razor`. *(De 1.780 a 394 líneas. La lógica pasó a `Components/Recaudo/`:
       `EstadoDeLaCaja` y sus ocho piezas. Recorrido nuevo, `CobroDeLaCajaRecorrido`, grabado antes de partir. Capturas y peticiones idénticas.)*
-- [ ] T456 [US5] Caja de Recaudo — versión con el kit detrás del interruptor.
+- [x] T456 [US5] Caja de Recaudo — versión con el kit detrás del interruptor. *(`Components/Recaudo/CajaConElKit/`, apagada, con el cobro de la
+      factura. El Enter que elige a quién efectúa el pago ya no confirma y la aprobación sale dentro del cobro. Tiempos en la lista.)*
 - [ ] T457 [US5] Caja de Recaudo — validación y retiro.
 - [ ] T460 [US5] Cierre del piloto: medición de arreglos que tocan pantallas frente a los 107 desde el 1/11; costo por pantalla para fechar la etapa 5.
 

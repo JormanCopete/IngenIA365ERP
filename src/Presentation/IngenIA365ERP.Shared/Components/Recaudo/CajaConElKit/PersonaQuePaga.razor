@@ -1,0 +1,57 @@
+@* Feature 036 (T456): la zona «Persona» de la caja con el kit: el buscador, sus avisos y lo que puede pagar. *@
+<section class="caja-columna caja-zona-persona" aria-label="Persona y lo que puede pagar" data-zona-teclado>
+    <div class="caja-zona-cabecera">
+        <h4>Persona (F2)</h4>
+        <CampoCasilla Etiqueta="También como codeudor" Valor="@Caja.ComoCodeudor" ValorChanged="@(v => Hacer.InvokeAsync(() => Caja.CambiarCodeudorAsync(v)))"
+                      Ayuda="Muestra también las obligaciones donde la persona es codeudora." />
+    </div>
+    <PersonSearchPicker @ref="Caja.Buscador" Selected="@Caja.Persona" SelectedChanged="@(p => Hacer.InvokeAsync(() => Caja.PersonaElegidaAsync(p)))" PermitirCrear="true"
+                        OnCrearPersona="@((string d) => Cambiar(() => Caja.PedirPersonaNueva(d)))" Compacto="true" AutoEnfocar="true" BuscarNumero="@(n => Hacer.InvokeAsync(() => Caja.BuscarPorNumeroAsync(n)))"
+                        Ayuda="Escriba el documento, el nombre o el número del crédito o de la cuenta. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
+
+    <IndicadorDeCarga Cargando="@Caja.CargaDePagables.Activa" Texto="Consultando lo que puede pagar…">
+        @if (Caja.LoQuePuedePagar is { } p)
+        {
+            <p class="caja-quien"><strong>@p.PersonName</strong>@(p.TaxId is { Length: > 0 } doc ? $" · {doc}" : "") @(p.IsAssociate ? "· asociado" : "· no asociado")</p>
+            <AvisosDeLaPersonaEnCaja Caja="@Caja" />
+            @if (Caja.Pagables.Filas.Count == 0)
+            {
+                <p class="texto-tenue">No tiene nada para pagar en caja.</p>
+            }
+            else
+            {
+                <ListaDePagablesEnCaja Caja="@Caja" AlPulsar="@(e => Hacer.InvokeAsync(() => Caja.Pagables.AlPulsarAsync(e)))" Elegir="@(i => Cambiar(() => Caja.Pagables.Agregar(i)))">
+                    <Botones Context="fila">
+                        @* El clic es del botón: si llegara a la fila, la agregaría. *@
+                        <span class="boton-detalle" @onclick:stopPropagation="true">
+                            @if (fila.Obligacion is { } ob)
+                            {
+                                <Boton Texto="Detalle" Variante="VarianteDeBoton.Plano" Pequeno="true" tabindex="-1" title="Ver la obligación por dentro (F3)" AlPulsar="@(() => Cambiar(() => Caja.Pagables.VerDetalle(ob, fila.Numero)))" />
+                            }
+                            else if (fila.Cuenta is { } cuenta && Caja.Cuotas.DeLaCuenta(cuenta).Count > 0)
+                            {
+                                <Boton Texto="Cuotas" Variante="VarianteDeBoton.Plano" Pequeno="true" tabindex="-1" title="Ver y elegir las cuotas pendientes de la cuenta (F3)" AlPulsar="@(() => Cambiar(() => Caja.Cuotas.Ver(cuenta)))" />
+                            }
+                        </span>
+                    </Botones>
+                </ListaDePagablesEnCaja>
+            }
+        }
+        else
+        {
+            <p class="texto-tenue">Busque a la persona por su documento, su nombre o el número del crédito o de la cuenta.</p>
+        }
+    </IndicadorDeCarga>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private Task Cambiar(System.Action cambio) => Hacer.InvokeAsync(() =>
+    {
+        cambio();
+        return Task.CompletedTask;
+    });
+}
