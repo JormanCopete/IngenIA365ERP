@@ -108,7 +108,7 @@ public class AccountingReportsEndpoints : ICarterModule
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/user-module-ledger/options", async (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
-                await sender.Send(new UserModuleLedgerOptionsQuery(from, to), ct))
+                EntregaDeInformes.EntregarDatos(await sender.Send(new UserModuleLedgerOptionsQuery(from, to), ct)))
             .WithName("Reportes_Contabilidad_UserModuleLedgerOptions")
             .RequirePermission("Accounting.Reports.View");
 
