@@ -97,6 +97,7 @@ public sealed class SystemParametersSeeder : IDataSeeder
         ("Accounting.DecimalPlaces", "2", "Int", "Decimales para importes contables", "ACC"),
         ("Accounting.FiscalYearStartMonth", "1", "Int", "Mes de inicio del año fiscal", "ACC"),
         (AutoaprobacionDelSaldoInicial.Clave, "false", "Bool", "Permitir que quien carga el saldo inicial de inventario lo apruebe él mismo (sin un segundo usuario)", "INV"),
+        (IngenIA365ERP.Application.Accounting.Reports.AuxiliarPorUsuario.RangoDelAuxiliar.Clave, "12", "Int", "Cuántos meses puede abarcar, como máximo, el informe Auxiliar por usuario y módulo (de 1 a 60)", "ACC"),
         (CuentasPropiasBajoCatalogo.Clave, "false", "Bool", "Permitir cuentas propias de 2 a 6 dígitos donde el catálogo ya define las suyas. Esas cuentas no existen en el catálogo oficial", "ACC"),
         (IngenIA365ERP.Application.Accounting.Documents.BusquedaEnComprobantes.Clave, IngenIA365ERP.Application.Accounting.Documents.BusquedaEnComprobantes.EnElCampo, "String", "Cómo busca F2 en la ventana de comprobantes: EnElCampo (la lista sale debajo mientras se escribe) o VentanaF2 (la cuenta sólo lee el código y F2 abre una ventana para buscar por nombre)", "ACC"),
         (IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos.Clave, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos.Nombre, "String", "Cómo sale el usuario en los documentos impresos: Correo, Nombre (primer nombre y apellido), NombreCompleto, Iniciales, Cargo o Sobrenombre (el que le ponga el administrador a cada usuario)", "COR"),
