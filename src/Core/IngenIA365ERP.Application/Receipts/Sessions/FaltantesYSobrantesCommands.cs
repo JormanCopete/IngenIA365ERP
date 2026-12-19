@@ -49,8 +49,12 @@ public sealed class ListCashierReceivablesQueryHandler(IApplicationDbContext db,
                            orderby r.Id descending
                            select new { r, p.PublicId }).Take(500).ToListAsync(ct);
         var lista = new List<CashierReceivableDto>();
+        var mio = await alcance.ObtenerAsync(ct);
         foreach (var f in filas)
-            if (await LineasDeArqueo.VisibleAsync(db, alcance, f.r.CashCountLineId, ct) is not null)
+            // 2026-12-19: el faltante de una entrega del punto de venta rechazada no tiene arqueo; se ve por su oficina.
+            if (f.r.CashCountLineId is { } linea
+                    ? await LineasDeArqueo.VisibleAsync(db, alcance, linea, ct) is not null
+                    : f.r.BranchId is { } oficina && mio.IncluyeOficina(oficina))
                 lista.Add(new CashierReceivableDto(f.r.PublicId, f.PublicId, f.r.Amount, f.r.Balance, f.r.PayrollDeductionAuthorizationAttachmentPublicId is not null, f.r.Status));
         return Result.Success<IReadOnlyList<CashierReceivableDto>>(lista);
     }
@@ -82,7 +86,12 @@ public sealed class AttachPayrollDeductionAuthorizationCommandHandler(IApplicati
     public async Task<Result<CashierReceivableDto>> Handle(AttachPayrollDeductionAuthorizationCommand request, CancellationToken ct)
     {
         var faltante = await db.CashierReceivables.FirstOrDefaultAsync(r => r.PublicId == request.ReceivablePublicId, ct);
-        var visible = faltante is null ? null : await LineasDeArqueo.VisibleAsync(db, alcance, faltante.CashCountLineId, ct);
+        if (faltante is { CashCountLineId: null })
+            // 2026-12-19: el faltante de una entrega del punto de venta rechazada no tiene caja de Recaudo a la que colgar el soporte; su autorización de descuento
+            // por Nómina queda para una entrega siguiente.
+            return Result.Failure<CashierReceivableDto>(ErroresDeRecaudo.MovimientoInvalido(
+                "Este faltante viene de una entrega del punto de venta rechazada: su autorización de descuento por Nómina todavía no se adjunta desde aquí."));
+        var visible = faltante?.CashCountLineId is { } linea ? await LineasDeArqueo.VisibleAsync(db, alcance, linea, ct) : null;
         if (faltante is null || visible is not { } v) return Result.Failure<CashierReceivableDto>(ErroresDeRecaudo.NoEncontrado("El faltante"));
         var sesion = v.Sesion;
         if (faltante.Status != CashierReceivableState.Open) return Result.Failure<CashierReceivableDto>(ErroresDeRecaudo.MovimientoInvalido("El faltante ya no está abierto."));

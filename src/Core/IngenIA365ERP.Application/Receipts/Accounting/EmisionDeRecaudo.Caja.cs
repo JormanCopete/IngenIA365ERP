@@ -18,6 +18,10 @@ public sealed partial class EmisionDeRecaudo
     public const string ClaseAjuste = "CashSessionAdjustment";
     public const string ClaseSobrante = "CashSurplus";
 
+    /// <summary>2026-12-19: el rechazo de una entrega del punto de venta a cargo del cajero (<c>RCD_PosDeliveryRejections</c>), sin numeración propia.</summary>
+    public const string ClaseRechazoDeEntrega = "PosDeliveryRejection";
+    public const string TipoRechazoDeEntrega = "RCH";
+
     /// <summary>Tipos de origen del arqueo y del sobrante, que no tienen numeración propia (el emisor exige un tipo en todo origen <c>Document</c>; DT §2.7).</summary>
     public const string TipoArqueo = "ARQ";
     public const string TipoSobrante = "SOB";
@@ -431,6 +435,67 @@ public sealed partial class EmisionDeRecaudo
             ],
         };
         return await EmitirAsync(contenido, sobrante.PublicId, ClaseSobrante, TipoSobrante, sobrante.PublicId.ToString("N")[..12], fecha, oficinaId, null, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c> («está en la caja fuerte»): <c>MovimientoDeCajaRegistrado</c> de la entrega del punto de venta
+    /// que la caja principal rechazó porque el dinero ya estaba en la caja fuerte: <c>Boveda</c> por lo contado contra <c>PuenteDelPuntoDeVenta</c> por lo
+    /// retirado, con la diferencia como en la recepción (<see cref="RecepcionDelPuntoDeVentaAsync"/>). Sin guardar. (nuevo)
+    /// </summary>
+    public async Task<IntegrationMessage> RechazoALaCajaFuerteAsync(VaultMovement movimiento, Vault boveda, decimal retirado, int cajeroDelPuntoUserId,
+        bool faltanteAlCajero, DateOnly fecha, string codigoDelTipo, CancellationToken ct)
+    {
+        var oficina = await DimensionesDeOficinaAsync(boveda.BranchId, ct);
+        var cajero = await PersonaDelCajeroAsync(cajeroDelPuntoUserId, ct);
+        var lineas = new List<FactLineV1>();
+        if (movimiento.Amount > 0m) lineas.Add(Linea(RolesDeRecaudo.Boveda, RolesDeRecaudo.Debito, movimiento.Amount, oficina));
+        var diferencia = retirado - movimiento.Amount;
+        if (diferencia > 0m)
+            lineas.Add(faltanteAlCajero
+                ? Linea(RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.Debito, diferencia, oficina, cajero)
+                : Linea(RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.Debito, diferencia, oficina));
+        lineas.Add(Linea(RolesDeRecaudo.PuenteDelPuntoDeVenta, RolesDeRecaudo.Credito, retirado, oficina));
+        if (diferencia < 0m) lineas.Add(Linea(RolesDeRecaudo.SobrantesDeCaja, RolesDeRecaudo.Credito, -diferencia, oficina, cajero));
+        var contenido = new MovimientoDeCajaDeRecaudoRegistradoV1
+        {
+            MovementPublicId = movimiento.PublicId,
+            Number = movimiento.Number,
+            Kind = movimiento.Kind.ToString(),
+            VaultPublicId = boveda.PublicId,
+            Amount = movimiento.Amount,
+            OperationDate = fecha,
+            Reason = movimiento.Reason ?? string.Empty,
+            RegisteredBy = await UsuarioAsync(ct),
+            Lines = lineas,
+        };
+        return await EmitirAsync(contenido, movimiento.PublicId, ClaseMovimientoDeBoveda, codigoDelTipo, movimiento.Number, fecha, boveda.BranchId, cajero, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c> («a cargo del cajero»): <c>MovimientoDeCajaRegistrado</c> de la entrega del punto de venta que
+    /// nadie tiene: <c>CuentaPorCobrarCajero</c> (tercero el cajero del punto de venta) contra <c>PuenteDelPuntoDeVenta</c> por lo retirado. Sin guardar. (nuevo)
+    /// </summary>
+    public async Task<IntegrationMessage> RechazoACargoDelCajeroAsync(PosDeliveryRejection rechazo, DateOnly fecha, CancellationToken ct)
+    {
+        var oficina = await DimensionesDeOficinaAsync(rechazo.BranchId, ct);
+        var cajero = await PersonaDelCajeroAsync(rechazo.PosCashierUserId, ct);
+        var numero = rechazo.PublicId.ToString("N")[..12];
+        var contenido = new MovimientoDeCajaDeRecaudoRegistradoV1
+        {
+            MovementPublicId = rechazo.PublicId,
+            Number = numero,
+            Kind = nameof(PosDeliveryRejectionOutcome.ChargedToCashier),
+            Amount = rechazo.Amount,
+            OperationDate = fecha,
+            Reason = rechazo.Reason,
+            RegisteredBy = await UsuarioAsync(ct),
+            Lines =
+            [
+                Linea(RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.Debito, rechazo.Amount, oficina, cajero),
+                Linea(RolesDeRecaudo.PuenteDelPuntoDeVenta, RolesDeRecaudo.Credito, rechazo.Amount, oficina),
+            ],
+        };
+        return await EmitirAsync(contenido, rechazo.PublicId, ClaseRechazoDeEntrega, TipoRechazoDeEntrega, numero, fecha, rechazo.BranchId, cajero, ct);
     }
 
     /// <summary>La persona (PublicId) del usuario cajero, o nula si no tiene.</summary>

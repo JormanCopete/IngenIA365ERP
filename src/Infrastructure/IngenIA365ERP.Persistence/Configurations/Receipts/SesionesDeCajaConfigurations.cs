@@ -334,8 +334,42 @@ public class CashierReceivableConfiguration : IEntityTypeConfiguration<CashierRe
         builder.Property(e => e.Amount).Monto();
         builder.Property(e => e.Balance).Monto();
         builder.Property(e => e.Status).HasConversion<int>();
-        builder.HasIndex(e => e.CashCountLineId).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName($"UK_{Tabla}_CashCountLineId");
+        // 2026-12-19: la línea de arqueo pasa a opcional (el faltante de una entrega del punto de venta rechazada no tiene arqueo), y el índice único deja fuera
+        // los nulos (SQL Server sólo admite un nulo en un índice único).
+        builder.HasIndex(e => e.CashCountLineId).IsUnique().HasFilter("[IsDeleted] = 0 AND [CashCountLineId] IS NOT NULL")
+            .HasDatabaseName($"UK_{Tabla}_CashCountLineId");
+        builder.HasOne<PosDeliveryRejection>().WithMany().HasForeignKey(e => e.PosDeliveryRejectionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(e => e.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.PosDeliveryRejectionId).IsUnique().HasFilter("[IsDeleted] = 0 AND [PosDeliveryRejectionId] IS NOT NULL")
+            .HasDatabaseName($"UK_{Tabla}_PosDeliveryRejectionId");
         builder.HasIndex(e => e.CashierPersonId).HasDatabaseName($"IX_{Tabla}_CashierPersonId");
+    }
+}
+
+/// <summary>
+/// <c>RCD_PosDeliveryRejections</c> (2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c>): UK por el retiro del punto de venta (una entrega se rechaza una
+/// vez). (nuevo)
+/// </summary>
+public class PosDeliveryRejectionConfiguration : IEntityTypeConfiguration<PosDeliveryRejection>
+{
+    public const string Tabla = "RCD_PosDeliveryRejections";
+
+    public void Configure(EntityTypeBuilder<PosDeliveryRejection> builder)
+    {
+        builder.ComoEntidadDeRecaudo(Tabla);
+        builder.HasOne<Branch>().WithMany().HasForeignKey(e => e.BranchId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<CashSession>().WithMany().HasForeignKey(e => e.CashSessionId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<VaultMovement>().WithMany().HasForeignKey(e => e.VaultMovementId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(e => e.PosCashierUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>().WithMany().HasForeignKey(e => e.RejectedByUserId).OnDelete(DeleteBehavior.Restrict);
+        builder.Property(e => e.PosMovementNumber).HasMaxLength(40).IsRequired();
+        builder.Property(e => e.Outcome).HasConversion<int>();
+        builder.Property(e => e.Amount).Monto();
+        builder.Property(e => e.CountedAmount).Monto();
+        builder.Property(e => e.Reason).HasMaxLength(500).IsRequired();
+        builder.HasIndex(e => e.PosMovementDocumentPublicId).IsUnique().HasFilter("[IsDeleted] = 0")
+            .HasDatabaseName($"UK_{Tabla}_PosMovementDocumentPublicId");
+        builder.HasIndex(e => e.BranchId).HasDatabaseName($"IX_{Tabla}_BranchId");
     }
 }
 

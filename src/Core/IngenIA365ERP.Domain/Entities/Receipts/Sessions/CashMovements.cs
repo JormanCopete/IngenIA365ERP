@@ -209,7 +209,14 @@ public class CashierReceivable : AuditableEntity
 {
     public int CashierPersonId { get; set; }
 
-    public int CashCountLineId { get; set; }
+    /// <summary>La línea del arqueo que dejó el faltante. 2026-12-19: nula en el faltante de una entrega del punto de venta rechazada.</summary>
+    public int? CashCountLineId { get; set; }
+
+    /// <summary>2026-12-19 (nuevo): el rechazo de la entrega del punto de venta que dejó el faltante (<c>RCD_PosDeliveryRejections.Id</c>).</summary>
+    public int? PosDeliveryRejectionId { get; set; }
+
+    /// <summary>2026-12-19 (nuevo): la oficina del faltante sin línea de arqueo, para el alcance (<c>COR_Branches.Id</c>).</summary>
+    public int? BranchId { get; set; }
 
     public decimal Amount { get; set; }
 
@@ -238,4 +245,44 @@ public class CashSurplus : AuditableEntity
     public Guid? ApprovalRequestPublicId { get; set; }
 
     public DateTime? MovedToIncomeAt { get; set; }
+}
+
+/// <summary>
+/// <c>RCD_PosDeliveryRejections</c> (2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c>): la entrega de una caja del punto de venta que la caja principal o
+/// un supervisor no recibió, con dónde quedó el dinero. Una por retiro (índice único sobre <see cref="PosMovementDocumentPublicId"/>): rechazada, ya no se
+/// recibe. No toca el efectivo de la caja principal. (nuevo)
+/// </summary>
+public class PosDeliveryRejection : AuditableEntity, IHechoInmutable
+{
+    /// <summary>El documento del retiro del punto de venta (<c>INV_Documents.PublicId</c>; sin llave foránea: es de otro módulo).</summary>
+    public Guid PosMovementDocumentPublicId { get; set; }
+
+    /// <summary>El número visible del retiro, para los rótulos.</summary>
+    public string PosMovementNumber { get; set; } = string.Empty;
+
+    public PosDeliveryRejectionOutcome Outcome { get; set; }
+
+    /// <summary>Lo que el punto de venta retiró.</summary>
+    public decimal Amount { get; set; }
+
+    /// <summary>Lo contado en la caja fuerte (salida <see cref="PosDeliveryRejectionOutcome.Vault"/>); nulo en las otras.</summary>
+    public decimal? CountedAmount { get; set; }
+
+    public string Reason { get; set; } = string.Empty;
+
+    /// <summary>La oficina (<c>COR_Branches.Id</c>).</summary>
+    public int BranchId { get; set; }
+
+    /// <summary>El cajero del punto de venta que hizo el retiro (<c>SEC_Users.Id</c>).</summary>
+    public int PosCashierUserId { get; set; }
+
+    /// <summary>La sesión de la caja principal desde la que se rechazó; nula si lo hizo un supervisor desde Cajas del día.</summary>
+    public int? CashSessionId { get; set; }
+
+    /// <summary>El movimiento de la caja fuerte (salida <see cref="PosDeliveryRejectionOutcome.Vault"/>).</summary>
+    public int? VaultMovementId { get; set; }
+
+    public int RejectedByUserId { get; set; }
+
+    public DateTime RejectedAt { get; set; }
 }
