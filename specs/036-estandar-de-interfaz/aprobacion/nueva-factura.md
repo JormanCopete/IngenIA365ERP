@@ -65,7 +65,8 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       | F10 (confirmar) | 1000 | 953 | 95 % |
 
       Pasan de 110 % tres pasos, y queda para que el dueño decida: **elegir el cliente** (8 ms más), **Enter en el valor** (6 ms) y **Enter en el
-      medio** (19 ms; con el kit, los pagos registrados se dibujan en una tabla con su lista y su campo de valor).
+      medio** (19 ms; con el kit, los pagos registrados se dibujan en una tabla con su lista y su campo de valor). **El dueño los aceptó el
+      2026-12-19.**
 - [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos, 2026-12-17).
       `PersonSearchPicker`, `SelectorDeProducto`, `SelectorDeLote`, los campos de la cooperativa y el indicador de carga los comparten otras pantallas:
       siguen como hoy por dentro.

@@ -73,7 +73,8 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       | el cursor vuelve a la lectura al cerrar una ventana (F3, F7, F8) | 445 a 450 | 30 a 38 | 7 a 9 % |
       | Tab desde la opción del descuento | 45 | 42 | 95 % |
 
-      Pasa de 110 % un paso, y queda para que el dueño decida: **Enter en «1,5»** en la ventana «Cantidad» (6 ms más). «F10 (cerrar la venta)» y «Enter
+      Pasa de 110 % un paso, y queda para que el dueño decida: **Enter en «1,5»** en la ventana «Cantidad» (6 ms más; **el dueño lo aceptó el
+      2026-12-19**). «F10 (cerrar la venta)» y «Enter
       en "Aplicar"» bajan mucho, pero en la factura se vio que el servidor de pruebas tarda más con lo primero que confirma en cada corrida, y aquí
       las dos versiones corrieron juntas: no se cuentan como ganancia del kit. La vuelta del cursor a la lectura al cerrar una ventana sí es del kit:
       la ventana deja el cursor donde lo pone la pantalla (`CursorDeLaPantalla`), sin esperar a que Syncfusion lo devuelva.

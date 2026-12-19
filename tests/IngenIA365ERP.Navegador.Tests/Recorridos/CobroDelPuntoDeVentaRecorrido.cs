@@ -403,7 +403,7 @@ public class CobroDelPuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutpu
         _mandado.De("POST", Cobro).Select(e => e.Clave).Distinct().Should().ContainSingle("la venta ya cobrada no se cobra otra vez");
     }
 
-    /// <summary>Dos Enter casi juntos en el valor del abono y en el medio: medido y reportado; no se arregla al partir la pantalla (T450).</summary>
+    /// <summary>Dos Enter casi juntos en el valor del abono y en el medio: ninguno cobra la venta (arreglo del 2026-12-19, después de T450).</summary>
     [Theory]
     [InlineData("valor", 15)]
     [InlineData("valor", 60)]
@@ -429,9 +429,10 @@ public class CobroDelPuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutpu
         var cobros = _mandado.De("POST", Cobro).Count;
         var pagos = await SinVentanas.CountAsync() == 0 ? "cobro cerrado" : $"{await PagosRegistrados.CountAsync()} pago(s)";
         Salida.WriteLine($"Dos Enter en el {donde}, a {separacionMs} ms: {cobros} cobro(s), {pagos}; el cursor, en «{await Teclado.FocoAsync(Pagina)}».");
-        cobros.Should().BeLessThanOrEqualTo(1, "una venta no se cobra dos veces");
+        // 036 (arreglo del 2026-12-19): el Enter pegado al que llevó el cursor a «Cerrar la venta» no cobra, en las dos versiones (data-sin-rebote).
+        cobros.Should().Be(0, "el Enter pegado al anterior no cobra la venta");
+        if (donde == "medio") await Expect(PagosRegistrados).ToHaveCountAsync(1);
         if (!ConElKit) return;
-        cobros.Should().Be(0, "con el kit, el Enter pegado al anterior no cobra");
         await Expect(PagosRegistrados).ToHaveCountAsync(donde == "medio" ? 1 : 0);
     }
 
