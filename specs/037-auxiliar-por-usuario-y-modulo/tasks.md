@@ -24,7 +24,7 @@
 - [x] T033 Menú de Contabilidad y Centro de Reportes.
 
 ## Fase 5 — Cierre
-- [ ] T040 Compilar la solución y correr Domain, Application, Architecture y Shared.
+- [x] T040 Compilar la solución y correr Domain, Application, Architecture y Shared.
 - [x] T041 Manual `docs/manual/contabilidad-auxiliar-por-usuario-y-modulo.md`, índice e historia de Contabilidad.
 - [ ] T042 PR a develop.
 - [ ] T043 (del dueño) Prueba a mano en web y MAUI; habilitar las cuentas de caja sólo para Recaudo y Comercial.
