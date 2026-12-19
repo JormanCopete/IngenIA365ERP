@@ -33,6 +33,8 @@ internal static class DisenoDeInformeCompuesto
     internal const string FondoTotal = "#E2D8EA";
     /// <summary>Un renglón resaltado: algo que no cuadra y hay que revisar.</summary>
     internal const string FondoResaltado = "#FFF1D6";
+    /// <summary>Feature 037: el fondo de un grupo interior de un informe agrupado (más claro que el de los totales).</summary>
+    internal const string FondoDeGrupo = "#F3EEF6";
     internal const string Linea = "#C9BFD3";
     internal const string TextoTenue = "#5A5A5A";
     /// <summary>El recuadro del texto de cierre.</summary>
@@ -226,12 +228,17 @@ internal static class DisenoDeInformeCompuesto
                 t.Cell().Element(f.Resaltada ? CeldaResaltada : Celda).Text(f.Seccion == seccionAnterior ? string.Empty : f.Seccion ?? string.Empty).Bold();
                 seccionAnterior = f.Seccion;
             }
+            // Feature 037: un grupo va sombreado y en negrita, y la primera columna se sangra según el nivel de la fila.
+            var negrita = f.Resaltada || f.Clase != ClaseDeFila.Detalle;
+            Func<IContainer, IContainer> estilo = f.Resaltada || f.Clase == ClaseDeFila.Subtotal ? CeldaResaltada
+                : f.Clase == ClaseDeFila.Grupo ? (f.Nivel == 0 ? CeldaTotal : CeldaDeGrupo) : Celda;
             for (var i = 0; i < tabla.Columnas.Count; i++)
             {
                 var tipo = tabla.Columnas[i].Tipo;
-                var celda = t.Cell().Element(f.Resaltada ? CeldaResaltada : Celda);
+                var celda = t.Cell().Element(estilo);
+                if (i == 0 && f.Nivel > 0) celda = celda.PaddingLeft(8 * f.Nivel);
                 var texto = (ExportadorDeTablas.EsNumerica(tipo) ? celda.AlignRight() : celda).Text(Texto(f.Valores.ElementAtOrDefault(i), tipo));
-                if (f.Resaltada) texto.Bold();
+                if (negrita) texto.Bold();
             }
         }
         if (tabla.Totales is { } tot)
@@ -254,6 +261,9 @@ internal static class DisenoDeInformeCompuesto
     private static IContainer CeldaResaltada(IContainer c) => Celda(c.Background(FondoResaltado));
 
     private static IContainer CeldaTotal(IContainer c) => Celda(c.Background(FondoTotal));
+
+    /// <summary>Feature 037: el grupo de un nivel interior, más claro que el de arriba.</summary>
+    private static IContainer CeldaDeGrupo(IContainer c) => Celda(c.Background(FondoDeGrupo));
 
     // ----------------------------------------------------------------------------------------------------------- Excel --
 
@@ -405,14 +415,29 @@ internal static class DisenoDeInformeCompuesto
         encabezado.Style.Fill.BackgroundColor = XLColor.FromHtml(Morado);
         fila++;
 
+        // Feature 037: con niveles, las filas quedan plegables (el grupo arriba de lo suyo), sangradas y los grupos sombreados.
+        var conNiveles = bloque.Filas.Any(f => f.Nivel > 0 || f.Clase != ClaseDeFila.Detalle);
+        if (conNiveles) hoja.Outline.SummaryVLocation = XLOutlineSummaryVLocation.Top;
         foreach (var f in bloque.Filas)
         {
             for (var i = 0; i < n; i++) ExportadorDeTablas.Celda(hoja.Cell(fila, i + 1), f.Valores.ElementAtOrDefault(i), bloque.Columnas[i].Tipo);
-            if (f.Resaltada)
+            if (f.Resaltada || f.Clase == ClaseDeFila.Subtotal)
             {
                 var resaltada = hoja.Range(fila, 1, fila, n);
                 resaltada.Style.Font.Bold = true;
                 resaltada.Style.Fill.BackgroundColor = XLColor.FromHtml(FondoResaltado);
+            }
+            else if (f.Clase == ClaseDeFila.Grupo)
+            {
+                var grupo = hoja.Range(fila, 1, fila, n);
+                grupo.Style.Font.Bold = true;
+                grupo.Style.Fill.BackgroundColor = XLColor.FromHtml(f.Nivel == 0 ? FondoTotal : FondoDeGrupo);
+            }
+            if (conNiveles)
+            {
+                if (f.Nivel > 0) hoja.Cell(fila, 1).Style.Alignment.Indent = Math.Min(f.Nivel * 2, 15);
+                var nivel = Math.Min(f.Nivel, 7);
+                if (nivel > 0) hoja.Row(fila).OutlineLevel = nivel;
             }
             fila++;
         }

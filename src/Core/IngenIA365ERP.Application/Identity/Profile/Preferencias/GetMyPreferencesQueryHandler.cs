@@ -69,7 +69,26 @@ public sealed class GetMyPreferencesQueryHandler(
             // 2026-11-29: el balance de prueba con débito y crédito separados, salvo que el usuario elija por naturaleza.
             BalanceDePruebaPresentacion: Valor(UserSettingKeys.BalanceDePruebaPresentacion) ?? "debito-credito",
             // 2026-12-02: las columnas de la lista de comprobantes (vacía = las de por defecto).
-            ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId)));
+            ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId),
+            // Feature 037: las vistas guardadas del auxiliar por usuario y módulo; una que ya no valga se deja de lado.
+            VistasAuxiliarPorUsuario: LeerVistas(Valor(UserSettingKeys.VistasAuxiliarPorUsuario), centralUserId)));
+    }
+
+    private IReadOnlyList<VistaGuardadaDto> LeerVistas(string? json, Guid centralUserId)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            var vistas = JsonSerializer.Deserialize<List<VistaGuardadaDto>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+            return vistas.Where(v => v is not null && Domain.Accounting.AuxiliarPorUsuario.EsNombreDeVista(v.Nombre)
+                                     && Domain.Accounting.AuxiliarPorUsuario.EsConsultaDeVista(v.Consulta))
+                .Take(Domain.Accounting.AuxiliarPorUsuario.MaximoDeVistas).ToList();
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "Vistas del auxiliar ilegibles para el usuario central {UsuarioId}; se devuelve lista vacía.", centralUserId);
+            return [];
+        }
     }
 
     private IReadOnlyList<AccesoDirectoDto> LeerAccesos(string? json, Guid centralUserId)
