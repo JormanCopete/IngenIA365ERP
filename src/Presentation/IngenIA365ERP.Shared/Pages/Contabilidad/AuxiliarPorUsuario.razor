@@ -114,10 +114,12 @@
     <DialogTemplates>
         <Header>Guardar vista</Header>
         <Content>
-            <label class="campo">Nombre de la vista
-                <input class="e-input" type="text" maxlength="60" value="@_nombreDeVista" @oninput="@(e => _nombreDeVista = e.Value?.ToString())" />
-            </label>
-            <p class="hint">Guarda los filtros y agrupamientos, no las fechas. Con el mismo nombre, la reemplaza.</p>
+            <IndicadorDeCarga Cargando="@_guardando.Activa">
+                <label class="campo">Nombre de la vista
+                    <input class="e-input" type="text" maxlength="60" value="@_nombreDeVista" @oninput="@(e => _nombreDeVista = e.Value?.ToString())" />
+                </label>
+                <p class="hint">Guarda los filtros y agrupamientos, no las fechas. Con el mismo nombre, la reemplaza.</p>
+            </IndicadorDeCarga>
         </Content>
         <FooterTemplate>
             <SfButton CssClass="e-primary" Disabled="@(string.IsNullOrWhiteSpace(_nombreDeVista) || _guardando.Activa)" OnClick="@GuardarVistaAsync">Guardar</SfButton>
