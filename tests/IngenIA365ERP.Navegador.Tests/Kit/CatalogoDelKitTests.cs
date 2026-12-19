@@ -15,7 +15,7 @@ public sealed class CatalogoDelKitTests(SitioDelCatalogo catalogo, ITestOutputHe
 {
     private static readonly string[] Secciones =
     [
-        "botones", "texto", "dinero", "fecha", "listas", "casillas", "seleccion", "tabla-detalle", "tabla-datos", "arbol", "lineas",
+        "botones", "texto", "dinero", "fecha", "listas", "casillas", "seleccion", "tabla-detalle", "tabla-datos", "arbol", "informe", "lineas",
         "dialogo", "pestanas",
     ];
 

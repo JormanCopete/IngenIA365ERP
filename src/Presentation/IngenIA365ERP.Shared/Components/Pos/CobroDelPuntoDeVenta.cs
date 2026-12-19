@@ -65,7 +65,8 @@ public sealed class CobroDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, VentasCli
     public void VolverAVender()
     {
         estado.Modo = ModoDelPuntoDeVenta.Vendiendo;
-        _ = estado.Equipo.EnfocarLecturaAsync();
+        // 036: el campo de lectura sigue deshabilitado hasta que se repinte la venta; pedirle el cursor antes lo dejaba en ninguna parte.
+        estado.Equipo.EnfocarLecturaAlPintar();
     }
 
     public async Task CobrarAsync()

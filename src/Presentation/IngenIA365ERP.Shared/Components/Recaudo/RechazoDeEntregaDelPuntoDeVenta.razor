@@ -1,0 +1,121 @@
+@using IngenIA365ERP.Shared.Components.Recaudo.SesionesDeCajaConElKit
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject SesionesClient Cliente
+@inject INotificationService Notification
+@* 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: «Rechazar» junto a una entrega del punto de venta por recibir, con la ventana que dice dónde quedó el
+   dinero. Lo usan Mi caja de la caja principal (con la sesión) y Cajas del día (el supervisor, con la oficina). Sin salidas admitidas no se ve. *@
+
+@if (_opciones.Count > 0)
+{
+    <PermissionGate Required="Receipts.Session.RejectPosDelivery">
+        <Boton Texto="Rechazar" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Disabled || _guardado.Activa)" AlPulsar="@AbrirAsync" />
+    </PermissionGate>
+
+    <Dialogo @bind-Visible="_visible" Titulo="Rechazar la entrega del punto de venta" Tamano="TamanoDeDialogo.M" Cargando="@(_guardado.Activa || _carga.Activa)">
+        <ChildContent>
+            <p>@Entrega.Counterpart retiró <strong>@LecturaDeValor.MostrarMonto(Entrega.Amount)</strong> (@Entrega.Number) y no le llegó. Diga dónde quedó el dinero:
+                la entrega se rechaza entera y ya no se puede recibir.</p>
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Dónde quedó el dinero" Obligatorio="true" Ancho="true" Placeholder="Elija…"
+                        Opciones="@_opciones" @bind-Valor="_salida" />
+            @if (_salida is not null && PoliticaDeRechazoDeEntregasDto.Salidas.FirstOrDefault(s => s.Salida == _salida).Ayuda is { } ayuda)
+            {
+                <p class="ayuda">@ayuda</p>
+            }
+            @if (_salida == "Vault")
+            {
+                <p class="ayuda">Cuente lo que está en la caja fuerte. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la
+                    política de la cooperativa.</p>
+                <BilletesDelConteo Denominaciones="@_denominaciones" Cantidades="@_billetes" AlContar="@(_ => StateHasChanged())" />
+                @if (Contado != Entrega.Amount)
+                {
+                    <p class="aviso aviso-alerta">Contó @LecturaDeValor.MostrarMonto(Contado) y el punto de venta retiró @LecturaDeValor.MostrarMonto(Entrega.Amount):
+                        diferencia de @LecturaDeValor.MostrarMonto(Entrega.Amount - Contado).</p>
+                }
+            }
+            <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="400" Nota="@($"Al menos {MotivoMinimo} caracteres.")" @bind-Valor="_motivo" />
+        </ChildContent>
+        <Pie>
+            <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _visible = false)" />
+            <Boton Texto="Rechazar la entrega" Variante="VarianteDeBoton.Principal" Deshabilitado="@(_guardado.Activa || _salida is null)" AlPulsar="@ConfirmarAsync" />
+        </Pie>
+    </Dialogo>
+}
+
+@code {
+    /// <summary>El motivo más corto que acepta la API.</summary>
+    private const int MotivoMinimo = 10;
+
+    [Parameter, EditorRequired] public EntregaPorRecibirDto Entrega { get; set; } = default!;
+
+    /// <summary>La sesión de la caja principal (Mi caja); nula desde Cajas del día.</summary>
+    [Parameter] public Guid? SessionPublicId { get; set; }
+
+    /// <summary>La oficina (Cajas del día, sin sesión).</summary>
+    [Parameter] public Guid? BranchPublicId { get; set; }
+
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Después de rechazar: quien la usa vuelve a leer lo que tiene por recibir.</summary>
+    [Parameter] public EventCallback OnRechazada { get; set; }
+
+    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _guardado = new();
+    private IReadOnlyList<OpcionDeLista<string>> _opciones = [];
+    private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
+    private readonly Dictionary<Guid, int> _billetes = [];
+    private ClaveDeOperacion _clave = new();
+    private bool _visible;
+    private string? _salida;
+    private string? _motivo;
+
+    private decimal Contado => _denominaciones.Sum(d => _billetes.GetValueOrDefault(d.Id) * d.Valor);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var r = await Cliente.PoliticaDeRechazoAsync();
+        var admitidas = r.IsSuccess && r.Value is not null ? r.Value.Outcomes : [];
+        _opciones = PoliticaDeRechazoDeEntregasDto.Salidas.Where(s => admitidas.Contains(s.Nombre))
+            .Select(s => new OpcionDeLista<string>(s.Salida, s.Rotulo)).ToList();
+    }
+
+    private async Task AbrirAsync()
+    {
+        _salida = _opciones.Count == 1 ? _opciones[0].Valor : null;
+        _motivo = null;
+        _billetes.Clear();
+        foreach (var d in Entrega.Denominations) _billetes[d.DenominationPublicId] = d.Quantity;
+        _clave = new ClaveDeOperacion();
+        _visible = true;
+        if (_denominaciones.Count > 0) return;
+        using var carga = _carga.Iniciar();
+        var leidas = await Cliente.DenominacionesAsync();
+        _denominaciones = leidas.IsSuccess && leidas.Value is not null
+            ? leidas.Value.Where(x => x.IsActive).Select(x => new DenominacionDeConteo(x.CashDenominationPublicId, x.Value, x.Kind != 1)).ToList()
+            : [];
+    }
+
+    private async Task ConfirmarAsync()
+    {
+        if (_salida is null) { await Notification.WarningAsync("Diga dónde quedó el dinero."); return; }
+        if (string.IsNullOrWhiteSpace(_motivo) || _motivo.Trim().Length < MotivoMinimo)
+        {
+            await Notification.WarningAsync($"Escriba el motivo del rechazo (al menos {MotivoMinimo} caracteres).");
+            return;
+        }
+        if (_salida == "Vault" && Contado <= 0m) { await Notification.WarningAsync("Cuente lo que está en la caja fuerte."); return; }
+        using var g = _guardado.Iniciar();
+        var r = await Cliente.RechazarEntregaDelPuntoDeVentaAsync(SessionPublicId, Entrega.PublicId,
+            new RechazoDeEntregaRequest(_salida, _motivo.Trim(), _salida == "Vault" ? EstadoDeMiCaja.Contados(_billetes) : null,
+                SessionPublicId is null ? BranchPublicId : null), _clave);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo rechazar la entrega."); return; }
+        _visible = false;
+        await Notification.SuccessAsync(_salida switch
+        {
+            "BackToRegister" => $"Entrega {Entrega.Number} rechazada: el dinero vuelve a la caja del punto de venta cuando abra su siguiente sesión.",
+            "Vault" => $"Entrega {Entrega.Number} rechazada: entró a la caja fuerte ({r.Value!.VaultMovementNumber}).",
+            _ => $"Entrega {Entrega.Number} rechazada: quedó como faltante del cajero del punto de venta.",
+        });
+        await OnRechazada.InvokeAsync();
+    }
+}

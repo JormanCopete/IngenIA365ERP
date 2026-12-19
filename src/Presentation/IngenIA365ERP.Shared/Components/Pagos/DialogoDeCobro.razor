@@ -36,7 +36,7 @@
         <FooterTemplate>
             <div class="toolbar dialogo-de-cobro-pie">
                 <SfButton CssClass="e-outline" OnClick="@(() => Volver.InvokeAsync())" Disabled="@Ocupado">@TextoVolver (Esc)</SfButton>
-                <SfButton id="@IdConfirmar" CssClass="e-primary" IconCss="e-icons e-check" data-principal Disabled="@(Ocupado || !PuedeConfirmar)"
+                <SfButton id="@IdConfirmar" CssClass="e-primary" IconCss="e-icons e-check" data-principal data-sin-rebote Disabled="@(Ocupado || !PuedeConfirmar)"
                           OnClick="@(() => Confirmar.InvokeAsync())">@TextoConfirmar (F10)</SfButton>
             </div>
         </FooterTemplate>

@@ -26,6 +26,10 @@
             <span class="hint">@AyudaDeLaCaja</span>
         </label>
     </div>
+    @if (Cajas.FirstOrDefault(c => c.Id == _caja)?.Aviso is { } aviso)
+    {
+        <p class="aviso aviso-info">@aviso</p>
+    }
     <ConteoDelEfectivo Forma="@Forma" @bind-PorBilletes="_porBilletes" @bind-ValorGlobal="_valor" Etiqueta="Base" Ayuda="@AyudaDeLaBase">
         <Billetes>
             <BilletesYMonedas Denominaciones="@Denominaciones" Cantidades="@_billetes" />

@@ -1,0 +1,220 @@
+@page "/contabilidad/auxiliar-por-usuario"
+@attribute [Microsoft.AspNetCore.Authorization.Authorize]
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Services.Nomina
+@using IngenIA365ERP.Shared.Services.Reportes
+@using IngenIA365ERP.Shared.Components.Reportes
+@using IngenIA365ERP.Shared.Components.Comunes
+@using IngenIA365ERP.Shared.Services.Security
+@using System.Text.Json
+@inject ContabilidadClient Contabilidad
+@inject PreferenciasClient Preferencias
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+@inject DescargaDeArchivos Descargas
+
+<PageTitle>Auxiliar por usuario y módulo - IngenIA365ERP</PageTitle>
+
+@* Feature 037 (2026-12-19, pedido del dueño): lo que movió una cuenta (la caja, un banco, un puente) por usuario y por módulo, en un día o un
+   rango, con saldo inicial, movimientos y saldo final. Molde «Consulta con detalle». El servidor filtra, agrupa, suma y arma los saldos; la
+   pantalla muestra la misma tabla que sale en Excel, PDF y Word (TablaDeInforme para las filas, TablaDeReporte para el encabezado y los
+   bloques). Los filtros viajan en la dirección; las vistas rápidas son las de los ejemplos y cada usuario guarda las suyas. *@
+<PermissionGate Required="Accounting.Reports.View" MostrarAviso="true">
+<div class="pagina">
+    <div class="page-header"><h1>Auxiliar por usuario y módulo</h1></div>
+
+    <div class="rejilla-campos">
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Vista" Opciones="@OpcionesDeVista" @bind-Valor="_vista"
+                    Ayuda="Las vistas rápidas traen los agrupamientos de los ejemplos; las suyas, los filtros que guardó (sin fechas)." />
+        <RangoDeFechas Etiqueta="Fechas" @bind-Desde="_c.Desde" @bind-Hasta="_c.Hasta"
+                       Nota="@(_opciones is { } o ? $"Hasta {o.MesesMaximos} meses." : null)" />
+        <CampoTexto Etiqueta="Cuenta desde" @bind-Valor="_c.CuentaDesde" Placeholder="1105" Ayuda="Sola: esa cuenta y lo que cuelga de ella." />
+        <CampoTexto Etiqueta="Cuenta hasta" @bind-Valor="_c.CuentaHasta" />
+        <CampoTexto Etiqueta="Cuentas sueltas" @bind-Valor="_c.CuentasSueltas" Placeholder="11050501,11050502" Ayuda="Códigos exactos separados por coma." />
+        <CampoTexto Etiqueta="Tipo de comprobante" @bind-Valor="_c.TipoDeComprobante" Placeholder="CG" />
+        <SeleccionMultiple Etiqueta="Usuarios" Opciones="@Usuarios" Seleccionados="@_c.Usuarios" SeleccionadosChanged="@(v => _c.Usuarios = v)" />
+        <SeleccionMultiple Etiqueta="Módulos" Opciones="@Modulos" Seleccionados="@_c.Modulos" SeleccionadosChanged="@(v => _c.Modulos = v)" />
+        <CampoCasilla Etiqueta="Excluir los módulos elegidos" @bind-Valor="_c.ExcluirModulos" Ayuda="Con Recaudo e Inventario: lo que no viene de la caja." />
+    </div>
+    <div class="rejilla-campos">
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Agrupar por" Opciones="@Grupos(false)" @bind-Valor="_c.Nivel1" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Luego por" Opciones="@Grupos(true)" @bind-Valor="_c.Nivel2" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Y luego por" Opciones="@Grupos(true)" @bind-Valor="_c.Nivel3" />
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Detalle" Opciones="@Detalles" @bind-Valor="_c.Detalle" />
+        <SeleccionMultiple Etiqueta="Columnas del detalle" Opciones="@Columnas" Seleccionados="@_c.ColumnasElegidas" TextoSinSeleccion="Ninguna"
+                           SeleccionadosChanged="@(v => _c.ColumnasElegidas = v)" Deshabilitado="@(_c.Detalle == "summary")" />
+        <CampoCasilla Etiqueta="Resúmenes por módulo y usuario" @bind-Valor="_c.Resumenes" />
+    </div>
+    <BarraDeAcciones>
+        <Accion Texto="Consultar" Variante="VarianteDeBoton.Principal" Icono="e-icons e-search" Ocupado="@_carga.Activa" AlPulsar="@ConsultarAsync" data-principal />
+        <Accion Texto="Guardar vista" Icono="e-icons e-save" AlPulsar="@(() => { _nombreDeVista = EsPropia(_vista) ? _vista![2..] : null; _guardar = true; })" />
+        <Accion Texto="Borrar vista" Icono="e-icons e-trash" Visible="@EsPropia(_vista)" AlPulsar="@BorrarVistaAsync" />
+        <PermissionGate Required="Accounting.Reports.Export">
+            <Accion Texto="Excel" Icono="e-icons e-download" Derecha="true" Deshabilitado="@(_tabla is null || _carga.Activa)" AlPulsar="@(() => DescargarAsync("xlsx"))" />
+            <Accion Texto="PDF" Icono="e-icons e-download" Deshabilitado="@(_tabla is null || _carga.Activa)" AlPulsar="@(() => DescargarAsync("pdf"))" />
+            <Accion Texto="Word" Icono="e-icons e-download" Deshabilitado="@(_tabla is null || _carga.Activa)" AlPulsar="@(() => DescargarAsync("docx"))" />
+        </PermissionGate>
+    </BarraDeAcciones>
+
+    @if (_tabla is null)
+    {
+        <TablaDeInforme Tabla="@null" Cargando="@_carga.Activa" Error="@_error" SinFilas="Elija las fechas y la cuenta y pulse «Consultar»." />
+    }
+    else
+    {
+        <TablaDeReporte Tabla="@(_tabla with { Filas = [], Totales = null, Bloques = [], Notas = [] })" TextoSinFilas="" />
+        <TablaDeInforme Tabla="@_tabla" Cargando="@_carga.Activa" Error="@_error" AlElegir="@Abrir" />
+        <p class="hint">Un clic en un comprobante lo abre; en una cuenta, la lleva al libro auxiliar. Excel, PDF y Word traen esto mismo, completo.</p>
+        <TablaDeReporte Tabla="@(_tabla with { Columnas = [], Filas = [], Totales = null, Encabezado = [] })" MostrarTitulo="false" TextoSinFilas="" />
+    }
+</div>
+
+<Dialogo Titulo="Guardar vista" Tamano="TamanoDeDialogo.S" Visible="@_guardar" VisibleChanged="@(v => _guardar = v)" Cargando="@_guardando.Activa">
+    <ChildContent>
+        <CampoTexto Etiqueta="Nombre de la vista" @bind-Valor="_nombreDeVista" Obligatorio="true" Maximo="60"
+                    Nota="Guarda los filtros y agrupamientos, no las fechas. Con el mismo nombre, la reemplaza." />
+    </ChildContent>
+    <Pie>
+        <BarraDeAcciones>
+            <Accion Texto="Guardar" Variante="VarianteDeBoton.Principal" Deshabilitado="@string.IsNullOrWhiteSpace(_nombreDeVista)" AlPulsar="@GuardarVistaAsync" data-principal />
+            <Accion Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _guardar = false)" />
+        </BarraDeAcciones>
+    </Pie>
+</Dialogo>
+</PermissionGate>
+
+@code {
+    private const int MaximoDeVistas = 10;
+
+    private readonly EstadoDeCarga _carga = new();
+    private readonly EstadoDeCarga _guardando = new();
+    private readonly ConsultaDelAuxiliar _c = new();
+    private TablaReporteDto? _tabla;
+    private string? _error;
+    private OpcionesDelAuxiliarDto? _opciones;
+    private List<VistaGuardadaDto> _propias = [];
+    private string? _vistaAplicada;
+    private string? _vistaElegida;
+    private bool _guardar;
+    private string? _nombreDeVista;
+
+    /// <summary>«r:3» es la vista rápida 3; «p:Nombre», una vista propia. Elegirla la aplica sin consultar.</summary>
+    private string? _vista
+    {
+        get => _vistaElegida;
+        set { _vistaElegida = value; AplicarVista(value); }
+    }
+
+    private static bool EsPropia(string? vista) => vista is { Length: > 2 } v && v.StartsWith("p:", StringComparison.Ordinal);
+
+    private IReadOnlyList<OpcionDeLista<string>> OpcionesDeVista =>
+        [new("", "(la que está en pantalla)"),
+         .. ConsultaDelAuxiliar.VistasRapidas.Select((v, i) => new OpcionDeLista<string>($"r:{i}", v.Nombre)),
+         .. _propias.Select(v => new OpcionDeLista<string>($"p:{v.Nombre}", $"Mía: {v.Nombre}"))];
+
+    private IReadOnlyList<(string Valor, string Texto)> Usuarios => _opciones?.Usuarios.Select(u => (u.Valor, u.Texto)).ToList() ?? [];
+    private IReadOnlyList<(string Valor, string Texto)> Modulos => _opciones?.Modulos.Select(m => (m.Valor, m.Texto)).ToList() ?? [];
+    private static readonly IReadOnlyList<(string Valor, string Texto)> Columnas = ConsultaDelAuxiliar.Columnas.Select(c => (c.Codigo, c.Nombre)).ToList();
+    private static readonly IReadOnlyList<OpcionDeLista<string>> Detalles = ConsultaDelAuxiliar.Detalles.Select(d => new OpcionDeLista<string>(d.Codigo, d.Nombre)).ToList();
+
+    private static IReadOnlyList<OpcionDeLista<string>> Grupos(bool conNinguno) =>
+        [.. conNinguno ? [new OpcionDeLista<string>("", "(nada más)")] : Array.Empty<OpcionDeLista<string>>(),
+         .. ConsultaDelAuxiliar.Agrupamientos.Select(a => new OpcionDeLista<string>(a.Codigo, a.Nombre))];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var direccion = new FiltrosEnLaDireccion(Navigation.Uri);
+        var conFiltros = direccion.Texto("from") is not null || direccion.Texto("groupBy") is not null;
+        if (conFiltros) _c.Aplicar(direccion.Texto, conFechas: true);
+
+        var preferencias = await Preferencias.LeerDelServidorAsync();
+        if (preferencias.IsSuccess && preferencias.Value?.VistasAuxiliarPorUsuario is { } vistas) _propias = [.. vistas];
+        await CargarOpcionesAsync();
+        if (conFiltros) await ConsultarAsync();
+    }
+
+    private async Task CargarOpcionesAsync()
+    {
+        var r = await Contabilidad.OpcionesDelAuxiliarAsync(Fecha(_c.Desde), Fecha(_c.Hasta));
+        if (r.IsSuccess) _opciones = r.Value;
+    }
+
+    private void AplicarVista(string? vista)
+    {
+        if (string.IsNullOrEmpty(vista) || vista == _vistaAplicada) return;
+        _vistaAplicada = vista;
+        if (vista.StartsWith("r:", StringComparison.Ordinal) && int.TryParse(vista[2..], out var i) && i < ConsultaDelAuxiliar.VistasRapidas.Count)
+            _c.AplicarVista(ConsultaDelAuxiliar.VistasRapidas[i].Consulta);
+        else if (EsPropia(vista) && _propias.FirstOrDefault(v => v.Nombre == vista[2..]) is { } propia)
+            _c.AplicarVista(propia.Consulta);
+    }
+
+    private async Task ConsultarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        _error = null;
+        FiltrosEnLaDireccion.Guardar(Navigation, _c.Completa());
+        var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.AuxiliarPorUsuario, _c.Query());
+        if (!r.IsSuccess) { _tabla = null; _error = r.ErrorMessage ?? "No se pudo consultar. Intente de nuevo."; return; }
+        _tabla = r.Value;
+        await CargarOpcionesAsync();
+    }
+
+    private async Task DescargarAsync(string formato)
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Contabilidad.DescargarInformeAsync(ContabilidadClient.Vistas.AuxiliarPorUsuario, _c.Query(), formato);
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descargar el informe."); return; }
+        await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
+    }
+
+    private void Abrir(FilaReporteDto fila)
+    {
+        if (_tabla is null) return;
+        if (TablaDeReporte.Oculto(_tabla, fila, "_comprobante") is { } comprobante && Guid.TryParse(comprobante, out var id))
+        {
+            Navigation.NavigateTo($"/contabilidad/comprobantes/{id}");
+            return;
+        }
+        if (fila.EsGrupo && TablaDeReporte.Oculto(_tabla, fila, "_cuenta") is { } cuenta)
+            Navigation.NavigateTo($"/contabilidad/libro-auxiliar?onlyMovement=true&from={Fecha(_c.Desde):yyyy-MM-dd}&to={Fecha(_c.Hasta):yyyy-MM-dd}&node={Uri.EscapeDataString($"account:{cuenta}")}");
+    }
+
+    private async Task GuardarVistaAsync()
+    {
+        var nombre = _nombreDeVista?.Trim();
+        if (string.IsNullOrEmpty(nombre)) return;
+        var nuevas = _propias.Where(v => !string.Equals(v.Nombre, nombre, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (nuevas.Count >= MaximoDeVistas) { await Notification.ErrorAsync($"Se guardan hasta {MaximoDeVistas} vistas: borre una antes."); return; }
+        nuevas.Add(new VistaGuardadaDto(nombre, _c.QuerySinFechas()));
+        if (await GuardarVistasAsync(nuevas))
+        {
+            _guardar = false;
+            _vistaAplicada = _vistaElegida = $"p:{nombre}";
+            await Notification.SuccessAsync($"Vista «{nombre}» guardada.");
+        }
+    }
+
+    private async Task BorrarVistaAsync()
+    {
+        if (!EsPropia(_vistaElegida)) return;
+        var nombre = _vistaElegida![2..];
+        if (await GuardarVistasAsync(_propias.Where(v => v.Nombre != nombre).ToList()))
+        {
+            _vistaAplicada = _vistaElegida = "";
+            await Notification.SuccessAsync($"Vista «{nombre}» borrada.");
+        }
+    }
+
+    private async Task<bool> GuardarVistasAsync(List<VistaGuardadaDto> vistas)
+    {
+        using var carga = _guardando.Iniciar();
+        var json = JsonSerializer.Serialize(vistas.Select(v => new { nombre = v.Nombre, consulta = v.Consulta }));
+        var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?> { [PreferenciasClient.ClaveVistasAuxiliarPorUsuario] = json });
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar la vista."); return false; }
+        _propias = vistas;
+        return true;
+    }
+
+    private static DateOnly? Fecha(DateTime? fecha) => fecha is { } f ? DateOnly.FromDateTime(f) : null;
+}

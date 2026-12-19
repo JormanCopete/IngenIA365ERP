@@ -40,7 +40,7 @@ public class CatalogoDelKitFueraDeProduccionTests() : PruebaDelKit(s => s.AddAmb
         var cut = Render<CatalogoDelKit>();
 
         cut.FindAll("[data-catalogo]").Select(s => s.GetAttribute("data-catalogo")).Should().Equal(
-            "botones", "texto", "dinero", "fecha", "listas", "casillas", "seleccion", "tabla-detalle", "tabla-datos", "arbol", "lineas",
+            "botones", "texto", "dinero", "fecha", "listas", "casillas", "seleccion", "tabla-detalle", "tabla-datos", "arbol", "informe", "lineas",
             "dialogo", "pestanas");
         cut.Find("[data-catalogo-listo]").GetAttribute("data-catalogo-listo").Should().Be("si");
     }

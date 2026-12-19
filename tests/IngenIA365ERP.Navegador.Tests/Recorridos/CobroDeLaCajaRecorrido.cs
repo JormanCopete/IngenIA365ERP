@@ -631,7 +631,7 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         UnaClavePorCobro("el reintento lleva la misma clave: el servidor no lo cobra dos veces");
     }
 
-    /// <summary>Dos Enter casi juntos en el valor del abono y en el medio: medido y reportado; no se arregla al partir la pantalla (T455).</summary>
+    /// <summary>Dos Enter casi juntos en el valor del abono y en el medio: ninguno confirma el recibo (arreglo del 2026-12-19, después de T455).</summary>
     [Theory]
     [InlineData("valor", 15)]
     [InlineData("valor", 60)]
@@ -658,9 +658,10 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         var cobros = _mandado.De("POST", Confirmacion).Count;
         var pagos = await Dialogo.Locator(".cobro-resumen").CountAsync() == 0 ? "cobro cerrado" : $"{await PagosRegistrados.CountAsync()} pago(s)";
         Salida.WriteLine($"Dos Enter en el {donde}, a {separacionMs} ms: {cobros} cobro(s), {pagos}; el cursor, en «{await Teclado.FocoAsync(Pagina)}».");
-        cobros.Should().BeLessThanOrEqualTo(1, "un recibo no se registra dos veces");
+        // 036 (arreglo del 2026-12-19): el Enter pegado al que llevó el cursor a «Confirmar el recibo» no lo confirma (data-sin-rebote).
+        cobros.Should().Be(0, "el Enter pegado al anterior no confirma el recibo");
+        if (donde == "medio") await Expect(PagosRegistrados).ToHaveCountAsync(1);
         if (!ConElKit) return;
-        cobros.Should().Be(0, "con el kit, el Enter pegado al anterior no cobra");
         await Expect(PagosRegistrados).ToHaveCountAsync(donde == "medio" ? 1 : 0);
     }
 

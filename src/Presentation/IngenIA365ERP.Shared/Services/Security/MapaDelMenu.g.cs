@@ -29,6 +29,7 @@ public static partial class MapaDelMenu
         new("Contabilidad", null, "Certificados de retención", "/contabilidad/certificados", [], ["Accounting.Taxes.View"], ["Accounting.Taxes.Certificates"]),
         new("Contabilidad", null, "Información exógena", "/contabilidad/exogena", [], ["Accounting.Exogenous.View"], ["Accounting.Exogenous.Manage", "Accounting.Exogenous.Export"]),
         new("Contabilidad", "Consultas e informes", "Libro auxiliar", "/contabilidad/libro-auxiliar", [], ["Accounting.Reports.View"], ["Accounting.Reports.Export"]),
+        new("Contabilidad", "Consultas e informes", "Auxiliar por usuario y módulo", "/contabilidad/auxiliar-por-usuario", [], ["Accounting.Reports.View"], ["Accounting.Reports.Export"]),
         new("Contabilidad", "Consultas e informes", "Informes", "/contabilidad/informes", [], ["Accounting.Reports.View"], ["Accounting.Reports.Export"]),
         new("Contabilidad", "Consultas e informes", "Estados financieros", "/contabilidad/estados-financieros", [], ["Accounting.Reports.View"], ["Accounting.Reports.Export"]),
         new("Contabilidad", "Consultas e informes", "Estado de cuenta del tercero", "/contabilidad/terceros", [], ["Accounting.Reports.View"], ["Accounting.Reports.Export"]),

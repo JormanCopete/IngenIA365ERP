@@ -162,4 +162,25 @@ public enum VaultMovementKind
 
     /// <summary>El saldo de la bóveda al corte que trae la puesta en marcha (<c>recaudo.bovedas-al-corte</c>, US13): sin hecho contable. (nuevo)</summary>
     OpeningBalance = 7,
+
+    /// <summary>
+    /// 2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c>: el retiro de una caja del punto de venta que la caja principal (o un supervisor) rechazó
+    /// porque el dinero ya estaba en la caja fuerte; entra contado por billetes, contra el puente del punto de venta. (nuevo)
+    /// </summary>
+    ReceiveFromPointOfSale = 8,
+}
+
+/// <summary>
+/// 2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c>: dónde quedó el dinero de una entrega del punto de venta que la caja principal no recibió. (nuevo)
+/// </summary>
+public enum PosDeliveryRejectionOutcome
+{
+    /// <summary>Quedó en el cajón del cajero: entra como ingreso a la siguiente sesión de esa caja del punto de venta al abrirla.</summary>
+    BackToRegister = 1,
+
+    /// <summary>Está en la caja fuerte: entra a ella contado por billetes.</summary>
+    Vault = 2,
+
+    /// <summary>Nadie lo tiene: queda a cargo del cajero del punto de venta como faltante.</summary>
+    ChargedToCashier = 3,
 }

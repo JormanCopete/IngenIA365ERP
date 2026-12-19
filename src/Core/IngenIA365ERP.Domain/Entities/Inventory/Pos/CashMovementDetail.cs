@@ -60,4 +60,14 @@ public class CashMovementDetail : AuditableEntity
     /// marcaba el motivo del retiro de cierre y un movimiento hecho a mano no podía pedirlo; lo anterior se sigue leyendo por el motivo. (nuevo)
     /// </summary>
     public bool ToVault { get; set; }
+
+    /// <summary>
+    /// 2026-12-19, <c>Caja.RechazoDeEntregasDelPuntoDeVenta</c> (salida «quedó en la caja del cajero»): cuándo la caja principal rechazó este retiro a la caja
+    /// fuerte porque el dinero se quedó en el cajón. Mientras <see cref="ReturnDocumentId"/> siga nulo, la siguiente sesión que se abra en la misma caja lo
+    /// recibe como ingreso. (nuevo)
+    /// </summary>
+    public DateTime? ReturnRequestedAt { get; set; }
+
+    /// <summary>2026-12-19 (nuevo): el ingreso (<c>BaseIncome</c>) con que la caja recibió de vuelta el retiro rechazado (<c>INV_Documents.Id</c>).</summary>
+    public int? ReturnDocumentId { get; set; }
 }

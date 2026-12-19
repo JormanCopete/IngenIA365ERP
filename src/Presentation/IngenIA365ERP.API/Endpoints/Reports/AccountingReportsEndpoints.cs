@@ -2,6 +2,7 @@ using Carter;
 using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.API.Reports;
 using IngenIA365ERP.Application.Accounting.Reports;
+using IngenIA365ERP.Application.Accounting.Reports.AuxiliarPorUsuario;
 using IngenIA365ERP.Application.Common.Interfaces;
 using MediatR;
 
@@ -90,6 +91,25 @@ public class AccountingReportsEndpoints : ICarterModule
         // FR-035: qué sucursales ve quien consulta, para que la pantalla diga por qué un informe sale vacío.
         group.MapGet("/branch-scope", async (ISender sender, CancellationToken ct) => await sender.Send(new MiAlcanceDeSucursalQuery(), ct))
             .WithName("Reportes_Contabilidad_BranchScope")
+            .RequirePermission("Accounting.Reports.View");
+
+        // Feature 037 (2026-12-19): el auxiliar por usuario y módulo. Los filtros comunes llegan en FiltrosQuery (columns = las columnas
+        // opcionales del detalle; sin ella, las de por defecto) y los propios por nombre. `options` da los módulos y los usuarios del rango.
+        group.MapGet("/user-module-ledger", async ([AsParameters] FiltrosQuery q, string? accounts, string? users, string? modules, string? modulesMode,
+                string? groupBy, string? detail, string? summaries, ISender sender, CancellationToken ct) =>
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new UserModuleLedgerQuery(new FiltrosDelAuxiliar
+                {
+                    Comunes = q.ToFiltros() with { Columns = null },
+                    Accounts = accounts, Users = users, Modules = modules, ModulesMode = modulesMode,
+                    GroupBy = groupBy, Detail = detail, Columns = q.Columns, Summaries = EsSi(summaries),
+                }), ct), q.Format, "auxiliar-por-usuario-y-modulo"))
+            .WithName("Reportes_Contabilidad_UserModuleLedger")
+            .RequirePermission("Accounting.Reports.View")
+            .RequirePermissionWhenExporting("Accounting.Reports.Export");
+
+        group.MapGet("/user-module-ledger/options", async (DateOnly? from, DateOnly? to, ISender sender, CancellationToken ct) =>
+                EntregaDeInformes.EntregarDatos(await sender.Send(new UserModuleLedgerOptionsQuery(from, to), ct)))
+            .WithName("Reportes_Contabilidad_UserModuleLedgerOptions")
             .RequirePermission("Accounting.Reports.View");
 
         // ---- Libros (US5) ----
@@ -235,4 +255,11 @@ public class AccountingReportsEndpoints : ICarterModule
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
     }
+
+    /// <summary>
+    /// Feature 037: «summaries» llega como 1 o true (las vistas y las direcciones de la pantalla usaban 1). Un <c>bool?</c> de Minimal API
+    /// rechaza el 1 con 400 antes del validador, así que se lee como texto.
+    /// </summary>
+    private static bool EsSi(string? valor) => valor is not null
+        && (valor == "1" || valor.Equals("true", StringComparison.OrdinalIgnoreCase) || valor.Equals("si", StringComparison.OrdinalIgnoreCase));
 }

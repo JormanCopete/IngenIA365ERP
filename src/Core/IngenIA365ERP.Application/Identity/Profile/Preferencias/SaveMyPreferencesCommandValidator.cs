@@ -56,6 +56,7 @@ public sealed class SaveMyPreferencesCommandValidator : AbstractValidator<SaveMy
             UserSettingKeys.ColumnasLibroAuxiliar => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDelLibroAuxiliar.Codigos),
             UserSettingKeys.ColumnasComprobantes => EsListaDeColumnas(par.Value, Domain.Accounting.ColumnasDeComprobantes.Codigos),
             UserSettingKeys.VentanasNuevas => EsListaDeColumnas(par.Value, Domain.Platform.VentanasNuevas.Codigos),
+            UserSettingKeys.VistasAuxiliarPorUsuario => EsListaDeVistas(par.Value),
             _ => false,
         };
     }
@@ -116,6 +117,20 @@ public sealed class SaveMyPreferencesCommandValidator : AbstractValidator<SaveMy
     }
 
     /// <summary>2026-11-13: las columnas del estado de cuenta: códigos del catálogo cerrado, sin repetir.</summary>
+    /// <summary>Feature 037: hasta 10 vistas, nombres sin repetir y cada consulta sólo con las claves que admite el auxiliar.</summary>
+    private static bool EsListaDeVistas(string json)
+    {
+        try
+        {
+            var vistas = JsonSerializer.Deserialize<List<VistaGuardadaDto>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+            if (vistas is null || vistas.Count > Domain.Accounting.AuxiliarPorUsuario.MaximoDeVistas) return false;
+            if (vistas.Any(v => v is null || !Domain.Accounting.AuxiliarPorUsuario.EsNombreDeVista(v.Nombre)
+                                || !Domain.Accounting.AuxiliarPorUsuario.EsConsultaDeVista(v.Consulta))) return false;
+            return vistas.Select(v => v.Nombre.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() == vistas.Count;
+        }
+        catch (JsonException) { return false; }
+    }
+
     private static bool EsListaDeColumnas(string json) =>
         EsListaDeColumnas(json, Domain.Lending.PersonStatement.ColumnasDelEstadoDeCuenta.Codigos);
 

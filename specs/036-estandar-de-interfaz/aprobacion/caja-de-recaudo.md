@@ -68,7 +68,7 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
 Lo que cambia a propósito y el dueño tiene que ver al validar:
 
 - **Dos Enter casi juntos en el cobro ya no confirman el recibo.** Es el cobro de la factura con el kit. En la versión de hoy, dos Enter sobre el
-  medio registran el pago y confirman (a 15, 60 y 150 ms; ver el PR de T455).
+  medio registraban el pago y confirmaban (a 15, 60 y 150 ms; ver el PR de T455); desde #572 tampoco confirman.
 - **El Enter que elige a quién efectúa el pago sólo lo elige**: el cursor pasa a «Registrar y confirmar», y ese botón registra y confirma. En la
   versión de hoy, ese Enter ya confirma sin haber registrado a la persona.
 - **La aprobación de otra persona sale dentro de la ventana del cobro**, donde se puede pulsar. En la versión de hoy queda detrás.

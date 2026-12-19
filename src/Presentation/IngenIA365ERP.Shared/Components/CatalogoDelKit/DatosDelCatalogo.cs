@@ -76,4 +76,22 @@ public static class DatosDelCatalogo
         new(5, 4, "Cajas", 1500000m),
         new(6, 4, "Cartera", 1000000m),
     ];
+
+    /// <summary>
+    /// Feature 037: un informe agrupado como lo manda el servidor (cuenta › módulo), con datos de ficción: la caja principal con su saldo
+    /// inicial y final y lo que movió cada módulo, y el total.
+    /// </summary>
+    public static readonly Services.Reportes.TablaReporteDto Informe = System.Text.Json.JsonSerializer.Deserialize<Services.Reportes.TablaReporteDto>("""
+        {"titulo":"Auxiliar por usuario y módulo","subtitulo":"18/12/2026","notas":[],
+         "columnas":[{"nombre":"Concepto","tipo":"Texto"},{"nombre":"Saldo inicial","tipo":"Moneda"},{"nombre":"Débitos","tipo":"Moneda"},
+                     {"nombre":"Créditos","tipo":"Moneda"},{"nombre":"Neto","tipo":"Moneda"},{"nombre":"Saldo","tipo":"Moneda"},
+                     {"nombre":"Id","tipo":"Texto","clave":"_id"},{"nombre":"Padre","tipo":"Texto","clave":"_padre"}],
+         "filas":[
+           {"valores":["11050501 · Caja principal",1250000,6530000,4050000,2480000,3730000,"/0",""],"nivel":0,"clase":"Grupo","resaltada":false},
+           {"valores":["Recaudo",null,4830000,3900000,930000,null,"/0/0","/0"],"nivel":1,"clase":"Grupo","resaltada":false},
+           {"valores":["Inventario",null,1620000,0,1620000,null,"/0/1","/0"],"nivel":1,"clase":"Grupo","resaltada":false},
+           {"valores":["Ajustes de cartera",null,0,150000,-150000,null,"/0/2","/0"],"nivel":1,"clase":"Grupo","resaltada":false},
+           {"valores":["Contabilidad",null,80000,0,80000,null,"/0/3","/0"],"nivel":1,"clase":"Grupo","resaltada":false}],
+         "totales":{"valores":["Total",1250000,6530000,4050000,2480000,3730000,null,null],"resaltada":false}}
+        """, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!;
 }

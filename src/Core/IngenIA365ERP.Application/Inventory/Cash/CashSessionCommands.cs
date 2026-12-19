@@ -215,6 +215,15 @@ public sealed class OpenCashSessionCommandHandler(
             avisos.AddRange(confirmada.Value.Warnings);
         }
 
+        // (7) 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: lo que la caja principal rechazó porque se quedó en el cajón de esta caja entra ahora, aparte
+        // de la base. No en la caja única: su efectivo vive en Recaudo.
+        if (!vinculada)
+        {
+            var devuelto = await RetirosRechazadosDelPuntoDeVenta.IngresarAsync(db, confirmacion, sesion, punto.BranchId, usuario, fecha, ct);
+            if (devuelto.IsFailure) return Falla(devuelto.Error);
+            if (devuelto.Value is { } aviso) avisos.Add(aviso);
+        }
+
         await auditoria.AnotarAsync(AuditEventTypes.InventoryCashSessionOpened, request, sesion.PublicId,
             new { cashRegister = caja.Code, pointOfSale = punto.Code, sesion.OperatingDate, sesion.BaseMode, sesion.OpeningBase, sesion.ShortageTreatment,
                 sesion.IsBlindCount, sesion.ExclusiveCashier }, ct, entidad: AuditoriaDelPuntoDeVenta.EntidadSesionDeCaja);
@@ -278,7 +287,14 @@ public static class MovimientosDelSistema
     /// 2026-12-07: si el movimiento lo registró el sistema (la base del día de la apertura, el retiro de cierre, el traspaso de la caja única), por su
     /// motivo. Las reglas de la pantalla (<see cref="ReglasDeMovimientoDeCaja.DeLaPantallaAsync"/>) no lo miran. (nuevo)
     /// </summary>
-    public static bool EsDelSistema(string? motivo) => motivo == MotivoBaseDelDia || TraspasosDeLaCajaUnida.EsDelSistema(motivo);
+    public static bool EsDelSistema(string? motivo) => motivo == MotivoBaseDelDia || TraspasosDeLaCajaUnida.EsDelSistema(motivo)
+                                                       || motivo?.StartsWith(MotivoEntregaRechazada, StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: el comienzo del motivo del ingreso con que la caja recibe de vuelta, al abrir, un retiro que la caja
+    /// principal rechazó porque el dinero quedó en el cajón (<see cref="RetirosRechazadosDelPuntoDeVenta"/>).
+    /// </summary>
+    public const string MotivoEntregaRechazada = "Entrega rechazada por la caja principal";
 
     /// <summary>
     /// Crea y guarda el borrador del movimiento con su satélite; lo confirma quien llama. 2026-12-07: <paramref name="aLaBoveda"/>, el retiro de cierre que el

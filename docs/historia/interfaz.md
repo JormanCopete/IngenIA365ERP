@@ -444,6 +444,19 @@
   pide el cursor para la lectura antes de que la pantalla se vuelva a pintar, cuando la lectura sigue deshabilitada. Lo hace según el orden de las
   pruebas, también en `develop`.
 
+## Tres fallas del cobro de hoy, arregladas aparte (feature 036, 2026-12-19)
+
+Las midieron los PR que partieron la factura, el Punto de venta y la Caja (T445, T450, T455); el dueño encargó arreglarlas en un PR aparte.
+
+- **Dos Enter casi juntos cobraban.** El primero registraba el medio y llevaba el cursor a «Confirmar»; el segundo confirmaba. El botón de
+  confirmar de `DialogoDeCobro`, que usan la factura, el Punto de venta, la Caja y las notas del ciclo comercial, lleva ahora `data-sin-rebote`:
+  no cuenta el Enter que llega antes de 200 ms de haber recibido el cursor, ni uno sostenido. El siguiente sí. Es la misma regla de la versión con el kit.
+- **La factura se quedaba en el cobro si la respuesta de confirmar se perdía.** El servidor sí la había confirmado, y el reintento volvía a guardar
+  el borrador antes de confirmar: el servidor lo rechazaba («ya no es un borrador»). **Regla:** después de una confirmación sin respuesta, si nada
+  cambió, el reintento manda la misma confirmación con la misma clave y sin guardar antes (`CobroDeLaFactura`).
+- **Esc en el cobro del Punto de venta dejaba el cursor en ninguna parte.** `VolverAVender` pedía el cursor al campo de lectura antes de repintar,
+  cuando el campo seguía deshabilitado. Ahora lo pide después del repintado (`EquipoDelPuntoDeVenta.EnfocarLecturaAlPintar`).
+
 ## Estándar de interfaz, etapa 4: Caja de Recaudo con el kit (feature 036, T456, 2026-12-18)
 
 - **Dónde está**: `Components/Recaudo/CajaConElKit/`, interruptor `caja-de-recaudo`, apagado. El cobro es el mismo de la factura y del Punto de venta;
