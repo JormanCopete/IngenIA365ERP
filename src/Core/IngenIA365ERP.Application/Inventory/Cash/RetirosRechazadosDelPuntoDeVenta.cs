@@ -25,9 +25,10 @@ public sealed class MarkPosWithdrawalForReturnCommandHandler(IApplicationDbConte
 {
     public async Task<Result> Handle(MarkPosWithdrawalForReturnCommand request, CancellationToken ct)
     {
+        // Sin AsNoTracking en las uniones: en EF Core vuelve sin seguimiento toda la consulta y la marca no se guardaría.
         var fila = await (from m in db.CashMovementDetails
-                          join d in db.InventoryDocuments.AsNoTracking() on m.DocumentId equals d.Id
-                          join s in db.CashSessions.AsNoTracking() on m.CashSessionId equals s.Id
+                          join d in db.InventoryDocuments on m.DocumentId equals d.Id
+                          join s in db.CashSessions on m.CashSessionId equals s.Id
                           where d.PublicId == request.DocumentPublicId && !m.IsDeleted
                           select new { m, d.Status, s.LinkedSessionPublicId }).FirstOrDefaultAsync(ct);
         if (fila is null || fila.m.Kind != CashMovementKind.WithdrawalToSafe || fila.Status != DocumentStatus.Confirmed)
@@ -66,9 +67,10 @@ public static class RetirosRechazadosDelPuntoDeVenta
     internal static async Task<Result<AvisoDto?>> IngresarAsync(IApplicationDbContext db, ConfirmacionDeDocumento confirmacion, CashSession sesion,
         int sucursal, int usuario, DateOnly fecha, CancellationToken ct)
     {
+        // Con seguimiento (sin AsNoTracking en las uniones): el retiro guarda el ingreso que lo devolvió.
         var pendientes = await (from m in db.CashMovementDetails
-                                join s in db.CashSessions.AsNoTracking() on m.CashSessionId equals s.Id
-                                join d in db.InventoryDocuments.AsNoTracking() on m.DocumentId equals d.Id
+                                join s in db.CashSessions on m.CashSessionId equals s.Id
+                                join d in db.InventoryDocuments on m.DocumentId equals d.Id
                                 where !m.IsDeleted && m.ReturnRequestedAt != null && m.ReturnDocumentId == null
                                       && s.CashRegisterId == sesion.CashRegisterId && s.Id != sesion.Id
                                 orderby m.Id

@@ -46,6 +46,8 @@ public sealed class RechazoDeEntregasDelPuntoDeVentaTests(CentralIdentityApiFixt
             new { name = "Caja 1", baseMode = "DailyBase", baseAmount = 500_000m, isMainCashBox = true })).StatusCode.Should().Be(HttpStatusCode.OK);
         var boveda = (await RecaudoYTesoreriaE2E.LeerAsync(await InventarioE2E.MandarAsync(http, t, HttpMethod.Post, "/api/receipts/vaults",
             new { branchPublicId = esc.Inv.S1, mode = "MainCashBox", mainCashBoxPublicId = caja }))).GetProperty("publicId").GetGuid();
+        // Un solo custodio basta para la prueba: la doble custodia (encendida de fábrica) exige dos personas al asignarlos.
+        await RecaudoYTesoreriaE2E.ParametroAsync(fx, coop, "RCD", "Caja.DobleCustodia", "false", hoy, "Un solo custodio en la prueba");
         TesoreriaE2E.EsExito(await InventarioE2E.MandarAsync(http, t, HttpMethod.Post, $"/api/receipts/vaults/{boveda}/custodians",
             new { userPublicIds = new[] { cajera } }), "el custodio de la caja fuerte");
         await RecaudoYTesoreriaE2E.ParametroAsync(fx, coop, "RCD", "Caja.PuntoDeVentaEntregaALaCajaPrincipal", "true", hoy, "El punto de venta entrega a la principal");
@@ -99,6 +101,8 @@ public sealed class RechazoDeEntregasDelPuntoDeVentaTests(CentralIdentityApiFixt
     private static async Task<Guid> CerrarYEntregarAsync(HttpClient http, EscenarioDeVentas esc, string cajero, string principalToken, Guid principal, Guid sesion)
     {
         var antes = await PendientesAsync(http, principalToken, principal);
+        // La caja del punto de venta trabaja con fondo fijo: el retiro de cierre es lo contado menos la base, así que vende algo de contado.
+        await esc.VentaDeContadoAsync(http, cajero, sesion, "P7");
         var cerrada = await esc.CerrarAsync(http, cajero, sesion, retiroDeCierre: new { destination = "Safe" });
         cerrada.StatusCode.Should().Be(HttpStatusCode.OK, await cerrada.Content.ReadAsStringAsync());
         return (await PendientesAsync(http, principalToken, principal)).Except(antes).Should().ContainSingle().Subject;
