@@ -16,6 +16,12 @@ public sealed class CobroDeLaFactura(EstadoDeLaFacturaDeVenta estado, VentasClie
 
     private readonly ClaveDeOperacion _claveConfirmar = new();
 
+    /// <summary>
+    /// 036: la última confirmación salió sin respuesta (la red se cayó): el servidor pudo haberla hecho. Si nada cambió, el reintento manda la
+    /// misma confirmación con la misma clave, sin guardar antes el borrador: un borrador ya confirmado no se guarda, y el reintento se quedaba ahí.
+    /// </summary>
+    private bool _confirmacionSinRespuesta;
+
     public CobroMultiple Pagos { get; private set; } = new(0m);
     public IReadOnlyList<MedioDisponible> Medios { get; private set; } = [];
     public IReadOnlyList<decimal> Billetes { get; private set; } = [];
@@ -120,16 +126,20 @@ public sealed class CobroDeLaFactura(EstadoDeLaFacturaDeVenta estado, VentasClie
         if (estado.Documento is null) return;
         var guardado = estado.Guardado;
         guardado.Detener();
-        if (!await guardado.GuardarAsync()) return;
-        // Lo que cambió mientras se guardaba se guarda antes de confirmar: se confirma lo que se ve.
-        if (guardado.HayCambiosSinGuardar && !await guardado.GuardarAsync()) return;
-        guardado.Detener();
+        if (!(_confirmacionSinRespuesta && !guardado.HayCambiosSinGuardar))
+        {
+            if (!await guardado.GuardarAsync()) return;
+            // Lo que cambió mientras se guardaba se guarda antes de confirmar: se confirma lo que se ve.
+            if (guardado.HayCambiosSinGuardar && !await guardado.GuardarAsync()) return;
+            guardado.Detener();
+        }
         if (guardado.HayCambiosSinGuardar) { await notification.WarningAsync("La factura siguió cambiando mientras se guardaba: revísela y confirme de nuevo."); return; }
         if (Problema is { } problema) { await notification.WarningAsync(problema); return; }
         using var trabajando = guardado.Trabajando.Iniciar();
         RechazoContable = null;
         var documento = estado.Documento;
         var r = await ventas.ConfirmarAsync(VentasClient.Rutas.Facturas, documento.DocumentPublicId, documento.Totals.AmountDue, documento.RowVersion, _claveConfirmar);
+        _confirmacionSinRespuesta = !r.IsSuccess && r.ErrorCode is RenovacionDeSesionHandler.CodigoSinConexion or "Network.Error";
         if (!r.IsSuccess || r.Value is null)
         {
             // 2026-11-13: el rechazo de Contabilidad trae su detalle (data.errors[]); se muestra en el cobro y en la factura.

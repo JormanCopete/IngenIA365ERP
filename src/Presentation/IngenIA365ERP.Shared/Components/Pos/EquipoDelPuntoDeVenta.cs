@@ -18,6 +18,7 @@ public sealed class EquipoDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, IJSRunti
     /// <summary>La última línea que se trajo a la vista: sólo se desplaza cuando cambia la elegida.</summary>
     private Guid? _elegidaALaVista;
     private string? _referenciaPorEnfocar;
+    private bool _lecturaPorEnfocar;
 
     /// <summary>2026-11-17: el tamaño de la pantalla, por usuario.</summary>
     public string Tamano { get; private set; } = "normal";
@@ -26,6 +27,11 @@ public sealed class EquipoDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, IJSRunti
     {
         if (primera) await LeerTamanoAsync();
         if (estado.Sesion is null || estado.SinPos) return;
+        if (_lecturaPorEnfocar)
+        {
+            _lecturaPorEnfocar = false;
+            await EnfocarLecturaAsync();
+        }
         if (_referenciaPorEnfocar is { } porEnfocar)
         {
             _referenciaPorEnfocar = null;
@@ -189,6 +195,13 @@ public sealed class EquipoDelPuntoDeVenta(EstadoDelPuntoDeVenta estado, IJSRunti
             ? $"pos-{(string.IsNullOrEmpty(falta.ItemReference) ? "referencia" : "complemento")}-{falta.LinePublicId:N}"
             : null;
         if (_referenciaPorEnfocar is not null) redibujar();
+    }
+
+    /// <summary>036: el cursor al campo de lectura después del próximo repintado, cuando ya está habilitado (al volver del cobro).</summary>
+    public void EnfocarLecturaAlPintar()
+    {
+        _lecturaPorEnfocar = true;
+        redibujar();
     }
 
     /// <summary>2026-11-12: el foco donde trabaja la caja: «Nueva venta» con la tirilla en pantalla; si no, el campo de lectura.</summary>
