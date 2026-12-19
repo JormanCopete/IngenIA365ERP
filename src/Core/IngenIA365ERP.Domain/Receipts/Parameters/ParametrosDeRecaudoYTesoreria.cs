@@ -236,6 +236,13 @@ public static class ParametrosDeRecaudoYTesoreria
     /// </summary>
     public const string CajaCierreDelDiaUnico = "Caja.CierreDelDiaUnico";
 
+    /// <summary>
+    /// 2026-12-19 (pedido del dueño): las salidas con que la caja principal o un supervisor rechaza una entrega de una caja del punto de venta (fuera de la caja
+    /// única) que no llegó: <see cref="RechazoDeEntregasDelPuntoDeVenta.VuelveALaCaja"/>, <see cref="RechazoDeEntregasDelPuntoDeVenta.CajaFuerte"/> y
+    /// <see cref="RechazoDeEntregasDelPuntoDeVenta.ACargoDelCajero"/>, separadas por coma. Vacío de fábrica: no se rechaza. Se lee al rechazar.
+    /// </summary>
+    public const string CajaRechazoDeEntregasDelPuntoDeVenta = "Caja.RechazoDeEntregasDelPuntoDeVenta";
+
     /// <summary>Valores de <see cref="CajaFormaDeConteoDelEfectivo"/>.</summary>
     public const string ConteoAElegir = "AElegir", ConteoPorDenominaciones = "Denominaciones", ConteoPorValorGlobal = "ValorGlobal";
     public const string CajaAnticipoMinimoUnaCuota = "Caja.AnticipoMinimoUnaCuota";
@@ -388,6 +395,22 @@ public static class ParametrosDeRecaudoYTesoreria
             SiNo(ModuloRecaudo, CajaCierreDelDiaUnico,
                 "Un solo cierre del día por oficina, desde Recaudo → Cierre del día: muestra cada caja de Recaudo y del punto de venta de la oficina y sólo cierra cuando todas están cerradas, sin entregas por recibir, sin diferencias por resolver y sin solicitudes de reapertura; al cerrar quedan cerrados también los días del punto de venta de la oficina (sin remesa: el efectivo ya está en la caja principal o en la caja fuerte) y reabrir el día de Recaudo los reabre. El cierre del día del punto de venta ya no se hace por su lado. Sólo se enciende con Caja.PuntoDeVentaEnRecaudo en «Concentrar».",
                 false, R1),
+            new DefinicionDeParametro
+            {
+                Modulo = ModuloRecaudo,
+                Clave = CajaRechazoDeEntregasDelPuntoDeVenta,
+                Tipo = TipoDeParametro.Text,
+                DefectoSeguro = string.Empty,
+                AdmiteVacio = true,
+                Patron = RechazoDeEntregasDelPuntoDeVenta.Patron,
+                OpcionesMultiples = RechazoDeEntregasDelPuntoDeVenta.Nombres,
+                DisponibleDesde = R1,
+                Descripcion = "Qué puede hacer la caja principal (o un supervisor desde Cajas del día) con una entrega de una caja del punto de venta que no le llegó, "
+                    + "separado por coma: «VuelveALaCaja» (quedó en el cajón del cajero: entra como ingreso cuando se abra la siguiente sesión de esa caja, que cuenta "
+                    + "la base sin ese valor), «CajaFuerte» (está en la caja fuerte: entra a ella contada por billetes, con un custodio) y «ACargoDelCajero» (nadie lo "
+                    + "tiene: queda como faltante del cajero del punto de venta). Rechazar pide el permiso «Rechazar entregas del punto de venta» y un motivo. Vacío "
+                    + "(el defecto): las entregas sólo se reciben.",
+            },
             SiNo(ModuloRecaudo, CajaEntregaConConfirmacion,
                 "La entrega de efectivo a la caja principal o a otra caja la confirma quien recibe: sale de inmediato de la caja que entrega y entra a la que recibe cuando su cajero la cuenta y la confirma (o la devuelve). Si cuenta distinto, la diferencia vuelve al arqueo de quien entregó. Ninguna de las dos cajas cierra con entregas por recibir. Con «No» el traslado entra de una vez a la otra caja.",
                 true, R1),

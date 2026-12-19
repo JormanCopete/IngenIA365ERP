@@ -8,7 +8,8 @@ namespace IngenIA365ERP.Shared.Components.Comunes;
 /// de otros cajeros (<c>Caja.SoloCajerosAsignados</c>) y dice por qué no («de Leidy Agudelo», «sin cajeros asignados»); tampoco se elige. Lo arma
 /// <see cref="Para"/>.
 /// </summary>
-public sealed record OpcionDeCaja(Guid Id, string Rotulo, string? OcupadaPor = null, string? SoloPara = null)
+/// 2026-12-19: <see cref="Aviso"/>, lo que pasa al abrirla y conviene saber antes (el dinero de una entrega rechazada que vuelve a la caja).
+public sealed record OpcionDeCaja(Guid Id, string Rotulo, string? OcupadaPor = null, string? SoloPara = null, string? Aviso = null)
 {
     /// <summary>Si se puede elegir para abrir.</summary>
     public bool Libre => OcupadaPor is null && SoloPara is null;

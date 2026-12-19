@@ -130,6 +130,35 @@ public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContada
 
 public sealed record DevolucionDeEntregaRequest(string Reason);
 
+/// <summary>
+/// 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: el rechazo de una entrega del punto de venta. <paramref name="Outcome"/> es el nombre del enum de la API
+/// («BackToRegister», «Vault», «ChargedToCashier»; ver <see cref="PoliticaDeRechazoDeEntregasDto.Salidas"/>). Desde Cajas del día va también la oficina.
+/// </summary>
+public sealed record RechazoDeEntregaRequest(string Outcome, string Reason, IReadOnlyList<DenominacionContadaRequest>? Denominations = null,
+    Guid? BranchPublicId = null);
+
+/// <summary>2026-12-19: un rechazo registrado.</summary>
+public sealed record RechazoDeEntregaDto(Guid PublicId, Guid DeliveryPublicId, string DeliveryNumber, int Outcome, decimal Amount, decimal? CountedAmount,
+    string Reason, string? VaultMovementNumber, DateTime RejectedAt);
+
+/// <summary>2026-12-19: las salidas que admite hoy el rechazo (vacía: no se rechaza).</summary>
+public sealed record PoliticaDeRechazoDeEntregasDto(IReadOnlyList<string> Outcomes)
+{
+    /// <summary>Los nombres de las salidas y cómo se ven, en el orden del parámetro.</summary>
+    public static IReadOnlyList<(string Nombre, string Salida, string Rotulo, string Ayuda)> Salidas { get; } =
+    [
+        ("VuelveALaCaja", "BackToRegister", "Quedó en la caja del cajero",
+            "El dinero nunca salió del cajón del punto de venta: vuelve a esa caja cuando se abra su siguiente sesión, aparte de la base."),
+        ("CajaFuerte", "Vault", "Está en la caja fuerte",
+            "El cajero lo llevó a la caja fuerte: entra a ella contado billete por billete. Lo hace un custodio de la caja fuerte."),
+        ("ACargoDelCajero", "ChargedToCashier", "A cargo del cajero",
+            "Nadie tiene el dinero: queda como faltante del cajero del punto de venta, para cobrárselo."),
+    ];
+}
+
+/// <summary>2026-12-19: las entregas del punto de venta por recibir de una oficina con caja principal, para el supervisor.</summary>
+public sealed record EntregasDelPuntoDeVentaDeLaOficinaDto(Guid BranchPublicId, string BranchName, IReadOnlyList<EntregaPorRecibirDto> Deliveries);
+
 public sealed record CajaUnicaMedioDto(Guid PaymentMeansPublicId, string Code, decimal? Expected);
 
 /// <summary>Lo esperado de la sesión. 2026-12-03: <see cref="CashHidden"/>, cierre ciego sólo del efectivo (van los demás medios, sin el efectivo ni el total).</summary>
@@ -364,6 +393,20 @@ public sealed class SesionesClient(HttpClient http, CentralAuthClient auth)
         Enviar<MovimientoDeCajaDto>(HttpMethod.Post, $"{Base}/sessions/{sesion}/deliveries/{entrega}/receive", r, clave, null, ct);
 
     /// <summary>2026-12-01: la entrega vuelve entera a quien la entregó (la devuelve quien recibe o la retira quien entregó).</summary>
+    /// <summary>2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: qué salidas admite hoy el rechazo.</summary>
+    public Task<ResultadoDeInventario<PoliticaDeRechazoDeEntregasDto>> PoliticaDeRechazoAsync(CancellationToken ct = default) =>
+        Get<PoliticaDeRechazoDeEntregasDto>($"{Base}/pos-deliveries/rejection-policy", ct);
+
+    /// <summary>2026-12-19: las entregas del punto de venta por recibir de las oficinas del alcance (Cajas del día).</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<EntregasDelPuntoDeVentaDeLaOficinaDto>>> EntregasDelPuntoDeVentaPorRecibirAsync(CancellationToken ct = default) =>
+        Get<IReadOnlyList<EntregasDelPuntoDeVentaDeLaOficinaDto>>($"{Base}/pos-deliveries/pending", ct);
+
+    /// <summary>2026-12-19: rechaza una entrega del punto de venta desde la sesión de la caja principal o, sin sesión, desde la oficina.</summary>
+    public Task<ResultadoDeInventario<RechazoDeEntregaDto>> RechazarEntregaDelPuntoDeVentaAsync(Guid? sesion, Guid entrega, RechazoDeEntregaRequest r,
+        ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<RechazoDeEntregaDto>(HttpMethod.Post, sesion is { } s ? $"{Base}/sessions/{s}/pos-deliveries/{entrega}/reject" : $"{Base}/pos-deliveries/{entrega}/reject",
+            r, clave, null, ct);
+
     public Task<ResultadoDeInventario<MovimientoDeCajaDto>> DevolverEntregaAsync(Guid entrega, DevolucionDeEntregaRequest r, ClaveDeOperacion clave,
         CancellationToken ct = default) =>
         Enviar<MovimientoDeCajaDto>(HttpMethod.Post, $"{Base}/sessions/deliveries/{entrega}/return", r, clave, null, ct);

@@ -130,8 +130,10 @@ public static class MatricesDeRecaudoYTesoreria
             H(PartidaClasificadaV1.Type, "Partida clasificada", "RB", [RolesDeRecaudo.ConceptoVario], RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.BancoRecaudo),
             H(PartidaDevueltaAlConsignanteV1.Type, "Partida devuelta al consignante", "RB", [RolesDeRecaudo.PartidasPorIdentificar, RolesDeRecaudo.PuenteDeDevolucion]),
             // 2026-12-01: la remesa que vuelve del banco a la bóveda acredita el efectivo en tránsito (antes el rol no se admitía y el movimiento no se contabilizaba).
+            // 2026-12-19: la recepción de un retiro del punto de venta (2026-12-01) y su rechazo (Caja.RechazoDeEntregasDelPuntoDeVenta) llevan la diferencia al
+            // cajero, al gasto o a sobrantes; antes no se listaban y la revisión de la regla no las veía.
             H(MovimientoDeCajaDeRecaudoRegistradoV1.Type, "Movimiento de caja", "MC", [RolesDeRecaudo.Caja, RolesDeRecaudo.Boveda], RolesDeRecaudo.PuenteDelPuntoDeVenta,
-                RolesDeRecaudo.EfectivoEnTransito),
+                RolesDeRecaudo.EfectivoEnTransito, RolesDeRecaudo.CuentaPorCobrarCajero, RolesDeRecaudo.GastoFaltante, RolesDeRecaudo.SobrantesDeCaja),
             H(MedioReclasificadoV1.Type, "Medio reclasificado", "MC", [RolesDeRecaudo.Caja],
                 RolesDeRecaudo.BancoRecaudo, RolesDeRecaudo.ChequesEnCanje, RolesDeRecaudo.MedioPorCobrar),
             // 2026-12-04: la diferencia y el ajuste de un medio que no es efectivo llevan el rol de ese medio (banco, cheques, medio por cobrar).

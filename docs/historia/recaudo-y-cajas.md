@@ -76,6 +76,10 @@
     (`CheckCashMovementQuery`, `CheckCashBankDepositQuery`, con lo que entraría) y, si falla después del traspaso, devuelve el efectivo al punto de venta
     (`CoverLinkedCashSessionCommand`); la nota crédito (`ConReintegrosCubiertosAsync`) devuelve a Recaudo lo traído si no se confirma. La cifra por
     traspasar la da el punto de venta con el mismo criterio con que traspasa (`GetLinkedCashToSweepQuery`, el medio efectivo principal).
+  - **Rechazar una entrega del punto de venta (2026-12-19)**: `Caja.RechazoDeEntregasDelPuntoDeVenta` (RCD, lista, **vacía** de fábrica = no se rechaza) deja a la caja
+    principal o a un supervisor (`Receipts.Session.RejectPosDelivery`, nunca quien entregó) rechazar entera y una vez la entrega que no llegó: vuelve a la caja
+    del punto de venta al abrir su siguiente sesión (`BaseIncome`), entra a la caja fuerte contada o queda como faltante del cajero (`RCD_PosDeliveryRejections`,
+    `RejectPosDeliveryCommand`). Migración aditiva `RechazoDeEntregasDelPuntoDeVenta`.
   - Receta: `docs/manual/mi-caja-y-arqueo.md`.
   - **Egresos de caja simples (2026-12-10, pedido del dueño)**: el gasto en efectivo sale sólo por Recaudo (egreso vario). Camino 1, concepto de gasto
     con tope y, opcional, **IVA incluido** (`RCD_MiscConcepts.VatRate`; la caja lo separa con `ReglasDeEgresoDeCaja.IvaIncluido` y lo lleva al rol opcional

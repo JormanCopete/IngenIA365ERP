@@ -156,7 +156,11 @@
         _cajas = (r.Value ?? []).Where(c => c.IsActive)
             .OrderByDescending(c => c.OpenableByMe == true && c.CashierNames is { Count: > 0 })
             .Select(c => new OpcionDeCaja(c.CashRegisterPublicId, $"{c.Code} · {c.Name}", c.OpenSession?.CashierName,
-                OpcionDeCaja.Para(c.OpenableByMe, c.CashierNames))).ToList();
+                OpcionDeCaja.Para(c.OpenableByMe, c.CashierNames),
+                // 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: la caja principal rechazó una entrega diciendo que el dinero quedó en esta caja.
+                c.RejectedDeliveryToReturn is > 0m and var devuelto
+                    ? $"Al abrir vuelven a esta caja {devuelto:N0} de una entrega que la caja principal rechazó porque el dinero quedó aquí. Entran aparte de la base: no los cuente en ella."
+                    : null)).ToList();
     }
 
     private async Task AbrirAsync(BaseDeApertura pedido)

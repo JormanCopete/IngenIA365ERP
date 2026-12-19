@@ -521,3 +521,28 @@ total), lo traído vuelve a Recaudo con un traspaso por ese valor (`CajaUnica.Co
   por traspasar tampoco lo cuenta.
 - **Sin acceso a la caja de Recaudo.** Si quien confirma no tiene acceso a la caja de Recaudo de esa oficina, el sistema no puede traer el
   efectivo y la nota lo dice: que la confirme alguien con acceso, o que se devuelva por otro medio.
+
+## Rechazar una entrega del punto de venta que no llegó (2026-12-19)
+
+Con `Caja.PuntoDeVentaEntregaALaCajaPrincipal`, cuando la caja del punto de venta retira o cierra «a la caja principal», la entrega queda por recibir en
+la caja principal y la bloquea al cerrar. Si el dinero **nunca le llegó** (el cajero se equivocó de destino, se lo dio a otra persona o lo dejó en su
+cajón), la caja principal no tiene que recibir lo que no tiene: con `Caja.RechazoDeEntregasDelPuntoDeVenta` la **rechaza** y dice dónde quedó.
+
+- **Parámetro**: `Caja.RechazoDeEntregasDelPuntoDeVenta` (Recaudo → Configuración → Parámetros), una lista con las salidas que admite la cooperativa.
+  **Vacía de fábrica: no se rechaza nada** y todo sigue como antes.
+- **Quién**: el cajero de la caja principal, en Mi caja («Rechazar» junto a la entrega), o un supervisor en «Cajas del día» (panel «Entregas del punto de
+  venta sin recibir»), aunque la caja principal no esté abierta. Hace falta el permiso `Receipts.Session.RejectPosDelivery`. **Nunca quien entregó**,
+  aunque la cooperativa tenga «una persona hace todo».
+- **Reglas**: la entrega se rechaza **entera** y **una sola vez**; rechazada, ya no se puede recibir. El motivo es obligatorio (10 caracteres o más). La
+  contabilidad va con la fecha del rechazo. Sólo entregas del punto de venta, nunca las de la caja única.
+
+| Lo que pasó | Salida | Qué hace el ERP | Contabilidad |
+|---|---|---|---|
+| El dinero quedó en el cajón del punto de venta | «Quedó en la caja del cajero» (`VuelveALaCaja`) | Al abrir la **siguiente sesión de esa misma caja** entra como ingreso de base «Entrega rechazada por la caja principal (n.º …)». La pantalla de apertura avisa: cuente la base **sin** ese valor | El espejo exacto del retiro: puente del punto de venta contra la caja |
+| El cajero lo llevó a la caja fuerte | «Está en la caja fuerte» (`CajaFuerte`) | Entra a la caja fuerte contado billete por billete. Lo registra un **custodio** de la caja fuerte | Caja fuerte (lo contado) contra el puente (lo retirado); la diferencia al cajero o al gasto, como en `Caja.FaltanteDelArqueoSencillo`, o a sobrantes |
+| Nadie tiene el dinero | «A cargo del cajero» (`ACargoDelCajero`) | Queda como **faltante del cajero** del punto de venta, en «Faltantes y sobrantes» | Cuenta por cobrar al cajero (tercero: el cajero) contra el puente |
+| El dinero sí llegó | — | Se recibe como siempre («Recibir») | — |
+| La caja principal no abrió o ya cerró | Cualquiera | El supervisor la rechaza desde «Cajas del día» | Igual que arriba |
+
+Pendiente: la contadora valida la contrapartida de la salida «caja fuerte»; la autorización de descuento por nómina de un faltante que nace de un rechazo
+todavía no se adjunta desde «Faltantes y sobrantes».

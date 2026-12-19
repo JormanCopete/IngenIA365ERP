@@ -50,6 +50,11 @@
                 <Boton Texto="Retirar la entrega" Variante="VarianteDeBoton.Plano" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Retirar.InvokeAsync(e))" />
             }
         </PermissionGate>
+        @if (e is { Incoming: true, FromPointOfSale: true })
+        {
+            @* 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: la entrega que no llegó se rechaza y se dice dónde quedó el dinero. *@
+            <RechazoDeEntregaDelPuntoDeVenta Entrega="@e" SessionPublicId="@Sesion.PublicId" Disabled="@Estado.Guardado.Activa" OnRechazada="@Estado.CargarAsync" />
+        }
     </div>
 }
 

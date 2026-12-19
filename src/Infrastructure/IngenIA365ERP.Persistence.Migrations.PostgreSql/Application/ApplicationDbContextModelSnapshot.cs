@@ -24724,6 +24724,12 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<int?>("ReclassifiedPaymentId")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("ReturnDocumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReturnRequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("SourcePaymentMeansId")
                         .HasColumnType("integer");
 
@@ -24782,6 +24788,12 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasDatabaseName("UK_INV_CashMovementDetails_PublicId");
 
                     b.HasIndex("ReclassifiedPaymentId");
+
+                    b.HasIndex("ReturnDocumentId");
+
+                    b.HasIndex("ReturnRequestedAt")
+                        .HasDatabaseName("IX_INV_CashMovementDetails_ReturnRequestedAt")
+                        .HasFilter("\"ReturnRequestedAt\" IS NOT NULL");
 
                     b.HasIndex("SourcePaymentMeansId");
 
@@ -68131,7 +68143,10 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
-                    b.Property<int>("CashCountLineId")
+                    b.Property<int?>("BranchId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CashCountLineId")
                         .HasColumnType("integer");
 
                     b.Property<int>("CashierPersonId")
@@ -68159,6 +68174,9 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.Property<Guid?>("PayrollDeductionAuthorizationAttachmentPublicId")
                         .HasColumnType("uuid");
 
+                    b.Property<int?>("PosDeliveryRejectionId")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
 
@@ -68180,13 +68198,20 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BranchId");
+
                     b.HasIndex("CashCountLineId")
                         .IsUnique()
                         .HasDatabaseName("UK_RCD_CashierReceivables_CashCountLineId")
-                        .HasFilter("\"IsDeleted\" = FALSE");
+                        .HasFilter("\"IsDeleted\" = FALSE AND \"CashCountLineId\" IS NOT NULL");
 
                     b.HasIndex("CashierPersonId")
                         .HasDatabaseName("IX_RCD_CashierReceivables_CashierPersonId");
+
+                    b.HasIndex("PosDeliveryRejectionId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_CashierReceivables_PosDeliveryRejectionId")
+                        .HasFilter("\"IsDeleted\" = FALSE AND \"PosDeliveryRejectionId\" IS NOT NULL");
 
                     b.HasIndex("PublicId")
                         .IsUnique()
@@ -68624,6 +68649,116 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                     b.HasIndex("ReopenedByUserId");
 
                     b.ToTable("RCD_DayCloseReopenings", "dbo");
+                });
+
+            modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Receipts.Sessions.PosDeliveryRejection", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("BranchId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("CashSessionId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("CountedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeletedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Outcome")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PosCashierUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PosMovementDocumentPublicId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PosMovementNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("PublicId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("RejectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RejectedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int?>("VaultMovementId")
+                        .HasColumnType("integer");
+
+                    b.Property<uint>("xmin")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BranchId")
+                        .HasDatabaseName("IX_RCD_PosDeliveryRejections_BranchId");
+
+                    b.HasIndex("CashSessionId");
+
+                    b.HasIndex("PosCashierUserId");
+
+                    b.HasIndex("PosMovementDocumentPublicId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_PosDeliveryRejections_PosMovementDocumentPublicId")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique()
+                        .HasDatabaseName("UK_RCD_PosDeliveryRejections_PublicId");
+
+                    b.HasIndex("RejectedByUserId");
+
+                    b.HasIndex("VaultMovementId");
+
+                    b.ToTable("RCD_PosDeliveryRejections", "dbo");
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Receipts.Vaults.Vault", b =>
@@ -79893,6 +80028,11 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasForeignKey("ReclassifiedPaymentId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Inventory.Documents.InventoryDocument", null)
+                        .WithMany()
+                        .HasForeignKey("ReturnDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("IngenIA365ERP.Domain.Entities.Core.Payments.PaymentMeans", null)
                         .WithMany()
                         .HasForeignKey("SourcePaymentMeansId")
@@ -87648,17 +87788,26 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashierReceivable", b =>
                 {
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashCountLine", null)
                         .WithMany()
                         .HasForeignKey("CashCountLineId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("IngenIA365ERP.Domain.Entities.Core.Person", null)
                         .WithMany()
                         .HasForeignKey("CashierPersonId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.PosDeliveryRejection", null)
+                        .WithMany()
+                        .HasForeignKey("PosDeliveryRejectionId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CollectionPointDay", b =>
@@ -87737,6 +87886,37 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Application
                         .HasForeignKey("ReopenedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Receipts.Sessions.PosDeliveryRejection", b =>
+                {
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Core.Branch", null)
+                        .WithMany()
+                        .HasForeignKey("BranchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSession", null)
+                        .WithMany()
+                        .HasForeignKey("CashSessionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Security.User", null)
+                        .WithMany()
+                        .HasForeignKey("PosCashierUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Security.User", null)
+                        .WithMany()
+                        .HasForeignKey("RejectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("IngenIA365ERP.Domain.Entities.Receipts.Vaults.VaultMovement", null)
+                        .WithMany()
+                        .HasForeignKey("VaultMovementId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Receipts.Vaults.Vault", b =>
