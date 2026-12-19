@@ -36,6 +36,9 @@ public sealed class PreferenciasClient(
     /// <summary>2026-11-23: cómo imprime la caja el recibo al confirmarlo (<c>preguntar</c> | <c>tirilla</c> | <c>carta</c>).</summary>
     public const string ClaveImpresionReciboCaja = "recaudo.caja.impresion";
 
+    /// <summary>Feature 037: las vistas guardadas del auxiliar por usuario y módulo.</summary>
+    public const string ClaveVistasAuxiliarPorUsuario = "contabilidad.auxiliar-usuario-modulo.vistas";
+
     /// <summary>
     /// Feature 022 (T031): si Enter pasa al siguiente campo según lo guardado en este navegador (encendido por defecto, Q3).
     /// No toca la red.
@@ -234,7 +237,11 @@ public sealed record PreferenciasUsuarioRespuesta(
     string HojaEstadoDeCuenta = "vertical",
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
-    IReadOnlyList<string>? ColumnasComprobantes = null);
+    IReadOnlyList<string>? ColumnasComprobantes = null,
+    IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null);
+
+/// <summary>Feature 037: una vista guardada de un informe (nombre y filtros en forma de dirección, sin fechas).</summary>
+public sealed record VistaGuardadaDto(string Nombre, string Consulta);
 
 /// <summary>2026-11-10: un acceso directo del tablero (la clave <c>ui.accesos</c>): la ruta y, si el usuario los eligió, nombre, ícono y color.</summary>
 public sealed record AccesoDirecto(string Ruta, string? Nombre = null, string? Icono = null, string? Color = null);

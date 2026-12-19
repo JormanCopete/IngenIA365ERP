@@ -64,7 +64,7 @@ public sealed class UserModuleLedgerQueryValidator : AbstractValidator<UserModul
             .WithMessage($"Se agrupa hasta por {A.MaximoDeAgrupamientos} niveles.");
         RuleFor(x => x.Filtros.Detail).Must(d => string.IsNullOrWhiteSpace(d) || A.EsDetalle(d.Trim()))
             .WithMessage("El detalle es summary, voucher o line.");
-        RuleFor(x => x.Filtros.Columns).Must(c => A.Partes(c).All(A.EsColumna))
+        RuleFor(x => x.Filtros.Columns).Must(c => c?.Trim() == A.Ninguna || A.Partes(c).All(A.EsColumna))
             .WithMessage("Las columnas son: " + string.Join(", ", A.Columnas.Select(a => a.Codigo)) + ".");
         RuleFor(x => x.Filtros.Modules).Must(m => A.Partes(m).All(c => ModuloContable.EsValido(c.ToUpperInvariant())))
             .WithMessage("Los módulos son: " + string.Join(", ", ModuloContable.Codigos) + ".");
