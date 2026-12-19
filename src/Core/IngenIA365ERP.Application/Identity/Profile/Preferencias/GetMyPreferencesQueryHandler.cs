@@ -72,7 +72,26 @@ public sealed class GetMyPreferencesQueryHandler(
             ColumnasComprobantes: LeerFavoritos(Valor(UserSettingKeys.ColumnasComprobantes), centralUserId),
             // Feature 036 (T400): las ventanas nuevas del usuario; un código que ya no exista se deja de lado (sin fila = ninguna).
             VentanasNuevas: LeerFavoritos(Valor(UserSettingKeys.VentanasNuevas), centralUserId)
-                .Where(Domain.Platform.VentanasNuevas.EsCodigo).Distinct(StringComparer.Ordinal).ToList()));
+                .Where(Domain.Platform.VentanasNuevas.EsCodigo).Distinct(StringComparer.Ordinal).ToList(),
+            // Feature 037: las vistas guardadas del auxiliar por usuario y módulo; una que ya no valga se deja de lado.
+            VistasAuxiliarPorUsuario: LeerVistas(Valor(UserSettingKeys.VistasAuxiliarPorUsuario), centralUserId)));
+    }
+
+    private IReadOnlyList<VistaGuardadaDto> LeerVistas(string? json, Guid centralUserId)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            var vistas = JsonSerializer.Deserialize<List<VistaGuardadaDto>>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+            return vistas.Where(v => v is not null && Domain.Accounting.AuxiliarPorUsuario.EsNombreDeVista(v.Nombre)
+                                     && Domain.Accounting.AuxiliarPorUsuario.EsConsultaDeVista(v.Consulta))
+                .Take(Domain.Accounting.AuxiliarPorUsuario.MaximoDeVistas).ToList();
+        }
+        catch (JsonException ex)
+        {
+            logger.LogWarning(ex, "Vistas del auxiliar ilegibles para el usuario central {UsuarioId}; se devuelve lista vacía.", centralUserId);
+            return [];
+        }
     }
 
     private IReadOnlyList<AccesoDirectoDto> LeerAccesos(string? json, Guid centralUserId)
