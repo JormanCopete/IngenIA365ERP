@@ -46,12 +46,12 @@ public sealed class ConsultaDelAuxiliar
 
     public static readonly IReadOnlyList<VistaRapida> VistasRapidas =
     [
-        new("Por módulo", "Cada cuenta con su saldo inicial, lo de cada módulo y su saldo final.", "groupBy=account,module&detail=summary&summaries=1"),
+        new("Por módulo", "Cada cuenta con su saldo inicial, lo de cada módulo y su saldo final.", "groupBy=account,module&detail=summary&summaries=true"),
         new("Comprobantes de la caja", "Saldo inicial, cada comprobante con su saldo corrido y saldo final.", "groupBy=account&detail=voucher"),
         new("Por día", "El saldo de cada día encadenado con el siguiente.", "groupBy=account,day&detail=summary"),
-        new("Por usuario y módulo", "Lo que movió cada usuario en cada módulo, con su neto.", "groupBy=account,user,module&detail=summary&summaries=1"),
+        new("Por usuario y módulo", "Lo que movió cada usuario en cada módulo, con su neto.", "groupBy=account,user,module&detail=summary&summaries=true"),
         new("Fuera de Recaudo y Comercial", "Sólo lo que movieron los demás módulos (ajustes, comprobantes manuales…).", "modules=REC,INV&modulesMode=exclude&groupBy=user&detail=voucher"),
-        new("Por usuario con comprobantes", "Cada usuario con sus comprobantes y su total.", "groupBy=user&detail=voucher&summaries=1"),
+        new("Por usuario con comprobantes", "Cada usuario con sus comprobantes y su total.", "groupBy=user&detail=voucher&summaries=true"),
         new("Líneas por día y usuario", "Cada línea, por día y usuario, con tercero y descripción.", "groupBy=day,user&detail=line"),
     ];
 
@@ -87,7 +87,7 @@ public sealed class ConsultaDelAuxiliar
         ["detail"] = Detalle,
         // Vacía no es lo mismo que sin elegir: «ninguna» viaja como «-» y la API la lee como ninguna.
         ["columns"] = Detalle == "summary" ? null : ColumnasElegidas.Count == 0 ? "-" : string.Join(',', ColumnasElegidas),
-        ["summaries"] = Resumenes ? "1" : null,
+        ["summaries"] = Resumenes ? "true" : null,
     };
 
     /// <summary>Todo, con las fechas: la dirección de la página y la consulta de la API.</summary>
