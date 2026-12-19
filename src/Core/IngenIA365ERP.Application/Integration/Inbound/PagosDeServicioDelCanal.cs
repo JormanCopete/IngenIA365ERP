@@ -122,8 +122,9 @@ public sealed record CatalogoDeServiciosDelCanalDto(IReadOnlyList<VehiculoDelCan
 
 /// <param name="PreciosPorServicio">El precio de cada servicio de facturación para ese vehículo, por código: el pactado de su suscripción o, si no
 /// tiene, el de Comercial con impuestos (2026-12-16). Un servicio de facturación sin precio aquí no se puede pagar en la app.</param>
+/// <param name="Combos">Los servicios que juntos cuestan menos (promoción «Precio de paquete» de Comercial).</param>
 public sealed record VehiculoDelCanalDto(string Placa, string NumeroInterno, string? Lateral,
-    IReadOnlyDictionary<string, decimal> PreciosPorServicio);
+    IReadOnlyDictionary<string, decimal> PreciosPorServicio, IReadOnlyList<ComboDelCanalDto> Combos);
 
 /// <param name="Codigo">El que la app manda en <c>servicio</c>.</param>
 /// <param name="Tipo"><c>Facturacion</c> o <c>Recaudo</c>: la app lo manda en <c>tipo</c>.</param>
@@ -185,17 +186,26 @@ public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext d
             ? new Dictionary<Guid, decimal>()
             : await precioDeComercial.DeAsync(habilitada.Id, servicios.Values.Select(s => s.ProductPublicId).Distinct().ToList(), hoy, ct);
 
-        var lista = vehiculos.Select(v =>
+        var lista = new List<VehiculoDelCanalDto>(vehiculos.Count);
+        foreach (var v in vehiculos)
         {
+            var pactados = new Dictionary<int, decimal>();
             var precios = new Dictionary<string, decimal>(StringComparer.Ordinal);
             foreach (var (servicioId, codigos) in codigosPorServicio)
                 if (servicios.TryGetValue(servicioId, out var s) && deComercial.TryGetValue(s.ProductPublicId, out var general))
                     foreach (var codigo in codigos) precios[codigo] = general;
             foreach (var s in suscripciones.Where(x => x.VehicleId == v.Id))
                 if (s.Prices.FirstOrDefault(p => !p.IsDeleted && p.VigenteEn(hoy)) is { } precio && codigosPorServicio.TryGetValue(s.ServiceId, out var codigos))
+                {
+                    pactados[s.ServiceId] = precio.Price;
                     foreach (var codigo in codigos) precios[codigo] = precio.Price;
-            return new VehiculoDelCanalDto(v.Plate, v.InternalNumber, v.RadioCode, precios);
-        }).ToList();
+                }
+            var porPreciar = codigosPorServicio.Where(x => servicios.ContainsKey(x.Key))
+                .Select(x => new ServicioPorPreciar(x.Value[0], servicios[x.Key].Name, servicios[x.Key].ProductPublicId,
+                    pactados.TryGetValue(x.Key, out var pactado) ? pactado : null)).ToList();
+            var combos = await precioDeComercial.CombosAsync(habilitada.Id, porPreciar, precios, hoy, ct);
+            lista.Add(new VehiculoDelCanalDto(v.Plate, v.InternalNumber, v.RadioCode, precios, combos));
+        }
         var destino = await (from c in db.ChannelPublishedConcepts.AsNoTracking()
                              join d in db.ChannelPaymentDestinations.AsNoTracking() on c.DestinationId equals (int?)d.Id
                              where c.Kind == Domain.Enums.Channel.ConceptKind.VehicleService && !c.IsDeleted && d.IsActive && !d.IsDeleted
@@ -210,7 +220,8 @@ public sealed class GetChannelServiceCatalogQueryHandler(IApplicationDbContext d
 
 /// <summary>
 /// La clave de un renglón de servicio en un pago del canal: <c>SERVICE:{F|R}:{código}:{vehículo}</c> (F facturación, R recaudo; el vehículo es la
-/// placa, el lateral o el número interno, y puede ir vacío en recaudo). Nunca va al aviso de pago de Recaudo: un pago de servicios es aparte.
+/// placa, el lateral o el número interno, y puede ir vacío en recaudo). Un combo lleva los códigos unidos por «+» (<see cref="CombosDeServicios"/>)
+/// y es un solo renglón, un solo registro y una sola factura. Nunca va al aviso de pago de Recaudo: un pago de servicios es aparte.
 /// </summary>
 public static class ClaveDeServicioDelCanal
 {

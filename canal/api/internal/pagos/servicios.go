@@ -74,6 +74,14 @@ func armarItemsDeServicio(pedidos []PedidoDeItem, c erp.CatalogoDeServicios) ([]
 		if p.Modalidad != "Due" || p.Eleccion != nil {
 			return nil, erp.Destino{}, errConcepto("ModalidadNoAdmitida", "Este servicio se paga por su valor.", p.Clave, nil)
 		}
+		if tipo == erp.TipoFacturacion && strings.Contains(codigo, erp.SeparadorDeCombo) {
+			item, e := armarCombo(p, codigo, vehiculo, c.Vehiculos)
+			if e != nil {
+				return nil, erp.Destino{}, e
+			}
+			items = append(items, item)
+			continue
+		}
 		servicio := buscarServicio(c.Servicios, tipo, codigo)
 		if servicio == nil {
 			return nil, erp.Destino{}, noDisponible(p.Clave)
@@ -106,6 +114,27 @@ func armarItemsDeServicio(pedidos []PedidoDeItem, c erp.CatalogoDeServicios) ([]
 		items = append(items, Item{Clave: p.Clave, Tipo: TipoServicioDelVehiculo, Modalidad: p.Modalidad, Valor: p.Valor, Descripcion: descripcion})
 	}
 	return items, *c.Destino, nil
+}
+
+// armarCombo valida el renglón de un combo: el ERP lo ofrece hoy para ese vehículo y por ese precio.
+func armarCombo(p PedidoDeItem, codigo, vehiculo string, vehiculos []erp.VehiculoDelCatalogo) (Item, *sobre.Error) {
+	v := buscarVehiculo(vehiculos, vehiculo)
+	if v == nil {
+		return Item{}, errConcepto("VehiculoNoDisponible", "Ese vehículo no figura a tu nombre en la cooperativa.", p.Clave, nil)
+	}
+	for _, combo := range v.Combos {
+		if !strings.EqualFold(combo.Codigo, codigo) {
+			continue
+		}
+		esperado := int64(math.Round(combo.Precio))
+		if esperado <= 0 || p.Valor != esperado {
+			return Item{}, errConcepto("ValorInvalido", "El valor no coincide con el precio del combo. Actualiza la información.", p.Clave,
+				map[string]any{"expected": esperado})
+		}
+		return Item{Clave: p.Clave, Tipo: TipoServicioDelVehiculo, Modalidad: p.Modalidad, Valor: p.Valor,
+			Descripcion: fmt.Sprintf("%s · %s", combo.Nombre, v.Placa)}, nil
+	}
+	return Item{}, errConcepto("ComboNoDisponible", "Este combo ya no está disponible. Actualiza la información.", p.Clave, nil)
 }
 
 func buscarServicio(l []erp.ServicioDelCatalogo, tipo, codigo string) *erp.ServicioDelCatalogo {

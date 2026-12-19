@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   claveDeServicio,
+  combosAplicados,
   itemsDeServicios,
   problemaDelRenglon,
   SIN_PRECIO,
@@ -28,6 +29,22 @@ describe('servicios del vehículo', () => {
       { conceptKey: 'SERVICE:F:RADIO:ABC123', modality: 'Due', amount: 85000, prepaymentChoice: null },
       { conceptKey: 'SERVICE:R:SOAT:', modality: 'Due', amount: 350000, prepaymentChoice: null },
     ])
+  })
+
+  it('con los dos servicios del combo en el mismo vehículo, aplica el combo solo', () => {
+    const app: ServicioDelCatalogo = { codigo: 'APP', tipo: 'Facturacion', nombre: 'App', valorMaximo: null }
+    const combo = { codigo: 'APP+RADIO', nombre: 'Combo Radio + App', codigos: ['APP', 'RADIO'], precioNormal: 95000, precio: 90000 }
+    const conCombo = { ...taxi, preciosPorServicio: { RADIO: 85000, APP: 10000 }, combos: [combo] }
+    const otro = { ...conCombo, placa: 'XYZ987' }
+    const deRadio: RenglonElegido = { servicio: radio, vehiculo: conCombo, valor: '' }
+    const deApp: RenglonElegido = { servicio: app, vehiculo: conCombo, valor: '' }
+
+    expect(itemsDeServicios([deRadio, { servicio: soat, vehiculo: null, valor: '1000' }, deApp])).toEqual([
+      { conceptKey: 'SERVICE:F:APP+RADIO:ABC123', modality: 'Due', amount: 90000, prepaymentChoice: null },
+      { conceptKey: 'SERVICE:R:SOAT:', modality: 'Due', amount: 1000, prepaymentChoice: null },
+    ])
+    expect(combosAplicados([deRadio])).toEqual([])
+    expect(combosAplicados([deRadio, { ...deApp, vehiculo: otro }])).toEqual([])
   })
 
   it('un servicio facturable sin precio no se paga, aunque se escriba un valor', () => {
