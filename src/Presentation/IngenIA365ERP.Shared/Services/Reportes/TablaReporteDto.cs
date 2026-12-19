@@ -27,7 +27,17 @@ public sealed record DatoDeEncabezadoDto(string Etiqueta, System.Text.Json.JsonE
 /// <summary>La cooperativa que emite el informe: nombre y NIT con su dígito. (nuevo)</summary>
 public sealed record MembreteDeInformeDto(string Nombre, string? Nit);
 
-public sealed record FilaReporteDto(IReadOnlyList<System.Text.Json.JsonElement> Valores, string? Seccion, bool Resaltada);
+public sealed record FilaReporteDto(IReadOnlyList<System.Text.Json.JsonElement> Valores, string? Seccion, bool Resaltada)
+{
+    /// <summary>Feature 037: la profundidad de la fila en un informe agrupado (0 = arriba).</summary>
+    public int Nivel { get; init; }
+
+    /// <summary>Feature 037: <c>Detalle</c>, <c>Grupo</c> o <c>Subtotal</c> (por nombre); nulo en los informes de antes, que son todo detalle.</summary>
+    public string? Clase { get; init; }
+
+    public bool EsGrupo => Clase == "Grupo";
+    public bool EsSubtotal => Clase == "Subtotal";
+}
 
 public sealed record TablaReporteDto(
     string Titulo,

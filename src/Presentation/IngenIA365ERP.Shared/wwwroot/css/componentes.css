@@ -2100,3 +2100,14 @@ input[type="checkbox"], input[type="radio"] {
 .informe-compuesto .data-grid th.numero { text-align: center; }
 .informe-compuesto .data-grid tbody tr.resaltada td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
 .informe-compuesto .data-grid tfoot td { background: var(--acento-suave); font-weight: var(--peso-fuerte); }
+
+/* Feature 037: la tabla de un informe agrupado (TablaDeInforme), con los mismos colores del informe compuesto: el encabezado en la banda
+   del acento, el grupo de arriba y el total en el acento suave, los grupos interiores con la superficie alterna, el subtotal en ámbar. */
+.tabla-informe .e-grid .e-headercell { background: var(--acento); color: var(--acento-texto); }
+.tabla-informe .e-grid .e-headercell .e-headertext { color: inherit; font-weight: var(--peso-fuerte); }
+.tabla-informe .e-row.informe-grupo > td,
+.tabla-informe .e-row.informe-total > td { background: var(--acento-suave); font-weight: var(--peso-fuerte); }
+.tabla-informe .e-row.informe-grupo-interior > td { background: var(--superficie-0); font-weight: var(--peso-medio); }
+.tabla-informe .e-row.informe-subtotal > td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
+.tabla-informe .e-row.informe-total > td { border-top: 2px solid var(--acento); }
+.tabla-informe .e-rowcell { font-variant-numeric: tabular-nums; }

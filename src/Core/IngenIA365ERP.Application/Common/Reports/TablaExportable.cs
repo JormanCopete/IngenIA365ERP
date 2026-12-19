@@ -145,4 +145,28 @@ public sealed record TablaExportable(
 }
 
 /// <summary>Una fila: un valor por columna. <see cref="Seccion"/> agrupa (puede ser nula).</summary>
-public sealed record FilaExportable(IReadOnlyList<object?> Valores, string? Seccion = null, bool Resaltada = false);
+public sealed record FilaExportable(IReadOnlyList<object?> Valores, string? Seccion = null, bool Resaltada = false)
+{
+    /// <summary>
+    /// Feature 037 (2026-12-19): la profundidad de la fila en un informe agrupado (0 = el grupo de arriba). Los archivos sangran la primera
+    /// columna por nivel y el Excel deja las filas plegables. 0 en los demás informes: nada cambia para ellos. (nuevo)
+    /// </summary>
+    public int Nivel { get; init; }
+
+    /// <summary>Feature 037: si la fila es un grupo, el subtotal de un grupo o un renglón de detalle (el de siempre). (nuevo)</summary>
+    public ClaseDeFila Clase { get; init; }
+}
+
+/// <summary>
+/// Feature 037 (2026-12-19): la clase de una fila de un informe agrupado. Viaja en JSON <b>por nombre</b>, como <see cref="TipoDeColumna"/>,
+/// porque la pantalla la lee como texto. (nuevo)
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum ClaseDeFila
+{
+    Detalle = 0,
+    /// <summary>El encabezado de un grupo con sus cifras (débitos, créditos, neto y, si aplica, saldos).</summary>
+    Grupo = 1,
+    /// <summary>El cierre de un grupo (el saldo final de una cuenta, por ejemplo).</summary>
+    Subtotal = 2,
+}

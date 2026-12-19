@@ -141,6 +141,13 @@ public static class UserSettingKeys
     /// </summary>
     public const string ColumnasComprobantes = "contabilidad.comprobantes.columnas";
 
+    /// <summary>
+    /// Feature 037 (2026-12-19): las vistas guardadas del «Auxiliar por usuario y módulo», JSON <c>[{nombre, consulta}]</c> con hasta
+    /// <see cref="Accounting.AuxiliarPorUsuario.MaximoDeVistas"/> vistas; la consulta sólo con las claves de
+    /// <see cref="Accounting.AuxiliarPorUsuario.ClavesDeVista"/> (sin fechas). Sin fila = ninguna.
+    /// </summary>
+    public const string VistasAuxiliarPorUsuario = "contabilidad.auxiliar-usuario-modulo.vistas";
+
     /// <summary>Claves cuyo valor NO depende de la cooperativa.</summary>
     public static readonly IReadOnlySet<string> Globales =
         new HashSet<string>(StringComparer.Ordinal) { Tema, Densidad, Escala, Contraste, EnterAvanza };
@@ -151,6 +158,7 @@ public static class UserSettingKeys
         {
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento,
             TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ColumnasHojaEstadoDeCuenta, HojaEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
+            VistasAuxiliarPorUsuario,
         };
 
     public static bool EsValida(string clave) =>

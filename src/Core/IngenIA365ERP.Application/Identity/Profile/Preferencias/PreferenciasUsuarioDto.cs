@@ -37,7 +37,11 @@ public sealed record PreferenciasUsuarioDto(
     string HojaEstadoDeCuenta = "vertical",
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
-    IReadOnlyList<string>? ColumnasComprobantes = null);
+    IReadOnlyList<string>? ColumnasComprobantes = null,
+    IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null);
+
+/// <summary>Feature 037: una vista guardada de un informe: su nombre y los filtros y agrupamientos en forma de dirección (sin fechas).</summary>
+public sealed record VistaGuardadaDto(string Nombre, string Consulta);
 
 /// <summary>Un acceso directo del tablero: la ruta de la opción y, si el usuario los eligió, su nombre, ícono y color.</summary>
 public sealed record AccesoDirectoDto(string Ruta, string? Nombre = null, string? Icono = null, string? Color = null);

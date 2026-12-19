@@ -1,0 +1,124 @@
+@using IngenIA365ERP.Shared.Services.Reportes
+@using IngenIA365ERP.Shared.Components.Shared
+@* Feature 037 (2026-12-19): la tabla de un informe agrupado del servidor (el auxiliar por usuario y módulo) sobre SfTreeGrid. Recibe la
+   tabla tal cual (TablaReporteDto): cada fila trae su nivel y su clase, y las columnas ocultas _id y _padre dicen cómo se cuelgan. Los
+   grupos se abren y se cierran, van sombreados y en negrita como en el PDF, y el total va al final. No suma, no ordena ni filtra: el
+   servidor ya armó las cifras y la pantalla las muestra tal como salen en los archivos. Un clic (o Enter) en una fila la entrega en
+   AlElegir. El encabezado, los bloques y las notas los sigue pintando TablaDeReporte.
+   En release va con los componentes de Reportes, sin el kit de la 036. *@
+
+<IndicadorDeCarga Cargando="@Cargando">
+    @if (Error is { Length: > 0 } error)
+    {
+        <div class="aviso aviso-error" role="alert">@error</div>
+    }
+    @if (Tabla is null || Tabla.Filas.Count == 0)
+    {
+        <p class="texto-apoyo">@(Cargando ? "" : SinFilas)</p>
+    }
+    else
+    {
+        <div class="tabla-informe">
+            <SfTreeGrid @key="@Tabla" TValue="FilaDeInforme" DataSource="@_filas" IdMapping="@nameof(FilaDeInforme.Id)"
+                        ParentIdMapping="@nameof(FilaDeInforme.Padre)" TreeColumnIndex="0" AllowSorting="false" AllowFiltering="false"
+                        EnableCollapseAll="@Recogido" AllowSelection="true" EnableHover="true">
+                <TreeGridEvents TValue="FilaDeInforme" RowDataBound="@AlPintarFila" RowSelected="@AlSeleccionarAsync" />
+                <TreeGridColumns>
+                    @foreach (var (col, i, n) in _columnas)
+                    {
+                        var indice = i;
+                        <TreeGridColumn Uid="@($"c{n}")" Field="@nameof(FilaDeInforme.Id)" HeaderText="@col.Nombre"
+                                        TextAlign="@(col.EsNumerica ? TextAlign.Right : TextAlign.Left)"
+                                        HeaderTextAlign="@(col.EsNumerica ? TextAlign.Right : TextAlign.Left)">
+                            <Template>
+                                @{ var fila = (FilaDeInforme)context; }
+                                @fila.Texto(indice, col.Tipo)
+                            </Template>
+                        </TreeGridColumn>
+                    }
+                </TreeGridColumns>
+            </SfTreeGrid>
+        </div>
+    }
+</IndicadorDeCarga>
+
+@code {
+    /// <summary>Una fila del árbol: su Id y su padre (de las columnas ocultas), su clase y la fila del servidor.</summary>
+    public sealed class FilaDeInforme(string id, string? padre, string clase, FilaReporteDto fila)
+    {
+        public string Id { get; } = id;
+        public string? Padre { get; } = padre;
+        public string Clase { get; } = clase;
+        public FilaReporteDto Fila { get; } = fila;
+
+        public string Texto(int indice, string tipo) => indice < Fila.Valores.Count ? TablaReporteDto.Texto(Fila.Valores[indice], tipo) : "";
+    }
+
+    public const string ClaveId = "_id";
+    public const string ClavePadre = "_padre";
+    public const string IdDelTotal = "_total";
+
+    /// <summary>La tabla del servidor, con <c>_id</c> y <c>_padre</c> entre sus columnas ocultas.</summary>
+    [Parameter, EditorRequired] public TablaReporteDto? Tabla { get; set; }
+
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Lo que salió mal al traer el informe.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    [Parameter] public string SinFilas { get; set; } = "Sin movimientos para estos filtros.";
+
+    /// <summary>Empieza con los grupos cerrados.</summary>
+    [Parameter] public bool Recogido { get; set; }
+
+    /// <summary>La fila elegida (no se entrega la de total).</summary>
+    [Parameter] public EventCallback<FilaReporteDto> AlElegir { get; set; }
+
+    private List<FilaDeInforme> _filas = [];
+    private List<(ColumnaReporteDto Col, int Indice, int Orden)> _columnas = [];
+    private TablaReporteDto? _armada;
+
+    /// <summary>Las filas del árbol: las del servidor con su Id y su padre, y el total como una raíz más al final.</summary>
+    public static List<FilaDeInforme> Filas(TablaReporteDto tabla)
+    {
+        var filas = new List<FilaDeInforme>(tabla.Filas.Count + 1);
+        for (var i = 0; i < tabla.Filas.Count; i++)
+        {
+            var f = tabla.Filas[i];
+            var id = TablaDeReporte.Oculto(tabla, f, ClaveId) ?? $"_f{i}";
+            var padre = TablaDeReporte.Oculto(tabla, f, ClavePadre);
+            filas.Add(new FilaDeInforme(id, string.IsNullOrEmpty(padre) ? null : padre, f.Clase ?? "Detalle", f));
+        }
+        if (tabla.Totales is { } t) filas.Add(new FilaDeInforme(IdDelTotal, null, "Total", t));
+        return filas;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_armada, Tabla)) return;
+        _armada = Tabla;
+        _filas = Tabla is null ? [] : Filas(Tabla);
+        _columnas = [];
+        if (Tabla is null) return;
+        var orden = 0;
+        for (var i = 0; i < Tabla.Columnas.Count; i++)
+            if (!Tabla.Columnas[i].EsOculta) _columnas.Add((Tabla.Columnas[i], i, orden++));
+    }
+
+    /// <summary>La clase de la fila: el grupo de arriba, un grupo interior, el subtotal (ámbar), el total o el detalle.</summary>
+    public static string ClaseCss(FilaDeInforme fila) => fila.Clase switch
+    {
+        "Total" => "informe-total",
+        "Grupo" => fila.Fila.Nivel == 0 ? "informe-grupo" : "informe-grupo-interior",
+        "Subtotal" => "informe-subtotal",
+        _ => fila.Fila.Resaltada ? "informe-subtotal" : "informe-detalle",
+    };
+
+    private void AlPintarFila(RowDataBoundEventArgs<FilaDeInforme> e)
+    {
+        if (e.Data is { } fila) e.Row.AddClass([ClaseCss(fila)]);
+    }
+
+    private Task AlSeleccionarAsync(RowSelectEventArgs<FilaDeInforme> e) =>
+        AlElegir.HasDelegate && e.Data is { } fila && fila.Id != IdDelTotal ? AlElegir.InvokeAsync(fila.Fila) : Task.CompletedTask;
+}
