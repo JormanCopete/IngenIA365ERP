@@ -178,7 +178,11 @@ internal static class DisenoDeInformeEnWord
                     conSiguiente: true)));
         t.Append(cabeza);
 
-        foreach (var f in tabla.Filas) t.Append(Fila(f, f.Seccion, f.Resaltada, f.Resaltada ? DisenoDeInformeCompuesto.FondoResaltado : null));
+        // Feature 037: los grupos van sombreados y en negrita; el subtotal, en ámbar como un renglón resaltado.
+        foreach (var f in tabla.Filas)
+            t.Append(Fila(f, f.Seccion, f.Resaltada || f.Clase != ClaseDeFila.Detalle,
+                f.Resaltada || f.Clase == ClaseDeFila.Subtotal ? DisenoDeInformeCompuesto.FondoResaltado
+                : f.Clase == ClaseDeFila.Grupo ? (f.Nivel == 0 ? DisenoDeInformeCompuesto.FondoTotal : DisenoDeInformeCompuesto.FondoDeGrupo) : null));
         if (tabla.Totales is { } tot) t.Append(Fila(tot, string.Empty, true, DisenoDeInformeCompuesto.FondoTotal));
         return t;
 
@@ -190,7 +194,9 @@ internal static class DisenoDeInformeEnWord
             for (var i = 0; i < tabla.Columnas.Count; i++)
             {
                 var tipo = tabla.Columnas[i].Tipo;
-                fila.Append(new TableCell(Celda(anchos[desde + i], fondo), Parrafo(DisenoDeInformeCompuesto.Texto(f.Valores.ElementAtOrDefault(i), tipo), 15,
+                var valor = DisenoDeInformeCompuesto.Texto(f.Valores.ElementAtOrDefault(i), tipo);
+                if (i == 0 && f.Nivel > 0) valor = new string('\u00A0', 3 * f.Nivel) + valor;
+                fila.Append(new TableCell(Celda(anchos[desde + i], fondo), Parrafo(valor, 15,
                     negrita: negrita, derecha: ExportadorDeTablas.EsNumerica(tipo), antes: 20, despues: 20)));
             }
             return fila;

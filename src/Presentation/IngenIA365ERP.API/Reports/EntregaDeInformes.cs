@@ -54,6 +54,13 @@ public static class EntregaDeInformes
     /// Un formato desconocido es una petición mal formada y sigue siendo 400 (la prueba de
     /// integración de nómina lo afirma y su código no cambia): se le fija el status a mano.
     /// </summary>
+    /// <summary>
+    /// Feature 037: datos de apoyo de un informe (las listas de su pantalla), que no son tabla: 200 con el valor, o el error con el mismo
+    /// sobre que los informes. El grupo de los informes no pasa por <see cref="ErrorEnvelopeFilter"/>, así que se desenvuelve aquí.
+    /// </summary>
+    public static IResult EntregarDatos<T>(Result<T> resultado, HttpContext? http = null) =>
+        resultado.IsFailure ? Fallo(resultado.Error, http) : Results.Ok(resultado.Value);
+
     private static IResult Fallo(Error error, HttpContext? http = null, int? statusFijo = null)
     {
         var code = string.IsNullOrEmpty(error.Code) ? "Generic.Failure" : error.Code;

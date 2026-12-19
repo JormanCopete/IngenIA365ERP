@@ -67,6 +67,15 @@
     </Muestra>
 </SeccionDelCatalogo>
 
+<SeccionDelCatalogo Clave="informe" Titulo="Informe agrupado" Descripcion="TablaDeInforme sobre SfTreeGrid: la tabla que arma el servidor, con sus grupos que se abren y cierran, sombreados como en el PDF, y el total al final.">
+    <Muestra Estado="Cuenta › módulo" Ancha="true">
+        <TablaDeInforme Tabla="@DatosDelCatalogo.Informe" />
+    </Muestra>
+    <Muestra Estado="Esperando, con error">
+        <TablaDeInforme Tabla="@null" Cargando="true" Error="No se pudo consultar. Intente de nuevo." />
+    </Muestra>
+</SeccionDelCatalogo>
+
 @code {
     private static readonly IReadOnlyList<DatosDelCatalogo.Cuota> SinCuotas = [];
     private DatosDelCatalogo.Cuota? _cuota = DatosDelCatalogo.Cuotas[0];
