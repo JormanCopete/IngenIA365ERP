@@ -58,7 +58,7 @@ Cómo se llena: ver [README.md](README.md). Cada casilla lleva la fecha y el PR 
       | Enter en «Nueva operación» | 53 | 49 | 92 % |
       | F2 en la operación nueva | 34 | 33 | 98 % |
 
-      Pasa de 110 % un paso, y queda para que el dueño decida: **Enter en el medio** (20 ms más). Es el mismo cobro de la factura, donde también
+      Pasa de 110 % un paso: **Enter en el medio** (20 ms más; **el dueño lo aceptó el 2026-12-19**). Es el mismo cobro de la factura, donde también
       pasa (134 %): con el kit, los pagos registrados se dibujan en una tabla con su lista y su campo de valor.
 - [x] En la versión nueva no queda ninguna tabla, campo, lista ni botón escritos directo (`revisar-pantalla` sin hallazgos, 2026-12-18).
       `PersonSearchPicker`, `SubirSoporte`, la aprobación de otra persona y los avisos de la persona los comparten otras pantallas: siguen como hoy por
