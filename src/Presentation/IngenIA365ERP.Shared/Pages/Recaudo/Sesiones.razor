@@ -95,7 +95,7 @@
                             @if (e.FromPointOfSale)
                             {
                                 @* 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: la entrega que no llegó se rechaza y se dice dónde quedó el dinero. *@
-                                <RechazoDeEntregaDelPuntoDeVenta Entrega="@e" SessionPublicId="@s.PublicId" Disabled="@_estado.Guardado.Activa" OnRechazada="@_estado.CargarAsync" />
+                                <RechazoDeEntregaDelPuntoDeVenta Entrega="@e" SessionPublicId="@s.PublicId" Disabled="@_guardado.Activa" OnRechazada="@CargarAsync" />
                             }
                         }
                         else

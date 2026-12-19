@@ -111,7 +111,7 @@
                                 @foreach (var opcion in opciones)
                                 {
                                     var nombre = opcion;
-                                    <CampoCasilla Etiqueta="@RotuloDeOpcion(nombre)" Valor="@Elegida(nombre)" ValorChanged="@(v => Marcar(opciones, nombre, v))" />
+                                    <label class="casilla"><input type="checkbox" checked="@Elegida(nombre)" @onchange="@(e => Marcar(opciones, nombre, e.Value is true))" /> @RotuloDeOpcion(nombre)</label>
                                 }
                             </div>
                         }

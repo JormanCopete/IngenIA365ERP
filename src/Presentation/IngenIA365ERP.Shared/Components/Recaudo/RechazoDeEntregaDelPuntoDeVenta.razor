@@ -1,4 +1,3 @@
-@using IngenIA365ERP.Shared.Components.Recaudo.SesionesDeCajaConElKit
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Recaudo
 @inject SesionesClient Cliente
@@ -9,37 +8,46 @@
 @if (_opciones.Count > 0)
 {
     <PermissionGate Required="Receipts.Session.RejectPosDelivery">
-        <Boton Texto="Rechazar" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Disabled || _guardado.Activa)" AlPulsar="@AbrirAsync" />
+        <SfButton CssClass="e-flat" Disabled="@(Disabled || _guardado.Activa)" OnClick="@AbrirAsync">Rechazar</SfButton>
     </PermissionGate>
 
-    <Dialogo @bind-Visible="_visible" Titulo="Rechazar la entrega del punto de venta" Tamano="TamanoDeDialogo.M" Cargando="@(_guardado.Activa || _carga.Activa)">
-        <ChildContent>
-            <p>@Entrega.Counterpart retiró <strong>@LecturaDeValor.MostrarMonto(Entrega.Amount)</strong> (@Entrega.Number) y no le llegó. Diga dónde quedó el dinero:
-                la entrega se rechaza entera y ya no se puede recibir.</p>
-            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Dónde quedó el dinero" Obligatorio="true" Ancho="true" Placeholder="Elija…"
-                        Opciones="@_opciones" @bind-Valor="_salida" />
-            @if (_salida is not null && PoliticaDeRechazoDeEntregasDto.Salidas.FirstOrDefault(s => s.Salida == _salida).Ayuda is { } ayuda)
-            {
-                <p class="ayuda">@ayuda</p>
-            }
-            @if (_salida == "Vault")
-            {
-                <p class="ayuda">Cuente lo que está en la caja fuerte. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la
-                    política de la cooperativa.</p>
-                <BilletesDelConteo Denominaciones="@_denominaciones" Cantidades="@_billetes" AlContar="@(_ => StateHasChanged())" />
-                @if (Contado != Entrega.Amount)
-                {
-                    <p class="aviso aviso-alerta">Contó @LecturaDeValor.MostrarMonto(Contado) y el punto de venta retiró @LecturaDeValor.MostrarMonto(Entrega.Amount):
-                        diferencia de @LecturaDeValor.MostrarMonto(Entrega.Amount - Contado).</p>
-                }
-            }
-            <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="400" Nota="@($"Al menos {MotivoMinimo} caracteres.")" @bind-Valor="_motivo" />
-        </ChildContent>
-        <Pie>
-            <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _visible = false)" />
-            <Boton Texto="Rechazar la entrega" Variante="VarianteDeBoton.Principal" Deshabilitado="@(_guardado.Activa || _salida is null)" AlPulsar="@ConfirmarAsync" />
-        </Pie>
-    </Dialogo>
+    <SfDialog @bind-Visible="_visible" Header="Rechazar la entrega del punto de venta" Width="560px" IsModal="true" ShowCloseIcon="true">
+        <DialogTemplates>
+            <Content>
+                <IndicadorDeCarga Cargando="@(_guardado.Activa || _carga.Activa)" Texto="Un momento…">
+                    <p>@Entrega.Counterpart retiró <strong>@Entrega.Amount.ToString("N0")</strong> (@Entrega.Number) y no le llegó. Diga dónde quedó el dinero:
+                        la entrega se rechaza entera y ya no se puede recibir.</p>
+                    <label class="campo">Dónde quedó el dinero
+                        <SfDropDownList TValue="string" TItem="OpcionDeSalida" @bind-Value="_salida" DataSource="@_opciones" Placeholder="Elija…" Width="100%">
+                            <DropDownListFieldSettings Text="Rotulo" Value="Valor" />
+                        </SfDropDownList>
+                    </label>
+                    @if (_salida is not null && PoliticaDeRechazoDeEntregasDto.Salidas.FirstOrDefault(s => s.Salida == _salida).Ayuda is { } ayuda)
+                    {
+                        <p class="ayuda">@ayuda</p>
+                    }
+                    @if (_salida == "Vault")
+                    {
+                        <p class="ayuda">Cuente lo que está en la caja fuerte. Si no cuadra con lo retirado, la diferencia va al cajero del punto de venta o al gasto, según la
+                            política de la cooperativa.</p>
+                        <BilletesYMonedas Denominaciones="@_denominaciones" Cantidades="@_billetes" TotalChanged="@(_ => StateHasChanged())" />
+                        @if (Contado != Entrega.Amount)
+                        {
+                            <p class="aviso aviso-alerta">Contó @Contado.ToString("N0") y el punto de venta retiró @Entrega.Amount.ToString("N0"):
+                                diferencia de @((Entrega.Amount - Contado).ToString("N0")).</p>
+                        }
+                    }
+                    <label class="campo">Motivo (al menos @MotivoMinimo caracteres)
+                        <input class="e-input" @bind="_motivo" maxlength="400" />
+                    </label>
+                </IndicadorDeCarga>
+            </Content>
+        </DialogTemplates>
+        <DialogButtons>
+            <DialogButton Content="Cancelar" OnClick="@(() => _visible = false)" />
+            <DialogButton Content="Rechazar la entrega" IsPrimary="true" OnClick="@ConfirmarAsync" Disabled="@(_guardado.Activa || _salida is null)" />
+        </DialogButtons>
+    </SfDialog>
 }
 
 @code {
@@ -61,7 +69,7 @@
 
     private readonly EstadoDeCarga _carga = new();
     private readonly EstadoDeCarga _guardado = new();
-    private IReadOnlyList<OpcionDeLista<string>> _opciones = [];
+    private IReadOnlyList<OpcionDeSalida> _opciones = [];
     private IReadOnlyList<DenominacionDeConteo> _denominaciones = [];
     private readonly Dictionary<Guid, int> _billetes = [];
     private ClaveDeOperacion _clave = new();
@@ -76,7 +84,7 @@
         var r = await Cliente.PoliticaDeRechazoAsync();
         var admitidas = r.IsSuccess && r.Value is not null ? r.Value.Outcomes : [];
         _opciones = PoliticaDeRechazoDeEntregasDto.Salidas.Where(s => admitidas.Contains(s.Nombre))
-            .Select(s => new OpcionDeLista<string>(s.Salida, s.Rotulo)).ToList();
+            .Select(s => new OpcionDeSalida(s.Salida, s.Rotulo)).ToList();
     }
 
     private async Task AbrirAsync()
@@ -106,7 +114,7 @@
         if (_salida == "Vault" && Contado <= 0m) { await Notification.WarningAsync("Cuente lo que está en la caja fuerte."); return; }
         using var g = _guardado.Iniciar();
         var r = await Cliente.RechazarEntregaDelPuntoDeVentaAsync(SessionPublicId, Entrega.PublicId,
-            new RechazoDeEntregaRequest(_salida, _motivo.Trim(), _salida == "Vault" ? EstadoDeMiCaja.Contados(_billetes) : null,
+            new RechazoDeEntregaRequest(_salida, _motivo.Trim(), _salida == "Vault" ? _billetes.Where(c => c.Value > 0).Select(c => new DenominacionContadaRequest(c.Key, c.Value)).ToList() : null,
                 SessionPublicId is null ? BranchPublicId : null), _clave);
         if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo rechazar la entrega."); return; }
         _visible = false;
@@ -118,4 +126,7 @@
         });
         await OnRechazada.InvokeAsync();
     }
+
+    /// <summary>Una salida admitida en la lista.</summary>
+    private sealed record OpcionDeSalida(string Valor, string Rotulo);
 }
