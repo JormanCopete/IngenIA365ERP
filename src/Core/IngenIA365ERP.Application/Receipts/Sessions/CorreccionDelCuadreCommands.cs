@@ -149,7 +149,7 @@ internal static class CuadreDeLaSesion
         }
 
         var lineas = LineasDeLaSesion(db, sesion.Id);
-        if (await db.CashierReceivables.AsNoTracking().AnyAsync(r => lineas.Contains(r.CashCountLineId) && r.Status != CashierReceivableState.Cancelled
+        if (await db.CashierReceivables.AsNoTracking().AnyAsync(r => lineas.Select(x => (int?)x).Contains(r.CashCountLineId) && r.Status != CashierReceivableState.Cancelled
                 && (r.Status != CashierReceivableState.Open || r.Balance != r.Amount || r.PayrollDeductionAuthorizationAttachmentPublicId != null), ct))
             return ("El faltante de esta caja ya se cobró o tiene autorización de descuento: la corrección es el ajuste del supervisor.", null);
         if (await db.CashSurpluses.AsNoTracking().AnyAsync(s => lineas.Contains(s.CashCountLineId) && s.Status != CashSurplusState.Cancelled
@@ -172,7 +172,8 @@ internal static class CuadreDeLaSesion
                      join c in db.ReceiptsCashCounts on l.CashCountId equals c.Id
                      where c.CashSessionId == sesionId && c.Kind != CashCountKind.Surprise && (medioId == null || l.PaymentMeansId == medioId)
                      select l.Id;
-        foreach (var r in await db.CashierReceivables.Where(r => lineas.Contains(r.CashCountLineId) && r.Status == CashierReceivableState.Open).ToListAsync(ct))
+        foreach (var r in await db.CashierReceivables.Where(r => lineas.Select(x => (int?)x).Contains(r.CashCountLineId) && r.Status == CashierReceivableState.Open)
+                     .ToListAsync(ct))
         {
             r.Status = CashierReceivableState.Cancelled;
             r.Balance = 0m;

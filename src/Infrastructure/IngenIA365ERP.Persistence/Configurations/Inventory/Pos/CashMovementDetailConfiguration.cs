@@ -39,5 +39,10 @@ public class CashMovementDetailConfiguration : IEntityTypeConfiguration<CashMove
         builder.HasIndex(e => e.CashSessionId).HasDatabaseName("IX_INV_CashMovementDetails_CashSessionId");
         builder.HasIndex(e => e.DestinationCashSessionId).HasDatabaseName("IX_INV_CashMovementDetails_DestinationCashSessionId")
             .HasFilter("[DestinationCashSessionId] IS NOT NULL");
+        // 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: el retiro rechazado que vuelve a su caja y el ingreso que lo recibió (migración aditiva
+        // RechazoDeEntregasDelPuntoDeVenta). La apertura busca los pendientes por la columna.
+        builder.HasOne<InventoryDocument>().WithMany().HasForeignKey(e => e.ReturnDocumentId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.ReturnRequestedAt).HasDatabaseName("IX_INV_CashMovementDetails_ReturnRequestedAt")
+            .HasFilter("[ReturnRequestedAt] IS NOT NULL");
     }
 }

@@ -104,6 +104,19 @@
                     <p class="texto-apoyo">@p.Description</p>
                     <p class="texto-tenue">Hoy: @Mostrar(p, p.Current.Value).</p>
                     <div class="form-grid">
+                        @if (p.MultipleValues is { Count: > 0 } opciones)
+                        {
+                            @* 2026-12-19: una lista de nombres (Caja.RechazoDeEntregasDelPuntoDeVenta) se elige con casillas; ninguna marcada también es un valor. *@
+                            <div class="campo">Nuevo valor
+                                @foreach (var opcion in opciones)
+                                {
+                                    var nombre = opcion;
+                                    <label class="casilla"><input type="checkbox" checked="@Elegida(nombre)" @onchange="@(e => Marcar(opciones, nombre, e.Value is true))" /> @RotuloDeOpcion(nombre)</label>
+                                }
+                            </div>
+                        }
+                        else
+                        {
                         <label class="campo">Nuevo valor *
                             @if (p.Type == "Bool")
                             {
@@ -125,6 +138,7 @@
                                 <input class="e-input" @bind="_valor" inputmode="@(p.Type is "Int" or "Decimal" ? "decimal" : "text")" />
                             }
                         </label>
+                        }
                         <label class="campo">Rige desde *
                             <input type="date" class="e-input" value="@_desde.ToString("yyyy-MM-dd")" @onchange="@(e => _desde = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : _desde)" />
                         </label>
@@ -135,7 +149,7 @@
                         <p class="aviso aviso-error" role="alert">@_error</p>
                     }
                     <div class="toolbar">
-                        <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo) || string.IsNullOrWhiteSpace(_valor))"
+                        <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_motivo) || (string.IsNullOrWhiteSpace(_valor) && _editado?.MultipleValues is not { Count: > 0 }))"
                                   OnClick="@GuardarAsync">Registrar el cambio</SfButton>
                         <SfButton CssClass="e-outline" OnClick="@(() => _mostrarCambio = false)">Cancelar</SfButton>
                     </div>
@@ -188,6 +202,18 @@
             .OrderBy(g => g.Key == TemaPrimero ? 0 : 1).ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase);
 
     private static string Tema(string clave) => clave.IndexOf('.') is > 0 and var i ? clave[..i] : clave;
+
+    /// <summary>Una opción de una lista de nombres está en el valor que se va a registrar.</summary>
+    private bool Elegida(string nombre) =>
+        _valor.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(nombre, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Marca o desmarca una opción y rehace el valor en el orden de las opciones.</summary>
+    private void Marcar(IReadOnlyList<string> opciones, string nombre, bool marcada) =>
+        _valor = string.Join(",", opciones.Where(o => o == nombre ? marcada : Elegida(o)));
+
+    /// <summary>Cómo se lee una opción de una lista de nombres: las salidas del rechazo de entregas con su rótulo; las demás, como vienen.</summary>
+    private static string RotuloDeOpcion(string nombre) =>
+        IngenIA365ERP.Shared.Services.Recaudo.PoliticaDeRechazoDeEntregasDto.Salidas.FirstOrDefault(s => s.Nombre == nombre).Rotulo ?? nombre;
 
     private static string Mostrar(ParametroDto p, string? valor) => p.Type == "Bool"
         ? (string.Equals(valor, "true", StringComparison.OrdinalIgnoreCase) ? "Sí" : "No")

@@ -25,6 +25,7 @@ public class SessionsEndpoints : ICarterModule
     public const string CerrarOlvidada = "Receipts.Session.CloseForgotten";
     public const string Ajustar = "Receipts.Session.Adjust";
     public const string ArquearSorpresa = "Receipts.Session.SurpriseCount";
+    public const string RechazarEntregaDelPuntoDeVenta = "Receipts.Session.RejectPosDelivery";
     public const string AprobarDiferencia = "Receipts.Count.ApproveDifference";
     public const string CerrarDia = "Receipts.Day.Close";
     public const string VerInformes = "Receipts.Reports.View";
@@ -106,6 +107,12 @@ public class SessionsEndpoints : ICarterModule
                 CancellationToken ct) =>
                 await s.Send(new ReceiveCashDeliveryCommand(id, deliveryId, body.Denominations ?? [], body.Reason, body.Total) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_Sessions_ReceiveDelivery").ConClaveDeOperacion().RequirePermission(Mover);
+        // 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: la caja principal rechaza una entrega del punto de venta que no le llegó.
+        g.MapPost("/{id:guid}/pos-deliveries/{deliveryId:guid}/reject", async (Guid id, Guid deliveryId, RechazoDeEntregaRequest body, HttpContext http, ISender s,
+                CancellationToken ct) =>
+                await s.Send(new RejectPosDeliveryCommand(deliveryId, body.Outcome, body.Reason ?? string.Empty, body.Denominations, SessionPublicId: id)
+                    { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_Sessions_RejectPosDelivery").ConClaveDeOperacion().RequirePermission(RechazarEntregaDelPuntoDeVenta);
         g.MapPost("/deliveries/{deliveryId:guid}/return", async (Guid deliveryId, DevolucionDeEntregaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new ReturnCashDeliveryCommand(deliveryId, body.Reason ?? string.Empty) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_Sessions_ReturnDelivery").ConClaveDeOperacion().RequirePermission(Mover);
@@ -192,6 +199,17 @@ public class SessionsEndpoints : ICarterModule
 
     private static void Otros(RouteGroupBuilder g)
     {
+        // 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: qué salidas admite hoy el rechazo, las entregas del punto de venta por recibir de las oficinas
+        // del alcance (para el supervisor en Cajas del día) y su rechazo sin sesión de la caja principal.
+        g.MapGet("/pos-deliveries/rejection-policy", async (ISender s, CancellationToken ct) => await s.Send(new GetPosDeliveryRejectionPolicyQuery(), ct))
+            .WithName("Receipts_PosDeliveries_RejectionPolicy").RequirePermission(new AlgunPermiso(Abrir, Ver, RechazarEntregaDelPuntoDeVenta));
+        g.MapGet("/pos-deliveries/pending", async (ISender s, CancellationToken ct) => await s.Send(new ListPendingPosDeliveriesQuery(), ct))
+            .WithName("Receipts_PosDeliveries_Pending").RequirePermission(RechazarEntregaDelPuntoDeVenta);
+        g.MapPost("/pos-deliveries/{deliveryId:guid}/reject", async (Guid deliveryId, RechazoDeEntregaDeLaOficinaRequest body, HttpContext http, ISender s,
+                CancellationToken ct) =>
+                await s.Send(new RejectPosDeliveryCommand(deliveryId, body.Outcome, body.Reason ?? string.Empty, body.Denominations, BranchPublicId: body.BranchPublicId)
+                    { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_PosDeliveries_Reject").ConClaveDeOperacion().RequirePermission(RechazarEntregaDelPuntoDeVenta);
         // 2026-11-25, caja única: el sorpresivo cuenta el cajón entero, también lo que la caja vinculada del punto de venta lleva recibido.
         g.MapPost("/surprise-counts", async (SorpresivoRequest body, HttpContext http, ISender s, CajaUnica cajaUnica, CancellationToken ct) =>
             {
@@ -254,6 +272,13 @@ public class SessionsEndpoints : ICarterModule
     public sealed record RecepcionDeEntregaRequest(IReadOnlyList<DenominacionContadaDto>? Denominations, string? Reason, decimal? Total = null);
 
     public sealed record DevolucionDeEntregaRequest(string? Reason);
+
+    /// <summary>2026-12-19: el rechazo de una entrega del punto de venta desde la sesión de la caja principal.</summary>
+    public sealed record RechazoDeEntregaRequest(PosDeliveryRejectionOutcome Outcome, string? Reason, IReadOnlyList<DenominacionContadaDto>? Denominations = null);
+
+    /// <summary>2026-12-19: el rechazo de una entrega del punto de venta por un supervisor, con la oficina.</summary>
+    public sealed record RechazoDeEntregaDeLaOficinaRequest(Guid BranchPublicId, PosDeliveryRejectionOutcome Outcome, string? Reason,
+        IReadOnlyList<DenominacionContadaDto>? Denominations = null);
 
     public sealed record ReclasificacionRequest(Guid FromMeansPublicId, Guid ToMeansPublicId, decimal Amount, string? Reason, Guid? SupportAttachmentPublicId);
 
