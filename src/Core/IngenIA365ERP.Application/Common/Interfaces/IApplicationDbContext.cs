@@ -680,6 +680,9 @@ public interface IApplicationDbContext
     DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DayCloseReopening> ReceiptsDayCloseReopenings { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.DailySquare> DailySquares { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashierReceivable> CashierReceivables { get; }
+
+    /// <summary>2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: las entregas del punto de venta que la caja principal o un supervisor rechazó.</summary>
+    DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.PosDeliveryRejection> PosDeliveryRejections { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Receipts.Sessions.CashSurplus> CashSurpluses { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Receipts.Vaults.VaultMovement> VaultMovements { get; }
     DbSet<IngenIA365ERP.Domain.Entities.Receipts.Vaults.VaultMovementDenomination> VaultMovementDenominations { get; }

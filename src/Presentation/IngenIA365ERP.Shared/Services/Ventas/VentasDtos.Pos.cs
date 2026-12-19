@@ -48,7 +48,8 @@ public sealed record CajaDto(
     string? DianCashRegisterTypeCode = null,
     bool DirectPrint = false,
     IReadOnlyList<string>? CashierNames = null,
-    bool? OpenableByMe = null);
+    bool? OpenableByMe = null,
+    decimal? RejectedDeliveryToReturn = null);
 
 /// <summary>
 /// 2026-11-25: un cajero de una caja del punto de venta. Con <see cref="CollectionBoxCode"/> viene de la caja de Recaudo unida y se administra allá.

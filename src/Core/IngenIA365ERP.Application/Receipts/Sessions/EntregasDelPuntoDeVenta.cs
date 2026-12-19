@@ -28,26 +28,58 @@ public static class EntregasDelPuntoDeVenta
         var boveda = await db.Vaults.AsNoTracking().FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
         if (boveda is not { Mode: VaultMode.MainCashBox } || boveda.MainCashBoxId != sesion.CashBoxId) return null;
         var dia = await DestinosDelEfectivo.DiaAsync(db, sesion, ct);
+        return await DesdeAsync(parametros, dia, ct) is { } desde ? (oficina, desde, dia) : null;
+    }
+
+    /// <summary>
+    /// 2026-12-19: desde cuándo una oficina con caja principal recibe los retiros del punto de venta, al día <paramref name="dia"/>, o nulo si no rige.
+    /// </summary>
+    private static async Task<DateOnly?> DesdeAsync(ParametrosDeCaja parametros, DateOnly dia, CancellationToken ct)
+    {
         // 2026-12-04 (fase 2 de las cajas): con Caja.PuntoDeVentaEnRecaudo en «Concentrar» rige como «Sí», desde la vigencia que empiece antes.
         DateOnly?[] desdes =
         [
             await parametros.EnSiDesdeAsync(ParametrosDeRecaudoYTesoreria.CajaPuntoDeVentaEntregaALaCajaPrincipal, dia, ct),
             await PuntoDeVentaEnRecaudo.ConcentraDesdeAsync(parametros, dia, ct),
         ];
-        return desdes.Where(d => d is not null).Min() is { } desde ? (oficina, desde, dia) : null;
+        return desdes.Where(d => d is not null).Min();
     }
 
-    /// <summary>Los retiros del punto de venta que la caja principal todavía no recibió.</summary>
+    /// <summary>Los retiros del punto de venta que la caja principal todavía no recibió (ni se rechazaron, 2026-12-19).</summary>
     public static async Task<IReadOnlyList<RetiroDelPuntoDeVentaDto>> PendientesAsync(IApplicationDbContext db, ISender sender, ParametrosDeCaja parametros,
         CashSession sesion, Guid? uno, CancellationToken ct)
     {
         if (await AlcanceAsync(db, parametros, sesion, ct) is not { } alcance) return [];
-        var retiros = await sender.Send(new ListPosWithdrawalsToSafeQuery(alcance.Oficina, alcance.Desde, alcance.Hasta, uno), ct);
+        return await SinRecibirAsync(db, sender, alcance.Oficina, alcance.Desde, alcance.Hasta, uno, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: los retiros del punto de venta por recibir de una oficina con caja principal hasta
+    /// <paramref name="dia"/>, sin sesión de la caja principal (los ve el supervisor en Cajas del día). Vacío si la oficina no tiene caja principal o el
+    /// parámetro no rige. (nuevo)
+    /// </summary>
+    public static async Task<IReadOnlyList<RetiroDelPuntoDeVentaDto>> PendientesDeLaOficinaAsync(IApplicationDbContext db, ISender sender,
+        ParametrosDeCaja parametros, int oficina, DateOnly dia, Guid? uno, CancellationToken ct)
+    {
+        var boveda = await db.Vaults.AsNoTracking().FirstOrDefaultAsync(v => v.BranchId == oficina, ct);
+        if (boveda is not { Mode: VaultMode.MainCashBox }) return [];
+        if (await DesdeAsync(parametros, dia, ct) is not { } desde) return [];
+        return await SinRecibirAsync(db, sender, oficina, desde, dia, uno, ct);
+    }
+
+    private static async Task<IReadOnlyList<RetiroDelPuntoDeVentaDto>> SinRecibirAsync(IApplicationDbContext db, ISender sender, int oficina, DateOnly desde,
+        DateOnly hasta, Guid? uno, CancellationToken ct)
+    {
+        var retiros = await sender.Send(new ListPosWithdrawalsToSafeQuery(oficina, desde, hasta, uno), ct);
         if (retiros.IsFailure || retiros.Value.Count == 0) return [];
         var ids = retiros.Value.Select(r => (Guid?)r.DocumentPublicId).ToList();
         var recibidos = await db.CashMovements.AsNoTracking().Where(m => ids.Contains(m.PosMovementDocumentPublicId))
             .Select(m => m.PosMovementDocumentPublicId).ToListAsync(ct);
-        return retiros.Value.Where(r => !recibidos.Contains(r.DocumentPublicId)).ToList();
+        // 2026-12-19: y los rechazados (Caja.RechazoDeEntregasDelPuntoDeVenta): una entrega se recibe o se rechaza, una vez.
+        var directos = retiros.Value.Select(r => r.DocumentPublicId).ToList();
+        var rechazados = await db.PosDeliveryRejections.AsNoTracking().Where(r => directos.Contains(r.PosMovementDocumentPublicId))
+            .Select(r => r.PosMovementDocumentPublicId).ToListAsync(ct);
+        return retiros.Value.Where(r => !recibidos.Contains(r.DocumentPublicId) && !rechazados.Contains(r.DocumentPublicId)).ToList();
     }
 
     public static string Rotulo(RetiroDelPuntoDeVentaDto r) => $"{r.CashRegisterCode} · {r.PointOfSaleName} · {r.CashierName}";
@@ -156,6 +188,8 @@ public static class EntregasDelPuntoDeVenta
         if (boveda is not null) await cerrojo.BloquearAsync(NivelDeRecaudo.Boveda, TablasDeRecaudo.Bovedas, [boveda.Id], ct: ct);
         if (await db.CashMovements.AnyAsync(m => m.PosMovementDocumentPublicId == retiro.DocumentPublicId, ct))
             return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Ese retiro del punto de venta ya se recibió."));
+        if (await db.PosDeliveryRejections.AnyAsync(r => r.PosMovementDocumentPublicId == retiro.DocumentPublicId, ct))
+            return Result.Failure<CashMovementDto>(ErroresDeRecaudo.MovimientoInvalido("Ese retiro del punto de venta se rechazó: ya no se recibe."));
 
         var (_, punto) = await SesionesDeCaja.OficinaYPuntoAsync(db, sesion, ct);
         var (tipo, prefijo) = await SesionesDeCaja.TipoYPrefijoAsync(db, ReceiptDocumentKind.CashMovement, punto, ct);

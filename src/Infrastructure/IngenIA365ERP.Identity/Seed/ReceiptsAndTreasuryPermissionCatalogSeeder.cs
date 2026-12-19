@@ -42,6 +42,8 @@ public static class ReceiptsAndTreasuryPermissionCatalogSeeder
         ("Receipts.Session",            "CloseForgotten",     "Cerrar una sesión olvidada con arqueo diferido y testigo"),
         ("Receipts.Session",            "Adjust",             "Registrar el ajuste de una sesión cerrada"),
         ("Receipts.Session",            "SurpriseCount",      "Hacer un arqueo sorpresa"),
+        // 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: la caja principal o un supervisor dice dónde quedó una entrega del punto de venta que no llegó.
+        ("Receipts.Session",            "RejectPosDelivery",  "Rechazar una entrega del punto de venta que no llegó y decir dónde quedó el dinero"),
         ("Receipts.Count",              "ApproveDifference",  "Aprobar la diferencia de un arqueo (con monto)"),
         ("Receipts.Day",                "Close",              "Cerrar el día de un punto de recaudo"),
         ("Receipts.Vault",              "View",               "Ver la bóveda de la oficina"),
