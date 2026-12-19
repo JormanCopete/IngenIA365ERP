@@ -62,12 +62,13 @@
     },
     {
       "necesidad": "Árbol",
-      "kit": [ "ArbolDeDatos" ],
+      "kit": [ "ArbolDeDatos", "TablaDeInforme" ],
       "motor": [ "SfTreeGrid" ],
       "existe": true,
       "archivos": [
         "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ArbolDeDatos.razor",
-        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeArbol.razor"
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/ColumnaDeArbol.razor",
+        "src/Presentation/IngenIA365ERP.Shared/Components/Kit/TablaDeInforme.razor"
       ],
       "mientras": "",
       "reemplaza": ""

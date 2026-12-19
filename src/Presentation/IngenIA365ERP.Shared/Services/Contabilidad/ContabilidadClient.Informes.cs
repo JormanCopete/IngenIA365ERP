@@ -30,6 +30,8 @@ public sealed partial class ContabilidadClient
         public const string EstadoDeCuentaTercero = "third-party-statement";
         public const string DocumentosPendientes = "pending-documents";
         public const string SaldoDiarioPromedio = "daily-average";
+        /// <summary>Feature 037: el auxiliar por usuario y módulo.</summary>
+        public const string AuxiliarPorUsuario = "user-module-ledger";
         public const string SituacionFinanciera = "financial-position";
         public const string Resultados = "income-statement";
         public const string CambiosEnElPatrimonio = "equity-changes";
@@ -51,6 +53,16 @@ public sealed partial class ContabilidadClient
     /// <summary>La misma vista y los mismos filtros, como archivo (<paramref name="formato"/> xlsx, pdf o docx).</summary>
     public Task<InvitationApiResult<ArchivoDescargado>> DescargarInformeAsync(string vista, string query, string formato, CancellationToken ct = default) =>
         DescargarAsync(RutaDeInforme(vista, query, formato), ct);
+
+    /// <summary>Feature 037: los módulos y los usuarios que registraron comprobantes en el rango, y el tope del rango de la cooperativa.</summary>
+    public Task<InvitationApiResult<OpcionesDelAuxiliarDto>> OpcionesDelAuxiliarAsync(DateOnly? desde, DateOnly? hasta, CancellationToken ct = default)
+    {
+        var q = new List<string>();
+        if (desde is { } d) q.Add($"from={d:yyyy-MM-dd}");
+        if (hasta is { } h) q.Add($"to={h:yyyy-MM-dd}");
+        var ruta = $"{BaseInformes}/{Vistas.AuxiliarPorUsuario}/options" + (q.Count == 0 ? string.Empty : "?" + string.Join('&', q));
+        return EnviarAsync<OpcionesDelAuxiliarDto>(HttpMethod.Get, ruta, null, ct);
+    }
 
     /// <summary>Las sucursales que ve quien consulta (FR-035): para decir por qué un informe sale vacío.</summary>
     public Task<InvitationApiResult<MiAlcanceDeSucursalDto>> MiAlcanceDeSucursalAsync(CancellationToken ct = default) =>
@@ -78,3 +90,9 @@ public sealed record MiAlcanceDeSucursalDto(bool Restringido, IReadOnlyList<stri
             ? "Sus oficinas asignadas no están vinculadas a ninguna agencia, por eso los informes salen vacíos. Pídale al administrador que vincule la oficina en Maestros › Agencias."
             : $"Ve sólo los movimientos de: {string.Join(", ", Sucursales)}.";
 }
+
+/// <summary>Feature 037: una opción de las listas del auxiliar (el valor que viaja y el texto que se lee).</summary>
+public sealed record OpcionDelAuxiliarDto(string Valor, string Texto);
+
+/// <summary>Feature 037: las listas del auxiliar por usuario y módulo y el tope del rango (meses) de la cooperativa.</summary>
+public sealed record OpcionesDelAuxiliarDto(IReadOnlyList<OpcionDelAuxiliarDto> Modulos, IReadOnlyList<OpcionDelAuxiliarDto> Usuarios, int MesesMaximos);

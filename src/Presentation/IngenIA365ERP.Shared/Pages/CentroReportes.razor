@@ -61,6 +61,10 @@
                     <SfButton CssClass="e-primary e-small" OnClick='() => Navigation.NavigateTo("/contabilidad/libro-auxiliar")'>Abrir</SfButton>
                 </div>
             </div>
+            <div class="report-card"><div class="report-card-icon"><span class="e-icons e-user"></span></div><div class="report-card-body">
+                <h5>Auxiliar por usuario y módulo</h5><p>Lo que movió una cuenta (la caja, un banco) por usuario y por módulo, con saldo inicial, movimientos y saldo final.</p>
+                <Boton Texto="Abrir" Variante="VarianteDeBoton.Principal" Pequeno="true" AlPulsar='() => Navigation.NavigateTo("/contabilidad/auxiliar-por-usuario")' /></div></div>
+            </div>
             <div class="report-card">
                 <div class="report-card-icon"><span class="e-icons e-user"></span></div>
                 <div class="report-card-body">
@@ -81,7 +85,6 @@
                existe: es de la entrega E4 (US10, impuestos). La tarjeta vuelve con la pantalla. *@
         </div>
     </div>
-
     <!-- Cartera (feature 013, US15, T0800): las tarjetas de crédito vuelven con las vistas del centro de informes de Cartera -->
     <div class="report-section">
         <h4 class="report-section-title">
@@ -123,7 +126,6 @@
             </div>
         </div>
     </div>
-
     <!-- Recaudo (feature 015, US21, T0316): cada tarjeta abre su vista del centro de informes de Recaudo -->
     <PermissionGate Required="Receipts.Reports.View">
     <div class="report-section">
@@ -210,7 +212,6 @@
     </div>
     </PermissionGate>
     </ModuloHabilitado>
-
     <!-- Tesorería (feature 015, US21, T0316): cada tarjeta abre su vista del centro de informes de Tesorería -->
     <PermissionGate Required="Treasury.Reports.View">
     <div class="report-section">
@@ -301,7 +302,6 @@
             </div>
         </div>
     </div>
-
     <!-- Nomina -->
     <div class="report-section">
         <h4 class="report-section-title">
@@ -331,7 +331,6 @@
                pantallas reales del modulo. *@
         </div>
     </div>
-
     @* Inventario: «Inventario Valorizado» y «Factura de Venta» eran del modulo heredado, que
        retiro la feature 012 (RetiroDelInventarioHeredado). Los informes del inventario nuevo
        viven en /inventario/informes?vista= (su registro de vistas); aqui van las tarjetas de las
@@ -372,7 +371,6 @@
             </div>
         </div>
     </PermissionGate>
-
     <PermissionGate Required="Inventory.Reports.View">
         <div class="report-section">
             <h4 class="report-section-title">

@@ -1,3 +1,4 @@
+using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Common.Impresos;
 using IngenIA365ERP.Application.Common.Interfaces;
@@ -20,6 +21,15 @@ public sealed record OpcionesDelAuxiliarDto(IReadOnlyList<OpcionDelAuxiliarDto> 
 /// ningún Id interno (Principio VI). (nuevo)
 /// </summary>
 public sealed record UserModuleLedgerOptionsQuery(DateOnly? From, DateOnly? To) : IRequest<Result<OpcionesDelAuxiliarDto>>;
+
+public sealed class UserModuleLedgerOptionsQueryValidator : AbstractValidator<UserModuleLedgerOptionsQuery>
+{
+    public UserModuleLedgerOptionsQueryValidator()
+    {
+        RuleFor(x => x).Must(x => x.From is null || x.To is null || x.To >= x.From)
+            .WithMessage("La fecha final no puede ser anterior a la inicial.");
+    }
+}
 
 public sealed class UserModuleLedgerOptionsQueryHandler(
     IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, UsuarioEnImpresos usuarios)

@@ -65,6 +65,9 @@ public static class AuxiliarPorUsuario
 
     public static readonly IReadOnlyList<string> ColumnasPorDefecto = [ColTercero, ColDescripcion];
 
+    /// <summary>Cómo viaja «ninguna columna opcional» (vacío en la dirección se perdería y daría las de por defecto).</summary>
+    public const string Ninguna = "-";
+
     // ---- Módulos: incluir los elegidos o excluirlos ----
     public const string Incluir = "include";
     public const string Excluir = "exclude";
@@ -84,6 +87,7 @@ public static class AuxiliarPorUsuario
     public static IReadOnlyList<string> NormalizarColumnas(string? lista)
     {
         if (lista is null) return ColumnasPorDefecto;
+        if (lista.Trim() == Ninguna) return [];
         var pedidas = Partes(lista).ToHashSet(StringComparer.Ordinal);
         return Columnas.Where(c => pedidas.Contains(c.Codigo)).Select(c => c.Codigo).ToList();
     }
