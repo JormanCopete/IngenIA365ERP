@@ -43,6 +43,10 @@ public class AuxiliarPorUsuarioTests(CentralIdentityApiFixture fx)
         var contabilidad = despues.Filas.Single(f => Tabla.Texto(f, 0) == "Contabilidad" && Nivel(f) == 1);
         despues.Numero(contabilidad, "Débitos").Should().BeGreaterThanOrEqualTo(importe);
 
+        // La pantalla y las vistas guardadas de antes mandaban «summaries=1»: también se acepta.
+        var conUno = await InformeAsync(http, admin, $"user-module-ledger?{DelDia}&accounts={CajaPrincipal}&groupBy=account,module&detail=summary&summaries=1");
+        conUno.Numero(conUno.Totales!.Value, "Neto").Should().Be(netoAntes + importe);
+
         // El saldo final de la caja es el mismo que da el balance de prueba al mismo día.
         var cuenta = despues.Filas.First(f => Clase(f) == "Grupo" && Nivel(f) == 0);
         var balance = await InformeAsync(http, admin, $"trial-balance?{DelDia}&accountFrom={CajaPrincipal}");
