@@ -265,7 +265,11 @@ public sealed record PorcionDeCajaDto(Guid ItemId, Guid MeansId, decimal Amount)
 public sealed record OperacionDeCajaDto(Guid PublicId, int Status, Guid SessionPublicId, Guid PayerPersonPublicId, Guid? BeneficiaryPersonPublicId,
     Guid? DeliveredByPersonPublicId, DateOnly ValueDate, IReadOnlyList<ItemDeCajaDto> Items, IReadOnlyList<MedioDeCajaRequest> Means,
     IReadOnlyList<PorcionDeCajaDto> Imputation, bool ImputationFixed, decimal TotalItems, decimal TotalMeans, decimal Change, bool SourceOfFundsDeclared,
-    Guid? ReceiptPublicId, string? ReceiptNumber);
+    Guid? ReceiptPublicId, string? ReceiptNumber)
+{
+    /// <summary>2026-12-20 (pedido del dueño): las observaciones del recibo («Observaciones (F8)»); nulas sin observaciones.</summary>
+    public string? Notes { get; init; }
+}
 
 public sealed record CrearOperacionRequest(Guid SessionPublicId, Guid PayerPersonPublicId, Guid? BeneficiaryPersonPublicId, Guid? DeliveredByPersonPublicId,
     DateOnly? ValueDate, string? BackdateReason, Guid? BackdateSupportAttachmentPublicId);
@@ -280,6 +284,9 @@ public sealed record AplicacionDelReciboDto(Guid PublicId, int Ordinal, int Targ
     public decimal? ConceptDiscount { get; init; }
 
     public string? ConceptDiscountOptionCode { get; init; }
+
+    /// <summary>2026-12-20 (pedido del dueño): el nombre del producto —la línea de crédito, la de ahorro o aportes, o el concepto—; nulo si no se conoce.</summary>
+    public string? ProductName { get; init; }
 }
 
 public sealed record MedioDelReciboDto(Guid PublicId, string MeansCode, decimal Amount, string? Reference, int Status, string? MeansName = null);
@@ -290,6 +297,9 @@ public sealed record ReciboDto(Guid PublicId, string Number, int Status, int Cha
 {
     /// <summary>2026-11-26 (pedido del dueño): el descuento por pago anticipado del recibo; lo pagado es lo aplicado menos esto.</summary>
     public decimal TotalDiscount => Applications.Sum(a => (a.AdvanceDiscount ?? 0m) + (a.ConceptDiscount ?? 0m));
+
+    /// <summary>2026-12-20 (pedido del dueño): las observaciones del recibo; nulas sin observaciones.</summary>
+    public string? Notes { get; init; }
 }
 
 /// <summary>
@@ -336,6 +346,15 @@ public sealed class CajaClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<OperacionDeCajaDto>> QuienEfectuaAsync(Guid operacion, Guid? persona, ClaveDeOperacion clave, CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<OperacionDeCajaDto>(http, auth, HttpMethod.Put, $"{Base}/cash-operations/{operacion}/delivered-by",
             new { deliveredByPersonPublicId = persona }, clave, ct);
+
+    /// <summary>2026-12-20 (pedido del dueño): las observaciones del recibo, hasta <see cref="LargoDeObservaciones"/> caracteres; vacías las quitan.</summary>
+    public Task<ResultadoDeInventario<OperacionDeCajaDto>> ObservacionesAsync(Guid operacion, string? observaciones, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        EnvioDeVentas.EnviarAsync<OperacionDeCajaDto>(http, auth, HttpMethod.Put, $"{Base}/cash-operations/{operacion}/notes",
+            new { notes = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones.Trim() }, clave, ct);
+
+    /// <summary>El largo de las observaciones del recibo (<c>RCD_Receipts.Notes</c>).</summary>
+    public const int LargoDeObservaciones = 500;
 
     public Task<ResultadoDeInventario<OperacionDeCajaDto>> AbandonarAsync(Guid operacion, ClaveDeOperacion clave, CancellationToken ct = default) =>
         EnvioDeVentas.EnviarAsync<OperacionDeCajaDto>(http, auth, HttpMethod.Post, $"{Base}/cash-operations/{operacion}/abandon", null, clave, ct);
@@ -457,6 +476,14 @@ public sealed class CajaClient(HttpClient http, CentralAuthClient auth)
     {
         1 => "Crédito", 2 => "Cuenta", 3 => "Concepto vario", 4 => "Cuenta por cobrar comercial", 5 => "Pendiente de aplicar", _ => "—",
     };
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): el renglón de un recibo como lo imprime el documento —el nombre del producto (la línea de crédito, la de ahorro o
+    /// aportes, el concepto) y el número—; sin nombre, el destino en español.
+    /// </summary>
+    public static string Destino(AplicacionDelReciboDto a) => a.Target == 3
+        ? a.ProductName ?? $"Concepto {a.MiscConceptCode}".Trim()
+        : $"{a.ProductName ?? Destino(a.Target)} {a.ProductNumber}".Trim();
 
     public static string Modalidad(int? modalidad) => modalidad switch
     {

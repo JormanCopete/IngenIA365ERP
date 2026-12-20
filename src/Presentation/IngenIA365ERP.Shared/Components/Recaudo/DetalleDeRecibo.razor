@@ -52,10 +52,15 @@
                             {
                                 <div class="campo-ancho"><span class="label">Motivo de la fecha valor anterior</span><br />@d.BackdateReason</div>
                             }
+                            @if (!string.IsNullOrWhiteSpace(doc.Notes))
+                            {
+                                @* 2026-12-20 (pedido del dueño): las observaciones que el cajero escribió con «Observaciones (F8)». *@
+                                <div class="campo-ancho"><span class="label">Observaciones</span><br /><span class="texto-con-saltos">@doc.Notes</span></div>
+                            }
                         </div>
                         @if (doc.PayerIsThirdParty)
                         {
-                            <p class="texto-tenue">Pagó un tercero: el producto va enmascarado y sin saldos.</p>
+                            <p class="texto-tenue">Pagó un tercero: el recibo muestra la línea y el número del producto, sin saldos.</p>
                         }
                     </section>
 

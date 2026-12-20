@@ -77,7 +77,8 @@ public sealed class ConfirmacionDeRecibo(
     EmisionDeRecaudo emision,
     IAlertas alertas,
     Compliance.RegistroDeEfectivo? registroDeEfectivo = null,
-    IConsultaDeCargaSinActivar? cargaSinActivar = null)
+    IConsultaDeCargaSinActivar? cargaSinActivar = null,
+    NombresDeProductosDeRecaudo? nombresDeProductos = null)
 {
     public const string CodigoDistribucionCambiadaDeCartera = "Lending.Payment.DistributionChanged";
     public const string PermisoDeFechaAnterior = "Receipts.Receipt.Backdate";
@@ -380,6 +381,8 @@ public sealed class ConfirmacionDeRecibo(
             InputsHash = huella,
             OperationKey = clave,
             VerificationCode = CloseCollectionPointDayCommandHandler.CodigoDeVerificacion(),
+            // 2026-12-20 (pedido del dueño): las observaciones de la operación («Observaciones (F8)») se imprimen al final del recibo.
+            Notes = string.IsNullOrWhiteSpace(operacion.Notes) ? null : operacion.Notes.Trim(),
         };
         db.IssuedReceipts.Add(recibo);
         await db.SaveChangesAsync(ct);
@@ -416,6 +419,11 @@ public sealed class ConfirmacionDeRecibo(
         var conceptos = items.Where(i => i.MiscConceptPublicId is not null).Select(i => i.MiscConceptPublicId!.Value).ToList();
         var filasDeConceptos = await db.MiscConcepts.AsNoTracking().Where(c => conceptos.Contains(c.PublicId)).ToDictionaryAsync(c => c.PublicId, ct);
         var idsDeConceptos = filasDeConceptos.ToDictionary(c => c.Key, c => c.Value.Id);
+        // 2026-12-20 (pedido del dueño): el nombre del producto de cada renglón —la línea de crédito, la de ahorro o aportes (de Cartera por sus puertos) o el
+        // concepto vario— se guarda al confirmar; sin respuesta de Cartera queda nulo y el recibo dice el texto genérico.
+        var nombresDeLineas = nombresDeProductos is null ? new Dictionary<Guid, string>()
+            : await nombresDeProductos.NombresAsync(items.Where(i => i.ProductPublicId is not null && i.Target is ApplicationTarget.Loan or ApplicationTarget.Account)
+                .Select(i => new NombresDeProductosDeRecaudo.Producto(i.Target, i.ProductPublicId!.Value, i.BeneficiaryPersonPublicId)).ToList(), operacion.ValueDate, ct);
         var filasDeItems = new Dictionary<Guid, ReceiptApplication>();
         ordinal = 0;
         foreach (var i in items)
@@ -433,6 +441,9 @@ public sealed class ConfirmacionDeRecibo(
                 CrossDocumentReference = i.Target == ApplicationTarget.MiscConcept && i.MiscConceptPublicId is { } cc && filasDeConceptos.TryGetValue(cc, out var conceptoDelItem)
                     ? conceptoDelItem.CruceAlConfirmar(i.CrossDocument, numero) : i.CrossDocument,
                 InvoicePublicId = i.InvoicePublicId, Amount = i.Amount,
+                ProductName = i.Target == ApplicationTarget.MiscConcept && i.MiscConceptPublicId is { } nc && filasDeConceptos.TryGetValue(nc, out var conceptoConNombre)
+                    ? NombresDeProductosDeRecaudo.Recortar(conceptoConNombre.Name)
+                    : i.ProductPublicId is { } pp && nombresDeLineas.TryGetValue(pp, out var nombreDeLinea) ? nombreDeLinea : null,
                 // 2026-11-26 (pedido del dueño): el descuento por pago anticipado que asume la cooperativa (el asociado pagó Amount menos esto).
                 AdvanceDiscount = i.AdvanceDiscount > 0m ? i.AdvanceDiscount : null, AdvanceDiscountFraction = i.AdvanceDiscount > 0m ? i.AdvanceDiscountFraction : null,
                 // Feature 032 (2026-12-03, pedido del dueño): el descuento de la opción del concepto vario que asume el fondo.

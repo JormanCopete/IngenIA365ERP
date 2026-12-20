@@ -133,4 +133,103 @@ public class ConfirmacionDeReciboTests
         a.Should().Be(b);
         ClavesDeRecaudo.Porcion(Guid.Empty, Guid.Empty, Domain.Enums.Core.PaymentMeansClass.Transfer, 2).Should().EndWith(":Transfer-2");
     }
+    // --- 2026-12-20 (pedido del dueño): observaciones del recibo y nombre del producto en cada renglón ---
+
+    private Task<IngenIA365ERP.Application.Common.Models.Result<CashOperationDto>> AnotarAsync(Guid operacion, string? notas) =>
+        _k.Observaciones().Handle(new SetCashOperationNotesCommand(operacion, notas) { OperationKey = Guid.NewGuid() }, default);
+
+    [Fact]
+    public async Task Confirmar_copia_las_observaciones_y_el_nombre_de_cada_producto_al_recibo()
+    {
+        var op = await TresAplicacionesAsync();
+        _k.C.E.Db.ChangeTracker.Clear();
+        (await AnotarAsync(op.PublicId, "  Pagó la hija del asociado; trae el soporte el lunes.  ")).Value.Notes
+            .Should().Be("Pagó la hija del asociado; trae el soporte el lunes.");
+
+        var r = await _k.Confirmacion().ConfirmarAsync(op.PublicId, Guid.NewGuid(), null, default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Code + r.Error.Message : string.Empty);
+        r.Value.Notes.Should().Be("Pagó la hija del asociado; trae el soporte el lunes.");
+        (await _k.C.E.Db.IssuedReceipts.SingleAsync()).Notes.Should().Be("Pagó la hija del asociado; trae el soporte el lunes.");
+        r.Value.Applications.Select(a => a.ProductName).Should().Equal(CajaConContratos.LineaDelCreditoA, CajaConContratos.LineaDelCreditoB, CajaConContratos.LineaDeAportes);
+        (await _k.C.E.Db.ReceiptApplications.OrderBy(a => a.Ordinal).Select(a => a.ProductName).ToListAsync())
+            .Should().Equal(CajaConContratos.LineaDelCreditoA, CajaConContratos.LineaDelCreditoB, CajaConContratos.LineaDeAportes);
+
+        var documento = await GetReceiptDocumentQueryHandler.ModeloAsync(_k.C.E.Db, await _k.C.E.Db.IssuedReceipts.AsNoTracking().SingleAsync(), FormatoDeRecibo.Thermal,
+            false, default);
+        documento.Notes.Should().Be("Pagó la hija del asociado; trae el soporte el lunes.");
+        documento.Lines.Select(l => l.Description).Should().Equal(CajaConContratos.LineaDelCreditoA, CajaConContratos.LineaDelCreditoB, CajaConContratos.LineaDeAportes);
+        documento.Lines.Should().OnlyContain(l => l.Product != null, "el número sigue al nombre, como antes");
+    }
+
+    [Fact]
+    public async Task Sin_respuesta_de_Cartera_el_renglon_dice_el_texto_generico_y_el_concepto_su_nombre()
+    {
+        _k.ConsultaDeObligaciones.ObligacionesAsync(Arg.Any<ConsultaDeObligaciones>(), Arg.Any<CancellationToken>())
+            .Returns<ObligacionesDePersonasDto>(_ => throw new TimeoutException("Cartera no responde"));
+        await _k.AbrirAsync();
+        var op = await _k.PreparadaAsync([_k.Cuota(_k.CreditoA, 100_000), new ItemPedidoDto(ApplicationTarget.MiscConcept, 5_000, MiscConceptPublicId: _k.Concepto.PublicId)],
+            [_k.Efectivo(105_000)]);
+
+        var r = await _k.Confirmacion().ConfirmarAsync(op.PublicId, Guid.NewGuid(), null, default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Code + r.Error.Message : string.Empty);
+        r.Value.Applications.Select(a => a.ProductName).Should().Equal(null, "Certificado");
+        var documento = await GetReceiptDocumentQueryHandler.ModeloAsync(_k.C.E.Db, await _k.C.E.Db.IssuedReceipts.AsNoTracking().SingleAsync(), FormatoDeRecibo.Letter,
+            false, default);
+        documento.Lines.Select(l => l.Description).Should().Equal("Pago de crédito", "Certificado");
+        documento.Notes.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Las_observaciones_no_cambian_fuera_de_preparacion_y_no_pasan_de_500()
+    {
+        var op = await TresAplicacionesAsync();
+
+        var largas = await AnotarAsync(op.PublicId, new string('x', 501));
+        largas.IsFailure.Should().BeTrue();
+        new SetCashOperationNotesCommandValidator().Validate(new SetCashOperationNotesCommand(op.PublicId, new string('x', 501))).IsValid.Should().BeFalse();
+        new SetCashOperationNotesCommandValidator().Validate(new SetCashOperationNotesCommand(op.PublicId, new string('x', 500))).IsValid.Should().BeTrue();
+        (await AnotarAsync(op.PublicId, new string('x', 500))).IsSuccess.Should().BeTrue();
+        (await AnotarAsync(op.PublicId, "   ")).Value.Notes.Should().BeNull("vacías las quitan");
+
+        (await _k.Confirmacion().ConfirmarAsync(op.PublicId, Guid.NewGuid(), null, default)).IsSuccess.Should().BeTrue();
+        var tarde = await AnotarAsync(op.PublicId, "después de confirmar");
+
+        tarde.IsFailure.Should().BeTrue();
+        tarde.Error.Code.Should().Be(ErroresDeRecaudo.OperacionNoEnPreparacion().Code);
+        (await _k.C.E.Db.IssuedReceipts.SingleAsync()).Notes.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Con_pagador_tercero_el_recibo_muestra_la_linea_y_el_numero_completo()
+    {
+        await _k.AbrirAsync();
+        var tercero = new IngenIA365ERP.Domain.Entities.Core.Person { FirstName = "Tomás", LastName = "Tercero", TaxId = "3001" };
+        _k.C.E.Db.People.Add(tercero);
+        await _k.C.E.Db.SaveChangesAsync();
+        _k.Obligaciones.AplicarAsync(Arg.Any<SolicitudDeAplicacion>(), Arg.Any<CancellationToken>()).Returns(ci =>
+            new RespuestaDeAplicacionDto(ci.Arg<SolicitudDeAplicacion>().Payments.Select(p =>
+            {
+                var aplicado = CajaConContratos.Aplicado(p);
+                return aplicado with { Value = aplicado.Value! with { ObligationNumber = "CR-000123" } };
+            }).ToList(), []));
+        var op = (await _k.Crear().Handle(new CreateCashOperationCommand(_k.Sesion.PublicId, tercero.PublicId, _k.Asociado.PublicId), default)).Value;
+        await _k.Items().Handle(new UpdateCashOperationItemsCommand(op.PublicId, [_k.Cuota(_k.CreditoA, 100_000)]), default);
+        await _k.Medios().Handle(new UpdateCashOperationMeansCommand(op.PublicId, [_k.Efectivo(100_000)]), default);
+        await new SetCashOperationDeliveredByCommandHandler(_k.C.E.Db, _k.C.E.Alcance)
+            .Handle(new SetCashOperationDeliveredByCommand(op.PublicId, tercero.PublicId) { OperationKey = Guid.NewGuid() }, default);
+
+        var r = await _k.Confirmacion().ConfirmarAsync(op.PublicId, Guid.NewGuid(), null, default);
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Code + r.Error.Message : string.Empty);
+        r.Value.PayerIsThirdParty.Should().BeTrue();
+        r.Value.Applications.Single().ProductNumber.Should().Be("CR-000123", "decisión del dueño del 2026-12-20: el número va completo");
+        r.Value.Applications.Single().ModuleVoucherPublicId.Should().BeNull("la operación del módulo sigue oculta al tercero");
+        var documento = await GetReceiptDocumentQueryHandler.ModeloAsync(_k.C.E.Db, await _k.C.E.Db.IssuedReceipts.AsNoTracking().SingleAsync(), FormatoDeRecibo.Thermal,
+            false, default);
+        var linea = documento.Lines.Single();
+        (linea.Description, linea.Product).Should().Be((CajaConContratos.LineaDelCreditoA, "CR-000123"));
+        linea.Breakdown.Should().BeNull("sin saldos del beneficiario");
+    }
 }

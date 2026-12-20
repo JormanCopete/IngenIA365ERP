@@ -101,6 +101,6 @@ public static class OperacionesDeCaja
         return new CashOperationDto(o.PublicId, o.Status, sesion, publicos[o.PayerPersonId],
             o.BeneficiaryPersonId is { } b ? publicos[b] : null, o.DeliveredByPersonId is { } d ? publicos[d] : null, o.ValueDate, items, medios, Imputacion(o),
             o.ImputationFixed, totalItems, totalMedios, Math.Max(0m, totalMedios - totalItems), o.SourceOfFundsDeclarationId is not null, recibo?.PublicId,
-            recibo?.Number);
+            recibo?.Number) { Notes = o.Notes };
     }
 }

@@ -1,9 +1,11 @@
 using FluentAssertions;
+using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Receipts.CashDesk;
 using IngenIA365ERP.Domain.Entities.Core.Payments;
 using IngenIA365ERP.Domain.Entities.Receipts.Operations;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
+using NSubstitute;
 using Xunit;
 
 namespace IngenIA365ERP.Application.Tests.Receipts.CashDesk;
@@ -174,5 +176,58 @@ public class ConsultaDeRecibosTests
         f.GroupBy = "day";
         var resumen = await handler.Handle(new ExportReceiptsQuery(f), default);
         resumen.Value.Filas.Should().ContainSingle();
+    }
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): un recibo de antes, sin el nombre guardado, que pagó un tercero: el documento le pregunta el nombre de la línea a Cartera y,
+    /// sin respuesta, dice el texto genérico; la consulta muestra el número completo (decisión del dueño, cambia FR-177 para el recibo).
+    /// </summary>
+    private (Receipt Recibo, Guid Credito) ReciboAnteriorDeUnTercero()
+    {
+        var credito = Guid.NewGuid();
+        var r = new Receipt
+        {
+            Number = "RC-9", BranchId = _e.OficinaA.Id, PayerPersonId = _e.PersonaCajera.Id, ValueDate = EscenarioDeRecaudo.Hoy,
+            ProposedAccountingDate = EscenarioDeRecaudo.Hoy, TotalApplied = 80_000m, TotalMeans = 80_000m, Status = ReceiptState.Valid, OperationKey = Guid.NewGuid(),
+            RegisteredAt = DateTime.UtcNow, VerificationCode = "RC-9", PayerIsThirdParty = true,
+        };
+        _e.Db.IssuedReceipts.Add(r);
+        _e.Db.SaveChanges();
+        _e.Db.ReceiptApplications.Add(new ReceiptApplication
+        {
+            ReceiptId = r.Id, Ordinal = 1, Target = ApplicationTarget.Loan, ProductPublicId = credito, ProductNumber = "CR-000999",
+            BeneficiaryPersonId = _e.PersonaCajera.Id, Amount = 80_000m,
+        });
+        _e.Db.SaveChanges();
+        return (r, credito);
+    }
+
+    [Fact]
+    public async Task Un_recibo_anterior_pregunta_el_nombre_de_la_linea_al_imprimir_y_sin_respuesta_cae_al_generico()
+    {
+        var (recibo, credito) = ReciboAnteriorDeUnTercero();
+        var obligaciones = Substitute.For<IConsultaDeObligaciones>();
+        obligaciones.ObligacionesAsync(Arg.Any<ConsultaDeObligaciones>(), Arg.Any<CancellationToken>()).Returns(ci =>
+            new ObligacionesDePersonasDto(EstadoDeCartera.Active, ci.Arg<ConsultaDeObligaciones>().PersonPublicIds.Select(p => new ObligacionesDePersonaDto(p, false,
+                [CajaConContratos.Obligacion(credito, "CR-000999", "Crédito educativo")])).ToList()));
+        var nombres = new NombresDeProductosDeRecaudo(obligaciones, Substitute.For<IConsultasDeCartera>());
+
+        var conNombre = await GetReceiptDocumentQueryHandler.ModeloAsync(_e.Db, recibo, FormatoDeRecibo.Thermal, true, default, nombres: nombres);
+        var sinCartera = await GetReceiptDocumentQueryHandler.ModeloAsync(_e.Db, recibo, FormatoDeRecibo.Thermal, true, default);
+
+        (conNombre.Lines.Single().Description, conNombre.Lines.Single().Product).Should().Be(("Crédito educativo", "CR-000999"));
+        (sinCartera.Lines.Single().Description, sinCartera.Lines.Single().Product).Should().Be(("Pago de crédito", "CR-000999"));
+    }
+
+    [Fact]
+    public async Task Con_pagador_tercero_la_consulta_muestra_el_numero_completo()
+    {
+        ReciboAnteriorDeUnTercero();
+
+        var pagina = await PaginaAsync(Hoy());
+        var detalle = await new GetReceiptQueryHandler(_e.Db, _e.Alcance).Handle(new GetReceiptQuery(pagina.Value.Items.Single().PublicId), default);
+
+        pagina.Value.Items.Single().ProductsSummary.Should().Be("Crédito CR-000999");
+        detalle.Value.Applications.Single().ProductNumber.Should().Be("CR-000999");
+        detalle.Value.Masked.Should().BeTrue("los saldos y la operación del módulo siguen ocultos al tercero");
     }
 }
