@@ -146,3 +146,14 @@
   `/exogenous/formats/{year}/plano.xlsx|import`: se baja lleno, se sube con la mecánica de la carga de auxiliares, todo o nada, y cada
   formulario o formato del archivo se reemplaza por la misma puerta que la pantalla). Una migración aditiva, `ContabilidadSatelites`. Receta:
   `docs/manual/contabilidad-satelites.md`; runbook §7d.
+
+## Feature 037 — Auxiliar por usuario y módulo (2026-12-19)
+
+En COOFLOPAL la cuenta de caja la movían también las notas de ajuste (AJU) y los comprobantes manuales (CNT), y al cerrar la caja no se veía
+qué movió cada módulo. Se evaluó llevar todo al cierre de caja y se descartó: el arqueo cuenta lo que pasó por la caja y Recaudo no lee la
+contabilidad. Se hizo un informe contable que sirve para cualquier cuenta. Reglas: el servidor arma una sola tabla para la pantalla y los
+tres archivos (filas con `Nivel` y `Clase`); **el saldo es de la cuenta** y sólo sale en los grupos de cuenta y de día, sin filtros de
+movimiento; con filtro va el bloque «Referencia de las cuentas»; el usuario es `RegisteredBy` (el cajero), no quien contabilizó. El tope del
+rango es por cooperativa (`Accounting.UserModuleLedger.MaxRangeMonths`, 12). Las vistas guardadas van en la preferencia
+`contabilidad.auxiliar-usuario-modulo.vistas`, con lista cerrada de claves y sin fechas. El kit ganó `TablaDeInforme` (`SfTreeGrid`).
+Receta: `docs/manual/contabilidad-auxiliar-por-usuario-y-modulo.md`.

@@ -154,6 +154,24 @@ public sealed class PilotoDeCartera
 
     public static Task<PilotoDeCartera> DeLaCajaAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotocaja", conPersonas: true);
 
+    /// <summary>
+    /// La de la Caja de Recaudo con el kit (T456), aparte: la cuota que se paga es la primera. Su administrador queda con la versión nueva al
+    /// sembrarla, mientras el testigo de sesión está fresco: en una corrida larga vence antes de que llegue el último recorrido que la usa.
+    /// </summary>
+    public static Task<PilotoDeCartera> DeLaCajaConElKitAsync(ProductoCompleto producto) =>
+        UnaVez.PorProductoAsync(producto, "cartera:pilotocajakit:ventana", async () =>
+        {
+            // Los documentos salen de un contador y el del asociado de la caja está en sus capturas: esa cooperativa se siembra antes.
+            await DeLaCajaAsync(producto);
+            var coop = await PrepararAsync(producto, "pilotocajakit", conPersonas: false);
+            using var http = producto.Api.CreateClient();
+            using var respuesta = await CarteraE2E.ConClaveAsync(http, coop.Token, HttpMethod.Put, "/api/profile/preferencias",
+                new { preferencias = new Dictionary<string, string> { ["ui.ventanas-nuevas"] = "[\"caja-de-recaudo\"]" } });
+            if (!respuesta.IsSuccessStatusCode)
+                throw new InvalidOperationException($"La versión nueva de la caja no quedó puesta: «{await respuesta.Content.ReadAsStringAsync()}»");
+            return coop;
+        });
+
     public static Task<PilotoDeCartera> DeLasSesionesAsync(ProductoCompleto producto) => PrepararAsync(producto, "pilotosesion", conPersonas: false);
 
     /// <summary>La de los valores que no se entienden: cobra y arquea, y la cuota pagada dos veces la rechazaría el servidor.</summary>

@@ -20,6 +20,7 @@ las medidas, el teclado, los textos y el indicador de carga. Los datos de esta t
 | Desglose corto de sólo lectura | `TablaDeDetalle` | propio: tabla simple con los estilos de la grilla | **sí** |
 | Líneas de un documento | `LineasDeDocumento` | propio: la tabla de líneas de hoy, llevada al kit | **sí** |
 | Árbol | `ArbolDeDatos` | `SfTreeGrid` | **sí** |
+| Informe agrupado que arma el servidor (grupos que se abren y cierran) | `TablaDeInforme` | `SfTreeGrid` | **sí** |
 | Diálogo | `Dialogo` (cinco tamaños) | `SfDialog` | **sí** |
 | Pestañas | `Pestanas` (con `Pestana`) | `SfTab` | **sí** |
 | Texto | `CampoTexto`, `CampoNota` | `SfTextBox` | **sí** |

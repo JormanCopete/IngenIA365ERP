@@ -2,6 +2,7 @@
 @layout PosLayout
 @attribute [Microsoft.AspNetCore.Authorization.Authorize]
 @using IngenIA365ERP.Shared.Components.Recaudo
+@using IngenIA365ERP.Shared.Components.Recaudo.CajaConElKit
 @using IngenIA365ERP.Shared.Services.Http
 @using IngenIA365ERP.Shared.Services.Nomina
 @using IngenIA365ERP.Shared.Services.Recaudo
@@ -23,6 +24,7 @@
 
 @* 036 (T455): la lógica y la historia de la ventana están en EstadoDeLaCaja (Components/Recaudo); aquí sólo se dibuja. *@
 <PermissionGate Required="Receipts.Receipt.Register" MostrarAviso="true">
+<VersionDeLaVentana Ventana="caja-de-recaudo" Nueva="@Nueva" AlPintar="@(() => _estado.Equipo.Pintada = true)">
 <div class="pos-pantalla caja-pantalla" inert="@_estado.MenuAbierto">
 <div class="pos-barra">
     @if (Menu is { } menu)
@@ -370,14 +372,17 @@
     <DetalleDeObligacionEnCaja Visible="true" VisibleChanged="@(v => { if (!v) _estado.Pagables.DetalleDe = null; })" Obligacion="@detalleDe" Numero="@_estado.Pagables.NumeroDelDetalle" Fecha="@_estado.Operacion?.ValueDate" Tamano="@_estado.Tamano" Decimales="@_estado.Decimales" ConMoraSoloExigible="@(_estado.LoQuePuedePagar?.OverdueOnlyDue ?? true)"
                                ConMoraPermiteAnticipar="@(_estado.LoQuePuedePagar?.OverdueAllowsAdvance ?? false)" Anticipar="@_estado.Items.AnticiparCuotas" />
 }
+</VersionDeLaVentana>
 </PermissionGate>
-
 
 @code {
     [CascadingParameter] public MenuLateralDelPos? Menu { get; set; }
 
     private EstadoDeLaCaja _estado = default!;
     private TablaDeComandos _comandos = default!;
+
+    /// <summary>036 (T456): la versión con el kit, detrás del interruptor, sobre la misma clase de estado.</summary>
+    private RenderFragment Nueva => @<VentanaDeLaCaja Caja="@_estado" Comandos="@_comandos" Hacer="@((Func<Task> accion) => accion())" />;
 
     protected override void OnInitialized()
     {
@@ -388,7 +393,7 @@
 
     protected override Task OnInitializedAsync() => _estado.IniciarAsync();
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _estado.Equipo.AlPintarAsync(firstRender);
+    protected override Task OnAfterRenderAsync(bool firstRender) => _estado.Equipo.AlPintarAsync();
 
     public ValueTask DisposeAsync() => _estado.Equipo.DisposeAsync();
 }

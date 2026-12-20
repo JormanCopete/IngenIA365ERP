@@ -30,8 +30,15 @@ public sealed class EquipoDeLaCaja(EstadoDeLaCaja caja, IJSRuntime js, INotifica
     /// <summary>Cómo se reparte la pantalla: «apilada» (por defecto) o «columnas». Se recuerda en este navegador.</summary>
     public string Disposicion { get; private set; } = Apilada;
 
-    public async Task AlPintarAsync(bool primera)
+    /// <summary>Ya se sabe qué versión de la ventana es y está pintada (feature 036, T456); antes no se prepara nada.</summary>
+    public bool Pintada { get; set; }
+
+    private bool _leida;
+
+    public async Task AlPintarAsync()
     {
+        if (!Pintada) return;
+        (var primera, _leida) = (!_leida, true);
         if (primera) await LeerDisposicionAsync();
         if (_registroDeTeclas is not null || caja.Sesion is null) return;
         _referencia = DotNetObjectReference.Create(this);

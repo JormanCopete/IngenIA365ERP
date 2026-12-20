@@ -236,7 +236,7 @@ public static class TextosDeNotasDeAjuste
     public static bool EsContable(string? clase) => clase == "LedgerAccount";
 
     /// <summary>¿La línea va al débito? La cuenta contable al débito, lo que se usa de un saldo a favor o un anticipo y la cuenta que se baja; lo demás va al
-    /// crédito. Cada persona cuadra: sus débitos igualan sus créditos (la misma regla que el servidor, <c>ContenidoDeLaNota.Lado</c>).</summary>
+    /// crédito. Cada persona cuadra: sus débitos igualan sus créditos (la misma regla que el servidor, <c>ContenidoDeLaNota.Lado</c>), salvo con «Ajustes.CrucesEntrePersonas».</summary>
     public static bool VaAlDebito(string? clase, string? operacion) => clase == "LedgerAccount" ? operacion == "Debit" : operacion is "Use" or "Withdraw";
 
     /// <summary>2026-12-10: ¿la línea baja una cuenta de aportes o de ahorro?</summary>

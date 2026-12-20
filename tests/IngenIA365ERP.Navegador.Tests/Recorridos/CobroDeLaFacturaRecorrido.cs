@@ -426,10 +426,11 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         await TeclaAsync("F10");
         await ListaAsync();
         await TeclaAsync("F10");
-        await ListaAsync();
-        Salida.WriteLine($"Pantalla: {Pagina.Url}\n{await Pagina.Locator(".e-toast-container").InnerTextAsync()}");
-        Salida.WriteLine(string.Join("\n", _mandado.Todas.Select(e => $"{e.Metodo} {e.Ruta} {e.Clave}")));
+        // 036 (arreglo del 2026-12-19): el reintento no vuelve a guardar el borrador, que ya está confirmado: manda la misma confirmación y termina.
+        await ConfirmadaAsync();
+        _mandado.De("POST", Confirmacion).Should().HaveCount(2, "el reintento se manda");
         _mandado.De("POST", Confirmacion).Select(e => e.Clave).Distinct().Should().ContainSingle("la venta ya confirmada no se confirma otra vez");
+        _mandado.Todas.SkipWhile(e => !(e.Metodo == "POST" && e.Ruta.Contains("/confirm"))).Count(e => e.Metodo == "PUT").Should().Be(0, "el borrador confirmado no se guarda otra vez");
     }
 
     /// <summary>La sesión de caja del usuario como la responde la API, cambiada: ninguna abierta, o la de ayer.</summary>
@@ -469,8 +470,8 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
 
     /// <summary>
     /// Dos Enter casi juntos (el rebote de una tecla) en el valor del abono y en el medio. En la pantalla de hoy el primero registra el pago y cobra la
-    /// venta: el diálogo pulsa su botón principal con cada Enter de un campo, y si el pago alcanzó a entrar, el botón ya está encendido. Aquí queda
-    /// medido y reportado; no se arregla al partirla (T445).
+    /// venta: el diálogo pulsa su botón principal con cada Enter de un campo, y si el pago alcanzó a entrar, el botón ya está encendido. Se midió
+    /// al partirla (T445) y se arregló aparte el 2026-12-19: el botón de confirmar no cuenta el Enter pegado al que le llevó el cursor.
     /// </summary>
     [Theory]
     [InlineData(15)]
@@ -511,9 +512,9 @@ public class CobroDeLaFacturaRecorrido(ProductoCompleto producto, ITestOutputHel
         var confirmadas = _mandado.De("POST", Confirmacion).Count;
         var pagos = await SinVentanas.CountAsync() == 0 ? "cobro cerrado" : $"{await PagosRegistrados.CountAsync()} pago(s)";
         Salida.WriteLine($"{que}: {confirmadas} confirmación(es), {pagos}; el cursor, en «{await Teclado.FocoAsync(Pagina)}».");
-        confirmadas.Should().BeLessThanOrEqualTo(1, "una venta no se cobra dos veces");
+        // 036 (arreglo del 2026-12-19): el Enter pegado al que llevó el cursor a «Confirmar» no confirma, en las dos versiones (data-sin-rebote).
+        confirmadas.Should().Be(0, "el Enter pegado al anterior no confirma la venta");
         if (!ConElKit) return;
-        confirmadas.Should().Be(0, "con el kit, el Enter pegado al anterior no confirma");
         await Expect(PagosRegistrados).ToHaveCountAsync(pagosConElKit);
     }
 

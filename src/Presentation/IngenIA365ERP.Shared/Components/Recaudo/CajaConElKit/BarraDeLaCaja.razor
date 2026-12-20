@@ -1,0 +1,42 @@
+@inject NavigationManager Nav
+@* Feature 036 (T456): la barra de arriba de la Caja de Recaudo con el kit: el menú, la sesión, la persona, la distribución y cómo sale el recibo. *@
+<div class="pos-barra">
+    @if (Caja.Menu is { } menu)
+    {
+        <Boton Variante="VarianteDeBoton.Plano" Icono="e-icons e-menu" title="Menú de la aplicación" aria-label="Abrir el menú de la aplicación" aria-controls="pos-menu"
+               aria-expanded="@(menu.Abierto ? "true" : "false")" AlPulsar="@(() => menu.Alternar())" />
+    }
+    <span class="pos-marca">Caja</span>
+    <span class="pos-contexto">
+        @if (Caja.Sesion is { } s) { @($"{s.CollectionPointCode} — caja {s.CashBoxCode} — {s.CashierName} — {s.BusinessDate:dd/MM/yyyy} — {SesionesClient.Estado(s.Status)}") }
+    </span>
+    @if (Caja.LoQuePuedePagar is { } persona) { <span class="caja-persona-en-barra">@persona.PersonName</span> }
+    <span class="caja-disposicion" role="group" aria-label="Distribución de la pantalla">
+        @foreach (var (valor, rotulo, texto) in Disposiciones)
+        {
+            var esta = Caja.Equipo.Disposicion == valor;
+            <Boton Texto="@rotulo" Pequeno="true" Variante="@(esta ? VarianteDeBoton.Principal : VarianteDeBoton.Plano)" aria-pressed="@(esta ? "true" : "false")" title="@texto"
+                   AlPulsar="@(() => Hacer.InvokeAsync(() => Caja.Equipo.CambiarDisposicionAsync(valor)))" />
+        }
+    </span>
+    <div class="caja-impresion" title="Cómo se imprime el recibo al confirmarlo. Se guarda para su usuario.">
+        <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Al confirmar" Obligatorio="true" Opciones="@Impresiones" Valor="@Caja.Entrega.Impresion"
+                    ValorChanged="@(v => Hacer.InvokeAsync(() => Caja.Entrega.CambiarImpresionAsync(v)))"
+                    Ayuda="Cómo sale el recibo al confirmar el pago: sólo con los botones, o se imprime solo en tirilla o en carta. Se guarda para su usuario." />
+    </div>
+    <Boton Texto="Mi caja" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Nav.NavigateTo("/recaudo/sesiones"))" />
+</div>
+
+@code {
+    private static readonly (string Valor, string Rotulo, string Texto)[] Disposiciones =
+    [
+        (EquipoDeLaCaja.Apilada, "Apilada", "Persona y «Qué paga» a la izquierda, medios de pago a la derecha"),
+        (EquipoDeLaCaja.Columnas, "Columnas", "Tres columnas: persona, «Qué paga» y medios de pago"),
+    ];
+
+    private static readonly OpcionDeLista<string>[] Impresiones = [new("preguntar", "Sólo mostrar los botones"), new("tirilla", "Imprimir tirilla"), new("carta", "Imprimir carta")];
+
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+}

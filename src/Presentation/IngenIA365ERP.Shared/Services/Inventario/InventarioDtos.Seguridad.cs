@@ -38,7 +38,11 @@ public sealed record ParametroDto(
     string AvailableFrom,
     ValorVigenteDeParametroDto Current,
     IReadOnlyList<ExcepcionDeParametroDto> Overrides,
-    IReadOnlyList<ParametroProgramadoDto> Scheduled);
+    IReadOnlyList<ParametroProgramadoDto> Scheduled)
+{
+    /// <summary>2026-12-19: los nombres que admite una clave de lista (se eligen varios; ninguno también vale).</summary>
+    public IReadOnlyList<string>? MultipleValues { get; init; }
+}
 
 /// <summary>Una vigencia del historial de una clave (§7), la más reciente primero.</summary>
 public sealed record VigenciaDeParametroDto(

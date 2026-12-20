@@ -1229,8 +1229,8 @@ public static class ParametrosDeCartera
             "", K1, patron: Adjustments.AumentosDeSaldo.Patron, admiteVacio: true)
             with { AmbitosAdmitidos = [General, Linea], OpcionesMultiples = Adjustments.AumentosDeSaldo.Nombres, PermisoAdicional = PermisoDeSegregacion },
         SiNo(Modulo, AjustesCrucesEntrePersonas,
-            "Lo de una persona en una nota de ajuste cuadra con líneas de otra persona (pasar valor de un asociado a otro). Con «No», cada persona cuadra "
-            + "sola. Todavía no se admite «Sí»: su uso se revisa aparte.",
+            "Lo de una persona en una nota de ajuste cuadra con líneas de otra persona (pasar valor de un asociado a otro). Con «Sí» basta que cuadre la nota "
+            + "y lo que no cuadra por persona sólo se avisa. Con «No», cada persona cuadra sola.",
             false, K1, General)
             with { PermisoAdicional = PermisoDeSegregacion },
         NumeroDecimal(Modulo, AjustesSoporteDesdeMonto,

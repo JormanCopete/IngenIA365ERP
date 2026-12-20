@@ -24,6 +24,7 @@
             </div>
         }
         <PanelDeCobroDelKit Estado="@_panel" Bancos="@Bancos" ClienteIdentificado="@ClienteIdentificado" ConUltimos4="@ConUltimos4" DetalleDelPago="@DetalleDelPago" />
+        @BajoLosMedios
     </ChildContent>
     <Pie>
         <Boton Texto="@($"{TextoVolver} (Esc)")" Deshabilitado="@Ocupado" AlPulsar="@Volver" />
@@ -55,6 +56,9 @@
 
     /// <summary>Lo que va bajo los datos del pago elegido (la evaluación del crédito en ventas).</summary>
     [Parameter] public RenderFragment<PagoMultiple>? DetalleDelPago { get; set; }
+
+    /// <summary>Lo que la pantalla agrega bajo los medios (en Caja, la declaración del origen de los fondos y quién efectúa el pago).</summary>
+    [Parameter] public RenderFragment? BajoLosMedios { get; set; }
 
     /// <summary>El id del botón de confirmar: a donde va el cursor cuando ya no falta nada.</summary>
     [Parameter, EditorRequired] public string IdConfirmar { get; set; } = "";

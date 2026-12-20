@@ -1,0 +1,43 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@inject SesionesClient Cliente
+@* 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: en Cajas del día, las entregas del punto de venta que la caja principal de cada oficina todavía no
+   recibe, para que un supervisor las rechace cuando la caja principal no está (no abrió, ya cerró o el dinero nunca le llegó). Sin el permiso o sin
+   entregas no se ve. *@
+
+<PermissionGate Required="Receipts.Session.RejectPosDelivery">
+    <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando las entregas…">
+        @if (_oficinas.Count > 0)
+        {
+            <div class="info-card">
+                <h4>Entregas del punto de venta sin recibir</h4>
+                <p class="ayuda">La caja principal de la oficina todavía no las recibe. Si el dinero no le llegó, rechace la entrega y diga dónde quedó.</p>
+                @foreach (var o in _oficinas)
+                {
+                    @foreach (var e in o.Deliveries)
+                    {
+                        <div class="aviso aviso-alerta">
+                            <p>@o.BranchName: la caja del punto de venta @e.Counterpart retiró <strong>@LecturaDeValor.MostrarMonto(e.Amount)</strong> (@e.Number)
+                                el @e.MovedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm").</p>
+                            <RechazoDeEntregaDelPuntoDeVenta Entrega="@e" BranchPublicId="@o.BranchPublicId" OnRechazada="@CargarAsync" />
+                        </div>
+                    }
+                }
+            </div>
+        }
+    </IndicadorDeCarga>
+</PermissionGate>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlyList<EntregasDelPuntoDeVentaDeLaOficinaDto> _oficinas = [];
+
+    protected override Task OnInitializedAsync() => CargarAsync();
+
+    /// <summary>Vuelve a leer las entregas por recibir (después de rechazar una, o cuando la pantalla se actualiza).</summary>
+    public async Task CargarAsync()
+    {
+        using var carga = _carga.Iniciar();
+        var r = await Cliente.EntregasDelPuntoDeVentaPorRecibirAsync();
+        _oficinas = r.IsSuccess && r.Value is not null ? r.Value.Where(o => o.Deliveries.Count > 0).ToList() : [];
+    }
+}

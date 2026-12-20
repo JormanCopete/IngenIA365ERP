@@ -1,0 +1,132 @@
+@* Feature 036 (T456): un producto de «Qué paga» con el kit: su modalidad, su valor, lo que pide su concepto y cómo queda. Cada cambio vuelve a simular, como
+   en la versión de hoy. Sus listas son CampoListaDeLinea: van en cada renglón y tienen que abrir sin demora. *@
+<div class="item-de-caja @(Caja.Items.Rechazados.ContainsKey(Id) ? "fila-error" : "")" data-zona-teclado>
+    <div class="pago-de-medio-cabecera">
+        <b>@Caja.Items.Rotulos.GetValueOrDefault(Id)</b>
+        <span class="item-de-caja-valor">@Caja.V(Item.Amount)</span>
+        <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" Icono="e-icons e-trash" title="Quitar" tabindex="-1" AlPulsar="@(() => Cambiar(i => Caja.Items.Quitar(i)))" />
+    </div>
+    @if (Item.LoanModality == 6 && Caja.Items.DescuentoOfrecido.Contains(Id))
+    {
+        <div class="fila-campos">
+            <CampoCasilla Etiqueta="Descuento por pago anticipado" Valor="@Item.ApplyAdvanceDiscount" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarDescuento(i, v)))"
+                          Ayuda="Descuento de intereses por pago anticipado de la cuota: lo asume la cooperativa; el crédito recibe la cuota completa y la persona paga menos." />
+            @if (Item.ApplyAdvanceDiscount && Simulado is { AdvanceDiscount: > 0m } conDescuento) { <span class="texto-apoyo">−@Caja.V(conDescuento.AdvanceDiscount) · paga @Caja.V(Item.Amount - conDescuento.AdvanceDiscount)</span> }
+        </div>
+    }
+    @if (Caja.Items.RedondeoDe(Item) is { } redondeo)
+    {
+        <p class="texto-apoyo" data-ayuda="La caja cobra cada crédito en pesos enteros: los centavos que faltan entran a este mismo crédito como anticipo de la cuota siguiente.">Redondeo al peso +@Caja.V(redondeo.Amount) · entra al crédito como anticipo</p>
+    }
+    @if (Obligacion is { } o)
+    {
+        <div class="texto-tenue">Exigible @Caja.V(o.DueToday) · cuota @Caja.V(o.CycleInstallment) · para cancelar @Caja.V(o.PayoffAmount)@(o.DaysPastDue > 0 ? $" · {o.DaysPastDue} días de mora" : " · al día")@(o.Advance > 0m ? $" · anticipo {Caja.V(o.Advance)}" : "")</div>
+        @if (CuotaEnviadaEnLaCaja.Aviso(o, Item.LoanModality) is { } avisoDeLaCuota)
+        {
+            <p class="aviso aviso-info">@avisoDeLaCuota</p>
+            @if (CuotaEnviadaEnLaCaja.ElCajeroElige(o))
+            {
+                <CampoCasilla Etiqueta="Dejar la cuota enviada para que la pague su canal" Valor="@(Item.LoanModality == CuotaEnviadaEnLaCaja.SalvoLaCuota)" ValorChanged="@(v => Cambiar(i => Caja.Items.DejarLaCuota(i, v)))"
+                              Ayuda="Marcado, se cancela todo menos la cuota enviada: queda en el crédito (con el interés proporcional dentro del tope legal del prepago; fuera, tal como se envió) y la paga su canal. Sin marcar, la cancelación la cobra." />
+            }
+        }
+    }
+    <ValoresDelFormulario @ref="_valores">
+    <div class="fila-campos">
+        @if (Item.Target == 1)
+        {
+            <CampoListaDeLinea TValor="int?" Etiqueta="Modalidad" Obligatorio="true" Opciones="@Modalidades" Valor="@Item.LoanModality" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarModalidad(i, v?.ToString())))"
+                               title="@CajaClient.AyudaDeModalidad(Item.LoanModality)" Ayuda="@CajaClient.AyudaDeModalidad(Item.LoanModality)" />
+            @if (Item.LoanModality == 6)
+            {
+                <CampoCantidad Etiqueta="Cuota" Minimo="1" Valor="@Item.InstallmentNumber" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarCuota(i, ((int?)v)?.ToString())))"
+                               Ayuda="El número de la cuota que paga o anticipa. Para varias, use «Detalle» (F3) y márquelas." />
+            }
+        }
+        @if (Item.Target == 3 && Caja.Reglas.ConceptoDe(Item) is { } concepto)
+        {
+            @if (concepto.ThirdPartyMode == 2)
+            {
+                <span class="campo">Tercero: <b>@(concepto.DefaultThirdPartyName ?? "el del concepto")</b></span>
+            }
+            else if (concepto.ThirdPartyMode == 3 && concepto.AllowedThirdParties is { Count: > 0 } permitidos)
+            {
+                <CampoListaDeLinea TValor="Guid?" Etiqueta="Tercero" Obligatorio="true" Ancho="true" Placeholder="Elija el tercero…" Valor="@Item.BeneficiaryPersonPublicId" Ayuda="A nombre de quién queda lo recaudado con este concepto."
+                                   Opciones="@(permitidos.Select(t => new OpcionDeLista<Guid?>(t.PersonPublicId, string.IsNullOrEmpty(t.TaxId) ? t.Name : $"{t.Name} · {t.TaxId}")))"
+                                   ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarTerceroPermitido(i, v?.ToString())))" />
+            }
+            else if (concepto.ThirdPartyMode == 3)
+            {
+                <div class="campo campo-ancho">
+                    <span>Tercero *</span>
+                    <PersonSearchPicker Selected="@Caja.Items.TerceroDe(Item)" SelectedChanged="@(p => Cambiar(i => Caja.Items.CambiarTercero(i, p)))" Compacto="true" ShowHelpText="false" />
+                </div>
+            }
+            @if (concepto.RequiresCrossDocument || concepto.RequiresInvoice)
+            {
+                <CampoTexto Etiqueta="Documento cruce" Obligatorio="@(concepto.CrossDocumentMode != 3 || concepto.RequiresInvoice)" Maximo="60" Valor="@Item.CrossDocument" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarCruce(i, v)))"
+                            Ayuda="@AyudaDelCruce(concepto.CrossDocumentMode)" />
+            }
+            @if (concepto.DiscountOptions is { Count: > 0 } opciones)
+            {
+                <CampoListaDeLinea TValor="string?" Etiqueta="Descuento" Ancho="true" Placeholder="Sin descuento" Valor="@Item.DiscountOptionCode" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarOpcionDeDescuento(i, v)))"
+                                   Opciones="@(opciones.Select(x => new OpcionDeLista<string?>(x.Code, $"{x.Name} · {x.Descuenta}{(x.OnlyAssociates ? " · sólo asociados" : "")}")))"
+                                   Ayuda="Elija la tarifa de descuento que asume el fondo, o «Sin descuento». La persona paga el valor menos el descuento." />
+                @if (Simulado is { ConceptDiscount: > 0m } conDescuentoDelFondo && Item.DiscountOptionCode is not null) { <span class="texto-apoyo">−@Caja.V(conDescuentoDelFondo.ConceptDiscount) · paga @Caja.V(Item.Amount - conDescuentoDelFondo.ConceptDiscount)</span> }
+            }
+        }
+        <CampoDinero Etiqueta="Valor" SinCentavos="true" Valor="@Item.Amount" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarValor(i, v)))" Ayuda="Lo que paga en este producto. Se propone lo exigible; puede escribir otro valor." />
+        @if (Item.LoanModality == 5)
+        {
+            <CampoListaDeLinea TValor="int?" Etiqueta="Elección del deudor" Obligatorio="true" Opciones="@Elecciones" Valor="@Item.Choice" ValorChanged="@(v => Cambiar(i => Caja.Items.CambiarEleccion(i, v?.ToString())))"
+                               Ayuda="El abono extraordinario reduce el plazo o reduce la cuota: lo decide el deudor." />
+        }
+        @if (Simulado?.AdvanceWithoutPrincipal == true)
+        {
+            <CampoCasilla Etiqueta="El deudor acepta que el anticipo no abona a capital" Valor="@Item.AdvanceNoticeAccepted" ValorChanged="@(v => Cambiar(i => Caja.Items.AceptarAviso(i, v)))"
+                          Ayuda="Marque sólo si el deudor acepta que este anticipo no abona a capital." />
+        }
+    </div>
+    </ValoresDelFormulario>
+    @foreach (var aviso in Caja.Reglas.AvisosDelItem(Item, Obligacion)) { <div class="texto-alerta">@aviso</div> }
+    <DesgloseDelItemEnCaja Caja="@Caja" Item="@Item" Simulado="@Simulado" />
+</div>
+
+@code {
+    private static readonly OpcionDeLista<int?>[] Elecciones = [new(1, "Reducir el plazo"), new(2, "Reducir la cuota")];
+
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+
+    [Parameter, EditorRequired] public ItemPedidoRequest Item { get; set; } = default!;
+
+    [Parameter] public EventCallback<Func<Task>> Hacer { get; set; }
+
+    private Guid Id => Item.ItemId!.Value;
+
+    /// <summary>El ítem como lo simuló su módulo; sin simular todavía, nulo.</summary>
+    private ItemDeCajaDto? Simulado => Caja.Operacion?.Items.FirstOrDefault(x => x.ItemId == Item.ItemId);
+
+    private ObligacionPagableDto? Obligacion => Caja.Reglas.ObligacionDe(Item);
+
+    private IEnumerable<OpcionDeLista<int?>> Modalidades => Caja.Reglas.ModalidadesPermitidas(Obligacion).Select(m => new OpcionDeLista<int?>(m, CajaClient.Modalidad(m)));
+
+    private static string AyudaDelCruce(int? modo) => modo switch
+    {
+        2 => "El período que se le liquida al tercero ({código}-{aaaamm}); cámbielo si paga otro período.",
+        3 => "Opcional: el número de la póliza o del documento que este pago cancela. Si lo deja vacío, se usa el número del recibo.",
+        _ => "El número del documento que este pago cancela (p. ej. la póliza).",
+    };
+
+    private ValoresDelFormulario? _valores;
+
+    /// <summary>Un cambio del ítem lo vuelve a simular: con un valor sin entender en otro campo del mismo ítem, primero se corrige ese.</summary>
+    private async Task Cambiar(Action<ItemPedidoRequest> cambio)
+    {
+        if (_valores is not null && await _valores.FaltaCorregirAsync("No se cambió el ítem")) return;
+        await Hacer.InvokeAsync(() =>
+        {
+            cambio(Item);
+            return Task.CompletedTask;
+        });
+    }
+}

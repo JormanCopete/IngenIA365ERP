@@ -283,6 +283,8 @@ public sealed class ListCashRegistersQueryHandler(IApplicationDbContext db, IAlc
         var solo = parametros is null || await Receipts.Common.SoloCajerosAsignados.EsAsync(parametros, hoy, ct);
         var usuario = actorActual is null ? null : (await actorActual.ObtenerAsync(ct)).UserId;
         var porPublico = cajas.ToDictionary(c => c.PublicId, c => c.Id);
+        // 2026-12-19, Caja.RechazoDeEntregasDelPuntoDeVenta: lo que la caja principal rechazó y vuelve a cada caja al abrirla, para avisar antes de contar la base.
+        var vuelve = await Cash.RetirosRechazadosDelPuntoDeVenta.PorCajaAsync(db, cajas.Select(c => c.Id).ToList(), ct);
         return Result.Success<IReadOnlyList<CashRegisterDto>>(vistas.Select(v =>
         {
             var deLaCaja = cajeros.GetValueOrDefault(porPublico[v.CashRegisterPublicId]) ?? [];
@@ -290,6 +292,7 @@ public sealed class ListCashRegistersQueryHandler(IApplicationDbContext db, IAlc
             {
                 CashierNames = deLaCaja.Select(c => c.Nombre).ToList(),
                 OpenableByMe = usuario is { } u ? Cash.CajerosDeLaCaja.PuedeAbrir(solo, deLaCaja, u) : null,
+                RejectedDeliveryToReturn = vuelve.TryGetValue(porPublico[v.CashRegisterPublicId], out var valor) ? valor : null,
             };
         }).ToList());
     }

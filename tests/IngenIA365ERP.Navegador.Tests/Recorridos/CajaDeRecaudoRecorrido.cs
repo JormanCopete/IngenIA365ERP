@@ -12,15 +12,21 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 /// todavía (F4 lo dice) y se paga la cuota que la caja propone.
 /// </summary>
 [Collection(ColeccionDeNavegador.Nombre)]
-public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "caja-de-recaudo")
+public class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "caja-de-recaudo")
 {
+    /// <summary>Si se recorre la versión con el kit (T456), detrás del interruptor «caja-de-recaudo».</summary>
+    protected virtual bool ConElKit => false;
+
+    private string Foto(string nombreDeLaFoto) => ConElKit ? nombreDeLaFoto + "-kit" : nombreDeLaFoto;
+
     private const string Buscador = "input[id^='buscador-persona']";
 
     [Fact]
     public async Task Cobrar_una_cuota_en_efectivo_con_el_teclado()
     {
-        var coop = await PilotoDeCartera.DeLaCajaAsync(Producto);
+        var coop = ConElKit ? await PilotoDeCartera.DeLaCajaConElKitAsync(Producto) : await PilotoDeCartera.DeLaCajaAsync(Producto);
         await EntrarAsync(coop.Administrador);
+        var tiempos = Cronometro = new Tiempos(ConElKit ? "caja-de-recaudo-kit" : "caja-de-recaudo");
         await IrAsync("/recaudo/caja");
 
         var contexto = Pagina.Locator(".pos-contexto");
@@ -32,7 +38,7 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         // ---- La caja vacía: el cursor nace en el buscador ----
         await Expect(contexto).ToContainTextAsync("Abierta");
         await CursorEnAsync(Buscador, "al abrir la caja");
-        await CapturaAsync("caja-vacia", contexto);
+        await CapturaAsync(Foto("caja-vacia"), contexto);
 
         // ---- Documento completo + Enter elige al asociado y el cursor pasa a lo que puede pagar ----
         await DigitarAsync(coop.DocumentoDelAsociado, "documento del asociado");
@@ -61,7 +67,7 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         await Expect(medios).ToContainTextAsync("Todo listo para cobrar.");
         await ListaAsync();
         // El documento del asociado depende de cuántas personas sembraron antes otros recorridos: se tapa donde sale.
-        await CapturaAsync("con-items", contexto, persona.Locator(".persona-chip"), persona.Locator(".caja-quien"));
+        await CapturaAsync(Foto("con-items"), contexto, persona.Locator(".persona-chip"), persona.Locator(".caja-quien"));
 
         // ---- F10 abre los medios de pago con el cursor en el valor del abono ----
         await TeclaAsync("F10");
@@ -71,23 +77,24 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         var aPagar = (await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync()).Trim();
         aPagar.Should().MatchRegex(@"^\d{2}\.\d{3}$", "la cuota de un crédito de dos millones a 36 meses");
         await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync(aPagar);
-        await CapturaDeAsync(cobro, "medios");
+        await CapturaDeAsync(cobro, Foto("medios"));
 
         // Recibe 80.000 en efectivo: Enter pasa a los medios y otro Enter registra el que está marcado (el efectivo).
         await DigitarValorAsync("80000", "lo que entrega en efectivo");
         await TeclaAsync("Enter");
         await CursorEnAsync("[id^='barra-de-medios']", "Enter en el valor del abono");
-        await Expect(cobro.Locator(".boton-de-medio.marcado")).ToHaveTextAsync("EFCJ");
+        await Expect(cobro.Locator(ConElKit ? "[data-medio=marcado]" : ".boton-de-medio.marcado")).ToHaveTextAsync("EFCJ");
+        if (ConElKit) await Task.Delay(300); // el Enter pegado al que movió el cursor no cuenta (data-sin-rebote)
         await TeclaAsync("Enter");
-        await Expect(cobro.Locator("table.tabla-de-pagos tbody tr")).ToHaveCountAsync(1);
+        await Expect(cobro.Locator(ConElKit ? ".panel-de-medios .kit-tabla-detalle tbody tr" : "table.tabla-de-pagos tbody tr")).ToHaveCountAsync(1);
         await Expect(cobro.Locator(".cobro-resumen")).ToContainTextAsync("Vueltas");
         await CursorEnAsync("#caja-confirmar", "Enter en el medio");
-        await CapturaDeAsync(cobro, "medios-con-pago");
+        await CapturaDeAsync(cobro, Foto("medios-con-pago"));
 
         // ---- F10 confirma el recibo ----
         await TeclaAsync("F10");
         await AvisoAsync("Pago registrado: recibo");
-        var registrado = Pagina.Locator(".e-dialog.e-popup-open.dialogo-pago-registrado");
+        var registrado = Pagina.Locator(ConElKit ? ".kit-dialogo.e-popup-open:has(#pago-registrado-nueva)" : ".e-dialog.e-popup-open.dialogo-pago-registrado");
         await registrado.WaitForAsync();
         await Expect(registrado).ToContainTextAsync("El pago quedó registrado");
         await Expect(registrado).ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"Recibido\s*80\.000"));
@@ -96,9 +103,12 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         // El diálogo pone el foco en su «Nueva operación (Enter)» al terminar de abrirse; antes, el cursor pasaba un momento por el
         // botón de la caja y la captura salía con uno o con otro según cuánto tardara (036, carrera de foco).
         await CursorEnAsync("#pago-registrado-nueva", "F10 (confirmar)");
-        await CapturaAsync("recibo", contexto);
+        // El aviso de F4 («nada exigible») sigue a la vista si la corrida va rápida (después de la otra versión): la captura espera a que se vaya.
+        await Expect(Pagina.Locator(".e-toast", new() { HasText = "no tiene nada exigible" })).ToHaveCountAsync(0, new() { Timeout = 15_000 });
+        await CapturaAsync(Foto("recibo"), contexto);
 
         // ---- Enter empieza la operación siguiente con el cursor en el buscador; F2 también lleva a él ----
+        if (ConElKit) await Task.Delay(300); // el Enter pegado al que trajo el cursor no cuenta (data-sin-rebote)
         await TeclaAsync("Enter");
         await Expect(quePaga).ToContainTextAsync("Primero elija a la persona.");
         await Expect(Pagina.Locator(".e-dialog.e-popup-open")).ToHaveCountAsync(0);
@@ -107,6 +117,7 @@ public sealed class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutpu
         await TeclaAsync("F2");
         await CursorEnAsync(Buscador, "F2 en la operación nueva");
 
+        tiempos.Guardar(Salida);
         SinErrores();
     }
 }

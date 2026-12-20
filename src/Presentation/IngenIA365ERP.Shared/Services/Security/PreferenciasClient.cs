@@ -38,6 +38,8 @@ public sealed class PreferenciasClient(
 
     /// <summary>Feature 036 (T400): las ventanas que el usuario ve con la versión nueva en la cooperativa activa (JSON con los códigos).</summary>
     public const string ClaveVentanasNuevas = "ui.ventanas-nuevas";
+    /// <summary>Feature 037: las vistas guardadas del auxiliar por usuario y módulo.</summary>
+    public const string ClaveVistasAuxiliarPorUsuario = "contabilidad.auxiliar-usuario-modulo.vistas";
 
     /// <summary>
     /// Feature 022 (T031): si Enter pasa al siguiente campo según lo guardado en este navegador (encendido por defecto, Q3).
@@ -238,7 +240,11 @@ public sealed record PreferenciasUsuarioRespuesta(
     string ImpresionReciboCaja = "preguntar",
     string BalanceDePruebaPresentacion = "debito-credito",
     IReadOnlyList<string>? ColumnasComprobantes = null,
-    IReadOnlyList<string>? VentanasNuevas = null);
+    IReadOnlyList<string>? VentanasNuevas = null,
+    IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null);
+
+/// <summary>Feature 037: una vista guardada de un informe (nombre y filtros en forma de dirección, sin fechas).</summary>
+public sealed record VistaGuardadaDto(string Nombre, string Consulta);
 
 /// <summary>2026-11-10: un acceso directo del tablero (la clave <c>ui.accesos</c>): la ruta y, si el usuario los eligió, nombre, ícono y color.</summary>
 public sealed record AccesoDirecto(string Ruta, string? Nombre = null, string? Icono = null, string? Color = null);

@@ -31,8 +31,8 @@ public sealed record PuenteDeLasBajas(int Ordinal, string? Cuenta, Error? Fallo)
 /// <b>El comprobante de la nota de ajuste</b> (feature 035, módulo contable <c>AJU</c>): las líneas contables que eligió la persona y, por cada asociado, una
 /// línea al puente «ajustes de cartera por aplicar» que salda lo que sus recibos sin caja y sus saldos a favor cargaron o abonaron al puente. La cuenta del
 /// puente sale de la matriz de Recaudo (rol <c>PuenteDeAjustes</c>) con las mismas dimensiones que esos hechos, así queda en cero por persona y por nota; su línea
-/// va como de Recaudo (<see cref="PostingLine.Module"/>): basta que la cuenta esté habilitada para Recaudo. Sin líneas contables no hay comprobante: los recibos y
-/// los saldos se saldan entre sí. No guarda. (nuevo)
+/// va como de Recaudo (<see cref="PostingLine.Module"/>): basta que la cuenta esté habilitada para Recaudo. Sin líneas contables ni valor que pase entre personas no hay
+/// comprobante: los recibos y los saldos se saldan entre sí. No guarda. (nuevo)
 /// </summary>
 public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnRecaudo recaudo, ResolutorDeLaMatriz resolutor, ResolutorDeReglasDeCartera cartera)
 {
@@ -47,7 +47,7 @@ public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnReca
     {
         ArgumentNullException.ThrowIfNull(carga);
         var nota = carga.Nota;
-        if (!carga.Tiene(AdjustmentLineKind.LedgerAccount)) return Result.Success<ComprobantePrevisto?>(null);
+        if (!ContenidoDeLaNota.LlevaComprobantePropio(carga.Lineas)) return Result.Success<ComprobantePrevisto?>(null);
 
         var dimensiones = await recaudo.DimensionesDelPuenteAsync(carga.OficinaPublicId, ct);
         var matriz = await resolutor.CargarAsync(MatricesDeRecaudoYTesoreria.Recaudo, nota.ValueDate, nota.ValueDate, ct);
@@ -87,9 +87,9 @@ public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnReca
                     l.Detail, false));
             }
 
-            // El puente de la persona: lo que sus cuentas contables cargan menos lo que abonan. Con más débito contable que crédito, el puente va al crédito.
-            var neto = contables.Where(l => l.Operation == AdjustmentOperation.Debit).Sum(l => l.Amount)
-                       - contables.Where(l => l.Operation == AdjustmentOperation.Credit).Sum(l => l.Amount);
+            // El puente de la persona salda lo que sus recibos, bajas y saldos le dejaron (2026-12-18; antes, el neto de sus cuentas contables, que es lo mismo si la
+            // persona cuadra sola). Así queda en cero por persona también cuando la nota pasa valor de un asociado a otro.
+            var neto = -ContenidoDeLaNota.NetoDelPuente(grupo);
             if (neto == 0m) continue;
             var alDebito = neto < 0m;
             var valor = Math.Abs(neto);

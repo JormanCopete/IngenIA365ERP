@@ -26,7 +26,7 @@ public sealed record ResultadoDeRevision(RevisionDeLaNotaDto Revision, bool Bloq
 /// <b>La revisión de una nota de ajuste de cartera</b> (feature 035, FR-011 a FR-016): todo lo que se puede saber antes de aplicar, sin escribir nada en la
 /// petición. El encabezado (fecha valor, motivo, descripción, soporte), la forma de cada línea, sus productos, las facturas pendientes, los saldos a favor y
 /// anticipos disponibles, lo que la nota sube (<c>Ajustes.AumentarSaldos</c>), las cuentas contables (habilitadas para Ajustes de cartera y, si no son la del
-/// motivo, con <c>Lending.Adjustments.FreeAccount</c>), el cuadre de cada asociado (D4: no se pasa valor entre asociados), el puente en la matriz de Recaudo, el
+/// motivo, con <c>Lending.Adjustments.FreeAccount</c>), el cuadre de cada asociado (D4: no se pasa valor entre asociados, salvo con «Ajustes.CrucesEntrePersonas»: entonces el de la nota), el puente en la matriz de Recaudo, el
 /// comprobante (validado por el contrato contable), los avisos de saldos volteados o sobregirados (<see cref="RevisionDeSaldosDeLaNota"/>, al revisar) y, si
 /// nada de eso bloquea, el <b>ensayo</b> de los recibos y saldos en un ámbito aparte que se revierte. Lo usan la
 /// revisión, el envío y la aplicación (ésta sin los permisos de quien aprueba: los de la cuenta libre y la fecha anterior los mira la revisión de quien preparó).
@@ -237,6 +237,9 @@ public sealed class ReglasDeLaNotaDeAjuste(
         }
 
         // ----------------------------------------------------------------------------------------------------- cuadre --
+        // 2026-12-18 (pedido del dueño): con «Ajustes.CrucesEntrePersonas» en «Sí» basta que cuadre la nota; lo que no cuadra por persona sólo se avisa.
+        var cruces = await lector.LeerComoAsync<bool>(ParametrosDeCartera.Modulo, ParametrosDeCartera.AjustesCrucesEntrePersonas, nota.ValueDate, ct: ct);
+        var cruzar = cruces.IsSuccess && cruces.Value;
         var cuadres = new List<CuadreDePersonaDto>();
         foreach (var grupo in lineas.GroupBy(l => l.PersonId).OrderBy(g => g.Min(l => l.Ordinal)))
         {
@@ -244,14 +247,23 @@ public sealed class ReglasDeLaNotaDeAjuste(
             var debitos = grupo.Where(ContenidoDeLaNota.EsDebito).Sum(l => l.Amount);
             var creditos = grupo.Where(l => !ContenidoDeLaNota.EsDebito(l)).Sum(l => l.Amount);
             cuadres.Add(new CuadreDePersonaDto(persona.PublicId, persona.Document, persona.Name, debitos, creditos, debitos - creditos));
-            if (debitos != creditos)
+            if (debitos == creditos) continue;
+            if (cruzar)
+                Avisa(grupo.Min(l => l.Ordinal), "balance", string.Create(Co,
+                    $"{persona.Name}: los débitos suman {debitos:C2} y los créditos {creditos:C2}; la diferencia de {Math.Abs(debitos - creditos):C2} cuadra con líneas de otras personas («Ajustes.CrucesEntrePersonas»)."));
+            else
                 Bloquea(grupo.Min(l => l.Ordinal), "balance", string.Create(Co,
-                    $"{persona.Name}: los débitos suman {debitos:C2} y los créditos {creditos:C2}. Cada asociado cuadra en la nota: no se pasa valor entre asociados."),
+                    $"{persona.Name}: los débitos suman {debitos:C2} y los créditos {creditos:C2}. Cada asociado cuadra en la nota: no se pasa valor entre asociados («Ajustes.CrucesEntrePersonas» en «No»)."),
                     ErroresDeAjustes.CodigoNoCuadra);
         }
-        var cruces = await lector.LeerComoAsync<bool>(ParametrosDeCartera.Modulo, ParametrosDeCartera.AjustesCrucesEntrePersonas, nota.ValueDate, ct: ct);
-        if (cruces.IsSuccess && cruces.Value)
-            Avisa(null, "balance", "«Ajustes.CrucesEntrePersonas» está en «Sí», pero esta versión no lo admite todavía: cada asociado sigue cuadrando por separado.");
+        if (cruzar)
+        {
+            var debitosDeLaNota = lineas.Where(ContenidoDeLaNota.EsDebito).Sum(l => l.Amount);
+            var creditosDeLaNota = lineas.Where(l => !ContenidoDeLaNota.EsDebito(l)).Sum(l => l.Amount);
+            if (debitosDeLaNota != creditosDeLaNota)
+                Bloquea(null, "balance", string.Create(Co,
+                    $"La nota no cuadra: los débitos suman {debitosDeLaNota:C2} y los créditos {creditosDeLaNota:C2}."), ErroresDeAjustes.CodigoNoCuadra);
+        }
 
         // ------------------------------------------------------------------------------------------------------ soporte --
         var totalDebitos = lineas.Where(ContenidoDeLaNota.EsDebito).Sum(l => l.Amount);
@@ -272,6 +284,7 @@ public sealed class ReglasDeLaNotaDeAjuste(
         var conSaldo = lineas.Any(l => ContenidoDeLaNota.MueveSaldo(l.Kind));
         var conBajas = lineas.Any(ContenidoDeLaNota.EsBaja);
         var conContables = lineas.Any(l => l.Kind == AdjustmentLineKind.LedgerAccount);
+        var conComprobante = ContenidoDeLaNota.LlevaComprobantePropio(lineas);
         if (carga.OficinaPublicId != Guid.Empty && (conRecibo || conSaldo || conBajas))
         {
             var puente = await comprobante.PuenteAsync(carga, ct);
@@ -301,12 +314,12 @@ public sealed class ReglasDeLaNotaDeAjuste(
         string? tipo = null;
         // 2026-12-08 (entrega D): con un solo comprobante, también una nota sin líneas contables lo necesita (sus recibos y saldos van en él).
         var unSolo = await UnSoloComprobanteAsync(lector, nota.ValueDate, ct);
-        if (unSolo && !conContables && AplicacionDeNotaDeAjuste.Toca(carga))
+        if (unSolo && !conComprobante && AplicacionDeNotaDeAjuste.Toca(carga))
         {
             tipo = await TipoDeComprobanteAsync(lector, nota.ValueDate, ct);
             if (tipo is null) Bloquea(null, "voucher", SinTipoDeComprobante().Message, CodigoSinTipoDeComprobante);
         }
-        if (conContables && carga.OficinaPublicId != Guid.Empty)
+        if (conComprobante && carga.OficinaPublicId != Guid.Empty)
         {
             tipo = await TipoDeComprobanteAsync(lector, nota.ValueDate, ct);
             if (tipo is null) Bloquea(null, "voucher", SinTipoDeComprobante().Message, CodigoSinTipoDeComprobante);

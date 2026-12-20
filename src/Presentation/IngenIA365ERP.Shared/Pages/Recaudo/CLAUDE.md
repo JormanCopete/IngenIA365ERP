@@ -27,3 +27,9 @@ que es propio de Recaudo.
 Historia y porqués: [docs/historia/recaudo-y-cajas.md](../../../../../docs/historia/recaudo-y-cajas.md). Recetas:
 `docs/manual/mi-caja-y-arqueo.md`, `recaudo-manual-del-cajero.md`, `recaudo-manual-del-supervisor.md`, `caja-unica.md`,
 `egresos-de-caja-simples.md` y `parametros-de-recaudo-y-tesoreria.md`.
+
+## Dos versiones (feature 036)
+
+La Caja tiene dos versiones sobre la misma lógica (`Components/Recaudo/EstadoDeLaCaja` y sus piezas): la de hoy, en esta página, y la del kit, en
+`Components/Recaudo/CajaConElKit/`, detrás del interruptor `caja-de-recaudo` (apagado). Un cambio de comportamiento va en la lógica, no en una de las
+dos. El cobro con el kit es el de la factura (`Components/Pagos/CobroConElKit/`). `Caja.razor` está en 399 líneas: lo nuevo va en un componente.
