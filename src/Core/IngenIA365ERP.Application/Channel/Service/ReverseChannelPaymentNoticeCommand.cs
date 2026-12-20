@@ -226,7 +226,7 @@ public sealed class ReverseChannelPaymentNoticeCommandHandler(
         await auditoria.AgregarAsync(EventoReversado, nameof(ChannelPaymentNotice), aviso.PublicId, null, new
         {
             reference = aviso.Reference, mode = request.Mode.ToString(), reason = aviso.ReversalReason, receipt = recibo?.Number, voiding = documento?.Number,
-            refundOrders = devoluciones, by = actor.Name,
+            refundOrders = devoluciones, by = actor.Clave,
         }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ReversosDelCanal.DtoAsync(db, aviso, ct));

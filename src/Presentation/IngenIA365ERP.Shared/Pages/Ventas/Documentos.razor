@@ -110,9 +110,7 @@
                     </select>
                 </label>
             }
-            <label class="campo">Usuario
-                <input class="e-input" @bind="_usuario" @bind:after="BuscarAsync" maxlength="80" placeholder="Quien lo hizo" />
-            </label>
+            <SelectorDeUsuario Etiqueta="Usuario" Placeholder="Quien lo hizo" Valor="@_usuario" ValorChanged="@(async v => { _usuario = v; await BuscarAsync(); })" />
             <label class="campo">Estado ante la DIAN
                 <select class="e-input" value="@(_dian ?? "")" @onchange="@(e => { _dian = FiltrosEnLaDireccion.Valor(e.Value?.ToString()); return BuscarAsync(); })">
                     <option value="">Todos</option>

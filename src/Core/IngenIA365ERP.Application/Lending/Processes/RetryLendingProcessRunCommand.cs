@@ -56,7 +56,7 @@ public sealed class RetryLendingProcessRunCommandHandler(IApplicationDbContext d
         corrida.RequestedByKind = actor.Kind == ActorKind.Person ? ActorKind.Person : ActorKind.Process;
         corrida.RequestedByUserId = actor.UserId;
         corrida.RequestedByCentralUserId = actor.CentralUserId;
-        corrida.RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Name, 150);
+        corrida.RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Clave, 150);
         corrida.RequestedByIp = RequestLendingProcessRunCommandHandler.Recortar(actor.Ip, 45);
         corrida.RequestedAt = reloj.UtcNow;
         await db.SaveChangesAsync(ct);

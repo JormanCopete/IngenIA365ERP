@@ -280,7 +280,7 @@ public sealed class ConfirmBulkChargeRunCommandHandler(
                 RequestedByKind = ActorKind.Person,
                 RequestedByUserId = usuario,
                 RequestedByCentralUserId = actor.CentralUserId,
-                RequestedByName = Recortar(actor.Name, 150),
+                RequestedByName = Recortar(actor.Clave, 150),
                 RequestedByIp = Recortar(actor.Ip, 45),
                 ExecutionOrigin = actor.UserPublicId is { } u ? $"Orden:{u:D}" : $"CargoMasivo:{run.Number}",
                 Reason = Recortar($"Cargos masivos {run.Number}", 500),

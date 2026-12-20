@@ -85,7 +85,7 @@ public sealed class PeriodoCompletoDeLaCarga(
                                   where parte.MigrationLoadId == carga.Id && parte.Status == MigrationPartStatus.Imported && !parte.IsDeleted
                                   select new { fila.SourceLoanNumber, fila.DisbursementDate }).ToListAsync(ct))
             .GroupBy(x => x.SourceLoanNumber, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.Min(x => x.DisbursementDate), StringComparer.Ordinal);
-        var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Name } : null;
+        var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Clave } : null;
         var ahora = reloj.UtcNow;
         LendingProcessRun? corrida = null;
         var tanda = 0;
@@ -184,7 +184,7 @@ public sealed class PeriodoCompletoDeLaCarga(
         var corrida = new LendingProcessRun
         {
             Kind = LendingProcessKind.CutoverRecalculation, ProcessDate = activacion, Status = LendingProcessRunStatus.Completed,
-            RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Name,
+            RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Clave,
             ExecutionOrigin = string.Create(CultureInfo.InvariantCulture, $"Activación de Cartera (carga {carga.Number})"),
             Reason = "El período en curso al corte se causa completo (opción de la carga)", InformationCutoffAt = ahora, RequestedAt = ahora,
             StartedAt = ahora, FinishedAt = ahora, AffectedFrom = activacion, AffectedTo = activacion, TotalLoans = total, ProcessedLoans = 0, BatchCount = 0,

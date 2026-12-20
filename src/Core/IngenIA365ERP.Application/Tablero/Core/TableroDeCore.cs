@@ -20,7 +20,14 @@ public sealed class PersonasRegistradasEnElMes(IApplicationDbContext db) : IIndi
         var inicio = new DateTime(contexto.Hoy.Year, contexto.Hoy.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var anterior = inicio.AddMonths(-1);
         var personas = db.People.AsNoTracking().Where(p => !p.IsDeleted && p.CreatedAt >= anterior);
-        if (contexto.SoloLoMio) personas = personas.Where(p => p.CreatedBy == contexto.UsuarioDeAuditoria);
+        if (contexto.SoloLoMio)
+        {
+            // La persona no guarda el número de quien la creó: se compara con todas las formas guardadas del usuario (correo, usuario del
+            // documento o el nombre de antes del 2026-12-20), no con un solo texto.
+            var formas = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).FormasSiEsUsuarioAsync(contexto.UsuarioDeAuditoria, ct)
+                ?? [(contexto.UsuarioDeAuditoria ?? string.Empty).ToLowerInvariant()];
+            personas = personas.Where(p => p.CreatedBy != null && formas.Contains(p.CreatedBy.ToLower()));
+        }
 
         var porMes = await personas.GroupBy(p => p.CreatedAt >= inicio).Select(g => new { EsteMes = g.Key, Cantidad = g.Count() }).ToListAsync(ct);
         return Result.Success(new ResultadoDeIndicador(

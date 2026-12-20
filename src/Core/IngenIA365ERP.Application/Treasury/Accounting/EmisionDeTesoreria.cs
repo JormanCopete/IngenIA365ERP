@@ -90,7 +90,7 @@ public sealed partial class EmisionDeTesoreria(
     private async Task<UserRefV1> UsuarioAsync(CancellationToken ct)
     {
         var actor = await actorActual.ObtenerAsync(ct);
-        return new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+        return new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
     }
 
     /// <summary>La fecha contable y el modo de un hecho de Tesorería, a la fecha de la operación.</summary>

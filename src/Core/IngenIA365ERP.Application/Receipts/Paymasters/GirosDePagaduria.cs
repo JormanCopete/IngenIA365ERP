@@ -160,7 +160,7 @@ public sealed class RegisterPaymasterRemittanceCommandHandler(
         await movimientos.MarcarIdentificacionAsync(abono.PublicId, abono.Identified + valor, ct);
         await emision.GiroDePagaduriaRecibidoAsync(giro, ct);
         await auditoria.AgregarAsync("Receipts.PaymasterRemittance.Registered", "PaymasterRemittance", giro.PublicId, null,
-            new { number = giro.Number, amount = valor, lines = repartidas.Count, surplus = resto, order = request.AllocationOrder.ToString(), by = actor.Name }, ct);
+            new { number = giro.Number, amount = valor, lines = repartidas.Count, surplus = resto, order = request.AllocationOrder.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await GirosDePagaduria.DtoAsync(db, giro, ct));
     }
@@ -257,7 +257,7 @@ public sealed class ResolvePaymasterBalanceCommandHandler(
         if (r.IsFailure) return r;
         await auditoria.AgregarAsync("Receipts.PaymasterBalance.Resolved", "PayerCreditBalance", saldo.PublicId, null,
             new { number = saldo.OriginDocumentNumber, resolution = request.Resolution, amount = request.Amount, support = request.SupportAttachmentPublicId, note = request.Note,
-                by = actor.Name }, ct);
+                by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return r;
     }

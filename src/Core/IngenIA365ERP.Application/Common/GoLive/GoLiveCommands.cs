@@ -165,7 +165,7 @@ public sealed class CreateGoLiveChecklistCommandHandler(
             {
                 Module = m.Module.Trim(), Code = m.Code.Trim(), Description = m.Description.Trim(), Kind = GoLiveItemKind.Manual, Status = GoLiveItemStatus.Red,
             });
-        await ProyeccionDeGoLive.RecalcularAsync(lista, verificaciones, actor.Name, reloj.UtcNow, ct);
+        await ProyeccionDeGoLive.RecalcularAsync(lista, verificaciones, actor.Clave, reloj.UtcNow, ct);
         // El índice único es lista × módulo × código desde la segunda ronda del 2026-10-27 (D-h; antes lista × código, y crear la lista respondía 500 en la corrida e2e
         // de ese día): la misma condición dos veces en un módulo se rechaza aquí con su error en vez de caer en la llave duplicada al guardar; el mismo código en dos
         // módulos es válido.
@@ -223,11 +223,11 @@ public sealed class CheckGoLiveItemCommandHandler(
             item.Evidence = request.Evidence.Trim();
             item.EvidenceAttachmentPublicId = request.EvidenceAttachmentPublicId;
             item.CheckedAt = reloj.UtcNow;
-            item.CheckedByName = actor.Name;
+            item.CheckedByName = actor.Clave;
         }
         else
         {
-            await ProyeccionDeGoLive.RecalcularAsync(lista, verificaciones, actor.Name, reloj.UtcNow, ct);
+            await ProyeccionDeGoLive.RecalcularAsync(lista, verificaciones, actor.Clave, reloj.UtcNow, ct);
         }
 
         await db.SaveChangesAsync(ct);
@@ -265,7 +265,7 @@ public sealed class OverrideGoLiveItemCommandHandler(IApplicationDbContext db, I
 
         var actor = await actorActual.ObtenerAsync(ct);
         item.OverrideApprovedByUserId = actor.UserId;
-        item.OverrideApprovedByName = actor.Name;
+        item.OverrideApprovedByName = actor.Clave;
         item.OverrideApprovedAt = reloj.UtcNow;
         item.OverrideReason = request.Reason.Trim();
         await db.SaveChangesAsync(ct);
@@ -317,7 +317,7 @@ public sealed class DecideGoLiveCommandHandler(IApplicationDbContext db, IActorA
         var actor = await actorActual.ObtenerAsync(ct);
         lista.Status = request.Decision;
         lista.DecidedByUserId = actor.UserId;
-        lista.DecidedByName = actor.Name;
+        lista.DecidedByName = actor.Clave;
         lista.DecisionAt = reloj.UtcNow;
         lista.DecisionReason = request.Reason.Trim();
         lista.ScenarioAttachmentPublicId = request.ScenarioAttachmentPublicId;

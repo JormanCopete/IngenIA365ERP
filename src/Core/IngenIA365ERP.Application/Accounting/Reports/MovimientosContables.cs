@@ -48,6 +48,9 @@ public static class MovimientosContables
         int? TipoDeCruceId, string? NumeroDeCruce,
         RubroResuelto? Rubro = null)
     {
+        /// <summary>Si el filtro de usuario es un usuario, todas sus formas guardadas (minúsculas); nulo = se busca el texto (2026-12-20).</summary>
+        public IReadOnlyList<string>? FormasDelUsuario { get; init; }
+
         public string PeriodoTexto => $"{Desde:dd/MM/yyyy} – {Hasta:dd/MM/yyyy}";
     }
 
@@ -159,7 +162,10 @@ public static class MovimientosContables
             rubro = resuelto.Value;
         }
 
-        return Result.Success(new Contexto(f, desde, hasta, alcance, cuenta, tercero, centroId, centro, sucursalId, sucursal, cruceId, numeroCruce, rubro));
+        return Result.Success(new Contexto(f, desde, hasta, alcance, cuenta, tercero, centroId, centro, sucursalId, sucursal, cruceId, numeroCruce, rubro)
+        {
+            FormasDelUsuario = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).FormasSiEsUsuarioAsync(f.User, ct),
+        });
     }
 
     /// <summary>
@@ -258,7 +264,13 @@ public static class MovimientosContables
             var origen = c.Filtros.Origin.Trim().ToUpperInvariant();
             q = q.Where(e => e.Document!.OriginModule == origen);
         }
-        if (!string.IsNullOrWhiteSpace(c.Filtros.User))
+        if (c.FormasDelUsuario is { } formas)
+        {
+            // El usuario elegido, por todas sus formas guardadas: correo, usuario del documento o el nombre de antes (decisión del 2026-12-20).
+            q = q.Where(e => formas.Contains(e.Document!.RegisteredBy.ToLower())
+                             || (e.Document!.PostedBy != null && formas.Contains(e.Document!.PostedBy.ToLower())));
+        }
+        else if (!string.IsNullOrWhiteSpace(c.Filtros.User))
         {
             var usuario = c.Filtros.User.Trim().ToLower();
             q = q.Where(e => e.Document!.RegisteredBy.ToLower().Contains(usuario)

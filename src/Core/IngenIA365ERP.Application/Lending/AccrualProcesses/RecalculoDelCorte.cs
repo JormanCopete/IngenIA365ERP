@@ -336,7 +336,7 @@ public sealed class RecalculoDelCorte(
         var corrida = new LendingProcessRun
         {
             Kind = LendingProcessKind.CutoverRecalculation, ProcessDate = hoy, Status = LendingProcessRunStatus.Completed,
-            RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Name,
+            RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Clave,
             ExecutionOrigin = $"Proceso de causación {proceso.Number}", Reason = Recortar(motivo), InformationCutoffAt = ahora, RequestedAt = ahora,
             StartedAt = ahora, FinishedAt = ahora, AffectedFrom = desde < hoy ? desde : hoy, AffectedTo = hoy, TotalLoans = ids.Count, ProcessedLoans = ids.Count,
             BatchCount = 1,
@@ -347,7 +347,7 @@ public sealed class RecalculoDelCorte(
         // 3. Los hechos: el interés del corte (el día de la firma), el ajuste de causación y el reparto de los pagos (por día valor), que esperan con el
         // alcance de la causación manual.
         var datos = await partes.DatosAsync(recalculados.Select(r => r.Cargado!), ct);
-        var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Name } : null;
+        var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Clave } : null;
         var origen = new OrigenDePartes(AccountingFactPartSource.CutoverRecalculation, corrida, null, new Dictionary<DateOnly, int> { [hoy] = 1 }, usuario)
         {
             FechaDeRegistro = hoy, CausacionManual = true,

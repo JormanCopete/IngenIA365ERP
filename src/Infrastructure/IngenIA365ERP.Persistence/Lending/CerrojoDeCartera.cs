@@ -29,7 +29,7 @@ public sealed class CerrojoDeCartera(ApplicationDbContext db, IActorActual actor
         if (personIds.Count == 0) return;
         var actor = await actorActual.ObtenerAsync(ct);
         var ahora = DateTime.SpecifyKind(reloj.UtcNow, DateTimeKind.Utc);
-        foreach (var sentencia in SqlDelCerrojoDeCartera.Deudores(Motor(), personIds, modo, actor.Name, ahora))
+        foreach (var sentencia in SqlDelCerrojoDeCartera.Deudores(Motor(), personIds, modo, actor.Clave, ahora))
             await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
     }
 
@@ -63,7 +63,7 @@ public sealed class CerrojoDeCartera(ApplicationDbContext db, IActorActual actor
         if (db.Database.CurrentTransaction is null) return;
         var actor = await actorActual.ObtenerAsync(ct);
         var ahora = DateTime.SpecifyKind(reloj.UtcNow, DateTimeKind.Utc);
-        var sentencia = SqlDelCerrojoDeCartera.NumeracionNueva(Motor(), clase, ambito, prefijo, digitos, actor.Name, ahora);
+        var sentencia = SqlDelCerrojoDeCartera.NumeracionNueva(Motor(), clase, ambito, prefijo, digitos, actor.Clave, ahora);
         await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
     }
 

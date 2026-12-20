@@ -217,7 +217,7 @@
                 }
                 @if (UsaPropio("user"))
                 {
-                    <label class="campo">Usuario <input class="e-input" value="@Otro("user")" placeholder="elaboró o aprobó" @onchange="@(e => PonerOtro("user", e.Value?.ToString()))" /></label>
+                    <SelectorDeUsuario Etiqueta="Usuario" Placeholder="Elaboró o aprobó" Valor="@Otro("user")" ValorChanged="@(v => PonerOtro("user", v))" />
                 }
                 @if (UsaPropio("document"))
                 {

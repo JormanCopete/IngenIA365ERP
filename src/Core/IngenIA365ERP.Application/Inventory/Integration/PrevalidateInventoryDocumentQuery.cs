@@ -121,7 +121,7 @@ public sealed class PrevalidateInventoryDocumentQueryHandler(
         var sobres = MensajesDelDocumento.Sobres(
             MensajesDelDocumento.Solicitudes(origen, original, modo.Value.Origenes, contenidos, new ModoDeEntrega.Sellado(DeliveryMode.Online),
                 PrevalidationOutcome.NotApplicable),
-            actor.CentralUserId, actor.Name, new DateTimeOffset(reloj.UtcNow, TimeSpan.Zero));
+            actor.CentralUserId, actor.Clave, new DateTimeOffset(reloj.UtcNow, TimeSpan.Zero));
         if (!MensajesDelDocumento.HayNegocioAContabilidad(sobres)) return Result.Success(NoAplica(m));
 
         var respuesta = await validacion.PreguntarAsync(sobres, ct);

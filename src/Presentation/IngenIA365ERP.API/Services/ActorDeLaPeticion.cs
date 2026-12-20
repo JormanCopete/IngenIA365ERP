@@ -71,6 +71,7 @@ internal sealed class ActorDeLaPeticion(
         var correo = identidadCentral.Email;
         Guid? publicId = null;
         var nombre = correo;
+        string? usuario = null;
 
         if (idUsuario is not null)
         {
@@ -90,6 +91,7 @@ internal sealed class ActorDeLaPeticion(
             if (fila is not null)
             {
                 publicId = fila.PublicId;
+                usuario = fila.Username;
                 correo ??= fila.Email;
                 var completo = $"{fila.Nombres} {fila.Apellido}".Trim();
                 nombre = string.IsNullOrWhiteSpace(completo) ? (fila.Username ?? correo) : completo;
@@ -106,6 +108,6 @@ internal sealed class ActorDeLaPeticion(
             origen.Canal,
             origen.Endpoint ?? string.Empty,
             origen.Ip,
-            null);
+            null) { Usuario = usuario };
     }
 }

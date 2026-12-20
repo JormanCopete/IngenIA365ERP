@@ -206,3 +206,15 @@
   `AutoMigrate` al arrancar. Lo único que cambia en local es que el llavero ahora se
   va con la base administrativa si se recrea. Ver
   `docs/operaciones/llavero-dataprotection.md`.
+
+### Quién hizo: la clave del usuario (2026-12-20)
+
+- **Las columnas de «quién» guardan la clave del usuario**: su correo, o su usuario del documento si no tiene correo (`Actor.Clave`). Nunca
+  guardan el nombre.
+  - **Por qué:** unos cuarenta sitios guardaban el nombre y apellido del actor. El auxiliar por usuario mostraba a la misma persona dos
+    veces, y la segregación de nómina comparaba textos distintos de una misma persona.
+- **Cómo se muestra lo decide la cooperativa** (`UsuarioEnImpresos`).
+- **Los filtros** eligen por nombre y apellido con `SelectorDeUsuario` y buscan por todas las formas guardadas del usuario
+  (`ClavesDeUsuario`).
+- **Lo vigila** `QuienHizoSeGuardaConLaClave`.
+- **Los datos de antes** se corrigen con la tarea `identidad-quien` del DbMigrator: `docs/operaciones/identidad-quien.md`.

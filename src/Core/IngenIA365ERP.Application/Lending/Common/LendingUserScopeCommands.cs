@@ -109,7 +109,7 @@ public sealed class SetUserCreditLineScopesCommandHandler(
         var actuales = await db.UserCreditLineScopes.Where(s => s.UserId == usuario.Id && !s.IsDeleted).ToListAsync(ct);
         var actor = await actorActual.ObtenerAsync(ct);
         var resultado = UserCreditLineScope.Reemplazar(usuario.Id, actuales,
-            request.Lines.Select(l => (lineas[l.CreditLinePublicId], l.IsDefault)), reloj.UtcNow, actor.Name);
+            request.Lines.Select(l => (lineas[l.CreditLinePublicId], l.IsDefault)), reloj.UtcNow, actor.Clave);
         if (resultado.Problema is { } problema) return Result.Failure<LendingUserScopeDto>(ErroresDeGobierno.De(problema));
 
         db.UserCreditLineScopes.AddRange(resultado.Agregadas);

@@ -193,7 +193,7 @@ public sealed class EnableTransferAccountCommandHandler(IApplicationDbContext db
         db.TransferAccounts.Add(fila);
         var actor = await actorActual.ObtenerAsync(ct);
         await auditoria.AgregarAsync("Receipts.TransferAccount.Enabled", "TransferAccount", fila.PublicId, null,
-            new { point = punto.Code, cashBox = request.CashBoxPublicId, means = medio.Code, account = cuenta.Code, by = actor.Name }, ct);
+            new { point = punto.Code, cashBox = request.CashBoxPublicId, means = medio.Code, account = cuenta.Code, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await CuentasDeTransferencia.DtoAsync(db, fila, ct));
     }
@@ -220,7 +220,7 @@ public sealed class DisableTransferAccountCommandHandler(IApplicationDbContext d
         var actor = await actorActual.ObtenerAsync(ct);
         fila.IsDeleted = true;
         fila.DeletedAt = reloj.UtcNow;
-        fila.DeletedBy = actor.Name;
+        fila.DeletedBy = actor.Clave;
         await auditoria.AgregarAsync("Receipts.TransferAccount.Disabled", "TransferAccount", fila.PublicId, new { account = fila.AccountLabel }, null, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success();

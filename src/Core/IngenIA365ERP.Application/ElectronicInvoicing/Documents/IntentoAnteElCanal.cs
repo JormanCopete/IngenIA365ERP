@@ -307,7 +307,7 @@ public sealed class IntentoAnteElCanal(
             DurationMs = (int)Math.Min(int.MaxValue, Math.Max(cronometro.ElapsedMilliseconds, resultado.DurationMs)),
             RequestedByKind = actor.Kind,
             RequestedByUserId = actor.UserId,
-            RequestedByName = Recortar(actor.Name, 150),
+            RequestedByName = Recortar(actor.Clave, 150),
             IdempotencyKey = Recortar(clave, 120),
             RequestSha256 = enviado.Length == 64 && enviado.All(Uri.IsHexDigit) ? enviado.ToLowerInvariant() : Sha256(enviado),
             Outcome = resultado.Outcome,
@@ -344,7 +344,7 @@ public sealed class IntentoAnteElCanal(
         DianContingencyEvent? eventoAbierto = null;
         if (transicion.Procede && transicion.Contingencia == ContingencyType.Dian04)
         {
-            var (evento04, abierto) = await contingencias.UnirOAbrirAsync(documento, ahora, new QuienDeclara(actor.Kind, actor.UserId, actor.Name), ct);
+            var (evento04, abierto) = await contingencias.UnirOAbrirAsync(documento, ahora, new QuienDeclara(actor.Kind, actor.UserId, actor.Clave), ct);
             if (abierto) eventoAbierto = evento04;
         }
         var respuestaDefinitivaDeLaDian = transicion.Procede

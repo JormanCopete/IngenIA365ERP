@@ -94,7 +94,7 @@ public sealed class ImportPersonBankAccountsCommandHandler(IApplicationDbContext
             db.PersonBankAccounts.Add(new PersonBankAccount
             {
                 PersonId = persona, BankId = banco.Id, AccountType = tipo, AccountNumber = numero, HolderName = titular, HolderTaxId = documentoTitular,
-                Origin = PersonBankAccountOrigin.Imported, Status = PersonBankAccountState.PendingApproval, RequestedByUserId = actor.UserId, RequestedByName = actor.Name,
+                Origin = PersonBankAccountOrigin.Imported, Status = PersonBankAccountState.PendingApproval, RequestedByUserId = actor.UserId, RequestedByName = actor.Clave,
             });
             ctx.Registrar(fila, $"{fila.Crudo(D)}|{banco.Name}|{numero}", AccionDeImportacion.Create);
         }

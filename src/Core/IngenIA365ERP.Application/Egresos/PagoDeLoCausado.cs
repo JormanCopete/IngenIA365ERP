@@ -445,8 +445,8 @@ public sealed class RegisterPayAccruedCommandHandler(
             if (revision.WillSend && estado.Status == PaymentBatchState.Approved)
             {
                 // Con «ya pagado» los nombres del portal son, si no se escribieron, los de quien registra: el pago ya lo hizo esa persona por PSE o débito.
-                var digito = string.IsNullOrWhiteSpace(p.UploadedAtBankBy) ? actor.Name : p.UploadedAtBankBy.Trim();
-                var autorizo = string.IsNullOrWhiteSpace(p.AuthorizedAtBankBy) ? actor.Name : p.AuthorizedAtBankBy.Trim();
+                var digito = string.IsNullOrWhiteSpace(p.UploadedAtBankBy) ? actor.Clave : p.UploadedAtBankBy.Trim();
+                var autorizo = string.IsNullOrWhiteSpace(p.AuthorizedAtBankBy) ? actor.Clave : p.AuthorizedAtBankBy.Trim();
                 var (enviado, motivo) = await IntentarAsync(() => sender.Send(new MarkPaymentBatchSentByPortalCommand(estado.PublicId, digito, autorizo)
                     { OperationKey = Guid.NewGuid() }, ct), ct);
                 if (enviado is not null) estado = enviado;

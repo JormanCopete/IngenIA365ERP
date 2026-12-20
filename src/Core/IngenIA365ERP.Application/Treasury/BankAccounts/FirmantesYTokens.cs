@@ -209,7 +209,7 @@ public sealed class RegisterBankAccountSignerCommandHandler(
         if (pedida.Value is null) firmante.Status = BankAccountAuthorityState.Active;
         db.BankAccountSigners.Add(firmante);
         await auditoria.AgregarAsync("Treasury.Signer.Requested", "BankAccountSigner", firmante.PublicId, null,
-            new { account = cuenta.Code, signatureClass = clase, maxAlone = firmante.MaxAmountAlone, jointly = firmante.CanSignJointly, by = actor.Name }, ct);
+            new { account = cuenta.Code, signatureClass = clase, maxAlone = firmante.MaxAmountAlone, jointly = firmante.CanSignJointly, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await FirmantesYTokens.DtoAsync(db, firmante, ct));
     }
@@ -285,7 +285,7 @@ public sealed class RegisterBankAccountTokenCommandHandler(
         if (pedida.Value is null) token.Status = BankAccountAuthorityState.Active;
         db.BankAccountTokens.Add(token);
         await auditoria.AgregarAsync("Treasury.Token.Requested", "BankAccountToken", token.PublicId, null,
-            new { account = cuenta.Code, serial, purpose = token.Purpose, by = actor.Name }, ct);
+            new { account = cuenta.Code, serial, purpose = token.Purpose, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await FirmantesYTokens.DtoAsync(db, token, ct));
     }
@@ -351,7 +351,7 @@ public sealed class RetireBankAccountAuthorityCommandHandler(
             a.ValidTo = FirmantesYTokens.UltimoDia(a, retiro);
         }
         await auditoria.AgregarAsync(a is BankAccountSigner ? "Treasury.Signer.RetirementRequested" : "Treasury.Token.RetirementRequested",
-            a is BankAccountSigner ? "BankAccountSigner" : "BankAccountToken", a.PublicId, null, new { reason = a.RetirementReason, retiredOn = a.RetiredOn, by = actor.Name }, ct);
+            a is BankAccountSigner ? "BankAccountSigner" : "BankAccountToken", a.PublicId, null, new { reason = a.RetirementReason, retiredOn = a.RetiredOn, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await FirmantesYTokens.DtoAsync(db, a, ct));
     }

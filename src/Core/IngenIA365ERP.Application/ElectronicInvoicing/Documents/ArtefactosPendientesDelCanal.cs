@@ -145,7 +145,7 @@ public sealed class ArtefactosPendientesDelCanal(
             DurationMs = (int)Math.Min(int.MaxValue, Math.Max(0, respuesta.DuracionMs)),
             RequestedByKind = actor.Kind,
             RequestedByUserId = actor.UserId,
-            RequestedByName = actor.Name.Length <= 150 ? actor.Name : actor.Name[..150],
+            RequestedByName = actor.Clave.Length <= 150 ? actor.Clave : actor.Clave[..150],
             IdempotencyKey = $"descarga:{documento.PublicId:N}:{version.VersionNumber}",
             RequestSha256 = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(enviado))),
             Outcome = documento.Status == ElectronicDocumentStatus.ValidatedWithNotices ? ChannelOutcome.ValidatedWithNotices : ChannelOutcome.Validated,

@@ -97,14 +97,14 @@ public sealed partial class EmisionDeRecaudo(
     private async Task<UserRefV1> UsuarioAsync(CancellationToken ct)
     {
         var actor = await actorActual.ObtenerAsync(ct);
-        return new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+        return new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
     }
 
     private async Task<UserRefV1> UsuarioAsync(int userId, CancellationToken ct)
     {
         var u = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == userId)
-            .Select(x => new { x.CentralUserId, x.Username }).FirstOrDefaultAsync(ct);
-        return new UserRefV1 { CentralUserId = u?.CentralUserId, Name = u?.Username ?? string.Empty };
+            .Select(x => new { x.CentralUserId, x.Username, x.Email }).FirstOrDefaultAsync(ct);
+        return new UserRefV1 { CentralUserId = u?.CentralUserId, Name = u is null ? string.Empty : IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.Clave(u.Email, u.Username) };
     }
 
     /// <summary>La fecha contable y el modo de un hecho «en línea» de Recaudo, a la fecha de la operación.</summary>
