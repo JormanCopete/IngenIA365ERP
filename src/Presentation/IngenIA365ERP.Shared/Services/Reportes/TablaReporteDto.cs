@@ -39,6 +39,9 @@ public sealed record FilaReporteDto(IReadOnlyList<System.Text.Json.JsonElement> 
     public bool EsSubtotal => Clase == "Subtotal";
 }
 
+/// <summary>Un paso del camino del libro auxiliar: el nivel («Clase», «Tercero»…), qué es y el nodo que lo abre.</summary>
+public sealed record PasoDelCaminoDto(string Nivel, string Texto, string? Nodo);
+
 public sealed record TablaReporteDto(
     string Titulo,
     string Subtitulo,
@@ -55,6 +58,9 @@ public sealed record TablaReporteDto(
 
     /// <summary>Quién emite el informe (2026-12-09, diseño del informe diario de ventas); nulo en los demás informes.</summary>
     public MembreteDeInformeDto? Membrete { get; init; }
+
+    /// <summary>2026-12-20, libro auxiliar: el camino hasta lo que se ve, con el nombre de cada nivel; vacío en los demás informes.</summary>
+    public IReadOnlyList<PasoDelCaminoDto> Camino { get; init; } = [];
 
     /// <summary>Un informe con encabezado o bloques: se pinta con el diseño de documento (membrete, resumen enmarcado, bloques con título).</summary>
     public bool EsCompuesta => Encabezado.Count > 0 || Bloques.Count > 0;

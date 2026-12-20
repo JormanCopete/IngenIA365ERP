@@ -132,6 +132,11 @@
                         <input type="checkbox" checked="@Modelo.OnlyMovement" @onchange="@(e => Modelo.OnlyMovement = e.Value is true)" /> Sólo cuentas de movimiento
                     </label>
                 }
+                @if (MostrarMovimientosPorCuenta)
+                {
+                    <CampoCasilla Etiqueta="Mostrar movimientos de cada cuenta" @bind-Valor="Modelo.ShowEntries"
+                                  Ayuda="Con una cuenta, un rango de cuentas o una rama: cada cuenta de movimiento con su saldo inicial, sus movimientos con saldo corrido y su saldo final." />
+                }
                 @if (MostrarIncluirCierre)
                 {
                     <label class="campo-check"><input type="checkbox" checked="@Modelo.IncludeClosing" @onchange="@(e => Modelo.IncludeClosing = e.Value is true)" /> Incluir cierre</label>
@@ -164,6 +169,8 @@
     [Parameter] public bool MostrarConTerceros { get; set; }
     /// <summary>Libro auxiliar (2026-11-15): la casilla «Sólo cuentas de movimiento».</summary>
     [Parameter] public bool MostrarSoloMovimiento { get; set; }
+    /// <summary>Libro auxiliar (2026-12-20): la casilla «Mostrar movimientos de cada cuenta».</summary>
+    [Parameter] public bool MostrarMovimientosPorCuenta { get; set; }
     /// <summary>Balance de prueba (2026-11-29): presentación de los saldos, sólo contrarios y cuentas sin saldo.</summary>
     [Parameter] public bool MostrarOpcionesDeBalance { get; set; }
     [Parameter] public bool MostrarIncluirCierre { get; set; } = true;
@@ -232,7 +239,7 @@
         Modelo.AccountFrom = limpio.AccountFrom; Modelo.AccountTo = limpio.AccountTo; Modelo.NiifItem = null;
         Modelo.CrossDocumentType = null; Modelo.CrossDocumentNumber = null;
         Modelo.CostCenter = null; Modelo.Branch = null; Modelo.VoucherType = null; Modelo.Origin = null; Modelo.User = null;
-        Modelo.Level = null; Modelo.WithThirdParties = false; Modelo.IncludeClosing = false; Modelo.OnlyMovement = false;
+        Modelo.Level = null; Modelo.WithThirdParties = false; Modelo.IncludeClosing = false; Modelo.OnlyMovement = false; Modelo.ShowEntries = false;
         Modelo.OnlyContrary = false; Modelo.IncludeZero = false;
         return Task.CompletedTask;
     }
