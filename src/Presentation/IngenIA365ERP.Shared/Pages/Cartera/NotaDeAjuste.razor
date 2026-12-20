@@ -922,7 +922,7 @@
     private async Task CompletarReglasAsync(Fila f)
     {
         if (f.AccountPublicId is not { } cuenta || _cuentas.Any(c => c.PublicId == cuenta) || string.IsNullOrWhiteSpace(f.AccountCode)) return;
-        var r = await Notas.CuentasAsync(f.AccountCode, 50);
+        var r = await Notas.CuentasAsync(f.AccountCode, 50, fecha: _fecha);
         if (!r.IsSuccess || r.Value?.FirstOrDefault(c => c.PublicId == cuenta) is not { } leida) return;
         _cuentas.Add(leida);
         if (f.AccountPublicId == cuenta) f.Cuenta = Convertir(leida);
@@ -934,7 +934,7 @@
     /// <summary>El buscador de cuentas de la grilla busca entre las que una nota puede usar, con el permiso de Cartera.</summary>
     private async Task<IReadOnlyList<CuentaBuscadaDto>> BuscarCuentasAsync(string termino, CancellationToken ct)
     {
-        var r = await Notas.CuentasAsync(termino, 50, ct);
+        var r = await Notas.CuentasAsync(termino, 50, ct, _fecha);
         return r.IsSuccess && r.Value is { } cuentas ? cuentas.Select(Convertir).ToList() : [];
     }
 
