@@ -18,7 +18,7 @@ namespace IngenIA365ERP.Application.AjustesDeCartera;
 /// <summary>
 /// <c>POST /api/lending/adjustments/{id}/lines/validate</c> (<c>Lending.Adjustments.Register</c>): revisa <b>una</b> línea de la grilla sin guardar nada, para
 /// que la pantalla la señale al salir del campo. Resuelve la línea como al guardar (<see cref="NotasDeAjuste.ResolverAsync"/>) y, si es contable, le aplica las
-/// reglas de la nota (activa, de movimiento, habilitada para Ajustes, cuenta libre) y las de la cuenta por el contrato contable
+/// reglas de la nota (activa, de movimiento, habilitada para Ajustes —con «Ajustes.CualquierCuentaDelPlan», sólo de movimiento—, cuenta libre) y las de la cuenta por el contrato contable
 /// (<see cref="AccountingPoster.ValidarAsync"/>: tercero, documento cruce, centro de costo, sucursal y base), las mismas que aplicará al contabilizar. La línea
 /// va con su espejo para que el comprobante de prueba cuadre; sólo se devuelve lo de la línea. Los errores de encabezado (tipo, período) son de la revisión de
 /// la nota, no de aquí. Vacío = la línea está bien. (nuevo)
@@ -55,10 +55,20 @@ public sealed class ValidateAdjustmentLineQueryHandler(
         var cuenta = await db.ChartOfAccounts.AsNoTracking().Where(c => c.Id == cuentaId)
             .Select(c => new { c.Code, c.IsActive, c.IsMovement, c.EnabledModules }).FirstAsync(ct);
         void Bloquea(string campo, string codigo, string mensaje) => problemas.Add(new ProblemaDeLaNotaDto(null, campo, codigo, mensaje));
-        if (!cuenta.IsActive) Bloquea("account", "Accounting.Account.Inactive", $"La cuenta {cuenta.Code} está inactiva.");
-        else if (!cuenta.IsMovement) Bloquea("account", "Accounting.Account.NotMovement", $"La cuenta {cuenta.Code} no recibe movimiento: elija una auxiliar.");
-        else if (!cuenta.EnabledModules.HasFlag(AccountingModules.Adjustments))
-            Bloquea("account", "Accounting.Account.ModuleNotEnabled", $"La cuenta {cuenta.Code} no está habilitada para «Ajustes de cartera» en el plan de cuentas.");
+        // 2026-12-20: con «Ajustes.CualquierCuentaDelPlan» en «Sí» basta que sea de movimiento (también en el comprobante de prueba, abajo).
+        var cualquierCuenta = await CuentaDeAjuste.CualquierCuentaDelPlanAsync(lector, nota.ValueDate, ct);
+        switch (CuentaDeAjuste.Rechazo(cuenta.IsActive, cuenta.IsMovement, cuenta.EnabledModules, cualquierCuenta))
+        {
+            case RechazoDeCuentaDeAjuste.Inactiva:
+                Bloquea("account", "Accounting.Account.Inactive", $"La cuenta {cuenta.Code} está inactiva.");
+                break;
+            case RechazoDeCuentaDeAjuste.NoDeMovimiento:
+                Bloquea("account", "Accounting.Account.NotMovement", $"La cuenta {cuenta.Code} no recibe movimiento: elija una auxiliar.");
+                break;
+            case RechazoDeCuentaDeAjuste.NoHabilitada:
+                Bloquea("account", "Accounting.Account.ModuleNotEnabled", $"La cuenta {cuenta.Code} no está habilitada para «Ajustes de cartera» en el plan de cuentas.");
+                break;
+        }
         var propuesta = nota.ReasonId is { } motivo
             ? await db.AdjustmentReasons.AsNoTracking().Where(r => r.Id == motivo).Select(r => r.ProposedAccountId).FirstOrDefaultAsync(ct)
             : null;
@@ -86,7 +96,7 @@ public sealed class ValidateAdjustmentLineQueryHandler(
         };
         var espejo = propia with { Debit = propia.Credit, Credit = propia.Debit };
         var validacion = await poster.ValidarAsync(new PostingRequest(tipo, nota.ValueDate, $"Nota de ajuste {nota.Number}",
-            new AccountingOrigin(ModuloContable.Ajustes, ComprobanteDeLaNota.TipoDeOrigen, nota.PublicId), [propia, espejo]), ct);
+            new AccountingOrigin(ModuloContable.Ajustes, ComprobanteDeLaNota.TipoDeOrigen, nota.PublicId), [propia, espejo]) { CualquierCuentaEnAjustes = cualquierCuenta }, ct);
         problemas.AddRange(validacion.Errores.Where(e => e.LineNumber == 1).Select(e => new ProblemaDeLaNotaDto(null, e.Field, e.Code, e.Message)));
         problemas.AddRange(validacion.Avisos.Where(e => e.LineNumber == 1).Select(e => new ProblemaDeLaNotaDto(null, e.Field, e.Code, e.Message, false)));
         return Result.Success<IReadOnlyList<ProblemaDeLaNotaDto>>(problemas);

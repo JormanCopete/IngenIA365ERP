@@ -79,6 +79,9 @@ Dentro de cada persona, la nota aplica primero el recibo (lo que consigna), desp
    - de movimiento;
    - activas;
    - habilitadas para ese módulo.
+
+   Con `Ajustes.CualquierCuentaDelPlan` en «Sí» (ver «Cualquier cuenta del plan» en §5) basta la primera: la nota acepta cualquier auxiliar del
+   plan, aunque esté inactiva o no esté habilitada para Ajustes.
 2. **Tipo de comprobante.** En **Contabilidad → Tipos de comprobante**, cree uno de uso **«Módulo»** y módulo **«Ajustes de cartera»** (por ejemplo `AJ`).
    **Póngalo en el parámetro** `Ajustes.TipoDeComprobante` (Cartera → Parámetros). Sin él, una nota con líneas contables no se aplica y la revisión lo
    dice. Lo contabilizado con ese tipo **no se reversa desde Comprobantes**: se anula la nota.
@@ -132,6 +135,7 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
 | `Ajustes.BajarCuentas` | (vacío) | Qué cuentas puede **bajar** una nota: `Aportes`, `Ahorros`, o las dos separadas por coma. Vacío: ninguna. Puede ir por línea |
 | `Ajustes.AumentarSaldos` | (vacío) | Qué puede **subir** una nota: `Aportes`, `Ahorros` (consignar sin dinero), `SaldoAFavor`, `Anticipos` (crearlos). También `Capital`, `Interes`, `Mora`, `Seguro` y `Otros`, reservados para la entrega B. Vacío: ninguno. Se separan con coma; puede ir por línea de crédito |
 | `Ajustes.CrucesEntrePersonas` | No | Con «Sí», basta que cuadre la nota: el valor puede pasar de un asociado a otro y lo que no cuadra por persona sólo se avisa. Con «No», cada persona cuadra sola |
+| `Ajustes.CualquierCuentaDelPlan` | No | **Ajustes: aceptar cualquier cuenta del plan.** Con «Sí», la nota usa cualquier cuenta auxiliar del plan, aunque esté inactiva o no esté habilitada para «Ajustes de cartera» (ver §5). Siguen rigiendo las demás reglas de la cuenta. Con «No», sólo cuentas activas y habilitadas |
 | `Ajustes.SoporteDesdeMonto` | 0 | Total de la nota desde el cual se exige soporte. 0: siempre |
 | `Ajustes.ExigeSoporte` | Sí | Con «No», la nota avanza sin soporte y la revisión sólo avisa. El motivo marcado «exige soporte» lo sigue exigiendo |
 | `Ajustes.UnSoloComprobante` | No | Con «Sí», la nota entera va en **un solo comprobante** del tipo de `Ajustes.TipoDeComprobante` (ver §5) |
@@ -186,7 +190,7 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    vale cancelarlos; sus cuentas, sus facturas a crédito, su saldo a favor y sus anticipos. «Ver cuotas» muestra las cuotas pendientes del crédito (lo
    mismo que la caja). Un clic en un valor, o en «Usar», llena la línea con la clase, el producto, la modalidad y el valor, y deja el cursor en el valor.
 
-   **Las líneas contables** buscan la cuenta por código o nombre, como Comprobantes, entre las habilitadas para «Ajustes de cartera». Lo que la cuenta
+   **Las líneas contables** buscan la cuenta por código o nombre, como Comprobantes, entre las habilitadas para «Ajustes de cartera» (con `Ajustes.CualquierCuentaDelPlan`, entre todas las auxiliares). Lo que la cuenta
    pide va en el medio renglón. El documento cruce lleva **tipo** (los de Contabilidad: FV, CC…) y número; sin tipo se contabiliza como `OT`, como
    antes. **Al salir de cada campo** la línea se valida con las reglas de la cuenta —las mismas con que se contabiliza— y el error se ve debajo de la
    línea.
@@ -334,6 +338,24 @@ A queda con 75 más al débito y B con 75 al crédito: la revisión lo **avisa**
 nota lleva la caja, la cuenta por pagar y el puente de A por 425, que salda su recibo. B no tiene puente: no tiene recibo ni saldos. Una nota que pasa
 valor entre asociados sin cuentas contables (usar el saldo a favor de uno para abonar el crédito de otro) también lleva comprobante, sólo con el puente de
 cada persona.
+
+### Cualquier cuenta del plan
+
+Con `Ajustes.CualquierCuentaDelPlan` en «Sí» (2026-12-20, pedido del dueño; «No» de fábrica) las líneas contables de la nota aceptan **cualquier
+cuenta auxiliar del plan**, aunque esté **inactiva** o **no esté habilitada** para «Ajustes de cartera». Sólo se sigue exigiendo que sea de
+movimiento y que no esté eliminada; el resto de lo que la cuenta pide (tercero, documento cruce, centro de costo, sucursal, base) se exige igual. El
+parámetro se lee a la **fecha valor de la nota** y vale en todos los puntos:
+
+- **el buscador** de cuentas de la línea (sin fecha, la de hoy) y los saldos de la línea (terceros, documentos cruce);
+- **la validación al salir del campo**, con su comprobante de prueba;
+- **la revisión** al enviar y al aprobar (el permiso «cuenta libre» sigue siendo necesario para usar otra cuenta que la del motivo);
+- **la cuenta que propone el motivo**, al guardarlo (con el parámetro de hoy);
+- **el comprobante** de la nota: lo pide al contrato contable con una bandera propia que sólo perdona las líneas de la nota. **El puente** de Recaudo
+  y lo que Cartera contabiliza en el mismo comprobante siguen con sus reglas: su cuenta tiene que estar activa y habilitada para su módulo.
+
+Ningún otro módulo puede pedir eso: una prueba de arquitectura (`SoloLaNotaDeAjusteAceptaCualquierCuenta`) fija que sólo la nota pone la bandera. La
+anulación de una nota aplicada así hereda la bandera del comprobante de la nota. Si se apaga el parámetro después, una nota nueva vuelve a las reglas de
+fábrica; para anular en un solo comprobante una ya aplicada con una cuenta que sigue inactiva, encienda el parámetro a la fecha de la nota.
 
 ### Un solo comprobante
 

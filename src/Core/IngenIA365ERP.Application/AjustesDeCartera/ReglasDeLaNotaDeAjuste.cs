@@ -86,6 +86,7 @@ public sealed class ReglasDeLaNotaDeAjuste(
         if (AplicacionDeNotaDeAjuste.Toca(carga) && await recaudo.SinConfigurarAsync(ct) is { } sinConfigurar) Bloquea(null, "receipts", sinConfigurar);
 
         var cuentaLibre = !permisosDelActor || await permisos.HasPermissionAsync(PermisoCuentaLibre, ct);
+        bool? cualquierCuenta = null;
         var saldos = new Dictionary<int, SaldosEnRecaudo>();
         async Task<SaldosEnRecaudo> SaldosDe(int persona)
         {
@@ -185,10 +186,25 @@ public sealed class ReglasDeLaNotaDeAjuste(
                         Bloquea(l.Ordinal, "account", "La cuenta contable no existe.");
                         break;
                     }
-                    if (!cc.IsActive) Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} está inactiva.");
-                    else if (!cc.IsMovement) Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} no recibe movimiento: elija una auxiliar.");
-                    else if (!cc.EnabledModules.HasFlag(AccountingModules.Adjustments))
-                        Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} no está habilitada para «Ajustes de cartera» en el plan de cuentas.");
+                    // 2026-12-20: con «Ajustes.CualquierCuentaDelPlan» en «Sí» basta que sea de movimiento (y no borrada).
+                    cualquierCuenta ??= await CuentaDeAjuste.CualquierCuentaDelPlanAsync(lector, nota.ValueDate, ct);
+                    if (cc.IsDeleted)
+                    {
+                        Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} fue eliminada del plan de cuentas.");
+                        break;
+                    }
+                    switch (CuentaDeAjuste.Rechazo(cc.IsActive, cc.IsMovement, cc.EnabledModules, cualquierCuenta.Value))
+                    {
+                        case RechazoDeCuentaDeAjuste.Inactiva:
+                            Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} está inactiva.");
+                            break;
+                        case RechazoDeCuentaDeAjuste.NoDeMovimiento:
+                            Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} no recibe movimiento: elija una auxiliar.");
+                            break;
+                        case RechazoDeCuentaDeAjuste.NoHabilitada:
+                            Bloquea(l.Ordinal, "account", $"La cuenta {cc.Code} no está habilitada para «Ajustes de cartera» en el plan de cuentas.");
+                            break;
+                    }
                     if (!cuentaLibre && carga.Motivo?.ProposedAccountId != id)
                         Bloquea(l.Ordinal, "account", carga.Motivo?.ProposedAccountId is null
                             ? $"El motivo no propone cuenta: usar la cuenta {cc.Code} exige el permiso «Cuenta libre en notas de ajuste»."

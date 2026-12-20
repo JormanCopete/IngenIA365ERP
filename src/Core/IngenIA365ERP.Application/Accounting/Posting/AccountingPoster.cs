@@ -502,7 +502,8 @@ public sealed class AccountingPoster(IApplicationDbContext db, IDateTimeService 
         var propuesta = alcance.SucursalPorDefecto ?? setup.MainBranchId;
 
         var contexto = new ContextoDeReglas(request.Origin.Module, setup.TaxTolerance, alcance,
-            r.Sucursales, r.Terceros, r.Centros, new HashSet<string>(r.TiposDeCruce.Keys, StringComparer.OrdinalIgnoreCase), request.Kind);
+            r.Sucursales, r.Terceros, r.Centros, new HashSet<string>(r.TiposDeCruce.Keys, StringComparer.OrdinalIgnoreCase), request.Kind,
+            request.CualquierCuentaEnAjustes);
 
         // 5 a 10. reglas de cada línea
         var errores = new List<ErrorDeLinea>();
