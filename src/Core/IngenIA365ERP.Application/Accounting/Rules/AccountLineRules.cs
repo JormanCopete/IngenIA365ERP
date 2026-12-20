@@ -62,9 +62,19 @@ public sealed record ContextoDeReglas(
     IReadOnlySet<int> TercerosVigentes,
     IReadOnlySet<int> CentrosVigentes,
     IReadOnlySet<string> TiposDeCruceVigentes,
-    DocumentKind Kind = DocumentKind.Regular)
+    DocumentKind Kind = DocumentKind.Regular,
+    bool CualquierCuentaEnAjustes = false)
 {
     public bool EsContabilidad => Module == ModuloContable.Contabilidad;
+
+    /// <summary>
+    /// 2026-12-20 (feature 035, pedido del dueño; parámetro de Cartera <c>Ajustes.CualquierCuentaDelPlan</c>): en una línea <b>del módulo Ajustes</b> de un
+    /// comprobante que lo pidió (<see cref="PostingRequest.CualquierCuentaEnAjustes"/>) no se exige cuenta activa ni habilitada para el módulo; sí que sea de
+    /// movimiento y las demás reglas. Las líneas de otro módulo del mismo comprobante (el puente de Recaudo, lo de Cartera) siguen con las suyas: el poster
+    /// las mide con su módulo. Sólo ponen la bandera la nota de ajuste (<c>ComprobanteDeLaNota</c>) y su validación de línea
+    /// (<c>ValidacionDeLineaDeAjuste</c>); lo vigila <c>SoloLaNotaDeAjusteAceptaCualquierCuenta</c>.
+    /// </summary>
+    public bool PerdonaCuentaDeAjustes => CualquierCuentaEnAjustes && Module == ModuloContable.Ajustes;
 
     /// <summary>
     /// El cierre del ejercicio (feature 009 E2, US6) no digita: cancela lo que ya pasó por cada
@@ -112,8 +122,8 @@ public static class AccountLineRules
         }
         var code = cuenta.Code;
         if (!cuenta.IsMovement) errores.Add(AccountingErrors.LineAccountNotMovement(n, code));
-        else if (!cuenta.IsActive && !contexto.EsCierre) errores.Add(AccountingErrors.LineAccountInactive(n, code));
-        else if (!contexto.EsCierre && !contexto.EsApertura && !ModuloContable.Habilitada(cuenta.EnabledModules, contexto.Module))
+        else if (!cuenta.IsActive && !contexto.EsCierre && !contexto.PerdonaCuentaDeAjustes) errores.Add(AccountingErrors.LineAccountInactive(n, code));
+        else if (!contexto.EsCierre && !contexto.EsApertura && !contexto.PerdonaCuentaDeAjustes && !ModuloContable.Habilitada(cuenta.EnabledModules, contexto.Module))
             errores.Add(AccountingErrors.LineAccountNotEnabledForModule(n, code, contexto.Module));
 
         // 6. sucursal: explícita si la cuenta lo exige; vigente; dentro del alcance sólo al digitar en Contabilidad

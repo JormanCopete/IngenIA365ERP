@@ -446,6 +446,14 @@ public static class ParametrosDeCartera
     /// </summary>
     public const string AjustesCrucesEntrePersonas = "Ajustes.CrucesEntrePersonas";
 
+    /// <summary>
+    /// 2026-12-20 (feature 035, pedido del dueño): una nota de ajuste de cartera acepta cualquier cuenta de movimiento del plan aunque esté inactiva o no
+    /// esté habilitada para el módulo Ajustes. Sigue exigiendo que sea auxiliar y no borrada, y las demás reglas de la cuenta (tercero, centro, documento).
+    /// Rige el buscador, la validación del campo, la revisión, la cuenta que propone el motivo y el comprobante; sólo en las líneas de la nota, nunca en los
+    /// puentes de Recaudo (<see cref="Accounting.ContextoDeReglas"/>). «No» de fábrica: las reglas de siempre. (nuevo)
+    /// </summary>
+    public const string AjustesCualquierCuentaDelPlan = "Ajustes.CualquierCuentaDelPlan";
+
     /// <summary>2026-12-04 (feature 035, FR-013): el total de la nota desde el cual se exige soporte. 0 de fábrica: siempre. (nuevo)</summary>
     public const string AjustesSoporteDesdeMonto = "Ajustes.SoporteDesdeMonto";
 
@@ -1231,6 +1239,12 @@ public static class ParametrosDeCartera
         SiNo(Modulo, AjustesCrucesEntrePersonas,
             "Lo de una persona en una nota de ajuste cuadra con líneas de otra persona (pasar valor de un asociado a otro). Con «Sí» basta que cuadre la nota "
             + "y lo que no cuadra por persona sólo se avisa. Con «No», cada persona cuadra sola.",
+            false, K1, General)
+            with { PermisoAdicional = PermisoDeSegregacion },
+        SiNo(Modulo, AjustesCualquierCuentaDelPlan,
+            "Ajustes: aceptar cualquier cuenta del plan. Una nota de ajuste de cartera usa cualquier cuenta auxiliar del plan aunque esté inactiva o no "
+            + "esté habilitada para el módulo Ajustes: en el buscador, al revisar, en la cuenta que propone el motivo y en el comprobante. Siguen rigiendo "
+            + "las demás reglas de la cuenta (tercero, centro de costo, documento). Con «No», sólo cuentas activas y habilitadas para Ajustes.",
             false, K1, General)
             with { PermisoAdicional = PermisoDeSegregacion },
         NumeroDecimal(Modulo, AjustesSoporteDesdeMonto,

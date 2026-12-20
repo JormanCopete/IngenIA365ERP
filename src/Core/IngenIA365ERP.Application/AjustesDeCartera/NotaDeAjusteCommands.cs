@@ -569,9 +569,13 @@ public sealed class VoidAdjustmentNoteCommandHandler(
                     if (propias.IsFailure) return Result.Failure<AdjustmentNoteDto>(propias.Error);
                     // Los hechos de la anulación tienen que estar en la base (de esta transacción) para leerlos como los lee Contabilidad.
                     await db.SaveChangesAsync(ct);
-                    reversado = await unico.AnularAsync(original, propias.Value?.Solicitud.Lines ?? [],
-                        new PostingRequest(tipo, hoy, detalle.Length <= AccountingPoster.LargoDeDescripcion ? detalle : detalle[..AccountingPoster.LargoDeDescripcion],
-                            origen, []), emisor.AContabilidadDesde(marca), ct);
+                    // 2026-12-20: la anulación sale de la solicitud de la nota (si la tiene) para heredar lo que el comprobante de la nota le pidió al contrato
+                    // («Ajustes.CualquierCuentaDelPlan»): su espejo usa las mismas cuentas.
+                    var descripcion = detalle.Length <= AccountingPoster.LargoDeDescripcion ? detalle : detalle[..AccountingPoster.LargoDeDescripcion];
+                    var anulacion = propias.Value?.Solicitud is { } deLaNota
+                        ? deLaNota with { Date = hoy, Description = descripcion, Origin = origen, Lines = [] }
+                        : new PostingRequest(tipo, hoy, descripcion, origen, []);
+                    reversado = await unico.AnularAsync(original, propias.Value?.Solicitud.Lines ?? [], anulacion, emisor.AContabilidadDesde(marca), ct);
                 }
                 else reversado = await poster.PrepareReversalAsync(original, hoy, detalle, origen, ct);
                 if (reversado.IsFailure) return Result.Failure<AdjustmentNoteDto>(reversado.Error);
