@@ -61,6 +61,7 @@ Trabaja a pantalla completa.
 | ↑ ↓ y Espacio | Recorrer lo que puede pagar y agregarlo |
 | F4 | Agregar todo lo exigible |
 | F7 | Todo para cancelar: cada crédito por su cancelación, las cuotas de las cuentas y las facturas |
+| F8 | Observaciones del recibo (hasta 500 caracteres), que se imprimen al final de la tirilla y de la carta (desde el 2026-12-20) |
 | F10 | Ir a los medios; con los medios completos, confirmar |
 | Ctrl+Alt+X | Cancelar la operación (pide confirmación) |
 | Enter | Tras el recibo, abrir una operación nueva |

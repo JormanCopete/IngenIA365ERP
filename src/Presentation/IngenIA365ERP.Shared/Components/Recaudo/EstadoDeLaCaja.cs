@@ -234,6 +234,45 @@ public sealed class EstadoDeLaCaja
 
     public void PedirCancelar() => ConfirmarCancelar = true;
 
+    /// <summary>2026-12-20 (pedido del dueño): el cuadro de «Observaciones (F8)» está abierto.</summary>
+    public bool ObservacionesVisibles { get; set; }
+
+    /// <summary>Lo que va escrito en el cuadro de observaciones (hasta <see cref="CajaClient.LargoDeObservaciones"/>).</summary>
+    public string? ObservacionesEnEdicion { get; set; }
+
+    public EstadoDeCarga GuardandoObservaciones { get; } = new();
+
+    /// <summary>Las observaciones se escriben mientras haya operación y el recibo no esté terminado.</summary>
+    public bool PuedeAnotar => Operacion is not null && Recibo is null && !Cobro.Procesando.Activa;
+
+    /// <summary>Por qué «Observaciones (F8)» no se puede usar ahora.</summary>
+    public string? PorQueNoAnotar => Recibo is not null ? "El recibo ya quedó registrado." : Operacion is null ? "Elija primero lo que se va a pagar." : null;
+
+    public void AbrirObservaciones()
+    {
+        if (!PuedeAnotar) return;
+        ObservacionesEnEdicion = Operacion?.Notes;
+        ObservacionesVisibles = true;
+    }
+
+    /// <summary>Guarda las observaciones en la operación en preparación; se copian al recibo al confirmar y se imprimen al final.</summary>
+    public async Task GuardarObservacionesAsync()
+    {
+        if (Operacion is null || Recibo is not null) { ObservacionesVisibles = false; return; }
+        var texto = ObservacionesEnEdicion?.Trim();
+        if (texto is { Length: > CajaClient.LargoDeObservaciones })
+        {
+            await notification.WarningAsync($"Las observaciones admiten hasta {CajaClient.LargoDeObservaciones} caracteres.");
+            return;
+        }
+        using var carga = GuardandoObservaciones.Iniciar();
+        var r = await cliente.ObservacionesAsync(Operacion.PublicId, texto, new ClaveDeOperacion());
+        if (!r.IsSuccess || r.Value is null) { await notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar las observaciones."); return; }
+        Operacion = r.Value;
+        ObservacionesVisibles = false;
+        redibujar();
+    }
+
     /// <summary>FR-054: cancelar es un acto propio y confirmado; Esc nunca lo hace.</summary>
     public async Task CancelarAsync()
     {
@@ -263,6 +302,8 @@ public sealed class EstadoDeLaCaja
         Cobro.Aprobacion = null;
         Cobro.PideDeclaracion = false;
         Cobro.PideQuienEfectua = false;
+        ObservacionesVisibles = false;
+        ObservacionesEnEdicion = null;
         _claveDeCreacion = new ClaveDeOperacion();
         ClaveDeConfirmacion = new ClaveDeOperacion();
         redibujar();

@@ -16,7 +16,10 @@ namespace IngenIA365ERP.Application.Receipts.CashDesk;
 /// <summary>Lo común del recibo. (nuevo)</summary>
 public static class RecibosDeCaja
 {
-    /// <summary>Un número de producto enmascarado: sólo los últimos cuatro (FR-177).</summary>
+    /// <summary>
+    /// Un número de producto enmascarado: sólo los últimos cuatro (FR-177). Desde la decisión del dueño del 2026-12-20 el recibo ya no lo usa —con pagador
+    /// tercero el renglón dice el nombre de la línea y el número completo—; queda para quien muestre productos de otra persona fuera del recibo.
+    /// </summary>
     public static string? Enmascarar(string? numero) =>
         string.IsNullOrEmpty(numero) || numero.Length <= 4 ? numero : new string('•', numero.Length - 4) + numero[^4..];
 
@@ -26,13 +29,17 @@ public static class RecibosDeCaja
         var efectua = r.DeliveredByPersonId is { } d
             ? await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == d).Select(p => (Guid?)p.PublicId).FirstOrDefaultAsync(ct)
             : null;
-        var conceptos = await db.MiscConcepts.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Code, ct);
+        var conceptos = await db.MiscConcepts.AsNoTracking().IgnoreQueryFilters().ToDictionaryAsync(c => c.Id, c => new { c.Code, c.Name }, ct);
         var masked = enmascarar && r.PayerIsThirdParty;
+        // Decisión del dueño del 2026-12-20 (cambia FR-177 para el recibo): con pagador tercero el renglón lleva el número del producto completo, junto al nombre
+        // de la línea; lo que sigue oculto son los saldos, el desglose y la operación del módulo.
         var aplicaciones = (await db.ReceiptApplications.AsNoTracking().Where(a => a.ReceiptId == r.Id).OrderBy(a => a.Ordinal).ToListAsync(ct))
-            .Select(a => new AplicacionDelReciboDto(a.PublicId, a.Ordinal, a.Target, masked ? Enmascarar(a.ProductNumber) : a.ProductNumber, a.Amount, a.LoanModality,
-                a.AccountModality, a.PrepaymentChoice, a.AdvanceNoticeAccepted, a.MiscConceptId is { } c ? conceptos.GetValueOrDefault(c) : null,
+            .Select(a => new AplicacionDelReciboDto(a.PublicId, a.Ordinal, a.Target, a.ProductNumber, a.Amount, a.LoanModality,
+                a.AccountModality, a.PrepaymentChoice, a.AdvanceNoticeAccepted, a.MiscConceptId is { } c ? conceptos.GetValueOrDefault(c)?.Code : null,
                 a.ModuleVoucherNumber, a.FinalityUntil, a.Status, masked ? null : a.ModuleVoucherPublicId) {
                     AdvanceDiscount = a.AdvanceDiscount, ConceptDiscount = a.ConceptDiscount, ConceptDiscountOptionCode = a.ConceptDiscountOptionCode,
+                    // 2026-12-20: el nombre guardado al confirmar; en un concepto de un recibo anterior, el del catálogo.
+                    ProductName = a.ProductName ?? (a.MiscConceptId is { } n ? conceptos.GetValueOrDefault(n)?.Name : null),
                 }).ToList();
         var medios = await (from m in db.ReceiptMeans.AsNoTracking()
                             join p in db.PaymentMeans.AsNoTracking().IgnoreQueryFilters() on m.PaymentMeansId equals p.Id
@@ -40,7 +47,7 @@ public static class RecibosDeCaja
                             orderby m.Ordinal
                             select new MedioDelReciboDto(m.PublicId, p.Code, m.Amount, m.Reference, m.Status, p.Name)).ToListAsync(ct);
         return new ReceiptDto(r.PublicId, r.Number, r.Status, r.Channel, r.ValueDate, r.RegisteredAt, pagador.PublicId, OperacionesDeCaja.Nombre(pagador), efectua,
-            r.PayerIsThirdParty, masked, r.TotalApplied, r.TotalMeans, r.ChangeGiven, r.VerificationCode, aplicaciones, medios);
+            r.PayerIsThirdParty, masked, r.TotalApplied, r.TotalMeans, r.ChangeGiven, r.VerificationCode, aplicaciones, medios) { Notes = r.Notes };
     }
 
     /// <summary>El recibo, si su oficina o su caja está al alcance.</summary>
@@ -121,6 +128,12 @@ public sealed record LineaDelReciboModel(int Ordinal, string Description, string
 
     /// <summary>La modalidad del pago a un crédito, en palabras (la cuota, lo vencido, la cancelación…).</summary>
     public string? Modality { get; init; }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): el nombre del producto —la línea de crédito, la de ahorro o aportes, o el concepto—, que también es la
+    /// <see cref="Description"/> cuando se conoce; nulo si no. (nuevo)
+    /// </summary>
+    public string? ProductName { get; init; }
 }
 
 /// <summary>Un medio del documento del recibo, con lo que cubre de cada aplicación. (nuevo)</summary>
@@ -171,19 +184,26 @@ public sealed record ReciboModel(
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public byte[]? Logo { get; init; }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): las observaciones que el cajero escribió («Observaciones (F8)»), hasta 500 caracteres; se imprimen al final, antes de
+    /// «Conserve este recibo», en todas las salidas. Nulas sin observaciones. (nuevo)
+    /// </summary>
+    public string? Notes { get; init; }
 }
 
 /// <summary><c>GET /api/receipts/receipts/{id}/document?format=thermal|letter&amp;copy=</c> (<c>Receipts.Receipt.View</c>): el modelo del documento. (nuevo)</summary>
 public sealed record GetReceiptDocumentQuery(Guid PublicId, FormatoDeRecibo Format, bool Copy) : IRequest<Result<ReciboModel>>;
 
 public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null,
-    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null) : IRequestHandler<GetReceiptDocumentQuery, Result<ReciboModel>>
+    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null, NombresDeProductosDeRecaudo? nombres = null)
+    : IRequestHandler<GetReceiptDocumentQuery, Result<ReciboModel>>
 {
     public async Task<Result<ReciboModel>> Handle(GetReceiptDocumentQuery request, CancellationToken ct)
     {
         var r = await RecibosDeCaja.VisibleAsync(db, alcance, request.PublicId, ct);
         if (r is null) return Result.Failure<ReciboModel>(ErroresDeRecaudo.NoEncontrado("El recibo"));
-        return Result.Success(await ConLogotipoAsync(await ModeloAsync(db, r, request.Format, request.Copy, ct, usuarios), membrete, ct));
+        return Result.Success(await ConLogotipoAsync(await ModeloAsync(db, r, request.Format, request.Copy, ct, usuarios, nombres), membrete, ct));
     }
 
     /// <summary>
@@ -195,7 +215,8 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
         membrete is null ? modelo : modelo with { Logo = (await membrete.LogotipoAsync(ct))?.Bytes };
 
     /// <summary>El documento de un recibo ya autorizado por quien llama (la caja por su alcance; el canal digital por el aviso de la persona).</summary>
-    public static async Task<ReciboModel> ModeloAsync(IApplicationDbContext db, Receipt r, FormatoDeRecibo formato, bool copia, CancellationToken ct, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
+    public static async Task<ReciboModel> ModeloAsync(IApplicationDbContext db, Receipt r, FormatoDeRecibo formato, bool copia, CancellationToken ct,
+        IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null, NombresDeProductosDeRecaudo? nombres = null)
     {
         var dto = await RecibosDeCaja.DtoAsync(db, r, ct, enmascarar: true);
         var oficina = await db.Branches.AsNoTracking().IgnoreQueryFilters().Where(b => b.Id == r.BranchId).Select(b => b.Name).FirstAsync(ct);
@@ -216,7 +237,23 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
         // ordinal es la posición del ítem). Con pagador tercero no se imprime: el producto va enmascarado y sin saldos (FR-177).
         var operacionDeCaja = await db.CashOperations.AsNoTracking().Where(o => o.ReceiptId == r.Id).FirstOrDefaultAsync(ct);
         var itemsDeLaOperacion = operacionDeCaja is null || r.PayerIsThirdParty ? [] : OperacionesDeCaja.Items(operacionDeCaja);
-        var lineas = dto.Applications.Select(a => new LineaDelReciboModel(a.Ordinal, Descripcion(a), a.ProductNumber, a.Amount, a.ModuleVoucherNumber,
+        // 2026-12-20 (pedido del dueño): el renglón dice el nombre del producto. Un recibo anterior que no lo guardó lo pregunta a Cartera al imprimir; si no lo
+        // encuentra, cae al texto genérico.
+        var nombresConsultados = new Dictionary<Guid, string>();
+        var sinNombre = aplicaciones.Where(a => a.ProductName is null && a.ProductPublicId is not null && a.Target is ApplicationTarget.Loan or ApplicationTarget.Account)
+            .ToList();
+        if (nombres is not null && sinNombre.Count > 0)
+        {
+            var personas = sinNombre.Select(a => a.BeneficiaryPersonId).Distinct().ToList();
+            var publicos = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => personas.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => p.PublicId, ct);
+            nombresConsultados = new Dictionary<Guid, string>(await nombres.NombresAsync(sinNombre.Where(a => publicos.ContainsKey(a.BeneficiaryPersonId))
+                .Select(a => new NombresDeProductosDeRecaudo.Producto(a.Target, a.ProductPublicId!.Value, publicos[a.BeneficiaryPersonId])).ToList(), r.ValueDate, ct));
+        }
+        var productoDe = aplicaciones.ToDictionary(a => a.PublicId, a => a.ProductPublicId);
+        var lineas = dto.Applications.Select(a => a with
+        {
+            ProductName = a.ProductName ?? (productoDe.GetValueOrDefault(a.PublicId) is { } pp ? nombresConsultados.GetValueOrDefault(pp) : null),
+        }).Select(a => new LineaDelReciboModel(a.Ordinal, Descripcion(a), a.ProductNumber, a.Amount, a.ModuleVoucherNumber,
             a.Choice switch { 1 => "Reducir el plazo", 2 => "Reducir la cuota", _ => null }, a.AdvanceNoticeAccepted, a.FinalityUntil)
         {
             Breakdown = a.Ordinal >= 1 && a.Ordinal <= itemsDeLaOperacion.Count ? itemsDeLaOperacion[a.Ordinal - 1].Breakdown : null,
@@ -226,6 +263,7 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
                 : Modalidad(a.LoanModality),
             AdvanceDiscount = a.AdvanceDiscount,
             ConceptDiscount = a.ConceptDiscount, ConceptDiscountOption = a.ConceptDiscountOptionCode,
+            ProductName = a.ProductName,
         }).ToList();
         var nombresDeMedios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(p => medios.Select(m => m.PaymentMeansId).Contains(p.Id))
             .ToDictionaryAsync(p => p.Id, p => p.Name, ct);
@@ -243,6 +281,7 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
             r.TotalMeans, r.ChangeGiven, origen, lineas, mediosDelDocumento)
         {
             PayerTaxId = documento, TotalDiscount = dto.Applications.Sum(a => (a.AdvanceDiscount ?? 0m) + (a.ConceptDiscount ?? 0m)),
+            Notes = r.Notes,
         };
     }
 
@@ -259,11 +298,7 @@ public sealed class GetReceiptDocumentQueryHandler(IApplicationDbContext db, IAl
         _ => null,
     };
 
-    private static string Descripcion(AplicacionDelReciboDto a) => a.Target switch
-    {
-        ApplicationTarget.Loan => "Pago de crédito",
-        ApplicationTarget.Account => "Consignación",
-        ApplicationTarget.MiscConcept => $"Concepto {a.MiscConceptCode}",
-        _ => a.Target.ToString(),
-    };
+    /// <summary>2026-12-20 (pedido del dueño): el nombre del producto; sin nombre, el texto genérico del destino en español.</summary>
+    private static string Descripcion(AplicacionDelReciboDto a) =>
+        NombresDeProductosDeRecaudo.Descripcion(a.Target, a.ProductName, a.ProductNumber, a.MiscConceptCode);
 }

@@ -16,6 +16,7 @@
             <Boton Texto="Quitar todo (Ctrl+Supr)" Icono="e-icons e-trash" Deshabilitado="@(Caja.Items.Lista.Count == 0 || Procesando)" AlPulsar="@(() => Cambiar(Caja.Items.QuitarTodo))" />
             <Boton Texto="Ver por dentro (F3)" Deshabilitado="@(Caja.LoQuePuedePagar is null)" AlPulsar="@(() => Cambiar(Caja.Pagables.VerDetalleDelMarcado))" />
             <Boton Texto="Cancelar (Ctrl+Alt+X)" Variante="VarianteDeBoton.Plano" Deshabilitado="@(Caja.Items.Lista.Count == 0 && Caja.Operacion is null)" AlPulsar="@(() => Cambiar(Caja.PedirCancelar))" />
+            <ObservacionesDelReciboEnCaja Caja="@Caja" />
         </div>
         <DialogoDelCobro @ref="Caja.Cobro.DelKit" Visible="@Caja.Cobro.Visible" Titulo="@($"Medios de pago · {LecturaDeValor.MostrarMonto(Caja.Items.Total)}")" IdConfirmar="caja-confirmar" TextoConfirmar="Confirmar el recibo"
                          TextoVolver="Volver a la caja" TextoOcupado="Procesando el pago…" PuedeConfirmar="@(Caja.Items.Lista.Count > 0 && Caja.Cobro.Pagos.Problema() is null)"

@@ -242,6 +242,7 @@
                             <SfButton CssClass="e-outline" IconCss="e-icons e-trash" Disabled="@(_estado.Items.Lista.Count == 0 || _estado.Cobro.Procesando.Activa)" OnClick="@_estado.Items.QuitarTodo">Quitar todo (Ctrl+Supr)</SfButton>
                             <SfButton CssClass="e-outline" Disabled="@(_estado.LoQuePuedePagar is null)" OnClick="@_estado.Pagables.VerDetalleDelMarcado">Ver por dentro (F3)</SfButton>
                             <SfButton CssClass="e-flat" Disabled="@(_estado.Items.Lista.Count == 0 && _estado.Operacion is null)" OnClick="@_estado.PedirCancelar">Cancelar (Ctrl+Alt+X)</SfButton>
+                            <ObservacionesDelReciboEnCaja Caja="@_estado" />
                         </div>
                         <DialogoDeCobro Visible="@_estado.Cobro.Visible" Titulo="@($"Medios de pago · {_estado.Items.Total:N0}")" IdConfirmar="caja-confirmar" TextoConfirmar="Confirmar el recibo" TextoVolver="Volver a la caja" PuedeConfirmar="@(_estado.Items.Lista.Count > 0 && _estado.Cobro.Pagos.Problema() is null)"
                                         Ocupado="@(_estado.Cobro.Procesando.Activa || _estado.Cobro.CargaDeMedios.Activa || _estado.Cobro.Confirmando.Activa)" TextoOcupado="Procesando el pago…"

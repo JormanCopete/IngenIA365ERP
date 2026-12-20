@@ -50,11 +50,12 @@ public sealed class SendReceiptNoticeCommandHandler(
     IDocumentosDeRecaudoEnPdf pdf,
     IEmailSender correo,
     AuditoriaDeRecaudo auditoria,
-    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null) : IRequestHandler<SendReceiptNoticeCommand, Result<AvisoDeRecaudoDto>>
+    IngenIA365ERP.Application.Common.Impresos.MembreteDeImpresos? membrete = null,
+    IngenIA365ERP.Application.Receipts.CashDesk.NombresDeProductosDeRecaudo? nombres = null) : IRequestHandler<SendReceiptNoticeCommand, Result<AvisoDeRecaudoDto>>
 {
     public async Task<Result<AvisoDeRecaudoDto>> Handle(SendReceiptNoticeCommand request, CancellationToken ct)
     {
-        var modelo = await new GetReceiptDocumentQueryHandler(db, alcance, membrete: membrete).Handle(new GetReceiptDocumentQuery(request.ReceiptPublicId, FormatoDeRecibo.Letter, Copy: true), ct);
+        var modelo = await new GetReceiptDocumentQueryHandler(db, alcance, membrete: membrete, nombres: nombres).Handle(new GetReceiptDocumentQuery(request.ReceiptPublicId, FormatoDeRecibo.Letter, Copy: true), ct);
         if (modelo.IsFailure) return Result.Failure<AvisoDeRecaudoDto>(modelo.Error);
         var recibo = await db.IssuedReceipts.AsNoTracking().FirstAsync(r => r.PublicId == request.ReceiptPublicId, ct);
         var pagador = await db.People.AsNoTracking().IgnoreQueryFilters().FirstAsync(p => p.Id == recibo.PayerPersonId, ct);

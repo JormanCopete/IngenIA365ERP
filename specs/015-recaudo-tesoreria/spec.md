@@ -1668,6 +1668,14 @@ Cada requisito lleva su entrega entre paréntesis (ver «Entregas»). Los FR-170
   el aviso al pagador muestran sólo lo que paga (producto enmascarado y valor), sin saldos ni mora del beneficiario,
   salvo autorización de éste. La autorización de datos informa la finalidad y la conservación de la declaración de
   origen de fondos y sus soportes.
+  *Decisión del dueño del 2026-12-20:* en el **recibo** (pantalla de la caja, documento en tirilla y carta, reimpresión,
+  correo, canal del asociado y consulta de Recibos) cada renglón dice el **nombre del producto** —la línea de crédito,
+  la línea de ahorro o aportes, o el concepto vario— y el **número completo**, también cuando paga un tercero; ya no
+  se enmascara. Lo demás de esta regla sigue igual: sin saldos, sin mora, sin desglose ni la operación del módulo. El
+  nombre se guarda al confirmar (`RCD_ReceiptApplications.ProductName`, preguntado a Cartera por sus puertos de
+  consulta); un recibo anterior lo pregunta al imprimir y, sin respuesta, dice el texto genérico. El mismo día se
+  agregan las **observaciones del recibo** («Observaciones (F8)», hasta 500 caracteres, `RCD_CashOperations.Notes` →
+  `RCD_Receipts.Notes`), que se imprimen al final de todas las salidas, antes de «Conserve este recibo».
 - **FR-178 · Conservación.** *(R0, T0)* El plazo de conservación de documentos, soportes y auditoría es un parámetro
   con fuente (por defecto diez años, Código de Comercio, «pendiente de validar»), nunca menor que el mínimo de cinco
   años de la constitución; una solicitud de supresión no alcanza lo que la norma obliga a conservar.

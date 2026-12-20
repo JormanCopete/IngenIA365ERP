@@ -1,0 +1,23 @@
+@using IngenIA365ERP.Shared.Services.Recaudo
+@* 2026-12-20 (pedido del dueño): «Observaciones (F8)» de la caja, en las dos versiones de la ventana: el botón de la barra y su cuadro de hasta 500
+   caracteres con contador. Se guardan en la operación en preparación y al confirmar pasan al recibo, que las imprime al final de todas las salidas. *@
+<Boton Texto="@(string.IsNullOrWhiteSpace(Caja.Operacion?.Notes) ? "Observaciones (F8)" : "Observaciones ✓ (F8)")" Deshabilitado="@(!Caja.PuedeAnotar)"
+       AlPulsar="@Caja.AbrirObservaciones" />
+<Dialogo Visible="@Caja.ObservacionesVisibles" VisibleChanged="@(v => Caja.ObservacionesVisibles = v)" Titulo="Observaciones del recibo" Tamano="TamanoDeDialogo.S"
+         Cargando="@Caja.GuardandoObservaciones.Activa">
+    <ChildContent>
+        <div class="form-grid">
+            <CampoNota Etiqueta="Observaciones" Maximo="@CajaClient.LargoDeObservaciones" Renglones="5" @bind-Valor="Caja.ObservacionesEnEdicion"
+                       AlEscribir="@(v => Caja.ObservacionesEnEdicion = v)" Ayuda="Se imprimen al final del recibo, en la tirilla y en la carta." />
+        </div>
+        <p class="texto-tenue">@((Caja.ObservacionesEnEdicion?.Length ?? 0).ToString("N0")) de @CajaClient.LargoDeObservaciones caracteres.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Caja.GuardandoObservaciones.Activa" AlPulsar="@Caja.GuardarObservacionesAsync" />
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Caja.ObservacionesVisibles = false)" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;
+}
