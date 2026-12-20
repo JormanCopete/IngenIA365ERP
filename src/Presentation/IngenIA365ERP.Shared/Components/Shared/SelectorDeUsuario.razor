@@ -62,7 +62,7 @@
         }
     }
 
-    private async Task CambiarAsync(ChangeEventArgs e)
+    private async Task CambiarAsync(Microsoft.AspNetCore.Components.ChangeEventArgs e)
     {
         var valor = e.Value?.ToString();
         Valor = string.IsNullOrWhiteSpace(valor) ? null : valor;
