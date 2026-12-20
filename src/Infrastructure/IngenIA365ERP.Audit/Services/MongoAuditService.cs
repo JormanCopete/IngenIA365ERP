@@ -70,7 +70,7 @@ public class MongoAuditService : IAuditService, IDisposable
             _logger.LogCritical(
                 "[Auditoria.SegundoPlanSinCooperativa] Un trabajo de fondo ({Origen}, actor {Actor}) intentó " +
                 "auditar sin cooperativa resuelta. No se escribe en la base global.",
-                ContextoAmbiental.Origen, ContextoAmbiental.Actor?.Name);
+                ContextoAmbiental.Origen, ContextoAmbiental.Actor?.Clave);
             throw new InvalidOperationException(
                 $"Auditoría en segundo plano sin cooperativa resuelta ({ContextoAmbiental.Origen}). " +
                 "Nunca se cae a la base Global desde un trabajo de fondo: revisá que corra por IEjecutorEnCooperativa.");

@@ -157,7 +157,7 @@ public sealed class ConfirmModuleReversalCauseCommandHandler(
         await db.SaveChangesAsync(ct);
         await emision.AplicacionReversadaPorModuloAsync(reverso, recibo, aplicacion, medio, hoy, ct);
         await auditoria.AgregarAsync("Receipts.ModuleReversal.CauseConfirmed", "ModuleReversal", reverso.PublicId, null,
-            new { receipt = recibo.Number, cause = reverso.Cause.ToString(), amount = reverso.Amount, note = reverso.ConfirmationNote, by = actor.Name }, ct);
+            new { receipt = recibo.Number, cause = reverso.Cause.ToString(), amount = reverso.Amount, note = reverso.ConfirmationNote, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         // 2026-12-01: la fila del reverso, sin el tope de la lista (con más de 200 reversos nuevos, First fallaba después de guardar).
         var dto = (await new ListModuleReversalsQueryHandler(db, alcance).Handle(new ListModuleReversalsQuery(ReversalPublicId: reverso.PublicId), ct)).Value.Single();

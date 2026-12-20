@@ -149,7 +149,7 @@ public sealed class RegisterDataSubjectRequestCommandHandler(
             DueDate = PlazosDelTitular.Vencimiento(request.Kind, recibidaEl, plazos.Value.Limites, plazos.Value.Calendario),
             Status = DataSubjectRequestStatus.Received,
             RegisteredByUserId = usuario,
-            RegisteredByName = Recortar(actor.Name, 150),
+            RegisteredByName = Recortar(actor.Clave, 150),
         };
         db.DataSubjectRequests.Add(solicitud);
         await db.SaveChangesAsync(ct);
@@ -284,7 +284,7 @@ public sealed class RespondDataSubjectRequestCommandHandler(
         solicitud.ResponseAttachmentPublicId = request.AttachmentPublicId;
         solicitud.RespondedAt = ahora;
         solicitud.RespondedByUserId = usuario;
-        solicitud.RespondedByName = Recortar(actor.Name, 150);
+        solicitud.RespondedByName = Recortar(actor.Clave, 150);
         solicitud.Status = DataSubjectRequestStatus.Answered;
         await db.SaveChangesAsync(ct);
         return Result.Success(ProyeccionDeSolicitudes.ADto(solicitud, persona));

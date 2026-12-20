@@ -69,6 +69,11 @@ class Program
                 case "identidad-documento":
                     return await IdentidadDocumentoDesdeCooperativas.EjecutarAsync(services, GetArg(args, "--output"));
 
+                // 2026-12-20: lleva a la clave del usuario (su correo; sin correo, su usuario del documento) el nombre que unos cuarenta
+                // sitios guardaban en las columnas de «quién». Sin --aplicar sólo informa (CSV); con --aplicar, una transacción por base.
+                case "identidad-quien":
+                    return await IdentidadQuienEnCooperativas.EjecutarAsync(services, GetArg(args, "--base"), args.Contains("--aplicar"), GetArg(args, "--output"));
+
                 case "create":
                 {
                     var tenant = GetArg(args, "--tenant");
@@ -532,6 +537,7 @@ class Program
         Console.WriteLine("  dotnet run -- consolidacion");
         Console.WriteLine("      sólo lectura: estado de cada base frente a la migración base consolidada (sale con 4 si alguna está a medias)");
         Console.WriteLine("  dotnet run -- identidad-documento [--output <archivo.csv>]");
+        Console.WriteLine("  dotnet run -- identidad-quien [--base <nombre>] [--aplicar] [--output <archivo.csv>]");
         Console.WriteLine("      feature 017: documento de las cuentas existentes desde sus cooperativas (una vez, tras migrar)");
         Console.WriteLine();
         Console.WriteLine("Tenants:");

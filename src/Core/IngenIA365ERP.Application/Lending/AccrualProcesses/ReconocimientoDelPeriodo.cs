@@ -306,7 +306,7 @@ public sealed class ReconocimientoDelPeriodo(
         var corrida = new LendingProcessRun
         {
             Kind = LendingProcessKind.PeriodRecognition, ProcessDate = reloj.HoyLocal, Status = LendingProcessRunStatus.Completed,
-            RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Name,
+            RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Clave,
             ExecutionOrigin = $"Proceso de causación {proceso.Number}", Reason = Recortar(motivo), InformationCutoffAt = ahora, RequestedAt = ahora,
             StartedAt = ahora, FinishedAt = ahora, AffectedFrom = dias[0], AffectedTo = dias[^1], TotalLoans = ids.Count, ProcessedLoans = ids.Count,
             BatchCount = dias.Count,
@@ -318,7 +318,7 @@ public sealed class ReconocimientoDelPeriodo(
         var cargados = await cargador.CargarAsync(ids, null, dias[^1], ct);
         var datos = await partes.DatosAsync(cargados.Values, ct);
         var tandaPorDia = dias.Select((d, i) => (d, i)).ToDictionary(x => x.d, x => x.i + 1);
-        var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Name } : null;
+        var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Clave } : null;
         var origen = new OrigenDePartes(AccountingFactPartSource.PeriodRecognition, corrida, null, tandaPorDia, usuario) { CausacionManual = true };
         var porCreditoYDia = lineas.Where(l => datos.ContainsKey(l.LoanId))
             .GroupBy(l => (l.LoanId, Dia: l.RecognitionDate!.Value))

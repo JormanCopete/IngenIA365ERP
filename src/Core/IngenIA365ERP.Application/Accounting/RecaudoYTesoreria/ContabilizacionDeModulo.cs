@@ -320,7 +320,7 @@ public sealed class ConsumoDeModulo(IApplicationDbContext db, IActorActual actor
                 AccountingDocument = comprobante, NoVoucherReason = comprobante is null ? sinComprobante : null, BatchPublicId = lote ?? m.Entrega.BatchPublicId,
                 OriginActorKind = proceso ? ActorKind.Process : ActorKind.Person, OriginUserCentralId = sobre.OriginUser.CentralUserId,
                 OriginUserName = string.IsNullOrWhiteSpace(sobre.OriginUser.Name) ? Actor.NombreDelProceso : sobre.OriginUser.Name, ActorKind = actor.Kind,
-                ActorUserId = actor.UserId, ActorName = actor.Name, ProcessedAt = ahora, CreatedAt = ahora, CreatedBy = actor.Name,
+                ActorUserId = actor.UserId, ActorName = actor.Clave, ProcessedAt = ahora, CreatedAt = ahora, CreatedBy = actor.Clave,
             } : new TreasuryPosting
             {
                 MessagePublicId = sobre.MessageId, MessageType = sobre.Type, MessageVersion = (short)sobre.Version, MessageKind = sobre.Kind, SourceModule = modulo.Codigo,
@@ -329,7 +329,7 @@ public sealed class ConsumoDeModulo(IApplicationDbContext db, IActorActual actor
                 AccountingDocument = comprobante, NoVoucherReason = comprobante is null ? sinComprobante : null, BatchPublicId = lote ?? m.Entrega.BatchPublicId,
                 OriginActorKind = proceso ? ActorKind.Process : ActorKind.Person, OriginUserCentralId = sobre.OriginUser.CentralUserId,
                 OriginUserName = string.IsNullOrWhiteSpace(sobre.OriginUser.Name) ? Actor.NombreDelProceso : sobre.OriginUser.Name, ActorKind = actor.Kind,
-                ActorUserId = actor.UserId, ActorName = actor.Name, ProcessedAt = ahora, CreatedAt = ahora, CreatedBy = actor.Name,
+                ActorUserId = actor.UserId, ActorName = actor.Clave, ProcessedAt = ahora, CreatedAt = ahora, CreatedBy = actor.Clave,
             };
             if (recibo is ReceiptsPosting r) db.ReceiptsPostings.Add(r);
             else db.TreasuryPostings.Add((TreasuryPosting)recibo);

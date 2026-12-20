@@ -281,7 +281,7 @@ public sealed class DownloadPaymentFileCommandHandler(
             archivo.DownloadedByUserId = usuario;
         }
         await auditoria.AgregarAsync("Treasury.PaymentFile.Downloaded", "PaymentFile", archivo.PublicId, null,
-            new { batch = lote.Number, file = archivo.FileName, sha256 = archivo.Sha256, by = actor.Name }, ct);
+            new { batch = lote.Number, file = archivo.FileName, sha256 = archivo.Sha256, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         if (adjunto.Format == FormatoDeAdjunto.AppEncrypted) return Result.Success(EnlaceDeDescargaDto.PorLaApi);
         var formato = await db.BankFileFormats.AsNoTracking().IgnoreQueryFilters().FirstAsync(f => f.Id == archivo.BankFileFormatId, ct);

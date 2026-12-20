@@ -139,7 +139,7 @@ public class EmisorDeMensajesConVariosModulosTests
 
         emitido.OriginActorKind.Should().Be(ActorKind.Person);
         emitido.OriginUserCentralId.Should().Be(UsuarioCentral, "la persona que actúa gana al usuario de origen de la solicitud");
-        emitido.OriginUserName.Should().Be("Jefe de cartera");
+        emitido.OriginUserName.Should().Be("jefe@coop.test");
     }
 
     [Fact]

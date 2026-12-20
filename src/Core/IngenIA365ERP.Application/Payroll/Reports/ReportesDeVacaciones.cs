@@ -97,7 +97,7 @@ public sealed class MovimientosVacacionesReportQueryValidator : AbstractValidato
     }
 }
 
-public sealed class MovimientosVacacionesReportQueryHandler(IApplicationDbContext db) : IRequestHandler<MovimientosVacacionesReportQuery, Result<TablaExportable>>
+public sealed class MovimientosVacacionesReportQueryHandler(IApplicationDbContext db, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos usuarios) : IRequestHandler<MovimientosVacacionesReportQuery, Result<TablaExportable>>
 {
     public async Task<Result<TablaExportable>> Handle(MovimientosVacacionesReportQuery request, CancellationToken ct)
     {
@@ -132,6 +132,8 @@ public sealed class MovimientosVacacionesReportQueryHandler(IApplicationDbContex
             new("Días hábiles", TipoDeColumna.Decimal), new("Días calendario", TipoDeColumna.Entero), new("Semana laboral"),
             new("Estado"), new("Liquidación"), new("Valor", TipoDeColumna.Moneda), new("Comprobante"), new("Registrado por"), new("Registrado el", TipoDeColumna.Fecha), new("Notas"),
         };
+        // Quién registró, como lo pide la cooperativa (2026-12-20): lo guardado es el correo.
+        var formato = await usuarios.FormateadorAsync(filasMov.Select(m => m.CreatedBy), ct);
         var filas = filasMov.Select(m =>
         {
             var e = empleados.GetValueOrDefault(m.EmployeeId);
@@ -142,7 +144,7 @@ public sealed class MovimientosVacacionesReportQueryHandler(IApplicationDbContex
                 m.StartDate.ToDateTime(TimeOnly.MinValue), m.EndDate?.ToDateTime(TimeOnly.MinValue),
                 m.BusinessDays, m.CalendarDays, m.WeekPolicyUsed, ReportesDeVacaciones.NombreEstado(m.Status),
                 r is null ? string.Empty : $"v{r.Version} · {r.Status}", r?.TotalNet, r?.AccountingDocument is { } d ? d.Referencia() : string.Empty,
-                m.CreatedBy ?? string.Empty, m.CreatedAt, m.Status == VacationMovementStatus.Cancelled ? $"Anulado: {m.CancelReason}" : m.Notes,
+                formato.TextoONada(m.CreatedBy), m.CreatedAt, m.Status == VacationMovementStatus.Cancelled ? $"Anulado: {m.CancelReason}" : m.Notes,
             ], ReportesDeVacaciones.NombreTipo(m.Kind));
         }).ToList();
         var vivos = filasMov.Where(m => m.Status != VacationMovementStatus.Cancelled).ToList();

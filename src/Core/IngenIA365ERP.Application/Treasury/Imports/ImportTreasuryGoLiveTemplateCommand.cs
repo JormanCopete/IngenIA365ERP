@@ -352,7 +352,7 @@ public sealed class ImportTreasuryGoLiveTemplateCommandHandler(
             {
                 a.IsDeleted = true;
                 a.DeletedAt = reloj.UtcNow;
-                a.DeletedBy = actor.Name;
+                a.DeletedBy = actor.Clave;
             }
             db.TreasuryReferenceFigures.Add(new TreasuryReferenceFigure
             {

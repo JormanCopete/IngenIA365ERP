@@ -95,7 +95,7 @@ public sealed class RegisterRegulatoryIndicatorCommandHandler(
         if (actor.UserId is not { } registradoPor) return Result.Failure<Guid>(AccountingErrors.RegulatoryIndicatorUserUnresolved);
 
         var ahora = reloj.UtcNow;
-        var quien = usuario.UserName ?? actor.Name;
+        var quien = usuario.UserName ?? actor.Clave;
         var indicador = new RegulatoryIndicator
         {
             Kind = request.Kind,

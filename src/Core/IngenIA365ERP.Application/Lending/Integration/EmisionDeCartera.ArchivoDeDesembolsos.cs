@@ -36,7 +36,7 @@ public sealed partial class EmisionDeCartera
             .FirstOrDefaultAsync(ct) ?? 0L;
         var banco = await db.Banks.AsNoTracking().IgnoreQueryFilters().Where(b => b.Id == archivo.BankId).Select(b => b.TransferCode).FirstOrDefaultAsync(ct);
         var actor = await actorActual.ObtenerAsync(ct);
-        var usuario = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+        var usuario = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
         var adjunto = new ArchivoDeDesembolsosAdjuntoV1
         {
             AttachmentPublicId = archivo.FileAttachmentPublicId, FileName = archivo.FileName, Sha256 = archivo.FileSha256, SizeBytes = tamano, FormatCode = archivo.FormatCode,

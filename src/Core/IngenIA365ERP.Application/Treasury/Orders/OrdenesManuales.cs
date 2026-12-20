@@ -232,7 +232,7 @@ public sealed class CreateManualPaymentOrderCommandHandler(
         orden.OriginOrderNumber = orden.Number;
         db.PaymentOrders.Add(orden);
         await auditoria.AgregarAsync("Treasury.ManualOrder.Prepared", "PaymentOrder", orden.PublicId, null,
-            new { number = orden.Number, concept = concepto.Code, gross = orden.GrossAmount, withholding = orden.WithholdingAmount, net = orden.NetAmount, by = actor.Name }, ct);
+            new { number = orden.Number, concept = concepto.Code, gross = orden.GrossAmount, withholding = orden.WithholdingAmount, net = orden.NetAmount, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesManuales.DtoAsync(db, orden, ct));
     }
@@ -310,7 +310,7 @@ public sealed class ApproveManualPaymentOrderCommandHandler(
             await validador.ValidarAsync(orden, ct);
         }
         await auditoria.AgregarAsync("Treasury.ManualOrder.Approved", "PaymentOrder", orden.PublicId, null,
-            new { number = orden.Number, level = orden.ManualApprovalState == ManualOrderApprovalState.Approved ? 2 : 1, status = orden.Status.ToString(), by = actor.Name }, ct);
+            new { number = orden.Number, level = orden.ManualApprovalState == ManualOrderApprovalState.Approved ? 2 : 1, status = orden.Status.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesManuales.DtoAsync(db, orden, ct));
     }
@@ -349,7 +349,7 @@ public sealed class RejectManualPaymentOrderCommandHandler(IApplicationDbContext
         orden.Status = PaymentOrderState.Voided;
         orden.VoidReason = orden.ManualRejectionReason;
         await auditoria.AgregarAsync("Treasury.ManualOrder.Rejected", "PaymentOrder", orden.PublicId, null,
-            new { number = orden.Number, reason = orden.ManualRejectionReason, by = actor.Name }, ct);
+            new { number = orden.Number, reason = orden.ManualRejectionReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesManuales.DtoAsync(db, orden, ct));
     }

@@ -206,8 +206,8 @@ public sealed class ConfirmBatchPaidCommandHandler(IApplicationDbContext db, ISe
                 await cerrojo.BloquearAsync(NivelDeTesoreria.Ordenes, ordenes.Select(o => (long)o.Id).Order().ToList(), ct: ct);
             }
             var enviado = await sender.Send(new MarkPaymentBatchSentByPortalCommand(lote.PublicId,
-                string.IsNullOrWhiteSpace(request.UploadedAtBankBy) ? actor.Name : request.UploadedAtBankBy.Trim(),
-                string.IsNullOrWhiteSpace(request.AuthorizedAtBankBy) ? actor.Name : request.AuthorizedAtBankBy.Trim()) { OperationKey = Guid.NewGuid() }, ct);
+                string.IsNullOrWhiteSpace(request.UploadedAtBankBy) ? actor.Clave : request.UploadedAtBankBy.Trim(),
+                string.IsNullOrWhiteSpace(request.AuthorizedAtBankBy) ? actor.Clave : request.AuthorizedAtBankBy.Trim()) { OperationKey = Guid.NewGuid() }, ct);
             if (enviado.IsFailure) return Result.Failure<LoteAvanzadoDto>(enviado.Error);
             lote = enviado.Value;
             marcadoAhora = true;

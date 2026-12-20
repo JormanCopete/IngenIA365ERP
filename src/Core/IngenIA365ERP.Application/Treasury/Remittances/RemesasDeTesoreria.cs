@@ -216,7 +216,7 @@ public sealed class ConfirmRemittanceCommandHandler(
         remesa.ConfirmedByStatementLinePublicId = request.StatementLinePublicId;
         await emision.RemesaConfirmadaAsync(cuenta, remesa, ct);
         await auditoria.AgregarAsync("Treasury.Remittance.Confirmed", "CashRemittance", remesa.PublicId, null,
-            new { number = remesa.Number, on = remesa.ConfirmedOn, line = remesa.ConfirmedByStatementLinePublicId, by = actor.Name }, ct);
+            new { number = remesa.Number, on = remesa.ConfirmedOn, line = remesa.ConfirmedByStatementLinePublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await RemesasDeTesoreria.DtoAsync(db, remesa, hoy, ct));
     }
@@ -284,7 +284,7 @@ public sealed class RegisterBankToVaultRemittanceCommandHandler(
         if (uso.Value is { } u) GuardaDelFondoDeLiquidez.MarcarUsado(u, remesa.PublicId);
         await emision.RemesaConfirmadaAsync(cuenta, remesa, ct);
         await auditoria.AgregarAsync("Treasury.Remittance.BankToVault", "CashRemittance", remesa.PublicId, null,
-            new { number = remesa.Number, account = cuenta.Code, amount = remesa.Amount, vault = remesa.VaultPublicId, by = actor.Name }, ct);
+            new { number = remesa.Number, account = cuenta.Code, amount = remesa.Amount, vault = remesa.VaultPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await RemesasDeTesoreria.DtoAsync(db, remesa, hoy, ct));
     }

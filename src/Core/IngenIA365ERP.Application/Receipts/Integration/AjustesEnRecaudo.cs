@@ -226,7 +226,7 @@ public sealed class AjustesEnRecaudo(
                 solicitud.NoteNumber, solicitud.ValueDate, ct);
             await auditoria.AgregarAsync(EventoSaldoMovido, ClaseDelSaldo, saldo.PublicId, null, new
             {
-                form = "Created", note = solicitud.NoteNumber, amount = solicitud.Amount, concept = concepto?.Code, by = actor.Name,
+                form = "Created", note = solicitud.NoteNumber, amount = solicitud.Amount, concept = concepto?.Code, by = actor.Clave,
             }, ct);
             await db.SaveChangesAsync(ct);
             return Result.Success(new SaldoDeAjuste(saldo.PublicId, reconocido.PublicId));
@@ -259,7 +259,7 @@ public sealed class AjustesEnRecaudo(
         }
         await auditoria.AgregarAsync(EventoSaldoMovido, ClaseDelSaldo, primero!.CreditBalancePublicId, null, new
         {
-            form = "Used", note = solicitud.NoteNumber, amount = solicitud.Amount, concept = concepto?.Code, by = actor.Name,
+            form = "Used", note = solicitud.NoteNumber, amount = solicitud.Amount, concept = concepto?.Code, by = actor.Clave,
         }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(primero);
@@ -289,7 +289,7 @@ public sealed class AjustesEnRecaudo(
         var aplicada = await anulaciones.AplicarAsync(documento, leido, null, usuario, "Anulación de la nota de ajuste de cartera", DineroDeLaAnulacion.SinDinero, ct);
         if (aplicada.IsFailure) return aplicada;
         await auditoria.AgregarAsync(EventoReciboAnulado, ClaseDelRecibo, leido.PublicId, new { status = nameof(ReceiptState.Valid) },
-            new { status = nameof(ReceiptState.Voided), receipt = leido.Number, voiding = documento.Number, reason = documento.Reason, by = actor.Name }, ct);
+            new { status = nameof(ReceiptState.Voided), receipt = leido.Number, voiding = documento.Number, reason = documento.Reason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }
@@ -347,7 +347,7 @@ public sealed class AjustesEnRecaudo(
         if (usos.Count == 0 && creados.Count == 0) return Result.Success();
         await auditoria.AgregarAsync(EventoSaldosRevertidos, ClaseDelSaldo, nota, null, new
         {
-            note = numeroDeNota, reopened = usos.Sum(u => u.Amount), closed = creados.Sum(s => s.Amount), date = fecha, reason = motivo.Trim(), by = actor.Name,
+            note = numeroDeNota, reopened = usos.Sum(u => u.Amount), closed = creados.Sum(s => s.Amount), date = fecha, reason = motivo.Trim(), by = actor.Clave,
         }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success();

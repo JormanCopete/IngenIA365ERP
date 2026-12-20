@@ -323,7 +323,7 @@ public sealed class RemoveSessionItemCommandHandler(IApplicationDbContext db, IA
         var actor = await actorActual.ObtenerAsync(ct);
         punto.IsDeleted = true;
         punto.DeletedAt = reloj.UtcNow;
-        punto.DeletedBy = actor.Name;
+        punto.DeletedBy = actor.Clave;
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }

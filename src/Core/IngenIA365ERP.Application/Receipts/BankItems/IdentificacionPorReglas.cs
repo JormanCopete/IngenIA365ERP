@@ -336,7 +336,7 @@ public sealed class ApplyIdentificationRulesOnLoadCommandHandler(
             else rechazadas++;
         }
         await auditoria.AgregarAsync("Receipts.BankItems.AppliedOnLoad", "BankStatement", request.OwnBankAccountPublicId, null,
-            new { statement = request.StatementNumber, lines = lineas.Count, proposed = propuestasHechas, applied = aplicadas, rejected = rechazadas, by = actor.Name }, ct);
+            new { statement = request.StatementNumber, lines = lineas.Count, proposed = propuestasHechas, applied = aplicadas, rejected = rechazadas, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new AplicacionAlCargarDto(lineas.Count, propuestasHechas, aplicadas, rechazadas, Enabled: true));
     }
@@ -470,7 +470,7 @@ public sealed class RegisterReportedDepositCommandHandler(
         }
         db.ReportedDeposits.Add(deposito);
         await auditoria.AgregarAsync("Receipts.ReportedDeposit.Registered", "ReportedDeposit", deposito.PublicId, null,
-            new { number = deposito.Number, amount = deposito.Amount, date = deposito.DepositDate, immediately = inmediata, by = actor.Name }, ct);
+            new { number = deposito.Number, amount = deposito.Amount, date = deposito.DepositDate, immediately = inmediata, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success((await ConsignacionesReportadas.DtosAsync(db, parametros, [deposito], hoy, ct))[0]);
     }
@@ -550,7 +550,7 @@ public sealed class VerifyReportedDepositCommandHandler(
         deposito.VerifiedAt = ahora;
         deposito.VerifiedByUserId = usuario;
         await auditoria.AgregarAsync("Receipts.ReportedDeposit.Verified", "ReportedDeposit", deposito.PublicId, null,
-            new { number = deposito.Number, line = linea.PublicId, statement = linea.StatementNumber, by = actor.Name }, ct);
+            new { number = deposito.Number, line = linea.PublicId, statement = linea.StatementNumber, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success((await ConsignacionesReportadas.DtosAsync(db, parametros, [deposito], hoy, ct))[0]);
     }

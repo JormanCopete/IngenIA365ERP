@@ -210,7 +210,7 @@ public sealed class ImportRestrictiveListCommandHandler(IApplicationDbContext db
             FileSha256 = request.File.Sha256,
             EntryCount = entradas.Count,
             LoadedByUserId = usuario,
-            LoadedByName = Recortar(actor.Name, 150),
+            LoadedByName = Recortar(actor.Clave, 150),
             Reason = string.IsNullOrWhiteSpace(request.Reason) ? null : Recortar(request.Reason, 300),
             Entries = entradas,
         };

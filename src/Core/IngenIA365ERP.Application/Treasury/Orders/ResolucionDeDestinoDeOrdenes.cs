@@ -111,7 +111,7 @@ public sealed class CompletePaymentOrderDestinationCommandHandler(
         orden.PersonBankAccountId = cuenta.Id;
         await validador.ValidarAsync(orden, ct);
         await auditoria.AgregarAsync(ResolucionDeDestinoDeOrdenes.EventoCuentaCompletada, "PaymentOrder", orden.PublicId, antes,
-            new { after = ResolucionDeDestinoDeOrdenes.Foto(orden), reason = request.Reason.Trim(), number = orden.Number, by = actor.Name }, ct);
+            new { after = ResolucionDeDestinoDeOrdenes.Foto(orden), reason = request.Reason.Trim(), number = orden.Number, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesDePago.DtoAsync(db, orden, ct));
     }
@@ -168,7 +168,7 @@ public sealed class PayPaymentOrderByCheckCommandHandler(
         orden.GmfExemptionReason = gmf.Evaluado ? gmf.Motivo : null;
         orden.GmfEstimate = gmf.Gravado ? gmf.Gmf : 0m;
         await auditoria.AgregarAsync(request.Form == PaymentForm.AlreadyPaid ? ResolucionDeDestinoDeOrdenes.EventoPasadaAPagoHecho : ResolucionDeDestinoDeOrdenes.EventoPasadaACheque, "PaymentOrder", orden.PublicId, antes,
-            new { after = ResolucionDeDestinoDeOrdenes.Foto(orden), reason = request.Reason.Trim(), number = orden.Number, by = actor.Name }, ct);
+            new { after = ResolucionDeDestinoDeOrdenes.Foto(orden), reason = request.Reason.Trim(), number = orden.Number, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesDePago.DtoAsync(db, orden, ct));
     }

@@ -169,7 +169,7 @@ public class IdempotencyBehaviorTests
         fila.RequestSha256.Should().Be(HuellaDeOperacion.Calcular(nameof(AltaDePrueba), pedido));
         fila.CentralUserId.Should().Be(Central);
         fila.UserId.Should().Be(7, "es SEC_Users.Id de IActorActual, no el entero del token");
-        fila.ActorName.Should().Be("Ana Operadora");
+        fila.ActorName.Should().Be("ana@coop.test");
         fila.ResultJson.Should().Contain("1234.56");
         _estado.EsRepeticion.Should().BeFalse();
     }

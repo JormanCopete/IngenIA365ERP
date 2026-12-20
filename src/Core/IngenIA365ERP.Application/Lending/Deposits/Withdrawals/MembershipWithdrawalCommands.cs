@@ -267,7 +267,7 @@ public sealed class DecideMembershipWithdrawalCommandHandler(
                     {
                         SessionItemPublicId = request.SessionItemPublicId, SessionNumber = sesion.Number, GoverningBody = sesion.Organo, DecidedOn = sesion.HeldOn,
                     },
-                    new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name }, hoy,
+                    new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave }, hoy,
                     mapeo is { IsSuccess: true } ? CodigoDeMotivo(mapeo.Value.Texto, retiro.Cause) : null), ct);
                 retiro.Aprobar(puntoId, efectiva, usuario, request.Reason, ahora, mensaje);
             }

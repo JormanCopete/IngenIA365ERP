@@ -145,7 +145,7 @@ public sealed class ReleaseBindingMatchCommandHandler(
         operacion.Status = CashOperationState.Preparing;
         var publicos = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => coincidencias.Contains(p.Id)).Select(p => p.PublicId).ToListAsync(ct);
         await auditoria.AgregarAsync("Receipts.Compliance.BindingMatchReleased", "CashOperation", operacion.PublicId, new { status = CashOperationState.Blocked.ToString() },
-            new { status = CashOperationState.Preparing.ToString(), persons = publicos, reason = motivo, support = request.SupportAttachmentPublicId, by = actor.Name }, ct);
+            new { status = CashOperationState.Preparing.ToString(), persons = publicos, reason = motivo, support = request.SupportAttachmentPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OperacionesDeCaja.DtoAsync(db, operacion, ct));
     }

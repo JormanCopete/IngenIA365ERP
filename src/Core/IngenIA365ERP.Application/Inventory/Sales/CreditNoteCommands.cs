@@ -229,7 +229,7 @@ public sealed class SaveCreditNoteDraftCommandHandler(
             {
                 vieja.IsDeleted = true;
                 vieja.DeletedAt = ahora;
-                vieja.DeletedBy = actor.Name;
+                vieja.DeletedBy = actor.Clave;
             }
             foreach (var vinculo in await db.DocumentLinks.Include(l => l.LineLinks).Where(l => l.TargetDocumentId == nota.Id && !l.IsDeleted).ToListAsync(ct))
             {

@@ -80,9 +80,9 @@ public sealed class EscritorDelRegistroDeIntegracion(
             Reason = Recortar(nuevo.Reason.Trim(), 300),
             RegisteredByKind = actor.Kind,
             RegisteredByUserId = actor.UserId,
-            RegisteredByName = Recortar(actor.Name, 150),
+            RegisteredByName = Recortar(actor.Clave, 150),
             CreatedAt = reloj.UtcNow,
-            CreatedBy = Recortar(actor.Name, 100),
+            CreatedBy = Recortar(actor.Clave, 100),
         };
         foreach (var adopcion in nuevo.Adopciones.DistinctBy(a => (a.Contrato, a.Version)))
         {

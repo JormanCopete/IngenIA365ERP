@@ -122,10 +122,10 @@ public sealed class ConsumoDeCartera(
                 OriginUserName = string.IsNullOrWhiteSpace(sobre.OriginUser.Name) ? Actor.NombreDelProceso : sobre.OriginUser.Name,
                 ActorKind = actor.Kind,
                 ActorUserId = actor.UserId,
-                ActorName = actor.Name,
+                ActorName = actor.Clave,
                 ProcessedAt = ahora,
                 CreatedAt = ahora,
-                CreatedBy = actor.Name,
+                CreatedBy = actor.Clave,
             });
         }
     }

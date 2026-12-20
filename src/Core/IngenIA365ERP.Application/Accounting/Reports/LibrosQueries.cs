@@ -546,7 +546,8 @@ public sealed class VoucherListQueryValidator : AbstractValidator<VoucherListQue
 }
 
 public sealed class VoucherListQueryHandler(
-    IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit)
+    IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user, AccountingAuditEmitter audit,
+    IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos usuarios)
     : IRequestHandler<VoucherListQuery, Result<TablaExportable>>
 {
     public const string Vista = "voucher-list";
@@ -575,6 +576,8 @@ public sealed class VoucherListQueryHandler(
                 Tipo = d.VoucherType!.Code,
             })
             .ToListAsync(ct);
+        // Quién registró y contabilizó, como lo pide la cooperativa (2026-12-20): lo guardado es el correo.
+        var formato = await usuarios.FormateadorAsync(lista.Select(d => d.RegisteredBy).Concat(lista.Select(d => d.PostedBy)), ct);
 
         var filas = lista
             .OrderBy(d => d.Date).ThenBy(d => d.Tipo, StringComparer.Ordinal).ThenBy(d => d.Number)
@@ -583,7 +586,7 @@ public sealed class VoucherListQueryHandler(
                 var clase = LibrosQueries.NombreClase(d.Kind);
                 var estado = clase.Length == 0 ? LibrosQueries.NombreEstado(d.Status) : $"{LibrosQueries.NombreEstado(d.Status)} · {clase}";
                 return new FilaExportable(
-                    [d.Date, d.Tipo, d.Number, d.Description, Posting.ModuloContable.Nombre(d.OriginModule), estado, d.TotalDebit, d.TotalCredit, d.RegisteredBy, d.PostedBy ?? string.Empty, d.PublicId]);
+                    [d.Date, d.Tipo, d.Number, d.Description, Posting.ModuloContable.Nombre(d.OriginModule), estado, d.TotalDebit, d.TotalCredit, formato.TextoONada(d.RegisteredBy), formato.TextoONada(d.PostedBy), d.PublicId]);
             })
             .ToList();
 

@@ -203,7 +203,7 @@ public sealed class RequestTransferCommandHandler(
         await numerador.NumerarAsync(traslado, TrasladosDeTesoreria.Codigo, TrasladosDeTesoreria.Codigo, ct);
         db.TreasuryTransfers.Add(traslado);
         await auditoria.AgregarAsync("Treasury.Transfer.Requested", "Transfer", traslado.PublicId, null,
-            new { number = traslado.Number, from = origen.Code, to = destino.Code, amount = traslado.Amount, reason = traslado.Reason, by = actor.Name }, ct);
+            new { number = traslado.Number, from = origen.Code, to = destino.Code, amount = traslado.Amount, reason = traslado.Reason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await TrasladosDeTesoreria.DtoAsync(db, traslado, hoy, ct));
     }
@@ -345,7 +345,7 @@ public sealed class MarkTransferSentCommandHandler(
         traslado.BankReference = string.IsNullOrWhiteSpace(request.BankReference) ? null : request.BankReference.Trim();
         await emision.TrasladoEnviadoAsync(origen, destino, traslado, uso.Value?.PublicId, ct);
         await auditoria.AgregarAsync("Treasury.Transfer.Sent", "Transfer", traslado.PublicId, null,
-            new { number = traslado.Number, on = fecha, reference = traslado.BankReference, by = actor.Name }, ct);
+            new { number = traslado.Number, on = fecha, reference = traslado.BankReference, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await TrasladosDeTesoreria.DtoAsync(db, traslado, hoy, ct));
     }
@@ -406,7 +406,7 @@ public sealed class ConfirmTransferCommandHandler(
             return Result.Failure<TransferDto>(ErroresDeTesoreria.TrasladoEstado(traslado.Number, traslado.Status.ToString(), "enviado"));
         await TrasladosDeTesoreria.ConfirmarAsync(db, emision, traslado, usuario, reloj.UtcNow, fecha, request.StatementLinePublicId, request.SupportAttachmentPublicId, ct);
         await auditoria.AgregarAsync("Treasury.Transfer.Confirmed", "Transfer", traslado.PublicId, null,
-            new { number = traslado.Number, on = fecha, line = request.StatementLinePublicId, by = actor.Name }, ct);
+            new { number = traslado.Number, on = fecha, line = request.StatementLinePublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await TrasladosDeTesoreria.DtoAsync(db, traslado, hoy, ct));
     }
@@ -444,7 +444,7 @@ public sealed class VoidTransferCommandHandler(IApplicationDbContext db, IAlcanc
             return Result.Failure<TransferDto>(ErroresDeTesoreria.TrasladoEstado(traslado.Number, traslado.Status.ToString(), "pendiente o aprobado sin enviar"));
         traslado.Status = TransferState.Voided;
         traslado.VoidReason = request.Reason.Trim();
-        await auditoria.AgregarAsync("Treasury.Transfer.Voided", "Transfer", traslado.PublicId, null, new { number = traslado.Number, reason = traslado.VoidReason, by = actor.Name }, ct);
+        await auditoria.AgregarAsync("Treasury.Transfer.Voided", "Transfer", traslado.PublicId, null, new { number = traslado.Number, reason = traslado.VoidReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await TrasladosDeTesoreria.DtoAsync(db, traslado, reloj.HoyLocal, ct));
     }

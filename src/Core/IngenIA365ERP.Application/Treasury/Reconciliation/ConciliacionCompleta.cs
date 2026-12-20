@@ -253,7 +253,7 @@ public sealed class RegisterBankNoteCommandHandler(
         db.TreasuryBankNotes.Add(nota);
         if (!exigeAprobacion) await emision.NotaBancariaAsync(cuenta, nota, ct);
         await auditoria.AgregarAsync("Treasury.BankNote.Registered", "BankNote", nota.PublicId, null,
-            new { number = nota.Number, account = cuenta.Code, kind = nota.Kind.ToString(), amount = nota.Amount, status = nota.Status.ToString(), by = actor.Name }, ct);
+            new { number = nota.Number, account = cuenta.Code, kind = nota.Kind.ToString(), amount = nota.Amount, status = nota.Status.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionCompletaDeTesoreria.DtoAsync(db, nota, ct));
     }
@@ -306,7 +306,7 @@ public sealed class DecideBankNoteCommandHandler(
             (request.Approve ? BankNoteState.Approved : BankNoteState.Rejected, usuario, reloj.UtcNow, request.Approve ? null : request.Reason!.Trim());
         if (request.Approve) await emision.NotaBancariaAsync(cuenta, nota, ct);
         await auditoria.AgregarAsync(request.Approve ? "Treasury.BankNote.Approved" : "Treasury.BankNote.Rejected", "BankNote", nota.PublicId, null,
-            new { number = nota.Number, reason = nota.RejectionReason, by = actor.Name }, ct);
+            new { number = nota.Number, reason = nota.RejectionReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionCompletaDeTesoreria.DtoAsync(db, nota, ct));
     }

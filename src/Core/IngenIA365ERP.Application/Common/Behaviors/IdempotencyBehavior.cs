@@ -103,7 +103,7 @@ public sealed class IdempotencyBehavior<TRequest, TResponse>(
                     RequestSha256 = huella,
                     CentralUserId = usuarioCentral,
                     UserId = actor.UserId,
-                    ActorName = actor.Name.Length > 150 ? actor.Name[..150] : actor.Name,
+                    ActorName = actor.Clave.Length > 150 ? actor.Clave[..150] : actor.Clave,
                 };
                 db.OperationKeys.Add(fila);
                 // Aquí espera el duplicado concurrente: el índice único lo retiene hasta que la otra

@@ -130,7 +130,7 @@ namespace IngenIA365ERP.Application.Tests.Audit
             evento.Metadata.Should().Contain("Reason", "Se registró dos veces")
                 .And.Contain("OperationKey", clave.ToString())
                 .And.Contain("ActorKind", "Person")
-                .And.Contain("Actor", "Ana Operadora")
+                .And.Contain("Actor", "ana@demo")
                 .And.Contain("Channel", "app");
         }
 

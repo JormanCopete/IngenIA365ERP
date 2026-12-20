@@ -57,9 +57,9 @@ public class ReportesDeVacacionesTests
         });
         await d.Db.SaveChangesAsync();
 
-        var r = await new MovimientosVacacionesReportQueryHandler(d.Db).Handle(new MovimientosVacacionesReportQuery(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31)), CancellationToken.None);
-        var filtrado = await new MovimientosVacacionesReportQueryHandler(d.Db).Handle(new MovimientosVacacionesReportQuery(new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), d.Ana.PublicId), CancellationToken.None);
-        var desconocido = await new MovimientosVacacionesReportQueryHandler(d.Db).Handle(new MovimientosVacacionesReportQuery(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), Guid.NewGuid()), CancellationToken.None);
+        var r = await new MovimientosVacacionesReportQueryHandler(d.Db, new IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos(d.Db)).Handle(new MovimientosVacacionesReportQuery(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31)), CancellationToken.None);
+        var filtrado = await new MovimientosVacacionesReportQueryHandler(d.Db, new IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos(d.Db)).Handle(new MovimientosVacacionesReportQuery(new DateOnly(2026, 8, 1), new DateOnly(2026, 8, 31), d.Ana.PublicId), CancellationToken.None);
+        var desconocido = await new MovimientosVacacionesReportQueryHandler(d.Db, new IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos(d.Db)).Handle(new MovimientosVacacionesReportQuery(new DateOnly(2026, 7, 1), new DateOnly(2026, 7, 31), Guid.NewGuid()), CancellationToken.None);
 
         r.IsSuccess.Should().BeTrue(r.Error.Message);
         r.Value.Filas.Should().HaveCount(2);

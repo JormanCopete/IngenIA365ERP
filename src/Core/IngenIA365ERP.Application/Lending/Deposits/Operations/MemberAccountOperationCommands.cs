@@ -646,7 +646,7 @@ public sealed class ReverseMemberAccountOperationCommandHandler(
                     deposito?.Receipt ?? new ReferenciaDeRecibo(original.ReceiptNumber ?? original.Number, original.ReceiptDate ?? original.ValueDate,
                         original.ReceiptBranchPublicId, original.ReceiptMeansReference, "Recibo"));
                 await emision.ConsignacionReversadaPorCarteraAsync(hecho.Value, reverso, original, recaudador, deposito?.DepositorPublicId ?? hecho.Value.TitularPublicId,
-                    request.Reason.Trim(), new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name }, ct);
+                    request.Reason.Trim(), new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave }, ct);
                 await db.SaveChangesAsync(ct);
             }
             return Result.Success(r.Value.Comprobante);

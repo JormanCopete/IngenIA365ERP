@@ -63,12 +63,12 @@ public sealed class CierreDeDiferencias(IApplicationDbContext db, IActorActual a
                 {
                     vinculo.IsDeleted = true;
                     vinculo.DeletedAt = ahora;
-                    vinculo.DeletedBy = actor.Name;
+                    vinculo.DeletedBy = actor.Clave;
                     foreach (var deLinea in vinculo.LineLinks.Where(x => !x.IsDeleted))
                     {
                         deLinea.IsDeleted = true;
                         deLinea.DeletedAt = ahora;
-                        deLinea.DeletedBy = actor.Name;
+                        deLinea.DeletedBy = actor.Clave;
                     }
                 }
             }

@@ -63,11 +63,9 @@ public sealed class UsuarioEnImpresos(IApplicationDbContext db)
         var porClave = new Dictionary<string, Datos>(StringComparer.OrdinalIgnoreCase);
         if (claves.Count == 0) return new Formateador(modo, porClave);
 
-        var minusculas = claves.Select(c => c.ToLower()).ToList();
+        // Todos los usuarios de la cooperativa (son pocos): así también se reconoce el nombre y apellido que guardaban unos cuarenta sitios hasta
+        // el 2026-12-20, mientras la tarea «identidad-quien» del DbMigrator no lo lleve al correo.
         var filas = await db.Users.AsNoTracking()
-            .Where(u => (u.Email != null && minusculas.Contains(u.Email.ToLower()))
-                        || (u.CentralUserPublicEmail != null && minusculas.Contains(u.CentralUserPublicEmail.ToLower()))
-                        || minusculas.Contains(u.Username.ToLower()))
             .Select(u => new
             {
                 u.Email, u.CentralUserPublicEmail, u.Username,
@@ -80,11 +78,15 @@ public sealed class UsuarioEnImpresos(IApplicationDbContext db)
             })
             .ToListAsync(ct);
 
+        var nombresRepetidos = filas.GroupBy(f => Identidad.ClavesDeUsuario.NombreYApellido(f.Nombre, f.Apellido), StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var f in filas)
         {
             var datos = new Datos(f.Nombre, f.Otros, f.Apellido, f.Segundo, f.Cargo, f.PrintAlias);
             foreach (var k in new[] { f.Email, f.CentralUserPublicEmail, f.Username })
                 if (!string.IsNullOrWhiteSpace(k)) porClave.TryAdd(k.Trim(), datos);
+            var nombre = Identidad.ClavesDeUsuario.NombreYApellido(f.Nombre, f.Apellido);
+            if (nombre.Length > 0 && !nombresRepetidos.Contains(nombre)) porClave.TryAdd(nombre, datos);
         }
         return new Formateador(modo, porClave);
     }

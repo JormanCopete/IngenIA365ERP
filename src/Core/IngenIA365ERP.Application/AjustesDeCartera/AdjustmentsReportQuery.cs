@@ -127,8 +127,8 @@ public sealed class AdjustmentsReportQueryHandler(IApplicationDbContext db, IDat
         }
         if (!string.IsNullOrWhiteSpace(request.User))
         {
-            var usuario = request.User.Trim().ToUpperInvariant();
-            var ids = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Username.ToUpper() == usuario).Select(u => u.Id).ToListAsync(ct);
+            // 2026-12-20: el usuario por su clave (lo que manda el selector) o, si se escribe, por correo, usuario o nombre (ClavesDeUsuario).
+            var ids = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).IdsDeFiltroAsync(request.User, ct);
             notas = notas.Where(n => ids.Contains(n.PreparedByUserId) || (n.ApprovedByUserId != null && ids.Contains(n.ApprovedByUserId.Value)));
             descripcion.Add($"usuario {request.User.Trim()}");
         }

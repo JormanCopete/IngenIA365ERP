@@ -281,7 +281,7 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
         async Task RegistrarAsync(IReadOnlyList<FilaLeida> filas, CancellationToken token)
         {
             var ahora = reloj.UtcNow;
-            var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Name } : null;
+            var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Clave } : null;
             var ids = filas.Select(c => c.LoanId).ToList();
             var aperturas = (await db.LoanOperations.Where(o => ids.Contains(o.LoanId) && o.Kind == LoanOperationKind.OpeningBalance).ToListAsync(token))
                 .ToDictionary(o => o.LoanId);
@@ -430,7 +430,7 @@ public sealed class ImportMigratedCorrectionsCommandHandler(
                 var corrida = new LendingProcessRun
                 {
                     Kind = LendingProcessKind.CutoverRecalculation, ProcessDate = reloj.HoyLocal, Status = LendingProcessRunStatus.Completed,
-                    RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Name,
+                    RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Clave,
                     ExecutionOrigin = "Corrección de créditos de la carga (plantilla)",
                     Reason = "Reversa del interés del período al corte y de lo causado de más en créditos de la carga corregidos",
                     InformationCutoffAt = ahora, RequestedAt = ahora, StartedAt = ahora, FinishedAt = ahora, AffectedFrom = dias.Min(), AffectedTo = dias.Max(),

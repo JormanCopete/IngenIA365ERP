@@ -510,7 +510,7 @@ public sealed class ImportReceiptsGoLiveTemplateCommandHandler(
             {
                 a.IsDeleted = true;
                 a.DeletedAt = reloj.UtcNow;
-                a.DeletedBy = actor.Name;
+                a.DeletedBy = actor.Clave;
             }
             db.ReceiptsReferenceFigures.Add(new ReceiptsReferenceFigure
             {

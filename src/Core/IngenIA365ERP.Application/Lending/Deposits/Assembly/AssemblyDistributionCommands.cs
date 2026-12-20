@@ -657,7 +657,7 @@ public sealed class ReverseAssemblyDistributionCommandHandler(
                 Guid? mensaje = null;
                 if (espejos.Count > 0)
                 {
-                    var usuario = actor.UserId is null ? null : new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+                    var usuario = actor.UserId is null ? null : new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
                     var unidad = await emision.DistribucionReversadaAsync(new ReversoDeDistribucionAEmitir(d, EmisionDeCartera.TipoDeAsamblea(d.Kind), hoy, espejos,
                         motivo, usuario, ahora, retencionesDelReverso), ct);
                     mensaje = unidad.Mensajes.FirstOrDefault()?.PublicId;

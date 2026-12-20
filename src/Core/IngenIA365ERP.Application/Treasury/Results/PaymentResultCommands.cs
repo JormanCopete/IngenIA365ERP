@@ -147,7 +147,7 @@ internal static class ResultadosDelGiro
         await cerrojo.BloquearAsync(NivelDeTesoreria.Ordenes, ids.Select(i => (long)i).Order().ToList(), ct: ct);
     }
 
-    public static QuienRegistra Quien(Actor actor, int usuario) => new(usuario, actor.CentralUserId, actor.Name);
+    public static QuienRegistra Quien(Actor actor, int usuario) => new(usuario, actor.CentralUserId, actor.Clave);
 
     public static bool ResultadoManual(string texto, out DisbursementOutcome resultado) =>
         Enum.TryParse(texto, ignoreCase: false, out resultado) && resultado is DisbursementOutcome.Disbursed or DisbursementOutcome.Rejected or DisbursementOutcome.CheckNotCashed;
@@ -458,7 +458,7 @@ public sealed class ReviewPaymentResponseLineCommandHandler(
             respuesta.InformedCount++;
         }
         await auditoria.AgregarAsync("Treasury.PaymentResponse.LineReviewed", "PaymentResponseLine", linea.PublicId, null,
-            new { line = linea.LineNumber, discrepancy = linea.DiscrepancyDetail, accepted = request.Accept, note = linea.ReviewNote, by = actor.Name }, ct);
+            new { line = linea.LineNumber, discrepancy = linea.DiscrepancyDetail, accepted = request.Accept, note = linea.ReviewNote, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ResultadosDelGiro.DtoAsync(db, respuesta, ct));
     }
@@ -506,7 +506,7 @@ public sealed class RegisterDisbursementResultCommandHandler(
             request.SupportAttachmentPublicId, ct);
         if (r.IsFailure) return r;
         await auditoria.AgregarAsync("Treasury.DisbursementResult.Registered", "DisbursementResult", r.Value.PublicId, null,
-            new { order = r.Value.OrderNumber, outcome = r.Value.Outcome, support = request.SupportAttachmentPublicId, repeated = r.Value.Repeated, by = actor.Name }, ct);
+            new { order = r.Value.OrderNumber, outcome = r.Value.Outcome, support = request.SupportAttachmentPublicId, repeated = r.Value.Repeated, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return r;
     }
@@ -592,7 +592,7 @@ public sealed class RegisterDisbursementResultsBulkCommandHandler(
             hechos.Add(r.Value);
         }
         await auditoria.AgregarAsync("Treasury.DisbursementResult.BulkRegistered", "PaymentOrder", null, null,
-            new { orders = hechos.Select(h => h.OrderNumber).ToList(), support = request.SupportAttachmentPublicId, by = actor.Name }, ct);
+            new { orders = hechos.Select(h => h.OrderNumber).ToList(), support = request.SupportAttachmentPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success<IReadOnlyList<DisbursementResultDto>>(hechos);
     }

@@ -275,7 +275,7 @@ public sealed class ImportPrepaidCyclesCommandHandler(
         async Task RegistrarAsync(IReadOnlyList<CreditoACorrer> aCorrer, CancellationToken token)
         {
             var ahora = reloj.UtcNow;
-            var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Name } : null;
+            var usuario = actor.CentralUserId is { } central ? new UserRefV1 { CentralUserId = central, Name = actor.Clave } : null;
             var ids = aCorrer.Select(c => c.LoanId).ToList();
             var aperturas = (await db.LoanOperations.Where(o => ids.Contains(o.LoanId) && o.Kind == LoanOperationKind.OpeningBalance).ToListAsync(token))
                 .ToDictionary(o => o.LoanId);
@@ -376,7 +376,7 @@ public sealed class ImportPrepaidCyclesCommandHandler(
                 var corrida = new LendingProcessRun
                 {
                     Kind = LendingProcessKind.CutoverRecalculation, ProcessDate = reloj.HoyLocal, Status = LendingProcessRunStatus.Completed,
-                    RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Name,
+                    RequestedByKind = actor.Kind, RequestedByUserId = actor.UserId, RequestedByCentralUserId = actor.CentralUserId, RequestedByName = actor.Clave,
                     ExecutionOrigin = "Ciclos pagados al corte (plantilla)",
                     Reason = "Reversa del interés del período al corte y de lo causado con el plan anterior de créditos con el ciclo ya pagado en el sistema anterior",
                     InformationCutoffAt = ahora, RequestedAt = ahora, StartedAt = ahora, FinishedAt = ahora, AffectedFrom = dias.Min(), AffectedTo = dias.Max(),

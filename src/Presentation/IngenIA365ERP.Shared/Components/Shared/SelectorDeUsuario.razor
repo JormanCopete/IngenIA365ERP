@@ -1,0 +1,71 @@
+@using System.Net.Http.Json
+@inject HttpClient Http
+
+@*
+    El selector común de usuario de los filtros (decisión del dueño del 2026-12-20): muestra el nombre y el apellido de cada usuario de la
+    cooperativa y por debajo manda su clave —el correo; sin correo, el usuario del documento—, que es lo que guardan las columnas de «quién».
+    El servidor busca por todas las formas guardadas del usuario (ClavesDeUsuario), así una persona es una sola aunque sus documentos de antes
+    tengan el nombre. Trae su lista de GET /api/core/user-filter-options; si no se puede traer, lo dice en el campo (Principio IX).
+    Versión de release: con los controles clásicos, porque esta rama no tiene el kit de la 036.
+*@
+
+<label class="campo" title="@Ayuda">@Etiqueta
+    <select class="e-input" id="@Id" disabled="@_cargando" value="@(Valor ?? string.Empty)" @onchange="CambiarAsync">
+        <option value="">@(_cargando ? "Cargando…" : Placeholder)</option>
+        @foreach (var o in _opciones)
+        {
+            <option value="@o.Clave">@o.Texto</option>
+        }
+    </select>
+    @if (_error is not null)
+    {
+        <span class="text-danger">@_error</span>
+    }
+</label>
+
+@code {
+    /// <summary>La clave del usuario elegido; nulo = todos.</summary>
+    [Parameter] public string? Valor { get; set; }
+
+    [Parameter] public EventCallback<string?> ValorChanged { get; set; }
+
+    [Parameter] public string? Etiqueta { get; set; } = "Usuario";
+
+    [Parameter] public string? Placeholder { get; set; } = "Todos";
+
+    [Parameter] public string? Ayuda { get; set; } = "Elija a la persona por su nombre; se buscan sus documentos por su correo o su documento.";
+
+    [Parameter] public string? Id { get; set; }
+
+    private sealed record Usuario(string Clave, string Texto);
+
+    private List<Usuario> _opciones = [];
+    private bool _cargando = true;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _opciones = await Http.GetFromJsonAsync<List<Usuario>>("/api/core/user-filter-options") ?? [];
+            // Lo que ya venía elegido y no es un usuario (un texto de antes en la dirección) se conserva para no perder el filtro.
+            if (!string.IsNullOrWhiteSpace(Valor) && !_opciones.Any(o => string.Equals(o.Clave, Valor, StringComparison.OrdinalIgnoreCase)))
+                _opciones.Insert(0, new Usuario(Valor, Valor));
+        }
+        catch (Exception)
+        {
+            _error = "No se pudo traer la lista de usuarios.";
+        }
+        finally
+        {
+            _cargando = false;
+        }
+    }
+
+    private async Task CambiarAsync(ChangeEventArgs e)
+    {
+        var valor = e.Value?.ToString();
+        Valor = string.IsNullOrWhiteSpace(valor) ? null : valor;
+        await ValorChanged.InvokeAsync(Valor);
+    }
+}
