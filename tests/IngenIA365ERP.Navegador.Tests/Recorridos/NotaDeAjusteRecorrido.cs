@@ -26,6 +26,13 @@ public sealed class NotaDeAjusteRecorrido(ProductoCompleto producto, ITestOutput
 
     private readonly List<(string Metodo, string Ruta, JsonNode? Cuerpo)> _pedidos = [];
 
+    /// <summary>Las líneas de la nota simulada; nulo = las cuatro de siempre.</summary>
+    private Func<PilotoDelComprobante, object[]>? _lineasDeLaNota;
+
+    /// <summary>Los productos de la persona en el estado de cuenta y el detalle del crédito («Ver cuotas»).</summary>
+    private object[] _productos = [];
+    private object? _detalleDelCredito;
+
     /// <summary>Lo que dice la validación de una línea y cuánto tarda.</summary>
     private Func<JsonNode, Task<object[]>> _validar = _ => Task.FromResult(Array.Empty<object>());
 
@@ -182,15 +189,119 @@ public sealed class NotaDeAjusteRecorrido(ProductoCompleto producto, ITestOutput
         SinErrores();
     }
 
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): con cifras de miles de millones el pie de totales no se monta (débito, crédito y diferencia van aparte, cada una
+    /// entera y sin «$» ni «COP»), el × de quitar la línea se ve a 1366 px, y el estado de cuenta muestra todos los rubros de las cuotas sin «COP»: los
+    /// rubros marcados suman el valor de la línea.
+    /// </summary>
+    [Fact]
+    public async Task Con_cifras_de_miles_de_millones_el_pie_no_se_monta()
+    {
+        var credito = Guid.NewGuid();
+        _lineasDeLaNota = coop =>
+        [
+            Linea(1, coop.Uno, PilotoDelComprobante.DocumentoDeUno, PilotoDelComprobante.NombreDeUno, "Debit", 9_876_543_210.55m, Puente, "uno"),
+            Linea(2, coop.Dos, PilotoDelComprobante.DocumentoDeDos, PilotoDelComprobante.NombreDeDos, "Credit", 1_234_567_890.12m, Cartera, "dos"),
+            Linea(3, coop.Uno, PilotoDelComprobante.DocumentoDeUno, PilotoDelComprobante.NombreDeUno, "Credit", 7_777_777_777.77m, Puente, "tres"),
+        ];
+        _productos =
+        [
+            new { kind = "Loan", publicId = credito, number = "CR-77", description = "Consumo", balance = 2_345_678_901.23m, dueToday = 12_345_678.9m, pastDue = 10_000_000m,
+                daysPastDue = 45, cycleInstallment = 3_456_789m },
+        ];
+        _detalleDelCredito = new
+        {
+            obligationPublicId = credito, number = "CR-77", creditLineName = "Consumo", status = "Vigente", daysPastDue = 45, dueToday = 12_345_678.9m, pastDue = 10_000_000m,
+            payoffAmount = 2_345_678_901.23m, advance = 0m, creditBalance = 0m, regularInstallment = 3_456_789m, nextDueDate = "2027-01-05",
+            balances = new object[] { new { concept = "DefaultInterest", name = "Interés de mora", amount = 150_000m } },
+            installments = new object[]
+            {
+                Cuota(1, "2026-11-05", "PastDue", 1_000_000m, 200_000m, 30_000m, 20_000m, 10_000m,
+                    new Dictionary<string, decimal> { ["Principal"] = 1_000_000m, ["CurrentInterest"] = 200_000m, ["DefaultInterest"] = 150_000m, ["Insurance"] = 30_000m,
+                        ["Administration"] = 20_000m, ["CollectionFee"] = 10_000m }),
+                Cuota(2, "2027-01-05", "Upcoming", 1_100_000m, 180_000m, 30_000m, 20_000m, 0m, null),
+            },
+            admittedModalities = new[] { 1, 2, 3, 7 }, allowsSpecificInstallmentOutOfOrder = false, notices = Array.Empty<string>(),
+        };
+        await AbrirAsync(3);
+        await EnLineaAsync(2);
+        await FotoAsync("lineas-con-miles-de-millones");
+        await Boton(2, "≡", Persona).ClickAsync();
+        await (await DialogoAbiertoAsync("≡ en la persona de la línea 2")).Locator("button", new() { HasText = "Ver cuotas" }).ClickAsync();
+        await FotoAsync("estado-de-cuenta-con-rubros");
+        await CerrarConEscAsync("el estado de cuenta");
+
+        // ---- El pie: tres cifras enteras, sin símbolo, que no se tocan ----
+        var pie = Contenido.Locator(".pie-de-la-nota");
+        await Expect(pie).ToContainTextAsync("9.876.543.210,55");
+        await Expect(pie).ToContainTextAsync("9.012.345.667,89");
+        await Expect(pie).ToContainTextAsync("864.197.542,66");
+        await Expect(pie).Not.ToContainTextAsync("$");
+        await Expect(pie).Not.ToContainTextAsync("COP");
+        var montadas = await pie.EvaluateAsync<string>("""
+            el => {
+              const cifras = [...el.querySelectorAll('.cifra-del-pie')].map(c => c.getBoundingClientRect());
+              for (let i = 0; i < cifras.length; i++)
+                for (let j = i + 1; j < cifras.length; j++)
+                  if (cifras[i].right > cifras[j].left && cifras[j].right > cifras[i].left && cifras[i].bottom > cifras[j].top && cifras[j].bottom > cifras[i].top)
+                    return `las cifras ${i + 1} y ${j + 1} se montan`;
+              const cortada = [...el.querySelectorAll('.cifra-del-pie')].find(c => c.scrollWidth > c.clientWidth + 1);
+              return cifras.length < 3 ? 'faltan cifras' : cortada ? `«${cortada.textContent}» no cabe` : '';
+            }
+            """);
+        montadas.Should().BeEmpty("el pie muestra cada total entero y aparte");
+
+        // ---- Los botones de la línea y la persona completa, a 1366 px ----
+        await SeVeAsync(Boton(2, "×"), "× de quitar la línea");
+        await SeVeAsync(Boton(2, "⧉"), "⧉ de duplicar la línea");
+        await SeVeAsync(Boton(2, "≡", Persona), "≡ de la persona");
+        await Expect(Celda(2, Persona)).ToContainTextAsync(PilotoDelComprobante.NombreDeDos);
+        await SeVeAsync(Celda(2, Debito).Locator("input"), "el débito");
+        await SeVeAsync(Celda(2, Credito).Locator("input"), "el crédito");
+
+        // ---- El estado de cuenta: sin «COP», todos los rubros, y lo marcado es el valor ----
+        await Boton(2, "≡", Persona).ClickAsync();
+        var estado = await DialogoAbiertoAsync("≡ en la persona de la línea 2");
+        await Expect(estado).ToContainTextAsync("2.345.678.901,23");
+        await Expect(estado).Not.ToContainTextAsync("COP");
+        await estado.Locator("button", new() { HasText = "Ver cuotas" }).ClickAsync();
+        foreach (var rubro in (string[])["Capital", "Interés corriente", "Interés de mora", "Seguro", "Administración", "Otros"])
+            await Expect(estado.Locator("th", new() { HasText = rubro }).First).ToBeVisibleAsync();
+        await Expect(estado).ToContainTextAsync("prelación");
+        await estado.Locator("label", new() { HasText = "Capital" }).First.ClickAsync();
+        await Expect(estado.Locator(".suma-de-lo-marcado")).ToContainTextAsync("410.000");
+        await estado.Locator("button", new() { HasText = "Usar lo marcado" }).ClickAsync();
+        await Expect(Dialogo).ToHaveCountAsync(0);
+        await Expect(Celda(2, Credito).Locator("input")).ToHaveValueAsync(new Regex(@"^410[.,]?000$"));
+
+        SinErrores();
+    }
+
+    /// <summary>Con <c>CAPTURAS_A_MANO</c> (una carpeta), guarda cómo se ve la pantalla para revisarla a mano; sin ella no hace nada.</summary>
+    private async Task FotoAsync(string nombre)
+    {
+        if (Environment.GetEnvironmentVariable("CAPTURAS_A_MANO") is not { Length: > 0 } carpeta) return;
+        Directory.CreateDirectory(carpeta);
+        await Pagina.ScreenshotAsync(new() { Path = Path.Combine(carpeta, $"{nombre}.png"), FullPage = true });
+    }
+
+    private static object Cuota(int numero, string vence, string estado, decimal capital, decimal interes, decimal seguro, decimal administracion, decimal otros,
+        Dictionary<string, decimal>? debe) => new
+    {
+        number = numero, dueDate = vence, status = estado, principal = capital, interest = interes, insurance = seguro, other = otros,
+        total = capital + interes + seguro + administracion + otros, owed = debe?.Values.Sum() ?? capital + interes + seguro + administracion + otros,
+        advanceApplied = 0m, valueToAnticipate = estado == "Upcoming" ? capital + interes + seguro + administracion : 0m, administration = administracion, owedByConcept = debe,
+    };
+
     // -------------------------------------------------------------------------------------------------------- pasos --
 
-    private async Task AbrirAsync()
+    private async Task AbrirAsync(int lineas = 4)
     {
         var coop = await PilotoDelComprobante.PrepararAsync(Producto);
         await EntrarAsync(coop.Administrador);
         await SimularAsync(coop);
         await IrAsync($"/cartera/ajustes/{Nota}");
-        await Expect(Lineas).ToHaveCountAsync(4);
+        await Expect(Lineas).ToHaveCountAsync(lineas);
     }
 
     /// <summary>El cursor en el «Detalle» de la línea, con su medio renglón ya debajo.</summary>
@@ -284,7 +395,7 @@ public sealed class NotaDeAjusteRecorrido(ProductoCompleto producto, ITestOutput
             foreach (var p in (string[])["Read", "Register", "Import"]) permisos["permissions"]!.AsArray().Add($"Lending.Adjustments.{p}");
             await ruta.FulfillAsync(new() { Response = real, Body = permisos.ToJsonString() });
         });
-        object[] lineas =
+        object[] lineas = _lineasDeLaNota?.Invoke(coop) ??
         [
             Linea(1, coop.Uno, PilotoDelComprobante.DocumentoDeUno, PilotoDelComprobante.NombreDeUno, "Debit", 100_000m, Puente, "uno"),
             Linea(2, coop.Dos, PilotoDelComprobante.DocumentoDeDos, PilotoDelComprobante.NombreDeDos, "Credit", 40_000m, Cartera, "dos"),
@@ -318,10 +429,11 @@ public sealed class NotaDeAjusteRecorrido(ProductoCompleto producto, ITestOutput
                 },
                 _ when camino.EndsWith("/options") => new
                 {
-                    personPublicId = camino.Split('/')[2], products = Array.Empty<object>(), name = "PERSONA",
+                    personPublicId = camino.Split('/')[2], products = _productos, name = "PERSONA",
                     document = camino.Contains(coop.Dos.ToString()) ? PilotoDelComprobante.DocumentoDeDos : PilotoDelComprobante.DocumentoDeUno,
                 },
                 _ when camino.EndsWith("/lines/validate") => await _validar(cuerpo!),
+                _ when camino.Contains("/loans/") && _detalleDelCredito is not null => _detalleDelCredito,
                 _ => LaNota(lineas),
             };
             await ruta.FulfillAsync(new() { ContentType = "application/json", Body = JsonSerializer.Serialize(respuesta) });

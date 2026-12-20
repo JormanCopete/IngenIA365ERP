@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Services.Recaudo;
+
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
 /// <summary>
@@ -21,7 +23,33 @@ public sealed record RubrosDeCuota(decimal Capital, decimal Corriente, decimal M
     {
         ArgumentNullException.ThrowIfNull(q);
         if (!loQueDebe) return new RubrosDeCuota(q.Principal, q.Interest, 0m, q.Insurance, q.Administration, 0m);
-        var o = q.Owed;
+        return DeLoQueDebe(q.Owed);
+    }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): los rubros de una cuota del detalle del crédito (el de la caja y la nota de ajuste): lo que debe por concepto si es
+    /// vencida; los del plan si está por vencer (con los otros cargos del libro en «Otros»).
+    /// </summary>
+    public static RubrosDeCuota De(CuotaDeObligacionDto q)
+    {
+        ArgumentNullException.ThrowIfNull(q);
+        return q.OwedByConcept is { Count: > 0 } debe ? DeLoQueDebe(debe)
+            : new RubrosDeCuota(q.Principal, q.Interest, 0m, q.Insurance, q.Administration, q.Other);
+    }
+
+    /// <summary>Un rubro de la cuota.</summary>
+    public decimal Valor(RubroDeCuota rubro) => rubro switch
+    {
+        RubroDeCuota.Capital => Capital,
+        RubroDeCuota.Corriente => Corriente,
+        RubroDeCuota.Mora => Mora,
+        RubroDeCuota.Seguro => Seguro,
+        RubroDeCuota.Administracion => Administracion,
+        _ => Otros,
+    };
+
+    private static RubrosDeCuota DeLoQueDebe(IReadOnlyDictionary<string, decimal> o)
+    {
         decimal Suma(IEnumerable<string> claves) => claves.Sum(k => o.TryGetValue(k, out var v) ? v : 0m);
         var capital = Suma(["Principal"]);
         var corriente = Suma(DeCorriente);

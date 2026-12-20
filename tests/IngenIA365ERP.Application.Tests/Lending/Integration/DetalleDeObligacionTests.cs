@@ -75,6 +75,11 @@ public class DetalleDeObligacionTests : IAsyncLifetime
         d.DueToday.Should().BeGreaterThanOrEqualTo(cuota1.Owed, "lo exigible incluye lo que debe la cuota vencida");
         d.DaysPastDue.Should().BeGreaterThan(0);
         d.Installments.Single(q => q.Number == 2).Status.Should().Be("Upcoming");
+
+        // 2026-12-20 (pedido del dueño): lo que debe la vencida, por concepto, para ver todos sus rubros en la nota de ajuste; la por vencer va con el plan.
+        cuota1.OwedByConcept.Should().NotBeNull().And.ContainKey("Principal");
+        cuota1.OwedByConcept!.Values.Sum().Should().Be(cuota1.Owed, "los rubros suman lo que debe");
+        d.Installments.Single(q => q.Number == 2).OwedByConcept.Should().BeNull();
     }
 
     [Fact]

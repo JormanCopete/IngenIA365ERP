@@ -5,7 +5,6 @@
 # Con «todo» en vez de «1» se escribe con las cuentas de hoy: sólo en el cambio que marca «existe» un componente del kit en
 # tools/scripts/estandar-de-interfaz.json. Una entrada que sube en cualquier otro cambio es una regresión.
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/BandejaDeEmitidos.razor = 2
-src/Presentation/IngenIA365ERP.Shared/Components/Cartera/EstadoDeCuentaEnAjuste.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/EventosDelDeudor.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/GarantiasYPagare.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Components/Cartera/GeneracionesRegulatorias.razor = 1

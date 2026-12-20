@@ -132,6 +132,12 @@ public sealed record CuotaDeObligacionDto(int Number, DateOnly DueDate, string S
     /// sin anticipo previo (lo mismo que exige el servidor).
     /// </summary>
     public bool AdmiteDescuentoPorAnticipo => Status == "Upcoming" && !InCurrentPeriod && AdvanceApplied == 0m && ValueToAnticipate > 0m;
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): de una cuota vencida (o que vence hoy), lo que debe por concepto (capital, interés corriente, mora, seguro,
+    /// administración, cargos); nulo en una por vencer, cuyos rubros son los del plan. Lo lee <c>RubrosDeCuota.De</c>.
+    /// </summary>
+    public IReadOnlyDictionary<string, decimal>? OwedByConcept { get; init; }
 }
 
 /// <summary>Un saldo de la obligación por concepto (capital, interés corriente, mora, seguro, cargos, anticipo…).</summary>
