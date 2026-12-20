@@ -1,0 +1,96 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Recaudo
+@* 2026-12-20 (pedido del dueño): «Ver cuotas» en el estado de cuenta de la nota de ajuste. Las cuotas pendientes del crédito con todos sus rubros —capital,
+   interés corriente, mora, seguro, administración y otros—, sin «COP». Se marcan los rubros y las cuotas que se quieren y la línea toma la suma de lo marcado
+   como valor libre: Cartera la reparte en la prelación del crédito, como siempre (marcar no aplica rubro por rubro). «Usar» en una cuota toma lo que debe.
+   En release, con los controles clásicos (release no tiene el kit). *@
+@if (Detalle.Balances.Any(b => b.Amount != 0m))
+{
+    <p class="texto-apoyo">@string.Join(" · ", Detalle.Balances.Where(b => b.Amount != 0m).Select(b => $"{b.Name} {V(b.Amount)}"))</p>
+}
+<div class="rubros-a-marcar">
+    <span class="texto-tenue">Rubros que suma:</span>
+    @foreach (var (rubro, nombre) in SeleccionDeRubros.Rubros)
+    {
+        <label class="campo-check" title="@($"Suma el rubro «{nombre}» de las cuotas marcadas.")">
+            <input type="checkbox" checked="@_seleccion.RubroMarcado(rubro)" @onchange="@(e => _seleccion.MarcarRubro(rubro, e.Value is true))" /> @nombre
+        </label>
+    }
+</div>
+<div class="tabla-desplazable">
+    <table class="data-grid">
+        <thead>
+            <tr>
+                <th title="Marque las cuotas que suma">Va</th><th class="numero">Cuota</th><th>Vence</th><th>Estado</th>
+                @foreach (var (_, nombre) in SeleccionDeRubros.Rubros) { <th class="numero">@nombre</th> }
+                <th class="numero">Debe</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (_seleccion.Cuotas.Count == 0)
+            {
+                <tr><td colspan="@(SeleccionDeRubros.Rubros.Count + 6)" class="texto-tenue">No hay cuotas pendientes.</td></tr>
+            }
+            @foreach (var c in _seleccion.Cuotas)
+            {
+                <tr class="@(c.Dto.Status == "PastDue" ? "texto-alerta" : "")">
+                    <td>
+                        <input type="checkbox" checked="@_seleccion.CuotaMarcada(c.Dto.Number)" title="@($"Suma la cuota {c.Dto.Number}.")"
+                               @onchange="@(e => _seleccion.MarcarCuota(c.Dto.Number, e.Value is true))" />
+                    </td>
+                    <td class="numero">@c.Dto.Number</td>
+                    <td>@TextosDeCreditos.Fecha(c.Dto.DueDate)</td>
+                    <td>@TextosDeCreditos.EstadoDeCuota(c.Dto.Status)</td>
+                    @foreach (var (rubro, _) in SeleccionDeRubros.Rubros) { <td class="numero">@V(c.Rubros.Valor(rubro))</td> }
+                    <td class="numero">@V(c.Dto.Owed)</td>
+                    <td>
+                        @if (c.Dto.Owed > 0m)
+                        {
+                            <SfButton CssClass="e-flat e-small" title="Toma lo que debe la cuota como valor libre" OnClick="@(() => AlUsar.InvokeAsync(c.Dto.Owed))">Usar</SfButton>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+        @if (_seleccion.Cuotas.Count > 0)
+        {
+            <tfoot>
+                <tr>
+                    <td colspan="4">Totales</td>
+                    @foreach (var (rubro, _) in SeleccionDeRubros.Rubros) { <td class="numero">@V(_seleccion.Cuotas.Sum(c => c.Rubros.Valor(rubro)))</td> }
+                    <td class="numero">@V(_seleccion.Cuotas.Sum(c => c.Dto.Owed))</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        }
+    </table>
+</div>
+<div class="suma-de-lo-marcado">
+    <span>Lo marcado suma <strong>@V(_seleccion.Suma)</strong></span>
+    <SfButton CssClass="e-primary e-small" Disabled="@(_seleccion.Suma <= 0m)" OnClick="@(() => AlUsar.InvokeAsync(_seleccion.Suma))">Usar lo marcado</SfButton>
+</div>
+<p class="texto-apoyo">
+    El valor entra a la línea como valor libre y Cartera lo aplica según la prelación del crédito (lo vencido primero y, en cada cuota, en el orden de sus
+    rubros), no rubro por rubro: marcar sirve para calcular cuánto abonar.
+</p>
+@foreach (var aviso in Detalle.Notices) { <p class="texto-alerta">@aviso</p> }
+
+@code {
+    /// <summary>El detalle del crédito: sus saldos por concepto y sus cuotas.</summary>
+    [Parameter, EditorRequired] public DetalleDeObligacionDto Detalle { get; set; } = default!;
+
+    /// <summary>El valor que se usa en la línea (lo marcado o lo que debe una cuota).</summary>
+    [Parameter] public EventCallback<decimal> AlUsar { get; set; }
+
+    private SeleccionDeRubros _seleccion = new([]);
+    private DetalleDeObligacionDto? _leido;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_leido, Detalle)) return;
+        _leido = Detalle;
+        _seleccion = new SeleccionDeRubros(Detalle.Installments);
+    }
+
+    private static string V(decimal valor) => FormatoDelEstadoDeCuenta.Valor(valor, true);
+}
