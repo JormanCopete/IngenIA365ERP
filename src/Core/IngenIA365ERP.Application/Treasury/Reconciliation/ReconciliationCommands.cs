@@ -245,7 +245,7 @@ public sealed class OpenReconciliationCommandHandler(
         await ConciliacionesDeTesoreria.RecalcularAsync(db, contabilidad, cuenta, nueva, request.StatementBalance, ct);
         await auditoria.AgregarAsync("Treasury.Reconciliation.Opened", "Reconciliation", nueva.PublicId, null,
             new { account = cuenta.Code, year = request.Year, month = request.Month, version = nueva.Version, statement = nueva.StatementBalance, ledger = nueva.LedgerBalance,
-                by = actor.Name }, ct);
+                by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, nueva, detalle: false, ct));
     }
@@ -367,7 +367,7 @@ public sealed class AutoMatchReconciliationCommandHandler(
         }
         await ConciliacionesDeTesoreria.RecalcularAsync(db, contabilidad, cuenta, c, null, ct);
         await auditoria.AgregarAsync("Treasury.Reconciliation.AutoMatched", "Reconciliation", c.PublicId, null,
-            new { lines = lineas.Count, records = registros.Count, matched = cruces.Count, holgura, difference = c.Difference, by = actor.Name }, ct);
+            new { lines = lineas.Count, records = registros.Count, matched = cruces.Count, holgura, difference = c.Difference, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, c, detalle: false, ct));
     }
@@ -471,7 +471,7 @@ public sealed class AddManualMatchCommandHandler(
         linea.ReconciliationStatus = StatementLineReconciliationStatus.ManuallyMarked;
         await ConciliacionesDeTesoreria.RecalcularAsync(db, contabilidad, cuenta, c, null, ct);
         await auditoria.AgregarAsync("Treasury.Reconciliation.ManualMatch", "Reconciliation", c.PublicId, null,
-            new { line = linea.PublicId, records = elegidos.Select(r => new { kind = r.Kind.ToString(), r.PublicId, r.Amount }), note = request.Note, by = actor.Name }, ct);
+            new { line = linea.PublicId, records = elegidos.Select(r => new { kind = r.Kind.ToString(), r.PublicId, r.Amount }), note = request.Note, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, c, detalle: false, ct));
     }
@@ -521,7 +521,7 @@ public sealed class RemoveMatchCommandHandler(
         linea.ReconciliationStatus = StatementLineReconciliationStatus.Open;
         await ConciliacionesDeTesoreria.RecalcularAsync(db, contabilidad, cuenta, c, null, ct);
         await auditoria.AgregarAsync("Treasury.Reconciliation.MatchUndone", "Reconciliation", c.PublicId, null,
-            new { line = linea.PublicId, records = grupo.Select(m => m.RecordPublicId), by = actor.Name }, ct);
+            new { line = linea.PublicId, records = grupo.Select(m => m.RecordPublicId), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, c, detalle: false, ct));
     }
@@ -633,7 +633,7 @@ public sealed class AddReconcilingItemCommandHandler(
         db.TreasuryReconcilingItems.Add(partida);
         await ConciliacionesDeTesoreria.RecalcularAsync(db, contabilidad, cuenta, c, null, ct);
         await auditoria.AgregarAsync("Treasury.Reconciliation.ItemAdded", "Reconciliation", c.PublicId, null,
-            new { kind = request.Kind.ToString(), amount = request.Amount, since = partida.Since, unidentified = partida.UnidentifiedItemPublicId, by = actor.Name }, ct);
+            new { kind = request.Kind.ToString(), amount = request.Amount, since = partida.Since, unidentified = partida.UnidentifiedItemPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, c, detalle: false, ct));
     }
@@ -687,7 +687,7 @@ public sealed class CloseReconciliationCommandHandler(
             c.Difference,
             (detalle.Items ?? []).Select(i => new PartidaDelInforme(ConciliacionMinima.Clase(Enum.Parse<ReconcilingItemKind>(i.Kind)), i.Since, i.AgeDays, i.Amount,
                 i.SignedAmount, i.Note)).ToList(),
-            (detalle.Matches ?? []).Select(m => m.StatementLinePublicId).Distinct().Count(), usuarios is null ? actor.Name : (await usuarios.FormateadorAsync([actor.Name], ct)).TextoONada(actor.Name), ahora);
+            (detalle.Matches ?? []).Select(m => m.StatementLinePublicId).Distinct().Count(), usuarios is null ? actor.Clave : (await usuarios.FormateadorAsync([actor.Clave], ct)).TextoONada(actor.Clave), ahora);
         var pdf = documentos.Conciliacion(modelo);
         var nombre = string.Create(CultureInfo.InvariantCulture, $"conciliacion-{cuenta.Code}-{c.PeriodYear}{c.PeriodMonth:00}-v{c.Version}.pdf");
         var subida = await sender.Send(new UploadAttachmentCommand(TipoDeAdjunto, c.PublicId, nombre, "application/pdf", pdf), ct);
@@ -697,7 +697,7 @@ public sealed class CloseReconciliationCommandHandler(
         c.ClosedAt = ahora;
         c.ClosedByUserId = usuario;
         await auditoria.AgregarAsync("Treasury.Reconciliation.Closed", "Reconciliation", c.PublicId, new { status = "Open" },
-            new { status = "Closed", statement = c.StatementBalance, ledger = c.LedgerBalance, items = c.ReconcilingItemsTotal, report = c.ReportAttachmentPublicId, by = actor.Name },
+            new { status = "Closed", statement = c.StatementBalance, ledger = c.LedgerBalance, items = c.ReconcilingItemsTotal, report = c.ReportAttachmentPublicId, by = actor.Clave },
             ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, c, detalle: false, ct));
@@ -742,7 +742,7 @@ public sealed class ApproveReconciliationCommandHandler(
         c.ApprovedByUserId = usuario;
         c.ApprovedAt = reloj.UtcNow;
         await auditoria.AgregarAsync("Treasury.Reconciliation.Approved", "Reconciliation", c.PublicId, new { approved = false },
-            new { approved = true, period = $"{c.PeriodYear}-{c.PeriodMonth:00}", version = c.Version, by = actor.Name }, ct);
+            new { approved = true, period = $"{c.PeriodYear}-{c.PeriodMonth:00}", version = c.Version, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, c, detalle: false, ct));
     }
@@ -810,7 +810,7 @@ public sealed class ReopenReconciliationCommandHandler(
             });
         await ConciliacionesDeTesoreria.RecalcularAsync(db, contabilidad, cuenta, nueva, c.StatementBalance, ct);
         await auditoria.AgregarAsync("Treasury.Reconciliation.Reopened", "Reconciliation", c.PublicId, new { status = "Closed" },
-            new { status = "Reopened", reason = c.ReopenReason, newVersion = nueva.Version, newPublicId = nueva.PublicId, by = actor.Name }, ct);
+            new { status = "Reopened", reason = c.ReopenReason, newVersion = nueva.Version, newPublicId = nueva.PublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionMinima.DtoAsync(db, nueva, detalle: false, ct));
     }

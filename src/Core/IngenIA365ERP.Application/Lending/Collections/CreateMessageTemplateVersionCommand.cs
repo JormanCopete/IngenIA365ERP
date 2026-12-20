@@ -122,7 +122,7 @@ public sealed class CreateMessageTemplateVersionCommandHandler(
 
         var ahora = reloj.UtcNow;
         var actor = await actorActual.ObtenerAsync(ct);
-        var quien = actor.Name.Length <= 100 ? actor.Name : actor.Name[..100];
+        var quien = actor.Clave.Length <= 100 ? actor.Clave : actor.Clave[..100];
         foreach (var abierta in versiones.Where(v => v.ValidTo is null))
         {
             abierta.ValidTo = request.ValidFrom.AddDays(-1);

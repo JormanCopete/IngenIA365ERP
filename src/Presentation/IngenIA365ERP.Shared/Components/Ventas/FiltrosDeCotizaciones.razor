@@ -12,9 +12,7 @@
         <input class="e-input" @bind="Filtro.Cliente" @bind:after="AvisarAsync" maxlength="80" placeholder="Documento o nombre"
                disabled="@SoloElCliente" title="@(SoloElCliente ? "Se buscan sólo las del cliente de la venta" : "")" />
     </label>
-    <label class="campo">Usuario
-        <input class="e-input" @bind="Filtro.Usuario" @bind:after="AvisarAsync" maxlength="80" placeholder="Quien la hizo" />
-    </label>
+    <SelectorDeUsuario Etiqueta="Usuario" Placeholder="Quien la hizo" Valor="@Filtro.Usuario" ValorChanged="@(async v => { Filtro.Usuario = v; await AvisarAsync(); })" />
     <label class="campo">Desde
         <input class="e-input" type="date" @bind="Filtro.Desde" @bind:after="AvisarAsync" />
     </label>

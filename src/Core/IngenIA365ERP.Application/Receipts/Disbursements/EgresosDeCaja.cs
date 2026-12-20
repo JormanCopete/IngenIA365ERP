@@ -499,7 +499,7 @@ public sealed class RegisterCashDisbursementCommandHandler(
         if (registroDeEfectivo is not null) await registroDeEfectivo.AlEgresarAsync(egreso, ct);
         await auditoria.AgregarAsync("Receipts.Disbursement.Delivered", "CashDisbursement", egreso.PublicId, null,
             new { number = egreso.Number, kind = egreso.Kind.ToString(), amount = valor, product = egreso.ProductNumber, module = egreso.ModuleAuthorizationNumber,
-                gmf = egreso.GmfAmount, gmfByOrigin = egreso.GmfByOrigin, approvedBy = aprobadorVario, by = actor.Name }, ct);
+                gmf = egreso.GmfAmount, gmfByOrigin = egreso.GmfByOrigin, approvedBy = aprobadorVario, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await EgresosDeCaja.DtoAsync(db, egreso, ct));
     }
@@ -649,7 +649,7 @@ public sealed class VoidCashDisbursementCommandHandler(
         await emision.EgresoDeCajaAnuladoAsync(egreso, anulacion, tipo.Code, ct);
         if (registroDeEfectivo is not null) await registroDeEfectivo.AlAnularEgresoAsync(egreso, anulacion, ct);
         await auditoria.AgregarAsync("Receipts.Disbursement.Voided", "CashDisbursement", egreso.PublicId, null,
-            new { number = egreso.Number, voiding = numero, reason = request.Reason, module = numeroDelReverso, by = actor.Name }, ct);
+            new { number = egreso.Number, voiding = numero, reason = request.Reason, module = numeroDelReverso, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await EgresosDeCaja.DtoAsync(db, egreso, ct));
     }

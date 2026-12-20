@@ -179,7 +179,7 @@ public sealed class RegisterCheckInCustodyCommandHandler(
             ReceivedCheckId = cheque.Id, FromStatus = ReceivedCheckState.InCustody, ToStatus = ReceivedCheckState.InCustody, ByUserId = usuario, At = reloj.UtcNow, Note = request.Note,
         });
         await auditoria.AgregarAsync("Receipts.Check.InCustody", "ReceivedCheck", cheque.PublicId, null,
-            new { check = cheque.CheckNumber, amount = cheque.Amount, issueDate = cheque.IssueDate, by = actor.Name }, ct);
+            new { check = cheque.CheckNumber, amount = cheque.Amount, issueDate = cheque.IssueDate, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequesRecibidos.DtoAsync(db, cheque, hoy, ct));
     }
@@ -256,7 +256,7 @@ public sealed class TransicionesDeChequeHandler(IApplicationDbContext db, IAlcan
         ChequesRecibidos.Transicion(db, c, hacia, usuario, reloj.UtcNow, nota: nota);
         ademas?.Invoke(c);
         if (alMover is not null) await alMover(c);
-        await auditoria.AgregarAsync("Receipts.Check.StatusChanged", "ReceivedCheck", c.PublicId, new { status = antes.ToString() }, new { status = hacia.ToString(), by = actor.Name }, ct);
+        await auditoria.AgregarAsync("Receipts.Check.StatusChanged", "ReceivedCheck", c.PublicId, new { status = antes.ToString() }, new { status = hacia.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequesRecibidos.DtoAsync(db, c, reloj.HoyLocal, ct));
     }
@@ -382,7 +382,7 @@ public sealed class ReturnReceivedCheckCommandHandler(
         await CanjeDeCheques.AlDevolverAsync(db, cheque, ct);
         if (recibo is not null && medio is not null) await emision.ChequeRecibidoDevueltoAsync(cheque, numero, recibo, medio, reversadas, porCobrar, hoy, ct);
         await auditoria.AgregarAsync("Receipts.Check.Returned", "ReceivedCheck", cheque.PublicId, null,
-            new { number = numero, check = cheque.CheckNumber, cause = causa.Code, reversed = reversadas.Count, receivable = porCobrar, by = actor.Name }, ct);
+            new { number = numero, check = cheque.CheckNumber, cause = causa.Code, reversed = reversadas.Count, receivable = porCobrar, by = actor.Clave }, ct);
         await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.RecaudoChequeDevuelto, "Cheque devuelto",
             string.Create(CultureInfo.InvariantCulture,
                 $"El banco devolvió el cheque {cheque.CheckNumber} por {cheque.Amount:N0} ({causa.Description}): se reversaron {reversadas.Count} aplicación(es){(porCobrar > 0m ? $" y quedó una cuenta por cobrar de {porCobrar:N0}" : string.Empty)}. Avise al pagador."),

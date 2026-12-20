@@ -159,7 +159,7 @@ public sealed class ImportLegacyFiguresCommandHandler(
         {
             anterior.IsDeleted = true;
             anterior.DeletedAt = reloj.UtcNow;
-            anterior.DeletedBy = actor.Name;
+            anterior.DeletedBy = actor.Clave;
         }
 
         var nombre = archivo.Length > LegacyFigure.LargoDelArchivo ? archivo[..LegacyFigure.LargoDelArchivo] : archivo;

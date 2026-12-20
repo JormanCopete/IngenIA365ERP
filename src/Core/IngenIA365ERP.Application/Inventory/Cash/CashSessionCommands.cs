@@ -176,7 +176,7 @@ public sealed class OpenCashSessionCommandHandler(
             PointOfSaleId = punto.Id,
             CashierUserId = usuario,
             CashierPersonId = persona,
-            CashierName = actor.Name,
+            CashierName = actor.Clave,
             OperatingDate = fecha,
             OpenedAt = reloj.UtcNow,
             LastActivityAt = reloj.UtcNow,

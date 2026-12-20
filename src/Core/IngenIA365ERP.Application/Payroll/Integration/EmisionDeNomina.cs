@@ -33,7 +33,7 @@ public sealed class EmisionDeNomina(IApplicationDbContext db, EmisorDeMensajes e
         {
             FilePublicId = archivo.PublicId, BankAccount = new CuentaDeOrigenDeLaDispersionV1 { BankCode = banco, AccountNumber = archivo.SourceAccountNumber },
             Total = archivo.TotalAmount, LineCount = archivo.LineCount, PayDate = archivo.PaymentDate, RunPublicId = runPublicId,
-            GeneratedBy = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name },
+            GeneratedBy = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave },
         };
         var mensajes = await emisor.EmitirAsync(new SolicitudDeEmision(
             new OrigenDeEmision(MessageOriginKind.Document, archivo.PublicId, ClaseArchivoDeDispersion, TipoDeDocumento, numero.Length <= 40 ? numero : numero[..40],

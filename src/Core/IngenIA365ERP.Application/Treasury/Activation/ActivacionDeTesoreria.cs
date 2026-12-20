@@ -225,7 +225,7 @@ public sealed class ActivateTreasuryCommandHandler(
             new
             {
                 activatedOn = desde, cutoff = corte, minimal = request.Minimal, square = cuadre?.PublicId, squareKind = cuadre?.Kind.ToString(),
-                offersChecks = request.OffersChecks, by = actor.Name,
+                offersChecks = request.OffersChecks, by = actor.Clave,
             }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new EstadoDeActivacionDto(setup.Status.ToString(), setup.ActivatedOn, request.Minimal, false, lista,

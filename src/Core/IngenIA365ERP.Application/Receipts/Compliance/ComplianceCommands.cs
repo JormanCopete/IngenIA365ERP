@@ -111,7 +111,7 @@ public sealed class WithholdCashOperationCommandHandler(
         operacion.CustodyMovementId = movimiento.Id;
         operacion.Status = CashOperationState.Withheld;
         await emision.DineroRetenidoEnCustodiaAsync(movimiento, sesion, operacion, hoy, tipo.Code, ct);
-        await auditoria.AgregarAsync("Receipts.Compliance.Withheld", "CashOperation", operacion.PublicId, null, new { movement = movimiento.Number, cash = efectivo, by = actor.Name }, ct);
+        await auditoria.AgregarAsync("Receipts.Compliance.Withheld", "CashOperation", operacion.PublicId, null, new { movement = movimiento.Number, cash = efectivo, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         await db.SaveChangesAsync(ct);
@@ -182,7 +182,7 @@ public sealed class ReleaseWithheldOperationCommandHandler(
         await emision.CustodiaLiberadaAsync(salida.PublicId, salida.Number, sesion, operacion, custodia.Amount, devolucion: false, null, request.SupportAttachmentPublicId, hoy,
             tipo.Code, custodia.FromMeansId, ct);
         await auditoria.AgregarAsync("Receipts.Compliance.Released", "CashOperation", operacion.PublicId, null,
-            new { movement = salida.Number, cash = custodia.Amount, support = request.SupportAttachmentPublicId, reason = salida.Reason, by = actor.Name }, ct);
+            new { movement = salida.Number, cash = custodia.Amount, support = request.SupportAttachmentPublicId, reason = salida.Reason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         await SesionesDeCaja.ProyectarAsync(db, sesion, ct);
         await db.SaveChangesAsync(ct);
@@ -254,7 +254,7 @@ public sealed class RefundWithheldMoneyByOrderCommandHandler(
         await emision.CustodiaLiberadaAsync(liberacion, numero, sesion, operacion, custodia.Amount, devolucion: true, orden.PaymentOrderPublicId, request.SupportAttachmentPublicId,
             hoy, tipo.Code, custodia.FromMeansId, ct);
         await auditoria.AgregarAsync("Receipts.Compliance.RefundedByOrder", "CashOperation", operacion.PublicId, null,
-            new { number = numero, order = orden.Number, cash = custodia.Amount, support = request.SupportAttachmentPublicId, by = actor.Name }, ct);
+            new { number = numero, order = orden.Number, cash = custodia.Amount, support = request.SupportAttachmentPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OperacionesDeCaja.DtoAsync(db, operacion, ct));
     }
@@ -307,7 +307,7 @@ public sealed class ListCashTransactionsQueryHandler(IApplicationDbContext db, I
             .ToDictionaryAsync(x => x.Id, x => new { x.PublicId, Nombre = (x.BusinessName ?? (x.FirstName + " " + x.LastName)).Trim() }, ct);
         var actor = await actorActual.ObtenerAsync(ct);
         await auditoria.AgregarAsync("Receipts.Compliance.CashTransactionsRead", "CashTransaction", null, null,
-            new { person = request.PersonPublicId, month = request.Month, rows = filas.Count, by = actor.Name }, ct);
+            new { person = request.PersonPublicId, month = request.Month, rows = filas.Count, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success<IReadOnlyList<CashTransactionDto>>(filas.Select(f => new CashTransactionDto(f.DocumentPublicId, f.DocumentNumber, f.DocumentKind,
             personas[f.PersonId].PublicId, personas[f.PersonId].Nombre, personas[f.PayerPersonId].PublicId, f.CashAmount, f.OtherMeansAmount, f.OccurredOn, f.Month,
@@ -336,7 +336,7 @@ public sealed class ListComplianceSignalsQueryHandler(IApplicationDbContext db, 
             .ToDictionaryAsync(x => x.Id, x => new { x.PublicId, Nombre = (x.BusinessName ?? (x.FirstName + " " + x.LastName)).Trim() }, ct);
         var actor = await actorActual.ObtenerAsync(ct);
         await auditoria.AgregarAsync("Receipts.Compliance.SignalsRead", "ComplianceAlertLog", null, null,
-            new { person = request.PersonPublicId, from = request.From, rows = filas.Count, by = actor.Name }, ct);
+            new { person = request.PersonPublicId, from = request.From, rows = filas.Count, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success<IReadOnlyList<ComplianceSignalDto>>(filas.Select(f =>
         {

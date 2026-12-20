@@ -165,7 +165,12 @@ public static class ListaDeComprobantes
             var texto = f.Text.Trim().ToLower();
             q = q.Where(d => d.Description.ToLower().Contains(texto) || d.Lines.Any(l => !l.IsDeleted && l.Description != null && l.Description.ToLower().Contains(texto)));
         }
-        if (!string.IsNullOrWhiteSpace(f.User))
+        if (await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).FormasSiEsUsuarioAsync(f.User, ct) is { } formas)
+        {
+            // El usuario elegido, por todas sus formas guardadas: correo, usuario del documento o el nombre de antes (decisión del 2026-12-20).
+            q = q.Where(d => formas.Contains(d.RegisteredBy.ToLower()) || (d.PostedBy != null && formas.Contains(d.PostedBy.ToLower())));
+        }
+        else if (!string.IsNullOrWhiteSpace(f.User))
         {
             var usuario = f.User.Trim().ToLower();
             q = q.Where(d => d.RegisteredBy.ToLower().Contains(usuario) || (d.PostedBy != null && d.PostedBy.ToLower().Contains(usuario)));

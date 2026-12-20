@@ -161,7 +161,7 @@ public sealed class RegisterDeliveryResultCommandHandler(
                 ErrorMessage = Recortar(mensaje, 1000),
                 ActorKind = actor.Kind,
                 ActorUserId = actor.UserId,
-                ActorName = Recortar(actor.Name, 150) ?? string.Empty,
+                ActorName = Recortar(actor.Clave, 150) ?? string.Empty,
                 BatchId = entrega.BatchId,
                 Instance = Recortar(request.Instance, 100)!,
             });

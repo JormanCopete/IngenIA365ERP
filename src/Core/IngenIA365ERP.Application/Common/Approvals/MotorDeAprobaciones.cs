@@ -117,7 +117,7 @@ public sealed class MotorDeAprobaciones(
         else if (actor.UserId is { } yo)
         {
             decisor = yo;
-            nombre = actor.Name;
+            nombre = actor.Clave;
         }
         else
         {

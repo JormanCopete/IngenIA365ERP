@@ -17,8 +17,8 @@ public sealed record OpcionesDelAuxiliarDto(IReadOnlyList<OpcionDelAuxiliarDto> 
 
 /// <summary>
 /// Feature 037: los módulos que contabilizan y los usuarios que registraron comprobantes en el rango (con el alcance de sucursal de quien
-/// consulta), para elegirlos de una lista en vez de escribirlos. El valor del usuario es el texto guardado en el comprobante: no viaja
-/// ningún Id interno (Principio VI). (nuevo)
+/// consulta), para elegirlos de una lista en vez de escribirlos. Cada usuario sale una vez, con su nombre y apellido, y su valor es su clave
+/// (el correo; sin correo, el usuario del documento): no viaja ningún Id interno (Principio VI). (nuevo)
 /// </summary>
 public sealed record UserModuleLedgerOptionsQuery(DateOnly? From, DateOnly? To) : IRequest<Result<OpcionesDelAuxiliarDto>>;
 
@@ -32,7 +32,7 @@ public sealed class UserModuleLedgerOptionsQueryValidator : AbstractValidator<Us
 }
 
 public sealed class UserModuleLedgerOptionsQueryHandler(
-    IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, UsuarioEnImpresos usuarios)
+    IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario claves)
     : IRequestHandler<UserModuleLedgerOptionsQuery, Result<OpcionesDelAuxiliarDto>>
 {
     /// <summary>Lo más de usuarios que se listan: los que más comprobantes registraron primero.</summary>
@@ -60,9 +60,11 @@ public sealed class UserModuleLedgerOptionsQueryHandler(
             .GroupBy(d => d.RegisteredBy).Select(g => new { Usuario = g.Key, Cuantos = g.Count() })
             .OrderByDescending(g => g.Cuantos).Take(TopeDeUsuarios).ToListAsync(ct);
 
-        var formato = await usuarios.FormateadorAsync(guardados.Select(g => g.Usuario), ct);
-        var lista = guardados
-            .Select(g => new OpcionDelAuxiliarDto(g.Usuario, formato.TextoONada(g.Usuario) is { Length: > 0 } t && t != g.Usuario ? $"{t} ({g.Usuario})" : g.Usuario))
+        // Un usuario es uno solo aunque sus comprobantes guarden textos distintos (correo, usuario del documento o el nombre de antes del
+        // 2026-12-20): se lee con su nombre y apellido y viaja su clave, que el informe expande a todas sus formas (decisión del dueño).
+        var deUsuario = await claves.ResolverAsync(guardados.Select(g => g.Usuario), ct);
+        var lista = deUsuario.Values.DistinctBy(u => u.Clave, StringComparer.OrdinalIgnoreCase)
+            .Select(u => new OpcionDelAuxiliarDto(u.Clave, u.Texto))
             .OrderBy(o => o.Texto, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es-CO"), true))
             .ToList();
         return Result.Success(new OpcionesDelAuxiliarDto(modulos, lista, meses));

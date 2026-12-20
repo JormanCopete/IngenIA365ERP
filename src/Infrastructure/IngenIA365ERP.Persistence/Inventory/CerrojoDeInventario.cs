@@ -20,7 +20,7 @@ public sealed class CerrojoDeInventario(ApplicationDbContext db, IActorActual ac
         ExigirTransaccion();
         var actor = await actorActual.ObtenerAsync(ct);
         var ahora = DateTime.SpecifyKind(reloj.UtcNow, DateTimeKind.Utc);
-        foreach (var sentencia in SqlDelCerrojo.Sentencias(Motor(), pedido, actor.Name, ahora))
+        foreach (var sentencia in SqlDelCerrojo.Sentencias(Motor(), pedido, actor.Clave, ahora))
             await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
     }
 

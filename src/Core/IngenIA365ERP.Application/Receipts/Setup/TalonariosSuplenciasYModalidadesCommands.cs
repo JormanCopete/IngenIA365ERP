@@ -74,7 +74,7 @@ public sealed class RegisterContingencyBookCommandHandler(IApplicationDbContext 
         var talonario = new ContingencyBook
         {
             CollectionPointId = punto.Id, FromNumber = request.FromNumber, ToNumber = request.ToNumber,
-            RegisteredBy = actor.Name.Length > 150 ? actor.Name[..150] : actor.Name,
+            RegisteredBy = actor.Clave.Length > 150 ? actor.Clave[..150] : actor.Clave,
         };
         db.ContingencyBooks.Add(talonario);
         await db.SaveChangesAsync(ct);

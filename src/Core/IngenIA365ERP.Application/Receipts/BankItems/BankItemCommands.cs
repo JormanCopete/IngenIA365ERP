@@ -142,7 +142,7 @@ public sealed class IdentifyBankItemCommandHandler(
             request.RemainderAsUnidentified, request.MeansClass, nota, regla);
         if (request.InsurerClaim)
             await auditoria.AgregarAsync("Receipts.BankItem.InsurerPayment", "BankStatementLine", linea.PublicId, null,
-                new { insurer = request.PayerPersonPublicId, amount = request.Parts.Sum(p => p.Amount), by = actor.Name }, ct);
+                new { insurer = request.PayerPersonPublicId, amount = request.Parts.Sum(p => p.Amount), by = actor.Clave }, ct);
         return await AbonosDeRecaudo.ProcesarAsync(db, aplicacion, partidas, movimientos, auditoria, corrida, linea, oficina, pedido, usuario, reloj, ct);
     }
 }
@@ -276,7 +276,7 @@ public sealed class ClassifyBankItemCommandHandler(
         await emision.PartidaClasificadaAsync(identificacion.PublicId, numero, false, giroDevuelto ? "ReturnedDisbursement" : "ClassifiedToConcept", concepto.Code, valor,
             linea.MovementDate, oficina, linea.OwnBankAccountPublicId, request.PaymentOrderPublicId, aprobada.Value.ApprovalRequestPublicId, ct);
         await auditoria.AgregarAsync("Receipts.BankItem.Classified", "BankItemIdentification", identificacion.PublicId, null,
-            new { line = linea.PublicId, concept = concepto.Code, amount = valor, order = orden?.Number, approval = aprobada.Value.ApprovalRequestPublicId, by = actor.Name }, ct);
+            new { line = linea.PublicId, concept = concepto.Code, amount = valor, order = orden?.Number, approval = aprobada.Value.ApprovalRequestPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         if (giroDevuelto && orden is not null)
             await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.TesoreriaGiroDevuelto, "Giro devuelto por el banco",
@@ -333,7 +333,7 @@ public sealed class DecideBankItemDuplicateCommandHandler(
                 Outcome = BankItemOutcome.PossibleDuplicateDismissed, IdentifiedByUserId = usuario, IdentifiedAt = reloj.UtcNow, Note = request.Note?.Trim(),
             });
         await auditoria.AgregarAsync("Receipts.BankItem.DuplicateDecided", "BankStatementLine", linea.PublicId, null,
-            new { duplicate = request.IsDuplicate, note = request.Note, by = actor.Name }, ct);
+            new { duplicate = request.IsDuplicate, note = request.Note, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success((await movimientos.LineaAsync(linea.PublicId, ct))!);
     }

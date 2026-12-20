@@ -77,7 +77,7 @@ public sealed class UserModuleLedgerQueryValidator : AbstractValidator<UserModul
 
 public sealed class UserModuleLedgerQueryHandler(
     IApplicationDbContext db, IUserBranchScope alcance, IDateTimeService clock, ICurrentUserService user,
-    AccountingAuditEmitter audit, UsuarioEnImpresos usuarios) : IRequestHandler<UserModuleLedgerQuery, Result<TablaExportable>>
+    AccountingAuditEmitter audit, UsuarioEnImpresos usuarios, IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario claves) : IRequestHandler<UserModuleLedgerQuery, Result<TablaExportable>>
 {
     public const string Vista = "user-module-ledger";
     public const string Titulo = "Auxiliar por usuario y módulo";
@@ -129,8 +129,13 @@ public sealed class UserModuleLedgerQueryHandler(
         var modulos = f.Modulos.ToList();
         if (modulos.Count > 0)
             q = f.ExcluyeModulos ? q.Where(e => !modulos.Contains(e.Document!.OriginModule)) : q.Where(e => modulos.Contains(e.Document!.OriginModule));
-        var elegidos = f.Usuarios.ToList();
-        if (elegidos.Count > 0) q = q.Where(e => elegidos.Contains(e.Document!.RegisteredBy));
+        // El usuario elegido se busca por todas sus formas guardadas (correo, usuario del documento y el nombre que guardaban los comprobantes de
+        // otros módulos hasta el 2026-12-20): una persona es una sola aunque su texto varíe.
+        if (f.Usuarios.Count > 0)
+        {
+            var formas = await claves.FormasGuardadasAsync(f.Usuarios, ct);
+            q = q.Where(e => formas.Contains(e.Document!.RegisteredBy.ToLower()));
+        }
 
         var exporta = f.Comunes.EsExportacion;
         var leidos = await q.OrderBy(e => e.Date).ThenBy(e => e.DocumentId).ThenBy(e => e.Id)
@@ -163,13 +168,16 @@ public sealed class UserModuleLedgerQueryHandler(
         var tocadas = movimientos.Select(m => m.Cuenta).ToHashSet(StringComparer.Ordinal);
         if (f.FiltraMovimientos) cuentas = cuentas.Where(c => tocadas.Contains(c.Codigo)).ToList();
 
-        var formato = await usuarios.FormateadorAsync(movimientos.Select(m => m.Usuario), ct);
+        // Se agrupa por usuario, no por texto: cada texto guardado pasa a la clave de su usuario antes de armar.
+        var deUsuario = await claves.ResolverAsync(movimientos.Select(m => m.Usuario), ct);
+        movimientos = movimientos.Select(m => deUsuario.TryGetValue(m.Usuario, out var u) ? m with { Usuario = u.Clave } : m).ToList();
+        var formato = await usuarios.FormateadorAsync(movimientos.Select(m => m.Usuario).Concat(f.Usuarios), ct);
         var armado = ArmadorDelAuxiliar.Armar(movimientos, cuentas, new OpcionesDelArmador(
             f.Agrupamientos, f.Detalle, A.NormalizarColumnas(f.Columns), f.FiltraMovimientos, f.Summaries,
             u => formato.TextoONada(u) is { Length: > 0 } t ? t : u, ModuloContable.Nombre, exporta ? 0 : TopeEnPantalla));
 
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, f.Comunes with { Person = null, VoucherType = null }, cMov.PeriodoTexto, cMov, ct));
-        notas[2] = "Filtros: " + Filtros(f, cMov);
+        notas[2] = "Filtros: " + Filtros(f, cMov, u => formato.TextoONada(u) is { Length: > 0 } t ? t : u);
         notas[^1] = "Neto = débitos − créditos. Los saldos son de la cuenta (todos los usuarios y módulos), con el signo de su naturaleza.";
         if (armado.Recortado) notas.Insert(0, $"En pantalla se ven los primeros {TopeEnPantalla:N0} renglones de detalle. Exporte a Excel o PDF para verlo completo.");
         notas.Add("El usuario es quien registró el comprobante (en Recaudo y Comercial, el cajero). El módulo es el que lo originó.");
@@ -196,13 +204,13 @@ public sealed class UserModuleLedgerQueryHandler(
         return Result.Success(tabla);
     }
 
-    private static string Filtros(FiltrosDelAuxiliar f, MovimientosContables.Contexto c)
+    private static string Filtros(FiltrosDelAuxiliar f, MovimientosContables.Contexto c, Func<string, string> nombre)
     {
         var partes = new List<string>();
         var comunes = EncabezadoDeInforme.Filtros(f.Comunes with { Origin = null, User = null }, c);
         if (comunes != "ninguno") partes.Add(comunes);
         if (f.Cuentas.Count > 0) partes.Add("cuentas " + string.Join(", ", f.Cuentas));
-        if (f.Usuarios.Count > 0) partes.Add("usuarios " + string.Join(", ", f.Usuarios));
+        if (f.Usuarios.Count > 0) partes.Add("usuarios " + string.Join(", ", f.Usuarios.Select(nombre)));
         if (f.Modulos.Count > 0) partes.Add((f.ExcluyeModulos ? "fuera de " : "módulos ") + string.Join(", ", f.Modulos.Select(ModuloContable.Nombre)));
         return partes.Count == 0 ? "ninguno" : string.Join("; ", partes);
     }

@@ -698,11 +698,11 @@ public sealed class EmisionDeInventario(
         if (creditosEnCurso?.DecisionDe(pago.PublicId) is { } enCurso)
         {
             var usuario = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Id == enCurso.ApproverUserId)
-                .Select(u => new { u.CentralUserId, u.Username }).FirstOrDefaultAsync(ct);
+                .Select(u => new { u.CentralUserId, u.Username, u.Email }).FirstOrDefaultAsync(ct);
             return new ApprovalRefV1
             {
                 ApprovalRequestPublicId = enCurso.RequestPublicId,
-                ApprovedBy = new UserRefV1 { CentralUserId = usuario?.CentralUserId, Name = usuario?.Username ?? string.Empty },
+                ApprovedBy = new UserRefV1 { CentralUserId = usuario?.CentralUserId, Name = usuario is null ? string.Empty : IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.Clave(usuario.Email, usuario.Username) },
                 Level = enCurso.Level,
                 Method = enCurso.Method,
                 DecidedAt = new DateTimeOffset(DateTime.SpecifyKind(enCurso.DecidedAt, DateTimeKind.Utc)),

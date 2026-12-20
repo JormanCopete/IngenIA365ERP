@@ -415,7 +415,7 @@ public sealed class SaveInventoryDraftCommandHandler(
             // se puede reusar.
             sobrante.IsDeleted = true;
             sobrante.DeletedAt = reloj.UtcNow;
-            sobrante.DeletedBy = actor.Name;
+            sobrante.DeletedBy = actor.Clave;
         }
 
         // (8) Totales (T26): sin impuestos en el ciclo común; compras y ventas los calculan en su estrategia.

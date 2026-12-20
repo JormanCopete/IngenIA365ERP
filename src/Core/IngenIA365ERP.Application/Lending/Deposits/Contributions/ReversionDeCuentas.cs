@@ -120,7 +120,7 @@ public sealed class ReversionDeCuentas(
 
         var tipo = TipoDelHecho(original, cuenta.Nature);
         var valores = EmisionDeCartera.ValoresDeCuenta(filas.Where(f => f.MemberAccountId == cuenta.Id), f => -f.Amount);
-        var usuario = actor.UserId is null ? null : new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+        var usuario = actor.UserId is null ? null : new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
         var contrapartida = await ContrapartidaDelOriginalAsync(original, delCargo, ct);
         var otras = new List<(HechoDeCuenta, IReadOnlyList<IngenIA365ERP.Application.Common.Integration.Contracts.Lending.Deposits.DepositConceptAmountV1>)>();
         foreach (var otraId in filas.Select(f => f.MemberAccountId).Where(id => id != cuenta.Id).Distinct())

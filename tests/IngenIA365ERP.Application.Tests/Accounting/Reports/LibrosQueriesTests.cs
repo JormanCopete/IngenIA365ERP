@@ -82,7 +82,7 @@ public class LibrosQueriesTests
         public TrialBalanceQueryHandler Balance() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
         public GeneralLedgerQueryHandler Mayor() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
         public JournalQueryHandler Diario() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
-        public VoucherListQueryHandler Relacion() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
+        public VoucherListQueryHandler Relacion() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor, new IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos(D.Db));
         public LedgerQueryHandler Auxiliar() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
         public ThirdPartyStatementQueryHandler EstadoDeCuenta() => new(D.Db, D.Alcance, D.Clock, D.User, Emisor);
 

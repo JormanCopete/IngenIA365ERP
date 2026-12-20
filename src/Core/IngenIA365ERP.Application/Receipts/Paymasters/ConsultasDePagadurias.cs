@@ -80,7 +80,7 @@ public sealed class DownloadPayrollDeductionFileCommandHandler(
         if (adjunto is null || adjunto.Status != EstadoDeAdjunto.Available) return Result.Failure<EnlaceDeDescargaDto>(ErroresDeRecaudo.NoEncontrado("El archivo de descuentos"));
         var actor = await actorActual.ObtenerAsync(ct);
         await auditoria.AgregarAsync("Receipts.PayrollFile.Downloaded", "PayrollDeductionFile", f.PublicId, null,
-            new { file = f.FileNumber, version = f.FileVersion, sha256 = f.FileSha256, by = actor.Name }, ct);
+            new { file = f.FileNumber, version = f.FileVersion, sha256 = f.FileSha256, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         if (adjunto.Format == FormatoDeAdjunto.AppEncrypted) return Result.Success(EnlaceDeDescargaDto.PorLaApi);
         return Result.Success(await AdjuntosDirectos.FirmarDescargaAsync(store, adjunto, reloj, limites.Value, ct, nombre: f.FileName));

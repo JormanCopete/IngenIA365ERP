@@ -127,7 +127,7 @@ public sealed class CreateClearingBatchCommandHandler(
             ChequesRecibidos.Transicion(db, c, ReceivedCheckState.InClearing, usuario, reloj.UtcNow, nota: $"Lote de canje {lote.Number}");
         }
         await auditoria.AgregarAsync("Receipts.ClearingBatch.Created", "ClearingBatch", lote.PublicId, null,
-            new { number = lote.Number, account = cuenta.Code, checks = lote.CheckCount, total = lote.TotalAmount, by = actor.Name }, ct);
+            new { number = lote.Number, account = cuenta.Code, checks = lote.CheckCount, total = lote.TotalAmount, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await CanjeDeCheques.DtoAsync(db, lote, hoy, ct));
     }
@@ -203,7 +203,7 @@ public sealed class MatchClearingBatchStatementCommandHandler(
         });
         await movimientos.MarcarIdentificacionAsync(linea.PublicId, linea.Identified + valor, ct);
         await auditoria.AgregarAsync("Receipts.ClearingBatch.Paid", "ClearingBatch", lote.PublicId, null,
-            new { number = lote.Number, line = linea.PublicId, checks = enCanje.Count, amount = valor, by = actor.Name }, ct);
+            new { number = lote.Number, line = linea.PublicId, checks = enCanje.Count, amount = valor, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await CanjeDeCheques.DtoAsync(db, lote, reloj.HoyLocal, ct));
     }

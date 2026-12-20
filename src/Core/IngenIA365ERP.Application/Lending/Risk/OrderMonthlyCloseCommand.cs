@@ -93,7 +93,7 @@ public sealed class OrderMonthlyCloseCommandHandler(
         if (replicacion is not null)
         {
             var actorDeLaReplica = await actorActual.ObtenerAsync(ct);
-            var replica = await replicacion.AplicarAsync(NationalValueReplicationOrigin.MonthlyClose, actorDeLaReplica.Name, ct);
+            var replica = await replicacion.AplicarAsync(NationalValueReplicationOrigin.MonthlyClose, actorDeLaReplica.Clave, ct);
             if (!replica.CentralDisponible) return Result.Failure<ProcessRunRequestedDto>(ErroresDeRiesgo.ReplicaNoDisponible(replica.Motivo));
         }
 
@@ -109,7 +109,7 @@ public sealed class OrderMonthlyCloseCommandHandler(
             RequestedByKind = persona ? ActorKind.Person : ActorKind.Process,
             RequestedByUserId = actor.UserId,
             RequestedByCentralUserId = actor.CentralUserId,
-            RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Name, 150),
+            RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Clave, 150),
             RequestedByIp = RequestLendingProcessRunCommandHandler.Recortar(actor.Ip, 45),
             ExecutionOrigin = persona ? $"Orden:{actor.UserPublicId:D}" : OrigenProgramado,
             Reason = RequestLendingProcessRunCommandHandler.Recortar(request.Reason?.Trim(), 500),

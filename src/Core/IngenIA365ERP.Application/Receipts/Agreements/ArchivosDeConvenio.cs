@@ -418,7 +418,7 @@ public sealed class LoadCollectionFileCommandHandler(
         await CorridasNoInteractivas.CerrarTandaAsync(db, auditoria, corrida, recibos, rechazadas, reloj.UtcNow, ct);
         await auditoria.AgregarAsync(pasarela ? "Receipts.GatewayFile.Loaded" : "Receipts.AgreementFile.Loaded", pasarela ? "GatewayFile" : "AgreementFile", archivo.PublicId,
             null, new { number = archivo.Number, agreement = convenio.Code, lines = archivo.Lines, applied = archivo.Applied, unidentified = archivo.Unidentified,
-                omitted = archivo.Omitted, rejected = archivo.Rejected, total = archivo.TotalInformed, sha256 = huella, by = actor.Name }, ct);
+                omitted = archivo.Omitted, rejected = archivo.Rejected, total = archivo.TotalInformed, sha256 = huella, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(resumen with { Preview = false, File = await ArchivosDeConvenio.DtoAsync(db, archivo, pasarela, ct) });
     }

@@ -165,7 +165,7 @@ public sealed class RecogidaEnRecaudo(
             DineroDeLaAnulacion.SinDinero, ct);
         if (aplicada.IsFailure) return Result.Failure<ReciboDeLaRecogidaAnulado>(aplicada.Error);
         await auditoria.AgregarAsync(EventoAnulada, ClaseDelRecibo, leido.PublicId, new { status = nameof(ReceiptState.Valid) },
-            new { status = nameof(ReceiptState.Voided), receipt = leido.Number, voiding = documento.Number, reason = documento.Reason, by = actor.Name }, ct);
+            new { status = nameof(ReceiptState.Voided), receipt = leido.Number, voiding = documento.Number, reason = documento.Reason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new ReciboDeLaRecogidaAnulado(leido.PublicId, documento.PublicId, documento.Number ?? string.Empty));
     }

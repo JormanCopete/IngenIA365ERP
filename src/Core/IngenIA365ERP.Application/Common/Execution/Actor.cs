@@ -43,6 +43,20 @@ public sealed record Actor(
 
     public bool EsProceso => Kind == ActorKind.Process;
 
+    /// <summary>El usuario de ingreso (<c>SEC_Users.Username</c>: el correo o el derivado del documento); nulo si no se resolvió.</summary>
+    public string? Usuario { get; init; }
+
+    /// <summary>
+    /// Lo que se <b>guarda</b> de quien hizo algo (decisión del dueño del 2026-12-20): toda columna de «quién» —creado por, registró, anuló,
+    /// el cajero…— lleva esto y nunca <see cref="Name"/>. De una persona es su correo; sin correo, su usuario (el del documento). Del proceso
+    /// y del asociado por el canal, su nombre de firma. Cómo se muestra lo decide la cooperativa (<c>UsuarioEnImpresos</c>), y los filtros
+    /// buscan por el correo o el documento del usuario (<c>ClavesDeUsuario</c>). <see cref="Name"/> queda para el texto que se lee (la auditoría
+    /// «en nombre de», los avisos). Hasta esa fecha unos cuarenta sitios guardaban el nombre y el auxiliar por usuario partía a cada persona en dos.
+    /// </summary>
+    public string Clave => Kind == ActorKind.Person
+        ? (!string.IsNullOrWhiteSpace(Email) ? Email.Trim() : !string.IsNullOrWhiteSpace(Usuario) ? Usuario.Trim() : Name)
+        : Name;
+
     /// <summary>Feature 021: el asociado que actúa por el canal digital.</summary>
     public bool EsAsociado => Kind == ActorKind.Member;
 

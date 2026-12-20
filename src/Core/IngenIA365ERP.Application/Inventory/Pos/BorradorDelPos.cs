@@ -77,7 +77,7 @@ public sealed class BorradorDelPos(
     {
         var actor = await actorActual.ObtenerAsync(ct);
         return actor.UserId is int id
-            ? Result.Success((id, actor.Name))
+            ? Result.Success((id, actor.Clave))
             : Result.Failure<(int, string)>(ErroresDelPos.CashSessionNotOpen());
     }
 

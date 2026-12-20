@@ -73,7 +73,7 @@ public sealed class AltaDeVinculados(IApplicationDbContext db, ReglasDeVinculado
             {
                 migrado.IsDeleted = true;
                 migrado.DeletedAt = reloj.UtcNow;
-                migrado.DeletedBy = actor.Name;
+                migrado.DeletedBy = actor.Clave;
             }
         }
 

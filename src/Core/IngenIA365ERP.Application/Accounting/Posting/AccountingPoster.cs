@@ -41,9 +41,28 @@ public sealed class AccountingPoster(IApplicationDbContext db, IDateTimeService 
         if (a.Errores.Count > 0)
             return Result.Failure<AccountingDocument>(a.Errores.Count == 1 ? a.Errores[0].ComoError() : AccountingErrors.DocumentInvalid(a.Errores));
 
-        var documento = Construir(a, request);
+        var documento = Construir(a, request, await RegistradoPorAsync(request, ct));
         db.AccountingDocuments.Add(documento);
         return Result.Success(documento);
+    }
+
+    /// <summary>
+    /// Quién registró lo que llega de otro módulo: la <b>clave</b> del usuario que lo originó (su correo; sin correo, su usuario), buscada por su
+    /// identidad central (decisión del dueño del 2026-12-20). Hasta esa fecha se guardaba el nombre que traía el mensaje y el auxiliar por usuario
+    /// partía a la persona en dos (correo en lo manual, nombre en lo de Recaudo, Comercial, Cartera y Tesorería). Sin identidad o sin usuario en la
+    /// cooperativa, lo que traiga el mensaje; sin usuario de origen, nulo (firma quien contabiliza).
+    /// </summary>
+    private async Task<string?> RegistradoPorAsync(PostingRequest request, CancellationToken ct)
+    {
+        if (request.RegistradoPor is not { } origen) return null;
+        if (origen.CentralUserId is { } central)
+        {
+            var fila = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.CentralUserId == central)
+                .Select(u => new { u.Email, u.CentralUserPublicEmail, u.Username }).FirstOrDefaultAsync(ct);
+            if (fila is not null && IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.Clave(fila.Email ?? fila.CentralUserPublicEmail, fila.Username) is { Length: > 0 } clave)
+                return Recortar(clave, LargoDeUsuario);
+        }
+        return string.IsNullOrWhiteSpace(origen.Name) ? null : Recortar(origen.Name.Trim(), LargoDeUsuario);
     }
 
     /// <summary>
@@ -533,7 +552,7 @@ public sealed class AccountingPoster(IApplicationDbContext db, IDateTimeService 
     }
 
     /// <summary>12. número y construcción: documento + líneas con fecha y estado desnormalizados; primer movimiento de cada cuenta.</summary>
-    private AccountingDocument Construir(Analisis a, PostingRequest request)
+    private AccountingDocument Construir(Analisis a, PostingRequest request, string? registradoPor)
     {
         var ahora = clock.UtcNow;
         var quien = Quien();
@@ -554,7 +573,7 @@ public sealed class AccountingPoster(IApplicationDbContext db, IDateTimeService 
             TotalCredit = a.TotalCredit,
             RegisteredByUserId = user.UserId ?? 0,
             // Feature 012 (T6): el usuario de origen de un documento de otro módulo queda como dato; el actor sigue siendo quien contabiliza.
-            RegisteredBy = request.RegistradoPor is { Name: { } nombre } && !string.IsNullOrWhiteSpace(nombre) ? Recortar(nombre.Trim(), LargoDeUsuario) : quien,
+            RegisteredBy = registradoPor ?? quien,
             PostedByUserId = user.UserId,
             PostedBy = quien,
             PostedAt = ahora,

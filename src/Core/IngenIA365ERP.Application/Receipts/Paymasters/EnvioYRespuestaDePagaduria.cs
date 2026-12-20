@@ -76,13 +76,13 @@ public sealed class ConfirmPayrollFileSentCommandHandler(
         {
             FileMessageId = f.FileMessagePublicId, FilePublicId = f.FilePublicId, FileVersion = f.FileVersion, FileSha256 = f.FileSha256,
             SentAt = new DateTimeOffset(enviado), Channel = request.Channel.ToString(), Reference = envio.Reference,
-            SentBy = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name },
+            SentBy = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave },
         }, reloj.HoyLocal, ct);
         envio.EmittedMessagePublicId = mensaje.PublicId;
         db.PayrollFileSendings.Add(envio);
         f.Status = PayrollDeductionFileState.Sent;
         await auditoria.AgregarAsync("Receipts.PayrollFile.Sent", "PayrollDeductionFile", f.PublicId, null,
-            new { file = f.FileNumber, version = f.FileVersion, channel = request.Channel.ToString(), reference = envio.Reference, by = actor.Name }, ct);
+            new { file = f.FileNumber, version = f.FileVersion, channel = request.Channel.ToString(), reference = envio.Reference, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await PagaduriasDeRecaudo.DtoAsync(db, f, conLineas: false, ct));
     }
@@ -251,7 +251,7 @@ public sealed class LoadPaymasterResponseCommandHandler(
         db.PaymasterResponseLines.AddRange(resultado);
         await auditoria.AgregarAsync("Receipts.PaymasterResponse.Loaded", "PaymasterResponse", respuesta.PublicId, null,
             new { file = f.FileNumber, version, source = origen.ToString(), lines = respuesta.LineCount, expected = respuesta.Expected, deducted = respuesta.Deducted,
-                unmatched = respuesta.Unmatched, sha256 = respuesta.ResponseSha256, by = actor.Name }, ct);
+                unmatched = respuesta.Unmatched, sha256 = respuesta.ResponseSha256, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await PagaduriasDeRecaudo.DtoAsync(db, respuesta, f.PublicId, ct));
     }
@@ -320,7 +320,7 @@ public sealed class EmitPaymasterResultCommandHandler(
         var pagaduria = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == f.PaymasterPersonId).Select(p => p.PublicId).FirstAsync(ct);
         var periodo = new PayrollPeriodRefV1 { Year = f.PeriodYear, Month = f.PeriodMonth, SubPeriod = f.SubPeriod };
         var adjunto = r.ResponseAttachmentPublicId is { } a ? new DeductionResponseFileV1 { AttachmentPublicId = a, Sha256 = r.ResponseSha256 ?? string.Empty } : null;
-        var usuario = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+        var usuario = new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
         var porLinea = lineas.Where(l => l.DeductionFileLinePublicId is { } id && deArchivo.ContainsKey(id) && deArchivo[id].Kind == PayrollDeductionLineKind.Loan)
             .Select(l => Resultado(l, deArchivo[l.DeductionFileLinePublicId!.Value])).ToList();
         var totales = new DeductionResultTotalsV1
@@ -356,7 +356,7 @@ public sealed class EmitPaymasterResultCommandHandler(
         r.EmittedMessagePublicId = mensaje.PublicId;
         r.EmittedMessageVersion = f.MessageVersion;
         await auditoria.AgregarAsync("Receipts.PaymasterResponse.Emitted", "PaymasterResponse", r.PublicId, null,
-            new { file = f.FileNumber, version = r.Version, messageVersion = f.MessageVersion, deducted = r.Deducted, by = actor.Name }, ct);
+            new { file = f.FileNumber, version = r.Version, messageVersion = f.MessageVersion, deducted = r.Deducted, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await PagaduriasDeRecaudo.DtoAsync(db, r, f.PublicId, ct));
     }

@@ -157,7 +157,7 @@ public sealed class ReconcileCollectionFileCommandHandler(
             await emision.ComisionDeConvenioAsync(conciliacion, convenio, archivo.Number, archivo.PublicId, retenciones, null, ct);
         await auditoria.AgregarAsync("Receipts.AgreementReconciliation.Registered", "AgreementReconciliation", conciliacion.PublicId, null,
             new { number = conciliacion.Number, agreement = convenio.Code, file = archivo.Number, informed = informado, credited = pendiente, commission = request.Commission,
-                vat = request.Vat, withholdings = explicacion.Retenciones, unexplained = explicacion.SinExplicar, status = conciliacion.Status.ToString(), by = actor.Name }, ct);
+                vat = request.Vat, withholdings = explicacion.Retenciones, unexplained = explicacion.SinExplicar, status = conciliacion.Status.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionesDeConvenio.DtoAsync(db, conciliacion, ct));
     }
@@ -215,7 +215,7 @@ public sealed class ApproveAgreementReconciliationCommandHandler(
                 .FirstOrDefaultAsync(ct);
         await emision.ComisionDeConvenioAsync(conciliacion, convenio, numero, archivo, EmisionDeRecaudo.Retenciones(conciliacion), usuario, ct);
         await auditoria.AgregarAsync("Receipts.AgreementReconciliation.Approved", "AgreementReconciliation", conciliacion.PublicId, null,
-            new { number = conciliacion.Number, unexplained = conciliacion.UnexplainedAmount, tolerance = conciliacion.Tolerance, withoutSecondPerson = mismaPersona, by = actor.Name }, ct);
+            new { number = conciliacion.Number, unexplained = conciliacion.UnexplainedAmount, tolerance = conciliacion.Tolerance, withoutSecondPerson = mismaPersona, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ConciliacionesDeConvenio.DtoAsync(db, conciliacion, ct));
     }

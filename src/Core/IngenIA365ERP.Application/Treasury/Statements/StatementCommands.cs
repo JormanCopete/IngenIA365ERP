@@ -277,7 +277,7 @@ public sealed class LoadBankStatementCommandHandler(
         }
         await auditoria.AgregarAsync("Treasury.Statement.Loaded", "BankStatement", extracto.PublicId, null,
             new { number = extracto.Number, account = cuenta.Code, source = origen.ToString(), lines = extracto.Lines, omitted = extracto.Omitted, illegible = extracto.Illegible,
-                duplicates = extracto.PossibleDuplicates, sha256 = huellaDelArchivo, by = actor.Name }, ct);
+                duplicates = extracto.PossibleDuplicates, sha256 = huellaDelArchivo, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(resumen with { StatementPublicId = extracto.PublicId, Number = extracto.Number, Preview = false });
     }

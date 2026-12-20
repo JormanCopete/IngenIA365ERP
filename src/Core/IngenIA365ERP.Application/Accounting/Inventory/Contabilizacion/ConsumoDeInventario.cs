@@ -111,10 +111,10 @@ public sealed class ConsumoDeInventario(IApplicationDbContext db, IActorActual a
                 OriginUserName = sobre.OriginUser.Name,
                 ActorKind = actor.Kind,
                 ActorUserId = actor.UserId,
-                ActorName = actor.Name,
+                ActorName = actor.Clave,
                 ProcessedAt = ahora,
                 CreatedAt = ahora,
-                CreatedBy = actor.Name,
+                CreatedBy = actor.Clave,
             });
         }
     }

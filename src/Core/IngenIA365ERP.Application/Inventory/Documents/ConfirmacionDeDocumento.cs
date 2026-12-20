@@ -248,7 +248,7 @@ public sealed class ConfirmacionDeDocumento(
                     origenDeEmision = origenDeEmision with { Number = $"{documento.Prefix}{NumeroProvisionalDeLaValidacion}" };
                 var solicitudes = MensajesDelDocumento.Solicitudes(origenDeEmision, original, origenes, provisionales,
                     new ModoDeEntrega.Sellado(DeliveryMode.Online), PrevalidationOutcome.NotApplicable);
-                var sobres = MensajesDelDocumento.Sobres(solicitudes, actor.CentralUserId, actor.Name, new DateTimeOffset(reloj.UtcNow, TimeSpan.Zero));
+                var sobres = MensajesDelDocumento.Sobres(solicitudes, actor.CentralUserId, actor.Clave, new DateTimeOffset(reloj.UtcNow, TimeSpan.Zero));
                 var previa = await validador.EvaluarAsync(contexto, sobres, ct);
                 if (previa.IsFailure) return Falla(previa.Error);
                 validacion = new ValidacionPreviaDto(previa.Value.Outcome, previa.Value.Warnings);

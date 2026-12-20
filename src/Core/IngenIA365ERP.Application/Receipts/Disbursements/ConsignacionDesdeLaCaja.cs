@@ -238,7 +238,7 @@ public sealed class RegisterCashBankDepositCommandHandler(
         await emision.EgresoDeCajaEntregadoAsync(egreso, tipo.Code, ct);
         await auditoria.AgregarAsync("Receipts.Disbursement.BankDeposit", "CashDisbursement", egreso.PublicId, null,
             new { number = egreso.Number, remittance = remesa.Number, account = cuenta.Code, amount = valor, seal = request.BagSeal, confirmed = request.ConfirmWithBankSlip,
-                by = actor.Name }, ct);
+                by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await EgresosDeCaja.DtoAsync(db, egreso, ct));
     }

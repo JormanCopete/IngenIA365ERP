@@ -246,7 +246,7 @@ public sealed class ReversePaymentCommandHandler(
             order = p.Orden.Number, origin = p.Orden.Origin.ToString(), amount = p.Girado!.Amount, paidOn = p.Girado.OccurredOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             reversedOn = fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), reason = motivo, voucher = comprobante,
             grouped = p.Agrupadas.Select(a => a.Number).ToList(), message = mensaje?.PublicId, reversedFacts = p.Hechos.Select(h => h.Mensaje.PublicId).ToList(),
-            by = actor.Name,
+            by = actor.Clave,
         }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(ResultadosDelGiro.Dto(reverso, p.Orden));
@@ -256,6 +256,6 @@ public sealed class ReversePaymentCommandHandler(
     {
         PaymentOrderId = orden.Id, Outcome = DisbursementOutcome.Reversed, OccurredOn = fecha, Amount = girado.Amount, TreasuryReference = girado.TreasuryReference,
         Reason = motivo.Length <= 500 ? motivo : motivo[..500], Source = PaymentResponseSource.Manual, RecordedByUserId = usuario,
-        RecordedByCentralUserId = actor.CentralUserId, RecordedByName = actor.Name.Length <= 150 ? actor.Name : actor.Name[..150], RecordedAt = ahora,
+        RecordedByCentralUserId = actor.CentralUserId, RecordedByName = actor.Clave.Length <= 150 ? actor.Clave : actor.Clave[..150], RecordedAt = ahora,
     };
 }

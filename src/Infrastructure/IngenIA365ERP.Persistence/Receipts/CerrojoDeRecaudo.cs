@@ -40,7 +40,7 @@ public sealed class CerrojoDeRecaudo(ApplicationDbContext db, IActorActual actor
         if (personIds.Count == 0) return;
         var actor = await actorActual.ObtenerAsync(ct);
         var ahora = DateTime.SpecifyKind(reloj.UtcNow, DateTimeKind.Utc);
-        foreach (var sentencia in SqlDelCerrojoDeRecaudo.Pagadores(Motor(), personIds, actor.Name, ahora))
+        foreach (var sentencia in SqlDelCerrojoDeRecaudo.Pagadores(Motor(), personIds, actor.Clave, ahora))
             await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
     }
 
@@ -50,7 +50,7 @@ public sealed class CerrojoDeRecaudo(ApplicationDbContext db, IActorActual actor
         if (db.Database.CurrentTransaction is null) return;
         var actor = await actorActual.ObtenerAsync(ct);
         var ahora = DateTime.SpecifyKind(reloj.UtcNow, DateTimeKind.Utc);
-        var sentencia = SqlDelCerrojoDeRecaudo.NumeracionNueva(Motor(), clave, prefijo, CatalogoDeRecaudo.Modulo, actor.Name, ahora);
+        var sentencia = SqlDelCerrojoDeRecaudo.NumeracionNueva(Motor(), clave, prefijo, CatalogoDeRecaudo.Modulo, actor.Clave, ahora);
         await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
     }
 

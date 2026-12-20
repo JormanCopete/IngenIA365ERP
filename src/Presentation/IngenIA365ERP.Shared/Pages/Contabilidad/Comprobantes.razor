@@ -83,7 +83,7 @@
             <label class="campo">Número hasta <input class="e-input" type="number" min="1" value="@_estado.NumeroHasta" @onchange="@(e => _estado.NumeroHasta = EstadoDeLaListaDeComprobantes.LeerEntero(e))" /></label>
             <label class="campo">Valor desde <input class="e-input" type="number" min="0" step="0.01" value="@_estado.ValorDesde?.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => _estado.ValorDesde = EstadoDeLaListaDeComprobantes.LeerValor(e))" /></label>
             <label class="campo">Valor hasta <input class="e-input" type="number" min="0" step="0.01" value="@_estado.ValorHasta?.ToString(System.Globalization.CultureInfo.InvariantCulture)" @onchange="@(e => _estado.ValorHasta = EstadoDeLaListaDeComprobantes.LeerValor(e))" /></label>
-            <label class="campo">Usuario (registró o contabilizó) <input class="e-input" type="text" maxlength="100" @bind="_estado.Usuario" /></label>
+            <SelectorDeUsuario Etiqueta="Usuario (registró o contabilizó)" @bind-Valor="_estado.Usuario" />
             <label class="campo">Clase
                 <select class="e-input" @bind="_estado.Clase">
                     <option value="">Todas</option>

@@ -168,6 +168,10 @@ public sealed class ApprovePayrollRunCommandHandler(
             .Where(n => n.PayPeriodId == period.Id && n.Status == NoveltyStatus.Active)
             .Select(n => new { n.CreatedBy, n.UpdatedBy })
             .ToListAsync(ct);
+        // 2026-12-20: la persona se reconoce por todas sus formas guardadas (correo, usuario del documento o el nombre de antes), no por un solo
+        // texto: si su correo cambió o una novedad quedó con otra forma, la segregación no se salta en silencio.
+        var mias = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).FormasSiEsUsuarioAsync(yo, ct) ?? [yo.ToLowerInvariant()];
+        bool Igual(string? a, string _) => !string.IsNullOrWhiteSpace(a) && mias.Contains(a.Trim().ToLowerInvariant());
         var participo = actores.Any(a => Igual(a.CreatedBy, yo) || Igual(a.UpdatedBy, yo)) || Igual(run.CalculatedBy, yo);
         var sinSegregacion = false;
         if (participo)
@@ -503,8 +507,6 @@ public sealed class ApprovePayrollRunCommandHandler(
     private static Result<Aprobacion> Fallo(string code, string message) =>
         Result.Failure<Aprobacion>(new Error(code, message));
 
-    private static bool Igual(string? a, string b) =>
-        !string.IsNullOrEmpty(a) && a.Equals(b, StringComparison.OrdinalIgnoreCase);
 
     private static string NombreDe(PayrollRunEmployee e, IReadOnlyDictionary<int, string> nombres) =>
         nombres.TryGetValue(e.EmployeeId, out var n) && n.Length > 0 ? n : e.Employee?.PublicId.ToString() ?? e.EmployeeId.ToString();

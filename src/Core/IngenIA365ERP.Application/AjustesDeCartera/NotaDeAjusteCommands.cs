@@ -76,7 +76,7 @@ public sealed class CreateAdjustmentNoteCommandHandler(
             encabezado.Value.Poner(nota, request.Header with { SupportAttachmentPublicId = null });
             db.AdjustmentNotes.Add(nota);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentCreated, nota.PublicId,
-                new { number = nota.Number, valueDate = nota.ValueDate, description = nota.Description, by = actor.Name }, ct);
+                new { number = nota.Number, valueDate = nota.ValueDate, description = nota.Description, by = actor.Clave }, ct);
             await db.SaveChangesAsync(ct);
             return await notas.DtoAsync(nota.PublicId, ct);
         }, ct);
@@ -189,9 +189,9 @@ public sealed class SaveAdjustmentNoteLinesCommandHandler(
 
         return await TransaccionExplicita.EjecutarAsync(db, async () =>
         {
-            await LineasDeLaNota.ReemplazarAsync(db, nota, resueltas.Value, actor.UserId, actor.Name, reloj.UtcNow, ct);
+            await LineasDeLaNota.ReemplazarAsync(db, nota, resueltas.Value, actor.UserId, actor.Clave, reloj.UtcNow, ct);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentLinesSaved, nota.PublicId,
-                new { number = nota.Number, lines = resueltas.Value.Count, total = nota.TotalAmount, source = "grid", by = actor.Name }, ct);
+                new { number = nota.Number, lines = resueltas.Value.Count, total = nota.TotalAmount, source = "grid", by = actor.Clave }, ct);
             await db.SaveChangesAsync(ct);
             return await notas.DtoAsync(nota.PublicId, ct);
         }, ct);
@@ -279,7 +279,7 @@ public sealed class ReviewAdjustmentNoteCommandHandler(
             simulated = revision.Simulated,
             total,
             contentSha256 = revision.ContentSha256,
-            by = actor.Name,
+            by = actor.Clave,
         }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(revision);
@@ -361,7 +361,7 @@ public sealed class SubmitAdjustmentNoteCommandHandler(
             nota.Anotar(usuario);
             nota.PedirAprobacion(solicitud.PublicId, usuario, reloj.UtcNow);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentSubmitted, nota.PublicId,
-                new { number = nota.Number, total = nota.TotalAmount, lines = nota.LineCount, contentSha256 = huella, by = actor.Name }, ct);
+                new { number = nota.Number, total = nota.TotalAmount, lines = nota.LineCount, contentSha256 = huella, by = actor.Clave }, ct);
             await db.SaveChangesAsync(ct);
             return await notas.DtoAsync(nota.PublicId, ct);
         }, ct);
@@ -580,7 +580,7 @@ public sealed class VoidAdjustmentNoteCommandHandler(
 
             nota.Anular(motivo, usuario, hoy, reverso, reloj.UtcNow);
             await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentVoided, nota.PublicId,
-                new { number = nota.Number, reason = motivo, receipts = recibos.Count, voucher = nota.VoucherNumber, by = actor.Name }, ct);
+                new { number = nota.Number, reason = motivo, receipts = recibos.Count, voucher = nota.VoucherNumber, by = actor.Clave }, ct);
             await db.SaveChangesAsync(ct);
             return await notas.DtoAsync(nota.PublicId, ct);
         }, ct);
@@ -614,7 +614,7 @@ public sealed class DiscardAdjustmentNoteCommandHandler(
         if (!nota.EsBorrador) return Result.Failure<AdjustmentNoteDto>(ErroresDeAjustes.NoBorrador(nota.Number));
         nota.Descartar(request.Reason.Trim(), usuario, reloj.UtcNow);
         await auditoria.EmitirNotaDeAjusteAsync(AuditEventTypes.LendingAdjustmentDiscarded, nota.PublicId,
-            new { number = nota.Number, reason = request.Reason.Trim(), by = actor.Name }, ct);
+            new { number = nota.Number, reason = request.Reason.Trim(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return await notas.DtoAsync(nota.PublicId, ct);
     }

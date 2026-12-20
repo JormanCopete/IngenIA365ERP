@@ -193,7 +193,7 @@ public sealed class LoadAcquirerSettlementCommandHandler(
             liquidacion.FactMessagePublicId = (await emision.ConciliacionDeAdquirenteAsync(cuenta, liquidacion, red.PublicId, red.Code, red.PersonId, false, ct)).PublicId;
         await auditoria.AgregarAsync("Treasury.AcquirerSettlement.Loaded", "AcquirerSettlement", liquidacion.PublicId, null,
             new { number = liquidacion.Number, acquirer = red.Code, gross = liquidacion.GrossAmount, net = neto, collected = cobrado, difference = diferencia, tolerance = tolerancia,
-                status = liquidacion.Status.ToString(), by = actor.Name }, ct);
+                status = liquidacion.Status.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(Adquirentes.Dto(liquidacion, red.PublicId, red.Code, cuenta.PublicId));
     }
@@ -259,7 +259,7 @@ public sealed class DecideAcquirerSettlementCommandHandler(
         if (request.Approve)
             liquidacion.FactMessagePublicId = (await emision.ConciliacionDeAdquirenteAsync(cuenta, liquidacion, red.PublicId, red.Code, red.PersonId, true, ct)).PublicId;
         await auditoria.AgregarAsync(request.Approve ? "Treasury.AcquirerSettlement.Approved" : "Treasury.AcquirerSettlement.Rejected", "AcquirerSettlement",
-            liquidacion.PublicId, null, new { number = liquidacion.Number, difference = liquidacion.Difference, reason = liquidacion.DecisionReason, by = actor.Name }, ct);
+            liquidacion.PublicId, null, new { number = liquidacion.Number, difference = liquidacion.Difference, reason = liquidacion.DecisionReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(Adquirentes.Dto(liquidacion, red.PublicId, red.Code, cuenta.PublicId));
     }

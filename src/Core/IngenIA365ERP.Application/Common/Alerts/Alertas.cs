@@ -97,7 +97,7 @@ public sealed class Alertas(
             Status = AlertStatus.Pending,
             RaisedAt = ahora,
             RaisedByKind = actor.Kind,
-            RaisedByName = Recortar(actor.Name, 150),
+            RaisedByName = Recortar(actor.Clave, 150),
             OccurrenceCount = 1,
             LastOccurredAt = ahora,
             RecipientCount = aQuien.Usuarios.Count,
@@ -184,7 +184,7 @@ public sealed class Alertas(
         if (pendiente is null) return false;
 
         var actor = await actorActual.ObtenerAsync(ct);
-        pendiente.Atender(actor.Kind, actor.UserId, Recortar(actor.Name, 150), Recortar(nota, 1000), reloj.UtcNow);
+        pendiente.Atender(actor.Kind, actor.UserId, Recortar(actor.Clave, 150), Recortar(nota, 1000), reloj.UtcNow);
         await db.SaveChangesAsync(ct);
         return true;
     }

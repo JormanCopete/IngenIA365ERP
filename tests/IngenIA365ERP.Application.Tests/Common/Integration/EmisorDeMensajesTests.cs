@@ -473,7 +473,7 @@ public class EmisorDeMensajesTests
         var mensaje = (await Emisor().EmitirAsync(Venta(Guid.NewGuid(), new ModoDeEntrega.Sellado(DeliveryMode.Online))))[0];
 
         mensaje.OriginUserCentralId.Should().Be(UsuarioCentral);
-        mensaje.OriginUserName.Should().Be("Ana Cajera");
+        mensaje.OriginUserName.Should().Be("ana@coop.test");
     }
 
     [Fact]

@@ -133,7 +133,7 @@ public sealed class GroupPaymentOrdersCommandHandler(
             o.ConsolidatedInto = agrupadora;
         }
         await auditoria.AgregarAsync(AgrupacionDeOrdenes.EventoAgrupadas, "PaymentOrder", agrupadora.PublicId, null,
-            new { orders = ordenes.Select(o => o.Number).ToList(), net = neto, reason = request.Reason.Trim(), number = agrupadora.Number, by = actor.Name }, ct);
+            new { orders = ordenes.Select(o => o.Number).ToList(), net = neto, reason = request.Reason.Trim(), number = agrupadora.Number, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesDePago.DtoAsync(db, agrupadora, ct));
     }
@@ -189,10 +189,10 @@ public sealed class UngroupPaymentOrderCommandHandler(
             agrupadora.Status = PaymentOrderState.Voided;
             agrupadora.VoidReason = CuentasPorPagarDeTesoreria.Recortar($"Desagrupada: {request.Reason}", 500);
             agrupadora.VoidedByCentralUserId = actor.CentralUserId;
-            agrupadora.VoidedByName = CuentasPorPagarDeTesoreria.Recortar(actor.Name, 150);
+            agrupadora.VoidedByName = CuentasPorPagarDeTesoreria.Recortar(actor.Clave, 150);
         }
         await auditoria.AgregarAsync(AgrupacionDeOrdenes.EventoDesagrupadas, "PaymentOrder", agrupadora.PublicId, new { state = antes.ToString() },
-            new { released = liberadas.Select(o => o.Number).ToList(), reason = request.Reason.Trim(), number = agrupadora.Number, by = actor.Name }, ct);
+            new { released = liberadas.Select(o => o.Number).ToList(), reason = request.Reason.Trim(), number = agrupadora.Number, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await OrdenesDePago.DtosAsync(db, liberadas, ct));
     }

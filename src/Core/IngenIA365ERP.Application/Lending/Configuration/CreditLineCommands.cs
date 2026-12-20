@@ -551,7 +551,7 @@ public sealed class DeleteCreditLineCommandHandler(
             var linea = await db.CreditLines.FirstAsync(l => l.Id == id, ct);
             linea.IsDeleted = true;
             linea.DeletedAt = reloj.UtcNow;
-            linea.DeletedBy = actor.Name;
+            linea.DeletedBy = actor.Clave;
             await db.SaveChangesAsync(ct);
             return Result.Success();
         }, ct);

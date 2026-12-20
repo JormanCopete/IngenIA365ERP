@@ -121,9 +121,7 @@
                 }
                 @if (UsaPropio("createdBy"))
                 {
-                    <label class="campo">Usuario
-                        <input class="e-input" value="@Otro("createdBy")" @onchange="@(e => PonerOtro("createdBy", e.Value?.ToString()))" maxlength="80" placeholder="Quien hizo la venta" />
-                    </label>
+                    <SelectorDeUsuario Etiqueta="Usuario" Placeholder="Quien hizo la venta" Valor="@Otro("createdBy")" ValorChanged="@(v => PonerOtro("createdBy", v))" />
                 }
                 @if (UsaPropio("groupBy"))
                 {

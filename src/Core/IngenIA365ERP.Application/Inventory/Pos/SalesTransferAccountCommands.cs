@@ -242,7 +242,7 @@ public sealed class DisableSalesTransferAccountCommandHandler(IApplicationDbCont
         fila.IsActive = false;
         fila.IsDeleted = true;
         fila.DeletedAt = reloj.UtcNow;
-        fila.DeletedBy = actor.Name;
+        fila.DeletedBy = actor.Clave;
         await db.SaveChangesAsync(ct);
         return Result.Success();
     }
