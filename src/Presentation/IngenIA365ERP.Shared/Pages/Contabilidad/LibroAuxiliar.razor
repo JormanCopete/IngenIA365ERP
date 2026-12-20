@@ -6,11 +6,13 @@
 @using IngenIA365ERP.Shared.Components.Reportes
 @using IngenIA365ERP.Shared.Services.Security
 @using System.Text.Json
+@using Microsoft.AspNetCore.Components.Routing
 @inject ContabilidadClient Contabilidad
 @inject PreferenciasClient Preferencias
 @inject INotificationService Notification
 @inject NavigationManager Navigation
 @inject DescargaDeArchivos Descargas
+@implements IDisposable
 
 <PageTitle>Libro auxiliar - IngenIA365ERP</PageTitle>
 
@@ -21,7 +23,10 @@
    exporta tal cual (Excel, PDF, Word) y una fila con comprobante se abre en su pantalla.
    2026-11-15 (pedido del dueño): «Sólo cuentas de movimiento» cambia el árbol por la lista plana de los auxiliares y cada uno abre
    en sus movimientos —saldo inicial, cada línea con las columnas que el usuario eligió y saldo corrido—; un comprobante se ve en una
-   ventana sin salir del libro. Las columnas y la casilla quedan en las preferencias del usuario. *@
+   ventana sin salir del libro. Las columnas y la casilla quedan en las preferencias del usuario.
+   2026-12-20 (pedido del dueño): «Mostrar movimientos de cada cuenta» trae en la primera pantalla, por cada cuenta del filtro, su
+   saldo inicial, sus movimientos con saldo corrido y su saldo final, en grupos plegables (TablaDeInforme). Cada miga dice su nivel,
+   hay «‹ Volver a …», y la posición va en la dirección: Atrás del navegador sube un nivel y recargar la conserva. *@
 <PermissionGate Required="Accounting.Reports.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -43,13 +48,13 @@
         </div>
     </div>
 
-    <FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa" MostrarNivel="false" MostrarConTerceros="false" MostrarSoloMovimiento="true" />
+    <FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa" MostrarNivel="false" MostrarConTerceros="false" MostrarSoloMovimiento="true" MostrarMovimientosPorCuenta="true" />
 
     @if (_mostrarColumnas)
     {
         <div class="info-card">
             <h4>Columnas de los movimientos</h4>
-            <p class="texto-apoyo">Las que se ven al abrir una cuenta con «Sólo cuentas de movimiento». Comprobante, débito, crédito y saldo van siempre. Quedan guardadas para su usuario en cualquier equipo.</p>
+            <p class="texto-apoyo">Las que se ven en los movimientos de una cuenta («Sólo cuentas de movimiento» o «Mostrar movimientos de cada cuenta»). Comprobante, débito, crédito y saldo van siempre. Quedan guardadas para su usuario en cualquier equipo.</p>
             <div class="rejilla-checks">
                 @foreach (var c in ColumnasDelLibroAuxiliar.Todas)
                 {
@@ -65,35 +70,29 @@
         </div>
     }
 
-    <nav class="migas" aria-label="Camino en el libro">
-        @for (var i = 0; i < _camino.Count; i++)
-        {
-            var indice = i;
-            var miga = _camino[i];
-            var ultima = i == _camino.Count - 1;
-            @if (i > 0) { <span class="miga-separador" aria-hidden="true">›</span> }
-            @if (ultima)
-            {
-                <span class="miga-actual" aria-current="page">@miga.Texto</span>
-            }
-            else
-            {
-                <button type="button" class="enlace" @onclick="@(() => IrAMigaAsync(indice))">@miga.Texto</button>
-            }
-        }
-    </nav>
+    <MigasDelLibro Camino="@_camino" Periodo="@Periodo" IrA="@(n => Ir(n))" />
 
-    <IndicadorDeCarga Cargando="@_carga.Activa">
-        <TablaDeReporte Tabla="@_tabla" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
-                        TextoSinTabla="Elija el rango y pulse «Consultar»: se muestran las clases del plan con movimiento."
-                        TextoSinFilas="Nada que mostrar en este nivel con estos filtros." />
-        @if (_tabla is not null && _tabla.Filas.Count > 0)
-        {
-            <p class="hint">@(_aplicados.OnlyMovement
-                ? "Un clic en una cuenta abre sus movimientos; un clic en un movimiento muestra su comprobante. Excel, PDF y Word exportan lo que se está viendo."
-                : "Un clic en una fila baja un nivel (cuenta › tercero › documento cruce › comprobante › líneas). Excel, PDF y Word exportan el nivel que se está viendo.")</p>
-        }
-    </IndicadorDeCarga>
+    @if (EsDetalle && _tabla is not null)
+    {
+        <TablaDeReporte Tabla="@(_tabla with { Filas = [], Totales = null, Notas = [] })" TextoSinFilas="" />
+        <TablaDeInforme Tabla="@_tabla" Cargando="@_carga.Activa" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
+        <p class="hint">Cada cuenta se abre y se cierra con su flecha; un clic en un movimiento muestra su comprobante. Excel, PDF y Word traen esto mismo, completo.</p>
+        <TablaDeReporte Tabla="@(_tabla with { Columnas = [], Filas = [], Totales = null })" MostrarTitulo="false" TextoSinFilas="" />
+    }
+    else
+    {
+        <IndicadorDeCarga Cargando="@_carga.Activa">
+            <TablaDeReporte Tabla="@_tabla" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
+                            TextoSinTabla="@(_aplicados.ShowEntries ? "Elija una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar»: se muestran las clases del plan con movimiento.")"
+                            TextoSinFilas="Nada que mostrar en este nivel con estos filtros." />
+            @if (_tabla is not null && _tabla.Filas.Count > 0)
+            {
+                <p class="hint">@(_aplicados.OnlyMovement
+                    ? "Un clic en una cuenta abre sus movimientos; un clic en un movimiento muestra su comprobante. Excel, PDF y Word exportan lo que se está viendo."
+                    : "Un clic en una fila baja un nivel (cuenta › tercero › documento cruce › comprobante › líneas). Excel, PDF y Word exportan el nivel que se está viendo.")</p>
+            }
+        </IndicadorDeCarga>
+    }
 </div>
 
 <SfDialog Visible="@(_verComprobante is not null)" Header="@(_detalle?.Titulo ?? "Comprobante")" Width="960px" IsModal="true" ShowCloseIcon="true"
@@ -116,77 +115,121 @@
 </PermissionGate>
 
 @code {
-    /// <summary>Un nivel del camino: cómo se llama y qué nodo pide a la API (nulo = la raíz, las clases).</summary>
-    internal sealed record Miga(string Texto, string? Nodo);
-
     private readonly EstadoDeCarga _carga = new();
     private readonly EstadoDeCarga _cargaDetalle = new();
     private readonly EstadoDeCarga _guardando = new();
     private List<string> _columnas = [.. ColumnasDelLibroAuxiliar.PorDefecto];
     private bool _mostrarColumnas;
-    private bool _soloMovimientoGuardado;
+    private bool _soloMovimientoGuardado, _movimientosGuardado;
     private Guid? _verComprobante;
     private TablaReporteDto? _detalle;
     private FiltrosDeInformeModelo _filtros = new();
     private FiltrosDeInformeModelo _aplicados = new();
     private TablaReporteDto? _tabla;
-    private readonly List<Miga> _camino = [new("Clases", null)];
-    private bool _iniciado;
+    private List<CaminoDelLibro.Miga> _camino = [new("Clases", null)];
+    /// <summary>Los caminos con nombre ya vistos, por nodo: al volver con Atrás las migas no esperan a la respuesta.</summary>
+    private readonly Dictionary<string, List<CaminoDelLibro.Miga>> _caminos = new(StringComparer.Ordinal);
+    private string? _nodo, _padre;
 
-    /// <summary>Nodo inicial (<c>account:1105</c>, <c>person:1105|{id}</c>…) para llegar desde otra pantalla.</summary>
-    [SupplyParameterFromQuery(Name = "node")] public string? Node { get; set; }
+    private string? _nodoActual => _nodo;
+    private Guid? _comprobanteActual => _nodo is { } n && n.StartsWith("voucher:", StringComparison.Ordinal) && Guid.TryParse(n["voucher:".Length..], out var id) ? id : null;
+    /// <summary>La primera pantalla con «Mostrar movimientos de cada cuenta»: los grupos plegables.</summary>
+    private bool EsDetalle => _aplicados.ShowEntries && _nodo is null;
+    private string Periodo => $"{_aplicados.From:dd/MM/yyyy} – {_aplicados.To:dd/MM/yyyy}";
 
-    private string? _nodoActual => _camino[^1].Nodo;
-    private Guid? _comprobanteActual => _nodoActual is { } n && n.StartsWith("voucher:", StringComparison.Ordinal) && Guid.TryParse(n["voucher:".Length..], out var id) ? id : null;
-
-    protected override async Task OnParametersSetAsync()
+    protected override async Task OnInitializedAsync()
     {
-        if (_iniciado) return;
-        _iniciado = true;
+        Navigation.LocationChanged += AlCambiarLaDireccion;
         var uri = new Uri(Navigation.Uri);
-        _filtros = FiltrosDeInformeModelo.DesdeQuery(uri.Query);
-        _filtros.To ??= DateOnly.FromDateTime(DateTime.Today);
-        _filtros.From ??= new DateOnly(_filtros.To.Value.Year, 1, 1);
+        var filtros = FiltrosDeInformeModelo.DesdeQuery(uri.Query);
+        filtros.To ??= DateOnly.FromDateTime(DateTime.Today);
+        filtros.From ??= new DateOnly(filtros.To.Value.Year, 1, 1);
         var preferencias = await Preferencias.LeerDelServidorAsync();
         if (preferencias.IsSuccess && preferencias.Value is { } p)
         {
             if (p.ColumnasLibroAuxiliar is { Count: > 0 } guardadas) _columnas = [.. ColumnasDelLibroAuxiliar.Normalizar(guardadas)];
             _soloMovimientoGuardado = p.LibroAuxiliarSoloMovimiento;
-            // Lo que trae la URL manda; si no dice nada, la casilla arranca como la dejó el usuario.
-            if (!uri.Query.Contains("onlyMovement", StringComparison.OrdinalIgnoreCase)) _filtros.OnlyMovement = p.LibroAuxiliarSoloMovimiento;
+            _movimientosGuardado = p.LibroAuxiliarMovimientosPorCuenta;
+            // Lo que trae la URL manda; si no dice nada, las casillas arrancan como las dejó el usuario.
+            if (CaminoDelLibro.Parametro(uri.Query, "onlyMovement") is null) filtros.OnlyMovement = p.LibroAuxiliarSoloMovimiento;
+            if (CaminoDelLibro.Parametro(uri.Query, "showEntries") is null) filtros.ShowEntries = p.LibroAuxiliarMovimientosPorCuenta;
         }
-        if (_filtros.OnlyMovement && string.IsNullOrWhiteSpace(Node)) _camino[0] = new Miga("Cuentas de movimiento", null);
-        _aplicados = _filtros.Copia();
-        if (!string.IsNullOrWhiteSpace(Node))
+        var nodo = CaminoDelLibro.Parametro(uri.Query, "node");
+        var padre = CaminoDelLibro.Parametro(uri.Query, "parent");
+        var completa = CaminoDelLibro.Url(filtros, nodo, padre);
+        // La dirección se completa con las fechas y las casillas de las preferencias, así recargar o volver con Atrás da lo mismo.
+        if (!string.Equals(uri.PathAndQuery, completa, StringComparison.Ordinal))
         {
-            _camino.Clear();
-            _camino.AddRange(MigasDesdeNodo(Node));
+            Leer(filtros, nodo, padre);
+            Navigation.NavigateTo(completa, replace: true);
+            return;
         }
+        Leer(filtros, nodo, padre);
         await CargarAsync();
     }
+
+    /// <summary>Atrás, Adelante, una miga o un clic que baja: la dirección cambió y la pantalla se pone donde dice.</summary>
+    private void AlCambiarLaDireccion(object? sender, LocationChangedEventArgs e)
+    {
+        var uri = new Uri(e.Location);
+        if (!uri.AbsolutePath.Equals(CaminoDelLibro.Ruta, StringComparison.OrdinalIgnoreCase)) return;
+        _ = InvokeAsync(async () =>
+        {
+            Leer(FiltrosDeInformeModelo.DesdeQuery(uri.Query), CaminoDelLibro.Parametro(uri.Query, "node"), CaminoDelLibro.Parametro(uri.Query, "parent"));
+            await CargarAsync();
+            StateHasChanged();
+        });
+    }
+
+    private void Leer(FiltrosDeInformeModelo filtros, string? nodo, string? padre)
+    {
+        // La cuenta y el tercero viajan por su Id; el texto que los muestra se conserva si siguen siendo los mismos.
+        if (filtros.AccountPublicId is not null && filtros.AccountPublicId == _aplicados.AccountPublicId) filtros.AccountTexto = _aplicados.AccountTexto;
+        if (filtros.Person is not null && filtros.Person == _aplicados.Person) filtros.PersonTexto = _aplicados.PersonTexto;
+        _filtros = filtros;
+        _aplicados = filtros.Copia();
+        _nodo = nodo;
+        _padre = padre;
+        var raiz = CaminoDelLibro.Raiz(_aplicados);
+        if (nodo is null) { _camino = [new(raiz, null)]; return; }
+        if (_caminos.TryGetValue(nodo, out var visto)) { _camino = [.. visto]; return; }
+        var provisional = CaminoDelLibro.DesdeNodo(nodo, raiz, padre);
+        if (padre is not null && nodo.StartsWith("voucher:", StringComparison.Ordinal) && _caminos.TryGetValue(padre, out var conNombres))
+            provisional = [.. conNombres, provisional[^1]];
+        _camino = provisional;
+    }
+
+    /// <summary>Lleva la pantalla a un nodo cambiando la dirección; el resto lo hace <see cref="AlCambiarLaDireccion"/>.</summary>
+    private void Ir(string? nodo, string? padre = null) => Navigation.NavigateTo(CaminoDelLibro.Url(_aplicados, nodo, padre));
 
     private async Task AplicarAsync(FiltrosDeInformeModelo f)
     {
-        // Cambiar de vista (árbol ↔ lista de movimiento) vuelve a la raíz: los nodos de una no existen en la otra.
-        if (f.OnlyMovement != _aplicados.OnlyMovement)
-        {
-            _camino.Clear();
-            _camino.Add(new Miga(f.OnlyMovement ? "Cuentas de movimiento" : "Clases", null));
-        }
-        _aplicados = f;
-        if (f.OnlyMovement != _soloMovimientoGuardado)
+        // Cambiar de vista (árbol, lista de movimiento o movimientos por cuenta) vuelve a la raíz: los nodos de una no existen en la otra.
+        var mismaVista = f.OnlyMovement == _aplicados.OnlyMovement && f.ShowEntries == _aplicados.ShowEntries;
+        var preferencias = new Dictionary<string, string?>();
+        if (f.OnlyMovement != _soloMovimientoGuardado) preferencias["contabilidad.libro-auxiliar.solo-movimiento"] = f.OnlyMovement ? "si" : "no";
+        if (f.ShowEntries != _movimientosGuardado) preferencias["contabilidad.libro-auxiliar.movimientos-por-cuenta"] = f.ShowEntries ? "si" : "no";
+        if (preferencias.Count > 0)
         {
             _soloMovimientoGuardado = f.OnlyMovement;
-            await Preferencias.EstablecerAsync(new Dictionary<string, string?> { ["contabilidad.libro-auxiliar.solo-movimiento"] = f.OnlyMovement ? "si" : "no" });
+            _movimientosGuardado = f.ShowEntries;
+            await Preferencias.EstablecerAsync(preferencias);
         }
-        await CargarAsync();
+        var url = CaminoDelLibro.Url(f, mismaVista ? _nodo : null, mismaVista ? _padre : null);
+        if (string.Equals(new Uri(Navigation.Uri).PathAndQuery, url, StringComparison.Ordinal))
+        {
+            await CargarAsync();
+            return;
+        }
+        _aplicados = f;
+        Navigation.NavigateTo(url);
     }
 
-    /// <summary>La query de la consulta: los filtros aplicados, las columnas elegidas (sólo las mira la vista de movimientos) y el nodo.</summary>
+    /// <summary>La query de la consulta: los filtros aplicados, las columnas elegidas (sólo las miran las vistas de movimientos) y el nodo.</summary>
     private string Consulta(string? nodo)
     {
         var query = _aplicados.ToQuery();
-        if (_aplicados.OnlyMovement) query = FiltrosDeInformeModelo.Unir(query, $"columns={Uri.EscapeDataString(string.Join(',', _columnas))}");
+        if (_aplicados.OnlyMovement || _aplicados.ShowEntries) query = FiltrosDeInformeModelo.Unir(query, $"columns={Uri.EscapeDataString(string.Join(',', _columnas))}");
         if (nodo is not null) query = FiltrosDeInformeModelo.Unir(query, $"node={Uri.EscapeDataString(nodo)}");
         return query;
     }
@@ -208,7 +251,7 @@
             _mostrarColumnas = false;
             await Notification.SuccessAsync("Columnas guardadas.");
         }
-        if (_aplicados.OnlyMovement) await CargarAsync();
+        if (_aplicados.OnlyMovement || _aplicados.ShowEntries) await CargarAsync();
     }
 
     /// <summary>El comprobante en una ventana: sus líneas por el mismo libro (<c>voucher:&lt;id&gt;</c>), con el alcance de sucursal de quien consulta.</summary>
@@ -236,7 +279,9 @@
     private async Task CargarAsync()
     {
         using var carga = _carga.Iniciar();
-        var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, Consulta(_nodoActual));
+        var nodo = _nodo;
+        var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, Consulta(nodo));
+        if (nodo != _nodo) return; // Mientras llegaba, se fue a otro nivel.
         if (!r.IsSuccess)
         {
             _tabla = null;
@@ -244,6 +289,17 @@
             return;
         }
         _tabla = r.Value;
+        if (nodo is null || _tabla!.Camino.Count == 0) return;
+        IReadOnlyList<CaminoDelLibro.Miga>? delPadre = null;
+        if (nodo.StartsWith("voucher:", StringComparison.Ordinal) && _padre is { } padre && !_caminos.ContainsKey(padre))
+        {
+            // Se llegó al comprobante por la dirección: el camino de donde se abrió se pide una vez para tener sus nombres.
+            var arriba = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, Consulta(padre));
+            if (arriba.IsSuccess && arriba.Value!.Camino.Count > 0) _caminos[padre] = CaminoDelLibro.DesdeServidor(CaminoDelLibro.Raiz(_aplicados), arriba.Value.Camino);
+        }
+        if (_padre is not null) delPadre = _caminos.GetValueOrDefault(_padre);
+        _camino = CaminoDelLibro.DesdeServidor(CaminoDelLibro.Raiz(_aplicados), _tabla.Camino, delPadre);
+        _caminos[nodo] = _camino;
     }
 
     /// <summary>A dónde lleva la fila: un nodo para profundizar, o un comprobante para abrir.</summary>
@@ -262,18 +318,11 @@
         if (_tabla is null || Destino(fila) is not { } destino) return;
         if (destino.Nodo is { } nodo)
         {
-            _camino.Add(new Miga(TextoDeFila(_tabla, fila, nodo), nodo));
-            await CargarAsync();
+            // Un comprobante recuerda de dónde se abrió: su camino cuelga de ahí aunque se recargue la página.
+            Ir(nodo, nodo.StartsWith("voucher:", StringComparison.Ordinal) ? _nodo : null);
             return;
         }
         if (destino.Comprobante is { } id) await VerComprobanteAsync(id);
-    }
-
-    private async Task IrAMigaAsync(int indice)
-    {
-        if (indice >= _camino.Count - 1) return;
-        _camino.RemoveRange(indice + 1, _camino.Count - indice - 1);
-        await CargarAsync();
     }
 
     private void AbrirComprobante(Guid id) => Navigation.NavigateTo($"/contabilidad/comprobantes/{id}");
@@ -286,44 +335,5 @@
         await Descargas.GuardarAsync(r.Value!.Nombre, r.Value.TipoContenido, r.Value.Contenido);
     }
 
-    /// <summary>El rótulo de la miga: código y nombre de la fila si los hay; si no, la clave del nodo.</summary>
-    private static string TextoDeFila(TablaReporteDto tabla, FilaReporteDto fila, string nodo)
-    {
-        var visibles = tabla.Columnas.Select((c, i) => (c, i)).Where(x => !x.c.EsOculta).Take(2).ToList();
-        var partes = visibles.Select(x => x.i < fila.Valores.Count ? TablaReporteDto.Texto(fila.Valores[x.i], x.c.Tipo) : string.Empty)
-            .Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
-        var texto = string.Join(" ", partes);
-        if (texto.Length > 48) texto = texto[..47] + "…";
-        return string.IsNullOrWhiteSpace(texto) ? nodo : texto;
-    }
-
-    /// <summary>
-    /// Migas para un nodo que llegó por la URL. Para <c>account:110505</c> se reconstruyen los
-    /// ancestros por la regla fija de longitud del código (1, 2, 4, 6 dígitos; luego 7–9 y 10–12,
-    /// ver <c>LongitudDeAuxiliar</c>) porque no hay nombres a mano; los nodos de tercero, documento
-    /// o comprobante se muestran con su clave tal cual, y el camino se completa al ir bajando.
-    /// </summary>
-    internal static List<Miga> MigasDesdeNodo(string nodo)
-    {
-        var migas = new List<Miga> { new("Clases", null) };
-        var separador = nodo.IndexOf(':');
-        var tipo = separador < 0 ? nodo : nodo[..separador];
-        var clave = separador < 0 ? string.Empty : nodo[(separador + 1)..];
-        if (tipo is not ("account" or "person" or "document"))
-        {
-            // voucher:<publicId> (o algo que no se reconoce): no hay cuenta de la que colgar el camino.
-            migas.Add(new Miga(nodo, nodo));
-            return migas;
-        }
-        var codigo = clave.Split('|')[0];
-        foreach (var largo in new[] { 1, 2, 4, 6 })
-        {
-            if (codigo.Length <= largo) break;
-            migas.Add(new Miga(codigo[..largo], $"account:{codigo[..largo]}"));
-        }
-        if (tipo != "account" && codigo.Length > 0)
-            migas.Add(new Miga(codigo, $"account:{codigo}"));
-        migas.Add(new Miga(tipo == "account" ? codigo : nodo, nodo));
-        return migas;
-    }
+    public void Dispose() => Navigation.LocationChanged -= AlCambiarLaDireccion;
 }

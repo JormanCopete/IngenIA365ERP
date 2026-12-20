@@ -43,6 +43,8 @@ public sealed class FiltrosDeInformeModelo
     public bool IncludeClosing { get; set; }
     /// <summary>Libro auxiliar (2026-11-15): la lista plana de cuentas de movimiento en vez del árbol del plan.</summary>
     public bool OnlyMovement { get; set; }
+    /// <summary>Libro auxiliar (2026-12-20): «Mostrar movimientos de cada cuenta» del filtro de cuentas, agrupados por cuenta.</summary>
+    public bool ShowEntries { get; set; }
     /// <summary>
     /// Balance de prueba (2026-11-29): <c>debit-credit</c> (débito y crédito separados) o <c>nature</c>. No es un filtro sino la forma
     /// de verlo, así que no cuenta en <see cref="Cantidad"/>; la pantalla lo arranca con la preferencia del usuario.
@@ -84,6 +86,7 @@ public sealed class FiltrosDeInformeModelo
         + (WithThirdParties ? 1 : 0)
         + (IncludeClosing ? 1 : 0)
         + (OnlyMovement ? 1 : 0)
+        + (ShowEntries ? 1 : 0)
         + (OnlyContrary ? 1 : 0)
         + (IncludeZero ? 1 : 0);
 
@@ -108,6 +111,7 @@ public sealed class FiltrosDeInformeModelo
         if (WithThirdParties) Agregar(sb, "withThirdParties", "true");
         if (IncludeClosing) Agregar(sb, "includeClosing", "true");
         if (OnlyMovement) Agregar(sb, "onlyMovement", "true");
+        if (ShowEntries) Agregar(sb, "showEntries", "true");
         Agregar(sb, "presentation", Limpio(Presentation));
         if (OnlyContrary) Agregar(sb, "onlyContrary", "true");
         if (IncludeZero) Agregar(sb, "includeZero", "true");
@@ -154,6 +158,7 @@ public sealed class FiltrosDeInformeModelo
                 case "withthirdparties": m.WithThirdParties = EsVerdadero(valor); break;
                 case "includeclosing": m.IncludeClosing = EsVerdadero(valor); break;
                 case "onlymovement": m.OnlyMovement = EsVerdadero(valor); break;
+                case "showentries": m.ShowEntries = EsVerdadero(valor); break;
                 case "presentation": m.Presentation = valor; break;
                 case "onlycontrary": m.OnlyContrary = EsVerdadero(valor); break;
                 case "includezero": m.IncludeZero = EsVerdadero(valor); break;
@@ -169,7 +174,7 @@ public sealed class FiltrosDeInformeModelo
         AccountPublicId = AccountPublicId, AccountTexto = AccountTexto, NiifItem = NiifItem, Person = Person, PersonTexto = PersonTexto,
         CrossDocumentType = CrossDocumentType, CrossDocumentNumber = CrossDocumentNumber,
         CostCenter = CostCenter, Branch = Branch, VoucherType = VoucherType, Origin = Origin, User = User,
-        Level = Level, WithThirdParties = WithThirdParties, IncludeClosing = IncludeClosing, OnlyMovement = OnlyMovement,
+        Level = Level, WithThirdParties = WithThirdParties, IncludeClosing = IncludeClosing, OnlyMovement = OnlyMovement, ShowEntries = ShowEntries,
         Presentation = Presentation, OnlyContrary = OnlyContrary, IncludeZero = IncludeZero,
     };
 
