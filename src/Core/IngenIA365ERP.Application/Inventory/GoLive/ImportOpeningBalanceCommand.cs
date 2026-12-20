@@ -304,7 +304,7 @@ public sealed class ImportOpeningBalanceCommandHandler(
                 {
                     vieja.IsDeleted = true;
                     vieja.DeletedAt = reloj.UtcNow;
-                    vieja.DeletedBy = actor.Name;
+                    vieja.DeletedBy = actor.Clave;
                 }
 
                 var numero = 0;

@@ -266,7 +266,7 @@ public sealed class ActivateReceiptsCommandHandler(
             OpeningSquareId = request.Minimal ? null : cuadre?.Id,
         });
         await auditoria.AgregarAsync("Receipts.Activated", "ReceiptsSetup", setup.PublicId, null,
-            new { activatedOn = desde, cutoff = corte, minimal = request.Minimal, square = cuadre?.PublicId, squareKind = cuadre?.Kind.ToString(), by = actor.Name }, ct);
+            new { activatedOn = desde, cutoff = corte, minimal = request.Minimal, square = cuadre?.PublicId, squareKind = cuadre?.Kind.ToString(), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new EstadoDeActivacionDto(setup.Status.ToString(), setup.ActivatedOn, request.Minimal, false, lista,
             request.Minimal ? null : cuadre?.PublicId, request.Minimal ? null : cuadre?.Kind.ToString(), corte));

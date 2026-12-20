@@ -230,7 +230,7 @@ public sealed class SendPaymentVoucherCommandHandler(
             v.SendCount++;
         }
         await auditoria.AgregarAsync("Treasury.PaymentVoucher.Sent", "PaymentVoucher", v.PublicId, null,
-            new { voucher = v.Number, channel = aviso.Channel, outcome = aviso.Outcome, by = actor.Name }, ct);
+            new { voucher = v.Number, channel = aviso.Channel, outcome = aviso.Outcome, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(aviso);
     }

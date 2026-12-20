@@ -178,7 +178,7 @@ public sealed class ExternalChannelsCommandsTests
             Assert.Equal(ExternalOutcome.Ok, r.Value.Outcome);
             var fila = await _db.ExternalChannelSettings.SingleAsync();
             Assert.Equal(new DateTime(2026, 12, 5, 15, 0, 0, DateTimeKind.Utc), fila.VerifiedAt);
-            Assert.Equal("Administradora de ensayo", fila.VerifiedByName);
+            Assert.Equal("admin@coop.test", fila.VerifiedByName);
             Assert.Equal(ExternalOutcome.Ok, fila.LastVerificationOutcome);
         }
         finally

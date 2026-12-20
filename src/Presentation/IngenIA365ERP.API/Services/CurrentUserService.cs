@@ -49,7 +49,7 @@ public class CurrentUserService : ICurrentUserService
     /// </para>
     /// </summary>
     public string? UserName => _httpContextAccessor.HttpContext is null
-        ? ContextoAmbiental.Actor?.Name
+        ? ContextoAmbiental.Actor?.Clave
         : User?.FindFirst(ClaimTypes.Email)?.Value
         ?? User?.FindFirst("email")?.Value
         ?? User?.FindFirst("name")?.Value

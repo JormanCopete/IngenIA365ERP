@@ -55,7 +55,7 @@ public sealed class OpenContingencyCommandHandler(
 
         var actor = await actorActual.ObtenerAsync(ct);
         var abierto = await contingencias.AbrirDeFacturacionAsync(ReglasDeResolucion.Canal(vigente.ChannelCode), inicio,
-            new QuienDeclara(actor.Kind, actor.UserId, actor.Name), ConsultasDeContingencias.ConEvidencia(request.Reason, request.EvidenceNote), ct);
+            new QuienDeclara(actor.Kind, actor.UserId, actor.Clave), ConsultasDeContingencias.ConEvidencia(request.Reason, request.EvidenceNote), ct);
         if (abierto.IsFailure) return Falla(abierto.Error);
 
         await db.SaveChangesAsync(ct);
@@ -115,7 +115,7 @@ public sealed class CloseContingencyCommandHandler(
         if (fin < evento.StartedAt) return Falla(ErroresDeContingencias.InvalidDates("La contingencia no puede terminar antes de empezar."));
 
         var actor = await actorActual.ObtenerAsync(ct);
-        await contingencias.CerrarAsync(evento, fin, new QuienDeclara(actor.Kind, actor.UserId, actor.Name),
+        await contingencias.CerrarAsync(evento, fin, new QuienDeclara(actor.Kind, actor.UserId, actor.Clave),
             ConsultasDeContingencias.ConEvidencia(request.Reason, request.EvidenceNote), ct);
         await db.SaveChangesAsync(ct);
 

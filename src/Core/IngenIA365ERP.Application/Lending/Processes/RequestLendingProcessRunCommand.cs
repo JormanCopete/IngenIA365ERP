@@ -120,7 +120,7 @@ public sealed class RequestLendingProcessRunCommandHandler(IApplicationDbContext
             RequestedByKind = actor.Kind == ActorKind.Person ? ActorKind.Person : ActorKind.Process,
             RequestedByUserId = actor.UserId,
             RequestedByCentralUserId = actor.CentralUserId,
-            RequestedByName = Recortar(actor.Name, 150),
+            RequestedByName = Recortar(actor.Clave, 150),
             RequestedByIp = Recortar(actor.Ip, 45),
             ExecutionOrigin = actor.UserPublicId is { } usuario ? $"Orden:{usuario:D}" : Accrual.CicloDiarioDeCartera.OrigenDelDia(fecha),
             RequestedAt = reloj.UtcNow,
@@ -147,7 +147,7 @@ public sealed class RequestLendingProcessRunCommandHandler(IApplicationDbContext
             RequestedByKind = actor.Kind == ActorKind.Person ? ActorKind.Person : ActorKind.Process,
             RequestedByUserId = actor.UserId,
             RequestedByCentralUserId = actor.CentralUserId,
-            RequestedByName = Recortar(actor.Name, 150),
+            RequestedByName = Recortar(actor.Clave, 150),
             RequestedByIp = Recortar(actor.Ip, 45),
             ExecutionOrigin = actor.UserPublicId is { } usuario ? $"Orden:{usuario:D}"
                 : IngenIA365ERP.Application.Common.Execution.Actor.OrigenDeTarea(Collections.Stages.TareaDeEtapasMigradas.NombreDeLaTarea),

@@ -217,7 +217,7 @@ public static class AuditoriaEncadenada
         if (actor is not null)
         {
             metadata["ActorKind"] = actor.Kind.ToString();
-            metadata["Actor"] = actor.Name;
+            metadata["Actor"] = actor.Clave;
             if (actor.UserPublicId is { } publico) metadata["ActorUserPublicId"] = publico.ToString();
             if (actor.MemberPublicId is { } asociado) metadata["ActorMemberPublicId"] = asociado.ToString();
         }
@@ -232,7 +232,7 @@ public static class AuditoriaEncadenada
             cooperativa,
             actor,
             usuario?.UserId?.ToString() ?? "system",
-            usuario?.UserName ?? actor?.Name ?? "system",
+            usuario?.UserName ?? actor?.Clave ?? "system",
             origen?.Ip ?? actor?.Ip,
             origen?.UserAgent,
             endpoint,

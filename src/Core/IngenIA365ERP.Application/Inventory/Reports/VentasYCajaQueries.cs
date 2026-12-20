@@ -569,8 +569,9 @@ public sealed class SalesPaymentsDetailReportQueryHandler(IApplicationDbContext 
         if (request.DocumentClasses is { Count: > 0 } clasesDeDocumento) documentos = documentos.Where(d => clasesDeDocumento.Contains(d.Class));
         if (!string.IsNullOrWhiteSpace(request.CreatedBy))
         {
-            var usuario = request.CreatedBy.Trim().ToLower();
-            documentos = documentos.Where(d => db.Users.IgnoreQueryFilters().Any(u => u.Id == d.CreatedByUserId && u.Username.ToLower().Contains(usuario)));
+            // 2026-12-20: el usuario por su clave (lo que manda el selector) o, si se escribe, por correo, usuario o nombre (ClavesDeUsuario).
+            var ids = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).IdsDeFiltroAsync(request.CreatedBy, ct);
+            documentos = documentos.Where(d => ids.Contains(d.CreatedByUserId));
         }
         var pagos = from p in db.DocumentPayments.AsNoTracking()
                     join d in documentos on p.DocumentId equals d.Id

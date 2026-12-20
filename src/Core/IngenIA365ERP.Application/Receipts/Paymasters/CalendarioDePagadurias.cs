@@ -144,7 +144,7 @@ public sealed class RegisterPaymasterPayDateCommandHandler(
         (entrada.PayrollPayDate, entrada.BusinessDays, entrada.LegalRemittanceDate, entrada.RegisteredByUserId, entrada.RegisteredAt, entrada.Note) =
             (request.PayrollPayDate, dias, legal, usuario, reloj.UtcNow, string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim());
         await auditoria.AgregarAsync("Receipts.Paymaster.PayDateRegistered", "PaymasterCalendar", entrada.PublicId, antes,
-            new { year = request.Year, month = request.Month, subPeriod = request.SubPeriod, payDate = request.PayrollPayDate, legal, businessDays = dias, by = actor.Name }, ct);
+            new { year = request.Year, month = request.Month, subPeriod = request.SubPeriod, payDate = request.PayrollPayDate, legal, businessDays = dias, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         var filas = await CalendarioDePagadurias.FilasAsync(db, mio, pagaduria, request.Year, hoy, ct);
         var fila = filas.FirstOrDefault(f => f.Month == request.Month && f.SubPeriod == request.SubPeriod);

@@ -148,7 +148,7 @@ public sealed class RequestReceiptVoidingCommandHandler(
         db.ReceiptVoidings.Add(anulacion);
         recibo.Status = ReceiptState.VoidPendingApproval;
         await auditoria.AgregarAsync("Receipts.Voiding.Requested", "ReceiptVoiding", anulacion.PublicId, null,
-            new { receipt = recibo.Number, reason = motivo, inSameSession = mismaSesion, withoutSecondPerson = sinSegunda, by = actor.Name }, ct);
+            new { receipt = recibo.Number, reason = motivo, inSameSession = mismaSesion, withoutSecondPerson = sinSegunda, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await AnulacionesDeRecibos.DtoAsync(db, anulacion, ct));
     }
@@ -253,7 +253,7 @@ public sealed class ApproveReceiptVoidingCommandHandler(
         var r = await _aplicacion.AplicarAsync(anulacion, recibo, sesion, usuario, request.Reason, DineroDeLaAnulacion.SigueLaSesion, ct);
         if (r.IsFailure) return Result.Failure<ReceiptVoidingDto>(r.Error);
         await auditoria.AgregarAsync("Receipts.Voiding.Applied", "ReceiptVoiding", anulacion.PublicId, null,
-            new { receipt = recibo.Number, number = anulacion.Number, omitted = anulacion.OmittedApplicationsJson, withoutSecondPerson = sinSegunda || mismaPersona, by = actor.Name }, ct);
+            new { receipt = recibo.Number, number = anulacion.Number, omitted = anulacion.OmittedApplicationsJson, withoutSecondPerson = sinSegunda || mismaPersona, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await AnulacionesDeRecibos.DtoAsync(db, anulacion, ct));
     }
@@ -308,7 +308,7 @@ public sealed class RejectReceiptVoidingCommandHandler(
         anulacion.DecisionReason = request.Reason.Trim();
         recibo.Status = ReceiptState.Valid;
         await auditoria.AgregarAsync("Receipts.Voiding.Rejected", "ReceiptVoiding", anulacion.PublicId, null,
-            new { receipt = recibo.Number, reason = anulacion.DecisionReason, by = actor.Name }, ct);
+            new { receipt = recibo.Number, reason = anulacion.DecisionReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await AnulacionesDeRecibos.DtoAsync(db, anulacion, ct));
     }

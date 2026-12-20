@@ -546,7 +546,7 @@ public sealed class SetModuleVoucherMappingCommandHandler(IApplicationDbContext 
         mapeo.VoucherTypeId = tipo.Id;
         mapeo.CrossDocumentTypeId = cruce;
         mapeo.ValidatedAt = reloj.UtcNow;
-        mapeo.ValidatedBy = actor.Name;
+        mapeo.ValidatedBy = actor.Clave;
         await db.SaveChangesAsync(ct);
         return Result.Success(new MapeoDeModuloDto(hecho.Tipo, hecho.Nombre, hecho.ComprobanteSugerido, tipo.Code, tipo.PublicId, codigoDeCruce, mapeo.IsSeeded, mapeo.ValidatedAt));
     }

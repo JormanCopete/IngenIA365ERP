@@ -132,7 +132,7 @@ public sealed class IdentifyUnidentifiedItemCommandHandler(
             PartidasPorIdentificar.Resolver(db, partida, UnidentifiedItemResolutionKind.IdentifiedToReceipt, resultado.Receipt.TotalMeans, resultado.Receipt.PublicId,
                 resultado.Receipt.Number, null, null, usuario, reloj.UtcNow, request.Note);
             await auditoria.AgregarAsync("Receipts.UnidentifiedItem.Identified", "UnidentifiedItem", partida.PublicId, null,
-                new { receipt = resultado.Receipt.Number, amount = valor, late = resultado.LateValueDate, by = actor.Name }, ct);
+                new { receipt = resultado.Receipt.Number, amount = valor, late = resultado.LateValueDate, by = actor.Clave }, ct);
             await db.SaveChangesAsync(ct);
         }
         return Result.Success(await PartidasPorIdentificar.DtoAsync(db, partida, reloj.HoyLocal, ct));
@@ -198,7 +198,7 @@ public sealed class ClassifyUnidentifiedItemCommandHandler(
         await emision.PartidaClasificadaAsync(r.PublicId, partida.Number, true, "ClassifiedToConcept", concepto.Code, valor, reloj.HoyLocal, partida.BranchId,
             partida.OwnBankAccountPublicId, null, aprobada.Value.ApprovalRequestPublicId, ct);
         await auditoria.AgregarAsync("Receipts.UnidentifiedItem.Classified", "UnidentifiedItem", partida.PublicId, null,
-            new { concept = concepto.Code, amount = valor, approval = aprobada.Value.ApprovalRequestPublicId, by = actor.Name }, ct);
+            new { concept = concepto.Code, amount = valor, approval = aprobada.Value.ApprovalRequestPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await PartidasPorIdentificar.DtoAsync(db, partida, reloj.HoyLocal, ct));
     }
@@ -258,7 +258,7 @@ public sealed class RefundUnidentifiedItemByOrderCommandHandler(
         await db.SaveChangesAsync(ct);
         await emision.PartidaDevueltaAlConsignanteAsync(partida, r, request.BeneficiaryPersonPublicId, hoy, ct);
         await auditoria.AgregarAsync("Receipts.UnidentifiedItem.RefundedByOrder", "UnidentifiedItem", partida.PublicId, null,
-            new { order = orden.Number, amount = valor, by = actor.Name }, ct);
+            new { order = orden.Number, amount = valor, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await PartidasPorIdentificar.DtoAsync(db, partida, hoy, ct));
     }
@@ -333,7 +333,7 @@ public sealed class MoveUnidentifiedItemToIncomeCommandHandler(
             null, aprobada.Value.ApprovalRequestPublicId, ct);
         await auditoria.AgregarAsync("Receipts.UnidentifiedItem.MovedToIncome", "UnidentifiedItem", partida.PublicId, null,
             new { concept = concepto.Code, amount = valor, policy = destino, ageDays = dias, reason = request.Reason, approval = aprobada.Value.ApprovalRequestPublicId,
-                by = actor.Name }, ct);
+                by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await PartidasPorIdentificar.DtoAsync(db, partida, hoy, ct));
     }

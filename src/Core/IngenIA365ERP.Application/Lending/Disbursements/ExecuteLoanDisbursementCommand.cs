@@ -256,7 +256,7 @@ public sealed class ExecuteLoanDisbursementCommandHandler(
 
             // 2026-11-27 (feature 028, T035): la fila de cada producto recogido (también el omitido), con lo que se aplicó y quién reconoció la diferencia.
             var aplicado = aplicadas.Value.Sum(a => a.Comprobante.AppliedAmount) + deCuentas.Sum(a => a.Comprobante.Amount) + deFacturas.Sum(a => a.Aplicado);
-            var reconocio = r.RequiereReconocimiento ? Recortar(actor.Name, DisbursementPayoff.LargoDeQuienReconoce) : null;
+            var reconocio = r.RequiereReconocimiento ? Recortar(actor.Clave, DisbursementPayoff.LargoDeQuienReconoce) : null;
             await FilasDeRecogidaAsync(operacion, r.Recogidas, aplicadas.Value, reconocio, ahora, ct);
             await FilasDeCuentasAsync(operacion, r.RecogidasDeCuentas, deCuentas, reconocio, ahora, ct);
             // 2026-11-27 (feature 028, E4, T087): la fila de cada factura (también la omitida), con lo aplicado y el recibo de Recaudo.

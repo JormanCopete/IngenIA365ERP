@@ -70,7 +70,7 @@ public sealed class RolDeVendedor(IApplicationDbContext db, IDateTimeService rel
         var actor = await actorActual.ObtenerAsync(ct);
         fila.IsDeleted = true;
         fila.DeletedAt = reloj.UtcNow;
-        fila.DeletedBy = Recortar(actor.Name);
+        fila.DeletedBy = Recortar(actor.Clave);
         if (persona is { IsDeleted: false }) persona.IsSalesperson = false;
     }
 

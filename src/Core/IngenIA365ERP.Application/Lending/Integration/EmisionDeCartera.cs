@@ -150,6 +150,6 @@ public sealed partial class EmisionDeCartera(
     private async Task<UserRefV1> UsuarioAsync(CancellationToken ct)
     {
         var actor = await actorActual.ObtenerAsync(ct);
-        return new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name };
+        return new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave };
     }
 }

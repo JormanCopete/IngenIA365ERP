@@ -53,7 +53,7 @@ public sealed class AttendAlertCommandHandler(
             return Result.Failure<AlertDto>(ErroresDeAlertas.YaAtendida(alerta.AttendedByName, alerta.AttendedAt));
 
         var actor = await actorActual.ObtenerAsync(ct);
-        var nombre = actor.Name.Length > 150 ? actor.Name[..150] : actor.Name;
+        var nombre = actor.Clave.Length > 150 ? actor.Clave[..150] : actor.Clave;
         alerta.Atender(actor.Kind, actor.UserId, nombre, request.Note.Trim(), reloj.UtcNow);
         await db.SaveChangesAsync(ct);
 

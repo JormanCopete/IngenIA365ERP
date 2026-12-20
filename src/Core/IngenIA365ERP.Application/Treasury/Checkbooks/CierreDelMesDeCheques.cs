@@ -167,7 +167,7 @@ public sealed class RunMonthEndChecksCommandHandler(
             new
             {
                 number = corrida.Number, account = cuenta.Code, period = string.Create(CultureInfo.InvariantCulture, $"{request.Year}-{request.Month:00}"),
-                reclassified = corrida.ReclassifiedCount, toPayable = corrida.MovedToPayableCount, days = corrida.DaysToPayable, by = actor.Name,
+                reclassified = corrida.ReclassifiedCount, toPayable = corrida.MovedToPayableCount, days = corrida.DaysToPayable, by = actor.Clave,
             }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await CierreDelMesDeCheques.DtoAsync(db, corrida, ct));

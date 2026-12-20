@@ -450,7 +450,7 @@ public sealed class GeneracionDelReporteDeTransacciones(
         await auditoria.AgregarAsync("Receipts.Sarlaft.ReportGenerated", "CashTransactionReport", reporte.PublicId, null,
             new { period = string.Create(CultureInfo.InvariantCulture, $"{anio:0000}-{mes:00}"), version, status = reporte.Status.ToString(), scope = p.Alcance.ToString(),
                 state = p.Estado.ToString(), layout = p.Layout.Code, verified = reporte.LayoutVerified, lines = reporte.Lines, blocking = reporte.BlockingIssues,
-                absence = p.Ausencia, sha256 = reporte.Sha256, by = actor.Name }, ct);
+                absence = p.Ausencia, sha256 = reporte.Sha256, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(ReportesDeTransacciones.Dto(reporte));
     }
@@ -492,7 +492,7 @@ public sealed class MarkCashTransactionReportUploadedCommandHandler(IApplication
         (r.Status, r.UploadReference, r.UploadedAt, r.UploadedByUserId, r.UploadSupportAttachmentPublicId) =
             (CashTransactionReportStatus.Uploaded, request.Reference.Trim(), request.UploadedAt ?? reloj.UtcNow, usuario, request.SupportAttachmentPublicId);
         await auditoria.AgregarAsync("Receipts.Sarlaft.ReportUploaded", "CashTransactionReport", r.PublicId, null,
-            new { reference = r.UploadReference, uploadedAt = r.UploadedAt, support = r.UploadSupportAttachmentPublicId, by = actor.Name }, ct);
+            new { reference = r.UploadReference, uploadedAt = r.UploadedAt, support = r.UploadSupportAttachmentPublicId, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(ReportesDeTransacciones.Dto(r));
     }

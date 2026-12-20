@@ -192,8 +192,8 @@ public static class ConsultaDeRecibos
         }
         if (!string.IsNullOrWhiteSpace(f.Cashier))
         {
-            var usuario = f.Cashier.Trim().ToLower();
-            var ids = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => u.Username.ToLower() == usuario).Select(u => u.Id).ToListAsync(ct);
+            // 2026-12-20: el usuario por su clave (lo que manda el selector) o, si se escribe, por correo, usuario o nombre (ClavesDeUsuario).
+            var ids = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).IdsDeFiltroAsync(f.Cashier, ct);
             q = q.Where(r => r.CashierUserId != null && ids.Contains(r.CashierUserId.Value));
         }
         if (!string.IsNullOrWhiteSpace(f.Means))
@@ -531,8 +531,13 @@ public sealed class GetReceiptFilterOptionsQueryHandler(IApplicationDbContext db
     {
         var mio = await alcance.ObtenerAsync(ct);
         var usuarios = await db.IssuedReceipts.AsNoTracking().Where(r => r.CashierUserId != null).Select(r => r.CashierUserId!.Value).Distinct().ToListAsync(ct);
-        var cajeros = await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => usuarios.Contains(u.Id)).OrderBy(u => u.Username)
-            .Select(u => new OpcionDeFiltroDto(u.Username, u.Username)).ToListAsync(ct);
+        // 2026-12-20: el cajero se lee con su nombre y apellido y viaja su clave (el correo; sin correo, el usuario del documento).
+        var cajeros = (await db.Users.AsNoTracking().IgnoreQueryFilters().Where(u => usuarios.Contains(u.Id))
+                .Select(u => new { u.Email, u.Username, Nombre = u.Person != null ? u.Person.FirstName : null, Apellido = u.Person != null ? u.Person.LastName : null })
+                .ToListAsync(ct))
+            .Select(u => new { Clave = IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.Clave(u.Email, u.Username), Texto = IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.NombreYApellido(u.Nombre, u.Apellido) })
+            .Select(u => new OpcionDeFiltroDto(u.Clave, u.Texto.Length > 0 ? u.Texto : u.Clave))
+            .OrderBy(o => o.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es-CO"), true)).ToList();
         var mediosUsados = await db.ReceiptMeans.AsNoTracking().Select(m => m.PaymentMeansId).Distinct().ToListAsync(ct);
         var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => mediosUsados.Contains(m.Id)).OrderBy(m => m.Name)
             .Select(m => new OpcionDeFiltroDto(m.Code, m.Name + " (" + m.Code + ")")).ToListAsync(ct);

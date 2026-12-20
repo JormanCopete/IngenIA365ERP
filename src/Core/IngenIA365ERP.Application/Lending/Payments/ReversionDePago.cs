@@ -259,7 +259,7 @@ public sealed class ReversionDePago(
         var deCausacion = efecto.DeCausacion.Concat(EmisionDeCartera.DeLaCuotaCompleta(c.Espejos)).ToList();
         var u = await emision.PagoReversadoAsync(new ReversoDePagoAEmitir(datos.Hecho(contable.Value), reverso, pago, r.IniciadoPor, r.Motivo.Trim(),
             EmisionDeCartera.Montos(restituido, RestituidoPorElReverso), deCausacion, reasignaciones, reverso.Amount, reabre, recaudador, pagador,
-            actor.Kind == Domain.Enums.Integration.ActorKind.Person ? new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Name } : null), ct);
+            actor.Kind == Domain.Enums.Integration.ActorKind.Person ? new UserRefV1 { CentralUserId = actor.CentralUserId, Name = actor.Clave } : null), ct);
 
         var mensajeDelReverso = u.De(PagoReversadoV1.Type);
         var espejos = new List<LoanTransaction>();

@@ -199,7 +199,7 @@ public class RegistroDeIntegracionTests
         filas[1].ValidFrom.Should().Be(Hoy);
         filas[1].ValidTo.Should().BeNull();
         filas[1].Adoptions.Select(a => (a.ContractName, (int)a.Version)).Should().BeEquivalentTo([("VentaACreditoRegistrada", 1), ("ResultadoDelGiro", 1)]);
-        filas[1].RegisteredByName.Should().Be("Administradora de ensayo");
+        filas[1].RegisteredByName.Should().Be("admin@coop.test");
         (await Registro().DestinoHabilitadoAsync(IntegrationDestinations.Lending, Hoy, default)).Should().BeTrue();
     }
 

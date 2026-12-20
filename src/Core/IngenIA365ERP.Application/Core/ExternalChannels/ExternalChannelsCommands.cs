@@ -133,7 +133,7 @@ public sealed class ConfigureExternalChannelCommandHandler(
         {
             abierta.ValidTo = request.ValidFrom.AddDays(-1);
             abierta.UpdatedAt = ahora;
-            abierta.UpdatedBy = Recortar(actor.Name, 100);
+            abierta.UpdatedBy = Recortar(actor.Clave, 100);
         }
 
         var fila = new ExternalChannelSetting
@@ -146,7 +146,7 @@ public sealed class ConfigureExternalChannelCommandHandler(
             CredentialKey = credentialKey,
             Reason = Recortar(request.Reason.Trim(), 300),
             CreatedAt = ahora,
-            CreatedBy = Recortar(actor.Name, 100),
+            CreatedBy = Recortar(actor.Clave, 100),
         };
         db.ExternalChannelSettings.Add(fila);
         await db.SaveChangesAsync(ct);
@@ -212,10 +212,10 @@ public sealed class VerifyExternalChannelCredentialCommandHandler(
         fila.LastVerificationOutcome = resultado.Outcome;
         fila.LastVerificationMessage = Recortar(resultado.Detalle ?? (resultado.EsOk ? "El canal respondió." : resultado.Outcome.ToString()), 500);
         fila.VerifiedByUserId = actor.UserId;
-        fila.VerifiedByName = Recortar(actor.Name, 150);
+        fila.VerifiedByName = Recortar(actor.Clave, 150);
         if (resultado.EsOk) fila.VerifiedAt = ahora;
         fila.UpdatedAt = ahora;
-        fila.UpdatedBy = Recortar(actor.Name, 100);
+        fila.UpdatedBy = Recortar(actor.Clave, 100);
         await db.SaveChangesAsync(ct);
 
         return Result.Success(new ExternalChannelVerificationDto(resultado.Outcome, fila.LastVerificationMessage, fila.VerifiedAt));

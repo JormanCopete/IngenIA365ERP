@@ -67,7 +67,7 @@ public sealed class VoidBulkChargeRunCommandHandler(
                 RequestedByKind = ActorKind.Person,
                 RequestedByUserId = usuario,
                 RequestedByCentralUserId = actor.CentralUserId,
-                RequestedByName = actor.Name.Length > 150 ? actor.Name[..150] : actor.Name,
+                RequestedByName = actor.Clave.Length > 150 ? actor.Clave[..150] : actor.Clave,
                 ExecutionOrigin = actor.UserPublicId is { } u ? $"Orden:{u:D}" : $"AnulacionDeCargoMasivo:{run.Number}",
                 Reason = request.Reason.Trim(),
                 TotalLoans = run.CreatedCount,

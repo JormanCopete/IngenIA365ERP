@@ -330,8 +330,9 @@ public sealed class ListSalesDocumentsQueryHandler(IApplicationDbContext db, IAl
         consulta = consulta.DelCliente(db, request.Customer);
         if (!string.IsNullOrWhiteSpace(request.CreatedBy))
         {
-            var usuario = request.CreatedBy.Trim().ToLower();
-            consulta = consulta.Where(d => db.Users.IgnoreQueryFilters().Any(u => u.Id == d.CreatedByUserId && u.Username.ToLower().Contains(usuario)));
+            // 2026-12-20: el usuario por su clave (lo que manda el selector) o, si se escribe, por correo, usuario o nombre (ClavesDeUsuario).
+            var quienes = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).IdsDeFiltroAsync(request.CreatedBy, ct);
+            consulta = consulta.Where(d => quienes.Contains(d.CreatedByUserId));
         }
         if (request.PendingValidation is { } pendiente)
             consulta = consulta.Where(d => db.DocumentPayments.Any(p => p.DocumentId == d.Id && !p.IsDeleted && p.PendingValidation) == pendiente);

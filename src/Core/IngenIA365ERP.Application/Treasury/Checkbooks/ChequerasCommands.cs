@@ -147,7 +147,7 @@ public sealed class RegisterCheckbookCommandHandler(
         };
         db.Checkbooks.Add(chequera);
         await auditoria.AgregarAsync("Treasury.Checkbook.Registered", "Checkbook", chequera.PublicId, null,
-            new { account = cuenta.Code, from = request.FromNumber, to = request.ToNumber, custodian = custodio, by = actor.Name }, ct);
+            new { account = cuenta.Code, from = request.FromNumber, to = request.ToNumber, custodian = custodio, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequerasDeTesoreria.DtoAsync(db, chequera, ct));
     }
@@ -183,7 +183,7 @@ public sealed class VoidCheckbookCommandHandler(IApplicationDbContext db, IAlcan
         chequera.Status = CheckbookState.Voided;
         chequera.VoidReason = request.Reason.Trim();
         await auditoria.AgregarAsync("Treasury.Checkbook.Voided", "Checkbook", chequera.PublicId, null,
-            new { next = chequera.NextCheckNumber, to = chequera.ToNumber, reason = chequera.VoidReason, by = actor.Name }, ct);
+            new { next = chequera.NextCheckNumber, to = chequera.ToNumber, reason = chequera.VoidReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequerasDeTesoreria.DtoAsync(db, chequera, ct));
     }
@@ -231,7 +231,7 @@ public sealed class SpoilBlankCheckCommandHandler(IApplicationDbContext db, IAlc
         {
             IssuedCheckId = cheque.Id, FromStatus = IssuedCheckState.SpoiledBlank, ToStatus = IssuedCheckState.SpoiledBlank, ByUserId = usuario, At = reloj.UtcNow, Note = cheque.VoidReason,
         });
-        await auditoria.AgregarAsync("Treasury.Check.SpoiledBlank", "IssuedCheck", cheque.PublicId, null, new { number = cheque.CheckNumber, reason = cheque.VoidReason, by = actor.Name }, ct);
+        await auditoria.AgregarAsync("Treasury.Check.SpoiledBlank", "IssuedCheck", cheque.PublicId, null, new { number = cheque.CheckNumber, reason = cheque.VoidReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequerasDeTesoreria.DtoAsync(db, cheque, reloj.HoyLocal, ct));
     }
@@ -333,7 +333,7 @@ public sealed class IssueChecksForBatchCommandHandler(
             lote.SentByUserId = usuario;
         }
         await auditoria.AgregarAsync("Treasury.Checks.Issued", "PaymentBatch", lote.PublicId, null,
-            new { batch = lote.Number, checks = emitidos.Select(c => c.CheckNumber).ToList(), total = emitidos.Sum(c => c.Amount), by = actor.Name }, ct);
+            new { batch = lote.Number, checks = emitidos.Select(c => c.CheckNumber).ToList(), total = emitidos.Sum(c => c.Amount), by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         var lista = new List<IssuedCheckDto>(emitidos.Count);
         foreach (var c in emitidos) lista.Add(await ChequerasDeTesoreria.DtoAsync(db, c, hoy, ct));
@@ -387,12 +387,12 @@ public sealed class DeliverIssuedCheckCommandHandler(
         var orden = await db.PaymentOrders.FirstAsync(o => o.Id == ordenId, ct);
         var fecha = request.DeliveredOn ?? hoy;
         var r = await registro.RegistrarAsync(orden, new ResultadoARegistrar(DisbursementOutcome.Disbursed, fecha, orden.Number, cheque.CheckNumber.ToString(),
-            null, PaymentResponseSource.Manual, request.DeliveryReceiptAttachmentPublicId), new QuienRegistra(usuario, actor.CentralUserId, actor.Name), ct);
+            null, PaymentResponseSource.Manual, request.DeliveryReceiptAttachmentPublicId), new QuienRegistra(usuario, actor.CentralUserId, actor.Clave), ct);
         if (r.IsFailure) return Result.Failure<IssuedCheckDto>(r.Error);
         cheque.DeliveryReceiptAttachmentPublicId = request.DeliveryReceiptAttachmentPublicId;
         cheque.DeliveredOn = fecha;
         ChequerasDeTesoreria.Transicion(db, cheque, IssuedCheckState.Delivered, usuario, reloj.UtcNow, request.DeliveryReceiptAttachmentPublicId);
-        await auditoria.AgregarAsync("Treasury.Check.Delivered", "IssuedCheck", cheque.PublicId, null, new { number = cheque.CheckNumber, order = orden.Number, by = actor.Name }, ct);
+        await auditoria.AgregarAsync("Treasury.Check.Delivered", "IssuedCheck", cheque.PublicId, null, new { number = cheque.CheckNumber, order = orden.Number, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequerasDeTesoreria.DtoAsync(db, cheque, hoy, ct));
     }
@@ -474,14 +474,14 @@ public sealed class VoidIssuedCheckCommandHandler(
         {
             causa = CausaNoCobrado;
             var r = await registro.RegistrarAsync(orden, new ResultadoARegistrar(DisbursementOutcome.CheckNotCashed, hoy, orden.Number, cheque.CheckNumber.ToString(),
-                request.Reason, PaymentResponseSource.Manual), new QuienRegistra(usuario, actor.CentralUserId, actor.Name), ct);
+                request.Reason, PaymentResponseSource.Manual), new QuienRegistra(usuario, actor.CentralUserId, actor.Clave), ct);
             if (r.IsFailure) return Result.Failure<IssuedCheckDto>(r.Error);
             ChequerasDeTesoreria.Transicion(db, cheque, IssuedCheckState.NotCashed, usuario, ahora, nota: request.Reason);
         }
         cheque.VoidReason = request.Reason.Trim();
         await emision.ChequeGiradoAnuladoAsync(cuenta, orden, cheque, causa, hoy, ct);
         await auditoria.AgregarAsync("Treasury.Check.Voided", "IssuedCheck", cheque.PublicId, null,
-            new { number = cheque.CheckNumber, order = orden.Number, cause = causa, reason = cheque.VoidReason, by = actor.Name }, ct);
+            new { number = cheque.CheckNumber, order = orden.Number, cause = causa, reason = cheque.VoidReason, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequerasDeTesoreria.DtoAsync(db, cheque, hoy, ct));
     }
@@ -516,7 +516,7 @@ public sealed class MarkIssuedCheckCashedCommandHandler(IApplicationDbContext db
             var cuenta = await db.OwnBankAccounts.AsNoTracking().FirstAsync(c => c.Id == chequera.BankAccountId, ct);
             await emision.ChequeNoCobradoPagadoAsync(cuenta, cheque, cheque.CashedOn!.Value, null, ct);
         }
-        await auditoria.AgregarAsync("Treasury.Check.Cashed", "IssuedCheck", cheque.PublicId, null, new { number = cheque.CheckNumber, on = cheque.CashedOn, by = actor.Name }, ct);
+        await auditoria.AgregarAsync("Treasury.Check.Cashed", "IssuedCheck", cheque.PublicId, null, new { number = cheque.CheckNumber, on = cheque.CashedOn, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await ChequerasDeTesoreria.DtoAsync(db, cheque, hoy, ct));
     }

@@ -51,7 +51,7 @@ public sealed class CerrojoDeTesoreria(ApplicationDbContext db, IActorActual act
         if (db.Database.CurrentTransaction is null) return;
         var actor = await actorActual.ObtenerAsync(ct);
         var ahora = DateTime.SpecifyKind(reloj.UtcNow, DateTimeKind.Utc);
-        var sentencia = SqlDelCerrojoDeRecaudo.NumeracionNueva(Motor(), clave, prefijo, CatalogoDeTesoreria.Modulo, actor.Name, ahora);
+        var sentencia = SqlDelCerrojoDeRecaudo.NumeracionNueva(Motor(), clave, prefijo, CatalogoDeTesoreria.Modulo, actor.Clave, ahora);
         await db.Database.ExecuteSqlRawAsync(sentencia.Sql, sentencia.Parametros, ct);
     }
 

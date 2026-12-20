@@ -75,7 +75,7 @@ public sealed class ReopenMonthlyCloseCommandHandler(
             RequestedByKind = ActorKind.Person,
             RequestedByUserId = actor.UserId,
             RequestedByCentralUserId = actor.CentralUserId,
-            RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Name, 150),
+            RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Clave, 150),
             RequestedByIp = RequestLendingProcessRunCommandHandler.Recortar(actor.Ip, 45),
             ExecutionOrigin = actor.UserPublicId is { } usuario ? $"Orden:{usuario:D}" : "Orden:reapertura",
             Reason = RequestLendingProcessRunCommandHandler.Recortar(request.Reason.Trim(), 500),

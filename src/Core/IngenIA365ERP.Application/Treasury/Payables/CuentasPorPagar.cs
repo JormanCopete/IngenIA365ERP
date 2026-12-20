@@ -425,7 +425,7 @@ public sealed class ConvertAccountingPayableCommandHandler(
             CuentasPorPagarDeTesoreria.ClaseContable, cuenta.DocumentPublicId, cruce, persona.Value, request.Amount, request.Amount, request.PayDate ?? hoy,
             request.Concept ?? $"Cuenta por pagar {cruce}", cuenta.DocumentPublicId, null, reloj.UtcNow, ct, request.Form);
         await auditoria.AgregarAsync("Treasury.Payable.OrderCreated", "PaymentOrder", orden.PublicId, null,
-            new { number = orden.Number, cross = cruce, amount = request.Amount, pending = cuenta.Pending, partial = request.Amount < disponible, by = actor.Name }, ct);
+            new { number = orden.Number, cross = cruce, amount = request.Amount, pending = cuenta.Pending, partial = request.Amount < disponible, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new PayableDto(CuentasPorPagarDeTesoreria.ClaseContable, orden.PublicId, orden.Number, cuenta.DocumentPublicId, cruce, request.PersonPublicId,
             orden.BeneficiaryName, orden.PayDate, cuenta.Pending, enOrdenes + request.Amount, orden.Status));
@@ -565,7 +565,7 @@ public sealed class ConvertAccountingPayablesCommandHandler(
                 string.IsNullOrWhiteSpace(item.Concept) ? $"Cuenta por pagar {cruce}" : item.Concept.Trim(), cuenta.DocumentPublicId, null, reloj.UtcNow, ct);
             orden.ScheduledBankAccountId = banco;
             await auditoria.AgregarAsync("Treasury.Payable.OrderCreated", "PaymentOrder", orden.PublicId, null,
-                new { number = orden.Number, cross = cruce, amount = item.Amount, pending = cuenta.Pending, bulk = true, by = actor.Name }, ct);
+                new { number = orden.Number, cross = cruce, amount = item.Amount, pending = cuenta.Pending, bulk = true, by = actor.Clave }, ct);
             creadas.Add(new PayableDto(CuentasPorPagarDeTesoreria.ClaseContable, orden.PublicId, orden.Number, cuenta.DocumentPublicId, cruce, item.PersonPublicId,
                 orden.BeneficiaryName, orden.PayDate, cuenta.Pending, enOrdenes + item.Amount, orden.Status));
         }

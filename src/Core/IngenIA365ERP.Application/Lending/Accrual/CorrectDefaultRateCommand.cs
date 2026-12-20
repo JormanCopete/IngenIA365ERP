@@ -133,7 +133,7 @@ public sealed class CorrectDefaultRateCommandHandler(
         {
             Kind = LendingProcessKind.DefaultRateCorrection, ProcessDate = hoy, Status = LendingProcessRunStatus.Requested,
             RequestedByKind = actor.Kind == ActorKind.Person ? ActorKind.Person : ActorKind.Process, RequestedByUserId = actor.UserId,
-            RequestedByCentralUserId = actor.CentralUserId, RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Name, 150),
+            RequestedByCentralUserId = actor.CentralUserId, RequestedByName = RequestLendingProcessRunCommandHandler.Recortar(actor.Clave, 150),
             RequestedByIp = RequestLendingProcessRunCommandHandler.Recortar(actor.Ip, 45),
             ExecutionOrigin = string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"Soporte: tasa de mora {request.DefaultRate} EA desde {request.FromDate:yyyy-MM-dd}"),

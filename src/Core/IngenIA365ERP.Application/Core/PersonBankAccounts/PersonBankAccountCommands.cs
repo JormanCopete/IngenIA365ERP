@@ -196,7 +196,7 @@ public sealed class RequestPersonBankAccountCommandHandler(
             Origin = PersonBankAccountOrigin.Registered,
             Status = PersonBankAccountState.PendingApproval,
             RequestedByUserId = actor.UserId,
-            RequestedByName = actor.Name,
+            RequestedByName = actor.Clave,
             ReplacesId = reemplazada?.Id,
         };
         db.PersonBankAccounts.Add(cuenta);
@@ -254,7 +254,7 @@ public sealed class ApprovePersonBankAccountCommandHandler(
 
         cuenta.Status = PersonBankAccountState.Active;
         cuenta.DecidedByUserId = actor.UserId;
-        cuenta.DecidedByName = actor.Name;
+        cuenta.DecidedByName = actor.Clave;
         cuenta.DecidedAt = reloj.UtcNow;
         cuenta.PayableFrom = hoy.AddDays(espera.Value ?? 0);
 
@@ -304,7 +304,7 @@ public sealed class RejectPersonBankAccountCommandHandler(
 
         cuenta.Status = PersonBankAccountState.Rejected;
         cuenta.DecidedByUserId = actor.UserId;
-        cuenta.DecidedByName = actor.Name;
+        cuenta.DecidedByName = actor.Clave;
         cuenta.DecidedAt = reloj.UtcNow;
         cuenta.Reason = request.Reason.Trim();
         await db.SaveChangesAsync(ct);

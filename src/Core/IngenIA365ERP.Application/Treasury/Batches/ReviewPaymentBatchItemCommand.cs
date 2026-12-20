@@ -69,7 +69,7 @@ public sealed class ReviewPaymentBatchItemCommandHandler(
         item.ReviewNote = request.Note!.Trim();
         var orden = await db.PaymentOrders.AsNoTracking().Where(o => o.Id == item.PaymentOrderId).Select(o => o.Number).FirstAsync(ct);
         await auditoria.AgregarAsync("Treasury.PaymentBatch.ItemReviewed", "PaymentBatchItem", item.PublicId, null,
-            new { batch = lote.Number, order = orden, flags = item.Flags.ToString(), note = item.ReviewNote, by = actor.Name }, ct);
+            new { batch = lote.Number, order = orden, flags = item.Flags.ToString(), note = item.ReviewNote, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(await LotesDePago.DtoAsync(db, lote, null, ct));
     }

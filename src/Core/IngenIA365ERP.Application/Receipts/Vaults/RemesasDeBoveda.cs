@@ -101,7 +101,7 @@ public sealed class DispatchVaultRemittanceCommandHandler(
         MovimientosDeBoveda.AgregarDenominaciones(db, movimiento, denominaciones.Value, -1);
         await emision.RemesaDespachadaAsync(movimiento, boveda, remesa.RemittancePublicId, remesa.Number, request.OwnBankAccountPublicId, hoy, tipo.Code, ct);
         await auditoria.AgregarAsync("Receipts.Vault.RemittanceDispatched", "VaultMovement", movimiento.PublicId, null,
-            new { number = movimiento.Number, remittance = remesa.Number, amount = valor, seal = movimiento.BagSeal, by = actor.Name }, ct);
+            new { number = movimiento.Number, remittance = remesa.Number, amount = valor, seal = movimiento.BagSeal, by = actor.Clave }, ct);
         await db.SaveChangesAsync(ct);
         return Result.Success(new VaultRemittanceDto(MovimientosDeBoveda.Dto(movimiento), remesa.RemittancePublicId, remesa.Number));
     }

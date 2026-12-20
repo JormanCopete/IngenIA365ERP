@@ -82,7 +82,9 @@ public sealed class SettlementRunWorkflow(
         // --- segregación: quien calculó no aprueba, salvo política y segunda confirmación (R12) ---
         var yo = user.UserName ?? string.Empty;
         var sinSegregacion = false;
-        if (!string.IsNullOrEmpty(run.CalculatedBy) && run.CalculatedBy.Equals(yo, StringComparison.OrdinalIgnoreCase))
+        // 2026-12-20: quien calculó se reconoce por todas sus formas guardadas (correo, usuario del documento o el nombre de antes).
+        var mias = await new IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario(db).FormasSiEsUsuarioAsync(yo, ct) ?? [yo.ToLowerInvariant()];
+        if (!string.IsNullOrWhiteSpace(run.CalculatedBy) && mias.Contains(run.CalculatedBy.Trim().ToLowerInvariant()))
         {
             var politica = await policies.LeerAsync(run.CutoffDate!.Value, ct);
             if (politica.IsFailure) return Result.Failure<SettlementApprovedDto>(politica.Error);

@@ -128,7 +128,7 @@ public class SalespeopleCommandsTests
         var guardada = await _d.Db.Salespeople.IgnoreQueryFilters().AsNoTracking().SingleAsync();
         guardada.IsDeleted.Should().BeTrue();
         guardada.DeletedAt.Should().Be(PersonasTestData.Ahora);
-        guardada.DeletedBy.Should().Be("Jefe de ventas");
+        guardada.DeletedBy.Should().Be("jefe@coop.test");
         var persona = await PersonaAsync(p.PublicId);
         persona.IsSalesperson.Should().BeFalse();
         persona.IsAssociate.Should().BeTrue("sólo se apaga la marca del rol que se retira");

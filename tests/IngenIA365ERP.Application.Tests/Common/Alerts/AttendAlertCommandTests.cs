@@ -83,7 +83,7 @@ public class AttendAlertCommandTests
 
         r.IsSuccess.Should().BeTrue();
         r.Value.Status.Should().Be("Attended");
-        r.Value.AttendedBy.Should().Be("Compras Uno");
+        r.Value.AttendedBy.Should().Be("compras@coop.test");
         r.Value.AttendNote.Should().Be("Pedido 123 en camino.");
         var guardada = await _db.Alerts.SingleAsync();
         guardada.Status.Should().Be(AlertStatus.Attended);
@@ -102,7 +102,7 @@ public class AttendAlertCommandTests
 
         r.Error.Code.Should().Be("Alerts.Alert.AlreadyAttended");
         var datos = JsonSerializer.SerializeToElement(r.Error.Should().BeOfType<ErrorConDatos>().Subject.Data);
-        datos.GetProperty("attendedBy").GetString().Should().Be("Compras Uno");
+        datos.GetProperty("attendedBy").GetString().Should().Be("compras@coop.test");
         datos.GetProperty("attendedAt").GetDateTime().Should().Be(Ahora);
         (await _db.Alerts.SingleAsync()).AttendNote.Should().Be("Pedido 123 en camino.");
     }
