@@ -2048,29 +2048,46 @@ input[type="checkbox"], input[type="radio"] {
 /* 2026-12-09 (feature 035, entrega E): la grilla de la nota de ajuste como la del comprobante: nueve columnas de ancho fijo, una línea por renglón, el
    texto largo con «…» y, bajo la línea activa, el medio renglón del producto o de la cuenta contable (tercero, cruce, centro y sucursal con sus saldos). Sin
    desplazamiento horizontal; las líneas se desplazan solas cuando no caben. En pantallas angostas la tabla vuelve a medir su contenido. */
-.grilla-nota-ajuste { table-layout: fixed; }
-.grilla-nota-ajuste col.col-numero { width: 2.25rem; }
-.grilla-nota-ajuste col.col-persona { width: 7.5rem; }
-.grilla-nota-ajuste col.col-clase { width: 8.5rem; }
-.grilla-nota-ajuste col.col-modalidad { width: 7.5rem; }
-.grilla-nota-ajuste col.col-valor { width: 7.25rem; }
-.grilla-nota-ajuste col.col-detalle { width: 14%; }
-.grilla-nota-ajuste col.col-acciones { width: 4.25rem; }
+/* 2026-12-20 (pedido del dueño): anchos en porcentaje para que la cuenta no se coma la grilla en pantallas anchas y todo quepa a 1366 px —la persona
+   con documento y nombre, los valores de miles de millones y los tres botones de la línea a la vista—. El medio renglón con campos más anchos y letra
+   legible. Los totales salen a su pie (.pie-de-la-nota). */
+.grilla-nota-ajuste { table-layout: fixed; width: 100%; }
+.grilla-nota-ajuste col.col-numero { width: 3%; }
+.grilla-nota-ajuste col.col-persona { width: 14%; }
+.grilla-nota-ajuste col.col-clase { width: 10.5%; }
+.grilla-nota-ajuste col.col-producto { width: 21.5%; }
+.grilla-nota-ajuste col.col-modalidad { width: 8%; }
+.grilla-nota-ajuste col.col-valor { width: 13.5%; }
+.grilla-nota-ajuste col.col-detalle { width: 8%; }
+.grilla-nota-ajuste col.col-acciones { width: 7.5%; }
 .grilla-lineas.grilla-nota-ajuste select.e-input, .grilla-nota-ajuste td > input.e-input { width: 100%; min-width: 0; }
-.grilla-lineas.grilla-nota-ajuste .campo-valor { width: 100%; }
+.grilla-lineas.grilla-nota-ajuste .campo-valor { width: 100%; min-width: 0; }
 .grilla-nota-ajuste .buscador-compacto { min-width: 0; }
 .grilla-lineas.grilla-nota-ajuste .buscador-compacto .cuenta-elegida { max-width: 100%; }
 .grilla-nota-ajuste .texto-cortado { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.grilla-nota-ajuste .persona-de-la-linea { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; max-width: 100%; text-align: left; }
+.grilla-nota-ajuste .persona-de-la-linea .texto-tenue { font-size: var(--texto-xs); text-decoration: none; }
+.grilla-nota-ajuste td.linea-acciones { white-space: nowrap; overflow: visible; }
+.grilla-nota-ajuste td.linea-acciones .enlace { padding: 0 2px; }
 .grilla-nota-ajuste select.modalidad-sugerida { font-style: italic; }
-.grilla-lineas.grilla-nota-ajuste tr.fila-de-saldos td { white-space: normal; }
+.grilla-lineas.grilla-nota-ajuste tr.fila-de-saldos td { white-space: normal; font-size: var(--texto-sm); }
 .medio-renglon { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs) var(--gap-md); }
 .medio-renglon .grupo-medio { display: inline-flex; align-items: center; gap: var(--gap-xs); max-width: 100%; }
-.medio-renglon .grupo-medio .e-input { width: auto; min-width: 0; max-width: 14rem; font-size: var(--texto-xs); }
-.medio-renglon .cruce-tipo { width: 5.5rem; }
-.medio-renglon .cruce-numero { width: 8rem; }
-.medio-renglon .medio-persona, .medio-renglon .medio-cuenta { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lineas-de-la-nota { max-height: 62vh; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
-@media (max-width: 900px) { .grilla-nota-ajuste { table-layout: auto; } .lineas-de-la-nota { overflow-x: auto; } }
+.medio-renglon .grupo-medio .e-input { width: auto; min-width: 12rem; max-width: 24rem; font-size: var(--texto-sm); }
+.medio-renglon .grupo-medio .cruce-tipo { min-width: 0; width: 7rem; }
+.medio-renglon .grupo-medio .cruce-numero { min-width: 0; width: 11rem; }
+.medio-renglon .medio-persona, .medio-renglon .medio-cuenta { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lineas-de-la-nota { max-height: 62vh; overflow-y: auto; overflow-x: auto; overscroll-behavior: contain; }
+.pie-de-la-nota { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: var(--gap-xs) var(--gap-xl);
+    padding: var(--pad-sm) var(--pad-xs); border-top: 2px solid var(--borde); font-variant-numeric: tabular-nums; }
+.pie-de-la-nota .cifra-del-pie { white-space: nowrap; }
+.pie-de-la-nota .cifra-del-pie strong { font-size: var(--texto-lg); }
+.pie-de-la-nota .cuadrado { color: var(--exito-texto); }
+.pie-de-la-nota .diferencia { color: var(--peligro-texto); }
+.rubros-a-marcar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs) var(--gap-md); margin: var(--gap-xs) 0; }
+.suma-de-lo-marcado { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--gap-md); margin-top: var(--gap-xs);
+    font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .grilla-nota-ajuste { table-layout: auto; } }
 
 /* 2026-12-09 (pedido del dueño): el informe diario de ventas. Un informe con encabezado de datos sueltos y bloques, cada bloque con su
    título y sus columnas (TablaDeReporte con Encabezado y Bloques).

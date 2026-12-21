@@ -1,0 +1,104 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* 2026-12-04 (feature 035): «Revisar» aplica todas las reglas sin guardar nada —saldos, cuadre por persona, parámetros, matriz contable y una simulación de
+   los recibos— y muestra el comprobante que saldría. 2026-12-20: sale de la página de la nota a su componente, con las cifras sin símbolo (en release,
+   con los controles clásicos: release no tiene el kit). *@
+<div class="info-card">
+    <div class="page-header">
+        <h4>Revisión</h4>
+        @if (PuedeRevisar)
+        {
+            <SfButton CssClass="e-outline" IconCss="e-icons e-check" Disabled="@(Revisando || Sucia || !HayLineas)" OnClick="@AlRevisar">Revisar</SfButton>
+        }
+    </div>
+    @if (Sucia) { <p class="texto-tenue">Guarde las líneas antes de revisar.</p> }
+    <IndicadorDeCarga Cargando="@Revisando" Texto="Revisando con todas las reglas…">
+        @if (Revision is { } r)
+        {
+            <p class="@(r.CanSubmit ? "aviso aviso-ok" : "aviso aviso-error")">
+                @(r.CanSubmit ? "La nota cumple todas las reglas: puede enviarla a aprobar." : "La nota tiene problemas que bloquean: corríjalos y vuelva a revisar.")
+                @(r.Simulated ? " Los recibos y saldos se ensayaron sin guardar nada." : "")
+            </p>
+            @if (r.Problems.Count > 0)
+            {
+                <h5>Problemas</h5>
+                <ul>
+                    @foreach (var p in r.Problems)
+                    {
+                        <li class="@(p.Blocking ? "texto-error" : "texto-alerta")">@(p.Line is { } l ? $"Línea {l}: " : "")@p.Message</li>
+                    }
+                </ul>
+            }
+            <h5>Cuadre por persona</h5>
+            <div class="tabla-desplazable">
+                <table class="data-grid">
+                    <thead><tr><th>Persona</th><th class="numero">Débitos</th><th class="numero">Créditos</th><th class="numero">Diferencia</th></tr></thead>
+                    <tbody>
+                        @foreach (var p in r.Persons)
+                        {
+                            <tr>
+                                <td>@p.Document · @p.Name</td>
+                                <td class="numero">@V(p.Debits)</td>
+                                <td class="numero">@V(p.Credits)</td>
+                                <td class="numero @(p.Difference != 0m ? "texto-alerta" : "")">@(p.Difference == 0m ? "—" : V(p.Difference))</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (r.Receipts.Count > 0)
+            {
+                <h5>Recibos sin caja que se emitirán</h5>
+                <ul>
+                    @foreach (var rc in r.Receipts) { <li>@rc.PersonName: @V(rc.Amount) en @rc.Parts parte(s)</li> }
+                </ul>
+            }
+            @if (r.Voucher.Count > 0)
+            {
+                <h5>Comprobante @(r.VoucherTypeCode ?? "") que saldría</h5>
+                <div class="tabla-desplazable">
+                    <table class="data-grid">
+                        <thead><tr><th>Cuenta</th><th>Tercero</th><th>Cruce</th><th>Detalle</th><th class="numero">Débito</th><th class="numero">Crédito</th></tr></thead>
+                        <tbody>
+                            @foreach (var v in r.Voucher)
+                            {
+                                <tr>
+                                    <td>@v.AccountCode · @v.AccountName @(v.IsBridge ? "(puente)" : "")</td>
+                                    <td>@(v.ThirdParty ?? "—")</td>
+                                    <td>@(v.CrossDocument ?? "—")</td>
+                                    <td>@v.Detail</td>
+                                    <td class="numero">@(v.Debit == 0m ? "" : V(v.Debit))</td>
+                                    <td class="numero">@(v.Credit == 0m ? "" : V(v.Credit))</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <td colspan="4">Totales</td>
+                                <td class="numero">@V(r.Voucher.Sum(v => v.Debit))</td>
+                                <td class="numero">@V(r.Voucher.Sum(v => v.Credit))</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            }
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    [Parameter] public RevisionDeNotaDeAjusteDto? Revision { get; set; }
+
+    /// <summary>La nota se puede revisar ahora (lo dice el servidor).</summary>
+    [Parameter] public bool PuedeRevisar { get; set; }
+
+    [Parameter] public bool Revisando { get; set; }
+
+    /// <summary>Hay cambios sin guardar en las líneas: no se revisa.</summary>
+    [Parameter] public bool Sucia { get; set; }
+
+    [Parameter] public bool HayLineas { get; set; }
+
+    [Parameter] public EventCallback AlRevisar { get; set; }
+
+    private static string V(decimal valor) => FormatoDelEstadoDeCuenta.Valor(valor, true);
+}

@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Accounting.Documents;
 using IngenIA365ERP.Application.Accounting.VoucherTypes;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -67,37 +68,40 @@ internal static class CuentaContableDeLaNota
 {
     public const string CodigoNoHabilitada = "Lending.Adjustment.AccountNotEnabled";
 
-    public static async Task<Error?> NoHabilitadaAsync(IApplicationDbContext db, Guid cuenta, CancellationToken ct)
+    public static async Task<Error?> NoHabilitadaAsync(IApplicationDbContext db, ILectorDeParametros lector, Guid cuenta, DateOnly fecha, CancellationToken ct)
     {
+        // 2026-12-20: con «Ajustes.CualquierCuentaDelPlan» la nota usa cualquier auxiliar del plan, y sus saldos se leen igual.
+        var cualquierCuenta = await CuentaDeAjuste.CualquierCuentaDelPlanAsync(lector, fecha, ct);
         var habilitada = await db.ChartOfAccounts.AsNoTracking()
-            .AnyAsync(c => c.PublicId == cuenta && !c.IsDeleted && (c.EnabledModules & AccountingModules.Adjustments) == AccountingModules.Adjustments, ct);
+            .AnyAsync(c => c.PublicId == cuenta && !c.IsDeleted
+                && (cualquierCuenta ? c.IsMovement : (c.EnabledModules & AccountingModules.Adjustments) == AccountingModules.Adjustments), ct);
         return habilitada ? null : new Error(CodigoNoHabilitada, "La cuenta no existe o no está habilitada para «Ajustes de cartera» en el plan de cuentas.");
     }
 }
 
-public sealed class AdjustmentEntryBalancesQueryHandler(IApplicationDbContext db, ISender mediador)
+public sealed class AdjustmentEntryBalancesQueryHandler(IApplicationDbContext db, ILectorDeParametros lector, ISender mediador)
     : IRequestHandler<AdjustmentEntryBalancesQuery, Result<SaldosDeLaLineaDto>>
 {
     public async Task<Result<SaldosDeLaLineaDto>> Handle(AdjustmentEntryBalancesQuery request, CancellationToken ct) =>
-        await CuentaContableDeLaNota.NoHabilitadaAsync(db, request.Account, ct) is { } error
+        await CuentaContableDeLaNota.NoHabilitadaAsync(db, lector, request.Account, request.Date, ct) is { } error
             ? Result.Failure<SaldosDeLaLineaDto>(error)
             : await mediador.Send(new EntryBalancesQuery(request.Account, request.Date, request.Person, request.CrossType, request.CrossNumber, request.CostCenter), ct);
 }
 
-public sealed class AdjustmentEntryThirdPartiesQueryHandler(IApplicationDbContext db, ISender mediador)
+public sealed class AdjustmentEntryThirdPartiesQueryHandler(IApplicationDbContext db, ILectorDeParametros lector, ISender mediador)
     : IRequestHandler<AdjustmentEntryThirdPartiesQuery, Result<PagedList<TerceroConSaldoDto>>>
 {
     public async Task<Result<PagedList<TerceroConSaldoDto>>> Handle(AdjustmentEntryThirdPartiesQuery request, CancellationToken ct) =>
-        await CuentaContableDeLaNota.NoHabilitadaAsync(db, request.Account, ct) is { } error
+        await CuentaContableDeLaNota.NoHabilitadaAsync(db, lector, request.Account, request.Date, ct) is { } error
             ? Result.Failure<PagedList<TerceroConSaldoDto>>(error)
             : await mediador.Send(new EntryThirdPartiesQuery(request.Account, request.Date, request.Search, request.Page, request.PageSize), ct);
 }
 
-public sealed class AdjustmentEntryCrossDocumentsQueryHandler(IApplicationDbContext db, ISender mediador)
+public sealed class AdjustmentEntryCrossDocumentsQueryHandler(IApplicationDbContext db, ILectorDeParametros lector, ISender mediador)
     : IRequestHandler<AdjustmentEntryCrossDocumentsQuery, Result<IReadOnlyList<DocumentoCruceConSaldoDto>>>
 {
     public async Task<Result<IReadOnlyList<DocumentoCruceConSaldoDto>>> Handle(AdjustmentEntryCrossDocumentsQuery request, CancellationToken ct) =>
-        await CuentaContableDeLaNota.NoHabilitadaAsync(db, request.Account, ct) is { } error
+        await CuentaContableDeLaNota.NoHabilitadaAsync(db, lector, request.Account, request.Date, ct) is { } error
             ? Result.Failure<IReadOnlyList<DocumentoCruceConSaldoDto>>(error)
             : await mediador.Send(new EntryCrossDocumentsQuery(request.Account, request.Person, request.Date, request.OnlyOpen, request.Take), ct);
 }

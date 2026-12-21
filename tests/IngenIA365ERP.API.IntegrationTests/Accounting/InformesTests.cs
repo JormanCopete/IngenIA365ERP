@@ -262,6 +262,31 @@ public class InformesTests(CentralIdentityApiFixture fx)
     }
 
     /// <summary>
+    /// 2026-12-20: el libro auxiliar con «Mostrar movimientos de cada cuenta» se ve con <c>Accounting.Reports.View</c>, pero el archivo
+    /// —que no tiene el tope de la pantalla— exige <c>Accounting.Reports.Export</c> como cualquier otra exportación.
+    /// </summary>
+    [Fact]
+    public async Task Exportar_el_libro_con_los_movimientos_de_cada_cuenta_exige_el_permiso_de_exportar()
+    {
+        var ctx = await PrepararAsync(fx);
+        using var http = fx.CreateClient();
+        var consulta = $"/api/reports/accounting/ledger?showEntries=true&accountFrom={HonorariosPorPagar}&accountTo={HonorariosPorPagar}";
+
+        var pantalla = await EnviarAsync(http, ctx.TokenSoloLectura, HttpMethod.Get, consulta + "&format=json", null);
+        pantalla.StatusCode.Should().Be(HttpStatusCode.OK, $"Reports.View alcanza para verlo: «{await pantalla.Content.ReadAsStringAsync()}»");
+
+        var archivo = await EnviarAsync(http, ctx.TokenSoloLectura, HttpMethod.Get, consulta + "&format=xlsx", null);
+        archivo.StatusCode.Should().Be(HttpStatusCode.NotFound, "sin Reports.Export el detalle no se descarga");
+
+        var admin = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Get, consulta + "&format=xlsx", null);
+        admin.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await admin.Content.ReadAsByteArrayAsync()).Should().NotBeEmpty();
+
+        var sinCuenta = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Get, "/api/reports/accounting/ledger?showEntries=true&format=json", null);
+        (await CodigoDeErrorAsync(sinCuenta)).Should().Be("Accounting.Report.DetailNeedsAccount");
+    }
+
+    /// <summary>
     /// Las trece vistas de <c>/api/reports/accounting</c> (más el auxiliar abierto en la cuenta que sólo
     /// la Principal movió) con el usuario asignado a la sucursal Norte: en ninguna aparece el importe del
     /// comprobante de la Principal, ni solo ni sumado con el de Norte.

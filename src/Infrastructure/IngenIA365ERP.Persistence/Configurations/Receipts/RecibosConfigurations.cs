@@ -34,6 +34,7 @@ public class CashOperationConfiguration : IEntityTypeConfiguration<CashOperation
         builder.Property(e => e.MeansJson).IsRequired();
         builder.Property(e => e.ImputationJson).IsRequired();
         builder.Property(e => e.BackdateReason).HasMaxLength(500);
+        builder.Property(e => e.Notes).HasMaxLength(500);
         builder.HasIndex(e => e.CashSessionId).HasDatabaseName($"IX_{Tabla}_CashSessionId");
         builder.HasIndex(e => e.PayerPersonId).HasDatabaseName($"IX_{Tabla}_PayerPersonId");
         builder.HasIndex(e => e.ReceiptId).HasDatabaseName($"IX_{Tabla}_ReceiptId");
@@ -69,6 +70,7 @@ public class ReceiptConfiguration : IEntityTypeConfiguration<Receipt>
         builder.Property(e => e.BackdatedReason).HasMaxLength(500);
         builder.Property(e => e.InputsHash).HasMaxLength(64).IsRequired();
         builder.Property(e => e.VerificationCode).HasMaxLength(40).IsRequired();
+        builder.Property(e => e.Notes).HasMaxLength(500);
         builder.HasIndex(e => new { e.DocumentTypeId, e.Number }).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName($"UK_{Tabla}_DocumentTypeId_Number");
         builder.HasIndex(e => e.OperationKey).IsUnique().HasFilter("[IsDeleted] = 0").HasDatabaseName($"UK_{Tabla}_OperationKey");
         builder.HasIndex(e => new { e.BranchId, e.ValueDate }).HasDatabaseName($"IX_{Tabla}_BranchId_ValueDate");
@@ -126,6 +128,7 @@ public class ReceiptApplicationConfiguration : IEntityTypeConfiguration<ReceiptA
         builder.Property(e => e.ConceptDiscountOptionCode).HasMaxLength(10);
         builder.Property(e => e.ConceptDiscountFraction).Tarifa();
         builder.Property(e => e.ProductNumber).HasMaxLength(40);
+        builder.Property(e => e.ProductName).HasMaxLength(150);
         builder.Property(e => e.CrossDocumentReference).HasMaxLength(60);
         builder.Property(e => e.ModuleVoucherNumber).HasMaxLength(40);
         builder.HasIndex(e => e.ReceiptId).HasDatabaseName($"IX_{Tabla}_ReceiptId");

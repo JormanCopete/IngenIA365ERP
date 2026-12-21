@@ -404,6 +404,8 @@
                             <SfButton CssClass="e-outline" IconCss="e-icons e-trash" Disabled="@(_items.Count == 0 || _procesandoPago.Activa)" OnClick="@QuitarTodo">Quitar todo (Ctrl+Supr)</SfButton>
                             <SfButton CssClass="e-outline" Disabled="@(_pagables is null)" OnClick="@VerDetalleDelMarcado">Ver por dentro (F3)</SfButton>
                             <SfButton CssClass="e-flat" Disabled="@(_items.Count == 0 && _operacion is null)" OnClick="@PedirCancelar">Cancelar (Ctrl+Alt+X)</SfButton>
+                            @* 2026-12-20 (pedido del dueño): las observaciones del recibo, que se imprimen al final. *@
+                            <SfButton CssClass="e-outline" Disabled="@(!PuedeAnotar)" OnClick="@AbrirObservacionesAsync">@(string.IsNullOrWhiteSpace(_operacion?.Notes) ? "Observaciones (F8)" : "Observaciones ✓ (F8)")</SfButton>
                         </div>
                         <DialogoDeCobro Visible="@_mostrarMedios" Titulo="@($"Medios de pago · {TotalItems:N0}")" IdConfirmar="caja-confirmar"
                                         TextoConfirmar="Confirmar el recibo" TextoVolver="Volver a la caja"
@@ -455,7 +457,7 @@
                                 @if (_recibo.ChangeGiven > 0m) { <div class="pos-renglon pos-vueltas"><span>Vueltas</span><span>@V(_recibo.ChangeGiven)</span></div> }
                             </div>
                             <ul class="caja-aplicaciones">
-                                @foreach (var a in _recibo.Applications) { <li>@a.Ordinal. @CajaClient.Destino(a.Target) @a.ProductNumber · @V(a.Amount)@(a.ModuleVoucherNumber is { } c ? $" · comprobante {c}" : "")</li> }
+                                @foreach (var a in _recibo.Applications) { <li>@a.Ordinal. @CajaClient.Destino(a) · @V(a.Amount)@(a.ModuleVoucherNumber is { } c ? $" · comprobante {c}" : "")</li> }
                             </ul>
                             <ul class="caja-aplicaciones">
                                 @foreach (var m in _recibo.Means) { <li>@(m.MeansName ?? m.MeansCode) · @V(m.Amount)@(m.Reference is { Length: > 0 } r ? $" · ref. {r}" : "")</li> }
@@ -525,6 +527,23 @@
     <AprobacionPresenteDeRecaudo Solicitud="_aprobacion.Value" Huella="@_huella" Motivo="Recibo con fecha valor anterior" Aprobada="@(id => ConfirmarAsync(id))"
                                  Cancelada="@(() => _aprobacion = null)" />
 }
+
+@* 2026-12-20 (pedido del dueño): «Observaciones (F8)», hasta 500 caracteres; se guardan en la operación y al confirmar pasan al recibo. *@
+<SfDialog @bind-Visible="_observacionesVisibles" Header="Observaciones del recibo" Width="520px" IsModal="true" ShowCloseIcon="true">
+    <DialogTemplates>
+        <Content>
+            <IndicadorDeCarga Cargando="@_guardandoObservaciones.Activa">
+                <textarea class="e-input" rows="5" maxlength="@CajaClient.LargoDeObservaciones" data-ayuda="Observaciones del recibo, hasta 500 caracteres: se imprimen al final en la tirilla y en la carta."
+                          value="@_observacionesEnEdicion" @oninput="@(e => _observacionesEnEdicion = e.Value?.ToString())"></textarea>
+                <p class="texto-tenue">@((_observacionesEnEdicion?.Length ?? 0).ToString("N0")) de @CajaClient.LargoDeObservaciones caracteres. Se imprimen al final del recibo, en la tirilla y en la carta.</p>
+            </IndicadorDeCarga>
+        </Content>
+        <FooterTemplate>
+            <SfButton CssClass="e-primary" Disabled="@_guardandoObservaciones.Activa" OnClick="@GuardarObservacionesAsync">Guardar</SfButton>
+            <SfButton CssClass="e-flat" OnClick="@(() => _observacionesVisibles = false)">Cancelar</SfButton>
+        </FooterTemplate>
+    </DialogTemplates>
+</SfDialog>
 
 <SfDialog @bind-Visible="_confirmarCancelar" Header="Cancelar la operación" Width="420px" IsModal="true" ShowCloseIcon="true">
     <DialogTemplates>
@@ -735,7 +754,7 @@
         try
         {
             _registroDeTeclas = await JS.InvokeAsync<int>("ingeniaTeclado.registrar", _referencia,
-                new[] { "F2", "F3", "F4", "F6", "F7", "F10", "Ctrl+Alt+X", "Ctrl+Delete", "Ctrl+P", "Ctrl+Shift+P", "Enter" });
+                new[] { "F2", "F3", "F4", "F6", "F7", "F8", "F10", "Ctrl+Alt+X", "Ctrl+Delete", "Ctrl+P", "Ctrl+Shift+P", "Enter" });
         }
         catch (JSException ex)
         {
@@ -1593,6 +1612,38 @@
 
     private string? _errorDeSesion;
     private TablaDeComandos? _comandos;
+
+    // 2026-12-20 (pedido del dueño): «Observaciones (F8)».
+    private bool _observacionesVisibles;
+    private string? _observacionesEnEdicion;
+    private readonly EstadoDeCarga _guardandoObservaciones = new();
+    private bool PuedeAnotar => _pagables is not null && _recibo is null && !_procesandoPago.Activa;
+
+    private Task AbrirObservacionesAsync()
+    {
+        if (!PuedeAnotar) return Task.CompletedTask;
+        _observacionesEnEdicion = _operacion?.Notes;
+        _observacionesVisibles = true;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Guarda las observaciones en la operación en preparación (la crea si aún no existe); al confirmar pasan al recibo.</summary>
+    private async Task GuardarObservacionesAsync()
+    {
+        if (_recibo is not null) { _observacionesVisibles = false; return; }
+        var texto = _observacionesEnEdicion?.Trim();
+        if (texto is { Length: > CajaClient.LargoDeObservaciones })
+        {
+            await Notification.WarningAsync($"Las observaciones admiten hasta {CajaClient.LargoDeObservaciones} caracteres.");
+            return;
+        }
+        using var carga = _guardandoObservaciones.Iniciar();
+        if (!await AsegurarOperacionAsync()) return;
+        var r = await Cliente.ObservacionesAsync(_operacion!.PublicId, texto, new ClaveDeOperacion());
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar las observaciones."); return; }
+        _operacion = r.Value;
+        _observacionesVisibles = false;
+    }
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Today);
 
     /// <summary>Una sola simulación a la vez: dos PUT de la misma operación chocaban por concurrencia (500 en producción el 2026-11-17).</summary>
@@ -1609,6 +1660,8 @@
             PorQueNo: () => _pagables is null ? "Busque primero a la persona." : "La persona no tiene nada que cancelar."),
         new("F6", "repartir", () => { Repartir(); return Task.CompletedTask; }, () => _items.Count > 0 && _recibo is null && _valorRecibido is > 0m,
             PorQueNo: () => _items.Count == 0 ? "Elija primero lo que se va a pagar." : "Escriba el valor que entrega la persona."),
+        new("F8", "observaciones", AbrirObservacionesAsync, () => PuedeAnotar,
+            PorQueNo: () => _recibo is not null ? "El recibo ya quedó registrado." : "Elija primero a la persona."),
         new("F10", "cobrar", F10Async, () => _recibo is null && _items.Count > 0 && !_procesandoPago.Activa,
             PorQueNo: () => _recibo is not null || _procesandoPago.Activa ? null : "Elija primero lo que se va a pagar."),
         new("Ctrl+Delete", "quitar todo", () => { QuitarTodo(); return Task.CompletedTask; }, () => _recibo is null && _items.Count > 0 && !_procesandoPago.Activa,

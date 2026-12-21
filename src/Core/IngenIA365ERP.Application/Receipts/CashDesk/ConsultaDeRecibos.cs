@@ -253,7 +253,7 @@ public static class ConsultaDeRecibos
                             orderby m.Ordinal
                             select new { m.ReceiptId, p.Name, m.Amount }).ToListAsync(ct);
         var aplicaciones = await db.ReceiptApplications.AsNoTracking().Where(a => ids.Contains(a.ReceiptId)).OrderBy(a => a.Ordinal)
-            .Select(a => new { a.ReceiptId, a.Target, a.ProductNumber, a.InstallmentNumber, a.MiscConceptId, a.AdvanceDiscount, a.Amount }).ToListAsync(ct);
+            .Select(a => new { a.ReceiptId, a.Target, a.ProductNumber, a.ProductName, a.InstallmentNumber, a.MiscConceptId, a.AdvanceDiscount, a.Amount }).ToListAsync(ct);
         var conceptos = await db.MiscConcepts.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Code, ct);
         var mediosPorRecibo = medios.ToLookup(m => m.ReceiptId);
         var aplicacionesPorRecibo = aplicaciones.ToLookup(a => a.ReceiptId);
@@ -265,10 +265,10 @@ public static class ConsultaDeRecibos
             var losMedios = string.Join(" + ", mediosPorRecibo[r.Id].GroupBy(m => m.Name).Select(g => $"{g.Key} {Monto(g.Sum(x => x.Amount))}"));
             var losProductos = string.Join(" · ", aplicacionesPorRecibo[r.Id].Select(a =>
             {
-                var producto = masked ? RecibosDeCaja.Enmascarar(a.ProductNumber) : a.ProductNumber;
+                // Decisión del dueño del 2026-12-20: el nombre del producto y el número completo, también con pagador tercero.
                 var texto = a.Target == ApplicationTarget.MiscConcept && a.MiscConceptId is { } mc
-                    ? $"Concepto {conceptos.GetValueOrDefault(mc)}"
-                    : $"{Destino(a.Target)} {producto}".Trim();
+                    ? a.ProductName ?? $"Concepto {conceptos.GetValueOrDefault(mc)}"
+                    : $"{a.ProductName ?? Destino(a.Target)} {a.ProductNumber}".Trim();
                 return a.InstallmentNumber is { } n ? $"{texto} cuota {n}" : texto;
             }));
             return new FilaDeReciboDto(r.PublicId, r.Number, r.Status, r.Channel, r.ValueDate, r.RegisteredAt, pagador?.PublicId ?? Guid.Empty,
@@ -473,14 +473,13 @@ public sealed class ExportReceiptsQueryHandler(IApplicationDbContext db, IAlcanc
         foreach (var l in lineas)
         {
             var id = porPublico[l.PublicId];
-            var masked = porId[id].PayerIsThirdParty;
             var resaltar = l.Status != ReceiptState.Valid;
             foreach (var a in aplicacionesPorRecibo[id].OrderBy(a => a.Ordinal))
             {
-                var producto = masked ? RecibosDeCaja.Enmascarar(a.ProductNumber) : a.ProductNumber;
+                // Decisión del dueño del 2026-12-20: el nombre del producto y el número completo, también con pagador tercero.
                 var texto = a.Target == ApplicationTarget.MiscConcept && a.MiscConceptId is { } mc
-                    ? $"Concepto {conceptos.GetValueOrDefault(mc)}"
-                    : $"{ConsultaDeRecibos.Destino(a.Target)} {producto}{(a.InstallmentNumber is { } n ? $" cuota {n}" : "")}".Trim();
+                    ? a.ProductName ?? $"Concepto {conceptos.GetValueOrDefault(mc)}"
+                    : $"{a.ProductName ?? ConsultaDeRecibos.Destino(a.Target)} {a.ProductNumber}{(a.InstallmentNumber is { } n ? $" cuota {n}" : "")}".Trim();
                 filas.Add(new FilaExportable([l.Number, l.ValueDate, l.PayerName, l.Cashier, ConsultaDeRecibos.Estado(l.Status), "Producto", texto,
                     a.ModuleVoucherNumber, a.Amount, a.AdvanceDiscount ?? 0m], Resaltada: resaltar));
             }
@@ -551,14 +550,15 @@ public sealed class GetReceiptFilterOptionsQueryHandler(IApplicationDbContext db
 /// <summary><c>GET /api/receipts/receipts/{id}/detail</c> (<c>Receipts.Receipt.View</c>): el recibo completo para la ventana de detalle. (nuevo)</summary>
 public sealed record GetReceiptDetailQuery(Guid PublicId) : IRequest<Result<DetalleDeReciboDto>>;
 
-public sealed class GetReceiptDetailQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null)
+public sealed class GetReceiptDetailQueryHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance, IngenIA365ERP.Application.Common.Impresos.UsuarioEnImpresos? usuarios = null,
+    NombresDeProductosDeRecaudo? nombresDeProductos = null)
     : IRequestHandler<GetReceiptDetailQuery, Result<DetalleDeReciboDto>>
 {
     public async Task<Result<DetalleDeReciboDto>> Handle(GetReceiptDetailQuery request, CancellationToken ct)
     {
         var r = await RecibosDeCaja.VisibleAsync(db, alcance, request.PublicId, ct);
         if (r is null) return Result.Failure<DetalleDeReciboDto>(ErroresDeRecaudo.NoEncontrado("El recibo"));
-        var documento = await GetReceiptDocumentQueryHandler.ModeloAsync(db, r, FormatoDeRecibo.Letter, false, ct, usuarios);
+        var documento = await GetReceiptDocumentQueryHandler.ModeloAsync(db, r, FormatoDeRecibo.Letter, false, ct, usuarios, nombresDeProductos);
         var pagador = await db.People.AsNoTracking().IgnoreQueryFilters().Where(p => p.Id == r.PayerPersonId).Select(p => p.PublicId).FirstAsync(ct);
         var productos = await db.ReceiptApplications.AsNoTracking().Where(a => a.ReceiptId == r.Id).OrderBy(a => a.Ordinal)
             .Select(a => new ProductoDelReciboDto(a.Ordinal, a.Target, a.ProductPublicId, a.Status)).ToListAsync(ct);

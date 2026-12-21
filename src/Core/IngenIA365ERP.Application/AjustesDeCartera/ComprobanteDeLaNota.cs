@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,7 +35,8 @@ public sealed record PuenteDeLasBajas(int Ordinal, string? Cuenta, Error? Fallo)
 /// va como de Recaudo (<see cref="PostingLine.Module"/>): basta que la cuenta esté habilitada para Recaudo. Sin líneas contables ni valor que pase entre personas no hay
 /// comprobante: los recibos y los saldos se saldan entre sí. No guarda. (nuevo)
 /// </summary>
-public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnRecaudo recaudo, ResolutorDeLaMatriz resolutor, ResolutorDeReglasDeCartera cartera)
+public sealed class ComprobanteDeLaNota(
+    IApplicationDbContext db, IAjustesEnRecaudo recaudo, ResolutorDeLaMatriz resolutor, ResolutorDeReglasDeCartera cartera, ILectorDeParametros lector)
 {
     public const string TipoDeOrigen = "AdjustmentNote";
     private const int LargoDeDetalle = 200;
@@ -117,7 +119,12 @@ public sealed class ComprobanteDeLaNota(IApplicationDbContext db, IAjustesEnReca
         }
 
         var solicitud = new PostingRequest(tipoDeComprobante, nota.ValueDate, descripcion,
-            new AccountingOrigin(ModuloContable.Ajustes, TipoDeOrigen, nota.PublicId), lineas);
+            new AccountingOrigin(ModuloContable.Ajustes, TipoDeOrigen, nota.PublicId), lineas)
+        {
+            // 2026-12-20: «Ajustes.CualquierCuentaDelPlan» en «Sí» a la fecha valor: las cuentas de la nota (no el puente, que va como de Recaudo) pueden
+            // estar inactivas o no habilitadas para Ajustes; siguen siendo de movimiento.
+            CualquierCuentaEnAjustes = await CuentaDeAjuste.CualquierCuentaDelPlanAsync(lector, nota.ValueDate, ct),
+        };
         return Result.Success<ComprobantePrevisto?>(new ComprobantePrevisto(solicitud, ordinales, vista));
     }
 

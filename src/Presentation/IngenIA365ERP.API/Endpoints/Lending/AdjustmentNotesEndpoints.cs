@@ -78,8 +78,8 @@ public class AdjustmentNotesEndpoints : ICarterModule
             .WithName("Lending_Adjustments_PersonOptions")
             .RequirePermission(Leer);
 
-        g.MapGet("/accounts", async (string? search, int? take, ISender sender, CancellationToken ct) =>
-                await sender.Send(new ListAdjustmentAccountsQuery(search, take ?? 50), ct))
+        g.MapGet("/accounts", async (string? search, int? take, DateOnly? date, ISender sender, CancellationToken ct) =>
+                await sender.Send(new ListAdjustmentAccountsQuery(search, take ?? 50, date), ct))
             .WithName("Lending_Adjustments_Accounts")
             .RequirePermission(Leer);
 

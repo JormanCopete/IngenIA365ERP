@@ -175,7 +175,11 @@ public sealed record CashOperationDto(
     decimal Change,
     bool SourceOfFundsDeclared,
     Guid? ReceiptPublicId,
-    string? ReceiptNumber);
+    string? ReceiptNumber)
+{
+    /// <summary>2026-12-20 (pedido del dueño): las observaciones del recibo («Observaciones (F8)»), hasta 500 caracteres; nulas sin observaciones. (nuevo)</summary>
+    public string? Notes { get; init; }
+}
 
 /// <summary>
 /// Una aplicación del recibo. <see cref="ModuleVoucherPublicId"/> es la operación que devolvió el módulo (FR-044: «el comprobante y el número que devolvió cada
@@ -193,6 +197,12 @@ public sealed record AplicacionDelReciboDto(Guid PublicId, int Ordinal, Applicat
 
     /// <summary>Feature 032: el código de la opción de descuento del concepto. (nuevo)</summary>
     public string? ConceptDiscountOptionCode { get; init; }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): el nombre del producto —la línea de crédito, la de ahorro o aportes, o el concepto vario—; nulo si no se conoce (recibos
+    /// anteriores sin respuesta de Cartera). (nuevo)
+    /// </summary>
+    public string? ProductName { get; init; }
 }
 
 /// <summary>Un medio del recibo.</summary>
@@ -217,4 +227,8 @@ public sealed record ReceiptDto(
     decimal ChangeGiven,
     string VerificationCode,
     IReadOnlyList<AplicacionDelReciboDto> Applications,
-    IReadOnlyList<MedioDelReciboDto> Means);
+    IReadOnlyList<MedioDelReciboDto> Means)
+{
+    /// <summary>2026-12-20 (pedido del dueño): las observaciones del recibo; nulas sin observaciones. (nuevo)</summary>
+    public string? Notes { get; init; }
+}

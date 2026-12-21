@@ -2,7 +2,7 @@
 
 Pantalla `/contabilidad/libro-auxiliar`. Permiso `Accounting.Reports.View`; exportar a Excel, PDF o Word pide `Accounting.Reports.Export`.
 
-## Dos formas de verlo
+## Tres formas de verlo
 
 - **Árbol del plan** (por defecto). Se baja con un clic, nivel por nivel: clase › grupo › cuenta › subcuenta › auxiliar › tercero ›
   documento cruce › comprobante › línea. Cada fila muestra saldo inicial, débitos, créditos y saldo final.
@@ -13,6 +13,18 @@ Pantalla `/contabilidad/libro-auxiliar`. Permiso `Accounting.Reports.View`; expo
   - al final, la fila «Saldo final».
 
   La casilla queda guardada para el usuario: la próxima vez el libro abre como lo dejó.
+- **Mostrar movimientos de cada cuenta** (casilla en los filtros, 2026-12-20). Con una cuenta, un rango de cuentas o una rama, la
+  primera pantalla trae **todas** las cuentas de movimiento del filtro, cada una en un grupo que se abre y se cierra: su código y
+  nombre, «Saldo inicial», cada movimiento con su saldo corrido y las columnas elegidas, y «Saldo final». Al pie, los débitos y
+  créditos de todas (los saldos de cuentas distintas no se suman). Sin filtro de cuenta, la consulta lo pide. En pantalla se ven
+  hasta 20.000 movimientos: con más, el aviso pide acotar las fechas o las cuentas, y Excel, PDF y Word sí lo traen completo.
+  También queda guardada para el usuario.
+
+## Por dónde se va
+
+Cada miga dice qué es: «Clase 1 Activo › Cuenta 1105 Caja › Tercero … › Doc. cruce … › Comprobante …». «‹ Volver a …» sube un
+nivel, y debajo se lee «Está viendo: … · período». La posición queda en la dirección de la página: **Atrás** del navegador sube un
+nivel, y recargar o compartir el enlace abre en el mismo sitio con los mismos filtros.
 
 ## El filtro de cuenta
 
@@ -44,6 +56,12 @@ Un clic en un movimiento abre el comprobante en una ventana, con todas sus líne
 
 - El nodo `entries:<código>` de `GET /api/reports/accounting/ledger` devuelve los movimientos.
 - `onlyMovement=true` cambia la raíz por la lista plana de auxiliares.
+- `showEntries=true` (con `accountFrom`/`accountTo`, `accountPublicId` o `niifItem`) cambia la raíz por los movimientos de cada
+  cuenta, filas con `Nivel`/`Clase` y columnas ocultas `_id`/`_padre`. Sin cuenta: `Accounting.Report.DetailNeedsAccount`; más de
+  20.000 líneas en json: `Accounting.Report.DetailTooLarge`. La exportación queda auditada con `node: "detail"`.
+- Toda respuesta trae `camino`: los pasos hasta el nodo con su nivel, su texto y su nodo, de donde salen las migas.
+- La dirección de la pantalla lleva los filtros, `node` y, bajo un comprobante, `parent` (de dónde se abrió).
 - `columns=` recibe los códigos de `Domain/Accounting/ColumnasDelLibroAuxiliar`, separados por coma.
-- Las preferencias del usuario son `contabilidad.libro-auxiliar.columnas` y `contabilidad.libro-auxiliar.solo-movimiento`.
+- Las preferencias del usuario son `contabilidad.libro-auxiliar.columnas` y `contabilidad.libro-auxiliar.solo-movimiento` y
+  `contabilidad.libro-auxiliar.movimientos-por-cuenta`.
 - La pantalla repite el catálogo de columnas. Lo vigila `LasColumnasDelLibroAuxiliarSonLasMismas`.

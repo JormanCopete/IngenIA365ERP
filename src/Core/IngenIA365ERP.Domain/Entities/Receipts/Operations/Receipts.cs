@@ -68,6 +68,12 @@ public class CashOperation : AuditableEntity
     public Guid? RefundReleasePublicId { get; set; }
 
     public string? RefundReleaseNumber { get; set; }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): las observaciones que el cajero escribe para el recibo («Observaciones (F8)»), hasta 500 caracteres; se copian al recibo al
+    /// confirmar. Nulas sin observaciones. (nuevo)
+    /// </summary>
+    public string? Notes { get; set; }
 }
 
 /// <summary>
@@ -145,6 +151,9 @@ public class Receipt : AuditableEntityLong, IHechoInmutable
     public DateOnly? OriginalValueDate { get; set; }
 
     public string VerificationCode { get; set; } = string.Empty;
+
+    /// <summary>2026-12-20 (pedido del dueño): las observaciones de la operación de caja (<see cref="CashOperation.Notes"/>), impresas al final del recibo. (nuevo)</summary>
+    public string? Notes { get; set; }
 }
 
 /// <summary>
@@ -204,6 +213,12 @@ public class ReceiptApplication : AuditableEntityLong, IHechoInmutable
 
     /// <summary>El número del producto; en un crédito o una cuenta lo informa el contrato al aplicar (escritura única).</summary>
     [EscrituraUnica] public string? ProductNumber { get; set; }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): el nombre del producto al confirmar —la línea de crédito, la línea de ahorro o aportes, o el concepto vario—, que el recibo
+    /// imprime antes del número. Nulo en los recibos anteriores: el documento lo consulta al imprimir. (nuevo)
+    /// </summary>
+    public string? ProductName { get; set; }
 
     public int BeneficiaryPersonId { get; set; }
 

@@ -107,7 +107,7 @@
                     <div class="campo"><span class="texto-tenue">Fecha valor</span> @TextosDeCreditos.Fecha(n.ValueDate)</div>
                     <div class="campo"><span class="texto-tenue">Oficina</span> @n.BranchName</div>
                     <div class="campo"><span class="texto-tenue">Motivo</span> @(n.ReasonName is null ? "—" : $"{n.ReasonCode} · {n.ReasonName}")</div>
-                    <div class="campo"><span class="texto-tenue">Valor</span> @TextosDeCreditos.Pesos(n.TotalAmount)</div>
+                    <div class="campo"><span class="texto-tenue">Valor</span> @V(n.TotalAmount)</div>
                     <div class="campo campo-ancho"><span class="texto-tenue">Descripción</span> @n.Description</div>
                     <div class="campo"><span class="texto-tenue">Preparó</span> @n.PreparedBy</div>
                     <div class="campo"><span class="texto-tenue">Soporte</span> @(n.SupportAttachmentPublicId is null ? "No" : "Sí")</div>
@@ -166,8 +166,9 @@
                                         @if (PuedeEditar)
                                         {
                                             <div class="celda-con-boton">
-                                                <button type="button" class="enlace texto-cortado" @onclick="@(() => BuscarPersona(indice))" title="Elegir o cambiar la persona (F4)">
-                                                    @(f.PersonPublicId is null ? "Elegir persona" : f.PersonDocument)
+                                                <button type="button" class="enlace persona-de-la-linea" @onclick="@(() => BuscarPersona(indice))" title="Elegir o cambiar la persona (F4)">
+                                                    @if (f.PersonPublicId is null) { <span>Elegir persona</span> }
+                                                    else { <span class="texto-cortado">@f.PersonDocument</span><span class="texto-cortado texto-tenue">@f.PersonName</span> }
                                                 </button>
                                                 @if (f.PersonPublicId is not null)
                                                 {
@@ -177,7 +178,7 @@
                                         }
                                         else
                                         {
-                                            <span class="texto-cortado">@f.PersonDocument</span>
+                                            <span class="texto-cortado">@f.PersonDocument</span><span class="texto-cortado texto-tenue">@f.PersonName</span>
                                         }
                                     </td>
                                     @if (PuedeEditar)
@@ -227,8 +228,8 @@
                                         <td title="@TextosDeNotasDeAjuste.Operacion(f.Kind, f.Operation)"><span class="texto-cortado">@TextosDeNotasDeAjuste.Clase(f.Kind)</span></td>
                                         <td title="@(f.Descripcion + CruceTexto(f))"><span class="texto-cortado">@f.Descripcion@CruceTexto(f)</span></td>
                                         <td><span class="texto-cortado">@Modalidad(f)</span></td>
-                                        <td class="numero">@(TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? TextosDeCreditos.Pesos(f.Amount ?? 0m) : "")</td>
-                                        <td class="numero">@(TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? "" : TextosDeCreditos.Pesos(f.Amount ?? 0m))</td>
+                                        <td class="numero">@(TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? V(f.Amount ?? 0m) : "")</td>
+                                        <td class="numero">@(TextosDeNotasDeAjuste.VaAlDebito(f.Kind, f.Operation) ? "" : V(f.Amount ?? 0m))</td>
                                         <td title="@f.Detail"><span class="texto-cortado">@f.Detail</span></td>
                                         <td><span class="texto-cortado">@(f.ReceiptNumber ?? "—")</span></td>
                                     }
@@ -248,19 +249,9 @@
                                 }
                             }
                         </tbody>
-                        @if (_filas.Count > 0)
-                        {
-                            <tfoot>
-                                <tr>
-                                    <td colspan="5"><b>Totales</b> @(TotalDebitos == TotalCreditos ? "" : $"· diferencia {TextosDeCreditos.Pesos(TotalCreditos - TotalDebitos)}")</td>
-                                    <td class="numero"><b>@TextosDeCreditos.Pesos(TotalDebitos)</b></td>
-                                    <td class="numero"><b>@TextosDeCreditos.Pesos(TotalCreditos)</b></td>
-                                    <td colspan="2"></td>
-                                </tr>
-                            </tfoot>
-                        }
                     </table>
                 </div>
+                @if (_filas.Count > 0) { <PieDeLaNotaDeAjuste Debitos="@TotalDebitos" Creditos="@TotalCreditos" Lineas="@_filas.Count" /> }
                 @if (PuedeEditar)
                 {
                     @* Enter (o Tab) en el último campo de la última línea llega aquí: abre la línea nueva y deja el cursor en ella. *@
@@ -283,81 +274,8 @@
         @* --------------------------------------------------------------------------------------------- la revisión -- *@
         @if (nota.Actions.CanReview || _revision is not null)
         {
-            <div class="info-card">
-                <div class="page-header">
-                    <h4>Revisión</h4>
-                    @if (nota.Actions.CanReview)
-                    {
-                        <SfButton CssClass="e-outline" IconCss="e-icons e-check" Disabled="@(_revisando.Activa || _sucia || _filas.Count == 0)" OnClick="@RevisarAsync">Revisar</SfButton>
-                    }
-                </div>
-                @if (_sucia) { <p class="texto-tenue">Guarde las líneas antes de revisar.</p> }
-                <IndicadorDeCarga Cargando="@_revisando.Activa" Texto="Revisando con todas las reglas…">
-                    @if (_revision is { } r)
-                    {
-                        <p class="@(r.CanSubmit ? "aviso aviso-ok" : "aviso aviso-error")">
-                            @(r.CanSubmit ? "La nota cumple todas las reglas: puede enviarla a aprobar." : "La nota tiene problemas que bloquean: corríjalos y vuelva a revisar.")
-                            @(r.Simulated ? " Los recibos y saldos se ensayaron sin guardar nada." : "")
-                        </p>
-                        @if (r.Problems.Count > 0)
-                        {
-                            <h5>Problemas</h5>
-                            <ul>
-                                @foreach (var p in r.Problems)
-                                {
-                                    <li class="@(p.Blocking ? "texto-error" : "texto-alerta")">@(p.Line is { } l ? $"Línea {l}: " : "")@p.Message</li>
-                                }
-                            </ul>
-                        }
-                        <h5>Cuadre por persona</h5>
-                        <div class="tabla-desplazable">
-                            <table class="data-grid">
-                                <thead><tr><th>Persona</th><th class="numero">Débitos</th><th class="numero">Créditos</th><th class="numero">Diferencia</th></tr></thead>
-                                <tbody>
-                                    @foreach (var p in r.Persons)
-                                    {
-                                        <tr>
-                                            <td>@p.Document · @p.Name</td>
-                                            <td class="numero">@TextosDeCreditos.Pesos(p.Debits)</td>
-                                            <td class="numero">@TextosDeCreditos.Pesos(p.Credits)</td>
-                                            <td class="numero">@(p.Difference == 0m ? "—" : TextosDeCreditos.Pesos(p.Difference))</td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                        @if (r.Receipts.Count > 0)
-                        {
-                            <h5>Recibos sin caja que se emitirán</h5>
-                            <ul>
-                                @foreach (var rc in r.Receipts) { <li>@rc.PersonName: @TextosDeCreditos.Pesos(rc.Amount) en @rc.Parts parte(s)</li> }
-                            </ul>
-                        }
-                        @if (r.Voucher.Count > 0)
-                        {
-                            <h5>Comprobante @(r.VoucherTypeCode ?? "") que saldría</h5>
-                            <div class="tabla-desplazable">
-                                <table class="data-grid">
-                                    <thead><tr><th>Cuenta</th><th>Tercero</th><th>Cruce</th><th>Detalle</th><th class="numero">Débito</th><th class="numero">Crédito</th></tr></thead>
-                                    <tbody>
-                                        @foreach (var v in r.Voucher)
-                                        {
-                                            <tr>
-                                                <td>@v.AccountCode · @v.AccountName @(v.IsBridge ? "(puente)" : "")</td>
-                                                <td>@(v.ThirdParty ?? "—")</td>
-                                                <td>@(v.CrossDocument ?? "—")</td>
-                                                <td>@v.Detail</td>
-                                                <td class="numero">@(v.Debit == 0m ? "" : TextosDeCreditos.Pesos(v.Debit))</td>
-                                                <td class="numero">@(v.Credit == 0m ? "" : TextosDeCreditos.Pesos(v.Credit))</td>
-                                            </tr>
-                                        }
-                                    </tbody>
-                                </table>
-                            </div>
-                        }
-                    }
-                </IndicadorDeCarga>
-            </div>
+            <RevisionDeNotaDeAjuste Revision="@_revision" PuedeRevisar="@nota.Actions.CanReview" Revisando="@_revisando.Activa" Sucia="@_sucia"
+                                    HayLineas="@(_filas.Count > 0)" AlRevisar="@RevisarAsync" />
         }
 
         @* ----------------------------------------------------------------------------------------------- acciones -- *@
@@ -485,6 +403,9 @@
     private readonly LecturaDeSaldosDeLinea _lectura = new();
     private List<TipoCruceDto> _tiposDeCruce = [];
     private ClaveDeOperacion _claveDeEncabezado = new(), _claveDeLineas = new(), _claveDeRevision = new(), _claveDeAccion = new();
+
+    /// <summary>2026-12-20 (pedido del dueño): las cifras de la nota sin «$» ni «COP».</summary>
+    private static string V(decimal valor) => FormatoDelEstadoDeCuenta.Valor(valor, true);
 
     private bool PuedeEditar => _nota is null ? true : _nota.Actions.CanEdit;
 
@@ -922,7 +843,7 @@
     private async Task CompletarReglasAsync(Fila f)
     {
         if (f.AccountPublicId is not { } cuenta || _cuentas.Any(c => c.PublicId == cuenta) || string.IsNullOrWhiteSpace(f.AccountCode)) return;
-        var r = await Notas.CuentasAsync(f.AccountCode, 50);
+        var r = await Notas.CuentasAsync(f.AccountCode, 50, fecha: _fecha);
         if (!r.IsSuccess || r.Value?.FirstOrDefault(c => c.PublicId == cuenta) is not { } leida) return;
         _cuentas.Add(leida);
         if (f.AccountPublicId == cuenta) f.Cuenta = Convertir(leida);
@@ -934,7 +855,7 @@
     /// <summary>El buscador de cuentas de la grilla busca entre las que una nota puede usar, con el permiso de Cartera.</summary>
     private async Task<IReadOnlyList<CuentaBuscadaDto>> BuscarCuentasAsync(string termino, CancellationToken ct)
     {
-        var r = await Notas.CuentasAsync(termino, 50, ct);
+        var r = await Notas.CuentasAsync(termino, 50, ct, _fecha);
         return r.IsSuccess && r.Value is { } cuentas ? cuentas.Select(Convertir).ToList() : [];
     }
 
@@ -1007,7 +928,7 @@
 
     private static RenderFragment Saldo(string rotulo, decimal valor, string? titulo = null) => __builder =>
     {
-        <span class="saldo-en-linea" title="@titulo">@rotulo <strong class="@(valor < 0 ? "texto-peligro" : null)">@TextosDeCreditos.Pesos(valor)</strong></span>
+        <span class="saldo-en-linea" title="@titulo">@rotulo <strong class="@(valor < 0 ? "texto-peligro" : null)">@V(valor)</strong></span>
     };
 
     /// <summary>El producto de la línea entre los que se leyeron de la persona.</summary>
@@ -1073,11 +994,11 @@
         if (efecto != 0m)
         {
             var queda = x.Balance + efecto;
-            <span class="@(queda < 0 ? "texto-peligro" : null)" title="Con todas las líneas de la nota sobre este producto">Quedaría <strong>@TextosDeCreditos.Pesos(queda)</strong></span>
+            <span class="@(queda < 0 ? "texto-peligro" : null)" title="Con todas las líneas de la nota sobre este producto">Quedaría <strong>@V(queda)</strong></span>
             if (queda < 0)
             {
                 <span class="texto-alerta">
-                    @(f.Kind == "Loan" ? $"Sobran {TextosDeCreditos.Pesos(-queda)}: quedarían como saldo a favor." : "La nota usa más de lo que hay.")
+                    @(f.Kind == "Loan" ? $"Sobran {V(-queda)}: quedarían como saldo a favor." : "La nota usa más de lo que hay.")
                 </span>
             }
         }
@@ -1201,7 +1122,7 @@
             if (efecto != 0m)
             {
                 var queda = saldo + efecto;
-                <span class="@(queda < 0 ? "texto-peligro" : null)" title="@($"El saldo de {nivel} con todas las líneas de la nota")">Quedaría <strong>@TextosDeCreditos.Pesos(queda)</strong></span>
+                <span class="@(queda < 0 ? "texto-peligro" : null)" title="@($"El saldo de {nivel} con todas las líneas de la nota")">Quedaría <strong>@V(queda)</strong></span>
                 if (queda < 0 && efecto < 0)
                 {
                     <span class="texto-alerta">Sobregira la naturaleza @s.NaturalezaTexto de @nivel (sólo aviso)</span>
@@ -1425,7 +1346,7 @@
     {
         if (_nota is not { } nota || _dialogo is null) return;
         var motivo = await _dialogo.PedirAsync($"Aprobar la nota {nota.Number}",
-            $"Se aplica entera: recibos, saldos y el comprobante contable por {TextosDeCreditos.Pesos(nota.TotalAmount)}. Si algo cambió desde la revisión, no se aplica nada.",
+            $"Se aplica entera: recibos, saldos y el comprobante contable por {V(nota.TotalAmount)}. Si algo cambió desde la revisión, no se aplica nada.",
             "Aprobar y aplicar", conMotivo: false, peligro: false);
         if (motivo is null) return;
         using var carga = _accion.Iniciar();

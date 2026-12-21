@@ -86,6 +86,40 @@ public class AccountLineRulesTests
         Codigos(Cuenta(modulos: AccountingModules.Accounting | AccountingModules.Payroll), Linea(), Contexto(ModuloContable.Nomina)).Should().BeEmpty();
     }
 
+    // 2026-12-20 (feature 035; parámetro de Cartera «Ajustes.CualquierCuentaDelPlan»): la bandera perdona inactiva y no habilitada sólo en líneas de Ajustes.
+
+    [Fact]
+    public void Regla5_sin_la_bandera_ajustes_rechaza_inactiva_y_no_habilitada()
+    {
+        var ajustes = Contexto(ModuloContable.Ajustes);
+        Codigos(Cuenta(activa: false, modulos: AccountingModules.Adjustments), Linea(), ajustes).Should().Contain("Accounting.Line.AccountInactive");
+        Codigos(Cuenta(modulos: AccountingModules.Accounting), Linea(), ajustes).Should().Contain("Accounting.Line.AccountNotEnabledForModule");
+    }
+
+    [Fact]
+    public void Regla5_con_la_bandera_ajustes_acepta_inactiva_y_no_habilitada_pero_no_la_que_no_es_de_movimiento()
+    {
+        var ajustes = Contexto(ModuloContable.Ajustes) with { CualquierCuentaEnAjustes = true };
+        ajustes.PerdonaCuentaDeAjustes.Should().BeTrue();
+        Codigos(Cuenta(activa: false, modulos: AccountingModules.None), Linea(), ajustes).Should().BeEmpty();
+        Codigos(Cuenta(modulos: AccountingModules.Accounting), Linea(), ajustes).Should().BeEmpty();
+        Codigos(Cuenta(movimiento: false, modulos: AccountingModules.Adjustments), Linea(), ajustes).Should().Contain("Accounting.Line.AccountNotMovement");
+    }
+
+    [Theory]
+    [InlineData(ModuloContable.Recaudo)]
+    [InlineData(ModuloContable.Cartera)]
+    [InlineData(ModuloContable.Contabilidad)]
+    public void Regla5_la_bandera_no_perdona_lineas_de_otro_modulo(string modulo)
+    {
+        // El puente de Recaudo (y lo de Cartera) en el comprobante de la nota se mide con su módulo: el poster cambia el módulo de la línea, no la bandera.
+        var otro = Contexto(modulo) with { CualquierCuentaEnAjustes = true };
+        otro.PerdonaCuentaDeAjustes.Should().BeFalse();
+        Codigos(Cuenta(activa: false, modulos: AccountingModules.Accounting | AccountingModules.Receipts | AccountingModules.Lending), Linea(), otro)
+            .Should().Contain("Accounting.Line.AccountInactive");
+        Codigos(Cuenta(modulos: AccountingModules.Adjustments), Linea(), otro).Should().Contain("Accounting.Line.AccountNotEnabledForModule");
+    }
+
     // ---- regla 6: sucursal ----
 
     [Fact]

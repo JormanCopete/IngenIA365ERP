@@ -1,0 +1,25 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@* 2026-12-20 (pedido del dueño): los totales de la nota de ajuste fuera de la grilla, como el pie del comprobante: débitos, créditos y diferencia, cada cifra
+   entera y aparte, sin «$» ni «COP». Crecen con la cifra (antes iban en el pie de la tabla, en columnas de 7,25rem, y con miles de millones se montaban). *@
+<div class="pie-de-la-nota" aria-live="polite">
+    <span class="cifra-del-pie">Débitos <strong>@V(Debitos)</strong></span>
+    <span class="cifra-del-pie">Créditos <strong>@V(Creditos)</strong></span>
+    <span class="cifra-del-pie @(Diferencia == 0m ? "cuadrado" : "diferencia")">
+        @if (Diferencia == 0m) { <strong>Cuadrada</strong> }
+        else { <text>Diferencia <strong>@V(Math.Abs(Diferencia))</strong> <span class="texto-tenue">@(Diferencia < 0m ? "faltan créditos" : "faltan débitos")</span></text> }
+    </span>
+    <span class="texto-tenue">@Lineas @(Lineas == 1 ? "línea" : "líneas")</span>
+</div>
+
+@code {
+    [Parameter] public decimal Debitos { get; set; }
+
+    [Parameter] public decimal Creditos { get; set; }
+
+    [Parameter] public int Lineas { get; set; }
+
+    /// <summary>Lo que falta para cuadrar: créditos menos débitos (como la decía la grilla).</summary>
+    private decimal Diferencia => Creditos - Debitos;
+
+    private static string V(decimal valor) => FormatoDelEstadoDeCuenta.Valor(valor, true);
+}

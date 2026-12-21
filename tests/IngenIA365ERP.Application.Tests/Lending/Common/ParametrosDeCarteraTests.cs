@@ -112,6 +112,8 @@ public class ParametrosDeCarteraTests
         { "Ajustes.AumentarSaldos", "", [N, L], EntregaDeCartera.K1 },
         { "Ajustes.BajarCuentas", "", [N, L], EntregaDeCartera.K1 },
         { "Ajustes.CrucesEntrePersonas", "false", [N], EntregaDeCartera.K1 },
+        // 2026-12-20 (pedido del dueño): la nota de ajuste acepta cualquier cuenta auxiliar del plan, inactiva o no habilitada; de fábrica, no.
+        { "Ajustes.CualquierCuentaDelPlan", "false", [N], EntregaDeCartera.K1 },
         { "Ajustes.SoporteDesdeMonto", "0", [N], EntregaDeCartera.K1 },
         { "Ajustes.ExigeSoporte", "true", [N], EntregaDeCartera.K1 },
         { "Ajustes.UnSoloComprobante", "false", [N], EntregaDeCartera.K1 },

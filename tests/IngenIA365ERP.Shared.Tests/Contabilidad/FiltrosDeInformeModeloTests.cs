@@ -103,4 +103,19 @@ public class FiltrosDeInformeModeloTests
     [InlineData("from=2026-01-01", "node=x", "from=2026-01-01&node=x")]
     public void Unir_pone_el_ampersand_solo_cuando_hace_falta(string a, string b, string esperado) =>
         FiltrosDeInformeModelo.Unir(a, b).Should().Be(esperado);
+
+    [Fact]
+    public void Mostrar_movimientos_de_cada_cuenta_va_y_vuelve_por_la_query_y_se_copia()
+    {
+        var m = new FiltrosDeInformeModelo { AccountFrom = "1105", AccountTo = "1110", ShowEntries = true };
+
+        var q = m.ToQuery();
+        q.Should().Contain("showEntries=true");
+        var leido = FiltrosDeInformeModelo.DesdeQuery("?" + q);
+        leido.ShowEntries.Should().BeTrue();
+        leido.AccountFrom.Should().Be("1105");
+        leido.Copia().ShowEntries.Should().BeTrue();
+        leido.Cantidad.Should().Be(2, "el rango de cuentas y la casilla");
+        new FiltrosDeInformeModelo().ToQuery().Should().NotContain("showEntries");
+    }
 }

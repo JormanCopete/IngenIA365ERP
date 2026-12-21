@@ -32,4 +32,15 @@ public class PreferenciasDelLibroAuxiliarTests
             new SaveMyPreferencesCommand(new Dictionary<string, string?> { [UserSettingKeys.LibroAuxiliarSoloMovimiento] = valor }));
         Assert.Equal(valida, r.IsValid);
     }
+
+    [Theory]
+    [InlineData("si", true)]
+    [InlineData("no", true)]
+    [InlineData("tal vez", false)]
+    public void Movimientos_por_cuenta_es_si_o_no(string valor, bool valida)
+    {
+        var r = new SaveMyPreferencesCommandValidator().Validate(
+            new SaveMyPreferencesCommand(new Dictionary<string, string?> { [UserSettingKeys.LibroAuxiliarMovimientosPorCuenta] = valor }));
+        Assert.Equal(valida, r.IsValid);
+    }
 }

@@ -217,6 +217,13 @@ public static class DocumentosDeRecaudoReport
                     if (termica) col.Item().PaddingTop(6).Text($"Atendió: {m.Cashier}");
                     else col.Item().PaddingTop(30).Row(r => { Firma(r, "Cajero", m.Cashier); r.ConstantItem(60); Firma(r, "Recibí conforme", m.Payer); });
                 }
+                // 2026-12-20 (pedido del dueño): las observaciones del cajero («Observaciones (F8)»), hasta 500 caracteres, al final y en letra chica; el
+                // texto parte las líneas solo, también una palabra larga sin espacios.
+                if (!string.IsNullOrWhiteSpace(m.Notes))
+                {
+                    col.Item().PaddingTop(4).Text("Observaciones").SemiBold().FontSize(chica);
+                    col.Item().Text(m.Notes.Trim()).FontSize(chica).WrapAnywhere();
+                }
                 col.Item().PaddingTop(6).AlignCenter().Text("Conserve este recibo: es el soporte de su pago.").FontSize(chica);
                 col.Item().AlignCenter().Text($"Código de verificación {m.VerificationCode}").FontSize(chica);
             });

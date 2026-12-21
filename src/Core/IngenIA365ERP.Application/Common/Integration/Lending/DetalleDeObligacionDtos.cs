@@ -103,4 +103,11 @@ public sealed record CuotaDeObligacionDto(
     /// ya empezó y no lleva descuento por pago anticipado. (nuevo)
     /// </summary>
     public bool InCurrentPeriod { get; init; }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): lo que debe una cuota vencida (o que vence hoy) por concepto (<c>ConceptoDeObligacion</c> por nombre: capital, interés
+    /// corriente, mora, seguro, administración, cargos), para mostrar todos sus rubros. Suma <see cref="Owed"/>. Nulo en una por vencer: sus rubros son los
+    /// del plan. Es lectura: no cambia cómo se aplica un pago. (nuevo)
+    /// </summary>
+    public IReadOnlyDictionary<string, decimal>? OwedByConcept { get; init; }
 }

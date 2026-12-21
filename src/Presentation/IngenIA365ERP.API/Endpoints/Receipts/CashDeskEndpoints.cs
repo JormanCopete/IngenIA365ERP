@@ -54,6 +54,10 @@ public class CashDeskEndpoints : ICarterModule
         g.MapPut("/{id:guid}/delivered-by", async (Guid id, QuienEfectuaRequest body, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new SetCashOperationDeliveredByCommand(id, body.DeliveredByPersonPublicId) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Receipts_CashOperations_DeliveredBy").ConClaveDeOperacion().RequirePermission(Registrar);
+        // 2026-12-20 (pedido del dueño): las observaciones del recibo («Observaciones (F8)»), hasta 500 caracteres, mientras la operación está en preparación.
+        g.MapPut("/{id:guid}/notes", async (Guid id, ObservacionesRequest body, HttpContext http, ISender s, CancellationToken ct) =>
+                await s.Send(new SetCashOperationNotesCommand(id, body.Notes) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Receipts_CashOperations_Notes").ConClaveDeOperacion().RequirePermission(Registrar);
         g.MapPost("/{id:guid}/confirm", async (Guid id, HttpContext http, ISender s, CancellationToken ct) =>
                 await s.Send(new ConfirmCashOperationCommand(id)
                 {
@@ -156,4 +160,6 @@ public class CashDeskEndpoints : ICarterModule
     public sealed record DeclaracionRequest(string? Origin, decimal CashAmount, Guid SupportAttachmentPublicId);
 
     public sealed record QuienEfectuaRequest(Guid? DeliveredByPersonPublicId);
+
+    public sealed record ObservacionesRequest(string? Notes);
 }

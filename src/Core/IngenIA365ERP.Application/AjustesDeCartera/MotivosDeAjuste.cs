@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Behaviors;
 using IngenIA365ERP.Application.Common.Catalogos;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Adjustments;
@@ -49,7 +50,7 @@ public sealed class SaveAdjustmentReasonCommandValidator : AbstractValidator<Sav
     }
 }
 
-public sealed class SaveAdjustmentReasonCommandHandler(IApplicationDbContext db, LendingAuditEmitter auditoria)
+public sealed class SaveAdjustmentReasonCommandHandler(IApplicationDbContext db, LendingAuditEmitter auditoria, ILectorDeParametros lector, IDateTimeService reloj)
     : IRequestHandler<SaveAdjustmentReasonCommand, Result<AdjustmentReasonDto>>
 {
     public async Task<Result<AdjustmentReasonDto>> Handle(SaveAdjustmentReasonCommand request, CancellationToken ct)
@@ -71,7 +72,7 @@ public sealed class SaveAdjustmentReasonCommandHandler(IApplicationDbContext db,
         {
             var leida = await db.ChartOfAccounts.AsNoTracking().FirstOrDefaultAsync(a => a.PublicId == c && !a.IsDeleted, ct);
             if (leida is null) return Result.Failure<AdjustmentReasonDto>(new Error(ErroresDeAjustes.CodigoCuentaNoElegible, "La cuenta contable no existe."));
-            if (MotivosDeAjuste.PorQueNoSirve(leida) is { } porQue) return Result.Failure<AdjustmentReasonDto>(ErroresDeAjustes.CuentaNoElegible(leida.Code, porQue));
+            if (MotivosDeAjuste.PorQueNoSirve(leida, await CuentaDeAjuste.CualquierCuentaDelPlanAsync(lector, reloj.HoyLocal, ct)) is { } porQue) return Result.Failure<AdjustmentReasonDto>(ErroresDeAjustes.CuentaNoElegible(leida.Code, porQue));
             cuenta = leida.Id;
         }
 
@@ -101,14 +102,21 @@ public sealed class SaveAdjustmentReasonCommandHandler(IApplicationDbContext db,
 /// <summary>Lo común de los motivos. (nuevo)</summary>
 public static class MotivosDeAjuste
 {
-    /// <summary>Por qué la cuenta no sirve para una nota de ajuste, o nulo si sirve: de movimiento, activa y habilitada para el módulo Ajustes.</summary>
-    public static string? PorQueNoSirve(ChartOfAccount cuenta)
+    /// <summary>
+    /// Por qué la cuenta no sirve para una nota de ajuste, o nulo si sirve: de movimiento, activa y habilitada para el módulo Ajustes. Con
+    /// <paramref name="cualquierCuenta"/> (2026-12-20, «Ajustes.CualquierCuentaDelPlan» en «Sí»; el motivo propone con el mismo criterio que la nota acepta),
+    /// sólo de movimiento.
+    /// </summary>
+    public static string? PorQueNoSirve(ChartOfAccount cuenta, bool cualquierCuenta = false)
     {
         ArgumentNullException.ThrowIfNull(cuenta);
-        if (!cuenta.IsActive) return "está inactiva.";
-        if (!cuenta.IsMovement) return "no es de movimiento.";
-        if (!cuenta.EnabledModules.HasFlag(AccountingModules.Adjustments)) return "no está habilitada para el módulo «Ajustes de cartera» en el plan de cuentas.";
-        return null;
+        return CuentaDeAjuste.Rechazo(cuenta.IsActive, cuenta.IsMovement, cuenta.EnabledModules, cualquierCuenta) switch
+        {
+            RechazoDeCuentaDeAjuste.Inactiva => "está inactiva.",
+            RechazoDeCuentaDeAjuste.NoDeMovimiento => "no es de movimiento.",
+            RechazoDeCuentaDeAjuste.NoHabilitada => "no está habilitada para el módulo «Ajustes de cartera» en el plan de cuentas.",
+            _ => null,
+        };
     }
 
     public static async Task<IReadOnlyList<AdjustmentReasonDto>> DtosAsync(IApplicationDbContext db, IReadOnlyList<AdjustmentReason> motivos, CancellationToken ct)
