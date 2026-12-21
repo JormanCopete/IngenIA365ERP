@@ -169,9 +169,6 @@ public sealed record FilaExportable(IReadOnlyList<object?> Valores, string? Secc
 /// porque la pantalla la lee como texto. (nuevo)
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter))]
-/// <summary>Un paso del camino del libro auxiliar: el nivel («Clase», «Cuenta», «Tercero»…), qué es y el nodo que lo abre.</summary>
-public sealed record PasoDelCamino(string Nivel, string Texto, string? Nodo);
-
 public enum ClaseDeFila
 {
     Detalle = 0,
@@ -180,3 +177,6 @@ public enum ClaseDeFila
     /// <summary>El cierre de un grupo (el saldo final de una cuenta, por ejemplo).</summary>
     Subtotal = 2,
 }
+
+/// <summary>Un paso del camino del libro auxiliar: el nivel («Clase», «Cuenta», «Tercero»…), qué es y el nodo que lo abre.</summary>
+public sealed record PasoDelCamino(string Nivel, string Texto, string? Nodo);
