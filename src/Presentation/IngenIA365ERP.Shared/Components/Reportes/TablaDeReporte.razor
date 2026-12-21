@@ -135,6 +135,22 @@ else
     [Parameter] public bool Incrustada { get; set; }
     [Parameter] public string TextoSinTabla { get; set; } = "Elija los filtros y pulse «Consultar».";
     [Parameter] public string TextoSinFilas { get; set; } = "Sin filas para estos filtros.";
+    /// <summary>
+    /// 2026-12-21: sólo se repinta cuando cambia la tabla (u otro dato que se pinta), no cada vez que se repinta la pantalla. Para un
+    /// informe de miles de filas: sin esto, abrir o cerrar una ventana de la pantalla rehacía la tabla entera. Los delegados
+    /// (<see cref="EsClicable"/>, <see cref="FilaElegida"/>) no cuentan: con esto puesto deben depender sólo de la tabla.
+    /// </summary>
+    [Parameter] public bool SoloSiCambiaLaTabla { get; set; }
+
+    private (TablaReporteDto?, bool, bool, bool, bool, string, string)? _pintada;
+
+    protected override bool ShouldRender() => !SoloSiCambiaLaTabla || _pintada is not { } antes || !ReferenceEquals(antes.Item1, Tabla)
+        || antes.Item2 != FilasClicables || antes.Item3 != MostrarTitulo || antes.Item4 != MostrarNotas || antes.Item5 != Incrustada
+        || antes.Item6 != TextoSinTabla || antes.Item7 != TextoSinFilas;
+
+    // Lo pintado se anota después de pintar: la primera vez Blazor pinta sin preguntarle a ShouldRender.
+    protected override void OnAfterRender(bool firstRender) =>
+        _pintada = (Tabla, FilasClicables, MostrarTitulo, MostrarNotas, Incrustada, TextoSinTabla, TextoSinFilas);
 
     /// <summary>Los bloques de hasta estas columnas van más angostos y centrados, como en el PDF.</summary>
     private const int ColumnasDeTablaAngosta = 4;

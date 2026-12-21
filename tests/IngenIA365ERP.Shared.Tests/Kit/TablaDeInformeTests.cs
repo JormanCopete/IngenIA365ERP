@@ -54,4 +54,21 @@ public class TablaDeInformeTests : PruebaDelKit
 
         cut.Find("[role=alert]").TextContent.Should().Contain("No se pudo consultar.");
     }
+
+    [Fact]
+    public void No_se_repinta_si_la_tabla_no_cambia()
+    {
+        // 2026-12-21: con miles de filas, repintar el árbol cada vez que se repintaba la pantalla (abrir o cerrar una ventana) la volvía lenta.
+        var cut = Render<TablaDeInforme>(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe));
+        var marcado = cut.Markup;
+        var arbol = cut.FindComponent<SfTreeGrid<TablaDeInforme.FilaDeInforme>>();
+        var vecesDelArbol = arbol.RenderCount;
+
+        cut.Render(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe));
+        arbol.RenderCount.Should().Be(vecesDelArbol, "la misma tabla no le vuelve a pasar nada al árbol");
+        cut.Markup.Should().Be(marcado);
+
+        cut.Render(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe).Add(t => t.Cargando, true));
+        cut.Markup.Should().NotBe(marcado, "la espera sí se pinta");
+    }
 }

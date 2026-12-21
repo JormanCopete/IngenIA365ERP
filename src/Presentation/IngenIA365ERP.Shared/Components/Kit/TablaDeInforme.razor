@@ -91,6 +91,19 @@
         return filas;
     }
 
+    private (TablaReporteDto?, bool, string?, string, bool)? _pintada;
+
+    /// <summary>
+    /// 2026-12-21: el árbol sólo se repinta cuando cambia lo que muestra (la tabla, la espera, el error). Con miles de filas, repintarlo
+    /// cada vez que la pantalla se repinta (abrir o cerrar una ventana, un aviso) volvía lenta toda la pantalla. Abrir y cerrar grupos lo
+    /// hace el propio árbol y no pasa por aquí.
+    /// </summary>
+    protected override bool ShouldRender() => _pintada is not { } antes || !ReferenceEquals(antes.Item1, Tabla) || antes.Item2 != Cargando
+        || antes.Item3 != Error || antes.Item4 != SinFilas || antes.Item5 != Recogido;
+
+    // Lo pintado se anota después de pintar: la primera vez Blazor pinta sin preguntarle a ShouldRender.
+    protected override void OnAfterRender(bool firstRender) => _pintada = (Tabla, Cargando, Error, SinFilas, Recogido);
+
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(_armada, Tabla)) return;

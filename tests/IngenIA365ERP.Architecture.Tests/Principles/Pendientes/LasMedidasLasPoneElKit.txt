@@ -134,7 +134,6 @@ src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Impuestos.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/IndicadoresRegulatorios.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Inventario/Lotes.razor = 2
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Inventario/Matriz.razor = 4
-src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/LibroAuxiliar.razor = 1
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/ParametrizacionesInvalidas.razor = 6
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/Periodos.razor = 6
 src/Presentation/IngenIA365ERP.Shared/Pages/Contabilidad/PlanDeCuentas.razor = 1

@@ -1,0 +1,59 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Services.Reportes
+@using IngenIA365ERP.Shared.Components.Reportes
+@inject ContabilidadClient Contabilidad
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+
+@* 2026-12-21 (el dueño: «al darle cerrar se demora»): el comprobante del libro auxiliar en su propia ventana. Vive en un componente
+   aparte porque abrirla y cerrarla sólo repinta este componente: cuando el diálogo era de la página, cada clic repintaba también el
+   libro entero (miles de filas) y la ventana tardaba en cerrar. Las líneas se piden por el mismo libro (voucher:<id>), con el alcance
+   de sucursal de quien consulta. *@
+<Dialogo Titulo="@(_detalle?.Titulo ?? "Comprobante")" Tamano="TamanoDeDialogo.XL" Visible="@(_id is not null)"
+         VisibleChanged="@(v => { if (!v) Cerrar(); })" Cargando="@_carga.Activa">
+    <ChildContent>
+        <TablaDeReporte Tabla="@_detalle" TextoSinTabla="Cargando el comprobante…" TextoSinFilas="El comprobante no tiene líneas que usted pueda ver." />
+    </ChildContent>
+    <Pie>
+        <BarraDeAcciones>
+            @if (_id is { } id)
+            {
+                <Accion Texto="Abrir en su pantalla" Icono="e-icons e-open-link" AlPulsar="@(() => Navigation.NavigateTo($"/contabilidad/comprobantes/{id}"))" />
+            }
+            <Accion Texto="Cerrar" Variante="VarianteDeBoton.Plano" AlPulsar="@Cerrar" />
+        </BarraDeAcciones>
+    </Pie>
+</Dialogo>
+
+@code {
+    private readonly EstadoDeCarga _carga = new();
+    private Guid? _id;
+    private TablaReporteDto? _detalle;
+
+    /// <summary>Abre la ventana con el comprobante; <paramref name="consulta"/> es la query del libro con el nodo <c>voucher:&lt;id&gt;</c>.</summary>
+    public async Task AbrirAsync(Guid id, string consulta)
+    {
+        _id = id;
+        _detalle = null;
+        InvitationApiResult<TablaReporteDto> r;
+        using (_carga.Iniciar())
+        {
+            StateHasChanged();
+            r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, consulta);
+        }
+        if (_id != id) return; // Se cerró, o se abrió otro, mientras llegaba.
+        if (!r.IsSuccess)
+        {
+            _id = null;
+            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir el comprobante.");
+        }
+        else _detalle = r.Value;
+        StateHasChanged();
+    }
+
+    private void Cerrar()
+    {
+        _id = null;
+        _detalle = null;
+    }
+}
