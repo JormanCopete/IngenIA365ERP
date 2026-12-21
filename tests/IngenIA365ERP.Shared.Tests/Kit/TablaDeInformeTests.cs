@@ -61,11 +61,12 @@ public class TablaDeInformeTests : PruebaDelKit
         // 2026-12-21: con miles de filas, repintar el árbol cada vez que se repintaba la pantalla (abrir o cerrar una ventana) la volvía lenta.
         var cut = Render<TablaDeInforme>(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe));
         var marcado = cut.Markup;
-        var arbol = cut.FindComponent<SfTreeGrid<TablaDeInforme.FilaDeInforme>>();
-        var vecesDelArbol = arbol.RenderCount;
+        // Se le pregunta a la tabla misma: el árbol de Syncfusion se repinta solo por dentro y contar sus pintadas no dice nada de ella.
+        var quierePintar = typeof(Microsoft.AspNetCore.Components.ComponentBase).GetMethod("ShouldRender",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
 
         cut.Render(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe));
-        arbol.RenderCount.Should().Be(vecesDelArbol, "la misma tabla no le vuelve a pasar nada al árbol");
+        ((bool)quierePintar.Invoke(cut.Instance, null)!).Should().BeFalse("la misma tabla no se vuelve a pintar");
         cut.Markup.Should().Be(marcado);
 
         cut.Render(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe).Add(t => t.Cargando, true));

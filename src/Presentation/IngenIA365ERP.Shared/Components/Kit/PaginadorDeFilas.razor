@@ -1,0 +1,47 @@
+@* 2026-12-21 (libro auxiliar con miles de movimientos): el paginador de una tabla que no es SfGrid (TablaDeReporte), sobre SfPager. Pone
+   los tamaños del kit (10, 20, 50 y 100; 20 mientras la persona no elija otro) y recuerda el que elija, el mismo de todas las tablas
+   (TamanoDePaginaRecordado). Quien lo usa sólo pinta las filas de Pagina con Tamano; el tamaño no lo elige la pantalla. *@
+@inject IJSRuntime JS
+
+<div class="kit-paginador-de-filas">
+    <SfPager TotalItemsCount="@Total" PageSize="@Tamano" CurrentPage="@Pagina" PageSizes="@TamanosDePagina"
+             PageChanged="@AlCambiarDePaginaAsync" PageSizeChanged="@AlCambiarDeTamanoAsync" />
+</div>
+
+@code {
+    private static readonly List<int> TamanosDePagina = [.. MedidasDelKit.TamanosDePagina];
+    private string? _usuario;
+
+    /// <summary>Cuántas filas hay en total.</summary>
+    [Parameter, EditorRequired] public int Total { get; set; }
+    /// <summary>La página en que se está, desde 1.</summary>
+    [Parameter] public int Pagina { get; set; } = 1;
+    [Parameter] public EventCallback<int> PaginaChanged { get; set; }
+    /// <summary>Las filas de cada página: uno de los tamaños del kit.</summary>
+    [Parameter] public int Tamano { get; set; } = MedidasDelKit.TamanoDePagina;
+    [Parameter] public EventCallback<int> TamanoChanged { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Sesion { get; set; }
+
+    /// <summary>Cuántas páginas salen de <paramref name="total"/> filas con <paramref name="tamano"/> por página (al menos una).</summary>
+    public static int PaginasDe(int total, int tamano) => Math.Max(1, (total + Math.Max(1, tamano) - 1) / Math.Max(1, tamano));
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _usuario = await TamanoDePaginaRecordado.UsuarioDeAsync(Sesion);
+        var recordado = await TamanoDePaginaRecordado.LeerAsync(JS, _usuario);
+        if (recordado != Tamano) await TamanoChanged.InvokeAsync(recordado);
+    }
+
+    private Task AlCambiarDePaginaAsync(Syncfusion.Blazor.Navigations.PageChangedEventArgs e) => PaginaChanged.InvokeAsync(Math.Max(1, e.CurrentPage));
+
+    private async Task AlCambiarDeTamanoAsync(Syncfusion.Blazor.Navigations.PageSizeChangedArgs e)
+    {
+        var tamano = (int)e.CurrentPageSize;
+        if (tamano <= 0 || tamano == Tamano) return;
+        await TamanoDePaginaRecordado.GuardarAsync(JS, _usuario, tamano);
+        await TamanoChanged.InvokeAsync(tamano);
+        await PaginaChanged.InvokeAsync(1);
+    }
+}

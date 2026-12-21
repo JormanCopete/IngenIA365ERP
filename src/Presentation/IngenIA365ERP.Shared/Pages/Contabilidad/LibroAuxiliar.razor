@@ -78,14 +78,14 @@
     @if (EsDetalle && _tabla is not null)
     {
         <TablaDeReporte Tabla="@(_tabla with { Filas = [], Totales = null, Notas = [] })" TextoSinFilas="" />
-        <TablaDeInforme Tabla="@_tabla" Cargando="@_carga.Activa" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
+        <TablaDeInforme Tabla="@_tabla" Paginar="true" Cargando="@_carga.Activa" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
         <p class="hint">Cada cuenta se abre y se cierra con su flecha; un clic en un movimiento muestra su comprobante. Excel, PDF y Word traen esto mismo, completo.</p>
         <TablaDeReporte Tabla="@(_tabla with { Columnas = [], Filas = [], Totales = null })" MostrarTitulo="false" TextoSinFilas="" />
     }
     else
     {
         <IndicadorDeCarga Cargando="@_carga.Activa">
-            <TablaDeReporte Tabla="@_tabla" SoloSiCambiaLaTabla="true" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
+            <TablaDeReporte Tabla="@_tabla" SoloSiCambiaLaTabla="true" Paginar="true" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
                             TextoSinTabla="@(_aplicados.ShowEntries ? "Elija una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar»: se muestran las clases del plan con movimiento.")"
                             TextoSinFilas="Nada que mostrar en este nivel con estos filtros." />
             @if (_tabla is not null && _tabla.Filas.Count > 0)

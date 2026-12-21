@@ -1,4 +1,5 @@
 @using IngenIA365ERP.Shared.Services.Reportes
+@using IngenIA365ERP.Shared.Components.Kit
 
 @* Pinta un TablaReporteDto (feature 009 E2): la misma tabla que ReportesNomina.razor arma inline,
    pero como componente porque contabilidad tiene cinco pantallas que la necesitan. Las columnas
@@ -9,7 +10,10 @@
    2026-12-09 (informe diario de ventas): una tabla puede traer un encabezado de datos sueltos y bloques, cada uno con su
    título y sus columnas; los bloques se pintan con este mismo componente, incrustado (sin tarjeta propia). Una tabla así se pinta como el
    PDF (pedido del dueño, mismo día): el membrete centrado, el resumen enmarcado en dos columnas (textos y cifras), los títulos de bloque
-   en el color de la marca, el encabezado de cada tabla en banda de color, cuadrícula, totales sombreados y las tablas angostas centradas. *@
+   en el color de la marca, el encabezado de cada tabla en banda de color, cuadrícula, totales sombreados y las tablas angostas centradas.
+   2026-12-21 (libro auxiliar): con Paginar pinta una página a la vez, con los tamaños del kit (10, 20, 50 o 100 líneas; 20 mientras la
+   persona no elija otro) y el que elija se le recuerda, el mismo de todas las tablas (TamanoDePaginaRecordado). Los totales del pie son
+   los de toda la tabla. *@
 @if (Tabla is null)
 {
     <p class="texto-tenue">@TextoSinTabla</p>
@@ -70,7 +74,7 @@ else
                     </thead>
                     <tbody>
                         @{ string? seccionAnterior = null; }
-                        @foreach (var f in Tabla.Filas)
+                        @foreach (var f in FilasDeLaPagina(Tabla))
                         {
                             var fila = f;
                             var clicable = FilasClicables && (EsClicable is null || EsClicable(fila));
@@ -107,6 +111,10 @@ else
                     }
                 </table>
             </div>
+            @if (Paginar && Tabla.Filas.Count > MedidasDelKit.TamanosDePagina[0])
+            {
+                <PaginadorDeFilas @key="@Tabla" Total="@Tabla.Filas.Count" @bind-Pagina="_pagina" @bind-Tamano="_tamano" />
+            }
         }
         @foreach (var bloque in Tabla.Bloques)
         {
@@ -141,16 +149,38 @@ else
     /// (<see cref="EsClicable"/>, <see cref="FilaElegida"/>) no cuentan: con esto puesto deben depender sólo de la tabla.
     /// </summary>
     [Parameter] public bool SoloSiCambiaLaTabla { get; set; }
+    /// <summary>Una página a la vez, con los tamaños del kit; el que elija la persona se le recuerda.</summary>
+    [Parameter] public bool Paginar { get; set; }
 
-    private (TablaReporteDto?, bool, bool, bool, bool, string, string)? _pintada;
+    private int _tamano = MedidasDelKit.TamanoDePagina;
+    private int _pagina = 1;
+    private TablaReporteDto? _paginada;
+    private (TablaReporteDto?, bool, bool, bool, bool, string, string, int, int)? _pintada;
 
     protected override bool ShouldRender() => !SoloSiCambiaLaTabla || _pintada is not { } antes || !ReferenceEquals(antes.Item1, Tabla)
         || antes.Item2 != FilasClicables || antes.Item3 != MostrarTitulo || antes.Item4 != MostrarNotas || antes.Item5 != Incrustada
-        || antes.Item6 != TextoSinTabla || antes.Item7 != TextoSinFilas;
+        || antes.Item6 != TextoSinTabla || antes.Item7 != TextoSinFilas || antes.Item8 != _pagina || antes.Item9 != _tamano;
 
     // Lo pintado se anota después de pintar: la primera vez Blazor pinta sin preguntarle a ShouldRender.
     protected override void OnAfterRender(bool firstRender) =>
-        _pintada = (Tabla, FilasClicables, MostrarTitulo, MostrarNotas, Incrustada, TextoSinTabla, TextoSinFilas);
+        _pintada = (Tabla, FilasClicables, MostrarTitulo, MostrarNotas, Incrustada, TextoSinTabla, TextoSinFilas, _pagina, _tamano);
+
+    protected override void OnParametersSet()
+    {
+        // Una tabla nueva (otra consulta, otro nivel) empieza en su primera página.
+        if (ReferenceEquals(_paginada, Tabla)) return;
+        _paginada = Tabla;
+        _pagina = 1;
+    }
+
+    /// <summary>Las filas que se pintan: todas o, con <see cref="Paginar"/>, las de la página en que se está.</summary>
+    public IEnumerable<FilaReporteDto> FilasDeLaPagina(TablaReporteDto tabla)
+    {
+        if (!Paginar) return tabla.Filas;
+        var paginas = PaginadorDeFilas.PaginasDe(tabla.Filas.Count, _tamano);
+        if (_pagina > paginas) _pagina = paginas;
+        return tabla.Filas.Skip((_pagina - 1) * _tamano).Take(_tamano);
+    }
 
     /// <summary>Los bloques de hasta estas columnas van más angostos y centrados, como en el PDF.</summary>
     private const int ColumnasDeTablaAngosta = 4;
