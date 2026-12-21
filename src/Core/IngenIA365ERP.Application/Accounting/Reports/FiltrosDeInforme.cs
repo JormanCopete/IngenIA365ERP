@@ -57,6 +57,12 @@ public sealed record FiltrosDeInforme
     /// </summary>
     public string? Columns { get; init; }
     /// <summary>
+    /// 2026-12-20 (pedido del dueño), sólo en el libro auxiliar: «Mostrar movimientos de cada cuenta». La raíz trae, por cada cuenta
+    /// de movimiento del filtro de cuentas (obligatorio), su saldo inicial, sus líneas con saldo corrido y su saldo final, agrupadas.
+    /// Usa las mismas <see cref="Columns"/>.
+    /// </summary>
+    public bool ShowEntries { get; init; }
+    /// <summary>
     /// 2026-11-29 (pedido del dueño), sólo en el balance de prueba: cómo se ven los saldos. <c>debit-credit</c> = saldo anterior y
     /// final en dos columnas cada uno (débito y crédito), con totales que prueban el cuadre; <c>nature</c> o vacío = una columna con
     /// signo según la naturaleza, como fue siempre (la API conserva ese defecto; la pantalla manda la preferencia del usuario).
@@ -150,6 +156,7 @@ public static class EncabezadoDeInforme
         if (f.WithThirdParties) partes.Add("con terceros");
         if (f.IncludeClosing) partes.Add("incluye el cierre");
         if (f.OnlyMovement) partes.Add("sólo cuentas de movimiento");
+        if (f.ShowEntries) partes.Add("con los movimientos de cada cuenta");
         if (f.OnlyContrary) partes.Add("sólo saldos contrarios a la naturaleza");
         if (f.IncludeZero) partes.Add("incluye cuentas sin saldo ni movimiento");
         if (c.Alcance.Restringido) partes.Add("sólo las sucursales asignadas a quien consulta");

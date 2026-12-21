@@ -108,6 +108,13 @@ public sealed record TablaExportable(
     /// <summary>Dónde está el informe en el menú («Ventas › Informes de ventas»), para el pie del PDF. Nulo en los demás informes.</summary>
     public string? Ubicacion { get; init; }
 
+    /// <summary>
+    /// 2026-12-20, libro auxiliar: dónde está lo que se ve, de arriba abajo (clase › … › cuenta › tercero › documento cruce), con el
+    /// nombre del nivel y el nodo de cada paso, para que la pantalla arme las migas con nombres aunque llegue por la dirección. Los
+    /// archivos no lo pintan (el título ya dice el camino). Vacío en los demás informes.
+    /// </summary>
+    public IReadOnlyList<PasoDelCamino> Camino { get; init; } = [];
+
     /// <summary>Cuándo se generó, en hora local, para el pie del PDF. Nulo en los demás informes.</summary>
     public DateTimeOffset? GeneradoEl { get; init; }
 
@@ -170,3 +177,6 @@ public enum ClaseDeFila
     /// <summary>El cierre de un grupo (el saldo final de una cuenta, por ejemplo).</summary>
     Subtotal = 2,
 }
+
+/// <summary>Un paso del camino del libro auxiliar: el nivel («Clase», «Cuenta», «Tercero»…), qué es y el nodo que lo abre.</summary>
+public sealed record PasoDelCamino(string Nivel, string Texto, string? Nodo);

@@ -1,0 +1,38 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Volver a …» y la línea «Está
+   viendo». No navega: entrega el nodo elegido en IrA y la pantalla cambia la dirección (así Atrás del navegador hace lo mismo). *@
+<div class="toolbar">
+    @if (Camino.Count > 1)
+    {
+        <Boton Texto="@($"‹ Volver a {Camino[^2].Texto}")" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => IrA.InvokeAsync(Camino[^2].Nodo))" />
+    }
+    <nav class="migas" aria-label="Camino en el libro">
+        @for (var i = 0; i < Camino.Count; i++)
+        {
+            var miga = Camino[i];
+            @if (i > 0) { <span class="miga-separador" aria-hidden="true">›</span> }
+            @if (i == Camino.Count - 1)
+            {
+                <span class="miga-actual" aria-current="page">@miga.Texto</span>
+            }
+            else
+            {
+                <Boton Texto="@miga.Texto" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => IrA.InvokeAsync(miga.Nodo))" />
+            }
+        }
+    </nav>
+</div>
+@if (Camino.Count > 0)
+{
+    <p class="texto-apoyo">Está viendo: @Camino[^1].Texto · @Periodo</p>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<CaminoDelLibro.Miga> Camino { get; set; } = [];
+
+    /// <summary>El período consultado, ya escrito («01/01/2026 – 20/12/2026»).</summary>
+    [Parameter] public string Periodo { get; set; } = "";
+
+    /// <summary>El nodo de la miga elegida (nulo = la raíz).</summary>
+    [Parameter] public EventCallback<string?> IrA { get; set; }
+}

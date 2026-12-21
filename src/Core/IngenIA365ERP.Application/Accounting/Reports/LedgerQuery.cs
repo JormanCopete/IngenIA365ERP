@@ -63,6 +63,20 @@ public sealed class LedgerQueryHandler(
     public const string Ninguno = "none";
     private const int SinTercero = 0;
 
+    /// <summary>Lo que se audita como nodo cuando se exporta el detalle de cada cuenta desde la raíz.</summary>
+    public const string NodoDelDetalle = "detail";
+
+    /// <summary>Cuántas líneas se pintan en pantalla con «Mostrar movimientos de cada cuenta»; el archivo no tiene tope.</summary>
+    public int TopeDeMovimientosEnPantalla { get; init; } = 20_000;
+
+    public static readonly Error DetalleSinCuenta = new("Accounting.Report.DetailNeedsAccount",
+        "Para ver los movimientos de cada cuenta elija una cuenta, un rango de cuentas («Cuenta desde» y «Cuenta hasta») o una rama del plan.");
+
+    public const string DetalleDemasiadoGrandeCodigo = "Accounting.Report.DetailTooLarge";
+
+    public static Error DetalleDemasiadoGrande(int lineas, int tope) => new(DetalleDemasiadoGrandeCodigo,
+        $"Son {lineas:N0} movimientos y en pantalla se muestran hasta {tope:N0}. Acote el rango de fechas o de cuentas, o expórtelo a Excel, PDF o Word, que no tienen tope.");
+
     public static readonly Error NodoInvalido = new("Accounting.Report.InvalidNode",
         "El nodo del libro auxiliar no tiene la forma esperada: account:<código>, entries:<código>, person:<código>|<tercero>, document:<código>|<tercero>|<tipo>|<número> o voucher:<comprobante>.");
 
@@ -90,6 +104,7 @@ public sealed class LedgerQueryHandler(
         var soloMovimiento = request.Filtros.OnlyMovement;
         Result<Nivel> nivel = nodo.Value.Tipo switch
         {
+            TipoDeNodo.Raiz when request.Filtros.ShowEntries => await DetalleDeCuentasAsync(q, c, plan, request.Filtros.EsExportacion, ct),
             TipoDeNodo.Raiz when soloMovimiento => await CuentasDeMovimientoAsync(q, c, plan, ct),
             TipoDeNodo.Raiz => await CuentasAsync(q, c, plan, cuenta: null, ct),
             TipoDeNodo.Cuenta => await DesdeCuentaAsync(q, c, plan, nodo.Value, soloMovimiento, ct),
@@ -101,7 +116,7 @@ public sealed class LedgerQueryHandler(
         };
         if (nivel.IsFailure) return Result.Failure<TablaExportable>(nivel.Error);
 
-        var n = nivel.Value;
+        var n = nivel.Value with { Pasos = await PasosAsync(plan, nodo.Value, soloMovimiento, ct) };
         var notas = (await EncabezadoDeInforme.NotasAsync(db, user, clock, request.Filtros, c.PeriodoTexto, c, ct)).ToList();
         // La misma nota que deja el balance de prueba en la misma situación: filas con saldo que no se suman.
         if (n.Saldos == SaldosDelTotal.NoSumables && n.Filas.Any(f => f.Valores[2] is decimal))
@@ -109,10 +124,10 @@ public sealed class LedgerQueryHandler(
         var tabla = new TablaExportable(
             string.Join(" · ", new[] { "Libro auxiliar" }.Concat(n.Camino)),
             $"{n.Descripcion} · {c.PeriodoTexto}",
-            n.Columnas ?? Columnas, n.Filas, n.Total ?? Totales(n), notas);
+            n.Columnas ?? Columnas, n.Filas, n.Total ?? Totales(n), notas) { Camino = n.Pasos };
 
         if (request.Filtros.EsExportacion)
-            await audit.EmitirExportacionAsync(Informe, new { filtros = request.Filtros, node = request.Node }, request.Filtros.FormatoNormalizado, tabla.Filas.Count, ct);
+            await audit.EmitirExportacionAsync(Informe, new { filtros = request.Filtros, node = NodoAuditado(request) }, request.Filtros.FormatoNormalizado, tabla.Filas.Count, ct);
         return Result.Success(tabla);
     }
 
@@ -145,7 +160,11 @@ public sealed class LedgerQueryHandler(
     private sealed record Nivel(
         IReadOnlyList<string> Camino, string Descripcion, IReadOnlyList<FilaExportable> Filas,
         SaldosDelTotal Saldos = SaldosDelTotal.Sumables, decimal SaldoInicial = 0m, decimal SaldoFinal = 0m,
-        IReadOnlyList<ColumnaExportable>? Columnas = null, FilaExportable? Total = null);
+        IReadOnlyList<ColumnaExportable>? Columnas = null, FilaExportable? Total = null)
+    {
+        /// <summary>Las migas del nivel (ver <see cref="TablaExportable.Camino"/>); las pone <see cref="Handle"/> según el nodo.</summary>
+        public IReadOnlyList<PasoDelCamino> Pasos { get; init; } = [];
+    }
 
     private async Task<Result<Nivel>> DesdeCuentaAsync(IQueryable<JournalEntry> q, MovimientosContables.Contexto c, JerarquiaDelPlan plan, Nodo nodo, bool soloMovimiento, CancellationToken ct)
     {
@@ -200,10 +219,119 @@ public sealed class LedgerQueryHandler(
 
         var inicial = await MovimientosContables.Iniciales(enCuenta, c)
             .GroupBy(_ => 1).Select(g => new { D = g.Sum(e => e.Debit), C = g.Sum(e => e.Credit) }).FirstOrDefaultAsync(ct);
-        var lineas = await MovimientosContables.DelRango(enCuenta, c)
-            .Select(e => new
+        var lineas = await LeerLineasAsync(MovimientosContables.DelRango(enCuenta, c), ct);
+
+        var columnasDeLineas = new ColumnasDeLineas(columnas);
+        var saldoInicial = new SumasDeCuenta(inicial?.D ?? 0m, inicial?.C ?? 0m, 0m, 0m).SaldoInicial(cuenta.Nature);
+        var filas = new List<FilaExportable> { new(columnasDeLineas.Rotulo("Saldo inicial", null, null, saldoInicial, cuenta.PublicId), Resaltada: true) };
+        var saldo = saldoInicial;
+        foreach (var l in lineas)
+        {
+            saldo += cuenta.Nature == AccountNature.Debit ? l.Debit - l.Credit : l.Credit - l.Debit;
+            filas.Add(new FilaExportable(columnasDeLineas.Linea(l, saldo, cuenta.PublicId)));
+        }
+
+        var total = new FilaExportable(columnasDeLineas.Rotulo("Saldo final", lineas.Sum(l => l.Debit), lineas.Sum(l => l.Credit), saldo, null), Resaltada: true);
+        return Result.Success(new Nivel([Etiqueta(cuenta)], $"Movimientos ({lineas.Count} línea(s))", filas,
+            SaldosDelTotal.Corridos, saldoInicial, saldo, columnasDeLineas.Columnas(), total));
+    }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): «Mostrar movimientos de cada cuenta». En la raíz, por cada cuenta de movimiento del filtro
+    /// (rango, rama o rubro): un grupo con su código y nombre, la fila «Saldo inicial», cada movimiento con saldo corrido y las
+    /// columnas elegidas, y «Saldo final»; al pie, débitos y créditos de todas. Tres consultas en total, se pidan las cuentas que se
+    /// pidan: los iniciales agrupados por cuenta, cuántas líneas hay (para el tope de la pantalla) y las líneas en orden. Sin
+    /// filtro de cuenta sería el diario entero: es un error. En pantalla hasta <see cref="TopeDeMovimientosEnPantalla"/> líneas;
+    /// el archivo no tiene tope.
+    /// </summary>
+    private async Task<Result<Nivel>> DetalleDeCuentasAsync(IQueryable<JournalEntry> q, MovimientosContables.Contexto c, JerarquiaDelPlan plan, bool exportacion, CancellationToken ct)
+    {
+        var f = c.Filtros;
+        if (string.IsNullOrWhiteSpace(f.AccountFrom) && string.IsNullOrWhiteSpace(f.AccountTo) && f.AccountPublicId is null && string.IsNullOrWhiteSpace(f.NiifItem))
+            return Result.Failure<Nivel>(DetalleSinCuenta);
+
+        var iniciales = await MovimientosContables.Iniciales(q, c).GroupBy(e => e.AccountId)
+            .Select(g => new { g.Key, D = g.Sum(e => e.Debit), C = g.Sum(e => e.Credit) }).ToDictionaryAsync(x => x.Key, x => (x.D, x.C), ct);
+        var delRango = MovimientosContables.DelRango(q, c);
+        if (!exportacion)
+        {
+            var cantidad = await delRango.CountAsync(ct);
+            if (cantidad > TopeDeMovimientosEnPantalla) return Result.Failure<Nivel>(DetalleDemasiadoGrande(cantidad, TopeDeMovimientosEnPantalla));
+        }
+        var lineas = await LeerLineasAsync(delRango, ct);
+        var porCuenta = lineas.GroupBy(l => l.AccountId).ToDictionary(g => g.Key, g => g.ToList());
+
+        var cuentas = iniciales.Keys.Concat(porCuenta.Keys).Distinct()
+            .Select(plan.PorId).Where(x => x is not null).Select(x => x!)
+            .OrderBy(x => x.Code, StringComparer.Ordinal).ToList();
+
+        var columnasDeLineas = new ColumnasDeLineas(c.Filtros.Columns, detalle: true);
+        var filas = new List<FilaExportable>();
+        decimal debitos = 0m, creditos = 0m;
+        foreach (var cuenta in cuentas)
+        {
+            var (di, ci) = iniciales.GetValueOrDefault(cuenta.Id);
+            var propias = porCuenta.GetValueOrDefault(cuenta.Id) ?? [];
+            var sumas = new SumasDeCuenta(di, ci, propias.Sum(l => l.Debit), propias.Sum(l => l.Credit));
+            if (sumas.EsCero) continue;
+            var grupo = $"a:{cuenta.Code}";
+            var saldoInicial = sumas.SaldoInicial(cuenta.Nature);
+            filas.Add(new FilaExportable(columnasDeLineas.Rotulo(Etiqueta(cuenta), sumas.Debitos, sumas.Creditos, sumas.SaldoFinal(cuenta.Nature), cuenta.PublicId,
+                nodo: $"entries:{cuenta.Code}", tipo: "entries", id: grupo)) { Nivel = 0, Clase = ClaseDeFila.Grupo });
+            filas.Add(new FilaExportable(columnasDeLineas.Rotulo("Saldo inicial", null, null, saldoInicial, cuenta.PublicId, id: $"{grupo}:i", padre: grupo), Resaltada: true)
+                { Nivel = 1, Clase = ClaseDeFila.Subtotal });
+            var saldo = saldoInicial;
+            foreach (var l in propias)
             {
-                e.Id, e.Date, e.LineNumber, e.Debit, e.Credit, e.Description, e.CrossDocumentNumber,
+                saldo += cuenta.Nature == AccountNature.Debit ? l.Debit - l.Credit : l.Credit - l.Debit;
+                filas.Add(new FilaExportable(columnasDeLineas.Linea(l, saldo, cuenta.PublicId, id: $"l:{l.Id}", padre: grupo)) { Nivel = 1, Clase = ClaseDeFila.Detalle });
+            }
+            filas.Add(new FilaExportable(columnasDeLineas.Rotulo("Saldo final", sumas.Debitos, sumas.Creditos, saldo, cuenta.PublicId, id: $"{grupo}:f", padre: grupo), Resaltada: true)
+                { Nivel = 1, Clase = ClaseDeFila.Subtotal });
+            debitos += sumas.Debitos;
+            creditos += sumas.Creditos;
+        }
+
+        // Los saldos de cuentas distintas no se suman (pueden mezclar naturalezas): el pie lleva sólo débitos y créditos.
+        var total = filas.Count == 0 ? null : new FilaExportable(columnasDeLineas.Rotulo("Total", debitos, creditos, null, null, id: "_total"), Resaltada: true);
+        var grupos = filas.Count(x => x.Clase == ClaseDeFila.Grupo);
+        return Result.Success(new Nivel([], $"Movimientos de {grupos} cuenta(s) · {lineas.Count} línea(s)",
+            filas, SaldosDelTotal.NoSumables, Columnas: columnasDeLineas.Columnas(), Total: total));
+    }
+
+    /// <summary>Una línea del libro ya leída, con lo que piden las columnas opcionales.</summary>
+    private sealed class LineaDeLibro
+    {
+        public long Id { get; init; }
+        public int AccountId { get; init; }
+        public DateOnly Date { get; init; }
+        public int LineNumber { get; init; }
+        public decimal Debit { get; init; }
+        public decimal Credit { get; init; }
+        public string? Description { get; init; }
+        public string? CrossDocumentNumber { get; init; }
+        public string? Cruce { get; init; }
+        public string? PersonaNombre { get; init; }
+        public string? PersonaOtrosNombres { get; init; }
+        public string? PersonaApellido { get; init; }
+        public string? PersonaSegundoApellido { get; init; }
+        public string? PersonaRazon { get; init; }
+        public string? PersonaDocumento { get; init; }
+        public string? Centro { get; init; }
+        public string? Sucursal { get; init; }
+        public Guid ComprobantePublicId { get; init; }
+        public long? ComprobanteNumero { get; init; }
+        public string ComprobanteTipo { get; init; } = string.Empty;
+    }
+
+    /// <summary>Las líneas en el orden del libro: fecha, tipo y número de comprobante, número de línea. Una sola consulta.</summary>
+    private static async Task<List<LineaDeLibro>> LeerLineasAsync(IQueryable<JournalEntry> q, CancellationToken ct)
+    {
+        var lineas = await q
+            .Select(e => new LineaDeLibro
+            {
+                Id = e.Id, AccountId = e.AccountId, Date = e.Date, LineNumber = e.LineNumber, Debit = e.Debit, Credit = e.Credit,
+                Description = e.Description, CrossDocumentNumber = e.CrossDocumentNumber,
                 Cruce = e.CrossDocumentType != null ? e.CrossDocumentType.Code : null,
                 PersonaNombre = e.Person != null ? e.Person.FirstName : null,
                 PersonaOtrosNombres = e.Person != null ? e.Person.OtherNames : null,
@@ -213,31 +341,50 @@ public sealed class LedgerQueryHandler(
                 PersonaDocumento = e.Person != null ? e.Person.TaxId : null,
                 Centro = e.CostCenter != null ? (e.CostCenter.LegacyCode != null ? e.CostCenter.LegacyCode + " " + e.CostCenter.Name : e.CostCenter.Name) : null,
                 Sucursal = e.Branch != null ? e.Branch.Name : null,
-                Documento = new { e.Document!.PublicId, e.Document.Number, Tipo = e.Document.VoucherType!.Code },
+                ComprobantePublicId = e.Document!.PublicId, ComprobanteNumero = e.Document.Number, ComprobanteTipo = e.Document.VoucherType!.Code,
             })
             .ToListAsync(ct);
+        // El orden se pone aquí y no en SQL: el código del tipo se compara ordinal, igual en los dos motores.
+        return [.. lineas.OrderBy(l => l.Date).ThenBy(l => l.ComprobanteTipo, StringComparer.Ordinal).ThenBy(l => l.ComprobanteNumero).ThenBy(l => l.LineNumber).ThenBy(l => l.Id)];
+    }
 
-        var elegidas = Domain.Accounting.ColumnasDelLibroAuxiliar.Normalizar(
-            columnas?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        var nombres = Domain.Accounting.ColumnasDelLibroAuxiliar.Todas.ToDictionary(x => x.Codigo, x => x.Nombre, StringComparer.Ordinal);
-        var cols = new List<ColumnaExportable> { new("Comprobante") };
-        cols.AddRange(elegidas.Select(k => new ColumnaExportable(nombres[k], k == Domain.Accounting.ColumnasDelLibroAuxiliar.Fecha ? TipoDeColumna.Fecha : TipoDeColumna.Texto)));
-        cols.AddRange([
-            new("Débito", TipoDeColumna.Moneda), new("Crédito", TipoDeColumna.Moneda), new("Saldo", TipoDeColumna.Moneda),
-            new("Nodo", Clave: "_nodo"), new("Tipo", Clave: "_tipo"), new("Cuenta", Clave: "_cuenta"), new("Comprobante", Clave: "_comprobante"),
-        ]);
+    /// <summary>
+    /// Las columnas de las líneas de cuenta (las elegidas por quien consulta entre comprobante y débito/crédito/saldo) y cómo se
+    /// llena cada fila. Con <c>detalle</c> se suman <c>_id</c> y <c>_padre</c>, que la tabla agrupada usa para colgar las líneas
+    /// de su cuenta.
+    /// </summary>
+    private sealed class ColumnasDeLineas
+    {
+        private readonly IReadOnlyList<string> _elegidas;
+        private readonly bool _detalle;
 
-        var saldoInicial = new SumasDeCuenta(inicial?.D ?? 0m, inicial?.C ?? 0m, 0m, 0m).SaldoInicial(cuenta.Nature);
-        object?[] Vacias() => elegidas.Select(_ => (object?)null).ToArray();
-        var filas = new List<FilaExportable>
+        public ColumnasDeLineas(string? columnas, bool detalle = false)
         {
-            new([.. new object?[] { "Saldo inicial" }, .. Vacias(), null, null, saldoInicial, null, null, cuenta.PublicId, null], Resaltada: true),
-        };
+            _elegidas = Domain.Accounting.ColumnasDelLibroAuxiliar.Normalizar(
+                columnas?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).ToList();
+            _detalle = detalle;
+        }
 
-        var saldo = saldoInicial;
-        foreach (var l in lineas.OrderBy(l => l.Date).ThenBy(l => l.Documento.Tipo, StringComparer.Ordinal).ThenBy(l => l.Documento.Number).ThenBy(l => l.LineNumber).ThenBy(l => l.Id))
+        public IReadOnlyList<ColumnaExportable> Columnas()
         {
-            saldo += cuenta.Nature == AccountNature.Debit ? l.Debit - l.Credit : l.Credit - l.Debit;
+            var nombres = Domain.Accounting.ColumnasDelLibroAuxiliar.Todas.ToDictionary(x => x.Codigo, x => x.Nombre, StringComparer.Ordinal);
+            var cols = new List<ColumnaExportable> { new(_detalle ? "Cuenta / comprobante" : "Comprobante") };
+            cols.AddRange(_elegidas.Select(k => new ColumnaExportable(nombres[k], k == Domain.Accounting.ColumnasDelLibroAuxiliar.Fecha ? TipoDeColumna.Fecha : TipoDeColumna.Texto)));
+            cols.AddRange([
+                new("Débito", TipoDeColumna.Moneda), new("Crédito", TipoDeColumna.Moneda), new("Saldo", TipoDeColumna.Moneda),
+                new("Nodo", Clave: "_nodo"), new("Tipo", Clave: "_tipo"), new("Cuenta", Clave: "_cuenta"), new("Comprobante", Clave: "_comprobante"),
+            ]);
+            if (_detalle) cols.AddRange([new("Id", Clave: "_id"), new("Padre", Clave: "_padre")]);
+            return cols;
+        }
+
+        /// <summary>Una fila de rótulo (saldo inicial, saldo final, encabezado de cuenta, total): texto, opcionales vacías y cifras.</summary>
+        public object?[] Rotulo(string texto, decimal? debito, decimal? credito, decimal? saldo, Guid? cuenta,
+            string? nodo = null, string? tipo = null, string? id = null, string? padre = null) =>
+            Cola([.. new object?[] { texto }, .. _elegidas.Select(_ => (object?)null), debito, credito, saldo, nodo, tipo, cuenta, null], id, padre);
+
+        public object?[] Linea(LineaDeLibro l, decimal saldo, Guid cuenta, string? id = null, string? padre = null)
+        {
             var tercero = l.PersonaNombre is null && l.PersonaApellido is null && l.PersonaRazon is null
                 ? string.Empty
                 : PersonFactory.NombreVisible(l.PersonaNombre, l.PersonaOtrosNombres, l.PersonaApellido, l.PersonaSegundoApellido, l.PersonaRazon);
@@ -252,15 +399,12 @@ public sealed class LedgerQueryHandler(
                 Domain.Accounting.ColumnasDelLibroAuxiliar.Sucursal => l.Sucursal ?? string.Empty,
                 _ => null,
             };
-            filas.Add(new FilaExportable([
-                .. new object?[] { $"{l.Documento.Tipo}-{l.Documento.Number}" }, .. elegidas.Select(Valor),
-                l.Debit, l.Credit, saldo, null, "voucher", cuenta.PublicId, l.Documento.PublicId]));
+            return Cola([
+                .. new object?[] { $"{l.ComprobanteTipo}-{l.ComprobanteNumero}" }, .. _elegidas.Select(Valor),
+                l.Debit, l.Credit, saldo, null, "voucher", cuenta, l.ComprobantePublicId], id, padre);
         }
 
-        var total = new FilaExportable([
-            .. new object?[] { "Saldo final" }, .. Vacias(), lineas.Sum(l => l.Debit), lineas.Sum(l => l.Credit), saldo, null, null, null, null], Resaltada: true);
-        return Result.Success(new Nivel([Etiqueta(cuenta)], $"Movimientos ({lineas.Count} línea(s))", filas,
-            SaldosDelTotal.Corridos, saldoInicial, saldo, cols, total));
+        private object?[] Cola(object?[] valores, string? id, string? padre) => _detalle ? [.. valores, id, padre] : valores;
     }
 
     /// <summary>Las clases (raíz) o las hijas de una cuenta, con las sumas agregadas desde las cuentas de movimiento.</summary>
@@ -469,6 +613,57 @@ public sealed class LedgerQueryHandler(
     }
 
     // ------------------------------------------------------------------ apoyo --
+
+    /// <summary>
+    /// El camino hasta el nodo, con el nombre de cada nivel: las cuentas desde la clase (por el plan, no por el largo del código), y
+    /// después el tercero, el documento cruce o el comprobante. Una cuenta de movimiento abierta en sus líneas (<c>entries:</c>) cuelga
+    /// de la lista de cuentas de movimiento, no de sus ancestros. Sólo se llama con un nodo que ya se pudo consultar.
+    /// </summary>
+    private async Task<IReadOnlyList<PasoDelCamino>> PasosAsync(JerarquiaDelPlan plan, Nodo nodo, bool soloMovimiento, CancellationToken ct)
+    {
+        var pasos = new List<PasoDelCamino>();
+        if (nodo.Tipo == TipoDeNodo.Raiz) return pasos;
+        if (nodo.Tipo == TipoDeNodo.Comprobante)
+        {
+            var d = await db.AccountingDocuments.AsNoTracking().Where(x => x.PublicId == nodo.Comprobante!.Value)
+                .Select(x => new { Tipo = x.VoucherType!.Code, x.Number, x.Date }).FirstOrDefaultAsync(ct);
+            if (d is not null) pasos.Add(new PasoDelCamino("Comprobante", $"{d.Tipo}-{d.Number} del {d.Date:dd/MM/yyyy}", $"voucher:{nodo.Comprobante}"));
+            return pasos;
+        }
+        if (plan.PorCodigo(nodo.Codigo!) is not { } cuenta) return pasos;
+        var abreEnLineas = nodo.Tipo == TipoDeNodo.Lineas || (nodo.Tipo == TipoDeNodo.Cuenta && soloMovimiento && !plan.TieneHijos(cuenta.Id));
+        if (abreEnLineas && soloMovimiento)
+        {
+            pasos.Add(new PasoDelCamino(NombreDeNivel(cuenta.Level), Etiqueta(cuenta), $"entries:{cuenta.Code}"));
+            return pasos;
+        }
+        foreach (var a in plan.Ancestros(cuenta).Reverse().Append(cuenta))
+            pasos.Add(new PasoDelCamino(NombreDeNivel(a.Level), Etiqueta(a), $"account:{a.Code}"));
+        if (nodo.Tipo is not (TipoDeNodo.Tercero or TipoDeNodo.Documento)) return pasos;
+
+        var tercero = await TerceroAsync(nodo, ct);
+        var terceroClave = nodo.Tercero?.ToString() ?? Ninguno;
+        pasos.Add(new PasoDelCamino("Tercero", Etiqueta(tercero.IsSuccess ? tercero.Value : null), $"person:{cuenta.Code}|{terceroClave}"));
+        if (nodo.Tipo == TipoDeNodo.Documento)
+        {
+            var texto = nodo.TipoDeCruce is null && nodo.NumeroDeCruce is null
+                ? "Sin documento"
+                : string.Join(" ", new[] { nodo.TipoDeCruce, nodo.NumeroDeCruce }.Where(x => !string.IsNullOrWhiteSpace(x)));
+            pasos.Add(new PasoDelCamino("Doc. cruce", texto,
+                $"document:{cuenta.Code}|{terceroClave}|{nodo.TipoDeCruce ?? Ninguno}|{nodo.NumeroDeCruce ?? Ninguno}"));
+        }
+        return pasos;
+    }
+
+    /// <summary>El nombre de cada nivel del plan (regla fija por longitud de código, ver <c>LongitudDeAuxiliar</c>).</summary>
+    public static string NombreDeNivel(int nivel) => nivel switch
+    {
+        1 => "Clase", 2 => "Grupo", 3 => "Cuenta", 4 => "Subcuenta", 5 => "Auxiliar", 6 => "Subauxiliar", _ => $"Nivel {nivel}",
+    };
+
+    /// <summary>El nodo que queda en la auditoría: el pedido, o <see cref="NodoDelDetalle"/> si se exportó el detalle de cada cuenta.</summary>
+    private static string? NodoAuditado(LedgerQuery request) =>
+        string.IsNullOrWhiteSpace(request.Node) && request.Filtros.ShowEntries ? NodoDelDetalle : request.Node;
 
     private static FilaExportable Fila(string codigo, string nombre, SumasDeCuenta s, AccountNature naturaleza, string nodo, string tipo, Guid? cuenta, Guid? comprobante) =>
         new([codigo, nombre, s.SaldoInicial(naturaleza), s.Debitos, s.Creditos, s.SaldoFinal(naturaleza), nodo, tipo, cuenta, comprobante]);

@@ -451,4 +451,108 @@ public class LedgerQueryTests
 
         nivel.Filas[0].Valores[0].Should().Be("Saldo inicial");
     }
+
+    // ------------------------------------------- 2026-12-20: movimientos de cada cuenta en la raíz --
+
+    private static int Col(TablaExportable t, string nombreOClave) =>
+        t.Columnas.Select((c, i) => (c, i)).Single(x => x.c.Nombre == nombreOClave && !x.c.EsOculta || x.c.Clave == nombreOClave).i;
+
+    [Fact]
+    public async Task Un_rango_de_dos_cuentas_trae_un_grupo_por_cuenta_con_su_saldo_inicial_y_su_saldo_corrido()
+    {
+        var e = new Escenario();
+
+        var t = await e.Consultar(null, e.Filtros() with { ShowEntries = true, AccountFrom = "1", AccountTo = "4" });
+
+        var saldo = Col(t, "Saldo");
+        var grupos = t.Filas.Where(f => f.Clase == ClaseDeFila.Grupo).ToList();
+        grupos.Select(f => (string)f.Valores[0]!).Should().Equal("11050501 Cuenta 11050501", "41350501 Cuenta 41350501");
+        grupos.Should().OnlyContain(f => f.Nivel == 0);
+        foreach (var (grupo, codigo) in grupos.Zip(new[] { "a:11050501", "a:41350501" }))
+        {
+            grupo.Valores[Col(t, "_id")].Should().Be(codigo);
+            var hijas = t.Filas.Where(f => (string?)f.Valores[Col(t, "_padre")] == codigo).ToList();
+            hijas.Should().OnlyContain(f => f.Nivel == 1);
+            hijas.First().Valores[0].Should().Be("Saldo inicial");
+            hijas.First().Valores[saldo].Should().Be(1500m, "apertura de 1.000 + 500 del 3 de marzo, cada una con su naturaleza");
+            hijas.Skip(1).SkipLast(1).Select(f => (decimal)f.Valores[saldo]!).Should().Equal(1600m, 1800m, 2100m, 2150m);
+            hijas.Skip(1).SkipLast(1).Should().OnlyContain(f => f.Valores[Col(t, "_comprobante")] is Guid, "un clic en el movimiento abre su comprobante");
+            hijas.Last().Valores[0].Should().Be("Saldo final");
+            hijas.Last().Valores[saldo].Should().Be(2150m);
+        }
+        t.Totales!.Valores[Col(t, "Débito")].Should().Be(650m);
+        t.Totales.Valores[Col(t, "Crédito")].Should().Be(650m);
+        t.Totales.Valores[saldo].Should().BeNull("los saldos de cuentas distintas no se suman");
+        t.Columnas.Where(c => !c.EsOculta).First().Nombre.Should().Be("Cuenta / comprobante");
+    }
+
+    [Fact]
+    public async Task Los_movimientos_de_cada_cuenta_sin_filtro_de_cuenta_es_un_error_de_negocio()
+    {
+        var e = new Escenario();
+
+        var r = await e.Handler.Handle(new LedgerQuery(e.Filtros() with { ShowEntries = true }, null), CancellationToken.None);
+
+        r.IsFailure.Should().BeTrue();
+        r.Error.Should().Be(LedgerQueryHandler.DetalleSinCuenta);
+    }
+
+    [Fact]
+    public async Task En_pantalla_los_movimientos_tienen_tope_y_el_archivo_no()
+    {
+        var e = new Escenario();
+        var handler = new LedgerQueryHandler(e.D.Db, e.D.Alcance, e.D.Clock, e.D.User,
+            new AccountingAuditEmitter(Substitute.For<IAuditAppendOnlyWriter>(), e.D.User, e.D.Clock, NullLogger<AccountingAuditEmitter>.Instance, CooperativaDePrueba.Actual))
+        { TopeDeMovimientosEnPantalla = 3 };
+        var filtros = e.Filtros() with { ShowEntries = true, AccountFrom = "1", AccountTo = "4" };
+
+        var pantalla = await handler.Handle(new LedgerQuery(filtros, null), CancellationToken.None);
+        pantalla.IsFailure.Should().BeTrue();
+        pantalla.Error.Code.Should().Be(LedgerQueryHandler.DetalleDemasiadoGrandeCodigo);
+        pantalla.Error.Message.Should().Contain("8").And.Contain("3").And.Contain("expórtelo");
+
+        var archivo = await handler.Handle(new LedgerQuery(filtros with { Format = "xlsx" }, null), CancellationToken.None);
+        archivo.IsSuccess.Should().BeTrue(archivo.Error.Message);
+        archivo.Value.Filas.Count(f => f.Clase == ClaseDeFila.Detalle).Should().Be(8);
+    }
+
+    [Fact]
+    public async Task Exportar_los_movimientos_de_cada_cuenta_audita_con_el_nodo_detail()
+    {
+        var e = new Escenario();
+        var escritor = Substitute.For<IAuditAppendOnlyWriter>();
+        var handler = new LedgerQueryHandler(e.D.Db, e.D.Alcance, e.D.Clock, e.D.User,
+            new AccountingAuditEmitter(escritor, e.D.User, e.D.Clock, NullLogger<AccountingAuditEmitter>.Instance, CooperativaDePrueba.Actual));
+
+        var r = await handler.Handle(new LedgerQuery(e.Filtros() with { ShowEntries = true, AccountFrom = "1105", Format = "pdf" }, null), CancellationToken.None);
+
+        r.IsSuccess.Should().BeTrue(r.Error.Message);
+        await escritor.Received(1).AppendAsync(
+            Arg.Is<AuditEventDocument>(a => a.Action == "Accounting.Report.Exported" && a.NewValuesJson!.Contains("\"informe\":\"ledger\"") && a.NewValuesJson.Contains("\"node\":\"detail\"")),
+            Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Cada_nivel_trae_su_camino_con_el_nombre_del_nivel()
+    {
+        var e = new Escenario();
+
+        (await e.Consultar(null)).Camino.Should().BeEmpty();
+        var cuenta = await e.Consultar("account:1105");
+        cuenta.Camino.Select(p => p.Nivel).Should().Equal("Clase", "Grupo", "Cuenta");
+        cuenta.Camino.Select(p => p.Nodo).Should().Equal("account:1", "account:11", "account:1105");
+        cuenta.Camino[^1].Texto.Should().Be("1105 Cuenta 1105");
+
+        var documento = await e.Consultar($"document:11050501|{e.D.Tercero.PublicId}|FV|001");
+        documento.Camino.Select(p => p.Nivel).Should().Equal("Clase", "Grupo", "Cuenta", "Subcuenta", "Auxiliar", "Tercero", "Doc. cruce");
+        documento.Camino[^2].Texto.Should().Be("Ana Prueba (1000000001)");
+        documento.Camino[^2].Nodo.Should().Be($"person:11050501|{e.D.Tercero.PublicId}");
+        documento.Camino[^1].Texto.Should().Be("FV 001");
+
+        var comprobante = await e.Consultar($"voucher:{e.AnaFv001.PublicId}");
+        comprobante.Camino.Should().ContainSingle().Which.Nivel.Should().Be("Comprobante");
+
+        var lineas = await e.Consultar("entries:11050501", e.Filtros() with { OnlyMovement = true });
+        lineas.Camino.Should().ContainSingle().Which.Nodo.Should().Be("entries:11050501");
+    }
 }
