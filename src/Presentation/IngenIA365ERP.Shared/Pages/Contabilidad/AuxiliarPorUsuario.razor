@@ -52,8 +52,8 @@
                     @foreach (var v in _propias) { <option value="@($"p:{v.Nombre}")">Mía: @v.Nombre</option> }
                 </select>
             </label>
-            <label class="campo">Desde <input class="e-input" type="date" value="@(_c.Desde?.ToString("yyyy-MM-dd"))" @onchange="@(e => _c.Desde = Fecha(e))" /></label>
-            <label class="campo">Hasta <input class="e-input" type="date" value="@(_c.Hasta?.ToString("yyyy-MM-dd"))" @onchange="@(e => _c.Hasta = Fecha(e))" /></label>
+            <label class="campo">Desde <input class="e-input" type="date" value="@(_c.Desde?.ToString("yyyy-MM-dd"))" @onchange="@(async e => { _c.Desde = Fecha(e); await CargarOpcionesAsync(); })" /></label>
+            <label class="campo">Hasta <input class="e-input" type="date" value="@(_c.Hasta?.ToString("yyyy-MM-dd"))" @onchange="@(async e => { _c.Hasta = Fecha(e); await CargarOpcionesAsync(); })" /></label>
             <label class="campo">Cuenta desde <input class="e-input" type="text" value="@_c.CuentaDesde" placeholder="1105" @onchange="@(e => _c.CuentaDesde = e.Value?.ToString())" /></label>
             <label class="campo">Cuenta hasta <input class="e-input" type="text" value="@_c.CuentaHasta" @onchange="@(e => _c.CuentaHasta = e.Value?.ToString())" /></label>
             <label class="campo">Cuentas sueltas <input class="e-input" type="text" value="@_c.CuentasSueltas" placeholder="11050501,11050502" @onchange="@(e => _c.CuentasSueltas = e.Value?.ToString())" /></label>
@@ -161,7 +161,9 @@
 
         var preferencias = await Preferencias.LeerDelServidorAsync();
         if (preferencias.IsSuccess && preferencias.Value?.VistasAuxiliarPorUsuario is { } vistas) _propias = [.. vistas];
-        await CargarOpcionesAsync();
+        // Al entrar sin filtros las fechas son de hoy y casi nadie ha registrado aún: la lista de usuarios trae el último mes (el defecto del
+        // servidor). Al cambiar las fechas o consultar, la lista se vuelve a armar con el rango elegido.
+        await CargarOpcionesAsync(conFiltros);
         if (conFiltros) await ConsultarAsync();
     }
 
@@ -178,9 +180,11 @@
         return pares;
     }
 
-    private async Task CargarOpcionesAsync()
+    private async Task CargarOpcionesAsync(bool conElRango = true)
     {
-        var r = await Contabilidad.OpcionesDelAuxiliarAsync(SoloFecha(_c.Desde), SoloFecha(_c.Hasta));
+        var r = conElRango
+            ? await Contabilidad.OpcionesDelAuxiliarAsync(SoloFecha(_c.Desde), SoloFecha(_c.Hasta))
+            : await Contabilidad.OpcionesDelAuxiliarAsync(null, null);
         if (r.IsSuccess) _opciones = r.Value;
     }
 
