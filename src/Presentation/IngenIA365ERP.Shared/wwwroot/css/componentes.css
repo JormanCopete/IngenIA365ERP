@@ -2281,6 +2281,11 @@ input[type="checkbox"], input[type="radio"] {
 .kit-tabla-informe .e-row.kit-informe-subtotal > td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
 .kit-tabla-informe .e-row.kit-informe-total > td { border-top: 2px solid var(--acento); }
 .kit-tabla-informe .e-rowcell { font-variant-numeric: tabular-nums; }
+/* El concepto (cuenta, usuario, módulo) se parte en renglones: el árbol lo pone en una caja que no se parte y, si no cabía, se iba al
+   renglón de abajo y la celda quedaba en «…». El ícono de abrir y cerrar se queda a la izquierda y el texto cuelga a su lado. */
+.kit-tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container { display: flex; align-items: flex-start; white-space: normal; }
+.kit-tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container > span:not(.e-treecell) { flex: none; }
+.kit-tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container > span.e-treecell { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: break-word; }
 /* 036 (T456), la caja de recaudo con el kit: las zonas, la lista y los renglones conservan sus medidas; sólo se acomodan los campos del kit en la barra. */
 .caja-disposicion .e-btn { margin: 0; }
 .caja-impresion .kit-campo { display: flex; flex-direction: row; align-items: center; gap: var(--gap-xs); min-width: 0; }
