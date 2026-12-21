@@ -18,6 +18,7 @@ namespace IngenIA365ERP.Application.Identity.Profile.Preferencias;
 /// <param name="ColumnasHojaEstadoDeCuenta">2026-12-17: las columnas del PDF y del Word del estado de cuenta (vacío = las de por defecto).</param>
 /// <param name="HojaEstadoDeCuenta">2026-12-17: vertical | horizontal, la hoja del PDF y del Word del estado de cuenta.</param>
 /// <param name="BalanceDePruebaPresentacion">2026-11-29: debito-credito | naturaleza, cómo muestra los saldos el balance de prueba.</param>
+/// <param name="LibroAuxiliarTamanoDeLetra">2026-12-21: pequena | normal | grande | muy-grande, la letra de las tablas del libro auxiliar.</param>
 /// <param name="ImpresionReciboCaja">2026-11-23: preguntar | tirilla | carta, cómo imprime la caja el recibo al confirmarlo.</param>
 /// <param name="VentanasNuevas">Feature 036 (T400): las ventanas que este usuario ve con la versión nueva en esta cooperativa (códigos de
 /// <c>Domain.Platform.VentanasNuevas</c>). Campo nuevo: un cliente viejo lo ignora y su ausencia vale «ninguna».</param>
@@ -42,7 +43,8 @@ public sealed record PreferenciasUsuarioDto(
     IReadOnlyList<string>? ColumnasComprobantes = null,
     IReadOnlyList<string>? VentanasNuevas = null,
     IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null,
-    bool LibroAuxiliarMovimientosPorCuenta = false);
+    bool LibroAuxiliarMovimientosPorCuenta = false,
+    string LibroAuxiliarTamanoDeLetra = "normal");
 
 /// <summary>Feature 037: una vista guardada de un informe: su nombre y los filtros y agrupamientos en forma de dirección (sin fechas).</summary>
 public sealed record VistaGuardadaDto(string Nombre, string Consulta);

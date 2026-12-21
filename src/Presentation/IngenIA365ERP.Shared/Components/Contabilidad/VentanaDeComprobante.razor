@@ -12,7 +12,9 @@
 <Dialogo Titulo="@(_detalle?.Titulo ?? "Comprobante")" Tamano="TamanoDeDialogo.XL" Visible="@(_id is not null)"
          VisibleChanged="@(v => { if (!v) Cerrar(); })" Cargando="@_carga.Activa">
     <ChildContent>
-        <TablaDeReporte Tabla="@_detalle" TextoSinTabla="Cargando el comprobante…" TextoSinFilas="El comprobante no tiene líneas que usted pueda ver." />
+        <div class="@LetraDelLibroAuxiliar.Clase(Letra)">
+            <TablaDeReporte Tabla="@_detalle" TextoSinTabla="Cargando el comprobante…" TextoSinFilas="El comprobante no tiene líneas que usted pueda ver." />
+        </div>
     </ChildContent>
     <Pie>
         <BarraDeAcciones>
@@ -26,6 +28,9 @@
 </Dialogo>
 
 @code {
+    /// <summary>El tamaño de letra del libro (<see cref="LetraDelLibroAuxiliar"/>).</summary>
+    [Parameter] public string Letra { get; set; } = LetraDelLibroAuxiliar.Normal;
+
     private readonly EstadoDeCarga _carga = new();
     private Guid? _id;
     private TablaReporteDto? _detalle;

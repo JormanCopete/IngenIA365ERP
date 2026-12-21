@@ -108,6 +108,12 @@ public static class UserSettingKeys
     public const string LibroAuxiliarMovimientosPorCuenta = "contabilidad.libro-auxiliar.movimientos-por-cuenta";
 
     /// <summary>
+    /// 2026-12-21 (pedido del dueño): el tamaño de letra de las tablas del libro auxiliar (<c>pequena</c> | <c>normal</c> | <c>grande</c> |
+    /// <c>muy-grande</c>; sin fila = normal). Sólo la pantalla: los archivos no cambian.
+    /// </summary>
+    public const string LibroAuxiliarTamanoDeLetra = "contabilidad.libro-auxiliar.tamano-de-letra";
+
+    /// <summary>
     /// 2026-11-16 (pedido del dueño): el tamaño del texto de encabezados y detalle del estado de cuenta de Cartera y del detalle de una
     /// obligación en la caja (<c>pequeno</c> | <c>normal</c> | <c>grande</c>; sin fila = normal). Sólo esas pantallas; la escala global es <see cref="Escala"/>.
     /// </summary>
@@ -165,7 +171,7 @@ public static class UserSettingKeys
     public static readonly IReadOnlySet<string> PorTenant =
         new HashSet<string>(StringComparer.Ordinal)
         {
-            PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento, LibroAuxiliarMovimientosPorCuenta,
+            PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento, LibroAuxiliarMovimientosPorCuenta, LibroAuxiliarTamanoDeLetra,
             TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ColumnasHojaEstadoDeCuenta, HojaEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
             VentanasNuevas, VistasAuxiliarPorUsuario,
         };
@@ -188,6 +194,7 @@ public static class UserSettingKeys
             [EnterAvanza] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
             [LibroAuxiliarSoloMovimiento] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
             [LibroAuxiliarMovimientosPorCuenta] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
+            [LibroAuxiliarTamanoDeLetra] = new HashSet<string>(StringComparer.Ordinal) { "pequena", "normal", "grande", "muy-grande" },
             [TamanoTextoEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal) { "pequeno", "normal", "grande" },
             [DecimalesEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
             [HojaEstadoDeCuenta] = new HashSet<string>(StringComparer.Ordinal)

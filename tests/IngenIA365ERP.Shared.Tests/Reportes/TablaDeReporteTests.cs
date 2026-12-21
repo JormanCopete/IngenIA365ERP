@@ -119,4 +119,17 @@ public class TablaDeReporteTests
         marcado.Should().Contain("class=\"informe-membrete\"", "con el membrete centrado");
         marcado.Should().MatchRegex(@"<TablaDeReporte Tabla=""@bloque""[^>]*Incrustada=""true""", "cada bloque con sus propias columnas, sin tarjeta propia");
     }
+
+    /// <summary>2026-12-21, libro auxiliar: «1,234,567.89» sin importar la cultura del equipo, y a la derecha.</summary>
+    [Fact]
+    public void Los_montos_contables_llevan_coma_de_miles_punto_decimal_y_van_a_la_derecha()
+    {
+        static string Texto(string json, string tipo) => TablaReporteDto.Texto(JsonDocument.Parse(json).RootElement, tipo);
+
+        Texto("1234567.891", "MontoContable").Should().Be("1,234,567.89");
+        Texto("-1500", "MontoContable").Should().Be("-1,500.00");
+        Texto("0", "MontoContable").Should().Be("0.00");
+        TablaReporteDto.EsTipoNumerico("MontoContable").Should().BeTrue();
+        Texto("1234567.89", "Moneda").Should().Be("1.234.568", "los demás informes no cambian");
+    }
 }

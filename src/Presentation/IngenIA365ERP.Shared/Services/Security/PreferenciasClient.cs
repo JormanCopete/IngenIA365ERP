@@ -242,7 +242,8 @@ public sealed record PreferenciasUsuarioRespuesta(
     IReadOnlyList<string>? ColumnasComprobantes = null,
     IReadOnlyList<string>? VentanasNuevas = null,
     IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null,
-    bool LibroAuxiliarMovimientosPorCuenta = false);
+    bool LibroAuxiliarMovimientosPorCuenta = false,
+    string LibroAuxiliarTamanoDeLetra = "normal");
 
 /// <summary>Feature 037: una vista guardada de un informe (nombre y filtros en forma de dirección, sin fechas).</summary>
 public sealed record VistaGuardadaDto(string Nombre, string Consulta);
