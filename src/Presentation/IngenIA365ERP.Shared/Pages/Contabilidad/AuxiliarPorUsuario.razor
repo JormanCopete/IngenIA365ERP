@@ -26,7 +26,7 @@
     <div class="rejilla-campos">
         <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Vista" Opciones="@OpcionesDeVista" @bind-Valor="_vista"
                     Ayuda="Las vistas rápidas traen los agrupamientos de los ejemplos; las suyas, los filtros que guardó (sin fechas)." />
-        <RangoDeFechas Etiqueta="Fechas" @bind-Desde="_c.Desde" @bind-Hasta="_c.Hasta"
+        <RangoDeFechas Etiqueta="Fechas" @bind-Desde="_c.Desde" @bind-Desde:after="RecargarOpcionesAsync" @bind-Hasta="_c.Hasta" @bind-Hasta:after="RecargarOpcionesAsync"
                        Nota="@(_opciones is { } o ? $"Hasta {o.MesesMaximos} meses." : null)" />
         <CampoTexto Etiqueta="Cuenta desde" @bind-Valor="_c.CuentaDesde" Placeholder="1105" Ayuda="Sola: esa cuenta y lo que cuelga de ella." />
         <CampoTexto Etiqueta="Cuenta hasta" @bind-Valor="_c.CuentaHasta" />
@@ -129,13 +129,19 @@
 
         var preferencias = await Preferencias.LeerDelServidorAsync();
         if (preferencias.IsSuccess && preferencias.Value?.VistasAuxiliarPorUsuario is { } vistas) _propias = [.. vistas];
-        await CargarOpcionesAsync();
+        // Al entrar sin filtros las fechas son de hoy y casi nadie ha registrado aún: la lista de usuarios trae el último mes (el defecto del
+        // servidor). Al cambiar las fechas o consultar, la lista se vuelve a armar con el rango elegido.
+        await CargarOpcionesAsync(conFiltros);
         if (conFiltros) await ConsultarAsync();
     }
 
-    private async Task CargarOpcionesAsync()
+    private Task RecargarOpcionesAsync() => CargarOpcionesAsync();
+
+    private async Task CargarOpcionesAsync(bool conElRango = true)
     {
-        var r = await Contabilidad.OpcionesDelAuxiliarAsync(Fecha(_c.Desde), Fecha(_c.Hasta));
+        var r = conElRango
+            ? await Contabilidad.OpcionesDelAuxiliarAsync(Fecha(_c.Desde), Fecha(_c.Hasta))
+            : await Contabilidad.OpcionesDelAuxiliarAsync(null, null);
         if (r.IsSuccess) _opciones = r.Value;
     }
 
