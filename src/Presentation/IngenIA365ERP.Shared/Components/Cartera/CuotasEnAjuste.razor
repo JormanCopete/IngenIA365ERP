@@ -1,0 +1,68 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Recaudo
+@* 2026-12-20 (pedido del dueño): «Ver cuotas» en el estado de cuenta de la nota de ajuste. Las cuotas pendientes del crédito con todos sus rubros —capital,
+   interés corriente, mora, seguro, administración y otros—, sin «COP». Se marcan los rubros y las cuotas que se quieren y la línea toma la suma de lo marcado
+   como valor libre: Cartera la reparte en la prelación del crédito, como siempre (marcar no aplica rubro por rubro). «Usar» en una cuota toma lo que debe. *@
+@if (Detalle.Balances.Any(b => b.Amount != 0m))
+{
+    <p class="texto-apoyo">@string.Join(" · ", Detalle.Balances.Where(b => b.Amount != 0m).Select(b => $"{b.Name} {V(b.Amount)}"))</p>
+}
+<div class="rubros-a-marcar">
+    <span class="texto-tenue">Rubros que suma:</span>
+    @foreach (var (rubro, nombre) in SeleccionDeRubros.Rubros)
+    {
+        <CampoCasilla Etiqueta="@nombre" Valor="@_seleccion.RubroMarcado(rubro)" ValorChanged="@(v => _seleccion.MarcarRubro(rubro, v))"
+                      Ayuda="@($"Suma el rubro «{nombre}» de las cuotas marcadas.")" />
+    }
+</div>
+<TablaDeDetalle Filas="@_seleccion.Cuotas" SinFilas="No hay cuotas pendientes." EnAlerta="@(c => c.Dto.Status == "PastDue")">
+    <ColumnaDeDetalle Titulo="Va" Ayuda="Marque las cuotas que suma">
+        <CampoCasilla Valor="@_seleccion.CuotaMarcada(context.Dto.Number)" ValorChanged="@(v => _seleccion.MarcarCuota(context.Dto.Number, v))"
+                      Ayuda="@($"Suma la cuota {context.Dto.Number}.")" />
+    </ColumnaDeDetalle>
+    <ColumnaDeDetalle Titulo="Cuota" Valor="@(c => c.Dto.Number)" Formato="FormatoDeColumna.Entero" />
+    <ColumnaDeDetalle Titulo="Vence" Valor="@(c => c.Dto.DueDate)" Formato="FormatoDeColumna.Fecha" />
+    <ColumnaDeDetalle Titulo="Estado" Valor="@(c => TextosDeCreditos.EstadoDeCuota(c.Dto.Status))" />
+    @foreach (var (rubro, nombre) in SeleccionDeRubros.Rubros)
+    {
+        <ColumnaDeDetalle Titulo="@nombre" Valor="@(c => c.Rubros.Valor(rubro))" Formato="FormatoDeColumna.Dinero" Total="true" />
+    }
+    <ColumnaDeDetalle Titulo="Debe" Valor="@(c => c.Dto.Owed)" Formato="FormatoDeColumna.Dinero" Total="true" />
+    <ColumnaDeDetalle Titulo="">
+        @if (context.Dto.Owed > 0m)
+        {
+            <Boton Texto="Usar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => AlUsar.InvokeAsync(context.Dto.Owed))"
+                   title="Toma lo que debe la cuota como valor libre" />
+        }
+    </ColumnaDeDetalle>
+</TablaDeDetalle>
+<div class="suma-de-lo-marcado">
+    <span>Lo marcado suma <strong>@V(_seleccion.Suma)</strong></span>
+    <Boton Texto="Usar lo marcado" Variante="VarianteDeBoton.Principal" Pequeno="true" Deshabilitado="@(_seleccion.Suma <= 0m)"
+           AlPulsar="@(() => AlUsar.InvokeAsync(_seleccion.Suma))" />
+</div>
+<p class="texto-apoyo">
+    El valor entra a la línea como valor libre y Cartera lo aplica según la prelación del crédito (lo vencido primero y, en cada cuota, en el orden de sus
+    rubros), no rubro por rubro: marcar sirve para calcular cuánto abonar.
+</p>
+@foreach (var aviso in Detalle.Notices) { <p class="texto-alerta">@aviso</p> }
+
+@code {
+    /// <summary>El detalle del crédito: sus saldos por concepto y sus cuotas.</summary>
+    [Parameter, EditorRequired] public DetalleDeObligacionDto Detalle { get; set; } = default!;
+
+    /// <summary>El valor que se usa en la línea (lo marcado o lo que debe una cuota).</summary>
+    [Parameter] public EventCallback<decimal> AlUsar { get; set; }
+
+    private SeleccionDeRubros _seleccion = new([]);
+    private DetalleDeObligacionDto? _leido;
+
+    protected override void OnParametersSet()
+    {
+        if (ReferenceEquals(_leido, Detalle)) return;
+        _leido = Detalle;
+        _seleccion = new SeleccionDeRubros(Detalle.Installments);
+    }
+
+    private static string V(decimal valor) => FormatoDelEstadoDeCuenta.Valor(valor, true);
+}

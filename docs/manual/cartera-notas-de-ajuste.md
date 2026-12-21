@@ -154,14 +154,14 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    `Ajustes.SoporteDesdeMonto` mientras `Ajustes.ExigeSoporte` diga «Sí», y siempre si el motivo lo exige.
 2. **Líneas.** Debajo del encabezado está la grilla, como la de Comprobantes: **una línea por renglón**, columnas de ancho fijo y sin desplazamiento
    horizontal (lo largo se corta con «…» y se lee completo al pasar el ratón). En cada fila:
-   - la persona: su documento; `≡` abre su estado de cuenta;
+   - la persona: su documento y, debajo, su nombre; `≡` abre su estado de cuenta;
    - la clase;
    - el producto, el concepto o la cuenta contable;
    - la modalidad;
    - el valor, en la columna **Débito** o **Crédito**. **La columna dice la operación**, como en Comprobantes: al crédito se abona, se consigna o se
      crea el saldo a favor o el anticipo; al débito se usa el saldo o el anticipo. En una cuenta contable, el lado;
    - el detalle;
-   - `⧉` duplica, `⚖` cuadra la persona, `×` quita.
+   - `⧉` duplica, `⚖` cuadra la persona, `×` quita. Los tres se ven siempre, también a 1366 px de ancho.
 
    **Bajo la línea activa sale un medio renglón** con lo que no cabe en ella:
    - de un **producto**: el nombre de la persona, la operación, el saldo (lo que cancela el crédito, lo vencido con sus días, lo exigible y la cuota; lo
@@ -184,11 +184,16 @@ permisos que no tiene recibe `Security.Users.SelfEscalation`: el rol de las nota
    | Aportes o ahorro | Tiene cuotas pendientes y el valor cabe en ellas | Cuotas |
    | Aportes o ahorro | Otro caso | Libre |
 
-   Los totales se ven al pie. «Guardar las líneas» reemplaza todas las del borrador. Si hay muchas, las líneas se desplazan solas dentro de la grilla.
+   Los totales van **en un pie aparte, bajo la grilla**: débitos, créditos y la diferencia (o «Cuadrada»), cada cifra entera, sin «$» ni «COP», por
+   grande que sea. «Guardar las líneas» reemplaza todas las del borrador. Si hay muchas, las líneas se desplazan solas dentro de la grilla.
 
    **Al elegir la persona** sale su **estado de cuenta** en una ventana: sus créditos con la mora, lo vencido, lo exigible, la cuota del ciclo y lo que
-   vale cancelarlos; sus cuentas, sus facturas a crédito, su saldo a favor y sus anticipos. «Ver cuotas» muestra las cuotas pendientes del crédito (lo
-   mismo que la caja). Un clic en un valor, o en «Usar», llena la línea con la clase, el producto, la modalidad y el valor, y deja el cursor en el valor.
+   vale cancelarlos; sus cuentas, sus facturas a crédito, su saldo a favor y sus anticipos, todo sin «COP». «Ver cuotas» muestra las cuotas pendientes
+   del crédito con **todos sus rubros**: capital, interés corriente, interés de mora, seguro, administración y otros (en una vencida, lo que debe de cada
+   uno; en una por vencer, los del plan). Se **marcan los rubros y las cuotas** que se quieren —de entrada, todos los rubros de las cuotas vencidas— y
+   «Usar lo marcado» pone **la suma** como valor de la línea, en modalidad valor libre. Marcar sirve para calcular cuánto abonar: Cartera lo aplica
+   **según la prelación del crédito**, como cualquier abono de valor libre, no rubro por rubro. Un clic en un valor, o en «Usar», llena la línea con la
+   clase, el producto, la modalidad y el valor, y deja el cursor en el valor.
 
    **Las líneas contables** buscan la cuenta por código o nombre, como Comprobantes, entre las habilitadas para «Ajustes de cartera» (con `Ajustes.CualquierCuentaDelPlan`, entre todas las auxiliares). Lo que la cuenta
    pide va en el medio renglón. El documento cruce lleva **tipo** (los de Contabilidad: FV, CC…) y número; sin tipo se contabiliza como `OT`, como

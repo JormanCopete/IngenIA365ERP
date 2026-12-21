@@ -124,9 +124,13 @@ public static class ComprobantesDePago
             var anticipado = Math.Max(0m, e.Saldo(LoanConcept.Advance, c.Numero));
             string estado;
             decimal debe, paraAnticipar = 0m;
+            IReadOnlyDictionary<string, decimal>? porConcepto = null;
             if (c.Vencimiento <= e.Fecha)
             {
-                debe = e.Saldos.Where(s => s.Cuota == c.Numero && Cobrables.Contains(s.Concepto) && s.Valor > 0m).Sum(s => s.Valor);
+                var deLaCuota = e.Saldos.Where(s => s.Cuota == c.Numero && Cobrables.Contains(s.Concepto) && s.Valor > 0m).ToList();
+                debe = deLaCuota.Sum(s => s.Valor);
+                // 2026-12-20 (pedido del dueño): lo que debe por concepto, para ver todos sus rubros (mora incluida) en la nota de ajuste.
+                porConcepto = deLaCuota.GroupBy(s => s.Concepto).ToDictionary(g => Concepto(g.Key).ToString(), g => g.Sum(s => s.Valor));
                 estado = debe <= 0m ? "Paid" : c.Vencimiento == e.Fecha ? "DueToday" : "PastDue";
             }
             else
@@ -145,6 +149,7 @@ public static class ComprobantesDePago
                 Administration = c.Administracion, Recognized = e.ReconocidoPendiente(c.Numero),
                 DueInPeriod = delTramo.Contains(c.Numero) ? ExigibleDelTramo(e, c.Numero) : 0m,
                 InCurrentPeriod = c.Numero == delPeriodo,
+                OwedByConcept = porConcepto,
             });
         }
         return salida;
