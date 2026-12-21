@@ -2,6 +2,7 @@ using System.Net;
 using FluentAssertions;
 using IngenIA365ERP.API.IntegrationTests.Identity;
 using IngenIA365ERP.API.IntegrationTests.Inventory;
+using IngenIA365ERP.API.IntegrationTests.Lending;
 
 namespace IngenIA365ERP.API.IntegrationTests.Receipts;
 
@@ -21,12 +22,12 @@ public sealed class ObservacionesYNombreDelProductoTests(CentralIdentityApiFixtu
         var op = await CajaE2E.OperacionAsync(http, c, [CajaE2E.Cuota(c.CreditoA, 50_000m)], [CajaE2E.Medio(c.Efectivo, 50_000m)]);
         var url = $"/api/receipts/cash-operations/{op}/notes";
 
-        var largas = await RecaudoYTesoreriaE2E.EnviarAsync(http, c.Token, HttpMethod.Put, url, new { notes = new string('x', 501) });
+        var largas = await CarteraE2E.ConClaveAsync(http, c.Token, HttpMethod.Put, url, new { notes = new string('x', 501) });
         largas.IsSuccessStatusCode.Should().BeFalse(await largas.Content.ReadAsStringAsync());
 
         var notas = "Consignó la hija del asociado. " + new string('n', 469);
         notas.Length.Should().Be(500);
-        var anotada = await RecaudoYTesoreriaE2E.EnviarAsync(http, c.Token, HttpMethod.Put, url, new { notes = notas });
+        var anotada = await CarteraE2E.ConClaveAsync(http, c.Token, HttpMethod.Put, url, new { notes = notas });
         anotada.StatusCode.Should().Be(HttpStatusCode.OK, await anotada.Content.ReadAsStringAsync());
         (await RecaudoYTesoreriaE2E.LeerAsync(anotada)).GetProperty("notes").GetString().Should().Be(notas);
 
@@ -36,7 +37,7 @@ public sealed class ObservacionesYNombreDelProductoTests(CentralIdentityApiFixtu
         aplicacion.GetProperty("productName").GetString().Should().NotBeNullOrWhiteSpace("el nombre de la línea de crédito, de Cartera");
         aplicacion.GetProperty("productNumber").GetString().Should().NotBeNullOrWhiteSpace();
 
-        var tarde = await RecaudoYTesoreriaE2E.EnviarAsync(http, c.Token, HttpMethod.Put, url, new { notes = "después de confirmar" });
+        var tarde = await CarteraE2E.ConClaveAsync(http, c.Token, HttpMethod.Put, url, new { notes = "después de confirmar" });
         tarde.IsSuccessStatusCode.Should().BeFalse("la operación ya no está en preparación");
 
         var detalle = await InventarioE2E.GetAsync(http, c.Token, $"/api/receipts/receipts/{op}/detail");
