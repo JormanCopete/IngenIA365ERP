@@ -64,14 +64,14 @@ public sealed record ProductoDelReciboDto(int Ordinal, int Target, Guid? Product
 
 public sealed record LineaDelDocumentoDeReciboDto(int Ordinal, string Description, string? Product, decimal Amount, string? ModuleVoucher, string? Choice,
     bool NoticeAccepted, DateOnly? FinalityUntil, DesgloseDelPagoDto? Breakdown, decimal? AdvanceDiscount, string? Modality,
-    decimal? ConceptDiscount = null, string? ConceptDiscountOption = null);
+    decimal? ConceptDiscount = null, string? ConceptDiscountOption = null, string? ProductName = null);
 
 public sealed record MedioDelDocumentoDeReciboDto(string Code, decimal Amount, string? Reference, string? Name, string? Last4);
 
 public sealed record DocumentoDeReciboDto(string Number, string VerificationCode, string Office, string? CollectionPoint, string? CashBox, string? Cashier,
     DateOnly ValueDate, DateTime RegisteredAt, string Payer, string? DeliveredBy, bool PayerIsThirdParty, bool Voided, decimal TotalApplied, decimal TotalMeans,
     decimal ChangeGiven, string? SourceOfFunds, IReadOnlyList<LineaDelDocumentoDeReciboDto> Lines, IReadOnlyList<MedioDelDocumentoDeReciboDto> Means,
-    string? PayerTaxId, decimal TotalDiscount);
+    string? PayerTaxId, decimal TotalDiscount, string? Notes = null);
 
 public sealed record DetalleDeReciboDto(Guid PublicId, int Status, int Channel, Guid PayerPersonPublicId, DateOnly ProposedAccountingDate, string? BackdateReason,
     DocumentoDeReciboDto Document, IReadOnlyList<ProductoDelReciboDto> Products, IReadOnlyList<AnulacionDelReciboDto> Voidings);

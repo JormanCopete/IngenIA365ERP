@@ -4,11 +4,16 @@
 <div class="aviso aviso-ok caja-recibo-confirmado" role="status">Pago registrado · recibo <b>@Caja.Recibo!.Number</b></div>
 <TotalesDelReciboEnCaja Caja="@Caja" />
 <ul class="caja-aplicaciones">
-    @foreach (var a in Caja.Recibo!.Applications) { <li>@a.Ordinal. @CajaClient.Destino(a.Target) @a.ProductNumber · @Caja.V(a.Amount)@(a.ModuleVoucherNumber is { } c ? $" · comprobante {c}" : "")</li> }
+    @foreach (var a in Caja.Recibo!.Applications) { <li>@a.Ordinal. @CajaClient.Destino(a) · @Caja.V(a.Amount)@(a.ModuleVoucherNumber is { } c ? $" · comprobante {c}" : "")</li> }
 </ul>
 <ul class="caja-aplicaciones">
     @foreach (var m in Caja.Recibo!.Means) { <li>@(m.MeansName ?? m.MeansCode) · @Caja.V(m.Amount)@(m.Reference is { Length: > 0 } r ? $" · ref. {r}" : "")</li> }
 </ul>
+@if (!string.IsNullOrWhiteSpace(Caja.Recibo!.Notes))
+{
+    @* 2026-12-20 (pedido del dueño): las observaciones que se imprimen al final del recibo. *@
+    <p class="texto-tenue">Observaciones: @Caja.Recibo!.Notes</p>
+}
 
 @code {
     [Parameter, EditorRequired] public EstadoDeLaCaja Caja { get; set; } = default!;

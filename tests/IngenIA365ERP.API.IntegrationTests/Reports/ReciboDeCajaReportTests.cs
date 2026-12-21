@@ -55,6 +55,49 @@ public class ReciboDeCajaReportTests
         altoCon.Should().BeGreaterThan(altoSin);
     }
 
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño): las observaciones (hasta 500 caracteres) van al final del recibo, antes de «Conserve este recibo», en letra chica; una
+    /// palabra larga sin espacios no se sale del ancho. El renglón lleva el nombre del producto, que puede ser largo (150).
+    /// </summary>
+    private static ReciboModel ConObservaciones(FormatoDeRecibo formato, string? notas, string descripcion = "Libre inversión") =>
+        Recibo(formato, null) with
+        {
+            Notes = notas,
+            Lines = [new LineaDelReciboModel(1, descripcion, "CR-000123", 50000m, null, null, false, null) { ProductName = descripcion }],
+        };
+
+    [Theory]
+    [InlineData(FormatoDeRecibo.Thermal)]
+    [InlineData(FormatoDeRecibo.Letter)]
+    public void Las_observaciones_de_500_caracteres_y_un_nombre_largo_caben_en_el_recibo(FormatoDeRecibo formato)
+    {
+        var notas = string.Concat(Enumerable.Repeat("Observación de prueba ", 30))[..499] + "x";
+        var largo = string.Concat(Enumerable.Repeat("Línea de crédito con nombre muy largo ", 5))[..150];
+
+        var pdf = DocumentosDeRecaudoReport.Recibo(ConObservaciones(formato, notas, largo));
+        var sinEspacios = DocumentosDeRecaudoReport.Recibo(ConObservaciones(formato, new string('W', 500)));
+
+        Encoding.ASCII.GetString(pdf, 0, 5).Should().Be("%PDF-");
+        Encoding.ASCII.GetString(sinEspacios, 0, 5).Should().Be("%PDF-");
+    }
+
+    [Fact]
+    public void La_tirilla_con_observaciones_crece_y_conserva_el_ancho()
+    {
+        var con = DocumentosDeRecaudoReport.ReciboComoImagen(ConObservaciones(FormatoDeRecibo.Thermal, new string('o', 250) + " " + new string('b', 249)));
+        var sin = DocumentosDeRecaudoReport.ReciboComoImagen(ConObservaciones(FormatoDeRecibo.Thermal, null));
+        var nombreLargo = DocumentosDeRecaudoReport.ReciboComoImagen(ConObservaciones(FormatoDeRecibo.Thermal, null,
+            string.Concat(Enumerable.Repeat("Línea de crédito con nombre muy largo ", 5))[..150]));
+
+        var (anchoCon, altoCon) = Dimensiones(con);
+        var (anchoSin, altoSin) = Dimensiones(sin);
+        anchoCon.Should().Be(anchoSin);
+        altoCon.Should().BeGreaterThan(altoSin, "las observaciones se imprimen");
+        var (anchoLargo, altoLargo) = Dimensiones(nombreLargo);
+        anchoLargo.Should().Be(anchoSin);
+        altoLargo.Should().BeGreaterThan(altoSin, "el nombre largo parte en renglones, no se corta");
+    }
+
     /// <summary>El ancho y el alto de un PNG, de su cabecera IHDR.</summary>
     private static (int Ancho, int Alto) Dimensiones(byte[] png)
     {

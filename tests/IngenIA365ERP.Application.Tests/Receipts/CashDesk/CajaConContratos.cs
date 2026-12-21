@@ -23,6 +23,12 @@ internal sealed class CajaConContratos
     public IListasDeRecaudo Listas { get; } = Substitute.For<IListasDeRecaudo>();
     public IBusquedaDeObligaciones Busqueda { get; } = Substitute.For<IBusquedaDeObligaciones>();
 
+    /// <summary>2026-12-20: los puertos de consulta de Cartera de donde sale el nombre del producto de cada renglón del recibo.</summary>
+    public IConsultaDeObligaciones ConsultaDeObligaciones { get; } = Substitute.For<IConsultaDeObligaciones>();
+    public IConsultasDeCartera ConsultasDeCartera { get; } = Substitute.For<IConsultasDeCartera>();
+
+    public const string LineaDelCreditoA = "Libre inversión", LineaDelCreditoB = "Vivienda", LineaDeAportes = "Aportes sociales";
+
     public Guid CreditoA { get; } = Guid.NewGuid();
     public Guid CreditoB { get; } = Guid.NewGuid();
     public Guid Aportes { get; } = Guid.NewGuid();
@@ -62,6 +68,14 @@ internal sealed class CajaConContratos
         Obligaciones.ListarAsync(Arg.Any<SolicitudDeListado>(), Arg.Any<CancellationToken>()).Returns(ci =>
             new RespuestaDelContratoDto<ListadoDeObligacionesDto>(ResultadoDelContrato.Answered, "OK", "", new ListadoDeObligacionesDto(EstadoDeCartera.Active,
                 ci.Arg<SolicitudDeListado>().PersonPublicId, EscenarioDeRecaudo.Hoy, [])));
+        // 2026-12-20: Cartera nombra la línea de cada producto del asociado.
+        ConsultaDeObligaciones.ObligacionesAsync(Arg.Any<ConsultaDeObligaciones>(), Arg.Any<CancellationToken>()).Returns(ci =>
+            new ObligacionesDePersonasDto(EstadoDeCartera.Active, ci.Arg<ConsultaDeObligaciones>().PersonPublicIds.Select(p => new ObligacionesDePersonaDto(p, false,
+                [Obligacion(CreditoA, "CR-000123", LineaDelCreditoA), Obligacion(CreditoB, "CR-000456", LineaDelCreditoB)])).ToList()));
+        ConsultasDeCartera.ProductosDeCaptacionAsync(Arg.Any<ConsultaDeProductosDeCaptacion>(), Arg.Any<CancellationToken>()).Returns(ci =>
+            new ProductosDeCaptacionDto(EstadoDeCartera.Active, EstadoDeCartera.Active, ci.Arg<ConsultaDeProductosDeCaptacion>().PersonPublicIds
+                .Select(p => new ProductosDePersonaDto(p, true, false, [new ProductoDeCaptacionDto(Aportes, "AP-1", NaturalezaDeCuenta.Contribution, null, "APO",
+                    LineaDeAportes, RolEnLaCuenta.Holder, EstadoDeCuenta.Active, 0m, 0m, null, null)])).ToList()));
         Cuentas.ListarExigiblesAsync(Arg.Any<SolicitudDeExigibles>(), Arg.Any<CancellationToken>()).Returns(
             new RespuestaDelContratoDto<ExigiblesDeCuentasDto>(ResultadoDelContrato.Answered, "OK", "", new ExigiblesDeCuentasDto(EstadoDeCartera.Active,
                 EstadoDeCartera.Active, [], [])));
@@ -70,6 +84,11 @@ internal sealed class CajaConContratos
     public static SimulacionDePagoDto Simulacion(SolicitudDeSimulacion s, EleccionDeAbono? eleccion, IReadOnlyList<SimulacionDePagoDto> alternativas) =>
         new("sim-" + s.ObligationPublicId.ToString("N")[..6], s.ObligationPublicId, s.Modality, s.Amount, s.ValueDate, eleccion, s.Amount, 0m, 0m, 0m,
             [new LineaDeDistribucionDto(1, ConceptoDeObligacion.Principal, s.Amount)], Saldos(), null, alternativas, []);
+
+    public static ObligacionDto Obligacion(Guid id, string numero, string linea) =>
+        new(id, numero, "LIN", linea, ClaseDeObligacion.Standard, null, RolEnLaObligacion.Debtor, EstadoDeObligacion.Active, true, null, 0m, 0m, 0, 0, 0m, 0m, 0m, 0, 0m);
+
+    public NombresDeProductosDeRecaudo Nombres() => new(ConsultaDeObligaciones, ConsultasDeCartera);
 
     public static SaldosDeObligacionDto Saldos() => new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
 
@@ -92,9 +111,11 @@ internal sealed class CajaConContratos
     public UpdateCashOperationMeansCommandHandler Medios() => new(C.E.Db, C.E.Alcance, C.E.Parametros, C.E.Reloj);
     public DeclareSourceOfFundsCommandHandler Declarar() => new(C.E.Db, C.E.Alcance, C.E.Reloj);
     public AbandonCashOperationCommandHandler Abandonar() => new(C.E.Db, C.E.Alcance);
+    public SetCashOperationNotesCommandHandler Observaciones() => new(C.E.Db, C.E.Alcance);
 
     public ConfirmacionDeRecibo Confirmacion() => new(C.E.Db, C.E.Alcance, C.E.Actor, C.E.Reloj, C.Cerrojo, C.Numerador, C.E.Parametros, C.Presente,
-        new Application.Accounting.Receipts.ContabilidadParaRecaudo(Substitute.For<MediatR.ISender>()), Obligaciones, Cuentas, Listas, C.Emision, C.E.Alertas);
+        new Application.Accounting.Receipts.ContabilidadParaRecaudo(Substitute.For<MediatR.ISender>()), Obligaciones, Cuentas, Listas, C.Emision, C.E.Alertas,
+        nombresDeProductos: Nombres());
 
     /// <summary>Abre la sesión de la cajera.</summary>
     public async Task AbrirAsync() => Sesion = await C.AbrirAsync();

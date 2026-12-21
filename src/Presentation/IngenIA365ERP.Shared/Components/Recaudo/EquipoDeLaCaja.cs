@@ -45,7 +45,7 @@ public sealed class EquipoDeLaCaja(EstadoDeLaCaja caja, IJSRuntime js, INotifica
         try
         {
             _registroDeTeclas = await js.InvokeAsync<int>("ingeniaTeclado.registrar", _referencia,
-                new[] { "F2", "F3", "F4", "F6", "F7", "F10", "Ctrl+Alt+X", "Ctrl+Delete", "Ctrl+P", "Ctrl+Shift+P", "Enter" });
+                new[] { "F2", "F3", "F4", "F6", "F7", "F8", "F10", "Ctrl+Alt+X", "Ctrl+Delete", "Ctrl+P", "Ctrl+Shift+P", "Enter" });
         }
         catch (JSException ex)
         {

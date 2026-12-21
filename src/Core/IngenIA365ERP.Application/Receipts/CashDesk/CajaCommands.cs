@@ -614,3 +614,46 @@ public sealed class SetCashOperationDeliveredByCommandHandler(IApplicationDbCont
         return Result.Success(await OperacionesDeCaja.DtoAsync(db, v.Operacion, ct));
     }
 }
+
+/// <summary>
+/// <c>PUT /api/receipts/cash-operations/{id}/notes</c> (<c>Receipts.Receipt.Register</c>; pedido del dueño del 2026-12-20): las observaciones del recibo
+/// («Observaciones (F8)») de una operación en preparación, hasta <see cref="SetCashOperationNotesCommand.Largo"/> caracteres; vacías o nulas las quitan. Se copian
+/// al recibo al confirmar y se imprimen al final. (nuevo)
+/// </summary>
+public sealed record SetCashOperationNotesCommand(Guid OperationPublicId, string? Notes) : IRequest<Result<CashOperationDto>>, IOperacionIdempotente,
+    IEscrituraDeRecaudo
+{
+    /// <summary>El largo de <c>RCD_CashOperations.Notes</c> y <c>RCD_Receipts.Notes</c>.</summary>
+    public const int Largo = 500;
+
+    public Guid OperationKey { get; init; }
+}
+
+public sealed class SetCashOperationNotesCommandValidator : AbstractValidator<SetCashOperationNotesCommand>
+{
+    public SetCashOperationNotesCommandValidator()
+    {
+        RuleFor(x => x.OperationPublicId).NotEmpty();
+        RuleFor(x => x.Notes).Must(n => n is null || n.Trim().Length <= SetCashOperationNotesCommand.Largo)
+            .WithMessage($"Las observaciones admiten hasta {SetCashOperationNotesCommand.Largo} caracteres.");
+    }
+}
+
+public sealed class SetCashOperationNotesCommandHandler(IApplicationDbContext db, IAlcanceDeRecaudo alcance)
+    : IRequestHandler<SetCashOperationNotesCommand, Result<CashOperationDto>>
+{
+    public async Task<Result<CashOperationDto>> Handle(SetCashOperationNotesCommand request, CancellationToken ct)
+    {
+        if (await OperacionesDeCaja.VisibleAsync(db, alcance, request.OperationPublicId, seguir: true, ct) is not { } v)
+            return Result.Failure<CashOperationDto>(ErroresDeRecaudo.NoEncontrado("La operación de caja"));
+        if (v.Operacion.Status != CashOperationState.Preparing) return Result.Failure<CashOperationDto>(ErroresDeRecaudo.OperacionNoEnPreparacion());
+        var notas = request.Notes?.Trim();
+        // El validador corre en el pipeline; aquí se vuelve a mirar para quien llame al handler directo (las pruebas, otro comando).
+        if (notas is { Length: > SetCashOperationNotesCommand.Largo })
+            return Result.Failure<CashOperationDto>(new Error("Validation.Receipts.NotesTooLong",
+                $"Las observaciones admiten hasta {SetCashOperationNotesCommand.Largo} caracteres."));
+        v.Operacion.Notes = string.IsNullOrEmpty(notas) ? null : notas;
+        await db.SaveChangesAsync(ct);
+        return Result.Success(await OperacionesDeCaja.DtoAsync(db, v.Operacion, ct));
+    }
+}

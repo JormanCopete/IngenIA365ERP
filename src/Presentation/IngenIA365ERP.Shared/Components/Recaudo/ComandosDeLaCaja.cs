@@ -16,6 +16,8 @@ public static class ComandosDeLaCaja
             PorQueNo: () => caja.LoQuePuedePagar is null ? "Busque primero a la persona." : "La persona no tiene nada que cancelar."),
         new("F6", "repartir", () => { caja.Items.Repartir(); return Task.CompletedTask; }, () => caja.Items.Lista.Count > 0 && caja.Recibo is null && caja.Items.ValorRecibido is > 0m,
             PorQueNo: () => caja.Items.Lista.Count == 0 ? "Elija primero lo que se va a pagar." : "Escriba el valor que entrega la persona."),
+        // 2026-12-20 (pedido del dueño): las observaciones del recibo, que se imprimen al final.
+        new("F8", "observaciones", () => { caja.AbrirObservaciones(); return Task.CompletedTask; }, () => caja.PuedeAnotar, PorQueNo: () => caja.PorQueNoAnotar),
         new("F10", "cobrar", caja.Cobro.CobrarAsync, () => caja.Recibo is null && caja.Items.Lista.Count > 0 && !caja.Cobro.Procesando.Activa,
             PorQueNo: () => caja.Recibo is not null || caja.Cobro.Procesando.Activa ? null : "Elija primero lo que se va a pagar."),
         new("Ctrl+Delete", "quitar todo", () => { caja.Items.QuitarTodo(); return Task.CompletedTask; }, () => caja.Recibo is null && caja.Items.Lista.Count > 0 && !caja.Cobro.Procesando.Activa,
