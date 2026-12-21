@@ -76,7 +76,8 @@ public sealed class GetMyPreferencesQueryHandler(
             // Feature 037: las vistas guardadas del auxiliar por usuario y módulo; una que ya no valga se deja de lado.
             VistasAuxiliarPorUsuario: LeerVistas(Valor(UserSettingKeys.VistasAuxiliarPorUsuario), centralUserId),
             // 2026-12-20: si el libro auxiliar abre con los movimientos de cada cuenta.
-            LibroAuxiliarMovimientosPorCuenta: Valor(UserSettingKeys.LibroAuxiliarMovimientosPorCuenta) == "si"));
+            LibroAuxiliarMovimientosPorCuenta: Valor(UserSettingKeys.LibroAuxiliarMovimientosPorCuenta) == "si",
+            LibroAuxiliarTamanoDeLetra: Valor(UserSettingKeys.LibroAuxiliarTamanoDeLetra) ?? "normal"));
     }
 
     private IReadOnlyList<VistaGuardadaDto> LeerVistas(string? json, Guid centralUserId)

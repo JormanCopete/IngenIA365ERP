@@ -82,12 +82,17 @@ public sealed class LedgerQueryHandler(
 
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
-        new("Código"), new("Nombre"),
-        new("Saldo inicial", TipoDeColumna.Moneda), new("Débitos", TipoDeColumna.Moneda),
-        new("Créditos", TipoDeColumna.Moneda), new("Saldo final", TipoDeColumna.Moneda),
+        new("Código"), new("Nombre") { Ancho = 6 },
+        Monto("Saldo inicial"), Monto("Débitos"), Monto("Créditos"), Monto("Saldo final"),
         new("Nodo", Clave: "_nodo"), new("Tipo", Clave: "_tipo"),
         new("Cuenta", Clave: "_cuenta"), new("Comprobante", Clave: "_comprobante"),
     ];
+
+    /// <summary>
+    /// 2026-12-21: los valores del libro van con dos decimales, coma de miles y punto decimal, y en el PDF con el ancho que necesita
+    /// una cifra de miles de millones con centavos para no partirse en dos renglones.
+    /// </summary>
+    private static ColumnaExportable Monto(string nombre) => new(nombre, TipoDeColumna.MontoContable) { Ancho = 4.4f };
 
     public async Task<Result<TablaExportable>> Handle(LedgerQuery request, CancellationToken ct)
     {
@@ -369,9 +374,11 @@ public sealed class LedgerQueryHandler(
         {
             var nombres = Domain.Accounting.ColumnasDelLibroAuxiliar.Todas.ToDictionary(x => x.Codigo, x => x.Nombre, StringComparer.Ordinal);
             var cols = new List<ColumnaExportable> { new(_detalle ? "Cuenta / comprobante" : "Comprobante") };
-            cols.AddRange(_elegidas.Select(k => new ColumnaExportable(nombres[k], k == Domain.Accounting.ColumnasDelLibroAuxiliar.Fecha ? TipoDeColumna.Fecha : TipoDeColumna.Texto)));
+            cols.AddRange(_elegidas.Select(k => k == Domain.Accounting.ColumnasDelLibroAuxiliar.Fecha
+                ? new ColumnaExportable(nombres[k], TipoDeColumna.Fecha) { Ancho = 2.8f }
+                : new ColumnaExportable(nombres[k])));
             cols.AddRange([
-                new("Débito", TipoDeColumna.Moneda), new("Crédito", TipoDeColumna.Moneda), new("Saldo", TipoDeColumna.Moneda),
+                Monto("Débito"), Monto("Crédito"), Monto("Saldo"),
                 new("Nodo", Clave: "_nodo"), new("Tipo", Clave: "_tipo"), new("Cuenta", Clave: "_cuenta"), new("Comprobante", Clave: "_comprobante"),
             ]);
             if (_detalle) cols.AddRange([new("Id", Clave: "_id"), new("Padre", Clave: "_padre")]);
@@ -632,13 +639,10 @@ public sealed class LedgerQueryHandler(
         }
         if (plan.PorCodigo(nodo.Codigo!) is not { } cuenta) return pasos;
         var abreEnLineas = nodo.Tipo == TipoDeNodo.Lineas || (nodo.Tipo == TipoDeNodo.Cuenta && soloMovimiento && !plan.TieneHijos(cuenta.Id));
-        if (abreEnLineas && soloMovimiento)
-        {
-            pasos.Add(new PasoDelCamino(NombreDeNivel(cuenta.Level), Etiqueta(cuenta), $"entries:{cuenta.Code}"));
-            return pasos;
-        }
-        foreach (var a in plan.Ancestros(cuenta).Reverse().Append(cuenta))
+        // 2026-12-21 (pedido del dueño): las líneas de una cuenta también traen sus cuentas superiores, para poder subir a ellas.
+        foreach (var a in plan.Ancestros(cuenta).Reverse())
             pasos.Add(new PasoDelCamino(NombreDeNivel(a.Level), Etiqueta(a), $"account:{a.Code}"));
+        pasos.Add(new PasoDelCamino(NombreDeNivel(cuenta.Level), Etiqueta(cuenta), $"{(abreEnLineas ? "entries" : "account")}:{cuenta.Code}"));
         if (nodo.Tipo is not (TipoDeNodo.Tercero or TipoDeNodo.Documento)) return pasos;
 
         var tercero = await TerceroAsync(nodo, ct);

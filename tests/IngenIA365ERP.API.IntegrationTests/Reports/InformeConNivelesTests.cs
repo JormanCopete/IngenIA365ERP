@@ -48,4 +48,23 @@ public class InformeConNivelesTests
         var archivo = ExportadorDeTablas.Exportar(Tabla(), formato, "auxiliar");
         archivo.Contenido.Length.Should().BeGreaterThan(1000);
     }
+
+    /// <summary>2026-12-21, libro auxiliar: dos decimales, coma de miles y punto decimal; el Excel lleva el número con dos decimales.</summary>
+    [Fact]
+    public void Los_montos_contables_salen_con_centavos_en_los_tres_archivos()
+    {
+        ExportadorDeTablas.Texto(1234567.891m, TipoDeColumna.MontoContable).Should().Be("1,234,567.89");
+        ExportadorDeTablas.Texto(-1500m, TipoDeColumna.MontoContable).Should().Be("-1,500.00");
+        ExportadorDeTablas.Texto(1234567.89m, TipoDeColumna.Moneda).Should().Be("1.234.568", "los demás informes no cambian");
+
+        var tabla = new TablaExportable("Libro auxiliar", "Diciembre", [new("Cuenta"), new("Saldo", TipoDeColumna.MontoContable) { Ancho = 3.6f }],
+            [new FilaExportable(["1105 Caja", 12_345_678_901.25m])], new FilaExportable(["Totales", 12_345_678_901.25m]), []);
+        using var libro = new XLWorkbook(new MemoryStream(ExportadorDeTablas.Exportar(tabla, "xlsx", "libro").Contenido));
+        var celdas = libro.Worksheets.First().CellsUsed().Where(c => c.DataType == XLDataType.Number).ToList();
+        celdas.Should().HaveCount(2).And.OnlyContain(c => c.GetValue<decimal>() == 12_345_678_901.25m && c.Style.NumberFormat.Format == "#,##0.00");
+
+        using var word = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(ExportadorDeTablas.Exportar(tabla, "docx", "libro").Contenido), false);
+        word.MainDocumentPart!.Document!.InnerText.Should().Contain("12,345,678,901.25");
+        ExportadorDeTablas.Exportar(tabla, "pdf", "libro").Contenido.Length.Should().BeGreaterThan(1000);
+    }
 }

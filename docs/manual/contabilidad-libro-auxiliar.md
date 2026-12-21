@@ -28,9 +28,10 @@ los de todo el libro, no los de la página. Excel, PDF y Word traen todo, sin p�
 
 ## Por dónde se va
 
-Cada miga dice qué es: «Clase 1 Activo › Cuenta 1105 Caja › Tercero … › Doc. cruce … › Comprobante …». «‹ Volver a …» sube un
-nivel, y debajo se lee «Está viendo: … · período». La posición queda en la dirección de la página: **Atrás** del navegador sube un
-nivel, y recargar o compartir el enlace abre en el mismo sitio con los mismos filtros.
+Cada miga dice qué es: «Clase 1 Activo › Cuenta 1105 Caja › Tercero … › Doc. cruce … › Comprobante …». «‹ Subir a …» lleva a la
+cuenta superior, y cada miga lleva a su nivel, también en los movimientos de una cuenta de «Sólo cuentas de movimiento»
+(2026-12-21). La primera miga vuelve a la lista. Debajo se lee «Está viendo: … · período». La posición queda en la dirección de la
+página: **Atrás** del navegador vuelve a donde estaba, y recargar o compartir el enlace abre en el mismo sitio con los mismos filtros.
 
 ## El filtro de cuenta
 
@@ -40,7 +41,7 @@ siempre. La regla aplica a todos los informes contables.
 
 ## Columnas de los movimientos
 
-El botón **Columnas** deja elegir qué se ve en los movimientos:
+El botón **Columnas y letra** deja elegir qué se ve en los movimientos:
 
 - fecha
 - tercero
@@ -52,6 +53,17 @@ El botón **Columnas** deja elegir qué se ve en los movimientos:
 
 Comprobante, débito, crédito y saldo van siempre. La elección queda en las preferencias del usuario, en cualquier equipo, y es la
 misma que sale al exportar. Sin elegir nada: fecha, tercero, centro de costo, documento cruce y descripción.
+
+## Decimales
+
+Todos los valores llevan dos decimales, con coma de miles y punto decimal: `1,234,567.89` (2026-12-21). Así salen en la pantalla, en la
+ventana del comprobante, en el PDF y en el Word. En Excel son números con dos decimales y los separadores los pone la configuración
+regional de cada equipo. Por ahora sólo este informe los muestra así; los demás siguen con el formato de siempre.
+
+## Tamaño de letra
+
+**A−** y **A+**, sobre la tabla o en «Columnas y letra», cambian la letra de las tablas y de la ventana del comprobante: pequeña, normal,
+grande y muy grande. Se guarda al elegirlo, para el usuario y en cualquier equipo. Los archivos no cambian.
 
 ## Ver un comprobante
 
@@ -72,5 +84,7 @@ Un clic en un movimiento abre el comprobante en una ventana, con todas sus líne
 - La dirección de la pantalla lleva los filtros, `node` y, bajo un comprobante, `parent` (de dónde se abrió).
 - `columns=` recibe los códigos de `Domain/Accounting/ColumnasDelLibroAuxiliar`, separados por coma.
 - Las preferencias del usuario son `contabilidad.libro-auxiliar.columnas` y `contabilidad.libro-auxiliar.solo-movimiento` y
-  `contabilidad.libro-auxiliar.movimientos-por-cuenta`.
+  `contabilidad.libro-auxiliar.movimientos-por-cuenta`, más `contabilidad.libro-auxiliar.tamano-de-letra`
+  (`LetraDelLibroAuxiliar`, una clase alrededor de las tablas).
+- Los valores son `TipoDeColumna.MontoContable`; el ancho de sus columnas en el PDF lo dice `ColumnaExportable.Ancho`.
 - La pantalla repite el catálogo de columnas. Lo vigila `LasColumnasDelLibroAuxiliarSonLasMismas`.

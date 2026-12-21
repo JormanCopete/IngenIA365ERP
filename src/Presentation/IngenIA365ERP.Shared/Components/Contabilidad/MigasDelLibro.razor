@@ -1,10 +1,10 @@
 @using IngenIA365ERP.Shared.Services.Contabilidad
-@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Volver a …» y la línea «Está
+@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Subir a …» y la línea «Está
    viendo». No navega: entrega el nodo elegido en IrA y la pantalla cambia la dirección (así Atrás del navegador hace lo mismo). *@
 <div class="toolbar">
     @if (Camino.Count > 1)
     {
-        <Boton Texto="@($"‹ Volver a {Camino[^2].Texto}")" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => IrA.InvokeAsync(Camino[^2].Nodo))" />
+        <Boton Texto="@($"‹ Subir a {Camino[^2].Texto}")" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => IrA.InvokeAsync(Camino[^2].Nodo))" />
     }
     <nav class="migas" aria-label="Camino en el libro">
         @for (var i = 0; i < Camino.Count; i++)
