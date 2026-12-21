@@ -1,0 +1,40 @@
+@* 2026-12-21 (libro auxiliar con miles de movimientos): el paginador de TablaDeReporte, sobre SfPager, con 10, 20, 50 o 100 líneas
+   (20 mientras la persona no elija otro). Recuerda el tamaño elegido (TamanoDePaginaRecordado). En release va aquí, sin el kit. *@
+@inject IJSRuntime JS
+
+<div class="paginador-de-filas">
+    <SfPager TotalItemsCount="@Total" PageSize="@Tamano" CurrentPage="@Pagina" PageSizes="@Tamanos"
+             PageChanged="@AlCambiarDePaginaAsync" PageSizeChanged="@AlCambiarDeTamanoAsync" />
+</div>
+
+@code {
+    private static readonly List<int> Tamanos = [.. TamanoDePaginaRecordado.Tamanos];
+    private string? _usuario;
+
+    [Parameter, EditorRequired] public int Total { get; set; }
+    [Parameter] public int Pagina { get; set; } = 1;
+    [Parameter] public EventCallback<int> PaginaChanged { get; set; }
+    [Parameter] public int Tamano { get; set; } = TamanoDePaginaRecordado.PorDefecto;
+    [Parameter] public EventCallback<int> TamanoChanged { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Sesion { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        _usuario = await TamanoDePaginaRecordado.UsuarioDeAsync(Sesion);
+        var recordado = await TamanoDePaginaRecordado.LeerAsync(JS, _usuario);
+        if (recordado != Tamano) await TamanoChanged.InvokeAsync(recordado);
+    }
+
+    private Task AlCambiarDePaginaAsync(Syncfusion.Blazor.Navigations.PageChangedEventArgs e) => PaginaChanged.InvokeAsync(Math.Max(1, e.CurrentPage));
+
+    private async Task AlCambiarDeTamanoAsync(Syncfusion.Blazor.Navigations.PageSizeChangedArgs e)
+    {
+        var tamano = (int)e.CurrentPageSize;
+        if (tamano <= 0 || tamano == Tamano) return;
+        await TamanoDePaginaRecordado.GuardarAsync(JS, _usuario, tamano);
+        await TamanoChanged.InvokeAsync(tamano);
+        await PaginaChanged.InvokeAsync(1);
+    }
+}

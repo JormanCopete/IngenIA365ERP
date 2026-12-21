@@ -2133,3 +2133,6 @@ input[type="checkbox"], input[type="radio"] {
 .tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container { display: flex; align-items: flex-start; white-space: normal; }
 .tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container > span:not(.e-treecell) { flex: none; }
 .tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container > span.e-treecell { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: break-word; }
+
+/* 2026-12-21: el paginador de una tabla de reporte larga (TablaDeReporte con Paginar), pegado bajo la tabla. */
+.paginador-de-filas { margin-top: var(--gap-sm); }
