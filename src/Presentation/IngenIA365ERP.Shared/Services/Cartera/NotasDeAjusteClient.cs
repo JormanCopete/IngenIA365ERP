@@ -44,8 +44,10 @@ public sealed class NotasDeAjusteClient(HttpClient http, CentralAuthClient auth)
     public Task<ResultadoDeInventario<List<Contabilidad.TipoCruceDto>>> TiposDeCruceAsync(CancellationToken ct = default) =>
         Enviar<List<Contabilidad.TipoCruceDto>>(HttpMethod.Get, $"{Ruta}/accounting/cross-types", null, null, ct);
 
-    public Task<ResultadoDeInventario<List<CuentaDeAjusteDto>>> CuentasAsync(string? buscar, int cuantas = 50, CancellationToken ct = default) =>
-        Enviar<List<CuentaDeAjusteDto>>(HttpMethod.Get, ConQuery($"{Ruta}/accounts", Query(("search", buscar), ("take", Texto(cuantas)))), null, null, ct);
+    /// <summary>2026-12-20: <paramref name="fecha"/> es la fecha valor de la nota (Ajustes.CualquierCuentaDelPlan se lee a esa fecha); sin ella, hoy.</summary>
+    public Task<ResultadoDeInventario<List<CuentaDeAjusteDto>>> CuentasAsync(string? buscar, int cuantas = 50, CancellationToken ct = default, DateOnly? fecha = null) =>
+        Enviar<List<CuentaDeAjusteDto>>(HttpMethod.Get, ConQuery($"{Ruta}/accounts", Query(("search", buscar), ("take", Texto(cuantas)),
+            ("date", fecha?.ToString("yyyy-MM-dd")))), null, null, ct);
 
     /// <summary>2026-12-08 (entrega D): el detalle de un crédito de la persona (saldos por concepto y cuotas), para la ventana de estado de cuenta.</summary>
     public Task<ResultadoDeInventario<DetalleDeObligacionDto>> DetalleDeCreditoAsync(Guid persona, Guid credito, CancellationToken ct = default) =>

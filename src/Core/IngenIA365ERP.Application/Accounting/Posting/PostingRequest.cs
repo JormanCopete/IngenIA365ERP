@@ -76,7 +76,15 @@ public sealed record PostingRequest(
     AccountingOrigin Origin,
     IReadOnlyList<PostingLine> Lines,
     DocumentKind Kind = DocumentKind.Regular,
-    UsuarioDeOrigen? RegistradoPor = null);
+    UsuarioDeOrigen? RegistradoPor = null)
+{
+    /// <summary>
+    /// 2026-12-20 (feature 035; parámetro de Cartera <c>Ajustes.CualquierCuentaDelPlan</c>): las líneas del módulo Ajustes de este comprobante aceptan una
+    /// cuenta inactiva o no habilitada para el módulo (<see cref="Rules.ContextoDeReglas.PerdonaCuentaDeAjustes"/>). Sólo la ponen <c>ComprobanteDeLaNota</c>
+    /// y <c>ValidacionDeLineaDeAjuste</c> cuando el parámetro está encendido; ninguna otra parte del ERP (<c>SoloLaNotaDeAjusteAceptaCualquierCuenta</c>).
+    /// </summary>
+    public bool CualquierCuentaEnAjustes { get; init; }
+}
 
 /// <summary>Resultado de validar sin contabilizar (<c>POST /documents/validate</c>): errores, avisos y totales.</summary>
 public sealed record ValidacionDeComprobante(

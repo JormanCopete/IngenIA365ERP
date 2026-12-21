@@ -265,9 +265,80 @@ public sealed class NotasDeAjusteDeCarteraTests(CentralIdentityApiFixture fx)
             new { reason = "Se elaboró por error (e2e)" });
         descartada.GetProperty("status").GetString().Should().Be("Discarded");
 
+        await CualquierCuentaDelPlanAsync(http, admin, jefe, persona, motivoId, esc.Coop.SucursalPrincipal, hoy);
+
         // El libro cuadra.
         (await CausacionE2E.EnLaBaseAsync(fx, tenant, db => db.JournalEntries.AsNoTracking().Where(j => j.IsPosted && !j.IsDeleted).SumAsync(j => j.Debit - j.Credit)))
             .Should().Be(0m);
+    }
+
+    /// <summary>
+    /// 2026-12-20 (pedido del dueño; escrita, se corre en la integración): «Ajustes.CualquierCuentaDelPlan». Una nota sólo de cuentas contables entre una cuenta
+    /// <b>inactiva</b> y una <b>no habilitada</b> para Ajustes: apagado, el buscador no las ofrece y la revisión las rechaza; encendido, el buscador las ofrece, la
+    /// línea pasa al salir del campo, la revisión queda limpia, otra persona la aprueba y el comprobante del módulo las lleva.
+    /// </summary>
+    private static async Task CualquierCuentaDelPlanAsync(HttpClient http, string admin, string jefe, Guid persona, Guid motivo, Guid sucursal, DateOnly hoy)
+    {
+        const string NoHabilitada = "51100596";
+        const string Inactiva = "51100597";
+        await ContabilidadE2E.CrearCuentaAsync(http, admin, NoHabilitada, "Cuenta sólo de Contabilidad (e2e 035)", "511005", ["CNT"]);
+        await ContabilidadE2E.CrearCuentaAsync(http, admin, Inactiva, "Cuenta inactiva (e2e 035)", "511005", ["CNT", "AJU"]);
+        var inactiva = await ContabilidadE2E.CuentaAsync(http, admin, Inactiva);
+        var noHabilitada = await ContabilidadE2E.CuentaAsync(http, admin, NoHabilitada);
+        using (var baja = await CarteraE2E.EnviarAsync(http, admin, HttpMethod.Post, $"/api/accounting/accounts/{inactiva}/deactivate", null))
+            baja.IsSuccessStatusCode.Should().BeTrue(await baja.Content.ReadAsStringAsync());
+
+        async Task<List<string>> BuscadorAsync() => (await CarteraE2E.GetAsync(http, admin, $"{Notas}/accounts?search=5110059&date={hoy:yyyy-MM-dd}"))
+            .EnumerateArray().Select(c => c.GetProperty("code").GetString()!).ToList();
+        (await BuscadorAsync()).Should().NotContain([Inactiva, NoHabilitada], "apagado, el buscador ofrece sólo activas y habilitadas para Ajustes");
+
+        var creada = await CarteraE2E.LeerAsync(await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, Notas, new
+        {
+            valueDate = hoy, branchPublicId = sucursal, reasonPublicId = motivo, description = "Reclasificación entre cuentas fuera de Ajustes (e2e 035)",
+        }));
+        var nota = creada.GetProperty("publicId").GetGuid();
+        await ExitoConClaveAsync(http, admin, HttpMethod.Put, $"{Notas}/{nota}/lines", new
+        {
+            lines = new object[]
+            {
+                new { personPublicId = persona, kind = "LedgerAccount", operation = "Debit", amount = 5_000m, accountCode = Inactiva, detail = "Inactiva (e2e)" },
+                new { personPublicId = persona, kind = "LedgerAccount", operation = "Credit", amount = 5_000m, accountCode = NoHabilitada, detail = "No habilitada (e2e)" },
+            },
+        });
+        var soporte = await SoporteAsync(http, admin, nota);
+        await ExitoConClaveAsync(http, admin, HttpMethod.Put, $"{Notas}/{nota}", new
+        {
+            valueDate = hoy, branchPublicId = sucursal, reasonPublicId = motivo, description = "Reclasificación entre cuentas fuera de Ajustes (e2e 035)",
+            supportAttachmentPublicId = soporte,
+        });
+
+        var apagado = await ExitoConClaveAsync(http, admin, HttpMethod.Post, $"{Notas}/{nota}/review", null);
+        apagado.GetProperty("canSubmit").GetBoolean().Should().BeFalse(apagado.ToString());
+        var cuentas = apagado.GetProperty("problems").EnumerateArray().Where(p => p.GetProperty("blocking").GetBoolean() && p.GetProperty("field").GetString() == "account")
+            .Select(p => p.GetProperty("message").GetString()!).ToList();
+        cuentas.Should().Contain(m => m.Contains(Inactiva) && m.Contains("inactiva"), apagado.ToString());
+        cuentas.Should().Contain(m => m.Contains(NoHabilitada) && m.Contains("no está habilitada"), apagado.ToString());
+
+        // ------------------------------------------------------------------------------------------------ encendido --
+        await RecogidaE2E.ParametroAsync(http, admin, "Ajustes.CualquierCuentaDelPlan", "true", hoy);
+        (await BuscadorAsync()).Should().Contain([Inactiva, NoHabilitada], "encendido, el buscador ofrece toda auxiliar del plan");
+        var campo = await ExitoConClaveAsync(http, admin, HttpMethod.Post, $"{Notas}/{nota}/lines/validate", new
+        {
+            personPublicId = persona, kind = "LedgerAccount", operation = "Debit", amount = 5_000m, accountPublicId = inactiva,
+        });
+        campo.EnumerateArray().Where(p => p.GetProperty("blocking").GetBoolean()).Should().BeEmpty(campo.ToString());
+
+        var limpia = await ExitoConClaveAsync(http, admin, HttpMethod.Post, $"{Notas}/{nota}/review", null);
+        limpia.GetProperty("canSubmit").GetBoolean().Should().BeTrue(limpia.ToString());
+        var huella = limpia.GetProperty("contentSha256").GetString()!;
+        await ExitoConClaveAsync(http, admin, HttpMethod.Post, $"{Notas}/{nota}/submit", new { expectedContentSha256 = huella });
+        var aplicada = await ExitoConClaveAsync(http, jefe, HttpMethod.Post, $"{Notas}/{nota}/approve",
+            new { expectedContentSha256 = huella, reason = "Reclasificación revisada (e2e)" });
+        aplicada.GetProperty("status").GetString().Should().Be("Applied", aplicada.ToString());
+        var voucher = await CarteraE2E.GetAsync(http, admin, $"/api/accounting/documents/{aplicada.GetProperty("accountingDocumentPublicId").GetGuid()}");
+        var codigos = voucher.GetProperty("lines").EnumerateArray().Select(l => l.GetProperty("accountCode").GetString()).ToList();
+        codigos.Should().Contain([Inactiva, NoHabilitada], "el comprobante del módulo lleva las dos cuentas");
+        // Queda encendido: es lo último que hace la prueba en su cooperativa aislada.
     }
 
     /// <summary>Manda con una <c>Idempotency-Key</c> nueva, exige éxito y devuelve el cuerpo.</summary>

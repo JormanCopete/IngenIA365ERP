@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Integration.Receipts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using IngenIA365ERP.Domain.Enums.Adjustments;
@@ -151,17 +152,23 @@ public sealed class GetAdjustmentPersonOptionsQueryHandler(
 }
 
 /// <summary>
-/// <c>GET /api/lending/adjustments/accounts?search=</c>: las cuentas contables que una nota puede usar —de movimiento, activas y habilitadas para el módulo
-/// Ajustes—, por código o nombre; a lo sumo 50. (nuevo)
+/// <c>GET /api/lending/adjustments/accounts?search=&amp;date=</c>: las cuentas contables que una nota puede usar —de movimiento, activas y habilitadas para el
+/// módulo Ajustes; con «Ajustes.CualquierCuentaDelPlan» en «Sí» a <c>date</c> (la fecha valor de la nota; sin ella, hoy), toda auxiliar del plan—, por código
+/// o nombre; a lo sumo 50. (nuevo)
 /// </summary>
-public sealed record ListAdjustmentAccountsQuery(string? Search = null, int Take = 50) : IRequest<Result<IReadOnlyList<CuentaDeAjusteDto>>>;
+public sealed record ListAdjustmentAccountsQuery(string? Search = null, int Take = 50, DateOnly? Date = null) : IRequest<Result<IReadOnlyList<CuentaDeAjusteDto>>>;
 
-public sealed class ListAdjustmentAccountsQueryHandler(IApplicationDbContext db) : IRequestHandler<ListAdjustmentAccountsQuery, Result<IReadOnlyList<CuentaDeAjusteDto>>>
+public sealed class ListAdjustmentAccountsQueryHandler(IApplicationDbContext db, ILectorDeParametros lector, IDateTimeService reloj)
+    : IRequestHandler<ListAdjustmentAccountsQuery, Result<IReadOnlyList<CuentaDeAjusteDto>>>
 {
     public async Task<Result<IReadOnlyList<CuentaDeAjusteDto>>> Handle(ListAdjustmentAccountsQuery request, CancellationToken ct)
     {
-        var consulta = db.ChartOfAccounts.AsNoTracking()
-            .Where(c => !c.IsDeleted && c.IsActive && c.IsMovement && (c.EnabledModules & AccountingModules.Adjustments) == AccountingModules.Adjustments);
+        // 2026-12-20: con «Ajustes.CualquierCuentaDelPlan» en «Sí» el buscador ofrece toda auxiliar del plan, también inactivas o no habilitadas para Ajustes.
+        // Sin fecha se lee a hoy; la revisión la vuelve a mirar a la fecha valor de la nota.
+        var cualquierCuenta = await CuentaDeAjuste.CualquierCuentaDelPlanAsync(lector, request.Date ?? reloj.HoyLocal, ct);
+        var consulta = db.ChartOfAccounts.AsNoTracking().Where(c => !c.IsDeleted && c.IsMovement);
+        if (!cualquierCuenta)
+            consulta = consulta.Where(c => c.IsActive && (c.EnabledModules & AccountingModules.Adjustments) == AccountingModules.Adjustments);
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var texto = request.Search.Trim();
