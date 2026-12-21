@@ -15,7 +15,9 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_carga.Activa">
-                <TablaDeReporte Tabla="@_detalle" TextoSinTabla="Cargando el comprobante…" TextoSinFilas="El comprobante no tiene líneas que usted pueda ver." />
+                <div class="@LetraDelLibroAuxiliar.Clase(Letra)">
+                    <TablaDeReporte Tabla="@_detalle" TextoSinTabla="Cargando el comprobante…" TextoSinFilas="El comprobante no tiene líneas que usted pueda ver." />
+                </div>
             </IndicadorDeCarga>
             <div class="toolbar">
                 @if (_id is { } id)
@@ -29,6 +31,9 @@
 </SfDialog>
 
 @code {
+    /// <summary>El tamaño de letra del libro (<see cref="LetraDelLibroAuxiliar"/>).</summary>
+    [Parameter] public string Letra { get; set; } = LetraDelLibroAuxiliar.Normal;
+
     private readonly EstadoDeCarga _carga = new();
     private Guid? _id;
     private TablaReporteDto? _detalle;

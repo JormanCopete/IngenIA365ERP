@@ -1,10 +1,11 @@
 @using IngenIA365ERP.Shared.Services.Contabilidad
-@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Volver a …» y la línea «Está
-   viendo». No navega: entrega el nodo elegido en IrA y la pantalla cambia la dirección (así Atrás del navegador hace lo mismo). *@
+@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Subir a …» y la línea «Está
+   viendo». No navega: entrega el nodo elegido en IrA y la pantalla cambia la dirección (así Atrás del navegador hace lo mismo).
+   En release va con SfButton: aquí no existe el Boton del kit y, escrito así, las migas salían sin texto y sin clic. *@
 <div class="toolbar">
     @if (Camino.Count > 1)
     {
-        <Boton Texto="@($"‹ Volver a {Camino[^2].Texto}")" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => IrA.InvokeAsync(Camino[^2].Nodo))" />
+        <SfButton type="button" CssClass="e-outline e-small" OnClick="@(() => IrA.InvokeAsync(Camino[^2].Nodo))">‹ Subir a @Camino[^2].Texto</SfButton>
     }
     <nav class="migas" aria-label="Camino en el libro">
         @for (var i = 0; i < Camino.Count; i++)
@@ -17,7 +18,7 @@
             }
             else
             {
-                <Boton Texto="@miga.Texto" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => IrA.InvokeAsync(miga.Nodo))" />
+                <SfButton type="button" CssClass="e-flat e-small" OnClick="@(() => IrA.InvokeAsync(miga.Nodo))">@miga.Texto</SfButton>
             }
         }
     </nav>

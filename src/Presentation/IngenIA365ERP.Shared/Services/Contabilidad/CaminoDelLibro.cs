@@ -51,10 +51,7 @@ public static class CaminoDelLibro
                 migas = padre is { Length: > 0 } && !padre.StartsWith("voucher:", StringComparison.Ordinal) ? DesdeNodo(padre, raiz) : migas;
                 migas.Add(new Miga("Comprobante", nodo));
                 return migas;
-            case "entries":
-                migas.Add(new Miga($"{NombreDeNivel(clave)} {clave}", nodo));
-                return migas;
-            case "account" or "person" or "document":
+            case "entries" or "account" or "person" or "document":
                 break;
             default:
                 return migas;
@@ -67,8 +64,8 @@ public static class CaminoDelLibro
             if (codigo.Length <= largo) break;
             migas.Add(new Miga($"{NombreDeNivel(codigo[..largo])} {codigo[..largo]}", $"account:{codigo[..largo]}"));
         }
-        if (codigo.Length > 0) migas.Add(new Miga($"{NombreDeNivel(codigo)} {codigo}", $"account:{codigo}"));
-        if (tipo == "account") return migas;
+        if (codigo.Length > 0) migas.Add(new Miga($"{NombreDeNivel(codigo)} {codigo}", $"{(tipo == "entries" ? "entries" : "account")}:{codigo}"));
+        if (tipo is "account" or "entries") return migas;
 
         var tercero = partes.Length > 1 ? partes[1] : "none";
         migas.Add(new Miga(EsNinguno(tercero) ? "Tercero: sin tercero" : "Tercero", $"person:{codigo}|{tercero}"));

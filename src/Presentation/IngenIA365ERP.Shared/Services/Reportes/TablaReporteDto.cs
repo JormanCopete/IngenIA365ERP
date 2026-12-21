@@ -80,7 +80,8 @@ public sealed record TablaReporteDto(
 
     /// <summary>Si un tipo de columna se alinea a la derecha como número.</summary>
     public static bool EsTipoNumerico(string tipo) =>
-        tipo is "Entero" or "Moneda" or "MonedaConCentavos" or "Decimal" or "Porcentaje" or "Cantidad" or "Costo";
+        tipo is "Entero" or "Moneda" or "MonedaConCentavos" or "Decimal" or "Porcentaje" or "Cantidad" or "Costo"
+            or "MontoContable";
 
     /// <summary>Formatea un valor JSON según el tipo de su columna, igual que los exportadores.</summary>
     public static string Texto(System.Text.Json.JsonElement v, string tipo)
@@ -96,6 +97,8 @@ public sealed record TablaReporteDto(
                     "Moneda" => d.ToString("N0", cultura),
                     // Los pesos con centavos llevan «$», como en el PDF y el Excel (2026-12-09).
                     "MonedaConCentavos" => "$ " + d.ToString("N2", cultura),
+                    // Libro auxiliar (2026-12-21): coma de miles y punto decimal, «1,234,567.89».
+                    "MontoContable" => d.ToString("N2", System.Globalization.CultureInfo.InvariantCulture),
                     "Entero" => d.ToString("N0", cultura),
                     "Decimal" => d.ToString("0.##", cultura),
                     "Porcentaje" => d.ToString("N2", cultura) + " %",

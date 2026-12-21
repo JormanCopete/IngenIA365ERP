@@ -26,16 +26,18 @@
    ventana sin salir del libro. Las columnas y la casilla quedan en las preferencias del usuario.
    2026-12-20 (pedido del dueño): «Mostrar movimientos de cada cuenta» trae en la primera pantalla, por cada cuenta del filtro, su
    saldo inicial, sus movimientos con saldo corrido y su saldo final, en grupos plegables (TablaDeInforme). Cada miga dice su nivel,
-   hay «‹ Volver a …», y la posición va en la dirección: Atrás del navegador sube un nivel y recargar la conserva.
+   hay «‹ Subir a …», y la posición va en la dirección: Atrás del navegador sube un nivel y recargar la conserva.
    2026-12-21 (el dueño: lenta con mucho detalle, la ventana del comprobante tardaba en cerrar y no se veía la espera): el comprobante va
    en VentanaDeComprobante, que se abre y se cierra sin repintar el libro; las tablas del libro sólo se repintan cuando cambian y se ven
-   por páginas de 10, 20, 50 o 100 líneas (el tamaño elegido se recuerda), y el indicador se pinta al empezar cada consulta. *@
+   por páginas de 10, 20, 50 o 100 líneas (el tamaño elegido se recuerda), y el indicador se pinta al empezar cada consulta.
+   2026-12-21 (pedido del dueño): los valores llevan dos decimales; la letra de las tablas se elige con A− y A+ y queda para el usuario
+   (una clase alrededor de las tablas, así cambiarla no las repinta ni consulta otra vez). *@
 <PermissionGate Required="Accounting.Reports.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
         <h3>Libro auxiliar</h3>
         <div class="toolbar">
-            <SfButton CssClass="e-outline" IconCss="e-icons e-settings" OnClick="@(() => _mostrarColumnas = !_mostrarColumnas)">Columnas</SfButton>
+            <SfButton CssClass="e-outline" IconCss="e-icons e-settings" OnClick="@(() => _mostrarColumnas = !_mostrarColumnas)">Columnas y letra</SfButton>
             @if (_comprobanteActual is { } comprobante)
             {
                 <SfButton CssClass="e-outline" IconCss="e-icons e-open-link" OnClick="@(() => AbrirComprobante(comprobante))">Abrir comprobante</SfButton>
@@ -56,6 +58,9 @@
     @if (_mostrarColumnas)
     {
         <div class="info-card">
+            <h4>Tamaño de letra de las tablas</h4>
+            <p class="texto-apoyo">Cambia la letra de las tablas y de la ventana del comprobante; los archivos no cambian. Se guarda al elegirlo.</p>
+            <LetraDelLibro Letra="@_letra" LetraChanged="@CambiarLetraAsync" />
             <h4>Columnas de los movimientos</h4>
             <p class="texto-apoyo">Las que se ven en los movimientos de una cuenta («Sólo cuentas de movimiento» o «Mostrar movimientos de cada cuenta»). Comprobante, débito, crédito y saldo van siempre. Quedan guardadas para su usuario en cualquier equipo.</p>
             <div class="rejilla-checks">
@@ -74,7 +79,12 @@
     }
 
     <MigasDelLibro Camino="@_camino" Periodo="@Periodo" IrA="@(n => Ir(n))" />
+    @if (!_mostrarColumnas && _tabla is not null)
+    {
+        <LetraDelLibro Letra="@_letra" LetraChanged="@CambiarLetraAsync" />
+    }
 
+    <div class="@LetraDelLibroAuxiliar.Clase(_letra)">
     @if (EsDetalle && _tabla is not null)
     {
         <TablaDeReporte Tabla="@(_tabla with { Filas = [], Totales = null, Notas = [] })" TextoSinFilas="" />
@@ -96,16 +106,18 @@
             }
         </IndicadorDeCarga>
     }
+    </div>
 </div>
 
-<VentanaDeComprobante @ref="_ventana" />
+<VentanaDeComprobante @ref="_ventana" Letra="@_letra" />
 </PermissionGate>
 
 @code {
     private readonly EstadoDeCarga _carga = new();
     private readonly EstadoDeCarga _guardando = new();
     private List<string> _columnas = [.. ColumnasDelLibroAuxiliar.PorDefecto];
-    private bool _mostrarColumnas;
+    private bool _mostrarColumnas, _guardandoLetra;
+    private string _letra = LetraDelLibroAuxiliar.Normal;
     private bool _soloMovimientoGuardado, _movimientosGuardado;
     private VentanaDeComprobante _ventana = default!;
     private FiltrosDeInformeModelo _filtros = new();
@@ -133,6 +145,7 @@
         if (preferencias.IsSuccess && preferencias.Value is { } p)
         {
             if (p.ColumnasLibroAuxiliar is { Count: > 0 } guardadas) _columnas = [.. ColumnasDelLibroAuxiliar.Normalizar(guardadas)];
+            _letra = LetraDelLibroAuxiliar.Normalizar(p.LibroAuxiliarTamanoDeLetra);
             _soloMovimientoGuardado = p.LibroAuxiliarSoloMovimiento;
             _movimientosGuardado = p.LibroAuxiliarMovimientosPorCuenta;
             // Lo que trae la URL manda; si no dice nada, las casillas arrancan como las dejó el usuario.
@@ -223,6 +236,25 @@
     {
         if (marcada && !_columnas.Contains(codigo)) _columnas.Add(codigo);
         if (!marcada) _columnas.Remove(codigo);
+    }
+
+    /// <summary>Aplica la letra de una vez y la guarda. Con varios clics seguidos se guarda uno a la vez y al final queda el último.</summary>
+    private async Task CambiarLetraAsync(string letra)
+    {
+        _letra = letra;
+        if (_guardandoLetra) return;
+        _guardandoLetra = true;
+        try
+        {
+            string guardada;
+            do
+            {
+                guardada = _letra;
+                var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?> { [LetraDelLibroAuxiliar.Preferencia] = guardada });
+                if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo guardar el tamaño de letra."); return; }
+            } while (guardada != _letra);
+        }
+        finally { _guardandoLetra = false; }
     }
 
     private async Task GuardarColumnasAsync()

@@ -1683,6 +1683,18 @@ input[type="checkbox"], input[type="radio"] {
 .texto-estado-pequeno .kpi-value { font-size: calc(15px * var(--escala)); }
 .texto-estado-grande .kpi-value { font-size: calc(20px * var(--escala)); }
 
+/* 2026-12-21: la letra de las tablas del libro auxiliar que elige el usuario (preferencia contabilidad.libro-auxiliar.tamano-de-letra).
+   «Normal» no lleva reglas: es la de siempre. En el árbol, una cifra que no quepa se parte en vez de esconderse tras «…». */
+.letra-del-libro { justify-content: flex-end; gap: var(--gap-xs); }
+.letra-del-libro-nombre { min-width: 6rem; text-align: center; font-size: var(--texto-sm); }
+.letra-libro-pequena .data-grid, .letra-libro-pequena .tabla-informe .e-grid .e-rowcell { font-size: calc(12px * var(--escala)); }
+.letra-libro-pequena .data-grid th, .letra-libro-pequena .tabla-informe .e-grid .e-headercell .e-headertext { font-size: calc(11px * var(--escala)); }
+.letra-libro-grande .data-grid, .letra-libro-grande .tabla-informe .e-grid .e-rowcell { font-size: calc(16px * var(--escala)); }
+.letra-libro-grande .data-grid th, .letra-libro-grande .tabla-informe .e-grid .e-headercell .e-headertext { font-size: calc(15px * var(--escala)); }
+.letra-libro-muy-grande .data-grid, .letra-libro-muy-grande .tabla-informe .e-grid .e-rowcell { font-size: calc(18px * var(--escala)); }
+.letra-libro-muy-grande .data-grid th, .letra-libro-muy-grande .tabla-informe .e-grid .e-headercell .e-headertext { font-size: calc(17px * var(--escala)); }
+[class^="letra-libro-"] .tabla-informe .e-grid .e-rowcell.e-rightalign { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+
 /* La pantalla ocupa el alto visible: el contenido se desplaza por dentro y la barra de botones queda siempre abajo. */
 .pantalla-con-barra {
     display: flex;
