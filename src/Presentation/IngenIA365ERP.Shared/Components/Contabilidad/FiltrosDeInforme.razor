@@ -134,8 +134,9 @@
                 }
                 @if (MostrarMovimientosPorCuenta)
                 {
-                    <CampoCasilla Etiqueta="Mostrar movimientos de cada cuenta" @bind-Valor="Modelo.ShowEntries"
-                                  Ayuda="Con una cuenta, un rango de cuentas o una rama: cada cuenta de movimiento con su saldo inicial, sus movimientos con saldo corrido y su saldo final." />
+                    <label class="campo-check" title="Con una cuenta, un rango de cuentas o una rama: cada cuenta de movimiento con su saldo inicial, sus movimientos con saldo corrido y su saldo final.">
+                        <input type="checkbox" checked="@Modelo.ShowEntries" @onchange="@(e => Modelo.ShowEntries = e.Value is true)" /> Mostrar movimientos de cada cuenta
+                    </label>
                 }
                 @if (MostrarIncluirCierre)
                 {
