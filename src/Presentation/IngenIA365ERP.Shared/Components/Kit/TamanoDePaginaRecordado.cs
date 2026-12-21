@@ -19,6 +19,14 @@ public static class TamanoDePaginaRecordado
             ? tamano
             : MedidasDelKit.TamanoDePagina;
 
+    /// <summary>De quién es lo recordado: el identificador del usuario de la sesión, o nulo sin sesión.</summary>
+    public static async Task<string?> UsuarioDeAsync(Task<Microsoft.AspNetCore.Components.Authorization.AuthenticationState>? sesion)
+    {
+        if (sesion is null) return null;
+        var usuario = (await sesion).User;
+        return usuario.FindFirst("sub")?.Value ?? usuario.Identity?.Name;
+    }
+
     public static async Task<int> LeerAsync(IJSRuntime js, string? usuario)
     {
         try

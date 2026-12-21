@@ -3,7 +3,11 @@
    tabla tal cual (TablaReporteDto): cada fila trae su nivel y su clase, y las columnas ocultas _id y _padre dicen cómo se cuelgan. Los
    grupos se abren y se cierran, van sombreados y en negrita como en el PDF, y el total va al final. No suma, no ordena ni filtra: el
    servidor ya armó las cifras y la pantalla las muestra tal como salen en los archivos. Un clic (o Enter) en una fila la entrega en
-   AlElegir. El encabezado, los bloques y las notas los sigue pintando TablaDeReporte. *@
+   AlElegir. El encabezado, los bloques y las notas los sigue pintando TablaDeReporte.
+   2026-12-21 (libro auxiliar con miles de movimientos): con Paginar pinta una página de líneas a la vez (10, 20, 50 o 100; 20 mientras
+   la persona no elija otro) y el tamaño que elija se le recuerda, el mismo de todas las tablas del kit (TamanoDePaginaRecordado). Cuenta
+   líneas, no grupos: una cuenta con muchos movimientos sigue en la página siguiente. *@
+@inject IJSRuntime JS
 
 <IndicadorDeCarga Cargando="@Cargando">
     @if (Error is { Length: > 0 } error)
@@ -19,8 +23,9 @@
         <div class="kit-tabla-informe">
             <SfTreeGrid @key="@Tabla" TValue="FilaDeInforme" DataSource="@_filas" IdMapping="@nameof(FilaDeInforme.Id)"
                         ParentIdMapping="@nameof(FilaDeInforme.Padre)" TreeColumnIndex="0" AllowSorting="false" AllowFiltering="false"
-                        EnableCollapseAll="@Recogido" AllowSelection="true" EnableHover="true">
-                <TreeGridEvents TValue="FilaDeInforme" RowDataBound="@AlPintarFila" RowSelected="@AlSeleccionarAsync" />
+                        EnableCollapseAll="@Recogido" AllowSelection="true" EnableHover="true" AllowPaging="@Paginar">
+                <TreeGridPageSettings PageSize="@_tamano" PageSizes="@TamanosDePagina" PageSizeMode="PageSizeMode.All" />
+                <TreeGridEvents TValue="FilaDeInforme" RowDataBound="@AlPintarFila" RowSelected="@AlSeleccionarAsync" PageChanged="@AlCambiarDePaginaAsync" />
                 <TreeGridColumns>
                     @foreach (var (col, i, n) in _columnas)
                     {
@@ -90,6 +95,48 @@
         if (tabla.Totales is { } t) filas.Add(new FilaDeInforme(IdDelTotal, null, "Total", t));
         return filas;
     }
+
+    /// <summary>Una página de líneas a la vez, con los tamaños del kit; el que elija la persona se le recuerda.</summary>
+    [Parameter] public bool Paginar { get; set; }
+
+    [CascadingParameter] private Task<AuthenticationState>? Sesion { get; set; }
+
+    private static readonly List<int> TamanosDePagina = [.. MedidasDelKit.TamanosDePagina];
+    private int _tamano = MedidasDelKit.TamanoDePagina;
+    private string? _usuario;
+
+    /// <summary>Las líneas de cada página en que se está mostrando.</summary>
+    public int TamanoDePagina => _tamano;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Paginar) return;
+        _usuario = await TamanoDePaginaRecordado.UsuarioDeAsync(Sesion);
+        var recordado = await TamanoDePaginaRecordado.LeerAsync(JS, _usuario);
+        if (recordado == _tamano) return;
+        _tamano = recordado;
+        StateHasChanged();
+    }
+
+    private async Task AlCambiarDePaginaAsync(Syncfusion.Blazor.Grids.GridPageChangedEventArgs e)
+    {
+        if (e.CurrentPageSize <= 0 || e.CurrentPageSize == _tamano) return;
+        _tamano = e.CurrentPageSize;
+        await TamanoDePaginaRecordado.GuardarAsync(JS, _usuario, _tamano);
+    }
+
+    private (TablaReporteDto?, bool, string?, string, bool, int)? _pintada;
+
+    /// <summary>
+    /// 2026-12-21: el árbol sólo se repinta cuando cambia lo que muestra (la tabla, la espera, el error). Con miles de filas, repintarlo
+    /// cada vez que la pantalla se repinta (abrir o cerrar una ventana, un aviso) volvía lenta toda la pantalla. Abrir y cerrar grupos lo
+    /// hace el propio árbol y no pasa por aquí.
+    /// </summary>
+    protected override bool ShouldRender() => _pintada is not { } antes || !ReferenceEquals(antes.Item1, Tabla) || antes.Item2 != Cargando
+        || antes.Item3 != Error || antes.Item4 != SinFilas || antes.Item5 != Recogido || antes.Item6 != _tamano;
+
+    // Lo pintado se anota después de pintar: la primera vez Blazor pinta sin preguntarle a ShouldRender.
+    protected override void OnAfterRender(bool firstRender) => _pintada = (Tabla, Cargando, Error, SinFilas, Recogido, _tamano);
 
     protected override void OnParametersSet()
     {

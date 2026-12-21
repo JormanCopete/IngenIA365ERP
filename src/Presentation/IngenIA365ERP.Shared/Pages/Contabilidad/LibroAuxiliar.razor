@@ -26,7 +26,10 @@
    ventana sin salir del libro. Las columnas y la casilla quedan en las preferencias del usuario.
    2026-12-20 (pedido del dueño): «Mostrar movimientos de cada cuenta» trae en la primera pantalla, por cada cuenta del filtro, su
    saldo inicial, sus movimientos con saldo corrido y su saldo final, en grupos plegables (TablaDeInforme). Cada miga dice su nivel,
-   hay «‹ Volver a …», y la posición va en la dirección: Atrás del navegador sube un nivel y recargar la conserva. *@
+   hay «‹ Volver a …», y la posición va en la dirección: Atrás del navegador sube un nivel y recargar la conserva.
+   2026-12-21 (el dueño: lenta con mucho detalle, la ventana del comprobante tardaba en cerrar y no se veía la espera): el comprobante va
+   en VentanaDeComprobante, que se abre y se cierra sin repintar el libro; la tabla del libro sólo se repinta cuando cambia
+   (SoloSiCambiaLaTabla, y TablaDeInforme de por sí), y el indicador se pinta al empezar cada consulta. *@
 <PermissionGate Required="Accounting.Reports.View" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -75,14 +78,14 @@
     @if (EsDetalle && _tabla is not null)
     {
         <TablaDeReporte Tabla="@(_tabla with { Filas = [], Totales = null, Notas = [] })" TextoSinFilas="" />
-        <TablaDeInforme Tabla="@_tabla" Cargando="@_carga.Activa" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
+        <TablaDeInforme Tabla="@_tabla" Paginar="true" Cargando="@_carga.Activa" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
         <p class="hint">Cada cuenta se abre y se cierra con su flecha; un clic en un movimiento muestra su comprobante. Excel, PDF y Word traen esto mismo, completo.</p>
         <TablaDeReporte Tabla="@(_tabla with { Columnas = [], Filas = [], Totales = null })" MostrarTitulo="false" TextoSinFilas="" />
     }
     else
     {
         <IndicadorDeCarga Cargando="@_carga.Activa">
-            <TablaDeReporte Tabla="@_tabla" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
+            <TablaDeReporte Tabla="@_tabla" SoloSiCambiaLaTabla="true" Paginar="true" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
                             TextoSinTabla="@(_aplicados.ShowEntries ? "Elija una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar»: se muestran las clases del plan con movimiento.")"
                             TextoSinFilas="Nada que mostrar en este nivel con estos filtros." />
             @if (_tabla is not null && _tabla.Filas.Count > 0)
@@ -95,34 +98,16 @@
     }
 </div>
 
-<SfDialog Visible="@(_verComprobante is not null)" Header="@(_detalle?.Titulo ?? "Comprobante")" Width="960px" IsModal="true" ShowCloseIcon="true"
-          VisibleChanged="@(v => { if (!v) CerrarComprobante(); })">
-    <DialogTemplates>
-        <Content>
-            <IndicadorDeCarga Cargando="@_cargaDetalle.Activa">
-                <TablaDeReporte Tabla="@_detalle" TextoSinTabla="Cargando el comprobante…" TextoSinFilas="El comprobante no tiene líneas que usted pueda ver." />
-            </IndicadorDeCarga>
-            <div class="toolbar">
-                @if (_verComprobante is { } id)
-                {
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-open-link" OnClick="@(() => AbrirComprobante(id))">Abrir en su pantalla</SfButton>
-                }
-                <SfButton CssClass="e-flat" OnClick="@CerrarComprobante">Cerrar</SfButton>
-            </div>
-        </Content>
-    </DialogTemplates>
-</SfDialog>
+<VentanaDeComprobante @ref="_ventana" />
 </PermissionGate>
 
 @code {
     private readonly EstadoDeCarga _carga = new();
-    private readonly EstadoDeCarga _cargaDetalle = new();
     private readonly EstadoDeCarga _guardando = new();
     private List<string> _columnas = [.. ColumnasDelLibroAuxiliar.PorDefecto];
     private bool _mostrarColumnas;
     private bool _soloMovimientoGuardado, _movimientosGuardado;
-    private Guid? _verComprobante;
-    private TablaReporteDto? _detalle;
+    private VentanaDeComprobante _ventana = default!;
     private FiltrosDeInformeModelo _filtros = new();
     private FiltrosDeInformeModelo _aplicados = new();
     private TablaReporteDto? _tabla;
@@ -254,31 +239,12 @@
         if (_aplicados.OnlyMovement || _aplicados.ShowEntries) await CargarAsync();
     }
 
-    /// <summary>El comprobante en una ventana: sus líneas por el mismo libro (<c>voucher:&lt;id&gt;</c>), con el alcance de sucursal de quien consulta.</summary>
-    private async Task VerComprobanteAsync(Guid id)
-    {
-        _verComprobante = id;
-        _detalle = null;
-        using var carga = _cargaDetalle.Iniciar();
-        var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, Consulta($"voucher:{id}"));
-        if (!r.IsSuccess)
-        {
-            _verComprobante = null;
-            await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo abrir el comprobante.");
-            return;
-        }
-        _detalle = r.Value;
-    }
-
-    private void CerrarComprobante()
-    {
-        _verComprobante = null;
-        _detalle = null;
-    }
-
     private async Task CargarAsync()
     {
         using var carga = _carga.Iniciar();
+        // Se pinta ya: cuando la carga la dispara la dirección (bajar un nivel, Atrás, Consultar) no hay evento que repinte antes de esperar,
+        // y el indicador no se veía hasta que llegaba la respuesta.
+        StateHasChanged();
         var nodo = _nodo;
         var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, Consulta(nodo));
         if (nodo != _nodo) return; // Mientras llegaba, se fue a otro nivel.
@@ -322,7 +288,7 @@
             Ir(nodo, nodo.StartsWith("voucher:", StringComparison.Ordinal) ? _nodo : null);
             return;
         }
-        if (destino.Comprobante is { } id) await VerComprobanteAsync(id);
+        if (destino.Comprobante is { } id) await _ventana.AbrirAsync(id, Consulta($"voucher:{id}"));
     }
 
     private void AbrirComprobante(Guid id) => Navigation.NavigateTo($"/contabilidad/comprobantes/{id}");

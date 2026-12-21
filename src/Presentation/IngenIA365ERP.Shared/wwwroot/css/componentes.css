@@ -2281,6 +2281,8 @@ input[type="checkbox"], input[type="radio"] {
 .kit-tabla-informe .e-row.kit-informe-subtotal > td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
 .kit-tabla-informe .e-row.kit-informe-total > td { border-top: 2px solid var(--acento); }
 .kit-tabla-informe .e-rowcell { font-variant-numeric: tabular-nums; }
+/* 2026-12-21: PaginadorDeFilas, el paginador de una tabla de reporte larga (TablaDeReporte con Paginar), pegado bajo la tabla. */
+.kit-paginador-de-filas { margin-top: var(--gap-sm); }
 /* El concepto (cuenta, usuario, módulo) se parte en renglones: el árbol lo pone en una caja que no se parte y, si no cabía, se iba al
    renglón de abajo y la celda quedaba en «…». El ícono de abrir y cerrar se queda a la izquierda y el texto cuelga a su lado. */
 .kit-tabla-informe .e-treegrid .e-rowcell .e-treecolumn-container { display: flex; align-items: flex-start; white-space: normal; }

@@ -54,4 +54,22 @@ public class TablaDeInformeTests : PruebaDelKit
 
         cut.Find("[role=alert]").TextContent.Should().Contain("No se pudo consultar.");
     }
+
+    [Fact]
+    public void No_se_repinta_si_la_tabla_no_cambia()
+    {
+        // 2026-12-21: con miles de filas, repintar el árbol cada vez que se repintaba la pantalla (abrir o cerrar una ventana) la volvía lenta.
+        var cut = Render<TablaDeInforme>(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe));
+        var marcado = cut.Markup;
+        // Se le pregunta a la tabla misma: el árbol de Syncfusion se repinta solo por dentro y contar sus pintadas no dice nada de ella.
+        var quierePintar = typeof(Microsoft.AspNetCore.Components.ComponentBase).GetMethod("ShouldRender",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+        cut.Render(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe));
+        ((bool)quierePintar.Invoke(cut.Instance, null)!).Should().BeFalse("la misma tabla no se vuelve a pintar");
+        cut.Markup.Should().Be(marcado);
+
+        cut.Render(p => p.Add(t => t.Tabla, DatosDelCatalogo.Informe).Add(t => t.Cargando, true));
+        cut.Markup.Should().NotBe(marcado, "la espera sí se pinta");
+    }
 }
