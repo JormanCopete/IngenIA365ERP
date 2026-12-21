@@ -533,7 +533,7 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardandoObservaciones.Activa">
-                <textarea class="e-input" rows="5" maxlength="@CajaClient.LargoDeObservaciones"
+                <textarea class="e-input" rows="5" maxlength="@CajaClient.LargoDeObservaciones" data-ayuda="Observaciones del recibo, hasta 500 caracteres: se imprimen al final en la tirilla y en la carta."
                           value="@_observacionesEnEdicion" @oninput="@(e => _observacionesEnEdicion = e.Value?.ToString())"></textarea>
                 <p class="texto-tenue">@((_observacionesEnEdicion?.Length ?? 0).ToString("N0")) de @CajaClient.LargoDeObservaciones caracteres. Se imprimen al final del recibo, en la tirilla y en la carta.</p>
             </IndicadorDeCarga>
