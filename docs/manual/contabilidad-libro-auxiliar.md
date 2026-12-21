@@ -20,6 +20,12 @@ Pantalla `/contabilidad/libro-auxiliar`. Permiso `Accounting.Reports.View`; expo
   hasta 20.000 movimientos: con más, el aviso pide acotar las fechas o las cuentas, y Excel, PDF y Word sí lo traen completo.
   También queda guardada para el usuario.
 
+## Líneas por página
+
+Las tablas del libro se ven por páginas: abajo se elige cuántas líneas trae cada una (10, 20, 50 o 100; de entrada, 20). El tamaño
+que se elija queda recordado para el usuario en ese navegador. Los totales del pie son siempre los de todo el libro, no los de la
+página. Excel, PDF y Word traen todo, sin páginas.
+
 ## Por dónde se va
 
 Cada miga dice qué es: «Clase 1 Activo › Cuenta 1105 Caja › Tercero … › Doc. cruce … › Comprobante …». «‹ Volver a …» sube un
@@ -54,6 +60,9 @@ Un clic en un movimiento abre el comprobante en una ventana, con todas sus líne
 
 ## Técnico
 
+- La pantalla pagina con `TablaDeReporte Paginar` (sobre `PaginadorDeFilas`) y `TablaDeInforme Paginar` (cuenta líneas,
+  `PageSizeMode.All`); el tamaño lo guarda `TamanoDePaginaRecordado`. Las dos tablas sólo se repintan si cambia la tabla, y el
+  comprobante va en `VentanaDeComprobante`, que abre y cierra sin repintar el libro.
 - El nodo `entries:<código>` de `GET /api/reports/accounting/ledger` devuelve los movimientos.
 - `onlyMovement=true` cambia la raíz por la lista plana de auxiliares.
 - `showEntries=true` (con `accountFrom`/`accountTo`, `accountPublicId` o `niifItem`) cambia la raíz por los movimientos de cada
