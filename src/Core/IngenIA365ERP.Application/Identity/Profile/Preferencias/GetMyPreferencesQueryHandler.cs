@@ -84,7 +84,13 @@ public sealed class GetMyPreferencesQueryHandler(
                 Valor(UserSettingKeys.ComprobanteDetalle) ?? "boton",
                 Valor(UserSettingKeys.ComprobanteAnchoDeCampos) ?? "normal",
                 Valor(UserSettingKeys.ComprobanteTamanoDeLetra) ?? "normal",
-                Valor(UserSettingKeys.ComprobanteTamanoDeBotones) ?? "normal")));
+                Valor(UserSettingKeys.ComprobanteTamanoDeBotones) ?? "normal"),
+            // 2026-12-21: los informes contables en pesos, del rango y sin comparar; los estados financieros, contra el año anterior.
+            PresentacionContable: new PresentacionContableDto(
+                Valor(UserSettingKeys.InformesContablesUnidad) ?? "units",
+                Valor(UserSettingKeys.InformesContablesAcumulado) == "si",
+                Valor(UserSettingKeys.InformesContablesComparar) ?? "none",
+                Valor(UserSettingKeys.EstadosFinancierosComparar) ?? "previous-year")));
     }
 
     private IReadOnlyList<VistaGuardadaDto> LeerVistas(string? json, Guid centralUserId)

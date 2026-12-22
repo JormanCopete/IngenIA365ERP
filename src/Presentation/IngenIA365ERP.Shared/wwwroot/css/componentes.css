@@ -2172,6 +2172,15 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .informe-compuesto .data-grid th.numero { text-align: center; }
 .informe-compuesto .data-grid tbody tr.resaltada td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
 .informe-compuesto .data-grid tfoot td { background: var(--acento-suave); font-weight: var(--peso-fuerte); }
+/* 2026-12-21 (pedido del dueño): los informes contables con ese diseño. Son tablas largas: sólo líneas horizontales, cada sección es un título de grupo
+   y los subtotales van en el tono de la marca (no son avisos). */
+.informe-compuesto .data-grid.gerencial th, .informe-compuesto .data-grid.gerencial td { border-width: 0 0 1px; }
+.informe-compuesto .data-grid.gerencial thead th.numero { text-align: right; }
+.informe-compuesto .data-grid.gerencial td.numero { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.informe-compuesto .data-grid.gerencial tr.titulo-de-seccion th { padding-top: var(--pad-md); background: var(--superficie-2); color: var(--texto-marca); text-align: left; border-bottom-color: var(--acento); }
+.informe-compuesto .data-grid.gerencial tbody tr.resaltada td { background: var(--acento-suave); color: var(--texto-primario); }
+.presentacion-del-informe { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--gap-sm) var(--gap-md); }
+.presentacion-del-informe > * { flex: 0 1 13rem; }
 
 /* --- 15. El kit (feature 036, etapa 3) -------------------------------------- */
 /* Las medidas de los componentes de Components/Kit/. Una pantalla no las repite ni

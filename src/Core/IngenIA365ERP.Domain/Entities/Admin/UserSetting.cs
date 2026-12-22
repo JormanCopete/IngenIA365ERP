@@ -145,6 +145,22 @@ public static class UserSettingKeys
     public const string BalanceDePruebaPresentacion = "contabilidad.balance-de-prueba.presentacion";
 
     /// <summary>
+    /// 2026-12-21 (pedido del dueño): cómo lee el usuario los informes contables: la unidad (<c>units</c> | <c>thousands</c> | <c>millions</c>), si van
+    /// acumulados del año (<c>si</c> | <c>no</c>) y con qué se comparan (<c>none</c> | <c>previous-year</c> | <c>previous-period</c>). Sin fila: pesos, del
+    /// rango y sin comparar; los estados financieros, contra el año anterior.
+    /// </summary>
+    public const string InformesContablesUnidad = "contabilidad.informes.unidad";
+
+    /// <inheritdoc cref="InformesContablesUnidad"/>
+    public const string InformesContablesAcumulado = "contabilidad.informes.acumulado";
+
+    /// <inheritdoc cref="InformesContablesUnidad"/>
+    public const string InformesContablesComparar = "contabilidad.informes.comparar";
+
+    /// <inheritdoc cref="InformesContablesUnidad"/>
+    public const string EstadosFinancierosComparar = "contabilidad.estados-financieros.comparar";
+
+    /// <summary>
     /// 2026-12-02 (pedido del dueño): las columnas opcionales de la lista de comprobantes, JSON con los códigos de
     /// <see cref="Accounting.ColumnasDeComprobantes"/>; sin fila = las de por defecto.
     /// </summary>
@@ -192,6 +208,7 @@ public static class UserSettingKeys
             PaginaInicio, Favoritos, Accesos, Tablero, ColumnasEstadoDeCuenta, ColumnasLibroAuxiliar, LibroAuxiliarSoloMovimiento, LibroAuxiliarMovimientosPorCuenta, LibroAuxiliarTamanoDeLetra,
             TamanoTextoEstadoDeCuenta, DecimalesEstadoDeCuenta, ColumnasHojaEstadoDeCuenta, HojaEstadoDeCuenta, ImpresionReciboCaja, BalanceDePruebaPresentacion, ColumnasComprobantes,
             VentanasNuevas, VistasAuxiliarPorUsuario,
+            InformesContablesUnidad, InformesContablesAcumulado, InformesContablesComparar, EstadosFinancierosComparar,
             ComprobanteColumnas, ComprobanteDetalle, ComprobanteAnchoDeCampos, ComprobanteTamanoDeLetra, ComprobanteTamanoDeBotones,
         };
 
@@ -220,6 +237,10 @@ public static class UserSettingKeys
                 { IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta.Vertical, IngenIA365ERP.Domain.Lending.PersonStatement.HojaDelEstadoDeCuenta.Horizontal },
             [ImpresionReciboCaja] = new HashSet<string>(StringComparer.Ordinal) { "preguntar", "tirilla", "carta" },
             [BalanceDePruebaPresentacion] = new HashSet<string>(StringComparer.Ordinal) { "debito-credito", "naturaleza" },
+            [InformesContablesUnidad] = new HashSet<string>(StringComparer.Ordinal) { "units", "thousands", "millions" },
+            [InformesContablesAcumulado] = new HashSet<string>(StringComparer.Ordinal) { "si", "no" },
+            [InformesContablesComparar] = new HashSet<string>(StringComparer.Ordinal) { "none", "previous-year", "previous-period" },
+            [EstadosFinancierosComparar] = new HashSet<string>(StringComparer.Ordinal) { "none", "previous-year", "previous-period" },
             [ComprobanteDetalle] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.ModosDeDetalle,
             [ComprobanteAnchoDeCampos] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.Tamanos,
             [ComprobanteTamanoDeLetra] = IngenIA365ERP.Domain.Accounting.VistaDeDigitacion.Tamanos,
