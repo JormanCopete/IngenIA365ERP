@@ -184,7 +184,8 @@ public sealed record PartesDeCuentaDto(
     IReadOnlyList<ParteDeCuentaDto> Parties,
     IReadOnlyList<BeneficiarioDeCuentaDto> Beneficiaries,
     bool RequiresDataUpdate,
-    IReadOnlyList<ParteDeCuentaDto> History);
+    IReadOnlyList<ParteDeCuentaDto> History,
+    IReadOnlyList<AvisoDeCuentaDto>? Warnings = null);
 
 public sealed record ExencionDeGmfDto(
     Guid PublicId,

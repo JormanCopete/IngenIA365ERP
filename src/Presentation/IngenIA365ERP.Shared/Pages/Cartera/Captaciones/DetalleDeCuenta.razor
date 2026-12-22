@@ -225,7 +225,7 @@
                         <label class="campo campo-ancho">Motivo * <input class="e-input" maxlength="500" @bind="_cambio.Reason" /></label>
                     </div>
                 }
-                @foreach (var e in _erroresDeCambio) { <p class="aviso aviso-error" role="alert">@e</p> }
+                <ErroresConAutorizacion Errores="@_erroresDeCambio" Persona="@_sinAutorizacion" AlRegistrar="@(_ => { _erroresDeCambio = []; _sinAutorizacion = null; })" />
                 <div class="toolbar">
                     <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_cambio.Reason))" OnClick="@GuardarCambioAsync">Guardar</SfButton>
                     <SfButton CssClass="e-outline" OnClick="@(() => _mostrarCambio = false)">Cancelar</SfButton>
@@ -293,17 +293,17 @@
 
     private readonly EstadoDeCarga _carga = new(), _accion = new(), _guardado = new(), _cargaHistoria = new(), _cargaCuota = new();
     private CuotaDeLaCuentaDeAportesRequest _correccion = new();
-    private List<string> _erroresDeCuota = [];
     private ClaveDeOperacion _claveDeCuota = new();
     private bool _mostrarCuota, _cuotaPropia;
     private CuentaDto? _cuenta;
     private IReadOnlyList<ParteDeCuentaDto>? _historia;
     private IReadOnlyList<AdjuntoDto> _soportes = [];
     private CambiarPartesRequest _cambio = new();
-    private List<string> _erroresDeAccion = [], _erroresDeCambio = [];
+    private List<string> _erroresDeAccion = [], _erroresDeCambio = [], _erroresDeCuota = [];
     private ClaveDeOperacion _claveDeAccion = new(), _claveDeCambio = new();
     private bool _mostrarCambio, _reemplazar;
     private string? _motivo, _error;
+    private Guid? _sinAutorizacion;
 
     protected override async Task OnParametersSetAsync() => await CargarAsync();
 
@@ -456,9 +456,9 @@
         using var carga = _guardado.Iniciar();
         _erroresDeCambio = [];
         var r = await Cliente.CambiarPartesAsync(Id, _cambio, _claveDeCambio);
-        if (!r.IsSuccess) { _erroresDeCambio = [.. LineasDeCreditoClient.Explicar(r)]; return; }
+        if (!r.IsSuccess) { (_erroresDeCambio, _sinAutorizacion) = ([.. LineasDeCreditoClient.Explicar(r)], AutorizacionFaltante.De(r)); return; }
         _mostrarCambio = false;
-        await Notification.SuccessAsync("Partes y beneficiarios guardados.");
+        await Notification.SuccessAsync(string.Join(" ", ["Partes y beneficiarios guardados.", .. (r.Value?.Warnings ?? []).Select(w => w.Message)]));
         await CargarAsync();
     }
 

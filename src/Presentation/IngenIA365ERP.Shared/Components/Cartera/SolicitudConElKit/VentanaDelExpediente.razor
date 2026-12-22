@@ -49,6 +49,7 @@
 
     <IndicadorDeCarga Cargando="@Estado.Carga.Activa">
         @if (Estado.Error is not null) { <p class="aviso aviso-error" role="alert">@Estado.Error</p> }
+        <RegistrarAutorizacionFaltante Persona="@Estado.SinAutorizacion" AlRegistrar="@(_ => Estado.AutorizacionRegistrada())" />
         @if (Estado.Solicitud is { } s)
         {
             <PasosDeSolicitud Actual="@PasosDeSolicitud.PasoDelEstado(s.Status)" Terminada="@EstadoDelExpedienteDeSolicitud.Terminada(s)" />
