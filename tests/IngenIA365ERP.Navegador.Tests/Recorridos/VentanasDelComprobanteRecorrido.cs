@@ -621,8 +621,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Campo(mas, "Número hasta").FillAsync("9999");
         await Campo(mas, "Valor desde").FillAsync("419999.5");
         await Campo(mas, "Valor hasta").FillAsync("420000");
-        await Campo(mas, "Usuario").FillAsync("admin");
-        await Campo(mas, "Usuario").BlurAsync();
+        var usuario = await ElegirElUsuarioAsync(mas, coop);
         await ElegirDeLaListaAsync(mas, "Clase", "Regular", "Normal");
         await Expect(Contenido.Locator("button", new() { HasText = "Más filtros" })).ToContainTextAsync("(10)");
         // Debajo, la tabla mide según los comprobantes que hayan dejado los demás recorridos: en la versión nueva va sólo el panel.
@@ -632,7 +631,7 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await ListaAsync();
         var consulta = Ultimo("GET", Lista).Consulta;
         consulta.Should().Contain("page=1&pageSize=50&from=").And.EndWith(
-            $"&voucherType=CG&status=Posted&origin=CNT&kind=Regular&number=1&numberTo=9999&person={coop.Uno}&branch={coop.Principal}&account=1405&text=los dos&user=admin&crossDocument=900&amountFrom=419999.5&amountTo=420000");
+            $"&voucherType=CG&status=Posted&origin=CNT&kind=Regular&number=1&numberTo=9999&person={coop.Uno}&branch={coop.Principal}&account=1405&text=los dos&user={usuario}&crossDocument=900&amountFrom=419999.5&amountTo=420000");
         await Expect(filas).ToHaveCountAsync(1);
         await Expect(filas.First).ToContainTextAsync("Cartera de los dos terceros");
 
@@ -689,6 +688,21 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
         await Expect(Contenido.Locator("button.encabezado-ordenable", new() { HasText = "Registró" })).ToBeHiddenAsync();
 
         SinErrores();
+    }
+
+    /// <summary>
+    /// Elige al administrador en el selector común de usuario, que es el mismo en las dos versiones: se elige por el nombre y viaja el correo, que devuelve.
+    /// </summary>
+    private async Task<string> ElegirElUsuarioAsync(ILocator filtros, PilotoDelComprobante coop)
+    {
+        const string Rotulo = "Usuario (registró o contabilizó)";
+        var correo = coop.Administrador.Correo;
+        using var http = Producto.Api.CreateClient();
+        var usuarios = await ContabilidadE2E.GetAsync(http, coop.Token, "/api/core/user-filter-options");
+        var nombre = usuarios.EnumerateArray().Single(u => u.GetProperty("clave").GetString() == correo).GetProperty("texto").GetString()!;
+        await CamposDelKit.ElegirAsync(filtros, Rotulo, nombre);
+        await Expect(CamposDelKit.Entrada(filtros, Rotulo)).ToHaveValueAsync(nombre);
+        return correo;
     }
 
     private static (string? Cuenta, Guid? Tercero, string? TipoDeCruce, string? Cruce, decimal Debito, decimal Credito, string? Detalle) Linea(JsonNode l) =>
