@@ -1,6 +1,6 @@
-using IngenIA365ERP.Application.Common.Personas;
 using System.Globalization;
 using FluentValidation;
+using IngenIA365ERP.Application.Accounting.Documents;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Accounting.Reports;
 using IngenIA365ERP.Application.Accounting.Setup;
@@ -11,7 +11,6 @@ using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Core.People.Services;
-using IngenIA365ERP.Domain.Common.Identidad;
 using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Accounting.Transactions;
 using IngenIA365ERP.Domain.Enums.Accounting;
@@ -204,17 +203,7 @@ public sealed class ImportOpeningBalancesCommandHandler(
         var cuentas = (await db.ChartOfAccounts.Include(c => c.TaxRates).Where(c => !c.IsDeleted && codigos.Contains(c.Code)).ToListAsync(ct))
             .ToDictionary(c => c.Code, StringComparer.OrdinalIgnoreCase);
 
-        var documentos = filas.Select(f => Celda(f, PlantillaDeApertura.Tercero)).Where(c => !string.IsNullOrEmpty(c)).Distinct().ToList();
-        // Feature 017: el número solo puede ser de dos personas (CC y CE); el índice lo resuelve con el tipo de la fila o lo marca ambiguo.
-        var documentosBuscados = documentos.Select(d => d!).Concat(documentos.Select(d => UsuarioDeDocumento.NormalizarNumero(d))).Distinct().ToList();
-        var personasTercero = documentos.Count == 0
-            ? null
-            : await db.People.AsNoTracking().Where(p => !p.IsDeleted && documentosBuscados.Contains(p.TaxId))
-                .Select(p => new { p.TaxId, p.Username, p.Id }).ToListAsync(ct);
-        var terceros = ResolutorDePersonaPorDocumento.Indexar(personasTercero ?? [], p => p.Username, p => p.TaxId);
-
-        var sucursales = await db.Branches.AsNoTracking().Where(b => !b.IsDeleted).Select(b => new { b.Id, b.Name, b.ShortName, b.LegacyCode }).ToListAsync(ct);
-        var centros = await db.CostCenters.AsNoTracking().Where(c => !c.IsDeleted).Select(c => new { c.Id, c.Name, c.LegacyCode }).ToListAsync(ct);
+        var referencias = await ReferenciasDePlano.CargarAsync(db, filas.Select(f => Celda(f, PlantillaDeApertura.Tercero)), ct);
         var tiposDeCruce = await db.CrossDocumentTypes.AsNoTracking().Where(t => !t.IsDeleted && t.IsActive).ToDictionaryAsync(t => t.Code, t => t.Id, StringComparer.OrdinalIgnoreCase, ct);
 
         var alcance = await scope.ObtenerAsync(ct);
@@ -232,35 +221,18 @@ public sealed class ImportOpeningBalancesCommandHandler(
             if (cuenta is null)
                 errores.Add(new ErrorDeFila(n, PlantillaDeApertura.Cuenta, "Accounting.Line.AccountNotFound", codigo.Length == 0 ? "La fila no trae cuenta." : $"La cuenta {codigo} no existe."));
 
-            int? tercero = null;
-            var documento = Celda(fila, PlantillaDeApertura.Tercero);
-            if (!string.IsNullOrEmpty(documento))
+            // Lo que la celda nombra, o el error en su columna (las búsquedas son las mismas de la carga de un comprobante).
+            int? Referencia(string columna, Func<string, BusquedaDePlano> buscar)
             {
-                if (terceros.TryGet(Celda(fila, PlantillaDeApertura.TipoTercero), documento, out var persona, out var ambigua)) tercero = persona.Id;
-                else if (ambigua) errores.Add(new ErrorDeFila(n, PlantillaDeApertura.Tercero, ResolutorDePersonaPorDocumento.CodigoAmbiguo,
-                    $"Hay varias personas con el documento {documento}; agregue la columna {PlantillaDeApertura.TipoTercero} con el tipo de documento."));
-                else errores.Add(new ErrorDeFila(n, PlantillaDeApertura.Tercero, "Accounting.Line.ThirdPartyInvalid", $"No hay una persona con documento {documento}; créela en Personas antes de importar."));
+                var texto = Celda(fila, columna);
+                if (string.IsNullOrEmpty(texto)) return null;
+                var busqueda = buscar(texto);
+                if (busqueda.Encontrada is null) errores.Add(new ErrorDeFila(n, columna, busqueda.Codigo!, busqueda.Mensaje!));
+                return busqueda.Encontrada?.Id;
             }
-
-            int? centro = null;
-            var centroTexto = Celda(fila, PlantillaDeApertura.CentroCosto);
-            if (!string.IsNullOrEmpty(centroTexto))
-            {
-                var c = centros.FirstOrDefault(x => string.Equals(x.LegacyCode, centroTexto, StringComparison.OrdinalIgnoreCase) || string.Equals(x.Name, centroTexto, StringComparison.OrdinalIgnoreCase));
-                if (c is null) errores.Add(new ErrorDeFila(n, PlantillaDeApertura.CentroCosto, "Accounting.Line.CostCenterInvalid", $"No hay un centro de costo con código o nombre «{centroTexto}»."));
-                else centro = c.Id;
-            }
-
-            int? sucursal = null;
-            var sucursalTexto = Celda(fila, PlantillaDeApertura.Sucursal);
-            if (!string.IsNullOrEmpty(sucursalTexto))
-            {
-                var s = sucursales.FirstOrDefault(x => string.Equals(x.LegacyCode, sucursalTexto, StringComparison.OrdinalIgnoreCase)
-                                                    || string.Equals(x.ShortName, sucursalTexto, StringComparison.OrdinalIgnoreCase)
-                                                    || string.Equals(x.Name, sucursalTexto, StringComparison.OrdinalIgnoreCase));
-                if (s is null) errores.Add(new ErrorDeFila(n, PlantillaDeApertura.Sucursal, "Accounting.Line.BranchInvalid", $"No hay una sucursal con código, sigla o nombre «{sucursalTexto}»."));
-                else sucursal = s.Id;
-            }
+            var tercero = Referencia(PlantillaDeApertura.Tercero, d => referencias.Tercero(Celda(fila, PlantillaDeApertura.TipoTercero), d, PlantillaDeApertura.TipoTercero));
+            var centro = Referencia(PlantillaDeApertura.CentroCosto, referencias.Centro);
+            var sucursal = Referencia(PlantillaDeApertura.Sucursal, referencias.Sucursal);
 
             var debito = Importe(Celda(fila, PlantillaDeApertura.Debito), n, PlantillaDeApertura.Debito, errores);
             var credito = Importe(Celda(fila, PlantillaDeApertura.Credito), n, PlantillaDeApertura.Credito, errores);

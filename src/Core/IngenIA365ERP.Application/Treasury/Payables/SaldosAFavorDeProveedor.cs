@@ -17,7 +17,7 @@ namespace IngenIA365ERP.Application.Treasury.Payables;
 /// <summary>Los errores del saldo a favor de un proveedor (feature 039). (nuevo)</summary>
 public static class ErroresDeSaldosAFavor
 {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = IngenIA365ERP.Domain.Common.Text.FormatoDelProducto.Cultura;
 
     public const string CodigoUsado = "Treasury.SupplierCredit.InUse";
 

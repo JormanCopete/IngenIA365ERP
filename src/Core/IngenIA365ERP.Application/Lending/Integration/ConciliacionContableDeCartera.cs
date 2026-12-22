@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Integration;
 using Microsoft.EntityFrameworkCore;
 
@@ -329,7 +330,7 @@ public sealed class ConciliacionContableDeCartera(
         await alertas.LevantarAsync(new AlertaALevantar(
             TiposDeAlerta.DescuadreContable,
             $"Cartera y Contabilidad no cuadran en {rol} al {fecha}",
-            $"La conciliación al {fecha} encontró una diferencia de {sinExplicar.ToString("N2", CultureInfo.GetCultureInfo("es-CO"))} en {rol} "
+            $"La conciliación al {fecha} encontró una diferencia de {sinExplicar.ToString("N2", FormatoDelProducto.Cultura)} en {rol} "
                 + $"(cuentas {cuentas}) que ningún hecho de Cartera sin procesar explica. Revísela en Cartera › Conciliación contable.",
             DedupKey: $"{TiposDeAlerta.DescuadreContable}:{fecha}:{rol}:{cuentas}",
             RecipientPermissions: DestinatariosDelDescuadre,

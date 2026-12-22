@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Compliance.HabeasData.Authorizations;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Configuration;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Origination;
 using IngenIA365ERP.Domain.Enums.Compliance;
 using IngenIA365ERP.Domain.Lending.Origination;
@@ -64,7 +65,7 @@ public static class ErroresDeOriginacion
     /// <summary>La entrega desde la que existe la libranza de pagaduría externa (FR-109).</summary>
     public const string EntregaDeLibranza = "K2";
 
-    private static readonly CultureInfo EsCo = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo EsCo = FormatoDelProducto.Cultura;
 
     public static Error SolicitudInexistente() => new(CodigoSolicitudInexistente, "La solicitud de crédito no existe.");
 
@@ -122,8 +123,8 @@ public static class ErroresDeOriginacion
 
     public static Error MontoDeLaCompra(decimal valor, string opcion, decimal monto)
     {
-        var bien = valor.ToString("N0", CultureInfo.GetCultureInfo("es-CO"));
-        var credito = monto.ToString("N0", CultureInfo.GetCultureInfo("es-CO"));
+        var bien = valor.ToString("N0", FormatoDelProducto.Cultura);
+        var credito = monto.ToString("N0", FormatoDelProducto.Cultura);
         return new ErrorConDatos(CodigoMontoDeLaCompra, $"Con la opción «{opcion}», el crédito por un bien de {bien} es de {credito}: simule con ese monto.",
             new { assetValue = valor, expectedAmount = monto });
     }

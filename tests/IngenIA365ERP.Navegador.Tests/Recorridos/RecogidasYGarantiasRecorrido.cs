@@ -48,9 +48,9 @@ public sealed class RecogidasYGarantiasRecorrido(ProductoCompleto producto, ITes
             : (200, Productos(conFactura, Dato(Ultimo("/candidates").Cuerpo, "projectedDisbursementDate")!)));
         await IrAsync($"{Expediente}/corregir");
         var zona = Zona("Productos que recoge");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("800.000"));
-        await Expect(Kpi("Neto a girar")).ToHaveTextAsync(Pesos("1.200.000"));
-        await Expect(Kpi("Cuotas que se liberan")).ToHaveTextAsync(Pesos("120.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("800,000"));
+        await Expect(Kpi("Neto a girar")).ToHaveTextAsync(Pesos("1,200,000"));
+        await Expect(Kpi("Cuotas que se liberan")).ToHaveTextAsync(Pesos("120,000"));
         await Expect(Casilla("CR-000901")).ToBeCheckedAsync();
         await Expect(Casilla("CR-000902")).ToBeDisabledAsync();
         await Expect(Renglon(zona, "CR-000902")).ToContainTextAsync("En mora: requiere reestructuración");
@@ -70,30 +70,30 @@ public sealed class RecogidasYGarantiasRecorrido(ProductoCompleto producto, ITes
 
         // ---- La cuota causada se deja a su canal: cuesta menos recogerlo ----
         await ElegirPorNombreAsync(zona, "Cuota causada del crédito CR-000901", "2", "Dejarla a su canal");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("700.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("700,000"));
         await Expect(zona).ToContainTextAsync("La cuota queda para la pagaduría.");
 
         // ---- Parcial: arranca en todo, no pasa de ahí y no acepta cero ----
         await ElegirPorNombreAsync(zona, "Modo de recogida de CR-000901", "2", "Parcial");
         var parcial = zona.Locator("input[aria-label='Valor parcial del crédito CR-000901']");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("800.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("800,000"));
         await EscribirAsync(parcial, "900000");
         await AvisoAsync("El valor parcial pasa de lo que cuesta recoger el crédito CR-000901: se toma");
         await EscribirAsync(parcial, "300000");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("300.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("300,000"));
         await Expect(Kpi("Cuotas que se liberan")).ToHaveTextAsync(Pesos("0"));
 
         // ---- Una cuenta: por cuotas, o un abono por su valor ----
         await Casilla("AP-000903").CheckAsync();
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("360.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("360,000"));
         await ElegirPorNombreAsync(zona, "Modo de recogida de AP-000903", "4", "Abono");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("300.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("300,000"));
         await EscribirAsync(zona.Locator("input[aria-label='Valor del abono a la cuenta AP-000903']"), "50000");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("350.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("350,000"));
 
         // ---- Una factura; lo que deja el neto en cero se avisa ----
         await Casilla("FV-000904").CheckAsync();
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("2.050.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("2,050,000"));
         await Expect(zona.Locator(".aviso-alerta[role=alert]")).ToContainTextAsync("con estas recogidas la solicitud no se puede radicar");
         await FotoDeAsync(zona, "recoge-marcados", LoQueCambia);
 
@@ -113,12 +113,12 @@ public sealed class RecogidasYGarantiasRecorrido(ProductoCompleto producto, ITes
         falla = conFactura = false;
         await Boton(zona, "Simular").ClickAsync();
         await AvisoAsync("Un producto marcado ya no se puede recoger con estas condiciones y se desmarcó.");
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("350.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("350,000"));
         await Expect(zona).Not.ToContainTextAsync("Cambió la fecha proyectada");
         Dato(Ultimo("/candidates").Cuerpo, "projectedDisbursementDate").Should().Be(DateTime.Today.AddDays(3).ToString("yyyy-MM-dd"));
         Ultimo("/candidates").Cuerpo["selected"].Should().BeNull("la consulta no manda lo marcado");
         await Casilla("AP-000903").UncheckAsync();
-        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("300.000"));
+        await Expect(Kpi("Total recogido")).ToHaveTextAsync(Pesos("300,000"));
 
         // ---- Va con la corrección ----
         await ResponderAsync("PUT", $"/applications/{Id}", () => (200, Solicitud));

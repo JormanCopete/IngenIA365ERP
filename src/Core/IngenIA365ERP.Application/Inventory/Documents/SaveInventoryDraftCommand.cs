@@ -58,7 +58,7 @@ public sealed class SaveInventoryDraftCommandValidator : AbstractValidator<SaveI
                 .WithMessage("El costo unitario admite hasta 6 decimales.");
             // 2026-11-13: el porcentaje va como fracción (0,05 = 5 %) en todo el ciclo, como en ventas y el POS.
             l.RuleFor(x => x.DiscountPercent).InclusiveBetween(0m, 1m).When(x => x.DiscountPercent is not null)
-                .WithMessage("El descuento en porcentaje va como fracción, de 0 a 1 (0,05 = 5 %).");
+                .WithMessage("El descuento en porcentaje va como fracción, de 0 a 1 (0.05 = 5 %).");
             l.RuleFor(x => x.DiscountAmount).GreaterThanOrEqualTo(0).Must(d => d is null || Decimales(d.Value) <= 2)
                 .WithMessage("El descuento en pesos admite hasta 2 decimales.");
             l.RuleFor(x => x.Notes).MaximumLength(200);

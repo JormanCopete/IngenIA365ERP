@@ -192,7 +192,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     private readonly EstadoDeCarga _cargaInicial = new(), _simulacion = new(), _cargaCuentas = new(), _guardado = new();
     private IReadOnlyList<LineaDelCatalogoDto> _lineas = [];

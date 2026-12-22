@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Core;
 
 namespace IngenIA365ERP.Domain.Taxes;
@@ -54,7 +55,7 @@ public static class MotorTributario
 
     private sealed class Calculo(TaxCatalogSnapshot foto, EntradaTributaria entrada)
     {
-        private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+        private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
         private readonly List<RenglonTributario> _renglones = [];
         private readonly List<RechazoTributario> _rechazos = [];

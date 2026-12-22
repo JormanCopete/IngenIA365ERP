@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Inventory.Sales.Quotes;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -17,7 +18,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class SalesQuoteReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static byte[] Generate(CotizacionImprimible c)
     {

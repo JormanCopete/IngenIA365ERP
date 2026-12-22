@@ -146,7 +146,7 @@ public class CobroDelPuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutpu
 
     private static decimal Cifra(JsonNode? valor) => valor!.GetValue<JsonElement>().GetDecimal();
 
-    private static string Pesos(decimal valor) => valor.ToString("N0", CultureInfo.GetCultureInfo("es-CO"));
+    private static string Pesos(decimal valor) => valor.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
 
     private static Task RechazarAsync(IRoute ruta, int estado, string codigo, string mensaje, object? datos = null) => ruta.FulfillAsync(new()
     {
@@ -191,7 +191,7 @@ public class CobroDelPuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutpu
         Cifra(_mandado.De("PATCH", Cabecera)[^1].Cuerpo!["documentDiscount"]!["percent"]).Should().Be(0.1m);
 
         var cobro = await AbrirElCobroAsync();
-        var aPagar = decimal.Parse(Regex.Replace(await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync(), @"\.|(,\d+)?\s*$", ""), CultureInfo.InvariantCulture);
+        var aPagar = decimal.Parse(Regex.Replace(await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync(), @",|(\.\d+)?\s*$", ""), CultureInfo.InvariantCulture);
 
         // Tarjeta con su datáfono, transferencia con su referencia, un bono que se quita y efectivo con vueltas.
         await AbonoAsync("20000", "Visa Redeban");

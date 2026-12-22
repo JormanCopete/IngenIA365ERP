@@ -235,7 +235,7 @@
                     <label class="campo">Desde * <input type="date" class="e-input" value="@_v.Desde.ToString("yyyy-MM-dd")" @onchange="@(e => _v.Desde = LeerFecha(e.Value) ?? _v.Desde)" /></label>
                     <label class="campo">Hasta <input type="date" class="e-input" value="@_v.Hasta?.ToString("yyyy-MM-dd")" @onchange="@(e => _v.Hasta = LeerFecha(e.Value))" /></label>
                     <label class="campo">Fecha de referencia <input type="date" class="e-input" value="@_v.Referencia?.ToString("yyyy-MM-dd")" @onchange="@(e => _v.Referencia = LeerFecha(e.Value))" /></label>
-                    <label class="campo">Valor <input type="number" step="any" class="e-input" @bind="_v.Valor" /><span class="texto-tenue">Tasas como fracción: 26,50 % se escribe 0,2650.</span></label>
+                    <label class="campo">Valor <input type="number" step="any" class="e-input" @bind="_v.Valor" /><span class="texto-tenue">Tasas como fracción: 26.50 % se escribe 0.2650.</span></label>
                     @if (_corrigiendo is null)
                     {
                         <label class="campo">Unidad

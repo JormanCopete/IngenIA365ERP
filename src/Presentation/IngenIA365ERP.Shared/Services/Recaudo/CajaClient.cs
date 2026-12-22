@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Nomina;
@@ -29,8 +30,8 @@ public sealed record OpcionDeDescuentoDeConceptoDto(Guid PublicId, string Code, 
 {
     /// <summary>Cómo se lee lo que descuenta: «50 %» o «$ 250.000».</summary>
     public string Descuenta => Amount is > 0m and var fijo
-        ? fijo.ToString("C0", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))
-        : (Fraction * 100m).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+        ? fijo.ToString("C0", CulturaDelProducto.Cultura)
+        : (Fraction * 100m).ToString("0.##", CulturaDelProducto.Cultura) + " %";
 }
 
 /// <summary>2026-11-23: un anticipo de concepto disponible de la persona, con el medio con que la caja lo cruza.</summary>

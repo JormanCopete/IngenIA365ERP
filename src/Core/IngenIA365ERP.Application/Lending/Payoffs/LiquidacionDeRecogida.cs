@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Lending.Engine;
 using IngenIA365ERP.Application.Lending.Payroll;
 using IngenIA365ERP.Application.Saas.NationalValues;
 using IngenIA365ERP.Domain.Common.NationalValues;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Enums.Parameters;
@@ -192,7 +193,7 @@ public static class ErroresDeRecogida
         _ => modo.ToString(),
     };
 
-    public static string Pesos(decimal valor) => (valor < 0m ? "-$" : "$") + Math.Abs(valor).ToString("#,##0.##", CultureInfo.GetCultureInfo("es-CO"));
+    public static string Pesos(decimal valor) => (valor < 0m ? "-$" : "$") + Math.Abs(valor).ToString("#,##0.##", FormatoDelProducto.Cultura);
 
     // 2026-11-27 (feature 028, E2, T066; HU4-3): dejar la cuota causada se pide sólo con «Preguntar». (nuevo)
 
@@ -509,7 +510,7 @@ public sealed class LiquidacionDeRecogida(
     ReglasDeParametrosDeCartera parametros,
     CuotaEnviadaDelCredito cuotaEnviada)
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     /// <summary>
     /// La liquidación para recoger <paramref name="credito"/> a <paramref name="fecha"/> (D) con lo conocido hasta <paramref name="informacionHasta"/> (R; nulo,
@@ -860,7 +861,7 @@ public sealed record RenglonDeIntereses(string Clase, int? Cuota, int? Dias, dec
 /// </summary>
 public static class ExplicacionDeInteresesDeRecogida
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     /// <summary>Los renglones y lo reconocido que se libera.</summary>
     /// <param name="estado">El estado reconstruido a D.</param>

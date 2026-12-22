@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Lending.Deposits.Accounts;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Restrictions;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.Deposits;
@@ -95,7 +96,7 @@ public static partial class VistaDeEmbargos
     public static string Llenar(string plantilla, IReadOnlyDictionary<string, string> valores) =>
         Variable().Replace(plantilla, m => valores.TryGetValue(m.Groups[1].Value, out var v) ? v : m.Value);
 
-    public static string Pesos(decimal? v) => v is { } x ? x.ToString("C0", CultureInfo.GetCultureInfo("es-CO")) : "sin límite";
+    public static string Pesos(decimal? v) => v is { } x ? x.ToString("C0", FormatoDelProducto.Cultura) : "sin límite";
 
     /// <summary>El DTO del embargo con su último cálculo (si lo hay) y sus respuestas.</summary>
     public static async Task<GarnishmentDto> DtoAsync(IApplicationDbContext db, Garnishment g, EmbargoCalculado? calculo, decimal consignado, DateOnly hoy,

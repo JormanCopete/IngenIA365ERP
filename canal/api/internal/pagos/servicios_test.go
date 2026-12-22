@@ -12,7 +12,8 @@ func catalogoDePrueba() erp.CatalogoDeServicios {
 	lateral := "245"
 	maximo := 500000.0
 	return erp.CatalogoDeServicios{
-		Vehiculos: []erp.VehiculoDelCatalogo{{Placa: "ABC123", NumeroInterno: "15", Lateral: &lateral, PreciosPorServicio: map[string]float64{"RADIO": 85000, "APP": 10000}}},
+		Vehiculos: []erp.VehiculoDelCatalogo{{Placa: "ABC123", NumeroInterno: "15", Lateral: &lateral, PreciosPorServicio: map[string]float64{"RADIO": 85000, "APP": 10000},
+			Combos: []erp.ComboDelCatalogo{{Codigo: "APP+RADIO", Nombre: "Combo Radio + App", Codigos: []string{"APP", "RADIO"}, PrecioNormal: 95000, Precio: 90000}}}},
 		Servicios: []erp.ServicioDelCatalogo{
 			{Codigo: "RADIO", Tipo: erp.TipoFacturacion, Nombre: "Radio"},
 			{Codigo: "APP", Tipo: erp.TipoFacturacion, Nombre: "App"},
@@ -90,5 +91,30 @@ func TestArmarItemsDeServicio(t *testing.T) {
 	if _, _, e := armarItemsDeServicio([]PedidoDeItem{{Clave: "SERVICE:F:APP:ABC123", Modalidad: "Due", Valor: 1}}, c); e == nil ||
 		e.Codigo != "Canal.Pago.ConceptoNoDisponible" {
 		t.Fatal("sin destino publicado no se paga")
+	}
+}
+
+func TestElComboVaEnUnSoloRenglonPorSuPrecio(t *testing.T) {
+	c := catalogoDePrueba()
+	items, _, e := armarItemsDeServicio([]PedidoDeItem{{Clave: "SERVICE:F:APP+RADIO:ABC123", Modalidad: "Due", Valor: 90000}}, c)
+	if e != nil {
+		t.Fatalf("error %v", e)
+	}
+	if len(items) != 1 || items[0].Valor != 90000 || items[0].Descripcion != "Combo Radio + App · ABC123" {
+		t.Fatalf("items %+v", items)
+	}
+
+	for _, caso := range []struct {
+		nombre, clave string
+		valor         int64
+		codigo        string
+	}{
+		{"precio distinto", "SERVICE:F:APP+RADIO:ABC123", 95000, "Canal.Pago.ValorInvalido"},
+		{"combo que no existe", "SERVICE:F:APP+RASTREO:ABC123", 90000, "Canal.Pago.ComboNoDisponible"},
+		{"vehículo ajeno", "SERVICE:F:APP+RADIO:XYZ987", 90000, "Canal.Pago.VehiculoNoDisponible"},
+	} {
+		if _, _, e := armarItemsDeServicio([]PedidoDeItem{{Clave: caso.clave, Modalidad: "Due", Valor: caso.valor}}, c); e == nil || e.Codigo != caso.codigo {
+			t.Errorf("%s: esperaba %s y salió %v", caso.nombre, caso.codigo, e)
+		}
 	}
 }

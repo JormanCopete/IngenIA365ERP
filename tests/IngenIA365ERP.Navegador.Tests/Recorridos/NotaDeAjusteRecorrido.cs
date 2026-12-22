@@ -233,9 +233,9 @@ public sealed class NotaDeAjusteRecorrido(ProductoCompleto producto, ITestOutput
 
         // ---- El pie: tres cifras enteras, sin símbolo, que no se tocan ----
         var pie = Contenido.Locator(".pie-de-la-nota");
-        await Expect(pie).ToContainTextAsync("9.876.543.210,55");
-        await Expect(pie).ToContainTextAsync("9.012.345.667,89");
-        await Expect(pie).ToContainTextAsync("864.197.542,66");
+        await Expect(pie).ToContainTextAsync("9,876,543,210.55");
+        await Expect(pie).ToContainTextAsync("9,012,345,667.89");
+        await Expect(pie).ToContainTextAsync("864,197,542.66");
         await Expect(pie).Not.ToContainTextAsync("$");
         await Expect(pie).Not.ToContainTextAsync("COP");
         var montadas = await pie.EvaluateAsync<string>("""
@@ -262,14 +262,14 @@ public sealed class NotaDeAjusteRecorrido(ProductoCompleto producto, ITestOutput
         // ---- El estado de cuenta: sin «COP», todos los rubros, y lo marcado es el valor ----
         await Boton(2, "≡", Persona).ClickAsync();
         var estado = await DialogoAbiertoAsync("≡ en la persona de la línea 2");
-        await Expect(estado).ToContainTextAsync("2.345.678.901,23");
+        await Expect(estado).ToContainTextAsync("2,345,678,901.23");
         await Expect(estado).Not.ToContainTextAsync("COP");
         await estado.Locator("button", new() { HasText = "Ver cuotas" }).ClickAsync();
         foreach (var rubro in (string[])["Capital", "Interés corriente", "Interés de mora", "Seguro", "Administración", "Otros"])
             await Expect(estado.Locator("th", new() { HasText = rubro }).First).ToBeVisibleAsync();
         await Expect(estado).ToContainTextAsync("prelación");
         await estado.Locator("label", new() { HasText = "Capital" }).First.ClickAsync();
-        await Expect(estado.Locator(".suma-de-lo-marcado")).ToContainTextAsync("410.000");
+        await Expect(estado.Locator(".suma-de-lo-marcado")).ToContainTextAsync("410,000");
         await estado.Locator("button", new() { HasText = "Usar lo marcado" }).ClickAsync();
         await Expect(Dialogo).ToHaveCountAsync(0);
         await Expect(Celda(2, Credito).Locator("input")).ToHaveValueAsync(new Regex(@"^410[.,]?000$"));

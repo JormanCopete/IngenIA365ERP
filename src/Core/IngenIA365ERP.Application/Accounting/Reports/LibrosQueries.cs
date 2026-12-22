@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Core.People.Services;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -251,7 +252,7 @@ public sealed class TrialBalanceQueryHandler(
 {
     public const string Vista = "trial-balance";
 
-    private static readonly CultureInfo Pesos = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Pesos = FormatoDelProducto.Cultura;
 
     /// <summary>Por naturaleza (el defecto de la API): una columna de saldo con signo, como fue siempre, más la naturaleza.</summary>
     public static readonly IReadOnlyList<ColumnaExportable> ColumnasPorNaturaleza =

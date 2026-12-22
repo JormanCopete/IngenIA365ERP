@@ -23,7 +23,7 @@
         "explicaciones": [
           "VACACIONES_AJUSTE_PROV: Días hábiles pendientes antes del movimiento",
           "VACACIONES_AJUSTE_PROV: el resto sigue provisionado",
-          "VACACIONES_AJUSTE_PROV: Gasto adicional: $700.000 − $500.000 = $200.000"
+          "VACACIONES_AJUSTE_PROV: Gasto adicional: $700,000 − $500,000 = $200,000"
         ],
         "vacaciones": { "causados": 15, "pendientes": 15 }
       }

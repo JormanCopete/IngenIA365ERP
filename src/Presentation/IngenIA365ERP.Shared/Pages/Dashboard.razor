@@ -78,7 +78,7 @@
 
 @code {
     private string _userName = "Usuario";
-    private readonly string _currentDate = DateTime.Now.ToString("dddd, dd MMMM yyyy", new System.Globalization.CultureInfo("es-CO"));
+    private readonly string _currentDate = DateTime.Now.ToString("dddd, dd MMMM yyyy", CulturaDelProducto.Cultura);
     private readonly EstadoDeCarga _carga = new();
     private readonly EstadoDeCarga _guardando = new();
     private MiTableroDto? _tablero;

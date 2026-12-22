@@ -52,7 +52,7 @@ public sealed class DecimalesDeRecaudoYTesoreriaRecorrido(ProductoCompleto produ
         await LaOpcionAsync("OP1");
         var porcentaje = Campo("Porcentaje (%)");
         await EscribirAsync(porcentaje, "7");
-        foreach (var (escrito, queda, motivo) in new[] { ("1.5", "1,50", null), ("1500", "1500", "El valor máximo es 99,99."), ("1,5", "1,50", null), ("50.000", "50.000", "si son miles, escriba 50000"), ("1.5", "1,50", (string?)null) })
+        foreach (var (escrito, queda, motivo) in new[] { ("1.5", "1.50", null), ("1500", "1500", "El valor máximo es 99.99."), ("1,5", "1.50", null), ("50.000", "50.000", "si son miles, escriba 50000"), ("1.5", "1.50", (string?)null) })
         {
             await EscribirAsync(porcentaje, escrito);
             await Expect(porcentaje).ToHaveValueAsync(queda);
@@ -83,9 +83,9 @@ public sealed class DecimalesDeRecaudoYTesoreriaRecorrido(ProductoCompleto produ
         await MotivoAsync(fraccion, "El valor máximo es 1.");
         await NoGuardaSinEntenderAsync(fraccion, "1500", () => BotonAsync(Contenido, "Guardar"), "/api/receipts/collection-agreements");
         await EscribirAsync(fraccion, "0,25");
-        await Expect(fraccion).ToHaveValueAsync("0,2500");
+        await Expect(fraccion).ToHaveValueAsync("0.2500");
         await EscribirAsync(fraccion, "0.015");
-        await Expect(fraccion).ToHaveValueAsync("0,0150");
+        await Expect(fraccion).ToHaveValueAsync("0.0150");
         await EnviaAsync(() => BotonAsync(Contenido, "Guardar"), "/api/receipts/collection-agreements", ("commissionPerPayment", 1.5m), ("commissionRate", 0.015m));
 
         await IrAsync("/recaudo/consignaciones-reportadas");

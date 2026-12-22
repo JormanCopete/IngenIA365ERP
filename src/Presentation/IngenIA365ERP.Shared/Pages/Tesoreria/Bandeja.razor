@@ -243,7 +243,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
 
     public enum Pestana { PorPagar, Programado, EnProceso, Pagado, Devuelto }

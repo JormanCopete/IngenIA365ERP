@@ -127,10 +127,10 @@ public class RecogidaConCuotaCausadaTests
         var cuota = JsonSerializer.Deserialize<CuotaCausadaDelDesembolsoDto>(json, Web)!;
 
         cuota.SeDeja.Should().BeTrue();
-        cuota.Texto.Should().StartWith("Cuota causada 7 (vence el 30/12/2026) por ").And.Contain("312.400").And.EndWith(": se deja a su canal, como se envió.");
+        cuota.Texto.Should().StartWith("Cuota causada 7 (vence el 30/12/2026) por ").And.Contain("312,400").And.EndWith(": se deja a su canal, como se envió.");
         cuota.Sent!.State.Should().Be(TextosDeRecogida.EnvioDescontadaPendienteDeGiro);
         cuota.Explanation.Should().Contain("se deja en el crédito");
-        (cuota with { Treatment = "Include" }).Texto.Should().Contain("330.000").And.EndWith(": se incluye en la recogida.");
+        (cuota with { Treatment = "Include" }).Texto.Should().Contain("330,000").And.EndWith(": se incluye en la recogida.");
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class RecogidaConCuotaCausadaTests
         };
 
         por.CuotaDejadaPendiente.Should().BeTrue();
-        por.CuotaDejada.Should().StartWith("Cuota dejada a la pagaduría: cuota 7 por ").And.Contain("312.400");
+        por.CuotaDejada.Should().StartWith("Cuota dejada a la pagaduría: cuota 7 por ").And.Contain("312,400");
         (por with { LeftInstallmentChannel = "OwnPayroll" }).CuotaDejada.Should().StartWith("Cuota dejada a la nómina:");
         (por with { LeftInstallmentChannel = "Cashier" }).CuotaDejada.Should().StartWith("Cuota dejada a su canal:");
         (por with { LeftInstallmentSettledAt = DateTime.UtcNow }).CuotaDejadaPendiente.Should().BeFalse("ya se pagó");

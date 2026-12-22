@@ -91,7 +91,7 @@ public static class RevalorizacionYExcedentes
         if (pedido.Fondo < 0m) throw new ArgumentOutOfRangeException(nameof(pedido), "El fondo no es negativo.");
         if (pedido.LimiteLegal is < 0m) throw new ArgumentOutOfRangeException(nameof(pedido), "El límite legal no es negativo.");
         if (!UnidadesAdmitidas.Contains(pedido.UnidadDeRedondeo))
-            throw new ArgumentOutOfRangeException(nameof(pedido), "La unidad de redondeo es 1 (al peso) o 0,01 (al centavo).");
+            throw new ArgumentOutOfRangeException(nameof(pedido), "La unidad de redondeo es 1 (al peso) o 0.01 (al centavo).");
 
         var unidad = pedido.UnidadDeRedondeo;
         var explicacion = new List<string>();

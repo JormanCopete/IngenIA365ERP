@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.NationalValues;
 using IngenIA365ERP.Application.Payroll.Services;
 using IngenIA365ERP.Domain.Common.NationalValues;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core.NationalValues;
 using IngenIA365ERP.Domain.Entities.Payroll;
 using IngenIA365ERP.Domain.Enums.Payroll;
@@ -196,7 +197,7 @@ public sealed class EfectoDeReplicacionEnNomina : IEfectoDeReplicacion
         conteo.FestivosAdoptados++;
     }
 
-    private static string Texto(decimal? valor) => valor?.ToString("#,##0.##########", CultureInfo.GetCultureInfo("es-CO")) ?? "sin valor";
+    private static string Texto(decimal? valor) => valor?.ToString("#,##0.##########", FormatoDelProducto.Cultura) ?? "sin valor";
 
     private static string Recortar(string texto, int largo) => texto.Length > largo ? texto[..largo] : texto;
 }

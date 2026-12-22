@@ -75,7 +75,7 @@ public class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutputHelper
         await Expect(cobro.Locator(".e-dlg-header")).ToContainTextAsync("Medios de pago");
         await CursorEnAsync("input[id^='valor-del-abono']", "F10");
         var aPagar = (await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync()).Trim();
-        aPagar.Should().MatchRegex(@"^\d{2}\.\d{3}$", "la cuota de un crédito de dos millones a 36 meses");
+        aPagar.Should().MatchRegex(@"^\d{2},\d{3}$", "la cuota de un crédito de dos millones a 36 meses");
         await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync(aPagar);
         await CapturaDeAsync(cobro, Foto("medios"));
 
@@ -97,7 +97,7 @@ public class CajaDeRecaudoRecorrido(ProductoCompleto producto, ITestOutputHelper
         var registrado = Pagina.Locator(ConElKit ? ".kit-dialogo.e-popup-open:has(#pago-registrado-nueva)" : ".e-dialog.e-popup-open.dialogo-pago-registrado");
         await registrado.WaitForAsync();
         await Expect(registrado).ToContainTextAsync("El pago quedó registrado");
-        await Expect(registrado).ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"Recibido\s*80\.000"));
+        await Expect(registrado).ToContainTextAsync(new System.Text.RegularExpressions.Regex(@"Recibido\s*80,000"));
         await Expect(medios.Locator(".caja-recibo-confirmado")).ToContainTextAsync("Pago registrado · recibo");
         await Expect(medios.Locator(".caja-aplicaciones").First).ToContainTextAsync("comprobante PAG-");
         // El diálogo pone el foco en su «Nueva operación (Enter)» al terminar de abrirse; antes, el cursor pasaba un momento por el

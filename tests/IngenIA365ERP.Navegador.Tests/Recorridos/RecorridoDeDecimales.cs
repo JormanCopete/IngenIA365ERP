@@ -19,7 +19,7 @@ public abstract class RecorridoDeDecimales(ProductoCompleto producto, ITestOutpu
     /// <summary>Los cuatro casos de la regla. El campo queda con 1,5, que es lo que después se busca en la petición.</summary>
     protected async Task ComprobarAsync(string donde, ILocator campo, int decimales, bool maximo = false)
     {
-        var unoYMedio = "1," + "5".PadRight(decimales, '0');
+        var unoYMedio = "1." + "5".PadRight(decimales, '0');
         await EscribirAsync(campo, "7");   // Otro campo de la pantalla puede compartir el valor: con el mismo, quedaría escrito tal cual.
         await QuedaAsync("1.5", unoYMedio, null);
         await QuedaAsync("1500", "1500", maximo ? "El valor máximo es 100." : null);

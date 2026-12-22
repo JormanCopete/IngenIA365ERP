@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using A = IngenIA365ERP.Domain.Accounting.AuxiliarPorUsuario;
 
 namespace IngenIA365ERP.Application.Accounting.Reports.AuxiliarPorUsuario;
@@ -77,7 +78,7 @@ public sealed record AuxiliarArmado(
 /// </summary>
 public static class ArmadorDelAuxiliar
 {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     public const string ClaveComprobante = "_comprobante";
     public const string ClaveCuenta = "_cuenta";

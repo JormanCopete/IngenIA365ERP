@@ -243,16 +243,16 @@ del 10 y del 14 de diciembre):
 | Se escribe | Se lee |
 |---|---|
 | «1.500», «1,5» | 1,5 |
-| «15.680» | 15,68 |
-| «0.125» | 0,125 |
+| «15.680» | 15.68 |
+| «0.125» | 0.125 |
 | «50000», «50 000» | cincuenta mil |
 | «50.000» donde no van decimales o caben dos | no se acepta: «El punto es el decimal… si son miles, escriba 50000.» |
-| «1.234,56», «1,234.56» (pegado de un informe) | 1234,56: el último separador es el decimal |
+| «1.234,56», «1,234.56» (pegado de un informe) | 1234.56: el último separador es el decimal |
 | «1.234.567» (pegado) | 1234567: no tiene otra lectura |
 | «12.34.5», «0.125.000», «1.234,567,8» | no se entiende y lo dice |
 
-Mientras el campo se puede editar muestra el valor **sin puntos de miles** («50000», «1234,50»): corregir un dígito sobre «50.000»
-dejaría un punto que ya no es de miles. Deshabilitado o de sólo lectura, y en el resto de la pantalla, los miles sí se separan. Un
+Mientras el campo se puede editar muestra el valor **sin separar los miles** («50000», «1234.50»): corregir un dígito sobre «50,000»
+dejaría una coma que ya no es de miles. Deshabilitado o de sólo lectura, y en el resto de la pantalla, los miles sí se separan. Un
 `CampoDeValor` de las pantallas de hoy que sea una cantidad lleva `EsCantidad="true"`, que cambia cómo se dice el motivo.
 
 Mientras un campo tenga escrito algo que no se entiende, `valores.js` detiene toda tecla y todo botón de la pantalla, dice el motivo y deja
@@ -617,7 +617,7 @@ Las pone el kit, no la pantalla:
 - **Diálogos**: S 560, M 720, L 900, XL 1.100 px o completo (`Tamano`).
 - **Botones**: las cuatro variantes en dos tamaños (`Variante`, `Pequeno`).
 - **Tablas**: un solo tamaño de página (20); si la persona lo cambia, se le recuerda en ese equipo. Las columnas no llevan ancho.
-- **Formatos**: montos «1.234.567,50», fechas «31/12/2026», siempre, sea cual sea el idioma del navegador o del equipo.
+- **Formatos**: montos «1,234,567.50» (coma de miles y punto decimal, desde el 2026-12-21), fechas «31/12/2026», siempre, sea cual sea el idioma del navegador o del equipo.
 - **Nada de `style="…"`**, altos, `PageSize=` ni clases de componente propias. Lo que falte es una clase de
   `wwwroot/css/componentes.css` con las medidas de `tokens.css`, y si es de un componente, se resuelve en el kit.
 - **Un `.razor` no pasa de 400 líneas.** Lo que no cabe se parte en componentes de la pantalla o baja a un servicio.

@@ -285,7 +285,7 @@ public sealed class DevolucionDeFacturaAnteriorEnPantallaTests : PruebaDelKit
     {
         var cut = Render<NotaQuePideLaDevolucion>(p => p.Add(x => x.Propuesta, Propuesta()).Add(x => x.ConTecla, true));
 
-        cut.Markup.Should().Contain("74.653,20").And.Contain("95.413,50").And.Contain("Pendiente de nota").And.Contain("Factura anterior FV733");
+        cut.Markup.Should().Contain("74,653.20").And.Contain("95,413.50").And.Contain("Pendiente de nota").And.Contain("Factura anterior FV733");
     }
 
     [Fact]

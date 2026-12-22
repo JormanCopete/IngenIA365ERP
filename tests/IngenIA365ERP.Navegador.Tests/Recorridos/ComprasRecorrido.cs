@@ -121,7 +121,7 @@ public sealed class ComprasRecorrido(ProductoCompleto producto, ITestOutputHelpe
         // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, como la coma, y los miles se escriben sin separar. Se
         // prueba en la línea 2 y se le devuelve su cantidad.
         var cantidadDeLaLinea2 = contenido.Locator("#compra-linea-1-cantidad");
-        foreach (var (escrito, mostrado) in new[] { ("0.125", "0,1250"), ("1.500", "1,5000"), ("15.680", "15,6800"), ("1,5", "1,5000"), ("1500", "1500") })
+        foreach (var (escrito, mostrado) in new[] { ("0.125", "0.1250"), ("1.500", "1.5000"), ("15.680", "15.6800"), ("1,5", "1.5000"), ("1500", "1500") })
         {
             await PonerCursorAsync("#compra-linea-1-cantidad");
             await TeclaAsync("Control+A");

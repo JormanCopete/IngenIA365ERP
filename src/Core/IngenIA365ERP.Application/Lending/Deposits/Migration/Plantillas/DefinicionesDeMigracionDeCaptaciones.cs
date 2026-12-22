@@ -224,7 +224,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         new(Columnas.FechaUltimoMovimientoDelTitular, TipoDeValor.Fecha, Reglas: "para medir la inactividad; anterior o igual al corte", Ejemplo: ""),
         new(Columnas.Manejo, TipoDeValor.Enumeracion, Largo: 20, Reglas: "Indistinct o Joint; vacío = Indistinct", Ejemplo: ""),
         new(Columnas.SaldoCapital, TipoDeValor.Monto, Obligatoria: true, Reglas: "saldo de capital al corte, mayor o igual a cero (incluye lo que está en canje)",
-            Ejemplo: "1500000,00"),
+            Ejemplo: "1500000.00"),
         new(Columnas.InteresCausadoNoLiquidado, TipoDeValor.Costo,
             Reglas: "causado y no liquidado al corte, hasta 6 decimales; se liquida en la primera liquidación sin volver a causarse; vacío = 0", Ejemplo: ""),
         new(Columnas.UltimaLiquidacionHasta, TipoDeValor.Fecha, Reglas: "obligatoria si hay interés causado; anterior o igual al corte", Ejemplo: "2026-09-30"),
@@ -287,7 +287,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         CodigoHeredadoDeLaCuenta(),
         new(Columnas.NumeroDeTitulo, TipoDeValor.Texto, Obligatoria: true, Largo: 20, Reglas: "el título vigente; las prórrogas siguientes llevan sufijo de versión",
             Ejemplo: "CDT-000123"),
-        new(Columnas.Capital, TipoDeValor.Monto, Obligatoria: true, Reglas: "el capital de la versión vigente, mayor que cero", Ejemplo: "10000000,00"),
+        new(Columnas.Capital, TipoDeValor.Monto, Obligatoria: true, Reglas: "el capital de la versión vigente, mayor que cero", Ejemplo: "10000000.00"),
         new(Columnas.FechaDeConstitucion, TipoDeValor.Fecha, Obligatoria: true, Reglas: "la del título original; anterior o igual al corte", Ejemplo: "2025-07-15"),
         new(Columnas.FechaDeInicioVigente, TipoDeValor.Fecha, Obligatoria: true,
             Reglas: "el inicio de la versión vigente (tras las prórrogas); entre la constitución y el corte", Ejemplo: "2026-07-15"),
@@ -304,7 +304,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         new(Columnas.PeriodosPagados, TipoDeValor.Entero, Obligatoria: true, Reglas: "los períodos del plan vigente ya pagados al corte", Ejemplo: "3"),
         new(Columnas.InteresCausadoNoPagado, TipoDeValor.Costo, Obligatoria: true,
             Reglas: "lo causado y no pagado (anticipado: lo causado del período en curso) al corte, hasta 6 decimales; se compara con el plan (tolerancia de un peso)",
-            Ejemplo: "26475,80"),
+            Ejemplo: "26475.80"),
         new(Columnas.DestinoDeIntereses, TipoDeValor.Enumeracion, Obligatoria: true, Largo: 30,
             Reglas: "Account (abono en una cuenta a la vista del titular) o DisbursementOrder (giro a la cuenta bancaria registrada del titular)", Ejemplo: "Account"),
         Cuenta(Columnas.CuentaDestino, false, "con Account: una cuenta a la vista del titular, de la carga o viva en la Cartera"),
@@ -331,8 +331,8 @@ public static class DefinicionesDeMigracionDeCaptaciones
         LineaDeLaCuenta(),
         CodigoHeredadoDeLaCuenta(),
         new(Columnas.FechaDeVinculacion, TipoDeValor.Fecha, Obligatoria: true, Reglas: "anterior o igual al corte; la antigüedad", Ejemplo: "2015-03-01"),
-        new(Columnas.AportesMinimos, TipoDeValor.Monto, Obligatoria: true, Reglas: "mayor o igual a cero", Ejemplo: "0,00"),
-        new(Columnas.AportesOrdinarios, TipoDeValor.Monto, Obligatoria: true, Reglas: "mayor o igual a cero", Ejemplo: "2500000,00"),
+        new(Columnas.AportesMinimos, TipoDeValor.Monto, Obligatoria: true, Reglas: "mayor o igual a cero", Ejemplo: "0.00"),
+        new(Columnas.AportesOrdinarios, TipoDeValor.Monto, Obligatoria: true, Reglas: "mayor o igual a cero", Ejemplo: "2500000.00"),
         new(Columnas.AportesExtraordinarios, TipoDeValor.Monto, Reglas: "vacío = 0", Ejemplo: ""),
         new(Columnas.AportesRevalorizados, TipoDeValor.Monto, Reglas: "vacío = 0", Ejemplo: ""),
         new(Columnas.MinimoNoReducible, TipoDeValor.Monto, Reglas: "si el estatuto fija uno individual; vacío = el de la línea", Ejemplo: ""),
@@ -348,7 +348,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         new(Columnas.Periodo, TipoDeValor.Texto, Obligatoria: true, Largo: 10, Reglas: "llave; AAAA-MM o AAAA-MM-n (n = subperíodo: quincena, decena o semana, 1 a 5)",
             Ejemplo: "2026-09"),
         new(Columnas.FechaDeVencimiento, TipoDeValor.Fecha, Obligatoria: true, Reglas: "anterior o igual al corte", Ejemplo: "2026-09-30"),
-        new(Columnas.Valor, TipoDeValor.Monto, Obligatoria: true, Reglas: "el valor de la cuota, mayor que cero", Ejemplo: "50000,00"),
+        new(Columnas.Valor, TipoDeValor.Monto, Obligatoria: true, Reglas: "el valor de la cuota, mayor que cero", Ejemplo: "50000.00"),
         new(Columnas.Pagado, TipoDeValor.Monto, Reglas: "lo pagado de la cuota (menor que el valor); vacío = 0", Ejemplo: ""),
         new(Columnas.MotivoNoDescontado, TipoDeValor.Enumeracion, Largo: 30,
             Reglas: "si Nómina o la pagaduría no la descontó: DeductionCap, InsufficientNet, Termination, Leave, Disability, DeductionPriority u Other", Ejemplo: ""),
@@ -376,11 +376,11 @@ public static class DefinicionesDeMigracionDeCaptaciones
         new(Columnas.Autoridad, TipoDeValor.Enumeracion, Largo: 30, Reglas: "con Garnishment: Court (vacío), TaxAuthority u OtherPublicEntity", Ejemplo: "Court"),
         new(Columnas.Proceso, TipoDeValor.Texto, Largo: 40, Reglas: "con Garnishment: el radicado", Ejemplo: "11001400300120260045600"),
         new(Columnas.Demandante, TipoDeValor.Texto, Largo: 200, Reglas: "con Garnishment", Ejemplo: "Banco Ejemplo S.A."),
-        new(Columnas.ValorDeLaMedida, TipoDeValor.Monto, Reglas: "con Garnishment: el valor del oficio; vacío = sin límite", Ejemplo: "8000000,00"),
+        new(Columnas.ValorDeLaMedida, TipoDeValor.Monto, Reglas: "con Garnishment: el valor del oficio; vacío = sin límite", Ejemplo: "8000000.00"),
         new(Columnas.EsPorAlimentos, TipoDeValor.SiNo, Reglas: "con Garnishment", Ejemplo: "no"),
         new(Columnas.FechaDelOficio, TipoDeValor.Fecha, Reglas: "con Garnishment; anterior o igual al corte", Ejemplo: "2026-02-25"),
         new(Columnas.Retenido, TipoDeValor.Monto, Reglas: "con Garnishment: lo retenido en esta cuenta al corte (se conserva, no se recalcula); no supera su saldo",
-            Ejemplo: "3500000,00"),
+            Ejemplo: "3500000.00"),
     ]);
 
     // -------------------------------------------------------------------------------------------- 4.7 gmf-exemptions --
@@ -390,7 +390,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         Persona(Columnas.Persona, true, "llave; el titular de la cuenta exenta; " + PersonaViva),
         Cuenta(Columnas.CuentaExenta, true, "una cuenta de ahorro de member-accounts de la carga, de la que la persona es titular"),
         new(Columnas.VigenteDesde, TipoDeValor.Fecha, Obligatoria: true, Reglas: "anterior o igual al corte", Ejemplo: "2024-01-15"),
-        new(Columnas.ExentoUsadoDelMes, TipoDeValor.Monto, Obligatoria: true, Reglas: "lo exento usado en el mes del corte, mayor o igual a cero", Ejemplo: "350000,00"),
+        new(Columnas.ExentoUsadoDelMes, TipoDeValor.Monto, Obligatoria: true, Reglas: "lo exento usado en el mes del corte, mayor o igual a cero", Ejemplo: "350000.00"),
     ]);
 
     // ------------------------------------------------------------------------------------------- 4.8 tax-year-to-date --
@@ -402,7 +402,7 @@ public static class DefinicionesDeMigracionDeCaptaciones
         new(Columnas.Anio, TipoDeValor.Entero, Obligatoria: true, Reglas: "el año del corte (cuatro dígitos)", Ejemplo: ""),
         new(Columnas.Concepto, TipoDeValor.Enumeracion, Obligatoria: true, Largo: 30,
             Reglas: "llave; Interest (rendimientos), Withholding (retención), Gmf o InflationaryComponent (componente inflacionario)", Ejemplo: "Interest"),
-        new(Columnas.Valor, TipoDeValor.Monto, Obligatoria: true, Reglas: "del año, anterior al corte; mayor o igual a cero", Ejemplo: "125000,00"),
+        new(Columnas.Valor, TipoDeValor.Monto, Obligatoria: true, Reglas: "del año, anterior al corte; mayor o igual a cero", Ejemplo: "125000.00"),
         new(Columnas.BaseDeRetencion, TipoDeValor.Monto, Reglas: "con Withholding: la base sobre la que se retuvo", Ejemplo: ""),
     ]);
 

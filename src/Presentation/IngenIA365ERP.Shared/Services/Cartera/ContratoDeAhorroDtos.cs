@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Configuration;
+
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
 // Feature 014, US7 (T185; contracts/api.md §4 de la 014; FR-024, FR-074, FR-075): el ahorro contractual del lado del cliente. Las tasas viajan como fracción
@@ -120,7 +122,7 @@ public static class TextosDeContrato
     };
 
     /// <summary>Una tasa en fracción como porcentaje EA.</summary>
-    public static string Tasa(decimal? v) => v is { } x ? (x * 100m).ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " % EA" : "—";
+    public static string Tasa(decimal? v) => v is { } x ? (x * 100m).ToString("0.####", CulturaDelProducto.Cultura) + " % EA" : "—";
 
     private static string De(IReadOnlyList<(int Valor, string Texto)> lista, int v) => lista.FirstOrDefault(x => x.Valor == v).Texto ?? v.ToString();
 }

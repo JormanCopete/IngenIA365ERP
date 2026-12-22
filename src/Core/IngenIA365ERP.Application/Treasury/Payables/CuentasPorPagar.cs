@@ -13,6 +13,7 @@ using IngenIA365ERP.Application.Treasury.Batches;
 using IngenIA365ERP.Application.Treasury.Common;
 using IngenIA365ERP.Application.Treasury.Integration;
 using IngenIA365ERP.Application.Treasury.Orders;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Treasury.Payments;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Integration;
@@ -174,7 +175,7 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
                         CuentasPorPagarDeTesoreria.ClaseProveedor, f.InvoicePublicId, f.InvoiceNumber, proveedor.Value, f.AmountDue, f.Total, f.DueDate,
                         $"Factura {f.SupplierDocumentNumber}", f.InvoicePublicId, mensaje.MessageId, ahora, ct, cruce: f.SupplierDocumentNumber);
                     return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null,
-                        string.Create(CultureInfo.GetCultureInfo("es-CO"), $"Factura {f.InvoiceNumber} por {f.AmountDue:N2}: orden {orden.Number} ({orden.Status})."));
+                        string.Create(FormatoDelProducto.Cultura, $"Factura {f.InvoiceNumber} por {f.AmountDue:N2}: orden {orden.Number} ({orden.Status})."));
                 }
                 case AnulacionDeFacturaDeProveedorV1 a when mensaje.Version == 1:
                 {
@@ -216,7 +217,7 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
     /// </summary>
     private async Task<Result<ResultadoDeConsumo>> NotaAsync(MensajeEntrante mensaje, NotaDeProveedorPorPagarV1 n, DateTime ahora, CancellationToken ct)
     {
-        var es = CultureInfo.GetCultureInfo("es-CO");
+        var es = FormatoDelProducto.Cultura;
         if (n.AmountDue <= 0m) return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Processed, null, $"La nota {n.NoteNumber} no cambia lo que se le debe al proveedor.");
         if (n.Kind == ClasesDeNotaPorPagar.Debito)
         {
@@ -248,7 +249,7 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
         if (proveedor is null)
             return await ReciboAsync(mensaje, ahora, InboundMessageOutcome.Rejected, CodigoProveedorInexistente, $"El proveedor de la nota {n.NoteNumber} no existe.");
 
-        var es = CultureInfo.GetCultureInfo("es-CO");
+        var es = IngenIA365ERP.Domain.Common.Text.FormatoDelProducto.Cultura;
         var motivo = $"Nota crédito {n.NoteNumber} de la factura {n.InvoiceNumber}";
         var cruce = CuentasPorPagarDeTesoreria.Recortar(string.IsNullOrWhiteSpace(n.InvoiceCrossNumber) ? n.InvoiceNumber : n.InvoiceCrossNumber, SupplierCredit.LargoDelCruce);
         var orden = n.IsPriorInvoice ? null
@@ -335,7 +336,7 @@ public sealed class ConsumeSupplierInvoiceMessageCommandHandler(
     /// </summary>
     private async Task<Result<ResultadoDeConsumo>> AnulacionDeNotaAsync(MensajeEntrante mensaje, AnulacionDeNotaDeProveedorV1 a, DateTime ahora, CancellationToken ct)
     {
-        var es = CultureInfo.GetCultureInfo("es-CO");
+        var es = FormatoDelProducto.Cultura;
         // Feature 039: el saldo a favor que dejó la nota se va con ella; si ya se usó, primero se retira ese uso (Comercial lo pregunta antes de anular).
         var credito = a.Kind == ClasesDeNotaPorPagar.Credito ? await db.SupplierCredits.FirstOrDefaultAsync(c => c.NotePublicId == a.NotePublicId, ct) : null;
         if (credito is not null)
@@ -699,6 +700,6 @@ public static class ErroresDeTesoreriaT2Pagos
         $"La cuenta por pagar {cruce} ya no está pendiente para ese tercero: se pagó, se reversó en Contabilidad o cambió su documento. Actualice la bandeja y vuelva a elegirla.");
 
     public static Error SobreLoPendiente(decimal disponible) => new ErrorConDatos("Treasury.Payable.OverPending",
-        string.Create(CultureInfo.GetCultureInfo("es-CO"), $"Lo que se puede pagar de esa cuenta es {disponible:N2} (lo pendiente menos lo que ya está en órdenes)."),
+        string.Create(FormatoDelProducto.Cultura, $"Lo que se puede pagar de esa cuenta es {disponible:N2} (lo pendiente menos lo que ya está en órdenes)."),
         new { available = disponible });
 }

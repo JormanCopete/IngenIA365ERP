@@ -8,6 +8,7 @@ using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Loans;
 using IngenIA365ERP.Application.Lending.Origination;
 using IngenIA365ERP.Application.Lending.PersonStatement;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Loans;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Enums.Parameters;
@@ -126,7 +127,7 @@ public sealed class GetPayoffCandidatesQueryHandler(
         CreditApplicationStatus.Approved,
     ];
 
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     public async Task<Result<PayoffCandidatesDto>> Handle(GetPayoffCandidatesQuery request, CancellationToken ct)
     {

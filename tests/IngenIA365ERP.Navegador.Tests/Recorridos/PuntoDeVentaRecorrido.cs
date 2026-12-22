@@ -88,8 +88,8 @@ public class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutputHelper 
         var cobro = await DialogoAbiertoAsync("F10 (cobrar)");
         await Expect(cobro.Locator(".e-dlg-header")).ToContainTextAsync("Medios de pago · venta Consumidor final");
         await CursorEnAsync("input[id^='valor-del-abono']", "F10");
-        await Expect(cobro.Locator(".cobro-a-pagar strong")).ToHaveTextAsync("32.130");
-        await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync("32.130");
+        await Expect(cobro.Locator(".cobro-a-pagar strong")).ToHaveTextAsync("32,130");
+        await Expect(cobro.Locator(".cobro-falta strong")).ToHaveTextAsync("32,130");
         await Expect(derecha).ToContainTextAsync("Registrando los pagos: Esc vuelve a la venta sin perderlos.");
         await CapturaDeAsync(cobro, Foto("cobro"));
 
@@ -131,7 +131,7 @@ public class PuntoDeVentaRecorrido(ProductoCompleto producto, ITestOutputHelper 
         // Va al final, para no cambiar las capturas de la venta.
         await LectorAsync(inventario.P("P1").CodigoDeBarras);
         await Expect(lineas).ToHaveCountAsync(1);
-        foreach (var (escrito, mostrado, enviado) in new[] { ("1500", "1500", 1500m), ("1.500", "1,5000", 1.5m), ("1,5", "1,5000", 1.5m), ("0.125", "0,1250", 0.125m) })
+        foreach (var (escrito, mostrado, enviado) in new[] { ("1500", "1500", 1500m), ("1.500", "1.5000", 1.5m), ("1,5", "1.5000", 1.5m), ("0.125", "0.1250", 0.125m) })
         {
             await CursorEnAsync(Lectura, $"antes de F3 («{escrito}»)");
             await TeclaAsync("F3");

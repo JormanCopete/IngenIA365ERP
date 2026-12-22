@@ -61,7 +61,7 @@ public sealed class SaldoAFavorDeProveedorEnPantallaTests : PruebaDelKit
     {
         var cut = Render<SaldosAFavorDelProveedor>(p => p.Add(x => x.Persona, Persona));
 
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("95.413,50").And.Contain("NC88").And.Contain("FV501"));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("95,413.50").And.Contain("NC88").And.Contain("FV501"));
         _servidor.Vistas.Single().Ruta.Should().Contain($"person={Persona}").And.Contain("onlyAvailable=true");
     }
 
@@ -119,6 +119,6 @@ public sealed class SaldoAFavorDeProveedorEnPantallaTests : PruebaDelKit
 
         var cut = Render<Pages.Tesoreria.SaldosAFavorDeProveedores>();
 
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("FV501 (anterior)").And.Contain("35.413,50").And.Contain("FV900 · orden OP-1").And.Contain("se cerró sin giro").And.Contain("Retirar"));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("FV501 (anterior)").And.Contain("35,413.50").And.Contain("FV900 · orden OP-1").And.Contain("se cerró sin giro").And.Contain("Retirar"));
     }
 }

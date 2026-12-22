@@ -35,6 +35,8 @@ public static class AccountingPermissionCatalogSeeder
 
         ("Accounting.Vouchers",       "View",         "Ver comprobantes y sus líneas"),
         ("Accounting.Vouchers",       "Create",       "Registrar y editar borradores de comprobantes manuales"),
+        // Feature 038: además de Create; lo cargado queda en borrador.
+        ("Accounting.Vouchers",       "Import",       "Cargar comprobantes desde un archivo (quedan en borrador)"),
         ("Accounting.Vouchers",       "Post",         "Contabilizar un borrador (recibe número; queda inmutable)"),
         ("Accounting.Vouchers",       "Void",         "Anular un comprobante contabilizado mediante reversión"),
 

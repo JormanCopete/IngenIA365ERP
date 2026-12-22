@@ -12,6 +12,7 @@ using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Application.Receipts.CreditBalances;
 using IngenIA365ERP.Application.Receipts.Sessions;
 using IngenIA365ERP.Application.Receipts.Voidings;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Receipts.Operations;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
@@ -76,7 +77,7 @@ public sealed class AjustesEnRecaudo(
         $"El recibo {recibo} lo emitió una nota de ajuste de cartera: se anula anulando la nota (Cartera → Notas de ajuste), no desde la caja.",
         new { receipt = recibo });
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public async Task<string?> SinConfigurarAsync(CancellationToken ct)
     {

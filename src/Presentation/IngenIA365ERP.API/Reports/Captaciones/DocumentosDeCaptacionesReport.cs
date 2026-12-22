@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Lending.Documents;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -15,7 +16,7 @@ namespace IngenIA365ERP.API.Reports.Captaciones;
 /// </summary>
 public static class DocumentosDeCaptacionesReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>¿El cuerpo es de captaciones? (los que pinta esta clase).</summary>
     public static bool EsDeCaptaciones(CuerpoDeDocumentoDeCartera cuerpo) => cuerpo is CuerpoDeExtractoDeCuenta or CuerpoDeCertificadoDeSaldoDeCuenta
