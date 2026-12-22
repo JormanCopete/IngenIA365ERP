@@ -691,17 +691,10 @@ public sealed class VentanasDelComprobanteRecorrido(ProductoCompleto producto, I
     }
 
     /// <summary>
-    /// Pone al administrador en el filtro de usuario y devuelve lo que debe viajar. En la versión de hoy es el selector común: se elige por el nombre y
-    /// viaja el correo. En la nueva sigue siendo un texto libre, que viaja como se escribe.
+    /// Elige al administrador en el selector común de usuario, que es el mismo en las dos versiones: se elige por el nombre y viaja el correo, que devuelve.
     /// </summary>
     private async Task<string> ElegirElUsuarioAsync(ILocator filtros, PilotoDelComprobante coop)
     {
-        if (ConElKit)
-        {
-            await Campo(filtros, "Usuario").FillAsync("admin");
-            await Campo(filtros, "Usuario").BlurAsync();
-            return "admin";
-        }
         const string Rotulo = "Usuario (registró o contabilizó)";
         var correo = coop.Administrador.Correo;
         using var http = Producto.Api.CreateClient();

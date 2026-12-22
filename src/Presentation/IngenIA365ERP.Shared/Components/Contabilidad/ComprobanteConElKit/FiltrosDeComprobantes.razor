@@ -26,7 +26,7 @@
             <CampoCantidad Etiqueta="Número hasta" Decimales="0" Minimo="1" Valor="@Estado.NumeroHasta" ValorChanged="@(v => Estado.NumeroHasta = (long?)v)" data-enter="propio" onkeydown="@Buscar" />
             <CampoDinero Etiqueta="Valor desde" Minimo="0" @bind-Valor="Estado.ValorDesde" data-enter="propio" onkeydown="@Buscar" />
             <CampoDinero Etiqueta="Valor hasta" Minimo="0" @bind-Valor="Estado.ValorHasta" data-enter="propio" onkeydown="@Buscar" />
-            <CampoTexto Etiqueta="Usuario (registró o contabilizó)" Maximo="100" Valor="@Estado.Usuario" AlEscribir="@((string? v) => Estado.Usuario = v)" data-enter="propio" onkeydown="@Buscar" />
+            <SelectorDeUsuario Etiqueta="Usuario (registró o contabilizó)" @bind-Valor="Estado.Usuario" />
             <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Clase" Placeholder="Todas" Opciones="@Clases" Valor="@Estado.Clase" ValorChanged="@(v => Estado.Clase = v ?? "")" />
         </div>
         <p class="texto-apoyo">El valor se compara con el total débito del comprobante. Con sólo «Número desde» se busca ese número exacto.</p>
