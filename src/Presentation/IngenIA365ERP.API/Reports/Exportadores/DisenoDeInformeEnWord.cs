@@ -41,7 +41,7 @@ internal static class DisenoDeInformeEnWord
 
             Membrete(principal, cuerpo, tabla, ancho);
             if (tabla.Encabezado.Count > 0) cuerpo.Append(Resumen(tabla.Encabezado, ancho), Espacio());
-            if (tabla.Columnas.Count > 0) cuerpo.Append(Tabla(tabla, ancho), Espacio());
+            if (tabla.Columnas.Count > 0) cuerpo.Append(tabla.Gerencial ? TablaGerencial(tabla, ancho) : Tabla(tabla, ancho), Espacio());
             foreach (var bloque in tabla.Bloques)
             {
                 cuerpo.Append(Parrafo(bloque.Titulo.ToUpper(Cultura), 21, negrita: true, color: DisenoDeInformeCompuesto.Morado, antes: 120, despues: 60,
@@ -201,6 +201,57 @@ internal static class DisenoDeInformeEnWord
                     negrita: negrita, derecha: ExportadorDeTablas.EsNumerica(tipo), antes: 20, despues: 20)));
             }
             return fila;
+        }
+    }
+
+    /// <summary>
+    /// 2026-12-21, un informe contable: como en el PDF, cada sección es un título de grupo, sólo hay líneas horizontales y cada columna mide lo que lleva.
+    /// </summary>
+    private static Table TablaGerencial(TablaExportable tabla, int ancho)
+    {
+        var letras = DisenoDeInformeCompuesto.LetrasPorColumna(tabla);
+        // En medios puntos; el ancho, de vigésimos a puntos.
+        var letra = (int)Math.Round(DisenoDeInformeCompuesto.LetraQueCabe(letras, ancho / 20f) * 2);
+        var anchos = letras.Select(l => (int)(ancho * l / letras.Sum())).ToArray();
+        var linea = DisenoDeInformeCompuesto.Linea[1..];
+        var t = new Table(
+            Propiedades(ancho, new TableBorders(
+                new BottomBorder { Val = BorderValues.Single, Size = 4, Color = linea },
+                new InsideHorizontalBorder { Val = BorderValues.Single, Size = 4, Color = linea })),
+            new TableGrid(anchos.Select(Columna)));
+        var cabeza = new TableRow(new TableRowProperties(new CantSplit(), new TableHeader()));
+        for (var i = 0; i < anchos.Length; i++)
+            cabeza.Append(new TableCell(Celda(anchos[i], DisenoDeInformeCompuesto.Morado), Parrafo(tabla.Columnas[i].Nombre, letra, negrita: true, color: Blanco,
+                derecha: ExportadorDeTablas.EsNumerica(tabla.Columnas[i].Tipo), antes: 30, despues: 30, conSiguiente: true)));
+        t.Append(cabeza);
+
+        string? seccion = null;
+        foreach (var f in tabla.Filas)
+        {
+            if (f.Seccion is not null && f.Seccion != seccion)
+            {
+                var celda = new TableCellProperties(new TableCellWidth { Type = TableWidthUnitValues.Dxa, Width = anchos.Sum().ToString(CultureInfo.InvariantCulture) },
+                    new GridSpan { Val = anchos.Length }, new Shading { Val = ShadingPatternValues.Clear, Color = "auto", Fill = DisenoDeInformeCompuesto.FondoDeGrupo[1..] });
+                t.Append(new TableRow(new TableRowProperties(new CantSplit()), new TableCell(celda, Parrafo(f.Seccion, letra + 1, negrita: true,
+                    color: DisenoDeInformeCompuesto.Morado, antes: 60, despues: 30, conSiguiente: true))));
+            }
+            seccion = f.Seccion;
+            Renglon(f, f.Resaltada || f.Clase != ClaseDeFila.Detalle, DisenoDeInformeCompuesto.FondoGerencial(f));
+        }
+        if (tabla.Totales is { } tot) Renglon(tot, true, DisenoDeInformeCompuesto.FondoTotal);
+        return t;
+
+        void Renglon(FilaExportable f, bool negrita, string? fondo)
+        {
+            var fila = new TableRow(new TableRowProperties(new CantSplit()));
+            for (var i = 0; i < anchos.Length; i++)
+            {
+                var tipo = tabla.Columnas[i].Tipo;
+                var valor = DisenoDeInformeCompuesto.Texto(f.Valores.ElementAtOrDefault(i), tipo);
+                if (i == 0 && f.Nivel > 0) valor = new string('\u00A0', 3 * f.Nivel) + valor;
+                fila.Append(new TableCell(Celda(anchos[i], fondo), Parrafo(valor, letra, negrita: negrita, derecha: ExportadorDeTablas.EsNumerica(tipo), antes: 20, despues: 20)));
+            }
+            t.Append(fila);
         }
     }
 

@@ -35,7 +35,7 @@
 
     @* Qué filtros propios muestra cada vista lo decide FiltrosPorVista; «incluir cierre» se muestra en
        todas porque la API lo honra en todas (hasta el 2026-09-20 se escondía en dos y viajaba igual). *@
-    <FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa"
+    <FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa" SoloFechaDeCorte="@(_filtros.Accumulated && FiltrosPorVista.MuestraAcumulado(_vista))"
                       MostrarNivel="@FiltrosPorVista.MuestraNivel(_vista)"
                       MostrarConTerceros="@FiltrosPorVista.MuestraConTerceros(_vista)"
                       MostrarOpcionesDeBalance="@FiltrosPorVista.MuestraOpcionesDeBalance(_vista)">
@@ -47,6 +47,9 @@
             </label>
         </ControlesFijos>
     </FiltrosDeInforme>
+
+    <PresentacionDelInforme Modelo="@_filtros" MostrarAcumulado="@FiltrosPorVista.MuestraAcumulado(_vista)" MostrarComparacion="@FiltrosPorVista.MuestraComparacion(_vista)"
+                            ALaFecha="@FiltrosPorVista.EsALaFecha(_vista)" AlCambiar="@CambiarPresentacionAsync" />
 
     <p class="texto-tenue">@Descripcion(_vista)</p>
 
@@ -111,7 +114,8 @@
         var preferencias = await Preferencias.LeerDelServidorAsync();
         _presentacionGuardada = FiltrosPorVista.PresentacionDesdePreferencia(preferencias.IsSuccess ? preferencias.Value?.BalanceDePruebaPresentacion : null);
         _filtros.Presentation ??= _presentacionGuardada;
-        _aplicados = _filtros.Copia();
+        PresentacionContable.Recordar(_filtros, preferencias.IsSuccess ? preferencias.Value?.PresentacionContable : null, estados: false);
+        _aplicados = PresentacionContable.Con(_filtros, _filtros);
         // El saldo diario promedio exige una cuenta: sin ella no se consulta solo al entrar.
         if (!ExigeCuenta(_vista) || TieneCuenta(_aplicados)) await CargarAsync();
     }
@@ -129,7 +133,7 @@
 
     private async Task AplicarAsync(FiltrosDeInformeModelo f)
     {
-        _aplicados = f;
+        _aplicados = PresentacionContable.Con(f, f);
         if (_vista == ContabilidadClient.Vistas.BalanceDePrueba && !string.IsNullOrWhiteSpace(f.Presentation) && f.Presentation != _presentacionGuardada)
         {
             _presentacionGuardada = f.Presentation;
@@ -139,6 +143,14 @@
             });
         }
         await CargarAsync();
+    }
+
+    /// <summary>La unidad, el acumulado y la comparación se ven de una vez, sobre los filtros ya consultados, y se recuerdan.</summary>
+    private async Task CambiarPresentacionAsync()
+    {
+        _aplicados = PresentacionContable.Con(_aplicados, _filtros);
+        if (!ExigeCuenta(_vista) || TieneCuenta(_aplicados)) await CargarAsync();
+        await Preferencias.EstablecerAsync(PresentacionContable.Preferencias(_filtros, estados: false));
     }
 
     private async Task CargarAsync()
@@ -181,7 +193,7 @@
     {
         if (_tabla is null || TablaDeReporte.Oculto(_tabla, fila, "_nodo") is not { } nodo) return Task.CompletedTask;
         // Al libro auxiliar van los filtros aplicados salvo el nivel y «con terceros», que son de esta vista.
-        var f = _aplicados.Copia();
+        var f = PresentacionContable.ParaElLibro(_aplicados, desdeEnero: _aplicados.Accumulated && FiltrosPorVista.MuestraAcumulado(_vista));
         f.Level = null;
         f.WithThirdParties = false;
         f.Presentation = null; f.OnlyContrary = false; f.IncludeZero = false;

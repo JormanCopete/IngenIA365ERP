@@ -67,6 +67,9 @@ public sealed record TablaReporteDto(
     /// <summary>2026-12-21, libro auxiliar: las cifras que resumen lo que se ve; vacío en los demás informes.</summary>
     public IReadOnlyList<DatoDeEncabezadoDto> Resumen { get; init; } = [];
 
+    /// <summary>2026-12-21, informes contables: las secciones van como título de grupo y los subtotales en el tono de la marca, como en el PDF.</summary>
+    public bool Gerencial { get; init; }
+
     /// <summary>Un informe con encabezado o bloques: se pinta con el diseño de documento (membrete, resumen enmarcado, bloques con título).</summary>
     public bool EsCompuesta => Encabezado.Count > 0 || Bloques.Count > 0;
 
@@ -86,7 +89,7 @@ public sealed record TablaReporteDto(
     /// <summary>Si un tipo de columna se alinea a la derecha como número.</summary>
     public static bool EsTipoNumerico(string tipo) =>
         tipo is "Entero" or "Moneda" or "MonedaConCentavos" or "Decimal" or "Porcentaje" or "Cantidad" or "Costo"
-            or "MontoContable";
+            or "MontoContable" or "MontoSinCentavos" or "PorcentajeContable";
 
     /// <summary>Formatea un valor JSON según el tipo de su columna, igual que los exportadores.</summary>
     public static string Texto(System.Text.Json.JsonElement v, string tipo)
@@ -104,6 +107,9 @@ public sealed record TablaReporteDto(
                     "MonedaConCentavos" => "$ " + d.ToString("N2", cultura),
                     // Libro auxiliar (2026-12-21): coma de miles y punto decimal, «1,234,567.89».
                     "MontoContable" => d.ToString("N2", System.Globalization.CultureInfo.InvariantCulture),
+                    // Informes contables en miles (2026-12-21).
+                    "MontoSinCentavos" => d.ToString("N0", System.Globalization.CultureInfo.InvariantCulture),
+                    "PorcentajeContable" => d.ToString("N2", System.Globalization.CultureInfo.InvariantCulture) + " %",
                     "Entero" => d.ToString("N0", cultura),
                     "Decimal" => d.ToString("0.##", cultura),
                     "Porcentaje" => d.ToString("N2", cultura) + " %",
