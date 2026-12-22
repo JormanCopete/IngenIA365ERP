@@ -1,0 +1,53 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* Feature 039 (D3): los eventos RADIAN de la factura electrónica a crédito: emitirlos por el canal o anotar el que se emitió por fuera. *@
+@if (Estado.Doc?.RadianEvents is { Count: > 0 } eventos)
+{
+    <TablaDeDetalle Titulo="Eventos RADIAN" Filas="@eventos">
+        <ColumnaDeDetalle Titulo="Evento" Valor="@(e => e.Evento)" />
+        <ColumnaDeDetalle Titulo="Estado" Valor="@(e => e.Estado)" />
+        <ColumnaDeDetalle Titulo="Fecha" Valor="@(e => e.Date)" Formato="FormatoDeColumna.Fecha" />
+        <ColumnaDeDetalle Titulo="Dónde" Valor="@(e => e.Origen)" />
+        <ColumnaDeDetalle Titulo="Registró" Valor="@(e => e.RegisteredBy)" />
+        <ColumnaDeDetalle Titulo="Notas" Valor="@(e => e.Notes)" />
+        <ColumnaDeDetalle Titulo="Acciones">
+            @if (Radian.SeRegistra(context))
+            {
+                <PermissionGate Required="Accounting.ServiceInvoices.Confirm">
+                    <Boton Texto="@(context.Status == 1 ? "Corregir" : "Registrar que se emitió por fuera")" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Radian.Abrir(context))" />
+                </PermissionGate>
+            }
+        </ColumnaDeDetalle>
+    </TablaDeDetalle>
+}
+@if (Radian.PorEmitir is { Count: > 0 } pendientes)
+{
+    <PermissionGate Required="Accounting.ServiceInvoices.Confirm">
+        <div class="toolbar">
+            <Boton Texto="Emitir acuse y recibo" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@Radian.EmitirAsync" />
+            <span class="texto-tenue">El ERP envía a la DIAN: @string.Join(" y ", pendientes.Select(EventoDeFacturaDto.Nombre)).</span>
+        </div>
+    </PermissionGate>
+}
+<Dialogo @bind-Visible="Radian.Mostrar" Titulo="Evento RADIAN emitido por fuera" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">@EventoDeFacturaDto.Nombre(Radian.Codigo): anote dónde y cuándo se emitió.</p>
+        <div class="rejilla-campos">
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha" Obligatorio="true" @bind-Valor="Radian.Fecha" />
+            <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="Dónde" Obligatorio="true" Opciones="@Fuentes" @bind-Valor="Radian.Fuente" />
+            <CampoTexto Etiqueta="CUDE" Ancho="true" Maximo="96" @bind-Valor="Radian.Cude" />
+            <CampoTexto Etiqueta="Notas" Ancho="true" Maximo="300" @bind-Valor="Radian.Notas" />
+        </div>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Radian.Mostrar = false)" />
+        <Boton Texto="Registrar" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Guardado.Activa || Radian.Fecha is null)" AlPulsar="@Radian.RegistrarAsync" />
+    </Pie>
+</Dialogo>
+
+@code {
+    private static readonly OpcionDeLista<string>[] Fuentes = [new("DianPortal", "Portal de la DIAN"), new("SupplierPortal", "Portal del proveedor")];
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+
+    private RadianDeLaFactura Radian => Estado.Radian;
+}

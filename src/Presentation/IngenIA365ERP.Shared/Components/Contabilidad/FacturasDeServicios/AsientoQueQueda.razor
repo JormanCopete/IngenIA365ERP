@@ -1,0 +1,34 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* Feature 039 (frente D): el asiento que se contabiliza al confirmar, como lo arma el servidor, y lo que falta. *@
+@if (Estado.Editable)
+{
+    <div class="info-card">
+        @if (Estado.Faltas.Count > 0)
+        {
+            <div class="aviso aviso-alerta" role="status"><b>@(Estado.Faltas.Any(f => f.Blocks) ? "Falta para confirmarla:" : "Tenga en cuenta:")</b>
+                <ul>@foreach (var f in Estado.Faltas) { <li>@(f.Line > 0 ? $"Línea {f.Line}: " : "")@f.Message</li> }</ul></div>
+        }
+        @if (Estado.ErrorDelAsiento is { } error)
+        {
+            <p class="aviso aviso-info">@error</p>
+        }
+        @if (Estado.Asiento is { } asiento)
+        {
+            <TablaDeDetalle TFila="LineaDeAsientoDto" Titulo="Asiento que queda al confirmar" Filas="@asiento.Lines" SinFilas="Todavía no hay asiento.">
+                <ColumnaDeDetalle Titulo="Cuenta" Valor="@(l => $"{l.AccountCode} {l.AccountName}")" />
+                <ColumnaDeDetalle Titulo="Centro" Valor="@(l => l.CostCenterName)" />
+                <ColumnaDeDetalle Titulo="Detalle" Valor="@(l => l.Detail)" />
+                <ColumnaDeDetalle Titulo="Débito" Valor="@(l => l.Debit)" Formato="FormatoDeColumna.Dinero" Total="true" />
+                <ColumnaDeDetalle Titulo="Crédito" Valor="@(l => l.Credit)" Formato="FormatoDeColumna.Dinero" Total="true" />
+            </TablaDeDetalle>
+            @if (!asiento.PostsOnConfirm)
+            {
+                <p class="texto-tenue">Al confirmar, el comprobante queda en borrador: Tesorería verá la factura cuando otra persona lo contabilice en Comprobantes.</p>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+}

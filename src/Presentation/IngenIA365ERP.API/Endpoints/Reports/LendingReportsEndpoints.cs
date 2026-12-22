@@ -1,6 +1,7 @@
 ﻿using Carter;
 using IngenIA365ERP.API.Filters;
 using IngenIA365ERP.API.Reports;
+using IngenIA365ERP.Application.Accounting.Lending.Consultas;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Lending.Common;
@@ -75,7 +76,11 @@ public class LendingReportsEndpoints : ICarterModule
         group.MapVistaDeCartera(PlacementReportQueryHandler.Vista, (f, q) => new PlacementReportQuery(f, Texto(q, "groupBy")));
         group.MapVistaDeCartera(ReceiptsReportQueryHandler.Vista, (f, q) => new ReceiptsReportQuery(f, Texto(q, "groupBy")));
         group.MapVistaDeCartera(TransactionsReportQueryHandler.Vista,
-            (f, q) => new TransactionsReportQuery(f, Id(q, "loan"), Texto(q, "kind"), Texto(q, "dateKind")));
+            (f, q) => new TransactionsReportQuery(f, Id(q, "loan"), Texto(q, "kind"), Texto(q, "dateKind")),
+            // Feature 039 (B2): de un crédito, cada movimiento con su comprobante contable; lo pone Contabilidad, no Cartera.
+            (tabla, q, sender, ct) => Id(q, "loan") is null
+                ? Task.FromResult(Result.Success(tabla))
+                : ColumnaDeComprobanteEnInforme.AgregarAsync(tabla, "_mensaje", "Recibo", sender, ct));
         group.MapVistaDeCartera(UsuryReportQueryHandler.Vista, (f, q) => new UsuryReportQuery(f, Texto(q, "points")));
         group.MapVistaDeCartera(DebtorMessagesReportQueryHandler.Vista,
             (f, q) => new DebtorMessagesReportQuery(f, Texto(q, "purpose"), Texto(q, "channel"), Texto(q, "status")));
@@ -215,10 +220,12 @@ public static class LendingReportsRoutes
     /// <param name="grupo">El grupo <c>/api/reports/lending</c> (ya con <c>RequireAuthorization()</c>).</param>
     /// <param name="vista">Lo que la vista declara; va también como metadata de la ruta (el registro de vistas).</param>
     /// <param name="consulta">Arma la consulta con los filtros comunes y la query (para los filtros propios).</param>
+    /// <param name="completar">Feature 039: lo que otro módulo le agrega a la tabla de Cartera antes de entregarla (el comprobante contable).</param>
     public static RouteHandlerBuilder MapVistaDeCartera(
         this RouteGroupBuilder grupo,
         VistaDeInformeDeCartera vista,
-        Func<FiltrosDeInformeDeCartera, IQueryCollection, IRequest<Result<TablaExportable>>> consulta)
+        Func<FiltrosDeInformeDeCartera, IQueryCollection, IRequest<Result<TablaExportable>>> consulta,
+        Func<TablaExportable, IQueryCollection, ISender, CancellationToken, Task<Result<TablaExportable>>>? completar = null)
     {
         ArgumentNullException.ThrowIfNull(vista);
         ArgumentNullException.ThrowIfNull(consulta);
@@ -232,6 +239,7 @@ public static class LendingReportsRoutes
                     return await EntregaDeInformes.EntregarAsync(Result.Failure<TablaExportable>(rango.Error), filtros.Format, vista.FileName, http);
 
                 var resultado = await sender.Send(consulta(filtros, http.Request.Query), ct);
+                if (completar is not null && resultado.IsSuccess) resultado = await completar(resultado.Value, http.Request.Query, sender, ct);
                 var exporta = EntregaDeInformes.EsExportacion(filtros.Format) && EntregaDeInformes.EsFormatoValido(filtros.Format);
                 if (exporta && resultado.IsSuccess)
                     await auditoria.EmitirExportacionAsync(vista.Key, filtros.ParaAuditoria(), EntregaDeInformes.Normalizar(filtros.Format),

@@ -1,0 +1,93 @@
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject CuentasPorPagarClient Cuentas
+@inject INotificationService Notification
+@* Feature 039: aplicar todo o parte de un saldo a favor a una factura o cuenta por pagar del mismo proveedor. Se abre con AbrirAsync. *@
+<Dialogo @bind-Visible="_visible" Titulo="@($"Aplicar el saldo a favor de la nota {_saldo?.SupplierNoteNumber}")" Cargando="@_carga.Activa" Error="@_error">
+    <ChildContent>
+        @if (_saldo is { } s)
+        {
+            <p>@s.SupplierName tiene <strong>@s.Available.ToString("N2")</strong> a favor. Lo que se aplique baja lo que se le gira por la factura elegida; el total que se le debe en Contabilidad no cambia.</p>
+            @if (_destinos.Count == 0 && !_carga.Activa)
+            {
+                <p class="aviso aviso-info">Este proveedor no tiene ahora facturas ni cuentas por pagar abiertas: el saldo queda disponible para cuando las tenga.</p>
+            }
+            <div class="rejilla-campos">
+                <CampoLista TItem="OpcionDeLista<string>" TValor="string" Etiqueta="A qué factura o cuenta" Obligatorio="true" Opciones="@_destinos" Valor="@_destino" ValorChanged="@Elegir" />
+                <ValoresDelFormulario @ref="_valores">
+                    <CampoDinero Etiqueta="Cuánto se aplica" Obligatorio="true" @bind-Valor="_valor" />
+                </ValoresDelFormulario>
+            </div>
+            @if (_valor is { } v && Abierto is { } abierto && v == abierto)
+            {
+                <p class="aviso aviso-info">La factura queda pagada del todo con el saldo: no se gira nada por ella.</p>
+            }
+        }
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _visible = false)" />
+        <Boton Texto="Aplicar" TextoOcupado="Aplicando…" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!Listo)" AlPulsar="@AplicarAsync" data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private const string DeProveedor = "SupplierInvoice";
+
+    private readonly EstadoDeCarga _carga = new();
+    private readonly ClaveDeOperacion _clave = new();
+    private ValoresDelFormulario? _valores;
+    private bool _visible;
+    private SaldoAFavorDto? _saldo;
+    private IReadOnlyList<CuentaPorPagarDto> _cuentas = [];
+    private List<OpcionDeLista<string>> _destinos = [];
+    private string? _destino, _error;
+    private decimal? _valor;
+
+    /// <summary>Se aplicó.</summary>
+    [Parameter] public EventCallback Aplicado { get; set; }
+
+    private CuentaPorPagarDto? Cuenta => _cuentas.FirstOrDefault(c => Clave(c) == _destino);
+    private decimal? Abierto => Cuenta is { } c ? PorPagar(c) : null;
+    private bool Listo => _saldo is { } s && Abierto is { } abierto && _valor is > 0m && _valor <= Math.Min(s.Available, abierto) && !_carga.Activa;
+
+    private static string Clave(CuentaPorPagarDto c) => c.PaymentOrderPublicId is { } orden && c.Source == DeProveedor ? orden.ToString() : $"cruce:{c.Document}";
+    private static decimal PorPagar(CuentaPorPagarDto c) => c.Source == DeProveedor ? c.Pending : Math.Max(0m, c.Pending - c.InOrders);
+
+    public async Task AbrirAsync(SaldoAFavorDto saldo)
+    {
+        (_saldo, _destinos, _cuentas, _destino, _valor, _error, _visible) = (saldo, [], [], null, null, null, true);
+        using (_carga.Iniciar())
+        {
+            StateHasChanged();
+            var r = await Cuentas.CuentasAsync(saldo.SupplierPersonPublicId, null);
+            if (!r.IsSuccess) _error = r.ErrorMessage ?? "No se pudieron consultar las cuentas por pagar del proveedor.";
+            // Una orden que ya va en un lote o se pagó no baja: sólo las pendientes, las listas y lo que no tiene orden.
+            _cuentas = [.. (r.Value ?? []).Where(c => PorPagar(c) > 0m && (c.Source != DeProveedor || c.OrderStatus is 1 or 2 or 3))];
+            _destinos = [.. _cuentas.Select(c => new OpcionDeLista<string>(Clave(c), $"{c.Document} · {(c.Source == DeProveedor ? "factura" : "Contabilidad")} · debe {PorPagar(c):N2}"))];
+            if (_destinos.Count == 1) Elegir(_destinos[0].Valor);
+        }
+        StateHasChanged();
+    }
+
+    private void Elegir(string? destino)
+    {
+        _destino = destino;
+        _valor = Abierto is { } abierto && _saldo is { } s ? Math.Min(s.Available, abierto) : null;
+    }
+
+    private async Task AplicarAsync()
+    {
+        if (!Listo || _saldo is not { } s || Cuenta is not { } c) return;
+        if (_valores is not null && await _valores.FaltaCorregirAsync("No se aplicó el saldo")) return;
+        _error = null;
+        using (_carga.Iniciar())
+        {
+            var orden = c.Source == DeProveedor ? c.PaymentOrderPublicId : null;
+            var r = await Cuentas.AplicarSaldoAFavorAsync(s.PublicId, new AplicacionDeSaldoAFavorRequest(_valor!.Value, orden, orden is null ? c.Document : null), _clave);
+            if (!r.IsSuccess) { _error = r.ErrorMessage ?? "No se pudo aplicar el saldo."; return; }
+        }
+        _visible = false;
+        await Notification.SuccessAsync($"Se aplicaron {_valor:N2} a {c.Document}.");
+        await Aplicado.InvokeAsync();
+    }
+}

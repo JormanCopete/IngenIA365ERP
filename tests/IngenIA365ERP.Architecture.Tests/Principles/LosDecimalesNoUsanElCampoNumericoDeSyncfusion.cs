@@ -27,6 +27,7 @@ public class LosDecimalesNoUsanElCampoNumericoDeSyncfusion
     private static readonly (string Archivo, string PorQue)[] Sueltos =
     [
         ("Components/Nomina/TablaDeRangos.razor", "la envuelve quien la usa, ParametrosLegales"),
+        ("Components/Contabilidad/FacturasDeServicios/TotalesDeLaFactura.razor", "la envuelve quien la usa, VentanaDeLaFacturaDeServicios"),
     ];
 
     private static readonly Regex DelKit = new(@"<(?:CampoDinero|CampoCantidad)\b", RegexOptions.Compiled);

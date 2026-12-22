@@ -45,9 +45,9 @@ public sealed class SaveInventoryDraftCommandValidator : AbstractValidator<SaveI
         RuleForEach(x => x.Draft.Lines).ChildRules(l =>
         {
             // Una línea con origen (recepción o factura, compras US9) toma de él producto, unidad y, en una nota, la cantidad.
-            l.RuleFor(x => x.ProductPublicId).NotEmpty().When(x => x.Origen is null).WithMessage("Cada línea lleva su producto.");
-            l.RuleFor(x => x.UnitPublicId).NotEmpty().When(x => x.Origen is null).WithMessage("Cada línea lleva su unidad.");
-            l.RuleFor(x => x.Quantity).GreaterThan(0).When(x => x.InvoiceLinePublicId is null || x.Quantity != 0)
+            l.RuleFor(x => x.ProductPublicId).NotEmpty().When(x => !x.ConOrigen).WithMessage("Cada línea lleva su producto.");
+            l.RuleFor(x => x.UnitPublicId).NotEmpty().When(x => !x.ConOrigen).WithMessage("Cada línea lleva su unidad.");
+            l.RuleFor(x => x.Quantity).GreaterThan(0).When(x => (x.InvoiceLinePublicId is null && x.PriorInvoiceLinePublicId is null) || x.Quantity != 0)
                 .WithMessage("La cantidad va positiva: el signo lo pone la clase.");
             l.RuleFor(x => x.Quantity).Must(q => Decimales(q) <= 4).WithMessage("La cantidad admite hasta 4 decimales.");
             l.RuleFor(x => x.Amount).GreaterThanOrEqualTo(0).Must(a => a is null || Decimales(a.Value) <= 2)

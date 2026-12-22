@@ -101,8 +101,8 @@
                                                           data-ayuda="Muestra también las obligaciones donde la persona es codeudora." /> También como codeudor</label>
                     </div>
                     <PersonSearchPicker @ref="_buscador" Selected="_persona" SelectedChanged="@PersonaElegidaAsync" PermitirCrear="true" OnCrearPersona="@CrearPersona"
-                                        Compacto="true" AutoEnfocar="true" BuscarNumero="@BuscarPorNumeroAsync"
-                                        Ayuda="Escriba el documento, el nombre o el número del crédito o de la cuenta. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
+                                        Compacto="true" AutoEnfocar="true" TextoDeBuscarNumero="Crédito, cuenta o referencia {0}" BuscarNumero="@BuscarPorNumeroAsync"
+                                        Ayuda="Escriba el documento, el nombre, el número del crédito o de la cuenta, o la placa de la obligación. ↑ ↓ recorren, Enter elige; con el documento completo Enter lo elige de una. ↓ con el campo vacío muestra los recientes; Alt+N crea la persona." />
 
                     <IndicadorDeCarga Cargando="@_cargaDePagables.Activa" Texto="Consultando lo que puede pagar…">
                         @if (_pagables is not null)
@@ -873,10 +873,10 @@
             foreach (var o in p.Obligations?.Obligations ?? [])
             {
                 var obligacion = o;
-                lista.Add(new Pagable(GrupoCartera, $"{o.Number} · {o.CreditLineName}{(o.Role == 2 ? " (codeudor)" : "")}",
+                lista.Add(new Pagable(GrupoCartera, $"{o.NumeroConReferencia} · {o.CreditLineName}{(o.Role == 2 ? " (codeudor)" : "")}",
                     $"exigible {V(o.DueToday)} · cuota {V(o.CycleInstallment)}{(o.CuotaReconocida ? " (reconocida: se paga completa)" : "")} · vencido {V(o.PastDue)} · para cancelar {V(o.PayoffAmount)}{(o.DaysPastDue > 0 ? $" · {o.DaysPastDue} días de mora" : "")}{(o.SentInstallment is { } enviada ? $" · {(enviada.InstallmentNumber is { } n ? $"cuota {n}" : "cuota del período")} enviada a {(enviada.EnNominaPropia ? "la nómina" : "la pagaduría")}" : "")}",
                     o.DueToday > 0 ? o.DueToday : o.CycleInstallment, o.BlockReasons.Count > 0 ? string.Join(", ", o.BlockReasons.Select(Bloqueo)) : null,
-                    () => AgregarCredito(obligacion), o.ObligationPublicId, o.Number));
+                    () => AgregarCredito(obligacion), o.ObligationPublicId, o.NumeroConReferencia));
             }
             foreach (var c in p.Accounts?.Accounts ?? [])
             {
@@ -965,9 +965,9 @@
     private void AgregarCredito(ObligacionPagableDto o)
     {
         if (o.ConVencido && (_pagables?.OverdueOnlyDue ?? true))
-            Agregar(new ItemPedidoRequest(1, o.DueToday, o.ObligationPublicId, LoanModality: 2), $"Crédito {o.Number}");
+            Agregar(new ItemPedidoRequest(1, o.DueToday, o.ObligationPublicId, LoanModality: 2), $"Crédito {o.NumeroConReferencia}");
         else
-            Agregar(new ItemPedidoRequest(1, o.CycleInstallment > 0 ? o.CycleInstallment : o.DueToday, o.ObligationPublicId, LoanModality: 3), $"Crédito {o.Number}");
+            Agregar(new ItemPedidoRequest(1, o.CycleInstallment > 0 ? o.CycleInstallment : o.DueToday, o.ObligationPublicId, LoanModality: 3), $"Crédito {o.NumeroConReferencia}");
     }
 
     private void AgregarCuenta(CuentaPagableDto c)
@@ -1331,7 +1331,7 @@
         foreach (var o in CreditosParaCancelar)
         {
             var (modalidad, valor) = CuotaEnviadaEnLaCaja.ParaCancelar(o);
-            Agregar(new ItemPedidoRequest(1, valor, o.ObligationPublicId, LoanModality: modalidad), $"Crédito {o.Number}");
+            Agregar(new ItemPedidoRequest(1, valor, o.ObligationPublicId, LoanModality: modalidad), $"Crédito {o.NumeroConReferencia}");
         }
         foreach (var c in _pagables.Accounts?.Accounts ?? [])
             if (c.AcceptsDeposits && (_pagables.DueInstallments?.Installments ?? []).Any(x => x.AccountPublicId == c.AccountPublicId && x.Pending > 0m))

@@ -57,6 +57,12 @@ public sealed record ParameterDto(
 {
     /// <summary>2026-11-23: una lista de nombres separados por coma; la pantalla los ofrece como casillas.</summary>
     public IReadOnlyList<string>? MultipleValues { get; init; }
+
+    /// <summary>2026-12-21 (feature 039): el orden de <see cref="MultipleValues"/> en el valor cuenta.</summary>
+    public bool MultipleValuesOrdered { get; init; }
+
+    /// <summary>2026-12-21 (feature 039): una muestra de cada opción, para el ejemplo.</summary>
+    public IReadOnlyDictionary<string, string>? MultipleValueSamples { get; init; }
 }
 
 public sealed class ListParametersQueryHandler(
@@ -123,7 +129,10 @@ public sealed class ListParametersQueryHandler(
                 d.DisponibleDesde.ToString(), actual, excepciones, programadas,
                 // Feature 013 (T0319): la pantalla de Cartera muestra los límites legales que acotan la clave y si su defecto sigue
                 // «pendiente de validar»; las demás claves los traen vacíos.
-                d.LimitesLegales.Count == 0 ? null : d.LimitesLegales, d.PendienteDeValidar) { MultipleValues = d.OpcionesMultiples });
+                d.LimitesLegales.Count == 0 ? null : d.LimitesLegales, d.PendienteDeValidar) 
+            {
+                MultipleValues = d.OpcionesMultiples, MultipleValuesOrdered = d.OpcionesConOrden, MultipleValueSamples = d.MuestrasDeOpciones,
+            });
         }
 
         return Result.Success<IReadOnlyList<ParameterDto>>(lista);

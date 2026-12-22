@@ -144,6 +144,7 @@
 
     /// <summary>Feature 022 (FR-026): con un término numérico la lista ofrece buscar ese número de crédito o cuenta.</summary>
     [Parameter] public EventCallback<string> BuscarNumero { get; set; }
+    [Parameter] public string TextoDeBuscarNumero { get; set; } = "Crédito o cuenta N.º {0}";
 
     /// <summary>Feature 022: el foco entra al buscador al mostrarse.</summary>
     [Parameter] public bool AutoEnfocar { get; set; }
@@ -259,7 +260,7 @@
         var opciones = _personas.Select(p => new Opcion(p, p.FullName, "persona")).ToList();
         var termino = Termino;
         if (BuscarNumero.HasDelegate && EsNumeroDeProducto(termino) && !_personas.Any(p => p.IdentificationNumber == termino))
-            opciones.Add(new Opcion(null, $"Crédito o cuenta N.º {termino}", "numero"));
+            opciones.Add(new Opcion(null, string.Format(TextoDeBuscarNumero, termino), "numero"));
         if (PermitirCrear && _buscado && termino.Length >= 2 && _eliminada is null && !_personas.Any(p => p.IdentificationNumber == termino))
             opciones.Add(new Opcion(null, $"Crear persona nueva con «{termino}» (Alt+N)", "crear"));
         _opciones = opciones;
@@ -338,7 +339,6 @@
     }
 
     private static bool EsSoloDigitos(string s) => s.Length is > 0 and <= 20 && s.All(char.IsDigit);
-
     private static bool EsNumeroDeProducto(string s) => s.Length >= 3 && s.Any(char.IsDigit) && s.All(c => char.IsLetterOrDigit(c) || c is '-' or '/');
 
     /// <summary>«Restaurar persona»: misma fila; al terminar queda seleccionada como existente.</summary>

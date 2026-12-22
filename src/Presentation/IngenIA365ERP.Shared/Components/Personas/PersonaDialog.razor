@@ -128,6 +128,9 @@
     /// </summary>
     [Parameter] public string? RolSimpleInicial { get; set; }
 
+    /// <summary>Al crear: lo demás que ya se sabe de la persona (feature 039: el emisor del XML). Se revisa y se corrige antes de guardar.</summary>
+    [Parameter] public DatosInicialesDePersona? DatosIniciales { get; set; }
+
     /// <summary>Roles derivados que Personas puede ofrecer registrar según los permisos del usuario.</summary>
     [Parameter] public IReadOnlyCollection<string> RolesRegistrables { get; set; } = [];
 
@@ -192,6 +195,7 @@
         else
         {
             _modelo = PersonaFormularioModelo.Nuevo(DocumentoInicial);
+            DatosIniciales?.AplicarA(_modelo);
             AplicarRolSimpleInicial();
             if (CapturarAutorizacion) await CargarPoliticaAsync();
         }

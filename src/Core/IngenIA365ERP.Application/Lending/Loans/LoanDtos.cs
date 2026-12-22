@@ -95,6 +95,9 @@ public sealed record LoanDto(
     /// </summary>
     public LoanValidationFailureDto? ValidationFailure { get; init; }
 
+    /// <summary>2026-12-21 (feature 039, B1): con qué se reconoce la obligación («ABC123 · 045 · DIC-2026»); nula si nació sin referencia. (nuevo)</summary>
+    public string? DisplayReference { get; init; }
+
     /// <summary>
     /// 2026-11-27 (feature 028, T054; FR-029): los créditos nuevos cuyo desembolso recogió a éste («Recogido por el crédito … el …»), del más antiguo al más
     /// nuevo; un vínculo reversado (el crédito nuevo se anuló antes del giro) va marcado. Vacío si nadie lo recogió. (nuevo)

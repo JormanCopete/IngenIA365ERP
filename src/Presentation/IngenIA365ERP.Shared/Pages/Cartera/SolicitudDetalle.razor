@@ -70,6 +70,7 @@
 
     <IndicadorDeCarga Cargando="@_carga.Activa">
         @if (_error is not null) { <p class="aviso aviso-error" role="alert">@_error</p> }
+        <RegistrarAutorizacionFaltante Persona="@_sinAutorizacion" AlRegistrar="@(_ => { _sinAutorizacion = null; _error = null; })" />
         @if (_s is { } s)
         {
             <PasosDeSolicitud Actual="@PasosDeSolicitud.PasoDelEstado(s.Status)" Terminada="@Terminada(s)" />
@@ -335,6 +336,7 @@
     private RequisitosParaDesembolsarDto? _requisitos;
     private List<AdjuntoDto> _sinAsociar = [];
     private readonly Dictionary<Guid, string?> _requisitoDe = [];
+    private Guid? _sinAutorizacion;
     private string? _error, _errorDialogo, _motivo, _central = "DATACREDITO";
     private string _claseDeCancelacion = "Withdrawal";
     private bool _mostrarDecision, _mostrarCancelar;
@@ -444,6 +446,7 @@
         if (_s is not { } s) return;
         using var carga = _accion.Iniciar();
         var r = await Originacion.RadicarAsync(Id, s.RowVersion, new ClaveDeOperacion());
+        _sinAutorizacion = AutorizacionFaltante.De(r);
         if (!r.IsSuccess)
         {
             var faltan = r.Dato<List<System.Text.Json.JsonElement>>("missing");

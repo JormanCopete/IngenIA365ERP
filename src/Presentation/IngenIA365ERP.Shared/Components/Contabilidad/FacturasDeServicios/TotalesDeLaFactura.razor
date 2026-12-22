@@ -1,0 +1,55 @@
+@* Feature 039 (frente D): lo que la factura trae en la cabecera —descuento, cargo, anticipo y su valor— con la cuenta de cada uno si no es la de la
+   configuración, y los totales como los calcula el servidor. *@
+<div class="info-card">
+    <h4>Valores de la factura</h4>
+    <div class="rejilla-campos">
+        @if (!Estado.EsSoporte)
+        {
+            <CampoDinero Etiqueta="Valor de la factura" Placeholder="El de las líneas" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Total" @bind-Valor:after="AvisarAsync" Ayuda="Antes del anticipo y las retenciones. La diferencia con las líneas es redondeo." />
+            <CampoDinero Etiqueta="Descuento de la cabecera" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.DescuentoDeCabecera" @bind-Valor:after="AvisarAsync" />
+            <CampoDinero Etiqueta="Cargo de la cabecera" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.CargoDeCabecera" @bind-Valor:after="AvisarAsync" />
+        }
+        @if (!Estado.EsNota)
+        {
+            <CampoDinero Etiqueta="Anticipo que se descuenta" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Anticipo" @bind-Valor:after="AvisarAsync" />
+        }
+        @if (Estado.DescuentoDeCabecera is > 0m)
+        {
+            <div class="campo campo-ancho">Cuenta del descuento <BuscadorDeCuenta Modulo="CNT" Compacto="true" Deshabilitado="@(!Estado.Editable)" Cuenta="@Estado.CuentaDeDescuento" CuentaChanged="@(c => CambiarAsync(() => Estado.CuentaDeDescuento = c))" Placeholder="La de la configuración" /></div>
+        }
+        @if (Estado.CargoDeCabecera is > 0m)
+        {
+            <div class="campo campo-ancho">Cuenta del cargo <BuscadorDeCuenta Modulo="CNT" Compacto="true" Deshabilitado="@(!Estado.Editable)" Cuenta="@Estado.CuentaDeCargo" CuentaChanged="@(c => CambiarAsync(() => Estado.CuentaDeCargo = c))" Placeholder="La de la configuración" /></div>
+        }
+        @if (Estado.Anticipo is > 0m)
+        {
+            <div class="campo campo-ancho">Cuenta del anticipo <BuscadorDeCuenta Modulo="CNT" Compacto="true" Deshabilitado="@(!Estado.Editable)" Cuenta="@Estado.CuentaDeAnticipo" CuentaChanged="@(c => CambiarAsync(() => Estado.CuentaDeAnticipo = c))" Placeholder="La de la configuración" /></div>
+        }
+    </div>
+    <p class="texto-apoyo">@Resumen</p>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    /// <summary>Los totales del asiento en vivo; de una factura cerrada, los guardados.</summary>
+    private string Resumen => (Estado.Editable ? Estado.Asiento : null, Estado.Doc) switch
+    {
+        ({ } a, _) => Texto(a.Subtotal, a.TaxTotal, a.RoundingDifference, a.Total, a.WithholdingTotal, a.AmountDue, null),
+        (_, { } d) => Texto(d.Subtotal, d.TaxTotal, d.RoundingDifference, d.Total, d.WithholdingTotal, d.AmountDue, d.Pending),
+        _ => "Los totales salen al completar los datos.",
+    };
+
+    private static string Texto(decimal subtotal, decimal impuestos, decimal redondeo, decimal total, decimal retenciones, decimal porPagar, decimal? pendiente) =>
+        $"Subtotal {subtotal:N2} · impuestos {impuestos:N2}{(redondeo != 0m ? $" · redondeo {redondeo:N2}" : "")} · total {total:N2}{(retenciones != 0m ? $" · retenciones {retenciones:N2}" : "")} · por pagar {porPagar:N2}"
+        + (pendiente is { } p ? $" · pendiente {p:N2}" : "");
+
+    private Task AvisarAsync() => Cambio.InvokeAsync();
+
+    private async Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        await Cambio.InvokeAsync();
+    }
+}

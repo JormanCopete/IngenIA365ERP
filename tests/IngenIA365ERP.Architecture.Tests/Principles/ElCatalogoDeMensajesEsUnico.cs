@@ -117,7 +117,8 @@ public class ElCatalogoDeMensajesEsUnico
         // T2 (fase 41): + NotaBancariaRegistrada (NBR); T2 (fase 42): + PagoDeProveedorGirado (PPG), PagoDeCuentaPorPagarGirado (PCG), ChequeNoCobradoPagado (CTP) y
         // PagoDeFacturaDeProveedor (TES → Inventory, sin código corto); T2 (fase 43; E-02 e): + SaldoDelFondoDeLiquidez (TES → Lending, sin código corto); fase 44: +
         // ConciliacionDeAdquirenteRegistrada (CAQ). Feature 034, D-04 (2026-12-04): + PagoGiradoReversado (PGR), el espejo del reverso de un pago.
-        Assert.Equal(18, todos.Count(t => t.OriginModule == ModulosDeOrigen.Tesoreria));
+        // Feature 039: + SaldoAFavorDeProveedorAplicado (SPA), el saldo a favor que paga otra factura.
+        Assert.Equal(19, todos.Count(t => t.OriginModule == ModulosDeOrigen.Tesoreria));
         // T2 (fase 41; E-05): Nómina emite DispersionDeNominaGenerada a Tesorería.
         Assert.Equal(1, todos.Count(t => t.OriginModule == ModulosDeOrigen.Nomina));
         // Feature 015, US2 (T0091): + los cinco hechos de la caja a Contabilidad (MCR, MRC, DAA, ASR, SLI); US3 (T0116): + ReciboEmitido (RCE); US5 (T0178): +
@@ -140,7 +141,7 @@ public class ElCatalogoDeMensajesEsUnico
         Assert.Equal(29, hechosDeRecaudo.Count);
         Assert.All(hechosDeRecaudo, t => Assert.Matches("^[A-Z]{3,4}$", t.CodigoCorto ?? string.Empty));
         var hechosDeTesoreria = todos.Where(t => t.OriginModule == ModulosDeOrigen.Tesoreria && t.AdmiteDestino(IntegrationDestinations.Accounting)).ToList();
-        Assert.Equal(15, hechosDeTesoreria.Count); // Feature 034, D-04: + PagoGiradoReversado (PGR).
+        Assert.Equal(16, hechosDeTesoreria.Count); // Feature 034: + PagoGiradoReversado (PGR). Feature 039: + SaldoAFavorDeProveedorAplicado (SPA).
         Assert.All(hechosDeTesoreria, t => Assert.Matches("^[A-Z]{3,4}$", t.CodigoCorto ?? string.Empty));
         var conCodigo = hechos.Concat(hechosDeRecaudo).Concat(hechosDeTesoreria).ToList();
         Assert.Equal(conCodigo.Count, conCodigo.Select(t => t.CodigoCorto).Distinct().Count());

@@ -1,4 +1,5 @@
-﻿using IngenIA365ERP.Application.Common.Interfaces;
+﻿using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
+using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Common;
 using IngenIA365ERP.Application.Inventory.Integration;
@@ -46,7 +47,9 @@ public class EfectoFacturaDeProveedor(
     VinculosDeCompra vinculos,
     DiferenciasDePrecioDeCompra diferencias,
     IApplicationDbContext db,
-    CruceATresVias? cruce = null) : EfectoDeClaseBase
+    CruceATresVias? cruce = null,
+    IngenIA365ERP.Application.Common.Integration.Treasury.ISaldosAFavorDeProveedor? saldosAFavor = null,
+    IFacturasDeServiciosRegistradas? deServicios = null) : EfectoDeClaseBase
 {
     private sealed record Preparado(
         CalculoDeCompra Calculo,
@@ -78,7 +81,7 @@ public class EfectoFacturaDeProveedor(
         var detalle = await vinculos.DetalleAsync(documento, ct);
         if (detalle is null) return InventoryErrors.FieldRequired("supplier");
         if (detalle.IsElectronic && detalle.Cufe is null) return ErroresDeCompras.CufeRequired();
-        return await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct);
+        return await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct, deServicios);
     }
 
     /// <summary>El documento del proveedor que viaja en el mensaje; el documento soporte lo arma con su propio número. (I4, T740)</summary>
@@ -213,6 +216,7 @@ public class EfectoFacturaDeProveedor(
 
     public override async Task<Result> RevertirAsync(ContextoDeEfecto contexto, CancellationToken ct)
     {
+        if (saldosAFavor is not null && await saldosAFavor.ImpedimentoParaAnularFacturaAsync(contexto.Original!.PublicId, ct) is { } conSaldo) return Result.Failure(conSaldo);
         var p = _preparados[contexto.Documento.PublicId];
         var registradas = await registro.RegistrarDiferenciasDePrecioAsync(contexto.Documento, p.Diferencias, ct);
         if (registradas.IsFailure) return Result.Failure(registradas.Error);

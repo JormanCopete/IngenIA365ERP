@@ -1,0 +1,63 @@
+@* Feature 036 (etapa 3, T311): una columna de TablaDeDetalle. Valor dice qué se muestra y Formato cómo (fecha, dinero, cantidad…: el
+   número se alinea solo a la derecha). Para algo que no es un texto (un estado con su color, un enlace) va un contenido propio con
+   Context. Total suma la columna en el pie. No pinta nada: se anota en su tabla. *@
+@typeparam TFila
+@implements IDisposable
+
+@code {
+    [CascadingParameter] public TablaDeDetalle<TFila>? Tabla { get; set; }
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    /// <summary>Qué se muestra de cada fila.</summary>
+    [Parameter] public Func<TFila, object?>? Valor { get; set; }
+
+    [Parameter] public FormatoDeColumna Formato { get; set; }
+
+    /// <summary>Suma la columna en el pie.</summary>
+    [Parameter] public bool Total { get; set; }
+
+    /// <summary>Lo que explica el título al pasar el ratón (el nombre largo de una sigla).</summary>
+    [Parameter] public string? Ayuda { get; set; }
+
+    [Parameter] public bool Visible { get; set; } = true;
+
+    /// <summary>Clic en el título: quien usa la tabla ordena sus filas y dice en <see cref="Orden"/> cómo quedaron (T436).</summary>
+    [Parameter] public EventCallback AlOrdenar { get; set; }
+
+    /// <summary>Cómo está ordenada por esta columna; nulo si no lo está.</summary>
+    [Parameter] public SentidoDelOrden? Orden { get; set; }
+
+    /// <summary>Bajo el título va un campo para filtrar la columna: lo escrito llega aquí con cada tecla y quien usa la tabla filtra sus filas (T436).</summary>
+    [Parameter] public EventCallback<string?> AlFiltrar { get; set; }
+
+    /// <summary>Lo escrito en el filtro de la columna.</summary>
+    [Parameter] public string? Filtro { get; set; }
+
+    /// <summary>Un contenido propio en vez del texto del valor.</summary>
+    [Parameter] public RenderFragment<TFila>? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Tabla is null)
+            throw new InvalidOperationException("ColumnaDeDetalle va dentro de una TablaDeDetalle.");
+        Tabla.Agregar(this);
+    }
+
+    protected override bool ShouldRender() => false;
+
+    internal string TextoDe(TFila fila) => MedidasDelKit.TextoDe(Valor?.Invoke(fila), Formato);
+
+    internal string TotalDe(IEnumerable<TFila> filas)
+    {
+        var total = filas.Sum(f => Valor?.Invoke(f) switch
+        {
+            null => 0m,
+            IConvertible numero => numero.ToDecimal(System.Globalization.CultureInfo.InvariantCulture),
+            _ => 0m,
+        });
+        return MedidasDelKit.TextoDe(total, Formato);
+    }
+
+    public void Dispose() => Tabla?.Quitar(this);
+}

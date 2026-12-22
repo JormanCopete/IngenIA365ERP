@@ -1,0 +1,71 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Components.Reportes
+@using IngenIA365ERP.Shared.Services.Security
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@inject INotificationService Notification
+@* Feature 039 (B2): el comprobante de un movimiento del estado de cuenta, encima de los movimientos (F8). Dibuja sobre
+   ComprobantesDeLosMovimientos. Las líneas van por páginas: el de la causación de un día trae las de todos los créditos, y abre mostrando
+   sólo las de lo consultado. *@
+<Dialogo Visible="@(Estado.Abierto is not null)" VisibleChanged="@(v => { if (!v) Estado.Cerrar(); })" Tamano="TamanoDeDialogo.XL"
+         Titulo="@Estado.Titulo" Cargando="@Estado.Carga.Activa" Error="@Estado.Error">
+    <ChildContent>
+        <div class="toolbar">
+            @if (Estado.Opciones.Count > 1)
+            {
+                <CampoLista TItem="OpcionDeLista<Guid>" TValor="Guid" Etiqueta="Comprobante" Opciones="@Opciones" Valor="@(Estado.Abierto ?? Guid.Empty)"
+                            ValorChanged="@Estado.VerAsync" />
+            }
+            @if (Estado.Detalle is { OwnLines: > 0 } con && con.OwnLines < con.AllLines)
+            {
+                <CampoCasilla Etiqueta="Sólo las líneas de lo consultado" Valor="@con.OnlyOwn" ValorChanged="@Estado.MostrarSoloSuyasAsync" />
+            }
+        </div>
+        @if (Estado.Detalle is { } d)
+        {
+            @if (!string.IsNullOrWhiteSpace(d.Description)) { <p>@d.Description</p> }
+            <p class="texto-apoyo">@Estado.Nota</p>
+            <TablaDeDetalle Filas="@d.Lines.Items" SinFilas="El comprobante no tiene líneas que usted pueda ver.">
+                <ColumnaDeDetalle Titulo="Cuenta">
+                    @if (context.IsOwn && !d.OnlyOwn) { <strong>@context.AccountCode @context.AccountName</strong> } else { @($"{context.AccountCode} {context.AccountName}") }
+                </ColumnaDeDetalle>
+                <ColumnaDeDetalle Titulo="Tercero" Valor="@(l => l.ThirdParty is null ? "" : $"{l.ThirdParty} · {l.ThirdPartyDocument}")" />
+                <ColumnaDeDetalle Titulo="Documento cruce" Valor="@(l => l.CrossDocument)" />
+                <ColumnaDeDetalle Titulo="Detalle" Valor="@(l => l.Description)" />
+                <ColumnaDeDetalle Titulo="Débito" Valor="@(l => l.Debit != 0m ? l.Debit : null)" Formato="FormatoDeColumna.Dinero" />
+                <ColumnaDeDetalle Titulo="Crédito" Valor="@(l => l.Credit != 0m ? l.Credit : null)" Formato="FormatoDeColumna.Dinero" />
+                <ColumnaDeDetalle Titulo="De lo consultado" Visible="@(!d.OnlyOwn && d.OwnLines > 0)" Valor="@(l => l.IsOwn ? "Sí" : "")" />
+            </TablaDeDetalle>
+            <p>Débitos <strong>@d.Debit.ToString("C2")</strong> · Créditos <strong>@d.Credit.ToString("C2")</strong>@(d.OnlyOwn ? " (sólo las líneas mostradas)" : "")</p>
+            @if (d.Lines.TotalCount > MedidasDelKit.TamanosDePagina[0])
+            {
+                <PaginadorDeFilas Total="@((int)d.Lines.TotalCount)" Pagina="@Estado.Pagina" PaginaChanged="@Estado.IrAPaginaAsync"
+                                  Tamano="@Estado.Tamano" TamanoChanged="@Estado.CambiarTamanoAsync" />
+            }
+        }
+    </ChildContent>
+    <Pie>
+        @if (Estado.PuedeAbrirSuPantalla && Estado.Abierto is { } id)
+        {
+            <Boton Texto="Abrir comprobante" Icono="e-icons e-open-link" AlPulsar="@(() => AbrirEnSuPantallaAsync(id))" />
+        }
+        <Boton Texto="Cerrar (Esc)" Variante="VarianteDeBoton.Plano" AlPulsar="@Estado.Cerrar" autofocus />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public ComprobantesDeLosMovimientos Estado { get; set; } = default!;
+
+    private List<OpcionDeLista<Guid>> Opciones =>
+        Estado.Opciones.Where(c => c.DocumentPublicId is not null)
+            .Select(c => new OpcionDeLista<Guid>(c.DocumentPublicId!.Value, $"{c.Number} · {c.Date:dd/MM/yyyy}{(c.Anulado ? " · anulado" : "")}")).ToList();
+
+    /// <summary>En otra ventana, para no perder el estado de cuenta; donde no hay ventanas (MAUI), en ésta.</summary>
+    private async Task AbrirEnSuPantallaAsync(Guid id)
+    {
+        var ruta = $"/contabilidad/comprobantes/{id}";
+        if (!await VentanasDeLaAplicacion.DisponibleAsync(JS)) Navigation.NavigateTo(ruta);
+        else if (!await VentanasDeLaAplicacion.AbrirAsync(JS, ruta))
+            await Notification.WarningAsync("El navegador bloqueó la ventana: permita las ventanas emergentes de este sitio.");
+    }
+}

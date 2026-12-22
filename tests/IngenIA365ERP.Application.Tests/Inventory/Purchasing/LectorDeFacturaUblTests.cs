@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.FacturasElectronicas;
 using System.IO.Compression;
 using System.Text;
 using FluentAssertions;

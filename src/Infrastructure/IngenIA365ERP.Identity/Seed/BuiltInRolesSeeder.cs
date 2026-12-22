@@ -121,7 +121,7 @@ public static class BuiltInRolesSeeder
                             "Core.People.Create", "Core.People.Update",
                             "Core.Associates.Create", "Core.Associates.Update",
                             "Payroll.Employees.Create", "Payroll.Employees.Update",
-                            "Accounting.Vouchers.Create", "Accounting.Reports.Export",
+                            "Accounting.Vouchers.Create", "Accounting.Reports.Export", "Accounting.ServiceInvoices.Create",
                             "Payroll.ServiceBonus.Calculate", "Payroll.Severance.Calculate",
                             "Payroll.Vacations.Register", "Payroll.Vacations.Calculate",
                             "Payroll.Settlements.Calculate", "Payroll.BenefitBalances.Manage",

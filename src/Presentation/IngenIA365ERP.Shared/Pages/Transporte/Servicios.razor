@@ -81,6 +81,10 @@
                 </div>
                 <div class="toolbar"><SfButton CssClass="e-outline" Disabled="@(_guardado.Activa || string.IsNullOrWhiteSpace(_p.SalesDocumentTypeCode))" OnClick="@GuardarPoliticaAsync">Guardar política</SfButton></div>
             </PermissionGate>
+            <PermissionGate Required="Inventory.Parameters.View">
+                <p class="texto-apoyo">Cada obligación de la factura lleva una referencia (placa, lateral, período o factura) para reconocerla en el estado de cuenta y en la caja:
+                    <NavLink href="/inventario/parametros?modulo=TRN">elegir sus partes y su orden</NavLink>.</p>
+            </PermissionGate>
         </IndicadorDeCarga>
     </div>
 

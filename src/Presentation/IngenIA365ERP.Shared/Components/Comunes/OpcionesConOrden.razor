@@ -1,0 +1,43 @@
+@using IngenIA365ERP.Shared.Services.Inventario
+@* 2026-12-21 (feature 039, B1): el valor de un parámetro que es una lista cuyo orden cuenta (ParametroDto.MultipleValuesOrdered): lo elegido, en
+   su orden y con flechas para moverlo, lo que falta por elegir y un ejemplo de cómo queda. Nadie escribe códigos. *@
+<fieldset class="campo campo-ancho">
+    <legend>Partes, en el orden en que se leen</legend>
+    @if (Elegidas.Count == 0) { <p class="texto-tenue">Ninguna: queda sin texto.</p> }
+    else
+    {
+        <TablaDeDetalle TFila="string" Filas="@Elegidas">
+            <ColumnaDeDetalle Titulo="Parte" Valor="@(p => p)" />
+            <ColumnaDeDetalle Titulo="Ejemplo" Valor="@(p => Muestras?.GetValueOrDefault(p))" />
+            <ColumnaDeDetalle Titulo="Orden" Context="parte">
+                <Boton Texto="↑" Variante="VarianteDeBoton.Plano" Pequeno="true" aria-label="@($"Subir {parte}")" Deshabilitado="@(parte == Elegidas[0])" AlPulsar="@(() => Poner(ListaConOrden.Mover(Elegidas, parte, -1)))" />
+                <Boton Texto="↓" Variante="VarianteDeBoton.Plano" Pequeno="true" aria-label="@($"Bajar {parte}")" Deshabilitado="@(parte == Elegidas[^1])" AlPulsar="@(() => Poner(ListaConOrden.Mover(Elegidas, parte, 1)))" />
+                <Boton Texto="Quitar" Variante="VarianteDeBoton.Plano" Pequeno="true" aria-label="@($"Quitar {parte}")" AlPulsar="@(() => Poner([.. Elegidas.Where(e => e != parte)]))" />
+            </ColumnaDeDetalle>
+        </TablaDeDetalle>
+    }
+    <div class="toolbar">
+        @foreach (var opcion in Opciones.Where(o => !Elegidas.Contains(o)))
+        {
+            var nueva = opcion;
+            <Boton @key="nueva" Texto="@($"+ {nueva}")" Pequeno="true" aria-label="@($"Agregar {nueva}")" AlPulsar="@(() => Poner([.. Elegidas, nueva]))" />
+        }
+    </div>
+    @if (Muestras is not null) { <p class="texto-apoyo" aria-live="polite">Ejemplo: <strong>@(ListaConOrden.Ejemplo(Elegidas, Muestras) ?? "sin texto")</strong></p> }
+</fieldset>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Opciones { get; set; } = [];
+
+    /// <summary>Una muestra de cada opción, para el ejemplo.</summary>
+    [Parameter] public IReadOnlyDictionary<string, string>? Muestras { get; set; }
+
+    /// <summary>Lo elegido separado por coma, en su orden.</summary>
+    [Parameter] public string? Valor { get; set; }
+
+    [Parameter] public EventCallback<string?> ValorChanged { get; set; }
+
+    private IReadOnlyList<string> Elegidas => ListaConOrden.Leer(Valor, Opciones);
+
+    private Task Poner(IReadOnlyList<string> elegidas) => ValorChanged.InvokeAsync(ListaConOrden.Escribir(elegidas));
+}

@@ -153,6 +153,7 @@ public sealed class NacimientoDeObligacionDeVenta(
             SourceSalesDocumentPublicId = v.DocumentoPublicId,
             SourcePaymentPublicId = v.Pago.PaymentPublicId,
             SourceInvoiceNumber = Recortar(v.NumeroDeFactura, 30),
+            DisplayReference = IngenIA365ERP.Domain.Common.ReferenciaParaMostrar.Normalizar(v.DisplayReference) ?? p.Reemplaza?.DisplayReference,
             SourceMessagePublicId = v.Mensaje.MessageId,
             AccountsReceivableRecordedBy = v.AccountsReceivableRecordedBy,
             SaleObligationStatus = falla is null ? SaleObligationStatus.Validated : SaleObligationStatus.ValidationFailed,

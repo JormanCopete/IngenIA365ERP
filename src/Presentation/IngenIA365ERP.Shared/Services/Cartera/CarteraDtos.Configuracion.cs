@@ -103,5 +103,17 @@ public sealed record FinalidadRegistradaDto(int Purpose, int? ContactChannel, Gu
 /// <summary>Una finalidad (y canal) que la autorización general dejó por fuera, con su motivo.</summary>
 public sealed record FinalidadOmitidaDto(int Purpose, int? ContactChannel, string Code, string Reason);
 
+/// <summary>
+/// Feature 039: cómo está la autorización de un titular para una finalidad y canal: <c>Active</c>, <c>Declined</c>, <c>Revoked</c>, <c>Missing</c> o
+/// <c>NoPolicy</c>; <c>RequiresEvidence</c> dice si registrarla exige el soporte firmado.
+/// </summary>
+public sealed record EstadoDeFinalidadDto(int Purpose, int? ContactChannel, string Status, bool HasEvidence, bool RequiresEvidence, DateTime? DecidedAt);
+
+/// <summary>Feature 039: la política vigente del tratamiento general, para mostrársela al titular.</summary>
+public sealed record PoliticaDeAutorizacionDto(Guid PublicId, int Version, string Title, string Text);
+
+/// <summary>Feature 039: la respuesta de <c>GET /api/compliance/habeas-data/authorizations/status?personPublicId=</c>.</summary>
+public sealed record EstadoDeAutorizacionesDto(Guid PersonPublicId, string PersonName, PoliticaDeAutorizacionDto? Policy, IReadOnlyList<EstadoDeFinalidadDto> Items);
+
 /// <summary>Lo que dejó la autorización general.</summary>
 public sealed record AutorizacionGeneralDto(IReadOnlyList<FinalidadRegistradaDto> Recorded, IReadOnlyList<FinalidadOmitidaDto> Omitted);

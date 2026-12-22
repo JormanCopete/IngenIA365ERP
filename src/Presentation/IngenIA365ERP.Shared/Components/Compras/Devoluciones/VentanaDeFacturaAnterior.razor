@@ -1,0 +1,85 @@
+@* Feature 039: digitar o corregir una factura anterior del proveedor, a mano o desde su XML. No mueve inventario ni queda por pagar: es la referencia
+   contra la que se devuelve. F9 guarda (la tecla la registra la página). *@
+<Dialogo @bind-Visible="Estado.Visible" Titulo="@Estado.Titulo" Tamano="TamanoDeDialogo.Completo" Cargando="@Estado.Guardado.Activa" Error="@Estado.Error">
+    <ChildContent>
+        <p class="aviso aviso-info">
+            Una factura que se compró y registró en el sistema anterior. Aquí se anota sólo para poder devolver contra ella: no entra mercancía ni queda por pagar otra vez.
+        </p>
+        <label class="campo campo-ancho">Leerla del XML del proveedor (UBL, AttachedDocument o ZIP)
+            <InputFile OnChange="@LeerXmlAsync" accept=".xml,.zip" />
+        </label>
+        @foreach (var aviso in Estado.AvisosDelXml) { <p class="aviso aviso-alerta">@aviso</p> }
+
+        <div class="rejilla-campos">
+            <div class="campo campo-ancho">Proveedor *
+                <SelectorDeProveedor @bind-Seleccionado="Estado.Proveedor" AutoEnfocar="@(Estado.Proveedor is null)" Siguiente="#anterior-prefijo" />
+            </div>
+            <CampoTexto Etiqueta="Prefijo" Id="anterior-prefijo" @bind-Valor="Estado.Prefijo" Maximo="10" />
+            <CampoTexto Etiqueta="Número" Obligatorio="true" @bind-Valor="Estado.Numero" Maximo="20" Ayuda="El número de la factura del proveedor, sin el prefijo." />
+            <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de emisión" Obligatorio="true" Valor="@Estado.Emision" ValorChanged="@Estado.CambiarEmisionAsync"
+                        Ayuda="Las tarifas de IVA y de retención que se ofrecen son las que regían en esta fecha." />
+            <CampoTexto Etiqueta="CUFE" @bind-Valor="Estado.Cufe" Maximo="96" Ancho="true" />
+            <CampoTexto Etiqueta="Documento cruce en Contabilidad" @bind-Valor="Estado.Cruce" Maximo="40" Placeholder="El número de la factura"
+                        Ayuda="Con qué número quedó esta factura en la cuenta por pagar de los saldos de apertura. Si es el mismo número de la factura, déjelo vacío. La nota crédito cruza con este número." />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="IVA de las líneas" Opciones="@Estado.OpcionesDeIva" Valor="@Estado.IvaPorDefecto"
+                        ValorChanged="@Estado.CambiarIvaPorDefecto" />
+            <CampoLista TItem="OpcionDeLista<Guid?>" TValor="Guid?" Etiqueta="Retención de las líneas" Opciones="@Estado.OpcionesDeRetencion"
+                        Valor="@Estado.RetencionPorDefecto" ValorChanged="@Estado.CambiarRetencionPorDefecto" Ayuda="La retención que se le practicó al proveedor en esta factura." />
+            <ValoresDelFormulario @ref="_valores">
+            <CampoCantidad Etiqueta="Descuento % de todas" Decimales="4" Minimo="0" Maximo="100" Valor="@Estado.PorcentajeDeDescuento" ValorChanged="@Estado.CambiarPorcentaje"
+                           Nota="Vacío: el descuento de cada línea, en pesos." />
+            </ValoresDelFormulario>
+            <CampoCasilla Etiqueta="El IVA se llevó al costo" @bind-Valor="Estado.IvaAlCosto" Ayuda="Márquelo si la empresa no descontó el IVA de esta compra sino que lo sumó al costo del producto." />
+            <CampoTexto Etiqueta="Notas" @bind-Valor="Estado.Notas" Maximo="500" Ancho="true" />
+        </div>
+
+        @if (Estado.Asignando is { } destino)
+        {
+            <p class="aviso aviso-info">Elija el producto para la línea del XML «@destino.DescripcionXml».
+                <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.Asignando = null)" /></p>
+        }
+        <SelectorDeProducto Operacion="OperacionDeLaLinea.Compra" IdCampo="anterior-producto" FlujoDeLinea="true" Etiqueta="Agregar producto" Elegido="@Estado.AgregarAsync" />
+        <LineasDeLaCompra @ref="_lineas" Lineas="@Estado.Lineas" Editable="true" Prefijo="anterior" Catalogo="@Estado.Catalogo" CtrlSuprEnLaFila="true"
+                          TituloDelOrigen="IVA y retención" Cambio="@Estado.AlCambiarLasLineas" ElegirProducto="@(l => Estado.Asignando = l)"
+                          HuellaDelOrigen="@(l => (Estado.De(l).Iva, Estado.De(l).Retencion, Estado.OpcionesDeIva, Estado.OpcionesDeRetencion))">
+            <Origen Context="l">
+                <CampoListaDeLinea TValor="Guid?" Opciones="@Estado.OpcionesDeIva" Valor="@Estado.De(l).Iva" ValorChanged="@(v => Estado.De(l).Iva = v)"
+                                   FueraDelRecorrido="true" aria-label="@($"IVA de la línea {Estado.Lineas.IndexOf(l) + 1}")" />
+                <CampoListaDeLinea TValor="Guid?" Opciones="@Estado.OpcionesDeRetencion" Valor="@Estado.De(l).Retencion" ValorChanged="@(v => Estado.De(l).Retencion = v)"
+                                   FueraDelRecorrido="true" aria-label="@($"Retención de la línea {Estado.Lineas.IndexOf(l) + 1}")" />
+            </Origen>
+        </LineasDeLaCompra>
+        <div class="pie-de-totales" aria-live="polite">
+            <span>Base: @Estado.TotalBase.ToString("N2")</span><span>IVA: @Estado.TotalIva.ToString("N2")</span>
+            <span>Retención: @Estado.TotalRetencion.ToString("N2")</span><span><strong>Neto: @Estado.NetoPorPagar.ToString("N2")</strong></span>
+        </div>
+        <p class="texto-tenue">Compare estos totales con la factura del proveedor antes de guardar.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.Visible = false)" />
+        <Boton Texto="Guardar la factura (F9)" TextoOcupado="Guardando…" Variante="VarianteDeBoton.Principal" Deshabilitado="@(!Estado.PuedeGuardar)" AlPulsar="@GuardarAsync"
+               data-principal />
+    </Pie>
+</Dialogo>
+
+@code {
+    private LineasDeLaCompra? _lineas;
+    private ValoresDelFormulario? _valores;
+
+    [Parameter, EditorRequired] public EstadoDeLaFacturaAnterior Estado { get; set; } = default!;
+
+    /// <summary>La factura quedó guardada.</summary>
+    [Parameter] public EventCallback<FacturaAnteriorDto> Guardada { get; set; }
+
+    protected override void OnAfterRender(bool firstRender) => Estado.Grilla = _lineas;
+
+    private Task LeerXmlAsync(InputFileChangeEventArgs e) => Estado.LeerXmlAsync(e);
+
+    /// <summary>También con F9, desde la página.</summary>
+    public async Task GuardarAsync()
+    {
+        if (_valores is not null && await _valores.FaltaCorregirAsync("No se guardó la factura")) return;
+        if (await Estado.GuardarAsync() is { } factura) await Guardada.InvokeAsync(factura);
+        StateHasChanged();
+    }
+}

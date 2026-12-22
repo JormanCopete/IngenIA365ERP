@@ -16,7 +16,7 @@
 @* Feature 013, US2 (T0411; FR-035; SC-009; quickstart §3.5 paso 2): radicar en tres pasos. 1) simular (el simulador queda visible, FR-013);
    2) el solicitante —se busca en el maestro y, si no está, se registra con PersonaDialog—, la oficina, los codeudores con su capacidad, la
    capacidad declarada y la preferencia de abono a capital; 3) se guarda el borrador y en su detalle se adjuntan los documentos y se radica.
-   Las autorizaciones de datos de cada persona se registran con su evidencia en Autorizaciones del titular: si falta, radicar lo dice.
+   Las autorizaciones de datos de cada persona se ven y se registran aquí mismo (feature 039): si falta una, radicar lo dice.
    2026-11-17 (pedido del dueño): los pasos se ven arriba; la persona elegida en el simulador pasa a ser el solicitante; con una sola oficina se
    elige sola; el resumen dice desembolso, primer pago y cuota; y lo que falta para guardar se dice en vez de sólo apagar el botón.
    2026-11-23 (pedido del dueño): la misma pantalla corrige un borrador o una solicitud devuelta (/cartera/solicitudes/{id}/corregir). Abre con
@@ -208,10 +208,7 @@
                 {
                     <p class="texto-tenue">Sin codeudores.</p>
                 }
-                <p class="aviso aviso-info">
-                    Cada persona necesita su autorización de tratamiento de datos para el estudio del crédito (y para consultar centrales si la
-                    línea lo exige), registrada con su evidencia en <a href="/cartera/autorizaciones">Autorizaciones del titular</a>.
-                </p>
+                <AutorizacionesDeLasPartes Personas="@PartesConAutorizacion" />
             </IndicadorDeCarga>
 
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
@@ -224,6 +221,7 @@
                     </label>
                 }
                 @if (_error is not null) { <p class="aviso aviso-error" role="alert">@_error</p> }
+                <RegistrarAutorizacionFaltante Persona="@_sinAutorizacion" AlRegistrar="@(_ => { _sinAutorizacion = null; _error = null; })" />
                 @if (Faltan.Count > 0) { <p class="texto-tenue">Para guardar falta: @string.Join(", ", Faltan).</p> }
                 <div class="toolbar">
                     <SfButton CssClass="e-primary" IconCss="e-icons e-save" Disabled="@(_guardado.Activa || Faltan.Count > 0)" OnClick="@GuardarAsync">
@@ -289,6 +287,18 @@
     private bool EsVivienda => _simulacion?.Resultado.IsHousing ?? _original?.IsSocialHousing is not null;
 
     /// <summary>Feature 028 (T020): el deudor de los productos que se recogen (al corregir, el de la solicitud).</summary>
+    /// <summary>Feature 039: de quién falta la autorización cuando por eso no se pudo guardar.</summary>
+    private Guid? _sinAutorizacion;
+
+    /// <summary>Feature 039: el solicitante y los codeudores ya elegidos, para ver y registrar sus autorizaciones aquí mismo.</summary>
+    private IReadOnlyList<AutorizacionesDeLasPartes.Parte> PartesConAutorizacion =>
+    [
+        .. SolicitanteElegido is { } s
+            ? [new AutorizacionesDeLasPartes.Parte(s, (EsCorreccion ? _original?.Applicant.FullName : _solicitante?.FullName) ?? "el solicitante")]
+            : Array.Empty<AutorizacionesDeLasPartes.Parte>(),
+        .. _codeudores.Select(c => new AutorizacionesDeLasPartes.Parte(c.Persona, c.Nombre)),
+    ];
+
     private Guid? SolicitanteElegido => EsCorreccion ? _original?.Applicant.PersonPublicId : _solicitante?.PublicId;
 
     private Guid? LineaElegida => _simulacion?.Entrada.CreditLinePublicId ?? _original?.Line.PublicId;
@@ -503,6 +513,7 @@
             : EsRadicada
                 ? await Originacion.EditarRadicadaAsync(Id!.Value, solicitud, _original!.RowVersion, _motivoDeEdicion!.Trim(), _clave)
                 : await Originacion.ActualizarAsync(Id!.Value, solicitud, _original!.RowVersion, _clave);
+        _sinAutorizacion = AutorizacionFaltante.De(r);
         if (!r.IsSuccess || r.Value is null) { _error = string.Join(" ", LineasDeCreditoClient.Explicar(r)); return; }
         await Notification.SuccessAsync(!EsCorreccion ? "Borrador guardado: adjunte los documentos y radique."
             : EsRadicada ? "Cambios guardados: se volvieron a correr las validaciones y el enrutamiento."

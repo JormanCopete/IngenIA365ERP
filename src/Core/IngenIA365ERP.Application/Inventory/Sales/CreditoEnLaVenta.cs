@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Persistence;
 using IngenIA365ERP.Application.ElectronicInvoicing.Catalogs;
+using IngenIA365ERP.Domain.Common;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Core.Payments;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
@@ -437,6 +438,7 @@ public sealed class CreditoEnLaVenta(
         ArgumentNullException.ThrowIfNull(pago);
         ArgumentNullException.ThrowIfNull(credito);
         var c = Condiciones(medio, credito.Installments, credito.TermDays, credito.PeriodicityDays, credito.FirstDueDate, fecha);
+        pago.ObligationReference = ReferenciaParaMostrar.Normalizar(credito.ObligationReference);
         pago.InstallmentCount = credito.Installments;
         pago.CreditTermDays = c?.PlazoDias ?? credito.TermDays;
         pago.InstallmentPeriodDays = c?.PeriodicidadDias ?? credito.PeriodicityDays;

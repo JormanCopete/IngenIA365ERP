@@ -53,11 +53,11 @@ public class CasosDeRechazoTests
             .Returns(Result.Success());
         _fuente.AnularSinEfectoFiscalAsync(Arg.Any<Guid>(), Arg.Any<CasoFiscalDeAnulacion>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(Result.Success(new AnulacionSinEfectoFiscal(_anulacion, "AN1")));
-        _fuente.ConfirmarReemplazoAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Action<InventoryDocument>>(), Arg.Any<CancellationToken>())
+        _fuente.ConfirmarReemplazoAsync(Arg.Any<Guid>(), Arg.Any<Guid>(), Arg.Any<Action<IngenIA365ERP.Domain.ElectronicInvoicing.IDocumentoConNumeroFiscal>>(), Arg.Any<CancellationToken>())
             .Returns(c =>
             {
                 _numerado = new InventoryDocument { PublicId = c.ArgAt<Guid>(1) };
-                c.Arg<Action<InventoryDocument>>()(_numerado);
+                c.Arg<Action<IngenIA365ERP.Domain.ElectronicInvoicing.IDocumentoConNumeroFiscal>>()(_numerado);
                 return Result.Success(new ReemplazoConfirmado(c.ArgAt<Guid>(1), "SETP990000123"));
             });
         _fuente.CrearBorradorDeReemplazoAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>())
@@ -305,7 +305,7 @@ public class CasosDeRechazoTests
         Received.InOrder(() =>
         {
             _fuente.AnularSinEfectoFiscalAsync(rechazado, CasoFiscalDeAnulacion.DianRejectionReplaced, "Se facturó un producto que no era", Arg.Any<CancellationToken>());
-            _fuente.ConfirmarReemplazoAsync(rechazado, _reemplazo, Arg.Any<Action<InventoryDocument>>(), Arg.Any<CancellationToken>());
+            _fuente.ConfirmarReemplazoAsync(rechazado, _reemplazo, Arg.Any<Action<IngenIA365ERP.Domain.ElectronicInvoicing.IDocumentoConNumeroFiscal>>(), Arg.Any<CancellationToken>());
         });
         _numerado!.Prefix.Should().Be("SETP", "el reemplazo toma el número del rechazado");
         _numerado.Number.Should().Be(990000123);

@@ -193,6 +193,12 @@ public interface IContabilidadParaTesoreria
     /// <summary>T2.</summary>
     Task<IReadOnlyList<CuentaPorPagarDto>> CuentasPorPagarAsync(FiltroDeCuentasPorPagar filtro, CancellationToken ct);
 
+    /// <summary>
+    /// Feature 039: lo que los libros deben a un tercero por un documento cruce en las cuentas por pagar (contables y de proveedores), sin contar los comprobantes
+    /// que nacieron de <paramref name="sinOrigenes"/> (documentos de Comercial o de Tesorería por su <c>PublicId</c>). Puede ser negativo. (nuevo)
+    /// </summary>
+    Task<decimal> PendienteDelCruceAsync(Guid personPublicId, string cruce, IReadOnlyCollection<Guid> sinOrigenes, CancellationToken ct);
+
     /// <summary>La completitud de la matriz de Tesorería a la fecha, para la activación (fase 19, T0303).</summary>
     Task<CompletitudContableDeModuloDto> CompletitudDeLaMatrizAsync(DateOnly fecha, CancellationToken ct);
 }

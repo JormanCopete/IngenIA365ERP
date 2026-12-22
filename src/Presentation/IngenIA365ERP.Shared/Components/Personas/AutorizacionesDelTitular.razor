@@ -1,0 +1,115 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+
+@* Feature 039: las autorizaciones de tratamiento de datos de una persona donde se necesitan. Dice cómo está cada finalidad (vigente, falta, negada,
+   revocada o sin política publicada) y deja registrar lo que el titular autorizó, con su soporte firmado si lo hay, u omitirlo por ahora. No marca nada por
+   defecto. Es sólo el dibujo de EstadoDeAutorizaciones: guarda quien lo contiene (el registro del asociado o DialogoDeAutorizaciones). *@
+<IndicadorDeCarga Cargando="@Estado.Carga.Activa" Texto="Leyendo las autorizaciones…">
+    @if (Estado.Error is { Length: > 0 } error) { <p class="aviso aviso-error" role="alert">@error</p> }
+    @if (Estado.Fallo)
+    {
+        <div class="toolbar">
+            <span class="texto-apoyo">No se pudo leer la política o el estado de las autorizaciones.</span>
+            <Boton Texto="Reintentar" Pequeno="true" AlPulsar="@ReintentarAsync" />
+        </div>
+    }
+
+    @if (Estado.Estado is { } leido)
+    {
+        <TablaDeDetalle TFila="EstadoDeFinalidadDto" Filas="@leido.Items">
+            <ColumnaDeDetalle TFila="EstadoDeFinalidadDto" Titulo="Finalidad" Valor="@(i => TextosDeCartera.FinalidadConCanal(i.Purpose, i.ContactChannel))" />
+            <ColumnaDeDetalle TFila="EstadoDeFinalidadDto" Titulo="Estado" Valor="@(i => TextosDeCartera.EstadoDeFinalidad(i.Status))" />
+            <ColumnaDeDetalle TFila="EstadoDeFinalidadDto" Titulo="Soporte" Valor="@(i => i.HasEvidence ? "Con soporte" : i.RequiresEvidence ? "Lo exige" : "Opcional")" />
+        </TablaDeDetalle>
+    }
+
+    @if (Estado.SinPolitica)
+    {
+        <div class="aviso aviso-alerta">
+            La cooperativa no tiene publicada la política de tratamiento de datos: no se puede registrar la autorización hasta publicarla en
+            <a href="/compliance/habeas-data/policies" target="_blank" rel="noopener">Cumplimiento › Políticas de datos</a>. Puede seguir sin ella.
+        </div>
+    }
+
+    @if (!Estado.PuedeVer && !Estado.EsNueva)
+    {
+        <p class="aviso aviso-info">No tiene permiso para ver ni registrar autorizaciones. @EstadoDeAutorizaciones.AQuienPedirselo</p>
+    }
+    else if (!Estado.PuedeRegistrar && !Estado.EsNueva && !Estado.SinPolitica)
+    {
+        <p class="aviso aviso-info">No tiene permiso para registrar autorizaciones. @EstadoDeAutorizaciones.AQuienPedirselo</p>
+    }
+
+    @if (Estado.PuedeElegir)
+    {
+        <p class="hint">Léale o muéstrele al titular el aviso de privacidad vigente (versión @Estado.VersionDeLaPolitica) y registre lo que autoriza.</p>
+        <div class="texto-politica">@Estado.TextoDeLaPolitica</div>
+        <div class="rejilla-campos">
+            <div class="campo-ancho">
+                <SfRadioButton TChecked="string" Name="@_grupo" Label="Autoriza todo: tratamiento de datos, crédito, centrales de riesgo y contacto"
+                               Value="@nameof(EleccionDeAutorizacion.Todas)" @bind-Checked="Estado.Opcion" />
+            </div>
+            <div class="campo-ancho">
+                <SfRadioButton TChecked="string" Name="@_grupo" Label="Autoriza sólo el tratamiento de datos"
+                               Value="@nameof(EleccionDeAutorizacion.SoloTratamiento)" @bind-Checked="Estado.Opcion" />
+            </div>
+            @if (ConOmitir)
+            {
+                <div class="campo-ancho">
+                    <SfRadioButton TChecked="string" Name="@_grupo" Label="Omitir por ahora" Value="@nameof(EleccionDeAutorizacion.Omitir)" @bind-Checked="Estado.Opcion" />
+                </div>
+            }
+        </div>
+    }
+    else if (Estado.Fallo && ConOmitir)
+    {
+        <SfRadioButton TChecked="string" Name="@_grupo" Label="Omitir por ahora" Value="@nameof(EleccionDeAutorizacion.Omitir)" @bind-Checked="Estado.Opcion" />
+    }
+
+    @if (Estado.PuedeAdjuntar)
+    {
+        <div class="toolbar">
+            @if (Estado.Soporte is { } archivo)
+            {
+                <span class="texto-apoyo">Soporte: @archivo.Name. Se sube al guardar.</span>
+                <Boton Texto="Quitar" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@Estado.QuitarSoporteAsync" />
+            }
+            else
+            {
+                <SubirSoporte OwnerEntityType="@EstadoDeAutorizaciones.DuenoDelSoporte" OwnerEntityPublicId="@(Estado.Persona ?? Guid.Empty)"
+                              Rotulo="Adjuntar el soporte firmado" Ayuda="El formato firmado o la autorización escaneada" OnElegido="@Estado.ElegirSoporteAsync" />
+            }
+        </div>
+    }
+    @if (Estado.PuedeElegir && Estado.Eleccion == EleccionDeAutorizacion.Todas && Estado.Soporte is null)
+    {
+        <p class="hint">Sin el soporte firmado quedan el tratamiento de datos y el trámite de crédito@(Estado.ExigeSoporte ? ", y la cooperativa lo exige también para ellos" : ""). Las
+            centrales de riesgo y los canales de contacto lo exigen siempre.</p>
+    }
+    @if (Estado.Persona is { } persona && Estado.PuedeVer)
+    {
+        <p class="hint">Para registrar una negativa o ver la historia, abra
+            <a href="@($"/cartera/autorizaciones?persona={persona}")" target="_blank" rel="noopener">Autorizaciones del titular</a>.</p>
+    }
+    else if (Estado is { EsNueva: true, PuedeElegir: true })
+    {
+        <p class="hint">Si el titular no autoriza, omita por ahora y registre la negativa después en Cartera › Autorizaciones del titular.</p>
+    }
+</IndicadorDeCarga>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeAutorizaciones Estado { get; set; } = default!;
+
+    /// <summary>Ofrece «Omitir por ahora» como opción; en el diálogo es un botón.</summary>
+    [Parameter] public bool ConOmitir { get; set; } = true;
+
+    /// <summary>Se volvió a leer: quien lo contiene se redibuja (sus botones dependen de lo leído).</summary>
+    [Parameter] public EventCallback AlReintentar { get; set; }
+
+    private async Task ReintentarAsync()
+    {
+        await Estado.ReintentarAsync();
+        await AlReintentar.InvokeAsync();
+    }
+
+    private readonly string _grupo = $"autorizaciones-{Guid.NewGuid():N}";
+}

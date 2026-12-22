@@ -61,7 +61,9 @@ controla la cuota de cada asociado.
 En `/cartera/ahorros`, «Abrir cuenta». Reglas:
 
 - **Datos mínimos de la persona**: documento, nombres o razón social y, en persona natural, la **fecha de nacimiento** (sin ella no se sabe si es
-  menor). Autorización de tratamiento de datos del titular y de cada cotitular.
+  menor). Autorización de tratamiento de datos del titular y de cada cotitular: si falta, «Registrar
+  autorización» junto al error la registra ahí mismo. Con `Autorizaciones.CuentaSinAutorizacion` = `Advertir` la cuenta se abre y queda el aviso
+  (de fábrica `Bloquear`; ver [gobierno y seguridad](cartera-gobierno-y-seguridad.md) §6).
 - **Origen de fondos**: se pide sólo si el depósito de apertura de la línea alcanza `Efectivo.UmbralDeclaracion` (vacío = no se pide).
 - **Listas restrictivas**: se consultan al abrir; una coincidencia deja la cuenta **en apertura** con el bloqueo automático y la alerta de la 013,
   que sólo libera el oficial. Con el canal de listas caído no se abre.

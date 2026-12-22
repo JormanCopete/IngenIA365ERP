@@ -72,6 +72,7 @@ public sealed class GetLoanQueryHandler(IApplicationDbContext db, IAlcanceDeCart
             new LoanLinksDto(solicitud, origen, c.OriginLinkKind?.ToString()),
             garantias, pagare, bloqueos, c.SourceInvoiceNumber)
         {
+            DisplayReference = c.DisplayReference,
             ValidationFailure = c.ValidationFailureCode is { } codigo ? new LoanValidationFailureDto(codigo, c.ValidationFailureReason, c.ConfirmedByExceptionAt) : null,
             PaidOffBy = recogidoPor.Select(v => new LoanPayoffLinkDto(nameof(PayoffProductKind.Loan), v.CreditoNuevoPublicId, v.CreditoNuevoNumero, v.Fecha,
                 v.Modo.ToString(), v.Aplicado, v.Reversada)

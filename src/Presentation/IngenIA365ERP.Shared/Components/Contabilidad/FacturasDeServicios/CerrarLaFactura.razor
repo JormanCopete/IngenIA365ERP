@@ -1,0 +1,33 @@
+@* Feature 039 (frente D): anular la factura confirmada, con motivo y fecha, o descartar su borrador. *@
+<Dialogo @bind-Visible="Estado.PedirMotivo" Titulo="Anular la factura" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        @if (Estado.EsSoporte)
+        {
+            <p class="texto-apoyo">Un documento soporte emitido no se borra: se registra y se envía a la DIAN su nota de ajuste por el total, y el asiento queda reversado.</p>
+        }
+        <p class="texto-apoyo">Su comprobante se reversa en la fecha que indique y su número queda libre. No se anula si Tesorería ya la pagó o la tiene en una orden, ni si tiene notas.</p>
+        <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de la reversión" Obligatorio="true" @bind-Valor="Estado.FechaDeAnulacion" />
+        <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="200" Valor="@Estado.Motivo" ValorChanged="@Escribir" AlEscribir="@Escribir" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.PedirMotivo = false)" />
+        <Boton Texto="Anular" Variante="VarianteDeBoton.Principal" Deshabilitado="@(Estado.Guardado.Activa || string.IsNullOrWhiteSpace(Estado.Motivo))" AlPulsar="@(() => Anular.InvokeAsync())" />
+    </Pie>
+</Dialogo>
+<Dialogo @bind-Visible="Estado.PedirDescarte" Titulo="Descartar el borrador" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
+    <ChildContent>
+        <p class="texto-apoyo">El borrador deja de verse en la lista y no se puede confirmar. Podrá registrar la factura otra vez.</p>
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Cancelar" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => Estado.PedirDescarte = false)" />
+        <Boton Texto="Descartar" Variante="VarianteDeBoton.Principal" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Descartar.InvokeAsync())" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+    [Parameter] public EventCallback Anular { get; set; }
+    [Parameter] public EventCallback Descartar { get; set; }
+
+    private void Escribir(string? texto) => Estado.Motivo = texto;
+}

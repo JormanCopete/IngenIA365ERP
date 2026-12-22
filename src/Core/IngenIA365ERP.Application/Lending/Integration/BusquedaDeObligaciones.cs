@@ -1,5 +1,7 @@
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
+using IngenIA365ERP.Domain.Common;
+using IngenIA365ERP.Domain.Enums.Lending;
 using Microsoft.EntityFrameworkCore;
 
 namespace IngenIA365ERP.Application.Lending.Integration;
@@ -19,7 +21,26 @@ public sealed class BusquedaDeObligaciones(IApplicationDbContext db) : IBusqueda
         var numero = (busqueda.Number ?? string.Empty).Trim().ToUpperInvariant();
         if (busqueda.SinSeparadores) numero = SinSeparadores(numero);
         if (numero.Length == 0 || numero.Length > LargoMaximo) return [];
-        return busqueda.SinSeparadores ? await SinSeparadoresAsync(numero, ct) : await ExactoAsync(numero, ct);
+        var porNumero = busqueda.SinSeparadores ? await SinSeparadoresAsync(numero, ct) : await ExactoAsync(numero, ct);
+        return porNumero.Count > 0 || !busqueda.TambienPorReferencia ? porNumero : await PorReferenciaAsync(numero, ct);
+    }
+
+    /// <summary>
+    /// 2026-12-21 (feature 039, B1): los créditos vigentes que tienen ese texto como una parte completa de su referencia. La base trae los que lo contienen y
+    /// aquí se compara parte por parte, para que «45» no encuentre «045».
+    /// </summary>
+    private async Task<IReadOnlyList<ObligacionEncontradaDto>> PorReferenciaAsync(string texto, CancellationToken ct)
+    {
+        var candidatos = await (from l in db.Loans.AsNoTracking()
+                                join p in db.People.AsNoTracking().IgnoreQueryFilters() on l.DebtorPersonId equals p.Id
+                                where !l.IsDeleted && l.Status == LoanStatus.Active && l.DisplayReference != null && l.DisplayReference.ToUpper().Contains(texto)
+                                select new
+                                {
+                                    l.DisplayReference,
+                                    Encontrada = new ObligacionEncontradaDto(ClaseDeObligacionEncontrada.Loan, l.PublicId, l.Number, p.PublicId,
+                                        (p.FirstName + " " + p.LastName).Trim(), p.TaxId, l.Status.ToString()),
+                                }).ToListAsync(ct);
+        return candidatos.Where(c => ReferenciaParaMostrar.Contiene(c.DisplayReference, texto)).Select(c => c.Encontrada).ToList();
     }
 
     private static string SinSeparadores(string numero) =>

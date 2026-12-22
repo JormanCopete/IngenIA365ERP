@@ -1,0 +1,204 @@
+@* Feature 036 (etapa 3, T311): el desglose corto de sólo lectura (cuotas, movimientos, totales de un diálogo). Es una tabla propia con
+   los estilos de la grilla y no SfGrid: en un diálogo con cinco tablas, SfGrid lo abre siete veces más lento (research.md §3), y un
+   desglose corto no necesita ordenar, filtrar ni paginar; para eso está TablaDeDatos.
+   Las columnas se declaran con ColumnaDeDetalle, en orden; una columna que a veces no va se esconde con Visible, no con @if (una
+   columna que aparece después se agrega al final). Con AlElegir las filas se eligen con clic o con Enter. Con AlAbrir (T421), el doble
+   clic o Enter en la fila la elige y además la abre, como en TablaDeDatos.
+   Si al consultar hace falta ordenar o filtrar (T436, las líneas de un comprobante), lo hace quien la usa con AlOrdenar y AlFiltrar de
+   sus columnas: la tabla pone el título que se pulsa y el campo.
+   Con BajoLaFila (T441), una fila puede desplegar debajo un contenido a todo lo ancho (el detalle de un producto, un cuadro de adjuntar):
+   Desplegada dice cuáles lo muestran, y quién las abre es quien usa la tabla, con un botón en una de sus columnas. *@
+@typeparam TFila
+@attribute [CascadingTypeParameter(nameof(TFila))]
+
+<CascadingValue Value="this" IsFixed="true">
+    @ChildContent
+    <Diferido>@Tabla</Diferido>
+</CascadingValue>
+
+@code {
+    private readonly List<ColumnaDeDetalle<TFila>> _columnas = [];
+
+    /// <summary>Las filas, en el orden en que se muestran.</summary>
+    [Parameter, EditorRequired] public IEnumerable<TFila>? Filas { get; set; }
+
+    /// <summary>Las columnas: componentes <see cref="ColumnaDeDetalle{TFila}"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>El título, encima de la tabla; también es el nombre que oye un lector de pantalla.</summary>
+    [Parameter] public string? Titulo { get; set; }
+
+    /// <summary>Lo que se dice cuando no hay filas.</summary>
+    [Parameter] public string SinFilas { get; set; } = "No hay nada que mostrar.";
+
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Lo que salió mal al traer las filas.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Hace que las filas se elijan con clic o con Enter.</summary>
+    [Parameter] public EventCallback<TFila> AlElegir { get; set; }
+
+    /// <summary>Doble clic o Enter en una fila: la elige y abre su detalle.</summary>
+    [Parameter] public EventCallback<TFila> AlAbrir { get; set; }
+
+    /// <summary>La fila elegida: se ve marcada.</summary>
+    [Parameter] public TFila? Elegida { get; set; }
+
+    /// <summary>Las filas que piden atención (mora, diferencia): se ven en amarillo.</summary>
+    [Parameter] public Func<TFila, bool>? EnAlerta { get; set; }
+
+    /// <summary>Lo que una fila despliega debajo, a todo lo ancho (T441).</summary>
+    [Parameter] public RenderFragment<TFila>? BajoLaFila { get; set; }
+
+    /// <summary>Las filas que muestran su <see cref="BajoLaFila"/>; sin decirlo, todas.</summary>
+    [Parameter] public Func<TFila, bool>? Desplegada { get; set; }
+
+    internal void Agregar(ColumnaDeDetalle<TFila> columna) => _columnas.Add(columna);
+
+    internal void Quitar(ColumnaDeDetalle<TFila> columna)
+    {
+        if (_columnas.Remove(columna))
+            StateHasChanged();
+    }
+
+    private IReadOnlyList<ColumnaDeDetalle<TFila>> Visibles => _columnas.Where(c => c.Visible).ToList();
+
+    private bool Elegibles => AlElegir.HasDelegate || AlAbrir.HasDelegate;
+
+    private RenderFragment Tabla => __builder =>
+    {
+        var columnas = Visibles;
+        var filas = Filas?.ToList() ?? [];
+        <IndicadorDeCarga Cargando="@Cargando">
+            @if (Error is { Length: > 0 } error)
+            {
+                <div class="aviso aviso-error" role="alert">@error</div>
+            }
+            <div class="tabla-desplazable">
+                <table class="data-grid tabla-compacta kit-tabla-detalle @(Elegibles ? "filas-clicables" : null)">
+                    @if (!string.IsNullOrWhiteSpace(Titulo))
+                    {
+                        <caption class="kit-tabla-titulo">@Titulo</caption>
+                    }
+                    <thead>
+                        <tr>
+                            @foreach (var columna in columnas)
+                            {
+                                <th scope="col" class="@ClaseDe(columna)" title="@columna.Ayuda" aria-sort="@TituloOrdenable.Aria(columna.Orden)">
+                                    @if (columna.AlOrdenar.HasDelegate)
+                                    {
+                                        <TituloOrdenable Texto="@columna.Titulo" Orden="@columna.Orden" AlOrdenar="@columna.AlOrdenar" />
+                                    }
+                                    else
+                                    {
+                                        @columna.Titulo
+                                    }
+                                </th>
+                            }
+                        </tr>
+                        @if (columnas.Any(c => c.AlFiltrar.HasDelegate))
+                        {
+                            <tr class="kit-fila-de-filtros">
+                                @foreach (var columna in columnas)
+                                {
+                                    <th @key="columna" class="@ClaseDe(columna)">
+                                        @if (columna.AlFiltrar.HasDelegate)
+                                        {
+                                            <CampoTexto Valor="@columna.Filtro" AlEscribir="@columna.AlFiltrar" autocomplete="off" aria-label="@($"Filtrar {columna.Titulo}")"
+                                                        Placeholder="@(ClaseDe(columna) is null ? "Filtrar" : ">0")"
+                                                        title="@(ClaseDe(columna) is null ? "Contiene" : "Número, o >, <, >=, <=, = y el número")" />
+                                        }
+                                    </th>
+                                }
+                            </tr>
+                        }
+                    </thead>
+                    <tbody>
+                        @if (filas.Count == 0 && !Cargando)
+                        {
+                            <tr class="kit-sin-filas"><td colspan="@Math.Max(columnas.Count, 1)">@SinFilas</td></tr>
+                        }
+                        @foreach (var fila in filas)
+                        {
+                            var esta = fila;
+                            // Sólo la fila que se elige toma el clic y Enter (data-enter="propio"). Sin AlElegir, Enter en un campo de la
+                            // fila avanza como en cualquier otro (revisión del #505: la vista previa de variantes y los componentes).
+                            if (Elegibles)
+                            {
+                                <tr @key="esta" class="@ClaseDeFila(esta)" tabindex="0" data-enter="propio"
+                                    aria-selected="@(EsLaElegida(esta) ? "true" : "false")"
+                                    @onclick="@(() => ElegirAsync(esta))" @ondblclick="@(() => AbrirAsync(esta))" @onkeydown="@(e => TeclaAsync(e, esta))">
+                                    @Celdas(columnas, esta)
+                                </tr>
+                            }
+                            else
+                            {
+                                <tr @key="esta" class="@ClaseDeFila(esta)">@Celdas(columnas, esta)</tr>
+                            }
+                            @if (BajoLaFila is { } despliegue && Desplegada?.Invoke(esta) != false)
+                            {
+                                <tr @key="(esta, despliegue: true)" class="kit-fila-desplegada"><td colspan="@Math.Max(columnas.Count, 1)">@despliegue(esta)</td></tr>
+                            }
+                        }
+                    </tbody>
+                    @if (filas.Count > 0 && columnas.Any(c => c.Total))
+                    {
+                        <tfoot>
+                            <tr class="resaltada">
+                                @for (var i = 0; i < columnas.Count; i++)
+                                {
+                                    var columna = columnas[i];
+                                    <th scope="row" class="@ClaseDe(columna)">
+                                        @(columna.Total ? columna.TotalDe(filas) : i == 0 ? "Total" : null)
+                                    </th>
+                                }
+                            </tr>
+                        </tfoot>
+                    }
+                </table>
+            </div>
+        </IndicadorDeCarga>
+    };
+
+    private RenderFragment Celdas(IReadOnlyList<ColumnaDeDetalle<TFila>> columnas, TFila fila) => __builder =>
+    {
+        @foreach (var columna in columnas)
+        {
+            <td class="@ClaseDe(columna)">
+                @if (columna.ChildContent is { } plantilla)
+                {
+                    @plantilla(fila)
+                }
+                else
+                {
+                    @columna.TextoDe(fila)
+                }
+            </td>
+        }
+    };
+
+    private static string? ClaseDe(ColumnaDeDetalle<TFila> columna) => MedidasDelKit.EsNumerica(columna.Formato) ? "numero" : null;
+
+    private string? ClaseDeFila(TFila fila)
+    {
+        var clases = new List<string>(3);
+        if (Elegibles) clases.Add("clicable");
+        if (EsLaElegida(fila)) clases.Add("fila-seleccionada");
+        if (EnAlerta?.Invoke(fila) == true) clases.Add("fila-alerta");
+        return clases.Count == 0 ? null : string.Join(' ', clases);
+    }
+
+    private bool EsLaElegida(TFila fila) => Elegida is not null && EqualityComparer<TFila>.Default.Equals(fila, Elegida);
+
+    private Task ElegirAsync(TFila fila) => AlElegir.HasDelegate ? AlElegir.InvokeAsync(fila) : Task.CompletedTask;
+
+    private Task AbrirAsync(TFila fila) => AlAbrir.HasDelegate ? AlAbrir.InvokeAsync(fila) : Task.CompletedTask;
+
+    private async Task TeclaAsync(KeyboardEventArgs e, TFila fila)
+    {
+        if (e.Key != "Enter") return;
+        await ElegirAsync(fila);
+        await AbrirAsync(fila);
+    }
+}

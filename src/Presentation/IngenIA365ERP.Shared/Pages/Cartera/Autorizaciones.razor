@@ -6,6 +6,7 @@
 @using IngenIA365ERP.Shared.Services.Http
 @inject ConfiguracionDeCarteraClient Configuracion
 @inject AdjuntosClient Adjuntos
+@inject PersonasClient Personas
 @inject INotificationService Notification
 
 <PageTitle>Autorizaciones del titular - IngenIA365ERP</PageTitle>
@@ -18,7 +19,8 @@
    que la cooperativa lo exija (Autorizaciones.ExigenEvidencia en Parámetros de Cartera); antes no había dónde subirlo y el servidor
    rechazaba todo registro.
    2026-11-24 (pedido del dueño): «Autorización general (todas las finalidades)», preseleccionada, registra en un paso una decisión por cada
-   finalidad y canal; sin soporte quedan sólo las que no lo exigen y la pantalla dice cuáles quedaron por fuera y por qué. *@
+   finalidad y canal; sin soporte quedan sólo las que no lo exigen y la pantalla dice cuáles quedaron por fuera y por qué.
+   Feature 039: con ?persona= abre a esa persona (desde el diálogo de autorizaciones). *@
 <PermissionGate Required="Compliance.HabeasData.ViewHistory" MostrarAviso="true">
 <div class="pagina">
     <div class="page-header">
@@ -161,6 +163,21 @@
     /// <summary>2026-11-24: la opción de la autorización general en la lista de finalidades (no es una finalidad: las registra todas).</summary>
     private const int FinalidadGeneral = 0;
     private const string TextoDeLaGeneral = "Autorización general (todas las finalidades)";
+
+    /// <summary>Feature 039: el titular por la dirección (<c>?persona=</c>).</summary>
+    [SupplyParameterFromQuery(Name = "persona")] public Guid? Persona { get; set; }
+
+    private Guid? _abiertaPorRuta;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Persona is not { } id || _abiertaPorRuta == id) return;
+        _abiertaPorRuta = id;
+        using var carga = _carga.Iniciar();
+        var r = await Personas.ObtenerAsync(id);
+        if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync($"No se pudo abrir al titular: {r.ErrorMessage}"); return; }
+        await CambiarPersonaAsync(PersonSearchPicker.PersonSearchItem.Desde(r.Value));
+    }
 
     private AutorizacionGeneralDto? _resultadoGeneral;
 

@@ -1,6 +1,7 @@
 using System.Text.Json;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Taxation;
 using IngenIA365ERP.Application.Core.Taxes;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
@@ -187,19 +188,5 @@ public sealed class CalculoTributarioDeCompra(IApplicationDbContext db, LectorDe
             .ToList();
 
     /// <summary>El perfil tributario del proveedor, con las marcas de <c>COR_People</c> (T172). Sin proveedor, un perfil vacío.</summary>
-    public static PerfilTributario Perfil(Person? persona) => persona is null
-        ? new PerfilTributario()
-        : new PerfilTributario
-        {
-            PersonType = persona.PersonType,
-            IsVatResponsible = persona.IsVatResponsible,
-            IsIncomeTaxFiler = persona.IsIncomeTaxFiler,
-            IsLargeContributor = persona.IsLargeContributor,
-            IsSelfWithholder = persona.IsSelfWithholder,
-            IsSimpleTaxRegime = persona.IsSimpleTaxRegime,
-            IsVatWithholdingAgent = persona.IsVatWithholdingAgent,
-            WithholdingExempt = persona.WithholdingExempt,
-            IcaWithholdingExempt = persona.IcaWithholdingExempt,
-            CiiuCode = persona.CiiuCode,
-        };
+    public static PerfilTributario Perfil(Person? persona) => PerfilDeLaPersona.De(persona);
 }

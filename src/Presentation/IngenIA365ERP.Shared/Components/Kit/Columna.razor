@@ -1,0 +1,47 @@
+@* Feature 036 (etapa 3, T310): una columna de TablaDeDatos. Campo es el nombre de la propiedad (con nameof); Formato decide cómo se ve
+   y hacia dónde se alinea; la columna no lleva ancho escrito: con muchas, Ancho dice cuál de los cuatro del kit le toca. Para algo que no es un texto (un estado con su color, un enlace) va un
+   contenido propio con Context. El tipo lo deduce Syncfusion de la propiedad (sirve igual para DateTime y DateOnly). *@
+@typeparam TFila
+
+<GridColumn Field="@Campo" HeaderText="@Titulo" Width="@MedidasDelKit.AnchoDe(Ancho)" ClipMode="@(Ancho >= AnchoDeColumna.Larga ? ClipMode.EllipsisWithTooltip : ClipMode.Ellipsis)" Format="@MedidasDelKit.FormatoDe(Formato)"
+            TextAlign="@(MedidasDelKit.EsNumerica(Formato) ? TextAlign.Right : TextAlign.Left)" AllowSorting="@(Ordenable && !AlOrdenar.HasDelegate)"
+            AllowFiltering="@Filtrable" Visible="@Visible" ShowInColumnChooser="@(!EsClave)" IsPrimaryKey="@EsClave"
+            Template="@Plantilla" HeaderTemplate="@(AlOrdenar.HasDelegate ? TituloQueOrdena : null)" />
+
+@code {
+    /// <summary>El nombre de la propiedad de la fila: <c>nameof(Fila.Nombre)</c>.</summary>
+    [Parameter, EditorRequired] public string Campo { get; set; } = "";
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    [Parameter] public FormatoDeColumna Formato { get; set; }
+
+    /// <summary>Cuánto ocupa. Se dice en todas las columnas de la tabla o en ninguna.</summary>
+    [Parameter] public AnchoDeColumna Ancho { get; set; }
+
+    [Parameter] public bool Ordenable { get; set; } = true;
+
+    /// <summary>
+    /// Clic en el título cuando el orden lo hace quien usa la tabla (el servidor, si la lista viene por páginas: ordenar sólo la página que se ve
+    /// engañaría): pide las filas ordenadas y dice en <see cref="Orden"/> cómo quedaron (T436).
+    /// </summary>
+    [Parameter] public EventCallback AlOrdenar { get; set; }
+
+    /// <summary>Con <see cref="AlOrdenar"/>: cómo está ordenada por esta columna; nulo si no lo está.</summary>
+    [Parameter] public SentidoDelOrden? Orden { get; set; }
+
+    [Parameter] public bool Filtrable { get; set; } = true;
+
+    /// <summary>Si se ve al abrir; la persona la puede poner o quitar con «Columnas».</summary>
+    [Parameter] public bool Visible { get; set; } = true;
+
+    /// <summary>La columna que identifica la fila (no se ofrece para esconder).</summary>
+    [Parameter] public bool EsClave { get; set; }
+
+    /// <summary>Un contenido propio en vez del valor.</summary>
+    [Parameter] public RenderFragment<TFila>? ChildContent { get; set; }
+
+    private RenderFragment<object> TituloQueOrdena => _ => @<TituloOrdenable Texto="@Titulo" Orden="@Orden" AlOrdenar="@AlOrdenar" />;
+
+    private RenderFragment<object>? Plantilla => ChildContent is null ? null : fila => ChildContent((TFila)fila);
+}

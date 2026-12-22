@@ -1,0 +1,23 @@
+@inherits CampoDelKit<bool>
+@* Feature 036 (etapa 3, T320): una casilla sobre SfCheckBox, con su rótulo al lado. La barra espaciadora la marca y Enter pasa al
+   campo siguiente. *@
+<MarcoDeCampo Campo="this" Lateral="true">
+    <SfCheckBox TChecked="bool" Checked="@Valor" CheckedChanged="@((bool v) => CambiarAsync(v))" Label="@Rotulo"
+                Disabled="@(Deshabilitado || SoloLectura)" CssClass="@ClaseDelMotor" HtmlAttributes="@Atributos" />
+</MarcoDeCampo>
+
+@code {
+    protected override bool RotuloAlLado => true;
+
+    private string? Rotulo => Obligatorio && Etiqueta is { Length: > 0 } etiqueta ? etiqueta + " *" : Etiqueta;
+
+    private Dictionary<string, object> Atributos
+    {
+        get
+        {
+            var atributos = AtributosDelControl();
+            atributos["id"] = IdDelCampo;
+            return atributos;
+        }
+    }
+}

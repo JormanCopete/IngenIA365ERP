@@ -307,6 +307,8 @@ public sealed class AperturaDeCuentas(
                 var aviso = ErroresDeCuentas.ListasBloquean(coincidencias);
                 avisos.AddRange(coincidencias.Select(c => new MemberAccountWarningDto(aviso.Code, aviso.Message, c)));
             }
+            // Feature 039: con «Advertir», la cuenta se abre y la respuesta dice de quién falta la autorización de tratamiento de datos.
+            avisos.AddRange(resuelta.Value.SinAutorizacion.Select(p => p.Aviso()));
 
             var cuenta = MemberAccount.Abrir(linea.Id, naturaleza, clase, titular.Id, oficina.Value, e.HandlingMode, hoy, verificada.Value.UsuarioId, ahora);
             cuenta.PublicId = publicId;
@@ -322,6 +324,8 @@ public sealed class AperturaDeCuentas(
             if (numeroDeAportes is not null) NumeradorDeCartera.NumeroElegidoDeAportes(cuenta, numeroDeAportes);
             else await numerador.NumerarCuentaAsync(cuenta, linea.Code, PrefijoDe(linea), ct);
             await db.SaveChangesAsync(ct);
+            if (resuelta.Value.SinAutorizacion.Count > 0)
+                await auditoria.EmitirCuentaSinAutorizacionAsync(publicId, "Opening", resuelta.Value.SinAutorizacion.Select(p => p.PublicId).ToList(), ct);
 
             if (e.MarkGmfExempt)
             {

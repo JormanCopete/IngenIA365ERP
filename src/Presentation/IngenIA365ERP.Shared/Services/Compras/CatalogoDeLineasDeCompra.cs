@@ -116,6 +116,50 @@ public sealed class CatalogoDeLineasDeCompra(InventarioClient inventario)
         return true;
     }
 
+    /// <summary>
+    /// Agrega a las líneas lo elegido en el selector: el mismo producto y unidad suma su cantidad (<see cref="ReglasDeLineasDeCompra.IndiceParaSumar"/>);
+    /// lo nuevo trae sus unidades de compra y su seguimiento. Devuelve el índice de la línea, o −1 si el producto no se pudo leer
+    /// (<see cref="UltimoError"/>). Vivía en <c>LineasDeCompra</c>; desde la 036 (T431) lo usan también las líneas hechas con el kit.
+    /// </summary>
+    public async Task<int> AgregarAsync(List<LineaDeCompraEnPantalla> lineas, ProductoElegido elegido)
+    {
+        if (await ProductoAsync(elegido.Producto.PublicId) is not { } p) return -1;
+        var empaque = elegido.Empaque is { } e ? p.Units.FirstOrDefault(u => u.ProductUnitPublicId == e.ProductUnitPublicId) : null;
+        var unidad = empaque?.Unit.PublicId ?? p.BaseUnit.PublicId;
+        var cantidad = elegido.Cantidad ?? 1m;
+        var indice = ReglasDeLineasDeCompra.IndiceParaSumar(lineas, p.PublicId, unidad, p.TracksLot || p.TracksSerial);
+        if (indice >= 0)
+        {
+            ReglasDeLineasDeCompra.CambiarCantidad(lineas[indice], lineas[indice].Cantidad + cantidad); // el lector suma sobre la línea ya leída
+            return indice;
+        }
+        var linea = new LineaDeCompraEnPantalla { ProductPublicId = p.PublicId, Producto = $"{p.Code} · {p.Name}", Cantidad = cantidad };
+        Completar(linea, p);
+        FijarUnidad(linea, unidad, empaque?.Unit.Code ?? p.BaseUnit.Code);
+        lineas.Add(linea);
+        return lineas.Count - 1;
+    }
+
+    /// <summary>Lo elegido en el selector para una línea del XML que esperaba su producto: queda «elegido a mano» y se propone recordarlo.</summary>
+    public async Task<bool> AsignarAManoAsync(LineaDeCompraEnPantalla linea, ProductoElegido elegido)
+    {
+        if (!await AsignarProductoAsync(linea, elegido.Producto.PublicId, null, null)) return false;
+        linea.Emparejado = ReglasDeLineasDeCompra.AMano;
+        linea.Recordar = linea.PuedeRecordar;
+        return true;
+    }
+
+    /// <summary>La persona elige otra de las unidades de la línea. Falso si esa unidad no es de la línea.</summary>
+    public static bool CambiarUnidad(LineaDeCompraEnPantalla linea, Guid unidad)
+    {
+        if (linea.Unidades.FirstOrDefault(u => u.PublicId == unidad) is not { } elegida) return false;
+        linea.UnitPublicId = elegida.PublicId;
+        linea.Unidad = elegida.Code;
+        // 2026-12-11: el precio conocido era de la otra unidad (salvo el del XML, que es el de la unidad del proveedor).
+        if (!linea.DelXml) linea.PrecioConocido = false;
+        return true;
+    }
+
     /// <summary>Elige la unidad de la línea (la agrega a sus unidades si no estaba).</summary>
     public static void FijarUnidad(LineaDeCompraEnPantalla linea, Guid unidad, string? codigo)
     {

@@ -1,0 +1,103 @@
+@using IngenIA365ERP.Shared.Components.Reportes
+@* Feature 036 (etapa 3, T310): la tabla de una lista o una consulta, sobre SfGrid. Ordena, filtra (una fila de filtros bajo los
+   títulos), deja elegir qué columnas se ven y pagina con un solo tamaño de página: 20 mientras la persona no elija otro; el que elija se
+   le recuerda en todas las tablas (TamanoDePaginaRecordado). Mientras espera datos lleva el indicador puesto y el error se dice arriba.
+   Las columnas se declaran con Columna; sus eventos ya van en GridEvents, donde Syncfusion los dispara. Para un desglose corto dentro
+   de un diálogo va TablaDeDetalle, que abre siete veces más rápido. *@
+@typeparam TFila
+@attribute [CascadingTypeParameter(nameof(TFila))]
+@inject IJSRuntime JS
+
+<IndicadorDeCarga Cargando="@Cargando">
+    @if (Error is { Length: > 0 } error)
+    {
+        <div class="aviso aviso-error" role="alert">@error</div>
+    }
+    <div class="kit-tabla-datos" data-abrir="@(AlAbrir.HasDelegate ? "fila" : null)">
+        <SfGrid @ref="_grid" TValue="TFila" DataSource="@Filas" AllowSorting="true" AllowFiltering="@Filtrar"
+                AllowPaging="@Paginar" ShowColumnChooser="@ElegirColumnas" Toolbar="@(ElegirColumnas ? BarraDeColumnas : null)"
+                AllowSelection="true" EnableHover="true">
+            <GridPageSettings PageSize="@_tamano" PageSizes="@MedidasDelKit.TamanosDePagina" />
+            <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.FilterBar" />
+            <GridEvents TValue="TFila" RowSelected="@AlSeleccionarAsync" OnRecordDoubleClick="@AlDobleClicAsync" PageChanged="@AlCambiarDePaginaAsync" />
+            <GridTemplates>
+                <EmptyRecordTemplate><span class="kit-sin-filas">@(Cargando ? "" : SinFilas)</span></EmptyRecordTemplate>
+            </GridTemplates>
+            <GridColumns>
+                @ChildContent
+            </GridColumns>
+        </SfGrid>
+    </div>
+</IndicadorDeCarga>
+
+@code {
+    private static readonly List<string> BarraDeColumnas = ["ColumnChooser"];
+    private SfGrid<TFila>? _grid;
+    private int _tamano = MedidasDelKit.TamanoDePagina;
+    private string? _usuario;
+
+    [CascadingParameter] private Task<AuthenticationState>? Sesion { get; set; }
+
+    /// <summary>Las filas.</summary>
+    [Parameter, EditorRequired] public IEnumerable<TFila>? Filas { get; set; }
+
+    /// <summary>Las columnas: componentes <see cref="Columna{TFila}"/>.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public bool Cargando { get; set; }
+
+    /// <summary>Lo que salió mal al traer las filas.</summary>
+    [Parameter] public string? Error { get; set; }
+
+    /// <summary>Lo que se dice cuando no hay filas.</summary>
+    [Parameter] public string SinFilas { get; set; } = "No hay nada que mostrar con estos filtros.";
+
+    /// <summary>Paginar. Falso sólo en una consulta que nunca pasa de una página.</summary>
+    [Parameter] public bool Paginar { get; set; } = true;
+
+    /// <summary>La fila de filtros bajo los títulos.</summary>
+    [Parameter] public bool Filtrar { get; set; } = true;
+
+    /// <summary>El botón para elegir qué columnas se ven.</summary>
+    [Parameter] public bool ElegirColumnas { get; set; } = true;
+
+    /// <summary>La fila elegida, con clic o con las flechas.</summary>
+    [Parameter] public EventCallback<TFila> AlElegir { get; set; }
+
+    /// <summary>Doble clic o Enter en una fila: abre su ficha o su detalle. Enter lo convierte en doble clic teclado.js (data-abrir).</summary>
+    [Parameter] public EventCallback<TFila> AlAbrir { get; set; }
+
+    /// <summary>El tamaño de página que se está usando.</summary>
+    public int TamanoDePagina => _tamano;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (Sesion is not null)
+        {
+            var usuario = (await Sesion).User;
+            _usuario = usuario.FindFirst("sub")?.Value ?? usuario.Identity?.Name;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !Paginar) return;
+        var recordado = await TamanoDePaginaRecordado.LeerAsync(JS, _usuario);
+        if (recordado == _tamano) return;
+        _tamano = recordado;
+        StateHasChanged();
+    }
+
+    private async Task AlCambiarDePaginaAsync(GridPageChangedEventArgs e)
+    {
+        if (e.CurrentPageSize <= 0 || e.CurrentPageSize == _tamano) return;
+        _tamano = e.CurrentPageSize;
+        await TamanoDePaginaRecordado.GuardarAsync(JS, _usuario, _tamano);
+    }
+
+    private Task AlSeleccionarAsync(RowSelectEventArgs<TFila> e) =>
+        AlElegir.HasDelegate && e.Data is { } fila ? AlElegir.InvokeAsync(fila) : Task.CompletedTask;
+
+    private Task AlDobleClicAsync(RecordDoubleClickEventArgs<TFila> e) =>
+        AlAbrir.HasDelegate && e.RowData is { } fila ? AlAbrir.InvokeAsync(fila) : Task.CompletedTask;
+}
