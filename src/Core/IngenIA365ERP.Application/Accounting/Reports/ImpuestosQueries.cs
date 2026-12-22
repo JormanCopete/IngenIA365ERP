@@ -62,9 +62,9 @@ public sealed class TaxReportQueryHandler(IApplicationDbContext db, IUserBranchS
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Cuenta"), new("Nombre de la cuenta"), new("Clase"), new("Concepto"), new("Tercero"), new("Identificación"),
-        new("Base débitos", TipoDeColumna.Moneda), new("Débitos", TipoDeColumna.Moneda),
-        new("Base créditos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda),
-        new("Neto", TipoDeColumna.Moneda), new("Tarifa vigente %", TipoDeColumna.Porcentaje),
+        new("Base débitos", TipoDeColumna.MontoContable), new("Débitos", TipoDeColumna.MontoContable),
+        new("Base créditos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable),
+        new("Neto", TipoDeColumna.MontoContable), new("Tarifa vigente %", TipoDeColumna.Porcentaje),
         new("Cuenta", Clave: "_cuenta"),
     ];
 

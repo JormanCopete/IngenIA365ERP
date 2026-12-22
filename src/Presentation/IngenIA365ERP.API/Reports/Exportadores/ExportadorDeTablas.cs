@@ -330,7 +330,7 @@ public static class ExportadorDeTablas
         t.ColumnsDefinition(cols =>
         {
             if (conSeccion) cols.ConstantColumn(70);
-            foreach (var col in tabla.Columnas) cols.RelativeColumn(col.Ancho ?? (EsNumerica(col.Tipo) ? 2 : col.Tipo == TipoDeColumna.Fecha ? 2 : 3));
+            foreach (var col in tabla.Columnas) cols.RelativeColumn(DisenoDeInformeCompuesto.AnchoDe(col));
         });
         t.Header(h =>
         {

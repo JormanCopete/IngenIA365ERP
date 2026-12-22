@@ -257,7 +257,7 @@ public sealed class TrialBalanceQueryHandler(
     public static readonly IReadOnlyList<ColumnaExportable> ColumnasPorNaturaleza =
     [
         new("Código"), new("Nombre"), new("Naturaleza"),
-        new("Saldo inicial", TipoDeColumna.Moneda), new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda), new("Saldo final", TipoDeColumna.Moneda),
+        new("Saldo inicial", TipoDeColumna.MontoContable), new("Débitos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable), new("Saldo final", TipoDeColumna.MontoContable),
         new("Nodo", Clave: LibrosQueries.ClaveNodo), new("Cuenta", Clave: LibrosQueries.ClaveCuenta),
     ];
 
@@ -268,9 +268,9 @@ public sealed class TrialBalanceQueryHandler(
     public static readonly IReadOnlyList<ColumnaExportable> ColumnasSeparadas =
     [
         new("Código"), new("Nombre"), new("Naturaleza"),
-        new("Saldo anterior débito", TipoDeColumna.Moneda), new("Saldo anterior crédito", TipoDeColumna.Moneda),
-        new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda),
-        new("Saldo final débito", TipoDeColumna.Moneda), new("Saldo final crédito", TipoDeColumna.Moneda),
+        new("Saldo anterior débito", TipoDeColumna.MontoContable), new("Saldo anterior crédito", TipoDeColumna.MontoContable),
+        new("Débitos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable),
+        new("Saldo final débito", TipoDeColumna.MontoContable), new("Saldo final crédito", TipoDeColumna.MontoContable),
         new("Nodo", Clave: LibrosQueries.ClaveNodo), new("Cuenta", Clave: LibrosQueries.ClaveCuenta),
     ];
 
@@ -429,7 +429,7 @@ public sealed class GeneralLedgerQueryHandler(
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Código"), new("Nombre"),
-        new("Saldo anterior", TipoDeColumna.Moneda), new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda), new("Nuevo saldo", TipoDeColumna.Moneda),
+        new("Saldo anterior", TipoDeColumna.MontoContable), new("Débitos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable), new("Nuevo saldo", TipoDeColumna.MontoContable),
         new("Nodo", Clave: LibrosQueries.ClaveNodo), new("Cuenta", Clave: LibrosQueries.ClaveCuenta),
     ];
 
@@ -480,7 +480,7 @@ public sealed class JournalQueryHandler(
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Fecha", TipoDeColumna.Fecha), new("Comprobante"), new("Cuenta"), new("Nombre cuenta"), new("Tercero"), new("Documento cruce"), new("Detalle"),
-        new("Débito", TipoDeColumna.Moneda), new("Crédito", TipoDeColumna.Moneda),
+        new("Débito", TipoDeColumna.MontoContable), new("Crédito", TipoDeColumna.MontoContable),
         new("Comprobante (id)", Clave: LibrosQueries.ClaveComprobante),
     ];
 
@@ -555,7 +555,7 @@ public sealed class VoucherListQueryHandler(
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Fecha", TipoDeColumna.Fecha), new("Tipo"), new("Número", TipoDeColumna.Entero), new("Descripción"), new("Origen"), new("Estado"),
-        new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda), new("Registró"), new("Contabilizó"),
+        new("Débitos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable), new("Registró"), new("Contabilizó"),
         new("Comprobante (id)", Clave: LibrosQueries.ClaveComprobante),
     ];
 
