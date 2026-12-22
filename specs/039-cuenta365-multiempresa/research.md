@@ -122,13 +122,16 @@ versión nueva se vuelve a pedir. **Un abogado debe revisar esos textos antes de
 
 Ligar usa el mismo recorrido de la activación: señuelos, código al contacto que **la empresa** tiene y textos de la empresa. Si el documento ya
 tiene cuenta, se ofrece unir. Unir pide lo mismo que ingresar en la otra: su clave y un código. Sobrevive la que tiene documento; dos con
-documento no se unen, porque son dos personas. Las categorías iniciales se funden; lo demás pasa entero.
+documento no se unen, porque son dos personas. Las categorías iniciales se funden; lo demás pasa entero. Se cierran las sesiones y los equipos
+sólo de la cuenta que desaparece, que queda sin ningún dato de la persona; si la sesión era de ella, se abre una en la que queda y el equipo
+conserva la confianza que tenía.
 
 ## R15 · Eliminar la cuenta (FR-011)
 
 La clave confirma. Se cierran sesiones, equipos y avisos, y corre un plazo de 30 días (configurable, nunca más). En ese plazo ingresar sólo
 sirve para recuperarla o salir. Después un trabajo suprime: quedan los pagos, la auditoría y la constancia de los textos aceptados, sobre una
-cuenta sin nombre, documento ni contacto. El enlace que pide Google es `/cuenta/eliminar`, visible sin ingresar.
+cuenta sin nombre, documento ni contacto. También se cambian los resúmenes del documento y del correo que guardan los códigos: un resumen de un
+número corto se adivina probando. El enlace que pide Google es `/cuenta/eliminar`, visible sin ingresar.
 
 ## R16 · Mis finanzas (FR-022 a FR-030)
 

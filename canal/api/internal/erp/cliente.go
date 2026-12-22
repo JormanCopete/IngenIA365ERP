@@ -100,10 +100,20 @@ type Opcion struct {
 	Content *string `json:"content,omitempty"`
 }
 
-// Plataforma son los enlaces y páginas de la plataforma: los de la zona pública y los de la personal.
+// Plataforma son las funciones, enlaces y páginas de la plataforma, por zona, y sus textos legales vigentes.
 type Plataforma struct {
 	Public   []Opcion `json:"public"`
 	Personal []Opcion `json:"personal"`
+	// LegalTexts: nil = un ERP anterior a la M2.
+	LegalTexts []TextoDeLaPlataforma `json:"legalTexts"`
+}
+
+// TextoDeLaPlataforma es la versión vigente de un texto legal de IngenIA365. Kind: Terms o DataPolicy.
+type TextoDeLaPlataforma struct {
+	Kind        string    `json:"kind"`
+	Version     int       `json:"version"`
+	Content     string    `json:"content"`
+	PublishedAt time.Time `json:"publishedAt"`
 }
 
 // MarcaDeCooperativa es el logo y los colores de la cooperativa.

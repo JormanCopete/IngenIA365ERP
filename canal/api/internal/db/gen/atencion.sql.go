@@ -101,7 +101,8 @@ func (q *Queries) CountLoginsOfTenant(ctx context.Context, arg CountLoginsOfTena
 }
 
 const countOpenSessionsOfAccount = `-- name: CountOpenSessionsOfAccount :one
-SELECT count(*) FROM sessions WHERE account_id = $1 AND ended_at IS NULL AND expires_at > $2::timestamptz
+SELECT count(*) FROM sessions
+WHERE account_id = $1 AND ended_at IS NULL AND (expires_at > $2::timestamptz OR personal_expires_at > $2::timestamptz)
 `
 
 type CountOpenSessionsOfAccountParams struct {

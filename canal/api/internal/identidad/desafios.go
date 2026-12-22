@@ -27,6 +27,10 @@ const (
 	propositoRecuperacion = "recovery"
 	propositoContacto     = "contact_change"
 	propositoPago         = "payment"
+	// De la cuenta personal (feature 039).
+	propositoRegistro = "register"
+	propositoLigar    = "link_document"
+	propositoUnir     = "merge"
 )
 
 // Un desafío abierto se puede usar media hora; cada código vive 5 minutos desde que se envía.
@@ -134,14 +138,10 @@ func (s *Servicio) enviarCodigo(proposito string) http.HandlerFunc {
 			return
 		}
 		defer s.igualar(ctx, inicio)
-		if proposito == propositoContacto || proposito == propositoPago {
-			// El cambio de contacto y el código de pago son de la cuenta de la sesión: nadie más reenvía su código.
-			activa, ok := SesionDe(ctx)
-			d, err := s.q.GetChallenge(ctx, cuerpo.ChallengeID)
-			if !ok || err != nil || d.AccountID == nil || *d.AccountID != activa.CuentaID {
-				sobre.Escribir(w, ErrDesafioVencido)
-				return
-			}
+		// Los que nacen con sesión son de su cuenta: nadie más reenvía su código.
+		if deLaSesion(proposito) && !s.esDeLaSesion(ctx, cuerpo.ChallengeID) {
+			sobre.Escribir(w, ErrDesafioVencido)
+			return
 		}
 		resp, e := s.despachar(ctx, cuerpo.ChallengeID, proposito, mensajeria.Canal(cuerpo.Channel))
 		if e != nil {
@@ -150,6 +150,31 @@ func (s *Servicio) enviarCodigo(proposito string) http.HandlerFunc {
 		}
 		sobre.JSON(w, http.StatusAccepted, resp)
 	}
+}
+
+func deLaSesion(proposito string) bool {
+	switch proposito {
+	case propositoContacto, propositoPago, propositoLigar, propositoUnir:
+		return true
+	}
+	return false
+}
+
+// esDeLaSesion dice si el desafío lo pidió la cuenta de la sesión. En una unión el código va a la otra cuenta: cuenta quien la pidió.
+func (s *Servicio) esDeLaSesion(ctx context.Context, desafio uuid.UUID) bool {
+	activa, ok := SesionDe(ctx)
+	if !ok {
+		return false
+	}
+	d, err := s.q.GetChallenge(ctx, desafio)
+	if err != nil {
+		return false
+	}
+	pidio := d.AccountID
+	if d.Purpose == propositoUnir {
+		pidio = d.RequesterAccountID
+	}
+	return pidio != nil && *pidio == activa.CuentaID
 }
 
 // despachar genera el código del desafío y lo envía por el canal. Un señuelo guarda un código imposible y no envía nada.
@@ -175,9 +200,16 @@ func (s *Servicio) despachar(ctx context.Context, id uuid.UUID, proposito string
 	if canal == mensajeria.SMS && !s.o.Mensajero.Disponible(mensajeria.SMS) {
 		return RespuestaDeEnvio{}, ErrCanalNoDisponible
 	}
+	if canal == mensajeria.SMS && d.ContactField != nil && *d.ContactField == "email" {
+		// Se buscó con el correo: sólo por ahí, exista o no la cuenta.
+		return RespuestaDeEnvio{}, ErrCanalNoDisponible
+	}
 
 	vence := ahora.Add(VidaDelCodigo)
 	if d.Decoy {
+		if d.Purpose == propositoRegistro {
+			return s.despacharCorreoRegistrado(ctx, d, vence)
+		}
 		_, hash, err := NuevoSecreto()
 		if err == nil {
 			err = s.q.SetChallengeCode(ctx, gen.SetChallengeCodeParams{ID: d.ID, Channel: ptr(string(canal)), CodeHash: hash, ExpiresAt: vence})
@@ -185,6 +217,10 @@ func (s *Servicio) despachar(ctx context.Context, id uuid.UUID, proposito string
 		if err != nil {
 			s.o.Logger.ErrorContext(ctx, "no se pudo preparar el desafío", "error", err)
 			return RespuestaDeEnvio{}, sobre.ErrInesperado
+		}
+		if d.ContactValue != nil {
+			// La persona escribió el correo: la máscara es la suya.
+			return RespuestaDeEnvio{SentTo: enmascararCorreo(*d.ContactValue), ExpiresAt: vence}, nil
 		}
 		return RespuestaDeEnvio{SentTo: mascaraSenuelo(s.canalesSenuelo(d.DocumentKey), canal), ExpiresAt: vence}, nil
 	}
@@ -227,7 +263,12 @@ func (s *Servicio) despachar(ctx context.Context, id uuid.UUID, proposito string
 // esa cooperativa encendió el SMS.
 func (s *Servicio) destinoDelCodigo(ctx context.Context, d gen.OtpChallenge, canal mensajeria.Canal) (string, string, bool, *sobre.Error) {
 	switch d.Purpose {
-	case propositoActivacion:
+	case propositoRegistro:
+		if d.ContactValue == nil || canal != mensajeria.Correo {
+			return "", "", false, ErrCanalNoDisponible
+		}
+		return *d.ContactValue, nombreDeLaPlataforma, false, nil
+	case propositoActivacion, propositoLigar:
 		if d.TenantID == nil || d.PersonPublicID == nil {
 			return "", "", false, ErrDesafioVencido
 		}
@@ -276,6 +317,9 @@ func (s *Servicio) destinoDelCodigo(ctx context.Context, d gen.OtpChallenge, can
 	}
 }
 
+// nombreDeLaPlataforma firma los códigos de una cuenta que no es de ninguna entidad.
+const nombreDeLaPlataforma = "IngenIA365"
+
 // cooperativaDeLaCuenta: el nombre de la entidad validadora de la cuenta (firma los mensajes) y si tiene SMS.
 func (s *Servicio) cooperativaDeLaCuenta(ctx context.Context, cuenta *uuid.UUID) (string, bool) {
 	if cuenta == nil {
@@ -285,7 +329,10 @@ func (s *Servicio) cooperativaDeLaCuenta(ctx context.Context, cuenta *uuid.UUID)
 	if err != nil {
 		return "tu entidad", false
 	}
-	coop, err := s.q.GetTenantByID(ctx, c.ValidatingTenantID)
+	if c.ValidatingTenantID == nil {
+		return nombreDeLaPlataforma, false
+	}
+	coop, err := s.q.GetTenantByID(ctx, *c.ValidatingTenantID)
 	if err != nil {
 		return "tu entidad", false
 	}

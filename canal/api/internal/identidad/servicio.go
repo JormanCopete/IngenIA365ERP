@@ -62,6 +62,10 @@ type Opciones struct {
 	CookiesSeguras bool
 	// TiempoMinimo de las respuestas que no deben delatar si existe la persona (FR-018). 0 = 900 ms.
 	TiempoMinimo time.Duration
+	// DiasDeSesionPersonal: cuánto queda abierta la zona personal en un equipo donde la persona lo pidió (feature 039, R10). 0 = nunca.
+	DiasDeSesionPersonal int
+	// DiasParaArrepentirse: el plazo antes de suprimir una cuenta que se pidió eliminar (R15). 0 = 30.
+	DiasParaArrepentirse int
 	// Passkeys: RP ID (el host del canal) y orígenes admitidos. Vacío = sin passkeys.
 	RPID     string
 	Origenes []string
@@ -85,6 +89,9 @@ func Nuevo(o Opciones) (*Servicio, error) {
 	}
 	if o.Logger == nil {
 		o.Logger = slog.Default()
+	}
+	if o.DiasParaArrepentirse == 0 {
+		o.DiasParaArrepentirse = 30
 	}
 	if o.TiempoMinimo == 0 {
 		o.TiempoMinimo = 900 * time.Millisecond

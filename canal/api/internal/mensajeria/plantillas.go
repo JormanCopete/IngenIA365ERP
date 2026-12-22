@@ -11,6 +11,9 @@ const (
 	ParaRecuperar        Proposito = "recovery"
 	ParaCambiarContacto  Proposito = "contact_change"
 	ParaPagar            Proposito = "payment"
+	ParaRegistrar        Proposito = "register"
+	ParaLigarDocumento   Proposito = "link_document"
+	ParaUnir             Proposito = "merge"
 )
 
 // MensajeDeCodigo arma el mensaje del código. cooperativa es el nombre que la persona reconoce; el texto no nombra
@@ -22,6 +25,9 @@ func MensajeDeCodigo(canal Canal, destino, cooperativa string, p Proposito, codi
 		ParaRecuperar:        "recuperar tu clave",
 		ParaCambiarContacto:  "confirmar tu nuevo dato de contacto",
 		ParaPagar:            "confirmar un pago en línea",
+		ParaRegistrar:        "crear tu cuenta",
+		ParaLigarDocumento:   "ligar tu documento a tu cuenta",
+		ParaUnir:             "unir tus dos cuentas",
 	}[p]
 	if canal == SMS {
 		return Mensaje{Canal: SMS, Destino: destino,
@@ -60,4 +66,40 @@ func AvisoDeContactoCambiado(canal Canal, destino, dato string) Mensaje {
 		texto = fmt.Sprintf("El %s de tu cuenta de Cuenta365 cambió. Si no fuiste tú, comunícate con tu entidad.", dato)
 	}
 	return Mensaje{Canal: canal, Destino: destino, Asunto: "Cambiaste un dato de contacto", Texto: texto}
+}
+
+// AvisoDeCuentaExistente: alguien pidió crear una cuenta con un correo que ya tiene una (feature 039, FR-006). En pantalla no se dice; el
+// dueño del correo sí lo sabe.
+func AvisoDeCuentaExistente(destino string) Mensaje {
+	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Ya tienes una cuenta en Cuenta365",
+		Texto: "Hola:\n\nAlguien pidió crear una cuenta en Cuenta365 con este correo, y ya tienes una. Ingresa con tu correo y tu clave; si no " +
+			"la recuerdas, usa «Olvidé mi clave».\n\nSi no fuiste tú, ignora este mensaje; tu cuenta sigue igual.\n"}
+}
+
+// AvisoDeEliminacion: la persona pidió eliminar su cuenta y hasta cuándo puede recuperarla (FR-011).
+func AvisoDeEliminacion(destino, hasta string) Mensaje {
+	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Vamos a eliminar tu cuenta",
+		Texto: fmt.Sprintf("Hola:\n\nPediste eliminar tu cuenta de Cuenta365. Cerramos tus sesiones y el %s borramos tus datos: no se pueden recuperar "+
+			"después.\n\nSi cambias de opinión, ingresa antes de esa fecha y toca «Recuperar mi cuenta». Si no fuiste tú, ingresa, recupérala y "+
+			"cambia tu clave enseguida.\n", hasta)}
+}
+
+// AvisoDeCuentaRecuperada: se arrepintió dentro del plazo.
+func AvisoDeCuentaRecuperada(destino string) Mensaje {
+	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Tu cuenta sigue activa",
+		Texto: "Hola:\n\nRecuperaste tu cuenta de Cuenta365 y no vamos a eliminar nada.\n\nSi no fuiste tú, cambia tu clave enseguida.\n"}
+}
+
+// AvisoDeUnion: dos cuentas de la misma persona quedaron en una (FR-008).
+func AvisoDeUnion(destino string) Mensaje {
+	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Uniste tus dos cuentas",
+		Texto: "Hola:\n\nTus dos cuentas de Cuenta365 quedaron en una sola, con lo que tenías anotado en las dos.\n\n" +
+			"Si no fuiste tú, cambia tu clave enseguida.\n"}
+}
+
+// AvisoDeDocumentoLigado: la cuenta quedó con el documento de la persona (FR-007).
+func AvisoDeDocumentoLigado(destino, entidad string) Mensaje {
+	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Ligaste tu documento a tu cuenta",
+		Texto: fmt.Sprintf("Hola:\n\nTu cuenta de Cuenta365 quedó con tu documento y ya ves en ella lo de %s.\n\n"+
+			"Si no fuiste tú, cambia tu clave enseguida.\n", entidad)}
 }

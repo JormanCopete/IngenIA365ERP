@@ -14,7 +14,7 @@ import (
 )
 
 const challengeByGrant = `-- name: ChallengeByGrant :one
-SELECT id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy, contact_field, contact_value, channel, destination_hash, code_hash, sends, attempts, created_at, expires_at, consumed_at, grant_hash, grant_expires_at, grant_used_at, ip FROM otp_challenges WHERE grant_hash = $1 FOR UPDATE
+SELECT id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy, contact_field, contact_value, channel, destination_hash, code_hash, sends, attempts, created_at, expires_at, consumed_at, grant_hash, grant_expires_at, grant_used_at, ip, requester_account_id FROM otp_challenges WHERE grant_hash = $1 FOR UPDATE
 `
 
 func (q *Queries) ChallengeByGrant(ctx context.Context, grantHash []byte) (OtpChallenge, error) {
@@ -44,6 +44,7 @@ func (q *Queries) ChallengeByGrant(ctx context.Context, grantHash []byte) (OtpCh
 		&i.GrantExpiresAt,
 		&i.GrantUsedAt,
 		&i.Ip,
+		&i.RequesterAccountID,
 	)
 	return i, err
 }
@@ -141,7 +142,7 @@ func (q *Queries) CountSmsByTenant(ctx context.Context, arg CountSmsByTenantPara
 }
 
 const deviceByCredential = `-- name: DeviceByCredential :one
-SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at FROM devices WHERE credential_hash = $1 AND revoked_at IS NULL
+SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at, keep_personal FROM devices WHERE credential_hash = $1 AND revoked_at IS NULL
 `
 
 func (q *Queries) DeviceByCredential(ctx context.Context, credentialHash []byte) (Device, error) {
@@ -160,12 +161,13 @@ func (q *Queries) DeviceByCredential(ctx context.Context, credentialHash []byte)
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.KeepPersonal,
 	)
 	return i, err
 }
 
 const deviceByWebauthnID = `-- name: DeviceByWebauthnID :one
-SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at FROM devices WHERE webauthn_id = $1 AND revoked_at IS NULL
+SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at, keep_personal FROM devices WHERE webauthn_id = $1 AND revoked_at IS NULL
 `
 
 func (q *Queries) DeviceByWebauthnID(ctx context.Context, webauthnID []byte) (Device, error) {
@@ -184,6 +186,7 @@ func (q *Queries) DeviceByWebauthnID(ctx context.Context, webauthnID []byte) (De
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.KeepPersonal,
 	)
 	return i, err
 }
@@ -382,7 +385,7 @@ func (q *Queries) FailChallengeAttempt(ctx context.Context, id uuid.UUID) error 
 }
 
 const getAccount = `-- name: GetAccount :one
-SELECT id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at, validating_tenant_id, password_changed_at, created_at, updated_at FROM accounts WHERE id = $1
+SELECT id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at, validating_tenant_id, password_changed_at, created_at, updated_at, login_email, adult_declared_at, merged_into FROM accounts WHERE id = $1
 `
 
 func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (Account, error) {
@@ -403,17 +406,20 @@ func (q *Queries) GetAccount(ctx context.Context, id uuid.UUID) (Account, error)
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LoginEmail,
+		&i.AdultDeclaredAt,
+		&i.MergedInto,
 	)
 	return i, err
 }
 
 const getAccountByDocument = `-- name: GetAccountByDocument :one
-SELECT id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at, validating_tenant_id, password_changed_at, created_at, updated_at FROM accounts WHERE document_type = $1 AND document_number = $2
+SELECT id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at, validating_tenant_id, password_changed_at, created_at, updated_at, login_email, adult_declared_at, merged_into FROM accounts WHERE document_type = $1 AND document_number = $2
 `
 
 type GetAccountByDocumentParams struct {
-	DocumentType   string
-	DocumentNumber string
+	DocumentType   *string
+	DocumentNumber *string
 }
 
 func (q *Queries) GetAccountByDocument(ctx context.Context, arg GetAccountByDocumentParams) (Account, error) {
@@ -434,12 +440,44 @@ func (q *Queries) GetAccountByDocument(ctx context.Context, arg GetAccountByDocu
 		&i.PasswordChangedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.LoginEmail,
+		&i.AdultDeclaredAt,
+		&i.MergedInto,
+	)
+	return i, err
+}
+
+const getAccountByLoginEmail = `-- name: GetAccountByLoginEmail :one
+SELECT id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at, validating_tenant_id, password_changed_at, created_at, updated_at, login_email, adult_declared_at, merged_into FROM accounts WHERE login_email = $1
+`
+
+func (q *Queries) GetAccountByLoginEmail(ctx context.Context, loginEmail *string) (Account, error) {
+	row := q.db.QueryRow(ctx, getAccountByLoginEmail, loginEmail)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.DocumentType,
+		&i.DocumentNumber,
+		&i.FirstNames,
+		&i.LastNames,
+		&i.Email,
+		&i.Mobile,
+		&i.PasswordHash,
+		&i.Status,
+		&i.ActivatedAt,
+		&i.ValidatingTenantID,
+		&i.PasswordChangedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.LoginEmail,
+		&i.AdultDeclaredAt,
+		&i.MergedInto,
 	)
 	return i, err
 }
 
 const getChallenge = `-- name: GetChallenge :one
-SELECT id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy, contact_field, contact_value, channel, destination_hash, code_hash, sends, attempts, created_at, expires_at, consumed_at, grant_hash, grant_expires_at, grant_used_at, ip FROM otp_challenges WHERE id = $1
+SELECT id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy, contact_field, contact_value, channel, destination_hash, code_hash, sends, attempts, created_at, expires_at, consumed_at, grant_hash, grant_expires_at, grant_used_at, ip, requester_account_id FROM otp_challenges WHERE id = $1
 `
 
 func (q *Queries) GetChallenge(ctx context.Context, id uuid.UUID) (OtpChallenge, error) {
@@ -469,12 +507,13 @@ func (q *Queries) GetChallenge(ctx context.Context, id uuid.UUID) (OtpChallenge,
 		&i.GrantExpiresAt,
 		&i.GrantUsedAt,
 		&i.Ip,
+		&i.RequesterAccountID,
 	)
 	return i, err
 }
 
 const getChallengeForUpdate = `-- name: GetChallengeForUpdate :one
-SELECT id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy, contact_field, contact_value, channel, destination_hash, code_hash, sends, attempts, created_at, expires_at, consumed_at, grant_hash, grant_expires_at, grant_used_at, ip FROM otp_challenges WHERE id = $1 FOR UPDATE
+SELECT id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy, contact_field, contact_value, channel, destination_hash, code_hash, sends, attempts, created_at, expires_at, consumed_at, grant_hash, grant_expires_at, grant_used_at, ip, requester_account_id FROM otp_challenges WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetChallengeForUpdate(ctx context.Context, id uuid.UUID) (OtpChallenge, error) {
@@ -504,6 +543,32 @@ func (q *Queries) GetChallengeForUpdate(ctx context.Context, id uuid.UUID) (OtpC
 		&i.GrantExpiresAt,
 		&i.GrantUsedAt,
 		&i.Ip,
+		&i.RequesterAccountID,
+	)
+	return i, err
+}
+
+const getDevice = `-- name: GetDevice :one
+SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at, keep_personal FROM devices WHERE id = $1
+`
+
+func (q *Queries) GetDevice(ctx context.Context, id uuid.UUID) (Device, error) {
+	row := q.db.QueryRow(ctx, getDevice, id)
+	var i Device
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Kind,
+		&i.Label,
+		&i.CredentialHash,
+		&i.WebauthnID,
+		&i.WebauthnCredential,
+		&i.BiometricEnabled,
+		&i.PushToken,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.RevokedAt,
+		&i.KeepPersonal,
 	)
 	return i, err
 }
@@ -559,24 +624,26 @@ func (q *Queries) GetThrottle(ctx context.Context, documentKey []byte) (LoginThr
 const insertAccount = `-- name: InsertAccount :exec
 INSERT INTO accounts (
     id, document_type, document_number, first_names, last_names, email, mobile, password_hash, status, activated_at,
-    validating_tenant_id, password_changed_at
+    validating_tenant_id, password_changed_at, login_email, adult_declared_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, 'active', $9,
-    $10, $9
+    $10, $9, $11, $12
 )
 `
 
 type InsertAccountParams struct {
 	ID                 uuid.UUID
-	DocumentType       string
-	DocumentNumber     string
+	DocumentType       *string
+	DocumentNumber     *string
 	FirstNames         string
 	LastNames          string
 	Email              *string
 	Mobile             *string
 	PasswordHash       string
 	ActivatedAt        time.Time
-	ValidatingTenantID uuid.UUID
+	ValidatingTenantID *uuid.UUID
+	LoginEmail         *string
+	AdultDeclaredAt    *time.Time
 }
 
 func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) error {
@@ -591,6 +658,8 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) er
 		arg.PasswordHash,
 		arg.ActivatedAt,
 		arg.ValidatingTenantID,
+		arg.LoginEmail,
+		arg.AdultDeclaredAt,
 	)
 	return err
 }
@@ -621,28 +690,29 @@ func (q *Queries) InsertCeremony(ctx context.Context, arg InsertCeremonyParams) 
 const insertChallenge = `-- name: InsertChallenge :exec
 INSERT INTO otp_challenges (
     id, purpose, account_id, document_key, document_type, document_number, tenant_id, person_public_id, decoy,
-    contact_field, contact_value, created_at, expires_at, ip
+    contact_field, contact_value, created_at, expires_at, ip, requester_account_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9,
-    $10, $11, $12, $13, $14
+    $10, $11, $12, $13, $14, $15
 )
 `
 
 type InsertChallengeParams struct {
-	ID             uuid.UUID
-	Purpose        string
-	AccountID      *uuid.UUID
-	DocumentKey    []byte
-	DocumentType   *string
-	DocumentNumber *string
-	TenantID       *uuid.UUID
-	PersonPublicID *uuid.UUID
-	Decoy          bool
-	ContactField   *string
-	ContactValue   *string
-	CreatedAt      time.Time
-	ExpiresAt      time.Time
-	Ip             *string
+	ID                 uuid.UUID
+	Purpose            string
+	AccountID          *uuid.UUID
+	DocumentKey        []byte
+	DocumentType       *string
+	DocumentNumber     *string
+	TenantID           *uuid.UUID
+	PersonPublicID     *uuid.UUID
+	Decoy              bool
+	ContactField       *string
+	ContactValue       *string
+	CreatedAt          time.Time
+	ExpiresAt          time.Time
+	Ip                 *string
+	RequesterAccountID *uuid.UUID
 }
 
 func (q *Queries) InsertChallenge(ctx context.Context, arg InsertChallengeParams) error {
@@ -661,6 +731,7 @@ func (q *Queries) InsertChallenge(ctx context.Context, arg InsertChallengeParams
 		arg.CreatedAt,
 		arg.ExpiresAt,
 		arg.Ip,
+		arg.RequesterAccountID,
 	)
 	return err
 }
@@ -703,7 +774,7 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 type InsertLegalAcceptanceParams struct {
 	ID         uuid.UUID
 	AccountID  uuid.UUID
-	TenantID   uuid.UUID
+	TenantID   *uuid.UUID
 	Kind       string
 	Version    int32
 	AcceptedAt time.Time
@@ -726,8 +797,10 @@ func (q *Queries) InsertLegalAcceptance(ctx context.Context, arg InsertLegalAcce
 }
 
 const insertSession = `-- name: InsertSession :exec
-INSERT INTO sessions (id, account_id, device_id, token_hash, tenant_id, inactivity_minutes, created_at, last_activity_at, expires_at, ip, user_agent)
-VALUES ($1, $2, $3, $4, NULL, $5, $6, $6, $7, $8, $9)
+INSERT INTO sessions (id, account_id, device_id, token_hash, tenant_id, inactivity_minutes, created_at, last_activity_at, expires_at,
+    personal_expires_at, ip, user_agent)
+VALUES ($1, $2, $3, $4, NULL, $5, $6, $6, $7,
+    $8, $9, $10)
 `
 
 type InsertSessionParams struct {
@@ -738,6 +811,7 @@ type InsertSessionParams struct {
 	InactivityMinutes int32
 	CreatedAt         time.Time
 	ExpiresAt         time.Time
+	PersonalExpiresAt *time.Time
 	Ip                *string
 	UserAgent         *string
 }
@@ -751,6 +825,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 		arg.InactivityMinutes,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+		arg.PersonalExpiresAt,
 		arg.Ip,
 		arg.UserAgent,
 	)
@@ -758,7 +833,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 }
 
 const listDevices = `-- name: ListDevices :many
-SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at FROM devices WHERE account_id = $1 AND revoked_at IS NULL ORDER BY last_seen_at DESC
+SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at, keep_personal FROM devices WHERE account_id = $1 AND revoked_at IS NULL ORDER BY last_seen_at DESC
 `
 
 func (q *Queries) ListDevices(ctx context.Context, accountID uuid.UUID) ([]Device, error) {
@@ -783,6 +858,7 @@ func (q *Queries) ListDevices(ctx context.Context, accountID uuid.UUID) ([]Devic
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.RevokedAt,
+			&i.KeepPersonal,
 		); err != nil {
 			return nil, err
 		}
@@ -795,8 +871,8 @@ func (q *Queries) ListDevices(ctx context.Context, accountID uuid.UUID) ([]Devic
 }
 
 const listOpenSessions = `-- name: ListOpenSessions :many
-SELECT id, account_id, device_id, token_hash, tenant_id, inactivity_minutes, created_at, last_activity_at, expires_at, ended_at, end_reason, ip, user_agent FROM sessions
-WHERE account_id = $1 AND ended_at IS NULL AND expires_at > $2::timestamptz
+SELECT id, account_id, device_id, token_hash, tenant_id, inactivity_minutes, created_at, last_activity_at, expires_at, ended_at, end_reason, ip, user_agent, personal_expires_at, reduced_at FROM sessions
+WHERE account_id = $1 AND ended_at IS NULL AND (expires_at > $2::timestamptz OR personal_expires_at > $2::timestamptz)
 ORDER BY last_activity_at DESC
 `
 
@@ -828,6 +904,8 @@ func (q *Queries) ListOpenSessions(ctx context.Context, arg ListOpenSessionsPara
 			&i.EndReason,
 			&i.Ip,
 			&i.UserAgent,
+			&i.PersonalExpiresAt,
+			&i.ReducedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -840,7 +918,7 @@ func (q *Queries) ListOpenSessions(ctx context.Context, arg ListOpenSessionsPara
 }
 
 const listWebauthnDevices = `-- name: ListWebauthnDevices :many
-SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at FROM devices WHERE account_id = $1 AND revoked_at IS NULL AND webauthn_id IS NOT NULL
+SELECT id, account_id, kind, label, credential_hash, webauthn_id, webauthn_credential, biometric_enabled, push_token, created_at, last_seen_at, revoked_at, keep_personal FROM devices WHERE account_id = $1 AND revoked_at IS NULL AND webauthn_id IS NOT NULL
 `
 
 func (q *Queries) ListWebauthnDevices(ctx context.Context, accountID uuid.UUID) ([]Device, error) {
@@ -865,6 +943,7 @@ func (q *Queries) ListWebauthnDevices(ctx context.Context, accountID uuid.UUID) 
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.RevokedAt,
+			&i.KeepPersonal,
 		); err != nil {
 			return nil, err
 		}
@@ -888,6 +967,40 @@ type LockThrottleParams struct {
 func (q *Queries) LockThrottle(ctx context.Context, arg LockThrottleParams) error {
 	_, err := q.db.Exec(ctx, lockThrottle, arg.LockedUntil, arg.DocumentKey)
 	return err
+}
+
+const loginEmailTaken = `-- name: LoginEmailTaken :one
+SELECT EXISTS (SELECT 1 FROM accounts WHERE login_email = $1 AND id <> $2)
+`
+
+type LoginEmailTakenParams struct {
+	LoginEmail *string
+	ID         uuid.UUID
+}
+
+func (q *Queries) LoginEmailTaken(ctx context.Context, arg LoginEmailTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, loginEmailTaken, arg.LoginEmail, arg.ID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const openSessionByToken = `-- name: OpenSessionByToken :one
+SELECT id, account_id, personal_expires_at FROM sessions WHERE token_hash = $1 AND ended_at IS NULL
+`
+
+type OpenSessionByTokenRow struct {
+	ID                uuid.UUID
+	AccountID         uuid.UUID
+	PersonalExpiresAt *time.Time
+}
+
+// La que trae la petición que abre otra: se cierra, para que no quede una vieja por cada ingreso.
+func (q *Queries) OpenSessionByToken(ctx context.Context, tokenHash []byte) (OpenSessionByTokenRow, error) {
+	row := q.db.QueryRow(ctx, openSessionByToken, tokenHash)
+	var i OpenSessionByTokenRow
+	err := row.Scan(&i.ID, &i.AccountID, &i.PersonalExpiresAt)
+	return i, err
 }
 
 const recordLoginFailure = `-- name: RecordLoginFailure :one
@@ -920,6 +1033,24 @@ func (q *Queries) RecordLoginFailure(ctx context.Context, arg RecordLoginFailure
 	return i, err
 }
 
+const reduceSession = `-- name: ReduceSession :execrows
+UPDATE sessions SET reduced_at = $1::timestamptz WHERE id = $2 AND ended_at IS NULL AND reduced_at IS NULL
+`
+
+type ReduceSessionParams struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+// Venció la completa: queda sólo la zona personal. No hay consulta que la devuelva a completa.
+func (q *Queries) ReduceSession(ctx context.Context, arg ReduceSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, reduceSession, arg.At, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeDevice = `-- name: RevokeDevice :execrows
 UPDATE devices SET revoked_at = $1::timestamptz WHERE id = $2 AND account_id = $3 AND revoked_at IS NULL
 `
@@ -939,7 +1070,7 @@ func (q *Queries) RevokeDevice(ctx context.Context, arg RevokeDeviceParams) (int
 }
 
 const sessionByToken = `-- name: SessionByToken :one
-SELECT s.id, s.account_id, s.device_id, s.token_hash, s.tenant_id, s.inactivity_minutes, s.created_at, s.last_activity_at, s.expires_at, s.ended_at, s.end_reason, s.ip, s.user_agent, a.document_type, a.document_number, a.status AS account_status
+SELECT s.id, s.account_id, s.device_id, s.token_hash, s.tenant_id, s.inactivity_minutes, s.created_at, s.last_activity_at, s.expires_at, s.ended_at, s.end_reason, s.ip, s.user_agent, s.personal_expires_at, s.reduced_at, a.document_type, a.document_number, a.status AS account_status
 FROM sessions s
 JOIN accounts a ON a.id = s.account_id
 WHERE s.token_hash = $1
@@ -959,8 +1090,10 @@ type SessionByTokenRow struct {
 	EndReason         *string
 	Ip                *string
 	UserAgent         *string
-	DocumentType      string
-	DocumentNumber    string
+	PersonalExpiresAt *time.Time
+	ReducedAt         *time.Time
+	DocumentType      *string
+	DocumentNumber    *string
 	AccountStatus     string
 }
 
@@ -981,6 +1114,8 @@ func (q *Queries) SessionByToken(ctx context.Context, tokenHash []byte) (Session
 		&i.EndReason,
 		&i.Ip,
 		&i.UserAgent,
+		&i.PersonalExpiresAt,
+		&i.ReducedAt,
 		&i.DocumentType,
 		&i.DocumentNumber,
 		&i.AccountStatus,
@@ -1031,6 +1166,35 @@ func (q *Queries) SetDeviceCredential(ctx context.Context, arg SetDeviceCredenti
 		arg.ID,
 		arg.AccountID,
 	)
+	return err
+}
+
+const setDeviceKeepPersonal = `-- name: SetDeviceKeepPersonal :exec
+UPDATE devices SET keep_personal = $1 WHERE id = $2 AND account_id = $3 AND revoked_at IS NULL
+`
+
+type SetDeviceKeepPersonalParams struct {
+	KeepPersonal bool
+	ID           uuid.UUID
+	AccountID    uuid.UUID
+}
+
+func (q *Queries) SetDeviceKeepPersonal(ctx context.Context, arg SetDeviceKeepPersonalParams) error {
+	_, err := q.db.Exec(ctx, setDeviceKeepPersonal, arg.KeepPersonal, arg.ID, arg.AccountID)
+	return err
+}
+
+const setSessionPersonal = `-- name: SetSessionPersonal :exec
+UPDATE sessions SET personal_expires_at = $1 WHERE id = $2 AND ended_at IS NULL AND reduced_at IS NULL
+`
+
+type SetSessionPersonalParams struct {
+	PersonalExpiresAt *time.Time
+	ID                uuid.UUID
+}
+
+func (q *Queries) SetSessionPersonal(ctx context.Context, arg SetSessionPersonalParams) error {
+	_, err := q.db.Exec(ctx, setSessionPersonal, arg.PersonalExpiresAt, arg.ID)
 	return err
 }
 
@@ -1111,16 +1275,18 @@ func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) erro
 }
 
 const updateAccountEmail = `-- name: UpdateAccountEmail :exec
-UPDATE accounts SET email = $1, updated_at = now() WHERE id = $2
+UPDATE accounts SET email = $1, login_email = $2, updated_at = now() WHERE id = $3
 `
 
 type UpdateAccountEmailParams struct {
-	Email *string
-	ID    uuid.UUID
+	Email      *string
+	LoginEmail *string
+	ID         uuid.UUID
 }
 
+// El de contacto y el de ingreso. El de ingreso va nulo si ya es de otra cuenta (LoginEmailTaken): esa persona sigue entrando con su documento.
 func (q *Queries) UpdateAccountEmail(ctx context.Context, arg UpdateAccountEmailParams) error {
-	_, err := q.db.Exec(ctx, updateAccountEmail, arg.Email, arg.ID)
+	_, err := q.db.Exec(ctx, updateAccountEmail, arg.Email, arg.LoginEmail, arg.ID)
 	return err
 }
 

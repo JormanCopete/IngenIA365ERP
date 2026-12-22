@@ -60,9 +60,9 @@ func TestAvisos(t *testing.T) {
 		t.Fatal(err)
 	}
 	cuenta := uuid.Must(uuid.NewV7())
-	correo := "ana@ejemplo.test"
-	if err := q.InsertAccount(ctx, gen.InsertAccountParams{ID: cuenta, DocumentType: "CC", DocumentNumber: "31000001", FirstNames: "Ana", Email: &correo,
-		PasswordHash: strings.Repeat("x", 60), ActivatedAt: ahora, ValidatingTenantID: coop.ID}); err != nil {
+	correo, tipo, numero := "ana@ejemplo.test", "CC", "31000001"
+	if err := q.InsertAccount(ctx, gen.InsertAccountParams{ID: cuenta, DocumentType: &tipo, DocumentNumber: &numero, FirstNames: "Ana", Email: &correo,
+		PasswordHash: strings.Repeat("x", 60), ActivatedAt: ahora, ValidatingTenantID: &coop.ID}); err != nil {
 		t.Fatal(err)
 	}
 	correos := &mensajeria.Memoria{}
@@ -105,6 +105,32 @@ func TestAvisos(t *testing.T) {
 		}
 		if m, ok := correos.Ultimo(correo); !ok || m.Asunto != "Nuevo ingreso" {
 			t.Fatalf("aviso de seguridad: %+v", m)
+		}
+	})
+
+	t.Run("a quien está eliminando su cuenta no se le recuerda nada", func(t *testing.T) {
+		estado := func(de, a string) {
+			if n, err := q.SetAccountStatus(ctx, gen.SetAccountStatusParams{ID: cuenta, FromStatus: de, Status: a}); err != nil || n != 1 {
+				t.Fatalf("estado: %d %v", n, err)
+			}
+		}
+		estado("active", "deleting")
+		defer estado("deleting", "active")
+		antes := len(correos.Enviados()) + len(pushes.Enviadas())
+		for _, clase := range []string{CuotaProxima, Presupuesto, Recurrente} {
+			if err := s.Enviar(ctx, ArgsEnviarAviso{Cuenta: cuenta, Clase: clase, Titulo: "x", Cuerpo: "y"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if n := len(correos.Enviados()) + len(pushes.Enviadas()); n != antes {
+			t.Errorf("salieron %d avisos", n-antes)
+		}
+		// Lo de un pago que ya hizo sí le llega.
+		if err := s.Enviar(ctx, ArgsEnviarAviso{Cuenta: cuenta, Clase: PagoRechazado, Titulo: "Tu pago no pasó", Cuerpo: "z"}); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(correos.Enviados()) + len(pushes.Enviadas()); n == antes {
+			t.Error("el resultado de un pago se avisa siempre")
 		}
 	})
 

@@ -62,7 +62,8 @@ opciones: siempre están.
   minúsculas), `adult_declared_at`, `merged_into`. `status` suma `deleting`, `deleted` y `merged`; las dos últimas no tienen datos personales.
   Una cuenta viva tiene documento o correo para ingresar.
 - `devices.keep_personal`: la persona pidió mantener abierta la zona personal en ese equipo.
-- `sessions`: `personal_expires_at` (nulo = sin nivel personal) y `reduced_at` (cuándo bajó; no vuelve a subir).
+- `sessions`: `personal_expires_at` (nulo = sin nivel personal) y `reduced_at` (cuándo bajó; no vuelve a subir). `tenant_id` queda como la
+  última empresa usada, para los indicadores y el orden del selector; una sesión reducida no la abre.
 - `otp_challenges`: propósitos `register`, `link_document` y `merge`; `requester_account_id` (quién pide unir).
 - `legal_acceptances.tenant_id` nulo = texto de la plataforma. `platform_legal_texts`: espejo del vigente, uno por tipo.
 - `account_deletions`: `account_id`, `requested_at`, `due_at` (máximo 30 días), `cancelled_at`, `completed_at`. Una abierta por cuenta.

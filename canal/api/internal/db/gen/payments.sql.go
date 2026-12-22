@@ -352,7 +352,7 @@ GROUP BY kind
 
 type LatestLegalAcceptancesParams struct {
 	AccountID uuid.UUID
-	TenantID  uuid.UUID
+	TenantID  *uuid.UUID
 }
 
 type LatestLegalAcceptancesRow struct {

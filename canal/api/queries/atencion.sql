@@ -8,7 +8,8 @@ SELECT * FROM enablements WHERE tenant_id = @tenant_id AND document_type = @docu
 SELECT created_at FROM sessions WHERE account_id = @account_id ORDER BY created_at DESC LIMIT 1;
 
 -- name: CountOpenSessionsOfAccount :one
-SELECT count(*) FROM sessions WHERE account_id = @account_id AND ended_at IS NULL AND expires_at > @at::timestamptz;
+SELECT count(*) FROM sessions
+WHERE account_id = @account_id AND ended_at IS NULL AND (expires_at > @at::timestamptz OR personal_expires_at > @at::timestamptz);
 
 -- name: EndAllAccountSessions :execrows
 UPDATE sessions SET ended_at = @at::timestamptz, end_reason = 'revoked' WHERE account_id = @account_id AND ended_at IS NULL;

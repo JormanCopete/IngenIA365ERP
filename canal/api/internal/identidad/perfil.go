@@ -85,8 +85,14 @@ func (s *Servicio) perfil(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	cuentaJSON := map[string]any{
-		"firstNames": cuenta.FirstNames, "lastNames": cuenta.LastNames, "documentType": cuenta.DocumentType,
-		"documentNumberMasked": enmascararDocumento(cuenta.DocumentNumber), "emailMasked": nil, "mobileMasked": nil,
+		"firstNames": cuenta.FirstNames, "lastNames": cuenta.LastNames, "hasDocument": activa.Documento.Tiene(), "documentType": cuenta.DocumentType,
+		"documentNumberMasked": nil, "emailMasked": nil, "mobileMasked": nil, "loginEmailMasked": nil,
+	}
+	if cuenta.DocumentNumber != nil {
+		cuentaJSON["documentNumberMasked"] = enmascararDocumento(*cuenta.DocumentNumber)
+	}
+	if cuenta.LoginEmail != nil {
+		cuentaJSON["loginEmailMasked"] = enmascararCorreo(*cuenta.LoginEmail)
 	}
 	if cuenta.Email != nil {
 		cuentaJSON["emailMasked"] = enmascararCorreo(*cuenta.Email)
@@ -94,13 +100,31 @@ func (s *Servicio) perfil(w http.ResponseWriter, r *http.Request) {
 	if cuenta.Mobile != nil {
 		cuentaJSON["mobileMasked"] = enmascararCelular(*cuenta.Mobile)
 	}
+	pendiente, err := s.q.PlatformLegalPending(ctx, cuenta.ID)
+	if err != nil {
+		s.fallo(w, r, "no se pudo saber si aceptó los textos de la plataforma", err)
+		return
+	}
+	personal, err := s.estadoPersonal(ctx, activa)
+	if err != nil {
+		s.fallo(w, r, "no se pudo leer el equipo de la sesión", err)
+		return
+	}
+	eliminacion, err := s.eliminacionDe(ctx, cuenta.ID)
+	if err != nil {
+		s.fallo(w, r, "no se pudo leer la eliminación de la cuenta", err)
+		return
+	}
 	sobre.JSON(w, http.StatusOK, map[string]any{
 		"account": cuentaJSON, "tenants": cooperativas, "tenant": elegida, "session": estadoDe(activa),
-		"passkeysAvailable": s.pasekey != nil,
+		"passkeysAvailable": s.pasekey != nil, "platformLegalPending": pendiente, "personal": personal, "deletion": eliminacion,
 	})
 }
 
 func (s *Servicio) cooperativasDe(ctx context.Context, doc Documento) ([]CooperativaDelAsociado, error) {
+	if !doc.Tiene() {
+		return []CooperativaDelAsociado{}, nil
+	}
 	filas, err := s.q.EnabledTenantsForDocument(ctx, gen.EnabledTenantsForDocumentParams{DocumentType: doc.Tipo, DocumentNumber: doc.Numero})
 	if err != nil {
 		return nil, err
@@ -234,7 +258,7 @@ func (s *Servicio) pedirCambioDeContacto(w http.ResponseWriter, r *http.Request)
 		sobre.Escribir(w, ErrContactoIgual)
 		return
 	}
-	llave := Documento{Tipo: cuenta.DocumentType, Numero: cuenta.DocumentNumber}.Llave()
+	llave := llaveDe(cuenta)
 	if e := s.limitarDesafios(ctx, llave); e != nil {
 		sobre.Escribir(w, e)
 		return
@@ -282,7 +306,15 @@ func (s *Servicio) confirmarCambioDeContacto(w http.ResponseWriter, r *http.Requ
 			campo, valor = *d.ContactField, *d.ContactValue
 			if campo == "email" {
 				anterior = cuenta.Email
-				err = q.UpdateAccountEmail(ctx, gen.UpdateAccountEmailParams{ID: cuenta.ID, Email: &valor})
+				var ingreso *string
+				if ingreso, err = correoParaIngresar(ctx, q, cuenta, &valor); err != nil {
+					return err
+				}
+				if ingreso == nil && cuenta.DocumentType == nil {
+					// Sin documento, el correo es con lo que entra: no puede ser el de otra cuenta.
+					return ErrCorreoEnUso
+				}
+				err = q.UpdateAccountEmail(ctx, gen.UpdateAccountEmailParams{ID: cuenta.ID, Email: &valor, LoginEmail: ingreso})
 			} else {
 				anterior = cuenta.Mobile
 				err = q.UpdateAccountMobile(ctx, gen.UpdateAccountMobileParams{ID: cuenta.ID, Mobile: &valor})
@@ -291,8 +323,9 @@ func (s *Servicio) confirmarCambioDeContacto(w http.ResponseWriter, r *http.Requ
 				return err
 			}
 			reportada := s.ahora()
-			cooperativas, err := q.EnabledTenantsForDocument(ctx, gen.EnabledTenantsForDocumentParams{DocumentType: cuenta.DocumentType,
-				DocumentNumber: cuenta.DocumentNumber})
+			// Sin documento no hay fila que coincida: no se avisa a nadie.
+			doc := documentoDe(cuenta.DocumentType, cuenta.DocumentNumber)
+			cooperativas, err := q.EnabledTenantsForDocument(ctx, gen.EnabledTenantsForDocumentParams{DocumentType: doc.Tipo, DocumentNumber: doc.Numero})
 			if err != nil {
 				return err
 			}
@@ -424,15 +457,19 @@ func (s *Servicio) dispositivos(w http.ResponseWriter, r *http.Request) {
 	for _, d := range ds {
 		dispositivos = append(dispositivos, map[string]any{
 			"id": d.ID, "kind": d.Kind, "label": d.Label, "createdAt": d.CreatedAt, "lastSeenAt": d.LastSeenAt,
-			"trusted": d.CredentialHash != nil, "passkey": d.WebauthnID != nil,
+			"trusted": d.CredentialHash != nil, "passkey": d.WebauthnID != nil, "keepPersonal": d.KeepPersonal,
 			"current": activa.DispositivoID != nil && *activa.DispositivoID == d.ID,
 		})
 	}
 	ahora := s.ahora()
 	sesiones := make([]map[string]any, 0, len(ss))
 	for _, x := range ss {
-		if !ahora.Before(x.LastActivityAt.Add(time.Duration(x.InactivityMinutes) * time.Minute)) {
-			continue // ya venció por inactividad; se termina en su siguiente uso
+		nivel := NivelCompleto
+		if x.ReducedAt != nil || !ahora.Before(x.ExpiresAt) || !ahora.Before(x.LastActivityAt.Add(time.Duration(x.InactivityMinutes)*time.Minute)) {
+			if x.PersonalExpiresAt == nil || !ahora.Before(*x.PersonalExpiresAt) {
+				continue // ya venció; se termina en su siguiente uso
+			}
+			nivel = NivelPersonal
 		}
 		etiqueta := "Sesión"
 		if x.UserAgent != nil {
@@ -440,7 +477,7 @@ func (s *Servicio) dispositivos(w http.ResponseWriter, r *http.Request) {
 		}
 		sesiones = append(sesiones, map[string]any{
 			"id": x.ID, "deviceId": x.DeviceID, "label": etiqueta, "createdAt": x.CreatedAt, "lastActivityAt": x.LastActivityAt,
-			"current": x.ID == activa.ID,
+			"current": x.ID == activa.ID, "level": nivel,
 		})
 	}
 	sobre.JSON(w, http.StatusOK, map[string]any{"devices": dispositivos, "sessions": sesiones})

@@ -56,7 +56,7 @@ func (s *Servicio) BuscarIntentos(ctx context.Context, cooperativa uuid.UUID, ti
 		}
 		filas = append(filas, a)
 	case tipoDocumento != "" && documento != "":
-		cuenta, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: tipoDocumento, DocumentNumber: documento})
+		cuenta, err := s.q.GetAccountByDocument(ctx, gen.GetAccountByDocumentParams{DocumentType: &tipoDocumento, DocumentNumber: &documento})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return []IntentoInterno{}, nil
 		}

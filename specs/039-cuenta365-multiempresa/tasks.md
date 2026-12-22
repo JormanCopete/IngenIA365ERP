@@ -74,22 +74,22 @@ Contratos en [contracts/cuenta-y-finanzas.md](contracts/cuenta-y-finanzas.md); d
 
 ## Fase 3 · Canal: la cuenta
 
-- [ ] T038 `00009_cuenta_personal.sql`, consultas, espejo de los textos y variables
-- [ ] T039 Cuenta sin documento e ingreso y recuperación con correo
-- [ ] T040 Registro gratuito
-- [ ] T041 Sesión con nivel personal, `unlock` y `PUT /session/personal`
-- [ ] T042 Textos de la plataforma y mayoría de edad
-- [ ] T043 Ligar documento y unir cuentas
-- [ ] T044 Eliminar, recuperar y trabajo de supresión
-- [ ] T045 [P] Pruebas: respuestas iguales, documento ajeno, sesión que no sube, supresión
+- [x] T038 `00009_cuenta_personal.sql`, consultas, espejo de los textos y variables
+- [x] T039 Cuenta sin documento e ingreso y recuperación con correo
+- [x] T040 Registro gratuito
+- [x] T041 Sesión con nivel personal, `unlock` y `PUT /session/personal`
+- [x] T042 Textos de la plataforma y mayoría de edad
+- [x] T043 Ligar documento y unir cuentas
+- [x] T044 Eliminar, recuperar y trabajo de supresión
+- [x] T045 [P] Pruebas: respuestas iguales, documento ajeno, sesión que no sube, supresión
 
 ## Fase 4 · Canal: Mis finanzas
 
-- [ ] T046 `00010_finanzas.sql` y consultas
-- [ ] T047 Catálogo, movimientos, resumen y presupuestos con aviso único
-- [ ] T048 Recurrentes y su trabajo diario
-- [ ] T049 Exportar a hoja de cálculo
-- [ ] T050 [P] Pruebas: cifras a mano, fechas, aislamiento entre cuentas, repetición
+- [x] T046 `00010_finanzas.sql` y consultas
+- [x] T047 Catálogo, movimientos, resumen y presupuestos con aviso único
+- [x] T048 Recurrentes y su trabajo de cada hora
+- [x] T049 Exportar a hoja de cálculo
+- [x] T050 [P] Pruebas: cifras a mano, fechas, aislamiento entre cuentas, repetición
 
 ## Fase 5 · Web y app
 
