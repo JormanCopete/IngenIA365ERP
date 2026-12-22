@@ -50,6 +50,15 @@ public class PaymentOrder : AuditableEntity, IngenIA365ERP.Domain.Common.IDocume
 
     public string OriginOrderNumber { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Feature 039: en la orden de una factura de proveedor, el número con que la factura quedó en la cuenta por pagar (el del proveedor). Nulo en las demás y
+    /// en las recibidas antes: ésas siguen pagándose con <see cref="OriginOrderNumber"/>.
+    /// </summary>
+    public string? CrossDocumentNumber { get; set; }
+
+    /// <summary>El documento cruce con que se cancela la deuda.</summary>
+    public string CruceDelPago => string.IsNullOrWhiteSpace(CrossDocumentNumber) ? OriginOrderNumber : CrossDocumentNumber;
+
     /// <summary>El <c>OrdenDeGiroEmitida</c> que la trajo (el <c>OrderMessagePublicId</c> del resultado); nulo en las órdenes de Recaudo, que no usan mensaje.</summary>
     public Guid? OriginMessagePublicId { get; set; }
 

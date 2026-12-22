@@ -1927,6 +1927,9 @@ public static class ManualCatalogo
                 P("Compras → Notas de proveedor", null, "/compras/notas-proveedor", "Abrir Notas"),
                 P("Nueva nota", "Factura, clase, líneas y si cambia el costo de lo recibido. «Guardar y calcular impuestos» trae los impuestos y retenciones de la foto de la factura en proporción."),
                 P("Confirmar la nota", "La nota crédito no pasa de lo que queda de la factura."),
+                P("Contra una factura anterior", "Si la mercancía devuelta se compró en el sistema anterior, la factura aparece en la lista cuando ya tiene una devolución. Se escribe la cantidad que acredita el proveedor y el IVA y la retención salen en proporción a los de esa factura."),
+                P("Leerla del XML", "El XML de la nota crédito del proveedor trae su número, su CUDE, la fecha y la factura que corrige."),
+                P("El saldo a favor", "La nota baja primero lo que se debe de su factura; lo que sobra queda en Tesorería → Saldos a favor de proveedores.", "/tesoreria/saldos-a-favor-de-proveedores", "Abrir Saldos a favor"),
                 P("Anular", "Con Inventory.Purchases.Void."),
             ],
             ["nota credito", "nota debito", "proveedor", "descuento", "devolucion en valor"],
@@ -1934,11 +1937,13 @@ public static class ManualCatalogo
             ["compras-facturas-proveedor"], [], TipoDeTema.Proceso));
 
         t.Add(Proceso("compras-devoluciones", "Devoluciones a proveedor", Modulos.Compras, "/compras/devoluciones",
-            "La devolución se arma desde las líneas de una recepción confirmada con lo devolvible (recibido menos lo ya devuelto) y sale al costo con que entró.",
+            "La devolución se arma desde una recepción confirmada (sale al costo con que entró) o desde una factura del sistema anterior (sale a su precio neto), y sigue con la nota crédito del proveedor.",
             [
                 P("Compras → Devoluciones", null, "/compras/devoluciones", "Abrir Devoluciones"),
                 P("Nueva devolución", "Elegí la recepción; las cantidades van en la unidad de la recepción. «Guardar» deja el borrador con sus avisos."),
-                P("Confirmar la devolución", "La diferencia entre el costo de entrada y el promedio la registra el sistema como ajuste de costo."),
+                P("De una factura anterior", "En «Se devuelve de» elija «Factura anterior», el proveedor y la bodega. Si la factura no está, «Digitar factura anterior» (o léala de su XML). «Devolver de ésta» trae sus líneas; se pueden juntar varias facturas del mismo proveedor."),
+                P("Confirmar la devolución (F10)", "La diferencia entre el costo de salida y el promedio la registra el sistema como ajuste de costo."),
+                P("Registrar la nota crédito", "Al confirmar, F10 abre la nota prellenada. Mientras no se registre, la lista dice «Pendiente de nota».", "/compras/notas-proveedor", "Abrir Notas"),
             ],
             ["devolucion", "proveedor", "recepcion", "costo"],
             ["Permiso Inventory.Purchases.View; para registrar, Inventory.Purchases.Create."],
@@ -2448,6 +2453,17 @@ public static class ManualCatalogo
             ],
             ["cheque", "girar", "anular", "chequera", "banco", "beneficiario"], ["Tesorería activada.", "Cuenta bancaria y chequera registradas."],
             ["facturas-de-tesoreria", "maestros-bancos"], [], TipoDeTema.Proceso));
+
+        t.Add(Proceso("saldos-a-favor-de-proveedores", "Saldos a favor de proveedores", Modulos.Tesoreria, "/tesoreria/saldos-a-favor-de-proveedores",
+            "Lo que un proveedor quedó debiendo por una nota crédito —lo que no alcanzó a bajar de su propia factura—, y en qué facturas se ha usado.",
+            [
+                P("Tesorería → Saldos a favor de proveedores", "Cada saldo dice de qué nota y de qué factura nació, cuánto se ha usado y cuánto queda.", "/tesoreria/saldos-a-favor-de-proveedores", "Abrir Saldos a favor"),
+                P("Aplicarlo a una factura", "En «Pagar lo causado», en la Bandeja de pagos o aquí, «Aplicar…»: se elige la factura o cuenta del mismo proveedor y cuánto. Baja lo que se gira; si queda en cero, la orden se cierra sin giro.", "/tesoreria/pagar-lo-causado", "Abrir Pagar lo causado"),
+                P("Retirar una aplicación", "Con motivo, mientras el pago no haya salido: el saldo vuelve a estar disponible."),
+            ],
+            ["saldo a favor", "proveedor", "nota credito", "devolucion", "cruzar", "aplicar saldo"],
+            ["Permiso Treasury.Payables.View; para aplicar o retirar, Treasury.Payables.ApplyCredit."],
+            ["compras-notas-proveedor", "facturas-de-tesoreria"], [], TipoDeTema.Proceso));
 
         // Feature 034 (2026-12-03): Cuentas por pagar se unificó en la Bandeja de pagos; la ruta vieja redirige. El slug se conserva por los enlaces.
         t.Add(Proceso("facturas-de-tesoreria", "Bandeja de pagos", Modulos.Tesoreria, "/tesoreria/bandeja",

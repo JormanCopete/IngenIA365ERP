@@ -42,7 +42,8 @@ public static class ColisionDeFacturaDeProveedor
                 .Select(d => d.DocumentId).FirstOrDefaultAsync(ct);
             if (mismoCufe != 0) return await CufeDuplicadoAsync(db, mismoCufe, ct);
         }
-        return null;
+        // Feature 039: tampoco se registra como compra una factura que ya está como factura anterior.
+        return await ColisionDeFacturaAnterior.DeLaCompraAsync(db, detalle, ct);
     }
 
     /// <summary>¿La excepción es la violación de uno de los dos índices?</summary>

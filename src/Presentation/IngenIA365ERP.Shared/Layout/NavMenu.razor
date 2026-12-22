@@ -840,13 +840,13 @@
         @* Feature 015, US10 (T0147; FR-162): el grupo «Tesorería» nace con las cuentas bancarias propias y la ejecución de órdenes de giro. *@
         <NavMenuGroup Icon="e-repeat" Title="Tesorería" Expanded="SidebarOpen">
             <NavMenuSubgroup Title="Giros">
-                @* Feature 030: el egreso en una pantalla y la bandeja que dice en qué va cada pago. *@
+                @* Features 030, 034 y 039: el egreso en una pantalla, pagar lo ya causado (también lo pagado por PSE o débito) y los saldos a favor. *@
                 <PermissionGate Required="Treasury.Payables.Pay">
                     <NavLink href="/tesoreria/egresos" class="nav-subitem">Egreso directo</NavLink>
-                </PermissionGate>
-                @* Feature 034 (2026-12-04): pagar lo ya causado en una ventana (también lo ya pagado por PSE o débito). *@
-                <PermissionGate Required="Treasury.Payables.Pay">
                     <NavLink href="/tesoreria/pagar-lo-causado" class="nav-subitem">Pagar lo causado</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Treasury.Payables.View">
+                    <NavLink href="/tesoreria/saldos-a-favor-de-proveedores" class="nav-subitem">Saldos a favor de proveedores</NavLink>
                 </PermissionGate>
                 <PermissionGate Required="Treasury.Orders.View">
                     <NavLink href="/tesoreria/bandeja" class="nav-subitem">Bandeja de pagos</NavLink>

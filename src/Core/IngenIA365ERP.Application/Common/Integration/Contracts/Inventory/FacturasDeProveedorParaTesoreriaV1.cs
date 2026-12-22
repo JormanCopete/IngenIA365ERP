@@ -82,6 +82,14 @@ public sealed record NotaDeProveedorPorPagarV1
 
     public string InvoiceNumber { get; init; } = string.Empty;
 
+    /// <summary>Feature 039 (aditivo): el número con que la factura está en la cuenta por pagar (documento cruce). Nulo en lo emitido antes.</summary>
+    public string? InvoiceCrossNumber { get; init; }
+
+    /// <summary>
+    /// Feature 039 (aditivo): la factura es anterior al ERP y nunca dejó orden en Tesorería: lo que aún se deba está en la apertura contable.
+    /// </summary>
+    public bool IsPriorInvoice { get; init; }
+
     /// <summary>El número de la nota del proveedor (o el propio, en la nota de ajuste del soporte).</summary>
     public string SupplierDocumentNumber { get; init; } = string.Empty;
 

@@ -203,6 +203,10 @@ avisa los días que diga el parámetro «Compras.DiasAlertaEventosRadian».
 2. Las cantidades van en la unidad de la recepción. «Guardar» deja el borrador con sus avisos.
 3. «Confirmar la devolución». Sale al costo con que entró; la diferencia contra el costo promedio la registra el sistema
    como ajuste de costo.
+4. Si el proveedor ya facturó, **F10** abre su nota crédito prellenada; mientras falte, la lista dice «Pendiente de nota».
+
+También se devuelve contra una factura del sistema anterior, y lo que quede a favor se usa en Tesorería:
+[comercial-devolucion-a-proveedor.md](comercial-devolucion-a-proveedor.md).
 
 ### Cruce a tres vías
 

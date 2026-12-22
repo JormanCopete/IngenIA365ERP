@@ -30,7 +30,6 @@
             <SfButton CssClass="e-outline" IconCss="e-icons e-refresh" Disabled="@_carga.Activa" OnClick="@CargarAsync">Actualizar</SfButton>
         </div>
     </div>
-
     <details class="mas-datos">
         <summary>¿Cómo avanza un pago? Las cuatro etapas</summary>
         <div class="guia-de-pasos">
@@ -64,6 +63,7 @@
         </Principales>
     </PanelDeFiltros>
 
+    @if (_pestana is Pestana.PorPagar or Pestana.Programado) { <SaldosAFavorDelProveedor Cambio="@CargarAsync" /> }
     <IndicadorDeCarga Cargando="@_carga.Activa" Texto="Cargando la bandeja…">
         @switch (_pestana)
         {

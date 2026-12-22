@@ -46,6 +46,9 @@ public class PaymentOrderConfiguration : IEntityTypeConfiguration<PaymentOrder>
         builder.Property(e => e.Number).HasMaxLength(30).IsRequired();
         builder.Property(e => e.Origin).HasConversion<int>();
         builder.Property(e => e.OriginOrderNumber).HasMaxLength(30).IsRequired();
+        // Feature 039: el número del proveedor con que la factura está en la cuenta por pagar.
+        builder.Property(e => e.CrossDocumentNumber).HasMaxLength(SupplierCredit.LargoDelCruce);
+        builder.Ignore(e => e.CruceDelPago);
         builder.Property(e => e.OrderKind).HasMaxLength(40).IsRequired();
         builder.Property(e => e.Form).HasConversion<int>();
         builder.Property(e => e.BeneficiaryName).HasMaxLength(200).IsRequired();

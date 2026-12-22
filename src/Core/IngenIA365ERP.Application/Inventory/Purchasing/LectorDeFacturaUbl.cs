@@ -30,14 +30,22 @@ public sealed record FacturaLeida(
     string PaymentForm,
     IReadOnlyList<LineaLeida> Lines,
     PrefillTotalsDto Totals,
-    IReadOnlyList<string>? Warnings = null);
+    IReadOnlyList<string>? Warnings = null)
+{
+    /// <summary>Feature 039: en una nota crédito, el número de la factura que corrige (<c>cac:BillingReference</c>).</summary>
+    public string? CorrectedInvoiceNumber { get; init; }
+
+    /// <summary>Feature 039: en una nota crédito, el CUFE de la factura que corrige.</summary>
+    public string? CorrectedInvoiceCufe { get; init; }
+}
 
 /// <summary>
 /// El lector de la factura electrónica del proveedor (feature 012, T345; api.md §14.4 <c>POST /prefill</c>; E10): lee en memoria
 /// un XML UBL 2.1 de factura, el <c>AttachedDocument</c> que lo envuelve o el ZIP que trae cualquiera de los dos, y devuelve
 /// prefijo, número, CUFE, fechas, forma de pago, líneas con sus impuestos y totales. <b>No guarda el archivo</b>: no conoce el
 /// almacén de adjuntos. Un PDF, un archivo que no es XML o un XML que no es UBL: <c>Inventory.SupplierInvoice.FileUnreadable</c>;
-/// una nota crédito o débito: <c>.NotAnInvoice</c>. (nuevo)
+/// una nota crédito o débito: <c>.NotAnInvoice</c>. Feature 039: <see cref="LeerNotaCredito"/> lee la nota crédito, con el mismo cuidado, y rechaza la
+/// factura. (nuevo)
 /// <para>
 /// 2026-11-13: los descuentos y cargos de la <b>cabecera</b> (<c>cac:AllowanceCharge</c> de la factura, o
 /// <c>AllowanceTotalAmount</c>/<c>ChargeTotalAmount</c> sin detalle) no se reparten a las líneas: en la factura electrónica de la DIAN no
@@ -60,16 +68,22 @@ public sealed class LectorDeFacturaUbl
     /// <summary>El tope de lo que se lee (un XML de factura no llega ni cerca).</summary>
     public const int TamanoMaximo = 10 * 1024 * 1024;
 
-    public Result<FacturaLeida> Leer(byte[] contenido)
+    /// <summary>La factura del proveedor.</summary>
+    public Result<FacturaLeida> Leer(byte[] contenido) => Leer(contenido, nota: false);
+
+    /// <summary>Feature 039: la nota crédito del proveedor (<c>CreditNote</c>), con la factura que corrige; el CUFE de lo leído es su CUDE.</summary>
+    public Result<FacturaLeida> LeerNotaCredito(byte[] contenido) => Leer(contenido, nota: true);
+
+    private Result<FacturaLeida> Leer(byte[] contenido, bool nota)
     {
         if (contenido.Length == 0) return Falla(ErroresDeCompras.FileUnreadable("El archivo está vacío."));
         if (contenido.Length > TamanoMaximo) return Falla(ErroresDeCompras.FileUnreadable("El archivo es demasiado grande."));
         if (EmpiezaCon(contenido, "%PDF")) return Falla(ErroresDeCompras.FileUnreadable("Es un PDF: suba el XML de la factura electrónica."));
-        if (EmpiezaCon(contenido, "PK")) return DesdeZip(contenido);
-        return DesdeXml(contenido, profundidad: 0);
+        if (EmpiezaCon(contenido, "PK")) return DesdeZip(contenido, nota);
+        return DesdeXml(contenido, profundidad: 0, nota);
     }
 
-    private Result<FacturaLeida> DesdeZip(byte[] contenido)
+    private Result<FacturaLeida> DesdeZip(byte[] contenido, bool nota)
     {
         try
         {
@@ -80,7 +94,7 @@ public sealed class LectorDeFacturaUbl
             using var entrada = xml.Open();
             using var memoria = new MemoryStream();
             entrada.CopyTo(memoria);
-            return DesdeXml(memoria.ToArray(), profundidad: 0);
+            return DesdeXml(memoria.ToArray(), profundidad: 0, nota);
         }
         catch (InvalidDataException ex)
         {
@@ -88,7 +102,7 @@ public sealed class LectorDeFacturaUbl
         }
     }
 
-    private Result<FacturaLeida> DesdeXml(byte[] contenido, int profundidad)
+    private Result<FacturaLeida> DesdeXml(byte[] contenido, int profundidad, bool nota)
     {
         XDocument documento;
         try
@@ -100,10 +114,10 @@ public sealed class LectorDeFacturaUbl
         {
             return Falla(ErroresDeCompras.FileUnreadable($"No es un XML válido: {ex.Message}"));
         }
-        return Interpretar(documento, profundidad);
+        return Interpretar(documento, profundidad, nota);
     }
 
-    private Result<FacturaLeida> Interpretar(XDocument documento, int profundidad)
+    private Result<FacturaLeida> Interpretar(XDocument documento, int profundidad, bool nota)
     {
         var raiz = documento.Root!;
         var espacio = raiz.Name.NamespaceName;
@@ -112,16 +126,17 @@ public sealed class LectorDeFacturaUbl
             // El AttachedDocument trae la factura como texto en cac:Attachment/cac:ExternalReference/cbc:Description.
             var interno = raiz.Element(Cac + "Attachment")?.Element(Cac + "ExternalReference")?.Element(Cbc + "Description")?.Value;
             if (string.IsNullOrWhiteSpace(interno)) return Falla(ErroresDeCompras.FileUnreadable("El AttachedDocument no trae la factura."));
-            return DesdeXml(Encoding.UTF8.GetBytes(interno.Trim()), profundidad + 1);
+            return DesdeXml(Encoding.UTF8.GetBytes(interno.Trim()), profundidad + 1, nota);
         }
-        if (espacio == EspacioNotaCredito) return Falla(ErroresDeCompras.NotAnInvoice("nota crédito"));
+        if (espacio == EspacioNotaCredito && !nota) return Falla(ErroresDeCompras.NotAnInvoice("nota crédito"));
         if (espacio == EspacioNotaDebito) return Falla(ErroresDeCompras.NotAnInvoice("nota débito"));
-        if (espacio != EspacioFactura || raiz.Name.LocalName != "Invoice")
-            return Falla(ErroresDeCompras.FileUnreadable("No es una factura electrónica UBL 2.1."));
+        if (nota && espacio == EspacioFactura) return Falla(ErroresDeCompras.NotACreditNote());
+        if (nota ? espacio != EspacioNotaCredito || raiz.Name.LocalName != "CreditNote" : espacio != EspacioFactura || raiz.Name.LocalName != "Invoice")
+            return Falla(ErroresDeCompras.FileUnreadable(nota ? "No es una nota crédito electrónica UBL 2.1." : "No es una factura electrónica UBL 2.1."));
 
         try
         {
-            var id = Texto(raiz, Cbc + "ID") ?? throw new FormatException("La factura no trae su número (cbc:ID).");
+            var id = Texto(raiz, Cbc + "ID") ?? throw new FormatException("El documento no trae su número (cbc:ID).");
             var prefijo = raiz.Descendants(Sts + "Prefix").Select(e => e.Value.Trim()).FirstOrDefault(p => p.Length > 0 && id.StartsWith(p, StringComparison.OrdinalIgnoreCase));
             prefijo ??= new string(id.TakeWhile(c => !char.IsDigit(c)).ToArray());
             var numero = id[prefijo.Length..];
@@ -135,9 +150,9 @@ public sealed class LectorDeFacturaUbl
             var nit = Texto(esquema, Cbc + "CompanyID") ?? Texto(proveedor?.Element(Cac + "PartyLegalEntity"), Cbc + "CompanyID") ?? string.Empty;
             var nombre = Texto(esquema, Cbc + "RegistrationName") ?? Texto(proveedor?.Element(Cac + "PartyLegalEntity"), Cbc + "RegistrationName") ?? string.Empty;
 
-            var lineas = raiz.Elements(Cac + "InvoiceLine").Select(l =>
+            var lineas = raiz.Elements(Cac + (nota ? "CreditNoteLine" : "InvoiceLine")).Select(l =>
             {
-                var cantidad = l.Element(Cbc + "InvoicedQuantity");
+                var cantidad = l.Element(Cbc + (nota ? "CreditedQuantity" : "InvoicedQuantity"));
                 var item = l.Element(Cac + "Item");
                 var descuento = l.Elements(Cac + "AllowanceCharge")
                     .Where(a => Texto(a, Cbc + "ChargeIndicator") == "false")
@@ -160,6 +175,7 @@ public sealed class LectorDeFacturaUbl
                     impuestos);
             }).ToList();
 
+            var corregida = nota ? raiz.Element(Cac + "BillingReference")?.Element(Cac + "InvoiceDocumentReference") : null;
             var totales = raiz.Element(Cac + "LegalMonetaryTotal");
             var pagar = Decimal(Texto(totales, Cbc + "PayableAmount"));
             var cabecera = DeLaCabecera(raiz, totales, lineas);
@@ -170,13 +186,17 @@ public sealed class LectorDeFacturaUbl
                 string.IsNullOrEmpty(prefijo) ? null : prefijo,
                 numero,
                 Texto(raiz, Cbc + "UUID")?.ToLowerInvariant(),
-                Fecha(Texto(raiz, Cbc + "IssueDate")) ?? throw new FormatException("La factura no trae su fecha de emisión."),
+                Fecha(Texto(raiz, Cbc + "IssueDate")) ?? throw new FormatException("El documento no trae su fecha de emisión."),
                 vence,
                 formaDePago,
                 lineas,
                 new PrefillTotalsDto(Decimal(Texto(totales, Cbc + "LineExtensionAmount")), Decimal(Texto(totales, Cbc + "TaxExclusiveAmount")),
                     Decimal(Texto(totales, Cbc + "TaxInclusiveAmount")), pagar, cabecera.Descuento, cabecera.Cargos, deLasLineas, diferencia),
-                Avisos(cabecera.Descuento, cabecera.Cargos, cabecera.Anticipo, pagar, deLasLineas, diferencia)));
+                Avisos(cabecera.Descuento, cabecera.Cargos, cabecera.Anticipo, pagar, deLasLineas, diferencia))
+            {
+                CorrectedInvoiceNumber = Texto(corregida, Cbc + "ID"),
+                CorrectedInvoiceCufe = Texto(corregida, Cbc + "UUID")?.ToLowerInvariant(),
+            });
         }
         catch (FormatException ex)
         {

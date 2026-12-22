@@ -1,0 +1,75 @@
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Tesoreria
+@inject CuentasPorPagarClient Cuentas
+@inject PermisosDelUsuario Permisos
+@* Feature 039: los saldos a favor disponibles —de un proveedor o de todos— con «Aplicar…». Va en «Pagar lo causado» y en la bandeja, y no se ve si no hay
+   ninguno. *@
+<IndicadorDeCarga Cargando="@_carga.Activa" Texto="Buscando saldos a favor…">
+    @if (_error is not null) { <p class="aviso aviso-alerta">@_error</p> }
+    @if (_saldos.Count > 0)
+    {
+        <div class="info-card">
+            <p class="aviso aviso-ok">
+                @(Persona is null ? "Hay proveedores con saldo a favor" : "Este proveedor tiene saldo a favor"): <strong>@_saldos.Sum(s => s.Available).ToString("N2")</strong>. Aplíquelo para girar menos.
+            </p>
+            <TablaDeDetalle TFila="SaldoAFavorDto" Filas="@_saldos" Titulo="Saldos a favor disponibles">
+                <ColumnaDeDetalle Titulo="Proveedor" Valor="@(s => s.SupplierName)" Visible="@(Persona is null)" />
+                <ColumnaDeDetalle Titulo="Nota crédito" Valor="@(s => s.SupplierNoteNumber)" />
+                <ColumnaDeDetalle Titulo="De la factura" Valor="@(s => s.InvoiceNumber)" />
+                <ColumnaDeDetalle Titulo="Fecha" Valor="@(s => s.IssueDate)" Formato="FormatoDeColumna.Fecha" />
+                <ColumnaDeDetalle Titulo="Disponible" Valor="@(s => s.Available)" Formato="FormatoDeColumna.Dinero" Total="true" />
+                <ColumnaDeDetalle Titulo="" Context="s">
+                    <PermissionGate Required="Treasury.Payables.ApplyCredit">
+                        <Boton Texto="Aplicar…" Variante="VarianteDeBoton.Secundario" Pequeno="true" AlPulsar="@(() => _aplicar!.AbrirAsync(s))" />
+                    </PermissionGate>
+                </ColumnaDeDetalle>
+            </TablaDeDetalle>
+        </div>
+    }
+</IndicadorDeCarga>
+<AplicarSaldoAFavor @ref="_aplicar" Aplicado="@AlAplicarAsync" />
+
+@code {
+    private const int Maximo = 100;
+    private static readonly string[] PermisosQueLoVen = ["Treasury.Payables.View", "Treasury.Payables.Manage", "Treasury.Payables.Pay", "Treasury.Payables.ApplyCredit"];
+
+    private readonly EstadoDeCarga _carga = new();
+    private IReadOnlyList<SaldoAFavorDto> _saldos = [];
+    private AplicarSaldoAFavor? _aplicar;
+    private Guid? _traido;
+    private bool _iniciado;
+    private string? _error;
+
+    /// <summary>El proveedor; sin él, los de todos.</summary>
+    [Parameter] public Guid? Persona { get; set; }
+
+    /// <summary>Se aplicó un saldo: lo que se debe cambió y la pantalla lo vuelve a traer.</summary>
+    [Parameter] public EventCallback Cambio { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_iniciado && _traido == Persona) return;
+        (_iniciado, _traido) = (true, Persona);
+        await TraerAsync();
+    }
+
+    private async Task TraerAsync()
+    {
+        using var carga = _carga.Iniciar();
+        (_error, _saldos) = (null, []);
+        // En la bandeja entra quien sólo ve órdenes: sin permiso de cuentas por pagar no se pregunta (el servidor respondería 404).
+        var puede = false;
+        foreach (var p in PermisosQueLoVen) puede = puede || await Permisos.TieneAsync(p);
+        if (!puede) return;
+        var r = await Cuentas.SaldosAFavorAsync(Persona, soloDisponibles: true, 1, Maximo);
+        if (r.IsSuccess) _saldos = r.Value?.Items ?? [];
+        else _error = r.ErrorMessage ?? "No se pudieron consultar los saldos a favor del proveedor.";
+    }
+
+    private async Task AlAplicarAsync()
+    {
+        await TraerAsync();
+        await Cambio.InvokeAsync();
+    }
+}

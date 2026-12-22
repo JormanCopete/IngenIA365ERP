@@ -119,6 +119,10 @@ public static class ErroresDeCompras
         $"El archivo es un {documento}, no una factura: registre las notas en Notas de proveedor.",
         new { document = documento });
 
+    /// <summary>Se subió una factura donde se esperaba la nota crédito del proveedor (feature 039). (nuevo)</summary>
+    public static Error NotACreditNote() => new ErrorConDatos("Inventory.SupplierNote.NotACreditNote",
+        "El archivo es una factura: aquí se sube el XML de la nota crédito del proveedor.", new { document = "factura" });
+
     // ---------------------------------------------------------------------------------- notas (§14.5) --
 
     public static Error NoteExceedsInvoice(decimal remaining) => new ErrorConDatos("Inventory.SupplierNote.ExceedsInvoice",

@@ -91,10 +91,7 @@
     <IndicadorDeCarga Cargando="@_cargaDeCuentas.Activa" Texto="Buscando lo que se le debe…">
         <section class="info-card">
             <h4>2. Qué se paga</h4>
-            @if (_beneficiario is null)
-            {
-                <p class="texto-tenue">Elija el beneficiario para ver lo que se le debe.</p>
-            }
+            @if (_beneficiario is null) { <p class="texto-tenue">Elija el beneficiario para ver lo que se le debe.</p> }
             else if (_porPagar.Count == 0)
             {
                 <p class="aviso aviso-info">
@@ -144,6 +141,7 @@
                 </div>
                 <small>Una cuenta contable se puede pagar por una parte; la factura de un proveedor, entera.</small>
             }
+            @if (_beneficiario is { } b && !Bloqueado) { <SaldosAFavorDelProveedor Persona="@b.PublicId" Cambio="@(() => BeneficiarioElegidoAsync(b))" /> }
             @foreach (var p in De("items")) { <p class="problema-de-linea">@p.Message</p> }
             <p><strong>Total a pagar @Total.ToString("N2", Co)</strong> (@Marcadas.Count() cuenta(s))</p>
         </section>

@@ -78,6 +78,23 @@ public class CuentasPorPagarSinCruceTests
         (await ListarAsync()).Should().BeEmpty();
     }
 
+    /// <summary>Feature 039: lo que se debe por un cruce, sin contar la nota crédito que se está estudiando aunque ya esté en los libros.</summary>
+    [Fact]
+    public async Task Lo_pendiente_de_un_cruce_no_cuenta_los_comprobantes_del_origen_excluido()
+    {
+        var nota = Guid.NewGuid();
+        Documento(1, 200_000m, cruce: "FA-10");
+        Documento(2, 50_000m, cruce: "FA-11");
+        var comprobante = Documento(3, 0m, debito: 80_000m, cruce: "FA-10", modulo: "INV");
+        _d.Db.InventoryPostings.Add(new InventoryPosting { SourcePublicId = nota, AccountingDocumentId = comprobante.Id, MessageType = "x", CreatedBy = "test" });
+        _d.Db.SaveChanges();
+        var puerto = new ContabilidadParaTesoreria(_d.Db, _d.Clock, Substitute.For<MediatR.ISender>());
+
+        (await puerto.PendienteDelCruceAsync(_d.Tercero.PublicId, "FA-10", [], default)).Should().Be(120_000m);
+        (await puerto.PendienteDelCruceAsync(_d.Tercero.PublicId, "FA-10", [nota], default)).Should().Be(200_000m);
+        (await puerto.PendienteDelCruceAsync(Guid.NewGuid(), "FA-10", [], default)).Should().Be(0m, "otro tercero no debe esa factura");
+    }
+
     [Theory]
     [InlineData("CG#7", true, "CG", 7)]
     [InlineData("FV-12", false, "", 0)]

@@ -48,7 +48,7 @@
     </ColumnaDeLinea>
     @if (Origen is not null)
     {
-        <ColumnaDeLinea Titulo="Recepción" Context="l">@Origen(l)</ColumnaDeLinea>
+        <ColumnaDeLinea Titulo="@TituloDelOrigen" Context="l">@Origen(l)</ColumnaDeLinea>
     }
     <ColumnaDeLinea Titulo="Cantidad" Valor="@(l => l.Cantidad)" Formato="FormatoDeColumna.Cantidad" Editar="@((l, v) => ReglasDeLineasDeCompra.CambiarCantidad(l, v))" Lector="true" Total="true"
                     Ayuda="La cantidad. Enter pasa al precio. Una lectura del lector que cae aquí va al campo de producto." />
@@ -77,6 +77,9 @@
 
     /// <summary>La recepción de la línea (la factura del proveedor); sin ella, la columna no va.</summary>
     [Parameter] public RenderFragment<LineaDeCompraEnPantalla>? Origen { get; set; }
+
+    /// <summary>El título de esa columna; en la factura anterior (feature 039) lleva el IVA y la retención de la línea.</summary>
+    [Parameter] public string TituloDelOrigen { get; set; } = "Recepción";
 
     /// <summary>Lo que <see cref="Origen"/> muestra de la línea, que también cambia cuando otra toma o suelta una recepción.</summary>
     [Parameter] public Func<LineaDeCompraEnPantalla, object?>? HuellaDelOrigen { get; set; }

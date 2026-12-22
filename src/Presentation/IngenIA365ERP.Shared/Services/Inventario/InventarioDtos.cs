@@ -200,10 +200,16 @@ public sealed record LineaDeDocumentoDto
 
     /// <summary>US9 (T352): los vínculos de la línea con la de otro documento (la recepción de una factura, la factura de una nota…).</summary>
     public IReadOnlyList<VinculoDeLineaDeInventarioDto> Links { get; init; } = [];
+
+    /// <summary>Feature 039: el número de la factura anterior del proveedor contra la que va la línea.</summary>
+    public string? PriorInvoiceNumber { get; init; }
 }
 
 /// <summary>Un vínculo de una línea con la de otro documento (<c>VinculoDeLineaDto</c>). (nuevo, US9)</summary>
 public sealed record VinculoDeLineaDeInventarioDto(int Kind, Guid DocumentPublicId, string? DisplayNumber, Guid LinePublicId, decimal QuantityBase);
+
+/// <summary>Una factura anterior por su número y su fecha (<c>FacturaAnteriorReferidaDto</c>, feature 039). (nuevo)</summary>
+public sealed record FacturaAnteriorReferidaDto(Guid PublicId, string DisplayNumber, DateOnly IssueDate);
 
 /// <summary>La unidad de una línea.</summary>
 public sealed record UnidadDeLineaDto(Guid PublicId, string Code);
@@ -244,6 +250,8 @@ public sealed record DocumentoDeInventarioDto
     public string Currency { get; init; } = "COP";
     public decimal ExchangeRate { get; init; } = 1m;
     public int? PostingMode { get; init; }
+    /// <summary>Feature 039: las facturas anteriores del proveedor que devuelve o corrige este documento.</summary>
+    public IReadOnlyList<FacturaAnteriorReferidaDto> PriorInvoices { get; init; } = [];
     public DocumentoReferidoDeInventarioDto? Voids { get; init; }
     public DocumentoReferidoDeInventarioDto? VoidedBy { get; init; }
     public byte[] RowVersion { get; init; } = [];

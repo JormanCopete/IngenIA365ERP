@@ -47,6 +47,12 @@ public sealed record SupplierDocumentV1
 
     public string PaymentForm { get; init; } = string.Empty;
 
+    /// <summary>
+    /// Feature 039 (aditivo): en una nota del proveedor, el número con que se cruza la factura que corrige —el del proveedor en una factura del ERP, o
+    /// el documento cruce de la factura anterior—. Nulo en una factura, en la nota de un documento soporte y en lo emitido antes de la feature.
+    /// </summary>
+    public string? CorrectedDocumentNumber { get; init; }
+
     public bool IsElectronic { get; init; }
 }
 

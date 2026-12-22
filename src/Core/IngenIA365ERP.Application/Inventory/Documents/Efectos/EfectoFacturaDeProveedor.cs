@@ -46,7 +46,8 @@ public class EfectoFacturaDeProveedor(
     VinculosDeCompra vinculos,
     DiferenciasDePrecioDeCompra diferencias,
     IApplicationDbContext db,
-    CruceATresVias? cruce = null) : EfectoDeClaseBase
+    CruceATresVias? cruce = null,
+    IngenIA365ERP.Application.Common.Integration.Treasury.ISaldosAFavorDeProveedor? saldosAFavor = null) : EfectoDeClaseBase
 {
     private sealed record Preparado(
         CalculoDeCompra Calculo,
@@ -213,6 +214,7 @@ public class EfectoFacturaDeProveedor(
 
     public override async Task<Result> RevertirAsync(ContextoDeEfecto contexto, CancellationToken ct)
     {
+        if (saldosAFavor is not null && await saldosAFavor.ImpedimentoParaAnularFacturaAsync(contexto.Original!.PublicId, ct) is { } conSaldo) return Result.Failure(conSaldo);
         var p = _preparados[contexto.Documento.PublicId];
         var registradas = await registro.RegistrarDiferenciasDePrecioAsync(contexto.Documento, p.Diferencias, ct);
         if (registradas.IsFailure) return Result.Failure(registradas.Error);
