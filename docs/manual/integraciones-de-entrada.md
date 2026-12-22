@@ -173,6 +173,18 @@ misma pasarela. Aprobado, el ERP arma **un registro por renglón** (`{referencia
 servicio, cada uno con su identificador, y los procesa como cualquier otro. Si el aviso de la pasarela no llega, la
 conciliación del archivo de la pasarela arma los mismos registros: nada se registra dos veces.
 
+**Combos (radio + app con descuento).** El descuento es una promoción **Precio de paquete** de Comercial con los productos de
+los servicios, cantidad 1 de cada uno. La app la muestra como una opción más de la lista, con lo que cuestan por separado y lo
+que se ahorra; si el asociado agrega los servicios uno por uno para el mismo vehículo, el descuento se aplica solo. Se paga en
+un renglón, entra un registro (`APP+RADIO`) y sale **una factura con los dos servicios** y el descuento. Para configurarla:
+
+- El precio del paquete va **sin impuestos** y con ellos debe dar pesos enteros (si no, la app no lo ofrece). Para cobrar
+  15.000 con IVA del 19 %, el paquete es 12.605,04.
+- Todos los servicios del paquete deben estar en las equivalencias del cliente «Canal» y tener precio.
+- La promoción vale en toda factura que lleve los dos servicios: la app, la caja y la factura mensual de los vehículos
+  suscritos a ambos con el mes completo. La vista previa de la factura mensual no resta el descuento; la factura sí.
+- Si la promoción cambia entre el pago y la factura, el registro queda `EnRevision` porque el valor no cuadra.
+
 ## 4. Seguridad y registro
 
 - El secreto se guarda sólo como huella; ni el secreto ni el token quedan en la línea de tiempo, en los logs ni en la
