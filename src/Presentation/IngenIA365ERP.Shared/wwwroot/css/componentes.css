@@ -2430,3 +2430,28 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .botones-pequeno .ventana-pie :is(.e-btn, .boton-atajo) { padding: 2px 8px; }
 .botones-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 8px 14px; }
 .botones-muy-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 11px 18px; }
+
+/* --- Asistente (feature 041) ------------------------------------------------ */
+.asistente { position: fixed; z-index: 900; top: 0; right: 0; bottom: 0; display: none; flex-direction: column; width: min(420px, 100vw); color: var(--texto-primario);
+    background: var(--superficie-0); border-left: 1px solid var(--borde-fuerte); box-shadow: var(--sombra-2); }
+.asistente-abierto { display: flex; }
+/* Con espacio de sobra la página se corre y nada queda debajo del panel; en pantallas angostas el panel la cubre. */
+@media (min-width: 1200px) { body:has(.asistente-abierto) .erp-layout { padding-right: 420px; } }
+@media (min-width: 1200px) and (max-width: 1700px) { body:has(.asistente-abierto) .toolbar-user .user-name { display: none; } }
+.asistente-cabecera { display: flex; align-items: center; gap: var(--gap-xs); padding: var(--pad-sm) var(--pad-md); border-bottom: 1px solid var(--borde); background: var(--superficie-1); }
+.asistente-cabecera h2 { flex: 1 1 auto; margin: 0; font-size: var(--texto-lg); }
+.asistente-cuerpo { flex: 1 1 auto; min-height: 0; padding: var(--pad-md); overflow-y: auto; overflow-wrap: anywhere; line-height: var(--interlineado); }
+.asistente-sugerencias { display: flex; flex-direction: column; align-items: flex-start; gap: var(--gap-sm); }
+.asistente-mensaje { margin-bottom: var(--pad-md); }
+.asistente-mensaje p { margin: 0 0 var(--pad-sm); }
+.asistente-mensaje :is(ul, ol) { margin: 0 0 var(--pad-sm); padding-left: 1.4rem; }
+.asistente-mio { width: fit-content; max-width: 90%; margin-left: auto; padding: var(--pad-sm) var(--pad-md); background: var(--acento-suave); border-radius: var(--radio); }
+.asistente-mio p { margin: 0; white-space: pre-wrap; }
+.asistente-fuentes { font-size: var(--texto-sm); }
+.asistente-fuentes span + span::before { content: "· "; }
+.asistente-calificacion, .asistente-conversacion { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap-xs); }
+.asistente-pie { padding: var(--pad-sm) var(--pad-md); border-top: 1px solid var(--borde); background: var(--superficie-1); }
+.asistente-pie p { margin: var(--pad-xs) 0 0; }
+.asistente-acciones { display: flex; align-items: center; justify-content: space-between; gap: var(--gap-sm); margin-top: var(--pad-sm); }
+.asistente-nota { font-size: var(--texto-xs); }
+@media print { .asistente { display: none; } }

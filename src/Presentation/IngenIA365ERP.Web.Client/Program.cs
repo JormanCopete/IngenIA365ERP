@@ -53,6 +53,8 @@ builder.Services.AddTransient<AuthBearerHandler>();
 builder.Services.AddTransient<TenantDelegatingHandler>();
 // Catálogos en memoria unos minutos (2026-11-24): va último, con el token ya puesto. Sólo aquí y en MAUI,
 // nunca en el servidor Web (ver CatalogosEnCacheHandler).
+// Feature 041: que informe tiene la pantalla, para poder explicarlo.
+IngenIA365ERP.Shared.Services.Asistente.RegistroDelAsistente.AddContextoDePantallaUnico(builder.Services);
 builder.Services.AddSingleton<IngenIA365ERP.Shared.Services.Http.CacheDeCatalogos>();
 builder.Services.AddTransient<IngenIA365ERP.Shared.Services.Http.CatalogosEnCacheHandler>();
 
@@ -69,7 +71,8 @@ builder.Services.AddHttpClient("api", c => c.BaseAddress = new Uri(apiBaseUrl))
     .AddHttpMessageHandler<IngenIA365ERP.Shared.Services.Http.CanalDeOrigenHandler>()
     .AddHttpMessageHandler<AuthBearerHandler>()
     .AddHttpMessageHandler<TenantDelegatingHandler>()
-    .AddHttpMessageHandler<IngenIA365ERP.Shared.Services.Http.CatalogosEnCacheHandler>();
+    .AddHttpMessageHandler<IngenIA365ERP.Shared.Services.Http.CatalogosEnCacheHandler>()
+    .AddHttpMessageHandler<IngenIA365ERP.Shared.Services.Asistente.ConsultasDeInformeHandler>();
 builder.Services.AddScoped(sp =>
     sp.GetRequiredService<IHttpClientFactory>().CreateClient("api"));
 
@@ -134,6 +137,7 @@ builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.MediosDePagoClient
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.ValoresNacionalesClient>();
 // Feature 020: los clientes de Transporte, módulos por cooperativa y conectores.
 IngenIA365ERP.Shared.Services.Transporte.RegistroDeClientesDeTransporte.AddClientesDeTransporte(builder.Services);
+IngenIA365ERP.Shared.Services.Asistente.RegistroDelAsistente.AddClientesDelAsistente(builder.Services);
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.PerfilRegulatorioClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.CanalesExternosClient>();
 builder.Services.AddScoped<IngenIA365ERP.Shared.Services.Core.ParticipantesDeIntegracionClient>();

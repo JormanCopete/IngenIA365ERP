@@ -1,0 +1,32 @@
+@* Feature 041 (FR-003, FR-074): las conversaciones propias. Borrar pide confirmación en el mismo renglón. *@
+@if (Conversaciones.Count == 0)
+{
+    <p class="texto-tenue">Todavía no tiene conversaciones guardadas.</p>
+}
+@foreach (var c in Conversaciones)
+{
+    <div class="asistente-conversacion">
+        <Boton Variante="VarianteDeBoton.Plano" Texto="@c.Titulo" AlPulsar="@(() => AlElegir.InvokeAsync(c.PublicId))" />
+        <span class="texto-tenue">@c.UltimoMensaje.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+        @if (_porBorrar == c.PublicId)
+        {
+            <Boton Pequeno="true" Variante="VarianteDeBoton.Peligro" Texto="Borrar" AlPulsar="@(() => AlBorrar.InvokeAsync(c.PublicId))" />
+            <Boton Pequeno="true" Texto="No" AlPulsar="@(() => _porBorrar = null)" />
+        }
+        else
+        {
+            <Boton Pequeno="true" Variante="VarianteDeBoton.Plano" Icono="e-icons e-trash" title="Borrar esta conversación" aria-label="@($"Borrar «{c.Titulo}»")"
+                   AlPulsar="@(() => _porBorrar = c.PublicId)" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ResumenDeConversacion> Conversaciones { get; set; } = [];
+
+    [Parameter] public EventCallback<Guid> AlElegir { get; set; }
+
+    [Parameter] public EventCallback<Guid> AlBorrar { get; set; }
+
+    private Guid? _porBorrar;
+}

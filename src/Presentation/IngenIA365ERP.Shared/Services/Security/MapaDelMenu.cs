@@ -124,6 +124,7 @@ public static partial class MapaDelMenu
     {
         "Accounting" => "Contabilidad",
         "Admin" => "Administración",
+        "Assistant" => "Asistente",
         "Channel" => "Canal digital",
         "Compliance" => "Cumplimiento",
         "Core" => "Maestros y personas",

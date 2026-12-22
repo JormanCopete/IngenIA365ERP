@@ -63,6 +63,8 @@
                                     }
                                     @* Guía de la pantalla actual, siempre a un clic. *@
                                     <BotonAyuda />
+                                    @* Feature 041: el asistente, junto a la guía. *@
+                                    <BotonAsistente Abierto="@_asistenteAbierto" AlPulsar="@AlternarAsistente" />
                                     <TenantSwitcher />
                                     <SfButton CssClass="e-flat e-small" IconCss="e-icons e-logout"
                                               Content="Salir" OnClick="@Logout" />
@@ -110,6 +112,9 @@
             </div>
         </div>
 
+        @* Feature 041: fuera de la página, para que la conversación siga al cambiar de pantalla. *@
+        <PanelDelAsistente Abierto="@_asistenteAbierto" AlCerrar="@AlternarAsistente" />
+
         @if (LoadingService.IsLoading)
         {
             <div class="loading-overlay">
@@ -140,6 +145,7 @@
     private SfToast? _toast;
     private bool _sidebarOpen = true;
     private bool _accountMenuOpen;
+    private bool _asistenteAbierto;
     private string _userName = "Usuario";
 
     protected override async Task OnInitializedAsync()
@@ -198,6 +204,7 @@
 
     private void ToggleSidebar() => _sidebarOpen = !_sidebarOpen;
     private void ToggleAccountMenu() => _accountMenuOpen = !_accountMenuOpen;
+    private void AlternarAsistente() => _asistenteAbierto = !_asistenteAbierto;
     private void CloseAccountMenu() => _accountMenuOpen = false;
 
     private async Task ShowToast(string title, string message, NotificationType type)

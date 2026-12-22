@@ -733,6 +733,11 @@
             if (marcado) marcado.scrollIntoView({ block: 'nearest' });
         },
 
+        /** Deja a la vista lo último de una zona que crece (la conversación del asistente). */
+        bajarAlFinal(zona) {
+            if (zona) zona.scrollTop = zona.scrollHeight;
+        },
+
         /** Cierra la ayuda de campo si está abierta. */
         cerrarAyuda,
 
