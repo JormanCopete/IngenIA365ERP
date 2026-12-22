@@ -193,6 +193,23 @@ calificada.
   «El titular no autoriza». La primera registra, en la misma transacción que la persona, el tratamiento general (la política
   que se le mostró) y el trámite de crédito (salvo que la cooperativa exija el soporte); al crear no hay soporte, así que
   centrales y canales de contacto se registran después en Autorizaciones del titular.
+  **Donde hacen falta** (feature 039): las autorizaciones se ven y se registran sin salir de lo que se está haciendo.
+  - **Asociados › Registro**: al registrar un asociado (persona nueva o existente), la sección «Autorizaciones» ofrece «Autoriza todo»,
+    «Autoriza sólo el tratamiento de datos» y «Omitir por ahora», sin nada marcado, y deja adjuntar el soporte firmado. De una persona
+    nueva la decisión se guarda **junto con el alta** y el soporte se sube después: si esa segunda parte falla, el asociado ya quedó y la
+    pantalla abre el diálogo para completarla. Omitir deja el alta normal y un aviso. El botón «Autorizaciones» de cada fila (y de la
+    ficha) muestra las de un asociado ya registrado.
+  - **Abrir cuenta, constituir un CDAT, cambiar las partes de una cuenta y la solicitud de crédito**: junto al error que dice de quién
+    falta está «Registrar autorización»; al registrarla, lo digitado sigue ahí y se vuelve a intentar.
+  - Se ve por finalidad: vigente, falta, negada, revocada o sin política publicada. Consultarlas pide
+    `Compliance.HabeasData.ViewHistory` o `.RecordConsent`; registrarlas, `.RecordConsent`. A quien no lo tiene se le dice a quién pedírselo.
+  - `/cartera/autorizaciones?persona={id}` abre directamente al titular (para una negativa o la historia).
+
+  **Abrir una cuenta sin la autorización**: `Autorizaciones.CuentaSinAutorizacion` (Parámetros de Cartera, con vigencia). `Bloquear`, de
+  fábrica, no la abre; `Advertir` la abre, lo dice en un aviso y deja constancia en la auditoría
+  (`Lending.MemberAccount.WithoutDataAuthorization`). Sólo alcanza la apertura y el cambio de partes de las cuentas; los créditos, las centrales y los
+  canales de contacto no cambian.
+
   **Una política por finalidad.** Cada autorización se registra contra la política vigente de su finalidad; sin ella responde
   «La cooperativa no tiene una política de tratamiento de datos vigente para la finalidad «…»: publíquela en Cumplimiento ›
   Políticas de datos…». Desde el 2026-11-24 esa pantalla tiene enlace en el menú (Cumplimiento › **Políticas de datos**,
