@@ -25,6 +25,7 @@
         <SfButton CssClass="e-outline" IconCss="e-icons e-column-chooser" OnClick="@(() => _mostrarColumnas = !_mostrarColumnas)">Columnas</SfButton>
         <SfButton CssClass="e-outline" IconCss="e-icons e-export-excel" Disabled="@(_pagina is null || _pagina.TotalCount == 0 || _exportando.Activa)" OnClick="@ExportarAsync">Excel</SfButton>
         <PermissionGate Required="Accounting.Vouchers.Create">
+            <PermissionGate Required="Accounting.Vouchers.Import"><CargarComprobanteDesdeArchivo /></PermissionGate>
             <SfButton CssClass="e-primary" IconCss="e-icons e-plus" OnClick="@(() => Navigation.NavigateTo("/contabilidad/comprobantes/nuevo"))">Nuevo comprobante</SfButton>
         </PermissionGate>
     </div>
