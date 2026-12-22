@@ -29,7 +29,21 @@ public sealed record ReturnCreditLineDto(Guid InvoiceLinePublicId, int InvoiceLi
 /// registradas con la referencia de la devolución (<see cref="Covered"/> = alguna confirmada). (nuevo)
 /// </summary>
 public sealed record ReturnCreditByInvoiceDto(Guid InvoicePublicId, DocumentClass Class, string? DisplayNumber, string? SupplierDocument,
-    IReadOnlyList<ReturnCreditLineDto> Lines, decimal Amount, IReadOnlyList<DocumentoDeLaNotaDto> Notes, bool Covered);
+    IReadOnlyList<ReturnCreditLineDto> Lines, decimal Amount, IReadOnlyList<DocumentoDeLaNotaDto> Notes, bool Covered)
+{
+    /// <summary>
+    /// Feature 039: es una factura anterior al ERP: <see cref="InvoicePublicId"/> y las líneas son las de ella (<c>priorInvoiceLinePublicId</c> en la nota),
+    /// y <see cref="Covered"/> dice si todo lo devuelto ya tiene nota.
+    /// </summary>
+    public bool IsPriorInvoice { get; init; }
+
+    /// <summary>Feature 039: el IVA, la retención y lo que el proveedor debe acreditar por estas líneas; nulos en una factura del ERP.</summary>
+    public decimal? TaxAmount { get; init; }
+
+    public decimal? WithholdingAmount { get; init; }
+
+    public decimal? AmountDue { get; init; }
+}
 
 /// <summary>Una nota que lleva la referencia de la devolución. (nuevo)</summary>
 public sealed record DocumentoDeLaNotaDto(Guid PublicId, DocumentClass Class, string? DisplayNumber, DocumentStatus Status);
@@ -41,7 +55,35 @@ public sealed record DocumentoDeLaNotaDto(Guid PublicId, DocumentClass Class, st
 public sealed record ReturnCreditProposalDto(Guid ReturnPublicId, string? ReturnNumber, string Reference, bool SupplierCreditNoteRequired,
     bool SupportDocumentAdjustmentNoteRequired, IReadOnlyList<ReturnCreditByInvoiceDto> Invoices);
 
-public sealed class GetReturnCreditProposalQueryHandler(IApplicationDbContext db, VistaDeDocumentos vista)
+/// <summary>
+/// Cómo va la nota de unas devoluciones (feature 039; <c>GET /purchases/returns/credit-status?ids=</c>): <c>None</c> no necesita nota, <c>Pending</c> le falta
+/// —el proveedor todavía no la ha emitido o no se ha registrado, y no hay saldo que usar— y <c>Covered</c> ya la tiene. (nuevo)
+/// </summary>
+public sealed record GetReturnsCreditStatusQuery(IReadOnlyList<Guid> ReturnPublicIds) : IRequest<Result<IReadOnlyList<ReturnCreditStatusDto>>>;
+
+public sealed record ReturnCreditStatusDto(Guid ReturnPublicId, string Status);
+
+public sealed class GetReturnsCreditStatusQueryHandler(IRequestHandler<GetReturnCreditProposalQuery, Result<ReturnCreditProposalDto>> propuesta)
+    : IRequestHandler<GetReturnsCreditStatusQuery, Result<IReadOnlyList<ReturnCreditStatusDto>>>
+{
+    /// <summary>Una página de la lista de devoluciones.</summary>
+    public const int Maximo = 50;
+
+    public async Task<Result<IReadOnlyList<ReturnCreditStatusDto>>> Handle(GetReturnsCreditStatusQuery request, CancellationToken ct)
+    {
+        var estados = new List<ReturnCreditStatusDto>();
+        foreach (var id in request.ReturnPublicIds.Distinct().Take(Maximo))
+        {
+            var r = await propuesta.Handle(new GetReturnCreditProposalQuery(id), ct);
+            // Lo que no existe o está fuera del alcance no se nombra: igual que en el detalle, no se distingue.
+            if (r.IsFailure) continue;
+            estados.Add(new ReturnCreditStatusDto(id, r.Value.Invoices.Count == 0 ? "None" : r.Value.Invoices.All(i => i.Covered) ? "Covered" : "Pending"));
+        }
+        return Result.Success<IReadOnlyList<ReturnCreditStatusDto>>(estados);
+    }
+}
+
+public sealed class GetReturnCreditProposalQueryHandler(IApplicationDbContext db, VistaDeDocumentos vista, ConsumoDeFacturasAnteriores? anteriores = null)
     : IRequestHandler<GetReturnCreditProposalQuery, Result<ReturnCreditProposalDto>>
 {
     private static readonly DocumentStatus[] Vigentes = [DocumentStatus.PendingApproval, DocumentStatus.Confirmed];
@@ -62,6 +104,13 @@ public sealed class GetReturnCreditProposalQueryHandler(IApplicationDbContext db
         var referencia = Referencia(numero);
         if (devolucion.Status != DocumentStatus.Confirmed)
             return Result.Success(new ReturnCreditProposalDto(devolucion.PublicId, numero, referencia, false, false, []));
+
+        // Feature 039: contra facturas anteriores, la nota sale de ellas.
+        if (devolucion.Lines.Any(l => !l.IsDeleted && l.PriorInvoiceLineId is not null))
+        {
+            var deAnteriores = await DeFacturasAnterioresAsync(devolucion, referencia, ct);
+            return Result.Success(new ReturnCreditProposalDto(devolucion.PublicId, numero, referencia, true, false, deAnteriores));
+        }
 
         // Lo devuelto por línea de recepción (esta devolución).
         var propias = await (from x in db.DocumentLineLinks.AsNoTracking()
@@ -144,5 +193,58 @@ public sealed class GetReturnCreditProposalQueryHandler(IApplicationDbContext db
             porFactura.Any(f => f.Class == DocumentClass.SupplierInvoice),
             porFactura.Any(f => f.Class == DocumentClass.SupportDocument),
             porFactura));
+    }
+
+    /// <summary>
+    /// Feature 039: por cada factura anterior, lo que esta devolución le devolvió y le falta acreditar, con su IVA y su retención en proporción. Si ya
+    /// todo tiene nota, lo devuelto, y <c>Covered</c>.
+    /// </summary>
+    private async Task<IReadOnlyList<ReturnCreditByInvoiceDto>> DeFacturasAnterioresAsync(Domain.Entities.Inventory.Documents.InventoryDocument devolucion, string referencia,
+        CancellationToken ct)
+    {
+        var consumos = anteriores ?? new ConsumoDeFacturasAnteriores(db);
+        var ids = ConsumoDeFacturasAnteriores.LineasDe(devolucion);
+        var lineas = await consumos.LineasAsync(ids, ct);
+        var consumo = await consumos.ConsumoAsync(ids, 0, ct);
+        var idsDeProducto = lineas.Values.Select(l => l.ProductId).Distinct().ToList();
+        var productos = await db.Products.AsNoTracking().IgnoreQueryFilters().Where(p => idsDeProducto.Contains(p.Id)).ToDictionaryAsync(p => p.Id, p => new { p.Code, p.Name }, ct);
+        var notas = await db.InventoryDocumentLines.AsNoTracking()
+            .Where(l => l.PriorInvoiceLineId != null && ids.Contains(l.PriorInvoiceLineId.Value) && !l.IsDeleted
+                        && l.Document!.Class == DocumentClass.SupplierNote && l.Document.Status != DocumentStatus.Discarded)
+            .Select(l => new { Linea = l.PriorInvoiceLineId!.Value, l.Document!.PublicId, l.Document.Class, l.Document.Prefix, l.Document.Number, l.Document.Status, l.Document.ExternalReference })
+            .ToListAsync(ct);
+        var aqui = devolucion.Lines.Where(l => !l.IsDeleted && l.PriorInvoiceLineId is not null).GroupBy(l => l.PriorInvoiceLineId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(l => l.QuantityBase));
+
+        return lineas.Values.GroupBy(l => l.PriorSupplierInvoiceId).OrderBy(g => g.Key).Select(g =>
+        {
+            var factura = g.First().Invoice!;
+            decimal PorAcreditar(int id) => consumo.GetValueOrDefault(id) is { } c ? Math.Max(0m, Math.Min(aqui[id], c.DevueltoConfirmado - c.Acreditado)) : 0m;
+            var cubierta = g.All(l => PorAcreditar(l.Id) == 0m);
+            var iva = 0m;
+            var retencion = 0m;
+            var propuestas = g.OrderBy(l => l.LineNumber).Where(l => cubierta || PorAcreditar(l.Id) > 0m).Select(l =>
+            {
+                var enBase = cubierta ? aqui[l.Id] : PorAcreditar(l.Id);
+                var c = consumo.GetValueOrDefault(l.Id) ?? ConsumoDeLineaAnterior.Nada;
+                var cantidad = ConsultaDeFacturasAnteriores.EnSuUnidad(enBase, l.Factor);
+                var precioNeto = Math.Round(l.NetAmount / l.Quantity, 6, MidpointRounding.AwayFromZero);
+                // Lo último que se acredita de la línea se lleva el residuo del redondeo: la suma de las notas es el neto de la factura.
+                var valor = !cubierta && c.Acreditado + enBase == l.QuantityBase
+                    ? l.NetAmount - c.NetoAcreditado
+                    : Math.Round(cantidad * precioNeto, 2, MidpointRounding.AwayFromZero);
+                iva += Math.Round(valor * (l.VatRate ?? 0m), 2, MidpointRounding.AwayFromZero);
+                retencion += Math.Round(valor * (l.WithholdingRate ?? 0m), 2, MidpointRounding.AwayFromZero);
+                var p = productos.GetValueOrDefault(l.ProductId);
+                return new ReturnCreditLineDto(l.PublicId, l.LineNumber, p?.Code ?? string.Empty, p?.Name ?? string.Empty, cantidad, precioNeto, valor);
+            }).ToList();
+            var deLaFactura = notas.Where(n => g.Any(l => l.Id == n.Linea) && n.ExternalReference == referencia).GroupBy(n => n.PublicId).Select(n => n.First())
+                .Select(n => new DocumentoDeLaNotaDto(n.PublicId, n.Class, n.Number is null ? null : VistaDeDocumentos.NumeroVisible(n.Prefix, n.Number), n.Status)).ToList();
+            var total = propuestas.Sum(x => x.Amount);
+            return new ReturnCreditByInvoiceDto(factura.PublicId, DocumentClass.SupplierInvoice, factura.NumeroVisible, factura.NumeroVisible, propuestas, total, deLaFactura, cubierta)
+            {
+                IsPriorInvoice = true, TaxAmount = iva, WithholdingAmount = retencion, AmountDue = total + iva - retencion,
+            };
+        }).ToList();
     }
 }

@@ -71,13 +71,18 @@ public sealed class ListLoanTransactionsQueryHandler(IApplicationDbContext db, I
                 o.ReversesOperationId)),
             originalesDeNota, notasDeAjuste, ct);
 
+        // 2026-12-22 (feature 039, B2): el desembolso no guarda su mensaje en el movimiento; se busca por su operación.
+        var hechos = await Integration.HechosDeLasOperaciones.DeAsync(db, filas.Where(t => t.MessagePublicId is null && t.OperationId is not null)
+            .Select(t => deOperacion.TryGetValue(t.OperationId!.Value, out var suya) ? suya.PublicId : Guid.Empty).Where(id => id != Guid.Empty).Distinct().ToList(), ct);
+
         var items = filas.Select(t => new LoanTransactionDto(t.PublicId, t.Kind.ToString(), t.Concept.ToString(), t.InstallmentNumber, t.Amount, t.ValueDate,
             t.AccountingDate, t.RegisteredAt,
             t.OperationId is { } o && deOperacion.TryGetValue(o, out var op) ? op.PublicId : null,
             t.ProcessRunId is { } r && deCorrida.TryGetValue(r, out var run) ? run : null,
             t.ReversesTransactionId is { } x && reversadas.TryGetValue(x, out var original) ? original : null,
             espejos.TryGetValue(t.Id, out var espejo) ? espejo : null,
-            t.MessagePublicId)
+            t.MessagePublicId
+                ?? (t.OperationId is { } sinMensaje && deOperacion.TryGetValue(sinMensaje, out var emisora) && hechos.TryGetValue(emisora.PublicId, out var hecho) ? hecho : null))
         {
             UvrAmount = t.UvrAmount,
             UvrValue = t.UvrValue,

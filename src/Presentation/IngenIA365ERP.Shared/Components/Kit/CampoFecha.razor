@@ -1,0 +1,22 @@
+@typeparam TFecha
+@inherits CampoDelKit<TFecha>
+@* Feature 036 (etapa 3, T318): una fecha sobre SfDatePicker, siempre día/mes/año, se escriba o se elija en el calendario. Lo que no
+   es una fecha queda escrito y en rojo: no se borra solo. Sirve para DateTime, DateTime?, DateOnly y DateOnly? (el tipo sale del
+   valor enlazado). Sin Obligatorio, la equis la borra. *@
+<MarcoDeCampo Campo="this">
+    <SfDatePicker TValue="TFecha" ID="@IdDelCampo" Value="@Valor" ValueChanged="@((TFecha v) => CambiarAsync(v))"
+                  Format="@MedidasDelKit.FormatoDeFecha" Placeholder="@(Placeholder ?? "dd/mm/aaaa")" Min="@(Minima ?? MinimaDeSyncfusion)" Max="@(Maxima ?? MaximaDeSyncfusion)"
+                  Enabled="@(!Deshabilitado)" Readonly="@SoloLectura" ShowClearButton="@(!Obligatorio)"
+                  CssClass="@ClaseDelMotor" InputAttributes="@AtributosDelControl()" />
+</MarcoDeCampo>
+
+@code {
+    private static readonly DateTime MinimaDeSyncfusion = new(1900, 1, 1);
+    private static readonly DateTime MaximaDeSyncfusion = new(2099, 12, 31);
+
+    /// <summary>La fecha más temprana que se admite.</summary>
+    [Parameter] public DateTime? Minima { get; set; }
+
+    /// <summary>La fecha más tardía que se admite.</summary>
+    [Parameter] public DateTime? Maxima { get; set; }
+}

@@ -70,13 +70,19 @@
                 </div>
             </div>
             <div class="report-card">
+                <div class="report-card-icon"><span class="e-icons e-file-document"></span></div>
+                <div class="report-card-body">
+                    <h5>Facturas de servicios</h5>
+                    <p>Las facturas de servicios y gastos con su estado, el documento soporte y los eventos RADIAN pendientes.</p>
+                    <SfButton CssClass="e-primary e-small" OnClick='() => Navigation.NavigateTo("/contabilidad/informes?vista=service-invoices")'>Abrir</SfButton>
+                </div>
+            </div>
+            <div class="report-card">
                 <div class="report-card-icon"><span class="e-icons e-user"></span></div>
                 <div class="report-card-body">
                     <h5>Estado de cuenta del tercero</h5>
                     <p>Todo lo de un tercero en un rango: saldos por cuenta, documentos cruce pendientes y movimientos con saldo corrido.</p>
-                    <SfButton CssClass="e-primary e-small" OnClick='() => Navigation.NavigateTo("/contabilidad/terceros")'>Abrir</SfButton>
-                </div>
-            </div>
+                    <SfButton CssClass="e-primary e-small" OnClick='() => Navigation.NavigateTo("/contabilidad/terceros")'>Abrir</SfButton></div></div>
             <div class="report-card">
                 <div class="report-card-icon"><span class="e-icons e-chart"></span></div>
                 <div class="report-card-body">

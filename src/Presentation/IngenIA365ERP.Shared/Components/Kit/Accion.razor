@@ -1,0 +1,28 @@
+@* Feature 036 (etapa 3, T321): una acción de la BarraDeAcciones: un Boton del kit puesto en un ToolbarItem. Lo que no es suyo
+   (title, aria-label, data-*) pasa al botón. *@
+<ToolbarItem Align="@(Derecha ? ItemAlign.Right : ItemAlign.Left)" Visible="@Visible"
+             Overflow="@(Variante == VarianteDeBoton.Principal ? OverflowOption.Show : OverflowOption.None)">
+    <Template>
+        <Boton Texto="@Texto" TextoOcupado="@TextoOcupado" Variante="@Variante" Pequeno="@Pequeno" Icono="@Icono"
+               Deshabilitado="@Deshabilitado" Ocupado="@Ocupado" Enviar="@Enviar" AlPulsar="@AlPulsar" @attributes="Otros" />
+    </Template>
+</ToolbarItem>
+
+@code {
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public string? TextoOcupado { get; set; }
+    [Parameter] public VarianteDeBoton Variante { get; set; } = VarianteDeBoton.Secundario;
+    [Parameter] public bool Pequeno { get; set; }
+    [Parameter] public string? Icono { get; set; }
+    [Parameter] public bool Deshabilitado { get; set; }
+    [Parameter] public bool Ocupado { get; set; }
+    [Parameter] public bool Enviar { get; set; }
+    [Parameter] public EventCallback<MouseEventArgs> AlPulsar { get; set; }
+
+    /// <summary>Va al extremo derecho de la barra (imprimir, exportar).</summary>
+    [Parameter] public bool Derecha { get; set; }
+
+    [Parameter] public bool Visible { get; set; } = true;
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Otros { get; set; }
+}

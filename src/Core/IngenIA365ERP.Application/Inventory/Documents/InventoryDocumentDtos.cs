@@ -53,7 +53,7 @@ public sealed record SaveInventoryDraftRequest(
         || NeededBy is not null || RequestedByPersonPublicId is not null || ExpectedDate is not null || PaymentTerms is not null
         || ReceiptPublicIds is not null || Amount is not null || Method is not null || ManualAllocations is not null
         || Lines.Any(l => l.ReceiptLinePublicId is not null || l.InvoiceLinePublicId is not null || l.Amount is not null || l.AffectsCost is not null
-                          || l.OrderLinePublicId is not null || l.RequestLinePublicId is not null);
+                          || l.OrderLinePublicId is not null || l.RequestLinePublicId is not null || l.PriorInvoiceLinePublicId is not null);
 }
 
 /// <summary>
@@ -112,6 +112,15 @@ public sealed record SaveInventoryDraftLine(
     /// I5), la de la solicitud (orden desde la solicitud, I5) o la genérica.
     /// </summary>
     public Guid? Origen => SourceLinePublicId ?? ReceiptLinePublicId ?? InvoiceLinePublicId ?? OrderLinePublicId ?? RequestLinePublicId;
+
+    /// <summary>
+    /// Feature 039: la línea de la factura anterior del proveedor que se devuelve o que corrige la nota crédito. Excluye los demás orígenes.
+    /// </summary>
+    public Guid? PriorInvoiceLinePublicId { get; init; }
+
+    /// <summary>¿La línea toma producto y unidad de un origen (recepción, factura, orden, solicitud o factura anterior)?</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ConOrigen => Origen is not null || PriorInvoiceLinePublicId is not null;
 
     /// <summary>
     /// Feature 020 (R9, T095): el <b>precio pactado</b> de una suscripción, impuestos incluidos. La línea toma ese valor como su precio de
@@ -208,7 +217,16 @@ public sealed record DocumentLineDto(
     string? Serial,
     DateOnly? ExpiryDate,
     IReadOnlyList<VinculoDeLineaDto> Links,
-    string? Notes);
+    string? Notes)
+{
+    /// <summary>Feature 039: la línea de la factura anterior del proveedor de la que sale (devoluciones y notas), y el número de esa factura.</summary>
+    public Guid? PriorInvoiceLinePublicId { get; init; }
+
+    public string? PriorInvoiceNumber { get; init; }
+}
+
+/// <summary>Feature 039: una factura anterior del proveedor a la que se refiere el documento. (nuevo)</summary>
+public sealed record FacturaAnteriorReferidaDto(Guid PublicId, string DisplayNumber, DateOnly IssueDate);
 
 /// <summary>Un vínculo del documento con otro (§9.2). (nuevo)</summary>
 public sealed record DocumentLinkDto(DocumentLinkKind Kind, Guid DocumentPublicId, DocumentClass Class, string? DisplayNumber, DocumentStatus Status);
@@ -315,7 +333,11 @@ public sealed record InventoryDocumentDto(
     IReadOnlyList<DocumentAttachmentDto> Attachments,
     IReadOnlyList<string> AllowedActions,
     IReadOnlyList<AvisoDto> Warnings,
-    LandedCostDto? LandedCost = null);
+    LandedCostDto? LandedCost = null)
+{
+    /// <summary>Feature 039: las facturas anteriores del proveedor que devuelve o corrige el documento.</summary>
+    public IReadOnlyList<FacturaAnteriorReferidaDto> PriorInvoices { get; init; } = [];
+}
 
 /// <summary>
 /// Una línea de recepción a la que le toca parte de unos costos adicionales (<c>allocations[].receiptLine</c>, api.md §14.9). (nuevo)

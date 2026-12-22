@@ -1,0 +1,32 @@
+@* Feature 039 (frente D): el XML o el ZIP de la factura. El servidor lo lee; al guardar, el XML y el PDF que traiga quedan como soportes. *@
+<div class="info-card">
+    <IndicadorDeCarga Cargando="@Estado.Leyendo.Activa" Texto="Leyendo la factura…" Compacto="true">
+        <label class="campo campo-ancho">Leer la factura electrónica (XML o ZIP)
+            <InputFile OnChange="@Leer" accept=".xml,.zip" />
+        </label>
+        <p class="texto-tenue">@(Estado.Archivo is { } a ? $"«{a.Nombre}» quedará como soporte al guardar." : "Sin archivo, digite los datos. El XML y el PDF del ZIP quedan como soportes al guardar.")</p>
+        @if (Estado.YaRegistrada is { } registrada)
+        {
+            <p class="aviso aviso-alerta" role="alert">@registrada</p>
+        }
+        @foreach (var aviso in Estado.AvisosDelXml)
+        {
+            <p class="aviso aviso-alerta">@aviso</p>
+        }
+        @if (Estado.PorCrear is { } e)
+        {
+            <div class="aviso aviso-alerta">
+                <span>@e.Name (@e.TaxId) no está registrado como persona.</span>
+                <PermissionGate Required="Core.People.Create">
+                    <Boton Texto="Crear el proveedor" Pequeno="true" AlPulsar="@(() => Crear.InvokeAsync())" />
+                </PermissionGate>
+            </div>
+        }
+    </IndicadorDeCarga>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Forms.InputFileChangeEventArgs> Leer { get; set; }
+    [Parameter] public EventCallback Crear { get; set; }
+}

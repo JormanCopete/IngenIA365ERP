@@ -118,8 +118,10 @@ public sealed class AutorizacionGeneral(IAutorizacionDeDatos autorizaciones, ILe
         return Result.Success(new GeneralAuthorizationResultDto(registradas, omitidas));
     }
 
-    /// <summary>El parámetro de la cooperativa; si no se puede leer, se exige (lo seguro).</summary>
-    private async Task<bool> ExigeEvidenciaAsync(CancellationToken ct)
+    /// <summary>
+    /// ¿La cooperativa exige el soporte también para el tratamiento general y el trámite de crédito? Si no se puede leer, se exige (lo seguro).
+    /// </summary>
+    public async Task<bool> ExigeEvidenciaAsync(CancellationToken ct)
     {
         var leido = await parametros.LeerComoAsync<bool>(ParametrosDeCartera.Modulo, ParametrosDeCartera.AutorizacionesExigenEvidencia, reloj.HoyLocal, ct: ct);
         return leido.IsFailure || leido.Value;

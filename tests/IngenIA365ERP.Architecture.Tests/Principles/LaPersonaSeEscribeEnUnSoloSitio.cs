@@ -173,6 +173,8 @@ public class LaPersonaSeEscribeEnUnSoloSitio
         string[] permitidos =
         [
             Path.Combine("Components", "Personas", "PersonaDialog.razor"),
+            // Feature 039: la lógica salió del diálogo para compartirla con el registro del asociado, que sigue sin leer la política por su cuenta.
+            Path.Combine("Components", "Personas", "AutorizacionDeLaPersonaNueva.cs"),
             Path.Combine("Services", "Core", "PersonasClient.cs"),
             Path.Combine("Services", "Core", "PersonasDtos.cs"),
         ];
@@ -183,7 +185,7 @@ public class LaPersonaSeEscribeEnUnSoloSitio
             .ToList();
 
         Assert.True(capturan.Count == 0,
-            "La autorización de datos al crear se captura sólo en PersonaDialog (CapturarAutorizacion; feature 012, T46):\n  " +
+            "La autorización de datos al crear se captura sólo con AutorizacionDeLaPersonaNueva (PersonaDialog y EstadoDeAutorizaciones; feature 012, T46; 039):\n  " +
             string.Join("\n  ", capturan));
     }
 

@@ -17,6 +17,7 @@
 @inject CreditosClient Creditos
 @inject CaptacionesClient Captaciones
 @inject InformesDeCarteraClient Informes
+@inject IngenIA365ERP.Shared.Services.Contabilidad.IntegracionContableDeCarteraClient Contabilidad
 @inject PreferenciasClient Preferencias
 @inject PermisosDelUsuario Permisos
 @inject DescargaDeArchivos Descargas
@@ -166,7 +167,7 @@
 <SfDialog Visible="@(_detalle != Detalle.Ninguno)" VisibleChanged="@(v => { if (!v) CerrarDetalle(); })" Width="@AnchoDelDetalle" IsModal="true"
           ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
-        <Header>@TituloDelDetalle · @_elegido?.Producto @_elegido?.Numero</Header>
+        <Header>@TituloDelDetalle · @_elegido?.ProductoConReferencia @_elegido?.Numero</Header>
         <Content>
             <div class="@FormatoDelEstadoDeCuenta.ClaseDeTamano(_tamano)">
                 <IndicadorDeCarga Cargando="@_cargaDetalle.Activa">
@@ -209,17 +210,17 @@
                                 <p class="texto-apoyo">Débito: aumenta lo que debe (desembolso, causación, cargos). Crédito: lo disminuye (pagos, condonaciones). El saldo corre sobre lo que se ve.</p>
                                 <div class="tabla-desplazable">
                                     <table class="data-grid tabla-compacta">
-                                        <thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class="numero">Cuota</th><th>Recibo</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Saldo</th></tr></thead>
+                                        <thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class="numero">Cuota</th><th>Recibo</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Saldo</th><th>Comprobante</th></tr></thead>
                                         <tbody>
                                             @foreach (var m in MovimientosDeCredito)
                                             {
                                                 <tr><td>@TextosDeCreditos.Fecha(m.Fila.ValueDate)</td><td>@TextosDeCreditos.ClaseDeMovimiento(m.Fila.Kind)@(m.Fila.ReversesTransaction is not null ? " (reverso)" : "")@(m.Fila.Description is { } d ? $" · {d}" : "")</td>
                                                     <td>@TextosDeCreditos.Concepto(m.Fila.Concept)</td><td class="numero">@(m.Fila.Installment?.ToString() ?? "—")</td><td>@(m.Fila.ReceiptNumber ?? "")</td>
                                                     <td class="numero">@(m.Debito > 0 ? V(m.Debito) : "")</td><td class="numero">@(m.Credito > 0 ? V(m.Credito) : "")</td>
-                                                    <td class="numero">@V(m.Saldo)</td></tr>
+                                                    <td class="numero">@V(m.Saldo)</td><td><CeldaDelComprobante Comprobante="@_comprobantes.De(m.Fila.MessagePublicId)" AlAbrir="@_comprobantes.AbrirAsync" /></td></tr>
                                             }
                                         </tbody>
-                                        <tfoot><tr><th colspan="5">Totales</th><th class="numero">@V(MovimientosDeCredito.Sum(m => m.Debito))</th><th class="numero">@V(MovimientosDeCredito.Sum(m => m.Credito))</th><th></th></tr></tfoot>
+                                        <tfoot><tr><th colspan="5">Totales</th><th class="numero">@V(MovimientosDeCredito.Sum(m => m.Debito))</th><th class="numero">@V(MovimientosDeCredito.Sum(m => m.Credito))</th><th colspan="2"></th></tr></tfoot>
                                     </table>
                                 </div>
                                 @if (MovimientosDeCredito.Count == 0) { <p class="texto-tenue">Sin movimientos con esos filtros.</p> }
@@ -229,17 +230,17 @@
                             {
                                 <div class="tabla-desplazable">
                                     <table class="data-grid tabla-compacta">
-                                        <thead><tr><th>Fecha valor</th><th>Operación</th><th>Movimiento</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Retención</th><th class="numero">GMF</th><th class="numero">Saldo</th></tr></thead>
+                                        <thead><tr><th>Fecha valor</th><th>Operación</th><th>Movimiento</th><th class="numero">Débito</th><th class="numero">Crédito</th><th class="numero">Retención</th><th class="numero">GMF</th><th class="numero">Saldo</th><th>Comprobante</th></tr></thead>
                                         <tbody>
                                             @if (_saldoInicialDeCuenta is { } inicial)
                                             {
-                                                <tr><td>@TextosDeCreditos.Fecha(inicial.Desde)</td><td>—</td><td><strong>Saldo inicial</strong></td><td></td><td></td><td></td><td></td><td class="numero"><strong>@V(inicial.Saldo)</strong></td></tr>
+                                                <tr><td>@TextosDeCreditos.Fecha(inicial.Desde)</td><td>—</td><td><strong>Saldo inicial</strong></td><td></td><td></td><td></td><td></td><td class="numero"><strong>@V(inicial.Saldo)</strong></td><td></td></tr>
                                             }
                                             @foreach (var l in MovimientosDeCuenta)
                                             {
                                                 <tr><td>@TextosDeCreditos.Fecha(l.ValueDate)</td><td>@(l.OperationNumber ?? "—")</td><td>@ClaseDeMovimientoDeCuenta(l.Kind)@(l.Description is { } dc ? $" · {dc}" : "")</td>
                                                     <td class="numero">@(l.Amount < 0 ? V(-l.Amount) : "")</td><td class="numero">@(l.Amount > 0 ? V(l.Amount) : "")</td>
-                                                    <td class="numero">@V(l.Withholding)</td><td class="numero">@V(l.Gmf)</td><td class="numero">@V(l.Balance)</td></tr>
+                                                    <td class="numero">@V(l.Withholding)</td><td class="numero">@V(l.Gmf)</td><td class="numero">@V(l.Balance)</td><td><CeldaDelComprobante Comprobante="@_comprobantes.De(l.Messages)" AlAbrir="@_comprobantes.AbrirAsync" /></td></tr>
                                             }
                                         </tbody>
                                     </table>
@@ -372,7 +373,7 @@
 <SfDialog Visible="@(_productoAbierto is not null)" VisibleChanged="@(v => { if (!v) _productoAbierto = null; })" Width="96vw" Height="92vh"
           IsModal="true" ShowCloseIcon="true" CssClass="popup-de-consulta">
     <DialogTemplates>
-        <Header>@_productoAbierto?.Producto @_productoAbierto?.Numero</Header>
+        <Header>@_productoAbierto?.ProductoConReferencia @_productoAbierto?.Numero</Header>
         <Content>
             @if (_productoAbierto is { } abierto)
             {
@@ -408,7 +409,7 @@
                             var credito = p;
                             <tr>
                                 <td><input type="checkbox" checked="@_creditosASimular.Contains(credito.PublicId)" @onchange="@(e => MarcarParaSimular(credito.PublicId, e.Value is true))" aria-label="@($"Simular {credito.Numero}")" /></td>
-                                <td>@credito.Numero</td><td>@credito.Producto</td><td class="numero">@V(credito.Saldo)</td><td class="numero">@V(credito.ParaCancelar)</td>
+                                <td>@credito.Numero</td><td>@credito.ProductoConReferencia</td><td class="numero">@V(credito.Saldo)</td><td class="numero">@V(credito.ParaCancelar)</td>
                                 <td class="numero @((credito.DiasDeMora ?? 0) > 0 ? "texto-alerta" : null)">@(credito.DiasDeMora ?? 0)</td>
                             </tr>
                         }
@@ -453,6 +454,7 @@
         </Content>
     </DialogTemplates>
 </SfDialog>
+<VentanaDelComprobanteDelMovimiento Estado="@_comprobantes" />
 </PermissionGate>
 
 @code {
@@ -468,6 +470,9 @@
     private ClaveDeOperacion _claveDeEnvio = new(), _claveDeEnvioDeSimulacion = new();
     private PersonSearchPicker? _buscador;
     private PersonSearchPicker.PersonSearchItem? _persona;
+
+    /// <summary>Feature 039: el comprobante contable de cada movimiento y su ventana.</summary>
+    private ComprobantesDeLosMovimientos _comprobantes = null!;
     private EstadoDeCuentaDeLaPersonaDto? _estado;
     private ProductoDelEstadoDeCuentaDto? _elegido, _productoAbierto;
     private DateOnly? _fecha;
@@ -554,6 +559,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _comprobantes = new ComprobantesDeLosMovimientos(() => _elegido, () => _persona?.PublicId, Contabilidad, Permisos, Notification);
         _comandos = new TablaDeComandos(
         [
             new("F2", "buscar persona", BuscarPersonaAsync),
@@ -617,6 +623,7 @@
     {
         switch (tecla)
         {
+            case "Escape" when _comprobantes.Abierto is not null: _comprobantes.Cerrar(); break;
             case "Escape" when _detalle != Detalle.Ninguno: CerrarDetalle(); break;
             case "Escape" when _seccion is not null: _seccion = null; break;
             case "Escape" when _mostrarVista: _mostrarVista = false; break;
@@ -753,6 +760,7 @@
         _movimientosDeCuenta = [];
         _saldoInicialDeCuenta = null;
         _anticiposDelCredito = [];
+        _comprobantes.Olvidar();
     }
 
     private async Task CargarDetalleAsync()
@@ -875,6 +883,7 @@
             }
             _movimientosTruncados = filas.Count >= MaximoDeMovimientos;
             _movimientosDeCredito = filas;
+            await _comprobantes.CargarAsync(filas.Select(f => f.MessagePublicId).OfType<Guid>());
         }
         else
         {
@@ -892,6 +901,7 @@
             if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron leer los movimientos de la cuenta."); _movimientosDeCuenta = []; return; }
             _movimientosDeCuenta = [.. r.Value.Lines];
             _saldoInicialDeCuenta = (r.Value.From, r.Value.OpeningBalance);
+            await _comprobantes.CargarAsync(_movimientosDeCuenta.SelectMany(l => l.Messages ?? []));
         }
     }
 
@@ -1109,21 +1119,21 @@
     private async Task ImprimirDetalleAsync()
     {
         if (_estado is not { } e || _elegido is not { } p) return;
-        var html = new StringBuilder(Encabezado(e, $"{TituloDelDetalle} · {p.Producto} {p.Numero}"));
+        var html = new StringBuilder(Encabezado(e, $"{TituloDelDetalle} · {p.ProductoConReferencia} {p.Numero}"));
         html.Append("<table>");
         switch (_detalle)
         {
             case Detalle.Movimientos when p.EsCredito:
-                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class=\"n\">Cuota</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th></tr></thead><tbody>");
+                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th>Rubro</th><th class=\"n\">Cuota</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th><th>Comprobante</th></tr></thead><tbody>");
                 foreach (var m in MovimientosDeCredito)
-                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(m.Fila.ValueDate)}</td><td>{H(TextosDeCreditos.ClaseDeMovimiento(m.Fila.Kind) + (m.Fila.Description is { } dm ? $" · {dm}" : ""))}</td><td>{H(TextosDeCreditos.Concepto(m.Fila.Concept))}</td><td class=\"n\">{m.Fila.Installment}</td><td class=\"n\">{(m.Debito > 0 ? V(m.Debito) : "")}</td><td class=\"n\">{(m.Credito > 0 ? V(m.Credito) : "")}</td><td class=\"n\">{V(m.Saldo)}</td></tr>");
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(m.Fila.ValueDate)}</td><td>{H(TextosDeCreditos.ClaseDeMovimiento(m.Fila.Kind) + (m.Fila.Description is { } dm ? $" · {dm}" : ""))}</td><td>{H(TextosDeCreditos.Concepto(m.Fila.Concept))}</td><td class=\"n\">{m.Fila.Installment}</td><td class=\"n\">{(m.Debito > 0 ? V(m.Debito) : "")}</td><td class=\"n\">{(m.Credito > 0 ? V(m.Credito) : "")}</td><td class=\"n\">{V(m.Saldo)}</td><td>{H(_comprobantes.De(m.Fila.MessagePublicId).Texto)}</td></tr>");
                 break;
             case Detalle.Movimientos:
-                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th></tr></thead><tbody>");
+                html.Append("<thead><tr><th>Fecha valor</th><th>Movimiento</th><th class=\"n\">Débito</th><th class=\"n\">Crédito</th><th class=\"n\">Saldo</th><th>Comprobante</th></tr></thead><tbody>");
                 if (_saldoInicialDeCuenta is { } inicial)
-                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(inicial.Desde)}</td><td><b>Saldo inicial</b></td><td></td><td></td><td class=\"n\">{V(inicial.Saldo)}</td></tr>");
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(inicial.Desde)}</td><td><b>Saldo inicial</b></td><td></td><td></td><td class=\"n\">{V(inicial.Saldo)}</td><td></td></tr>");
                 foreach (var l in MovimientosDeCuenta)
-                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(l.ValueDate)}</td><td>{H(ClaseDeMovimientoDeCuenta(l.Kind) + (l.Description is { } dc ? $" · {dc}" : ""))}</td><td class=\"n\">{(l.Amount < 0 ? V(-l.Amount) : "")}</td><td class=\"n\">{(l.Amount > 0 ? V(l.Amount) : "")}</td><td class=\"n\">{V(l.Balance)}</td></tr>");
+                    html.Append($"<tr><td>{TextosDeCreditos.Fecha(l.ValueDate)}</td><td>{H(ClaseDeMovimientoDeCuenta(l.Kind) + (l.Description is { } dc ? $" · {dc}" : ""))}</td><td class=\"n\">{(l.Amount < 0 ? V(-l.Amount) : "")}</td><td class=\"n\">{(l.Amount > 0 ? V(l.Amount) : "")}</td><td class=\"n\">{V(l.Balance)}</td><td>{H(_comprobantes.De(l.Messages).Texto)}</td></tr>");
                 break;
             case Detalle.Plan or Detalle.Extras:
                 html.Append("<thead><tr><th class=\"n\">Cuota</th><th>Vence</th><th class=\"n\">Capital</th><th class=\"n\">Interés</th><th class=\"n\">Seguro</th><th class=\"n\">Otros</th><th class=\"n\">Total</th><th class=\"n\">Saldo final</th></tr></thead><tbody>");
@@ -1202,8 +1212,10 @@
         if (_elegido is not { EsCredito: true } p) return;
         using var carga = _cargaDetalle.Iniciar();
         var partes = new List<string> { $"loan={p.PublicId}" };
-        if (_desde is { } d) partes.Add($"from={d:yyyy-MM-dd}");
-        if (_hasta is { } h) partes.Add($"to={h:yyyy-MM-dd}");
+        // Sin «from» el informe trae sólo el mes en curso: sin fechas en pantalla se pide desde el primer movimiento que se ve (feature 039).
+        var fechas = _movimientosDeCredito.Select(m => (DateOnly?)m.ValueDate).ToList();
+        if ((_desde ?? fechas.Min()) is { } d) partes.Add($"from={d:yyyy-MM-dd}");
+        if ((_hasta ?? fechas.Max()) is { } h) partes.Add($"to={h:yyyy-MM-dd}");
         var r = await Informes.DescargarAsync("transactions", string.Join('&', partes), "xlsx");
         if (!r.IsSuccess || r.Value is null) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron exportar los movimientos."); return; }
         await Descargas.GuardarAsync(r.Value.Nombre, r.Value.TipoContenido, r.Value.Contenido);

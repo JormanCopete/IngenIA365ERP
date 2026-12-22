@@ -181,7 +181,7 @@
                         </label>
                     }
                 </div>
-                @foreach (var e in _errores) { <p class="aviso aviso-error" role="alert">@e</p> }
+                <ErroresConAutorizacion Errores="@_errores" Persona="@_sinAutorizacion" AlRegistrar="@(_ => { _errores = []; _sinAutorizacion = null; })" />
                 <div class="toolbar">
                     <SfButton CssClass="e-primary" Disabled="@(_guardado.Activa || _oficina is null)" OnClick="@ConstituirAsync">Constituir</SfButton>
                 </div>
@@ -219,7 +219,7 @@
         _cuentasDelTercero = (r.Value?.Items ?? []).Where(c => c.Status == TextosDeCaptaciones.Activa && c.DepositClass == TextosDeCaptaciones.ALaVista).ToList();
     }
     private PersonSearchPicker.PersonSearchItem? _titular;
-    private Guid? _linea, _oficina;
+    private Guid? _linea, _oficina, _sinAutorizacion;
     private decimal? _margenEnPuntos;
     private string? _motivoDeNegociacion;
     private int _manejo = TextosDeCaptaciones.Indistinto;
@@ -307,6 +307,7 @@
         if (!r.IsSuccess || r.Value is null)
         {
             _errores = [.. LineasDeCreditoClient.Explicar(r)];
+            _sinAutorizacion = AutorizacionFaltante.De(r);
             if (r.ErrorCode == "Lending.Savings.PreviewChanged") _errores.Add("Las condiciones cambiaron desde la simulación: vuelva a simular y revise el plan.");
             return;
         }
@@ -315,6 +316,7 @@
             ? "en apertura, esperando la decisión de su tasa negociada"
             : cdat.Status == TextosDeCaptaciones.Activa ? "constituido y fondeado" : "en apertura, esperando el fondeo";
         await Notification.SuccessAsync($"CDAT {cdat.Account.Number} {estado}.");
+        if (cdat.Account.Warnings.Count > 0) await Notification.WarningAsync(string.Join(" ", cdat.Account.Warnings.Select(w => w.Message)));
         Navegacion.NavigateTo($"/cartera/cdat/{cdat.Account.PublicId}");
     }
 

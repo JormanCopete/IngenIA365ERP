@@ -1,0 +1,12 @@
+@* Feature 039: los errores de abrir una cuenta o cambiar sus partes y, si lo que falta es la autorización de una persona, el botón que la registra ahí mismo. *@
+@foreach (var e in Errores) { <p class="aviso aviso-error" role="alert">@e</p> }
+<RegistrarAutorizacionFaltante Persona="@(Errores.Count > 0 ? Persona : null)" AlRegistrar="@AlRegistrar" />
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Errores { get; set; } = [];
+
+    /// <summary>De quién falta la autorización (<see cref="AutorizacionFaltante.De{T}"/>); nula con cualquier otro error.</summary>
+    [Parameter] public Guid? Persona { get; set; }
+
+    [Parameter] public EventCallback<Guid> AlRegistrar { get; set; }
+}

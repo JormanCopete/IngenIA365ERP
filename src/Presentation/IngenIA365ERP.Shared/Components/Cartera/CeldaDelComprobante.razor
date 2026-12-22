@@ -1,0 +1,20 @@
+@* Feature 039 (B2): la celda «Comprobante» de un movimiento del estado de cuenta, la misma en las dos versiones. Con permiso contable es un
+   enlace: Enter o clic abre la ventana con las líneas; Ctrl+clic, el comprobante en otra ventana de la aplicación, como cualquier enlace.
+   Es un enlace y no un Boton del kit porque puede haber miles en la tabla. *@
+@if (Comprobante.Abribles.Count > 0)
+{
+    <a href="@($"/contabilidad/comprobantes/{Comprobante.Abribles[0].DocumentPublicId}")" title="@Comprobante.Ayuda" aria-label="@($"Ver {Comprobante.Texto}")"
+       @onclick="@(() => AlAbrir.InvokeAsync(Comprobante.Abribles))" @onclick:preventDefault="true">@Comprobante.Texto</a>
+}
+else
+{
+    <span class="@(Tenue ? "texto-tenue" : null)" title="@Comprobante.Ayuda">@Comprobante.Texto</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public TextoDelComprobante Comprobante { get; set; } = default!;
+
+    [Parameter] public EventCallback<IReadOnlyList<IngenIA365ERP.Shared.Services.Contabilidad.ComprobanteContableDelMovimientoDto>> AlAbrir { get; set; }
+
+    private bool Tenue => Comprobante.Texto is "No aplica" or "—";
+}

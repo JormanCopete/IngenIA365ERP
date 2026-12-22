@@ -94,6 +94,10 @@ public static class ErroresDeCompras
         $"La factura {supplierNumber} de este proveedor ya está registrada en {displayNumber ?? "un borrador"}.",
         new { documentPublicId, displayNumber });
 
+    /// <summary>Feature 039: la factura ya está en Contabilidad como factura de servicios. (nuevo)</summary>
+    public static Error RegisteredAsServiceInvoice(string supplierNumber, string donde) => new("Inventory.SupplierInvoice.RegisteredAsService",
+        $"La factura {supplierNumber} de este proveedor ya está registrada en {donde}: no se registra también en Compras.");
+
     public static Error CufeDuplicate(Guid documentPublicId, string? displayNumber) => new ErrorConDatos("Inventory.SupplierInvoice.CufeDuplicate",
         $"Ese CUFE ya está registrado en {displayNumber ?? "un borrador"}.",
         new { documentPublicId, displayNumber });
@@ -111,14 +115,6 @@ public static class ErroresDeCompras
     public static Error IssueDateInFuture(DateOnly hoy) => new ErrorConDatos("Inventory.SupplierInvoice.IssueDateInvalid",
         $"La fecha de emisión no puede ser posterior a hoy ({hoy:dd/MM/yyyy}).",
         new { today = hoy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
-
-    public static Error FileUnreadable(string motivo) => new ErrorConDatos("Inventory.SupplierInvoice.FileUnreadable",
-        "No se pudo leer el archivo: suba el XML de la factura electrónica (UBL 2.1), su AttachedDocument o el ZIP que lo trae.",
-        new { reason = motivo });
-
-    public static Error NotAnInvoice(string documento) => new ErrorConDatos("Inventory.SupplierInvoice.NotAnInvoice",
-        $"El archivo es un {documento}, no una factura: registre las notas en Notas de proveedor.",
-        new { document = documento });
 
     // ---------------------------------------------------------------------------------- notas (§14.5) --
 

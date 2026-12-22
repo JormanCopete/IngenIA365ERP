@@ -160,6 +160,7 @@ public sealed class ContratoDeObligacionesDeCartera(
                 ComprobantesDePago.Exigible(estado, incluyeElDia: false), paraCancelar, estado.Anticipo, estado.SaldoAFavor,
                 admitidas, bloqueos, HasPaymentAgreement: false, credito.SaleObligationStatus == SaleObligationStatus.ValidationFailed)
             {
+                DisplayReference = credito.DisplayReference,
                 // 2026-11-16 (feature 024, fase 4): la cuota del ciclo reconocida al inicio de su ciclo.
                 RecognizedPending = ComprobantesDePago.ReconocidoDelCiclo(estado, calendario),
                 // 2026-11-26 (pedido del dueño): la mora para la caja, sin el interés ya causado del período en curso.
@@ -303,6 +304,7 @@ public sealed class ContratoDeObligacionesDeCartera(
             Admitidas(credito, cargado, estado, solicitud.Collector, calendario),
             cargado.Entrada!.Condiciones.Prelacion.CuotaEspecificaFueraDeOrden, avisos)
         {
+            DisplayReference = credito.DisplayReference,
             RecognizedPending = reconocido,
             // 2026-11-26 (pedido del dueño): la mora para la caja, sin el interés ya causado del período en curso.
             DueWithoutPeriodInProgress = ComprobantesDePago.Exigible(estado),

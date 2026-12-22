@@ -133,6 +133,39 @@
         return destino ? enfocarElemento(destino) : false;
     }
 
+    // 036 (T416, hallazgo de Productos con el kit): la lista corta del kit (CampoLista, un SfDropDownList) abría su lista con Enter.
+    // Syncfusion atiende la tecla en su envoltorio (role=combobox), la cancela y abre la lista antes de que llegue a alPulsarEnter, y
+    // el envoltorio tiene además un manejador de Blazor. Con «Enter avanza», Enter en la lista cerrada pasa al campo siguiente, como
+    // en un select; la lista se abre con Alt+↓ o escribiendo, y con la lista abierta Enter elige (lo hace Syncfusion). Va en captura
+    // y detiene el evento: Syncfusion y Blazor no reciben ese Enter. Si no hay a dónde avanzar (la última lista de una zona sin botón
+    // principal), Enter no hace nada, como en un select (revisión del #505). Sólo en el kit: las listas de Syncfusion escritas directo
+    // en las pantallas de hoy no cambian.
+    function listaDelKitAbierta(el) {
+        if (hayListaAbierta(el)) return true;
+        const entrada = el.querySelector('input[id]');
+        const lista = entrada ? document.getElementById(entrada.id + '_popup') : null;
+        return !!lista && lista.classList.contains('e-popup-open');
+    }
+    function alPulsarEnterEnListaDelKit(e) {
+        if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey || !estado.enterAvanza) return;
+        const el = e.target;
+        if (!(el instanceof Element) || !el.matches('.kit-campo .e-ddl[role="combobox"]') || !esCampo(el)) return;
+        if (el.closest(NO_ENTER) || listaDelKitAbierta(el)) return;
+        avanzar(el, e.shiftKey);
+        e.preventDefault();
+        e.stopPropagation();
+    }
+    window.addEventListener('keydown', alPulsarEnterEnListaDelKit, true);
+
+    // 036 (prueba del catálogo en Windows): Alt+↓ abre la lista o el calendario del kit, pero el navegador además puede bajar la página
+    // una pantalla, y Syncfusion cierra la lista cuando la página se mueve. Se vio en Windows con el navegador de las pruebas;
+    // con Alt simulado como tecla de sistema, que es como llega del teclado, no pasó. Se cancela sólo el desplazamiento; la tecla sigue.
+    window.addEventListener('keydown', (e) => {
+        if (!e.altKey || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
+        // El select de las líneas (CampoListaDeLinea) lo abre el navegador con esa misma tecla: no se cancela.
+        if (e.target instanceof Element && e.target.tagName !== 'SELECT' && e.target.closest('.kit-campo')) e.preventDefault();
+    }, true);
+
     function alPulsarEnter(e) {
         if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
         if (e.altKey || e.ctrlKey || e.metaKey) return;

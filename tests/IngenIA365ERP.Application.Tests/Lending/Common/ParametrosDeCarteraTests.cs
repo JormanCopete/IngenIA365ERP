@@ -97,6 +97,7 @@ public class ParametrosDeCarteraTests
         { "Segregacion.UnaPersonaHaceTodo", "false", [N], EntregaDeCartera.K1 },
         // 2026-11-23 (pedido del dueño): qué se corrige en una solicitud devuelta; de fábrica, todo (desde el 2026-11-24).
         { "Autorizaciones.ExigenEvidencia", "false", [N], EntregaDeCartera.K1 },
+        { "Autorizaciones.CuentaSinAutorizacion", "Bloquear", [N], EntregaDeCartera.K1 },
         { "Originacion.GruposEditablesAlDevolver", "Condiciones,Linea,Oficina,Destino,FormaDePago,Seguros,Capacidad,Codeudores,Recogidas,ExcepcionDePolitica,PreferenciaDeAbono,Documentos,Garantias", [N, L], EntregaDeCartera.K1 },
         // 2026-11-25 (pedido del dueño): la solicitud radicada se edita sin devolverla, con motivo; de fábrica, sí.
         { "Originacion.EditarRadicadaSinDevolver", "true", [N, L], EntregaDeCartera.K1 },
@@ -316,6 +317,18 @@ public class ParametrosDeCarteraTests
         d.Interpretar("ABCDEFGH").Admitido.Should().BeTrue();
         d.Interpretar("ABCDEFGHI").Admitido.Should().BeFalse("con nueve caracteres el número ya no cabe en veinte");
         d.Interpretar("43 /").Admitido.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Abrir_una_cuenta_sin_autorizacion_bloquea_de_fabrica_y_solo_por_cooperativa()
+    {
+        // Feature 039: de fábrica, lo de siempre.
+        var d = ParametrosDeCartera.Definiciones.Single(x => x.Clave == ParametrosDeCartera.AutorizacionesCuentaSinAutorizacion);
+
+        d.DefectoSeguro.Should().Be(ParametrosDeCartera.CuentaSinAutorizacionBloquear);
+        d.ValoresAdmitidos.Should().BeEquivalentTo([ParametrosDeCartera.CuentaSinAutorizacionBloquear, ParametrosDeCartera.CuentaSinAutorizacionAdvertir]);
+        d.AmbitosAdmitidos.Should().BeEquivalentTo([N]);
+        d.DisponibleEnLaEntrega().Should().BeTrue();
     }
 
     [Fact]

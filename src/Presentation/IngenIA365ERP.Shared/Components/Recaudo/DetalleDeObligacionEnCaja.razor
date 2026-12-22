@@ -24,7 +24,7 @@
                             <div class="kpi-card"><span class="kpi-label">Cuota</span><span class="kpi-value">@V(d.RegularInstallment)</span></div>
                             <div class="kpi-card"><span class="kpi-label">Anticipo / a favor</span><span class="kpi-value">@V(d.Advance + d.CreditBalance)</span></div>
                         </div>
-                        <p class="texto-apoyo">Estado @d.Status@(d.NextDueDate is { } proxima ? $" · próximo vencimiento {TextosDeCreditos.Fecha(proxima)}" : "").</p>
+                        <p class="texto-apoyo">@(d.DisplayReference is { } referencia ? $"Referencia {referencia} · estado" : "Estado") @d.Status@(d.NextDueDate is { } proxima ? $" · próximo vencimiento {TextosDeCreditos.Fecha(proxima)}" : "").</p>
                         @foreach (var aviso in d.Notices) { <p class="aviso aviso-alerta">@aviso</p> }
 
                         <h4>Saldos por concepto</h4>

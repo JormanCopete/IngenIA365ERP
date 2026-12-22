@@ -126,6 +126,12 @@ public class DocumentPayment : AuditableEntity
     public string? ConsultationEvidence { get; set; }
 
     /// <summary>
+    /// 2026-12-21 (feature 039, B1): cómo se reconocerá la obligación de este pago (80), con la marca <c>ReferenciaParaMostrar.NumeroDelDocumento</c>
+    /// donde va el número de la factura: el mensaje a Cartera la lleva ya con el número. Nula en las ventas que no la traen.
+    /// </summary>
+    public string? ObligationReference { get; set; }
+
+    /// <summary>
     /// Feature 013 (A6, D29; data-model parte 3 §8.1): copia del medio. Con él no se consulta ni se reserva en Cartera, el sello es
     /// <c>Contabilidad</c> y la cadena no emite a <c>Lending</c>.
     /// </summary>

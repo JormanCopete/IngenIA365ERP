@@ -1,5 +1,7 @@
+using IngenIA365ERP.Application.Common.FacturasElectronicas;
 using IngenIA365ERP.Application.Common.Personas;
 using FluentValidation;
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Core.People.Services;
@@ -34,7 +36,7 @@ public sealed class PrefillSupplierInvoiceQueryValidator : AbstractValidator<Pre
     }
 }
 
-public sealed class PrefillSupplierInvoiceQueryHandler(IApplicationDbContext db, LectorDeFacturaUbl lector)
+public sealed class PrefillSupplierInvoiceQueryHandler(IApplicationDbContext db, LectorDeFacturaUbl lector, IFacturasDeServiciosRegistradas? deServicios = null)
     : IRequestHandler<PrefillSupplierInvoiceQuery, Result<SupplierInvoicePrefillDto>>
 {
     public async Task<Result<SupplierInvoicePrefillDto>> Handle(PrefillSupplierInvoiceQuery request, CancellationToken ct)
@@ -83,11 +85,13 @@ public sealed class PrefillSupplierInvoiceQueryHandler(IApplicationDbContext db,
             SupplierPrefix = SupplierInvoiceDetail.NormalizarNumero(f.Prefix),
             SupplierNumber = SupplierInvoiceDetail.NormalizarNumero(f.Number),
             Cufe = SupplierInvoiceDetail.NormalizarCufe(f.Cufe),
-        }, ct);
+        }, ct, deServicios);
 
         return Result.Success(new SupplierInvoicePrefillDto(
             new PrefillSupplierDto(f.SupplierTaxId, f.SupplierName, persona),
-            f.Prefix, f.Number, f.Cufe, f.IssueDate, f.DueDate, f.PaymentForm, lineas, f.Totals, f.Warnings ?? [])
+            f.Prefix, f.Number, f.Cufe, f.IssueDate, f.DueDate, f.PaymentForm, lineas,
+            new PrefillTotalsDto(f.Totals.LineExtension, f.Totals.TaxExclusive, f.Totals.TaxInclusive, f.Totals.Payable, f.Totals.HeaderDiscount, f.Totals.HeaderCharges,
+                f.Totals.FromLines, f.Totals.Difference), f.Warnings ?? [])
         {
             AlreadyRegistered = registrada?.Message,
         });

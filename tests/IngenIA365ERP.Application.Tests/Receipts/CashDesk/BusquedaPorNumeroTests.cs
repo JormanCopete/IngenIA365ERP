@@ -18,7 +18,7 @@ public class BusquedaPorNumeroTests
     [Fact]
     public async Task El_numero_del_credito_lleva_a_su_deudor_y_a_lo_que_puede_pagar()
     {
-        _k.Busqueda.PorNumeroAsync(Arg.Is<BusquedaPorNumero>(b => b.Number == "CR-000123"), Arg.Any<CancellationToken>())
+        _k.Busqueda.PorNumeroAsync(Arg.Is<BusquedaPorNumero>(b => b.Number == "CR-000123" && b.TambienPorReferencia), Arg.Any<CancellationToken>())
             .Returns([new ObligacionEncontradaDto(ClaseDeObligacionEncontrada.Loan, _k.CreditoA, "CR-000123", _k.Asociado.PublicId, "Ana Asociada", "2001", "Active")]);
 
         var r = await _k.Pagables().Handle(new GetPayablesQuery(ObligationNumber: "CR-000123"), default);

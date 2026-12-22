@@ -301,6 +301,33 @@ public sealed class RegistroDeKardex(
         return movimientos.Select(m => filas[m]).ToList();
     }
 
+    /// <summary>
+    /// Feature 039: la diferencia de costo que dejaría cada salida al costo con que entró (<c>VoidDifference</c>) contra el promedio vigente leído
+    /// sin bloqueo, en el orden de <paramref name="movimientos"/>; nulo donde no hay diferencia. Como las otras provisionales, nunca se agregan al
+    /// contexto: sirven para que la validación previa diga <b>antes</b> de confirmar que falta la regla del ajuste de costo. (nuevo)
+    /// </summary>
+    public async Task<IReadOnlyList<KardexEntry?>> DiferenciasProvisionalesAsync(InventoryDocument documento, IReadOnlyList<MovimientoDeKardex> movimientos, CancellationToken ct)
+    {
+        var alCostoTraido = await FilasProvisionalesDeAsync(documento, movimientos, ct);
+        var alPromedio = await FilasProvisionalesDeAsync(documento, movimientos.Select(m => m with { CostoUnitario = null }).ToList(), ct);
+        return movimientos.Select((m, i) =>
+        {
+            var diferencia = alPromedio[i].TotalCost - alCostoTraido[i].TotalCost;
+            return diferencia == 0m ? null : new KardexEntry
+            {
+                DocumentId = documento.Id,
+                DocumentLineId = m.Linea.Id,
+                ProductId = m.Producto,
+                WarehouseId = m.WarehouseId,
+                OperationDate = documento.OperationDate,
+                Kind = KardexEntryKind.CostAdjustment,
+                Reason = KardexReason.VoidDifference,
+                UnitCost = alPromedio[i].UnitCost,
+                TotalCost = diferencia,
+            };
+        }).ToList();
+    }
+
     /// <summary>Lo que hay que bloquear y el valor al costo estimado (para la política de aprobación), sin escribir nada.</summary>
     public async Task<Result<PreparacionDelRegistro>> PrepararAsync(InventoryDocument documento, IReadOnlyList<MovimientoDeKardex> movimientos, CancellationToken ct)
     {

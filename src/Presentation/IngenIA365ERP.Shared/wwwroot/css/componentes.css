@@ -2278,16 +2278,121 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .botones-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 8px 14px; }
 .botones-muy-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 11px 18px; }
 
-/* 036: el marco de los campos de dinero y de cantidad del kit (Components/Kit). */
+/* --- 15. El kit (feature 036, etapa 3) -------------------------------------- */
+/* Las medidas de los componentes de Components/Kit/. Una pantalla no las repite ni
+   las cambia: lo que falte se agrega aquí, con las medidas de tokens.css. */
+
+/* Campos: el marco de MarcoDeCampo. Usa .campo (rótulo encima) y .campo-ancho. */
 .kit-campo { display: flex; flex-direction: column; min-width: 0; }
 .kit-campo > .e-input-group,
 .kit-campo > .e-control-wrapper,
 .kit-campo > input.e-input { width: 100%; }
+/* T431: el marco de Syncfusion mide el 100 % y encima su borde: en una ventana que desplaza, el borde derecho quedaba cortado. */
+.ventana-del-kit .kit-campo > .e-input-group { box-sizing: border-box; }
+/* T431: las tablas del kit van en su zona de carga, que tiene un alto mínimo propio: en un cuerpo que desplaza se encogía hasta él y lo
+   siguiente quedaba encima. */
+.ventana-del-kit.ventana-desplazable > .zona-cargable > * { flex: 0 0 auto; }
 .kit-campo-error,
 .kit-campo-nota { margin-top: var(--gap-xs); font-size: var(--texto-xs); line-height: var(--interlineado-compacto); }
 .kit-campo-error { color: var(--peligro-texto); }
 .kit-campo-nota { color: var(--texto-secundario); }
+/* El campo de valor propio no es de Syncfusion: se pinta como su .campo-invalido. */
 .kit-con-error input.campo-valor { border-color: var(--peligro); background: var(--peligro-fondo); }
+/* La casilla y el interruptor llevan el rótulo al lado. */
 .kit-campo-lateral { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--gap-sm); }
 .kit-campo-lateral > .kit-campo-error,
 .kit-campo-lateral > .kit-campo-nota { flex-basis: 100%; margin-top: 0; }
+
+/* Botones: mientras su acción corre. */
+.kit-boton-espera {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: var(--gap-xs);
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.15em;
+    animation: kit-gira 0.7s linear infinite;
+}
+@keyframes kit-gira { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kit-boton-espera { animation-duration: 2s; } }
+
+/* Barra de acciones: SfToolbar sin su fondo ni su borde, con el espacio de .acciones. */
+.e-toolbar.kit-barra,
+.e-toolbar.kit-barra .e-toolbar-items { background: transparent; }
+.e-toolbar.kit-barra { border: 0; box-shadow: none; min-height: 0; }
+.e-toolbar.kit-barra .e-toolbar-item { padding: 0 var(--gap-xs) 0 0; min-height: 0; }
+.e-toolbar.kit-barra .e-toolbar-item:not(.e-separator) { padding-left: 0; }
+
+/* Interruptor: el rótulo al lado también lo cambia. */
+.kit-interruptor-rotulo { cursor: pointer; font-size: var(--texto-sm); color: var(--texto-primario); user-select: none; }
+
+/* Diálogo: el pie alinea sus acciones a la derecha; el error va arriba del contenido. */
+.kit-dialogo-pie { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--gap-sm); }
+.kit-dialogo-error { margin-bottom: var(--gap-md); }
+.e-dialog.kit-dialogo-completo { max-height: 100% !important; }
+
+/* Pestañas: el punto rojo de una pestaña con algo por corregir. */
+.e-tab .e-toolbar-item.kit-pestana-con-aviso .e-tab-text::after {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 0.5em;
+    margin-left: var(--gap-xs);
+    border-radius: 50%;
+    background: var(--peligro);
+    vertical-align: middle;
+}
+
+/* Tabla de detalle: su título encima, a la izquierda, y el aviso de que no hay filas en gris. */
+.kit-tabla-detalle caption.kit-tabla-titulo {
+    caption-side: top;
+    text-align: left;
+    padding: 0 0 var(--gap-xs);
+    font-weight: var(--peso-medio);
+    color: var(--texto-primario);
+}
+.kit-tabla-detalle tr.kit-sin-filas td { color: var(--texto-secundario); }
+/* T441: lo que una fila despliega debajo, a todo lo ancho. */
+.kit-tabla-detalle tr.kit-fila-desplegada > td { padding: var(--pad-sm) var(--pad-md); background: var(--superficie-0); white-space: normal; }
+
+/* 036 (T436), el comprobante con el kit: las líneas ocupan el alto que queda y se desplazan solas, como hoy (aquí hay más envoltorios entre la ventana y la
+   tabla); los campos llenan su celda y los avisos de todo el comprobante van en el pie. */
+.sin-caja { display: contents; }
+.lineas-del-kit { min-width: 0; }
+.grilla-lineas .kit-campo .e-input-group { margin: 0; }
+.grilla-lineas .kit-campo { min-width: 7rem; }
+.grilla-lineas .kit-campo:has(.kit-lista-de-linea) { min-width: 9.5rem; }
+.grilla-lineas .celda-doble > .kit-campo { flex: 1 1 0; min-width: 6rem; }
+.grilla-lineas .celda-doble > .kit-campo:has(.kit-lista-de-linea) { min-width: 8.5rem; }
+/* La lista de una línea es un select: con el alto, la letra y el fondo de los demás campos del kit, que los pone Syncfusion. */
+.kit-campo select.kit-lista-de-linea, .grilla-lineas .celda-doble .kit-campo select.kit-lista-de-linea { flex: 0 0 auto; }
+.kit-lineas .data-grid .kit-campo:has(.kit-lista-de-linea) { min-width: 10rem; }
+.kit-campo .kit-lista-de-linea { box-sizing: border-box; width: 100%; min-width: 0; height: 30px; padding: 0 var(--pad-sm);
+    border: 1px solid var(--color-sf-border); border-bottom-color: var(--color-sf-border-alt); border-radius: var(--radio-sm);
+    background: var(--color-sf-content-bg-color-alt1); color: var(--color-sf-content-text-color); font-family: var(--e-font-family, inherit); font-size: 14px;
+    text-overflow: ellipsis; }
+.kit-campo .kit-lista-de-linea option { background: var(--superficie-1); color: var(--texto-primario); }
+.kit-campo .kit-lista-de-linea:focus-visible { outline: none; border-bottom: 2px solid var(--borde-foco); }
+.kit-campo .kit-lista-de-linea:disabled { color: var(--texto-tenue); opacity: 1; }
+.kit-campo.kit-con-error .kit-lista-de-linea { border-color: var(--peligro); background: var(--peligro-fondo); }
+.grilla-lineas td[data-enter="propio"] > .kit-campo { min-width: 12rem; }
+.grilla-lineas .kit-campo .campo-valor { width: 8.5rem; }
+.grilla-lineas .celda-con-boton > .e-btn, .grilla-lineas .celda-doble > .e-btn { flex: 0 0 auto; }
+.ventana-pie-avisos { max-height: 18vh; overflow-y: auto; padding: var(--pad-sm) var(--pad-md) 0; }
+.ventana-pie-avisos > .aviso { margin: 0 0 var(--gap-xs); }
+@media (min-width: 900px) {
+    .ventana-comprobante.ventana-del-kit .lineas-del-kit, .ventana-comprobante.ventana-del-kit .lineas-del-kit > .zona-cargable {
+        display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+}
+.kit-fila-de-filtros th { padding-top: 0; }
+.kit-fila-de-filtros .kit-campo { min-width: 4rem; font-weight: var(--peso-normal, 400); }
+@media (min-width: 900px) {
+    .ventana-comprobante.ventana-del-kit .consulta-del-kit > .zona-cargable { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .ventana-comprobante.ventana-del-kit .lineas-del-comprobante > .zona-cargable > .tabla-desplazable { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+}
+.kit-campo .kit-lectura { box-sizing: border-box; width: 100%; height: auto; min-height: 1.9em; line-height: 1.4; padding-block: var(--pad-xs); border: 1px solid var(--color-sf-border); border-bottom-color: var(--color-sf-border-alt); border-radius: var(--radio-sm);
+    background: var(--color-sf-content-bg-color-alt1); color: var(--color-sf-content-text-color); }
+.kit-campo .kit-lectura:focus-visible { outline: none; border-color: var(--borde-foco); box-shadow: 0 0 0 1px var(--borde-foco); }
+.kit-campo .kit-lectura:disabled { color: var(--texto-tenue); opacity: 1; }

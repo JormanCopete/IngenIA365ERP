@@ -64,6 +64,12 @@ public sealed record PedidoDeCerrojo
     public IReadOnlyCollection<int> Bodegas { get; init; } = [];
 
     /// <summary>
+    /// Feature 039: las facturas anteriores (<c>INV_PriorSupplierInvoices</c>) que consume una devolución o una nota, exclusivas y por Id, después
+    /// de los documentos de origen: dos devoluciones de la misma factura no se pasan de lo comprado. (nuevo)
+    /// </summary>
+    public IReadOnlyCollection<int> FacturasAnteriores { get; init; } = [];
+
+    /// <summary>
     /// US11 (T392): las <see cref="Bodegas"/> en <b>exclusivo</b>. Sólo lo pide abrir un conteo físico: espera a que terminen las
     /// confirmaciones en vuelo sobre la bodega (que la toman compartida) y ninguna nueva entra mientras copia la foto. (nuevo)
     /// </summary>

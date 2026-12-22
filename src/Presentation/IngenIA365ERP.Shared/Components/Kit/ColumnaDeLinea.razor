@@ -1,0 +1,123 @@
+@* Feature 036 (etapa 3, T312): una columna de LineasDeDocumento. Valor dice qué se muestra y Formato cómo. Con Editar, la columna se
+   digita: los números con el campo de valor del estándar (dinero con dos decimales, cantidad con los que tenga), y su celda lleva el id
+   {Prefijo}-linea-{i}-{Clave} para que la pantalla le pueda mandar el foco. Lector manda al campo de entrada lo que lea el lector
+   estando en esta celda. Para lo que no es un número (la unidad, el lote) va un contenido propio con Context. Total suma la columna en
+   el pie. No pinta nada: se anota en sus líneas. *@
+@typeparam TLinea
+@implements IDisposable
+
+@code {
+    [CascadingParameter] public LineasDeDocumento<TLinea>? Lineas { get; set; }
+
+    [Parameter, EditorRequired] public string Titulo { get; set; } = "";
+
+    /// <summary>Qué se muestra de cada línea.</summary>
+    [Parameter] public Func<TLinea, object?>? Valor { get; set; }
+
+    [Parameter] public FormatoDeColumna Formato { get; set; }
+
+    /// <summary>Cómo se guarda en la línea lo digitado; sin él, la columna es de sólo lectura. Sólo para columnas de números.</summary>
+    [Parameter] public System.Action<TLinea, decimal>? Editar { get; set; }
+
+    /// <summary>Como <see cref="Editar"/>, cuando dejar la celda vacía quiere decir algo (T446: sin precio, el de la lista): llega nulo.</summary>
+    [Parameter] public System.Action<TLinea, decimal?>? EditarOVacio { get; set; }
+
+    /// <summary>Lo que se lee en la celda vacía (T446: el precio de la lista).</summary>
+    [Parameter] public Func<TLinea, string?>? SiVacia { get; set; }
+
+    /// <summary>Las líneas donde esta celda se ve pero no se digita (T446: el descuento de una línea en promoción).</summary>
+    [Parameter] public Func<TLinea, bool>? Bloqueada { get; set; }
+
+    /// <summary>La parte final del id de su celda editable («cantidad», «precio»). Por defecto, el título en minúsculas.</summary>
+    [Parameter] public string? Clave { get; set; }
+
+    /// <summary>Los decimales al digitar, si no son los de su formato.</summary>
+    [Parameter] public int? Decimales { get; set; }
+
+    /// <summary>Lo que dice F1 en su celda y el título al pasar el ratón.</summary>
+    [Parameter] public string? Ayuda { get; set; }
+
+    /// <summary>Una lectura del lector que cae en esta celda va al campo de entrada.</summary>
+    [Parameter] public bool Lector { get; set; }
+
+    /// <summary>Suma la columna en el pie.</summary>
+    [Parameter] public bool Total { get; set; }
+
+    [Parameter] public bool Visible { get; set; } = true;
+
+    /// <summary>Una clase para su título (la grilla de ancho fijo del comprobante toma de él el ancho de la columna).</summary>
+    [Parameter] public string? ClaseDelTitulo { get; set; }
+
+    /// <summary>Un contenido propio en vez del valor.</summary>
+    [Parameter] public RenderFragment<TLinea>? ChildContent { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (Lineas is null)
+            throw new InvalidOperationException("ColumnaDeLinea va dentro de unas LineasDeDocumento.");
+        if (SeDigita && !MedidasDelKit.EsNumerica(Formato))
+            throw new InvalidOperationException($"La columna «{Titulo}» se edita con Editar sólo si es de números; lo demás va con un contenido propio.");
+        Lineas.Agregar(this);
+    }
+
+    protected override bool ShouldRender() => false;
+
+    private bool SeDigita => Editar is not null || EditarOVacio is not null;
+
+    /// <summary>Lo que se ve en su celda de una línea: con la Huella, la fila se vuelve a dibujar si cambia.</summary>
+    internal string LoQueSeVeDe(TLinea linea) => $"{Valor?.Invoke(linea)}|{SiVacia?.Invoke(linea)}|{Bloqueada?.Invoke(linea)}";
+
+    private string ClaveDeCelda => Clave ?? Titulo.ToLowerInvariant().Replace(' ', '-');
+
+    internal string? ClaseDeSuTitulo => ClaseDelTitulo is null ? Clase : $"{Clase} {ClaseDelTitulo}".Trim();
+
+    internal string? Clase => MedidasDelKit.EsNumerica(Formato) ? "numero" : null;
+
+    /// <summary>Lo que de la columna se ve en cada fila: si cambia, se vuelven a dibujar todas.</summary>
+    internal string Firma => $"{ClaveDeCelda}|{Titulo}|{Formato}|{DecimalesAlDigitar}|{Ayuda}|{Lector}|{SeDigita}|{ChildContent is not null}";
+
+    private int DecimalesAlDigitar => Decimales ?? Formato switch
+    {
+        FormatoDeColumna.Dinero => 2,
+        FormatoDeColumna.Cantidad => 4,
+        _ => 0,
+    };
+
+    internal RenderFragment Celda(TLinea linea, int indice, bool editable) => __builder =>
+    {
+        if (ChildContent is not null)
+        {
+            @ChildContent(linea)
+        }
+        else if (editable && SeDigita && Lineas is not null)
+        {
+            var atributos = new Dictionary<string, object> { ["aria-label"] = $"{Titulo} de la línea {indice + 1}" };
+            if (Lector) atributos["data-lector"] = "#" + Lineas.Entrada;
+            <CampoDeValor Id="@Lineas.IdDeCelda(indice, ClaveDeCelda)" Valor="@NumeroDe(linea)" Decimales="@DecimalesAlDigitar"
+                          DecimalesSoloSiHay="@(Formato == FormatoDeColumna.Cantidad)" EsCantidad="@(Formato == FormatoDeColumna.Cantidad)" Ayuda="@Ayuda"
+                          Placeholder="@SiVacia?.Invoke(linea)" Deshabilitado="@(Bloqueada?.Invoke(linea) == true)"
+                          ValorChanged="@(v => Lineas.CambiarAsync(linea, () => Digitar(linea, v)))" @attributes="atributos" />
+        }
+        else
+        {
+            @MedidasDelKit.TextoDe(Valor?.Invoke(linea), Formato)
+        }
+    };
+
+    private void Digitar(TLinea linea, decimal? valor)
+    {
+        if (EditarOVacio is not null) EditarOVacio(linea, valor);
+        else Editar?.Invoke(linea, valor ?? 0m);
+    }
+
+    internal string TotalDe(IEnumerable<TLinea> lineas) => MedidasDelKit.TextoDe(lineas.Sum(l => NumeroDe(l) ?? 0m), Formato);
+
+    private decimal? NumeroDe(TLinea linea) => Valor?.Invoke(linea) switch
+    {
+        null => null,
+        IConvertible numero => numero.ToDecimal(System.Globalization.CultureInfo.InvariantCulture),
+        _ => null,
+    };
+
+    public void Dispose() => Lineas?.Quitar(this);
+}

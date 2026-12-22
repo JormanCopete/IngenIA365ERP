@@ -76,6 +76,10 @@ public sealed class ConfiguracionDeCarteraClient(HttpClient http, CentralAuthCli
     public Task<ResultadoDeInventario<IReadOnlyList<AutorizacionDeDatosDto>>> AutorizacionesAsync(Guid persona, CancellationToken ct = default) =>
         Enviar<IReadOnlyList<AutorizacionDeDatosDto>>(HttpMethod.Get, ConQuery(RutaDeAutorizaciones, Query(("personPublicId", Texto(persona)))), null, null, ct);
 
+    /// <summary>Feature 039: qué autorizaciones tiene el titular y cuáles faltan; la lee también quien sólo las registra.</summary>
+    public Task<ResultadoDeInventario<EstadoDeAutorizacionesDto>> EstadoDeAutorizacionesAsync(Guid persona, CancellationToken ct = default) =>
+        Enviar<EstadoDeAutorizacionesDto>(HttpMethod.Get, ConQuery(RutaDeAutorizaciones + "/status", Query(("personPublicId", Texto(persona)))), null, null, ct);
+
     public Task<ResultadoDeInventario<AutorizacionRegistradaDto>> RegistrarAutorizacionAsync(RegistrarAutorizacionRequest request, ClaveDeOperacion clave,
         CancellationToken ct = default) =>
         Enviar<AutorizacionRegistradaDto>(HttpMethod.Post, RutaDeAutorizaciones, request, clave, ct);
