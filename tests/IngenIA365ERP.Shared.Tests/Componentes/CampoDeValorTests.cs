@@ -108,10 +108,10 @@ public class CampoDeValorTests : BunitContext
     }
 
     [Theory]
-    [InlineData("12,5", 12.5, "12,50")]
-    [InlineData("12.5", 12.5, "12,50")]
-    [InlineData("1.234,56", 1234.56, "1234,56")]
-    [InlineData("46782", 46782, "46782,00")]
+    [InlineData("12,5", 12.5, "12.50")]
+    [InlineData("12.5", 12.5, "12.50")]
+    [InlineData("1.234,56", 1234.56, "1234.56")]
+    [InlineData("46782", 46782, "46782.00")]
     public void Con_decimales_el_punto_y_la_coma_son_el_decimal(string escrito, double esperado, string mostrado)
     {
         decimal? recibido = null;
@@ -125,7 +125,7 @@ public class CampoDeValorTests : BunitContext
 
     [Theory]
     [InlineData(50000, "50000")]
-    [InlineData(46782.35, "46782,35")]
+    [InlineData(46782.35, "46782.35")]
     public void Un_monto_muestra_los_decimales_solo_si_los_tiene(double valor, string mostrado)
     {
         var cut = Render<CampoDeValor>(p => p.Add(c => c.Valor, (decimal)valor).Add(c => c.Decimales, 2).Add(c => c.DecimalesSoloSiHay, true));
@@ -195,6 +195,6 @@ public class CampoDeValorTests : BunitContext
 
         cut.Find("input").HasAttribute("disabled").Should().BeTrue();
         cut.Find("input").HasAttribute("readonly").Should().BeTrue();
-        cut.Find("input").GetAttribute("value").Should().Be("10.000", "lo que no se edita sí separa los miles");
+        cut.Find("input").GetAttribute("value").Should().Be("10,000", "lo que no se edita sí separa los miles");
     }
 }

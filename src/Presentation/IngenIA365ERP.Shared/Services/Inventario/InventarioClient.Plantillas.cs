@@ -22,21 +22,21 @@ public sealed partial class InventarioClient
 
     /// <summary>Corre las mismas reglas que aplicar y no guarda nada; responde 200 aunque haya errores (<c>valid = false</c>).</summary>
     public Task<ResultadoDeInventario<ResultadoDeImportacionDto>> RevisarPlantillaAsync(string rutaBase, string archivo, byte[] contenido,
-        string? motivo, ClaveDeOperacion clave, CancellationToken ct = default, string? queryAdicional = null) =>
-        SubirAsync<ResultadoDeImportacionDto>($"{rutaBase.TrimEnd('/')}/import?mode=review{Mas(queryAdicional)}", archivo, contenido, Campos(motivo), clave, ct);
+        string? motivo, ClaveDeOperacion clave, CancellationToken ct = default, string? queryAdicional = null, IReadOnlyDictionary<string, string>? campos = null) =>
+        SubirAsync<ResultadoDeImportacionDto>($"{rutaBase.TrimEnd('/')}/import?mode=review{Mas(queryAdicional)}", archivo, contenido, Campos(motivo, campos), clave, ct);
 
     /// <summary>La revisión como el mismo libro con las columnas <c>resultado</c> y <c>errores</c> (<c>format=xlsx</c>).</summary>
     public Task<InvitationApiResult<ArchivoDescargado>> RevisionEnExcelAsync(string rutaBase, string archivo, byte[] contenido,
-        string? motivo, ClaveDeOperacion clave, CancellationToken ct = default, string? queryAdicional = null) =>
-        SubirYDescargarAsync($"{rutaBase.TrimEnd('/')}/import?mode=review&format=xlsx{Mas(queryAdicional)}", archivo, contenido, Campos(motivo), clave, ct);
+        string? motivo, ClaveDeOperacion clave, CancellationToken ct = default, string? queryAdicional = null, IReadOnlyDictionary<string, string>? campos = null) =>
+        SubirYDescargarAsync($"{rutaBase.TrimEnd('/')}/import?mode=review&format=xlsx{Mas(queryAdicional)}", archivo, contenido, Campos(motivo, campos), clave, ct);
 
     /// <summary>
     /// Todo o nada. Con un solo error no guarda y responde 422 <c>Import.Invalid</c> con la revisión en <c>data</c>
     /// (<see cref="ResultadoDeInventario{T}.ComoImportacion"/>).
     /// </summary>
     public Task<ResultadoDeInventario<ResultadoDeImportacionDto>> AplicarPlantillaAsync(string rutaBase, string archivo, byte[] contenido,
-        string? motivo, ClaveDeOperacion clave, CancellationToken ct = default, string? queryAdicional = null) =>
-        SubirAsync<ResultadoDeImportacionDto>($"{rutaBase.TrimEnd('/')}/import?mode=apply{Mas(queryAdicional)}", archivo, contenido, Campos(motivo), clave, ct);
+        string? motivo, ClaveDeOperacion clave, CancellationToken ct = default, string? queryAdicional = null, IReadOnlyDictionary<string, string>? campos = null) =>
+        SubirAsync<ResultadoDeImportacionDto>($"{rutaBase.TrimEnd('/')}/import?mode=apply{Mas(queryAdicional)}", archivo, contenido, Campos(motivo, campos), clave, ct);
 
     /// <summary>
     /// Feature 013 (US8, T0758): lo que la ruta de importación de una plantilla pide además del modo (<c>replace=true</c> en las partes de la carga de
@@ -44,6 +44,11 @@ public sealed partial class InventarioClient
     /// </summary>
     private static string Mas(string? queryAdicional) => string.IsNullOrWhiteSpace(queryAdicional) ? string.Empty : "&" + queryAdicional.TrimStart('&', '?');
 
-    private static Dictionary<string, string>? Campos(string? motivo) =>
-        string.IsNullOrWhiteSpace(motivo) ? null : new Dictionary<string, string> { ["reason"] = motivo.Trim() };
+    /// <summary>Los campos del formulario: el motivo y lo propio de esa importación (feature 038: el tipo, la fecha y la descripción del comprobante).</summary>
+    private static Dictionary<string, string>? Campos(string? motivo, IReadOnlyDictionary<string, string>? propios)
+    {
+        var campos = propios is null ? [] : new Dictionary<string, string>(propios);
+        if (!string.IsNullOrWhiteSpace(motivo)) campos["reason"] = motivo.Trim();
+        return campos.Count == 0 ? null : campos;
+    }
 }

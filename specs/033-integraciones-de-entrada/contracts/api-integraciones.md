@@ -113,12 +113,14 @@ El cliente es el de tipo `Canal` de la cooperativa: lo crea el ERP al publicar e
 de pago (hasta configurarlo, lo que llega queda en revisión).
 
 - `GET …/service-catalog`: los vehículos vivos de la persona (placa, número interno, lateral y el precio de cada
-  servicio de facturación: el pactado de la suscripción o, desde el 2026-12-16, el de Comercial con impuestos; sin precio no se paga), los servicios y conceptos del cliente `Canal` (código, tipo, nombre, máximo) y el **destino** de pasarela
+  servicio de facturación: el pactado de la suscripción o, desde el 2026-12-16, el de Comercial con impuestos; sin precio no se paga;
+  y `combos: [{ codigo, nombre, codigos, precioNormal, precio }]`, las promociones «Precio de paquete» de esos servicios), los servicios y conceptos del cliente `Canal` (código, tipo, nombre, máximo) y el **destino** de pasarela
   del concepto publicado «Servicios del vehículo» (`ConceptKind.VehicleService`; nulo = no se pagan en la app).
 - `POST …/service-payments`: el cuerpo de §2; el pagador lo pone el ERP con la persona.
 - `POST …/service-payment-notices`: el aviso de un pago **aprobado** por la pasarela,
   `{ reference, total, approvedAt, authorization, items: [{ conceptKey, amount }] }`, con claves
-  `SERVICE:{F|R}:{código}:{vehículo}`. El ERP arma **un registro por renglón** (`{reference}-{n}`, facturación o recaudo según la
+  `SERVICE:{F|R}:{código}:{vehículo}`. Un combo es un solo renglón con sus códigos unidos por `+` (`SERVICE:F:APP+RADIO:ABC123`):
+  un registro y una factura con una línea por servicio. El ERP arma **un registro por renglón** (`{reference}-{n}`, facturación o recaudo según la
   clave) y devuelve la lista de acuses. Repetirlo devuelve los mismos.
 - `GET …/service-payments/{transactionId}`: la consulta de §3, sólo si el registro es de esa persona.
 

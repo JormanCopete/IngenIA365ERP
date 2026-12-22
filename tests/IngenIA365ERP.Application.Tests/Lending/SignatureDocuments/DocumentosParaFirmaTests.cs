@@ -264,10 +264,10 @@ public sealed class DocumentosParaFirmaTests : IAsyncLifetime
 
     /// <summary>2026-12-17: el punto es siempre decimal, también en el dinero. «150000.50» se imprimía 15.000.050.</summary>
     [Theory]
-    [InlineData("150000.50", "Bien: $ 150.000,50 (CIENTO CINCUENTA MIL PESOS CON CINCUENTA CENTAVOS)")]
-    [InlineData("150000,50", "Bien: $ 150.000,50 (CIENTO CINCUENTA MIL PESOS CON CINCUENTA CENTAVOS)")]
-    [InlineData("1.500.000", "Bien: $ 1.500.000 (UN MILLÓN QUINIENTOS MIL PESOS M/CTE)")]
-    [InlineData("150000", "Bien: $ 150.000 (CIENTO CINCUENTA MIL PESOS M/CTE)")]
+    [InlineData("150000.50", "Bien: $ 150,000.50 (CIENTO CINCUENTA MIL PESOS CON CINCUENTA CENTAVOS)")]
+    [InlineData("150000,50", "Bien: $ 150,000.50 (CIENTO CINCUENTA MIL PESOS CON CINCUENTA CENTAVOS)")]
+    [InlineData("1.500.000", "Bien: $ 1,500,000 (UN MILLÓN QUINIENTOS MIL PESOS M/CTE)")]
+    [InlineData("150000", "Bien: $ 150,000 (CIENTO CINCUENTA MIL PESOS M/CTE)")]
     public async Task Un_valor_en_pesos_digitado_se_lee_con_el_punto_decimal(string digitado, string impreso)
     {
         var s = await ConCampoEnPesosAsync(SignatureFieldSource.Typed);
@@ -293,10 +293,10 @@ public sealed class DocumentosParaFirmaTests : IAsyncLifetime
 
     /// <summary>Lo guardado antes del 2026-12-17 imprime lo mismo que siempre: con punto de miles, y redondeado al peso.</summary>
     [Theory]
-    [InlineData("150.000", "150000", "Bien: $ 150.000 (CIENTO CINCUENTA MIL PESOS M/CTE)")]
-    [InlineData("$ 1.500.000", "1500000", "Bien: $ 1.500.000 (UN MILLÓN QUINIENTOS MIL PESOS M/CTE)")]
-    [InlineData("150.000,50", "150001", "Bien: $ 150.001 (CIENTO CINCUENTA MIL UNO PESOS M/CTE)")]
-    [InlineData("150000.50", "15000050", "Bien: $ 15.000.050 (QUINCE MILLONES CINCUENTA PESOS M/CTE)")]
+    [InlineData("150.000", "150000", "Bien: $ 150,000 (CIENTO CINCUENTA MIL PESOS M/CTE)")]
+    [InlineData("$ 1.500.000", "1500000", "Bien: $ 1,500,000 (UN MILLÓN QUINIENTOS MIL PESOS M/CTE)")]
+    [InlineData("150.000,50", "150001", "Bien: $ 150,001 (CIENTO CINCUENTA MIL UNO PESOS M/CTE)")]
+    [InlineData("150000.50", "15000050", "Bien: $ 15,000,050 (QUINCE MILLONES CINCUENTA PESOS M/CTE)")]
     public async Task Lo_guardado_en_un_campo_en_pesos_imprime_lo_mismo_que_antes(string guardado, string propuesto, string impreso)
     {
         var fijo = await ConCampoEnPesosAsync(SignatureFieldSource.Constant, guardado);

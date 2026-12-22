@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using W = DocumentFormat.OpenXml.Wordprocessing;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -18,11 +19,11 @@ public sealed record ArchivoExportado(byte[] Contenido, string TipoContenido, st
 /// Convierte una <see cref="TablaExportable"/> en Excel (ClosedXML), Word (OpenXML SDK, sin
 /// Office) o PDF (QuestPDF). Los tres muestran lo mismo que la pantalla: mismas columnas,
 /// mismas filas, mismos totales. Los números van como números (Excel suma; Word y PDF
-/// formatean con la cultura es-CO).
+/// formatean con el formato único del producto).
 /// </summary>
 public static class ExportadorDeTablas
 {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     public static ArchivoExportado Exportar(TablaExportable tabla, string formato, string nombreBase) => Exportar2(tabla.SinOcultas(), formato, nombreBase);
 
@@ -39,6 +40,8 @@ public static class ExportadorDeTablas
         null => string.Empty,
         decimal d when tipo == TipoDeColumna.Moneda => d.ToString("N0", Cultura),
         decimal d when tipo == TipoDeColumna.MontoContable => d.ToString("N2", CultureInfo.InvariantCulture),
+        decimal d when tipo == TipoDeColumna.MontoSinCentavos => d.ToString("N0", CultureInfo.InvariantCulture),
+        decimal d when tipo == TipoDeColumna.PorcentajeContable => d.ToString("N2", CultureInfo.InvariantCulture) + " %",
         decimal d when tipo == TipoDeColumna.Decimal => d.ToString("0.##", Cultura),
         decimal d when tipo == TipoDeColumna.Porcentaje => d.ToString("N2", Cultura) + " %",
         decimal d when tipo == TipoDeColumna.Cantidad => d.ToString("N4", Cultura),
@@ -54,7 +57,8 @@ public static class ExportadorDeTablas
 
     internal static bool EsNumerica(TipoDeColumna t) => t is TipoDeColumna.Entero or TipoDeColumna.Moneda or TipoDeColumna.Decimal
         or TipoDeColumna.Porcentaje or TipoDeColumna.Cantidad or TipoDeColumna.Costo or TipoDeColumna.MonedaConCentavos
-        or TipoDeColumna.Importe or TipoDeColumna.MontoContable;
+        or TipoDeColumna.Importe or TipoDeColumna.MontoContable or TipoDeColumna.MontoSinCentavos
+        or TipoDeColumna.PorcentajeContable;
 
     /// <summary>Una tabla con encabezado o bloques (2026-12-09, el informe diario de ventas) se pinta como un documento compuesto.</summary>
     private static bool EsCompuesta(TablaExportable tabla) => tabla.Encabezado.Count > 0 || tabla.Bloques.Count > 0;
@@ -208,10 +212,10 @@ public static class ExportadorDeTablas
     /// <summary>El formato de Excel de una celda numérica según su tipo (T157: cantidades a 4 decimales y costos a 6).</summary>
     public static string FormatoNumerico(TipoDeColumna tipo) => tipo switch
     {
-        TipoDeColumna.Moneda => "#,##0",
+        TipoDeColumna.Moneda or TipoDeColumna.MontoSinCentavos => "#,##0",
         TipoDeColumna.Importe or TipoDeColumna.MontoContable => "#,##0.00",
         TipoDeColumna.MonedaConCentavos => @"""$ ""#,##0.00",
-        TipoDeColumna.Porcentaje => @"#,##0.00 ""%""",
+        TipoDeColumna.Porcentaje or TipoDeColumna.PorcentajeContable => @"#,##0.00 ""%""",
         TipoDeColumna.Cantidad => "#,##0.0000",
         TipoDeColumna.Costo => "#,##0.000000",
         _ => "#,##0.##",

@@ -226,5 +226,5 @@ public class InteresesProporcionalesTests
         ExplicacionDeInteresesDeRecogida.RazonLegal("Otro").Should().BeNull();
     }
 
-    private static string Pesos(decimal valor) => "$" + valor.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO"));
+    private static string Pesos(decimal valor) => "$" + valor.ToString("#,##0.##", IngenIA365ERP.Domain.Common.Text.FormatoDelProducto.Cultura);
 }

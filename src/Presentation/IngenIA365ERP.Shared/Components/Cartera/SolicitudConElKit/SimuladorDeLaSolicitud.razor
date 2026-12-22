@@ -63,7 +63,7 @@
 </div>
 
 @code {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
     /// <summary>Lo que la solicitud toma del simulador: la entrada y el resultado.</summary>
     [Parameter] public EventCallback<(SimulacionRequest Entrada, SimulacionDto Resultado)> SimulacionHecha { get; set; }

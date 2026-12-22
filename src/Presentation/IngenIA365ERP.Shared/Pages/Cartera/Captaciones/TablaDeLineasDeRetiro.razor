@@ -27,7 +27,7 @@
 @if (Lineas.Count == 0) { <p class="texto-tenue">Sin líneas.</p> }
 
 @code {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     [Parameter, EditorRequired] public IReadOnlyList<LineaDeRetiroDto> Lineas { get; set; } = [];
 

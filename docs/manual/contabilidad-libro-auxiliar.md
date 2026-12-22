@@ -69,7 +69,7 @@ misma que sale al exportar. Sin elegir nada: fecha, tercero, centro de costo, do
 
 Todos los valores llevan dos decimales, con coma de miles y punto decimal: `1,234,567.89` (2026-12-21). Así salen en la pantalla, en la
 ventana del comprobante, en el PDF y en el Word. En Excel son números con dos decimales y los separadores los pone la configuración
-regional de cada equipo. Por ahora sólo este informe los muestra así; los demás siguen con el formato de siempre.
+regional de cada equipo. Es el mismo formato de todo el ERP.
 
 ## Tamaño de letra
 

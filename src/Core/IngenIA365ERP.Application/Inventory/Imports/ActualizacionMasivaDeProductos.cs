@@ -61,7 +61,7 @@ public static class PlantillaDeActualizacionDeProductos
             new(ConceptoRetencion, TipoDeValor.Codigo, Largo: CodigoDeCatalogo.LargoCorto, Reglas: "concepto de retención en compras; vacío = no cambia"),
             new(Referencia, TipoDeValor.Texto, Largo: 60, Reglas: "vacío = no cambia"),
             new(ListaDePrecios, TipoDeValor.Codigo, Largo: CodigoDeCatalogo.LargoCorto, Reglas: "código de una lista que ya existe; va con precio", Ejemplo: "GENERAL", Permiso: PermisoDePrecios),
-            new(Precio, TipoDeValor.Monto, Reglas: "≥ 0, en la unidad base del producto; va con listaDePrecios", Ejemplo: "2100,00", Permiso: PermisoDePrecios),
+            new(Precio, TipoDeValor.Monto, Reglas: "≥ 0, en la unidad base del producto; va con listaDePrecios", Ejemplo: "2100.00", Permiso: PermisoDePrecios),
         ]),
     ]);
 }

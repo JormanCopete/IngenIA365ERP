@@ -1,4 +1,5 @@
 using IngenIA365ERP.Shared.Components.Comunes;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Models.Contabilidad;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Contabilidad;
@@ -108,7 +109,7 @@ public sealed class EstadoDelComprobante : IDisposable
             var abiertos = Ajustes.OpenPeriods!;
             if (abiertos.Count == 0) return "No hay ningún período contable abierto: ábralo en Contabilidad › Períodos para poder contabilizar.";
             var lista = string.Join(", ", abiertos.TakeLast(6).Select(p => p.From.Day == 1 && p.To == p.From.AddMonths(1).AddDays(-1)
-                ? p.From.ToString("MMM yyyy", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))
+                ? p.From.ToString("MMM yyyy", CulturaDelProducto.Cultura)
                 : $"{p.From:yyyy-MM-dd} a {p.To:yyyy-MM-dd}"));
             return $"La fecha {fecha:yyyy-MM-dd} no cae en un período contable abierto, así que no se puede contabilizar. Abiertos: {lista}{(abiertos.Count > 6 ? " y otros" : "")}.";
         }

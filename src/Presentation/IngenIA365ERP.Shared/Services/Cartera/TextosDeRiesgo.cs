@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Configuration;
+
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
 /// <summary>
@@ -120,6 +122,6 @@ public static class TextosDeRiesgo
     };
 
     public static string Mes(int mes) => mes is >= 1 and <= 12
-        ? new System.Globalization.CultureInfo("es-CO").DateTimeFormat.GetMonthName(mes)
+        ? CulturaDelProducto.Cultura.DateTimeFormat.GetMonthName(mes)
         : mes.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }

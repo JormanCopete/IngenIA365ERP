@@ -181,7 +181,7 @@ public sealed class DecimalesDeNominaRecorrido(ProductoCompleto producto, ITestO
         await Dialogo.Locator("input[type='radio']").Nth(1).CheckAsync();
         await ComprobarAsync("Vacaciones, compensación", Campo("Días hábiles a compensar"), 2);
         await EscribirAsync(Campo("Días hábiles a compensar"), "0.25");
-        await Expect(Campo("Días hábiles a compensar").Locator("xpath=..")).ToContainTextAsync("El valor mínimo es 0,5.");
+        await Expect(Campo("Días hábiles a compensar").Locator("xpath=..")).ToContainTextAsync("El valor mínimo es 0.5.");
 
         // ---- Bajar un descuento en la definitiva: pesos enteros y no más de lo propuesto ----
         await IrAsync($"/nomina/liquidacion-definitiva/{corrida}");

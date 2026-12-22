@@ -204,7 +204,7 @@ public sealed class DesembolsoConDiferenciasTests : IAsyncLifetime
         var p = vista.Payoffs.Single();
         (p.Current, p.ToApply, p.Mode, p.Difference).Should().Be((1_200_000m, 1_000_000m, "Partial", (decimal?)200_000m));
         p.Causes.Should().Equal("Other");
-        p.Warnings.Should().Contain(w => w.Contains("queda con un saldo de $200.000"));
+        p.Warnings.Should().Contain(w => w.Contains("queda con un saldo de $200,000"));
         vista.Warnings.Should().Contain(w => w.Contains("queda con un saldo"), "el aviso es claro también en la vista previa");
         vista.NetToDisburse.Should().Be(2_000_000m);
         var pago = _d.Aplicadas.Single().Payments.Single();
@@ -299,7 +299,7 @@ public sealed class DesembolsoConDiferenciasTests : IAsyncLifetime
         var r = await _d.DesembolsadoAsync(_d.Entrada(s) with { Payoffs = [Parcial(_viejo, 400_000m)] });
 
         otroModo.Error.Code.Should().Be(ErroresDeRecogida.CodigoDebeCoincidirConLaSolicitud);
-        DesembolsoDePrueba.Datos(otroModo.Error).GetProperty("authorized")[0].GetString().Should().Be("CR-VIEJO parcial $400.000");
+        DesembolsoDePrueba.Datos(otroModo.Error).GetProperty("authorized")[0].GetString().Should().Be("CR-VIEJO parcial $400,000");
         otroValor.Error.Code.Should().Be(ErroresDeRecogida.CodigoDebeCoincidirConLaSolicitud);
         lasDos.Error.Code.Should().Be(RecogidasPedidas.CodigoCuerpoInvalido);
         vista.Blocking.Should().Contain(ErroresDeRecogida.CodigoDebeCoincidirConLaSolicitud, "la vista previa también lo dice");

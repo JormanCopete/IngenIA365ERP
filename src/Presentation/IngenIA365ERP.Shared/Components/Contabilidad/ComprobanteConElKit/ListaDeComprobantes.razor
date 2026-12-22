@@ -8,6 +8,7 @@
             <Boton Texto="Columnas" Icono="e-icons e-column-chooser" aria-pressed="@(Estado.VerColumnas ? "true" : "false")" AlPulsar="@(() => Estado.VerColumnas = !Estado.VerColumnas)" />
             <Boton Texto="Excel" Icono="e-icons e-export-excel" Deshabilitado="@(Estado.Pagina is null || Estado.Pagina.TotalCount == 0 || Estado.Exportando.Activa)" AlPulsar="@Estado.ExportarAsync" />
             <PermissionGate Required="Accounting.Vouchers.Create">
+                <PermissionGate Required="Accounting.Vouchers.Import"><CargarComprobanteDesdeArchivo /></PermissionGate>
                 <Boton Texto="Nuevo comprobante" Variante="VarianteDeBoton.Principal" Icono="e-icons e-plus" AlPulsar="@(() => Navigation.NavigateTo("/contabilidad/comprobantes/nuevo"))" />
             </PermissionGate>
         </div>

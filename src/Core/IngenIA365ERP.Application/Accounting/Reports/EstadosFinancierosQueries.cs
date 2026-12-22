@@ -146,7 +146,7 @@ internal static class ArmadoDeEstados
         new("_rubro", TipoDeColumna.Texto, "_rubro"),
     ];
 
-    public static FilaExportable FilaComparativa(string? codigo, string nombre, decimal actual, decimal comparativo, string seccion, bool resaltada) =>
+    public static FilaExportable FilaComparativa(string? codigo, string nombre, decimal actual, decimal? comparativo, string seccion, bool resaltada) =>
         new([codigo ?? string.Empty, nombre, actual, comparativo, actual - comparativo, codigo], seccion, resaltada);
 
     /// <summary>El ESF a una fecha: los saldos y el resultado del ejercicio que se inyecta en el rubro del resultado.</summary>
@@ -197,14 +197,19 @@ internal static class ArmadoDeEstados
     }
 
     /// <summary>
-    /// El mismo rango un año antes (FR-044), o nulo si cae antes de la fecha mínima de las
-    /// consultas: entonces el comparativo va vacío en vez de fallar la consulta.
+    /// El rango con que se compara: el que resolvió <see cref="PresentedReportQuery"/> (2026-12-21) o, si nadie dijo, el mismo un
+    /// año antes (FR-044). Nulo si se pidió sin comparación o si cae antes de la fecha mínima de las consultas: entonces el
+    /// comparativo va vacío en vez de fallar la consulta.
     /// </summary>
     public static (DateOnly Desde, DateOnly Hasta)? RangoComparativo(MovimientosContables.Contexto c)
     {
+        if (SinComparacion(c)) return null;
+        if (c.Filtros.CompareTo is { } hasta) return (c.Filtros.CompareFrom ?? new DateOnly(hasta.Year, 1, 1), hasta);
         var desde = c.Desde.AddYears(-1);
         return desde < MovimientosContables.FechaMinima ? null : (desde, c.Hasta.AddYears(-1));
     }
+
+    public static bool SinComparacion(MovimientosContables.Contexto c) => ComparacionDeInforme.Es(c.Filtros.Compare, ComparacionDeInforme.Ninguna);
 
     public static string NotaDeComparativo((DateOnly Desde, DateOnly Hasta)? comparativo, string queSeCompara) =>
         comparativo is { } rc
@@ -270,9 +275,9 @@ public sealed class FinancialPositionQueryHandler(IApplicationDbContext db, IUse
         var rubros = carga.Value;
 
         var fecha = c.Hasta;
-        var fechaComparativa = fecha.AddYears(-1);
+        var comparativo = ArmadoDeEstados.RangoComparativo(c);
         var actual = await ArmadoDeEstados.SituacionAsync(rubros, fecha, ct);
-        var anterior = await ArmadoDeEstados.SituacionAsync(rubros, fechaComparativa, ct);
+        var anterior = comparativo is { } rc ? await ArmadoDeEstados.SituacionAsync(rubros, rc.Hasta, ct) : null;
 
         var filas = new List<FilaExportable>();
         var esf = rubros.DelEstado(FinancialStatementKind.FinancialPosition);
@@ -284,31 +289,31 @@ public sealed class FinancialPositionQueryHandler(IApplicationDbContext db, IUse
         {
             foreach (var seccion in conjunto.Select(r => r.Section).Distinct(StringComparer.Ordinal))
                 foreach (var r in ArmadoDeEstados.EnOrdenDePresentacion(conjunto.Where(x => x.Section == seccion)))
-                    filas.Add(ArmadoDeEstados.FilaComparativa(r.Code, r.Name, actual.Valor(r.Code), anterior.Valor(r.Code), seccion, ArmadoDeEstados.Resaltado(rubros, r)));
+                    filas.Add(ArmadoDeEstados.FilaComparativa(r.Code, r.Name, actual.Valor(r.Code), anterior?.Valor(r.Code), seccion, ArmadoDeEstados.Resaltado(rubros, r)));
         }
 
         Emitir(patrimoniales);
         var seccionPatrimonio = rubros.PorCodigo(RubrosNiif.Patrimonio)?.Section ?? patrimoniales.LastOrDefault()?.Section ?? "Patrimonio";
         filas.Add(ArmadoDeEstados.FilaComparativa(null, "Total pasivo y patrimonio",
-            actual.Pasivo + actual.Patrimonio, anterior.Pasivo + anterior.Patrimonio, seccionPatrimonio, resaltada: true));
+            actual.Pasivo + actual.Patrimonio, anterior?.Pasivo + anterior?.Patrimonio, seccionPatrimonio, resaltada: true));
         Emitir(deOrden);
 
         var (sinRubro, sumaSinRubro) = actual.Saldos.SinRubroDe(FinancialStatementKind.FinancialPosition);
-        var (sinRubroAnterior, sumaSinRubroAnterior) = anterior.Saldos.SinRubroDe(FinancialStatementKind.FinancialPosition);
+        var (sinRubroAnterior, sumaSinRubroAnterior) = anterior?.Saldos.SinRubroDe(FinancialStatementKind.FinancialPosition) ?? ([], 0m);
         if (sinRubro.Count > 0 || sinRubroAnterior.Count > 0)
-            filas.Add(ArmadoDeEstados.FilaComparativa(null, RubrosNiif.SinRubro, sumaSinRubro, sumaSinRubroAnterior, RubrosNiif.SinRubro, resaltada: true));
+            filas.Add(ArmadoDeEstados.FilaComparativa(null, RubrosNiif.SinRubro, sumaSinRubro, anterior is null ? null : sumaSinRubroAnterior, RubrosNiif.SinRubro, resaltada: true));
 
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, request.Filtros, $"al {fecha:dd/MM/yyyy}", c, ct))
         {
-            $"Comparativo al {fechaComparativa:dd/MM/yyyy}; Variación = saldo − comparativo.",
             $"«Resultado del ejercicio» incluye el resultado acumulado del ejercicio ({SaldosPorRubro.InicioDelEjercicio(fecha):dd/MM/yyyy} – {fecha:dd/MM/yyyy}): {actual.Resultado:N2}" +
             (request.Filtros.IncludeClosing ? " (con el cierre incluido, el resultado del año ya está en las cuentas del patrimonio)." : "."),
         };
+        if (comparativo is { } con) notas.Add($"Comparativo al {con.Hasta:dd/MM/yyyy}; Variación = saldo − comparativo.");
         if (deOrden.Count > 0) notas.Add("Las cuentas de orden se muestran como memorando y no entran en el cuadre Activo = Pasivo + Patrimonio.");
         if (sinRubro.Count > 0) notas.Add(ArmadoDeEstados.NotaDeSinRubro(rubros, sinRubro.Select(x => x.Cuenta)));
         if (actual.Descuadre != 0m) notas.Add($"El estado no cuadra: Activo − (Pasivo + Patrimonio) = {actual.Descuadre:N2}. Revise las cuentas sin rubro y las naturalezas del plan.");
 
-        var tabla = new TablaExportable("Estado de situación financiera", $"Al {fecha:dd/MM/yyyy} · comparativo al {fechaComparativa:dd/MM/yyyy}",
+        var tabla = new TablaExportable("Estado de situación financiera", $"Al {fecha:dd/MM/yyyy}{(comparativo is { } al ? $" · comparativo al {al.Hasta:dd/MM/yyyy}" : string.Empty)}",
             ArmadoDeEstados.ColumnasComparativas, filas, null, notas);
         return await ArmadoDeEstados.EntregarAsync(audit, "financial-position", request.Filtros, tabla, ct);
     }
@@ -334,16 +339,15 @@ public sealed class IncomeStatementQueryHandler(IApplicationDbContext db, IUserB
         if (carga.IsFailure) return Result.Failure<TablaExportable>(carga.Error);
         var rubros = carga.Value;
 
-        var desdeAnterior = c.Desde.AddYears(-1);
-        var hastaAnterior = c.Hasta.AddYears(-1);
+        var comparativo = ArmadoDeEstados.RangoComparativo(c);
         var actual = await rubros.DelRangoAsync(c.Desde, c.Hasta, ct);
-        var anterior = await rubros.DelRangoAsync(desdeAnterior, hastaAnterior, ct);
+        var anterior = comparativo is { } rc ? await rubros.DelRangoAsync(rc.Desde, rc.Hasta, ct) : null;
 
         var eri = rubros.DelEstado(FinancialStatementKind.IncomeStatement)
             .Where(r => request.Filtros.IncludeClosing || r.Code != RubrosNiif.Cierre).ToList();
 
         var subtotalesActual = Subtotales.De(rubros, actual);
-        var subtotalesAnterior = Subtotales.De(rubros, anterior);
+        var subtotalesAnterior = anterior is null ? null : Subtotales.De(rubros, anterior);
         var filas = new List<FilaExportable>();
         var emitidos = new HashSet<string>(StringComparer.Ordinal);
 
@@ -351,13 +355,13 @@ public sealed class IncomeStatementQueryHandler(IApplicationDbContext db, IUserB
         void Subtotal(string nombre, string seccion)
         {
             if (!emitidos.Add(nombre)) return;
-            filas.Add(ArmadoDeEstados.FilaComparativa(null, nombre, subtotalesActual[nombre], subtotalesAnterior[nombre], seccion, resaltada: true));
+            filas.Add(ArmadoDeEstados.FilaComparativa(null, nombre, subtotalesActual[nombre], subtotalesAnterior?[nombre], seccion, resaltada: true));
         }
 
         foreach (var seccion in eri.Select(r => r.Section).Distinct(StringComparer.Ordinal))
         {
             foreach (var r in ArmadoDeEstados.EnOrdenDePresentacion(eri.Where(x => x.Section == seccion)))
-                filas.Add(ArmadoDeEstados.FilaComparativa(r.Code, r.Name, actual.Total(r.Code), anterior.Total(r.Code), seccion, ArmadoDeEstados.Resaltado(rubros, r)));
+                filas.Add(ArmadoDeEstados.FilaComparativa(r.Code, r.Name, actual.Total(r.Code), anterior?.Total(r.Code), seccion, ArmadoDeEstados.Resaltado(rubros, r)));
 
             if (seccion == SeccionDe(RubrosNiif.Costos)) Subtotal(Subtotales.UtilidadBruta, seccion);
             if (seccion == SeccionDe(RubrosNiif.GastosAdministracion) || seccion == SeccionDe(RubrosNiif.Deterioro)) Subtotal(Subtotales.ResultadoOperacional, seccion);
@@ -374,15 +378,15 @@ public sealed class IncomeStatementQueryHandler(IApplicationDbContext db, IUserB
         if (rubros.Existe(RubrosNiif.OtroResultadoIntegral)) Subtotal(Subtotales.ResultadoIntegralTotal, ultimaSeccion);
 
         var (sinRubro, sumaSinRubro) = actual.SinRubroDe(FinancialStatementKind.IncomeStatement);
-        var (sinRubroAnterior, sumaSinRubroAnterior) = anterior.SinRubroDe(FinancialStatementKind.IncomeStatement);
+        var (sinRubroAnterior, sumaSinRubroAnterior) = anterior?.SinRubroDe(FinancialStatementKind.IncomeStatement) ?? ([], 0m);
         if (sinRubro.Count > 0 || sinRubroAnterior.Count > 0)
-            filas.Add(ArmadoDeEstados.FilaComparativa(null, RubrosNiif.SinRubro, sumaSinRubro, sumaSinRubroAnterior, RubrosNiif.SinRubro, resaltada: true));
+            filas.Add(ArmadoDeEstados.FilaComparativa(null, RubrosNiif.SinRubro, sumaSinRubro, anterior is null ? null : sumaSinRubroAnterior, RubrosNiif.SinRubro, resaltada: true));
 
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, request.Filtros, c.PeriodoTexto, c, ct))
         {
-            $"Comparativo del {desdeAnterior:dd/MM/yyyy} al {hastaAnterior:dd/MM/yyyy}; Variación = saldo − comparativo.",
             "Los rubros se muestran con su signo (las devoluciones restan al ingreso); los subtotales resaltados se calculan sobre los rubros: ingresos − costos = utilidad bruta; − gastos = resultado operacional; + otros ingresos − otros gastos − financieros = resultado antes de impuestos; − impuestos = resultado del ejercicio.",
         };
+        if (!ArmadoDeEstados.SinComparacion(c)) notas.Add(ArmadoDeEstados.NotaDeComparativo(comparativo, "saldo"));
         if (request.Filtros.IncludeClosing) notas.Add("Incluye el comprobante de cierre: con él, los ingresos y gastos del ejercicio quedan en cero y el rubro «Cierre del ejercicio» muestra lo que pasó por sus cuentas.");
         if (sinRubro.Count > 0) notas.Add(ArmadoDeEstados.NotaDeSinRubro(rubros, sinRubro.Select(x => x.Cuenta)));
         // La cadena de subtotales y el resultado contable (Σ créditos − débitos de las cuentas con
@@ -393,7 +397,7 @@ public sealed class IncomeStatementQueryHandler(IApplicationDbContext db, IUserB
         if (resultadoPorRubros != resultadoContableSinCierre)
             notas.Add($"El resultado por rubros ({resultadoPorRubros:N2}) difiere del resultado contable de las cuentas con rubro del ERI ({resultadoContableSinCierre:N2}): revise el signo de los rubros y la naturaleza de las cuentas.");
 
-        var tabla = new TablaExportable("Estado de resultado integral", $"Del {c.Desde:dd/MM/yyyy} al {c.Hasta:dd/MM/yyyy} · comparativo del {desdeAnterior:dd/MM/yyyy} al {hastaAnterior:dd/MM/yyyy}",
+        var tabla = new TablaExportable("Estado de resultado integral", $"Del {c.Desde:dd/MM/yyyy} al {c.Hasta:dd/MM/yyyy}{ArmadoDeEstados.SubtituloDeComparativo(comparativo)}",
             ArmadoDeEstados.ColumnasComparativas, filas, null, notas);
         return await ArmadoDeEstados.EntregarAsync(audit, "income-statement", request.Filtros, tabla, ct);
     }
@@ -502,11 +506,11 @@ public sealed class EquityChangesQueryHandler(IApplicationDbContext db, IUserBra
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, request.Filtros, c.PeriodoTexto, c, ct))
         {
             $"Saldo inicial al {diaAntes:dd/MM/yyyy}; aumentos = créditos del período, disminuciones = débitos del período; saldo final = inicial + aumentos − disminuciones.",
-            ArmadoDeEstados.NotaDeComparativo(comparativo, "saldo final"),
             "Cada rubro se alimenta de su rubro del patrimonio en el estado de situación financiera: " +
             string.Join(", ", RubrosNiif.EcpDesdeEsf.Where(kv => rubros.Existe(kv.Key)).Select(kv => $"{kv.Key} ← {kv.Value}")) + ".",
             $"«Resultado del ejercicio»: el saldo inicial trae el resultado acumulado al {diaAntes:dd/MM/yyyy} ({actual.Inicial.Resultado:N2}) y el resultado del período ({actual.ResultadoDelRango:N2}) entra como {(actual.ResultadoDelRango >= 0m ? "aumento" : "disminución")}.",
         };
+        if (!ArmadoDeEstados.SinComparacion(c)) notas.Add(ArmadoDeEstados.NotaDeComparativo(comparativo, "saldo final"));
         if (sinOrigen.Count > 0) notas.Add($"Rubros sin origen en el ESF para el grupo {rubros.Grupo}, en cero: {string.Join(", ", sinOrigen)}.");
 
         var tabla = new TablaExportable("Estado de cambios en el patrimonio", $"Del {c.Desde:dd/MM/yyyy} al {c.Hasta:dd/MM/yyyy}{ArmadoDeEstados.SubtituloDeComparativo(comparativo)}", Columnas, filas, totales, notas);
@@ -613,12 +617,12 @@ public sealed class CashFlowQueryHandler(IApplicationDbContext db, IUserBranchSc
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, request.Filtros, c.PeriodoTexto, c, ct))
         {
             $"Método indirecto. Variaciones entre el {diaAntes:dd/MM/yyyy} y el {c.Hasta:dd/MM/yyyy} de los rubros del estado de situación financiera; positivo = entra efectivo.",
-            ArmadoDeEstados.NotaDeComparativo(comparativo, "valor"),
             "Mapeo desde el ESF: " + string.Join("; ", RubrosNiif.EfeDesdeEsf.Where(kv => rubros.Existe(kv.Key)).Select(kv => $"{kv.Key} ← {string.Join(" + ", kv.Value)}")) +
             $". {RubrosNiif.EfeResultado} = resultado del período; {RubrosNiif.EfeAjustes} = gasto por deterioro, depreciación y amortización ({RubrosNiif.Deterioro}); las contra-cuentas ({string.Join(", ", RubrosNiif.ContrasYaEnAjustes)}) no se toman como variación porque su movimiento es ese gasto.",
             "Los saldos inicial y final cuentan los cierres de ejercicios anteriores al inicio del período y ninguno posterior, así el traslado del excedente al patrimonio no aparece como flujo.",
             "La fila «Diferencia» debe ser cero. Si no lo es, hubo bajas o castigos (el gasto del período no coincide con la variación de las contra-cuentas) o el rango cruza un cierre de ejercicio.",
         };
+        if (!ArmadoDeEstados.SinComparacion(c)) notas.Add(ArmadoDeEstados.NotaDeComparativo(comparativo, "valor"));
         if (actual.FueraDelMapeo.Count > 0) notas.Add($"Rubros del ESF fuera del mapeo, sumados a {RubrosNiif.EfeCuentasPorPagar}: {string.Join(", ", actual.FueraDelMapeo)}.");
         if (actual.SinRubro.Count > 0) notas.Add($"{actual.SinRubro.Count} cuenta(s) sin rubro NIIF sumadas a {RubrosNiif.EfeCuentasPorPagar} por su clase: {string.Join(", ", actual.SinRubro.Select(x => x.Code))}.");
 

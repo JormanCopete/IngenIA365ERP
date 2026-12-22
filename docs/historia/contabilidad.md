@@ -158,6 +158,15 @@ rango es por cooperativa (`Accounting.UserModuleLedger.MaxRangeMonths`, 12). Las
 `contabilidad.auxiliar-usuario-modulo.vistas`, con lista cerrada de claves y sin fechas. El kit ganó `TablaDeInforme` (`SfTreeGrid`).
 Receta: `docs/manual/contabilidad-auxiliar-por-usuario-y-modulo.md`.
 
+## Feature 038 — Comprobante desde un archivo (2026-12-21)
+
+«Cargar desde archivo» en Comprobantes: plantilla, revisión línea por línea que no guarda y carga como **borrador nuevo**; contabilizar sigue
+aparte. Reglas: valida el mismo contrato de digitar y contabilizar (`AccountingPoster.ValidarAsync`) y el importador sólo lleva cada infracción a su
+fila y columna; todo o nada, y el archivo tiene que cuadrar aunque un borrador digitado pueda no hacerlo; «1.234» se rechaza, no se adivina; el mismo
+archivo ya cargado se avisa por su SHA-256 en la auditoría y no se impide. Pide `Accounting.Vouchers.Import` además de `Create`, y sólo el
+administrador lo trae de fábrica. La búsqueda de terceros, centros y sucursales (`ReferenciasDePlano`) es común con la apertura, y escribir el
+borrador (`EscrituraDeBorrador`), con la digitación. Receta: `docs/manual/contabilidad-comprobante-desde-archivo.md`.
+
 ## Centavos en los informes contables (2026-12-21)
 
 Los balances, estados financieros, libros, terceros, impuestos, presupuesto, activos y la exportación de comprobantes mostraban pesos enteros:
@@ -172,3 +181,22 @@ dentro de una celda** (la celda se marca y el texto va en `FranjaDeAvisos`, de a
 ven las decide `VistaDeDigitacion` (Shared, sin interfaz): nunca se oculta algo exigido, con error o con un dato propio; la lista de cuentas y la
 de terceros **flotan** sobre la grilla (`ingeniaTeclado.flotar`). Los valores que admiten las cinco preferencias `contabilidad.comprobante.*`
 están en `Domain/Accounting/VistaDeDigitacion` y los compara `LaVistaDelComprobanteEsLaMisma`. Lo recorre `SinDesplazamientoHorizontalRecorrido`.
+
+## Informes contables con presentación gerencial (2026-12-21)
+
+El dueño pidió los estados financieros y los informes contables configurables —en pesos, miles o millones, acumulados y comparables entre sí— y sus
+archivos con el diseño del informe diario de ventas. Reglas:
+
+- **La presentación va en un solo sitio**, `PresentedReportQuery` (Application), que envuelve la consulta de cada informe: resuelve el acumulado
+  (desde enero del año de «Hasta»), el período con que se compara, la unidad y el encabezado. Una consulta de informe sigue dando pesos y no sabe
+  de esto. Un informe nuevo declara su `VistaContable`: qué columna se compara y qué identifica un renglón.
+- **Comparar por renglones** consulta dos veces y junta por la clave; un renglón que sólo está en el otro período entra en cero. El libro diario y
+  la relación de comprobantes comparan **totales** (`Bloques`); los activos, a hoy, no comparan. Sólo la primera consulta deja auditoría de exportación.
+- **«Período anterior»**: unos meses completos, los mismos meses justo antes; un acumulado o un corte, un mes atrás; otro rango, los mismos días antes.
+- **La unidad divide sin redondear**: se redondea al pintar (`MontoSinCentavos` en miles) y Excel guarda el valor exacto.
+- **`TablaExportable.Gerencial`** es el diseño de tabla larga: la sección como título de grupo y los subtotales en el tono de la marca. En Excel la
+  tabla va sola en su hoja, con filtro y encabezado fijo, y el resumen en la hoja «Resumen».
+- El libro auxiliar, el estado de cuenta de un tercero y el presupuesto sólo toman el diseño en los archivos; el libro abre siempre en pesos.
+- Las preferencias `contabilidad.informes.*` y `contabilidad.estados-financieros.comparar` recuerdan lo elegido; «Otro período» no se recuerda.
+
+El mismo día: con «Mostrar movimientos de cada cuenta» recordado, entrar al libro auxiliar sin cuenta daba un error. Ahora no consulta y dice qué elegir.

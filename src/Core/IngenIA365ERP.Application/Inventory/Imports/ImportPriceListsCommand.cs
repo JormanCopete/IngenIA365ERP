@@ -67,7 +67,7 @@ public static class PlantillaDeListasDePrecios
             new(Lista, TipoDeValor.Codigo, Obligatoria: true, Largo: CodigoDeCatalogo.LargoCorto, Reglas: "código de una lista de la hoja Listas o existente", Ejemplo: "GENERAL"),
             new(Producto, TipoDeValor.Codigo, Obligatoria: true, Largo: CodigoDeCatalogo.LargoLargo, Reglas: "activo o inactivo (aviso); no bloqueado ni plantilla", Ejemplo: "ARZ-001"),
             new(Unidad, TipoDeValor.Codigo, Largo: CodigoDeCatalogo.LargoCorto, Reglas: "vacío = la base; si no, una unidad de venta del producto", Ejemplo: ""),
-            new(Precio, TipoDeValor.Monto, Obligatoria: true, Reglas: "≥ 0; con o sin impuestos según la lista", Ejemplo: "2100,00"),
+            new(Precio, TipoDeValor.Monto, Obligatoria: true, Reglas: "≥ 0; con o sin impuestos según la lista", Ejemplo: "2100.00"),
         ], Obligatoria: false),
     ]);
 }

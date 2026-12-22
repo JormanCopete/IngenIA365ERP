@@ -37,7 +37,7 @@ public sealed class RebuildInventoryProjectionsCommandValidator : ValidadorConMo
 {
     public RebuildInventoryProjectionsCommandValidator()
     {
-        RuleFor(x => x.ProductPublicIds).Must(p => p is null || p.Count <= 1000).WithMessage("Se reconstruyen hasta 1.000 productos por vez.");
+        RuleFor(x => x.ProductPublicIds).Must(p => p is null || p.Count <= 1000).WithMessage("Se reconstruyen hasta 1,000 productos por vez.");
         RuleFor(x => x.WarehousePublicIds).Must(w => w is null || w.Count <= 200).WithMessage("Se reconstruyen hasta 200 bodegas por vez.");
     }
 }

@@ -101,7 +101,7 @@ public sealed class ReservasDeCarteraTests : IAsyncLifetime
         var r = await ReservarAsync(Solicitud(400_000m));
 
         (r.Status, r.Code).Should().Be((EstadosDeReserva.Rejected, ErroresDeVentasACredito.CodigoReservaSinCupo));
-        r.Message.Should().Contain("300.000");
+        r.Message.Should().Contain("300,000");
         (await _v.Db.LoanNumberReservations.CountAsync()).Should().Be(0);
     }
 

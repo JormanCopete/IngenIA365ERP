@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Payroll;
 using IngenIA365ERP.Domain.Enums.Payroll;
 using IngenIA365ERP.Domain.Payroll.Calculation.Bases;
@@ -116,7 +117,7 @@ public sealed class RuleContext
 /// <summary>Formato de los textos de resumen. Los valores numéricos viajan aparte; esto es sólo la frase.</summary>
 public static class Fmt
 {
-    private static readonly CultureInfo EsCo = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo EsCo = FormatoDelProducto.Cultura;
 
     public static string Money(decimal v) => "$" + v.ToString(v == decimal.Truncate(v) ? "N0" : "N2", EsCo);
     public static string Num(decimal v) => v.ToString(v == decimal.Truncate(v) ? "N0" : "N2", EsCo);

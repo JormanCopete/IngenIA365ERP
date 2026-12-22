@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Collections;
 using IngenIA365ERP.Domain.Lending.Collections;
 
@@ -76,7 +77,7 @@ public static class ErroresDeCobranza
     public const string CodigoReclamoYaProrrogado = "Lending.CreditReportClaim.AlreadyExtended";
     public const string CodigoSoporteDeReclamoInvalido = "Lending.CreditReportClaim.AttachmentInvalid";
 
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     public static string Pesos(decimal valor) => valor.ToString("C0", Colombia);
 

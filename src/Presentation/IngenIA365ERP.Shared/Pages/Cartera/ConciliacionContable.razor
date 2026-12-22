@@ -449,7 +449,7 @@
             var montos = new List<string>();
             foreach (var p in e.EnumerateObject())
             {
-                if (p.Value.ValueKind == JsonValueKind.Number) montos.Add($"{p.Name} {p.Value.GetDecimal().ToString("N2", CultureInfo.GetCultureInfo("es-CO"))}");
+                if (p.Value.ValueKind == JsonValueKind.Number) montos.Add($"{p.Name} {p.Value.GetDecimal().ToString("N2", CulturaDelProducto.Cultura)}");
                 else if (p.Value.ValueKind is JsonValueKind.String or JsonValueKind.True or JsonValueKind.False) partes.Add($"{p.Name} {p.Value}");
             }
             filas.Add((partes.Count == 0 ? "—" : string.Join(" · ", partes), string.Join(" · ", montos)));

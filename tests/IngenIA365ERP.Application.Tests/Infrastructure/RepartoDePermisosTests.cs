@@ -145,7 +145,8 @@ public class RepartoDePermisosTests
         // Feature 012 (T115): +4 del lado contable del inventario (InventoryRules.View/Manage, InventoryBatches.View/Run).
         // Feature 013 (T0638): +6 del lado contable de la cartera (LendingRules.View/Manage, LendingBatches.View/Run,
         // RegulatoryIndicators.View/Manage).
-        AccountingPermissionCatalogSeeder.Catalog.Should().HaveCount(40);
+        // Feature 038: +1, Vouchers.Import.
+        AccountingPermissionCatalogSeeder.Catalog.Should().HaveCount(41);
         AccountingPermissionCatalogSeeder.Catalog.Should().OnlyContain(p => p.Resource.StartsWith("Accounting."));
     }
 
@@ -157,7 +158,7 @@ public class RepartoDePermisosTests
         var concedidos = BuiltInRolesSeeder.CodigosParaRol("Operator", Catalogo);
 
         concedidos.Should().Contain(["Accounting.Vouchers.Create", "Accounting.Reports.Export", "Accounting.Vouchers.View", "Accounting.Accounts.View"]);
-        concedidos.Should().NotContain(["Accounting.Vouchers.Post", "Accounting.Vouchers.Void", "Accounting.Periods.Close", "Accounting.Periods.Reopen",
+        concedidos.Should().NotContain(["Accounting.Vouchers.Import", "Accounting.Vouchers.Post", "Accounting.Vouchers.Void", "Accounting.Periods.Close", "Accounting.Periods.Reopen",
                                         "Accounting.Accounts.Manage", "Accounting.Setup.Manage", "Accounting.VoucherTypes.Manage"],
             "segregación de funciones (Q3:C): quien digita no contabiliza; cuatro ojos es opcional por empresa");
     }

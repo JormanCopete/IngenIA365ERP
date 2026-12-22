@@ -161,7 +161,7 @@
                                             <tr>
                                                 <td>@x.Code · @x.Name</td>
                                                 <td>@x.Source</td>
-                                                <td class="numero">@x.Weight.ToString("0.####", CultureInfo.GetCultureInfo("es-CO"))</td>
+                                                <td class="numero">@x.Weight.ToString("0.####", CulturaDelProducto.Cultura)</td>
                                                 <td>@string.Join("; ", x.Ranges.Select(r => $"{r.From?.ToString() ?? "−∞"} – {r.To?.ToString() ?? "∞"}: {r.Points}"))</td>
                                             </tr>
                                         }

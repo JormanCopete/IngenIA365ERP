@@ -87,7 +87,7 @@ public class CuotaEnviadaEnLaCajaTests
 
         CuotaEnviadaEnLaCaja.Aviso(o, CuotaEnviadaEnLaCaja.SalvoLaCuota).Should()
             .Contain("con el interés proporcional (dentro del tope legal del prepago sin penalidad, Ley 1555 de 2012)")
-            .And.Contain("147.000").And.Contain("150.000").And.Contain("3.000").And.Contain("saldo de la pagaduría").And.NotContain("tal como se envió");
+            .And.Contain("147,000").And.Contain("150,000").And.Contain("3,000").And.Contain("saldo de la pagaduría").And.NotContain("tal como se envió");
         var nomina = Credito(CuotaEnviadaEnLaCaja.Excluir, nomina: true) with
         {
             SentInstallmentLeftAmount = 147_000m, SentInstallmentLeftRule = CuotaEnviadaEnLaCaja.Proporcional, SentInstallmentAsSentAmount = 150_000m,

@@ -55,6 +55,16 @@ public class AccountingReportsEndpoints : ICarterModule
         public string? Presentation { get; set; }
         public bool? OnlyContrary { get; set; }
         public bool? IncludeZero { get; set; }
+        /// <summary>2026-12-21, la presentación (<see cref="PresentedReportQuery"/>): <c>units</c> (defecto), <c>thousands</c> o <c>millions</c>.</summary>
+        public string? Unit { get; set; }
+        /// <summary>Acumulado desde enero del año de <c>to</c>.</summary>
+        public bool? Accumulated { get; set; }
+        /// <summary><c>none</c>, <c>previous-year</c>, <c>previous-period</c> o <c>custom</c> (con <c>compareFrom</c> y <c>compareTo</c>).</summary>
+        public string? Compare { get; set; }
+        public DateOnly? CompareFrom { get; set; }
+        public DateOnly? CompareTo { get; set; }
+        /// <summary>La tabla de la pantalla con el diseño del archivo.</summary>
+        public bool? Executive { get; set; }
         public string? Format { get; set; }
 
         public FiltrosDeInforme ToFiltros() => new()
@@ -81,6 +91,12 @@ public class AccountingReportsEndpoints : ICarterModule
             Presentation = Presentation,
             OnlyContrary = OnlyContrary ?? false,
             IncludeZero = IncludeZero ?? false,
+            Unit = Unit,
+            Accumulated = Accumulated ?? false,
+            Compare = Compare,
+            CompareFrom = CompareFrom,
+            CompareTo = CompareTo,
+            Executive = Executive ?? false,
             Format = Format,
         };
     }
@@ -117,7 +133,7 @@ public class AccountingReportsEndpoints : ICarterModule
 
         // ---- Libros (US5) ----
         group.MapGet("/trial-balance", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new TrialBalanceQuery(q.ToFiltros()), ct), q.Format, "balance-de-prueba"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Balance, q.ToFiltros(), f => new TrialBalanceQuery(f)), ct), q.Format, "balance-de-prueba"))
             .WithName("Reportes_Contabilidad_TrialBalance")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
@@ -125,82 +141,82 @@ public class AccountingReportsEndpoints : ICarterModule
         // 2026-11-27 (pedido del dueño): el balance de prueba con cada auxiliar abierto en plano por tercero, documento cruce y centro de costo,
         // y los saldos de una cuenta (o rango) con el mismo detalle; la cuenta es obligatoria en el segundo.
         group.MapGet("/trial-balance-detailed", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new DetailedTrialBalanceQuery(q.ToFiltros(), false), ct), q.Format, "balance-de-prueba-detallado"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.BalanceDetallado, q.ToFiltros(), f => new DetailedTrialBalanceQuery(f, false)), ct), q.Format, "balance-de-prueba-detallado"))
             .WithName("Reportes_Contabilidad_TrialBalanceDetailed")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/account-balances", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new DetailedTrialBalanceQuery(q.ToFiltros(), true), ct), q.Format, "saldos-por-cuenta"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.BalanceDetallado, q.ToFiltros(), f => new DetailedTrialBalanceQuery(f, true)), ct), q.Format, "saldos-por-cuenta"))
             .WithName("Reportes_Contabilidad_AccountBalances")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         // El libro auxiliar interactivo: `node` (tipo:clave) dice desde dónde se profundiza; sin él, las clases.
         group.MapGet("/ledger", async ([AsParameters] FiltrosQuery q, string? node, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new LedgerQuery(q.ToFiltros(), node), ct), q.Format, "libro-auxiliar"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.LibroAuxiliar, q.ToFiltros(), f => new LedgerQuery(f, node)), ct), q.Format, "libro-auxiliar"))
             .WithName("Reportes_Contabilidad_Ledger")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/journal", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new JournalQuery(q.ToFiltros()), ct), q.Format, "libro-diario"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.LibroDiario, q.ToFiltros(), f => new JournalQuery(f)), ct), q.Format, "libro-diario"))
             .WithName("Reportes_Contabilidad_Journal")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/general-ledger", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new GeneralLedgerQuery(q.ToFiltros()), ct), q.Format, "libro-mayor-y-balances"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.LibroMayor, q.ToFiltros(), f => new GeneralLedgerQuery(f)), ct), q.Format, "libro-mayor-y-balances"))
             .WithName("Reportes_Contabilidad_GeneralLedger")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/voucher-list", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new VoucherListQuery(q.ToFiltros()), ct), q.Format, "relacion-de-comprobantes"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.RelacionDeComprobantes, q.ToFiltros(), f => new VoucherListQuery(f)), ct), q.Format, "relacion-de-comprobantes"))
             .WithName("Reportes_Contabilidad_VoucherList")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         // ---- Terceros y documentos cruce ----
         group.MapGet("/third-party-statement", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new ThirdPartyStatementQuery(q.ToFiltros()), ct), q.Format, "estado-de-cuenta-tercero"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Tercero, q.ToFiltros(), f => new ThirdPartyStatementQuery(f)), ct), q.Format, "estado-de-cuenta-tercero"))
             .WithName("Reportes_Contabilidad_ThirdPartyStatement")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/pending-documents", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new PendingDocumentsQuery(q.ToFiltros()), ct), q.Format, "documentos-pendientes"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.DocumentosPendientes, q.ToFiltros(), f => new PendingDocumentsQuery(f)), ct), q.Format, "documentos-pendientes"))
             .WithName("Reportes_Contabilidad_PendingDocuments")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/daily-average", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new DailyAverageBalanceQuery(q.ToFiltros()), ct), q.Format, "saldo-diario-promedio"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.SaldoDiario, q.ToFiltros(), f => new DailyAverageBalanceQuery(f)), ct), q.Format, "saldo-diario-promedio"))
             .WithName("Reportes_Contabilidad_DailyAverage")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         // ---- Estados financieros (FR-047) ----
         group.MapGet("/financial-position", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new FinancialPositionQuery(q.ToFiltros()), ct), q.Format, "estado-de-situacion-financiera"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.SituacionFinanciera, q.ToFiltros(), f => new FinancialPositionQuery(f)), ct), q.Format, "estado-de-situacion-financiera"))
             .WithName("Reportes_Contabilidad_FinancialPosition")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/income-statement", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new IncomeStatementQuery(q.ToFiltros()), ct), q.Format, "estado-de-resultados"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Resultados, q.ToFiltros(), f => new IncomeStatementQuery(f)), ct), q.Format, "estado-de-resultados"))
             .WithName("Reportes_Contabilidad_IncomeStatement")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/equity-changes", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new EquityChangesQuery(q.ToFiltros()), ct), q.Format, "cambios-en-el-patrimonio"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.CambiosEnElPatrimonio, q.ToFiltros(), f => new EquityChangesQuery(f)), ct), q.Format, "cambios-en-el-patrimonio"))
             .WithName("Reportes_Contabilidad_EquityChanges")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/cash-flow", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new CashFlowQuery(q.ToFiltros()), ct), q.Format, "flujo-de-efectivo"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.FlujoDeEfectivo, q.ToFiltros(), f => new CashFlowQuery(f)), ct), q.Format, "flujo-de-efectivo"))
             .WithName("Reportes_Contabilidad_CashFlow")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
@@ -211,7 +227,7 @@ public class AccountingReportsEndpoints : ICarterModule
         group.MapGet("/budget-execution", async ([AsParameters] FiltrosQuery q, int? year, int? month, ISender sender, IDateTimeService clock, CancellationToken ct) =>
             {
                 var hoy = DateOnly.FromDateTime(clock.UtcNow);
-                var consulta = new BudgetExecutionQuery(year ?? hoy.Year, month ?? hoy.Month, q.ToFiltros());
+                var consulta = new PresentedReportQuery(VistaContable.Presupuesto, q.ToFiltros(), f => new BudgetExecutionQuery(year ?? hoy.Year, month ?? hoy.Month, f));
                 return await EntregaDeInformes.EntregarAsync(await sender.Send(consulta, ct), q.Format, "ejecucion-presupuestal");
             })
             .WithName("Reportes_Contabilidad_BudgetExecution")
@@ -221,39 +237,39 @@ public class AccountingReportsEndpoints : ICarterModule
         // ---- Activos fijos y diferidos (feature 009 E4, US12) ----
         // Del filtro común sólo cuentan sucursal y centro; includeRetired suma los dados de baja.
         group.MapGet("/assets", async ([AsParameters] FiltrosQuery q, bool? includeRetired, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new Application.Accounting.Assets.FixedAssetsReportQuery(q.ToFiltros(), includeRetired ?? false), ct), q.Format, "activos-fijos"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Activos, q.ToFiltros(), f => new Application.Accounting.Assets.FixedAssetsReportQuery(f, includeRetired ?? false)), ct), q.Format, "activos-fijos"))
             .WithName("Reportes_Contabilidad_Assets")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         // ---- Impuestos (feature 009 E4, US10) ----
         group.MapGet("/withholdings", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new TaxReportQuery(ImpuestosDeLaVista.Retenciones, q.ToFiltros()), ct), q.Format, "retenciones"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Impuestos, q.ToFiltros(), f => new TaxReportQuery(ImpuestosDeLaVista.Retenciones, f)), ct), q.Format, "retenciones"))
             .WithName("Reportes_Contabilidad_Withholdings")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/vat", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new TaxReportQuery(ImpuestosDeLaVista.Iva, q.ToFiltros()), ct), q.Format, "iva"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Impuestos, q.ToFiltros(), f => new TaxReportQuery(ImpuestosDeLaVista.Iva, f)), ct), q.Format, "iva"))
             .WithName("Reportes_Contabilidad_Vat")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/ica", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new TaxReportQuery(ImpuestosDeLaVista.Ica, q.ToFiltros()), ct), q.Format, "ica"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Impuestos, q.ToFiltros(), f => new TaxReportQuery(ImpuestosDeLaVista.Ica, f)), ct), q.Format, "ica"))
             .WithName("Reportes_Contabilidad_Ica")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
         group.MapGet("/gmf", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new TaxReportQuery(ImpuestosDeLaVista.Gmf, q.ToFiltros()), ct), q.Format, "gmf"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Impuestos, q.ToFiltros(), f => new TaxReportQuery(ImpuestosDeLaVista.Gmf, f)), ct), q.Format, "gmf"))
             .WithName("Reportes_Contabilidad_Gmf")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");
 
 
         group.MapGet("/tax-form/{code}", async (string code, [AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
-                await EntregaDeInformes.EntregarAsync(await sender.Send(new TaxFormSummaryQuery(code, q.ToFiltros()), ct), q.Format, $"formulario-{code}"))
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new PresentedReportQuery(VistaContable.Formulario, q.ToFiltros(), f => new TaxFormSummaryQuery(code, f)), ct), q.Format, $"formulario-{code}"))
             .WithName("Reportes_Contabilidad_TaxForm")
             .RequirePermission("Accounting.Reports.View")
             .RequirePermissionWhenExporting("Accounting.Reports.Export");

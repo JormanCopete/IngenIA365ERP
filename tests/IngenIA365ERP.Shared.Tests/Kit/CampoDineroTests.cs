@@ -69,12 +69,12 @@ public class CampoDineroTests : PruebaDelKit
         cut.Find("input").Change("2,5");
 
         valor.Should().Be(2.5m);
-        cut.Find("input").GetAttribute("value").Should().Be("2,500");
+        cut.Find("input").GetAttribute("value").Should().Be("2.500");
     }
 
     [Theory]
-    [InlineData("0.125", 0.125, "0,125000")]
-    [InlineData("1.500", 1.5, "1,500000")]
+    [InlineData("0.125", 0.125, "0.125000")]
+    [InlineData("1.500", 1.5, "1.500000")]
     [InlineData("1500", 1500, "1500")]
     public void En_la_cantidad_el_punto_es_decimal(string escrito, decimal esperado, string mostrado)
     {
@@ -109,7 +109,7 @@ public class CampoDineroTests : PruebaDelKit
         cut.Find("input").GetAttribute("value").Should().Be("1250000");
 
         cut.Render(p => p.Add(c => c.Deshabilitado, true));
-        cut.Find("input").GetAttribute("value").Should().Be("1.250.000");
+        cut.Find("input").GetAttribute("value").Should().Be("1,250,000");
 
         cut.Render(p => p.Add(c => c.Deshabilitado, false));
         cut.Find("input").GetAttribute("value").Should().Be("1250000");

@@ -28,7 +28,7 @@ public class NotaDeCapacidadDeDescuentoTests
         var nota = TextosDeOriginacion.NotaDeValidacion(CodigosDeValidacion.DescuentoInsuficiente,
             Detalle("""{"income":1000000,"fraction":0.5,"allowed":500000,"currentDeductions":300000,"simulatedInstallment":361766}"""));
 
-        nota.Should().Contain("50 %").And.Contain("500.000").And.Contain("300.000").And.Contain("361.766").And.NotContain("falta");
+        nota.Should().Contain("50 %").And.Contain("500,000").And.Contain("300,000").And.Contain("361,766").And.NotContain("falta");
     }
 
     [Fact]
