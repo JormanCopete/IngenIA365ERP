@@ -1,39 +1,12 @@
-@* Feature 036 (T436): el pie fijo: lo que se dice de todo el comprobante, los errores con salto a su línea, los totales, el estado del borrador, los
-   botones y la barra de atajos. Crece hacia arriba: los botones y las líneas no se mueven de su sitio. *@
+@* Feature 036 (T436): el pie fijo: los totales, el estado del borrador, los botones y la barra de atajos. Lo que hay por corregir va en la
+   franja sobre las líneas (FranjaDeAvisos, 2026-12-21). *@
 <div class="ventana-pie">
-    @if (Estado.AvisoDeFecha is not null || DelDocumento.Any())
-    {
-        <div class="ventana-pie-avisos">
-            @if (Estado.AvisoDeFecha is { } avisoDeFecha) { <p class="aviso aviso-alerta">@avisoDeFecha</p> }
-            @foreach (var e in DelDocumento) { <p class="aviso @(e.Bloquea ? "aviso-error" : "aviso-alerta")">@e.Message</p> }
-        </div>
-    }
-    @if (Estado.VerErrores && Estado.Errores.Count > 0)
-    {
-        <ul class="lista-de-errores ventana-pie-errores">
-            @foreach (var e in Estado.Errores.OrderBy(x => x.LineNumber))
-            {
-                <li class="@(e.Bloquea ? "" : "texto-tenue")">
-                    @if (e.LineNumber > 0)
-                    {
-                        <Boton Texto="@($"Línea {e.LineNumber}")" Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => PulsarAsync(() => Estado.Lineas!.IrALineaAsync(e.LineNumber)))" />
-                    }
-                    @e.Message
-                </li>
-            }
-        </ul>
-    }
     <div class="ventana-pie-fila">
         <div class="pie-de-totales">
             <span>Débitos: @Estado.Modelo.TotalDebito.ToString("N2")</span>
             <span>Créditos: @Estado.Modelo.TotalCredito.ToString("N2")</span>
             <span class="@(Estado.Modelo.Diferencia == 0m ? "cuadrado" : "diferencia")">@(Estado.Modelo.Diferencia == 0m ? "Cuadrado" : $"Diferencia: {Estado.Modelo.Diferencia:N2}")</span>
             <span class="texto-tenue">@Estado.Modelo.Lineas.Count @(Estado.Modelo.Lineas.Count == 1 ? "línea" : "líneas")@(Estado.Lineas?.Seleccionadas > 1 ? $" · {Estado.Lineas.Seleccionadas} seleccionadas" : "")</span>
-            @if (Estado.Errores.Count > 0)
-            {
-                <Boton Variante="VarianteDeBoton.Plano" Pequeno="true" AlPulsar="@(() => Estado.VerErrores = !Estado.VerErrores)" aria-expanded="@(Estado.VerErrores ? "true" : "false")"
-                       Texto="@($"{Estado.Errores.Count(x => x.Bloquea)} por corregir · {Estado.Errores.Count(x => !x.Bloquea)} avisos {(Estado.VerErrores ? "▾" : "▸")}")" />
-            }
             @if (!Estado.SoloLectura)
             {
                 <span class="estado-guardado @Estado.Guardado.Clase">@Estado.Guardado.Texto</span>
@@ -80,6 +53,4 @@
 
     private Task PulsarAsync(Func<Task> accion) => Hacer.InvokeAsync(accion);
     private Task PulsarAsync(System.Action accion) => Hacer.InvokeAsync(() => { accion(); return Task.CompletedTask; });
-
-    private IEnumerable<ErrorDeLineaDto> DelDocumento => Estado.Errores.Where(x => x.LineNumber == 0);
 }

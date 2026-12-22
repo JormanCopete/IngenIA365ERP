@@ -13,7 +13,7 @@
    en el color de la marca, el encabezado de cada tabla en banda de color, cuadrícula, totales sombreados y las tablas angostas centradas.
    2026-12-21 (libro auxiliar): con Paginar pinta una página a la vez, con los tamaños del kit (10, 20, 50 o 100 líneas; 20 mientras la
    persona no elija otro) y el que elija se le recuerda, el mismo de todas las tablas (TamanoDePaginaRecordado). Los totales del pie son
-   los de toda la tabla. *@
+   los de toda la tabla. Con FilaMarcada abre en la página de esa fila y la resalta: es la fila por la que se había entrado. *@
 @if (Tabla is null)
 {
     <p class="texto-tenue">@TextoSinTabla</p>
@@ -63,9 +63,9 @@ else
         else
         {
             var visibles = Visibles(Tabla);
-            var conSeccion = Tabla.Filas.Any(f => f.Seccion is not null);
+            var conSeccion = !Tabla.Gerencial && Tabla.Filas.Any(f => f.Seccion is not null);
             <div class="tabla-desplazable @(Incrustada && visibles.Count <= ColumnasDeTablaAngosta ? "angosta" : "")">
-                <table class="data-grid @(FilasClicables ? "filas-clicables" : "")">
+                <table class="data-grid @(FilasClicables ? "filas-clicables" : "") @(Tabla.Gerencial ? "gerencial" : "")">
                     <thead>
                         <tr>
                             @if (conSeccion) { <th>Sección</th> }
@@ -78,7 +78,13 @@ else
                         {
                             var fila = f;
                             var clicable = FilasClicables && (EsClicable is null || EsClicable(fila));
-                            <tr class="@(fila.Resaltada ? "resaltada" : "") @(clicable ? "clicable" : "")"
+                            var marcada = ReferenceEquals(fila, _elegida ?? FilaMarcada);
+                            @if (Tabla.Gerencial && fila.Seccion is not null && fila.Seccion != seccionAnterior)
+                            {
+                                <tr class="titulo-de-seccion"><th colspan="@visibles.Count" scope="rowgroup">@fila.Seccion</th></tr>
+                            }
+                            @if (Tabla.Gerencial) { seccionAnterior = fila.Seccion; }
+                            <tr class="@(fila.Resaltada ? "resaltada" : "") @(clicable ? "clicable" : "") @(marcada ? "fila-seleccionada" : "")"
                                 @onclick="@(() => ElegirAsync(fila, clicable))"
                                 role="@(clicable ? "button" : null)" tabindex="@(clicable ? 0 : null)"
                                 data-enter="propio" @onkeydown="@((KeyboardEventArgs e) => TeclaAsync(e, fila, clicable))">
@@ -89,7 +95,7 @@ else
                                 }
                                 @foreach (var (col, i) in visibles)
                                 {
-                                    <td class="@(col.EsNumerica ? "numero" : "")">@(i < fila.Valores.Count ? TablaReporteDto.Texto(fila.Valores[i], col.Tipo) : "")</td>
+                                    <td class="@(col.EsNumerica ? "numero" : "")">@if (marcada && _elegida is null && i == visibles[0].Indice) { <MarcaDeFila /> }@(i < fila.Valores.Count ? TablaReporteDto.Texto(fila.Valores[i], col.Tipo) : "")</td>
                                 }
                             </tr>
                         }
@@ -113,7 +119,7 @@ else
             </div>
             @if (Paginar && Tabla.Filas.Count > MedidasDelKit.TamanosDePagina[0])
             {
-                <PaginadorDeFilas @key="@Tabla" Total="@Tabla.Filas.Count" @bind-Pagina="_pagina" @bind-Tamano="_tamano" />
+                <PaginadorDeFilas @key="@Tabla" Total="@Tabla.Filas.Count" Pagina="@_pagina" PaginaChanged="@CambiarDePagina" Tamano="@_tamano" TamanoChanged="@CambiarDeTamano" />
             }
         }
         @foreach (var bloque in Tabla.Bloques)
@@ -151,26 +157,59 @@ else
     [Parameter] public bool SoloSiCambiaLaTabla { get; set; }
     /// <summary>Una página a la vez, con los tamaños del kit; el que elija la persona se le recuerda.</summary>
     [Parameter] public bool Paginar { get; set; }
+    /// <summary>
+    /// 2026-12-21: la fila en la que se abre una tabla nueva, resaltada y a la vista: aquella por la que se había entrado a su detalle. Es una de
+    /// las de <see cref="Tabla"/> (la misma instancia) y se mira al cambiar la tabla.
+    /// </summary>
+    [Parameter] public FilaReporteDto? FilaMarcada { get; set; }
+    /// <summary>La última fila que se abrió queda resaltada (con <see cref="FilasClicables"/>): al cerrar su ventana se ve cuál era.</summary>
+    [Parameter] public bool ResaltarLaElegida { get; set; }
 
     private int _tamano = MedidasDelKit.TamanoDePagina;
     private int _pagina = 1;
     private TablaReporteDto? _paginada;
-    private (TablaReporteDto?, bool, bool, bool, bool, string, string, int, int)? _pintada;
+    private FilaReporteDto? _elegida;
+    private bool _enLaMarcada;
+    private (TablaReporteDto?, bool, bool, bool, bool, string, string, int, int, FilaReporteDto?)? _pintada;
 
     protected override bool ShouldRender() => !SoloSiCambiaLaTabla || _pintada is not { } antes || !ReferenceEquals(antes.Item1, Tabla)
         || antes.Item2 != FilasClicables || antes.Item3 != MostrarTitulo || antes.Item4 != MostrarNotas || antes.Item5 != Incrustada
-        || antes.Item6 != TextoSinTabla || antes.Item7 != TextoSinFilas || antes.Item8 != _pagina || antes.Item9 != _tamano;
+        || antes.Item6 != TextoSinTabla || antes.Item7 != TextoSinFilas || antes.Item8 != _pagina || antes.Item9 != _tamano
+        || !ReferenceEquals(antes.Item10, _elegida);
 
     // Lo pintado se anota después de pintar: la primera vez Blazor pinta sin preguntarle a ShouldRender.
     protected override void OnAfterRender(bool firstRender) =>
-        _pintada = (Tabla, FilasClicables, MostrarTitulo, MostrarNotas, Incrustada, TextoSinTabla, TextoSinFilas, _pagina, _tamano);
+        _pintada = (Tabla, FilasClicables, MostrarTitulo, MostrarNotas, Incrustada, TextoSinTabla, TextoSinFilas, _pagina, _tamano, _elegida);
 
     protected override void OnParametersSet()
     {
-        // Una tabla nueva (otra consulta, otro nivel) empieza en su primera página.
+        // Una tabla nueva (otra consulta, otro nivel) empieza en su primera página o en la de la fila marcada.
         if (ReferenceEquals(_paginada, Tabla)) return;
         _paginada = Tabla;
-        _pagina = 1;
+        _elegida = null;
+        _pagina = Tabla is null ? 1 : PaginaDe(Tabla, FilaMarcada, _tamano);
+        _enLaMarcada = FilaMarcada is not null;
+    }
+
+    /// <summary>La página en que cae la fila (la misma instancia), desde 1; la primera si no está.</summary>
+    public static int PaginaDe(TablaReporteDto tabla, FilaReporteDto? fila, int tamano)
+    {
+        if (fila is null) return 1;
+        for (var i = 0; i < tabla.Filas.Count; i++) if (ReferenceEquals(tabla.Filas[i], fila)) return i / Math.Max(1, tamano) + 1;
+        return 1;
+    }
+
+    private void CambiarDePagina(int pagina)
+    {
+        _pagina = pagina;
+        _enLaMarcada = false;
+    }
+
+    /// <summary>El tamaño recordado llega después de pintar: si se abrió en la fila marcada, su página se vuelve a calcular.</summary>
+    private void CambiarDeTamano(int tamano)
+    {
+        _tamano = tamano;
+        if (_enLaMarcada && Tabla is not null) _pagina = PaginaDe(Tabla, FilaMarcada, tamano);
     }
 
     /// <summary>Las filas que se pintan: todas o, con <see cref="Paginar"/>, las de la página en que se está.</summary>
@@ -229,9 +268,13 @@ else
         return null;
     }
 
-    private Task ElegirAsync(FilaReporteDto fila, bool clicable) =>
-        clicable ? FilaElegida.InvokeAsync(fila) : Task.CompletedTask;
+    private Task ElegirAsync(FilaReporteDto fila, bool clicable)
+    {
+        if (!clicable) return Task.CompletedTask;
+        if (ResaltarLaElegida) _elegida = fila;
+        return FilaElegida.InvokeAsync(fila);
+    }
 
     private Task TeclaAsync(KeyboardEventArgs e, FilaReporteDto fila, bool clicable) =>
-        clicable && (e.Key is "Enter" or " ") ? FilaElegida.InvokeAsync(fila) : Task.CompletedTask;
+        clicable && (e.Key is "Enter" or " ") ? ElegirAsync(fila, clicable) : Task.CompletedTask;
 }

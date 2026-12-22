@@ -20,6 +20,9 @@ namespace IngenIA365ERP.API.Reports.Exportadores;
 /// en que se generó.</item>
 /// <item>desde el 2026-12-17, si el informe los trae: el logotipo al lado del membrete, el ancho de cada columna, la orientación de la hoja y un
 /// texto de cierre en un recuadro (el estado de cuenta de una persona).</item>
+/// <item>desde el 2026-12-21, con <see cref="TablaExportable.Gerencial"/> (los informes contables, tablas largas): cada sección como título de grupo,
+/// los subtotales en el tono de la marca, sólo líneas horizontales, las columnas del ancho de lo que llevan y, en Excel, la tabla en su hoja
+/// con filtro y encabezado fijo y el resumen en otra.</item>
 /// </list>
 /// Las tablas sin encabezado ni bloques no pasan por aquí: siguen con <see cref="ExportadorDeTablas"/> como siempre. (nuevo)
 /// </summary>
@@ -99,7 +102,11 @@ internal static class DisenoDeInformeCompuesto
             page.Content().Column(col =>
             {
                 if (tabla.Encabezado.Count > 0) col.Item().PaddingBottom(4).Element(e => ResumenPdf(e, tabla.Encabezado));
-                if (tabla.Columnas.Count > 0) col.Item().PaddingTop(8).Table(t => TablaPdf(t, tabla));
+                if (tabla.Columnas.Count > 0) 
+                {
+                    if (tabla.Gerencial) TablaGerencialPdf(col.Item().PaddingTop(8), tabla, ancho);
+                    else col.Item().PaddingTop(8).Table(t => TablaPdf(t, tabla));
+                }
                 foreach (var bloque in tabla.Bloques)
                 {
                     col.Item().PaddingTop(12).EnsureSpace(80).Column(b =>
@@ -200,7 +207,7 @@ internal static class DisenoDeInformeCompuesto
 
     /// <summary>El ancho relativo de una columna: el que trae o, sin él, el que le toca por su tipo.</summary>
     internal static float AnchoDe(ColumnaExportable col) =>
-        col.Ancho ?? (ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
+        col.Ancho ?? (col.Tipo == TipoDeColumna.MontoContable ? 3 : ExportadorDeTablas.EsNumerica(col.Tipo) || col.Tipo == TipoDeColumna.Fecha ? 2 : 3);
 
     /// <summary>Una tabla: encabezado en banda de color, cuadrícula completa, renglones resaltados en ámbar y totales sombreados.</summary>
     private static void TablaPdf(TableDescriptor t, TablaExportable tabla)
@@ -253,6 +260,67 @@ internal static class DisenoDeInformeCompuesto
         }
     }
 
+    /// <summary>
+    /// Cuántas letras ocupa cada columna de un informe gerencial: un número o una fecha nunca se parte; un texto largo pasa al renglón de abajo.
+    /// Con esto el PDF y el Word reparten el ancho de la hoja.
+    /// </summary>
+    internal static float[] LetrasPorColumna(TablaExportable tabla) => tabla.Columnas.Select((c, i) =>
+    {
+        var largo = tabla.Filas.Select(f => f.Valores.ElementAtOrDefault(i)).Append(tabla.Totales?.Valores.ElementAtOrDefault(i))
+            .Max(v => (int?)Texto(v, c.Tipo).Length) ?? 0;
+        var titulo = c.Nombre.Split(' ').Max(p => p.Length);
+        var deUnRenglon = ExportadorDeTablas.EsNumerica(c.Tipo) || c.Tipo == TipoDeColumna.Fecha;
+        return (float)Math.Max(titulo + 1, deUnRenglon ? largo : Math.Clamp(largo, 4, 34)) + 2;
+    }).ToArray();
+
+    /// <summary>La letra (en puntos) con que caben esas columnas en ese ancho: entre 5,5 y 8.</summary>
+    internal static float LetraQueCabe(float[] letras, float ancho) => Math.Clamp(ancho / (letras.Sum() * 0.56f), 5.5f, 8f);
+
+    /// <summary>El fondo de un renglón de un informe gerencial: los subtotales en el tono de la marca; un «algo no cuadra» no se resalta así.</summary>
+    internal static string? FondoGerencial(FilaExportable f) =>
+        f.Resaltada || f.Clase == ClaseDeFila.Subtotal || (f.Clase == ClaseDeFila.Grupo && f.Nivel == 0) ? FondoTotal : f.Clase == ClaseDeFila.Grupo ? FondoDeGrupo : null;
+
+    private static void TablaGerencialPdf(IContainer lugar, TablaExportable tabla, float ancho)
+    {
+        var letras = LetrasPorColumna(tabla);
+        var n = (uint)letras.Length;
+        lugar.DefaultTextStyle(x => x.FontSize(LetraQueCabe(letras, ancho))).Table(t =>
+        {
+            t.ColumnsDefinition(cols => { foreach (var l in letras) cols.RelativeColumn(l); });
+            t.Header(h =>
+            {
+                foreach (var col in tabla.Columnas)
+                {
+                    var celda = h.Cell().Element(CeldaDeEncabezado);
+                    (ExportadorDeTablas.EsNumerica(col.Tipo) ? celda.AlignRight() : celda).Text(col.Nombre).Bold().FontColor(Colors.White);
+                }
+            });
+            string? seccion = null;
+            foreach (var f in tabla.Filas)
+            {
+                if (f.Seccion is not null && f.Seccion != seccion)
+                    t.Cell().ColumnSpan(n).Background(FondoDeGrupo).BorderBottom(0.75f).BorderColor(Morado).PaddingTop(5).PaddingBottom(2.5f).PaddingHorizontal(4)
+                        .Text(f.Seccion).Bold().FontColor(Morado);
+                seccion = f.Seccion;
+                Renglon(t, f, f.Resaltada || f.Clase != ClaseDeFila.Detalle, FondoGerencial(f));
+            }
+            if (tabla.Totales is { } tot) Renglon(t, tot, true, FondoTotal);
+        });
+
+        void Renglon(TableDescriptor t, FilaExportable f, bool negrita, string? fondo)
+        {
+            for (var i = 0; i < letras.Length; i++)
+            {
+                var tipo = tabla.Columnas[i].Tipo;
+                IContainer celda = t.Cell();
+                if (fondo is not null) celda = celda.Background(fondo);
+                celda = celda.BorderBottom(0.5f).BorderColor(Linea).PaddingVertical(2.5f).PaddingLeft(4 + (i == 0 ? 8 * f.Nivel : 0)).PaddingRight(4).AlignMiddle();
+                var texto = (ExportadorDeTablas.EsNumerica(tipo) ? celda.AlignRight() : celda).Text(Texto(f.Valores.ElementAtOrDefault(i), tipo));
+                if (negrita) texto.Bold();
+            }
+        }
+    }
+
     private static IContainer CeldaDeEncabezado(IContainer c) =>
         c.Background(Morado).Border(0.5f).BorderColor(Morado).PaddingVertical(3).PaddingHorizontal(4).AlignMiddle();
 
@@ -275,7 +343,95 @@ internal static class DisenoDeInformeCompuesto
     public static byte[] Excel(TablaExportable tabla)
     {
         using var libro = new XLWorkbook();
-        var hoja = libro.AddWorksheet(ExportadorDeTablas.Recortar(tabla.Titulo, 31));
+        if (tabla.Gerencial && tabla.Columnas.Count > 0)
+        {
+            TablaGerencialExcel(libro.AddWorksheet(NombreDeHoja(tabla.Titulo)), tabla);
+            HojaCompuesta(libro.AddWorksheet("Resumen"), tabla with { Columnas = [], Filas = [], Totales = null });
+        }
+        else HojaCompuesta(libro.AddWorksheet(ExportadorDeTablas.Recortar(tabla.Titulo, 31)), tabla);
+        using var ms = new MemoryStream();
+        libro.SaveAs(ms);
+        return ms.ToArray();
+    }
+
+    /// <summary>El título sin lo que Excel no admite en el nombre de una hoja.</summary>
+    private static string NombreDeHoja(string titulo)
+    {
+        var limpio = new string(titulo.Select(c => @"\/?*[]:".Contains(c) ? ' ' : c).ToArray()).Trim().Trim('\'');
+        return limpio.Length == 0 || limpio.Equals("Resumen", StringComparison.OrdinalIgnoreCase) ? "Informe" : ExportadorDeTablas.Recortar(limpio, 31).Trim();
+    }
+
+    /// <summary>
+    /// 2026-12-21: la tabla larga en su propia hoja, lista para trabajar: arriba el membrete y el título, el encabezado fijo al bajar y con filtro, la
+    /// sección como una columna más (un título de grupo rompería el filtro) y los totales por fuera del filtro.
+    /// </summary>
+    private static void TablaGerencialExcel(IXLWorksheet hoja, TablaExportable tabla)
+    {
+        hoja.ShowGridLines = false;
+        var corre = tabla.Filas.Any(f => f.Seccion is not null) ? 1 : 0;
+        var n = tabla.Columnas.Count + corre;
+        var fila = 1;
+        void Arriba(string? texto, double tamano, bool negrita, string? color)
+        {
+            if (string.IsNullOrWhiteSpace(texto)) return;
+            var celda = hoja.Cell(fila++, 1);
+            celda.SetValue(texto);
+            celda.Style.Font.FontSize = tamano;
+            celda.Style.Font.Bold = negrita;
+            if (color is not null) celda.Style.Font.FontColor = XLColor.FromHtml(color);
+        }
+        if (tabla.Membrete is { } m) Arriba(m.Nombre.ToUpper(Cultura) + (string.IsNullOrWhiteSpace(m.Nit) ? string.Empty : $" · NIT {m.Nit}"), 13, true, Morado);
+        Arriba(tabla.Titulo.ToUpper(Cultura), 12, true, null);
+        Arriba(tabla.Subtitulo, 10, false, TextoTenue);
+        fila++;
+
+        var primera = fila;
+        if (corre == 1) hoja.Cell(fila, 1).Value = "Sección";
+        for (var i = 0; i < tabla.Columnas.Count; i++)
+        {
+            var celda = hoja.Cell(fila, i + 1 + corre);
+            celda.SetValue(tabla.Columnas[i].Nombre);
+            if (ExportadorDeTablas.EsNumerica(tabla.Columnas[i].Tipo)) celda.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+        }
+        var encabezado = hoja.Range(fila, 1, fila, n);
+        encabezado.Style.Font.Bold = true;
+        encabezado.Style.Font.FontColor = XLColor.White;
+        encabezado.Style.Fill.BackgroundColor = XLColor.FromHtml(Morado);
+        hoja.SheetView.FreezeRows(fila++);
+
+        void Renglon(FilaExportable f, bool negrita, string? fondo)
+        {
+            if (corre == 1 && f.Seccion is { } s) hoja.Cell(fila, 1).SetValue(s);
+            for (var i = 0; i < tabla.Columnas.Count; i++) ExportadorDeTablas.Celda(hoja.Cell(fila, i + 1 + corre), f.Valores.ElementAtOrDefault(i), tabla.Columnas[i].Tipo);
+            if (f.Nivel > 0) hoja.Cell(fila, 1 + corre).Style.Alignment.Indent = Math.Min(f.Nivel * 2, 15);
+            if (negrita || fondo is not null)
+            {
+                var renglon = hoja.Range(fila, 1, fila, n);
+                renglon.Style.Font.Bold = negrita;
+                if (fondo is not null) renglon.Style.Fill.BackgroundColor = XLColor.FromHtml(fondo);
+            }
+            fila++;
+        }
+        foreach (var f in tabla.Filas) Renglon(f, f.Resaltada || f.Clase != ClaseDeFila.Detalle, FondoGerencial(f));
+        if (tabla.Filas.Count > 0) hoja.Range(primera, 1, fila - 1, n).SetAutoFilter();
+        if (tabla.Totales is { } tot) Renglon(tot, true, FondoTotal);
+
+        var entera = hoja.Range(primera, 1, fila - 1, n);
+        entera.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+        entera.Style.Border.InsideBorderColor = XLColor.FromHtml(Linea);
+        entera.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+        entera.Style.Border.OutsideBorderColor = XLColor.FromHtml(Linea);
+
+        hoja.Columns(1, n).AdjustToContents(primera, fila - 1);
+        foreach (var columna in hoja.Columns(1, n)) columna.Width = Math.Clamp(columna.Width + 2, 9, 60);
+        hoja.PageSetup.PaperSize = XLPaperSize.LetterPaper;
+        hoja.PageSetup.PageOrientation = EsHorizontal(tabla) ? XLPageOrientation.Landscape : XLPageOrientation.Portrait;
+        hoja.PageSetup.FitToPages(1, 0);
+        hoja.PageSetup.SetRowsToRepeatAtTop(primera, primera);
+    }
+
+    private static void HojaCompuesta(IXLWorksheet hoja, TablaExportable tabla)
+    {
         hoja.ShowGridLines = false;
         var columnas = Math.Max(2, tabla.Bloques.Append(tabla).Max(b => b.Columnas.Count));
 
@@ -330,9 +486,6 @@ internal static class DisenoDeInformeCompuesto
         hoja.PageSetup.PaperSize = XLPaperSize.LetterPaper;
         hoja.PageSetup.PageOrientation = columnas > 8 ? XLPageOrientation.Landscape : XLPageOrientation.Portrait;
         hoja.PageSetup.FitToPages(1, 0);
-        using var ms = new MemoryStream();
-        libro.SaveAs(ms);
-        return ms.ToArray();
     }
 
     /// <summary>

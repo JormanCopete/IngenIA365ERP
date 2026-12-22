@@ -243,7 +243,15 @@ public sealed record PreferenciasUsuarioRespuesta(
     IReadOnlyList<string>? VentanasNuevas = null,
     IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null,
     bool LibroAuxiliarMovimientosPorCuenta = false,
-    string LibroAuxiliarTamanoDeLetra = "normal");
+    string LibroAuxiliarTamanoDeLetra = "normal",
+    VistaDelComprobanteDto? VistaDelComprobante = null,
+    PresentacionContableDto? PresentacionContable = null);
+
+/// <summary>2026-12-21: cómo lee el usuario los informes contables (valores de <c>UnidadDeInforme</c> y <c>ComparacionDeInforme</c>).</summary>
+public sealed record PresentacionContableDto(string Unidad, bool Acumulado, string Comparar, string CompararEstados);
+
+/// <summary>2026-12-21: cómo ve el usuario la ventana del comprobante contable. Sin columnas = automático.</summary>
+public sealed record VistaDelComprobanteDto(IReadOnlyList<string> Columnas, string Detalle, string AnchoDeCampos, string TamanoDeLetra, string TamanoDeBotones);
 
 /// <summary>Feature 037: una vista guardada de un informe (nombre y filtros en forma de dirección, sin fechas).</summary>
 public sealed record VistaGuardadaDto(string Nombre, string Consulta);

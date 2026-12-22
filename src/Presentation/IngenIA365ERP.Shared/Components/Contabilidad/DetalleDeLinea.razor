@@ -1,0 +1,35 @@
+@* 2026-12-21 (pedido del dueño): el detalle de una línea en su ventana, para que la grilla no gaste una columna ancha en él. Se abre con el botón de la línea o
+   con Ctrl+E; Enter acepta y Esc cierra sin cambiarlo. *@
+<Dialogo Visible="@Visible" VisibleChanged="@VisibleChanged" Titulo="@($"Detalle de la línea {Numero}")" Tamano="TamanoDeDialogo.S">
+    <ChildContent>
+        <CampoTexto Etiqueta="Detalle" Ancho="true" Maximo="200" Valor="@_texto" ValorChanged="@(v => _texto = v)" AlEscribir="@(v => _texto = v)" autofocus="true"
+                    Nota="@($"{(_texto ?? "").Length} de 200. Enter acepta, Esc cierra sin cambiar.")" />
+    </ChildContent>
+    <Pie>
+        <Boton Texto="Aceptar" Variante="VarianteDeBoton.Principal" AlPulsar="@AceptarAsync" />
+        <Boton Texto="Cancelar" AlPulsar="@(() => VisibleChanged.InvokeAsync(false))" />
+    </Pie>
+</Dialogo>
+
+@code {
+    [Parameter] public bool Visible { get; set; }
+    [Parameter] public EventCallback<bool> VisibleChanged { get; set; }
+    [Parameter] public int Numero { get; set; }
+    [Parameter] public string? Texto { get; set; }
+    [Parameter] public EventCallback<string?> OnAceptar { get; set; }
+
+    private string? _texto;
+    private bool _abierta;
+
+    protected override void OnParametersSet()
+    {
+        if (Visible && !_abierta) _texto = Texto;
+        _abierta = Visible;
+    }
+
+    private async Task AceptarAsync()
+    {
+        await OnAceptar.InvokeAsync(string.IsNullOrWhiteSpace(_texto) ? null : _texto.Trim());
+        await VisibleChanged.InvokeAsync(false);
+    }
+}

@@ -15,6 +15,7 @@
 @inject NavigationManager Navigation
 @inject DescargaDeArchivos Descargas
 @inject PermisosDelUsuario Permisos
+@inject PreferenciasClient Preferencias
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
@@ -38,11 +39,13 @@
    tercero; F9 y F10 siguen como teclas pero salen de la barra de atajos porque ya son los botones principales.
    2026-12-03 (pedido del dueño): el panel «Saldos» es opcional y arranca oculto (ocupa espacio); el botón «Panel de saldos» lo muestra y el
    equipo lo recuerda. Los saldos de la línea que se digita salen siempre en una segunda línea bajo ella (FilaDeSaldosDeLinea).
+   2026-12-21 (pedido del dueño): sin desplazamiento horizontal. Lo que hay por corregir se dice en la franja sobre las líneas (FranjaDeAvisos), que también
+   trae «Columnas» y «Tamaño»; el detalle de la línea va con un botón (Ctrl+E). Lo elegido queda en las preferencias del usuario.
    036 (T435): la lógica vive en EstadoDelComprobante y sus piezas (Components/Contabilidad); aquí sólo se dibuja.
    036 (T436): con el interruptor «comprobante-contable» encendido se dibuja VentanaDelComprobante, hecha con el kit, sobre el mismo estado. *@
 <PermissionGate Required="Accounting.Vouchers.View" MostrarAviso="true">
 <VersionDeLaVentana Ventana="comprobante-contable" Nueva="@Nueva" AlPintar="@(() => _pintada = true)">
-<div class="ventana-transaccional ventana-comprobante" data-zona-teclado>
+<div class="ventana-transaccional ventana-comprobante @_estado.Vista.Clases" data-zona-teclado>
     <div class="page-header">
         <h3>@_estado.Titulo</h3>
         <div class="toolbar">
@@ -112,15 +115,6 @@
                 </label>
             </div>
 
-            @if (_estado.AvisoDeFecha is { } avisoDeFecha)
-            {
-                <p class="aviso aviso-alerta">@avisoDeFecha</p>
-            }
-            @foreach (var e in _estado.Errores.Where(x => x.LineNumber == 0))
-            {
-                <p class="aviso @(e.Bloquea ? "aviso-error" : "aviso-alerta")">@e.Message</p>
-            }
-
             @* 2026-11-16: lo que ya no se digita se consulta con orden y filtro por columna (ConsultaDeLineas). *@
             @if (_estado.SoloLectura && _estado.Documento is not null)
             {
@@ -128,9 +122,10 @@
             }
             else
             {
-            <LineasDeComprobante @ref="_estado.Lineas" Lineas="@_estado.Modelo.Lineas" Errores="@_estado.Errores" Sucursales="@_estado.Sucursales" Centros="@_estado.Centros" TiposDeCruce="@_estado.TiposDeCruce"
+            <FranjaDeAvisos Estado="@_estado" AlCambiar="@(() => { })" />
+            <LineasDeComprobante @ref="_estado.Lineas" Lineas="@_estado.Modelo.Lineas" Errores="@_estado.ErroresALaVista" Sucursales="@_estado.Sucursales" Centros="@_estado.Centros" TiposDeCruce="@_estado.TiposDeCruce"
                                  SoloLectura="@_estado.SoloLectura" BuscaEnVentana="@_estado.Ajustes.BuscaEnVentana" SucursalPropuesta="@_estado.Ajustes.ProposedBranchPublicId"
-                                 Fecha="@_estado.Modelo.Fecha" OnLineaActiva="@(() => { })"
+                                 Fecha="@_estado.Modelo.Fecha" Columnas="@_estado.Columnas" OnLineaActiva="@(() => { })"
                                  OnCambio="@_estado.Guardado.Cambio" OnCampo="@(c => _estado.Campo = c)" />
             }
         </div>
@@ -166,30 +161,12 @@
     </IndicadorDeCarga>
 
     <div class="ventana-pie">
-        @if (_estado.VerErrores && _estado.Errores.Count > 0)
-        {
-            <ul class="lista-de-errores ventana-pie-errores">
-                @foreach (var e in _estado.Errores.OrderBy(x => x.LineNumber))
-                {
-                    <li class="@(e.Bloquea ? "" : "texto-tenue")">
-                        @if (e.LineNumber > 0) { <button type="button" class="enlace" @onclick="() => _estado.Lineas!.IrALineaAsync(e.LineNumber)">Línea @e.LineNumber</button> <text>· </text> }
-                        @e.Message
-                    </li>
-                }
-            </ul>
-        }
         <div class="ventana-pie-fila">
             <div class="pie-de-totales">
                 <span>Débitos: @_estado.Modelo.TotalDebito.ToString("N2")</span>
                 <span>Créditos: @_estado.Modelo.TotalCredito.ToString("N2")</span>
                 <span class="@(_estado.Modelo.Diferencia == 0m ? "cuadrado" : "diferencia")">@(_estado.Modelo.Diferencia == 0m ? "Cuadrado" : $"Diferencia: {_estado.Modelo.Diferencia:N2}")</span>
                 <span class="texto-tenue">@_estado.Modelo.Lineas.Count @(_estado.Modelo.Lineas.Count == 1 ? "línea" : "líneas")@(_estado.Lineas?.Seleccionadas > 1 ? $" · {_estado.Lineas.Seleccionadas} seleccionadas" : "")</span>
-                @if (_estado.Errores.Count > 0)
-                {
-                    <button type="button" class="enlace @(_estado.Errores.Any(x => x.Bloquea) ? "texto-peligro" : "")" @onclick="@(() => _estado.VerErrores = !_estado.VerErrores)">
-                        @(_estado.Errores.Count(x => x.Bloquea)) por corregir · @(_estado.Errores.Count(x => !x.Bloquea)) avisos @(_estado.VerErrores ? "▾" : "▸")
-                    </button>
-                }
                 @if (!_estado.SoloLectura)
                 {
                     <span class="estado-guardado @_estado.Guardado.Clase">@_estado.Guardado.Texto</span>
@@ -285,7 +262,7 @@
 
     protected override Task OnInitializedAsync()
     {
-        _estado = new EstadoDelComprobante(Contabilidad, Recaudo, Http, Notification, Navigation, Descargas, Permisos, new MemoriaDelComprobante(JS), () => Id,
+        _estado = new EstadoDelComprobante(Contabilidad, Recaudo, Http, Notification, Navigation, Descargas, Permisos, new MemoriaDelComprobante(JS), Preferencias, () => Id,
             () => InvokeAsync(StateHasChanged));
         _teclas = new RegistroDeTeclas(JS, Tecla);
         return _estado.IniciarAsync(Legalizar);

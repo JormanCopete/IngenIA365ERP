@@ -8,19 +8,19 @@
    Hace lo mismo que LineasDeComprobante, la de hoy, porque la lógica es la misma: EstadoDeLasLineas y sus piezas. Enter avanza de campo en
    campo, el «Detalle» lleva a la línea siguiente, se seleccionan varias como en Excel y, bajo la activa, va la fila de sus saldos. Nada que
    mueva las líneas se dibuja entre presionar y soltar el ratón (SeleccionDeLineas). *@
-<div class="lineas-del-kit" data-enter="avanza" @onkeydown="@(e => _estado.Seleccion.AlTeclear(e, _estado.Campo))" @onclick="@_estado.Seleccion.AlSoltar">
+<div class="lineas-del-kit grilla-del-comprobante" data-enter="avanza" @onkeydown="@(e => _estado.Seleccion.AlTeclear(e, _estado.Campo))" @onclick="@_estado.Seleccion.AlSoltar">
     <LineasDeDocumento Lineas="@Lineas" Editable="true" Entrada="" Prefijo="comprobante" AlTocarElNumero="@_estado.Seleccion.AlternarTodas"
                        SinLineas="Sin líneas. F3 agrega la primera.">
         <ChildContent>
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Cuenta" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Tercero" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Doc. cruce" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Centro" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Sucursal" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Débito" Formato="FormatoDeColumna.Dinero" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Crédito" Formato="FormatoDeColumna.Dinero" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Base" Formato="FormatoDeColumna.Dinero" />
-            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Detalle" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Cuenta" ClaseDelTitulo="col-cuenta" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Tercero" ClaseDelTitulo="col-tercero" Visible="@Columnas.Tercero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Doc. cruce" ClaseDelTitulo="col-cruce" Visible="@Columnas.Cruce" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Centro" ClaseDelTitulo="col-centro" Visible="@Columnas.Centro" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Sucursal" ClaseDelTitulo="col-sucursal" Visible="@Columnas.Sucursal" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Débito" ClaseDelTitulo="col-debito" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Crédito" ClaseDelTitulo="col-credito" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="Base" ClaseDelTitulo="col-base" Visible="@Columnas.Base" Formato="FormatoDeColumna.Dinero" />
+            <ColumnaDeLinea TLinea="LineaDeComprobanteModelo" Titulo="@(Columnas.DetalleEnLinea ? "Detalle" : "Det.")" ClaseDelTitulo="@(Columnas.DetalleEnLinea ? "col-detalle" : "col-boton-detalle")" Visible="@Columnas.ConDetalle" />
         </ChildContent>
         <Filas>
             @for (var i = 0; i < Lineas.Count; i++)
@@ -29,7 +29,7 @@
                 <LineaDelComprobante @key="linea.Clave" Linea="@linea" Indice="@i" Estado="@_estado" Opciones="@_opciones" Campo="@Campo" Redibujar="@(() => { })" />
                 @if (_estado.Seleccion.MuestraSaldos(i))
                 {
-                    <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@linea" Lineas="@Lineas" Fecha="@Fecha" Columnas="11" />
+                    <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@linea" Lineas="@Lineas" Fecha="@Fecha" Columnas="@Columnas" />
                 }
             }
         </Filas>
@@ -43,6 +43,7 @@
                            OnTercero="@(p => _estado.TerceroElegidoAsync(_estado.Saldos.Indice, p))" OnCrearTercero="@(t => _estado.AbrirAlta(_estado.Saldos.Indice, t))" />
 <DocumentosCruce @bind-Visible="_estado.Saldos.VerCruces" Cuenta="@_estado.Saldos.Linea?.Cuenta" Tercero="@_estado.Saldos.Linea?.Tercero" Fecha="@Fecha"
                           TiposDeCruce="@TiposDeCruce" TipoPropuesto="@_estado.Saldos.Linea?.TipoCruce" OnElegido="@_estado.Saldos.CruceElegidoAsync" />
+<DetalleDeLinea Visible="_estado.VerDetalle" VisibleChanged="@(v => { if (!v) _estado.DetalleCerrado(); })" Numero="@_estado.NumeroDelDetalle" Texto="@_estado.TextoDelDetalle" OnAceptar="@_estado.DetalleEscritoAsync" />
 <ConfirmDialog @bind-Visible="_estado.ConfirmarQuitar" Title="Quitar líneas" ConfirmText="Quitar" OnConfirm="@(() => _estado.QuitarAsync(_estado.PorQuitar))"
                Message="@($"Se quitan las {_estado.PorQuitar.Count} líneas seleccionadas. ¿Continuar?")" />
 
@@ -71,6 +72,9 @@
     /// <summary>La fecha del comprobante, para los saldos.</summary>
     [Parameter] public DateTime Fecha { get; set; } = DateTime.Today;
 
+    /// <summary>Las columnas a la vista y cómo se digita el detalle (2026-12-21).</summary>
+    [Parameter] public ColumnasDeLaGrilla Columnas { get; set; } = ColumnasDeLaGrilla.Todas;
+
     private readonly OpcionesRecordadas<TipoCruceDto, string?> _cruces = new(t => new(t.Code, $"{t.Code} · {t.Name}"));
     private readonly OpcionesRecordadas<ItemDeCatalogo, Guid?> _centros = new(c => new(c.PublicId, c.Name));
     private readonly OpcionesRecordadas<ItemDeCatalogo, Guid?> _sucursales = new(s => new(s.PublicId, s.Name));
@@ -97,6 +101,18 @@
         return InvokeAsync(StateHasChanged);
     }
 
+    public Task IrAlCampoAsync(int numero, string campo)
+    {
+        _estado.IrAlCampo(numero, campo);
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public Task DetalleAsync()
+    {
+        if (HayActiva) _estado.AbrirDetalle(_estado.Seleccion.Indice);
+        return Task.CompletedTask;
+    }
+
     public Task EnfocarPrimeraAsync() => _estado.EnfocarPrimeraAsync();
     public Task NuevaLineaAsync() => _estado.NuevaAsync();
     public Task DuplicarAsync() => HayActiva ? _estado.DuplicarAsync(_estado.Seleccion.Indice) : Task.CompletedTask;
@@ -108,6 +124,7 @@
     public Task DocumentosCruceAsync() => _estado.Saldos.CrucesAsync();
 
     Task IPantallaDeLineas.AvisarCambioAsync() => OnCambio.InvokeAsync();
+    bool IPantallaDeLineas.DetalleEnLaLinea => Columnas.DetalleEnLinea;
     void IPantallaDeLineas.Redibujar() => StateHasChanged();
 
     protected override void OnInitialized() => _estado = new EstadoDeLasLineas(this, Personas, Notification, JS);
@@ -130,7 +147,7 @@
     /// <summary>Compara sus listas por referencia: mientras sean las mismas, las líneas reciben lo mismo y no se vuelven a dibujar.</summary>
     private void ArmarLasOpciones()
     {
-        var ahora = new OpcionesDeLasLineas(_cruces.De(TiposDeCruce), _centros.De(Centros), _sucursales.De(Sucursales), BuscaEnVentana, _puedeCrearPersona);
+        var ahora = new OpcionesDeLasLineas(_cruces.De(TiposDeCruce), _centros.De(Centros), _sucursales.De(Sucursales), BuscaEnVentana, _puedeCrearPersona, Columnas);
         if (ahora != _opciones) _opciones = ahora;
     }
 

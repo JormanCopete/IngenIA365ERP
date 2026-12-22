@@ -69,7 +69,7 @@ public sealed class SaldosDeLasLineas(EstadoDeLasLineas lineas, IPantallaDeLinea
             if (e.AlDebito) { l.Debito = valor; l.Credito = 0; }
             else { l.Credito = valor; l.Debito = 0; }
         }
-        lineas.Foco.AlCampo(Indice, e.Valor is null ? "Debit" : "Detail");
+        lineas.Foco.AlCampo(Indice, e.Valor is null ? "Debit" : pantalla.DetalleEnLaLinea ? "Detail" : e.AlDebito ? "Debit" : "Credit");
         await pantalla.AvisarCambioAsync();
     }
 }

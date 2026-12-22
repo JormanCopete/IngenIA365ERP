@@ -39,6 +39,8 @@ public static class ExportadorDeTablas
         null => string.Empty,
         decimal d when tipo == TipoDeColumna.Moneda => d.ToString("N0", Cultura),
         decimal d when tipo == TipoDeColumna.MontoContable => d.ToString("N2", CultureInfo.InvariantCulture),
+        decimal d when tipo == TipoDeColumna.MontoSinCentavos => d.ToString("N0", CultureInfo.InvariantCulture),
+        decimal d when tipo == TipoDeColumna.PorcentajeContable => d.ToString("N2", CultureInfo.InvariantCulture) + " %",
         decimal d when tipo == TipoDeColumna.Decimal => d.ToString("0.##", Cultura),
         decimal d when tipo == TipoDeColumna.Porcentaje => d.ToString("N2", Cultura) + " %",
         decimal d when tipo == TipoDeColumna.Cantidad => d.ToString("N4", Cultura),
@@ -54,7 +56,8 @@ public static class ExportadorDeTablas
 
     internal static bool EsNumerica(TipoDeColumna t) => t is TipoDeColumna.Entero or TipoDeColumna.Moneda or TipoDeColumna.Decimal
         or TipoDeColumna.Porcentaje or TipoDeColumna.Cantidad or TipoDeColumna.Costo or TipoDeColumna.MonedaConCentavos
-        or TipoDeColumna.Importe or TipoDeColumna.MontoContable;
+        or TipoDeColumna.Importe or TipoDeColumna.MontoContable or TipoDeColumna.MontoSinCentavos
+        or TipoDeColumna.PorcentajeContable;
 
     /// <summary>Una tabla con encabezado o bloques (2026-12-09, el informe diario de ventas) se pinta como un documento compuesto.</summary>
     private static bool EsCompuesta(TablaExportable tabla) => tabla.Encabezado.Count > 0 || tabla.Bloques.Count > 0;
@@ -208,10 +211,10 @@ public static class ExportadorDeTablas
     /// <summary>El formato de Excel de una celda numérica según su tipo (T157: cantidades a 4 decimales y costos a 6).</summary>
     public static string FormatoNumerico(TipoDeColumna tipo) => tipo switch
     {
-        TipoDeColumna.Moneda => "#,##0",
+        TipoDeColumna.Moneda or TipoDeColumna.MontoSinCentavos => "#,##0",
         TipoDeColumna.Importe or TipoDeColumna.MontoContable => "#,##0.00",
         TipoDeColumna.MonedaConCentavos => @"""$ ""#,##0.00",
-        TipoDeColumna.Porcentaje => @"#,##0.00 ""%""",
+        TipoDeColumna.Porcentaje or TipoDeColumna.PorcentajeContable => @"#,##0.00 ""%""",
         TipoDeColumna.Cantidad => "#,##0.0000",
         TipoDeColumna.Costo => "#,##0.000000",
         _ => "#,##0.##",
@@ -330,7 +333,7 @@ public static class ExportadorDeTablas
         t.ColumnsDefinition(cols =>
         {
             if (conSeccion) cols.ConstantColumn(70);
-            foreach (var col in tabla.Columnas) cols.RelativeColumn(col.Ancho ?? (EsNumerica(col.Tipo) ? 2 : col.Tipo == TipoDeColumna.Fecha ? 2 : 3));
+            foreach (var col in tabla.Columnas) cols.RelativeColumn(DisenoDeInformeCompuesto.AnchoDe(col));
         });
         t.Header(h =>
         {

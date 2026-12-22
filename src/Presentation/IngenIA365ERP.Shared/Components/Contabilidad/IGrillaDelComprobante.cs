@@ -20,6 +20,10 @@ public interface IGrillaDelComprobante
 
     /// <summary>Salta a una línea desde la lista de errores.</summary>
     Task IrALineaAsync(int numero);
+    /// <summary>Lleva el cursor a un campo de una línea (los avisos).</summary>
+    Task IrAlCampoAsync(int numero, string campo);
+    /// <summary>Ctrl+E: el detalle de la línea activa, en su ventana o en su campo.</summary>
+    Task DetalleAsync();
     Task EnfocarPrimeraAsync();
     Task NuevaLineaAsync();
     Task DuplicarAsync();

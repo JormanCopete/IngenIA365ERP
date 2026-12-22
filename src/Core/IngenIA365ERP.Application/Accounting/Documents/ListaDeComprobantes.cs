@@ -102,7 +102,7 @@ public sealed class ExportDocumentListQueryHandler(IApplicationDbContext db, IUs
         var columnas = new List<ColumnaExportable>
         {
             new("Comprobante"), new("Tipo"), new("Número", TipoDeColumna.Entero), new("Fecha", TipoDeColumna.Fecha), new("Descripción"), new("Tercero"),
-            new("Origen"), new("Estado"), new("Clase"), new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda), new("Líneas", TipoDeColumna.Entero),
+            new("Origen"), new("Estado"), new("Clase"), new("Débitos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable), new("Líneas", TipoDeColumna.Entero),
             new("Registró"), new("Registrado el"), new("Contabilizó"), new("Contabilizado el"), new("Reversión"),
         };
         var filas = items.Select(d => new FilaExportable(

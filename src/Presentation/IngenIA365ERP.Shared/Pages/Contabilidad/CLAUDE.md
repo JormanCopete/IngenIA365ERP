@@ -11,6 +11,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   `EstadoDeLaListaDeComprobantes`). Un cambio de comportamiento va en ellas; uno de dibujo, en las dos versiones. Los recorridos corren con las dos.
 - **Nada que mueva las filas se dibuja entre presionar y soltar el ratón**: el navegador no daría el clic (`SeleccionDeLineas`). Lo que se dice
   de todo el comprobante va, en la versión con el kit, en el pie.
+- **Ningún aviso va dentro de una celda** (2026-12-21): ensanchaba la grilla. La celda se marca y el texto va en `FranjaDeAvisos`, de alto fijo. Las
+  columnas van en porcentaje y las que se ven las decide `VistaDeDigitacion`; lo que hace falta corregir nunca queda oculto.
 - **Los saldos de la línea activa** (tercero, documento cruce, centro, sucursal) los leen `FilaDeSaldosDeLinea`,
   `VentanaDeTercerosConSaldo` y `VentanaDeDocumentosCruce` de una `IFuenteDeSaldosContables`. Las notas de ajuste de Cartera usan
   estos mismos componentes con su propia fuente: un cambio aquí se prueba allá.
@@ -23,6 +25,8 @@ Primero la guía de la biblioteca: [../../CLAUDE.md](../../CLAUDE.md). Aquí só
   informe sale vacío.
 - **«Cargar desde archivo»** (038) es una sola ventana, `CargarComprobanteDesdeArchivo`, para las dos versiones de la lista: deja un borrador
   nuevo, y cualquier cambio después de revisar borra la revisión.
+- **Cómo se lee un informe** (pesos, miles o millones; acumulado; comparado) va en `PresentacionDelInforme`, igual en Estados financieros e Informes;
+  lo resuelve el servidor (`PresentedReportQuery`) y qué ofrece cada informe lo dice `FiltrosPorVista`. Al libro auxiliar se va en pesos.
 - **Las cargas por plantilla** (auxiliares, apertura, formularios, exógena) son todo o nada: la pantalla muestra cada error con su
   fila y su columna.
 - **Las subcarpetas `Cartera/`, `Inventario/`, `Recaudo/` y `Tesoreria/`** son las matrices y la completitud de cada módulo: ese

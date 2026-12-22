@@ -1139,7 +1139,6 @@ input[type="checkbox"], input[type="radio"] {
 .person-search-picker.picker-compacto { min-width: 180px; }
 .person-search-picker.picker-compacto .persona-chip { flex-wrap: nowrap; }
 .person-search-picker.picker-compacto .persona-nombre { max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.person-search-picker.picker-compacto .picker-resultados { position: absolute; z-index: 20; min-width: 320px; max-height: 260px; overflow-y: auto; background: var(--superficie-0); border: 1px solid var(--borde); border-radius: var(--radio-sm); box-shadow: var(--sombra-2); }
 /* Lista de errores del comprobante con salto a la línea. */
 .lista-de-errores { margin: 0; padding-left: var(--pad-lg); }
 .lista-de-errores li { margin-bottom: var(--gap-xs); }
@@ -1712,6 +1711,36 @@ input[type="checkbox"], input[type="radio"] {
 .letra-libro-muy-grande .data-grid th, .letra-libro-muy-grande .kit-tabla-informe .e-grid .e-headercell .e-headertext { font-size: calc(17px * var(--escala)); }
 [class^="letra-libro-"] .kit-tabla-informe .e-grid .e-rowcell.e-rightalign { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 
+/* 2026-12-21, el diseño del libro auxiliar: el camino se queda arriba al desplazar; la tabla se desplaza por dentro, con su encabezado y sus
+   totales a la vista, y sus filas van más juntas. */
+.libro-camino { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+    gap: var(--gap-xs) var(--gap-md); padding: var(--pad-xs) 0; background: var(--superficie-0); }
+.libro-camino-pasos { flex: 1 1 24rem; min-width: 0; }
+.libro-camino .texto-apoyo { margin: 0; }
+.saldos-del-libro { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--gap-sm); margin: var(--gap-sm) 0; }
+.saldos-del-libro .kpi-card { align-items: flex-end; padding: var(--pad-xs) var(--pad-md); }
+.saldos-del-libro .kpi-value { font-size: var(--texto-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.saldos-del-libro .saldo-destacado { border-color: var(--acento); background: var(--acento-suave); }
+.filtros-aplicados { display: flex; flex-wrap: wrap; gap: var(--gap-xs); }
+.libro-auxiliar .tabla-desplazable { max-height: max(18rem, calc(100vh - 25rem)); overflow: auto; }
+.libro-auxiliar .data-grid th, .libro-auxiliar .data-grid td { padding: var(--pad-xs) var(--pad-sm); }
+/* Un píxel sobre el marco: el borde compartido de las celdas dejaba ver un hilo de la fila que pasa por debajo. */
+.libro-auxiliar .data-grid th { top: -1px; z-index: 2; }
+.libro-auxiliar .data-grid tfoot td { position: sticky; bottom: -1px; z-index: 2; background: var(--superficie-0); }
+.libro-auxiliar .kit-tabla-informe .e-gridcontent .e-content { max-height: max(18rem, calc(100vh - 25rem)); overflow-y: auto !important; scrollbar-gutter: stable; }
+.libro-auxiliar .kit-tabla-informe .e-gridheader .e-headercontent { scrollbar-gutter: stable; }
+.libro-auxiliar .kit-tabla-informe .e-grid .e-rowcell { padding-top: var(--pad-xs); padding-bottom: var(--pad-xs); }
+/* En pantallas angostas el camino no se queda fijo (taparía media pantalla) y la letra va en una fila. */
+@media (max-width: 768px) {
+    .libro-camino { position: static; }
+    .libro-camino-pasos { flex-basis: 100%; }
+    .toolbar.letra-del-libro > * { flex: 0 0 auto; }
+}
+.kit-tabla-informe .e-row.kit-informe-marcada > td:first-child { box-shadow: inset 4px 0 0 var(--acento); }
+/* La fila por la que se había entrado: no se ve, pero toma el foco y la trae a la vista sin quedar tapada por el encabezado ni los totales. */
+.marca-de-fila { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; scroll-margin-block: 5rem; }
+tr:has(.marca-de-fila) > td { position: relative; }
+
 /* La pantalla ocupa el alto visible: el contenido se desplaza por dentro y la barra de botones queda siempre abajo. */
 .pantalla-con-barra {
     display: flex;
@@ -2146,6 +2175,15 @@ input[type="checkbox"], input[type="radio"] {
 .informe-compuesto .data-grid th.numero { text-align: center; }
 .informe-compuesto .data-grid tbody tr.resaltada td { background: var(--realce-suave); color: var(--realce-texto); font-weight: var(--peso-fuerte); }
 .informe-compuesto .data-grid tfoot td { background: var(--acento-suave); font-weight: var(--peso-fuerte); }
+/* 2026-12-21 (pedido del dueño): los informes contables con ese diseño. Son tablas largas: sólo líneas horizontales, cada sección es un título de grupo
+   y los subtotales van en el tono de la marca (no son avisos). */
+.informe-compuesto .data-grid.gerencial th, .informe-compuesto .data-grid.gerencial td { border-width: 0 0 1px; }
+.informe-compuesto .data-grid.gerencial thead th.numero { text-align: right; }
+.informe-compuesto .data-grid.gerencial td.numero { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.informe-compuesto .data-grid.gerencial tr.titulo-de-seccion th { padding-top: var(--pad-md); background: var(--superficie-2); color: var(--texto-marca); text-align: left; border-bottom-color: var(--acento); }
+.informe-compuesto .data-grid.gerencial tbody tr.resaltada td { background: var(--acento-suave); color: var(--texto-primario); }
+.presentacion-del-informe { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--gap-sm) var(--gap-md); }
+.presentacion-del-informe > * { flex: 0 1 13rem; }
 
 /* --- 15. El kit (feature 036, etapa 3) -------------------------------------- */
 /* Las medidas de los componentes de Components/Kit/. Una pantalla no las repite ni
@@ -2308,3 +2346,87 @@ input[type="checkbox"], input[type="radio"] {
 .caja-impresion .kit-campo { display: flex; flex-direction: row; align-items: center; gap: var(--gap-xs); min-width: 0; }
 .caja-impresion .kit-campo .e-ddl { min-width: 12rem; }
 .lista-pagable .boton-detalle { display: inline-flex; }
+
+/* 2026-12-21 (pedido del dueño): el comprobante sin desplazamiento horizontal. Cada columna a la vista pide un peso (--c-…) y su ancho es su parte del total,
+   así que siempre suman la tabla entera, estén las que estén; por debajo de --minimo del total vuelve a desplazarse, para que nada quede ilegible. */
+.grilla-del-comprobante { --t-tercero: 0; --t-cruce: 0; --t-centro: 0; --t-sucursal: 0; --t-base: 0; --t-detalle: 0; --ancho-de-campos: 1; }
+.grilla-del-comprobante:has(th.col-tercero) { --t-tercero: 165; }
+.grilla-del-comprobante:has(th.col-cruce) { --t-cruce: 165; }
+.grilla-del-comprobante:has(th.col-centro) { --t-centro: 95; }
+.grilla-del-comprobante:has(th.col-sucursal) { --t-sucursal: 95; }
+.grilla-del-comprobante:has(th.col-base) { --t-base: 110; }
+.grilla-del-comprobante:has(th.col-detalle) { --t-detalle: 150; }
+.grilla-del-comprobante:has(th.col-boton-detalle) { --t-detalle: 46; }
+.grilla-del-comprobante .grilla-lineas { --total: calc(36 + 185 + 125 + 125 + 84 + var(--t-tercero) + var(--t-cruce) + var(--t-centro) + var(--t-sucursal) + var(--t-base) + var(--t-detalle));
+    table-layout: fixed; width: calc(100% * var(--ancho-de-campos)); min-width: calc(var(--total) * .78px * var(--ancho-de-campos)); }
+.grilla-del-comprobante .grilla-lineas th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.grilla-del-comprobante th.numero-de-linea { width: calc(36 / var(--total) * 100%); }
+.grilla-del-comprobante th.col-cuenta { width: calc(185 / var(--total) * 100%); }
+.grilla-del-comprobante th.col-debito, .grilla-del-comprobante th.col-credito { width: calc(125 / var(--total) * 100%); }
+.grilla-del-comprobante th.col-tercero { width: calc(var(--t-tercero) / var(--total) * 100%); }
+.grilla-del-comprobante th.col-cruce { width: calc(var(--t-cruce) / var(--total) * 100%); }
+.grilla-del-comprobante th.col-centro { width: calc(var(--t-centro) / var(--total) * 100%); }
+.grilla-del-comprobante th.col-sucursal { width: calc(var(--t-sucursal) / var(--total) * 100%); }
+.grilla-del-comprobante th.col-base { width: calc(var(--t-base) / var(--total) * 100%); }
+.grilla-del-comprobante th.col-detalle, .grilla-del-comprobante th.col-boton-detalle { width: calc(var(--t-detalle) / var(--total) * 100%); }
+.grilla-del-comprobante th:last-child { width: calc(84 / var(--total) * 100%); }
+.grilla-del-comprobante .grilla-lineas td { position: relative; padding-left: 3px; padding-right: 3px; }
+.grilla-del-comprobante .grilla-lineas :is(select, input, .campo-valor, .kit-campo, .kit-campo:has(.kit-lista-de-linea), .kit-campo .campo-valor) { width: 100%; min-width: 0; }
+.grilla-del-comprobante .grilla-lineas :is(input, select.e-input) { padding-left: 4px; padding-right: 4px; }
+.grilla-del-comprobante .grilla-lineas .celda-doble > :is(select, .kit-campo:has(.kit-lista-de-linea)) { flex: 0 1 42%; min-width: 0; }
+.grilla-del-comprobante .grilla-lineas .celda-doble > :is(input, .kit-campo) { flex: 1 1 0; min-width: 0; }
+.grilla-del-comprobante .celda-doble, .grilla-del-comprobante .celda-con-boton { gap: 2px; }
+.grilla-del-comprobante :is(.celda-doble, .celda-con-boton) > .e-btn, .grilla-del-comprobante .boton-celda { min-width: 1.5rem; padding-left: 4px; padding-right: 4px; }
+.grilla-del-comprobante .buscador-compacto, .grilla-del-comprobante .person-search-picker.picker-compacto { min-width: 0; }
+.grilla-del-comprobante .grilla-lineas .buscador-compacto .cuenta-elegida { max-width: 100%; padding: 0 4px; gap: 4px; }
+.grilla-del-comprobante .cuenta-elegida .texto-apoyo { flex: 1 1 auto; min-width: 0; }
+/* El tercero elegido, en dos renglones cortos: el documento y, debajo, el nombre, que así tiene el ancho de la celda. */
+.grilla-del-comprobante .person-search-picker.picker-compacto .persona-chip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 4px; min-width: 0; padding: 1px 4px; }
+.grilla-del-comprobante .person-search-picker.picker-compacto .persona-chip .e-badge.e-badge-info { grid-area: 1 / 1; justify-self: start; max-width: 100%; padding: 0; color: var(--texto-secundario); background: none; overflow: hidden; text-overflow: ellipsis; }
+.grilla-del-comprobante .person-search-picker.picker-compacto .persona-chip .persona-nombre { grid-area: 2 / 1; min-width: 0; max-width: none; line-height: 1.2; }
+.grilla-del-comprobante .person-search-picker.picker-compacto .persona-chip .e-btn { grid-area: 1 / 2 / 3 / 3; margin: 0; padding: 2px; }
+/* El «Buscando…» del tercero va sobre el campo: reservar su alto hacía más alta toda línea sin tercero. */
+.grilla-del-comprobante .picker-compacto { position: relative; }
+.grilla-del-comprobante .picker-compacto > .zona-cargable.compacta { min-height: 0; }
+.grilla-del-comprobante .picker-compacto > .zona-cargable.esta-cargando { position: absolute; top: 2px; right: 2px; width: 26px; height: 26px; }
+.grilla-del-comprobante td.linea-acciones .e-btn { margin: 0; padding: 2px 4px; }
+.grilla-del-comprobante .grilla-lineas tr.fila-de-saldos td { white-space: normal; }
+/* La franja sobre las líneas: un renglón de alto fijo; lo que abre va encima y no corre nada. */
+.franja-del-comprobante { position: relative; flex: 0 0 auto; }
+.franja-del-comprobante-fila { position: relative; z-index: 30; display: flex; align-items: center; gap: var(--gap-sm); height: calc(32px * var(--escala)); padding: 0 var(--pad-sm); border: 1px solid var(--borde); border-radius: var(--radio-sm);
+    background: var(--superficie-1); font-size: var(--texto-sm); white-space: nowrap; overflow: hidden; }
+.franja-del-comprobante .texto-peligro { color: var(--peligro-texto); }
+.franja-del-comprobante .texto-alerta { color: var(--alerta-texto); }
+.franja-del-comprobante-texto { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.franja-del-comprobante-opciones { display: flex; gap: var(--gap-xs); flex: 0 0 auto; margin-left: auto; }
+.franja-del-comprobante-fondo { position: fixed; inset: 0; z-index: 29; }
+.franja-del-comprobante-lista, .franja-del-comprobante-menu { position: absolute; z-index: 30; top: 100%; margin: 2px 0 0; padding: var(--pad-sm) var(--pad-md); border: 1px solid var(--borde-fuerte); border-radius: var(--radio-sm);
+    background: var(--superficie-0); box-shadow: var(--sombra-2); }
+.franja-del-comprobante-lista { left: 0; right: 0; max-height: 40vh; overflow-y: auto; list-style: none; }
+.franja-del-comprobante-menu { right: 0; width: min(330px, 100%); display: flex; flex-direction: column; gap: var(--gap-sm); }
+.franja-del-comprobante-menu > p { margin: 0; font-size: var(--texto-xs); }
+.tamano-del-comprobante { display: flex; align-items: center; gap: var(--gap-xs); }
+.tamano-del-comprobante-titulo { flex: 1 1 auto; }
+.tamano-del-comprobante-nombre { width: 6.5rem; text-align: center; font-size: var(--texto-sm); }
+/* Las listas de cuentas y de terceros en la capa superior del navegador (ingeniaTeclado.flotar); la de la ventana de F2, fija bajo el campo. */
+.lista-flotante, .buscador-de-cuenta .lista-de-cuentas.lista-flotante { position: fixed; inset: auto; margin: 0; padding: var(--pad-xs) 0; overflow-y: auto; color: var(--texto-primario); background: var(--superficie-0); border: 1px solid var(--borde-fuerte);
+    border-radius: var(--radio-sm); box-shadow: var(--sombra-2); font-size: var(--texto-base, 14px); }
+.lista-de-cuentas.lista-flotante > li { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buscador-lista-fija .lista-de-cuentas { position: static; max-height: 46vh; box-shadow: none; }
+/* «Tamaño»: el ancho de los campos, el texto de las líneas y los botones de abajo. «Normal» es el de siempre y no cambia ninguna regla. */
+.campos-muy-pequeno .grilla-del-comprobante { --ancho-de-campos: 0.72; }
+.letra-muy-pequeno .grilla-del-comprobante .grilla-lineas :is(td, th, input, select, .codigo, .texto-apoyo, .persona-nombre, .e-badge, .kit-lista-de-linea) { font-size: calc(11px * var(--escala)); }
+.botones-muy-pequeno .ventana-pie :is(.e-btn, .boton-atajo, .pie-de-totales) { font-size: calc(11px * var(--escala)); }
+.campos-pequeno .grilla-del-comprobante { --ancho-de-campos: 0.86; }
+.letra-pequeno .grilla-del-comprobante .grilla-lineas :is(td, th, input, select, .codigo, .texto-apoyo, .persona-nombre, .e-badge, .kit-lista-de-linea) { font-size: calc(12px * var(--escala)); }
+.botones-pequeno .ventana-pie :is(.e-btn, .boton-atajo, .pie-de-totales) { font-size: calc(12px * var(--escala)); }
+.campos-grande .grilla-del-comprobante { --ancho-de-campos: 1.2; }
+.letra-grande .grilla-del-comprobante .grilla-lineas :is(td, th, input, select, .codigo, .texto-apoyo, .persona-nombre, .e-badge, .kit-lista-de-linea) { font-size: calc(16px * var(--escala)); }
+.botones-grande .ventana-pie :is(.e-btn, .boton-atajo, .pie-de-totales) { font-size: calc(16px * var(--escala)); }
+.campos-muy-grande .grilla-del-comprobante { --ancho-de-campos: 1.45; }
+.letra-muy-grande .grilla-del-comprobante .grilla-lineas :is(td, th, input, select, .codigo, .texto-apoyo, .persona-nombre, .e-badge, .kit-lista-de-linea) { font-size: calc(18px * var(--escala)); }
+.botones-muy-grande .ventana-pie :is(.e-btn, .boton-atajo, .pie-de-totales) { font-size: calc(18px * var(--escala)); }
+.botones-muy-pequeno .ventana-pie :is(.e-btn, .boton-atajo) { padding: 1px 6px; }
+.botones-pequeno .ventana-pie :is(.e-btn, .boton-atajo) { padding: 2px 8px; }
+.botones-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 8px 14px; }
+.botones-muy-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 11px 18px; }
