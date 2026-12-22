@@ -2,11 +2,15 @@ using FluentValidation;
 using IngenIA365ERP.Application.Accounting.Posting;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Parameters;
+using IngenIA365ERP.Application.ElectronicInvoicing.Catalogs;
 using IngenIA365ERP.Domain.Accounting.ServiceInvoices;
+using IngenIA365ERP.Domain.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Enums.Accounting;
+using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -51,10 +55,19 @@ public sealed class ListServiceInvoicesQueryHandler(IApplicationDbContext db) : 
         var filas = await consulta.OrderByDescending(f => f.IssueDate).ThenByDescending(f => f.Id).Skip((q.Page - 1) * q.PageSize).Take(q.PageSize)
             .Select(f => new { F = f, P = f.Supplier!, Tipo = f.AccountingDocument!.VoucherType!.Code, Numero = f.AccountingDocument.Number, Contable = (DocumentStatus?)f.AccountingDocument.Status })
             .ToListAsync(ct);
+        var documentos = filas.Where(x => x.F.EsSoporte).Select(x => x.F.PublicId).ToList();
+        var electronicos = await EstadosAsync(db, documentos, ct);
         return Result.Success(new PagedList<ServiceInvoiceRowDto>(filas.Select(x => new ServiceInvoiceRowDto(x.F.PublicId, x.F.Kind.ToString(), x.F.Status.ToString(), x.F.NumeroVisible,
             x.P.PublicId, x.P.TaxId, ConstructorDeFactura.NombreDe(x.P), x.F.IssueDate, x.F.DueDate, x.F.IsCredit, x.F.Total, x.F.WithholdingTotal, x.F.AmountDue,
-            x.Numero is { } n ? $"{x.Tipo}-{n}" : null, x.Contable is DocumentStatus.Posted or DocumentStatus.Reversed, x.F.Description)).ToList(), total, q.Page, q.PageSize));
+            x.Numero is { } n ? $"{x.Tipo}-{n}" : null, x.Contable is DocumentStatus.Posted or DocumentStatus.Reversed, x.F.Description)
+            { ElectronicStatus = electronicos.GetValueOrDefault(x.F.PublicId) }).ToList(), total, q.Page, q.PageSize));
     }
+
+    /// <summary>El estado del documento electrónico de cada documento soporte o nota de ajuste.</summary>
+    internal static async Task<Dictionary<Guid, string>> EstadosAsync(IApplicationDbContext db, List<Guid> documentos, CancellationToken ct) => documentos.Count == 0 ? []
+        : (await db.ElectronicDocuments.AsNoTracking().Where(e => e.SourceModule == ParametrosDeFacturasDeServicios.Modulo && documentos.Contains(e.SourceDocumentPublicId)
+                && (e.Kind == ElectronicDocumentKind.SupportDocument || e.Kind == ElectronicDocumentKind.SupportDocumentAdjustmentNote))
+            .Select(e => new { e.SourceDocumentPublicId, e.Status }).ToListAsync(ct)).GroupBy(e => e.SourceDocumentPublicId).ToDictionary(g => g.Key, g => g.First().Status.ToString());
 }
 
 // --------------------------------------------------------------------------------------------------- detalle --
@@ -98,11 +111,13 @@ public sealed class GetServiceInvoiceQueryHandler(IApplicationDbContext db, Sald
             VoucherPublicId = f.AccountingDocument?.PublicId, Voucher = f.AccountingDocument is { Number: not null } d ? d.Referencia() : null,
             Posted = f.AccountingDocument?.Status is DocumentStatus.Posted or DocumentStatus.Reversed,
             Corrects = f.CorrectsInvoice is { } c ? Relacionada(c) : null,
+            CorrectionConceptCode = f.CorrectionConceptCode, PeriodFrom = f.PeriodFrom, PeriodTo = f.PeriodTo, IsReplacement = f.ReplacesInvoiceId is not null,
+            Electronic = f.EsSoporte && await EmisionDeServicios.DeAsync(db, f.PublicId, ct) is { } fe ? new ServiceInvoiceElectronicDto(fe.PublicId, fe.Status.ToString(), fe.UniqueCode, ElectronicInvoicing.Documents.ConsultaDeDocumentosElectronicos.Mensajes(fe.LastMessagesJson).Select(m => m.Translation ?? m.Text).FirstOrDefault()) : null,
             Notes = notas.Select(Relacionada).ToList(),
             Lines = vivas.Select(l => new ServiceInvoiceLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice, l.Discount, l.NetAmount, Cuenta(l.Account), l.CostCenter?.PublicId,
                 l.CostCenter?.Name, l.WithholdingConceptId is { } w && conceptos.TryGetValue(w, out var concepto) ? concepto : null,
                 impuestos.Where(t => !t.IsWithholding && t.LineNumber == l.LineNumber)
-                    .Select(t => new ServiceInvoiceTaxDto(t.DianTaxCode ?? string.Empty, t.Name, t.Rate, t.Base, t.Amount, (t.Treatment ?? ServiceTaxTreatment.AddedToExpense).ToString(), Cuenta(t.Account))).ToList())).ToList(),
+                    .Select(t => new ServiceInvoiceTaxDto(t.DianTaxCode ?? string.Empty, t.Name, t.Rate, t.Base, t.Amount, (t.Treatment ?? ServiceTaxTreatment.AddedToExpense).ToString(), Cuenta(t.Account))).ToList()) { ServiceDate = l.ServiceDate }).ToList(),
             Withholdings = impuestos.Where(t => t.IsWithholding).Select(t => DeRetencion(t, t.Account)).ToList(),
         });
     }
@@ -123,7 +138,8 @@ public sealed record GetServiceInvoiceSetupQuery : IRequest<Result<ServiceInvoic
 /// <summary>Sin parámetros: no hay nada que validar (Principio VIII pide declararlo).</summary>
 public sealed class GetServiceInvoiceSetupQueryValidator : AbstractValidator<GetServiceInvoiceSetupQuery>;
 
-public sealed class GetServiceInvoiceSetupQueryHandler(IApplicationDbContext db, IDateTimeService reloj, ConfiguracionDeFacturasDeServicios configuracion)
+public sealed class GetServiceInvoiceSetupQueryHandler(IApplicationDbContext db, IDateTimeService reloj, ConfiguracionDeFacturasDeServicios configuracion,
+    EmisionDeServicios emision, ILectorDeParametros parametros)
     : IRequestHandler<GetServiceInvoiceSetupQuery, Result<ServiceInvoiceSetupDto>>
 {
     public async Task<Result<ServiceInvoiceSetupDto>> Handle(GetServiceInvoiceSetupQuery request, CancellationToken ct)
@@ -138,8 +154,36 @@ public sealed class GetServiceInvoiceSetupQueryHandler(IApplicationDbContext db,
         if (config.Value.Redondeo is null) faltan.Add("La cuenta de las diferencias de redondeo.");
         if (config.Value.TratamientoDelIva == ServiceTaxTreatment.Deductible && config.Value.IvaDescontable is null) faltan.Add("La cuenta del IVA descontable.");
         var conceptos = await db.WithholdingConcepts.AsNoTracking().Where(c => c.IsActive).OrderBy(c => c.Name).Select(c => new WithholdingConceptOptionDto(c.PublicId, c.Code, c.Name)).ToListAsync(ct);
+        var soporte = await emision.PrepararAsync(ServiceInvoiceKind.SupportDocument, hoy, config.Value, ct);
+        var generacion = await parametros.LeerComoAsync<string>(ParametrosDeFacturacionElectronica.Modulo, ParametrosDeFacturacionElectronica.DocumentoSoporteGeneracion, hoy, ct: ct);
         return Result.Success(new ServiceInvoiceSetupDto(hoy, iniciada, config.Value.CausarAlConfirmar, config.Value.TratamientoDelIva.ToString(), config.Value.Tolerancia, faltan, conceptos,
-            conceptos.FirstOrDefault(c => string.Equals(c.Code, config.Value.ConceptoDeRetencion, StringComparison.OrdinalIgnoreCase))?.PublicId));
+            conceptos.FirstOrDefault(c => string.Equals(c.Code, config.Value.ConceptoDeRetencion, StringComparison.OrdinalIgnoreCase))?.PublicId)
+        {
+            SupportMissing = soporte.IsSuccess ? [] : [soporte.Error.Message],
+            WeeklyByDefault = generacion.IsSuccess && generacion.Value == "Semanal",
+            CorrectionConcepts = CatalogoDian.Embebido.ConceptosDeCorreccion(ClaseDeNotaDian.NotaDeAjusteDelDocumentoSoporte, hoy).Select(c => new CorrectionConceptOptionDto(c.Codigo, c.Nombre)).ToList(),
+        });
+    }
+}
+
+// ----------------------------------------------------------------------------------------------- el proveedor --
+
+/// <summary>Lo que decide la clase del documento al elegir el proveedor (feature 039, D2). (nuevo)</summary>
+public sealed record GetServiceInvoiceSupplierQuery(Guid PublicId) : IRequest<Result<ServiceInvoiceSupplierDto>>;
+
+public sealed class GetServiceInvoiceSupplierQueryValidator : AbstractValidator<GetServiceInvoiceSupplierQuery>
+{
+    public GetServiceInvoiceSupplierQueryValidator() => RuleFor(x => x.PublicId).NotEmpty();
+}
+
+public sealed class GetServiceInvoiceSupplierQueryHandler(IApplicationDbContext db, IDateTimeService reloj) : IRequestHandler<GetServiceInvoiceSupplierQuery, Result<ServiceInvoiceSupplierDto>>
+{
+    public async Task<Result<ServiceInvoiceSupplierDto>> Handle(GetServiceInvoiceSupplierQuery request, CancellationToken ct)
+    {
+        var p = await db.People.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == request.PublicId, ct);
+        if (p is null) return Result.Failure<ServiceInvoiceSupplierDto>(ErroresDeFacturaDeServicios.SupplierNotFound);
+        var semanal = await SaveServiceInvoiceCommandHandler.SemanaAbiertaAsync(db, p.Id, ServiceInvoice.LunesDe(reloj.HoyLocal), null, ct);
+        return Result.Success(new ServiceInvoiceSupplierDto(p.PublicId, p.IsObligatedToInvoice, p.IsSelfWithholder, semanal?.PublicId, semanal?.PeriodFrom));
     }
 }
 
@@ -160,7 +204,9 @@ public sealed class PreviewServiceInvoiceEntryQueryHandler(ConstructorDeFactura 
         var armada = await constructor.ArmarAsync(request.Input, ct);
         if (armada.IsFailure) return Result.Failure<ServiceInvoiceEntryDto>(armada.Error);
         var a = armada.Value;
-        return Result.Success((await armador.ArmarAsync(a.Factura, ConstructorDeFactura.NombreDe(a.Proveedor), a.Configuracion, a.Corregida, ct)).Vista);
+        var asiento = await armador.ArmarAsync(a.Factura, ConstructorDeFactura.NombreDe(a.Proveedor), a.Configuracion, a.Corregida, ct);
+        ArmadorDelAsiento.AplicarTotales(a.Factura, asiento.Calculo);
+        return Result.Success(ReglaDelProveedor.Completar(asiento.Vista, a.Factura, a.Proveedor));
     }
 }
 

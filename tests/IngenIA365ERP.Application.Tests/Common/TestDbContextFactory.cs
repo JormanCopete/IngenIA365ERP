@@ -696,6 +696,7 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice> ServiceInvoices => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine> ServiceInvoiceLines => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax> ServiceInvoiceTaxes => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot> ServiceInvoicePartySnapshots => Set<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping> TreasuryVoucherMappings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting> ReceiptsPostings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting>();
     public DbSet<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting> TreasuryPostings => Set<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting>();
@@ -942,6 +943,7 @@ public sealed class TestApplicationDbContext : Microsoft.EntityFrameworkCore.DbC
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoice>(b => { b.Ignore("RowVersion"); b.HasOne(x => x.Supplier).WithMany().HasForeignKey(x => x.SupplierPersonId); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceLine>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoiceTax>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
+        modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices.ServiceInvoicePartySnapshot>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryVoucherMapping>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.ReceiptsPosting>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });
         modelBuilder.Entity<IngenIA365ERP.Domain.Entities.Accounting.Integration.TreasuryPosting>(b => { b.Ignore("RowVersion"); b.HasQueryFilter(x => !x.IsDeleted); });

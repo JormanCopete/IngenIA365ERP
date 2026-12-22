@@ -40,6 +40,12 @@ public sealed record ServiceInvoiceInput
     /// <summary>En una nota, la factura que corrige.</summary>
     public Guid? CorrectsPublicId { get; init; }
 
+    /// <summary>En una nota de ajuste al documento soporte, el motivo según la DIAN.</summary>
+    public string? CorrectionConceptCode { get; init; }
+
+    /// <summary>Documento soporte acumulado de la semana de la fecha de emisión: uno nuevo se suma al borrador abierto de esa semana.</summary>
+    public bool IsWeekly { get; init; }
+
     public IReadOnlyList<ServiceInvoiceLineInput> Lines { get; init; } = [];
     public IReadOnlyList<ServiceInvoiceWithholdingInput> Withholdings { get; init; } = [];
 }
@@ -57,6 +63,9 @@ public sealed record ServiceInvoiceLineInput
     public string? AccountCode { get; init; }
     public Guid? CostCenterPublicId { get; init; }
     public Guid? WithholdingConceptPublicId { get; init; }
+
+    /// <summary>En un documento soporte semanal, el día de la operación; nulo = la fecha de emisión.</summary>
+    public DateOnly? ServiceDate { get; init; }
     public IReadOnlyList<ServiceInvoiceTaxInput> Taxes { get; init; } = [];
 }
 
@@ -106,7 +115,11 @@ public sealed record ServiceInvoiceEntryDto(
     public bool CanConfirm => Issues.All(i => !i.Blocks);
 }
 
-public sealed record ServiceInvoiceSavedDto(Guid PublicId, ServiceInvoiceEntryDto Entry);
+public sealed record ServiceInvoiceSavedDto(Guid PublicId, ServiceInvoiceEntryDto Entry)
+{
+    /// <summary>Se sumó al borrador semanal que ya estaba abierto: la pantalla tiene que volver a leerlo.</summary>
+    public bool AddedToWeekly { get; init; }
+}
 
 public sealed record ServiceInvoiceConfirmedDto(Guid PublicId, string DisplayNumber, Guid? VoucherPublicId, string? Voucher, bool Posted)
 {
@@ -116,14 +129,21 @@ public sealed record ServiceInvoiceConfirmedDto(Guid PublicId, string DisplayNum
 
 public sealed record ServiceInvoiceRowDto(
     Guid PublicId, string Kind, string Status, string DisplayNumber, Guid SupplierPublicId, string SupplierTaxId, string SupplierName,
-    DateOnly IssueDate, DateOnly? DueDate, bool IsCredit, decimal Total, decimal WithholdingTotal, decimal AmountDue, string? Voucher, bool Posted, string Description);
+    DateOnly IssueDate, DateOnly? DueDate, bool IsCredit, decimal Total, decimal WithholdingTotal, decimal AmountDue, string? Voucher, bool Posted, string Description)
+{
+    /// <summary>El estado del documento electrónico (soporte y nota de ajuste); nulo si no se emite.</summary>
+    public string? ElectronicStatus { get; init; }
+}
 
 public sealed record ServiceInvoiceAccountDto(string Code, string Name, bool RequiresCostCenter);
 
 public sealed record ServiceInvoiceTaxDto(string DianTaxCode, string Name, decimal? Rate, decimal Base, decimal Amount, string Treatment, ServiceInvoiceAccountDto? Account);
 
 public sealed record ServiceInvoiceLineDto(int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal Discount, decimal NetAmount,
-    ServiceInvoiceAccountDto? Account, Guid? CostCenterPublicId, string? CostCenterName, Guid? WithholdingConceptPublicId, IReadOnlyList<ServiceInvoiceTaxDto> Taxes);
+    ServiceInvoiceAccountDto? Account, Guid? CostCenterPublicId, string? CostCenterName, Guid? WithholdingConceptPublicId, IReadOnlyList<ServiceInvoiceTaxDto> Taxes)
+{
+    public DateOnly? ServiceDate { get; init; }
+}
 
 public sealed record ServiceInvoiceWithholdingDto(string Kind, string? TaxRateCode, string Name, decimal Base, decimal? Rate, decimal Amount, ServiceInvoiceAccountDto? Account);
 
@@ -178,10 +198,28 @@ public sealed record ServiceInvoiceDetailDto
     public string? Voucher { get; init; }
     public bool Posted { get; init; }
     public ServiceInvoiceRelatedDto? Corrects { get; init; }
+    public string? CorrectionConceptCode { get; init; }
+    public DateOnly? PeriodFrom { get; init; }
+    public DateOnly? PeriodTo { get; init; }
+
+    /// <summary>Es el reemplazo de un documento rechazado: se confirma desde Documentos electrónicos.</summary>
+    public bool IsReplacement { get; init; }
+    public ServiceInvoiceElectronicDto? Electronic { get; init; }
     public IReadOnlyList<ServiceInvoiceRelatedDto> Notes { get; init; } = [];
     public IReadOnlyList<ServiceInvoiceLineDto> Lines { get; init; } = [];
     public IReadOnlyList<ServiceInvoiceWithholdingDto> Withholdings { get; init; } = [];
 }
+
+/// <summary>El documento electrónico del soporte: su estado y su código único (CUDS). (nuevo)</summary>
+public sealed record ServiceInvoiceElectronicDto(Guid PublicId, string Status, string? UniqueCode, string? LastMessage);
+
+/// <summary>
+/// Lo que la pantalla necesita saber del proveedor al elegirlo (feature 039, D2): si factura o hay que hacerle documento soporte, si es autorretenedor y
+/// el borrador semanal que ya tiene abierto. (nuevo)
+/// </summary>
+public sealed record ServiceInvoiceSupplierDto(Guid PublicId, bool IsObligatedToInvoice, bool IsSelfWithholder, Guid? OpenWeeklyPublicId, DateOnly? OpenWeeklyFrom);
+
+public sealed record CorrectionConceptOptionDto(string Code, string Name);
 
 /// <summary>El emisor leído del XML, con lo que hace falta para crear su persona si no existe. (nuevo)</summary>
 public sealed record PrefilledSupplierDto(Guid? PublicId, string TaxId, string? CheckDigit, string? Name, bool IsCompany, string? Address, string? CityDaneCode, Guid? CityPublicId,
@@ -200,4 +238,10 @@ public sealed record WithholdingConceptOptionDto(Guid PublicId, string Code, str
 
 /// <summary>Lo que la pantalla necesita saber antes de empezar. (nuevo)</summary>
 public sealed record ServiceInvoiceSetupDto(DateOnly Today, bool AccountingStarted, bool PostsOnConfirm, string VatTreatment, decimal RoundingTolerance,
-    IReadOnlyList<string> Missing, IReadOnlyList<WithholdingConceptOptionDto> WithholdingConcepts, Guid? DefaultWithholdingConceptPublicId);
+    IReadOnlyList<string> Missing, IReadOnlyList<WithholdingConceptOptionDto> WithholdingConcepts, Guid? DefaultWithholdingConceptPublicId)
+{
+    /// <summary>Por qué hoy no se puede emitir el documento soporte; vacío = listo.</summary>
+    public IReadOnlyList<string> SupportMissing { get; init; } = [];
+    public bool WeeklyByDefault { get; init; }
+    public IReadOnlyList<CorrectionConceptOptionDto> CorrectionConcepts { get; init; } = [];
+}

@@ -747,7 +747,7 @@
         var r = await Facturacion.PrepararReemplazoAsync(d.ElectronicDocumentPublicId, _clavePreparar);
         if (r.IsSuccess && r.Value is not null) return _borrador = r.Value;
         if (r.ErrorCode == "ElectronicInvoicing.Document.ReplacementDraftExists" && r.Dato<Guid?>("replacementDraftPublicId") is { } existente)
-            return _borrador = new BorradorDeReemplazoDto(existente, d.Source.Module, RutaDeApiDelBorrador(d.Kind, existente));
+            return _borrador = new BorradorDeReemplazoDto(existente, d.Source.Module, d.Source.Module == "CNT" ? $"/api/accounting/service-invoices/{existente}" : RutaDeApiDelBorrador(d.Kind, existente));
         await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo preparar el reemplazo.");
         return null;
     }

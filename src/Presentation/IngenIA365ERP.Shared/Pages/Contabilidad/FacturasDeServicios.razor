@@ -42,6 +42,7 @@
         <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Status)" Titulo="Estado" Ordenable="false">
             @ClasesDeFacturaDeServicios.Estado(context.Status)@(context.Status == "Confirmed" && !context.Posted ? " · sin contabilizar" : "")
         </Columna>
+        <Columna Campo="@nameof(FacturaDeServiciosResumenDto.ElectronicStatus)" Titulo="DIAN" Ordenable="false">@ClasesDeFacturaDeServicios.EstadoDian(context.ElectronicStatus)</Columna>
         <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Voucher)" Titulo="Comprobante" Ordenable="false" />
         <Columna Campo="@nameof(FacturaDeServiciosResumenDto.Description)" Titulo="Descripción" Ancho="AnchoDeColumna.Larga" Ordenable="false" />
     </TablaDeDatos>
@@ -55,7 +56,7 @@
 @code {
     private static readonly OpcionDeLista<string>[] Estados = [new("", "Todas menos las descartadas"), new("Draft", "Borrador"), new("Confirmed", "Confirmadas"), new("Voided", "Anuladas"), new("Discarded", "Descartadas")];
     private static readonly OpcionDeLista<int>[] Clases =
-        [new(0, "Todos"), .. new[] { ClasesDeFacturaDeServicios.Factura, ClasesDeFacturaDeServicios.NotaCredito }.Select(c => new OpcionDeLista<int>(c, ClasesDeFacturaDeServicios.Texto(c)))];
+        [new(0, "Todos"), .. new[] { ClasesDeFacturaDeServicios.Factura, ClasesDeFacturaDeServicios.NotaCredito, ClasesDeFacturaDeServicios.DocumentoSoporte, ClasesDeFacturaDeServicios.NotaDeAjuste }.Select(c => new OpcionDeLista<int>(c, ClasesDeFacturaDeServicios.Texto(c)))];
 
     private readonly EstadoDeCarga _carga = new();
     private PaginaDeFacturasDeServiciosDto? _pagina;

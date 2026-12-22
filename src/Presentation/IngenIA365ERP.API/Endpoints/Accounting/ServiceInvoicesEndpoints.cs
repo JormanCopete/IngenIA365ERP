@@ -46,6 +46,9 @@ public class ServiceInvoicesEndpoints : ICarterModule
         grupo.MapGet("/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) => await sender.Send(new GetServiceInvoiceQuery(id), ct))
             .WithName("Accounting_ServiceInvoices_Get").AddEndpointFilter<ErrorEnvelopeFilter>().RequirePermission(Ver);
 
+        grupo.MapGet("/supplier/{id:guid}", async (Guid id, ISender sender, CancellationToken ct) => await sender.Send(new GetServiceInvoiceSupplierQuery(id), ct))
+            .WithName("Accounting_ServiceInvoices_Supplier").AddEndpointFilter<ErrorEnvelopeFilter>().RequirePermission(Ver);
+
         // Consultas con cuerpo: no guardan nada y no llevan clave de operación.
         grupo.MapPost("/prefill", async (HttpContext http, ISender sender, CancellationToken ct) =>
             {

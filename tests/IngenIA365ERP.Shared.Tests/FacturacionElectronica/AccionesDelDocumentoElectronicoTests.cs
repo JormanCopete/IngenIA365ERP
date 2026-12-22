@@ -94,6 +94,7 @@ public class AccionesDelDocumentoElectronicoTests
     [InlineData("/api/inventory/sales/invoices/{0}", "/ventas/facturas/nueva?documento={0}")]
     [InlineData("/api/inventory/sales/credit-notes/{0}", "/ventas/notas-credito/nueva?documento={0}")]
     [InlineData("/api/inventory/purchases/support-documents/{0}", "/compras/documentos-soporte/{0}")]
+    [InlineData("/api/accounting/service-invoices/{0}", "/contabilidad/facturas-de-servicios/{0}")]
     public void La_ruta_del_borrador_de_reemplazo_abre_su_pantalla(string api, string pantalla)
     {
         var id = Guid.NewGuid();

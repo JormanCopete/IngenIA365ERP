@@ -77,7 +77,11 @@ public sealed class SaveServiceInvoiceCommandHandler(IApplicationDbContext db, I
         if (armada.IsFailure) return Falla(armada.Error);
         var f = armada.Value.Factura;
         if (existente is not null) f.PublicId = existente.PublicId;
+        if (existente?.ReplacesInvoiceId is not null && (f.Kind != existente.Kind || f.SupplierPersonId != existente.SupplierPersonId || f.IssueDate != existente.IssueDate))
+            return Falla(ErroresDeFacturaDeServicios.ReplacementSupplierFixed);
         if (await duplicados.RevisarAsync(f, armada.Value.Proveedor.PublicId, ct) is { } duplicada) return Falla(duplicada);
+        if (existente is null && f.PeriodFrom is not null && await SemanaAbiertaAsync(db, f.SupplierPersonId, f.PeriodFrom.Value, f.BranchId, ct) is { } abierto)
+            return await SumarALaSemanaAsync(abierto, f, armada.Value, ct);
 
         var asiento = await armador.ArmarAsync(f, ConstructorDeFactura.NombreDe(armada.Value.Proveedor), armada.Value.Configuracion, armada.Value.Corregida, ct);
         ArmadorDelAsiento.AplicarTotales(f, asiento.Calculo);
@@ -109,7 +113,56 @@ public sealed class SaveServiceInvoiceCommandHandler(IApplicationDbContext db, I
             return Falla(await duplicados.RevisarAsync(f, armada.Value.Proveedor.PublicId, ct)
                          ?? ErroresDeFacturaDeServicios.Duplicate(f.NumeroVisible, "Contabilidad > Facturas de servicios"));
         }
-        return Result.Success(new ServiceInvoiceSavedDto((existente ?? f).PublicId, asiento.Vista));
+        return Result.Success(new ServiceInvoiceSavedDto((existente ?? f).PublicId, ReglaDelProveedor.Completar(asiento.Vista, f, armada.Value.Proveedor)));
+    }
+
+    /// <summary>El documento soporte semanal en borrador del proveedor, si ya hay uno de esa semana y sucursal.</summary>
+    internal static Task<ServiceInvoice?> SemanaAbiertaAsync(IApplicationDbContext db, int proveedor, DateOnly lunes, int? sucursal, CancellationToken ct) =>
+        db.ServiceInvoices.Include(f => f.Lines).Include(f => f.Taxes)
+            .Where(f => f.Kind == ServiceInvoiceKind.SupportDocument && f.Status == ServiceInvoiceStatus.Draft && f.SupplierPersonId == proveedor && f.PeriodFrom == lunes
+                        && f.ReplacesInvoiceId == null && (sucursal == null || f.BranchId == sucursal))
+            .OrderBy(f => f.Id).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// La semana lleva un solo documento por proveedor: lo nuevo entra como más líneas y retenciones del borrador abierto, cada una con su día. La
+    /// fecha del documento es la de la última operación.
+    /// </summary>
+    private async Task<Result<ServiceInvoiceSavedDto>> SumarALaSemanaAsync(ServiceInvoice abierto, ServiceInvoice nueva, FacturaArmada armada, CancellationToken ct)
+    {
+        var ahora = reloj.UtcNow;
+        var quien = string.IsNullOrWhiteSpace(usuario.UserName) ? "system" : usuario.UserName;
+        var ultima = abierto.Lines.Where(l => !l.IsDeleted).Select(l => l.LineNumber).DefaultIfEmpty(0).Max();
+        foreach (var l in nueva.Lines)
+        {
+            l.LineNumber += ultima;
+            Sellar(l, ahora, quien);
+            abierto.Lines.Add(l);
+        }
+        foreach (var t in nueva.Taxes)
+        {
+            if (t.LineNumber is not null) t.LineNumber += ultima;
+            Sellar(t, ahora, quien);
+            abierto.Taxes.Add(t);
+        }
+        if (nueva.IssueDate > abierto.IssueDate) abierto.IssueDate = nueva.IssueDate;
+        if (nueva.PostingDate > abierto.PostingDate) abierto.PostingDate = nueva.PostingDate;
+        if (nueva.DueDate > abierto.DueDate || abierto.DueDate is null) abierto.DueDate = nueva.DueDate;
+        abierto.IsCredit |= nueva.IsCredit;
+        abierto.PeriodTo = abierto.IssueDate;
+        abierto.Prepaid += nueva.Prepaid;
+        abierto.HeaderDiscount += nueva.HeaderDiscount;
+        abierto.HeaderCharge += nueva.HeaderCharge;
+        abierto.DeclaredTotal = null;
+        abierto.PrepaidAccountId ??= nueva.PrepaidAccountId;
+        abierto.RegisteredByUserId = usuario.UserId ?? 0;
+        abierto.RegisteredBy = quien;
+        abierto.UpdatedAt = ahora;
+        abierto.UpdatedBy = quien;
+
+        var asiento = await armador.ArmarAsync(abierto, ConstructorDeFactura.NombreDe(armada.Proveedor), armada.Configuracion, null, ct);
+        ArmadorDelAsiento.AplicarTotales(abierto, asiento.Calculo);
+        await db.SaveChangesAsync(ct);
+        return Result.Success(new ServiceInvoiceSavedDto(abierto.PublicId, ReglaDelProveedor.Completar(asiento.Vista, abierto, armada.Proveedor)) { AddedToWeekly = true });
     }
 
     /// <summary>
@@ -122,7 +175,7 @@ public sealed class SaveServiceInvoiceCommandHandler(IApplicationDbContext db, I
         a.BranchId = de.BranchId; a.MunicipalityDaneCode = de.MunicipalityDaneCode; a.Description = de.Description; a.GroupEntryLines = de.GroupEntryLines;
         a.HeaderDiscount = de.HeaderDiscount; a.HeaderCharge = de.HeaderCharge; a.Prepaid = de.Prepaid; a.DeclaredTotal = de.DeclaredTotal;
         a.DiscountAccountId = de.DiscountAccountId; a.ChargeAccountId = de.ChargeAccountId; a.PrepaidAccountId = de.PrepaidAccountId;
-        a.CorrectsInvoiceId = de.CorrectsInvoiceId; a.PayableAccountId = de.PayableAccountId;
+        a.CorrectsInvoiceId = de.CorrectsInvoiceId; a.CorrectionConceptCode = de.CorrectionConceptCode; a.PeriodFrom = de.PeriodFrom; a.PeriodTo = de.PeriodTo; a.PayableAccountId = de.PayableAccountId;
         a.Subtotal = de.Subtotal; a.TaxTotal = de.TaxTotal; a.Total = de.Total; a.RoundingDifference = de.RoundingDifference; a.WithholdingTotal = de.WithholdingTotal; a.AmountDue = de.AmountDue;
         a.RegisteredByUserId = de.RegisteredByUserId; a.RegisteredBy = de.RegisteredBy;
         a.UpdatedAt = ahora; a.UpdatedBy = quien;
@@ -130,7 +183,7 @@ public sealed class SaveServiceInvoiceCommandHandler(IApplicationDbContext db, I
         Emparejar(de.Lines.OrderBy(l => l.LineNumber).ToList(), a.Lines.Where(l => !l.IsDeleted).OrderBy(l => l.LineNumber).ToList(), a.Lines, (n, v) =>
         {
             v.LineNumber = n.LineNumber; v.Description = n.Description; v.DescriptionKey = n.DescriptionKey; v.Quantity = n.Quantity; v.UnitPrice = n.UnitPrice; v.Discount = n.Discount;
-            v.NetAmount = n.NetAmount; v.AccountId = n.AccountId; v.CostCenterId = n.CostCenterId; v.WithholdingConceptId = n.WithholdingConceptId;
+            v.NetAmount = n.NetAmount; v.AccountId = n.AccountId; v.CostCenterId = n.CostCenterId; v.WithholdingConceptId = n.WithholdingConceptId; v.ServiceDate = n.ServiceDate;
         }, ahora, quien);
         Emparejar(de.Taxes.ToList(), a.Taxes.Where(t => !t.IsDeleted).OrderBy(t => t.Id).ToList(), a.Taxes, (n, v) =>
         {

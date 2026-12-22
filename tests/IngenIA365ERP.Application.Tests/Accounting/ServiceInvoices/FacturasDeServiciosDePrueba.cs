@@ -2,26 +2,38 @@ using System.Globalization;
 using System.IO.Compression;
 using System.Text;
 using IngenIA365ERP.Application.Accounting.ServiceInvoices;
+using IngenIA365ERP.Application.Common.Alerts;
 using IngenIA365ERP.Application.Common.FacturasElectronicas;
 using IngenIA365ERP.Application.Common.Integration.Treasury;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Common.Taxation;
 using IngenIA365ERP.Application.Core.Taxes;
+using IngenIA365ERP.Application.ElectronicInvoicing;
+using IngenIA365ERP.Application.ElectronicInvoicing.Canonical;
+using IngenIA365ERP.Application.ElectronicInvoicing.Documents;
+using IngenIA365ERP.Application.ElectronicInvoicing.Numeracion;
+using IngenIA365ERP.Application.Inventory.Integration;
 using IngenIA365ERP.Application.Inventory.Purchasing;
 using IngenIA365ERP.Application.Tests.Accounting.Common;
 using IngenIA365ERP.Application.Tests.Common;
+using IngenIA365ERP.Application.Tests.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Accounting.ServiceInvoices;
+using IngenIA365ERP.Domain.Common.Parametros;
 using IngenIA365ERP.Domain.Entities.Accounting;
 using IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices;
 using IngenIA365ERP.Domain.Entities.Parameters;
 using IngenIA365ERP.Domain.Entities.Core;
+using IngenIA365ERP.Domain.Entities.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Entities.Payroll;
 using IngenIA365ERP.Domain.Enums.Accounting;
+using IngenIA365ERP.Domain.Enums.Dian;
+using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Enums.Parameters;
 using IngenIA365ERP.Domain.Enums.Payroll;
 using IngenIA365ERP.Domain.Payroll.Calculation;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 using P = IngenIA365ERP.Domain.Accounting.ServiceInvoices.ParametrosDeFacturasDeServicios;
 
@@ -83,6 +95,55 @@ public sealed class FacturasDeServiciosDePrueba
     public GuardaDeDuplicados Duplicados() => new(new FacturasDeServiciosRegistradas(Db), new FacturasDeCompraRegistradas(Db));
     public SaldoDeLaFactura Saldo() => new(Db);
 
+    public IAlertas Alertas { get; } = Substitute.For<IAlertas>();
+
+    public EmisionDeServicios Emision()
+    {
+        var servicios = new ServiceCollection();
+        servicios.AddSingleton<IFuenteDeDocumentoElectronico>(_ => Fuente());
+        var guardia = new GuardiaDeEmisionFiscal(Parametros(), Db, new CanalesDePrueba(new CanalDePrueba(GuardiaDeEmisionFiscal.CanalSimulado, CanalDePrueba.Completas())), EntregaDelComercio.I4);
+        return new EmisionDeServicios(Db, guardia, new NumeradorFiscal(Db, Substitute.For<IngenIA365ERP.Application.Inventory.Common.ICerrojoDeInventario>()), Prefijos(), new RegistroDeDocumentoElectronico(Db, C.Clock),
+            new ConstructorDelCanonico(Parametros()), servicios.BuildServiceProvider());
+    }
+
+    public PrefijosDeLosModulos Prefijos() => new(Db, [new PrefijosDeInventario(Db), new PrefijosDeContabilidad(Db, Parametros(), C.Clock)]);
+    public FuenteDeEmisionDeContabilidad Fuente() => new(Db, C.Clock, C.User, Confirmacion(), Anulacion());
+    public ConfirmacionDeFacturaDeServicios Confirmacion() => new(Db, C.Clock, C.User, Configuracion(), Armador(), Duplicados(), C.Poster, Emision(), Alertas);
+    public AnulacionDeFacturaDeServicios Anulacion() => new(Db, C.Clock, C.User, C.Poster, Saldo(), Tesoreria);
+
+    /// <summary>Deja lista la emisión del documento soporte: configuración, resolución DSE del 1 al 100 y una persona no obligada a facturar.</summary>
+    public (DianNumberingResolution Resolucion, Person Vendedor) ConEmision()
+    {
+        Db.ElectronicEmissionSettings.Add(new ElectronicEmissionSetting
+        {
+            Mode = EmissionMode.TechnologyProvider, ChannelCode = GuardiaDeEmisionFiscal.CanalSimulado, Environment = DianEnvironment.Testing, CredentialKey = "k.SIMULADO.json",
+            CredentialVerifiedAt = new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc), IssuerTaxId = "900555444", IssuerCheckDigit = "1", IssuerBusinessName = "Empresa de Muestra",
+            IssuerAddress = "Calle 1", IssuerMunicipalityDaneCode = "76001", IssuerEmail = "fe@muestra.example", IsEnabled = true, ValidFrom = new DateOnly(2026, 1, 1), Reason = "prueba",
+        });
+        var resolucion = new DianNumberingResolution
+        {
+            Kind = ResolutionKind.SupportDocument, ResolutionNumber = "18760000001", ResolutionDate = new DateOnly(2025, 12, 20), Prefix = "DSE", RangeTo = 100, RangeFrom = 1,
+            ValidFrom = new DateOnly(2026, 1, 1), ValidTo = new DateOnly(2026, 12, 31), Environment = DianEnvironment.Testing, IsActive = true,
+        };
+        resolucion.Channels.Add(new DianResolutionChannel { Resolution = resolucion, ChannelCode = GuardiaDeEmisionFiscal.CanalSimulado, ValidFrom = new DateOnly(2026, 1, 1) });
+        Db.DianNumberingResolutions.Add(resolucion);
+        var vendedor = new Person
+        {
+            PersonType = "01", IdType = "CC", TaxId = "1000000301", FirstName = "Persona", LastName = "De Muestra", IsObligatedToInvoice = false, Address = "Carrera 2", DaneCityCode = "76001",
+            Email = "persona@muestra.example", Mobile = "3000000000",
+        };
+        Db.People.Add(vendedor);
+        Db.SaveChanges();
+        return (resolucion, vendedor);
+    }
+
+    /// <summary>Un documento soporte de aseo, una línea, a una persona no obligada.</summary>
+    public ServiceInvoiceInput DeAseo(Person vendedor, decimal valor = 200_000m, DateOnly? fecha = null, bool semanal = false) => new()
+    {
+        Kind = ServiceInvoiceKind.SupportDocument, SupplierPublicId = vendedor.PublicId, IssueDate = fecha ?? ContabilidadTestData.Marzo15, PostingDate = fecha ?? ContabilidadTestData.Marzo15,
+        IsWeekly = semanal, Lines = [new ServiceInvoiceLineInput { Description = "Servicio de aseo", UnitPrice = valor, AccountCode = Software.Code }],
+    };
+
     public Task<Result<ServiceInvoicePrefillDto>> PrellenarAsync(byte[] contenido, string nombre = "factura.xml") =>
         new PrefillServiceInvoiceQueryHandler(Db, C.Clock, new LectorDeFacturaUbl(), Configuracion(), Propuestas(), Duplicados()).Handle(new PrefillServiceInvoiceQuery(contenido, nombre), default);
 
@@ -90,10 +151,10 @@ public sealed class FacturasDeServiciosDePrueba
         new SaveServiceInvoiceCommandHandler(Db, C.Clock, C.User, Constructor(), Armador(), Duplicados()).Handle(new SaveServiceInvoiceCommand(id, e), default);
 
     public Task<Result<ServiceInvoiceConfirmedDto>> ConfirmarAsync(Guid id) =>
-        new ConfirmServiceInvoiceCommandHandler(Db, C.Clock, C.User, Configuracion(), Armador(), Duplicados(), C.Poster).Handle(new ConfirmServiceInvoiceCommand(id), default);
+        new ConfirmServiceInvoiceCommandHandler(Confirmacion()).Handle(new ConfirmServiceInvoiceCommand(id), default);
 
     public Task<Result<ServiceInvoiceConfirmedDto>> AnularAsync(Guid id, string motivo = "Se digitó mal") =>
-        new VoidServiceInvoiceCommandHandler(Db, C.Clock, C.User, C.Poster, Saldo(), Tesoreria).Handle(new VoidServiceInvoiceCommand(id, motivo), default);
+        new VoidServiceInvoiceCommandHandler(Db, C.Clock, C.User, Anulacion(), Confirmacion()).Handle(new VoidServiceInvoiceCommand(id, motivo), default);
 
     public async Task<ServiceInvoiceDetailDto> DetalleAsync(Guid id) => (await new GetServiceInvoiceQueryHandler(Db, Saldo()).Handle(new GetServiceInvoiceQuery(id), default)).Value;
 

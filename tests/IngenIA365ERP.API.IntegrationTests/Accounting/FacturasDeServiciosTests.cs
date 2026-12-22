@@ -34,7 +34,7 @@ public class FacturasDeServiciosTests(CentralIdentityApiFixture fx)
 
     private static object Factura(Guid proveedor, string numero) => new
     {
-        kind = "Invoice", source = "Manual", supplierPublicId = proveedor, prefix = "SW", number = numero, issueDate = new DateOnly(2026, 3, 12), postingDate = new DateOnly(2026, 3, 12),
+        kind = "Invoice", source = "Manual", supplierPublicId = proveedor, prefix = "SW", number = numero, cufe = new string('b', 93) + numero, issueDate = new DateOnly(2026, 3, 12), postingDate = new DateOnly(2026, 3, 12),
         dueDate = new DateOnly(2026, 4, 11), isCredit = true, total = 1_933_750.40m,
         lines = new[] { new { description = "Licencia mensual", quantity = 1m, unitPrice = 1_933_750m, discount = 0m, accountCode = Gasto, taxes = Array.Empty<object>() } },
         withholdings = Array.Empty<object>(),
@@ -68,5 +68,29 @@ public class FacturasDeServiciosTests(CentralIdentityApiFixture fx)
         anular.StatusCode.Should().Be(HttpStatusCode.OK, await anular.Content.ReadAsStringAsync());
         (await GetAsync(http, t, $"{Ruta}/{id}")).GetProperty("status").GetString().Should().Be("Voided");
         (await GetAsync(http, t, $"/api/treasury/payables?person={proveedor}")).ToString().Should().NotContain("SW501");
+    }
+
+    /// <summary>D2: a quien no está obligado a facturar se le exige documento soporte y, sin resolución de la DIAN, no se confirma ni se causa nada.</summary>
+    [Fact]
+    public async Task A_quien_no_factura_se_le_pide_documento_soporte_y_sin_resolucion_no_se_confirma()
+    {
+        using var http = fx.CreateClient();
+        var t = (await PrepararAsync(fx, http)).TokenAdmin;
+        var proveedor = await CrearPersonaAsync(http, t, "Aseo");
+        (await GetAsync(http, t, $"{Ruta}/supplier/{proveedor}")).GetProperty("isObligatedToInvoice").GetBoolean().Should().BeFalse();
+
+        var soporte = await EnviarAsync(http, t, HttpMethod.Post, Ruta, new
+        {
+            kind = "SupportDocument", supplierPublicId = proveedor, issueDate = new DateOnly(2026, 3, 12), postingDate = new DateOnly(2026, 3, 12), isWeekly = true,
+            lines = new[] { new { description = "Servicio de aseo", quantity = 1m, unitPrice = 200_000m, accountCode = Gasto } },
+        });
+        soporte.StatusCode.Should().Be(HttpStatusCode.Created, await soporte.Content.ReadAsStringAsync());
+        var id = (await LeerAsync(soporte)).GetProperty("publicId").GetGuid();
+
+        var confirmar = await EnviarAsync(http, t, HttpMethod.Post, $"{Ruta}/{id}/confirm", new { });
+        confirmar.StatusCode.Should().Be(HttpStatusCode.UnprocessableEntity);
+        (await confirmar.Content.ReadAsStringAsync()).Should().Contain("ElectronicInvoicing.NotReady");
+        (await GetAsync(http, t, $"{Ruta}/{id}")).GetProperty("status").GetString().Should().Be("Draft");
+        (await GetAsync(http, t, "/api/treasury/payables?person=" + proveedor)).ToString().Should().NotContain("200000");
     }
 }

@@ -42,6 +42,8 @@ public class ServiceInvoiceConfiguration : IEntityTypeConfiguration<ServiceInvoi
         builder.Property(e => e.WithholdingTotal).HasPrecision(18, 2);
         builder.Property(e => e.AmountDue).HasPrecision(18, 2);
         builder.Property(e => e.IsReleased).HasDefaultValue(false);
+        builder.Property(e => e.CorrectionConceptCode).HasMaxLength(5);
+        builder.HasOne<ServiceInvoice>().WithMany().HasForeignKey(e => e.ReplacesInvoiceId).OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(e => e.Supplier).WithMany().HasForeignKey(e => e.SupplierPersonId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.Branch).WithMany().HasForeignKey(e => e.BranchId).OnDelete(DeleteBehavior.Restrict);
@@ -99,6 +101,23 @@ public class ServiceInvoiceTaxConfiguration : IEntityTypeConfiguration<ServiceIn
         builder.Property(e => e.Rate).HasPrecision(9, 6);
         builder.Property(e => e.Amount).HasPrecision(18, 2);
         builder.HasOne(e => e.Account).WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary><c>ACC_ServiceInvoicePartySnapshots</c>: la copia fiscal del proveedor de un documento soporte, por versiones. (nuevo)</summary>
+public class ServiceInvoicePartySnapshotConfiguration : IEntityTypeConfiguration<ServiceInvoicePartySnapshot>
+{
+    public const string Tabla = "ACC_ServiceInvoicePartySnapshots";
+
+    public void Configure(EntityTypeBuilder<ServiceInvoicePartySnapshot> builder)
+    {
+        DeFacturaDeServicios.Comun(builder, Tabla);
+        builder.Property(e => e.TaxId).HasMaxLength(20).IsRequired();
+        builder.Property(e => e.LegalName).HasMaxLength(200).IsRequired();
+        builder.Property(e => e.PartyJson).IsRequired();
+        builder.Property(e => e.ChangeReason).HasMaxLength(ServiceInvoicePartySnapshot.LargoDelMotivo);
+        builder.HasOne(e => e.ServiceInvoice).WithMany().HasForeignKey(e => e.ServiceInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.ServiceInvoiceId, e.Version }).IsUnique().HasDatabaseName($"UK_{Tabla}_Invoice_Version");
     }
 }
 

@@ -29,6 +29,9 @@ public sealed class LineaDeServicioEnPantalla
     public CuentaBuscadaDto? Cuenta { get; set; }
     public Guid? CentroPublicId { get; set; }
     public Guid? ConceptoPublicId { get; set; }
+
+    /// <summary>El día de la operación en un documento soporte semanal; vacío = la fecha de emisión.</summary>
+    public DateOnly? Dia { get; set; }
     public List<ImpuestoEnPantalla> Impuestos { get; } = [];
 
     public decimal IvaValor => De(Iva)?.Valor ?? 0m;
@@ -86,7 +89,7 @@ public sealed class LineaDeServicioEnPantalla
     public LineaDeServicioRequest Pedido() => new()
     {
         Description = Descripcion?.Trim() ?? "", Quantity = Cantidad, UnitPrice = Precio, Discount = Descuento, NetAmount = Valor, AccountCode = Cuenta?.Code,
-        CostCenterPublicId = CentroPublicId, WithholdingConceptPublicId = ConceptoPublicId,
+        CostCenterPublicId = CentroPublicId, WithholdingConceptPublicId = ConceptoPublicId, ServiceDate = Dia,
         Taxes = [.. Impuestos.Select(i => new ImpuestoDeServicioRequest(i.Codigo, i.Porcentaje / 100m, i.Valor, i.Tratamiento, i.CuentaCodigo))],
     };
 
@@ -109,7 +112,7 @@ public sealed class LineaDeServicioEnPantalla
         var linea = new LineaDeServicioEnPantalla
         {
             Descripcion = l.Description, Cantidad = l.Quantity, Precio = l.UnitPrice, Descuento = l.Discount, Valor = l.NetAmount, Cuenta = l.Account?.ParaElBuscador(),
-            CentroPublicId = l.CostCenterPublicId, ConceptoPublicId = l.WithholdingConceptPublicId,
+            CentroPublicId = l.CostCenterPublicId, ConceptoPublicId = l.WithholdingConceptPublicId, Dia = l.ServiceDate,
         };
         linea.Impuestos.AddRange(l.Taxes.Select(t => new ImpuestoEnPantalla
         {
@@ -119,7 +122,7 @@ public sealed class LineaDeServicioEnPantalla
     }
 
     /// <summary>Lo que se ve de la línea en las columnas de contenido propio (la huella del kit).</summary>
-    public object LoQueSeVe => (Descripcion, Cuenta?.Code, CentroPublicId, ConceptoPublicId, TratamientoDelIva, IvaValor, string.Join('|', Otros.Select(o => $"{o.Codigo}{o.Valor}")));
+    public object LoQueSeVe => (Descripcion, Cuenta?.Code, CentroPublicId, ConceptoPublicId, Dia, TratamientoDelIva, IvaValor, string.Join('|', Otros.Select(o => $"{o.Codigo}{o.Valor}")));
 }
 
 /// <summary>Una retención en la pantalla: propuesta por el servidor o agregada a mano. (nuevo)</summary>

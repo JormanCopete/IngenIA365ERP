@@ -50,6 +50,36 @@ public static class ErroresDeFacturaDeServicios
 
     public static Error HasNotes(string notas) => new(P + "HasNotes", $"La factura tiene notas registradas ({notas}): anúlelas o descártelas primero.");
 
+    // -------------------------------------------------------------------------- documento soporte (feature 039, D2) --
+
+    public static readonly Error IsReplacement = new(P + "IsReplacement",
+        "Este borrador reemplaza un documento que la DIAN rechazó: termínelo desde Ventas > Documentos electrónicos, donde toma el mismo número.");
+    public static readonly Error NotIssuable = new(P + "NotIssuable", "Ese documento no se emite a la DIAN o no está confirmado.");
+    public static readonly Error AdjustmentNotVoidable = new(P + "AdjustmentNotVoidable", "Una nota de ajuste que ya se envió a la DIAN no se anula: registre un documento soporte nuevo si hace falta.");
+    public static readonly Error CorrectionConceptRequired = new(P + "CorrectionConceptRequired", "Elija el motivo de la nota de ajuste según la lista de la DIAN.");
+    public static readonly Error SupportNoHeader = new(P + "SupportNoHeader",
+        "El documento soporte no lleva descuento ni cargo de cabecera ni un total distinto del de sus líneas: póngalos en las líneas.");
+    public static readonly Error SupportLineInvalid = new(P + "SupportLineInvalid", "Cada línea del documento soporte lleva cantidad y valor mayores que cero.");
+    public static readonly Error ReplacementSupplierFixed = new(P + "ReplacementSupplierFixed", "Un reemplazo conserva el proveedor, la clase y la fecha del documento rechazado.");
+
+    public static Error ServiceDateOutOfWeek(DateOnly desde, DateOnly hasta) => new(P + "ServiceDateOutOfWeek",
+        $"En un documento soporte semanal el día de cada línea va entre el {desde:dd/MM/yyyy} y el {hasta:dd/MM/yyyy}.");
+
+    public static Error SupportDocumentRequired(string proveedor) => new(P + "SupportDocumentRequired",
+        $"{proveedor} no figura como obligado a facturar: registre un documento soporte. Si sí factura, márquelo en su ficha o escriba el CUFE de la factura.");
+
+    public static Error SupplierObligated(string proveedor) => new(P + "SupplierObligated",
+        $"{proveedor} está obligado a facturar: pídale su factura electrónica y regístrela; no se le hace documento soporte.");
+
+    public static Error SupportPrefixAmbiguous(string prefijos) => new(P + "SupportPrefixAmbiguous",
+        $"Hay varias resoluciones de documento soporte vigentes ({prefijos}): elija el prefijo de Contabilidad en Facturas de servicios > Configuración.");
+
+    public static Error ContingencyOpen(string canal) => new(P + "ContingencyOpen",
+        $"Hay una contingencia abierta en el canal {canal}: el documento soporte se confirma cuando se cierre.");
+
+    public static Error SupportRejected(string numero) => new(P + "SupportRejected",
+        $"La DIAN rechazó {numero}: corríjalo, reemplácelo o anúlelo en Ventas > Documentos electrónicos, con su mismo número.");
+
     /// <summary>Quien intenta tocar el comprobante desde Comprobantes: lo gobierna la factura.</summary>
     public static Error VoucherOwned(string numero, Guid factura) => new ErrorConDatos("Accounting.Document.ServiceInvoiceOwned",
         $"El comprobante es de la factura de servicios {numero}: corríjala, descártela o anúlela en Contabilidad > Facturas de servicios.",

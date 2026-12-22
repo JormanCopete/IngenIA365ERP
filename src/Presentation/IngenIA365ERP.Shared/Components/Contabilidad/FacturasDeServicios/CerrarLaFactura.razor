@@ -1,6 +1,10 @@
 @* Feature 039 (frente D): anular la factura confirmada, con motivo y fecha, o descartar su borrador. *@
 <Dialogo @bind-Visible="Estado.PedirMotivo" Titulo="Anular la factura" Tamano="TamanoDeDialogo.S" Cargando="@Estado.Guardado.Activa">
     <ChildContent>
+        @if (Estado.EsSoporte)
+        {
+            <p class="texto-apoyo">Un documento soporte emitido no se borra: se registra y se envía a la DIAN su nota de ajuste por el total, y el asiento queda reversado.</p>
+        }
         <p class="texto-apoyo">Su comprobante se reversa en la fecha que indique y su número queda libre. No se anula si Tesorería ya la pagó o la tiene en una orden, ni si tiene notas.</p>
         <CampoFecha TFecha="DateOnly?" Etiqueta="Fecha de la reversión" Obligatorio="true" @bind-Valor="Estado.FechaDeAnulacion" />
         <CampoTexto Etiqueta="Motivo" Obligatorio="true" Ancho="true" Maximo="200" Valor="@Estado.Motivo" ValorChanged="@Escribir" AlEscribir="@Escribir" />

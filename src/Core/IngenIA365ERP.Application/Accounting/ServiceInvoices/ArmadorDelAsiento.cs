@@ -50,7 +50,8 @@ public sealed class ArmadorDelAsiento(IApplicationDbContext db, AccountingPoster
         var cuentas = await db.ChartOfAccounts.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var centros = await CentrosAsync(calculo, ct);
 
-        var cruce = corregida?.NumeroVisible ?? f.NumeroVisible;
+        // El documento soporte se numera al confirmar: hasta entonces el asiento se comprueba con un cruce provisional.
+        var cruce = corregida?.NumeroVisible ?? (f.EsSoporte && f.Number is null ? "(por asignar)" : f.NumeroVisible);
         var lineas = calculo.Lineas.Select(l => Linea(l, cuentas.GetValueOrDefault(l.CuentaId), f, config, cruce)).ToList();
         var pedido = new PostingRequest(config.TipoDeComprobante, f.PostingDate, Descripcion(f, proveedor, corregida),
             new AccountingOrigin(ModuloContable.Contabilidad, ServiceInvoice.TipoDeOrigen, f.PublicId), lineas);

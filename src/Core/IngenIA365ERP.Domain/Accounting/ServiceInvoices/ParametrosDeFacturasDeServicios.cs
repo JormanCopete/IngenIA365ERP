@@ -30,6 +30,9 @@ public static class ParametrosDeFacturasDeServicios
     public const string TipoDeDocumentoCruce = "FacturasDeServicios.TipoDeDocumentoCruce";
     public const string ConceptoDeRetencion = "FacturasDeServicios.ConceptoDeRetencion";
 
+    public const string PrefijoDelDocumentoSoporte = "FacturasDeServicios.PrefijoDelDocumentoSoporte";
+    public const string PrefijoDeLaNotaDeAjuste = "FacturasDeServicios.PrefijoDeLaNotaDeAjuste";
+
     public const string MayorValorDelGasto = "MayorValorDelGasto";
     public const string Descontable = "Descontable";
 
@@ -57,6 +60,10 @@ public static class ParametrosDeFacturasDeServicios
         Texto(TipoDeComprobante, "Tipo de comprobante de uso manual con que se causan las facturas de servicios.", "CG"),
         Texto(TipoDeDocumentoCruce, "Tipo de documento cruce de la cuenta por pagar.", "FC"),
         Texto(ConceptoDeRetencion, "Concepto con que se propone la retención en la fuente si la línea no dice otro (código del catálogo). Vacío: no se propone.", string.Empty),
+        Texto(PrefijoDelDocumentoSoporte, "Prefijo de la resolución DIAN con que Contabilidad numera sus documentos soporte (puede ser la misma de Compras). Vacío: la única que esté vigente.",
+            string.Empty) with { Patron = "^[A-Za-z0-9]{1,4}$" },
+        Texto(PrefijoDeLaNotaDeAjuste, "Prefijo propio de las notas de ajuste al documento soporte de Contabilidad: no puede ser el de una resolución ni el de las notas de otro módulo.",
+            "NAS") with { Patron = "^[A-Za-z0-9]{1,6}$" },
     ];
 
     private static DefinicionDeParametro Cuenta(string clave, string descripcion) => Texto(clave, descripcion, string.Empty) with { Patron = "^[0-9]{1,20}$" };

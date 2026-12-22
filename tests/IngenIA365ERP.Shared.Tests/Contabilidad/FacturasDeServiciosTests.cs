@@ -29,7 +29,7 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
     private readonly EstadoDeLaFacturaDeServicios _estado;
     private readonly FacturasDeServiciosClient _cliente;
     private string _estadoDelDocumento = "Draft";
-    private bool _elArchivoFalla;
+    private bool _elArchivoFalla, _factura = true;
 
     public FacturasDeServiciosTests() : base(s => s.AddSingleton<INotificationService>(new NotificacionesGrabadas()))
     {
@@ -51,6 +51,7 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
             },
             _ when ruta.EndsWith("/cost-centers") || ruta.EndsWith("/branches") => new { items = new[] { new { publicId = Centro, name = "Administración" } }, totalCount = 1 },
             _ when ruta.EndsWith("/prefill") => Prellenada(),
+            _ when ruta.Contains("/supplier/") => new { publicId = Proveedor, isObligatedToInvoice = _factura, isSelfWithholder = false },
             _ when ruta.EndsWith("/preview-entry") => Asiento(),
             _ when ruta.EndsWith("/propose-withholdings") => new { withholdings = Array.Empty<object>(), notes = new[] { "El proveedor es autorretenedor: no se le practica retención en la fuente." } },
             _ when ruta.EndsWith("/source-file") => 2,
@@ -193,7 +194,7 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
         _estado.Numero = "5";
         (await _estado.GuardarAsync()).Should().BeFalse();
 
-        _servidor.Vistas.Should().BeEmpty();
+        _servidor.Vistas.Should().OnlyContain(v => v.Metodo == "GET", "sólo se consultó al proveedor");
         _avisos.Advertencias.Should().Contain("Elija el proveedor.").And.Contain("Escriba la descripción de la línea 1.");
     }
 
@@ -220,6 +221,35 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
         (p.Kind, p.CorrectsPublicId, p.Number, p.SupplierPublicId).Should().Be((ClasesDeFacturaDeServicios.NotaCredito, Factura, null, Proveedor));
         p.Lines.Should().ContainSingle();
         _estado.Editable.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(true, ClasesDeFacturaDeServicios.Factura)]
+    [InlineData(false, ClasesDeFacturaDeServicios.DocumentoSoporte)]
+    public async Task La_ficha_del_proveedor_decide_si_va_su_factura_o_un_documento_soporte(bool factura, int clase)
+    {
+        _factura = factura;
+        await _estado.AbrirAsync(null);
+        (_estado.Numero, _estado.DescuentoDeCabecera) = ("5", 1_000m);
+
+        await _estado.CambiarProveedorAsync(new() { PublicId = Proveedor, FullName = "Persona de Muestra" });
+
+        _estado.Clase.Should().Be(clase);
+        (_estado.Numero, _estado.DescuentoDeCabecera).Should().Be(factura ? ("5", 1_000m) : ((string?)null, (decimal?)null), "el documento soporte lo numera la resolución y no lleva cabecera");
+    }
+
+    [Fact]
+    public async Task El_documento_soporte_semanal_manda_el_dia_de_cada_linea()
+    {
+        _factura = false;
+        await _estado.AbrirAsync(null);
+        await _estado.CambiarProveedorAsync(new() { PublicId = Proveedor, FullName = "Persona de Muestra" });
+        await _estado.AgregarLinea();
+        (_estado.Semanal, _estado.Lineas[0].Descripcion, _estado.Lineas[0].Dia) = (true, "Aseo", new DateOnly(2026, 3, 9));
+
+        var p = _estado.Pedido();
+
+        (p.Kind, p.IsWeekly, p.Lines[0].ServiceDate).Should().Be((ClasesDeFacturaDeServicios.DocumentoSoporte, true, new DateOnly(2026, 3, 9)));
     }
 
     [Fact]

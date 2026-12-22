@@ -38,6 +38,22 @@ El XML y el PDF quedan como soportes. Confirmada la factura, no se borran.
 Una factura de telefonía con diez líneas que suman 55.696,74, IVA de 10.582,00 e impuesto al consumo de 50,53 da 66.329,27, y el proveedor cobra 66.330,00.
 Los 0,73 van a la cuenta de redondeo y la cuenta por pagar queda en 66.330,00.
 
+## Documento soporte: cuando el proveedor no factura
+
+Al elegir el proveedor la pantalla mira en su ficha si está **obligado a facturar**. Si lo está, exige su factura. Si no, el documento pasa a ser un
+**documento soporte electrónico**, que es obligatorio. Una factura con CUFE siempre se admite: prueba que el proveedor sí factura.
+
+**Antes de empezar**: en Administración → Facturación electrónica, la emisión activa y una **resolución de documento soporte**. Es la misma de Compras: las dos
+toman el número del mismo consecutivo y nunca lo repiten. Si hay varias resoluciones vigentes, en la configuración de Facturas de servicios se escribe
+el prefijo que usa Contabilidad. Las notas de ajuste llevan un prefijo propio (**NAS**, se puede cambiar), distinto del de Compras.
+
+- El número se toma **al confirmar**; antes el documento dice «sin número». Confirmar causa el gasto y lo envía a la DIAN. El estado se ve en el documento y en la lista.
+- No lleva descuentos ni cargos de encabezado ni redondeo: van en las líneas.
+- **Acumulado de la semana**: con la casilla puesta, todo lo de esa semana con ese proveedor y sucursal se suma al mismo borrador, cada línea con su día.
+  Desde el último día hábil de la semana llega un aviso si sigue sin confirmar. Es sólo un aviso.
+- **Anular** un documento soporte crea su **nota de ajuste** por el total, que reversa el asiento y también va a la DIAN. Para corregir una parte: **Nota de ajuste**, con el motivo de la lista de la DIAN.
+- **Si la DIAN lo rechaza**, se arregla en Ventas → Documentos electrónicos, con su mismo número: corregir los datos del proveedor, reemplazarlo o anularlo.
+
 ## Corregir
 
 - **Borrador**: se edita o se descarta.

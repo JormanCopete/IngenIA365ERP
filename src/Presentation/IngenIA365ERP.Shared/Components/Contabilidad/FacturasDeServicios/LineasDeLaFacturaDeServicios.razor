@@ -17,6 +17,9 @@
             <div class="texto-tenue">@(string.IsNullOrWhiteSpace(o.Nombre) ? $"Impuesto {o.Codigo}" : o.Nombre): @o.Valor.ToString("N2"), al gasto</div>
         }
     </ColumnaDeLinea>
+    <ColumnaDeLinea Titulo="Día" Context="l" Visible="@Estado.Semanal">
+        <CampoFecha TFecha="DateOnly?" Valor="@l.Dia" Deshabilitado="@(!Estado.Editable)" ValorChanged="@(v => CambiarAsync(() => l.Dia = v))" aria-label="@Rotulo("Día de la operación", l)" />
+    </ColumnaDeLinea>
     <ColumnaDeLinea Titulo="Cuenta" Context="l">
         @if (Estado.Editable)
         {
@@ -76,7 +79,7 @@
 
     private string Rotulo(string campo, LineaDeServicioEnPantalla l) => $"{campo} de la línea {Estado.Lineas.IndexOf(l) + 1}";
 
-    private object? Huella(LineaDeServicioEnPantalla l) => (l.LoQueSeVe, Estado.Lineas.IndexOf(l), Estado.Editable, Estado.Centros.Count, Estado.Preparacion);
+    private object? Huella(LineaDeServicioEnPantalla l) => (l.LoQueSeVe, Estado.Lineas.IndexOf(l), Estado.Editable, Estado.Semanal, Estado.Centros.Count, Estado.Preparacion);
 
     private async Task CambiarAsync(System.Action cambio)
     {

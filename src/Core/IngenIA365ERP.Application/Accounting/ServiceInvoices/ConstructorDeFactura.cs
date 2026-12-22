@@ -83,6 +83,7 @@ public sealed class ConstructorDeFactura(IApplicationDbContext db, IDateTimeServ
             return null;
         }
 
+        var semanal = e.IsWeekly && e.Kind == ServiceInvoiceKind.SupportDocument;
         var factura = new ServiceInvoice
         {
             Kind = e.Kind,
@@ -108,6 +109,9 @@ public sealed class ConstructorDeFactura(IApplicationDbContext db, IDateTimeServ
             ChargeAccountId = Cuenta(e.ChargeAccountCode, 0),
             PrepaidAccountId = Cuenta(e.PrepaidAccountCode, 0),
             CorrectsInvoiceId = corregida?.Id,
+            CorrectionConceptCode = e.Kind == ServiceInvoiceKind.SupportAdjustmentNote && !string.IsNullOrWhiteSpace(e.CorrectionConceptCode) ? e.CorrectionConceptCode.Trim() : null,
+            PeriodFrom = semanal ? ServiceInvoice.LunesDe(e.IssueDate) : null,
+            PeriodTo = semanal ? e.IssueDate : null,
             PayableAccountId = corregida?.PayableAccountId,
         };
 
@@ -130,6 +134,7 @@ public sealed class ConstructorDeFactura(IApplicationDbContext db, IDateTimeServ
                 AccountId = Cuenta(l.AccountCode, n),
                 CostCenterId = l.CostCenterPublicId is { } centro ? centros[centro] : null,
                 WithholdingConceptId = l.WithholdingConceptPublicId is { } concepto ? conceptos[concepto] : null,
+                ServiceDate = semanal ? l.ServiceDate ?? e.IssueDate : null,
             });
             foreach (var t in l.Taxes)
             {

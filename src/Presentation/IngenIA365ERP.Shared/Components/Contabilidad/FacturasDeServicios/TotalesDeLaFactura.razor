@@ -3,9 +3,12 @@
 <div class="info-card">
     <h4>Valores de la factura</h4>
     <div class="rejilla-campos">
-        <CampoDinero Etiqueta="Valor de la factura" Placeholder="El de las líneas" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Total" @bind-Valor:after="AvisarAsync" Ayuda="Antes del anticipo y las retenciones. La diferencia con las líneas es redondeo." />
-        <CampoDinero Etiqueta="Descuento de la cabecera" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.DescuentoDeCabecera" @bind-Valor:after="AvisarAsync" />
-        <CampoDinero Etiqueta="Cargo de la cabecera" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.CargoDeCabecera" @bind-Valor:after="AvisarAsync" />
+        @if (!Estado.EsSoporte)
+        {
+            <CampoDinero Etiqueta="Valor de la factura" Placeholder="El de las líneas" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Total" @bind-Valor:after="AvisarAsync" Ayuda="Antes del anticipo y las retenciones. La diferencia con las líneas es redondeo." />
+            <CampoDinero Etiqueta="Descuento de la cabecera" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.DescuentoDeCabecera" @bind-Valor:after="AvisarAsync" />
+            <CampoDinero Etiqueta="Cargo de la cabecera" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.CargoDeCabecera" @bind-Valor:after="AvisarAsync" />
+        }
         @if (!Estado.EsNota)
         {
             <CampoDinero Etiqueta="Anticipo que se descuenta" Deshabilitado="@(!Estado.Editable)" @bind-Valor="Estado.Anticipo" @bind-Valor:after="AvisarAsync" />

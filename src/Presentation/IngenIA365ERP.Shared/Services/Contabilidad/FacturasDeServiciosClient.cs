@@ -27,6 +27,10 @@ public sealed class FacturasDeServiciosClient(HttpClient http, CentralAuthClient
 
     public Task<ResultadoDeInventario<FacturaDeServiciosDto>> ObtenerAsync(Guid id, CancellationToken ct = default) => Enviar<FacturaDeServiciosDto>(HttpMethod.Get, $"{Ruta}/{id}", null, null, ct);
 
+    /// <summary>Si el proveedor factura o hay que hacerle documento soporte, y su borrador semanal abierto.</summary>
+    public Task<ResultadoDeInventario<ProveedorDeFacturaDto>> ProveedorAsync(Guid id, CancellationToken ct = default) =>
+        Enviar<ProveedorDeFacturaDto>(HttpMethod.Get, $"{Ruta}/supplier/{id}", null, null, ct);
+
     public Task<ResultadoDeInventario<FacturaPrellenadaDto>> LeerXmlAsync(string nombre, byte[] contenido, Guid? proveedor, CancellationToken ct = default) =>
         EnviarArchivoAsync<FacturaPrellenadaDto>($"{Ruta}/prefill", nombre, contenido, proveedor, ct);
 

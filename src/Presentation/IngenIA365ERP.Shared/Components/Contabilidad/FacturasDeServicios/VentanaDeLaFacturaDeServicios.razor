@@ -19,9 +19,12 @@
                         <Boton Texto="Descartar" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@(() => Estado.PedirDescarte = true)" />
                     }
                 </PermissionGate>
+                @if (!Estado.EsReemplazo)
+                {
                 <PermissionGate Required="Accounting.ServiceInvoices.Confirm">
                     <Boton Texto="Confirmar (F10)" Variante="VarianteDeBoton.Principal" Icono="e-icons e-check" Deshabilitado="@Estado.Guardado.Activa" AlPulsar="@Estado.ConfirmarAsync" />
                 </PermissionGate>
+                }
             }
             @if (Estado.Confirmada && Estado.Doc is { } d)
             {

@@ -64,6 +64,7 @@ public static class AccionesDelDocumentoElectronico
             "/api/inventory/sales/invoices" => $"/ventas/facturas/nueva?documento={id}",
             "/api/inventory/sales/credit-notes" => $"/ventas/notas-credito/nueva?documento={id}",
             "/api/inventory/purchases/support-documents" => $"/compras/documentos-soporte/{id}",
+            "/api/accounting/service-invoices" => $"/contabilidad/facturas-de-servicios/{id}",
             _ => null,
         };
     }

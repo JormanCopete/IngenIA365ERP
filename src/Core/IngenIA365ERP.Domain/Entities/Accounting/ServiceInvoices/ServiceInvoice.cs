@@ -1,4 +1,5 @@
 using IngenIA365ERP.Domain.Common;
+using IngenIA365ERP.Domain.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Entities.Accounting.Transactions;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Enums.Accounting;
@@ -11,7 +12,7 @@ namespace IngenIA365ERP.Domain.Entities.Accounting.ServiceInvoices;
 /// es borrador; confirmada no se edita ni se borra (Principio XI): se anula, y la anulación reversa su comprobante por el contrato contable. La
 /// misma tabla lleva la nota crédito del proveedor (<see cref="CorrectsInvoiceId"/>). (nuevo)
 /// </summary>
-public class ServiceInvoice : AuditableEntity
+public class ServiceInvoice : AuditableEntity, IDocumentoConNumeroFiscal
 {
     public const int LargoDelPrefijo = 10;
     public const int LargoDelNumero = 20;
@@ -115,6 +116,18 @@ public class ServiceInvoice : AuditableEntity
     public int? CorrectsInvoiceId { get; set; }
     public ServiceInvoice? CorrectsInvoice { get; set; }
 
+    // ------------------------------------------------------------------ documento soporte (feature 039, D2) --
+
+    /// <summary>El documento soporte rechazado por la DIAN que este borrador reemplaza, con el mismo número.</summary>
+    public int? ReplacesInvoiceId { get; set; }
+
+    /// <summary>La semana del documento soporte acumulado (Res. 167/2021); nulas = uno por operación.</summary>
+    public DateOnly? PeriodFrom { get; set; }
+    public DateOnly? PeriodTo { get; set; }
+
+    /// <summary>En una nota de ajuste, el concepto de corrección de la DIAN.</summary>
+    public string? CorrectionConceptCode { get; set; }
+
     /// <summary>Se anuló o se descartó: su número vuelve a estar libre.</summary>
     public bool IsReleased { get; set; }
 
@@ -125,6 +138,17 @@ public class ServiceInvoice : AuditableEntity
     public string NumeroVisible => $"{Prefix}{Number}";
 
     public bool EsNota => Kind is ServiceInvoiceKind.CreditNote or ServiceInvoiceKind.SupportAdjustmentNote;
+
+    /// <summary>Los numera la empresa y van a la DIAN: el documento soporte y su nota de ajuste.</summary>
+    public bool EsSoporte => Kind is ServiceInvoiceKind.SupportDocument or ServiceInvoiceKind.SupportAdjustmentNote;
+
+    bool IDocumentoConNumeroFiscal.TieneNumeroFiscal => Number is not null;
+
+    void IDocumentoConNumeroFiscal.AsignarNumeroFiscal(string prefijo, long consecutivo) =>
+        (Prefix, Number) = (prefijo, consecutivo.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>El lunes de la semana de una fecha: donde empieza el documento soporte semanal.</summary>
+    public static DateOnly LunesDe(DateOnly fecha) => fecha.AddDays(-(((int)fecha.DayOfWeek + 6) % 7));
 
     public static string? NormalizarCufe(string? cufe) => string.IsNullOrWhiteSpace(cufe) ? null : cufe.Trim().ToLowerInvariant();
 
@@ -159,6 +183,9 @@ public class ServiceInvoiceLine : AuditableEntity
 
     /// <summary>El concepto con que se propone la retención en la fuente de la línea.</summary>
     public int? WithholdingConceptId { get; set; }
+
+    /// <summary>En un documento soporte semanal, el día de la operación.</summary>
+    public DateOnly? ServiceDate { get; set; }
 
     public static string Clave(string? descripcion) => Common.Text.NormalizadorDeBusqueda.Normalizar(descripcion);
 }

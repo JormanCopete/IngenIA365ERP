@@ -28,6 +28,20 @@ public static class ClasesDeFacturaDeServicios
     /// <summary>El número lo pone el proveedor; en los demás, la resolución de la cooperativa.</summary>
     public static bool NumeraElProveedor(int clase) => clase is Factura or NotaCredito;
 
+    /// <summary>El estado ante la DIAN del documento soporte o su nota de ajuste.</summary>
+    public static string EstadoDian(string? estado) => estado switch
+    {
+        null or "" => "",
+        "Pending" => "Por enviar",
+        "Sent" => "Enviado, sin respuesta",
+        "Validated" => "Validado",
+        "ValidatedWithNotices" => "Validado con avisos",
+        "Rejected" => "Rechazado",
+        "IssuerContingency" or "DianContingency" => "En contingencia",
+        "CancelledWithoutReplacement" => "Anulado tras el rechazo",
+        _ => estado,
+    };
+
     public static string Estado(string? estado) => estado switch
     {
         "Draft" => "Borrador",
@@ -63,6 +77,8 @@ public sealed record FacturaDeServiciosRequest
     public string? ChargeAccountCode { get; init; }
     public string? PrepaidAccountCode { get; init; }
     public Guid? CorrectsPublicId { get; init; }
+    public string? CorrectionConceptCode { get; init; }
+    public bool IsWeekly { get; init; }
     public IReadOnlyList<LineaDeServicioRequest> Lines { get; init; } = [];
     public IReadOnlyList<RetencionDeServicioRequest> Withholdings { get; init; } = [];
 }
@@ -77,6 +93,9 @@ public sealed record LineaDeServicioRequest
     public string? AccountCode { get; init; }
     public Guid? CostCenterPublicId { get; init; }
     public Guid? WithholdingConceptPublicId { get; init; }
+
+    /// <summary>El día de la operación en un documento soporte semanal.</summary>
+    public DateOnly? ServiceDate { get; init; }
     public IReadOnlyList<ImpuestoDeServicioRequest> Taxes { get; init; } = [];
 }
 
@@ -94,12 +113,12 @@ public sealed record LineaDeAsientoDto(string Role, string AccountCode, string A
 public sealed record AsientoDeFacturaDto(decimal Subtotal, decimal TaxTotal, decimal Total, decimal RoundingDifference, decimal WithholdingTotal, decimal AmountDue, decimal TotalDebit,
     decimal TotalCredit, bool PostsOnConfirm, IReadOnlyList<LineaDeAsientoDto> Lines, IReadOnlyList<FaltaDeFacturaDto> Issues, bool CanConfirm);
 
-public sealed record FacturaGuardadaDto(Guid PublicId, AsientoDeFacturaDto Entry);
+public sealed record FacturaGuardadaDto(Guid PublicId, AsientoDeFacturaDto Entry, bool AddedToWeekly = false);
 
 public sealed record FacturaConfirmadaDto(Guid PublicId, string DisplayNumber, Guid? VoucherPublicId, string? Voucher, bool Posted, IReadOnlyList<string>? Notices);
 
 public sealed record FacturaDeServiciosResumenDto(Guid PublicId, string Kind, string Status, string DisplayNumber, Guid SupplierPublicId, string SupplierTaxId, string SupplierName,
-    DateOnly IssueDate, DateOnly? DueDate, bool IsCredit, decimal Total, decimal WithholdingTotal, decimal AmountDue, string? Voucher, bool Posted, string Description);
+    DateOnly IssueDate, DateOnly? DueDate, bool IsCredit, decimal Total, decimal WithholdingTotal, decimal AmountDue, string? Voucher, bool Posted, string Description, string? ElectronicStatus = null);
 
 public sealed record PaginaDeFacturasDeServiciosDto(IReadOnlyList<FacturaDeServiciosResumenDto> Items, int TotalCount, int PageNumber, int PageSize);
 
@@ -112,7 +131,7 @@ public sealed record CuentaDeFacturaDto(string Code, string Name, bool RequiresC
 public sealed record ImpuestoDeFacturaDto(string DianTaxCode, string Name, decimal? Rate, decimal Base, decimal Amount, string Treatment, CuentaDeFacturaDto? Account);
 
 public sealed record LineaDeFacturaDeServiciosDto(int LineNumber, string Description, decimal Quantity, decimal UnitPrice, decimal Discount, decimal NetAmount, CuentaDeFacturaDto? Account,
-    Guid? CostCenterPublicId, string? CostCenterName, Guid? WithholdingConceptPublicId, IReadOnlyList<ImpuestoDeFacturaDto> Taxes);
+    Guid? CostCenterPublicId, string? CostCenterName, Guid? WithholdingConceptPublicId, IReadOnlyList<ImpuestoDeFacturaDto> Taxes, DateOnly? ServiceDate = null);
 
 public sealed record RetencionDeFacturaDto(string Kind, string? TaxRateCode, string Name, decimal Base, decimal? Rate, decimal Amount, CuentaDeFacturaDto? Account);
 
@@ -165,10 +184,24 @@ public sealed record FacturaDeServiciosDto
     public string? Voucher { get; init; }
     public bool Posted { get; init; }
     public FacturaRelacionadaDto? Corrects { get; init; }
+    public string? CorrectionConceptCode { get; init; }
+    public DateOnly? PeriodFrom { get; init; }
+    public DateOnly? PeriodTo { get; init; }
+
+    /// <summary>Reemplaza un documento que la DIAN rechazó: se termina en Documentos electrónicos.</summary>
+    public bool IsReplacement { get; init; }
+    public DocumentoElectronicoDeFacturaDto? Electronic { get; init; }
     public IReadOnlyList<FacturaRelacionadaDto> Notes { get; init; } = [];
     public IReadOnlyList<LineaDeFacturaDeServiciosDto> Lines { get; init; } = [];
     public IReadOnlyList<RetencionDeFacturaDto> Withholdings { get; init; } = [];
 }
+
+public sealed record DocumentoElectronicoDeFacturaDto(Guid PublicId, string Status, string? UniqueCode, string? LastMessage);
+
+/// <summary>Lo que decide la clase del documento al elegir el proveedor. (nuevo)</summary>
+public sealed record ProveedorDeFacturaDto(Guid PublicId, bool IsObligatedToInvoice, bool IsSelfWithholder, Guid? OpenWeeklyPublicId, DateOnly? OpenWeeklyFrom);
+
+public sealed record ConceptoDeCorreccionDto(string Code, string Name);
 
 public sealed record EmisorDelXmlDto(Guid? PublicId, string TaxId, string? CheckDigit, string? Name, bool IsCompany, string? Address, string? CityDaneCode, Guid? CityPublicId, string? Phone,
     string? Email, bool IsSelfWithholder, bool IsLargeContributor, bool IsVatWithholdingAgent, bool IsSimpleTaxRegime, bool ChargesVat);
@@ -183,7 +216,13 @@ public sealed record RetencionesPropuestasDto(IReadOnlyList<RetencionDeFacturaDt
 public sealed record ConceptoDeRetencionDto(Guid PublicId, string Code, string Name);
 
 public sealed record PreparacionDeFacturasDto(DateOnly Today, bool AccountingStarted, bool PostsOnConfirm, string VatTreatment, decimal RoundingTolerance, IReadOnlyList<string> Missing,
-    IReadOnlyList<ConceptoDeRetencionDto> WithholdingConcepts, Guid? DefaultWithholdingConceptPublicId);
+    IReadOnlyList<ConceptoDeRetencionDto> WithholdingConcepts, Guid? DefaultWithholdingConceptPublicId)
+{
+    /// <summary>Por qué hoy no se puede emitir el documento soporte.</summary>
+    public IReadOnlyList<string> SupportMissing { get; init; } = [];
+    public bool WeeklyByDefault { get; init; }
+    public IReadOnlyList<ConceptoDeCorreccionDto> CorrectionConcepts { get; init; } = [];
+}
 
 /// <summary>Los filtros de la lista. (nuevo)</summary>
 public sealed record FiltroDeFacturasDeServicios(string? Texto, string? Estado, int? Clase, DateOnly? Desde, DateOnly? Hasta, bool SinContabilizar, int Pagina, int Tamano);

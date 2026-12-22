@@ -86,6 +86,18 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
     public CuentaBuscadaDto? CuentaDeAnticipo { get; set; }
     public FacturaRelacionadaDto? Corregida { get; private set; }
 
+    /// <summary>Documento soporte acumulado de la semana.</summary>
+    public bool Semanal { get; set; }
+
+    /// <summary>El motivo de la nota de ajuste, de la lista de la DIAN.</summary>
+    public string? MotivoDian { get; set; }
+
+    /// <summary>Lo que se sabe del proveedor elegido: decide si va su factura o un documento soporte.</summary>
+    public ProveedorDeFacturaDto? DelProveedor { get; private set; }
+
+    public bool EsSoporte => Clase is ClasesDeFacturaDeServicios.DocumentoSoporte or ClasesDeFacturaDeServicios.NotaDeAjuste;
+    public bool EsReemplazo => Doc is { IsReplacement: true };
+
     // ------------------------------------------------------------------------------------------------ el archivo --
     /// <summary>El XML o el ZIP leído y todavía sin dejar como soporte: se manda al guardar.</summary>
     public (string Nombre, byte[] Contenido)? Archivo { get; private set; }
@@ -121,7 +133,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
     private bool HayVentanaAbierta => BuscarProveedor || PedirMotivo || PedirDescarte || CrearProveedor;
 
     public string Titulo => Doc is null
-        ? EsNota ? "Nota crédito del proveedor" : "Factura de servicios"
+        ? Clase switch { ClasesDeFacturaDeServicios.NotaCredito => "Nota crédito del proveedor", ClasesDeFacturaDeServicios.NotaDeAjuste => "Nota de ajuste al documento soporte", ClasesDeFacturaDeServicios.DocumentoSoporte => "Documento soporte", _ => "Factura de servicios" }
         : $"{ClasesDeFacturaDeServicios.Texto(Doc.Kind)} {(string.IsNullOrWhiteSpace(Doc.DisplayNumber) ? "(sin número)" : Doc.DisplayNumber)} · {ClasesDeFacturaDeServicios.Estado(Doc.Status)}";
 
     /// <summary>Lo que impide confirmar, según el servidor.</summary>
@@ -132,7 +144,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         new("F2", "agregar línea", AgregarLinea, () => Editable && !HayVentanaAbierta),
         new("F4", "proveedor", () => { BuscarProveedor = true; return Task.CompletedTask; }, () => Editable && Corregida is null && !HayVentanaAbierta),
         new("F9", "guardar", () => GuardarAsync(), () => Editable && !Guardado.Activa && !HayVentanaAbierta),
-        new("F10", "confirmar", ConfirmarAsync, () => Editable && Lineas.Count > 0 && !Guardado.Activa && !HayVentanaAbierta,
+        new("F10", "confirmar", ConfirmarAsync, () => Editable && !EsReemplazo && Lineas.Count > 0 && !Guardado.Activa && !HayVentanaAbierta,
             PorQueNo: () => Editable && Lineas.Count == 0 ? "Lea el XML o agregue una línea." : null),
         new("Ctrl+Delete", "quitar línea", () => Grilla?.QuitarActivaAsync() ?? Task.CompletedTask, () => Editable && Grilla?.LineaActiva is >= 0,
             TeclaVisible: "Ctrl+Supr", PorQueNo: () => Editable ? "Elija primero una línea." : null),
@@ -173,6 +185,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         DescuentoDeCabecera = CargoDeCabecera = Anticipo = Total = null;
         CuentaDeDescuento = CuentaDeCargo = CuentaDeAnticipo = null;
         Lineas = []; Retenciones = []; AvisosDelXml = []; NotasDeRetencion = []; YaRegistrada = null; PorCrear = null;
+        Semanal = false; MotivoDian = null; DelProveedor = null;
         _cambiosGuardados = _cambiosLocales;
     }
 
@@ -196,6 +209,8 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         (CuentaDeDescuento, CuentaDeCargo, CuentaDeAnticipo) = (d.DiscountAccount?.ParaElBuscador(), d.ChargeAccount?.ParaElBuscador(), d.PrepaidAccount?.ParaElBuscador());
         _delXml = d.Source == "Xml";
         Corregida = d.Corrects;
+        (Semanal, MotivoDian) = (d.PeriodFrom is not null, d.CorrectionConceptCode);
+        if (DelProveedor?.PublicId != d.SupplierPublicId) DelProveedor = null;
         Lineas = [.. d.Lines.OrderBy(l => l.LineNumber).Select(LineaDeServicioEnPantalla.Desde)];
         Retenciones = [.. d.Withholdings.Select(RetencionEnPantalla.Desde)];
         PorCrear = null;
@@ -217,6 +232,8 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         Prefijo = Numero = Cufe = null;
         Emision = FechaContable = Preparacion?.Today ?? DateOnly.FromDateTime(DateTime.Today);
         Vence = null;
+        Semanal = false;
+        foreach (var l in Lineas) l.Dia = null;
         Anticipo = null;
         CuentaDeAnticipo = null;
         MarcarCambio();
@@ -287,8 +304,36 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         if (otro && !_delXml) Autorretenedor = false;
         MarcarCambio();
         if (!otro || proveedor is null) return;
+        await ElegirClaseAsync(proveedor.PublicId);
         await SugerirCuentasAsync();
         if (Lineas.Count > 0) await ProponerRetencionesAsync();
+    }
+
+    /// <summary>La clase sale de la ficha del proveedor: el que no factura lleva documento soporte. Lo leído del XML y las notas no cambian de clase.</summary>
+    private async Task ElegirClaseAsync(Guid proveedor)
+    {
+        var r = await facturas.ProveedorAsync(proveedor);
+        if (!r.IsSuccess || r.Value is not { } p) { await notification.WarningAsync(r.ErrorMessage ?? "No se pudo consultar si el proveedor factura."); return; }
+        DelProveedor = p;
+        if (_delXml || EsNota) return;
+        Autorretenedor = p.IsSelfWithholder;
+        await CambiarClaseAsync(p.IsObligatedToInvoice || !string.IsNullOrWhiteSpace(Cufe) ? ClasesDeFacturaDeServicios.Factura : ClasesDeFacturaDeServicios.DocumentoSoporte);
+    }
+
+    /// <summary>Al pasar a documento soporte se quita lo que sólo trae la factura del proveedor: su número, el CUFE y los valores de cabecera.</summary>
+    public Task CambiarClaseAsync(int clase)
+    {
+        if (clase == Clase) return Task.CompletedTask;
+        Clase = clase;
+        Semanal = clase == ClasesDeFacturaDeServicios.DocumentoSoporte && Preparacion?.WeeklyByDefault == true;
+        if (clase == ClasesDeFacturaDeServicios.DocumentoSoporte)
+        {
+            Prefijo = Numero = Cufe = null;
+            DescuentoDeCabecera = CargoDeCabecera = Total = null;
+            CuentaDeDescuento = CuentaDeCargo = null;
+        }
+        MarcarCambio();
+        return Task.CompletedTask;
     }
 
     /// <summary>Las cuentas y los centros de la última vez con este proveedor, sólo en las líneas que no tienen cuenta.</summary>
@@ -404,7 +449,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         IssueDate = Emision ?? default, PostingDate = FechaContable ?? default, DueDate = Vence, IsCredit = ACredito, SupplierIsSelfWithholder = Autorretenedor, BranchPublicId = Sucursal,
         MunicipalityDaneCode = Vacio(Municipio), Description = Vacio(Descripcion), GroupEntryLines = Agrupar, HeaderDiscount = DescuentoDeCabecera ?? 0m, HeaderCharge = CargoDeCabecera ?? 0m,
         Prepaid = Anticipo ?? 0m, Total = Total, DiscountAccountCode = CuentaDeDescuento?.Code, ChargeAccountCode = CuentaDeCargo?.Code, PrepaidAccountCode = CuentaDeAnticipo?.Code,
-        CorrectsPublicId = Corregida?.PublicId, Lines = [.. Lineas.Select(l => l.Pedido())], Withholdings = [.. Retenciones.Select(r => r.Pedido())],
+        CorrectsPublicId = Corregida?.PublicId, CorrectionConceptCode = MotivoDian, IsWeekly = Semanal, Lines = [.. Lineas.Select(l => l.Pedido())], Withholdings = [.. Retenciones.Select(r => r.Pedido())],
     };
 
     private static string? Vacio(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
@@ -434,7 +479,8 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         if (leida.Value is { } d && _cambiosLocales == version) Poner(d);
         else if (leida.Value is { } d2) Doc = d2;
         _cambiosGuardados = version;
-        if (!silencioso) await notification.SuccessAsync("Borrador guardado.");
+        if (g.AddedToWeekly) await notification.InfoAsync("El proveedor ya tenía un documento soporte de esa semana en borrador: las líneas se agregaron allí.");
+        else if (!silencioso) await notification.SuccessAsync("Borrador guardado.");
         if (nueva)
         {
             AvisoDeSalida?.PermitirSalida();
@@ -486,7 +532,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         _claveAnular.Exito();
         PedirMotivo = false;
         await CargarAsync(d.PublicId);
-        await notification.SuccessAsync(a.Voucher is { } v ? $"Anulada: su comprobante quedó reversado con {v}." : "Anulada.");
+        await notification.SuccessAsync(a.PublicId != d.PublicId ? $"Anulado con la nota de ajuste {a.DisplayNumber}." : a.Voucher is { } v ? $"Anulada: su comprobante quedó reversado con {v}." : "Anulada.");
         foreach (var aviso in a.Notices ?? []) await notification.InfoAsync(aviso);
     }
 
