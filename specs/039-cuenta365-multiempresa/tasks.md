@@ -93,14 +93,14 @@ Contratos en [contracts/cuenta-y-finanzas.md](contracts/cuenta-y-finanzas.md); d
 
 ## Fase 5 · Web y app
 
-- [ ] T051 Registro e ingreso con correo; pedir la clave al pasar a la empresa
-- [ ] T052 Mis finanzas: tablero, movimientos, cuentas, categorías, presupuestos y recurrentes
-- [ ] T053 Perfil: correo para ingresar, ligar documento, unir, mantener abierta y eliminar; `/cuenta/eliminar`
-- [ ] T054 App: la sesión personal en el almacén seguro con biometría
-- [ ] T055 [P] Vitest y Playwright
+- [x] T051 Registro e ingreso con correo; pedir la clave al pasar a la empresa
+- [x] T052 Mis finanzas: tablero, movimientos, cuentas, categorías, presupuestos y recurrentes
+- [x] T053 Perfil: correo para ingresar, ligar documento, unir, mantener abierta y eliminar; `/cuenta/eliminar`
+- [x] T054 App: la sesión personal en el almacén seguro con biometría
+- [x] T055 [P] Vitest y Playwright
 
 ## Fase 6 · Cierre
 
-- [ ] T056 Historia, manual, `canal/README.md` y quickstart
+- [x] T056 Historia, manual, `canal/README.md` y quickstart
 - [ ] T057 Suites del ERP y del canal; integración una vez
 - [ ] T058 Demostración al dueño y PR, si lo autoriza

@@ -18,6 +18,18 @@ Revisión del servicio del canal (`canal/api`), de la PWA (`canal/web`) y de la 
 | App: el puente sólo abre la pasarela por https y sólo acepta retornos del host del canal; enlaces entrantes de otro host se ignoran; la credencial del dispositivo sale de `SecureStorage` sólo tras la biometría | Bien | `canal/app/Puente/PuenteDelCanal.cs`, `PaginaPrincipal.cs` |
 | Push: la suscripción de Web Push sólo con endpoint https; los avisos no llevan datos de saldos; un endpoint vencido se revoca | Bien | `internal/avisos`, `internal/mensajeria/push` |
 
+## Cuenta personal y Mis finanzas (feature 039, M2; 2026-12-22)
+
+| Punto | Estado | Dónde |
+|---|---|---|
+| Enumeración: registrarse, ingresar y recuperar con correo responden igual exista o no la cuenta | Bien | `internal/identidad` |
+| Nivel de la sesión: lo decide el servicio por ruta; sin declarar, exige la completa. La personal no sube sola ni con `keepalive`: sólo con la clave | Bien | `internal/identidad/sesion.go` |
+| Mantener abierta: sólo en un equipo de confianza y a pedido; en la app, detrás de la huella o el rostro si el teléfono los tiene | Bien | `internal/identidad`, `canal/app/Puente/PuenteDelCanal.cs` |
+| Aislamiento: toda consulta de finanzas lleva la cuenta de la sesión; un identificador ajeno responde como si no existiera | Bien | `internal/finanzas` (prueba de aislamiento) |
+| Las cifras de la persona no quedan en el almacenamiento, en la dirección ni en la caché del service worker | Bien | `canal/web` (prueba «no quedan en el almacenamiento») |
+| Unir y ligar: se demuestra la otra cuenta con su clave y un código a los datos de ella | Bien | `internal/identidad` |
+| Eliminar: pide la clave, cierra todas las sesiones y borra al vencer el plazo; la constancia que queda no lleva correo ni celular | Bien | `internal/identidad` |
+
 ## Pendientes fuera del código
 
 - Revisión externa (pentest) antes de producción, con el sitio de pruebas de Avalpay.

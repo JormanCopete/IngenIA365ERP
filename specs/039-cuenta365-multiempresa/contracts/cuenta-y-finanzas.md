@@ -22,6 +22,7 @@
 | `POST /auth/login`, `/auth/recovery/start` | no | Aceptan `{email}` en vez del documento |
 | `GET /me` | personal | `account.loginEmailMasked`, `account.hasDocument`, `platformLegalPending`, `personal`, `deletion`, `session.level` |
 | `GET, POST /me/legal` | personal | `{pending[], adultDeclared}`; aceptar con `{acceptances[], adult}` y responde lo mismo |
+| `POST /me/contact` `{field: "email", value}` | completa | También acepta el correo que ya tiene, si le falta confirmarlo para ingresar con él: no hay novedad para la entidad. De otra cuenta: `Canal.Correo.EnUso` |
 | `PUT /session/personal` `{keep}` | completa | Mantener abierta la zona personal en este equipo, si es de confianza (409 `Canal.Sesion.EquipoSinConfianza`) |
 | `POST /session/unlock` `{password}` | personal | Cierra esta sesión y abre una completa |
 | `POST /me/document/start, send, verify, complete` | completa | Liga el documento, como la activación pero sin clave. Si ya tiene cuenta: `{alreadyActive: true}` |
