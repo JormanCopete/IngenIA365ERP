@@ -52,6 +52,6 @@
 ## Fase 7 · Cierre
 
 - [x] T028 Historia, manual, `canal/README.md` y guías de operación
-- [ ] T029 Suites sin contenedores del ERP; `go test`, `vitest`, `lint` y `build` del canal
-- [ ] T030 Integración del canal (Docker), una vez
+- [x] T029 Suites sin contenedores del ERP; `go test`, `vitest`, `lint` y `build` del canal
+- [x] T030 Integración del canal (Docker), una vez
 - [ ] T031 PR hacia `develop`, sin integrar, y demostración al dueño
