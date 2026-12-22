@@ -196,6 +196,14 @@ public sealed class GetMemberAccountStatementQueryHandler(
         var deNotas = await MovimientosDeNotasDeAjuste.TextosAsync(
             leidas.Select(o => new MovimientosDeNotasDeAjuste.OperacionConMedio(o.Id, o.PaymentMeansClass, o.ReceiptMeansReference, o.ReversesOperationId)),
             originalesDeNota, notasDeAjuste, ct);
+        // 2026-12-22 (feature 039, B2): lo que no guarda su mensaje en el movimiento se busca por su operación.
+        var sinMensaje = filas.Where(f => f.Mensaje is null && f.OperacionId is not null).Select(f => f.OperacionId!.Value).ToHashSet();
+        var hechos = await Integration.HechosDeLasOperaciones.DeAsync(db, leidas.Where(o => sinMensaje.Contains(o.Id)).Select(o => o.PublicId).ToList(), ct);
+        if (hechos.Count > 0)
+        {
+            var deOperacion = leidas.Where(o => hechos.ContainsKey(o.PublicId)).ToDictionary(o => o.Id, o => hechos[o.PublicId]);
+            filas = filas.Select(f => f.Mensaje is null && f.OperacionId is { } o && deOperacion.TryGetValue(o, out var m) ? f with { Mensaje = m } : f).ToList();
+        }
         var operaciones = leidas.ToDictionary(o => o.Id,
             o => new OperacionDeExtracto(o.PublicId, o.Number, o.Kind.ToString(), deNotas.GetValueOrDefault(o.Id)));
 

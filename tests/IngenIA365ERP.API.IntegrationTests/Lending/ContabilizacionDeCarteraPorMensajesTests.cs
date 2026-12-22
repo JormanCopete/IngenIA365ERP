@@ -155,6 +155,7 @@ public sealed class ContabilizacionDeCarteraPorMensajesTests(CentralIdentityApiF
 
         // -------------------------- 039 (B2): los movimientos del crédito dicen su comprobante, en una sola consulta --
         var movimientos = (await CarteraE2E.GetAsync(http, admin, $"/api/lending/loans/{credito}/transactions?pageSize=100")).GetProperty("items").EnumerateArray().ToList();
+        movimientos.Should().OnlyContain(m => m.GetProperty("messagePublicId").ValueKind == JsonValueKind.String, "el desembolso también dice su comprobante");
         var mensajes = movimientos.Select(m => m.GetProperty("messagePublicId").GetGuid()).Distinct().ToList();
         var consultados = await CarteraE2E.ConClaveAsync(http, admin, HttpMethod.Post, "/api/accounting/lending/movement-vouchers", new { messages = mensajes });
         consultados.StatusCode.Should().Be(HttpStatusCode.OK, await consultados.Content.ReadAsStringAsync());
@@ -162,8 +163,8 @@ public sealed class ContabilizacionDeCarteraPorMensajesTests(CentralIdentityApiF
         comprobantes.Should().HaveCount(mensajes.Count).And.OnlyContain(c => c.GetProperty("state").GetInt32() == 1 && c.GetProperty("canOpen").GetBoolean());
         comprobantes.Select(c => c.GetProperty("documentPublicId").GetGuid()).Should().Contain([documentoDs, ca]);
         var numeroDelCredito = (await CarteraE2E.GetAsync(http, admin, $"/api/lending/loans/{credito}")).GetProperty("number").GetString();
-        var suyas = await CarteraE2E.GetAsync(http, admin, $"/api/accounting/lending/movement-vouchers/{ca}?product={numeroDelCredito}");
-        suyas.GetProperty("ownBy").GetString().Should().Be("Product", "la cuenta de interés lleva el número del crédito como documento cruce");
+        var suyas = await CarteraE2E.GetAsync(http, admin, $"/api/accounting/lending/movement-vouchers/{ca}?product={numeroDelCredito}&person={persona}");
+        suyas.GetProperty("ownBy").GetString().Should().Be("Person", "la cuenta de interés de este plan exige tercero, no documento cruce: las líneas se reconocen por la persona");
         suyas.GetProperty("ownLines").GetInt32().Should().BeLessThan(suyas.GetProperty("allLines").GetInt32());
 
         // ----------------------- el pago contra el hueco con «Bloquear»: el contrato lo rechaza con su código (A8 = «Bloquear todo») --

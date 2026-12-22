@@ -65,7 +65,7 @@ public sealed class ComprobantesDeLosMovimientos(
     /// </summary>
     public static TextoDelComprobante Texto(IReadOnlyList<Guid> mensajes, IReadOnlyDictionary<Guid, ComprobanteContableDelMovimientoDto> porMensaje)
     {
-        if (mensajes.Count == 0) return new("No aplica", "Es un saldo cargado: contablemente va en los saldos de apertura.", []);
+        if (mensajes.Count == 0) return new("No aplica", "No pasó a Contabilidad como movimiento: lo cargado del sistema anterior va en los saldos de apertura.", []);
         var suyos = mensajes.Select(m => porMensaje.GetValueOrDefault(m)).OfType<ComprobanteContableDelMovimientoDto>().ToList();
         var pendientes = suyos.Where(c => c.State == ComprobanteContableDelMovimientoDto.Pendiente).ToList();
         var comprobantes = suyos.Where(c => c.State == ComprobanteContableDelMovimientoDto.EnComprobante && c.DocumentPublicId is not null)

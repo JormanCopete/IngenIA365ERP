@@ -39,7 +39,7 @@ public class DevolucionDeFacturaAnteriorTests(CentralIdentityApiFixture fx)
     [Fact]
     public async Task Se_devuelve_contra_una_factura_anterior_y_su_nota_la_cubre()
     {
-        var esc = await EscenarioDeInventario.PrepararAsync(fx, "compras");
+        var esc = await EscenarioDeInventario.PrepararAsync(fx, "devant");
         using var http = fx.CreateClient();
         await ConTesoreriaAsync(esc.Coop.TenantPublicId);
         var proveedor = await Accounting.ContabilidadE2E.CrearPersonaAsync(http, esc.Admin, "ProveedorAnterior");
