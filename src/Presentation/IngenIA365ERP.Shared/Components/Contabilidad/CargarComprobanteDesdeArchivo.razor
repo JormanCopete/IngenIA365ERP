@@ -1,0 +1,314 @@
+@using IngenIA365ERP.Shared.Services.Cartera
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@using IngenIA365ERP.Shared.Services.Http
+@using IngenIA365ERP.Shared.Services.Inventario
+@using IngenIA365ERP.Shared.Services.Nomina
+@inject ContabilidadClient Contabilidad
+@inject InventarioClient Importaciones
+@inject INotificationService Notification
+@inject NavigationManager Navigation
+@inject DescargaDeArchivos Descargas
+@using IngenIA365ERP.Shared.Components.Reportes
+
+@* Feature 038 (pedido del dueño): «Cargar desde archivo» en Comprobantes. El tipo, la fecha y la descripción se eligen aquí y las líneas vienen en el
+   archivo. «Revisar» no guarda nada y dice los errores línea por línea; «Cargar como borrador» sólo se puede con la revisión sin errores de lo mismo que
+   se va a cargar: cualquier cambio la borra. El servidor vuelve a validar todo al cargar. En release va con los controles de hoy, sin el kit de la 036. *@
+<SfButton CssClass="e-outline" IconCss="e-icons e-upload-1" OnClick="@AbrirAsync">Cargar desde archivo</SfButton>
+
+<SfDialog Visible="@_visible" VisibleChanged="@(v => { if (!_trabajando) _visible = v; })" Header="Cargar comprobante desde archivo" Width="min(1100px, 96vw)" IsModal="true"
+          ShowCloseIcon="@(!_trabajando)" CloseOnEscape="@(!_trabajando)">
+    <DialogTemplates>
+        <Content>
+            @if (_visible)
+            {
+                <IndicadorDeCarga Cargando="@_abriendo.Activa">
+                    <div class="carga-desde-archivo">
+                        @if (_error is not null) { <div class="aviso aviso-error" role="alert">@_error</div> }
+                        <div class="form-grid">
+                            <label class="campo">Tipo de comprobante *
+                                <select class="e-input" value="@(_tipo ?? "")" disabled="@_trabajando" @onchange="@(e => Cambiar(() => _tipo = e.Value?.ToString()))">
+                                    <option value="">Elija…</option>
+                                    @foreach (var t in _tipos) { <option value="@t.Code">@t.Name</option> }
+                                </select>
+                            </label>
+                            <label class="campo">Fecha *
+                                <input class="e-input" type="date" value="@(_fecha?.ToString("yyyy-MM-dd"))" disabled="@_trabajando"
+                                       @onchange="@(e => Cambiar(() => _fecha = DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null))" />
+                            </label>
+                            <label class="campo campo-ancho">Descripción *
+                                <input class="e-input" type="text" maxlength="200" placeholder="Qué registra el comprobante" value="@_descripcion" disabled="@_trabajando"
+                                       @oninput="@(e => Cambiar(() => _descripcion = e.Value?.ToString()))" />
+                            </label>
+                        </div>
+                        <div class="info-card">
+                            <div class="toolbar">
+                                <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_descargando" OnClick="@DescargarPlantillaAsync">Descargar la plantilla</SfButton>
+                                <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_descargando" OnClick="@DescargarGuiaAsync">Guía en PDF</SfButton>
+                            </div>
+                            @if (_guia is { } guia)
+                            {
+                                <details>
+                                    <summary>Cómo se llena el archivo</summary>
+                                    <ol>
+                                        @foreach (var paso in guia.Steps) { <li>@paso</li> }
+                                    </ol>
+                                    <div class="tabla-desplazable">
+                                        <table class="data-grid">
+                                            <thead><tr><th>Columna</th><th>¿Obligatoria?</th><th>Qué admite</th><th>Ejemplo</th></tr></thead>
+                                            <tbody>
+                                                @foreach (var c in guia.Columns) { <tr><td>@c.Name</td><td>@(c.Required ? "Sí" : "No")</td><td>@c.Rules</td><td>@c.Example</td></tr> }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </details>
+                            }
+                            @* Al pulsarlo se vacía: el navegador no avisa si se vuelve a elegir el mismo nombre, que es lo normal al corregirlo. *@
+                            <label class="campo">El archivo (.xlsx, .csv o .txt)
+                                <InputFile @key="_vez" OnChange="@ElegirAsync" accept=".xlsx,.csv,.txt" onclick="this.value = null" disabled="@_trabajando" />
+                            </label>
+                            @if (_archivo is not null) { <p class="texto-tenue">Elegido: <b>@_archivo</b>. Si lo corrige, vuelva a elegirlo.</p> }
+                        </div>
+
+                        @if (_revision is { } r)
+                        {
+                            <div class="aviso @(r.Valid ? "aviso-ok" : "aviso-error")" role="status">
+                                @if (r.Valid) { <text>El archivo está bien: @_lineas.Count líneas. Ya lo puede cargar como borrador.</text> }
+                                else { <text>El archivo tiene @(r.TotalErrors == 1 ? "un error" : $"{r.TotalErrors} errores"): corríjalo y vuelva a elegirlo. No se guardó nada.</text> }
+                            </div>
+                            <p>
+                                <b>@_lineas.Count</b> líneas · débitos <b>@_debitos.ToString("N2")</b> · créditos <b>@_creditos.ToString("N2")</b> · diferencia
+                                <b>@((_debitos - _creditos).ToString("N2"))</b>
+                            </p>
+                            @foreach (var e in r.Errors.Where(e => e.Row == 0)) { <div class="aviso aviso-error">@NombreDe(e.Column): @e.Message</div> }
+                            @foreach (var a in r.Warnings.Where(a => a.Row == 0)) { <div class="aviso aviso-alerta">@a.Message</div> }
+                            @if (r.TotalErrors > r.Errors.Count)
+                            {
+                                <div class="aviso aviso-alerta">Aquí van los primeros @r.Errors.Count errores; todos están en la revisión en Excel.</div>
+                            }
+                            @if (_lineas.Count > 0)
+                            {
+                                <div class="toolbar">
+                                    <label class="campo-check"><input type="checkbox" checked="@_soloErrores" @onchange="@(e => { _soloErrores = e.Value is true; _pagina = 1; })" /> Sólo con errores</label>
+                                    <SfButton CssClass="e-outline e-small" IconCss="e-icons e-export-excel" Disabled="@_descargando" OnClick="@RevisionEnExcelAsync">Revisión en Excel</SfButton>
+                                </div>
+                                <div class="tabla-desplazable">
+                                    <table class="data-grid">
+                                        <thead>
+                                            <tr><th title="El número de la fila en el archivo">Fila</th><th>Estado</th><th>Cuenta</th><th>Tercero</th><th>Detalle</th><th class="numero">Débito</th><th class="numero">Crédito</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (Filtradas.Count == 0) { <tr><td colspan="7" class="texto-tenue">Ninguna línea tiene errores.</td></tr> }
+                                            @foreach (var l in Pagina)
+                                            {
+                                                <tr @key="l.Row" class="@(l.Status != "Ok" ? "fila-alerta" : null)">
+                                                    <td>@l.Row</td><td>@EstadoDe(l.Status)</td><td>@l.Account @l.AccountName</td><td>@l.ThirdParty</td><td>@l.Detail</td>
+                                                    <td class="numero">@l.Debit?.ToString("N2")</td><td class="numero">@l.Credit?.ToString("N2")</td>
+                                                </tr>
+                                                @if (_mensajes.TryGetValue(l.Row, out var mensajes))
+                                                {
+                                                    <tr>
+                                                        <td colspan="7">
+                                                            @foreach (var m in mensajes) { <div class="@(m.EsError ? "texto-peligro" : "texto-alerta")"><b>@NombreDe(m.Columna)</b>: @m.Texto</div> }
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <PaginadorDeFilas Total="@Filtradas.Count" @bind-Pagina="_pagina" @bind-Tamano="_tamano" />
+                            }
+                        }
+                    </div>
+                </IndicadorDeCarga>
+            }
+        </Content>
+        <FooterTemplate>
+            <SfButton CssClass="e-flat" Disabled="@_trabajando" OnClick="@(() => _visible = false)">Cerrar</SfButton>
+            <SfButton CssClass="@(PuedeCargar ? "e-outline" : "e-primary")" IconCss="e-icons e-check" Disabled="@(!PuedeRevisar)" OnClick="@RevisarAsync">Revisar</SfButton>
+            <SfButton CssClass="@(PuedeCargar ? "e-primary" : "e-outline")" IconCss="e-icons e-upload-1" Disabled="@(!PuedeCargar)" OnClick="@CargarAsync">Cargar como borrador</SfButton>
+        </FooterTemplate>
+    </DialogTemplates>
+</SfDialog>
+
+@code {
+    /// <summary>El tope del servidor.</summary>
+    private const long MaximoDeBytes = 16L * 1024 * 1024;
+
+    private sealed record Mensaje(string Columna, string Texto, bool EsError);
+
+    private readonly EstadoDeCarga _abriendo = new();
+    private bool _visible, _trabajando, _descargando, _soloErrores;
+    private string? _error;
+    private IReadOnlyList<TipoComprobanteDto> _tipos = [];
+    private GuiaDePlantillaDto? _guia;
+
+    private string? _tipo, _descripcion;
+    private DateOnly? _fecha;
+    private string? _archivo;
+    private byte[]? _contenido;
+    private int _vez;
+
+    private ResultadoDeImportacionDto? _revision;
+    private List<LineaDeArchivoDto> _lineas = [];
+    private Dictionary<int, List<Mensaje>> _mensajes = [];
+    private decimal _debitos, _creditos;
+    private int _pagina = 1, _tamano = TamanoDePaginaRecordado.PorDefecto;
+    private ClaveDeOperacion _claveDeRevision = new(), _claveDeCarga = new();
+
+    private bool PuedeRevisar => !_trabajando && _contenido is not null && !string.IsNullOrEmpty(_tipo) && _fecha is not null && !string.IsNullOrWhiteSpace(_descripcion);
+
+    private bool PuedeCargar => PuedeRevisar && _revision is { Valid: true };
+
+    private List<LineaDeArchivoDto> Filtradas => _soloErrores ? _lineas.Where(l => l.Status == "Error").ToList() : _lineas;
+
+    private IEnumerable<LineaDeArchivoDto> Pagina => Filtradas.Skip((_pagina - 1) * _tamano).Take(_tamano);
+
+    private Dictionary<string, string> Campos => new() { ["voucherType"] = _tipo ?? "", ["date"] = _fecha?.ToString("yyyy-MM-dd") ?? "", ["description"] = _descripcion?.Trim() ?? "" };
+
+    private async Task AbrirAsync()
+    {
+        _tipo = _descripcion = _error = null;
+        _fecha = DateOnly.FromDateTime(DateTime.Now);
+        QuitarElArchivo();
+        _visible = true;
+        using var carga = _abriendo.Iniciar();
+        if (_tipos.Count == 0)
+        {
+            var tipos = await Contabilidad.ListarTiposDeComprobanteAsync();
+            if (tipos.IsSuccess && tipos.Value is { } todos) _tipos = todos.Where(t => t is { IsActive: true, Usage: "Manual" }).Select(t => t with { Name = $"{t.Code} · {t.Name}" }).ToList();
+            else _error = tipos.ErrorMessage ?? "No se pudieron leer los tipos de comprobante.";
+        }
+        if (_tipos.Count == 1) _tipo = _tipos[0].Code;
+        if (_guia is null)
+        {
+            var guia = await Contabilidad.GuiaDelArchivoDeComprobanteAsync();
+            if (guia.IsSuccess) _guia = guia.Value;
+            else _error ??= guia.ErrorMessage ?? "No se pudo leer la guía de la plantilla.";
+        }
+    }
+
+    /// <summary>Lo revisado ya no es lo que se cargaría.</summary>
+    private void Cambiar(System.Action cambio)
+    {
+        cambio();
+        QuitarLaRevision();
+    }
+
+    private void QuitarLaRevision()
+    {
+        _revision = null;
+        _lineas = [];
+        _mensajes = [];
+        _pagina = 1;
+        _soloErrores = false;
+        _error = null;
+    }
+
+    private void QuitarElArchivo()
+    {
+        QuitarLaRevision();
+        _archivo = null;
+        _contenido = null;
+        _vez++;
+    }
+
+    private async Task ElegirAsync(InputFileChangeEventArgs e)
+    {
+        QuitarLaRevision();
+        _archivo = null;
+        _contenido = null;
+        _claveDeRevision = new();
+        _claveDeCarga = new();
+        try
+        {
+            if (e.File.Size > MaximoDeBytes) { _error = "El archivo pesa más de 16 MB: pártalo en varios comprobantes."; return; }
+            using var ms = new MemoryStream();
+            await e.File.OpenReadStream(MaximoDeBytes).CopyToAsync(ms);
+            _archivo = e.File.Name;
+            _contenido = ms.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or JSException)
+        {
+            _error = "No se pudo leer el archivo: ciérrelo en Excel y vuelva a elegirlo.";
+        }
+    }
+
+    private Task RevisarAsync() => TrabajarAsync(async () =>
+    {
+        var r = await Importaciones.RevisarPlantillaAsync(ContabilidadClient.RutaDelArchivoDeComprobante, _archivo!, _contenido!, null, _claveDeRevision, campos: Campos);
+        _claveDeRevision = new();
+        if (r.ComoImportacion() is { } revision) Mostrar(revision);
+        else _error = r.ErrorMessage ?? "No se pudo revisar el archivo.";
+    });
+
+    private Task CargarAsync() => TrabajarAsync(async () =>
+    {
+        var r = await Importaciones.AplicarPlantillaAsync(ContabilidadClient.RutaDelArchivoDeComprobante, _archivo!, _contenido!, null, _claveDeCarga, campos: Campos);
+        if (r is { IsSuccess: true, Value: { Applied: true } cargado })
+        {
+            _claveDeCarga.Exito();
+            _visible = false;
+            await Notification.SuccessAsync($"Se cargaron {_lineas.Count} líneas en un borrador. Verifíquelo y contabilícelo.");
+            Navigation.NavigateTo(cargado.ExtraComo<Guid?>("draftPublicId") is { } borrador ? $"/contabilidad/comprobantes/{borrador}" : "/contabilidad/comprobantes");
+            return;
+        }
+        // Algo cambió desde la revisión (se cerró el período, se inactivó una cuenta): no se guardó nada y se ve qué fue.
+        if (r.ComoImportacion() is { } revision) Mostrar(revision);
+        else _error = r.ErrorMessage ?? "No se pudo cargar el archivo.";
+    });
+
+    private async Task TrabajarAsync(Func<Task> hacer)
+    {
+        if (!PuedeRevisar) return;
+        _trabajando = true;
+        _error = null;
+        try { await hacer(); }
+        finally { _trabajando = false; }
+    }
+
+    private void Mostrar(ResultadoDeImportacionDto revision)
+    {
+        QuitarLaRevision();
+        _revision = revision;
+        _lineas = revision.ExtraComo<List<LineaDeArchivoDto>>("lines") ?? [];
+        _debitos = revision.ExtraComo<decimal>("totalDebit");
+        _creditos = revision.ExtraComo<decimal>("totalCredit");
+        _mensajes = revision.Errors.Select(e => (e.Row, Mensaje: new Mensaje(e.Column, e.Message, true)))
+            .Concat(revision.Warnings.Select(a => (a.Row, Mensaje: new Mensaje(a.Column, a.Message, false))))
+            .Where(m => m.Row > 0).GroupBy(m => m.Row).ToDictionary(g => g.Key, g => g.Select(m => m.Mensaje).ToList());
+        _soloErrores = _lineas.Any(l => l.Status == "Error");
+    }
+
+    private Task RevisionEnExcelAsync() => GuardarAsync(() =>
+        Importaciones.RevisionEnExcelAsync(ContabilidadClient.RutaDelArchivoDeComprobante, _archivo!, _contenido!, null, new ClaveDeOperacion(), campos: Campos));
+
+    private Task DescargarPlantillaAsync() => GuardarAsync(() => Importaciones.DescargarPlantillaAsync(ContabilidadClient.RutaDelArchivoDeComprobante, false));
+
+    private Task DescargarGuiaAsync() => GuardarAsync(() => Contabilidad.GuiaDelArchivoDeComprobanteEnPdfAsync());
+
+    private async Task GuardarAsync(Func<Task<InvitationApiResult<ArchivoDescargado>>> pedir)
+    {
+        if (_descargando) return;
+        _descargando = true;
+        try
+        {
+            var r = await pedir();
+            if (r is { IsSuccess: true, Value: { } archivo }) await Descargas.GuardarAsync(archivo.Nombre, archivo.TipoContenido, archivo.Contenido);
+            else await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo descargar el archivo.");
+        }
+        finally { _descargando = false; }
+    }
+
+    private static string EstadoDe(string estado) => estado switch { "Ok" => "Correcta", "Warning" => "Con aviso", _ => "Con error" };
+
+    /// <summary>La columna como se llama en la plantilla, y lo que se elige en la ventana, por su rótulo.</summary>
+    private static string NombreDe(string columna) => columna switch
+    {
+        "tipo" => "Tipo de comprobante",
+        "fecha" => "Fecha",
+        "descripcion" => "Descripción",
+        "archivo" => "Archivo",
+        _ => columna,
+    };
+}
