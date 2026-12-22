@@ -13,6 +13,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
@@ -51,8 +52,8 @@ func NuevosDocumentos(e DocumentosDelERP, logger *slog.Logger) *Documentos {
 
 // Registrar pone las rutas, acotadas a la cooperativa elegida.
 func (d *Documentos) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
-	m.Manejar("GET /api/v1/documents", acotada(http.HandlerFunc(d.listar)))
-	m.Manejar("POST /api/v1/documents", acotada(http.HandlerFunc(d.emitir)))
+	m.Manejar("GET /api/v1/documents", acotada(opciones.Con(d.listar, opciones.Documentos)))
+	m.Manejar("POST /api/v1/documents", acotada(opciones.Con(d.emitir, opciones.Documentos)))
 }
 
 func (d *Documentos) alcance(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {

@@ -21,6 +21,7 @@ import (
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/pasarela"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
@@ -122,12 +123,16 @@ type Registrador interface {
 	Manejar(patron string, h http.Handler)
 }
 
-// Registrar pone las rutas del asociado (dentro de la cooperativa elegida) y el webhook de la pasarela.
+// Registrar pone las rutas del asociado (dentro de la cooperativa elegida) y el webhook de la pasarela. Un pago ya hecho se consulta y da su
+// comprobante aunque la cooperativa haya apagado los pagos: puede estar pendiente en la pasarela (feature 039, FR-015).
 func (s *Servicio) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
 	m.Manejar("POST /api/v1/payments", acotada(http.HandlerFunc(s.crear)))
 	m.Manejar("GET /api/v1/payments/{id}", acotada(http.HandlerFunc(s.consultar)))
-	m.Manejar("GET /api/v1/payments", acotada(http.HandlerFunc(s.historial)))
-	m.Manejar("GET /api/v1/payments/pending", acotada(http.HandlerFunc(s.pendientes)))
+	verPagos := func(h http.HandlerFunc) http.Handler {
+		return acotada(opciones.Con(h, opciones.Pagos, opciones.Pagar, opciones.ServiciosDelVehiculo))
+	}
+	m.Manejar("GET /api/v1/payments", verPagos(s.historial))
+	m.Manejar("GET /api/v1/payments/pending", verPagos(s.pendientes))
 	m.Manejar("GET /api/v1/payments/{id}/receipt", acotada(http.HandlerFunc(s.comprobante)))
 	m.Manejar("POST /webhooks/placetopay/{siteId}", http.HandlerFunc(s.webhook))
 }

@@ -112,7 +112,7 @@ func (q *Queries) ListPushSubscriptions(ctx context.Context, accountID uuid.UUID
 }
 
 const listTenantsWithDueReminders = `-- name: ListTenantsWithDueReminders :many
-SELECT id, tenant_public_id, channel_code, display_name, brand, support, inactivity_minutes, sms_enabled, erp_base_url, is_enabled, enablements_cursor, last_sync_at, created_at, updated_at, last_reconcile_at, payment_session_minutes, require_otp_to_pay, due_reminder_days FROM tenants WHERE is_enabled AND due_reminder_days > 0 ORDER BY id
+SELECT id, tenant_public_id, channel_code, display_name, brand, support, inactivity_minutes, sms_enabled, erp_base_url, is_enabled, enablements_cursor, last_sync_at, created_at, updated_at, last_reconcile_at, payment_session_minutes, require_otp_to_pay, due_reminder_days, options FROM tenants WHERE is_enabled AND due_reminder_days > 0 ORDER BY id
 `
 
 func (q *Queries) ListTenantsWithDueReminders(ctx context.Context) ([]Tenant, error) {
@@ -143,6 +143,7 @@ func (q *Queries) ListTenantsWithDueReminders(ctx context.Context) ([]Tenant, er
 			&i.PaymentSessionMinutes,
 			&i.RequireOtpToPay,
 			&i.DueReminderDays,
+			&i.Options,
 		); err != nil {
 			return nil, err
 		}

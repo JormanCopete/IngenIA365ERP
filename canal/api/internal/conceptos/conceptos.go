@@ -12,6 +12,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/contexto"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/sobre"
 )
 
@@ -62,12 +63,12 @@ func Nuevo(lector LectorDelERP, logger *slog.Logger) *Servicio {
 }
 
 // Registrar pone las rutas. acotada es el envoltorio que exige sesión con cooperativa elegida y deja en el contexto la
-// cooperativa y la persona (identidad.Servicio.Acotada).
+// cooperativa, la persona y sus opciones (identidad.Servicio.Acotada). Los textos legales no dependen de ninguna opción.
 func (s *Servicio) Registrar(m Registrador, acotada func(http.Handler) http.Handler) {
-	m.Manejar("GET /api/v1/payables", acotada(http.HandlerFunc(s.listar)))
-	m.Manejar("POST /api/v1/payables/simulate", acotada(http.HandlerFunc(s.simular)))
+	m.Manejar("GET /api/v1/payables", acotada(opciones.Con(s.listar, opciones.Productos, opciones.Pagar)))
+	m.Manejar("POST /api/v1/payables/simulate", acotada(opciones.Con(s.simular, opciones.Pagar)))
 	m.Manejar("GET /api/v1/legal/{kind}", acotada(http.HandlerFunc(s.textosLegales)))
-	m.Manejar("GET /api/v1/vehicle-services", acotada(http.HandlerFunc(s.servicios)))
+	m.Manejar("GET /api/v1/vehicle-services", acotada(opciones.Con(s.servicios, opciones.ServiciosDelVehiculo)))
 }
 
 // LectorDeServicios da el catálogo de servicios del vehículo (feature 033; lo cumple *erp.Cliente).

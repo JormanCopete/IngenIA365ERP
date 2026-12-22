@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/db/gen"
 	"github.com/jormancopete/ingenia365erp/canal/api/internal/erp"
+	"github.com/jormancopete/ingenia365erp/canal/api/internal/opciones"
 )
 
 // T133 (FR-012): una vez al día el canal pregunta al ERP de cada cooperativa con aviso de cuota próxima las cuotas que vencen en
@@ -54,6 +56,14 @@ func (t *TrabajadorDeRecordatorios) Recordar(ctx context.Context) (int, error) {
 	encolados := 0
 	var fallas []string
 	for _, c := range cooperativas {
+		ofrecidas, err := opciones.Leer(c.Options)
+		if err != nil {
+			return encolados, err
+		}
+		invitacion := ""
+		if slices.Contains(opciones.Codigos(ofrecidas), opciones.Pagar) {
+			invitacion = " Puedes pagarla en Cuenta365."
+		}
 		cuotas, err := t.ERP.CuotasProximas(ctx, c.TenantPublicID, int(c.DueReminderDays))
 		if err != nil {
 			fallas = append(fallas, c.DisplayName)
@@ -69,7 +79,7 @@ func (t *TrabajadorDeRecordatorios) Recordar(ctx context.Context) (int, error) {
 			}
 			if _, err := t.Encolador.Insert(ctx, ArgsEnviarAviso{
 				Cuenta: cuenta.ID, Clase: CuotaProxima, Titulo: "Tu cuota vence pronto",
-				Cuerpo: fmt.Sprintf("%s: %s vence el %s en %s. Puedes pagarla en el canal.", cuota.Descripcion, Pesos(cuota.Valor), Fecha(cuota.Vence), c.DisplayName),
+				Cuerpo: fmt.Sprintf("%s: %s vence el %s en %s.%s", cuota.Descripcion, Pesos(cuota.Valor), Fecha(cuota.Vence), c.DisplayName, invitacion),
 				URL:    t.Publico + "/cooperativa", Llave: "cuota:" + c.TenantPublicID.String() + ":" + cuota.Clave + ":" + cuota.Vence,
 			}, nil); err != nil {
 				return encolados, err
