@@ -74,7 +74,7 @@ src/Core/IngenIA365ERP.Application/Platform/ChannelOptions/            maestro: 
 src/Infrastructure/…/Configurations + migraciones en par (Application y Admin)
 src/Presentation/IngenIA365ERP.API/Endpoints/{Channel,CanalServicio,Saas}
 src/Presentation/IngenIA365ERP.Shared/Pages/Canal/Opciones.razor
-src/Presentation/IngenIA365ERP.Shared/Pages/Saas/OpcionesDeCuenta365.razor
+src/Presentation/IngenIA365ERP.Shared/Pages/Security/MasterCuenta365.razor
 
 canal/api/migrations/00008_opciones.sql
 canal/api/internal/opciones/        lectura, herencia, comprobación y rutas

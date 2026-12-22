@@ -97,6 +97,17 @@ public sealed class CanalAdminClient(HttpClient http, CentralAuthClient auth)
         Enviar<IReadOnlyList<LineaParaElCanalDto>>(HttpMethod.Get, ConQuery("/api/lending/lines",
             Query(("nature", naturaleza), ("depositClass", claseDeCaptacion))), null, null, ct);
 
+    // ------------------------------------------------------------------------------------- opciones de Cuenta365 --
+
+    /// <summary>Las opciones de la empresa en el orden del menú, con lo que le falta a cada una para verse (feature 039).</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<OpcionDeEmpresaDto>>> OpcionesAsync(CancellationToken ct = default) =>
+        Enviar<IReadOnlyList<OpcionDeEmpresaDto>>(HttpMethod.Get, $"{Base}/options", null, null, ct);
+
+    /// <summary>Guarda la lista entera, en el orden en que va. Un enlace o una página que no venga se retira.</summary>
+    public Task<ResultadoDeInventario<IReadOnlyList<OpcionDeEmpresaDto>>> GuardarOpcionesAsync(IReadOnlyList<OpcionDeEmpresaRequest> opciones, ClaveDeOperacion clave,
+        CancellationToken ct = default) =>
+        Enviar<IReadOnlyList<OpcionDeEmpresaDto>>(HttpMethod.Put, $"{Base}/options", new { options = opciones }, clave, ct);
+
     // ------------------------------------------------------------------------------------------- habilitaciones --
 
     /// <summary>Las habilitaciones por página; <paramref name="estado"/> por nombre (<c>Enabled</c>, <c>Disabled</c>), <paramref name="texto"/> busca en documento y nombres.</summary>

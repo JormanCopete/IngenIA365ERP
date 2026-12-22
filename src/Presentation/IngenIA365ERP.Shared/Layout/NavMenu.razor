@@ -941,11 +941,14 @@
             </NavMenuSubgroup>
         </NavMenuGroup>
 
-        @* Feature 021, US1 (T054): el canal digital de los asociados. El grupo sólo aparece a quien tiene algún permiso del canal. *@
-        <PermissionGate Required="Channel.Settings.View" AnyOf="@(new[] { "Channel.Settings.Manage", "Channel.Destinations.Manage", "Channel.Enablements.View", "Channel.Enablements.Manage", "Channel.Support.View", "Channel.Support.Manage", "Channel.Metrics.View" })">
+        @* Features 021 (T054, T122) y 039 (opciones de Cuenta365): el canal digital de los asociados. Sólo aparece a quien tiene algún permiso del canal. *@
+        <PermissionGate Required="Channel.Settings.View" AnyOf="@(new[] { "Channel.Settings.Manage", "Channel.Options.View", "Channel.Options.Manage", "Channel.Destinations.Manage", "Channel.Enablements.View", "Channel.Enablements.Manage", "Channel.Support.View", "Channel.Support.Manage", "Channel.Metrics.View" })">
             <NavMenuGroup Icon="e-link" Title="Canal digital" Expanded="SidebarOpen">
                 <PermissionGate Required="Channel.Settings.View" AnyOf="@(new[] { "Channel.Settings.Manage" })">
                     <NavLink href="/canal/configuracion" class="nav-subitem">Configuración</NavLink>
+                </PermissionGate>
+                <PermissionGate Required="Channel.Options.View" AnyOf="@(new[] { "Channel.Options.Manage" })">
+                    <NavLink href="/canal/opciones" class="nav-subitem">Opciones de Cuenta365</NavLink>
                 </PermissionGate>
                 <PermissionGate Required="Channel.Destinations.Manage" AnyOf="@(new[] { "Channel.Settings.View" })">
                     <NavLink href="/canal/destinos" class="nav-subitem">Destinos de pago</NavLink>
@@ -956,7 +959,6 @@
                 <PermissionGate Required="Channel.Enablements.View" AnyOf="@(new[] { "Channel.Enablements.Manage" })">
                     <NavLink href="/canal/habilitaciones" class="nav-subitem">Habilitaciones</NavLink>
                 </PermissionGate>
-                @* US12 (T122): atención al asociado (con el reverso, US7) e indicadores. *@
                 <PermissionGate Required="Channel.Support.View" AnyOf="@(new[] { "Channel.Support.Manage" })">
                     <NavLink href="/canal/atencion" class="nav-subitem">Atención</NavLink>
                 </PermissionGate>
@@ -1223,14 +1225,12 @@
                 <OpcionPermitida Ruta="/admin/valores-nacionales">
                     <NavLink href="/admin/valores-nacionales" class="nav-subitem">Valores nacionales</NavLink>
                 </OpcionPermitida>
-                @* Feature 020 (US1): los módulos habilitables por cooperativa. *@
+                @* Por cooperativa: módulos (020, US1), conectores (020, US7) y opciones de la app de asociados con sus zonas (039). *@
                 <NavLink href="/saas/modulos" class="nav-subitem">Módulos por cooperativa</NavLink>
-                @* Feature 020 (US7): los conectores externos que define el maestro. *@
                 <NavLink href="/saas/conectores" class="nav-subitem">Conectores externos</NavLink>
-                @* Vive en la base administrativa y lo gestiona el maestro: es el
-                   contenido del panel del login, que se sirve antes de elegir
-                   cooperativa. Por eso está aquí y no sólo en Administracion,
-                   que el maestro no ve. *@
+                <NavLink href="/saas/cuenta365" class="nav-subitem">Cuenta365</NavLink>
+                @* Vive en la base administrativa y lo gestiona el maestro: es el contenido del panel del login, que se sirve antes de elegir
+                   cooperativa. Por eso está aquí y no sólo en Administracion, que el maestro no ve. *@
                 <NavLink href="/administracion/promociones" class="nav-subitem">Contenido promocional</NavLink>
             </NavMenuGroup>
         }

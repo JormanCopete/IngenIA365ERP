@@ -45,13 +45,13 @@
 
 ## Fase 6 · Pantallas del ERP
 
-- [ ] T025 `/canal/opciones` con el kit
-- [ ] T026 `/saas/cuenta365` (maestro) con el kit
-- [ ] T027 Menú, `MapaDelMenu.g.cs` y permisos
+- [x] T025 `/canal/opciones` con el kit
+- [x] T026 `/saas/cuenta365` (maestro) con el kit
+- [x] T027 Menú, `MapaDelMenu.g.cs` y permisos
 
 ## Fase 7 · Cierre
 
-- [ ] T028 Historia, manual, `canal/README.md` y guías de operación
+- [x] T028 Historia, manual, `canal/README.md` y guías de operación
 - [ ] T029 Suites sin contenedores del ERP; `go test`, `vitest`, `lint` y `build` del canal
 - [ ] T030 Integración del canal (Docker), una vez
 - [ ] T031 PR hacia `develop`, sin integrar, y demostración al dueño

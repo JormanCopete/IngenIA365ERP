@@ -1,9 +1,9 @@
 # Canal digital — la app de tiendas (feature 021, US11)
 
-La app del canal del asociado (`canal/app`, .NET 10 MAUI) es **la misma PWA** (`canal/web`, build en modo «app») dentro de un
+La app de asociados, **Cuenta365** (`canal/app`, .NET 10 MAUI) es **la misma PWA** (`canal/web`, build en modo «app») dentro de un
 HybridWebView, con un puente que da lo que el navegador no da: biometría, almacenamiento seguro, la pasarela en el navegador del
 sistema con retorno por App Link / Universal Link, notificaciones por FCM y guardar o compartir PDF. Es otra app que la de
-funcionarios: `ApplicationId` **`com.ingenia365.canal`**, otra firma.
+funcionarios: `ApplicationId` **`com.ingenia365.cuenta365`**, otra firma.
 
 **Este repositorio es público**: ninguna llave de firma, perfil de aprovisionamiento, `google-services.json`,
 `GoogleService-Info.plist` ni cuenta de servicio va al repositorio ni al CI público. Todo eso vive en el equipo de quien publica (o en
@@ -19,14 +19,14 @@ un almacén de secretos privado) y la publicación es **manual**.
 ## Antes de la primera publicación
 
 1. **Cuentas de desarrollador** a nombre de la empresa: Google Play Console y Apple Developer Program (equipo y `TEAMID`).
-2. **Firebase** (para los avisos en el teléfono): un proyecto, una app Android `com.ingenia365.canal` y una iOS con el mismo bundle; la
+2. **Firebase** (para los avisos en el teléfono): un proyecto, una app Android `com.ingenia365.cuenta365` y una iOS con el mismo bundle; la
    llave APNs de Apple cargada en Firebase. Bajar `google-services.json` y `GoogleService-Info.plist` a `canal/app/Platforms/Android/` y
    `canal/app/Platforms/iOS/` (git los ignora). La cuenta de servicio para el servidor del canal va al secreto
    `CANAL_FCM_CUENTA_DE_SERVICIO` del ambiente (nunca al repositorio).
 3. **Firma de Android**: un keystore de subida (`*.jks`, fuera del repositorio) y la firma de apps de Google Play. La huella SHA-256
    del certificado **con que Google firma** (Play Console → Integridad de la app) va a `CANAL_ANDROID_HUELLAS` del canal; sin ella, Android
    no verifica los App Links y el retorno de la pasarela abre el navegador en vez de la app.
-4. **iOS**: el App ID con «Associated Domains» y «Push Notifications»; el `TEAMID.com.ingenia365.canal` va a `CANAL_IOS_APP_ID` del
+4. **iOS**: el App ID con «Associated Domains» y «Push Notifications»; el `TEAMID.com.ingenia365.cuenta365` va a `CANAL_IOS_APP_ID` del
    canal. `Platforms/iOS/Entitlements.plist` trae `applinks:asociados.ingenia365.com`; si el host del ambiente es otro, cambiarlo al
    firmar.
 5. Comprobar que el canal publica `https://<host>/.well-known/assetlinks.json` y `/.well-known/apple-app-site-association` (sin las

@@ -21,6 +21,7 @@ public static class RegistroDeClientesDeTransporte
         services.AddScoped<Integraciones.IntegracionesDeEntradaClient>();
         // Feature 021: la administración del canal digital (las seis pantallas de /canal).
         services.AddScoped<Canal.CanalAdminClient>();
+        services.AddScoped<Canal.Cuenta365Client>();
         return services;
     }
 }
