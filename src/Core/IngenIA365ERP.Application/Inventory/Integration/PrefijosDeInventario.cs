@@ -14,8 +14,10 @@ namespace IngenIA365ERP.Application.Inventory.Integration;
 /// inversa: <see cref="ValidarPrefijoDeNotaAsync"/>, que llaman los comandos de secuencias antes de dar a una nota un prefijo que ya es
 /// de una resolución DIAN. (nuevo)
 /// </summary>
-public sealed class PrefijosDeInventario(IApplicationDbContext db) : IPrefijosDeModulos
+public sealed class PrefijosDeInventario(IApplicationDbContext db) : IPrefijosDeUnModulo
 {
+    public string Modulo => FuenteDeEmisionDeInventario.Modulo;
+
     /// <summary>Las clases de nota electrónica: numeran con su propia secuencia y comparten la unicidad con las resoluciones.</summary>
     public static readonly IReadOnlySet<DocumentClass> ClasesDeNota = new HashSet<DocumentClass>
     {
@@ -37,9 +39,12 @@ public sealed class PrefijosDeInventario(IApplicationDbContext db) : IPrefijosDe
     /// <c>ElectronicInvoicing.Resolution.PrefixInUse</c> si <paramref name="clase"/> es una nota electrónica y <paramref name="prefijo"/> ya
     /// es el de una resolución DIAN (de cualquier ambiente). Un prefijo vacío o de otra clase no se revisa.
     /// </summary>
-    public static async Task<Result> ValidarPrefijoDeNotaAsync(IApplicationDbContext db, DocumentClass clase, string prefijo, CancellationToken ct)
+    public static async Task<Result> ValidarPrefijoDeNotaAsync(IApplicationDbContext db, DocumentClass clase, string prefijo, CancellationToken ct,
+        PrefijosDeLosModulos? otros = null)
     {
         if (string.IsNullOrEmpty(prefijo) || !ClasesDeNota.Contains(clase)) return Result.Success();
+        // Feature 039 (D2): tampoco el de las notas de otro módulo que emite (Contabilidad).
+        if (otros is not null) return await otros.OcupadoPorOtroAsync(prefijo, FuenteDeEmisionDeInventario.Modulo, ct) is { } ocupado ? Result.Failure(ocupado) : Result.Success();
         var resolucion = await db.DianNumberingResolutions.AsNoTracking()
             .Where(r => r.Prefix == prefijo)
             .Select(r => r.ResolutionNumber)

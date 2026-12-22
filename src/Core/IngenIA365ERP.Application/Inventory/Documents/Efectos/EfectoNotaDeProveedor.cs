@@ -1,3 +1,4 @@
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Integration.Treasury;
@@ -40,7 +41,8 @@ public class EfectoNotaDeProveedor(
     DiferenciasDePrecioDeCompra diferencias,
     IApplicationDbContext db,
     ConsumoDeFacturasAnteriores? anteriores = null,
-    ISaldosAFavorDeProveedor? saldosAFavor = null) : EfectoDeClaseBase
+    ISaldosAFavorDeProveedor? saldosAFavor = null,
+    IFacturasDeServiciosRegistradas? deServicios = null) : EfectoDeClaseBase
 {
     private readonly ConsumoDeFacturasAnteriores _anteriores = anteriores ?? new ConsumoDeFacturasAnteriores(db);
 
@@ -75,7 +77,7 @@ public class EfectoNotaDeProveedor(
         var detalle = await vinculos.DetalleAsync(documento, ct);
         if (detalle is null) return Result.Failure<SupplierInvoiceDetail>(InventoryErrors.FieldRequired("supplier"));
         if (detalle.IsElectronic && detalle.Cufe is null) return Result.Failure<SupplierInvoiceDetail>(ErroresDeCompras.CufeRequired());
-        var duplicado = await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct);
+        var duplicado = await ColisionDeFacturaDeProveedor.BuscarAsync(db, detalle, ct, deServicios);
         return duplicado is not null ? Result.Failure<SupplierInvoiceDetail>(duplicado) : Result.Success(detalle);
     }
 

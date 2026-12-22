@@ -21,6 +21,10 @@ public static class ErroresDeFacturaAnterior
         $"La factura {numero} ya está registrada en el ERP ({displayNumber ?? "borrador"}): haga la devolución contra su recepción.",
         new { number = numero, document = new { publicId = documentPublicId, displayNumber } });
 
+    /// <summary>La factura ya está en Contabilidad como factura de servicios. (nuevo)</summary>
+    public static Error RegisteredAsService(string numero, string donde) => new("Inventory.PriorInvoice.RegisteredAsService",
+        $"La factura {numero} de este proveedor ya está registrada en {donde}: no se registra también como factura anterior.");
+
     /// <summary>Se quiso registrar como compra una factura que ya está como factura anterior.</summary>
     public static Error RegisteredAsPrior(string numero, Guid priorInvoicePublicId) => new ErrorConDatos("Inventory.SupplierInvoice.RegisteredAsPrior",
         $"La factura {numero} de este proveedor está registrada como factura anterior (comprada antes del ERP): no se registra otra vez como compra.",

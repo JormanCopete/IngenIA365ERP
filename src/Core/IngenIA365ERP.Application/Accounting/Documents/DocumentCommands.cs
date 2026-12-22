@@ -90,6 +90,7 @@ public sealed class SaveDraftDocumentCommandHandler(IApplicationDbContext db, ID
             documento = await db.AccountingDocuments.Include(d => d.Lines).FirstOrDefaultAsync(d => d.PublicId == id && !d.IsDeleted, ct);
             if (documento is null) return Result.Failure<BorradorGuardadoDto>(AccountingErrors.DocumentNotFound);
             if (documento.Status != DocumentStatus.Draft) return Result.Failure<BorradorGuardadoDto>(AccountingErrors.DocumentNotDraft);
+            if (await ServiceInvoices.ComprobanteDeFacturaDeServicios.GuardaAsync(db, documento, ct) is { } deFactura) return Result.Failure<BorradorGuardadoDto>(deFactura);
         }
 
         var refs = await LineasDeBorrador.ResolverAsync(db, request.Lines, ct);
@@ -212,6 +213,7 @@ public sealed class DiscardDraftCommandHandler(IApplicationDbContext db, IBlobSt
         var documento = await db.AccountingDocuments.Include(d => d.Lines).FirstOrDefaultAsync(d => d.PublicId == request.PublicId && !d.IsDeleted, ct);
         if (documento is null) return Result.Failure(AccountingErrors.DocumentNotFound);
         if (documento.Status != DocumentStatus.Draft) return Result.Failure(AccountingErrors.DocumentNotDraft);
+        if (await ServiceInvoices.ComprobanteDeFacturaDeServicios.GuardaAsync(db, documento, ct) is { } deFactura) return Result.Failure(deFactura);
 
         var soportes = await db.Attachments
             .Where(a => a.OwnerEntityType == AdjuntosDeModulo.Comprobante && a.OwnerEntityPublicId == documento.PublicId && !a.IsDeleted)
@@ -358,6 +360,7 @@ public sealed class ReverseDocumentCommandHandler(IApplicationDbContext db, IDat
         }
 
         if (original.Kind == DocumentKind.Closing) return Result.Failure<ReversadoDto>(AccountingErrors.DocumentIsClosing);
+        if (await ServiceInvoices.ComprobanteDeFacturaDeServicios.GuardaAsync(db, original, ct) is { } deFactura) return Result.Failure<ReversadoDto>(deFactura);
 
         var reverso = await poster.PrepareReversalAsync(original, request.Date ?? clock.HoyLocal, request.Reason, AccountingOrigin.Manual(original.PublicId), ct);
         if (reverso.IsFailure) return Result.Failure<ReversadoDto>(reverso.Error);

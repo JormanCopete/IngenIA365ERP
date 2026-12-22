@@ -4,6 +4,7 @@ using FluentAssertions;
 using IngenIA365ERP.Application.Accounting.Inventory.Contabilizacion;
 using IngenIA365ERP.Application.Common.Integration;
 using IngenIA365ERP.Application.Common.Integration.Contracts.Inventory;
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Inventory.Documents;
 using IngenIA365ERP.Application.Inventory.Purchasing;
@@ -25,11 +26,11 @@ public class DevolucionDeFacturaAnteriorTests
     private sealed record Caso(ComprasDePrueba C, Guid P2, PriorSupplierInvoiceDto A100, PriorSupplierInvoiceDto A101);
 
     private static async Task<Result<PriorSupplierInvoiceDto>> AnteriorAsync(ComprasDePrueba c, string numero, Guid producto, decimal cantidad, decimal precio,
-        Guid? proveedor = null, Guid? id = null, Guid? linea = null)
+        Guid? proveedor = null, Guid? id = null, Guid? linea = null, IFacturasDeServiciosRegistradas? deServicios = null)
     {
         var iva = await c.C.Db.TaxRates.Where(t => t.Code == "IVA19").Select(t => t.PublicId).FirstAsync();
         var retencion = await c.C.Db.TaxRates.Include(t => t.TaxDefinition).Where(t => t.TaxDefinition!.Kind == TaxKind.ReteFuente && t.Rate == 0.025m).Select(t => t.PublicId).FirstAsync();
-        return await new SavePriorSupplierInvoiceCommandHandler(c.C.Db, c.K.Maestros(), c.K.Cerrojo, new ConsumoDeFacturasAnteriores(c.C.Db), c.C.Reloj)
+        return await new SavePriorSupplierInvoiceCommandHandler(c.C.Db, c.K.Maestros(), c.K.Cerrojo, new ConsumoDeFacturasAnteriores(c.C.Db), c.C.Reloj, deServicios)
             .Handle(new SavePriorSupplierInvoiceCommand(id, new PriorSupplierInvoiceRequest(proveedor ?? c.ProveedorA.PublicId, "A", numero, CatalogoDePrueba.Hoy.AddMonths(-3), null, null, null,
                 [new PriorSupplierInvoiceLineRequest(linea, producto, c.Base(producto), cantidad, precio, 0.10m, null, iva, false, retencion)])) { OperationKey = Guid.NewGuid() }, default);
     }
@@ -71,6 +72,25 @@ public class DevolucionDeFacturaAnteriorTests
 
     private static async Task<decimal> ExistenciaAsync(ComprasDePrueba c, Guid producto) =>
         (await c.C.Db.StockBalances.SingleAsync(s => s.ProductId == c.K.ProductoId(producto))).Physical;
+
+    private sealed class YaEstaEnServicios : IFacturasDeServiciosRegistradas
+    {
+        public Task<string?> DondeEstaAsync(FacturaDeProveedorBuscada factura, CancellationToken ct) => Task.FromResult<string?>("Facturas de servicios (A200)");
+    }
+
+    /// <summary>La misma factura no queda a la vez como factura anterior y como factura de servicios: cada lado le pregunta al otro.</summary>
+    [Fact]
+    public async Task La_factura_anterior_y_la_de_servicios_no_se_registran_las_dos()
+    {
+        var c = await ComprasDePrueba.CrearAsync();
+        (await AnteriorAsync(c, "200", c.P1, 1m, 100m, deServicios: new YaEstaEnServicios())).Error.Code.Should().Be("Inventory.PriorInvoice.RegisteredAsService");
+
+        (await AnteriorAsync(c, "201", c.P1, 1m, 100m)).IsSuccess.Should().BeTrue();
+        var compras = new FacturasDeCompraRegistradas(c.C.Db);
+        (await compras.DondeEstaAsync(new FacturaDeProveedorBuscada(c.ProveedorA.PublicId, "A201", null, EsNota: false), default)).Should().Be("Compras (como factura anterior)");
+        (await compras.DondeEstaAsync(new FacturaDeProveedorBuscada(c.ProveedorB.PublicId, "A201", null, EsNota: false), default)).Should().BeNull();
+        (await compras.DondeEstaAsync(new FacturaDeProveedorBuscada(c.ProveedorA.PublicId, "A201", null, EsNota: true), default)).Should().BeNull("la nota de la factura es otro documento");
+    }
 
     [Fact]
     public async Task La_factura_anterior_calcula_descuento_iva_retencion_y_neto_y_no_mueve_nada()

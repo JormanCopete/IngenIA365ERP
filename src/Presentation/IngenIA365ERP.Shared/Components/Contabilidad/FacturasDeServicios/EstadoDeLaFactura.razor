@@ -1,0 +1,57 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* Feature 039 (frente D): qué pasó con la factura: quién la registró, la confirmó o la anuló, su comprobante, la factura que corrige y sus notas. *@
+@if (Estado.Corregida is { } c)
+{
+    <p class="aviso aviso-info">Corrige <a href="@Ruta(c.PublicId)">@ClasesDeFacturaDeServicios.Texto(c.Kind).ToLowerInvariant() @c.DisplayNumber</a>, por @c.Total.ToString("N2"). Deje las líneas y los valores que devuelve la nota.</p>
+}
+@if (Estado.Editable && Estado.EsSoporte && Estado.Preparacion?.SupportMissing is { Count: > 0 } faltaParaEmitir)
+{
+    <p class="aviso aviso-alerta">Todavía no se puede emitir el documento soporte: @string.Join(" ", faltaParaEmitir)</p>
+}
+@if (Estado.Doc is { } d)
+{
+    @if (d.IsReplacement && Estado.Editable)
+    {
+        <p class="aviso aviso-info">Reemplaza un documento que la DIAN rechazó. Corríjalo, guárdelo y termínelo en <a href="/ventas/documentos-electronicos">Documentos electrónicos</a>: allí toma el mismo número.</p>
+    }
+    @if (d.PeriodFrom is { } desde)
+    {
+        <p class="texto-apoyo">Acumula la semana del @desde.ToString("dd/MM/yyyy") al @d.PeriodTo?.ToString("dd/MM/yyyy").</p>
+    }
+    @if (d.Electronic is { } fe)
+    {
+        <p class="aviso @(fe.Status == "Rejected" ? "aviso-alerta" : "aviso-info")">DIAN: <a href="@($"/ventas/documentos-electronicos?documento={fe.PublicId}")">@ClasesDeFacturaDeServicios.EstadoDian(fe.Status)</a>@(fe.UniqueCode is { } cuds ? $" · CUDS {cuds}" : "")@(fe.LastMessage is { } m ? $" · {m}" : "")</p>
+    }
+    <p class="texto-apoyo">
+        Registró @d.RegisteredBy@(d.ConfirmedBy is { } confirmo ? $" · confirmó {confirmo} el {Momento(d.ConfirmedAt)}" : "")
+        @if (d.VoucherPublicId is { } comprobante)
+        {
+            <span> · comprobante <a href="@($"/contabilidad/comprobantes/{comprobante}")">@(d.Voucher ?? "en borrador")</a></span>
+        }
+    </p>
+    @if (d.Status == "Confirmed" && !d.Posted)
+    {
+        <p class="aviso aviso-alerta">El comprobante está en borrador: Tesorería verá la factura cuando se contabilice en Comprobantes.</p>
+    }
+    @if (d.VoidedBy is { } anulo)
+    {
+        <p class="aviso aviso-alerta">@(d.Status == "Discarded" ? "Descartada" : "Anulada") por @anulo el @Momento(d.VoidedAt)@(string.IsNullOrWhiteSpace(d.VoidReason) ? "" : $": {d.VoidReason}")</p>
+    }
+    @if (d.Notes.Count > 0)
+    {
+        <p class="texto-apoyo">Notas:
+            @foreach (var n in d.Notes)
+            {
+                <a href="@Ruta(n.PublicId)">@(string.IsNullOrWhiteSpace(n.DisplayNumber) ? "sin número" : n.DisplayNumber) (@ClasesDeFacturaDeServicios.Estado(n.Status).ToLowerInvariant(), @n.Total.ToString("N2"))</a><span> </span>
+            }
+        </p>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;
+
+    private static string Ruta(Guid id) => $"{EstadoDeLaFacturaDeServicios.RutaDeLaLista}/{id}";
+
+    private static string? Momento(DateTime? cuando) => cuando?.ToLocalTime().ToString("dd/MM/yyyy HH:mm");
+}

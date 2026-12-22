@@ -226,11 +226,17 @@ public sealed class ConfiguracionDeRecaudoClient(HttpClient http, CentralAuthCli
 
     // ------------------------------------------------------------------------------------------- parámetros (2026-11-25) --
 
-    /// <summary>Los módulos de parámetros de este cliente: Recaudo (<c>RCD</c>) y Tesorería (<c>TES</c>), cada uno con su ruta y su permiso.</summary>
+    /// <summary>Los módulos de parámetros de este cliente: Recaudo (<c>RCD</c>), Tesorería (<c>TES</c>) y las facturas de servicios de Contabilidad (<c>CNT</c>, feature 039), cada uno con su ruta y su permiso.</summary>
     public const string ModuloRecaudo = "RCD";
     public const string ModuloTesoreria = "TES";
+    public const string ModuloContabilidad = "CNT";
 
-    private static string RutaDeParametros(string modulo) => modulo == ModuloTesoreria ? "/api/treasury/parameters" : $"{Base}/parameters";
+    private static string RutaDeParametros(string modulo) => modulo switch
+    {
+        ModuloTesoreria => "/api/treasury/parameters",
+        ModuloContabilidad => $"{Contabilidad.FacturasDeServiciosClient.Ruta}/parameters",
+        _ => $"{Base}/parameters",
+    };
 
     /// <summary>Las claves del módulo con su valor vigente (<c>Receipts.Setup.View</c> o <c>Treasury.Parameters.View</c>).</summary>
     public Task<ResultadoDeInventario<IReadOnlyList<ParametroDto>>> ParametrosAsync(string modulo = ModuloRecaudo, CancellationToken ct = default) =>

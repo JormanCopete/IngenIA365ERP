@@ -184,6 +184,23 @@ public static class DependencyInjection
             sp.GetRequiredService<Common.Interfaces.IApplicationDbContext>(), sp.GetService<Common.Integration.Accounting.IContabilidadParaRecaudo>(),
             sp.GetService<Receipts.Common.ParametrosDeCaja>()));
         services.AddScoped<Common.Parameters.IReglasDeParametrosDeModulo, Treasury.Common.ReglasDeParametrosDeTesoreria>();
+        // Feature 039 (frente D): las facturas de servicios y gastos de Contabilidad.
+        services.AddScoped<Common.Parameters.IReglasDeParametrosDeModulo, Accounting.ServiceInvoices.ReglasDeParametrosDeFacturasDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.ConfiguracionDeFacturasDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.ConstructorDeFactura>();
+        services.AddScoped<Accounting.ServiceInvoices.ArmadorDelAsiento>();
+        services.AddScoped<Accounting.ServiceInvoices.PropuestasDeLaFactura>();
+        services.AddScoped<Accounting.ServiceInvoices.SaldoDeLaFactura>();
+        services.AddScoped<Accounting.ServiceInvoices.FacturasDeServiciosRegistradas>();
+        services.AddScoped<Accounting.ServiceInvoices.GuardaDeDuplicados>();
+        services.AddScoped<Accounting.ServiceInvoices.EmisionDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.RevisionDeSoportesSemanales>();
+        services.AddScoped<Accounting.ServiceInvoices.EventosRadianDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.RevisionDeRadianDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.ConfirmacionDeFacturaDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.AnulacionDeFacturaDeServicios>();
+        services.AddScoped<Common.Integration.FacturasDeProveedor.IFacturasDeServiciosRegistradas>(sp => sp.GetRequiredService<Accounting.ServiceInvoices.FacturasDeServiciosRegistradas>());
+        services.AddScoped<Common.Integration.FacturasDeProveedor.IFacturasDeCompraRegistradas, Inventory.Purchasing.FacturasDeCompraRegistradas>();
         services.AddScoped<Common.Parameters.IReglasDeParametros>(sp => new Common.Parameters.ReglasDeParametrosPorModulo(
             sp.GetRequiredService<Inventory.Common.ReglasDePlataformaDeInventario>(),
             sp.GetServices<Common.Parameters.IReglasDeParametrosDeModulo>()));
@@ -596,7 +613,7 @@ public static class DependencyInjection
         services.AddScoped<Inventory.Documents.Efectos.IEfectoDeClase, Inventory.Documents.Efectos.EfectoDeNotaDeAjusteDeDocumentoSoporte>();
         services.AddScoped<Inventory.Documents.Efectos.IEfectoDeClase, Inventory.Documents.Efectos.EfectoDevolucionAProveedor>();
         services.AddScoped<Inventory.Documents.IConfirmacionEncadenada, Inventory.Purchasing.CompraDirectaEncadenada>();
-        services.AddScoped<Inventory.Purchasing.LectorDeFacturaUbl>();
+        services.AddScoped<Common.FacturasElectronicas.LectorDeFacturaUbl>();
         // I5 (T787-T793): solicitudes y ordenes de compra (operan cuando la entrega vigente llega a I5), los pendientes por sus
         // vinculos, las reglas de la recepcion contra orden y el modelo de la orden en PDF (lo dibuja la API: IOrdenDeCompraEnPdf).
         services.AddScoped<Inventory.Purchasing.PendientesDeCompra>();
@@ -663,6 +680,8 @@ public static class DependencyInjection
         // fuentes pueden convivir y se eligen por SourceModule).
         services.AddScoped<ElectronicInvoicing.Canonical.ConstructorDelCanonico>();
         services.AddScoped<ElectronicInvoicing.Canonical.IFuenteDeDocumentoElectronico, Inventory.Integration.FuenteDeEmisionDeInventario>();
+        // Feature 039 (D2): Contabilidad como segunda fuente, con el documento soporte de sus facturas de servicios.
+        services.AddScoped<ElectronicInvoicing.Canonical.IFuenteDeDocumentoElectronico, Accounting.ServiceInvoices.FuenteDeEmisionDeContabilidad>();
         // Feature 012, I5 (T803–T806): los eventos RADIAN que emite el ERP. Compras los prepara, los enlaza y registra su resultado (por el
         // puerto de la fuente); la plataforma arma el evento, lo numera (T802) y lo lleva por el procesador con la máquina simplificada.
         services.AddScoped<Inventory.Purchasing.EventosRadianDeInventario>();
@@ -670,7 +689,11 @@ public static class DependencyInjection
         // Feature 012, I4 (T705, T710): el único escritor de LastIssuedNumber y los prefijos de notas de Inventario (la plataforma no lee
         // INV_: pregunta por el puerto).
         services.AddScoped<ElectronicInvoicing.Numeracion.NumeradorFiscal>();
-        services.AddScoped<ElectronicInvoicing.Numeracion.IPrefijosDeModulos, Inventory.Integration.PrefijosDeInventario>();
+        services.AddScoped<ElectronicInvoicing.Numeracion.IPrefijosDeUnModulo, Inventory.Integration.PrefijosDeInventario>();
+        // Feature 039 (D2): Contabilidad también emite notas de ajuste; las resoluciones y las notas se comparan con los prefijos de todos.
+        services.AddScoped<ElectronicInvoicing.Numeracion.IPrefijosDeUnModulo, Accounting.ServiceInvoices.PrefijosDeContabilidad>();
+        services.AddScoped<ElectronicInvoicing.Numeracion.PrefijosDeLosModulos>();
+        services.AddScoped<ElectronicInvoicing.Numeracion.IPrefijosDeModulos>(sp => sp.GetRequiredService<ElectronicInvoicing.Numeracion.PrefijosDeLosModulos>());
         // Feature 012, I4 (T711-T721): el registro del documento electrónico en la confirmación, el intento contra el canal sellado
         // (emitir, consultar, transmitir contingencia) con sus artefactos, la contingencia 04, la representación, la entrega al comprador,
         // la bandeja (con el alcance que decide cada fuente) y las alertas DIAN de la tarea einvoicing.alerts. Las esperas entre intentos
@@ -699,6 +722,7 @@ public static class DependencyInjection
         services.AddSingleton<Common.Mensajeria.IManejadorDeAviso, ElectronicInvoicing.Documents.ManejadorDeSeguimiento>();
         services.AddScoped<ElectronicInvoicing.Documents.AlertasDeFacturacionElectronica>();
         services.AddScoped<ElectronicInvoicing.Documents.IConsultaDeFuenteElectronica, Inventory.Integration.ConsultaDeEmisionDeInventario>();
+        services.AddScoped<ElectronicInvoicing.Documents.IConsultaDeFuenteElectronica, Accounting.ServiceInvoices.ConsultaDeEmisionDeContabilidad>();
         // Feature 012, I4 (T722-T726): los casos a, b y c de un rechazo (la marca de la anulación sin efecto fiscal y del reemplazo que
         // leen los efectos de la venta) y las contingencias.
         services.AddScoped<Inventory.Integration.RechazoFiscalEnCurso>();

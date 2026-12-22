@@ -1,4 +1,6 @@
 using FluentValidation;
+using IngenIA365ERP.Application.Common.FacturasElectronicas;
+using IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Personas;
@@ -26,7 +28,7 @@ public sealed class PrefillSupplierNoteQueryValidator : AbstractValidator<Prefil
         RuleFor(x => x.Contenido).NotNull().Must(c => c.Length > 0).WithMessage("Suba el XML, el AttachedDocument o el ZIP de la nota crédito.");
 }
 
-public sealed class PrefillSupplierNoteQueryHandler(IApplicationDbContext db, LectorDeFacturaUbl lector) : IRequestHandler<PrefillSupplierNoteQuery, Result<SupplierNotePrefillDto>>
+public sealed class PrefillSupplierNoteQueryHandler(IApplicationDbContext db, LectorDeFacturaUbl lector, IFacturasDeServiciosRegistradas? deServicios = null) : IRequestHandler<PrefillSupplierNoteQuery, Result<SupplierNotePrefillDto>>
 {
     public async Task<Result<SupplierNotePrefillDto>> Handle(PrefillSupplierNoteQuery request, CancellationToken ct)
     {
@@ -47,7 +49,7 @@ public sealed class PrefillSupplierNoteQueryHandler(IApplicationDbContext db, Le
             : delXml?.Id;
 
         Guid? factura = null, anterior = null;
-        if (proveedorId is int id && n.CorrectedInvoiceNumber is { } corregida)
+        if (proveedorId is int id && n.CorrectedNumber is { } corregida)
         {
             var numero = SupplierInvoiceDetail.NormalizarNumero(corregida);
             factura = await db.SupplierInvoiceDetails.AsNoTracking()
@@ -64,11 +66,13 @@ public sealed class PrefillSupplierNoteQueryHandler(IApplicationDbContext db, Le
             SupplierPrefix = SupplierInvoiceDetail.NormalizarNumero(n.Prefix),
             SupplierNumber = SupplierInvoiceDetail.NormalizarNumero(n.Number),
             Cufe = SupplierInvoiceDetail.NormalizarCufe(n.Cufe),
-        }, ct);
+        }, ct, deServicios);
 
         var lineas = n.Lines.Select(l => new PrefillLineDto(l.SupplierItemCode, l.Description, l.Quantity, l.UnitCode, l.UnitPrice, l.Discount,
             l.Taxes.Select(t => new PrefillTaxDto(t.Code, t.Rate, t.Amount)).ToList(), null) { Barcode = l.Barcode }).ToList();
         return Result.Success(new SupplierNotePrefillDto(new PrefillSupplierDto(n.SupplierTaxId, n.SupplierName, delXml?.PublicId), n.Prefix, n.Number, n.Cufe, n.IssueDate,
-            n.CorrectedInvoiceNumber, factura, anterior, lineas, n.Totals, avisos, repetida?.Message));
+            n.CorrectedNumber, factura, anterior, lineas,
+            new PrefillTotalsDto(n.Totals.LineExtension, n.Totals.TaxExclusive, n.Totals.TaxInclusive, n.Totals.Payable, n.Totals.HeaderDiscount, n.Totals.HeaderCharges,
+                n.Totals.FromLines, n.Totals.Difference), avisos, repetida?.Message));
     }
 }

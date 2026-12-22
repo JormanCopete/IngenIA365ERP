@@ -51,8 +51,8 @@
     <p class="texto-tenue">@Descripcion(_vista)</p>
 
     <IndicadorDeCarga Cargando="@_carga.Activa">
-        <TablaDeReporte Tabla="@_tabla" FilasClicables="@AbreAuxiliar(_vista)" EsClicable="@(f => _tabla is not null && TablaDeReporte.Oculto(_tabla, f, "_nodo") is not null)"
-                        FilaElegida="@AbrirAuxiliarAsync" TextoSinTabla="@TextoVacio()" />
+        <TablaDeReporte Tabla="@_tabla" FilasClicables="@(AbreAuxiliar(_vista) || AbreFactura)" EsClicable="@(f => _tabla is not null && TablaDeReporte.Oculto(_tabla, f, AbreFactura ? "_factura" : "_nodo") is not null)"
+                        FilaElegida="@(f => AbreFactura ? AbrirFactura(f) : AbrirAuxiliarAsync(f))" TextoSinTabla="@TextoVacio()" />
         @if (_tabla is not null && _tabla.Filas.Count > 0 && AbreAuxiliar(_vista))
         {
             <p class="hint">Un clic en una cuenta abre el libro auxiliar con estos mismos filtros.</p>
@@ -73,6 +73,7 @@
         (ContabilidadClient.Vistas.RelacionDeComprobantes, "Relación de comprobantes", "Un renglón por comprobante: fecha, tipo, número, origen, estado, totales y quién registró y contabilizó."),
         (ContabilidadClient.Vistas.DocumentosPendientes, "Documentos cruce con saldo pendiente", "Facturas, recibos y demás documentos cruce cuyo saldo a la fecha «Hasta» no es cero, por cuenta y tercero."),
         (ContabilidadClient.Vistas.SaldoDiarioPromedio, "Saldo diario promedio", "Saldo día por día de UNA cuenta (elija la rama del plan en los filtros) y su promedio en el rango."),
+        (ContabilidadClient.Vistas.FacturasDeServicios, "Facturas de servicios", "Las facturas de servicios emitidas en el rango: estado, comprobante, respuesta de la DIAN al documento soporte y eventos RADIAN pendientes (sólo cuentan los filtros de fecha, tercero y sucursal)."),
         (ContabilidadClient.Vistas.Activos, "Activos fijos y diferidos", "Inventario de activos vigentes con costo, residual, acumulada, neto en libros y meses por depreciar, por sucursal (sólo cuentan los filtros de sucursal y centro)."),
         // Feature 009 E4 (US10): los informes tributarios, sobre las cuentas marcadas de impuesto. Los formularios se suman al cargar (uno por formulario).
         (ContabilidadClient.Vistas.Retenciones, "Retenciones practicadas", "Retención en la fuente, de IVA y de ICA por cuenta y tercero: base y valor de cada lado y el neto."),
@@ -176,6 +177,14 @@
     private static bool ExigeCuenta(string vista) => vista is ContabilidadClient.Vistas.SaldoDiarioPromedio or ContabilidadClient.Vistas.SaldosPorCuenta;
 
     private bool TieneCuenta(FiltrosDeInformeModelo f) => f.AccountPublicId is not null || (_vista == ContabilidadClient.Vistas.SaldosPorCuenta && !string.IsNullOrWhiteSpace(f.AccountFrom));
+
+    private bool AbreFactura => _vista == ContabilidadClient.Vistas.FacturasDeServicios;
+
+    private Task AbrirFactura(FilaReporteDto fila)
+    {
+        if (_tabla is not null && TablaDeReporte.Oculto(_tabla, fila, "_factura") is { } id) Navigation.NavigateTo($"/contabilidad/facturas-de-servicios/{id}");
+        return Task.CompletedTask;
+    }
 
     private Task AbrirAuxiliarAsync(FilaReporteDto fila)
     {

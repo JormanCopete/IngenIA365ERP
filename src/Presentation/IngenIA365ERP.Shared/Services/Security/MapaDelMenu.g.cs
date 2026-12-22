@@ -21,6 +21,7 @@ public static partial class MapaDelMenu
         new("Contabilidad", null, "Saldos de apertura", "/contabilidad/apertura", [], ["Accounting.Opening.Manage"], []),
         new("Contabilidad", null, "Comprobantes", "/contabilidad/comprobantes", [], ["Accounting.Vouchers.View"], ["Accounting.Vouchers.Create"]),
         new("Contabilidad", null, "Borradores", "/contabilidad/borradores", [], ["Accounting.Vouchers.Create"], []),
+        new("Contabilidad", null, "Facturas de servicios", "/contabilidad/facturas-de-servicios", [], ["Accounting.ServiceInvoices.View"], ["Accounting.ServiceInvoices.Create", "Accounting.ServiceInvoices.Configure"]),
         new("Contabilidad", null, "Egresos por legalizar", "/contabilidad/egresos-por-legalizar", [], ["Accounting.Vouchers.View"], ["Accounting.Vouchers.Create"]),
         new("Contabilidad", null, "Parametrizaciones invalidas", "/contabilidad/parametrizaciones-invalidas", [], ["Accounting.Accounts.View"], []),
         new("Contabilidad", null, "Presupuesto", "/contabilidad/presupuesto", [], ["Accounting.Budget.View"], ["Accounting.Budget.Manage", "Accounting.Reports.Export"]),

@@ -81,7 +81,8 @@ public sealed class SavePriorSupplierInvoiceCommandValidator : AbstractValidator
 }
 
 public sealed class SavePriorSupplierInvoiceCommandHandler(
-    IApplicationDbContext db, IMaestrosDelDocumento maestros, ICerrojoDeInventario cerrojo, ConsumoDeFacturasAnteriores consumo, IDateTimeService reloj)
+    IApplicationDbContext db, IMaestrosDelDocumento maestros, ICerrojoDeInventario cerrojo, ConsumoDeFacturasAnteriores consumo, IDateTimeService reloj,
+    IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor.IFacturasDeServiciosRegistradas? deServicios = null)
     : IRequestHandler<SavePriorSupplierInvoiceCommand, Result<PriorSupplierInvoiceDto>>
 {
     public Task<Result<PriorSupplierInvoiceDto>> Handle(SavePriorSupplierInvoiceCommand request, CancellationToken ct) =>
@@ -127,7 +128,7 @@ public sealed class SavePriorSupplierInvoiceCommandHandler(
         factura.CrossDocumentNumber = string.IsNullOrWhiteSpace(pedido.CrossDocumentNumber) ? $"{prefijo}{numero}" : pedido.CrossDocumentNumber.Trim();
         factura.Notes = string.IsNullOrWhiteSpace(pedido.Notes) ? null : pedido.Notes.Trim();
 
-        var duplicada = await ColisionDeFacturaAnterior.BuscarAsync(db, factura, ct);
+        var duplicada = await ColisionDeFacturaAnterior.BuscarAsync(db, factura, ct, deServicios);
         if (duplicada is not null) return Descartar(duplicada);
 
         var lineas = await LineasAsync(factura, pedido.Lines, ct);
@@ -279,7 +280,8 @@ public static class FacturasAnterioresEnUso
 /// </summary>
 public static class ColisionDeFacturaAnterior
 {
-    public static async Task<Error?> BuscarAsync(IApplicationDbContext db, PriorSupplierInvoice factura, CancellationToken ct)
+    public static async Task<Error?> BuscarAsync(IApplicationDbContext db, PriorSupplierInvoice factura, CancellationToken ct,
+        IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor.IFacturasDeServiciosRegistradas? deServicios = null)
     {
         var numero = factura.NumeroVisible;
         var otra = await db.PriorSupplierInvoices.AsNoTracking()
@@ -293,8 +295,12 @@ public static class ColisionDeFacturaAnterior
                             || (factura.Cufe != null && d.Cufe == factura.Cufe)))
             .Join(db.InventoryDocuments.AsNoTracking(), d => d.DocumentId, x => x.Id, (d, x) => new { x.PublicId, x.Prefix, x.Number })
             .FirstOrDefaultAsync(ct);
-        return enElErp is null ? null
-            : ErroresDeFacturaAnterior.AlreadyInErp(numero, enElErp.PublicId, VistaDeDocumentos.NumeroVisible(enElErp.Prefix, enElErp.Number));
+        if (enElErp is not null)
+            return ErroresDeFacturaAnterior.AlreadyInErp(numero, enElErp.PublicId, VistaDeDocumentos.NumeroVisible(enElErp.Prefix, enElErp.Number));
+        if (deServicios is null) return null;
+        var proveedor = await db.People.AsNoTracking().Where(p => p.Id == factura.SupplierPersonId).Select(p => (Guid?)p.PublicId).FirstOrDefaultAsync(ct);
+        var donde = await deServicios.DondeEstaAsync(new IngenIA365ERP.Application.Common.Integration.FacturasDeProveedor.FacturaDeProveedorBuscada(proveedor, numero, factura.Cufe, EsNota: false), ct);
+        return donde is null ? null : ErroresDeFacturaAnterior.RegisteredAsService(numero, donde);
     }
 
     /// <summary>Lo contrario: la compra que se registra ya está como factura anterior de ese proveedor.</summary>

@@ -31,6 +31,7 @@ public class LosDecimalesNoUsanElCampoNumericoDeSyncfusion
         ("Components/CatalogoDelKit/CatalogoDeCampos.razor", EsMuestra),
         ("Components/CatalogoDelKit/CatalogoDeDialogos.razor", EsMuestra),
         ("Components/Nomina/TablaDeRangos.razor", "la envuelve quien la usa, ParametrosLegales"),
+        ("Components/Contabilidad/FacturasDeServicios/TotalesDeLaFactura.razor", "la envuelve quien la usa, VentanaDeLaFacturaDeServicios"),
         ("Components/Cartera/SimuladorDeCredito.razor", SinGuarda),
         ("Components/Inventario/ProductosConElKit/PestanaDeComponentes.razor", SinGuarda),
         ("Components/Inventario/ProductosConElKit/PestanaDeDatos.razor", SinGuarda),

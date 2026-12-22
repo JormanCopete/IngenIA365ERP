@@ -130,8 +130,8 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
     /// <summary>
     /// Feature 015, T2 (fase 42, T0455; E-04; FR-125, FR-167): las cuentas por pagar contables que Tesorería puede pagar: lo pendiente por tercero y documento cruce en las
     /// cuentas que la matriz de Tesorería tuvo para el rol <c>CuentaPorPagarContable</c> —«las cuentas que Contabilidad marca por pagar»—, con los pagos de Tesorería ya
-    /// restados (debitan la misma cuenta con el mismo cruce). Sin reglas para el rol, ninguna. La fecha es la del primer movimiento del documento (el libro no guarda el
-    /// vencimiento) y el filtro <c>DueUntil</c> la compara con ella.
+    /// restados (debitan la misma cuenta con el mismo cruce). Sin reglas para el rol, ninguna. La fecha es el vencimiento si es una factura de servicios (feature 039) y,
+    /// si no, la del primer movimiento del documento (el libro no guarda el vencimiento); el filtro <c>DueUntil</c> la compara con ella.
     /// </summary>
     public async Task<IReadOnlyList<CuentaPorPagarDto>> CuentasPorPagarAsync(FiltroDeCuentasPorPagar filtro, CancellationToken ct)
     {
@@ -153,8 +153,10 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
                                      || (d.OriginModule == contable && d.Number != null && d.ReversedByDocumentId == null && d.ReversesDocumentId == null))
                                  && (persona == null || l.PersonId == persona)
                            select new { l.CrossDocumentNumber, Tipo = v.Code, d.Number, PersonaPublica = p.PublicId, l.Date, l.Debit, l.Credit, l.Id, d.PublicId }).ToListAsync(ct);
+        var vencimientos = await VencimientosDeFacturasDeServiciosAsync(persona, ct);
         return filas.GroupBy(f => (Clave: f.CrossDocumentNumber ?? ClaveDeCuentaPorPagar.DelComprobante(f.Tipo, f.Number!.Value), f.PersonaPublica))
-            .Select(g => new CuentaPorPagarDto(g.OrderBy(x => x.Id).First().PublicId, g.Key.PersonaPublica, g.Key.Clave, g.Min(x => x.Date), g.Sum(x => x.Credit - x.Debit)))
+            .Select(g => new CuentaPorPagarDto(g.OrderBy(x => x.Id).First().PublicId, g.Key.PersonaPublica, g.Key.Clave,
+                vencimientos.TryGetValue((g.Key.PersonaPublica, g.Key.Clave), out var vence) ? vence : g.Min(x => x.Date), g.Sum(x => x.Credit - x.Debit)))
             .Where(c => c.Pending > 0m && (filtro.DueUntil == null || c.DueDate <= filtro.DueUntil)).OrderBy(c => c.DueDate).ToList();
     }
 
@@ -186,6 +188,17 @@ public sealed class ContabilidadParaTesoreria(IApplicationDbContext db, IDateTim
                       && d.OriginModule == AccountingDocument.ModuloContabilidad && d.ReversedByDocumentId == null && d.ReversesDocumentId == null
                 select l);
         return await lineas.SumAsync(l => (decimal?)(l.Credit - l.Debit), ct) ?? 0m;
+    }
+
+    /// <summary>Feature 039: el vencimiento de cada factura de servicios confirmada, por proveedor y número (su documento cruce).</summary>
+    private async Task<Dictionary<(Guid Persona, string Numero), DateOnly>> VencimientosDeFacturasDeServiciosAsync(int? persona, CancellationToken ct)
+    {
+        var facturas = await db.ServiceInvoices.AsNoTracking()
+            .Where(f => f.Status == Domain.Enums.Accounting.ServiceInvoiceStatus.Confirmed && f.CorrectsInvoiceId == null && f.DueDate != null && (persona == null || f.SupplierPersonId == persona))
+            .Select(f => new { f.Supplier!.PublicId, f.Prefix, f.Number, f.DueDate }).ToListAsync(ct);
+        var vencimientos = new Dictionary<(Guid, string), DateOnly>();
+        foreach (var f in facturas) vencimientos[(f.PublicId, $"{f.Prefix}{f.Number}")] = f.DueDate!.Value;
+        return vencimientos;
     }
 
     /// <summary>El rol de la matriz de Tesorería de las cuentas por pagar contables (contabilidad.md §5, T2).</summary>
@@ -245,6 +258,9 @@ public static class CuentasPorPagarContables
         // de su matriz), con el beneficiario de tercero y el crédito de cruce.
         const string giroPorPagar = Lending.Reglas.RolesDeCuentaDeCartera.PagoATerceroPorPagar;
         var deCartera = await db.LendingPostingRules.AsNoTracking().Where(r => r.Role == giroPorPagar).Select(r => r.AccountId).Distinct().ToListAsync(ct);
-        return deTesoreria.Union(deConceptos).Union(deCartera).ToList();
+        // Feature 039 (frente D): y las de las facturas de servicios confirmadas en Contabilidad, sin repetirlas en la matriz de Tesorería.
+        var deServicios = await db.ServiceInvoices.AsNoTracking().Where(f => f.Status == Domain.Enums.Accounting.ServiceInvoiceStatus.Confirmed && f.PayableAccountId != null)
+            .Select(f => f.PayableAccountId!.Value).Distinct().ToListAsync(ct);
+        return deTesoreria.Union(deConceptos).Union(deCartera).Union(deServicios).ToList();
     }
 }

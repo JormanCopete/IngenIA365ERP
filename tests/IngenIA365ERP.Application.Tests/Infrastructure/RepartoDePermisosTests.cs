@@ -145,7 +145,8 @@ public class RepartoDePermisosTests
         // Feature 012 (T115): +4 del lado contable del inventario (InventoryRules.View/Manage, InventoryBatches.View/Run).
         // Feature 013 (T0638): +6 del lado contable de la cartera (LendingRules.View/Manage, LendingBatches.View/Run,
         // RegulatoryIndicators.View/Manage).
-        AccountingPermissionCatalogSeeder.Catalog.Should().HaveCount(40);
+        // Feature 039 (frente D): +5 de las facturas de servicios (ServiceInvoices.View/Create/Confirm/Void/Configure).
+        AccountingPermissionCatalogSeeder.Catalog.Should().HaveCount(45);
         AccountingPermissionCatalogSeeder.Catalog.Should().OnlyContain(p => p.Resource.StartsWith("Accounting."));
     }
 

@@ -366,7 +366,7 @@ public sealed class FuenteDeEmisionDeInventario(
     // ------------------------------------------------------------------------------------------ caso b: confirmar --
 
     public async Task<Result<ReemplazoConfirmado>> ConfirmarReemplazoAsync(Guid rejectedSourceDocumentPublicId, Guid replacementDocumentPublicId,
-        Action<InventoryDocument> asignarNumeroFiscal, CancellationToken ct)
+        Action<IDocumentoConNumeroFiscal> asignarNumeroFiscal, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(asignarNumeroFiscal);
         var par = await db.DocumentLinks.AsNoTracking()
