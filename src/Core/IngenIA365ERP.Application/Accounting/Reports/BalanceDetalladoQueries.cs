@@ -39,8 +39,8 @@ public sealed class DetailedTrialBalanceQueryHandler(
     public static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Código"), new("Nombre de la cuenta"), new("Documento del tercero"), new("Tercero"), new("Documento cruce"), new("Centro de costo"),
-        new("Saldo inicial", TipoDeColumna.Moneda), new("Débitos", TipoDeColumna.Moneda), new("Créditos", TipoDeColumna.Moneda),
-        new("Saldo final", TipoDeColumna.Moneda),
+        new("Saldo inicial", TipoDeColumna.MontoContable), new("Débitos", TipoDeColumna.MontoContable), new("Créditos", TipoDeColumna.MontoContable),
+        new("Saldo final", TipoDeColumna.MontoContable),
         new("Nodo", Clave: LibrosQueries.ClaveNodo), new("Cuenta", Clave: LibrosQueries.ClaveCuenta),
     ];
 

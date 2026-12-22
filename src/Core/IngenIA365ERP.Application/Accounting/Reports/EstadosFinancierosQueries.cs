@@ -140,9 +140,9 @@ internal static class ArmadoDeEstados
     [
         new("Rubro", TipoDeColumna.Texto, "rubro"),
         new("Nombre", TipoDeColumna.Texto, "nombre"),
-        new("Saldo", TipoDeColumna.Moneda, "saldo"),
-        new("Comparativo", TipoDeColumna.Moneda, "comparativo"),
-        new("Variación", TipoDeColumna.Moneda, "variacion"),
+        new("Saldo", TipoDeColumna.MontoContable, "saldo"),
+        new("Comparativo", TipoDeColumna.MontoContable, "comparativo"),
+        new("Variación", TipoDeColumna.MontoContable, "variacion"),
         new("_rubro", TipoDeColumna.Texto, "_rubro"),
     ];
 
@@ -452,12 +452,12 @@ public sealed class EquityChangesQueryHandler(IApplicationDbContext db, IUserBra
     [
         new("Rubro", TipoDeColumna.Texto, "rubro"),
         new("Nombre", TipoDeColumna.Texto, "nombre"),
-        new("Saldo inicial", TipoDeColumna.Moneda, "saldoInicial"),
-        new("Aumentos", TipoDeColumna.Moneda, "aumentos"),
-        new("Disminuciones", TipoDeColumna.Moneda, "disminuciones"),
-        new("Saldo final", TipoDeColumna.Moneda, "saldoFinal"),
-        new("Comparativo", TipoDeColumna.Moneda, "comparativo"),
-        new("Variación", TipoDeColumna.Moneda, "variacion"),
+        new("Saldo inicial", TipoDeColumna.MontoContable, "saldoInicial"),
+        new("Aumentos", TipoDeColumna.MontoContable, "aumentos"),
+        new("Disminuciones", TipoDeColumna.MontoContable, "disminuciones"),
+        new("Saldo final", TipoDeColumna.MontoContable, "saldoFinal"),
+        new("Comparativo", TipoDeColumna.MontoContable, "comparativo"),
+        new("Variación", TipoDeColumna.MontoContable, "variacion"),
         new("_rubro", TipoDeColumna.Texto, "_rubro"),
     ];
 
@@ -565,9 +565,9 @@ public sealed class CashFlowQueryHandler(IApplicationDbContext db, IUserBranchSc
     private static readonly ColumnaExportable[] Columnas =
     [
         new("Concepto", TipoDeColumna.Texto, "concepto"),
-        new("Valor", TipoDeColumna.Moneda, "valor"),
-        new("Comparativo", TipoDeColumna.Moneda, "comparativo"),
-        new("Variación", TipoDeColumna.Moneda, "variacion"),
+        new("Valor", TipoDeColumna.MontoContable, "valor"),
+        new("Comparativo", TipoDeColumna.MontoContable, "comparativo"),
+        new("Variación", TipoDeColumna.MontoContable, "variacion"),
         new("_rubro", TipoDeColumna.Texto, "_rubro"),
     ];
 
