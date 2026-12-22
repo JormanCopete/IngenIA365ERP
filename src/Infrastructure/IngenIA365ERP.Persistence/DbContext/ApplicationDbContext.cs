@@ -880,6 +880,11 @@ public class ApplicationDbContext : Microsoft.EntityFrameworkCore.DbContext, IAp
     public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent> InboundTransactionEvents => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundTransactionEvent>();
     public DbSet<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery> InboundWebhookDeliveries => Set<IngenIA365ERP.Domain.Entities.Integration.Inbound.InboundWebhookDelivery>();
 
+    // Feature 041: el asistente integrado.
+    public DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantConversation> AssistantConversations => Set<IngenIA365ERP.Domain.Entities.Assistant.AssistantConversation>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantMessage> AssistantMessages => Set<IngenIA365ERP.Domain.Entities.Assistant.AssistantMessage>();
+    public DbSet<IngenIA365ERP.Domain.Entities.Assistant.AssistantFeedback> AssistantFeedback => Set<IngenIA365ERP.Domain.Entities.Assistant.AssistantFeedback>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         // Esquema constante, y eso es el cambio.

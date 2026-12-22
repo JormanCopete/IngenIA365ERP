@@ -123,6 +123,12 @@ public class AdminDbContext
     public DbSet<IntegrationClient> IntegrationClients => Set<IntegrationClient>();
     public DbSet<IntegrationClientSecret> IntegrationClientSecrets => Set<IntegrationClientSecret>();
 
+    // --- Asistente integrado (feature 041) ---
+    public DbSet<AssistantModelRate> AssistantModelRates => Set<AssistantModelRate>();
+    public DbSet<AssistantTenantSetting> AssistantTenantSettings => Set<AssistantTenantSetting>();
+    public DbSet<AssistantAcceptance> AssistantAcceptances => Set<AssistantAcceptance>();
+    public DbSet<AssistantUsage> AssistantUsage => Set<AssistantUsage>();
+
     /// <summary>Suelta todo lo seguido: el reintento de un registro que perdió la carrera por el contador relee desde cero.</summary>
     public void DescartarCambios() => ChangeTracker.Clear();
     // Nota: DbSet<CentralUserIdentity> Users es heredado de IdentityDbContext;
@@ -197,6 +203,12 @@ public class AdminDbContext
         modelBuilder.ApplyConfiguration(new TenantConnectorConfiguration());
         modelBuilder.ApplyConfiguration(new IntegrationClientConfiguration());
         modelBuilder.ApplyConfiguration(new IntegrationClientSecretConfiguration());
+
+        // Feature 041: el asistente integrado.
+        modelBuilder.ApplyConfiguration(new AssistantModelRateConfiguration());
+        modelBuilder.ApplyConfiguration(new AssistantTenantSettingConfiguration());
+        modelBuilder.ApplyConfiguration(new AssistantAcceptanceConfiguration());
+        modelBuilder.ApplyConfiguration(new AssistantUsageConfiguration());
 
         // Feature 004: columnas de interoperabilidad con el store multitenant.
         // TenantDbContext (Finbuckle/ErpTenantInfo) mapea LA MISMA tabla

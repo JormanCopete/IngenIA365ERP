@@ -13,10 +13,14 @@ public static class ModulosHabilitables
     /// <summary>Integraciones de entrada (feature 033): sistemas externos y el canal digital que avisan pagos para facturar.</summary>
     public const string IntegracionesEntrada = "INT";
 
+    /// <summary>El asistente integrado (feature 041): guía de uso y explicación de cifras, siempre con los permisos de quien pregunta.</summary>
+    public const string Asistente = "AST";
+
     public static IReadOnlyList<ModuloHabilitable> Todos { get; } =
     [
         new(Transporte, "Transporte", "Transport.", "/api/transport"),
         new(IntegracionesEntrada, "Integraciones de entrada", "Integration.Inbound.", "/api/integraciones"),
+        new(Asistente, "Asistente", "Assistant.", "/api/assistant"),
     ];
 
     private static readonly Dictionary<string, ModuloHabilitable> PorCodigo =
