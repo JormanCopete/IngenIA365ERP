@@ -2,6 +2,14 @@
 
 Pantalla `/contabilidad/libro-auxiliar`. Permiso `Accounting.Reports.View`; exportar a Excel, PDF o Word pide `Accounting.Reports.Export`.
 
+## La pantalla (2026-12-21)
+
+- **Filtros**: al pulsar «Consultar» el panel se pliega y quedan a la vista los filtros aplicados. «Filtros» lo vuelve a abrir.
+- **Saldos**: arriba van el saldo inicial, los débitos, los créditos y el saldo final de lo que se está viendo. Donde se juntan cuentas de
+  distinta naturaleza (las clases, una lista de auxiliares) sólo van débitos y créditos, porque sus saldos no se suman.
+- **Exportar**: un solo botón; al pulsarlo ofrece Excel, PDF y Word.
+- **La tabla se desplaza por dentro**: su encabezado y sus totales siguen a la vista, y el camino se queda arriba.
+
 ## Tres formas de verlo
 
 - **Árbol del plan** (por defecto). Se baja con un clic, nivel por nivel: clase › grupo › cuenta › subcuenta › auxiliar › tercero ›
@@ -30,8 +38,11 @@ los de todo el libro, no los de la página. Excel, PDF y Word traen todo, sin p�
 
 Cada miga dice qué es: «Clase 1 Activo › Cuenta 1105 Caja › Tercero … › Doc. cruce … › Comprobante …». «‹ Subir a …» lleva a la
 cuenta superior, y cada miga lleva a su nivel, también en los movimientos de una cuenta de «Sólo cuentas de movimiento»
-(2026-12-21). La primera miga vuelve a la lista. Debajo se lee «Está viendo: … · período». La posición queda en la dirección de la
+(2026-12-21). La primera miga vuelve a la lista. Debajo se lee qué se está viendo, el período y a qué hora se consultó. La posición queda en la dirección de la
 página: **Atrás** del navegador vuelve a donde estaba, y recargar o compartir el enlace abre en el mismo sitio con los mismos filtros.
+
+Al subir o ir Atrás, lo que ya se había visto aparece **al instante**, en la misma página y con la fila por la que se entró resaltada
+(2026-12-21). Son los datos de la hora que dice la pantalla: si después se contabilizó algo, **Consultar** los trae de nuevo.
 
 ## El filtro de cuenta
 
@@ -75,6 +86,9 @@ Un clic en un movimiento abre el comprobante en una ventana, con todas sus líne
 - La pantalla pagina con `TablaDeReporte Paginar` (sobre `PaginadorDeFilas` del kit) y `TablaDeInforme Paginar` (cuenta líneas,
   `PageSizeMode.All`); el tamaño lo guarda `TamanoDePaginaRecordado`. Las dos tablas sólo se repintan si cambia la tabla, y el
   comprobante va en `VentanaDeComprobante`, que abre y cierra sin repintar el libro.
+- Lo ya visto lo guarda `MemoriaDelLibro` mientras la pantalla está abierta (20 consultas o 40.000 filas, lo menos usado sale primero);
+  salir de la pantalla o cambiar de cooperativa lo borra. La fila por la que se entró va en `FilaMarcada` de las dos tablas.
+- Los saldos de arriba son `resumen` en la respuesta, los mismos de la fila de totales; los archivos no lo pintan.
 - El nodo `entries:<código>` de `GET /api/reports/accounting/ledger` devuelve los movimientos.
 - `onlyMovement=true` cambia la raíz por la lista plana de auxiliares.
 - `showEntries=true` (con `accountFrom`/`accountTo`, `accountPublicId` o `niifItem`) cambia la raíz por los movimientos de cada

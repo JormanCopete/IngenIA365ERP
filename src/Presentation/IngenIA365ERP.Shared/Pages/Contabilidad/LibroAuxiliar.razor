@@ -31,9 +31,12 @@
    en VentanaDeComprobante, que se abre y se cierra sin repintar el libro; la tabla del libro sólo se repinta cuando cambia
    (SoloSiCambiaLaTabla, y TablaDeInforme de por sí), y el indicador se pinta al empezar cada consulta.
    2026-12-21 (pedido del dueño): los valores llevan dos decimales; la letra de las tablas se elige con A− y A+ y queda para el usuario
-   (una clase alrededor de las tablas, así cambiarla no las repinta ni consulta otra vez). *@
+   (una clase alrededor de las tablas, así cambiarla no las repinta ni consulta otra vez).
+   2026-12-21 (pedido del dueño), el diseño: los saldos arriba, un solo «Exportar», los filtros plegados al consultar con los aplicados a la
+   vista, el camino y los encabezados siempre visibles. Al subir o ir Atrás se ve al instante lo ya consultado (MemoriaDelLibro), en la misma
+   página y con la fila por la que se había entrado resaltada; «Consultar» olvida lo visto y lo pide de nuevo. *@
 <PermissionGate Required="Accounting.Reports.View" MostrarAviso="true">
-<div class="pagina">
+<div class="pagina libro-auxiliar">
     <div class="page-header">
         <h3>Libro auxiliar</h3>
         <div class="toolbar">
@@ -45,65 +48,44 @@
             @if (_tabla is not null)
             {
                 <PermissionGate Required="Accounting.Reports.Export">
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_carga.Activa" OnClick="@(() => DescargarAsync("xlsx"))">Excel</SfButton>
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_carga.Activa" OnClick="@(() => DescargarAsync("pdf"))">PDF</SfButton>
-                    <SfButton CssClass="e-outline" IconCss="e-icons e-download" Disabled="@_carga.Activa" OnClick="@(() => DescargarAsync("docx"))">Word</SfButton>
+                    <ExportarElLibro Deshabilitado="@_carga.Activa" Exportar="@DescargarAsync" />
                 </PermissionGate>
             }
         </div>
     </div>
 
-    <FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa" MostrarNivel="false" MostrarConTerceros="false" MostrarSoloMovimiento="true" MostrarMovimientosPorCuenta="true" />
+    <FiltrosDeInforme Modelo="@_filtros" Aplicados="@_aplicados" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa" MostrarNivel="false" MostrarConTerceros="false" MostrarSoloMovimiento="true" MostrarMovimientosPorCuenta="true" />
 
     @if (_mostrarColumnas)
     {
-        <div class="info-card">
-            <h4>Tamaño de letra de las tablas</h4>
-            <p class="texto-apoyo">Cambia la letra de las tablas y de la ventana del comprobante; los archivos no cambian. Se guarda al elegirlo.</p>
-            <LetraDelLibro Letra="@_letra" LetraChanged="@CambiarLetraAsync" />
-            <h4>Columnas de los movimientos</h4>
-            <p class="texto-apoyo">Las que se ven en los movimientos de una cuenta («Sólo cuentas de movimiento» o «Mostrar movimientos de cada cuenta»). Comprobante, débito, crédito y saldo van siempre. Quedan guardadas para su usuario en cualquier equipo.</p>
-            <div class="rejilla-checks">
-                @foreach (var c in ColumnasDelLibroAuxiliar.Todas)
-                {
-                    var columna = c;
-                    <label class="campo-check"><input type="checkbox" checked="@_columnas.Contains(columna.Codigo)" @onchange="@(e => MarcarColumna(columna.Codigo, e.Value is true))" /> @columna.Nombre</label>
-                }
-            </div>
-            <div class="toolbar">
-                <SfButton CssClass="e-primary" Disabled="@_guardando.Activa" OnClick="@GuardarColumnasAsync">Guardar</SfButton>
-                <SfButton CssClass="e-flat" OnClick="@(() => _columnas = [.. ColumnasDelLibroAuxiliar.PorDefecto])">Las de por defecto</SfButton>
-                <SfButton CssClass="e-flat" OnClick="@(() => _mostrarColumnas = false)">Cerrar</SfButton>
-            </div>
-        </div>
+        <ColumnasYLetraDelLibro Columnas="@_columnas" Guardar="@GuardarColumnasAsync" Cerrar="@(() => _mostrarColumnas = false)" Letra="@_letra" LetraChanged="@CambiarLetraAsync" />
     }
 
-    <MigasDelLibro Camino="@_camino" Periodo="@Periodo" IrA="@(n => Ir(n))" />
-    @if (!_mostrarColumnas && _tabla is not null)
+    <div class="libro-camino">
+        <div class="libro-camino-pasos"><MigasDelLibro Camino="@_camino" Detalle="@Detalle" IrA="@(n => Ir(n))" /></div>
+        @if (!_mostrarColumnas && _tabla is not null)
+        {
+            <LetraDelLibro Letra="@_letra" LetraChanged="@CambiarLetraAsync" />
+        }
+    </div>
+    @if (_tabla is not null)
     {
-        <LetraDelLibro Letra="@_letra" LetraChanged="@CambiarLetraAsync" />
+        <SaldosDelLibro Saldos="@_tabla.Resumen" />
     }
 
     <div class="@LetraDelLibroAuxiliar.Clase(_letra)">
     @if (EsDetalle && _tabla is not null)
     {
-        <TablaDeReporte Tabla="@(_tabla with { Filas = [], Totales = null, Notas = [] })" TextoSinFilas="" />
-        <TablaDeInforme Tabla="@_tabla" Paginar="true" Cargando="@_carga.Activa" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
-        <p class="hint">Cada cuenta se abre y se cierra con su flecha; un clic en un movimiento muestra su comprobante. Excel, PDF y Word traen esto mismo, completo.</p>
+        <TablaDeInforme Tabla="@_tabla" Paginar="true" Cargando="@_carga.Activa" FilaMarcada="@_marcada" AlElegir="@ProfundizarAsync" SinFilas="Ninguna cuenta del filtro tiene saldo ni movimientos." />
         <TablaDeReporte Tabla="@(_tabla with { Columnas = [], Filas = [], Totales = null })" MostrarTitulo="false" TextoSinFilas="" />
     }
     else
     {
         <IndicadorDeCarga Cargando="@_carga.Activa">
-            <TablaDeReporte Tabla="@_tabla" SoloSiCambiaLaTabla="true" Paginar="true" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
-                            TextoSinTabla="@(_aplicados.ShowEntries ? "Elija una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar»: se muestran las clases del plan con movimiento.")"
+            <TablaDeReporte Tabla="@_tabla" MostrarTitulo="false" SoloSiCambiaLaTabla="true" Paginar="true" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
+                            FilaMarcada="@_marcada" ResaltarLaElegida="true"
+                            TextoSinTabla="@(_aplicados.ShowEntries ? "Elija una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar».")"
                             TextoSinFilas="Nada que mostrar en este nivel con estos filtros." />
-            @if (_tabla is not null && _tabla.Filas.Count > 0)
-            {
-                <p class="hint">@(_aplicados.OnlyMovement
-                    ? "Un clic en una cuenta abre sus movimientos; un clic en un movimiento muestra su comprobante. Excel, PDF y Word exportan lo que se está viendo."
-                    : "Un clic en una fila baja un nivel (cuenta › tercero › documento cruce › comprobante › líneas). Excel, PDF y Word exportan el nivel que se está viendo.")</p>
-            }
         </IndicadorDeCarga>
     }
     </div>
@@ -114,7 +96,6 @@
 
 @code {
     private readonly EstadoDeCarga _carga = new();
-    private readonly EstadoDeCarga _guardando = new();
     private List<string> _columnas = [.. ColumnasDelLibroAuxiliar.PorDefecto];
     private bool _mostrarColumnas, _guardandoLetra;
     private string _letra = LetraDelLibroAuxiliar.Normal;
@@ -123,6 +104,11 @@
     private FiltrosDeInformeModelo _filtros = new();
     private FiltrosDeInformeModelo _aplicados = new();
     private TablaReporteDto? _tabla;
+    /// <summary>Lo ya consultado en esta visita: subir o ir Atrás no lo vuelve a pedir.</summary>
+    private readonly MemoriaDelLibro _memoria = new();
+    private DateTime? _hora;
+    private FilaReporteDto? _marcada;
+    private IReadOnlyList<CaminoDelLibro.Miga> _caminoAnterior = [];
     private List<CaminoDelLibro.Miga> _camino = [new("Clases", null)];
     /// <summary>Los caminos con nombre ya vistos, por nodo: al volver con Atrás las migas no esperan a la respuesta.</summary>
     private readonly Dictionary<string, List<CaminoDelLibro.Miga>> _caminos = new(StringComparer.Ordinal);
@@ -132,7 +118,9 @@
     private Guid? _comprobanteActual => _nodo is { } n && n.StartsWith("voucher:", StringComparison.Ordinal) && Guid.TryParse(n["voucher:".Length..], out var id) ? id : null;
     /// <summary>La primera pantalla con «Mostrar movimientos de cada cuenta»: los grupos plegables.</summary>
     private bool EsDetalle => _aplicados.ShowEntries && _nodo is null;
-    private string Periodo => $"{_aplicados.From:dd/MM/yyyy} – {_aplicados.To:dd/MM/yyyy}";
+    private string Detalle => _tabla is null || _hora is not { } hora
+        ? $"{_aplicados.From:dd/MM/yyyy} – {_aplicados.To:dd/MM/yyyy}"
+        : $"{_tabla.Subtitulo} · consultado a las {hora:HH:mm}";
 
     protected override async Task OnInitializedAsync()
     {
@@ -186,6 +174,7 @@
         if (filtros.Person is not null && filtros.Person == _aplicados.Person) filtros.PersonTexto = _aplicados.PersonTexto;
         _filtros = filtros;
         _aplicados = filtros.Copia();
+        _caminoAnterior = _camino;
         _nodo = nodo;
         _padre = padre;
         var raiz = CaminoDelLibro.Raiz(_aplicados);
@@ -213,6 +202,7 @@
             _movimientosGuardado = f.ShowEntries;
             await Preferencias.EstablecerAsync(preferencias);
         }
+        _memoria.Olvidar();
         var url = CaminoDelLibro.Url(f, mismaVista ? _nodo : null, mismaVista ? _padre : null);
         if (string.Equals(new Uri(Navigation.Uri).PathAndQuery, url, StringComparison.Ordinal))
         {
@@ -230,12 +220,6 @@
         if (_aplicados.OnlyMovement || _aplicados.ShowEntries) query = FiltrosDeInformeModelo.Unir(query, $"columns={Uri.EscapeDataString(string.Join(',', _columnas))}");
         if (nodo is not null) query = FiltrosDeInformeModelo.Unir(query, $"node={Uri.EscapeDataString(nodo)}");
         return query;
-    }
-
-    private void MarcarColumna(string codigo, bool marcada)
-    {
-        if (marcada && !_columnas.Contains(codigo)) _columnas.Add(codigo);
-        if (!marcada) _columnas.Remove(codigo);
     }
 
     /// <summary>Aplica la letra de una vez y la guarda. Con varios clics seguidos se guarda uno a la vez y al final queda el último.</summary>
@@ -257,36 +241,41 @@
         finally { _guardandoLetra = false; }
     }
 
-    private async Task GuardarColumnasAsync()
+    private async Task GuardarColumnasAsync(List<string> codigos)
     {
-        using (_guardando.Iniciar())
-        {
-            var codigos = ColumnasDelLibroAuxiliar.Normalizar(_columnas).ToList();
-            var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?> { ["contabilidad.libro-auxiliar.columnas"] = JsonSerializer.Serialize(codigos) });
-            if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar las columnas."); return; }
-            _columnas = codigos;
-            _mostrarColumnas = false;
-            await Notification.SuccessAsync("Columnas guardadas.");
-        }
+        var r = await Preferencias.EstablecerAsync(new Dictionary<string, string?> { ["contabilidad.libro-auxiliar.columnas"] = JsonSerializer.Serialize(codigos) });
+        if (!r.IsSuccess) { await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudieron guardar las columnas."); return; }
+        _columnas = codigos;
+        _mostrarColumnas = false;
+        await Notification.SuccessAsync("Columnas guardadas.");
         if (_aplicados.OnlyMovement || _aplicados.ShowEntries) await CargarAsync();
+    }
+
+    private void Mostrar(MemoriaDelLibro.Vista vista)
+    {
+        _marcada = MemoriaDelLibro.FilaPorDondeSeEntro(vista.Tabla, _caminoAnterior);
+        _tabla = vista.Tabla;
+        _hora = vista.Hora;
     }
 
     private async Task CargarAsync()
     {
+        var consulta = Consulta(_nodo);
+        if (_memoria.Buscar(consulta) is { } vista) { Mostrar(vista); return; }
         using var carga = _carga.Iniciar();
         // Se pinta ya: cuando la carga la dispara la dirección (bajar un nivel, Atrás, Consultar) no hay evento que repinte antes de esperar,
         // y el indicador no se veía hasta que llegaba la respuesta.
         StateHasChanged();
         var nodo = _nodo;
-        var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, Consulta(nodo));
-        if (nodo != _nodo) return; // Mientras llegaba, se fue a otro nivel.
+        var r = await Contabilidad.InformeAsync(ContabilidadClient.Vistas.LibroAuxiliar, consulta);
+        if (consulta != Consulta(_nodo)) return; // Mientras llegaba, se fue a otro nivel o cambió los filtros.
         if (!r.IsSuccess)
         {
             _tabla = null;
             await Notification.ErrorAsync(r.ErrorMessage ?? "No se pudo consultar el libro.");
             return;
         }
-        _tabla = r.Value;
+        Mostrar(_memoria.Guardar(consulta, r.Value!, DateTime.Now));
         if (nodo is null || _tabla!.Camino.Count == 0) return;
         IReadOnlyList<CaminoDelLibro.Miga>? delPadre = null;
         if (nodo.StartsWith("voucher:", StringComparison.Ordinal) && _padre is { } padre && !_caminos.ContainsKey(padre))

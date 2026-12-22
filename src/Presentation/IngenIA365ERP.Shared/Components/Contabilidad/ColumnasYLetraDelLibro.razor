@@ -1,0 +1,38 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* El panel «Columnas y letra» del libro auxiliar. Trabaja sobre una copia de las columnas: sólo cuentan cuando se guardan. La letra se aplica y
+   se guarda al elegirla. *@
+<div class="info-card">
+    <h4>Tamaño de letra</h4>
+    <LetraDelLibro Letra="@Letra" LetraChanged="@LetraChanged" />
+    <h4>Columnas de los movimientos</h4>
+    <p class="texto-apoyo">Comprobante, débito, crédito y saldo van siempre. Se guardan para su usuario.</p>
+    <div class="rejilla-checks">
+        @foreach (var columna in ColumnasDelLibroAuxiliar.Todas)
+        {
+            <CampoCasilla @key="columna.Codigo" Etiqueta="@columna.Nombre" Valor="@_elegidas.Contains(columna.Codigo)" ValorChanged="@((bool v) => Marcar(columna.Codigo, v))" />
+        }
+    </div>
+    <div class="toolbar">
+        <Boton Texto="Guardar" Variante="VarianteDeBoton.Principal" AlPulsar="@(() => Guardar.InvokeAsync(ColumnasDelLibroAuxiliar.Normalizar(_elegidas).ToList()))" />
+        <Boton Texto="Las de por defecto" Variante="VarianteDeBoton.Plano" AlPulsar="@(() => _elegidas = [.. ColumnasDelLibroAuxiliar.PorDefecto])" />
+        <Boton Texto="Cerrar" Variante="VarianteDeBoton.Plano" AlPulsar="@Cerrar" />
+    </div>
+</div>
+
+@code {
+    private List<string> _elegidas = [];
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Columnas { get; set; } = [];
+    [Parameter] public EventCallback<List<string>> Guardar { get; set; }
+    [Parameter] public EventCallback Cerrar { get; set; }
+    [Parameter, EditorRequired] public string Letra { get; set; } = LetraDelLibroAuxiliar.Normal;
+    [Parameter] public EventCallback<string> LetraChanged { get; set; }
+
+    protected override void OnInitialized() => _elegidas = [.. Columnas];
+
+    private void Marcar(string codigo, bool marcada)
+    {
+        if (marcada && !_elegidas.Contains(codigo)) _elegidas.Add(codigo);
+        if (!marcada) _elegidas.Remove(codigo);
+    }
+}

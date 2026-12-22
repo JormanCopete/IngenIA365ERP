@@ -6,7 +6,8 @@
    AlElegir. El encabezado, los bloques y las notas los sigue pintando TablaDeReporte.
    2026-12-21 (libro auxiliar con miles de movimientos): con Paginar pinta una página de líneas a la vez (10, 20, 50 o 100; 20 mientras
    la persona no elija otro) y el tamaño que elija se le recuerda, el mismo de todas las tablas del kit (TamanoDePaginaRecordado). Cuenta
-   líneas, no grupos: una cuenta con muchos movimientos sigue en la página siguiente. *@
+   líneas, no grupos: una cuenta con muchos movimientos sigue en la página siguiente. Con FilaMarcada abre en la página de esa fila y la
+   resalta: es la fila por la que se había entrado. *@
 @inject IJSRuntime JS
 
 <IndicadorDeCarga Cargando="@Cargando">
@@ -24,7 +25,7 @@
             <SfTreeGrid @key="@Tabla" TValue="FilaDeInforme" DataSource="@_filas" IdMapping="@nameof(FilaDeInforme.Id)"
                         ParentIdMapping="@nameof(FilaDeInforme.Padre)" TreeColumnIndex="0" AllowSorting="false" AllowFiltering="false"
                         EnableCollapseAll="@Recogido" AllowSelection="true" EnableHover="true" AllowPaging="@Paginar">
-                <TreeGridPageSettings PageSize="@_tamano" PageSizes="@TamanosDePagina" PageSizeMode="PageSizeMode.All" />
+                <TreeGridPageSettings PageSize="@_tamano" PageSizes="@TamanosDePagina" CurrentPage="@_pagina" PageSizeMode="PageSizeMode.All" />
                 <TreeGridEvents TValue="FilaDeInforme" RowDataBound="@AlPintarFila" RowSelected="@AlSeleccionarAsync" PageChanged="@AlCambiarDePaginaAsync" />
                 <TreeGridColumns>
                     @foreach (var (col, i, n) in _columnas)
@@ -35,6 +36,7 @@
                                         HeaderTextAlign="@(col.EsNumerica ? TextAlign.Right : TextAlign.Left)">
                             <Template>
                                 @{ var fila = (FilaDeInforme)context; }
+                                @if (n == 0 && FilaMarcada is not null && ReferenceEquals(fila.Fila, FilaMarcada)) { <IngenIA365ERP.Shared.Components.Reportes.MarcaDeFila /> }
                                 @fila.Texto(indice, col.Tipo)
                             </Template>
                         </TreeGridColumn>
@@ -77,6 +79,9 @@
     /// <summary>La fila elegida (no se entrega la de total).</summary>
     [Parameter] public EventCallback<FilaReporteDto> AlElegir { get; set; }
 
+    /// <summary>La fila en la que se abre una tabla nueva, resaltada: una de las de <see cref="Tabla"/> (la misma instancia).</summary>
+    [Parameter] public FilaReporteDto? FilaMarcada { get; set; }
+
     private List<FilaDeInforme> _filas = [];
     private List<(ColumnaReporteDto Col, int Indice, int Orden)> _columnas = [];
     private TablaReporteDto? _armada;
@@ -103,6 +108,8 @@
 
     private static readonly List<int> TamanosDePagina = [.. MedidasDelKit.TamanosDePagina];
     private int _tamano = MedidasDelKit.TamanoDePagina;
+    private int _pagina = 1;
+    private bool _enLaMarcada;
     private string? _usuario;
 
     /// <summary>Las líneas de cada página en que se está mostrando.</summary>
@@ -115,11 +122,17 @@
         var recordado = await TamanoDePaginaRecordado.LeerAsync(JS, _usuario);
         if (recordado == _tamano) return;
         _tamano = recordado;
+        if (_enLaMarcada && Tabla is not null) _pagina = IngenIA365ERP.Shared.Components.Reportes.TablaDeReporte.PaginaDe(Tabla, FilaMarcada, _tamano);
         StateHasChanged();
     }
 
     private async Task AlCambiarDePaginaAsync(Syncfusion.Blazor.Grids.GridPageChangedEventArgs e)
     {
+        if (e.CurrentPage > 0 && e.CurrentPage != _pagina)
+        {
+            _pagina = e.CurrentPage;
+            _enLaMarcada = false;
+        }
         if (e.CurrentPageSize <= 0 || e.CurrentPageSize == _tamano) return;
         _tamano = e.CurrentPageSize;
         await TamanoDePaginaRecordado.GuardarAsync(JS, _usuario, _tamano);
@@ -143,6 +156,8 @@
         if (ReferenceEquals(_armada, Tabla)) return;
         _armada = Tabla;
         _filas = Tabla is null ? [] : Filas(Tabla);
+        _pagina = Tabla is null || !Paginar ? 1 : IngenIA365ERP.Shared.Components.Reportes.TablaDeReporte.PaginaDe(Tabla, FilaMarcada, _tamano);
+        _enLaMarcada = FilaMarcada is not null;
         _columnas = [];
         if (Tabla is null) return;
         var orden = 0;
@@ -161,7 +176,8 @@
 
     private void AlPintarFila(RowDataBoundEventArgs<FilaDeInforme> e)
     {
-        if (e.Data is { } fila) e.Row.AddClass([ClaseCss(fila)]);
+        if (e.Data is not { } fila) return;
+        e.Row.AddClass(FilaMarcada is not null && ReferenceEquals(fila.Fila, FilaMarcada) ? [ClaseCss(fila), "kit-informe-marcada"] : [ClaseCss(fila)]);
     }
 
     private Task AlSeleccionarAsync(RowSelectEventArgs<FilaDeInforme> e) =>
