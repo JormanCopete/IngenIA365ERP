@@ -303,11 +303,36 @@ func correoCompartido(t *testing.T, pool *pgxpool.Pool) {
 	if yo["loginEmailMasked"] != nil || yo["emailMasked"] == nil {
 		t.Errorf("la segunda conserva el contacto pero no entra con él: %v", yo)
 	}
+	confirmar := func() respuesta {
+		t.Helper()
+		r := b.pedir("POST", "/api/v1/me/contact", map[string]string{"field": "email", "value": correo})
+		if r.estado != 200 {
+			t.Fatalf("confirmar el mismo correo: %d %s", r.estado, r.crudo)
+		}
+		return b.pedir("POST", "/api/v1/me/contact/verify", map[string]string{"challengeId": r.texto("challengeId"), "code": b.codigoEnviadoA(correo)})
+	}
+	if r := confirmar(); r.codigo() != "Canal.Correo.EnUso" {
+		t.Errorf("confirmarlo no se lo quita a la primera: %d %s", r.estado, r.crudo)
+	}
 	if yo := b.yo(); yo["platformLegalPending"] != true {
 		t.Errorf("activar en una entidad no acepta los textos de la plataforma: %v", yo["platformLegalPending"])
 	}
 	if a := b.cuentaDelCorreo(correo); a.DocumentNumber == nil || *a.DocumentNumber != docs[0].Numero {
 		t.Errorf("el correo es de la primera: %v", a.DocumentNumber)
+	}
+	// Quien activó antes de esta entrega no tenía correo para ingresar: confirma el que ya usa, sin que su entidad reciba una novedad.
+	if _, err := pool.Exec(context.Background(), "UPDATE accounts SET login_email = NULL WHERE login_email = $1", correo); err != nil {
+		t.Fatal(err)
+	}
+	novedades := len(b.cola.jobs)
+	if r := confirmar(); r.estado != 200 || b.yo()["account"].(map[string]any)["loginEmailMasked"] == nil {
+		t.Errorf("confirmar el correo propio: %d %s", r.estado, r.crudo)
+	}
+	if len(b.cola.jobs) != novedades {
+		t.Errorf("el dato no cambió: %d novedades de más", len(b.cola.jobs)-novedades)
+	}
+	if r := b.pedir("POST", "/api/v1/me/contact", map[string]string{"field": "email", "value": correo}); r.codigo() != "Canal.Contacto.Igual" {
+		t.Errorf("ya confirmado: %s", r.crudo)
 	}
 	delete(b.cookies, CookieDeSesion)
 	if r := b.pedir("POST", "/api/v1/auth/login", map[string]string{"documentType": docs[1].Tipo, "documentNumber": docs[1].Numero, "password": claveDePrueba}); r.cuerpo["session"] == nil {

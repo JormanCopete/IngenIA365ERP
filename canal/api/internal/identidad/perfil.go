@@ -254,7 +254,8 @@ func (s *Servicio) pedirCambioDeContacto(w http.ResponseWriter, r *http.Request)
 		s.fallo(w, r, "no se pudo leer la cuenta", err)
 		return
 	}
-	if actual := map[string]*string{"email": cuenta.Email, "mobile": cuenta.Mobile}[cuerpo.Field]; actual != nil && strings.EqualFold(*actual, valor) {
+	if actual := map[string]*string{"email": cuenta.Email, "mobile": cuenta.Mobile}[cuerpo.Field]; actual != nil && strings.EqualFold(*actual, valor) &&
+		(cuerpo.Field != "email" || cuenta.LoginEmail != nil) { // el mismo correo se puede confirmar para ingresar con él
 		sobre.Escribir(w, ErrContactoIgual)
 		return
 	}
@@ -310,8 +311,9 @@ func (s *Servicio) confirmarCambioDeContacto(w http.ResponseWriter, r *http.Requ
 				if ingreso, err = correoParaIngresar(ctx, q, cuenta, &valor); err != nil {
 					return err
 				}
-				if ingreso == nil && cuenta.DocumentType == nil {
-					// Sin documento, el correo es con lo que entra: no puede ser el de otra cuenta.
+				mismo := anterior != nil && strings.EqualFold(*anterior, valor)
+				if ingreso == nil && (cuenta.DocumentType == nil || mismo) {
+					// Sin documento, el correo es con lo que entra; y si es el mismo, sólo quería entrar con él. No puede ser el de otra cuenta.
 					return ErrCorreoEnUso
 				}
 				err = q.UpdateAccountEmail(ctx, gen.UpdateAccountEmailParams{ID: cuenta.ID, Email: &valor, LoginEmail: ingreso})
@@ -321,6 +323,10 @@ func (s *Servicio) confirmarCambioDeContacto(w http.ResponseWriter, r *http.Requ
 			}
 			if err != nil {
 				return err
+			}
+			if anterior != nil && strings.EqualFold(*anterior, valor) {
+				anterior = nil
+				return s.o.Auditoria.EnTransaccion(tx).Registrar(ctx, "Canal.Contacto.Confirmado", cuenta.ID.String(), map[string]any{"campo": campo})
 			}
 			reportada := s.ahora()
 			// Sin documento no hay fila que coincida: no se avisa a nadie.
