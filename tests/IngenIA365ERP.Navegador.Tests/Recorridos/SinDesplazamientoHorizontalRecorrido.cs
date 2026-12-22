@@ -100,6 +100,8 @@ public sealed class SinDesplazamientoHorizontalRecorrido(ProductoCompleto produc
         await CampoDe(1, "Credit").Locator("input").FocusAsync();
         await CampoDe(1, "Credit").Locator("input").FillAsync("5");
         await CampoDe(1, "Credit").Locator("input").BlurAsync();
+        // El cambio ya se guardó y se validó: antes, la diferencia del aviso y lo que dice el pie dependían de cuánto tardara el servidor.
+        await Expect(Pie.Locator(".estado-guardado")).ToContainTextAsync("Borrador guardado");
         await Expect(Franja).ToContainTextAsync("por corregir");
         (await AnchoAsync()).Should().BeApproximately(sinErrores, 1, "los avisos no ensanchan la tabla");
         (await SobraAsync()).Should().BeLessThanOrEqualTo(0);

@@ -73,10 +73,58 @@ public sealed class LineasDelComprobanteRecorrido(ProductoCompleto producto, ITe
             await Celda(ultima, Detalle).Locator("input").FocusAsync();
             await TeclaAsync("Enter");
             await CursorEnCeldaAsync(ultima + 1, Cuenta, "Enter en el detalle de la última: línea nueva");
+            await SaldosALaVistaAsync(alFinal: true);
             await Task.Delay(900);
             await ListaAsync();
         }
         Cronometro = null;
         tiempos.Guardar(Salida);
+        await ElegirLaCuentaEnLaUltimaAsync();
+        await BajarLineaPorLineaAsync();
+    }
+
+    /// <summary>2026-12-22: en la última línea, elegida la cuenta, sus saldos siguen a la vista.</summary>
+    private async Task ElegirLaCuentaEnLaUltimaAsync()
+    {
+        var ultima = await Lineas.CountAsync();
+        await Pagina.Keyboard.TypeAsync(PilotoDelComprobante.Cartera);
+        await Expect(Celda(ultima, Cuenta).Locator("li[role=option]").First).ToBeVisibleAsync();
+        await Pagina.Keyboard.PressAsync("Enter");
+        await Expect(Celda(ultima, Cuenta).Locator(".cuenta-elegida")).ToBeVisibleAsync();
+        await SaldosALaVistaAsync(alFinal: true);
+        await Expect(Saldos).ToContainTextAsync("Saldo");
+        await SaldosALaVistaAsync(alFinal: true);
+    }
+
+    /// <summary>2026-12-22: al bajar por las líneas que ya existen, en cada una se ven también sus saldos; y desplazarse a mano no se deshace.</summary>
+    private async Task BajarLineaPorLineaAsync()
+    {
+        for (var linea = 4; linea <= 20; linea += 2)
+        {
+            await Celda(linea, Debito).Locator("input").FocusAsync();
+            await SaldosALaVistaAsync(alFinal: false);
+        }
+        await Saldos.EvaluateAsync($"f => {{ ({Caja})(f).scrollTop = 0; }}");
+        await Task.Delay(700);
+        Assert.Equal(0, await Saldos.EvaluateAsync<int>($"f => Math.round(({Caja})(f).scrollTop)"));
+    }
+
+    private const string Caja = "f => { let c = f.parentElement; while (c && !(c.scrollHeight > c.clientHeight && /auto|scroll/.test(getComputedStyle(c).overflowY))) c = c.parentElement; return c; }";
+
+    /// <summary>La fila de saldos se ve entera dentro de la caja de las líneas; con la última línea, la caja está abajo del todo.</summary>
+    private async Task SaldosALaVistaAsync(bool alFinal)
+    {
+        var faltan = -1d;
+        for (var intento = 0; intento < 20; intento++)
+        {
+            faltan = await Saldos.EvaluateAsync<double>($$"""
+                (f, alFinal) => { const c = ({{Caja}})(f); if (!c) return 9999;
+                  const porAbajo = f.getBoundingClientRect().bottom - (c.getBoundingClientRect().top + c.clientTop + c.clientHeight);
+                  return Math.max(porAbajo, alFinal ? c.scrollHeight - c.clientHeight - c.scrollTop : 0); }
+                """, alFinal);
+            if (faltan <= 1) return;
+            await Task.Delay(50);
+        }
+        Assert.Fail($"A la fila de saldos le faltan {faltan:0.#} px para verse entera.");
     }
 }
