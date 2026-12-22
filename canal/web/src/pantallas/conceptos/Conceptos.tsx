@@ -11,22 +11,37 @@ import {
   useConceptos,
   type Concepto,
 } from '../../servicios/conceptos'
+import { PAGAR, PRODUCTOS } from '../../opciones/opciones'
+import { useOpciones } from '../../opciones/useOpciones'
 import { usePerfil } from '../../sesion/sesion'
 import './Conceptos.css'
 
-/**
- * T083 (US3; FR-029 a FR-031): inicio dentro de la cooperativa elegida, con sus créditos, aportes y ahorros por tipo y
- * la fecha a la que el ERP los calculó. Si el ERP no responde, lo dice y no muestra nada viejo.
- */
+/** La opción «Mis productos» en su propia pantalla. En el inicio de la entidad va la misma lista. */
 export function Conceptos() {
-  const { data: perfil } = usePerfil()
-  const elegida = perfil?.tenants.find((t) => t.tenantPublicId === perfil.tenant)
-  const consulta = useConceptos(perfil?.tenant ?? null)
-
+  const { nombreDe } = useOpciones()
   return (
     <section className="pagina">
-      <h1>Hola, {perfil?.account.firstNames}</h1>
-      <p className="pagina__texto-suave">Estás en {elegida?.displayName ?? 'tu cooperativa'}.</p>
+      <p>
+        <Link to="/cooperativa">← Inicio</Link>
+      </p>
+      <h1>{nombreDe(PRODUCTOS, 'Mis productos')}</h1>
+      <ListaDeProductos nivel={2} />
+    </section>
+  )
+}
+
+/**
+ * T083 (US3; FR-029 a FR-031): créditos, aportes y ahorros de la persona en la entidad elegida, por tipo y con la fecha a la que el ERP los
+ * calculó. Si el ERP no responde, lo dice y no muestra nada viejo. `nivel` es el de sus títulos dentro de la pantalla que la usa.
+ */
+export function ListaDeProductos({ nivel }: { nivel: 2 | 3 }) {
+  const { data: perfil } = usePerfil()
+  const { entidad, ofrece } = useOpciones()
+  const consulta = useConceptos(perfil?.tenant ?? null)
+  const Titulo = nivel === 2 ? 'h2' : 'h3'
+
+  return (
+    <>
       <IndicadorDeCarga cargando={consulta.isFetching} texto="Consultando tus productos…">
         {consulta.isError ? (
           <NoDisponible error={consulta.error} reintentar={() => void consulta.refetch()} />
@@ -38,7 +53,7 @@ export function Conceptos() {
             ))}
             {consulta.data.items.length === 0 ? (
               <div className="tarjeta">
-                <p>No tienes productos para consultar en el canal de {elegida?.displayName ?? 'tu cooperativa'}.</p>
+                <p>No tienes productos para consultar en {entidad?.displayName ?? 'tu entidad'}.</p>
               </div>
             ) : (
               GRUPOS.map((grupo) => {
@@ -46,7 +61,7 @@ export function Conceptos() {
                 if (items.length === 0) return null
                 return (
                   <section key={grupo.titulo} aria-labelledby={`grupo-${grupo.titulo}`} className="conceptos__grupo">
-                    <h2 id={`grupo-${grupo.titulo}`}>{grupo.titulo}</h2>
+                    <Titulo id={`grupo-${grupo.titulo}`}>{grupo.titulo}</Titulo>
                     <ul className="lista-simple">
                       {items.map((c) => (
                         <li key={c.conceptKey}>
@@ -61,18 +76,12 @@ export function Conceptos() {
           </>
         ) : null}
       </IndicadorDeCarga>
-      <p className="fila-de-botones">
-        {consulta.data?.items.some((i) => i.payable) && (
+      {ofrece(PAGAR) && consulta.data?.items.some((i) => i.payable) && (
+        <p>
           <Link to="/cooperativa/pagar" className="boton boton--primario">Pagar en línea</Link>
-        )}
-        <Link to="/cooperativa/servicios">Pagar servicios del vehículo</Link>
-        <Link to="/cooperativa/pagos">Mis pagos</Link>
-        <Link to="/cooperativa/documentos">Extractos y certificados</Link>
-        <Link to="/cooperativa/credito">Solicitar un crédito</Link>
-        <Link to="/perfil">Mi perfil</Link>
-        {(perfil?.tenants.length ?? 0) > 1 && <Link to="/cooperativas">Cambiar de cooperativa</Link>}
-      </p>
-    </section>
+        </p>
+      )}
+    </>
   )
 }
 
@@ -95,7 +104,7 @@ function TarjetaDeConcepto({ concepto: c }: { concepto: Concepto }) {
   )
 }
 
-/** FR-031: el ERP de la cooperativa no respondió. Nunca se muestran valores guardados. */
+/** FR-031: el ERP de la entidad no respondió. Nunca se muestran valores guardados. */
 export function NoDisponible({ error, reintentar }: { error: unknown; reintentar: () => void }) {
   const caido = error instanceof ErrorDelCanal && (error.code === CODIGO_ENTIDAD_NO_DISPONIBLE || error.esTransitorio)
   return (
@@ -103,7 +112,7 @@ export function NoDisponible({ error, reintentar }: { error: unknown; reintentar
       <h2>Información no disponible</h2>
       <p>
         {caido
-          ? 'En este momento no podemos consultar la información de tu cooperativa. Intenta de nuevo en unos minutos.'
+          ? 'En este momento no podemos consultar la información de tu entidad. Intenta de nuevo en unos minutos.'
           : mensajeParaElUsuario(error)}
       </p>
       <p>

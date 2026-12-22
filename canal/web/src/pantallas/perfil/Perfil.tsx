@@ -33,7 +33,7 @@ export function Perfil() {
           {cuenta.documentType} {cuenta.documentNumberMasked}
         </p>
         <p className="pagina__texto-suave">
-          Estos datos son los de tu cuenta del canal. Si cambias tu correo o tu celular aquí, tus cooperativas reciben el
+          Estos datos son los de tu cuenta de Cuenta365. Si cambias tu correo o tu celular aquí, tus entidades reciben el
           aviso y deciden si actualizan sus registros.
         </p>
       </div>
@@ -43,7 +43,7 @@ export function Perfil() {
       <DispositivosYSesiones passkeysDelServidor={data.passkeysAvailable} />
       <Avisos />
       <p className="fila-de-botones">
-        {data.tenants.length > 1 && <Link to="/cooperativas">Cambiar de cooperativa</Link>}
+        {data.tenants.length > 1 && <Link to="/cooperativas">Cambiar de entidad</Link>}
         <button type="button" className="boton boton--secundario" onClick={() => void salir('salida')}>Salir</button>
       </p>
     </section>

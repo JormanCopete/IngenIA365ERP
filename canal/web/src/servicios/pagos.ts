@@ -153,7 +153,7 @@ export const REVERSOS: Record<TipoDeReverso, { nombre: string; mensaje: string }
   },
   treasury: {
     nombre: 'Devuelto',
-    mensaje: 'Tu cooperativa anuló este pago y te devuelve el dinero. Si tienes dudas sobre la devolución, comunícate con ella.',
+    mensaje: 'Tu entidad anuló este pago y te devuelve el dinero. Si tienes dudas sobre la devolución, comunícate con ella.',
   },
 }
 

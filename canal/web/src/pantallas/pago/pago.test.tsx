@@ -247,7 +247,7 @@ describe('pago en línea (US4)', () => {
     montarRuta('/ayuda/preguntas')
 
     expect(await screen.findByRole('heading', { name: 'Sobre los pagos en línea' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Sobre el canal y tu cooperativa' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Sobre Cuenta365 y tu entidad' })).toBeInTheDocument()
     expect(screen.getByText('¿Qué es PSE?')).toBeInTheDocument()
   })
 
@@ -263,7 +263,7 @@ describe('pago en línea (US4)', () => {
     api.responder('GET', '/payments/a1/receipt', { cuerpo: { pdf: true } })
     montarRuta('/pagos/a1/retorno')
 
-    expect(await screen.findByText('Tu cooperativa aplicó el pago a tus productos.')).toBeInTheDocument()
+    expect(await screen.findByText('Tu entidad aplicó el pago a tus productos.')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Descargar comprobante' }))
     await waitFor(() => expect(abrirDocumento).toHaveBeenCalledWith(expect.any(String), 'comprobante-ABC2611090000000A7.pdf', 'application/pdf'))
   })

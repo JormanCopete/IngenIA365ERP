@@ -70,7 +70,7 @@ export function valorDelRenglon(r: RenglonElegido): number {
   return /^\d{1,12}$/.test(limpio) ? Number(limpio) : Number.NaN
 }
 
-export const SIN_PRECIO = 'Este servicio no tiene un precio para ese vehículo. Consulta con tu cooperativa.'
+export const SIN_PRECIO = 'Este servicio no tiene un precio para ese vehículo. Consulta con tu entidad.'
 
 /** El problema del renglón, o null. */
 export function problemaDelRenglon(r: RenglonElegido): string | null {

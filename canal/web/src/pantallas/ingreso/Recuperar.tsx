@@ -64,7 +64,7 @@ function PasoDocumento({ alIniciar }: { alIniciar: (r: RespuestaDeInicio) => voi
   return (
     <IndicadorDeCarga cargando={formState.isSubmitting} texto="Un momento…">
       <form className="formulario" onSubmit={(e) => void enviar(e)} noValidate>
-        <p className="pagina__texto-suave">Te enviaremos un código al correo o celular de tu cuenta del canal.</p>
+        <p className="pagina__texto-suave">Te enviaremos un código al correo o celular de tu cuenta de Cuenta365.</p>
         <CamposDeDocumento tipo={register('documentType')} numero={register('documentNumber')} errores={formState.errors} />
         <AvisoDeError error={error} />
         <div className="fila-de-botones">

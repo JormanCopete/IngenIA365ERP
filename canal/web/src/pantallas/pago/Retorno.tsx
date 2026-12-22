@@ -60,7 +60,7 @@ export function Retorno() {
         ) : null}
       </IndicadorDeCarga>
       <p className="fila-de-botones">
-        <Link to="/cooperativa">Volver a mis productos</Link>
+        <Link to="/cooperativa">Volver al inicio</Link>
       </p>
     </section>
   )
@@ -93,7 +93,7 @@ function Resultado({ intento: i }: { intento: Intento }) {
     <>
       <p className={`aviso ${titulo.clase}`} role="status">
         <strong>{titulo.texto}.</strong>{' '}
-        {i.status === 'approved' && !i.reversalKind && avisoEnCurso(i) && 'Tu cooperativa recibirá el pago y lo aplicará a tus productos.'}
+        {i.status === 'approved' && !i.reversalKind && avisoEnCurso(i) && 'Tu entidad recibirá el pago y lo aplicará a tus productos.'}
         {(i.status === 'pending' || i.status === 'created') &&
           'La pasarela todavía no confirma el resultado. No vuelvas a pagar estos productos mientras tanto; te mostraremos el resultado aquí apenas llegue.'}
         {(i.status === 'rejected' || i.status === 'failed') && (i.message ?? 'No se hizo ningún cobro.')}
@@ -126,17 +126,17 @@ function Resultado({ intento: i }: { intento: Intento }) {
 /** Aprobado: lo que pasó en la cooperativa —registrando, aplicado con su comprobante, o recibido y en revisión (FR-046)—. */
 function RegistroEnLaCooperativa({ intento: i }: { intento: Intento }) {
   if (avisoEnCurso(i)) {
-    return <p className="aviso aviso--info">Tu cooperativa está registrando el pago. En unos momentos tendrás el comprobante.</p>
+    return <p className="aviso aviso--info">Tu entidad está registrando el pago. En unos momentos tendrás el comprobante.</p>
   }
   return (
     <>
       {i.erpOutcome === 'in_review' ? (
         <p className="aviso aviso--advertencia">
-          <strong>Pago recibido, en revisión.</strong> Tu cooperativa recibió el dinero; una parte no se pudo aplicar a tus productos y
+          <strong>Pago recibido, en revisión.</strong> Tu entidad recibió el dinero; una parte no se pudo aplicar a tus productos y
           la está revisando. No tienes que volver a pagar.
         </p>
       ) : (
-        <p className="aviso aviso--exito">Tu cooperativa aplicó el pago a tus productos.</p>
+        <p className="aviso aviso--exito">Tu entidad aplicó el pago a tus productos.</p>
       )}
       <div className="fila-de-botones">
         <BotonDeComprobante intento={i} />

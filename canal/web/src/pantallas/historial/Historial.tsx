@@ -28,7 +28,7 @@ export function Historial() {
   return (
     <section className="pagina">
       <p>
-        <Link to="/cooperativa">← Mis productos</Link>
+        <Link to="/cooperativa">← Inicio</Link>
       </p>
       <h1>Mis pagos</h1>
       <IndicadorDeCarga cargando={consulta.isFetching} texto="Consultando tus pagos…">
@@ -36,7 +36,7 @@ export function Historial() {
           <AvisoDeError error={consulta.error} />
         ) : consulta.data && consulta.data.items.length === 0 ? (
           <div className="tarjeta">
-            <p>Todavía no has hecho pagos en línea en esta cooperativa.</p>
+            <p>Todavía no has hecho pagos en línea en esta entidad.</p>
           </div>
         ) : (
           <ol className="lista-simple historial">
@@ -79,7 +79,7 @@ function FilaDelHistorial({ intento: i }: { intento: Intento }) {
         <p className="aviso aviso--info">{REVERSOS[i.reversalKind].mensaje}</p>
       ) : (
         i.status === 'approved' && i.erpOutcome === 'in_review' && (
-          <p className="aviso aviso--advertencia">Pago recibido, en revisión por tu cooperativa.</p>
+          <p className="aviso aviso--advertencia">Pago recibido, en revisión por tu entidad.</p>
         )
       )}
       <div className="fila-de-botones">

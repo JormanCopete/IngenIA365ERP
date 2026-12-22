@@ -133,12 +133,12 @@ export function Resumen({
         </table>
         <p className="pago__pasarela">
           <span className="pago__marca-pasarela">{destino?.name ?? 'Pasarela de pagos'}</span>
-          El pago lo procesa la pasarela segura{medios(destino) ? ` por ${medios(destino)}` : ''}. Tus datos de pago no pasan por el
-          canal ni por tu cooperativa.
+          El pago lo procesa la pasarela segura{medios(destino) ? ` por ${medios(destino)}` : ''}. Tus datos de pago no pasan por
+          Cuenta365 ni por tu entidad.
         </p>
         <p className="pagina__texto-suave">
           Al pagar aceptas los <Link to="/ayuda/terminos">términos y condiciones</Link> y la{' '}
-          <Link to="/ayuda/politica">política de tratamiento de datos</Link> de tu cooperativa.
+          <Link to="/ayuda/politica">política de tratamiento de datos</Link> de tu entidad.
         </p>
 
         {textos.map((t) => {
@@ -158,7 +158,7 @@ export function Resumen({
 
         {esperandoCodigo && (
           <>
-            <p className="aviso aviso--info">Tu cooperativa pide un código para confirmar el pago.</p>
+            <p className="aviso aviso--info">Tu entidad pide un código para confirmar el pago.</p>
             <PasosDeCodigo
               canales={codigo.canales}
               enviar={(canal) => pagos.enviarCodigo(codigo.challengeId, canal)}
