@@ -48,9 +48,9 @@ public sealed class ExportDocumentQueryHandler(ISender sender) : IRequestHandler
             new("Número doc. cruce"),
             new("Centro de costo"),
             new("Sucursal"),
-            new("Débito", TipoDeColumna.Moneda),
-            new("Crédito", TipoDeColumna.Moneda),
-            new("Base", TipoDeColumna.Moneda),
+            new("Débito", TipoDeColumna.MontoContable),
+            new("Crédito", TipoDeColumna.MontoContable),
+            new("Base", TipoDeColumna.MontoContable),
             new("Detalle"),
         };
 

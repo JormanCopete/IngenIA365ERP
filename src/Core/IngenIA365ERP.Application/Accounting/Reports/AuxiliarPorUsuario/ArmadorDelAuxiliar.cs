@@ -134,11 +134,11 @@ public static class ArmadorDelAuxiliar
         }
 
         var cifras = new List<DatoDeEncabezado>();
-        if (saldoInicialTotal is { } si) cifras.Add(new("Saldo inicial", si, TipoDeColumna.Moneda));
-        cifras.Add(new("Débitos", debitos, TipoDeColumna.Moneda));
-        cifras.Add(new("Créditos", creditos, TipoDeColumna.Moneda));
-        cifras.Add(new("Neto (débito − crédito)", debitos - creditos, TipoDeColumna.Moneda, Destacado: saldoFinalTotal is null));
-        if (saldoFinalTotal is { } sf) cifras.Add(new("Saldo final", sf, TipoDeColumna.Moneda, Destacado: true));
+        if (saldoInicialTotal is { } si) cifras.Add(new("Saldo inicial", si, TipoDeColumna.MontoContable));
+        cifras.Add(new("Débitos", debitos, TipoDeColumna.MontoContable));
+        cifras.Add(new("Créditos", creditos, TipoDeColumna.MontoContable));
+        cifras.Add(new("Neto (débito − crédito)", debitos - creditos, TipoDeColumna.MontoContable, Destacado: saldoFinalTotal is null));
+        if (saldoFinalTotal is { } sf) cifras.Add(new("Saldo final", sf, TipoDeColumna.MontoContable, Destacado: true));
 
         var bloques = new List<TablaExportable>();
         if (o.ConFiltroDeMovimiento) bloques.Add(Referencia());
@@ -317,8 +317,8 @@ public static class ArmadorDelAuxiliar
         {
             var cols = new List<ColumnaExportable>
             {
-                new("Cuenta"), new("Saldo inicial", TipoDeColumna.Moneda), new("Lo filtrado (neto)", TipoDeColumna.Moneda),
-                new("Movido por los demás (neto)", TipoDeColumna.Moneda), new("Saldo final", TipoDeColumna.Moneda),
+                new("Cuenta"), new("Saldo inicial", TipoDeColumna.MontoContable), new("Lo filtrado (neto)", TipoDeColumna.MontoContable),
+                new("Movido por los demás (neto)", TipoDeColumna.MontoContable), new("Saldo final", TipoDeColumna.MontoContable),
             };
             var refFilas = new List<FilaExportable>();
             foreach (var c in CuentasListadas().OrderBy(c => c.Codigo, StringComparer.Ordinal))
@@ -337,8 +337,8 @@ public static class ArmadorDelAuxiliar
         {
             var cols = new List<ColumnaExportable>
             {
-                new(nombre), new("Comprobantes", TipoDeColumna.Entero), new("Débitos", TipoDeColumna.Moneda),
-                new("Créditos", TipoDeColumna.Moneda), new("Neto", TipoDeColumna.Moneda),
+                new(nombre), new("Comprobantes", TipoDeColumna.Entero), new("Débitos", TipoDeColumna.MontoContable),
+                new("Créditos", TipoDeColumna.MontoContable), new("Neto", TipoDeColumna.MontoContable),
             };
             var resFilas = grupos.OrderBy(g => g.Etiqueta, StringComparer.Create(Cultura, ignoreCase: true))
                 .Select(g => new FilaExportable([g.Etiqueta, g.Movs.Select(m => m.Documento).Distinct().Count(), g.Movs.Sum(m => m.Debito),
@@ -374,11 +374,11 @@ public static class ArmadorDelAuxiliar
                 d.Detalle.Add((c.Codigo, Agregar(new ColumnaExportable(c.Nombre) { Ancho = c.Codigo == A.ColDescripcion ? 4 : null })));
         }
         d.Comprobantes = Agregar(new ColumnaExportable("Comprobantes", TipoDeColumna.Entero) { Ancho = 1.6f });
-        if (conSaldos) d.SaldoInicial = Agregar(new ColumnaExportable("Saldo inicial", TipoDeColumna.Moneda));
-        d.Debitos = Agregar(new ColumnaExportable("Débitos", TipoDeColumna.Moneda));
-        d.Creditos = Agregar(new ColumnaExportable("Créditos", TipoDeColumna.Moneda));
-        d.Neto = Agregar(new ColumnaExportable("Neto", TipoDeColumna.Moneda));
-        if (conSaldos) d.Saldo = Agregar(new ColumnaExportable("Saldo", TipoDeColumna.Moneda));
+        if (conSaldos) d.SaldoInicial = Agregar(new ColumnaExportable("Saldo inicial", TipoDeColumna.MontoContable));
+        d.Debitos = Agregar(new ColumnaExportable("Débitos", TipoDeColumna.MontoContable));
+        d.Creditos = Agregar(new ColumnaExportable("Créditos", TipoDeColumna.MontoContable));
+        d.Neto = Agregar(new ColumnaExportable("Neto", TipoDeColumna.MontoContable));
+        if (conSaldos) d.Saldo = Agregar(new ColumnaExportable("Saldo", TipoDeColumna.MontoContable));
         d.Comprobante = Agregar(new ColumnaExportable("Comprobante", Clave: ClaveComprobante));
         d.Cuenta = Agregar(new ColumnaExportable("Cuenta", Clave: ClaveCuenta));
         d.Id = Agregar(new ColumnaExportable("Id", Clave: ClaveId));

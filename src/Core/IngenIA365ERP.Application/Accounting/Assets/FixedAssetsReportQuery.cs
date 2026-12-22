@@ -30,8 +30,8 @@ public sealed class FixedAssetsReportQueryHandler(IApplicationDbContext db, IUse
     private static readonly IReadOnlyList<ColumnaExportable> Columnas =
     [
         new("Código"), new("Nombre"), new("Clase"), new("Estado"), new("Cuenta del activo"), new("Inicio", TipoDeColumna.Fecha),
-        new("Costo", TipoDeColumna.Moneda), new("Residual", TipoDeColumna.Moneda), new("Vida útil (meses)", TipoDeColumna.Entero),
-        new("Acumulada", TipoDeColumna.Moneda), new("Neto en libros", TipoDeColumna.Moneda), new("Meses por depreciar", TipoDeColumna.Entero),
+        new("Costo", TipoDeColumna.MontoContable), new("Residual", TipoDeColumna.MontoContable), new("Vida útil (meses)", TipoDeColumna.Entero),
+        new("Acumulada", TipoDeColumna.MontoContable), new("Neto en libros", TipoDeColumna.MontoContable), new("Meses por depreciar", TipoDeColumna.Entero),
         new("Activo", Clave: "_activo"),
     ];
 
