@@ -90,7 +90,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.Property<string>("ChangedBy")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -112,14 +113,16 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.Property<string>("OptionCode")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
 
                     b.Property<string>("Reason")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -138,7 +141,15 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.HasKey("Id");
 
-                    b.ToTable("ChannelOptionAvailability", "dbo");
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "OptionCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ADM_ChannelOptionAvailability_Tenant_Option")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.ToTable("ADM_ChannelOptionAvailability", "dbo");
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Admin.ChannelPlatformOption", b =>
@@ -166,7 +177,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.Property<string>("Icon")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
@@ -179,7 +191,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
 
                     b.Property<Guid>("PublicId")
                         .HasColumnType("uuid");
@@ -194,7 +207,8 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
                         .HasColumnType("text");
 
                     b.Property<string>("Url")
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("Zone")
                         .HasColumnType("integer");
@@ -207,7 +221,13 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.HasKey("Id");
 
-                    b.ToTable("ChannelPlatformOptions", "dbo");
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("Zone", "SortOrder")
+                        .HasDatabaseName("IX_ADM_ChannelPlatformOptions_Zone_Order");
+
+                    b.ToTable("ADM_ChannelPlatformOptions", "dbo");
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Admin.DocumentHistoryEntry", b =>

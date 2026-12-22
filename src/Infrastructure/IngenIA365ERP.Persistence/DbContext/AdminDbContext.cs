@@ -202,6 +202,10 @@ public class AdminDbContext
         modelBuilder.ApplyConfiguration(new IntegrationClientConfiguration());
         modelBuilder.ApplyConfiguration(new IntegrationClientSecretConfiguration());
 
+        // Feature 039: opciones de Cuenta365.
+        modelBuilder.ApplyConfiguration(new ChannelOptionAvailabilityConfiguration());
+        modelBuilder.ApplyConfiguration(new ChannelPlatformOptionConfiguration());
+
         // Feature 004: columnas de interoperabilidad con el store multitenant.
         // TenantDbContext (Finbuckle/ErpTenantInfo) mapea LA MISMA tabla
         // ADM_Tenants con estas columnas adicionales; como este contexto es el
