@@ -44,5 +44,5 @@ public sealed class CanalSateliteDePruebas : ICanalSatelite
     public Task<Result<MetricasDelCanalDto>> MetricasAsync(Guid cooperativa, DateOnly desde, DateOnly hasta, CancellationToken ct) =>
         Task.FromResult(Result.Success(new MetricasDelCanalDto(0, 0, 0, 0, 0, 0m, new Dictionary<string, int>())));
 
-    public Task<Result> SincronizarAsync(Guid cooperativa, CancellationToken ct) => Task.FromResult(Result.Success());
+    public Task<Result> SincronizarAsync(Guid cooperativa, CancellationToken ct, bool configuracion = false) => Task.FromResult(Result.Success());
 }

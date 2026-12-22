@@ -22,8 +22,18 @@ public class CanalServicioModule : ICarterModule
         var plataforma = Grupo(app, PeticionDelCanal.Prefijo);
         plataforma.MapGet("/tenants", async (ISender s, CancellationToken ct) => await s.Send(new ListChannelTenantsQuery(), ct))
             .WithName("Canal_Tenants_List");
+        // Feature 039: las zonas pública y personal de Cuenta365, que son de la plataforma y no de una cooperativa.
+        plataforma.MapGet("/platform", async (ISender s, CancellationToken ct) => await s.Send(new GetChannelPlatformQuery(), ct))
+            .WithName("Canal_Platform_Get");
 
         var cooperativa = Cooperativa(app);
+        // Feature 039: el logotipo de los impresos; el canal lo guarda por su versión.
+        cooperativa.MapGet("/logo", async (ISender s, CancellationToken ct) =>
+            {
+                var r = await s.Send(new GetChannelLogoQuery(), ct);
+                return r.IsSuccess ? Results.File(r.Value.Bytes, r.Value.ContentType) : (object)r;
+            })
+            .WithName("Canal_Tenant_Logo");
         // R8: los cambios de habilitación desde el cursor, y la conciliación de la política que el canal pide antes de arrastrar.
         cooperativa.MapGet("/enablements", async (long? since, int? limit, ISender s, CancellationToken ct) =>
                 await s.Send(new ListEnablementChangesQuery(since ?? 0, limit ?? 500), ct))

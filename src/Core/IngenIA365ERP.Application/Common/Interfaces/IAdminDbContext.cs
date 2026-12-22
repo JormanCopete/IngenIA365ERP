@@ -73,6 +73,10 @@ public interface IAdminDbContext
     DbSet<IntegrationClient> IntegrationClients { get; }
     DbSet<IntegrationClientSecret> IntegrationClientSecrets { get; }
 
+    // --- Opciones de Cuenta365 (feature 039): disponibilidad por empresa y zonas pública y personal ---
+    DbSet<ChannelOptionAvailability> ChannelOptionAvailability { get; }
+    DbSet<ChannelPlatformOption> ChannelPlatformOptions { get; }
+
     /// <summary>Suelta lo seguido (feature 013): el registro que pierde la carrera por el contador lo reintenta desde cero.</summary>
     void DescartarCambios();
 

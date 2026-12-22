@@ -25,6 +25,11 @@ En orden de menú y sólo las que se muestran. El código de una opción propia 
 
 El logo de los impresos, con su tipo. 404 `Channel.Logo.NotFound` si no hay.
 
+### Aviso al canal
+
+`POST /internal/v1/tenants/{t}/sync` acepta `{ "directory": true }`: además de las habilitaciones, trae la configuración de la cooperativa.
+El ERP lo manda al guardar las opciones. Lo que cambia el maestro llega en la pasada de cada cinco minutos.
+
 ## B. Canal → persona (`/api/v1`)
 
 | Ruta | Sesión | Respuesta |
@@ -55,9 +60,9 @@ Opción apagada: **403** `Canal.Opcion.NoDisponible`, «Esta opción no está di
 | `GET /api/channel/options` | `Channel.Options.View` o `.Manage` | Catálogo y propias, con disponibilidad y lo que falta |
 | `PUT /api/channel/options` | `Channel.Options.Manage` | Reemplaza la lista; lleva `Idempotency-Key`; avisa al canal |
 | `GET, PUT /api/saas/tenants/{t}/channel-options[/{code}]` | maestro | Disponibilidad, con motivo |
-| `GET, POST, PUT, DELETE /api/saas/channel-platform-options[/{id}]` | maestro | Zonas pública y personal |
+| `GET /api/saas/channel-platform-options`; `PUT, DELETE …/{id}` | maestro | Zonas pública y personal; el `id` lo pone quien crea, así repetir no duplica |
 
-Errores: `Channel.Option.Unknown`, `.NotAvailable`, `.TooManyQuick`, `.Duplicate`, `.TooManyCustom`, `.NotFound`.
+Errores: `Channel.Option.Unknown`, `.NotAvailable`, `.Duplicate`, `.TooManyCustom`, `.NotFound`; los límites de la lista, por validación.
 
 ## D. Reglas para la app
 

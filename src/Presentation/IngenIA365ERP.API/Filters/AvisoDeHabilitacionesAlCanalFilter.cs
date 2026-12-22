@@ -10,10 +10,13 @@ namespace IngenIA365ERP.API.Filters;
 /// sólo sirve con la transacción confirmada. Es un apuro, no una garantía: si el canal no responde, la operación del usuario no cambia y el arrastre
 /// trae lo mismo.
 /// </summary>
-public sealed class AvisoDeHabilitacionesAlCanalFilter(ICanalSatelite canal, ICurrentTenantService cooperativa, ILogger<AvisoDeHabilitacionesAlCanalFilter> logger)
+public class AvisoDeHabilitacionesAlCanalFilter(ICanalSatelite canal, ICurrentTenantService cooperativa, ILogger<AvisoDeHabilitacionesAlCanalFilter> logger)
     : IEndpointFilter
 {
     private static readonly TimeSpan Espera = TimeSpan.FromSeconds(3);
+
+    /// <summary>¿Lo que cambió fue la configuración de la cooperativa, y no sólo sus habilitaciones?</summary>
+    protected virtual bool CambiaLaConfiguracion => false;
 
     public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
@@ -24,7 +27,7 @@ public sealed class AvisoDeHabilitacionesAlCanalFilter(ICanalSatelite canal, ICu
         using var limite = new CancellationTokenSource(Espera);
         try
         {
-            await canal.SincronizarAsync(publica, limite.Token);
+            await canal.SincronizarAsync(publica, limite.Token, CambiaLaConfiguracion);
         }
         catch (OperationCanceledException)
         {
@@ -32,4 +35,14 @@ public sealed class AvisoDeHabilitacionesAlCanalFilter(ICanalSatelite canal, ICu
         }
         return respuesta;
     }
+}
+
+/// <summary>
+/// Feature 039: lo mismo cuando la cooperativa cambia sus opciones de Cuenta365. Sin este aviso, el asociado las vería en la siguiente pasada
+/// del canal (cinco minutos).
+/// </summary>
+public sealed class AvisoDeOpcionesAlCanalFilter(ICanalSatelite canal, ICurrentTenantService cooperativa, ILogger<AvisoDeHabilitacionesAlCanalFilter> logger)
+    : AvisoDeHabilitacionesAlCanalFilter(canal, cooperativa, logger)
+{
+    protected override bool CambiaLaConfiguracion => true;
 }

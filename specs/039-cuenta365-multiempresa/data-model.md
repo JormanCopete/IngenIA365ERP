@@ -45,8 +45,9 @@ opciones: siempre están.
 ## M1 · Canal (`00008_opciones.sql`)
 
 - `tenants.options jsonb` nulo (R5).
-- `tenant_logos`: `tenant_id` PK, `version` uuid, `content_type`, `content bytea`, `updated_at`. Hasta 1 MB; PNG, JPEG o WebP.
-- `platform_settings`: una fila (`id = 1`), `options jsonb`, `last_sync_at`.
+- `tenant_logos`: `tenant_id` PK, `version` uuid, `content_type`, `bytes bytea`, `updated_at`. Hasta 1 MB; PNG o JPEG, los que admite el
+  logotipo de los impresos.
+- `platform_options`: una fila por zona (`public`, `personal`), `options jsonb`, `updated_at`.
 
 ## M2 · Cuenta personal y Mis finanzas (canal)
 

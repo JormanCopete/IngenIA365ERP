@@ -66,7 +66,7 @@ Este plan detalla **M1** y deja diseñadas M2 a M6. Cada entrega es un PR y se m
 ```text
 specs/039-cuenta365-multiempresa/   spec, plan, research, data-model, contracts/, quickstart, tasks
 
-src/Core/IngenIA365ERP.Domain/Channel/CatalogoDeOpciones.cs            catálogo, zonas, íconos
+src/Core/IngenIA365ERP.Domain/Platform/CatalogoDeOpciones.cs           catálogo, zonas, íconos
 src/Core/IngenIA365ERP.Domain/Entities/Channel/ChannelOption.cs        opción de la empresa
 src/Core/IngenIA365ERP.Domain/Entities/Admin/ChannelPlatformOption.cs  disponibilidad y opciones de la plataforma
 src/Core/IngenIA365ERP.Application/Channel/Options/                    empresa: consulta, guardar, requisitos, lista resuelta

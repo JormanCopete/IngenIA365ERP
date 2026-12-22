@@ -6,37 +6,37 @@
 
 ## Fase 1 · Catálogo y tablas (ERP)
 
-- [ ] T001 Catálogo, zonas, íconos y reglas de las opciones propias en `Domain/Channel/CatalogoDeOpciones.cs`
-- [ ] T002 `ChannelOption` y su configuración; `DbSet` en `IApplicationDbContext`
-- [ ] T003 `ChannelOptionAvailability` y `ChannelPlatformOption` en la base administrativa; `DbSet` en `IAdminDbContext`
-- [ ] T004 Migraciones en par: `OpcionesDeCuenta365` (Application) y `OpcionesDeCuenta365Admin` (Admin); paridad
+- [x] T001 Catálogo, zonas, íconos y reglas de las opciones propias en `Domain/Platform/CatalogoDeOpciones.cs`
+- [x] T002 `ChannelOption` y su configuración; `DbSet` en `IApplicationDbContext`
+- [x] T003 `ChannelOptionAvailability` y `ChannelPlatformOption` en la base administrativa; `DbSet` en `IAdminDbContext`
+- [x] T004 Migraciones en par: `OpcionesDeCuenta365` (Application) y `OpcionesDeCuenta365Admin` (Admin); paridad
 
 ## Fase 2 · US2: la empresa y la plataforma deciden (ERP)
 
-- [ ] T005 Requisitos de cada opción y lista resuelta (`Application/Channel/Options`)
-- [ ] T006 `GetChannelOptionsQuery` y `SaveChannelOptionsCommand` con validador y auditoría de antes y después
-- [ ] T007 Maestro: disponibilidad por empresa y opciones de las zonas pública y personal (`Application/Platform/ChannelOptions`)
-- [ ] T008 `GET /tenants` con `options` y `logoVersion`; `GET /platform`; `GET /tenants/{t}/logo`
-- [ ] T009 Rutas de administración y del maestro; permisos `Channel.Options.View` y `.Manage`; aviso al canal
-- [ ] T010 [P] Pruebas de dominio, comandos, requisitos y lista resuelta
+- [x] T005 Requisitos de cada opción y lista resuelta (`Application/Channel/Options`)
+- [x] T006 `GetChannelOptionsQuery` y `SaveChannelOptionsCommand` con validador y auditoría de antes y después
+- [x] T007 Maestro: disponibilidad por empresa y opciones de las zonas pública y personal (`Application/Platform/ChannelOptions`)
+- [x] T008 `GET /tenants` con `options` y `logoVersion`; `GET /platform`; `GET /tenants/{t}/logo`
+- [x] T009 Rutas de administración y del maestro; permisos `Channel.Options.View` y `.Manage`; aviso al canal
+- [x] T010 [P] Pruebas de dominio, comandos, requisitos y lista resuelta
 
 ## Fase 3 · US2: el canal hace cumplir (Go)
 
-- [ ] T011 `00008_opciones.sql`, consultas y sqlc; el cliente del ERP lee `options`, `logoVersion`, `/platform` y `/logo`
-- [ ] T012 Sincronización de opciones, plataforma y logo; ERP anterior = las seis de hoy
-- [ ] T013 `internal/opciones`: comprobación por ruta, páginas, zona pública y logo
-- [ ] T014 `/me` con opciones, logo y la última entidad usada de primera (US1)
-- [ ] T015 Rutas de conceptos, documentos, crédito y pagos con su opción
-- [ ] T016 [P] Pruebas: apagada = 403 en cada ruta, herencia, orden, página, logo
+- [x] T011 `00008_opciones.sql`, consultas y sqlc; el cliente del ERP lee `options`, `logoVersion`, `/platform` y `/logo`
+- [x] T012 Sincronización de opciones, plataforma y logo; ERP anterior = las seis de hoy
+- [x] T013 `internal/opciones`: comprobación por ruta, páginas, zona pública y logo
+- [x] T014 `/me` con opciones, logo y la última entidad usada de primera (US1)
+- [x] T015 Rutas de conceptos, documentos, crédito y pagos con su opción
+- [x] T016 [P] Pruebas: apagada = 403 en cada ruta, herencia, orden, página, logo
 
 ## Fase 4 · US1, US2 y US12: la app y la web
 
-- [ ] T017 Catálogo de pantallas, íconos y guarda de ruta en `src/opciones`
-- [ ] T018 Zona pública, inicio de la entidad con opciones, barra de accesos rápidos y menú
-- [ ] T019 Página informativa con Markdown seguro y aviso al salir a un enlace
-- [ ] T020 Zona personal para quien no tiene entidades
-- [ ] T021 Aviso de versión nueva y de falta de señal en toda la app
-- [ ] T022 [P] Pruebas de Vitest y de Playwright
+- [x] T017 Catálogo de pantallas, íconos y guarda de ruta en `src/opciones`
+- [x] T018 Zona pública, inicio de la entidad con opciones, barra de accesos rápidos y menú
+- [x] T019 Página informativa con Markdown seguro y aviso al salir a un enlace
+- [x] T020 Zona personal para quien no tiene entidades
+- [x] T021 Aviso de versión nueva y de falta de señal en toda la app
+- [x] T022 [P] Pruebas de Vitest y de Playwright
 
 ## Fase 5 · Marca
 

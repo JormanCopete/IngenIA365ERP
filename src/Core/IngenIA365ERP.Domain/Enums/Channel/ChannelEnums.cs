@@ -70,5 +70,28 @@ public enum NoticeOutcome
 /// <summary>Campo de contacto que el asociado cambió en el canal (FR-024).</summary>
 public enum ContactField { Email = 1, Mobile = 2 }
 
+/// <summary>De qué es una opción de Cuenta365 (feature 039, FR-013, FR-017).</summary>
+public enum ChannelOptionKind
+{
+    /// <summary>Del catálogo: la atiende una pantalla de la app.</summary>
+    System = 1,
+
+    /// <summary>Abre una dirección externa.</summary>
+    Link = 2,
+
+    /// <summary>Una página informativa escrita en Markdown.</summary>
+    Page = 3,
+}
+
+/// <summary>Las zonas de Cuenta365 que administra la plataforma (feature 039, FR-018).</summary>
+public enum ChannelOptionZone
+{
+    /// <summary>Sin ingresar.</summary>
+    Public = 1,
+
+    /// <summary>Con la cuenta, sin entidad elegida.</summary>
+    Personal = 2,
+}
+
 /// <summary>Opción de prepago por defecto de un crédito publicado (FR-032a).</summary>
 public enum ChannelPrepaymentChoice { ReduceTerm = 1, ReduceInstallment = 2 }
