@@ -289,6 +289,15 @@ El índice para la cooperativa es [docs/manual/canal-digital.md](manual/canal-di
 | `docs/operaciones/canal-digital-revision-de-seguridad.md` | fase 17 | Revisión de seguridad por puntos. |
 | `docs/operaciones/certificacion-pasarela-avalpay.md` | fase 8 | Lista de la certificación de Avalpay (T111, del dueño). |
 
+### Feature 041: Asistente integrado (entrega A1 construida; sin merge ni despliegue; nace apagado)
+Un panel que responde cómo se hace algo en el ERP y explica informes con los permisos de quien pregunta. Módulo habilitable por cooperativa (`AST`).
+
+| Archivo | Descripción |
+|---|---|
+| `specs/041-asistente-integrado/` | Spec, plan, investigación y tareas, con lo que cambió frente al plan. |
+| `docs/operaciones/asistente-puesta-en-marcha.md` | **Puesta en marcha**: requisitos, configuración, encender una cooperativa, comprobar y apagar. |
+| `tests/asistente/README.md` | Las preguntas de prueba y el evaluador a pedido. |
+
 ### Feature 028: Recogida de créditos y productos en el desembolso (CONSTRUIDA — E1 a E4, rama `028-recogida-de-creditos`; sin merge ni despliegue)
 Un crédito nuevo cancela o abona con su desembolso, en la misma transacción, otros créditos del deudor y, si la cooperativa lo parametriza,
 sus aportes, ahorros y facturas a crédito de Comercial: proyección guardada en la solicitud, validaciones después de recoger, recálculo y

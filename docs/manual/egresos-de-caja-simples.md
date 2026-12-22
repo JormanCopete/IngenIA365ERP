@@ -1,6 +1,6 @@
 # Egresos de caja simples y por legalizar
 
-Pedido del dueño (2026-12-10). A veces un gasto no se puede pagar por banco y sale en efectivo de la caja. Para que eso sea **simple y
+A veces un gasto no se puede pagar por banco y sale en efectivo de la caja. Para que eso sea **simple y
 controlado** hay dos caminos, los dos desde **Recaudo › Egresos › Egreso vario** y los dos dentro del arqueo de la caja.
 
 | Camino | Para qué | Cómo queda en la contabilidad |
@@ -58,3 +58,5 @@ el concepto al elegir la cuenta del IVA y sólo se exige en los conceptos con ta
 
 Anular el egreso (si el dinero vuelve a la caja) reversa también la línea del IVA. Un egreso por legalizar ya legalizado se anula como
 cualquier otro, pero el comprobante de legalización queda: hay que reversarlo en Contabilidad.
+
+<!-- asistente: usuario-final | Recaudo | egreso vario, gasto de caja, por legalizar -->

@@ -1,6 +1,6 @@
 # Tesorería: programar pagos, banco de salida y dispersión
 
-Pedido del dueño del 2026-11-15. Este manual dice qué hace hoy Tesorería con lo causado y qué cambió ese día.
+Desde el 2026-11-15. Este manual dice qué hace hoy Tesorería con lo causado y qué cambió ese día.
 
 ## Cómo se paga lo causado
 
@@ -74,3 +74,5 @@ Técnico:
   12 «Agrupada».
 - Rutas: `POST /api/treasury/payment-orders/group`, `/{id}/ungroup` y `/{id}/reschedule` (con `bankAccountPublicId`), todas con
   `Treasury.Orders.Manage`.
+
+<!-- asistente: usuario-final | Tesorería | programar pagos, dispersión, transferencia -->

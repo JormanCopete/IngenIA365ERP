@@ -39,3 +39,5 @@ dos no se ve el botón. El segundo es nuevo: lo tiene el administrador de la coo
 
 Las reglas no se escriben aquí: son las de `AccountingPoster.ValidarAsync`. `ImportVoucherCommand` sólo lee, busca (`ReferenciasDePlano`, común con la
 apertura) y lleva cada infracción a su fila y columna. Una columna nueva va en `PlantillaDeComprobante`: de ahí salen el Excel, la guía y la lectura.
+
+<!-- asistente: usuario-final | Contabilidad | cargar comprobante, plantilla, excel, importar comprobante -->

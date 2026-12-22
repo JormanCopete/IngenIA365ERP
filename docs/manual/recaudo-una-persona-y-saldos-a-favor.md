@@ -60,3 +60,5 @@ Además de la venta a crédito de Comercial, el **desembolso** de un crédito (p
 (`CreditoDesembolsado` y `CargoMasivoRegistrado` con Recaudo como destino opcional). Si un concepto de anticipo cubre la línea y el deudor tiene anticipo,
 Recaudo cruza la cuota del ciclo como siempre (recibo de la clase «Cruce de anticipo»). En un cargo masivo de un mes ya pasado se cruza la cuota de ese mes
 (decisión Q2 del dueño). Lo que impide el cruce deja la alerta «Anticipo por cruzar en la caja», igual que hoy.
+
+<!-- asistente: usuario-final | Recaudo | saldo a favor, pendientes -->

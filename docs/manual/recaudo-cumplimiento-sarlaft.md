@@ -82,3 +82,5 @@ TRSO, actualizado en diciembre de 2022), cotejado posición por posición con el
 Los umbrales vigentes del sector solidario, el estado de la suspensión del reporte, el alcance, el reporte de ausencia, las señales de
 fraccionamiento y las listas vinculantes que la plataforma consulta. **Bloquea la salida** en umbrales y listas: se registran como
 versiones de los parámetros `Sarlaft.*` antes del go/no-go.
+
+<!-- asistente: usuario-final | Recaudo | sarlaft, origen de fondos, efectivo -->
