@@ -1,6 +1,6 @@
 @using IngenIA365ERP.Shared.Services.Contabilidad
-@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Subir a …» y la línea «Está
-   viendo». No navega: entrega el nodo elegido en IrA y la pantalla cambia la dirección (así Atrás del navegador hace lo mismo). *@
+@* 2026-12-20 (pedido del dueño): las migas del libro auxiliar con el nivel de cada paso, el botón «‹ Subir a …» y qué
+   se está viendo. No navega: entrega el nodo elegido en IrA y la pantalla cambia la dirección (así Atrás del navegador hace lo mismo). *@
 <div class="toolbar">
     @if (Camino.Count > 1)
     {
@@ -24,14 +24,14 @@
 </div>
 @if (Camino.Count > 0)
 {
-    <p class="texto-apoyo">Está viendo: @Camino[^1].Texto · @Periodo</p>
+    <p class="texto-apoyo">@Detalle</p>
 }
 
 @code {
     [Parameter, EditorRequired] public IReadOnlyList<CaminoDelLibro.Miga> Camino { get; set; } = [];
 
-    /// <summary>El período consultado, ya escrito («01/01/2026 – 20/12/2026»).</summary>
-    [Parameter] public string Periodo { get; set; } = "";
+    /// <summary>Qué se ve y de cuándo, ya escrito («Terceros · 01/01/2026 – 20/12/2026 · consultado a las 10:32»).</summary>
+    [Parameter] public string Detalle { get; set; } = "";
 
     /// <summary>El nodo de la miga elegida (nulo = la raíz).</summary>
     [Parameter] public EventCallback<string?> IrA { get; set; }
