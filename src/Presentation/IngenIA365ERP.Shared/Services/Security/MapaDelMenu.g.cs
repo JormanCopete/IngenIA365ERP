@@ -280,7 +280,7 @@ public static partial class MapaDelMenu
         new("Transporte", null, "Catálogos", "/transporte/catalogos", ["Transport.Catalogs.View"], ["Transport.Catalogs.View", "Transport.Catalogs.Manage"], []),
         new("Transporte", null, "Documentos y vencimientos", "/transporte/documentos", ["Transport.Documents.View"], ["Transport.Documents.View"], ["Transport.Documents.Manage", "Transport.Catalogs.Manage"]),
         new("Transporte", null, "Conductores", "/transporte/conductores", ["Transport.Drivers.View"], ["Transport.Drivers.View"], ["Transport.Drivers.Manage"]),
-        new("Transporte", null, "Servicios", "/transporte/servicios", ["Transport.Services.View"], ["Transport.Services.View", "Transport.ServiceSetup.Manage"], ["Transport.Services.Manage"]),
+        new("Transporte", null, "Servicios", "/transporte/servicios", ["Transport.Services.View"], ["Transport.Services.View", "Transport.ServiceSetup.Manage"], ["Inventory.Parameters.View", "Transport.Services.Manage"]),
         new("Transporte", null, "Facturación de servicios", "/transporte/facturacion", ["Transport.Billing.View"], ["Transport.Billing.View"], ["Transport.Billing.Run", "Transport.Vehicles.Export", "Inventory.Sales.Void"]),
         new("Transporte", null, "Envíos a sistemas externos", "/transporte/envios", ["Transport.Notifications.View"], ["Transport.Notifications.View"], ["Transport.Notifications.Manage"]),
         new("Transporte", null, "Informes", "/transporte/informes", ["Transport.Vehicles.View"], ["Transport.Vehicles.View"], ["Transport.Vehicles.Export"]),
