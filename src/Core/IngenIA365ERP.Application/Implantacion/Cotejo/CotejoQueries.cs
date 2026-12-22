@@ -67,7 +67,7 @@ public static class OpcionesDeCotejo
 
     public static readonly Error OpcionDesconocida = new("Implantacion.Cotejo.NotFound", "La opción de cotejo no existe.");
     public static readonly Error NivelInvalido = new("Validation.Cotejo.Nivel", "El nivel va «resumen» o «detalle».");
-    public static readonly Error ToleranciaInvalida = new("Validation.Cotejo.Tolerancia", "La tolerancia va en pesos, de 0 a 1.000.");
+    public static readonly Error ToleranciaInvalida = new("Validation.Cotejo.Tolerancia", "La tolerancia va en pesos, de 0 a 1,000.");
     public static readonly Error CorteInvalido = new("Validation.Cotejo.Corte", "El corte no puede ser posterior a hoy.");
 }
 

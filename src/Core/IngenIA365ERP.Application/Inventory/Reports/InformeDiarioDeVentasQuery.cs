@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Inventory;
 using MediatR;
@@ -40,7 +41,7 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
         "El día en una hoja: numeración, ventas por categoría y por tarifa de IVA, medios de pago, puntos de venta y notas crédito.",
         "informe-diario-de-ventas", ["from", "to", "pointOfSale", "cashRegister", "documentType"], ["categoryLevel"]);
 
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
     private const TipoDeColumna Pesos = TipoDeColumna.MonedaConCentavos;
 
     public async Task<Result<TablaExportable>> Handle(DailySalesReportQuery request, CancellationToken ct)
@@ -169,7 +170,7 @@ public sealed class DailySalesReportQueryHandler(IApplicationDbContext db, IAlca
         if (string.IsNullOrWhiteSpace(numero)) return null;
         var limpio = numero.Trim();
         var conPuntos = limpio.All(char.IsAsciiDigit) && long.TryParse(limpio, NumberStyles.None, CultureInfo.InvariantCulture, out var n)
-            ? n.ToString("#,0", Cultura)
+            ? FormatoDelProducto.NumeroDeDocumento(n)
             : limpio;
         return string.IsNullOrWhiteSpace(digito) ? conPuntos : $"{conPuntos}-{digito.Trim()}";
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 
 namespace IngenIA365ERP.Application.Treasury.Common;
 
@@ -11,7 +12,7 @@ public static partial class ErroresDeTesoreria
 
     public static Error NoEncontrado(string recurso = "El registro") => new(CodigoNoEncontrado, $"{recurso} no existe.");
 
-    private static string Pesos(decimal valor) => valor.ToString("N2", CultureInfo.GetCultureInfo("es-CO"));
+    private static string Pesos(decimal valor) => valor.ToString("N2", FormatoDelProducto.Cultura);
 
     // ---- cuentas bancarias propias (US10) ----
 

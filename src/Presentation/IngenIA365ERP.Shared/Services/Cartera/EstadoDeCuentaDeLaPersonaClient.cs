@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Nomina;
@@ -250,7 +251,7 @@ public sealed record EnvioDelEstadoDeCuentaDto(string SentTo, int Products);
 /// </summary>
 public static class FormatoDelEstadoDeCuenta
 {
-    private static readonly System.Globalization.CultureInfo Cultura = System.Globalization.CultureInfo.GetCultureInfo("es-CO");
+    private static readonly System.Globalization.CultureInfo Cultura = CulturaDelProducto.Cultura;
 
     public static readonly IReadOnlyList<(string Codigo, string Nombre)> Tamanos = [("pequeno", "Pequeño"), ("normal", "Normal"), ("grande", "Grande")];
 

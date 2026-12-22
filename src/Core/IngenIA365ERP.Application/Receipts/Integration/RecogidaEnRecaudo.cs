@@ -10,6 +10,7 @@ using IngenIA365ERP.Application.Receipts.CashDesk;
 using IngenIA365ERP.Application.Receipts.Common;
 using IngenIA365ERP.Application.Receipts.Sessions;
 using IngenIA365ERP.Application.Receipts.Voidings;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Receipts.Operations;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
@@ -101,7 +102,7 @@ public sealed class RecogidaEnRecaudo(
             var pendiente = pendientes.TryGetValue(f.InvoiceNumber.Trim(), out var cxc) ? cxc.Pending : 0m;
             if (pendiente < f.Amount)
                 return Result.Failure<ReciboDeLaRecogida>(new ErrorConDatos(CodigoFacturaCambio,
-                    string.Create(CultureInfo.GetCultureInfo("es-CO"),
+                    string.Create(FormatoDelProducto.Cultura,
                         $"La factura {f.InvoiceNumber} tiene un saldo de {pendiente:C0} y la recogida le aplica {f.Amount:C0}: cambió desde la vista previa. Vuelva a revisar el desembolso."),
                     new { invoice = f.InvoiceNumber, pending = pendiente, amount = f.Amount }));
         }

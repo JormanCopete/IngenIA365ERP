@@ -161,6 +161,6 @@ public class LineasDeCreditoClientTests
         r.IsSuccess.Should().BeFalse();
         r.StatusCode.Should().Be(422);
         var texto = LineasDeCreditoClient.ExplicarUsuraExcedida(r);
-        texto.Should().Contain("27,1 %").And.Contain("25,62 %").And.Contain("CONSUMO_Y_ORDINARIO").And.Contain("1,48 puntos");
+        texto.Should().Contain("27.1 %").And.Contain("25.62 %").And.Contain("CONSUMO_Y_ORDINARIO").And.Contain("1.48 puntos");
     }
 }

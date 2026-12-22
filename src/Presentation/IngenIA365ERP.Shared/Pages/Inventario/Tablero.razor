@@ -80,7 +80,7 @@
     private AlcanceDelTableroDto _alcance = new();
     private Guid? _sucursal, _bodega;
     private DateOnly _corte = DateOnly.FromDateTime(DateTime.Today);
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
     protected override Task OnInitializedAsync() => CargarAsync();
 

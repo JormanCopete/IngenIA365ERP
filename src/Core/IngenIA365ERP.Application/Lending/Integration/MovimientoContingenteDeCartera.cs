@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Common.Integration.Contracts.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Origination.CreditLimits;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Integration.Transactions;
 using IngenIA365ERP.Domain.Entities.Lending.Origination;
 using IngenIA365ERP.Domain.Enums.Integration;
@@ -270,7 +271,7 @@ public sealed class MovimientoContingenteDeCartera(IApplicationDbContext db, Emi
         await db.CreditLines.AsNoTracking().IgnoreQueryFilters().Where(l => l.Id == lineaId).Select(l => l.Code).FirstOrDefaultAsync(ct) ?? string.Empty;
 
     /// <summary>El texto de un saldo contingente (para la auditoría y los mensajes al usuario).</summary>
-    public static string Texto(decimal valor) => valor.ToString("N2", CultureInfo.GetCultureInfo("es-CO"));
+    public static string Texto(decimal valor) => valor.ToString("N2", FormatoDelProducto.Cultura);
 
     /// <summary>
     /// El <c>OriginDocumentTypeCode</c> del sobre (<c>varchar(10)</c>): el prefijo del número hasta su guion (<c>CUP-</c>, <c>SOL-</c>) o, sin guion, el

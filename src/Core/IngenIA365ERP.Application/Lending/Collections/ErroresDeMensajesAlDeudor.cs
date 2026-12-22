@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Collections;
 using IngenIA365ERP.Domain.Enums.Lending;
 
@@ -27,7 +28,7 @@ public static class ErroresDeMensajesAlDeudor
 
     /// <summary>El formato del instante permitido en los mensajes al usuario: día y hora de Colombia.</summary>
     public static string Instante(DateTimeOffset instante) =>
-        instante.ToString("dd/MM/yyyy 'a las' h:mm tt", CultureInfo.GetCultureInfo("es-CO"));
+        instante.ToString("dd/MM/yyyy 'a las' h:mm tt", FormatoDelProducto.Cultura);
 
     public static Error DestinatarioNoObligado() => new(CodigoDestinatarioNoObligado,
         "Sólo se puede escribir al deudor y a los codeudores obligados del crédito.");

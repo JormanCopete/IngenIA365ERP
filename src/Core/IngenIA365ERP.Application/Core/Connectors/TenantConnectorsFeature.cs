@@ -74,7 +74,7 @@ public sealed class SetConnectorCredentialsCommandValidator : AbstractValidator<
     public SetConnectorCredentialsCommandValidator()
     {
         RuleFor(x => x.Fields).NotNull();
-        RuleForEach(x => x.Fields).Must(f => f.Value is null || f.Value.Length <= 2000).WithMessage("Un campo de credencial tiene a lo sumo 2.000 caracteres.");
+        RuleForEach(x => x.Fields).Must(f => f.Value is null || f.Value.Length <= 2000).WithMessage("Un campo de credencial tiene a lo sumo 2,000 caracteres.");
     }
 }
 

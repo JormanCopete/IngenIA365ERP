@@ -197,4 +197,30 @@
         detener(e);
         avisar(campo);
     }, true);
+
+    // ------------------------------------------------------------------------------------ campos enteros --
+
+    // Los campos numéricos de Syncfusion que quedan son enteros (días, meses, consecutivos: LosDecimalesNoUsanElCampoNumericoDeSyncfusion).
+    // Con el punto como decimal, «1.500» no cabía en un entero y el componente lo cambiaba por 2147483647. Aquí el separador no se
+    // escribe: «1.500» queda 1500. Lo pegado entra sin sus separadores de miles; con decimales no entra.
+    const ENTERO = 'input.e-numerictextbox';
+
+    function enUnEntero(e) {
+        return e.target instanceof Element && e.target.matches(ENTERO);
+    }
+
+    /** Lo que llega de una vez (pegado, o del teclado de un celular, que no dice la tecla). */
+    function sinSeparadores(e, texto) {
+        if (!texto || !/[.,]/.test(texto)) return;
+        detener(e);
+        if (/^\s*-?\d{1,3}([.,]\d{3})+\s*$/.test(texto)) document.execCommand('insertText', false, texto.replace(/[^\d-]/g, ''));
+    }
+
+    window.addEventListener('keydown', function (e) {
+        if (enUnEntero(e) && !e.ctrlKey && !e.altKey && !e.metaKey && /^([.,]|Decimal|Separator)$/.test(e.key)) detener(e);
+    }, true);
+
+    window.addEventListener('beforeinput', function (e) { if (enUnEntero(e)) sinSeparadores(e, e.data); }, true);
+
+    window.addEventListener('paste', function (e) { if (enUnEntero(e) && e.clipboardData) sinSeparadores(e, e.clipboardData.getData('text')); }, true);
 })();

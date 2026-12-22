@@ -13,6 +13,7 @@ using IngenIA365ERP.Application.Lending.Loans;
 using IngenIA365ERP.Application.Lending.Origination.CreditLimits;
 using IngenIA365ERP.Application.Lending.Reports;
 using IngenIA365ERP.Application.Lending.Settlement;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.PersonStatement;
 using MediatR;
@@ -462,7 +463,7 @@ public static class TablaDelEstadoDeCuenta
 {
     public const string Titulo = "Estado de cuenta";
 
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     private static readonly IReadOnlyDictionary<string, (TipoDeColumna Tipo, Func<ProductoDelEstadoDeCuentaDto, object?> Valor)> Definiciones =
         new Dictionary<string, (TipoDeColumna, Func<ProductoDelEstadoDeCuentaDto, object?>)>(StringComparer.Ordinal)

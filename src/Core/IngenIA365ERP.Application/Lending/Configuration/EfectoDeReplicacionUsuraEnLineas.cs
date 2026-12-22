@@ -3,6 +3,7 @@ using IngenIA365ERP.Application.Common.Alerts;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.NationalValues;
 using IngenIA365ERP.Domain.Common.NationalValues;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core.NationalValues;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -133,7 +134,7 @@ public sealed class EfectoDeReplicacionUsuraEnLineas : IEfectoDeReplicacion
 
     private static string Fecha(DateOnly fecha) => fecha.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static string Porcentaje(decimal fraccion) => (fraccion * 100m).ToString("0.##", CultureInfo.GetCultureInfo("es-CO")) + " %";
+    private static string Porcentaje(decimal fraccion) => (fraccion * 100m).ToString("0.##", FormatoDelProducto.Cultura) + " %";
 
     /// <summary>La réplica no mira el perfil regulatorio: sólo controla la usura y la modalidad.</summary>
     private sealed class PerfilSinUso : IPerfilRegulatorio

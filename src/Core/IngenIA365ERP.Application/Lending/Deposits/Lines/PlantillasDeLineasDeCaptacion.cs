@@ -115,7 +115,7 @@ public static class PlantillasDeLineasDeCaptacion
             Col(C.ExigeAsociado, TipoDeValor.SiNo, "vacío = sí"),
             Col(C.AdmiteCotitulares, TipoDeValor.SiNo), Col(C.AdmiteMenores, TipoDeValor.SiNo), Col(C.AdmitePersonasJuridicas, TipoDeValor.SiNo),
             Col(C.AdmiteRetirosParciales, TipoDeValor.SiNo),
-            Col(C.TasaEA, TipoDeValor.Porcentaje, "efectiva anual en puntos (2,5 = 2,5 % EA); vacía si la tasa va por tramos", "2,5"),
+            Col(C.TasaEA, TipoDeValor.Porcentaje, "efectiva anual en puntos (2.5 = 2.5 % EA); vacía si la tasa va por tramos", "2.5"),
             Col(C.ModoDeTramos, TipoDeValor.Enumeracion, "WholeBalance o Stepped; con la hoja Tramos"),
             Col(C.TasaPactada, TipoDeValor.SiNo, "el CDAT declara la tasa pactada"),
             Col(C.AdmiteTasaNegociada, TipoDeValor.SiNo),
@@ -151,7 +151,7 @@ public static class PlantillasDeLineasDeCaptacion
             Col(C.SaldoDesde, TipoDeValor.Monto), Col(C.SaldoHasta, TipoDeValor.Monto),
             Col(C.PlazoDesdeDias, TipoDeValor.Entero), Col(C.PlazoHastaDias, TipoDeValor.Entero),
             Col(C.MontoDesde, TipoDeValor.Monto), Col(C.MontoHasta, TipoDeValor.Monto),
-            Col(C.TasaEA, TipoDeValor.Porcentaje, "efectiva anual del tramo, en puntos", "2,5", true),
+            Col(C.TasaEA, TipoDeValor.Porcentaje, "efectiva anual del tramo, en puntos", "2.5", true),
         ], Obligatoria: false),
     ]);
 
@@ -162,9 +162,9 @@ public static class PlantillasDeLineasDeCaptacion
         [
             .. Comunes(),
             Col(C.MinimoModo, TipoDeValor.Enumeracion, "FixedAmount, IncomeFraction o MinimumWageFraction; vacío = FixedAmount"),
-            Col(C.MinimoValor, TipoDeValor.Costo, "pesos, o fracción (0,05) según el modo; vacío = 0"),
+            Col(C.MinimoValor, TipoDeValor.Costo, "pesos, o fracción (0.05) según el modo; vacío = 0"),
             Col(C.CuotaModo, TipoDeValor.Enumeracion, "FixedAmount, IncomeFraction o MinimumWageFraction; vacío = FixedAmount"),
-            Col(C.CuotaValor, TipoDeValor.Costo, "pesos, o fracción según el modo", "45000,5", true),
+            Col(C.CuotaValor, TipoDeValor.Costo, "pesos, o fracción según el modo", "45000.5", true),
             Col(C.CuotaRedondeo, TipoDeValor.Monto, "unidad de redondeo; vacío = 1"),
             Col(C.CuotaPeriodicidad, TipoDeValor.Enumeracion, "vacío = Monthly"),
             Col(C.CuotaDiaDeVencimiento, TipoDeValor.Entero),

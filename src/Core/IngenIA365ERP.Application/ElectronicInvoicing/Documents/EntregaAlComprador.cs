@@ -6,6 +6,7 @@ using IngenIA365ERP.Application.Common.Interfaces.Notifications;
 using IngenIA365ERP.Application.Common.Interfaces.Storage;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.ElectronicInvoicing.Canonical;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.ElectronicInvoicing;
 using IngenIA365ERP.Domain.Entities.ElectronicInvoicing.Transactions;
 using IngenIA365ERP.Domain.Enums.ElectronicInvoicing;
@@ -150,7 +151,7 @@ public sealed class EntregaAlComprador(
             ["Emisor"] = emisor.Name,
             ["Numero"] = documento.Number,
             ["Fecha"] = documento.IssueDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
-            ["Total"] = "$ " + documento.TotalAmount.ToString("N2", CultureInfo.GetCultureInfo("es-CO")),
+            ["Total"] = "$ " + documento.TotalAmount.ToString("N2", FormatoDelProducto.Cultura),
             ["CodigoUnico"] = documento.UniqueCode ?? "pendiente de validación de la DIAN",
         };
         var html = plantillas is null ? null : await plantillas.RenderHtmlAsync(Plantilla, modelo, ct);

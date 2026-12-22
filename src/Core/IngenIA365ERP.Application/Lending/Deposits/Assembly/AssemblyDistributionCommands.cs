@@ -69,7 +69,7 @@ public sealed class RegisterAssemblyDistributionCommandValidator : ValidadorConM
         RuleFor(x => x.FundAmount).GreaterThanOrEqualTo(0m).Must(m => RegistroDeCuentas.Decimales(m) <= 2).WithMessage("El fondo lleva a lo sumo dos decimales.");
         RuleFor(x => x).Must(x => x.Percent.HasValue != x.Value.HasValue).WithName("percent").WithMessage("Indique el porcentaje o el valor decidido, uno de los dos.");
         RuleFor(x => x.Percent!.Value).GreaterThan(0m).LessThanOrEqualTo(1m).WithName("percent")
-            .Must(p => RegistroDeCuentas.Decimales(p) <= 6).WithMessage("El porcentaje va como fracción (0,05 = 5 %), con hasta seis decimales.")
+            .Must(p => RegistroDeCuentas.Decimales(p) <= 6).WithMessage("El porcentaje va como fracción (0.05 = 5 %), con hasta seis decimales.")
             .When(x => x.Percent.HasValue);
         RuleFor(x => x.Value!.Value).GreaterThan(0m).WithName("value").Must(v => RegistroDeCuentas.Decimales(v) <= 2)
             .WithMessage("El valor lleva a lo sumo dos decimales.").When(x => x.Value.HasValue);

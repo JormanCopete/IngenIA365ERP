@@ -1,3 +1,4 @@
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Nomina;
@@ -163,11 +164,11 @@ public sealed class LineasDeCreditoClient(HttpClient http, CentralAuthClient aut
 
     /// <summary>Una fracción como porcentaje en español con hasta cuatro decimales (0,2562 → «25,62 %»).</summary>
     public static string Porcentaje(decimal fraccion) =>
-        (fraccion * 100m).ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+        (fraccion * 100m).ToString("0.####", CulturaDelProducto.Cultura) + " %";
 
     /// <summary>Una diferencia de fracciones en puntos porcentuales.</summary>
     public static string Puntos(decimal fraccion) =>
-        (fraccion * 100m).ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " puntos";
+        (fraccion * 100m).ToString("0.####", CulturaDelProducto.Cultura) + " puntos";
 
     private Task<ResultadoDeInventario<T>> Enviar<T>(HttpMethod metodo, string url, object? cuerpo, ClaveDeOperacion? clave, CancellationToken ct) =>
         EnvioDeVentas.EnviarAsync<T>(http, auth, metodo, url, cuerpo, clave, ct);

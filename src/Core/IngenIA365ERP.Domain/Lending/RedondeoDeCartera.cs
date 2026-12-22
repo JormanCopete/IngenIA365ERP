@@ -39,7 +39,7 @@ public sealed record RedondeoDeCartera
         : this(unidad, modo, momento, Centavo)
     {
         if (!UnidadesAdmitidas.Contains(unidad))
-            throw new ArgumentOutOfRangeException(nameof(unidad), unidad, "La unidad de redondeo es 0,01; 1; 10; 100 o 1.000.");
+            throw new ArgumentOutOfRangeException(nameof(unidad), unidad, "La unidad de redondeo es 0.01; 1; 10; 100 o 1,000.");
     }
 
     private RedondeoDeCartera(decimal unidad, RoundingMode modo, RoundingMoment momento, decimal minima)

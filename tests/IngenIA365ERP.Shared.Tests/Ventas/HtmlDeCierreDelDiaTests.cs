@@ -27,7 +27,7 @@ public class HtmlDeCierreDelDiaTests
                 new DateTime(2026, 11, 25, 12, 9, 0, DateTimeKind.Utc), 100_000m, 250_700m, 250_000m, -700m, "cajero.prueba", false,
                 [new DiferenciaDeSesionDelCierreDto("TDVISA", 40_700m, 40_000m, -700m, "ERROR <EN> COBRO", 3)])));
 
-        html.Should().Contain("CAJERO DE PRUEBA").And.Contain("250.700").And.Contain("250.000").And.Contain("-700");
+        html.Should().Contain("CAJERO DE PRUEBA").And.Contain("250,700").And.Contain("250,000").And.Contain("-700");
         html.Should().Contain("Faltante al gasto").And.Contain("«ERROR &lt;EN&gt; COBRO»", "el motivo va codificado");
     }
 

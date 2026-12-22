@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Deposits.Accounts;
 using IngenIA365ERP.Application.Lending.Migration;
 using IngenIA365ERP.Application.Lending.Origination;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Enums.Lending;
 using IngenIA365ERP.Domain.Lending.Deposits;
@@ -383,5 +384,5 @@ public sealed class ValidacionEntrePartesDeCaptaciones(IApplicationDbContext db,
         IEnumerable<(MemberAccountStatus Estado, DepositClass Clase, DateOnly Desde, int? Dias)> cuentas, DateOnly fecha) =>
         cuentas.Count(c => c.Estado == MemberAccountStatus.Active && c.Clase != DepositClass.TermDeposit && c.Dias is > 0 && fecha >= c.Desde.AddDays(c.Dias.Value));
 
-    private static string Pesos(decimal valor) => valor.ToString("N2", CultureInfo.GetCultureInfo("es-CO"));
+    private static string Pesos(decimal valor) => valor.ToString("N2", FormatoDelProducto.Cultura);
 }

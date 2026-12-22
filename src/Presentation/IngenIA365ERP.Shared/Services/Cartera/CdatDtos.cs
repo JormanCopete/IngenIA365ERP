@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Configuration;
+
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
 // Feature 014, US6 (T179; contracts/api.md §5 y §6 de la 014): lo que las pantallas del CDAT y de la tasa negociada mandan y reciben por
@@ -219,7 +221,7 @@ public static class TextosDeCdat
     public static string Destino(int? v) => v is { } x ? De(Destinos, x) : "—";
 
     /// <summary>Una tasa en fracción, en puntos con cuatro decimales (0,102 = 10,2000 %).</summary>
-    public static string Puntos(decimal? fraccion) => fraccion is { } f ? (f * 100m).ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %" : "—";
+    public static string Puntos(decimal? fraccion) => fraccion is { } f ? (f * 100m).ToString("0.####", CulturaDelProducto.Cultura) + " %" : "—";
 
     private static string De(IReadOnlyList<(int Valor, string Texto)> lista, int v) =>
         lista.FirstOrDefault(x => x.Valor == v).Texto ?? v.ToString(System.Globalization.CultureInfo.InvariantCulture);

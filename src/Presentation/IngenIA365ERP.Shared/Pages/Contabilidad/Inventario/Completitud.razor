@@ -193,7 +193,7 @@
         f.ReasonCode is { } r ? $"causa {r}" : null,
     }.Where(x => x is not null));
 
-    private static string Porcentaje(decimal fraccion) => (fraccion * 100m).ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+    private static string Porcentaje(decimal fraccion) => (fraccion * 100m).ToString("0.####", CulturaDelProducto.Cultura) + " %";
 
     private static DateOnly? LeerFecha(object? valor) =>
         DateOnly.TryParse(valor?.ToString(), System.Globalization.CultureInfo.InvariantCulture, out var f) ? f : null;

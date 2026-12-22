@@ -85,7 +85,7 @@ public class ConsultaDeRecibosTests
 
         var fila = r.Value.Items.Should().ContainSingle().Subject;
         fila.Number.Should().Be("RC-2");
-        fila.MeansSummary.Should().Contain("50.000,29");
+        fila.MeansSummary.Should().Contain("50,000.29");
         fila.ProductsSummary.Should().Be("Cuenta AP-1");
     }
 

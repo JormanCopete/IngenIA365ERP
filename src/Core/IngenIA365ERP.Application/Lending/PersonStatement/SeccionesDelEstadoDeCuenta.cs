@@ -16,6 +16,7 @@ using IngenIA365ERP.Application.Lending.Origination;
 using IngenIA365ERP.Application.Lending.Origination.CreditLimits;
 using IngenIA365ERP.Application.Lending.Reports;
 using IngenIA365ERP.Application.Lending.Settlement;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -81,7 +82,7 @@ public sealed class GetPersonStatementSectionQueryHandler(IApplicationDbContext 
 
     private const int Pagina = 200;
 
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>Los conceptos de una cuota que van en «Interés» (corriente y mora, con sus suspensos).</summary>
     private static readonly HashSet<string> Intereses = new(StringComparer.Ordinal)

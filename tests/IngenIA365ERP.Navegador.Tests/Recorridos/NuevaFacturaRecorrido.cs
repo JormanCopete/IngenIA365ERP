@@ -73,7 +73,7 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
         // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, «1.500» es 1,5. Se prueba y se le pone su cantidad.
         await DigitarAsync("1.500", "cantidad con punto decimal");
         await TeclaAsync("Enter");
-        await Expect(Pagina.Locator("#linea-0-cantidad")).ToHaveValueAsync("1,5000");
+        await Expect(Pagina.Locator("#linea-0-cantidad")).ToHaveValueAsync("1.5000");
         await CursorEnAsync("#linea-0-precio", "Enter en la cantidad");
         // Con el equipo ocupado se alcanza a escribir antes de que el campo seleccione su contenido: lo escrito no se puede borrar.
         var seleccionado = await Pagina.EvaluateAsync<string>("""
@@ -117,7 +117,7 @@ public sealed class NuevaFacturaRecorrido(ProductoCompleto producto, ITestOutput
         await Expect(cobro.Locator(".e-dlg-header")).ToContainTextAsync("Medios de pago · factura");
         await CursorEnAsync("input[id^='valor-del-abono']", "con los medios ya abiertos");
         var aPagar = (await cobro.Locator(".cobro-a-pagar strong").InnerTextAsync()).Trim();
-        aPagar.Should().MatchRegex(@"^\d{1,3}(\.\d{3})*$", "el valor a pagar de la factura");
+        aPagar.Should().MatchRegex(@"^\d{1,3}(,\d{3})*$", "el valor a pagar de la factura");
         await Expect(pie).ToContainTextAsync($"a pagar {aPagar}");
         await CapturaDeAsync(cobro, Foto("medios"));
 

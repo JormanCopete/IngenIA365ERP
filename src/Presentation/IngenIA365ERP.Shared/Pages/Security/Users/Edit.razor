@@ -620,7 +620,7 @@
     /// <summary>Hora de Colombia (UTC−5 todo el año).</summary>
     private static string HoraLocal(DateTime utc) =>
         DateTime.SpecifyKind(utc, DateTimeKind.Utc).AddHours(-5)
-            .ToString("dd/MM/yyyy hh:mm tt", System.Globalization.CultureInfo.GetCultureInfo("es-CO"));
+            .ToString("dd/MM/yyyy hh:mm tt", CulturaDelProducto.Cultura);
 
     private sealed record PaseDeIngreso(Guid PublicId, string Status, DateTime GrantedAt, DateTime ExpiresAt, string? GrantedByEmail,
         string Reason, int UseCount, DateTime? LastUsedAt, string? VoidReason);

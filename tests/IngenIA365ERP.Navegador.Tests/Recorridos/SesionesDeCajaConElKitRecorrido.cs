@@ -46,7 +46,7 @@ public sealed class SesionesDeCajaConElKitRecorrido(ProductoCompleto producto, I
         await Expect(contenido.Locator("h1")).ToHaveTextAsync("Mi caja");
         await ListaAsync();
         await Expect(abierta.Locator("h4")).ToContainTextAsync("Su caja abierta:");
-        await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500\.000"));
+        await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500,000"));
         await Expect(abierta.Locator(".caja-esperado tbody tr")).ToHaveCountAsync(2);
         await CapturaAsync("mi-caja-abierta", abierta.Locator(".caja-resumen"));
 
@@ -55,7 +55,7 @@ public sealed class SesionesDeCajaConElKitRecorrido(ProductoCompleto producto, I
         await Pagina.WaitForURLAsync(new Regex("/recaudo/sesiones/[0-9a-f-]{36}/cierre$"));
         await ListaAsync();
         await Expect(contenido.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("1. Cuente");
-        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500.000 · contado 0 · diferencia -500.000");
+        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500,000 · contado 0 · diferencia -500,000");
         (await Pagina.EvaluateAsync<bool>("() => !!document.activeElement.closest('.caja-arqueo')")).Should()
             .BeFalse("el arqueo abre sin cursor en el conteo (decisión del dueño)");
         await CapturaAsync("arqueo-paso-1", diaDelArqueo);
@@ -66,16 +66,16 @@ public sealed class SesionesDeCajaConElKitRecorrido(ProductoCompleto producto, I
             await efectivo.Locator(".kit-interruptor-rotulo", new() { HasText = "Contar billete por billete" }).ClickAsync();
             await Expect(cantidades).ToHaveCountAsync(11);
         });
-        await CursorDentroDeAsync("tr", "Billete de 100.000", "al encender «Contar billete por billete»");
+        await CursorDentroDeAsync("tr", "Billete de 100,000", "al encender «Contar billete por billete»");
         await TeclaAsync("Enter");
-        await CursorDentroDeAsync("tr", "Billete de 50.000", "Enter en los de 100.000");
-        await DigitarAsync("10", "cantidad de billetes de 50.000");
+        await CursorDentroDeAsync("tr", "Billete de 50,000", "Enter en los de 100,000");
+        await DigitarAsync("10", "cantidad de billetes de 50,000");
         string[] siguientes =
         [
-            "Billete de 20.000", "Billete de 10.000", "Billete de 5.000", "Billete de 2.000",
-            "Moneda de 1.000", "Moneda de 500", "Moneda de 200", "Moneda de 100", "Moneda de 50",
+            "Billete de 20,000", "Billete de 10,000", "Billete de 5,000", "Billete de 2,000",
+            "Moneda de 1,000", "Moneda de 500", "Moneda de 200", "Moneda de 100", "Moneda de 50",
         ];
-        var anterior = "Billete de 50.000";
+        var anterior = "Billete de 50,000";
         foreach (var valor in siguientes)
         {
             await tiempos.MedirAsync($"Enter en «{anterior}»", async () =>
@@ -89,8 +89,8 @@ public sealed class SesionesDeCajaConElKitRecorrido(ProductoCompleto producto, I
         await CursorDentroDeAsync(".kit-campo", "Total contado", "Enter en la última moneda");
         await TeclaAsync("Enter");
         await CursorEnBotonAsync("Siguiente: revisar", "Enter en el total del otro medio");
-        await Expect(efectivo.Locator("tfoot th").Last).ToHaveTextAsync("500.000");
-        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500.000 · contado 500.000 · diferencia 0");
+        await Expect(efectivo.Locator("tfoot th").Last).ToHaveTextAsync("500,000");
+        await Expect(efectivo.Locator("p").Last).ToContainTextAsync("Esperado 500,000 · contado 500,000 · diferencia 0");
         await CapturaAsync("arqueo-paso-1-billetes", diaDelArqueo);
 
         // ---- El arqueo, paso 2: revisar y cerrar ----
@@ -133,7 +133,7 @@ public sealed class SesionesDeCajaConElKitRecorrido(ProductoCompleto producto, I
         await TeclaAsync("Enter");
         await AvisoAsync("Caja abierta.");
         await Expect(abierta.Locator("h4")).ToContainTextAsync("Su caja abierta:");
-        await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500\.000"));
+        await Expect(abierta.Locator(".caja-resumen")).ToContainTextAsync(new Regex(@"Base\s*500,000"));
 
         SinErrores();
         tiempos.Guardar(Salida);

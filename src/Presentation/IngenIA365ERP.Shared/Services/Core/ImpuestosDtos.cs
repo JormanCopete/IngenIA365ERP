@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Configuration;
+
 namespace IngenIA365ERP.Shared.Services.Core;
 
 // DTOs del catálogo tributario de Core tal como los sirve la API (feature 012, T170; contracts/api.md §30). `Shared` no
@@ -128,7 +130,7 @@ public static class CatalogoTributarioTextos
 
     /// <summary>La tarifa en puntos para mostrarla («19 %»; «0,966 %» para 9,66 por mil).</summary>
     public static string Tarifa(TarifaTributariaDto t) =>
-        t.Rate is { } r ? $"{(r * 100).ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))} %"
-        : t.AmountPerUnit is { } v ? $"{v.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))} por unidad"
+        t.Rate is { } r ? $"{(r * 100).ToString("0.####", CulturaDelProducto.Cultura)} %"
+        : t.AmountPerUnit is { } v ? $"{v.ToString("N2", CulturaDelProducto.Cultura)} por unidad"
         : "—";
 }

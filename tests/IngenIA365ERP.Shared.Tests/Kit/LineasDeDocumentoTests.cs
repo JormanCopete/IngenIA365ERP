@@ -68,9 +68,9 @@ public class LineasDeDocumentoTests : PruebaDelKit
 
         var cantidad = cut.Find("#compra-linea-1-cantidad");
         cantidad.GetAttribute("data-lector").Should().Be("#compra-producto");
-        cantidad.GetAttribute("value").Should().Be("1,5000", "como en las líneas de compra de hoy: con decimales, los cuatro");
+        cantidad.GetAttribute("value").Should().Be("1.5000", "como en las líneas de compra de hoy: con decimales, los cuatro");
         cut.Find("#compra-linea-0-precio").HasAttribute("data-lector").Should().BeFalse();
-        cut.FindAll("tbody tr")[0].QuerySelectorAll("td")[4].TextContent.Should().Be("9.000,00", "el subtotal no se digita");
+        cut.FindAll("tbody tr")[0].QuerySelectorAll("td")[4].TextContent.Should().Be("9,000.00", "el subtotal no se digita");
     }
 
     [Fact]
@@ -84,7 +84,7 @@ public class LineasDeDocumentoTests : PruebaDelKit
         _lineas[0].Cantidad.Should().Be(10m);
         _lineas[0].Precio.Should().Be(4800m);
         _cambios.Should().Be(2);
-        cut.Find(".kit-lineas-pie").TextContent.Should().Be("2 líneas · cantidad 11,5 · subtotal 51.000,00");
+        cut.Find(".kit-lineas-pie").TextContent.Should().Be("2 líneas · cantidad 11.5 · subtotal 51,000.00");
     }
 
     [Fact]
@@ -131,7 +131,7 @@ public class LineasDeDocumentoTests : PruebaDelKit
         var cut = Lineas(editable: false);
 
         cut.FindAll("input").Should().BeEmpty();
-        cut.FindAll("tbody tr")[1].QuerySelectorAll("td").Select(t => t.TextContent.Trim()).Should().Equal("2", "ARROZ 500 G", "1,5", "2.000,00", "3.000,00");
+        cut.FindAll("tbody tr")[1].QuerySelectorAll("td").Select(t => t.TextContent.Trim()).Should().Equal("2", "ARROZ 500 G", "1.5", "2,000.00", "3,000.00");
         cut.FindAll("thead th").Should().HaveCount(5);
     }
 
@@ -215,8 +215,8 @@ public class LineasDeDocumentoTests : PruebaDelKit
         cut.Find("#compra-linea-1-cantidad").Change("5");
 
         _dibujos.Keys.Should().Equal("P2");
-        cut.FindAll("tbody tr")[1].QuerySelectorAll("td")[3].TextContent.Should().Be("500,00");
-        cut.Find(".kit-lineas-pie").TextContent.Should().Be("3 líneas · cantidad 9 · subtotal 900,00");
+        cut.FindAll("tbody tr")[1].QuerySelectorAll("td")[3].TextContent.Should().Be("500.00");
+        cut.Find(".kit-lineas-pie").TextContent.Should().Be("3 líneas · cantidad 9 · subtotal 900.00");
     }
 
     [Fact]
@@ -266,7 +266,7 @@ public class LineasDeDocumentoTests : PruebaDelKit
         cut.Render(p => p.Add(t => t.Lineas, _lineas));
 
         cut.FindComponents<FilaDeDocumento<Linea>>().Select(f => f.Instance).Should().Equal(antes, "otra fila dejaría el cursor en ninguna parte");
-        cut.Find("#compra-linea-1-cantidad").GetAttribute("value").Should().Be("2,5000", "muestra lo que volvió");
+        cut.Find("#compra-linea-1-cantidad").GetAttribute("value").Should().Be("2.5000", "muestra lo que volvió");
         cut.Find("#compra-linea-1-cantidad").Change("7");
         _lineas[1].Cantidad.Should().Be(7m, "se digita en la línea nueva, no en la de antes");
     }

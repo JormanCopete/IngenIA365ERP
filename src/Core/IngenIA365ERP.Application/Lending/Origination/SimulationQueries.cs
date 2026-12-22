@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Configuration;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -172,7 +173,7 @@ public sealed class SimulacionEnAlcance(
     }
 
     private static string Porcentaje(decimal fraccion) =>
-        (fraccion * 100m).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+        (fraccion * 100m).ToString("0.##", FormatoDelProducto.Cultura) + " %";
 }
 
 /// <summary>

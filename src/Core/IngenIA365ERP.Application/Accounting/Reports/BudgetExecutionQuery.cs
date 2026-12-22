@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Interfaces.Security;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -167,7 +168,7 @@ public sealed class BudgetExecutionQueryHandler(IApplicationDbContext db, IUserB
             ], Seccion: $"{clase.Code} {clase.Name}", Resaltada: cuenta.Level == 1));
         }
 
-        var cultura = CultureInfo.GetCultureInfo("es-CO");
+        var cultura = FormatoDelProducto.Cultura;
         var nombreMes = cultura.DateTimeFormat.GetMonthName(request.Month);
         var notas = new List<string>(await EncabezadoDeInforme.NotasAsync(db, user, clock, filtros, c.PeriodoTexto, c, ct))
         {

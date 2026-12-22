@@ -174,7 +174,7 @@ public class ApproveSettlementCommandHandlerTests
         var r = await p.Aprobar().Handle(Aprobar(t.RunPublicId), CancellationToken.None);
 
         r.Error.Code.Should().Be("Payroll.Settlement.LoanAmountsChanged");
-        r.Error.Message.Should().Contain("1002").And.Contain("280.000");
+        r.Error.Message.Should().Contain("1002").And.Contain("280,000");
         (await p.D.Db.PayrollRuns.AsNoTracking().SingleAsync(x => x.PublicId == t.RunPublicId)).Status.Should().Be(PayrollRunStatus.Draft);
     }
 

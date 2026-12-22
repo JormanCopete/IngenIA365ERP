@@ -191,7 +191,7 @@ public static class ReglasDelCatalogoTributario
                 .Matches(CodigoDeCatalogo.Patron).WithMessage(CodigoDeCatalogo.MensajeDePatron);
         v.RuleFor(x => x.Name).NotEmpty().MaximumLength(LargoDeNombre);
         v.RuleFor(x => x.Rate).InclusiveBetween(0m, 1m).When(x => x.Rate is not null)
-            .WithMessage("La tarifa es una fracción entre 0 y 1 (0,19 para el 19 %).");
+            .WithMessage("La tarifa es una fracción entre 0 y 1 (una tarifa del 10 % se escribe 0.1).");
         v.RuleFor(x => x.AmountPerUnit).GreaterThan(0m).When(x => x.AmountPerUnit is not null);
         v.RuleFor(x => x).Must(x => x.Rate is null || x.AmountPerUnit is null)
             .WithMessage("Una tarifa es porcentual o por unidad, no las dos.");

@@ -86,7 +86,7 @@ public sealed class CorrectDefaultRateCommandValidator : AbstractValidator<Corre
     {
         RuleFor(x => x).Must(x => (x.LoanPublicIds?.Count ?? 0) + (x.LoanNumbers?.Count ?? 0) > 0 || !string.IsNullOrWhiteSpace(x.CreditLineCode))
             .WithName("loans").WithMessage("Diga qué créditos se corrigen: loanPublicIds, loanNumbers o creditLineCode.");
-        RuleFor(x => x.DefaultRate).GreaterThanOrEqualTo(0m).WithMessage("La tasa de mora es una EA como fracción (0,268242 = 26,8242 %).")
+        RuleFor(x => x.DefaultRate).GreaterThanOrEqualTo(0m).WithMessage("La tasa de mora es una EA como fracción (0.268242 = 26.8242 %).")
             .Must(EquivalenciaDeTasas.EsTasaPactable).WithMessage("La tasa de mora lleva a lo sumo seis decimales de fracción.");
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Diga por qué se corrige la tasa de mora.").MaximumLength(500);
     }

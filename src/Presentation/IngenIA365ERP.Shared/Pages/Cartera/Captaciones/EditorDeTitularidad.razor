@@ -105,7 +105,7 @@
 </div>
 
 @code {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     [Parameter, EditorRequired] public List<ParteDeCuentaRequest> Partes { get; set; } = [];
     [Parameter, EditorRequired] public List<BeneficiarioDeCuentaRequest> Beneficiarios { get; set; } = [];

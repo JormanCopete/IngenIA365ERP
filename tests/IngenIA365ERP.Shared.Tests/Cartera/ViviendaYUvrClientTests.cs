@@ -73,9 +73,9 @@ public class ViviendaYUvrClientTests
     [Fact]
     public void Los_textos_muestran_la_UVR_a_la_diezmilesima_y_la_correccion_monetaria_en_espanol()
     {
-        TextosDeCreditos.Uvr(12_345.6789m).Should().Be("12.345,6789 UVR");
+        TextosDeCreditos.Uvr(12_345.6789m).Should().Be("12,345.6789 UVR");
         TextosDeCreditos.Uvr(null).Should().Be("—");
-        TextosDeCreditos.ValorDeUvr(405.1234m).Should().Be("$ 405,1234");
+        TextosDeCreditos.ValorDeUvr(405.1234m).Should().Be("$ 405.1234");
         TextosDeCreditos.UnidadDeCapital("Uvr").Should().Be("UVR");
         TextosDeCreditos.UnidadDeCapital("Pesos").Should().Be("Pesos");
         TextosDeCreditos.ClaseDeMovimiento("MonetaryCorrection").Should().Be("Corrección monetaria UVR");
