@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Common.Scope;
 using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Receipts.Operations;
 using IngenIA365ERP.Domain.Enums.Receipts;
 using MediatR;
@@ -128,7 +129,7 @@ public static class ConsultaDeRecibos
     public const int TamanoMaximo = 200;
     public const int MaximoAExportar = 20_000;
 
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = FormatoDelProducto.Cultura;
 
     /// <summary>Un monto como se lee en pantalla: sin decimales si es entero y con sus centavos si los tiene.</summary>
     public static string Monto(decimal v) => v.ToString(v == decimal.Truncate(v) ? "N0" : "N2", Colombia);
@@ -536,7 +537,7 @@ public sealed class GetReceiptFilterOptionsQueryHandler(IApplicationDbContext db
                 .ToListAsync(ct))
             .Select(u => new { Clave = IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.Clave(u.Email, u.Username), Texto = IngenIA365ERP.Application.Common.Identidad.ClavesDeUsuario.NombreYApellido(u.Nombre, u.Apellido) })
             .Select(u => new OpcionDeFiltroDto(u.Clave, u.Texto.Length > 0 ? u.Texto : u.Clave))
-            .OrderBy(o => o.Name, StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es-CO"), true)).ToList();
+            .OrderBy(o => o.Name, StringComparer.Create(FormatoDelProducto.Cultura, true)).ToList();
         var mediosUsados = await db.ReceiptMeans.AsNoTracking().Select(m => m.PaymentMeansId).Distinct().ToListAsync(ct);
         var medios = await db.PaymentMeans.AsNoTracking().IgnoreQueryFilters().Where(m => mediosUsados.Contains(m.Id)).OrderBy(m => m.Name)
             .Select(m => new OpcionDeFiltroDto(m.Code, m.Name + " (" + m.Code + ")")).ToListAsync(ct);

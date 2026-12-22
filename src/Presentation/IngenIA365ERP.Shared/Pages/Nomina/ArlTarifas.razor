@@ -47,12 +47,14 @@
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardado.Activa" Texto="Guardando…">
+            <ValoresDelFormulario @ref="_valores">
             <div class="pagina">
                 <SfNumericTextBox TValue="int" @bind-Value="_model.Code" Placeholder="Clase (1 a 5)" Min="1" Max="5" FloatLabelType="FloatLabelType.Always" />
                 <SfTextBox @bind-Value="_model.Name" MaxLength="100" Placeholder="Nivel de Riesgo *" FloatLabelType="FloatLabelType.Always" />
                 <SfTextBox @bind-Value="_model.ShortName" MaxLength="50" Placeholder="Nombre Corto" FloatLabelType="FloatLabelType.Always" />
-                <SfNumericTextBox TValue="decimal" @bind-Value="_model.Rate" Placeholder="Tarifa (%)" Format="N3" FloatLabelType="FloatLabelType.Always" />
+                <CampoCantidad Etiqueta="Tarifa (%)" Decimales="3" Valor="@_model.Rate" ValorChanged="@(v => _model.Rate = v ?? 0m)" PermiteNegativos="true" />
             </div>
+            </ValoresDelFormulario>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -67,6 +69,7 @@
 @code {
     // Indicadores de carga por zona (ver docs/manual/indicador-de-carga.md).
     private readonly EstadoDeCarga _carga = new(), _guardado = new();
+    private ValoresDelFormulario _valores = null!;
     private SfGrid<ItemModel>? _grid;
     private List<ItemModel> _items = [];
     private FormModel _model = new();
@@ -96,6 +99,7 @@
 
     private async Task Save()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         using var guardado = _guardado.Iniciar();
         var res = _editId.HasValue
             ? await Http.PutAsJsonAsync($"/api/payroll/work-risk-rates/{_editId}", _model)

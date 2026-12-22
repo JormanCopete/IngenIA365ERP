@@ -6,6 +6,10 @@
     <Nullable>enable</Nullable>
     <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
     <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
+    <!-- Feature 036 (T300): Program.cs fija es-CO (CulturaDelProducto) para todos, sea cual sea el idioma del navegador. Sin todos los
+         datos de idioma, Blazor carga sólo los del idioma del navegador y aborta el arranque si la cultura cambia (con el navegador en
+         es-419 o en inglés la aplicación no arrancaba). Cuesta unos cientos de KB en la primera carga; después queda en caché. -->
+    <BlazorWebAssemblyLoadAllGlobalizationData>true</BlazorWebAssemblyLoadAllGlobalizationData>
   </PropertyGroup>
 
   <ItemGroup>

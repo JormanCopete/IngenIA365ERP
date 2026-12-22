@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Feature 036 (etapa 3, T300): los textos de los componentes de Syncfusion en español. Las claves son las de Syncfusion
+     (Syncfusion.Blazor.Core.SfResources, 33.2.8); la prueba TextosDeSyncfusionTests comprueba que cada una existe y que conserva
+     sus marcadores ({0}, ${count}). Una clave que falte aquí sale en inglés: TextosDeSyncfusion cae al texto de Syncfusion. -->
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="AutoComplete_ActionFailureTemplate" xml:space="preserve"><value>No se pudo consultar</value></data>
+  <data name="AutoComplete_NoRecordsTemplate" xml:space="preserve"><value>No hay resultados</value></data>
+  <data name="Calendar_Today" xml:space="preserve"><value>Hoy</value></data>
+  <data name="ComboBox_ActionFailureTemplate" xml:space="preserve"><value>No se pudo consultar</value></data>
+  <data name="ComboBox_NoRecordsTemplate" xml:space="preserve"><value>No hay resultados</value></data>
+  <data name="DatePicker_Placeholder" xml:space="preserve"><value>Elija una fecha</value></data>
+  <data name="DatePicker_Today" xml:space="preserve"><value>Hoy</value></data>
+  <data name="DateRangePicker_ApplyText" xml:space="preserve"><value>Aplicar</value></data>
+  <data name="DateRangePicker_CancelText" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="DateRangePicker_CustomRange" xml:space="preserve"><value>Otro rango</value></data>
+  <data name="DateRangePicker_Days" xml:space="preserve"><value>días</value></data>
+  <data name="DateRangePicker_EndLabel" xml:space="preserve"><value>Hasta</value></data>
+  <data name="DateRangePicker_Placeholder" xml:space="preserve"><value>Elija un rango de fechas</value></data>
+  <data name="DateRangePicker_SelectedDays" xml:space="preserve"><value>Días elegidos</value></data>
+  <data name="DateRangePicker_StartLabel" xml:space="preserve"><value>Desde</value></data>
+  <data name="DateTimePicker_Placeholder" xml:space="preserve"><value>Elija fecha y hora</value></data>
+  <data name="DateTimePicker_Today" xml:space="preserve"><value>Hoy</value></data>
+  <data name="Date_Day" xml:space="preserve"><value>Día</value></data>
+  <data name="Date_DayOfWeek" xml:space="preserve"><value>Día de la semana</value></data>
+  <data name="Date_Month" xml:space="preserve"><value>Mes</value></data>
+  <data name="Date_Year" xml:space="preserve"><value>Año</value></data>
+  <data name="Dialog_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Dialog_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Dialog_OK" xml:space="preserve"><value>Aceptar</value></data>
+  <data name="DropDownList_ActionFailureTemplate" xml:space="preserve"><value>No se pudo consultar</value></data>
+  <data name="DropDownList_NoRecordsTemplate" xml:space="preserve"><value>No hay resultados</value></data>
+  <data name="DropDownTree_NoRecords" xml:space="preserve"><value>No hay resultados</value></data>
+  <data name="DropDownTree_RequestFailed" xml:space="preserve"><value>No se pudo consultar</value></data>
+  <data name="DropDownTree_SelectAll" xml:space="preserve"><value>Marcar todos</value></data>
+  <data name="DropDownTree_UnSelectAll" xml:space="preserve"><value>Quitar todos</value></data>
+  <data name="Grid_AND" xml:space="preserve"><value>Y</value></data>
+  <data name="Grid_Add" xml:space="preserve"><value>Agregar</value></data>
+  <data name="Grid_AddCurrentSelection" xml:space="preserve"><value>Agregar la selección actual al filtro</value></data>
+  <data name="Grid_AddFormTitle" xml:space="preserve"><value>Nuevo registro</value></data>
+  <data name="Grid_Ascending" xml:space="preserve"><value>Ascendente</value></data>
+  <data name="Grid_AutoFit" xml:space="preserve"><value>Ajustar esta columna</value></data>
+  <data name="Grid_AutoFitAll" xml:space="preserve"><value>Ajustar todas las columnas</value></data>
+  <data name="Grid_Back" xml:space="preserve"><value>Volver</value></data>
+  <data name="Grid_BatchSaveConfirm" xml:space="preserve"><value>¿Guardar los cambios?</value></data>
+  <data name="Grid_BatchSaveLostChanges" xml:space="preserve"><value>Los cambios sin guardar se perderán. ¿Desea continuar?</value></data>
+  <data name="Grid_Between" xml:space="preserve"><value>Entre</value></data>
+  <data name="Grid_Blanks" xml:space="preserve"><value>Vacíos</value></data>
+  <data name="Grid_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Grid_CancelButton" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Grid_CancelEdit" xml:space="preserve"><value>¿Descartar los cambios?</value></data>
+  <data name="Grid_ChooseColumns" xml:space="preserve"><value>Elegir columnas</value></data>
+  <data name="Grid_ChooseDate" xml:space="preserve"><value>Elija una fecha</value></data>
+  <data name="Grid_ChooseTime" xml:space="preserve"><value>Elija una hora</value></data>
+  <data name="Grid_ClearButton" xml:space="preserve"><value>Limpiar</value></data>
+  <data name="Grid_ClearFilter" xml:space="preserve"><value>Quitar el filtro</value></data>
+  <data name="Grid_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Grid_ColumnHeaderARIA" xml:space="preserve"><value>Encabezado de columna</value></data>
+  <data name="Grid_ColumnHeaderUndefinedARIA" xml:space="preserve"><value>encabezado de columna sin nombre</value></data>
+  <data name="Grid_ColumnMenu" xml:space="preserve"><value>Menú de la columna</value></data>
+  <data name="Grid_ColumnMenuDescription" xml:space="preserve"><value>Alt y flecha abajo abren el menú de la columna</value></data>
+  <data name="Grid_ColumnMenuIconARIA" xml:space="preserve"><value>Menú de la columna</value></data>
+  <data name="Grid_Columnchooser" xml:space="preserve"><value>Columnas</value></data>
+  <data name="Grid_ConfirmDelete" xml:space="preserve"><value>¿Eliminar el registro?</value></data>
+  <data name="Grid_Contains" xml:space="preserve"><value>Contiene</value></data>
+  <data name="Grid_Copy" xml:space="preserve"><value>Copiar</value></data>
+  <data name="Grid_Csvexport" xml:space="preserve"><value>Exportar a CSV</value></data>
+  <data name="Grid_CustomFilter" xml:space="preserve"><value>Filtro personalizado</value></data>
+  <data name="Grid_CustomFilterDatePlaceHolder" xml:space="preserve"><value>Elija una fecha</value></data>
+  <data name="Grid_CustomFilterPlaceHolder" xml:space="preserve"><value>Escriba el valor</value></data>
+  <data name="Grid_DateFilter" xml:space="preserve"><value>Filtros de fecha</value></data>
+  <data name="Grid_DateTimeFilter" xml:space="preserve"><value>Filtros de fecha y hora</value></data>
+  <data name="Grid_Delete" xml:space="preserve"><value>Eliminar</value></data>
+  <data name="Grid_DeleteOperationAlert" xml:space="preserve"><value>No hay registros elegidos para eliminar</value></data>
+  <data name="Grid_DeleteRecord" xml:space="preserve"><value>Eliminar el registro</value></data>
+  <data name="Grid_Descending" xml:space="preserve"><value>Descendente</value></data>
+  <data name="Grid_DoesNotContain" xml:space="preserve"><value>No contiene</value></data>
+  <data name="Grid_DoesNotEndWith" xml:space="preserve"><value>No termina en</value></data>
+  <data name="Grid_DoesNotStartWith" xml:space="preserve"><value>No empieza por</value></data>
+  <data name="Grid_Edit" xml:space="preserve"><value>Editar</value></data>
+  <data name="Grid_EditFormTitle" xml:space="preserve"><value>Detalle de</value></data>
+  <data name="Grid_EditOperationAlert" xml:space="preserve"><value>No hay registros elegidos para editar</value></data>
+  <data name="Grid_EditRecord" xml:space="preserve"><value>Editar el registro</value></data>
+  <data name="Grid_EmptyDataSourceError" xml:space="preserve"><value>El origen de datos no puede estar vacío al cargar si las columnas se generan de los datos</value></data>
+  <data name="Grid_EmptyRecord" xml:space="preserve"><value>No hay registros para mostrar</value></data>
+  <data name="Grid_EndsWith" xml:space="preserve"><value>Termina en</value></data>
+  <data name="Grid_EnterValue" xml:space="preserve"><value>Escriba el valor</value></data>
+  <data name="Grid_Equal" xml:space="preserve"><value>Igual a</value></data>
+  <data name="Grid_Excelexport" xml:space="preserve"><value>Exportar a Excel</value></data>
+  <data name="Grid_Export" xml:space="preserve"><value>Exportar</value></data>
+  <data name="Grid_False" xml:space="preserve"><value>no</value></data>
+  <data name="Grid_FilterBar" xml:space="preserve"><value>Filtrar</value></data>
+  <data name="Grid_FilterButton" xml:space="preserve"><value>Filtrar</value></data>
+  <data name="Grid_FilterCheckboxARIA" xml:space="preserve"><value>Casilla del filtro</value></data>
+  <data name="Grid_FilterDescription" xml:space="preserve"><value>Alt y flecha abajo abren el filtro</value></data>
+  <data name="Grid_FilterFalse" xml:space="preserve"><value>No</value></data>
+  <data name="Grid_FilterMenu" xml:space="preserve"><value>Filtrar</value></data>
+  <data name="Grid_FilterMenuIconARIA" xml:space="preserve"><value>Filtro</value></data>
+  <data name="Grid_FilterOperator" xml:space="preserve"><value>Condición</value></data>
+  <data name="Grid_FilterTrue" xml:space="preserve"><value>Sí</value></data>
+  <data name="Grid_FilterValue" xml:space="preserve"><value>Valor del filtro</value></data>
+  <data name="Grid_FilterbarTitle" xml:space="preserve"><value>: celda de la barra de filtro</value></data>
+  <data name="Grid_FirstPage" xml:space="preserve"><value>Primera página</value></data>
+  <data name="Grid_GreaterThan" xml:space="preserve"><value>Mayor que</value></data>
+  <data name="Grid_GreaterThanOrEqual" xml:space="preserve"><value>Mayor o igual que</value></data>
+  <data name="Grid_Group" xml:space="preserve"><value>Agrupar por esta columna</value></data>
+  <data name="Grid_GroupButtonARIA" xml:space="preserve"><value>Agrupar</value></data>
+  <data name="Grid_GroupCaption" xml:space="preserve"><value>es el título de un grupo</value></data>
+  <data name="Grid_GroupDescription" xml:space="preserve"><value>Ctrl y espacio agrupan</value></data>
+  <data name="Grid_GroupDisable" xml:space="preserve"><value>Esta columna no se puede agrupar</value></data>
+  <data name="Grid_GroupDropArea" xml:space="preserve"><value>Arrastre aquí el encabezado de una columna para agrupar por ella</value></data>
+  <data name="Grid_GroupedSortIcon" xml:space="preserve"><value>ordenar la columna agrupada</value></data>
+  <data name="Grid_HeaderSelectionCheckBoxARIA" xml:space="preserve"><value>Casilla del encabezado</value></data>
+  <data name="Grid_InvalidFilterMessage" xml:space="preserve"><value>El filtro no es válido</value></data>
+  <data name="Grid_IsEmpty" xml:space="preserve"><value>Vacío</value></data>
+  <data name="Grid_IsNotEmpty" xml:space="preserve"><value>No vacío</value></data>
+  <data name="Grid_IsNotNull" xml:space="preserve"><value>Con valor</value></data>
+  <data name="Grid_IsNull" xml:space="preserve"><value>Sin valor</value></data>
+  <data name="Grid_Item" xml:space="preserve"><value>registro</value></data>
+  <data name="Grid_Items" xml:space="preserve"><value>registros</value></data>
+  <data name="Grid_LastPage" xml:space="preserve"><value>Última página</value></data>
+  <data name="Grid_LessThan" xml:space="preserve"><value>Menor que</value></data>
+  <data name="Grid_LessThanOrEqual" xml:space="preserve"><value>Menor o igual que</value></data>
+  <data name="Grid_Like" xml:space="preserve"><value>Parecido a</value></data>
+  <data name="Grid_MatchCase" xml:space="preserve"><value>Distinguir mayúsculas</value></data>
+  <data name="Grid_Matchs" xml:space="preserve"><value>No hay coincidencias</value></data>
+  <data name="Grid_NextPage" xml:space="preserve"><value>Página siguiente</value></data>
+  <data name="Grid_NoResult" xml:space="preserve"><value>No hay coincidencias</value></data>
+  <data name="Grid_None" xml:space="preserve"><value>Ninguno</value></data>
+  <data name="Grid_NotEqual" xml:space="preserve"><value>Distinto de</value></data>
+  <data name="Grid_NumberFilter" xml:space="preserve"><value>Filtros de número</value></data>
+  <data name="Grid_OKButton" xml:space="preserve"><value>Aceptar</value></data>
+  <data name="Grid_OR" xml:space="preserve"><value>O</value></data>
+  <data name="Grid_Pdfexport" xml:space="preserve"><value>Exportar a PDF</value></data>
+  <data name="Grid_PreviousPage" xml:space="preserve"><value>Página anterior</value></data>
+  <data name="Grid_Print" xml:space="preserve"><value>Imprimir</value></data>
+  <data name="Grid_RowSelectionCheckBoxARIA" xml:space="preserve"><value>Casilla de la fila</value></data>
+  <data name="Grid_Save" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Grid_SaveButton" xml:space="preserve"><value>Guardar</value></data>
+  <data name="Grid_Search" xml:space="preserve"><value>Buscar</value></data>
+  <data name="Grid_SearchColumns" xml:space="preserve"><value>buscar columnas</value></data>
+  <data name="Grid_SelectAll" xml:space="preserve"><value>Marcar todos</value></data>
+  <data name="Grid_SelectRowARIA" xml:space="preserve"><value>Elegir la fila</value></data>
+  <data name="Grid_ShowRowsWhere" xml:space="preserve"><value>Mostrar las filas donde:</value></data>
+  <data name="Grid_Sort" xml:space="preserve"><value>Ordenar</value></data>
+  <data name="Grid_SortAscending" xml:space="preserve"><value>Orden ascendente</value></data>
+  <data name="Grid_SortDescending" xml:space="preserve"><value>Orden descendente</value></data>
+  <data name="Grid_SortDescription" xml:space="preserve"><value>Enter ordena</value></data>
+  <data name="Grid_SortedAscending" xml:space="preserve"><value>En orden ascendente</value></data>
+  <data name="Grid_SortedDescending" xml:space="preserve"><value>En orden descendente</value></data>
+  <data name="Grid_StartsWith" xml:space="preserve"><value>Empieza por</value></data>
+  <data name="Grid_TemplateColumnARIA" xml:space="preserve"><value>es una celda de plantilla</value></data>
+  <data name="Grid_TextFilter" xml:space="preserve"><value>Filtros de texto</value></data>
+  <data name="Grid_TimeFilter" xml:space="preserve"><value>Filtros de hora</value></data>
+  <data name="Grid_True" xml:space="preserve"><value>sí</value></data>
+  <data name="Grid_UnGroupButton" xml:space="preserve"><value>Clic aquí para desagrupar</value></data>
+  <data name="Grid_UnGroupButtonARIA" xml:space="preserve"><value>Desagrupar</value></data>
+  <data name="Grid_Ungroup" xml:space="preserve"><value>Desagrupar esta columna</value></data>
+  <data name="Grid_Update" xml:space="preserve"><value>Actualizar</value></data>
+  <data name="Grid_Wordexport" xml:space="preserve"><value>Exportar a Word</value></data>
+  <data name="Message_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="MultiSelect_ActionFailureTemplate" xml:space="preserve"><value>No se pudo consultar</value></data>
+  <data name="MultiSelect_NoRecordsTemplate" xml:space="preserve"><value>No hay resultados</value></data>
+  <data name="MultiSelect_OverflowCountTemplate" xml:space="preserve"><value>+${count} más…</value></data>
+  <data name="MultiSelect_SelectAllText" xml:space="preserve"><value>Marcar todos</value></data>
+  <data name="MultiSelect_TotalCountTemplate" xml:space="preserve"><value>${count} elegidos</value></data>
+  <data name="MultiSelect_UnSelectAllText" xml:space="preserve"><value>Quitar todos</value></data>
+  <data name="NumericTextBox_DecrementTitle" xml:space="preserve"><value>Bajar el valor</value></data>
+  <data name="NumericTextBox_IncrementTitle" xml:space="preserve"><value>Subir el valor</value></data>
+  <data name="Pager_All" xml:space="preserve"><value>Todos</value></data>
+  <data name="Pager_CurrentPageInfo" xml:space="preserve"><value>{0} de {1} páginas</value></data>
+  <data name="Pager_ExternalMessage" xml:space="preserve"><value>Mensaje del paginador</value></data>
+  <data name="Pager_FirstPageTooltip" xml:space="preserve"><value>Ir a la primera página</value></data>
+  <data name="Pager_GotoPageARIA" xml:space="preserve"><value>Ir a la página</value></data>
+  <data name="Pager_Items" xml:space="preserve"><value>registros</value></data>
+  <data name="Pager_LastPageTooltip" xml:space="preserve"><value>Ir a la última página</value></data>
+  <data name="Pager_NextPageTooltip" xml:space="preserve"><value>Ir a la página siguiente</value></data>
+  <data name="Pager_NextPagerTooltip" xml:space="preserve"><value>Ir al siguiente grupo de páginas</value></data>
+  <data name="Pager_Of" xml:space="preserve"><value>de</value></data>
+  <data name="Pager_Page" xml:space="preserve"><value>Página</value></data>
+  <data name="Pager_PagerAllDropDown" xml:space="preserve"><value>Registros</value></data>
+  <data name="Pager_PagerDropDown" xml:space="preserve"><value>Registros por página</value></data>
+  <data name="Pager_PagerDropDownARIA" xml:space="preserve"><value>Registros por página</value></data>
+  <data name="Pager_Pages" xml:space="preserve"><value>Páginas</value></data>
+  <data name="Pager_PreviousPageTooltip" xml:space="preserve"><value>Ir a la página anterior</value></data>
+  <data name="Pager_PreviousPagerTooltip" xml:space="preserve"><value>Ir al grupo de páginas anterior</value></data>
+  <data name="Pager_ShowPages" xml:space="preserve"><value>páginas</value></data>
+  <data name="Pager_TotalItemsInfo" xml:space="preserve"><value>({0} registros)</value></data>
+  <data name="Tab_CloseButtonTitle" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="TimePicker_Placeholder" xml:space="preserve"><value>Elija una hora</value></data>
+  <data name="Time_Hour" xml:space="preserve"><value>Hora</value></data>
+  <data name="Time_Minute" xml:space="preserve"><value>Minuto</value></data>
+  <data name="Time_Second" xml:space="preserve"><value>Segundo</value></data>
+  <data name="Toast_Close" xml:space="preserve"><value>Cerrar</value></data>
+  <data name="Uploader_Abort" xml:space="preserve"><value>Detener</value></data>
+  <data name="Uploader_Browse" xml:space="preserve"><value>Buscar…</value></data>
+  <data name="Uploader_Cancel" xml:space="preserve"><value>Cancelar</value></data>
+  <data name="Uploader_Clear" xml:space="preserve"><value>Limpiar</value></data>
+  <data name="Uploader_Delete" xml:space="preserve"><value>Quitar el archivo</value></data>
+  <data name="Uploader_DropFilesHint" xml:space="preserve"><value>O suelte los archivos aquí</value></data>
+  <data name="Uploader_FileUploadCancel" xml:space="preserve"><value>Se canceló la subida</value></data>
+  <data name="Uploader_InProgress" xml:space="preserve"><value>Subiendo</value></data>
+  <data name="Uploader_InvalidFileName" xml:space="preserve"><value>El nombre del archivo no se admite</value></data>
+  <data name="Uploader_InvalidFileType" xml:space="preserve"><value>El tipo de archivo no se admite</value></data>
+  <data name="Uploader_InvalidMaxFileSize" xml:space="preserve"><value>El archivo es demasiado grande</value></data>
+  <data name="Uploader_InvalidMinFileSize" xml:space="preserve"><value>El archivo es demasiado pequeño</value></data>
+  <data name="Uploader_Pause" xml:space="preserve"><value>Pausar</value></data>
+  <data name="Uploader_PauseUpload" xml:space="preserve"><value>Subida en pausa</value></data>
+  <data name="Uploader_ReadyToUploadMessage" xml:space="preserve"><value>Listo para subir</value></data>
+  <data name="Uploader_Remove" xml:space="preserve"><value>Quitar</value></data>
+  <data name="Uploader_RemovedFailedMessage" xml:space="preserve"><value>No se pudo quitar el archivo</value></data>
+  <data name="Uploader_RemovedSuccessMessage" xml:space="preserve"><value>Archivo quitado</value></data>
+  <data name="Uploader_Resume" xml:space="preserve"><value>Reanudar</value></data>
+  <data name="Uploader_Retry" xml:space="preserve"><value>Reintentar</value></data>
+  <data name="Uploader_Upload" xml:space="preserve"><value>Subir</value></data>
+  <data name="Uploader_UploadFailedMessage" xml:space="preserve"><value>No se pudo subir el archivo</value></data>
+  <data name="Uploader_UploadSuccessMessage" xml:space="preserve"><value>Archivo subido</value></data>
+</root>

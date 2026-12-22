@@ -1443,6 +1443,9 @@ input[type="checkbox"], input[type="radio"] {
 /* Campo de valor en pesos: alineado a la derecha y con cifras tabulares. */
 .campo-valor { text-align: right; font-variant-numeric: tabular-nums; }
 .campo-invalido { border-color: var(--peligro) !important; background: var(--peligro-fondo); }
+/* 036: por qué no se entendió lo escrito en un campo de valor, debajo del campo; y el aviso al intentar seguir (valores.js). */
+.campo-motivo { display: block; margin-top: var(--pad-xs); color: var(--peligro); font-size: var(--texto-xs); line-height: var(--interlineado); text-align: left; white-space: normal; }
+.aviso-de-valor { border-color: var(--peligro); }
 /* Panel único de medios de pago (feature 022, T063). */
 .panel-de-medios { display: flex; flex-direction: column; gap: var(--gap-sm); }
 .barra-de-medios { display: flex; flex-wrap: wrap; gap: var(--gap-xs); padding: var(--pad-xs); border: 1px dashed var(--borde); border-radius: var(--radio-sm); }
@@ -2274,3 +2277,17 @@ tr:has(.marca-de-fila) > td { position: relative; }
 .botones-pequeno .ventana-pie :is(.e-btn, .boton-atajo) { padding: 2px 8px; }
 .botones-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 8px 14px; }
 .botones-muy-grande .ventana-pie :is(.e-btn, .boton-atajo) { padding: 11px 18px; }
+
+/* 036: el marco de los campos de dinero y de cantidad del kit (Components/Kit). */
+.kit-campo { display: flex; flex-direction: column; min-width: 0; }
+.kit-campo > .e-input-group,
+.kit-campo > .e-control-wrapper,
+.kit-campo > input.e-input { width: 100%; }
+.kit-campo-error,
+.kit-campo-nota { margin-top: var(--gap-xs); font-size: var(--texto-xs); line-height: var(--interlineado-compacto); }
+.kit-campo-error { color: var(--peligro-texto); }
+.kit-campo-nota { color: var(--texto-secundario); }
+.kit-con-error input.campo-valor { border-color: var(--peligro); background: var(--peligro-fondo); }
+.kit-campo-lateral { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--gap-sm); }
+.kit-campo-lateral > .kit-campo-error,
+.kit-campo-lateral > .kit-campo-nota { flex-basis: 100%; margin-top: 0; }

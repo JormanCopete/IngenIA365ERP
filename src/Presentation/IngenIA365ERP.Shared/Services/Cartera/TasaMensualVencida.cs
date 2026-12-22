@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
@@ -19,7 +20,7 @@ public static class TasaMensualVencida
     private const int ConvencionTreinta360 = 1;
     private const int EquivalenciaLineal = 2;
     private const int DecimalesDeLaMensual = 8;
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
     /// <summary>Las bases para el selector «Tasa en».</summary>
     public static IReadOnlyList<(int Valor, string Texto)> Bases { get; } = [(BaseEfectivaAnual, "E.A."), (BaseMensual, "Mensual vencida")];

@@ -257,7 +257,7 @@ public class RecogidasTests
     {
         var textos = new[] { TextosDeRecogida.Motivo("NotAdmitted"), TextosDeRecogida.EnOtraSolicitud("S-1"), TextosDeRecogida.Pesos(1_000m) };
         textos.Should().NotContain(t => t.Contains("SOLIDO", StringComparison.OrdinalIgnoreCase));
-        TextosDeRecogida.Pesos(1_234_567m).Should().Contain("1.234.567");
+        TextosDeRecogida.Pesos(1_234_567m).Should().Contain("1,234,567");
         TextosDeRecogida.Pesos((decimal?)null).Should().Be("—");
     }
 
@@ -286,8 +286,8 @@ public class RecogidasTests
 
         textos.Should().HaveCount(3);
         textos[0].Should().StartWith("Se cobra el interés causado hasta la fecha proyectada");
-        textos[1].Should().StartWith("Se cobra el interés completo de la cuota en curso").And.Contain("7.000");
-        textos[2].Should().StartWith("Se devuelve el interés ya causado").And.Contain("5.000");
+        textos[1].Should().StartWith("Se cobra el interés completo de la cuota en curso").And.Contain("7,000");
+        textos[2].Should().StartWith("Se devuelve el interés ya causado").And.Contain("5,000");
         textos.Should().NotContain(t => System.Text.RegularExpressions.Regex.IsMatch(t, @"\d+ días"),
             "la solicitud no guarda los días: los da la vista previa del desembolso");
         TextosDeRecogida.InteresesDelDesglose(new DesgloseDeRecogidaDto(1_000m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m), "Corrido")
@@ -300,7 +300,7 @@ public class RecogidasTests
         var por = new VinculoDeRecogidaDto("Loan", Credito, "CR-000045", new DateOnly(2026, 11, 28), "Total", 5_098_456.78m, false);
         por.RecogidoPor.Should().Be("Recogido por el crédito CR-000045 el 28/11/2026");
         (por with { Reversed = true }).RecogidoPor.Should().EndWith("(reversado al anular el crédito nuevo)");
-        por.Recogido.Should().StartWith("crédito CR-000045 (total, ").And.Contain("5.098.457").And.EndWith("el 28/11/2026)");
+        por.Recogido.Should().StartWith("crédito CR-000045 (total, ").And.Contain("5,098,457").And.EndWith("el 28/11/2026)");
         (por with { Mode = "Partial" }).Recogido.Should().Contain("(parcial, ");
         (por with { Kind = "Account", Mode = "Deposit" }).Recogido.Should().StartWith("cuenta CR-000045 (abono, ");
 

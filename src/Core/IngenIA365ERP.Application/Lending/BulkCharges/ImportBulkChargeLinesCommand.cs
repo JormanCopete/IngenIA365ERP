@@ -40,7 +40,7 @@ public static class PlantillaDeCargosMasivos
                 Ejemplo: "CGM-000001"),
             new(C.Persona, TipoDeValor.Persona, Obligatoria: true, Largo: 20,
                 Reglas: "llave; documento del asociado sin puntos ni dígito de verificación; debe existir en Maestros › Personas y ser asociado"),
-            new(C.Valor, TipoDeValor.Monto, Reglas: "vacío = el de la corrida; mayor que cero y dentro de los montos de la línea", Ejemplo: "13557,00"),
+            new(C.Valor, TipoDeValor.Monto, Reglas: "vacío = el de la corrida; mayor que cero y dentro de los montos de la línea", Ejemplo: "13557.00"),
             new(C.Cuotas, TipoDeValor.Entero, Reglas: "vacío = las de la corrida; al menos una", Ejemplo: ""),
             new(C.PrimerPago, TipoDeValor.Fecha, Reglas: "vacío = el de la corrida; posterior a la fecha del cargo", Ejemplo: ""),
             new(C.FormaDePago, TipoDeValor.Texto, Largo: 20,

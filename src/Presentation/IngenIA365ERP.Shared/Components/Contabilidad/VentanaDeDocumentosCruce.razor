@@ -27,7 +27,7 @@
                                     @foreach (var d in _documentos)
                                     {
                                         var doc = d;
-                                        <tr class="fila-elegible" tabindex="0" data-enter="propio" @onclick="@(() => ElegirAsync(doc, false))" @onkeydown="@(e => e.Key == "Enter" ? ElegirAsync(doc, false) : Task.CompletedTask)">
+                                        <tr class="fila-elegible" tabindex="0" data-enter="propio" data-prevenir="Enter" @onclick="@(() => ElegirAsync(doc, false))" @onkeydown="@(e => e.Key == "Enter" ? ElegirAsync(doc, false) : Task.CompletedTask)">
                                             <td title="@d.TypeName">@d.Type</td>
                                             <td>@d.Number</td>
                                             <td class="numero @(d.Balance < 0 ? "texto-peligro" : null)">@d.Balance.ToString("N2")</td>
@@ -36,7 +36,7 @@
                                             <td>
                                                 @if (d.Balance != 0)
                                                 {
-                                                    <button type="button" class="enlace" title="Pone en la línea el valor que deja el documento en cero" @onclick:stopPropagation="true" @onclick="@(() => ElegirAsync(doc, true))">Elegir y cancelar el saldo</button>
+                                                    <button type="button" class="enlace" data-prevenir="" @onkeydown:stopPropagation="true" title="Pone en la línea el valor que deja el documento en cero" @onclick:stopPropagation="true" @onclick="@(() => ElegirAsync(doc, true))">Elegir y cancelar el saldo</button>
                                                 }
                                             </td>
                                         </tr>

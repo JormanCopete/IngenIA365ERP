@@ -304,7 +304,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = CulturaDelProducto.Cultura;
 
     /// <summary>Una fila de la grilla: la cuenta (y su sucursal y centro si los lleva) con sus doce cuotas.</summary>
     private sealed class LineaEditable
@@ -581,7 +581,6 @@
 
     private static string Mes(int indice) => Cultura.TextInfo.ToTitleCase(Cultura.DateTimeFormat.GetAbbreviatedMonthName(indice + 1).TrimEnd('.'));
     private static string Moneda(decimal v) => v.ToString("N0", Cultura);
-    private static decimal Decimal(string? s) => decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d
-        : decimal.TryParse(s, NumberStyles.Number, Cultura, out var d2) ? d2 : 0m;
+    private static decimal Decimal(string? s) => decimal.TryParse(s, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : 0m;
     private static string EstadoTexto(string status) => status switch { "Draft" => "Borrador", "Approved" => "Aprobado", "Superseded" => "Reemplazado", _ => status };
 }

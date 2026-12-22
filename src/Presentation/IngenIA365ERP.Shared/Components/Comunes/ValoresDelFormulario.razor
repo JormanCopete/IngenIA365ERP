@@ -1,0 +1,32 @@
+@inject INotificationService Notification
+
+@* Feature 036 (decisión del dueño del 2026-12-15 sobre el punto decimal): envuelve los campos de dinero y de cantidad de un formulario. Lo que un campo no
+   entiende («50.000» en pesos) queda escrito y no cambia el valor: sin esto, Guardar mandaba el valor anterior. El campo del kit
+   dice su motivo debajo, y la pantalla pregunta FaltaCorregirAsync antes de guardar. Con pestañas también antes de
+   cambiar de una a otra (TabEvents.Selecting): al salir, SfTab quita el campo y con él lo que faltaba corregir. *@
+<CascadingValue Value="this" IsFixed="true">@ChildContent</CascadingValue>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private readonly List<(CampoDeValor Campo, string Motivo)> _sinEntender = [];
+
+    /// <summary>Lo llama el campo: su motivo cuando no entiende lo escrito, o null cuando se corrige o se quita de la pantalla.</summary>
+    internal void Anotar(CampoDeValor campo, string? motivo)
+    {
+        _sinEntender.RemoveAll(s => s.Campo == campo);
+        if (motivo is not null) _sinEntender.Add((campo, motivo));
+    }
+
+    /// <summary>
+    /// Si algún campo tiene escrito algo que no se entiende, dice qué no se hizo y por qué, deja el cursor en él y devuelve true.
+    /// </summary>
+    public async Task<bool> FaltaCorregirAsync(string loQueNoSeHizo = "No se guardó")
+    {
+        if (_sinEntender.Count == 0) return false;
+        var (campo, motivo) = _sinEntender[0];
+        await Notification.WarningAsync($"{loQueNoSeHizo}: hay un valor por corregir. {motivo}");
+        await campo.Elemento.FocusAsync();
+        return true;
+    }
+}

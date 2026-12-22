@@ -5,6 +5,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Deposits.Contributions;
 using IngenIA365ERP.Application.Lending.Documents;
 using IngenIA365ERP.Application.Lending.Payments;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Accounts;
 using IngenIA365ERP.Domain.Entities.Lending.Deposits.Transactions;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -28,7 +29,7 @@ namespace IngenIA365ERP.Application.Lending.Deposits.Documents;
 /// </summary>
 public sealed class DocumentosDeAportes(IApplicationDbContext db, ReglasDeAportes reglas, FirmezaDelPago firmeza)
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public async Task<Result<DocumentoArmado>> ArmarAsync(PedidoDeDocumentoDeCartera p, CancellationToken ct)
     {

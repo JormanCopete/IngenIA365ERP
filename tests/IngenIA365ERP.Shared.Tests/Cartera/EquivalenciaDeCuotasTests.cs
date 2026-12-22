@@ -22,7 +22,7 @@ public class EquivalenciaDeCuotasTests
 
     [Fact]
     public void Semanal_no_exacta_da_los_meses_aproximados() =>
-        TextosDeOriginacion.EquivalenciaDeCuotas(52, 7, null, null, null).Should().Be("52 cuotas semanales ≈ 12,1 meses.");
+        TextosDeOriginacion.EquivalenciaDeCuotas(52, 7, null, null, null).Should().Be("52 cuotas semanales ≈ 12.1 meses.");
 
     [Fact]
     public void Pago_único_no_lleva_nota() => TextosDeOriginacion.EquivalenciaDeCuotas(1, 0, 1, 12, null).Should().BeEmpty();

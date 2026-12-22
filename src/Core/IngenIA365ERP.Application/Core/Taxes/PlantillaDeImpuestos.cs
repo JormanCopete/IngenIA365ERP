@@ -103,7 +103,7 @@ public static class PlantillaDeImpuestos
             new(Codigo, TipoDeValor.Codigo, Obligatoria: true, Largo: 10, Reglas: "llave con vigenteDesde; estable entre vigencias", Ejemplo: "IVA19"),
             new(Impuesto, TipoDeValor.Codigo, Obligatoria: true, Largo: 10, Reglas: "código de la hoja Impuestos o existente", Ejemplo: "IVA"),
             new(Nombre, TipoDeValor.Texto, Obligatoria: true, Largo: ReglasDelCatalogoTributario.LargoDeNombre, Ejemplo: "IVA 19 %"),
-            new(TarifaPorcentaje, TipoDeValor.Porcentaje, Reglas: "en puntos (19 = 19 %; 0,966 = 9,66 por mil); con PercentOfBase o PercentOfTax", Ejemplo: "19"),
+            new(TarifaPorcentaje, TipoDeValor.Porcentaje, Reglas: "en puntos (19 = 19 %; 0.966 = 9.66 por mil); con PercentOfBase o PercentOfTax", Ejemplo: "19"),
             new(ValorPorUnidad, TipoDeValor.Monto, Reglas: "con AmountPerUnit; excluye a tarifaPorcentaje", Ejemplo: "66"),
             new(ConceptoRetencion, TipoDeValor.Codigo, Largo: 10, Reglas: "código de la hoja Conceptos; obligatorio en ReteFuente, opcional en ReteIca", Ejemplo: "COMPRAS"),
             new(Municipio, TipoDeValor.Texto, Largo: 5, Reglas: "código DANE (DIVIPOLA); obligatorio en Ica y ReteIca", Ejemplo: "76001 (Cali)"),

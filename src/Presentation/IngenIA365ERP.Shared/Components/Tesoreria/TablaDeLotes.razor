@@ -27,7 +27,7 @@
 </div>
 
 @code {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
 
     [Parameter, EditorRequired] public IReadOnlyList<LoteDePagoDto> Lotes { get; set; } = [];
 }

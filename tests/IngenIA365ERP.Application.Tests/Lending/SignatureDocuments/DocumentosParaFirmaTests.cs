@@ -242,4 +242,107 @@ public sealed class DocumentosParaFirmaTests : IAsyncLifetime
         (await new DeleteSignatureFieldCommandHandler(_d.Db, _d.G.Reloj).Handle(new DeleteSignatureFieldCommand(ciudad.PublicId), default)).Error.Code
             .Should().Be(ErroresDeDocumentosParaFirma.CodigoCampoEnUso);
     }
+
+    /// <summary>Un campo en pesos en el pagaré, en número y en letras; <paramref name="guardado"/> entra a la base sin pasar por la pantalla.</summary>
+    private async Task<Guid> ConCampoEnPesosAsync(SignatureFieldSource origen, string? guardado = null)
+    {
+        await CargarBaseAsync();
+        _d.Db.SignatureDocumentFields.Add(new()
+        {
+            Code = "VALOR_X", Label = "Valor del bien", Kind = SignatureFieldKind.Money, Source = origen, Order = 9,
+            ConstantValue = origen == SignatureFieldSource.Constant ? guardado : null,
+            DefaultValue = origen == SignatureFieldSource.Typed ? guardado : null,
+        });
+        var pagare = await _d.Db.SignatureDocumentTemplates.SingleAsync(t => t.Code == PlantillasBase.CodigoPagare);
+        pagare.CambiarTexto(pagare.Body + "\nBien: {{VALOR_X}} ({{VALOR_X_LETRAS}})");
+        await _d.Db.SaveChangesAsync();
+        _d.Db.ChangeTracker.Clear();
+        return (await _d.AprobadaAsync()).PublicId;
+    }
+
+    private string Impreso() => _pintados[^1].Documentos[0].Bloques.Single(b => b.TextoPlano.StartsWith("Bien: ")).TextoPlano;
+
+    /// <summary>2026-12-17: el punto es siempre decimal, también en el dinero. «150000.50» se imprimía 15.000.050.</summary>
+    [Theory]
+    [InlineData("150000.50", "Bien: $ 150,000.50 (CIENTO CINCUENTA MIL PESOS CON CINCUENTA CENTAVOS)")]
+    [InlineData("150000,50", "Bien: $ 150,000.50 (CIENTO CINCUENTA MIL PESOS CON CINCUENTA CENTAVOS)")]
+    [InlineData("1.500.000", "Bien: $ 1,500,000 (UN MILLÓN QUINIENTOS MIL PESOS M/CTE)")]
+    [InlineData("150000", "Bien: $ 150,000 (CIENTO CINCUENTA MIL PESOS M/CTE)")]
+    public async Task Un_valor_en_pesos_digitado_se_lee_con_el_punto_decimal(string digitado, string impreso)
+    {
+        var s = await ConCampoEnPesosAsync(SignatureFieldSource.Typed);
+
+        var r = await GenerarAsync(s, new() { ["VALOR_X"] = digitado });
+
+        r.IsSuccess.Should().BeTrue(r.IsFailure ? r.Error.Message : string.Empty);
+        Impreso().Should().Be(impreso);
+    }
+
+    [Fact]
+    public async Task Un_valor_en_pesos_que_no_se_entiende_no_genera_y_dice_que_escribir()
+    {
+        var s = await ConCampoEnPesosAsync(SignatureFieldSource.Typed);
+
+        var r = await GenerarAsync(s, new() { ["VALOR_X"] = "150.000" });
+
+        r.Error.Code.Should().Be(ErroresDeDocumentosParaFirma.CodigoValorInvalido);
+        r.Error.Message.Should().Contain("«Valor del bien»").And.Contain("escriba 150000");
+        _pintados.Should().BeEmpty();
+        (await _d.Db.PromissoryNotes.CountAsync()).Should().Be(0);
+    }
+
+    /// <summary>Lo guardado antes del 2026-12-17 imprime lo mismo que siempre: con punto de miles, y redondeado al peso.</summary>
+    [Theory]
+    [InlineData("150.000", "150000", "Bien: $ 150,000 (CIENTO CINCUENTA MIL PESOS M/CTE)")]
+    [InlineData("$ 1.500.000", "1500000", "Bien: $ 1,500,000 (UN MILLÓN QUINIENTOS MIL PESOS M/CTE)")]
+    [InlineData("150.000,50", "150001", "Bien: $ 150,001 (CIENTO CINCUENTA MIL UNO PESOS M/CTE)")]
+    [InlineData("150000.50", "15000050", "Bien: $ 15,000,050 (QUINCE MILLONES CINCUENTA PESOS M/CTE)")]
+    public async Task Lo_guardado_en_un_campo_en_pesos_imprime_lo_mismo_que_antes(string guardado, string propuesto, string impreso)
+    {
+        var fijo = await ConCampoEnPesosAsync(SignatureFieldSource.Constant, guardado);
+        (await GenerarAsync(fijo)).IsSuccess.Should().BeTrue();
+        Impreso().Should().Be(impreso);
+
+        var campo = await _d.Db.SignatureDocumentFields.SingleAsync(f => f.Code == "VALOR_X");
+        (campo.Source, campo.DefaultValue, campo.ConstantValue) = (SignatureFieldSource.Typed, guardado, null);
+        await _d.Db.SaveChangesAsync();
+        _d.Db.ChangeTracker.Clear();
+        (await GenerarAsync(fijo)).IsSuccess.Should().BeTrue("sin digitar vale el propuesto");
+        Impreso().Should().Be(impreso);
+
+        // La pantalla recibe el propuesto sin separar los miles, y al devolverlo sin tocarlo imprime lo mismo.
+        var pantalla = await new GetApplicationSignatureDocumentsQueryHandler(_d.Db, _d.G.Alcance, _d.G.Auditoria, _d.G.Reloj)
+            .Handle(new GetApplicationSignatureDocumentsQuery(fijo), default);
+        pantalla.Value.TypedFields.Single().DefaultValue.Should().Be(propuesto);
+        (await GenerarAsync(fijo, new() { ["VALOR_X"] = propuesto })).IsSuccess.Should().BeTrue();
+        Impreso().Should().Be(impreso);
+    }
+
+    [Theory]
+    [InlineData("Constant", "150.000", "escriba 150000")]
+    [InlineData("Typed", "150.000", "escriba 150000")]
+    [InlineData("Constant", "150000.50", "pesos enteros")]
+    [InlineData("Typed", "-5", "negativo")]
+    public async Task Guardar_un_campo_en_pesos_rechaza_lo_que_no_se_entiende(string origen, string valor, string motivo)
+    {
+        var r = await GuardarEnPesosAsync(origen, valor);
+
+        r.Error.Code.Should().Be(ErroresDeDocumentosParaFirma.CodigoValorInvalido);
+        r.Error.Message.Should().Contain("«Valor del bien»").And.Contain(motivo);
+    }
+
+    [Theory]
+    [InlineData("1.500.000", "1500000")]
+    [InlineData("1,500,000", "1500000")]
+    [InlineData("$ 150000", "150000")]
+    [InlineData("150000.00", "150000")]
+    public async Task Guardar_un_campo_en_pesos_lo_deja_sin_separar_los_miles(string valor, string guardado)
+    {
+        (await GuardarEnPesosAsync("Constant", valor)).Value.ConstantValue.Should().Be(guardado);
+        (await GuardarEnPesosAsync("Typed", valor)).Value.DefaultValue.Should().Be(guardado);
+    }
+
+    private Task<Result<SignatureFieldDto>> GuardarEnPesosAsync(string origen, string valor) => new SaveSignatureFieldCommandHandler(_d.Db).Handle(
+        new SaveSignatureFieldCommand(null, new SignatureFieldInput("VALOR_" + origen.ToUpperInvariant(), "Valor del bien", "Money", origen,
+            origen == "Constant" ? valor : null, origen == "Typed" ? valor : null, false, null, 1, true)), default);
 }

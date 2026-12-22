@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using IngenIA365ERP.Application.Common.Configuration;
 using IngenIA365ERP.Application.Common.Interfaces.Notifications;
+using IngenIA365ERP.Domain.Common.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -86,5 +87,5 @@ internal sealed class AvisosDelPaseDeIngreso(
 
     /// <summary>Colombia no tiene horario de verano: UTC−5 todo el año.</summary>
     internal static string HoraDeColombia(DateTime utc) =>
-        utc.AddHours(-5).ToString("dd/MM/yyyy hh:mm tt", CultureInfo.GetCultureInfo("es-CO"));
+        utc.AddHours(-5).ToString("dd/MM/yyyy hh:mm tt", FormatoDelProducto.Cultura);
 }

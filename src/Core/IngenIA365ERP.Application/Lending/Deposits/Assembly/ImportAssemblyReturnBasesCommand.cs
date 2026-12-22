@@ -42,7 +42,7 @@ public static class PlantillaDeBaseDeRetornos
             new(C.Persona, TipoDeValor.Persona, Obligatoria: true, Largo: 20,
                 Reglas: "llave; documento sin puntos ni dígito de verificación; debe existir en Maestros › Personas y ser asociado con aportes vivos (o haberse retirado en el ejercicio); esta plantilla no crea personas"),
             new(C.Base, TipoDeValor.Monto, Obligatoria: true,
-                Reglas: "la base del asociado que definió la asamblea (uso de servicios, ahorros…), mayor o igual a cero; 0 = no participa", Ejemplo: "1250000,00"),
+                Reglas: "la base del asociado que definió la asamblea (uso de servicios, ahorros…), mayor o igual a cero; 0 = no participa", Ejemplo: "1250000.00"),
             new(C.Concepto, TipoDeValor.Texto, Largo: AssemblyReturnBase.LargoDelConcepto,
                 Reglas: "sobre qué se reparte (informativo)", Ejemplo: "Uso de servicios 2026"),
         ]),

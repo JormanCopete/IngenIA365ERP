@@ -67,14 +67,10 @@
                     <label>Comprobante Cierre Datafono</label>
                     <SfTextBox @bind-Value="_model.PosClosingVoucherCode" Placeholder="Codigo comprobante cierre datafono" />
                 </div>
-                <div>
-                    <label>Comision de Red</label>
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.NetworkCommission" Placeholder="0.00" Decimals="2" Format="N2" Min="0" />
-                </div>
-                <div>
-                    <label>Otra Comision de Red</label>
-                    <SfNumericTextBox TValue="decimal" @bind-Value="_model.OtherNetworkCommission" Placeholder="0.00" Decimals="2" Format="N2" Min="0" />
-                </div>
+                <ValoresDelFormulario @ref="_valores">
+                <CampoDinero Etiqueta="Comision de Red" Valor="@_model.NetworkCommission" ValorChanged="@(v => _model.NetworkCommission = v ?? 0m)" Placeholder="0" />
+                <CampoDinero Etiqueta="Otra Comision de Red" Valor="@_model.OtherNetworkCommission" ValorChanged="@(v => _model.OtherNetworkCommission = v ?? 0m)" Placeholder="0" />
+                </ValoresDelFormulario>
             </div>
         </Content>
     </DialogTemplates>
@@ -93,6 +89,7 @@
     private DailyParameterModel _model = new();
     private Guid? _editId;
     private bool _showDialog, _showConfirm;
+    private ValoresDelFormulario _valores = null!;
     private string _dialogTitle = "";
     private Guid _deleteId;
 
@@ -129,6 +126,7 @@
 
     private async Task Save()
     {
+        if (await _valores.FaltaCorregirAsync()) return;
         HttpResponseMessage res;
         if (_editId.HasValue)
             res = await Http.PutAsJsonAsync($"/api/debit/daily-parameters/{_editId}", _model);

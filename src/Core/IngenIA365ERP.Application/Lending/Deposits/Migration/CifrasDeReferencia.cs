@@ -157,7 +157,7 @@ public sealed class SetDepositReferenceFiguresCommandValidator : AbstractValidat
     {
         RuleFor(x => x.MigrationLoadPublicId).NotEmpty();
         RuleFor(x => x.Figures).NotNull();
-        RuleFor(x => x.Figures.Count).LessThanOrEqualTo(2000).When(x => x.Figures is not null).WithMessage("Hasta 2.000 cifras por carga.");
+        RuleFor(x => x.Figures.Count).LessThanOrEqualTo(2000).When(x => x.Figures is not null).WithMessage("Hasta 2,000 cifras por carga.");
     }
 }
 

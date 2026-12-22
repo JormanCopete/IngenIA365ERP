@@ -141,7 +141,7 @@
 
     private bool ConDescuentoDisponible => Fraccion > 0m;
 
-    private string PorcentajeDelDescuento => (Fraccion * 100m).ToString("0.##", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %";
+    private string PorcentajeDelDescuento => (Fraccion * 100m).ToString("0.##", CulturaDelProducto.Cultura) + " %";
 
     /// <summary>
     /// La vista previa del descuento de una cuota: su interés del plan por la fracción, al peso (lo mismo que calcula el servidor, que es quien decide). Cero si

@@ -181,7 +181,7 @@
     }
 
     const GENERICAS = {
-        'valor': 'Escriba el valor en pesos, con o sin puntos de miles (50000 o 50.000). Al salir se muestra con su formato.',
+        'valor': 'Escriba el número sin separar los miles (50000). El punto, como la coma, es el decimal (12.5).',
         'numero': 'Escriba el número; ↑ ↓ lo suben o bajan de a uno.',
         'fecha': 'Escriba la fecha (día, mes y año) o use ↑ ↓ sobre cada parte.',
         'lista': 'Escriba la primera letra de la opción o use ↑ ↓ para recorrerlas.',
@@ -332,6 +332,71 @@
         return false;
     }
 
+    // ------------------------------------------------------------------------------- diálogos que se cierran --
+    // 2026-12-22, traído de develop (036): al terminar de cerrarse (unos 400 ms), el SfDialog de Syncfusion le quita el cursor a lo que lo tenga y
+    // lo devuelve a lo que tenía al abrirse. Al elegir en F2, F7 o F8 del comprobante, el campo siguiente perdía el cursor y lo que se digitaba
+    // se perdía. Si el cursor ya está fuera del diálogo que se cierra, se queda donde está; y lo que lo tomó después de empezar el cierre y lo
+    // pierde sin que nadie lo pida lo recupera (alPerderElCursor). El cierre empieza cuando el diálogo pierde «e-popup-open» o cuando Blazor lo
+    // saca del documento.
+    const CIERRE_MS = 1000;
+    const tomadoEn = new WeakMap();
+    let cierreDesde = -Infinity;
+
+    function esDialogoQueSeVa(nodo) {
+        return nodo.nodeType === 1 && (nodo.classList.contains('e-dialog') || nodo.classList.contains('e-dlg-container') || !!nodo.querySelector('.e-dialog'));
+    }
+
+    new MutationObserver(function (cambios) {
+        for (const c of cambios) {
+            if (c.type === 'attributes') {
+                const el = c.target;
+                if (el.classList.contains('e-dialog') && el.classList.contains('e-popup-open')) cuidarElCierre();
+                if (el.classList.contains('e-dialog') && !el.classList.contains('e-popup-open') && (c.oldValue || '').includes('e-popup-open'))
+                    cierreDesde = performance.now();
+            } else if (Array.prototype.some.call(c.removedNodes, esDialogoQueSeVa)) {
+                cierreDesde = performance.now();
+            }
+        }
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'], attributeOldValue: true, childList: true, subtree: true });
+
+    /** Si el campo tomó el cursor después de empezar el cierre de un diálogo (y no es del que se va). */
+    function tomadoDuranteElCierre(el) {
+        return el instanceof HTMLElement && performance.now() - cierreDesde <= CIERRE_MS
+            && (tomadoEn.get(el) ?? -Infinity) >= cierreDesde && !el.closest('.e-dialog:not(.e-popup-open)');
+    }
+
+    /**
+     * El diálogo no devuelve el cursor si ya está en otro campo, lo haya llevado la persona o la pantalla. Se mira dónde está y no cuándo
+     * llegó: al elegir en una ventana (F2, F7 y F8 del comprobante), la pantalla lo pone en el campo siguiente unos milisegundos antes de
+     * que el diálogo empiece a cerrarse, y por la hora parecía que ya estaba ahí (2026-12-16). Recuperarlo después no alcanza: al quitárselo a medio
+     * escribir, la pantalla lee lo que va («1.5») y lo reescribe, y lo que sigue cae encima (en la factura, «1.500» quedaba en «500»).
+     * popupCloseHandler es interno de Syncfusion 33.2.8: si cambia de nombre, queda la recuperación de abajo.
+     */
+    function cuidarElCierre() {
+        for (const d of Object.values(window.sfBlazor?.instances ?? {})) {
+            if (!d || d.cierreCuidado || typeof d.popupCloseHandler !== 'function') continue;
+            const devolverElCursor = d.popupCloseHandler;
+            d.cierreCuidado = true;
+            d.popupCloseHandler = function () { if (!elCursorYaSalio(this.dlgContainer, this.element)) devolverElCursor.call(this); };
+        }
+    }
+
+    /** Si el cursor está en un campo o botón fuera del diálogo que se cierra (y no en la página, que es no estar en ninguno). */
+    function elCursorYaSalio(...delDialogo) {
+        const activo = document.activeElement;
+        return activo instanceof HTMLElement && activo !== document.body && !delDialogo.some(function (d) { return d && d.contains(activo); })
+            && !activo.closest('.e-dialog:not(.e-popup-open)');
+    }
+
+    /** Un campo que tomó el cursor durante el cierre y lo pierde sin que nadie lo pida (relatedTarget nulo): lo recupera. */
+    function alPerderElCursor(e) {
+        const el = e.target;
+        if (e.relatedTarget || !tomadoDuranteElCierre(el)) return;
+        queueMicrotask(function () {
+            if (document.activeElement !== el && el.isConnected && visible(el)) el.focus({ preventScroll: true });
+        });
+    }
+
     // ------------------------------------------------------------------------------------- escuchas --
 
     window.addEventListener('keydown', function (e) {
@@ -373,11 +438,14 @@
 
     window.addEventListener('focusin', function (e) {
         const el = e.target;
+        tomadoEn.set(el, performance.now());
         if (globoDe && el !== globoDe) cerrarAyuda();
         if (!porTeclado || !(el instanceof HTMLInputElement)) return;
         if (!TIPOS_DE_TEXTO.has((el.type || '').toLowerCase()) || el.readOnly || el.hasAttribute('data-sin-seleccion')) return;
         setTimeout(function () { if (document.activeElement === el) { try { el.select(); } catch (err) { /* nada */ } } }, 0);
     }, true);
+
+    window.addEventListener('focusout', alPerderElCursor, true);
 
     window.addEventListener('scroll', function () { cerrarAyuda(); }, true);
 

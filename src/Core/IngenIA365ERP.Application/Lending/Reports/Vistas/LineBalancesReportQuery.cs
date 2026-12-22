@@ -8,6 +8,7 @@ using IngenIA365ERP.Application.Lending.Deposits.Activation;
 using IngenIA365ERP.Application.Lending.Deposits.Migration;
 using IngenIA365ERP.Application.Lending.Integration;
 using IngenIA365ERP.Application.Lending.Migration;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -53,7 +54,7 @@ public sealed class LineBalancesReportQueryHandler(
     public const string NotaDeLectura =
         "El total y los conceptos cuentan cada obligación una vez. Las cuentas de orden (suspenso y castigos) van en su sección y fuera del total. El deterioro no es saldo de la obligación y no está.";
 
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     /// <summary>Lo que la vista declara al publicarse.</summary>
     public static readonly VistaDeInformeDeCartera Vista = new("line-balances", Titulo,

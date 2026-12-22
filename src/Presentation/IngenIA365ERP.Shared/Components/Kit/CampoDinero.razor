@@ -1,0 +1,28 @@
+@inherits CampoDelKit<decimal?>
+@* Feature 036 (etapa 3, T317): un valor en pesos. El motor es el que cerró la etapa 0 (research.md §1): CampoDeValor con LecturaDeValor,
+   que nunca adivina lo que no entiende; SfNumericTextBox leía mal 17 de 44 casos. El punto es siempre decimal y los miles no se
+   separan: se escribe «50000», y «50.000» no se acepta y dice qué escribir (decisión del dueño, 2026-12-15). Muestra los centavos
+   sólo si el valor los tiene («50000», «46782,35»). Lo que no se entiende queda escrito y su motivo se dice debajo. *@
+<MarcoDeCampo Campo="this">
+    <CampoDeValor Id="@IdDelCampo" Valor="@Valor" ValorChanged="@CambiarAsync" MotivoChanged="@AlNoEntender" MotivoAparte="true"
+                  Decimales="@(SinCentavos ? 0 : 2)" DecimalesSoloSiHay="true" PermiteNegativos="@PermiteNegativos" Minimo="@Minimo" Maximo="@Maximo"
+                  Placeholder="@Placeholder" Deshabilitado="@Deshabilitado" SoloLectura="@SoloLectura" @attributes="AtributosDelControl()" />
+</MarcoDeCampo>
+
+@code {
+    /// <summary>Sólo pesos enteros: «12,5» no se admite.</summary>
+    [Parameter] public bool SinCentavos { get; set; }
+
+    [Parameter] public bool PermiteNegativos { get; set; }
+
+    /// <summary>El menor y el mayor valor admitidos. Lo que se sale no se acepta y el campo dice el tope.</summary>
+    [Parameter] public decimal? Minimo { get; set; }
+
+    [Parameter] public decimal? Maximo { get; set; }
+
+    private string? _motivo;
+
+    protected override string? ErrorPropio => _motivo;
+
+    private void AlNoEntender(string? motivo) => _motivo = motivo;
+}

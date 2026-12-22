@@ -14,6 +14,7 @@ using IngenIA365ERP.Application.Treasury.Common;
 using IngenIA365ERP.Application.Treasury.Orders;
 using IngenIA365ERP.Application.Treasury.PaymentFiles;
 using IngenIA365ERP.Application.Treasury.Payables;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using IngenIA365ERP.Domain.Enums.Treasury;
 using IngenIA365ERP.Domain.Receipts.Parameters;
@@ -122,7 +123,7 @@ public sealed class ReglasDelEgresoDirecto(
         (PermisoPrepararLotes, "preparar lotes de pago"),
     ];
 
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = FormatoDelProducto.Cultura;
 
     public async Task<IReadOnlySet<string>> PermisosAsync(CancellationToken ct) =>
         permisos.EsMaestroGlobal

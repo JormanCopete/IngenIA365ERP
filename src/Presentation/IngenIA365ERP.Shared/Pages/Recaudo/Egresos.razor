@@ -63,9 +63,7 @@
                                             }
                                         </select>
                                     </label>
-                                    <label class="campo">Valor a consignar *
-                                        <SfNumericTextBox TValue="decimal" @bind-Value="_valorDeConsignacion" Format="N0" Min="0" />
-                                    </label>
+                                    <ValoresDelFormulario @ref="_valoresDeConsignacion"><CampoDinero Etiqueta="Valor a consignar" Obligatorio="true" Valor="@_valorDeConsignacion" ValorChanged="@(v => _valorDeConsignacion = v ?? 0m)" /></ValoresDelFormulario>
                                     @if (opciones.ExpectedCash is { } todo)
                                     {
                                         <div class="campo">
@@ -179,9 +177,7 @@
                                         egreso vario se enciende con el parámetro «Caja.EgresosVarios».</p>
                                 }
                             }
-                            <label class="campo">Valor *
-                                <SfNumericTextBox TValue="decimal" @bind-Value="_valor" Format="N0" Min="0" />
-                            </label>
+                            <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Valor" Obligatorio="true" Valor="@_valor" ValorChanged="@(v => _valor = v ?? 0m)" /></ValoresDelFormulario>
                             @if (_clase == 4 && ConceptoElegido is { VatRate: > 0m } conIva && _valor > 0m)
                             {
                                 @* 2026-12-10 (pedido del dueño): el valor trae el IVA; la caja lo separa con la tarifa del concepto. *@
@@ -351,6 +347,7 @@
     private int _clase = 1;
     private string _producto = "", _saldo = "", _concepto = "";
     private decimal _valor;
+    private ValoresDelFormulario _valores = null!, _valoresDeConsignacion = null!;
     private string? _motivo, _motivoDeAnulacion, _huella, _motivoDeAprobacion;
     private bool _firmasVerificadas;
     private List<IngenIA365ERP.Shared.Services.Adjuntos.AdjuntoDto> _firmas = [];
@@ -444,7 +441,7 @@
 
     private async Task ConsignarAsync()
     {
-        if (_sesion is null || !Guid.TryParse(_cuentaDeConsignacion, out var cuenta)) return;
+        if (_sesion is null || !Guid.TryParse(_cuentaDeConsignacion, out var cuenta) || await _valoresDeConsignacion.FaltaCorregirAsync("No se consignó")) return;
         using (_guardado.Iniciar())
         {
             var r = await Cliente.ConsignarAsync(new ConsignacionRequest(_sesion.PublicId, cuenta, _valorDeConsignacion, _lleva?.PublicId,
@@ -537,7 +534,7 @@
 
     private async Task EgresarAsync(Guid? aprobacion)
     {
-        if (_sesion is null || TitularDelEgreso is not { } titular) return;
+        if (_sesion is null || TitularDelEgreso is not { } titular || await _valores.FaltaCorregirAsync("No se entregó")) return;
         using (_guardado.Iniciar())
         {
             var request = new EgresoRequest(_sesion.PublicId, _clase, titular, _valor, Guid.TryParse(_producto, out var p) ? p : null,

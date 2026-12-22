@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
@@ -391,7 +392,7 @@ public sealed record ResumenDeRecogidasDeSolicitudDto(decimal Total, decimal Net
 /// </summary>
 public static class TextosDeRecogida
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
     public const int ClaseCredito = 1;
     public const int ClaseCuenta = 2;

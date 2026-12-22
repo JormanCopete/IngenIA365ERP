@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Lending.Adapters;
 using IngenIA365ERP.Application.Lending.Common;
 using IngenIA365ERP.Application.Lending.Origination;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Configuration;
 using IngenIA365ERP.Domain.Entities.Lending.Origination;
 using IngenIA365ERP.Domain.Enums.Lending;
@@ -109,7 +110,7 @@ public static class GarantiasExigidas
         return lista;
     }
 
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     private static HashSet<CollateralKind> Reales(IEnumerable<CollateralKind> admitidas) =>
         admitidas.Where(k => k is CollateralKind.Pledge or CollateralKind.Mortgage or CollateralKind.GuaranteeFund or CollateralKind.Contributions).ToHashSet();

@@ -19,7 +19,7 @@
    foco sigue al campo siguiente. La línea activa se marca con una barra y se seleccionan varias como en Excel: clic, Shift+clic (rango),
    Ctrl+clic (suelta), Shift+↑/↓ (extiende). La sucursal arranca con la propuesta; centro y tipo de cruce se ponen solos si hay uno. *@
 <div class="lineas-del-comprobante grilla-del-comprobante">
-<div class="tabla-desplazable" data-enter="avanza" @onkeydown="TeclaAsync">
+<div class="tabla-desplazable" data-enter="avanza" @onkeydown="TeclaAsync" @onclick="AlSoltar">
     <table class="grilla-lineas">
         <thead>
             <tr>
@@ -181,7 +181,7 @@
                     }
                 </tr>
                 @* 2026-12-03 (pedido del dueño): bajo la línea que se está digitando, una segunda de sólo lectura con el saldo de cada campo. *@
-                @if (!SoloLectura && indice == _activa)
+                @if (!SoloLectura && MuestraSaldos(indice))
                 {
                     <FilaDeSaldosDeLinea @key="@("saldos")" Linea="@l" Lineas="@Lineas" Fecha="@Fecha" Columnas="@Columnas" />
                 }
@@ -241,7 +241,8 @@
     private Guid? _ancla;
     private int _activa = -1;
     private string _campo = "Account";
-    private bool _porMouse;
+    private bool _porMouse, _presionando;
+    private Guid? _conSaldos;
     private int? _enfocar;
     private string? _avanzarDesde, _enfocarCelda;
 
@@ -357,8 +358,18 @@
 
     // ---------------------------------------------------------------------- línea activa y selección --
 
+    /// <summary>
+    /// Si la fila de saldos va bajo esa línea: la activa. Con el ratón presionado sigue donde estaba: moverla saca las líneas de su sitio en el
+    /// documento y el navegador ya no da el clic sobre el botón presionado (⧉, ⚖ y ×).
+    /// </summary>
+    private bool MuestraSaldos(int i) => _presionando ? Lineas[i].Clave == _conSaldos : i == _activa;
+
+    /// <summary>Terminó el clic (o se siguió con el teclado): la fila de saldos pasa a la línea activa.</summary>
+    private void AlSoltar() => _presionando = false;
+
     private void Marcar(int i)
     {
+        AlSoltar();
         _activa = i;
         if (i >= 0 && i < Lineas.Count) { _seleccion = [Lineas[i].Clave]; _ancla = Lineas[i].Clave; }
     }
@@ -366,6 +377,7 @@
     private void AlPresionar(MouseEventArgs e, int i)
     {
         if (e.Button != 0) return;
+        if (!_presionando) (_presionando, _conSaldos) = (true, Activa?.Clave);
         var clave = Lineas[i].Clave;
         if (e.ShiftKey && _ancla is { } ancla && Lineas.FindIndex(l => l.Clave == ancla) is var j and >= 0)
         {
@@ -389,6 +401,7 @@
     {
         _activa = i;
         if (_porMouse) { _porMouse = false; return; }
+        AlSoltar();
         if (i < Lineas.Count && !_seleccion.Contains(Lineas[i].Clave)) Marcar(i);
     }
 
@@ -420,6 +433,7 @@
 
     private async Task TeclaAsync(KeyboardEventArgs e)
     {
+        AlSoltar();
         if (SoloLectura || !e.ShiftKey || e.CtrlKey || e.AltKey) return;
         if (e.Key == "ArrowDown") Extender(1);
         else if (e.Key == "ArrowUp") Extender(-1);

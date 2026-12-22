@@ -31,7 +31,7 @@
                 <div class="form-grid">
                     <label class="campo">Archivo <InputFile OnChange="@ElegirAsync" accept=".csv,.txt" /></label>
                     <label class="campo">Pagos que informó el aliado <input type="number" class="e-input" @bind="_lineasDeclaradas" min="0" /></label>
-                    <label class="campo">Total que informó el aliado <SfNumericTextBox TValue="decimal?" @bind-Value="_totalDeclarado" Format="N2" Min="0" /></label>
+                    <ValoresDelFormulario @ref="_valoresDelCargue"><CampoDinero Etiqueta="Total que informó el aliado" @bind-Valor="_totalDeclarado" /></ValoresDelFormulario>
                     <label class="campo"><input type="checkbox" @bind="_aceptarIlegibles" /> Cargar aunque haya líneas ilegibles</label>
                 </div>
                 <div class="toolbar">
@@ -108,11 +108,11 @@
                             @foreach (var b in _abonos) { <option value="@b.PublicId">@b.MovementDate.ToString("dd/MM/yyyy") · @b.Pending.ToString("N2") · @b.Reference</option> }
                         </select>
                     </label>
-                    <label class="campo">Comisión <SfNumericTextBox TValue="decimal" @bind-Value="_comision" Format="N2" Min="0" /></label>
-                    <label class="campo">IVA de la comisión <SfNumericTextBox TValue="decimal" @bind-Value="_iva" Format="N2" Min="0" /></label>
-                    <label class="campo">Retención en la fuente <SfNumericTextBox TValue="decimal" @bind-Value="_reteFuente" Format="N2" Min="0" /></label>
-                    <label class="campo">Retención de IVA <SfNumericTextBox TValue="decimal" @bind-Value="_reteIva" Format="N2" Min="0" /></label>
-                    <label class="campo">Retención de ICA <SfNumericTextBox TValue="decimal" @bind-Value="_reteIca" Format="N2" Min="0" /></label>
+                    <ValoresDelFormulario @ref="_valores" @key="ac"><CampoDinero Etiqueta="Comisión" Valor="@_comision" ValorChanged="@(v => _comision = v ?? 0m)" />
+                    <CampoDinero Etiqueta="IVA de la comisión" Valor="@_iva" ValorChanged="@(v => _iva = v ?? 0m)" />
+                    <CampoDinero Etiqueta="Retención en la fuente" Valor="@_reteFuente" ValorChanged="@(v => _reteFuente = v ?? 0m)" />
+                    <CampoDinero Etiqueta="Retención de IVA" Valor="@_reteIva" ValorChanged="@(v => _reteIva = v ?? 0m)" />
+                    <CampoDinero Etiqueta="Retención de ICA" Valor="@_reteIca" ValorChanged="@(v => _reteIca = v ?? 0m)" /></ValoresDelFormulario>
                     <label class="campo campo-ancho">Nota <input class="e-input" @bind="_nota" maxlength="500" /></label>
                 </div>
                 <div class="toolbar">
@@ -163,6 +163,7 @@
     private string? _nombre;
     private byte[]? _contenido;
     private int? _lineasDeclaradas;
+    private ValoresDelFormulario _valoresDelCargue = null!, _valores = null!;
     private decimal? _totalDeclarado;
     private decimal _comision, _iva, _reteFuente, _reteIva, _reteIca;
     private bool _aceptarIlegibles;
@@ -215,7 +216,7 @@
 
     private async Task CargarArchivoAsync(bool revisar)
     {
-        if (Elegido is not { } c || _contenido is null || _nombre is null) return;
+        if (Elegido is not { } c || _contenido is null || _nombre is null || await _valoresDelCargue.FaltaCorregirAsync("No se cargó")) return;
         using (_carga.Iniciar())
         {
             var r = await Cliente.CargarAsync(c.PublicId, _nombre, _contenido, revisar, _aceptarIlegibles, _lineasDeclaradas, _totalDeclarado,
@@ -245,7 +246,7 @@
 
     private async Task ConciliarAsync()
     {
-        if (Elegido is not { } c || _aConciliar is not { } a || !Guid.TryParse(_abono, out var abono)) return;
+        if (Elegido is not { } c || _aConciliar is not { } a || !Guid.TryParse(_abono, out var abono) || await _valores.FaltaCorregirAsync("No se concilió")) return;
         var retenciones = new List<RetencionDeConvenioDto>();
         if (_reteFuente > 0m) retenciones.Add(new RetencionDeConvenioDto("WithholdingTax", _reteFuente));
         if (_reteIva > 0m) retenciones.Add(new RetencionDeConvenioDto("VatWithholding", _reteIva));

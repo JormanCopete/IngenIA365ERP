@@ -107,8 +107,8 @@
             {
                 <PermissionGate Required="Core.People.Update" Fallback="@AvisoDePersonaEnFicha.SinPermiso(RolDeFicha.Empleado)" />
             }
-            <SfTab @bind-SelectedItem="_pestana">
-                <TabItems>
+            <ValoresDelFormulario @ref="_valores"><SfTab @bind-SelectedItem="_pestana">
+                <TabEvents Selecting="@(async (SelectingEventArgs e) => e.Cancel = await _valores.FaltaCorregirAsync("No se cambió de pestaña"))" /><TabItems>
                     <TabItem>
                         <ChildContent><TabHeader Text="Identificación" /></ChildContent>
                         <ContentTemplate>
@@ -140,9 +140,7 @@
                         <ContentTemplate>
                             <div class="rejilla-campos panel-pestana">
                                 <div>
-                                    <label>Salario base <span class="obligatorio">*</span></label>
-                                    <SfNumericTextBox TValue="decimal" @bind-Value="_employeeModel.BaseSalary"
-                                                      Format="N2" Min="0" Step="50000m" Placeholder="0,00" />
+                                    <CampoDinero Etiqueta="Salario base" Obligatorio="true" Valor="@_employeeModel.BaseSalary" ValorChanged="@(v => _employeeModel.BaseSalary = v ?? 0m)" Placeholder="0" />
                                 </div>
                                 <div>
                                     <label>Tipo de contrato <span class="obligatorio">*</span></label>
@@ -268,7 +266,7 @@
                         </ContentTemplate>
                     </TabItem>
                 </TabItems>
-            </SfTab>
+            </SfTab></ValoresDelFormulario>
 
             @if (_colision is not null)
             {
@@ -324,6 +322,7 @@
     // Diálogo: registrar / editar
     private bool _showEditDialog;
     private bool _saving;
+    private ValoresDelFormulario _valores = null!;
     private bool _isNewEmployee;
     /// <summary>
     /// Feature 029: la persona de la ficha. Nueva, se registra con la ficha laboral (FR-001 de la 008); existente, se corrige aquí mismo
@@ -635,7 +634,7 @@
 
     private async Task Save()
     {
-        if (_saving) return;
+        if (_saving || await _valores.FaltaCorregirAsync()) return;
 
         // Feature 029: la persona se valida en el alta y cuando se corrigió algo; sin cambios no viaja (FR-004).
         var avisos = _persona.Validar();

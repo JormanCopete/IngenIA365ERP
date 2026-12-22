@@ -227,7 +227,7 @@ public sealed class RecordLegalProcessActionCommandValidator : AbstractValidator
     {
         RuleFor(x => x.LegalProcessPublicId).NotEmpty();
         RuleFor(x => x.Kind).IsInEnum();
-        RuleFor(x => x.Description).NotEmpty().MaximumLength(2000).WithMessage("Describa la actuación (hasta 2.000 caracteres).");
+        RuleFor(x => x.Description).NotEmpty().MaximumLength(2000).WithMessage("Describa la actuación (hasta 2,000 caracteres).");
         RuleFor(x => x.Amount).GreaterThan(0m).PrecisionScale(18, 2, true).When(x => x.Amount is not null)
             .WithMessage("El valor de la actuación es mayor que cero, con hasta dos decimales.");
         RuleFor(x => x.ChargeableToDebtor).Equal(false).When(x => x.Amount is null || x.Kind is not (LegalActionKind.Fee or LegalActionKind.Expense))

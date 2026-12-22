@@ -204,12 +204,12 @@
                                         }
                                     </td>
                                     <td class="columna-monto">
-                                        <input class="e-input" type="number" min="0" step="0.01" value="@r.Base" disabled="@Bloqueado"
+                                        <input class="e-input" type="number" min="0" step="0.01" value="@r.Base.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@Bloqueado"
                                                @onchange="@(e => BaseCambiada(r, e.Value?.ToString()))" />
                                     </td>
                                     <td>@(r.Tarifa is { } tarifa ? Porcentaje(tarifa) : "—")</td>
                                     <td class="columna-monto">
-                                        <input class="e-input" type="number" min="0" step="0.01" value="@r.Valor" disabled="@Bloqueado"
+                                        <input class="e-input" type="number" min="0" step="0.01" value="@r.Valor.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@Bloqueado"
                                                @onchange="@(e => ValorCambiado(r, e.Value?.ToString()))" />
                                     </td>
                                     <td>@if (!Bloqueado) { <SfButton CssClass="e-flat" OnClick="@(() => _retenciones.Remove(r))">Quitar</SfButton> }</td>
@@ -357,7 +357,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
     private const string OtraCuenta = "__otra";
 
     /// <summary>Feature 031: la orden que ya existe y se paga aquí (sin causar de nuevo).</summary>

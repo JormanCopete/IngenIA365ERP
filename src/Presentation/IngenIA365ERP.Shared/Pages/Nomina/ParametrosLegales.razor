@@ -127,7 +127,7 @@ else if (_resumen is not null)
     <DialogTemplates>
         <Content>
             <IndicadorDeCarga Cargando="@_guardando" Texto="Guardando…">
-            <EditForm Model="_nueva" OnValidSubmit="GuardarNuevaVigencia">
+            <EditForm Model="_nueva" OnValidSubmit="GuardarNuevaVigencia"><ValoresDelFormulario @ref="_valores">
                 <DataAnnotationsValidator />
                 <div class="pagina">
                     @if (_base is null)
@@ -156,7 +156,7 @@ else if (_resumen is not null)
                     <SfDatePicker TValue="DateTime" @bind-Value="_nueva.ValidFrom" Placeholder="Rige desde" FloatLabelType="FloatLabelType.Always" />
                     @if (_nueva.Kind != "RangeTable")
                     {
-                        <SfNumericTextBox TValue="decimal?" @bind-Value="_nueva.Value" Placeholder="@(_nueva.Kind == "Percent" ? "Porcentaje" : _nueva.Kind == "DateInYear" ? "Fecha como MMDD (1220 = 20 de diciembre)" : "Valor")" FloatLabelType="FloatLabelType.Always" Decimals="4" Min="0" />
+                        <CampoCantidad Etiqueta="@(_nueva.Kind == "Percent" ? "Porcentaje" : _nueva.Kind == "DateInYear" ? "Fecha como MMDD (1220 = 20 de diciembre)" : "Valor")" Decimales="@(_nueva.Kind == "Percent" ? 4 : _nueva.Kind == "DateInYear" ? 0 : 2)" @bind-Valor="_nueva.Value" />
                         <ValidationMessage For="() => _nueva.Value" />
                     }
                     else
@@ -175,7 +175,7 @@ else if (_resumen is not null)
                     <SfButton CssClass="e-flat" type="button" OnClick="@(() => _mostrarNueva = false)">Cancelar</SfButton>
                     <SfButton CssClass="e-primary" type="submit" Disabled="@_guardando">Guardar vigencia</SfButton>
                 </div>
-            </EditForm>
+            </ValoresDelFormulario></EditForm>
         </IndicadorDeCarga>
         </Content>
     </DialogTemplates>
@@ -190,6 +190,7 @@ else if (_resumen is not null)
     private string _proceso = "Settlements";
     private DateTime _vigenteA = DateTime.Today;
     private bool _mostrarVersiones, _mostrarNueva, _guardando;
+    private ValoresDelFormulario _valores = null!;
     private ParametroLegalDto? _versionesDe, _base;
     private List<ParametroLegalDto> _versiones = [];
     private FormVigencia _nueva = new();
@@ -258,7 +259,7 @@ else if (_resumen is not null)
 
     private async Task GuardarNuevaVigencia()
     {
-        if (_guardando) return;
+        if (_guardando || await _valores.FaltaCorregirAsync()) return;
         if (_nueva.Kind == "RangeTable" && _tabla?.Error is { } error) { await Notification.WarningAsync(error); return; }
         _guardando = true;
         try

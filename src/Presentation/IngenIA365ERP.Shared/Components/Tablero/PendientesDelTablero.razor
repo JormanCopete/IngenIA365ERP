@@ -17,7 +17,7 @@
                 {
                     <li>
                         <a href="@p.Ruta" class="tablero-pendiente">
-                            <span class="tablero-pendiente-cantidad">@p.Cantidad.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-CO"))</span>
+                            <span class="tablero-pendiente-cantidad">@p.Cantidad.ToString("N0", CulturaDelProducto.Cultura)</span>
                             <span class="tablero-pendiente-titulo">@p.Titulo</span>
                             <span class="tablero-pendiente-grupo">@p.Grupo</span>
                         </a>

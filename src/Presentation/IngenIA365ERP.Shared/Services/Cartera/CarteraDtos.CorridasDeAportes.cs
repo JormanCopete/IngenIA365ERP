@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
@@ -225,5 +226,5 @@ public static class TextosDeCorridasDeAportes
     };
 
     /// <summary>El mes desde el que rige, «diciembre de 2026».</summary>
-    public static string Mes(DateOnly? fecha) => fecha is { } f ? f.ToString("MMMM 'de' yyyy", new CultureInfo("es-CO")) : "—";
+    public static string Mes(DateOnly? fecha) => fecha is { } f ? f.ToString("MMMM 'de' yyyy", CulturaDelProducto.Cultura) : "—";
 }

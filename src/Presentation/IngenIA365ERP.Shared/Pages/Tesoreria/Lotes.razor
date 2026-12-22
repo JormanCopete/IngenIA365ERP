@@ -295,7 +295,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
     private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
     private readonly EstadoDeCarga _carga = new(), _guardado = new(), _detalleCarga = new();
     private ClaveDeOperacion _clave = new();

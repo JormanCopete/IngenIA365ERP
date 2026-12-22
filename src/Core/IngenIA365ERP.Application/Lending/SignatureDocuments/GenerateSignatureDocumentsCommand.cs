@@ -103,7 +103,7 @@ public sealed class GetApplicationSignatureDocumentsQueryHandler(IApplicationDbC
         var propios = await CamposPropios.LeerAsync(db, ct);
         var digitados = propios.Campos.Where(f => f.Source == SignatureFieldSource.Typed
                 && (usados.Contains(f.Code) || usados.Contains(f.Code + CamposDelSistema.SufijoLetras)))
-            .Select(f => new SignatureTypedFieldDto(f.Code, f.Label, f.Kind.ToString(), f.IsRequired, f.DefaultValue, f.HelpText)).ToList();
+            .Select(f => new SignatureTypedFieldDto(f.Code, f.Label, f.Kind.ToString(), f.IsRequired, CamposPropios.Propuesto(f), f.HelpText)).ToList();
         var juegos = await db.SignatureDocumentSets.AsNoTracking().Where(j => j.ApplicationId == s.Id && !j.IsDeleted)
             .OrderByDescending(j => j.GeneratedAt).ToListAsync(ct);
 

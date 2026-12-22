@@ -37,9 +37,9 @@ public sealed class CreateDiscountCapCommandValidator : ValidadorConMotivo<Creat
     {
         RuleFor(x => x.RolePublicId).NotEmpty();
         RuleFor(x => x.MaxLinePercent).InclusiveBetween(0m, 1m).PrecisionScale(9, 6, ignoreTrailingZeros: true)
-            .WithMessage("El tope por línea es una fracción entre 0 y 1 (0,05 = 5 %), con hasta seis decimales.");
+            .WithMessage("El tope por línea es una fracción entre 0 y 1 (0.05 = 5 %), con hasta seis decimales.");
         RuleFor(x => x.MaxDocumentPercent).InclusiveBetween(0m, 1m).PrecisionScale(9, 6, ignoreTrailingZeros: true)
-            .WithMessage("El tope por total es una fracción entre 0 y 1 (0,05 = 5 %), con hasta seis decimales.");
+            .WithMessage("El tope por total es una fracción entre 0 y 1 (0.05 = 5 %), con hasta seis decimales.");
         RuleFor(x => x.ValidFrom).NotEmpty();
         RuleFor(x => x.ValidTo).GreaterThanOrEqualTo(x => x.ValidFrom).When(x => x.ValidTo is not null)
             .WithMessage("La vigencia termina antes de empezar.");

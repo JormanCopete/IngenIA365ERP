@@ -1,3 +1,5 @@
+using IngenIA365ERP.Shared.Configuration;
+
 namespace IngenIA365ERP.Shared.Services.Cartera;
 
 /// <summary>
@@ -87,7 +89,7 @@ public static class TextosDeCausacion
 
     /// <summary>2026-11-24 (feature 025, fase 3): una tasa como fracción, en porcentaje con cuatro decimales (0,018 → «1,8000 %»).</summary>
     public static string Porcentaje(decimal? tasa) =>
-        tasa is { } t ? (t * 100m).ToString("0.0000", System.Globalization.CultureInfo.GetCultureInfo("es-CO")) + " %" : "—";
+        tasa is { } t ? (t * 100m).ToString("0.0000", CulturaDelProducto.Cultura) + " %" : "—";
 
     /// <summary>2026-11-16 (feature 024, fase 4): los conceptos que se reconocen al inicio del ciclo (sin la mora ni los otros rubros).</summary>
     public static bool Reconocible(int concepto) => concepto is 1 or 4 or 8;

@@ -50,11 +50,11 @@ public class TablaDeReporteTests
 
         var t = JsonSerializer.Deserialize<TablaReporteDto>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
 
-        t.Encabezado.Select(d => d.Texto).Should().Equal("$ 4.265.993,40", "52", "07/12/2026");
+        t.Encabezado.Select(d => d.Texto).Should().Equal("$ 4,265,993.40", "52", "07/12/2026");
         t.Encabezado[0].EsNumerico.Should().BeTrue();
         var bloque = t.Bloques.Should().ContainSingle().Which;
         bloque.Columnas[1].EsNumerica.Should().BeTrue("los pesos con centavos se alinean a la derecha");
-        TablaReporteDto.Texto(bloque.Filas[0].Valores[1], bloque.Columnas[1].Tipo).Should().Be("$ 310.709,53");
+        TablaReporteDto.Texto(bloque.Filas[0].Valores[1], bloque.Columnas[1].Tipo).Should().Be("$ 310,709.53");
         t.Membrete.Should().BeNull("el json no lo trae");
         t.Encabezado.Should().OnlyContain(d => !d.Destacado, "sin la marca, ningún dato es el destacado");
         t.EsCompuesta.Should().BeTrue();
@@ -130,7 +130,7 @@ public class TablaDeReporteTests
         Texto("-1500", "MontoContable").Should().Be("-1,500.00");
         Texto("0", "MontoContable").Should().Be("0.00");
         TablaReporteDto.EsTipoNumerico("MontoContable").Should().BeTrue();
-        Texto("1234567.89", "Moneda").Should().Be("1.234.568", "los demás informes no cambian");
+        Texto("1234567.89", "Moneda").Should().Be("1,234,568", "los demás informes van al peso");
     }
 
     /// <summary>2026-12-21: al subir en el libro auxiliar la tabla abre en la página de la fila por la que se había entrado.</summary>

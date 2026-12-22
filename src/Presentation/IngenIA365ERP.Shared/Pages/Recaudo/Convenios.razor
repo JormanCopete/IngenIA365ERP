@@ -97,8 +97,8 @@
                     <label class="campo">Vigente desde <input type="date" class="e-input" @bind="_desde" /></label>
                     <div class="campo">Aliado (banco, corresponsal o pasarela) <PersonSearchPicker Selected="_aliado" SelectedChanged="@(p => _aliado = p)" Compacto="true" /></div>
                     <label class="campo">Código ante el aliado <input class="e-input" @bind="_codigoAliado" maxlength="40" /></label>
-                    <label class="campo">Comisión por pago (informativa) <SfNumericTextBox TValue="decimal?" @bind-Value="_comisionPorPago" Format="N0" Min="0" /></label>
-                    <label class="campo">Comisión como fracción (informativa) <SfNumericTextBox TValue="decimal?" @bind-Value="_comisionPorcentaje" Format="N4" Min="0" Max="1" /></label>
+                    <ValoresDelFormulario @ref="_valores"><CampoDinero Etiqueta="Comisión por pago (informativa)" @bind-Valor="_comisionPorPago" />
+                    <CampoCantidad Etiqueta="Comisión como fracción (informativa)" Decimales="4" @bind-Valor="_comisionPorcentaje" Maximo="1" /></ValoresDelFormulario>
                     <label class="campo"><input type="checkbox" @bind="_activo" /> Activo</label>
                 </div>
                 <div class="toolbar">
@@ -156,6 +156,7 @@
     private string _codigo = "", _nombre = "", _cuenta = "", _formato = "", _codigoAliado = "", _producto = "";
     private int _clase = 1, _modo = 1, _longitud, _digito = 1;
     private DateOnly? _desde;
+    private ValoresDelFormulario _valores = null!;
     private decimal? _comisionPorPago, _comisionPorcentaje;
     private PersonSearchPicker.PersonSearchItem? _aliado, _persona;
     private ClaveDeOperacion _clave = new(), _claveDeReferencia = new();
@@ -203,7 +204,7 @@
 
     private async Task GuardarAsync()
     {
-        if (!Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_formato, out var formato)) return;
+        if (!Guid.TryParse(_cuenta, out var cuenta) || !Guid.TryParse(_formato, out var formato) || await _valores.FaltaCorregirAsync()) return;
         var aliadoActual = _convenios.FirstOrDefault(x => x.PublicId == _publicId)?.PartnerPersonPublicId;
         using (_guardado.Iniciar())
         {
