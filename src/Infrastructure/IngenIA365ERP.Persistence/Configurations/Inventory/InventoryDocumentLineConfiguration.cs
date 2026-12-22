@@ -49,6 +49,11 @@ public class InventoryDocumentLineConfiguration : IEntityTypeConfiguration<Inven
         builder.HasOne(e => e.Lot).WithMany().HasForeignKey(e => e.LotId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(e => e.Serial).WithMany().HasForeignKey(e => e.SerialId).OnDelete(DeleteBehavior.Restrict);
 
+        // Feature 039: la línea de la factura anterior que se devuelve o se acredita.
+        builder.HasOne<Domain.Entities.Inventory.Purchasing.PriorSupplierInvoiceLine>().WithMany().HasForeignKey(e => e.PriorInvoiceLineId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.PriorInvoiceLineId).HasDatabaseName("IX_INV_DocumentLines_PriorInvoiceLineId").HasFilter("[PriorInvoiceLineId] IS NOT NULL");
+
         builder.Property(e => e.RowVersion).IsRowVersion();
 
         // Audit

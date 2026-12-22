@@ -82,4 +82,11 @@ public class InventoryDocumentLine : AuditableEntity
     /// <c>PriceDifference</c> sobre la recepción. Falso en toda otra clase. (nuevo)
     /// </summary>
     public bool AffectsCost { get; set; }
+
+    /// <summary>
+    /// Feature 039: la línea de la <b>factura anterior</b> del proveedor (<c>INV_PriorSupplierInvoiceLines</c>, una factura que el ERP no compró)
+    /// que devuelve esta línea de devolución o que corrige esta línea de nota. Nula cuando el origen es una recepción o una factura del ERP, que
+    /// va por <c>INV_DocumentLineLinks</c>. Lo devuelto y lo acreditado se suman por ella: no hay contadores guardados. (nuevo)
+    /// </summary>
+    public int? PriorInvoiceLineId { get; set; }
 }
