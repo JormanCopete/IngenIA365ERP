@@ -2,6 +2,7 @@
 
 Todas las fuentes externas se consultaron el **2026-12-21** y están al final (§13). Lo que no se pudo confirmar se dice
 como «por verificar». Los costos son **estimaciones con supuestos escritos**; el piloto los reemplaza por lo medido.
+Las decisiones que el dueño tomó sobre esta investigación están en `plan.md` §10.
 
 ## 1. Qué existe hoy y qué se reusa
 
@@ -54,6 +55,9 @@ antes. Cada espacio de trabajo admite su propio tope de gasto.
 - El modelo puede negarse a responder (`stop_reason: "refusal"`) con respuesta HTTP correcta: hay que mirar siempre el
   motivo de parada antes de mostrar el contenido (FR-054).
 - Opus 5.6 y Sonnet 5.6 rechazan forzar el uso de una herramienta: se orienta desde las instrucciones.
+- **Haiku 5.5** (el modelo elegido por el dueño): su precio de la tabla vale para peticiones de hasta 100.000 tokens
+  (más allá cuesta cinco veces más), así que el tope de tamaño por lectura también protege el precio; y una negativa
+  del modelo no tiene modelo de respaldo automático: el panel muestra el mensaje de FR-054.
 - El proveedor permite etiquetar cada petición con un **perfil por cliente final**; así, el mal uso desde una
   cooperativa no restringe a toda la cuenta. Se usará un perfil por cooperativa (identificador opaco, sin nombres).
 
@@ -106,7 +110,7 @@ HTTP (sin él, el alcance es total).
 
 Consecuencias: (1) el asistente nunca ve más que el usuario; (2) lo peor que logra una instrucción escondida es mostrar
 al usuario algo que ya podía abrir; (3) hace falta revisar que los limitadores por dirección de red no agrupen las
-llamadas internas en una sola cubeta (pendiente de verificar antes de A2); (4) el reenvío de la cabecera de sesión en
+llamadas internas en una sola cubeta (pendiente de verificar antes de A1); (4) el reenvío de la cabecera de sesión en
 el servidor es nuevo: queda en un solo componente y lo vigila una prueba de arquitectura.
 
 ## 6. Respuesta en flujo — resuelto, con una verificación de red pendiente
@@ -165,6 +169,12 @@ con Haiku 5.5, entre US$0,04 y US$0,20.
 - El nivel 1 solo (sin explicar informes) cuesta cerca de un 13 % menos que la mezcla.
 - Los precios están en dólares; en pesos varían con la tasa de cambio del día.
 
+**Con lo decidido por el dueño** (Haiku 5.5, niveles 1 y 2, tope de US$5 por cooperativa): una cooperativa de uso medio
+cuesta cerca de **US$1,2 al mes** y una de uso alto unos US$5; diez cooperativas de uso medio, unos US$12 al mes. El
+tope de US$5 alcanza para unas 2.700 preguntas al mes. Mantener la caché y correr el conjunto de pruebas completo
+cuestan menos de US$1 cada uno. La pregunta que queda abierta no es el costo sino la **calidad** del modelo económico
+en preguntas que cruzan varias pantallas: la responde el conjunto de pruebas (§10).
+
 ## 8. Privacidad, Habeas Data y retención en el proveedor
 
 ### 8.1 Qué hace el proveedor del modelo con lo que recibe (documentación oficial)
@@ -197,7 +207,7 @@ con Haiku 5.5, entre US$0,04 y US$0,20.
 | Exigencia | Respuesta del diseño |
 |---|---|
 | Necesidad y proporcionalidad | Nivel 1 no envía datos de negocio. Nivel 2 envía sólo el informe que el usuario pidió explicar, resumido |
-| Privacidad por defecto | Enmascaramiento encendido; nivel máximo 1; módulo apagado hasta que la cooperativa acepte |
+| Privacidad por defecto | Enmascaramiento siempre encendido (la cooperativa no lo apaga en la primera versión); módulo apagado hasta que la cooperativa acepte |
 | Contrato de transmisión | Aceptación de la cooperativa antes de habilitar (FR-070) y términos comerciales del proveedor del modelo |
 | Seguridad auditable | Registro de cada lectura hecha por el asistente; llave sólo en el servidor |
 | Derecho a ser informado | Aviso permanente en el panel; el tratamiento se declara en la política de la cooperativa |
@@ -208,7 +218,8 @@ con Haiku 5.5, entre US$0,04 y US$0,20.
 1. El **texto de aceptación** que firma cada cooperativa (finalidad, encargado, país, retención, niveles).
 2. Los términos comerciales y el anexo de tratamiento de datos del proveedor del modelo (**no leídos en esta
    consulta**) y si bastan como contrato de transmisión.
-3. Si el nivel 2 con enmascaramiento apagado exige un **estudio de impacto de privacidad** propio.
+3. Si el nivel 2, que entra desde la primera entrega, exige un **estudio de impacto de privacidad** propio aun con
+   las identidades enmascaradas.
 4. La actualización de la política de tratamiento de cada cooperativa para nombrar este uso.
 
 ## 9. Instrucciones escondidas — resuelto

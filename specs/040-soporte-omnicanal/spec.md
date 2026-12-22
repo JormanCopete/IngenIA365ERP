@@ -1,7 +1,7 @@
 # 040 — Soporte omnicanal: casos, canales y horario por cliente
 
-**Rama**: `040-soporte-omnicanal` (por crear) · **Creada**: 2026-12-21 · **Estado**: especificada; espera las decisiones del
-dueño (`plan.md` §9). **No se construye nada hasta su aprobación.**
+**Rama**: `040-soporte-omnicanal` (por crear) · **Creada**: 2026-12-21 · **Estado**: especificada; decisiones del
+dueño tomadas el 2026-12-21 y el 2026-12-22 (`plan.md` §9). **No se construye nada hasta su orden.**
 **Base**: identidad central y consola SaaS (002, 017), adjuntos directos a S3 (011), correo y su modo de prueba,
 auditoría de plataforma, festivos nacionales, puerto de mensajería de Cobranza (013), integraciones de entrada (033).
 **Independiente de** la 041 (asistente integrado): cualquiera de las dos se aprueba y se construye sin la otra.
@@ -48,7 +48,8 @@ casos, contactos ni datos de otra.
   al buzón de soporte, se abre un caso.
 - **H7 (P2)** Como solicitante, escribo por **WhatsApp** al número de soporte y eso es un caso (o sigue el que tengo
   abierto); el agente me responde desde la consola.
-- **H8 (P2)** Como agente, **registro una llamada** en el caso (quién, cuánto duró, qué se acordó) y llamo con un clic.
+- **H8 (P1)** Como agente, cada **llamada** queda sola en el caso (quién, cuánto duró), veo de quién es el número que
+  entra, llamo desde el caso y anoto lo que se acordó.
 - **H9 (P2)** Como agente, inicio una **sesión remota** desde el caso; el solicitante la autoriza y queda registrado
   quién entró, con qué herramienta, cuándo y cuánto duró.
 - **H10 (P2)** Como administrador de la cooperativa, veo todos los casos de mi cooperativa y el cumplimiento de los
@@ -162,10 +163,10 @@ casos, contactos ni datos de otra.
   último mensaje del cliente sólo se puede escribir con una **plantilla aprobada** (aviso de respuesta, de resuelto).
   Dentro de la ventana se responde con texto libre. Desde octubre de 2026 el proveedor del canal cobra cada mensaje,
   con una franja mensual gratuita por número (`research.md` §4): la consola muestra el consumo del mes.
-- **FR-045 Teléfono**, primera forma: el agente **registra la llamada** en el caso (entrante o saliente, con quién,
-  duración, resumen) y los teléfonos de los contactos son enlaces para **llamar con un clic** desde el equipo del
-  agente. Segunda forma (entrega posterior, D-04): una central virtual que registre sola cada llamada, muestre quién
-  llama y guarde la grabación.
+- **FR-045 Teléfono**: una **central virtual desde la primera entrega** (D-04): cada llamada entrante o saliente queda
+  sola en el caso (quién, cuándo, cuánto duró, cómo terminó), la consola muestra de quién es el número y el agente
+  **llama desde el caso**. El agente agrega el resumen de lo acordado. Si la central no está disponible, puede
+  **registrar la llamada a mano**. La grabación es opcional y va apagada (FR-074).
 - **FR-046 Sesión remota**: desde el caso, «Iniciar sesión remota» elige la herramienta (catálogo editable: AnyDesk,
   Zoho Assist u otra, cada una con su forma de abrirse) y deja en el hilo: herramienta, identificador o enlace de la
   sesión, agente, **autorización del solicitante**, inicio, fin, duración y notas de lo que se hizo.
@@ -271,5 +272,12 @@ casos, contactos ni datos de otra.
 
 ## Decisiones del dueño
 
-Están al final de `plan.md` (§9), con una opción recomendada cada una: camino (construir, comprar o híbrido), dónde vive
-el dato, proveedor de WhatsApp, telefonía, herramienta remota, retención y primera entrega.
+Tomadas el 2026-12-21 y el 2026-12-22; el detalle y lo que cambia cada una está en `plan.md` §9.
+
+- **Camino**: híbrido, con el núcleo dentro del ERP y los proveedores sólo como transporte.
+- **Dónde viven los casos**: en una base de soporte aparte, central y fuera de toda cooperativa.
+- **WhatsApp**: plataforma del proveedor directa, con un número nuevo dedicado a soporte.
+- **Telefonía**: central virtual desde el inicio, con Zadarma.
+- **Soporte remoto**: la herramienta actual lanzada desde el caso, y Zoho Assist por interfaz después.
+- **Retención**: casos 5 años desde el cierre; grabaciones 6 meses; lo recibido en crudo 30 días.
+- **Primera entrega**: núcleo y central; el núcleo sale primero y la central se enciende apenas esté contratada.

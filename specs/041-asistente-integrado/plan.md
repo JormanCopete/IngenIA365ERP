@@ -1,7 +1,7 @@
 # Plan — 041 Asistente integrado
 
-**Spec**: `spec.md` | **Investigación**: `research.md` | **Estado**: espera las decisiones del dueño (§10). No se
-construye nada hasta su aprobación.
+**Spec**: `spec.md` | **Investigación**: `research.md` | **Estado**: decisiones del dueño tomadas (§10, 2026-12-21 y
+2026-12-22). **No se construye hasta su orden.**
 
 ## 1. Resumen técnico
 
@@ -76,6 +76,9 @@ Lo ya generado queda guardado en el servidor: si el flujo se corta, el panel vue
   proveedor**.
 - Prueba de arquitectura nueva: sólo `IngenIA365ERP.LanguageModels` referencia el paquete del proveedor (el mismo
   patrón con que hoy se aísla la biblioteca de llaves de acceso).
+- **Modelo** (D-02): `claude-haiku-5-5` desde el inicio. Sigue siendo un dato por cooperativa que fija el proveedor:
+  cambiarlo no toca código. Una negativa del modelo no tiene respaldo automático en este modelo: se muestra el aviso
+  de FR-054. Las peticiones se mantienen por debajo de 100.000 tokens, que es donde vale su precio.
 - La llave es **de la plataforma**: un secreto del despliegue (como el del correo), en un espacio de trabajo propio
   del proveedor con tope de gasto mensual. No hay llave por cooperativa.
 
@@ -102,7 +105,7 @@ Lo ya generado queda guardado en el servidor: si el flujo se corta, el panel vue
 | `leer_informe`, `leer_estado_de_cuenta` | 2 | Como el usuario, sólo vistas de la lista cerrada |
 | `validar_sin_guardar` | 3 | Como el usuario, sólo rutas de validación o simulación de la lista |
 | `proponer_navegacion`, `proponer_formulario` | 3 | No ejecutan nada: devuelven una tarjeta que el usuario pulsa |
-| `pasar_a_soporte` | 1 (entrega A3) | Prepara el caso (040) o el correo; el usuario confirma |
+| `pasar_a_soporte` | 1 (entrega A2) | Prepara el caso (040) o el correo; el usuario confirma |
 
 - **«Como el usuario»** (`IEjecutorDeLecturasDelUsuario`): una llamada HTTP **a la propia API** con la sesión de la
   petición en curso. Hereda autenticación, cooperativa, módulo habilitado, permiso de la ruta, alcance de oficina y
@@ -127,8 +130,7 @@ Lo ya generado queda guardado en el servidor: si el flujo se corta, el panel vue
 `EnmascaradorDeIdentidades` (Domain, puro): antes de salir, reemplaza por marcas estables dentro de la conversación
 («Persona 1», «Documento 1») las columnas que la vista declara como nombre, documento, teléfono, correo o dirección, y
 los patrones reconocibles en texto libre. La tabla de equivalencias vive sólo en el servidor, por conversación, y se
-usa para rearmar la respuesta. Si el parámetro está apagado (decisión de la cooperativa, con aviso), los datos salen
-como están.
+usa para rearmar la respuesta. **Siempre encendido** en la primera versión (D-04): no hay parámetro para apagarlo.
 
 ### 3.7 Panel e interfaz
 
@@ -173,10 +175,10 @@ reconstruye desde la tabla si se pierde.
 catálogo. El recorte de permisos por módulo apagado ya existe.
 
 **Parámetros por cooperativa** (en `CatalogoDeParametros`, con vigencia; valores iniciales entre paréntesis):
-`Asistente.Encendido` (No) · `Asistente.NivelMaximo` (1) · `Asistente.TopeMensualUsd` (el que fije la decisión D-03) ·
-`Asistente.PreguntasPorUsuarioAlDia` (30) · `Asistente.AlLlegarAlTope` (`SeguirEnNivel1` | `Detener`) ·
-`Asistente.EnmascararDatosPersonales` (Sí) · `Asistente.GuardarTexto` (Sí) · `Asistente.RetencionEnDias` (90). Ninguno
-puede superar lo que el proveedor fijó para esa cooperativa.
+`Asistente.Encendido` (No) · `Asistente.NivelMaximo` (2; la cooperativa puede bajarlo a 1) ·
+`Asistente.TopeMensualUsd` (5, D-03) · `Asistente.PreguntasPorUsuarioAlDia` (30) · `Asistente.AlLlegarAlTope`
+(`SeguirEnNivel1` | `Detener`) · `Asistente.GuardarTexto` (Sí) · `Asistente.RetencionEnDias` (90, D-05). Ninguno puede
+superar lo que el proveedor fijó para esa cooperativa.
 
 ## 5. Costo y control
 
@@ -217,8 +219,8 @@ puede superar lo que el proveedor fijó para esa cooperativa.
   en el informe de la cooperativa de ejemplo; las trampas se rechazan. Un juez automático califica claridad y fidelidad
   de lo demás.
 - **Cuándo corre**: a pedido y antes de publicar un cambio del asistente, del manual o del modelo; **no** en la suite
-  normal (cuesta dinero y no es determinista). Una corrida completa de unas 250 preguntas cuesta del orden de US$17 con
-  el modelo más capaz (`research.md` §7). El resultado queda en `/saas/asistente`.
+  normal (cuesta dinero y no es determinista). Una corrida completa de unas 250 preguntas cuesta menos de US$1 con
+  el modelo elegido y del orden de US$17 con el más capaz (`research.md` §7). El resultado queda en `/saas/asistente`.
 - Las pruebas normales (sin proveedor) cubren: topes, enmascaramiento, verificación de enlaces, lista cerrada,
   permisos, aislamiento y el bucle con el modelo simulado.
 
@@ -247,14 +249,17 @@ Cada una se despliega y sirve sola. El módulo nace apagado en todas las coopera
 
 | Entrega | Qué incluye | Tamaño | Sirve sola porque |
 |---|---|---|---|
-| **A0 — Preparación** (sin código de producto) | Cuenta y espacio de trabajo con tope de gasto; texto de aceptación revisado por el asesor jurídico; marcar las recetas «para el usuario final» de los módulos del piloto; primeras 60 preguntas de prueba | Pequeña | Deja lista la decisión y el material; nada se despliega |
-| **A1 — Nivel 1: guía** | Puerto al modelo y modelo simulado; base de conocimiento generada y su prueba; panel en flujo; contexto de pantalla; enlaces verificados y fuentes; calificación; medición, topes y parámetros; módulo `AST`, permisos, aceptación; pantallas de consumo; auditoría; conjunto de pruebas de los módulos del piloto | Grande | Responde «cómo se hace» en cualquier pantalla sin que salga un solo dato de negocio |
-| **A2 — Nivel 2: explicar** | Ejecutor «como el usuario» y lista cerrada; publicación de la consulta en `TablaDeInforme`; «Explícame este informe» y «Explícame este estado de cuenta»; resumen de informes grandes; enmascaramiento; preguntas de prueba con cifras | Mediana | Explica informes y estados de cuenta con los permisos del usuario |
-| **A3 — Cobertura y soporte** | Todos los módulos en el conjunto de pruebas; explicación de errores con el catálogo; `pasar_a_soporte` (caso de la 040 si existe; si no, correo por el remitente actual); lista de guías que faltan a partir de las malas calificaciones | Mediana | Cierra el circuito: lo que el asistente no resuelve llega a una persona con el contexto |
-| **A4 — Nivel 3: preparar** | Tarjetas de navegación con filtros; formularios precargados y borradores donde el módulo ya los tiene; `validar_sin_guardar` | Mediana | Ahorra pasos sin que el asistente ejecute nada |
+| **A0 — Preparación** (sin código de producto) | Cuenta y espacio de trabajo con tope de gasto; **texto de aceptación y tratamiento de datos del nivel 2 revisados por el asesor jurídico**; marcar las recetas «para el usuario final» de **todos los módulos** y corregir las que nombran datos reales; preguntas de prueba de todos los módulos (unas 250), con cifras conocidas de una cooperativa de ejemplo para el nivel 2 | Mediana | Deja lista la decisión y el material; nada se despliega |
+| **A1 — Niveles 1 y 2: guía y explicar** (D-01, D-06) | Puerto al modelo y modelo simulado; base de conocimiento generada y su prueba; panel en flujo; contexto de pantalla; enlaces verificados y fuentes; ejecutor «como el usuario» y lista cerrada de lecturas; publicación de la consulta en `TablaDeInforme`; «Explícame este informe» y «Explícame este estado de cuenta»; resumen de informes grandes; **enmascaramiento siempre encendido**; calificación; medición, topes y parámetros; módulo `AST`, permisos, aceptación; pantallas de consumo; auditoría | Grande (se parte en A1a guía y A1b explicar, que salen seguidas) | Responde «cómo se hace» en cualquier pantalla y explica informes y estados de cuenta con los permisos del usuario |
+| **A2 — Errores y soporte** | Explicación de errores con el catálogo; `pasar_a_soporte` (caso de la 040 si existe; si no, correo por el remitente actual); lista de guías que faltan a partir de las malas calificaciones | Mediana | Cierra el circuito: lo que el asistente no resuelve llega a una persona con el contexto |
+| **A3 — Nivel 3: preparar** | Tarjetas de navegación con filtros; formularios precargados y borradores donde el módulo ya los tiene; `validar_sin_guardar` | Mediana | Ahorra pasos sin que el asistente ejecute nada |
 
-Orden recomendado: A0 → A1 → piloto de un mes en una cooperativa → A2 → A3 → A4. Entre A1 y A2 se decide el modelo
-definitivo con el consumo y las calificaciones reales.
+Orden: A0 → A1a → A1b → un mes de uso en una cooperativa, con medición → A2 → A3. Al cierre de ese mes se revisa, con
+el consumo y las calificaciones reales, si el modelo elegido alcanza o conviene subir a uno más capaz en alguna
+cooperativa.
+
+**Requisitos previos de A1** que no son código: la revisión jurídica de A0 (el nivel 2 envía cifras de informes desde
+el primer día) y el conjunto de pruebas de todos los módulos por encima del umbral.
 
 **Relación con la 040**: ninguna dependencia. Si la 040 existe, «Pasar a soporte» abre un caso con la conversación
 adjunta; si no, envía un correo. El molde `PanelLateral` lo crea la primera que llegue.
@@ -263,12 +268,14 @@ adjunta; si no, envía un correo. El molde `PanelLateral` lo crea la primera que
 
 | Riesgo | Qué se hace |
 |---|---|
-| Respuestas equivocadas que el usuario toma por ciertas | Fuente siempre visible, enlaces verificados, aviso permanente, conjunto de pruebas con umbral, calificación; empezar por nivel 1 |
+| Respuestas equivocadas que el usuario toma por ciertas | Fuente siempre visible, enlaces verificados, aviso permanente, conjunto de pruebas con umbral, calificación |
+| **El modelo económico responde flojo** en preguntas que cruzan varias pantallas o en la lectura de informes | El umbral del conjunto de pruebas decide si se publica; toda cifra citada se verifica contra lo leído; el modelo es un dato: se sube a uno más capaz por cooperativa sin tocar código (unos US$22 o US$43 al mes en uso medio) |
+| **Todos los módulos y dos niveles en la primera entrega**: más superficie que probar antes de salir | A0 crece (unas 250 preguntas de prueba); A1 se parte en dos; el módulo se enciende cooperativa por cooperativa |
 | El costo se dispara (uso, un error de programación, un bucle) | Cuatro topes en cascada (§5), tope de vueltas y de tamaño, medición diaria por cooperativa |
-| Datos personales hacia el proveedor | Nivel 1 no envía datos de negocio; nivel 2 enmascara por defecto; aceptación previa de la cooperativa; retención acordada con el proveedor |
+| Datos personales hacia el proveedor | Nivel 2 enmascara **siempre**; aceptación previa de la cooperativa; retención estándar del proveedor (hasta 30 días, sin entrenar); revisión jurídica antes de A1 |
 | El manual queda corto o desactualizado | La base viaja con la versión y la prueba falla si se desfasa; las malas calificaciones alimentan la lista de guías por escribir |
 | El flujo de respuesta se corta en algún intermediario (proxy, túnel) | Se prueba en QA por la misma ruta de red de producción; la respuesta queda guardada y el panel la recupera |
-| Las llamadas «como el usuario» chocan con el límite por dirección de red | Se verifican los limitadores para el tráfico interno antes de A2; marca de origen firmada por el propio proceso |
+| Las llamadas «como el usuario» chocan con el límite por dirección de red | Se verifican los limitadores para el tráfico interno; marca de origen firmada por el propio proceso |
 | El proveedor cambia precios, límites o retira un modelo | Modelo y tarifa son datos con vigencia; el puerto aísla el SDK; el conjunto de pruebas se corre antes de cambiar de modelo |
 | El proveedor no responde | El ERP no depende del asistente: el panel avisa y ofrece manual y soporte |
 | Peso de la descarga de WebAssembly | El panel se carga al abrirlo; se mide antes de sumar un paquete de componentes |
@@ -276,46 +283,24 @@ adjunta; si no, envía un correo. El molde `PanelLateral` lo crea la primera que
 
 ## 10. Decisiones del dueño
 
-Cada una trae la opción recomendada primero. Las cifras salen de `research.md` §7 y son estimaciones con una holgura de
-±50 % hasta medir en el piloto.
+Tomadas por formulario el 2026-12-21 (D-01, D-02) y el 2026-12-22 (las demás). La columna «Recomendación» dice qué
+proponía la investigación cuando el dueño eligió otra cosa. Cifras de `research.md` §7, con holgura de ±50 % hasta
+medir.
 
-**D-01 — ¿Con qué nivel se empieza?**
-- **(Recomendada) Nivel 1, guía.** No sale ningún dato de negocio; es la entrega más barata y la que más preguntas de
-  soporte quita. Los niveles 2 y 3 se encienden después, por cooperativa.
-- Nivel 1 y 2 juntos: explica informes desde el primer día, pero exige resolver antes el tratamiento de datos (D-04,
-  D-07) y alarga la primera entrega.
+| # | Decisión | Elegido por el dueño | Recomendación | Consecuencia en el plan |
+|---|---|---|---|---|
+| **D-01** | Nivel inicial | **Niveles 1 y 2 juntos** | Empezar sólo con el nivel 1 | A1 trae guía y explicar (§9); la revisión jurídica y el enmascaramiento pasan a ser requisito de la primera entrega |
+| **D-02** | Modelo | **Claude Haiku 5.5 desde el inicio** | Piloto con Opus 5.6 y elegir con las pruebas | Cerca de US$1,2 al mes por cooperativa de uso medio; el riesgo es de calidad, no de costo (§9.1); el modelo sigue siendo un dato |
+| **D-03** | Quién paga | **Incluido en el servicio, con tope mensual de US$5 por cooperativa** | La misma | `Asistente.TopeMensualUsd` = 5 (unas 2.700 preguntas); el precio definitivo se decide con lo medido |
+| **D-04** | Datos personales en el nivel 2 | **Enmascarar siempre** | La misma | Sin parámetro para apagarlo en la primera versión (§3.6) |
+| **D-05** | Conversaciones | **El texto se guarda 90 días** | La misma | `Asistente.RetencionEnDias` = 90; después queda la estadística |
+| **D-06** | Cobertura del piloto | **Todos los módulos** | Contabilidad, Cartera y Recaudo primero | A0 marca recetas y escribe preguntas de prueba de todos los módulos; se retira la entrega de «cobertura» |
+| **D-07** | Acuerdo con el proveedor del modelo | **Retención estándar**: hasta 30 días, sin uso para entrenar | La misma | Se puede empezar sin gestión comercial; el texto de aceptación lo revisa el asesor jurídico |
 
-**D-02 — ¿Qué modelo usa?**
-- **(Recomendada) Empezar el piloto con el más capaz (Claude Opus 5.6) y decidir con las pruebas.** Costo estimado por
-  cooperativa de uso medio: unos US$43 al mes. Antes de A2 se corre el conjunto de pruebas con los tres modelos y se
-  elige el más barato que pase el umbral.
-- Intermedio (Claude Sonnet 5.6) desde el inicio: unos US$22 al mes por cooperativa de uso medio.
-- Económico (Claude Haiku 5.5) desde el inicio: cerca de US$1 al mes por cooperativa; más riesgo de respuestas flojas
-  en preguntas con varias pantallas.
+**Lo que sigue esperando al dueño**: la orden de construir (y de unir este PR), la revisión jurídica del texto de
+aceptación, y decir en qué cooperativa se enciende primero.
 
-**D-03 — ¿Quién paga el consumo?**
-- **(Recomendada) Incluido en el servicio durante el piloto, con un tope mensual por cooperativa** (propuesto: US$15);
-  el precio definitivo se decide con el consumo medido.
-- Cobro aparte como módulo adicional con cuota fija.
-- Traslado del consumo real a cada cooperativa.
-
-**D-04 — Datos personales en el nivel 2**
-- **(Recomendada) Enmascarar siempre** nombres y documentos antes de enviarlos; el modelo ve cifras y fechas. La
-  cooperativa no puede apagarlo en la primera versión.
-- Enmascarar por defecto y dejar que cada cooperativa lo apague bajo su responsabilidad.
-
-**D-05 — ¿Cuánto tiempo se guardan las conversaciones?**
-- **(Recomendada) 90 días** el texto; después queda sólo la estadística. Parámetro por cooperativa.
-- 30 días.
-- No guardar el texto (se pierde el historial y la mejora a partir de las malas respuestas).
-
-**D-06 — ¿Con qué módulos y con quién arranca el piloto?**
-- **(Recomendada) Contabilidad y Recaudo/Cajas en una cooperativa**, por ser donde hay más guías escritas y más
-  preguntas; el resto entra en A3.
-- Todos los módulos desde el inicio (más preguntas de prueba que escribir antes de salir).
-
-**D-07 — Acuerdo con el proveedor del modelo**
-- **(Recomendada) Empezar con la retención estándar** (el proveedor conserva las peticiones hasta 30 días y no las usa
-  para entrenar) y nivel 1, que no envía datos de negocio. Revisar con el asesor jurídico el texto de aceptación.
-- Pedir desde el inicio la modalidad sin retención: exige gestión comercial con el proveedor y limita los modelos
-  disponibles (`research.md` §8).
+Opciones que se descartaron, para la memoria: empezar sólo con el nivel 1; Opus 5.6 (≈ US$43 al mes por cooperativa de
+uso medio) o Sonnet 5.6 (≈ US$22); cobrar el asistente como módulo aparte o trasladar el consumo; dejar que cada
+cooperativa apague el enmascaramiento; guardar el texto 30 días o no guardarlo; empezar por tres módulos; pedir la
+modalidad sin retención al proveedor del modelo.

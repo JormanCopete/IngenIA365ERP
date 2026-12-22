@@ -1,7 +1,7 @@
 # 041 — Asistente integrado: guía paso a paso y explicación de informes y estados de cuenta
 
-**Rama**: `041-asistente-integrado` (por crear) · **Creada**: 2026-12-21 · **Estado**: especificada; espera las decisiones
-del dueño (`plan.md` §10). **No se construye nada hasta su aprobación.**
+**Rama**: `041-asistente-integrado` (por crear) · **Creada**: 2026-12-21 · **Estado**: especificada; decisiones del dueño
+tomadas el 2026-12-21 y el 2026-12-22 (`plan.md` §10). **No se construye nada hasta su orden.**
 **Base**: el manual dentro de la aplicación y su botón «¿Cómo se hace?», el mapa del menú generado, el catálogo de
 parámetros por empresa, el centro de informes (`TablaExportable`), el estado de cuenta de la persona, permisos y módulos
 habilitables por cooperativa, auditoría.
@@ -27,12 +27,12 @@ prueba o por qué **este** asociado debe lo que debe. Esas preguntas terminan ho
 | **Proveedor (maestro)** | Lo habilita por cooperativa, elige el modelo, ve el costo por cooperativa y corre las pruebas antes de cada versión |
 | **Proveedor del modelo de lenguaje** | Recibe la pregunta y el contexto mínimo para responder; trata datos por encargo (§ Privacidad) |
 
-## Tres niveles (el plan recomienda empezar por el primero)
+## Tres niveles (la primera entrega trae el 1 y el 2)
 
 | Nivel | Qué hace | Qué sale hacia el proveedor del modelo |
 |---|---|---|
 | **1 — Guía** | Explica cómo se hace algo, paso a paso, con enlaces a las pantallas reales; sabe en qué pantalla está el usuario y qué permisos tiene | La pregunta, la pantalla (ruta y título) y fragmentos del manual. **Ningún dato de negocio de la cooperativa** |
-| **2 — Lee** | Además lee, **con los permisos del propio usuario**, el informe o el estado de cuenta que el usuario le pide explicar | Lo anterior más las cifras de ese informe; nombres y documentos **enmascarados** por defecto |
+| **2 — Lee** | Además lee, **con los permisos del propio usuario**, el informe o el estado de cuenta que el usuario le pide explicar | Lo anterior más las cifras de ese informe; nombres y documentos **siempre enmascarados** |
 | **3 — Prepara** | Además deja lista una acción (ir a una pantalla con filtros, un formulario precargado, un borrador) que **el usuario revisa y confirma** en la pantalla de siempre | Igual que el nivel 2 |
 
 En ningún nivel el asistente guarda, contabiliza, paga, aprueba, anula ni envía nada por su cuenta.
@@ -51,9 +51,9 @@ En ningún nivel el asistente guarda, contabiliza, paga, aprueba, anula ni enví
   cuánto se ha usado y por quién.
 - **H6 (P1)** Como proveedor, lo habilito cooperativa por cooperativa, veo el costo de cada una y no publico una versión
   sin pasar el conjunto de preguntas de prueba.
-- **H7 (P2)** Como usuario, en un informe pulso **«Explícame este informe»** y recibo qué muestra, cómo se leen sus
+- **H7 (P1)** Como usuario, en un informe pulso **«Explícame este informe»** y recibo qué muestra, cómo se leen sus
   columnas y totales y qué llama la atención, con las cifras **de lo que estoy viendo**.
-- **H8 (P2)** Como usuario con permiso, en el estado de cuenta de una persona pido **«Explícame este estado de cuenta»**:
+- **H8 (P1)** Como usuario con permiso, en el estado de cuenta de una persona pido **«Explícame este estado de cuenta»**:
   qué debe, por qué concepto, qué está vencido y cómo se compone el total.
 - **H9 (P2)** Como usuario, califico la respuesta (sirvió / no sirvió) y, si no sirvió, paso la conversación a soporte
   sin volver a escribirla.
@@ -119,7 +119,7 @@ En ningún nivel el asistente guarda, contabiliza, paga, aprueba, anula ni enví
   vuelve a pedir al servidor; no confía en datos pegados por el navegador.
 - **FR-033** Los informes grandes se **resumen antes de salir**: totales, estructura y las filas más relevantes, con un
   tope de tamaño; la respuesta dice que es un resumen y cómo filtrar para ver el detalle.
-- **FR-034** **Enmascaramiento** (encendido por defecto): antes de salir hacia el proveedor del modelo, nombres,
+- **FR-034** **Enmascaramiento** (siempre encendido en la primera versión; la cooperativa no lo apaga): antes de salir hacia el proveedor del modelo, nombres,
   documentos, teléfonos, correos y direcciones se reemplazan por marcas («Persona 1»); la respuesta se rearma con los
   datos reales **dentro del ERP** antes de mostrarse. El modelo ve cifras y fechas, no identidades.
 - **FR-035** Las vistas marcadas como **datos personales** en el centro de informes exigen además el permiso que hoy
@@ -156,7 +156,7 @@ En ningún nivel el asistente guarda, contabiliza, paga, aprueba, anula ni enví
 - **FR-060** El asistente es un **módulo que el proveedor habilita por cooperativa**; apagado, el botón no aparece y las
   rutas no responden.
 - **FR-061** Por cooperativa, con vigencia: **encendido**, **nivel máximo** (1, 2 o 3), **tope mensual** de gasto, tope
-  de preguntas por usuario al día, quiénes lo usan (permiso), enmascaramiento, retención de conversaciones.
+  de preguntas por usuario al día, quiénes lo usan (permiso), retención de conversaciones.
 - **FR-062** **Medición**: cada respuesta guarda cuánto consumió (entrada, entrada desde caché, salida) y su costo según
   la tarifa vigente del modelo, por cooperativa, usuario, día y nivel. La tarifa es un dato con vigencia, no una
   constante en el código.
@@ -217,5 +217,12 @@ En ningún nivel el asistente guarda, contabiliza, paga, aprueba, anula ni enví
 
 ## Decisiones del dueño
 
-Están al final de `plan.md` (§10), con una opción recomendada cada una: nivel inicial, modelo, quién paga, datos
-personales, retención, módulos del piloto y acuerdo con el proveedor del modelo.
+Tomadas el 2026-12-21 y el 2026-12-22; el detalle y lo que cambia cada una está en `plan.md` §10.
+
+- **Nivel inicial**: la primera entrega trae los niveles 1 (guía) y 2 (leer para explicar).
+- **Modelo**: Claude Haiku 5.5 desde el inicio; el modelo sigue siendo un dato que el proveedor puede cambiar.
+- **Quién paga**: incluido en el servicio, con un tope mensual de US$5 por cooperativa.
+- **Datos personales**: nombres y documentos siempre enmascarados antes de salir.
+- **Conversaciones**: el texto se guarda 90 días.
+- **Cobertura**: todos los módulos desde el inicio.
+- **Proveedor del modelo**: retención estándar (hasta 30 días, sin uso para entrenar).

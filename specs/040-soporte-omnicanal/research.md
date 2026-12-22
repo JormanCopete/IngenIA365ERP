@@ -5,6 +5,10 @@ propio proveedor o de la autoridad; **«tercero»**, un sitio ajeno (indicio, no
 **«sin verificar»**. Precios en dólares, sin impuestos. Los «cálculos propios» son aritmética sobre las tarifas citadas
 con el volumen que se declara; no son cifras de ninguna fuente.
 
+Este documento es la investigación tal como se le presentó al dueño. **Sus decisiones están en `plan.md` §9** y cambian
+dos de las recomendaciones de aquí: los casos van en una base de soporte aparte (§9) y la central telefónica entra
+desde la primera entrega (§5 y §10).
+
 ## 1. Qué existe hoy y qué se reusa
 
 | Lo que ya hay | Dónde | Cómo se reusa | Qué falta |
@@ -48,7 +52,7 @@ celular, 3.000 correos entrantes.
 | **Pegado al ERP** | Ventana incrustada y enlaces; el caso, la identidad y los permisos viven afuera; el contexto de pantalla hay que enviarlo por integración | Igual que A | Igual que A, más un sistema nuevo que operar | Total: misma sesión, mismos permisos, contexto automático, la cooperativa ve sus casos dentro del ERP |
 | **Dónde quedan las conversaciones** | Centro de datos del proveedor; ninguno en Latinoamérica | Estados Unidos, Europa u otra región a elegir; ninguna en Latinoamérica | Donde se instale | En la infraestructura del ERP |
 | Canales listos el primer día | Todos | Todos | Correo, WhatsApp y ventana web | Sólo ERP y correo saliente; los demás llegan por entregas |
-| Trabajo de construcción | Menor, pero no cero: inicio de sesión único, ventana incrustada, sincronizar cooperativas y contactos, pasar el contexto | Igual que A | Integración como A, más construir horario y tiempos por cliente (o pagar Enterprise) | El mayor: seis entregas (`plan.md` §7) |
+| Trabajo de construcción | Menor, pero no cero: inicio de sesión único, ventana incrustada, sincronizar cooperativas y contactos, pasar el contexto | Igual que A | Integración como A, más construir horario y tiempos por cliente (o pagar Enterprise) | El mayor: cinco entregas (`plan.md` §7) |
 | Operación | La del proveedor | La del proveedor | Propia: otro lenguaje, otra base, otras copias de respaldo | Propia, dentro de lo que ya se opera |
 
 **Lectura.** En dinero las diferencias son pequeñas: decenas a pocos cientos de dólares al mes. La decisión no la
@@ -183,22 +187,22 @@ Conclusión: **cualquier herramienta se puede lanzar desde el caso** con un enla
 entrega). Para que el registro sea automático, Zoho Assist es la más barata con interfaz completa; AnyDesk lo permite
 sólo en lectura y según la licencia que se tenga.
 
-## 9. Dónde vive el dato — resuelto
+## 9. Dónde vive el dato — decidido por el dueño
 
 Un caso es de **dos partes**: una cooperativa y el proveedor. La bandeja del agente necesita ver los de todas, y un
 correo o un WhatsApp llega **antes** de saber de qué cooperativa es.
 
 | Opción | Veredicto |
 |---|---|
-| **Base administrativa central, tablas `ADM_Support*`** | **Elegida.** Es el lugar que la constitución define como «fuera de toda base de cooperativa»; ya aloja datos con cooperativa asociada (clientes de integración, módulos, casos de identidad). Las rutas del lado de la cooperativa filtran siempre por la cooperativa de la sesión |
+| Base administrativa central, tablas `ADM_Support*` | **La que recomendaba esta investigación.** Es el lugar que la constitución define como «fuera de toda base de cooperativa»; ya aloja datos con cooperativa asociada (clientes de integración, módulos, casos de identidad). Las rutas del lado de la cooperativa filtran siempre por la cooperativa de la sesión |
 | En la base de cada cooperativa (`COR_Support*`) | Descartada: la bandeja del agente obligaría a consultar N bases en cada pantalla, y la entrada externa no sabe a cuál escribir. Choca con «sin consultas entre cooperativas» |
 | El proveedor como una cooperativa más, con los casos en su base | Descartada: el usuario de la cooperativa A tendría que leer y escribir en la base de otra «cooperativa» dentro de su petición, que es justo lo que el Principio IV prohíbe |
-| Una base de soporte aparte | Sin ventaja sobre la administrativa: es igual de central y suma otra conexión, otras migraciones y otro respaldo |
+| **Una base de soporte aparte** | **Elegida por el dueño (2026-12-21).** Igual de central que la administrativa. Suma otra conexión, otras migraciones y otro respaldo; a cambio, la administrativa sigue siendo sólo identidad y catálogo, y el soporte se respalda, se retiene y se mueve por separado |
 
-Cuidado que deja esta decisión: el Principio IV describe la base administrativa como «identidades centrales,
-membresías, invitaciones y catálogo de cooperativas». Los casos de soporte son más que eso (llevan texto de
-conversaciones), así que el plan propone **una enmienda que lo nombre de forma expresa** (`plan.md` §6 y D-02), y que
-los **archivos** del caso queden en el almacén bajo el prefijo de la cooperativa dueña.
+Cuidado que deja esta decisión: el Principio IV habla de **una** base central (la administrativa: «identidades
+centrales, membresías, invitaciones y catálogo de cooperativas»). Una segunda base central hay que **nombrarla con una
+enmienda**, junto con su prefijo de tablas (`plan.md` §3.2, §6 y D-02). Los **archivos** del caso quedan en el almacén
+bajo el prefijo de la cooperativa dueña.
 
 ## 10. Recomendación
 
@@ -218,7 +222,7 @@ Por qué:
 6. Su **primera entrega sirve sola y no depende de ningún tercero**: casos desde el ERP, consola, horario por cliente y
    avisos por correo.
 
-Lo que cuesta, sin maquillarlo: es el camino con **más construcción** (seis entregas); WhatsApp y teléfono no están el
+Lo que cuesta, sin maquillarlo: es el camino con **más construcción** (cinco entregas); WhatsApp y teléfono no están el
 primer día; la operación de los canales (verificación ante Meta, plantillas, entrega del correo, correo no deseado)
 queda en casa; y faltarán por un tiempo comodidades que los productos traen hechas.
 
