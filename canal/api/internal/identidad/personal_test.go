@@ -265,8 +265,9 @@ func ingresoConCorreo(t *testing.T, pool *pgxpool.Pool) {
 	if s1, s2 := enviar(conCuenta.texto("challengeId"), "sms"), enviar(sinCuenta.texto("challengeId"), "sms"); s1.codigo() != s2.codigo() {
 		t.Errorf("pedir el código por SMS delata: %s / %s", s1.crudo, s2.crudo)
 	}
-	if _, llego := b.correo.Ultimo(ajeno); llego {
-		t.Error("a un correo sin cuenta no se le escribe")
+	// A los dos se les escribe: si a uno no, el tiempo o una falla del correo dirían cuál tiene cuenta.
+	if m, llego := b.correo.Ultimo(ajeno); !llego || !strings.Contains(m.Asunto, "No hay una cuenta") {
+		t.Errorf("al correo sin cuenta le llega el aviso, sin código: %+v", m)
 	}
 	r = b.pedir("POST", "/api/v1/auth/recovery/verify", map[string]string{"challengeId": conCuenta.texto("challengeId"), "code": b.codigoEnviadoA(correo)})
 	if r = b.pedir("POST", "/api/v1/auth/recovery/complete", map[string]string{"recoveryToken": r.texto("recoveryToken"), "password": "OtraClave2027"}); r.estado != 204 {
@@ -583,6 +584,9 @@ func (b *banco) contar(sql string, args ...any) int {
 
 func (b *banco) unir(identificacion map[string]string, codigoA string) respuesta {
 	b.t.Helper()
+	if identificacion["currentPassword"] == "" {
+		identificacion["currentPassword"] = claveDePrueba
+	}
 	r := b.pedir("POST", "/api/v1/me/merge/start", identificacion)
 	if r.estado != 200 {
 		return r
@@ -616,6 +620,11 @@ func unirCuentas(t *testing.T, pool *pgxpool.Pool) {
 	b.anotar(conCorreo.ID, 250, "bus")
 	vieja := b.cookies[CookieDeSesion]
 
+	// No basta con encontrar la sesión abierta: una de las dos cuentas va a desaparecer.
+	if r := b.unir(map[string]string{"documentType": doc.Tipo, "documentNumber": doc.Numero, "password": claveDePrueba, "currentPassword": "Errada2026x"},
+		contacto); r.codigo() != "Canal.Clave.Incorrecta" {
+		t.Errorf("la clave de la cuenta de la sesión: %d %s", r.estado, r.crudo)
+	}
 	quien := map[string]string{"documentType": doc.Tipo, "documentNumber": doc.Numero, "password": "Errada2026x"}
 	if r := b.unir(quien, contacto); r.estado != 422 || r.codigo() != "Canal.Union.Invalida" {
 		t.Errorf("la clave de la otra: %d %s", r.estado, r.crudo)
@@ -679,10 +688,12 @@ func unirCuentas(t *testing.T, pool *pgxpool.Pool) {
 	if n := b.contar(`SELECT count(*) FROM accounts WHERE login_email = $1`, correo); n != 0 {
 		t.Errorf("el correo de la que desapareció queda libre: %d", n)
 	}
-	esperar(t, func() bool {
-		m, ok := b.correo.Ultimo(contacto)
-		return ok && strings.Contains(m.Asunto, "Uniste")
-	})
+	for _, c := range []string{contacto, correo} { // también al que ya no sirve
+		esperar(t, func() bool {
+			m, ok := b.correo.Ultimo(c)
+			return ok && strings.Contains(m.Asunto, "Uniste")
+		})
+	}
 }
 
 func unionesNegadas(t *testing.T, pool *pgxpool.Pool) {
@@ -712,7 +723,7 @@ func unionesNegadas(t *testing.T, pool *pgxpool.Pool) {
 	b.cookies = map[string]*http.Cookie{}
 	correo := correoNuevo("karen")
 	b.registrar(correo)
-	r := b.pedir("POST", "/api/v1/me/merge/start", map[string]string{"email": correos[0], "password": claveDePrueba})
+	r := b.pedir("POST", "/api/v1/me/merge/start", map[string]string{"email": correos[0], "password": claveDePrueba, "currentPassword": claveDePrueba})
 	desafio := r.texto("challengeId")
 	b.pedir("POST", "/api/v1/me/merge/send", map[string]string{"challengeId": desafio, "channel": "email"})
 	b.cookies = map[string]*http.Cookie{}
@@ -796,6 +807,17 @@ func eliminarCuenta(t *testing.T, pool *pgxpool.Pool) {
 	if n, err := b.s.SuprimirVencidas(ctx); err != nil || n != 0 {
 		t.Fatalf("antes del plazo no se toca: %d %v", n, err)
 	}
+	// Tampoco si le llega el turno con una lista vieja: la recuperó y volvió a pedirlo, con otro plazo.
+	if ok, err := b.s.suprimir(ctx, cuenta.ID); err != nil || ok {
+		t.Fatalf("el plazo se vuelve a mirar al suprimir: %v %v", ok, err)
+	}
+	// Un correo que usó antes no está en su cuenta: lo suyo se olvida por viejo.
+	anterior := correoNuevo("lucia.antes")
+	b.pedir("POST", "/api/v1/auth/recovery/start", map[string]string{"email": anterior})
+	b.pedir("POST", "/api/v1/auth/login", map[string]string{"email": anterior, "password": "Errada2026x"})
+	if _, err := pool.Exec(ctx, `UPDATE otp_challenges SET created_at = created_at - interval '31 days' WHERE document_key = $1`, LlaveDeCorreo(anterior)); err != nil {
+		t.Fatal(err)
+	}
 	b.reloj.avanzar(2 * 24 * time.Hour)
 	if n, err := b.s.SuprimirVencidas(ctx); err != nil || n != 1 {
 		t.Fatalf("suprimir: %d %v", n, err)
@@ -821,7 +843,10 @@ func eliminarCuenta(t *testing.T, pool *pgxpool.Pool) {
 	if n := b.contar(`SELECT count(*) FROM legal_acceptances WHERE account_id = $1`, cuenta.ID); n != 4 {
 		t.Errorf("la constancia de los textos aceptados se conserva: %d", n)
 	}
-	for _, llave := range [][]byte{doc.Llave(), LlaveDeCorreo(correo)} {
+	if n := b.contar(`SELECT count(*) FROM login_throttle WHERE document_key = $1`, LlaveDeCorreo(anterior)); n != 0 {
+		t.Errorf("los intentos viejos se olvidan: %d", n)
+	}
+	for _, llave := range [][]byte{doc.Llave(), LlaveDeCorreo(correo), LlaveDeCorreo(anterior)} {
 		if n := b.contar(`SELECT count(*) FROM otp_challenges WHERE document_key = $1`, llave); n != 0 {
 			t.Errorf("un resumen del documento o del correo se puede adivinar: %d", n)
 		}

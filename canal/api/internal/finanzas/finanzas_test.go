@@ -1,13 +1,16 @@
 package finanzas
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -611,6 +614,37 @@ func recurrentes(t *testing.T, pool *pgxpool.Pool) {
 	if len(registrados(gimnasio)) != 4 {
 		t.Error("lo registrado se queda")
 	}
+	// Sin espacio no registra, no pierde la fecha y lo dice.
+	lleno := uuid.New()
+	p.bien("PUT", "recurrences/"+lleno.String(), bueno.con("startsOn", "2027-06-12"), nil)
+	if _, err := pool.Exec(ctx, `INSERT INTO fin_entries (account_id, id, kind, amount, entry_date, fin_account_id, category_id, note, created_at, updated_at)
+		SELECT $1, gen_random_uuid(), 'expense', 1, '2027-01-01', $2, $3, 'relleno', now(), now() FROM generate_series(1, $4::int)`, p.id, efectivo, mercado, MaximoDeMovimientos); err != nil {
+		t.Fatal(err)
+	}
+	antes := p.ahora
+	p.ahora, p.cola.jobs = p.ahora.AddDate(0, 0, 2), nil
+	correr()
+	if registrados(lleno) != nil || *leer(lleno).Proxima != "2027-06-12" {
+		t.Errorf("sin espacio espera: próxima %v", *leer(lleno).Proxima)
+	}
+	if !slices.ContainsFunc(p.cola.jobs, func(a avisos.ArgsEnviarAviso) bool { return a.Llave == "recurrente-sin-espacio:"+lleno.String()+":2027-06-12" }) {
+		t.Errorf("sin espacio avisa: %+v", p.cola.jobs)
+	}
+	// Y al descargar salen todos, aunque no quepan en una lectura.
+	_, libro := p.pedir("GET", "export", nil, nil)
+	guardados, err := p.q.CountFinEntries(ctx, p.id)
+	if n := filasDeLaPrimeraHoja(t, libro); err != nil || guardados <= MaximoDeMovimientos || int64(n) != guardados+1 {
+		t.Errorf("filas descargadas: %d de %d y el encabezado (%v)", n, guardados, err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM fin_entries WHERE account_id = $1 AND note = 'relleno'`, p.id); err != nil {
+		t.Fatal(err)
+	}
+	correr()
+	if f := fmt.Sprint(registrados(lleno)); f != "[2027-06-12]" {
+		t.Errorf("con espacio se pone al día: %s", f)
+	}
+	p.bien("DELETE", "recurrences/"+lleno.String(), nil, nil)
+	p.ahora = antes
 	// De una cuenta que se está eliminando no se registra nada.
 	p.bien("PUT", "recurrences/"+avisar.String(), bueno.con("startsOn", "2027-06-11").con("frequency", Diaria), nil)
 	if _, err := p.q.SetAccountStatus(ctx, gen.SetAccountStatusParams{ID: p.id, Status: "deleting", FromStatus: "active"}); err != nil {
@@ -621,6 +655,24 @@ func recurrentes(t *testing.T, pool *pgxpool.Pool) {
 	if registrados(avisar) != nil {
 		t.Error("una cuenta en eliminación no registra")
 	}
+}
+
+func filasDeLaPrimeraHoja(t *testing.T, libro string) int {
+	t.Helper()
+	z, err := zip.NewReader(strings.NewReader(libro), int64(len(libro)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := z.Open("xl/worksheets/sheet1.xml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	hoja, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return bytes.Count(hoja, []byte("<row "))
 }
 
 func apagadas(t *testing.T, pool *pgxpool.Pool) {

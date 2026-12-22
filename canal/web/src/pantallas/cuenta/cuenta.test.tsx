@@ -13,7 +13,7 @@ const GRATUITA = {
 
 const escribir = (etiqueta: string | RegExp, valor: string) => fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: valor } })
 const tocar = (rol: string, nombre: string | RegExp) => fireEvent.click(screen.getByRole(rol, { name: nombre }))
-const enviado = (api: ApiFalsa, ruta: string) => api.llamadas.find((l) => l.metodo === 'POST' && l.ruta === ruta)?.cuerpo
+const enviado = (api: ApiFalsa, ruta: string) => api.llamadas.filter((l) => l.metodo === 'POST' && l.ruta === ruta).at(-1)?.cuerpo
 
 function conPlataforma(perfil?: object): ApiFalsa {
   const api = instalarApiFalsa()
@@ -121,7 +121,7 @@ describe('ligar el documento y unir cuentas (US3)', () => {
     api.responder('POST', '/me/document/start', { cuerpo: { challengeId: 'd1', channels: [{ kind: 'email', masked: 'a•••@e•••.test' }] } })
     api.responder('POST', '/me/document/send', { status: 202, cuerpo: ENVIADO })
     api.responder('POST', '/me/document/verify', { cuerpo: { alreadyActive: true } })
-    api.responder('POST', '/me/merge/start', { cuerpo: { challengeId: 'u1', channels: [{ kind: 'email', masked: 'a•••@e•••.test' }] } })
+    api.responder('POST', '/me/merge/start', { status: 422, cuerpo: { code: 'Canal.Clave.Incorrecta', message: 'La clave no es correcta.' } })
     api.responder('POST', '/me/merge/send', { status: 202, cuerpo: ENVIADO })
     api.responder('POST', '/me/merge/verify', { cuerpo: { session: SESION } })
     montarRuta('/perfil/documento')
@@ -135,11 +135,18 @@ describe('ligar el documento y unir cuentas (US3)', () => {
     await screen.findByRole('heading', { name: 'Une tus cuentas' })
     escribir('Número de documento', '1010')
     escribir('Clave de esa cuenta', 'Cafetal2026x')
+    escribir('Clave de la cuenta en la que estás', 'Errada2026x')
+    tocar('button', 'Continuar')
+    // Hay dos claves: se marca la que no era.
+    await waitFor(() => expect(screen.getByLabelText('Clave de la cuenta en la que estás')).toBeInvalid())
+    expect(screen.getByLabelText('Clave de esa cuenta')).toBeValid()
+    api.responder('POST', '/me/merge/start', { cuerpo: { challengeId: 'u1', channels: [{ kind: 'email', masked: 'a•••@e•••.test' }] } })
+    escribir('Clave de la cuenta en la que estás', 'Palmera2026x')
     tocar('button', 'Continuar')
     fireEvent.click(await screen.findByRole('button', { name: 'Enviar código' }))
     await escribirCodigo('Unir las dos')
     expect(await screen.findByText(/Ahora tienes una sola cuenta/)).toBeInTheDocument()
-    expect(enviado(api, '/me/merge/start')).toEqual({ documentType: 'CC', documentNumber: '1010', password: 'Cafetal2026x' })
+    expect(enviado(api, '/me/merge/start')).toEqual({ documentType: 'CC', documentNumber: '1010', password: 'Cafetal2026x', currentPassword: 'Palmera2026x' })
   })
 })
 

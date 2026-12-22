@@ -316,7 +316,7 @@ func (s *Servicio) confirmarCambioDeContacto(w http.ResponseWriter, r *http.Requ
 					// Sin documento, el correo es con lo que entra; y si es el mismo, sólo quería entrar con él. No puede ser el de otra cuenta.
 					return ErrCorreoEnUso
 				}
-				err = q.UpdateAccountEmail(ctx, gen.UpdateAccountEmailParams{ID: cuenta.ID, Email: &valor, LoginEmail: ingreso})
+				err = siElCorreoSeTomo(q.UpdateAccountEmail(ctx, gen.UpdateAccountEmailParams{ID: cuenta.ID, Email: &valor, LoginEmail: ingreso}))
 			} else {
 				anterior = cuenta.Mobile
 				err = q.UpdateAccountMobile(ctx, gen.UpdateAccountMobileParams{ID: cuenta.ID, Mobile: &valor})

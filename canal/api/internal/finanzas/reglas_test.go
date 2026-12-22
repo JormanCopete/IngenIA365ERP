@@ -124,8 +124,8 @@ func TestIniciales(t *testing.T) {
 
 func TestLibroDeExcel(t *testing.T) {
 	var b bytes.Buffer
-	if err := escribirLibro(&b, []hoja{{"Movimientos", []int{12, 12}, [][]any{{"Fecha", "Valor", "Nota"},
-		{dia(2026, time.December, 22), int64(-1500), `=HYPERLINK("http://x") & <b>`}}}}); err != nil {
+	if err := escribirLibro(&b, []hoja{{"Movimientos", []int{12, 12}, enMemoria([][]any{{"Fecha", "Valor", "Nota"},
+		{dia(2026, time.December, 22), int64(-1500), `=HYPERLINK("http://x") & <b>`}})}}); err != nil {
 		t.Fatal(err)
 	}
 	z, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))

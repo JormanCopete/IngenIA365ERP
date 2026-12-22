@@ -42,7 +42,8 @@ func (q *Queries) CancelAccountDeletion(ctx context.Context, arg CancelAccountDe
 }
 
 const completeAccountDeletion = `-- name: CompleteAccountDeletion :execrows
-UPDATE account_deletions SET completed_at = $1::timestamptz WHERE account_id = $2 AND cancelled_at IS NULL AND completed_at IS NULL
+UPDATE account_deletions SET completed_at = $1::timestamptz
+WHERE account_id = $2 AND due_at <= $1::timestamptz AND cancelled_at IS NULL AND completed_at IS NULL
 `
 
 type CompleteAccountDeletionParams struct {
@@ -50,6 +51,7 @@ type CompleteAccountDeletionParams struct {
 	AccountID uuid.UUID
 }
 
+// El plazo se vuelve a mirar: entre la lista y su turno pudo recuperarla y pedirlo otra vez, con un plazo nuevo.
 func (q *Queries) CompleteAccountDeletion(ctx context.Context, arg CompleteAccountDeletionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, completeAccountDeletion, arg.At, arg.AccountID)
 	if err != nil {
@@ -235,6 +237,34 @@ UPDATE otp_challenges SET contact_value = NULL WHERE contact_value IS NOT NULL A
 // El correo o celular de un código sólo se necesita mientras el código vive: el de quien empezó un registro y no lo terminó no se guarda.
 func (q *Queries) ForgetChallengeContacts(ctx context.Context, before time.Time) (int64, error) {
 	result, err := q.db.Exec(ctx, forgetChallengeContacts, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const forgetOldChallenges = `-- name: ForgetOldChallenges :execrows
+UPDATE otp_challenges SET document_key = sha256(gen_random_uuid()::text::bytea), ip = NULL, document_type = NULL, document_number = NULL,
+    person_public_id = NULL, contact_value = NULL, destination_hash = NULL
+WHERE created_at < $1::timestamptz AND (ip IS NOT NULL OR destination_hash IS NOT NULL OR document_number IS NOT NULL)
+`
+
+// La fila queda para contar los mensajes que se cobran a cada entidad; de quién era y desde dónde, no. Una ya olvidada no se reescribe.
+func (q *Queries) ForgetOldChallenges(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetOldChallenges, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const forgetOldThrottles = `-- name: ForgetOldThrottles :execrows
+DELETE FROM login_throttle WHERE updated_at < $1::timestamptz AND (locked_until IS NULL OR locked_until < $1::timestamptz)
+`
+
+// Un intento fallido sólo cuenta por unos minutos.
+func (q *Queries) ForgetOldThrottles(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetOldThrottles, before)
 	if err != nil {
 		return 0, err
 	}

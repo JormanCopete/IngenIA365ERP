@@ -2,10 +2,12 @@ package finanzas
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"encoding/xml"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"strconv"
 	"strings"
@@ -44,11 +46,6 @@ func (s *Servicio) exportar(w http.ResponseWriter, r *http.Request) {
 		s.responderError(w, r, "no se pudieron leer las categorías", err)
 		return
 	}
-	filas, err := s.q.ListFinEntries(ctx, gen.ListFinEntriesParams{AccountID: cuenta, Desde: desde, Hasta: hasta, Tope: MaximoDeMovimientos})
-	if err != nil {
-		s.responderError(w, r, "no se pudieron leer los movimientos", err)
-		return
-	}
 	deCuenta, deCategoria := map[uuid.UUID]string{}, map[uuid.UUID]string{}
 	hojaDeCuentas := [][]any{{"Cuenta", "Clase", "Saldo inicial", "Saldo", "Suma en el balance", "Estado"}}
 	for _, c := range cuentas {
@@ -71,17 +68,37 @@ func (s *Servicio) exportar(w http.ResponseWriter, r *http.Request) {
 		}
 		return de[*id]
 	}
-	movimientos := make([][]any, 0, len(filas)+1)
-	movimientos = append(movimientos, []any{"Fecha", "Tipo", "Categoría", "Cuenta", "Pasa a", "Valor", "Nota"})
-	for _, f := range filas {
-		m := f.FinEntry
-		movimientos = append(movimientos, []any{m.EntryDate, nombreDeClase[m.Kind], nombre(deCategoria, m.CategoryID), deCuenta[m.FinAccountID],
-			nombre(deCuenta, m.ToAccountID), m.Amount, m.Note})
+	// Todos, sin tope: quien los descarga para hacer espacio borra después los que cree tener. Se leen y se escriben por partes, para que una
+	// descarga grande no ocupe la memoria del servicio.
+	movimientos := func(yield func([]any, error) bool) {
+		if !yield([]any{"Fecha", "Tipo", "Categoría", "Cuenta", "Pasa a", "Valor", "Nota"}, nil) {
+			return
+		}
+		pagina := gen.ListFinEntriesParams{AccountID: cuenta, Desde: desde, Hasta: hasta, Tope: movimientosPorLectura}
+		for {
+			filas, err := s.q.ListFinEntries(ctx, pagina)
+			if err != nil {
+				yield(nil, err)
+				return
+			}
+			for _, f := range filas {
+				m := f.FinEntry
+				if !yield([]any{m.EntryDate, nombreDeClase[m.Kind], nombre(deCategoria, m.CategoryID), deCuenta[m.FinAccountID],
+					nombre(deCuenta, m.ToAccountID), m.Amount, m.Note}, nil) {
+					return
+				}
+			}
+			if len(filas) < movimientosPorLectura {
+				return
+			}
+			ultimo := filas[len(filas)-1].FinEntry
+			pagina.AntesDeFecha, pagina.AntesDeCreado, pagina.AntesDeID = &ultimo.EntryDate, &ultimo.CreatedAt, &ultimo.ID
+		}
 	}
 	var libro bytes.Buffer
 	if err := escribirLibro(&libro, []hoja{
 		{"Movimientos", []int{12, 12, 24, 24, 24, 16, 50}, movimientos},
-		{"Cuentas", []int{30, 20, 16, 16, 20, 14}, hojaDeCuentas},
+		{"Cuentas", []int{30, 20, 16, 16, 20, 14}, enMemoria(hojaDeCuentas)},
 	}); err != nil {
 		s.responderError(w, r, "no se pudo armar el archivo", err)
 		return
@@ -93,11 +110,25 @@ func (s *Servicio) exportar(w http.ResponseWriter, r *http.Request) {
 	_, _ = libro.WriteTo(w)
 }
 
-// hoja de un libro: la primera fila es el encabezado. Las celdas son string, int64 (pesos) o time.Time (días).
+// movimientosPorLectura es cuántos se traen de la base cada vez al descargar.
+const movimientosPorLectura = 1000
+
+// hoja de un libro: la primera fila es el encabezado. Las celdas son string, int64 (pesos) o time.Time (días). Las filas llegan de a una; un
+// error al leerlas detiene el libro.
 type hoja struct {
 	nombre string
 	anchos []int
-	filas  [][]any
+	filas  iter.Seq2[[]any, error]
+}
+
+func enMemoria(filas [][]any) iter.Seq2[[]any, error] {
+	return func(yield func([]any, error) bool) {
+		for _, fila := range filas {
+			if !yield(fila, nil) {
+				return
+			}
+		}
+	}
 }
 
 // Estilos de styles.xml, en su orden.
@@ -146,21 +177,25 @@ func escribirLibro(w io.Writer, hojas []hoja) error {
 }
 
 func escribirHoja(w io.Writer, h hoja) error {
-	var b strings.Builder
-	b.WriteString(xml.Header + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>`)
+	b := bufio.NewWriter(w)
+	_, _ = b.WriteString(xml.Header + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>`)
 	for i, ancho := range h.anchos {
-		fmt.Fprintf(&b, `<col min="%d" max="%d" width="%d" customWidth="1"/>`, i+1, i+1, ancho)
+		_, _ = fmt.Fprintf(b, `<col min="%d" max="%d" width="%d" customWidth="1"/>`, i+1, i+1, ancho)
 	}
-	b.WriteString("</cols><sheetData>")
-	for i, fila := range h.filas {
-		fmt.Fprintf(&b, `<row r="%d">`, i+1)
+	_, _ = b.WriteString("</cols><sheetData>")
+	i := 0
+	for fila, err := range h.filas {
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintf(b, `<row r="%d">`, i+1)
 		for j, valor := range fila {
 			celda := string(rune('A'+j)) + strconv.Itoa(i+1)
 			switch v := valor.(type) {
 			case int64:
-				fmt.Fprintf(&b, `<c r="%s" s="%d"><v>%d</v></c>`, celda, estiloPesos, v)
+				_, _ = fmt.Fprintf(b, `<c r="%s" s="%d"><v>%d</v></c>`, celda, estiloPesos, v)
 			case time.Time:
-				fmt.Fprintf(&b, `<c r="%s" s="%d"><v>%d</v></c>`, celda, estiloFecha, diaDeExcel(v))
+				_, _ = fmt.Fprintf(b, `<c r="%s" s="%d"><v>%d</v></c>`, celda, estiloFecha, diaDeExcel(v))
 			case string:
 				if v == "" {
 					continue
@@ -169,16 +204,16 @@ func escribirHoja(w io.Writer, h hoja) error {
 				if i == 0 {
 					estilo = estiloEncabezado
 				}
-				fmt.Fprintf(&b, `<c r="%s" s="%d" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, celda, estilo, escapado(v))
+				_, _ = fmt.Fprintf(b, `<c r="%s" s="%d" t="inlineStr"><is><t xml:space="preserve">%s</t></is></c>`, celda, estilo, escapado(v))
 			default:
 				return fmt.Errorf("finanzas: una celda no puede llevar un %T", valor)
 			}
 		}
-		b.WriteString("</row>")
+		_, _ = b.WriteString("</row>")
+		i++
 	}
-	b.WriteString("</sheetData></worksheet>")
-	_, err := io.WriteString(w, b.String())
-	return err
+	_, _ = b.WriteString("</sheetData></worksheet>")
+	return b.Flush() // el primer error de escritura se queda en b y sale aquí
 }
 
 // diaDeExcel: Excel cuenta los días desde el 30 de diciembre de 1899.

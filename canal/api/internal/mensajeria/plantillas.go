@@ -76,6 +76,13 @@ func AvisoDeCuentaExistente(destino string) Mensaje {
 			"la recuerdas, usa «Olvidé mi clave».\n\nSi no fuiste tú, ignora este mensaje; tu cuenta sigue igual.\n"}
 }
 
+// AvisoDeCorreoSinCuenta: alguien pidió recuperar la clave con un correo con el que no ingresa ninguna cuenta. Tampoco se dice en pantalla.
+func AvisoDeCorreoSinCuenta(destino string) Mensaje {
+	return Mensaje{Canal: Correo, Destino: destino, Asunto: "No hay una cuenta con este correo",
+		Texto: "Hola:\n\nAlguien pidió recuperar la clave de Cuenta365 con este correo, pero ninguna cuenta ingresa con él. Si fuiste tú, prueba con tu " +
+			"documento o con otro correo, o crea tu cuenta gratis.\n\nSi no fuiste tú, ignora este mensaje.\n"}
+}
+
 // AvisoDeEliminacion: la persona pidió eliminar su cuenta y hasta cuándo puede recuperarla (FR-011).
 func AvisoDeEliminacion(destino, hasta string) Mensaje {
 	return Mensaje{Canal: Correo, Destino: destino, Asunto: "Vamos a eliminar tu cuenta",

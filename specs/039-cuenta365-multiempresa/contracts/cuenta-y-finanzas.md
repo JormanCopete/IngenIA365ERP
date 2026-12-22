@@ -26,7 +26,7 @@
 | `PUT /session/personal` `{keep}` | completa | Mantener abierta la zona personal en este equipo, si es de confianza (409 `Canal.Sesion.EquipoSinConfianza`) |
 | `POST /session/unlock` `{password}` | personal | Cierra esta sesión y abre una completa |
 | `POST /me/document/start, send, verify, complete` | completa | Liga el documento, como la activación pero sin clave. Si ya tiene cuenta: `{alreadyActive: true}` |
-| `POST /me/merge/start` `{documentType, documentNumber \| email, password}`, `send`, `verify` | completa | Une y abre sesión en la que queda |
+| `POST /me/merge/start` `{documentType, documentNumber \| email, password, currentPassword}`, `send`, `verify` | completa | `currentPassword` es la de la cuenta de la sesión (422 `Canal.Clave.Incorrecta`). Une y abre sesión en la que queda |
 | `POST /me/deletion` `{password}` | completa | Elimina; responde `{dueAt}` y cierra la sesión |
 | `POST /me/deletion/cancel` | completa, cuenta en eliminación | La recupera |
 

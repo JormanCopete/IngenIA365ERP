@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,7 +17,8 @@ import (
 )
 
 // Unir dos cuentas de la misma persona (feature 039, FR-008; research R14): la que nació con el correo y la que activó con el documento. Pide lo
-// mismo que ingresar en la otra, su clave y un código, y nada se pierde: lo anotado en las dos queda en una.
+// mismo que ingresar en la otra, su clave y un código, y también la clave de ésta, como al eliminarla: una de las dos desaparece y no basta con
+// encontrar una sesión abierta. Nada se pierde: lo anotado en las dos queda en una.
 
 var (
 	ErrUnionInvalida = sobre.Nuevo(http.StatusUnprocessableEntity, "Canal.Union.Invalida", "Los datos de la otra cuenta o su clave no son correctos.")
@@ -32,7 +34,8 @@ func (s *Servicio) iniciarUnion(w http.ResponseWriter, r *http.Request) {
 	activa, _ := SesionDe(ctx)
 	var cuerpo struct {
 		Identificacion
-		Password string `json:"password"`
+		Password        string `json:"password"`
+		CurrentPassword string `json:"currentPassword"`
 	}
 	if e := leer(w, r, &cuerpo); e != nil {
 		sobre.Escribir(w, e)
@@ -42,6 +45,15 @@ func (s *Servicio) iniciarUnion(w http.ResponseWriter, r *http.Request) {
 	quien := cuerpo.Identificacion.leer()
 	if !quien.valido {
 		sobre.Escribir(w, cuerpo.invalido())
+		return
+	}
+	mia, err := s.q.GetAccount(ctx, activa.CuentaID)
+	if err != nil {
+		s.fallo(w, r, "no se pudo leer la cuenta", err)
+		return
+	}
+	if err := s.comprobarClave(ctx, llaveDe(mia), mia, true, cuerpo.CurrentPassword, ErrClaveIncorrecta); err != nil {
+		escribirError(w, s, r, err)
 		return
 	}
 	otra, existe, err := s.cuentaDe(ctx, quien)
@@ -103,6 +115,7 @@ func (s *Servicio) verificarUnion(w http.ResponseWriter, r *http.Request) {
 	}
 	resp := RespuestaDeSesion{Session: estadoDe(activa)}
 	var queda gen.Account
+	var correos []string
 	e := s.verificarCodigo(ctx, cuerpo.ChallengeID, strings.TrimSpace(cuerpo.Code), propositoUnir, nil,
 		func(q *gen.Queries, tx pgx.Tx, d gen.OtpChallenge) error {
 			if d.AccountID == nil || d.RequesterAccountID == nil || *d.RequesterAccountID != activa.CuentaID {
@@ -132,6 +145,7 @@ func (s *Servicio) verificarUnion(w http.ResponseWriter, r *http.Request) {
 				}
 				confianza = equipo.CredentialHash != nil
 			}
+			correos = correosDe(mia, otra)
 			movidos, err := s.unir(ctx, q, tx, permanece, desaparece)
 			if err != nil {
 				return err
@@ -167,7 +181,8 @@ func (s *Servicio) verificarUnion(w http.ResponseWriter, r *http.Request) {
 		sobre.Escribir(w, e)
 		return
 	}
-	for _, correo := range correosDe(queda) {
+	// A los dos correos que había: el que deja de servir es el que más necesita saberlo.
+	for _, correo := range correos {
 		s.avisar(ctx, mensajeria.AvisoDeUnion(correo))
 	}
 	s.entregarCredencialDeDispositivo(w, r, &resp, credencial)
@@ -271,9 +286,13 @@ func (s *Servicio) unir(ctx context.Context, q *gen.Queries, tx pgx.Tx, permanec
 	return movidos, nil
 }
 
-func correosDe(c gen.Account) []string {
-	if c.Email == nil {
-		return nil
+// correosDe: los de contacto de las cuentas, sin repetir.
+func correosDe(cuentas ...gen.Account) []string {
+	var correos []string
+	for _, c := range cuentas {
+		if c.Email != nil && !slices.ContainsFunc(correos, func(otro string) bool { return strings.EqualFold(otro, *c.Email) }) {
+			correos = append(correos, *c.Email)
+		}
 	}
-	return []string{*c.Email}
+	return correos
 }

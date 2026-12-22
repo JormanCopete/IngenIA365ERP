@@ -263,7 +263,9 @@ export const ligarDocumento = {
 
 /** Unir otra cuenta de la misma persona: se comprueba como si ingresara en ella. */
 export const unirCuentas = {
-  iniciar: (quien: Identificacion, password: string) => api.post<RespuestaDeInicio>('/me/merge/start', { ...quien, password }),
+  /** password es la de la otra cuenta; currentPassword, la de ésta. */
+  iniciar: (quien: Identificacion, password: string, currentPassword: string) =>
+    api.post<RespuestaDeInicio>('/me/merge/start', { ...quien, password, currentPassword }),
   enviar: (challengeId: string, channel: TipoDeCanal) => api.post<RespuestaDeEnvio>('/me/merge/send', { challengeId, channel }),
   verificar: (challengeId: string, code: string) => api.post<RespuestaDeSesion>('/me/merge/verify', { challengeId, code }),
 }

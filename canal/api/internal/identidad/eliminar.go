@@ -101,12 +101,19 @@ func (s *Servicio) recuperarCuenta(w http.ResponseWriter, r *http.Request) {
 	activa, _ := SesionDe(ctx)
 	if err := s.enTransaccion(ctx, func(q *gen.Queries, tx pgx.Tx) error {
 		// La fila primero: el trabajo que suprime la toma igual, y uno de los dos llega tarde.
-		if _, err := q.LockAccount(ctx, activa.CuentaID); err != nil {
+		cuenta, err := q.LockAccount(ctx, activa.CuentaID)
+		if err != nil {
 			return err
 		}
+		if cuenta.Status == cuentaActiva {
+			return nil // no la había pedido: ya está como la quiere
+		}
 		n, err := q.CancelAccountDeletion(ctx, gen.CancelAccountDeletionParams{AccountID: activa.CuentaID, At: s.ahora()})
-		if err != nil || n == 0 {
-			return err // no la había pedido: ya está como la quiere
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrSesionRequerida // llegó tarde: ya se suprimió, y su sesión con ella
 		}
 		if _, err := q.SetAccountStatus(ctx, gen.SetAccountStatusParams{ID: activa.CuentaID, Status: cuentaActiva, FromStatus: cuentaEnEliminacion}); err != nil {
 			return err
@@ -140,10 +147,18 @@ func (t *TrabajadorDeSupresion) Work(ctx context.Context, _ *river.Job[ArgsSupri
 	return err
 }
 
-// SuprimirVencidas suprime cada cuenta con el plazo vencido y olvida los correos de los códigos viejos. Una que falla no detiene a las demás.
+// SuprimirVencidas suprime cada cuenta con el plazo vencido y olvida lo que ya no sirve de los códigos y los intentos viejos, también de correos
+// que la persona ya no usa o de quien nunca tuvo cuenta. Una que falla no detiene a las demás.
 func (s *Servicio) SuprimirVencidas(ctx context.Context) (int, error) {
-	if _, err := s.q.ForgetChallengeContacts(ctx, s.ahora().Add(-24*time.Hour)); err != nil {
-		return 0, err
+	unDia, unMes := s.ahora().Add(-24*time.Hour), s.ahora().AddDate(0, 0, -30)
+	for _, olvidar := range []func() (int64, error){
+		func() (int64, error) { return s.q.ForgetChallengeContacts(ctx, unDia) },
+		func() (int64, error) { return s.q.ForgetOldChallenges(ctx, unMes) },
+		func() (int64, error) { return s.q.ForgetOldThrottles(ctx, unDia) },
+	} {
+		if _, err := olvidar(); err != nil {
+			return 0, err
+		}
 	}
 	cuentas, err := s.q.DueAccountDeletions(ctx, s.ahora())
 	if err != nil {

@@ -81,28 +81,30 @@ func (s *Servicio) iniciarRegistro(w http.ResponseWriter, r *http.Request) {
 	sobre.JSON(w, http.StatusOK, map[string]any{"challengeId": id, "sentTo": enviado.SentTo, "expiresAt": enviado.ExpiresAt})
 }
 
-// despacharCorreoRegistrado: el correo ya tiene cuenta. En vez del código sale el aviso, por el mismo camino y con la misma espera, y el
-// desafío queda con un código que nadie puede acertar.
-func (s *Servicio) despacharCorreoRegistrado(ctx context.Context, d gen.OtpChallenge, vence time.Time) (RespuestaDeEnvio, *sobre.Error) {
-	if d.ContactValue == nil {
-		return RespuestaDeEnvio{}, ErrDesafioVencido
+// despacharAviso atiende a quien escribió un correo que no puede recibir el código: ya tiene cuenta (al registrarse) o no la tiene (al
+// recuperar). En vez del código sale un aviso a ese correo, por el mismo camino, con la misma espera y las mismas fallas que un código de
+// verdad, así que desde afuera no se distingue. El desafío queda con un código que nadie puede acertar.
+func (s *Servicio) despacharAviso(ctx context.Context, d gen.OtpChallenge, vence time.Time) (RespuestaDeEnvio, *sobre.Error) {
+	aviso := mensajeria.AvisoDeCuentaExistente
+	if d.Purpose == propositoRecuperacion {
+		aviso = mensajeria.AvisoDeCorreoSinCuenta
 	}
 	_, hash, err := NuevoSecreto()
 	if err == nil {
 		err = s.q.SetChallengeCode(ctx, gen.SetChallengeCodeParams{ID: d.ID, Channel: ptr("email"), CodeHash: hash, ExpiresAt: vence})
 	}
 	if err != nil {
-		s.o.Logger.ErrorContext(ctx, "no se pudo preparar el desafío de registro", "error", err)
+		s.o.Logger.ErrorContext(ctx, "no se pudo preparar el desafío", "error", err)
 		return RespuestaDeEnvio{}, sobre.ErrInesperado
 	}
-	if err := s.o.Mensajero.Enviar(ctx, mensajeria.AvisoDeCuentaExistente(*d.ContactValue)); err != nil {
+	if err := s.o.Mensajero.Enviar(ctx, aviso(*d.ContactValue)); err != nil {
 		if errors.Is(err, mensajeria.ErrNoDisponible) {
 			return RespuestaDeEnvio{}, ErrCanalNoDisponible
 		}
-		s.o.Logger.ErrorContext(ctx, "no se pudo enviar el código", "canal", "email", "proposito", propositoRegistro, "error", err)
+		s.o.Logger.ErrorContext(ctx, "no se pudo enviar el código", "canal", "email", "proposito", d.Purpose, "error", err)
 		return RespuestaDeEnvio{}, ErrEnvioFallido
 	}
-	s.auditar(ctx, "Canal.Codigo.Enviado", d.ID.String(), map[string]any{"proposito": propositoRegistro, "canal": "email"})
+	s.auditar(ctx, "Canal.Codigo.Enviado", d.ID.String(), map[string]any{"proposito": d.Purpose, "canal": "email"})
 	return RespuestaDeEnvio{SentTo: enmascararCorreo(*d.ContactValue), ExpiresAt: vence}, nil
 }
 
@@ -247,15 +249,20 @@ func (s *Servicio) completarRegistro(w http.ResponseWriter, r *http.Request) {
 		}
 		return s.o.Auditoria.EnTransaccion(tx).Registrar(cctx, "Canal.Cuenta.Registrada", cuenta.ID.String(), map[string]any{"textos": textos2(textos)})
 	}); err != nil {
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.ConstraintName == "uk_accounts_login_email" {
-			err = ErrCorreoEnUso // dos registros del mismo correo a la vez
-		}
-		escribirError(w, s, r, err)
+		escribirError(w, s, r, siElCorreoSeTomo(err))
 		return
 	}
 	s.entregarCredencialDeDispositivo(w, r, &resp, credencial)
 	sobre.JSON(w, http.StatusCreated, resp)
+}
+
+// siElCorreoSeTomo traduce el choque de dos personas que confirman el mismo correo a la vez: la segunda sabe qué pasó.
+func siElCorreoSeTomo(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.ConstraintName == "uk_accounts_login_email" {
+		return ErrCorreoEnUso
+	}
+	return err
 }
 
 // unaLinea limpia un nombre: sin caracteres de control, sin espacios de más y con su largo en letras.

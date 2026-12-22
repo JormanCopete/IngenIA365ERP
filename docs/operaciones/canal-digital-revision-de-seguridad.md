@@ -22,13 +22,14 @@ Revisión del servicio del canal (`canal/api`), de la PWA (`canal/web`) y de la 
 
 | Punto | Estado | Dónde |
 |---|---|---|
-| Enumeración: registrarse, ingresar y recuperar con correo responden igual exista o no la cuenta | Bien | `internal/identidad` |
+| Enumeración: registrarse, ingresar y recuperar con correo responden igual exista o no la cuenta | **Corregido**: al recuperar con un correo sin cuenta no salía ningún correo, y la demora lo decía | `internal/identidad` |
+| Descargar: todo lo que hay, leído por partes; no ocupa la memoria del servicio ni recorta sin decirlo | **Corregido** | `internal/finanzas/exportar.go` |
 | Nivel de la sesión: lo decide el servicio por ruta; sin declarar, exige la completa. La personal no sube sola ni con `keepalive`: sólo con la clave | Bien | `internal/identidad/sesion.go` |
 | Mantener abierta: sólo en un equipo de confianza y a pedido; en la app, detrás de la huella o el rostro si el teléfono los tiene | Bien | `internal/identidad`, `canal/app/Puente/PuenteDelCanal.cs` |
 | Aislamiento: toda consulta de finanzas lleva la cuenta de la sesión; un identificador ajeno responde como si no existiera | Bien | `internal/finanzas` (prueba de aislamiento) |
 | Las cifras de la persona no quedan en el almacenamiento, en la dirección ni en la caché del service worker | Bien | `canal/web` (prueba «no quedan en el almacenamiento») |
-| Unir y ligar: se demuestra la otra cuenta con su clave y un código a los datos de ella | Bien | `internal/identidad` |
-| Eliminar: pide la clave, cierra todas las sesiones y borra al vencer el plazo; la constancia que queda no lleva correo ni celular | Bien | `internal/identidad` |
+| Unir y ligar: se demuestra la otra cuenta con su clave y un código a los datos de ella | **Corregido**: unir no pedía la clave de la cuenta de la sesión ni avisaba al correo que deja de servir; ahora sí | `internal/identidad/unir.go` |
+| Eliminar: pide la clave, cierra todas las sesiones y borra al vencer el plazo; la constancia que queda no lleva correo ni celular | **Corregido**: el plazo se vuelve a mirar al suprimir, y se olvidan los resúmenes de correos anteriores | `internal/identidad` |
 
 ## Pendientes fuera del código
 

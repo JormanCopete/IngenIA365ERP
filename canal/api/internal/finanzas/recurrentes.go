@@ -203,7 +203,15 @@ func (s *Servicio) ponerAlDia(ctx context.Context, q *gen.Queries, tx pgx.Tx, f 
 	proxima := f.NextOn
 	for proxima != nil && !proxima.After(hoy) {
 		if registrados >= MaximoDeMovimientos {
-			break // espera a que la persona haga espacio
+			// Espera a que la persona haga espacio, y se lo dice una vez al día (la llave), aunque el trabajo corra cada hora.
+			if _, err := s.o.Encolador.InsertTx(ctx, tx, avisos.ArgsEnviarAviso{Cuenta: f.AccountID, Clase: avisos.Recurrente,
+				Titulo: "No pudimos registrar un movimiento", Cuerpo: "Llegaste al máximo de movimientos de Mis finanzas. Descárgalos y borra los más viejos: " +
+					"lo que programaste se registra cuando haya espacio.",
+				URL:   s.o.Publico + "/finanzas/movimientos",
+				Llave: "recurrente-sin-espacio:" + f.ID.String() + ":" + proxima.Format(formatoDeDia)}, nil); err != nil {
+				return nil, err
+			}
+			break
 		}
 		fecha := *proxima
 		n, err := q.InsertRecurringFinEntry(ctx, gen.InsertRecurringFinEntryParams{AccountID: f.AccountID, ID: idDeOcurrencia(f.ID, fecha), Kind: f.Kind,

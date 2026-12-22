@@ -5,8 +5,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { AvisoDeError, Campo, CamposDeIdentificacion, PasosDeCodigo } from '../../componentes/Formulario'
 import { IndicadorDeCarga } from '../../componentes/IndicadorDeCarga'
+import { ErrorDelCanal } from '../../servicios/api'
 import { alAbrirSesion, unirCuentas, type RespuestaDeInicio } from '../../servicios/identidad'
-import { esquemaIngreso, IDENTIFICACION_VACIA, identificacionDe, type DatosDeIngreso } from '../../servicios/validaciones'
+import { esquemaUnion, IDENTIFICACION_VACIA, identificacionDe, type DatosDeUnion } from '../../servicios/validaciones'
 import { usePerfil } from '../../sesion/sesion'
 
 type Paso = { tipo: 'cuenta' } | { tipo: 'codigo'; inicio: RespuestaDeInicio } | { tipo: 'listo' }
@@ -50,17 +51,19 @@ export function UnirCuentas() {
 function PasoCuenta({ alIniciar }: { alIniciar: (r: RespuestaDeInicio) => void }) {
   const { data } = usePerfil()
   const [error, setError] = useState<unknown>(null)
-  const { register, handleSubmit, control, formState } = useForm<DatosDeIngreso>({
-    resolver: zodResolver(esquemaIngreso),
+  const { register, handleSubmit, control, formState, setError: marcar } = useForm<DatosDeUnion>({
+    resolver: zodResolver(esquemaUnion),
     // La otra suele ser la de la otra clase.
-    defaultValues: { ...IDENTIFICACION_VACIA, con: data?.account.hasDocument ? 'correo' : 'documento', password: '' },
+    defaultValues: { ...IDENTIFICACION_VACIA, con: data?.account.hasDocument ? 'correo' : 'documento', password: '', currentPassword: '' },
   })
   const enviar = handleSubmit(async (datos) => {
     setError(null)
     try {
-      alIniciar(await unirCuentas.iniciar(identificacionDe(datos), datos.password))
+      alIniciar(await unirCuentas.iniciar(identificacionDe(datos), datos.password, datos.currentPassword))
     } catch (e) {
-      setError(e)
+      // Hay dos claves en el formulario: se marca la que no era.
+      if (e instanceof ErrorDelCanal && e.code === 'Canal.Clave.Incorrecta') marcar('currentPassword', { message: e.message }, { shouldFocus: true })
+      else setError(e)
     }
   })
   return (
@@ -77,6 +80,9 @@ function PasoCuenta({ alIniciar }: { alIniciar: (r: RespuestaDeInicio) => void }
         />
         <Campo etiqueta="Clave de esa cuenta" error={formState.errors.password}>
           {(p) => <input type="password" className="campo__entrada" autoComplete="off" {...p} {...register('password')} />}
+        </Campo>
+        <Campo etiqueta="Clave de la cuenta en la que estás" error={formState.errors.currentPassword}>
+          {(p) => <input type="password" className="campo__entrada" autoComplete="current-password" {...p} {...register('currentPassword')} />}
         </Campo>
         <AvisoDeError error={error} />
         <div className="fila-de-botones">

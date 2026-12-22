@@ -41,6 +41,11 @@ export function identificacionDe(d: DatosDeIdentificacion): Identificacion {
 
 export const esquemaIngreso = esquemaIdentificacion.and(claveEscrita)
 
+/** Unir pide también la clave de la cuenta en la que está: una de las dos desaparece. */
+export const esquemaUnion = esquemaIngreso.and(z.object({ currentPassword: z.string().min(1, 'Escribe tu clave.') }))
+
+export type DatosDeUnion = z.infer<typeof esquemaUnion>
+
 export type DatosDeIngreso = z.infer<typeof esquemaIngreso>
 
 export const esquemaCodigo = z.object({

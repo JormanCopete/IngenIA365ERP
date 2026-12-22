@@ -109,7 +109,8 @@ El freno por intentos cuenta aparte el documento y el correo. Con una llave com�
 ## R12 · Registro sin revelar cuentas (FR-005, FR-006)
 
 Pedir el código responde igual con un correo nuevo y con uno que ya tiene cuenta: en el segundo caso el desafío es un señuelo y al dueño del
-correo le llega «ya tienes una cuenta». El registro está **cerrado** mientras la plataforma no publique sus dos textos legales (sin ellos no
+correo le llega «ya tienes una cuenta». Al recuperar la clave pasa lo mismo al revés: a un correo con el que nadie ingresa le llega «no hay una
+cuenta con este correo», para que ni la demora ni una falla del correo digan cuál tiene cuenta. El registro está **cerrado** mientras la plataforma no publique sus dos textos legales (sin ellos no
 habría a qué dar el consentimiento) o no tenga nada en la zona personal (la cuenta no serviría para nada).
 
 ## R13 · Quién responde por estos datos (FR-005)
@@ -121,7 +122,8 @@ versión nueva se vuelve a pedir. **Un abogado debe revisar esos textos antes de
 ## R14 · Ligar el documento y unir cuentas (FR-007, FR-008)
 
 Ligar usa el mismo recorrido de la activación: señuelos, código al contacto que **la empresa** tiene y textos de la empresa. Si el documento ya
-tiene cuenta, se ofrece unir. Unir pide lo mismo que ingresar en la otra: su clave y un código. Sobrevive la que tiene documento; dos con
+tiene cuenta, se ofrece unir. Unir pide lo mismo que ingresar en la otra, su clave y un código, y la clave de la cuenta de la sesión: una de las
+dos desaparece y no basta con encontrar una sesión abierta. Se avisa a los correos de las dos. Sobrevive la que tiene documento; dos con
 documento no se unen, porque son dos personas. Las categorías iniciales se funden; lo demás pasa entero. Se cierran las sesiones y los equipos
 sólo de la cuenta que desaparece, que queda sin ningún dato de la persona; si la sesión era de ella, se abre una en la que queda y el equipo
 conserva la confianza que tenía.
@@ -131,7 +133,8 @@ conserva la confianza que tenía.
 La clave confirma. Se cierran sesiones, equipos y avisos, y corre un plazo de 30 días (configurable, nunca más). En ese plazo ingresar sólo
 sirve para recuperarla o salir. Después un trabajo suprime: quedan los pagos, la auditoría y la constancia de los textos aceptados, sobre una
 cuenta sin nombre, documento ni contacto. También se cambian los resúmenes del documento y del correo que guardan los códigos: un resumen de un
-número corto se adivina probando. El enlace que pide Google es `/cuenta/eliminar`, visible sin ingresar.
+número corto se adivina probando. Los de correos que la persona ya no usa se cambian a los 30 días, y los intentos fallidos se borran al día
+siguiente. El enlace que pide Google es `/cuenta/eliminar`, visible sin ingresar.
 
 ## R16 · Mis finanzas (FR-022 a FR-030)
 

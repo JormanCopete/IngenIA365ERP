@@ -207,8 +207,8 @@ func (s *Servicio) despachar(ctx context.Context, id uuid.UUID, proposito string
 
 	vence := ahora.Add(VidaDelCodigo)
 	if d.Decoy {
-		if d.Purpose == propositoRegistro {
-			return s.despacharCorreoRegistrado(ctx, d, vence)
+		if d.ContactValue != nil {
+			return s.despacharAviso(ctx, d, vence)
 		}
 		_, hash, err := NuevoSecreto()
 		if err == nil {
@@ -217,10 +217,6 @@ func (s *Servicio) despachar(ctx context.Context, id uuid.UUID, proposito string
 		if err != nil {
 			s.o.Logger.ErrorContext(ctx, "no se pudo preparar el desafío", "error", err)
 			return RespuestaDeEnvio{}, sobre.ErrInesperado
-		}
-		if d.ContactValue != nil {
-			// La persona escribió el correo: la máscara es la suya.
-			return RespuestaDeEnvio{SentTo: enmascararCorreo(*d.ContactValue), ExpiresAt: vence}, nil
 		}
 		return RespuestaDeEnvio{SentTo: mascaraSenuelo(s.canalesSenuelo(d.DocumentKey), canal), ExpiresAt: vence}, nil
 	}
