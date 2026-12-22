@@ -7,6 +7,7 @@ using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Common.Parameters;
 using IngenIA365ERP.Application.Payroll.Services;
 using IngenIA365ERP.Domain.Adjustments;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Adjustments;
 using IngenIA365ERP.Domain.Enums.Accounting;
 using IngenIA365ERP.Domain.Enums.Adjustments;
@@ -48,7 +49,7 @@ public sealed class ReglasDeLaNotaDeAjuste(
     public const string CodigoRegla = "Lending.Adjustment.Rule";
 
     private const int MaximoDeLineasPorDefecto = 1000;
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static Error SinTipoDeComprobante() => new(CodigoSinTipoDeComprobante,
         "Falta el tipo de comprobante de las notas de ajuste: cree en Contabilidad un tipo de uso «Módulo» y módulo «Ajustes de cartera» y póngalo en el parámetro "

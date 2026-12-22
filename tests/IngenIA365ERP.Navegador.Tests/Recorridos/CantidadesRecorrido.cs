@@ -20,7 +20,7 @@ namespace IngenIA365ERP.Navegador.Tests.Recorridos;
 public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHelper salida) : Recorrido(producto, salida, "cantidades")
 {
     /// <summary>Lo escrito y cómo queda al salir: sin puntos de miles, y con decimales sólo si los hay. El último es el que queda.</summary>
-    private static readonly (string Escrito, string Mostrado)[] Casos = [("1.500", "1,5000"), ("0.125", "0,1250"), ("1,5", "1,5000"), ("1500", "1500")];
+    private static readonly (string Escrito, string Mostrado)[] Casos = [("1.500", "1.5000"), ("0.125", "0.1250"), ("1,5", "1.5000"), ("1500", "1500")];
 
     private ILocator Contenido => Pagina.Locator(".erp-content");
     private ILocator PrimeraFila => Contenido.Locator("table.data-grid tbody tr").First;
@@ -49,7 +49,7 @@ public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHe
             await Expect(cantidad).ToHaveValueAsync(mostrado);
         }
         // 1.500 × 5.950 (IVA incluido).
-        await Expect(Pagina.Locator(".pie-de-totales .pos-a-pagar")).ToContainTextAsync("8.925.000");
+        await Expect(Pagina.Locator(".pie-de-totales .pos-a-pagar")).ToContainTextAsync("8,925,000");
         // Al volver al campo, lo escrito reemplaza la cantidad; una ráfaga del lector sobre ella agrega otra línea y no la cambia.
         await PonerCursorAsync("input[id$='-linea-0-cantidad']");
         await DigitarAsync("3", "la cantidad seleccionada se reemplaza");
@@ -144,7 +144,7 @@ public sealed class CantidadesRecorrido(ProductoCompleto producto, ITestOutputHe
         await ComprobarAsync("Ficha, volumen", Campo("Volumen (l)"));
         await Pagina.Locator(".erp-content .e-tab-header .e-toolbar-item", new() { HasText = "Unidades" }).ClickAsync();
         await Contenido.Locator("label", new() { HasText = "Se vende o compra en varias unidades" }).Locator("input").CheckAsync();
-        await ComprobarAsync("Ficha, factor", Campo("Factor"), [("0.125", "0,125000"), ("12,5", "12,500000"), ("1.500", "1,500000"), ("1500", "1500")]);
+        await ComprobarAsync("Ficha, factor", Campo("Factor"), [("0.125", "0.125000"), ("12,5", "12.500000"), ("1.500", "1.500000"), ("1500", "1500")]);
 
         await IrAsync("/ventas/promociones");
         await Contenido.Locator("button", new() { HasText = "Nueva promoción" }).First.ClickAsync();

@@ -56,6 +56,10 @@
   navegador en inglés) y los textos de Syncfusion salían en inglés; ahora salen en español (`TextosDeSyncfusion.resx`, 211
   textos). Se usa `CultureInfo.GetCultureInfo`, no `new CultureInfo`: en un equipo con Windows en otro formato regional,
   `new CultureInfo("es-CO")` toma los ajustes del equipo y da «1,234,567.50».
+  **Desde el 2026-12-21** (decisión del dueño) los valores van con coma de miles y punto decimal, «1,234,567.89», en todo el producto: la pantalla
+  (`CulturaDelProducto`) y el servidor —mensajes, PDF, Word, correos— (`Domain/Common/Text/FormatoDelProducto`), que son iguales. Las fechas y los
+  meses siguen siendo los de Colombia. No cambian la digitación (el punto ya era siempre el decimal), la lectura de archivos, los que se entregan a
+  terceros ni los números de documento, que conservan sus puntos («31.234.567»). `ElFormatoDeLosValoresEsUno` impide armar otra cultura.
 - **El cliente WebAssembly carga todos los datos de idioma** (`BlazorWebAssemblyLoadAllGlobalizationData`). Sin eso, Blazor carga
   sólo los del idioma del navegador y aborta el arranque cuando la aplicación fija otra cultura: con el navegador en es-419 o en
   inglés la aplicación no arrancaba. Los recorridos de la etapa 1 no lo vieron porque corren en es-CO; por eso el catálogo del kit

@@ -20,7 +20,7 @@
 }
 @if (Estado.EsCorreccion)
 {
-    <CampoNota Etiqueta="Motivo de la corrección" Obligatorio="true" Renglones="2" Maximo="500" Placeholder="Por ejemplo: conté mal los billetes de 50.000"
+    <CampoNota Etiqueta="Motivo de la corrección" Obligatorio="true" Renglones="2" Maximo="500" Placeholder="Por ejemplo: conté mal los billetes de 50,000"
                Nota="Lo contado antes queda guardado como reemplazado; en la contabilidad entra sólo la diferencia."
                Valor="@Estado.MotivoDeCorreccion" ValorChanged="@EscribirMotivoAsync" AlEscribir="@EscribirMotivoAsync" />
     @if (Estado.Correccion?.PendingDeliveryToMainBox is { } entregado)

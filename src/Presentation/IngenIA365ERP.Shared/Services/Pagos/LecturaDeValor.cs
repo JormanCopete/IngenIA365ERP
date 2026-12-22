@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 
 namespace IngenIA365ERP.Shared.Services.Pagos;
 
@@ -16,25 +17,25 @@ namespace IngenIA365ERP.Shared.Services.Pagos;
 /// <item>Varios separadores sólo se aceptan si no hay otra lectura (lo que se copia de un informe o de una hoja de cálculo): «1.234,56» y
 /// «1,234.56» son 1234,56 (el último es el decimal) y «1.234.567» es 1234567. Un espacio sólo puede separar miles: «50 000» es 50000.</item>
 /// </list>
-/// Lo que sólo se lee en pantalla va con la cultura es-CO («50.000»); lo que se digita se muestra con <see cref="ParaEditar"/>, sin
+/// Lo que sólo se lee en pantalla va con el formato del producto («50,000»); lo que se digita se muestra con <see cref="ParaEditar"/>, sin
 /// separar los miles, para que se pueda volver a leer. Pura y sin estado: la usa <c>CampoDeValor</c>.
 /// </summary>
 public static class LecturaDeValor
 {
-    private static readonly CultureInfo Colombia = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Colombia = CulturaDelProducto.Cultura;
 
-    /// <summary>El valor con el formato de la pantalla: «50.000», «1.234,5» (con <paramref name="decimales"/>), o vacío si es nulo.</summary>
+    /// <summary>El valor con el formato de la pantalla: «50,000», «1,234.5» (con <paramref name="decimales"/>), o vacío si es nulo.</summary>
     public static string Mostrar(decimal? valor, int decimales = 0) =>
         valor is { } v ? v.ToString(decimales <= 0 ? "N0" : "N" + decimales, Colombia) : "";
 
     /// <summary>
-    /// El valor como se digita: con sus decimales y <b>sin separar los miles</b> («50000», «1234,50»). Es lo que muestra un campo que se
-    /// puede editar: con «50.000», corregir un dígito dejaría un punto que ya no es de miles.
+    /// El valor como se digita: con sus decimales y <b>sin separar los miles</b> («50000», «1234.50»). Es lo que muestra un campo que se
+    /// puede editar: con «50,000», corregir un dígito dejaría una coma que ya no es de miles.
     /// </summary>
     public static string ParaEditar(decimal? valor, int decimales = 0) =>
         valor is { } v ? v.ToString("F" + Math.Max(0, decimales), Colombia) : "";
 
-    /// <summary>Un monto como se digita, con sus centavos sólo si los tiene («46782», «46782,35»): para el texto de ejemplo de un campo.</summary>
+    /// <summary>Un monto como se digita, con sus centavos sólo si los tiene («46782», «46782.35»): para el texto de ejemplo de un campo.</summary>
     public static string MontoParaEditar(decimal? valor) =>
         valor is { } v ? ParaEditar(v, v == decimal.Truncate(v) ? 0 : DecimalesDeMonto) : "";
 
@@ -45,8 +46,8 @@ public static class LecturaDeValor
     public const int DecimalesDeMonto = 2;
 
     /// <summary>
-    /// 2026-11-12: un monto como se lee en la pantalla de cobro: sin decimales si es entero («46.782») y con sus centavos si los tiene
-    /// («46.782,35»). Con «N0» un total de 46.782,35 se veía 46.782 y nadie podía escribir lo que de verdad faltaba.
+    /// 2026-11-12: un monto como se lee en la pantalla de cobro: sin decimales si es entero («46,782») y con sus centavos si los tiene
+    /// («46,782.35»). Con «N0» un total de 46,782.35 se veía 46,782 y nadie podía escribir lo que de verdad faltaba.
     /// </summary>
     public static string MostrarMonto(decimal? valor) =>
         valor is { } v ? Mostrar(v, v == decimal.Truncate(v) ? 0 : DecimalesDeMonto) : "";

@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.AjustesDeCartera;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Adjustments;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
@@ -20,7 +21,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class NotaDeAjusteReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
     private const float AnchoValor = 74;
     private static readonly Color Linea = Colors.Grey.Lighten1;
     private static readonly Color Sombra = Colors.Grey.Lighten3;

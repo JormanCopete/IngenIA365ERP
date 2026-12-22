@@ -76,7 +76,7 @@
     /// <summary>Una columna de la pantalla: su texto (lo que se filtra) y su valor de orden.</summary>
     public sealed record Columna(string Clave, string Titulo, bool Numerica, Func<LineaDeComprobanteDto, string> Texto, Func<LineaDeComprobanteDto, IComparable?> Orden);
 
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = CulturaDelProducto.Cultura;
 
     public static readonly IReadOnlyList<Columna> Columnas =
     [

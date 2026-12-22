@@ -1,6 +1,7 @@
 using System.Globalization;
 using ClosedXML.Excel;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -25,7 +26,7 @@ namespace IngenIA365ERP.API.Reports.Exportadores;
 /// </summary>
 internal static class DisenoDeInformeCompuesto
 {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
 
     /// <summary>El color de marca (<c>--morado-700</c> en tokens.css).</summary>
     internal const string Morado = "#4A1C63";

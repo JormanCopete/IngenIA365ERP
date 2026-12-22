@@ -3,6 +3,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
 using IngenIA365ERP.Application.Common.Reports;
+using IngenIA365ERP.Domain.Common.Text;
 using A = DocumentFormat.OpenXml.Drawing;
 using DW = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 using PIC = DocumentFormat.OpenXml.Drawing.Pictures;
@@ -16,7 +17,7 @@ namespace IngenIA365ERP.API.Reports.Exportadores;
 /// </summary>
 internal static class DisenoDeInformeEnWord
 {
-    private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Cultura = FormatoDelProducto.Cultura;
     private const string Blanco = "FFFFFF";
 
     // Todo en vigésimos de punto (1440 = una pulgada): la carta y las márgenes del PDF.

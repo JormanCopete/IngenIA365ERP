@@ -81,7 +81,7 @@ public class RubrosMarcadosEnAjusteTests : PruebaDelKit
         foreach (var rubro in (string[])["Capital", "Interés corriente", "Interés de mora", "Seguro", "Administración", "Otros"])
             vista.FindAll("th").Select(th => th.TextContent.Trim()).Should().Contain(rubro);
         vista.Markup.Should().NotContain("COP").And.NotContain("$").And.Contain("prelación");
-        vista.Find(".suma-de-lo-marcado").TextContent.Should().Contain("1.415.000,00");
+        vista.Find(".suma-de-lo-marcado").TextContent.Should().Contain("1,415,000.00");
 
         vista.FindAll("button").Single(b => b.TextContent.Contains("Usar lo marcado")).Click();
         usado.Should().Be(1_415_000m);
@@ -94,9 +94,9 @@ public class RubrosMarcadosEnAjusteTests : PruebaDelKit
 
         var cifras = pie.FindAll(".cifra-del-pie").Select(c => c.TextContent.Trim()).ToList();
         cifras.Should().HaveCount(3);
-        cifras[0].Should().Contain("9.876.543.210,55");
-        cifras[1].Should().Contain("9.012.345.667,89");
-        cifras[2].Should().Contain("Diferencia").And.Contain("864.197.542,66").And.Contain("faltan créditos").And.NotContain("-");
+        cifras[0].Should().Contain("9,876,543,210.55");
+        cifras[1].Should().Contain("9,012,345,667.89");
+        cifras[2].Should().Contain("Diferencia").And.Contain("864,197,542.66").And.Contain("faltan créditos").And.NotContain("-");
         pie.Markup.Should().NotContain("COP").And.NotContain("$");
 
         Render<PieDeLaNotaDeAjuste>(p => p.Add(x => x.Debitos, 5m).Add(x => x.Creditos, 5m)).Find(".cuadrado").TextContent.Should().Contain("Cuadrada");

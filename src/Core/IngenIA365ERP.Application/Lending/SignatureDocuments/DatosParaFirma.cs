@@ -9,6 +9,7 @@ using IngenIA365ERP.Application.Lending.Documents;
 using IngenIA365ERP.Application.Lending.Origination;
 using IngenIA365ERP.Application.Treasury.Checkbooks;
 using IngenIA365ERP.Domain.Common.Identidad;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Lending.Documents;
 using IngenIA365ERP.Domain.Entities.Lending.Origination;
@@ -123,7 +124,7 @@ public sealed class CamposPropios(IReadOnlyList<SignatureDocumentField> campos)
 /// <summary>Cómo se imprimen los valores en los documentos para firma.</summary>
 public static class FormatoDeFirma
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static string Pesos(decimal valor) => "$ " + decimal.Round(valor, 0, MidpointRounding.AwayFromZero).ToString("N0", Co);
 
@@ -177,7 +178,7 @@ public static class FormatoDeFirma
     /// <summary>Un número de documento con puntos de miles si es numérico (31.234.567); si lleva letras, tal cual.</summary>
     public static string Documento(string? numero) =>
         string.IsNullOrWhiteSpace(numero) ? string.Empty
-        : numero.All(char.IsDigit) && long.TryParse(numero, out var n) ? n.ToString("N0", Co) : numero.Trim();
+        : numero.All(char.IsDigit) && long.TryParse(numero, out var n) ? FormatoDelProducto.NumeroDeDocumento(n) : numero.Trim();
 }
 
 /// <summary>Lo que se armó de la solicitud: los datos de las plantillas, quienes firman y los avisos (lo que no se pudo calcular).</summary>
@@ -251,7 +252,7 @@ public sealed class ArmadoDeDatosParaFirma(IApplicationDbContext db, SimuladorDe
         var tipoDelDeudor = TiposDeDocumento.PorCodigoDePersona(deudor.IdType);
         campos[C.DeudorNombre] = ReferenciasDeGobierno.Nombre(deudor);
         campos[C.DeudorTipoDocumento] = Sigla(deudor.IdType);
-        campos[C.DeudorTipoDocumentoNombre] = tipoDelDeudor?.Nombre.ToLower(CultureInfo.GetCultureInfo("es-CO"));
+        campos[C.DeudorTipoDocumentoNombre] = tipoDelDeudor?.Nombre.ToLower(FormatoDelProducto.Cultura);
         campos[C.DeudorDocumento] = FormatoDeFirma.Documento(deudor.TaxId);
         campos[C.DeudorExpedicion] = deudor.IdIssuedAt;
         campos[C.DeudorDireccion] = deudor.Address;

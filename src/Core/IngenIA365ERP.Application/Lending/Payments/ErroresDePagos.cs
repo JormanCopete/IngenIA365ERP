@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Lending.Payments;
 
 namespace IngenIA365ERP.Application.Lending.Payments;
@@ -118,7 +119,7 @@ public static class ErroresDePagos
         new { valueDate = fecha, minDate = minima, maxDate = maxima });
 
     public static Error FechaValorAntesDelCierre(DateOnly fecha, DateOnly cierre) => new ErrorConDatos(CodigoFechaValorAntesDelCierre,
-        $"La fecha valor cae antes del cierre de {cierre.ToString("MMMM 'de' yyyy", new CultureInfo("es-CO"))}: necesita la atribución para aplicar con fecha anterior a un cierre por este valor.",
+        $"La fecha valor cae antes del cierre de {cierre.ToString("MMMM 'de' yyyy", FormatoDelProducto.Cultura)}: necesita la atribución para aplicar con fecha anterior a un cierre por este valor.",
         new { valueDate = fecha, closedThrough = cierre });
 
     public static Error PreferenciaFaltante() => new(CodigoPreferenciaFaltante,
@@ -169,5 +170,5 @@ public static class ErroresDePagos
 
     public static string Fecha(DateOnly fecha) => fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 
-    public static string Pesos(decimal valor) => valor.ToString("N2", new CultureInfo("es-CO"));
+    public static string Pesos(decimal valor) => valor.ToString("N2", FormatoDelProducto.Cultura);
 }

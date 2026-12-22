@@ -32,7 +32,7 @@ public sealed class MisCajasCerradasRecorrido(ProductoCompleto producto, ITestOu
             await IrAsync("/recaudo/sesiones");
             await ListaAsync();
             var cerradas = Contenido.Locator("section[aria-label='Mis cajas cerradas de hoy']");
-            await Expect(cerradas.Locator("tbody tr")).ToContainTextAsync("120.000");
+            await Expect(cerradas.Locator("tbody tr")).ToContainTextAsync("120,000");
             await Expect(cerradas.Locator(".kit-tabla-titulo")).ToHaveCountAsync(ventanas == "[]" ? 0 : 1);
 
             contado = 130000m;
@@ -40,7 +40,7 @@ public sealed class MisCajasCerradasRecorrido(ProductoCompleto producto, ITestOu
                 r => r.Url.EndsWith("/mine/closed"));
             await respuesta.FinishedAsync();
 
-            await Expect(cerradas.Locator("tbody tr")).ToContainTextAsync("130.000");
+            await Expect(cerradas.Locator("tbody tr")).ToContainTextAsync("130,000");
             // Antes, el indicador se encendía justo al terminar: se espera a que «Actualizar» acabe y se mira.
             await Pagina.WaitForTimeoutAsync(1000);
             await Expect(cerradas.Locator(".zona-cargable").First).ToHaveAttributeAsync("aria-busy", "false", new() { Timeout = 1000 });

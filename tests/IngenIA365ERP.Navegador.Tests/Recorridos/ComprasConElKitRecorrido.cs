@@ -125,7 +125,7 @@ public sealed class ComprasConElKitRecorrido(ProductoCompleto producto, ITestOut
         // 036 (decisión del dueño, 2026-12-15): el punto es siempre decimal, como la coma, y los miles se escriben sin separar. Se
         // prueba en la línea 2 y se le devuelve su cantidad.
         var cantidadDeLaLinea2 = contenido.Locator("#compra-linea-1-cantidad");
-        foreach (var (escrito, mostrado) in new[] { ("0.125", "0,1250"), ("1.500", "1,5000"), ("15.680", "15,6800"), ("1,5", "1,5000"), ("1500", "1500") })
+        foreach (var (escrito, mostrado) in new[] { ("0.125", "0.1250"), ("1.500", "1.5000"), ("15.680", "15.6800"), ("1,5", "1.5000"), ("1500", "1500") })
         {
             await PonerCursorAsync("#compra-linea-1-cantidad");
             await TeclaAsync("Control+A");
@@ -267,9 +267,9 @@ public sealed class ComprasConElKitRecorrido(ProductoCompleto producto, ITestOut
         // En el precio y el descuento caben dos decimales: «1.500» no es ni 1,50 ni mil quinientos, se pide corregir.
         foreach (var (celda, escrito, muestra, ceros, sinEntender, queda) in new[]
         {
-            ("cantidad", "1.500", "1,5000", "000", "1.2.3", "2"),
-            ("precio", "15.68", "15,68", "0", "1.500", "900"),
-            ("descuento", "15.68", "15,68", "0", "1.500", "0"),
+            ("cantidad", "1.500", "1.5000", "000", "1.2.3", "2"),
+            ("precio", "15.68", "15.68", "0", "1.500", "900"),
+            ("descuento", "15.68", "15.68", "0", "1.500", "0"),
         })
         {
             var campo = contenido.Locator($"#factura-linea-1-{celda}");
@@ -277,7 +277,7 @@ public sealed class ComprasConElKitRecorrido(ProductoCompleto producto, ITestOut
             {
                 await PegarAsync(campo, "2.5");
                 await TeclaAsync(salir);
-                await Expect(campo).ToHaveValueAsync("2,5" + ceros);
+                await Expect(campo).ToHaveValueAsync("2.5" + ceros);
                 await EscribirEnAsync(campo, escrito);
                 await TeclaAsync(salir);
                 await Expect(campo).ToHaveValueAsync(muestra);

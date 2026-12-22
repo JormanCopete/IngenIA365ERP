@@ -280,7 +280,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
 
     private readonly EstadoDeCarga _carga = new(), _riesgoCarga = new(), _inversionesCarga = new(), _fotosCarga = new(), _foto = new(), _guardado = new();
     private DateOnly _fecha = DateOnly.FromDateTime(DateTime.Today);

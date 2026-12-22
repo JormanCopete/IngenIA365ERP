@@ -1,4 +1,5 @@
 using System.Globalization;
+using IngenIA365ERP.Shared.Configuration;
 using IngenIA365ERP.Shared.Services.Http;
 using IngenIA365ERP.Shared.Services.Inventario;
 using IngenIA365ERP.Shared.Services.Recaudo;
@@ -69,5 +70,5 @@ public sealed class ExtractosClient(HttpClient http, CentralAuthClient auth)
         _ => d,
     };
 
-    public static string Valor(decimal v) => v.ToString("N2", CultureInfo.GetCultureInfo("es-CO"));
+    public static string Valor(decimal v) => v.ToString("N2", CulturaDelProducto.Cultura);
 }

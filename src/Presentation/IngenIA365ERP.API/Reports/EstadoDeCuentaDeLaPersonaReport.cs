@@ -3,6 +3,7 @@ using IngenIA365ERP.API.Reports.Exportadores;
 using IngenIA365ERP.Application.Common.Reports;
 using IngenIA365ERP.Application.Lending.Documents;
 using IngenIA365ERP.Application.Lending.PersonStatement;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Lending.Parameters;
 using IngenIA365ERP.Domain.Lending.PersonStatement;
 using QuestPDF.Fluent;
@@ -20,7 +21,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class EstadoDeCuentaDeLaPersonaReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public const string Pdf = "pdf";
     public const string Excel = "xlsx";

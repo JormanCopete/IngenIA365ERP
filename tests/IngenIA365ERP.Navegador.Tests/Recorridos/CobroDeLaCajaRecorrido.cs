@@ -233,14 +233,14 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         await PonerCursorAsync(ValorDelAbono);
         await AbonoAsync("50000", "EFCJ");
         await CursorEnAsync(BotonDeConfirmar, "Enter en el efectivo");
-        await Expect(cobro.Locator(".cobro-vueltas strong")).ToHaveTextAsync("5.600");
+        await Expect(cobro.Locator(".cobro-vueltas strong")).ToHaveTextAsync("5,600");
         await CapturaDeAsync(cobro, Foto("varios-medios"));
 
         // Esc vuelve a la caja sin perder los pagos; F10 los encuentra y otro F10 confirma. Se pulsa con el cursor en los medios: con él en «Confirmar»,
         // hoy Esc no hace nada (se reporta con T455).
         await PonerCursorAsync(Barra);
         await CerrarConEscAsync("los medios de pago");
-        await Expect(ZonaDeMedios.Locator(".pos-vueltas")).ToContainTextAsync("5.600");
+        await Expect(ZonaDeMedios.Locator(".pos-vueltas")).ToContainTextAsync("5,600");
         await ReabrirElCobroAsync();
         await Expect(PagosRegistrados).ToHaveCountAsync(2);
         await TeclaAsync("F10");
@@ -309,8 +309,8 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         _caja.ConAvisos = true;
         await ConLaPersonaAsync();
         await Expect(Persona).ToContainTextAsync("Aviso de la persona.");
-        await Expect(Persona).ToContainTextAsync("Anticipo de compra 12.000 (se cruza con el medio Cruce de anticipo)");
-        await Expect(Persona).ToContainTextAsync("8.000 disponibles");
+        await Expect(Persona).ToContainTextAsync("Anticipo de compra 12,000 (se cruza con el medio Cruce de anticipo)");
+        await Expect(Persona).ToContainTextAsync("8,000 disponibles");
         // Reportado (T455): con los tres avisos y la distribución apilada, en 1366 × 768 la lista queda sin alto y no se le puede hacer clic.
         Salida.WriteLine($"Con avisos, anticipos y saldo a favor, el alto de la lista es {await Pagina.Locator(Lista).EvaluateAsync<double>("e => Math.round(e.getBoundingClientRect().height)")} px.");
         _caja.ConAvisos = false;
@@ -327,14 +327,14 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         await EnLaLista(CajaFingida.AlDia).ClickAsync();
         await AvisoAsync("ya está en «Qué paga»");
         await Expect(Items).ToHaveCountAsync(1);
-        await Expect(Item(CajaFingida.AlDia)).ToContainTextAsync("Abona: Capital 59.520 · Interés corriente 14.880");
+        await Expect(Item(CajaFingida.AlDia)).ToContainTextAsync("Abona: Capital 59,520 · Interés corriente 14,880");
 
         // Con mora sólo se ofrece lo exigible, la cancelación o una cuota vencida; sin mora, todas.
         await AgregarAsync(CajaFingida.EnMora);
         var enMora = Item(CajaFingida.EnMora);
         await Expect(Campo(enMora, "Modalidad", "select").Locator("option")).ToHaveTextAsync(["Lo vencido", "Cancelación total", "Cuota específica"]);
         await CambiarAsync(Campo(enMora, "Valor"), "100000");
-        await Expect(enMora).ToContainTextAsync("paga menos de lo exigible (220.000): el crédito sigue en mora por 120.000.");
+        await Expect(enMora).ToContainTextAsync("paga menos de lo exigible (220,000): el crédito sigue en mora por 120,000.");
 
         // El abono extraordinario pide la elección del deudor; el anticipo, que acepte el aviso; la cuota específica, su número.
         var alDia = Item(CajaFingida.AlDia);
@@ -353,7 +353,7 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         UltimosItems()[0]!["installmentNumber"]!.ToString().Should().Be("5");
         await ElegirAsync(alDia, "Modalidad", "Cuota del ciclo");
         await CambiarAsync(Campo(alDia, "Valor"), "1000");
-        await Expect(alDia).ToContainTextAsync("sin nada exigible se paga al menos una cuota completa: 74.400.");
+        await Expect(alDia).ToContainTextAsync("sin nada exigible se paga al menos una cuota completa: 74,400.");
         await CambiarAsync(Campo(alDia, "Valor"), "74400");
         Cifra(UltimosItems()[0]!["amount"]).Should().Be(74_400m);
 
@@ -380,7 +380,7 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         await ElegirAsync(soat, "Tercero", "ASEGURADORA DOS · 801");
         await CambiarAsync(Campo(soat, "Documento cruce"), "PZ-1");
         await ElegirAsync(soat, "Descuento", "Mitad de precio · 50 % · sólo asociados");
-        await Expect(soat).ToContainTextAsync("−300.000 · paga 300.000");
+        await Expect(soat).ToContainTextAsync("−300,000 · paga 300,000");
         await Expect(QuePaga).ToContainTextAsync("Descuentos");
         await AgregarAsync("DONA");
         var dona = Item("DONA");
@@ -423,7 +423,7 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         // F6: lo que entrega se reparte con la prelación (aportes antes que créditos).
         await Expect(QuePaga).ToContainTextAsync("Prelación de la cooperativa: aportes → créditos.");
         await EscribirAsync(Campo(QuePaga, "Valor que entrega"), "150000");
-        await Expect(QuePaga).ToContainTextAsync("Lo repartido pasa lo que entrega en 170.000.");
+        await Expect(QuePaga).ToContainTextAsync("Lo repartido pasa lo que entrega en 170,000.");
         await SimulandoAsync("F6", () => TeclaAsync("F6"));
         UltimosItems().Select(i => Cifra(i!["amount"])).Should().Equal(50_000m, 100_000m);
 
@@ -458,7 +458,7 @@ public class CobroDeLaCajaRecorrido(ProductoCompleto producto, ITestOutputHelper
         await Expect(cuotas.Locator(".e-dlg-header")).ToContainTextAsync("Cuotas pendientes · AP-000201");
         await CapturaDeAsync(cuotas, Foto("cuotas-de-la-cuenta"));
         await PonerAsync(cuotas.Locator("tbody input[type=checkbox]").Nth(1), false);
-        await Expect(ConElKit ? cuotas.Locator("p", new() { HasText = "Marcadas" }) : cuotas.Locator("tfoot")).ToContainTextAsync("50.000");
+        await Expect(ConElKit ? cuotas.Locator("p", new() { HasText = "Marcadas" }) : cuotas.Locator("tfoot")).ToContainTextAsync("50,000");
         await SimulandoAsync("las cuotas de la cuenta", () => cuotas.GetByRole(AriaRole.Button, new() { Name = "Agregar a «Qué paga»" }).ClickAsync());
         await Expect(Ventanas).ToHaveCountAsync(0);
         await Expect(Item("AP-000201")).ToContainTextAsync("2098-11");

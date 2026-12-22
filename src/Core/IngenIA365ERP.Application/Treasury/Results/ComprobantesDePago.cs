@@ -10,6 +10,7 @@ using IngenIA365ERP.Application.Common.Scope;
 using IngenIA365ERP.Application.Compliance.HabeasData;
 using IngenIA365ERP.Application.Treasury.Checkbooks;
 using IngenIA365ERP.Application.Treasury.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Treasury.BankAccounts;
 using IngenIA365ERP.Domain.Entities.Treasury.Payments;
 using IngenIA365ERP.Domain.Enums.Compliance;
@@ -98,7 +99,7 @@ public static class ComprobantesDePago
     /// <summary>El aviso de anulado que lleva el comprobante impreso de un pago reversado.</summary>
     public static string? NotaDeAnulado(DisbursementResult? reverso) => reverso is null
         ? null
-        : string.Create(CultureInfo.GetCultureInfo("es-CO"), $"ANULADO: el pago se reversó el {reverso.OccurredOn:dd/MM/yyyy}. Motivo: {reverso.Reason}");
+        : string.Create(FormatoDelProducto.Cultura, $"ANULADO: el pago se reversó el {reverso.OccurredOn:dd/MM/yyyy}. Motivo: {reverso.Reason}");
 
     public static string Enmascarar(string? texto)
     {

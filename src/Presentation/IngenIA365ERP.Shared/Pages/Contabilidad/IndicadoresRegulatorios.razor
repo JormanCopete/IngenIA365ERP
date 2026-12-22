@@ -249,8 +249,8 @@
 
     /// <summary>El valor con su unidad: la relación de solvencia como porcentaje y el patrimonio técnico en pesos.</summary>
     private static string Valor(IndicadorRegulatorioDto i) => i.Kind == TextosDeContabilidadDeCartera.RelacionDeSolvencia
-        ? (i.Value * 100m).ToString("0.##", CultureInfo.GetCultureInfo("es-CO")) + " %"
-        : i.Value.ToString("N0", CultureInfo.GetCultureInfo("es-CO"));
+        ? (i.Value * 100m).ToString("0.##", CulturaDelProducto.Cultura) + " %"
+        : i.Value.ToString("N0", CulturaDelProducto.Cultura);
 
     private static DateOnly? LeerFecha(object? valor) =>
         DateOnly.TryParse(valor?.ToString(), CultureInfo.InvariantCulture, out var f) ? f : null;

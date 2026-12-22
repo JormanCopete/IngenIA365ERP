@@ -1,6 +1,7 @@
 using System.Globalization;
 using IngenIA365ERP.API.Reports.Captaciones;
 using IngenIA365ERP.Application.Lending.Documents;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Enums.Lending;
 using QRCoder;
 using QuestPDF.Fluent;
@@ -24,7 +25,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class DocumentosDeCarteraReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     /// <summary>El PDF del documento.</summary>
     public static byte[] Generate(DocumentoDeCarteraParaImprimir documento)

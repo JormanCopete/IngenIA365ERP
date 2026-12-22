@@ -2,6 +2,7 @@ using System.Globalization;
 using IngenIA365ERP.Application.Treasury.Checkbooks;
 using IngenIA365ERP.Application.Treasury.Reconciliation;
 using IngenIA365ERP.Application.Treasury.Results;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -14,7 +15,7 @@ namespace IngenIA365ERP.API.Reports;
 /// </summary>
 public static class DocumentosDeTesoreriaReport
 {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = FormatoDelProducto.Cultura;
 
     public static byte[] Cheque(ChequeModel m)
     {

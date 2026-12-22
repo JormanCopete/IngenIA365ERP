@@ -13,13 +13,13 @@ public class FormatoDelEstadoDeCuentaTests
     public void Sin_centavos_y_sin_simbolo()
     {
         var texto = FormatoDelEstadoDeCuenta.Valor(1234567.89m, decimales: false);
-        Assert.Equal("1.234.568", texto);
+        Assert.Equal("1,234,568", texto);
         Assert.DoesNotContain("$", texto);
         Assert.DoesNotContain("COP", texto);
     }
 
     [Fact]
-    public void Con_centavos() => Assert.Equal("1.234.567,89", FormatoDelEstadoDeCuenta.Valor(1234567.89m, decimales: true));
+    public void Con_centavos() => Assert.Equal("1,234,567.89", FormatoDelEstadoDeCuenta.Valor(1234567.89m, decimales: true));
 
     [Fact]
     public void Un_valor_que_no_aplica_es_raya() => Assert.Equal("—", FormatoDelEstadoDeCuenta.Valor((decimal?)null, decimales: true));
@@ -39,8 +39,8 @@ public class FormatoDelEstadoDeCuentaTests
         var producto = new ProductoDelEstadoDeCuentaDto("Credito", Guid.NewGuid(), "C-1", "CONS · Consumo", "Crédito", "Deudor", "Vigente", null, null,
             null, 1500.5m, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
             null, null, null);
-        Assert.Equal("1.501", saldo.Valor(producto, false));
-        Assert.Equal("1.500,50", saldo.Valor(producto, true));
+        Assert.Equal("1,501", saldo.Valor(producto, false));
+        Assert.Equal("1,500.50", saldo.Valor(producto, true));
     }
 
     /// <summary>2026-12-17: el texto del usuario cierra la impresión, sin volverse HTML, y los aportes pendientes entran a los conceptos y a su total.</summary>

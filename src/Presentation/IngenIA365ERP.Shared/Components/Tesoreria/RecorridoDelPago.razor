@@ -52,7 +52,7 @@
 <ReversoDelPago @ref="_reverso" Reversado="@AlReversarAsync" />
 
 @code {
-    private static readonly CultureInfo Co = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Co = CulturaDelProducto.Cultura;
     private readonly EstadoDeCarga _carga = new();
     private RecorridoDelPagoDto? _recorrido;
     private bool _visible;

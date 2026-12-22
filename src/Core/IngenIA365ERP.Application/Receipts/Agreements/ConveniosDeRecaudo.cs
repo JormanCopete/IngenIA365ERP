@@ -6,6 +6,7 @@ using IngenIA365ERP.Application.Common.Integration.Treasury;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
 using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Receipts.Agreements;
 using IngenIA365ERP.Domain.Enums.Core;
 using IngenIA365ERP.Domain.Enums.Receipts;
@@ -208,7 +209,7 @@ public static class ErroresDeConvenios
     public static Error ClaseNoCambia() => new("Receipts.Agreement.KindLocked", "La clase de un convenio no cambia: cree otro convenio.");
 
     public static Error VersionRetroactiva(DateOnly desde) => new ErrorConDatos("Receipts.Agreement.VersionRetroactive",
-        string.Create(CultureInfo.GetCultureInfo("es-CO"), $"La versión nueva del convenio rige después del {desde:dd/MM/yyyy}: una versión nunca es retroactiva."),
+        string.Create(FormatoDelProducto.Cultura, $"La versión nueva del convenio rige después del {desde:dd/MM/yyyy}: una versión nunca es retroactiva."),
         new { after = desde });
 
     public static Error SinVersion() => new("Receipts.Agreement.NoCurrentVersion", "El convenio no tiene una versión vigente hoy: revise su vigencia.");
@@ -224,7 +225,7 @@ public static class ErroresDeConvenios
     public static Error ArchivoVacio() => new("Receipts.AgreementFile.Empty", "El archivo no trae pagos.");
 
     public static Error TotalesNoCuadran(int lineasDeclaradas, int lineas, decimal totalDeclarado, decimal total) => new ErrorConDatos("Receipts.AgreementFile.TotalsMismatch",
-        string.Create(CultureInfo.GetCultureInfo("es-CO"),
+        string.Create(FormatoDelProducto.Cultura,
             $"El archivo trae {lineas} pagos por {total:N2} y el aliado informó {lineasDeclaradas} por {totalDeclarado:N2}: el archivo no se carga."),
         new { declaredLines = lineasDeclaradas, lines = lineas, declaredTotal = totalDeclarado, total });
 

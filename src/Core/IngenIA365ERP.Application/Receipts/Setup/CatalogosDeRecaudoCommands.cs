@@ -388,7 +388,7 @@ public sealed class CreateMiscConceptCommandValidator : AbstractValidator<Create
         RuleFor(x => x.MaxAmount).GreaterThan(0).When(x => x.MaxAmount is not null);
         ReglasDelTerceroDeConcepto.Aplicar(this, x => x.ThirdPartyMode, x => x.DefaultThirdPartyPublicId, x => x.SuggestedAmount, x => x.MaxAmount);
         RuleFor(x => x.VatRate).InclusiveBetween(0m, 1m).When(x => x.VatRate is not null)
-            .WithMessage("La tarifa de IVA va como fracción entre 0 y 1 (0,19 es el 19 %).");
+            .WithMessage("La tarifa de IVA va como fracción entre 0 y 1 (0.19 es el 19 %).");
         RuleFor(x => x.AdvanceCreditLineCode).MaximumLength(20).Matches("^[A-Za-z0-9_-]*$")
             .WithMessage("El código de la línea de Cartera va sin espacios (letras, números, guion).");
     }
@@ -491,7 +491,7 @@ public sealed class UpdateMiscConceptCommandValidator : AbstractValidator<Update
         RuleFor(x => x.MaxAmount).GreaterThan(0).When(x => x.MaxAmount is not null);
         ReglasDelTerceroDeConcepto.Aplicar(this, x => x.ThirdPartyMode, x => x.DefaultThirdPartyPublicId, x => x.SuggestedAmount, x => x.MaxAmount);
         RuleFor(x => x.VatRate).InclusiveBetween(0m, 1m).When(x => x.VatRate is not null)
-            .WithMessage("La tarifa de IVA va como fracción entre 0 y 1 (0,19 es el 19 %).");
+            .WithMessage("La tarifa de IVA va como fracción entre 0 y 1 (0.19 es el 19 %).");
         RuleFor(x => x.AdvanceCreditLineCode).MaximumLength(20).Matches("^[A-Za-z0-9_-]*$")
             .WithMessage("El código de la línea de Cartera va sin espacios (letras, números, guion).");
     }

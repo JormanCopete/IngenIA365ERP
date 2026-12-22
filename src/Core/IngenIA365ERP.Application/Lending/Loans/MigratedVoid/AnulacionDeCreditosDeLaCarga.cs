@@ -139,7 +139,7 @@ public sealed class VoidMigratedLoansCommandValidator : AbstractValidator<VoidMi
     public VoidMigratedLoansCommandValidator()
     {
         RuleFor(x => x.LoanPublicIds).NotEmpty().WithMessage("Elija los créditos que se anulan.")
-            .Must(l => l.Count <= 2000).WithMessage("Se anulan a lo sumo 2.000 créditos a la vez.");
+            .Must(l => l.Count <= 2000).WithMessage("Se anulan a lo sumo 2,000 créditos a la vez.");
         RuleForEach(x => x.LoanPublicIds).NotEmpty();
         RuleFor(x => x.Reason).NotEmpty().WithMessage("Diga por qué se anula la carga de estos créditos.").MaximumLength(500);
     }

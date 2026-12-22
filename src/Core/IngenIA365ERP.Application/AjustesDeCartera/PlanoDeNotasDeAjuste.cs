@@ -105,7 +105,7 @@ public static class PlantillaDeNotasDeAjuste
                 Reglas: "Credito, Factura y ConceptoVario: Abonar; Cuenta: Consignar; SaldoAFavor y Anticipo: Crear o Usar; CuentaContable: Debito o Credito",
                 Ejemplo: "Abonar"),
             new(C.Valor, TipoDeValor.Monto, Obligatoria: true, Reglas: "mayor que cero, hasta dos decimales; cada persona cuadra: sus débitos igualan sus créditos (con «Ajustes.CrucesEntrePersonas» en «Sí», basta que cuadre la nota)",
-                Ejemplo: "150000,00"),
+                Ejemplo: "150000.00"),
             new(C.Producto, TipoDeValor.Texto, Largo: 40,
                 Reglas: "Credito: número del crédito; Cuenta: número de la cuenta; Factura: número de la factura; vacío en las demás clases", Ejemplo: "CR-000123"),
             new(C.Concepto, TipoDeValor.Codigo, Largo: 20,

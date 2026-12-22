@@ -204,7 +204,7 @@
                 </label>
                 <label class="campo">Ejercicio * <input class="e-input" type="number" min="2000" @bind="_ejercicio" /></label>
                 <label class="campo">Fondo aprobado en el acta * <input class="e-input" type="number" min="0" step="0.01" @bind="_fondo" /></label>
-                <label class="campo">Porcentaje decidido (en puntos, p. ej. 4,5) <input class="e-input" type="number" min="0" step="0.0001" @bind="_puntos" /></label>
+                <label class="campo">Porcentaje decidido (en puntos, p. ej. 4.5) <input class="e-input" type="number" min="0" step="0.0001" @bind="_puntos" /></label>
                 <label class="campo">o valor total decidido <input class="e-input" type="number" min="0" step="0.01" @bind="_valor" /></label>
                 <label class="campo">Base
                     <select class="e-input" @bind="_base">
@@ -253,7 +253,7 @@
 </PermissionGate>
 
 @code {
-    private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-CO");
+    private static readonly CultureInfo Es = CulturaDelProducto.Cultura;
     private static readonly string[] Permisos = ["Lending.Assembly.Approve"];
 
     private readonly EstadoDeCarga _carga = new(), _detalle = new();

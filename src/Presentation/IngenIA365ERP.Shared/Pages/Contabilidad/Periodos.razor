@@ -507,5 +507,5 @@
         finally { _ocupado = false; }
     }
 
-    private static string Mes(int m) => System.Globalization.CultureInfo.GetCultureInfo("es-CO").DateTimeFormat.GetMonthName(m) is { } n ? char.ToUpperInvariant(n[0]) + n[1..] : m.ToString();
+    private static string Mes(int m) => CulturaDelProducto.Cultura.DateTimeFormat.GetMonthName(m) is { } n ? char.ToUpperInvariant(n[0]) + n[1..] : m.ToString();
 }

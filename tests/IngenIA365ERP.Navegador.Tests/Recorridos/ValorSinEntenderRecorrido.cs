@@ -73,7 +73,7 @@ public sealed class ValorSinEntenderRecorrido(ProductoCompleto producto, ITestOu
         await EscribirAsync(producto, "50000");
         await TeclaAsync("F10");
         await DialogoAbiertoAsync("F10 con el valor corregido");
-        await Expect(Cobro.Locator(".cobro-a-pagar strong")).ToHaveTextAsync("50.000");
+        await Expect(Cobro.Locator(".cobro-a-pagar strong")).ToHaveTextAsync("50,000");
 
         // ---- «Valor del abono»: vacío quiere decir «lo que falta», así que seguir era cobrar completo ----
         await CursorEnAsync(Abono, "F10");
@@ -115,9 +115,9 @@ public sealed class ValorSinEntenderRecorrido(ProductoCompleto producto, ITestOu
         await TeclaAsync("F10");
         var registrado = Pagina.Locator(".e-dialog.e-popup-open.dialogo-pago-registrado");
         await registrado.WaitForAsync();
-        await Expect(registrado).ToContainTextAsync(new Regex(@"Total pagado\s*50\.000"));
-        await Expect(registrado).ToContainTextAsync(new Regex(@"Recibido\s*100\.000"));
-        await Expect(registrado).ToContainTextAsync(new Regex(@"Vueltas\s*50\.000"));
+        await Expect(registrado).ToContainTextAsync(new Regex(@"Total pagado\s*50,000"));
+        await Expect(registrado).ToContainTextAsync(new Regex(@"Recibido\s*100,000"));
+        await Expect(registrado).ToContainTextAsync(new Regex(@"Vueltas\s*50,000"));
         _cobros.Should().ContainSingle(c => c.EndsWith("/confirm"));
         SinErrores();
     }
@@ -209,7 +209,7 @@ public sealed class ValorSinEntenderRecorrido(ProductoCompleto producto, ITestOu
         await EscribirAsync(contado, "450000");
         await siguiente.ClickAsync();
         await Expect(Pagina.Locator("ol.caja-pasos li.activo")).ToHaveTextAsync("2. Revise y cierre");
-        await Expect(Pagina.Locator(".caja-arqueo table.data-grid tbody tr").First).ToContainTextAsync(new Regex(@"450\.000\s*-\d{1,3}\.000"));
+        await Expect(Pagina.Locator(".caja-arqueo table.data-grid tbody tr").First).ToContainTextAsync(new Regex(@"450,000\s*-\d{1,3},000"));
         _cobros.Should().BeEmpty("la caja sigue abierta: el recorrido no la cierra");
         SinErrores();
     }

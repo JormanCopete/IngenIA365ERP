@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Inventory.Cash;
+using IngenIA365ERP.Domain.Common.Text;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -51,7 +52,7 @@ public static class CashMovementReceiptReport
                     {
                         col.Item().PaddingTop(4).Text("Denominaciones").Bold();
                         foreach (var d in m.Denominations)
-                            col.Item().Text($"{CashCountReport.Pesos(d.Value)} × {d.Quantity.ToString(CultureInfo.GetCultureInfo("es-CO"))} = {CashCountReport.Pesos(d.Amount)}");
+                            col.Item().Text($"{CashCountReport.Pesos(d.Value)} × {d.Quantity.ToString(FormatoDelProducto.Cultura)} = {CashCountReport.Pesos(d.Amount)}");
                     }
 
                     col.Item().PaddingTop(30).Row(row =>

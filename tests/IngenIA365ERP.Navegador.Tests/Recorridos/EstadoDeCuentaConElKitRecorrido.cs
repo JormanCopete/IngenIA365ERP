@@ -70,8 +70,8 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         });
         await ListaAsync();
         await Expect(cabecera).ToContainTextAsync($"Documento {documento}");
-        await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3.000.000");
-        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3.000.000");
+        await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3,000,000");
+        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3,000,000");
         await Expect(Kpi("Aportes")).ToHaveTextAsync("0");
         await Expect(Kpi("Ahorros")).ToHaveTextAsync("0");
         await Expect(productos).ToHaveCountAsync(1);
@@ -131,7 +131,7 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         var plan = await DialogoAbiertoAsync("F7 (plan de pagos)");
         await Expect(plan.Locator("tbody tr")).ToHaveCountAsync(36);
         await Expect(plan.Locator("tfoot th").First).ToHaveTextAsync("Total");
-        await Expect(plan.Locator("tfoot")).ToContainTextAsync("3.000.000");
+        await Expect(plan.Locator("tfoot")).ToContainTextAsync("3,000,000");
         await CerrarConEscAsync("Esc en el plan de pagos");
 
         // ---- Enter y el doble clic en el producto abren sus cuotas pendientes ----
@@ -158,7 +158,7 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         var simulacion = await DialogoAbiertoAsync("Ctrl+Alt+S (simular)");
         await simulacion.GetByRole(AriaRole.Button, new() { Name = "Simular" }).ClickAsync();
         await Expect(simulacion.Locator("h4")).ToContainTextAsync("Para cancelar el");
-        await Expect(simulacion.Locator("tfoot th").Last).ToHaveTextAsync("3.000.000");
+        await Expect(simulacion.Locator("tfoot th").Last).ToHaveTextAsync("3,000,000");
         await CerrarConEscAsync("Esc en la simulación");
 
         // ---- La vista: sin guardar no cambia nada; guardada, cambia las columnas y los centavos ----
@@ -168,7 +168,7 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         await TeclaAsync("F9");
         var credito = await DialogoAbiertoAsync("F9 (abrir el producto)");
         await Expect(credito.Locator(".e-dlg-content")).ToContainTextAsync("Deudor: Consulta Desembolso");
-        await Expect(credito.Locator(".e-dlg-content")).ToContainTextAsync("3.000.000,00 COP");
+        await Expect(credito.Locator(".e-dlg-content")).ToContainTextAsync("3,000,000.00 COP");
         await CapturaDeAsync(credito, "credito-por-dentro", Fechas(credito));
         await CerrarConEscAsync("Esc en el crédito");
         (await Pagina.TitleAsync()).Should().StartWith("Estado de cuenta");
@@ -256,8 +256,8 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         await ListaAsync();
 
         // ---- 2026-12-17 (pedido del dueño): el total para cancelar lleva los aportes pendientes y dice cuánto es de cada uno ----
-        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3.020.000");
-        await Expect(Pagina.Locator(".kpi-card.destacada")).ToContainTextAsync("Créditos 3.000.000 + aportes 20.000");
+        await Expect(Kpi("Total para cancelar")).ToHaveTextAsync("3,020,000");
+        await Expect(Pagina.Locator(".kpi-card.destacada")).ToContainTextAsync("Créditos 3,000,000 + aportes 20,000");
         await Expect(Pagina.Locator(".conceptos-de-cuenta")).ToContainTextAsync("Cuotas de aportes pendientes");
         await CapturaAsync("con-aportes", [Pagina.Locator(".cabecera-de-persona .texto-apoyo"), .. Fechas(Pagina.Locator(".erp-content"))]);
 
@@ -278,7 +278,7 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         await Expect(dialogo.Locator(".e-dlg-header")).ToContainTextAsync("Cuotas pendientes · Aportes de prueba AP-000001");
         await Expect(dialogo.Locator("tbody tr")).ToHaveCountAsync(2);
         await Expect(dialogo.Locator("tbody tr").First).ToContainTextAsync("Pagada en parte · vencida");
-        (await dialogo.Locator("tfoot th").AllInnerTextsAsync()).Should().Equal("Total", "", "", "70.000", "60.000", "10.000", "15.000", "55.000", "");
+        (await dialogo.Locator("tfoot th").AllInnerTextsAsync()).Should().Equal("Total", "", "", "70,000", "60,000", "10,000", "15,000", "55,000", "");
         await CerrarConEscAsync("Esc en las cuotas de la cuenta");
         await TeclaAsync("F4");
         dialogo = await DialogoAbiertoAsync("F4 en la cuenta");
@@ -292,10 +292,10 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
         await Expect(dialogo.Locator("tbody tr")).ToHaveCountAsync(3);
         var celdas = (await dialogo.Locator("tbody tr").AllInnerTextsAsync()).Select(f => f.Split('\t').Select(c => c.Trim()).ToArray()).ToList();
         celdas[0][2].Should().Be("Saldo inicial");
-        celdas[0][7].Should().Be("70.000");
-        celdas[1][4].Should().Be("60.000", "lo que entra es crédito");
-        celdas[2][3].Should().Be("10.000", "lo que sale es débito");
-        celdas[2][7].Should().Be("120.000");
+        celdas[0][7].Should().Be("70,000");
+        celdas[1][4].Should().Be("60,000", "lo que entra es crédito");
+        celdas[2][3].Should().Be("10,000", "lo que sale es débito");
+        celdas[2][7].Should().Be("120,000");
         await CerrarConEscAsync("Esc en los movimientos de la cuenta");
 
         // ---- Las secciones de la persona ----
@@ -333,7 +333,7 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
             await vista.GetByText("Ver centavos").ClickAsync();
             await vista.GetByRole(AriaRole.Button, new() { Name = "Cancelar" }).ClickAsync();
             await vista.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
-            await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3.000.000");
+            await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3,000,000");
 
             await Pagina.Locator(".page-header").GetByRole(AriaRole.Button, new() { Name = "Vista" }).ClickAsync();
             vista = await DialogoAbiertoAsync("Vista (con el ratón)");
@@ -341,8 +341,8 @@ public sealed class EstadoDeCuentaConElKitRecorrido(ProductoCompleto producto, I
             await vista.Locator(".rejilla-checks .e-checkbox-wrapper:has(.e-check)").First.ClickAsync();
             await vista.GetByRole(AriaRole.Button, new() { Name = "Guardar" }).ClickAsync();
             await vista.WaitForAsync(new() { State = WaitForSelectorState.Hidden });
-            await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3.000.000,00");
-            await Expect(productos.First).ToContainTextAsync("3.000.000,00");
+            await Expect(Kpi("Saldo de créditos")).ToHaveTextAsync("3,000,000.00");
+            await Expect(productos.First).ToContainTextAsync("3,000,000.00");
             await Expect(titulos).ToHaveCountAsync(antes.Count - 1);
 
             // 2026-12-17: en la hoja vertical de fábrica no cabe otra columna ancha; en la horizontal, sí.

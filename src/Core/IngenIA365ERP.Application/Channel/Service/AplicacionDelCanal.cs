@@ -4,6 +4,7 @@ using IngenIA365ERP.Application.Common.Integration.Lending;
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Receipts.BankItems;
 using IngenIA365ERP.Application.Receipts.Common;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Channel;
 using IngenIA365ERP.Domain.Entities.Core;
 using IngenIA365ERP.Domain.Entities.Receipts.Operations;
@@ -136,7 +137,7 @@ public sealed class AplicacionDelCanal(
         if (enRevision)
         {
             await alertas.LevantarAsync(new AlertaALevantar(TiposDeAlerta.CanalPagoEnRevision, "Pago en línea en revisión",
-                $"El pago en línea {p.Reference} por {p.Total.ToString("N0", CultureInfo.GetCultureInfo("es-CO"))} pesos quedó en revisión: {aviso.OutcomeReason}",
+                $"El pago en línea {p.Reference} por {p.Total.ToString("N0", FormatoDelProducto.Cultura)} pesos quedó en revisión: {aviso.OutcomeReason}",
                 "ChannelPaymentNotice", aviso.PublicId, DedupKey: $"Canal.PagoEnRevision:{aviso.PublicId:N}", ModuloDeOrigen: "Channel",
                 ScopeBranchPublicId: await db.Branches.AsNoTracking().Where(b => b.Id == convenio.BranchId).Select(b => (Guid?)b.PublicId).FirstOrDefaultAsync(ct)), ct);
         }

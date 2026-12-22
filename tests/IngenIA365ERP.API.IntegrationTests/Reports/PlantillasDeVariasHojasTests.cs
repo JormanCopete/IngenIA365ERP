@@ -115,8 +115,8 @@ public class PlantillasDeVariasHojasTests
     [Fact]
     public void Los_exportadores_respetan_cantidad_y_costo()
     {
-        ExportadorDeTablas.Texto(12.5m, TipoDeColumna.Cantidad).Should().Be("12,5000");
-        ExportadorDeTablas.Texto(1.5m, TipoDeColumna.Costo).Should().Be("1,500000");
+        ExportadorDeTablas.Texto(12.5m, TipoDeColumna.Cantidad).Should().Be("12.5000");
+        ExportadorDeTablas.Texto(1.5m, TipoDeColumna.Costo).Should().Be("1.500000");
         ExportadorDeTablas.FormatoNumerico(TipoDeColumna.Cantidad).Should().Be("#,##0.0000");
         ExportadorDeTablas.FormatoNumerico(TipoDeColumna.Costo).Should().Be("#,##0.000000");
     }

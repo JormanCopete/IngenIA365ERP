@@ -1,5 +1,6 @@
 using System.Globalization;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Common.Text;
 using IngenIA365ERP.Domain.Entities.Lending.Operations;
 
 namespace IngenIA365ERP.Application.Lending.Disbursements;
@@ -123,7 +124,7 @@ public static class ErroresDeDesembolso
 
     public static Error ResultadoInvalido(string motivo, object datos, string mensaje) => new ErrorConDatos(CodigoResultadoInvalido, mensaje, datos);
 
-    public static string Pesos(decimal valor) => "$" + valor.ToString("#,##0.##", CultureInfo.GetCultureInfo("es-CO"));
+    public static string Pesos(decimal valor) => "$" + valor.ToString("#,##0.##", FormatoDelProducto.Cultura);
 
-    private static string Pct(decimal fraccion) => (fraccion * 100m).ToString("0.##", CultureInfo.GetCultureInfo("es-CO")) + " %";
+    private static string Pct(decimal fraccion) => (fraccion * 100m).ToString("0.##", FormatoDelProducto.Cultura) + " %";
 }
