@@ -20,6 +20,7 @@ namespace IngenIA365ERP.Application.Identity.Profile.Preferencias;
 /// <param name="BalanceDePruebaPresentacion">2026-11-29: debito-credito | naturaleza, cómo muestra los saldos el balance de prueba.</param>
 /// <param name="LibroAuxiliarTamanoDeLetra">2026-12-21: pequena | normal | grande | muy-grande, la letra de las tablas del libro auxiliar.</param>
 /// <param name="VistaDelComprobante">2026-12-21: columnas, detalle y tamaños de la ventana del comprobante contable.</param>
+/// <param name="PresentacionContable">2026-12-21: unidad, acumulado y comparación de los informes contables.</param>
 /// <param name="ImpresionReciboCaja">2026-11-23: preguntar | tirilla | carta, cómo imprime la caja el recibo al confirmarlo.</param>
 public sealed record PreferenciasUsuarioDto(
     string? Tema,
@@ -43,7 +44,11 @@ public sealed record PreferenciasUsuarioDto(
     IReadOnlyList<VistaGuardadaDto>? VistasAuxiliarPorUsuario = null,
     bool LibroAuxiliarMovimientosPorCuenta = false,
     string LibroAuxiliarTamanoDeLetra = "normal",
-    VistaDelComprobanteDto? VistaDelComprobante = null);
+    VistaDelComprobanteDto? VistaDelComprobante = null,
+    PresentacionContableDto? PresentacionContable = null);
+
+/// <summary>2026-12-21: cómo lee el usuario los informes contables (valores de <c>UnidadDeInforme</c> y <c>ComparacionDeInforme</c>).</summary>
+public sealed record PresentacionContableDto(string Unidad, bool Acumulado, string Comparar, string CompararEstados);
 
 /// <summary>2026-12-21: cómo ve el usuario la ventana del comprobante contable. Sin columnas = automático.</summary>
 public sealed record VistaDelComprobanteDto(IReadOnlyList<string> Columnas, string Detalle, string AnchoDeCampos, string TamanoDeLetra, string TamanoDeBotones);

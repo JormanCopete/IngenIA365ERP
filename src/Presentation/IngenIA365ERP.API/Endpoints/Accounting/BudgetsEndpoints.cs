@@ -86,7 +86,7 @@ public class BudgetsEndpoints : ICarterModule
         group.MapGet("/execution", async ([AsParameters] AccountingReportsEndpoints.FiltrosQuery q, int? year, int? month, ISender sender, IDateTimeService clock, CancellationToken ct) =>
             {
                 var hoy = DateOnly.FromDateTime(clock.UtcNow);
-                var consulta = new BudgetExecutionQuery(year ?? hoy.Year, month ?? hoy.Month, q.ToFiltros());
+                var consulta = new PresentedReportQuery(VistaContable.Presupuesto, q.ToFiltros(), f => new BudgetExecutionQuery(year ?? hoy.Year, month ?? hoy.Month, f));
                 return await EntregaDeInformes.EntregarAsync(await sender.Send(consulta, ct), q.Format, "ejecucion-presupuestal");
             })
             .WithName("Accounting_Budgets_Execution")

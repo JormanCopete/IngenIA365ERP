@@ -62,9 +62,9 @@ else
         else
         {
             var visibles = Visibles(Tabla);
-            var conSeccion = Tabla.Filas.Any(f => f.Seccion is not null);
+            var conSeccion = !Tabla.Gerencial && Tabla.Filas.Any(f => f.Seccion is not null);
             <div class="tabla-desplazable @(Incrustada && visibles.Count <= ColumnasDeTablaAngosta ? "angosta" : "")">
-                <table class="data-grid @(FilasClicables ? "filas-clicables" : "")">
+                <table class="data-grid @(FilasClicables ? "filas-clicables" : "") @(Tabla.Gerencial ? "gerencial" : "")">
                     <thead>
                         <tr>
                             @if (conSeccion) { <th>Sección</th> }
@@ -78,6 +78,11 @@ else
                             var fila = f;
                             var clicable = FilasClicables && (EsClicable is null || EsClicable(fila));
                             var marcada = ReferenceEquals(fila, _elegida ?? FilaMarcada);
+                            @if (Tabla.Gerencial && fila.Seccion is not null && fila.Seccion != seccionAnterior)
+                            {
+                                <tr class="titulo-de-seccion"><th colspan="@visibles.Count" scope="rowgroup">@fila.Seccion</th></tr>
+                            }
+                            @if (Tabla.Gerencial) { seccionAnterior = fila.Seccion; }
                             <tr class="@(fila.Resaltada ? "resaltada" : "") @(clicable ? "clicable" : "") @(marcada ? "fila-seleccionada" : "")"
                                 @onclick="@(() => ElegirAsync(fila, clicable))"
                                 role="@(clicable ? "button" : null)" tabindex="@(clicable ? 0 : null)"

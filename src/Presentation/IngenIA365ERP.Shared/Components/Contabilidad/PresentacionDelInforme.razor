@@ -1,0 +1,58 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+
+@* 2026-12-21 (pedido del dueño): cómo se lee un informe contable, igual en «Estados financieros» y en «Informes contables»: en pesos, miles o
+   millones; del rango o acumulado del año, y comparado con otro período. Cada cambio se aplica de una vez, sin «Consultar»; con «Otro período», al
+   completar las fechas. Lo que el informe no admite no se muestra. *@
+<div class="toolbar presentacion-del-informe" role="group" aria-label="Presentación del informe">
+    <label class="campo">Valores en
+        <select class="e-input" value="@(Modelo.Unit ?? PresentacionContable.Pesos)" @onchange="@(e => CambiarAsync(() => Modelo.Unit = e.Value?.ToString()))">
+            @foreach (var (valor, texto) in PresentacionContable.Unidades) { <option value="@valor">@texto</option> }
+        </select>
+    </label>
+    @if (MostrarAcumulado)
+    {
+        <label class="campo">Cifras
+            <select class="e-input" value="@(Modelo.Accumulated ? Acumulado : DelRango)" @onchange="@(e => CambiarAsync(() => Modelo.Accumulated = e.Value?.ToString() == Acumulado))">
+                <option value="@DelRango">Del rango elegido</option>
+                <option value="@Acumulado">Acumuladas del año</option>
+            </select>
+        </label>
+    }
+    @if (MostrarComparacion)
+    {
+        <label class="campo">Comparar con
+            <select class="e-input" value="@(Modelo.Compare ?? PresentacionContable.SinComparar)" @onchange="@(e => CambiarAsync(() => Modelo.Compare = e.Value?.ToString()))">
+                @foreach (var (valor, texto) in PresentacionContable.Comparaciones) { <option value="@valor">@texto</option> }
+            </select>
+        </label>
+        @if (Modelo.Compare == PresentacionContable.OtroPeriodo)
+        {
+            @if (!SoloHasta)
+            {
+                <label class="campo">Comparar desde <input class="e-input" type="date" value="@(Modelo.CompareFrom?.ToString("yyyy-MM-dd"))" @onchange="@(e => CambiarAsync(() => Modelo.CompareFrom = Fecha(e)))" /></label>
+            }
+            <label class="campo">@(SoloHasta ? "Comparar al" : "Comparar hasta") <input class="e-input" type="date" value="@(Modelo.CompareTo?.ToString("yyyy-MM-dd"))" @onchange="@(e => CambiarAsync(() => Modelo.CompareTo = Fecha(e)))" /></label>
+        }
+    }
+</div>
+
+@code {
+    private const string DelRango = "rango", Acumulado = "acumulado";
+
+    [Parameter, EditorRequired] public FiltrosDeInformeModelo Modelo { get; set; } = new();
+    [Parameter] public bool MostrarAcumulado { get; set; } = true;
+    [Parameter] public bool MostrarComparacion { get; set; } = true;
+    /// <summary>El informe es a una fecha de corte.</summary>
+    [Parameter] public bool ALaFecha { get; set; }
+    [Parameter] public EventCallback AlCambiar { get; set; }
+
+    private static DateOnly? Fecha(Microsoft.AspNetCore.Components.ChangeEventArgs e) => DateOnly.TryParse(e.Value?.ToString(), out var d) ? d : null;
+
+    private bool SoloHasta => ALaFecha || (MostrarAcumulado && Modelo.Accumulated);
+
+    private Task CambiarAsync(System.Action cambio)
+    {
+        cambio();
+        return MostrarComparacion && PresentacionContable.FaltanFechas(Modelo, SoloHasta) ? Task.CompletedTask : AlCambiar.InvokeAsync();
+    }
+}
