@@ -204,6 +204,8 @@ Al pasar a otra línea, la segunda línea se va con el cursor: cada línea ya di
 
 El botón **Columnas** deja elegir otras columnas, poner el detalle en la línea u ocultarlo, y **Volver a lo automático**. Cuenta, Débito y Crédito siempre se ven. Una columna oculta vuelve a salir si la cuenta la exige, si tiene un error o si ya lleva un dato distinto del propuesto.
 
+**Saldos a la vista (desde el 2026-12-22).** Al pasar a otra línea, la grilla baja hasta mostrar también los saldos que van debajo de ella.
+
 **Tamaño (desde el 2026-12-21).** El botón **Tamaño** cambia por separado el ancho de los campos, el texto y los botones de abajo, en cinco pasos de «muy pequeño» a «muy grande». Sólo cambia esta ventana. Las columnas y los tamaños se guardan por usuario.
 
 Los pasos y la ayuda de la derecha van ocultos. **Pasos y ayuda** los muestra, y el equipo lo recuerda. Los soportes se adjuntan desde el botón **Soportes** del pie.
