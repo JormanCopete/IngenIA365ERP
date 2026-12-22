@@ -24,6 +24,13 @@ public static class FiltrosPorVista
     /// <summary>2026-11-29: la presentación de los saldos, «sólo saldos contrarios» y «cuentas sin saldo» son del balance de prueba.</summary>
     public static bool MuestraOpcionesDeBalance(string vista) => vista == ContabilidadClient.Vistas.BalanceDePrueba;
 
+    /// <summary>2026-12-21: los informes a una fecha de corte ya son acumulados; el inventario de activos es a hoy.</summary>
+    public static bool MuestraAcumulado(string vista) => !EsALaFecha(vista) && vista != ContabilidadClient.Vistas.Activos;
+
+    public static bool MuestraComparacion(string vista) => vista != ContabilidadClient.Vistas.Activos;
+
+    public static bool EsALaFecha(string vista) => vista is ContabilidadClient.Vistas.SituacionFinanciera or ContabilidadClient.Vistas.DocumentosPendientes;
+
     /// <summary>Valor de la preferencia guardada (<c>debito-credito</c> | <c>naturaleza</c>) a valor de la API, y al revés.</summary>
     public static string PresentacionDesdePreferencia(string? preferencia) => preferencia == "naturaleza" ? "nature" : "debit-credit";
 

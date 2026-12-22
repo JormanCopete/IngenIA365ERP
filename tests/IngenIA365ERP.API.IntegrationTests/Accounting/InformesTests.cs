@@ -400,4 +400,49 @@ public class InformesTests(CentralIdentityApiFixture fx)
         var porCruce = await InformeAsync(http, admin, $"pending-documents?crossDocument={Uri.EscapeDataString($"FC|{numero}")}");
         porCruce.Filas.Should().ContainSingle().Which.Should().Match<JsonElement>(f => porCruce.Texto(f, "Número") == numero);
     }
+
+    /// <summary>
+    /// 2026-12-21: cada informe, contra la base de verdad, en miles, acumulado, comparado con el período anterior y con el diseño del archivo; y los
+    /// tres archivos con esas mismas opciones.
+    /// </summary>
+    [Theory]
+    [InlineData("trial-balance", "comparativo")]
+    [InlineData("trial-balance-detailed", "comparativo")]
+    [InlineData("account-balances?accountFrom=11", "comparativo")]
+    [InlineData("general-ledger", "comparativo")]
+    [InlineData("pending-documents", "comparativo")]
+    [InlineData("daily-average?accountPublicId={cuentaCajaPrincipal}", "comparativo")]
+    [InlineData("withholdings", "comparativo")]
+    [InlineData("vat", "comparativo")]
+    [InlineData("financial-position", "comparativo")]
+    [InlineData("income-statement", "comparativo")]
+    [InlineData("equity-changes", "comparativo")]
+    [InlineData("cash-flow", "comparativo")]
+    [InlineData("journal", "bloque")]
+    [InlineData("voucher-list", "bloque")]
+    [InlineData("assets", null)]
+    [InlineData("ledger", null)]
+    public async Task Todos_los_informes_se_leen_en_miles_acumulados_y_comparados(string vista, string? comparacion)
+    {
+        var ctx = await PrepararAsync(fx);
+        using var http = fx.CreateClient();
+        var ruta = vista.Replace("{cuentaCajaPrincipal}", ctx.CuentaCajaPrincipal.ToString());
+        ruta += (ruta.Contains('?') ? "&" : "?") + "from=2026-09-01&to=2026-09-30&unit=thousands&accumulated=true&compare=previous-period";
+
+        var t = await GetAsync(http, ctx.TokenAdmin, $"/api/reports/accounting/{ruta}&executive=true");
+        t.GetProperty("gerencial").GetBoolean().Should().BeTrue();
+        t.GetProperty("encabezado").EnumerateArray().Should().Contain(d => d.GetProperty("valor").ToString() == "Miles de pesos");
+        var columnas = t.GetProperty("columnas").EnumerateArray().ToList();
+        columnas.Should().NotContain(c => c.GetProperty("tipo").GetString() == "MontoContable");
+        t.GetProperty("filas").EnumerateArray().Should().OnlyContain(f => f.GetProperty("valores").GetArrayLength() == columnas.Count);
+        columnas.Any(c => c.GetProperty("clave").GetString() == "comparativo").Should().Be(comparacion == "comparativo");
+        t.GetProperty("bloques").GetArrayLength().Should().Be(comparacion == "bloque" ? 1 : 0);
+
+        foreach (var (formato, _, firma) in Formatos)
+        {
+            var resp = await EnviarAsync(http, ctx.TokenAdmin, HttpMethod.Get, $"/api/reports/accounting/{ruta}&format={formato}", null);
+            resp.StatusCode.Should().Be(HttpStatusCode.OK, formato);
+            (await resp.Content.ReadAsByteArrayAsync()).Take(firma.Length).Should().Equal(firma);
+        }
+    }
 }

@@ -8,12 +8,12 @@
 @inject INotificationService Notification
 @inject NavigationManager Navigation
 @inject DescargaDeArchivos Descargas
+@inject PreferenciasClient Preferencias
 
 <PageTitle>Estados financieros - IngenIA365ERP</PageTitle>
 
 @* Feature 009 E2, US5 (FR-047): los cuatro estados por rubro NIIF —situación financiera a una
-   fecha con comparativo al mismo día del año anterior, resultados del rango con el mismo rango
-   un año antes, cambios en el patrimonio y flujo de efectivo (indirecto)—. Se calculan siempre
+   fecha, resultados del rango, cambios en el patrimonio y flujo de efectivo (indirecto)—. Se calculan siempre
    desde los movimientos contabilizados (FR-046, no hay saldos guardados); el cierre entra sólo
    si se pide. El Centro de Reportes llega con `?estado=esf|eri|ecp|efe`. *@
 <PermissionGate Required="Accounting.Reports.View" MostrarAviso="true">
@@ -41,8 +41,11 @@
     </div>
 
     <FiltrosDeInforme Modelo="@_filtros" Aplicar="@AplicarAsync" Ocupado="@_carga.Activa"
-                      SoloFechaDeCorte="@(_estado == "esf")" MostrarCuenta="false" MostrarTercero="false" MostrarDocumentoCruce="false"
+                      SoloFechaDeCorte="@(_estado == "esf" || _filtros.Accumulated)" MostrarCuenta="false" MostrarTercero="false" MostrarDocumentoCruce="false"
                       MostrarComprobante="false" MostrarNivel="false" MostrarIncluirCierre="true" />
+
+    <PresentacionDelInforme Modelo="@_filtros" MostrarAcumulado="@FiltrosPorVista.MuestraAcumulado(VistaActual)" ALaFecha="@FiltrosPorVista.EsALaFecha(VistaActual)"
+                            AlCambiar="@CambiarPresentacionAsync" />
 
     <p class="texto-tenue">@Descripcion(_estado)</p>
 
@@ -61,8 +64,8 @@
     /// <summary>Clave en la URL, nombre, vista de la API y descripción.</summary>
     private static readonly (string Clave, string Nombre, string Vista, string Descripcion)[] Estados =
     [
-        ("esf", "Situación financiera", ContabilidadClient.Vistas.SituacionFinanciera, "Activo, pasivo y patrimonio por rubro NIIF a la fecha de corte, con el resultado del ejercicio en el patrimonio y el comparativo al mismo día del año anterior. Las cuentas de orden van aparte, al final."),
-        ("eri", "Resultados", ContabilidadClient.Vistas.Resultados, "Ingresos, costos y gastos del rango por rubro NIIF con los subtotales (utilidad bruta, resultado operacional, antes de impuestos, del ejercicio) y el comparativo del mismo rango un año antes."),
+        ("esf", "Situación financiera", ContabilidadClient.Vistas.SituacionFinanciera, "Activo, pasivo y patrimonio por rubro NIIF a la fecha de corte, con el resultado del ejercicio en el patrimonio. Es acumulado por naturaleza. Las cuentas de orden van aparte, al final."),
+        ("eri", "Resultados", ContabilidadClient.Vistas.Resultados, "Ingresos, costos y gastos del rango por rubro NIIF con los subtotales (utilidad bruta, resultado operacional, antes de impuestos, del ejercicio)."),
         ("ecp", "Cambios en el patrimonio", ContabilidadClient.Vistas.CambiosEnElPatrimonio, "Por cada rubro del patrimonio: saldo al inicio del rango, aumentos, disminuciones y saldo final."),
         ("efe", "Flujo de efectivo", ContabilidadClient.Vistas.FlujoDeEfectivo, "Método indirecto: resultado del rango más ajustes no monetarios y variaciones por actividad (operación, inversión, financiación); la suma cuadra con la variación del efectivo."),
     ];
@@ -86,7 +89,9 @@
         _filtros = FiltrosDeInformeModelo.DesdeQuery(new Uri(Navigation.Uri).Query);
         _filtros.To ??= DateOnly.FromDateTime(DateTime.Today);
         _filtros.From ??= new DateOnly(_filtros.To.Value.Year, 1, 1);
-        _aplicados = _filtros.Copia();
+        var preferencias = await Preferencias.LeerDelServidorAsync();
+        PresentacionContable.Recordar(_filtros, preferencias.IsSuccess ? preferencias.Value?.PresentacionContable : null, estados: true);
+        _aplicados = PresentacionContable.Con(_filtros, _filtros);
         await CargarAsync();
     }
 
@@ -100,8 +105,16 @@
 
     private async Task AplicarAsync(FiltrosDeInformeModelo f)
     {
-        _aplicados = f;
+        _aplicados = PresentacionContable.Con(f, f);
         await CargarAsync();
+    }
+
+    /// <summary>La unidad, el acumulado y la comparación se ven de una vez, sobre los filtros ya consultados, y se recuerdan.</summary>
+    private async Task CambiarPresentacionAsync()
+    {
+        _aplicados = PresentacionContable.Con(_aplicados, _filtros);
+        await CargarAsync();
+        await Preferencias.EstablecerAsync(PresentacionContable.Preferencias(_filtros, estados: true));
     }
 
     private async Task CargarAsync()
@@ -142,11 +155,10 @@
     private Task AbrirAuxiliarAsync(FilaReporteDto fila)
     {
         if (Destino(fila) is not { } rubro) return Task.CompletedTask;
-        var f = _aplicados.Copia();
-        f.NiifItem = rubro;
         // El ESF es acumulado desde el inicio: el auxiliar arranca en enero del año de corte. El ERI
-        // es del rango, y el rango se conserva.
-        if (_estado == "esf") f.From = new DateOnly((f.To ?? DateOnly.FromDateTime(DateTime.Today)).Year, 1, 1);
+        // es del rango, y el rango se conserva salvo que esté acumulado.
+        var f = PresentacionContable.ParaElLibro(_aplicados, desdeEnero: _estado == "esf" || _aplicados.Accumulated);
+        f.NiifItem = rubro;
         Navigation.NavigateTo($"/contabilidad/libro-auxiliar?{f.ToQuery()}");
         return Task.CompletedTask;
     }
