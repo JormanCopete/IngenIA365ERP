@@ -1,0 +1,25 @@
+@* 2026-12-21 (pedido del dueño): un solo botón «Exportar»; al pulsarlo ofrece Excel, PDF y Word a su lado y se recoge al elegir. *@
+<SfButton type="button" CssClass="e-outline" IconCss="@(_abierto ? "e-icons e-chevron-right" : "e-icons e-download")" Disabled="@Deshabilitado"
+          OnClick="@(() => _abierto = !_abierto)" aria-expanded="@(_abierto ? "true" : "false")">Exportar</SfButton>
+@if (_abierto)
+{
+    @foreach (var (formato, nombre) in Formatos)
+    {
+        <SfButton @key="formato" type="button" CssClass="e-flat" Disabled="@Deshabilitado" OnClick="@(() => ElegirAsync(formato))">@nombre</SfButton>
+    }
+}
+
+@code {
+    private static readonly (string Formato, string Nombre)[] Formatos = [("xlsx", "Excel"), ("pdf", "PDF"), ("docx", "Word")];
+    private bool _abierto;
+
+    [Parameter] public bool Deshabilitado { get; set; }
+    /// <summary>El formato elegido: <c>xlsx</c>, <c>pdf</c> o <c>docx</c>.</summary>
+    [Parameter] public EventCallback<string> Exportar { get; set; }
+
+    private async Task ElegirAsync(string formato)
+    {
+        _abierto = false;
+        await Exportar.InvokeAsync(formato);
+    }
+}

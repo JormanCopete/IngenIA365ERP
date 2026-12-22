@@ -1,0 +1,20 @@
+@using Microsoft.Extensions.Logging
+@inject ILogger<MarcaDeFila> Registro
+@* 2026-12-21 (libro auxiliar): va dentro de la fila por la que se había entrado. Al pintarse toma el foco, que lleva la fila a la vista dentro de
+   la tabla y deja el teclado ahí; no se ve, y el lector de pantalla la dice. *@
+<span class="marca-de-fila" tabindex="-1" @ref="_marca">Última fila abierta</span>
+
+@code {
+    private ElementReference _marca;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try { await _marca.FocusAsync(); }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException)
+        {
+            // La fila ya no está (se cambió de página o de nivel mientras tanto) o se cerró la ventana: no hay nada que traer a la vista.
+            Registro.LogDebug(ex, "No se pudo llevar la vista a la última fila abierta.");
+        }
+    }
+}

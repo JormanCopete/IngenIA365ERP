@@ -121,6 +121,12 @@ public sealed record TablaExportable(
     /// </summary>
     public IReadOnlyList<PasoDelCamino> Camino { get; init; } = [];
 
+    /// <summary>
+    /// 2026-12-21, libro auxiliar: las cifras que resumen lo que se ve (saldo inicial, débitos, créditos, saldo final), para la pantalla. Los
+    /// archivos no las pintan: ya van en la fila de totales. Vacío en los demás informes.
+    /// </summary>
+    public IReadOnlyList<DatoDeEncabezado> Resumen { get; init; } = [];
+
     /// <summary>Cuándo se generó, en hora local, para el pie del PDF. Nulo en los demás informes.</summary>
     public DateTimeOffset? GeneradoEl { get; init; }
 

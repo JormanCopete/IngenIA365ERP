@@ -1694,6 +1694,36 @@ input[type="checkbox"], input[type="radio"] {
 .letra-libro-muy-grande .data-grid th, .letra-libro-muy-grande .tabla-informe .e-grid .e-headercell .e-headertext { font-size: calc(17px * var(--escala)); }
 [class^="letra-libro-"] .tabla-informe .e-grid .e-rowcell.e-rightalign { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 
+/* 2026-12-21, el diseño del libro auxiliar: el camino se queda arriba al desplazar; la tabla se desplaza por dentro, con su encabezado y sus
+   totales a la vista, y sus filas van más juntas. */
+.libro-camino { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+    gap: var(--gap-xs) var(--gap-md); padding: var(--pad-xs) 0; background: var(--superficie-0); }
+.libro-camino-pasos { flex: 1 1 24rem; min-width: 0; }
+.libro-camino .texto-apoyo { margin: 0; }
+.saldos-del-libro { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--gap-sm); margin: var(--gap-sm) 0; }
+.saldos-del-libro .kpi-card { align-items: flex-end; padding: var(--pad-xs) var(--pad-md); }
+.saldos-del-libro .kpi-value { font-size: var(--texto-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.saldos-del-libro .saldo-destacado { border-color: var(--acento); background: var(--acento-suave); }
+.filtros-aplicados { display: flex; flex-wrap: wrap; gap: var(--gap-xs); }
+.libro-auxiliar .tabla-desplazable { max-height: max(18rem, calc(100vh - 25rem)); overflow: auto; }
+.libro-auxiliar .data-grid th, .libro-auxiliar .data-grid td { padding: var(--pad-xs) var(--pad-sm); }
+/* Un píxel sobre el marco: el borde compartido de las celdas dejaba ver un hilo de la fila que pasa por debajo. */
+.libro-auxiliar .data-grid th { top: -1px; z-index: 2; }
+.libro-auxiliar .data-grid tfoot td { position: sticky; bottom: -1px; z-index: 2; background: var(--superficie-0); }
+.libro-auxiliar .tabla-informe .e-gridcontent .e-content { max-height: max(18rem, calc(100vh - 25rem)); overflow-y: auto !important; scrollbar-gutter: stable; }
+.libro-auxiliar .tabla-informe .e-gridheader .e-headercontent { scrollbar-gutter: stable; }
+.libro-auxiliar .tabla-informe .e-grid .e-rowcell { padding-top: var(--pad-xs); padding-bottom: var(--pad-xs); }
+/* En pantallas angostas el camino no se queda fijo (taparía media pantalla) y la letra va en una fila. */
+@media (max-width: 768px) {
+    .libro-camino { position: static; }
+    .libro-camino-pasos { flex-basis: 100%; }
+    .toolbar.letra-del-libro > * { flex: 0 0 auto; }
+}
+.tabla-informe .e-row.informe-marcada > td:first-child { box-shadow: inset 4px 0 0 var(--acento); }
+/* La fila por la que se había entrado: no se ve, pero toma el foco y la trae a la vista sin quedar tapada por el encabezado ni los totales. */
+.marca-de-fila { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; scroll-margin-block: 5rem; }
+tr:has(.marca-de-fila) > td { position: relative; }
+
 /* La pantalla ocupa el alto visible: el contenido se desplaza por dentro y la barra de botones queda siempre abajo. */
 .pantalla-con-barra {
     display: flex;

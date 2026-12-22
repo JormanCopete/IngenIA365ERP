@@ -1,0 +1,16 @@
+@using IngenIA365ERP.Shared.Services.Reportes
+@* 2026-12-21 (pedido del dueño): las cifras de lo que se está viendo en el libro auxiliar. Las calcula el servidor; donde las cuentas mezclan
+   naturalezas sólo manda débitos y créditos, porque sus saldos no se suman. *@
+@if (Saldos.Count > 0)
+{
+    <div class="saldos-del-libro" role="group" aria-label="Saldos de lo que se está viendo">
+        @foreach (var s in Saldos)
+        {
+            <div class="kpi-card @(s.Destacado ? "saldo-destacado" : "")"><span class="kpi-label">@s.Etiqueta</span><span class="kpi-value">@s.Texto</span></div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<DatoDeEncabezadoDto> Saldos { get; set; } = [];
+}
