@@ -61,8 +61,12 @@ public sealed class BorradorDeCompra(
     VinculosDeCompra vinculos,
     ContextoDeCompraDirecta compraDirecta,
     RecepcionContraOrden contraOrden,
-    CostosAdicionalesDeCompra? costos = null) : IBorradorDeGrupo
+    CostosAdicionalesDeCompra? costos = null,
+    ConsumoDeFacturasAnteriores? anteriores = null) : IBorradorDeGrupo
 {
+    /// <summary>Feature 039: lo que se consume de las facturas anteriores del proveedor.</summary>
+    private readonly ConsumoDeFacturasAnteriores _anteriores = anteriores ?? new ConsumoDeFacturasAnteriores(db);
+
     public DocumentClassGroup Grupo => DocumentClassGroup.Purchases;
 
     // -------------------------------------------------------------------------------------------- preparar --
@@ -122,6 +126,18 @@ public sealed class BorradorDeCompra(
                 return Falla(ErroresDeCompras.CampoNoAdmitido(l.UnitPrice is not null ? "lines.unitPrice" : "lines.discount", clase));
             if (esSolicitud && l.Origen is not null) return Falla(ErroresDeCompras.CampoNoAdmitido("lines.sourceLinePublicId", clase));
 
+            if (l.PriorInvoiceLinePublicId is { } anterior)
+            {
+                // Feature 039: contra una factura anterior sólo hay devolución y nota crédito, y no se mezcla con un origen del ERP.
+                if (!esDevolucion && clase != DocumentClass.SupplierNote) return Falla(ErroresDeCompras.CampoNoAdmitido("lines.priorInvoiceLinePublicId", clase));
+                if (l.Origen is not null || pedido.Lines.Any(x => x.PriorInvoiceLinePublicId is null)) return Falla(ErroresDeFacturaAnterior.MixedOrigins());
+                if (l.AffectsCost == true) return Falla(ErroresDeCompras.CampoNoAdmitido("lines.affectsCost", clase));
+                var preparada = await DeFacturaAnteriorAsync(l, anterior, numero, esNota, ct);
+                if (preparada.IsFailure) return Falla(preparada.Error);
+                lineas.Add(preparada.Value);
+                continue;
+            }
+
             if (l.Origen is not { } origen)
             {
                 if (esDevolucion) return Falla(ErroresDeCompras.ReturnReceiptLineRequired(numero));
@@ -174,6 +190,9 @@ public sealed class BorradorDeCompra(
             }
             else if (esDevolucion)
             {
+                // Feature 039: la devolución muestra el valor neto con que se compró; antes tomaba el precio sin el descuento de la recepción.
+                if (precio is null && descuentoPorcentaje is null && l.DiscountAmount is null && fuente.DiscountAmount > 0m && fuente.GrossAmount > 0m)
+                    descuentoPorcentaje = Math.Round(fuente.DiscountAmount / fuente.GrossAmount, 10, MidpointRounding.AwayFromZero);
                 precio ??= fuente.UnitPrice;
             }
             else
@@ -183,6 +202,36 @@ public sealed class BorradorDeCompra(
             lineas.Add(l with { ProductPublicId = producto, UnitPublicId = unidad, Quantity = cantidad, UnitPrice = precio, DiscountPercent = descuentoPorcentaje });
         }
         return Result.Success(pedido with { Lines = lineas });
+    }
+
+    /// <summary>
+    /// Feature 039: la línea de una devolución o de una nota contra una factura anterior toma de ella el producto, la unidad, el precio y su
+    /// descuento en proporción; en la nota, el valor manda sobre el precio y sin cantidad va la comprada.
+    /// </summary>
+    private async Task<Result<SaveInventoryDraftLine>> DeFacturaAnteriorAsync(SaveInventoryDraftLine l, Guid anterior, int numero, bool esNota, CancellationToken ct)
+    {
+        var fuente = await db.PriorSupplierInvoiceLines.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == anterior && !x.IsDeleted, ct);
+        if (fuente is null) return Falla<SaveInventoryDraftLine>(ErroresDeFacturaAnterior.NotFound());
+        var producto = await db.Products.AsNoTracking().Where(p => p.Id == fuente.ProductId).Select(p => p.PublicId).FirstAsync(ct);
+        if (l.ProductPublicId != Guid.Empty && l.ProductPublicId != producto)
+            return Falla<SaveInventoryDraftLine>(new ErrorConDatos("Validation.Invalid", $"Línea {numero}: el producto no es el de la línea de origen.", new { lineNumber = numero }));
+        var unidad = await db.UnitsOfMeasure.AsNoTracking().Where(u => u.Id == fuente.UnitId).Select(u => u.PublicId).FirstAsync(ct);
+        // El precio es por la unidad de la factura: en otra unidad no valdría.
+        if (l.UnitPublicId != Guid.Empty && l.UnitPublicId != unidad)
+            return Falla<SaveInventoryDraftLine>(new ErrorConDatos("Validation.Invalid", $"Línea {numero}: la unidad es la de la factura anterior.", new { lineNumber = numero }));
+
+        var cantidad = l.Quantity == 0m && esNota ? fuente.Quantity : l.Quantity;
+        var precio = l.UnitPrice;
+        var descuento = l.DiscountPercent;
+        if (esNota && l.Amount is { } valor && precio is null && cantidad != 0m)
+            precio = Math.Round(valor / cantidad, 6, MidpointRounding.AwayFromZero);
+        if (precio is null)
+        {
+            precio = fuente.UnitPrice;
+            if (descuento is null && l.DiscountAmount is null && fuente.DiscountAmount > 0m && fuente.GrossAmount > 0m)
+                descuento = Math.Round(fuente.DiscountAmount / fuente.GrossAmount, 10, MidpointRounding.AwayFromZero);
+        }
+        return Result.Success(l with { ProductPublicId = producto, UnitPublicId = unidad, Quantity = cantidad, UnitPrice = precio, DiscountPercent = descuento });
     }
 
     /// <summary>
@@ -235,6 +284,10 @@ public sealed class BorradorDeCompra(
             avisos.Add(InventoryErrors.FieldRequired(ReglasDelDocumento.CampoContraparte));
         }
 
+        // Feature 039: la línea de la factura anterior de cada línea (nula en las que van contra el ERP o quedaron sin origen).
+        var deAnterior = pedido.Lines.Any(l => l.PriorInvoiceLinePublicId is not null);
+        await EnlazarFacturaAnteriorAsync(pedido, vivas, ct);
+
         IReadOnlyList<Domain.Taxes.RenglonTributario>? original = null;
         Dictionary<int, int>? lineaOriginal = null;
 
@@ -250,14 +303,18 @@ public sealed class BorradorDeCompra(
             case DocumentClass.SupplierNote:
             case DocumentClass.SupportDocumentAdjustmentNote:
             {
-                var r = await NotaAsync(documento, pedido, vivas, avisos, ct);
+                var r = deAnterior
+                    ? await NotaDeFacturaAnteriorAsync(documento, pedido, vivas, avisos, ct)
+                    : await NotaAsync(documento, pedido, vivas, avisos, ct);
                 if (r.IsFailure) return Falla<ResultadoDelBorrador>(r.Error);
                 (original, lineaOriginal) = r.Value;
                 break;
             }
             case DocumentClass.SupplierReturn:
             {
-                var r = await DevolucionAsync(documento, vivas, avisos, ct);
+                var r = deAnterior
+                    ? await DevolucionDeFacturaAnteriorAsync(documento, vivas, avisos, ct)
+                    : await DevolucionAsync(documento, vivas, avisos, ct);
                 if (r.IsFailure) return Falla<ResultadoDelBorrador>(r.Error);
                 break;
             }
@@ -507,6 +564,69 @@ public sealed class BorradorDeCompra(
         return Result.Success();
     }
 
+    // ------------------------------------------------------------------------------ contra una factura anterior (039) --
+
+    private async Task EnlazarFacturaAnteriorAsync(SaveInventoryDraftRequest pedido, List<InventoryDocumentLine> vivas, CancellationToken ct)
+    {
+        var publicas = pedido.Lines.Select(l => l.PriorInvoiceLinePublicId).OfType<Guid>().Distinct().ToList();
+        var ids = publicas.Count == 0
+            ? []
+            : await db.PriorSupplierInvoiceLines.AsNoTracking().Where(l => publicas.Contains(l.PublicId) && !l.IsDeleted).ToDictionaryAsync(l => l.PublicId, l => l.Id, ct);
+        foreach (var linea in vivas)
+        {
+            var publica = linea.LineNumber - 1 < pedido.Lines.Count ? pedido.Lines[linea.LineNumber - 1].PriorInvoiceLinePublicId : null;
+            linea.PriorInvoiceLineId = publica is { } p && ids.TryGetValue(p, out var id) ? id : null;
+        }
+    }
+
+    /// <summary>La devolución contra facturas anteriores: sin vínculos con el ERP; lo que no cabe se avisa y la confirmación lo rechaza.</summary>
+    private async Task<Result> DevolucionDeFacturaAnteriorAsync(InventoryDocument documento, List<InventoryDocumentLine> vivas, List<Error> avisos, CancellationToken ct)
+    {
+        await vinculos.ReemplazarAsync(documento, DocumentLinkKind.ReturnOf, [], ct);
+        documento.Subtotal = vivas.Sum(l => l.GrossAmount);
+        documento.DiscountTotal = vivas.Sum(l => l.DiscountAmount);
+        if (documento.CounterpartyPersonId is not null && await _anteriores.RevisarDevolucionAsync(documento, ct) is { } problema) avisos.Add(problema);
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// La nota crédito contra una factura anterior: sus líneas acreditan lo devuelto, los impuestos salen de la factura en proporción y la bodega,
+    /// la sucursal y el camino a Contabilidad son los de la devolución.
+    /// </summary>
+    private async Task<Result<(IReadOnlyList<Domain.Taxes.RenglonTributario>? Original, Dictionary<int, int>? LineaOriginal)>> NotaDeFacturaAnteriorAsync(
+        InventoryDocument documento, SaveInventoryDraftRequest pedido, List<InventoryDocumentLine> vivas, List<Error> avisos, CancellationToken ct)
+    {
+        if ((pedido.NoteKind ?? "Credit") != "Credit" || pedido.SupplierInvoicePublicId is not null)
+            return Result.Failure<(IReadOnlyList<Domain.Taxes.RenglonTributario>?, Dictionary<int, int>?)>(ErroresDeFacturaAnterior.OnlyCreditNote());
+        await vinculos.ReemplazarAsync(documento, DocumentLinkKind.NoteOf, [], ct);
+        foreach (var linea in vivas)
+        {
+            if (linea.LineNumber - 1 >= pedido.Lines.Count || pedido.Lines[linea.LineNumber - 1].Amount is not { } valor) continue;
+            linea.GrossAmount = valor;
+            if (linea.DiscountAmount > valor) linea.DiscountAmount = valor;
+            linea.NetAmount = valor - linea.DiscountAmount;
+        }
+        documento.Subtotal = vivas.Sum(l => l.GrossAmount);
+        documento.DiscountTotal = vivas.Sum(l => l.DiscountAmount);
+
+        var ids = ConsumoDeFacturasAnteriores.LineasDe(documento);
+        if (await _anteriores.DevolucionDeAsync(ids, ct) is { } devolucion)
+        {
+            documento.WarehouseId = devolucion.WarehouseId;
+            documento.BranchId = devolucion.BranchId;
+        }
+        else if (documento.BranchId == 0)
+        {
+            documento.BranchId = await SucursalPrincipalAsync(ct);
+        }
+        if (await _anteriores.RevisarNotaAsync(documento, ct) is { } problema) avisos.Add(problema);
+
+        var lineas = await _anteriores.LineasAsync(ids, ct);
+        var lineaOriginal = vivas.Where(l => l.PriorInvoiceLineId is int id && lineas.ContainsKey(id))
+            .ToDictionary(l => l.LineNumber, l => lineas[l.PriorInvoiceLineId!.Value].LineNumber);
+        return Result.Success<(IReadOnlyList<Domain.Taxes.RenglonTributario>?, Dictionary<int, int>?)>((await _anteriores.RenglonesAsync(lineas.Values, ct), lineaOriginal));
+    }
+
     /// <summary>El campo <c>neededBy</c> de la solicitud (T787). (nuevo)</summary>
     public const string CampoNecesarioPara = "neededBy";
 
@@ -738,7 +858,9 @@ public sealed class BorradorDeCompra(
         if (clase == DocumentClass.SupplierNote)
         {
             var factura = await db.InventoryDocuments.AsNoTracking().Where(d => d.PublicId == pedido.SupplierInvoicePublicId).Select(d => d.Id).FirstOrDefaultAsync(ct);
-            aCredito = await db.SupplierInvoiceDetails.AsNoTracking().Where(s => s.DocumentId == factura).Select(s => s.IsCredit).FirstOrDefaultAsync(ct);
+            // Contra una factura anterior no hay factura del ERP: la nota deja saldo por cruzar, como la de una compra a crédito (feature 039).
+            aCredito = pedido.Lines.Any(l => l.PriorInvoiceLinePublicId is not null)
+                       || await db.SupplierInvoiceDetails.AsNoTracking().Where(s => s.DocumentId == factura).Select(s => s.IsCredit).FirstOrDefaultAsync(ct);
         }
         else
         {

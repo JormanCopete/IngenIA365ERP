@@ -1,8 +1,10 @@
 using IngenIA365ERP.Application.Common.Interfaces;
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Application.Common.Integration.Treasury;
 using IngenIA365ERP.Application.Inventory.Common;
 using IngenIA365ERP.Application.Inventory.Integration;
 using IngenIA365ERP.Application.Inventory.Kardex;
+using IngenIA365ERP.Application.Inventory.Purchasing;
 using IngenIA365ERP.Application.Inventory.Purchasing.Common;
 using IngenIA365ERP.Domain.Entities.Inventory.Documents;
 using IngenIA365ERP.Domain.Entities.Inventory.Purchasing;
@@ -21,6 +23,10 @@ namespace IngenIA365ERP.Application.Inventory.Documents.Efectos;
 /// <item>la misma unicidad del documento del proveedor que la factura;</item>
 /// <item>no mueve existencia; con <c>affectsCost</c> deja la diferencia de precio sobre la recepción y su
 /// <c>AjusteDeCostoReconocido</c>;</item>
+/// <item>feature 039: también contra una <b>factura anterior</b> del proveedor: acredita lo que ya se devolvió contra ella, con sus impuestos y
+/// retenciones en proporción, por la bodega y el camino a Contabilidad de la devolución;</item>
+/// <item>feature 039: lo que queda por acreditar se vuelve a mirar dentro del cerrojo, toda nota crédito llega a Tesorería (lo que no baja una deuda es
+/// saldo a favor) y no se anula la nota cuyo saldo ya se usó;</item>
 /// <item>emite <c>FacturaProveedorRegistrada</c> con su signo (negativa la crédito) y copia el modo de la factura
 /// (relacionado); el monto que se aprueba es su <c>Total</c> (rige el límite de <c>Purchases.Confirm</c>).</item>
 /// </list>
@@ -32,8 +38,17 @@ public class EfectoNotaDeProveedor(
     CalculoTributarioDeCompra calculo,
     VinculosDeCompra vinculos,
     DiferenciasDePrecioDeCompra diferencias,
-    IApplicationDbContext db) : EfectoDeClaseBase
+    IApplicationDbContext db,
+    ConsumoDeFacturasAnteriores? anteriores = null,
+    ISaldosAFavorDeProveedor? saldosAFavor = null) : EfectoDeClaseBase
 {
+    private readonly ConsumoDeFacturasAnteriores _anteriores = anteriores ?? new ConsumoDeFacturasAnteriores(db);
+
+    /// <summary>La factura anterior que corrige la nota y la devolución que la originó (feature 039).</summary>
+    private sealed record DeFacturaAnterior(PriorSupplierInvoice Factura, InventoryDocument? Devolucion);
+
+    private readonly Dictionary<Guid, DeFacturaAnterior> _deAnterior = [];
+
     private sealed record Preparado(
         CalculoDeCompra Calculo,
         InventoryDocument? Factura,
@@ -74,6 +89,8 @@ public class EfectoNotaDeProveedor(
     public override async Task<IReadOnlyList<InventoryDocument>> OrigenesDelModoAsync(ContextoDeEfecto contexto, CancellationToken ct) =>
         _preparados.TryGetValue(contexto.Documento.PublicId, out var p) && p.Factura is { } factura
             ? [factura]
+            : _deAnterior.TryGetValue(contexto.Documento.PublicId, out var anterior)
+            ? anterior.Devolucion is { } devolucion ? [devolucion] : []
             : (await vinculos.OrigenesAsync(contexto.Documento, DocumentLinkKind.NoteOf, ct)).Where(f => f.Status == DocumentStatus.Confirmed).ToList();
 
     public override async Task<Result> ValidarAsync(ContextoDeEfecto contexto, CancellationToken ct)
@@ -82,6 +99,8 @@ public class EfectoNotaDeProveedor(
         if (contexto.EsAnulacion)
         {
             var original = contexto.Original!;
+            // Feature 039: si su saldo a favor ya pagó otra factura, primero se retira esa aplicación en Tesorería.
+            if (saldosAFavor is not null && await saldosAFavor.ImpedimentoParaAnularAsync(original.PublicId, ct) is { } usado) return Result.Failure(usado);
             var detalleOriginal = await db.SupplierInvoiceDetails.AsNoTracking().FirstOrDefaultAsync(d => d.DocumentId == original.Id, ct);
             var reversa = await diferencias.DeNotaAsync(original, detalleOriginal?.IsDebitNote == true, await diferencias.AlCostoGuardadoAsync(original, ct),
                 documento.Lines.Where(l => !l.IsDeleted).ToList(), -1m, ct);
@@ -96,6 +115,8 @@ public class EfectoNotaDeProveedor(
         var delDocumento = await DetalleDeLaNotaAsync(documento, ct);
         if (delDocumento.IsFailure) return Result.Failure(delDocumento.Error);
         var detalle = delDocumento.Value;
+
+        if (documento.Lines.Any(l => !l.IsDeleted && l.PriorInvoiceLineId is not null)) return await ValidarContraFacturaAnteriorAsync(contexto, detalle, ct);
 
         var facturas = await vinculos.OrigenesAsync(documento, DocumentLinkKind.NoteOf, ct);
         if (facturas.Count != 1 || facturas[0].Class != ClaseCorregida)
@@ -134,6 +155,26 @@ public class EfectoNotaDeProveedor(
         return Result.Success();
     }
 
+    /// <summary>Feature 039: la nota crédito contra una factura anterior, con los impuestos de esa factura en proporción.</summary>
+    private async Task<Result> ValidarContraFacturaAnteriorAsync(ContextoDeEfecto contexto, SupplierInvoiceDetail detalle, CancellationToken ct)
+    {
+        var documento = contexto.Documento;
+        if (detalle.IsDebitNote || Clase != DocumentClass.SupplierNote) return Result.Failure(ErroresDeFacturaAnterior.OnlyCreditNote());
+        if (await _anteriores.RevisarNotaAsync(documento, ct) is { } problema) return Result.Failure(problema);
+
+        var ids = ConsumoDeFacturasAnteriores.LineasDe(documento);
+        var lineas = await _anteriores.LineasAsync(ids, ct);
+        var lineaOriginal = documento.Lines.Where(l => !l.IsDeleted).ToDictionary(l => l.LineNumber, l => lineas[l.PriorInvoiceLineId!.Value].LineNumber);
+        var calculado = await calculo.CalcularAsync(documento, contexto.Tipo, ct, await _anteriores.RenglonesAsync(lineas.Values, ct), lineaOriginal);
+        if (calculado.IsFailure) return Result.Failure(calculado.Error);
+        CalculoTributarioDeCompra.AplicarTotales(documento, calculado.Value.Totales);
+
+        var factura = lineas.Values.First().Invoice!;
+        _deAnterior[documento.PublicId] = new DeFacturaAnterior(factura, await _anteriores.DevolucionDeAsync(ids, ct));
+        _preparados[documento.PublicId] = new Preparado(calculado.Value, null, [], new PedidoDeCerrojo { FacturasAnteriores = [factura.Id] });
+        return Result.Success();
+    }
+
     public override decimal MontoParaAprobar(ContextoDeEfecto contexto) => contexto.Documento.Total;
 
     public override PedidoDeCerrojo Cerrojo(ContextoDeEfecto contexto) =>
@@ -145,6 +186,16 @@ public class EfectoNotaDeProveedor(
     {
         var documento = contexto.Documento;
         var p = _preparados[documento.PublicId];
+        // Feature 039: con la factura ya bloqueada, otra nota pudo llevarse lo que quedaba.
+        if (_deAnterior.ContainsKey(documento.PublicId))
+        {
+            if (await _anteriores.RevisarNotaAsync(documento, ct) is { } deMas) return Result.Failure(deMas);
+        }
+        else if (p.Factura is { } corregida && (await DetalleDeLaNotaAsync(documento, ct)) is { IsSuccess: true, Value.IsDebitNote: false }
+                 && await vinculos.RestanteDeFacturaAsync(corregida, documento.Id, ct) is var restante && documento.Total > restante)
+        {
+            return Result.Failure(ErroresDeCompras.NoteExceedsInvoice(restante));
+        }
         var registradas = await registro.RegistrarDiferenciasDePrecioAsync(documento, p.Diferencias, ct);
         if (registradas.IsFailure) return Result.Failure(registradas.Error);
         _registradas[documento.PublicId] = registradas.Value;
@@ -158,9 +209,13 @@ public class EfectoNotaDeProveedor(
     public override async Task<IReadOnlyList<object>> MensajesAsync(ContextoDeEfecto contexto, CancellationToken ct)
     {
         var documento = contexto.Documento;
-        if (!_preparados.TryGetValue(documento.PublicId, out var p) || p.Factura is null) return [];
+        if (!_preparados.TryGetValue(documento.PublicId, out var p)) return [];
+        var anterior = _deAnterior.GetValueOrDefault(documento.PublicId);
+        if (p.Factura is null && anterior is null) return [];
         var detalle = await DetalleDelMensajeAsync(documento, ct);
         if (detalle is null) return [];
+        if (anterior is not null) return await MensajesDeFacturaAnteriorAsync(documento, detalle, p.Calculo, anterior.Factura, ct);
+        var corregida = p.Factura!;
 
         // Cada línea hereda la bodega de la recepción de la línea de factura que corrige (o ninguna, si es un servicio).
         var pares = await vinculos.DeAsync(documento, DocumentLinkKind.NoteOf, ct);
@@ -184,14 +239,57 @@ public class EfectoNotaDeProveedor(
         var contenidos = new List<object>
         {
             await emision.FacturaProveedorRegistradaAsync(documento, detalle, TipoDelMensaje(detalle), [], lineas,
-                p.Calculo.Renglones, signo, ct),
+                p.Calculo.Renglones, signo, ct, await CruceDeLaFacturaAsync(corregida, ct)),
         };
         if (_registradas.TryGetValue(documento.PublicId, out var hechas))
             contenidos.AddRange(await EfectoFacturaDeProveedor.AjustesPorRecepcionAsync(emision, db, documento.OperationDate, hechas, ct));
         // Revisión comercial (2026-11-12): si la factura quedó por pagar en Tesorería, la nota ajusta esa deuda (la crédito la baja, la débito la sube).
-        if (await PorPagarAsync(documento, detalle, p.Factura, ct) is { } porPagar) contenidos.Add(porPagar);
+        if (await PorPagarAsync(documento, detalle, corregida, ct) is { } porPagar) contenidos.Add(porPagar);
         return contenidos;
     }
+
+    /// <summary>
+    /// Feature 039: el número con que la factura corregida quedó en la cuenta por pagar —el del proveedor—. Nulo en la nota de un documento soporte,
+    /// que cruza con el número propio del soporte.
+    /// </summary>
+    protected virtual async Task<string?> CruceDeLaFacturaAsync(InventoryDocument factura, CancellationToken ct) =>
+        Clase != DocumentClass.SupplierNote ? null
+            : await db.SupplierInvoiceDetails.AsNoTracking().Where(d => d.DocumentId == factura.Id).Select(d => d.SupplierPrefix + d.SupplierNumber).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Feature 039: la nota de una factura anterior a Contabilidad —cruzada con el número de esa factura, por la bodega de la devolución, así la
+    /// mercancía por facturar que dejó la devolución queda en cero— y a Tesorería, que decide cuánto baja una deuda y cuánto es saldo a favor.
+    /// </summary>
+    private async Task<IReadOnlyList<object>> MensajesDeFacturaAnteriorAsync(InventoryDocument documento, SupplierInvoiceDetail detalle, CalculoDeCompra calculado,
+        PriorSupplierInvoice factura, CancellationToken ct)
+    {
+        var lineas = documento.Lines.Where(l => !l.IsDeleted).OrderBy(l => l.LineNumber).Select(l => new EmisionDeInventario.LineaDeFacturaDeProveedor(
+            l.LineNumber, l.ProductId, documento.WarehouseId, false, l.GrossAmount, l.DiscountAmount, l.NetAmount, calculado.AlCostoDeLinea(l.LineNumber))).ToList();
+        var contenidos = new List<object>
+        {
+            await emision.FacturaProveedorRegistradaAsync(documento, detalle, TipoDelMensaje(detalle), [], lineas, calculado.Renglones, -1m, ct, factura.CrossDocumentNumber),
+        };
+        if (documento.AmountDue > 0m && await ProveedorAsync(detalle, ct) is { } proveedor)
+            contenidos.Add(new IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.NotaDeProveedorPorPagarV1
+            {
+                NotePublicId = documento.PublicId, NoteNumber = $"{documento.Prefix}{documento.Number}",
+                Kind = IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.ClasesDeNotaPorPagar.Credito,
+                InvoicePublicId = factura.PublicId, InvoiceNumber = factura.NumeroVisible, InvoiceCrossNumber = factura.CrossDocumentNumber, IsPriorInvoice = true,
+                SupplierDocumentNumber = detalle.NumeroVisible, SupplierPersonPublicId = proveedor, IssueDate = detalle.IssueDate, DueDate = detalle.DueDate ?? detalle.IssueDate,
+                Total = documento.Total, WithholdingTotal = documento.WithholdingTotal, AmountDue = documento.AmountDue,
+            });
+        return contenidos;
+    }
+
+    private Task<Guid?> ProveedorAsync(SupplierInvoiceDetail detalle, CancellationToken ct) =>
+        db.People.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == detalle.SupplierPersonId).Select(x => (Guid?)x.PublicId).FirstOrDefaultAsync(ct);
+
+    /// <summary>
+    /// Feature 039: ¿la nota llega a Tesorería? La crédito del proveedor, siempre (si la factura fue de contado o ya se pagó, lo acreditado es saldo a
+    /// favor); la débito y la de un documento soporte, sólo si la factura quedó por pagar.
+    /// </summary>
+    private async Task<bool> LlegaATesoreriaAsync(SupplierInvoiceDetail detalle, InventoryDocument factura, CancellationToken ct) =>
+        (Clase == DocumentClass.SupplierNote && !detalle.IsDebitNote) || await FacturaQuedoPorPagarAsync(factura, ct);
 
     /// <summary>
     /// ¿La factura (o el documento soporte) que corrige quedó por pagar en Tesorería? Lo mismo que decide <c>EfectoFacturaDeProveedor</c> al emitir
@@ -206,9 +304,8 @@ public class EfectoNotaDeProveedor(
     /// </summary>
     private async Task<object?> PorPagarAsync(InventoryDocument nota, SupplierInvoiceDetail detalle, InventoryDocument factura, CancellationToken ct)
     {
-        if (nota.AmountDue <= 0m || !await FacturaQuedoPorPagarAsync(factura, ct)) return null;
-        var proveedor = await db.People.AsNoTracking().IgnoreQueryFilters().Where(x => x.Id == detalle.SupplierPersonId).Select(x => (Guid?)x.PublicId)
-            .FirstOrDefaultAsync(ct);
+        if (nota.AmountDue <= 0m || !await LlegaATesoreriaAsync(detalle, factura, ct)) return null;
+        var proveedor = await ProveedorAsync(detalle, ct);
         if (proveedor is null) return null;
         var vence = await db.SupplierInvoiceDetails.AsNoTracking().Where(d => d.DocumentId == factura.Id).Select(d => d.DueDate).FirstOrDefaultAsync(ct)
                     ?? factura.DueDate ?? detalle.DueDate ?? detalle.IssueDate;
@@ -218,7 +315,7 @@ public class EfectoNotaDeProveedor(
             Kind = detalle.IsDebitNote
                 ? IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.ClasesDeNotaPorPagar.Debito
                 : IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.ClasesDeNotaPorPagar.Credito,
-            InvoicePublicId = factura.PublicId, InvoiceNumber = $"{factura.Prefix}{factura.Number}",
+            InvoicePublicId = factura.PublicId, InvoiceNumber = $"{factura.Prefix}{factura.Number}", InvoiceCrossNumber = await CruceDeLaFacturaAsync(factura, ct),
             SupplierDocumentNumber = $"{detalle.SupplierPrefix}{detalle.SupplierNumber}", SupplierPersonPublicId = proveedor.Value,
             IssueDate = detalle.IssueDate, DueDate = vence, Total = nota.Total, WithholdingTotal = nota.WithholdingTotal, AmountDue = nota.AmountDue,
         };
@@ -226,6 +323,7 @@ public class EfectoNotaDeProveedor(
 
     public override async Task<Result> RevertirAsync(ContextoDeEfecto contexto, CancellationToken ct)
     {
+        if (saldosAFavor is not null && await saldosAFavor.BloquearPorAnulacionAsync(contexto.Original!.PublicId, ct) is { } usado) return Result.Failure(usado);
         var p = _preparados[contexto.Documento.PublicId];
         var registradas = await registro.RegistrarDiferenciasDePrecioAsync(contexto.Documento, p.Diferencias, ct);
         if (registradas.IsFailure) return Result.Failure(registradas.Error);
@@ -243,9 +341,22 @@ public class EfectoNotaDeProveedor(
             contenidos.AddRange(await EfectoFacturaDeProveedor.AjustesPorRecepcionAsync(emision, db, contexto.Documento.OperationDate, hechas, ct));
         // Revisión comercial (2026-11-12): si la nota había ajustado la deuda en Tesorería, su anulación lo revierte (Tesorería sabe qué hizo por su recibo).
         var original = contexto.Original!;
+        if (ConsumoDeFacturasAnteriores.LineasDe(original) is { Count: > 0 } anterioresDeLaNota)
+        {
+            var anterior = (await _anteriores.LineasAsync(anterioresDeLaNota, ct)).Values.Select(l => l.Invoice).FirstOrDefault();
+            if (anterior is not null && original.AmountDue > 0m)
+                contenidos.Add(new IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.AnulacionDeNotaDeProveedorV1
+                {
+                    NotePublicId = original.PublicId, NoteNumber = $"{original.Prefix}{original.Number}",
+                    Kind = IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.ClasesDeNotaPorPagar.Credito,
+                    InvoicePublicId = anterior.PublicId, InvoiceNumber = anterior.NumeroVisible, Total = original.Total, AmountDue = original.AmountDue,
+                    Reason = contexto.Documento.Reason ?? contexto.Documento.Notes,
+                });
+            return contenidos;
+        }
         var factura = (await vinculos.OrigenesAsync(original, DocumentLinkKind.NoteOf, ct)).FirstOrDefault(f => f.Class == ClaseCorregida);
-        if (factura is not null && original.AmountDue > 0m && await FacturaQuedoPorPagarAsync(factura, ct)
-            && await DetalleDelMensajeAsync(original, ct) is { } detalle)
+        if (factura is not null && original.AmountDue > 0m && await DetalleDelMensajeAsync(original, ct) is { } detalle
+            && await LlegaATesoreriaAsync(detalle, factura, ct))
             contenidos.Add(new IngenIA365ERP.Application.Common.Integration.Contracts.Inventory.AnulacionDeNotaDeProveedorV1
             {
                 NotePublicId = original.PublicId, NoteNumber = $"{original.Prefix}{original.Number}",

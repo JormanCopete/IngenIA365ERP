@@ -150,6 +150,12 @@ public sealed class MensajesDelDocumento(IApplicationDbContext db, ILectorDePara
         foreach (var ajuste in ajustesDeCosto)
         {
             var afectado = ajuste.AffectedDocument;
+            if (afectado.PublicId == origen.PublicId)
+            {
+                // Feature 039: la devolución contra una factura anterior se afecta a sí misma (no hay entrada en el ERP): va por su propio camino.
+                solicitudes.Add(new SolicitudDeEmision(origen, ClavesDeEvento.ConfirmacionPor(afectado.PublicId), [ajuste], modoPropio, ValidacionPrevia: validacion));
+                continue;
+            }
             solicitudes.Add(new SolicitudDeEmision(origen, ClavesDeEvento.ConfirmacionPor(afectado.PublicId), [ajuste],
                 new ModoDeEntrega.Heredado(afectado.PublicId),
                 CadenasDeLasQueDepende: [afectado.PublicId],

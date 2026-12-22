@@ -295,6 +295,13 @@ public sealed class ModeloDeOrdenDeCompra(IApplicationDbContext db, CalculoTribu
             if (d.Status == DocumentStatus.Voided) texto += " (anulada)";
             return texto;
         }).ToList();
+        // Feature 039: la factura del proveedor que no está en el ERP.
+        var anteriores = await db.InventoryDocumentLines.AsNoTracking().Where(l => l.DocumentId == orden.Id && !l.IsDeleted && l.PriorInvoiceLineId != null)
+            .Join(db.PriorSupplierInvoiceLines.AsNoTracking().IgnoreQueryFilters(), l => l.PriorInvoiceLineId, x => x.Id, (l, x) => x.PriorSupplierInvoiceId)
+            .Join(db.PriorSupplierInvoices.AsNoTracking().IgnoreQueryFilters(), id => id, f => f.Id, (_, f) => new { f.SupplierPrefix, f.SupplierNumber, f.IssueDate })
+            .Distinct().ToListAsync(ct);
+        vinculados.AddRange(anteriores.OrderBy(f => f.SupplierNumber, StringComparer.Ordinal)
+            .Select(f => $"Factura anterior {f.SupplierPrefix}{f.SupplierNumber} del {f.IssueDate.ToString("dd/MM/yyyy", Co)}"));
         static string Oracion(string titulo) => titulo.Length == 0 ? titulo : string.Concat(titulo[..1], titulo[1..].ToLower(Co));
         var facturaRelacionada = delProveedorRelacionado.FirstOrDefault();
         bool? credito = delProveedor?.IsCredit ?? facturaRelacionada?.IsCredit;

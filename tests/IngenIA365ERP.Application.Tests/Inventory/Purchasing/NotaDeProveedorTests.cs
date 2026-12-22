@@ -102,7 +102,7 @@ public class NotaDeProveedorTests
         var existenciaAntes = (await c.C.Db.StockBalances.SingleAsync(s => s.ProductId == c.K.ProductoId(c.P3))).Physical;
         var nota = await c.ConfirmadoAsync(await NotaAsync(c, factura, "1", "Credit", 5_000m));
 
-        c.MensajesDe(nota.PublicId).Should().Equal("FacturaProveedorRegistrada");
+        c.MensajesDe(nota.PublicId).Should().Equal("FacturaProveedorRegistrada", "NotaDeProveedorPorPagar");
         var m = JsonNode.Parse(c.ContenidoDe(nota.PublicId, "FacturaProveedorRegistrada"))!;
         m["supplierDocument"]!["kind"]!.GetValue<string>().Should().Be("CreditNote");
         m["totals"]!["subtotal"]!.GetValue<decimal>().Should().Be(-5_000m);
