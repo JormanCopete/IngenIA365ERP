@@ -206,4 +206,50 @@ public class MovementVouchersQueriesTests
         v.Validate(new GetMovementVouchersQuery(Enumerable.Range(0, 1000).Select(_ => Guid.NewGuid()).ToList())).IsValid.Should().BeTrue();
         v.Validate(new GetMovementVouchersQuery(Enumerable.Range(0, 1001).Select(_ => Guid.NewGuid()).ToList())).IsValid.Should().BeFalse();
     }
+
+    // ---------------------------------------------------------------------------- la columna en el Excel de movimientos --
+
+    [Fact]
+    public async Task El_Excel_de_movimientos_dice_el_comprobante_de_cada_fila_junto_al_recibo()
+    {
+        Guid contabilizado = Guid.NewGuid(), anulado = Guid.NewGuid(), pendiente = Guid.NewGuid(), rechazado = Guid.NewGuid(), noPasa = Guid.NewGuid();
+        var sender = Substitute.For<MediatR.ISender>();
+        sender.Send(Arg.Any<GetMovementVouchersQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success<IReadOnlyList<MovementVoucherDto>>(
+        [
+            new(contabilizado, MovementVoucherState.Posted, Guid.NewGuid(), "RC-15", DocumentStatus: Domain.Enums.Accounting.DocumentStatus.Posted),
+            new(anulado, MovementVoucherState.Posted, Guid.NewGuid(), "RC-16", DocumentStatus: Domain.Enums.Accounting.DocumentStatus.Reversed),
+            new(pendiente, MovementVoucherState.Pending),
+            new(rechazado, MovementVoucherState.Pending, Reason: "Rejected"),
+            new(noPasa, MovementVoucherState.NotApplicable, Reason: "NotSent"),
+        ]));
+        var tabla = Movimientos([contabilizado, anulado, pendiente, rechazado, noPasa, null]);
+
+        var r = await ColumnaDeComprobanteEnInforme.AgregarAsync(tabla, "_mensaje", "Recibo", sender, default);
+
+        var exportada = r.Value.SinOcultas();
+        exportada.Columnas.Select(c => c.Nombre).Should().ContainInConsecutiveOrder("Recibo", "Comprobante", "Mensaje");
+        var lugar = exportada.Columnas.ToList().FindIndex(c => c.Nombre == "Comprobante");
+        exportada.Filas.Select(f => f.Valores[lugar]).Should().Equal("RC-15", "RC-16 (anulado)", "Pendiente", "Pendiente (rechazado)", "No aplica", "No aplica");
+        exportada.Filas.Should().OnlyContain(f => f.Valores.Count == exportada.Columnas.Count);
+    }
+
+    [Fact]
+    public async Task El_Excel_de_un_credito_largo_pregunta_de_a_mil()
+    {
+        var sender = Substitute.For<MediatR.ISender>();
+        sender.Send(Arg.Any<GetMovementVouchersQuery>(), Arg.Any<CancellationToken>()).Returns(Result.Success<IReadOnlyList<MovementVoucherDto>>([]));
+
+        await ColumnaDeComprobanteEnInforme.AgregarAsync(Movimientos([.. Enumerable.Range(0, 1500).Select(_ => (Guid?)Guid.NewGuid())]), "_mensaje", "Recibo", sender, default);
+
+        await sender.Received(2).Send(Arg.Is<GetMovementVouchersQuery>(q => q.MessagePublicIds.Count <= GetMovementVouchersQuery.MaximoDeMensajes), Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>La tabla con las columnas de verdad del informe, para que un cambio en ellas se note aquí.</summary>
+    private static Application.Common.Reports.TablaExportable Movimientos(IReadOnlyList<Guid?> mensajes)
+    {
+        var columnas = Application.Lending.Reports.Vistas.TransactionsReportQueryHandler.Columnas;
+        return new("Movimientos", string.Empty, columnas,
+            mensajes.Select(m => new Application.Common.Reports.FilaExportable(columnas.Select(c => (object?)(c.Clave == "_mensaje" ? m?.ToString() : c.Nombre)).ToList())).ToList(),
+            null, []);
+    }
 }

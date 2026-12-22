@@ -64,12 +64,13 @@ Desde el 2026-12-21, los movimientos (F8) de créditos, aportes y ahorros traen 
 | `RC-125` | El comprobante en que quedó el movimiento. Si está anulado, lo dice |
 | `CA-40 y 29 más` | Una línea que junta varios días (lo causado de un mes en una cuenta) y tiene un comprobante por día |
 | Pendiente | Contabilidad todavía no lo ha registrado, o lo rechazó y falta corregirlo (lo explica al pasar el ratón) |
+| `Pendiente (rechazado)` | Sólo en el Excel: Contabilidad lo rechazó y falta corregirlo; en la pantalla lo dice la ayuda de «Pendiente» |
 | No aplica | No lleva comprobante: es informativo, no tiene valor, entra y sale de las mismas cuentas o es el saldo cargado al empezar |
 
 Con permiso contable el número es un enlace: **clic o Enter** abre una ventana con la cuenta, el tercero, el débito y el crédito de cada línea.
 Un comprobante masivo, como la causación del día, trae las líneas de muchos créditos: la ventana muestra primero **sólo las de lo consultado**;
 al quitar esa casilla se ven todas, con las suyas en negrita. Se reconocen por el documento cruce (el número del crédito o de la cuenta) y, si la
-cuenta contable no lo pide, por el tercero. **«Abrir comprobante»** lo abre en otra ventana, sin perder el estado de cuenta.
+cuenta contable no lo pide, por el tercero. **«Abrir comprobante»** lo abre en otra ventana, sin perder el estado de cuenta. El **Excel** de los movimientos de un crédito también trae la columna, junto al recibo; sin fechas, va desde el primer movimiento que se ve.
 
 - El **número** lo ve quien puede ver los movimientos. Las **líneas** piden el permiso de consultar libros e informes
   contables (`Accounting.Reports.View`) o el de ver comprobantes (`Accounting.Vouchers.View`), y respetan las sucursales del usuario. El botón
