@@ -553,6 +553,27 @@ public class LedgerQueryTests
         comprobante.Camino.Should().ContainSingle().Which.Nivel.Should().Be("Comprobante");
 
         var lineas = await e.Consultar("entries:11050501", e.Filtros() with { OnlyMovement = true });
-        lineas.Camino.Should().ContainSingle().Which.Nodo.Should().Be("entries:11050501");
+        lineas.Camino.Select(p => p.Nodo).Should().Equal("account:1", "account:11", "account:1105", "account:110505", "entries:11050501");
+        // Subir a una de ellas desde ahí muestra sus cuentas, y la de movimiento vuelve a abrir en sus líneas.
+        var arriba = await e.Consultar("account:110505", e.Filtros() with { OnlyMovement = true });
+        arriba.Camino[^1].Nodo.Should().Be("account:110505");
+        (await e.Consultar("account:11050501", e.Filtros() with { OnlyMovement = true })).Camino[^1].Nodo.Should().Be("entries:11050501");
+    }
+
+    [Fact]
+    public async Task Los_valores_del_libro_llevan_centavos_en_todos_los_niveles()
+    {
+        var e = new Escenario();
+        var niveles = new[]
+        {
+            await e.Consultar(null), await e.Consultar("account:11050501"),
+            await e.Consultar("entries:11050501", e.Filtros() with { OnlyMovement = true }),
+            await e.Consultar(null, e.Filtros() with { ShowEntries = true, AccountFrom = "1105" }),
+        };
+        foreach (var t in niveles)
+        {
+            t.Columnas.Should().NotContain(c => c.Tipo == TipoDeColumna.Moneda);
+            t.Columnas.Count(c => c.Tipo == TipoDeColumna.MontoContable).Should().BeGreaterThanOrEqualTo(3);
+        }
     }
 }

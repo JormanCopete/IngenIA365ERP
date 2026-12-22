@@ -1,0 +1,18 @@
+@using IngenIA365ERP.Shared.Services.Contabilidad
+@* 2026-12-21 (pedido del dueño): A− y A+ para la letra de las tablas del libro auxiliar. No guarda: entrega el tamaño elegido en LetraChanged y
+   la pantalla lo aplica y lo guarda, así el control se puede poner junto a la tabla y en «Columnas y letra» sin que digan cosas distintas. *@
+<div class="toolbar letra-del-libro" role="group" aria-label="Tamaño de letra de la tabla">
+    <SfButton type="button" CssClass="e-flat e-small" Disabled="@(Menor is null)" OnClick="@(() => LetraChanged.InvokeAsync(Menor!))"
+              title="Letra más pequeña" aria-label="Letra más pequeña">A−</SfButton>
+    <span class="letra-del-libro-nombre" aria-live="polite">@LetraDelLibroAuxiliar.Nombre(Letra)</span>
+    <SfButton type="button" CssClass="e-flat e-small" Disabled="@(Mayor is null)" OnClick="@(() => LetraChanged.InvokeAsync(Mayor!))"
+              title="Letra más grande" aria-label="Letra más grande">A+</SfButton>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Letra { get; set; } = LetraDelLibroAuxiliar.Normal;
+    [Parameter] public EventCallback<string> LetraChanged { get; set; }
+
+    private string? Menor => LetraDelLibroAuxiliar.Vecino(Letra, -1);
+    private string? Mayor => LetraDelLibroAuxiliar.Vecino(Letra, 1);
+}

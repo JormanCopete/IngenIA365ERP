@@ -43,4 +43,19 @@ public class PreferenciasDelLibroAuxiliarTests
             new SaveMyPreferencesCommand(new Dictionary<string, string?> { [UserSettingKeys.LibroAuxiliarMovimientosPorCuenta] = valor }));
         Assert.Equal(valida, r.IsValid);
     }
+
+    [Theory]
+    [InlineData("pequena", true)]
+    [InlineData("normal", true)]
+    [InlineData("grande", true)]
+    [InlineData("muy-grande", true)]
+    [InlineData("enorme", false)]
+    [InlineData("grande\" onclick=\"x", false)]
+    public void El_tamano_de_letra_es_uno_de_los_cuatro(string valor, bool valida)
+    {
+        var r = new SaveMyPreferencesCommandValidator().Validate(
+            new SaveMyPreferencesCommand(new Dictionary<string, string?> { [UserSettingKeys.LibroAuxiliarTamanoDeLetra] = valor }));
+        Assert.Equal(valida, r.IsValid);
+        Assert.Contains(UserSettingKeys.LibroAuxiliarTamanoDeLetra, UserSettingKeys.PorTenant);
+    }
 }

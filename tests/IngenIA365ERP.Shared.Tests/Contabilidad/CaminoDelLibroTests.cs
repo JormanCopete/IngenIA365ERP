@@ -38,7 +38,8 @@ public class CaminoDelLibroTests
     public void Las_lineas_de_una_cuenta_y_un_comprobante_tienen_su_miga()
     {
         var lineas = CaminoDelLibro.DesdeNodo("entries:11050501", "Cuentas de movimiento");
-        lineas.Select(m => m.Texto).Should().Equal("Cuentas de movimiento", "Auxiliar 11050501");
+        lineas.Select(m => m.Texto).Should().Equal("Cuentas de movimiento", "Clase 1", "Grupo 11", "Cuenta 1105", "Subcuenta 110505", "Auxiliar 11050501");
+        lineas.Select(m => m.Nodo).Should().Equal(null, "account:1", "account:11", "account:1105", "account:110505", "entries:11050501");
 
         var id = Guid.NewGuid();
         var suelto = CaminoDelLibro.DesdeNodo($"voucher:{id}", "Clases");
