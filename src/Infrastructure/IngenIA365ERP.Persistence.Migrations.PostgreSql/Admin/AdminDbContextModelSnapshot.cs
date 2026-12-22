@@ -18,7 +18,7 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 #pragma warning disable 612, 618
             modelBuilder
                 .HasDefaultSchema("dbo")
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -877,6 +877,7 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.Property<byte[]>("CancelTokenHash")
                         .IsRequired()
+                        .HasMaxLength(32)
                         .HasColumnType("bytea");
 
                     b.Property<DateTime?>("CanceladaEn")
@@ -889,13 +890,15 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("CreatedBy")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("DeletedBy")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<DateTime>("EjecutableDesde")
                         .HasColumnType("timestamp with time zone");
@@ -922,13 +925,15 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.Property<byte[]>("TokenHash")
                         .IsRequired()
+                        .HasMaxLength(32)
                         .HasColumnType("bytea");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("UpdatedBy")
-                        .HasColumnType("text");
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
 
                     b.Property<uint>("xmin")
                         .IsConcurrencyToken()
@@ -938,7 +943,24 @@ namespace IngenIA365ERP.Persistence.Migrations.PostgreSql.Admin
 
                     b.HasKey("Id");
 
-                    b.ToTable("MfaRecoveryRequests", "dbo");
+                    b.HasIndex("CancelTokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ADM_MfaRecoveryRequests_CancelTokenHash")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.HasIndex("CentralUserId")
+                        .HasDatabaseName("IX_ADM_MfaRecoveryRequests_CentralUserId")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.HasIndex("PublicId")
+                        .IsUnique();
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ADM_MfaRecoveryRequests_TokenHash")
+                        .HasFilter("\"IsDeleted\" = FALSE");
+
+                    b.ToTable("ADM_MfaRecoveryRequests", "dbo");
                 });
 
             modelBuilder.Entity("IngenIA365ERP.Domain.Entities.Admin.PasswordResetToken", b =>

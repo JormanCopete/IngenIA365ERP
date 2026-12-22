@@ -171,6 +171,11 @@
   cooperativas manda la más estricta y la demora más larga. El correo sale por
   `IEmailSender` directo, nunca por `SendNotificationCommand` — eso escribe en la
   base de una cooperativa y aquí todavía no hay ninguna elegida.
+  - **La tabla es `ADM_MfaRecoveryRequests` desde el 2026-12-22** (migración `RecuperacionMfaConSuConfiguracion`, en par). Su configuración existía
+    pero nunca se registró en `AdminDbContext`, así que nació como `MfaRecoveryRequests`, sin índices únicos ni filtro de borrado. La migración la
+    renombra con sus filas. Mientras conviven la API anterior y la nueva (los minutos del despliegue) nadie se queda sin entrar, pero en la
+    anterior no se puede pedir una recuperación y un ingreso no cancela las vivas ni anula los pases.
+  - `LasConfiguracionesAdministrativasSeRegistran` exige que toda configuración de `Configurations/Admin` esté registrada.
 
 ## El maestro
 
