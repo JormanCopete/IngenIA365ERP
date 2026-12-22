@@ -635,4 +635,78 @@ public class EstadosFinancierosQueriesTests
         v.Validate(new FinancialPositionQuery(new FiltrosDeInforme { Level = 4, Format = "PDF" })).IsValid.Should().BeTrue();
         new CashFlowQueryValidator().Validate(new CashFlowQuery(new FiltrosDeInforme())).IsValid.Should().BeTrue();
     }
+
+    // ------------------------------------------- 2026-12-21: la presentación común sobre los estados de verdad --
+
+    private static async Task<TablaExportable> Presentar(Escenario e, VistaContable vista, FiltrosDeInforme f)
+    {
+        var sender = Substitute.For<MediatR.ISender>();
+        sender.Send(Arg.Any<MediatR.IRequest<IngenIA365ERP.Application.Common.Models.Result<TablaExportable>>>(), Arg.Any<CancellationToken>()).Returns(async c =>
+            IngenIA365ERP.Application.Common.Models.Result.Success(await (c.Arg<MediatR.IRequest<IngenIA365ERP.Application.Common.Models.Result<TablaExportable>>>() switch
+            {
+                FinancialPositionQuery q => e.Esf(q.Filtros),
+                IncomeStatementQuery q => e.Eri(q.Filtros),
+                EquityChangesQuery q => e.Ecp(q.Filtros),
+                CashFlowQuery q => e.Efe(q.Filtros),
+                _ => throw new InvalidOperationException(),
+            })));
+        MediatR.IRequest<IngenIA365ERP.Application.Common.Models.Result<TablaExportable>> Consulta(FiltrosDeInforme x) =>
+            vista == VistaContable.SituacionFinanciera ? new FinancialPositionQuery(x) : vista == VistaContable.Resultados ? new IncomeStatementQuery(x)
+            : vista == VistaContable.CambiosEnElPatrimonio ? new EquityChangesQuery(x) : new CashFlowQuery(x);
+        var r = await new PresentedReportQueryHandler(sender, e.D.Db, e.D.Clock, e.D.User).Handle(new PresentedReportQuery(vista, f, Consulta), CancellationToken.None);
+        r.IsSuccess.Should().BeTrue(r.Error.Message);
+        return r.Value;
+    }
+
+    public static TheoryData<VistaContable> LosCuatro => [VistaContable.SituacionFinanciera, VistaContable.Resultados, VistaContable.CambiosEnElPatrimonio, VistaContable.FlujoDeEfectivo];
+
+    [Theory]
+    [MemberData(nameof(LosCuatro))]
+    public async Task Los_cuatro_estados_se_leen_en_miles_comparados_o_sin_comparar(VistaContable vista)
+    {
+        var e = new Escenario();
+        await e.DatosBase();
+        var filtros = Escenario.Rango() with { Executive = true, Unit = UnidadDeInforme.Miles };
+
+        var sin = await Presentar(e, vista, filtros with { Compare = "none" });
+        sin.Columnas.Should().NotContain(c => c.Clave == "comparativo" || c.Clave == "variacion" || c.Clave == "variacionPorcentual");
+        sin.Notas.Should().NotContain(n => n.Contains("omparativo"));
+        sin.Encabezado.Should().NotContain(d => d.Etiqueta == "Comparado con");
+
+        var con = await Presentar(e, vista, filtros with { Compare = "previous-period" });
+        con.Columnas.Should().ContainSingle(c => c.Clave == "comparativo").And.ContainSingle(c => c.Clave == "variacionPorcentual");
+        con.Encabezado.Should().ContainSingle(d => d.Etiqueta == "Comparado con");
+        con.Filas.Should().OnlyContain(f => f.Valores.Count == con.Columnas.Count);
+        con.Columnas[^1].Clave.Should().Be("_rubro", "el clic sigue abriendo el libro auxiliar");
+        con.Columnas.Should().NotContain(c => c.Tipo == TipoDeColumna.MontoContable, "todo el dinero va en miles");
+    }
+
+    [Fact]
+    public async Task Esf_contra_el_corte_anterior_dice_lo_que_cambio_y_trae_sus_cifras_clave()
+    {
+        var e = new Escenario();
+        await e.DatosBase();
+
+        // Al 5 de marzo sólo estaba el aporte de 1000.
+        var t = await Presentar(e, VistaContable.SituacionFinanciera, Escenario.Rango() with { Executive = true, Compare = "custom", CompareTo = Marzo5 });
+
+        t.Columnas.Select(c => c.Nombre).Should().Equal("Nombre", "20/03/2026", "05/03/2026", "Variación", "Var. %", "_rubro");
+        FilaDeRubro(t, "ESF-A").Valores.Skip(1).Take(4).Should().Equal(1600m, 1000m, 600m, 60m);
+        t.Encabezado.Where(d => d.Tipo == TipoDeColumna.MontoContable).Select(d => d.Valor).Should().Equal(100m, 1500m, 1600m);
+        t.Encabezado[^1].Destacado.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Eri_acumulado_suma_desde_enero()
+    {
+        var e = new Escenario();
+        await e.Contabilizar(Marzo5, [(e.Caja, 40m, 0m), (e.Ingreso, 0m, 40m)]);
+        await e.DatosBase();
+
+        var rango = await Presentar(e, VistaContable.Resultados, Escenario.Rango() with { Executive = true });
+        var acumulado = await Presentar(e, VistaContable.Resultados, Escenario.Rango() with { Executive = true, Accumulated = true });
+
+        FilaDeRubro(rango, "ERI-ING").Valores[1].Should().Be(800m);
+        FilaDeRubro(acumulado, "ERI-ING").Valores[1].Should().Be(840m);
+    }
 }

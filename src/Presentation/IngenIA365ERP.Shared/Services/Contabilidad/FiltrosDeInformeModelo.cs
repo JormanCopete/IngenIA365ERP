@@ -54,6 +54,18 @@ public sealed class FiltrosDeInformeModelo
     public bool OnlyContrary { get; set; }
     /// <summary>Balance de prueba: también las cuentas sin saldo ni movimiento.</summary>
     public bool IncludeZero { get; set; }
+    /// <summary>2026-12-21, la presentación (<see cref="PresentacionContable"/>): no filtra, así que no cuenta en <see cref="Cantidad"/>.</summary>
+    public string? Unit { get; set; }
+    /// <inheritdoc cref="Unit"/>
+    public bool Accumulated { get; set; }
+    /// <inheritdoc cref="Unit"/>
+    public string? Compare { get; set; }
+    /// <inheritdoc cref="Unit"/>
+    public DateOnly? CompareFrom { get; set; }
+    /// <inheritdoc cref="Unit"/>
+    public DateOnly? CompareTo { get; set; }
+    /// <summary>La tabla con el mismo diseño del archivo.</summary>
+    public bool Executive { get; set; }
 
     /// <summary>«TIPO|NÚMERO» o sólo «TIPO», como lo espera la API; nulo si no hay documento.</summary>
     public string? CrossDocument
@@ -115,6 +127,15 @@ public sealed class FiltrosDeInformeModelo
         Agregar(sb, "presentation", Limpio(Presentation));
         if (OnlyContrary) Agregar(sb, "onlyContrary", "true");
         if (IncludeZero) Agregar(sb, "includeZero", "true");
+        Agregar(sb, "unit", Limpio(Unit));
+        if (Accumulated) Agregar(sb, "accumulated", "true");
+        Agregar(sb, "compare", Limpio(Compare));
+        if (Compare == PresentacionContable.OtroPeriodo)
+        {
+            Agregar(sb, "compareFrom", CompareFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Agregar(sb, "compareTo", CompareTo?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+        if (Executive) Agregar(sb, "executive", "true");
         return sb.ToString();
     }
 
@@ -162,6 +183,12 @@ public sealed class FiltrosDeInformeModelo
                 case "presentation": m.Presentation = valor; break;
                 case "onlycontrary": m.OnlyContrary = EsVerdadero(valor); break;
                 case "includezero": m.IncludeZero = EsVerdadero(valor); break;
+                case "unit": m.Unit = valor; break;
+                case "accumulated": m.Accumulated = EsVerdadero(valor); break;
+                case "compare": m.Compare = valor; break;
+                case "comparefrom": if (DateOnly.TryParse(valor, CultureInfo.InvariantCulture, out var cd)) m.CompareFrom = cd; break;
+                case "compareto": if (DateOnly.TryParse(valor, CultureInfo.InvariantCulture, out var ch)) m.CompareTo = ch; break;
+                case "executive": m.Executive = EsVerdadero(valor); break;
             }
         }
         return m;
@@ -176,6 +203,7 @@ public sealed class FiltrosDeInformeModelo
         CostCenter = CostCenter, Branch = Branch, VoucherType = VoucherType, Origin = Origin, User = User,
         Level = Level, WithThirdParties = WithThirdParties, IncludeClosing = IncludeClosing, OnlyMovement = OnlyMovement, ShowEntries = ShowEntries,
         Presentation = Presentation, OnlyContrary = OnlyContrary, IncludeZero = IncludeZero,
+        Unit = Unit, Accumulated = Accumulated, Compare = Compare, CompareFrom = CompareFrom, CompareTo = CompareTo, Executive = Executive,
     };
 
     /// <summary>Une dos trozos de query string cuidando el «&amp;»; cualquiera puede venir vacío.</summary>

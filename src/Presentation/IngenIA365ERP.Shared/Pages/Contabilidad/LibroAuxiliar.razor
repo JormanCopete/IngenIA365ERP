@@ -84,7 +84,7 @@
         <IndicadorDeCarga Cargando="@_carga.Activa">
             <TablaDeReporte Tabla="@_tabla" MostrarTitulo="false" SoloSiCambiaLaTabla="true" Paginar="true" FilasClicables="true" EsClicable="@(f => Destino(f) is not null)" FilaElegida="@ProfundizarAsync"
                             FilaMarcada="@_marcada" ResaltarLaElegida="true"
-                            TextoSinTabla="@(_aplicados.ShowEntries ? "Elija una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar».")"
+                            TextoSinTabla="@(_aplicados.ShowEntries ? "Elija en «Filtros» una cuenta, un rango de cuentas o una rama y pulse «Consultar»." : "Elija el rango y pulse «Consultar».")"
                             TextoSinFilas="Nada que mostrar en este nivel con estos filtros." />
         </IndicadorDeCarga>
     }
@@ -202,6 +202,8 @@
             _movimientosGuardado = f.ShowEntries;
             await Preferencias.EstablecerAsync(preferencias);
         }
+        if (!(mismaVista && _nodo is not null) && FiltrosAplicados.FaltaLaCuenta(f))
+            await Notification.WarningAsync("Para ver los movimientos elija una cuenta, un rango de cuentas o una rama; o quite «Mostrar movimientos de cada cuenta».");
         _memoria.Olvidar();
         var url = CaminoDelLibro.Url(f, mismaVista ? _nodo : null, mismaVista ? _padre : null);
         if (string.Equals(new Uri(Navigation.Uri).PathAndQuery, url, StringComparison.Ordinal))
@@ -260,6 +262,8 @@
 
     private async Task CargarAsync()
     {
+        // Con «Mostrar movimientos de cada cuenta» recordado, el libro abre sin cuenta: no hay nada que consultar todavía y la pantalla dice qué elegir.
+        if (_nodo is null && FiltrosAplicados.FaltaLaCuenta(_aplicados)) { _tabla = null; return; }
         var consulta = Consulta(_nodo);
         if (_memoria.Buscar(consulta) is { } vista) { Mostrar(vista); return; }
         using var carga = _carga.Iniciar();
