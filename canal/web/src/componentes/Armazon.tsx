@@ -6,7 +6,8 @@ import { Simbolo } from '../marca/Simbolo'
 import { BarraDeOpciones } from '../opciones/BarraDeOpciones'
 import { Icono } from '../opciones/Icono'
 import { visibles } from '../opciones/opciones'
-import { usePerfilSiHaySesion } from '../sesion/sesion'
+import { BarraDeFinanzas } from '../pantallas/finanzas/BarraDeFinanzas'
+import { esRutaPersonal, usePerfilSiHaySesion } from '../sesion/sesion'
 import { AvisoDeConexion } from './AvisoDeConexion'
 import './Armazon.css'
 
@@ -35,15 +36,17 @@ function RanuraDeMarca() {
   )
 }
 
-/** Armazón de toda pantalla: encabezado con la marca, accesos rápidos de la entidad, contenido y pie con la información legal. */
+/** Armazón de toda pantalla: encabezado con la marca, accesos rápidos de la entidad o de Mis finanzas, contenido y pie con la información legal. */
 export function Armazon() {
   // Se vuelve a pintar con cada pantalla: al salir, la barra se va con la sesión.
-  useLocation()
+  const { pathname } = useLocation()
   const perfil = usePerfilSiHaySesion()
-  const entidad = perfil?.tenants.find((t) => t.tenantPublicId === perfil.tenant)
+  const enLoPersonal = esRutaPersonal(pathname)
+  const entidad = enLoPersonal ? undefined : perfil?.tenants.find((t) => t.tenantPublicId === perfil.tenant)
+  const enFinanzas = pathname.startsWith('/finanzas') && perfil !== undefined && !perfil.deletion && !perfil.platformLegalPending
 
   return (
-    <div className={entidad ? 'armazon armazon--con-barra' : 'armazon'}>
+    <div className={entidad || enFinanzas ? 'armazon armazon--con-barra' : 'armazon'}>
       <header className="armazon__encabezado">
         <RanuraDeMarca />
         {entidad && (perfil?.tenants.length ?? 0) > 1 && (
@@ -52,8 +55,20 @@ export function Armazon() {
             <span>Cambiar de entidad</span>
           </Link>
         )}
+        {!entidad && perfil && !perfil.deletion && pathname !== '/menu' && (enLoPersonal && perfil.tenants.length > 0 ? (
+          <Link to="/cooperativa" className="armazon__cambiar">
+            <Icono nombre="building" />
+            <span>Ir a mi entidad</span>
+          </Link>
+        ) : (
+          <Link to="/menu" className="armazon__cambiar">
+            <Icono nombre="menu" />
+            <span>Menú</span>
+          </Link>
+        ))}
       </header>
       <AvisoDeConexion />
+      {enFinanzas && <BarraDeFinanzas />}
       {entidad && <BarraDeOpciones opciones={visibles(entidad.options, 'entidad')} />}
       <main className="armazon__contenido">
         <Outlet />

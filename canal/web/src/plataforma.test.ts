@@ -70,6 +70,10 @@ describe('plataforma web', () => {
     await expect(web.tokenPush()).resolves.toBeNull()
     await expect(web.leerCredencialConBiometria('Ingresar')).resolves.toBeNull()
     await expect(web.borrarCredencial()).resolves.toBeUndefined()
+    // La sesión del navegador va en su cookie: aquí no se guarda nada.
+    await expect(web.guardarSesion('ficha')).resolves.toBeUndefined()
+    await expect(web.leerSesion('Abrir')).resolves.toBeNull()
+    await expect(web.borrarSesion()).resolves.toBeUndefined()
     const error = await web.guardarCredencial('x').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ErrorDePlataforma)
     expect((error as ErrorDePlataforma).code).toBe('Plataforma.SoloEnLaApp')
@@ -144,6 +148,7 @@ describe('plataforma app', () => {
       BiometriaDisponible: { disponible: true, tipo: 'huella' },
       AbrirPasarela: { resultado: 'returned', url: 'https://canal.example/pagos/1/retorno' },
       TokenPush: 'token-fcm',
+      LeerSesion: 'ficha-guardada',
     })
     const app = crearPlataformaApp(() => puente)
 
@@ -152,6 +157,9 @@ describe('plataforma app', () => {
     await app.guardarCredencial('secreto')
     await expect(app.leerCredencialConBiometria('Ingresar al canal')).resolves.toBe('credencial')
     await app.borrarCredencial()
+    await app.guardarSesion('ficha')
+    await expect(app.leerSesion('Abre tu Cuenta365')).resolves.toBe('ficha-guardada')
+    await app.borrarSesion()
     await expect(app.biometriaDisponible()).resolves.toEqual({ disponible: true, tipo: 'huella' })
     await expect(app.abrirPasarela('https://pasarela.example/1', 'https://canal.example/pagos/1/retorno')).resolves.toEqual({
       resultado: 'returned',
@@ -167,6 +175,9 @@ describe('plataforma app', () => {
       ['GuardarCredencial', ['secreto']],
       ['LeerCredencialConBiometria', ['Ingresar al canal']],
       ['BorrarCredencial', []],
+      ['GuardarSesion', ['ficha']],
+      ['LeerSesion', ['Abre tu Cuenta365']],
+      ['BorrarSesion', []],
       ['BiometriaDisponible', []],
       ['AbrirPasarela', ['https://pasarela.example/1', 'https://canal.example/pagos/1/retorno']],
       ['AbrirEnlace', ['https://entidad.example/inicio']],
