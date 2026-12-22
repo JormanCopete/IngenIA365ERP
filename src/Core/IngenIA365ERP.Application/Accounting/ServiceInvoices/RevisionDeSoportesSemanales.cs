@@ -61,6 +61,9 @@ public sealed class TareaDeFacturasDeServicios : ITareaProgramada
         TimeOnly.FromTimeSpan(ahoraLocal.TimeOfDay) >= HoraDeInicio
         && (ultimaCorrida is null || DateOnly.FromDateTime(ultimaCorrida.Value.DateTime) < DateOnly.FromDateTime(ahoraLocal.DateTime));
 
-    public async Task EjecutarAsync(IServiceProvider servicios, CancellationToken ct) =>
+    public async Task EjecutarAsync(IServiceProvider servicios, CancellationToken ct)
+    {
         await servicios.GetRequiredService<RevisionDeSoportesSemanales>().RevisarAsync(ct);
+        await servicios.GetRequiredService<RevisionDeRadianDeServicios>().RevisarAsync(ct);
+    }
 }

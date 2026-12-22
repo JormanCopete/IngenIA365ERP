@@ -115,6 +115,13 @@ public class AccountingReportsEndpoints : ICarterModule
             .WithName("Reportes_Contabilidad_UserModuleLedgerOptions")
             .RequirePermission("Accounting.Reports.View");
 
+        // Feature 039, D3: las facturas de servicios con su estado, la DIAN y los eventos RADIAN que faltan.
+        group.MapGet("/service-invoices", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
+                await EntregaDeInformes.EntregarAsync(await sender.Send(new ServiceInvoicesReportQuery(q.ToFiltros()), ct), q.Format, "facturas-de-servicios"))
+            .WithName("Reportes_Contabilidad_ServiceInvoices")
+            .RequirePermission("Accounting.Reports.View")
+            .RequirePermissionWhenExporting("Accounting.Reports.Export");
+
         // ---- Libros (US5) ----
         group.MapGet("/trial-balance", async ([AsParameters] FiltrosQuery q, ISender sender, CancellationToken ct) =>
                 await EntregaDeInformes.EntregarAsync(await sender.Send(new TrialBalanceQuery(q.ToFiltros()), ct), q.Format, "balance-de-prueba"))

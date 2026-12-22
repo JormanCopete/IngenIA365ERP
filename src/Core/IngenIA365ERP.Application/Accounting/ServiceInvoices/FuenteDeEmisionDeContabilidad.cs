@@ -22,7 +22,7 @@ namespace IngenIA365ERP.Application.Accounting.ServiceInvoices;
 /// puerto que usa Inventario. (nuevo)
 /// </summary>
 public sealed class FuenteDeEmisionDeContabilidad(IApplicationDbContext db, IDateTimeService reloj, ICurrentUserService usuario, ConfirmacionDeFacturaDeServicios confirmacion,
-    AnulacionDeFacturaDeServicios anulacion) : IFuenteDeDocumentoElectronico
+    AnulacionDeFacturaDeServicios anulacion, EventosRadianDeServicios radian) : IFuenteDeDocumentoElectronico
 {
     /// <summary>«Unidad» de la Rec. 20: un servicio no tiene otra unidad de medida.</summary>
     private const string Unidad = "94";
@@ -145,16 +145,16 @@ public sealed class FuenteDeEmisionDeContabilidad(IApplicationDbContext db, IDat
     // ------------------------------------------------------------------------------------------ eventos RADIAN --
 
     public Task<Result<IReadOnlyList<EventoRadianPreparado>>> PrepararEventosRadianAsync(Guid sourceDocumentPublicId, IReadOnlyList<ElectronicDocumentKind> tipos, CancellationToken ct) =>
-        Task.FromResult(Result.Failure<IReadOnlyList<EventoRadianPreparado>>(ErroresDeFacturaDeServicios.NotIssuable));
+        radian.PrepararAsync(sourceDocumentPublicId, tipos, ct);
 
     public Task<Result<EntradaDeEventoRadian>> LeerEventoRadianAsync(Guid sourceDocumentPublicId, ElectronicDocumentKind tipo, CancellationToken ct) =>
-        Task.FromResult(Result.Failure<EntradaDeEventoRadian>(ErroresDeFacturaDeServicios.NotIssuable));
+        radian.LeerAsync(sourceDocumentPublicId, tipo, ct);
 
     public Task<Result> EnlazarEventoRadianAsync(Guid sourceDocumentPublicId, ElectronicDocumentKind tipo, Guid electronicDocumentPublicId, CancellationToken ct) =>
-        Task.FromResult(Result.Failure(ErroresDeFacturaDeServicios.NotIssuable));
+        radian.EnlazarAsync(sourceDocumentPublicId, tipo, electronicDocumentPublicId, ct);
 
     public Task<Result> RegistrarResultadoDeEventoRadianAsync(Guid sourceDocumentPublicId, ElectronicDocumentKind tipo, ResultadoDeEventoRadian resultado, CancellationToken ct) =>
-        Task.FromResult(Result.Failure(ErroresDeFacturaDeServicios.NotIssuable));
+        radian.RegistrarResultadoAsync(sourceDocumentPublicId, tipo, resultado, ct);
 }
 
 /// <summary>

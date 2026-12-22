@@ -7,6 +7,7 @@ using IngenIA365ERP.Shared.Models.Personas;
 using IngenIA365ERP.Shared.Services;
 using IngenIA365ERP.Shared.Services.Contabilidad;
 using IngenIA365ERP.Shared.Services.Http;
+using IngenIA365ERP.Shared.Services.Security;
 using IngenIA365ERP.Shared.Tests.Inventario;
 using IngenIA365ERP.Shared.Tests.Kit;
 using IngenIA365ERP.Shared.Tests.Seguridad;
@@ -30,13 +31,24 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
     private readonly FacturasDeServiciosClient _cliente;
     private string _estadoDelDocumento = "Draft";
     private bool _elArchivoFalla, _factura = true;
+    private object[] _eventos = [];
 
-    public FacturasDeServiciosTests() : base(s => s.AddSingleton<INotificationService>(new NotificacionesGrabadas()))
+    public FacturasDeServiciosTests() : base(Registrar)
     {
         var (http, auth) = _servidor.ConSesion();
         _cliente = new FacturasDeServiciosClient(http, auth);
         _servidor.Responder = Responder;
         _estado = new EstadoDeLaFacturaDeServicios(_cliente, http, _avisos, Services.GetRequiredService<NavigationManager>(), _ => Task.CompletedTask, () => { });
+    }
+
+    /// <summary>Los permisos del maestro: los botones se ven todos.</summary>
+    private static void Registrar(IServiceCollection s)
+    {
+        var avisos = new NotificacionesGrabadas();
+        var servidor = new ServidorDeIntegracion { Responder = _ => ServidorDeIntegracion.Json(HttpStatusCode.OK, new { isGlobalMasterAdmin = true, permissions = Array.Empty<string>() }) };
+        var (http, auth) = servidor.ConSesion();
+        s.AddSingleton<INotificationService>(avisos);
+        s.AddSingleton(new PermisosDelUsuario(http, auth, new EstadoDeAutenticacionFalso { Claims = [("active_tenant_id", "coop-1")] }, avisos));
     }
 
     private HttpResponseMessage Responder(HttpRequestMessage r)
@@ -51,11 +63,13 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
             },
             _ when ruta.EndsWith("/cost-centers") || ruta.EndsWith("/branches") => new { items = new[] { new { publicId = Centro, name = "Administración" } }, totalCount = 1 },
             _ when ruta.EndsWith("/prefill") => Prellenada(),
-            _ when ruta.Contains("/supplier/") => new { publicId = Proveedor, isObligatedToInvoice = _factura, isSelfWithholder = false },
+            _ when ruta.Contains("/supplier/") => new { publicId = Proveedor, isObligatedToInvoice = _factura, isSelfWithholder = false, defaults = new { account = new { code = "53153501", name = "Telefonía", requiresCostCenter = true }, costCenterPublicId = Centro } },
             _ when ruta.EndsWith("/preview-entry") => Asiento(),
             _ when ruta.EndsWith("/propose-withholdings") => new { withholdings = Array.Empty<object>(), notes = new[] { "El proveedor es autorretenedor: no se le practica retención en la fuente." } },
             _ when ruta.EndsWith("/source-file") => 2,
             _ when ruta.EndsWith("/confirm") => Confirmada(),
+            _ when ruta.EndsWith("/radian-events/emit") => new { events = new[] { new { eventCode = 30, electronicDocumentPublicId = Guid.NewGuid(), status = 0 } } },
+            _ when ruta.EndsWith("/suggest-accounts") => new[] { new { index = 0, account = new { code = "53153501", name = "Telefonía", requiresCostCenter = true }, costCenterPublicId = Centro } },
             _ when r.Method == HttpMethod.Get => Detalle(),
             _ => new { publicId = Factura, entry = Asiento() },
         };
@@ -114,7 +128,7 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
                 costCenterPublicId = Centro, taxes = new[] { new { dianTaxCode = "01", name = "IVA", rate = 0.19m, @base = 1_221.05m, amount = 232m, treatment = "AddedToExpense" } },
             },
         },
-        notes = Array.Empty<object>(), withholdings = Array.Empty<object>(),
+        notes = Array.Empty<object>(), withholdings = Array.Empty<object>(), radianEvents = _eventos,
     };
 
     private async Task LeerAsync() => await _estado.LeerAsync("factura.zip", new MemoryStream([1, 2, 3]));
@@ -196,6 +210,19 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
 
         _servidor.Vistas.Should().OnlyContain(v => v.Metodo == "GET", "sólo se consultó al proveedor");
         _avisos.Advertencias.Should().Contain("Elija el proveedor.").And.Contain("Escriba la descripción de la línea 1.");
+    }
+
+    [Fact]
+    public async Task Con_un_valor_escrito_que_no_se_entendio_no_se_guarda_ni_se_confirma()
+    {
+        await _estado.AbrirAsync(null);
+        await LeerAsync();
+        _estado.FaltaCorregir = () => Task.FromResult(true);
+
+        (await _estado.GuardarAsync()).Should().BeFalse();
+        await _estado.ConfirmarAsync();
+
+        _servidor.Vistas.Should().NotContain(v => v.Clave != null, "guardaría el valor anterior");
     }
 
     [Fact]
@@ -281,6 +308,63 @@ public sealed class FacturasDeServiciosTests : PruebaDelKit
 
         var fila = cut.Find("tbody tr[data-linea]").TextContent;
         fila.Should().Contain("Datos").And.Contain("53153501 - Telefonía").And.Contain("232");
+    }
+
+    [Fact]
+    public async Task Los_eventos_radian_se_dibujan_se_emiten_y_se_anotan_por_fuera()
+    {
+        _estadoDelDocumento = "Confirmed";
+        _eventos = [new { eventCode = 32, status = 0 }, new { eventCode = 30, status = 3, electronicDocumentPublicId = Guid.NewGuid() }];
+        await _estado.AbrirAsync(Factura);
+
+        var cut = Render<EventosDelServicio>(p => p.Add(x => x.Estado, _estado));
+        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Emitir acuse y recibo").And.Contain("Registrar que se emitió por fuera"));
+        cut.Markup.Should().Contain("Acuse de recibo (030)").And.Contain("Recibo del servicio (032)").And.Contain("Rechazado");
+        _estado.Radian.PorEmitir.Should().Equal(30, 32);
+
+        await _estado.Radian.EmitirAsync();
+        var emitido = _servidor.Vistas.Single(v => v.Ruta.EndsWith("/radian-events/emit"));
+        emitido.Clave.Should().NotBeNull();
+        emitido.Cuerpo.Should().Contain("[30,32]");
+
+        _estado.Radian.Abrir(_estado.Doc!.RadianEvents[0]);
+        _estado.Radian.Fecha.Should().Be(new DateOnly(2026, 3, 15), "hoy, según el servidor");
+        _estado.Radian.Cude = " ";
+        await _estado.Radian.RegistrarAsync();
+        var anotado = JsonDocument.Parse(_servidor.Vistas.Single(v => v.Ruta.EndsWith("/radian-events")).Cuerpo!).RootElement;
+        (anotado.GetProperty("eventCode").GetInt32(), anotado.GetProperty("cude").ValueKind).Should().Be((32, JsonValueKind.Null));
+        _estado.Radian.Mostrar.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Un_evento_en_camino_no_se_vuelve_a_pedir_ni_se_anota_por_fuera()
+    {
+        _estadoDelDocumento = "Confirmed";
+        _eventos = [new { eventCode = 30, status = 0, electronicDocumentPublicId = Guid.NewGuid() }];
+        await _estado.AbrirAsync(Factura);
+
+        _estado.Radian.PorEmitir.Should().BeEmpty();
+        _estado.Radian.SeRegistra(_estado.Doc!.RadianEvents[0]).Should().BeFalse();
+        _estado.Doc.RadianEvents[0].Estado.Should().Be("Enviado, sin respuesta");
+    }
+
+    [Fact]
+    public async Task Los_valores_del_proveedor_se_guardan_y_llenan_las_lineas_sin_cuenta()
+    {
+        await _estado.AbrirAsync(null);
+        await _estado.CambiarProveedorAsync(new() { PublicId = Proveedor, FullName = "Telefonía de Muestra S.A.S." });
+        await _estado.AgregarLinea();
+        _estado.Lineas[0].Descripcion = "Datos";
+
+        await _estado.Valores.AbrirAsync();
+        (_estado.Valores.Mostrar, _estado.Valores.Cuenta!.Code, _estado.Valores.Centro).Should().Be((true, "53153501", Centro));
+        await _estado.Valores.GuardarAsync();
+
+        var enviado = _servidor.Vistas.Single(v => v.Metodo == "PUT");
+        enviado.Ruta.Should().EndWith($"/supplier/{Proveedor}/defaults");
+        enviado.Clave.Should().NotBeNull();
+        enviado.Cuerpo.Should().Contain("53153501");
+        (_estado.Lineas[0].Cuenta!.Code, _estado.Lineas[0].CentroPublicId, _estado.Valores.Mostrar).Should().Be(("53153501", Centro, false));
     }
 
     [Fact]

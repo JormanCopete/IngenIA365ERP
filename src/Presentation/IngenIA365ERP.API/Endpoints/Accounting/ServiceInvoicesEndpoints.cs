@@ -4,8 +4,10 @@ using IngenIA365ERP.Application.Accounting.ServiceInvoices;
 using IngenIA365ERP.Application.Common.Parameters.AddParameterVersion;
 using IngenIA365ERP.Application.Common.Parameters.GetParameterHistory;
 using IngenIA365ERP.Application.Common.Parameters.ListParameters;
+using IngenIA365ERP.Application.ElectronicInvoicing.Documents;
 using IngenIA365ERP.Domain.Accounting.ServiceInvoices;
 using IngenIA365ERP.Domain.Enums.Accounting;
+using IngenIA365ERP.Domain.Enums.Inventory;
 using IngenIA365ERP.Domain.Enums.Parameters;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -30,6 +32,12 @@ public class ServiceInvoicesEndpoints : ICarterModule
     public sealed record AnularRequest(string? Reason, DateOnly? Date);
 
     public sealed record AgregarVigenciaRequest(string? Value, DateOnly ValidFrom, string? Reason);
+
+    public sealed record RegistrarEventoRequest(SupplierInvoiceEventCode EventCode, DateOnly Date, string? Source, string? Cude, string? Notes, bool Correct = false);
+
+    public sealed record EmitirEventosRequest(IReadOnlyList<SupplierInvoiceEventCode>? EventCodes);
+
+    public sealed record ValoresDelProveedorRequest(string? AccountCode, Guid? CostCenterPublicId, Guid? WithholdingConceptPublicId);
 
     public void AddRoutes(IEndpointRouteBuilder app)
     {
@@ -99,7 +107,25 @@ public class ServiceInvoicesEndpoints : ICarterModule
                 await sender.Send(new VoidServiceInvoiceCommand(id, body.Reason ?? string.Empty, body.Date) { OperationKey = http.ClaveDeOperacion() }, ct))
             .WithName("Accounting_ServiceInvoices_Void").AddEndpointFilter<ErrorEnvelopeFilter>().ConClaveDeOperacion().RequirePermission(Anular);
 
+        // ------------------------------------------------------------------------------------------- eventos RADIAN --
+        grupo.MapPost("/{id:guid}/radian-events", async (Guid id, RegistrarEventoRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+                await sender.Send(new RegisterServiceInvoiceRadianEventCommand(id, body.EventCode, body.Date, body.Source ?? string.Empty, body.Cude, body.Notes, body.Correct)
+                    { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Accounting_ServiceInvoices_RadianEvents_Register").AddEndpointFilter<ErrorEnvelopeFilter>().ConClaveDeOperacion().RequirePermission(Confirmar);
+
+        // 202: quedan pendientes y los lleva el procesador de documentos electrónicos.
+        grupo.MapPost("/{id:guid}/radian-events/emit", async (Guid id, EmitirEventosRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+            {
+                var r = await sender.Send(new EmitRadianEventCommand(id, body.EventCodes ?? []) { SourceModule = ParametrosDeFacturasDeServicios.Modulo, OperationKey = http.ClaveDeOperacion() }, ct);
+                return r.IsSuccess ? (object)Results.Accepted($"{Ruta}/{id}", r.Value) : r;
+            })
+            .WithName("Accounting_ServiceInvoices_RadianEvents_Emit").AddEndpointFilter<ErrorEnvelopeFilter>().ConClaveDeOperacion().RequirePermission(Confirmar);
+
         // --------------------------------------------------------------------------------------------- configuración --
+        grupo.MapPut("/supplier/{id:guid}/defaults", async (Guid id, ValoresDelProveedorRequest body, HttpContext http, ISender sender, CancellationToken ct) =>
+                await sender.Send(new SaveServiceInvoiceDefaultsCommand(id, body.AccountCode, body.CostCenterPublicId, body.WithholdingConceptPublicId) { OperationKey = http.ClaveDeOperacion() }, ct))
+            .WithName("Accounting_ServiceInvoices_Supplier_Defaults").AddEndpointFilter<ErrorEnvelopeFilter>().ConClaveDeOperacion().RequirePermission(Configurar);
+
         grupo.MapGet("/parameters", async ([FromQuery] DateOnly? date, ISender sender, CancellationToken ct) =>
                 await sender.Send(new ListParametersQuery(ParametrosDeFacturasDeServicios.Modulo, null, date), ct))
             .WithName("Accounting_ServiceInvoices_Parameters_List").AddEndpointFilter<ErrorEnvelopeFilter>().RequirePermission(Configurar);

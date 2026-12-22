@@ -107,9 +107,10 @@ public sealed class FacturasDeServiciosDePrueba
     }
 
     public PrefijosDeLosModulos Prefijos() => new(Db, [new PrefijosDeInventario(Db), new PrefijosDeContabilidad(Db, Parametros(), C.Clock)]);
-    public FuenteDeEmisionDeContabilidad Fuente() => new(Db, C.Clock, C.User, Confirmacion(), Anulacion());
+    public FuenteDeEmisionDeContabilidad Fuente() => new(Db, C.Clock, C.User, Confirmacion(), Anulacion(), Radian());
+    public EventosRadianDeServicios Radian() => new(Db, C.Clock, C.User, Alertas);
     public ConfirmacionDeFacturaDeServicios Confirmacion() => new(Db, C.Clock, C.User, Configuracion(), Armador(), Duplicados(), C.Poster, Emision(), Alertas);
-    public AnulacionDeFacturaDeServicios Anulacion() => new(Db, C.Clock, C.User, C.Poster, Saldo(), Tesoreria);
+    public AnulacionDeFacturaDeServicios Anulacion() => new(Db, C.Clock, C.User, C.Poster, Saldo(), Tesoreria, Alertas);
 
     /// <summary>Deja lista la emisión del documento soporte: configuración, resolución DSE del 1 al 100 y una persona no obligada a facturar.</summary>
     public (DianNumberingResolution Resolucion, Person Vendedor) ConEmision()

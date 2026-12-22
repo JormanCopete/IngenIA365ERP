@@ -195,6 +195,8 @@ public static class DependencyInjection
         services.AddScoped<Accounting.ServiceInvoices.GuardaDeDuplicados>();
         services.AddScoped<Accounting.ServiceInvoices.EmisionDeServicios>();
         services.AddScoped<Accounting.ServiceInvoices.RevisionDeSoportesSemanales>();
+        services.AddScoped<Accounting.ServiceInvoices.EventosRadianDeServicios>();
+        services.AddScoped<Accounting.ServiceInvoices.RevisionDeRadianDeServicios>();
         services.AddScoped<Accounting.ServiceInvoices.ConfirmacionDeFacturaDeServicios>();
         services.AddScoped<Accounting.ServiceInvoices.AnulacionDeFacturaDeServicios>();
         services.AddScoped<Common.Integration.FacturasDeProveedor.IFacturasDeServiciosRegistradas>(sp => sp.GetRequiredService<Accounting.ServiceInvoices.FacturasDeServiciosRegistradas>());

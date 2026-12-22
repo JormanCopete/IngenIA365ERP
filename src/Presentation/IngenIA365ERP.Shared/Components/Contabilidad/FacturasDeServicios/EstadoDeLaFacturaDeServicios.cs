@@ -43,6 +43,8 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
     {
         (this.facturas, this.http, this.notification, this.nav, this.invocar, this.redibujar) = (facturas, http, notification, nav, invocar, redibujar);
         Comandos = ArmarComandos();
+        Radian = new RadianDeLaFactura(this, facturas, notification);
+        Valores = new ValoresDelProveedor(this, facturas, notification);
     }
 
     public EstadoDeCarga Carga { get; } = new();
@@ -50,6 +52,8 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
     public EstadoDeCarga Leyendo { get; } = new();
     public EstadoDeCarga Proponiendo { get; } = new();
     public TablaDeComandos Comandos { get; }
+    public RadianDeLaFactura Radian { get; }
+    public ValoresDelProveedor Valores { get; }
 
     // ------------------------------------------------------------------------------------------------- lo que hay --
     public FacturaDeServiciosDto? Doc { get; private set; }
@@ -125,12 +129,15 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
     public LineasDeDocumento<LineaDeServicioEnPantalla>? Grilla { get; set; }
     public AvisoDeCambiosSinGuardar? AvisoDeSalida { get; set; }
 
+    /// <summary>La pone la pantalla: avisa y devuelve true si un valor escrito no se entendió.</summary>
+    public Func<Task<bool>>? FaltaCorregir { get; set; }
+
     public bool Editable => Doc is null or { Status: "Draft" };
     public bool Confirmada => Doc is { Status: "Confirmed" };
     public bool EsNota => ClasesDeFacturaDeServicios.EsNota(Clase);
     public bool NumeraElProveedor => ClasesDeFacturaDeServicios.NumeraElProveedor(Clase);
     public bool HayCambios => _cambiosLocales != _cambiosGuardados;
-    private bool HayVentanaAbierta => BuscarProveedor || PedirMotivo || PedirDescarte || CrearProveedor;
+    private bool HayVentanaAbierta => BuscarProveedor || PedirMotivo || PedirDescarte || CrearProveedor || Radian.Mostrar || Valores.Mostrar;
 
     public string Titulo => Doc is null
         ? Clase switch { ClasesDeFacturaDeServicios.NotaCredito => "Nota crédito del proveedor", ClasesDeFacturaDeServicios.NotaDeAjuste => "Nota de ajuste al documento soporte", ClasesDeFacturaDeServicios.DocumentoSoporte => "Documento soporte", _ => "Factura de servicios" }
@@ -347,8 +354,8 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
         foreach (var s in r.Value.Where(s => s.Index >= 0 && s.Index < sinCuenta.Count))
         {
             var l = sinCuenta[s.Index];
-            if (s.Account is null || l.Cuenta is not null) continue;
-            (l.Cuenta, l.CentroPublicId, l.ConceptoPublicId) = (s.Account.ParaElBuscador(), l.CentroPublicId ?? s.CostCenterPublicId, l.ConceptoPublicId ?? s.WithholdingConceptPublicId);
+            if (s is { Account: null, CostCenterPublicId: null, WithholdingConceptPublicId: null } || l.Cuenta is not null) continue;
+            (l.Cuenta, l.CentroPublicId, l.ConceptoPublicId) = (s.Account?.ParaElBuscador(), l.CentroPublicId ?? s.CostCenterPublicId, l.ConceptoPublicId ?? s.WithholdingConceptPublicId);
             cambio = true;
         }
         if (cambio) MarcarCambio();
@@ -458,6 +465,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
 
     public async Task<bool> GuardarAsync(bool silencioso = false)
     {
+        if (FaltaCorregir is { } corregir && await corregir()) return false;
         if (Falta() is { } falta) { await notification.WarningAsync(falta); return false; }
         var version = _cambiosLocales;
         using var guardado = Guardado.Iniciar();
@@ -492,6 +500,7 @@ public sealed class EstadoDeLaFacturaDeServicios : IDisposable
     /// <summary>Guarda si hay cambios y confirma: el asiento que se ve es el que se contabiliza.</summary>
     public async Task ConfirmarAsync()
     {
+        if (FaltaCorregir is { } corregir && await corregir()) return;
         if ((Doc is null || HayCambios || Archivo is not null) && !await GuardarAsync(true)) return;
         if (Doc is not { } d) return;
         using var guardado = Guardado.Iniciar();

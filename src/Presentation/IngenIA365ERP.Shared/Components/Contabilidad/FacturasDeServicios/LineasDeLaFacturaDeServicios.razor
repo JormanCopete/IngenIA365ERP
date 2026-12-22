@@ -60,6 +60,9 @@
         <Accion id="@IdDeAgregar" Texto="Agregar línea (F2)" Icono="e-icons e-plus" AlPulsar="@(() => Agregar.InvokeAsync())" />
         <Accion Texto="Usar esta cuenta en todas" Deshabilitado="@(Estado.Lineas.Count < 2)" AlPulsar="@(() => MismaCuenta.InvokeAsync())" />
         <Accion Texto="Proponer cuentas" Deshabilitado="@(Estado.Proveedor is null || Estado.Lineas.Count == 0)" AlPulsar="@(() => Sugerir.InvokeAsync())" />
+        <PermissionGate Required="Accounting.ServiceInvoices.Configure">
+            <Accion Texto="Valores del proveedor" Deshabilitado="@(Estado.Proveedor is null)" AlPulsar="@Estado.Valores.AbrirAsync" />
+        </PermissionGate>
     </BarraDeAcciones>
 }
 

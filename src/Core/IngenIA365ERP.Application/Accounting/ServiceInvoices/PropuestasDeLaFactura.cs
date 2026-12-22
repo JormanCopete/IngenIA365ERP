@@ -14,7 +14,7 @@ using ImpuestoCore = IngenIA365ERP.Domain.Enums.Core.TaxKind;
 namespace IngenIA365ERP.Application.Accounting.ServiceInvoices;
 
 /// <summary>La cuenta, el centro y el concepto que se usaron la última vez. (nuevo)</summary>
-public sealed record UltimaImputacion(int AccountId, int? CostCenterId, int? WithholdingConceptId);
+public sealed record UltimaImputacion(int? AccountId, int? CostCenterId, int? WithholdingConceptId);
 
 /// <summary>
 /// Lo que se propone para no digitar dos veces lo mismo (feature 039, D1): la cuenta y el centro de cada línea, los últimos con ese proveedor y esa
@@ -34,10 +34,16 @@ public sealed class PropuestasDeLaFactura(IApplicationDbContext db, LectorDeCata
                             where f.SupplierPersonId == proveedor && f.Status == ServiceInvoiceStatus.Confirmed && a.IsActive && a.IsMovement
                             orderby f.IssueDate descending, f.Id descending, l.LineNumber
                             select new { l.DescriptionKey, Imputacion = new UltimaImputacion(a.Id, l.CostCenterId, l.WithholdingConceptId) }).Take(LineasQueSeMiran).ToListAsync(ct);
+        // Lo de esa misma descripción, después los valores fijados para el proveedor y por último lo de la última vez.
+        var fijados = await db.ServiceInvoiceDefaults.AsNoTracking().Include(d => d.Account).FirstOrDefaultAsync(d => d.SupplierPersonId == proveedor, ct);
+        var cuentaFija = fijados?.Account is { IsActive: true, IsMovement: true } ? fijados.AccountId : null;
+        var ultima = usadas.FirstOrDefault()?.Imputacion;
+        var propuesta = fijados is null ? ultima : new UltimaImputacion(cuentaFija ?? ultima?.AccountId, fijados.CostCenterId ?? (cuentaFija is null ? ultima?.CostCenterId : null),
+            fijados.WithholdingConceptId ?? ultima?.WithholdingConceptId);
         return descripciones.Select(d =>
         {
             var clave = ServiceInvoiceLine.Clave(d);
-            return (usadas.FirstOrDefault(u => u.DescriptionKey == clave) ?? usadas.FirstOrDefault())?.Imputacion;
+            return usadas.FirstOrDefault(u => u.DescriptionKey == clave)?.Imputacion ?? propuesta;
         }).ToList();
     }
 
@@ -53,9 +59,11 @@ public sealed class PropuestasDeLaFactura(IApplicationDbContext db, LectorDeCata
         var notas = new List<string>();
         var foto = await catalogo.FotoAsync(f.IssueDate, ct);
         if (foto.IsFailure) return Result.Failure<(IReadOnlyList<ServiceInvoiceTax>, IReadOnlyList<string>)>(foto.Error);
-        var conceptoPorDefecto = armada.Configuracion.ConceptoDeRetencion is { } codigo
+        // El concepto de la línea; si no lo dice, el del proveedor y, si no tiene, el de la configuración.
+        var delProveedor = await db.ServiceInvoiceDefaults.AsNoTracking().Where(d => d.SupplierPersonId == f.SupplierPersonId).Select(d => d.WithholdingConceptId).FirstOrDefaultAsync(ct);
+        var conceptoPorDefecto = delProveedor ?? (armada.Configuracion.ConceptoDeRetencion is { } codigo
             ? foto.Value.Conceptos.FirstOrDefault(c => string.Equals(c.Code, codigo, StringComparison.OrdinalIgnoreCase))?.Id
-            : null;
+            : null);
 
         var cobraIva = f.Taxes.Any(t => !t.IsWithholding && t.Kind == ImpuestoCore.Iva && t.Amount != 0m);
         var perfil = PerfilDeLaPersona.De(armada.Proveedor);

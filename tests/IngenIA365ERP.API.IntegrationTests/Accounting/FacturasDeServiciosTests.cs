@@ -61,6 +61,17 @@ public class FacturasDeServiciosTests(CentralIdentityApiFixture fx)
         var porPagar = await GetAsync(http, t, $"/api/treasury/payables?person={proveedor}");
         porPagar.ToString().Should().Contain("SW501").And.Contain("2026-04-11", "Tesorería la ve con su vencimiento, no con la fecha del comprobante");
 
+        // D3: es electrónica y a crédito: nace con sus dos eventos RADIAN, que aquí se anotan como emitidos por fuera.
+        (await GetAsync(http, t, $"{Ruta}/{id}")).GetProperty("radianEvents").GetArrayLength().Should().Be(2);
+        foreach (var codigo in new[] { 30, 32 })
+        {
+            var evento = await EnviarAsync(http, t, HttpMethod.Post, $"{Ruta}/{id}/radian-events", new { eventCode = codigo, date = new DateOnly(2026, 3, 13), source = "DianPortal" });
+            evento.IsSuccessStatusCode.Should().BeTrue(await evento.Content.ReadAsStringAsync());
+        }
+        var valores = await EnviarAsync(http, t, HttpMethod.Put, $"{Ruta}/supplier/{proveedor}/defaults", new { accountCode = Gasto });
+        valores.IsSuccessStatusCode.Should().BeTrue(await valores.Content.ReadAsStringAsync());
+        (await GetAsync(http, t, $"/api/reports/accounting/service-invoices?from=2026-03-01&to=2026-03-31&person={proveedor}")).ToString().Should().Contain("SW501").And.Contain("Registrado por fuera");
+
         var repetida = await EnviarAsync(http, t, HttpMethod.Post, Ruta, Factura(proveedor, "501"));
         repetida.IsSuccessStatusCode.Should().BeFalse("la misma factura del mismo proveedor no se registra dos veces");
 

@@ -113,6 +113,8 @@ public sealed class GetServiceInvoiceQueryHandler(IApplicationDbContext db, Sald
             Corrects = f.CorrectsInvoice is { } c ? Relacionada(c) : null,
             CorrectionConceptCode = f.CorrectionConceptCode, PeriodFrom = f.PeriodFrom, PeriodTo = f.PeriodTo, IsReplacement = f.ReplacesInvoiceId is not null,
             Electronic = f.EsSoporte && await EmisionDeServicios.DeAsync(db, f.PublicId, ct) is { } fe ? new ServiceInvoiceElectronicDto(fe.PublicId, fe.Status.ToString(), fe.UniqueCode, ElectronicInvoicing.Documents.ConsultaDeDocumentosElectronicos.Mensajes(fe.LastMessagesJson).Select(m => m.Translation ?? m.Text).FirstOrDefault()) : null,
+            RadianEvents = await db.ServiceInvoiceRadianEvents.AsNoTracking().Where(e => e.ServiceInvoiceId == f.Id).OrderBy(e => e.EventCode)
+                .Select(e => new ServiceInvoiceRadianEventDto(e.EventCode, e.Status, e.EventDate, e.Source, e.Cude, e.RegisteredBy, e.Notes, e.ElectronicDocumentPublicId)).ToListAsync(ct),
             Notes = notas.Select(Relacionada).ToList(),
             Lines = vivas.Select(l => new ServiceInvoiceLineDto(l.LineNumber, l.Description, l.Quantity, l.UnitPrice, l.Discount, l.NetAmount, Cuenta(l.Account), l.CostCenter?.PublicId,
                 l.CostCenter?.Name, l.WithholdingConceptId is { } w && conceptos.TryGetValue(w, out var concepto) ? concepto : null,
@@ -183,7 +185,12 @@ public sealed class GetServiceInvoiceSupplierQueryHandler(IApplicationDbContext 
         var p = await db.People.AsNoTracking().FirstOrDefaultAsync(x => x.PublicId == request.PublicId, ct);
         if (p is null) return Result.Failure<ServiceInvoiceSupplierDto>(ErroresDeFacturaDeServicios.SupplierNotFound);
         var semanal = await SaveServiceInvoiceCommandHandler.SemanaAbiertaAsync(db, p.Id, ServiceInvoice.LunesDe(reloj.HoyLocal), null, ct);
-        return Result.Success(new ServiceInvoiceSupplierDto(p.PublicId, p.IsObligatedToInvoice, p.IsSelfWithholder, semanal?.PublicId, semanal?.PeriodFrom));
+        return Result.Success(new ServiceInvoiceSupplierDto(p.PublicId, p.IsObligatedToInvoice, p.IsSelfWithholder, semanal?.PublicId, semanal?.PeriodFrom)
+        {
+            Defaults = await db.ServiceInvoiceDefaults.AsNoTracking().Where(d => d.SupplierPersonId == p.Id).Select(d => new ServiceInvoiceDefaultsDto(
+                d.Account == null ? null : new ServiceInvoiceAccountDto(d.Account.Code, d.Account.Name, d.Account.RequiresCostCenter), d.CostCenter == null ? null : d.CostCenter.PublicId,
+                d.WithholdingConcept == null ? null : d.WithholdingConcept.PublicId)).FirstOrDefaultAsync(ct),
+        });
     }
 }
 
@@ -261,13 +268,13 @@ public sealed class SuggestServiceInvoiceAccountsQueryHandler(IApplicationDbCont
         CancellationToken ct)
     {
         var ultimas = await propuestas.ImputacionesAsync(proveedor, descripciones, ct);
-        var ids = ultimas.Where(u => u is not null).Select(u => u!.AccountId).Distinct().ToList();
-        if (ids.Count == 0) return descripciones.Select((_, i) => new SuggestedLineDto(i, null, null, null)).ToList();
+        var ids = ultimas.Where(u => u?.AccountId is not null).Select(u => u!.AccountId!.Value).Distinct().ToList();
+        if (ultimas.All(u => u is null)) return descripciones.Select((_, i) => new SuggestedLineDto(i, null, null, null)).ToList();
         var cuentas = await db.ChartOfAccounts.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var centros = await db.CostCenters.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.PublicId, ct);
         var conceptos = await db.WithholdingConcepts.AsNoTracking().Where(c => c.IsActive).ToDictionaryAsync(c => c.Id, c => c.PublicId, ct);
         return ultimas.Select((u, i) => new SuggestedLineDto(i,
-            u is null ? null : GetServiceInvoiceQueryHandler.Cuenta(cuentas.GetValueOrDefault(u.AccountId)),
+            u?.AccountId is { } a ? GetServiceInvoiceQueryHandler.Cuenta(cuentas.GetValueOrDefault(a)) : null,
             u?.CostCenterId is { } c && centros.TryGetValue(c, out var centro) ? centro : null,
             u?.WithholdingConceptId is { } w && conceptos.TryGetValue(w, out var concepto) ? concepto : null)).ToList();
     }

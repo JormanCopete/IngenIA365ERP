@@ -82,6 +82,13 @@ public sealed class ConfirmacionDeFacturaDeServicios(IApplicationDbContext db, I
             if (!asiento.Listo) return Falla(ErroresDeFacturaDeServicios.NotReady(asiento.Vista.Issues));
         }
 
+        var eventos = EventosRadianDeServicios.Iniciales(f, ahora, quien).ToList();
+        if (eventos.Count > 0)
+        {
+            db.ServiceInvoiceRadianEvents.AddRange(eventos);
+            db.ServiceInvoicePartySnapshots.Add(CopiaFiscalDelProveedor.Guardar(f.Id, await CopiaFiscalDelProveedor.DeLaFichaAsync(db, f.Supplier, f.IssueDate, 1, ct), null, ahora, quien));
+        }
+
         AccountingDocument comprobante;
         if (config.Value.CausarAlConfirmar)
         {
@@ -115,6 +122,7 @@ public sealed class ConfirmacionDeFacturaDeServicios(IApplicationDbContext db, I
         var contabilizado = comprobante.Status == DocumentStatus.Posted;
         var avisos = new List<string>();
         if (!contabilizado) avisos.Add("El comprobante quedó en borrador: Tesorería verá la factura cuando se contabilice en Comprobantes.");
+        if (eventos.Count > 0) avisos.Add("Es electrónica y a crédito: faltan sus eventos RADIAN, el acuse de recibo (030) y el recibo del servicio (032).");
         if (preparada is not null) avisos.Add($"{f.NumeroVisible} va a la DIAN: su respuesta se ve aquí y en Ventas > Documentos electrónicos.");
         return Result.Success(new ServiceInvoiceConfirmedDto(f.PublicId, f.NumeroVisible, comprobante.PublicId, contabilizado ? comprobante.Referencia() : null, contabilizado) { Notices = avisos });
     }
@@ -166,7 +174,7 @@ public sealed class ConfirmacionDeFacturaDeServicios(IApplicationDbContext db, I
 /// queda libre. No se hace si tiene notas vivas ni, salvo en un reemplazo, si Tesorería la tomó o el libro ya tiene pagos aplicados. (nuevo)
 /// </summary>
 public sealed class AnulacionDeFacturaDeServicios(IApplicationDbContext db, IDateTimeService reloj, ICurrentUserService usuario, AccountingPoster poster, SaldoDeLaFactura saldo,
-    ICuentasPorPagarEnTesoreria tesoreria)
+    ICuentasPorPagarEnTesoreria tesoreria, IAlertas alertas)
 {
     public Task<ServiceInvoice?> BuscarAsync(Guid id, CancellationToken ct) =>
         db.ServiceInvoices.Include(x => x.Supplier).Include(x => x.AccountingDocument!.Lines).Include(x => x.AccountingDocument!.VoucherType).FirstOrDefaultAsync(x => x.PublicId == id, ct);
@@ -219,6 +227,7 @@ public sealed class AnulacionDeFacturaDeServicios(IApplicationDbContext db, IDat
         f.VoidedBy = f.UpdatedBy = quien;
         f.VoidReason = motivo.Trim();
         await db.SaveChangesAsync(ct);
+        if (f is { Kind: ServiceInvoiceKind.Invoice, Cufe: not null }) await alertas.AtenderPorProcesoAsync(RevisionDeRadianDeServicios.ClaveDeLaAlerta(f.PublicId), "Se anuló la factura.", ct);
         return Result.Success(reverso);
     }
 }

@@ -33,6 +33,8 @@ public static class ParametrosDeFacturasDeServicios
     public const string PrefijoDelDocumentoSoporte = "FacturasDeServicios.PrefijoDelDocumentoSoporte";
     public const string PrefijoDeLaNotaDeAjuste = "FacturasDeServicios.PrefijoDeLaNotaDeAjuste";
 
+    public const string DiasAlertaEventosRadian = "FacturasDeServicios.DiasAlertaEventosRadian";
+
     public const string MayorValorDelGasto = "MayorValorDelGasto";
     public const string Descontable = "Descontable";
 
@@ -64,6 +66,7 @@ public static class ParametrosDeFacturasDeServicios
             string.Empty) with { Patron = "^[A-Za-z0-9]{1,4}$" },
         Texto(PrefijoDeLaNotaDeAjuste, "Prefijo propio de las notas de ajuste al documento soporte de Contabilidad: no puede ser el de una resolución ni el de las notas de otro módulo.",
             "NAS") with { Patron = "^[A-Za-z0-9]{1,6}$" },
+        Entero(Modulo, DiasAlertaEventosRadian, "Días desde la emisión de una factura electrónica a crédito para avisar que le faltan los eventos RADIAN 030 y 032.", "3", I1) with { PermisoAdicional = Permiso },
     ];
 
     private static DefinicionDeParametro Cuenta(string clave, string descripcion) => Texto(clave, descripcion, string.Empty) with { Patron = "^[0-9]{1,20}$" };

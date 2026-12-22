@@ -121,6 +121,41 @@ public class ServiceInvoicePartySnapshotConfiguration : IEntityTypeConfiguration
     }
 }
 
+/// <summary><c>ACC_ServiceInvoiceRadianEvents</c>: un evento de cada código por factura. (nuevo)</summary>
+public class ServiceInvoiceRadianEventConfiguration : IEntityTypeConfiguration<ServiceInvoiceRadianEvent>
+{
+    public const string Tabla = "ACC_ServiceInvoiceRadianEvents";
+
+    public void Configure(EntityTypeBuilder<ServiceInvoiceRadianEvent> builder)
+    {
+        DeFacturaDeServicios.Comun(builder, Tabla);
+        builder.Property(e => e.EventCode).HasConversion<int>();
+        builder.Property(e => e.Status).HasConversion<int>();
+        builder.Property(e => e.Source).HasMaxLength(ServiceInvoiceRadianEvent.LargoDeLaFuente);
+        builder.Property(e => e.Cude).HasMaxLength(ServiceInvoiceRadianEvent.LargoDelCude);
+        builder.Property(e => e.RegisteredBy).HasMaxLength(100);
+        builder.Property(e => e.Notes).HasMaxLength(ServiceInvoiceRadianEvent.LargoDeLasNotas);
+        builder.HasOne(e => e.ServiceInvoice).WithMany().HasForeignKey(e => e.ServiceInvoiceId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => new { e.ServiceInvoiceId, e.EventCode }).IsUnique().HasDatabaseName($"UK_{Tabla}_Invoice_Event");
+    }
+}
+
+/// <summary><c>ACC_ServiceInvoiceDefaults</c>: los valores propuestos de cada proveedor, una fila por persona. (nuevo)</summary>
+public class ServiceInvoiceDefaultConfiguration : IEntityTypeConfiguration<ServiceInvoiceDefault>
+{
+    public const string Tabla = "ACC_ServiceInvoiceDefaults";
+
+    public void Configure(EntityTypeBuilder<ServiceInvoiceDefault> builder)
+    {
+        DeFacturaDeServicios.Comun(builder, Tabla);
+        builder.HasOne<IngenIA365ERP.Domain.Entities.Core.Person>().WithMany().HasForeignKey(e => e.SupplierPersonId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.Account).WithMany().HasForeignKey(e => e.AccountId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.CostCenter).WithMany().HasForeignKey(e => e.CostCenterId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(e => e.WithholdingConcept).WithMany().HasForeignKey(e => e.WithholdingConceptId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasIndex(e => e.SupplierPersonId).IsUnique().HasDatabaseName($"UK_{Tabla}_Supplier");
+    }
+}
+
 internal static class DeFacturaDeServicios
 {
     public static void Comun<T>(EntityTypeBuilder<T> builder, string tabla) where T : AuditableEntity

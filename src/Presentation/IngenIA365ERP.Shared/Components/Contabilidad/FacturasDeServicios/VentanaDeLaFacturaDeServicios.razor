@@ -51,11 +51,14 @@
         {
             <LeerElXml Estado="@Estado" Leer="@LeerAsync" Crear="@(() => Estado.CrearProveedor = true)" />
         }
+        <ValoresDelFormulario @ref="_valores">
         <EncabezadoDeLaFacturaDeServicios Estado="@Estado" EsNueva="@EsNueva" CambiarProveedor="@Estado.CambiarProveedorAsync" Cambio="@Estado.MarcarCambio" />
         <LineasDeLaFacturaDeServicios Estado="@Estado" Cambio="@Estado.MarcarCambio" Agregar="@Estado.AgregarLinea" MismaCuenta="@Estado.UsarLaMismaCuentaAsync" Sugerir="@Estado.SugerirCuentasAsync" />
         <RetencionesDeLaFactura Estado="@Estado" Cambio="@Estado.MarcarCambio" Proponer="@Estado.ProponerRetencionesAsync" Agregar="@Estado.AgregarRetencion" />
         <TotalesDeLaFactura Estado="@Estado" Cambio="@Estado.MarcarCambio" />
+        </ValoresDelFormulario>
         <AsientoQueQueda Estado="@Estado" />
+        <EventosDelServicio Estado="@Estado" />
         @if (Estado.Doc is { } doc)
         {
             <div class="info-card" @key="doc.PublicId">
@@ -76,10 +79,15 @@
 <PersonaDialog @bind-Visible="Estado.CrearProveedor" DocumentoInicial="@Estado.PorCrear?.TaxId" DatosIniciales="@Estado.DatosDelProveedor" RolSimpleInicial="supplier" CapturarAutorizacion="true"
                CanalDeAutorizacion="Compras" OnGuardado="@ProveedorCreadoAsync" />
 <AvisoDeCambiosSinGuardar @ref="Estado.AvisoDeSalida" HayCambios="@(Estado.Editable && Estado.HayCambios)" GuardarAsync="@(() => Estado.GuardarAsync(true))" />
+<ValoresDeEsteProveedor Estado="@Estado" />
 <CerrarLaFactura Estado="@Estado" Anular="@Estado.AnularAsync" Descartar="@Estado.DescartarAsync" />
 
 @code {
     private int _soportes;
+    private ValoresDelFormulario? _valores;
+
+    /// <summary>Guardar y confirmar preguntan antes si algún valor quedó escrito y no se entendió.</summary>
+    protected override void OnParametersSet() => Estado.FaltaCorregir = async () => _valores is { } v && await v.FaltaCorregirAsync();
 
     /// <summary>La clase de estado que crea la página.</summary>
     [Parameter, EditorRequired] public EstadoDeLaFacturaDeServicios Estado { get; set; } = default!;

@@ -1,4 +1,5 @@
 using IngenIA365ERP.Application.Common.Models;
+using IngenIA365ERP.Domain.Inventory.Purchasing;
 
 namespace IngenIA365ERP.Application.Accounting.ServiceInvoices;
 
@@ -79,6 +80,17 @@ public static class ErroresDeFacturaDeServicios
 
     public static Error SupportRejected(string numero) => new(P + "SupportRejected",
         $"La DIAN rechazó {numero}: corríjalo, reemplácelo o anúlelo en Ventas > Documentos electrónicos, con su mismo número.");
+
+    // -------------------------------------------------------------------------------- eventos RADIAN (feature 039, D3) --
+
+    /// <summary>Los códigos de las transiciones, comunes con Compras, dichos para un servicio.</summary>
+    public static Error Radian(string codigo) => new(codigo, codigo switch
+    {
+        TransicionesDeEventoRadian.CodigoFueraDeOrden => "El recibo del servicio (032) exige primero el acuse de recibo (030).",
+        TransicionesDeEventoRadian.CodigoFechaInvalida => "La fecha del evento va entre la emisión de la factura y hoy.",
+        TransicionesDeEventoRadian.CodigoYaRegistrado => "Ese evento ya está registrado, emitido o en emisión; un registro hecho por fuera se corrige.",
+        _ => "Los eventos RADIAN sólo aplican a una factura electrónica a crédito, confirmada y pendiente de ellos.",
+    });
 
     /// <summary>Quien intenta tocar el comprobante desde Comprobantes: lo gobierna la factura.</summary>
     public static Error VoucherOwned(string numero, Guid factura) => new ErrorConDatos("Accounting.Document.ServiceInvoiceOwned",

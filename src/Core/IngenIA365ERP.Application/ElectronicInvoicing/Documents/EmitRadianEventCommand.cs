@@ -25,6 +25,9 @@ namespace IngenIA365ERP.Application.ElectronicInvoicing.Documents;
 public sealed record EmitRadianEventCommand(Guid SupplierInvoicePublicId, IReadOnlyList<SupplierInvoiceEventCode> EventCodes)
     : IRequest<Result<RadianEmissionDto>>, IOperacionIdempotente
 {
+    /// <summary>El módulo dueño de la factura (feature 039, D3): Compras si no se dice otro.</summary>
+    public string SourceModule { get; init; } = EmitRadianEventCommandHandler.ModuloDeCompras;
+
     public Guid OperationKey { get; init; }
 }
 
@@ -39,6 +42,7 @@ public sealed class EmitRadianEventCommandValidator : AbstractValidator<EmitRadi
     public EmitRadianEventCommandValidator()
     {
         RuleFor(x => x.SupplierInvoicePublicId).NotEmpty();
+        RuleFor(x => x.SourceModule).NotEmpty().MaximumLength(10);
         RuleFor(x => x.EventCodes).NotEmpty().WithMessage("Indique qué eventos emitir: Receipt030, GoodsReceived032 o los dos.");
         RuleForEach(x => x.EventCodes).IsInEnum();
     }
@@ -77,8 +81,8 @@ public sealed class EmitRadianEventCommandHandler(
 
     public async Task<Result<RadianEmissionDto>> Handle(EmitRadianEventCommand request, CancellationToken ct)
     {
-        var fuente = fuentes.FirstOrDefault(f => string.Equals(f.SourceModule, ModuloDeCompras, StringComparison.OrdinalIgnoreCase));
-        if (fuente is null) return Falla(new Error(ReconstruccionDelCanonico.SourceUnknownCode, "Compras no está registrado como fuente de eventos RADIAN."));
+        var fuente = fuentes.FirstOrDefault(f => string.Equals(f.SourceModule, request.SourceModule, StringComparison.OrdinalIgnoreCase));
+        if (fuente is null) return Falla(new Error(ReconstruccionDelCanonico.SourceUnknownCode, $"El módulo {request.SourceModule} no está registrado como fuente de eventos RADIAN."));
 
         var tipos = request.EventCodes.Distinct().OrderBy(c => c)
             .Select(c => c == SupplierInvoiceEventCode.Receipt030 ? ElectronicDocumentKind.RadianEvent030 : ElectronicDocumentKind.RadianEvent032)

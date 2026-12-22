@@ -191,6 +191,7 @@ public sealed record FacturaDeServiciosDto
     /// <summary>Reemplaza un documento que la DIAN rechazó: se termina en Documentos electrónicos.</summary>
     public bool IsReplacement { get; init; }
     public DocumentoElectronicoDeFacturaDto? Electronic { get; init; }
+    public IReadOnlyList<EventoDeFacturaDto> RadianEvents { get; init; } = [];
     public IReadOnlyList<FacturaRelacionadaDto> Notes { get; init; } = [];
     public IReadOnlyList<LineaDeFacturaDeServiciosDto> Lines { get; init; } = [];
     public IReadOnlyList<RetencionDeFacturaDto> Withholdings { get; init; } = [];
@@ -199,7 +200,36 @@ public sealed record FacturaDeServiciosDto
 public sealed record DocumentoElectronicoDeFacturaDto(Guid PublicId, string Status, string? UniqueCode, string? LastMessage);
 
 /// <summary>Lo que decide la clase del documento al elegir el proveedor. (nuevo)</summary>
-public sealed record ProveedorDeFacturaDto(Guid PublicId, bool IsObligatedToInvoice, bool IsSelfWithholder, Guid? OpenWeeklyPublicId, DateOnly? OpenWeeklyFrom);
+public sealed record ProveedorDeFacturaDto(Guid PublicId, bool IsObligatedToInvoice, bool IsSelfWithholder, Guid? OpenWeeklyPublicId, DateOnly? OpenWeeklyFrom)
+{
+    /// <summary>Los valores fijados para sus líneas; nulo si no se fijaron.</summary>
+    public ValoresDelProveedorDto? Defaults { get; init; }
+}
+
+public sealed record ValoresDelProveedorDto(CuentaDeFacturaDto? Account, Guid? CostCenterPublicId, Guid? WithholdingConceptPublicId);
+
+public sealed record ValoresDelProveedorRequest(string? AccountCode, Guid? CostCenterPublicId, Guid? WithholdingConceptPublicId);
+
+/// <summary>Un evento RADIAN de la factura: 30 = acuse de recibo, 32 = recibo del servicio. (nuevo)</summary>
+public sealed record EventoDeFacturaDto(int EventCode, int Status, DateOnly? Date, string? Source, string? Cude, string? RegisteredBy, string? Notes, Guid? ElectronicDocumentPublicId)
+{
+    public string Evento => Nombre(EventCode);
+
+    public static string Nombre(int codigo) => codigo == 30 ? "Acuse de recibo (030)" : "Recibo del servicio (032)";
+
+    /// <summary>Se pidió al canal y la DIAN no ha respondido.</summary>
+    public bool EnCamino => Status == 0 && ElectronicDocumentPublicId is not null;
+
+    public string Estado => EnCamino ? "Enviado, sin respuesta" : Status switch { 0 => "Pendiente", 1 => "Registrado por fuera", 2 => "Emitido", 3 => "Rechazado", _ => "No aplica" };
+
+    public string Origen => Source switch { "DianPortal" => "Portal de la DIAN", "SupplierPortal" => "Portal del proveedor", "Erp" => "ERP", _ => "" };
+}
+
+public sealed record EventoPorFueraRequest(int EventCode, DateOnly Date, string Source, string? Cude, string? Notes, bool Correct);
+
+public sealed record EventoEnviadoDto(int EventCode, Guid ElectronicDocumentPublicId);
+
+public sealed record EventosEnviadosDto(IReadOnlyList<EventoEnviadoDto> Events);
 
 public sealed record ConceptoDeCorreccionDto(string Code, string Name);
 

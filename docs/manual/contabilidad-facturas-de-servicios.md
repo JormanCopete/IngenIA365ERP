@@ -17,6 +17,7 @@ En la lista, botón **Configuración**. Cada valor tiene fecha desde la que rige
 | Cuentas de anticipos, descuentos y cargos | Para los anticipos, descuentos y cargos que la factura trae en su encabezado. Sin la cuenta, la factura que los traiga avisa y no se confirma. |
 | Causar al confirmar | **Sí** (así nace): confirmar contabiliza. **No**: queda un comprobante en borrador que otra persona contabiliza en Comprobantes; Tesorería la ve sólo entonces. |
 | Tipo de comprobante y documento cruce | CG y FC, si no se cambian. |
+| Días para avisar los eventos RADIAN | Cuántos días después de la emisión se avisa que faltan (3, si no se cambia). |
 | Concepto de retención | El que se propone cuando el proveedor no tiene otro. |
 
 Además, en el plan de cuentas: las cuentas de retención con su **tarifa** y «exige base». Con eso la retención propuesta trae su cuenta.
@@ -26,7 +27,7 @@ Además, en el plan de cuentas: las cuentas de retención con su **tarifa** y «
 ## Registrar una factura
 
 1. **Leer XML o ZIP** trae proveedor, líneas, impuestos, vencimiento y total. Si el proveedor no existe, **Crear el proveedor** abre su ficha llena. Sin archivo, se digita.
-2. En cada línea, **cuenta** y **centro de costo**. Se proponen los de la última vez con ese proveedor. **Usar esta cuenta en todas** pone la misma en todas.
+2. En cada línea, **cuenta** y **centro de costo**. Se proponen los valores del proveedor o los de la última vez (ver «Valores del proveedor»). **Usar esta cuenta en todas** pone la misma en todas.
 3. Revisar **vencimiento** y **forma de pago**: algunas facturas dicen «contado» y traen un vencimiento a 30 días. La pantalla lo avisa y se corrige.
 4. Revisar las **retenciones**. A un autorretenedor no se le propone retención en la fuente.
 5. Mirar **el asiento** que va a quedar. **F9** guarda el borrador, **F10** confirma, **F2** agrega una línea.
@@ -53,6 +54,25 @@ el prefijo que usa Contabilidad. Las notas de ajuste llevan un prefijo propio (*
   Desde el último día hábil de la semana llega un aviso si sigue sin confirmar. Es sólo un aviso.
 - **Anular** un documento soporte crea su **nota de ajuste** por el total, que reversa el asiento y también va a la DIAN. Para corregir una parte: **Nota de ajuste**, con el motivo de la lista de la DIAN.
 - **Si la DIAN lo rechaza**, se arregla en Ventas → Documentos electrónicos, con su mismo número: corregir los datos del proveedor, reemplazarlo o anularlo.
+
+## Eventos RADIAN: el acuse y el recibo del servicio
+
+Una factura **electrónica y a crédito** necesita dos eventos ante la DIAN: el **acuse de recibo (030)** y el **recibo del servicio (032)**. Al confirmarla quedan
+pendientes y se ven al final del documento.
+
+- **Emitir acuse y recibo** los envía a la DIAN. Quedan «Emitido» cuando la DIAN los valida; si rechaza uno, el mismo botón lo reintenta.
+- **Registrar que se emitió por fuera**: si ya se hicieron en el portal de la DIAN o del proveedor, se anotan la fecha y el CUDE. Se puede corregir.
+- Si pasan los días configurados y faltan, llega un aviso. No bloquea nada.
+
+## Valores del proveedor
+
+Junto a las líneas, **Valores del proveedor** fija su cuenta, su centro de costo y su concepto de retención. Pide el permiso de configurar. Lo que se propone en cada
+línea sale, en este orden, de la última vez que se usó esa misma descripción, de estos valores y de lo último que se registró con ese proveedor.
+
+## Informe
+
+Centro de reportes → **Facturas de servicios**, por fecha de emisión, tercero y sucursal, con Excel, PDF y Word. La columna **Pendiente** dice qué le falta a cada una:
+confirmar, contabilizar, la respuesta de la DIAN o un evento. Un clic abre la factura. Los totales suman lo confirmado y las notas restan.
 
 ## Corregir
 

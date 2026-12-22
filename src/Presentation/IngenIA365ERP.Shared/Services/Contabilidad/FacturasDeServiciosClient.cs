@@ -62,6 +62,18 @@ public sealed class FacturasDeServiciosClient(HttpClient http, CentralAuthClient
     public Task<ResultadoDeInventario<FacturaConfirmadaDto>> AnularAsync(Guid id, string motivo, DateOnly? fecha, ClaveDeOperacion clave, CancellationToken ct = default) =>
         Enviar<FacturaConfirmadaDto>(HttpMethod.Post, $"{Ruta}/{id}/void", new { reason = motivo, date = fecha }, clave, ct);
 
+    /// <summary>Anota (o corrige) que un evento RADIAN se emitió por fuera del ERP (D3).</summary>
+    public Task<ResultadoDeInventario<EmptyResponse>> RegistrarEventoAsync(Guid id, EventoPorFueraRequest e, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<EmptyResponse>(HttpMethod.Post, $"{Ruta}/{id}/radian-events", e, clave, ct);
+
+    /// <summary>Emite los eventos pendientes por el canal (202: los lleva el procesador).</summary>
+    public Task<ResultadoDeInventario<EventosEnviadosDto>> EmitirEventosAsync(Guid id, IReadOnlyList<int> eventos, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<EventosEnviadosDto>(HttpMethod.Post, $"{Ruta}/{id}/radian-events/emit", new { eventCodes = eventos }, clave, ct);
+
+    /// <summary>La cuenta, el centro y el concepto con que se proponen las líneas de un proveedor (D3).</summary>
+    public Task<ResultadoDeInventario<EmptyResponse>> GuardarValoresAsync(Guid proveedor, ValoresDelProveedorRequest v, ClaveDeOperacion clave, CancellationToken ct = default) =>
+        Enviar<EmptyResponse>(HttpMethod.Put, $"{Ruta}/supplier/{proveedor}/defaults", v, clave, ct);
+
     private Task<ResultadoDeInventario<T>> Enviar<T>(HttpMethod metodo, string url, object? cuerpo, ClaveDeOperacion? clave, CancellationToken ct) =>
         EnvioDeVentas.EnviarAsync<T>(http, auth, metodo, url, cuerpo, clave, ct);
 

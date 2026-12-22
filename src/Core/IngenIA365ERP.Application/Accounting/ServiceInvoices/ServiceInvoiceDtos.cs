@@ -205,6 +205,7 @@ public sealed record ServiceInvoiceDetailDto
     /// <summary>Es el reemplazo de un documento rechazado: se confirma desde Documentos electrónicos.</summary>
     public bool IsReplacement { get; init; }
     public ServiceInvoiceElectronicDto? Electronic { get; init; }
+    public IReadOnlyList<ServiceInvoiceRadianEventDto> RadianEvents { get; init; } = [];
     public IReadOnlyList<ServiceInvoiceRelatedDto> Notes { get; init; } = [];
     public IReadOnlyList<ServiceInvoiceLineDto> Lines { get; init; } = [];
     public IReadOnlyList<ServiceInvoiceWithholdingDto> Withholdings { get; init; } = [];
@@ -217,7 +218,17 @@ public sealed record ServiceInvoiceElectronicDto(Guid PublicId, string Status, s
 /// Lo que la pantalla necesita saber del proveedor al elegirlo (feature 039, D2): si factura o hay que hacerle documento soporte, si es autorretenedor y
 /// el borrador semanal que ya tiene abierto. (nuevo)
 /// </summary>
-public sealed record ServiceInvoiceSupplierDto(Guid PublicId, bool IsObligatedToInvoice, bool IsSelfWithholder, Guid? OpenWeeklyPublicId, DateOnly? OpenWeeklyFrom);
+public sealed record ServiceInvoiceSupplierDto(Guid PublicId, bool IsObligatedToInvoice, bool IsSelfWithholder, Guid? OpenWeeklyPublicId, DateOnly? OpenWeeklyFrom)
+{
+    /// <summary>Los valores fijados para sus líneas (D3); nulo si no se fijaron.</summary>
+    public ServiceInvoiceDefaultsDto? Defaults { get; init; }
+}
+
+public sealed record ServiceInvoiceDefaultsDto(ServiceInvoiceAccountDto? Account, Guid? CostCenterPublicId, Guid? WithholdingConceptPublicId);
+
+/// <summary>Un evento RADIAN de la factura (D3); código y estado salen como número, igual que en Compras. (nuevo)</summary>
+public sealed record ServiceInvoiceRadianEventDto(Domain.Enums.Inventory.SupplierInvoiceEventCode EventCode, Domain.Enums.Inventory.SupplierInvoiceEventStatus Status, DateOnly? Date,
+    string? Source, string? Cude, string? RegisteredBy, string? Notes, Guid? ElectronicDocumentPublicId);
 
 public sealed record CorrectionConceptOptionDto(string Code, string Name);
 
